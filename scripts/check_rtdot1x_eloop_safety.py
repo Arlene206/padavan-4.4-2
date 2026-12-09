@@ -12,6 +12,8 @@ RADIUS_SWITCH_POLICY = (ROOT / "radius_client_server_switch_policy.h").read_text
 RADIUS_SWITCH_TEST = (ROOT / "tests/radius_client_server_switch_policy.c").read_text()
 RADIUS_RESPONSE_POLICY = (ROOT / "radius_client_response_policy.h").read_text()
 RADIUS_RESPONSE_TEST = (ROOT / "tests/radius_client_response_policy.c").read_text()
+RADIUS_SOCKET_POLICY = (ROOT / "radius_client_response_socket_policy.h").read_text()
+RADIUS_SOCKET_TEST = (ROOT / "tests/radius_client_response_socket_policy.c").read_text()
 RADIUS = (ROOT / "radius.c").read_text()
 IEEE802_1X = (ROOT / "ieee802_1x.c").read_text()
 RADIUS_AUTH_POLICY = (ROOT / "radius_message_authenticator_policy.h").read_text()
@@ -287,6 +289,8 @@ for watched in (
     "trunk/user/802.1x/src/tests/radius_client_primary_retry_policy.c",
     "trunk/user/802.1x/src/radius_client_response_policy.h",
     "trunk/user/802.1x/src/tests/radius_client_response_policy.c",
+    "trunk/user/802.1x/src/radius_client_response_socket_policy.h",
+    "trunk/user/802.1x/src/tests/radius_client_response_socket_policy.c",
     "trunk/user/802.1x/src/ieee802_1x.c",
     "trunk/user/802.1x/src/radius_message_authenticator_policy.h",
     "trunk/user/802.1x/src/tests/radius_message_authenticator_policy.c",
@@ -440,3 +444,22 @@ for marker in (
 assert "802.1x RADIUS primary server retry scheduling policy: PASS" in RADIUS_PRIMARY_TEST
 assert "eloop_cancel_timeout(Radius_retry_primary_timer, rtapd, NULL)" in radius_clear
 print("PASS: 802.1x RADIUS primary-server retry timer survives client reinitialization")
+
+SEND_SOCKET_GUARD = body(RADIUS_CLIENT, "int Radius_client_send(")
+MULTI_SEND = SEND_SOCKET_GUARD.split("#else", 1)[0]
+assert "ApIdx >= MAX_MBSSID_NUM" in MULTI_SEND
+assert MULTI_SEND.index("ApIdx >= MAX_MBSSID_NUM") < MULTI_SEND.index("mbss_auth_server[ApIdx]")
+assert "mbss_auth_server[ApIdx] == NULL" in MULTI_SEND
+assert "mbss_auth_serv_sock[ApIdx] < 0" in MULTI_SEND
+assert "Cannot send RADIUS request for invalid MBSSID index/socket" in MULTI_SEND
+assert "req->ApIdx < MAX_MBSSID_NUM" in RECEIVE
+assert "radius_client_response_socket_matches(" in RECEIVE
+assert RECEIVE.index("req->ApIdx < MAX_MBSSID_NUM") < RECEIVE.index("mbss_auth_serv_sock[req->ApIdx]")
+for marker in (
+    "request_socket >= 0",
+    "receive_socket >= 0",
+    "request_socket == receive_socket",
+):
+    assert marker in RADIUS_SOCKET_POLICY
+assert "802.1x RADIUS response socket isolation policy: PASS" in RADIUS_SOCKET_TEST
+print("PASS: 802.1x MULTIPLE_RADIUS responses are bound to the originating BSS socket")

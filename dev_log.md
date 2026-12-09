@@ -1,3 +1,11 @@
+## 2026-12-09 — Bind MULTIPLE_RADIUS responses to their originating BSS socket
+
+- \`Radius_client_receive()\` matched requests only by RADIUS Identifier and message type, even though MULTIPLE_RADIUS creates a separate connected UDP socket for each BSS and stores the originating \`ApIdx\` in every queued request. A forged or misrouted packet arriving on one BSS's socket could therefore target another BSS's pending request if its Identifier and shared-secret authenticator matched.
+- Response matching now requires the receiving socket to equal the socket recorded for the request's BSS, with an \`ApIdx < MAX_MBSSID_NUM\` guard before indexing. The send path also rejects invalid MBSSID indices, missing server records, or unavailable sockets before dereferencing the per-BSS arrays, protecting the same invariant at queue creation.
+- Added GNU89/Werror/ASan/UBSan regression coverage for same-socket, cross-socket, and invalid-descriptor cases plus production source contracts. Exact-head Actions pending after commit; no physical-router L4 is claimed.
+
+---
+
 ## 2026-12-09 — Saturate RADIUS queue count when timed-out requests are removed
 
 - The retransmission timeout path still decremented `radius->num_msgs` directly after unlinking an expired request, unlike response handling and identifier-reuse cleanup, which use the saturating `radius_client_pending_count_after_remove()` helper. If the counter had already become inconsistent at zero, this final removal underflowed the unsigned count and could leave subsequent queue-limit accounting believing that an effectively empty queue contained an enormous number of requests.

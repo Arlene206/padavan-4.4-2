@@ -14,6 +14,7 @@
 #include "radius_client.h"
 #include "eloop.h"
 #include "radius_client_retry_timer_policy.h"
+#include "radius_client_response_socket_policy.h"
 #include "radius_client_server_switch_policy.h"
 #include "radius_client_response_policy.h"
 #include "radius_client_packet_debug_policy.h"
@@ -323,6 +324,17 @@ int Radius_client_send(rtapd *rtapd, struct radius_msg *msg, RadiusType msg_type
 	int s, res = 0;
 
 #ifdef MULTIPLE_RADIUS
+	if (ApIdx >= MAX_MBSSID_NUM ||
+	    rtapd->conf->mbss_auth_server[ApIdx] == NULL ||
+	    rtapd->radius->mbss_auth_serv_sock[ApIdx] < 0)
+	{
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "Cannot send RADIUS request for invalid MBSSID index/socket (%u)\n",
+			 ApIdx);
+		Radius_msg_free(msg);
+		free(msg);
+		return -1;
+	}
 	shared_secret = rtapd->conf->mbss_auth_server[ApIdx]->shared_secret;
 	shared_secret_len = rtapd->conf->mbss_auth_server[ApIdx]->shared_secret_len;
 	s = rtapd->radius->mbss_auth_serv_sock[ApIdx];
@@ -411,7 +423,17 @@ static void Radius_client_receive(int sock, void *eloop_ctx, void *sock_ctx)
 	{
 		/* TODO: also match by src addr:port of the packet when using
 		 * alternative RADIUS servers (?) */
-		if (req->msg_type == msg_type && req->msg->hdr->identifier == msg->hdr->identifier)
+#ifdef MULTIPLE_RADIUS
+		/* A response is valid only on the socket for the request's BSS. */
+		if (req->msg_type == msg_type &&
+		    req->msg->hdr->identifier == msg->hdr->identifier &&
+		    req->ApIdx < MAX_MBSSID_NUM &&
+		    radius_client_response_socket_matches(
+			    rtapd->radius->mbss_auth_serv_sock[req->ApIdx], sock))
+#else
+		if (req->msg_type == msg_type &&
+		    req->msg->hdr->identifier == msg->hdr->identifier)
+#endif
 			break;
 
 		prev_req = req;
