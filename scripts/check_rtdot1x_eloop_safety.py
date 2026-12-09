@@ -45,6 +45,7 @@ def body(source, marker):
 ADD_ATTR_DIAGNOSTICS = body(RADIUS, "struct radius_attr_hdr *Radius_msg_add_attr(")
 assert "invalid attribute data length or pointer" in ADD_ATTR_DIAGNOSTICS
 assert "message exceeds RADIUS wire length limit" in ADD_ATTR_DIAGNOSTICS
+assert r"\\n" not in ADD_ATTR_DIAGNOSTICS
 PARSE_DIAGNOSTICS = body(RADIUS, "struct radius_msg *Radius_msg_parse(")
 assert "Ignored %lu extra bytes after RADIUS message" in PARSE_DIAGNOSTICS
 assert "(unsigned long)(len - msg_len)" in PARSE_DIAGNOSTICS

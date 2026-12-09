@@ -168,13 +168,13 @@ struct radius_attr_hdr *Radius_msg_add_attr(struct radius_msg *msg, u8 type, u8 
 
 	if (data_len > RADIUS_MAX_ATTR_LEN || (data_len > 0 && data == NULL))
 	{
-		DBGPRINT(RT_DEBUG_ERROR,"radius_msg_add_attr: invalid attribute data length or pointer\\n");
+		DBGPRINT(RT_DEBUG_ERROR,"radius_msg_add_attr: invalid attribute data length or pointer\n");
 		return NULL;
 	}
 
 	if (msg->buf_used > 0xffff - sizeof(*attr) - data_len)
 	{
-		DBGPRINT(RT_DEBUG_ERROR,"radius_msg_add_attr: message exceeds RADIUS wire length limit\\n");
+		DBGPRINT(RT_DEBUG_ERROR,"radius_msg_add_attr: message exceeds RADIUS wire length limit\n");
 		return NULL;
 	}
 	buf_needed = msg->buf_used + sizeof(*attr) + data_len;
@@ -203,7 +203,7 @@ struct radius_attr_hdr *Radius_msg_add_attr(struct radius_msg *msg, u8 type, u8 
 					    sizeof(*msg->attrs[i]), &attr_offsets[i]))
 				{
 					free(attr_offsets);
-					DBGPRINT(RT_DEBUG_ERROR,"radius_msg_add_attr: invalid stored attribute pointer\\n");
+					DBGPRINT(RT_DEBUG_ERROR,"radius_msg_add_attr: invalid stored attribute pointer\n");
 					return NULL;
 				}
 			}
