@@ -620,7 +620,7 @@ require("int status = procps_read_pid_start_time(pid, &current_start_time);" in 
         "pgrep must bind each candidate to the original PID generation and stable current stat/cmdline snapshot")
 require("procps_stat_pid_start_time" in STAT_POLICY and
         "test_pid_start_time_parser_binds_pid_and_generation" in STAT_TEST and
-        "overflowing start_time values are rejected" in STAT_TEST,
+        "start_time values above ULLONG_MAX are rejected" in STAT_TEST,
         "stat identity regression must cover PID binding, comm parentheses and overflow")
 
 pgrep_candidate = body(PGREP, "static int pgrep_candidate_matches_current(")

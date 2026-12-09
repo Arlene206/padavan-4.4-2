@@ -1,3 +1,10 @@
+## 2026-12-08 — Align BusyBox 64-bit regression and handoff contracts
+
+- Exact source SHA `8f33cc55a5206c6b38f6f3374f8bc2640e9bdef1` compiled and passed the bounded stat parser regression, the 64-bit field-22 test, and the pgrep identity policy test. The broad BusyBox procps job then stopped at the static source checker because it still expected the former `overflowing start_time values are rejected` assertion text after the test was intentionally made specific to `ULLONG_MAX`.
+- The AI handoff checker also required the canonical `## Active task` heading; the source commit's handoff had an equivalent but differently titled section. Updated the checker expectation and restored the required handoff heading. No production source was changed in this corrective commit; exact-head reruns are required.
+
+---
+
 ## 2026-12-08 — Preserve 64-bit Linux process generations on 32-bit builds
 
 - Linux 4.4 emits `/proc/PID/stat` field 22 using its unsigned 64-bit decimal writer. BusyBox stored and parsed it as `unsigned long`, which truncates on 32-bit MIPS after the counter exceeds `ULONG_MAX` (about 497 days at 100 Hz). This breaks PID-generation identity checks and can misorder `pgrep -o/-n` candidates on long-running routers.

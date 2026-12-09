@@ -6,7 +6,7 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Current repository state
 
-- Source base for this milestone: `936bdbc12401f96d15fc4a628cac2a1f07279fa4` (`fix(pppd): remove pidfiles before releasing interface`). The 64-bit process-generation source/test/checker/documentation changes in THIS COMMIT are based directly on it.
+- Production source milestone: `8f33cc55a5206c6b38f6f3374f8bc2640e9bdef1` (`fix(busybox): preserve 64-bit procfs process start times`), based on `936bdbc12401f96d15fc4a628cac2a1f07279fa4`. This follow-up corrects two CI contract mismatches without changing production code.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, delete, rename, merge, or use as a workspace.
 - Main only. Historical `work/*-20261208` refs and closed PR #1 were inspected read-only; their unique code was superseded by later main development.
 - The lifecycle inventory artifact from run #48229193834 corresponds to the source base `936bdbc12401f96d15fc4a628cac2a1f07279fa4`; the previous full inventory artifact from #48228184427 remains available as artifact `16248912069`. Treat lexical hits as candidates, not confirmed defects.
@@ -21,7 +21,9 @@ Recover once, then continue the same authorized engineering task across conversa
 - Latest prior main commit `936bdbc12401f96d15fc4a628cac2a1f07279fa4` fixes PPPD PID-file removal order. On that exact SHA, lifecycle inventory #48229193834 PASS, process inventory/fail-closed regression #48229193864 PASS, NVRAM boundary #48229193908 PASS, workflow-size guard #48229194025 PASS, AI handoff docs #48229193926 PASS, VPN lifecycle #48229194108 PASS and HTTPD security #48229193986 PASS.
 - XY-C1 run #48229193924 on `936bdbc12401f96d15fc4a628cac2a1f07279fa4` had completed all guards and was still executing Build XY-C1 when last inspected; TRX verification and artifact upload were pending. This is not L3 evidence.
 
-## Current source slice — keep Linux process start_time truly 64-bit
+## Active task
+
+### Preserve full 64-bit Linux procfs process generations
 
 - Linux 4.4 emits `/proc/PID/stat` field 22 using its unsigned 64-bit decimal formatter. BusyBox used `unsigned long` in the parser and process snapshot APIs. On 32-bit MIPS, valid start times above `ULONG_MAX` are rejected or truncated after roughly 497 days at 100 Hz, breaking generation-aware process matching and `pgrep -o/-n` ordering.
 - This source slice widens the parser accumulator/output, `procps_status_t.start_time`, shared public API signatures, procps scan, pgrep selection, process-name and candidate snapshots, start-stop-daemon, kill/bootchartd/halt, timeout NOMMU re-exec, mdev, ifplugd and `ps etime` to `unsigned long long`. FAST_TOP uses the already validated 64-bit field and skips it rather than re-parsing into 32-bit `unsigned long`.
@@ -30,6 +32,8 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Verification boundary
 
+- On source SHA `8f33cc55a5206c6b38f6f3374f8bc2640e9bdef1`, BusyBox run #48230727362 successfully compiled and ran the bounded stat parser regression (including the new >32-bit value), as well as the pgrep identity policy test and preceding sanitizer tests. Its later fail-closed integration step stopped on a stale static-checker assertion text; no C test failed. AI handoff run #48230727369 failed only because `## Active task` was missing. This follow-up restores both contracts; recheck both workflows on the new exact SHA.
+- Process lifecycle inventory #48230727306 and full fail-closed process regression #48230727430 were still running at last poll. XY-C1 #48230727425 was still cross-building; TRX and artifact upload were pending. No L3 claim.
 - Exact Wpa daemon PID-file host regression passed on `7165ab0f9d0ed6686f6f07d946ca18787449ee29`; subsequent PPPD change did not touch Wpa sources.
 - Exact-base main validation listed above is green except XY-C1 which was still in Build XY-C1.
 - This commit's BusyBox procps parser/identity Actions must be inspected on THIS exact SHA. If they fail, inspect the failing job log and repair before unrelated work.
@@ -45,8 +49,8 @@ Recovery is read-only by default. Never commit merely because a GPT has taken ov
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and the frozen backup; confirm main is a descendant of this source commit and the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect the exact-SHA `busybox-procps-stat-regression` Actions run and its ASan/UBSan plus static checker jobs. If any fail, read the failed job log and correct the source/test contract in one atomic commit.
+1. Refresh live `main` and the frozen backup; confirm main is a descendant of this corrective commit and the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect the exact-SHA `busybox-procps-stat-regression` and AI handoff documentation Actions runs triggered by this corrective commit. The previous failures were stale checker wording and a missing required section heading; confirm both now pass. If either fails, read its exact job log and correct the failing contract in one atomic commit.
 3. Reconcile XY-C1 run #48229193924 for `936bdbc12401f96d15fc4a628cac2a1f07279fa4`; claim firmware L3 only if Build, TRX verification and artifact upload all pass on one exact SHA. Continue with a distinct source-backed lifecycle defect after that.
 4. Do not repeat completed BusyBox pgrep/pidof, wpa_supplicant, Transmission or PPPD PID-file slices. Keep L4 NOT VERIFIED until real router hardware testing is recorded.
 
