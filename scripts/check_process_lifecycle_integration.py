@@ -3811,6 +3811,8 @@ for marker in ("errno = EBUSY;", "errno = ENOMEM;", "errno = ENOSPC;",
     assert marker in shared_log_errno_test
 assert "trunk/user/shared/src/tests/shutils_log_errno.c" in process_workflow
 assert "Compile and run shared logmessage errno preservation regression" in process_workflow
+assert 'cat > "$RUNNER_TEMP/shutils-test-include/ralink_board.h"' in process_workflow
+assert '#define BOARD_PID "TEST"' in process_workflow
 
 assert "trunk/user/shared/src/shutils_sync_wait_policy.h" in process_workflow
 assert "trunk/user/shared/src/tests/shutils_sync_wait_policy.c" in process_workflow
@@ -4038,7 +4040,7 @@ for marker in ("test_service_stop_errno_is_scoped_to_each_operation",
 
 record_macro_start = services_stop_source.index("#define RECORD_SERVICE_STOP")
 record_macro_end = services_stop_source.index("\n\nstatic enum process_presence", record_macro_start)
-record_macro = "".join(services_stop_source[record_macro_start:record_macro_end].split())
+record_macro = "".join(services_stop_source[record_macro_start:record_macro_end].replace("\\", "").split())
 assert "RC_SERVICE_STOP_INVOKE(operation_status,operation)" in record_macro
 assert "record_service_stop_status(first_status,first_errno,service_name,operation_status)" in record_macro
 

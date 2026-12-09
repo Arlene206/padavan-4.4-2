@@ -1526,7 +1526,17 @@ jobs:
       - name: Compile and run shared logmessage errno preservation regression
         run: |
           set -eu
+          # shutils.h includes the build-generated board header. This focused
+          # host test needs only BOARD_PID from that generated contract.
+          mkdir -p "$RUNNER_TEMP/shutils-test-include"
+          cat > "$RUNNER_TEMP/shutils-test-include/ralink_board.h" <<'EOF'
+          #ifndef SHUTILS_LOG_ERRNO_TEST_BOARD_H
+          #define SHUTILS_LOG_ERRNO_TEST_BOARD_H
+          #define BOARD_PID "TEST"
+          #endif
+          EOF
           cc -std=gnu89 -Wall -Wextra -ffunction-sections -fdata-sections \
+            -I "$RUNNER_TEMP/shutils-test-include" \
             -I trunk/user/shared/src -I trunk/user/shared/src/include \
             -I trunk/user/rc/src \
             trunk/user/shared/src/shutils.c \
