@@ -155,6 +155,7 @@ int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,
 	sk = socket(PF_INET6, SOCK_DGRAM, IPPROTO_UDP);
 	if (sk < 0) {
 		socket_errno = udhcp_socket_operation_errno(-1, errno);
+		errno = socket_errno;
 		bb_perror_msg("can't open IPv6 control socket for %s", ifname);
 		errno = socket_errno;
 		return -1;
@@ -176,6 +177,7 @@ int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,
 		if (dhcp6c_ia_ifaddr_change_complete(cmd == IFADDRCONF_ADD,
 						      ifindex_errno, already_owned))
 			return 0;
+		errno = ifindex_errno;
 		bb_perror_msg("can't get interface index for %s", ifname);
 		errno = ifindex_errno;
 		return -1;

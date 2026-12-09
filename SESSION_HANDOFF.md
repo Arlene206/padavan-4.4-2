@@ -1,10 +1,11 @@
 # 2026-12-08 接力状态（当前更新）
 
-- 当前工程父提交：`846bb649dbfbebff0a397476008820c91a7fedc6`。DHCPv6 `ifaddrconf()` 已将 control-socket 创建从 fatal `xsocket()` 改为 errno 规范化的普通 `socket()` 失败返回，使 IA 地址/PD 发布和删除进入原有重试路径；socket 层 ENODEV/ENXIO 不会被误判为接口已消失。
-- `846bb649` exact SHA 的 DHCPv6 IA C 回归步骤全部 PASS（GNU89、ASan/UBSan，含 EMFILE/ENODEV/ENXIO/errno-less 新用例）；最终 source checker 因本次新增调用不存在的 `preceded_by_errno_clear()` 而 FAIL。当前修复改为显式源码位置断言，待新 SHA 重跑。相同 SHA 的 AI handoff 因 root dev_log 到达 120 条而 FAIL；本提交已按规则将最旧 100 条逐字节归档至 part-070，root 保留 21 条并更新 INDEX。
-- `6594f698` exact SHA：DHCP packet send errno #48203328892 PASS，AI handoff #48203328929 PASS，Process inventory #48203328906 PASS，Process lifecycle #48203328851 PASS，NVRAM #48203328789 PASS，USB #48203328937 PASS，HTTPD #48203328907 PASS，MiniUPnP #48203328816/#48203328916/#48203328842 PASS，802.1x #48203328828 PASS，workflow-size #48203328833 PASS。XY-C1 #48203328904 在最后一次查询仍 IN_PROGRESS。
+- 当前工程父提交：`8cefd0c7af1a06f2490eea41ac821f7b2cc0a770`。DHCPv6 `ifaddrconf()` 在临时 control socket 创建失败时已由 fatal `xsocket()` 改为 errno 规范化的普通 `socket()` 并返回错误，使 IA 地址/PD 发布和清理进入原有重试路径；socket 层 ENODEV/ENXIO 不会误判为指定接口消失。最新 review 进一步修正诊断顺序：logger 前后均恢复规范化 errno，避免 errno-less 失败误报 “Success” 或 close 错误覆盖主错误日志。
+- `8cefd0c7` exact SHA：DHCPv6 IA 全部 C/GNU89/ASan/UBSan 与 source checker #48204215012 PASS；AI handoff archive validator #48204215212 PASS；MiniUPnP #48204214985/#48204215007/#48204215056、802.1x #48204215193、HTTPD #48204215029均 PASS。该 SHA 改动仅为 checker/docs/日志归档，没有新增产品固件输入。
+- 产品源码基线 `846bb649`：Process inventory #48203791474 PASS；XY-C1 #48203791427 已通过全部 host/preflight 步骤并进入 Build XY-C1，仍需等待 Build、TRX verification、artifact upload 最终结论。较早的 `6594f698` XY-C1 #48203328904 最后检查时仍在运行。
+- `846bb649` 的 DHCPv6 IA C tests 通过；当时 checker 因 undefined helper 失败，已在 `8cefd0c7` 修正并 exact-head PASS。handoff 文档曾因 root dev_log 120 条失败；已将最旧 100 条逐字节归档到 `docs/dev-log/2026/12/part-070.md`，当前保留 21 条，AI handoff validator exact SHA PASS。
 - 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，不得修改；新改动只在 main，以完整 tree/commit + expected-SHA 非强制更新。
-- 下一项：检查新提交的 DHCPv6 IA source checker 与 AI handoff archive validation 是否 PASS；读取新 SHA XY-C1、process inventory 和其余 Actions 的最终状态。之后继续审计 DHCPv6 receive/listen socket 的可恢复错误路径。固件 L3 和实体设备 L4 均 NOT VERIFIED。
+- 下一项：验证本次 errno diagnostics 修复的 DHCPv6 IA source checker 与 Actions；复查 `846bb649` XY-C1 Build/TRX/artifact。随后沿 `client6_recv()`、`recv_from_to()` 和 `sock6_init()` 完整审计 DHCPv6 接收错误与启动 socket 失败语义，再按全局优先级队列推进。固件 L3 和实体设备 L4 均 NOT VERIFIED。
 
 ---
 

@@ -1,3 +1,11 @@
+## 2026-12-08 — Keep DHCPv6 control-socket diagnostics aligned with normalized errno
+
+- Parent main: `8cefd0c7af1a06f2490eea41ac821f7b2cc0a770`. Follow-up review found the new recoverable `ifaddrconf()` socket/index error paths captured and normalized errno but restored it only after `bb_perror_msg()`. An errno-less socket failure could therefore print “Success”, and a close error could be logged instead of the primary SIOGIFINDEX failure, even though the caller eventually received the intended errno.
+- Restore the normalized socket or interface-index errno both before and after the diagnostic call. Strengthened the static source contract to require capture → pre-log restore → diagnostic → post-log restore → return for both paths.
+- The prior exact SHA `8cefd0c7` DHCPv6 IA workflow #48204215012 and AI handoff archive validator #48204215212 PASS; current source/XY-C1 actions are pending on this follow-up. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Repair DHCPv6 IA checker contract and rotate the root log
 
 - Parent main: `846bb649dbfbebff0a397476008820c91a7fedc6`. Exact-head DHCPv6 IA run #48203791683 passed every GNU89/ASan/UBSan compilation and runtime policy test, including the new control-socket retry cases, then failed in the source checker because it called an undefined `preceded_by_errno_clear()` helper. Replaced that call with explicit ordering assertions local to the checker.

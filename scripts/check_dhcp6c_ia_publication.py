@@ -373,6 +373,8 @@ socket_open_log = socket_body.index(
     socket_open_capture,
 )
 socket_open_restore = socket_body.index("errno = socket_errno;", socket_open_log)
+socket_open_prelog = socket_body.rfind("errno = socket_errno;", socket_open_capture, socket_open_log)
+assert socket_open_capture < socket_open_prelog < socket_open_log < socket_open_restore
 socket_open_return = socket_body.index("return -1;", socket_open_restore)
 socket_open_failure = socket_body[socket_open_guard:socket_open_return]
 assert socket_open_clear < socket_open < socket_open_guard < socket_open_capture < \
@@ -401,6 +403,8 @@ ifindex_log = socket_body.index(
     ifindex_complete,
 )
 ifindex_restore = socket_body.index("errno = ifindex_errno;", ifindex_log)
+ifindex_prelog = socket_body.rfind("errno = ifindex_errno;", ifindex_complete, ifindex_log)
+assert ifindex_complete < ifindex_prelog < ifindex_log < ifindex_restore
 index_use = socket_body.index("req.ifr6_ifindex = ifr.ifr_ifindex;")
 assert ifindex_lookup < ifindex_capture < ifindex_close < ifindex_complete < \
        ifindex_log < ifindex_restore < index_use
