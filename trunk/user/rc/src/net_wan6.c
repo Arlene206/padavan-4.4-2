@@ -1195,8 +1195,10 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	int tunnel_created, wan_route_added, route_recorded, record_status, written;
 	int lan_address_touched, lan_rollback_status;
 	int identity_publish_attempted, previous_identity_is_sit;
-	int tunnel_cleanup_required;
+	int tunnel_cleanup_required, wan_gate4_has_gateway;
 	char *sit_remote, *sit_relay, *sit_ep, *wan_gate6;
+	const char *route_gateway;
+	char wan_gate4_normalized[WAN6_SIT_ROUTE4_IPV4_SIZE];
 	char wan_addr4_text[INET_ADDRSTRLEN];
 	char sit_remote_value[INET_ADDRSTRLEN];
 	char sit_relay_value[INET_ADDRSTRLEN];
@@ -1231,6 +1233,9 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	sit_relay = "";
 	sit_remote = "any";
 	wan_gate6 = "";
+	route_gateway = NULL;
+	wan_gate4_has_gateway = 0;
+	wan_gate4_normalized[0] = '\0';
 	generated_gate6_text[0] = '\0';
 	lan_addr6s[0] = '\0';
 	sit_6rd_prefix[0] = '\0';
@@ -1244,6 +1249,23 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 		logmessage("WAN IPv6", "invalid IPv4 endpoint for SIT tunnel");
 		return -1;
 	}
+
+	/*
+	 * route_manip() uses inet_aton(), which accepts abbreviated and
+	 * hexadecimal IPv4 aliases. Normalize the optional gateway before it is
+	 * passed to route_add/route_del or persisted as route ownership metadata.
+	 */
+	status = wan6_sit_route4_gateway_normalize(
+		wan_gate4, wan_gate4_normalized, sizeof(wan_gate4_normalized),
+		&wan_gate4_has_gateway);
+	if (status != 0) {
+		errno = status;
+		logmessage("WAN IPv6",
+			   "invalid IPv4 gateway for SIT endpoint route (status=%d)",
+			   status);
+		return -1;
+	}
+	route_gateway = wan_gate4_has_gateway ? wan_gate4_normalized : NULL;
 
 	memset(&addr6, 0, sizeof(addr6));
 	size6 = ipv6_from_string(wan_addr6, &addr6);
@@ -1450,7 +1472,7 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	/* Route the IPv4 tunnel endpoint through the physical WAN first. */
 	status = wan6_sit_endpoint_route_add_status(
 		route_add(wan_ifname, 0, sit_ep,
-			(char *)wan6_sit_route4_gateway_argument(wan_gate4),
+			(char *)wan6_sit_route4_gateway_argument(route_gateway),
 			"255.255.255.255"),
 		&wan_route_added);
 	if (status != 0) {
@@ -1459,7 +1481,7 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	}
 	if (wan_route_added) {
 		status = wan6_sit_route4_publish(
-			unit, wan_ifname, sit_ep, wan_gate4);
+			unit, wan_ifname, sit_ep, route_gateway);
 		if (status != 0) {
 			failure = "publish owned SIT endpoint route identity";
 			goto failed;
@@ -1550,7 +1572,7 @@ failed:
 		} else {
 			cleanup_status = route_del(
 			wan_ifname, 0, sit_ep,
-			(char *)wan6_sit_route4_gateway_argument(wan_gate4),
+			(char *)wan6_sit_route4_gateway_argument(route_gateway),
 			"255.255.255.255");
 			if (cleanup_status == ESRCH || cleanup_status == ENODEV)
 				cleanup_status = 0;
@@ -1559,7 +1581,7 @@ failed:
 				cleanup_status = record_status;
 			} else {
 				record_status = wan6_sit_route4_publish(
-					unit, wan_ifname, sit_ep, wan_gate4);
+					unit, wan_ifname, sit_ep, route_gateway);
 				if (record_status != 0)
 					logmessage("WAN IPv6",
 						   "failed to preserve SIT endpoint route recovery identity (status=%d)",

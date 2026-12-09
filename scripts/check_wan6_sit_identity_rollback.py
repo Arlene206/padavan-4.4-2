@@ -81,6 +81,19 @@ def main() -> None:
     wan_up = function_body(SOURCE, "int wan6_up(")
     assert "identity_publish_attempted = 1;" in sit
     sit_compact = "".join(sit.split())
+    assert "wan6_sit_route4_gateway_normalize(wan_gate4,wan_gate4_normalized,sizeof(wan_gate4_normalized),&wan_gate4_has_gateway)" in sit_compact
+    assert "route_gateway=wan_gate4_has_gateway?wan_gate4_normalized:NULL;" in sit_compact
+    gateway_normalize = sit_compact.index(
+        "wan6_sit_route4_gateway_normalize(wan_gate4,wan_gate4_normalized,"
+    )
+    endpoint_route_add = sit_compact.index("route_add(wan_ifname,0,sit_ep,")
+    assert gateway_normalize < endpoint_route_add, (
+        "strict IPv4 gateway normalization must precede the legacy inet_aton-backed route helper"
+    )
+    assert sit_compact.count(
+        "wan6_sit_route4_publish(unit,wan_ifname,sit_ep,route_gateway)"
+    ) == 2, "both route ownership writes must persist the normalized gateway"
+    assert "test_sit_route4_gateway_normalization_is_strict_and_preserves_optional_default" in TEST
     assert 'get_wan_unit_value_copy_status(unit,"ifname6",previous_ifname6' in sit_compact
     assert "previous_identity_is_sit=strcmp(previous_ifname6,IFNAME_SIT)==0;" in sit_compact
     assert "tunnel_cleanup_required=1;" in sit_compact
