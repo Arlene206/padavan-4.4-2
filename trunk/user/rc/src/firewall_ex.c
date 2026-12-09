@@ -3299,16 +3299,17 @@ FILE *fp;
 }
 
 int
-ipt_filter_default(void)
+ipt_filter_default_with_snapshot(int is_fw_enabled)
 {
 	FILE *fp;
 	char *ftype, *dtype;
-	int is_fw_enabled, result = -1, firewall_status;
+	int result = -1;
 	char ipt_file[] = "/tmp/ipt_filter.XXXXXX";
 
-	firewall_status = firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled);
-	if (firewall_status != 0)
-		return firewall_status;
+	if (is_fw_enabled != 0 && is_fw_enabled != 1) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 
 	if (!(fp=firewall_open_rule_file(ipt_file, "IPv4 default filter")))
 		return -1;
@@ -3344,6 +3345,17 @@ ipt_filter_default(void)
 		result = firewall_apply_core_restore("IPv4 default filter restore", "iptables", "filter", ipt_file);
 	(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 	return result;
+}
+
+int
+ipt_filter_default(void)
+{
+	int is_fw_enabled, status;
+
+	status = firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled);
+	if (status != 0)
+		return status;
+	return ipt_filter_default_with_snapshot(is_fw_enabled);
 }
 
 static int
@@ -4845,18 +4857,19 @@ FILE *fp;
 }
 
 int
-ipt_nat_default(void)
+ipt_nat_default_with_snapshot(int is_nat_enabled)
 {
 	FILE *fp;
-	int is_nat_enabled, is_nat_loopback_enabled = 0;
+	int is_nat_loopback_enabled = 0;
 	int result = -1, status;
 	const char *lan_ip_setting = NULL, *lan_netmask_setting = NULL;
 	char lan_ip[16] = {0}, lan_netmask[16] = {0};
 	char ipt_file[] = "/tmp/ipt_nat.XXXXXX";
 
-	status = firewall_read_enabled_setting("wan_nat_x", &is_nat_enabled);
-	if (status != 0)
-		return status;
+	if (is_nat_enabled != 0 && is_nat_enabled != 1) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 
 	if (is_nat_enabled) {
 		status = firewall_read_string_setting("lan_ipaddr", &lan_ip_setting);
@@ -4907,6 +4920,17 @@ ipt_nat_default(void)
 		result = firewall_apply_core_restore("IPv4 default NAT restore", "iptables", "nat", ipt_file);
 	(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 	return result;
+}
+
+int
+ipt_nat_default(void)
+{
+	int is_nat_enabled, status;
+
+	status = firewall_read_enabled_setting("wan_nat_x", &is_nat_enabled);
+	if (status != 0)
+		return status;
+	return ipt_nat_default_with_snapshot(is_nat_enabled);
 }
 
 static int

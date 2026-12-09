@@ -1,3 +1,12 @@
+## 2026-12-09 — Bind boot default firewall tables to the checked enable snapshot
+
+- `init_router()` captured checked `fw_enable_x` and `wan_nat_x` values for the WAN-start gate, but then called the default IPv4 filter/NAT builders that independently reread those same keys. A concurrent NVRAM update could therefore make the gate evaluate one state while the table builder successfully published the opposite state (for example, WAN startup requires NAT but the default NAT builder applies the disabled table).
+- Added explicit snapshot-taking default-table entry points and passed the exact values already read by the boot gate. The legacy zero-argument entry points remain as checked-read wrappers for other callers; loopback and LAN addressing settings retain their own checked reads.
+- Extended the existing firewall NVRAM source-contract checker to pin the snapshot call graph, reject a second enable-key read inside either boot builder, and validate the compatibility wrappers. The existing firewall startup workflow already runs this checker on these source paths.
+- Parent main: `b9a01db39fe81713a5926542a7c55b3845de61f3`. Host execution and exact-head Actions are pending; no firmware L3 or router L4 claim.
+
+---
+
 ## 2026-12-09 — Align LPRng PID probe checker with generation-aware queue status
 
 - Exact-head LPRng SIGCHLD run #48239888584 passed the new queue-owner PID-generation policy under GNU89/ASan/UBSan and passed `check_lprng_child_identity.py`, then failed `check_lpd_pid_probe.py`. The latter still asserted that `Job_printable()` calls the numeric `lpd_server_pid_is_alive()` twice.

@@ -1,4 +1,4 @@
-# 2026-12-08 — Session handoff: 64-bit procfs process generations
+# 2026-12-08 — Session handoff: firewall boot snapshot consistency
 
 # Cross-session execution mandate
 
@@ -6,44 +6,35 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Current repository state
 
-- Production source milestone: `8f33cc55a5206c6b38f6f3374f8bc2640e9bdef1` (`fix(busybox): preserve 64-bit procfs process start times`), based on `936bdbc12401f96d15fc4a628cac2a1f07279fa4`. This follow-up corrects two CI contract mismatches without changing production code.
+- Parent main before this slice: `b9a01db39fe81713a5926542a7c55b3845de61f3`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, delete, rename, merge, or use as a workspace.
 - Main only. Historical `work/*-20261208` refs and closed PR #1 were inspected read-only; their unique code was superseded by later main development.
-- The lifecycle inventory artifact from run #48229193834 corresponds to the source base `936bdbc12401f96d15fc4a628cac2a1f07279fa4`; the previous full inventory artifact from #48228184427 remains available as artifact `16248912069`. Treat lexical hits as candidates, not confirmed defects.
+- Repository startup protocol and active handoff were recovered once this session. The former runsvdir SIGCHLD handoff task is complete and its corrected exact-head host workflow passed (details below).
 - Canonical docs: `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Preserve their single-copy/live-file rules and history archives; do not churn the near-limit roadmap.
 
 ## Completed engineering and verified results
 
-- BusyBox `pgrep -o/-n` selects by kernel process start time and revalidates PID generations. Source `bdf679a221fcb3cfba4cd28e0da0dc626b238699` plus checker corrections `75f798e6848e2c37542c7674efa7d36fa74f1107`, `2f6afbad5b57ccaf5778f561095f89d6bfb6cf9c`, and `87df3de47cd9f437fe6c690d5ac52fafce77ad92`.
-- BusyBox `pidof -s` stops on the first PID actually emitted across all names. Production/policy `5fa66f6c2aa9f06f2f7508616382bd3244f71ec1`; testsuite and XY-C1 trigger `de079d140521ea321c02bcd5cf443e781517601c` and `2c5c2289f2962e81c5df99f961baeb54907ddd32`.
-- wpa_supplicant daemon PID-file write retries are bounded to eight consecutive EINTR interruptions, with positive progress resetting the retry counter. Source `7165ab0f9d0ed6686f6f07d946ca18787449ee29`; exact Wpa ASan/UBSan run #48228184409 PASS.
-- Transmission reload status/argv identity run #48225036610 PASS on `17289500e229db60ac534bd20853f8c13382a2e7`.
-- Latest prior main commit `936bdbc12401f96d15fc4a628cac2a1f07279fa4` fixes PPPD PID-file removal order. On that exact SHA, lifecycle inventory #48229193834 PASS, process inventory/fail-closed regression #48229193864 PASS, NVRAM boundary #48229193908 PASS, workflow-size guard #48229194025 PASS, AI handoff docs #48229193926 PASS, VPN lifecycle #48229194108 PASS and HTTPD security #48229193986 PASS.
-- XY-C1 run #48229193924 on `936bdbc12401f96d15fc4a628cac2a1f07279fa4` had completed all guards and was still executing Build XY-C1 when last inspected; TRX verification and artifact upload were pending. This is not L3 evidence.
+- BusyBox runsvdir SIGCHLD wait recovery: original run #48231974810 failed only because the host-test header include used the wrong relative path. Correction `b45803649d96a6a63c6fee38c5bd6d827600534b` changed the test include/checker; exact push run #48232071769 passed all steps: GNU89/ASan/UBSan compile, ignored-SIGCHLD/wait/error tests, and production integration checker. All five source/test/checker/workflow blobs are unchanged on current main. The failed run was a test include-path error, not a production failure.
+- Latest parent main `b9a01db39fe81713a5926542a7c55b3845de61f3`: all seven exact-SHA push workflows were completed successfully, including LPRng SIGCHLD, HTTPD security, MiniUPnP select/UDP/NFQUEUE, 802.1x event-loop safety and AI handoff docs.
+- Recent LPRng generation-aware queue-owner checks and AdGuardHome/DNS Forwarder private process-snapshot publication fixes remain on main. Do not repeat those completed slices.
+- Historical BusyBox 64-bit procfs parser and PID generation work remains recorded below; source/test/checker corrections are in main. No L3/L4 claim is transferred to a new combined source tree.
+- Local repository checkout and target cross compiler are unavailable in this session; do not claim a local compile or target router result.
 
 ## Active task
 
-### Preserve full 64-bit Linux procfs process generations
+### Keep boot firewall readiness and default IPv4 tables on one enable-state snapshot
 
-- Linux 4.4 emits `/proc/PID/stat` field 22 using its unsigned 64-bit decimal formatter. BusyBox used `unsigned long` in the parser and process snapshot APIs. On 32-bit MIPS, valid start times above `ULONG_MAX` are rejected or truncated after roughly 497 days at 100 Hz, breaking generation-aware process matching and `pgrep -o/-n` ordering.
-- This source slice widens the parser accumulator/output, `procps_status_t.start_time`, shared public API signatures, procps scan, pgrep selection, process-name and candidate snapshots, start-stop-daemon, kill/bootchartd/halt, timeout NOMMU re-exec, mdev, ifplugd and `ps etime` to `unsigned long long`. FAST_TOP uses the already validated 64-bit field and skips it rather than re-parsing into 32-bit `unsigned long`.
-- Tests cover exact `4294967297` parsing, ULLONG_MAX overflow rejection, 64-bit oldest/newest comparisons, and timeout parent-generation round-trip/overflow. Static contracts enforce the 64-bit types and API use. Existing `.github/workflows/busybox-procps-stat-regression.yml` already includes modified production/test paths in push and pull-request filters.
-- Source/test/checker Actions are the validation gate. No local checkout/compiler run is claimed and no firmware/hardware result is implied by host tests.
-
-### BusyBox runsvdir SIGCHLD wait recovery (new source slice)
-
-- Parent main: `0e59ab67b889d3196df41336dbcfa8dfda641788`. This source slice changes `trunk/user/busybox/busybox-1.24.x/runit/runsvdir.c`, adds `include/runsvdir_sigchld_policy.h`, a GNU89 ASan/UBSan policy test, a static integration checker and a dedicated GitHub Actions workflow.
-- The old `while (wait(NULL) != pid)` loop never handled terminal wait errors. If `runsvdir` inherited `SIGCHLD=SIG_IGN` across exec, the script child was auto-reaped and wait returned `ECHILD` forever. The guard now saves the inherited action, sets `SIG_DFL` before spawning the signal script, reaps any completed children, and restores the prior action after the script wait. The helper retries only `EINTR` and returns terminal errors rather than spinning.
-- Regression cases cover an actually inherited ignored disposition, a real child exit/wait, restoration, competing child reap, EINTR, ECHILD and invalid inputs. The host test includes the production header via `../../include/runsvdir_sigchld_policy.h` from its `libbb/tests` directory. Dedicated workflow: `.github/workflows/busybox-runsvdir-sigchld.yml`. Local compilation was not available; exact-head Actions have not yet been observed.
+- Parent main: `b9a01db39fe81713a5926542a7c55b3845de61f3`.
+- In `init_router()`, checked reads of `fw_enable_x` and `wan_nat_x` supply the firewall/WAN readiness decision. Before this slice, the code then called `ipt_filter_default()` and `ipt_nat_default()`, whose implementations performed separate checked reads of the same enable keys. If a concurrent NVRAM writer changed a key between the gate read and table generation, the gate could require the enabled policy while the table builder successfully applied the disabled table (or vice versa).
+- The source change introduces `ipt_filter_default_with_snapshot()` and `ipt_nat_default_with_snapshot()`, and passes `firewall_enabled` / `nat_required` from the already checked boot snapshot. Existing no-argument functions remain checked-read wrappers for compatibility. The new source-contract assertions reject a second enable-key read inside the snapshot builders and pin the boot call graph.
+- Files in the slice: `trunk/user/rc/src/firewall_ex.c`, `trunk/user/rc/src/rc.c`, `trunk/user/rc/src/rc.h`, and `scripts/check_firewall_ip_nvram_status.py`; `dev_log.md` and this handoff record the slice.
+- The existing `.github/workflows/firewall-startup-stability.yml` already watches all affected production/checker paths and runs the checker plus GNU89/ASan/UBSan firewall regressions. Exact-head test and Actions results must be inspected. The source change affects firmware inputs, so require exact-SHA XY-C1 Build, TRX verification and artifact upload before claiming L3. Physical router L4 is NOT VERIFIED.
 
 ## Verification boundary
 
-- On source SHA `8f33cc55a5206c6b38f6f3374f8bc2640e9bdef1`, BusyBox parser, pgrep identity and all earlier sanitizer tests passed; its first remaining failure was the stale PID-list checker assertion wording. Corrective SHA `23d9384b48a1f901c2202f961e9eaf9c8b2521ea` passed AI handoff docs #48230924772 and the corrected PID-list checker, then stopped because `check_busybox_procps_stat.py` had a Python `SyntaxError` at line 93 in the new `%llu` assertion. No C regression failed. This commit fixes the checker syntax; recheck on its exact SHA.
-- Process lifecycle inventory #48230727306 and full fail-closed process regression #48230727430 were still running at last poll. XY-C1 #48230727425 was still cross-building; TRX and artifact upload were pending. No L3 claim.
-- Exact Wpa daemon PID-file host regression passed on `7165ab0f9d0ed6686f6f07d946ca18787449ee29`; subsequent PPPD change did not touch Wpa sources.
-- Exact-base main validation listed above is green except XY-C1 which was still in Build XY-C1.
-- This commit's BusyBox procps parser/identity Actions must be inspected on THIS exact SHA. If they fail, inspect the failing job log and repair before unrelated work.
-- For any firmware-related source slice, require Build XY-C1, TRX verification and artifact upload to PASS on the same exact source SHA before claiming L3. Physical-router L4 remains NOT VERIFIED absent a real router test.
+- Host tests and source contracts do not prove MIPS/uClibc runtime behavior or actual firewall packet flow.
+- For any firmware source slice, require Build XY-C1, TRX verification and artifact upload to PASS on the same exact source SHA before claiming L3. Physical-router L4 remains NOT VERIFIED absent an actual router test.
+- Check all push workflows for the exact final main SHA, not only the workflow most obviously related to the touched files.
 
 ## Mandatory handoff checkpoint
 
@@ -55,8 +46,19 @@ Recovery is read-only by default. Never commit merely because a GPT has taken ov
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and the frozen backup; confirm main is a descendant of this runsvdir SIGCHLD source slice and the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect the exact-head `busybox-runsvdir-sigchld` Actions workflow for the test-include correction. The previous run #48231974810 was pending at correction time; confirm both the GNU89 sanitizer regression and production integration checker pass, and inspect its logs if it fails.
-3. Reconcile XY-C1 run #48230727425 for `8f33cc55a5206c6b38f6f3374f8bc2640e9bdef1`; it was still building at the previous poll. Claim firmware L3 only if Build, TRX verification and artifact upload all pass on that same SHA. Continue with a distinct source-backed lifecycle defect after that.
-4. Do not repeat completed BusyBox pgrep/pidof, wpa_supplicant, Transmission or PPPD PID-file slices. Keep L4 NOT VERIFIED until real router hardware testing is recorded.
+1. Refresh live `main` and the frozen backup; confirm the new main descends from this firewall boot-snapshot commit and backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect exact-SHA `Firewall Startup Stability Regression` and `AI handoff documentation contract` Actions. The firewall workflow must pass the static snapshot contract and all GNU89 sanitizer binaries; diagnose/fix any failing job rather than repeating unrelated tests.
+3. Inspect exact-SHA XY-C1 for this same commit. Claim L3 only if Build, TRX verification and artifact upload all pass on the same SHA; otherwise record the precise stage and continue independent code work.
+4. Continue with a distinct source-backed P1 networking/WAN or service-lifecycle defect from the roadmap. Do not reopen the completed runsvdir SIGCHLD, LPRng queue-generation, AdGuardHome or DNS Forwarder slices. Keep physical-router L4 NOT VERIFIED.
 
+## Previous BusyBox 64-bit procfs process-generation investigation (historical context)
+
+- Linux 4.4 emits `/proc/PID/stat` field 22 using its unsigned 64-bit decimal formatter. BusyBox used `unsigned long` in the parser and process snapshot APIs. On 32-bit MIPS, valid start times above `ULONG_MAX` are rejected or truncated after roughly 497 days at 100 Hz, breaking generation-aware process matching and `pgrep -o/-n` ordering.
+- The source slice widened the parser accumulator/output, `procps_status_t.start_time`, shared public API signatures, procps scan, pgrep selection, process-name and candidate snapshots, start-stop-daemon, kill/bootchartd/halt, timeout NOMMU re-exec, mdev, ifplugd and `ps etime` to `unsigned long long`. FAST_TOP uses the validated 64-bit field and skips it rather than re-parsing into 32-bit `unsigned long`.
+- Tests cover exact `4294967297` parsing, ULLONG_MAX overflow rejection, 64-bit oldest/newest comparisons, and timeout parent-generation round-trip/overflow. Static contracts enforce the 64-bit types and API use. Do not treat this historical milestone as target validation for the current main tree.
+
+## Previous verification evidence
+
+- BusyBox procps source/checker corrections recorded on main; earlier handoff documented the first include/checker failures. Verify current exact main run state before making claims.
+- wpa_supplicant daemon PID-file write retry #48228184409 PASS; Transmission reload status/argv identity #48225036610 PASS on `17289500e229db60ac534bd20853f8c13382a2e7`.
+- Previous full lifecycle inventory #48229193834 corresponds to source base `936bdbc12401f96d15fc4a628cac2a1f07279fa4`; use only as historical context, not current-head verification.

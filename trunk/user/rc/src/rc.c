@@ -4431,8 +4431,8 @@ init_router(void)
 			boot_services_status = rc_first_service_start_status(
 				boot_services_status, nat_enable_status);
 		}
-		nat_restore_status = ipt_nat_default();
-		ipv4_filter_status = ipt_filter_default();
+		nat_restore_status = ipt_nat_default_with_snapshot(nat_required);
+		ipv4_filter_status = ipt_filter_default_with_snapshot(firewall_enabled);
 #if defined (USE_IPV6)
 		ipv6_filter_required = !ipv6_disable_required;
 		ipv6_filter_status = ip6t_filter_default();

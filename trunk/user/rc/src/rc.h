@@ -818,6 +818,9 @@ int try_start_usb_modem_to_wan(void);
 /* firewall_ex.c */
 int ipt_nat_default(void);
 int ipt_filter_default(void);
+/* Boot variants consume the already checked enable-state snapshot. */
+int ipt_nat_default_with_snapshot(int is_nat_enabled);
+int ipt_filter_default_with_snapshot(int is_fw_enabled);
 int fill_static_routes(char *buf, int len, const char *ift);
 void ip2class(const char *addr, const char *mask, char *out_buf, size_t out_len);
 int start_firewall_ex(void);
