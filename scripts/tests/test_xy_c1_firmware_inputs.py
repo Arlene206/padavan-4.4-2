@@ -555,6 +555,7 @@ class FirmwareInputPathTests(unittest.TestCase):
             "scripts/check_firmware_update_notification.py",
             "scripts/check_modem_wan_start_status.py",
             "scripts/check_dhcp6c_duid_header_staging.py",
+            "scripts/check_pppoe_mwan_status.py",
             "scripts/tests/test_xy_c1_firmware_inputs.py",
         ):
             with self.subTest(path=path):

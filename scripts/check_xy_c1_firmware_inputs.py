@@ -18,6 +18,9 @@ FIRMWARE_VALIDATION_CHECKERS = {
     "scripts/check_dhcp6c_duid_header_staging.py",
     "scripts/check_firmware_update_notification.py",
     "scripts/check_modem_wan_start_status.py",
+    # The PPPoE-MWAN source-contract checker gates target-specific compilation.
+    # Any change to this gate must also exercise the full MIPS firmware build.
+    "scripts/check_pppoe_mwan_status.py",
     "scripts/tests/test_xy_c1_firmware_inputs.py",
     "scripts/tests/test_libsqlite_configure_args.py",
     "scripts/tests/test_firefly_configure_failure.py",

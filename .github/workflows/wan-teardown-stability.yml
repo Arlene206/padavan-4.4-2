@@ -254,7 +254,7 @@ jobs:
           assert 'while [ "$mwan_cleanup_index" -le 255 ]' in mwan
           assert 'MWAN_CLEANUP_ONLY=1' in mwan and '"--cleanup"' in mwan
           assert "count reductions cannot orphan" in mwan
-          assert "cleanup-only mode removes interfaces" in mwan_test
+          assert "cleanup-only mode removes interfaces and stopped PPP credentials" in mwan_test
           assert "stale high-index interfaces" in mwan_test
           assert "stale interface deletion errors" in mwan_test
           ppp_stop = function_body(source, "stop_wan_ppp_locked(void)")
