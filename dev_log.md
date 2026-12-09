@@ -1,3 +1,11 @@
+## 2026-12-09 — Align process-lifecycle integration with IPTV marker helper
+
+- Exact-head process-lifecycle run `48336881752` on `32f1181ce56f32da514ff726bc84c6abdda6848c` failed only in the shared source checker: it still expected the old inline `nvram_set(..., "1")` after the checked marker publication had been factored into `iptv_proxy_msd_lite_marker_publish()`. All preceding test steps passed; this was stale test wiring, not a firmware/runtime failure.
+- Replaced the obsolete inline-write assertions with checks for checked NVRAM error propagation and both APP_MSD_LITE/udpxy compile-time marker values before either configuration/daemon launch. The dedicated IPTV NVRAM checker remains complementary.
+- Exact checker-fix commit and its process-lifecycle Actions result are recorded in the session handoff after validation.
+
+---
+
 ## 2026-12-09 — Match native WAN IPv6 route argv storage to eval ABI
 
 - The XY-C1 build reported `-Wdiscarded-qualifiers` in `wan6_native_route_delete()`: its callback context exposed the IPv6 gateway/interface as `const char *`, while the `eval()` argv macro builds a mutable `char *` vector. Both pointers are assigned from caller-owned mutable buffers and the rollback callback runs synchronously before those buffers leave scope; change the private context to `char *` and remove the casts.

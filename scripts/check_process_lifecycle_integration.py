@@ -686,14 +686,31 @@ assert "process_state == PROCESS_PRESENCE_UNKNOWN" in udpxy_start
 assert "process_state != PROCESS_PRESENCE_ABSENT" in udpxy_start
 assert 'launch_status = eval("/usr/bin/msd_lite"' in udpxy_start
 assert 'launch_status = eval("/usr/sbin/udpxy"' in udpxy_start
-# APP_MSD_LITE must publish its enable state successfully before daemon launch.
-assert 'marker_api_result = nvram_set("msd_lite_enable", "1");' in udpxy_start
-assert "rc_wan_nvram_write_status(marker_api_result, marker_errno)" in udpxy_start
+# Both firmware variants must publish the persisted endpoint selector through
+# the checked helper before either daemon-specific configuration or launch.
+marker_publish = c_function_body(
+    net_source, "iptv_proxy_msd_lite_marker_publish(int is_msd_lite)"
+)
+marker_publish_compact = "".join(marker_publish.split())
+udpxy_start_compact = "".join(udpxy_start.split())
+assert ('nvram_set("msd_lite_enable",'
+        'iptv_proxy_msd_lite_marker_value(is_msd_lite))') in marker_publish_compact
+assert "rc_wan_nvram_write_status(marker_api_result,marker_errno)" in marker_publish_compact
+assert "if(marker_status!=0)errno=marker_status;" in marker_publish_compact
+assert "return marker_status;" in marker_publish_compact
+assert "iptv_proxy_msd_lite_marker_publish(1)" in udpxy_start_compact
+assert "iptv_proxy_msd_lite_marker_publish(0)" in udpxy_start_compact
+assert ("#ifdefined(APP_MSD_LITE)"
+        "marker_status=iptv_proxy_msd_lite_marker_publish(1);"
+        "#else"
+        "marker_status=iptv_proxy_msd_lite_marker_publish(0);"
+        "#endif") in udpxy_start_compact
 assert "if (marker_status != 0)" in udpxy_start
-assert "cannot publish MSD Lite enable state; refusing daemon startup" in udpxy_start
-assert "return marker_status;" in udpxy_start
-assert udpxy_start.index('nvram_set("msd_lite_enable", "1")') < udpxy_start.index('eval("/usr/bin/msd_lite"')
-assert udpxy_start.index('if (marker_status != 0)') < udpxy_start.index('eval("/usr/bin/msd_lite"')
+assert "cannot publish IPTV proxy daemon type marker; refusing startup" in udpxy_start
+marker_publish_call = udpxy_start.index("iptv_proxy_msd_lite_marker_publish(1)")
+assert marker_publish_call < udpxy_start.index("msd_lite_config_publish(")
+assert marker_publish_call < udpxy_start.index('eval("/usr/bin/msd_lite"')
+assert marker_publish_call < udpxy_start.index('eval("/usr/sbin/udpxy"')
 assert "launch_status = iptv_proxy_confirm_started(process_name, launch_status);" in udpxy_start
 assert '"%s launch/readiness failed (status=%d errno=%d)"' in udpxy_start
 assert udpxy_start.count("if (launch_status != 0)") == 1
