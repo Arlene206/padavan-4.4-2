@@ -225,6 +225,25 @@ if "usb_modeswitch_copy_config_string(" not in header or \
 if "Abort" + chr(92) * 2 + "n" in header:
     fail("ParseParamString diagnostic must use a real newline escape")
 
+config_string_destinations = (
+    "TargetProductList", "MessageContent", "MessageContent2", "MessageContent3",
+)
+for destination in config_string_destinations:
+    declaration = re.search(
+        rf"\\bchar\\s+{destination}\\s*\\[\\s*LINE_DIM\\s*\\]\\s*;",
+        source,
+    )
+    call = f"ParseParamString(configFilename, {destination})"
+    if declaration is None or normalized_source.count(call) != 1:
+        fail(
+            f"{destination} must be a single LINE_DIM array destination "
+            "for ParseParamString"
+        )
+if normalized_source.count("ParseParamString(configFilename,") != len(
+    config_string_destinations
+):
+    fail("unexpected ParseParamString destination or missing config string field")
+
 allocation_call = source.index("ConfigBuffer[numLines] = usb_modeswitch_duplicate_string(Str, malloc);")
 allocation_null = source.index("if (ConfigBuffer[numLines] == NULL)", allocation_call)
 allocation_abort = source.index("abortExit();", allocation_null)
@@ -751,4 +770,5 @@ required_paths = {
 if not required_paths.issubset(push_paths):
     fail(f"workflow trigger omitted required paths: {sorted(required_paths - push_paths)}")
 
+print("USB modeswitch config string destination capacity policy: PASS")
 print("USB modeswitch argument source check: PASS")
