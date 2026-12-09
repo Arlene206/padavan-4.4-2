@@ -151,15 +151,37 @@ static void test_candidate_result(void)
 }
 
 
+static void test_start_time_selection_uses_process_age(void)
+{
+	/* No prior candidate always selects the first valid start-time sample. */
+	assert(pgrep_pid_start_time_preferred(100UL, 0UL, 0, 1) == 1);
+	assert(pgrep_pid_start_time_preferred(100UL, 0UL, 0, 0) == 1);
+
+	/* Oldest means the smallest start_time, independent of PID traversal order. */
+	assert(pgrep_pid_start_time_preferred(90UL, 100UL, 1, 1) == 1);
+	assert(pgrep_pid_start_time_preferred(110UL, 100UL, 1, 1) == 0);
+
+	/* Newest means the largest start_time, not the last enumerated PID. */
+	assert(pgrep_pid_start_time_preferred(110UL, 100UL, 1, 0) == 1);
+	assert(pgrep_pid_start_time_preferred(90UL, 100UL, 1, 0) == 0);
+
+	/* Equal clock ticks do not replace the first candidate. */
+	assert(pgrep_pid_start_time_preferred(100UL, 100UL, 1, 1) == 0);
+	assert(pgrep_pid_start_time_preferred(100UL, 100UL, 1, 0) == 0);
+
+	errno = 0;
+	assert(pgrep_pid_start_time_preferred(100UL, 0UL, 2, 1) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(pgrep_pid_start_time_preferred(100UL, 0UL, 0, 2) == -1);
+	assert(errno == EINVAL);
+}
+
 static void test_scan_error_signal_gate(void)
 {
-	assert(pgrep_pid_scan_error_blocks_signal(0, 0, 0) == 0);
-	assert(pgrep_pid_scan_error_blocks_signal(0, 0, 1) == 0);
-	assert(pgrep_pid_scan_error_blocks_signal(EIO, 0, 0) == 1);
-	assert(pgrep_pid_scan_error_blocks_signal(EIO, 0, 1) == 1);
-	assert(pgrep_pid_scan_error_blocks_signal(EACCES, 1, 0) == 1);
-	/* -o stops after its first match; no incomplete tail was required. */
-	assert(pgrep_pid_scan_error_blocks_signal(EIO, 1, 1) == 0);
+	assert(pgrep_pid_scan_error_blocks_signal(0) == 0);
+	assert(pgrep_pid_scan_error_blocks_signal(EIO) == 1);
+	assert(pgrep_pid_scan_error_blocks_signal(EACCES) == 1);
 }
 
 static void test_kill_result_controls_pkills_exit_status(void)
@@ -181,10 +203,11 @@ static void test_kill_result_controls_pkills_exit_status(void)
 int main(void)
 {
 	test_bounded_procfs_record_read();
+	test_start_time_selection_uses_process_age();
 	test_scan_error_signal_gate();
 	test_stat_identity_parser();
 	test_candidate_result();
 	test_kill_result_controls_pkills_exit_status();
-	puts("BusyBox pkill current-command, PID-generation and signal-result policy regression: PASS");
+	puts("BusyBox pgrep oldest/newest selection, pkill current-command and PID-generation policy regression: PASS");
 	return 0;
 }

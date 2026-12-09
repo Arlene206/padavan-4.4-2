@@ -183,16 +183,34 @@ pgrep_pid_candidate_result(int stat_before_status, int cmdline_before_status,
 	return 1;
 }
 
-/* Do not let later successful PID rechecks erase an incomplete inventory. */
+/*
+ * Oldest/newest selection needs the complete inventory: /proc enumeration
+ * order and PID values are not a reliable proxy for process start time.
+ */
 static inline int
-pgrep_pid_scan_error_blocks_signal(int scan_error, int oldest_early_stop,
-                                   int matched_pid)
+pgrep_pid_start_time_preferred(unsigned long candidate_start_time,
+                               unsigned long selected_start_time,
+                               int selected_valid, int prefer_oldest)
 {
-	if (scan_error == 0)
-		return 0;
-	if (oldest_early_stop && matched_pid)
-		return 0;
-	return 1;
+	if ((selected_valid != 0 && selected_valid != 1) ||
+	    (prefer_oldest != 0 && prefer_oldest != 1)) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (!selected_valid) {
+		errno = 0;
+		return 1;
+	}
+	errno = 0;
+	return prefer_oldest ? candidate_start_time < selected_start_time :
+		candidate_start_time > selected_start_time;
+}
+
+/* A partial inventory cannot establish either the oldest or newest process. */
+static inline int
+pgrep_pid_scan_error_blocks_signal(int scan_error)
+{
+	return scan_error != 0;
 }
 
 /* A match is not a successful pkill unless kill(2) actually delivered it. */

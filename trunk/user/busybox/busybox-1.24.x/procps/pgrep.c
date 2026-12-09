@@ -294,13 +294,13 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	int pending_count;
 	int i;
 	int identity_error;
-	int last_pid;
-	int last_generation_valid;
-	unsigned long last_start_time;
+	int selected_pid;
+	int selected_generation_valid;
+	unsigned long selected_start_time;
 	struct pgrep_pid_candidate *pending_pids;
 	struct pgrep_pid_candidate *grown_pending;
 	int sid2match, ppid2match;
-	char *cmd_last;
+	char *selected_cmd;
 	procps_status_t *proc;
 	/* These are initialized to 0 */
 	struct {
@@ -341,7 +341,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	scan_mask = PSSCAN_COMM | PSSCAN_ARGV0;
 	if (OPT_FULL)
 		scan_mask |= PSSCAN_ARGVN;
-	if (pkill)
+	if (pkill || OPT_FIRST || OPT_LAST)
 		scan_mask |= PSSCAN_START_TIME;
 
 	/* One pattern is required, if no -s and no -P */
@@ -357,10 +357,10 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	pending_pids = NULL;
 	identity_error = 0;
 	allocation_error = 0;
-	last_pid = 0;
-	last_start_time = 0;
-	last_generation_valid = 1;
-	cmd_last = NULL;
+	selected_pid = 0;
+	selected_start_time = 0;
+	selected_generation_valid = 0;
+	selected_cmd = NULL;
 	proc = NULL;
 	errno = 0;
 	while ((proc = procps_scan(proc, scan_mask)) != NULL) {
@@ -391,39 +391,37 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 		    && (!OPT_ANCHOR || (re_match[0].rm_so == 0 && re_match[0].rm_eo == (regoff_t)strlen(cmd)))
 		    ) ^ OPT_INVERT
 		) {
-			if (pkill && OPT_FIRST) {
-				int match_status = pgrep_candidate_matches_current(
-					(pid_t)proc->pid, proc->start_time, argv[0],
-					&re_buffer, ppid2match, sid2match, OPT_INVERT,
-					OPT_ANCHOR, OPT_FULL);
-				if (match_status == 0)
-					continue; /* current command no longer matches */
-				if (match_status < 0) {
+			if (OPT_FIRST || OPT_LAST) {
+				int preferred = pgrep_pid_start_time_preferred(
+					proc->start_time, selected_start_time,
+					selected_generation_valid, OPT_FIRST != 0);
+
+				if (preferred < 0) {
 					identity_error = 1;
 					free_procps_scan(proc);
 					proc = NULL;
 					break;
 				}
-			}
-			matched_pid = proc->pid;
-			if (OPT_LAST) {
-				{
-				char *saved_cmd = strdup(cmd);
+				if (preferred) {
+					char *saved_cmd = strdup(cmd);
 
-				if (!saved_cmd) {
-					allocation_error = errno > 0 ? errno : ENOMEM;
-					free_procps_scan(proc);
-					proc = NULL;
-					errno = allocation_error;
-					break;
+					if (!saved_cmd) {
+						allocation_error = errno > 0 ? errno : ENOMEM;
+						free_procps_scan(proc);
+						proc = NULL;
+						errno = allocation_error;
+						break;
+					}
+					free(selected_cmd);
+					selected_cmd = saved_cmd;
+					matched_pid = proc->pid;
+					selected_pid = proc->pid;
+					selected_start_time = proc->start_time;
+					selected_generation_valid = 1;
 				}
-				free(cmd_last);
-				cmd_last = saved_cmd;
-			}
-				last_pid = proc->pid;
-				last_start_time = proc->start_time;
 				continue;
 			}
+			matched_pid = proc->pid;
 			/* Keep PID generations private until the full scan completes. */
 			if (pkill && !OPT_FIRST) {
 				grown_pending = procps_pidlist_vector_grow_with(
@@ -472,22 +470,19 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 		}
 		pending_count = kept;
 	}
-	if (pkill && OPT_LAST && cmd_last && last_pid != 0 &&
-	    !identity_error) {
+	if (pkill && selected_cmd && selected_pid != 0 && !identity_error) {
 		int status = pgrep_candidate_matches_current(
-			(pid_t)last_pid, last_start_time, argv[0], &re_buffer,
+			(pid_t)selected_pid, selected_start_time, argv[0], &re_buffer,
 			ppid2match, sid2match, OPT_INVERT, OPT_ANCHOR, OPT_FULL);
 		if (status == 0)
-			last_generation_valid = 0;
+			selected_generation_valid = 0;
 		else if (status < 0)
 			identity_error = 1;
 	}
 
-	/* -n needs a complete inventory before selecting the newest PID.
-	 * -o may stop early by definition once its first match is found. */
+	/* Start time, not PID value or procfs iteration order, defines process age. */
 	if (identity_error || allocation_error != 0 ||
-	    pgrep_pid_scan_error_blocks_signal(scan_error, OPT_FIRST != 0,
-	                                       matched_pid != 0)) {
+	    pgrep_pid_scan_error_blocks_signal(scan_error)) {
 		if (identity_error && errno != 0)
 			scan_error = errno;
 		if (allocation_error != 0)
@@ -495,7 +490,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 		if (scan_error == 0)
 			scan_error = EIO;
 		if (ENABLE_FEATURE_CLEAN_UP) {
-			free(cmd_last);
+			free(selected_cmd);
 			free(pending_pids);
 		}
 		errno = scan_error;
@@ -506,22 +501,23 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 		return EXIT_FAILURE;
 	}
 
-	if (cmd_last) {
+	if (selected_cmd) {
 		if (!pkill) {
-			if (act(matched_pid, cmd_last, signo) > 0)
+			if (act(selected_pid, selected_cmd, signo) > 0)
 				signaled_count++;
-		} else if (last_generation_valid) {
+		} else if (selected_generation_valid) {
 			int status = pgrep_candidate_matches_current(
-				(pid_t)last_pid, last_start_time, argv[0], &re_buffer,
-				ppid2match, sid2match, OPT_INVERT, OPT_ANCHOR, OPT_FULL);
+				(pid_t)selected_pid, selected_start_time, argv[0],
+				&re_buffer, ppid2match, sid2match, OPT_INVERT,
+				OPT_ANCHOR, OPT_FULL);
 			if (status > 0) {
-				if (act(matched_pid, cmd_last, signo) > 0)
+				if (act(selected_pid, selected_cmd, signo) > 0)
 					signaled_count++;
 			} else if (status < 0) {
 				scan_error = errno ? errno : EIO;
-				bb_perror_msg("cannot validate newest PID before signal");
+				bb_perror_msg("cannot validate selected PID before signal");
 				if (ENABLE_FEATURE_CLEAN_UP) {
-					free(cmd_last);
+					free(selected_cmd);
 					free(pending_pids);
 				}
 				errno = scan_error;
@@ -529,7 +525,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 			}
 		}
 		if (ENABLE_FEATURE_CLEAN_UP)
-			free(cmd_last);
+			free(selected_cmd);
 	}
 	/* Recheck each process generation immediately before the signal. */
 	for (i = 0; i < pending_count; i++) {

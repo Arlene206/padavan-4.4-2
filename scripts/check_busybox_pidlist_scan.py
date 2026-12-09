@@ -615,7 +615,10 @@ require("ppid2match" in pgrep_candidate and "sid2match" in pgrep_candidate and
 require("pgrep_stat_identity_parse" in PGREP_POLICY and
         "procps_stat_comm_bounds" in PGREP_POLICY and
         "procps_stat_pid_start_time" in PGREP_POLICY and
-        "pgrep_pid_candidate_result" in PGREP_POLICY,
+        "pgrep_pid_candidate_result" in PGREP_POLICY and
+        "pgrep_pid_start_time_preferred" in PGREP_POLICY and
+        "candidate_start_time < selected_start_time" in PGREP_POLICY and
+        "candidate_start_time > selected_start_time" in PGREP_POLICY,
         "the pgrep policy must parse PID-bound stat identity and classify incomplete or mismatched snapshots")
 
 pgrep_reader = body(PGREP, "static int pgrep_read_procfs_file(")
@@ -639,6 +642,13 @@ for token in ("test_stat_identity_parser", "test_candidate_result",
     require(token in PGREP_POLICY_TEST,
             f"pkill current-command regression must retain {token}")
 
+for token in ("test_start_time_selection_uses_process_age",
+               "pgrep_pid_start_time_preferred(90UL, 100UL, 1, 1) == 1",
+               "pgrep_pid_start_time_preferred(110UL, 100UL, 1, 0) == 1",
+               "pgrep_pid_scan_error_blocks_signal(EIO) == 1"):
+    require(token in PGREP_POLICY_TEST,
+            f"pgrep oldest/newest selection regression must retain {token}")
+
 pgrep_act = body(PGREP, "static int act(unsigned pid, char *cmd, int signo)")
 require("int kill_status = kill(pid, signo);" in pgrep_act and
         "pgrep_pid_signal_result(kill_status, kill_error)" in pgrep_act,
@@ -653,14 +663,16 @@ for token in ("pgrep_pid_signal_result(-1, EPERM) == 0",
     require(token in PGREP_POLICY_TEST, f"pkill signal-result regression must retain {token}")
 pgrep_main = body(PGREP, "int pgrep_main(")
 pgrep_scan = pgrep_main.index("while ((proc = procps_scan(")
-pgrep_last_strdup = pgrep_main.index("char *saved_cmd = strdup(cmd);", pgrep_scan)
-pgrep_last_failure = pgrep_main.index("if (!saved_cmd)", pgrep_last_strdup)
-pgrep_last_cleanup = pgrep_main.index("free_procps_scan(proc);", pgrep_last_failure)
-pgrep_last_reset = pgrep_main.index("proc = NULL;", pgrep_last_cleanup)
-pgrep_last_errno = pgrep_main.index("errno = allocation_error;", pgrep_last_reset)
-pgrep_last_break = pgrep_main.index("break;", pgrep_last_errno)
+pgrep_select = pgrep_main.index("if (OPT_FIRST || OPT_LAST)", pgrep_scan)
+pgrep_preference = pgrep_main.index("pgrep_pid_start_time_preferred(", pgrep_select)
+pgrep_selected_strdup = pgrep_main.index("char *saved_cmd = strdup(cmd);", pgrep_preference)
+pgrep_selected_failure = pgrep_main.index("if (!saved_cmd)", pgrep_selected_strdup)
+pgrep_selected_cleanup = pgrep_main.index("free_procps_scan(proc);", pgrep_selected_failure)
+pgrep_selected_reset = pgrep_main.index("proc = NULL;", pgrep_selected_cleanup)
+pgrep_selected_errno = pgrep_main.index("errno = allocation_error;", pgrep_selected_reset)
+pgrep_selected_break = pgrep_main.index("break;", pgrep_selected_errno)
 pgrep_stage_grow = pgrep_main.index(
-    "grown_pending = procps_pidlist_vector_grow_with(", pgrep_last_break
+    "grown_pending = procps_pidlist_vector_grow_with(", pgrep_selected_break
 )
 pgrep_stage_failure = pgrep_main.index("if (!grown_pending)", pgrep_stage_grow)
 pgrep_stage_cleanup = pgrep_main.index("free_procps_scan(proc);", pgrep_stage_failure)
@@ -670,7 +682,9 @@ pgrep_stage_break = pgrep_main.index("break;", pgrep_stage_errno)
 pgrep_stage = pgrep_main.index(
     "pending_pids[pending_count].pid = proc->pid", pgrep_stage_break
 )
-pgrep_stage_time = pgrep_main.index("pending_pids[pending_count].start_time = proc->start_time", pgrep_stage)
+pgrep_stage_time = pgrep_main.index(
+    "pending_pids[pending_count].start_time = proc->start_time", pgrep_stage
+)
 pgrep_preflight = pgrep_main.index("if (pkill && pending_count != 0", pgrep_stage_time)
 pgrep_error = pgrep_main.index(
     "if (identity_error || allocation_error != 0 ||", pgrep_preflight
@@ -682,47 +696,47 @@ pgrep_commit = pgrep_main.index("for (i = 0; i < pending_count; i++)", pgrep_err
 pgrep_recheck = pgrep_main.index("pgrep_candidate_matches_current(", pgrep_commit)
 pgrep_kill = pgrep_main.index("act(pending_pids[i].pid, NULL, signo)", pgrep_recheck)
 require("PSSCAN_START_TIME" in pgrep_main and
+        "if (pkill || OPT_FIRST || OPT_LAST)" in pgrep_main and
         "return realloc(items, bytes);" in PGREP and
         "pending_pids = xrealloc_vector(" not in pgrep_main and
-        "cmd_last = xstrdup(cmd);" not in pgrep_main and
-        "cmd_last = saved_cmd;" in pgrep_main and
-        pgrep_scan < pgrep_last_strdup < pgrep_last_failure <
-        pgrep_last_cleanup < pgrep_last_reset < pgrep_last_errno <
-        pgrep_last_break < pgrep_stage_grow < pgrep_stage_failure <
-        pgrep_stage_cleanup < pgrep_stage_reset < pgrep_stage_errno <
-        pgrep_stage_break < pgrep_stage < pgrep_stage_time < pgrep_preflight <
-        pgrep_error < pgrep_allocation_report and
+        "selected_cmd = saved_cmd;" in pgrep_main and
+        "selected_start_time = proc->start_time;" in pgrep_main and
+        "selected_pid = proc->pid;" in pgrep_main and
+        pgrep_scan < pgrep_select < pgrep_preference < pgrep_selected_strdup <
+        pgrep_selected_failure < pgrep_selected_cleanup < pgrep_selected_reset <
+        pgrep_selected_errno < pgrep_selected_break < pgrep_stage_grow <
+        pgrep_stage_failure < pgrep_stage_cleanup < pgrep_stage_reset <
+        pgrep_stage_errno < pgrep_stage_break < pgrep_stage < pgrep_stage_time <
+        pgrep_preflight < pgrep_error < pgrep_allocation_report and
         pgrep_commit < pgrep_recheck < pgrep_kill and
         "pending_pids[kept++] = pending_pids[i];" in pgrep_main and
-        pgrep_main.count("pgrep_candidate_matches_current(") == 5,
-        "pkill must stage PID generations, revalidate every current match before signal and fail closed")
+        "pgrep_pid_start_time_preferred" in PGREP_POLICY and
+        "pgrep_pid_scan_error_blocks_signal(scan_error)" in pgrep_main and
+        "pgrep_pid_scan_error_blocks_signal(scan_error," not in pgrep_main and
+        "break;" not in pgrep_main[pgrep_select:pgrep_stage_grow],
+        "pgrep/pkill -o and -n must select by process start_time after a complete inventory; pkill then revalidates PID generations before signalling")
 
-first_branch = pgrep_main.index("if (pkill && OPT_FIRST)")
-first_recheck = pgrep_main.index("pgrep_candidate_matches_current(", first_branch)
-first_signal = pgrep_main.index("act(proc->pid, cmd, signo)", first_recheck)
-require(first_recheck < first_signal and
-        "current command no longer matches" in pgrep_main[first_branch:first_signal],
-        "pkill -o must recheck all match predicates before its early signal")
-
-last_preflight = pgrep_main.index("if (pkill && OPT_LAST && cmd_last && last_pid != 0")
-last_action = pgrep_main.index("if (cmd_last)")
-last_recheck = pgrep_main.index("pgrep_candidate_matches_current(", last_action)
-last_signal = pgrep_main.index("act(matched_pid, cmd_last, signo)", last_recheck)
-last_error = pgrep_main.index("return EXIT_FAILURE;", last_recheck)
-require(last_preflight < last_action < last_recheck < last_signal < last_error and
-        "last_start_time = proc->start_time;" in pgrep_main and
-        "if (status > 0)" in pgrep_main[last_recheck:last_signal] and
-        "if (status < 0)" in pgrep_main[last_recheck:last_error],
-        "pkill -n must revalidate its delayed newest candidate's current filters before signaling")
+selected_preflight = pgrep_main.index(
+    "if (pkill && selected_cmd && selected_pid != 0"
+)
+selected_action = pgrep_main.index("if (selected_cmd)", selected_preflight)
+selected_recheck = pgrep_main.index("pgrep_candidate_matches_current(", selected_action)
+selected_signal = pgrep_main.index("act(selected_pid, selected_cmd, signo)", selected_recheck)
+selected_error = pgrep_main.index("return EXIT_FAILURE;", selected_recheck)
+require(selected_preflight < selected_action < selected_recheck < selected_signal < selected_error and
+        "selected_start_time = proc->start_time;" in pgrep_main and
+        "if (status > 0)" in pgrep_main[selected_recheck:selected_signal] and
+        "if (status < 0)" in pgrep_main[selected_recheck:selected_error],
+        "pkill -o/-n must revalidate the selected PID generation and current command immediately before signal")
 
 require("free_procps_scan(proc);" in pgrep_main and
-        "free_procps_scan(proc);" in pgrep_main[pgrep_last_failure:pgrep_stage_grow] and
+        "free_procps_scan(proc);" in pgrep_main[pgrep_selected_failure:pgrep_stage_grow] and
         "free_procps_scan(proc);" in pgrep_main[pgrep_stage_failure:pgrep_stage] and
         "allocation_error = errno > 0 ? errno : ENOMEM;" in pgrep_main and
         "if (allocation_error != 0)" in pgrep_main[pgrep_error:pgrep_allocation_report + 120] and
         "if (identity_error || allocation_error != 0 ||" in pgrep_main and
-        "pgrep_pid_scan_error_blocks_signal(scan_error, OPT_FIRST != 0," in pgrep_main,
-        "manual early exits must close the procfs iterator and identity errors must fail even for -o")
+        "pgrep_pid_scan_error_blocks_signal(scan_error)" in pgrep_main,
+        "manual error exits must close the procfs iterator and incomplete scans must block oldest/newest decisions")
 
 for path in ("trunk/user/busybox/busybox-1.24.x/include/pgrep_pid_policy.h",
              "trunk/user/busybox/busybox-1.24.x/libbb/tests/pgrep_pid_policy.c"):
