@@ -1,3 +1,11 @@
+## 2026-12-09 — Retry interrupted CheckPC STTY child wait
+
+- The STTY portability probe's second child-wait loop treated `waitpid()` returning `EINTR` as a fatal test failure and stopped waiting, even though the child could still be running. The preceding lock test and later file-lock tests already retry `EINTR`.
+- Made only non-`EINTR` wait errors fatal; interrupted waits now return to the loop and continue collecting the child status.
+- Extended the LPRng SIGCHLD source-contract checker to pin the `Test_port()` STTY wait branch so the retry behavior cannot silently regress.
+- Parent main: `eca73d6aa7312e59a26318002ddd435f284e99c7`.
+
+---
 ## 2026-12-09 — Align DNS Forwarder legacy checker assertion with staged publication
 
 - Exact-head DNS Forwarder workflow #48238437466 failed in the Python source-contract step before compiling/running host regressions. A second, older assertion later in the same checker still required direct appends to the public snapshot, contradicting the newly staged candidate buffer.

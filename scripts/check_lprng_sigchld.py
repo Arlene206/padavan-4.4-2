@@ -726,3 +726,30 @@ reap_test = Path("trunk/user/LPRng/src/src/tests/lpd_child_reap_policy.c").read_
 assert "lpd_untracked_child_kill_result(pid_t child" in reap_policy
 assert "test_untracked_child_termination_requires_a_safe_direct_child_result" in reap_test
 print("LPRng deferred SIGUSR2 worker-publication regression contract: PASS")
+
+# Test_port() also waits for the child running the STTY portability probe.
+# EINTR does not mean that child exited; keep waiting instead of reporting a
+# false failure and abandoning an owned child.
+checkpc_source = Path("trunk/user/LPRng/src/src/common/checkpc.c").read_text()
+test_port_start = checkpc_source.index("void Test_port(")
+test_port_open = checkpc_source.index("{", test_port_start)
+test_port_depth = 0
+for test_port_position in range(test_port_open, len(checkpc_source)):
+    if checkpc_source[test_port_position] == "{":
+        test_port_depth += 1
+    elif checkpc_source[test_port_position] == "}":
+        test_port_depth -= 1
+        if test_port_depth == 0:
+            test_port_body = checkpc_source[test_port_open + 1:test_port_position]
+            break
+else:
+    raise AssertionError("incomplete CheckPC Test_port function")
+
+stty_start = test_port_body.index("Checking stty functions")
+stty_wait_start = test_port_body.index(
+    "result = plp_waitpid( -1, &status, 0 );", stty_start)
+stty_wait_end = test_port_body.index(
+    "if( status == 0 )", stty_wait_start)
+stty_wait = test_port_body[stty_wait_start:stty_wait_end]
+assert "else if( result == -1 && errno != EINTR )" in stty_wait
+assert "else if( result == -1 && errno == EINTR )" not in stty_wait

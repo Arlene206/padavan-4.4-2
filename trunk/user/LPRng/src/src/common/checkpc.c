@@ -1320,7 +1320,7 @@ void Test_port(int ruid, int euid, char *serial_line )
 					break;
 				} else if( (result == -1 && errno == ECHILD) || result == 0 ){
 					break;
-				} else if( result == -1 && errno == EINTR ){
+				} else if( result == -1 && errno != EINTR ){
 					FPRINTF( STDERR,
 						"plp_waitpid() failed!  This should not happen!");
 					status = -1;
