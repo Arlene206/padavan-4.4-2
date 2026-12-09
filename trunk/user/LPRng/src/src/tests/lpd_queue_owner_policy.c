@@ -98,6 +98,12 @@ test_inconsistent_generation_pair_fails_closed(void)
 	/* A valid generation still distinguishes a reused PID from its owner. */
 	assert(lpd_queue_owner_record_is_active(1, (pid_t)1234, 1, 0) == 1);
 	assert(lpd_queue_owner_record_is_active(1, (pid_t)1234, 0, 0) == 0);
+}
+
+static void
+test_unparseable_generation_value_remains_active(void)
+{
+	/* Find_first_key sees a bare marker while Find_str_value has no value. */
 	assert(lpd_queue_owner_record_is_active(1, (pid_t)1234, -1, 0) == 1);
 }
 
@@ -118,6 +124,7 @@ main(void)
 {	test_recorded_job_owner_requires_exact_pid_generation();
 	test_generation_status_overrides_reused_numeric_pid_liveness();
 	test_inconsistent_generation_pair_fails_closed();
+	test_unparseable_generation_value_remains_active();
 	test_legacy_records_keep_numeric_pid_fallback();
 
 	test_record_preserves_legacy_pid_prefix();

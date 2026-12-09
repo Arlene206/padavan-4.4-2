@@ -74,11 +74,15 @@ require('#include "lpd_jobs.h"' in getqueue_source and
         "getqueue.c must include the job-owner generation API and status policy")
 owner_probe = body(getqueue_source,
                    "lpd_server_job_pid_is_alive(struct line_list *job_info)")
+identity_presence = owner_probe.index(
+    'Find_first_key(job_info, "SERVER_IDENTITY", Value_sep, 0) == 0')
 identity_lookup = owner_probe.index('Find_str_value(job_info, "SERVER_IDENTITY", Value_sep)')
-identity_validation = owner_probe.index('lpd_job_server_identity_status((pid_t)server_pid,')
-require(identity_lookup < identity_validation and
+identity_validation = owner_probe.index('lpd_job_server_identity_status((pid_t)server_pid, identity)')
+require(identity_presence < identity_lookup < identity_validation and
+        "identity_state = identity ?" in owner_probe and
+        ": -1;" in owner_probe and
         "if (server_pid <= 1)" not in owner_probe,
-        "a generation record must be examined before rejecting an invalid SERVER PID")
+        "a present but unparseable generation marker must remain UNKNOWN even with an invalid SERVER PID")
 for required in (
     'Find_flag_value(job_info, SERVER, Value_sep)',
     'lpd_queue_owner_record_is_active(1, (pid_t)server_pid,',
@@ -99,6 +103,12 @@ require("process_inventory_scan(\"lpd\", &snapshot)" in identity_status and
         "lpd_queue_owner_generation_matches(" in identity_status and
         "process_identity_validate(\"lpd\"" in identity_status,
         "exported LPD owner check must preserve procfs tri-state and exact-generation validation")
+remove_done = body(jobs_source, "int Remove_done_jobs( void )")
+require('Find_first_key(&job.info, "SERVER_IDENTITY",' in remove_done and
+        "if (server_identity_present)" in remove_done and
+        "server_identity ?" in remove_done and
+        "lpd_job_server_identity_status((pid_t)pid, server_identity)" in remove_done,
+        "done-job retention must fail closed on a bare or unparseable identity marker")
 require("lpd_job_server_identity_status(pid_t expected_pid, const char *record);" in jobs_header,
         "job-owner generation check must be declared for getqueue.c")
 for required in ("return generation_state != 0;",
@@ -109,6 +119,7 @@ for required in ("return generation_state != 0;",
             "queue-owner status policy must retain " + required)
 for marker in ("test_generation_status_overrides_reused_numeric_pid_liveness",
                "test_inconsistent_generation_pair_fails_closed",
+               "test_unparseable_generation_value_remains_active",
                "test_legacy_records_keep_numeric_pid_fallback",
                "lpd_queue_owner_is_active(1, -1, 0) == 1",
                "lpd_queue_owner_record_is_active(1, (pid_t)0, -1, 0) == 1"):

@@ -3241,7 +3241,7 @@ int Remove_done_jobs( void )
 	int removed = 0;
 	time_t tm;
 	int job_index, info_index, pid, remove, error, done, incoming;
-	int owner_state;
+	int owner_state, server_identity_present;
 	char *server_identity;
 	struct line_list info;
 	char tval[SMALLBUFFER];
@@ -3278,10 +3278,12 @@ int Remove_done_jobs( void )
 			remove, done, error, incoming );
 		if( !remove ) continue;
 		pid = Find_flag_value(&job.info,SERVER,Value_sep);
+		server_identity_present = Find_first_key(&job.info, "SERVER_IDENTITY",
+							 Value_sep, 0) == 0;
 		server_identity = Find_str_value(&job.info,"SERVER_IDENTITY",Value_sep);
-		if (server_identity) {
-			owner_state = lpd_job_server_identity_status((pid_t)pid,
-							 server_identity);
+		if (server_identity_present) {
+			owner_state = server_identity ?
+				lpd_job_server_identity_status((pid_t)pid, server_identity) : -1;
 			if (owner_state != 0) {
 				DEBUG3("Remove_done_jobs: '%s' owner %d is active or unverified (state %d)",
 				       hold_file, pid, owner_state );

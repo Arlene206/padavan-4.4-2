@@ -100,17 +100,18 @@ static int
 lpd_server_job_pid_is_alive(struct line_list *job_info)
 {
 	int caller_errno = errno;
-	int server_pid, identity_state, result = 0;
+	int server_pid, identity_state, result = 0, identity_present;
 	char *identity;
 
 	if (!job_info)
 		goto out;
 	server_pid = Find_flag_value(job_info, SERVER, Value_sep);
+	identity_present = Find_first_key(job_info, "SERVER_IDENTITY", Value_sep, 0) == 0;
 	identity = Find_str_value(job_info, "SERVER_IDENTITY", Value_sep);
-	if (identity) {
-		/* Even an invalid PID paired with an identity record is UNKNOWN. */
-		identity_state = lpd_job_server_identity_status((pid_t)server_pid,
-							 identity);
+	if (identity_present) {
+		/* A bare/malformed identity marker is UNKNOWN, never a legacy record. */
+		identity_state = identity ?
+			lpd_job_server_identity_status((pid_t)server_pid, identity) : -1;
 		result = lpd_queue_owner_record_is_active(1, (pid_t)server_pid,
 							  identity_state, 0);
 	} else {
