@@ -5,6 +5,7 @@
 
 #include "libbb.h"
 #include "bb_archive.h"
+#include "transformer_child_wait_policy.h"
 
 void FAST_FUNC init_transformer_state(transformer_state_t *xstate)
 {
@@ -70,33 +71,8 @@ ssize_t FAST_FUNC xtransformer_write(transformer_state_t *xstate, const void *bu
 
 void check_errors_in_children(int signo)
 {
-	int status;
-
-	if (!signo) {
-		/* block waiting for any child */
-		if (wait(&status) < 0)
-//FIXME: check EINTR?
-			return; /* probably there are no children */
-		goto check_status;
-	}
-
-	/* Wait for any child without blocking */
-	for (;;) {
-		if (wait_any_nohang(&status) < 0)
-//FIXME: check EINTR?
-			/* wait failed?! I'm confused... */
-			return;
- check_status:
-		/*if (WIFEXITED(status) && WEXITSTATUS(status) == 0)*/
-		/* On Linux, the above can be checked simply as: */
-		if (status == 0)
-			/* this child exited with 0 */
-			continue;
-		/* Cannot happen:
-		if (!WIFSIGNALED(status) && !WIFEXITED(status)) ???;
-		 */
+	if (bb_transformer_check_children(signo, waitpid) != 0)
 		bb_got_signal = 1;
-	}
 }
 
 /* transformer(), more than meets the eye */
