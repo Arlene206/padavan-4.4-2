@@ -39,6 +39,8 @@ assert "command() { return 127; }" in test
 assert "process inventory required optional command builtin" in test
 assert "TEST_EXE_REUSE_ON_STAT=1" in test
 assert "transmission_signal_identity HUP 123 7101" in test
+assert "PID generation change should be UNKNOWN" in test
+assert "stale generation did not fail closed at the signal boundary" in test
 assert "replacement Transmission process received a signal" in test
 state_start = source.index("transmission_process_state_once()")
 state_end = source.index("\n}\n\ntransmission_process_state()", state_start)

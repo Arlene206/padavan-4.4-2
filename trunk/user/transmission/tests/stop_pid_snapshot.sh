@@ -103,8 +103,13 @@ echo "Transmission process-name spoof rejection: PASS"
 reset_state
 make_proc 123 transmission-daemon "$TEST_BIN" 4001
 if transmission_process_identity_matches 123 3999; then fail "stale start time was accepted"; else status=$?; fi
-[ "$status" -eq 1 ] || fail "PID reuse should be an identity mismatch"
-transmission_signal_identity HUP 123 3999 || fail "stale snapshot should be safely skipped"
+[ "$status" -eq 2 ] || fail "PID generation change should be UNKNOWN, not a definite non-match"
+if transmission_signal_identity HUP 123 3999; then
+  fail "stale generation was treated as a verified signal target"
+else
+  signal_status=$?
+fi
+[ "$signal_status" -eq 2 ] || fail "stale generation did not fail closed at the signal boundary ($signal_status)"
 [ ! -s "$EVENTS" ] || fail "stale PID snapshot signalled a replacement process"
 echo "Transmission PID reuse/start-time fencing: PASS"
 reset_state
