@@ -145,6 +145,18 @@ test_write_stops_after_eintr_budget_is_exhausted(void)
 }
 
 static void
+test_write_zero_progress_is_returned_without_retry(void)
+{
+    fake_io_t fake;
+    const char payload[] = "data";
+
+    reset_fake(&fake, 0U, 0, 0);
+    assert(pppd_pidfile_write_with_retry(17, payload, sizeof(payload) - 1U,
+                                         fake_write, &fake) == 0);
+    assert(fake.calls == 1U);
+}
+
+static void
 test_write_preserves_hard_errors(void)
 {
     fake_io_t fake;
@@ -181,6 +193,7 @@ main(void)
     test_read_preserves_hard_errors_and_eof();
     test_write_retries_through_budget_and_preserves_short_write();
     test_write_stops_after_eintr_budget_is_exhausted();
+    test_write_zero_progress_is_returned_without_retry();
     test_write_preserves_hard_errors();
     test_missing_callbacks_are_rejected();
     puts("PPPD bounded PID-file I/O retry policy: PASS");

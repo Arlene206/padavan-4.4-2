@@ -26,6 +26,9 @@ assert "read(fd," not in read_body
 assert "pppd_pidfile_write_with_retry(" in write_body
 assert "pppd_pidfile_system_write" in write_body
 assert "write(fd," not in write_body
+zero_write_guard = write_body.split("if (count == 0)", 1)[1].split("}", 1)[0]
+assert "errno = EIO;" in zero_write_guard
+assert "goto failed;" in zero_write_guard
 
 assert "return read(fd, buffer, count);" in SRC
 assert "return write(fd, buffer, count);" in SRC
@@ -35,6 +38,7 @@ for test_name in (
     "test_read_preserves_hard_errors_and_eof",
     "test_write_retries_through_budget_and_preserves_short_write",
     "test_write_stops_after_eintr_budget_is_exhausted",
+    "test_write_zero_progress_is_returned_without_retry",
     "test_write_preserves_hard_errors",
     "test_missing_callbacks_are_rejected",
 ):
