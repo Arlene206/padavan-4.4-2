@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import re
 from pathlib import Path
 
 ROOT = Path("trunk/user/802.1x/src")
@@ -7,6 +8,7 @@ HEADER = (ROOT / "eloop.h").read_text()
 RTO = (ROOT / "rtdot1x.c").read_text()
 TEST = (ROOT / "tests/eloop_signal_safety.c").read_text()
 RADIUS_CLIENT = (ROOT / "radius_client.c").read_text()
+RADIUS = (ROOT / "radius.c").read_text()
 RADIUS_POLICY = (ROOT / "radius_client_packet_debug_policy.h").read_text()
 RADIUS_TEST = (ROOT / "tests/radius_client_debug_bounds.c").read_text()
 RADIUS_RETRY_POLICY = (ROOT / "radius_client_retry_timer_policy.h").read_text()
@@ -30,6 +32,13 @@ def body(source, marker):
             if depth == 0:
                 return source[brace + 1:pos]
     raise AssertionError(f"unterminated body: {marker}")
+
+
+MPPE_KEYS = body(RADIUS, "Radius_msg_get_ms_keys(struct radius_msg *msg")
+assert "decrypt_ms_key(key, keylen, sent_msg, secret, secret_len, &keys->send_len)" in MPPE_KEYS
+assert "decrypt_ms_key(key, keylen, sent_msg, secret, secret_len, &keys->recv_len)" in MPPE_KEYS
+for debug_call in re.findall(r"DBGPRINT\\s*\\((.*?)\\);", RADIUS, re.S):
+    assert not re.search(r"\\b(secret|shared_secret|password|passwd)\\b", debug_call, re.I), "RADIUS debug output must never disclose shared secrets or passwords"
 
 
 handler = body(ELOOP, "static void eloop_handle_signal(int sig)")

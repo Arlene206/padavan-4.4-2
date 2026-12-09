@@ -606,7 +606,6 @@ Radius_msg_get_ms_keys(struct radius_msg *msg, struct radius_msg *sent_msg,
 		keys->send = decrypt_ms_key(key, keylen, sent_msg, secret, secret_len, &keys->send_len);
 		free(key);
 	}
-    DBGPRINT(RT_DEBUG_INFO," secret_len = %d, secret= %s\n",secret_len,secret);
 	key = Radius_msg_get_ms_attr(msg, RADIUS_VENDOR_ATTR_MS_MPPE_RECV_KEY, &keylen);
 	if (key)
 	{
