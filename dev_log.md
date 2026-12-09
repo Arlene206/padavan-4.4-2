@@ -1,3 +1,10 @@
+## 2026-12-09 — Preserve Tomato snapshot line framing
+
+- Corrected the Tomato persistence rewrite's C string escape so each saved mapping is terminated by an actual newline (not the two literal characters `\\n`), and normalized the nested clock-guard indentation in `tomato_load()`. The checked expiry and publish-on-complete behavior is unchanged.
+- Parent main: `d704e784ba79a4c7165e8d8232f6fa7ebc27c0c7`. Exact-SHA checks pending.
+
+---
+
 ## 2026-12-09 — Make Tomato lease persistence fail closed on clock errors
 
 - Tomato's save path reconstructed absolute mapping expiry with unchecked `time(NULL) + leaseduration`; a failed/overflowing clock could overwrite its persisted mapping file with invalid timestamps. It now uses the shared checked expiry helper and publishes the temporary file only after all writes and close succeed.

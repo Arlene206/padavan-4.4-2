@@ -161,7 +161,7 @@ tomato_save(const char *fname)
 					save_ok = 0;
 					break;
 				}
-				if (fprintf(f, "%s %u %s %u [%s] %u\\n",
+				if (fprintf(f, "%s %u %s %u [%s] %u\n",
 				            proto, eport, iaddr, iport, desc, timestamp) < 0) {
 					syslog(LOG_ERR, "Tomato: could not write saved UPnP mapping: %m");
 					save_ok = 0;
@@ -207,28 +207,28 @@ tomato_load(void)
 		} else {
 			s[sizeof(s) - 1] = 0;
 			while (fgets(s, sizeof(s) - 1, f)) {
-			if (sscanf(s, "%3s %hu %31s %hu [%*[^]]] %u", proto, &eport, iaddr, &iport, &timestamp) >= 4)
-			{
-				if (((a = strchr(s, '[')) != NULL) && ((b = strrchr(a, ']')) != NULL))
+				if (sscanf(s, "%3s %hu %31s %hu [%*[^]]] %u", proto, &eport, iaddr, &iport, &timestamp) >= 4)
 				{
-					if (timestamp > 0)
+					if (((a = strchr(s, '[')) != NULL) && ((b = strrchr(a, ']')) != NULL))
 					{
-						if (timestamp > current_time)
-							leaseduration = timestamp - current_time;
+						if (timestamp > 0)
+						{
+							if (timestamp > current_time)
+								leaseduration = timestamp - current_time;
+							else
+								continue;
+						}
 						else
-							continue;
+						{
+							leaseduration = 0; /* default value */
+						}
+						*b = 0;
+						rhost = NULL;
+						syslog(LOG_DEBUG, "Read redirection [%s] from file: %s port %hu to %s port %hu, timestamp: %u (%u)",
+						       a + 1, proto, eport, iaddr, iport, timestamp, leaseduration);
+						upnp_redirect(rhost, eport, iaddr, iport, proto, a + 1, leaseduration);
 					}
-					else
-					{
-						leaseduration = 0;	/* default value */
-					}
-					*b = 0;
-					rhost = NULL;
-					syslog(LOG_DEBUG, "Read redirection [%s] from file: %s port %hu to %s port %hu, timestamp: %u (%u)",
-						a + 1, proto, eport, iaddr, iport, timestamp, leaseduration);
-					upnp_redirect(rhost, eport, iaddr, iport, proto, a + 1, leaseduration);
 				}
-			}
 			}
 		}
 		fclose(f);
