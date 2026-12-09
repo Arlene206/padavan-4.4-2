@@ -37,6 +37,7 @@
 #include "libbb.h"
 #include "procps_pidlist_policy.h"
 #include "timeout_parent_policy.h"
+#include "timeout_wait_policy.h"
 
 int timeout_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
 int timeout_main(int argc UNUSED_PARAM, char **argv)
@@ -166,8 +167,11 @@ int timeout_main(int argc UNUSED_PARAM, char **argv)
 		return EXIT_SUCCESS;
 	}
 
-	/* Parent */
-	wait(&status); /* wait for child to die */
+	/* Parent: wait for this exact monitor child across caught signals. */
+	if (timeout_wait_for_child(pid, &status, waitpid) != 0) {
+		bb_perror_msg("wait for timeout monitor %d", (int)pid);
+		return EXIT_FAILURE;
+	}
 	/* Did intermediate [v]fork or exec fail? */
 	if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
 		return EXIT_FAILURE;
