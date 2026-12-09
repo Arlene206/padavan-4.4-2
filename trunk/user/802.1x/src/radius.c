@@ -12,6 +12,7 @@
 
 #include "common.h"
 #include "radius.h"
+#include "radius_attr_bounds_policy.h"
 #include "radius_ms_attr_policy.h"
 #include "md5.h"
 #include "rtdot1x.h"
@@ -238,7 +239,9 @@ struct radius_msg *Radius_msg_parse(const u8 *data, size_t len)
 
 		attr = (struct radius_attr_hdr *) pos;
 
-		if (pos + attr->length > end || attr->length < sizeof(*attr))
+		if (!radius_attr_wire_length_valid(
+			    (size_t)(end - pos), (size_t)attr->length,
+			    sizeof(*attr)))
 			goto fail;
 
 		/* TODO: check that attr->length is suitable for attr->type */

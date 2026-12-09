@@ -11,6 +11,8 @@ RADIUS_CLIENT = (ROOT / "radius_client.c").read_text()
 RADIUS = (ROOT / "radius.c").read_text()
 RADIUS_MS_POLICY = (ROOT / "radius_ms_attr_policy.h").read_text()
 RADIUS_MS_TEST = (ROOT / "tests/radius_ms_attr_bounds.c").read_text()
+RADIUS_ATTR_POLICY = (ROOT / "radius_attr_bounds_policy.h").read_text()
+RADIUS_ATTR_TEST = (ROOT / "tests/radius_attr_bounds.c").read_text()
 RADIUS_POLICY = (ROOT / "radius_client_packet_debug_policy.h").read_text()
 RADIUS_TEST = (ROOT / "tests/radius_client_debug_bounds.c").read_text()
 RADIUS_RETRY_POLICY = (ROOT / "radius_client_retry_timer_policy.h").read_text()
@@ -35,6 +37,18 @@ def body(source, marker):
                 return source[brace + 1:pos]
     raise AssertionError(f"unterminated body: {marker}")
 
+
+RADIUS_PARSE = body(RADIUS, "struct radius_msg *Radius_msg_parse(")
+assert '#include "radius_attr_bounds_policy.h"' in RADIUS
+assert "radius_attr_wire_length_valid(" in RADIUS_PARSE
+assert RADIUS_PARSE.index("radius_attr_wire_length_valid(") < RADIUS_PARSE.index("pos += attr->length")
+for marker in (
+    "attribute_length >= header_length",
+    "attribute_length <= remaining",
+    "header_length > 0",
+):
+    assert marker in RADIUS_ATTR_POLICY
+assert "802.1x RADIUS attribute wire-length bounds: PASS" in RADIUS_ATTR_TEST
 
 MS_ATTR = body(RADIUS, "static u8 *Radius_msg_get_ms_attr(")
 assert '#include "radius_ms_attr_policy.h"' in RADIUS
@@ -191,6 +205,8 @@ for watched in (
     "trunk/user/802.1x/src/eloop.c",
     "trunk/user/802.1x/src/radius.c",
     "trunk/user/802.1x/src/radius_ms_attr_policy.h",
+    "trunk/user/802.1x/src/radius_attr_bounds_policy.h",
+    "trunk/user/802.1x/src/tests/radius_attr_bounds.c",
     "trunk/user/802.1x/src/tests/radius_ms_attr_bounds.c",
     "trunk/user/802.1x/src/eloop_timeout_policy.h",
     "trunk/user/802.1x/src/rtdot1x.c",

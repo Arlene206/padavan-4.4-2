@@ -7,6 +7,8 @@ on:
       - "trunk/user/802.1x/src/eloop_timeout_policy.h"
       - "trunk/user/802.1x/src/radius_client.c"
       - "trunk/user/802.1x/src/radius.c"
+      - "trunk/user/802.1x/src/tests/radius_attr_bounds.c"
+      - "trunk/user/802.1x/src/radius_attr_bounds_policy.h"
       - "trunk/user/802.1x/src/tests/radius_ms_attr_bounds.c"
       - "trunk/user/802.1x/src/radius_ms_attr_policy.h"
       - "trunk/user/802.1x/src/tests/radius_client_retry_timer_policy.c"
@@ -24,6 +26,8 @@ on:
       - "trunk/user/802.1x/src/eloop_timeout_policy.h"
       - "trunk/user/802.1x/src/radius_client.c"
       - "trunk/user/802.1x/src/radius.c"
+      - "trunk/user/802.1x/src/tests/radius_attr_bounds.c"
+      - "trunk/user/802.1x/src/radius_attr_bounds_policy.h"
       - "trunk/user/802.1x/src/tests/radius_ms_attr_bounds.c"
       - "trunk/user/802.1x/src/radius_ms_attr_policy.h"
       - "trunk/user/802.1x/src/tests/radius_client_retry_timer_policy.c"
@@ -76,6 +80,17 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
         run: /tmp/8021x-radius-debug-bounds
+      - name: Compile RADIUS attribute wire-length bounds regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_attr_bounds.c \
+            -o /tmp/8021x-radius-attr-bounds
+      - name: Run RADIUS attribute wire-length bounds regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-attr-bounds
       - name: Compile Microsoft RADIUS vendor subattribute bounds regression with GNU89 Werror and sanitizers
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
