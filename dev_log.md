@@ -1,3 +1,12 @@
+## 2026-12-09 — Do not treat arbitrary libusb probe errors as modem disappearance
+
+- `checkSuccess()` treated every negative `libusb_claim_interface()` result as proof that the original modem had disconnected. That includes `LIBUSB_ERROR_BUSY`, `LIBUSB_ERROR_ACCESS`, and other failures that do not establish removal; with no target VID/PID supplied, the false disappearance was reported as a successful mode switch.
+- Added a small result policy: only `LIBUSB_ERROR_NO_DEVICE` from claim or release proves disappearance. Other claim/release errors now fail the success check; release is attempted only after a successful claim.
+- Added GNU89 ASan/UBSan cases for present, NO_DEVICE, BUSY, ACCESS and unexpected statuses, plus a production source-order contract and workflow/Makefile dependencies.
+- Parent main: `05da8cd08dd0c72b7f04dbe0f8aa42a05a76d570`. Exact-SHA USB regression is pending; no firmware-build or device-level result is claimed.
+
+---
+
 ## 2026-12-09 — Show all supported config input forms in CLI usage
 
 - The interactive help synopsis only advertised `-c filename` although the same help text and man page also support the mutually exclusive `-f text` and `-t` sources. Expanded the synopsis to show all three accepted input forms.

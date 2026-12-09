@@ -7,6 +7,7 @@
 #include "usb_modeswitch_driver_policy.h"
 #include "usb_modeswitch_reset_policy.h"
 #include "usb_modeswitch_transfer_policy.h"
+#include "usb_modeswitch_success_policy.h"
 #include "usb_modeswitch_message_alloc_policy.h"
 #include "usb_modeswitch_dispatcher_argument_policy.h"
 
@@ -718,6 +719,45 @@ test_dispatcher_tcl_argument_serialization(void)
 }
 
 
+static int
+test_original_device_probe_result_policy(void)
+{
+    const int success = 0;
+    const int no_device = -4;
+    const int busy = -6;
+    const int access = -3;
+
+    if (usb_modeswitch_original_device_probe_result(
+            success, success, success, no_device) !=
+        USB_MODESWITCH_ORIGINAL_PROBE_PRESENT)
+        return fail("successful claim/release must confirm the original device remains present");
+    if (usb_modeswitch_original_device_probe_result(
+            no_device, success, success, no_device) !=
+        USB_MODESWITCH_ORIGINAL_PROBE_VANISHED)
+        return fail("NO_DEVICE from claim must confirm disappearance");
+    if (usb_modeswitch_original_device_probe_result(
+            busy, success, success, no_device) !=
+        USB_MODESWITCH_ORIGINAL_PROBE_ERROR ||
+        usb_modeswitch_original_device_probe_result(
+            access, success, success, no_device) !=
+        USB_MODESWITCH_ORIGINAL_PROBE_ERROR)
+        return fail("BUSY and ACCESS claim errors must not be treated as disappearance");
+    if (usb_modeswitch_original_device_probe_result(
+            success, no_device, success, no_device) !=
+        USB_MODESWITCH_ORIGINAL_PROBE_VANISHED)
+        return fail("NO_DEVICE from release must confirm disappearance");
+    if (usb_modeswitch_original_device_probe_result(
+            success, busy, success, no_device) !=
+        USB_MODESWITCH_ORIGINAL_PROBE_ERROR)
+        return fail("non-disconnect release errors must not confirm disappearance");
+    if (usb_modeswitch_original_device_probe_result(
+            1, success, success, no_device) !=
+        USB_MODESWITCH_ORIGINAL_PROBE_ERROR)
+        return fail("unexpected positive libusb status must fail closed");
+    return 0;
+}
+
+
 int
 main(void)
 {
@@ -929,6 +969,9 @@ main(void)
             return fail("undersized or NULL product-list destination was accepted");
     }
 
+    if (test_original_device_probe_result_policy() != 0)
+        return 1;
+    puts("USB modeswitch original device success-probe policy: PASS");
     if (test_dispatcher_tcl_argument_serialization() != 0)
         return 1;
     if (test_detach_driver_altsetting_preflight_policy() != 0)

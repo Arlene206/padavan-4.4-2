@@ -62,6 +62,7 @@
 #include "usb_modeswitch_driver_policy.h"
 #include "usb_modeswitch_reset_policy.h"
 #include "usb_modeswitch_transfer_policy.h"
+#include "usb_modeswitch_success_policy.h"
 #include "usb_modeswitch_message_alloc_policy.h"
 #include "usb_modeswitch.h"
 
@@ -1932,13 +1933,27 @@ int checkSuccess()
 			 */
 			SHOW_PROGRESS(output," Wait for original device to vanish ...\n");
 
-			ret = libusb_claim_interface(devh, Interface);
-			libusb_release_interface(devh, Interface);
-			if (ret < 0) {
-				SHOW_PROGRESS(output," Original device can't be accessed anymore. Good.\n");
-				libusb_close(devh);
-				devh = NULL;
-				break;
+			{
+				int release_ret = LIBUSB_SUCCESS;
+				int probe_result;
+
+				ret = libusb_claim_interface(devh, Interface);
+				if (ret == LIBUSB_SUCCESS)
+					release_ret = libusb_release_interface(devh, Interface);
+				probe_result = usb_modeswitch_original_device_probe_result(
+					ret, release_ret, LIBUSB_SUCCESS, LIBUSB_ERROR_NO_DEVICE);
+				if (probe_result == USB_MODESWITCH_ORIGINAL_PROBE_VANISHED) {
+					SHOW_PROGRESS(output," Original device can't be accessed anymore. Good.\n");
+					libusb_close(devh);
+					devh = NULL;
+					break;
+				}
+				if (probe_result == USB_MODESWITCH_ORIGINAL_PROBE_ERROR) {
+					fprintf(stderr,
+						"Could not verify original USB device state (claim=%d, release=%d). Abort success check\n",
+						ret, release_ret);
+					return 0;
+				}
 			}
 			if (i == CheckSuccess-1) {
 				SHOW_PROGRESS(output," Original device still present after the timeout\n\n"

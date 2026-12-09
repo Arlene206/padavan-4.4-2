@@ -12,6 +12,7 @@ MESSAGE_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_message_alloc_
 DRIVER_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_driver_policy.h"
 RESET_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_reset_policy.h"
 TRANSFER_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_transfer_policy.h"
+SUCCESS_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_success_policy.h"
 MAKEFILE = ROOT / "trunk/user/usb-modeswitch/Makefile"
 TEST = ROOT / "trunk/user/usb-modeswitch/tests/argument_bounds.c"
 WORKFLOW = ROOT / ".github/workflows/usb-modeswitch-argument-bounds.yml"
@@ -32,6 +33,7 @@ message_policy = MESSAGE_POLICY.read_text()
 driver_policy = DRIVER_POLICY.read_text()
 reset_policy = RESET_POLICY.read_text()
 transfer_policy = TRANSFER_POLICY.read_text()
+success_policy = SUCCESS_POLICY.read_text()
 makefile = MAKEFILE.read_text()
 test = TEST.read_text()
 workflow = WORKFLOW.read_text()
@@ -210,6 +212,26 @@ if check_success_signature not in source:
     fail("checkSuccess() must initialize its target-search counter when no original-device loop runs")
 if "for (i=i; i < CheckSuccess; i++)" not in source:
     fail("checkSuccess() target search must retain the prior original-device poll count")
+
+if "usb_modeswitch_original_device_probe_result(" not in success_policy or \
+   "claim_status == no_device_status" not in success_policy or \
+   "release_status == no_device_status" not in success_policy or \
+   "claim_status != success_status" not in success_policy or \
+   "release_status != success_status" not in success_policy:
+    fail("only LIBUSB_ERROR_NO_DEVICE may prove the original USB device vanished")
+check_success_start = source.index("int checkSuccess()")
+check_success_end = source.index("int write_bulk(", check_success_start)
+check_success = source[check_success_start:check_success_end]
+claim_call = check_success.index("ret = libusb_claim_interface(devh, Interface);")
+release_guard = check_success.index("if (ret == LIBUSB_SUCCESS)", claim_call)
+release_call = check_success.index("release_ret = libusb_release_interface(devh, Interface);", release_guard)
+probe_call = check_success.index("usb_modeswitch_original_device_probe_result(", release_call)
+probe_error = check_success.index("if (probe_result == USB_MODESWITCH_ORIGINAL_PROBE_ERROR)", probe_call)
+probe_failure_return = check_success.index("return 0;", probe_error)
+if not claim_call < release_guard < release_call < probe_call < probe_error < probe_failure_return:
+    fail("checkSuccess must release only a successfully claimed interface and fail closed on unknown probe errors")
+if "USB_MODESWITCH_ORIGINAL_PROBE_VANISHED" not in check_success:
+    fail("checkSuccess must reserve original-device disappearance for the dedicated policy result")
 
 read_arguments_start = source.index("int readArguments(int argc, char **argv)")
 read_arguments_end = source.index("int main(", read_arguments_start)
@@ -753,6 +775,7 @@ for marker in (
     "USB modeswitch device descriptor scan failure policy: PASS",
     "USB modeswitch configuration descriptor scan failure policy: PASS",
     "USB modeswitch dispatcher evaluation result policy: PASS",
+    "USB modeswitch original device success-probe policy: PASS",
     "USB modeswitch dispatcher Tcl argv serialization policy: PASS",
 ):
     if marker not in test:
@@ -792,6 +815,7 @@ required_paths = {
     "trunk/user/usb-modeswitch/usb_modeswitch_driver_policy.h",
     "trunk/user/usb-modeswitch/usb_modeswitch_reset_policy.h",
     "trunk/user/usb-modeswitch/usb_modeswitch_transfer_policy.h",
+    "trunk/user/usb-modeswitch/usb_modeswitch_success_policy.h",
     "trunk/user/usb-modeswitch/tests/argument_bounds.c",
     "scripts/check_usb_modeswitch_arguments.py",
 }
