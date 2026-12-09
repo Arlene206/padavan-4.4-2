@@ -1,3 +1,12 @@
+## 2026-12-09 16:02 CST (UTC+8) — Synchronize AliDDNS nested-worker stop fixture
+
+- Exact-head AliDDNS run #48257341560 on `879ee4a58aadd90dd3acefb79e919211e94f89a9`: shell syntax and API/IPv4/IPv6/DNS/custom-script regressions all PASS; lifecycle integration reached the real nested-worker stop case then failed with `stop did not terminate the keeper's nested worker group`. The new recycled-PGID synthetic test was not reached.
+- The integration fixture launched a TERM-ignoring child and called stop immediately after verifying only the keeper leader/session. It did not establish that the child existed before the production group-member snapshot, making the security anchor set scheduling-dependent. Added a child-written ready marker and bounded 5-second wait before invoking stop; the source checker now requires this readiness barrier. Production source is unchanged in this follow-up.
+- The parent commit's exact-head Process inventory, MiniUPnP UDP/select/NFQUEUE, 802.1x and HTTPD checks passed; XY-C1 #48257341573 was still pending at last poll. No local shell/MIPS checkout is available. The recycled-PGID fixture remains unexecuted until the integration test reaches its tail.
+- Base main: `879ee4a58aadd90dd3acefb79e919211e94f89a9`. Exact-head follow-up Actions pending; L3/L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-09 15:54 CST (UTC+8) — Anchor AliDDNS process-group signals to original member generations
 
 - Exact-head DNS Forwarder follow-up `753e650d80c3a6af0950e0859da7af317c899660`: launch-path lifecycle #48255884671 PASS; Process inventory #48255884612 PASS; XY-C1 #48255884790 remains in progress at Cross-build. The lifecycle fixture retains the running process between UNKNOWN and timeout cases.

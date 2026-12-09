@@ -23,13 +23,12 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Active task
 
-### Anchor AliDDNS process-group stop signals to original PID generations
+### Stabilize AliDDNS nested-worker process-group stop regression
 
-- Focused review found a stale-PGID signal hazard: AliDDNS recorded only numeric PGIDs for isolated keepers, then used `kill -0 -$pgid` to decide whether TERM/KILL was still authorized. If the original group emptied and the number was reused, an unrelated group could receive a signal.
-- The new code snapshots observable process-group members as `pid.start_time` tokens while requiring the original leader to be present. Stop refresh and each TERM/KILL now revalidate a saved member's start time, PGID and session ID. An original child remains an anchor after its leader exits; if no original member survives but the numeric PGID still exists, the operation returns UNKNOWN and does not signal.
-- The deterministic lifecycle regression covers leader exit with an original worker still alive, then full original-generation exit followed by PGID reuse. It requires refresh/signal to return UNKNOWN and the signal log to remain empty. Existing real nested-worker integration remains in place.
-- Base main: `7590173c3dd91a44580ae54916ab012956edf246`. Exact-head AliDDNS API/lifecycle and XY-C1 Actions pending. Local checkout/toolchain unavailable; local tests NOT RUN. No L3/L4 claim for this slice.
-- First next action: inspect exact SHA Actions and diagnose failures; continue another independent source-backed task while PENDING.
+- Commit `879ee4a58aadd90dd3acefb79e919211e94f89a9` introduced PID/start_time snapshots for original isolated process-group members and revalidates those generations before TERM/KILL. The synthetic recycled-PGID regression and static source contract were added but not reached in CI because the earlier real nested-worker integration failed.
+- Exact run #48257341560 passed shell syntax and all API, IPv4, IPv6, DNS and custom-script suites, then failed at `stop did not terminate the keeper's nested worker group`. The fixture called stop after confirming the leader/group but did not wait for its child to appear; this made the snapshot anchor set scheduling-dependent. Follow-up adds a child-ready marker and bounded wait before stop, plus a checker assertion. Production source remains unchanged in this test-only fix.
+- Base main: `879ee4a58aadd90dd3acefb79e919211e94f89a9`. Exact-head follow-up Actions pending. No local checkout; no L3/L4 claim.
+- First next action: inspect exact-SHA AliDDNS launch suite. If it reaches and passes the real nested-worker case, verify the synthetic reused-PGID test and checker; diagnose any further failure before continuing independent work.
 
 ## Verification boundary
 

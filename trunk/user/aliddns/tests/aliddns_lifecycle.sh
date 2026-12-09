@@ -1439,15 +1439,17 @@ ALIDDNS_PROC_ROOT="/proc"
 export ALIDDNS_PROC_ROOT
 KEEPER_CHILD="$TEST_DIR/keeper-child.sh"
 KEEPER_MARKER="$TEST_DIR/late-provider-update"
+KEEPER_READY="$TEST_DIR/keeper-ready"
 cat > "$KEEPER_CHILD" <<'KEEPER_CHILD'
 #!/bin/sh
 trap '' TERM
+printf 'ready\\n' > "$KEEPER_READY"
 sleep 8
 printf 'late-update\n' > "$KEEPER_MARKER"
 while :; do sleep 1; done
 KEEPER_CHILD
 chmod 700 "$KEEPER_CHILD"
-export KEEPER_CHILD KEEPER_MARKER
+export KEEPER_CHILD KEEPER_MARKER KEEPER_READY
 KEEPER_LAUNCHER="$TEST_DIR/keeper-launcher.sh"
 cat > "$KEEPER_LAUNCHER" <<'KEEPER_LAUNCHER'
 #!/bin/sh
@@ -1459,6 +1461,14 @@ aliddns_start_keeper || { echo "keeper launch did not confirm exact session and 
 [ -n "$ALIDDNS_STARTED_KEEPER_PID" ] || { echo "confirmed keeper PID was not published" >&2; exit 1; }
 aliddns_keeper_pid_matches "$ALIDDNS_STARTED_KEEPER_PID" "/proc" || { echo "confirmed PID lost exact argv identity" >&2; exit 1; }
 aliddns_keeper_group_isolated "$ALIDDNS_STARTED_KEEPER_PID" "/proc" || { echo "keeper was not launched in its own session/process group" >&2; exit 1; }
+# Do not race the stop inventory against the launcher before it has created
+# the TERM-ignoring worker whose lifetime this test is meant to protect.
+keeper_ready_attempt=0
+while [ ! -e "$KEEPER_READY" ] && [ "$keeper_ready_attempt" -lt 50 ]; do
+	command sleep 0.1
+	keeper_ready_attempt=$((keeper_ready_attempt + 1))
+done
+[ -e "$KEEPER_READY" ] || { echo "keeper child did not become ready before the stop inventory snapshot" >&2; exit 1; }
 aliddns_stop_keeper || { echo "stop did not terminate the keeper's nested worker group" >&2; exit 1; }
 wait "$ALIDDNS_STARTED_KEEPER_PID" 2>/dev/null || :
 # A PID-only stop would return while this TERM-ignoring worker is still asleep.
