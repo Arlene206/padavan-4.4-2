@@ -22,6 +22,12 @@ def body(signature):
     raise AssertionError("unterminated function: " + signature)
 
 
+nfs = "".join(body("stop_nfsd_locked(void)").split())
+assert nfs.index("errno=0;") < nfs.index('status=eval("/usr/bin/nfsd.sh","stop");') < nfs.index(
+    "errno=rc_service_stop_failure_errno(status,errno);"
+)
+assert nfs.endswith("returnstatus;")
+
 ftp = "".join(body("stop_ftp_locked(int *final_presence)").split())
 assert ftp.index("errno=0;status=kill_services(") < ftp.index(
     "stop_errno=rc_service_stop_failure_errno(status,errno);"

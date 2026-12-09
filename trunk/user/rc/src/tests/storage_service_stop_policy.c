@@ -71,6 +71,8 @@ main(void)
 			1, EINTR, PROCESS_PRESENCE_UNKNOWN, ENOENT, EINTR) ||
 	    check_stop_failure_errno("errno-less shell stop failure becomes EIO",
 			17, 0, PROCESS_PRESENCE_ABSENT, 0, EIO) ||
+	    check_stop_failure_errno("NFS shell wait status without errno becomes EIO",
+			256, 0, PROCESS_PRESENCE_ABSENT, 0, EIO) ||
 	    check_stop_failure_errno("successful stop with absent daemon",
 			0, EACCES, PROCESS_PRESENCE_ABSENT, EBUSY, 0) ||
 	    check_stop_failure_errno("successful command with daemon still running",

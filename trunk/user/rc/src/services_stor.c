@@ -2985,7 +2985,13 @@ void unload_nfsd(void)
 static int
 stop_nfsd_locked(void)
 {
-	return eval("/usr/bin/nfsd.sh", "stop");
+	int status;
+
+	/* eval() may return a shell wait status without setting errno. */
+	errno = 0;
+	status = eval("/usr/bin/nfsd.sh", "stop");
+	errno = rc_service_stop_failure_errno(status, errno);
+	return status;
 }
 
 int stop_nfsd(void)
