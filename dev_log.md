@@ -1,3 +1,10 @@
+## 2026-12-09 — Propagate mapping-count lookup failures
+
+- The indexed-entry API now returns distinct clock and output-buffer errors, but the PortMappingNumberOfEntries helper treated any nonzero lookup result as ordinary end-of-list and silently returned a partial count. It now propagates those error codes; QueryStateVariable maps a failed/incomplete count to SOAP ActionFailed rather than publishing a misleading value. The indexed SOAP handler also maps an output-buffer error to ActionFailed.
+- Parent main: c811875b9e129cd8a77f540c45e6f75ca20ca344. Exact-SHA source-policy rerun pending.
+
+---
+
 ## 2026-12-09 — Align Tomato protocol-width source contract
 
 - The exact-SHA GNU89 compile and ASan/UBSan runtime passed for the bounded protocol-name regression. The MiniUPnP source-contract step then failed because its pre-existing Tomato-load assertion still expected the old three-character %3s parser width after production code was widened to %7s. The following commit also closed the remaining mapping-count caller; the current checker now asserts the production width consistently.

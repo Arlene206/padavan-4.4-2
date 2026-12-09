@@ -858,6 +858,9 @@ upnp_get_portmapping_number_of_entries()
 		                                        &leaseduration);
 		n++;
 	} while(r==0);
+	if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||
+	    r == UPNP_REDIRECTION_INFO_BUFFER_ERROR)
+		return r;
 	return (n-1);
 }
 

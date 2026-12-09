@@ -1121,7 +1121,8 @@ GetGenericPortMappingEntry(struct upnphttp * h, const char * action, const char 
 	                                        rhost, sizeof(rhost),
 	                                        &leaseduration);
 
-	if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR) {
+	if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||
+	    r == UPNP_REDIRECTION_INFO_BUFFER_ERROR) {
 		SoapError(h, 501, "ActionFailed");
 	}
 	else if(r < 0)
@@ -1561,13 +1562,21 @@ QueryStateVariable(struct upnphttp * h, const char * action, const char * ns)
 #endif
 	else if(strcmp(var_name, "PortMappingNumberOfEntries") == 0)
 	{
+		int entries = upnp_get_portmapping_number_of_entries();
 		char strn[10];
-		snprintf(strn, sizeof(strn), "%i",
-		         upnp_get_portmapping_number_of_entries());
-		bodylen = snprintf(body, sizeof(body), resp,
-                           action, ns,/*"urn:schemas-upnp-org:control-1-0",*/
-		                   strn, action);
-		BuildSendAndCloseSoapResp(h, body, bodylen);
+
+		if (entries < 0) {
+			SoapError(h, 501, "ActionFailed");
+		} else {
+			snprintf(strn, sizeof(strn), "%i", entries);
+			bodylen = snprintf(body, sizeof(body), resp,
+			                    action, ns,/*"urn:schemas-upnp-org:control-1-0",*/
+			                    strn, action);
+			if (bodylen < 0 || (size_t)bodylen >= sizeof(body))
+				SoapError(h, 501, "ActionFailed");
+			else
+				BuildSendAndCloseSoapResp(h, body, bodylen);
+		}
 	}
 	else
 	{

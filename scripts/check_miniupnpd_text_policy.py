@@ -228,6 +228,7 @@ assert "char protocol[MINIUPNPD_REDIRECT_PROTOCOL_NAME_CAPACITY]" in number_of_e
 assert "protocol, sizeof(protocol), &iport" in number_of_entries
 tomato_delete = function_body(DAEMON, "tomato_delete(void)")
 generic_entry = function_body(SOAP, "GetGenericPortMappingEntry(struct upnphttp")
+query_state = function_body(SOAP, "QueryStateVariable(struct upnphttp")
 assert "UPNP_REDIRECTION_INFO_BUFFER_ERROR" in (BASE / "upnpredirect.h").read_text()
 assert "size_t protocol_size" in (BASE / "upnpredirect.h").read_text()
 assert '#include "miniupnpd_redirect_protocol_policy.h"' in REDIRECT
@@ -248,5 +249,12 @@ assert "protocol, sizeof(protocol), &iport" in generic_entry
 assert "UPNP_REDIRECTION_INFO_BUFFER_ERROR" in tomato_save
 assert "test_redirect_protocol_name_copy_is_bounded" in TEST
 assert "IPPROTO_UDPLITE" in TEST and "ENOSPC" in TEST
+
+
+assert "r == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||" in mapping_count
+assert "r == UPNP_REDIRECTION_INFO_BUFFER_ERROR" in mapping_count
+assert "r == UPNP_REDIRECTION_INFO_BUFFER_ERROR" in generic_entry
+assert "if (entries < 0)" in query_state
+assert 'SoapError(h, 501, "ActionFailed");' in query_state
 
 print("PASS: MiniUPnP network/lease text input source contract")
