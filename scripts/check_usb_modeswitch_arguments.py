@@ -7,6 +7,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch.c"
 POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h"
+MESSAGE_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_message_alloc_policy.h"
+MAKEFILE = ROOT / "trunk/user/usb-modeswitch/Makefile"
 TEST = ROOT / "trunk/user/usb-modeswitch/tests/argument_bounds.c"
 WORKFLOW = ROOT / ".github/workflows/usb-modeswitch-argument-bounds.yml"
 
@@ -18,6 +20,8 @@ def fail(message: str) -> None:
 
 source = SOURCE.read_text()
 policy = POLICY.read_text()
+message_policy = MESSAGE_POLICY.read_text()
+makefile = MAKEFILE.read_text()
 test = TEST.read_text()
 workflow = WORKFLOW.read_text()
 
@@ -107,6 +111,34 @@ if not allocation_call < allocation_null < allocation_abort < line_count_increme
     fail("configuration parser must abort on allocation failure before publishing the line count")
 if "could not allocate memory for configuration line" not in source:
     fail("configuration allocation failure must be reported explicitly")
+
+if '#include "usb_modeswitch_message_alloc_policy.h"' not in source:
+    fail("production message buffers do not use the checked allocation policy")
+message_allocation_call = (
+    "usb_modeswitch_allocate_message_buffers(&Messages, MSG_DIM, LINE_DIM, calloc, free)"
+)
+if message_allocation_call not in normalized_source:
+    fail("production message buffer vector is not allocated through the complete-vector helper")
+if "Messages = (char**) calloc(MSG_DIM, sizeof(char*));" in source or \
+   "Messages[i] = (char*) calloc(LINE_DIM, sizeof(char));" in source:
+    fail("production message buffers still dereference unchecked calloc results")
+if "usb_modeswitch_allocate_message_buffers(char ***messages," not in message_policy or \
+   "if (allocated[i] == NULL)" not in message_policy or \
+   "release(allocated[--i]);" not in message_policy or \
+   "*messages = allocated;" not in message_policy:
+    fail("message allocation helper must release partial state before publishing the complete vector")
+if "usb_modeswitch_message_alloc_policy.h" not in makefile:
+    fail("usb_modeswitch Makefile does not depend on the message allocation policy header")
+message_allocation_if = source.index("if (usb_modeswitch_allocate_message_buffers(")
+message_allocation_abort = source.index("abortExit();", message_allocation_if)
+first_message_endpoint = source.index("if (!MessageEndpoint)", message_allocation_abort)
+if not message_allocation_if < message_allocation_abort < first_message_endpoint:
+    fail("message allocation failure must abort before endpoint discovery or message use")
+close_all_start = source.index("void close_all()")
+close_all_end = source.index("void abortExit()", close_all_start)
+close_all = source[close_all_start:close_all_end]
+if "if (Messages)" not in close_all or "free(Messages[i]);" not in close_all:
+    fail("close_all must tolerate a failed vector allocation and release complete vectors")
 if "strncpy(MessageContent, optarg, LINE_DIM)" in source:
     fail("MessageContent command-line copy remains unterminated at full capacity")
 
@@ -122,6 +154,7 @@ for marker in (
     "rejected file config line left partial data in destination",
     "USB modeswitch 16-bit USB ID and product-list formatting policy: PASS",
     "USB modeswitch config-line allocation failure policy: PASS",
+    "USB modeswitch message-buffer partial allocation cleanup policy: PASS",
 ):
     if marker not in test:
         fail(f"boundary regression is missing: {marker}")

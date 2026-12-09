@@ -9,6 +9,7 @@ on:
       - "trunk/user/usb-modeswitch/Makefile"
       - "trunk/user/usb-modeswitch/usb_modeswitch.c"
       - "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h"
+      - "trunk/user/usb-modeswitch/usb_modeswitch_message_alloc_policy.h"
       - "trunk/user/usb-modeswitch/tests/argument_bounds.c"
       - "scripts/check_usb_modeswitch_arguments.py"
   pull_request:
@@ -17,6 +18,7 @@ on:
       - "trunk/user/usb-modeswitch/Makefile"
       - "trunk/user/usb-modeswitch/usb_modeswitch.c"
       - "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h"
+      - "trunk/user/usb-modeswitch/usb_modeswitch_message_alloc_policy.h"
       - "trunk/user/usb-modeswitch/tests/argument_bounds.c"
       - "scripts/check_usb_modeswitch_arguments.py"
 

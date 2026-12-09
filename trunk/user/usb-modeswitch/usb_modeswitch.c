@@ -57,6 +57,7 @@
 #include <unistd.h>
 
 #include "usb_modeswitch_argument_policy.h"
+#include "usb_modeswitch_message_alloc_policy.h"
 #include "usb_modeswitch.h"
 
 
@@ -668,10 +669,11 @@ int main(int argc, char **argv)
 				|| ModeMap & HUAWEINEW_MODE || ModeMap & HUAWEIALT_MODE
 				|| ModeMap & OPTION_MODE) {
 
-		Messages = (char**) calloc(MSG_DIM, sizeof(char*));
-		for (i = 0; i < MSG_DIM; i++) {
-			Messages[i] = (char*) calloc(LINE_DIM, sizeof(char));
-			Messages[i][0] = '\0';
+		if (usb_modeswitch_allocate_message_buffers(
+				&Messages, MSG_DIM, LINE_DIM, calloc, free) != 0) {
+			fprintf(stderr, "Error: could not allocate message buffers: %s. Abort\\n\\n",
+				strerror(errno));
+			abortExit();
 		}
 
 		if (!MessageEndpoint)
