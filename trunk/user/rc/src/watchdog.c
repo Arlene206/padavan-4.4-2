@@ -1437,7 +1437,7 @@ watchdog_process_identity_matches(const struct process_identity *identity,
 	if ((size_t)final_exe_length >= sizeof(executable_path_final) - 1)
 		return watchdog_process_identity_read_failure(
 			identity, ENAMETOOLONG, check_error);
-	executable_path_final[final_exe_length] = '\\0';
+	executable_path_final[final_exe_length] = '\0';
 	executable_match = watchdog_process_executable_path_samples_match(
 		executable_path, executable_path_final);
 	if (executable_match < 0) {

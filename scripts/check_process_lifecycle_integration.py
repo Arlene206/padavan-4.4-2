@@ -2417,8 +2417,8 @@ watchdog_source = (root / "trunk/user/rc/src/watchdog.c").read_text()
 watchdog_process_policy = (root / "trunk/user/rc/src/watchdog_process_executable_policy.h").read_text()
 watchdog_process_test = (root / "trunk/user/rc/src/tests/watchdog_process_executable_policy.c").read_text()
 watchdog_identity = watchdog_source.split(
-    "static int\\nwatchdog_process_identity_matches(", 1
-)[1].split("\\n}\\n", 1)[0]
+    "static int\nwatchdog_process_identity_matches(", 1
+)[1].split("\n}\n", 1)[0]
 assert watchdog_identity.count("readlink(path,") == 2
 assert "watchdog_process_executable_path_samples_match(" in watchdog_identity
 assert "watchdog_process_executable_path_samples_match(" in watchdog_process_policy
