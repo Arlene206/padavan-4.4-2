@@ -1519,18 +1519,33 @@ first_comm_read = name_matcher.index("start_stop_daemon_read_comm(pid, buf")
 first_name_match = name_matcher.index("strcmp(comm, cmdname)", first_comm_read)
 verified_comm_read = name_matcher.index("start_stop_daemon_read_comm(", first_name_match + 1)
 name_policy_call = name_matcher.index("start_stop_daemon_name_snapshot_result(", verified_comm_read)
+name_length_check = name_reader.index(
+    "start_stop_daemon_name_comm_length_result(")
+name_unknown_return = name_reader.index(
+    "if (name_length_status <= 0)", name_length_check)
+name_publish = name_reader.index("*comm = p", name_unknown_return)
 require("strrchr(++p, ')')" in name_reader and
-        "strlen(p) >= COMM_LEN - 1" in name_reader and
+        "strlen(p)" in name_reader[name_length_check:name_unknown_return] and
+        "strlen(cmdname)" in name_reader[name_length_check:name_unknown_return] and
+        "COMM_LEN - 1U" in name_reader[name_length_check:name_unknown_return] and
+        name_length_check < name_unknown_return < name_publish and
         first_comm_read < first_name_match < verified_comm_read < name_policy_call,
-        "start-stop-daemon --name must parse and double-read a positive /proc/PID/stat comm match")
+        "start-stop-daemon --name must reject ambiguous full-width comm names and double-read positive matches")
 require("strcmp(first_name, verified_name) != 0" in SSDD_NAME_POLICY and
         "errno = EAGAIN;" in SSDD_NAME_POLICY and
-        "return strcmp(verified_name, expected_name) == 0 ? 1 : 0;" in SSDD_NAME_POLICY,
-        "start-stop-daemon name snapshot policy must reject a changed comm value")
+        "return strcmp(verified_name, expected_name) == 0 ? 1 : 0;" in SSDD_NAME_POLICY and
+        "expected_length == max_comm_length" in SSDD_NAME_POLICY and
+        "errno = EOVERFLOW;" in SSDD_NAME_POLICY and
+        "errno = EPROTO;" in SSDD_NAME_POLICY,
+        "start-stop-daemon name snapshot and 15-byte truncation policies must fail closed")
 for token in ("test_stable_expected_process_name_matches",
               "test_stable_other_process_name_does_not_match",
               "test_execve_name_change_is_unknown",
-              "test_invalid_snapshot_arguments_are_rejected"):
+              "test_invalid_snapshot_arguments_are_rejected",
+              "test_short_comm_length_is_unambiguous",
+              "test_full_comm_cannot_match_shorter_or_longer_name",
+              "test_full_comm_and_full_expected_name_are_unknown",
+              "test_invalid_comm_lengths_fail_closed"):
     require(token in SSDD_NAME_TEST,
             f"start-stop-daemon process-name regression must retain {token}")
 

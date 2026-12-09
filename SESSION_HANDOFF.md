@@ -12,7 +12,7 @@ Updated: 2026-12-09 (America/New_York)
 
 ## Active task
 
-The current source slice fixes a fail-open process-discovery edge case in BusyBox `start-stop-daemon --name`: a full-width 15-byte Linux `comm` observation and a requested 15-byte name are indistinguishable from a truncated longer name. The previous reader returned ABSENT, which could let `--start` launch a duplicate process. It now returns UNKNOWN with `EOVERFLOW`; the existing procfs scan and start/stop preflight propagate the inspection error fail-closed. A dedicated GNU89 Werror ASan/UBSan regression, production source-contract checker and exact-main workflow are included. Current exact-head Actions are pending.
+The current source slice fixes a fail-open process-discovery edge case in BusyBox `start-stop-daemon --name`: a full-width 15-byte Linux `comm` observation and a requested 15-byte name are indistinguishable from a truncated longer name. The previous reader returned ABSENT, which could let `--start` launch a duplicate process. It now returns UNKNOWN with `EOVERFLOW`; the existing procfs scan and start/stop preflight propagate the inspection error fail-closed. A dedicated GNU89 Werror ASan/UBSan regression, production source-contract checker and exact-main workflow are included. The dedicated name-boundary workflow passed on `b275c09b4b5a3df3ab20751c482e0dd9e41df109` (#48384630495). The broader BusyBox procps stat-parser workflow failed only because its source checker still asserted the removed old full-width early return; the policy executable and dedicated source checker passed. This commit updates the broader checker to the new fail-closed contract; exact-head reruns are pending.
 
 The wpa_supplicant `os_exec(wait_completion=1)` EINTR correction is complete and green on `c11f907a505b50c7d8eb87f86aa093ceb09410c7`: the shared helper retries EINTR, validates exact child PID, preserves terminal errors and propagates `-1`; async mode is unchanged. Its dedicated workflow and AI handoff validator passed on that exact SHA.
 
@@ -47,7 +47,7 @@ The wpa_supplicant `os_exec(wait_completion=1)` EINTR correction is complete and
 
 ## Exact first action for the next GPT
 
-1. Check the exact-head `BusyBox start-stop-daemon process-name boundary regression` and AI handoff contract on this commit. Require GNU89 Werror ASan/UBSan and the production fail-closed source checker to pass; triage any failed job from its log.
+1. Check exact-head `BusyBox start-stop-daemon process-name boundary regression`, broader `BusyBox procps stat parser stability regression`, and AI handoff documentation contract on this checker repair. The dedicated workflow passed on `b275c09`, but the broader checker still enforced the removed early-return policy; require both workflows to pass with the new UNKNOWN-on-ambiguity contract.
 2. The earlier lexical inventory's `lpd_lisa.c` candidate is not linked by the LPRng package's `TARGETS=lpd` build and is not an active runtime target; do not spend work there. After this slice passes, continue with the next distinct, built, caller-backed P1 process/service defect; do not change BusyBox init's intentional signal-driven wait semantics.
 
 ## Mandatory handoff checkpoint

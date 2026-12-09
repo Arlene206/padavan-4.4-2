@@ -1,3 +1,11 @@
+## 2026-12-09 — Align procps lifecycle checker with full-width comm fail-closed policy
+
+- The new dedicated start-stop-daemon name-boundary workflow passed, but the broader BusyBox procps stat-parser workflow failed at its existing source contract because it still required the old `strlen(p) >= COMM_LEN - 1` early-return implementation.
+- Updated the broader checker to require the new policy decision before publishing the comm pointer, its distinction between definite mismatch and ambiguous exact-15-byte match, and all four added boundary regressions. This is a checker-only correction; no source behavior was weakened.
+- Exact-head reruns of both the broader procps workflow and AI handoff documentation workflow are required on this repair SHA.
+
+---
+
 ## 2026-12-09 — Fail closed on ambiguous 15-byte start-stop-daemon names
 
 - `/proc/PID/stat` exposes Linux task `comm` with a 15-byte payload limit. The `--name` reader treated every 15-byte observation as ABSENT because it could be truncated. When the requested name was itself exactly 15 bytes, an actually running process could therefore be missed and `--start` could launch a duplicate.
