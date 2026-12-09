@@ -1,7 +1,8 @@
 ## 2026-12-08 — Capture errno on udhcp socket-creation failures
 
 - Parent main: `b6445be90fdbb5d53f2ab5de0d0626b89071edec`. Full BusyBox compilation warned that `saved_errno` could be uninitialized in `udhcp_send_raw_packet()` and `udhcp_send_kernel_packet_impl()`: socket() failure jumped to `ret_msg` without the save performed at `ret_close`.
-- Commit `1c3e407e` cleared errno before socket(), captured its failure errno and added a GNU89/ASan/UBSan regression; the C regression passed. Exact-head DHCP run #48200685323 failed only in checker ordering because the `ret_msg` labels sat after errno normalization, so the socket-failure goto bypassed the helper. Current follow-up moves each label before normalization, ensuring the captured error is normalized (missing errno becomes EIO); updated source-order contracts now require this. Exact new-head Actions pending.
+- Commit `1c3e407e` cleared errno before socket(), captured its failure errno and added a GNU89/ASan/UBSan regression; the C regression passed. Exact-head DHCP run #48200685323 failed only in checker ordering because `ret_msg` labels sat after errno normalization, so the socket-failure goto bypassed the helper.
+- Follow-up `f7b8a2a2` moved both labels before errno normalization. Exact-head DHCP run #48200992002 completed SUCCESS (C regression and source checker). Also corrected `bb_perror_msg("interface", "UDP")`: since this function has printf-format checking, the unused second argument is invalid; now the message is `bb_perror_msg("interface %s", "UDP")`, with a static regression assertion.
 ---
 
 ## 2026-12-08 — Fix the BusyBox pgrep PID-list policy include

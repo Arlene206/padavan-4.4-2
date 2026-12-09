@@ -95,6 +95,10 @@ for call in (
 ):
     assert preceded_by_errno_clear(kernel, call)
 
+# Reject a format-string call that supplies an ignored protocol label.
+assert 'bb_perror_msg("interface %s", "UDP");' in kernel
+assert 'bb_perror_msg("interface", "UDP");' not in kernel
+
 # SO_BINDTODEVICE has its own close path and preserves the same first error.
 bindto = kernel.index("setsockopt_bindtodevice(fd, device)")
 bindto_close = kernel.index("close(fd);", bindto)

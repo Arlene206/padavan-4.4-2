@@ -216,7 +216,7 @@ static int udhcp_send_kernel_packet_impl(struct dhcp_packet *dhcp_pkt,
 	if (interface &&
 	    !udhcp_socket_interface_name(interface, device, sizeof(device))) {
 		errno = EINVAL;
-		bb_perror_msg("interface", "UDP");
+		bb_perror_msg("interface %s", "UDP");
 		return -1;
 	}
 

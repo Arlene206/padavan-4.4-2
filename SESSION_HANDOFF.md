@@ -1,11 +1,11 @@
 # 2026-12-08 接力状态（当前更新）
 
-- 当前 main 基准：`587ced0f9de42042ec792a3c28ac0b49ffb72892`。本轮 DHCP 源码切片的首次 SHA `1c3e407e` 中，GNU89/ASan/UBSan policy 测试 PASS，但专用 checker FAIL：checker 错误要求 `ret_msg` 标签之后才执行 errno 归一化；生产代码当时把 label 放在归一化之后，socket failure goto 会绕过 helper。现已将两个函数的 label 移至 helper 之前，使 socket failure 同样经过 errno/EIO 规范化，并修正 checker 的位置契约。新 SHA Actions 待验证。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改；仅在 main 用完整 tree/commit 和 expected-SHA 非强制更新。
-- Fuser proc-net socket identity fail-closed：exact SHA BusyBox run #48199285121（commit `24491567`）PASS。Lsof 10 位 FD path：exact SHA #48199601373（`ee4fc4eff`）PASS。
-- Pgrep policy 头文件依赖：`f3c6887b` 的 BusyBox #48200001530、Process inventory #48200001166、USB full build #48200001644 均 SUCCESS。
-- DHCP 其余相关 exact SHA `1c3e407e` Actions：Process lifecycle #48200684890、HTTPD #48200684921、udhcpc event script #48200684992、802.1x #48200685091、MiniUPnP #48200684941/#48200684997/#48200684885、handoff #48200684947 均 SUCCESS；DHCP 专用 #48200685323 因 checker label/restore 顺序断言失败，C policy regression 本身 PASS；USB #48200684902、XY-C1 #48200684993、NVRAM #48200684938 当时仍运行中。
-- 下一项：确认 label 修正后的 DHCP/USB/XY-C1 exact SHA 结果；继续修复确切编译、检查或生命周期缺陷。不得把 Actions 的 in_progress 标记为 PASS。固件 L3 和实体路由器 L4 仍未验证。
+- 当前 main：`f7b8a2a2861b6179ca677e72b029ae902976794e`。DHCP socket errno 修复的第二次 exact SHA `f7b8a2a2` 专用 workflow #48200992002 completed/SUCCESS；GNU89/ASan/UBSan regression 与源代码 checker 均通过。第一次 `1c3e407e` 同一 C 回归 PASS，但 checker 未正确反映 goto label 实际顺序，随后已修复：两个 `ret_msg` 标签现在位于 errno 归一化前，socket 失败通过 helper 正常保留错误（无 errno 归一为 EIO）。
+- 本次跟进发现一个格式属性导致的无效可变参数：`bb_perror_msg("interface", "UDP")` 的 format 字符串没有转换说明，但函数被声明为 printf-format；现在改为 `bb_perror_msg("interface %s", "UDP")`，checker 增加契约。新 SHA Actions 待验证。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，没有修改；所有开发只在 main，非强制 expected-SHA 更新。
+- 已完成精确 SHA：Fuser #48199285121 (`24491567`) PASS；Lsof #48199601373 (`ee4fc4ef`) PASS；Pgrep include 的 BusyBox #48200001530、Process #48200001166、USB full build #48200001644 (`f3c6887b`) 全部 PASS；DHCP #48200992002 (`f7b8a2a2`) PASS；Process lifecycle #48200991843 (`f7b8a2a2`) PASS。
+- `f7b8a2a2` 同一 SHA 的 USB #48200991865、XY-C1 #48200991996、NVRAM #48200992055 在上次检查时仍运行，须继续读取真实结果。旧 SHA `1c3e407e` 的 USB #48200684902 后来 completed/SUCCESS；XY-C1 #48200684993 和 NVRAM #48200684938 当时仍未结束。
+- 下一项：检查本次 UDHCP format fix 的 Actions、完成中的 full build/XY-C1/NVRAM，然后继续检查明确的 DHCPv6/process lifecycle 缺陷。没有固件 L3 或实体路由器 L4 验证声明。
 ---
 
 # Padavan 4.4 — SESSION HANDOFF
