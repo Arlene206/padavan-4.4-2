@@ -1,3 +1,11 @@
+## 2026-12-09 — Export DNS Forwarder race-test pidof counter
+
+- Exact-head DNS Forwarder run #48237730274 passed the Python source checker, upstream-port parser, constructor rollback regression and event-loop regression, then failed in the new lifecycle case because its fake `pidof` subprocess expected `FAKE_PIDOF_CALLS_FILE` but the harness had not exported that test path.
+- Exported the counter-file location alongside the other fake-process environment. The test's generated AWK entrypoint now uses ordinary shell parameter expansion.
+- Parent main: 4613367337a8aba75b61f78431f95fc36a771fbe.
+
+---
+
 ## 2026-12-09 — Fix DNS Forwarder race-test entrypoint quoting
 
 - While reviewing the queued exact-head run, caught a shell-test harness issue before relying on its result: the generated AWK test entrypoint escaped shell parameter markers, which would prevent the injected test argument and captured status from expanding in the generated shell script.

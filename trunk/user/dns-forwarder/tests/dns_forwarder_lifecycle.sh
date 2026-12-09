@@ -230,6 +230,7 @@ export FAKE_RUNNING_FILE="$tmp/running"
 export FAKE_LAUNCH_LOG="$tmp/launch.log"
 export FAKE_STOP_LOG="$tmp/stop.log"
 export FAKE_SIGNAL_LOG="$tmp/signal.log"
+export FAKE_PIDOF_CALLS_FILE="$tmp/pidof-calls"
 : > "$FAKE_STOP_LOG"
 : > "$FAKE_SIGNAL_LOG"
 export FAKE_ENABLED=1 FAKE_KILL_FAIL=0 FAKE_KILL_KEEP=0
