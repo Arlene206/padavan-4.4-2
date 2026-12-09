@@ -59,7 +59,7 @@ drain_end = handle_events.index(
 )
 assert drain_start < pending_take < debug_update < logmask_debug < drain_end
 assert debug_update < logmask_warning < drain_end
-assert not re.search(r"\bsigprocmask\s*\(", handle_events)
+assert "sigprocmask(" not in handle_events
 assert "setlogmask(LOG_UPTO(LOG_DEBUG));" in handle_events
 assert "setlogmask(LOG_UPTO(LOG_WARNING));" in handle_events
 
