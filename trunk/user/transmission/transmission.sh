@@ -276,6 +276,35 @@ transmission_pin_start_directories()
 }
 
 
+
+# Bind the service identity to its config, log and pidfile arguments as well as
+# its executable. Procfs cmdline is NUL-delimited; hex keeps argument
+# boundaries exact without relying on shell word splitting or embedded text.
+# Return 1 when the PID vanished, 2 when cmdline is unreadable, and 3 when a
+# live process has a different launch contract.
+transmission_process_cmdline_matches()
+{
+	transmission_cmdline_pid="$1"
+	transmission_cmdline_root="${TRANSMISSION_PROC_ROOT:-/proc}"
+	transmission_cmdline_dir="$transmission_cmdline_root/$transmission_cmdline_pid"
+	transmission_cmdline_path="$transmission_cmdline_dir/cmdline"
+	[ -r "$transmission_cmdline_path" ] || {
+		[ -d "$transmission_cmdline_dir" ] && return 2
+		return 1
+	}
+	transmission_cmdline_dump=$(od -A n -v -t x1 "$transmission_cmdline_path" 2>/dev/null) || {
+		[ -d "$transmission_cmdline_dir" ] && return 2
+		return 1
+	}
+	transmission_identity_cmdline_hex=$(printf '%s' "$transmission_cmdline_dump" | tr -d ' 
+') || return 2
+	[ -n "$transmission_identity_cmdline_hex" ] || return 3
+	case "$transmission_identity_cmdline_hex" in *"002d67002f70726f632f73656c662f66642f352f2e00"*) ;; *) return 3 ;; esac
+	case "$transmission_identity_cmdline_hex" in *"002d65002f70726f632f73656c662f66642f3300"*) ;; *) return 3 ;; esac
+	case "$transmission_identity_cmdline_hex" in *"002d78002f70726f632f73656c662f66642f352f2e2f7472616e736d697373696f6e2e70696400"*) ;; *) return 3 ;; esac
+	return 0
+}
+
 # Match Transmission only when its procfs executable and start time agree.
 # Linux truncates TASK_COMM_LEN to 15 bytes ("transmission-da").
 transmission_proc_stat()
@@ -384,6 +413,8 @@ transmission_process_identity_matches()
 		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
 	esac
 	[ "$transmission_actual_config_dir_identity" = "$transmission_expected_config_dir_identity" ] || return 3
+	transmission_process_cmdline_matches "$transmission_identity_pid" || return $?
+	transmission_identity_initial_cmdline_hex="$transmission_identity_cmdline_hex"
 
 	# /proc/PID/stat and /proc/PID/exe are independent reads. Revalidate the
 	# start_time after resolving the executable before accepting this identity.
@@ -413,6 +444,8 @@ transmission_process_identity_matches()
 		return 1
 	}
 	[ "$transmission_identity_final_config_dir_identity" = "$transmission_actual_config_dir_identity" ] || return 3
+	transmission_process_cmdline_matches "$transmission_identity_pid" || return $?
+	[ "$transmission_identity_cmdline_hex" = "$transmission_identity_initial_cmdline_hex" ] || return 2
 	if transmission_proc_stat "$transmission_identity_pid"; then
 		:
 	else

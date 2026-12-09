@@ -69,6 +69,9 @@ make_proc() {
   ln -s "$exe" "$TEST_PROC_ROOT/$pid/exe"
   ln -s "$config_dir" "$TEST_PROC_ROOT/$pid/fd/5"
   printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' "$pid" "$comm" "$start" > "$TEST_PROC_ROOT/$pid/stat"
+  printf '%s\000' "$TEST_BIN" "-g" "/proc/self/fd/5/." \
+    "-P" "51413" "-p" "9091" "-e" "/proc/self/fd/3" \
+    "-x" "/proc/self/fd/5/./transmission.pid" > "$TEST_PROC_ROOT/$pid/cmdline"
 }
 reset_state() {
   rm -rf "$TEST_PROC_ROOT"; mkdir -p "$TEST_PROC_ROOT"
@@ -127,6 +130,30 @@ if func_stop > "$TMP_DIR/unreadable-config-stop.out"; then fail "stop accepted a
 [ "$state" -eq 2 ] || fail "stop should fail closed on unreadable config fd ($state)"
 [ ! -s "$EVENTS" ] || fail "process with unreadable config fd received a signal"
 echo "Transmission unreadable config fd fails closed: PASS"
+
+# Same executable and config directory do not prove this is the managed daemon:
+# a manual instance can redirect its log or pidfile while retaining those two
+# identity markers.
+reset_state
+make_proc 123 transmission-daemon "$TEST_BIN" 3202
+printf '%s\000' "$TEST_BIN" "-g" "/proc/self/fd/5/." \
+  "-e" "/tmp/manual.log" "-x" "/tmp/manual.pid" > "$TEST_PROC_ROOT/123/cmdline"
+if transmission_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 1 ] || fail "same-binary/config process with different launch arguments was accepted ($state)"
+func_stop > "$TMP_DIR/other-argv-stop.out" || fail "different-argv process should be a no-op stop"
+[ ! -s "$EVENTS" ] || fail "same-binary/config process with different launch arguments received a signal"
+echo "Transmission excludes same-binary/config instances with different launch arguments: PASS"
+
+# A live matching executable whose cmdline cannot be read is UNKNOWN.
+reset_state
+make_proc 123 transmission-daemon "$TEST_BIN" 3203
+rm "$TEST_PROC_ROOT/123/cmdline"
+if transmission_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 2 ] || fail "unreadable cmdline should make identity UNKNOWN ($state)"
+if func_stop > "$TMP_DIR/unreadable-cmdline-stop.out"; then fail "stop accepted an unreadable cmdline"; else state=$?; fi
+[ "$state" -eq 2 ] || fail "stop should fail closed on unreadable cmdline ($state)"
+[ ! -s "$EVENTS" ] || fail "process with unreadable cmdline received a signal"
+echo "Transmission unreadable cmdline fails closed: PASS"
 
 reset_state
 make_proc 123 transmission-daemon "$TEST_BIN" 4001

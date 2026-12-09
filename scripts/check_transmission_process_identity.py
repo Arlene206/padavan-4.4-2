@@ -36,7 +36,10 @@ start_match_pos = identity.index('[ "$transmission_stat_start_time" = "$transmis
 final_exe = identity.index('transmission_identity_final_exe=$(stat -L -c \'%d:%i\' "$transmission_identity_dir/exe"')
 final_config_fd = identity.index('transmission_identity_final_config_dir_identity=$(stat -L -c \'%d:%i\' "$transmission_identity_config_fd"')
 final_stat = identity.index('transmission_proc_stat "$transmission_identity_pid"', second_stat + 1)
-assert first_stat < exe_stat < config_fd_stat < second_stat < start_match_pos < final_exe < final_config_fd < final_stat < required_match
+cmdline_check = identity.index('transmission_process_cmdline_matches "$transmission_identity_pid"')
+final_cmdline_check = identity.index('transmission_process_cmdline_matches "$transmission_identity_pid"', cmdline_check + 1)
+final_cmdline_stable = identity.index('[ "$transmission_identity_cmdline_hex" = "$transmission_identity_initial_cmdline_hex" ] || return 2')
+assert first_stat < exe_stat < config_fd_stat < cmdline_check < second_stat < start_match_pos < final_exe < final_config_fd < final_cmdline_check < final_cmdline_stable < final_stat < required_match
 assert 'case "$transmission_stat_comm" in' in identity
 assert "transmission-da|transmission-daemon" in identity
 assert "return 3" in identity
@@ -56,6 +59,12 @@ assert 'config_dir=${5:-$TEST_CONFIG_DIR}' in test
 assert 'fd/5' in test
 assert "Transmission excludes same-binary instances on another config directory: PASS" in test
 assert "Transmission unreadable config fd fails closed: PASS" in test
+assert "transmission_process_cmdline_matches()" in source
+assert '"/proc/self/fd/5/."' in source
+assert '"/proc/self/fd/3"' in source
+assert '"/proc/self/fd/5/./transmission.pid"' in source
+assert "Transmission excludes same-binary/config instances with different launch arguments: PASS" in test
+assert "Transmission unreadable cmdline fails closed: PASS" in test
 assert "command() { return 127; }" in test
 assert "process inventory required optional command builtin" in test
 assert "TEST_EXE_REUSE_ON_STAT=1" in test
