@@ -1,3 +1,11 @@
+## 2026-12-09 — Bound MPPE receive-key copies to the driver key buffer
+
+- The 802.1X caller advertises the decrypted receive-key length in `NDIS_802_11_KEY.KeyLength`, whose `KeyMaterial` storage is 64 bytes. It previously copied only one byte for every non-32-byte key while advertising the full decrypted length, and it did not reject a vendor key longer than the driver buffer.
+- Added a pointer/length/capacity policy check before the ioctl path, copy the complete accepted key, and require valid pointers plus the existing 32-byte pair lengths before combining the WPA send/receive halves.
+- Preserved short dynamic-WEP receive keys (including 5- and 13-byte keys); no 32-byte-only restriction was introduced. Added boundary and pair-policy regressions. Hosted GNU89 Werror ASan/UBSan validation is triggered by this commit; no physical-router validation is claimed.
+
+---
+
 ## 2026-12-09 — Make the MPPE lifecycle test header self-contained
 
 - The first exact-head run of the new partial-key ownership regression stopped at compile time because the standalone test included \`radius.h\` without the declarations for \`htonl()\` and \`ntohl()\`.

@@ -780,7 +780,8 @@ static void ieee802_1x_get_keys(rtapd *rtapd, struct sta_info *sta,
 	memset(&WepKey, 0,sizeof(NDIS_802_11_KEY));
 	keys = Radius_msg_get_ms_keys(msg, req, shared_secret, shared_secret_len);
 	
-	if(keys && keys->recv_len != 0)
+	if (keys && radius_ms_mppe_recv_key_valid(
+		    keys->recv, keys->recv_len, sizeof(WepKey.KeyMaterial)))
 	{
 		/* 	draft-ietf-eap-keying-01.txt 
 			Appendix C. MSK and EMSK Hierarchy
@@ -799,7 +800,7 @@ static void ieee802_1x_get_keys(rtapd *rtapd, struct sta_info *sta,
 		 * legacy WEP use and may be shorter than the old fixed 24-byte log. */
 
 		WepKey.KeyLength = keys->recv_len;
-		memcpy(WepKey.KeyMaterial, keys->recv, (keys->recv_len== 32?32:1));
+		memcpy(WepKey.KeyMaterial, keys->recv, keys->recv_len);
 		memcpy(WepKey.addr, sta->addr, 6);
 
 		// WPA2(pre-auth)
@@ -818,10 +819,11 @@ static void ieee802_1x_get_keys(rtapd *rtapd, struct sta_info *sta,
 		}
 		else
 		{
-			if (keys->recv_len == 32 && keys->send_len == 32)
+			if (radius_ms_mppe_pair_valid(keys))
 			{
 				WepKey.KeyLength += keys->send_len;
-				memcpy(&WepKey.KeyMaterial[32], keys->send, 32);
+				memcpy(&WepKey.KeyMaterial[32], keys->send,
+				       keys->send_len);
 			}
 			
 			if (RT_ioctl(rtapd->ioctl_sock, 
