@@ -77,20 +77,25 @@ require('#include "lpd_jobs.h"' in getqueue_source and
         "getqueue.c must include the job-owner generation API and status policy")
 owner_probe = body(getqueue_source,
                    "lpd_server_job_pid_is_alive(struct line_list *job_info)")
+server_presence = owner_probe.index(
+    "Find_first_key(job_info, SERVER, Value_sep, 0) == 0")
+server_lookup = owner_probe.index("Find_str_value(job_info, SERVER, Value_sep)")
+server_parse = owner_probe.index(
+    "lpd_queue_owner_parse_legacy_pid(server_pid_text, &server_pid)")
 identity_presence = owner_probe.index(
     'Find_first_key(job_info, "SERVER_IDENTITY", Value_sep, 0) == 0')
 identity_lookup = owner_probe.index('Find_str_value(job_info, "SERVER_IDENTITY", Value_sep)')
-identity_validation = owner_probe.index('lpd_job_server_identity_status((pid_t)server_pid, identity)')
-require(identity_presence < identity_lookup < identity_validation and
-        "identity_state = identity ?" in owner_probe and
-        ": -1;" in owner_probe and
-        "if (server_pid <= 1)" not in owner_probe,
-        "a present but unparseable generation marker must remain UNKNOWN even with an invalid SERVER PID")
+identity_validation = owner_probe.index('lpd_job_server_identity_status(server_pid, identity)')
+require(server_presence < server_lookup < server_parse < identity_presence < identity_lookup <
+        identity_validation and
+        "identity_state = identity && server_pid_valid ?" in owner_probe and
+        ": -1;" in owner_probe,
+        "job-owner metadata must strictly parse SERVER before generation validation")
 for required in (
-    'Find_flag_value(job_info, SERVER, Value_sep)',
-    'lpd_queue_owner_record_is_active(1, (pid_t)server_pid,',
-    'lpd_queue_owner_record_is_active(0, (pid_t)server_pid, 0,',
-    'server_pid > 1 ? lpd_server_pid_is_alive((pid_t)server_pid) : 0',
+    "lpd_queue_owner_record_is_active(1, server_pid,",
+    "lpd_queue_owner_legacy_record_is_active(",
+    "server_field_present, server_pid_valid, server_pid,",
+    "server_pid_valid && server_pid > 1 ?",
 ):
     require(required in owner_probe,
             "generation-aware job liveness must retain " + required)
@@ -131,13 +136,17 @@ require("lpd_server_job_pid_is_alive(&job.destination)" in destination_owner and
 for required in ("return generation_state != 0;",
                  "return legacy_pid_alive != 0;",
                  "if (server_pid <= 1)",
-                 "return 1;"):
+                 "return 1;",
+                 "lpd_queue_owner_parse_legacy_pid(",
+                 "lpd_queue_owner_legacy_record_is_active("):
     require(required in owner_policy,
             "queue-owner status policy must retain " + required)
 for marker in ("test_generation_status_overrides_reused_numeric_pid_liveness",
                "test_inconsistent_generation_pair_fails_closed",
                "test_unparseable_generation_value_remains_active",
                "test_legacy_records_keep_numeric_pid_fallback",
+               "test_legacy_server_pid_parser_rejects_malformed_fields",
+               "test_malformed_legacy_owner_fields_fail_closed",
                "lpd_queue_owner_is_active(1, -1, 0) == 1",
                "lpd_queue_owner_record_is_active(1, (pid_t)0, -1, 0) == 1"):
     require(marker in owner_test, "queue-owner liveness regression must retain " + marker)

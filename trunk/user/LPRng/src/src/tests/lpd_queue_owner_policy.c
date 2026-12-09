@@ -133,6 +133,39 @@ test_queue_restart_cleanup_preserves_live_and_unknown_owners(void)
 	assert(lpd_queue_owner_record_is_active(0, (pid_t)1234, 0, 0) == 0);
 }
 
+
+static void
+test_legacy_server_pid_parser_rejects_malformed_fields(void)
+{
+	pid_t server_pid = (pid_t)-1;
+
+	assert(lpd_queue_owner_parse_legacy_pid("1234", &server_pid) == 0);
+	assert(server_pid == (pid_t)1234);
+	assert(lpd_queue_owner_parse_legacy_pid("0", &server_pid) == 0);
+	assert(server_pid == (pid_t)0);
+	assert(lpd_queue_owner_parse_legacy_pid("0x0", &server_pid) == 0);
+	assert(server_pid == (pid_t)0);
+	assert(lpd_queue_owner_parse_legacy_pid("bare", &server_pid) == -1);
+	assert(lpd_queue_owner_parse_legacy_pid("1234tail", &server_pid) == -1);
+	assert(lpd_queue_owner_parse_legacy_pid("", &server_pid) == -1);
+	assert(lpd_queue_owner_parse_legacy_pid(NULL, &server_pid) == -1);
+	assert(lpd_queue_owner_parse_legacy_pid(
+		"999999999999999999999999999999999999", &server_pid) == -1);
+}
+
+static void
+test_malformed_legacy_owner_fields_fail_closed(void)
+{
+	assert(lpd_queue_owner_legacy_record_is_active(0, 0, (pid_t)0, 0) == 0);
+	assert(lpd_queue_owner_legacy_record_is_active(1, 0, (pid_t)0, 0) == 1);
+	assert(lpd_queue_owner_legacy_record_is_active(1, 1, (pid_t)0, 0) == 0);
+	assert(lpd_queue_owner_legacy_record_is_active(1, 1, (pid_t)1, 0) == 1);
+	assert(lpd_queue_owner_legacy_record_is_active(1, 1, (pid_t)-1, 0) == 1);
+	assert(lpd_queue_owner_legacy_record_is_active(1, 1, (pid_t)1234, 0) == 0);
+	assert(lpd_queue_owner_legacy_record_is_active(1, 1, (pid_t)1234, 1) == 1);
+}
+
+
 int
 main(void)
 {	test_recorded_job_owner_requires_exact_pid_generation();
@@ -141,6 +174,8 @@ main(void)
 	test_unparseable_generation_value_remains_active();
 	test_legacy_records_keep_numeric_pid_fallback();
 	test_queue_restart_cleanup_preserves_live_and_unknown_owners();
+	test_legacy_server_pid_parser_rejects_malformed_fields();
+	test_malformed_legacy_owner_fields_fail_closed();
 
 	test_record_preserves_legacy_pid_prefix();
 	test_invalid_pid_and_start_time_are_rejected();

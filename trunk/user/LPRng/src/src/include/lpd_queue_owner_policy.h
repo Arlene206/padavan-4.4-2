@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <sys/types.h>
 
 /* Keep the PID first for atoi()-based legacy readers; append Linux start_time. */
@@ -84,6 +85,54 @@ lpd_queue_owner_record_is_active(int has_generation, pid_t server_pid,
 	if (server_pid <= 1)
 		return 0;
 	return lpd_queue_owner_is_active(0, 0, legacy_pid_alive);
+}
+
+
+/*
+ * Parse a legacy SERVER field without turning malformed text into PID zero.
+ * Preserve errno because this parser is part of a status/liveness decision.
+ */
+static inline int
+lpd_queue_owner_parse_legacy_pid(const char *value, pid_t *server_pid)
+{
+	char *end;
+	long parsed;
+	int saved_errno, valid = 0;
+
+	if (!value || !*value || !server_pid)
+		return -1;
+	saved_errno = errno;
+	errno = 0;
+	parsed = strtol(value, &end, 0);
+	if (errno != ERANGE && end != value && *end == '\0' &&
+	    (long)(pid_t)parsed == parsed) {
+		*server_pid = (pid_t)parsed;
+		valid = 1;
+	}
+	errno = saved_errno;
+	return valid ? 0 : -1;
+}
+
+/*
+ * A missing field means no owner. A present malformed field is UNKNOWN,
+ * while numeric zero is the explicit no-owner sentinel. PID 1 and negative
+ * values cannot identify a valid print worker and therefore fail closed.
+ */
+static inline int
+lpd_queue_owner_legacy_record_is_active(int server_field_present,
+                                       int server_pid_valid,
+                                       pid_t server_pid,
+                                       int legacy_pid_alive)
+{
+	if (!server_field_present)
+		return 0;
+	if (!server_pid_valid)
+		return 1;
+	if (server_pid == 0)
+		return 0;
+	if (server_pid <= 1)
+		return 1;
+	return legacy_pid_alive != 0;
 }
 
 #endif /* LPD_QUEUE_OWNER_POLICY_H */

@@ -100,23 +100,30 @@ int
 lpd_server_job_pid_is_alive(struct line_list *job_info)
 {
 	int caller_errno = errno;
-	int server_pid, identity_state, result = 0, identity_present;
-	char *identity;
+	int identity_state, result = 0, identity_present;
+	int server_field_present, server_pid_valid;
+	pid_t server_pid = 0;
+	char *identity, *server_pid_text;
 
 	if (!job_info)
 		goto out;
-	server_pid = Find_flag_value(job_info, SERVER, Value_sep);
+	server_field_present = Find_first_key(job_info, SERVER, Value_sep, 0) == 0;
+	server_pid_text = Find_str_value(job_info, SERVER, Value_sep);
+	server_pid_valid = server_field_present &&
+		lpd_queue_owner_parse_legacy_pid(server_pid_text, &server_pid) == 0;
 	identity_present = Find_first_key(job_info, "SERVER_IDENTITY", Value_sep, 0) == 0;
 	identity = Find_str_value(job_info, "SERVER_IDENTITY", Value_sep);
 	if (identity_present) {
-		/* A bare/malformed identity marker is UNKNOWN, never a legacy record. */
-		identity_state = identity ?
-			lpd_job_server_identity_status((pid_t)server_pid, identity) : -1;
-		result = lpd_queue_owner_record_is_active(1, (pid_t)server_pid,
+		/* A malformed identity marker or SERVER PID is UNKNOWN. */
+		identity_state = identity && server_pid_valid ?
+			lpd_job_server_identity_status(server_pid, identity) : -1;
+		result = lpd_queue_owner_record_is_active(1, server_pid,
 							  identity_state, 0);
 	} else {
-		result = lpd_queue_owner_record_is_active(0, (pid_t)server_pid, 0,
-			server_pid > 1 ? lpd_server_pid_is_alive((pid_t)server_pid) : 0);
+		result = lpd_queue_owner_legacy_record_is_active(
+			server_field_present, server_pid_valid, server_pid,
+			server_pid_valid && server_pid > 1 ?
+				lpd_server_pid_is_alive(server_pid) : 0);
 	}
 
 out:
