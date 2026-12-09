@@ -1,3 +1,11 @@
+## 2026-12-09 — Handle an unavailable procfs directory in bootchartd
+
+- A follow-up review found `dump_procs()` unconditionally passed the result of `opendir("/proc")` to `readdir()`. An absent/inaccessible procfs path therefore dereferenced a null `DIR *` in the logger child.
+- Added an explicit open-result policy: expected early-boot `ENOENT`/`ENOTDIR` means an empty process sample; unexpected errors are reported and the current sample is skipped. The uptime line and record separator are still emitted, allowing later samples to resume once procfs becomes available.
+- Extended the GNU89 Werror ASan/UBSan regression and production ordering checker. The bootchartd readiness workflow on parent `39158e9` passed. Its separate AI handoff workflow failed because the added roadmap text exceeded the 131072-byte UTF-8 hard limit (131257 bytes); this commit restores the pre-addition roadmap baseline, whose exact-head validation had passed. No product target or hardware test is claimed.
+
+---
+
 ## 2026-12-09 — Preserve bootchartd logger signal-handler readiness handshake
 
 - `bootchartd_main()` previously ignored the result of `waitpid(logger_pid, ..., WUNTRACED)` and unconditionally sent `SIGCONT`. If waitpid was interrupted, or the child exited before reaching its intentional post-handler `SIGSTOP`, the parent could resume or signal a logger that had not completed handler setup, defeating the readiness barrier documented in the code.

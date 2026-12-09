@@ -136,10 +136,21 @@ static void dump_file(FILE *fp, const char *filename)
 static int dump_procs(FILE *fp, int look_for_login_process)
 {
 	struct dirent *entry;
-	DIR *dir = opendir("/proc");
+	DIR *dir;
+	int proc_open_status;
 	int found_login_process = 0;
 
+	errno = 0;
+	dir = opendir("/proc");
+	proc_open_status = bootchartd_proc_directory_open_result(
+		dir != NULL, errno);
 	fputs(G.jiffy_line, fp);
+	if (proc_open_status <= 0) {
+		if (proc_open_status < 0)
+			bb_perror_msg("can't open /proc");
+		fputc('\n', fp);
+		return 0;
+	}
 	while ((entry = readdir(dir)) != NULL) {
 		char name[sizeof("/proc/%u/cmdline") + sizeof(int)*3];
 		int stat_fd;

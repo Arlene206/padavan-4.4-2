@@ -35,4 +35,24 @@ bootchartd_logger_ready_result(pid_t wait_result, pid_t logger_pid,
 	return 0;
 }
 
+
+/*
+ * On early boot, /proc may not exist or may not be mounted yet. Treat the
+ * expected missing-path cases as an empty sample, but report other failures.
+ */
+static inline int
+bootchartd_proc_directory_open_result(int opened, int open_error)
+{
+	if (opened) {
+		errno = 0;
+		return 1;
+	}
+	if (open_error == ENOENT || open_error == ENOTDIR) {
+		errno = open_error;
+		return 0;
+	}
+	errno = open_error ? open_error : EIO;
+	return -1;
+}
+
 #endif /* BOOTCHARTD_START_POLICY_H */

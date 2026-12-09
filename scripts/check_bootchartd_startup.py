@@ -12,6 +12,15 @@ WORKFLOW = (ROOT / ".github/workflows/bootchartd-readiness.yml").read_text(encod
 start = SOURCE.index("if (DO_SIGNAL_SYNC) {")
 end = SOURCE.index("\n\t}", start) + len("\n\t}")
 sync = SOURCE[start:end]
+dump_start = SOURCE.index("static int dump_procs(")
+dump_open = SOURCE.index('dir = opendir("/proc")', dump_start)
+dump_classify = SOURCE.index("bootchartd_proc_directory_open_result(", dump_open)
+dump_guard = SOURCE.index("if (proc_open_status <= 0)", dump_classify)
+dump_readdir = SOURCE.index("readdir(dir)", dump_guard)
+assert dump_open < dump_classify < dump_guard < dump_readdir
+assert "if (proc_open_status < 0)" in SOURCE[dump_guard:dump_readdir]
+assert "fputc('\\n', fp);" in SOURCE[dump_guard:dump_readdir]
+
 wait_call = sync.index("waitpid(logger_pid, &wait_status, WUNTRACED)")
 retry = sync.index("bootchartd_waitpid_should_retry(waited_pid, wait_error)")
 ready = sync.index("bootchartd_logger_ready_result(")
@@ -26,12 +35,14 @@ assert "wait_result < 0 && wait_error == EINTR" in POLICY
 assert "WIFSTOPPED(wait_status)" in POLICY
 assert "WSTOPSIG(wait_status) != SIGSTOP" in POLICY
 assert "errno = EPROTO;" in POLICY
+assert "open_error == ENOENT || open_error == ENOTDIR" in POLICY
 for token in (
     "test_waitpid_retries_only_on_eintr",
     "test_logger_must_stop_before_continue",
     "test_wrong_child_or_missing_wait_result_is_rejected",
     "test_waitpid_failure_preserves_error",
     "test_invalid_logger_pid_is_rejected",
+    "test_proc_directory_open_classification",
 ):
     assert token in TEST, f"missing bootchartd readiness regression: {token}"
 

@@ -59,6 +59,20 @@ static void test_invalid_logger_pid_is_rejected(void)
 	assert(errno == EINVAL);
 }
 
+static void test_proc_directory_open_classification(void)
+{
+	assert(bootchartd_proc_directory_open_result(1, 0) == 1);
+	assert(errno == 0);
+	assert(bootchartd_proc_directory_open_result(0, ENOENT) == 0);
+	assert(errno == ENOENT);
+	assert(bootchartd_proc_directory_open_result(0, ENOTDIR) == 0);
+	assert(errno == ENOTDIR);
+	assert(bootchartd_proc_directory_open_result(0, EACCES) == -1);
+	assert(errno == EACCES);
+	assert(bootchartd_proc_directory_open_result(0, 0) == -1);
+	assert(errno == EIO);
+}
+
 int main(void)
 {
 	test_waitpid_retries_only_on_eintr();
@@ -66,6 +80,7 @@ int main(void)
 	test_wrong_child_or_missing_wait_result_is_rejected();
 	test_waitpid_failure_preserves_error();
 	test_invalid_logger_pid_is_rejected();
+	test_proc_directory_open_classification();
 	puts("BusyBox bootchartd logger readiness barrier: PASS");
 	return 0;
 }
