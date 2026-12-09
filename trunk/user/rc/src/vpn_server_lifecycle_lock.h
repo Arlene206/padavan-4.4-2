@@ -74,9 +74,32 @@ failed:
 	return -1;
 }
 
+/*
+ * The pathname lives in shared /tmp. Verify the sticky, root-owned directory
+ * before opening the stable lock inode, so unprivileged users cannot unlink
+ * and replace the name to split lifecycle serialization across inodes.
+ */
+static inline int
+vpn_server_lifecycle_lock_tmp_directory_is_trusted(const struct stat *tmp_stat)
+{
+	if (!tmp_stat || !S_ISDIR(tmp_stat->st_mode) ||
+	    tmp_stat->st_uid != (uid_t)0 ||
+	    (tmp_stat->st_mode & S_ISVTX) == 0) {
+		errno = EPERM;
+		return -1;
+	}
+	return 0;
+}
+
 static inline int
 vpn_server_lifecycle_lock_acquire(void)
 {
+	struct stat tmp_stat;
+
+	if (lstat("/tmp", &tmp_stat) != 0)
+		return -1;
+	if (vpn_server_lifecycle_lock_tmp_directory_is_trusted(&tmp_stat) != 0)
+		return -1;
 	return vpn_server_lifecycle_lock_acquire_path(
 		VPN_SERVER_LIFECYCLE_LOCK_FILE, VPN_SERVER_LIFECYCLE_LOCK_WAIT_SECONDS);
 }

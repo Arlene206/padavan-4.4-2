@@ -21,16 +21,18 @@ Recover once, then continue the same authorized engineering task across conversa
 - WAN 6rd/SIT source chain has later exact runs on `08f2d49f7b953457385ef7ef835126270e415097`: WAN route #48004769801, 6rd multiple-relay #48004769853 and XY-C1 #48004769967 all PASS. ZeroTier process identity source/test chain likewise passed ZeroTier lifecycle #48212427927, Process inventory #48212427745 and XY-C1 #48212427818 on `971f1bb29299cb84ac5cc177a0846ed5e6a4f3a1`.
 - The AdGuardHome config workflow-trigger correction `e36891f2297dd5a3ef9224fbd1f5868d64a7532b` has all eight exact-head push Actions PASS: config security #48247746573, HTTPD #48247746568, 802.1x #48247746619, MiniUPnP NFQUEUE #48247746476, UDP #48247746637, select #48247746627, AI handoff #48247746608 and workflow-size guard #48247746522. No production source changed in that correction.
 - Detect-internet source/test commit `d5e6596255ee9444efef9b7dd795e043c51174e6` passed its GNU89/ASan/UBSan policy binaries but initially failed only in its compact-source checker; checker correction `3f0ff206c8d56f00d77e0d2899b152df4b73f327` then passed detect-internet #48249553298, HTTPD #48249553308, 802.1x #48249553263, MiniUPnP UDP #48249553300, NFQUEUE #48249553289, select #48249553313, AI handoff #48249553244 and workflow-size guard #48249553297 (8/8). NVRAM transaction audit #48249364700 passed on d5; XY-C1 #48249364460 remained building at last poll (Build in progress, TRX/artifact pending), so L3 is not verified; hardware L4 remains NOT VERIFIED.
+- PoPToP production commit `75986311405e873507cabc3e544e7d0d75868f4e` passed its PID-file/startup regression #48250708032. The control-signal checker follow-up `2cb7a6559f40f17e305e627e307f15e8237da3cd` passed its exact control-signal regression #48251059978 and the other eight push workflows except XY-C1 #48251059990, which was still installing build dependencies at last poll. Firmware L3 is still pending; hardware L4 NOT VERIFIED.
 - Historical BusyBox 64-bit procfs parser and PID generation work remains recorded below; source/test/checker corrections are in main. No L3/L4 claim is transferred to a new combined source tree.
 - Local repository checkout and target cross compiler are unavailable in this session; do not claim a local compile or target router result.
 
 ## Active task
 
-### Align PoPToP signal/descriptor checker with manager error-return contract
+### Enforce trusted /tmp parent for the VPN server lifecycle lock
 
-- Production commit `75986311405e873507cabc3e544e7d0d75868f4e` routes all six fatal manager exits and the signal-pipe read error through `pptpd_manager_error_status()`, allowing `pptpd.c` to stop its separately forked BCrelay child before exiting.
-- Exact-head PoPToP PID-file/startup run #48250708032 passed, including the new GNU89/ASan/UBSan manager-error regression and lifecycle source checker. Separate control-signal run #48250707952 failed only because its Python source contract still required `exit(-1)` for signal-handler installation failure and literal `return -1;` for signal-pipe read failure. The production return path is intentional; update these stale assertions and validate errno policy/top-level child cleanup.
-- XY-C1 validation for exact SHA `75986311405e873507cabc3e544e7d0d75868f4e` is running; no L3 until Build, TRX verify and artifact upload all pass on this SHA. Hardware L4 remains NOT VERIFIED.
+- The VPN server lifecycle lock uses the stable root-private inode `/tmp/.vpns.lifecycle.lock`, but its production acquire wrapper previously opened it without validating `/tmp` itself. The sibling VPN lease-lock code already rejects a non-directory, non-root-owned or non-sticky `/tmp`; the lifecycle lock was missing the same trust-boundary check.
+- Without a root-owned sticky parent, an unprivileged user could potentially unlink/replace the lock pathname between service operations, causing different processes to lock different inodes and bypass serialization. The standard boot layout provisions `/tmp` as 1777; this patch verifies that property with `lstat` before production lock acquisition.
+- Add pure policy regression cases for trusted root/sticky directory, missing sticky bit, wrong owner, wrong file type and NULL; extend the existing VPN lifecycle source contract to require the check before the lock open. The test-only arbitrary-path primitive remains available for isolated lock contention tests.
+- Exact-head VPN server lifecycle workflow, all affected push Actions and XY-C1 Build/TRX/artifact remain to be checked. No physical-router test is claimed; hardware L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
@@ -48,10 +50,10 @@ Recovery is read-only by default. Never commit merely because a GPT has taken ov
 
 ## Exact first action for the next GPT
 
-1. Verify the control-checker-only follow-up on its exact SHA: PoPToP control signal descriptor regression must pass the source contract after allowing the manager's errno-preserving negative return. Exact PoPToP PID-file/startup source run #48250708032 already passed on parent SHA `7598631...`.
-2. Reconcile remaining Actions on PoPToP production source SHA `75986311405e873507cabc3e544e7d0d75868f4e`, especially XY-C1 Build/TRX/artifact. L3 only when all three pass on that exact SHA.
-3. Continue source-backed networking/service lifecycle investigation while independent runs are pending; don't repeat completed firewall snapshot, DHCPv6 callback, 6rd/SIT, ZeroTier, AdGuardHome, process inventory or procps work without new evidence.
-4. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never update or force it.
+1. Refresh live `main` and frozen backup; verify the VPN lifecycle lock parent-directory hardening commit and confirm backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect exact-head VPN server stability regression: GNU89 policy binary plus static source contract must prove production uses `lstat("/tmp")` and rejects non-root/non-sticky/non-directory parents before opening `/tmp/.vpns.lifecycle.lock`.
+3. Reconcile the latest XY-C1 firmware run #48251059990 on current tree `2cb7a6559f40f17e305e627e307f15e8237da3cd`. At last poll dependency installation was still running; L3 requires Build, TRX verification and artifact upload all PASS on the same exact SHA. Physical L4 remains NOT VERIFIED.
+4. Continue a distinct source-backed task while CI runs; don't reopen completed firewall snapshot, DHCPv6 callback, 6rd/SIT, ZeroTier, AdGuardHome, process inventory/procps, detect-internet or PoPToP slices without new evidence.
 
 ## Previous BusyBox 64-bit procfs process-generation investigation (historical context)
 

@@ -1,3 +1,11 @@
+## 2026-12-09 — Validate /tmp trust boundary before VPN lifecycle locking
+
+- Reviewed `vpn_server_lifecycle_lock.h`: the production wrapper opened `/tmp/.vpns.lifecycle.lock` directly, while the sibling `vpn_server_lease_lock.h` explicitly verifies `/tmp` using `lstat`, requiring a directory owned by root with the sticky bit. The lifecycle lock's comment also relies on a stable, root-private inode, but it did not enforce the directory property that prevents unprivileged unlink/replacement of the lock name.
+- Added the same root-owned sticky-directory trust policy to the lifecycle lock and check `lstat("/tmp")` before opening its stable lock inode. Added focused regression coverage for accepted/rejected parent metadata and extended the VPN lifecycle static checker. Existing arbitrary-path lock tests remain available for contention/symlink/hardlink behavior; no workflow wiring change is needed because all affected files are already in both path filters.
+- Parent main: `2cb7a6559f40f17e305e627e307f15e8237da3cd`. Exact-head VPN stability, other push Actions, and XY-C1 Build/TRX/artifact are pending. No cross-build/router result is claimed; physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-09 — Align PoPToP control checker with manager-owned cleanup
 
 - Exact production source commit `75986311405e873507cabc3e544e7d0d75868f4e` passed PoPToP PID-file/startup run #48250708032, including the new manager-error policy binary and lifecycle source checker.

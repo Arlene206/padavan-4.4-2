@@ -320,6 +320,20 @@ for t in ("O_NOFOLLOW","O_CLOEXEC","fstat(fd, &st)","S_ISREG(st.st_mode)",
           "F_SETLK","VPN_SERVER_LIFECYCLE_LOCK_WAIT_SECONDS","EBUSY","EINTR","EAGAIN"):
     require(t in lock,f"lock helper missing safety property {t}")
 require("unlink(" not in lock and "unlinkat(" not in lock,"stable lock inode may not be unlinked")
+tmp_directory_policy = body(
+    lock, "vpn_server_lifecycle_lock_tmp_directory_is_trusted("
+)
+require('lstat("/tmp", &tmp_stat)' in lock and
+        "vpn_server_lifecycle_lock_tmp_directory_is_trusted(&tmp_stat)" in lock,
+        "production lifecycle-lock acquisition must validate /tmp before opening its lock inode")
+for token in ("!S_ISDIR(tmp_stat->st_mode)", "tmp_stat->st_uid != (uid_t)0",
+              "(tmp_stat->st_mode & S_ISVTX) == 0"):
+    require(token in tmp_directory_policy,
+            "lifecycle lock parent-directory trust policy missing " + token)
+require("test_lifecycle_tmp_directory_policy" in lifecycle_lock_test and
+        "S_ISVTX" in lifecycle_lock_test and
+        "tmp_stat.st_uid = (uid_t)1000" in lifecycle_lock_test,
+        "lifecycle lock regression must reject non-sticky, non-root and non-directory parents")
 lease_prune = body(vpn, "vpns_prune_lease_file(const char *disconnected_ifname, int *remaining_clients)")
 require("config_file_unlink_staged(temp_path)" in lease_prune and
         "unlink(" not in lease_prune,

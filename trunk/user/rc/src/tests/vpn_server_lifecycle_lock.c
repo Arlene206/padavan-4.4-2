@@ -46,6 +46,37 @@ static char read_byte(int fd)
 	assert(n == 1);
 	return byte;
 }
+static void
+test_lifecycle_tmp_directory_policy(void)
+{
+	struct stat tmp_stat;
+
+	tmp_stat.st_mode = S_IFDIR | S_ISVTX | 0777;
+	tmp_stat.st_uid = (uid_t)0;
+	assert(vpn_server_lifecycle_lock_tmp_directory_is_trusted(&tmp_stat) == 0);
+
+	tmp_stat.st_mode = S_IFDIR | 0777;
+	errno = 0;
+	assert(vpn_server_lifecycle_lock_tmp_directory_is_trusted(&tmp_stat) == -1);
+	assert(errno == EPERM);
+
+	tmp_stat.st_mode = S_IFDIR | S_ISVTX | 0777;
+	tmp_stat.st_uid = (uid_t)1000;
+	errno = 0;
+	assert(vpn_server_lifecycle_lock_tmp_directory_is_trusted(&tmp_stat) == -1);
+	assert(errno == EPERM);
+
+	tmp_stat.st_mode = S_IFREG | S_ISVTX | 0777;
+	tmp_stat.st_uid = (uid_t)0;
+	errno = 0;
+	assert(vpn_server_lifecycle_lock_tmp_directory_is_trusted(&tmp_stat) == -1);
+	assert(errno == EPERM);
+
+	errno = 0;
+	assert(vpn_server_lifecycle_lock_tmp_directory_is_trusted(NULL) == -1);
+	assert(errno == EPERM);
+}
+
 int main(void)
 {
 	char dir[] = "/tmp/vpns-lock-test.XXXXXX";
@@ -57,6 +88,7 @@ int main(void)
 	assert(vpn_server_lifecycle_lock_acquire_path(NULL, 0) == -1 && errno == EINVAL);
 	assert(vpn_server_lifecycle_lock_acquire_path("", 0) == -1 && errno == EINVAL);
 	assert(vpn_server_lifecycle_lock_release(-1) == -1 && errno == EBADF);
+	test_lifecycle_tmp_directory_policy();
 	assert(mkdtemp(dir) != NULL);
 	assert(snprintf(path,sizeof(path),"%s/lock",dir)>0);
 	assert(snprintf(hard,sizeof(hard),"%s/hard",dir)>0);
