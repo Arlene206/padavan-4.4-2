@@ -11,6 +11,8 @@ on:
       - "trunk/user/usb-modeswitch/usb_modeswitch.c"
       - "trunk/user/usb-modeswitch/usb_modeswitch.h"
       - "trunk/user/usb-modeswitch/dispatcher.c"
+      - "trunk/user/usb-modeswitch/make_string.sh"
+      - "trunk/user/usb-modeswitch/usb_modeswitch_dispatcher.tcl"
       - "trunk/user/usb-modeswitch/usb_modeswitch_dispatcher_argument_policy.h"
       - "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h"
       - "trunk/user/usb-modeswitch/usb_modeswitch_driver_policy.h"
@@ -28,6 +30,8 @@ on:
       - "trunk/user/usb-modeswitch/usb_modeswitch.c"
       - "trunk/user/usb-modeswitch/usb_modeswitch.h"
       - "trunk/user/usb-modeswitch/dispatcher.c"
+      - "trunk/user/usb-modeswitch/make_string.sh"
+      - "trunk/user/usb-modeswitch/usb_modeswitch_dispatcher.tcl"
       - "trunk/user/usb-modeswitch/usb_modeswitch_dispatcher_argument_policy.h"
       - "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h"
       - "trunk/user/usb-modeswitch/usb_modeswitch_driver_policy.h"
@@ -50,10 +54,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libjim-dev
+      - name: Generate embedded Tcl dispatcher header
+        run: |
+          set -eu
+          bash -n trunk/user/usb-modeswitch/make_string.sh
+          bash trunk/user/usb-modeswitch/make_string.sh \
+            trunk/user/usb-modeswitch/usb_modeswitch_dispatcher.tcl \
+            > /tmp/dispatcher.h
+          test -s /tmp/dispatcher.h
       - name: Compile dispatcher against the Jim Tcl API
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror=implicit-function-declaration \
-            -fsyntax-only trunk/user/usb-modeswitch/dispatcher.c
+            -I /tmp -fsyntax-only trunk/user/usb-modeswitch/dispatcher.c
       - name: Compile and run USB modeswitch argument boundary regression
         run: |
           set -eu

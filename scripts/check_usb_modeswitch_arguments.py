@@ -812,6 +812,8 @@ required_paths = {
     "trunk/user/usb-modeswitch/usb_modeswitch.sh",
     "trunk/user/usb-modeswitch/usb_modeswitch.h",
     "trunk/user/usb-modeswitch/dispatcher.c",
+    "trunk/user/usb-modeswitch/make_string.sh",
+    "trunk/user/usb-modeswitch/usb_modeswitch_dispatcher.tcl",
     "trunk/user/usb-modeswitch/usb_modeswitch_dispatcher_argument_policy.h",
     "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h",
     "trunk/user/usb-modeswitch/usb_modeswitch_driver_policy.h",
