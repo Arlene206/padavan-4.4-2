@@ -11,9 +11,12 @@ PROC_ROOT="$TMP_DIR/proc"
 EVENTS="$TMP_DIR/events"
 mkdir -p "$BIN_DIR" "$PROC_ROOT/1"
 : > "$EVENTS"
+IPERF3_TEST_LOGS="$TMP_DIR/logger.log"
+: > "$IPERF3_TEST_LOGS"
+export IPERF3_TEST_LOGS
 
 write_stat() {
-    printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\n' \
+            printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\n' \
         "$1" "$2" "${3:-100}" > "$PROC_ROOT/$1/stat"
 }
 write_stat 1 init
@@ -50,6 +53,7 @@ STUB
 
 cat > "$BIN_DIR/logger" <<'STUB'
 #!/bin/sh
+printf '%s\n' "$*" >> "$IPERF3_TEST_LOGS"
 case "$*" in
     *"launcher returned success but no server process appeared"*)
         if [ "${IPERF3_TEST_LATE_PID:-0}" = 1 ]; then
@@ -57,7 +61,7 @@ case "$*" in
             printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\\n' \\
                 398 iperf3 39800 > "$IPERF3_PROC_ROOT/398/stat"
             ln -s "$IPERF3_BIN" "$IPERF3_PROC_ROOT/398/exe"
-            printf '%s\\000-s\\000' "$IPERF3_BIN" > "$IPERF3_PROC_ROOT/398/cmdline"
+            printf '%s\000-s\000' "$IPERF3_BIN" > "$IPERF3_PROC_ROOT/398/cmdline"
         fi
         ;;
 esac
@@ -301,7 +305,7 @@ fi
 [ "$action_status" -eq 1 ] || fail "late-child startup timeout returned $action_status, expected 1"
 grep -Fqx 'signal:-TERM 398' "$EVENTS" || fail "late child did not receive identity-checked TERM rollback"
 [ ! -d "$PROC_ROOT/398" ] || fail "late child survived failed-start rollback"
-grep -Fq 'startup rollback confirmed server absence' "$EVENTS" && fail "unexpected event-log match"
+grep -Fq 'startup rollback confirmed server absence' "$IPERF3_TEST_LOGS" || fail "successful startup rollback was not logged"
 unset IPERF3_TEST_LATE_PID
 echo "iperf3 failed readiness rolls back a late detached child: PASS"
 
