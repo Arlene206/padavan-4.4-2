@@ -36,7 +36,7 @@ Evidence is L1/L2 source review, host policy tests and exact-head Actions only. 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head `BusyBox bootchartd logger readiness regression` on this command-child wait fix. Require GNU89 Werror ASan/UBSan and source-contract PASS; check retry/classify/order and logger cleanup.
+1. Inspect exact-head `BusyBox bootchartd logger readiness regression` on this checker delimiter repair. The prior policy executable passed, but source checker failed on an over-escaped Python newline/tab delimiter. Require both the GNU89 Werror ASan/UBSan binary and the corrected checker to PASS.
 2. The prior AI handoff contract passed on `f2eab98fe613ee4f5dc556f7fa3a6d35db9900c6` (#48379973049). Confirm it also passes on this commit; keep `REFACTOR_ROADMAP.md` under its 131072-byte UTF-8 limit.
 3. Continue the P1 process/service lifecycle audit using the completed inventory artifact for `f2eab98` (workflow #48379972929); do not repeat broad enumeration. PR #1 is already audited and needs no merge or port.
 

@@ -56,7 +56,7 @@ for path in (
     assert f'"{path}"' in WORKFLOW, f"missing exact-head workflow path: {path}"
 
 command_start = SOURCE.index('if (cmd == CMD_START && argv[2])')
-command_end = SOURCE.index("\\n\\t}", command_start) + len("\\n\\t}")
+command_end = SOURCE.index("\n\t}", command_start) + len("\n\t}")
 command_body = SOURCE[command_start:command_end]
 child_wait = command_body.index("waitpid(pid, &child_wait_status, 0)")
 child_retry = command_body.index(

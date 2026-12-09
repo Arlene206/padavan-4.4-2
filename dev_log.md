@@ -1,3 +1,10 @@
+## 2026-12-09 — Correct bootchartd source-checker block delimiter
+
+- The exact-head bootchartd host policy binary passed, but the source checker failed with `ValueError: substring not found`: a Python string literal in the new command-child integration check had one extra escaping layer and searched for the two literal characters `\n` instead of a newline/tab delimiter.
+- Corrected the checker delimiter to match the source block; no production code changed. Exact-head Actions for this checker-only repair must pass before the command-child wait slice is considered green.
+
+---
+
 ## 2026-12-09 — Wait for bootchartd's profiled command before closing its log
 
 - The `bootchartd start PROG` parent used an unchecked `waitpid(pid, NULL, 0)` and then immediately sent `SIGUSR1` to the logger. A signal-interrupted wait could return early while the profiled program was still running, prematurely terminating collection; a hard wait error or logger-stop error was also reported as success.
