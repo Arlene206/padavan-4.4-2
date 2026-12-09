@@ -537,7 +537,7 @@ mac_emitter = body(SOURCE, "include_mac_filter(FILE *fp, int mac_filter_mode, in
 mac_emitter_compact = "".join(mac_emitter.split())
 mac_count = mac_emitter_compact.index("mac_num++;")
 mac_schedule_read = mac_emitter_compact.index("schedule_status=firewall_read_mac_filter_schedule(mac_timematch,i);")
-mac_schedule_error = mac_emitter_compact.index("if(schedule_status<0)goto failed;", mac_schedule_read)
+mac_schedule_error = mac_emitter_compact.index("if(schedule_status<0)gotofailed;", mac_schedule_read)
 mac_schedule_inactive = mac_emitter_compact.index("if(schedule_status==0)continue;", mac_schedule_error)
 mac_rule_write = mac_emitter_compact.index("if(fprintf(fp,", mac_schedule_inactive)
 mac_allowlist_drop = mac_emitter_compact.index(

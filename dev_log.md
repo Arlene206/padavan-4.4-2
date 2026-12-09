@@ -1,3 +1,11 @@
+## 2026-12-09 — Normalize firewall checker token after compacting whitespace
+
+- Exact Firewall Startup #48419936463 on `f0aa82fef1e9d0028c9b2109490717cd1ba35e33` advanced past the first policy/test path assertion and failed at the MAC emitter source check: its whitespace compaction joins `goto failed` as `gotofailed`, but the assertion expected a space. No C compile/runtime test ran on that SHA.
+- Updated the expected compact token; a preflight over the real `firewall_ex.c` verified all 55 intended URL/MAC/Lightweight Filter reader and caller markers exist, including the IPv4/IPv6 abort gates. This is checker-only; exact push workflow still required.
+- XY-C1 Firmware Validation #48418371925 for source SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58` completed successfully: Build XY-C1, TRX output verification and artifact upload all PASS. This is L3 CI evidence, not physical router L4.
+
+---
+
 ## 2026-12-09 — Keep one RADIUS retransmission timer across response callbacks
 
 - Confirmed an event-loop timer ownership race: `Radius_client_receive()` removed a matching request from the retransmission list before calling the handler, but the already-registered global retry timeout stayed active. Callback-driven sends or a subsequent station request could then observe an empty queue and schedule a second timeout; after the queue refilled, two callbacks could service the same list.
