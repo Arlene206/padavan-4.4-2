@@ -21,6 +21,7 @@ on:
       - "trunk/user/802.1x/src/eloop.c"
       - "trunk/user/802.1x/src/eloop_timeout_policy.h"
       - "trunk/user/802.1x/src/radius_client.c"
+      - "trunk/user/802.1x/src/radius.c"
       - "trunk/user/802.1x/src/tests/radius_client_retry_timer_policy.c"
       - "trunk/user/802.1x/src/radius_client_retry_timer_policy.h"
       - "trunk/user/802.1x/src/radius_client_packet_debug_policy.h"

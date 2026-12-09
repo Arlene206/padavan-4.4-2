@@ -37,8 +37,8 @@ def body(source, marker):
 MPPE_KEYS = body(RADIUS, "Radius_msg_get_ms_keys(struct radius_msg *msg")
 assert "decrypt_ms_key(key, keylen, sent_msg, secret, secret_len, &keys->send_len)" in MPPE_KEYS
 assert "decrypt_ms_key(key, keylen, sent_msg, secret, secret_len, &keys->recv_len)" in MPPE_KEYS
-for debug_call in re.findall(r"DBGPRINT\\s*\\((.*?)\\);", RADIUS, re.S):
-    assert not re.search(r"\\b(secret|shared_secret|password|passwd)\\b", debug_call, re.I), "RADIUS debug output must never disclose shared secrets or passwords"
+for debug_call in re.findall(r"DBGPRINT\s*\((.*?)\);", RADIUS, re.S):
+    assert not re.search(r"\b(secret|shared_secret|password|passwd)\b", debug_call, re.I), "RADIUS debug output must never disclose shared secrets or passwords"
 
 
 handler = body(ELOOP, "static void eloop_handle_signal(int sig)")
@@ -175,6 +175,7 @@ assert paths(push_section) == paths(pr_section)
 for watched in (
     ".github/workflows/rtdot1x-eloop-safety.yml",
     "trunk/user/802.1x/src/eloop.c",
+    "trunk/user/802.1x/src/radius.c",
     "trunk/user/802.1x/src/eloop_timeout_policy.h",
     "trunk/user/802.1x/src/rtdot1x.c",
     "trunk/user/802.1x/src/tests/eloop_signal_safety.c",
