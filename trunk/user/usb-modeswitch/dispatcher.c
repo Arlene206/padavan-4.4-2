@@ -57,16 +57,16 @@ int main(int argc, char **argv)
 	for (i = 1; i < argc; i++) {
 		argument_length = strlen(argv[i]);
 		if (argument_length > MAX_ARGSIZE - 4U) {
-			fprintf(stderr, "Argument #%d exceeds maximum size; refusing partial dispatch\\n", i);
+			fprintf(stderr, "Argument #%d exceeds maximum size; refusing partial dispatch\n", i);
 			return EXIT_FAILURE;
 		}
 		if (plain_list_length > (MAX_ARGSIZE - 4U) - argument_length) {
-			fprintf(stderr, "Argument #%d exceeds maximum argument-list size; refusing partial dispatch\\n", i);
+			fprintf(stderr, "Argument #%d exceeds maximum argument-list size; refusing partial dispatch\n", i);
 			return EXIT_FAILURE;
 		}
 		if (usb_modeswitch_append_tcl_argument(arglist, sizeof(arglist),
 						       &arglist_length, argv[i]) != 0) {
-			fprintf(stderr, "Argument #%d cannot be serialized safely\\n", i);
+			fprintf(stderr, "Argument #%d cannot be serialized safely\n", i);
 			return EXIT_FAILURE;
 		}
 		plain_list_length += argument_length + 3U;
@@ -76,10 +76,10 @@ int main(int argc, char **argv)
 	script_size = sizeof(RAWSCRIPT);
 	char code[script_size + sizeof(arglist) + 28];
 	header_length = snprintf(code, sizeof(code),
-			 "set argv {%s}\\nset argc %d\\n", arglist, accepted_args);
+			 "set argv {%s}\nset argc %d\n", arglist, accepted_args);
 	if (header_length < 0 || (size_t)header_length >= sizeof(code) ||
 	    (size_t)script_size > sizeof(code) - (size_t)header_length) {
-		fprintf(stderr, "Could not construct dispatcher script safely\\n");
+		fprintf(stderr, "Could not construct dispatcher script safely\n");
 		return EXIT_FAILURE;
 	}
 	memcpy(code + header_length, RAWSCRIPT, (size_t)script_size);
@@ -87,7 +87,7 @@ int main(int argc, char **argv)
 	/* Create Jim instance */
 	interp = Jim_CreateInterp();
 	if (interp == NULL) {
-		fprintf(stderr, "Could not create interpreter\\n");
+		fprintf(stderr, "Could not create interpreter\n");
 		return EXIT_FAILURE;
 	}
 
@@ -100,7 +100,7 @@ int main(int argc, char **argv)
 	/* Evaluate the script that's now in "code" */
 	retval = Jim_Eval(interp, code);
 	if (retval < 0) {
-		fprintf(stderr, "Evaluation returned error %d\\n", retval);
+		fprintf(stderr, "Evaluation returned error %d\n", retval);
 		Jim_FreeInterp(interp);
 		return EXIT_FAILURE;
 	}

@@ -1,4 +1,5 @@
 ## 2026-12-09 — Prevent Tcl command injection through USB modeswitch dispatcher arguments
+- Follow-up source review corrected the C escape spelling in the generated Tcl wrapper and diagnostics: source strings now contain single `\\n` escapes, which produce actual newline bytes at runtime. The source checker pins this contract to prevent a literal backslash-n from reaching `Jim_Eval`.
 
 - `dispatcher.c` previously interpolated raw `argv` values into Tcl brace syntax (`{%s}`) before passing the generated script to `Jim_Eval`. A value containing a closing brace and Tcl commands could terminate the outer `set argv` list and execute as script text; a local Tcl reproduction confirmed command execution.
 - Added a bounded list-element serializer that represents every non-NUL argument byte as a two-digit `\\xHH` escape inside a quoted Tcl-list element. The dispatcher now uses the serializer, reserves worst-case encoded-list capacity, rejects over-limit input instead of silently dropping it, and reports the count of accepted arguments accurately.

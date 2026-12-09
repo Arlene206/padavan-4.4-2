@@ -217,6 +217,8 @@ if "#define ARGUMENT_LIST_CAPACITY (MAX_ARGSIZE * 4 + 1)" not in dispatcher or \
 if "set argv {%s}" not in dispatcher or "set argc %d" not in dispatcher or \
    "arglist, accepted_args" not in dispatcher:
     fail("dispatcher argc must reflect only the arguments safely serialized")
+if r'set argv {%s}\nset argc %d\n' not in dispatcher:
+    fail("dispatcher Tcl wrapper must use real newline escapes between commands")
 if "argc-1" in dispatcher:
     fail("dispatcher argc still counts arguments that may not have been accepted")
 if "if (interp == NULL)" not in dispatcher or "assert(interp != NULL" in dispatcher:
