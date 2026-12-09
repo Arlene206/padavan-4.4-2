@@ -79,11 +79,11 @@ aria_process_exe_identity_matches()
 		return 1
 	}
 	[ "$aria_exe_identity_path" = "$aria_expected_exe_path (deleted)" ] && return 0
-	return 1
+	return 3
 }
 
-# Return 0 for the exact executable/start-time identity, 1 for absent or
-# replaced PID, and 2 when procfs cannot provide a complete identity.
+# Identity status: 0=exact executable/start-time, 1=absent or zombie,
+# 2=unreadable procfs or changed PID generation, 3=definite nonmatching image.
 aria_process_identity_matches()
 {
 	aria_identity_pid="$1"
@@ -96,7 +96,7 @@ aria_process_identity_matches()
 	[ "$aria_identity_stat_status" -eq 0 ] || return "$aria_identity_stat_status"
 	case "$aria_stat_comm" in
 		aria2c) ;;
-		*) return 1 ;;
+		*) return 3 ;;
 	esac
 	if [ -z "$aria_expected_exe" ]; then
 		aria_expected_exe=$(stat -L -c '%d:%i' "$SVC_PATH" 2>/dev/null) || return 2
@@ -127,14 +127,14 @@ aria_process_identity_matches()
 		aria_identity_recheck_status=$?
 		return "$aria_identity_recheck_status"
 	fi
-	[ "$aria_stat_comm" = "aria2c" ] || return 1
-	[ "$aria_stat_start_time" = "$aria_identity_initial_start_time" ] || return 1
+	[ "$aria_stat_comm" = "aria2c" ] || return 3
+	[ "$aria_stat_start_time" = "$aria_identity_initial_start_time" ] || return 2
 	aria_identity_final_exe=$(stat -L -c '%d:%i' "$aria_identity_dir/exe" 2>/dev/null) || {
 		[ -d "$aria_identity_dir" ] && return 2
 		return 1
 	}
 	case "$aria_identity_final_exe" in ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;; esac
-	[ "$aria_identity_final_exe" = "$aria_actual_exe" ] || return 1
+	[ "$aria_identity_final_exe" = "$aria_actual_exe" ] || return 3
 	if aria_process_exe_identity_matches "$aria_identity_pid" "$aria_identity_final_exe"; then
 		:
 	else
@@ -144,7 +144,7 @@ aria_process_identity_matches()
 
 	if [ -n "$aria_identity_required_start" ] &&
 	   [ "$aria_stat_start_time" != "$aria_identity_required_start" ]; then
-		return 1
+		return 2
 	fi
 	aria_identity_start_time="$aria_stat_start_time"
 	return 0
@@ -175,7 +175,7 @@ aria_process_state_once()
 		else
 			aria_identity_status=$?
 			case "$aria_identity_status" in
-				1) ;;
+				1|3) ;; # Absent/zombie or a definite unrelated process.
 				*) return 2 ;;
 			esac
 		fi
@@ -202,10 +202,21 @@ aria_process_state_once()
 			aria_scan_verified_pids="${aria_scan_verified_pids}${aria_scan_verified_pids:+ }$aria_scan_pid:$aria_scan_start"
 		else
 			aria_scan_status=$?
-			[ -d "$aria_scan_dir" ] || continue
-			# A live but changed or unreadable candidate invalidates the snapshot.
-			aria_process_pids=
-			return 2
+			case "$aria_scan_status" in
+				1|3)
+					# The captured process exited or this PID now runs a
+					# definitely unrelated image. Neither may enter the snapshot.
+					continue
+					;;
+				2)
+					[ -d "$aria_scan_dir" ] || continue
+					# A live PID with changed generation or unreadable identity
+					# makes the whole snapshot UNKNOWN.
+					aria_process_pids=
+					return 2
+					;;
+				*) return 2 ;;
+			esac
 		fi
 	done
 
@@ -262,8 +273,10 @@ aria_signal_identity()
 		:
 	else
 		aria_signal_identity_status=$?
-		[ "$aria_signal_identity_status" -eq 1 ] && return 0
-		return 2
+		case "$aria_signal_identity_status" in
+			1|3) return 0 ;; # The PID is absent or no longer the target image.
+			*) return 2 ;;
+		esac
 	fi
 	if kill "-$aria_signal_name" "$aria_signal_pid" >/dev/null 2>&1; then
 		return 0
@@ -275,8 +288,10 @@ aria_signal_identity()
 		return "$aria_signal_status"
 	else
 		aria_signal_identity_status=$?
-		[ "$aria_signal_identity_status" -eq 1 ] && return 0
-		return 2
+		case "$aria_signal_identity_status" in
+			1|3) return 0 ;; # The PID is absent or no longer the target image.
+			*) return 2 ;;
+		esac
 	fi
 }
 

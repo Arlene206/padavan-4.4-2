@@ -22,7 +22,8 @@ EVENTS="$TMP_DIR/events"
 TEST_START_LOG="$TMP_DIR/start.log"
 TEST_EXE_REUSE_TRIGGERED="$TMP_DIR/exe-reuse-triggered"
 TEST_FULL_SCAN_REUSE_TRIGGERED="$TMP_DIR/full-scan-reuse-triggered"
-export TEST_EXE_REUSE_TRIGGERED TEST_FULL_SCAN_REUSE_TRIGGERED
+TEST_FULL_SCAN_NONMATCH_TRIGGERED="$TMP_DIR/full-scan-nonmatch-triggered"
+export TEST_EXE_REUSE_TRIGGERED TEST_FULL_SCAN_REUSE_TRIGGERED TEST_FULL_SCAN_NONMATCH_TRIGGERED
 : > "$EVENTS"; : > "$TEST_START_LOG"
 cat > "$TMP_DIR/bin/start-stop-daemon" <<'EOF'
 #!/bin/sh
@@ -37,6 +38,12 @@ if [ "${TEST_FULL_SCAN_REUSE_ON_STAT:-0}" = 1 ] &&
   : > "$TEST_FULL_SCAN_REUSE_TRIGGERED"
   printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' \
     123 aria2c 9201 > "$TEST_PROC_ROOT/123/stat"
+fi
+if [ "${TEST_FULL_SCAN_NONMATCH_ON_STAT:-0}" = 1 ] &&
+   [ "${4:-}" = "$TEST_PROC_ROOT/124/exe" ] &&
+   [ ! -e "$TEST_FULL_SCAN_NONMATCH_TRIGGERED" ]; then
+  : > "$TEST_FULL_SCAN_NONMATCH_TRIGGERED"
+  ln -sfn "$TEST_SPOOF_BIN" "$TEST_PROC_ROOT/123/exe"
 fi
 if [ "${TEST_EXE_REUSE_ON_STAT:-0}" = 1 ] &&
    [ "${4:-}" = "$TEST_PROC_ROOT/123/exe" ] &&
@@ -95,9 +102,10 @@ make_proc() {
 reset_state() {
   rm -rf "$TEST_PROC_ROOT"; mkdir -p "$TEST_PROC_ROOT"
   : > "$EVENTS"; : > "$TEST_START_LOG"
-  rm -f "$TEST_EXE_REUSE_TRIGGERED" "$TEST_FULL_SCAN_REUSE_TRIGGERED"
+  rm -f "$TEST_EXE_REUSE_TRIGGERED" "$TEST_FULL_SCAN_REUSE_TRIGGERED" "$TEST_FULL_SCAN_NONMATCH_TRIGGERED"
   TEST_EXE_REUSE_ON_STAT=0
   TEST_FULL_SCAN_REUSE_ON_STAT=0
+  TEST_FULL_SCAN_NONMATCH_ON_STAT=0
   TEST_EXE_IDENTITY_MODE=live
   TEST_EXE_LINK_MODE=live
   : > "$TEST_EXE_STAT_READS"
@@ -155,6 +163,22 @@ aria_proc_stat 123 &&
 [ -z "$aria_process_pids" ] || fail "post-enumeration PID reuse published a stale or partial process inventory"
 echo "Aria2 full procfs scan revalidates original PID generations: PASS"
 reset_state
+make_proc 123 aria2c "$TEST_BIN" 9301
+make_proc 124 aria2c "$TEST_BIN" 9302
+TEST_FULL_SCAN_NONMATCH_ON_STAT=1
+if aria_process_state_once; then
+  nonmatch_scan_state=0
+else
+  nonmatch_scan_state=$?
+fi
+[ -e "$TEST_FULL_SCAN_NONMATCH_TRIGGERED" ] || fail "late unrelated-image injection did not run"
+[ "$nonmatch_scan_state" -eq 0 ] || fail "definite unrelated PID reuse poisoned the complete inventory ($nonmatch_scan_state)"
+[ "$aria_process_pids" = "124:9302" ] || fail "scan did not retain only the remaining verified daemon: $aria_process_pids"
+[ "$TEST_PROC_ROOT/123/exe" -ef "$TEST_SPOOF_BIN" ] || fail "unrelated executable was not installed on the stale PID"
+aria_signal_snapshot TERM "$aria_process_pids" || fail "remaining verified aria2 daemon could not be signalled"
+[ "$(cat "$EVENTS")" = "-TERM 124" ] || fail "late scan signalled a recycled PID or missed the valid daemon: $(cat "$EVENTS")"
+echo "Aria2 late unrelated PID reuse is skipped while remaining verified daemon is signalled: PASS"
+reset_state
 make_proc 123 aria2c "$TEST_BIN" 2101
 TEST_EXE_IDENTITY_MODE=deleted
 TEST_EXE_LINK_MODE=deleted
@@ -195,15 +219,25 @@ echo "Aria2 rejects process-name-only spoofing: PASS"
 reset_state
 make_proc 123 aria2c "$TEST_BIN" 4001
 if aria_process_identity_matches 123 3999; then fail "stale start time was accepted"; else status=$?; fi
-[ "$status" -eq 1 ] || fail "PID reuse should be an identity mismatch"
-aria_signal_identity HUP 123 3999 || fail "stale snapshot should be skipped"
+[ "$status" -eq 2 ] || fail "PID generation change should be UNKNOWN, not a definite non-match"
+if aria_signal_identity HUP 123 3999; then
+  fail "stale generation was treated as a verified signal target"
+else
+  stale_signal_status=$?
+fi
+[ "$stale_signal_status" -eq 2 ] || fail "stale generation did not fail closed at the signal boundary ($stale_signal_status)"
 [ ! -s "$EVENTS" ] || fail "stale snapshot signalled replacement process"
 echo "Aria2 PID reuse/start-time fencing: PASS"
 reset_state
 make_proc 123 aria2c "$TEST_BIN" 9101
 TEST_EXE_REUSE_ON_STAT=1
 export TEST_EXE_REUSE_ON_STAT
-aria_signal_identity HUP 123 9101 || fail "a replaced PID should be skipped safely"
+if aria_signal_identity HUP 123 9101; then
+  fail "a PID generation changed during executable lookup but was accepted for signalling"
+else
+  execve_race_status=$?
+fi
+[ "$execve_race_status" -eq 2 ] || fail "exec-time PID generation change did not fail closed ($execve_race_status)"
 [ -e "$TEST_EXE_REUSE_TRIGGERED" ] || fail "PID-reuse injection did not run during executable lookup"
 [ ! -s "$EVENTS" ] || fail "replacement process received a signal after mixed procfs reads"
 aria_proc_stat 123 || fail "replacement process stat fixture is unreadable"

@@ -38,15 +38,23 @@ required_match = identity.index(
 assert first_stat < exe_stat < second_stat < start_match < final_exe < final_inode_match < required_match
 assert "aria_process_exe_identity_matches()" in source
 assert 'aria_exe_identity_path=$(readlink "$aria_exe_identity_root/$aria_exe_identity_pid/exe" 2>/dev/null)' in source
+assert "2=unreadable procfs or changed PID generation, 3=definite nonmatching image" in source
+assert "return 3" in identity
+assert '[ "$aria_stat_start_time" = "$aria_identity_initial_start_time" ] || return 2' in identity
 assert "aria_process_candidates=" in process_scan
 assert 'for aria_scan_entry in $aria_process_candidates; do' in process_scan
 assert 'aria_process_identity_matches "$aria_scan_pid" "$aria_scan_start"' in process_scan
+assert 'case "$aria_scan_status" in' in process_scan
+assert "1|3)" in process_scan
 assert '[ -d "$aria_scan_dir" ] || continue' in process_scan
 assert 'aria_expected_exe_after=$(stat -L -c \'%d:%i\' "$SVC_PATH" 2>/dev/null)' in process_scan
 assert 'aria_expected_exe_path_after=$(readlink -f "$SVC_PATH" 2>/dev/null)' in process_scan
 assert 'aria_process_pids=$aria_scan_verified_pids' in process_scan
 assert process_scan.index('aria_process_pids=$aria_scan_verified_pids') > process_scan.index('for aria_scan_entry in $aria_process_candidates; do')
 assert "TEST_FULL_SCAN_REUSE_ON_STAT=1" in test
+assert "TEST_FULL_SCAN_NONMATCH_ON_STAT=1" in test
+assert "Aria2 late unrelated PID reuse is skipped while remaining verified daemon is signalled: PASS" in test
+assert '[ "$aria_process_pids" = "124:9302" ]' in test
 assert "Aria2 full procfs scan revalidates original PID generations: PASS" in test
 assert '[ "$aria_exe_identity_path" = "$aria_expected_exe_path (deleted)" ] && return 0' in source
 assert 'aria_expected_exe_path=$(readlink -f "$SVC_PATH" 2>/dev/null)' in source
@@ -68,6 +76,8 @@ assert "TEST_EXE_LINK_MODE=live" in reset_state
 assert ': > "$TEST_EXE_STAT_READS"' in reset_state
 assert "Aria2 revalidates executable inode after start-time check to reject execve races: PASS" in test
 assert "aria_signal_identity HUP 123 9101" in test
+assert "exec-time PID generation change did not fail closed" in test
+assert "PID generation change should be UNKNOWN" in test
 assert "[ ! -s \"$EVENTS\" ]" in test
 assert "revalidates start_time after executable lookup" in test
 
