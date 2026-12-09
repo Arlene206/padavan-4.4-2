@@ -792,12 +792,8 @@ static void ieee802_1x_get_keys(rtapd *rtapd, struct sta_info *sta,
 		*/
 	
 		DBGPRINT(RT_DEBUG_INFO, "IEEE802_1x_Get_Keys, PMK_len = %d\n",keys->recv_len );
-		DBGPRINT(RT_DEBUG_INFO, "PMK = %x %x %x %x %x %x %x ...%x \n",\
-			keys->recv[0],keys->recv[1],keys->recv[2],keys->recv[3],\
-			keys->recv[4],keys->recv[5],keys->recv[6],keys->recv[15]);
-		DBGPRINT(RT_DEBUG_INFO, "PMK[16] = %x %x %x %x %x %x %x %x \n",\
-			keys->recv[16],keys->recv[17],keys->recv[18],keys->recv[19],\
-			keys->recv[20],keys->recv[21],keys->recv[22],keys->recv[23]);
+		/* Never dump key bytes: short decrypted MPPE keys are valid for
+		 * legacy WEP use and may be shorter than the old fixed 24-byte log. */
 
 		WepKey.KeyLength = keys->recv_len;
 		memcpy(WepKey.KeyMaterial, keys->recv, (keys->recv_len== 32?32:1));
@@ -814,6 +810,9 @@ static void ieee802_1x_get_keys(rtapd *rtapd, struct sta_info *sta,
 						 RT_OID_802_DOT1X_PMKID_CACHE))
 			{
 				DBGPRINT(RT_DEBUG_ERROR,"ieee802_1x_get_keys:RT_OID_802_DOT1X_PMKID_CACHE\n");
+				free(keys->send);
+				free(keys->recv);
+				free(keys);
 				return;
 			}
 		}
@@ -834,6 +833,9 @@ static void ieee802_1x_get_keys(rtapd *rtapd, struct sta_info *sta,
 						 RT_OID_802_DOT1X_WPA_KEY))
 			{
 				DBGPRINT(RT_DEBUG_ERROR,"ieee802_1x_get_keys:RT_OID_802_DOT1X_WPA_KEY\n");
+				free(keys->send);
+				free(keys->recv);
+				free(keys);
 				return;
 			}
 		}

@@ -1,3 +1,11 @@
+## 2026-12-09 — Remove unsafe and secret-bearing MPPE key debug dumps
+
+- `ieee802_1x_get_keys()` logged fixed MPPE key offsets through byte 23 even though the decryptor accepts shorter key lengths. A validly authenticated legacy key shorter than 24 bytes could therefore trigger out-of-bounds heap reads in the debug path. The same logs exposed PMK bytes to system logs whenever INFO logging was enabled.
+- Removed all raw PMK byte dumps while retaining the non-secret length diagnostic. Both pre-auth PMKID and WPA-key ioctl failure paths now free the decrypted send/receive buffers and container before returning; previously these early returns leaked the buffers.
+- Extended the exact-source checker to reject key-byte logging and require complete key-buffer cleanup before each ioctl-error return. The existing 802.1x sanitizer suite still covers the RADIUS MPPE parser/decrypt bounds; exact-head Actions pending after commit.
+
+---
+
 ## 2026-12-09 — Validate RADIUS User-Password pointers before cryptographic reads
 
 - `Radius_msg_add_attr_user_password()` checked only plaintext length before calling `memcpy(buf, data, data_len)`, then dereferenced `msg->hdr->authenticator` and passed `secret` to MD5. A malformed/null message, password pointer, or non-empty secret pointer could therefore crash the caller before the later `Radius_msg_add_attr()` validation had any chance to reject the request.

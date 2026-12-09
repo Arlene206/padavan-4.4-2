@@ -148,6 +148,16 @@ assert VERIFY.index("radius_attr_payload_length_is_exact(") < VERIFY.index("memc
 MPPE_KEYS = body(RADIUS, "Radius_msg_get_ms_keys(struct radius_msg *msg")
 assert "decrypt_ms_key(key, keylen, sent_msg, secret, secret_len, &keys->send_len)" in MPPE_KEYS
 assert "decrypt_ms_key(key, keylen, sent_msg, secret, secret_len, &keys->recv_len)" in MPPE_KEYS
+IEEE_KEYS = body(IEEE802_1X, "static void ieee802_1x_get_keys(")
+assert "keys->recv[" not in IEEE_KEYS
+assert '"PMK =' not in IEEE_KEYS and '"PMK[16] =' not in IEEE_KEYS
+for failed_return in re.finditer(r"\\breturn;", IEEE_KEYS):
+    cleanup = IEEE_KEYS[max(0, failed_return.start() - 180):failed_return.start()]
+    assert "free(keys->send);" in cleanup
+    assert "free(keys->recv);" in cleanup
+    assert "free(keys);" in cleanup
+
+
 for debug_call in re.findall(r"DBGPRINT\s*\((.*?)\);", RADIUS, re.S):
     assert not re.search(r"\b(secret|shared_secret|password|passwd)\b", debug_call, re.I), "RADIUS debug output must never disclose shared secrets or passwords"
 
