@@ -1,3 +1,11 @@
+## 2026-12-10 — Repair exact-SHA guard in new start-stop-daemon -x workflow
+
+- Parent SHA: 5ba487ba23891aaac008693bee838cc0cc57b9ad. The first exact-head run (#48404398753) stopped at the checked-out revision guard, before compiling or executing the new C regression. Logs show the workflow environment contained a literal leading backslash in SOURCE_SHA because the committed YAML had "\\${{ github.sha }}" rather than the GitHub expression. The assertion correctly rejected it.
+- Rewrote the workflow expression as the native ${{ github.sha }} syntax and collapsed the compiler invocation to one shell line to avoid another escaping ambiguity. No production source or regression policy changed.
+- Exact-head rerun after this workflow-only commit must pass the guard, compile/run the GNU89/Werror/ASan/UBSan policy binary, and run the production source checker. The prior run is a workflow-configuration failure, not a C test result.
+
+---
+
 ## 2026-12-10 — Close the start-stop-daemon -x nonmatch-to-match execve window
 
 - Parent SHA: a55a0aba95baa8c42faa3e94c44455e0d65d19d1. Source review found pid_is_exec() only re-read /proc/PID/exe when its first symlink target already matched --exec. A process could execve() from another image into the requested executable between the first read and cmdline fallback; because execve preserves PID start_time, this transition could be missed and a duplicate daemon launched.

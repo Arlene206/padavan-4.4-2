@@ -5,7 +5,7 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Development branch: main; source/test baseline is a55a0aba95baa8c42faa3e94c44455e0d65d19d1. This commit closes a start-stop-daemon -x false-negative window when a PID execs from a nonmatching image into the requested path between procfs observations.
+- Development branch: main; start-stop-daemon -x source commit is 5ba487ba23891aaac008693bee838cc0cc57b9ad. Its first workflow attempt failed at the exact-SHA guard due a literal backslash before the GitHub SHA expression; this atomic child corrects the workflow and the C test has not yet run on CI.
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, move, delete, merge or use for development.
 - Closed legacy PR #1 (AliDDNS CA bootstrap/HMAC) was audited file by file; current main already contains its meaningful source, tests and workflow, with subsequent hardening. No port or merge is required.
 - Startup recovery (protocol, handoff, live main, roadmap, log index, recent log entries, branch inventory and legacy PR inventory) was performed once this session. Do not repeat broad audits without material repository changes.
@@ -13,18 +13,10 @@ Updated: 2026-12-09 (America/New_York)
 ## Active task
 
 BusyBox start-stop-daemon -x executable identity:
-- Existing pid_is_exec() read /proc/PID/exe a second time only when its first link already matched --exec. A PID can execve() from a nonmatching image into the requested executable while keeping the same start_time; the initial nonmatch could skip it and permit a duplicate daemon start.
-- This source slice reads the executable link twice for every readable /proc/PID/exe target, before either positive or negative classification. Changed snapshots return UNKNOWN/EAGAIN; stable positive matches return 1; only stable nonmatches continue to the existing cmdline fallback.
-- Added nonmatching-to-expected execve transition coverage, a standalone source checker and a push/PR GNU89/Werror/ASan/UBSan workflow. Files: debianutils/start_stop_daemon.c, include/start_stop_daemon_exec_policy.h (unchanged policy contract), libbb/tests/start_stop_daemon_exec_path_policy.c, scripts/check_start_stop_daemon_exec.py, .github/workflows/start-stop-daemon-exec-regression.yml, dev_log.md, SESSION_HANDOFF.md and REFACTOR_ROADMAP.md.
-- Exact-host and exact-head Actions pending; no BusyBox MIPS firmware/TRX or router L4 claim.
-
-Prior exact-SHA checks:
-- runsvdir signal policy/source integration #48402748768 PASS; process inventory #48402748827 PASS.
-- telnetd bounded EINTR #48403170208 PASS; process inventory #48403170236 PASS.
-- iproute2 waitpid EINTR #48403334455 PASS; process inventory #48403334827 PASS.
-- AI handoff documentation contract #48403575392 PASS after roadmap compaction to 130,624 UTF-8 bytes.
-- Latest inetd bounded-reaper source SHA a55a0aba95baa8c42faa3e94c44455e0d65d19d1: focused regression #48404182381, process inventory #48404182213, HTTPD #48404182204, USB #48404182375, NVRAM #48404182450 and XY-C1 #48404182277 were in progress at last check.
-- Frozen backup remains backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
+- Source commit 5ba487ba23891aaac008693bee838cc0cc57b9ad fixes the nonmatching-to-expected execve race by double-reading /proc/PID/exe before deciding match/nonmatch. Different samples return UNKNOWN/EAGAIN; stable nonmatches continue to cmdline fallback.
+- Exact-head workflow #48404398753 failed at step 3 (Guard exact checked-out revision), before compile/run/checker. Log proves SOURCE_SHA was emitted with a literal leading backslash due malformed workflow escaping. This follow-up fixes the GitHub expression and makes the compiler command a single line; no C test result can be inferred from the failed attempt.
+- The next exact-head run must pass the checkout guard, GNU89/Werror/ASan/UBSan compile and execution, and source checker.
+- Prior runsvdir #48402748768, telnetd #48403170208, iproute2 #48403334455, inetd checker #48400367278 and docs #48403575392 exact tests remain passed as already recorded. Backup remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807. No firmware MIPS/TRX or physical L4 claim.
 
 ## Completed source changes
 
@@ -96,10 +88,10 @@ Prior exact-SHA checks:
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and immutable backup; confirm the backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
-2. Fetch exact-head start-stop-daemon -x regression. Require GNU89/Werror/ASan/UBSan executable-path policy test and production source checker PASS; inspect first failing log if red.
-3. Fetch final Actions for inetd bounded reaper on a55a0aba95baa8c42faa3e94c44455e0d65d19d1, and verify the process inventory and XY-C1 build separately against that same SHA.
-4. Continue the remaining start-stop-daemon caller path and other P1 process lifecycle work only after the -x slice is validated. Firmware L3 requires same-SHA Build/TRX/artifact; L4 is separate. Keep atomic tree commits and non-force expected-SHA updates on main only.
+1. Fetch live main and immutable backup; confirm backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+2. Fetch push Actions for the workflow correction child. Verify start-stop-daemon -x regression passes exact checkout guard, GNU89/Werror/ASan/UBSan compile and run, and production source checker.
+3. After it is green, fetch final statuses for the concurrent parent-SHA process inventory, XY-C1, HTTPD, NVRAM, USB, procps and start-stop-daemon --name checks separately; do not transfer statuses across SHAs.
+4. Continue with another source-backed process lifecycle defect. Use full-tree atomic commit and non-force expected-SHA update on main only.
 
 ## Mandatory handoff checkpoint
 
