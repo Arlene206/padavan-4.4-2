@@ -373,6 +373,20 @@ redsocks_wait_started()
 
 # daemon=on makes a successful command exit only a launch acknowledgement.
 # Do not report STARTED until pidof confirms the detached child is present.
+# A detached child can appear after the final readiness probe. Reconcile
+# with the same PID/start-time-fenced stop path and preserve the primary error.
+redsocks_start_rollback()
+{
+	redsocks_rollback_primary_status="$1"
+	if func_stop; then
+		logger -t "$BINARY_NAME" "startup rollback confirmed daemon absence"
+	else
+		redsocks_rollback_status=$?
+		logger -t "$BINARY_NAME" "startup rollback incomplete (status=$redsocks_rollback_status)"
+	fi
+	return "$redsocks_rollback_primary_status"
+}
+
 redsocks_start_and_verify()
 {
 	func_redsocks
@@ -390,11 +404,13 @@ redsocks_start_and_verify()
 	case "$redsocks_readiness_status" in
 		1)
 			logger -t "$BINARY_NAME" "startup timed out; daemon did not become RUNNING"
-			return 1
+			redsocks_start_rollback 1
+			return $?
 			;;
 		*)
 			logger -t "$BINARY_NAME" "startup state is UNKNOWN; refusing success (status=$redsocks_readiness_status)"
-			return 2
+			redsocks_start_rollback 2
+			return $?
 			;;
 	esac
 }

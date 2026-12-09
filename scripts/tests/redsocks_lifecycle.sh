@@ -25,7 +25,18 @@ chmod 755 "$BINARY_PATH"
 touch "$TEST_TMP/not-redsocks"
 touch "$REDSOCKS_CONF"
 
-logger() { printf '%s\n' "$*" >> "$TEST_LOG"; }
+logger() {
+  printf '%s\n' "$*" >> "$TEST_LOG"
+  case "$*" in
+    *"startup timed out; daemon did not become RUNNING"*)
+      if [[ "${TEST_LATE_CHILD_ON_TIMEOUT:-0}" == 1 ]]; then
+        TEST_LATE_CHILD_ON_TIMEOUT=0
+        echo running > "$TEST_STATE"
+        sync_test_proc
+      fi
+      ;;
+  esac
+}
 sync_test_proc() {
   local state start_time exe_target
   state=$(cat "$TEST_STATE")
@@ -359,6 +370,18 @@ TEST_LAUNCH_STATE=absent
 if func_start; then fail "ABSENT startup timeout was accepted"; fi
 [[ "$(wc -l < "$TEST_SLEEP_LOG" | tr -d ' ')" == 4 ]] || fail "startup timeout did not use four bounded waits"
 if grep -F "STARTED." "$TEST_LOG" >/dev/null; then fail "timed-out daemon was logged STARTED"; fi
+
+# A detached child can appear only after the final readiness probe. The failed
+# start must rescan, signal the verified PID, and preserve timeout status.
+reset absent
+TEST_LAUNCH_STATE=absent
+TEST_LATE_CHILD_ON_TIMEOUT=1
+if func_start; then fail "late-child startup rollback was reported successful"; else late_start_status=$?; fi
+[[ "$late_start_status" == 1 ]] || fail "late-child rollback changed timeout status to $late_start_status"
+[[ "$(cat "$TEST_STATE")" == absent ]] || fail "late child survived startup rollback"
+[[ "$(cat "$TEST_SIGNALS")" == "-TERM 12345" ]] || fail "late child was not stopped by its verified PID: $(cat "$TEST_SIGNALS")"
+grep -F "startup rollback confirmed daemon absence" "$TEST_LOG" >/dev/null || fail "successful startup rollback was not logged"
+echo "Redsocks late detached child is stopped without masking readiness timeout: PASS"
 
 # UNKNOWN inventory and a failed wait primitive fail closed without retrying.
 reset absent

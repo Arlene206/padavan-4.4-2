@@ -31,6 +31,7 @@ identity = body("redsocks_read_identity()")
 signal_snapshot = body("redsocks_signal_snapshot()")
 wait = body("redsocks_wait_stopped()")
 wait_start = body("redsocks_wait_started()")
+start_rollback = body("redsocks_start_rollback()")
 start_verify = body("redsocks_start_and_verify()")
 start_offset = source.index("func_start(){")
 clean_match = re.search(r"(?m)^func_clean\(\)\s*\{", source[start_offset:])
@@ -99,8 +100,15 @@ require('while [ "$redsocks_wait" -lt 5 ]; do' in wait_start and
 require('func_redsocks' in start_verify and 'redsocks_launch_status' in start_verify and
         'return "$redsocks_launch_status"' in start_verify and
         'redsocks_wait_started' in start_verify and
-        'startup timed out' in start_verify and 'startup state is UNKNOWN' in start_verify,
-        "startup must preserve launcher errors and fail closed on timeout/UNKNOWN")
+        'startup timed out' in start_verify and 'startup state is UNKNOWN' in start_verify and
+        'redsocks_start_rollback 1' in start_verify and
+        'redsocks_start_rollback 2' in start_verify,
+        "startup must preserve launcher errors and roll back timeout/UNKNOWN readiness failures")
+require('if func_stop; then' in start_rollback and
+        'startup rollback confirmed daemon absence' in start_rollback and
+        'startup rollback incomplete' in start_rollback and
+        'return "$redsocks_rollback_primary_status"' in start_rollback,
+        "failed startup rollback must use identity-safe stop, report cleanup status, and preserve the readiness error")
 require(start.count('redsocks_start_and_verify') == 2 and
         'func_redsocks' not in start and
         (start.count('logger -t $BINARY_NAME "STARTED."') +
@@ -171,6 +179,7 @@ for marker in ("non-sticky Redsocks marker parent", "dangling Redsocks set-marke
                "force stop signal sequence incorrect", "stuck daemon was reported stopped",
                "replacement daemon launched after failed stop",
                "delayed detached child", "ABSENT startup timeout",
+               "Redsocks late detached child is stopped without masking readiness timeout",
                "UNKNOWN startup inventory", "startup sleep failure",
                "launcher status was changed", "generated-config detached startup",
                "PID reuse between TERM and KILL", "same-comm foreign executable",
