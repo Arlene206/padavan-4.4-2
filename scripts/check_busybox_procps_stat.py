@@ -177,10 +177,11 @@ require("sp->task_dir = opendir(filename);" in task_scan and
 context_start = scan_body.index("if (flags & PSSCAN_CONTEXT)")
 context_end = scan_body.index("#endif", context_start)
 context_scan = scan_body[context_start:context_end]
-require(context_scan.index("free(sp->context);") <
-        context_scan.index("getpidcon(sp->pid, &sp->context)") and
+require(context_reset_pos < context_start <
+        scan_body.index("getpidcon(sp->pid, &sp->context)", context_start) and
+        "sp->context = NULL;" in scan_body[context_reset_pos:first_readdir_pos] and
         "sp->context = NULL;" in context_scan,
-        "the reusable process iterator must release its previous SELinux context before lookup")
+        "the reusable process iterator must reset SELinux context at loop entry and clear it when lookup fails")
 
 smaps_start = source.index("int FAST_FUNC procps_read_smaps(")
 smaps_end = source.index(chr(10) + "void BUG_comm_size", smaps_start)
