@@ -1,7 +1,7 @@
 ## 2026-12-09 — Close stale 802.1x RADIUS sockets during configuration reload
 
 - The reload path discarded the old RADIUS client sockets by setting their descriptor fields to `-1` without unregistering the event-loop readers or closing the file descriptors. This could leave stale descriptors monitored indefinitely and leak sockets on every reload. Added `eloop_unregister_read_sock()` to remove all registrations for a descriptor; RADIUS cleanup now cancels retry timers, flushes pending requests, unregisters and closes sockets, and uses the same cleanup path after initialization failures.
-- GNU89 ASan/UBSan event-loop regression covers duplicate descriptor unregistration and preserving other readers. Exact SHA `adb691c6224b0be0eb730141f26d0f69cec7238e`: all sanitizer tests passed, but the Python source contract failed because it still required the old direct `Radius_client_flush()` reload call; the implementation now calls `Radius_client_clear()`, which performs the flush and socket cleanup. Updated the contract; exact-SHA rerun is pending.
+- GNU89 ASan/UBSan event-loop regression covers duplicate descriptor unregistration and preserving other readers. Exact SHA `adb691c6224b0be0eb730141f26d0f69cec7238e`: all sanitizer tests passed, but the Python source contract failed because it still required the old direct `Radius_client_flush()` reload call; the implementation now calls `Radius_client_clear()`, which performs the flush and socket cleanup. The next exact-SHA run exposed a second checker-only mismatch: its function marker omitted the `*rtapd` parameter in `Radius_client_deinit(rtapd *rtapd)`. Updated that source marker too; exact-SHA rerun is pending.
 - Parent main: `adb691c6224b0be0eb730141f26d0f69cec7238e`.
 
 ---

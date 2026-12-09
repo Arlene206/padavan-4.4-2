@@ -185,7 +185,7 @@ assert "close(fd)" in close_auth_sock
 radius_clear = body(RADIUS_CLIENT, "void Radius_client_clear(rtapd *rtapd)")
 assert "Radius_client_flush(rtapd)" in radius_clear
 assert "Radius_client_close_auth_sock" in radius_clear
-assert "Radius_client_clear(rtapd);" in body(RADIUS_CLIENT, "void Radius_client_deinit(rtapd)")
+assert "Radius_client_clear(rtapd);" in body(RADIUS_CLIENT, "void Radius_client_deinit(rtapd *rtapd)")
 assert "void Radius_client_clear(rtapd *rtapd);" in RADIUS_HEADER
 
 multi_init_auth = body(RADIUS_CLIENT, "static int Radius_client_init_auth(rtapd *rtapd, int apidx)")
