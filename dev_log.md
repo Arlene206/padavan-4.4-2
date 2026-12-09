@@ -1,3 +1,11 @@
+## 2026-12-09 — Align DNS Forwarder legacy checker assertion with staged publication
+
+- Exact-head DNS Forwarder workflow #48238437466 failed in the Python source-contract step before compiling/running host regressions. A second, older assertion later in the same checker still required direct appends to the public snapshot, contradicting the newly staged candidate buffer.
+- Changed that stale expectation to enforce the no-public-prefix contract. The earlier new assertions already require candidate staging and one post-revalidation publication point.
+- Parent main: 0a39b03133082da3db778b60e9e6f5590f60b41b.
+
+---
+
 ## 2026-12-09 — Keep DNS Forwarder UNKNOWN snapshots unpublished
 
 - A follow-up contract review found that `dns_forwarder_process_state()` appended initial pidof candidates directly to its public snapshot before validating the rest of the list and reconciling procfs/comm inventories. Although callers correctly failed closed on return status 2, diagnostics or future callers could observe a valid prefix alongside UNKNOWN, contradicting the no-partial-publication invariant.

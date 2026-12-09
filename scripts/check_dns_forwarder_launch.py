@@ -238,7 +238,7 @@ signal_body = function_body(launcher_script, "dns_forwarder_signal_one()")
 assert 'kill -TERM "$dns_forwarder_signal_pid"' in signal_body
 assert "dns_forwarder_read_identity" in signal_body
 assert "killall -q dns-forwarder" not in stop_body
-assert 'dns_forwarder_snapshot="${dns_forwarder_snapshot}' in process_state_body
+assert 'dns_forwarder_snapshot="${dns_forwarder_snapshot}' not in process_state_body
 assert '123 456' in lifecycle_test
 assert '-TERM 123' in lifecycle_test and '-TERM 456' in lifecycle_test
 assert "FAKE_PIDOF_STATUS=2" in lifecycle_test
