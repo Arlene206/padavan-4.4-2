@@ -53,6 +53,7 @@ assert 'aria_process_pids=$aria_scan_verified_pids' in process_scan
 assert process_scan.index('aria_process_pids=$aria_scan_verified_pids') > process_scan.index('for aria_scan_entry in $aria_process_candidates; do')
 assert "TEST_FULL_SCAN_REUSE_ON_STAT=1" in test
 assert "TEST_FULL_SCAN_NONMATCH_ON_STAT=1" in test
+reset_state = test.split("reset_state() {", 1)[1].split("\n}", 1)[0]
 assert "export TEST_EXE_REUSE_ON_STAT TEST_FULL_SCAN_REUSE_ON_STAT TEST_FULL_SCAN_NONMATCH_ON_STAT" in reset_state
 assert "Aria2 late unrelated PID reuse is skipped while remaining verified daemon is signalled: PASS" in test
 assert '[ "$aria_process_pids" = "124:9302" ]' in test
@@ -71,7 +72,6 @@ assert "Aria2 exact deleted-executable identity prevents duplicate start and per
 assert "TEST_EXE_LINK_MODE=other-deleted" in test
 assert "Aria2 rejects unrelated deleted executable paths without signalling: PASS" in test
 assert "TEST_EXE_IDENTITY_MODE=changed-after-first" in test
-reset_state = test.split("reset_state() {", 1)[1].split("\n}", 1)[0]
 assert "TEST_EXE_IDENTITY_MODE=live" in reset_state
 assert "TEST_EXE_LINK_MODE=live" in reset_state
 assert ': > "$TEST_EXE_STAT_READS"' in reset_state
