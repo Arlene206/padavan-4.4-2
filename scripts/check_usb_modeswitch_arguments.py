@@ -317,7 +317,8 @@ for required in (
     "libusb_get_device_descriptor(dev, &descriptor) < 0",
     "config_status = libusb_get_config_descriptor(dev, j, &config)",
     "usb_modeswitch_interface_array_is_valid(",
-    "usb_modeswitch_altsetting_array_is_valid(",
+    "usb_modeswitch_all_interface_altsettings_are_valid(",
+    "usb_modeswitch_read_active_config_altsettings",
     "libusb_free_device_list(devs, 1);",
 ):
     if required not in mbim:
@@ -326,8 +327,22 @@ if mbim.index("libusb_get_device_descriptor(dev, &descriptor) < 0") > mbim.index
     fail("findMBIMConfig must reject failed device descriptor reads before matching IDs")
 if mbim.index("usb_modeswitch_interface_array_is_valid(") > mbim.index("config->bConfigurationValue"):
     fail("findMBIMConfig must validate interface arrays before reading configuration metadata")
-if mbim.index("usb_modeswitch_altsetting_array_is_valid(") > mbim.index("config->interface[interface_index].altsetting[0].bInterfaceClass"):
-    fail("findMBIMConfig must validate alternate-setting arrays before interface class access")
+mbim_preflight = mbim.index(
+    "if (!usb_modeswitch_all_interface_altsettings_are_valid("
+)
+mbim_preflight_error = mbim.index("scan_error = 1;", mbim_preflight)
+mbim_preflight_release = mbim.index(
+    "libusb_free_config_descriptor(config);", mbim_preflight_error
+)
+mbim_preflight_continue = mbim.index("continue;", mbim_preflight_release)
+mbim_interface_loop = mbim.index("for (interface_index = 0;", mbim_preflight_continue)
+if not (
+    mbim_preflight < mbim_preflight_error < mbim_preflight_release <
+    mbim_preflight_continue < mbim_interface_loop
+):
+    fail("MBIM configuration must validate every alternate-setting array before class matching")
+if "usb_modeswitch_read_active_config_altsettings(size_t interface_index," not in source:
+    fail("MBIM all-interface preflight callback is missing")
 
 if "usb_modeswitch_mbim_match_allowed(int scan_error)" not in policy or \
    "usb_modeswitch_mbim_match_allowed(scan_error)" not in mbim or \
@@ -340,10 +355,13 @@ mbim_match_guard = mbim.index(
     "if (!usb_modeswitch_mbim_match_allowed(scan_error))", mbim_class_hit
 )
 mbim_config_release = mbim.index(
-    "libusb_free_config_descriptor(config);", mbim_match_guard
+    "libusb_free_config_descriptor(config);", mbim_class_hit
+)
+mbim_match_guard = mbim.index(
+    "if (!usb_modeswitch_mbim_match_allowed(scan_error))", mbim_class_hit
 )
 mbim_error_release = mbim.index(
-    "libusb_free_device_list(devs, 1);", mbim_config_release
+    "libusb_free_device_list(devs, 1);", mbim_match_guard
 )
 mbim_error_return = mbim.index(
     "return USB_MODESWITCH_MBIM_SCAN_ERROR;", mbim_error_release
@@ -355,7 +373,7 @@ mbim_success_return = mbim.index(
     "return result_config;", mbim_success_release
 )
 if not (
-    mbim_class_hit < mbim_match_guard < mbim_config_release <
+    mbim_class_hit < mbim_config_release < mbim_match_guard <
     mbim_error_release < mbim_error_return < mbim_success_release <
     mbim_success_return
 ):

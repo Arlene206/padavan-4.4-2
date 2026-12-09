@@ -1,3 +1,11 @@
+## 2026-12-09 — Preflight every MBIM configuration interface before class matching
+
+- Follow-up review found that `findMBIMConfig()` still checked alternate-setting arrays inside the class-search loop. A valid MBIM class on an earlier interface could return before an invalid later interface in the same configuration was inspected. This was the same partial-inventory hazard already fixed in `detachDrivers()`.
+- The MBIM path now preflights every interface alternate-setting count and pointer for the complete configuration before reading any interface class. The existing GNU89 host fixture covers mixed valid/invalid descriptor sets; the production source contract now asserts the full preflight and abort/cleanup happen before the class-search loop.
+- The preceding exact-head USB #48272756186 failed only in the Python checker: a return-path assertion searched for a second device-list free after the terminal error return. Its ASan/UBSan C policy binary passed. Corrected the checker ordering contract in this slice. AI handoff #48272756313 also failed on two required exact wording tokens; the handoff below now includes them. New exact-head runs are pending.
+
+---
+
 ## 2026-12-09 — Reject MBIM matches after an incomplete descriptor scan
 
 - Review of `findMBIMConfig()` found that it accumulated `scan_error` for failed device/configuration descriptor reads and malformed interface alternate-setting arrays, but an MBIM-class hit later in the same scan returned its configuration immediately. This bypassed the final error check and could turn a partially observed device inventory into a successful MBIM result.

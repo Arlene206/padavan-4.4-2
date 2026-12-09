@@ -997,6 +997,12 @@ void deviceDescription ()
 }
 
 /* Auxiliary function used by the wrapper */
+static int
+usb_modeswitch_read_active_config_altsettings(size_t interface_index,
+                                               int *altsetting_count,
+                                               const void **altsettings,
+                                               void *context);
+
 int findMBIMConfig(int vendor, int product, int mode)
 {
 	struct libusb_device **devs = NULL;
@@ -1067,15 +1073,23 @@ int findMBIMConfig(int vendor, int product, int mode)
 				continue;
 			}
 
+			/*
+			 * Preflight the complete matching configuration before looking
+			 * for an MBIM interface. Otherwise an early class hit could
+			 * return success before a malformed later interface is seen.
+			 */
+			if (!usb_modeswitch_all_interface_altsettings_are_valid(
+					config->bNumInterfaces,
+					usb_modeswitch_read_active_config_altsettings,
+					config)) {
+				scan_error = 1;
+				libusb_free_config_descriptor(config);
+				continue;
+			}
+
 			for (interface_index = 0;
 			     interface_index < config->bNumInterfaces;
 			     interface_index++) {
-				if (!usb_modeswitch_altsetting_array_is_valid(
-						config->interface[interface_index].num_altsetting,
-						config->interface[interface_index].altsetting)) {
-					scan_error = 1;
-					continue;
-				}
 
 				if (config->interface[interface_index].altsetting[0].bInterfaceClass == 2 &&
 				    config->interface[interface_index].altsetting[0].bInterfaceSubClass == 0x0e) {
