@@ -99,6 +99,60 @@ test_unblock_and_setmask_forward_requested_operation(void)
 }
 
 static void
+test_toggle_arriving_after_snapshot_is_not_lost_before_apply(void)
+{
+    sig_atomic_t pending = 1;
+    sig_atomic_t taken = 0;
+    int debug = 0;
+
+    assert(pppd_signal_toggle_take(&pending, &taken) == 0);
+    assert(taken == 1);
+    assert(pending == 0);
+
+    /* Mainline applies the consumed toggle while SIGUSR1 remains blocked. */
+    if (taken)
+        debug = !debug;
+    assert(debug == 1);
+
+    /* A new SIGUSR1 after unblocking is retained for the next event turn. */
+    pending = !pending;
+    assert(pending == 1);
+
+    assert(pppd_signal_toggle_take(&pending, &taken) == 0);
+    assert(taken == 1);
+    assert(pending == 0);
+    if (taken)
+        debug = !debug;
+    assert(debug == 0);
+}
+
+static void
+test_empty_toggle_is_a_noop(void)
+{
+    sig_atomic_t pending = 0;
+    sig_atomic_t taken = 1;
+
+    assert(pppd_signal_toggle_take(&pending, &taken) == 0);
+    assert(taken == 0);
+    assert(pending == 0);
+}
+
+static void
+test_toggle_take_rejects_invalid_arguments(void)
+{
+    sig_atomic_t pending = 1;
+    sig_atomic_t taken = 0;
+
+    errno = 0;
+    assert(pppd_signal_toggle_take(NULL, &taken) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(pppd_signal_toggle_take(&pending, NULL) == -1);
+    assert(errno == EINVAL);
+    assert(pending == 1);
+}
+
+static void
 test_hard_mask_error_is_preserved(void)
 {
     struct mask_script script;
@@ -162,6 +216,9 @@ main(void)
 {
     test_block_forwards_managed_mask_and_captures_previous_mask();
     test_unblock_and_setmask_forward_requested_operation();
+    test_toggle_arriving_after_snapshot_is_not_lost_before_apply();
+    test_empty_toggle_is_a_noop();
+    test_toggle_take_rejects_invalid_arguments();
     test_hard_mask_error_is_preserved();
     test_missing_errno_is_normalized_to_eio();
     test_invalid_arguments_are_rejected_without_syscall();

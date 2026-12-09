@@ -29,6 +29,23 @@ pppd_signal_mask_apply_with(int how, const sigset_t *set, sigset_t *old_set,
     return 0;
 }
 
+/*
+ * Take a coalesced SIGUSR1 toggle while its signal is blocked. The caller
+ * applies the returned toggle before unblocking, so a later signal cannot
+ * longjmp away and discard the already-consumed request.
+ */
+static inline int
+pppd_signal_toggle_take(sig_atomic_t *pending, sig_atomic_t *taken)
+{
+    if (pending == NULL || taken == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    *taken = *pending;
+    *pending = 0;
+    return 0;
+}
+
 static inline int
 pppd_system_sigprocmask(int how, const sigset_t *set, sigset_t *old_set,
                         void *context)

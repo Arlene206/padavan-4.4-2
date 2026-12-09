@@ -35,6 +35,7 @@ setup = function_body(SOURCE, "static void\nsetup_signals()")
 
 assert '#include "pppd_signal_mask_policy.h"' in SOURCE
 assert "pppd_signal_mask_apply_with" in HEADER
+assert "pppd_signal_toggle_take" in HEADER
 assert "errno = EINVAL;" in HEADER
 assert "errno = EIO;" in HEADER
 assert "return sigprocmask(how, set, old_set);" in HEADER
@@ -52,13 +53,19 @@ calltimeout = handle.index("calltimeout();")
 mask_toggle = handle.index(
     "pppd_signal_mask_apply(SIG_BLOCK, &signals_handled, NULL)", calltimeout
 )
-read_toggle = handle.index("toggle_debug_pending = got_sigusr1;", mask_toggle)
-clear_toggle = handle.index("got_sigusr1 = 0;", read_toggle)
-unblock_toggle = handle.index(
-    "pppd_signal_mask_apply(SIG_UNBLOCK, &signals_handled, NULL)", clear_toggle
+take_toggle = handle.index(
+    "pppd_signal_toggle_take(&got_sigusr1, &toggle_debug_pending)", mask_toggle
 )
-debug_toggle = handle.index("debug = !debug;", unblock_toggle)
-assert calltimeout < mask_toggle < read_toggle < clear_toggle < unblock_toggle < debug_toggle
+debug_toggle = handle.index("debug = !debug;", take_toggle)
+logmask_debug = handle.index("setlogmask(LOG_UPTO(LOG_DEBUG));", debug_toggle)
+logmask_warning = handle.index("setlogmask(LOG_UPTO(LOG_WARNING));", debug_toggle)
+unblock_toggle = handle.index(
+    "pppd_signal_mask_apply(SIG_UNBLOCK, &signals_handled, NULL)", take_toggle
+)
+assert calltimeout < mask_toggle < take_toggle < debug_toggle
+assert debug_toggle < logmask_debug < unblock_toggle
+assert debug_toggle < logmask_warning < unblock_toggle
+assert "got_sigusr1 = 0;" not in handle
 
 # Build the complete handled-signal set before copying it into sa.sa_mask.
 assert "if (sigemptyset(&signals_handled) < 0)" in setup
@@ -72,6 +79,9 @@ assert "pppd_signal_mask_policy.h" in MAKEFILE
 for marker in (
     "test_block_forwards_managed_mask_and_captures_previous_mask",
     "test_unblock_and_setmask_forward_requested_operation",
+    "test_toggle_arriving_after_snapshot_is_not_lost_before_apply",
+    "test_empty_toggle_is_a_noop",
+    "test_toggle_take_rejects_invalid_arguments",
     "test_hard_mask_error_is_preserved",
     "test_missing_errno_is_normalized_to_eio",
     "test_invalid_arguments_are_rejected_without_syscall",

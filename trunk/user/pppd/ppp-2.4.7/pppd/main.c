@@ -650,10 +650,8 @@ handle_events()
      */
     if (pppd_signal_mask_apply(SIG_BLOCK, &signals_handled, NULL) != 0)
 	    fatal("Couldn't block pppd signal set: %m");
-    toggle_debug_pending = got_sigusr1;
-    got_sigusr1 = 0;
-    if (pppd_signal_mask_apply(SIG_UNBLOCK, &signals_handled, NULL) != 0)
-		fatal("Couldn't unblock pppd signal set: %m");
+    if (pppd_signal_toggle_take(&got_sigusr1, &toggle_debug_pending) != 0)
+	fatal("Couldn't take pppd debug-toggle signal: %m");
     if (toggle_debug_pending) {
 	debug = !debug;
 	if (debug) {
@@ -662,6 +660,8 @@ handle_events()
 	    setlogmask(LOG_UPTO(LOG_WARNING));
 	}
     }
+    if (pppd_signal_mask_apply(SIG_UNBLOCK, &signals_handled, NULL) != 0)
+	fatal("Couldn't unblock pppd signal set: %m");
     if (got_sighup) {
 	info("Hangup (SIGHUP)");
 	kill_link = 1;
