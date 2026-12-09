@@ -1,3 +1,12 @@
+## 2026-12-09 — Keep DNS Forwarder UNKNOWN snapshots unpublished
+
+- A follow-up contract review found that `dns_forwarder_process_state()` appended initial pidof candidates directly to its public snapshot before validating the rest of the list and reconciling procfs/comm inventories. Although callers correctly failed closed on return status 2, diagnostics or future callers could observe a valid prefix alongside UNKNOWN, contradicting the no-partial-publication invariant.
+- Introduced a private candidate snapshot used for pidof and exact-executable inventory merging. The public `dns_forwarder_snapshot` stays empty on every early UNKNOWN exit and is assigned exactly once, only after post-scan PID/start-time revalidation succeeds. Confirmed ABSENT and UNKNOWN remain distinct.
+- Added a deterministic two-candidate regression: the first PID has the expected executable, the second live PID has an unrelated executable; the inventory must return UNKNOWN and expose no first-PID prefix. Updated the source contract checker.
+- Parent main: 0e39ce3fb53b84e4c0727aba9cc851f043e10c63. Exact-head DNS Forwarder/Process/AI workflows and firmware-input gating will be rechecked.
+
+---
+
 ## 2026-12-09 — Export DNS Forwarder race-test pidof counter
 
 - Exact-head DNS Forwarder run #48237730274 passed the Python source checker, upstream-port parser, constructor rollback regression and event-loop regression, then failed in the new lifecycle case because its fake `pidof` subprocess expected `FAKE_PIDOF_CALLS_FILE` but the harness had not exported that test path.

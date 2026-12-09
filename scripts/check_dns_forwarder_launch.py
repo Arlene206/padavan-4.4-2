@@ -203,14 +203,19 @@ assert "untrusted executable" in lifecycle_test
 process_state_body = function_body(launcher_script, "dns_forwarder_process_state()")
 assert "dns_forwarder_scan_executable_pids" in process_state_body
 assert "dns_forwarder_scan_token" in process_state_body
-assert "dns_forwarder_candidate_snapshot=$dns_forwarder_snapshot" in process_state_body
-assert process_state_body.index("pl_process_state dns-forwarder") < process_state_body.index("dns_forwarder_candidate_snapshot")
+assert "dns_forwarder_candidate_snapshot=" in process_state_body
+assert 'dns_forwarder_snapshot="${dns_forwarder_snapshot}' not in process_state_body
+assert 'dns_forwarder_candidate_snapshot="${dns_forwarder_candidate_snapshot}' in process_state_body
+assert "dns_forwarder_snapshot=$dns_forwarder_verified_snapshot" in process_state_body
+assert process_state_body.index("pl_process_state dns-forwarder") < process_state_body.index("dns_forwarder_snapshot=$dns_forwarder_verified_snapshot")
 assert "dns_forwarder_read_identity" in process_state_body
 assert "dns_forwarder_candidate_pid" in process_state_body
 assert "dns_forwarder_candidate_start" in process_state_body
 assert '1|3) continue ;;' in process_state_body
 assert "pidof-postscan-race-test" in lifecycle_test
 assert "FAKE_PIDOF_POSTSCAN_REUSE=1" in lifecycle_test
+assert "pidof-early-unknown-snapshot-test" in lifecycle_test
+assert "UNKNOWN never publishes a partial pidof snapshot" in lifecycle_test
 assert "FAKE_PIDOF_PARTIAL=1" in lifecycle_test
 assert "renamed-worker" in lifecycle_test
 assert "same executable" in lifecycle_test

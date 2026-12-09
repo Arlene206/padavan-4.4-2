@@ -387,6 +387,7 @@ dns_forwarder_scan_executable_pids() {
 
 dns_forwarder_process_state() {
   dns_forwarder_snapshot=
+  dns_forwarder_candidate_snapshot=
   dns_forwarder_seen_identities=" "
   if dns_forwarder_pid_output=$(pidof dns-forwarder 2>/dev/null); then dns_forwarder_pidof_status=0; else dns_forwarder_pidof_status=$?; fi
   case "$dns_forwarder_pidof_status" in
@@ -407,8 +408,8 @@ dns_forwarder_process_state() {
         if dns_forwarder_read_identity "$dns_forwarder_pid" ""; then
           dns_forwarder_identity_token="$dns_forwarder_pid:$DNS_FORWARDER_PROCESS_START_TIME"
           dns_forwarder_seen_identities="${dns_forwarder_seen_identities}${dns_forwarder_seen_identities:+ }$dns_forwarder_identity_token"
-          dns_forwarder_snapshot="${dns_forwarder_snapshot}${dns_forwarder_pid} ${DNS_FORWARDER_PROCESS_START_TIME}
-"
+          dns_forwarder_candidate_snapshot="${dns_forwarder_candidate_snapshot}${dns_forwarder_candidate_snapshot:+
+}${dns_forwarder_pid} ${DNS_FORWARDER_PROCESS_START_TIME}"
         else
           dns_forwarder_identity_status=$?
           [ -d "$dns_forwarder_proc_dir" ] || continue
@@ -434,8 +435,8 @@ dns_forwarder_process_state() {
     done
     if [ "$dns_forwarder_existing_pid_seen" -eq 0 ]; then
       dns_forwarder_seen_identities="${dns_forwarder_seen_identities}${dns_forwarder_seen_identities:+ }$dns_forwarder_scan_token"
-      dns_forwarder_snapshot="${dns_forwarder_snapshot}${dns_forwarder_scan_pid} ${dns_forwarder_scan_token#*:}
-"
+      dns_forwarder_candidate_snapshot="${dns_forwarder_candidate_snapshot}${dns_forwarder_candidate_snapshot:+
+}${dns_forwarder_scan_pid} ${dns_forwarder_scan_token#*:}"
     fi
   done
   # Reconcile the comm-based inventory too: a same-name process that could
@@ -453,7 +454,6 @@ dns_forwarder_process_state() {
   # Revalidate every captured generation after both scans; a PID may have
   # exited or been recycled in that interval. Never publish a verified prefix
   # if any still-live candidate has an unknown identity.
-  dns_forwarder_candidate_snapshot=$dns_forwarder_snapshot
   dns_forwarder_snapshot=
   dns_forwarder_verified_snapshot=
   while IFS=' ' read -r dns_forwarder_candidate_pid dns_forwarder_candidate_start; do

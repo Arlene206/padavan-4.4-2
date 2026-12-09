@@ -98,6 +98,12 @@ if ! awk '
         print "  [ -z \"$dns_forwarder_snapshot\" ] || exit 56"
         print "  exit 0"
         print "fi"
+        print "if [ \"${1:-}\" = \"pidof-early-unknown-snapshot-test\" ]; then"
+        print "  if dns_forwarder_process_state; then exit 57; else state_status=$?; fi"
+        print "  [ \"$state_status\" -eq 2 ] || exit 58"
+        print "  [ -z \"$dns_forwarder_snapshot\" ] || exit 59"
+        print "  exit 0"
+        print "fi"
         print "if [ \"${1:-}\" = \"glob-state-test\" ]; then"
         print "  set -f"
         print "  dns_forwarder_scan_executable_pids || exit 2"
@@ -344,6 +350,30 @@ unset FAKE_PIDOF_POSTSCAN_REUSE
 rm -f "$FAKE_PIDOF_CALLS_FILE"
 rm -rf "$PL_PROC_ROOT/789"
 echo "DNS Forwarder pidof snapshot post-scan generation revalidation: PASS"
+
+# A valid first pidof candidate must not leak into the public snapshot when a
+# later live candidate has an executable identity that cannot be trusted.
+printf '%s\n' "123 456" > "$FAKE_RUNNING_FILE"
+rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/456"
+write_fake_stat 123 dns-forwarder 1100
+write_fake_stat 456 dns-forwarder 1300
+ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/123/exe"
+ln -s "$DNS_FORWARDER_UNRELATED_BIN" "$PL_PROC_ROOT/456/exe"
+FAKE_PIDOF_OVERRIDE=1
+FAKE_PIDOF_STATUS=0
+FAKE_PIDOF_OUTPUT="123 456"
+export FAKE_PIDOF_OVERRIDE FAKE_PIDOF_STATUS FAKE_PIDOF_OUTPUT
+if "$tmp/dns-forwarder-glob-test.sh" pidof-early-unknown-snapshot-test >/dev/null 2>&1; then
+  :
+else
+  early_unknown_status=$?
+  echo "FAIL: DNS Forwarder UNKNOWN leaked a partial pidof snapshot (status=$early_unknown_status)" >&2
+  exit 1
+fi
+unset FAKE_PIDOF_OVERRIDE FAKE_PIDOF_STATUS FAKE_PIDOF_OUTPUT
+rm -f "$FAKE_RUNNING_FILE"
+rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/456"
+echo "DNS Forwarder UNKNOWN never publishes a partial pidof snapshot: PASS"
 
 # Stop is idempotent and waits until the process is actually gone.
 run_status 0 stop
