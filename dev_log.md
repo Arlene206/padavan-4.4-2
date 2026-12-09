@@ -1,3 +1,11 @@
+## 2026-12-09 — Free session-timeout deauthentication buffer on ioctl failure
+
+- \`Ap_handle_session_timer()\` allocated a small deauthentication frame but returned from its \`RT_ioctl()\` error branch without freeing it. A failed driver request therefore leaked one allocation per expired station session.
+- Added \`free(buf)\` before the error return and extended the 802.1x source checker to enforce that failure-path ownership rule.
+- The preceding station-timeout UAF fix and this leak fix are both included in the next exact-head 802.1x validation.
+
+---
+
 ## 2026-12-09 — Cancel per-station session timers before freeing station state
 
 - Access-Accept processing can register \`Ap_handle_session_timer\` with the station pointer as eloop's \`timeout_ctx\`. The driver's \`DOT1X_DISCONNECT_ENTRY\` path calls \`Ap_free_sta()\` directly; that function previously freed the station without cancelling the registered timeout. If the timeout fired later, its callback dereferenced the freed station's address and BSS index.

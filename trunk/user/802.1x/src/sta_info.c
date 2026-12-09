@@ -230,6 +230,7 @@ void Ap_handle_session_timer(void *eloop_ctx, void *timeout_ctx)
 				 RT_OID_802_DOT1X_RADIUS_DATA))
 	{
 		DBGPRINT(RT_DEBUG_ERROR," ioctl \n");
+		free(buf);
 		return;
 	}
 	free(buf);
