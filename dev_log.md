@@ -1,11 +1,11 @@
-## 2026-12-09 — Reconcile RADIUS retry queue and wall-clock invariants
+## 2026-12-09 — Reconcile RADIUS retry queue, clocks and fail-closed source checks
 
-- `Radius_client_get_id()` rebuilds/cancels the shared timer when identifier reuse prunes pending requests. `Radius_client_list_add()` re-arms the same timer after adding to a nonempty queue and after capacity eviction, selecting the earliest remaining `next_try`; a fresh one-second retry is no longer held behind an older request's exponential backoff.
-- Further review found unchecked `time()` results in retry scheduling, timeout dispatch and new-request construction. POSIX reports failure as `(time_t)-1`; the old code could compute deadlines from an invalid/uninitialized `now` or `first_try`. These paths now detect the failure, flush queued requests that cannot be timed safely, or drop only the not-yet-queued request. The server-switch path uses the same clock-result policy.
-- Added a shared clock-result policy helper and GNU89/`-Werror`/ASan/UBSan regression, plus production-source contracts for all relevant call sites. Timer rebuild remains fail-closed; a new request is not transmitted after its deadline cannot be established.
-- Parent `0490ea5d69a1c899590094a7ccf7b91176003923` exact 802.1x #48424899208 was still in progress at last poll; its parent `aeb24276...` exact 802.1x #48424224247 ran all C fixtures successfully but failed the final source checker because its generic `body()` locator selected an incorrect `Radius_client_get_id()` boundary. The checker-only exact-boundary fix is on `0490ea5...`; validate the exact new SHA.
-- On parent `aeb24276...`, AI handoff #48424224294, HTTPD #48424224296, Process #48424224172, six MiniUPnP checks and NVRAM #48424224374 passed; XY-C1 #48424224409 was still in progress. Parent `56cf6af...` exact 802.1x #48423429631 and NVRAM #48423429539 passed; XY-C1 #48423429684 remained in progress at last poll.
-- Exact current-SHA 802.1x and XY-C1 validation is required. No physical-router L4 result is claimed.
+- `Radius_client_get_id()` rebuilds/cancels the shared timer when identifier reuse prunes pending requests. `Radius_client_list_add()` re-arms the global timer after insertion into a nonempty queue and after capacity eviction, selecting the earliest `next_try`.
+- Retry scheduler, timeout callback, new-request construction and server-switch reconciliation now detect POSIX `time()` failure (`(time_t)-1`) instead of computing deadlines from invalid/uninitialized values. Existing queued requests are flushed when their deadlines cannot be serviced; a new request is dropped before enqueue/send.
+- Exact 802.1x #48425325766 on parent `b92a526064cb8e8b5347087c9fa424004c3e8b75`: every GNU89/`-Werror`/ASan/UBSan fixture compile/runtime step passed; source checker failed at its old list-add assertion because the newly added pre-enqueue clock-failure cleanup calls `Radius_client_msg_free(entry)` before timer registration. The checker must distinguish this new failure branch from later timer-registration cleanup and must inspect the actual timeout callback definition rather than its forward declaration.
+- This checker-only correction asserts both cleanup branches independently and anchors the timeout callback to its full definition. Exact new-SHA 802.1x and XY-C1 results are required before the RADIUS clock-safety slice is fully validated.
+- On parent `b92a526...`, AI handoff #48425325467 and HTTPD #48425325502 passed; XY-C1 #48425325567 and NVRAM #48425325617 were still running at last poll. Parent `aeb24276...` NVRAM #48424224374 passed; XY-C1 #48424224409 was still in progress at last poll.
+- No physical-router L4 result is claimed.
 
 ---
 

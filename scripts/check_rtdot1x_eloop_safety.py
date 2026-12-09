@@ -400,16 +400,26 @@ if "schedule_status == 0" not in RADIUS_RETRY_POLICY or \
     raise AssertionError("RADIUS retry schedule failures must distinguish new and pending queue ownership")
 list_add = body(RADIUS_CLIENT, "static int Radius_client_list_add(")
 assert "RADIUS_CLIENT_RETRY_SCHEDULE_DROP_NEW" in list_add
-assert list_add.index("eloop_register_timeout(") < list_add.index("Radius_client_msg_free(entry)")
-assert list_add.index("Radius_client_msg_free(entry)") < list_add.index("rtapd->radius->msgs = entry")
-timer_callback = body(RADIUS_CLIENT, "static void Radius_client_timer(")
+clock_guard = list_add.index("radius_client_retry_clock_read_succeeded(time(&entry->first_try))")
+clock_drop = list_add.index("Radius_client_msg_free(entry)", clock_guard)
+assert clock_guard < clock_drop < list_add.index("rtapd->radius->msgs = entry")
+schedule_attempt = list_add.index("eloop_register_timeout(")
+schedule_drop = list_add.index("Radius_client_msg_free(entry)", schedule_attempt)
+assert schedule_attempt < schedule_drop < list_add.index("rtapd->radius->msgs = entry")
+TIMER_CALLBACK_START = RADIUS_CLIENT.index("static void Radius_client_timer(void *eloop_ctx, void *timeout_ctx)\n{")
+TIMER_CALLBACK_END = RADIUS_CLIENT.index("\nstatic int Radius_client_list_add(", TIMER_CALLBACK_START)
+assert TIMER_CALLBACK_START >= 0 and TIMER_CALLBACK_END > TIMER_CALLBACK_START
+timer_callback = RADIUS_CLIENT[TIMER_CALLBACK_START:TIMER_CALLBACK_END]
 assert "RADIUS_CLIENT_RETRY_SCHEDULE_FLUSH_PENDING" in timer_callback
 assert "radius_client_pending_count_after_remove(" in timer_callback
 assert "rtapd->radius->num_msgs--" not in timer_callback
-assert timer_callback.index("eloop_register_timeout(first - now") < timer_callback.index("Radius_client_flush(rtapd)")
-flush_position = timer_callback.index("Radius_client_flush(rtapd)")
-assert timer_callback.index("eloop_register_timeout(first - now") < flush_position
-assert flush_position < timer_callback.index("return;", flush_position)
+clock_failure_position = timer_callback.index("Could not read system clock in RADIUS timer")
+clock_flush_position = timer_callback.index("Radius_client_flush(rtapd)", clock_failure_position)
+assert clock_failure_position < clock_flush_position
+assert clock_flush_position < timer_callback.index("return;", clock_flush_position)
+schedule_flush_position = timer_callback.rindex("Radius_client_flush(rtapd)")
+assert timer_callback.index("eloop_register_timeout(first - now") < schedule_flush_position
+assert schedule_flush_position < timer_callback.index("return;", schedule_flush_position)
 assert "802.1x RADIUS retry timer allocation, queue-count, response-reschedule, identifier-reuse and clock-failure policy: PASS" in RADIUS_RETRY_TEST
 print("PASS: 802.1x RADIUS UDP debug prefix bounds contract")
 read_unregister = body(ELOOP, "int eloop_unregister_read_sock(")
@@ -570,7 +580,7 @@ assert "Radius_client_flush(rtapd);" in RESCHEDULE_RETRY
 LIST_ADD_CLOCK = body(RADIUS_CLIENT, "static int Radius_client_list_add(")
 assert "radius_client_retry_clock_read_succeeded(time(&entry->first_try))" in LIST_ADD_CLOCK
 assert "Radius_client_msg_free(entry)" in LIST_ADD_CLOCK
-CLIENT_TIMER = body(RADIUS_CLIENT, "\nstatic void Radius_client_timer(void *eloop_ctx, void *timeout_ctx)\n")
+CLIENT_TIMER = timer_callback
 assert "radius_client_retry_clock_read_succeeded(time(&now))" in CLIENT_TIMER
 assert "Could not read system clock in RADIUS timer" in CLIENT_TIMER
 assert "test_retry_clock_failure_is_detected();" in RADIUS_RETRY_TEST
