@@ -331,6 +331,15 @@ reload_from_lease_file()
 		syslog(LOG_DEBUG, "could not open lease file: %s", lease_file);
 		return -1;
 	}
+	current_time = time(NULL);
+	if (!miniupnpd_text_time_value_is_valid(current_time)) {
+		saved_errno = errno ? errno : EIO;
+		syslog(LOG_ERR, "could not read system time before lease replay: %s",
+		       strerror(saved_errno));
+		(void)fclose(fd);
+		errno = saved_errno;
+		return -1;
+	}
 	if(unlink(lease_file) < 0) {
 		saved_errno = errno ? errno : EIO;
 		if (saved_errno != ENOENT) {
@@ -343,7 +352,6 @@ reload_from_lease_file()
 		}
 	}
 
-	current_time = time(NULL);
 	while ((line_status = miniupnpd_text_read_bounded_line(
 		       fd, line, sizeof(line), &line_length)) !=
 	       MINIUPNPD_TEXT_LINE_EOF) {

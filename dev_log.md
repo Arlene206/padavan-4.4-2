@@ -1,3 +1,11 @@
+## 2026-12-09 — Preserve lease records when system time is unavailable
+
+- Lease replay unlinked its persisted lease file before calling `time(NULL)`. If the clock call returned the POSIX error sentinel `(time_t)-1`, the existing comparison cast it to unsigned and could classify every non-zero expiry as already expired; because the file had already been unlinked, those mappings could not be retried.
+- Moved the clock read and explicit error check before unlinking. On failure, replay closes the descriptor, preserves the errno (or uses EIO), and leaves the persisted file intact. Added a GNU89 regression for valid zero/positive times and the failure sentinel, plus a production order contract.
+- Parent main: `dbd9d1e4b46fc8e7249c632626c6c4e23b8a0fd5`. Exact-SHA text policy validation pending.
+
+---
+
 ## 2026-12-09 — Scope the lease numeric-conversion source assertion
 
 - The exact-SHA text workflow compiled and ran the GNU89 ASan/UBSan regression successfully, but its source checker then rejected the substring `atoi(` because the unrelated, intentionally retained `proto_atoi()` helper matched it. Scoped the assertion to an actual unqualified `atoi()` call using a word-boundary-aware regex; protocol conversion remains explicitly checked against TCP/UDP/UDPLITE.

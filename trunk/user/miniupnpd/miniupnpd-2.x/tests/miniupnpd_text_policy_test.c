@@ -134,6 +134,14 @@ test_bounded_lease_line_reader(void)
 }
 
 static void
+test_time_error_sentinel_is_rejected(void)
+{
+	assert(miniupnpd_text_time_value_is_valid((time_t)0) == 1);
+	assert(miniupnpd_text_time_value_is_valid((time_t)1) == 1);
+	assert(miniupnpd_text_time_value_is_valid((time_t)-1) == 0);
+}
+
+static void
 test_lease_numeric_fields_are_strict_and_bounded(void)
 {
 	unsigned int value = 123;
@@ -175,6 +183,7 @@ main(void)
 	test_missing_terminator_and_invalid_offsets_are_rejected();
 	test_bounded_lease_line_reader();
 	test_lease_numeric_fields_are_strict_and_bounded();
+	test_time_error_sentinel_is_rejected();
 	puts("PASS: MiniUPnP bounded text trimming and ctype input policy");
 	return 0;
 }

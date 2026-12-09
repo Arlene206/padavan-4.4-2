@@ -33,6 +33,11 @@ assert "miniupnpd_safe_isspace(rem_host[0])" in SOAP
 assert "while(isspace(rem_host[0]))" not in SOAP
 assert "miniupnpd_trim_delimited_text(" in lease_loader
 assert "miniupnpd_text_read_bounded_line(" in lease_loader
+assert "current_time = time(NULL);" in lease_loader
+assert "miniupnpd_text_time_value_is_valid(current_time)" in lease_loader
+assert lease_loader.index("miniupnpd_text_time_value_is_valid(current_time)") < lease_loader.index("if(unlink(lease_file) < 0)")
+assert "could not read system time before lease replay" in lease_loader
+assert "miniupnpd_text_time_value_is_valid" in POLICY
 assert "miniupnpd_text_parse_positive_uint_field(" in lease_loader
 assert "miniupnpd_text_parse_uint_field(" in lease_loader
 assert "USHRT_MAX" in lease_loader
@@ -68,6 +73,8 @@ for marker in (
     "test_missing_terminator_and_invalid_offsets_are_rejected",
     "test_bounded_lease_line_reader",
     "test_lease_numeric_fields_are_strict_and_bounded",
+    "test_time_error_sentinel_is_rejected",
+    "miniupnpd_text_time_value_is_valid",
     "miniupnpd_text_parse_uint_field",
     "miniupnpd_text_parse_positive_uint_field",
     "miniupnpd_text_read_bounded_line",
