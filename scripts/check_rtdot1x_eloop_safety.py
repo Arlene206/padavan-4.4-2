@@ -114,7 +114,7 @@ assert "802.1x RADIUS message finalization length policy: PASS" in RADIUS_FINISH
 SEND = body(RADIUS_CLIENT, "int Radius_client_send(")
 assert "Radius_msg_finish(msg, shared_secret, shared_secret_len) != 0" in SEND
 assert SEND.index("Radius_msg_finish(") < SEND.index("send(s, msg->buf")
-assert SEND.index("send(s, msg->buf") < SEND.index("Radius_client_list_add(")
+assert SEND.index("Radius_client_list_add(") < SEND.index("send(s, msg->buf")
 
 MS_ATTR = body(RADIUS, "static u8 *Radius_msg_get_ms_attr(")
 assert '#include "radius_ms_attr_policy.h"' in RADIUS
