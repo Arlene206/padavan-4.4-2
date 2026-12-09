@@ -107,6 +107,7 @@ on:
       - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_wait_retry_policy.h"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_wait_retry_policy.c"
       - "scripts/check_pppd_reap_wait.py"
+      - "scripts/check_pppd_pidfile_cleanup.py"
       - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/passprompt.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/winbind.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/pptp/pptp.c"
@@ -509,6 +510,7 @@ on:
       - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_wait_retry_policy.h"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_wait_retry_policy.c"
       - "scripts/check_pppd_reap_wait.py"
+      - "scripts/check_pppd_pidfile_cleanup.py"
       - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/passprompt.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/winbind.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/pptp/pptp.c"
@@ -1206,6 +1208,7 @@ jobs:
             trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_pidfile_policy.c \
             -o "$RUNNER_TEMP/pppd-pidfile-policy"
           "$RUNNER_TEMP/pppd-pidfile-policy"
+          python3 scripts/check_pppd_pidfile_cleanup.py
       - name: Compile and run bounded crond child-completion regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

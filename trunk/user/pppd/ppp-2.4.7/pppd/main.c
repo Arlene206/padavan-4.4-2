@@ -1352,11 +1352,17 @@ cleanup()
 {
     sys_cleanup();
 
+    /*
+     * Remove our PID records before disestablish_ppp releases the PPP unit.
+     * Otherwise a replacement pppd can allocate the same ifname, publish a
+     * new identity-bound PID file, and have this exiting process unlink it.
+     */
+    remove_pidfiles(0);
+
     if (fd_ppp >= 0)
 	the_channel->disestablish_ppp(devfd);
     if (the_channel->cleanup)
 	(*the_channel->cleanup)();
-    remove_pidfiles(0);
 
 #ifdef USE_TDB
     if (pppdb != NULL)
