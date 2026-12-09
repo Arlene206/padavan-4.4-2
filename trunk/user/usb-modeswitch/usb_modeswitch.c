@@ -1836,7 +1836,7 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 						if (config != NULL)
 							libusb_free_config_descriptor(config);
 						if (verbose)
-							fprintf(output, "   skip device: first interface descriptor unavailable\\n");
+							fprintf(output, "   skip device: first interface descriptor unavailable\n");
 						goto NextToken;
 					}
 					ifaceClass = config->interface[0].altsetting[0].bInterfaceClass;

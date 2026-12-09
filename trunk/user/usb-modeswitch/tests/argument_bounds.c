@@ -198,8 +198,8 @@ test_message_buffer_allocation_is_atomic(void)
 static int
 test_first_interface_altsetting_validation(void)
 {
-    int interfaces[1];
-    int altsettings[1];
+    int interfaces[1] = { 0 };
+    int altsettings[1] = { 0 };
 
     if (!usb_modeswitch_first_interface_altsetting_is_valid(
             0, 1, interfaces, 1, altsettings))
