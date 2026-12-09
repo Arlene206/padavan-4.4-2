@@ -3,25 +3,25 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for notification PID-file replacement regression: `567436226c2d1088d12482442c05e131768893ea`.
+- Parent main for PID-file post-validation read-error regression: `e0dfe2cfdf68899d96dc19383f586a88507baf74`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - Complete-tree atomic commits; main updates are non-forced with exact expected parent SHA.
 - No local checkout/MIPS cross-toolchain or physical-router L4 validation available.
 
 ### Active source work
-- 802.1x event-loop stale-readiness protections for signal, reader and timeout callbacks passed exact SHA `dd4a958ca35145a6e73872041ca3172a7d6c9d01`, run `48326919783`, job `148384451350`: GNU89/`-Werror`, ASan/UBSan, fd-reuse regressions, RADIUS retry/debug bounds and production source contract all PASS.
-- PID-file authority is rechecked after process identity validation. Exact SHA `c1a8bf04a986ef7615cfaacb30eb9fd65be969aa`, process lifecycle run `48328947107` and inventory run `48328947065`: PASS, including the stop-path replacement-during-validation test. A companion SIGHUP notification-path replacement regression is added here and awaits exact-SHA verification.
-- Earlier DHCP route cleanup rollback `62486fde03942735c74de6389b8cab9758690973`, WAN run `48322856210`: PASS. Earlier PID-file authority absence recheck `dab0271c9f32310121bbffb4448bdf3f719b5cef`, process run `48321412602`, job `148364636861`: PASS.
+- 802.1x signal, ordinary-reader and timeout-callback readiness-generation protections passed exact SHA `dd4a958ca35145a6e73872041ca3172a7d6c9d01`, run `48326919783`, job `148384451350`.
+- PID-file authority is rechecked after process identity validation. Stop-path replacement regression passed on `c1a8bf04a986ef7615cfaacb30eb9fd65be969aa`, process run `48328947107` and inventory `48328947065`. This branch extends validation coverage to SIGHUP notification replacement and post-validation PID-file read errors; both wait for exact-SHA Actions.
+- Earlier DHCP route cleanup rollback/source contract `62486fde03942735c74de6389b8cab9758690973`, WAN run `48322856210`: PASS. Earlier PID-file absence recheck `dab0271c9f32310121bbffb4448bdf3f719b5cef`, run `48321412602`: PASS.
 
 ### Exact-SHA validation
-- Notification-path regression is awaiting process-lifecycle GNU89/ASan/UBSan execution and the Python integration source contract on its exact SHA.
-- XY-C1 build/TRX/artifact for the PID-file production source is still running on `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`, run `48328579276`; only claim L3 after all three build steps pass.
+- The current notification/re-read-error tests await process lifecycle GNU89/`-Werror`, ASan/UBSan and source integration contract on their exact SHA.
+- XY-C1 Build/TRX/artifact is still running on production-bearing SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`, run `48328579276`. Do not claim L3 until all three are PASS.
 - Physical-router L4 remains NOT VERIFIED.
 
 ### First task for the next session
-1. Check exact-SHA process lifecycle C regression and source contract for the notification-path replacement case.
-2. Check XY-C1 Build, TRX verification and artifact upload on production SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`.
-3. Continue independent evidence-backed networking/service/firmware fixes after these checks are green.
+1. Check exact-SHA PID-file stop, notification and post-validation read-error tests plus source contract.
+2. Check XY-C1 Build, TRX verification and artifact upload for production SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`.
+3. Continue an independent evidence-backed networking/service/firmware fix after these checks pass.
 
 ### Mandatory handoff checkpoint
 Re-fetch live main and exact-SHA Actions before ending. Do not create a no-op handoff commit.

@@ -1,3 +1,11 @@
+## 2026-12-09 — Fail closed when the post-validation PID-file read fails
+
+- Added a deterministic PID-file error injection after the selected process identity has been validated. The final authority re-read returns UNKNOWN/EACCES; stop must propagate EACCES and send neither TERM nor KILL.
+- This complements the two replacement-during-validation tests (stop and SIGHUP notification) by exercising the fail-closed post-validation read-error path rather than only successful reads and generation mismatch.
+- Added the new case to the source integration contract. Parent main: `e0dfe2cfdf68899d96dc19383f586a88507baf74`; exact-SHA process lifecycle sanitizer and contract Actions pending.
+
+---
+
 ## 2026-12-09 — Cover PID-file replacement during notification validation
 
 - Added a companion regression for `service_lifecycle_notify_targets()`: the second identity validation publishes a replacement PID-file generation while the selected original remains alive. The post-validation authority read must return UNKNOWN/EAGAIN and send zero SIGHUP notifications.

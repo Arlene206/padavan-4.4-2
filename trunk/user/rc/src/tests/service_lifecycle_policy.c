@@ -32,6 +32,7 @@ struct fake_service {
 	unsigned int pidfile_change_identity_after_reads;
 	unsigned int pidfile_reappear_after_reads;
 	unsigned int pidfile_replace_after_validations;
+	unsigned int pidfile_unknown_after_validations;
 	int pidfile_replacement_published;
 	unsigned int sleeps;
 	struct process_identity identity;
@@ -229,6 +230,12 @@ fake_read_pidfile(void *opaque, const char *path, const char *name,
 	    strcmp(service->pidfile_path, path) != 0)
 		return PROCESS_PRESENCE_UNKNOWN;
 	service->pidfile_reads++;
+	if (service->pidfile_unknown_after_validations > 0 &&
+	    context->validations >= service->pidfile_unknown_after_validations) {
+		if (service->pidfile_error > 0)
+			errno = service->pidfile_error;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
 	if (service->pidfile_reappear_after_reads > 0 &&
 	    service->pidfile_reads >= service->pidfile_reappear_after_reads) {
 		service->identity = service->pidfile_replacement_identity;
@@ -704,6 +711,36 @@ test_pidfile_replacement_during_validation_blocks_notification(void)
 
 
 static void
+test_pidfile_post_validation_read_error_blocks_signal(void)
+{
+    struct fake_service service;
+    struct fake_context context;
+    struct service_lifecycle_target target;
+
+    memset(&service, 0, sizeof(service));
+    service.name = "pppd";
+    service.present = 1;
+    service.pidfile_path = "/var/run/ppp10.pid";
+    service.pidfile_present = 1;
+    service.pidfile_unknown_after_validations = 1;
+    service.pidfile_error = EACCES;
+    fake_setup(&context, &service, 1);
+    memset(&target, 0, sizeof(target));
+    target.name = service.name;
+    target.pidfile = service.pidfile_path;
+
+    errno = 0;
+    assert(service_lifecycle_stop_targets(&target, 1, &fake_ops, &context,
+                                          2, 0) == SERVICE_LIFECYCLE_UNKNOWN);
+    assert(errno == EACCES);
+    assert(context.validations == 1);
+    assert(context.term_signals == 0);
+    assert(context.kill_signals == 0);
+    process_snapshot_release(&target.initial);
+}
+
+
+static void
 test_pidfile_identity_change_blocks_escalation(void)
 {
 	struct fake_service services[2];
@@ -1156,6 +1193,7 @@ main(void)
 	test_pidfile_identity_change_blocks_escalation();
 	test_pidfile_replacement_before_signal_blocks_original_target();
 	test_pidfile_replacement_during_validation_blocks_original_signal();
+	test_pidfile_post_validation_read_error_blocks_signal();
 	test_pidfile_replacement_during_validation_blocks_notification();
 	test_force_only_pidfile_target_skips_term_and_joins_kill();
 	test_identity_bound_notification_preflights_all_targets();
