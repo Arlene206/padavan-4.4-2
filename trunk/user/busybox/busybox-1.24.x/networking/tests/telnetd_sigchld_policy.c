@@ -137,14 +137,15 @@ test_reaper_bounds_repeated_eintr_for_next_event_loop_turn(void)
         { -1, EINTR, 0 }, { -1, EINTR, 0 },
         { -1, EINTR, 0 }, { -1, EINTR, 0 },
         { -1, EINTR, 0 }, { -1, EINTR, 0 },
-        { -1, EINTR, 0 }, { -1, EINTR, 0 }
+        { -1, EINTR, 0 }, { -1, EINTR, 0 },
+        { -1, EINTR, 0 }
     };
 
     set_wait_script(results, sizeof(results) / sizeof(results[0]));
     errno = 0;
     assert(telnetd_reap_ready_children(scripted_waitpid, record_reaped, NULL) == -1);
     assert(errno == EINTR);
-    assert(scripted_index == 8);
+    assert(scripted_index == 9);
     assert(callback_count == 0);
 }
 
