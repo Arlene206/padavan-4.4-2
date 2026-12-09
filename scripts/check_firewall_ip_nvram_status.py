@@ -13,6 +13,8 @@ MANGLE_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_mangle_ttl_policy.c").re
 RP_FILTER_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_rp_filter_policy.c").read_text()
 VTS_LPORT_POLICY = (ROOT / "trunk/user/rc/src/firewall_vts_lport_policy.h").read_text()
 VTS_LPORT_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_vts_lport_policy.c").read_text()
+SCHEDULE_POLICY = (ROOT / "trunk/user/rc/src/firewall_filter_policy.h").read_text()
+SCHEDULE_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_filter_policy.c").read_text()
 
 
 def body(source: str, signature: str) -> str:
@@ -441,8 +443,10 @@ schedule_formatter_compact = "".join(schedule_formatter.split())
 schedule_guard = "if(!firewall_schedule_is_active(date,time))return0;"
 assert schedule_formatter_compact.index("mstr[0]=0;") < schedule_formatter_compact.index(schedule_guard)
 assert schedule_formatter_compact.index(schedule_guard) < schedule_formatter_compact.index("strncpy(time_s,time+0,4);")
-assert "firewall_schedule_is_active" in POLICY
-assert "test_schedule_values" not in TEST  # schedule policy has its own focused fixture below
+assert "firewall_schedule_is_active" in SCHEDULE_POLICY
+for marker in ("firewall_schedule_date_is_safe", "firewall_schedule_time_is_safe",
+               "firewall_schedule_is_active", "firewall_schedule_copy_checked_value"):
+    assert marker in SCHEDULE_TEST
 
 # URL filters use checked reads and copy the first shared NVRAM value before
 # performing the second lookup.
@@ -523,8 +527,8 @@ mac_format = mac_schedule_compact.index(
 assert (mac_date_read < mac_date_error < mac_date_default < mac_date_length < mac_date_copy <
         mac_time_read < mac_time_error < mac_time_default < mac_time_length < mac_time_copy <
         mac_format)
-assert "if(value_len>=sizeof(date_buffer))date_buffer[0]='\\\\0';else" in mac_schedule_compact
-assert "if(value_len>=sizeof(time_buffer))time_buffer[0]='\\\\0';else" in mac_schedule_compact
+assert "if(value_len>=sizeof(date_buffer))date_buffer[0]=" in mac_schedule_compact
+assert "if(value_len>=sizeof(time_buffer))time_buffer[0]=" in mac_schedule_compact
 
 # Preserve restrictive allow-list semantics even when an individual row's
 # schedule is inactive: count the valid configured MAC row before checking its

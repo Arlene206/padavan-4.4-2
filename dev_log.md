@@ -1,3 +1,12 @@
+## 2026-12-09 — Correct firewall schedule checker integration
+
+- Exact Firewall Startup run #48419576487 on `0286b7be930a14adca31b513020545a56dac62b0` failed at its first Python assertion because the test looked for `firewall_schedule_is_active` in `firewall_nvram_match_policy.h` rather than `firewall_filter_policy.h`; all later compile/runtime steps were skipped. This was a checker-only failure, not a production C regression.
+- Corrected the checker to read the actual schedule policy and test files, assert their validation/copy APIs are exercised, and simplify oversized MAC-schedule source guards. This follow-up does not change production C behavior; exact-SHA Firewall Startup must be rerun.
+- Exact 0286 companion checks passed: AI handoff #48419576470, 802.1x #48419576579, MiniUPnP UDP #48419576542, NFQUEUE #48419576570, text-input #48419576528, SSDP header #48419576689, options parser #48419576419, select descriptor #48419576541 and HTTPD #48419576605.
+- Production source SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58` host checks listed in handoff passed; XY-C1 #48418371925 remained at Build with TRX/artifact pending at the latest poll. No L3/L4 claim.
+
+---
+
 ## 2026-12-09 — Verify scheduled firewall filter integration
 
 - A focused caller/callee review of URL, MAC and Lightweight Filter schedules in `firewall_ex.c` found no confirmed production bypass: checked URL fields are copied before subsequent NVRAM reads; read failures abort both IPv4 and IPv6 rule publication; malformed/oversized schedules remain inactive rather than becoming unqualified all-time rules; MAC whitelist rows are counted before schedule evaluation, preserving the terminal DROP rule.
