@@ -5,36 +5,29 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Development branch: `main`; latest source checkpoint is `c1abf76ba7768509791858aad7bbfbfe0198eaf0` (this handoff checkpoint will be its child; fetch the live ref at next startup).
+- Development branch: `main`; latest source checkpoint is `2b9e093de424cde2b591ad62951743ce6039c550` (this handoff commit is its child; fetch live main at next startup).
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, move, delete, merge or use for development.
 - Closed legacy PR #1 (AliDDNS CA bootstrap/HMAC) was audited file by file; current main already contains its meaningful source, tests and workflow, with subsequent hardening. No port or merge is required.
 - Startup recovery (protocol, handoff, live main, roadmap, log index, recent log entries, branch inventory and legacy PR inventory) was performed once this session. Do not repeat broad audits without material repository changes.
 
 ## Active task
 
-Latest source checkpoint before this documentation commit: `c1abf76ba7768509791858aad7bbfbfe0198eaf0`.
+Latest source checkpoint before this handoff: `2b9e093de424cde2b591ad62951743ce6039c550`.
 
-BusyBox inetd is now using deferred signal processing. The SIGCHLD handler records only a coalesced `volatile sig_atomic_t` flag; the event loop snapshots it while SIGCHLD is blocked, then performs waitpid, service table/fd-set mutation and logging in normal context. Its nonblocking reaper retries EINTR, drains all ready children, stops on zero/ECHILD and propagates unexpected errors. Source commit `bbbe4fc5dadde5252250873a90d1fb4dd8124345`; exact-head workflow: XY-C1 Firmware Validation #48397974805: in_progress; GitHub Actions Workflow File Size Guard #48397975009: success; HTTPD Authentication and Security Regression #48397974649: success; AI handoff documentation contract #48397974995: success; BusyBox inetd deferred SIGCHLD regression #48397975151: success; Process lifecycle inventory - bbbe4fc5dadde5252250873a90d1fb4dd8124345 #48397974975: success; USB storage hotplug stability regression #48397974847: cancelled; NVRAM transaction boundary audit #48397974932: cancelled; Process inventory and lifecycle fail-closed regression #48397974857: success.
+BusyBox inetd signal work:
+- `SIGCHLD` handler only records a `volatile sig_atomic_t` event; child reaping, service table/fd-set changes and logging run in the normal event loop. Nonblocking waitpid retries EINTR, drains all ready children and stops on zero/ECHILD.
+- SIGHUP configuration reload, SIGALRM network retry and SIGTERM/SIGINT cleanup were moved out of signal context as well. The main loop blocks the five managed signals while taking/clearing pending flags, then performs reload/retry/shutdown/reaping in normal context.
+- Source commits: `bbbe4fc5dadde5252250873a90d1fb4dd8124345` and the managed-signal follow-up recorded in the immediately preceding history. The first focused workflow result was GitHub Actions Workflow File Size Guard #48397975009: success; HTTPD Authentication and Security Regression #48397974649: success; AI handoff documentation contract #48397974995: success; BusyBox inetd deferred SIGCHLD regression #48397975151: success; Process lifecycle inventory - bbbe4fc5dadde5252250873a90d1fb4dd8124345 #48397974975: success; USB storage hotplug stability regression #48397974847: cancelled; NVRAM transaction boundary audit #48397974932: cancelled; Process inventory and lifecycle fail-closed regression #48397974857: success; XY-C1 Firmware Validation #48397974805: success.
+- Checker-only follow-up `2b9e093de424cde2b591ad62951743ce6039c550` makes the SIGCHLD contract extraction stop at the next function declaration (no escape-sensitive newline delimiter). Exact checker workflow: BusyBox inetd deferred SIGCHLD regression #48399563566: failure; HTTPD Authentication and Security Regression #48399563551: success.
+- Latest main commit: `2b9e093de424cde2b591ad62951743ce6039c550` — `test(busybox): delimit inetd SIGCHLD handler explicitly`. Exact-head push checks at checkpoint: BusyBox inetd deferred SIGCHLD regression #48399563566: failure; HTTPD Authentication and Security Regression #48399563551: success.
 
-The follow-up also defers SIGHUP configuration reload, SIGALRM network retry and SIGTERM/SIGINT cleanup. All five managed signals are blocked while pending flags are snapshotted, then reload/retry/shutdown/reap runs in normal event-loop context. Independent-flag tests and checker coverage were added. Source commit `not found in latest commit page`; exact-head workflow: no exact-SHA push run returned. The first checker extraction accidentally included normal-context helper functions in the SIGCHLD handler slice; checker-only follow-up narrows the extraction to the handler's closing brace. Correction commit `c1abf76ba7768509791858aad7bbfbfe0198eaf0`; exact-head workflow: HTTPD Authentication and Security Regression #48399147359: success; BusyBox inetd deferred SIGCHLD regression #48399147403: failure.
+PoPToP child waits:
+- Manager reaper retries EINTR on nonblocking waitpid; control process waits for the exact PPP child and validates the result.
+- Source `79172f21959d722d41a609500cb67c1fbbc258e0`; subsequent checker refinements include `6be45a5489b3ae72017fef7184eae85ded9ef908` and the self-contained checker correction recorded in recent history. Verify exact workflow status on each SHA before reuse.
 
-PoPToP child wait/reap repair:
-- `pptpmanager.c::sigchld_responder()` retries EINTR while reaping nonblocking child exits and logs unexpected wait errors.
-- `pptpctrl.c` waits for its exact PPP child and validates PID after EINTR retry.
-- Shared `pptpd_wait_policy.h`, injected tests, GNU89 Werror ASan/UBSan runner, source checker and focused workflow.
-- Source commit `79172f21959d722d41a609500cb67c1fbbc258e0`; exact source workflow: AI handoff documentation contract #48396173025: success; HTTPD Authentication and Security Regression #48396173115: success; PoPToP control signal descriptor regression #48396173219: success; Process lifecycle inventory - 79172f21959d722d41a609500cb67c1fbbc258e0 #48396173060: success; PoPToP PID-file startup stability #48396173050: success; GitHub Actions Workflow File Size Guard #48396173061: success; NVRAM transaction boundary audit #48396173027: success; XY-C1 Firmware Validation #48396173037: success.
-- Checker refinements `6be45a5489b3ae72017fef7184eae85ded9ef908` and `2c09c30d50d61ec72a63aba128a548da94e17964`; exact checker workflow: XY-C1 Firmware Validation #48397121473: success; PoPToP control signal descriptor regression #48397121722: success; HTTPD Authentication and Security Regression #48397121818: success.
+Other completed source work retained: BusyBox timeout `fea0ce77dac7d1af0bb6be56328906da94239029`; BusyBox archive transformer `0454d6117abd665bc83566f122c81009d1ed4a80`; iproute2 daemon reaper `112799654fd89ede2ea1e01160de3768bb2ab357`; iproute2 cmd_exec `ec52b5d7f65a3750ae3ead3381381d45a1100592`; rp-l2tp signal/reaper commits `2c16ab1a9e08c1e56b0ab8e4ea47098730b9fc50`, `d7728b1fc84edac2727a4e4c8addd3e6c7fe10e4`, `b3d395130dfaf8cd2f93aec60a1a762634268207`, `dfa56d1405ed54af034cc49e386349a6de2285b1`; PPPD SIGUSR1 deferral `43382f5672735df76156324b3ba1ac583269ce53`. Earlier xl2tpd and 802.1x/RADIUS checker fixes remain on main.
 
-Prior source slices retained from this session:
-- `fea0ce77dac7d1af0bb6be56328906da94239029`: BusyBox timeout exact monitor wait EINTR repair.
-- `0454d6117abd665bc83566f122c81009d1ed4a80`: BusyBox archive transformer EINTR/stale-status reaping repair.
-- `112799654fd89ede2ea1e01160de3768bb2ab357`: iproute2 ifstat/nstat/rtacct child-count reconciliation after EINTR.
-- `ec52b5d7f65a3750ae3ead3381381d45a1100592`: iproute2 cmd_exec exact-child wait EINTR repair.
-- `2c16ab1a9e08c1e56b0ab8e4ea47098730b9fc50`, `d7728b1fc84edac2727a4e4c8addd3e6c7fe10e4`, `b3d395130dfaf8cd2f93aec60a1a762634268207`, `dfa56d1405ed54af034cc49e386349a6de2285b1`: rp-l2tp signal pipe, sig_atomic_t flags and child reaping fixes.
-- `43382f5672735df76156324b3ba1ac583269ce53`: PPPD SIGUSR1 debug/log-mask mutation moved into main-loop context; retain independent exact-SHA validation.
-- Earlier xl2tpd and 802.1x/RADIUS checker changes remain on main.
-
-Exact-head Actions at this checkpoint: HTTPD Authentication and Security Regression #48399147359: success; BusyBox inetd deferred SIGCHLD regression #48399147403: failure. Pending/in-progress is not PASS. L3 requires exact-source XY-C1 cross-build, TRX verification and artifact upload; host-only tests do not establish L3. No physical router L4 validation is claimed.
+Do not transfer Actions results between SHAs. Any pending check is not PASS. L3 requires exact-SHA XY-C1 firmware cross-build, TRX verification and artifact upload; no physical-router L4 validation is established.
 
 ## Completed source changes
 
@@ -93,26 +86,23 @@ Exact-head Actions at this checkpoint: HTTPD Authentication and Security Regress
 
 ## Verification boundary
 
-- Current source checkpoint `c1abf76ba7768509791858aad7bbfbfe0198eaf0`: HTTPD Authentication and Security Regression #48399147359: success; BusyBox inetd deferred SIGCHLD regression #48399147403: failure. Recheck each returned workflow's jobs if any are still pending.
-- BusyBox inetd SIGCHLD commit `bbbe4fc5dadde5252250873a90d1fb4dd8124345`: XY-C1 Firmware Validation #48397974805: in_progress; GitHub Actions Workflow File Size Guard #48397975009: success; HTTPD Authentication and Security Regression #48397974649: success; AI handoff documentation contract #48397974995: success; BusyBox inetd deferred SIGCHLD regression #48397975151: success; Process lifecycle inventory - bbbe4fc5dadde5252250873a90d1fb4dd8124345 #48397974975: success; USB storage hotplug stability regression #48397974847: cancelled; NVRAM transaction boundary audit #48397974932: cancelled; Process inventory and lifecycle fail-closed regression #48397974857: success.
-- BusyBox inetd managed-signal follow-up `not found`: no exact-SHA push run returned.
-- BusyBox inetd checker extraction correction `c1abf76ba7768509791858aad7bbfbfe0198eaf0`: HTTPD Authentication and Security Regression #48399147359: success; BusyBox inetd deferred SIGCHLD regression #48399147403: failure.
-- PoPToP child wait source `79172f21959d722d41a609500cb67c1fbbc258e0`: AI handoff documentation contract #48396173025: success; HTTPD Authentication and Security Regression #48396173115: success; PoPToP control signal descriptor regression #48396173219: success; Process lifecycle inventory - 79172f21959d722d41a609500cb67c1fbbc258e0 #48396173060: success; PoPToP PID-file startup stability #48396173050: success; GitHub Actions Workflow File Size Guard #48396173061: success; NVRAM transaction boundary audit #48396173027: success; XY-C1 Firmware Validation #48396173037: success.
-- PoPToP checker follow-up `2c09c30d50d61ec72a63aba128a548da94e17964`: XY-C1 Firmware Validation #48397121473: success; PoPToP control signal descriptor regression #48397121722: success; HTTPD Authentication and Security Regression #48397121818: success.
-- BusyBox timeout `fea0ce77dac7d1af0bb6be56328906da94239029`: dedicated wait policy workflow #48394447425 PASS (7/7).
-- BusyBox archive transformer `0454d6117abd665bc83566f122c81009d1ed4a80`: focused workflow #48393888102 PASS (7/7); process lifecycle #48393887756 PASS (147/147); inventory #48393887835 PASS (5/5); HTTPD #48393887609 PASS (59/59); workflow-size #48393887824 PASS (5/5); handoff #48393887755 PASS (7/7); USB #48393887624 PASS (63/63). NVRAM #48393887829 cancelled at final raw ioctl/kernel caller audit; XY-C1 #48393887660 never reached TRX verification/artifact upload.
-- iproute2 daemon reaper `112799654fd89ede2ea1e01160de3768bb2ab357`: workflow #48394903683 PASS (7/7).
-- iproute2 exact-child wait `ec52b5d7f65a3750ae3ead3381381d45a1100592`: workflow #48389717101 PASS.
-- rp-l2tp signal and child-reaper commits are recorded in prior history; no status transfers between SHAs.
-- NVRAM audit cancellations on earlier heads were not PASS. Process inventory #16327213270 is a lexical scan, not an AST/interprocedural call graph.
-- No physical router L4 validation is established. L3 requires a successful exact-SHA firmware build, TRX verification and uploaded artifact.
+- Latest source checkpoint `2b9e093de424cde2b591ad62951743ce6039c550`: BusyBox inetd deferred SIGCHLD regression #48399563566: failure; HTTPD Authentication and Security Regression #48399563551: success.
+- Inetd SIGCHLD base `bbbe4fc5dadde5252250873a90d1fb4dd8124345`: GitHub Actions Workflow File Size Guard #48397975009: success; HTTPD Authentication and Security Regression #48397974649: success; AI handoff documentation contract #48397974995: success; BusyBox inetd deferred SIGCHLD regression #48397975151: success; Process lifecycle inventory - bbbe4fc5dadde5252250873a90d1fb4dd8124345 #48397974975: success; USB storage hotplug stability regression #48397974847: cancelled; NVRAM transaction boundary audit #48397974932: cancelled; Process inventory and lifecycle fail-closed regression #48397974857: success; XY-C1 Firmware Validation #48397974805: success.
+- Inetd checker delimiter follow-up `2b9e093de424cde2b591ad62951743ce6039c550`: BusyBox inetd deferred SIGCHLD regression #48399563566: failure; HTTPD Authentication and Security Regression #48399563551: success.
+- PoPToP source `79172f21959d722d41a609500cb67c1fbbc258e0`, checker fixes `6be45a5489b3ae72017fef7184eae85ded9ef908` plus self-contained correction: recheck each exact-SHA Actions run before relying on it.
+- BusyBox timeout `fea0ce77dac7d1af0bb6be56328906da94239029`: focused workflow #48394447425 PASS (7/7).
+- BusyBox archive transformer `0454d6117abd665bc83566f122c81009d1ed4a80`: focused workflow #48393888102 PASS (7/7), lifecycle #48393887756 PASS (147/147), inventory #48393887835 PASS, HTTPD #48393887609 PASS (59/59), workflow guard #48393887824 PASS (5/5), handoff #48393887755 PASS (7/7), USB #48393887624 PASS (63/63). NVRAM #48393887829 was cancelled during final raw ioctl/kernel caller audit; XY-C1 #48393887660 did not reach TRX verification/artifact upload.
+- iproute2 daemon child reaper `112799654fd89ede2ea1e01160de3768bb2ab357`: #48394903683 PASS (7/7). iproute2 cmd_exec `ec52b5d7f65a3750ae3ead3381381d45a1100592`: #48389717101 PASS.
+- Previous rp-l2tp checks are recorded in prior handoff history; never assume a predecessor SHA's result is inherited.
+- NVRAM audit cancellations are not PASS. Inventory #16327213270 was a lexical scan, not AST/interprocedural analysis.
+- No L3/L4 claim without successful exact-SHA firmware artifact/TRX and device validation.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; confirm it descends from `c1abf76ba7768509791858aad7bbfbfe0198eaf0`. Leave the frozen backup branch untouched.
-2. Recheck exact-SHA Actions for the inetd managed-signal follow-up and checker correction, plus the latest PoPToP checker run. Triage a genuine failure; keep working on independent fixes while pending.
-3. Continue on a new built-code, caller-backed daemon/event-loop defect. Do not repeat the inetd, PoPToP, BusyBox timeout/transformer, iproute2 or rp-l2tp wait/signal slices already addressed.
-4. Use complete atomic trees and expected-SHA non-force updates; refresh this handoff with exact commit, test and CI results.
+1. Fetch live `main`; confirm it descends from `2b9e093de424cde2b591ad62951743ce6039c550`. Do not modify the frozen backup branch.
+2. Recheck the inetd managed-signal and checker correction Actions above, plus PoPToP's exact source/checker runs; fix genuine failures only.
+3. Continue with another built-code, caller-backed service/event-loop issue. Do not re-audit inetd managed signals, PoPToP waits, BusyBox transformer/timeout waits, iproute2 waits or rp-l2tp waits already fixed.
+4. Keep source/tests/workflow in one atomic tree commit and CAS-update main; refresh this handoff before ending.
 
 ## Mandatory handoff checkpoint
 

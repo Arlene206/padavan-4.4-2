@@ -756,3 +756,12 @@
 
 ---
 
+
+## 2026-12-09 — Tighten BusyBox inetd signal source contract
+
+- The SIGCHLD checker now delimits the handler by the following `request_network_setup` declaration, avoiding an escape-sensitive newline split and ensuring the contract examines only signal-handler code.
+- Current exact-head commit `2b9e093de424cde2b591ad62951743ce6039c550` (`test(busybox): delimit inetd SIGCHLD handler explicitly`) has Actions: BusyBox inetd deferred SIGCHLD regression #48399563566: failure; HTTPD Authentication and Security Regression #48399563551: success.
+- Previous checker correction `2b9e093de424cde2b591ad62951743ce6039c550`: BusyBox inetd deferred SIGCHLD regression #48399563566: failure; HTTPD Authentication and Security Regression #48399563551: success.
+
+---
+
