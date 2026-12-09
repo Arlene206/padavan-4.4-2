@@ -17,6 +17,10 @@
 #include "radius.h"
 #include "radius_client_station_id_policy.h"
 
+/* Ap_free_sta cancels this event-loop callback before its definition below. */
+static void Ap_handle_session_timer(void *eloop_ctx, void *timeout_ctx);
+
+
 struct sta_info* Ap_get_sta(rtapd *apd, u8 *sa, u8 *apidx, u16 ethertype, int sock)
 {
 	struct sta_info *s;
@@ -201,7 +205,7 @@ void Apd_free_stas(rtapd *apd)
 	}
 }
 
-void Ap_handle_session_timer(void *eloop_ctx, void *timeout_ctx)
+static void Ap_handle_session_timer(void *eloop_ctx, void *timeout_ctx)
 {
 	char *buf;
 	rtapd *apd = eloop_ctx;

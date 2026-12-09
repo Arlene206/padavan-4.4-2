@@ -1430,6 +1430,35 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
           AFTER_SHA: ${{ github.sha }}
         run: python3 scripts/check_xy_c1_firmware_inputs.py
+      - name: Verify 802.1x session timer callback declaration
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          source = Path("trunk/user/802.1x/src/sta_info.c").read_text()
+          prototype = re.compile(
+              r"static\\s+void\\s+Ap_handle_session_timer\\s*"
+              r"\\(\\s*void\\s*\\*\\s*eloop_ctx\\s*,\\s*"
+              r"void\\s*\\*\\s*timeout_ctx\\s*\\)\\s*;"
+          )
+          definition = re.compile(
+              r"static\\s+void\\s+Ap_handle_session_timer\\s*"
+              r"\\(\\s*void\\s*\\*\\s*eloop_ctx\\s*,\\s*"
+              r"void\\s*\\*\\s*timeout_ctx\\s*\\)\\s*\\{"
+          )
+          declarations = list(prototype.finditer(source))
+          definitions = list(definition.finditer(source))
+          first_use = source.index(
+              "eloop_cancel_timeout(Ap_handle_session_timer, apd, sta);"
+          )
+          assert len(declarations) == 1
+          assert len(definitions) == 1
+          assert declarations[0].start() < first_use < definitions[0].start()
+          assert "static void Ap_handle_session_timer" in source
+          print("802.1x session timeout callback declaration order: PASS")
+          PY
+
       - name: Build XY-C1
         if: steps.firmware_inputs.outputs.changed == 'true'
         env:
