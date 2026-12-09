@@ -40,6 +40,9 @@ require("if (errno == EINTR)" in HEADER and
 require("child_reaped_fn(waited, status, child_context);" in HEADER and
         "if (waited == child)" in HEADER,
         "wait() results for non-script children must be reported instead of silently discarded")
+require("#define RUNSVDIR_MAX_WAITPID_EINTR_RETRIES 8" in HEADER and
+        "interruptions >= RUNSVDIR_MAX_WAITPID_EINTR_RETRIES" in HEADER,
+        "script wait must cap repeated EINTR retries")
 callbackStart = SOURCE.index("static void runsvdir_record_reaped_child(")
 callbackEnd = SOURCE.index("\n}\n", callbackStart) + 3
 callbackBody = SOURCE[callbackStart:callbackEnd]
@@ -49,6 +52,7 @@ require("sv[i].pid = 0;" in callbackBody and "*need_rescan = 1;" in callbackBody
         "reaped runsv children must clear their service PID and schedule a rescan")
 for token in (
     "test_wait_reports_other_reaped_children_to_service_tracker",
+    "test_wait_bounds_repeated_interruptions",
     "test_wait_returns_non_eintr_errors",
     "test_ignored_sigchld_is_temporarily_waitable",
     "test_guard_rejects_invalid_state",

@@ -82,6 +82,30 @@ test_wait_reports_other_reaped_children_to_service_tracker(void)
 
 
 static void
+test_wait_bounds_repeated_interruptions(void)
+{
+	static const struct wait_step steps[] = {
+		{ -1, EINTR, 0 }, { -1, EINTR, 0 }, { -1, EINTR, 0 },
+		{ -1, EINTR, 0 }, { -1, EINTR, 0 }, { -1, EINTR, 0 },
+		{ -1, EINTR, 0 }, { -1, EINTR, 0 }, { -1, EINTR, 0 }
+	};
+	struct wait_script script;
+	struct reaped_observer observer;
+
+	memset(&script, 0, sizeof(script));
+	memset(&observer, 0, sizeof(observer));
+	script.steps = steps;
+	script.count = sizeof(steps) / sizeof(steps[0]);
+	errno = 0;
+	assert(runsvdir_wait_for_child_with(42, scripted_wait, &script,
+					    record_reaped_child, &observer) == -1);
+	assert(errno == EINTR);
+	assert(script.calls == 9U);
+	assert(script.next == script.count);
+	assert(observer.count == 0U);
+}
+
+static void
 test_wait_returns_non_eintr_errors(void)
 {
 	static const struct wait_step no_children[] = { { -1, ECHILD, 0 } };
@@ -179,6 +203,7 @@ int
 main(void)
 {
 	test_wait_reports_other_reaped_children_to_service_tracker();
+	test_wait_bounds_repeated_interruptions();
 	test_wait_returns_non_eintr_errors();
 	test_ignored_sigchld_is_temporarily_waitable();
 	test_guard_rejects_invalid_state();

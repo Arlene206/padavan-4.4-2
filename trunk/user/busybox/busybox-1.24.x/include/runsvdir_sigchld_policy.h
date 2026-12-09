@@ -15,6 +15,8 @@ struct runsvdir_sigchld_guard {
 typedef pid_t (*runsvdir_wait_fn)(void *context, int *status);
 typedef void (*runsvdir_child_reaped_fn)(pid_t child, int status, void *opaque);
 
+#define RUNSVDIR_MAX_WAITPID_EINTR_RETRIES 8
+
 static inline int
 runsvdir_sigchld_guard_begin(struct runsvdir_sigchld_guard *guard)
 {
@@ -72,6 +74,7 @@ runsvdir_wait_for_child_with(pid_t child, runsvdir_wait_fn wait_fn,
 			     void *child_context)
 {
 	int status;
+	unsigned int interruptions = 0;
 	pid_t waited;
 
 	if (child <= 0 || !wait_fn || !child_reaped_fn) {
@@ -87,8 +90,12 @@ runsvdir_wait_for_child_with(pid_t child, runsvdir_wait_fn wait_fn,
 			child_reaped_fn(waited, status, child_context);
 			continue;
 		}
-		if (errno == EINTR)
+		if (errno == EINTR) {
+			if (interruptions >= RUNSVDIR_MAX_WAITPID_EINTR_RETRIES)
+				return -1;
+			++interruptions;
 			continue;
+		}
 		if (errno == 0)
 			errno = ECHILD;
 		return -1;
