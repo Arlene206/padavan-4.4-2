@@ -760,6 +760,16 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertEqual(workflow.count('      - "' + path + '"'), 1)
         self.assertFalse(is_non_firmware_input(path))
 
+    def test_pppoe_mwan_runtime_inputs_trigger_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        for path in (
+            "trunk/user/pppoe/mwan.sh",
+            "trunk/user/pppoe/Makefile",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(workflow.count(f'      - "{path}"'), 1)
+                self.assertFalse(is_non_firmware_input(path))
+
     def test_openvpn_start_rollback_policy_header_triggers_xy_c1_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         path = "trunk/user/rc/src/openvpn_start_rollback_policy.h"

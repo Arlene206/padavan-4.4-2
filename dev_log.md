@@ -1,3 +1,13 @@
+## 2026-12-10 — Purge PPP credential files after confirmed PPPD shutdown
+
+- Confirmed WAN teardown stops all `pppd` processes, fences callback generations, then invokes `mwan.sh --rc-lifecycle-locked --cleanup`. Partial multi-WAN startup rollback uses the same cleanup-only mode only after every partially launched PPPD stopped successfully.
+- Previously cleanup-only removed `macvlan1..255` but retained `/tmp/ppp/options.wanN` credential files in private tmpfs. Interrupted multi-WAN launches could also leave `.options.wanN.<pid>` staging files containing passwords. This unnecessarily retained PPP credentials after normal WAN shutdown and successful partial-start rollback.
+- Added bounded cleanup for `options.wan0..255` and `.options.wanN.*`. It removes regular files and symlinks themselves (never follows symlinks), refuses directories/FIFOs/other non-regular objects, continues independent removals after an error, and fails closed when `/tmp/ppp` is a symlink or non-directory. Cleanup-only still performs no NVRAM reads or PPPD launches. Normal multi-WAN startup also reconciles stale credential files before replacements.
+- Added lifecycle regressions for primary/high-index files, interrupted staging files, symlink target preservation, non-regular fail-closed behavior with independent removals, and normal-start stale-file reconciliation. Added XY-C1 path coverage for the PPPoE package Makefile; the shipped `mwan.sh` path was already covered. This ensures the runtime source change schedules a real target firmware build rather than host-only validation.
+- Resulting commit: `THIS COMMIT`; exact-head PPPoE lifecycle, WAN route, XY-C1 MIPS build/TRX/artifact validation pending. No local checkout/toolchain was available; L1 source review only until CI completes. Physical-router L4 remains unverified.
+
+---
+
 ## 2026-12-10 — Anchor VPN down-state contract to successful cleanup branch
 
 - Exact WAN route run `48352705752` on `5a8124c1b88da4226454c99cbc7aed10c3d0a778` passed PPPoE-MWAN contract, detector, lifecycle and the preceding route/sanitizer checks. The final embedded WAN contract failed at ordering assertion for VPN down-callback. It selected the first `if(route_cleanup_status == 0)` in the function, which is the inner compatibility-path branch before route cleanup. The assertion intended to select the later state-clear branch after `route_status_accumulate(status, route_cleanup_status)`.

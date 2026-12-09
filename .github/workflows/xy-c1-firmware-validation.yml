@@ -23,6 +23,7 @@ on:
       - "trunk/user/vsftpd/src/**"
       - "trunk/user/LPRng/**"
       - "trunk/user/xl2tpd/**"
+      - "trunk/user/pppoe/Makefile"
       - "trunk/user/aliyundrive-webdav/**"
       - "trunk/user/nfs-utils/Makefile"
       - "trunk/user/nfs-utils/nfsd.sh"

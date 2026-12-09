@@ -106,12 +106,16 @@ echo 'PPPoE-MWAN resolves every PATH component with a trailing empty entry: PASS
 
 reset
 mkdir -p "$SYS_NET/macvlan3" "$SYS_NET/macvlan4" "$SYS_NET/macvlan5" "$SYS_NET/macvlan255"
+printf 'stale-password\\n' > "$OPTIONS/options.wan254"
+printf 'interrupted-password\\n' > "$OPTIONS/.options.wan254.98765"
 export TEST_PPP_NUM=2
 run
 [ "$RC" -eq 0 ] || fail "reduced PPP-count reconciliation status $RC"
 for stale in macvlan3 macvlan4 macvlan5 macvlan255; do
   [ ! -e "$SYS_NET/$stale" ] || fail "stale interface survived reduced-count reconciliation: $stale"
 done
+[ ! -e "$OPTIONS/options.wan254" ] || fail "stale PPP credentials survived normal startup reconciliation"
+[ ! -e "$OPTIONS/.options.wan254.98765" ] || fail "interrupted PPP staging file survived normal startup reconciliation"
 [ "$(grep -c '^ip link del macvlan' "$LOG")" -eq 4 ] || fail "not every stale reserved interface was deleted"
 first_add=$(grep -n '^ip link add ' "$LOG" | head -n 1 | cut -d: -f1)
 last_delete=$(grep -n '^ip link del ' "$LOG" | tail -n 1 | cut -d: -f1)
@@ -120,13 +124,24 @@ echo 'PPPoE-MWAN removes stale high-index interfaces when PPP count shrinks: PAS
 
 reset
 mkdir -p "$SYS_NET/macvlan7" "$SYS_NET/macvlan255"
+printf 'password-to-remove\\n' > "$OPTIONS/options.wan0"
+printf 'password-to-remove-high-index\\n' > "$OPTIONS/options.wan255"
+printf 'interrupted-password\\n' > "$OPTIONS/.options.wan254.4242"
+printf 'preserve symlink target\\n' > "$T/options-target"
+ln -s "$T/options-target" "$OPTIONS/options.wan1"
+chmod 600 "$OPTIONS/options.wan0" "$OPTIONS/options.wan255" "$OPTIONS/.options.wan254.4242"
 run_cleanup
 [ "$RC" -eq 0 ] || fail "cleanup-only mode status $RC"
 [ ! -s "$NVRAM_LOG" ] || fail "cleanup-only mode read NVRAM"
 ! grep -q '^pppd ' "$LOG" || fail "cleanup-only mode launched PPPD"
 [ ! -e "$SYS_NET/macvlan7" ] && [ ! -e "$SYS_NET/macvlan255" ] || fail "cleanup-only mode left managed interfaces"
 [ "$(grep -c '^ip link del macvlan' "$LOG")" -eq 2 ] || fail "cleanup-only mode did not delete every managed interface"
-echo 'PPPoE-MWAN cleanup-only mode removes interfaces without NVRAM or PPPD: PASS'
+[ ! -e "$OPTIONS/options.wan0" ] || fail "cleanup-only mode retained primary PPP credentials"
+[ ! -e "$OPTIONS/options.wan255" ] || fail "cleanup-only mode retained the highest WAN credential file"
+[ ! -e "$OPTIONS/.options.wan254.4242" ] || fail "cleanup-only mode retained interrupted credential staging"
+[ ! -L "$OPTIONS/options.wan1" ] || fail "cleanup-only mode retained a credential-file symlink"
+[ "$(cat "$T/options-target")" = 'preserve symlink target' ] || fail "cleanup-only mode followed a credential-file symlink"
+echo 'PPPoE-MWAN cleanup-only mode removes stopped PPP credentials and interfaces without NVRAM or PPPD: PASS'
 
 reset
 mkdir -p "$SYS_NET/macvlan7" "$SYS_NET/macvlan255"
@@ -243,3 +258,17 @@ run
 ! grep -q 'pppd file .*options.wan0' "$LOG" || fail "PPPD launched with directory options path"
 grep -q 'pppd file .*options.wan1' "$LOG" || fail "second PPP session did not continue after first path failure"
 echo 'PPPoE-MWAN refuses non-regular credential paths: PASS'
+
+# Keep removing other files even when one managed path is unsafe.
+rmdir "$OPTIONS/options.wan0" || fail "previous path-safety test did not leave its empty directory"
+reset
+mkdir "$OPTIONS/options.wan0"
+printf 'independent-password\\n' > "$OPTIONS/options.wan1"
+run_cleanup
+[ "$RC" -ne 0 ] || fail "cleanup-only mode accepted a directory as a credential file"
+[ -d "$OPTIONS/options.wan0" ] || fail "cleanup-only mode removed a non-regular options directory"
+[ ! -e "$OPTIONS/options.wan1" ] || fail "cleanup-only mode skipped an independent regular credential file"
+[ ! -s "$NVRAM_LOG" ] || fail "non-regular cleanup path caused an NVRAM read"
+! grep -q '^pppd ' "$LOG" || fail "non-regular cleanup path launched PPPD"
+echo 'PPPoE-MWAN credential cleanup refuses non-regular paths and continues independent removals: PASS'
+

@@ -148,15 +148,53 @@ mwan_cleanup_interfaces() {
 	return "$mwan_cleanup_status"
 }
 
+# Remove stale credential-bearing PPP options files after every PPPD has stopped.
+# Published files and interrupted staging files can both contain passwords.
+# Unlink symlinks themselves, refuse other non-regular objects, and continue
+# checking the remaining bounded namespace after an individual failure.
+mwan_cleanup_options_files() {
+	if [ -L /tmp/ppp ] || { [ -e /tmp/ppp ] && [ ! -d /tmp/ppp ]; }; then
+		mwan_fail 1 "refusing unsafe PPP options directory /tmp/ppp"
+		return 1
+	fi
+	[ -d /tmp/ppp ] || return 0
+	if mwan_command_available rm; then :; else
+		mwan_cleanup_rc=$?
+		mwan_fail "$mwan_cleanup_rc" "required command not found: rm (PPP options cleanup)"
+		return "$mwan_cleanup_rc"
+	fi
+
+	mwan_options_cleanup_status=0
+	mwan_options_cleanup_index=0
+	while [ "$mwan_options_cleanup_index" -le 255 ]; do
+		for mwan_options_cleanup_path in \
+			"/tmp/ppp/options.wan$mwan_options_cleanup_index" \
+			/tmp/ppp/.options.wan"$mwan_options_cleanup_index".*; do
+			if [ -L "$mwan_options_cleanup_path" ] || [ -f "$mwan_options_cleanup_path" ]; then
+				if rm -f "$mwan_options_cleanup_path"; then
+					:
+				else
+					mwan_cleanup_rc=$?
+					mwan_fail "$mwan_cleanup_rc" "cannot remove PPP options file $mwan_options_cleanup_path"
+					[ "$mwan_options_cleanup_status" -ne 0 ] || mwan_options_cleanup_status=$mwan_cleanup_rc
+				fi
+			elif [ -e "$mwan_options_cleanup_path" ]; then
+				mwan_fail 1 "refusing non-regular PPP options path $mwan_options_cleanup_path"
+				[ "$mwan_options_cleanup_status" -ne 0 ] || mwan_options_cleanup_status=1
+			fi
+		done
+		mwan_options_cleanup_index=$((mwan_options_cleanup_index + 1))
+	done
+	return "$mwan_options_cleanup_status"
+}
+
 # Cleanup-only mode is called with the shared lifecycle lock after PPPD
 # shutdown and callback fencing; it does not read NVRAM or launch PPPD.
 if [ "$MWAN_CLEANUP_ONLY" -eq 1 ]; then
-	if mwan_cleanup_interfaces; then
-		exit 0
-	else
-		mwan_cleanup_rc=$?
-		mwan_die "$mwan_cleanup_rc" "PPPoE-MWAN interface cleanup incomplete"
-	fi
+	# One failed cleanup must not prevent removal of independent credentials.
+	mwan_cleanup_interfaces || :
+	mwan_cleanup_options_files || :
+	exit "$MWAN_STATUS"
 fi
 
 for mwan_command in nvram ip ifconfig cat awk chmod mv rm; do
@@ -225,10 +263,13 @@ if [ ! -d /tmp/ppp ] || [ -L /tmp/ppp ]; then
 	mwan_die 1 "private PPP options directory is unavailable"
 fi
 
-# Reconcile the full managed namespace before creating replacement interfaces.
-if mwan_cleanup_interfaces; then :; else
-	mwan_cleanup_rc=$?
-	mwan_die "$mwan_cleanup_rc" "cannot reconcile old PPPoE-MWAN interfaces"
+# Reconcile old interfaces and secret-bearing options before replacement.
+# Attempt both cleanups even if one fails, but never start PPPD on top of an
+# incomplete previous-session cleanup.
+mwan_cleanup_interfaces || :
+mwan_cleanup_options_files || :
+if [ "$MWAN_STATUS" -ne 0 ]; then
+	mwan_die "$MWAN_STATUS" "cannot reconcile old PPPoE-MWAN runtime state"
 fi
 
 # Validate the parent address before creating interfaces. The generated
