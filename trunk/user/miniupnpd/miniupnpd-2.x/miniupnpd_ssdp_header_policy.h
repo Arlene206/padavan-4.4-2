@@ -87,4 +87,27 @@ miniupnpd_ssdp_find_crlf_line(const char *start, const char *end,
 	return 0;
 }
 
+/*
+ * Match a bounded SSDP search target against one advertised UPnP type.
+ * Root-device targets have no version suffix; device/service targets require
+ * one exact positive integer suffix immediately after their known prefix.
+ */
+static inline int
+miniupnpd_ssdp_type_version_matches(const char *value, size_t length,
+                                    size_t type_length, int supported_version)
+{
+	int requested_version;
+
+	if (value == NULL || type_length > length || supported_version < 0)
+		return 0;
+	if (supported_version == 0)
+		return length == type_length;
+	if (type_length == length ||
+	    miniupnpd_ssdp_parse_positive_decimal_field(
+		    value + type_length, length - type_length,
+		    &requested_version) != 0)
+		return 0;
+	return requested_version <= supported_version;
+}
+
 #endif /* MINIUPNPD_SSDP_HEADER_POLICY_H */

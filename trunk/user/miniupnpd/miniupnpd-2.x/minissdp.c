@@ -1076,7 +1076,9 @@ ProcessSSDPData(int s, const char *bufr, int n,
 				l = (int)strlen(known_service_types[i].s);
 				if(l<=st_len && (0 == memcmp(st, known_service_types[i].s, l))
 #ifdef UPNP_STRICT
-				   && (st_ver <= known_service_types[i].version)
+				   && miniupnpd_ssdp_type_version_matches(
+					      st, (size_t)st_len, (size_t)l,
+					      known_service_types[i].version)
 		/* only answer for service version lower or equal of supported one */
 #endif
 				   )

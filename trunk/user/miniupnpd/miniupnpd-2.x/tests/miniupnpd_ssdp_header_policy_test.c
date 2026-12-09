@@ -125,6 +125,51 @@ test_crlf_line_framing(void)
 	                                    &line_end) == -1);
 }
 
+static void
+test_type_version_match_policy(void)
+{
+	const char root[] = "upnp:rootdevice";
+	const char root_suffix[] = "upnp:rootdevice:1";
+	const char service_prefix[] =
+		"urn:schemas-upnp-org:service:WANIPConnection:";
+	const char service_v1[] =
+		"urn:schemas-upnp-org:service:WANIPConnection:1";
+	const char service_v0[] =
+		"urn:schemas-upnp-org:service:WANIPConnection:0";
+	const char service_extra_component[] =
+		"urn:schemas-upnp-org:service:WANIPConnection:garbage:1";
+	const char service_extra_suffix[] =
+		"urn:schemas-upnp-org:service:WANIPConnection:1:extra";
+	const char service_v2[] =
+		"urn:schemas-upnp-org:service:WANIPConnection:2";
+
+	assert(miniupnpd_ssdp_type_version_matches(
+		root, sizeof(root) - 1, sizeof(root) - 1, 0) == 1);
+	assert(miniupnpd_ssdp_type_version_matches(
+		root_suffix, sizeof(root_suffix) - 1, sizeof(root) - 1, 0) == 0);
+	assert(miniupnpd_ssdp_type_version_matches(
+		service_v1, sizeof(service_v1) - 1,
+		sizeof(service_prefix) - 1, 1) == 1);
+	assert(miniupnpd_ssdp_type_version_matches(
+		service_v0, sizeof(service_v0) - 1,
+		sizeof(service_prefix) - 1, 1) == 0);
+	assert(miniupnpd_ssdp_type_version_matches(
+		service_extra_component, sizeof(service_extra_component) - 1,
+		sizeof(service_prefix) - 1, 1) == 0);
+	assert(miniupnpd_ssdp_type_version_matches(
+		service_extra_suffix, sizeof(service_extra_suffix) - 1,
+		sizeof(service_prefix) - 1, 1) == 0);
+	assert(miniupnpd_ssdp_type_version_matches(
+		service_v2, sizeof(service_v2) - 1,
+		sizeof(service_prefix) - 1, 1) == 0);
+	assert(miniupnpd_ssdp_type_version_matches(
+		service_prefix, sizeof(service_prefix) - 1,
+		sizeof(service_prefix) - 1, 1) == 0);
+	assert(miniupnpd_ssdp_type_version_matches(
+		service_v1, sizeof(service_v1) - 1,
+		sizeof(service_v1) + 1, 1) == 0);
+}
+
 int
 main(void)
 {
@@ -132,6 +177,7 @@ main(void)
 	test_invalid_and_overflowing_decimal_fields();
 	test_positive_mx_policy_rejects_zero();
 	test_positive_service_version_rejects_zero();
+	test_type_version_match_policy();
 	test_mx_value_policy();
 	test_crlf_line_framing();
 	test_int_maximum_is_accepted();

@@ -1,3 +1,11 @@
+## 2026-12-09 — Require an exact SSDP target version suffix
+
+- A follow-up review found that strict ST matching only parsed the final colon-delimited component. A target such as `...:WANIPConnection:garbage:1` therefore retained a valid final integer and passed the known-type prefix check, despite having an invalid extra component. Added a bounded candidate-specific matcher: rootdevice must be exact, while device/service targets must have one positive integer immediately after the known type prefix and no trailing components.
+- Added GNU89 tests for exact rootdevice, exact service version, zero, unsupported versions, extra colon components, suffix garbage, missing version and invalid prefix lengths; the production checker requires the new matcher in the response-selection path.
+- Parent main: `8340ea557a193d2c766089ee1afb0b8f5d62f687`. Exact-SHA SSDP Actions pending.
+
+---
+
 ## 2026-12-09 — Reject zero-valued UPnP service versions
 
 - Strict SSDP ST parsing used the general non-negative decimal helper, so a malformed `...:0` service version was classified as version zero and could match any implemented positive version. UPnP type versions are one-based; use the existing positive-decimal helper for the ST suffix so zero is treated as invalid and cannot trigger a response.
