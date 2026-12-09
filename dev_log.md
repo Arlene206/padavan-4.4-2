@@ -1,3 +1,10 @@
+## 2026-12-09 — Align VPN down-callback checker with journal publication outcome
+
+- Exact VPN lifecycle run `48343219476` on `2ddd771e5baa1835d5dd9b3b085ac972992ea71c` passed the route-lease and NVRAM C regressions but its source guard then found the down-callback order list still expected the removed `vpn_client_route_lease_publish_record()` wrapper. The up-callback assertions had already been updated; the analogous down-callback expectation was missed.
+- Updated the down contract to require the extended publisher, the pre-rename failure gate, the visible-lease state transition, and only then route deletion. This preserves the intended retry-safe ordering and makes the workflow cover both directions.
+
+---
+
 ## 2026-12-09 — Align OpenVPN credential publication outcome checker
 
 - Exact OpenVPN client credential run `48343481191` on `ceedc1b3b9873c55154b8c0280ca80dc53beb241` passed all GNU89/ASan/UBSan regression executables, then exposed stale source-contract expectations that the caller itself set the publication flag and used the pre-outcome helper signature. Updated the checker to require the outcome pointer to be initialized and forwarded to the publisher, and to reject caller-side forced publication; the publisher remains the sole authority after `renameat()`.
