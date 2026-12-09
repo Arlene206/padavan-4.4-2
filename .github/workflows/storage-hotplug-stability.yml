@@ -2655,7 +2655,25 @@ jobs:
                   command = "kill_services" if stop_name in (
                       "stop_dms", "stop_itunes", "stop_torrent", "stop_aria"
                   ) else "eval"
-                  assert "storage_service_stop_complete(command_status, " + running_check + "())" in locked_body
+                  locked_compact = "".join(locked_body.split())
+                  command_errno_capture = "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+                  final_state_capture = "final_state=" + running_check + "();"
+                  probe_errno_capture = "probe_errno=errno;"
+                  final_check = "storage_service_stop_complete(command_status,final_state)"
+                  failure_errno = "storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno)"
+                  assert command_errno_capture in locked_compact
+                  assert final_state_capture in locked_compact
+                  assert probe_errno_capture in locked_compact
+                  assert final_check in locked_compact
+                  assert failure_errno in locked_compact
+                  command_call = locked_compact.index("command_status=kill_services(svcs,")
+                  command_errno = locked_compact.index(command_errno_capture)
+                  final_probe_reset = locked_compact.index("errno=0;", command_errno)
+                  final_state_probe = locked_compact.index(final_state_capture)
+                  probe_errno = locked_compact.index(probe_errno_capture)
+                  final_check_pos = locked_compact.index(final_check)
+                  failure_errno_pos = locked_compact.index(failure_errno)
+                  assert locked_compact.index("errno=0;") < command_call < command_errno < final_probe_reset < final_state_probe < probe_errno < final_check_pos < failure_errno_pos < locked_compact.index("return0;")
                   assert command in locked_body
                   assert "return -1;" in locked_body and "return 0;" in locked_body
                   if stop_name in ("stop_torrent", "stop_aria"):
@@ -3251,7 +3269,25 @@ jobs:
                   command = "kill_services" if stop_name in (
                       "stop_dms", "stop_itunes", "stop_torrent", "stop_aria"
                   ) else "eval"
-                  assert "storage_service_stop_complete(command_status, " + running_check + "())" in locked_body
+                  locked_compact = "".join(locked_body.split())
+                  command_errno_capture = "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+                  final_state_capture = "final_state=" + running_check + "();"
+                  probe_errno_capture = "probe_errno=errno;"
+                  final_check = "storage_service_stop_complete(command_status,final_state)"
+                  failure_errno = "storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno)"
+                  assert command_errno_capture in locked_compact
+                  assert final_state_capture in locked_compact
+                  assert probe_errno_capture in locked_compact
+                  assert final_check in locked_compact
+                  assert failure_errno in locked_compact
+                  command_call = locked_compact.index("command_status=kill_services(svcs,")
+                  command_errno = locked_compact.index(command_errno_capture)
+                  final_probe_reset = locked_compact.index("errno=0;", command_errno)
+                  final_state_probe = locked_compact.index(final_state_capture)
+                  probe_errno = locked_compact.index(probe_errno_capture)
+                  final_check_pos = locked_compact.index(final_check)
+                  failure_errno_pos = locked_compact.index(failure_errno)
+                  assert locked_compact.index("errno=0;") < command_call < command_errno < final_probe_reset < final_state_probe < probe_errno < final_check_pos < failure_errno_pos < locked_compact.index("return0;")
                   assert command in locked_body
                   assert "return -1;" in locked_body and "return 0;" in locked_body
                   if stop_name in ("stop_torrent", "stop_aria"):
