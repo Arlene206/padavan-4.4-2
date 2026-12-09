@@ -12,12 +12,13 @@ Updated: 2026-12-09 (America/New_York)
 
 ## Active task
 
-- Current source baseline: per-BSS RADIUS queue isolation and all server-switch callsite-index fixes are on main at `9534521cbc2a143446ac8c89099de373bb06d077`. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Exact 802.1x workflow #48422810322 on `9534521...` PASS: all GNU89/Werror/ASan/UBSan C fixtures and the full production source checker completed successfully. The prior #48422551360 failure on `98f52bb...` was a stale checker footer plus a missed single-server init call; both were corrected in `9534521...`.
-- Post-pass review found a retry pacing regression: the old server-switch path waited one second after switching, but the deadline-based rescheduler could fire immediately when it reused an old `first_try`. This slice anchors affected deadlines to a captured switch time (`now + RADIUS_CLIENT_FIRST_WAIT`) while preserving unrelated BSS deadlines, and adds policy/source-check regression coverage.
-- Config reload pointer lifetime remains safe: both reload handlers clear the RADIUS queue before freeing old configuration secrets.
-- On `9534521...`, MiniUPnP, AI handoff, Process inventory and HTTPD passed. XY-C1 #48422810124 and NVRAM #48422810156 were IN_PROGRESS at last inspection; recheck their outcomes.
-- The new retry-deadline change is not validated until exact new-main 802.1x and firmware workflows complete. No physical router L4 result is claimed.
+- Main parent for this source slice: `56cf6af9d0099ec3a463b140542029559ee14e87`. Per-BSS RADIUS queue isolation and the switch-relative one-second retry grace are already on main. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Exact 802.1x workflow #48423429631 on parent `56cf6af9d0099ec3a463b140542029559ee14e87`: all displayed GNU89/Werror/ASan/UBSan compile/runtime steps passed, including RADIUS retry and per-BSS switch fixtures. The job itself remained in progress at final poll, so the final source-check step and workflow conclusion still need confirmation.
+- Confirmed another timer race in `Radius_client_get_id()`: it prunes an outstanding queue entry whose 8-bit identifier is about to be reused. If it removes the last queue entry, the old shared retry timeout remains registered; the following request sees an empty queue and registers another timeout. This slice tracks actual pruning and calls `Radius_client_reschedule_retry_timer()` once before returning the identifier, canceling an empty queue's stale timeout or retaining one earliest-deadline timeout for remaining entries.
+- Renamed the empty-queue timer registry regression to `test_identifier_reuse_prune_cancels_old_timeout()`, and extended the production source checker to verify prune → reschedule → return ordering. Existing workflow compiles and runs this timer policy fixture under GNU89/Werror/ASan/UBSan.
+- On parent `56cf6af...`, XY-C1 #48423429684 was at cross-build/ccache and NVRAM audit #48423429539 was inspecting raw userland ioctl paths/kernel callers; earlier policy tests in both workflows had passed. Recheck exact final outcomes.
+- L3 XY-C1 already achieved on older production SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58` (#48418371925: Build, TRX verify, artifact upload all PASS); that evidence does not validate newer RADIUS changes. Physical-router L4 remains NOT VERIFIED.
+- Next source focus after this exact-SHA timer fix validates: inspect the RADIUS timer queue traversal and pending-count/ApIdx consistency only for a concrete missed state transition. Do not repeat completed RADIUS attribute bounds, Message-Authenticator, MPPE cleanup, socket isolation, per-BSS server-switch, response callback or identifier-prune work.
 
 ## Prior source milestones
 
@@ -98,17 +99,16 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- Exact 802.1x workflow #48422810322 on source SHA `9534521cbc2a143446ac8c89099de373bb06d077`: PASS. All GNU89/Werror/ASan/UBSan compile/runtime fixtures and the final source checker completed successfully.
-- The new source slice changes server-switch retry deadlines from old-request-relative `first_try + 1s` to switch-relative `now + 1s`, preserving the old one-second grace while allowing the global rescheduler to retain earlier deadlines from unrelated BSSs. Policy test and source-check assertions are included; exact new-SHA Actions are pending.
-- On `9534521...`, MiniUPnP checks, AI handoff, Process inventory and HTTPD passed. XY-C1 #48422810124 and NVRAM #48422810156 were IN_PROGRESS at last inspection.
-- Previous DHCPv6 source SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58` has exact XY-C1 Build + TRX verification + artifact upload PASS (#48418371925); this does not validate the newer RADIUS source.
-- No physical router L4 result is claimed.
+- Exact parent 802.1x run #48422810322 on `9534521cbc2a143446ac8c89099de373bb06d077`: PASS, including all GNU89/Werror/ASan/UBSan tests and the production source checker.
+- Latest parent `56cf6af9d0099ec3a463b140542029559ee14e87`: 802.1x #48423429631 remained in progress at last poll. All displayed C policy compile/runtime steps were successful; final job/workflow status still needs polling. XY-C1 #48423429684 was in progress at cross-build/ccache; NVRAM #48423429539 was in progress at raw ioctl/kernel caller audit.
+- This commit adds identifier-prune retry-timer reconciliation and regression. Exact new-SHA 802.1x workflow must complete all C tests and the final source checker before PASS is claimed.
+- Previous production SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58` has exact XY-C1 Build + TRX verification + artifact upload PASS (#48418371925; L3). No hardware L4 test is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect the exact-head 802.1x run for the switch-relative retry deadline policy test and checker.
-2. Recheck XY-C1 and NVRAM outcomes for source SHA `9534521...`; do not transfer conclusions to another SHA.
-3. Inspect any failure logs and continue only with exact-source evidence. Keep the frozen backup unchanged.
+1. Fetch live `main`; verify the exact-SHA 802.1x workflow for the identifier-prune timer change, including the full C suite and final source checker.
+2. Poll parent #48423429684 (XY-C1) and #48423429539 (NVRAM) for SHA `56cf6af9d0099ec3a463b140542029559ee14e87`; inspect any actual failure logs and do not transfer their result to another SHA.
+3. Continue an independent RADIUS timer queue audit only if a concrete ownership/count/deadline inconsistency is visible. Preserve validated work and leave the frozen backup untouched.
 
 ## Mandatory handoff checkpoint
 

@@ -558,6 +558,7 @@ static void Radius_client_receive(int sock, void *eloop_ctx, void *sock_ctx)
 
 u8 Radius_client_get_id(rtapd *rtapd)
 {
+	int queue_changed = 0;
 	struct radius_msg_list *entry, *prev, *next;
 	u8 id = rtapd->radius->next_radius_identifier++;
 
@@ -578,11 +579,20 @@ u8 Radius_client_get_id(rtapd *rtapd)
 					rtapd->radius->num_msgs);
 			Ap_clear_sta_radius_identifier(rtapd, entry->msg->hdr->identifier, entry->ApIdx);
 			Radius_client_msg_free(entry);
+			queue_changed = 1;
 		}
 		else
 			prev = entry;
 		entry = next;
 	}
+
+	/*
+	 * Reusing an identifier can prune the last queued request. Cancel or
+	 * rebuild the shared timeout before Radius_client_list_add() schedules
+	 * the newly allocated request, otherwise the old callback can survive.
+	 */
+	if (queue_changed)
+		(void)Radius_client_reschedule_retry_timer(rtapd);
 
 	return id;
 }

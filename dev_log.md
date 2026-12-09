@@ -1,3 +1,13 @@
+## 2026-12-09 — Reconcile RADIUS retry timer after identifier reuse pruning
+
+- Confirmed `Radius_client_get_id()` removes queued requests that collide with the next reusable 8-bit identifier but previously left the global retry timeout unchanged. When it removed the last request, the next outgoing request could register a second timeout while the old callback remained queued.
+- Added a `queue_changed` guard and call `Radius_client_reschedule_retry_timer()` once after the prune loop, before returning the new identifier. Empty queue cancels the stale timeout; a non-empty queue is re-armed against its earliest `next_try`. The shared rescheduler retains its fail-safe flush behavior if timer rebuilding fails.
+- Renamed the empty-queue timer regression to `test_identifier_reuse_prune_cancels_old_timeout()`; extended the RADIUS source checker to assert production prune/reschedule ordering and that the fixture is wired into `main()`.
+- Parent 802.1x #48423429631 on `56cf6af9d0099ec3a463b140542029559ee14e87`: all displayed GNU89/Werror/ASan/UBSan policy compile/runtime steps passed, but the full job was still in progress, so no workflow PASS is claimed. Parent XY-C1 #48423429684 and NVRAM #48423429539 were also still in progress at last poll.
+- Exact new-SHA Actions validation is pending. No firmware or hardware claim is made for this source slice.
+
+---
+
 ## 2026-12-09 — Preserve the one-second retry grace after RADIUS failover
 
 - Post-pass review found a pacing regression in the per-BSS queue reconciliation: the old server-switch code reset the affected request's `next_try` to `first_try + 1s` but then registered a fresh timer for one full second. With deadline-based rescheduling, an old `first_try` could make that deadline expired and trigger an immediate retransmission.

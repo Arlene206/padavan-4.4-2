@@ -49,7 +49,7 @@ static void test_response_callback_replaces_stale_timeout(void)
 	assert(registry.registered_delay == 3);
 }
 
-static void test_empty_queue_cancels_old_timeout(void)
+static void test_identifier_reuse_prune_cancels_old_timeout(void)
 {
 	struct timer_registry registry = { 1, 0, 0, 0, 0, 0 };
 
@@ -120,11 +120,11 @@ main(void)
 	assert(radius_client_pending_count_after_remove(1) == 0);
 	assert(radius_client_pending_count_after_remove(0) == 0);
 	test_response_callback_replaces_stale_timeout();
-	test_empty_queue_cancels_old_timeout();
+	test_identifier_reuse_prune_cancels_old_timeout();
 	test_reschedule_propagates_cancel_failure();
 	test_reschedule_propagates_register_failure();
 	test_reschedule_rejects_invalid_callbacks();
 	test_reschedule_rejects_non_boolean_queue_state();
-	puts("802.1x RADIUS retry timer allocation, queue-count and response-reschedule policy: PASS");
+	puts("802.1x RADIUS retry timer allocation, queue-count, response-reschedule and identifier-reuse policy: PASS");
 	return 0;
 }

@@ -527,6 +527,12 @@ assert GET_ID.index("next = entry->next;") < GET_ID.index("Radius_client_msg_fre
 assert "radius_client_pending_count_after_remove" in RADIUS_RETRY_POLICY
 assert "pending_count - 1 : 0" in RADIUS_RETRY_POLICY
 assert "radius_client_pending_count_after_remove(5) == 4" in RADIUS_RETRY_TEST
+assert "test_identifier_reuse_prune_cancels_old_timeout();" in RADIUS_RETRY_TEST
+assert "802.1x RADIUS retry timer allocation, queue-count, response-reschedule and identifier-reuse policy: PASS" in RADIUS_RETRY_TEST
+assert "queue_changed = 1;" in GET_ID
+assert "if (queue_changed)" in GET_ID
+assert GET_ID.index("Radius_client_pending_count_after_remove(") < GET_ID.index("Radius_client_reschedule_retry_timer(rtapd)")
+assert GET_ID.index("Radius_client_reschedule_retry_timer(rtapd)") < GET_ID.index("return id;")
 print("PASS: 802.1x RADIUS identifier reuse unlinks entries and decrements pending count")
 
 RETRY_RESCHEDULE_POLICY = body(
