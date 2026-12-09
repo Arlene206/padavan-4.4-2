@@ -55,6 +55,29 @@ def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
         body.find("dhcp_wan_bound_retry_markers_publish(") > preflight_end,
         f"{name} publishes the final lease/route/MTU result after applying the lease",
     )
+    overlap = re.search(
+        r"overlaps_lan\s*=\s*is_same_subnet2\s*\([^;]*?\)\s*;\s*"
+        r"if\s*\(\s*dhcp_wan_bound_overlap_is_rejected_renewal\s*"
+        r"\(\s*overlaps_lan\s*,\s*is_renew_mode\s*\)\s*\)\s*"
+        r"\{(?P<preserve>.*?)\n\s*\}",
+        body,
+        re.S,
+    )
+    require(overlap is not None and preflight_end < overlap.start(),
+            f"{name} checks LAN overlap after retry-marker preflight")
+    require("return 0;" in overlap.group("preserve") and
+            "retry remains pending" in overlap.group("preserve"),
+            f"{name} rejects overlapping RENEW while preserving pending retries")
+    for operation in (
+        "wan_dhcp_interface_clear",
+        "dhcp_wan_interface_apply",
+        "dhcp_wan_route_transition_apply",
+        "wan_dhcp_bound_snapshot_add",
+    ):
+        operation_at = body.find(operation)
+        require(operation_at >= 0, f"{name} retains {operation}")
+        require(overlap.end() < operation_at,
+                f"{name} rejects overlapping RENEW before {operation}")
     require(interface_name in body,
             f"{name} keeps its expected callback interface")
 

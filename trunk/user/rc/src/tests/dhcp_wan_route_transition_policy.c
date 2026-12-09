@@ -205,6 +205,37 @@ test_retry_intent_is_latched_before_any_network_mutation(void)
 	assert(dhcp_wan_bound_retry_markers_prepare(NULL, NULL) == EINVAL);
 }
 
+static void
+test_conflicting_renewal_preserves_last_good_lease_retry_intent(void)
+{
+	struct dhcp_retry_marker_fixture fixture;
+	int retry_required, marker, status;
+
+	assert(!dhcp_wan_bound_overlap_is_rejected_renewal(0, 0));
+	assert(!dhcp_wan_bound_overlap_is_rejected_renewal(0, 1));
+	assert(!dhcp_wan_bound_overlap_is_rejected_renewal(1, 0));
+	assert(dhcp_wan_bound_overlap_is_rejected_renewal(1, 1));
+
+	/* The rejected RENEW returns after prepare without publishing healthy
+	 * markers; all failure dimensions therefore remain latched for retry. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.fail_marker = -1;
+	status = dhcp_wan_bound_retry_markers_prepare(
+		dhcp_retry_marker_fixture_write, &fixture);
+	assert(status == 0);
+	for (marker = 0; marker < DHCP_WAN_RETRY_MARKER_COUNT; ++marker)
+		assert(fixture.values[marker] == 1);
+
+	retry_required = 0;
+	assert(dhcp_wan_bound_retry_decide(
+		0, 0, 0, fixture.values[DHCP_WAN_RETRY_MARKER_LEASE],
+		fixture.values[DHCP_WAN_RETRY_MARKER_ROUTE],
+		fixture.values[DHCP_WAN_RETRY_MARKER_MTU],
+		&retry_required) == 0);
+	assert(retry_required == 1);
+}
+
+
 int
 main(void)
 {
@@ -214,5 +245,6 @@ main(void)
 	test_retry_decision_requires_a_complete_checked_tuple();
 	test_retry_marker_write_failure_keeps_followup_retry_latched();
 	test_retry_intent_is_latched_before_any_network_mutation();
+	test_conflicting_renewal_preserves_last_good_lease_retry_intent();
 	return 0;
 }

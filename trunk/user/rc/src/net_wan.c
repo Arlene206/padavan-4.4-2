@@ -8800,7 +8800,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	char mtu_text[16], lease_text[16], dltime_text[16];
 	unsigned int parsed_value;
 	size_t i, snapshot_count, previous_snapshot_count;
-	int unit, is_man, is_changed, i_err, lease_dur, dhcp_mtu;
+	int unit, is_man, is_changed, i_err, lease_dur, dhcp_mtu, overlaps_lan;
 	int has_routes_ms, has_routes_rfc;
 	int mtu_supported, optional_value_valid, previous_optional_value_valid;
 	int wan_proto = 0, modem_unit_id, modem_status, proto_status, route_result, route_metric;
@@ -9058,15 +9058,21 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 
 	interface_context.ifname = wan_ifname;
 
-	if (is_same_subnet2(wan_ip, lan_ip, wan_nm, lan_nm)) {
-		if (!is_renew_mode) {
-			interface_status = wan_dhcp_interface_clear(&interface_context);
-			if (interface_status != 0) {
-				logmessage(log_prefix,
-					   "failed to clear conflicting DHCP address on %s (status=%d)",
-					   wan_ifname, interface_status);
-				return interface_status;
-			}
+	overlaps_lan = is_same_subnet2(wan_ip, lan_ip, wan_nm, lan_nm);
+	if (dhcp_wan_bound_overlap_is_rejected_renewal(overlaps_lan, is_renew_mode)) {
+		logmessage(log_prefix,
+			   "%s (%s) rejected DHCP renewal overlapping LAN; preserving last-known-good address, lease and routes (retry remains pending)",
+			   udhcpc_state, wan_ifname);
+		return 0;
+	}
+
+	if (overlaps_lan) {
+		interface_status = wan_dhcp_interface_clear(&interface_context);
+		if (interface_status != 0) {
+			logmessage(log_prefix,
+				   "failed to clear conflicting DHCP address on %s (status=%d)",
+				   wan_ifname, interface_status);
+			return interface_status;
 		}
 		i_err = 1;
 		logmessage(log_prefix,
@@ -9373,7 +9379,7 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	char mtu_text[16];
 	unsigned int parsed_value;
 	size_t i, snapshot_count, previous_snapshot_count;
-	int lease_dur, is_changed, i_err, dhcp_mtu, mtu_seen, route_result;
+	int lease_dur, is_changed, i_err, dhcp_mtu, mtu_seen, route_result, overlaps_lan;
 	int has_routes_ms, has_routes_rfc;
 	int mtu_supported;
 	int interface_status, rollback_status, route_setup_status, mtu_status;
@@ -9549,15 +9555,21 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	}
 
 	i_err = 0;
-	if (is_same_subnet2(ip, lan_ip, nm, lan_nm)) {
-		if (!is_renew_mode) {
-			interface_status = wan_dhcp_interface_clear(&interface_context);
-			if (interface_status != 0) {
-				logmessage(log_prefix,
-					"failed to clear conflicting IPTV DHCP address on %s (error=%d)",
-					man_ifname, interface_status);
-				return interface_status;
-			}
+	overlaps_lan = is_same_subnet2(ip, lan_ip, nm, lan_nm);
+	if (dhcp_wan_bound_overlap_is_rejected_renewal(overlaps_lan, is_renew_mode)) {
+		logmessage(log_prefix,
+			   "%s (%s) rejected IPTV DHCP renewal overlapping LAN; preserving last-known-good address, lease and routes (retry remains pending)",
+			   udhcpc_state, man_ifname);
+		return 0;
+	}
+
+	if (overlaps_lan) {
+		interface_status = wan_dhcp_interface_clear(&interface_context);
+		if (interface_status != 0) {
+			logmessage(log_prefix,
+				"failed to clear conflicting IPTV DHCP address on %s (error=%d)",
+				man_ifname, interface_status);
+			return interface_status;
 		}
 
 		i_err = 1;
