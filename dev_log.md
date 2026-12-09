@@ -1,3 +1,11 @@
+## 2026-12-09 — Keep strict SSDP parser declarations GNU89-compatible
+
+- The strict duplicate-header guards were placed before the existing local declarations in the ST/MX/MAN blocks. Reordered each declaration to the start of its block so the parser follows the firmware's GNU89 declaration-before-statement convention.
+- Extended the production source checker to enforce declaration ordering in all three header branches.
+- Parent main: `cea30fde267f16afe50fd50012a5896fc14b0dc6`. Exact-SHA regression and firmware workflows pending.
+
+---
+
 ## 2026-12-09 — Bound MiniUPnP lease descriptions and network ctype input
 
 - The lease-file reload path advanced `p` with `*(p+1)` before checking the buffer end. An empty description at the end of the fixed `fgets()` buffer could dereference one byte past `line[128]`; the trimming loops also passed persisted bytes directly to `isspace()`, which is undefined for negative signed-char values. A SOAP `RemoteHost` trim had the same ctype issue for network-supplied bytes.

@@ -960,13 +960,13 @@ ProcessSSDPData(int s, const char *bufr, int n,
 			else if (line_length >= 3 &&
 			    strncasecmp(line_start, "st:", 3) == 0)
 			{
+				int version_offset;
 #ifdef UPNP_STRICT
 				if (!miniupnpd_ssdp_header_seen_once(&st_seen)) {
 					syslog(LOG_INFO, "ignoring duplicate SSDP ST header");
 					return;
 				}
 #endif
-				int version_offset;
 
 				st = line_start + 3;
 				while (st < line_end && (*st == ' ' || *st == '\t'))
@@ -998,14 +998,14 @@ ProcessSSDPData(int s, const char *bufr, int n,
 			else if (line_length >= 3 &&
 			         strncasecmp(line_start, "mx:", 3) == 0)
 			{
+				const char *mx;
+				int mx_len;
 #ifdef UPNP_STRICT
 				if (!miniupnpd_ssdp_header_seen_once(&mx_seen)) {
 					syslog(LOG_INFO, "ignoring duplicate SSDP MX header");
 					return;
 				}
 #endif
-				const char *mx;
-				int mx_len;
 
 				mx = line_start + 3;
 				while (mx < line_end && (*mx == ' ' || *mx == '\t'))
@@ -1024,12 +1024,13 @@ ProcessSSDPData(int s, const char *bufr, int n,
 			else if (line_length >= 4 &&
 			         strncasecmp(line_start, "man:", 4) == 0)
 			{
+				const char *man;
+				int man_len;
+
 				if (!miniupnpd_ssdp_header_seen_once(&man_seen)) {
 					syslog(LOG_INFO, "ignoring duplicate SSDP MAN header");
 					return;
 				}
-				const char *man;
-				int man_len;
 
 				man = line_start + 4;
 				while (man < line_end && (*man == ' ' || *man == '\t'))

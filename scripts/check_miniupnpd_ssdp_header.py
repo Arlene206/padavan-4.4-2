@@ -47,6 +47,9 @@ assert "miniupnpd_ssdp_is_search_request_line(" in process
 assert "miniupnpd_ssdp_header_seen_once(&man_seen)" in process
 assert "miniupnpd_ssdp_header_seen_once(&mx_seen)" in process
 assert "miniupnpd_ssdp_header_seen_once(&st_seen)" in process
+assert process.index("int version_offset;") < process.index("miniupnpd_ssdp_header_seen_once(&st_seen)")
+assert process.index("const char *mx;") < process.index("miniupnpd_ssdp_header_seen_once(&mx_seen)")
+assert process.index("const char *man;") < process.index("miniupnpd_ssdp_header_seen_once(&man_seen)")
 assert "miniupnpd_ssdp_header_seen_once(&host_seen)" in process
 assert "miniupnpd_ssdp_header_value_is_visible(" in process
 assert "if (!host_seen || !man_seen || !mx_seen || !st_seen)" in process
