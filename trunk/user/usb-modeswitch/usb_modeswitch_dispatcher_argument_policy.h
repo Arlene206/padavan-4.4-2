@@ -5,6 +5,17 @@
 #include <string.h>
 
 /*
+ * Jim Tcl uses JIM_OK (0) for success and positive status codes for errors
+ * and control-flow returns. Only the exact success code is acceptable here.
+ */
+static int
+usb_modeswitch_dispatcher_eval_succeeded(int return_code, int success_code)
+{
+    return return_code == success_code;
+}
+
+
+/*
  * Append one argument as a Tcl list element encoded entirely with \\xHH
  * escapes. This preserves arbitrary non-NUL bytes without allowing braces,
  * quotes, substitutions, or command separators to change Tcl syntax.

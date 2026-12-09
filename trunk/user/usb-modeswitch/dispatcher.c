@@ -99,8 +99,8 @@ int main(int argc, char **argv)
 
 	/* Evaluate the script that's now in "code" */
 	retval = Jim_Eval(interp, code);
-	if (retval < 0) {
-		fprintf(stderr, "Evaluation returned error %d\n", retval);
+	if (!usb_modeswitch_dispatcher_eval_succeeded(retval, JIM_OK)) {
+		fprintf(stderr, "Evaluation returned non-success code %d\n", retval);
 		Jim_FreeInterp(interp);
 		return EXIT_FAILURE;
 	}

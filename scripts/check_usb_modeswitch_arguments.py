@@ -706,11 +706,18 @@ if "argc-1" in dispatcher:
 if "if (interp == NULL)" not in dispatcher or "assert(interp != NULL" in dispatcher:
     fail("dispatcher must handle interpreter allocation failure without an assertion abort")
 eval_call = dispatcher.index("retval = Jim_Eval(interp, code);")
-eval_error = dispatcher.index("if (retval < 0)", eval_call)
+eval_error = dispatcher.index(
+    "if (!usb_modeswitch_dispatcher_eval_succeeded(retval, JIM_OK))",
+    eval_call
+)
 eval_free = dispatcher.index("Jim_FreeInterp(interp);", eval_error)
 eval_failure = dispatcher.index("return EXIT_FAILURE;", eval_free)
 if not eval_call < eval_error < eval_free < eval_failure:
-    fail("dispatcher evaluation failures must free the interpreter and return nonzero")
+    fail("dispatcher non-success statuses must free the interpreter and return nonzero")
+if "retval < 0" in dispatcher or \
+   "usb_modeswitch_dispatcher_eval_succeeded" not in dispatcher_policy or \
+   "test_dispatcher_eval_result_policy" not in test:
+    fail("dispatcher must reject positive Jim Tcl error and control-flow result codes")
 
 for marker in (
     "1023-byte argument", "1024-byte argument", "destination or guards",
@@ -737,6 +744,7 @@ for marker in (
     "USB modeswitch libusb device-list result policy: PASS",
     "USB modeswitch device descriptor scan failure policy: PASS",
     "USB modeswitch configuration descriptor scan failure policy: PASS",
+    "USB modeswitch dispatcher evaluation result policy: PASS",
     "USB modeswitch dispatcher Tcl argv serialization policy: PASS",
 ):
     if marker not in test:

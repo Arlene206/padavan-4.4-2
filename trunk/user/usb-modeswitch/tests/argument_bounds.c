@@ -628,6 +628,39 @@ test_mbim_scan_error_result_policy(void)
 
 
 static int
+test_dispatcher_eval_result_policy(void)
+{
+    enum {
+        TEST_JIM_OK = 0,
+        TEST_JIM_ERR = 1,
+        TEST_JIM_RETURN = 2,
+        TEST_JIM_BREAK = 3,
+        TEST_JIM_CONTINUE = 4,
+        TEST_JIM_SIGNAL = 5,
+        TEST_JIM_EXIT = 6
+    };
+
+    if (!usb_modeswitch_dispatcher_eval_succeeded(
+            TEST_JIM_OK, TEST_JIM_OK) ||
+        usb_modeswitch_dispatcher_eval_succeeded(
+            TEST_JIM_ERR, TEST_JIM_OK) ||
+        usb_modeswitch_dispatcher_eval_succeeded(
+            TEST_JIM_RETURN, TEST_JIM_OK) ||
+        usb_modeswitch_dispatcher_eval_succeeded(
+            TEST_JIM_BREAK, TEST_JIM_OK) ||
+        usb_modeswitch_dispatcher_eval_succeeded(
+            TEST_JIM_CONTINUE, TEST_JIM_OK) ||
+        usb_modeswitch_dispatcher_eval_succeeded(
+            TEST_JIM_SIGNAL, TEST_JIM_OK) ||
+        usb_modeswitch_dispatcher_eval_succeeded(
+            TEST_JIM_EXIT, TEST_JIM_OK))
+        return fail("only JIM_OK may be treated as a successful dispatcher evaluation");
+
+    return 0;
+}
+
+
+static int
 test_dispatcher_tcl_argument_serialization(void)
 {
     static const char payload[] = "}; puts INJECTED; set argv {";
@@ -934,6 +967,9 @@ main(void)
     if (test_mbim_scan_error_result_policy() != 0)
         return 1;
     puts("USB modeswitch MBIM scan error result policy: PASS");
+    if (test_dispatcher_eval_result_policy() != 0)
+        return 1;
+    puts("USB modeswitch dispatcher evaluation result policy: PASS");
     puts("USB modeswitch dispatcher Tcl argv serialization policy: PASS");
     puts("USB modeswitch message and embedded/file-config bounds regression: PASS");
     puts("USB modeswitch 16-bit USB ID and product-list formatting policy: PASS");
