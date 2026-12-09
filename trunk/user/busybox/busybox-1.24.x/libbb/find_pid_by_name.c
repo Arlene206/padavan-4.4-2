@@ -89,7 +89,7 @@ static int procps_name_read_file(unsigned int pid, const char *entry,
 /* Return a PID-bound comm/start_time snapshot, distinguishing disappearance. */
 static int procps_name_read_stat(unsigned int pid, char *comm,
                                  size_t comm_capacity,
-                                 unsigned long *start_time)
+                                 unsigned long long *start_time)
 {
 	char record[PROCPS_NAME_PROCFS_CAPACITY + 1U];
 	char *comm_start, *comm_end;
@@ -119,13 +119,13 @@ static int procps_name_read_stat(unsigned int pid, char *comm,
 
 /* A PID start_time survives execve(); recheck both stat and argv around it. */
 int FAST_FUNC procps_pid_name_matches(unsigned int pid,
-                                      unsigned long expected_start_time,
+                                      unsigned long long expected_start_time,
                                       const char *proc_name)
 {
 	char comm_before[COMM_LEN], comm_middle[COMM_LEN], comm_after[COMM_LEN];
 	char cmdline_before[PROCPS_NAME_PROCFS_CAPACITY + 1U];
 	char cmdline_after[PROCPS_NAME_PROCFS_CAPACITY + 1U];
-	unsigned long start_before, start_middle, start_after;
+	unsigned long long start_before, start_middle, start_after;
 	size_t cmdline_before_length, cmdline_after_length;
 	procps_status_t current;
 	int status;
@@ -191,13 +191,13 @@ int FAST_FUNC procps_pid_name_matches(unsigned int pid,
 
 /* Revalidate only argv[0] for callers whose discovery predicate ignores comm. */
 int FAST_FUNC procps_pid_argv0_matches(unsigned int pid,
-                                       unsigned long expected_start_time,
+                                       unsigned long long expected_start_time,
                                        const char *proc_name)
 {
 	char comm_before[COMM_LEN], comm_middle[COMM_LEN], comm_after[COMM_LEN];
 	char cmdline_before[PROCPS_NAME_PROCFS_CAPACITY + 1U];
 	char cmdline_after[PROCPS_NAME_PROCFS_CAPACITY + 1U];
-	unsigned long start_before, start_middle, start_after;
+	unsigned long long start_before, start_middle, start_after;
 	size_t cmdline_before_length, cmdline_after_length;
 	procps_status_t current;
 	int status;
@@ -263,7 +263,7 @@ int FAST_FUNC procps_pid_argv0_matches(unsigned int pid,
 
 /* Match a process name and one parsed short-option value in a stable argv. */
 int FAST_FUNC procps_pid_argv_option_matches(unsigned int pid,
-                                             unsigned long expected_start_time,
+                                             unsigned long long expected_start_time,
                                              const char *proc_name,
                                              const char *option,
                                              const char *expected_value,
@@ -272,7 +272,7 @@ int FAST_FUNC procps_pid_argv_option_matches(unsigned int pid,
 	char comm_before[COMM_LEN], comm_middle[COMM_LEN], comm_after[COMM_LEN];
 	char cmdline_before[PROCPS_NAME_PROCFS_CAPACITY + 1U];
 	char cmdline_after[PROCPS_NAME_PROCFS_CAPACITY + 1U];
-	unsigned long start_before, start_middle, start_after;
+	unsigned long long start_before, start_middle, start_after;
 	size_t cmdline_before_length, cmdline_after_length;
 	int status, matches_name;
 
@@ -409,7 +409,7 @@ int FAST_FUNC procps_status_matches_name(const procps_status_t *p,
  */
 struct procps_pid_candidate {
 	pid_t pid;
-	unsigned long start_time;
+	unsigned long long start_time;
 };
 
 /*

@@ -1032,7 +1032,7 @@ static int signal_mdevs(unsigned my_pid)
 {
 	struct mdev_pid_candidate {
 		unsigned int pid;
-		unsigned long start_time;
+		unsigned long long start_time;
 	};
 	procps_status_t *p = NULL;
 	struct mdev_pid_candidate *pending = NULL;

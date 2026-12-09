@@ -100,7 +100,7 @@ static int killall5_pid_is_omitted(pid_t pid, const pid_t *omit_pids,
 
 struct killall5_candidate {
     pid_t pid;
-    unsigned long start_time;
+    unsigned long long start_time;
 };
 
 /* Use recoverable allocation while killall5 has the process cohort stopped. */
@@ -112,7 +112,7 @@ killall5_pidlist_realloc(void *items, size_t bytes)
 
 struct killall_candidate {
     pid_t pid;
-    unsigned long start_time;
+    unsigned long long start_time;
 };
 
 /* Complete the name scan and pin each PID generation before killall signals. */

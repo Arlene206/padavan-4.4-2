@@ -104,7 +104,7 @@ static void test_stat_identity_parser(void)
 	char record[] = "123 (worker ) child) S 11 22 33 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 98765 0\n";
 	char comm[32];
 	unsigned int ppid = 0, sid = 0;
-	unsigned long start_time = 0;
+	unsigned long long start_time = 0;
 
 	assert(pgrep_stat_identity_parse(record, strlen(record), 123,
 					 comm, sizeof(comm), &ppid, &sid,
@@ -163,6 +163,11 @@ static void test_start_time_selection_uses_process_age(void)
 
 	/* Newest means the largest start_time, not the last enumerated PID. */
 	assert(pgrep_pid_start_time_preferred(110UL, 100UL, 1, 0) == 1);
+	/* The start-time counter must not wrap at 32-bit ULONG_MAX. */
+	assert(pgrep_pid_start_time_preferred(
+		4294967296ULL, 4294967295ULL, 1, 0) == 1);
+	assert(pgrep_pid_start_time_preferred(
+		4294967295ULL, 4294967296ULL, 1, 1) == 1);
 	assert(pgrep_pid_start_time_preferred(90UL, 100UL, 1, 0) == 0);
 
 	/* Equal clock ticks do not replace the first candidate. */

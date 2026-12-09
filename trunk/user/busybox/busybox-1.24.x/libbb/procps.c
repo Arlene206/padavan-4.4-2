@@ -20,7 +20,7 @@
 
 /* Read a fresh stat generation with bounded EINTR retries. */
 int FAST_FUNC procps_read_pid_start_time(unsigned int pid,
-				     unsigned long *start_time)
+				     unsigned long long *start_time)
 {
 	char path[32];
 	char record[4096];
@@ -74,9 +74,9 @@ int FAST_FUNC procps_read_pid_start_time(unsigned int pid,
 }
 
 int FAST_FUNC procps_pid_generation_is_current(unsigned int pid,
-					   unsigned long expected_start_time)
+					   unsigned long long expected_start_time)
 {
-	unsigned long current_start_time;
+	unsigned long long current_start_time;
 	int status = procps_read_pid_start_time(pid, &current_start_time);
 
 	if (status <= 0)
@@ -610,6 +610,9 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 				return procps_scan_fail(sp, EPROTO);
 			if (!procps_stat_comm_bounds(buf, (size_t)n, &comm1, &cp))
 				return procps_scan_fail(sp, EPROTO);
+			if (!procps_stat_pid_start_time(buf, (size_t)n, sp->pid,
+						&sp->start_time))
+				return procps_scan_fail(sp, EPROTO);
 #if ENABLE_FEATURE_FAST_TOP
 # if ENABLE_FEATURE_TOP_SMP_PROCESS
 			if (!procps_stat_tail_fields_valid(cp + 4,
@@ -634,7 +637,7 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 				"%*s %*s %*s "         /* cutime, cstime, priority */
 				"%ld "                 /* nice */
 				"%*s %*s "             /* timeout, it_real_value */
-				"%lu "                 /* start_time */
+				"%llu "                /* start_time */
 				"%lu "                 /* vsize */
 				"%lu "                 /* rss */
 # if ENABLE_FEATURE_TOP_SMP_PROCESS
@@ -686,7 +689,7 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 			cp = skip_fields(cp, 3); /* cutime, cstime, priority */
 			tasknice = fast_strtol_10(&cp);
 			cp = skip_fields(cp, 2); /* timeout, it_real_value */
-			sp->start_time = fast_strtoul_10(&cp);
+			cp = skip_fields(cp, 1); /* start_time already parsed as unsigned long long */
 			/* vsz is in bytes and we want kb */
 			sp->vsz = fast_strtoul_10(&cp) >> 10;
 			/* vsz is in bytes but rss is in *PAGES*! Can you believe that? */

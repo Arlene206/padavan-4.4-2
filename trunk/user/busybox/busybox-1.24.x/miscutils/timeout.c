@@ -45,7 +45,7 @@ int timeout_main(int argc UNUSED_PARAM, char **argv)
 	int status;
 	int identity_status;
 	int parent = 0;
-	unsigned long parent_start_time = 0;
+	unsigned long long parent_start_time = 0;
 	int timeout = 10;
 	pid_t pid;
 #if !BB_MMU
@@ -126,7 +126,7 @@ int timeout_main(int argc UNUSED_PARAM, char **argv)
 
 			memcpy(reexec_argv, argv, optind * sizeof(*reexec_argv));
 			reexec_argv[optind] = xasprintf("-p%u", (unsigned int)parent);
-			reexec_argv[optind + 1] = xasprintf("-P%lu", parent_start_time);
+			reexec_argv[optind + 1] = xasprintf("-P%llu", parent_start_time);
 			reexec_argv[optind + 2] = NULL;
 			/* NB: exits with nonzero on error: */
 			bb_daemonize_or_rexec(0, reexec_argv);

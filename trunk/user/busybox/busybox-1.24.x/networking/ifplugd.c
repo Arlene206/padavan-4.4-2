@@ -577,7 +577,7 @@ static NOINLINE pid_t read_pid(const char *filename)
 /* Return 1 only for this interface's current ifplugd PID-file target. */
 static int ifplugd_pidfile_process_matches(pid_t pid)
 {
-	unsigned long start_time;
+	unsigned long long start_time;
 	int status;
 
 	status = procps_read_pid_start_time((unsigned int)pid, &start_time);

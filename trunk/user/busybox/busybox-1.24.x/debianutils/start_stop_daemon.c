@@ -137,7 +137,7 @@ Misc options:
 struct pid_list {
 	struct pid_list *next;
 	pid_t pid;
-	unsigned long start_time;
+	unsigned long long start_time;
 };
 
 enum {
@@ -449,7 +449,7 @@ static int pid_matches_options(pid_t pid)
 static int check(pid_t pid)
 {
 	struct pid_list *p;
-	unsigned long start_time;
+	unsigned long long start_time;
 	int status, generation_status;
 
 	if (pid <= 0) {

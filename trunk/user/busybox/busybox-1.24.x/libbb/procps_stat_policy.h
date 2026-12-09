@@ -120,10 +120,11 @@ procps_stat_tail_fields_valid(const char *tail, size_t length,
 static inline int
 procps_stat_pid_start_time(const char *record, size_t length,
                            unsigned int expected_pid,
-                           unsigned long *start_time)
+                           unsigned long long *start_time)
 {
 	const char *open_paren, *close_paren, *cursor, *end, *digits;
-	unsigned long parsed_pid = 0, value = 0;
+	unsigned long parsed_pid = 0;
+	unsigned long long value = 0;
 	unsigned int field;
 
 	if (!record || !start_time || !expected_pid || length == 0 ||
@@ -179,8 +180,8 @@ procps_stat_pid_start_time(const char *record, size_t length,
 	digits = cursor;
 	while (cursor < end && *cursor >= '0' && *cursor <= '9') {
 		unsigned int digit = (unsigned int)(*cursor - '0');
-		if (value > ULONG_MAX / 10UL ||
-		    (value == ULONG_MAX / 10UL && digit > ULONG_MAX % 10UL))
+		if (value > ULLONG_MAX / 10ULL ||
+		    (value == ULLONG_MAX / 10ULL && digit > ULLONG_MAX % 10ULL))
 			return 0;
 		value = value * 10UL + digit;
 		++cursor;

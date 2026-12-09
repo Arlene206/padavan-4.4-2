@@ -97,7 +97,7 @@ static void write_wtmp(void)
 
 /* Return 1 when found, 0 when absent and -1 when procfs enumeration is incomplete. */
 static int find_first_pid_generation_by_name(const char *name, pid_t *pid,
-                                              unsigned long *start_time)
+                                              unsigned long long *start_time)
 {
 	procps_status_t *proc = NULL;
 	int found = 0;
@@ -163,7 +163,7 @@ int halt_main(int argc UNUSED_PARAM, char **argv)
 			/* talk to linuxrc */
 			/* bbox init/linuxrc assumed */
 			pid_t linuxrc_pid;
-			unsigned long linuxrc_start_time;
+			unsigned long long linuxrc_start_time;
 			int found = find_first_pid_generation_by_name(
 				"linuxrc", &linuxrc_pid, &linuxrc_start_time);
 

@@ -345,7 +345,7 @@ static void func_nice(char *buf, int size, const procps_status_t *ps)
 static void func_etime(char *buf, int size, const procps_status_t *ps)
 {
 	/* elapsed time [[dd-]hh:]mm:ss; here only mm:ss */
-	unsigned long mm;
+	unsigned long long mm;
 	unsigned ss;
 
 	mm = ps->start_time / get_kernel_HZ();
@@ -353,7 +353,7 @@ static void func_etime(char *buf, int size, const procps_status_t *ps)
 	mm = G.seconds_since_boot - mm;
 	ss = mm % 60;
 	mm /= 60;
-	snprintf(buf, size+1, "%3lu:%02u", mm, ss);
+	snprintf(buf, size+1, "%3llu:%02u", mm, ss);
 }
 
 static void func_time(char *buf, int size, const procps_status_t *ps)

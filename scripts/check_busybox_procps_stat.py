@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/procps.c"
 HEADER = ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/procps_stat_policy.h"
 TEST = ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_stat_policy.c"
+API = ROOT / "trunk/user/busybox/busybox-1.24.x/include/libbb.h"
 SMAPS_POLICY = ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/procps_smaps_policy.h"
 SMAPS_TEST = ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_smaps_policy.c"
 
@@ -19,6 +20,7 @@ def require(condition: bool, message: str) -> None:
 source = SOURCE.read_text()
 header = HEADER.read_text()
 test = TEST.read_text()
+api = API.read_text()
 smaps_policy = SMAPS_POLICY.read_text()
 smaps_test = SMAPS_TEST.read_text()
 
@@ -74,6 +76,23 @@ require(read_block.index("procps_stat_comm_bounds") <
         "command field must be bounded before it is copied or fields are parsed")
 require("/*if (!cp" not in read_block and "/*if (comm1)" not in read_block,
         "disabled NULL checks must not return to the procps parser")
+
+require(read_block.index("procps_stat_comm_bounds") <
+        read_block.index("procps_stat_pid_start_time(buf, (size_t)n, sp->pid,") <
+        read_block.index("*cp = '\\0';"),
+        "the scanner must validate the full 64-bit start_time before tokenizing the stat tail")
+require("unsigned long long value = 0;" in header and
+        "ULLONG_MAX / 10ULL" in header and
+        "unsigned long long *start_time" in header and
+        "unsigned long value" not in header and
+        "4294967297ULL" in test and
+        "start_time equal to ULLONG_MAX is accepted" in test and
+        "start_time values above ULLONG_MAX are rejected" in test and
+        "unsigned long long start_time;" in api,
+        "procfs start_time parsing, storage and public APIs must preserve the complete unsigned 64-bit kernel field")
+require('"%llu " in source and
+        "start_time already parsed as unsigned long long" in source,
+        "slow and FAST_TOP procps paths must not narrow field 22")
 
 fast_guard_start = source.index("#if ENABLE_FEATURE_FAST_TOP", read_start)
 fast_guard_end = source.index("\n#endif /* FEATURE_FAST_TOP */", fast_guard_start)

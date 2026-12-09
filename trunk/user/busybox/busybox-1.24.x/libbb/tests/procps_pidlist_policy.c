@@ -201,16 +201,16 @@ static void
 test_timeout_parent_start_time_parse(void)
 {
 	char max_text[32];
-	char overflow_text[sizeof(unsigned long) * 3U + 2U];
-	unsigned long start_time = 0;
+	char overflow_text[sizeof(unsigned long long) * 3U + 2U];
+	unsigned long long start_time = 0;
 
-	snprintf(max_text, sizeof(max_text), "%lu", (unsigned long)ULONG_MAX);
+	snprintf(max_text, sizeof(max_text), "%llu", (unsigned long long)ULLONG_MAX);
 	errno = EIO;
 	assert(timeout_parent_start_time_parse("0", &start_time) == 0);
 	assert(start_time == 0);
 	assert(errno == 0);
 	assert(timeout_parent_start_time_parse(max_text, &start_time) == 0);
-	assert(start_time == ULONG_MAX);
+	assert(start_time == ULLONG_MAX);
 
 	assert(timeout_parent_start_time_parse(NULL, &start_time) == -1);
 	assert(errno == EINVAL);
@@ -226,7 +226,7 @@ test_timeout_parent_start_time_parse(void)
 	assert(errno == EINVAL);
 	assert(timeout_parent_start_time_parse("12tail", &start_time) == -1);
 	assert(errno == EINVAL);
-	snprintf(overflow_text, sizeof(overflow_text), "%lu0", (unsigned long)ULONG_MAX);
+	snprintf(overflow_text, sizeof(overflow_text), "%llu0", (unsigned long long)ULLONG_MAX);
 	assert(timeout_parent_start_time_parse(overflow_text, &start_time) == -1);
 	assert(errno == ERANGE);
 	assert(timeout_parent_start_time_parse("1", NULL) == -1);

@@ -461,14 +461,19 @@ require('#include "procps_pidlist_policy.h"' in TIMEOUT and
 require("timeout_parent_start_time_parse(parent_start_arg," in timeout_main and
         "if (!parent && parent_start_arg)" in timeout_main and
         'xasprintf("-p%u"' in timeout_main and
-        'xasprintf("-P%lu"' in timeout_main and
+        'xasprintf("-P%llu"' in timeout_main and
         "reexec_argv[optind + 2] = NULL;" in timeout_main and
         "text[0] < '0' || text[0] > '9'" in TIMEOUT_POLICY and
-        "strtoul(text, &end, 10)" in TIMEOUT_POLICY,
+        "strtoull(text, &end, 10)" in TIMEOUT_POLICY and
+        'xasprintf("-P%llu"' in TIMEOUT,
         "timeout NOMMU re-exec must carry and strictly parse the original wrapper generation")
 require("test_timeout_parent_reuse_before_signal_is_skipped" in TEST and
         "test_timeout_parent_start_time_parse" in TEST and
-        "timeout_parent_start_time_parse(overflow_text, &start_time)" in TEST,
+        "timeout_parent_start_time_parse(overflow_text, &start_time)" in TEST and
+        "ULLONG_MAX" in TEST and
+        "4294967297ULL" in (BB / "libbb/tests/procps_stat_policy.c").read_text() and
+        "4294967296ULL" in PGREP_POLICY_TEST and
+        "4294967295ULL" in PGREP_POLICY_TEST,
         "timeout regression must cover late PID reuse and strict start_time argument parsing")
 
 
@@ -1155,7 +1160,7 @@ require(start_stop_stop.index("Complete the identity preflight") <
         start_stop_stop.count("check_candidate(p)") >= 2 and
         "cannot verify process" in start_stop_stop,
         "start-stop-daemon must preflight all process filters and revalidate each selected match immediately before signalling")
-require("unsigned long start_time;" in
+require("unsigned long long start_time;" in
         START_STOP_DAEMON.split("struct pid_list", 1)[1].split("};", 1)[0],
         "start-stop-daemon candidate records must retain PID generation")
 
@@ -1165,8 +1170,20 @@ require("procps_open_with_retry" in procps_reader and
         "procps_stat_pid_start_time" in procps_reader and
         "close_status" in procps_reader,
         "shared PID-generation reader must remain bounded, close-aware and PID-bound")
-require("procps_read_pid_start_time(unsigned int pid, unsigned long *start_time) FAST_FUNC" in API,
-        "shared PID-generation reader must have a public BusyBox declaration")
+require("procps_read_pid_start_time(unsigned int pid, unsigned long long *start_time) FAST_FUNC" in API and
+        "unsigned long long start_time;" in BOOTCHARTD and
+        "unsigned long long start_time;" in MDEV and
+        "unsigned long long start_time;" in IFPLUGD and
+        "unsigned long long start_time;" in KILL and
+        "unsigned long long start_time;" in PGREP and
+        "unsigned long long start_time;" in FIND_PID and
+        "unsigned long long start_time;" in START_STOP_DAEMON and
+        "unsigned long long *start_time" in HALT and
+        "unsigned long long linuxrc_start_time;" in HALT,
+        "shared PID-generation reader and all staged consumer snapshots must preserve the full 64-bit counter")
+ps_etime = body(PS, "static void func_etime(")
+require("unsigned long long mm;" in ps_etime and '"%3llu:%02u"' in ps_etime,
+        "ps elapsed-time rendering must keep the full 64-bit start_time value")
 
 procps_scan_body = body(PROCPS, "procps_status_t* FAST_FUNC procps_scan(")
 uid_scan = procps_scan_body[

@@ -69,7 +69,7 @@ enum {
 
 struct pgrep_pid_candidate {
 	pid_t pid;
-	unsigned long start_time;
+	unsigned long long start_time;
 };
 
 /* Keep pgrep/pkill allocation failures recoverable instead of using xrealloc. */
@@ -144,7 +144,7 @@ static int pgrep_read_procfs_file(pid_t pid, const char *name,
  * selected pgrep predicate to remain stable before authorizing kill(2).
  */
 static int pgrep_candidate_matches_current(pid_t pid,
-                                           unsigned long expected_start_time,
+                                           unsigned long long expected_start_time,
                                            const char *pattern,
                                            regex_t *regex,
                                            int ppid2match, int sid2match,
@@ -163,7 +163,7 @@ static int pgrep_candidate_matches_current(pid_t pid,
 	size_t cmdline_after_length = 0;
 	unsigned int ppid_before, sid_before, ppid_middle, sid_middle;
 	unsigned int ppid_after, sid_after;
-	unsigned long start_before, start_middle, start_after;
+	unsigned long long start_before, start_middle, start_after;
 	int stat_before_status, cmdline_before_status;
 	int stat_middle_status, cmdline_after_status, stat_after_status;
 	int identity_matches, filters_match, pattern_matches;
@@ -296,7 +296,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	int identity_error;
 	int selected_pid;
 	int selected_generation_valid;
-	unsigned long selected_start_time;
+	unsigned long long selected_start_time;
 	struct pgrep_pid_candidate *pending_pids;
 	struct pgrep_pid_candidate *grown_pending;
 	int sid2match, ppid2match;

@@ -75,17 +75,29 @@ test_pid_start_time_parser_binds_pid_and_generation(void)
 		"123 (daemon worker) S 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 12345 4096 1\n";
 	char nested[] =
 		"124 (worker (nested) name with ) marker) R 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 98765 4096 1\n";
+	char wide_start[] =
+		"123 (daemon worker) S 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 4294967297 4096 1\n";
 	char wrong_state[] =
 		"123 (daemon) ? 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 12345 4096 1\n";
 	char truncated[] = "123 (daemon) S 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 ";
 	char signed_start[] =
 		"123 (daemon) S 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 +12345 4096 1\n";
+	char max_value[256];
 	char overflow[256];
-	unsigned long start_time = 0;
+	unsigned long long start_time = 0;
 
 	CHECK(procps_stat_pid_start_time(normal, strlen(normal), 123, &start_time),
 	      "valid stat record yields its PID start_time");
-	CHECK(start_time == 12345UL, "stat field 22 is extracted exactly");
+	CHECK(start_time == 12345ULL, "stat field 22 is extracted exactly");
+	CHECK(procps_stat_pid_start_time(wide_start, strlen(wide_start), 123, &start_time) &&
+	      start_time == 4294967297ULL,
+	      "64-bit start_time values above 32-bit ULONG_MAX remain exact");
+	snprintf(max_value, sizeof(max_value),
+	         "123 (daemon) S 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 %llu 4096 1\n",
+	         ULLONG_MAX);
+	CHECK(procps_stat_pid_start_time(max_value, strlen(max_value), 123, &start_time) &&
+	      start_time == ULLONG_MAX,
+	      "start_time equal to ULLONG_MAX is accepted");
 	CHECK(!procps_stat_pid_start_time(normal, strlen(normal), 124, &start_time),
 	      "stat record PID must match the candidate PID");
 	CHECK(procps_stat_pid_start_time(nested, strlen(nested), 124, &start_time) &&
@@ -98,10 +110,10 @@ test_pid_start_time_parser_binds_pid_and_generation(void)
 	CHECK(!procps_stat_pid_start_time(signed_start, strlen(signed_start), 123, &start_time),
 	      "start_time field cannot have a sign");
 	snprintf(overflow, sizeof(overflow),
-	         "123 (daemon) S 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 %lu0 4096 1\n",
-	         ULONG_MAX);
+	         "123 (daemon) S 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 %llu0 4096 1\n",
+	         ULLONG_MAX);
 	CHECK(!procps_stat_pid_start_time(overflow, strlen(overflow), 123, &start_time),
-	      "overflowing start_time values are rejected");
+	      "start_time values above ULLONG_MAX are rejected");
 }
 
 static void

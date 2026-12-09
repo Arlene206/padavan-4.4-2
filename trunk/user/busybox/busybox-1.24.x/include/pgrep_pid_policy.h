@@ -99,7 +99,7 @@ pgrep_stat_identity_parse(char *record, size_t length,
                           unsigned int expected_pid,
                           char *comm, size_t comm_size,
                           unsigned int *ppid, unsigned int *sid,
-                          unsigned long *start_time)
+                          unsigned long long *start_time)
 {
 	char *comm_start, *comm_end;
 	const char *cursor, *end;
@@ -188,8 +188,8 @@ pgrep_pid_candidate_result(int stat_before_status, int cmdline_before_status,
  * order and PID values are not a reliable proxy for process start time.
  */
 static inline int
-pgrep_pid_start_time_preferred(unsigned long candidate_start_time,
-                               unsigned long selected_start_time,
+pgrep_pid_start_time_preferred(unsigned long long candidate_start_time,
+                               unsigned long long selected_start_time,
                                int selected_valid, int prefer_oldest)
 {
 	if ((selected_valid != 0 && selected_valid != 1) ||

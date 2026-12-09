@@ -1,3 +1,12 @@
+## 2026-12-08 — Preserve 64-bit Linux process generations on 32-bit builds
+
+- Linux 4.4 emits `/proc/PID/stat` field 22 using its unsigned 64-bit decimal writer. BusyBox stored and parsed it as `unsigned long`, which truncates on 32-bit MIPS after the counter exceeds `ULONG_MAX` (about 497 days at 100 Hz). This breaks PID-generation identity checks and can misorder `pgrep -o/-n` candidates on long-running routers.
+- Widened the canonical stat parser, `procps_status_t`, public PID-generation APIs, candidate snapshots, timeout NOMMU re-exec serialization, and BusyBox consumers to `unsigned long long`. The scanner validates field 22 with the bounded parser and avoids re-parsing it through the 32-bit FAST_TOP helper. `ps etime` now formats the full counter.
+- Added regressions for exact `4294967297` parsing (above 32-bit `ULONG_MAX`), full `ULLONG_MAX` parsing/overflow, 64-bit oldest/newest ordering and NOMMU timeout generation serialization. Static contracts enforce the 64-bit types and API use.
+- Parent main: `936bdbc12401f96d15fc4a628cac2a1f07279fa4`. The existing BusyBox procps workflow already includes the modified production/test/checker paths in both push and pull-request filters. Exact-head Actions are the validation gate; no local firmware build or hardware validation is claimed.
+
+---
+
 ## 2026-12-09 12:15 UTC+8 — Bound interrupted writes in wpa_supplicant PID-file publication
 
 - The shared daemon PID-file writer retried `write(2)` after `EINTR` without a limit. A sustained stream of caught-signal interruptions could hold the post-daemonization startup path indefinitely before the PID file was published.

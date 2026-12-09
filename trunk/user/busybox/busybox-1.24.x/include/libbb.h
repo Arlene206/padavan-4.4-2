@@ -1609,7 +1609,7 @@ typedef struct procps_status_t {
 	 * it is memset(0) for each process in procps_scan() */
 	unsigned long vsz, rss; /* we round it to kbytes */
 	unsigned long stime, utime;
-	unsigned long start_time;
+	unsigned long long start_time;
 	unsigned pid;
 	unsigned ppid;
 	unsigned pgid;
@@ -1671,13 +1671,13 @@ enum {
 void free_procps_scan(procps_status_t* sp) FAST_FUNC;
 procps_status_t* procps_scan(procps_status_t* sp, int flags) FAST_FUNC;
 /* Return 1 with start_time, 0 if PID vanished, -1 on read or parse error. */
-int procps_read_pid_start_time(unsigned int pid, unsigned long *start_time) FAST_FUNC;
+int procps_read_pid_start_time(unsigned int pid, unsigned long long *start_time) FAST_FUNC;
 /* Return 1 for the same generation, 0 if it vanished, -1 on error or EAGAIN if replaced. */
-int procps_pid_generation_is_current(unsigned int pid, unsigned long expected_start_time) FAST_FUNC;
+int procps_pid_generation_is_current(unsigned int pid, unsigned long long expected_start_time) FAST_FUNC;
 /* Return 1 when the current PID generation still matches this process name. */
-int procps_pid_name_matches(unsigned int pid, unsigned long expected_start_time, const char *proc_name) FAST_FUNC;
-int procps_pid_argv0_matches(unsigned int pid, unsigned long expected_start_time, const char *proc_name) FAST_FUNC;
-int procps_pid_argv_option_matches(unsigned int pid, unsigned long expected_start_time,
+int procps_pid_name_matches(unsigned int pid, unsigned long long expected_start_time, const char *proc_name) FAST_FUNC;
+int procps_pid_argv0_matches(unsigned int pid, unsigned long long expected_start_time, const char *proc_name) FAST_FUNC;
+int procps_pid_argv_option_matches(unsigned int pid, unsigned long long expected_start_time,
 				   const char *proc_name, const char *option,
 				   const char *expected_value, const char *default_value) FAST_FUNC;
 /* Format cmdline (up to col chars) into char buf[size] */

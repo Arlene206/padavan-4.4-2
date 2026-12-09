@@ -344,7 +344,7 @@ static void finalize(char *tempdir, const char *prog, int process_accounting)
 
 struct bootchartd_pid_candidate {
 	pid_t pid;
-	unsigned long start_time;
+	unsigned long long start_time;
 };
 
 /* Use recoverable allocation so OOM cannot turn a safe stop into a fatal exit. */
