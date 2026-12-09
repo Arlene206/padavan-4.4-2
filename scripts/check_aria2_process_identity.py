@@ -86,6 +86,7 @@ assert 'fd/7' in test
 assert "Aria2 excludes same-binary instances on another config directory: PASS" in test
 assert "Aria2 unreadable config fd fails closed: PASS" in test
 assert "aria_process_cmdline_matches()" in source
+assert 'aria_cmdline_root="${ARIA_PROC_ROOT:-/proc}"' in source
 assert '"--conf-path=/proc/self/fd/3"' in source
 assert '"--save-session=/proc/self/fd/7/incomplete.lst"' in source
 assert "Aria2 excludes same-binary/config instances with different launch arguments: PASS" in test

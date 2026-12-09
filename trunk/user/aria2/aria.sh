@@ -106,7 +106,7 @@ aria_process_config_dir_identity()
 aria_process_cmdline_matches()
 {
 	aria_cmdline_pid="$1"
-	aria_cmdline_root="\${ARIA_PROC_ROOT:-/proc}"
+	aria_cmdline_root="${ARIA_PROC_ROOT:-/proc}"
 	aria_cmdline_dir="$aria_cmdline_root/$aria_cmdline_pid"
 	aria_cmdline_path="$aria_cmdline_dir/cmdline"
 	[ -r "$aria_cmdline_path" ] || {
