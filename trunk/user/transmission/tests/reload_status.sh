@@ -59,9 +59,14 @@ grep -Fq 'Reload Transmission config:.[  OK  ]' "$TMP_DIR/success.out" || fail "
 [ "$(cat "$EVENTS")" = "$(printf '%s\n' '-HUP 123' '-HUP 456')" ] || fail "successful reload did not signal exact snapshot"
 reset_state
 make_proc 123 transmission-daemon "$TEST_BIN" 4001
-transmission_signal_identity HUP 123 3999 || fail "stale identity should be safely skipped"
+if transmission_signal_identity HUP 123 3999; then
+  fail "a live replacement PID generation was accepted for reload"
+else
+  stale_identity_status=$?
+fi
+[ "$stale_identity_status" -eq 2 ] || fail "live PID generation mismatch should be UNKNOWN (status=$stale_identity_status)"
 [ ! -s "$EVENTS" ] || fail "reload signalled a PID whose start time changed"
-echo "Transmission reload is fenced against PID reuse: PASS"
+echo "Transmission reload fails closed on live PID generation reuse: PASS"
 reset_state
 mkdir -p "$TEST_PROC_ROOT/501"
 printf 'malformed process stat\n' > "$TEST_PROC_ROOT/501/stat"

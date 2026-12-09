@@ -8,6 +8,9 @@ source = (root / "trunk/user/transmission/transmission.sh").read_text(encoding="
 test = (root / "trunk/user/transmission/tests/stop_pid_snapshot.sh").read_text(
     encoding="utf-8"
 )
+reload_test = (root / "trunk/user/transmission/tests/reload_status.sh").read_text(
+    encoding="utf-8"
+)
 workflow = (root / ".github/workflows/transmission-process-identity.yml").read_text(
     encoding="utf-8"
 )
@@ -43,6 +46,11 @@ assert "exec-time PID generation change did not fail closed" in test
 assert "PID generation change should be UNKNOWN" in test
 assert "stale generation did not fail closed at the signal boundary" in test
 assert "replacement Transmission process received a signal" in test
+assert 'transmission_signal_identity HUP 123 3999' in reload_test
+assert "live replacement PID generation was accepted for reload" in reload_test
+assert "live PID generation mismatch should be UNKNOWN" in reload_test
+assert '[ "$stale_identity_status" -eq 2 ]' in reload_test
+assert 'reload signalled a PID whose start time changed' in reload_test
 state_start = source.index("transmission_process_state_once()")
 state_end = source.index("\n}\n\ntransmission_process_state()", state_start)
 process_scan = source[state_start:state_end]
@@ -91,6 +99,7 @@ for path in (
     "scripts/check_transmission_process_identity.py",
     "trunk/user/transmission/transmission.sh",
     "trunk/user/transmission/tests/stop_pid_snapshot.sh",
+    "trunk/user/transmission/tests/reload_status.sh",
 ):
     assert workflow.count(f'"{path}"') == 2, f"missing push/PR path filter: {path}"
 
