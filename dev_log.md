@@ -1,3 +1,12 @@
+## 2026-12-10 — Normalize compact VPN callback route-lease test tokens
+
+- Exact WAN route run `48352276001` on `6f42e58f0553e3c9865bd3e3fe25de6802046334` passed the PPPoE-MWAN partial-start source contract and the complete preceding WAN route/sanitizer checks, then reached an additional stale assertion in the embedded VPN route-lease test. The workflow removes all whitespace from `ipup_vpnc_main` / `ipdown_vpnc_main` before comparing ordered tokens, but the new `_ex` token still contained a space after the comma; it therefore could not match the compact source.
+- Updated both callback token expectations to the whitespace-free `vpn_client_route_lease_publish_record_ex(&route_lease,&route_lease_published)` form. The function/API assertion already checks the real `_ex` implementation and `published` outcome propagation. No production code changed.
+- Exact-head rerun pending. Earlier run failure was a test string-normalization defect, not production compilation or PPPoE lifecycle failure.
+- Resulting test commit: `THIS COMMIT`. L2 for PPPoE is pending; L3 for production SHA `6a1227685be0675e34fcb5ab9bd3839c82b8d314` has not yet been obtained; L4 remains not tested.
+
+---
+
 ## 2026-12-10 — Repair stale VPN route-lease names in WAN workflow contract
 
 - Exact WAN route-status run `48351289657` on checker commit `ef0c939dc487c5b92ea8bfa7def6d01ab17a043b` passed the PPPoE-MWAN WAN-up/WAN-down source contract and all preceding sanitizer/lifecycle steps, then failed in the workflow's embedded VPN client source contract. It searched for removed pre-publication-outcome names `vpn_client_route_lease_publish_record()` and `vpn_client_route_lease_file_publish()`; production has `vpn_client_route_lease_publish_record_ex(..., &published)` and `vpn_client_route_lease_file_publish_ex(..., published)`. Both PPP callbacks use the `_ex` path to preserve visible-publication outcome on parent-directory sync errors.
