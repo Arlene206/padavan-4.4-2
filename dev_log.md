@@ -1,3 +1,10 @@
+## 2026-12-09 — Restore the lease replay function declaration
+
+- Exact-SHA XY-C1 run `48307879783` on `338ab33e1681516205d86d273a2697c1a7ce34c6` failed during the firmware compile. The staged-replay implementation had inherited a leading `/*` before `int reload_from_lease_file()`; the new inner explanatory comment closed that outer comment, leaving the tail of the function parsed at file scope. Removed the stale comment opener so the replay implementation is an actual function again, and strengthened the source checker to reject a commented-out declaration. On the same SHA, NVRAM transaction-boundary audit `48307879882` and MiniUPnP atomic config-stability regression `48307879910` passed.
+- Parent main: `338ab33e1681516205d86d273a2697c1a7ce34c6`. Exact-SHA firmware/build and replay regression rerun pending.
+
+---
+
 ## 2026-12-09 — Sync the current staged lease inode before publish
 
 - A further review found replay-time remove/replace can atomically rename a new inode over the staging pathname while the retained descriptor still points to the old, now-unlinked inode. The publisher previously fsynced that stale descriptor. It now closes the retained descriptor, opens the current `staging_path`, fsyncs and closes that inode, then renames it over the persistent file. Added a regression simulating pathname replacement while the original descriptor remains open.

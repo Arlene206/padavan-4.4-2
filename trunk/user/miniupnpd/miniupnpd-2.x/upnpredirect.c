@@ -307,7 +307,7 @@ lease_file_replace(unsigned short eport, const char *iaddr,
 	                                (size_t)record_length);
 }
 
-/* int
+int
 reload_from_lease_file()
 {
 	FILE * fd;

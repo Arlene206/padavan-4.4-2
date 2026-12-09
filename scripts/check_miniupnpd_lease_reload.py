@@ -23,6 +23,8 @@ def function_body(source, signature):
     raise AssertionError("unterminated function: " + signature)
 
 
+assert "/* int\nreload_from_lease_file()" not in SOURCE
+assert "\nint\nreload_from_lease_file()" in SOURCE
 replay = function_body(SOURCE, "reload_from_lease_file()")
 add = function_body(SOURCE, "lease_file_add(unsigned short eport,")
 read_at = replay.index("miniupnpd_text_read_bounded_line(")
