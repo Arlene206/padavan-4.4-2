@@ -1,3 +1,10 @@
+## 2026-12-09 — Align Tomato parser contract with bounded reader
+
+- The exact-SHA MiniUPnP text-policy run compiled and passed the GNU89 ASan/UBSan executable, then failed because the source checker still expected the previous `fgets()` loop and `%7s` `sscanf()` format. Updated clock-preflight ordering to require the bounded physical-line reader and removed both stale Tomato-load scanf assertions; a separate scanf assertion for the unrelated Tomato delete action remains intact.
+- Parent main: `5cb5813502e0aa26f13db1ff33607e95279fb1e3`. Failed run `48304886183`, job `148306539155`; corrected exact-SHA source-policy rerun pending.
+
+---
+
 ## 2026-12-09 — Parse Tomato lease records without scanf overflow or line fragments
 
 - `tomato_load()` still used `%hu` and `%u` `sscanf` conversions on a persistent file. C scanf numeric conversion has undefined behavior when the converted result cannot be represented by the destination object; a malformed oversized port/timestamp could therefore trigger undefined behavior before the existing five-field count check. Its `fgets()` loop also treated an overlong physical record as multiple fragments.

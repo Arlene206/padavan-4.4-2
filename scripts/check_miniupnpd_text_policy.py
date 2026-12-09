@@ -58,8 +58,17 @@ assert "result == UPNP_REDIRECTION_INFO_CLOCK_ERROR" in tomato_save
 assert "if (save_ok && rename(tmp, fname) < 0)" in tomato_save
 assert "time(NULL) + leaseduration" not in tomato_save
 assert "miniupnpd_lease_time_to_uint(time(NULL), &current_time)" in tomato_load
-assert tomato_load.index("miniupnpd_lease_time_to_uint(time(NULL), &current_time)") < tomato_load.index("while (fgets(")
+tomato_line_loop = "while ((line_status = miniupnpd_text_read_bounded_line("
+assert tomato_line_loop in tomato_load
+assert tomato_load.index("miniupnpd_lease_time_to_uint(time(NULL), &current_time)") < tomato_load.index(tomato_line_loop)
 assert "skipping saved UPnP mappings" in tomato_load
+assert "miniupnpd_tomato_lease_record_parse" in POLICY
+assert "miniupnpd_text_read_bounded_line(" in tomato_load
+assert "miniupnpd_tomato_lease_record_parse(" in tomato_load
+assert "sscanf(" not in tomato_load
+assert "MINIUPNPD_TEXT_LINE_INVALID" in tomato_load
+assert "MINIUPNPD_TEXT_LINE_ERROR" in tomato_load
+assert "test_tomato_lease_record_parser_rejects_malformed_fields" in TEST
 assert "miniupnpd_tomato_lease_record_parse" in POLICY
 assert "miniupnpd_text_read_bounded_line(" in tomato_load
 assert "miniupnpd_tomato_lease_record_parse(" in tomato_load
@@ -68,7 +77,6 @@ assert "MINIUPNPD_TEXT_LINE_INVALID" in tomato_load
 assert "MINIUPNPD_TEXT_LINE_ERROR" in tomato_load
 assert "test_tomato_lease_record_parser_rejects_malformed_fields" in test
 
-assert "sscanf(s, \"%7s %hu %31s %hu [%*[^]]] %u\"" in tomato_load
 assert "return UPNP_REDIRECTION_INFO_CLOCK_ERROR;" in function_body(REDIRECT, "upnp_get_redirection_infos_by_index(int index")
 
 assert "miniupnpd_lease_time_policy.h" in PINHOLE
@@ -250,7 +258,6 @@ assert "char proto[MINIUPNPD_REDIRECT_PROTOCOL_NAME_CAPACITY];" in tomato_load
 assert "char proto[MINIUPNPD_REDIRECT_PROTOCOL_NAME_CAPACITY];" in tomato_delete
 assert "proto, sizeof(proto), &iport" in tomato_save
 assert "proto, sizeof(proto), &iport" in tomato_delete
-assert 'sscanf(s, "%7s %hu %31s %hu [%*[^]]] %u",' in tomato_load
 assert 'sscanf(s, "%7s %hu", proto, &eport)' in tomato_delete
 assert "protocol, sizeof(protocol), &iport" in generic_entry
 assert "UPNP_REDIRECTION_INFO_BUFFER_ERROR" in tomato_save
