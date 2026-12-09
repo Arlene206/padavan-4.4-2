@@ -1115,7 +1115,7 @@ done
   else
     adg_test_argv_race_status=$?
   fi
-  [ "$adg_test_argv_race_status" -eq 1 ] || exit 1
+  [ "$adg_test_argv_race_status" -eq 3 ] || exit 1
   [ "$(cat "$TEST_ADG_EXEC_STAT_COUNT")" -eq 2 ] || exit 1
   rm -rf "$ADG_PROC_ROOT/24700"
 ) || fail "same-executable execve argv change after initial read was accepted"
@@ -1146,7 +1146,7 @@ echo "AdGuardHome procfs cmdline read error remains UNKNOWN: PASS"
   else
     adg_test_trailing_argv_status=$?
   fi
-  [ "$adg_test_trailing_argv_status" -eq 1 ] || exit 1
+  [ "$adg_test_trailing_argv_status" -eq 3 ] || exit 1
   rm -rf "$ADG_PROC_ROOT/24702"
 ) || fail "empty trailing argv was dropped during command-line validation"
 echo "AdGuardHome trailing empty argv is rejected: PASS"
@@ -1162,7 +1162,7 @@ echo "AdGuardHome trailing empty argv is rejected: PASS"
   else
     adg_test_embedded_newline_status=$?
   fi
-  [ "$adg_test_embedded_newline_status" -eq 1 ] || exit 1
+  [ "$adg_test_embedded_newline_status" -eq 3 ] || exit 1
   rm -rf "$ADG_PROC_ROOT/24703"
 ) || fail "embedded newline in one argv value was treated as an argument separator"
 echo "AdGuardHome argv boundaries survive embedded newlines: PASS"
