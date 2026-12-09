@@ -1102,12 +1102,29 @@ assert "operation_status = wan6_sit_route4_cleanup(unit);" in wan6_down
 assert wan6_down.index("operation_status = stop_sit_tunnel();") < wan6_down.index("operation_status = wan6_sit_route4_cleanup(unit);")
 assert "wan6_sit_route4_cleanup(unit)" in sit_start
 assert "wan6_sit_route4_publish(" in sit_start
+sit_start_compact = "".join(sit_start.split())
+assert (
+    "wan6_sit_route4_gateway_normalize(wan_gate4,wan_gate4_normalized,"
+    "sizeof(wan_gate4_normalized),&wan_gate4_has_gateway)"
+) in sit_start_compact
+assert "route_gateway=wan_gate4_has_gateway?wan_gate4_normalized:NULL;" in sit_start_compact
+gateway_normalize = sit_start_compact.index(
+    "wan6_sit_route4_gateway_normalize(wan_gate4,wan_gate4_normalized,"
+)
+endpoint_route_add = sit_start_compact.index("route_add(wan_ifname,0,sit_ep,")
+assert gateway_normalize < endpoint_route_add, (
+    "SIT route gateway must be normalized before the legacy inet_aton-backed route helper"
+)
+assert sit_start_compact.count(
+    "wan6_sit_route4_publish(unit,wan_ifname,sit_ep,route_gateway)"
+) == 2, "both persisted SIT route identities must use the normalized gateway"
+assert "test_sit_route4_gateway_normalization_is_strict_and_preserves_optional_default" in NET_WAN6_IDENTITY_POLICY_TEST
 assert "wan6_sit_route4_gateway_argument" in NET_WAN6_IDENTITY_POLICY_SOURCE
 assert "wan6_sit_route4_gateway_argument(gateway)" in NET_WAN6_SOURCE
-assert "wan6_sit_route4_gateway_argument(wan_gate4)" in NET_WAN6_SOURCE
+assert "wan6_sit_route4_gateway_argument(route_gateway)" in NET_WAN6_SOURCE
 sit_failed = sit_start[sit_start.index("failed:"):]
 sit_rollback = sit_failed.index("cleanup_status = route_del(")
-assert "(char *)wan6_sit_route4_gateway_argument(wan_gate4)" in sit_failed[sit_rollback:]
+assert "(char *)wan6_sit_route4_gateway_argument(route_gateway)" in sit_failed[sit_rollback:]
 assert "wan6_sit_route4_cleanup_record" in NET_WAN6_IDENTITY_POLICY_SOURCE
 for test_name in (
     "test_sit_route4_empty_gateway_maps_to_null_kernel_argument",
