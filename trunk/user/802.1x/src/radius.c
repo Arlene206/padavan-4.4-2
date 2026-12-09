@@ -12,6 +12,7 @@
 
 #include "common.h"
 #include "radius.h"
+#include "radius_ms_attr_policy.h"
 #include "md5.h"
 #include "rtdot1x.h"
 
@@ -488,11 +489,10 @@ static u8 *Radius_msg_get_ms_attr(struct radius_msg *msg, u8 ms_type, size_t *al
 		while (left >= sizeof(*ms))
 		{
 			ms = (struct radius_attr_vendor_microsoft *) pos;
-			if (ms->vendor_length > left)
-			{
-				left = 0;
-				continue;
-			}
+			if (!radius_ms_vendor_subattr_length_valid(
+				    (size_t)left, (size_t)ms->vendor_length,
+				    sizeof(*ms)))
+				break;
 			if (ms->vendor_type != ms_type)
 			{
 				pos += ms->vendor_length;

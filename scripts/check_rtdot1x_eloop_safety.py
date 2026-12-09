@@ -9,6 +9,8 @@ RTO = (ROOT / "rtdot1x.c").read_text()
 TEST = (ROOT / "tests/eloop_signal_safety.c").read_text()
 RADIUS_CLIENT = (ROOT / "radius_client.c").read_text()
 RADIUS = (ROOT / "radius.c").read_text()
+RADIUS_MS_POLICY = (ROOT / "radius_ms_attr_policy.h").read_text()
+RADIUS_MS_TEST = (ROOT / "tests/radius_ms_attr_bounds.c").read_text()
 RADIUS_POLICY = (ROOT / "radius_client_packet_debug_policy.h").read_text()
 RADIUS_TEST = (ROOT / "tests/radius_client_debug_bounds.c").read_text()
 RADIUS_RETRY_POLICY = (ROOT / "radius_client_retry_timer_policy.h").read_text()
@@ -33,6 +35,18 @@ def body(source, marker):
                 return source[brace + 1:pos]
     raise AssertionError(f"unterminated body: {marker}")
 
+
+MS_ATTR = body(RADIUS, "static u8 *Radius_msg_get_ms_attr(")
+assert '#include "radius_ms_attr_policy.h"' in RADIUS
+assert "radius_ms_vendor_subattr_length_valid(" in MS_ATTR
+assert MS_ATTR.index("radius_ms_vendor_subattr_length_valid(") < MS_ATTR.index("ms->vendor_type != ms_type")
+for marker in (
+    "vendor_length >= header_length",
+    "vendor_length <= remaining",
+    "header_length > 0",
+):
+    assert marker in RADIUS_MS_POLICY
+assert "802.1x Microsoft RADIUS vendor subattribute length bounds: PASS" in RADIUS_MS_TEST
 
 MPPE_KEYS = body(RADIUS, "Radius_msg_get_ms_keys(struct radius_msg *msg")
 assert "decrypt_ms_key(key, keylen, sent_msg, secret, secret_len, &keys->send_len)" in MPPE_KEYS
@@ -176,6 +190,8 @@ for watched in (
     ".github/workflows/rtdot1x-eloop-safety.yml",
     "trunk/user/802.1x/src/eloop.c",
     "trunk/user/802.1x/src/radius.c",
+    "trunk/user/802.1x/src/radius_ms_attr_policy.h",
+    "trunk/user/802.1x/src/tests/radius_ms_attr_bounds.c",
     "trunk/user/802.1x/src/eloop_timeout_policy.h",
     "trunk/user/802.1x/src/rtdot1x.c",
     "trunk/user/802.1x/src/tests/eloop_signal_safety.c",
