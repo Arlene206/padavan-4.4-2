@@ -66,7 +66,7 @@ def main() -> None:
     require("result < 0 && errno == EINTR" in wait_body and
             "continue;" in wait_body and
             "result == child_pid" in wait_body and
-            "errno = ECHILD" in wait_body,
+            "result == 0 ? ECHILD : EIO" in wait_body,
             "os_exec wait policy must retry EINTR and validate the exact child PID")
     for required in (
         "test_os_exec_wait_retries_eintr_until_exact_child_is_reaped",

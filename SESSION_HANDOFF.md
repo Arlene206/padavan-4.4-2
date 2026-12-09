@@ -10,7 +10,11 @@ Updated: 2026-12-09 (America/New_York)
 - Closed legacy PR #1 (AliDDNS CA bootstrap/HMAC) was audited file by file; current main already contains its meaningful source, tests and workflow, with subsequent hardening. No port or merge is required.
 - Startup recovery (protocol, handoff, live main, roadmap, log index, recent log entries, branch inventory and legacy PR inventory) was performed once this session. Do not repeat broad audits without material repository changes.
 
-## Active source changes
+## Active task
+
+The current engineering work is the wpa_supplicant child-wait correction below; previously completed 802.1x and bootchartd fixes remain part of the active maintenance baseline.
+
+## Completed source changes
 
 ### 802.1x / RADIUS
 

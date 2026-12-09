@@ -1,3 +1,11 @@
+## 2026-12-09 — Repair wpa_supplicant wait checker and handoff heading
+
+- The exact-head wpa_supplicant test executable passed, including all new injected EINTR and real-child tests. Its source checker failed because it looked for the literal text `errno = ECHILD`, while the shared policy correctly assigns `errno = result == 0 ? ECHILD : EIO`; corrected the assertion to match the actual fallback expression.
+- The exact-head AI handoff validator failed because the replacement handoff used `## Active source changes` instead of its required `## Active task` heading. Restored the required heading and retained the completed-source subsections.
+- No product source changed in this repair. Both exact-head Actions must pass on this documentation/checker commit before the wpa slice is closed.
+
+---
+
 ## 2026-12-09 — Retry interrupted wpa_supplicant external-command waits
 
 - The POSIX and internal OS backends implemented `os_exec(..., wait_completion=1)` with one unchecked `waitpid(pid, &pid_status, 0)`. A caught signal can make `waitpid()` return `EINTR`; `os_exec()` then returned success although the requested command was still running and had not been reaped.
