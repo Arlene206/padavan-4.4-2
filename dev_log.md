@@ -1,3 +1,10 @@
+## 2026-12-09 — Bound MBIM device enumeration and preserve scan errors
+
+- `findMBIMConfig()` reused one integer for both the outer `devs[]` cursor and the inner interface loop. After inspecting a configuration, the next device lookup could jump by the interface count and read beyond the device list. Replaced the sentinel walk with a `libusb_get_device_list()` count-bounded loop and independent `device_index` / `interface_index` counters.
+- Device-list acquisition, matching-device descriptor reads, configuration descriptor reads and invalid interface/alternate-setting arrays now propagate a distinct scan-error result (`-2`); the MBIM CLI exits nonzero so the Tcl caller can distinguish incomplete detection from a normal no-MBIM result. Added C policy and source-contract regressions. Exact-head Actions pending.
+
+---
+
 ## 2026-12-09 — Do not continue USB mode switching after driver-enumeration failure
 
 - Follow-up call-site review showed `detachDrivers()` is ignored by almost every switching path; returning the legacy `2` platform-not-supported code on an active-configuration query failure would let those paths continue sending mode-switch messages without knowing the driver/interface set.

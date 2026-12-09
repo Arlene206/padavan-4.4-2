@@ -245,6 +245,25 @@ if "usb_modeswitch_altsetting_array_is_valid(int altsetting_count," not in polic
 mbim_start = source.index("int findMBIMConfig(int vendor, int product, int mode)")
 mbim_end = source.index("void resetUSB", mbim_start)
 mbim = source[mbim_start:mbim_end]
+
+if "ssize_t device_count;" not in mbim or \
+   "device_count = libusb_get_device_list(ctx, &devs);" not in mbim or \
+   "device_count < 0 || devs == NULL" not in mbim:
+    fail("MBIM scan must validate the device-list result and pointer before enumeration")
+if "for (device_index = 0; device_index < (size_t)device_count; device_index++)" not in mbim or \
+   "for (interface_index = 0;" not in mbim:
+    fail("MBIM device and interface loops must use independent bounded indices")
+if "devs[device_index]" not in mbim or "config->interface[interface_index]" not in mbim:
+    fail("MBIM nested enumeration is not using the independent loop indices")
+if "int i = 0, j;" in mbim or "for (i = 0; i < config->bNumInterfaces; i++)" in mbim:
+    fail("MBIM interface iteration must not overwrite the outer device-list index")
+if "return USB_MODESWITCH_MBIM_SCAN_ERROR;" not in mbim or \
+   "exit(usb_modeswitch_mbim_scan_failed(mbim_config) ?" not in source:
+    fail("MBIM device/descriptor query failures must remain distinct from a normal no-match result")
+if "USB_MODESWITCH_MBIM_SCAN_ERROR" not in policy or \
+   "test_mbim_scan_error_result_policy" not in test:
+    fail("MBIM scan error status policy regression is missing")
+
 for required in (
     "libusb_get_device_descriptor(dev, &descriptor) < 0",
     "config_status = libusb_get_config_descriptor(dev, j, &config)",
@@ -328,6 +347,7 @@ for marker in (
     "USB modeswitch message-buffer partial allocation cleanup policy: PASS",
     "USB modeswitch first-interface descriptor bounds policy: PASS",
     "USB modeswitch active configuration descriptor bounds policy: PASS",
+    "USB modeswitch MBIM scan error result policy: PASS",
     "USB modeswitch dispatcher Tcl argv serialization policy: PASS",
 ):
     if marker not in test:

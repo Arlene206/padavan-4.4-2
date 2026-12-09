@@ -237,6 +237,19 @@ test_first_interface_altsetting_validation(void)
 
 
 static int
+test_mbim_scan_error_result_policy(void)
+{
+    if (!usb_modeswitch_mbim_scan_failed(USB_MODESWITCH_MBIM_SCAN_ERROR) ||
+        usb_modeswitch_mbim_scan_failed(-1) ||
+        usb_modeswitch_mbim_scan_failed(0) ||
+        usb_modeswitch_mbim_scan_failed(2))
+        return fail("MBIM scan error result was confused with a normal no-match result");
+
+    return 0;
+}
+
+
+static int
 test_dispatcher_tcl_argument_serialization(void)
 {
     static const char payload[] = "}; puts INJECTED; set argv {";
@@ -505,6 +518,9 @@ main(void)
 
     if (test_dispatcher_tcl_argument_serialization() != 0)
         return 1;
+    if (test_mbim_scan_error_result_policy() != 0)
+        return 1;
+    puts("USB modeswitch MBIM scan error result policy: PASS");
     puts("USB modeswitch dispatcher Tcl argv serialization policy: PASS");
     puts("USB modeswitch message and embedded/file-config bounds regression: PASS");
     puts("USB modeswitch 16-bit USB ID and product-list formatting policy: PASS");

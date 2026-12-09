@@ -5,6 +5,14 @@
 #include <stdio.h>
 #include <string.h>
 
+#define USB_MODESWITCH_MBIM_SCAN_ERROR (-2)
+
+static int
+usb_modeswitch_mbim_scan_failed(int result)
+{
+    return result == USB_MODESWITCH_MBIM_SCAN_ERROR;
+}
+
 /*
  * Copy command-line protocol messages without allowing a full-capacity
  * argument to leave the fixed-size destination unterminated.
