@@ -1,3 +1,35 @@
+# Current Session Handoff — 2026-12-08
+
+## Branch state at handoff
+- Main parent before this handoff-only commit: `43e5de3bc0f066e2e4fefdfe37092dc94b11bd27`.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (keep frozen; do not fast-forward it).
+- The prior repository startup/handoff protocol was already read and restored earlier in this session. Do not repeat broad startup audits unless a concrete branch/ref discrepancy appears.
+
+## Completed code slice
+- `4df72ddee8ac17c05fc5277a6b1e2cc0ccd85efc` — `fix(xupnpd): revalidate PID generation before stale restart`.
+- XUPnPD restart now centralizes stale restart decisions. The delayed helper re-reads the PID file and process generation before unlinking, confirms the PID file still names the expected PID, rechecks generation before cleanup, and verifies the PID file remains absent plus the expected generation remains gone before `system(cmd)`.
+- The two paths that previously called `system(cmd)` directly after an earlier ENOENT/generation check now use the same guarded helper. The Lua restart function itself no longer directly executes the restart command.
+- Added a fail-closed pure decision policy and regressions covering stale expected PID, confirmed missing PID file, live generation, reused PID generation, unknown generation, different PID, malformed/unconfirmed absence, and invalid expected PID.
+- Added `.github/workflows/xupnpd-restart-pidfile-stability.yml` to compile/run the policy tests with ASan/UBSan and execute `scripts/check_xupnpd_restart_pidfile.py`.
+
+## CI
+- Dedicated XUPnPD workflow run: [`48222529538`](https://github.com/Arlene206/padavan-4.4-2/actions/runs/48222529538), head `4df72ddee8ac17c05fc5277a6b1e2cc0ccd85efc`, state: `success`.
+- Do not treat older failures on earlier SHAs as current failures; always inspect runs attached to the exact commit under test.
+- The process-lifecycle inventory workflow is a lexical candidate inventory, not proof that every reported occurrence is defective.
+
+## Recent service process-identity work already on main
+- Transmission and Aria2 process identity are fenced by their inherited config-directory descriptors (Transmission fd 5; Aria2 fd 7), including same-binary/different-config negative cases and unreadable-descriptor fail-closed cases.
+- The storage app startup fixture models these inherited descriptor targets so delayed daemon identity checks do not reject valid test processes.
+- Aggregate process-lifecycle workflow path filters include the Aria2 source/checker/regression files.
+
+## Next task for the next developer
+1. Read this handoff and inspect the live `main` ref; do not re-audit completed work.
+2. Check the latest Actions for the live main SHA. Investigate only failures belonging to that SHA; keep unrelated independent work moving while jobs are pending.
+3. Continue targeted review of remaining process lifecycle candidates, prioritizing production daemons that still identify targets by PID/name or numeric pidfiles without a generation fence. Add a narrow regression before changing behavior.
+4. Keep commits atomic: complete Git tree + one commit, then non-force `update_ref` with `expected_sha`; never overwrite a moved main.
+
+---
+
 # 2026-12-08 接力更新（优先于下方旧记录）
 
 ## 当前仓库状态
