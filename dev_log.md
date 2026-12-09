@@ -1,3 +1,11 @@
+## 2026-12-09 — Remove pointer-before-buffer arithmetic from MiniUPnP config parsing
+
+- `readoptionsfile()` decremented the newline pointer before checking the lower bound. Empty lines and all-whitespace lines could form a pointer one byte before the buffer; the `equals - 1` trim also formed a before-buffer pointer for malformed lines beginning with `=`. In addition, passing a negative signed `char` to `isspace()` is undefined unless it is converted to `unsigned char`.
+- Added bounded left/right whitespace helpers and replaced all raw ctype calls in the parser with unsigned-char-safe policy use. GNU89 ASan/UBSan regression covers empty and whitespace-only lines, an empty key, ordinary key/value trimming and high-bit input bytes. The dedicated workflow and source contract are pending exact-SHA execution.
+- Parent main: `0a8df7ff22874dde2827b31c95d04e02d95a3ede`.
+
+---
+
 ## 2026-12-09 — Close stale 802.1x RADIUS sockets during configuration reload
 
 - The reload path discarded the old RADIUS client sockets by setting their descriptor fields to `-1` without unregistering the event-loop readers or closing the file descriptors. This could leave stale descriptors monitored indefinitely and leak sockets on every reload. Added `eloop_unregister_read_sock()` to remove all registrations for a descriptor; RADIUS cleanup now cancels retry timers, flushes pending requests, unregisters and closes sockets, and uses the same cleanup path after initialization failures.

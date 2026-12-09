@@ -12,6 +12,7 @@
 #include <ctype.h>
 #include <syslog.h>
 #include "config.h"
+#include "miniupnpd_config_line_policy.h"
 #include "options.h"
 #include "upnppermissions.h"
 #ifdef PCP_SADSCP
@@ -126,21 +127,11 @@ readoptionsfile(const char * fname)
 		linenum++;
 		t = strchr(buffer, '\n');
 		if(t)
-		{
 			*t = '\0';
-			t--;
-			/* remove spaces at the end of the line */
-			while((t >= buffer) && isspace(*t))
-			{
-				*t = '\0';
-				t--;
-			}
-		}
+		miniupnpd_config_trim_right(buffer, buffer + strlen(buffer));
 
 		/* skip leading whitespaces */
-		name = buffer;
-		while(isspace(*name))
-			name++;
+		name = miniupnpd_config_skip_space(buffer);
 
 		/* check for comments or empty lines */
 		if(name[0] == '#' || name[0] == '\0') continue;
@@ -206,16 +197,11 @@ readoptionsfile(const char * fname)
 			continue;
 		}
 
-		/* remove ending whitespaces */
-		for(t=equals-1; t>name && isspace(*t); t--)
-			*t = '\0';
+		/* remove ending whitespace before the option separator */
+		miniupnpd_config_trim_right(name, equals);
 
 		*equals = '\0';
-		value = equals+1;
-
-		/* skip leading whitespaces */
-		while(isspace(*value))
-			value++;
+		value = miniupnpd_config_skip_space(equals + 1);
 
 		id = UPNP_INVALID;
 		for(i=0; i<sizeof(optionids)/sizeof(optionids[0]); i++)
