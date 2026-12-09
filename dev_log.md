@@ -1,3 +1,11 @@
+## 2026-12-09 — Align AdGuardHome config contract with private process snapshot staging
+
+- Exact-head config-security run #48238984700 had passed launcher syntax and the complete configuration/lifecycle regression, but its final Python source-contract checker still required the pre-fix first-pass write `adg_process_ids="$adg_process_ids ..."`. The production code now stages first-pass identities in `adg_scan_candidate_ids` and publishes only `adg_scan_verified_*` after the complete second identity pass.
+- Updated the checker to require private candidate staging, forbid direct public PID/ID appends during the scan, retain the post-walk generation checks and final publication assertions, and verify the new UNKNOWN/no-partial-snapshot regression plus the top-level reset before pidof parsing.
+- This is a stale test-contract correction; the original run did not identify a production regression. Parent main: 475e7aa5cfafea0ee016bcc540361c51c6d5b95e.
+
+---
+
 ## 2026-12-09 — Normalize AdGuardHome regression fixture newlines
 
 - Before relying on the new process-identity run, corrected two test fixture `printf` format strings that contained a literal double-backslash sequence instead of a single shell newline escape. The malformed stat record remains intentionally truncated; the pidof stub now emits a normal newline-terminated invalid token.

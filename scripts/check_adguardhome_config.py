@@ -254,7 +254,10 @@ process_scan = function_body(script, "adg_process_scan_once() {")
 require('pidof AdGuardHome' in process_state and 'adg_pidof_status' in process_state and
         'adg_process_scan_once "$adg_process_pid_candidates"' in process_state and
         process_state.count('adg_process_scan_once "$adg_process_pid_candidates"') == 2 and
-        'adg_process_ids="$adg_process_ids' in process_scan and
+        'adg_scan_candidate_ids=' in process_scan and
+        'adg_scan_candidate_ids="$adg_scan_candidate_ids $adg_scan_pid:$adg_candidate_start"' in process_scan and
+        'adg_process_ids="$adg_process_ids' not in process_scan and
+        'adg_process_pids="$adg_process_pids' not in process_scan and
         'return 2' in process_scan and 'return 1' in process_scan and
         'return 0' in process_scan and
         '[ -d "$ADG_PROC_ROOT" ]' in process_scan and
@@ -267,7 +270,10 @@ require('pidof AdGuardHome' in process_state and 'adg_pidof_status' in process_s
         'for adg_scan_identity in $adg_scan_candidate_ids; do' in process_scan and
         'adg_process_identity "$adg_scan_check_pid" "$adg_scan_check_start"' in process_scan and
         'adg_process_pids=$adg_scan_verified_pids' in process_scan and
-        'AdGuardHome procfs full-scan PID-generation revalidation: PASS' in identity_test,
+        'AdGuardHome procfs full-scan PID-generation revalidation: PASS' in identity_test and
+        'AdGuardHome UNKNOWN inventory never publishes partial or stale process snapshots: PASS' in identity_test and
+        'adg_process_ids=' in process_state and
+        process_state.index('adg_process_ids=') < process_state.index('if adg_pidof_output='),
         "AdGuardHome inventory must revalidate previously matched PIDs after the complete procfs walk")
 require('if [ -n "${2:-}" ] && [ "$adg_identity_start" != "$2" ]; then' in process_identity,
         "AdGuardHome identity must reject PID replacement between procfs scan and executable/argv inspection")
