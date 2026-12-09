@@ -4,12 +4,50 @@
 #include <stdio.h>
 #include <sys/select.h>
 #include <sys/types.h>
+#include <time.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <limits.h>
 
 #include "../eloop.h"
 #include "../eloop_timeout_policy.h"
+
+static int test_eloop_pselect(int nfds, fd_set *readfds, fd_set *writefds,
+			      fd_set *exceptfds, const struct timespec *timeout,
+			      const sigset_t *signal_mask);
+#define ELOOP_PSELECT test_eloop_pselect
+#include "../eloop.c"
+
+static int pselect_injection_state;
+static int pselect_reused_fd = -1;
+static int pselect_replacement_pipe[2] = { -1, -1 };
+static volatile sig_atomic_t replacement_reader_calls;
+
+static int
+test_eloop_pselect(int nfds, fd_set *readfds, fd_set *writefds,
+		  fd_set *exceptfds, const struct timespec *timeout,
+		  const sigset_t *signal_mask)
+{
+	sigset_t previous_mask;
+
+	if (pselect_injection_state == 1) {
+		pselect_injection_state = 2;
+		assert(readfds != NULL);
+		assert(signal_mask != NULL);
+		assert(sigismember(signal_mask, SIGUSR1) == 0);
+		FD_SET(pselect_reused_fd, readfds);
+		assert(sigprocmask(SIG_SETMASK, signal_mask, &previous_mask) == 0);
+		assert(raise(SIGUSR1) == 0);
+		assert(sigprocmask(SIG_SETMASK, &previous_mask, NULL) == 0);
+		return 1;
+	}
+	if (pselect_injection_state == 2) {
+		pselect_injection_state = 3;
+		eloop_terminate();
+		return 0;
+	}
+	return pselect(nfds, readfds, writefds, exceptfds, timeout, signal_mask);
+}
 
 static volatile sig_atomic_t loop_active;
 static volatile sig_atomic_t callback_count;
@@ -238,6 +276,66 @@ test_signal_only_registration_keeps_loop_active(void)
 
 
 static void
+replacement_reader_callback(int sock, void *eloop_ctx, void *sock_ctx)
+{
+	(void)sock;
+	(void)eloop_ctx;
+	(void)sock_ctx;
+	++replacement_reader_calls;
+	eloop_terminate();
+}
+
+static void
+replace_reader_on_signal(int sig, void *eloop_ctx, void *signal_ctx)
+{
+	int pipefd[2];
+
+	(void)eloop_ctx;
+	(void)signal_ctx;
+	assert(sig == SIGUSR1);
+	assert(eloop_unregister_read_sock(pselect_reused_fd) == 1);
+	assert(close(pselect_reused_fd) == 0);
+	assert(pipe(pipefd) == 0);
+	assert(pipefd[0] == pselect_reused_fd);
+	pselect_replacement_pipe[0] = pipefd[0];
+	pselect_replacement_pipe[1] = pipefd[1];
+	assert(eloop_register_read_sock(pipefd[0], replacement_reader_callback,
+	                                NULL, NULL) == 0);
+}
+
+static void
+test_signal_dispatch_discards_readiness_after_fd_reuse(void)
+{
+	int old_pipe[2];
+
+	eloop_init(NULL);
+	assert(pipe(old_pipe) == 0);
+	pselect_reused_fd = old_pipe[0];
+	pselect_replacement_pipe[0] = -1;
+	pselect_replacement_pipe[1] = -1;
+	replacement_reader_calls = 0;
+	pselect_injection_state = 1;
+	assert(eloop_register_read_sock(old_pipe[0], unused_read_callback,
+	                                NULL, NULL) == 0);
+	assert(eloop_register_signal(SIGUSR1, replace_reader_on_signal,
+	                             NULL) == 0);
+
+	/*
+	 * The injected wait returns the old fd as readable while delivering
+	 * SIGUSR1. Its callback closes that reader and registers a fresh pipe
+	 * whose read end reuses the same descriptor number.
+	 */
+	eloop_run();
+	assert(pselect_injection_state == 3);
+	assert(replacement_reader_calls == 0);
+	eloop_destroy();
+	assert(close(old_pipe[1]) == 0);
+	assert(close(pselect_replacement_pipe[0]) == 0);
+	assert(close(pselect_replacement_pipe[1]) == 0);
+}
+
+
+static void
 unused_timeout_callback(void *eloop_ctx, void *timeout_ctx)
 {
 	(void)eloop_ctx;
@@ -318,6 +416,7 @@ main(void)
 	test_registered_signal_must_be_catchable();
 	test_pending_signal_dispatches_only_inside_event_loop();
 	test_signal_only_registration_keeps_loop_active();
+	test_signal_dispatch_discards_readiness_after_fd_reuse();
 	test_signal_interrupts_pselect_without_losing_wakeup();
 	puts("802.1x event-loop signal and descriptor safety regression: PASS");
 	return 0;

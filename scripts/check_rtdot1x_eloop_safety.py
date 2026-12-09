@@ -73,7 +73,7 @@ assert "handler == NULL" in register_signal
 assert "sigaction(sig, &action, NULL)" in register_signal
 assert "signal(sig," not in register_signal
 
-pending = body(ELOOP, "static void eloop_process_pending_signals(void)")
+pending = body(ELOOP, "static int eloop_process_pending_signals(void)")
 assert "eloop_pending_signals[sig] = 0" in pending
 assert "callbacks[i].handler(" in pending
 
@@ -86,11 +86,22 @@ assert "sigprocmask(SIG_BLOCK" in run
 assert "eloop.signal_count > 0" in run
 assert "pselect(" in run
 assert "eloop_process_pending_signals();" in run
-pselect_call = run.index("res = pselect(")
+assert "#define ELOOP_PSELECT pselect" in ELOOP
+assert "return callback_count;" in pending
+pselect_call = run.index("res = ELOOP_PSELECT(")
 assert run.index("eloop_process_pending_signals();") < pselect_call
-assert pselect_call < run.rindex("eloop_process_pending_signals();")
+post_dispatch = run.index("if (eloop_process_pending_signals() > 0)", pselect_call)
+assert pselect_call < post_dispatch
+assert post_dispatch < run.index("if (eloop.terminate)", post_dispatch)
+assert post_dispatch < run.index("if (res <= 0)", post_dispatch)
 assert "sigprocmask(SIG_SETMASK" in run
 assert "FD_SET(eloop.readers[i].sock" in run
+assert '#include "../eloop.c"' in TEST
+assert "#define ELOOP_PSELECT test_eloop_pselect" in TEST
+assert "test_signal_dispatch_discards_readiness_after_fd_reuse" in TEST
+assert "test_signal_dispatch_discards_readiness_after_fd_reuse();" in TEST
+assert "trunk/user/802.1x/src/tests/eloop_signal_safety.c \\" in WORKFLOW
+assert "trunk/user/802.1x/src/eloop.c \\" not in WORKFLOW
 
 assert "eloop_register_signal(SIGUSR1, Handle_usr1, NULL)" in RTO
 assert "eloop_register_signal(SIGHUP, Handle_usr1, NULL)" in RTO

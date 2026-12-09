@@ -41,7 +41,6 @@ jobs:
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
             -fno-omit-frame-pointer -O1 \
-            trunk/user/802.1x/src/eloop.c \
             trunk/user/802.1x/src/tests/eloop_signal_safety.c \
             -o /tmp/8021x-eloop-safety
       - name: Run deferred signal and descriptor regression

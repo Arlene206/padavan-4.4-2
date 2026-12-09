@@ -14,6 +14,10 @@
 #include "eloop.h"
 #include "eloop_timeout_policy.h"
 
+#ifndef ELOOP_PSELECT
+#define ELOOP_PSELECT pselect
+#endif
+
 #ifndef NSIG
 #define NSIG 128
 #endif
@@ -263,7 +267,7 @@ int eloop_register_signal(int sig, void (*handler)(int sig, void *eloop_ctx, voi
  * the original dispatch order), clear its atomic flag, then run callbacks
  * in ordinary event-loop context.
  */
-static void eloop_process_pending_signals(void)
+static int eloop_process_pending_signals(void)
 {
 	struct eloop_signal callbacks[NSIG];
 	int dispatched[NSIG];
@@ -288,6 +292,7 @@ static void eloop_process_pending_signals(void)
 		callbacks[i].handler(callbacks[i].sig, eloop.user_data,
 		                      callbacks[i].user_data);
 	}
+	return callback_count;
 }
 
 void eloop_run(void)
@@ -339,14 +344,20 @@ void eloop_run(void)
 		FD_ZERO(&rfds);
 		for (i = 0; i < eloop.reader_count; i++)
 			FD_SET(eloop.readers[i].sock, &rfds);
-		res = pselect(eloop.max_sock + 1, &rfds, NULL, NULL,
-		              eloop.timeout ? &timeout_spec : NULL, &original_mask);
+		res = ELOOP_PSELECT(eloop.max_sock + 1, &rfds, NULL, NULL,
+		                    eloop.timeout ? &timeout_spec : NULL, &original_mask);
 		if (res < 0 && errno != EINTR) {
 			perror("pselect");
 			break;
 		}
 
-		eloop_process_pending_signals();
+		/*
+		 * A signal callback may reload RADIUS and close/reopen sockets. If
+		 * the kernel reuses a descriptor, rfds still describes the old
+		 * socket generation; never dispatch that stale readiness snapshot.
+		 */
+		if (eloop_process_pending_signals() > 0)
+			continue;
 		if (eloop.terminate)
 			break;
 

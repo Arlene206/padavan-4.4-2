@@ -1,3 +1,12 @@
+## 2026-12-09 — Discard stale RADIUS socket readiness after signal-driven reload
+
+- Found a descriptor-generation race in the 802.1x event loop. `eloop_run()` builds `rfds`, enters `pselect()`, then dispatches pending signal callbacks before walking the returned readiness set. The registered `SIGUSR1`/`SIGHUP` handler reloads RADIUS state through `Radius_client_clear()` and `Radius_client_init()`, which unregisters/closes sockets and registers replacements. The OS can reuse the old descriptor number; the old `rfds` bit can then incorrectly dispatch the replacement socket even though it was never part of the completed wait generation.
+- Pending-signal dispatch now returns the number of callbacks run. If any callback ran after `pselect()`, the event loop discards that readiness snapshot and restarts with the updated reader set. Timeouts remain queued and are rechecked on the next iteration.
+- Added a deterministic GNU89 regression seam: the test makes `pselect` return an old descriptor as ready while delivering `SIGUSR1`; the signal callback closes it and registers a new pipe read end at the same descriptor number. The replacement reader must not be called from the stale readiness bit. The test compiles the actual production `eloop.c` in the test translation unit, under the existing ASan/UBSan workflow.
+- Parent main: `bbbe06bc1d9d8dfa50f92287039fa27fdf262d24`. Exact-SHA 802.1x event-loop/RADIUS Actions pending.
+
+---
+
 ## 2026-12-09 — Recheck PID-file authority after the captured service generation exits
 
 - Found a remaining stop-wait race: the PID file could be absent on the first authority read, the captured process could then validate as exited, and a replacement daemon could publish a new PID file before the validator returned ABSENT. That allowed stop to report success without observing the replacement.

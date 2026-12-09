@@ -3,31 +3,31 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for this checker correction: `8e1b1dedb0c978247a89f8a54080ed5069730712`.
+- Parent main for this 802.1x event-loop descriptor-generation fix: `bbbe06bc1d9d8dfa50f92287039fa27fdf262d24`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- Multi-file slices are staged as one complete Git tree and one atomic commit; main is updated non-forcibly with the expected parent SHA.
-- No local checkout/MIPS cross-toolchain is available; no local firmware build or physical-router result is claimed.
+- Multi-file changes use one complete Git tree and one atomic commit; main update is non-forced and checks the exact parent SHA.
+- No local checkout or MIPS cross-toolchain is available; no firmware build or physical-router L4 result is claimed.
 
-### Active development
-- Service stop now rejects a replacement PID-file generation during wait even when the captured old process has exited.
-- DHCP route ownership add distinguishes pre-rename failure from post-rename directory-fsync failure. A failed directory fsync still returns an error, but no longer deletes the route while leaving a visible owner record.
-- Latest checker fix points durability-order assertions at the new save implementation, not its compatibility wrapper.
+### Active source work
+- 802.1x event-loop readiness snapshots are now discarded after any post-`pselect` signal callback. This avoids stale fd readiness being applied to a replacement RADIUS socket after the `SIGUSR1`/`SIGHUP` reload path closes and reopens descriptors.
+- DHCP route ownership add handles post-rename directory-fsync errors without rolling back a route whose owner record is visible. A later concurrent change on `bbbe06bc1d9d8dfa50f92287039fa27fdf262d24` also added cleanup rollback when the manifest save fails before publication; that latest DHCP change still requires its exact-SHA workflow result.
+- Service-stop PID-file authority is re-read after the captured process identity exits; the exact-SHA process regression on `dab0271c9f32310121bbffb4448bdf3f719b5cef` passed.
 
 ### Exact-SHA validation
-- On `8e1b1dedb0c978247a89f8a54080ed5069730712`, the DHCP route ownership C executable compiled with GNU89/`-Wall -Wextra -Werror` and passed ASan/UBSan. The Python source-contract then failed because it extracted the wrapper; this has now been corrected and needs an exact-SHA rerun.
-- Same SHA WAN route run `48320472349` failed only at the DHCP route ownership source checker; earlier tests in that job passed. Exact failure was `config_file_sync_fd(fileno(stream))` absent from extracted `save_body`.
-- Same SHA XY-C1 run `48320472310` was still building at last poll; TRX verification and artifact upload were pending.
-- On `4deaf20f82ffdabf9dd12f9fdf4d1c89c196430f`, process lifecycle run `48318758273` passed all 144 steps; source inventory `48318758231` passed.
-- Earlier production-bearing SHA `0cb5c17eced7717c078cc68a3ea5ebbe43e045d9` had XY-C1 Build, TRX verification and artifact upload all PASS on that same SHA only.
+- DHCP route ownership source and C regressions on `6f6ced9dca93b61ba0a7ef2f94b78330a24f392f`: WAN route workflow `48320946135` PASS, including GNU89 sanitizer C executable and source contract.
+- Process lifecycle regression on `dab0271c9f32310121bbffb4448bdf3f719b5cef`: run `48321412602`, job `148364636861`, PASS.
+- Latest production-bearing XY-C1 run observed on parent `bbbe06bc1d9d8dfa50f92287039fa27fdf262d24`: run `48322189337`, Build XY-C1 in progress; TRX verification and artifact upload pending. Do not claim L3 until all three pass on the same SHA.
+- The DHCP cleanup rollback change on `bbbe06bc1d9d8dfa50f92287039fa27fdf262d24` also had Actions pending at last poll; check its WAN route regression run before treating it as validated.
+- The 802.1x descriptor-generation regression in this commit has not yet run on its exact SHA.
 - Physical-router L4 remains NOT VERIFIED.
 
 ### First task for the next session
-1. Check exact-SHA WAN route ownership regression for this checker correction. Confirm its C sanitizer executable, the injected post-rename parent-directory-fsync scenario and source-contract all pass.
-2. Poll the latest XY-C1 workflow; only claim L3 after Build, TRX verification and artifact upload pass on one identical production-bearing SHA.
-3. Continue an independent evidence-backed networking/service/firmware defect.
+1. Check this commit's exact-SHA 802.1x workflow. Confirm GNU89 `-Werror`, ASan/UBSan, and the fd-reuse regression pass; inspect any failure logs rather than weakening the test.
+2. Check the `bbbe06bc` DHCP route rollback workflow and the same-SHA XY-C1 Build/TRX/artifact steps.
+3. Continue with an independent evidence-backed networking, service or firmware defect.
 
 ### Mandatory handoff checkpoint
-Re-check live main, exact-SHA Actions and whether the first task remains accurate before ending. Do not create a no-op handoff commit.
+Re-fetch live main, exact-SHA Actions and the accuracy of this first task before ending. Do not create a no-op handoff commit.
 
 # 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 
