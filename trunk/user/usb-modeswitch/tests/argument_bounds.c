@@ -640,21 +640,23 @@ test_dispatcher_eval_result_policy(void)
         TEST_JIM_EXIT = 6
     };
 
-    if (!usb_modeswitch_dispatcher_eval_succeeded(
-            TEST_JIM_OK, TEST_JIM_OK) ||
-        usb_modeswitch_dispatcher_eval_succeeded(
-            TEST_JIM_ERR, TEST_JIM_OK) ||
-        usb_modeswitch_dispatcher_eval_succeeded(
-            TEST_JIM_RETURN, TEST_JIM_OK) ||
-        usb_modeswitch_dispatcher_eval_succeeded(
-            TEST_JIM_BREAK, TEST_JIM_OK) ||
-        usb_modeswitch_dispatcher_eval_succeeded(
-            TEST_JIM_CONTINUE, TEST_JIM_OK) ||
-        usb_modeswitch_dispatcher_eval_succeeded(
-            TEST_JIM_SIGNAL, TEST_JIM_OK) ||
-        usb_modeswitch_dispatcher_eval_succeeded(
-            TEST_JIM_EXIT, TEST_JIM_OK))
-        return fail("only JIM_OK may be treated as a successful dispatcher evaluation");
+    if (usb_modeswitch_dispatcher_eval_exit_status(
+            TEST_JIM_OK, TEST_JIM_ERR, TEST_JIM_EXIT, 0, 0, 1) != 0 ||
+        usb_modeswitch_dispatcher_eval_exit_status(
+            TEST_JIM_ERR, TEST_JIM_ERR, TEST_JIM_EXIT, 0, 0, 1) != 1 ||
+        usb_modeswitch_dispatcher_eval_exit_status(
+            TEST_JIM_EXIT, TEST_JIM_ERR, TEST_JIM_EXIT, 7, 0, 1) != 7 ||
+        usb_modeswitch_dispatcher_eval_exit_status(
+            TEST_JIM_EXIT, TEST_JIM_ERR, TEST_JIM_EXIT, 0, 0, 1) != 0 ||
+        usb_modeswitch_dispatcher_eval_exit_status(
+            TEST_JIM_RETURN, TEST_JIM_ERR, TEST_JIM_EXIT, 0, 0, 1) != 0 ||
+        usb_modeswitch_dispatcher_eval_exit_status(
+            TEST_JIM_BREAK, TEST_JIM_ERR, TEST_JIM_EXIT, 0, 0, 1) != 0 ||
+        usb_modeswitch_dispatcher_eval_exit_status(
+            TEST_JIM_CONTINUE, TEST_JIM_ERR, TEST_JIM_EXIT, 0, 0, 1) != 0 ||
+        usb_modeswitch_dispatcher_eval_exit_status(
+            TEST_JIM_SIGNAL, TEST_JIM_ERR, TEST_JIM_EXIT, 0, 0, 1) != 0)
+        return fail("Jim Tcl error/exit status mapping did not preserve interpreter semantics");
 
     return 0;
 }

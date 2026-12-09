@@ -5,13 +5,21 @@
 #include <string.h>
 
 /*
- * Jim Tcl uses JIM_OK (0) for success and positive status codes for errors
- * and control-flow returns. Only the exact success code is acceptable here.
+ * Mirror Jim's command-line interpreter status handling: JIM_ERR becomes a
+ * nonzero process result, JIM_EXIT preserves the script's requested exit code,
+ * and other top-level return codes finish with success.
  */
 static int
-usb_modeswitch_dispatcher_eval_succeeded(int return_code, int success_code)
+usb_modeswitch_dispatcher_eval_exit_status(int return_code, int error_code,
+                                           int exit_code, int requested_exit,
+                                           int success_status,
+                                           int failure_status)
 {
-    return return_code == success_code;
+    if (return_code == error_code)
+        return failure_status;
+    if (return_code == exit_code)
+        return requested_exit;
+    return success_status;
 }
 
 

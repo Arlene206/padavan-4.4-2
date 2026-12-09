@@ -44,6 +44,7 @@
 int main(int argc, char **argv)
 {
 	int i, script_size, retval, accepted_args, header_length;
+	int script_exit_status;
 	size_t arglist_length, plain_list_length, argument_length;
 	char arglist[ARGUMENT_LIST_CAPACITY];
 
@@ -99,13 +100,16 @@ int main(int argc, char **argv)
 
 	/* Evaluate the script that's now in "code" */
 	retval = Jim_Eval(interp, code);
-	if (!usb_modeswitch_dispatcher_eval_succeeded(retval, JIM_OK)) {
-		fprintf(stderr, "Evaluation returned non-success code %d\n", retval);
-		Jim_FreeInterp(interp);
-		return EXIT_FAILURE;
-	}
+	script_exit_status = EXIT_SUCCESS;
+	if (retval == JIM_EXIT)
+		script_exit_status = Jim_GetExitCode(interp);
+	if (retval == JIM_ERR)
+		fprintf(stderr, "Evaluation returned error %d\n", retval);
+	script_exit_status = usb_modeswitch_dispatcher_eval_exit_status(
+		retval, JIM_ERR, JIM_EXIT, script_exit_status,
+		EXIT_SUCCESS, EXIT_FAILURE);
 
 	/* Free the interpreter */
 	Jim_FreeInterp(interp);
-	return EXIT_SUCCESS;
+	return script_exit_status;
 }

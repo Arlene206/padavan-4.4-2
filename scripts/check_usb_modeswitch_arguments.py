@@ -706,18 +706,20 @@ if "argc-1" in dispatcher:
 if "if (interp == NULL)" not in dispatcher or "assert(interp != NULL" in dispatcher:
     fail("dispatcher must handle interpreter allocation failure without an assertion abort")
 eval_call = dispatcher.index("retval = Jim_Eval(interp, code);")
-eval_error = dispatcher.index(
-    "if (!usb_modeswitch_dispatcher_eval_succeeded(retval, JIM_OK))",
-    eval_call
+eval_exit_check = dispatcher.index("if (retval == JIM_EXIT)", eval_call)
+eval_code_read = dispatcher.index("Jim_GetExitCode(interp)", eval_exit_check)
+eval_error_check = dispatcher.index("if (retval == JIM_ERR)", eval_code_read)
+eval_status_map = dispatcher.index(
+    "usb_modeswitch_dispatcher_eval_exit_status(", eval_error_check
 )
-eval_free = dispatcher.index("Jim_FreeInterp(interp);", eval_error)
-eval_failure = dispatcher.index("return EXIT_FAILURE;", eval_free)
-if not eval_call < eval_error < eval_free < eval_failure:
-    fail("dispatcher non-success statuses must free the interpreter and return nonzero")
+eval_free = dispatcher.index("Jim_FreeInterp(interp);", eval_status_map)
+eval_return = dispatcher.index("return script_exit_status;", eval_free)
+if not eval_call < eval_exit_check < eval_code_read < eval_error_check < eval_status_map < eval_free < eval_return:
+    fail("dispatcher must preserve Tcl exit status, map JIM_ERR to failure, and free the interpreter")
 if "retval < 0" in dispatcher or \
-   "usb_modeswitch_dispatcher_eval_succeeded" not in dispatcher_policy or \
+   "JIM_EXIT" not in dispatcher_policy or \
    "test_dispatcher_eval_result_policy" not in test:
-    fail("dispatcher must reject positive Jim Tcl error and control-flow result codes")
+    fail("dispatcher must not use negative-only Jim Tcl error handling or lose Tcl exit codes")
 
 for marker in (
     "1023-byte argument", "1024-byte argument", "destination or guards",
