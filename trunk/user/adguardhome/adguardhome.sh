@@ -1019,6 +1019,7 @@ adg_process_identity() {
 adg_process_scan_once() {
   adg_process_pids=
   adg_process_ids=
+  adg_scan_candidate_ids=
   [ -d "$ADG_PROC_ROOT" ] &&
     [ -r "$ADG_PROC_ROOT" ] &&
     [ -x "$ADG_PROC_ROOT" ] || return 2
@@ -1119,12 +1120,10 @@ adg_process_scan_once() {
     case "$adg_candidate_status" in
       0)
         [ "$adg_candidate_start" = "$adg_scan_start" ] || return 2
-        if [ -n "$adg_process_pids" ]; then
-          adg_process_pids="$adg_process_pids $adg_scan_pid"
-          adg_process_ids="$adg_process_ids $adg_scan_pid:$adg_candidate_start"
+        if [ -n "$adg_scan_candidate_ids" ]; then
+          adg_scan_candidate_ids="$adg_scan_candidate_ids $adg_scan_pid:$adg_candidate_start"
         else
-          adg_process_pids="$adg_scan_pid"
-          adg_process_ids="$adg_scan_pid:$adg_candidate_start"
+          adg_scan_candidate_ids="$adg_scan_pid:$adg_candidate_start"
         fi
         ;;
       1|3) ;; # absent or a definite executable/argv non-match
@@ -1139,7 +1138,6 @@ EOF_ADGUARD_PIDS
   # A PID validated early in the directory walk can exit, be reused or exec
   # while later entries are inspected. Revalidate the complete matched set
   # before publishing any process identity to start/stop callers.
-  adg_scan_candidate_ids=$adg_process_ids
   adg_scan_verified_pids=
   adg_scan_verified_ids=
   adg_process_pids=
@@ -1223,6 +1221,9 @@ EOF_ADGUARD_PIDS
 # Return 0 for RUNNING, 1 only for confirmed ABSENT, and 2 for UNKNOWN.
 # pidof output is validated but never treated as a complete process inventory.
 adg_process_state() {
+  # Never leave a previous or partially collected identity visible on UNKNOWN.
+  adg_process_pids=
+  adg_process_ids=
   adg_process_pid_candidates=
   if adg_pidof_output=$(pidof AdGuardHome 2>/dev/null); then
     adg_pidof_status=0

@@ -1,3 +1,12 @@
+## 2026-12-09 — Keep AdGuardHome UNKNOWN process snapshots unpublished
+
+- `adg_process_scan_once()` accumulated validated PID/start-time pairs directly into the public `adg_process_pids`/`adg_process_ids` globals while still walking procfs. A later live PID with malformed/unreadable metadata could return UNKNOWN after earlier daemons had already been exposed as a partial set. In addition, a malformed pidof result returned from `adg_process_state()` before the scanner reset could leave identities from a previous successful call visible.
+- Stage first-pass matches in a private PID-generation list and publish the verified snapshot only after the complete scan and second identity pass succeed. Clear public outputs at the start of the top-level state query as well as the scanner.
+- Added regressions for a valid early daemon followed by a malformed live procfs record, and for a malformed pidof result following a stale pre-populated snapshot. Both require UNKNOWN with empty public PID and identity outputs.
+- Parent main: eca73d6aa7312e59a26318002ddd435f284e99c7. AdGuardHome process-identity Actions will be checked after publication.
+
+---
+
 ## 2026-12-09 — Retry interrupted CheckPC STTY child wait
 
 - The STTY portability probe's second child-wait loop treated `waitpid()` returning `EINTR` as a fatal test failure and stopped waiting, even though the child could still be running. The preceding lock test and later file-lock tests already retry `EINTR`.

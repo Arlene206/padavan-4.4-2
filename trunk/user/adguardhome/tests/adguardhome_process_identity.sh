@@ -323,6 +323,38 @@ write_stat_named 127 'foreign user task' S 6 97
 )
 echo "AdGuardHome procfs inventory ignores mutable comm and safely excludes no-image tasks: PASS"
 
+# A later live procfs entry may be unreadable/malformed after earlier daemons
+# have matched. UNKNOWN must not expose the verified prefix as a partial set.
+mkdir -p "$ADG_PROC_ROOT/128"
+printf '128 (truncated-stat) S 1 2\\n' > "$ADG_PROC_ROOT/128/stat"
+if adg_process_scan_once 123; then
+  fail "malformed later procfs entry was accepted as a complete inventory"
+else
+  early_unknown_status=$?
+fi
+[ "$early_unknown_status" -eq 2 ] &&
+[ -z "$adg_process_pids" ] &&
+[ -z "$adg_process_ids" ] ||
+  fail "early UNKNOWN exposed a partial AdGuardHome process snapshot (status=$early_unknown_status, pids=$adg_process_pids, ids=$adg_process_ids)"
+rm -rf "$ADG_PROC_ROOT/128"
+
+# A pidof parse/transport failure after a previous successful state must clear
+# any retained process identity before returning UNKNOWN.
+adg_process_pids="123 124"
+adg_process_ids="123:90 124:94"
+pidof() { printf '%s\\n' invalid-pid; return 0; }
+if adg_process_state; then
+  fail "malformed pidof output was accepted"
+else
+  malformed_pidof_status=$?
+fi
+[ "$malformed_pidof_status" -eq 2 ] &&
+[ -z "$adg_process_pids" ] &&
+[ -z "$adg_process_ids" ] ||
+  fail "UNKNOWN pidof result retained an earlier AdGuardHome process snapshot"
+pidof() { return 1; }
+echo "AdGuardHome UNKNOWN inventory never publishes partial or stale process snapshots: PASS"
+
 # The first matching PID may be reused after its per-PID identity checks while
 # the scanner is still validating a later directory. Do not publish that stale
 # early snapshot as RUNNING; the full-inventory recheck must return UNKNOWN.
