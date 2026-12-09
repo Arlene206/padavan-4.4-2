@@ -23,10 +23,11 @@ for declaration in (
 # SIGUSR1 only queues an async-signal-safe toggle; state and log-mask changes
 # are deferred to handle_events() after the pending parity flag is drained.
 assert "volatile sig_atomic_t got_sigusr1;" in SRC
-setup_start = SRC.index("sigemptyset(&signals_handled);")
+setup_start = SRC.index("if (sigemptyset(&signals_handled) < 0)")
 setup_end = SRC.index("#define SIGNAL(s, handler)", setup_start)
 signal_setup = SRC[setup_start:setup_end]
-assert "sigaddset(&signals_handled, SIGUSR1);" in signal_setup
+for signal_name in ("SIGHUP", "SIGINT", "SIGTERM", "SIGCHLD", "SIGUSR1", "SIGUSR2"):
+    assert f"if (sigaddset(&signals_handled, {signal_name}) < 0)" in signal_setup
 
 handler_start = SRC.index("toggle_debug(sig)\n")
 handler_end = SRC.index("/*\n * open_ccp", handler_start)
@@ -40,19 +41,24 @@ handle_start = SRC.index("static void\nhandle_events()\n{")
 handle_end = SRC.index("/*\n * setup_signals", handle_start)
 handle_events = SRC[handle_start:handle_end]
 assert "got_sigusr1 ||" in handle_events
-assert "toggle_debug_pending = got_sigusr1;" in handle_events
-assert "got_sigusr1 = 0;" in handle_events
+assert "pppd_signal_toggle_take(&got_sigusr1, &toggle_debug_pending)" in handle_events
+assert "got_sigusr1 = 0;" not in handle_events
 calltimeout = handle_events.index("calltimeout();")
 drain_start = handle_events.index(
-    "sigprocmask(SIG_BLOCK, &signals_handled, NULL);", calltimeout
+    "pppd_signal_mask_apply(SIG_BLOCK, &signals_handled, NULL)", calltimeout
 )
-pending_read = handle_events.index("toggle_debug_pending = got_sigusr1;", drain_start)
-pending_clear = handle_events.index("got_sigusr1 = 0;", pending_read)
+pending_take = handle_events.index(
+    "pppd_signal_toggle_take(&got_sigusr1, &toggle_debug_pending)", drain_start
+)
+debug_update = handle_events.index("debug = !debug;", pending_take)
+logmask_debug = handle_events.index("setlogmask(LOG_UPTO(LOG_DEBUG));", debug_update)
+logmask_warning = handle_events.index("setlogmask(LOG_UPTO(LOG_WARNING));", debug_update)
 drain_end = handle_events.index(
-    "sigprocmask(SIG_UNBLOCK, &signals_handled, NULL);", pending_clear
+    "pppd_signal_mask_apply(SIG_UNBLOCK, &signals_handled, NULL)", pending_take
 )
-debug_update = handle_events.index("debug = !debug;")
-assert drain_start < pending_read < pending_clear < drain_end < debug_update
+assert drain_start < pending_take < debug_update < logmask_debug < drain_end
+assert debug_update < logmask_warning < drain_end
+assert not re.search(r"\bsigprocmask\s*\(", handle_events)
 assert "setlogmask(LOG_UPTO(LOG_DEBUG));" in handle_events
 assert "setlogmask(LOG_UPTO(LOG_WARNING));" in handle_events
 
