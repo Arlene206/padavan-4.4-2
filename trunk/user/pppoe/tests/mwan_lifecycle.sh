@@ -239,14 +239,15 @@ grep -Fqx 'linkname wan0' "$OPTIONS/options.wan0" || fail "linkname mismatch"
 echo 'PPPoE-MWAN sync mode keeps per-session link identity: PASS'
 
 reset
-printf 'do not follow this symlink\n' > "$T/victim"
+printf '%s\n' 'do not follow this symlink' > "$T/victim"
 ln -s "$T/victim" "$OPTIONS/options.wan0"
 run
-[ "$RC" -ne 0 ] || fail "symlink option path accepted"
-[ "$(cat "$T/victim")" = 'do not follow this symlink' ] || fail "symlink target modified"
-! grep -q 'pppd file .*options.wan0' "$LOG" || fail "PPPD launched with symlink options"
-echo 'PPPoE-MWAN refuses symlink credential files: PASS'
-
+[ "$RC" -eq 0 ] || fail "startup did not reconcile a stale symlink options path"
+[ ! -L "$OPTIONS/options.wan0" ] || fail "startup retained a stale credential-file symlink"
+[ -f "$OPTIONS/options.wan0" ] || fail "startup did not publish a regular replacement options file"
+[ "$(cat "$T/victim")" = 'do not follow this symlink' ] || fail "startup cleanup followed a credential-file symlink"
+grep -q 'pppd file .*options.wan0' "$LOG" || fail "PPPD did not launch with the replacement regular options file"
+echo 'PPPoE-MWAN unlinks stale credential symlinks without following targets before replacement: PASS'
 # mv into an existing directory succeeds but places credentials inside it.
 # Refuse that path and continue independent PPP sessions without publishing.
 reset
