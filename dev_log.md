@@ -1,3 +1,12 @@
+## 2026-12-09 — Correct the fd-reuse pselect test double
+
+- Exact SHA `78725e1e2a1cb74a09abab24527bfc2545cb5d87` diagnostics showed the production reader epoch changed from 2 to 3 on unregister and 4 on replacement registration, and the second injected wait serviced the untouched reader. The test also invoked the replacement reader because its pselect mock only OR-ed the second ready fd into the incoming fd_set; it did not clear the old descriptor's bit as real pselect does.
+- Corrected every injected pselect ready-set branch to call `FD_ZERO(readfds)` before setting the returned-ready descriptors. Removed temporary probes and strengthened the production/source contract checker to keep the mock's ready-set replacement semantics explicit.
+- Exact-SHA 802.1x workflow `48325607725`, job `148379735788`: GNU89/`-Werror` ASan/UBSan compilation passed; runtime log showed generation 2 → 3 → 4 and then both the surviving and replacement readers ran because the mock retained the old readiness bit. This was a test-fixture defect, not evidence of a production epoch-check failure.
+- Parent main: `78725e1e2a1cb74a09abab24527bfc2545cb5d87`. Corrected test/checker awaits exact-SHA rerun.
+
+---
+
 ## 2026-12-09 — Instrument reader-generation mismatch in fd-reuse regression
 
 - Exact SHA `73a2c541d3bba328ca274b2495b94a570bcf0598`: the reader-epoch source compiled with GNU89/`-Werror`, but the runtime regression dispatched the replacement reader. The first harness-only adjustment did not resolve it.

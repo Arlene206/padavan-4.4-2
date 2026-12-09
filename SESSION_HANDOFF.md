@@ -3,30 +3,30 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for temporary event-loop diagnostics: `73a2c541d3bba328ca274b2495b94a570bcf0598`.
+- Parent main for the corrected pselect ready-set fixture: `78725e1e2a1cb74a09abab24527bfc2545cb5d87`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- Complete-tree atomic commits; non-forced main updates with expected SHA only.
-- No local checkout/MIPS cross-toolchain or physical router validation available.
+- Complete-tree atomic commits; main updates are non-forced with exact expected parent SHA.
+- No local checkout/MIPS cross-toolchain or physical-router L4 validation available.
 
 ### Active source work
-- 802.1x signal-driven stale readiness fix passed exact SHA `b28458e7b2f3165fdd179bb7c1686a7878fc9e09`, run `48322741952`, job `148369411977`.
-- The follow-up reader epoch increments after add/remove, but its two-reader fd-reuse regression still dispatches the replacement socket on exact SHA `73a2c541d3bba328ca274b2495b94a570bcf0598`, run `48324779173`, job `148376766079`. Temporary test-side probes are added to capture mutation generation and callback order; no claim of fix yet.
-- DHCP route cleanup rollback/source contract `62486fde03942735c74de6389b8cab9758690973`, WAN route run `48322856210`: PASS.
-- Process PID-file authority recheck `dab0271c9f32310121bbffb4448bdf3f719b5cef`, run `48321412602`, job `148364636861`: PASS.
+- The 802.1x event loop invalidates a pselect readiness set if reader registration changes inside a reader callback. The signal-reload generation fix separately passed on `b28458e7b2f3165fdd179bb7c1686a7878fc9e09`, workflow `48322741952`.
+- The reader-callback regression's previous failure was traced to the test double, not the production epoch: the second mock pselect retained the old fd bit rather than replacing the returned-ready set. Temporary probes have been removed and each injected ready set now starts with `FD_ZERO`.
+- DHCP route cleanup rollback/source contract on `62486fde03942735c74de6389b8cab9758690973`, WAN run `48322856210`: PASS.
+- Process PID-file authority recheck on `dab0271c9f32310121bbffb4448bdf3f719b5cef`, run `48321412602`, job `148364636861`: PASS.
 
 ### Exact-SHA validation
-- Temporary diagnostics have not yet run on their exact SHA.
-- XY-C1 run `48324778950` on `73a2c541...` was in progress at last poll; check Build, TRX and artifact upload on one SHA.
-- Previous signal-reload fd-reuse regression `b28458e...` passed its exact-SHA GNU89, ASan/UBSan and source-contract checks.
+- Diagnostic commit `78725e1e2a1cb74a09abab24527bfc2545cb5d87`, 802.1x run `48325607725`, job `148379735788`: GNU89/`-Werror` and ASan/UBSan compile passed; runtime failed because the test double left the old fd ready bit set. The log identified the fixture defect.
+- The corrected harness/checker update is awaiting exact-SHA validation. Do not claim PASS before the C runtime and source-contract checks pass.
+- L3 requires Build XY-C1, TRX verification and artifact upload all PASS on one identical production-bearing SHA. No such result is currently claimed for the reader-epoch source.
 - Physical-router L4 remains NOT VERIFIED.
 
 ### First task for the next session
-1. Read the exact-SHA diagnostics, find why reader-generation mutation does not abort the stale ready-set walk, then remove probes and keep a deterministic regression.
-2. Verify latest XY-C1 Build/TRX/artifact all pass on one identical SHA before claiming L3.
-3. Continue an independent evidence-backed defect after the event-loop regression passes.
+1. Check the corrected exact-SHA 802.1x workflow: GNU89/`-Werror`, ASan/UBSan runtime, fd-reuse regression and production source contract must all pass.
+2. Check latest XY-C1 and NVRAM Actions on their exact SHAs; do not infer L3 from older firmware builds.
+3. Continue independent evidence-backed networking/service/firmware fixes after the event-loop regression is green.
 
 ### Mandatory handoff checkpoint
-Re-check live main and exact-SHA Actions before ending; do not create a no-op handoff commit.
+Re-fetch live main, exact-SHA Actions and whether the first action remains accurate before ending. Do not create a no-op handoff commit.
 
 # 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 

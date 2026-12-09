@@ -107,6 +107,9 @@ assert "#define ELOOP_PSELECT test_eloop_pselect" in TEST
 assert "test_signal_dispatch_discards_readiness_after_fd_reuse" in TEST
 assert "test_signal_dispatch_discards_readiness_after_fd_reuse();" in TEST
 assert "test_reader_callback_discards_readiness_after_fd_reuse();" in TEST
+mock_pselect = body(TEST, "static int test_eloop_pselect(")
+assert mock_pselect.count("FD_ZERO(readfds)") >= 3
+assert "DEBUG " not in TEST
 assert "trunk/user/802.1x/src/tests/eloop_signal_safety.c \\" in WORKFLOW
 assert "trunk/user/802.1x/src/eloop.c \\" not in WORKFLOW
 
