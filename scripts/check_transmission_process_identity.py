@@ -39,6 +39,7 @@ assert "command() { return 127; }" in test
 assert "process inventory required optional command builtin" in test
 assert "TEST_EXE_REUSE_ON_STAT=1" in test
 assert "transmission_signal_identity HUP 123 7101" in test
+assert "exec-time PID generation change did not fail closed" in test
 assert "PID generation change should be UNKNOWN" in test
 assert "stale generation did not fail closed at the signal boundary" in test
 assert "replacement Transmission process received a signal" in test

@@ -116,10 +116,11 @@ reset_state
 make_proc 123 transmission-daemon "$TEST_BIN" 7101
 TEST_EXE_REUSE_ON_STAT=1
 if transmission_signal_identity HUP 123 7101; then
-  :
+  fail "a PID generation changed during executable lookup but was accepted for signalling"
 else
-  fail "a PID replaced during executable lookup was not skipped"
+  execve_race_status=$?
 fi
+[ "$execve_race_status" -eq 2 ] || fail "exec-time PID generation change did not fail closed ($execve_race_status)"
 [ -e "$TEST_EXE_REUSE_TRIGGERED" ] || fail "PID-reuse injection did not run during executable lookup"
 [ ! -s "$EVENTS" ] || fail "replacement Transmission process received a signal"
 transmission_proc_stat 123 || fail "replacement process stat fixture is unreadable"
