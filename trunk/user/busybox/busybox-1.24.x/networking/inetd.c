@@ -1223,6 +1223,7 @@ int inetd_main(int argc UNUSED_PARAM, char **argv)
 		int ready_fd_cnt;
 		int ctrl, accepted_fd, new_udp_fd;
 		fd_set readable;
+		struct timeval select_timeout;
 
 		/*
 		 * Keep SIGCHLD handling out of signal context: reap children and
@@ -1246,7 +1247,15 @@ int inetd_main(int argc UNUSED_PARAM, char **argv)
 		/* if there are no fds to wait on, we will block
 		 * until signal wakes us up (maxsock == 0, but readable
 		 * never contains fds 0 and 1...) */
-		ready_fd_cnt = select(maxsock + 1, &readable, NULL, NULL, NULL);
+		/*
+		 * SIGCHLD can arrive after the pending-flag check above but before
+		 * select(). In that window its handler has already returned, so an
+		 * unbounded select would sleep without observing the deferred flag.
+		 * Periodically recheck the flag to close that lost-wakeup window.
+		 */
+		select_timeout.tv_sec = INETD_SIGCHLD_SELECT_TIMEOUT_SECONDS;
+		select_timeout.tv_usec = 0;
+		ready_fd_cnt = select(maxsock + 1, &readable, NULL, NULL, &select_timeout);
 		if (ready_fd_cnt < 0) {
 			if (errno != EINTR) {
 				bb_perror_msg("select");

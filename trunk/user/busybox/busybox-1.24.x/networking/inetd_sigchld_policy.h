@@ -7,6 +7,9 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 
+/* Bound the wait so a SIGCHLD between flag-check and select cannot be lost. */
+#define INETD_SIGCHLD_SELECT_TIMEOUT_SECONDS 1
+
 typedef volatile sig_atomic_t inetd_sigchld_flag;
 typedef pid_t (*inetd_waitpid_fn)(pid_t child, int *status, int options);
 typedef void (*inetd_child_reaped_fn)(pid_t child, int status, void *opaque);

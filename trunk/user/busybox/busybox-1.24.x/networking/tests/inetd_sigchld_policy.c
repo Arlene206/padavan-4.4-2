@@ -155,10 +155,19 @@ test_invalid_callbacks_are_rejected(void)
     assert(errno == EINVAL);
 }
 
+
+static void
+test_select_timeout_bounds_deferred_signal_wakeup(void)
+{
+    assert(INETD_SIGCHLD_SELECT_TIMEOUT_SECONDS == 1);
+}
+
+
 int
 main(void)
 {
     test_sigchld_flag_coalesces_and_clears();
+    test_select_timeout_bounds_deferred_signal_wakeup();
     test_child_reaper_retries_eintr_and_drains_children();
     test_no_ready_child_does_not_dispatch_stale_status();
     test_echild_means_reap_queue_is_empty();

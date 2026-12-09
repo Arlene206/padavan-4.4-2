@@ -20,6 +20,9 @@ assert "waitpid" not in handler
 assert "bb_error_msg" not in handler
 assert "inetd_sigchld_take(&G.got_sigchld)" in event_loop
 assert "reap_children();" in event_loop
+assert "select_timeout.tv_sec = INETD_SIGCHLD_SELECT_TIMEOUT_SECONDS;" in event_loop
+assert "select_timeout.tv_usec = 0;" in event_loop
+assert "select(maxsock + 1, &readable, NULL, NULL, &select_timeout)" in event_loop
 assert "inetd_reap_children(waitpid, reap_child_status, NULL)" in SOURCE
 assert "typedef volatile sig_atomic_t inetd_sigchld_flag;" in HEADER
 assert "while (child < 0 && errno == EINTR)" in HEADER
@@ -27,6 +30,7 @@ assert "if (child == 0 || (child < 0 && errno == ECHILD))" in HEADER
 assert "lib-$(CONFIG_INETD)" in KBUILD
 for marker in (
     "test_sigchld_flag_coalesces_and_clears",
+    "test_select_timeout_bounds_deferred_signal_wakeup",
     "test_child_reaper_retries_eintr_and_drains_children",
     "test_no_ready_child_does_not_dispatch_stale_status",
     "test_echild_means_reap_queue_is_empty",
