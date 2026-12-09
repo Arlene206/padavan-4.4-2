@@ -562,10 +562,14 @@ relay_traffic( int ssockfd, int dsockfd, struct server_ctx* ctx,
 
     assert( ctx && mifaddr && MAX_PAUSE_MSEC > 0 );
 
-    (void) sigemptyset (&ubset);
-    sigaddset (&ubset, SIGINT);
-    sigaddset (&ubset, SIGQUIT);
-    sigaddset (&ubset, SIGTERM);
+    if (sigemptyset (&ubset) < 0 ||
+        sigaddset (&ubset, SIGINT) < 0 ||
+        sigaddset (&ubset, SIGQUIT) < 0 ||
+        sigaddset (&ubset, SIGTERM) < 0) {
+        int mask_errno = errno ? errno : EIO;
+        mperror (g_flog, mask_errno, "%s: initialize quit signal set", __func__);
+        return -1;
+    }
 
     /* restore the ability to receive *quit* signals */
     rc = sigprocmask (SIG_UNBLOCK, &ubset, NULL);
@@ -1513,7 +1517,10 @@ udpxy_main( int argc, char* const argv[] )
         }
 
         qact.sa_handler = handle_quitsigs;
-        sigemptyset(&qact.sa_mask);
+        if (sigemptyset(&qact.sa_mask) < 0) {
+            perror("sigemptyset-quit");
+            rc = ERR_INTERNAL; break;
+        }
         qact.sa_flags = 0;
 
         if( (sigaction(SIGTERM, &qact, &oldact) < 0) ||
@@ -1524,7 +1531,10 @@ udpxy_main( int argc, char* const argv[] )
         }
 
         iact.sa_handler = SIG_IGN;
-        sigemptyset(&iact.sa_mask);
+        if (sigemptyset(&iact.sa_mask) < 0) {
+            perror("sigemptyset-ignore");
+            rc = ERR_INTERNAL; break;
+        }
         iact.sa_flags = 0;
 
         if( (sigaction(SIGPIPE, &iact, &oldact) < 0) ) {
@@ -1533,7 +1543,10 @@ udpxy_main( int argc, char* const argv[] )
         }
 
         cact.sa_handler = handle_sigchld;
-        sigemptyset(&cact.sa_mask);
+        if (sigemptyset(&cact.sa_mask) < 0) {
+            perror("sigemptyset-sigchld");
+            rc = ERR_INTERNAL; break;
+        }
         cact.sa_flags = 0;
 
         if( sigaction(SIGCHLD, &cact, &oldact) < 0 ) {
