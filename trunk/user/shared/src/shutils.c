@@ -1178,6 +1178,7 @@ compare_text_files(const char *file1, const char *file2)
 void
 logmessage(char *logheader, char *fmt, ...)
 {
+	int saved_errno = errno;
 	va_list args;
 	char buf[512];
 
@@ -1187,5 +1188,7 @@ logmessage(char *logheader, char *fmt, ...)
 	syslog(0, buf);
 	closelog();
 	va_end(args);
+	/* Logging is observational and must not replace the caller's error. */
+	errno = saved_errno;
 }
 

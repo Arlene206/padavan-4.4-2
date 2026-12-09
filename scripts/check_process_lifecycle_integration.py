@@ -74,6 +74,7 @@ net_ifstats_policy = (root / "trunk/user/shared/src/net_ifstats_policy.h").read_
 net_ifstats_test = (root / "trunk/user/shared/src/tests/net_ifstats_policy.c").read_text()
 shared_header = (root / "trunk/user/shared/src/shutils.h").read_text()
 shared_source = (root / "trunk/user/shared/src/shutils.c").read_text()
+shared_log_errno_test = (root / "trunk/user/shared/src/tests/shutils_log_errno.c").read_text()
 shared_pidfile_policy = (root / "trunk/user/shared/src/shutils_pidfile_policy.h").read_text()
 shared_pidfile_test = (root / "trunk/user/shared/src/tests/shutils_pidfile_policy.c").read_text()
 shared_pidfile_open_test = (root / "trunk/user/shared/tests/shutils_pidfile_open.c").read_text()
@@ -3795,6 +3796,22 @@ assert "change_mask(SIG_BLOCK, &blocked, previous_mask)" in sync_wait_policy
 assert "change_mask(SIG_SETMASK, previous_mask, NULL)" in sync_wait_policy
 assert "test_sigchld_reaper_cannot_steal_synchronous_child" in sync_wait_test
 assert "test_mask_helpers_reject_invalid_inputs_and_report_failures" in sync_wait_test
+
+# logmessage() must not overwrite errno while reporting the caller's failure.
+logmessage_body = c_function_body(
+    shared_source, "logmessage(char *logheader, char *fmt, ...)"
+)
+logmessage_compact = "".join(logmessage_body.split())
+assert logmessage_compact.index("saved_errno=errno;") < logmessage_compact.index("va_start(args,fmt);")
+assert logmessage_compact.index("va_end(args);") < logmessage_compact.index("errno=saved_errno;")
+assert logmessage_compact.index("closelog();") < logmessage_compact.index("errno=saved_errno;")
+for marker in ("errno = EBUSY;", "errno = ENOMEM;", "errno = ENOSPC;",
+               'logmessage("errno-test", "probe %d", 17)',
+               "assert(errno == EACCES)"):
+    assert marker in shared_log_errno_test
+assert "trunk/user/shared/src/tests/shutils_log_errno.c" in process_workflow
+assert "Compile and run shared logmessage errno preservation regression" in process_workflow
+
 assert "trunk/user/shared/src/shutils_sync_wait_policy.h" in process_workflow
 assert "trunk/user/shared/src/tests/shutils_sync_wait_policy.c" in process_workflow
 assert 'ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/shutils-sync-wait-policy"' in process_workflow

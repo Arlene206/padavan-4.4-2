@@ -365,6 +365,7 @@ on:
       - "trunk/user/shared/src/shutils_waitfor_fd_policy.h"
       - "trunk/user/shared/src/tests/shutils_sync_wait_policy.c"
       - "trunk/user/shared/src/tests/shutils_waitfor_fd_policy.c"
+      - "trunk/user/shared/src/tests/shutils_log_errno.c"
       - "trunk/user/shared/src/shutils_pidfile_policy.h"
       - "trunk/user/shared/src/tests/shutils_pidfile_policy.c"
       - "trunk/user/shared/src/passwd_temp_file_policy.h"
@@ -759,6 +760,7 @@ on:
       - "trunk/user/shared/src/shutils_waitfor_fd_policy.h"
       - "trunk/user/shared/src/tests/shutils_sync_wait_policy.c"
       - "trunk/user/shared/src/tests/shutils_waitfor_fd_policy.c"
+      - "trunk/user/shared/src/tests/shutils_log_errno.c"
       - "trunk/user/shared/src/shutils_pidfile_policy.h"
       - "trunk/user/shared/src/tests/shutils_pidfile_policy.c"
       - "trunk/user/shared/src/passwd_temp_file_policy.h"
@@ -1521,6 +1523,16 @@ jobs:
               assert marker in test
           print("shared waitfor descriptor bounds and pre-FD_SET guard: PASS")
           PY
+      - name: Compile and run shared logmessage errno preservation regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -ffunction-sections -fdata-sections \
+            -I trunk/user/shared/src -I trunk/user/shared/src/include \
+            -I trunk/user/rc/src \
+            trunk/user/shared/src/shutils.c \
+            trunk/user/shared/src/tests/shutils_log_errno.c \
+            -Wl,--gc-sections -o "$RUNNER_TEMP/shutils-log-errno"
+          "$RUNNER_TEMP/shutils-log-errno"
       - name: Compile and run PID 1 clock initialization policy regression
         run: |
           set -eu
