@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "../miniupnpd_text_policy.h"
+#include "../miniupnpd_redirect_protocol_policy.h"
 #include "../miniupnpd_lease_time_policy.h"
 
 static void
@@ -299,9 +300,41 @@ test_tomato_lease_record_requires_all_fields(void)
 	assert(!miniupnpd_tomato_lease_record_is_complete(6));
 }
 
+
+static void
+test_redirect_protocol_name_copy_is_bounded(void)
+{
+	char name[MINIUPNPD_REDIRECT_PROTOCOL_NAME_CAPACITY];
+	char tiny[3];
+
+	assert(miniupnpd_redirect_protocol_copy(IPPROTO_TCP, name, sizeof(name)) == 0);
+	assert(strcmp(name, "TCP") == 0);
+	assert(miniupnpd_redirect_protocol_copy(IPPROTO_UDP, name, sizeof(name)) == 0);
+	assert(strcmp(name, "UDP") == 0);
+
+	errno = 0;
+	assert(miniupnpd_redirect_protocol_copy(IPPROTO_TCP, tiny, sizeof(tiny)) == -1);
+	assert(errno == ENOSPC);
+	assert(tiny[0] == '\0');
+
+#ifdef IPPROTO_UDPLITE
+	assert(miniupnpd_redirect_protocol_copy(IPPROTO_UDPLITE, name, sizeof(name)) == 0);
+	assert(strcmp(name, "UDPLITE") == 0);
+	errno = 0;
+	assert(miniupnpd_redirect_protocol_copy(IPPROTO_UDPLITE, tiny, sizeof(tiny)) == -1);
+	assert(errno == ENOSPC);
+	assert(tiny[0] == '\0');
+#endif /* IPPROTO_UDPLITE */
+
+	errno = 0;
+	assert(miniupnpd_redirect_protocol_copy(IPPROTO_TCP, NULL, sizeof(name)) == -1);
+	assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
+	test_redirect_protocol_name_copy_is_bounded();
 	test_safe_ctype_for_network_and_file_bytes();
 	test_trim_delimited_text_with_leading_and_trailing_space();
 	test_nonzero_field_offset_after_delimiter();

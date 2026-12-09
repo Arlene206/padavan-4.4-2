@@ -28,6 +28,7 @@
 #include "upnpevents.h"
 #include "portinuse.h"
 #include "miniupnpd_lease_time_policy.h"
+#include "miniupnpd_redirect_protocol_policy.h"
 #if defined(USE_NETFILTER)
 #include "netfilter/iptcrdr.h"
 #endif
@@ -747,10 +748,10 @@ upnp_get_redirection_infos(unsigned short eport, const char * protocol,
 	}
 	return r;
 }
-
 int
 upnp_get_redirection_infos_by_index(int index,
                                     unsigned short * eport, char * protocol,
+                                    size_t protocol_size,
                                     unsigned short * iport,
                                     char * iaddr, int iaddrlen,
                                     char * desc, int desclen,
@@ -761,6 +762,11 @@ upnp_get_redirection_infos_by_index(int index,
 	int proto = 0;
 	unsigned int timestamp;
 
+	if (protocol == NULL || protocol_size == 0) {
+		errno = EINVAL;
+		return UPNP_REDIRECTION_INFO_BUFFER_ERROR;
+	}
+	protocol[0] = '\0';
 	if(desc && (desclen > 0))
 		desc[0] = '\0';
 	if(rhost && (rhostlen > 0))
@@ -770,23 +776,17 @@ upnp_get_redirection_infos_by_index(int index,
 	                              rhost, rhostlen, &timestamp,
 	                              0, 0) < 0)
 		return -1;
-	else
-	{
-		if (miniupnpd_get_lease_remaining(timestamp, leaseduration) != 0) {
-			syslog(LOG_ERR, "could not calculate remaining UPnP lease: %s",
-			       strerror(errno));
-			return UPNP_REDIRECTION_INFO_CLOCK_ERROR;
-		}
-		if(proto == IPPROTO_TCP)
-			memcpy(protocol, "TCP", 4);
-#ifdef IPPROTO_UDPLITE
-		else if(proto == IPPROTO_UDPLITE)
-			memcpy(protocol, "UDPLITE", 8);
-#endif /* IPPROTO_UDPLITE */
-		else
-			memcpy(protocol, "UDP", 4);
-		return 0;
+	if (miniupnpd_get_lease_remaining(timestamp, leaseduration) != 0) {
+		syslog(LOG_ERR, "could not calculate remaining UPnP lease: %s",
+		       strerror(errno));
+		return UPNP_REDIRECTION_INFO_CLOCK_ERROR;
 	}
+	if (miniupnpd_redirect_protocol_copy(proto, protocol, protocol_size) != 0) {
+		syslog(LOG_ERR, "could not format UPnP protocol name: %s",
+		       strerror(errno));
+		return UPNP_REDIRECTION_INFO_BUFFER_ERROR;
+	}
+	return 0;
 }
 
 /* called from natpmp.c too */

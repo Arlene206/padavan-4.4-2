@@ -11,6 +11,7 @@ PINHOLE = (BASE / "upnppinhole.c").read_text()
 DAEMON = (BASE / "miniupnpd.c").read_text()
 POLICY = (BASE / "miniupnpd_text_policy.h").read_text()
 LEASE_TIME_POLICY = (BASE / "miniupnpd_lease_time_policy.h").read_text()
+PROTOCOL_POLICY = (BASE / "miniupnpd_redirect_protocol_policy.h").read_text()
 TEST = (BASE / "tests/miniupnpd_text_policy_test.c").read_text()
 WORKFLOW = Path(".github/workflows/miniupnpd-text-input-policy.yml").read_text()
 
@@ -213,10 +214,36 @@ for path in (
     "trunk/user/miniupnpd/miniupnpd-2.x/upnppinhole.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_text_policy.h",
     "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_lease_time_policy.h",
+    "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_redirect_protocol_policy.h",
     "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_text_policy_test.c",
     "scripts/check_miniupnpd_text_policy.py",
     "dev_log.md",
 ):
     assert push_paths.count(path) == 1
+
+
+protocol_lookup = function_body(REDIRECT, "upnp_get_redirection_infos_by_index(int index")
+tomato_delete = function_body(DAEMON, "tomato_delete(void)")
+generic_entry = function_body(SOAP, "GetGenericPortMappingEntry(struct upnphttp")
+assert "UPNP_REDIRECTION_INFO_BUFFER_ERROR" in (BASE / "upnpredirect.h").read_text()
+assert "size_t protocol_size" in (BASE / "upnpredirect.h").read_text()
+assert '#include "miniupnpd_redirect_protocol_policy.h"' in REDIRECT
+assert "protocol == NULL || protocol_size == 0" in protocol_lookup
+assert "miniupnpd_redirect_protocol_copy(proto, protocol, protocol_size)" in protocol_lookup
+assert "UPNP_REDIRECTION_INFO_BUFFER_ERROR" in protocol_lookup
+assert 'memcpy(protocol, "UDPLITE", 8)' not in protocol_lookup
+assert "MINIUPNPD_REDIRECT_PROTOCOL_NAME_CAPACITY 8U" in PROTOCOL_POLICY
+assert "length >= capacity" in PROTOCOL_POLICY
+assert "char proto[MINIUPNPD_REDIRECT_PROTOCOL_NAME_CAPACITY];" in tomato_save
+assert "char proto[MINIUPNPD_REDIRECT_PROTOCOL_NAME_CAPACITY];" in tomato_load
+assert "char proto[MINIUPNPD_REDIRECT_PROTOCOL_NAME_CAPACITY];" in tomato_delete
+assert "proto, sizeof(proto), &iport" in tomato_save
+assert "proto, sizeof(proto), &iport" in tomato_delete
+assert 'sscanf(s, "%7s %hu %31s %hu [%*[^]]] %u",' in tomato_load
+assert 'sscanf(s, "%7s %hu", proto, &eport)' in tomato_delete
+assert "protocol, sizeof(protocol), &iport" in generic_entry
+assert "UPNP_REDIRECTION_INFO_BUFFER_ERROR" in tomato_save
+assert "test_redirect_protocol_name_copy_is_bounded" in TEST
+assert "IPPROTO_UDPLITE" in TEST and "ENOSPC" in TEST
 
 print("PASS: MiniUPnP network/lease text input source contract")

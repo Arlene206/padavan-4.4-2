@@ -10,8 +10,10 @@
 
 /* Mapping lookup result used when finite lease time cannot be calculated. */
 #define UPNP_REDIRECTION_INFO_CLOCK_ERROR (-2)
+#define UPNP_REDIRECTION_INFO_BUFFER_ERROR (-3)
 
-/* for u_int64_t */
+/* for size_t and u_int64_t */
+#include <stddef.h>
 #include <sys/types.h>
 
 #include "config.h"
@@ -56,10 +58,12 @@ upnp_get_redirection_infos(unsigned short eport, const char * protocol,
 /* upnp_get_redirection_infos_by_index()
  * returns : 0 on success
  *           -1 failed to get the port mapping or index out of range
- *           UPNP_REDIRECTION_INFO_CLOCK_ERROR could not calculate a finite mapping's remaining lease */
+ *           UPNP_REDIRECTION_INFO_CLOCK_ERROR could not calculate a finite mapping's remaining lease
+ *           UPNP_REDIRECTION_INFO_BUFFER_ERROR protocol output buffer is invalid or too small */
 int
 upnp_get_redirection_infos_by_index(int index,
                                     unsigned short * eport, char * protocol,
+                                    size_t protocol_size,
                                     unsigned short * iport,
                                     char * iaddr, int iaddrlen,
                                     char * desc, int desclen,

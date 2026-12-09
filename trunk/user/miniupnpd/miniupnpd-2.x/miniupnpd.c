@@ -58,6 +58,7 @@
 #include "macros.h"
 #include "upnpglobalvars.h"
 #include "miniupnpd_lease_time_policy.h"
+#include "miniupnpd_redirect_protocol_policy.h"
 #include "upnphttp.h"
 #include "upnpdescgen.h"
 #include "miniupnpdpath.h"
@@ -133,7 +134,7 @@ tomato_save(const char *fname)
 	unsigned short iport;
 	unsigned int leaseduration;
 	unsigned int timestamp;
-	char proto[4];
+	char proto[MINIUPNPD_REDIRECT_PROTOCOL_NAME_CAPACITY];
 	char iaddr[32];
 	char desc[64];
 	char rhost[32];
@@ -152,7 +153,7 @@ tomato_save(const char *fname)
 			n = 0;
 			save_ok = 1;
 			while ((result = upnp_get_redirection_infos_by_index(
-			                n, &eport, proto, &iport, iaddr, sizeof(iaddr),
+			                n, &eport, proto, sizeof(proto), &iport, iaddr, sizeof(iaddr),
 			                desc, sizeof(desc), rhost, sizeof(rhost),
 			                &leaseduration)) == 0)
 			{
@@ -169,7 +170,8 @@ tomato_save(const char *fname)
 				}
 				++n;
 			}
-			if (result == UPNP_REDIRECTION_INFO_CLOCK_ERROR)
+			if (result == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||
+			    result == UPNP_REDIRECTION_INFO_BUFFER_ERROR)
 				save_ok = 0;
 			if (fclose(f) != 0)
 				save_ok = 0;
@@ -194,7 +196,7 @@ tomato_load(void)
 	unsigned int leaseduration;
 	unsigned int timestamp;
 	unsigned int current_time;
-	char proto[4];
+	char proto[MINIUPNPD_REDIRECT_PROTOCOL_NAME_CAPACITY];
 	char iaddr[32];
 	char *rhost;
 	char *a, *b;
@@ -209,7 +211,7 @@ tomato_load(void)
 			while (fgets(s, sizeof(s) - 1, f)) {
 				timestamp = 0;
 				if (miniupnpd_tomato_lease_record_is_complete(
-				        sscanf(s, "%3s %hu %31s %hu [%*[^]]] %u",
+				        sscanf(s, "%7s %hu %31s %hu [%*[^]]] %u",
 				               proto, &eport, iaddr, &iport, &timestamp)))
 				{
 					if (((a = strchr(s, '[')) != NULL) && ((b = strrchr(a, ']')) != NULL))
@@ -252,7 +254,7 @@ tomato_delete(void)
 	unsigned short eport;
 	unsigned short iport;
 	unsigned int leaseduration;
-	char proto[4];
+	char proto[MINIUPNPD_REDIRECT_PROTOCOL_NAME_CAPACITY];
 	char iaddr[32];
 	char desc[64];
 	char rhost[32];
@@ -263,14 +265,14 @@ tomato_delete(void)
 		s[sizeof(s) - 1] = 0;
 		while (fgets(s, sizeof(s) - 1, f))
 		{
-			if (sscanf(s, "%3s %hu", proto, &eport) == 2)
+			if (sscanf(s, "%7s %hu", proto, &eport) == 2)
 			{
 				if (proto[0] == '*')
 				{
 					n = upnp_get_portmapping_number_of_entries();
 					while (--n >= 0)
 					{
-						if (upnp_get_redirection_infos_by_index(n, &eport, proto, &iport, iaddr, sizeof(iaddr), desc, sizeof(desc), rhost, sizeof(rhost), &leaseduration) == 0)
+						if (upnp_get_redirection_infos_by_index(n, &eport, proto, sizeof(proto), &iport, iaddr, sizeof(iaddr), desc, sizeof(desc), rhost, sizeof(rhost), &leaseduration) == 0)
 						{
 							upnp_delete_redirection(eport, proto);
 						}

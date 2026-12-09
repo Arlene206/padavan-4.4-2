@@ -1115,7 +1115,7 @@ GetGenericPortMappingEntry(struct upnphttp * h, const char * action, const char 
 	syslog(LOG_INFO, "%s: index=%d", action, index);
 
 	rhost[0] = '\0';
-	r = upnp_get_redirection_infos_by_index((int)index, &eport, protocol, &iport,
+	r = upnp_get_redirection_infos_by_index((int)index, &eport, protocol, sizeof(protocol), &iport,
                                             iaddr, sizeof(iaddr),
 	                                        desc, sizeof(desc),
 	                                        rhost, sizeof(rhost),

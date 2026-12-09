@@ -1,3 +1,10 @@
+## 2026-12-09 — Bound indexed UPnP protocol-name output
+
+- \`upnp_get_redirection_infos_by_index()\` emitted the eight-byte \`UDPLITE\` name without a destination capacity. Tomato save/delete callers supplied \`char proto[4]\`, overwriting adjacent stack data; Tomato reload/delete parsing also limited tokens to three bytes, so saved UDP-Lite mappings could be truncated to UDP. Added a capacity-aware protocol-copy policy, a GNU89 regression for TCP/UDP/UDP-Lite and undersized buffers, and explicit capacities at SOAP/Tomato call sites. Tomato persistence now retains the full seven-character protocol name.
+- Parent main: \`e50632227f0ff2fc9493639e6e17ef4d246f790e\`. Exact-SHA Actions pending at commit creation.
+
+---
+
 ## 2026-12-09 — Reject incomplete Tomato lease records
 
 - `tomato_load()` accepted `sscanf()` results with only four conversions even though the format contains five non-suppressed fields. A truncated or malformed line could therefore pass the guard and read `timestamp` without it having been assigned, creating an arbitrary/indefinite lease or undefined behavior. The parser now initializes `timestamp` for each row and processes a row only when all five conversions succeeded.
