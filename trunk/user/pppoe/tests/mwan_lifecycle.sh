@@ -248,17 +248,17 @@ run
 [ "$(cat "$T/victim")" = 'do not follow this symlink' ] || fail "startup cleanup followed a credential-file symlink"
 grep -q 'pppd file .*options.wan0' "$LOG" || fail "PPPD did not launch with the replacement regular options file"
 echo 'PPPoE-MWAN unlinks stale credential symlinks without following targets before replacement: PASS'
-# mv into an existing directory succeeds but places credentials inside it.
-# Refuse that path and continue independent PPP sessions without publishing.
+# Startup reconciliation fails closed on a stale non-regular credential path:
+# do not create any new macvlans or launch any PPPD until it is removed.
 reset
 mkdir "$OPTIONS/options.wan0"
 run
-[ "$RC" -ne 0 ] || fail "directory option path accepted"
-[ -d "$OPTIONS/options.wan0" ] || fail "non-regular option path was replaced"
-[ -z "$(find "$OPTIONS/options.wan0" -mindepth 1 -print -quit)" ] || fail "staged credentials were moved inside the directory"
-! grep -q 'pppd file .*options.wan0' "$LOG" || fail "PPPD launched with directory options path"
-grep -q 'pppd file .*options.wan1' "$LOG" || fail "second PPP session did not continue after first path failure"
-echo 'PPPoE-MWAN refuses non-regular credential paths: PASS'
+[ "$RC" -ne 0 ] || fail "startup accepted a directory at the managed options path"
+[ -d "$OPTIONS/options.wan0" ] || fail "startup removed or replaced a non-regular options directory"
+[ -z "$(find "$OPTIONS/options.wan0" -mindepth 1 -print -quit)" ] || fail "startup wrote credentials inside the directory"
+! grep -q '^ip link add ' "$LOG" || fail "startup created macvlans before stale credential cleanup completed"
+! grep -q '^pppd file ' "$LOG" || fail "startup launched PPPD after stale credential cleanup failed"
+echo 'PPPoE-MWAN fails closed on stale non-regular credential paths before creating interfaces or launching PPPD: PASS'
 
 # Keep removing other files even when one managed path is unsafe.
 rmdir "$OPTIONS/options.wan0" || fail "previous path-safety test did not leave its empty directory"
