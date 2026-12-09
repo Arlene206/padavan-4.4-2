@@ -214,8 +214,15 @@ int pptp_manager(int argc, char **argv)
                 exit(-1);
         }
         
-        sigpipe_assign(SIGCHLD);
-        sigpipe_assign(SIGTERM);
+        if (sigpipe_assign(SIGCHLD) < 0 || sigpipe_assign(SIGTERM) < 0) {
+                int saved_errno = errno ? errno : EIO;
+
+                syslog(LOG_ERR, "MGR: unable to install signal handlers!");
+                errno = saved_errno;
+                syslog_perror("sigpipe_assign");
+                sigpipe_close();
+                exit(-1);
+        }
         sig_fd = sigpipe_fd();
         if (!pptpd_select_fd_is_safe(sig_fd)) {
                 syslog(LOG_ERR,

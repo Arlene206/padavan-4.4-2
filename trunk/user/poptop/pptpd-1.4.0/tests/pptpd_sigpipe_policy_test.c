@@ -62,6 +62,68 @@ struct fcntl_state {
 
 static struct fcntl_state fcntl_state;
 
+struct sigaction_state {
+    int expected_signum;
+    void (*expected_handler)(int);
+    int result;
+    int result_errno;
+    int calls;
+    int saw_empty_mask;
+    int saw_null_old_action;
+};
+static struct sigaction_state sigaction_state;
+static void scripted_handler(int signum) { (void)signum; }
+static int scripted_sigaction(int signum, const struct sigaction *action,
+                              struct sigaction *old_action)
+{
+    sigaction_state.calls++;
+    assert(signum == sigaction_state.expected_signum);
+    assert(action != NULL);
+    assert(action->sa_handler == sigaction_state.expected_handler);
+    sigaction_state.saw_empty_mask =
+        sigismember(&action->sa_mask, SIGCHLD) == 0 &&
+        sigismember(&action->sa_mask, SIGTERM) == 0;
+    sigaction_state.saw_null_old_action = old_action == NULL;
+    if (sigaction_state.result < 0)
+        errno = sigaction_state.result_errno;
+    return sigaction_state.result;
+}
+static void reset_sigaction_state(int signum, int result, int error)
+{
+    memset(&sigaction_state, 0, sizeof(sigaction_state));
+    sigaction_state.expected_signum = signum;
+    sigaction_state.expected_handler = scripted_handler;
+    sigaction_state.result = result;
+    sigaction_state.result_errno = error;
+}
+static void test_signal_handler_assignment_succeeds(void)
+{
+    reset_sigaction_state(SIGTERM, 0, 0);
+    assert(pptpd_sigpipe_assign_handler(SIGTERM, scripted_handler,
+                                         scripted_sigaction) == 0);
+    assert(sigaction_state.calls == 1);
+    assert(sigaction_state.saw_empty_mask && sigaction_state.saw_null_old_action);
+}
+static void test_signal_handler_assignment_propagates_failure(void)
+{
+    reset_sigaction_state(SIGCHLD, -1, EINVAL);
+    errno = EDOM;
+    assert(pptpd_sigpipe_assign_handler(SIGCHLD, scripted_handler,
+                                         scripted_sigaction) == -1);
+    assert(errno == EINVAL && sigaction_state.calls == 1);
+}
+static void test_signal_handler_assignment_rejects_invalid_input(void)
+{
+    reset_sigaction_state(SIGTERM, 0, 0);
+    errno = EDOM;
+    assert(pptpd_sigpipe_assign_handler(0, scripted_handler,
+                                         scripted_sigaction) == -1);
+    assert(errno == EINVAL && sigaction_state.calls == 0);
+    assert(pptpd_sigpipe_assign_handler(SIGTERM, NULL,
+                                         scripted_sigaction) == -1);
+    assert(errno == EINVAL && sigaction_state.calls == 0);
+}
+
 static int scripted_fcntl(int fd, int command, int argument)
 {
     int call = fcntl_state.calls++;
@@ -211,6 +273,9 @@ static void test_termination_and_child_events_are_prioritized(void)
 
 int main(void)
 {
+    test_signal_handler_assignment_succeeds();
+    test_signal_handler_assignment_propagates_failure();
+    test_signal_handler_assignment_rejects_invalid_input();
     test_pipe_descriptor_flags_are_preserved();
     test_pipe_descriptor_configuration_stops_on_fcntl_failure();
     test_invalid_pipe_descriptor_is_rejected();

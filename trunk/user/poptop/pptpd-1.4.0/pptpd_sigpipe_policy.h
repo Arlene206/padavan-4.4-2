@@ -5,11 +5,34 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <stddef.h>
+#include <string.h>
 #include <sys/types.h>
 
 typedef ssize_t (*pptpd_sigpipe_write_fn)(int, const void *, size_t);
 
 typedef int (*pptpd_sigpipe_fcntl_fn)(int, int, int);
+typedef int (*pptpd_sigpipe_sigaction_fn)(int, const struct sigaction *,
+                                          struct sigaction *);
+
+/* Install a signal handler and propagate sigaction(2) errors. */
+static inline int
+pptpd_sigpipe_assign_handler(int signum, void (*handler)(int),
+                             pptpd_sigpipe_sigaction_fn sigaction_fn)
+{
+    struct sigaction action;
+
+    if (signum <= 0 || handler == NULL || sigaction_fn == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    memset(&action, 0, sizeof(action));
+    action.sa_handler = handler;
+    if (sigemptyset(&action.sa_mask) < 0)
+        return -1;
+
+    return sigaction_fn(signum, &action, NULL);
+}
 
 /*
  * Make a signal-pipe descriptor close-on-exec, and optionally nonblocking.

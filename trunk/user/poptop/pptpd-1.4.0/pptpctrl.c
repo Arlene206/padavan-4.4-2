@@ -207,7 +207,16 @@ int main(int argc, char **argv)
                 close(clientSocket);
                 return 1;
         }
-        sigpipe_assign(SIGTERM);
+        if (sigpipe_assign(SIGTERM) < 0) {
+                int saved_errno = errno ? errno : EIO;
+
+                syslog(LOG_ERR, "CTRL: Failed to install SIGTERM handler");
+                errno = saved_errno;
+                syslog_perror("sigpipe_assign");
+                sigpipe_close();
+                close(clientSocket);
+                return 1;
+        }
         NOTE_VALUE(PAC, call_id_pair, htons(-1));
         NOTE_VALUE(PNS, call_id_pair, htons(-1));
 

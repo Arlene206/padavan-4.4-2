@@ -201,13 +201,9 @@ void sigpipe_handler(int signum)
 }
 
 /* assign a signal number to the pipe */
-void sigpipe_assign(int signum)
+int sigpipe_assign(int signum)
 {
-  struct sigaction sa;
-
-  memset(&sa, 0, sizeof(sa));
-  sa.sa_handler = sigpipe_handler;
-  sigaction(signum, &sa, NULL);
+  return pptpd_sigpipe_assign_handler(signum, sigpipe_handler, sigaction);
 }
 
 /* return the signal pipe read file descriptor for select(2) */

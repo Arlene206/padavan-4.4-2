@@ -66,8 +66,8 @@ int sigpipe_create();
 /* generic handler for signals, writes signal number to pipe */
 void sigpipe_handler(int signum);
 
-/* assign a signal number to the pipe */
-void sigpipe_assign(int signum);
+/* assign a signal number to the pipe; returns -1 with errno on failure */
+int sigpipe_assign(int signum);
 
 /* return the signal pipe read file descriptor for select(2) */
 int sigpipe_fd();

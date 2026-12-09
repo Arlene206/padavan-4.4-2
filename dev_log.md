@@ -1,3 +1,11 @@
+## 2026-12-08 — Fail closed when PoPToP cannot install signal handlers
+
+- Parent main: `79f4228e557681362f7f996ca2564090cbbbbabf`. `sigpipe_assign()` discarded the return from `sigaction(2)`, so the manager could continue accepting connections without its SIGCHLD reaper, and a per-client control child could enter its session loop without the SIGTERM cleanup handler.
+- Return installation errors through a testable policy wrapper. The manager now aborts before accepting connections unless both SIGCHLD and SIGTERM handlers are installed; the control child closes its signal pipe/client socket and returns failure if SIGTERM installation fails.
+- Added GNU89/ASan/UBSan cases for success, invalid arguments and injected `sigaction()` failure, plus source contracts for both startup gates. Exact-head PoPToP and XY-C1 Actions pending; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Keep DHCPv6 control-socket diagnostics aligned with normalized errno
 
 - Parent main: `8cefd0c7af1a06f2490eea41ac821f7b2cc0a770`. Follow-up review found the new recoverable `ifaddrconf()` socket/index error paths captured and normalized errno but restored it only after `bb_perror_msg()`. An errno-less socket failure could therefore print “Success”, and a close error could be logged instead of the primary SIOGIFINDEX failure, even though the caller eventually received the intended errno.

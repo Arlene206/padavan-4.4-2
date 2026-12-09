@@ -8,6 +8,7 @@ SOURCE_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpctrl.c"
 POLICY_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptp_select_fd_policy.h"
 TEST_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptp_select_fd_policy_test.c"
 COMPAT_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/compat.c"
+MANAGER_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c"
 SIGPIPE_POLICY_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h"
 SIGPIPE_TEST_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_sigpipe_policy_test.c"
 TEST_RUNNER_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptp_select_fd_policy.sh"
@@ -18,6 +19,7 @@ source = SOURCE_PATH.read_text()
 policy = POLICY_PATH.read_text()
 test = TEST_PATH.read_text()
 compat_source = COMPAT_PATH.read_text()
+manager_source = MANAGER_PATH.read_text()
 sigpipe_policy = SIGPIPE_POLICY_PATH.read_text()
 sigpipe_test = SIGPIPE_TEST_PATH.read_text()
 test_runner = TEST_RUNNER_PATH.read_text()
@@ -145,6 +147,34 @@ close_end = compat_source.index("\n}", close_start) + 2
 close_fn = compat_source[close_start:close_end]
 require("sigpipe[0] = -1" in close_fn and "sigpipe[1] = -1" in close_fn,
         "closed signal-pipe descriptors must be invalidated")
+assign_start = compat_source.index("int sigpipe_assign(int signum)")
+assign_end = compat_source.index("\n}", assign_start) + 2
+assign_fn = compat_source[assign_start:assign_end]
+require("return pptpd_sigpipe_assign_handler(signum, sigpipe_handler, sigaction);" in assign_fn,
+        "sigaction failure must reach the caller")
+manager_assign = manager_source.index(
+    "if (sigpipe_assign(SIGCHLD) < 0 || sigpipe_assign(SIGTERM) < 0)"
+)
+manager_end = manager_source.index("sig_fd = sigpipe_fd();", manager_assign)
+manager_gate = manager_source[manager_assign:manager_end]
+require("syslog_perror(\"sigpipe_assign\")" in manager_gate and
+        "sigpipe_close();" in manager_gate and "exit(-1);" in manager_gate,
+        "manager must abort on signal handler installation failure")
+ctrl_assign = source.index("if (sigpipe_assign(SIGTERM) < 0)")
+ctrl_end = source.index("NOTE_VALUE(PAC, call_id_pair", ctrl_assign)
+ctrl_gate = source[ctrl_assign:ctrl_end]
+require("syslog_perror(\"sigpipe_assign\")" in ctrl_gate and
+        "sigpipe_close();" in ctrl_gate and "close(clientSocket);" in ctrl_gate and
+        "return 1;" in ctrl_gate,
+        "control child must abort if SIGTERM installation fails")
+for marker in ("pptpd_sigpipe_assign_handler", "struct sigaction action",
+               "sigaction_fn(signum, &action, NULL)", "sigemptyset(&action.sa_mask)"):
+    require(marker in sigpipe_policy, f"signal setup policy missing {marker}")
+for marker in ("test_signal_handler_assignment_succeeds",
+               "test_signal_handler_assignment_propagates_failure",
+               "test_signal_handler_assignment_rejects_invalid_input"):
+    require(marker in sigpipe_test, f"signal setup regression missing {marker}")
+
 for marker in ("F_GETFD", "F_SETFD", "FD_CLOEXEC", "F_GETFL", "F_SETFL"):
     require(marker in sigpipe_policy, f"descriptor configuration policy missing {marker}")
 for marker in ("test_pipe_descriptor_flags_are_preserved",
