@@ -567,7 +567,11 @@ assert "eloop_cancel_timeout(Ap_handle_session_timer, apd, sta)" in FREE_STA
 assert FREE_STA.index("eloop_cancel_timeout(Ap_handle_session_timer, apd, sta)") < FREE_STA.index("Ap_sta_hash_del(apd, sta)")
 print("PASS: station removal cancels session timeout before freeing its context")
 
-SESSION_TIMER = body(STA_INFO, "void Ap_handle_session_timer(")
+SESSION_TIMER_MARKER = "static void Ap_handle_session_timer("
+SESSION_TIMER_START = STA_INFO.rfind(SESSION_TIMER_MARKER)
+assert SESSION_TIMER_START >= 0
+assert SESSION_TIMER_START > STA_INFO.find(SESSION_TIMER_MARKER)
+SESSION_TIMER = body(STA_INFO[SESSION_TIMER_START:], SESSION_TIMER_MARKER)
 SESSION_TIMER_IOCTL_ERROR = SESSION_TIMER.split("if (RT_ioctl", 1)[1].split("\n\t}", 1)[0]
 assert "free(buf);" in SESSION_TIMER_IOCTL_ERROR
 assert SESSION_TIMER_IOCTL_ERROR.index("free(buf);") < SESSION_TIMER_IOCTL_ERROR.index("return;")
