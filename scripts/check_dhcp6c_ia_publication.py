@@ -382,7 +382,10 @@ assert "test_control_socket_open_failure_is_retryable" in test
 assert "static const int errors[] = { EMFILE, ENODEV, ENXIO, 0 };" in test
 
 ifindex_call = "ioctl(sk, SIOGIFINDEX, &ifr)"
-assert preceded_by_errno_clear(socket_body, ifindex_call)
+ifindex_call_pos = socket_body.index(ifindex_call)
+ifindex_if_pos = socket_body.rfind("if (", 0, ifindex_call_pos)
+ifindex_clear_pos = socket_body.rfind("errno = 0;", 0, ifindex_if_pos)
+assert 0 <= ifindex_clear_pos < ifindex_if_pos < ifindex_call_pos
 ifindex_lookup = socket_body.index("if (" + ifindex_call + " != 0)")
 ifindex_capture = socket_body.index(
     "ifindex_errno = udhcp_socket_operation_errno(-1, errno);",

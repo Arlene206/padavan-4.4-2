@@ -1,5 +1,10 @@
 ## 2026-12-08 rolling-window rotation
 
+- [part-070.md](2026/12/part-070.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-08 持续开发** through **2026-12-08 — Match PoPToP checker to quoted signal-policy test path**; 100682 UTF-8 bytes; Git blob `c3d9bb2499a0ebe810c745026385f0b51c621d24`.
+- The pre-rotation root `dev_log.md` contained 121 complete records after this checker-repair entry (source blob `ce48b82e548028ff23ca6a71221272bbe33f0319`). The oldest 100 were archived verbatim; the newest 20 previous records plus the new repair record remain at the root.
+
+## 2026-12-08 rolling-window rotation
+
 - [part-069.md](2026/12/part-069.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-08 — Normalize the remaining WAN DHCP inline route contract** through **2026-12-08 — Harden wpa_supplicant daemon PID-file publication and cleanup**; 116336 UTF-8 bytes; Git blob `859346340025b753ccee8031994e9a0db3281aaa`.
 - The pre-rotation root contained 121 complete records (source blob `dac8ce2a1d8de353c2dacf582bc5e0b45ff0f5a8`). The oldest 100 were archived verbatim; the newest 21 remain in root `dev_log.md`.
 
@@ -72,6 +77,7 @@
 
 | Archive file | Records | Date order | Bytes | Git blob SHA |
 |---|---:|---|---:|---|
+| `docs/dev-log/2026/12/part-070.md` | 100 | 2026-12-08 持续开发 → 2026-12-08 — Match PoPToP checker to quoted signal-policy test path | 100682 | `c3d9bb2499a0ebe810c745026385f0b51c621d24` |
 | `docs/dev-log/2026/11/part-001.md` | 294 | 2026-11-05 → 2026-11-06 | 357382 | `5d2cfa2439d7b1be33333cee6964c005c81dc5ad` |
 | `docs/dev-log/2026/11/part-002.md` | 275 | 2026-11-06 → 2026-11-08 | 357977 | `164858e25153406e26e3f2b9bb6f3904557d5cda` |
 | `docs/dev-log/2026/11/part-003.md` | 78 | 2026-11-08 → 2026-11-09 | 216933 | `f5e28c56ef9055a12f1b0ce7bc9ebd6fbc438233` |

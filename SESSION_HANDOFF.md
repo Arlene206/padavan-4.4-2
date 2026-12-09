@@ -1,11 +1,10 @@
 # 2026-12-08 接力状态（当前更新）
 
-- 当前切片父提交：`6594f698356ca91d508f5e5f0598f10e04cfc90e`。已修复 `ifaddrconf()` 在临时 IPv6 control socket 的 `socket()` 创建失败时调用 `xsocket()` 直接终止 DHCPv6 客户端的问题；现在规范化 errno 并返回 -1，让 IA/PD 发布和清理状态机重试。socket 层 ENODEV/ENXIO 不再误判成指定接口已消失；接口索引 ioctl 仍按目标接口语义判定清理完成。
-- 回归新增 EMFILE/ENODEV/ENXIO/errno-less control socket 失败均须 retry；source checker 锁定普通 socket、失败返回、不得调用 `dhcp6c_ia_ifaddr_change_complete()`、ioctl 错误顺序及 logger 后 errno 恢复。DHCPv6 IA Actions 将在新 SHA 上验证。
-- 前一提交 `6594f698`：DHCPv4/v6 packet sender errno host regression #48203328892 PASS；handoff documentation #48203328929 PASS；process inventory #48203328906 PASS；NVRAM #48203328789 PASS；USB #48203328937 PASS；HTTPD #48203328907、MiniUPnP #48203328816/#48203328916/#48203328842、802.1x #48203328828、workflow size #48203328833 PASS。XY-C1 #48203328904 和 process lifecycle #48203328851 当时仍 IN_PROGRESS，后续必须复查最终结论。
-- `5c9cee2f` BusyBox smaps checker follow-up #48202516453 PASS。旧的 process test SHA #48203169614 为 CANCELLED；应以 #48203328851 的结果作为后续判断，不得将取消当作通过。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，不得修改；所有新改动只在 main，以完整 tree/commit + expected-SHA 非强制更新。
-- 下一项：验证本提交的 DHCPv6 IA host regression/checker exact SHA；复查 `6594f698` 的 XY-C1 和 process lifecycle 运行。随后审计 DHCPv6 receive/listen socket 的可恢复打开、绑定和关闭错误路径。固件 L3 和实体设备 L4 均 NOT VERIFIED。
+- 当前工程父提交：`846bb649dbfbebff0a397476008820c91a7fedc6`。DHCPv6 `ifaddrconf()` 已将 control-socket 创建从 fatal `xsocket()` 改为 errno 规范化的普通 `socket()` 失败返回，使 IA 地址/PD 发布和删除进入原有重试路径；socket 层 ENODEV/ENXIO 不会被误判为接口已消失。
+- `846bb649` exact SHA 的 DHCPv6 IA C 回归步骤全部 PASS（GNU89、ASan/UBSan，含 EMFILE/ENODEV/ENXIO/errno-less 新用例）；最终 source checker 因本次新增调用不存在的 `preceded_by_errno_clear()` 而 FAIL。当前修复改为显式源码位置断言，待新 SHA 重跑。相同 SHA 的 AI handoff 因 root dev_log 到达 120 条而 FAIL；本提交已按规则将最旧 100 条逐字节归档至 part-070，root 保留 21 条并更新 INDEX。
+- `6594f698` exact SHA：DHCP packet send errno #48203328892 PASS，AI handoff #48203328929 PASS，Process inventory #48203328906 PASS，Process lifecycle #48203328851 PASS，NVRAM #48203328789 PASS，USB #48203328937 PASS，HTTPD #48203328907 PASS，MiniUPnP #48203328816/#48203328916/#48203328842 PASS，802.1x #48203328828 PASS，workflow-size #48203328833 PASS。XY-C1 #48203328904 在最后一次查询仍 IN_PROGRESS。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，不得修改；新改动只在 main，以完整 tree/commit + expected-SHA 非强制更新。
+- 下一项：检查新提交的 DHCPv6 IA source checker 与 AI handoff archive validation 是否 PASS；读取新 SHA XY-C1、process inventory 和其余 Actions 的最终状态。之后继续审计 DHCPv6 receive/listen socket 的可恢复错误路径。固件 L3 和实体设备 L4 均 NOT VERIFIED。
 
 ---
 
