@@ -22,6 +22,8 @@ PROCPS = (BB / "libbb/procps.c").read_text()
 PROCPS_IO_POLICY = (BB / "libbb/procps_io_policy.h").read_text()
 PROCPS_SCAN_ALLOC_POLICY = (BB / "include/procps_scan_alloc_policy.h").read_text()
 PROCPS_SCAN_ALLOC_TEST = (BB / "libbb/tests/procps_scan_alloc_policy.c").read_text()
+PROCPS_ARGV_RESET_POLICY = (BB / "include/procps_argv_reset_policy.h").read_text()
+PROCPS_ARGV_RESET_TEST = (BB / "libbb/tests/procps_argv_reset_policy.c").read_text()
 PROCPS_IO_TEST = (BB / "libbb/tests/procps_io_policy.c").read_text()
 LSOF = (BB / "procps/lsof.c").read_text()
 PS = (BB / "procps/ps.c").read_text()
@@ -77,6 +79,43 @@ require('#include "procps_scan_alloc_policy.h"' in PROCPS and
         "test_opendir_failure_releases_state_and_preserves_error" in PROCPS_SCAN_ALLOC_TEST and
         "test_success_preserves_errno_and_returns_open_directory" in PROCPS_SCAN_ALLOC_TEST,
         "procps scan initialization must return allocation/open failures instead of exiting while callers have peers stopped")
+
+scan_loop_start = scan_entry.index("for (;;) {")
+scan_argv_reset = scan_entry.index(
+    "procps_scan_reset_argv(&sp->argv0, &sp->argv_len);", scan_loop_start
+)
+scan_exe_reset = scan_entry.index("free(sp->exe);", scan_argv_reset)
+scan_context_reset = scan_entry.index("free(sp->context);", scan_exe_reset)
+scan_first_task_readdir = scan_entry.index(
+    "procps_readdir_with_retry(sp->task_dir)", scan_loop_start
+)
+scan_first_proc_readdir = scan_entry.index(
+    "procps_readdir_with_retry(sp->dir)", scan_loop_start
+)
+scan_pid_parse = scan_entry.index(
+    "pid = bb_strtou(entry->d_name, NULL, 10);", scan_first_proc_readdir
+)
+scan_context_read = scan_entry.index("getpidcon(sp->pid, &sp->context)")
+scan_exe_read = scan_entry.index("sp->exe = xmalloc_readlink(filename)")
+scan_argv_read = scan_entry.index("read_to_alloc_buf(filename, &cmdline")
+scan_argv_block = scan_entry[
+    scan_entry.index("if (flags & (PSSCAN_ARGV0|PSSCAN_ARGVN))"):
+    scan_entry.index("#endif", scan_entry.index("if (flags & (PSSCAN_ARGV0|PSSCAN_ARGVN))"))
+]
+require('#include "procps_argv_reset_policy.h"' in PROCPS and
+        "procps_scan_reset_argv" in PROCPS_ARGV_RESET_POLICY and
+        "test_reset_releases_previous_argv_and_length" in PROCPS_ARGV_RESET_TEST and
+        "test_reset_is_safe_for_empty_and_repeated_state" in PROCPS_ARGV_RESET_TEST and
+        scan_loop_start < scan_argv_reset < scan_exe_reset < scan_context_reset <
+        scan_first_task_readdir < scan_first_proc_readdir < scan_pid_parse and
+        scan_context_reset < scan_context_read and
+        scan_exe_reset < scan_exe_read and
+        scan_argv_reset < scan_argv_read and
+        "free(sp->argv0);" not in scan_argv_block and
+        "sp->argv0 = NULL;" not in scan_argv_block and
+        "sp->argv_len = 0;" not in scan_argv_block and
+        scan_entry.count("procps_scan_reset_argv(") == 1,
+        "procps_scan must clear argv, executable and context identity before a per-PID early exit can leak old metadata")
 
 KILL5_TEST = (BB / "libbb/tests/killall5_scan_policy.c").read_text()
 START_STOP_DAEMON = (BB / "debianutils/start_stop_daemon.c").read_text()

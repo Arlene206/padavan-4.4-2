@@ -14,6 +14,7 @@
 #include "procps_io_policy.h"
 #include "procps_stat_policy.h"
 #include "procps_scan_alloc_policy.h"
+#include "procps_argv_reset_policy.h"
 
 
 /* Read a fresh stat generation with bounded EINTR retries. */
@@ -451,6 +452,19 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 		char filename[sizeof("/proc/%u/task/%u/cmdline") + sizeof(int)*3 * 2];
 		char *filename_tail;
 
+/*
+ * A /proc entry may disappear at any point below and take an early continue.
+ * Clear owned per-PID strings before any such path so the next returned entry
+ * cannot inherit argv, executable or SELinux metadata from the previous PID.
+ */
+		procps_scan_reset_argv(&sp->argv0, &sp->argv_len);
+		free(sp->exe);
+		sp->exe = NULL;
+#if ENABLE_SELINUX
+		free(sp->context);
+		sp->context = NULL;
+#endif
+
 #if ENABLE_FEATURE_SHOW_THREADS
 		if (sp->task_dir) {
 			entry = procps_readdir_with_retry(sp->task_dir);
@@ -517,8 +531,6 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 
 #if ENABLE_SELINUX
 		if (flags & PSSCAN_CONTEXT) {
-			free(sp->context);
-			sp->context = NULL;
 			if (getpidcon(sp->pid, &sp->context) < 0)
 				sp->context = NULL;
 		}
@@ -756,8 +768,6 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 			int exe_error;
 
 			strcpy(filename_tail, "exe");
-			free(sp->exe);
-			sp->exe = NULL;
 			errno = 0;
 			sp->exe = xmalloc_readlink(filename);
 			if (!sp->exe) {
@@ -812,9 +822,6 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 			char *cmdline = NULL;
 			size_t cmdline_length = 0;
 
-			free(sp->argv0);
-			sp->argv0 = NULL;
-			sp->argv_len = 0;
 			strcpy(filename_tail, "cmdline");
 			if (read_to_alloc_buf(filename, &cmdline,
 					      &cmdline_length) != 0) {
