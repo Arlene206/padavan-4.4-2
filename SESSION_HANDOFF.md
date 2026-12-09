@@ -5,18 +5,32 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Latest product-source checkpoint: `b92a526064cb8e8b5347087c9fa424004c3e8b75` (main ancestor). Its RADIUS clock-failure C fixtures compiled and ran under GNU89/Werror/ASan/UBSan; the overall focused workflow still needed a corrected source contract. The current main commits after this baseline are checker/documentation-only.
+- Current main: `06becb8d4db87597f5f3bc518fd9d0154f7c3e86` (checker-only follow-up). Latest product-source SHA: `20926c9aafc79437132d727b2085e8251aee8f11`; its LPRng legacy PID parser is strict decimal-only, matching the on-disk `SERVER` format. No intervening source changes after that product SHA.
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains immutable; never modify, move, delete, merge or use it for development.
 - Startup protocol and handoff recovery were performed once in this session. Do not repeat broad startup audits or re-check already completed source changes without a material code change.
 - Keep all work on main using complete blobs + one Git tree + one commit, then a non-forced expected-SHA ref update. Never force-push.
 
-## Active task
+## Active task — LPRng queue-owner lifecycle and exact-head CI
 
-- Product-source parent: `b92a526064cb8e8b5347087c9fa424004c3e8b75`. The RADIUS queue/timer/time-failure code and policy fixtures remain unchanged by the following checker/docs commits. Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never alter.
-- Exact 802.1x push #48427796982 on checker SHA `80bf5597645615ad44aa8a791c59656de262f9f5`: all GNU89/Werror/ASan/UBSan compiles and runtime regressions PASS, including RADIUS retry timer allocation/queue-count/response-reschedule/identifier-reuse/clock-failure. The source checker then failed because it asserted the obsolete test name `test_empty_queue_cancels_old_timeout()`; the current test is `test_identifier_reuse_prune_cancels_old_timeout()`, which explicitly verifies cancellation with no replacement registration. This commit updates only that checker symbol.
-- Exact AI handoff docs #48427796868 on `80bf559...` failed because part-074 existed but the index inventory parser requires a pipe-delimited metadata row; prose-only link was insufficient. This commit adds the required row with exact count, UTF-8 bytes and Git blob SHA. Previous docs run #48425770496 on `7506a094...` passed.
-- L3 result for the unchanged product-source SHA `b92a526...`: XY-C1 #48425325567 PASS, including Build XY-C1, TRX verification and artifact upload; NVRAM #48425325617 PASS. The current commits are test/docs-only. No hardware L4 claim.
-- Exact new-SHA 802.1x and AI handoff-docs runs must be checked after this commit. Do not repeat the product-source firmware build for checker/index-only changes.
+- The active source slice is the LPRng generation-aware queue-owner path. Commits on main include:
+  - `7e32be4`: malformed generation + invalid PID is UNKNOWN/active.
+  - `44df6b6`: a bare/unparseable `SERVER_IDENTITY` remains UNKNOWN; do not silently fall back to legacy PID-only semantics.
+  - `078ca3d`: queue job and per-destination scheduling use the shared generation-aware probe instead of raw nonzero PID checks.
+  - `49b2b0c`: queue restart preserves a live or UNKNOWN worker; clear stale metadata only after the shared probe proves it gone.
+  - `7b00382`: PID liveness is fail-closed on EPERM and unexpected probe errors; only ESRCH proves disappearance.
+  - `2cdcb03`: source checker updated to require the shared liveness probe in done-job cleanup.
+  - `2f6d94d`: destination completion resets `SERVER` and `SERVER_IDENTITY` together, preventing completed multi-destination jobs from remaining permanently UNKNOWN.
+  - `f4ec5b7`: malformed legacy `SERVER` PIDs fail closed.
+  - `20926c9`: legacy PID parser accepts decimal digits only (leading zeroes remain decimal; hexadecimal, signs, whitespace and non-digits are rejected), with errno preservation and regression coverage.
+  - `06becb8`: checker-only correction after exact Actions exposed a Python type error in a marker tuple.
+- Host regressions are GNU89/Werror/ASan/UBSan policy tests. Exact Actions observed:
+  - On product source SHA `20926c9`, LPRng lock/errno regression #48434791057 PASS; process inventory #48434791175 PASS; HTTPD regression #48434791099 PASS.
+  - LPRng SIGCHLD integration #48434791034 FAILED only in the source checker after both queue-owner C binaries and the earlier PID-probe checker printed PASS. The failure was a TypeError caused by a boolean accidentally included in a tuple of string markers. The correction is commit `06becb8`; exact rerun #48434967629 was in progress at last check.
+  - NVRAM audit #48434791025 was in progress (22/24 steps completed) at last check.
+  - XY-C1 firmware run #48434791046 on product source SHA `20926c9` was in Build XY-C1 (48/55 steps completed; no TRX or artifact result yet). Current main `06becb8` only changes a Python checker, so the firmware product-input SHA remains `20926c9`.
+  - HTTPD rerun #48434967535 on checker SHA `06becb8` was in progress at last check.
+- L3 is NOT VERIFIED for `20926c9` until its exact-source XY-C1 workflow completes Build, TRX verification and artifact upload. Physical-router L4 is NOT VERIFIED.
+- After exact-head CI is green, continue with a distinct source-level reliability defect from the current module inventory/priority queue; do not repeat completed LPRng work unless a new regression is evidenced.
 
 ## Prior source milestones
 
@@ -104,9 +118,9 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect exact-head 802.1x and AI handoff docs runs for this correction. Confirm the checker validates the current identifier-prune test, the archive inventory row is accepted, and the archive SHA/size/count are correct.
-2. If both pass, continue the priority queue. The closed/unmerged legacy PR #1 (`ba48e22609e0c81ad757b06756fe91d05f39cbf6`) is substantially behind/diverged; initial comparison shows its production work is already superseded on main: current AliDDNS uses the HMAC helper and an additional session helper, and current copyscripts CA installation uses private staging, metadata/entry validation and checked publication rather than the PR's simple mkdir/tar/readable-file sequence. Finish checking the PR's tests/workflow for any unique, still-useful regression coverage; do not port duplicate production code or develop on its branch.
-3. After PR #1 coverage review, select the next still-open roadmap item by current status/evidence; make a source-level fix, regression and focused validation as one atomic main slice.
+1. Fetch live `main` and inspect exact-head LPRng #48434967629 on `06becb8`. The preceding run #48434791034 failed at the marker loop with `TypeError: 'in <string>' requires string as left operand, not bool`; commit `06becb8` removes the boolean tuple entry and tests the strict-decimal source contract separately. Verify all policy binaries and source contracts pass.
+2. Poll XY-C1 #48434791046 (product-source SHA `20926c9`) and NVRAM #48434791025. The XY job was at Build (48/55) at last observation. Claim L3 only if Build XY-C1, TRX verification and artifact upload all succeed on that same product-source SHA. Poll HTTPD rerun #48434967535 as well; it is a checker-only follow-up.
+3. If CI closes, select the next still-open source defect from the current inventory and roadmap. Implement code + regression + focused verification in a separate atomic commit; preserve the exact-SHA evidence and do not reopen closed work without new evidence.
 4. Preserve backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; no physical-router L4 result is available.
 
 ## Mandatory handoff checkpoint

@@ -1,3 +1,13 @@
+## 2026-12-10 — LPRng queue-owner generations and strict legacy PID parsing
+
+- Main product-source SHA `20926c9aafc79437132d727b2085e8251aee8f11` completes a multi-step LPRng ownership hardening: scheduler checks job and destination generations; queue restart preserves live/UNKNOWN workers; done-job cleanup uses the shared owner probe; destination completion clears both PID and generation; malformed identity and legacy PID metadata fail closed; EPERM/unknown liveness cannot be mistaken for disappearance.
+- The legacy `SERVER` parser is decimal-only, checks full-string and pid_t range, preserves errno, accepts leading-zero decimal values and rejects octal/hex/sign/whitespace aliases. GNU89/Werror/ASan/UBSan queue-owner policy tests passed in exact lock-policy run #48434791057.
+- Exact source evidence: process inventory #48434791175 PASS; HTTPD #48434791099 PASS; LPRng lock/errno #48434791057 PASS. SIGCHLD integration #48434791034 exposed a Python TypeError in the source checker after its C policy tests and preceding contracts passed. Checker-only fix #06becb8 was committed; exact rerun #48434967629 was in progress at checkpoint. NVRAM #48434791025 and XY-C1 #48434791046 were also still running; XY-C1 was at Build with TRX/artifact pending.
+- L3 for product SHA `20926c9` remains pending until Build, TRX and artifact upload pass on that exact source tree. Physical-router L4 remains unverified.
+- Result: current documentation checkpoint; no new production source change in this log entry.
+
+---
+
 ## 2026-12-10 — Align RADIUS retry checker with identifier-prune timeout regression
 
 - Base main SHA: `80bf5597645615ad44aa8a791c59656de262f9f5`. Exact 802.1x run #48427796982 executed all GNU89/Werror/ASan/UBSan compile and runtime steps successfully. The remaining source-checker failure was a stale test-name assertion: it expected `test_empty_queue_cancels_old_timeout()`, while the current policy fixture exposes `test_identifier_reuse_prune_cancels_old_timeout()`, covering the prune-to-empty cancellation path.
