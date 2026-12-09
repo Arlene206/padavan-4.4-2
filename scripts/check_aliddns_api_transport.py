@@ -573,7 +573,7 @@ require('keeper child PID $keeper_child_pid is missing from original group snaps
         'cat "$KEEPER_STOP_LOG" >&2' in lifecycle_test,
         "nested-worker regression must prove the child PID is anchored and print the precise stop diagnostic")
 require('KEEPER_READY="$TEST_DIR/keeper-ready"' in lifecycle_test and
-        "printf 'ready\\\\n' > \"$KEEPER_READY\"" in lifecycle_test and
+        'printf \\'%s\\\\n\\' \"\${$}\" > \"$KEEPER_READY\"' in lifecycle_test and
         'while [ ! -e "$KEEPER_READY" ]' in lifecycle_test and
         'command sleep 0.1' in lifecycle_test,
         "nested-worker stop regression must wait for the TERM-ignoring child before capturing original group members")
