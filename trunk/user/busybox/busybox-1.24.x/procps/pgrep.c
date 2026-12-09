@@ -33,6 +33,8 @@
 //usage:     "\n	-s	Match session ID (0 for current)"
 //usage:     "\n	-P	Match parent process ID"
 
+#include <stdlib.h>
+
 #include "libbb.h"
 #include "xregex.h"
 #include "../libbb/procps_io_policy.h"
@@ -68,6 +70,13 @@ struct pgrep_pid_candidate {
 	pid_t pid;
 	unsigned long start_time;
 };
+
+/* Keep pgrep/pkill allocation failures recoverable instead of using xrealloc. */
+static void *
+pgrep_pidlist_realloc(void *items, size_t bytes)
+{
+	return realloc(items, bytes);
+}
 
 
 #define PGREP_PROCFS_READ_SIZE 1024U
@@ -274,6 +283,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	int scan_mask;
 	int matched_pid;
 	int scan_error;
+	int allocation_error;
 	int pending_count;
 	int i;
 	int identity_error;
@@ -281,6 +291,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	int last_generation_valid;
 	unsigned long last_start_time;
 	struct pgrep_pid_candidate *pending_pids;
+	struct pgrep_pid_candidate *grown_pending;
 	int sid2match, ppid2match;
 	char *cmd_last;
 	procps_status_t *proc;
@@ -337,6 +348,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	pending_count = 0;
 	pending_pids = NULL;
 	identity_error = 0;
+	allocation_error = 0;
 	last_pid = 0;
 	last_start_time = 0;
 	last_generation_valid = 1;
@@ -387,15 +399,36 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 			}
 			matched_pid = proc->pid;
 			if (OPT_LAST) {
+				{
+				char *saved_cmd = strdup(cmd);
+
+				if (!saved_cmd) {
+					allocation_error = errno > 0 ? errno : ENOMEM;
+					free_procps_scan(proc);
+					proc = NULL;
+					errno = allocation_error;
+					break;
+				}
 				free(cmd_last);
-				cmd_last = xstrdup(cmd);
+				cmd_last = saved_cmd;
+			}
 				last_pid = proc->pid;
 				last_start_time = proc->start_time;
 				continue;
 			}
 			/* Keep PID generations private until the full scan completes. */
 			if (pkill && !OPT_FIRST) {
-				pending_pids = xrealloc_vector(pending_pids, 2, pending_count);
+				grown_pending = procps_pidlist_vector_grow_with(
+					pending_pids, (size_t)pending_count,
+					sizeof(*pending_pids), 4U, pgrep_pidlist_realloc);
+				if (!grown_pending) {
+					allocation_error = errno > 0 ? errno : ENOMEM;
+					free_procps_scan(proc);
+					proc = NULL;
+					errno = allocation_error;
+					break;
+				}
+				pending_pids = grown_pending;
 				pending_pids[pending_count].pid = proc->pid;
 				pending_pids[pending_count].start_time = proc->start_time;
 				pending_count++;
@@ -443,11 +476,13 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 
 	/* -n needs a complete inventory before selecting the newest PID.
 	 * -o may stop early by definition once its first match is found. */
-	if (identity_error ||
+	if (identity_error || allocation_error != 0 ||
 	    pgrep_pid_scan_error_blocks_signal(scan_error, OPT_FIRST != 0,
 	                                       matched_pid != 0)) {
 		if (identity_error && errno != 0)
 			scan_error = errno;
+		if (allocation_error != 0)
+			scan_error = allocation_error;
 		if (scan_error == 0)
 			scan_error = EIO;
 		if (ENABLE_FEATURE_CLEAN_UP) {
@@ -455,7 +490,10 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 			free(pending_pids);
 		}
 		errno = scan_error;
-		bb_perror_msg("can't scan /proc");
+		if (allocation_error != 0)
+			bb_perror_msg("cannot stage process list");
+		else
+			bb_perror_msg("can't scan /proc");
 		return EXIT_FAILURE;
 	}
 

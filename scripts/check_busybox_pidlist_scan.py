@@ -631,16 +631,46 @@ for token in ("test_stat_identity_parser", "test_candidate_result",
 
 pgrep_main = body(PGREP, "int pgrep_main(")
 pgrep_scan = pgrep_main.index("while ((proc = procps_scan(")
-pgrep_stage = pgrep_main.index("pending_pids[pending_count].pid = proc->pid", pgrep_scan)
+pgrep_last_strdup = pgrep_main.index("char *saved_cmd = strdup(cmd);", pgrep_scan)
+pgrep_last_failure = pgrep_main.index("if (!saved_cmd)", pgrep_last_strdup)
+pgrep_last_cleanup = pgrep_main.index("free_procps_scan(proc);", pgrep_last_failure)
+pgrep_last_reset = pgrep_main.index("proc = NULL;", pgrep_last_cleanup)
+pgrep_last_errno = pgrep_main.index("errno = allocation_error;", pgrep_last_reset)
+pgrep_last_break = pgrep_main.index("break;", pgrep_last_errno)
+pgrep_stage_grow = pgrep_main.index(
+    "grown_pending = procps_pidlist_vector_grow_with(", pgrep_last_break
+)
+pgrep_stage_failure = pgrep_main.index("if (!grown_pending)", pgrep_stage_grow)
+pgrep_stage_cleanup = pgrep_main.index("free_procps_scan(proc);", pgrep_stage_failure)
+pgrep_stage_reset = pgrep_main.index("proc = NULL;", pgrep_stage_cleanup)
+pgrep_stage_errno = pgrep_main.index("errno = allocation_error;", pgrep_stage_reset)
+pgrep_stage_break = pgrep_main.index("break;", pgrep_stage_errno)
+pgrep_stage = pgrep_main.index(
+    "pending_pids[pending_count].pid = proc->pid", pgrep_stage_break
+)
 pgrep_stage_time = pgrep_main.index("pending_pids[pending_count].start_time = proc->start_time", pgrep_stage)
 pgrep_preflight = pgrep_main.index("if (pkill && pending_count != 0", pgrep_stage_time)
-pgrep_error = pgrep_main.index("if (identity_error ||", pgrep_preflight)
+pgrep_error = pgrep_main.index(
+    "if (identity_error || allocation_error != 0 ||", pgrep_preflight
+)
+pgrep_allocation_report = pgrep_main.index(
+    'bb_perror_msg("cannot stage process list")', pgrep_error
+)
 pgrep_commit = pgrep_main.index("for (i = 0; i < pending_count; i++)", pgrep_error)
 pgrep_recheck = pgrep_main.index("pgrep_candidate_matches_current(", pgrep_commit)
 pgrep_kill = pgrep_main.index("act(pending_pids[i].pid, NULL, signo)", pgrep_recheck)
 require("PSSCAN_START_TIME" in pgrep_main and
-        pgrep_scan < pgrep_stage < pgrep_stage_time < pgrep_preflight <
-        pgrep_error < pgrep_commit < pgrep_recheck < pgrep_kill and
+        "return realloc(items, bytes);" in PGREP and
+        "pending_pids = xrealloc_vector(" not in pgrep_main and
+        "cmd_last = xstrdup(cmd);" not in pgrep_main and
+        "cmd_last = saved_cmd;" in pgrep_main and
+        pgrep_scan < pgrep_last_strdup < pgrep_last_failure <
+        pgrep_last_cleanup < pgrep_last_reset < pgrep_last_errno <
+        pgrep_last_break < pgrep_stage_grow < pgrep_stage_failure <
+        pgrep_stage_cleanup < pgrep_stage_reset < pgrep_stage_errno <
+        pgrep_stage_break < pgrep_stage < pgrep_stage_time < pgrep_preflight <
+        pgrep_error < pgrep_allocation_report and
+        pgrep_commit < pgrep_recheck < pgrep_kill and
         "pending_pids[kept++] = pending_pids[i];" in pgrep_main and
         pgrep_main.count("pgrep_candidate_matches_current(") == 5,
         "pkill must stage PID generations, revalidate every current match before signal and fail closed")
@@ -664,7 +694,11 @@ require(last_preflight < last_action < last_recheck < last_signal < last_error a
         "pkill -n must revalidate its delayed newest candidate's current filters before signaling")
 
 require("free_procps_scan(proc);" in pgrep_main and
-        "if (identity_error ||" in pgrep_main and
+        "free_procps_scan(proc);" in pgrep_main[pgrep_last_failure:pgrep_stage_grow] and
+        "free_procps_scan(proc);" in pgrep_main[pgrep_stage_failure:pgrep_stage] and
+        "allocation_error = errno > 0 ? errno : ENOMEM;" in pgrep_main and
+        "if (allocation_error != 0)" in pgrep_main[pgrep_error:pgrep_allocation_report + 120] and
+        "if (identity_error || allocation_error != 0 ||" in pgrep_main and
         "pgrep_pid_scan_error_blocks_signal(scan_error, OPT_FIRST != 0," in pgrep_main,
         "manual early exits must close the procfs iterator and identity errors must fail even for -o")
 
