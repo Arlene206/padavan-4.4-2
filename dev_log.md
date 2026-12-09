@@ -1,7 +1,7 @@
 ## 2026-12-09 — Reject null 802.1x timeout callbacks before queueing
 
 - `eloop_register_timeout()` accepted a NULL callback, inserted it into the timeout queue, and later dereferenced it in `eloop_run()`. The read-socket and signal registration APIs already reject NULL callbacks, but timeout registration lacked the same guard.
-- Added an `EINVAL` rejection before allocation/queue insertion, a GNU89 ASan/UBSan regression for the NULL-callback case, and a source-order contract ensuring validation precedes allocation.
+- Added an `EINVAL` rejection before allocation/queue insertion, GNU89 ASan/UBSan regression cases for NULL rejection and valid callback queue/cancel, and a source-order contract ensuring validation precedes allocation.
 - Parent main: `301ef145ca424301c22f5a2427e013bd809fcb5e`. Exact-SHA 802.1x sanitizer and contract checks are pending.
 
 ---

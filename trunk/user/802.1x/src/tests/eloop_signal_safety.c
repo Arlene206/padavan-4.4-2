@@ -189,6 +189,9 @@ test_timeout_registration_requires_handler(void)
 	errno = 0;
 	assert(eloop_register_timeout(0, 0, NULL, NULL, NULL) == -1);
 	assert(errno == EINVAL);
+	assert(eloop_register_timeout(0, 0, unused_timeout_callback,
+	                              NULL, NULL) == 0);
+	assert(eloop_cancel_timeout(unused_timeout_callback, NULL, NULL) == 1);
 	eloop_destroy();
 }
 
