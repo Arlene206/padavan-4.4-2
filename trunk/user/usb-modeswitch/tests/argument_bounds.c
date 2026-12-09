@@ -421,6 +421,20 @@ test_transfer_disconnect_error_policy(void)
 
 
 static int
+test_config_parameter_capacity_policy(void)
+{
+    if (!usb_modeswitch_config_parameter_slot_available(0U, 50U) ||
+        !usb_modeswitch_config_parameter_slot_available(49U, 50U) ||
+        usb_modeswitch_config_parameter_slot_available(50U, 50U) ||
+        usb_modeswitch_config_parameter_slot_available(51U, 50U) ||
+        usb_modeswitch_config_parameter_slot_available(0U, 0U))
+        return fail("configuration parameter storage limit was misclassified");
+
+    return 0;
+}
+
+
+static int
 test_device_descriptor_scan_failure_policy(void)
 {
     if (!usb_modeswitch_device_scan_result_is_error(
@@ -854,6 +868,9 @@ main(void)
     if (test_transfer_disconnect_error_policy() != 0)
         return 1;
     puts("USB modeswitch transfer disconnect error policy: PASS");
+    if (test_config_parameter_capacity_policy() != 0)
+        return 1;
+    puts("USB modeswitch config parameter capacity policy: PASS");
     if (test_device_descriptor_scan_failure_policy() != 0)
         return 1;
     puts("USB modeswitch device descriptor scan failure policy: PASS");

@@ -233,7 +233,7 @@ parse_config_numeric_parameter(const char *configFilename,
 
     if (configFilename == NULL || parameter_name == NULL ||
         destination == NULL) {
-        fprintf(stderr, "Error: invalid numeric configuration parameter. Abort\\n");
+        fprintf(stderr, "Error: invalid numeric configuration parameter. Abort\n");
         abortExit();
         return;
     }
@@ -245,7 +245,7 @@ parse_config_numeric_parameter(const char *configFilename,
     if (usb_modeswitch_parse_integer(text, base, minimum, maximum,
                                      &parsed) != 0) {
         fprintf(stderr,
-                "Error: invalid numeric value for %s in %s: %s. Abort\\n",
+                "Error: invalid numeric value for %s in %s: %s. Abort\n",
                 parameter_name, configFilename, text);
         abortExit();
         return;
@@ -385,7 +385,7 @@ parse_numeric_option(char option, const char *text, int base,
     if (destination == NULL ||
         usb_modeswitch_parse_integer(text, base, minimum, maximum,
                                      &parsed) != 0) {
-        fprintf(stderr, "Error: invalid numeric value for option -%c: %s\\n",
+        fprintf(stderr, "Error: invalid numeric value for option -%c: %s\n",
                 option, text != NULL ? text : "(null)");
         return -1;
     }
@@ -1231,7 +1231,7 @@ wait_for_release_delay(void)
 
     if (usb_modeswitch_split_milliseconds(ReleaseDelay,
                                           &seconds, &microseconds) != 0) {
-        fprintf(stderr, "Error: invalid release delay. Abort\\n");
+        fprintf(stderr, "Error: invalid release delay. Abort\n");
         abortExit();
         return;
     }
@@ -1518,7 +1518,7 @@ check_mobile_action_transfer(int ret)
 	if (usb_modeswitch_transfer_error_is_disconnect(
 			ret, LIBUSB_ERROR_NO_DEVICE)) {
 		SHOW_PROGRESS(output,
-			" MobileAction device disconnected during control sequence. Abort\\n");
+			" MobileAction device disconnected during control sequence. Abort\n");
 		abortExit();
 	}
 	return ret;
@@ -2400,7 +2400,7 @@ char* ReadParseParam(const char* FileName, char *VariableName)
 				token = read_config_line_or_abort(file, Str, sizeof(Str));
 			}
 		}
-		while (token != NULL && numLines < MAXLINES) {
+		while (token != NULL) {
 			Len=strlen(Str);
 			if (Len==0)
 				goto NextLine;
@@ -2411,6 +2411,16 @@ char* ReadParseParam(const char* FileName, char *VariableName)
 			Comment = (Pos==Len) ? NULL : Str+Pos;
 			if (Equal==NULL or ( Comment!=NULL and Comment<=Equal))
 				goto NextLine;	// Comment or irrelevant, don't save
+			if (!usb_modeswitch_config_parameter_slot_available(
+					(size_t)numLines, MAXLINES)) {
+				fprintf(stderr,
+					"Error: configuration contains more than %d parameters. Abort\n",
+					MAXLINES);
+				if (file != NULL)
+					fclose(file);
+				abortExit();
+				return NULL;
+			}
 			Len=strlen(Str)+1;
 			ConfigBuffer[numLines] = usb_modeswitch_duplicate_string(Str, malloc);
 			if (ConfigBuffer[numLines] == NULL) {

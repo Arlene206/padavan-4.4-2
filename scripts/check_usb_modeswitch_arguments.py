@@ -176,6 +176,27 @@ if not product_list_call < product_list_null < device_list_call:
     fail("product-list allocation must be checked before acquiring the USB device list")
 if "free(listcopy);" not in product_list_error or "libusb_free_device_list(devs, 1);" not in product_list_error or "abortExit();" not in product_list_error:
     fail("libusb device-list acquisition failure must release the product-list copy before aborting")
+
+if "usb_modeswitch_config_parameter_slot_available" not in policy or \
+   "test_config_parameter_capacity_policy" not in test:
+    fail("configuration parameter inventory capacity policy must be regression tested")
+reader_start = source.index("char* ReadParseParam(const char* FileName, char *VariableName)")
+reader_end = source.index("// Now checking for parameters", reader_start)
+reader = source[reader_start:reader_end]
+reader_loop = reader.index("while (token != NULL)")
+reader_capacity = reader.index(
+    "usb_modeswitch_config_parameter_slot_available(", reader_loop
+)
+reader_abort = reader.index("abortExit();", reader_capacity)
+reader_store = reader.index(
+    "ConfigBuffer[numLines] = usb_modeswitch_duplicate_string(Str, malloc);",
+    reader_capacity
+)
+if not reader_loop < reader_capacity < reader_abort < reader_store:
+    fail("ReadParseParam must reject excess stored parameters before indexing ConfigBuffer")
+if "while (token != NULL && numLines < MAXLINES)" in reader:
+    fail("ReadParseParam must not silently stop reading when ConfigBuffer is full")
+
 allocation_call = source.index("ConfigBuffer[numLines] = usb_modeswitch_duplicate_string(Str, malloc);")
 allocation_null = source.index("if (ConfigBuffer[numLines] == NULL)", allocation_call)
 allocation_abort = source.index("abortExit();", allocation_null)
@@ -651,6 +672,7 @@ for marker in (
     "USB modeswitch MBIM VID/PID and bus-device match policy: PASS",
     "USB modeswitch MBIM scan error result policy: PASS",
     "USB modeswitch strict numeric option and delay policy: PASS",
+    "USB modeswitch config parameter capacity policy: PASS",
     "USB modeswitch libusb device-list result policy: PASS",
     "USB modeswitch device descriptor scan failure policy: PASS",
     "USB modeswitch configuration descriptor scan failure policy: PASS",

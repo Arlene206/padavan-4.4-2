@@ -11,6 +11,14 @@
 
 #define USB_MODESWITCH_MBIM_SCAN_ERROR (-2)
 
+/* Do not silently ignore config parameters beyond the fixed inventory. */
+static int
+usb_modeswitch_config_parameter_slot_available(size_t stored_count,
+                                               size_t capacity)
+{
+    return stored_count < capacity;
+}
+
 /* Parse a complete integer token and leave *value unchanged on failure. */
 static int
 usb_modeswitch_parse_integer(const char *text, int base,
