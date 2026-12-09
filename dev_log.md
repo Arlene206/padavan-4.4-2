@@ -1,3 +1,11 @@
+## 2026-12-09 — Correct MiniUPnP source-checker false positives after parser hardening
+
+- The new lease/SOAP ctype checker searched for the substring `isspace(rem_host[0])`, which also matched the suffix of the safe wrapper name `miniupnpd_safe_isspace()`. Replaced it with an exact raw-call pattern; the ASan/UBSan executable had passed before this checker-only failure.
+- The strict SSDP checker retained an obsolete required-header assertion for MAN/MX/ST alone after the parser was correctly tightened to require HOST as well. Removed that stale assertion; the preceding exact-SHA run failed only in this source-contract step.
+- Parent main: `ab36bcd5faa2aba38b75505a65d4f68791babc37`. Corrected source contracts are pending exact-SHA rerun.
+
+---
+
 ## 2026-12-09 — Keep strict SSDP parser declarations GNU89-compatible
 
 - The strict duplicate-header guards were placed before the existing local declarations in the ST/MX/MAN blocks. Reordered each declaration to the start of its block so the parser follows the firmware's GNU89 declaration-before-statement convention.

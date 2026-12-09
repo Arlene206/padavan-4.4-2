@@ -55,7 +55,6 @@ assert "miniupnpd_ssdp_header_value_is_visible(" in process
 assert "if (!host_seen || !man_seen || !mx_seen || !st_seen)" in process
 assert "miniupnpd_ssdp_msearch_body_is_empty(" in process
 assert "(size_t)(packet_end - (line_end + 2))" in process
-assert "if (!man_seen || !mx_seen || !st_seen)" in process
 assert process.index("miniupnpd_ssdp_is_search_request_line(") < process.index("line_start = line_end + 2")
 assert "st + version_offset" in process
 assert "miniupnpd_ssdp_parse_positive_decimal_field(" in process

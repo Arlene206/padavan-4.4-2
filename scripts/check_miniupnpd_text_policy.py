@@ -29,7 +29,7 @@ lease_loader = function_body(REDIRECT, "int\nreload_from_lease_file()")
 assert '#include "miniupnpd_text_policy.h"' in SOAP
 assert '#include "miniupnpd_text_policy.h"' in REDIRECT
 assert "miniupnpd_safe_isspace(rem_host[0])" in SOAP
-assert "isspace(rem_host[0])" not in SOAP
+assert "while(isspace(rem_host[0]))" not in SOAP
 assert "miniupnpd_trim_delimited_text(" in lease_loader
 assert "line, sizeof(line), (size_t)(desc - line)" in lease_loader
 assert "if (desc == NULL)" in lease_loader
