@@ -214,7 +214,7 @@ smartdns_process_executable_matches()
             write_proc_stat 2355 sh 22355
             rm -f "$SMARTDNS_PROC_ROOT/2355/exe"
             ln -s "$SMARTDNS_IMPOSTOR" "$SMARTDNS_PROC_ROOT/2355/exe"
-            printf '%s\\000' "$SMARTDNS_IMPOSTOR" > "$SMARTDNS_PROC_ROOT/2355/cmdline"
+            printf '%s\000' "$SMARTDNS_IMPOSTOR" > "$SMARTDNS_PROC_ROOT/2355/cmdline"
         fi
         return 0
     fi
@@ -230,7 +230,7 @@ SMARTDNS_LATE_SCAN_SIGNAL_LOG="$tmpdir/smartdns-late-scan-signals"
 : > "$SMARTDNS_LATE_SCAN_SIGNAL_LOG"
 kill()
 {
-    printf '%s %s\\n' "$1" "$2" >> "$SMARTDNS_LATE_SCAN_SIGNAL_LOG"
+    printf '%s %s\n' "$1" "$2" >> "$SMARTDNS_LATE_SCAN_SIGNAL_LOG"
     return 0
 }
 smartdns_signal_process_ids TERM "$smartdns_process_ids" ||

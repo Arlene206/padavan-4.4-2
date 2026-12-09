@@ -81,6 +81,8 @@ assert "late nonmatching PID reuse preserves remaining verified daemon" in test
 assert '[ "$smartdns_process_ids" = "2356:12356" ]' in test
 assert '[ "$smartdns_process_pids" = "2356" ]' in test
 assert 'late scan signalled a recycled PID or missed the remaining daemon' in test
+assert "printf '%s\\000' \"$SMARTDNS_IMPOSTOR\" > \"$SMARTDNS_PROC_ROOT/2355/cmdline\"" in test
+assert "printf '%s %s\\n' \"$1\" \"$2\" >> \"$SMARTDNS_LATE_SCAN_SIGNAL_LOG\"" in test
 assert 'SmartDNS late unrelated PID reuse is skipped without losing other verified identities' in test
 assert 'SMARTDNS_FULL_SCAN_REUSE_TRIGGER' in test
 
