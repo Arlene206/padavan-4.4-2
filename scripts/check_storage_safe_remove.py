@@ -1164,10 +1164,31 @@ for signature, daemon, suffix, label in (
             "refusing name-wide stop because daemon presence is unknown" in locked_stop,
             "{} stop must not signal on UNKNOWN presence".format(label))
     expected_svcs = 'char *svcs[] = { "' + daemon + '", NULL };'
+    compact_locked_stop = "".join(locked_stop.split())
+    command_errno = "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+    final_state = "final_state=is_{}_run();".format(suffix)
+    probe_errno = "probe_errno=errno;"
+    final_check = "storage_service_stop_complete(command_status,final_state)"
+    failure_errno = "storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno)"
     require(expected_svcs in locked_stop and
             "command_status = kill_services(svcs," in locked_stop and
-            "storage_service_stop_complete(command_status, is_{}_run())".format(suffix) in locked_stop,
+            command_errno in compact_locked_stop and
+            final_state in compact_locked_stop and
+            probe_errno in compact_locked_stop and
+            final_check in compact_locked_stop and
+            failure_errno in compact_locked_stop,
             "{} stop must use identity-validated process lifecycle transaction".format(label))
+    command_call = compact_locked_stop.index("command_status=kill_services(svcs,")
+    command_errno_pos = compact_locked_stop.index(command_errno)
+    final_probe_reset = compact_locked_stop.index("errno=0;", command_errno_pos)
+    final_state_pos = compact_locked_stop.index(final_state)
+    probe_errno_pos = compact_locked_stop.index(probe_errno)
+    final_check_pos = compact_locked_stop.index(final_check)
+    failure_errno_pos = compact_locked_stop.index(failure_errno)
+    require(compact_locked_stop.index("errno=0;") < command_call < command_errno_pos <
+            final_probe_reset < final_state_pos < probe_errno_pos < final_check_pos <
+            failure_errno_pos < compact_locked_stop.rindex("return0;"),
+            "{} stop must preserve command and final-probe errno in order".format(label))
     legacy_script = "transmission.sh" if suffix == "torrent" else "aria.sh"
     require('eval("/usr/bin/{}"'.format(legacy_script) not in locked_stop,
             "{} stop must not call legacy pidof/killall shell path".format(label))
