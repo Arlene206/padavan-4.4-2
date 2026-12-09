@@ -158,12 +158,32 @@ test_timeout_deadline(void)
 	assert(deadline == (time_t)160);
 }
 
+
+static void
+test_event_clock_failure_sentinel_is_rejected(void)
+{
+	assert(miniupnpd_event_time_is_valid((time_t)0));
+	assert(miniupnpd_event_time_is_valid((time_t)1));
+	assert(!miniupnpd_event_time_is_valid((time_t)-1));
+	assert(!miniupnpd_event_time_is_valid((time_t)-2));
+
+	{
+		time_t deadline = (time_t)777;
+		errno = 0;
+		assert(miniupnpd_event_timeout_deadline(
+			(time_t)-1, 30, &deadline) == -1);
+		assert(errno == ERANGE);
+		assert(deadline == (time_t)777);
+	}
+}
+
 int
 main(void)
 {
 	test_subscriber_capacity_boundaries();
 	test_timeout_parse();
 	test_timeout_deadline();
+	test_event_clock_failure_sentinel_is_rejected();
 	test_notification_deadline_wakes_select_and_expires_stalled_clients();
 	return 0;
 }

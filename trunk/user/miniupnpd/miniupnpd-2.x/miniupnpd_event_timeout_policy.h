@@ -109,7 +109,7 @@ miniupnpd_event_timeout_deadline_for_limit(time_t now, int timeout,
 		*deadline_out = (time_t)0;
 		return 0;
 	}
-	if (now < (time_t)0 || maximum <= (time_t)0 || now > maximum) {
+	if (!miniupnpd_event_time_is_valid(now) || maximum <= (time_t)0 || now > maximum) {
 		errno = ERANGE;
 		return -1;
 	}
@@ -129,5 +129,13 @@ miniupnpd_event_timeout_deadline(time_t now, int timeout,
 	return miniupnpd_event_timeout_deadline_for_limit(
 		now, timeout, miniupnpd_event_time_t_max(), deadline_out);
 }
+
+/* time() reports an unavailable wall clock using the time_t -1 sentinel. */
+static inline int
+miniupnpd_event_time_is_valid(time_t now)
+{
+	return now != (time_t)-1 && now >= (time_t)0;
+}
+
 
 #endif /* MINIUPNPD_EVENT_TIMEOUT_POLICY_H */

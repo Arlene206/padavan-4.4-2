@@ -1,3 +1,11 @@
+## 2026-12-09 — Validate strict subscription renewal against one clock snapshot
+
+- `upnpevents_renewSubscription()` computed the new deadline from one `time(NULL)` result, then under `UPNP_STRICT` called `time(NULL)` a second time to decide whether the existing SID had already expired. If that second read failed (`(time_t)-1`), the signed comparison was false and an expired subscription could be renewed. Strict renewal now reads the clock once, rejects an invalid sentinel, uses that same validated value for the old deadline check and the new deadline calculation, and does not renew on clock failure.
+- Added a shared wall-clock validity predicate to the event timeout policy and GNU89 boundary coverage for zero, positive, negative, and `time_t` failure-sentinel values. The existing source-contract workflow now checks that strict renewal uses one validated snapshot and contains no second raw clock call.
+- Parent main: `0c90fa7ddd6e7f044ae5bca7b2fdced0de11e629`. Exact-SHA event subscription sanitizer/source-contract validation pending.
+
+---
+
 ## 2026-12-09 — Watch the public mapping lookup contract header
 
 - The clock-error lookup result is now a public `upnpredirect.h` contract consumed by the daemon and SOAP handlers. Added that header to the MiniUPnP text-policy workflow's identical push/PR path filters and its watched-path assertion so a future API-result change cannot bypass the regression.

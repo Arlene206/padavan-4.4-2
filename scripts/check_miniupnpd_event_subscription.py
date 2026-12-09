@@ -99,6 +99,15 @@ assert "upnpevents_selectfds(&readset, &writeset, &max_fd, &timeout);" in MAIN
 assert "struct timeval *timeout" in EVENTS_HEADER
 assert "upnpevents_selectfds(fd_set *readset, fd_set *writeset," in EVENTS_HEADER
 assert "sub->timeout = timeout_deadline;" in renew_body
+assert "miniupnpd_event_time_is_valid(now)" in timeout_policy
+assert "miniupnpd_event_time_is_valid((time_t)-1)" in test
+assert "test_event_clock_failure_sentinel_is_rejected" in test
+strict_renewal = renew_body.split("#ifdef UPNP_STRICT", 1)[1].split("#else", 1)[0]
+assert "timeout_now = time(NULL);" in strict_renewal
+assert "miniupnpd_event_time_is_valid(timeout_now)" in strict_renewal
+assert "timeout_now > sub->timeout" in strict_renewal
+assert "time(NULL) > sub->timeout" not in renew_body
+
 assert "time(NULL) + timeout" not in add_body
 assert "time(NULL) + timeout" not in renew_body
 for makefile in (linux_makefile, nft_makefile):
@@ -108,6 +117,7 @@ for token in (
     "Second-2147483648",
     "sEcOnD-InFiNiTe",
     "test_timeout_deadline",
+    "test_event_clock_failure_sentinel_is_rejected",
     "maximum - (time_t)1",
     "MINIUPNPD_EVENT_MAX_SUBSCRIBERS + 1U",
 ):

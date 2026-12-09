@@ -229,15 +229,22 @@ upnpevents_renewSubscription(const char * sid, int sidlen, int timeout)
 	time_t timeout_deadline;
 	for(sub = subscriberlist.lh_first; sub != NULL; sub = sub->entries.le_next) {
 		if((sidlen == 41) && (memcmp(sid, sub->uuid, 41) == 0)) {
+#ifdef UPNP_STRICT
+			/* Reuse one validated clock snapshot for expiry and renewal. */
+			errno = 0;
+			timeout_now = time(NULL);
+			if (!miniupnpd_event_time_is_valid(timeout_now)) {
+				syslog(LOG_WARNING, "cannot renew UPnP subscription with an unavailable clock");
+				return NULL;
+			}
+			if (sub->timeout && timeout_now > sub->timeout)
+				continue;
+#else
 			timeout_now = timeout > 0 ? time(NULL) : (time_t)0;
+#endif
 			if (miniupnpd_event_timeout_deadline(timeout_now, timeout,
 			                                     &timeout_deadline) != 0)
 				return NULL;
-#ifdef UPNP_STRICT
-			/* check if the subscription already timeouted */
-			if(sub->timeout && time(NULL) > sub->timeout)
-				continue;
-#endif
 			sub->timeout = timeout_deadline;
 			return sub->uuid;
 		}
