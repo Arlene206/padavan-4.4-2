@@ -183,6 +183,8 @@ if [ "${STORAGE_TEST_START_NO_PID:-0}" = 0 ]; then
 		[ -d /proc/self/fd/5 ] || exit 90
 		[ "$pidfile" = "/proc/self/fd/5/./transmission.pid" ] || exit 91
 		fd5_target=$(readlink -f /proc/self/fd/5) || exit 92
+		[ -n "${STORAGE_TEST_CONFIG_FD_TARGET_FILE:-}" ] || exit 102
+		printf '%s\n' "$fd5_target" > "$STORAGE_TEST_CONFIG_FD_TARGET_FILE" || exit 103
 		printf '%s\n' 123 > "$pidfile" || exit 93
 		[ -z "${STORAGE_TEST_TRACE_FILE:-}" ] ||
 			printf 'start-stop-daemon-fd5=%s\n' "$fd5_target" >> "$STORAGE_TEST_TRACE_FILE"
@@ -201,6 +203,13 @@ if [ -e "$STORAGE_TEST_PENDING_FILE" ]; then
 	if [ -n "${STORAGE_TEST_PROC_ROOT:-}" ]; then
 		mkdir -p "$STORAGE_TEST_PROC_ROOT/123"
 		ln -sf "$STORAGE_TEST_DAEMON_EXE" "$STORAGE_TEST_PROC_ROOT/123/exe"
+		if [ "${STORAGE_TEST_DAEMON_COMM:-}" = transmission-daemon ]; then
+			[ -s "${STORAGE_TEST_CONFIG_FD_TARGET_FILE:-}" ] || exit 104
+			IFS= read -r config_fd_target < "$STORAGE_TEST_CONFIG_FD_TARGET_FILE" || exit 105
+			[ -d "$config_fd_target" ] || exit 106
+			mkdir -p "$STORAGE_TEST_PROC_ROOT/123/fd"
+			ln -s "$config_fd_target" "$STORAGE_TEST_PROC_ROOT/123/fd/5"
+		fi
 		if [ "${STORAGE_TEST_POST_PIDOF_STATUS:-auto}" = 2 ]; then
 			printf '%s\n' 'malformed process stat' > "$STORAGE_TEST_PROC_ROOT/123/stat"
 		else
@@ -416,6 +425,7 @@ run_launcher()
 	trace_file="$launch_state_dir/trace.log"
 	output_file="$launch_state_dir/output.log"
 	proc_root="$launch_state_dir/proc"
+	config_fd_target_file="$launch_state_dir/config-fd-target"
 	mkdir -p "$proc_root/1"
 	ln -s /bin/sleep "$proc_root/1/exe"
 	printf '%s\n' '1 (init) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 1001' > "$proc_root/1/stat"
@@ -426,10 +436,10 @@ run_launcher()
 	LAST_LAUNCH_STATE_DIR=$launch_state_dir
 	LAST_LAUNCH_OUTPUT=$output_file
 	if [ -n "${BUSYBOX_BIN:-}" ]; then
-		PATH="$STUB_DIR:$PATH" STORAGE_TEST_START_STATUS="$start_status" STORAGE_TEST_LOGGER_STATUS="$logger_status" STORAGE_TEST_CAT_STATUS="$cat_status" STORAGE_TEST_MV_STATUS="$mv_status" STORAGE_TEST_START_MARKER="$start_marker" STORAGE_TEST_START_PIDOF_STATUS="$pidof_status" STORAGE_TEST_START_PIDOF_OUTPUT="$pidof_output" STORAGE_TEST_POST_PIDOF_STATUS="$post_pidof_status" STORAGE_TEST_START_NO_PID="$start_no_pid" STORAGE_TEST_LAUNCH_CALLED_FILE="$launch_called_file" STORAGE_TEST_PENDING_FILE="$pending_file" STORAGE_TEST_RUNNING_FILE="$running_file" STORAGE_TEST_SLEEP_LOG="$sleep_log" STORAGE_TEST_TRACE_FILE="$trace_file" STORAGE_TEST_LOGGER_TRACE_FILE="$trace_file.logger" STORAGE_TEST_PROC_ROOT="$proc_root" STORAGE_TEST_DAEMON_EXE="$daemon_exe" STORAGE_TEST_DAEMON_COMM="$daemon_comm" TRANSMISSION_PROC_ROOT="$proc_root" ARIA_PROC_ROOT="$proc_root" STORAGE_TEST_CAT_BARRIER="$cat_barrier" STORAGE_TEST_CONFIG_DIR="$config_dir" STORAGE_TEST_TEMP_COUNT="$temp_count" STORAGE_TEST_GENERATOR_STATUS="$generator_status" STORAGE_TEST_SED_STATUS="$sed_status" STORAGE_TEST_GENERATOR_EMPTY="$generator_empty" STORAGE_TEST_GENERATOR_NO_UMASK="$generator_no_umask" STORAGE_TEST_MKDIR_FAIL_PATH="$mkdir_fail_path" STORAGE_TEST_CHMOD_FAIL_PATH="$chmod_fail_path" STORAGE_TEST_CHMOD_NOOP="$chmod_noop" STORAGE_TEST_CHOWN_FAIL_PATH="$chown_fail_path" STORAGE_TEST_HEXDUMP_STATUS="$hexdump_status" STORAGE_TEST_HTTP_PROTO="$http_proto" STORAGE_TEST_VALIDATE_FAIL_PATH="$tree_validate_fail_path" CONFIG_TMP="$inherited_config_tmp" \
+		PATH="$STUB_DIR:$PATH" STORAGE_TEST_START_STATUS="$start_status" STORAGE_TEST_LOGGER_STATUS="$logger_status" STORAGE_TEST_CAT_STATUS="$cat_status" STORAGE_TEST_MV_STATUS="$mv_status" STORAGE_TEST_START_MARKER="$start_marker" STORAGE_TEST_START_PIDOF_STATUS="$pidof_status" STORAGE_TEST_START_PIDOF_OUTPUT="$pidof_output" STORAGE_TEST_POST_PIDOF_STATUS="$post_pidof_status" STORAGE_TEST_START_NO_PID="$start_no_pid" STORAGE_TEST_LAUNCH_CALLED_FILE="$launch_called_file" STORAGE_TEST_PENDING_FILE="$pending_file" STORAGE_TEST_RUNNING_FILE="$running_file" STORAGE_TEST_SLEEP_LOG="$sleep_log" STORAGE_TEST_TRACE_FILE="$trace_file" STORAGE_TEST_LOGGER_TRACE_FILE="$trace_file.logger" STORAGE_TEST_PROC_ROOT="$proc_root" STORAGE_TEST_DAEMON_EXE="$daemon_exe" STORAGE_TEST_DAEMON_COMM="$daemon_comm" TRANSMISSION_PROC_ROOT="$proc_root" ARIA_PROC_ROOT="$proc_root" STORAGE_TEST_CAT_BARRIER="$cat_barrier" STORAGE_TEST_CONFIG_DIR="$config_dir" STORAGE_TEST_CONFIG_FD_TARGET_FILE="$config_fd_target_file" STORAGE_TEST_TEMP_COUNT="$temp_count" STORAGE_TEST_GENERATOR_STATUS="$generator_status" STORAGE_TEST_SED_STATUS="$sed_status" STORAGE_TEST_GENERATOR_EMPTY="$generator_empty" STORAGE_TEST_GENERATOR_NO_UMASK="$generator_no_umask" STORAGE_TEST_MKDIR_FAIL_PATH="$mkdir_fail_path" STORAGE_TEST_CHMOD_FAIL_PATH="$chmod_fail_path" STORAGE_TEST_CHMOD_NOOP="$chmod_noop" STORAGE_TEST_CHOWN_FAIL_PATH="$chown_fail_path" STORAGE_TEST_HEXDUMP_STATUS="$hexdump_status" STORAGE_TEST_HTTP_PROTO="$http_proto" STORAGE_TEST_VALIDATE_FAIL_PATH="$tree_validate_fail_path" CONFIG_TMP="$inherited_config_tmp" \
 "$BUSYBOX_BIN" ash -x "$launcher" start >"$output_file" 2>&1
 	else
-		PATH="$STUB_DIR:$PATH" STORAGE_TEST_START_STATUS="$start_status" STORAGE_TEST_LOGGER_STATUS="$logger_status" STORAGE_TEST_CAT_STATUS="$cat_status" STORAGE_TEST_MV_STATUS="$mv_status" STORAGE_TEST_START_MARKER="$start_marker" STORAGE_TEST_START_PIDOF_STATUS="$pidof_status" STORAGE_TEST_START_PIDOF_OUTPUT="$pidof_output" STORAGE_TEST_POST_PIDOF_STATUS="$post_pidof_status" STORAGE_TEST_START_NO_PID="$start_no_pid" STORAGE_TEST_LAUNCH_CALLED_FILE="$launch_called_file" STORAGE_TEST_PENDING_FILE="$pending_file" STORAGE_TEST_RUNNING_FILE="$running_file" STORAGE_TEST_SLEEP_LOG="$sleep_log" STORAGE_TEST_TRACE_FILE="$trace_file" STORAGE_TEST_LOGGER_TRACE_FILE="$trace_file.logger" STORAGE_TEST_PROC_ROOT="$proc_root" STORAGE_TEST_DAEMON_EXE="$daemon_exe" STORAGE_TEST_DAEMON_COMM="$daemon_comm" TRANSMISSION_PROC_ROOT="$proc_root" ARIA_PROC_ROOT="$proc_root" STORAGE_TEST_CAT_BARRIER="$cat_barrier" STORAGE_TEST_CONFIG_DIR="$config_dir" STORAGE_TEST_TEMP_COUNT="$temp_count" STORAGE_TEST_GENERATOR_STATUS="$generator_status" STORAGE_TEST_SED_STATUS="$sed_status" STORAGE_TEST_GENERATOR_EMPTY="$generator_empty" STORAGE_TEST_GENERATOR_NO_UMASK="$generator_no_umask" STORAGE_TEST_MKDIR_FAIL_PATH="$mkdir_fail_path" STORAGE_TEST_CHMOD_FAIL_PATH="$chmod_fail_path" STORAGE_TEST_CHMOD_NOOP="$chmod_noop" STORAGE_TEST_CHOWN_FAIL_PATH="$chown_fail_path" STORAGE_TEST_HEXDUMP_STATUS="$hexdump_status" STORAGE_TEST_HTTP_PROTO="$http_proto" STORAGE_TEST_VALIDATE_FAIL_PATH="$tree_validate_fail_path" CONFIG_TMP="$inherited_config_tmp" \
+		PATH="$STUB_DIR:$PATH" STORAGE_TEST_START_STATUS="$start_status" STORAGE_TEST_LOGGER_STATUS="$logger_status" STORAGE_TEST_CAT_STATUS="$cat_status" STORAGE_TEST_MV_STATUS="$mv_status" STORAGE_TEST_START_MARKER="$start_marker" STORAGE_TEST_START_PIDOF_STATUS="$pidof_status" STORAGE_TEST_START_PIDOF_OUTPUT="$pidof_output" STORAGE_TEST_POST_PIDOF_STATUS="$post_pidof_status" STORAGE_TEST_START_NO_PID="$start_no_pid" STORAGE_TEST_LAUNCH_CALLED_FILE="$launch_called_file" STORAGE_TEST_PENDING_FILE="$pending_file" STORAGE_TEST_RUNNING_FILE="$running_file" STORAGE_TEST_SLEEP_LOG="$sleep_log" STORAGE_TEST_TRACE_FILE="$trace_file" STORAGE_TEST_LOGGER_TRACE_FILE="$trace_file.logger" STORAGE_TEST_PROC_ROOT="$proc_root" STORAGE_TEST_DAEMON_EXE="$daemon_exe" STORAGE_TEST_DAEMON_COMM="$daemon_comm" TRANSMISSION_PROC_ROOT="$proc_root" ARIA_PROC_ROOT="$proc_root" STORAGE_TEST_CAT_BARRIER="$cat_barrier" STORAGE_TEST_CONFIG_DIR="$config_dir" STORAGE_TEST_CONFIG_FD_TARGET_FILE="$config_fd_target_file" STORAGE_TEST_TEMP_COUNT="$temp_count" STORAGE_TEST_GENERATOR_STATUS="$generator_status" STORAGE_TEST_SED_STATUS="$sed_status" STORAGE_TEST_GENERATOR_EMPTY="$generator_empty" STORAGE_TEST_GENERATOR_NO_UMASK="$generator_no_umask" STORAGE_TEST_MKDIR_FAIL_PATH="$mkdir_fail_path" STORAGE_TEST_CHMOD_FAIL_PATH="$chmod_fail_path" STORAGE_TEST_CHMOD_NOOP="$chmod_noop" STORAGE_TEST_CHOWN_FAIL_PATH="$chown_fail_path" STORAGE_TEST_HEXDUMP_STATUS="$hexdump_status" STORAGE_TEST_HTTP_PROTO="$http_proto" STORAGE_TEST_VALIDATE_FAIL_PATH="$tree_validate_fail_path" CONFIG_TMP="$inherited_config_tmp" \
 sh "$launcher" start >"$output_file" 2>&1
 	fi
 }
@@ -497,6 +507,9 @@ assert_success()
 			grep -F "start-stop-daemon-fd3=$TMP_DIR/transmission.media/volume/transmission/transmission.log" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Transmission did not inherit the pinned transmission.log leaf" >&2; exit 1; }
 			transmission_config_dir="$TMP_DIR/transmission.media/volume/transmission/config"
+			transmission_proc_config_fd="$LAST_LAUNCH_STATE_DIR/proc/123/fd/5"
+			[ "$(readlink -f "$transmission_proc_config_fd")" = "$transmission_config_dir" ] ||
+				{ echo "Transmission delayed-start process fixture did not inherit the pinned config directory fd 5" >&2; exit 1; }
 			[ -s "$transmission_config_dir/transmission.pid" ] ||
 				{ echo "Transmission did not create its pidfile beneath the pinned config directory" >&2; exit 1; }
 			grep -Eq '^[0-9]+$' "$transmission_config_dir/transmission.pid" ||

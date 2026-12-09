@@ -58,6 +58,7 @@ def c_function_body(source, signature):
 
 
 root = Path(__file__).resolve().parents[1]
+storage_app_start_status_test = (root / "trunk/user/scripts/tests/storage_app_start_status.sh").read_text()
 syslogd_source = (root / "trunk/user/busybox/busybox-1.24.x/sysklogd/syslogd.c").read_text()
 klogd_source = (root / "trunk/user/busybox/busybox-1.24.x/sysklogd/klogd.c").read_text()
 rstats_source = (root / "trunk/user/rc/src/rstats.c").read_text()
@@ -4088,3 +4089,9 @@ assert "context.release_errno = EBUSY;" in policy_errno_test
 assert "assert(errno == EAGAIN);" in policy_errno_test
 assert "assert(errno == ETIMEDOUT);" in policy_errno_test
 print("RC lifecycle CHANGED/TIMEOUT results provide deterministic errno: PASS")
+
+# The delayed Transmission procfs fixture must retain inherited config fd 5.
+assert 'STORAGE_TEST_CONFIG_FD_TARGET_FILE="$config_fd_target_file"' in storage_app_start_status_test
+assert 'fd5_target=$(readlink -f /proc/self/fd/5)' in storage_app_start_status_test
+assert 'ln -s "$config_fd_target" "$STORAGE_TEST_PROC_ROOT/123/fd/5"' in storage_app_start_status_test
+assert 'readlink -f "$transmission_proc_config_fd"' in storage_app_start_status_test
