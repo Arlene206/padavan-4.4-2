@@ -1,3 +1,11 @@
+## 2026-12-09 — Correct firewall MAC caller locator offset
+
+- Exact Firewall Startup #48421043489 on `09794f159a3a4a701f6764d587834409af4aae41` reached the MAC-builder integration assertion and failed because `index("if(include_mac_filter(", mac_call)` searched after the function-name token, while the `if(` prefix occurs immediately before that token. The Python checker failed before compilation; no C regressions ran.
+- Corrected the locator to find the `if(include_mac_filter(` prefix first, then locate the call name from that position. The source preflight confirms both IPv4 and IPv6 builders contain the expected MAC and URL schedule-abort paths, and IPv4 contains the separate Lightweight Filter path.
+- This is still a checker-only repair. Exact Firewall Startup run after push must pass the checker and every later test step.
+
+---
+
 ## 2026-12-09 — Update RADIUS retry test source-checker expectation
 
 - Exact 802.1x workflow #48420610486 on source SHA `e75fb791842b6e62a1c0e69b2a23733f95f49de7` compiled and ran all GNU89/`-Werror`/ASan/UBSan tests successfully, including the expanded RADIUS retry timer tests. It failed only in the last Python source-checker step because the checker expected the old output label after the test had been renamed.
