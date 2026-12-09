@@ -1,3 +1,11 @@
+## 2026-12-09 15:46 CST (UTC+8) — Align USB product-list checker with lookup order
+
+- Exact-head USB modeswitch run #48254672724 on `3be7568cc45e963d1a7a5448e106392e22f4f252` compiled and passed the GNU89 ASan/UBSan parser and 16-bit ID boundary regression. Its static integration checker then failed because the new assertion incorrectly required `DefaultProductList` formatting before `libusb_init()`.
+- The production sequence intentionally formats the target product list before libusb initialization, then formats the default product list immediately before the default-device lookup. The all-ID/class range guard already runs before libusb. Corrected the checker to enforce those actual call-order contracts without moving production behavior or weakening the pre-I/O validation.
+- This is checker-only; no C source or test behavior changed. Parent main: `3be7568cc45e963d1a7a5448e106392e22f4f252`. Exact-head USB modeswitch rerun, remaining parent-SHA Actions and XY-C1 Build/TRX/artifact are pending. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-09 15:42 CST (UTC+8) — Reject out-of-range USB product IDs before formatting
 
 - Source review of `usb_modeswitch.c` found that `DefaultProductList` is a five-byte buffer populated by `sprintf("%04x", DefaultProduct)`, while CLI/config parsing accepted unchecked `strtol` values. A product ID wider than 16 bits can write beyond the buffer into adjacent global state; invalid vendor/product/class values also reached device selection without descriptor-width validation.

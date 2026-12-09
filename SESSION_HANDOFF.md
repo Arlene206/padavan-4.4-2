@@ -25,11 +25,11 @@ Recover once, then continue the same authorized engineering task across conversa
 ### Enforce USB descriptor-width bounds before product-ID formatting
 
 - The `usb_modeswitch.c` parser accepts CLI/config values through unchecked `strtol` conversions. `DefaultProductList[5]` was populated with `sprintf("%04x", DefaultProduct)`; values above `0xffff` therefore produce more than four hex digits plus NUL and overwrite adjacent global state. Target vendor/product IDs and interface class also lacked descriptor-width validation.
-- The current slice adds shared validators for 16-bit vendor/product IDs and 8-bit interface class, preserves the `TargetProduct == -1` unset sentinel, checks all descriptor fields immediately after argument/config parsing, and uses a capacity-preflighted formatter for both fixed and larger product-list destinations.
-- Regression coverage adds valid lower/upper ID boundaries, negative and >16-bit rejection, class-width checks, undersized/NULL buffers and canary preservation. The Python source contract now requires validation and formatting before libusb initialization. Existing workflow path filters already include all modified inputs.
-- Base main: `f01ab876d7ac9ef363e6352f9734f2ac423032e4`; resulting commit is THIS COMMIT until reconciled after publication.
-- Local GNU89/ASan/UBSan run: NOT RUN (no local checkout/toolchain). Exact-head USB modeswitch regression, all relevant push Actions and XY-C1 Build/TRX/artifact: PENDING. No L3/L4 claim for this new commit.
-- First next action: resolve this commit's exact SHA and inspect every push run against that SHA; diagnose any failure before treating the slice as validated. If the exact workflow remains pending, continue another independent safe module rather than waiting.
+- Commit `3be7568cc45e963d1a7a5448e106392e22f4f252` adds shared validators for 16-bit vendor/product IDs and 8-bit interface class, preserves the `TargetProduct == -1` unset sentinel, checks all descriptor fields immediately after argument/config parsing and uses a capacity-preflighted formatter. Its GNU89 ASan/UBSan parser/ID regression PASSed; exact static source check failed only because it incorrectly expected the default product formatter before libusb initialization.
+- Production order is intentional: the range guard and target product formatting precede libusb initialization; default product formatting precedes the default-device lookup. The follow-up checker now encodes these actual ordering contracts. Existing workflow path filters cover all modified code/test/checker paths.
+- Base main for the checker follow-up: `3be7568cc45e963d1a7a5448e106392e22f4f252`; resulting commit is THIS COMMIT until reconciled after publication.
+- Local tests remain NOT RUN (no local checkout/toolchain). Exact-head follow-up USB modeswitch regression, all follow-up push Actions and XY-C1 Build/TRX/artifact: PENDING. The failed run on the previous SHA is a stale source-check assertion, not a regression binary failure. No L3/L4 claim for the combined new SHA.
+- First next action: inspect every push run against the follow-up SHA and diagnose any failure. Continue an independent safe module while exact-head Actions remain pending.
 
 ## Verification boundary
 

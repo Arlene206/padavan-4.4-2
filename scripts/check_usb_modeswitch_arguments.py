@@ -44,9 +44,10 @@ main_id_guard = source.index("if (!usb_modeswitch_usb_id_is_valid(DefaultVendor)
 target_id_format = source.index("usb_modeswitch_format_usb_id(TargetProductList")
 default_id_format = source.index("usb_modeswitch_format_usb_id(DefaultProductList")
 usb_open = source.index("libusb_init(&ctx)")
+default_lookup = source.index("dev = search_devices(&numDefaults")
 if not (main_id_guard < target_id_format < usb_open and
-        main_id_guard < default_id_format < usb_open):
-    fail("USB descriptor ID/class range checks and product formatting must precede libusb I/O")
+        main_id_guard < usb_open < default_id_format < default_lookup):
+    fail("USB descriptor ID/class ranges must precede libusb; each product list must be formatted before its device lookup")
 
 config_copy_call = (
     "usb_modeswitch_copy_config_line(Str, sizeof(Str), token)"
