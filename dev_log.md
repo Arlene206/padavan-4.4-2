@@ -1,3 +1,10 @@
+## 2026-12-09 — Align SSDP framing checker with extracted CRLF helper
+
+- Removed the obsolete source assertion for the inline packet-end scan after framing validation moved into `miniupnpd_ssdp_find_crlf_line()`; the checker now verifies the extracted helper's definition and bounded two-byte CRLF guard directly.
+- Parent main: `138fd7db93a3e7816c785fbd0ebf4fc6479a559a`. Exact-SHA CI pending.
+
+---
+
 ## 2026-12-09 — Reject incomplete SSDP M-SEARCH header blocks
 
 - The bounded parser stopped scanning on missing/bare-LF/truncated CRLF but then continued using any earlier fields already parsed. It also did not require the terminating empty line. Added a bounded CRLF-line helper and require a complete header terminator before MX validation or response selection.
