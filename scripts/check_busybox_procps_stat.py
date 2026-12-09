@@ -7,6 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/procps.c"
 HEADER = ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/procps_stat_policy.h"
 TEST = ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_stat_policy.c"
+SMAPS_POLICY = ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/procps_smaps_policy.h"
+SMAPS_TEST = ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_smaps_policy.c"
 
 
 def require(condition: bool, message: str) -> None:
@@ -17,6 +19,8 @@ def require(condition: bool, message: str) -> None:
 source = SOURCE.read_text()
 header = HEADER.read_text()
 test = TEST.read_text()
+smaps_policy = SMAPS_POLICY.read_text()
+smaps_test = SMAPS_TEST.read_text()
 
 require('#include "procps_stat_policy.h"' in source,
         "production procps scanner must include the shared stat parser")
@@ -282,3 +286,31 @@ require("lsof_proc_error_is_gone" in lsof_body and
         "lsof must report incomplete fd inventories while skipping only vanished tasks/descriptors")
 
 print("BusyBox procps stat source contract: PASS")
+
+
+smaps_start = source.index("int FAST_FUNC procps_read_smaps(")
+smaps_end = source.index("\\n}\\n#endif", smaps_start)
+smaps = source[smaps_start:smaps_end + 2]
+smaps_loop = smaps.index("while (fgets(buf, PROCPS_BUFSIZE, file))")
+smaps_drain = smaps.index(
+    "procps_smaps_line_needs_drain(buf, strlen(buf))", smaps_loop
+)
+smaps_drain_read = smaps.index("fgetc(file)", smaps_drain)
+smaps_mapping = smaps.index("tp = strchr(buf, '-');", smaps_drain_read)
+smaps_fields = smaps.index(
+    "procps_smaps_skip_fields(tp, strlen(tp), 4U)", smaps_mapping
+)
+smaps_malformed = smaps.index("parse_error = EPROTO;", smaps_fields)
+smaps_error_return = smaps.index("errno = parse_error;", smaps_malformed)
+require('#include "procps_smaps_policy.h"' in source and
+        smaps_loop < smaps_drain < smaps_drain_read < smaps_mapping <
+        smaps_fields < smaps_malformed < smaps_error_return and
+        "if (ch == EOF && ferror(file))" in smaps,
+        "smaps reader must drain long-line continuations and reject truncated mapping headers before unbounded parsing")
+require("memchr(text, ' ', length)" in smaps_policy and
+        "if (!separator)" in smaps_policy and
+        "procps_smaps_line_needs_drain" in smaps_policy and
+        "test_rejects_short_or_unterminated_field_regions" in smaps_test and
+        "test_complete_and_fragmented_lines" in smaps_test and
+        "BusyBox procps smaps line-boundary policy regression: PASS" in smaps_test,
+        "smaps line parsing policy must have bounded memory access and direct regression coverage")

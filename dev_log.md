@@ -1,8 +1,16 @@
+## 2026-12-08 — Guard long and malformed smaps lines in BusyBox procps
+
+- Parent main: `bfe6f38af173192c2e5cc3c6193a1999523831cb`. `procps_read_smaps()` read mapping lines with a 1024-byte `fgets()`; a long path could continue into another buffer, and a hyphen in that continuation would be misread as a new mapping header. That malformed fragment then reached unbounded `skip_fields()`, which can walk past the NUL terminator.
+- Drain each truncated line continuation before parsing the next record; bound the four smaps header-field searches to the bytes read, and return EPROTO on an incomplete header. Add GNU89/ASan/UBSan policy tests, a production-source contract and workflow path/compile steps. Exact-head Actions pending.
+
+---
+
 ## 2026-12-08 — Capture errno on udhcp socket-creation failures
 
 - Parent main: `b6445be90fdbb5d53f2ab5de0d0626b89071edec`. Full BusyBox compilation warned that `saved_errno` could be uninitialized in `udhcp_send_raw_packet()` and `udhcp_send_kernel_packet_impl()`: socket() failure jumped to `ret_msg` without the save performed at `ret_close`.
 - Commit `1c3e407e` cleared errno before socket(), captured its failure errno and added a GNU89/ASan/UBSan regression; the C regression passed. Exact-head DHCP run #48200685323 failed only in checker ordering because `ret_msg` labels sat after errno normalization, so the socket-failure goto bypassed the helper.
-- Follow-up `f7b8a2a2` moved both labels before errno normalization. Exact-head DHCP run #48200992002 completed SUCCESS (C regression and source checker). Also corrected `bb_perror_msg("interface", "UDP")`: since this function has printf-format checking, the unused second argument is invalid; now the message is `bb_perror_msg("interface %s", "UDP")`, with a static regression assertion.
+- Follow-up `f7b8a2a2` moved both labels before errno normalization. Exact-head DHCP run #48200992002 completed SUCCESS (C regression and source checker). Also corrected `bb_perror_msg("interface", "UDP")` to `bb_perror_msg("interface %s", "UDP")` so the printf-format diagnostic includes its intended protocol label; checker now requires this.
+- Exact-head DHCP socket workflow #48201222612 on `bfe6f38a` also completed SUCCESS; the corrected error-format assertion passed.
 ---
 
 ## 2026-12-08 — Fix the BusyBox pgrep PID-list policy include

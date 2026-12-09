@@ -13,6 +13,7 @@
 #include <stdint.h>
 #include "procps_io_policy.h"
 #include "procps_stat_policy.h"
+#include "procps_smaps_policy.h"
 #include "procps_scan_alloc_policy.h"
 #include "procps_argv_reset_policy.h"
 
@@ -321,6 +322,7 @@ int FAST_FUNC procps_read_smaps(pid_t pid, struct smaprec *total,
 {
 	FILE *file;
 	struct smaprec currec;
+	int parse_error = 0;
 	char filename[sizeof("/proc/%u/smaps") + sizeof(int)*3];
 	char buf[PROCPS_BUFSIZE];
 #if !ENABLE_PMAP
@@ -336,13 +338,27 @@ int FAST_FUNC procps_read_smaps(pid_t pid, struct smaprec *total,
 
 	memset(&currec, 0, sizeof(currec));
 	while (fgets(buf, PROCPS_BUFSIZE, file)) {
+		char *tp, *p;
+		int ch;
+
+		/*
+		 * A mapping name may be longer than PROCPS_BUFSIZE. Drain the
+		 * continuation so a '-' in a later chunk is never parsed as a
+		 * new mapping header.
+		 */
+		if (procps_smaps_line_needs_drain(buf, strlen(buf))) {
+			do {
+				ch = fgetc(file);
+			} while (ch != '\n' && ch != EOF);
+			if (ch == EOF && ferror(file))
+				break;
+		}
+
 		// Each mapping datum has this form:
 		// f7d29000-f7d39000 rw-s FILEOFS M:m INODE FILENAME
 		// Size:                nnn kB
 		// Rss:                 nnn kB
 		// .....
-
-		char *tp, *p;
 
 #define SCAN(S, X) \
 		if ((tp = is_prefixed_with(buf, S)) != NULL) {       \
@@ -381,8 +397,13 @@ int FAST_FUNC procps_read_smaps(pid_t pid, struct smaprec *total,
 
 			strncpy(currec.smap_mode, tp, sizeof(currec.smap_mode)-1);
 
-			// skipping "rw-s FILEOFS M:m INODE "
-			tp = skip_whitespace(skip_fields(tp, 4));
+			// skipping "rw-s FILEOFS M:m INODE " with a bounded scan
+			tp = procps_smaps_skip_fields(tp, strlen(tp), 4U);
+			if (!tp) {
+				parse_error = EPROTO;
+				break;
+			}
+			tp = skip_whitespace(tp);
 			// filter out /dev/something (something != zero)
 			if (!is_prefixed_with(tp, "/dev/") || strcmp(tp, "/dev/zero\n") == 0) {
 				if (currec.smap_mode[1] == 'w') {
@@ -407,6 +428,13 @@ int FAST_FUNC procps_read_smaps(pid_t pid, struct smaprec *total,
 			}
 			total->smap_size += currec.smap_size;
 		}
+	}
+	if (parse_error != 0) {
+		if (cb)
+			free(currec.smap_name);
+		fclose(file);
+		errno = parse_error;
+		return 1;
 	}
 	if (ferror(file)) {
 		int read_error = errno ? errno : EIO;

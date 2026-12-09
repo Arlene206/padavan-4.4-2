@@ -1,11 +1,12 @@
 # 2026-12-08 接力状态（当前更新）
 
-- 当前 main：`f7b8a2a2861b6179ca677e72b029ae902976794e`。DHCP socket errno 修复的第二次 exact SHA `f7b8a2a2` 专用 workflow #48200992002 completed/SUCCESS；GNU89/ASan/UBSan regression 与源代码 checker 均通过。第一次 `1c3e407e` 同一 C 回归 PASS，但 checker 未正确反映 goto label 实际顺序，随后已修复：两个 `ret_msg` 标签现在位于 errno 归一化前，socket 失败通过 helper 正常保留错误（无 errno 归一为 EIO）。
-- 本次跟进发现一个格式属性导致的无效可变参数：`bb_perror_msg("interface", "UDP")` 的 format 字符串没有转换说明，但函数被声明为 printf-format；现在改为 `bb_perror_msg("interface %s", "UDP")`，checker 增加契约。新 SHA Actions 待验证。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，没有修改；所有开发只在 main，非强制 expected-SHA 更新。
-- 已完成精确 SHA：Fuser #48199285121 (`24491567`) PASS；Lsof #48199601373 (`ee4fc4ef`) PASS；Pgrep include 的 BusyBox #48200001530、Process #48200001166、USB full build #48200001644 (`f3c6887b`) 全部 PASS；DHCP #48200992002 (`f7b8a2a2`) PASS；Process lifecycle #48200991843 (`f7b8a2a2`) PASS。
-- `f7b8a2a2` 同一 SHA 的 USB #48200991865、XY-C1 #48200991996、NVRAM #48200992055 在上次检查时仍运行，须继续读取真实结果。旧 SHA `1c3e407e` 的 USB #48200684902 后来 completed/SUCCESS；XY-C1 #48200684993 和 NVRAM #48200684938 当时仍未结束。
-- 下一项：检查本次 UDHCP format fix 的 Actions、完成中的 full build/XY-C1/NVRAM，然后继续检查明确的 DHCPv6/process lifecycle 缺陷。没有固件 L3 或实体路由器 L4 验证声明。
+- 当前 main 基准：`bfe6f38af173192c2e5cc3c6193a1999523831cb`。发现 `procps_read_smaps()` 使用 1024 字节 `fgets()` 读取可包含长映射路径的 smaps 行，却没有丢弃续行；续行路径中若含 `-`，会被误识别为新映射行，随后无边界 `skip_fields()` 可越过缓冲区终止符读取。当前修复在解析前排空长行续片，并用 bounded memchr helper 校验 4 个固定字段；不完整头部转为 EPROTO。
+- 新增 `procps_smaps_policy.h` 与 GNU89/ASan/UBSan 回归，覆盖长行完整/片段判定、正常四字段、短字段和非 NUL 终止缓冲区；production checker 与 BusyBox procps workflow 双事件路径均更新。新 exact SHA Actions 待验证。
+- 最近精确 SHA `bfe6f38a`：DHCP socket errno #48201222612、USB storage hotplug full build #48201222651、Process lifecycle #48201222541、NVRAM transaction #48201222610、HTTPD #48201222580、udhcpc event #48201222590、802.1x #48201222577、MiniUPnP #48201222534/#48201222602/#48201222604、handoff documentation #48201222595 均 completed/SUCCESS；XY-C1 #48201222574 仍 in_progress。
+- UDHCP follow-up：`f7b8a2a2` exact SHA DHCP #48200992002 PASS（socket failure errno now reaches helper because ret_msg labels are before normalization）；`bfe6f38a` also verified `bb_perror_msg("interface %s", "UDP")` format fix via DHCP run #48201222612.
+- Fuser #48199285121 (`24491567`) PASS；Lsof #48199601373 (`ee4fc4ef`) PASS；Pgrep include repair #48200001530/#48200001166/#48200001644 (`f3c6887b`) all PASS.
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改。所有工作仅在 main，完整 tree/commit + expected-SHA 非强制更新。
+- 下一项：验证新 smaps exact SHA、XY-C1 run 结果；继续查 procps/topmem 和 DHCPv6 中可复现的错误边界。没有固件 L3 或实体路由器 L4 验证声明。
 ---
 
 # Padavan 4.4 — SESSION HANDOFF
