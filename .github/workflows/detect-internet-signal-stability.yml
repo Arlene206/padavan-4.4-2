@@ -460,7 +460,11 @@ jobs:
           assert "killall" not in stop_notify
           assert "int stop_detect_internet(void);" in header
           service_stop = body(services, "stop_services(int stopall)")
-          assert 'record_service_stop_status(&stop_status, &stop_errno, "detect_internet", stop_detect_internet())' in service_stop
+          # Stop hooks are wrapped so each call gets an isolated errno slot
+          # before the result is folded into the batch's first-error state.
+          assert '#define RECORD_SERVICE_STOP(first_status, first_errno, service_name, operation)' in services
+          assert 'RECORD_SERVICE_STOP(&stop_status, &stop_errno, "detect_internet", stop_detect_internet());' in service_stop
+          assert "record_service_stop_status(first_status, first_errno, service_name," in services
           assert "errno = stop_errno;" in service_stop
           assert "return stop_status;" in service_stop
           flash = body(dispatcher, "flash_firmware(void)")

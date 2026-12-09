@@ -4571,7 +4571,14 @@ jobs:
           assert re.search(r"\bint\s+ipt_filter_default\(void\)", firewall)
           assert re.search(r"\bint\s+ip6t_filter_default\(void\)", firewall)
           assert re.search(r"\bint\s+ipt_nat_default\(void\)", firewall)
-          assert "return result;" in firewall[firewall.index("ipt_filter_default(void)"):firewall.index("ip6t_filter_default(void)")]
+          filter_snapshot_start = firewall.index("ipt_filter_default_with_snapshot(int is_fw_enabled)")
+          filter_wrapper_start = firewall.index("ipt_filter_default(void)", filter_snapshot_start)
+          filter_snapshot = firewall[filter_snapshot_start:filter_wrapper_start]
+          filter_wrapper_end = firewall.index("\\nstatic int\\nfirewall_module_table_restore_required", filter_wrapper_start)
+          filter_wrapper = firewall[filter_wrapper_start:filter_wrapper_end]
+          assert "return result;" in filter_snapshot
+          assert 'firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled)' in filter_wrapper
+          assert "return ipt_filter_default_with_snapshot(is_fw_enabled);" in filter_wrapper
           assert "return result;" in firewall[firewall.index("ip6t_filter_default(void)"):firewall.index("ipt_nat_rules(")]
           boot_start = rc_source.index("if (!is_ap_mode) {", rc_source.index("start_dns_dhcpd(is_ap_mode);"))
           boot_end = rc_source.index("start_services_once(is_ap_mode);", boot_start)

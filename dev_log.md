@@ -1,3 +1,12 @@
+## 2026-12-09 — Refresh stale CI source contracts after helper refactors
+
+- On exact main SHA `7c269174d0c0334f685eea8b6cdf0f72ebd42068`, Detect-internet Signal Lifecycle Regression #48244523959 and HTTPD Authentication/Security Regression #48244524401 each failed in a static source-contract assertion; all preceding steps in their respective jobs passed.
+- Detect-internet's check expected a direct `record_service_stop_status(...)` call inside `stop_services()`, but the implementation correctly routes each stop hook through `RECORD_SERVICE_STOP`, which resets errno, invokes the hook and records the first failure. The updated check verifies both the macro invocation and its helper/aggregate behavior.
+- HTTPD's check expected the old `ipt_filter_default()` implementation itself to contain `return result;`. The firewall snapshot refactor moved rule generation to `ipt_filter_default_with_snapshot()`; the legacy wrapper now checked-reads the flag and delegates. The updated check pins this division while retaining the IPv6 builder assertion.
+- These are test-contract corrections only; no production source behavior changed in this slice. Re-run both workflows on the new exact main SHA. XY-C1 Firmware Validation #48244523991 was in progress on production source SHA `7c269174d0c0334f685eea8b6cdf0f72ebd42068` at the last poll; reconcile its Build/TRX/artifact results separately. Physical router L4 remains unverified.
+
+---
+
 ## 2026-12-09 — Read firewall and NAT boot gates from one NVRAM transaction
 
 - Follow-up review found that the preceding boot-table snapshot fix still fetched `fw_enable_x` and `wan_nat_x` in two separate checked reads. Each value was passed consistently to its table builder, but a paired NVRAM update could still make the boot gate observe two different configuration generations.
