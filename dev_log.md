@@ -1,3 +1,10 @@
+## 2026-12-09 — Keep pinhole timestamp local scoped to supported firewall builds
+
+- Scoped the new-pinholes expiry local to the `USE_PF`/`USE_NETFILTER` build condition. This avoids an unused-local warning in configurations where IGD pinhole support is compiled without either firewall backend; the checked timestamp is only referenced in those backend branches.
+- Parent main: `05f2908a5c3812b85a6e08e98c3e22deadee7534`. Exact-SHA firmware validation pending.
+
+---
+
 ## 2026-12-09 — Fix IPv6 pinhole lease renewal and clock handling
 
 - `upnp_add_inboundpinhole()` calculated an absolute expiry, then passed that absolute timestamp to `upnp_update_inboundpinhole()`, which treated it as a duration and added the current time a second time. Existing pinholes could therefore receive wrapped or far-future expiry values. Renewal now passes the original `leasetime`; only new pinholes calculate a checked timestamp before insertion.

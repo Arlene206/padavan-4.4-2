@@ -121,7 +121,9 @@ upnp_add_inboundpinhole(const char * raddr,
                         int * uid)
 {
 	int r;
+#if defined(USE_PF) || defined(USE_NETFILTER)
 	unsigned int timestamp;
+#endif
 	struct in6_addr address;
 
 	r = inet_pton(AF_INET6, iaddr, &address);
