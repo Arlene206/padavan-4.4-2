@@ -55,7 +55,6 @@ main(void)
 		struct radius_ms_mppe_keys keys;
 		u8 key[32];
 
-		memset(&keys, 0, sizeof(keys));
 		keys.send = key;
 		keys.recv = key;
 		keys.send_len = 32;
