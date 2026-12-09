@@ -522,7 +522,10 @@ assert "if (!queue_was_empty &&" in LIST_ADD
 assert "Radius_client_reschedule_retry_timer(rtapd)" in LIST_ADD
 assert LIST_ADD.index("rtapd->radius->msgs = entry;") < LIST_ADD.index("Radius_client_reschedule_retry_timer(rtapd)")
 assert "test_new_request_shortens_backoff_timeout();" in RADIUS_RETRY_TEST
-GET_ID = body(RADIUS_CLIENT, "u8 Radius_client_get_id(rtapd *rtapd)")
+GET_ID_START = RADIUS_CLIENT.index("u8 Radius_client_get_id(rtapd *rtapd)\n{")
+GET_ID_END = RADIUS_CLIENT.index("\nvoid Radius_client_flush(", GET_ID_START)
+assert GET_ID_START >= 0 and GET_ID_END > GET_ID_START
+GET_ID = RADIUS_CLIENT[GET_ID_START:GET_ID_END]
 assert "next = entry->next;" in GET_ID
 assert "prev->next = next;" in GET_ID
 assert "rtapd->radius->msgs = next;" in GET_ID
@@ -530,6 +533,7 @@ assert "radius_client_pending_count_after_remove(" in GET_ID
 assert "prev = entry;" in GET_ID
 assert "entry = next;" in GET_ID
 assert GET_ID.index("next = entry->next;") < GET_ID.index("Radius_client_msg_free(entry)")
+assert "Radius_client_reschedule_retry_timer(rtapd)" in GET_ID
 assert "radius_client_pending_count_after_remove" in RADIUS_RETRY_POLICY
 assert "pending_count - 1 : 0" in RADIUS_RETRY_POLICY
 assert "radius_client_pending_count_after_remove(5) == 4" in RADIUS_RETRY_TEST
@@ -631,7 +635,7 @@ assert "req->shared_secret_len, req->ApIdx" in RECEIVE
 assert "Ap_get_sta_radius_identifier(rtapd, msg->hdr->identifier, ApIdx)" in AUTH_RX
 CLIENT_TIMEOUT = body(RADIUS_CLIENT, "static void Radius_client_timer(")
 assert CLIENT_TIMEOUT.index("Ap_clear_sta_radius_identifier(") < CLIENT_TIMEOUT.index("Radius_client_msg_free(tmp)")
-CLIENT_GET_ID = body(RADIUS_CLIENT, "u8 Radius_client_get_id(")
+CLIENT_GET_ID = GET_ID
 assert CLIENT_GET_ID.index("Ap_clear_sta_radius_identifier(") < CLIENT_GET_ID.index("Radius_client_msg_free(entry)")
 CLIENT_LIST_ADD = body(RADIUS_CLIENT, "static int Radius_client_list_add(")
 assert CLIENT_LIST_ADD.count("Ap_clear_sta_radius_identifier(") >= 4

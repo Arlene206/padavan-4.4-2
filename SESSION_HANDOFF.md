@@ -12,12 +12,11 @@ Updated: 2026-12-09 (America/New_York)
 
 ## Active task
 
-- Current main parent for this source slice: `ea43eb2a3b116414e2d6d047d24ba3ee47ef4a94`. Per-BSS server-switch queue isolation, switch-relative one-second retry grace and identifier-prune timer reconciliation are already on main. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Exact 802.1x #48423781367 on `ea43eb2...` compiled and ran all GNU89/Werror/ASan/UBSan fixtures successfully, then failed only at checker line 413 because the expected retry-policy footer had not been updated for the existing identifier-reuse fixture. This follow-up corrects that stale assertion.
-- Found another concrete timer bug in `Radius_client_list_add()`: when a request entered a nonempty queue, the shared timeout was not rearmed. A fresh one-second deadline could therefore be delayed behind an older request in long exponential backoff. The current source slice recomputes the shared timer after insertion/eviction, keeping the earliest queue deadline; reschedule failure flushes the queue and prevents sending the new request.
-- Added a GNU89/Werror/ASan/UBSan policy regression and source-check contract for replacing a backoff timer with a one-second new-request deadline. Exact new-SHA 802.1x and XY-C1 Actions must pass before this source change is considered validated.
-- Parent `56cf6af...`: 802.1x #48423429631 PASS and NVRAM #48423429539 PASS; XY-C1 #48423429684 was still running at last poll. Parent `ea43eb2...`: AI handoff #48423781153, Process inventory #48423781298, six MiniUPnP checks and HTTPD #48423781181 PASS; XY-C1 #48423781465 and NVRAM #48423781188 were still running at last poll.
-- No physical router L4 result is claimed.
+- Main parent for this checker-only repair: `aeb24276eed59d38d4469124566306491b5273e2`. The RADIUS nonempty-queue timer rearm and identifier-prune timer reconciliation source/test changes are already on main. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Exact 802.1x #48424224247 on `aeb24276...`: all GNU89/Werror/ASan/UBSan C compile/runtime fixtures passed. The final checker failed in the identifier-prune contract because its generic `body()` helper selected an incorrect function boundary for `Radius_client_get_id()`. This commit extracts that function using its exact definition and following function boundary, and makes both identifier assertions consume the same verified slice.
+- The queue insertion source change on `aeb24276...` fixes new requests being held behind older requests' long backoff timeout. It recomputes the shared earliest deadline after insertion and queue-limit eviction; failure flushes the queue and prevents sending the new packet. Its test and source-order assertions are already on main.
+- On parent `aeb24276...`, AI handoff #48424224294, HTTPD #48424224296, Process #48424224172 and all six MiniUPnP checks passed; XY-C1 #48424224409 and NVRAM #48424224374 were still running at last poll. Parent `56cf6af...` exact 802.1x #48423429631 and NVRAM #48423429539 PASS; XY-C1 #48423429684 remained in progress.
+- Exact current-SHA 802.1x and XY-C1 Actions are required before claiming the current RADIUS slice fully validated. No physical router L4 result is claimed.
 
 ## Prior source milestones
 
@@ -98,18 +97,18 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- Parent `ea43eb2a3b116414e2d6d047d24ba3ee47ef4a94` exact 802.1x #48423781367: every GNU89/Werror/ASan/UBSan C compile/runtime fixture passed; the final Python checker failed only because line 413 still expected the old timer-test output string. This commit corrects that stale checker assertion and adds the nonempty-queue timer contract/test.
-- Parent `56cf6af9d0099ec3a463b140542029559ee14e87`: exact 802.1x #48423429631 PASS; NVRAM #48423429539 PASS; XY-C1 #48423429684 remained IN_PROGRESS at last poll.
-- Parent `ea43eb2...`: AI handoff #48423781153, Process #48423781298, MiniUPnP #48423781105/#48423781124/#48423781168/#48423781190/#48423781250/#48423781296 and HTTPD #48423781181 PASS. XY-C1 #48423781465 and NVRAM #48423781188 were IN_PROGRESS.
-- The current source slice changes `Radius_client_list_add()` to rebuild the shared RADIUS retry timer when inserting into a nonempty queue. New fixture and checker assertions require exact new-SHA validation; no PASS is claimed yet.
-- Older DHCPv6 source `684a401e38a2a1f3dba912d438a6122c3bbfcc58` had exact XY-C1 Build + TRX verification + artifact upload PASS (#48418371925); this does not validate the RADIUS changes.
+- Parent `aeb24276eed59d38d4469124566306491b5273e2` exact 802.1x #48424224247: all GNU89/Werror/ASan/UBSan compile/runtime fixtures passed; final Python source checker failed in the identifier-prune assertion because the generic function-body locator extracted the wrong boundary. This commit uses an exact `Radius_client_get_id` definition and next-function boundary, and reuses the same slice for both source contracts.
+- Parent `aeb24276...`: AI handoff #48424224294, HTTPD #48424224296, Process #48424224172 and six MiniUPnP workflows PASS. XY-C1 #48424224409 and NVRAM #48424224374 were IN_PROGRESS at last poll.
+- Parent `56cf6af...`: exact 802.1x #48423429631 and NVRAM #48423429539 PASS; XY-C1 #48423429684 still IN_PROGRESS.
+- The RADIUS queue-timer source/test update is already present on parent `aeb24276...`; exact new-SHA 802.1x checker and XY-C1 firmware Build/TRX/artifact checks remain necessary.
+- Older DHCPv6 SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58` had exact XY-C1 Build + TRX verification + artifact upload PASS (#48418371925), which does not validate newer RADIUS work.
 - No physical router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; check the exact-head 802.1x run for the timer-policy footer correction, new nonempty-queue retry test and full source checker.
-2. Check the exact current-SHA XY-C1 run through Build, TRX verification and artifact upload; do not transfer parent results to the new SHA.
-3. Inspect any failing step logs, repair one logical slice at a time, and keep the frozen backup unchanged.
+1. Fetch live `main`; inspect the exact-head 802.1x workflow through the fixed GET_ID source contracts and complete C test suite.
+2. Check exact current-SHA XY-C1 through firmware Build, TRX verification and artifact upload; do not transfer parent-SHA outcomes.
+3. Inspect any failing step logs, repair only the proven cause, and keep the frozen backup unchanged.
 
 ## Mandatory handoff checkpoint
 
