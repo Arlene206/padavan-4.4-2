@@ -12,14 +12,13 @@ Updated: 2026-12-09 (America/New_York)
 
 ## Active task
 
-- Current source/test checkpoint: the checker correction is being committed on top of `0286b7be930a14adca31b513020545a56dac62b0`. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Guest-AP checked schedule fix `430da1b07626e01b7e1e6d1d4377dbddfb34d8f3` rejects missing/empty/malformed date and time windows before clock evaluation. The compatibility helper remains unchanged.
-- BusyBox DHCPv6 signal snapshot commit `684a401e38a2a1f3dba912d438a6122c3bbfcc58` treats signal-mask restoration failure as fatal and requeues captured bits. On that exact SHA, DHCPv6 IA #48418371782, WAN callback #48418371968, DHCPv6 config durability #48418371812, DHCPv6 Reply retry #48418371899, udhcpc status #48418371786, USB hotplug #48418371878, NVRAM #48418371888, Process #48418371879 and HTTPD #48418371898 passed. XY-C1 #48418371925 remains in progress at Build; TRX/artifact pending.
-- Firewall schedule caller review found no production bypass. URL checked values are copied before the next NVRAM call; LWF/MAC malformed or oversized schedules stay inactive; MAC allowlist row accounting preserves the terminal DROP; checked read failures abort both IPv4/IPv6 staging.
-- The semantic assertions added in `0286b7be930a14adca31b513020545a56dac62b0` exposed an integration-checker failure before any C compile: the schedule helper actually resides in `firewall_filter_policy.h`, not the older NVRAM helper header named `POLICY`. The check also compared an unnecessarily over-escaped NUL literal. This follow-up reads the actual schedule policy/test files, checks their APIs/tests, and uses a simpler source guard for oversized MAC schedule values.
-- Exact 0286 firewall workflow #48419576487: FAIL at first Python checker assertion (`firewall_schedule_is_active` looked up in the wrong file); all compile/runtime test steps were skipped. It is a checker-path mistake, not a production C test failure. Companion checks on the same SHA passed: AI handoff #48419576470, 802.1x #48419576579, MiniUPnP UDP #48419576542, NFQUEUE #48419576570, text-input #48419576528, SSDP header #48419576689, options parser #48419576419, select descriptor #48419576541, HTTPD #48419576605.
-- Next source task remains the RADIUS response receive/ACK and server-switch lifecycle audit in `trunk/user/802.1x/src/radius_client.c`: callback ordering, socket identity, timer cancellation and station lifetime. Avoid duplicating attribute bounds, Message-Authenticator, MPPE cleanup and basic socket-policy reviews.
-
+- Main base for this RADIUS retry-timer fix: `f0aa82fef1e9d0028c9b2109490717cd1ba35e33`. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch it.
+- Guest-AP checked schedule hardening `430da1b07626e01b7e1e6d1d4377dbddfb34d8f3` remains validated by wireless/iNIC workflow runs #48418031651 and #48418031587 (with follow-up checker correction `c127e887...`).
+- DHCPv6 signal-mask restore failure hardening `684a401e38a2a1f3dba912d438a6122c3bbfcc58`: all host workflows passed (DHCPv6 IA #48418371782, WAN callback #48418371968, config durability #48418371812, DHCPv6 Reply retry #48418371899, udhcpc status #48418371786, USB hotplug #48418371878, NVRAM #48418371888, Process #48418371879, HTTPD #48418371898). XY-C1 #48418371925 is still in progress at Build; do not claim L3 until TRX and artifact steps pass.
+- Firewall schedule checker integration is being validated after fixing the path assertion: #48419576487 failed at the old wrong-file reference; follow-up `f0aa82fef1e9d0028c9b2109490717cd1ba35e33` has been pushed and its workflows were queued at last poll.
+- Confirmed RADIUS timer race: `Radius_client_receive()` detached the last pending request but left its global retransmit timeout registered while invoking the RX handler. A handler or later station request could create a new queue and register another timeout; the old timeout then remained, violating the single-queue/single-timer invariant. The fix introduces an injectable replace-timer policy and resynchronizes the timer from the final pending queue after both ACK/QUEUED and UNKNOWN/requeue exits. If timer recreation fails, pending messages are flushed rather than stranded.
+- Modified files in this source slice: `radius_client.c`, `radius_client_retry_timer_policy.h`, `tests/radius_client_retry_timer_policy.c`, and `scripts/check_rtdot1x_eloop_safety.py`. The existing 802.1x event-loop workflow already runs the retry-policy test and source checker; verify its exact-SHA result.
+- Next independent RADIUS review: inspect MULTIPLE_RADIUS server-switch shared-secret changes. `Radius_change_server()` currently calls global `Radius_client_flush()` when one BSS's secret changes; confirm whether it should flush only requests whose BSS/server credentials changed, without risking pointer lifetime across config reload.
 ## Prior source milestones
 
 This session completed four source-level hardening slices and their test/CI follow-ups:
@@ -99,20 +98,20 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- Latest source/CI anchor before checker-only follow-up: `684a401e38a2a1f3dba912d438a6122c3bbfcc58`. DHCPv6 IA #48418371782, WAN DHCP callback #48418371968, DHCPv6 client config durability #48418371812, BusyBox DHCPv6 Reply retry #48418371899, udhcpc event status #48418371786, USB hotplug #48418371878, NVRAM #48418371888, Process #48418371879 and HTTPD #48418371898: PASS. XY-C1 #48418371925: IN_PROGRESS at Build XY-C1; TRX and artifact upload not complete. No L3 claim.
-- Checker-integration commit `0286b7be930a14adca31b513020545a56dac62b0`: Firewall Startup #48419576487 FAIL at the first checker assertion because it referenced the wrong helper header; subsequent workflow steps were skipped. This follow-up fixes the checker input path/assertions. Exact follow-up Firewall Startup Actions status must be retrieved after push.
-- Exact 0286 companion checks: AI handoff #48419576470 PASS; 802.1x #48419576579 PASS; MiniUPnP UDP receive #48419576542 PASS; NFQUEUE SSDP #48419576570 PASS; network/text input #48419576528 PASS; SSDP header #48419576689 PASS; options parser #48419576419 PASS; select fd #48419576541 PASS; HTTPD #48419576605 PASS.
-- Guest-AP checks on `c127e8876c31014f0b5c803b0038f1b3834ca2db`: Wireless #48418031651, iNIC #48418031587, AP/router #48418031720, Process #48418031791 and HTTPD #48418031786 PASS. Its NVRAM audit was cancelled on supersession; XY #48418031619 was still in progress at the last poll.
-- Earlier source regressions: BusyBox telnetd #48417430512 PASS; UDPXY #48416084378 and select descriptor #48416084340 PASS; PPPD #48414971778 PASS; inetd #48413406743 PASS; rp-l2tp #48412595308 PASS.
-- Host checks do not establish target firmware/TRX or hardware behavior. No physical XY-C1 router L4 result is claimed; L4 remains NOT VERIFIED.
+- Production source commit `684a401e38a2a1f3dba912d438a6122c3bbfcc58`: DHCPv6 IA #48418371782, WAN callback #48418371968, DHCPv6 config durability #48418371812, DHCPv6 Reply retry #48418371899, udhcpc event status #48418371786, USB hotplug #48418371878, NVRAM #48418371888, Process #48418371879 and HTTPD #48418371898 all PASS. XY-C1 #48418371925 remains IN_PROGRESS at Build XY-C1; TRX/artifact not yet complete.
+- Firewall checker source commit `0286b7be930a14adca31b513020545a56dac62b0`: Firewall Startup #48419576487 FAIL at the first Python assertion (looked for the schedule helper in the wrong header); later C build/test steps were skipped. Checker-only correction `f0aa82fef1e9d0028c9b2109490717cd1ba35e33` was queued at the last poll; exact workflow result pending.
+- Companion checks on 0286 PASS: AI handoff #48419576470; 802.1x #48419576579; MiniUPnP UDP #48419576542; NFQUEUE #48419576570; text input #48419576528; SSDP header #48419576689; options parser #48419576419; select descriptor #48419576541; HTTPD #48419576605.
+- Guest AP exact checks on `c127e8876c31014f0b5c803b0038f1b3834ca2db`: Wireless #48418031651, iNIC #48418031587, AP/router #48418031720, Process #48418031791 and HTTPD #48418031786 PASS.
+- RADIUS retry timer resynchronization source slice is newly committed in this checkpoint; exact 802.1x workflow status must be fetched after push. No RADIUS test pass is claimed until the exact SHA's compiler/runtime/source-checker steps complete.
+- Host checks do not establish target firmware/TRX or hardware behavior. Physical XY-C1 router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; keep the frozen backup untouched.
-2. Retrieve exact push Actions for this checker correction. If Firewall Startup fails, inspect its first failed assertion/log and correct the checker against actual source files without changing production behavior or weakening checks.
-3. Poll XY-C1 #48418371925 for source SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58`; if it fails, inspect the failed job log. L3 needs Build, TRX verification and artifact upload all PASS on one exact production SHA.
-4. Continue the RADIUS response/ACK/server-switch lifecycle audit in `radius_client.c`, focusing callback ordering, socket identity, timer cancellation and station lifetime. Make a source fix only for a concrete defect and add GNU89/Werror/ASan/UBSan tests.
-5. Use full tree + one commit per logical slice and non-forced `expected_sha` update. Pending CI does not block independent work.
+1. Fetch live `main` and confirm this RADIUS retry-timer commit is the head; leave the frozen backup untouched.
+2. Retrieve exact-SHA 802.1x event-loop/RADIUS workflow. If it fails, inspect the first failed step/log, fix the actual source/test/checker issue, and rerun the focused path.
+3. Retrieve the exact firewall workflow result for `f0aa82fef1e9d0028c9b2109490717cd1ba35e33`; correct any remaining checker assumptions without changing production behavior.
+4. Poll XY-C1 run #48418371925; do not claim L3 before Build, TRX verification and artifact upload pass on a single production source SHA.
+5. Continue the MULTIPLE_RADIUS per-BSS shared-secret flush audit in `Radius_change_server()`, focusing only on eliminating collateral station/request loss without dangling config-secret pointers.
 
 ## Mandatory handoff checkpoint
 

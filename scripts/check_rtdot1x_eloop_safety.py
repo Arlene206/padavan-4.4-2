@@ -495,6 +495,34 @@ assert "radius_client_pending_count_after_remove" in RADIUS_RETRY_POLICY
 assert "pending_count - 1 : 0" in RADIUS_RETRY_POLICY
 assert "radius_client_pending_count_after_remove(5) == 4" in RADIUS_RETRY_TEST
 print("PASS: 802.1x RADIUS identifier reuse unlinks entries and decrements pending count")
+
+RETRY_RESCHEDULE_POLICY = body(
+    RADIUS_RETRY_POLICY, "static inline int radius_client_retry_timer_reschedule_with(")
+assert "cancel_timeout(context) < 0" in RETRY_RESCHEDULE_POLICY
+assert RETRY_RESCHEDULE_POLICY.index("cancel_timeout(context)") < RETRY_RESCHEDULE_POLICY.index("if (!pending_queue)")
+assert RETRY_RESCHEDULE_POLICY.index("if (!pending_queue)") < RETRY_RESCHEDULE_POLICY.index("register_timeout(delay, context)")
+for marker in (
+    "test_response_callback_replaces_stale_timeout",
+    "test_empty_queue_cancels_old_timeout",
+    "test_reschedule_propagates_cancel_failure",
+    "test_reschedule_propagates_register_failure",
+):
+    assert marker + "();" in RADIUS_RETRY_TEST
+CANCEL_RETRY = body(RADIUS_CLIENT, "static int Radius_client_cancel_retry_timeout(")
+REGISTER_RETRY = body(RADIUS_CLIENT, "static int Radius_client_register_retry_timeout(")
+RESCHEDULE_RETRY = body(RADIUS_CLIENT, "static int Radius_client_reschedule_retry_timer(")
+assert "eloop_cancel_timeout(Radius_client_timer, client, NULL)" in CANCEL_RETRY
+assert "eloop_register_timeout(delay, 0, Radius_client_timer" in REGISTER_RETRY
+assert "entry->next_try < first" in RESCHEDULE_RETRY
+assert "radius_client_retry_timer_reschedule_with(" in RESCHEDULE_RETRY
+assert "Radius_client_flush(rtapd);" in RESCHEDULE_RETRY
+assert RECEIVE.count("Radius_client_reschedule_retry_timer(rtapd);") == 2
+ACK_FREE = RECEIVE.index("Radius_client_msg_free(req)")
+ACK_RESCHEDULE = RECEIVE.index("Radius_client_reschedule_retry_timer(rtapd);", ACK_FREE)
+REQUEUE_REQ = RECEIVE.index("Radius_client_msg_requeue(rtapd, req);")
+REQUEUE_RESCHEDULE = RECEIVE.index("Radius_client_reschedule_retry_timer(rtapd);", REQUEUE_REQ)
+assert ACK_FREE < ACK_RESCHEDULE < RECEIVE.index("return;", ACK_RESCHEDULE)
+assert REQUEUE_REQ < REQUEUE_RESCHEDULE < RECEIVE.index("fail:", REQUEUE_RESCHEDULE)
 print("PASS: 802.1x RADIUS request is queued before its initial UDP send")
 print("PASS: 802.1x RADIUS retry timer failure cleanup contract")
 print("PASS: 802.1x unregister and RADIUS socket lifecycle cleanup contract")

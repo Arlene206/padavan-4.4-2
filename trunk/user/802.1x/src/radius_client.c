@@ -5,6 +5,7 @@
 #include <netinet/in.h>
 #include <string.h>
 #include <time.h>
+#include <errno.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <arpa/inet.h>
@@ -37,6 +38,66 @@ Radius_change_server(rtapd *rtapd, struct hostapd_radius_server *nserv,
 
 static void
 Radius_retry_primary_timer(void *eloop_ctx, void *timeout_ctx);
+static void
+Radius_client_timer(void *eloop_ctx, void *timeout_ctx);
+
+static int Radius_client_cancel_retry_timeout(void *context)
+{
+	rtapd *client = context;
+
+	if (!client) {
+		errno = EINVAL;
+		return -1;
+	}
+	return eloop_cancel_timeout(Radius_client_timer, client, NULL) < 0 ? -1 : 0;
+}
+
+static int Radius_client_register_retry_timeout(unsigned int delay,
+						void *context)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return eloop_register_timeout(delay, 0, Radius_client_timer,
+				      context, NULL);
+}
+
+static int Radius_client_reschedule_retry_timer(rtapd *rtapd)
+{
+	struct radius_msg_list *entry;
+	time_t now, first = 0;
+	size_t pending_count = 0;
+	unsigned int delay = 0;
+
+	if (!rtapd || !rtapd->radius) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	time(&now);
+	for (entry = rtapd->radius->msgs; entry; entry = entry->next) {
+		if (pending_count == 0 || entry->next_try < first)
+			first = entry->next_try;
+		pending_count++;
+	}
+	if (pending_count && first > now)
+		delay = (unsigned int)(first - now);
+
+	if (radius_client_retry_timer_reschedule_with(
+		    pending_count ? 1 : 0, delay,
+		    Radius_client_cancel_retry_timeout,
+		    Radius_client_register_retry_timeout, rtapd) != 0) {
+		if (errno == 0)
+			errno = EIO;
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "Could not rebuild RADIUS retry timer after response; dropping pending requests\n");
+		Radius_client_flush(rtapd);
+		return -1;
+	}
+
+	return 0;
+}
 
 static int Radius_client_schedule_primary_retry(rtapd *rtapd)
 {
@@ -480,6 +541,7 @@ static void Radius_client_receive(int sock, void *eloop_ctx, void *sock_ctx)
 			free(msg);
 		}
 		Radius_client_msg_free(req);
+		(void)Radius_client_reschedule_retry_timer(rtapd);
 		return;
 	}
 
@@ -487,6 +549,7 @@ static void Radius_client_receive(int sock, void *eloop_ctx, void *sock_ctx)
 		 "No RADIUS RX handler accepted response (type=%d code=%d id=%d); retaining request for retry\n",
 		 msg_type, msg->hdr->code, msg->hdr->identifier);
 	Radius_client_msg_requeue(rtapd, req);
+	(void)Radius_client_reschedule_retry_timer(rtapd);
 
  fail:
 	Radius_msg_free(msg);

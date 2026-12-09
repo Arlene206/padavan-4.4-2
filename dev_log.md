@@ -1,3 +1,12 @@
+## 2026-12-09 — Keep one RADIUS retransmission timer across response callbacks
+
+- Confirmed an event-loop timer ownership race: `Radius_client_receive()` removed a matching request from the retransmission list before calling the handler, but the already-registered global retry timeout stayed active. Callback-driven sends or a subsequent station request could then observe an empty queue and schedule a second timeout; after the queue refilled, two callbacks could service the same list.
+- Added `radius_client_retry_timer_reschedule_with()` with injected cancel/register operations. `Radius_client_receive()` now replaces all old retry timeouts from the final queue after either an accepted response or a requeued unaccepted response. The helper computes the earliest remaining `next_try`, schedules no timeout for an empty queue, and flushes pending requests if a new timer cannot be registered.
+- Extended the existing retry-policy C fixture with injected registry tests for collapsing old + callback-created timers to exactly one, clearing timers for an empty queue, preserving cancel/register failures, and rejecting invalid callback inputs. Extended `check_rtdot1x_eloop_safety.py` to assert the production binding and both response exit paths. Existing workflow compiles the test with GNU89/Werror/ASan/UBSan and runs the checker.
+- This is a source change. Exact 802.1x Actions result must be confirmed for the new main SHA; no test or workflow PASS is claimed yet. No firmware/TRX or physical-router validation was performed.
+
+---
+
 ## 2026-12-09 — Correct firewall schedule checker integration
 
 - Exact Firewall Startup run #48419576487 on `0286b7be930a14adca31b513020545a56dac62b0` failed at its first Python assertion because the test looked for `firewall_schedule_is_active` in `firewall_nvram_match_policy.h` rather than `firewall_filter_policy.h`; all later compile/runtime steps were skipped. This was a checker-only failure, not a production C regression.

@@ -1,6 +1,7 @@
 #ifndef RADIUS_CLIENT_RETRY_TIMER_POLICY_H
 #define RADIUS_CLIENT_RETRY_TIMER_POLICY_H
 
+#include <errno.h>
 #include <stddef.h>
 
 enum radius_client_retry_schedule_action {
@@ -32,6 +33,42 @@ static inline size_t
 radius_client_pending_count_after_remove(size_t pending_count)
 {
 	return pending_count > 0 ? pending_count - 1 : 0;
+}
+
+
+/*
+ * Rebuild the single retransmission timeout after response callbacks mutate
+ * the pending queue. A callback may send a new request while the matched
+ * request is detached, so a pre-existing timeout must be cancelled even
+ * when a new request has already registered another one.
+ */
+typedef int (*radius_client_retry_timeout_cancel_fn)(void *context);
+typedef int (*radius_client_retry_timeout_register_fn)(unsigned int delay,
+                                                        void *context);
+
+static inline int
+radius_client_retry_timer_reschedule_with(
+	int pending_queue, unsigned int delay,
+	radius_client_retry_timeout_cancel_fn cancel_timeout,
+	radius_client_retry_timeout_register_fn register_timeout,
+	void *context)
+{
+	if ((pending_queue != 0 && pending_queue != 1) ||
+	    cancel_timeout == NULL || register_timeout == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	if (cancel_timeout(context) < 0) {
+		if (errno == 0)
+			errno = EIO;
+		return -1;
+	}
+
+	if (!pending_queue)
+		return 0;
+
+	return register_timeout(delay, context);
 }
 
 #endif
