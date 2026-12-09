@@ -1,11 +1,13 @@
 # 2026-12-08 接力状态（当前更新）
 
-- 当前 main 基准：`25696ade7bd37d80f6e7584974b290702e6cdb6b`。smaps 长行解析修复 `05b32895` 首个 BusyBox checker failure 是 source extraction anchor 错误；follow-up `5c9cee2f` 改用下一函数符号定位边界，exact SHA BusyBox procps #48202516453 completed/SUCCESS。
-- Process lifecycle test 修复：`25696ade` 去掉 mock `pidof` 残留的孤立 `fi` 后，测试已越过原来的 shell status 2，进一步发现 stop 场景复用了 late-child rollback 的 `signals.log`，因此双重 TERM 造成断言失败。本提交在单独 stop 场景前清空信号记录，隔离两个测试场景。新 Process inventory/lifecycle Actions 待验证。
-- `05b32895`：USB full build #48202047832 SUCCESS，NVRAM #48202047949 SUCCESS，Process inventory #48202047831 SUCCESS，HTTPD #48202047732 SUCCESS，802.1x #48202047848 SUCCESS，MiniUPnP #48202047980/#48202048020/#48202047888 SUCCESS，handoff docs #48202048105 SUCCESS；XY-C1 #48202047853 需重新读取最终状态。
-- 已验证：fuser #48199285121 (`24491567`) PASS；lsof #48199601373 (`ee4fc4ef`) PASS；pgrep include fix `f3c6887b` 的 BusyBox #48200001530、Process #48200001166、USB #48200001644 PASS；DHCP IPv4 errno #48201222612 (`bfe6f38a`) PASS。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改；只在 main 以完整 tree/commit + expected-SHA 非强制更新。
-- 下一项：验证当前 process lifecycle test harness fix 的 exact SHA；再继续 DHCPv6 raw socket errno/close cleanup。无固件 L3 或实体设备 L4 验证声明。
+- 当前基准 main：`ec9a7a06e31d46d08ebd884db6f1828f573d2364`。smaps 长行解析修复 `05b32895` 的首个 BusyBox checker failure 是 extraction anchor 错误；follow-up `5c9cee2f` 从 `void BUG_comm_size` 定位 smaps reader 边界，exact SHA BusyBox procps run #48202516453 completed/SUCCESS。
+- process-lifecycle 测试桩：`25696ade` 去掉 mock `pidof` 残留孤立 `fi` 后，测试越过原 shell status 2；进一步发现 standalone stop 场景复用了 late-child rollback 的 `signals.log`。提交 `ec9a7a06` 在 stop case 前清空信号记录；新 Process inventory/lifecycle Actions 待验证。
+- DHCPv6 修复：`d6_send_raw_packet()` 和 `d6_send_kernel_packet()` 原先 bind/sendto/connect/write 失败后先 `close(fd)`，然后才由 `bb_perror_msg` 查看 errno，close 可能覆盖原始操作错误；socket 失败路径也未统一 errno-less 错误为 EIO。现在 socket errno 在 goto 前保存，其余失败在 close 前保存，并统一通过 `udhcp_socket_operation_errno()` 正规化。两个 sender 的 syscall 前清 errno；新 checker 覆盖保存、close、label 和诊断顺序。
+- DHCP workflow push/PR filters 与 XY-C1 firmware build filter 均加入 `d6_packet.c`；修正 DHCP workflow 里重复的 push `dhcp6c_socket.c`，并在 PR filter 加入该 IPv6 socket 文件。Exact SHA host tests / XY-C1 firmware build pending。
+- `05b32895`：USB full build #48202047832 SUCCESS、NVRAM #48202047949 SUCCESS、Process inventory #48202047831 SUCCESS、HTTPD #48202047732 SUCCESS、802.1x #48202047848 SUCCESS、MiniUPnP #48202047980/#48202048020/#48202047888 SUCCESS、handoff docs #48202048105 SUCCESS；XY-C1 #48202047853 仍需读取最终状态。
+- 已验证：fuser #48199285121 (`24491567`) PASS；lsof #48199601373 (`ee4fc4ef`) PASS；pgrep include fix `f3c6887b` 的 BusyBox #48200001530、Process #48200001166、USB #48200001644 PASS；DHCPv4 errno #48201222612 (`bfe6f38a`) PASS。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改；所有修改仅在 main，以完整 Git tree/commit + expected-SHA 非强制更新。
+- 下一项：验证 DHCPv6 exact SHA host checker + XY-C1 build、`ec9a7a06` process fixture 修复；继续检查剩余 DHCPv6/BusyBox procps 错误边界。未声明固件 L3 或实体设备 L4 验证。
 ---
 
 # Padavan 4.4 — SESSION HANDOFF

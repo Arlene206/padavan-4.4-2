@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "trunk/user/busybox/busybox-1.24.x/networking/udhcp"
 packet = (BASE / "packet.c").read_text()
+d6_packet = (BASE / "d6_packet.c").read_text()
 dhcp6_socket = (BASE / "dhcp6c_socket.c").read_text()
 policy = (BASE / "udhcp_socket_policy.h").read_text()
 test = (BASE / "tests/udhcp_socket_policy.c").read_text()
@@ -107,6 +108,62 @@ assert bindto < bindto_close < bindto_restore
 assert "saved_errno = udhcp_socket_operation_errno(-1, errno);" in kernel
 
 
+# DHCPv6 packet senders must preserve the primary syscall errno across close().
+assert '#include "udhcp_socket_policy.h"' in d6_packet
+d6_raw = function_body(d6_packet, "int FAST_FUNC d6_send_raw_packet(")
+d6_raw_socket = d6_raw.index("fd = socket(PF_PACKET, SOCK_DGRAM, htons(ETH_P_IPV6));")
+d6_raw_socket_clear = d6_raw.rfind("errno = 0;", 0, d6_raw_socket)
+d6_raw_socket_guard = d6_raw.index("if (fd < 0)", d6_raw_socket)
+d6_raw_socket_capture = d6_raw.index("saved_errno = errno;", d6_raw_socket_guard)
+d6_raw_socket_goto = d6_raw.index("goto ret_msg;", d6_raw_socket_capture)
+d6_raw_close = d6_raw.index("close(fd);", d6_raw_socket_goto)
+d6_raw_ret_msg = d6_raw.index("ret_msg:", d6_raw_close)
+d6_raw_restore = d6_raw.index(
+    "errno = udhcp_socket_operation_errno(result, saved_errno);", d6_raw_ret_msg
+)
+d6_raw_close_capture = d6_raw.rindex("saved_errno = errno;", 0, d6_raw_close)
+d6_raw_close_guard = d6_raw.rindex("if (result < 0)", 0, d6_raw_close_capture)
+d6_raw_log = d6_raw.index('bb_perror_msg(msg, "PACKET");', d6_raw_restore)
+assert d6_raw_socket_clear < d6_raw_socket < d6_raw_socket_guard < \
+       d6_raw_socket_capture < d6_raw_socket_goto < d6_raw_close < \
+       d6_raw_ret_msg < d6_raw_restore < d6_raw_log
+assert d6_raw_close_guard < d6_raw_close_capture < d6_raw_close
+assert "int saved_errno = 0;" in d6_raw
+assert preceded_by_errno_clear(
+    d6_raw, "bind(fd, (struct sockaddr *)&dest_sll, sizeof(dest_sll))"
+)
+assert preceded_by_errno_clear(
+    d6_raw, "sendto(fd, &packet, offsetof(struct ip6_udp_d6_packet, data) + d6_pkt_size"
+)
+
+d6_kernel = function_body(d6_packet, "int FAST_FUNC d6_send_kernel_packet(")
+d6_kernel_socket = d6_kernel.index("fd = socket(PF_INET6, SOCK_DGRAM, IPPROTO_UDP);")
+d6_kernel_socket_clear = d6_kernel.rfind("errno = 0;", 0, d6_kernel_socket)
+d6_kernel_socket_guard = d6_kernel.index("if (fd < 0)", d6_kernel_socket)
+d6_kernel_socket_capture = d6_kernel.index("saved_errno = errno;", d6_kernel_socket_guard)
+d6_kernel_socket_goto = d6_kernel.index("goto ret_msg;", d6_kernel_socket_capture)
+d6_kernel_close = d6_kernel.index("close(fd);", d6_kernel_socket_goto)
+d6_kernel_ret_msg = d6_kernel.index("ret_msg:", d6_kernel_close)
+d6_kernel_restore = d6_kernel.index(
+    "errno = udhcp_socket_operation_errno(result, saved_errno);", d6_kernel_ret_msg
+)
+d6_kernel_close_capture = d6_kernel.rindex("saved_errno = errno;", 0, d6_kernel_close)
+d6_kernel_close_guard = d6_kernel.rindex("if (result < 0)", 0, d6_kernel_close_capture)
+d6_kernel_log = d6_kernel.index('bb_perror_msg(msg, "UDP");', d6_kernel_restore)
+assert d6_kernel_socket_clear < d6_kernel_socket < d6_kernel_socket_guard < \
+       d6_kernel_socket_capture < d6_kernel_socket_goto < d6_kernel_close < \
+       d6_kernel_ret_msg < d6_kernel_restore < d6_kernel_log
+assert d6_kernel_close_guard < d6_kernel_close_capture < d6_kernel_close
+assert "int saved_errno = 0;" in d6_kernel
+for call in (
+    "bind(fd, (struct sockaddr *)&sa, sizeof(sa))",
+    "connect(fd, (struct sockaddr *)&sa, sizeof(sa))",
+    "safe_write(fd, d6_pkt, d6_pkt_size)",
+):
+    assert preceded_by_errno_clear(d6_kernel, call)
+assert "test_failed_socket_operations_keep_the_primary_error" in test
+assert "simulate_failed_io_cleanup(-1, EACCES, EBADF)" in test
+
 # DHCPv6 address ioctls return their primary errno to IA retry/cleanup callers.
 dhcp6_ifaddrconf = function_body(
     dhcp6_socket,
@@ -143,6 +200,8 @@ for token in (
 expected = (
     ".github/workflows/udhcp-socket-send-errno.yml",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/packet.c",
+    "trunk/user/busybox/busybox-1.24.x/networking/udhcp/d6_packet.c",
+    "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_socket.c",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/udhcp_socket_policy.h",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/tests/udhcp_socket_policy.c",
     "scripts/check_udhcp_socket_errno.py",
@@ -161,3 +220,6 @@ for path in expected[1:3] + (
     assert xy_workflow.count('"' + path + '"') == 1, ("XY-C1 missing/duplicate path", path)
 
 print("DHCP socket send errno integration contract: PASS")
+
+# The XY-C1 build also compiles the changed DHCPv6 socket setup path.
+assert xy_workflow.count('"trunk/user/busybox/busybox-1.24.x/networking/udhcp/d6_packet.c"') == 1

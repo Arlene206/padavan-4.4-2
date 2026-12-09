@@ -5,6 +5,7 @@
  * Licensed under GPLv2, see file LICENSE in this source tree.
  */
 #include "common.h"
+#include "udhcp_socket_policy.h"
 #include "d6_common.h"
 #include "dhcpd.h"
 #include <netinet/in.h>
@@ -60,10 +61,13 @@ int FAST_FUNC d6_send_raw_packet(
 	struct ip6_udp_d6_packet packet;
 	int fd;
 	int result = -1;
+	int saved_errno = 0;
 	const char *msg;
 
+	errno = 0;
 	fd = socket(PF_PACKET, SOCK_DGRAM, htons(ETH_P_IPV6));
 	if (fd < 0) {
+		saved_errno = errno;
 		msg = "socket(%s)";
 		goto ret_msg;
 	}
@@ -78,6 +82,7 @@ int FAST_FUNC d6_send_raw_packet(
 	dest_sll.sll_halen = 6;
 	memcpy(dest_sll.sll_addr, dest_arp, 6);
 
+	errno = 0;
 	if (bind(fd, (struct sockaddr *)&dest_sll, sizeof(dest_sll)) < 0) {
 		msg = "bind(%s)";
 		goto ret_close;
@@ -109,15 +114,19 @@ int FAST_FUNC d6_send_raw_packet(
 	packet.ip6.ip6_nxt = IPPROTO_UDP;
 
 	d6_dump_packet(d6_pkt);
+	errno = 0;
 	result = sendto(fd, &packet, offsetof(struct ip6_udp_d6_packet, data) + d6_pkt_size,
 			/*flags:*/ 0,
 			(struct sockaddr *) &dest_sll, sizeof(dest_sll)
 	);
 	msg = "sendto";
  ret_close:
+	if (result < 0)
+		saved_errno = errno;
 	close(fd);
 	if (result < 0) {
  ret_msg:
+		errno = udhcp_socket_operation_errno(result, saved_errno);
 		bb_perror_msg(msg, "PACKET");
 	}
 	return result;
@@ -132,10 +141,13 @@ int FAST_FUNC d6_send_kernel_packet(
 	struct sockaddr_in6 sa;
 	int fd;
 	int result = -1;
+	int saved_errno = 0;
 	const char *msg;
 
+	errno = 0;
 	fd = socket(PF_INET6, SOCK_DGRAM, IPPROTO_UDP);
 	if (fd < 0) {
+		saved_errno = errno;
 		msg = "socket(%s)";
 		goto ret_msg;
 	}
@@ -145,6 +157,7 @@ int FAST_FUNC d6_send_kernel_packet(
 	sa.sin6_family = AF_INET6;
 	sa.sin6_port = htons(source_port);
 	sa.sin6_addr = *src_ipv6; /* struct copy */
+	errno = 0;
 	if (bind(fd, (struct sockaddr *)&sa, sizeof(sa)) == -1) {
 		msg = "bind(%s)";
 		goto ret_close;
@@ -154,18 +167,23 @@ int FAST_FUNC d6_send_kernel_packet(
 	sa.sin6_family = AF_INET6;
 	sa.sin6_port = htons(dest_port);
 	sa.sin6_addr = *dst_ipv6; /* struct copy */
+	errno = 0;
 	if (connect(fd, (struct sockaddr *)&sa, sizeof(sa)) == -1) {
 		msg = "connect";
 		goto ret_close;
 	}
 
 	d6_dump_packet(d6_pkt);
+	errno = 0;
 	result = safe_write(fd, d6_pkt, d6_pkt_size);
 	msg = "write";
  ret_close:
+	if (result < 0)
+		saved_errno = errno;
 	close(fd);
 	if (result < 0) {
  ret_msg:
+		errno = udhcp_socket_operation_errno(result, saved_errno);
 		bb_perror_msg(msg, "UDP");
 	}
 	return result;

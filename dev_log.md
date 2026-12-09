@@ -1,3 +1,10 @@
+## 2026-12-08 — Preserve DHCPv6 send errno across socket cleanup
+
+- Parent main: `ec9a7a06e31d46d08ebd884db6f1828f573d2364`. Both `d6_send_raw_packet()` and `d6_send_kernel_packet()` previously called close() before reporting bind/sendto/connect/write failures, allowing close errno to replace the primary packet operation error. Socket creation failures bypassed shared errno normalization too.
+- Save primary errno before close, clear errno before each operation, capture socket creation errors before jumping to the report label, and route both senders through `udhcp_socket_operation_errno()` (including EIO fallback). Added source-order regression checks plus UDHCP push/PR and XY-C1 firmware-build path filters. Exact-head Actions pending.
+
+---
+
 ## 2026-12-08 — Fix the vlmcsd lifecycle test pidof fixture
 
 - Exact-head Process lifecycle run #48202047799 on `05b32895` failed before the launch-status assertion: a prior test refactor removed the call-count trigger but left an orphan `fi` and unconditional state mutation inside the generated mock pidof shell script, so /bin/sh returned syntax status 2.
