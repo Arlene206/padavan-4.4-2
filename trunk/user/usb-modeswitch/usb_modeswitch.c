@@ -118,6 +118,7 @@ char *TempPP=NULL;
 
 static struct libusb_context *ctx = NULL;
 static struct libusb_device *dev = NULL;
+static struct libusb_device *search_device_reference = NULL;
 static struct libusb_device_handle *devh = NULL;
 static struct libusb_config_descriptor *active_config = NULL;
 
@@ -998,7 +999,7 @@ int findMBIMConfig(int vendor, int product, int mode)
 	int matched_device = 0;
 
 	device_count = libusb_get_device_list(ctx, &devs);
-	if (device_count < 0 || devs == NULL) {
+	if (!usb_modeswitch_device_list_is_valid(device_count, devs)) {
 		if (device_count < 0) {
 			fprintf(stderr, "Libusb could not access USB device list: %s (%ld)\n",
 					libusb_error_name((int)device_count), (long)device_count);
@@ -1865,8 +1866,10 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 	unsigned char buffer[2];
 	int devClass, product;
 	struct libusb_device* right_dev = NULL;
-	struct libusb_device **devs;
-	int i=0;
+	struct libusb_device* selected_dev = NULL;
+	struct libusb_device* candidate_dev;
+	struct libusb_device **devs = NULL;
+	ssize_t device_count, device_index;
 
 	/* only target class given, target vendor and product assumed unchanged */
 	if ( targetClass && !(vendor || strlen(productList)) ) {
@@ -1885,24 +1888,33 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 		abortExit();
 	}
 
-	if (libusb_get_device_list(ctx, &devs) < 0) {
-		perror("Libusb failed to get USB access!");
+	device_count = libusb_get_device_list(ctx, &devs);
+	if (!usb_modeswitch_device_list_is_valid(device_count, devs)) {
+		if (device_count < 0)
+			fprintf(stderr, "Libusb failed to get USB access: %s (%ld)\\n",
+				libusb_error_name((int)device_count), (long)device_count);
+		else
+			fprintf(stderr, "Libusb returned a NULL USB device list\\n");
+		if (devs != NULL)
+			libusb_free_device_list(devs, 1);
 		free(listcopy);
 		listcopy = NULL;
 		abortExit();
 	}
 
-	while ((dev = devs[i++]) != NULL) {
+	for (device_index = 0; device_index < device_count; device_index++) {
 		struct libusb_device_descriptor descriptor;
-		if (libusb_get_device_descriptor(dev, &descriptor) < 0) {
+
+		candidate_dev = devs[device_index];
+		if (libusb_get_device_descriptor(candidate_dev, &descriptor) < 0) {
 			if (verbose)
 				fprintf(output, "   skip device: USB descriptor query failed\\n");
 			continue;
 		}
 
 		if (mode == SEARCH_BUSDEV) {
-			if ((libusb_get_bus_number(dev) != busnum) ||
-				(libusb_get_device_address(dev) != devnum))
+			if ((libusb_get_bus_number(candidate_dev) != busnum) ||
+				(libusb_get_device_address(candidate_dev) != devnum))
 				continue;
 			else
 				SHOW_PROGRESS(output," bus/device number matched\n");
@@ -1945,7 +1957,7 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 					int config_status, ifaceClass;
 
 					devClass = descriptor.bDeviceClass;
-					config_status = libusb_get_config_descriptor(dev, 0, &config);
+					config_status = libusb_get_config_descriptor(candidate_dev, 0, &config);
 					if (!usb_modeswitch_first_interface_altsetting_is_valid(
 							config_status,
 							config != NULL ? config->bNumInterfaces : 0,
@@ -1975,7 +1987,7 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 							fprintf (output,"   target class %02x matches\n", targetClass);
 						if (mode == SEARCH_TARGET) {
 							(*numFound)++;
-							right_dev = dev;
+							right_dev = candidate_dev;
 							if (verbose)
 								fprintf (output,"   count device\n");
 						} else
@@ -1986,7 +1998,7 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 							fprintf (output,"   device class %02x not matching target\n", devClass);
 						if (mode == SEARCH_DEFAULT || mode == SEARCH_BUSDEV) {
 							(*numFound)++;
-							right_dev = dev;
+							right_dev = candidate_dev;
 							if (verbose)
 								fprintf (output,"   count device\n");
 						}
@@ -1994,7 +2006,7 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 				} else {
 					/* Neither TargetClass nor Configuration are set */
 					(*numFound)++;
-					right_dev = dev;
+					right_dev = candidate_dev;
 					if (mode == SEARCH_BUSDEV)
 						break;
 				}
@@ -2006,7 +2018,20 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 	}
 	if (listcopy != NULL)
 		free(listcopy);
-	return right_dev;
+
+	/*
+	 * The caller keeps the returned device after this enumeration ends.
+	 * Retain that device explicitly, then release the entire list (including
+	 * all of its other device references) on every successful scan.
+	 */
+	if (right_dev != NULL)
+		selected_dev = libusb_ref_device(right_dev);
+	libusb_free_device_list(devs, 1);
+
+	if (search_device_reference != NULL)
+		libusb_unref_device(search_device_reference);
+	search_device_reference = selected_dev;
+	return selected_dev;
 }
 
 
@@ -2310,8 +2335,14 @@ void close_all()
 	}
 	if (active_config)
 		libusb_free_config_descriptor(active_config);
-	if (devh)
+	if (devh) {
 		libusb_close(devh);
+		devh = NULL;
+	}
+	if (search_device_reference != NULL) {
+		libusb_unref_device(search_device_reference);
+		search_device_reference = NULL;
+	}
 	// libusb_exit will crash on Raspbian 7, crude protection
 #ifndef __ARMEL__
 	if (ctx)

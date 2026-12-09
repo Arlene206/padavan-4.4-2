@@ -1,3 +1,10 @@
+## 2026-12-09 — Bound and release repeated libusb device-list scans
+
+- `search_devices()` allocated a libusb device list on every scan, including the Sony re-enumeration retry loop, but never called `libusb_free_device_list()`. The sentinel walk also trusted a non-NULL, terminated array without checking the returned count. Repeated discovery attempts could accumulate device-list allocations and device references until process exit.
+- Changed the scan to validate the count/list pair and iterate only within the returned count. The selected result is explicitly retained with `libusb_ref_device()`; the full enumeration list is freed before return, the previous retained selection is unreferenced when replaced, and `close_all()` releases the final retained device after closing its handle. Reused the count/pointer policy for the MBIM scan and added GNU89/ASan/UBSan tests for zero/nonzero counts, negative errors and NULL lists. Exact-head Actions pending.
+
+---
+
 ## 2026-12-09 — Filter MBIM scans by the requested default USB IDs
 
 - Review of the no-bus/device `SEARCH_DEFAULT` path found `findMBIMConfig()` only compared VID/PID when `mode == SEARCH_BUSDEV`. Without `-g`, the MBIM probe could inspect the first enumerated USB device instead of the requested `DefaultVendor/DefaultProduct`, and could report another device's MBIM configuration.

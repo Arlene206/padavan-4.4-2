@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/types.h>
 
 #define USB_MODESWITCH_MBIM_SCAN_ERROR (-2)
 
@@ -33,6 +34,13 @@ usb_modeswitch_mbim_device_matches(int restrict_bus_device,
 
     return device_vendor == expected_vendor &&
            device_product == expected_product;
+}
+
+/* libusb returns a nonnegative device count and a non-NULL owned list. */
+static int
+usb_modeswitch_device_list_is_valid(ssize_t device_count, const void *devices)
+{
+    return device_count >= 0 && devices != NULL;
 }
 
 /*

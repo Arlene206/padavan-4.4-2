@@ -294,8 +294,24 @@ if mbim.index("usb_modeswitch_altsetting_array_is_valid(") > mbim.index("config-
     fail("findMBIMConfig must validate alternate-setting arrays before interface class access")
 
 search_devices_start = source.index("struct libusb_device* search_devices(")
+if "ssize_t device_count, device_index;" not in source or \
+   "device_count = libusb_get_device_list(ctx, &devs);" not in source or \
+   "for (device_index = 0; device_index < device_count; device_index++)" not in source:
+    fail("search_devices must bound USB enumeration by libusb's returned device count")
+if "usb_modeswitch_device_list_is_valid(device_count, devs)" not in source:
+    fail("search_devices must reject a failed or NULL libusb device list")
+if "libusb_ref_device(right_dev)" not in source or "libusb_free_device_list(devs, 1);" not in source:
+    fail("search_devices must retain its selected device and release the enumerated device list")
+if "libusb_unref_device(search_device_reference);" not in source or \
+   "search_device_reference = NULL;" not in source:
+    fail("selected libusb device reference must be released during replacement and close_all cleanup")
+if "candidate_dev = devs[device_index];" not in source or "while ((dev = devs[i++]) != NULL)" in source:
+    fail("search_devices must not keep a global pointer into a freed device-list array")
+if "test_device_list_result_validation" not in test:
+    fail("libusb device-list count/pointer regression is missing")
+
 device_descriptor_check = source.index(
-    "if (libusb_get_device_descriptor(dev, &descriptor) < 0)", search_devices_start
+    "if (libusb_get_device_descriptor(candidate_dev, &descriptor) < 0)", search_devices_start
 )
 device_descriptor_skip = source.index("continue;", device_descriptor_check)
 device_vendor_read = source.index("descriptor.idVendor", device_descriptor_skip)

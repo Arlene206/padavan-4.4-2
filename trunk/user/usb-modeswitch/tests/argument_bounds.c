@@ -237,6 +237,23 @@ test_first_interface_altsetting_validation(void)
 
 
 static int
+test_device_list_result_validation(void)
+{
+    int devices[1] = { 1 };
+
+    if (!usb_modeswitch_device_list_is_valid(0, devices) ||
+        !usb_modeswitch_device_list_is_valid(1, devices))
+        return fail("valid empty/non-empty libusb device-list results were rejected");
+    if (usb_modeswitch_device_list_is_valid(-1, devices) ||
+        usb_modeswitch_device_list_is_valid(0, NULL) ||
+        usb_modeswitch_device_list_is_valid(1, NULL))
+        return fail("failed or NULL libusb device-list results were accepted");
+
+    return 0;
+}
+
+
+static int
 test_mbim_device_match_policy(void)
 {
     if (!usb_modeswitch_mbim_device_matches(
@@ -542,6 +559,9 @@ main(void)
 
     if (test_dispatcher_tcl_argument_serialization() != 0)
         return 1;
+    if (test_device_list_result_validation() != 0)
+        return 1;
+    puts("USB modeswitch libusb device-list result policy: PASS");
     if (test_mbim_device_match_policy() != 0)
         return 1;
     puts("USB modeswitch MBIM VID/PID and bus-device match policy: PASS");
