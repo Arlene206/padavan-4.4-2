@@ -44,6 +44,8 @@
 #define DEBUG 0
 
 #include "libbb.h"
+#include <sys/wait.h>
+#include "telnetd_sigchld_policy.h"
 #include <syslog.h>
 
 #if DEBUG
@@ -447,29 +449,71 @@ free_session(struct tsession *ts)
 
 #endif
 
+static telnetd_sigchld_flag got_sigchld;
+
 static void handle_sigchld(int sig UNUSED_PARAM)
 {
-	pid_t pid;
-	struct tsession *ts;
 	int save_errno = errno;
 
-	/* Looping: more than one child may have exited */
-	while (1) {
-		pid = wait_any_nohang(NULL);
-		if (pid <= 0)
+	telnetd_sigchld_record(&got_sigchld);
+	errno = save_errno;
+}
+
+static void
+telnetd_child_reaped(pid_t pid, int status UNUSED_PARAM, void *opaque UNUSED_PARAM)
+{
+	struct tsession *ts;
+
+	for (ts = G.sessions; ts; ts = ts->next) {
+		if (ts->shell_pid == pid) {
+			ts->shell_pid = -1;
+			update_utmp_DEAD_PROCESS(pid);
 			break;
-		ts = G.sessions;
-		while (ts) {
-			if (ts->shell_pid == pid) {
-				ts->shell_pid = -1;
-				update_utmp_DEAD_PROCESS(pid);
-				break;
-			}
-			ts = ts->next;
 		}
 	}
+}
 
-	errno = save_errno;
+static void
+telnetd_reap_children(void)
+{
+	if (telnetd_reap_ready_children(waitpid, telnetd_child_reaped, NULL) < 0) {
+		int save_errno = errno;
+
+		/* Retry on the next bounded event-loop turn after unexpected errors. */
+		telnetd_sigchld_record(&got_sigchld);
+		errno = save_errno;
+		bb_perror_msg("waitpid");
+	}
+}
+
+static void
+telnetd_dispatch_sigchld(void)
+{
+	sigset_t chld_set, old_set;
+	int pending;
+
+	if (!got_sigchld)
+		return;
+
+	sigemptyset(&chld_set);
+	sigaddset(&chld_set, SIGCHLD);
+	if (sigprocmask(SIG_BLOCK, &chld_set, &old_set) < 0) {
+		bb_perror_msg("sigprocmask");
+		return;
+	}
+
+	pending = telnetd_sigchld_take(&got_sigchld);
+	if (sigprocmask(SIG_SETMASK, &old_set, NULL) < 0) {
+		int save_errno = errno;
+
+		telnetd_sigchld_record(&got_sigchld);
+		errno = save_errno;
+		bb_perror_msg("sigprocmask");
+		return;
+	}
+
+	if (pending)
+		telnetd_reap_children();
 }
 
 int telnetd_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
@@ -544,9 +588,14 @@ int telnetd_main(int argc UNUSED_PARAM, char **argv)
 	/* We don't want to die if just one session is broken */
 	signal(SIGPIPE, SIG_IGN);
 
-	if (opt & OPT_WATCHCHILD)
+	if (opt & OPT_WATCHCHILD) {
+		/*
+		 * Reap once on entry as well: the initial inetd session's child may
+		 * exit before the SIGCHLD handler is installed below.
+		 */
+		telnetd_sigchld_record(&got_sigchld);
 		signal(SIGCHLD, handle_sigchld);
-	else /* prevent dead children from becoming zombies */
+	} else /* prevent dead children from becoming zombies */
 		signal(SIGCHLD, SIG_IGN);
 
 /*
@@ -568,6 +617,9 @@ int telnetd_main(int argc UNUSED_PARAM, char **argv)
    rdidxN == wridxN.
 */
  again:
+	if (opt & OPT_WATCHCHILD)
+		telnetd_dispatch_sigchld();
+
 	FD_ZERO(&rdfdset);
 	FD_ZERO(&wrfdset);
 
@@ -604,8 +656,21 @@ int telnetd_main(int argc UNUSED_PARAM, char **argv)
 
 	{
 		struct timeval *tv_ptr = NULL;
+		struct timeval child_wait_tv;
 #if ENABLE_FEATURE_TELNETD_INETD_WAIT
 		struct timeval tv;
+#endif
+		/*
+		 * A child can exit after the pending flag is checked above but
+		 * before select starts. Bound the wait while watched sessions exist
+		 * so that lost wakeups cannot strand dead sessions indefinitely.
+		 */
+		if ((opt & OPT_WATCHCHILD) && G.sessions) {
+			child_wait_tv.tv_sec = 1;
+			child_wait_tv.tv_usec = 0;
+			tv_ptr = &child_wait_tv;
+		}
+#if ENABLE_FEATURE_TELNETD_INETD_WAIT
 		if ((opt & OPT_WAIT) && !G.sessions) {
 			tv.tv_sec = sec_linger;
 			tv.tv_usec = 0;
@@ -614,8 +679,11 @@ int telnetd_main(int argc UNUSED_PARAM, char **argv)
 #endif
 		count = select(G.maxfd + 1, &rdfdset, &wrfdset, NULL, tv_ptr);
 	}
-	if (count == 0) /* "telnetd -w SEC" timed out */
-		return 0;
+	if (count == 0) {
+		if ((opt & OPT_WATCHCHILD) && G.sessions)
+			goto again;
+		return 0; /* "telnetd -w SEC" timed out */
+	}
 	if (count < 0)
 		goto again; /* EINTR or ENOMEM */
 
