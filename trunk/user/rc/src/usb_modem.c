@@ -795,10 +795,10 @@ get_qmi_handle(const char *fn)
 }
 
 static int qmi_control_network(const char *, int);
-static int qmi_control_network_stop_locked(const char *);
+static int qmi_control_network_stop_locked(char *);
 
 static int
-qmi_control_network_rollback_start(const char *device_path)
+qmi_control_network_rollback_start(char *device_path)
 {
 	if (!device_path || !*device_path)
 		return EINVAL;
@@ -807,7 +807,7 @@ qmi_control_network_rollback_start(const char *device_path)
 }
 
 static int
-qmi_control_network_start(const char *device_path)
+qmi_control_network_start(char *device_path)
 {
 	struct nvram_transaction transaction;
 	struct rc_wan_nvram_snapshot_field fields[5];
@@ -1132,7 +1132,7 @@ done:
 
 
 static int
-qmi_control_network_stop_locked(const char *device_path)
+qmi_control_network_stop_locked(char *device_path)
 {
 	int qmi_client_id = -1, client_id_read_status, pdh_handle = -1;
 	int pdh_read_status, stop_required = 0, status;

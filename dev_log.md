@@ -1,3 +1,11 @@
+## 2026-12-09 — Keep QMI device path mutable through argv launch helpers
+
+- The successful XY-C1 firmware log for `47931638fdc0409acb52c461e00755c0234eda14` also showed `-Wdiscarded-qualifiers` at both `_eval(stop_argv)` and `_eval(release_argv)` in `qmi_control_network_stop_locked()`: its `const char *device_path` parameter was inserted into the mutable `char *argv[]` vectors.
+- The actual path is constructed in a writable, bounds-checked `char device_path[64]` by `qmi_control_network()` and is only synchronously forwarded through the static start/rollback/stop helpers. Changed those private helper parameters and prototype to `char *` so the argv type is honest without casting or copying, and added a source contract for the writable path flow.
+- Exact-SHA XY-C1 build and WAN source-contract validation pending.
+
+---
+
 ## 2026-12-09 — Normalize compact IPTV marker-return assertion
 
 - Exact process-lifecycle run `48339007473` on `2fb504c2b2bf4447cd262ff26d97501686bee4b2` passed the dedicated IPTV NVRAM snapshot/mode regression and all preceding test steps, then failed in the final integration checker because it searched for `return marker_status;` after the same checker had removed all whitespace from that function body.

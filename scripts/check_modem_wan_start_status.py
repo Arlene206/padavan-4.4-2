@@ -72,6 +72,14 @@ ROUTE_STATUS_TEST = (RC / "tests/route_status_policy.c").read_text()
 USB_MODEM_WAN_POLICY_SOURCE = (ROOT / "trunk/user/shared/src/usb_modem_wan_policy.h").read_text()
 USB_MODEM_WAN_POLICY_TEST = (RC / "tests/usb_modem_wan_policy.c").read_text()
 
+qmi_stop = body(USB_SOURCE, "qmi_control_network_stop_locked(char *device_path)")
+assert "static int qmi_control_network_stop_locked(char *);" in USB_SOURCE
+assert "qmi_control_network_start(char *device_path)" in USB_SOURCE
+assert "qmi_control_network_rollback_start(char *device_path)" in USB_SOURCE
+assert "qmi_control_network_stop_locked(const char *device_path)" not in USB_SOURCE
+assert '"/bin/uqmi", "-d", device_path' in qmi_stop
+assert "char *stop_argv[]" in qmi_stop and "char *release_argv[]" in qmi_stop
+
 
 def code_characters(source: str, start: int):
     """Yield C code characters, excluding comments and string/char literals."""
