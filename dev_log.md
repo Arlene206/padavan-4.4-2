@@ -1,3 +1,12 @@
+## 2026-12-09 15:42 CST (UTC+8) — Reject out-of-range USB product IDs before formatting
+
+- Source review of `usb_modeswitch.c` found that `DefaultProductList` is a five-byte buffer populated by `sprintf("%04x", DefaultProduct)`, while CLI/config parsing accepted unchecked `strtol` values. A product ID wider than 16 bits can write beyond the buffer into adjacent global state; invalid vendor/product/class values also reached device selection without descriptor-width validation.
+- Added shared 16-bit USB ID and 8-bit interface-class policies, validated default/target IDs before formatting or libusb initialization, and replaced both target/default product-list formatting calls with a capacity-preflighted four-digit formatter. Existing zero/unset behavior and the `TargetProduct == -1` sentinel are preserved.
+- Extended the GNU89 ASan/UBSan regression with valid 0/0xffff boundaries, negative/overflow rejection, small-buffer/NULL rejection, and canary preservation. Extended the production source checker; existing workflow triggers already cover every changed code/test/checker path.
+- Base main: `f01ab876d7ac9ef363e6352f9734f2ac423032e4`. Local checkout/toolchain unavailable, so host tests were NOT RUN locally. Exact-head USB modeswitch Actions, repository push Actions, and XY-C1 Build/TRX/artifact are pending. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-09 — Validate /tmp trust boundary before VPN lifecycle locking
 
 - Reviewed `vpn_server_lifecycle_lock.h`: the production wrapper opened `/tmp/.vpns.lifecycle.lock` directly, while the sibling `vpn_server_lease_lock.h` explicitly verifies `/tmp` using `lstat`, requiring a directory owned by root with the sticky bit. The lifecycle lock's comment also relies on a stable, root-private inode, but it did not enforce the directory property that prevents unprivileged unlink/replacement of the lock name.

@@ -484,6 +484,21 @@ int main(int argc, char **argv)
 	if (ret < 0)
 		return EXIT_FAILURE;
 
+	/*
+	 * Reject values that cannot be represented by USB descriptor fields.
+	 * In particular, DefaultProductList is a five-byte NUL-terminated
+	 * buffer and must never receive a product ID wider than 16 bits.
+	 */
+	if (!usb_modeswitch_usb_id_is_valid(DefaultVendor) ||
+	    !usb_modeswitch_usb_id_is_valid(DefaultProduct) ||
+	    !usb_modeswitch_usb_id_is_valid(TargetVendor) ||
+	    (TargetProduct != -1 &&
+	     !usb_modeswitch_usb_id_is_valid(TargetProduct)) ||
+	    !usb_modeswitch_class_is_valid(TargetClass)) {
+		fprintf(stderr, "Invalid USB vendor/product ID or interface class. Abort\n");
+		return EXIT_FAILURE;
+	}
+
 	switch (ret) {
 		case 0:						/* no argument or -W, -q or -s */
 			break;
@@ -531,7 +546,11 @@ int main(int argc, char **argv)
 			fprintf(output,"Note: No target parameter given; success check limited\n");
 
 	if (TargetProduct > -1 && TargetProductList[0] == '\0') {
-		sprintf(TargetProductList,"%04x",TargetProduct);
+		if (usb_modeswitch_format_usb_id(TargetProductList,
+						 sizeof(TargetProductList), TargetProduct) != 0) {
+			fprintf(stderr, "Target product ID cannot be formatted safely. Abort\n");
+			return EXIT_FAILURE;
+		}
 		TargetProduct = -1;
 	}
 
@@ -565,7 +584,12 @@ int main(int argc, char **argv)
 	/* Count default devices, get the last one found */
 	SHOW_PROGRESS(output,"Look for default devices ...\n");
 
-	sprintf(DefaultProductList,"%04x",DefaultProduct);
+	if (usb_modeswitch_format_usb_id(DefaultProductList,
+					 sizeof(DefaultProductList), DefaultProduct) != 0) {
+		fprintf(stderr, "Default product ID cannot be formatted safely. Abort\n");
+		close_all();
+		return EXIT_FAILURE;
+	}
 	dev = search_devices(&numDefaults, DefaultVendor, DefaultProductList, TargetClass,
 		Configuration, searchMode);
 

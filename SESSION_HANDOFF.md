@@ -6,33 +6,30 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Current repository state
 
-- Latest main before this socket-error preservation slice: `e36891f2297dd5a3ef9224fbd1f5868d64a7532b`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, delete, rename, merge, or use as a workspace.
-- Main only. Historical `work/*-20261208` refs and closed PR #1 were inspected read-only; their unique code was superseded by later main development.
-- Repository startup protocol and active handoff were recovered once this session. The former runsvdir SIGCHLD handoff task is complete and its corrected exact-head host workflow passed (details below).
-- Canonical docs: `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Preserve their single-copy/live-file rules and history archives; do not churn the near-limit roadmap.
+- Active branch: `main`; parent/source baseline before this slice: `f01ab876d7ac9ef363e6352f9734f2ac423032e4`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and must never be modified, deleted, renamed, merged or used as a workspace.
+- All other historical `work/*` refs and closed PR #1 remain read-only legacy records; development and validation stay on `main` only.
+- Startup protocol was recovered once in this session. The former VPN server lifecycle lock task is complete on the parent SHA; exact-head push checks and XY-C1 L3 all passed as listed below.
+- The current repository-wide roadmap is close to its size ceiling. Update only the specific module row when its status changes; do not expand or rewrite the dashboard unnecessarily.
+- No local repository checkout or MIPS cross-toolchain is available in this session.
 
 ## Completed engineering and verified results
 
-- BusyBox runsvdir SIGCHLD wait recovery: original run #48231974810 failed only because the host-test header include used the wrong relative path. Correction `b45803649d96a6a63c6fee38c5bd6d827600534b` changed the test include/checker; exact push run #48232071769 passed all steps: GNU89/ASan/UBSan compile, ignored-SIGCHLD/wait/error tests, and production integration checker. All five source/test/checker/workflow blobs are unchanged on current main. The failed run was a test include-path error, not a production failure.
-- Latest parent main `b9a01db39fe81713a5926542a7c55b3845de61f3`: all seven exact-SHA push workflows were completed successfully, including LPRng SIGCHLD, HTTPD security, MiniUPnP select/UDP/NFQUEUE, 802.1x event-loop safety and AI handoff docs.
-- Recent LPRng generation-aware queue-owner checks and AdGuardHome/DNS Forwarder private process-snapshot publication fixes remain on main. Do not repeat those completed slices.
-- Firewall boot enable-state snapshot source SHA `7c269174d0c0334f685eea8b6cdf0f72ebd42068` is L3-verified by XY-C1 #48244523991 (Build/TRX/artifact PASS). Checker-only HTTPD fixes `aa887bb696f25d10be60862b09b8b8ac854656f0` and `9a6144d1bbc363c8213b024e5d0fe3b1f7b7df42` culminated in all seven exact-head runs on `9a6144d...` passing, including HTTPD #48247025178, AI handoff #48247025176 and workflow-size guard #48247025244. No production source changed in those checker corrections. Physical-router L4 remains NOT VERIFIED.
-- WAN 6rd/SIT source chain has later exact runs on `08f2d49f7b953457385ef7ef835126270e415097`: WAN route #48004769801, 6rd multiple-relay #48004769853 and XY-C1 #48004769967 all PASS. ZeroTier process identity source/test chain likewise passed ZeroTier lifecycle #48212427927, Process inventory #48212427745 and XY-C1 #48212427818 on `971f1bb29299cb84ac5cc177a0846ed5e6a4f3a1`.
-- The AdGuardHome config workflow-trigger correction `e36891f2297dd5a3ef9224fbd1f5868d64a7532b` has all eight exact-head push Actions PASS: config security #48247746573, HTTPD #48247746568, 802.1x #48247746619, MiniUPnP NFQUEUE #48247746476, UDP #48247746637, select #48247746627, AI handoff #48247746608 and workflow-size guard #48247746522. No production source changed in that correction.
-- Detect-internet source/test commit `d5e6596255ee9444efef9b7dd795e043c51174e6` passed its GNU89/ASan/UBSan policy binaries but initially failed only in its compact-source checker; checker correction `3f0ff206c8d56f00d77e0d2899b152df4b73f327` then passed detect-internet #48249553298, HTTPD #48249553308, 802.1x #48249553263, MiniUPnP UDP #48249553300, NFQUEUE #48249553289, select #48249553313, AI handoff #48249553244 and workflow-size guard #48249553297 (8/8). NVRAM transaction audit #48249364700 passed on d5; XY-C1 #48249364460 remained building at last poll (Build in progress, TRX/artifact pending), so L3 is not verified; hardware L4 remains NOT VERIFIED.
-- PoPToP production commit `75986311405e873507cabc3e544e7d0d75868f4e` passed its PID-file/startup regression #48250708032. The control-signal checker follow-up `2cb7a6559f40f17e305e627e307f15e8237da3cd` passed its exact control-signal regression #48251059978 and the other eight push workflows except XY-C1 #48251059990, which was still installing build dependencies at last poll. Firmware L3 is still pending; hardware L4 NOT VERIFIED.
-- Historical BusyBox 64-bit procfs parser and PID generation work remains recorded below; source/test/checker corrections are in main. No L3/L4 claim is transferred to a new combined source tree.
-- Local repository checkout and target cross compiler are unavailable in this session; do not claim a local compile or target router result.
+- Parent main `f01ab876d7ac9ef363e6352f9734f2ac423032e4` includes the VPN server lifecycle `/tmp` trust-boundary fix: production lock acquisition verifies `/tmp` with `lstat` and requires a root-owned sticky directory before opening `/tmp/.vpns.lifecycle.lock`. Policy regression covers accepted trusted metadata and rejects missing sticky bit, wrong owner, wrong type and NULL.
+- All 12 GitHub Actions push workflows for that exact SHA completed successfully on branch `main`: NVRAM transaction audit #48251757937; AP/router checked consumers #48251758083; MiniUPnP UDP #48251757960, NFQUEUE #48251758186 and select #48251757979; AI handoff docs #48251758078; VPN lifecycle #48251758347; Process inventory #48251758060; HTTPD security #48251758013; 802.1x event loop #48251758258; DNSMasq lifecycle #48251758212; XY-C1 firmware validation #48251757924.
+- XY-C1 run #48251757924 passed detector, host steps, Build XY-C1, TRX verification and artifact upload on the exact parent SHA. This is L3 VERIFIED for that product-source tree. Physical-router L4 remains NOT VERIFIED.
+- Prior source/validation history is recorded in `dev_log.md` and Git history; do not repeat completed audits just to reproduce summaries.
 
 ## Active task
 
-### Enforce trusted /tmp parent for the VPN server lifecycle lock
+### Enforce USB descriptor-width bounds before product-ID formatting
 
-- The VPN server lifecycle lock uses the stable root-private inode `/tmp/.vpns.lifecycle.lock`, but its production acquire wrapper previously opened it without validating `/tmp` itself. The sibling VPN lease-lock code already rejects a non-directory, non-root-owned or non-sticky `/tmp`; the lifecycle lock was missing the same trust-boundary check.
-- Without a root-owned sticky parent, an unprivileged user could potentially unlink/replace the lock pathname between service operations, causing different processes to lock different inodes and bypass serialization. The standard boot layout provisions `/tmp` as 1777; this patch verifies that property with `lstat` before production lock acquisition.
-- Add pure policy regression cases for trusted root/sticky directory, missing sticky bit, wrong owner, wrong file type and NULL; extend the existing VPN lifecycle source contract to require the check before the lock open. The test-only arbitrary-path primitive remains available for isolated lock contention tests.
-- Exact-head VPN server lifecycle workflow, all affected push Actions and XY-C1 Build/TRX/artifact remain to be checked. No physical-router test is claimed; hardware L4 remains NOT VERIFIED.
+- The `usb_modeswitch.c` parser accepts CLI/config values through unchecked `strtol` conversions. `DefaultProductList[5]` was populated with `sprintf("%04x", DefaultProduct)`; values above `0xffff` therefore produce more than four hex digits plus NUL and overwrite adjacent global state. Target vendor/product IDs and interface class also lacked descriptor-width validation.
+- The current slice adds shared validators for 16-bit vendor/product IDs and 8-bit interface class, preserves the `TargetProduct == -1` unset sentinel, checks all descriptor fields immediately after argument/config parsing, and uses a capacity-preflighted formatter for both fixed and larger product-list destinations.
+- Regression coverage adds valid lower/upper ID boundaries, negative and >16-bit rejection, class-width checks, undersized/NULL buffers and canary preservation. The Python source contract now requires validation and formatting before libusb initialization. Existing workflow path filters already include all modified inputs.
+- Base main: `f01ab876d7ac9ef363e6352f9734f2ac423032e4`; resulting commit is THIS COMMIT until reconciled after publication.
+- Local GNU89/ASan/UBSan run: NOT RUN (no local checkout/toolchain). Exact-head USB modeswitch regression, all relevant push Actions and XY-C1 Build/TRX/artifact: PENDING. No L3/L4 claim for this new commit.
+- First next action: resolve this commit's exact SHA and inspect every push run against that SHA; diagnose any failure before treating the slice as validated. If the exact workflow remains pending, continue another independent safe module rather than waiting.
 
 ## Verification boundary
 

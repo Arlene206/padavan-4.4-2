@@ -26,6 +26,28 @@ if '#include "usb_modeswitch_argument_policy.h"' not in source:
 
 normalized_source = re.sub(r"\s+", " ", source)
 
+for helper in (
+    "usb_modeswitch_usb_id_is_valid(int value)",
+    "usb_modeswitch_class_is_valid(int value)",
+    "usb_modeswitch_format_usb_id(char *destination, size_t destination_size,",
+):
+    if helper not in policy:
+        fail(f"USB descriptor width helper is missing: {helper}")
+if "return value >= 0 && value <= 0xffff;" not in policy:
+    fail("USB vendor/product IDs must be limited to unsigned 16-bit values")
+if "return value >= 0 && value <= 0xff;" not in policy:
+    fail("USB interface class must be limited to an unsigned 8-bit value")
+if "destination_size < 5U" not in policy or 'snprintf(destination, destination_size, "%04x"' not in policy:
+    fail("product ID formatter must preflight the 5-byte destination and write four hex digits")
+
+main_id_guard = source.index("if (!usb_modeswitch_usb_id_is_valid(DefaultVendor)")
+target_id_format = source.index("usb_modeswitch_format_usb_id(TargetProductList")
+default_id_format = source.index("usb_modeswitch_format_usb_id(DefaultProductList")
+usb_open = source.index("libusb_init(&ctx)")
+if not (main_id_guard < target_id_format < usb_open and
+        main_id_guard < default_id_format < usb_open):
+    fail("USB descriptor ID/class range checks and product formatting must precede libusb I/O")
+
 config_copy_call = (
     "usb_modeswitch_copy_config_line(Str, sizeof(Str), token)"
 )
@@ -85,6 +107,7 @@ for marker in (
     "embedded NUL config line was accepted",
     "embedded NUL config line remainder was not consumed",
     "rejected file config line left partial data in destination",
+    "USB modeswitch 16-bit USB ID and product-list formatting policy: PASS",
 ):
     if marker not in test:
         fail(f"boundary regression is missing: {marker}")

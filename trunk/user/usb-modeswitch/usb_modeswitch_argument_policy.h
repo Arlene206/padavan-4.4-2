@@ -145,4 +145,42 @@ usb_modeswitch_read_config_line(FILE *stream, char *destination,
     return 1;
 }
 
+
+/* USB vendor/product IDs are unsigned 16-bit descriptor fields. */
+static int
+usb_modeswitch_usb_id_is_valid(int value)
+{
+    return value >= 0 && value <= 0xffff;
+}
+
+/* bInterfaceClass is an unsigned 8-bit descriptor field. */
+static int
+usb_modeswitch_class_is_valid(int value)
+{
+    return value >= 0 && value <= 0xff;
+}
+
+/*
+ * Format one USB product ID into a four-hex-digit string.
+ * Validate the value and complete destination capacity before writing.
+ */
+static int
+usb_modeswitch_format_usb_id(char *destination, size_t destination_size,
+                             int value)
+{
+    int written;
+
+    if (destination == NULL || destination_size < 5U ||
+        !usb_modeswitch_usb_id_is_valid(value))
+        return -1;
+
+    written = snprintf(destination, destination_size, "%04x",
+                       (unsigned int)value);
+    if (written != 4) {
+        destination[0] = '\0';
+        return -1;
+    }
+    return 0;
+}
+
 #endif

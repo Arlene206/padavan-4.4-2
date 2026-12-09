@@ -223,6 +223,58 @@ main(void)
     if (check_embedded_nul_line_consumes_remainder() != 0)
         return 1;
 
+    {
+        struct guarded_product_id {
+            unsigned char before;
+            char value[5];
+            unsigned char after;
+        } product, original;
+        char short_value[4] = { 'S', 'S', 'S', 'S' };
+
+        if (!usb_modeswitch_usb_id_is_valid(0) ||
+            !usb_modeswitch_usb_id_is_valid(0xffff) ||
+            usb_modeswitch_usb_id_is_valid(-1) ||
+            usb_modeswitch_usb_id_is_valid(0x10000) ||
+            !usb_modeswitch_class_is_valid(0) ||
+            !usb_modeswitch_class_is_valid(0xff) ||
+            usb_modeswitch_class_is_valid(-1) ||
+            usb_modeswitch_class_is_valid(0x100))
+            return fail("USB descriptor field-width policy accepted an invalid value");
+
+        memset(&product, 0, sizeof(product));
+        product.before = 0xa5;
+        product.after = 0x5a;
+        if (usb_modeswitch_format_usb_id(product.value,
+                                         sizeof(product.value), 0) != 0 ||
+            strcmp(product.value, "0000") != 0 ||
+            product.before != 0xa5 || product.after != 0x5a)
+            return fail("zero product ID did not format within the guarded buffer");
+        if (usb_modeswitch_format_usb_id(product.value,
+                                         sizeof(product.value), 0x1234) != 0 ||
+            strcmp(product.value, "1234") != 0 ||
+            usb_modeswitch_format_usb_id(product.value,
+                                         sizeof(product.value), 0xffff) != 0 ||
+            strcmp(product.value, "ffff") != 0 ||
+            product.before != 0xa5 || product.after != 0x5a)
+            return fail("valid 16-bit product ID boundary did not format safely");
+
+        memset(product.value, 0x6b, sizeof(product.value));
+        original = product;
+        if (usb_modeswitch_format_usb_id(product.value,
+                                         sizeof(product.value), -1) == 0 ||
+            memcmp(&product, &original, sizeof(product)) != 0 ||
+            usb_modeswitch_format_usb_id(product.value,
+                                         sizeof(product.value), 0x10000) == 0 ||
+            memcmp(&product, &original, sizeof(product)) != 0)
+            return fail("negative or oversized product ID modified the guarded buffer");
+        if (usb_modeswitch_format_usb_id(short_value,
+                                         sizeof(short_value), 0x1234) == 0 ||
+            memcmp(short_value, "SSSS", sizeof(short_value)) != 0 ||
+            usb_modeswitch_format_usb_id(NULL, sizeof(product.value), 1) == 0)
+            return fail("undersized or NULL product-list destination was accepted");
+    }
+
     puts("USB modeswitch message and embedded/file-config bounds regression: PASS");
+    puts("USB modeswitch 16-bit USB ID and product-list formatting policy: PASS");
     return 0;
 }
