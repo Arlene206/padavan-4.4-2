@@ -1,3 +1,11 @@
+## 2026-12-09 — Correlate RADIUS responses to the station's BSS and clear abandoned IDs
+
+- The response handler used \`Ap_get_sta_radius_identifier()\` to select a station by the 8-bit RADIUS Identifier alone, although each queued request carries its originating \`ApIdx\`. After a request times out or its ID is reused, the station could retain the stale value and shadow a different station's reply; lookup could also cross BSS boundaries.
+- The receive-handler contract now carries the request's \`ApIdx\`, and station lookup requires both identifier and BSS. A common cleanup helper clears matching station identifiers when requests expire, are evicted by the queue limit, are flushed, are replaced on identifier reuse, or fail before being queued. Local packet-construction failures clear the newly assigned ID too.
+- Added GNU89/Werror/ASan/UBSan policy coverage for ID/BSS correlation and source contracts for request-abandonment paths. Exact-head Actions pending after commit; no physical-router L4 is claimed.
+
+---
+
 ## 2026-12-09 — Correct MPPE cleanup source-check regex
 
 - The exact-head 802.1x workflow for `9639a7688f72d1aec9ffe1701cc442f811a4cbbf` was triggered and is running. Review of the checker edit found its new return matcher was double-escaped (`r"\\breturn;"`), so it would not enumerate the ioctl failure returns despite the separate key-dump assertions.

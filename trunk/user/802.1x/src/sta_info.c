@@ -15,6 +15,7 @@
 #include "eloop.h"
 #include "ieee802_1x.h"
 #include "radius.h"
+#include "radius_client_station_id_policy.h"
 
 struct sta_info* Ap_get_sta(rtapd *apd, u8 *sa, u8 *apidx, u16 ethertype, int sock)
 {
@@ -68,7 +69,7 @@ struct sta_info* Ap_get_sta(rtapd *apd, u8 *sa, u8 *apidx, u16 ethertype, int so
 	return s;
 }
 
-struct sta_info* Ap_get_sta_radius_identifier(rtapd *apd, u8 radius_identifier)
+struct sta_info* Ap_get_sta_radius_identifier(rtapd *apd, u8 radius_identifier, u8 ApIdx)
 {
 	struct sta_info *s;
 
@@ -76,12 +77,30 @@ struct sta_info* Ap_get_sta_radius_identifier(rtapd *apd, u8 radius_identifier)
 
 	while (s)
 	{
-		if (s->radius_identifier >= 0 && s->radius_identifier == radius_identifier)
+		if (radius_client_station_request_matches(
+			    s->radius_identifier, s->ApIdx,
+			    radius_identifier, ApIdx))
 			return s;
 		s = s->next;
 	}
 
 	return NULL;
+}
+
+void Ap_clear_sta_radius_identifier(rtapd *apd, u8 radius_identifier, u8 ApIdx)
+{
+	struct sta_info *s;
+
+	if (apd == NULL)
+		return;
+
+	for (s = apd->sta_list; s != NULL; s = s->next)
+	{
+		if (radius_client_station_request_matches(
+			    s->radius_identifier, s->ApIdx,
+			    radius_identifier, ApIdx))
+			s->radius_identifier = -1;
+	}
 }
 
 static void Ap_sta_list_del(rtapd *apd, struct sta_info *sta)

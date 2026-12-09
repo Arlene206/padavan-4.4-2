@@ -32,7 +32,7 @@ typedef enum {
 
 struct radius_rx_handler {
 	RadiusRxResult (*handler)(rtapd *apd, struct radius_msg *msg, struct radius_msg *req,
-				  u8 *shared_secret, size_t shared_secret_len, void *data);
+				  u8 *shared_secret, size_t shared_secret_len, u8 ApIdx, void *data);
 	void *data;
 };
 
@@ -56,7 +56,7 @@ struct radius_client_data {
 
 int Radius_client_register(rtapd *apd, RadiusType msg_type,
 			   RadiusRxResult (*handler) (rtapd *apd,  struct radius_msg *msg, struct radius_msg *req,
-			    u8 *shared_secret, size_t shared_secret_len, void *data),  void *data);
+			    u8 *shared_secret, size_t shared_secret_len, u8 ApIdx, void *data),  void *data);
 int Radius_client_send(rtapd *rtapd, struct radius_msg *msg, RadiusType msg_type, u8 ApIdx);
 u8 Radius_client_get_id(rtapd *rtapd);
 void Radius_client_flush(rtapd *rtapd);

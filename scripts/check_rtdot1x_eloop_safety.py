@@ -14,6 +14,10 @@ RADIUS_RESPONSE_POLICY = (ROOT / "radius_client_response_policy.h").read_text()
 RADIUS_RESPONSE_TEST = (ROOT / "tests/radius_client_response_policy.c").read_text()
 RADIUS_SOCKET_POLICY = (ROOT / "radius_client_response_socket_policy.h").read_text()
 RADIUS_SOCKET_TEST = (ROOT / "tests/radius_client_response_socket_policy.c").read_text()
+RADIUS_STATION_POLICY = (ROOT / "radius_client_station_id_policy.h").read_text()
+RADIUS_STATION_TEST = (ROOT / "tests/radius_client_station_id_policy.c").read_text()
+STA_INFO = (ROOT / "sta_info.c").read_text()
+STA_INFO_HEADER = (ROOT / "sta_info.h").read_text()
 RADIUS = (ROOT / "radius.c").read_text()
 IEEE802_1X = (ROOT / "ieee802_1x.c").read_text()
 RADIUS_AUTH_POLICY = (ROOT / "radius_message_authenticator_policy.h").read_text()
@@ -305,6 +309,11 @@ for watched in (
     "trunk/user/802.1x/src/radius_client_response_policy.h",
     "trunk/user/802.1x/src/tests/radius_client_response_policy.c",
     "trunk/user/802.1x/src/radius_client_response_socket_policy.h",
+    "trunk/user/802.1x/src/radius_client_station_id_policy.h",
+    "trunk/user/802.1x/src/tests/radius_client_station_id_policy.c",
+    "trunk/user/802.1x/src/sta_info.c",
+    "trunk/user/802.1x/src/sta_info.h",
+    "trunk/user/802.1x/src/radius_client.h",
     "trunk/user/802.1x/src/tests/radius_client_response_socket_policy.c",
     "trunk/user/802.1x/src/ieee802_1x.c",
     "trunk/user/802.1x/src/radius_message_authenticator_policy.h",
@@ -478,3 +487,25 @@ for marker in (
     assert marker in RADIUS_SOCKET_POLICY
 assert "802.1x RADIUS response socket isolation policy: PASS" in RADIUS_SOCKET_TEST
 print("PASS: 802.1x MULTIPLE_RADIUS responses are bound to the originating BSS socket")
+
+STATION_LOOKUP = body(STA_INFO, "struct sta_info* Ap_get_sta_radius_identifier(")
+assert "radius_client_station_request_matches(" in STATION_LOOKUP
+assert "s->ApIdx" in STATION_LOOKUP
+STATION_CLEAR = body(STA_INFO, "void Ap_clear_sta_radius_identifier(")
+assert "radius_client_station_request_matches(" in STATION_CLEAR
+assert "s->radius_identifier = -1;" in STATION_CLEAR
+assert "Ap_clear_sta_radius_identifier" in STA_INFO_HEADER
+assert "u8 ApIdx, void *data" in RADIUS_HEADER
+assert "req->shared_secret_len, req->ApIdx" in RECEIVE
+assert "Ap_get_sta_radius_identifier(rtapd, msg->hdr->identifier, ApIdx)" in AUTH_RX
+CLIENT_TIMEOUT = body(RADIUS_CLIENT, "static void Radius_client_timer(")
+assert CLIENT_TIMEOUT.index("Ap_clear_sta_radius_identifier(") < CLIENT_TIMEOUT.index("Radius_client_msg_free(tmp)")
+CLIENT_GET_ID = body(RADIUS_CLIENT, "u8 Radius_client_get_id(")
+assert CLIENT_GET_ID.index("Ap_clear_sta_radius_identifier(") < CLIENT_GET_ID.index("Radius_client_msg_free(entry)")
+CLIENT_LIST_ADD = body(RADIUS_CLIENT, "static int Radius_client_list_add(")
+assert CLIENT_LIST_ADD.count("Ap_clear_sta_radius_identifier(") >= 4
+CLIENT_FLUSH = body(RADIUS_CLIENT, "void Radius_client_flush(")
+assert CLIENT_FLUSH.index("Ap_clear_sta_radius_identifier(") < CLIENT_FLUSH.index("Radius_client_msg_free(prev)")
+assert "radius_client_station_request_matches(" in RADIUS_STATION_POLICY
+assert "station_apidx == request_apidx" in RADIUS_STATION_POLICY
+assert "802.1x RADIUS station identifier/BSS correlation policy: PASS" in RADIUS_STATION_TEST

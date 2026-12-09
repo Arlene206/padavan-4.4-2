@@ -357,6 +357,7 @@ static void ieee802_1x_encapsulate_radius(rtapd *rtapd, struct sta_info *sta, u8
 	msg = Radius_msg_new(RADIUS_CODE_ACCESS_REQUEST, sta->radius_identifier);
 	if (msg == NULL)
 	{
+		sta->radius_identifier = -1;
 		DBGPRINT(RT_DEBUG_ERROR, "Could not create net RADIUS packet\n");
 		return;
 	}
@@ -450,6 +451,7 @@ static void ieee802_1x_encapsulate_radius(rtapd *rtapd, struct sta_info *sta, u8
 	return;
 
 fail:
+	sta->radius_identifier = -1;
 	Radius_msg_free(msg);
 	free(msg);
 }
@@ -863,7 +865,7 @@ static void ieee802_1x_get_keys(rtapd *rtapd, struct sta_info *sta,
 /* Process the RADIUS frames from Authentication Server */
 static RadiusRxResult
 ieee802_1x_receive_auth(rtapd *rtapd, struct radius_msg *msg, struct radius_msg *req,
-			u8 *shared_secret, size_t shared_secret_len, void *data)
+			u8 *shared_secret, size_t shared_secret_len, u8 ApIdx, void *data)
 {
 	struct sta_info *sta;
 	u32 session_timeout = 0, idle_timeout = 0, termination_action;
@@ -904,7 +906,7 @@ ieee802_1x_receive_auth(rtapd *rtapd, struct radius_msg *msg, struct radius_msg 
 
 	/* A valid response for a station that has already left is still an
 	 * authenticated ACK; release its request without changing station state. */
-	sta = Ap_get_sta_radius_identifier(rtapd, msg->hdr->identifier);
+	sta = Ap_get_sta_radius_identifier(rtapd, msg->hdr->identifier, ApIdx);
 	if (sta == NULL)
 	{
 		DBGPRINT(RT_DEBUG_DEBUG,

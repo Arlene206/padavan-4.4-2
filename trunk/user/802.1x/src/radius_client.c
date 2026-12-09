@@ -12,6 +12,7 @@
 #include "rtdot1x.h"
 #include "radius.h"
 #include "radius_client.h"
+#include "sta_info.h"
 #include "eloop.h"
 #include "radius_client_retry_timer_policy.h"
 #include "radius_client_response_socket_policy.h"
@@ -72,7 +73,7 @@ static void Radius_client_msg_requeue(rtapd *rtapd, struct radius_msg_list *req)
 
 int Radius_client_register(rtapd *apd, RadiusType msg_type,
 			   RadiusRxResult (*handler)(rtapd *apd, struct radius_msg *msg, struct radius_msg *req,
-							 u8 *shared_secret, size_t shared_secret_len, void *data), void *data)
+							 u8 *shared_secret, size_t shared_secret_len, u8 ApIdx, void *data), void *data)
 {
 	struct radius_rx_handler **handlers, *newh;
 	size_t *num;
@@ -157,6 +158,7 @@ static void Radius_client_timer(void *eloop_ctx, void *timeout_ctx)
 
 			tmp = entry;
 			entry = entry->next;
+			Ap_clear_sta_radius_identifier(rtapd, tmp->msg->hdr->identifier, tmp->ApIdx);
 			Radius_client_msg_free(tmp);
 			rtapd->radius->num_msgs =
 				radius_client_pending_count_after_remove(
@@ -254,6 +256,7 @@ static int Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 		/* No point in adding entries to retransmit queue since event
 		 * loop has already been terminated. */
 		DBGPRINT(RT_DEBUG_TRACE,"eloop_terminate \n");
+		Ap_clear_sta_radius_identifier(rtapd, msg->hdr->identifier, ApIdx);
 		Radius_msg_free(msg);
 		free(msg);
 		return -1;
@@ -263,6 +266,7 @@ static int Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 	if (entry == NULL)
 	{
 		DBGPRINT(RT_DEBUG_TRACE,"Failed to add RADIUS packet into retransmit list\n");
+		Ap_clear_sta_radius_identifier(rtapd, msg->hdr->identifier, ApIdx);
 		Radius_msg_free(msg);
 		free(msg);
 		return -1;
@@ -288,6 +292,7 @@ static int Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 		{
 			DBGPRINT(RT_DEBUG_ERROR,
 				"Could not schedule RADIUS retransmission timer; dropping new request\n");
+			Ap_clear_sta_radius_identifier(rtapd, entry->msg->hdr->identifier, entry->ApIdx);
 			Radius_client_msg_free(entry);
 			return -1;
 		}
@@ -308,6 +313,7 @@ static int Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 		if (prev)
 		{
 			prev->next = NULL;
+			Ap_clear_sta_radius_identifier(rtapd, entry->msg->hdr->identifier, entry->ApIdx);
 			Radius_client_msg_free(entry);
 		}
 	} else
@@ -331,6 +337,7 @@ int Radius_client_send(rtapd *rtapd, struct radius_msg *msg, RadiusType msg_type
 		DBGPRINT(RT_DEBUG_ERROR,
 			 "Cannot send RADIUS request for invalid MBSSID index/socket (%u)\n",
 			 ApIdx);
+		Ap_clear_sta_radius_identifier(rtapd, msg->hdr->identifier, ApIdx);
 		Radius_msg_free(msg);
 		free(msg);
 		return -1;
@@ -348,6 +355,7 @@ int Radius_client_send(rtapd *rtapd, struct radius_msg *msg, RadiusType msg_type
 	if (Radius_msg_finish(msg, shared_secret, shared_secret_len) != 0)
 	{
 		DBGPRINT(RT_DEBUG_ERROR,"Could not finalize RADIUS authentication packet\n");
+		Ap_clear_sta_radius_identifier(rtapd, msg->hdr->identifier, ApIdx);
 		Radius_msg_free(msg);
 		free(msg);
 		return -1;
@@ -460,7 +468,8 @@ static void Radius_client_receive(int sock, void *eloop_ctx, void *sock_ctx)
 		RadiusRxResult res;
 
 		res = handlers[i].handler(rtapd, msg, req->msg, req->shared_secret,
-					  req->shared_secret_len, handlers[i].data);
+					  req->shared_secret_len, req->ApIdx,
+					  handlers[i].data);
 		if (!radius_client_response_should_ack(
 			    res, RADIUS_RX_PROCESSED, RADIUS_RX_QUEUED))
 			continue;
@@ -504,6 +513,7 @@ u8 Radius_client_get_id(rtapd *rtapd)
 			rtapd->radius->num_msgs =
 				radius_client_pending_count_after_remove(
 					rtapd->radius->num_msgs);
+			Ap_clear_sta_radius_identifier(rtapd, entry->msg->hdr->identifier, entry->ApIdx);
 			Radius_client_msg_free(entry);
 		}
 		else
@@ -530,6 +540,7 @@ void Radius_client_flush(rtapd *rtapd)
 	{
 		prev = entry;
 		entry = entry->next;
+		Ap_clear_sta_radius_identifier(rtapd, prev->msg->hdr->identifier, prev->ApIdx);
 		Radius_client_msg_free(prev);
 	}
 }
