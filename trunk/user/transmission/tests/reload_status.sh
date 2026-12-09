@@ -33,6 +33,10 @@ make_proc() {
   mkdir -p "$TEST_PROC_ROOT/$pid/fd"
   ln -s "$exe" "$TEST_PROC_ROOT/$pid/exe"
   ln -s "$config_dir" "$TEST_PROC_ROOT/$pid/fd/5"
+  printf '%s\000' "$TEST_BIN" \
+    -g /proc/self/fd/5/. -P 9091 -p 9092 \
+    -e /proc/self/fd/3 -x /proc/self/fd/5/./transmission.pid \
+    > "$TEST_PROC_ROOT/$pid/cmdline"
   printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' "$pid" "$comm" "$start" > "$TEST_PROC_ROOT/$pid/stat"
 }
 reset_state() {

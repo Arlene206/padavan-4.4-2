@@ -81,6 +81,10 @@ assert 'reload signalled a PID whose start time changed' in reload_test
 assert 'DIR_LINK="$TMP_DIR/storage"' in reload_test
 assert 'config_dir=${5:-$TEST_CONFIG_DIR}' in reload_test
 assert 'ln -s "$config_dir" "$TEST_PROC_ROOT/$pid/fd/5"' in reload_test
+assert 'printf \'%s\\000\' "$TEST_BIN" \\' in reload_test
+assert '-g /proc/self/fd/5/. -P 9091 -p 9092 \\' in reload_test
+assert '-e /proc/self/fd/3 -x /proc/self/fd/5/./transmission.pid \\' in reload_test
+assert '> "$TEST_PROC_ROOT/$pid/cmdline"' in reload_test
 assert "Transmission reload excludes same-binary processes using another config directory: PASS" in reload_test
 state_start = source.index("transmission_process_state_once()")
 state_end = source.index("\n}\n\ntransmission_process_state()", state_start)
