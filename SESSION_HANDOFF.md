@@ -1,11 +1,11 @@
 # 2026-12-08 接力状态（当前更新）
 
-- 本轮基准 main：`b6445be90fdbb5d53f2ab5de0d0626b89071edec`。本次修复从完整 BusyBox 编译日志发现的 DHCP socket 错误路径未初始化变量，提交后检查精确 SHA workflow。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，没有修改。所有工作只在 main，采用 expected-SHA 非强制更新。
-- Fuser proc-net socket identity fail-closed 修复 exact SHA BusyBox run #48199285121（commit `24491567`）PASS；Lsof 10-digit FD path 修复 exact SHA #48199601373（`ee4fc4eff`）PASS。
-- Pgrep 缺少 `procps_pidlist_policy.h` include 已在 `f3c6887b` 修复。其精确 SHA BusyBox run #48200001530、Process lifecycle #48200001166 和 USB storage hotplug full build #48200001644 均 completed/SUCCESS。
-- 新发现的 DHCP 问题：在 `udhcp_send_raw_packet()` 和 `udhcp_send_kernel_packet_impl()` 中，socket() 失败会 goto `ret_msg`，而 `saved_errno` 原先只在 `ret_close` 路径赋值，导致报告路径读取未初始化值。现在在 socket 失败分支捕获 errno，调用前先清零；添加 policy 回归和源代码顺序断言。新 DHCP workflow 与完整固件编译待验证。
-- 下一项继续检查 procps 扫描资源清理、DHCP 失败回滚和剩余完整固件构建错误。精确 SHA 未完成前不宣称 PASS。没有固件 L3 或实体路由器 L4 验证声明。
+- 当前 main 基准：`587ced0f9de42042ec792a3c28ac0b49ffb72892`。本轮 DHCP 源码切片的首次 SHA `1c3e407e` 中，GNU89/ASan/UBSan policy 测试 PASS，但专用 checker FAIL：checker 错误要求 `ret_msg` 标签之后才执行 errno 归一化；生产代码当时把 label 放在归一化之后，socket failure goto 会绕过 helper。现已将两个函数的 label 移至 helper 之前，使 socket failure 同样经过 errno/EIO 规范化，并修正 checker 的位置契约。新 SHA Actions 待验证。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改；仅在 main 用完整 tree/commit 和 expected-SHA 非强制更新。
+- Fuser proc-net socket identity fail-closed：exact SHA BusyBox run #48199285121（commit `24491567`）PASS。Lsof 10 位 FD path：exact SHA #48199601373（`ee4fc4eff`）PASS。
+- Pgrep policy 头文件依赖：`f3c6887b` 的 BusyBox #48200001530、Process inventory #48200001166、USB full build #48200001644 均 SUCCESS。
+- DHCP 其余相关 exact SHA `1c3e407e` Actions：Process lifecycle #48200684890、HTTPD #48200684921、udhcpc event script #48200684992、802.1x #48200685091、MiniUPnP #48200684941/#48200684997/#48200684885、handoff #48200684947 均 SUCCESS；DHCP 专用 #48200685323 因 checker label/restore 顺序断言失败，C policy regression 本身 PASS；USB #48200684902、XY-C1 #48200684993、NVRAM #48200684938 当时仍运行中。
+- 下一项：确认 label 修正后的 DHCP/USB/XY-C1 exact SHA 结果；继续修复确切编译、检查或生命周期缺陷。不得把 Actions 的 in_progress 标记为 PASS。固件 L3 和实体路由器 L4 仍未验证。
 ---
 
 # Padavan 4.4 — SESSION HANDOFF

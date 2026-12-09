@@ -187,8 +187,8 @@ int FAST_FUNC udhcp_send_raw_packet(struct dhcp_packet *dhcp_pkt,
 		saved_errno = errno;
 	close(fd);
 	if (result < 0) {
-		errno = udhcp_socket_operation_errno(result, saved_errno);
  ret_msg:
+		errno = udhcp_socket_operation_errno(result, saved_errno);
 		bb_perror_msg(msg, "PACKET");
 	}
 	return result;
@@ -272,8 +272,8 @@ static int udhcp_send_kernel_packet_impl(struct dhcp_packet *dhcp_pkt,
 		saved_errno = errno;
 	close(fd);
 	if (result < 0) {
-		errno = udhcp_socket_operation_errno(result, saved_errno);
  ret_msg:
+		errno = udhcp_socket_operation_errno(result, saved_errno);
 		bb_perror_msg(msg, "UDP");
 	}
 	return result;

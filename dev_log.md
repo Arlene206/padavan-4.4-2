@@ -1,8 +1,7 @@
 ## 2026-12-08 — Capture errno on udhcp socket-creation failures
 
-- Parent main: `b6445be90fdbb5d53f2ab5de0d0626b89071edec`. The complete BusyBox build log warned that `saved_errno` may be uninitialized in both `udhcp_send_raw_packet()` and `udhcp_send_kernel_packet_impl()`: socket() failures jumped to `ret_msg`, while errno was only captured on the later `ret_close` path.
-- Clear errno before socket creation and capture it in each `fd < 0` branch before the shared diagnostic path. Added a focused policy regression for captured socket errno and source-order checks. Exact new-head DHCP workflow and USB full-build results pending.
-
+- Parent main: `b6445be90fdbb5d53f2ab5de0d0626b89071edec`. Full BusyBox compilation warned that `saved_errno` could be uninitialized in `udhcp_send_raw_packet()` and `udhcp_send_kernel_packet_impl()`: socket() failure jumped to `ret_msg` without the save performed at `ret_close`.
+- Commit `1c3e407e` cleared errno before socket(), captured its failure errno and added a GNU89/ASan/UBSan regression; the C regression passed. Exact-head DHCP run #48200685323 failed only in checker ordering because the `ret_msg` labels sat after errno normalization, so the socket-failure goto bypassed the helper. Current follow-up moves each label before normalization, ensuring the captured error is normalized (missing errno becomes EIO); updated source-order contracts now require this. Exact new-head Actions pending.
 ---
 
 ## 2026-12-08 — Fix the BusyBox pgrep PID-list policy include
