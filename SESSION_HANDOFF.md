@@ -1,5 +1,5 @@
 <!-- CURRENT_SESSION_STATUS_START -->
-## Current session handoff — 2026-12-10 (PPP credential cleanup and firmware validation trigger)
+## Current session handoff — 2026-12-10 (credential cleanup CI correction)
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
@@ -25,13 +25,13 @@
 ### Firmware validation boundary
 - XY-C1 firmware validation run `48343219584` completed **SUCCESS** on production-source SHA `2ddd771e5baa1835d5dd9b3b085ac972992ea71c`.
 - Exact job `148443171664`: `Build XY-C1` PASS; `Verify TRX output` PASS; artifact upload PASS. Artifact `XY-C1-firmware-2ddd771e5baa1835d5dd9b3b085ac972992ea71c`, ID `16306400470`, size 12,984,609 bytes, expires `2026-12-16T16:10:40Z`.
-- This closes L3 for that production-source SHA. Do not overstate this as L3 evidence for unrelated later production changes; later main commits in this chain were checkers, logs ### First task for the next session
-1. Fetch live `main`; inspect exact-head PPPoE lifecycle, WAN route, and XY-C1 Actions for `THIS COMMIT`. Verify credential-cleanup regressions pass and require Build XY-C1, TRX verification and artifact upload all PASS on this exact SHA before claiming L3.
-2. Production rollback fix `6a1227685be0675e34fcb5ab9bd3839c82b8d314` cleans partial MWAN macvlans only after all partial PPPDs stop. This session extends cleanup-only to remove stale `/tmp/ppp/options.wan0..255` and `.options.wanN.*`, unlink symlinks without following them, reject other non-regular paths, and continue interface/file cleanup independently. Do not repeat these changes; triage exact SHA Actions first.
-3. XY-C1 workflow already watched shipped `trunk/user/pppoe/mwan.sh`; this commit adds `trunk/user/pppoe/Makefile` to the path filter and a detector unit test that both are production inputs. Confirm detector marks the exact push diff as changed and Build/TRX/artifact run; do not infer L3 from a green host-only job.
-4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave it untouched. L4 still requires physical-router testing.
+- This closes L3 for that production-source SHA. Do not overstate this as L3 evidence for unrelated later production changes; later main commits in this chain were checkers, logs ### First task for the### First task for the next session
+1. Fetch live `main` and check exact-head PPPoE lifecycle, WAN teardown and WAN route workflows for `THIS COMMIT`. Their first run on `503bcaada957cce6271855c9bb7c9b92b25711c2` failed only at the target-content assertion after the symlink itself had been removed. The test used doubled backslashes in its `printf` format; this correction uses `printf '%s\\n'`. Confirm every lifecycle assertion passes.
+2. Check XY-C1 run `48355544043` on production commit `503bcaada957cce6271855c9bb7c9b92b25711c2`. The commit modifies shipped `trunk/user/pppoe/mwan.sh` and its package trigger; detector must say production inputs changed, then Build XY-C1, TRX verification, and artifact upload must all PASS on this exact SHA before claiming L3.
+3. Credential cleanup source change: bounded `options.wan0..255` plus interrupted `.options.wanN.*`, unlink symlinks without following them, reject non-regular objects, and keep trying unrelated interface/file cleanup after an error. Normal MWAN startup also reconciles stale credentials. Do not repeat; continue from exact CI result.
+4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave it untouched. L4 requires a physical router.
 
-### Mandatory handoff checkpoint
+checkpoint
 Re-fetch live main, exact-SHA Actions, frozen backup immutability, and root log count/size before ending. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action remain accurate, explicitly conclude the checkpoint with no file change and no commit.
 
 # Historical handoff archive — MiniUPnP lease/output safety (superseded by the current status above)\n\nThe material below is retained as historical project context. Its repository SHAs, active-task description, and next-session instructions refer to an earlier checkpoint; use the current status section at the top of this file for live state and next actions.\n\n# 2026-12-09 — Session handoff: MiniUPnP lease/output safety

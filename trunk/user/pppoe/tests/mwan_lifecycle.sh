@@ -106,8 +106,8 @@ echo 'PPPoE-MWAN resolves every PATH component with a trailing empty entry: PASS
 
 reset
 mkdir -p "$SYS_NET/macvlan3" "$SYS_NET/macvlan4" "$SYS_NET/macvlan5" "$SYS_NET/macvlan255"
-printf 'stale-password\\n' > "$OPTIONS/options.wan254"
-printf 'interrupted-password\\n' > "$OPTIONS/.options.wan254.98765"
+printf '%s\n' 'stale-password' > "$OPTIONS/options.wan254"
+printf '%s\n' 'interrupted-password' > "$OPTIONS/.options.wan254.98765"
 export TEST_PPP_NUM=2
 run
 [ "$RC" -eq 0 ] || fail "reduced PPP-count reconciliation status $RC"
@@ -124,10 +124,10 @@ echo 'PPPoE-MWAN removes stale high-index interfaces when PPP count shrinks: PAS
 
 reset
 mkdir -p "$SYS_NET/macvlan7" "$SYS_NET/macvlan255"
-printf 'password-to-remove\\n' > "$OPTIONS/options.wan0"
-printf 'password-to-remove-high-index\\n' > "$OPTIONS/options.wan255"
-printf 'interrupted-password\\n' > "$OPTIONS/.options.wan254.4242"
-printf 'preserve symlink target\\n' > "$T/options-target"
+printf '%s\n' 'password-to-remove' > "$OPTIONS/options.wan0"
+printf '%s\n' 'password-to-remove-high-index' > "$OPTIONS/options.wan255"
+printf '%s\n' 'interrupted-password' > "$OPTIONS/.options.wan254.4242"
+printf '%s\n' 'preserve symlink target' > "$T/options-target"
 ln -s "$T/options-target" "$OPTIONS/options.wan1"
 chmod 600 "$OPTIONS/options.wan0" "$OPTIONS/options.wan255" "$OPTIONS/.options.wan254.4242"
 run_cleanup
@@ -263,7 +263,7 @@ echo 'PPPoE-MWAN refuses non-regular credential paths: PASS'
 rmdir "$OPTIONS/options.wan0" || fail "previous path-safety test did not leave its empty directory"
 reset
 mkdir "$OPTIONS/options.wan0"
-printf 'independent-password\\n' > "$OPTIONS/options.wan1"
+printf '%s\n' 'independent-password' > "$OPTIONS/options.wan1"
 run_cleanup
 [ "$RC" -ne 0 ] || fail "cleanup-only mode accepted a directory as a credential file"
 [ -d "$OPTIONS/options.wan0" ] || fail "cleanup-only mode removed a non-regular options directory"

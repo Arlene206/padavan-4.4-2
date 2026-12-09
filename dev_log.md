@@ -1,3 +1,11 @@
+## 2026-12-10 — Fix PPP credential symlink regression fixture formatting
+
+- Exact PPPoE lifecycle run `48355543818`, WAN teardown run `48355543920`, and WAN route run `48355543731` all reached the same new test assertion. The cleanup test already confirmed the `options.wan1` symlink itself was removed; the subsequent target-content comparison failed because the fixture used a doubled backslash in the `printf` format and wrote a literal `\\n`, while the assertion expected a plain line.
+- Corrected the fixture writes to use `printf '%s\\n'` consistently. This is a test-only correction; the production cleanup code is unchanged. The earlier three runs are FAIL at test level and must be rerun on the corrected exact SHA.
+- Current production/test commit `503bcaada957cce6271855c9bb7c9b92b25711c2` is in the XY-C1 workflow and includes the production `mwan.sh` input. Build/TRX/artifact outcomes are still pending; do not claim L3 until those exact steps pass.
+
+---
+
 ## 2026-12-10 — Purge PPP credential files after confirmed PPPD shutdown
 
 - Confirmed WAN teardown stops all `pppd` processes, fences callback generations, then invokes `mwan.sh --rc-lifecycle-locked --cleanup`. Partial multi-WAN startup rollback uses the same cleanup-only mode only after every partially launched PPPD stopped successfully.
