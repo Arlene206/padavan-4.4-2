@@ -365,6 +365,9 @@ void eloop_run(void)
 		if (eloop.terminate)
 			break;
 
+		/* Timeout callbacks may replace readers after this pselect snapshot. */
+		reader_generation = eloop.reader_generation;
+
 		/* check if some registered timeouts have occurred */
 		if (eloop.timeout)
 		{
@@ -380,7 +383,7 @@ void eloop_run(void)
 			}
 		}
 
-		if (res <= 0)
+		if (res <= 0 || eloop.reader_generation != reader_generation)
 			continue;
 
 		/*
@@ -388,7 +391,6 @@ void eloop_run(void)
 		 * the descriptor number is reused, the remaining bits in rfds still
 		 * describe the old socket generation and must not reach the new one.
 		 */
-		reader_generation = eloop.reader_generation;
 		readers_changed = 0;
 		for (i = 0; i < eloop.reader_count; i++)
 		{

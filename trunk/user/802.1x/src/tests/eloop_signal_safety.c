@@ -23,6 +23,7 @@ static int pselect_reused_fd = -1;
 static int pselect_replacement_pipe[2] = { -1, -1 };
 static volatile sig_atomic_t replacement_reader_calls;
 static int reader_pselect_injection_state;
+static int timeout_pselect_injection_state;
 static int reader_reused_fd = -1;
 static int reader_other_fd = -1;
 static volatile sig_atomic_t other_reader_calls;
@@ -52,7 +53,7 @@ test_eloop_pselect(int nfds, fd_set *readfds, fd_set *writefds,
 		return 0;
 	}
 	if (reader_pselect_injection_state == 1) {
-				reader_pselect_injection_state = 2;
+		reader_pselect_injection_state = 2;
 		assert(readfds != NULL);
 		FD_ZERO(readfds);
 		FD_SET(reader_reused_fd, readfds);
@@ -60,11 +61,25 @@ test_eloop_pselect(int nfds, fd_set *readfds, fd_set *writefds,
 		return 2;
 	}
 	if (reader_pselect_injection_state == 2) {
-				reader_pselect_injection_state = 3;
+		reader_pselect_injection_state = 3;
 		assert(readfds != NULL);
 		FD_ZERO(readfds);
 		FD_SET(reader_other_fd, readfds);
 		return 1;
+	}
+	if (timeout_pselect_injection_state == 1) {
+		timeout_pselect_injection_state = 2;
+		assert(readfds != NULL);
+		FD_ZERO(readfds);
+		FD_SET(reader_reused_fd, readfds);
+		return 1;
+	}
+	if (timeout_pselect_injection_state == 2) {
+		timeout_pselect_injection_state = 3;
+		assert(readfds != NULL);
+		FD_ZERO(readfds);
+		eloop_terminate();
+		return 0;
 	}
 	return pselect(nfds, readfds, writefds, exceptfds, timeout, signal_mask);
 }
@@ -425,6 +440,49 @@ test_reader_callback_discards_readiness_after_fd_reuse(void)
 
 
 static void
+replace_reader_from_timeout(void *eloop_ctx, void *timeout_ctx)
+{
+    (void)eloop_ctx;
+    (void)timeout_ctx;
+    replace_reader_from_reader_callback(reader_reused_fd, NULL, NULL);
+}
+
+
+static void
+test_timeout_callback_discards_readiness_after_fd_reuse(void)
+{
+    int old_pipe[2];
+
+    eloop_init(NULL);
+    assert(pipe(old_pipe) == 0);
+    reader_reused_fd = old_pipe[0];
+    pselect_replacement_pipe[0] = -1;
+    pselect_replacement_pipe[1] = -1;
+    replacement_reader_calls = 0;
+    pselect_injection_state = 0;
+    reader_pselect_injection_state = 0;
+    timeout_pselect_injection_state = 1;
+    assert(eloop_register_read_sock(old_pipe[0], replacement_reader_callback,
+                                    NULL, NULL) == 0);
+    assert(eloop_register_timeout(0, 0, replace_reader_from_timeout,
+                                  NULL, NULL) == 0);
+
+    /*
+     * pselect reports the old fd ready, then the expired timeout callback
+     * replaces it with a new pipe at the same descriptor number. The old
+     * readiness bit must not be delivered to the replacement reader.
+     */
+    eloop_run();
+    assert(timeout_pselect_injection_state == 3);
+    assert(replacement_reader_calls == 0);
+    eloop_destroy();
+    assert(close(old_pipe[1]) == 0);
+    assert(close(pselect_replacement_pipe[0]) == 0);
+    assert(close(pselect_replacement_pipe[1]) == 0);
+}
+
+
+static void
 unused_timeout_callback(void *eloop_ctx, void *timeout_ctx)
 {
 	(void)eloop_ctx;
@@ -507,6 +565,7 @@ main(void)
 	test_signal_only_registration_keeps_loop_active();
 	test_signal_dispatch_discards_readiness_after_fd_reuse();
 	test_reader_callback_discards_readiness_after_fd_reuse();
+	test_timeout_callback_discards_readiness_after_fd_reuse();
 	test_signal_interrupts_pselect_without_losing_wakeup();
 	puts("802.1x event-loop signal and descriptor safety regression: PASS");
 	return 0;

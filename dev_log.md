@@ -1,3 +1,13 @@
+## 2026-12-09 — Discard stale readiness when timeout callbacks replace readers
+
+- A remaining event-loop generation gap existed after signal and ordinary-reader callbacks were covered: an expired timeout callback runs after `pselect()` but before the old code captured `reader_generation`. If the timeout closed/replaced a registered descriptor, the stale `rfds` bit could be applied to its replacement.
+- Capture the reader-registration generation immediately after post-`pselect` signal dispatch and before timeout callbacks. Skip the returned readiness set when a timeout callback changes reader registrations; retain the per-reader generation check for ordinary reader callbacks.
+- Added a deterministic GNU89 fd-reuse regression where an expired timeout replaces the sole registered reader after the fake wait reports the old descriptor ready. The new reader must not be dispatched from that old readiness set.
+- Exact SHA `e4c8a5ed5af54c8d540e38fb9d5cba967d04c78a`, run `48326118187`: signal/reader C runtime, RADIUS sanitizer builds and RADIUS tests passed; the final source checker failed its helper-body mock count because the marker matched the forward declaration. The assertion now counts the complete test source.
+- Parent main: `e4c8a5ed5af54c8d540e38fb9d5cba967d04c78a`. Timeout-generation fix/regression await exact-SHA validation.
+
+---
+
 ## 2026-12-09 — Correct the fd-reuse pselect test double
 
 - Exact SHA `78725e1e2a1cb74a09abab24527bfc2545cb5d87` diagnostics showed the production reader epoch changed from 2 to 3 on unregister and 4 on replacement registration, and the second injected wait serviced the untouched reader. The test also invoked the replacement reader because its pselect mock only OR-ed the second ready fd into the incoming fd_set; it did not clear the old descriptor's bit as real pselect does.

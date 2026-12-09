@@ -3,30 +3,30 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for the corrected pselect ready-set fixture: `78725e1e2a1cb74a09abab24527bfc2545cb5d87`.
+- Parent main for the timeout-callback reader-generation fix: `e4c8a5ed5af54c8d540e38fb9d5cba967d04c78a`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - Complete-tree atomic commits; main updates are non-forced with exact expected parent SHA.
 - No local checkout/MIPS cross-toolchain or physical-router L4 validation available.
 
 ### Active source work
-- The 802.1x event loop invalidates a pselect readiness set if reader registration changes inside a reader callback. The signal-reload generation fix separately passed on `b28458e7b2f3165fdd179bb7c1686a7878fc9e09`, workflow `48322741952`.
-- The reader-callback regression's previous failure was traced to the test double, not the production epoch: the second mock pselect retained the old fd bit rather than replacing the returned-ready set. Temporary probes have been removed and each injected ready set now starts with `FD_ZERO`.
+- 802.1x post-`pselect` readiness is discarded after signal callbacks or reader registration changes. This follow-up also captures reader generation before timeout callbacks and discards readiness if an expired timeout replaces a socket.
+- The reader-callback test-double issue was corrected: injected pselect ready sets now clear the incoming fd_set before specifying ready descriptors. Exact SHA `e4c8a5ed5af54c8d540e38fb9d5cba967d04c78a`, run `48326118187`: C runtime, RADIUS sanitizer builds and RADIUS tests passed; the checker failed only its test-source counting assertion, now corrected.
 - DHCP route cleanup rollback/source contract on `62486fde03942735c74de6389b8cab9758690973`, WAN run `48322856210`: PASS.
-- Process PID-file authority recheck on `dab0271c9f32310121bbffb4448bdf3f719b5cef`, run `48321412602`, job `148364636861`: PASS.
+- Process PID-file authority recheck on `dab0271c9f32310121bbffb4448bdf3f719b5cef`, process run `48321412602`, job `148364636861`: PASS.
 
 ### Exact-SHA validation
-- Diagnostic commit `78725e1e2a1cb74a09abab24527bfc2545cb5d87`, 802.1x run `48325607725`, job `148379735788`: GNU89/`-Werror` and ASan/UBSan compile passed; runtime failed because the test double left the old fd ready bit set. The log identified the fixture defect.
-- The corrected harness/checker update is awaiting exact-SHA validation. Do not claim PASS before the C runtime and source-contract checks pass.
-- L3 requires Build XY-C1, TRX verification and artifact upload all PASS on one identical production-bearing SHA. No such result is currently claimed for the reader-epoch source.
+- Timeout-generation fix plus timeout/fd-reuse regression is committed after parent `e4c8a5ed5af54c8d540e38fb9d5cba967d04c78a`; exact-SHA 802.1x run pending.
+- Do not claim PASS until GNU89/`-Werror`, ASan/UBSan runtime and source contract all pass.
+- L3 requires Build XY-C1, TRX verification and artifact upload all PASS on one identical production-bearing SHA. No such result is currently claimed for this reader-generation source.
 - Physical-router L4 remains NOT VERIFIED.
 
 ### First task for the next session
-1. Check the corrected exact-SHA 802.1x workflow: GNU89/`-Werror`, ASan/UBSan runtime, fd-reuse regression and production source contract must all pass.
+1. Check exact-SHA 802.1x run for timeout, reader-callback and signal-reload fd-reuse regressions plus the production source contract.
 2. Check latest XY-C1 and NVRAM Actions on their exact SHAs; do not infer L3 from older firmware builds.
 3. Continue independent evidence-backed networking/service/firmware fixes after the event-loop regression is green.
 
 ### Mandatory handoff checkpoint
-Re-fetch live main, exact-SHA Actions and whether the first action remains accurate before ending. Do not create a no-op handoff commit.
+Re-fetch live main, exact-SHA Actions and accuracy of the first action before ending. Do not create a no-op handoff commit.
 
 # 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 

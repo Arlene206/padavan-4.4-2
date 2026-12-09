@@ -102,13 +102,18 @@ assert "FD_SET(eloop.readers[i].sock" in run
 assert "reader_generation = eloop.reader_generation;" in run
 assert "if (eloop.reader_generation != reader_generation)" in run
 assert "if (readers_changed)" in run
+reader_snapshot = run.index("reader_generation = eloop.reader_generation;")
+timeout_callback = run.index("tmp->handler(")
+timeout_stale_guard = run.index("if (res <= 0 || eloop.reader_generation != reader_generation)")
+assert reader_snapshot < timeout_callback < timeout_stale_guard
+assert "test_timeout_callback_discards_readiness_after_fd_reuse();" in TEST
 assert '#include "../eloop.c"' in TEST
 assert "#define ELOOP_PSELECT test_eloop_pselect" in TEST
 assert "test_signal_dispatch_discards_readiness_after_fd_reuse" in TEST
 assert "test_signal_dispatch_discards_readiness_after_fd_reuse();" in TEST
 assert "test_reader_callback_discards_readiness_after_fd_reuse();" in TEST
 mock_pselect = body(TEST, "static int test_eloop_pselect(")
-assert mock_pselect.count("FD_ZERO(readfds)") >= 3
+assert TEST.count("FD_ZERO(readfds)") >= 5
 assert "DEBUG " not in TEST
 assert "trunk/user/802.1x/src/tests/eloop_signal_safety.c \\" in WORKFLOW
 assert "trunk/user/802.1x/src/eloop.c \\" not in WORKFLOW
@@ -140,6 +145,7 @@ for marker in (
     "test_signal_interrupts_pselect_without_losing_wakeup",
     "test_signal_only_registration_keeps_loop_active",
     "test_reader_callback_discards_readiness_after_fd_reuse",
+    "test_timeout_callback_discards_readiness_after_fd_reuse",
 ):
     assert marker in TEST
 
