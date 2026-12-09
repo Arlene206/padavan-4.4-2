@@ -49,6 +49,19 @@ static void test_response_callback_replaces_stale_timeout(void)
 	assert(registry.registered_delay == 3);
 }
 
+static void test_new_request_shortens_backoff_timeout(void)
+{
+	struct timer_registry registry = { 1, 0, 0, 0, 0, 0 };
+
+	/* Replace the old backoff timer with the new request's one-second deadline. */
+	assert(radius_client_retry_timer_reschedule_with(
+		1, 1, cancel_timer, register_timer, &registry) == 0);
+	assert(registry.cancel_calls == 1);
+	assert(registry.register_calls == 1);
+	assert(registry.pending == 1);
+	assert(registry.registered_delay == 1);
+}
+
 static void test_identifier_reuse_prune_cancels_old_timeout(void)
 {
 	struct timer_registry registry = { 1, 0, 0, 0, 0, 0 };
@@ -120,6 +133,7 @@ main(void)
 	assert(radius_client_pending_count_after_remove(1) == 0);
 	assert(radius_client_pending_count_after_remove(0) == 0);
 	test_response_callback_replaces_stale_timeout();
+	test_new_request_shortens_backoff_timeout();
 	test_identifier_reuse_prune_cancels_old_timeout();
 	test_reschedule_propagates_cancel_failure();
 	test_reschedule_propagates_register_failure();

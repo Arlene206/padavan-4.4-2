@@ -410,7 +410,7 @@ assert timer_callback.index("eloop_register_timeout(first - now") < timer_callba
 flush_position = timer_callback.index("Radius_client_flush(rtapd)")
 assert timer_callback.index("eloop_register_timeout(first - now") < flush_position
 assert flush_position < timer_callback.index("return;", flush_position)
-assert "802.1x RADIUS retry timer allocation, queue-count and response-reschedule policy: PASS" in RADIUS_RETRY_TEST
+assert "802.1x RADIUS retry timer allocation, queue-count, response-reschedule and identifier-reuse policy: PASS" in RADIUS_RETRY_TEST
 print("PASS: 802.1x RADIUS UDP debug prefix bounds contract")
 read_unregister = body(ELOOP, "int eloop_unregister_read_sock(")
 assert "eloop.reader_count--" in read_unregister
@@ -516,6 +516,12 @@ assert "return -1;" in LIST_ADD
 assert "return 0;" in LIST_ADD
 assert "if (Radius_client_list_add(" in SEND_REQUEST
 assert SEND_REQUEST.index("Radius_client_list_add(") < SEND_REQUEST.index("res = send(")
+assert "queue_was_empty = rtapd->radius->msgs == NULL;" in LIST_ADD
+assert "if (queue_was_empty)" in LIST_ADD
+assert "if (!queue_was_empty &&" in LIST_ADD
+assert "Radius_client_reschedule_retry_timer(rtapd)" in LIST_ADD
+assert LIST_ADD.index("rtapd->radius->msgs = entry;") < LIST_ADD.index("Radius_client_reschedule_retry_timer(rtapd)")
+assert "test_new_request_shortens_backoff_timeout();" in RADIUS_RETRY_TEST
 GET_ID = body(RADIUS_CLIENT, "u8 Radius_client_get_id(rtapd *rtapd)")
 assert "next = entry->next;" in GET_ID
 assert "prev->next = next;" in GET_ID

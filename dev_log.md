@@ -1,10 +1,11 @@
-## 2026-12-09 — Reconcile RADIUS retry timer after identifier reuse pruning
+## 2026-12-09 — Reconcile RADIUS retry timer across queue mutations
 
-- Confirmed `Radius_client_get_id()` removes queued requests that collide with the next reusable 8-bit identifier but previously left the global retry timeout unchanged. When it removed the last request, the next outgoing request could register a second timeout while the old callback remained queued.
-- Added a `queue_changed` guard and call `Radius_client_reschedule_retry_timer()` once after the prune loop, before returning the new identifier. Empty queue cancels the stale timeout; a non-empty queue is re-armed against its earliest `next_try`. The shared rescheduler retains its fail-safe flush behavior if timer rebuilding fails.
-- Renamed the empty-queue timer regression to `test_identifier_reuse_prune_cancels_old_timeout()`; extended the RADIUS source checker to assert production prune/reschedule ordering and that the fixture is wired into `main()`.
-- Parent 802.1x #48423429631 on `56cf6af9d0099ec3a463b140542029559ee14e87`: all displayed GNU89/Werror/ASan/UBSan policy compile/runtime steps passed, but the full job was still in progress, so no workflow PASS is claimed. Parent XY-C1 #48423429684 and NVRAM #48423429539 were also still in progress at last poll.
-- Exact new-SHA Actions validation is pending. No firmware or hardware claim is made for this source slice.
+- `Radius_client_get_id()` prunes queued requests whose 8-bit identifier is being reused. It previously left the shared retry timeout registered; if the last request was removed, the next new request could schedule a duplicate callback. The `queue_changed` path now rebuilds/cancels the timer before returning the identifier.
+- A second queue invariant was missing in `Radius_client_list_add()`: new requests were only arming a timer when the queue was empty. If an existing request had a 30-second exponential-backoff deadline, a newly added request's one-second first retry could be delayed until that older deadline. This commit rebuilds the one shared timer after adding to a nonempty queue and after capacity eviction, selecting the earliest remaining `next_try`.
+- The existing rescheduler is fail-closed: failure to cancel/register the rebuilt timeout flushes unserviceable requests; `Radius_client_send()` does not transmit the newly added packet when list insertion returns failure.
+- Added a GNU89/`-Werror`/ASan/UBSan timer-policy fixture for shortening an existing backoff timeout to a new request's one-second deadline, and production source-check assertions for queue insertion → timer reschedule → initial send order.
+- On parent `56cf6af9d0099ec3a463b140542029559ee14e87`, exact 802.1x #48423429631 and NVRAM #48423429539 PASS; XY-C1 #48423429684 was still in progress at last poll. On parent `ea43eb2a3b116414e2d6d047d24ba3ee47ef4a94`, all C compile/runtime fixtures passed but 802.1x #48423781367 failed at checker line 413 on a stale expected test-footer string; this commit corrects it. AI handoff, Process inventory, MiniUPnP and HTTPD passed on that parent; XY-C1 #48423781465 and NVRAM #48423781188 remained in progress at last poll.
+- Exact new-main 802.1x and XY-C1 workflows are required before this source slice can be marked validated. No physical-router L4 result is claimed.
 
 ---
 

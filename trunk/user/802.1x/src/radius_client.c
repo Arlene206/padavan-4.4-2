@@ -311,6 +311,7 @@ static int Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 				   RadiusType msg_type, u8 *shared_secret, size_t shared_secret_len, u8 ApIdx)
 {
 	struct radius_msg_list *entry, *prev;
+	int queue_was_empty;
 
 	if (eloop_terminated())
 	{
@@ -344,7 +345,8 @@ static int Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 	entry->attempts = 1;
 	entry->next_wait = RADIUS_CLIENT_FIRST_WAIT * 2;
 
-	if (!rtapd->radius->msgs)
+	queue_was_empty = rtapd->radius->msgs == NULL;
+	if (queue_was_empty)
 	{
 		if (radius_client_retry_schedule_action(
 			eloop_register_timeout(RADIUS_CLIENT_FIRST_WAIT, 0,
@@ -379,6 +381,15 @@ static int Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 		}
 	} else
 		rtapd->radius->num_msgs++;
+
+	/*
+	 * A new request can be due before an older request's backed-off timeout.
+	 * Rebuild after insertion and capacity eviction to arm the earliest
+	 * deadline across the complete pending queue.
+	 */
+	if (!queue_was_empty &&
+	    Radius_client_reschedule_retry_timer(rtapd) != 0)
+		return -1;
 
 	return 0;
 }
