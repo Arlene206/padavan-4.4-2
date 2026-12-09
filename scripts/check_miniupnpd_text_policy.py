@@ -43,6 +43,8 @@ specific_info = function_body(REDIRECT, "upnp_get_redirection_infos(unsigned sho
 indexed_info = function_body(REDIRECT, "upnp_get_redirection_infos_by_index(int index")
 assert "miniupnpd_get_lease_remaining(timestamp, leaseduration)" in specific_info
 assert "miniupnpd_get_lease_remaining(timestamp, leaseduration)" in indexed_info
+assert "time_t current_time;" not in specific_info
+assert "time_t current_time;" not in indexed_info
 rule_cleanup = function_body(REDIRECT, "get_upnp_rules_state_list(int max_rules_number_target)")
 assert "miniupnpd_lease_time_is_valid(current_time)" in rule_cleanup
 assert rule_cleanup.index("miniupnpd_lease_time_is_valid(current_time)") < rule_cleanup.index("while(get_redirect_rule_by_index(")

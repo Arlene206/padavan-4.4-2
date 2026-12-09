@@ -1,3 +1,10 @@
+## 2026-12-09 — Remove obsolete lease-query clock locals
+
+- After moving mapping-info clock handling into the checked lease-time wrapper, both public query functions retained unused `time_t current_time` declarations. Removed those declarations so firmware builds remain warning-clean; the source contract now verifies the wrappers own the only clock reads.
+- Parent main: `25550e3c377bf6e101c7a3185dc7b1313fc89aca`. Exact-SHA host and firmware validation pending.
+
+---
+
 ## 2026-12-09 — Align lease-clock checker with shared predicate
 
 - The follow-up lease-time policy moved the expired-rule cleanup guard from an inline `(time_t)-1` comparison to `miniupnpd_lease_time_is_valid()`. The production assertion already required the shared helper before the NAT scan, but a duplicated earlier assertion still searched for the removed expression. Updated that stale source contract to inspect the active guard and retain its ordering/error-path checks.

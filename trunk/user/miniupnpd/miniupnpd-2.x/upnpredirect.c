@@ -727,7 +727,6 @@ upnp_get_redirection_infos(unsigned short eport, const char * protocol,
 {
 	int r;
 	unsigned int timestamp;
-	time_t current_time;
 
 	if(desc && (desclen > 0))
 		desc[0] = '\0';
@@ -761,7 +760,6 @@ upnp_get_redirection_infos_by_index(int index,
 	/*char ifname[IFNAMSIZ];*/
 	int proto = 0;
 	unsigned int timestamp;
-	time_t current_time;
 
 	if(desc && (desclen > 0))
 		desc[0] = '\0';
