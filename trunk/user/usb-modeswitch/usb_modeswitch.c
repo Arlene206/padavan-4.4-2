@@ -628,7 +628,10 @@ int main(int argc, char **argv)
 	} else
 		currentConfigVal = 0;
 
-	libusb_get_device_descriptor(dev, &descriptor);
+	if (libusb_get_device_descriptor(dev, &descriptor) < 0) {
+		fprintf(stderr, "Error: could not read USB device descriptor. Abort\n\n");
+		abortExit();
+	}
 	defaultClass = descriptor.bDeviceClass;
 	if (Interface == -1)
 		Interface = active_config->interface[0].altsetting[0].bInterfaceNumber;
@@ -899,61 +902,80 @@ int main(int argc, char **argv)
 void deviceDescription ()
 {
 	char imanufact[DESCR_MAX], iproduct[DESCR_MAX], iserial[DESCR_MAX];
-	int ret=0;
-	char* c;
-	memset (imanufact, ' ', DESCR_MAX);
-	memset (iproduct, ' ', DESCR_MAX);
-	memset (iserial, ' ', DESCR_MAX);
-
+	int ret = 0;
+	int iManufacturer = 0, iProduct = 0, iSerialNumber = 0;
+	char *c;
 	struct libusb_device_descriptor descriptor;
-	libusb_get_device_descriptor(dev, &descriptor);
 
-	int iManufacturer = descriptor.iManufacturer;
-	int iProduct = descriptor.iProduct;
-	int iSerialNumber = descriptor.iSerialNumber;
+	memset(imanufact, ' ', sizeof(imanufact));
+	memset(iproduct, ' ', sizeof(iproduct));
+	memset(iserial, ' ', sizeof(iserial));
+	imanufact[DESCR_MAX - 1] = '\0';
+	iproduct[DESCR_MAX - 1] = '\0';
+	iserial[DESCR_MAX - 1] = '\0';
 
-	if (iManufacturer) {
-		ret = libusb_get_string_descriptor_ascii(devh, iManufacturer, (unsigned char *)imanufact, DESCR_MAX);
-		if (ret < 0) {
-			fprintf(stderr, "Error: could not get description string \"manufacturer\"\n");
-			strcpy(imanufact, "read error");
+	if (libusb_get_device_descriptor(dev, &descriptor) < 0) {
+		fprintf(stderr, "Error: could not read USB device description descriptor\n");
+		strcpy(imanufact, "read error");
+		strcpy(iproduct, "read error");
+		strcpy(iserial, "read error");
+	} else {
+		iManufacturer = descriptor.iManufacturer;
+		iProduct = descriptor.iProduct;
+		iSerialNumber = descriptor.iSerialNumber;
+
+		if (iManufacturer) {
+			ret = libusb_get_string_descriptor_ascii(devh, iManufacturer,
+					(unsigned char *)imanufact, DESCR_MAX - 1);
+			if (ret < 0) {
+				fprintf(stderr, "Error: could not get description string \"manufacturer\"\n");
+				strcpy(imanufact, "read error");
+			}
+		} else {
+			strcpy(imanufact, "not provided");
 		}
-	} else
-		strcpy(imanufact, "not provided");
-	c = strstr(imanufact, "    ");
-	if (c)
-		memset((void*)c, '\0', 1);
+		imanufact[DESCR_MAX - 1] = '\0';
+		c = strstr(imanufact, "    ");
+		if (c)
+			*c = '\0';
 
-	if (iProduct) {
-		ret = libusb_get_string_descriptor_ascii(devh, iProduct, (unsigned char *)iproduct, DESCR_MAX);
-		if (ret < 0) {
-			fprintf(stderr, "Error: could not get description string \"product\"\n");
-			strcpy(iproduct, "read error");
+		if (iProduct) {
+			ret = libusb_get_string_descriptor_ascii(devh, iProduct,
+					(unsigned char *)iproduct, DESCR_MAX - 1);
+			if (ret < 0) {
+				fprintf(stderr, "Error: could not get description string \"product\"\n");
+				strcpy(iproduct, "read error");
+			}
+		} else {
+			strcpy(iproduct, "not provided");
 		}
-	} else
-		strcpy(iproduct, "not provided");
-	c = strstr(iproduct, "    ");
-	if (c)
-		memset((void*)c, '\0', 1);
+		iproduct[DESCR_MAX - 1] = '\0';
+		c = strstr(iproduct, "    ");
+		if (c)
+			*c = '\0';
 
-	if (iSerialNumber) {
-		ret = libusb_get_string_descriptor_ascii(devh, iSerialNumber, (unsigned char *)iserial, DESCR_MAX);
-		if (ret < 0) {
-			fprintf(stderr, "Error: could not get description string \"serial number\"\n");
-			strcpy(iserial, "read error");
+		if (iSerialNumber) {
+			ret = libusb_get_string_descriptor_ascii(devh, iSerialNumber,
+					(unsigned char *)iserial, DESCR_MAX - 1);
+			if (ret < 0) {
+				fprintf(stderr, "Error: could not get description string \"serial number\"\n");
+				strcpy(iserial, "read error");
+			}
+		} else {
+			strcpy(iserial, "not provided");
 		}
-	} else
-		strcpy(iserial, "not provided");
-	c = strstr(iserial, "    ");
-	if (c)
-		memset((void*)c, '\0', 1);
+		iserial[DESCR_MAX - 1] = '\0';
+		c = strstr(iserial, "    ");
+		if (c)
+			*c = '\0';
+	}
+
 	fprintf(output,"-------------------------\n");
 	fprintf(output,"Manufacturer: %s\n", imanufact);
 	fprintf(output,"     Product: %s\n", iproduct);
 	fprintf(output,"  Serial No.: %s\n", iserial);
 	fprintf(output,"-------------------------\n");
 }
-
 
 /* Auxiliary function used by the wrapper */
 int findMBIMConfig(int vendor, int product, int mode)

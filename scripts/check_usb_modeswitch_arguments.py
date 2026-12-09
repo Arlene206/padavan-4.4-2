@@ -148,6 +148,29 @@ if "usb_modeswitch_message_alloc_policy.h" not in makefile:
 
 if "usb_modeswitch_first_interface_altsetting_is_valid" not in policy:
     fail("first interface alternate-setting descriptor guard is missing from policy")
+
+for line in source.splitlines():
+    if line.strip() == "libusb_get_device_descriptor(dev, &descriptor);":
+        fail("USB device descriptor query result must be checked before reading descriptor fields")
+
+default_descriptor_guard = source.index(
+    "if (libusb_get_device_descriptor(dev, &descriptor) < 0)"
+)
+default_class_read = source.index("defaultClass = descriptor.bDeviceClass")
+if default_descriptor_guard > default_class_read:
+    fail("default device descriptor fields must only be read after a successful libusb query")
+
+description_start = source.index("void deviceDescription ()")
+description_end = source.index("/* Auxiliary function used by the wrapper */", description_start)
+description = source[description_start:description_end]
+if "if (libusb_get_device_descriptor(dev, &descriptor) < 0)" not in description:
+    fail("deviceDescription must handle failed device descriptor reads")
+if any(f'strcpy({name}, "read error");' not in description
+       for name in ("imanufact", "iproduct", "iserial")):
+    fail("deviceDescription must initialize every display field after descriptor failure")
+if description.count("DESCR_MAX - 1") < 3 or \
+   description.count("[DESCR_MAX - 1] = '\\0';") < 6:
+    fail("USB string descriptor buffers must reserve explicit NUL terminators before strstr/printing")
 class_guard = source.index("usb_modeswitch_first_interface_altsetting_is_valid(")
 class_access = source.index("config->interface[0].altsetting[0].bInterfaceClass", class_guard)
 class_free = source.index("libusb_free_config_descriptor(config)", class_guard)
@@ -206,7 +229,7 @@ if "usb_modeswitch_append_tcl_argument(char *buffer, size_t buffer_size," not in
     fail("Tcl argument hex-serialization policy helper is missing")
 if "hex_digits[byte >> 4]" not in dispatcher_policy or "hex_digits[byte & 0x0f]" not in dispatcher_policy:
     fail("Tcl argument serializer must encode every input byte as a two-digit hex escape")
-dispatcher_normalized = re.sub(r"\\s+", " ", dispatcher)
+dispatcher_normalized = re.sub(r"\s+", " ", dispatcher)
 if "usb_modeswitch_append_tcl_argument(arglist, sizeof(arglist), &arglist_length, argv[i])" not in dispatcher_normalized:
     fail("dispatcher argv items bypass the safe Tcl list serializer")
 if 'sprintf(arg, "{%s} ", argv[i]);' in dispatcher:
