@@ -1,43 +1,53 @@
-# 2026-12-09 — Session handoff: USB numeric input hardening
+# 2026-12-09 — Session handoff: USB modeswitch transfer and config hardening
 
 # Cross-session execution mandate
 
-Recover the repository once, then continue the same authorized engineering task across conversations. Work on `main` only. For each logical change, create all blobs, one complete Git tree and one atomic main commit, then update `main` using `force:false` and `expected_sha` equal to the fetched parent. Validate the exact commit SHA with Actions. Do not wait on pending workflows when independent work is available. Before context exhaustion, complete a safe source slice and leave an accurate first action here. Do not ask the user what to do next.
+Recover the repository once per session, then continue the same authorized engineering task across conversations. Work on `main` only. For each logical change, create every blob, one complete Git tree and **one atomic main commit**, then update `main` using `force:false` and `expected_sha` equal to the fetched parent. Validate the exact commit SHA with GitHub Actions. Do not wait on pending workflows when independent work is available. Before context exhaustion, finish a safe source slice and leave an accurate first action here. Do not ask the user what to do next.
 
 ## Current repository state
 
-- This numeric-validation source slice is based on main `e9535210da54c0facabb7c5268bd5864a3384d4b`; refetch live main before any further write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and never to be modified, deleted, renamed, merged or used as a workspace.
+- This handoff is written on top of source HEAD `2d5343d37067e7c16bf9e2868b1110e0b9b5014d`; after this docs commit, refetch live `main` before every further write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Immutable; never modify, delete, rename, merge or use as a workspace.
 - Historical `work/*` refs and closed PR #1 remain read-only. Development and validation stay on `main`.
-- Startup protocol and branch state were restored once during this session. Do not repeat completed startup audits.
-- No local checkout or MIPS cross-toolchain is available. Do not claim local C compile, product firmware build or physical-router test.
-- Root `dev_log.md` has 92 dated entries and remains below its 512 KiB hard limit. The roadmap is near its size ceiling; avoid broad changes.
+- Startup protocol, handoff log and main/backup state were restored once in this workstream. Do not repeat completed startup audits.
+- No local checkout or MIPS cross-toolchain is available. Do not claim local C compilation, product firmware build or physical-router validation.
+- Root `dev_log.md` has 93 dated entries after this checkpoint and remains far below its 512 KiB hard cap. `REFACTOR_ROADMAP.md` is about 127.6 KiB and near its size ceiling; avoid broad rewrites.
 
-## Completed engineering and verified results
+## Completed engineering and current source coverage
 
-- USB modeswitch source already covers bounded config/message parsing and allocation, descriptor bounds, Tcl argument serialization, checked libusb opens, exact VID/PID matching, device-list ownership cleanup, fail-closed descriptor scans, full-interface driver-detach preflight, and MBIM interface preflight before class selection.
-- Main immediately before this slice: `e9535210da54c0facabb7c5268bd5864a3384d4b`. The older USB run #48275557652 passed its GNU89 ASan/UBSan policy executable but failed the Python source checker on an obsolete Sony function-end sentinel. A concurrent descendant updated the checker to use the actual next function declaration; this numeric source slice is built on that fixed main.
-- The earlier b602 source tree had USB #48273372813 PASS and AI docs #48273372999 PASS, with HTTPD #48273373036, Process #48273372740, NVRAM #48273372748, 802.1x #48273372750, MiniUPnP UDP #48273372775, Select #48273372738 and NFQUEUE #48273372741 PASS. These are historical evidence, not validation of this new C change.
-- DDNSTO identity/race work `60d7d13e31eedf2a1fa4c4a308bf2f72b749b340` plus fixture `10d3833abde74925734764f267f21cff34cbe71d`: DDNSTO/Process checks passed; XY-C1 #48259889154 passed Build/TRX/artifact. BusyBox start-stop-daemon partial-stop fix `cdafc7dd03a00c6e0804b2a31885e68ab10f0d83`: XY-C1 #48262200657 passed.
+Recent USB modeswitch work now includes bounded CLI/config message allocation and line reads, descriptor-width checks, Tcl argument serialization, checked libusb opens, VID/PID matching, device-list ownership cleanup, fail-closed descriptor scans, complete interface alternate-setting preflight, MBIM match rejection after partial scans, numeric full-token/range validation, overflow-free release-delay arithmetic, and failure cleanup for special-mode transfers.
 
-## Active task
+This session's logical source changes:
+- `bfdce7ee4838373667ce21ce9e5ad3abd60313a9`: fail closed on `LIBUSB_ERROR_NO_DEVICE` from kernel-driver query/detach; preserve NOT_FOUND/NOT_SUPPORTED handling.
+- `c2c258c1b4f55ad2285df02ed64182cd0368b3f7`: stop retrying terminal USB reset errors and close/clear the handle once reset processing ends.
+- `0e90f37902f02a91771df75df5f1c9e4ea0fd977` and `184c8f6fbeb21d4f933ead06a46637e810a3a36f`: replace fatal special-mode `exit(0)` paths with shared cleanup and nonzero failure.
+- `e9535210da54c0facabb7c5268bd5864a3384d4b`: check all 20 MobileAction control/interrupt transfers for device disconnect before proceeding to the next request. Other transfer errors retain their existing mode-specific policy.
+- `4b8a1a6e34171f0ed0e49eee8ee2c8e61167725a`: concurrent follow-on added strict integer parsing for all numeric CLI/config fields and safe delay decomposition; its first USB checker run failed on a malformed Python regex while the C sanitizer binary passed.
+- `59287ad1ddffe593239442a124f5ee99da02ab34`: corrected the checker regex; exact USB #48277021495 and HTTPD #48277021831 PASS.
+- `2d5343d37067e7c16bf9e2868b1110e0b9b5014d`: reject more than 50 stored config parameters instead of silently ignoring the remainder; add GNU89 policy boundary tests and a production source-order contract. Also corrected six double-escaped diagnostic newline sequences.
 
-### Strict numeric parsing and overflow-free release delays
+Earlier checker-only corrective commits `4e0f861907439a506a9d63d0550f08457f989d58` and `848ce17c9b2d394e2ca57fd236fa3b1b31877f58` bounded the Sony source contract to the correct function. `d287df7fe64eb06c4aa46f7ae33b05bb8be79c23` ensured driver/reset policy headers are workflow trigger inputs.
 
-- At parent `e9535210da54c0facabb7c5268bd5864a3384d4b`, CLI numeric parsing omitted end-pointer/ERANGE/range checks; numeric configuration parsing used legacy macros; `ResetUSB` and `CheckSuccess` narrowed to `char`; and more than one mode path multiplied signed `ReleaseDelay` by 1000 before `usleep()`.
-- This slice routes every numeric CLI option and numeric config key through a shared full-token parser with field ranges, widens both globals to `int`, and splits every release delay into whole seconds plus a sub-second remainder.
-- The GNU89 sanitizer-policy fixture now covers valid decimal/hex boundaries, -1 sentinels, empty input, suffixes, trailing whitespace, range violations, `strtol` overflow and delay decomposition at `INT_MAX`. The static source checker pins all CLI/config mappings and rejects the old multiplication.
-- Exact-head Actions for this commit must be checked by its full SHA. No local build or target hardware validation is claimed.
+## Exact-SHA validation
+
+For `2d5343d37067e7c16bf9e2868b1110e0b9b5014d`:
+- USB modeswitch #48277662496: PASS, including GNU89 sanitizer policy executable and Python source/CI contract.
+- HTTPD security #48277662565: PASS.
+- Process lifecycle inventory #48277662454: PASS.
+- NVRAM audit #48277662422: still in progress at “Audit raw userland ioctl paths and kernel NVRAM API callers”; do not label it PASS until complete.
+- XY-C1 firmware #48277662464: 47 pre-build checks passed; currently in “Build XY-C1”. TRX verification and artifact upload are pending. Do not claim L3 until Build, TRX and artifact upload all pass on this exact production-source SHA.
+
+For the numeric hardening parent `4b8a1a6e34171f0ed0e49eee8ee2c8e61167725a`, USB #48276780641 failed only in the Python checker (`re.PatternError` from a double-escaped word-boundary pattern); the C sanitizer step passed. The checker was fixed in descendant `59287ad1ddffe593239442a124f5ee99da02ab34`, where exact USB and HTTPD checks passed. Do not misreport the original failure as a C regression.
 
 ## Verification boundary
 
-- GitHub Actions is the available host regression environment. No local C compile, MIPS/uClibc runtime, modem hotplug test or physical-router L4 is claimed.
-- L1 source review, L2 host/Actions, L3 product firmware/TRX and L4 physical-router evidence are distinct.
-- L3 requires Build XY-C1, TRX verification and artifact upload to pass on the exact same production-source SHA.
+- GitHub Actions is the available host-test environment. No local C build, MIPS/uClibc runtime, modem hotplug test or physical-router L4 is claimed.
+- L1 source review, L2 host/Actions, L3 product firmware/TRX and L4 physical-device evidence are distinct.
+- A source commit is not firmware evidence. L3 requires the Build XY-C1, TRX verification and artifact upload steps to pass on the same production-source SHA.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and all push Actions attached to that exact SHA. Inspect the USB run first for compilation, GNU89 warnings, ASan/UBSan or source-contract failures; inspect AI handoff docs as well. Fix actual failures from their logs. Then inspect same-SHA XY-C1 Build, TRX verification and artifact upload; do not claim L3 unless every step passes. If workflows are pending, continue independent source-backed review. Next trace remaining non-numeric config parsing and all `ParseParam*` string paths for length/OOM safety, without revisiting completed numeric fields.
+Fetch live `main` and its exact-SHA Actions. First inspect the completion of XY-C1 #48277662464 (Build, TRX verification and artifact upload) and NVRAM #48277662422. Diagnose any failure from the actual job log; do not infer a conclusion from a pending run. Then continue the remaining non-numeric config-input review without revisiting completed numeric fields: trace the `ParseParamString` macro's four destinations and verify their capacities against `LINE_DIM` and the bounded `ReadParseParam` line reader. Also inspect whether repeated `-c`/`-t` config sources are intentionally supported, since the parser caches its first loaded file; consult CLI documentation before changing that behavior. Keep any proven fix small, tested and atomic.
 
 ## Mandatory handoff checkpoint
 

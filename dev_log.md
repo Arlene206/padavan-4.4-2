@@ -1,3 +1,13 @@
+## 2026-12-09 — Stop USB transfer loops on disconnect and reject truncated config inventories
+
+- Audited the MobileAction special-mode sequence: its two class-control transfers and 18 interrupt transfers previously discarded every intermediate return code, so a disconnect could leave the remaining sequence issuing requests against a dead handle. Added one shared disconnect classifier and a cleanup-aware guard around all 20 transfers; only `LIBUSB_ERROR_NO_DEVICE` aborts immediately, preserving the legacy best-effort handling of protocol errors such as PIPE and TIMEOUT. GNU89 C regression covers disconnect vs non-disconnect results; the source contract requires every transfer call to pass through the guard.
+- Followed the numeric-parser handoff into `ReadParseParam()`: its `while (token != NULL && numLines < MAXLINES)` loop silently stopped reading after 50 stored parameter lines and ignored any later settings. The reader now continues through blank/comment lines and explicitly aborts before indexing `ConfigBuffer` when a 51st valid parameter is encountered. Added capacity boundary cases for 0, 49, 50 and 51 entries and a source-order contract.
+- Corrected six diagnostic strings that accidentally emitted literal `\\n` instead of newline escapes, including the new MobileAction disconnect diagnostic and numeric-argument/configuration error messages.
+- Commits: `e9535210da54c0facabb7c5268bd5864a3384d4b` (MobileAction disconnect guard); concurrent numeric hardening `4b8a1a6e34171f0ed0e49eee8ee2c8e61167725a`; `59287ad1ddffe593239442a124f5ee99da02ab34` (correct numeric checker regex after its first Python run failed); `2d5343d37067e7c16bf9e2868b1110e0b9b5014d` (config parameter-capacity guard and diagnostic escapes).
+- Exact-head USB #48277662496 PASS (GNU89 sanitizer regression and Python source/CI contract); HTTPD #48277662565 PASS; Process inventory #48277662454 PASS. NVRAM #48277662422 remains in progress at raw ioctl/kernel NVRAM API audit. XY-C1 #48277662464 has 47 preparation steps passed and is currently at Build XY-C1; TRX and artifact steps have not yet run, so no L3 claim. No local compiler/MIPS toolchain or physical-router test is available.
+
+---
+
 ## 2026-12-09 — Validate USB modeswitch numeric inputs and release-delay arithmetic
 
 - Numeric CLI fields used `strtol(optarg, NULL, base)`, accepting suffixes and omitting `ERANGE`/field-range checks. Numeric config fields used the legacy `ParseParamHex/ParseParamInt` macros. `ResetUSB` and `CheckSuccess` were narrow `char` globals, and multiple paths evaluated `ReleaseDelay * 1000` as signed `int` before `usleep()`.
