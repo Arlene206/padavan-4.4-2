@@ -1,3 +1,11 @@
+## 2026-12-09 — Point DHCP route durability checks at the save implementation
+
+- Exact SHA `8e1b1dedb0c978247a89f8a54080ed5069730712`: the DHCP route ownership C regression compiled under GNU89 with `-Wall -Wextra -Werror` and completed the ASan/UBSan executable successfully. Its subsequent Python source-contract failed because the older checker extracted the compatibility wrapper `dhcp_route_ownership_save()` instead of the new implementation `dhcp_route_ownership_save_ex()`, so durability-order assertions were applied to the wrapper.
+- Corrected the source contract to inspect the full publication-aware save implementation. This is a checker-only correction; the production behavior and regression remain unchanged.
+- Parent main: `8e1b1dedb0c978247a89f8a54080ed5069730712`. Exact-SHA WAN route workflow pending.
+
+---
+
 ## 2026-12-09 — Keep DHCP routes consistent with a manifest published before directory-fsync failure
 
 - Found a rollback mismatch in `dhcp_route_ownership_add_ex()`: `dhcp_route_ownership_save()` can successfully rename the complete manifest, then report an error because the parent-directory fsync failed. The add path treated every save error as pre-publication and deleted the new kernel route, leaving its owner record visible in the manifest. A later route with the same tuple could then be removed by stale ownership cleanup.
