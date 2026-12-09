@@ -92,6 +92,12 @@ if ! awk '
         print "  [ \"$PL_PROC_ROOT/123/exe\" -ef \"$DNS_FORWARDER_UNRELATED_BIN\" ] || exit 53"
         print "  exit 0"
         print "fi"
+        print "if [ \"\${1:-}\" = \"pidof-postscan-race-test\" ]; then"
+        print "  if dns_forwarder_process_state; then exit 54; else state_status=\$?; fi"
+        print "  [ \"\$state_status\" -eq 2 ] || exit 55"
+        print "  [ -z \"\$dns_forwarder_snapshot\" ] || exit 56"
+        print "  exit 0"
+        print "fi"
         print "if [ \"${1:-}\" = \"glob-state-test\" ]; then"
         print "  set -f"
         print "  dns_forwarder_scan_executable_pids || exit 2"
@@ -122,6 +128,23 @@ STUB
 cat > "$tmp/bin/pidof" <<'STUB'
 #!/bin/sh
 [ "$1" = dns-forwarder ] || exit 2
+if [ "${FAKE_PIDOF_POSTSCAN_REUSE:-0}" = 1 ]; then
+  if [ ! -e "$FAKE_PIDOF_CALLS_FILE" ]; then
+    printf '%s\n' 1 > "$FAKE_PIDOF_CALLS_FILE"
+    printf '%s\n' 789
+    exit 0
+  fi
+  printf '%s\n' 2 > "$FAKE_PIDOF_CALLS_FILE"
+  printf '%s (replacement-worker) S' 789 > "$PL_PROC_ROOT/789/stat"
+  fake_index=0
+  while [ "$fake_index" -lt 18 ]; do
+    printf ' 0' >> "$PL_PROC_ROOT/789/stat"
+    fake_index=$((fake_index + 1))
+  done
+  printf ' 2000\n' >> "$PL_PROC_ROOT/789/stat"
+  ln -sfn "$DNS_FORWARDER_UNRELATED_BIN" "$PL_PROC_ROOT/789/exe"
+  exit 1
+fi
 if [ "${FAKE_PIDOF_OVERRIDE:-0}" = 1 ]; then
   [ -z "${FAKE_PIDOF_OUTPUT:-}" ] || printf '%s\n' "$FAKE_PIDOF_OUTPUT"
   exit "${FAKE_PIDOF_STATUS:-0}"
@@ -298,6 +321,28 @@ run_status 2 stop
 unset FAKE_PIDOF_OVERRIDE FAKE_PIDOF_STATUS FAKE_PIDOF_OUTPUT
 rm -f "$FAKE_RUNNING_FILE"
 rm -rf "$PL_PROC_ROOT/123"
+
+# A pidof candidate can be recycled after the procfs scan but before
+# the independent comm inventory completes. Never publish its stale identity.
+rm -rf "$PL_PROC_ROOT/789"
+write_fake_stat 789 dns-forwarder 1500
+ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/789/exe"
+rm -f "$FAKE_PIDOF_CALLS_FILE"
+FAKE_PIDOF_POSTSCAN_REUSE=1
+export FAKE_PIDOF_POSTSCAN_REUSE
+if "$tmp/dns-forwarder-glob-test.sh" pidof-postscan-race-test >/dev/null 2>&1; then
+  :
+else
+  pidof_postscan_status=$?
+  echo "FAIL: DNS Forwarder pidof snapshot post-scan generation revalidation (status=$pidof_postscan_status)" >&2
+  exit 1
+fi
+[ "$(cat "$FAKE_PIDOF_CALLS_FILE")" = 2 ]
+grep -F ' 2000' "$PL_PROC_ROOT/789/stat" >/dev/null
+unset FAKE_PIDOF_POSTSCAN_REUSE
+rm -f "$FAKE_PIDOF_CALLS_FILE"
+rm -rf "$PL_PROC_ROOT/789"
+echo "DNS Forwarder pidof snapshot post-scan generation revalidation: PASS"
 
 # Stop is idempotent and waits until the process is actually gone.
 run_status 0 stop

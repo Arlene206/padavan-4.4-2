@@ -1,3 +1,12 @@
+## 2026-12-09 — Revalidate DNS Forwarder pidof snapshot after full inventory
+
+- The initial `pidof` identities were merged into the published snapshot before the independent procfs and shared comm inventories finished. If a candidate exited or was recycled during those scans, the final comm inventory could correctly report ABSENT while the stale non-empty snapshot still made `dns_forwarder_process_state()` return RUNNING. An idempotent start could therefore report success while the daemon was absent.
+- Revalidate every merged PID/start_time token after both inventories. Drop only positively vanished/zombie or changed-executable candidates; a live generation/UID/read uncertainty clears the snapshot and returns UNKNOWN. Publish only the fully revalidated set.
+- Added a deterministic regression where the first pidof result captures PID 789, subsequent comm checks replace it with another generation and executable, and the function must return UNKNOWN with no published PID tokens. Updated the source-contract checker.
+- Parent main: 7075e954a6ec85450d71cc85ad83b5ea8b08aa8d. Exact-head DNS Forwarder and XY-C1 validation will be checked after publication.
+
+---
+
 ## 2026-12-09 — Align WAN DHCP callback contract with atomic DHCPv6 state publication
 
 - Exact-head WAN DHCP callback regression #48235559399 passed all host binaries, including the new DHCPv6 callback generation regression, but its final static integration assertion still expected the old in-place state file to be both lock inode and data record. The production refactor now separates stable `.lock` acquisition, read-only state loading, and staged atomic rename.

@@ -448,6 +448,37 @@ dns_forwarder_process_state() {
     dns_forwarder_inventory_status=$?
     [ "$dns_forwarder_inventory_status" -eq 1 ] || return 2
   fi
+
+  # The initial pidof snapshot predates the complete procfs and comm scans.
+  # Revalidate every captured generation after both scans; a PID may have
+  # exited or been recycled in that interval. Never publish a verified prefix
+  # if any still-live candidate has an unknown identity.
+  dns_forwarder_candidate_snapshot=$dns_forwarder_snapshot
+  dns_forwarder_snapshot=
+  dns_forwarder_verified_snapshot=
+  while IFS=' ' read -r dns_forwarder_candidate_pid dns_forwarder_candidate_start; do
+    [ -n "$dns_forwarder_candidate_pid" ] || continue
+    case "$dns_forwarder_candidate_pid" in ''|0*|*[!0123456789]*) return 2 ;; esac
+    case "$dns_forwarder_candidate_start" in ''|*[!0123456789]*) return 2 ;; esac
+    if dns_forwarder_read_identity \
+        "$dns_forwarder_candidate_pid" "$dns_forwarder_candidate_start"; then
+      if [ -n "$dns_forwarder_verified_snapshot" ]; then
+        dns_forwarder_verified_snapshot="$dns_forwarder_verified_snapshot
+$dns_forwarder_candidate_pid $dns_forwarder_candidate_start"
+      else
+        dns_forwarder_verified_snapshot="$dns_forwarder_candidate_pid $dns_forwarder_candidate_start"
+      fi
+    else
+      dns_forwarder_candidate_status=$?
+      case "$dns_forwarder_candidate_status" in
+        1|3) continue ;; # Vanished, zombie or now a different executable.
+        *) dns_forwarder_snapshot=; return 2 ;;
+      esac
+    fi
+  done <<EOF
+$dns_forwarder_candidate_snapshot
+EOF
+  dns_forwarder_snapshot=$dns_forwarder_verified_snapshot
   [ -n "$dns_forwarder_snapshot" ] && return 0
   return 1
 }
