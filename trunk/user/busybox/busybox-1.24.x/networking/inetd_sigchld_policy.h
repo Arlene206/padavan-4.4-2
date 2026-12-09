@@ -9,27 +9,61 @@
 
 #define INETD_MAX_WAITPID_EINTR_RETRIES 8
 
-/* Bound the wait so a SIGCHLD between flag-check and select cannot be lost. */
-#define INETD_SIGCHLD_SELECT_TIMEOUT_SECONDS 1
+/* Poll bounds the flag-check/select gap for all deferred signals. */
+#define INETD_SIGNAL_SELECT_TIMEOUT_SECONDS 1
 
-typedef volatile sig_atomic_t inetd_sigchld_flag;
+#define INETD_SIGNAL_CHILD       0x01U
+#define INETD_SIGNAL_RELOAD      0x02U
+#define INETD_SIGNAL_RETRY       0x04U
+#define INETD_SIGNAL_TERMINATE   0x08U
+
+typedef struct {
+    volatile sig_atomic_t child;
+    volatile sig_atomic_t reload;
+    volatile sig_atomic_t retry;
+    volatile sig_atomic_t terminate;
+} inetd_pending_signals;
+
 typedef pid_t (*inetd_waitpid_fn)(pid_t child, int *status, int options);
 typedef void (*inetd_child_reaped_fn)(pid_t child, int status, void *opaque);
 
 static inline void
-inetd_sigchld_record(inetd_sigchld_flag *pending)
+inetd_signal_record(inetd_pending_signals *pending, int signo)
 {
-    *pending = 1;
+    if (pending == NULL)
+        return;
+
+    switch (signo) {
+    case SIGCHLD: pending->child = 1; break;
+    case SIGHUP: pending->reload = 1; break;
+    case SIGALRM: pending->retry = 1; break;
+    case SIGTERM:
+    case SIGINT: pending->terminate = 1; break;
+    default: break;
+    }
 }
 
-/* Caller blocks SIGCHLD around take-and-clear to avoid losing a new event. */
-static inline int
-inetd_sigchld_take(inetd_sigchld_flag *pending)
+static inline unsigned int
+inetd_signal_take(inetd_pending_signals *pending)
 {
-    sig_atomic_t was_pending = *pending;
+    unsigned int events = 0;
 
-    *pending = 0;
-    return was_pending != 0;
+    if (pending == NULL)
+        return 0;
+    if (pending->child)
+        events |= INETD_SIGNAL_CHILD;
+    if (pending->reload)
+        events |= INETD_SIGNAL_RELOAD;
+    if (pending->retry)
+        events |= INETD_SIGNAL_RETRY;
+    if (pending->terminate)
+        events |= INETD_SIGNAL_TERMINATE;
+
+    pending->child = 0;
+    pending->reload = 0;
+    pending->retry = 0;
+    pending->terminate = 0;
+    return events;
 }
 
 /*

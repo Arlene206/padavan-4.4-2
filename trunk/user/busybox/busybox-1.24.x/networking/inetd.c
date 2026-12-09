@@ -308,7 +308,7 @@ struct globals {
 	rlim_t rlim_ofile_cur;
 	struct rlimit rlim_ofile;
 	servtab_t *serv_list;
-	inetd_sigchld_flag got_sigchld;
+	inetd_pending_signals pending_signals;
 	int global_queuelen;
 	int maxsock;         /* max fd# in allsock, -1: unknown */
 	/* whenever maxsock grows, prev_maxsock is set to new maxsock,
@@ -408,13 +408,17 @@ static void rearm_alarm(void)
 	}
 }
 
-static void block_CHLD_HUP_ALRM(sigset_t *m)
+static void block_managed_signals(sigset_t *oldmask)
 {
-	sigemptyset(m);
-	sigaddset(m, SIGCHLD);
-	sigaddset(m, SIGHUP);
-	sigaddset(m, SIGALRM);
-	sigprocmask(SIG_BLOCK, m, m); /* old sigmask is stored in m */
+	sigset_t managed;
+
+	sigemptyset(&managed);
+	sigaddset(&managed, SIGCHLD);
+	sigaddset(&managed, SIGHUP);
+	sigaddset(&managed, SIGALRM);
+	sigaddset(&managed, SIGTERM);
+	sigaddset(&managed, SIGINT);
+	sigprocmask(SIG_BLOCK, &managed, oldmask);
 }
 
 static void restore_sigmask(sigset_t *m)
@@ -873,7 +877,7 @@ static servtab_t *insert_in_servlist(servtab_t *cp)
 #if ENABLE_FEATURE_INETD_RPC
 	sep->se_rpcprog = -1;
 #endif
-	block_CHLD_HUP_ALRM(&omask);
+	block_managed_signals(&omask);
 	sep->se_next = serv_list;
 	serv_list = sep;
 	restore_sigmask(&omask);
@@ -923,7 +927,7 @@ static void reread_config_file(int sig UNUSED_PARAM)
 		{
 			int i;
 
-			block_CHLD_HUP_ALRM(&omask);
+			block_managed_signals(&omask);
 #if ENABLE_FEATURE_INETD_RPC
 			if (is_rpc_service(sep))
 				unregister_rpc(sep);
@@ -1040,7 +1044,7 @@ static void reread_config_file(int sig UNUSED_PARAM)
 
 	/* Purge anything not looked at above - these are stale entries,
 	 * new config file doesnt have them. */
-	block_CHLD_HUP_ALRM(&omask);
+	block_managed_signals(&omask);
 	sepp = &serv_list;
 	while ((sep = *sepp) != NULL) {
 		if (sep->se_checked) {
@@ -1090,16 +1094,16 @@ static void reap_children(void)
 		int save_errno = errno;
 
 		/* Retry on the next bounded event-loop turn, even without a new SIGCHLD. */
-		inetd_sigchld_record(&G.got_sigchld);
+		inetd_signal_record(&G.pending_signals, SIGCHLD);
 		errno = save_errno;
 		bb_perror_msg("waitpid");
 	}
 }
 
-/* Signal context: defer all child processing, logging and fd-set changes. */
-static void reap_child(int sig UNUSED_PARAM)
+/* Signal context: only record work for the normal event loop. */
+static void record_managed_signal(int sig)
 {
-	inetd_sigchld_record(&G.got_sigchld);
+	inetd_signal_record(&G.pending_signals, sig);
 }
 
 static void retry_network_setup(int sig UNUSED_PARAM)
@@ -1205,20 +1209,14 @@ int inetd_main(int argc UNUSED_PARAM, char **argv)
 	sigaddset(&sa.sa_mask, SIGALRM);
 	sigaddset(&sa.sa_mask, SIGCHLD);
 	sigaddset(&sa.sa_mask, SIGHUP);
-//FIXME: explain why no SA_RESTART
-//FIXME: retry_network_setup is unsafe to run in signal handler (many reasons)!
-	sa.sa_handler = retry_network_setup;
+	sigaddset(&sa.sa_mask, SIGTERM);
+	sigaddset(&sa.sa_mask, SIGINT);
+	//FIXME: explain why no SA_RESTART
+	sa.sa_handler = record_managed_signal;
 	sigaction_set(SIGALRM, &sa);
-//FIXME: reread_config_file is unsafe to run in signal handler(many reasons)!
-	sa.sa_handler = reread_config_file;
 	sigaction_set(SIGHUP, &sa);
-//FIXME: reap_child is unsafe to run in signal handler (uses stdio)!
-	sa.sa_handler = reap_child;
 	sigaction_set(SIGCHLD, &sa);
-//FIXME: clean_up_and_exit is unsafe to run in signal handler (uses stdio)!
-	sa.sa_handler = clean_up_and_exit;
 	sigaction_set(SIGTERM, &sa);
-	sa.sa_handler = clean_up_and_exit;
 	sigaction_set(SIGINT, &sa);
 	sa.sa_handler = SIG_IGN;
 	sigaction(SIGPIPE, &sa, &saved_pipe_handler);
@@ -1228,23 +1226,22 @@ int inetd_main(int argc UNUSED_PARAM, char **argv)
 	for (;;) {
 		int ready_fd_cnt;
 		int ctrl, accepted_fd, new_udp_fd;
+		unsigned int pending_events;
 		fd_set readable;
 		struct timeval select_timeout;
 
-		/*
-		 * Keep SIGCHLD handling out of signal context: reap children and
-		 * update the service table only after taking the flag with SIGCHLD
-		 * blocked, so a concurrently delivered child event cannot be lost.
-		 */
-		if (G.got_sigchld) {
-			block_CHLD_HUP_ALRM(&omask);
-			if (inetd_sigchld_take(&G.got_sigchld)) {
-				restore_sigmask(&omask);
-				reap_children();
-			} else {
-				restore_sigmask(&omask);
-			}
-		}
+		block_managed_signals(&omask);
+		pending_events = inetd_signal_take(&G.pending_signals);
+		restore_sigmask(&omask);
+
+		if (pending_events & INETD_SIGNAL_TERMINATE)
+			clean_up_and_exit(0);
+		if (pending_events & INETD_SIGNAL_RELOAD)
+			reread_config_file(SIGHUP);
+		if (pending_events & INETD_SIGNAL_RETRY)
+			retry_network_setup(SIGALRM);
+		if (pending_events & INETD_SIGNAL_CHILD)
+			reap_children();
 
 		if (maxsock < 0)
 			recalculate_maxsock();
@@ -1254,12 +1251,12 @@ int inetd_main(int argc UNUSED_PARAM, char **argv)
 		 * until signal wakes us up (maxsock == 0, but readable
 		 * never contains fds 0 and 1...) */
 		/*
-		 * SIGCHLD can arrive after the pending-flag check above but before
-		 * select(). In that window its handler has already returned, so an
-		 * unbounded select would sleep without observing the deferred flag.
-		 * Periodically recheck the flag to close that lost-wakeup window.
+		 * A managed signal can arrive after the pending-event check above but
+		 * before select(). In that window its handler has returned, so an
+		 * unbounded select could sleep without observing the deferred event.
+		 * Periodically recheck all flags to close that lost-wakeup window.
 		 */
-		select_timeout.tv_sec = INETD_SIGCHLD_SELECT_TIMEOUT_SECONDS;
+		select_timeout.tv_sec = INETD_SIGNAL_SELECT_TIMEOUT_SECONDS;
 		select_timeout.tv_usec = 0;
 		ready_fd_cnt = select(maxsock + 1, &readable, NULL, NULL, &select_timeout);
 		if (ready_fd_cnt < 0) {
@@ -1323,7 +1320,7 @@ int inetd_main(int argc UNUSED_PARAM, char **argv)
 				}
 			}
 
-			block_CHLD_HUP_ALRM(&omask);
+			block_managed_signals(&omask);
 			pid = 0;
 #ifdef INETD_BUILTINS_ENABLED
 			/* do we need to fork? */

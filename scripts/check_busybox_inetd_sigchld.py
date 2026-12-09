@@ -80,31 +80,54 @@ TEST = (BUSYBOX / "networking/tests/inetd_sigchld_policy.c").read_text()
 KBUILD = (BUSYBOX / "networking/Kbuild.src").read_text()
 
 handler = extract_function_body(
-    SOURCE, "static void reap_child(int sig UNUSED_PARAM)"
+    SOURCE, "static void record_managed_signal(int sig)"
 )
 event_loop = SOURCE.split("for (;;) {\n\t\tint ready_fd_cnt;", 1)[1]
+mask_helper = extract_function_body(SOURCE, "static void block_managed_signals(")
 
 assert '#include "inetd_sigchld_policy.h"' in SOURCE
-assert "inetd_sigchld_flag got_sigchld;" in SOURCE
-assert "inetd_sigchld_record(&G.got_sigchld);" in handler
-assert "waitpid" not in handler
-assert "bb_error_msg" not in handler
-assert "inetd_sigchld_take(&G.got_sigchld)" in event_loop
+assert "inetd_pending_signals pending_signals;" in SOURCE
+assert "inetd_signal_record(&G.pending_signals, sig);" in handler
+for forbidden in (
+    "waitpid", "reap_children(", "reread_config_file(",
+    "retry_network_setup(", "clean_up_and_exit(", "bb_error_msg",
+    "close(", "unlink(",
+):
+    assert forbidden not in handler
+assert "inetd_signal_take(&G.pending_signals)" in event_loop
+assert "block_managed_signals(&omask);" in event_loop
+for event in ("TERMINATE", "RELOAD", "RETRY", "CHILD"):
+    assert f"pending_events & INETD_SIGNAL_{event}" in event_loop
+assert "clean_up_and_exit(0);" in event_loop
+assert "reread_config_file(SIGHUP);" in event_loop
+assert "retry_network_setup(SIGALRM);" in event_loop
 assert "reap_children();" in event_loop
-assert "select_timeout.tv_sec = INETD_SIGCHLD_SELECT_TIMEOUT_SECONDS;" in event_loop
+assert "select_timeout.tv_sec = INETD_SIGNAL_SELECT_TIMEOUT_SECONDS;" in event_loop
 assert "select_timeout.tv_usec = 0;" in event_loop
 assert "select(maxsock + 1, &readable, NULL, NULL, &select_timeout)" in event_loop
 assert "inetd_reap_children(waitpid, reap_child_status, NULL)" in SOURCE
-assert "inetd_sigchld_record(&G.got_sigchld);" in extract_function_body(
+assert "inetd_signal_record(&G.pending_signals, SIGCHLD);" in extract_function_body(
     SOURCE, "static void reap_children(void)"
 )
-assert "typedef volatile sig_atomic_t inetd_sigchld_flag;" in HEADER
+for signo in ("SIGCHLD", "SIGHUP", "SIGALRM", "SIGTERM", "SIGINT"):
+    assert f"sigaddset(&managed, {signo});" in mask_helper
+    assert f"sigaddset(&sa.sa_mask, {signo});" in SOURCE
+    assert f"sigaction_set({signo}, &sa);" in SOURCE
+assert SOURCE.count("sa.sa_handler = record_managed_signal;") == 1
+for unsafe_handler in ("sa.sa_handler = reread_config_file",
+                       "sa.sa_handler = retry_network_setup",
+                       "sa.sa_handler = reap_child",
+                       "sa.sa_handler = clean_up_and_exit"):
+    assert unsafe_handler not in SOURCE
+assert "INETD_SIGNAL_TERMINATE" in HEADER
+assert "pending->terminate = 1;" in HEADER
 assert "#define INETD_MAX_WAITPID_EINTR_RETRIES 8" in HEADER
 assert "if (interruptions >= INETD_MAX_WAITPID_EINTR_RETRIES)" in HEADER
 assert "if (child == 0 || (child < 0 && errno == ECHILD))" in HEADER
 assert "lib-$(CONFIG_INETD)" in KBUILD
 for marker in (
-    "test_sigchld_flag_coalesces_and_clears",
+    "test_managed_signal_events_coalesce_and_clear",
+    "test_unknown_and_null_managed_signal_inputs_are_ignored",
     "test_select_timeout_bounds_deferred_signal_wakeup",
     "test_child_reaper_retries_eintr_and_drains_children",
     "test_no_ready_child_does_not_dispatch_stale_status",
@@ -115,4 +138,4 @@ for marker in (
 ):
     assert marker in TEST
 
-print("BusyBox inetd SIGCHLD deferral and child reaping integration: PASS")
+print("BusyBox inetd deferred managed signals and child reaping integration: PASS")

@@ -67,16 +67,33 @@ observe_reaped_child(pid_t child, int status, void *opaque)
 }
 
 static void
-test_sigchld_flag_coalesces_and_clears(void)
+test_managed_signal_events_coalesce_and_clear(void)
 {
-    inetd_sigchld_flag pending = 0;
+    inetd_pending_signals pending = { 0, 0, 0, 0 };
+    unsigned int events;
 
-    assert(!inetd_sigchld_take(&pending));
-    inetd_sigchld_record(&pending);
-    inetd_sigchld_record(&pending);
-    inetd_sigchld_record(&pending);
-    assert(inetd_sigchld_take(&pending));
-    assert(!inetd_sigchld_take(&pending));
+    inetd_signal_record(&pending, SIGCHLD);
+    inetd_signal_record(&pending, SIGCHLD);
+    inetd_signal_record(&pending, SIGHUP);
+    inetd_signal_record(&pending, SIGALRM);
+    inetd_signal_record(&pending, SIGTERM);
+    inetd_signal_record(&pending, SIGINT);
+
+    events = inetd_signal_take(&pending);
+    assert(events == (INETD_SIGNAL_CHILD | INETD_SIGNAL_RELOAD |
+                      INETD_SIGNAL_RETRY | INETD_SIGNAL_TERMINATE));
+    assert(inetd_signal_take(&pending) == 0U);
+}
+
+static void
+test_unknown_and_null_managed_signal_inputs_are_ignored(void)
+{
+    inetd_pending_signals pending = { 0, 0, 0, 0 };
+
+    inetd_signal_record(NULL, SIGCHLD);
+    inetd_signal_record(&pending, SIGUSR1);
+    assert(inetd_signal_take(&pending) == 0U);
+    assert(inetd_signal_take(NULL) == 0U);
 }
 
 static void
@@ -179,14 +196,15 @@ test_invalid_callbacks_are_rejected(void)
 static void
 test_select_timeout_bounds_deferred_signal_wakeup(void)
 {
-    assert(INETD_SIGCHLD_SELECT_TIMEOUT_SECONDS == 1);
+    assert(INETD_SIGNAL_SELECT_TIMEOUT_SECONDS == 1);
 }
 
 
 int
 main(void)
 {
-    test_sigchld_flag_coalesces_and_clears();
+    test_managed_signal_events_coalesce_and_clear();
+    test_unknown_and_null_managed_signal_inputs_are_ignored();
     test_select_timeout_bounds_deferred_signal_wakeup();
     test_child_reaper_retries_eintr_and_drains_children();
     test_no_ready_child_does_not_dispatch_stale_status();
@@ -194,6 +212,6 @@ main(void)
     test_unexpected_wait_error_is_propagated();
     test_child_reaper_bounds_repeated_eintr();
     test_invalid_callbacks_are_rejected();
-    puts("BusyBox inetd deferred SIGCHLD child reaper policy: PASS");
+    puts("BusyBox inetd deferred managed-signal and child-reaper policy: PASS");
     return 0;
 }
