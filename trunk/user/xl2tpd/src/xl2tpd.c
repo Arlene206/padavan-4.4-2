@@ -49,6 +49,7 @@
 #include <limits.h>
 #include "l2tp.h"
 #include "xl2tpd_pidfile_policy.h"
+#include "xl2tpd_waitpid_retry_policy.h"
 
 struct tunnel_list tunnels;
 int rand_source;
@@ -214,13 +215,17 @@ void child_handler (int signal)
     /* Keep looping until all are cleared */
     for(;;)
     {
-        pid = waitpid (-1, &status, WNOHANG);
-        if (pid < 1)
+        pid = xl2tpd_waitpid_with_retry(-1, &status, WNOHANG, waitpid);
+        if (pid == 0)
         {
-            /*
-             * Oh well, nobody there.  Maybe we reaped it
-             * somewhere else already
-             */
+            /* Children exist, but none have exited yet. */
+            return;
+        }
+        if (pid < 0)
+        {
+            if (errno != ECHILD)
+                l2tp_log(LOG_WARNING, "%s: waitpid(-1) failed: %s\\n",
+                         __FUNCTION__, strerror(errno));
             return;
         }
         /* find the call that "owned" the pppd which just died */
