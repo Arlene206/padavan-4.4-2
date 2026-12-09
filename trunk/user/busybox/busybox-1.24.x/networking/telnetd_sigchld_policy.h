@@ -6,6 +6,8 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 
+#define TELNETD_MAX_WAITPID_EINTR_RETRIES 8
+
 typedef volatile sig_atomic_t telnetd_sigchld_flag;
 typedef pid_t (*telnetd_waitpid_fn)(pid_t child, int *status, int options);
 typedef void (*telnetd_child_reaped_fn)(pid_t child, int status, void *opaque);
@@ -43,11 +45,17 @@ telnetd_reap_ready_children(telnetd_waitpid_fn waitpid_fn,
 
     for (;;) {
         int status = 0;
+        unsigned int interruptions = 0;
         pid_t waited;
 
-        do {
+        for (;;) {
             waited = waitpid_fn(-1, &status, WNOHANG);
-        } while (waited < 0 && errno == EINTR);
+            if (waited >= 0 || errno != EINTR)
+                break;
+            if (interruptions >= TELNETD_MAX_WAITPID_EINTR_RETRIES)
+                return -1;
+            ++interruptions;
+        }
 
         if (waited > 0) {
             child_reaped_fn(waited, status, opaque);

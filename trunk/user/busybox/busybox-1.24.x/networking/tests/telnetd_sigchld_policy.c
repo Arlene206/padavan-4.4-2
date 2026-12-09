@@ -131,6 +131,25 @@ test_unexpected_error_is_propagated(void)
 }
 
 static void
+test_reaper_bounds_repeated_eintr_for_next_event_loop_turn(void)
+{
+    const struct wait_result results[] = {
+        { -1, EINTR, 0 }, { -1, EINTR, 0 },
+        { -1, EINTR, 0 }, { -1, EINTR, 0 },
+        { -1, EINTR, 0 }, { -1, EINTR, 0 },
+        { -1, EINTR, 0 }, { -1, EINTR, 0 }
+    };
+
+    set_wait_script(results, sizeof(results) / sizeof(results[0]));
+    errno = 0;
+    assert(telnetd_reap_ready_children(scripted_waitpid, record_reaped, NULL) == -1);
+    assert(errno == EINTR);
+    assert(scripted_index == 8);
+    assert(callback_count == 0);
+}
+
+
+static void
 test_invalid_callbacks_are_rejected(void)
 {
     errno = 0;
@@ -149,6 +168,7 @@ main(void)
     test_no_ready_child_does_not_call_callback();
     test_echild_means_reap_queue_is_empty();
     test_unexpected_error_is_propagated();
+    test_reaper_bounds_repeated_eintr_for_next_event_loop_turn();
     test_invalid_callbacks_are_rejected();
     puts("BusyBox telnetd deferred SIGCHLD child-reaper policy: PASS");
     return 0;

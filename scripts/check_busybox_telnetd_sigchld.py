@@ -46,6 +46,7 @@ for marker in (
     "test_no_ready_child_does_not_call_callback",
     "test_echild_means_reap_queue_is_empty",
     "test_unexpected_error_is_propagated",
+    "test_reaper_bounds_repeated_eintr_for_next_event_loop_turn",
     "test_invalid_callbacks_are_rejected",
 ):
     assert marker in TEST, marker
