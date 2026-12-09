@@ -1,3 +1,11 @@
+## 2026-12-08 — Preserve pthread_sigmask failures during Firefly startup
+
+- Parent main: `7aa46dc70be30a857cd38299e5f3293211572ef0`. `_os_start_signal_handler()` compared `pthread_sigmask(SIG_BLOCK, ...)` with -1. POSIX pthread APIs return the error number directly and need not set errno, so positive EINVAL/EPERM values were incorrectly accepted as successful signal setup.
+- Added `firefly_signal_mask_block_with()` and injected GNU89 regression cases for success/errno preservation, EINVAL, EPERM, unexpected negative status, and invalid arguments. Workflow #48207647779 on `3bebc347`: all C regression binaries PASS, source checker FAIL due matching the forward declaration instead of the definition. Checker correction #1 `298a1b61` still failed because its body parser advanced past the included opening brace. Checker correction #2 `e3b4e85d` slices from the final definition occurrence before invoking the shared body parser; exact-SHA workflow #48207989992 was IN_PROGRESS at the handoff snapshot and must be checked before closing this task.
+- `7aa46dc7` PoPToP control-signal/PID-file and NVRAM boundary actions PASS. XY-C1 #48207194557 and newer #48207647601 had passed host guards and were still in `Build XY-C1`; TRX/artifact not yet confirmed. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Reject incomplete or failed PoPToP signal-pipe reads
 
 - Parent main: `8d54007dda2fa3afa0fd1af67d01baedc0c48100`. `sigpipe_read()` treated read(2) failure as signal number 0 and did not validate the returned byte count; EOF or a short record could leave the automatic signal variable uninitialized while callers continued their event loops.

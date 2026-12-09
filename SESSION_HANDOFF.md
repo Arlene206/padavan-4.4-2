@@ -1,10 +1,11 @@
 # 2026-12-08 接力状态（当前更新）
 
-- main 父提交：`8d54007dda2fa3afa0fd1af67d01baedc0c48100`。PoPToP `sigpipe_assign()` 现将 `sigaction()` 失败返回并在 manager/control child 启动前 fail-closed。新一轮发现 `sigpipe_read()` 将 read(2) 错误伪装成 0，且对 EOF/短记录继续使用未完整初始化的 signum；当前切片新增完整记录验证、EINTR 重试、EPIPE/EIO 规范化和 manager/control child 故障清理，daemon main 保留 manager 非零错误状态。
-- `8d54007d` exact SHA：PoPToP control/signal regression #48206524125 PASS；PID-file stability（含 sigpipe policy tests）#48206524044 PASS；Process inventory #48206524091 PASS；AI handoff #48206524380 PASS；HTTPD #48206524232 PASS；802.1x #48206524076 PASS；MiniUPnP #48206524175/#48206524050/#48206524164 PASS。XY-C1 #48206524178 与 NVRAM boundary #48206524072 在最近一次检查仍 IN_PROGRESS；79f4228e 的 XY-C1 #48204632077 已完成 Build/TRX/artifact SUCCESS。
-- DHCPv6 IA retryable control-socket 修复及诊断 errno 顺序已在 `79f4228e` exact-head PASS；DHCPv6 receive/listen 源码审计没有发现进一步明确缺陷。LPRng EPERM PID probe 修复 `2027da38` 的回归和 XY-C1 全部 PASS。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，不得修改。所有改动仅写 main，用完整 tree/commit 和 expected-SHA 非强制更新。
-- 下一项：检查当前 sigpipe read 任务 exact-SHA 回归和 daemon/PID-file checks；复查 XY-C1/NVRAM。之后继续 P1 service lifecycle/network state 的 caller-backed rollback 缺陷，不重做已关闭审计。固件 L3 和实体设备 L4 区分记录。
+- 当前 main 父提交：`e3b4e85de783f1757a35c7a6892dea3e5d8bc160`。本轮检查确认冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍须保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，禁止写入；所有提交只更新 main，使用完整 tree/commit 与 expected-SHA 非强制更新。
+- PoPToP 最近一轮修复现已关闭：`7aa46dc70be30a857cd38299e5f3293211572ef0` 修复信号管道读取失败/EOF/短记录伪装成信号 0 的问题；该 SHA 的 control signal #48207194555、PID-file startup #48207194655、Process inventory #48207194599、NVRAM boundary #48207194610、AI handoff #48207194590、802.1x #48207194598、MiniUPnP 与 HTTPD 回归均 PASS。
+- 新发现并修复 Firefly 启动信号屏蔽缺陷：`pthread_sigmask()` 直接返回错误号而非以 -1 设置 errno，旧代码只判断 -1，会把 EINVAL/EPERM 等错误当作成功。提交 `3bebc347797c63dc0d569447dcff7ad121ccf73b` 增加可注入策略封装和 GNU89/ASan/UBSan 回归；测试二进制均 PASS，但该 SHA 的 Firefly 源码 checker 因误匹配函数原型而 FAIL。checker-only 修复 `298a1b6143c46c721070cd4ee41b0a03a52c367a` 仍因 body helper 的 brace 锚点问题 FAIL；第三次修正 `e3b4e85de783f1757a35c7a6892dea3e5d8bc160` 通过从最后一个函数定义切片后再解析 body 解决。其 exact-SHA Firefly workflow #48207989992 上次检查仍 IN_PROGRESS（checkout 阶段），须确认 checker 和全套测试最终 PASS。
+- XY-C1 固件验证：`7aa46dc7` 对应 #48207194557、`3bebc347` 对应 #48207647601 均在上次检查时已通过全部 host-side guard/regression，正在执行 `Build XY-C1`，TRX 与 artifact 步骤尚未完成。不得将其记作 L3 PASS；物理路由器 L4 仍 NOT VERIFIED。#48207194610 NVRAM boundary 已 PASS。
+- `3bebc347` 的 Process inventory、NVRAM boundary、AI handoff、workflow size guard 均 PASS；HTTPD 在该 SHA 被新运行取消后，`298a1b61` 的 HTTPD #48207781444 PASS；`e3b4e85d` 的 HTTPD #48207996933 尚在 IN_PROGRESS。
+- 下一项：首先核实 `e3b4e85d` Firefly workflow #48207989992 的最终结果；若 PASS，继续 P1 service lifecycle/network-state 中尚未关闭且有明确 caller 的失败回滚/错误传播问题，同时继续跟踪 #48207647601 的同 SHA Build/TRX/artifact。不要重做已通过审计，也不要把 host 测试等同固件或实体设备验证。
 
 ---
 
