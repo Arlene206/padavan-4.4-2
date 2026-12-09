@@ -809,7 +809,12 @@ adg_process_cmdline_matches() {
     return 2
   fi
 
-  [ "$adg_cmdline_dump" = "$adg_expected_cmdline_dump" ]
+  if [ "$adg_cmdline_dump" = "$adg_expected_cmdline_dump" ]; then
+    return 0
+  fi
+  # A readable, complete argv snapshot that differs from the service tuple is
+  # a definite non-match, distinct from a vanished PID or unreadable procfs.
+  return 3
 }
 
 # Read state, flags and start_time from one validated /proc/PID/stat record.
@@ -926,8 +931,8 @@ adg_confirm_no_userspace_identity() {
   return 2
 }
 
-# pidof only enumerates candidates. Bind each one to the installed binary,
-# the service's exact argument tuple and the kernel PID start_time.
+# Identity results: 0=match, 1=absent, 2=unknown or changed PID generation,
+# 3=definite executable/argv non-match. pidof only enumerates candidates.
 adg_read_process_start_time() {
   adg_stat_summary=$(adg_read_process_snapshot "$1") || return $?
   set -- $adg_stat_summary
@@ -961,7 +966,9 @@ adg_process_identity() {
     ''|*[!0-9]*) return 2 ;;
   esac
   if [ -n "${2:-}" ] && [ "$adg_identity_start" != "$2" ]; then
-    return 1
+    # The PID still exists but belongs to a different generation than the
+    # candidate captured by the inventory pass.
+    return 2
   fi
 
   [ -L "$adg_identity_dir/exe" ] || return 2
@@ -973,7 +980,7 @@ adg_process_identity() {
   }
   case "$adg_identity_exe" in
     "'$adg_identity_dir/exe' -> '$ADG_EXECUTABLE'"|"'$adg_identity_dir/exe' -> '$ADG_EXECUTABLE (deleted)'") ;;
-    *) return 1 ;;
+    *) return 3 ;;
   esac
 
   if adg_process_cmdline_matches "$adg_identity_pid"; then
@@ -989,7 +996,7 @@ adg_process_identity() {
     [ -d "$adg_identity_dir" ] && return 2
     return 1
   }
-  [ "$adg_identity_recheck_exe" = "$adg_identity_exe" ] || return 1
+  [ "$adg_identity_recheck_exe" = "$adg_identity_exe" ] || return 3
 
   # Confirm argv still names this exact service after the final executable
   # observation. PID/start_time alone cannot detect same-inode execve argv swaps.
@@ -1001,7 +1008,7 @@ adg_process_identity() {
   fi
 
   adg_identity_recheck_start=$(adg_read_process_start_time "$adg_identity_pid") || return $?
-  [ "$adg_identity_recheck_start" = "$adg_identity_start" ] || return 1
+  [ "$adg_identity_recheck_start" = "$adg_identity_start" ] || return 2
   printf '%s\n' "$adg_identity_recheck_start"
 }
 
@@ -1120,8 +1127,8 @@ adg_process_scan_once() {
           adg_process_ids="$adg_scan_pid:$adg_candidate_start"
         fi
         ;;
-      1) ;; # exited, PID reused, or not the configured daemon
-      *) return 2 ;; # unreadable/invalid identity metadata is UNKNOWN
+      1|3) ;; # absent or a definite executable/argv non-match
+      *) return 2 ;; # generation change or unreadable metadata is UNKNOWN
     esac
   done <<EOF_ADGUARD_PIDS
 $adg_scan_entries
@@ -1168,8 +1175,26 @@ EOF_ADGUARD_PIDS
     if adg_scan_verified_start=$(adg_process_identity "$adg_scan_check_pid" "$adg_scan_check_start"); then
       :
     else
-      [ -d "$adg_scan_check_dir" ] && return 2
-      continue
+      adg_scan_identity_status=$?
+      case "$adg_scan_identity_status" in
+        1)
+          # The original process disappeared. If the PID reappeared before
+          # this check, its new owner/generation makes the scan UNKNOWN.
+          [ -d "$adg_scan_check_dir" ] && return 2
+          continue
+          ;;
+        2)
+          # A still-live PID with a changed start_time is a new generation.
+          [ -d "$adg_scan_check_dir" ] && return 2
+          continue
+          ;;
+        3)
+          # The same PID generation is now definitely a different executable
+          # or argv tuple; drop it without discarding other verified daemons.
+          continue
+          ;;
+        *) return 2 ;;
+      esac
     fi
     [ "$adg_scan_verified_start" = "$adg_scan_check_start" ] || return 2
 
@@ -1331,7 +1356,7 @@ adg_stop_daemon() {
     else
       adg_identity_status=$?
       case "$adg_identity_status" in
-        1) continue ;;
+        1|3) continue ;;
         *) return 1 ;;
       esac
     fi
@@ -1373,7 +1398,7 @@ adg_stop_daemon() {
     else
       adg_identity_status=$?
       case "$adg_identity_status" in
-        1) continue ;;
+        1|3) continue ;;
         *) return 1 ;;
       esac
     fi

@@ -134,6 +134,13 @@ stat() {
     write_stat 123 98
   fi
   if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ] &&
+     [ "$3" = "$ADG_PROC_ROOT/124" ] &&
+     [ "${ADG_TEST_REPLACE_EARLY_PID_ON_LATER_UID:-0}" = 1 ] &&
+     [ ! -e "$ADG_TEST_UNRELATED_SCAN_TRIGGER" ]; then
+    : > "$ADG_TEST_UNRELATED_SCAN_TRIGGER"
+    ln -sfn "$TMP_DIR/replacement/AdGuardHome" "$ADG_PROC_ROOT/123/exe" || return 2
+  fi
+  if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ] &&
      [ "$3" = "$ADG_PROC_ROOT/127" ]; then
     printf '65534\n'
     return 0
@@ -220,7 +227,7 @@ if adg_process_identity 123 >/dev/null; then
 else
   status=$?
 fi
-[ "$status" -eq 1 ] || fail "PID reuse returned $status instead of replaced-identity status 1"
+[ "$status" -eq 2 ] || fail "PID reuse returned $status instead of UNKNOWN generation-change status 2"
 [ -e "$ADG_TEST_REUSE_TRIGGERED" ] || fail "PID reuse injection did not run"
 [ "$(awk '{print $NF}' "$ADG_PROC_ROOT/123/stat")" = 91 ] ||
   fail "PID-reuse start_time fixture was not installed"
@@ -237,7 +244,7 @@ if adg_process_identity 123 >/dev/null; then
 else
   status=$?
 fi
-[ "$status" -eq 1 ] || fail "execve race returned $status instead of identity mismatch status 1"
+[ "$status" -eq 3 ] || fail "execve race returned $status instead of definite image-mismatch status 3"
 [ "$(cat "$ADG_TEST_EXE_LOOKUP_COUNT")" -eq 2 ] || fail "final executable stat recheck did not run"
 [ "$(awk '{print $NF}' "$ADG_PROC_ROOT/123/stat")" = 92 ] ||
   fail "execve-race start_time fixture was not installed"
@@ -257,7 +264,7 @@ if adg_process_identity 123 >/dev/null; then
 else
   status=$?
 fi
-[ "$status" -eq 1 ] || fail "argv replacement returned $status instead of identity mismatch status 1"
+[ "$status" -eq 3 ] || fail "argv replacement returned $status instead of definite argv-mismatch status 3"
 [ "$(cat "$ADG_TEST_EXE_LOOKUP_COUNT")" -eq 2 ] || fail "final executable stat did not precede argv replacement"
 [ "$(/usr/bin/readlink "$ADG_PROC_ROOT/123/exe")" = "$ADG_EXECUTABLE" ] ||
   fail "same-inode argv race unexpectedly changed the executable target"
@@ -339,6 +346,35 @@ fi
 echo "AdGuardHome procfs full-scan PID-generation revalidation: PASS"
 ADG_TEST_CHANGE_EARLY_PID_ON_LATER_UID=0
 write_stat 123 91
+
+# A candidate may be replaced by an unrelated executable while a later PID is
+# inspected. A complete, definite non-match must be skipped, not turn the
+# remaining verified AdGuardHome process into UNKNOWN.
+ADG_TEST_REPLACE_EARLY_PID_ON_LATER_UID=1
+ADG_TEST_UNRELATED_SCAN_TRIGGER="$TMP_DIR/unrelated-pid-reuse"
+export ADG_TEST_REPLACE_EARLY_PID_ON_LATER_UID ADG_TEST_UNRELATED_SCAN_TRIGGER
+write_stat 123 91
+ln -sfn "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/123/exe"
+printf '%s\\000-c\\000%s\\000-w\\000%s\\000-v\\000' \\
+  "${ADG_EXECUTABLE##*/}" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
+write_stat_named 124 'renamed worker)' S 6 94
+if adg_process_state; then
+  unrelated_scan_status=0
+else
+  unrelated_scan_status=$?
+fi
+[ "$unrelated_scan_status" -eq 0 ] &&
+[ -e "$ADG_TEST_UNRELATED_SCAN_TRIGGER" ] &&
+[ "$(/usr/bin/readlink "$ADG_PROC_ROOT/123/exe")" = "$TMP_DIR/replacement/AdGuardHome" ] &&
+[ "$adg_process_pids" = "124" ] &&
+[ "$adg_process_ids" = "124:94" ] ||
+  fail "definite nonmatching PID reuse did not preserve only the remaining verified daemon"
+echo "AdGuardHome full-scan skips definite unrelated PID reuse and retains other verified identities: PASS"
+ADG_TEST_REPLACE_EARLY_PID_ON_LATER_UID=0
+ln -sfn "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/123/exe"
+write_stat 123 91
+printf '%s\\000-c\\000%s\\000-w\\000%s\\000-v\\000' \\
+  "${ADG_EXECUTABLE##*/}" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
 
 # Lifecycle locking also invokes flock directly and reports a genuinely
 # missing applet immediately instead of waiting through the contention timeout.
