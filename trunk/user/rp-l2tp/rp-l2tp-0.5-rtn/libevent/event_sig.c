@@ -30,6 +30,7 @@ static char const RCSID[] =
 #include "hash.h"
 #include "event_signal_flag_policy.h"
 #include "rp_l2tp_waitpid_policy.h"
+#include "rp_l2tp_signal_pipe_policy.h"
 
 /* Kludge for figuring out NSIG */
 #ifdef NSIG
@@ -123,10 +124,7 @@ sig_handler(int sig)
 	return;
     }
     rp_l2tp_signal_event_record(&SignalHandlers[sig].fired);
-    if (!PipeFull) {
-	write(Pipe[1], &sig, 1);
-	PipeFull = 1;
-    }
+    rp_l2tp_signal_pipe_wakeup(Pipe[1], &PipeFull, sig, write);
 }
 
 /**********************************************************************

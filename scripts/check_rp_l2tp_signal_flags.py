@@ -5,6 +5,8 @@ ROOT = Path(__file__).resolve().parents[1]
 LIBEVENT = ROOT / "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/libevent"
 SOURCE = (LIBEVENT / "event_sig.c").read_text()
 HEADER = (LIBEVENT / "event_signal_flag_policy.h").read_text()
+PIPE_HEADER = (LIBEVENT / "rp_l2tp_signal_pipe_policy.h").read_text()
+PIPE_TEST = (LIBEVENT / "tests/rp_l2tp_signal_pipe_policy.c").read_text()
 MAKEFILE = (LIBEVENT / "Makefile.in").read_text()
 TEST = (LIBEVENT / "tests/event_signal_flag_policy.c").read_text()
 
@@ -25,4 +27,11 @@ for marker in (
 ):
     assert marker in TEST
 
-print("rp-l2tp event loop uses sig_atomic_t signal flags: PASS")
+assert '#include "rp_l2tp_signal_pipe_policy.h"' in SOURCE
+assert "rp_l2tp_signal_pipe_wakeup(Pipe[1], &PipeFull, sig, write);" in SOURCE
+assert "int saved_errno = errno;" in PIPE_HEADER
+assert "errno = saved_errno;" in PIPE_HEADER
+assert "test_failed_signal_pipe_write_preserves_errno" in PIPE_TEST
+assert "test_full_pipe_does_not_write_or_change_errno" in PIPE_TEST
+
+print("rp-l2tp event loop uses async-signal-safe flag and errno handling: PASS")
