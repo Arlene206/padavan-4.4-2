@@ -1,3 +1,13 @@
+## 2026-12-09 — Validate bridge teardown ownership guard
+
+- Source fix commit `3da13bab7df0377aa5bc71a59d548577024d42f8`: `br_del_all_ifs()` now records only ports for which this invocation's `SIOCBRDELIF` succeeded. A concurrent EINVAL/already-absent reconciliation still succeeds but cannot authorize bringing down or deleting the VLAN of an interface this invocation did not detach.
+- The first exact-SHA workflow attempt `48334069716` failed before job creation because the new Python source-contract lines were mis-indented in the YAML block scalar. Workflow-only repair commit `e3a248afa33ef4f0068d92973faaf09f44c5c59c` corrected the indentation.
+- Exact SHA `e3a248a`, Bridge port teardown hotplug run `48334403535`: **PASS**. GNU89/`-Wall -Wextra -Werror` ASan/UBSan compile/runtime passed; source-order contract confirmed the successful-detach ownership gate precedes EINVAL reconciliation and is the only assignment to `detached[i]`.
+- Exact SHA `e3a248a`, AI handoff contract `48334403672`: **PASS**. Other observed regression runs on the same SHA for HTTPD auth/security, 802.1x, MiniUPnP packet/input/descriptor safety and workflow-size guard passed.
+- Main has since advanced to `47931638fdc0409acb52c461e00755c0234eda14` with unrelated IPTV source fixes; exact XY-C1 build is currently running on that new SHA (run `48334760678`). No firmware L3 claim for that new SHA yet.
+
+---
+
 ## 2026-12-09 — Keep MSD Lite exec argument mutable for the eval ABI
 
 - The XY-C1 cross-build reported `-Wdiscarded-qualifiers` at the MSD Lite `eval()` call: its argv macro builds a `char *` vector, but the destination path was declared `const char *`. Make the fixed destination a local mutable character array so the argument type matches the exec wrapper without casting away const; the path contents and launch behavior remain unchanged.

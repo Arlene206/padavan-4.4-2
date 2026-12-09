@@ -3,26 +3,28 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for bridge workflow indentation correction: `4882d1ec0abbf91ff372c6243dfbc6e9e1d7028d`.
+- Current main: `47931638fdc0409acb52c461e00755c0234eda14`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - Complete-tree atomic commits; main updates are non-forced with exact expected parent SHA.
 - No local MIPS cross-toolchain or physical-router L4 validation available.
 
 ### Verified source work
-- 802.1x signal, reader-callback and timeout-callback stale-readiness protections passed exact SHA `dd4a958ca35145a6e73872041ca3172a7d6c9d01`, run `48326919783`: GNU89/`-Werror`, ASan/UBSan, fd-reuse regressions, RADIUS retry/bounds and source contract PASS.
+- 802.1x signal, reader-callback and timeout-callback stale-readiness protections passed exact SHA `dd4a958ca35145a6e73872041ca3172a7d6c9d01`, run `48326919783`: GNU89/`-Werror`, ASan/UBSan, fd-reuse regressions, RADIUS retry/bounds and production source contract PASS.
 - PID-file authority recheck after process identity validation: source SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`; host tests/checker on `b26a486edbfdb71a3a46de62e247147a5c96e080`, run `48330255651`: PASS (146/146); exact XY-C1 run `48328579276` Build/TRX/artifact PASS, artifact `16298421687`.
 - ZeroTier full-scan PID-generation revalidation: production SHA `54095fe4da2577dc0dc669e01bb4a9b81ee696ae`, XY run `48212107540` Build/TRX/artifact PASS; host test correction `971f1bb29299cb84ac5cc177a0846ed5e6a4f3a1`, run `48212427927` PASS.
 - DHCP route cleanup rollback/source contract on `62486fde03942735c74de6389b8cab9758690973`, WAN route run `48322856210`: PASS.
-- Bridge teardown ownership fix: `br_del_all_ifs()` now records only ports actually detached by this invocation; idempotent absent-membership reconciliation cannot authorize down/VLAN removal. Commit `3da13bab7df0377aa5bc71a59d548577024d42f8` workflow `48334069716` failed before job creation due malformed YAML indentation; this follow-up repairs the workflow, and exact-SHA C/source-contract results are still pending.
+- Bridge teardown ownership fix `3da13bab7df0377aa5bc71a59d548577024d42f8`, with workflow repair `e3a248afa33ef4f0068d92973faaf09f44c5c59c`: exact SHA bridge hotplug run `48334403535` PASS (GNU89 warnings-as-errors + ASan/UBSan C regression and source-order contract); AI handoff contract `48334403672` PASS. The cleanup now records only detach ioctls successfully performed by this invocation; idempotent absent-membership reconciliation cannot authorize interface-down/VLAN removal.
+- Latest main also includes IPTV changes: `4882d1ec0abbf91ff372c6243dfbc6e9e1d7028d` initializes `fallback_wan_status` to clear a cross-build maybe-uninitialized warning; `47931638fdc0409acb52c461e00755c0234eda14` makes MSD Lite destination config argv mutable to match the exec wrapper ABI. Their combined exact-head XY-C1 build `48334760678` is still compiling; other observed host regression runs on this SHA are passing so far.
 
 ### Validation boundary
 - Host sanitizer regressions and XY-C1 L3 are verified for the completed source slices above.
-- Physical-router runtime (L4) is NOT VERIFIED.
+- The latest `47931638fdc0409acb52c461e00755c0234eda14` XY-C1 L3 is NOT YET VERIFIED; wait for Build, TRX verification and artifact upload on that same SHA.
+- Physical-router runtime (L4) remains NOT VERIFIED.
 
 ### First task for the next session
-1. Check the corrected exact-SHA bridge cleanup hotplug workflow; verify C regression and source-order contract pass.
-2. Continue with a separate evidence-backed networking/service defect after bridge cleanup ownership is green.
-3. Keep the handoff current at the next exact-SHA validation checkpoint.
+1. Check exact-head XY-C1 run `48334760678` on `47931638fdc0409acb52c461e00755c0234eda14`: Build XY-C1, TRX verification and artifact upload.
+2. Continue a separate evidence-backed networking/service source defect; do not repeat bridge teardown, 802.1x or PID-file slices already verified.
+3. After the next change, run its focused host tests and exact-SHA Actions, then update this handoff.
 
 ### Mandatory handoff checkpoint
 Re-fetch live main and exact-SHA Actions before ending. Do not create a no-op handoff commit.
