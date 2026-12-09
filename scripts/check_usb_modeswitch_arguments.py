@@ -141,6 +141,16 @@ if "usb_modeswitch_allocate_message_buffers(char ***messages," not in message_po
     fail("message allocation helper must release partial state before publishing the complete vector")
 if "usb_modeswitch_message_alloc_policy.h" not in makefile:
     fail("usb_modeswitch Makefile does not depend on the message allocation policy header")
+
+if "usb_modeswitch_first_interface_altsetting_is_valid" not in policy:
+    fail("first interface alternate-setting descriptor guard is missing from policy")
+class_guard = source.index("usb_modeswitch_first_interface_altsetting_is_valid(")
+class_access = source.index("config->interface[0].altsetting[0].bInterfaceClass", class_guard)
+class_free = source.index("libusb_free_config_descriptor(config)", class_guard)
+if not class_guard < class_free < class_access:
+    fail("first interface alternate-setting fields must be validated before dereference and released on both paths")
+if "goto NextToken;" not in source[class_guard:class_access]:
+    fail("a missing or failed interface descriptor must not count as a target-class match")
 message_allocation_if = source.index("if (usb_modeswitch_allocate_message_buffers(")
 message_allocation_abort = source.index("abortExit();", message_allocation_if)
 first_message_endpoint = source.index("if (!MessageEndpoint)", message_allocation_abort)
@@ -167,6 +177,7 @@ for marker in (
     "USB modeswitch 16-bit USB ID and product-list formatting policy: PASS",
     "USB modeswitch config-line allocation failure policy: PASS",
     "USB modeswitch message-buffer partial allocation cleanup policy: PASS",
+    "USB modeswitch first-interface descriptor bounds policy: PASS",
 ):
     if marker not in test:
         fail(f"boundary regression is missing: {marker}")

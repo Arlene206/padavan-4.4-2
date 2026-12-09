@@ -1818,12 +1818,28 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 
 				if (targetClass != 0) {
 					/* TargetClass is set, check class of first interface */
-					struct libusb_device_descriptor descriptor;
-					libusb_get_device_descriptor(dev, &descriptor);
+					struct libusb_config_descriptor *config = NULL;
+					int config_status, ifaceClass;
+
 					devClass = descriptor.bDeviceClass;
-					struct libusb_config_descriptor *config;
-					libusb_get_config_descriptor(dev, 0, &config);
-					int ifaceClass = config->interface[0].altsetting[0].bInterfaceClass;
+					config_status = libusb_get_config_descriptor(dev, 0, &config);
+					if (!usb_modeswitch_first_interface_altsetting_is_valid(
+							config_status,
+							config != NULL ? config->bNumInterfaces : 0,
+							config != NULL ? config->interface : NULL,
+							(config != NULL && config->bNumInterfaces != 0 &&
+							 config->interface != NULL) ?
+								config->interface[0].num_altsetting : 0,
+							(config != NULL && config->bNumInterfaces != 0 &&
+							 config->interface != NULL) ?
+								config->interface[0].altsetting : NULL)) {
+						if (config != NULL)
+							libusb_free_config_descriptor(config);
+						if (verbose)
+							fprintf(output, "   skip device: first interface descriptor unavailable\\n");
+						goto NextToken;
+					}
+					ifaceClass = config->interface[0].altsetting[0].bInterfaceClass;
 					libusb_free_config_descriptor(config);
 					if (devClass == 0)
 						devClass = ifaceClass;

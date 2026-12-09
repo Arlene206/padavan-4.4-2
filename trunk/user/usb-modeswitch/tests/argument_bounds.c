@@ -195,6 +195,32 @@ test_message_buffer_allocation_is_atomic(void)
 }
 
 
+static int
+test_first_interface_altsetting_validation(void)
+{
+    int interfaces[1];
+    int altsettings[1];
+
+    if (!usb_modeswitch_first_interface_altsetting_is_valid(
+            0, 1, interfaces, 1, altsettings))
+        return fail("valid first interface alternate setting was rejected");
+    if (usb_modeswitch_first_interface_altsetting_is_valid(
+            -5, 1, interfaces, 1, altsettings))
+        return fail("failed libusb configuration query was accepted");
+    if (usb_modeswitch_first_interface_altsetting_is_valid(
+            0, 0, NULL, 0, NULL))
+        return fail("configuration without interfaces was accepted");
+    if (usb_modeswitch_first_interface_altsetting_is_valid(
+            0, 1, interfaces, 0, NULL))
+        return fail("interface without alternate settings was accepted");
+    if (usb_modeswitch_first_interface_altsetting_is_valid(
+            0, 1, interfaces, 1, NULL))
+        return fail("NULL alternate-setting array was accepted");
+
+    return 0;
+}
+
+
 int
 main(void)
 {
@@ -412,5 +438,8 @@ main(void)
     if (test_message_buffer_allocation_is_atomic() != 0)
         return 1;
     puts("USB modeswitch message-buffer partial allocation cleanup policy: PASS");
+    if (test_first_interface_altsetting_validation() != 0)
+        return 1;
+    puts("USB modeswitch first-interface descriptor bounds policy: PASS");
     return 0;
 }
