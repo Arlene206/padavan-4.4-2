@@ -1,3 +1,14 @@
+## 2026-12-09 — Finish bounded USB config string and source contracts
+
+- `ParseParamString` now routes its four existing fixed-buffer fields through `usb_modeswitch_copy_config_string`, checking the actual destination capacity before copying and preserving the destination on failure. The regression covers exact-fit success, one-byte overflow rejection and invalid arguments.
+- The CLI's `-c`, `-f` and `-t` config sources are mutually exclusive because the parameter loader caches the first stream. This is enforced before loading a second source and documented in `usb_modeswitch.1`.
+- `ReadParseParam` now rejects a 51st valid stored parameter instead of silently ignoring subsequent config settings; line length and embedded NUL handling remain bounded.
+- Commits: `6ed936e59b98ce22c7a60afcd5bf26cbbe05dc56` (single config source); `91bf3cbe1c778b4289ef90b2712ed43044057e2d` (repair newline-sensitive switch source contract); `866d3d6310559c163a8c65727f9b9d39c436057e` (bounded ParseParamString copy and regression); `8a71c3bc47b0979734cee777df4cf1adb7561e5a` (diagnostic newline); `4b53c6c9ce312a8276be0f200269653f51209e17` (checker loads usb_modeswitch.h); `d57b4b3d46b023f400ef904dc1db9f1a3e8d27e9` (destination contract in checker, initial regex was over-escaped); `80f5d5c65ac5ce565b9713fae6196fb721f89aa9` (correct the checker regex).
+- Exact USB #48279690181 PASS on #80f5, including GNU89 ASan/UBSan policy tests and source/trigger contract. HTTPD #48279690242 is pending at the last poll. NVRAM #48279238736 PASS on production-bearing #8a71. XY-C1 #48279238703 remains in progress at Build XY-C1 after 47 preparation checks; TRX verification and artifact upload have not completed. No L3 or L4 claim.
+- AI handoff validation on #495c49 and #866d3d failed because `SESSION_HANDOFF.md` did not include the mandatory `## Active task` section. This checkpoint adds it and updates the first next-GPT action.
+
+---
+
 ## 2026-12-09 — Stop USB transfer loops on disconnect and reject truncated config inventories
 
 - Audited the MobileAction special-mode sequence: its two class-control transfers and 18 interrupt transfers previously discarded every intermediate return code, so a disconnect could leave the remaining sequence issuing requests against a dead handle. Added one shared disconnect classifier and a cleanup-aware guard around all 20 transfers; only `LIBUSB_ERROR_NO_DEVICE` aborts immediately, preserving the legacy best-effort handling of protocol errors such as PIPE and TIMEOUT. GNU89 C regression covers disconnect vs non-disconnect results; the source contract requires every transfer call to pass through the guard.
