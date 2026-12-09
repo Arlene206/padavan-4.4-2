@@ -1,3 +1,12 @@
+## 2026-12-09 — Wait for bootchartd's profiled command before closing its log
+
+- The `bootchartd start PROG` parent used an unchecked `waitpid(pid, NULL, 0)` and then immediately sent `SIGUSR1` to the logger. A signal-interrupted wait could return early while the profiled program was still running, prematurely terminating collection; a hard wait error or logger-stop error was also reported as success.
+- The parent now retries `waitpid()` on `EINTR`, accepts only the expected child PID, and captures both wait and logger-stop errors. It always attempts logger cleanup after the wait attempt, but returns failure if either operation failed. Child exit status remains intentionally unpropagated to preserve the existing command semantics.
+- Added a GNU89 Werror ASan/UBSan regression for exact-child, interrupted/error, zero, wrong-PID and invalid-PID classification; the bootchartd source checker pins wait/retry/classify ordering before logger `SIGUSR1`.
+- The base `f2eab98` bootchartd readiness workflow and AI handoff contract passed. At this commit creation, XY-C1 firmware, USB hotplug and NVRAM audit checks were still pending on the base SHA; no MIPS/TRX or hardware PASS is claimed.
+
+---
+
 ## 2026-12-09 — Handle an unavailable procfs directory in bootchartd
 
 - A follow-up review found `dump_procs()` unconditionally passed the result of `opendir("/proc")` to `readdir()`. An absent/inaccessible procfs path therefore dereferenced a null `DIR *` in the logger child.

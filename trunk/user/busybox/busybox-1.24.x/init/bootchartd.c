@@ -592,8 +592,34 @@ int bootchartd_main(int argc UNUSED_PARAM, char **argv)
 			BB_EXECVP_or_die(argv);
 		}
 		/* parent */
-		waitpid(pid, NULL, 0);
-		kill(logger_pid, SIGUSR1);
+		{
+			int child_wait_status = 0;
+			int child_wait_result, child_wait_error;
+			int child_result, logger_result, logger_error;
+
+			do {
+				errno = 0;
+				child_wait_result = waitpid(pid, &child_wait_status, 0);
+				child_wait_error = errno;
+			} while (bootchartd_waitpid_should_retry(
+					 child_wait_result, child_wait_error));
+
+			child_result = bootchartd_child_wait_result(
+				child_wait_result, pid, child_wait_error);
+			logger_result = kill(logger_pid, SIGUSR1);
+			logger_error = errno;
+
+			if (child_result != 0) {
+				errno = child_wait_error ? child_wait_error : EIO;
+				bb_perror_msg("can't wait for command child");
+			}
+			if (logger_result != 0) {
+				errno = logger_error ? logger_error : EIO;
+				bb_perror_msg("can't stop bootchartd logger");
+			}
+			if (child_result != 0 || logger_result != 0)
+				return EXIT_FAILURE;
+		}
 	}
 
 	return EXIT_SUCCESS;

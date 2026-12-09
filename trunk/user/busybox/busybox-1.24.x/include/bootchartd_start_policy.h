@@ -55,4 +55,26 @@ bootchartd_proc_directory_open_result(int opened, int open_error)
 	return -1;
 }
 
+
+/* The command logger must not close until waitpid confirms this child ended. */
+static inline int
+bootchartd_child_wait_result(pid_t wait_result, pid_t child_pid,
+                             int wait_error)
+{
+	if (child_pid <= 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (wait_result < 0) {
+		errno = wait_error ? wait_error : EIO;
+		return -1;
+	}
+	if (wait_result != child_pid) {
+		errno = EPROTO;
+		return -1;
+	}
+	errno = 0;
+	return 0;
+}
+
 #endif /* BOOTCHARTD_START_POLICY_H */

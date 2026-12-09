@@ -55,4 +55,21 @@ for path in (
 ):
     assert f'"{path}"' in WORKFLOW, f"missing exact-head workflow path: {path}"
 
+command_start = SOURCE.index('if (cmd == CMD_START && argv[2])')
+command_end = SOURCE.index("\\n\\t}", command_start) + len("\\n\\t}")
+command_body = SOURCE[command_start:command_end]
+child_wait = command_body.index("waitpid(pid, &child_wait_status, 0)")
+child_retry = command_body.index(
+    "bootchartd_waitpid_should_retry(child_wait_result, child_wait_error)")
+child_classify = command_body.index("bootchartd_child_wait_result(")
+logger_stop = command_body.index("kill(logger_pid, SIGUSR1)")
+assert child_wait < child_retry < child_classify < logger_stop
+assert "waitpid(pid, NULL, 0)" not in SOURCE
+assert "if (child_result != 0 || logger_result != 0)" in command_body
+assert "can't wait for command child" in command_body
+assert "can't stop bootchartd logger" in command_body
+assert "wait_result != child_pid" in POLICY
+assert "errno = EPROTO;" in POLICY
+assert "test_command_child_wait_result" in TEST
+
 print("BusyBox bootchartd logger readiness source contract: PASS")

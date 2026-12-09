@@ -32,13 +32,13 @@ Exact-head GitHub Actions evidence:
 - HTTPD Authentication/Security (#48376369824), NVRAM transaction audit (#48376369787) and XY-C1 Firmware Validation (#48376369855) were in progress at the last query. Do not mark them PASS without checking their exact-head outcomes.
 - The early MPPE production/test run failed because the standalone regression omitted a declaration for `memset`; `a829e1f` replaced it with explicit field assignments. The subsequent run failed in the stale checker assertion for the removed receive-key guard; `ee636bf` aligned the checker, and the later exact-head 802.1x run passed. Do not count those failed predecessor runs as successful.
 
-Evidence is L1/L2 source review, host policy tests and exact-head Actions only. The bootchartd logger readiness test passed on `39158e953478f25fa1847ed5481a46a1f6ce0def`; the follow-up missing-/proc regression and its exact-head run are pending. No MIPS/uClibc full firmware/TRX artifact PASS is established for the current product-source SHA, and no physical router boot or station authentication (L4) is claimed.
+Evidence is L1/L2 source review, host policy tests and exact-head Actions only. The bootchartd logger readiness and missing-/proc regressions both passed on `f2eab98fe613ee4f5dc556f7fa3a6d35db9900c6` (run #48379972879). A further source review found `bootchartd start PROG` also ignored interruption/errors from its command-child `waitpid()` and stopped logging early; this commit retries EINTR, validates the returned child PID and checks logger-stop failure. Its exact-head workflow is pending. No MIPS/uClibc full firmware/TRX artifact PASS is established for the current product-source SHA, and no physical router boot or station authentication (L4) is claimed.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head `BusyBox bootchartd logger readiness regression` on this commit. It must cover both logger wait readiness and missing-/proc sampling behavior under GNU89 Werror ASan/UBSan, plus the production source-contract checker.
-2. Confirm the AI handoff documentation contract passes after restoring the pre-existing `REFACTOR_ROADMAP.md` baseline; its previous failure was solely 131257 bytes against the 131072-byte UTF-8 limit.
-3. Continue the P1 process/service lifecycle audit with an actual source-backed issue from BusyBox or the next unaudited service module. PR #1 is already audited and needs no merge or port.
+1. Inspect exact-head `BusyBox bootchartd logger readiness regression` on this command-child wait fix. Require GNU89 Werror ASan/UBSan and source-contract PASS; check retry/classify/order and logger cleanup.
+2. The prior AI handoff contract passed on `f2eab98fe613ee4f5dc556f7fa3a6d35db9900c6` (#48379973049). Confirm it also passes on this commit; keep `REFACTOR_ROADMAP.md` under its 131072-byte UTF-8 limit.
+3. Continue the P1 process/service lifecycle audit using the completed inventory artifact for `f2eab98` (workflow #48379972929); do not repeat broad enumeration. PR #1 is already audited and needs no merge or port.
 
 ## Mandatory handoff checkpoint
 
