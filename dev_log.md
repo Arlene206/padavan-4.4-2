@@ -647,3 +647,29 @@
 
 ---
 
+
+## 2026-12-09 — Retry rp-l2tp self-pipe wakeups after interrupted writes
+
+- In `rp_l2tp_signal_pipe_wakeup()`, the one-byte self-pipe write result was ignored and `PipeFull` was set unconditionally. If the write was interrupted with `EINTR`, no byte had been queued but later signals were prevented from trying to wake the event loop.
+- Mark the pipe full only after the byte is written or the pipe reports `EAGAIN` (already full/readable). Leave the coalescing flag clear on `EINTR` and other failures; preserve the interrupted code's `errno`.
+- Added regression cases for EAGAIN, EINTR retryability, successful writes, already-full pipe behavior and errno preservation. Host GNU89 Werror ASan/UBSan test passed.
+- Source commit: `2c16ab1a9e08c1e56b0ab8e4ea47098730b9fc50`; exact-head Actions #48392774210 was pending at checkpoint.
+
+---
+
+## 2026-12-09 — Harden rp-l2tp signal dispatch and child reaping
+
+- `dfa56d1405ed54af034cc49e386349a6de2285b1`: convert libevent async event flags from ordinary `int` to `volatile sig_atomic_t`; add isolated state-policy coverage and build/source contract.
+- `b3d395130dfaf8cd2f93aec60a1a762634268207`: retry the synchronous SIGCHLD `waitpid(-1, ..., WNOHANG)` drain when interrupted, preventing a signal-interrupted reap pass from abandoning exited children. Exact wait-policy workflow #48391129648 passed.
+- `d7728b1fc84edac2727a4e4c8addd3e6c7fe10e4`: preserve `errno` across async signal-pipe writes. Exact signal flags workflow #48391796203 (8/8) and child reaper workflow #48391796558 (7/7) passed.
+
+---
+
+## 2026-12-09 — Retry iproute2 exact-child command waits
+
+- `cmd_exec()` in `trunk/user/iproute2/iproute2-5.12.0/lib/exec.c` previously treated one interrupted blocking `waitpid(pid, ..., 0)` call as command failure, leaving the child unreaped. Route the wait through an exact-child helper that retries only `EINTR`, rejects zero/unexpected PID results, and preserves terminal errors.
+- Added GNU89 Werror ASan/UBSan policy tests, a production source contract, focused workflow and XY-C1 path trigger.
+- Source commit `ec52b5d7f65a3750ae3ead3381381d45a1100592`; exact wait-policy workflow #48389717101 passed.
+
+---
+
