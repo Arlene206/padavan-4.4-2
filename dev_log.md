@@ -1,3 +1,10 @@
+## 2026-12-09 — Update QMI device-path workflow signatures
+
+- The exact USB modem identity workflow on `d3e2972573dfff947b03dd7eb1536d283e2a840f` and `4cc78abe01cecf253454959706197338c407afe2` failed its source contract because three inline checks still searched for the previous `const char *device_path` QMI helper signatures. The production helpers now correctly accept the writable path buffer built and length-checked in `qmi_control_network()`.
+- Updated the workflow's stop/start helper signature matches and explicitly asserted the mutable stop prototype/rollback helper path. The dedicated modem checker is now positioned after its parser helper definition. Exact-SHA workflow rerun pending.
+
+---
+
 ## 2026-12-09 — Place QMI argv contract after the C body parser definition
 
 - While inspecting the newly committed QMI mutable-argv checker, found its new assertions had been inserted above the local `body()` helper definition. That would raise `NameError` before any contract could execute.
