@@ -1,4 +1,4 @@
-# 2026-12-08 — Session handoff: firewall boot snapshot consistency
+# 2026-12-09 — Session handoff: AdGuardHome regression trigger alignment
 
 # Cross-session execution mandate
 
@@ -6,7 +6,7 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Current repository state
 
-- Product-source baseline parent before the firewall snapshot series: `b9a01db39fe81713a5926542a7c55b3845de61f3`. Latest main before this checker-only correction: `a760179beef7126d7c96739fae1513592d965a0e`.
+- Latest main before this workflow-trigger correction: `9a6144d1bbc363c8213b024e5d0fe3b1f7b7df42`. Product-source baseline parent before the firewall snapshot series: `b9a01db39fe81713a5926542a7c55b3845de61f3`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, delete, rename, merge, or use as a workspace.
 - Main only. Historical `work/*-20261208` refs and closed PR #1 were inspected read-only; their unique code was superseded by later main development.
 - Repository startup protocol and active handoff were recovered once this session. The former runsvdir SIGCHLD handoff task is complete and its corrected exact-head host workflow passed (details below).
@@ -17,20 +17,19 @@ Recover once, then continue the same authorized engineering task across conversa
 - BusyBox runsvdir SIGCHLD wait recovery: original run #48231974810 failed only because the host-test header include used the wrong relative path. Correction `b45803649d96a6a63c6fee38c5bd6d827600534b` changed the test include/checker; exact push run #48232071769 passed all steps: GNU89/ASan/UBSan compile, ignored-SIGCHLD/wait/error tests, and production integration checker. All five source/test/checker/workflow blobs are unchanged on current main. The failed run was a test include-path error, not a production failure.
 - Latest parent main `b9a01db39fe81713a5926542a7c55b3845de61f3`: all seven exact-SHA push workflows were completed successfully, including LPRng SIGCHLD, HTTPD security, MiniUPnP select/UDP/NFQUEUE, 802.1x event-loop safety and AI handoff docs.
 - Recent LPRng generation-aware queue-owner checks and AdGuardHome/DNS Forwarder private process-snapshot publication fixes remain on main. Do not repeat those completed slices.
+- Firewall boot enable-state snapshot source SHA `7c269174d0c0334f685eea8b6cdf0f72ebd42068` is L3-verified by XY-C1 #48244523991 (Build/TRX/artifact PASS). Checker-only HTTPD fixes `aa887bb696f25d10be60862b09b8b8ac854656f0` and `9a6144d1bbc363c8213b024e5d0fe3b1f7b7df42` culminated in all seven exact-head runs on `9a6144d...` passing, including HTTPD #48247025178, AI handoff #48247025176 and workflow-size guard #48247025244. No production source changed in those checker corrections. Physical-router L4 remains NOT VERIFIED.
+- WAN 6rd/SIT source chain has later exact runs on `08f2d49f7b953457385ef7ef835126270e415097`: WAN route #48004769801, 6rd multiple-relay #48004769853 and XY-C1 #48004769967 all PASS. ZeroTier process identity source/test chain likewise passed ZeroTier lifecycle #48212427927, Process inventory #48212427745 and XY-C1 #48212427818 on `971f1bb29299cb84ac5cc177a0846ed5e6a4f3a1`.
 - Historical BusyBox 64-bit procfs parser and PID generation work remains recorded below; source/test/checker corrections are in main. No L3/L4 claim is transferred to a new combined source tree.
 - Local repository checkout and target cross compiler are unavailable in this session; do not claim a local compile or target router result.
 
 ## Active task
 
-### Make firewall boot prerequisites a single atomic NVRAM snapshot
+### Align AdGuardHome config workflow triggers with the identity fixture consumed by its checker
 
-- Main before this source slice: `23b13d95e15dee15b0776eb71004143ff854460d`. Original source fix: `48918d18d17832ab817d83cd00b2ca5e7a8b9480` (`fix(firewall): reuse checked boot enable snapshots`); workflow contract correction: `23b13d95e15dee15b0776eb71004143ff854460d` (`test(firewall): align boot guards with snapshot APIs`).
-- The source fix added `ipt_filter_default_with_snapshot()` and `ipt_nat_default_with_snapshot()`, passing checked boot values to each table builder while preserving legacy zero-argument wrappers.
-- This follow-up removes the remaining mixed-generation window: `fw_enable_x` and `wan_nat_x` now come from one `rc_wan_nvram_copy_snapshot()` transaction. Both values are copied under the same shared NVRAM lock; read/close errors invalidate the full pair and fail both startup prerequisites closed. Policy regressions cover exact legacy matching, absent/malformed strings, invalid outputs and read/transaction errors.
-- Files: `trunk/user/rc/src/rc.c`, `trunk/user/rc/src/firewall_nvram_match_policy.h`, `trunk/user/rc/src/tests/firewall_nvram_match_policy.c`, `scripts/check_firewall_ip_nvram_status.py`, `.github/workflows/firewall-startup-stability.yml`, `dev_log.md`, and this handoff.
-- Corrected Firewall Startup Stability Regression #48243614987 passed 27/27 steps on exact workflow SHA `23b13d95e15dee15b0776eb71004143ff854460d`; AI handoff documentation contract #48243614785 and workflow file-size guard #48243614815 also passed on that SHA.
-- XY-C1 Firmware Validation #48243269768 on source SHA `48918d18d17832ab817d83cd00b2ca5e7a8b9480` passed Build XY-C1, TRX verification and artifact upload on that same SHA. The follow-up atomic-pair production source SHA `7c269174d0c0334f685eea8b6cdf0f72ebd42068` also passed its exact-source XY-C1 run #48244523991: Build XY-C1, TRX verification and artifact upload all completed successfully on that SHA. L3 is VERIFIED for the atomic-pair firewall boot snapshot source tree. Physical router L4 remains NOT VERIFIED.
-- Exact-head HTTPD #48245557366 on main `a760179beef7126d7c96739fae1513592d965a0e` first exposed a contradictory stale IPv4 filter assertion. Its correction was committed as `aa887bb696f25d10be60862b09b8b8ac854656f0`; on that exact SHA, AI handoff, workflow-size, both MiniUPnP packet/descriptor checks and 802.1x all passed, but HTTPD #48246675032 then failed at a second stale firewall assertion: it searched for `firewall_ipv4_address_is_safe(lan_ip_setting)` inside the legacy `ipt_nat_default(void)` wrapper, although validation now correctly lives in `ipt_nat_default_with_snapshot(int is_nat_enabled)`. This follow-up retargets that existing assertion to the snapshot builder; it preserves the IPv4-address validation requirement and makes no production-source change. Recheck the next exact-head HTTPD run.
+- On source SHA `c78c4805df8b04cafedffd2546e8564868e1a6b1`, AdGuardHome config-security run #48238984700 passed shell syntax and all shell/runtime regressions, then failed only in `scripts/check_adguardhome_config.py`: the checker requires the `AdGuardHome procfs full-scan PID-generation revalidation: PASS` marker from `trunk/user/adguardhome/tests/adguardhome_process_identity.sh`, but that identity test did not yet contain the marker at the run's SHA.
+- The marker and its full-scan regression were added later; exact process-identity run #48239082981 and process-inventory run #48239083018 passed on test SHA `475e7aa5cfafea0ee016bcc540361c51c6d5b95e`. The exact XY-C1 run #48239083066 also passed Build XY-C1, TRX verification and artifact upload on that SHA; L3 is verified for the current AdGuardHome source tree. Physical-router L4 remains NOT VERIFIED.
+- The config checker reads the identity-test file, but `.github/workflows/adguardhome-config-security.yml` omitted that file from both push and pull-request path filters. Therefore the later fixture correction did not rerun the config workflow. This slice adds the consumed identity-test path to both filters; it changes no production code and retains all existing assertions.
+- Check the new exact-head AdGuardHome config-security run after publishing this trigger correction. Do not re-open the completed process-identity/XY checks solely because main advances.
 
 ## Verification boundary
 
@@ -48,10 +47,10 @@ Recovery is read-only by default. Never commit merely because a GPT has taken ov
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and the frozen backup; confirm the new main descends from this firewall boot-snapshot commit and backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect the next exact-head HTTPD Authentication/Security run after the second checker-only correction. HTTPD #48246675032 failed because a source assertion still searched the legacy NAT wrapper for validation now implemented in `ipt_nat_default_with_snapshot()`. AI handoff, file-size, MiniUPnP packet/descriptor and 802.1x checks all passed on `aa887bb...`.
-3. XY-C1 #48244523991 has now passed Build, TRX verification and artifact upload on exact product-source SHA `7c269174d0c0334f685eea8b6cdf0f72ebd42068`; L3 is verified for this firewall snapshot source tree. Do not rerun it merely because later checker/docs-only commits advance main.
-4. Continue with a distinct source-backed P1 networking/WAN or service-lifecycle defect from the roadmap. Do not reopen the completed runsvdir SIGCHLD, LPRng queue-generation, AdGuardHome or DNS Forwarder slices. Keep physical-router L4 NOT VERIFIED.
+1. Refresh live `main` and the frozen backup; confirm this workflow-trigger correction is the main descendant and backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect the exact-head AdGuardHome config-security run triggered by the added `adguardhome_process_identity.sh` path. Confirm the shell/runtime regression and the consumed-source checker both pass.
+3. The AdGuardHome current source tree has exact XY-C1 #48239083066 PASS on `475e7aa5cfafea0ee016bcc540361c51c6d5b95e` (Build/TRX/artifact), and process identity/inventory Actions #48239082981/#48239083018 PASS. Do not rerun firmware solely for this checker-only commit; physical L4 stays NOT VERIFIED.
+4. Continue with a distinct source-backed P1 networking/WAN or service-lifecycle defect. Do not repeat the completed runsvdir, firewall snapshot, DHCPv6 callback-generation, 6rd/SIT, ZeroTier or AdGuardHome process-identity slices without new evidence.
 
 ## Previous BusyBox 64-bit procfs process-generation investigation (historical context)
 

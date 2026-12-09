@@ -1,3 +1,12 @@
+## 2026-12-09 — Trigger AdGuardHome config verification when its identity fixture changes
+
+- Exact AdGuardHome config-security run #48238984700 on `c78c4805df8b04cafedffd2546e8564868e1a6b1` passed shell syntax and every shell/runtime regression, then failed in the static checker because it also consumes a PASS marker from `trunk/user/adguardhome/tests/adguardhome_process_identity.sh`; that marker was not yet present at the run's revision.
+- The identity marker/regression was subsequently added and passed exact process-identity run #48239082981 plus process-inventory run #48239083018 on `475e7aa5cfafea0ee016bcc540361c51c6d5b95e`. XY-C1 #48239083066 also passed Build, TRX verification and artifact upload on that source tree.
+- The config workflow's push/pull_request path filters omitted the identity test file even though `scripts/check_adguardhome_config.py` reads it. Added the file to both filters so future changes to a consumed test cannot leave config integration unverified. No production source or test assertion changed; exact-head config-security run is pending.
+- Parent main: `9a6144d1bbc363c8213b024e5d0fe3b1f7b7df42`. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-09 — Point HTTPD NAT input check at the snapshot builder
 
 - Parent main: `aa887bb696f25d10be60862b09b8b8ac854656f0`. Exact-head HTTPD run #48246675032 passed the firewall filter/boot assertions repaired in the previous slice, then failed at a stale NAT assertion: the checker scoped `firewall_ipv4_address_is_safe(lan_ip_setting)` to legacy `ipt_nat_default(void)`, which is now a checked-read compatibility wrapper delegating to `ipt_nat_default_with_snapshot(int is_nat_enabled)`.
