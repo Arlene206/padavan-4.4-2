@@ -150,7 +150,7 @@ jobs:
               "errno=detect_internet_connect_errno_after_close(ret,saved_errno);",
               final_close
           )
-          connect_return = connect_compact.index("return ret;", restore_errno)
+          connect_return = connect_compact.index("returnret;", restore_errno)
           assert cleanup < saved_errno < final_close < restore_errno < connect_return
           assert "detect_internet_connect_errno_after_close(" in host_policy
           assert ("test_connect_failure_errno_survives_socket_close" in host_test and

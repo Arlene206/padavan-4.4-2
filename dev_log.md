@@ -1,3 +1,11 @@
+## 2026-12-09 — Correct compact-token assertion in detect_internet source contract
+
+- Production/test commit `d5e6596255ee9444efef9b7dd795e043c51174e6` was published and exact Actions launched. Detect-internet run #48249364530 passed all four GNU89/AddressSanitizer/UndefinedBehaviorSanitizer host binaries, including the new connect errno-preservation regression, then failed in the inline static checker at line 69.
+- The checker compacted the source with `"".join(connect_body.split())` but searched for `"return ret;"`, which can never match the compact string `returnret;`. Corrected only that checker token. Production source and tests are unchanged.
+- Exact run #48249364530 status: FAIL in source-contract checker only. XY-C1 #48249364460 was still in progress at this log entry; all other exact-SHA workflow results must be reconciled after the follow-up commit. Parent main: `d5e6596255ee9444efef9b7dd795e043c51174e6`. Physical L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-09 — Preserve detect_internet connection errors across close()
 
 - Reviewed `detect_internet.c` and its status-bearing probe path. `di_connect_to_host()` explicitly restored the `FD_SETSIZE` error after closing an invalid descriptor, but the common `done_exit` cleanup closed the socket without preserving `errno` from the operation that caused the exit. A cleanup-time close error could therefore mask a connect refusal, select timeout or other primary failure.

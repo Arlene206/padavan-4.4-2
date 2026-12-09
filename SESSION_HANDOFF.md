@@ -27,9 +27,10 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ### Preserve detect_internet probe failures across socket cleanup
 
-- Source review found that `di_connect_to_host()` restores the explicit `FD_SETSIZE` validation error after closing an out-of-range socket, but its common `done_exit` path called `close(fd)` and returned without preserving the primary error from `fcntl`, `connect`, `select` timeout/interruption, or `getsockopt(SO_ERROR)`. A failing `close()` can replace the operation's `errno`, making the function expose the wrong failure reason.
-- Add a host-testable error-selection policy and GNU89 regression coverage for preserving `ECONNREFUSED` across a simulated cleanup error, deterministic `EIO` fallback, and a clean success result. Wire the same policy into the production cleanup path and extend the workflow source contract to enforce save → close → restore ordering. Probe success/failure classification is unchanged.
-- Check the exact-head detect-internet regression, every other push Action, and XY-C1 Build/TRX/artifact. Do not claim L3 unless all three firmware stages pass on this exact source SHA; physical-router L4 remains NOT VERIFIED.
+- Production/test commit `d5e6596255ee9444efef9b7dd795e043c51174e6` added `detect_internet_connect_errno_after_close()` and uses it after the socket `close()` so an operation error is not replaced by a cleanup error.
+- Exact detect-internet run #48249364530 passed all four GNU89/ASan/UBSan host binaries (including the new connection-error policy regression), then failed in the static integration contract at line 69. The checker stripped whitespace into `connect_compact` but searched for the non-compacted token `"return ret;"`; the production source correctly contains `return ret;`. This is a checker-only mismatch, not a test or firmware source failure.
+- This follow-up changes that static assertion to search for `"returnret;"`, preserving the intended save → close → restore → return ordering check. No production or test source changes.
+- Recheck the next exact-head detect-internet run and the full workflow set. XY-C1 #48249364460 on source SHA `d5e659...` is still in progress; require Build/TRX/artifact PASS on the same source SHA for L3. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
@@ -47,10 +48,10 @@ Recovery is read-only by default. Never commit merely because a GPT has taken ov
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and the frozen backup; verify the socket-error preservation commit is main's descendant and the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect the exact-head detect-internet signal/host-policy regression and all other push Actions. The new GNU89 test must pass with AddressSanitizer/UndefinedBehaviorSanitizer, and the source contract must verify save → close → restore ordering.
-3. Inspect exact-head XY-C1 Build, TRX verification and artifact upload. L3 belongs only to the same source SHA with all stages passing; physical L4 remains NOT VERIFIED.
-4. Continue a distinct source-backed P1/P2 networking or service-lifecycle issue. Do not reopen the completed AdGuardHome trigger, firewall snapshot, DHCPv6 callback generation, 6rd/SIT, ZeroTier, process inventory or procps slices without new evidence.
+1. Refresh live `main` and the frozen backup; verify this checker-only follow-up is the main descendant and the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect exact-head detect-internet run after the compact-token correction. The previous run #48249364530 passed all four host regression binaries and failed only because a whitespace-stripped source string was compared against a non-stripped `return ret;` token.
+3. Reconcile the in-progress XY-C1 #48249364460 on production source SHA `d5e6596255ee9444efef9b7dd795e043c51174e6`; claim L3 only if Build, TRX verification and artifact upload all pass on that exact source SHA. Physical L4 remains NOT VERIFIED.
+4. Continue independent work while checks are pending; do not reopen completed process identity, firewall snapshot, DHCPv6 callback generation, 6rd/SIT, ZeroTier or AdGuardHome slices without new evidence.
 
 ## Previous BusyBox 64-bit procfs process-generation investigation (historical context)
 
