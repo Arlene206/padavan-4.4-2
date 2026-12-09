@@ -59,7 +59,9 @@ static int parse_killall5_omit_args(char **argv, pid_t **omit_pids,
     list = xzalloc(sizeof(*list));
     while (*argv) {
         char *arg = *argv++;
+        char *end;
         int omit;
+        int parse_error;
         if (arg[0] != '-' || arg[1] != 'o') {
             bb_error_msg("bad option '%s'", arg);
             free(list);
@@ -74,8 +76,11 @@ static int parse_killall5_omit_args(char **argv, pid_t **omit_pids,
             return -1;
         }
         errno = 0;
-        omit = bb_strtoi(arg, NULL, 10);
-        if (errno) {
+        end = arg;
+        omit = bb_strtoi(arg, &end, 10);
+        parse_error = errno;
+        if (!killall5_omit_pid_is_valid(
+                omit, parse_error, end != arg && *end == '\0')) {
             bb_error_msg("invalid number '%s'", arg);
             free(list);
             return -1;

@@ -3,6 +3,13 @@
 
 #include <errno.h>
 
+/* -o accepts exactly one positive, representable PID token. */
+static inline int
+killall5_omit_pid_is_valid(int parsed, int parse_error, int consumed_all)
+{
+    return parse_error == 0 && consumed_all && parsed > 0;
+}
+
 enum killall5_generation_decision {
     KILLALL5_GENERATION_ERROR = -1,
     KILLALL5_GENERATION_SKIP = 0,

@@ -4,6 +4,15 @@
 
 #include "killall5_scan_policy.h"
 
+static void test_omit_pid_requires_a_complete_positive_number(void)
+{
+    assert(killall5_omit_pid_is_valid(123, 0, 1));
+    assert(!killall5_omit_pid_is_valid(123, 0, 0));
+    assert(!killall5_omit_pid_is_valid(0, 0, 1));
+    assert(!killall5_omit_pid_is_valid(-1, 0, 1));
+    assert(!killall5_omit_pid_is_valid(123, ERANGE, 1));
+}
+
 static void test_incomplete_inventory_never_authorizes_signals(void)
 {
     assert(killall5_inventory_is_complete(0));
@@ -84,6 +93,7 @@ static void test_unexpected_identity_errors_abort_signal_pass(void)
 
 int main(void)
 {
+    test_omit_pid_requires_a_complete_positive_number();
     test_incomplete_inventory_never_authorizes_signals();
     test_staging_allocation_error_is_preserved();
     test_current_pid_generation_is_signalable();

@@ -68,6 +68,7 @@ def body(source: str, signature: str) -> str:
 
 
 KILL5_POLICY = (BB / "include/killall5_scan_policy.h").read_text()
+KILL5_TEST = (BB / "libbb/tests/killall5_scan_policy.c").read_text()
 
 alloc_scan = body(PROCPS, "static procps_status_t* FAST_FUNC alloc_procps_scan(")
 scan_entry = body(PROCPS, "procps_status_t* FAST_FUNC procps_scan(")
@@ -226,10 +227,14 @@ require("Returns NULL when procfs enumeration fails" in API,
 
 kill_main = body(KILL, "int kill_main(")
 killall5_parser = body(KILL, "static int parse_killall5_omit_args(")
-require("bb_strtoi(arg, NULL, 10)" in killall5_parser and
+require("bb_strtoi(arg, &end, 10)" in killall5_parser and
+        "end != arg && *end == '\\0'" in killall5_parser and
+        "killall5_omit_pid_is_valid(omit, parse_error" in killall5_parser and
         "xrealloc_vector(list, 2, *omit_count)" in killall5_parser and
-        "return -1;" in killall5_parser,
-        "killall5 must validate and stage every -o PID option before process side effects")
+        "return -1;" in killall5_parser and
+        "parsed > 0" in KILL5_POLICY and
+        "test_omit_pid_requires_a_complete_positive_number" in KILL5_TEST,
+        "killall5 must reject partial, non-positive or overflowing -o PID arguments before process side effects")
 killall5 = body(kill_main, "if (killall5)")
 parse_pos = killall5.index("parse_killall5_omit_args(argv")
 stop_pos = killall5.index("kill(-1, SIGSTOP)")

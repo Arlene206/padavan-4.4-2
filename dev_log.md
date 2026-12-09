@@ -1,3 +1,11 @@
+## 2026-12-09 — Reject partial or non-positive killall5 omit-PID arguments
+
+- `parse_killall5_omit_args()` called `bb_strtoi(arg, NULL, 10)`, so `-o123junk` was accepted as PID 123 because the conversion never checked the unconsumed suffix. It also accepted zero and negative values even though an omit entry must identify a real positive process.
+- Switched to end-pointer parsing and reject conversion errors, trailing bytes, empty conversions and non-positive values before staging the omit list. Added GNU89 policy tests for exact token, suffix, zero, negative and overflow outcomes, and strengthened the production source contract.
+- Parent main: `dc62b3e8068d5491909587d5c991dae656f68800`. Crond retired-snapshot cleanup regression `48311939854` PASS; its 7-step job and GNU89 ASan/UBSan crond child policy test passed. XY-C1 `48311939988` still building at last poll; other concurrent Actions for `dc62b3e8068d5491909587d5c991dae656f68800` were in progress.
+ 
+---
+
 ## 2026-12-09 — Reclaim removed crontab snapshots after their last child exits
 
 - BusyBox `crond` retained deleted `CronFile` snapshots after their final job/sendmail child exited; an existing FIXME in `check_completions()` documented this unbounded leak across crontab reloads. The reload path also freed only `cl_cmd`, leaking owned `cl_shell` and optional `cl_mailto` strings.

@@ -3,28 +3,31 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main parent for current crond slice: `c483576c565bab567b728f3277f21094f2cfddd1`.
+- Main parent for current killall5 parsing slice: `dc62b3e8068d5491909587d5c991dae656f68800`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not modify).
-- Multi-file changes use one complete Git tree/commit and a non-forced, expected-SHA main update.
+- Each multi-file source slice uses a complete Git tree/commit and a non-forced, expected-SHA update of main.
 
 ### Implemented in this session
-- MiniUPnP lease-file rewrite rejects embedded NUL/overlong physical records; staged replay mutates a temporary snapshot and publishes the current staged inode atomically.
-- Restored the MiniUPnP lease replay function definition after a stray comment opener had commented out its declaration/body prefix.
-- Fixed BusyBox `killall_by_name()` return behavior when the applet itself matched but external candidates disappeared before signaling; hard errors still win.
-- Fixed BusyBox `crond` retired-crontab memory leaks. Deleted `CronFile` snapshots are now unlinked/freed after their final tracked job/sendmail child exits; deleted lines free `cl_cmd`, `cl_shell`, and optional `cl_mailto`. UNKNOWN wait states keep the snapshot alive.
+- MiniUPnP lease-file rewriting rejects embedded NUL and overlong physical records; replay mutates a staging snapshot and atomically publishes the current staged inode.
+- Restored the accidentally commented-out MiniUPnP lease replay function declaration.
+- Fixed BusyBox `killall_by_name()` to preserve success for an intentional self-match when external candidates disappear before signaling.
+- Fixed BusyBox `crond` retired-crontab leaks: deleted snapshots are reclaimed when their final tracked job/sendmail child exits; owned command/shell/mail strings are released, and UNKNOWN child states retain the snapshot.
+- Fixed BusyBox `killall5 -o` parsing: partial numeric tokens such as `123junk`, zero and negative PIDs are rejected instead of silently accepting a numeric prefix.
 
-### Exact-SHA validation
-- PASS on `c483576c565bab567b728f3277f21094f2cfddd1`: BusyBox procps stat/killall `48310002387`; process lifecycle inventory `48310002523`; USB storage hotplug `48310002480`; MiniUPnP text safety `48310002446`; options parser `48310002267`; select bounds `48310002385`; UDP framing `48310002472`; NFQUEUE SSDP `48310002647`; SSDP header bounds `48310002453`; 802.1x `48310002436`; HTTPD security `48310002205`; AI handoff docs `48310002557`; NVRAM audit `48310002131`.
-- XY-C1 run `48310002430` was still executing Build at the last poll; require Build, TRX verification and artifact upload all PASS on one exact source SHA before any firmware L3 claim.
-- Crond cleanup C tests/source contract added in the current commit; exact-SHA validation pending.
+### Exact-SHA validation at parent `dc62b3e8068d5491909587d5c991dae656f68800`
+- PASS: crond daemon lifecycle regression `48311939854`, including GNU89 ASan/UBSan retired-crontab test, process lock and source contracts.
+- PASS: MiniUPnP select bounds `48311939894`; 802.1x `48311939833`; MiniUPnP network/lease text `48311939896`; SSDP M-SEARCH `48311939775`; AI handoff docs `48311939807`; UDP framing `48311939964`; workflow size guard `48311939947`; NFQUEUE SSDP `48311939997`; HTTPD security `48311939942`; MiniUPnP options parser `48311939937`; process lifecycle inventory `48311939789`.
+- In progress at last poll: XY-C1 firmware `48311939988`; NVRAM `48311939869`; USB hotplug `48311940004`; process inventory fail-closed `48311939952`. Require Build, TRX verification and artifact upload all PASS on one exact SHA before any firmware L3 claim.
 - Physical-router L4 is NOT VERIFIED.
+- The current killall5 full-token parser regression has just been committed; exact-SHA Actions pending.
 
 ### First task for the next session
-1. Check exact-SHA crond regression and XY-C1 Actions for the new commit, fix any source/test failure, and confirm the complete same-SHA Build + TRX + artifact chain.
-2. Continue another independently evidenced caller-backed service/process defect; do not repeat the MiniUPnP NUL/staging work, killall self-match or crond cleanup absent new evidence.
+1. Check the exact-SHA killall5 parser Actions, especially BusyBox GNU89/ASan/UBSan and source-contract checks; inspect and fix any failure.
+2. Poll XY-C1 plus NVRAM, USB and process inventory runs for the exact `dc62b3e8068d5491909587d5c991dae656f68800` SHA and verify the full firmware Build+TRX+artifact chain on one SHA.
+3. Continue another independently evidenced process/service bug without repeating the repaired MiniUPnP, killall self-match, crond cleanup or omit-PID parsing.
 
 ### Mandatory handoff checkpoint
-Every session MUST inspect live repository state and exact-SHA Actions before ending. If facts and first task remain accurate, do not create a no-op handoff commit.
+Every session MUST inspect live repository state and exact-SHA Actions before ending. Do not create a no-op handoff commit when the facts and first task remain accurate.
 
 # 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 
