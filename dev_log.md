@@ -1,3 +1,10 @@
+## 2026-12-09 — Make the MPPE lifecycle test header self-contained
+
+- The first exact-head run of the new partial-key ownership regression stopped at compile time because the standalone test included \`radius.h\` without the declarations for \`htonl()\` and \`ntohl()\`.
+- Added the standard networking declaration header before \`radius.h\`; production behavior is unchanged. The 802.1x workflow is rerun on this correction SHA.
+
+---
+
 ## 2026-12-09 — Release partial Microsoft MPPE key results
 
 - \`Radius_msg_get_ms_keys()\` returns a zero-initialized container even when one or both vendor attributes are absent or fail decryption. \`ieee802_1x_get_keys()\` previously entered cleanup only when the receive key length was nonzero, leaking the container and any independently decrypted send key when the receive key was missing or invalid.

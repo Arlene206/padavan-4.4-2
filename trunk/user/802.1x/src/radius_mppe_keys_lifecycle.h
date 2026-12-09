@@ -1,6 +1,7 @@
 #ifndef RADIUS_MPPE_KEYS_LIFECYCLE_H
 #define RADIUS_MPPE_KEYS_LIFECYCLE_H
 
+#include <arpa/inet.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
