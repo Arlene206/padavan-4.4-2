@@ -97,6 +97,38 @@ int eloop_register_read_sock(int sock, void (*handler)(int sock, void *eloop_ctx
 	return 0;
 }
 
+int eloop_unregister_read_sock(int sock)
+{
+	int i, j, removed = 0;
+
+	for (i = 0; i < eloop.reader_count; ) {
+		if (eloop.readers[i].sock != sock) {
+			i++;
+			continue;
+		}
+		for (j = i + 1; j < eloop.reader_count; j++)
+			eloop.readers[j - 1] = eloop.readers[j];
+		eloop.reader_count--;
+		removed++;
+	}
+
+	if (removed > 0) {
+		if (eloop.reader_count == 0) {
+			free(eloop.readers);
+			eloop.readers = NULL;
+			eloop.max_sock = 0;
+		} else {
+			eloop.max_sock = eloop.readers[0].sock;
+			for (i = 1; i < eloop.reader_count; i++) {
+				if (eloop.readers[i].sock > eloop.max_sock)
+					eloop.max_sock = eloop.readers[i].sock;
+			}
+		}
+	}
+
+	return removed;
+}
+
 int eloop_register_timeout(unsigned int secs, unsigned int usecs,
 			   void (*handler)(void *eloop_ctx, void *timeout_ctx),
 			   void *eloop_data, void *user_data)

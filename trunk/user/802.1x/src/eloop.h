@@ -15,6 +15,10 @@ int eloop_register_read_sock(int sock,
 					     void *sock_ctx),
 			     void *eloop_data, void *user_data);
 
+/* Unregister all read handlers for a descriptor. Call outside read callbacks.
+ * Returns the number of registrations removed. */
+int eloop_unregister_read_sock(int sock);
+
 /* Register timeout */
 int eloop_register_timeout(unsigned int secs, unsigned int usecs,
 			   void (*handler)(void *eloop_ctx, void *timeout_ctx),

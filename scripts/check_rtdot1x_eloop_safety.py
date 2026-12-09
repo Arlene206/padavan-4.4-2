@@ -11,6 +11,7 @@ RADIUS_POLICY = (ROOT / "radius_client_packet_debug_policy.h").read_text()
 RADIUS_TEST = (ROOT / "tests/radius_client_debug_bounds.c").read_text()
 RADIUS_RETRY_POLICY = (ROOT / "radius_client_retry_timer_policy.h").read_text()
 RADIUS_RETRY_TEST = (ROOT / "tests/radius_client_retry_timer_policy.c").read_text()
+RADIUS_HEADER = (ROOT / "radius_client.h").read_text()
 TIMEOUT_POLICY = (ROOT / "eloop_timeout_policy.h").read_text()
 WORKFLOW = Path(".github/workflows/rtdot1x-eloop-safety.yml").read_text()
 
@@ -168,4 +169,33 @@ assert timer_callback.index("eloop_register_timeout(first - now") < flush_positi
 assert flush_position < timer_callback.index("return;", flush_position)
 assert "802.1x RADIUS retry timer allocation-failure policy: PASS" in RADIUS_RETRY_TEST
 print("PASS: 802.1x RADIUS UDP debug prefix bounds contract")
+read_unregister = body(ELOOP, "int eloop_unregister_read_sock(")
+assert "eloop.reader_count--" in read_unregister
+assert "removed++" in read_unregister
+assert "eloop.max_sock" in read_unregister
+assert "return removed;" in read_unregister
+assert "int eloop_unregister_read_sock(int sock);" in HEADER
+assert "test_unregister_read_sock_removes_duplicate_registrations" in TEST
+assert "test_unregister_read_sock_keeps_other_readers_active" in TEST
+
+close_auth_sock = body(RADIUS_CLIENT, "static void Radius_client_close_auth_sock(")
+assert "*sock = -1;" in close_auth_sock
+assert "eloop_unregister_read_sock(fd)" in close_auth_sock
+assert "close(fd)" in close_auth_sock
+radius_clear = body(RADIUS_CLIENT, "void Radius_client_clear(rtapd *rtapd)")
+assert "Radius_client_flush(rtapd)" in radius_clear
+assert "Radius_client_close_auth_sock" in radius_clear
+assert "Radius_client_clear(rtapd);" in body(RADIUS_CLIENT, "void Radius_client_deinit(rtapd)")
+assert "void Radius_client_clear(rtapd *rtapd);" in RADIUS_HEADER
+
+multi_init_auth = body(RADIUS_CLIENT, "static int Radius_client_init_auth(rtapd *rtapd, int apidx)")
+assert multi_init_auth.index("Radius_change_server(") < multi_init_auth.index("Radius_client_close_auth_sock")
+assert multi_init_auth.index("eloop_register_read_sock(") < multi_init_auth.rindex("Radius_client_close_auth_sock")
+single_init_auth = body(RADIUS_CLIENT, "static int Radius_client_init_auth(rtapd *rtapd)")
+assert single_init_auth.index("Radius_change_server(") < single_init_auth.index("Radius_client_close_auth_sock")
+assert single_init_auth.index("eloop_register_read_sock(") < single_init_auth.rindex("Radius_client_close_auth_sock")
+assert RTO.count("Radius_client_clear(rtapd);") == 5
+assert "rtapd->radius->auth_serv_sock = -1;" not in RTO
+assert "rtapd->radius->mbss_auth_serv_sock[i] = -1;" not in RTO
 print("PASS: 802.1x RADIUS retry timer failure cleanup contract")
+print("PASS: 802.1x unregister and RADIUS socket lifecycle cleanup contract")

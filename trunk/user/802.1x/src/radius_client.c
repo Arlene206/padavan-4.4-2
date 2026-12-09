@@ -547,6 +547,21 @@ static void Radius_retry_primary_timer(void *eloop_ctx, void *timeout_ctx)
 		eloop_register_timeout(rtapd->conf->radius_retry_primary_interval, 0, Radius_retry_primary_timer, rtapd, NULL);
 }
 
+static void Radius_client_close_auth_sock(int *sock)
+{
+	int fd;
+
+	if (sock == NULL)
+		return;
+	fd = *sock;
+	*sock = -1;
+	if (fd >= 0) {
+		eloop_unregister_read_sock(fd);
+		close(fd);
+	}
+}
+
+
 #ifdef MULTIPLE_RADIUS
 static int Radius_client_init_auth(rtapd *rtapd, int apidx)
 {		
@@ -563,12 +578,15 @@ static int Radius_client_init_auth(rtapd *rtapd, int apidx)
 		return -1;
 	}
 
-	if (Radius_change_server(rtapd, rtapd->conf->mbss_auth_server[apidx], NULL, rtapd->radius->mbss_auth_serv_sock[apidx], 1))
+	if (Radius_change_server(rtapd, rtapd->conf->mbss_auth_server[apidx], NULL, rtapd->radius->mbss_auth_serv_sock[apidx], 1)) {
+		Radius_client_close_auth_sock(&rtapd->radius->mbss_auth_serv_sock[apidx]);
 		return -1;
+	}
 
 	if (eloop_register_read_sock(rtapd->radius->mbss_auth_serv_sock[apidx], Radius_client_receive, rtapd, (void *) RADIUS_AUTH))
 	{
 		DBGPRINT(RT_DEBUG_ERROR,"Could not register read socket for authentication server - iface-%d\n", apidx);
+		Radius_client_close_auth_sock(&rtapd->radius->mbss_auth_serv_sock[apidx]);
 		return -1;
 	}
 	return 0;
@@ -583,11 +601,15 @@ static int Radius_client_init_auth(rtapd *rtapd)
 		return -1;
 	}
 
-	Radius_change_server(rtapd, rtapd->conf->auth_server, NULL, rtapd->radius->auth_serv_sock, 1);
+	if (Radius_change_server(rtapd, rtapd->conf->auth_server, NULL, rtapd->radius->auth_serv_sock, 1)) {
+		Radius_client_close_auth_sock(&rtapd->radius->auth_serv_sock);
+		return -1;
+	}
 
 	if (eloop_register_read_sock(rtapd->radius->auth_serv_sock, Radius_client_receive, rtapd, (void *) RADIUS_AUTH))
 	{
 		DBGPRINT(RT_DEBUG_ERROR,"Could not register read socket for authentication server\n");
+		Radius_client_close_auth_sock(&rtapd->radius->auth_serv_sock);
 		return -1;
 	}
 	return 0;
@@ -654,14 +676,30 @@ int Radius_client_init(rtapd *rtapd)
 	return 0;
 }
 
-void Radius_client_deinit(rtapd *rtapd)
+void Radius_client_clear(rtapd *rtapd)
 {
-	if (!rtapd->radius)
+	int i;
+
+	if (!rtapd || !rtapd->radius)
 		return;
 
 	eloop_cancel_timeout(Radius_retry_primary_timer, rtapd, NULL);
-
 	Radius_client_flush(rtapd);
+#ifdef MULTIPLE_RADIUS
+	for (i = 0; i < MAX_MBSSID_NUM; i++)
+		Radius_client_close_auth_sock(&rtapd->radius->mbss_auth_serv_sock[i]);
+#else
+	Radius_client_close_auth_sock(&rtapd->radius->auth_serv_sock);
+#endif
+}
+
+
+void Radius_client_deinit(rtapd *rtapd)
+{
+	if (!rtapd || !rtapd->radius)
+		return;
+
+	Radius_client_clear(rtapd);
 	free(rtapd->radius->auth_handlers);
 	free(rtapd->radius);
 	rtapd->radius = NULL;

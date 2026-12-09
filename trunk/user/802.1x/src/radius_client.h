@@ -61,6 +61,7 @@ int Radius_client_send(rtapd *rtapd, struct radius_msg *msg, RadiusType msg_type
 u8 Radius_client_get_id(rtapd *rtapd);
 void Radius_client_flush(rtapd *rtapd);
 int Radius_client_init(rtapd *rtapd);
+void Radius_client_clear(rtapd *rtapd);
 void Radius_client_deinit(rtapd *rtapd);
 
 #endif /* RADIUS_CLIENT_H */

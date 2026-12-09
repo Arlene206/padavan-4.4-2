@@ -154,23 +154,17 @@ static void Handle_reload_config(
 		return;
 	}
 
-	/* TODO: update dynamic data based on changed configuration
-	 * items (e.g., open/close sockets, remove stations added to
-	 * deny list, etc.) */
-	Radius_client_flush(rtapd);
+	/* TODO: update other dynamic data based on changed configuration
+	 * items (e.g., stations added to the deny list). */
+	Radius_client_clear(rtapd);
 	Config_free(rtapd->conf);
 	rtapd->conf = newconf;
 	Apd_free_stas(rtapd);
 
-#ifdef MULTIPLE_RADIUS
-	for (i = 0; i < MAX_MBSSID_NUM; i++)
-		rtapd->radius->mbss_auth_serv_sock[i] = -1;
-#else
-	rtapd->radius->auth_serv_sock = -1;
-#endif
 
 	if (Radius_client_init(rtapd))
 	{
+		Radius_client_clear(rtapd);
 		DBGPRINT(RT_DEBUG_ERROR,"RADIUS client initialization failed.\n");
 		return;
 	}
@@ -489,6 +483,7 @@ static int Apd_setup_interface(rtapd *rtapd)
 
 	if (Radius_client_init(rtapd))
 	{
+		Radius_client_clear(rtapd);
 		DBGPRINT(RT_DEBUG_ERROR,"RADIUS client initialization failed.\n");
 		return -1;
 	}
@@ -593,22 +588,16 @@ static void Handle_usr1(int sig, void *eloop_ctx, void *signal_ctx)
 			continue;
 		}
 		
-		/* TODO: update dynamic data based on changed configuration
-		 * items (e.g., open/close sockets, remove stations added to
-		 * deny list, etc.) */
-		Radius_client_flush(rtapd);
+		/* TODO: update other dynamic data based on changed configuration
+	 * items (e.g., stations added to the deny list). */
+		Radius_client_clear(rtapd);
 		Config_free(rtapd->conf);
 		rtapd->conf = newconf;
 		Apd_free_stas(rtapd);
 		
-#ifdef MULTIPLE_RADIUS
-		for (i = 0; i < MAX_MBSSID_NUM; i++)
-			rtapd->radius->mbss_auth_serv_sock[i] = -1;
-#else
-		rtapd->radius->auth_serv_sock = -1;
-#endif
 		if (Radius_client_init(rtapd))
 		{
+			Radius_client_clear(rtapd);
 			DBGPRINT(RT_DEBUG_ERROR,"RADIUS client initialization failed.\n");
 			return;
 		}

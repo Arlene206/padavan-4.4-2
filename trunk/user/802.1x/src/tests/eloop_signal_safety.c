@@ -35,6 +35,67 @@ unused_read_callback(int sock, void *eloop_ctx, void *sock_ctx)
 	(void)sock_ctx;
 }
 
+
+static void
+counting_read_callback(int sock, void *eloop_ctx, void *sock_ctx)
+{
+	(void)sock;
+	(void)eloop_ctx;
+	(void)sock_ctx;
+	callback_count++;
+	eloop_terminate();
+}
+
+
+static void
+test_unregister_read_sock_removes_duplicate_registrations(void)
+{
+	int pipefd[2];
+
+	eloop_init(NULL);
+	assert(pipe(pipefd) == 0);
+	assert(eloop_register_read_sock(pipefd[0], counting_read_callback,
+	                                NULL, NULL) == 0);
+	assert(eloop_register_read_sock(pipefd[0], counting_read_callback,
+	                                NULL, NULL) == 0);
+	assert(eloop_unregister_read_sock(pipefd[0]) == 2);
+	assert(eloop_unregister_read_sock(pipefd[0]) == 0);
+	assert(write(pipefd[1], "x", 1) == 1);
+	callback_count = 0;
+	eloop_run();
+	assert(callback_count == 0);
+	eloop_destroy();
+	close(pipefd[0]);
+	close(pipefd[1]);
+}
+
+
+static void
+test_unregister_read_sock_keeps_other_readers_active(void)
+{
+	int low_pipe[2];
+	int high_pipe[2];
+
+	eloop_init(NULL);
+	assert(pipe(low_pipe) == 0);
+	assert(pipe(high_pipe) == 0);
+	assert(high_pipe[0] > low_pipe[0]);
+	assert(eloop_register_read_sock(low_pipe[0], counting_read_callback,
+	                                NULL, NULL) == 0);
+	assert(eloop_register_read_sock(high_pipe[0], unused_read_callback,
+	                                NULL, NULL) == 0);
+	assert(eloop_unregister_read_sock(high_pipe[0]) == 1);
+	assert(write(low_pipe[1], "x", 1) == 1);
+	callback_count = 0;
+	eloop_run();
+	assert(callback_count == 1);
+	eloop_destroy();
+	close(low_pipe[0]);
+	close(low_pipe[1]);
+	close(high_pipe[0]);
+	close(high_pipe[1]);
+}
+
 static void
 test_descriptor_registration_is_bounded(void)
 {
@@ -250,6 +311,8 @@ int
 main(void)
 {
 	test_descriptor_registration_is_bounded();
+	test_unregister_read_sock_removes_duplicate_registrations();
+	test_unregister_read_sock_keeps_other_readers_active();
 	test_timeout_registration_requires_handler();
 	test_timeout_deadline_arithmetic_is_checked();
 	test_registered_signal_must_be_catchable();
