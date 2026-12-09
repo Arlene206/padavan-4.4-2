@@ -142,7 +142,8 @@ down_published_gate = down.index(
     "route_lease_publish_status != 0 && !route_lease_published", down_publish
 )
 down_mark_present = down.index("route_lease_present =", down_published_gate)
-down_apply = down.index("vpn_client_route_lease_apply_record(&route_lease, 0)", down_mark_present)
+down_apply = down.index("vpn_client_route_lease_apply_record(", down_mark_present)
+assert "&route_lease, 0" in down[down_apply:down_apply + 160]
 assert down_publish < down_published_gate < down_mark_present < down_apply
 assert "route_status_accumulate(" in down
 assert "route_lease_publish_status" in down

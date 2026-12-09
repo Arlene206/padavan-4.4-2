@@ -1,5 +1,10 @@
 ## 2026-12-09 rolling-window rotation
 
+- [part-073.md](2026/12/part-073.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-09 — Finish bounded USB config string and source contracts** through **2026-12-09 — Validate PID-file notification and read-error gates**; 83507 UTF-8 bytes; Git blob `5208ae94a6a027038bfe6efa4864c79fe91e6627`.
+- The pre-rotation root `dev_log.md` contained 120 complete records (source blob `8a70cf7613d1177e1ed218b69d4cb8511679a1db`). The oldest 100 are archived verbatim; the newest 20 remain in root `dev_log.md`.
+
+## 2026-12-09 rolling-window rotation
+
 - [part-072.md](2026/12/part-072.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-09 — Drop RADIUS requests when retransmission timer allocation fails** through **2026-12-09 — Stop USB transfer loops on disconnect and reject truncated config inventories**; 98285 UTF-8 bytes; Git blob `c8fc28fcefd17616c13d45c68e364dc82be3dd92`.
 - The pre-rotation root `dev_log.md` contained 120 complete records (source blob `a1bd94c835637fbf1e699a2ff470369ae3f3a384`). The oldest 100 were archived verbatim; the newest 20 remain in root `dev_log.md`.
 
@@ -87,6 +92,7 @@
 
 | Archive file | Records | Date order | Bytes | Git blob SHA |
 |---|---:|---|---:|---|
+| `docs/dev-log/2026/12/part-073.md` | 100 | 2026-12-09 — Finish bounded USB config string and source contracts → 2026-12-09 — Validate PID-file notification and read-error gates | 83507 | `5208ae94a6a027038bfe6efa4864c79fe91e6627` |
 | `docs/dev-log/2026/12/part-072.md` | 100 | 2026-12-09 — Drop RADIUS requests when retransmission timer allocation fails → 2026-12-09 — Stop USB transfer loops on disconnect and reject truncated config inventories | 98285 | `c8fc28fcefd17616c13d45c68e364dc82be3dd92` |
 | `docs/dev-log/2026/12/part-071.md` | 100 | 2026-12-08 — Fail PoPToP self-pipe setup closed on fcntl errors → 2026-12-09 — Include 802.1x daemon sources in XY-C1 firmware validation triggers | 97247 | `17576e6034d7eed3aecfa1d644c5d3fe5d45fe09` |
 | `docs/dev-log/2026/12/part-070.md` | 100 | 2026-12-08 持续开发 → 2026-12-08 — Match PoPToP checker to quoted signal-policy test path | 100682 | `c3d9bb2499a0ebe810c745026385f0b51c621d24` |
