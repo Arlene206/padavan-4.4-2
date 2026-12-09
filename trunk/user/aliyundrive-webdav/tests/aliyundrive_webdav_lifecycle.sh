@@ -567,7 +567,7 @@ fi
 [ "$ald_process_pids" = "12345:123456" ] &&
 [ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 5 ] &&
 [ "$ald_proc_scan_entries" -ge 4 ] || {
-  echo "FAIL: pidof false-negative fallback did not retain stable identity while excluding kernel threads/zombies" >&2
+  echo "FAIL: pidof false-negative fallback did not retain stable identity while excluding kernel threads/zombies (state=${TEST_STATE_STATUS-} pids='${ald_process_pids-}' reads=$(command cat "$TEST_PROC_STAT_READS_FILE" 2>/dev/null || echo unreadable) scan_entries=${ald_proc_scan_entries-} discovered='${ald_proc_exe_identities-}' verified='${ald_proc_verified_identities-}' expected_uid=${ald_proc_expected_uid-} actual_uid=${ald_proc_actual_uid-} first_start=${ald_proc_first_starttime-} check_start=${ald_proc_check_starttime-})" >&2
   exit 1
 }
 echo "AliyunDrive procfs kernel-thread/zombie inventory regression: PASS"
