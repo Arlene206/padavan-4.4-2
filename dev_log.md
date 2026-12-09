@@ -1,3 +1,12 @@
+## 2026-12-09 — Close the reverse execve race in start-stop-daemon --name matching
+
+- `pid_is_name()` returned ABSENT immediately when its first `/proc/PID/stat` comm read did not equal `cmdname`. Linux `execve()` can change task comm while preserving PID `start_time`; a process could transition from a nonmatching executable to the daemon name after that single read, letting `--start` miss an already-running instance.
+- The comm-length policy now treats every readable, non-ambiguous comm string, including definite full-width length mismatches, as a snapshot. `pid_is_name()` always obtains a second snapshot before deciding; the existing snapshot policy returns UNKNOWN/`EAGAIN` if the values differ. Ambiguous 15-byte/full-15-byte observations remain UNKNOWN/`EOVERFLOW`.
+- Added a reverse-transition regression and strengthened the dedicated name checker and broader BusyBox procps checker to require two reads before the name decision. Exact-head GNU89 Werror ASan/UBSan and source-contract Actions are pending.
+- PoPToP IPv4 range parser policy workflow #48385963854 and AI handoff docs #48385963841 passed on predecessor `a1e0c1fada9bac1de51953f878b8276ca4629546`. No firmware target or hardware result is inferred.
+
+---
+
 ## 2026-12-09 — Align procps lifecycle checker with full-width comm fail-closed policy
 
 - The new dedicated start-stop-daemon name-boundary workflow passed, but the broader BusyBox procps stat-parser workflow failed at its existing source contract because it still required the old `strlen(p) >= COMM_LEN - 1` early-return implementation.

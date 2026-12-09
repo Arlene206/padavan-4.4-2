@@ -23,6 +23,14 @@ static void test_execve_name_change_is_unknown(void)
 	assert(errno == EAGAIN);
 }
 
+static void test_execve_from_nonmatching_to_expected_name_is_unknown(void)
+{
+	errno = 0;
+	assert(start_stop_daemon_name_snapshot_result(
+		"old-worker", "dnsmasq", "dnsmasq") == -1);
+	assert(errno == EAGAIN);
+}
+
 static void test_short_comm_length_is_unambiguous(void)
 {
 	assert(start_stop_daemon_name_comm_length_result(7, 7, 15) == 1);
@@ -33,9 +41,9 @@ static void test_short_comm_length_is_unambiguous(void)
 
 static void test_full_comm_cannot_match_shorter_or_longer_name(void)
 {
-	assert(start_stop_daemon_name_comm_length_result(15, 14, 15) == 0);
+	assert(start_stop_daemon_name_comm_length_result(15, 14, 15) == 1);
 	assert(errno == 0);
-	assert(start_stop_daemon_name_comm_length_result(15, 16, 15) == 0);
+	assert(start_stop_daemon_name_comm_length_result(15, 16, 15) == 1);
 	assert(errno == 0);
 }
 
@@ -69,6 +77,7 @@ int main(void)
 	test_stable_expected_process_name_matches();
 	test_stable_other_process_name_does_not_match();
 	test_execve_name_change_is_unknown();
+	test_execve_from_nonmatching_to_expected_name_is_unknown();
 	test_invalid_snapshot_arguments_are_rejected();
 	test_short_comm_length_is_unambiguous();
 	test_full_comm_cannot_match_shorter_or_longer_name();

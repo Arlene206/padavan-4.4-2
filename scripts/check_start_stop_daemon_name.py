@@ -26,7 +26,7 @@ def body(source: str, signature: str) -> str:
 
 read_comm = body(SOURCE, "static int start_stop_daemon_read_comm(")
 length_check = read_comm.index("start_stop_daemon_name_comm_length_result(")
-unknown_return = read_comm.index("if (name_length_status <= 0)", length_check)
+unknown_return = read_comm.index("if (name_length_status < 0)", length_check)
 publish_comm = read_comm.index("*comm = p", unknown_return)
 assert length_check < unknown_return < publish_comm
 assert "strlen(p)" in read_comm[length_check:unknown_return]
@@ -41,6 +41,12 @@ assert "errno = EOVERFLOW" in length_policy
 assert "errno = EPROTO" in length_policy
 
 pid_name = body(SOURCE, "static int pid_is_name(")
+first_comm_read = pid_name.index("start_stop_daemon_read_comm(")
+second_comm_read = pid_name.index(
+    "start_stop_daemon_read_comm(", first_comm_read + 1)
+name_compare = pid_name.index("start_stop_daemon_name_snapshot_result(")
+assert first_comm_read < second_comm_read < name_compare
+assert "strcmp(comm, cmdname)" not in pid_name
 assert "if (status <= 0)" in pid_name
 assert "return status;" in pid_name
 procinit = body(SOURCE, "static void do_procinit(")
@@ -55,6 +61,7 @@ for name in (
     "test_full_comm_cannot_match_shorter_or_longer_name",
     "test_full_comm_and_full_expected_name_are_unknown",
     "test_invalid_comm_lengths_fail_closed",
+    "test_execve_from_nonmatching_to_expected_name_is_unknown",
 ):
     assert name in TEST, f"missing truncated-comm regression: {name}"
 

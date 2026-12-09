@@ -8,8 +8,7 @@
 /*
  * Linux task comm stores at most max_comm_length bytes. A full-width
  * observation cannot distinguish an exact max-length name from a longer
- * name truncated by the kernel. If the requested name is also full width,
- * classify it as UNKNOWN instead of ABSENT so --start cannot duplicate it.
+ * name truncated by the kernel. If the requested name is also full width, classify it as UNKNOWN instead of ABSENT. Other readable comm strings, including definite length mismatches, remain valid snapshots and must be compared only after the second read to detect an execve() transition.
  */
 static inline int
 start_stop_daemon_name_comm_length_result(size_t observed_length,
@@ -26,7 +25,7 @@ start_stop_daemon_name_comm_length_result(size_t observed_length,
 		return -1;
 	}
 	errno = 0;
-	return observed_length == max_comm_length ? 0 : 1;
+	return 1;
 }
 
 /* PID start_time survives execve(); do not trust a name read that changes. */

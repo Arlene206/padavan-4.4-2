@@ -370,7 +370,7 @@ static int start_stop_daemon_read_comm(pid_t pid, char *buf,
 		int name_length_status = start_stop_daemon_name_comm_length_result(
 			strlen(p), strlen(cmdname), COMM_LEN - 1U);
 
-		if (name_length_status <= 0)
+		if (name_length_status < 0)
 			return name_length_status;
 	}
 	*comm = p;
@@ -387,13 +387,11 @@ static int pid_is_name(pid_t pid)
 	status = start_stop_daemon_read_comm(pid, buf, sizeof(buf), &comm);
 	if (status <= 0)
 		return status;
-	if (strcmp(comm, cmdname) != 0) {
-		errno = 0;
-		return 0;
-	}
-
-	/* execve() preserves PID start_time but may replace its comm field. */
-	status = start_stop_daemon_read_comm(
+	/*
+	 * Read twice even for an initial non-match: execve() preserves PID
+	 * start_time but may change a nonmatching comm into the requested name.
+	 */
+status = start_stop_daemon_read_comm(
 		pid, verified_buf, sizeof(verified_buf), &verified_comm);
 	if (status <= 0)
 		return status;

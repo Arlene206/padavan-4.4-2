@@ -12,11 +12,9 @@ Updated: 2026-12-09 (America/New_York)
 
 ## Active task
 
-The PoPToP IPv4 address-pool parser source fix is committed on `945c01e3be75d29a39d6928f213881d5893345e3`: it removes the empty-string overread in `isIpRange()`, validates every IPv4 component/range bound before using it, preserves all four legacy varying-octet positions and expands through bounded `snprintf()`. The new GNU89 `-Wall -Wextra -Werror` ASan/UBSan policy executable passed on that exact head. The PoPToP workflow failed only in the production source checker: its `SRC.index()` matched the forward declaration of `processIPStr()` rather than the implementation, so the body assertion was applied to the wrong text. This checker-only repair now anchors the actual function definition; its exact-head rerun is pending.
+BusyBox `start-stop-daemon --name` had a reverse `execve()` race: `pid_is_name()` returned ABSENT on the first nonmatching `/proc/PID/stat` comm read, before its second snapshot. Because `execve()` can change comm without changing PID `start_time`, a process could become the expected daemon between reads while the outer generation check remained unchanged; `--start` could then create a duplicate. The fix always reads comm twice before deciding, retains definite length mismatches as readable snapshots, and reports UNKNOWN/`EAGAIN` if the two values differ. Ambiguous 15-byte/full-15-byte observations remain UNKNOWN/`EOVERFLOW`. A reverse-transition regression and updates to both dedicated and broad procps source contracts are included; exact-head Actions pending.
 
-The preceding BusyBox `start-stop-daemon --name` 15-byte process-name-boundary slice passed its dedicated workflow on `b275c09b4b5a3df3ab20751c482e0dd9e41df109` (#48384630495). The broader BusyBox procps stat-parser source checker was aligned on `e98e15a16236f37219a669532d9c8ee4745d0fa8`; both the broader procps workflow #48384991225 and AI handoff contract #48384991371 passed on that exact SHA.
-
-The wpa_supplicant `os_exec(wait_completion=1)` EINTR correction is complete and green on `c11f907a505b50c7d8eb87f86aa093ceb09410c7`: the shared helper retries EINTR, validates exact child PID, preserves terminal errors and propagates `-1`; async mode is unchanged. Its dedicated workflow and AI handoff validator passed on that exact SHA.
+The PoPToP IPv4 range parser fix passed dedicated policy/source workflow #48385963854 and AI handoff docs #48385963841 on exact SHA `a1e0c1fada9bac1de51953f878b8276ca4629546`. The wpa_supplicant `os_exec(wait_completion=1)` EINTR correction passed its dedicated workflow and AI handoff validator on `c11f907a505b50c7d8eb87f86aa093ceb09410c7`.
 
 ## Completed source changes
 
@@ -52,9 +50,10 @@ The wpa_supplicant `os_exec(wait_completion=1)` EINTR correction is complete and
 
 ## Exact first action for the next GPT
 
-1. Verify the exact-head PoPToP PID-file workflow source-check step and AI handoff documentation contract on this checker repair. The sanitizer policy tests passed on product parent `945c01e`; the checker-only failure and repair are recorded above.
-2. Recheck XY-C1 firmware validation #48385592310 and NVRAM transaction audit #48385592235 on their exact `945c01e` SHA; do not infer a result from the subsequent checker-only commit.
-3. Continue with a distinct, built, caller-backed P1 process/service defect from the existing lifecycle inventory. Do not revisit orphan `lpd_lisa.c` and do not alter BusyBox init's intentional signal-driven wait semantics.
+1. Check exact-head `BusyBox start-stop-daemon process-name boundary regression` and `BusyBox procps stat parser stability regression` on the reverse-execve-race fix. Require GNU89 Werror ASan/UBSan policy PASS plus both source-contract checkers; triage any stale assertion from the job log.
+2. Check any older pending XY-C1 or NVRAM results only against their exact source SHA; do not transfer them to a newer main SHA.
+3. After this slice is green, continue with the next distinct, built, caller-backed P1 process/service defect from the existing lifecycle inventory. Do not revisit orphan `lpd_lisa.c` and do not alter BusyBox init's intentional signal-driven wait semantics.
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Before ending, compare live main, active source/test baseline, exact-head Actions, validation boundary, blockers and the first next task with this file. If accurate, leave it untouched and create no no-op commit. Never claim tests, target builds, artifacts or hardware checks that were not actually performed.
