@@ -7,7 +7,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include "../include/runsvdir_sigchld_policy.h"
+#include "../../include/runsvdir_sigchld_policy.h"
 
 struct wait_step {
 	pid_t result;

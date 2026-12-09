@@ -15,6 +15,8 @@ def require(condition: bool, message: str) -> None:
         raise SystemExit(f"BusyBox runsvdir SIGCHLD contract: FAIL: {message}")
 
 
+require('#include "../../include/runsvdir_sigchld_policy.h"' in TEST,
+        "the host regression must include the production runsvdir policy header")
 require('#include "runsvdir_sigchld_policy.h"' in SOURCE,
         "runsvdir must use the shared SIGCHLD/wait policy")
 begin = SOURCE.index("runsvdir_sigchld_guard_begin(&guard)")

@@ -34,7 +34,7 @@ Recover once, then continue the same authorized engineering task across conversa
 
 - Parent main: `0e59ab67b889d3196df41336dbcfa8dfda641788`. This source slice changes `trunk/user/busybox/busybox-1.24.x/runit/runsvdir.c`, adds `include/runsvdir_sigchld_policy.h`, a GNU89 ASan/UBSan policy test, a static integration checker and a dedicated GitHub Actions workflow.
 - The old `while (wait(NULL) != pid)` loop never handled terminal wait errors. If `runsvdir` inherited `SIGCHLD=SIG_IGN` across exec, the script child was auto-reaped and wait returned `ECHILD` forever. The guard now saves the inherited action, sets `SIG_DFL` before spawning the signal script, reaps any completed children, and restores the prior action after the script wait. The helper retries only `EINTR` and returns terminal errors rather than spinning.
-- Regression cases cover an actually inherited ignored disposition, a real child exit/wait, restoration, competing child reap, EINTR, ECHILD and invalid inputs. Dedicated workflow: `.github/workflows/busybox-runsvdir-sigchld.yml`. Local compilation was not available; exact-head Actions have not yet been observed.
+- Regression cases cover an actually inherited ignored disposition, a real child exit/wait, restoration, competing child reap, EINTR, ECHILD and invalid inputs. The host test includes the production header via `../../include/runsvdir_sigchld_policy.h` from its `libbb/tests` directory. Dedicated workflow: `.github/workflows/busybox-runsvdir-sigchld.yml`. Local compilation was not available; exact-head Actions have not yet been observed.
 
 ## Verification boundary
 
@@ -56,7 +56,7 @@ Recovery is read-only by default. Never commit merely because a GPT has taken ov
 ## Exact first action for the next GPT
 
 1. Refresh live `main` and the frozen backup; confirm main is a descendant of this runsvdir SIGCHLD source slice and the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect the exact-head `busybox-runsvdir-sigchld` Actions workflow for this commit. Confirm the GNU89 sanitizer regression and production integration checker pass; repair any exact failing step before unrelated work.
+2. Inspect the exact-head `busybox-runsvdir-sigchld` Actions workflow for the test-include correction. The previous run #48231974810 was pending at correction time; confirm both the GNU89 sanitizer regression and production integration checker pass, and inspect its logs if it fails.
 3. Reconcile XY-C1 run #48230727425 for `8f33cc55a5206c6b38f6f3374f8bc2640e9bdef1`; it was still building at the previous poll. Claim firmware L3 only if Build, TRX verification and artifact upload all pass on that same SHA. Continue with a distinct source-backed lifecycle defect after that.
 4. Do not repeat completed BusyBox pgrep/pidof, wpa_supplicant, Transmission or PPPD PID-file slices. Keep L4 NOT VERIFIED until real router hardware testing is recorded.
 

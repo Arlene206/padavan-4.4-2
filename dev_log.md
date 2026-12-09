@@ -1,3 +1,10 @@
+## 2026-12-09 — Correct runsvdir host-test include path
+
+- The source commit `2a6f00551a9ed983c57dd34fc56ae6422ecdf002` added the dedicated runsvdir SIGCHLD workflow. Reviewing the test's relative include against its actual `libbb/tests` directory showed it must traverse two parents to reach BusyBox's root `include` directory. Corrected the include and pinned the path in the static checker before relying on the first workflow result.
+- The original exact-head run #48231974810 was pending at this correction; its result will be recorded separately. This is a test-build correction only; production source is unchanged.
+
+---
+
 ## 2026-12-09 — Restore runsvdir child waits when SIGCHLD is inherited ignored
 
 - `runit/runsvdir.c` waited for its `-s SCRIPT` child with `while (wait(NULL) != pid)`. An ignored `SIGCHLD` disposition survives `execve`; in that environment children are auto-reaped, `wait()` returns `ECHILD`, and the old loop spins forever, preventing the signal action from completing. Any other wait error also caused the same unbounded loop.
