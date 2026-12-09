@@ -179,6 +179,11 @@ if "config_status = libusb_get_active_config_descriptor(dev, &config);" not in d
    "usb_modeswitch_interface_array_is_valid(" not in detach or \
    "libusb_free_config_descriptor(config);" not in detach:
     fail("detachDrivers must validate active configuration results and release descriptors")
+invalid_config_start = detach.index("if (!usb_modeswitch_interface_array_is_valid(")
+invalid_config_end = detach.index("for (i = 0; i < config->bNumInterfaces; i++)", invalid_config_start)
+invalid_config_branch = detach[invalid_config_start:invalid_config_end]
+if "abortExit();" not in invalid_config_branch or "return 2;" in invalid_config_branch:
+    fail("detachDrivers must abort mode switching on active-configuration lookup failure, not treat it as platform-not-supported")
 if "libusb_free_config_descriptor(config);\n\t\t\t\treturn 2;" not in detach:
     fail("detachDrivers must release the config descriptor before the unsupported-driver return")
 

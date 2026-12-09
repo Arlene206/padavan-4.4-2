@@ -1,3 +1,10 @@
+## 2026-12-09 — Do not continue USB mode switching after driver-enumeration failure
+
+- Follow-up call-site review showed `detachDrivers()` is ignored by almost every switching path; returning the legacy `2` platform-not-supported code on an active-configuration query failure would let those paths continue sending mode-switch messages without knowing the driver/interface set.
+- Kept `2` for the explicit `LIBUSB_ERROR_NOT_SUPPORTED` platform case, but active-configuration query/shape failure now reports the error and calls `abortExit()` before any switch sequence can proceed. Added a source contract distinguishing the fatal query failure from the platform fallback. Exact-head Actions pending.
+
+---
+
 ## 2026-12-09 — Reject negative MBIM alternate-setting counts
 
 - Review found `libusb_interface.num_altsetting` is a signed `int`, but the structural guard accepted `size_t`. A corrupt negative count would be converted to a large unsigned value and incorrectly pass the nonzero check when the pointer was non-NULL.

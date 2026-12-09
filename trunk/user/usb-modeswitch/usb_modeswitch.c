@@ -1580,9 +1580,10 @@ int detachDrivers()
 		if (config != NULL)
 			libusb_free_config_descriptor(config);
 		SHOW_PROGRESS(output,
-			" Active configuration descriptor unavailable (error %d); cannot inspect drivers.\n",
+			" Active configuration descriptor unavailable (error %d); cannot inspect drivers. Abort\n",
 			config_status);
-		return 2;
+		abortExit();
+		return 0;
 	}
 
 	for (i = 0; i < config->bNumInterfaces; i++) {
