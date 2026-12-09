@@ -26,6 +26,14 @@ static void test_execve_between_reads_is_unknown(void)
 	assert(errno == EAGAIN);
 }
 
+static void test_execve_from_nonmatching_to_expected_is_unknown(void)
+{
+	errno = 0;
+	assert(start_stop_daemon_exec_path_snapshot_result(
+		"/usr/sbin/worker", "/usr/sbin/pppd", "/usr/sbin/pppd") == -1);
+	assert(errno == EAGAIN);
+}
+
 static void test_invalid_snapshot_arguments_are_rejected(void)
 {
 	errno = 0;
@@ -45,6 +53,7 @@ int main(void)
 	test_stable_expected_executable_matches();
 	test_stable_other_executable_does_not_match();
 	test_execve_between_reads_is_unknown();
+	test_execve_from_nonmatching_to_expected_is_unknown();
 	test_invalid_snapshot_arguments_are_rejected();
 	puts("BusyBox start-stop-daemon stable executable snapshot regression: PASS");
 	return 0;

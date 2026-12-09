@@ -1,3 +1,12 @@
+## 2026-12-10 — Close the start-stop-daemon -x nonmatch-to-match execve window
+
+- Parent SHA: a55a0aba95baa8c42faa3e94c44455e0d65d19d1. Source review found pid_is_exec() only re-read /proc/PID/exe when its first symlink target already matched --exec. A process could execve() from another image into the requested executable between the first read and cmdline fallback; because execve preserves PID start_time, this transition could be missed and a duplicate daemon launched.
+- The active pid_is_exec() now takes two executable-link samples before classifying either a match or a stable nonmatch. Changed snapshots return UNKNOWN/EAGAIN, stable positive matches return 1, and only stable nonmatches continue to the existing cmdline fallback. ENOENT/ESRCH behavior remains consistent with the former positive-match path.
+- Added a nonmatching-to-requested-path execve transition case to the GNU89/ASan/UBSan policy test, a dedicated production source checker, and a push/PR regression workflow. The same helper test retains stable positive, stable negative, changed-positive and invalid-argument cases.
+- Exact-host and exact-head Actions for this source SHA are pending. Target BusyBox/MIPS and physical-router L4 are not verified.
+
+---
+
 ## 2026-12-10 — Compact roadmap and verify daemon signal-wait regressions
 
 - Parent main SHA: a46b0edcba1cff12c25d4b4a6ddebbf70825d2a7. Handoff docs workflow #48403334402 failed only because REFACTOR_ROADMAP.md was 132,316 UTF-8 bytes, above the 131,072-byte guard. Replaced duplicated runsvdir top entries with one concise verified record and removed repeated horizontal-rule whitespace; new size is 130624 bytes (saved 1692 bytes).

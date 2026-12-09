@@ -262,32 +262,35 @@ static int pid_is_exec(pid_t pid)
 	procname = buf + sprintf(buf, "/proc/%u/exe", (unsigned)pid) - 3;
 	exelink = xmalloc_readlink(buf);
 	if (exelink) {
-		match = (strcmp(execname, exelink) == 0);
-		if (match) {
-			verified_exelink = xmalloc_readlink(buf);
-			if (!verified_exelink) {
-				error = errno ? errno : EIO;
-				free(exelink);
-				if (error == ENOENT || error == ESRCH) {
-					errno = 0;
-					return 0;
-				}
-				errno = error;
-				return -1;
-			}
-			stable_match = start_stop_daemon_exec_path_snapshot_result(
-				exelink, verified_exelink, execname);
-			error = errno;
+		/*
+		 * execve() preserves PID start_time. Re-read /proc/PID/exe even
+		 * when the first path is not a match, or a process changing into
+		 * the requested executable could be missed during this scan.
+		 */
+		verified_exelink = xmalloc_readlink(buf);
+		if (!verified_exelink) {
+			error = errno ? errno : EIO;
 			free(exelink);
-			free(verified_exelink);
-			if (stable_match < 0) {
-				errno = error ? error : EIO;
-				return -1;
+			if (error == ENOENT || error == ESRCH) {
+				errno = 0;
+				return 0;
 			}
-			errno = 0;
-			return stable_match;
+			errno = error;
+			return -1;
 		}
+		stable_match = start_stop_daemon_exec_path_snapshot_result(
+			exelink, verified_exelink, execname);
+		error = errno;
 		free(exelink);
+		free(verified_exelink);
+		if (stable_match < 0) {
+			errno = error ? error : EIO;
+			return -1;
+		}
+		if (stable_match == 1) {
+			errno = 0;
+			return 1;
+		}
 		errno = 0;
 	} else {
 		error = errno ? errno : EIO;

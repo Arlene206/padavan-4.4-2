@@ -5,23 +5,26 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Development branch: main; source/test checkpoint before this docs compaction is a46b0edcba1cff12c25d4b4a6ddebbf70825d2a7. runsvdir, telnetd and iproute2 focused host regressions have passed on their exact SHAs; this commit brings REFACTOR_ROADMAP.md under the handoff hard-size limit.
+- Development branch: main; source/test baseline is a55a0aba95baa8c42faa3e94c44455e0d65d19d1. This commit closes a start-stop-daemon -x false-negative window when a PID execs from a nonmatching image into the requested path between procfs observations.
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, move, delete, merge or use for development.
 - Closed legacy PR #1 (AliDDNS CA bootstrap/HMAC) was audited file by file; current main already contains its meaningful source, tests and workflow, with subsequent hardening. No port or merge is required.
 - Startup recovery (protocol, handoff, live main, roadmap, log index, recent log entries, branch inventory and legacy PR inventory) was performed once this session. Do not repeat broad audits without material repository changes.
 
 ## Active task
 
-Recent built-code fixes and exact verification:
-- BusyBox runsvdir control-signal handoff: source SHA cb4949aea668db90a56b13bd481d5bd82f64070f. The event loop replaces the racy shared bb_got_signal read/clear with masked volatile sig_atomic_t pending bits, dispatches all captured events, and keeps the pre-vfork runsv respawn guard connected. Exact workflow #48402748768 PASS (both GNU89/Werror/ASan/UBSan policy binaries and source integration checker); process lifecycle inventory #48402748827 PASS.
-- BusyBox telnetd bounded waitpid EINTR: policy SHA ae74101e91ad952ca3171bd914fdcc4c2dd0019e; regression fixture correction SHA 43b350e2849bffeffec561c012959c6333eae549. Eight retries after the first interrupted wait require nine EINTR results. Exact telnetd workflow #48403170208 PASS and process lifecycle inventory #48403170236 PASS.
-- BusyBox inetd source-checker repair: SHA fafdc6662fa4714caa414b073a49233f7f6eee62; exact inetd regression #48400367278 PASS.
-- iproute2 child wait EINTR bound: latest source SHA a46b0edcba1cff12c25d4b4a6ddebbf70825d2a7; exact waitpid regression #48403334455 PASS and workflow-size guard #48403334484 PASS. Process inventory #48403334827, HTTPD #48403334427, NVRAM #48403334340 and XY-C1 firmware validation #48403334447 were in progress at last check.
-- Prior exact-head 802.1x and MiniUPnP descriptor/datagram/SSDP/parser/network regressions passed on cb4949. HTTPD and USB runs from that prior SHA were cancelled; never label them passed.
-- AI handoff docs check #48403334402 failed because REFACTOR_ROADMAP.md had 132,316 UTF-8 bytes (limit 131,072). This docs-only commit replaces redundant top runsvdir entries and compresses repeated separators; new roadmap size is 130624 UTF-8 bytes. Check exact-head docs workflow after commit.
-- No full BusyBox MIPS build, XY-C1 TRX artifact or physical-router L4 pass is claimed.
+BusyBox start-stop-daemon -x executable identity:
+- Existing pid_is_exec() read /proc/PID/exe a second time only when its first link already matched --exec. A PID can execve() from a nonmatching image into the requested executable while keeping the same start_time; the initial nonmatch could skip it and permit a duplicate daemon start.
+- This source slice reads the executable link twice for every readable /proc/PID/exe target, before either positive or negative classification. Changed snapshots return UNKNOWN/EAGAIN; stable positive matches return 1; only stable nonmatches continue to the existing cmdline fallback.
+- Added nonmatching-to-expected execve transition coverage, a standalone source checker and a push/PR GNU89/Werror/ASan/UBSan workflow. Files: debianutils/start_stop_daemon.c, include/start_stop_daemon_exec_policy.h (unchanged policy contract), libbb/tests/start_stop_daemon_exec_path_policy.c, scripts/check_start_stop_daemon_exec.py, .github/workflows/start-stop-daemon-exec-regression.yml, dev_log.md, SESSION_HANDOFF.md and REFACTOR_ROADMAP.md.
+- Exact-host and exact-head Actions pending; no BusyBox MIPS firmware/TRX or router L4 claim.
 
-Frozen backup remains backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
+Prior exact-SHA checks:
+- runsvdir signal policy/source integration #48402748768 PASS; process inventory #48402748827 PASS.
+- telnetd bounded EINTR #48403170208 PASS; process inventory #48403170236 PASS.
+- iproute2 waitpid EINTR #48403334455 PASS; process inventory #48403334827 PASS.
+- AI handoff documentation contract #48403575392 PASS after roadmap compaction to 130,624 UTF-8 bytes.
+- Latest inetd bounded-reaper source SHA a55a0aba95baa8c42faa3e94c44455e0d65d19d1: focused regression #48404182381, process inventory #48404182213, HTTPD #48404182204, USB #48404182375, NVRAM #48404182450 and XY-C1 #48404182277 were in progress at last check.
+- Frozen backup remains backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
 
 ## Completed source changes
 
@@ -93,10 +96,10 @@ Frozen backup remains backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and backup; ensure backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
-2. Check push Actions for the docs compaction commit. AI handoff documentation contract must pass its roadmap hard-size and log archive checks; verify all results against that exact SHA.
-3. Fetch final statuses for process inventory, HTTPD, NVRAM and XY-C1 on source SHA a46b0edcba1cff12c25d4b4a6ddebbf70825d2a7. Do not infer firmware level/artifact until explicitly reported.
-4. Continue the next caller-backed source defect from REFACTOR_ROADMAP.md. Keep atomic complete-tree commits and non-force expected-SHA updates on main only; never touch backup.
+1. Fetch live main and immutable backup; confirm the backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+2. Fetch exact-head start-stop-daemon -x regression. Require GNU89/Werror/ASan/UBSan executable-path policy test and production source checker PASS; inspect first failing log if red.
+3. Fetch final Actions for inetd bounded reaper on a55a0aba95baa8c42faa3e94c44455e0d65d19d1, and verify the process inventory and XY-C1 build separately against that same SHA.
+4. Continue the remaining start-stop-daemon caller path and other P1 process lifecycle work only after the -x slice is validated. Firmware L3 requires same-SHA Build/TRX/artifact; L4 is separate. Keep atomic tree commits and non-force expected-SHA updates on main only.
 
 ## Mandatory handoff checkpoint
 

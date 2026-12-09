@@ -1,0 +1,52 @@
+name: BusyBox start-stop-daemon executable-path snapshot regression
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/start-stop-daemon-exec-regression.yml"
+      - "scripts/check_start_stop_daemon_exec.py"
+      - "trunk/user/busybox/busybox-1.24.x/debianutils/start_stop_daemon.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_exec_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_exec_path_policy.c"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/start-stop-daemon-exec-regression.yml"
+      - "scripts/check_start_stop_daemon_exec.py"
+      - "trunk/user/busybox/busybox-1.24.x/debianutils/start_stop_daemon.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_exec_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_exec_path_policy.c"
+
+permissions:
+  contents: read
+
+jobs:
+  start-stop-daemon-exec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guard exact checked-out revision
+        env:
+          SOURCE_SHA: \${{ github.sha }}
+        run: |
+          set -eu
+          test -n "$SOURCE_SHA"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Compile executable-path policy regression (GNU89, Werror, ASan, UBSan)
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \\
+            -fno-omit-frame-pointer -O1 \\
+            -I trunk/user/busybox/busybox-1.24.x/include \\
+            trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_exec_path_policy.c \\
+            -o "$RUNNER_TEMP/start-stop-daemon-exec-policy"
+      - name: Run executable-path policy regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/start-stop-daemon-exec-policy"
+      - name: Verify production -x transition handling
+        run: python3 scripts/check_start_stop_daemon_exec.py
