@@ -150,4 +150,25 @@ xupnpd_parse_proc_stat_start_time(const char *contents, size_t length,
 	return -1;
 }
 
+
+/* Actions allowed after the original process generation has disappeared. */
+typedef enum {
+	XUPNPD_STALE_RESTART_NONE = 0,
+	XUPNPD_STALE_RESTART_UNLINK_PIDFILE = 1,
+	XUPNPD_STALE_RESTART_WITH_MISSING_PIDFILE = 2
+} xupnpd_stale_restart_action_t;
+
+static inline xupnpd_stale_restart_action_t
+xupnpd_stale_restart_decide(int generation_state, pid_t pidfile_pid,
+			    int pidfile_missing, pid_t expected_pid)
+{
+	if (expected_pid <= 0 || generation_state != 0)
+		return XUPNPD_STALE_RESTART_NONE;
+	if (pidfile_pid == expected_pid)
+		return XUPNPD_STALE_RESTART_UNLINK_PIDFILE;
+	if (pidfile_missing && pidfile_pid < 0)
+		return XUPNPD_STALE_RESTART_WITH_MISSING_PIDFILE;
+	return XUPNPD_STALE_RESTART_NONE;
+}
+
 #endif /* XUPNPD_RESTART_PIDFILE_POLICY_H */

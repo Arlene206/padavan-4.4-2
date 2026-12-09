@@ -60,9 +60,39 @@ static void test_proc_stat_start_time_parser(void)
 	assert(errno == ERANGE);
 }
 
+
+static void test_stale_restart_decision(void)
+{
+	const pid_t expected_pid = 4242;
+
+	assert(xupnpd_stale_restart_decide(
+		0, expected_pid, 0, expected_pid) ==
+		XUPNPD_STALE_RESTART_UNLINK_PIDFILE);
+	assert(xupnpd_stale_restart_decide(
+		0, -1, 1, expected_pid) ==
+		XUPNPD_STALE_RESTART_WITH_MISSING_PIDFILE);
+
+	/* A live process, reused PID, or unknown procfs state must fail closed. */
+	assert(xupnpd_stale_restart_decide(
+		1, expected_pid, 0, expected_pid) == XUPNPD_STALE_RESTART_NONE);
+	assert(xupnpd_stale_restart_decide(
+		2, expected_pid, 0, expected_pid) == XUPNPD_STALE_RESTART_NONE);
+	assert(xupnpd_stale_restart_decide(
+		-1, expected_pid, 0, expected_pid) == XUPNPD_STALE_RESTART_NONE);
+	assert(xupnpd_stale_restart_decide(
+		2, -1, 1, expected_pid) == XUPNPD_STALE_RESTART_NONE);
+	assert(xupnpd_stale_restart_decide(
+		0, 7000, 0, expected_pid) == XUPNPD_STALE_RESTART_NONE);
+	assert(xupnpd_stale_restart_decide(
+		0, -1, 0, expected_pid) == XUPNPD_STALE_RESTART_NONE);
+	assert(xupnpd_stale_restart_decide(
+		0, -1, 1, 0) == XUPNPD_STALE_RESTART_NONE);
+}
+
 int main(void)
 {
 	test_pidfile_parser();
 	test_proc_stat_start_time_parser();
+	test_stale_restart_decision();
 	return 0;
 }

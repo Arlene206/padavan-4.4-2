@@ -46,7 +46,23 @@ assert "lua_core_read_proc_start_time(main_pid,&main_start_time)" in restart
 assert "lua_core_pid_generation_state(" in restart
 assert "if(identity_status != 1)" in restart
 assert "kill(main_pid,SIGTERM)" in restart
-assert "lua_core_restart_if_stale(pidfile,main_pid,cmd)" in restart
+assert "lua_core_restart_if_stale(" in restart
+assert restart.count("lua_core_restart_if_stale(pidfile,main_pid,main_start_time,cmd)") == 2
+assert "lua_core_restart_if_stale(\n                        pidfile,main_pid,main_start_time,cmd)" in restart
+assert "(void)system(cmd)" not in restart
+assert "xupnpd_stale_restart_decide(" in policy
+assert "generation_state != 0" in policy
+assert "pidfile_missing && pidfile_pid < 0" in policy
+assert "xupnpd_stale_restart_decide(" in stale
+assert stale.count("lua_core_pid_generation_state(expected_pid,expected_start_time)") >= 3
+assert stale.count("lua_core_readpidfile(pidfile)") >= 3
+assert "current_pid != expected_pid" in stale
 assert "unlink(pidfile)" in stale and "system(cmd)" in stale
-assert "test_pidfile_parser" in tests and "test_proc_stat_start_time_parser" in tests
-print("xupnpd restart binds PID-file target to the requesting process generation: PASS")
+assert stale.index("lua_core_pid_generation_state(expected_pid,expected_start_time)") < stale.index("unlink(pidfile)")
+assert stale.index("current_pid = lua_core_readpidfile(pidfile);", stale.index("unlink(pidfile)")) < stale.rindex("system(cmd)")
+assert stale.rindex("lua_core_pid_generation_state(expected_pid,expected_start_time)") < stale.rindex("system(cmd)")
+assert "test_pidfile_parser" in tests
+assert "test_proc_stat_start_time_parser" in tests
+assert "test_stale_restart_decision" in tests
+assert "XUPNPD_STALE_RESTART_WITH_MISSING_PIDFILE" in tests
+print("xupnpd stale restart revalidates PID generation before cleanup and launch: PASS")

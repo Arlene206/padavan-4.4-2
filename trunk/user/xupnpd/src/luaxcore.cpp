@@ -2351,17 +2351,44 @@ static pid_t lua_core_readpidfile(const char* path)
 
 /* Run the replacement only after the original generation has disappeared. */
 static void lua_core_restart_if_stale(const char *pidfile,pid_t expected_pid,
+                                      unsigned long long expected_start_time,
                                       const char *cmd)
 {
     pid_t current_pid = lua_core_readpidfile(pidfile);
+    int pidfile_missing = (current_pid < 0 && errno == ENOENT);
+    int identity_status = lua_core_pid_generation_state(
+        expected_pid,expected_start_time);
+    xupnpd_stale_restart_action_t action = xupnpd_stale_restart_decide(
+        identity_status,current_pid,pidfile_missing,expected_pid);
 
-    if(current_pid == expected_pid)
+    if(action == XUPNPD_STALE_RESTART_UNLINK_PIDFILE)
     {
-        if(unlink(pidfile) == 0 || errno == ENOENT)
-            (void)system(cmd);
+        /* Recheck both the generation and the pidfile before unlinking. */
+        if(lua_core_pid_generation_state(expected_pid,expected_start_time) != 0)
+            return;
+        current_pid = lua_core_readpidfile(pidfile);
+        if(current_pid != expected_pid)
+            return;
+        if(lua_core_pid_generation_state(expected_pid,expected_start_time) != 0)
+            return;
+        if(unlink(pidfile) != 0 && errno != ENOENT)
+            return;
     }
-    else if(current_pid < 0 && errno == ENOENT)
-        (void)system(cmd);
+    else if(action != XUPNPD_STALE_RESTART_WITH_MISSING_PIDFILE)
+        return;
+
+    /*
+     * A replacement may publish its pidfile while cleanup is in progress.
+     * Never start another instance unless the file is still absent and the
+     * original PID generation is still verifiably gone.
+     */
+    current_pid = lua_core_readpidfile(pidfile);
+    if(current_pid >= 0 || errno != ENOENT)
+        return;
+    if(lua_core_pid_generation_state(expected_pid,expected_start_time) != 0)
+        return;
+
+    (void)system(cmd);
 }
 
 static int lua_core_restart(lua_State* L)
@@ -2406,9 +2433,10 @@ static int lua_core_restart(lua_State* L)
                 current_pid = lua_core_readpidfile(pidfile);
                 if(current_pid < 0)
                 {
-                    if(errno == ENOENT &&
-                       lua_core_pid_generation_state(main_pid,main_start_time) == 0)
-                        (void)system(cmd);
+                    if(errno != ENOENT)
+                        exit(0);
+                    lua_core_restart_if_stale(
+                        pidfile,main_pid,main_start_time,cmd);
                     exit(0);
                 }
                 if(current_pid != main_pid)
@@ -2418,7 +2446,7 @@ static int lua_core_restart(lua_State* L)
                     main_pid,main_start_time);
                 if(identity_status == 0)
                 {
-                    lua_core_restart_if_stale(pidfile,main_pid,cmd);
+                    lua_core_restart_if_stale(pidfile,main_pid,main_start_time,cmd);
                     exit(0);
                 }
                 if(identity_status != 1)
@@ -2439,7 +2467,8 @@ static int lua_core_restart(lua_State* L)
                             main_pid,main_start_time);
                         if(identity_status == 0)
                         {
-                            (void)system(cmd);
+                            lua_core_restart_if_stale(
+                                pidfile,main_pid,main_start_time,cmd);
                             exit(0);
                         }
                         if(identity_status != 1)
@@ -2455,7 +2484,7 @@ static int lua_core_restart(lua_State* L)
                         main_pid,main_start_time);
                     if(identity_status == 0)
                     {
-                        lua_core_restart_if_stale(pidfile,main_pid,cmd);
+                        lua_core_restart_if_stale(pidfile,main_pid,main_start_time,cmd);
                         exit(0);
                     }
                     if(identity_status != 1)
