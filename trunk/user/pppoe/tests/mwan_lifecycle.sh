@@ -30,7 +30,16 @@ MOCK
 cat > "$BIN/ip" <<'MOCK'
 #!/bin/sh
 printf 'ip %s\n' "$*" >> "$LOG"
-if [ "$1" = link ] && [ "$2" = add ] && [ "${FAIL_IP_ADD:-}" = "$5" ]; then exit 31; fi
+if [ "$1" = link ] && [ "$2" = del ]; then
+  [ "${FAIL_IP_DELETE:-}" != "$3" ] || exit 33
+  rmdir "$SYS_NET/$3" 2>/dev/null || exit 34
+  exit 0
+fi
+if [ "$1" = link ] && [ "$2" = add ]; then
+  [ "${FAIL_IP_ADD:-}" != "$5" ] || exit 31
+  mkdir "$SYS_NET/$5" || exit 35
+  exit 0
+fi
 exit 0
 MOCK
 cat > "$BIN/ifconfig" <<'MOCK'
@@ -61,16 +70,18 @@ grep -q 'mwan_command_available()' "$SCRIPT" || fail "PATH-based required applet
   printf '%s\\n' "$mwan_shebang" 'command() { return 127; }'
   sed -e "s|/tmp/ppp|$OPTIONS|g" -e "s|/sys/class/net|$SYS_NET|g" -e "s|/usr/sbin/pppd|$BIN/pppd|g" "$SCRIPT" | sed '1d'
 } < "$SCRIPT" > "$RUN_SCRIPT"
-export PATH="$BIN:$PATH" LOG NVRAM_LOG
+export PATH="$BIN:$PATH" LOG NVRAM_LOG SYS_NET
 reset() {
   rm -f "$OPTIONS"/options.wan* "$OPTIONS"/.options.wan*
+  rm -rf "$SYS_NET"/macvlan*
   printf 'aa:bb:cc:dd:ee:ff\n' > "$SYS_NET/eth3/address"
   : > "$LOG"; : > "$NVRAM_LOG"
-  unset FAIL_NVRAM FAIL_NVRAM_STATUS FAIL_IP_ADD FAIL_IFCONFIG FAIL_PPPD_FILE || true
+  unset FAIL_NVRAM FAIL_NVRAM_STATUS FAIL_IP_ADD FAIL_IP_DELETE FAIL_IFCONFIG FAIL_PPPD_FILE || true
   export TEST_SYNC=0 TEST_PPP_NUM=2 TEST_VLAN_ENABLE=0 TEST_VLAN_ID=35
   export TEST_USER=normal-user TEST_PASS=normal-pass TEST_MTU=1492 TEST_MRU=1492
 }
 run() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked; RC=$?; set -e; }
+run_cleanup() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked --cleanup; RC=$?; set -e; }
 run_with_path() { set +e; env PATH="$1" /bin/sh "$RUN_SCRIPT" --rc-lifecycle-locked; RC=$?; set -e; }
 
 reset; run
@@ -92,6 +103,41 @@ run_with_path "$T/empty-path-component:$BIN:$HOST_PATH:"
 [ "$RC" -eq 0 ] || fail "multi-component trailing-colon PATH status $RC"
 [ "$(grep -c '^pppd file ' "$LOG")" -eq 2 ] || fail "trailing-colon PATH did not resolve every required command"
 echo 'PPPoE-MWAN resolves every PATH component with a trailing empty entry: PASS'
+
+reset
+mkdir -p "$SYS_NET/macvlan3" "$SYS_NET/macvlan4" "$SYS_NET/macvlan5" "$SYS_NET/macvlan255"
+export TEST_PPP_NUM=2
+run
+[ "$RC" -eq 0 ] || fail "reduced PPP-count reconciliation status $RC"
+for stale in macvlan3 macvlan4 macvlan5 macvlan255; do
+  [ ! -e "$SYS_NET/$stale" ] || fail "stale interface survived reduced-count reconciliation: $stale"
+done
+[ "$(grep -c '^ip link del macvlan' "$LOG")" -eq 4 ] || fail "not every stale reserved interface was deleted"
+first_add=$(grep -n '^ip link add ' "$LOG" | head -n 1 | cut -d: -f1)
+last_delete=$(grep -n '^ip link del ' "$LOG" | tail -n 1 | cut -d: -f1)
+[ "$last_delete" -lt "$first_add" ] || fail "new macvlan created before stale cleanup"
+echo 'PPPoE-MWAN removes stale high-index interfaces when PPP count shrinks: PASS'
+
+reset
+mkdir -p "$SYS_NET/macvlan7" "$SYS_NET/macvlan255"
+run_cleanup
+[ "$RC" -eq 0 ] || fail "cleanup-only mode status $RC"
+[ ! -s "$NVRAM_LOG" ] || fail "cleanup-only mode read NVRAM"
+! grep -q '^pppd ' "$LOG" || fail "cleanup-only mode launched PPPD"
+[ ! -e "$SYS_NET/macvlan7" ] && [ ! -e "$SYS_NET/macvlan255" ] || fail "cleanup-only mode left managed interfaces"
+[ "$(grep -c '^ip link del macvlan' "$LOG")" -eq 2 ] || fail "cleanup-only mode did not delete every managed interface"
+echo 'PPPoE-MWAN cleanup-only mode removes interfaces without NVRAM or PPPD: PASS'
+
+reset
+mkdir -p "$SYS_NET/macvlan7" "$SYS_NET/macvlan255"
+export FAIL_IP_DELETE=macvlan7
+run
+[ "$RC" -eq 33 ] || fail "macvlan cleanup failure status $RC"
+[ -d "$SYS_NET/macvlan7" ] || fail "failed interface deletion was hidden"
+[ ! -e "$SYS_NET/macvlan255" ] || fail "cleanup stopped after first deletion failure"
+! grep -q '^ip link add ' "$LOG" || fail "new interface created after cleanup failure"
+! grep -q '^pppd file ' "$LOG" || fail "PPPD launched after cleanup failure"
+echo 'PPPoE-MWAN fails closed on stale interface deletion errors: PASS'
 
 reset
 printf 'aa:bb:cc:dd:ee:11\n' > "$SYS_NET/eth3/address"

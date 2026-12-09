@@ -4664,6 +4664,23 @@ start_wan(void)
 }
 
 static int
+stop_pppoe_mwan_interfaces(void)
+{
+	int cleanup_status, saved_errno;
+	errno = 0;
+	cleanup_status = eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup");
+	if (cleanup_status == 0)
+		return 0;
+	saved_errno = errno > 0 ? errno :
+		(cleanup_status > 0 ? cleanup_status : EIO);
+	logmessage(LOGNAME,
+		   "multi-WAN macvlan cleanup failed (status=%d, errno=%d)",
+		   cleanup_status, saved_errno);
+	errno = saved_errno;
+	return cleanup_status > 0 ? cleanup_status : -1;
+}
+
+static int
 stop_wan_ppp_locked(void)
 {
 	char* svcs_ppp[] = {
@@ -4709,6 +4726,14 @@ stop_wan_ppp_locked(void)
 	if (stop_status != 0) {
 		logmessage(LOGNAME,
 			   "refusing to clear WAN PPP state because callback-session fencing failed (status=%d)",
+			   stop_status);
+		goto abort_resume_detect;
+	}
+	errno = 0;
+	stop_status = stop_pppoe_mwan_interfaces();
+	if (stop_status != 0) {
+		logmessage(LOGNAME,
+			   "refusing to clear WAN PPP state because multi-WAN interfaces remain (status=%d)",
 			   stop_status);
 		goto abort_resume_detect;
 	}
@@ -4906,6 +4931,16 @@ stop_wan_locked(void)
 			stop_errno, stop_status, errno);
 		logmessage(LOGNAME,
 			   "refusing WAN interface teardown because PPP callback-session fencing failed (status=%d)",
+			   stop_status);
+		goto abort_resume_detect;
+	}
+	errno = 0;
+	stop_status = stop_pppoe_mwan_interfaces();
+	if (stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, stop_status, errno);
+		logmessage(LOGNAME,
+			   "refusing WAN interface teardown because multi-WAN interfaces remain (status=%d)",
 			   stop_status);
 		goto abort_resume_detect;
 	}

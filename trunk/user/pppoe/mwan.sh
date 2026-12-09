@@ -2,7 +2,12 @@
 
 # This helper is an RC-internal continuation: the caller owns the shared VPN
 # lifecycle barrier and has already stopped PPPD with a checked postcondition.
-if [ "$#" -ne 1 ] || [ "$1" != "--rc-lifecycle-locked" ]; then
+MWAN_CLEANUP_ONLY=0
+if [ "$#" -eq 1 ] && [ "$1" = "--rc-lifecycle-locked" ]; then
+	:
+elif [ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ] && [ "$2" = "--cleanup" ]; then
+	MWAN_CLEANUP_ONLY=1
+else
 	logger -t "MWAN" "refusing direct launch; use the RC WAN PPP lifecycle path"
 	exit 1
 fi
@@ -100,6 +105,60 @@ mwan_command_available() {
 	return 127
 }
 
+# macvlan1..macvlan255 are reserved by this PPPoE-MWAN helper. Scan the full
+# namespace so count reductions cannot orphan interfaces from old settings.
+mwan_cleanup_interfaces() {
+	[ -d /sys/class/net ] || {
+		mwan_fail 1 "cannot inspect network interface inventory: /sys/class/net"
+		return "$MWAN_STATUS"
+	}
+	mwan_cleanup_found=0
+	mwan_cleanup_index=1
+	while [ "$mwan_cleanup_index" -le 255 ]; do
+		mwan_cleanup_name="macvlan$mwan_cleanup_index"
+		if [ -d "/sys/class/net/$mwan_cleanup_name" ]; then
+			mwan_cleanup_found=1
+			break
+		fi
+		mwan_cleanup_index=$((mwan_cleanup_index + 1))
+	done
+	[ "$mwan_cleanup_found" -eq 1 ] || return 0
+	if mwan_command_available ip; then :; else
+		mwan_fail 127 "required command not found: ip (macvlan cleanup)"
+		return "$MWAN_STATUS"
+	fi
+	mwan_cleanup_status=0
+	mwan_cleanup_index=1
+	while [ "$mwan_cleanup_index" -le 255 ]; do
+		mwan_cleanup_name="macvlan$mwan_cleanup_index"
+		if [ -d "/sys/class/net/$mwan_cleanup_name" ]; then
+			if ip link del "$mwan_cleanup_name" >/dev/null 2>&1; then
+				:
+			else
+				mwan_cleanup_rc=$?
+				# Ignore disappearance races only when sysfs confirms absence.
+				if [ -d "/sys/class/net/$mwan_cleanup_name" ]; then
+					mwan_fail "$mwan_cleanup_rc" "cannot remove $mwan_cleanup_name"
+					[ "$mwan_cleanup_status" -ne 0 ] || mwan_cleanup_status=$mwan_cleanup_rc
+				fi
+			fi
+		fi
+		mwan_cleanup_index=$((mwan_cleanup_index + 1))
+	done
+	return "$mwan_cleanup_status"
+}
+
+# Cleanup-only mode is called with the shared lifecycle lock after PPPD
+# shutdown and callback fencing; it does not read NVRAM or launch PPPD.
+if [ "$MWAN_CLEANUP_ONLY" -eq 1 ]; then
+	if mwan_cleanup_interfaces; then
+		exit 0
+	else
+		mwan_cleanup_rc=$?
+		mwan_die "$mwan_cleanup_rc" "PPPoE-MWAN interface cleanup incomplete"
+	fi
+fi
+
 for mwan_command in nvram ip ifconfig cat awk chmod mv rm; do
 	if mwan_command_available "$mwan_command"; then :; else
 		mwan_die 127 "required command not found: $mwan_command"
@@ -166,6 +225,12 @@ if [ ! -d /tmp/ppp ] || [ -L /tmp/ppp ]; then
 	mwan_die 1 "private PPP options directory is unavailable"
 fi
 
+# Reconcile the full managed namespace before creating replacement interfaces.
+if mwan_cleanup_interfaces; then :; else
+	mwan_cleanup_rc=$?
+	mwan_die "$mwan_cleanup_rc" "cannot reconcile old PPPoE-MWAN interfaces"
+fi
+
 # Validate the parent address before creating interfaces. The generated
 # macvlan suffix sequence must never reuse the parent interface MAC.
 if base_mac="$(cat "/sys/class/net/$ethname/address")"; then :; else
@@ -183,7 +248,6 @@ i=1
 while [ "$i" -le "$PPP_COUNT" ]; do
 	macvlan="macvlan$i"
 	count=$((i - 1))
-	ip link del "$macvlan" >/dev/null 2>&1 || :
 	if ip link add link "$ethname" "$macvlan" type macvlan; then :; else
 		mwan_rc=$?
 		mwan_fail "$mwan_rc" "ip link add $macvlan"

@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/wan-teardown-stability.yml"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/pppoe/mwan.sh"
+      - "trunk/user/pppoe/tests/mwan_lifecycle.sh"
       - "trunk/user/rc/src/net_lan6.c"
       - "trunk/user/rc/src/usb_modem.c"
       - "trunk/user/rc/src/wan_teardown_policy.h"
@@ -19,6 +21,8 @@ on:
     paths:
       - ".github/workflows/wan-teardown-stability.yml"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/pppoe/mwan.sh"
+      - "trunk/user/pppoe/tests/mwan_lifecycle.sh"
       - "trunk/user/rc/src/net_lan6.c"
       - "trunk/user/rc/src/usb_modem.c"
       - "trunk/user/rc/src/wan_teardown_policy.h"
@@ -35,6 +39,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Exercise PPPoE-MWAN managed interface reconciliation
+        run: bash trunk/user/pppoe/tests/mwan_lifecycle.sh "$GITHUB_WORKSPACE"
       - name: Compile and verify WAN interface teardown status propagation
         run: |
           set -eu
@@ -64,6 +70,8 @@ jobs:
           root = Path(".")
           rc = root / "trunk/user/rc/src"
           source = (rc / "net_wan.c").read_text()
+          mwan = (root / "trunk/user/pppoe/mwan.sh").read_text()
+          mwan_test = (root / "trunk/user/pppoe/tests/mwan_lifecycle.sh").read_text()
           lan6 = (rc / "net_lan6.c").read_text()
           lan6_policy = (rc / "lan_addr6_reload_policy.h").read_text()
           wan_teardown_policy = (rc / "wan_teardown_policy.h").read_text()
@@ -238,6 +246,17 @@ jobs:
           wan_start_pos = full_restart.index("status = start_wan();")
           assert (wan_bridge_call < wan_bridge_gate < wan_bridge_log < wan_bridge_return <
                   lan_bridge_call < lan_bridge_gate < lan_bridge_log < lan_bridge_return < wan_start_pos)
+          ppp_cleanup_helper = function_body(source, "stop_pppoe_mwan_interfaces(void)")
+          assert 'eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup")' in ppp_cleanup_helper
+          assert "multi-WAN macvlan cleanup failed (status=%d, errno=%d)" in ppp_cleanup_helper
+          assert "mwan_cleanup_interfaces()" in mwan
+          assert 'ip link del "$mwan_cleanup_name"' in mwan
+          assert 'while [ "$mwan_cleanup_index" -le 255 ]' in mwan
+          assert 'MWAN_CLEANUP_ONLY=1' in mwan and '"--cleanup"' in mwan
+          assert "count reductions cannot orphan" in mwan
+          assert "cleanup-only mode removes interfaces" in mwan_test
+          assert "stale high-index interfaces" in mwan_test
+          assert "stale interface deletion errors" in mwan_test
           ppp_stop = function_body(source, "stop_wan_ppp_locked(void)")
           assert "int pause_status, stop_status = 0, resume_status;" in ppp_stop
           clear_call = "stop_status = clear_deferred_wan_reconnect_status();"
@@ -246,20 +265,28 @@ jobs:
           vpn_stop_call = "stop_status = stop_vpn_client_under_lifecycle_lock();"
           ppp_kill_call = "stop_status = kill_services(svcs_ppp, 6, 1);"
           clear_state_call = "stop_status = clear_wan_state_status();"
-          assert fence_call in ppp_stop and vpn_stop_call in ppp_stop and ppp_kill_call in ppp_stop
+          mwan_cleanup_call = "stop_status = stop_pppoe_mwan_interfaces();"
+          assert fence_call in ppp_stop and vpn_stop_call in ppp_stop and ppp_kill_call in ppp_stop and mwan_cleanup_call in ppp_stop
           ppp_kill_pos = ppp_stop.index(ppp_kill_call)
           ppp_kill_gate = ppp_stop.index("if (stop_status != 0)", ppp_kill_pos)
           ppp_kill_abort = ppp_stop.index("goto abort_resume_detect;", ppp_kill_gate)
           assert (ppp_stop.index(clear_call) < ppp_stop.index(clear_log) <
                   ppp_stop.index(vpn_stop_call) < ppp_kill_pos < ppp_kill_gate <
                   ppp_kill_abort < ppp_stop.index(fence_call) <
+                  ppp_stop.index(mwan_cleanup_call) <
+                  ppp_stop.index("refusing to clear WAN PPP state because multi-WAN interfaces remain") <
                   ppp_stop.index(clear_state_call))
           full_ppp_kill = stop.index(ppp_kill_call)
           full_ppp_kill_gate = stop.index("if (stop_status != 0)", full_ppp_kill)
           full_ppp_kill_abort = stop.index("goto abort_resume_detect;", full_ppp_kill_gate)
           full_ppp_fence = stop.index(fence_call)
+          full_mwan_cleanup = stop.index(mwan_cleanup_call, full_ppp_fence)
+          full_mwan_cleanup_gate = stop.index("if (stop_status != 0)", full_mwan_cleanup)
+          full_mwan_cleanup_abort = stop.index("goto abort_resume_detect;", full_mwan_cleanup_gate)
           full_ipv6_teardown = stop.index("ipv6_type_status = is_wan_ipv6_type_sit_status(&ipv6_is_sit);")
-          assert full_ppp_kill < full_ppp_kill_gate < full_ppp_kill_abort < full_ppp_fence < full_ipv6_teardown
+          assert (full_ppp_kill < full_ppp_kill_gate < full_ppp_kill_abort <
+                  full_ppp_fence < full_mwan_cleanup < full_mwan_cleanup_gate <
+                  full_mwan_cleanup_abort < full_ipv6_teardown)
           assert "resume_status = notify_run_detect_internet(2);" in ppp_stop
           assert "Internet monitor resume failed after aborted WAN PPP teardown" in ppp_stop
           assert "return wan_teardown_abort_status(stop_status, resume_status);" in ppp_stop
@@ -389,6 +416,8 @@ jobs:
               "trunk/user/rc/src/tests/wan_deferred_reconnect_policy.c",
               "trunk/user/rc/src/udhcpc_stop_policy.h",
               "trunk/user/rc/src/tests/udhcpc_stop_policy.c",
+              "trunk/user/pppoe/mwan.sh",
+              "trunk/user/pppoe/tests/mwan_lifecycle.sh",
           )
           filters = workflow.split("jobs:", 1)[0]
           push_filters, pr_filters = filters.split("  pull_request:", 1)
