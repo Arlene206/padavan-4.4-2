@@ -230,7 +230,7 @@ config_string_destinations = (
 )
 for destination in config_string_destinations:
     declaration = re.search(
-        rf"\\bchar\\s+{destination}\\s*\\[\\s*LINE_DIM\\s*\\]\\s*;",
+        rf"\bchar\s+{destination}\s*\[\s*LINE_DIM\s*\]\s*;",
         source,
     )
     call = f"ParseParamString(configFilename, {destination})"
