@@ -5778,7 +5778,7 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 				  int is_static, int *dhcp_route_status)
 {
 	char wan_cnt[32], wan_addr[16], wan_mask[16], wan_gate[16];
-	const char *script_postw = SCRIPT_POST_WAN;
+	char script_postw[] = SCRIPT_POST_WAN;
 	int wan_proto = 0, modem_unit_id, modem_status, proto_status;
 	int ppp_index, gateway_valid, gateway_off_subnet;
 	int wan_address_valid, wan_netmask_valid;
@@ -6151,7 +6151,7 @@ wan_down_internal(char *wan_ifname, int unit, int is_static)
 		{ "bytes_rx", "0" }, { "bytes_tx", "0" }
 	};
 	char wan_addr[16], wan_gate[16], wan_mask[16];
-	const char *script_postw = SCRIPT_POST_WAN;
+	char script_postw[] = SCRIPT_POST_WAN;
 	int wan_proto = 0, proto_status, modem_unit_id, modem_status;
 	int ppp_index, gateway_valid, address_valid, netmask_valid, gateway_off_subnet;
 	int status = 0, route_status, interface_cleanup_status;

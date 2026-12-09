@@ -1,3 +1,11 @@
+## 2026-12-09 — Remove const-discard warnings from WAN post-hook argv
+
+- The successful XY-C1 build log for `47931638fdc0409acb52c461e00755c0234eda14` identified `-Wdiscarded-qualifiers` at both `eval(script_postw, ...)` calls in `wan_up_internal_with_route_status()` and `wan_down_internal()`: the argv wrapper accepts mutable `char *` arguments, but the fixed script path was held as `const char *`.
+- Changed each local to a mutable `char script_postw[] = SCRIPT_POST_WAN`; the path bytes and argv invocation are unchanged. Extended the WAN source integration contract to keep both declarations mutable and preserve argv-based execution.
+- Exact-SHA WAN route and XY-C1 validation pending.
+
+---
+
 ## 2026-12-09 — Keep WAN6 route argv integration assertions const-correct
 
 - The exact WAN-route Actions run `48337916670` on `2151c2de0101d67f2419e1cbf8b678ea852ea428` reached the source checker but failed because `scripts/check_modem_wan_start_status.py` still expected casts from the native route delete context's old `const char *` fields. Commit `2151c2de0101d67f2419e1cbf8b678ea852ea428` made the fields `char *` to match eval's mutable argv ABI; the casts were correctly removed.
