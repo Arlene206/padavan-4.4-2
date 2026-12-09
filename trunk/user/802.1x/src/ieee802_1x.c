@@ -17,6 +17,7 @@
 #include "rtdot1x.h"
 #include "ieee802_1x.h"
 #include "radius.h"
+#include "radius_mppe_keys_lifecycle.h"
 #include "radius_message_authenticator_policy.h"
 #include "radius_client.h"
 #include "eapol_sm.h"
@@ -812,10 +813,7 @@ static void ieee802_1x_get_keys(rtapd *rtapd, struct sta_info *sta,
 						 RT_OID_802_DOT1X_PMKID_CACHE))
 			{
 				DBGPRINT(RT_DEBUG_ERROR,"ieee802_1x_get_keys:RT_OID_802_DOT1X_PMKID_CACHE\n");
-				free(keys->send);
-				free(keys->recv);
-				free(keys);
-				return;
+				goto cleanup;
 			}
 		}
 		else
@@ -835,10 +833,7 @@ static void ieee802_1x_get_keys(rtapd *rtapd, struct sta_info *sta,
 						 RT_OID_802_DOT1X_WPA_KEY))
 			{
 				DBGPRINT(RT_DEBUG_ERROR,"ieee802_1x_get_keys:RT_OID_802_DOT1X_WPA_KEY\n");
-				free(keys->send);
-				free(keys->recv);
-				free(keys);
-				return;
+				goto cleanup;
 			}
 		}
 
@@ -849,17 +844,20 @@ static void ieee802_1x_get_keys(rtapd *rtapd, struct sta_info *sta,
 			free(sta->eapol_key_crypt);
 			sta->eapol_key_sign = keys->send;
 			sta->eapol_key_sign_len = keys->send_len;
+			keys->send = NULL;
 			sta->eapol_key_crypt = keys->recv;
 			sta->eapol_key_crypt_len = keys->recv_len;
+			keys->recv = NULL;
 			sta->eapol_sm->keyAvailable = TRUE;
 		}
 		else
 		{
-			free(keys->send);
-			free(keys->recv);
+			/* Common cleanup below releases any partial key pair. */
 		}
-		free(keys);
 	}
+
+cleanup:
+	radius_ms_mppe_keys_free(keys);
 }
 
 /* Process the RADIUS frames from Authentication Server */

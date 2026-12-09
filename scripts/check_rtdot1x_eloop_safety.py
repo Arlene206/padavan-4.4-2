@@ -24,6 +24,8 @@ RADIUS_AUTH_POLICY = (ROOT / "radius_message_authenticator_policy.h").read_text(
 RADIUS_AUTH_TEST = (ROOT / "tests/radius_message_authenticator_policy.c").read_text()
 RADIUS_MS_POLICY = (ROOT / "radius_ms_attr_policy.h").read_text()
 RADIUS_MS_TEST = (ROOT / "tests/radius_ms_attr_bounds.c").read_text()
+MPPE_LIFECYCLE = (ROOT / "radius_mppe_keys_lifecycle.h").read_text()
+MPPE_LIFECYCLE_TEST = (ROOT / "tests/radius_mppe_keys_lifecycle.c").read_text()
 RADIUS_ATTR_POLICY = (ROOT / "radius_attr_bounds_policy.h").read_text()
 RADIUS_ATTR_TEST = (ROOT / "tests/radius_attr_bounds.c").read_text()
 RADIUS_FINISH_POLICY = (ROOT / "radius_message_finish_policy.h").read_text()
@@ -155,11 +157,15 @@ assert "decrypt_ms_key(key, keylen, sent_msg, secret, secret_len, &keys->recv_le
 IEEE_KEYS = body(IEEE802_1X, "static void ieee802_1x_get_keys(")
 assert "keys->recv[" not in IEEE_KEYS
 assert '"PMK =' not in IEEE_KEYS and '"PMK[16] =' not in IEEE_KEYS
-for failed_return in re.finditer(r"\breturn;", IEEE_KEYS):
-    cleanup = IEEE_KEYS[max(0, failed_return.start() - 180):failed_return.start()]
-    assert "free(keys->send);" in cleanup
-    assert "free(keys->recv);" in cleanup
-    assert "free(keys);" in cleanup
+assert "goto cleanup;" in IEEE_KEYS
+assert IEEE_KEYS.index("if(keys && keys->recv_len != 0)") < IEEE_KEYS.index("cleanup:")
+assert "keys->send = NULL;" in IEEE_KEYS
+assert "keys->recv = NULL;" in IEEE_KEYS
+assert "radius_ms_mppe_keys_free(keys);" in IEEE_KEYS
+assert "free(keys->send);" in MPPE_LIFECYCLE
+assert "free(keys->recv);" in MPPE_LIFECYCLE
+assert "free(keys);" in MPPE_LIFECYCLE
+assert "802.1x partial Microsoft MPPE key ownership cleanup: PASS" in MPPE_LIFECYCLE_TEST
 
 
 for debug_call in re.findall(r"DBGPRINT\s*\((.*?)\);", RADIUS, re.S):
@@ -326,6 +332,8 @@ for watched in (
     "trunk/user/802.1x/src/tests/radius_buffer_rebase_policy.c",
     "trunk/user/802.1x/src/tests/radius_attr_bounds.c",
     "trunk/user/802.1x/src/tests/radius_ms_attr_bounds.c",
+    "trunk/user/802.1x/src/radius_mppe_keys_lifecycle.h",
+    "trunk/user/802.1x/src/tests/radius_mppe_keys_lifecycle.c",
     "trunk/user/802.1x/src/eloop_timeout_policy.h",
     "trunk/user/802.1x/src/rtdot1x.c",
     "trunk/user/802.1x/src/tests/eloop_signal_safety.c",

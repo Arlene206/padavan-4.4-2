@@ -1,3 +1,11 @@
+## 2026-12-09 — Release partial Microsoft MPPE key results
+
+- \`Radius_msg_get_ms_keys()\` returns a zero-initialized container even when one or both vendor attributes are absent or fail decryption. \`ieee802_1x_get_keys()\` previously entered cleanup only when the receive key length was nonzero, leaking the container and any independently decrypted send key when the receive key was missing or invalid.
+- All exits now converge on \`radius_ms_mppe_keys_free()\`. Successful key transfer detaches the transferred buffers before cleanup; ioctl failures use the same path; empty and partial results always release every remaining allocation.
+- Added a GNU89/Werror/ASan/UBSan regression covering empty, send-only, receive-only and complete key allocations, plus source contracts for ownership transfer and unconditional cleanup. Exact-head Actions pending after commit; no router L4 is claimed.
+
+---
+
 ## 2026-12-09 — Correlate RADIUS responses to the station's BSS and clear abandoned IDs
 
 - The response handler used \`Ap_get_sta_radius_identifier()\` to select a station by the 8-bit RADIUS Identifier alone, although each queued request carries its originating \`ApIdx\`. After a request times out or its ID is reused, the station could retain the stale value and shadow a different station's reply; lookup could also cross BSS boundaries.
