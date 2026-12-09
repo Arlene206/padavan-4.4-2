@@ -1662,7 +1662,7 @@ jobs:
               "vpn_client_route_lease_apply_record(&route_lease,0)",
               "vpn_client_route_lease_file_remove(VPN_CLIENT_ROUTE_LEASE_FILE)!=0)",
               "status=route_status_accumulate(status,route_cleanup_status);",
-              "if(route_cleanup_status==0){",
+              "if(route_cleanup_status==0){route_status=vpn_client_nvram_set_temp_status(",
               'vpn_client_nvram_set_temp_status(NULL,"vpnc_state_t","0")',
               "route_status=restore_dns_from_vpnc();",
               "check_if_file_exist_status(script_name,&script_exists)",

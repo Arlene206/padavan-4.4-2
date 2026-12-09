@@ -1,3 +1,11 @@
+## 2026-12-10 — Anchor VPN down-state contract to successful cleanup branch
+
+- Exact WAN route run `48352705752` on `5a8124c1b88da4226454c99cbc7aed10c3d0a778` passed PPPoE-MWAN contract, detector, lifecycle and the preceding route/sanitizer checks. The final embedded WAN contract failed at ordering assertion for VPN down-callback. It selected the first `if(route_cleanup_status == 0)` in the function, which is the inner compatibility-path branch before route cleanup. The assertion intended to select the later state-clear branch after `route_status_accumulate(status, route_cleanup_status)`.
+- Replaced the ambiguous token with the compact unique sequence `if(route_cleanup_status==0){route_status=vpn_client_nvram_set_temp_status(`, anchoring the tested ordering to the actual NVRAM state-clear operation after successful route cleanup. This is a checker correction; production VPN source is unchanged.
+- Resulting test commit: `THIS COMMIT`; exact-head WAN route and XY workflows pending. L2 for PPPoE source still requires final host workflow PASS; L3/L4 remain outstanding.
+
+---
+
 ## 2026-12-10 — Normalize compact VPN callback route-lease test tokens
 
 - Exact WAN route run `48352276001` on `6f42e58f0553e3c9865bd3e3fe25de6802046334` passed the PPPoE-MWAN partial-start source contract and the complete preceding WAN route/sanitizer checks, then reached an additional stale assertion in the embedded VPN route-lease test. The workflow removes all whitespace from `ipup_vpnc_main` / `ipdown_vpnc_main` before comparing ordered tokens, but the new `_ex` token still contained a space after the comma; it therefore could not match the compact source.
