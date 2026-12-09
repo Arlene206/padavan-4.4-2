@@ -157,10 +157,11 @@ client_conf_signature_end = source.index("{", client_conf_signature_start)
 client_conf_signature = source[client_conf_signature_start:client_conf_signature_end]
 assert "int *secret_published_out" in client_conf_signature
 client_conf = body(source, "static int\nopenvpn_create_client_conf")
-assert "*secret_published_out = 0" in client_conf
-assert "*secret_published_out = 1" in client_conf
-assert client_conf.index("*secret_published_out = 1") < client_conf.index(
-    "openvpn_config_file_open(conf_file")
+client_conf_compact = "".join(client_conf.split())
+assert "*secret_published_out=0;" in client_conf_compact
+assert ("openvpn_create_client_secret(\\"secret\\",config->username,"
+        "config->password,&secret_cleanup,secret_published_out)!=0") in client_conf_compact
+assert "*secret_published_out=1;" not in client_conf_compact
 secret_gate = "if (i_auth == 1) {"
 assert secret_gate in client_conf
 config_open = "fp = openvpn_config_file_open(conf_file"
@@ -171,7 +172,7 @@ assert client_conf.index("return 1;", client_conf.index(secret_gate)) < client_c
 assert 'fprintf(fp, "auth-user-pass %s\\n", "secret");' in client_conf
 assert client_conf.count(
     'openvpn_create_client_secret("secret", config->username,') == 1
-assert "config->password, &secret_cleanup) != 0" in client_conf
+assert "secret_published_out" in client_conf_compact
 
 assert 'strpbrk(username, "\\r\\n")' in helper
 assert 'strpbrk(password, "\\r\\n")' in helper

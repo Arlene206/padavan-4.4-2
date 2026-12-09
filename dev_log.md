@@ -1,3 +1,10 @@
+## 2026-12-09 — Align OpenVPN credential publication outcome checker
+
+- Exact OpenVPN client credential run `48343481191` on `ceedc1b3b9873c55154b8c0280ca80dc53beb241` passed all GNU89/ASan/UBSan regression executables, then exposed stale source-contract expectations that the caller itself set the publication flag and used the pre-outcome helper signature. Updated the checker to require the outcome pointer to be initialized and forwarded to the publisher, and to reject caller-side forced publication; the publisher remains the sole authority after `renameat()`.
+- Re-run the focused OpenVPN credential workflow on this checker-fix SHA before closing the publication slice.
+
+---
+
 ## 2026-12-09 — Normalize the OpenVPN credential publisher call assertion
 
 - Exact OpenVPN credential staging run `48343219556` on `2ddd771e5baa1835d5dd9b3b085ac972992ea71c` passed the OpenVPN configuration atomic-publication regression, then stopped at `check_openvpn_client_secret.py` because the new `openvpn_client_secret_publish_ex()` invocation is formatted across two C lines. Changed the source assertion to compare whitespace-normalized function text; the production and C regression changes are unchanged.
