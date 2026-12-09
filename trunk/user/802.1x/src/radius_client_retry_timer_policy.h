@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <stddef.h>
+#include <time.h>
 
 enum radius_client_retry_schedule_action {
 	RADIUS_CLIENT_RETRY_SCHEDULE_KEEP = 0,
@@ -69,6 +70,16 @@ radius_client_retry_timer_reschedule_with(
 		return 0;
 
 	return register_timeout(delay, context);
+}
+
+/*
+ * POSIX time() reports failure with (time_t)-1. Retry logic must not
+ * calculate deadlines from an invalid wall-clock value.
+ */
+static inline int
+radius_client_retry_clock_read_succeeded(time_t result)
+{
+	return result != (time_t)-1;
 }
 
 #endif

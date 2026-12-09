@@ -36,6 +36,13 @@ static int register_timer(unsigned int delay, void *context)
 	return 0;
 }
 
+static void test_retry_clock_failure_is_detected(void)
+{
+	assert(radius_client_retry_clock_read_succeeded((time_t)0));
+	assert(radius_client_retry_clock_read_succeeded((time_t)1));
+	assert(!radius_client_retry_clock_read_succeeded((time_t)-1));
+}
+
 static void test_response_callback_replaces_stale_timeout(void)
 {
 	struct timer_registry registry = { 2, 0, 0, 0, 0, 0 };
@@ -132,6 +139,7 @@ main(void)
 	assert(radius_client_pending_count_after_remove(5) == 4);
 	assert(radius_client_pending_count_after_remove(1) == 0);
 	assert(radius_client_pending_count_after_remove(0) == 0);
+	test_retry_clock_failure_is_detected();
 	test_response_callback_replaces_stale_timeout();
 	test_new_request_shortens_backoff_timeout();
 	test_identifier_reuse_prune_cancels_old_timeout();
@@ -139,6 +147,6 @@ main(void)
 	test_reschedule_propagates_register_failure();
 	test_reschedule_rejects_invalid_callbacks();
 	test_reschedule_rejects_non_boolean_queue_state();
-	puts("802.1x RADIUS retry timer allocation, queue-count, response-reschedule and identifier-reuse policy: PASS");
+	puts("802.1x RADIUS retry timer allocation, queue-count, response-reschedule, identifier-reuse and clock-failure policy: PASS");
 	return 0;
 }

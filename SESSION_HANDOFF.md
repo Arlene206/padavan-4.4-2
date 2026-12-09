@@ -12,11 +12,12 @@ Updated: 2026-12-09 (America/New_York)
 
 ## Active task
 
-- Main parent for this checker-only repair: `aeb24276eed59d38d4469124566306491b5273e2`. The RADIUS nonempty-queue timer rearm and identifier-prune timer reconciliation source/test changes are already on main. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Exact 802.1x #48424224247 on `aeb24276...`: all GNU89/Werror/ASan/UBSan C compile/runtime fixtures passed. The final checker failed in the identifier-prune contract because its generic `body()` helper selected an incorrect function boundary for `Radius_client_get_id()`. This commit extracts that function using its exact definition and following function boundary, and makes both identifier assertions consume the same verified slice.
-- The queue insertion source change on `aeb24276...` fixes new requests being held behind older requests' long backoff timeout. It recomputes the shared earliest deadline after insertion and queue-limit eviction; failure flushes the queue and prevents sending the new packet. Its test and source-order assertions are already on main.
-- On parent `aeb24276...`, AI handoff #48424224294, HTTPD #48424224296, Process #48424224172 and all six MiniUPnP checks passed; XY-C1 #48424224409 and NVRAM #48424224374 were still running at last poll. Parent `56cf6af...` exact 802.1x #48423429631 and NVRAM #48423429539 PASS; XY-C1 #48423429684 remained in progress.
-- Exact current-SHA 802.1x and XY-C1 Actions are required before claiming the current RADIUS slice fully validated. No physical router L4 result is claimed.
+- Main parent for this RADIUS clock-safety slice: `0490ea5d69a1c899590094a7ccf7b91176003923`. Per-BSS server-switch isolation, switch-relative retry grace, identifier-prune timer cleanup, nonempty-queue timer rearming and exact `GET_ID` source extraction are already on main. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Unchecked `time()` results existed in the global retry rescheduler, RADIUS timeout callback and new request construction. POSIX returns `(time_t)-1` on failure; the old code could compute a deadline using an invalid/uninitialized clock value. These paths now reject failed reads, flush already queued requests whose deadlines can no longer be serviced safely, or drop only a new request before it enters the queue. The server-switch path reuses the same clock-result policy.
+- Added a shared clock-result policy fixture under GNU89/Werror/ASan/UBSan and source-check assertions for all affected production call sites. Exact new-SHA 802.1x and XY-C1 Actions are required.
+- Parent `0490ea5...` exact 802.1x #48424899208 was IN_PROGRESS at last poll. Parent `aeb24276...` 802.1x #48424224247 passed all C fixture compile/runtime steps but failed in the Python checker because its generic `body()` locator selected the wrong `Radius_client_get_id()` source span; the exact-boundary checker fix is on `0490ea5...`.
+- Parent `aeb24276...`: AI handoff #48424224294, HTTPD #48424224296, Process #48424224172, six MiniUPnP checks and NVRAM #48424224374 PASS; XY-C1 #48424224409 was still in progress at last poll.
+- No physical router L4 result is claimed.
 
 ## Prior source milestones
 
@@ -97,18 +98,18 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- Parent `aeb24276eed59d38d4469124566306491b5273e2` exact 802.1x #48424224247: all GNU89/Werror/ASan/UBSan compile/runtime fixtures passed; final Python source checker failed in the identifier-prune assertion because the generic function-body locator extracted the wrong boundary. This commit uses an exact `Radius_client_get_id` definition and next-function boundary, and reuses the same slice for both source contracts.
-- Parent `aeb24276...`: AI handoff #48424224294, HTTPD #48424224296, Process #48424224172 and six MiniUPnP workflows PASS. XY-C1 #48424224409 and NVRAM #48424224374 were IN_PROGRESS at last poll.
-- Parent `56cf6af...`: exact 802.1x #48423429631 and NVRAM #48423429539 PASS; XY-C1 #48423429684 still IN_PROGRESS.
-- The RADIUS queue-timer source/test update is already present on parent `aeb24276...`; exact new-SHA 802.1x checker and XY-C1 firmware Build/TRX/artifact checks remain necessary.
+- Parent `0490ea5d69a1c899590094a7ccf7b91176003923` exact 802.1x #48424899208 was IN_PROGRESS at last poll; exact current run must be rechecked before the wall-clock source update is marked validated.
+- Parent `aeb24276...` exact 802.1x #48424224247: all GNU89/Werror/ASan/UBSan compile/runtime fixtures passed; the Python source checker failed because its generic `body()` locator selected an incorrect `Radius_client_get_id()` boundary. The exact-definition extraction fix is on `0490ea5...`.
+- Parent `aeb24276...`: AI handoff #48424224294, HTTPD #48424224296, Process #48424224172, six MiniUPnP checks and NVRAM #48424224374 PASS; XY-C1 #48424224409 was still IN_PROGRESS.
+- Current source slice checks wall-clock failures in retry rescheduling, the timeout callback, request enqueue and server-switch queue reset. Exact new-SHA C tests, source checker and XY-C1 build/TRX/artifact validation are required; no PASS is claimed yet.
 - Older DHCPv6 SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58` had exact XY-C1 Build + TRX verification + artifact upload PASS (#48418371925), which does not validate newer RADIUS work.
 - No physical router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect the exact-head 802.1x workflow through the fixed GET_ID source contracts and complete C test suite.
-2. Check exact current-SHA XY-C1 through firmware Build, TRX verification and artifact upload; do not transfer parent-SHA outcomes.
-3. Inspect any failing step logs, repair only the proven cause, and keep the frozen backup unchanged.
+1. Fetch live `main`; inspect the exact-head 802.1x Actions for all clock-failure policy checks and sanitizer fixtures.
+2. Check exact current-SHA XY-C1 through firmware build, TRX verification and artifact upload.
+3. Repair only confirmed failures; keep the frozen backup immutable and do not repeat startup audits.
 
 ## Mandatory handoff checkpoint
 

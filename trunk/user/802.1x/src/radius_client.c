@@ -75,14 +75,23 @@ static int Radius_client_reschedule_retry_timer(rtapd *rtapd)
 		return -1;
 	}
 
-	time(&now);
 	for (entry = rtapd->radius->msgs; entry; entry = entry->next) {
 		if (pending_count == 0 || entry->next_try < first)
 			first = entry->next_try;
 		pending_count++;
 	}
-	if (pending_count && first > now)
-		delay = (unsigned int)(first - now);
+	if (pending_count) {
+		if (!radius_client_retry_clock_read_succeeded(time(&now))) {
+			if (errno == 0)
+				errno = EIO;
+			DBGPRINT(RT_DEBUG_ERROR,
+				 "Could not read system clock for RADIUS retry timer; dropping pending requests\\n");
+			Radius_client_flush(rtapd);
+			return -1;
+		}
+		if (first > now)
+			delay = (unsigned int)(first - now);
+	}
 
 	if (radius_client_retry_timer_reschedule_with(
 		    pending_count ? 1 : 0, delay,
@@ -204,7 +213,14 @@ static void Radius_client_timer(void *eloop_ctx, void *timeout_ctx)
 	if (!entry)
 		return;
 
-	time(&now);
+	if (!radius_client_retry_clock_read_succeeded(time(&now))) {
+		if (errno == 0)
+			errno = EIO;
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "Could not read system clock in RADIUS timer; dropping pending requests\\n");
+		Radius_client_flush(rtapd);
+		return;
+	}
 	first = 0;
 
 	prev = NULL;
@@ -340,7 +356,15 @@ static int Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 	entry->shared_secret = shared_secret;
 	entry->shared_secret_len = shared_secret_len;
 	entry->ApIdx = ApIdx;
-	time(&entry->first_try);
+	if (!radius_client_retry_clock_read_succeeded(time(&entry->first_try))) {
+		if (errno == 0)
+			errno = EIO;
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "Could not read system clock for new RADIUS request; dropping request\\n");
+		Ap_clear_sta_radius_identifier(rtapd, entry->msg->hdr->identifier, entry->ApIdx);
+		Radius_client_msg_free(entry);
+		return -1;
+	}
 	entry->next_try = entry->first_try + RADIUS_CLIENT_FIRST_WAIT;
 	entry->attempts = 1;
 	entry->next_wait = RADIUS_CLIENT_FIRST_WAIT * 2;
@@ -680,7 +704,7 @@ Radius_client_reconcile_server_queue(rtapd *rtapd, int apidx,
 		}
 		if (action == RADIUS_CLIENT_SERVER_QUEUE_RESET_RETRY) {
 			if (!now_valid) {
-				if (time(&now) == (time_t)-1)
+				if (!radius_client_retry_clock_read_succeeded(time(&now)))
 					return -1;
 				now_valid = 1;
 			}

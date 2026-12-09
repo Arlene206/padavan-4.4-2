@@ -410,7 +410,7 @@ assert timer_callback.index("eloop_register_timeout(first - now") < timer_callba
 flush_position = timer_callback.index("Radius_client_flush(rtapd)")
 assert timer_callback.index("eloop_register_timeout(first - now") < flush_position
 assert flush_position < timer_callback.index("return;", flush_position)
-assert "802.1x RADIUS retry timer allocation, queue-count, response-reschedule and identifier-reuse policy: PASS" in RADIUS_RETRY_TEST
+assert "802.1x RADIUS retry timer allocation, queue-count, response-reschedule, identifier-reuse and clock-failure policy: PASS" in RADIUS_RETRY_TEST
 print("PASS: 802.1x RADIUS UDP debug prefix bounds contract")
 read_unregister = body(ELOOP, "int eloop_unregister_read_sock(")
 assert "eloop.reader_count--" in read_unregister
@@ -477,7 +477,7 @@ assert "radius_client_server_queue_action(" in SERVER_QUEUE
 assert "req->ApIdx" in SERVER_QUEUE
 assert "RADIUS_CLIENT_SERVER_QUEUE_DROP" in SERVER_QUEUE
 assert "RADIUS_CLIENT_SERVER_QUEUE_RESET_RETRY" in SERVER_QUEUE
-assert "time(&now)" in SERVER_QUEUE
+assert "radius_client_retry_clock_read_succeeded(time(&now))" in SERVER_QUEUE
 assert "radius_client_server_queue_retry_deadline(" in SERVER_QUEUE
 assert "req->next_try = radius_client_server_queue_retry_deadline(" in SERVER_QUEUE
 assert "req->first_try + RADIUS_CLIENT_FIRST_WAIT" not in SERVER_QUEUE
@@ -538,7 +538,7 @@ assert "radius_client_pending_count_after_remove" in RADIUS_RETRY_POLICY
 assert "pending_count - 1 : 0" in RADIUS_RETRY_POLICY
 assert "radius_client_pending_count_after_remove(5) == 4" in RADIUS_RETRY_TEST
 assert "test_identifier_reuse_prune_cancels_old_timeout();" in RADIUS_RETRY_TEST
-assert "802.1x RADIUS retry timer allocation, queue-count, response-reschedule and identifier-reuse policy: PASS" in RADIUS_RETRY_TEST
+assert "802.1x RADIUS retry timer allocation, queue-count, response-reschedule, identifier-reuse and clock-failure policy: PASS" in RADIUS_RETRY_TEST
 assert "queue_changed = 1;" in GET_ID
 assert "if (queue_changed)" in GET_ID
 assert GET_ID.index("Radius_client_pending_count_after_remove(") < GET_ID.index("Radius_client_reschedule_retry_timer(rtapd)")
@@ -564,7 +564,16 @@ assert "eloop_cancel_timeout(Radius_client_timer, client, NULL)" in CANCEL_RETRY
 assert "eloop_register_timeout(delay, 0, Radius_client_timer" in REGISTER_RETRY
 assert "entry->next_try < first" in RESCHEDULE_RETRY
 assert "radius_client_retry_timer_reschedule_with(" in RESCHEDULE_RETRY
+assert "radius_client_retry_clock_read_succeeded(time(&now))" in RESCHEDULE_RETRY
+assert "Could not read system clock for RADIUS retry timer" in RESCHEDULE_RETRY
 assert "Radius_client_flush(rtapd);" in RESCHEDULE_RETRY
+LIST_ADD_CLOCK = body(RADIUS_CLIENT, "static int Radius_client_list_add(")
+assert "radius_client_retry_clock_read_succeeded(time(&entry->first_try))" in LIST_ADD_CLOCK
+assert "Radius_client_msg_free(entry)" in LIST_ADD_CLOCK
+CLIENT_TIMER = body(RADIUS_CLIENT, "\nstatic void Radius_client_timer(void *eloop_ctx, void *timeout_ctx)\n")
+assert "radius_client_retry_clock_read_succeeded(time(&now))" in CLIENT_TIMER
+assert "Could not read system clock in RADIUS timer" in CLIENT_TIMER
+assert "test_retry_clock_failure_is_detected();" in RADIUS_RETRY_TEST
 assert RECEIVE.count("Radius_client_reschedule_retry_timer(rtapd);") == 2
 ACK_FREE = RECEIVE.index("Radius_client_msg_free(req)")
 ACK_RESCHEDULE = RECEIVE.index("Radius_client_reschedule_retry_timer(rtapd);", ACK_FREE)
