@@ -24,11 +24,11 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ### Preserve DNS Forwarder stop status through restart
 
-- Review of `dns_forwarder_locked_action()` found that restart used `if ! func_stop` and returned literal status 1 for every stop failure. This discarded the distinction between UNKNOWN process inventory (2), confirmed timeout (1) and other stop errors, weakening the caller's first-error contract even though restart correctly avoided launching a replacement.
-- Changed the branch to capture `$?` in the `else` leg immediately after `func_stop`, log that exact status and return it unchanged. The replacement launch remains unreachable after any stop failure.
-- Added an integration scenario where `pidof` returns an inventory error while a process file is present; restart must return 2, must not signal the process and must not launch a replacement. The source checker now requires exact error propagation.
-- Base main: `edc64a1cb3a97e745220e2565edef11678805f3e`. Exact-head DNS Forwarder launch-path, Process umbrella and XY-C1 Build/TRX/artifact Actions pending. Local router/cross-build unavailable; no L3/L4 claim for this slice.
-- First next action: inspect exact-SHA Actions and fix any failure; continue another independent task while PENDING.
+- `dns_forwarder_locked_action(restart)` formerly used `if ! func_stop` followed by `return 1`, flattening every stop error. The production branch now captures and returns the exact `func_stop` status; its static source contract passed on `a28787af7e49e9f072c3768a2623fa6e2e65cfd6`.
+- The exact-SHA launch-path run #48255620036 passed all source checks and four C/ASan/UBSan tests, but the shell integration fixture failed later: the new UNKNOWN-status case removed the simulated live process before the existing stop-timeout case, so the latter incorrectly observed ABSENT and restarted. This is a test-fixture state leak, not a production failure.
+- Follow-up keeps the original live PID fixture intact after the UNKNOWN case, allowing subsequent timeout and rollback cases to run against their required precondition. The test must return status 2 without signal or replacement launch.
+- Base main: `a28787af7e49e9f072c3768a2623fa6e2e65cfd6`. Exact-head DNS Forwarder launch-path, Process umbrella and XY-C1 Build/TRX/artifact pending. Local router/cross-build unavailable; no L3/L4 claim for this slice.
+- First next action: inspect exact-SHA Actions and fix any further failure; continue another independent task while PENDING.
 
 ## Verification boundary
 

@@ -482,7 +482,6 @@ run_status 1 restart
 
 # Restart must preserve the UNKNOWN result from its stop precondition.
 # A backend/process inventory error is distinct from a confirmed stop timeout.
-printf '%s\\n' 123 > "$FAKE_RUNNING_FILE"
 : > "$FAKE_SIGNAL_LOG"
 FAKE_PIDOF_OVERRIDE=1 FAKE_PIDOF_STATUS=2 FAKE_PIDOF_OUTPUT=
 export FAKE_PIDOF_OVERRIDE FAKE_PIDOF_STATUS FAKE_PIDOF_OUTPUT
@@ -492,8 +491,7 @@ run_status 2 restart
 [ ! -s "$FAKE_SIGNAL_LOG" ]
 [ "$(launch_count)" = "$launches_before" ]
 unset FAKE_PIDOF_OVERRIDE FAKE_PIDOF_STATUS FAKE_PIDOF_OUTPUT
-rm -f "$FAKE_RUNNING_FILE"
-rm -rf "$PL_PROC_ROOT/123"
+# Keep the original live fixture for the following timeout/rollback cases.
 
 # A successful signal is not enough if the daemon survives the stop wait.
 FAKE_KILL_FAIL=0 FAKE_KILL_KEEP=1

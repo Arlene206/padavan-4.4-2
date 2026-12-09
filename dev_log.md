@@ -1,3 +1,11 @@
+## 2026-12-09 15:50 CST (UTC+8) — Keep DNS Forwarder restart fixture state stable
+
+- Exact-head DNS Forwarder run #48255620036 confirmed the production status-propagation source contract, DNS parser/session/init/event-loop C tests and shell lifecycle setup all passed up to the restart fixtures. The new UNKNOWN-stop case then removed the still-live fake PID, so the following pre-existing timeout case observed ABSENT and returned 0 instead of its expected timeout status 1.
+- Corrected only the test fixture: the UNKNOWN case now leaves its original live PID untouched for the subsequent timeout/rollback cases. Production restart code is unchanged.
+- Exact rerun and XY-C1 remain pending. The failure was a regression-fixture ordering issue, not evidence of a product-source defect; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-09 15:49 CST (UTC+8) — Preserve DNS Forwarder restart stop status
 
 - `dns_forwarder_locked_action(restart)` used `if ! func_stop` followed by `return 1`, flattening every stop error. In particular, process-inventory UNKNOWN (2) was silently converted to the same status as a confirmed stop timeout (1).
