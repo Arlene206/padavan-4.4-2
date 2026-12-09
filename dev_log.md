@@ -1,3 +1,12 @@
+## 2026-12-09 — Close the full-scan daemon PID-generation validation checkpoint
+
+- ZeroTier source fix `54095fe4da2577dc0dc669e01bb4a9b81ee696ae`: exact XY-C1 run `48212107540` completed SUCCESS; Build, TRX verification and artifact upload all PASS. Artifact `XY-C1-firmware-54095fe4da2577dc0dc669e01bb4a9b81ee696ae`, ID `16241572843`, 12,977,028 bytes.
+- The source commit's first host run `48212107384` exposed only a fixture escape error in the test; test-only correction `971f1bb29299cb84ac5cc177a0846ed5e6a4f3a1` passed the ZeroTier host regression `48212427927` (shell syntax, bounded lifecycle runtime, RC integration and WAN-up propagation). The source file was unchanged between the production and test-correction commits.
+- Thus the ZeroTier scan/revalidation source has exact-host and XY-C1 L3 evidence; physical-router L4 remains unverified. This closes the Dec 8 roadmap pending item.
+- Current main parent: `d640ee5dc281a8fe475534ba2faec6cb57d7eb35`.
+
+---
+
 ## 2026-12-09 — XY-C1 firmware validation PASS for PID-file source
 
 - Production-bearing source SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`, XY-C1 run `48328579276`: workflow/job completed SUCCESS; `Build XY-C1`, `Verify TRX output` and artifact upload all PASS on the same exact SHA.

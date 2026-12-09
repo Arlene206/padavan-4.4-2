@@ -1,7 +1,7 @@
 ## 2026-12-08 — Revalidate PID generations after full daemon scans
 
 - IAPP, Redsocks, Adbyby and ZeroTier now stage PID/start_time identities and revalidate complete candidate sets before publishing. Extant changed/unreadable candidates return UNKNOWN with no partial snapshot.
-- Deterministic late-PID reuse regressions block signals and cleanup; IAPP/Redsocks/Adbyby host CI passed. ZeroTier exact-head checks pending. Firmware L3 and physical-router L4 remain separately unverified.
+- Deterministic late-PID reuse regressions block signals and cleanup; IAPP/Redsocks/Adbyby host CI passed. ZeroTier host and XY-C1 L3 checks PASS on exact SHAs; physical-router L4 remains unverified.
 
 ---
 
