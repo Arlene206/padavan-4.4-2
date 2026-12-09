@@ -40,6 +40,7 @@
 #include "../libbb/procps_io_policy.h"
 #include "../libbb/procps_stat_policy.h"
 #include "pgrep_pid_policy.h"
+#include "procps_pidlist_policy.h"
 
 /* Idea taken from kill.c */
 #define pgrep (ENABLE_PGREP && applet_name[1] == 'g')

@@ -515,6 +515,10 @@ require("procps_pidlist_policy.c" in WORKFLOW and
 
 # Direct procps_scan clients must not report a partial process inventory as complete.
 pgrep = body(PGREP, "int pgrep_main(")
+require('#include "procps_pidlist_policy.h"' in PGREP and
+        "procps_pidlist_vector_grow_with(" in PGREP and
+        "procps_pidlist_vector_grow_with" in POLICY,
+        "pgrep must include the PID-list allocation policy used for recoverable candidate-vector growth")
 pgrep_loop = pgrep.index("while ((proc = procps_scan(")
 pgrep_scan_snapshot = pgrep.index("scan_error = errno;", pgrep_loop)
 pgrep_preflight = pgrep.index("if (pkill && pending_count != 0", pgrep_scan_snapshot)

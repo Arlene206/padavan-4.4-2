@@ -1,11 +1,12 @@
 # 2026-12-08 接力状态（当前更新）
 
-- 本轮 fuser 源码修复位于 `3a7d878daaa7d011390d501e29ea744e8a3b1be5`；后续 checker 校正提交 `9ea36a745658485cf40562fde119fa9a37d2d43c` 仍未通过新 SHA 验证。当前本次断言再校正基于 main parent `ae6ed9cac071b6ea624c38ebba3017d075b93e85`。仅在 main 开发；冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改。
-- Fuser 生产修改要求 proc-net socket()、fstat()、close() 全部成功后才使用 socket 设备号；失败时关闭已打开的 proc-net FILE、保留首错误并返回 FUSER_SCAN_ERROR。其新增 policy 单测在前两个 SHA 的所有 GNU89/ASan/UBSan 编译与执行步骤均 PASS。
-- 两次精确 SHA Actions 的 FAIL 都来自 checker 自身的 errno-reset 区间断言：`48198760014` 错把 close 前清零误要求为 close 错误捕获之后；`48199038282` 又把 socket 调用前清零检查写成了 socket 调用之后的区间。生产代码的三个系统调用均在调用前清 errno。本次改用相邻调用索引检查 reset 位置；新提交的专用 workflow 结果待验证。不能将 fuser 切片标记为整体 PASS，直到有精确 SHA 成功结果。
-- `pstree.c` 扫描错误在渲染前退出；`top.c` 扫描错误在刷新输出前退出并返回失败。lsof 过程目录/readdir/readlink/closedir 硬错误会非零退出，但可先流式输出部分行。
-- 已发现下一项明确源码缺陷：`lsof.c` 用 `safe_strncpy(name + baseofs, entry->d_name, 10)`，将 10 位 FD 编号截断为 9 位。下一步新增有界数字 fd-path helper、测试 0/9/10 位编号及过短 buffer/非法输入，并更新 workflow 路径和编译执行步骤。
-- 不声明固件 L3 或物理路由器 L4 已验证。
+- 当前本轮基准 main：`e3cc9384a1a871cc989e962848b8cbe85bf90e30`。本次从 GitHub Actions 构建失败定位到一个真实编译缺陷，修复 `procps/pgrep.c` 的头文件依赖，并在静态 checker 中防止回归。提交后检查精确 SHA Actions。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，本轮未修改；仅在 main 进行原子提交，无 force push。
+- Fuser proc-net socket identity fail-closed 修复已由 exact SHA BusyBox workflow #48199285121（commit `24491567b2f38338a70626a5b241998660467c22`）验证 SUCCESS；此前两次失败均是 checker errno-reset 区间断言误写，已修正。
+- Lsof 十位 FD 名称截断修复：`safe_strncpy(..., 10)` 被有界十进制路径追加策略替代，限制到目标 ABI `INT_MAX` 并拒绝非法/非规范名字、过短目标。新 policy 单测覆盖 0、9、10 位、INT_MAX、越界、路径溢出和非法输入。精确 SHA `ee4fc4eff21f52684d64529c0fa848dfad0bd8cc` 的 BusyBox workflow #48199601373 completed/SUCCESS，Process lifecycle inventory #48199601475 completed/SUCCESS，HTTPD security #48199601348 completed/SUCCESS。
+- 同一 SHA 的 USB storage hotplug regression #48199601407 FAIL，不是 lsof 引起：完整 BusyBox 构建在 `procps/pgrep.c:421` 找不到 `procps_pidlist_vector_grow_with` 声明。实现位于 `include/procps_pidlist_policy.h`，但 `pgrep.c` 未 include；本次增加 direct include 和 checker 强制断言。USB workflow 的构建错误需在新 SHA 重跑确认。
+- 当前独立任务：分析 `procps_scan()` 剩余读取/清理路径，关注错误清除、EOF 误判、资源释放和部分快照副作用；同时检查新的 exact SHA Actions。NVRAM transaction audit #48199601400 当时仍为 IN_PROGRESS，后续如已完成应读取结果/日志。
+- 验证边界：没有声明固件 L3 或实体路由器 L4 已验证。
 ---
 
 # Padavan 4.4 — SESSION HANDOFF

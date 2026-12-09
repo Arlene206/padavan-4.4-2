@@ -1,7 +1,21 @@
+## 2026-12-08 — Fix the BusyBox pgrep PID-list policy include
+
+- Parent main: `e3cc9384a1a871cc989e962848b8cbe85bf90e30`. Exact-head USB storage hotplug build #48199601407 on `ee4fc4eff21f52684d64529c0fa848dfad0bd8cc` failed compiling `procps/pgrep.c:421`: `procps_pidlist_vector_grow_with` was implicitly declared. The implementation is a static inline function in `include/procps_pidlist_policy.h`, but pgrep.c had not included that header, so non-host firmware builds exposed the missing dependency.
+- Add the direct include and require it in `check_busybox_pidlist_scan.py`. Re-run full BusyBox compilation and the exact-head procps contract after this commit; no L3/L4 claims.
+
+---
+
+## 2026-12-08 — Preserve ten-digit descriptor names in BusyBox lsof
+
+- Parent main: `24491567b2f38338a70626a5b241998660467c22`. `procps/lsof.c` previously used `safe_strncpy(..., 10)`, truncating 10-digit file descriptor names. It now validates canonical decimal FD names up to `INT_MAX` and copies the complete name only when the destination has room for the NUL terminator.
+- Added GNU89/ASan/UBSan tests for 0/9/10-digit names, `INT_MAX`, out-of-range values, malformed names and insufficient capacity. Exact-head BusyBox procps run #48199601373 on `ee4fc4eff21f52684d64529c0fa848dfad0bd8cc` completed SUCCESS; process lifecycle inventory #48199601475 also completed SUCCESS.
+
+---
+
 ## 2026-12-08 — Fail closed when fuser cannot identify proc-net socket device
 
 - Parent main: `9455d1921a866c07bd6ee2dda58e3eb52cf9a88d`. `fuser` ignored `socket(AF_INET, SOCK_DGRAM)`, `fstat()` and `close()` failures while mapping proc-net socket inodes to descriptor device numbers. A missing/invalid device could silently omit real listeners from the result.
-- Require successful socket creation, descriptor stat and close before parsing the table; clear errno before each call, preserve the first failure (EIO when unset), close the already-open proc-net stream and return `FUSER_SCAN_ERROR`. Added GNU89/ASan/UBSan policy cases for fd 0 and every failure stage, plus production source-order/cleanup checks. Exact-head run #48198760014 for source commit 3a7d878d failed only at the new static-checker assertion; all preceding GNU89/ASan/UBSan C regressions, including fuser policy, passed. The checker incorrectly required errno reset after close-error capture instead of immediately before close(). The checker was corrected once, but exact-head run #48199038282 still failed at the same checker step: the replacement assertion then checked the socket errno reset after socket() rather than before it. The current correction validates each reset immediately before its call; rerun the complete workflow. No firmware L3 or hardware L4 claim.
+- Require successful socket creation, descriptor stat and close before parsing the table; clear errno before each call, preserve the first failure (EIO when unset), close the already-open proc-net stream and return `FUSER_SCAN_ERROR`. Added GNU89/ASan/UBSan policy cases for fd 0 and every failure stage, plus production source-order/cleanup checks. Exact-head run #48198760014 for source commit 3a7d878d failed only at the new static-checker assertion; all preceding GNU89/ASan/UBSan C regressions, including fuser policy, passed. The checker incorrectly required errno reset after close-error capture instead of immediately before close(). The checker was corrected once, but exact-head run #48199038282 still failed at the same checker step: the replacement assertion then checked the socket errno reset after socket() rather than before it. The corrected source contract was verified by exact-head BusyBox run #48199285121 on commit 24491567 (completed/SUCCESS), including all GNU89/ASan/UBSan policy regressions. No firmware L3 or hardware L4 claim.
 
 ---
 
