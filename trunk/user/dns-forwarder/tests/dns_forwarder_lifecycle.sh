@@ -532,7 +532,8 @@ rm -rf "$PL_PROC_ROOT/123"
 : > "$FAKE_SIGNAL_LOG"
 FAKE_PID_REUSE_BEFORE_SIGNAL=1
 export FAKE_PID_REUSE_BEFORE_SIGNAL
-run_status 1 stop
+# A live replacement generation is UNKNOWN; stop must refuse to signal it.
+run_status 2 stop
 [ ! -s "$FAKE_SIGNAL_LOG" ]
 [ "$(cat "$FAKE_RUNNING_FILE")" = 123 ]
 unset FAKE_PID_REUSE_BEFORE_SIGNAL
