@@ -90,6 +90,13 @@ take_snapshot(struct fake_nvram *fake,
 }
 
 static void
+test_msd_lite_marker_tracks_compiled_variant(void)
+{
+	assert(strcmp(iptv_proxy_msd_lite_marker_value(1), "1") == 0);
+	assert(strcmp(iptv_proxy_msd_lite_marker_value(0), "0") == 0);
+}
+
+static void
 test_missing_keys_preserve_legacy_defaults(void)
 {
 	struct fake_nvram fake;
@@ -265,6 +272,7 @@ test_oversized_values_fail_closed(void)
 int
 main(void)
 {
+	test_msd_lite_marker_tracks_compiled_variant();
 	test_missing_keys_preserve_legacy_defaults();
 	test_configured_values_are_copied_to_one_snapshot();
 	test_disabled_proxy_skips_dependent_reads();

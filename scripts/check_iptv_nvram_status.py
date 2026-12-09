@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/rc/src/net.c").read_text()
 IGMP_CONFIG_POLICY = (ROOT / "trunk/user/rc/src/igmpproxy_config_file.h").read_text()
 IPTV_NVRAM_POLICY = (ROOT / "trunk/user/rc/src/iptv_proxy_nvram_policy.h").read_text()
+IPTV_NVRAM_TEST = (ROOT / "trunk/user/rc/src/tests/iptv_proxy_nvram_policy.c").read_text()
 IPTV_ALTNET_POLICY = (ROOT / "trunk/user/rc/src/iptv_proxy_altnet_policy.h").read_text()
 VLAN_INTERFACE_POLICY = (ROOT / "trunk/user/rc/src/vlan_interface_policy.h").read_text()
 VLAN_INTERFACE_TEST = (ROOT / "trunk/user/rc/src/tests/vlan_interface_policy.c").read_text()
@@ -69,11 +70,31 @@ stop = body("stop_igmpproxy_locked(char *wan_ifname)")
 start = body("start_igmpproxy_locked(char *wan_ifname)")
 restart = body("restart_iptv_locked(int is_ap_mode)")
 settings_reader = body("net_iptv_proxy_nvram_settings_read(")
+marker_publish = body("iptv_proxy_msd_lite_marker_publish(int is_msd_lite)")
+start_udpxy = body("start_udpxy_locked(char *wan_ifname)")
 start_internal = body("start_igmpproxy_with_settings_locked(char *wan_ifname,")
 stop_internal = body("stop_igmpproxy_with_viptv_locked(")
 
 require('#include "iptv_proxy_nvram_policy.h"' in SOURCE,
         "production source must include the tested settings policy")
+marker_publish_compact = "".join(marker_publish.split())
+start_udpxy_compact = "".join(start_udpxy.split())
+require("iptv_proxy_msd_lite_marker_value(int compiled_with_msd_lite)" in IPTV_NVRAM_POLICY and
+        'return compiled_with_msd_lite ? "1" : "0";' in IPTV_NVRAM_POLICY and
+        "test_msd_lite_marker_tracks_compiled_variant" in IPTV_NVRAM_TEST and
+        'strcmp(iptv_proxy_msd_lite_marker_value(1), "1")' in IPTV_NVRAM_TEST and
+        'strcmp(iptv_proxy_msd_lite_marker_value(0), "0")' in IPTV_NVRAM_TEST,
+        "MSD Lite marker policy must distinguish both compiled daemon variants")
+require('nvram_set("msd_lite_enable",iptv_proxy_msd_lite_marker_value(is_msd_lite))' in marker_publish_compact and
+        "rc_wan_nvram_write_status(marker_api_result,marker_errno)" in marker_publish_compact and
+        "if(marker_status!=0)errno=marker_status;" in marker_publish_compact,
+        "MSD Lite mode marker publication must preserve checked NVRAM write errors")
+require('#ifdefined(APP_MSD_LITE)marker_status=iptv_proxy_msd_lite_marker_publish(1);#elsemarker_status=iptv_proxy_msd_lite_marker_publish(0);#endif' in start_udpxy_compact and
+        start_udpxy_compact.index("iptv_proxy_msd_lite_marker_publish(1)") <
+        start_udpxy_compact.index("msd_lite_config_publish(") and
+        start_udpxy_compact.index("iptv_proxy_msd_lite_marker_publish(0)") <
+        start_udpxy_compact.index('eval("/usr/sbin/udpxy"'),
+        "each build variant must publish its own status endpoint marker before daemon setup/launch")
 require('#include "iptv_proxy_altnet_policy.h"' in IPTV_NVRAM_POLICY and
         "iptv_proxy_altnet_normalize(settings->altnet" in IPTV_NVRAM_POLICY,
         "the checked snapshot must normalize empty altnet and reject invalid IPv4/CIDR before proxy transitions")

@@ -773,13 +773,27 @@ stop_udpxy(void)
 	return net_iptv_proxy_lifecycle_lock_finish(lock_fd, status, "stop udpxy");
 }
 
+static int
+iptv_proxy_msd_lite_marker_publish(int is_msd_lite)
+{
+	int marker_api_result, marker_errno, marker_status;
+
+	errno = 0;
+	marker_api_result = nvram_set("msd_lite_enable",
+				      iptv_proxy_msd_lite_marker_value(is_msd_lite));
+	marker_errno = errno;
+	marker_status = rc_wan_nvram_write_status(marker_api_result, marker_errno);
+	if (marker_status != 0)
+		errno = marker_status;
+	return marker_status;
+}
 
 static int
 start_udpxy_locked(char *wan_ifname)
 {
 	char port_text[16], validated_wan_ifname[16];
 	int port = 0, port_status, port_enabled, interface_status;
-	int launch_status, scan_error = 0, saved_errno, launch_errno;
+	int launch_status, scan_error = 0, saved_errno, launch_errno, marker_status;
 #if !defined (APP_MSD_LITE)
 	char udpxy_port[16], udpxy_clients[16], udpxy_renew_period[16];
 	unsigned int udpxy_clients_value, udpxy_renew_period_value;
@@ -851,11 +865,23 @@ start_udpxy_locked(char *wan_ifname)
 	}
 
 #if defined (APP_MSD_LITE)
+	marker_status = iptv_proxy_msd_lite_marker_publish(1);
+#else
+	marker_status = iptv_proxy_msd_lite_marker_publish(0);
+#endif
+	if (marker_status != 0) {
+		errno = marker_status;
+		logmessage(LOGNAME,
+			   "cannot publish IPTV proxy daemon type marker; refusing startup (status=%d)",
+			   marker_status);
+		return marker_status;
+	}
+
+#if defined (APP_MSD_LITE)
 	{
 		const char *src_conf = "/etc_ro/msd_lite.conf";
 		char dst_conf[] = "/etc/storage/msd_lite.conf";
 		int config_status;
-		int marker_api_result, marker_errno, marker_status;
 
 		config_status = msd_lite_config_publish(src_conf, dst_conf, validated_wan_ifname, port);
 		if (config_status != 0) {
@@ -864,17 +890,6 @@ start_udpxy_locked(char *wan_ifname)
 			return config_status;
 		}
 
-		errno = 0;
-		marker_api_result = nvram_set("msd_lite_enable", "1");
-		marker_errno = errno;
-		marker_status = rc_wan_nvram_write_status(marker_api_result, marker_errno);
-		if (marker_status != 0) {
-			errno = marker_status;
-			logmessage(LOGNAME,
-				   "cannot publish MSD Lite enable state; refusing daemon startup (status=%d)",
-				   marker_status);
-			return marker_status;
-		}
 		errno = 0;
 		launch_status = eval("/usr/bin/msd_lite", "-d", "-c", dst_conf);
 	}

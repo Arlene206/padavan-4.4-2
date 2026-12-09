@@ -17,6 +17,17 @@ struct iptv_proxy_nvram_settings {
 	int quickleave;
 };
 
+/*
+ * The IPTV web UI uses this persisted build-mode marker to choose MSD Lite's
+ * /stat endpoint or udpxy's /status endpoint. NVRAM survives firmware
+ * upgrades, so every daemon start must publish the current compiled variant.
+ */
+static inline const char *
+iptv_proxy_msd_lite_marker_value(int compiled_with_msd_lite)
+{
+	return compiled_with_msd_lite ? "1" : "0";
+}
+
 typedef int (*iptv_proxy_nvram_copy_fn)(void *context, const char *name,
 					char *destination, size_t size);
 typedef int (*iptv_proxy_nvram_match_fn)(void *context, const char *name,

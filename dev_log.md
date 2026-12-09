@@ -1,3 +1,11 @@
+## 2026-12-09 — Refresh the IPTV status endpoint marker for the active firmware variant
+
+- The web UI chooses MSD Lite's `/stat` or udpxy's `/status` endpoint using persisted NVRAM key `msd_lite_enable`. The key is written as `1` only by APP_MSD_LITE builds and is absent from default NVRAM values; NVRAM survives firmware upgrades. After switching from an MSD Lite image to a standard udpxy image, the stale `1` could leave the status link pointing at the wrong HTTP endpoint.
+- `start_udpxy_locked()` now republishes the marker from the current compile-time `APP_MSD_LITE` selection before daemon setup/launch; checked NVRAM-write failures still abort startup. Added a policy regression for both values, a production source contract, and wired the existing IPTV NVRAM regression into the process-lifecycle Actions workflow.
+- Parent main: `7384efdc5e13fc30810940ad3db7f1c0e3ab4c3b`. Exact-SHA GNU89/ASan/UBSan and source-contract Actions pending.
+
+---
+
 ## 2026-12-09 — Validate bridge teardown ownership guard
 
 - Source fix commit `3da13bab7df0377aa5bc71a59d548577024d42f8`: `br_del_all_ifs()` now records only ports for which this invocation's `SIOCBRDELIF` succeeded. A concurrent EINVAL/already-absent reconciliation still succeeds but cannot authorize bringing down or deleting the VLAN of an interface this invocation did not detach.
