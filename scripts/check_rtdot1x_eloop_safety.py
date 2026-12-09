@@ -497,7 +497,7 @@ assert "radius_client_pending_count_after_remove(5) == 4" in RADIUS_RETRY_TEST
 print("PASS: 802.1x RADIUS identifier reuse unlinks entries and decrements pending count")
 
 RETRY_RESCHEDULE_POLICY = body(
-    RADIUS_RETRY_POLICY, "static inline int radius_client_retry_timer_reschedule_with(")
+    RADIUS_RETRY_POLICY, "radius_client_retry_timer_reschedule_with(")
 assert "cancel_timeout(context) < 0" in RETRY_RESCHEDULE_POLICY
 assert RETRY_RESCHEDULE_POLICY.index("cancel_timeout(context)") < RETRY_RESCHEDULE_POLICY.index("if (!pending_queue)")
 assert RETRY_RESCHEDULE_POLICY.index("if (!pending_queue)") < RETRY_RESCHEDULE_POLICY.index("register_timeout(delay, context)")

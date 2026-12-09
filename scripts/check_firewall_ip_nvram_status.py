@@ -549,13 +549,12 @@ assert mac_count < mac_schedule_read < mac_schedule_error < mac_schedule_inactiv
 for signature in ("ipt_filter_rules(char *man_if", "ip6t_filter_rules(char *man_if"):
     builder = body(SOURCE, signature)
     compact_builder = "".join(builder.split())
-    mac_call = compact_builder.index("include_mac_filter(")
     mac_gate = compact_builder.index("if(include_mac_filter(")
     mac_call = compact_builder.index("include_mac_filter(", mac_gate)
     mac_abort = compact_builder.index("firewall_abort_core_restore_after_staging_failure();", mac_gate)
     mac_remove = compact_builder.index('firewall_remove_rule_file(ipt_file,"Firewallrulefile");', mac_abort)
     mac_return = compact_builder.index("return-1;", mac_remove)
-    assert mac_call < mac_gate < mac_abort < mac_remove < mac_return
+    assert mac_gate < mac_call < mac_abort < mac_remove < mac_return
     url_call = compact_builder.index(
         'url_schedule_status=timematch_conv(timematch,"url_date_x","url_time_x");')
     url_gate = compact_builder.index("if(url_schedule_status<0)", url_call)

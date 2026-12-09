@@ -12,13 +12,16 @@ Updated: 2026-12-09 (America/New_York)
 
 ## Active task
 
-- Main base for this RADIUS retry-timer fix: `f0aa82fef1e9d0028c9b2109490717cd1ba35e33`. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch it.
-- Guest-AP checked schedule hardening `430da1b07626e01b7e1e6d1d4377dbddfb34d8f3` remains validated by wireless/iNIC workflow runs #48418031651 and #48418031587 (with follow-up checker correction `c127e887...`).
-- DHCPv6 signal-mask restore failure hardening `684a401e38a2a1f3dba912d438a6122c3bbfcc58`: all host workflows passed (DHCPv6 IA #48418371782, WAN callback #48418371968, config durability #48418371812, DHCPv6 Reply retry #48418371899, udhcpc status #48418371786, USB hotplug #48418371878, NVRAM #48418371888, Process #48418371879, HTTPD #48418371898). XY-C1 #48418371925 also completed successfully: Build XY-C1, TRX output verification, and artifact upload all PASS on this exact production source SHA (L3 CI achieved; physical router L4 remains unverified).
-- Firewall schedule checker integration remains test-only: #48419576487 first failed on a wrong policy-file lookup; follow-up #48419936463 on `f0aa82f...` then failed because the checker forgot whitespace removal also joins `goto failed` into `gotofailed`. This next correction changes the expected compact source token; an independent 55-marker preflight against the real `firewall_ex.c` found all schedule/read/copy/abort tokens present.
-- Confirmed RADIUS timer race: `Radius_client_receive()` detached a request while a global retry timeout remained registered; callback-driven or subsequent sends could create a duplicate timer. Commit `e75fb791842b6e62a1c0e69b2a23733f95f49de7` adds an injectable cancel/register policy and resynchronizes the single timeout from the final queue after accepted and requeued responses. Exact 802.1x workflow #48420610486 compiled and ran every policy test under GNU89/Werror/ASan/UBSan successfully, including the expanded timer regression. The final source checker then failed on an old expected test-output string; this follow-up corrects only that stale checker text. Do not call the full workflow PASS until the exact next SHA clears the checker.
-- Modified files in this source slice: `radius_client.c`, `radius_client_retry_timer_policy.h`, `tests/radius_client_retry_timer_policy.c`, and `scripts/check_rtdot1x_eloop_safety.py`. The existing 802.1x event-loop workflow already runs the retry-policy test and source checker; verify its exact-SHA result.
-- Next independent RADIUS review: inspect MULTIPLE_RADIUS server-switch shared-secret changes. `Radius_change_server()` currently calls global `Radius_client_flush()` when one BSS's secret changes; confirm whether it should flush only requests whose BSS/server credentials changed, without risking pointer lifetime across config reload.
+- Current main before this checker-only repair: `689380fbe75be606a253976777cfc57689d74c9e`. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Guest-AP checked schedule hardening `430da1b07626e01b7e1e6d1d4377dbddfb34d8f3` plus locator follow-up `c127e8876c31014f0b5c803b0038f1b3834ca2db`: Wireless #48418031651, iNIC #48418031587, AP/router #48418031720, Process #48418031791 and HTTPD #48418031786 passed.
+- DHCPv6 signal-mask restore-failure hardening `684a401e38a2a1f3dba912d438a6122c3bbfcc58`: all host workflows passed; XY-C1 run #48418371925 completed Build XY-C1, TRX output verification and artifact upload successfully (L3 CI). Physical-router L4 remains unverified.
+- RADIUS retry-timer source slice `e75fb791842b6e62a1c0e69b2a23733f95f49de7`: the complete GNU89/Werror/ASan/UBSan C compile/run suite passed. The 802.1x checker failed only on its helper-marker string because the definition is written as `static inline int\nfunction_name(`; this commit changes the lookup marker to the function name itself. On main descendant `bce796d...`, the same tests passed before this checker failure; on current 689 workflow #48421371156 the same final checker marker failure occurred.
+- Firewall schedule review found no confirmed production defect. URL/MAC/LWF checked readers copy or validate NVRAM values before subsequent lookups; read errors abort staged IPv4/IPv6 rules, and malformed/oversized schedules remain inactive. New checker contracts guard this behavior without changing production C.
+- Exact Firewall Startup #48421371161 on `689380f...` failed before C tests because the checker asserted `mac_call < mac_gate` even though `if(` necessarily precedes `include_mac_filter(`. This commit corrects the expected source order. Earlier checker-only failures #48419576487, #48419936463 and #48421043489 were respectively wrong header, compacted `goto failed`, and prefix lookup offset; these fixes remain in place.
+- Exact RADIUS run #48421371156 on `689380f...`: all policy C tests compiled and passed under GNU89/Werror/ASan/UBSan, then the checker failed on the split signature marker noted above. No full RADIUS workflow PASS is claimed until this checker fix passes.
+- Current XY-C1 run #48420610418 for RADIUS source SHA `e75fb791842b6e62a1c0e69b2a23733f95f49de7` was still in progress at the last poll.
+- Next source task after exact checker validation: audit `Radius_change_server()` shared-secret changes under MULTIPLE_RADIUS. Determine whether one BSS/server config change unnecessarily flushes other BSS requests; retain safe secret-pointer lifetime across config reload and add a regression only if a scoped fix is proven.
+
 ## Prior source milestones
 
 This session completed four source-level hardening slices and their test/CI follow-ups:
@@ -98,20 +101,20 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- Production source commit `684a401e38a2a1f3dba912d438a6122c3bbfcc58`: DHCPv6 IA #48418371782, WAN callback #48418371968, DHCPv6 config durability #48418371812, DHCPv6 Reply retry #48418371899, udhcpc event status #48418371786, USB hotplug #48418371878, NVRAM #48418371888, Process #48418371879 and HTTPD #48418371898 all PASS. XY-C1 #48418371925 completed with Build XY-C1, TRX output verification and artifact upload all PASS (L3 CI achieved on this exact source SHA). No physical router test; L4 remains NOT VERIFIED.
-- Firewall checker: #48419576487 failed at the initial wrong-header lookup; #48419936463 failed at the next compact-source token (`goto failed` whitespace normalization). Both were checker-only failures before C compilation. This commit corrects that exact assertion; exact workflow pending.
-- Companion checks on 0286 PASS: AI handoff #48419576470; 802.1x #48419576579; MiniUPnP UDP #48419576542; NFQUEUE #48419576570; text input #48419576528; SSDP header #48419576689; options parser #48419576419; select descriptor #48419576541; HTTPD #48419576605.
-- Guest AP exact checks on `c127e8876c31014f0b5c803b0038f1b3834ca2db`: Wireless #48418031651, iNIC #48418031587, AP/router #48418031720, Process #48418031791 and HTTPD #48418031786 PASS.
-- RADIUS timer policy C tests on `e75fb791842b6e62a1c0e69b2a23733f95f49de7` all compiled and passed with GNU89/Werror/ASan/UBSan; the workflow failed only at the final Python source checker because its expected test footer was stale. This checker-only follow-up must be validated on its exact SHA before reporting the workflow PASS.
-- Host checks do not establish target firmware/TRX or hardware behavior. Physical XY-C1 router L4 remains NOT VERIFIED.
+- Production source commit `684a401e38a2a1f3dba912d438a6122c3bbfcc58`: DHCPv6 IA #48418371782, WAN callback #48418371968, DHCPv6 config durability #48418371812, DHCPv6 Reply retry #48418371899, udhcpc event status #48418371786, USB hotplug #48418371878, NVRAM #48418371888, Process #48418371879 and HTTPD #48418371898 all PASS. XY-C1 #48418371925 completed with Build, TRX verification and artifact upload all PASS (L3 CI). Physical-router L4 remains NOT VERIFIED.
+- Exact RADIUS run #48421371156 on `689380f...`: all GNU89/Werror/ASan/UBSan C tests and runtime fixtures PASS; final Python checker FAIL because it expected the return type and function name on one line. The exact marker is corrected in this follow-up; no complete RADIUS PASS until its new SHA clears the full workflow.
+- Exact Firewall Startup #48421371161 on `689380f...`: Python checker FAIL before the C suite because its ordering assertion reversed the actual `if(include_mac_filter(...))` prefix and function-name positions. Corrected to assert gate-prefix before call token. No production firewall C test ran on that SHA.
+- Earlier checker failures were all test-code-only and are documented in the root development log: #48419576487 wrong policy header, #48419936463 compacted `goto failed` token, #48421043489 wrong search start offset.
+- Guest-AP checks on `c127e8876c31014f0b5c803b0038f1b3834ca2db`: Wireless #48418031651, iNIC #48418031587, AP/router #48418031720, Process #48418031791 and HTTPD #48418031786 PASS.
+- RADIUS production source SHA `e75fb791842b6e62a1c0e69b2a23733f95f49de7` XY-C1 #48420610418 was IN_PROGRESS at last poll.
+- Host-side tests are not physical-device results. No router L4 validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; leave the frozen backup untouched.
-2. Retrieve exact-SHA 802.1x event-loop/RADIUS workflow for this checker correction. The previous SHA's compiled/runtime tests all passed; only the source checker's expected output string was stale.
-3. Retrieve exact Firewall Startup result after this checker-token correction; only report PASS if the checker and all C compile/runtime steps complete.
-4. XY-C1 production source SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58` has L3 CI success (#48418371925 Build + TRX + artifact); keep physical router L4 marked NOT VERIFIED.
-5. Continue the MULTIPLE_RADIUS per-BSS shared-secret flush audit in `Radius_change_server()`, focusing on collateral request loss and secret pointer lifetime.
+1. Fetch live `main`; do not modify the frozen backup.
+2. Retrieve exact-SHA Firewall Startup and 802.1x event-loop workflow runs for this commit. Fix any remaining checker failure at its first failing assertion; require both checker completion and all C compile/runtime steps before declaring PASS.
+3. Poll XY-C1 #48420610418 for production source SHA `e75fb791842b6e62a1c0e69b2a23733f95f49de7`; report L3 only if Build, TRX verification and artifact upload all pass on that SHA.
+4. Continue the MULTIPLE_RADIUS shared-secret audit in `Radius_change_server()`, focusing on whether one BSS's credential update flushes unrelated pending requests and on secret-pointer lifetime during config reload.
 
 ## Mandatory handoff checkpoint
 

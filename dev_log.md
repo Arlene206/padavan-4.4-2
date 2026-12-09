@@ -1,3 +1,12 @@
+## 2026-12-09 — Fix firewall and RADIUS checker source-order assumptions
+
+- On exact main SHA `689380fbe75be606a253976777cfc57689d74c9e`, Firewall Startup #48421371161 failed before C tests because the checker compared the token positions in reverse: in `if(include_mac_filter(...))`, the `if(` gate precedes the function name. Corrected the assertion to match source order.
+- On the same SHA, 802.1x run #48421371156 compiled and ran every GNU89/Werror/ASan/UBSan regression successfully, then failed only in the source checker because the policy definition has `static inline int` and the function name on separate lines. Corrected the body locator to search for the function name.
+- Neither failure indicates a production C regression; both workflows stopped in Python contract-check code. This commit changes only checkers and handoff logs; exact next-SHA workflows must be checked.
+- XY-C1 run #48420610418 for the RADIUS source SHA `e75fb791842b6e62a1c0e69b2a23733f95f49de7` remained in progress at the last poll. The earlier production SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58` has L3 CI success.
+
+---
+
 ## 2026-12-09 — Correct firewall MAC caller locator offset
 
 - Exact Firewall Startup #48421043489 on `09794f159a3a4a701f6764d587834409af4aae41` reached the MAC-builder integration assertion and failed because `index("if(include_mac_filter(", mac_call)` searched after the function-name token, while the `if(` prefix occurs immediately before that token. The Python checker failed before compilation; no C regressions ran.
