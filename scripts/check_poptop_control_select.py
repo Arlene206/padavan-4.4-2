@@ -243,32 +243,46 @@ for marker in ("test_pipe_descriptor_flags_are_preserved",
     require(marker in sigpipe_test, f"descriptor setup regression missing {marker}")
 
 
-manager_reaper = manager_source.split("static void sigchld_responder(int sig)", 1)[1].split(
-    "\n}\n", 1
-)[0]
-require("pptpd_waitpid_retry(-1, &status, WNOHANG, waitpid)" in manager_reaper,
-        "manager SIGCHLD reaper must retry interrupted nonblocking waits")
-require("waitpid(-1, &status, WNOHANG)" not in manager_reaper,
-        "manager SIGCHLD reaper must not bypass the EINTR retry policy")
-ctrl_reaper = source.split('syslog(LOG_DEBUG, "CTRL: Reaping child PPP[%i]", pppfork)', 1)[1]
-require("pptpd_wait_for_child(pppfork, NULL, waitpid)" in ctrl_reaper,
-        "control child must wait for its exact PPPD child")
-require("while (waited < 0 && errno == EINTR)" in wait_policy,
-        "shared wait policy must retry EINTR")
-require("if (waited != child)" in wait_policy,
-        "blocking wait policy must validate exact child result")
-for marker in (
+childwait_manager_source = open(
+    "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c"
+).read()
+childwait_ctrl_source = open(
+    "trunk/user/poptop/pptpd-1.4.0/pptpctrl.c"
+).read()
+childwait_policy_source = open(
+    "trunk/user/poptop/pptpd-1.4.0/pptpd_wait_policy.h"
+).read()
+childwait_tests = open(
+    "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_manager_cleanup_policy_test.c"
+).read()
+childwait_runner = open(
+    "trunk/user/poptop/pptpd-1.4.0/tests/pptp_select_fd_policy.sh"
+).read()
+childwait_workflow = open(".github/workflows/poptop-control-select.yml").read()
+
+childwait_reaper = childwait_manager_source.split(
+    "static void sigchld_responder(int sig)", 1
+)[1].split("\n}\n", 1)[0]
+assert "pptpd_waitpid_retry(-1, &status, WNOHANG, waitpid)" in childwait_reaper
+assert "waitpid(-1, &status, WNOHANG)" not in childwait_reaper
+childwait_ctrl_reaper = childwait_ctrl_source.split(
+    'syslog(LOG_DEBUG, "CTRL: Reaping child PPP[%i]", pppfork)', 1
+)[1]
+assert "pptpd_wait_for_child(pppfork, NULL, waitpid)" in childwait_ctrl_reaper
+assert "while (waited < 0 && errno == EINTR)" in childwait_policy_source
+assert "if (waited != child)" in childwait_policy_source
+for childwait_marker in (
     "test_nonblocking_reaper_retries_eintr",
     "test_exact_control_child_wait_retries_eintr",
     "test_exact_control_child_wait_preserves_terminal_error",
     "test_exact_control_child_wait_rejects_wrong_result",
     "test_wait_policy_rejects_missing_function_and_invalid_child",
 ):
-    require(marker in manager_test, f"child wait regression missing {marker}")
-require('"$SCRIPT_DIR/pptpd_manager_cleanup_policy_test.c"' in test_runner and
-        '"$TMP_DIR/pptpd-manager-cleanup-policy"' in test_runner,
-        "wait policy regression must be compiled and executed")
-require(workflow.count('"trunk/user/poptop/pptpd-1.4.0/pptpd_wait_policy.h"') == 2,
-        "dedicated workflow must filter wait policy for push and pull_request")
+    assert childwait_marker in childwait_tests, childwait_marker
+assert '"$SCRIPT_DIR/pptpd_manager_cleanup_policy_test.c"' in childwait_runner
+assert '"$TMP_DIR/pptpd-manager-cleanup-policy"' in childwait_runner
+assert childwait_workflow.count(
+    '"trunk/user/poptop/pptpd-1.4.0/pptpd_wait_policy.h"'
+) == 2
 
 print("PoPToP signal-pipe/select/child-wait and XY-C1 integration: PASS")
