@@ -8,6 +8,18 @@ TEST = (ROOT / "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_pidfile_io_retry_polic
 WORKFLOW = (ROOT / ".github/workflows/pppd-pidfile-io-retry.yml").read_text()
 
 assert '#include "pppd_pidfile_io_retry_policy.h"' in SRC
+# The event-loop flags are written by signal handlers and read/cleared in
+# mainline code. Use the C async-signal-safe flag type, not ordinary int.
+assert "#include <signal.h>" in SRC
+for declaration in (
+    "volatile sig_atomic_t got_sigusr2;",
+    "volatile sig_atomic_t got_sigterm;",
+    "volatile sig_atomic_t got_sighup;",
+    "static volatile sig_atomic_t waiting;",
+    "static volatile sig_atomic_t got_sigchld;",
+):
+    assert declaration in SRC
+
 assert "PPPD_PIDFILE_IO_MAX_EINTR_RETRIES 8U" in HEADER
 assert "if (errno != EINTR)" in HEADER
 assert "errno = EINTR;" in HEADER

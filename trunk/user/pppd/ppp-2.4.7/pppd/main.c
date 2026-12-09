@@ -179,12 +179,13 @@ int kill_link;
 int asked_to_quit;
 int open_ccp_flag;
 int listen_time;
-int got_sigusr2;
-int got_sigterm;
-int got_sighup;
+/* Main-loop flags shared with asynchronous signal handlers. */
+volatile sig_atomic_t got_sigusr2;
+volatile sig_atomic_t got_sigterm;
+volatile sig_atomic_t got_sighup;
 
 static sigset_t signals_handled;
-static int waiting;
+static volatile sig_atomic_t waiting;
 static sigjmp_buf sigjmp;
 
 char **script_env;		/* Env. variable values for scripts */
@@ -194,7 +195,7 @@ u_char outpacket_buf[PPP_MRU+PPP_HDRLEN]; /* buffer for outgoing packet */
 u_char inpacket_buf[PPP_MRU+PPP_HDRLEN]; /* buffer for incoming packet */
 
 static int n_children;		/* # child processes still running */
-static int got_sigchld;		/* set if we have received a SIGCHLD */
+static volatile sig_atomic_t got_sigchld;	/* set if we have received a SIGCHLD */
 
 int privopen;			/* don't lock, open device as root */
 
