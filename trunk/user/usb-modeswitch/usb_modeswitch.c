@@ -967,13 +967,13 @@ int findMBIMConfig(int vendor, int product, int mode)
 		return 0;
 	}
 
-	SHOW_PROGRESS(output,"Search USB devices ...\\n");
+	SHOW_PROGRESS(output,"Search USB devices ...\n");
 	while ((dev = devs[i++]) != NULL) {
 		struct libusb_device_descriptor descriptor;
 
 		if (libusb_get_device_descriptor(dev, &descriptor) < 0) {
 			if (verbose)
-				fprintf(output, "   skip device: USB descriptor query failed\\n");
+				fprintf(output, "   skip device: USB descriptor query failed\n");
 			continue;
 		}
 
@@ -988,7 +988,7 @@ int findMBIMConfig(int vendor, int product, int mode)
 					continue;
 			}
 		}
-		SHOW_PROGRESS(output,"Found device, search for MBIM configuration...\\n");
+		SHOW_PROGRESS(output,"Found device, search for MBIM configuration...\n");
 
 		/* The wrapper expects a second configuration for MBIM mode. */
 		if (descriptor.bNumConfigurations < 2) {
