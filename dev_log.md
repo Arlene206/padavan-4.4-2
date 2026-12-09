@@ -1,3 +1,22 @@
+## 2026-12-10 — Parse the BusyBox inetd handler body structurally
+
+- Base SHA: `040b82b0838cac6a10d1844d09a202310a150186`; resulting SHA: THIS COMMIT. The source itself is unchanged; this is a checker/test-contract repair.
+- Exact-head BusyBox inetd workflow #48399563566 failed at `scripts/check_busybox_inetd_sigchld.py` after the GNU89 Werror ASan/UBSan policy binary compiled and ran successfully. The checker searched for the old `request_network_setup` declaration as the end delimiter, but the current source names the following function `retry_network_setup`; the split therefore included unrelated functions and falsely matched their `bb_error_msg`.
+- Replaced the stale declaration delimiter with a balanced-brace C function-body extractor that skips braces inside comments and quoted literals. Added an inline scanner regression fixture with nested braces, a brace in a string and a brace in a comment. The production handler contract still requires signal-only flag recording and forbids waitpid/logging inside that handler.
+- Changed path: `scripts/check_busybox_inetd_sigchld.py`. No production C code or ABI changed.
+- Validation: the extractor fixture was executed locally and passed. On the previous exact SHA, workflow #48399563566 reported policy compile PASS and policy executable PASS, then source contract FAIL at `assert "bb_error_msg" not in handler`. The new main SHA's push workflows must be fetched and checked; no full firmware build, TRX artifact or hardware validation is claimed.
+
+---
+
+## 2026-12-10 — Defer BusyBox telnetd child cleanup out of SIGCHLD
+
+- Base SHA: `8be2e4f2a3b0bb4615d00aef144e76a897c8aa2c`; source commit: `040b82b0838cac6a10d1844d09a202310a150186`.
+- `handle_sigchld()` previously reaped children, walked `G.sessions`, updated utmp and changed session state in signal context. It now only records a `volatile sig_atomic_t` flag. The normal event-loop path blocks SIGCHLD while taking the flag and performs child reaping/session mutation after restoring the mask.
+- Added a wait-policy header and injected GNU89 tests for EINTR draining, no-ready-child, ECHILD, unexpected errors and invalid callbacks; bounded the watched-session select wait to one second to avoid a lost-wakeup strand. Added source integration checker and focused workflow.
+- Exact focused workflow #48400109677 (BusyBox telnetd deferred SIGCHLD regression): success. At the time of checkpoint, the other exact-source push checks #48400109500, #48400109590, #48400109778, #48400109772, #48400109857, #48400109874 and #48400109941 were in_progress; their results must not be inferred from the focused test. No TRX or hardware validation is claimed.
+
+---
+
 ## 2026-12-09 — Defer PPPD SIGUSR1 debug updates out of signal context
 
 - `toggle_debug()` changed global `debug` and called `setlogmask()` directly in the SIGUSR1 handler. `setlogmask()` is not async-signal-safe and can deadlock if SIGUSR1 interrupts logging or another libc critical section.

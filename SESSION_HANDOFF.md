@@ -5,29 +5,24 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Development branch: `main`; latest source checkpoint is `2b9e093de424cde2b591ad62951743ce6039c550` (this handoff commit is its child; fetch live main at next startup).
+- Development branch: `main`; latest product-source checkpoint is `040b82b0838cac6a10d1844d09a202310a150186` (BusyBox telnetd deferred SIGCHLD); this handoff/checker repair is its child. Fetch the live main ref at next startup.
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, move, delete, merge or use for development.
 - Closed legacy PR #1 (AliDDNS CA bootstrap/HMAC) was audited file by file; current main already contains its meaningful source, tests and workflow, with subsequent hardening. No port or merge is required.
 - Startup recovery (protocol, handoff, live main, roadmap, log index, recent log entries, branch inventory and legacy PR inventory) was performed once this session. Do not repeat broad audits without material repository changes.
 
 ## Active task
 
-Latest source checkpoint before this handoff: `2b9e093de424cde2b591ad62951743ce6039c550`.
+Latest product-source checkpoint: `040b82b0838cac6a10d1844d09a202310a150186` — BusyBox telnetd child reaping is deferred from SIGCHLD into the normal event loop. Its dedicated deferred-SIGCHLD regression #48400109677 passed. The process inventory, USB, handoff, XY-C1, NVRAM, workflow-size, and HTTPD checks on that exact SHA were still in_progress when checked; no results transfer to a later SHA.
 
-BusyBox inetd signal work:
-- `SIGCHLD` handler only records a `volatile sig_atomic_t` event; child reaping, service table/fd-set changes and logging run in the normal event loop. Nonblocking waitpid retries EINTR, drains all ready children and stops on zero/ECHILD.
-- SIGHUP configuration reload, SIGALRM network retry and SIGTERM/SIGINT cleanup were moved out of signal context as well. The main loop blocks the five managed signals while taking/clearing pending flags, then performs reload/retry/shutdown/reaping in normal context.
-- Source commits: `bbbe4fc5dadde5252250873a90d1fb4dd8124345` and the managed-signal follow-up recorded in the immediately preceding history. The first focused workflow result was GitHub Actions Workflow File Size Guard #48397975009: success; HTTPD Authentication and Security Regression #48397974649: success; AI handoff documentation contract #48397974995: success; BusyBox inetd deferred SIGCHLD regression #48397975151: success; Process lifecycle inventory - bbbe4fc5dadde5252250873a90d1fb4dd8124345 #48397974975: success; USB storage hotplug stability regression #48397974847: cancelled; NVRAM transaction boundary audit #48397974932: cancelled; Process inventory and lifecycle fail-closed regression #48397974857: success; XY-C1 Firmware Validation #48397974805: success.
-- Checker-only follow-up `2b9e093de424cde2b591ad62951743ce6039c550` makes the SIGCHLD contract extraction stop at the next function declaration (no escape-sensitive newline delimiter). Exact checker workflow: BusyBox inetd deferred SIGCHLD regression #48399563566: failure; HTTPD Authentication and Security Regression #48399563551: success.
-- Latest main commit: `2b9e093de424cde2b591ad62951743ce6039c550` — `test(busybox): delimit inetd SIGCHLD handler explicitly`. Exact-head push checks at checkpoint: BusyBox inetd deferred SIGCHLD regression #48399563566: failure; HTTPD Authentication and Security Regression #48399563551: success.
+Outstanding exact-head inetd checker failure:
+- On ancestor `2b9e093de424cde2b591ad62951743ce6039c550`, BusyBox inetd deferred SIGCHLD regression #48399563566 failed only in `scripts/check_busybox_inetd_sigchld.py`; the GNU89 Werror ASan/UBSan policy compile and executable passed.
+- Root cause: checker extraction searched for the old next-function marker `static void request_network_setup`, but source now declares `retry_network_setup`. The split then captured unrelated following functions and falsely rejected unrelated `bb_error_msg` calls.
+- Current checker repair uses a balanced-brace function body extractor that ignores C comments and quoted literals, with a scanner regression fixture for nested braces, quoted braces and comment braces. The production handler contract still prohibits waitpid and logging in signal context.
+- The scanner fixture passed locally. The current commit's exact-head inetd workflow must be fetched after the atomic update; no CI pass is claimed yet.
 
-PoPToP child waits:
-- Manager reaper retries EINTR on nonblocking waitpid; control process waits for the exact PPP child and validates the result.
-- Source `79172f21959d722d41a609500cb67c1fbbc258e0`; subsequent checker refinements include `6be45a5489b3ae72017fef7184eae85ded9ef908` and the self-contained checker correction recorded in recent history. Verify exact workflow status on each SHA before reuse.
+The telnetd source commit `040b82b0838cac6a10d1844d09a202310a150186` changed `networking/telnetd.c`, its policy header/test, source checker, focused workflow and the process-lifecycle regression path list. Its focused workflow #48400109677 passed; its other exact-head checks listed in `dev_log.md` were pending at last observation.
 
-Other completed source work retained: BusyBox timeout `fea0ce77dac7d1af0bb6be56328906da94239029`; BusyBox archive transformer `0454d6117abd665bc83566f122c81009d1ed4a80`; iproute2 daemon reaper `112799654fd89ede2ea1e01160de3768bb2ab357`; iproute2 cmd_exec `ec52b5d7f65a3750ae3ead3381381d45a1100592`; rp-l2tp signal/reaper commits `2c16ab1a9e08c1e56b0ab8e4ea47098730b9fc50`, `d7728b1fc84edac2727a4e4c8addd3e6c7fe10e4`, `b3d395130dfaf8cd2f93aec60a1a762634268207`, `dfa56d1405ed54af034cc49e386349a6de2285b1`; PPPD SIGUSR1 deferral `43382f5672735df76156324b3ba1ac583269ce53`. Earlier xl2tpd and 802.1x/RADIUS checker fixes remain on main.
-
-Do not transfer Actions results between SHAs. Any pending check is not PASS. L3 requires exact-SHA XY-C1 firmware cross-build, TRX verification and artifact upload; no physical-router L4 validation is established.
+Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 
 ## Completed source changes
 
@@ -99,10 +94,10 @@ Do not transfer Actions results between SHAs. Any pending check is not PASS. L3 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; confirm it descends from `2b9e093de424cde2b591ad62951743ce6039c550`. Do not modify the frozen backup branch.
-2. Recheck the inetd managed-signal and checker correction Actions above, plus PoPToP's exact source/checker runs; fix genuine failures only.
-3. Continue with another built-code, caller-backed service/event-loop issue. Do not re-audit inetd managed signals, PoPToP waits, BusyBox transformer/timeout waits, iproute2 waits or rp-l2tp waits already fixed.
-4. Keep source/tests/workflow in one atomic tree commit and CAS-update main; refresh this handoff before ending.
+1. Fetch live `main`; confirm it descends from `040b82b0838cac6a10d1844d09a202310a150186` and the frozen backup remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Fetch push-triggered Actions for the live main SHA. Confirm the inetd checker regression executes the new balanced-brace scanner fixture and source contract; inspect/fix the first causal failure if red. Verify all other runs against this exact SHA.
+3. Once the inetd checker is green, continue a new built-code, caller-backed daemon/event-loop stability defect from the roadmap. Start from source and its callers/error paths; do not repeat inetd, telnetd, ntpd, PoPToP, timeout/transformer, iproute2 or rp-l2tp work already covered.
+4. Commit each source/test/workflow slice as one complete tree and one commit, then update `main` non-forced with the freshly fetched expected SHA. Never touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
