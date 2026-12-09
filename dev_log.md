@@ -1,3 +1,10 @@
+## 2026-12-09 — Update the remaining indexed lookup caller for bounded protocol output
+
+- The capacity-aware `upnp_get_redirection_infos_by_index()` change updated SOAP and Tomato consumers, but `upnp_get_portmapping_number_of_entries()` still used the old argument list and a four-byte protocol buffer. That left a compile-time API mismatch and a too-small buffer for UDP-Lite. Updated the final in-tree caller to pass `sizeof(protocol)` and use the shared eight-byte protocol-name capacity; added a caller-contract assertion.
+- Parent main: `1846e57499ad4a5cab865b5407ee5c193b45b1ad`. Exact-SHA MiniUPnP source-policy and firmware validation pending.
+
+---
+
 ## 2026-12-09 — Bound indexed UPnP protocol-name output
 
 - \`upnp_get_redirection_infos_by_index()\` emitted the eight-byte \`UDPLITE\` name without a destination capacity. Tomato save/delete callers supplied \`char proto[4]\`, overwriting adjacent stack data; Tomato reload/delete parsing also limited tokens to three bytes, so saved UDP-Lite mappings could be truncated to UDP. Added a capacity-aware protocol-copy policy, a GNU89 regression for TCP/UDP/UDP-Lite and undersized buffers, and explicit capacities at SOAP/Tomato call sites. Tomato persistence now retains the full seven-character protocol name.

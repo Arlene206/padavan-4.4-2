@@ -223,6 +223,9 @@ for path in (
 
 
 protocol_lookup = function_body(REDIRECT, "upnp_get_redirection_infos_by_index(int index")
+number_of_entries = function_body(REDIRECT, "upnp_get_portmapping_number_of_entries()")
+assert "char protocol[MINIUPNPD_REDIRECT_PROTOCOL_NAME_CAPACITY]" in number_of_entries
+assert "protocol, sizeof(protocol), &iport" in number_of_entries
 tomato_delete = function_body(DAEMON, "tomato_delete(void)")
 generic_entry = function_body(SOAP, "GetGenericPortMappingEntry(struct upnphttp")
 assert "UPNP_REDIRECTION_INFO_BUFFER_ERROR" in (BASE / "upnpredirect.h").read_text()
