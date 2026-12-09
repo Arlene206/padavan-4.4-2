@@ -4,6 +4,8 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
 #include <string.h>
@@ -184,5 +186,95 @@ miniupnpd_lease_file_rewrite(FILE *source, FILE *destination,
 	}
 	return 0;
 }
+
+
+/* Build a same-directory temporary lease file. The caller retains the
+ * original until replay has completed without an I/O or persistence error. */
+static inline int
+miniupnpd_lease_replay_stage_create(const char *lease_path,
+                                    char *staging_path,
+                                    size_t staging_path_size)
+{
+	size_t path_length;
+	int fd;
+	int saved_errno;
+
+	if (!lease_path || lease_path[0] == '\0' ||
+	    !staging_path || staging_path_size < 7) {
+		errno = EINVAL;
+		return -1;
+	}
+	path_length = strlen(lease_path);
+	if (path_length > staging_path_size - 7) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	memcpy(staging_path, lease_path, path_length);
+	memcpy(staging_path + path_length, "XXXXXX", 7);
+	fd = mkstemp(staging_path);
+	if (fd < 0)
+		return -1;
+	if (fchmod(fd, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH) < 0) {
+		saved_errno = errno ? errno : EIO;
+		(void)close(fd);
+		(void)unlink(staging_path);
+		errno = saved_errno;
+		return -1;
+	}
+	return fd;
+}
+
+/* Publish only after the replay stream and every re-appended record are
+ * complete. A failed fsync/close/rename leaves the original path untouched. */
+static inline int
+miniupnpd_lease_replay_stage_publish(const char *staging_path,
+                                     const char *lease_path, int fd)
+{
+	int saved_errno;
+
+	if (!staging_path || staging_path[0] == '\0' ||
+	    !lease_path || lease_path[0] == '\0' || fd < 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (fsync(fd) < 0) {
+		saved_errno = errno ? errno : EIO;
+		(void)close(fd);
+		(void)unlink(staging_path);
+		errno = saved_errno;
+		return -1;
+	}
+	if (close(fd) < 0) {
+		saved_errno = errno ? errno : EIO;
+		(void)unlink(staging_path);
+		errno = saved_errno;
+		return -1;
+	}
+	if (rename(staging_path, lease_path) < 0) {
+		saved_errno = errno ? errno : EIO;
+		(void)unlink(staging_path);
+		errno = saved_errno;
+		return -1;
+	}
+	return 0;
+}
+
+static inline int
+miniupnpd_lease_replay_stage_discard(const char *staging_path, int fd)
+{
+	int saved_errno = 0;
+
+	if (fd >= 0 && close(fd) < 0)
+		saved_errno = errno ? errno : EIO;
+	if (staging_path && staging_path[0] != '\0' &&
+	    unlink(staging_path) < 0 && errno != ENOENT && saved_errno == 0)
+		saved_errno = errno ? errno : EIO;
+	if (saved_errno != 0) {
+		errno = saved_errno;
+		return -1;
+	}
+	return 0;
+}
+
 
 #endif /* MINIUPNPD_LEASE_FILE_POLICY_H */

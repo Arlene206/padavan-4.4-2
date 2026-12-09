@@ -96,6 +96,8 @@ proto_itoa(int proto)
 }
 
 #ifdef ENABLE_LEASEFILE
+static const char * lease_file_append_target = NULL;
+
 static int
 lease_file_add(unsigned short eport,
                const char * iaddr,
@@ -105,6 +107,7 @@ lease_file_add(unsigned short eport,
                unsigned int timestamp)
 {
 	int fd;
+	const char *append_path;
 	char record[128];
 	int record_length;
 	int rollback_failed = 0;
@@ -122,7 +125,8 @@ lease_file_add(unsigned short eport,
 		lseek, write, ftruncate, fsync
 	};
 
-	if (lease_file == NULL)
+	append_path = lease_file_append_target ? lease_file_append_target : lease_file;
+	if (append_path == NULL)
 		return 0;
 
 	record_length = miniupnpd_lease_record_format(
@@ -131,10 +135,10 @@ lease_file_add(unsigned short eport,
 	if (record_length < 0)
 		return -1;
 
-	fd = open(lease_file, O_WRONLY | O_APPEND | O_CREAT, 0666);
+	fd = open(append_path, O_WRONLY | O_APPEND | O_CREAT, 0666);
 	if (fd < 0) {
 		syslog(LOG_ERR, "could not open lease file %s: %s",
-		       lease_file, strerror(errno));
+		       append_path, strerror(errno));
 		return -1;
 	}
 
@@ -145,10 +149,10 @@ lease_file_add(unsigned short eport,
 		if (rollback_failed) {
 			syslog(LOG_CRIT,
 			       "could not roll back partial lease-file append for %s",
-			       lease_file);
+			       append_path);
 		} else {
 			syslog(LOG_ERR, "could not persist lease record in %s: %s",
-			       lease_file, strerror(saved_errno));
+			       append_path, strerror(saved_errno));
 		}
 		(void)close(fd);
 		errno = saved_errno;
@@ -158,7 +162,7 @@ lease_file_add(unsigned short eport,
 	/* fsync() above establishes durability; a close error cannot undo it. */
 	if (close(fd) < 0) {
 		syslog(LOG_WARNING, "close lease file %s failed after successful fsync: %s",
-		       lease_file, strerror(errno));
+		       append_path, strerror(errno));
 	}
 	return 0;
 }
@@ -307,10 +311,7 @@ lease_file_replace(unsigned short eport, const char *iaddr,
 	                                (size_t)record_length);
 }
 
-/* reload_from_lease_file()
- * read lease_file and add the rules contained
- */
-int
+/* int
 reload_from_lease_file()
 {
 	FILE * fd;
@@ -328,8 +329,11 @@ reload_from_lease_file()
 	unsigned int timestamp;
 	unsigned int current_time;
 	char line[128];
+	char staging_path[128];
 	int r;
 	int saved_errno;
+	int staged_fd = -1;
+	const char *previous_append_target;
 
 	if(!lease_file) return -1;
 	fd = fopen( lease_file, "r");
@@ -346,17 +350,18 @@ reload_from_lease_file()
 		errno = saved_errno;
 		return -1;
 	}
-	if(unlink(lease_file) < 0) {
+	staged_fd = miniupnpd_lease_replay_stage_create(
+		lease_file, staging_path, sizeof(staging_path));
+	if (staged_fd < 0) {
 		saved_errno = errno ? errno : EIO;
-		if (saved_errno != ENOENT) {
-			syslog(LOG_ERR,
-			       "could not unlink lease file %s before replay: %s",
-			       lease_file, strerror(saved_errno));
-			(void)fclose(fd);
-			errno = saved_errno;
-			return -1;
-		}
+		syslog(LOG_ERR, "could not create staged lease file for %s: %s",
+		       lease_file, strerror(saved_errno));
+		(void)fclose(fd);
+		errno = saved_errno;
+		return -1;
 	}
+	previous_append_target = lease_file_append_target;
+	lease_file_append_target = staging_path;
 
 	while ((line_status = miniupnpd_text_read_bounded_line(
 		       fd, line, sizeof(line), &line_length)) !=
@@ -367,9 +372,9 @@ reload_from_lease_file()
 		}
 		if (line_status == MINIUPNPD_TEXT_LINE_ERROR) {
 			saved_errno = errno ? errno : EIO;
-			(void)fclose(fd);
-			errno = saved_errno;
-			return -1;
+			syslog(LOG_ERR, "failed while reading lease file %s: %s",
+			       lease_file, strerror(saved_errno));
+			goto replay_failed;
 		}
 		syslog(LOG_DEBUG, "parsing lease file line '%.*s'",
 		       (int)line_length, line);
@@ -466,14 +471,48 @@ reload_from_lease_file()
 			syslog(LOG_ERR, "Failed to redirect %hu -> %s:%hu protocol %s",
 			       eport, iaddr, iport, proto);
 		} else if(r == -2) {
-			/* Add the redirection again to the lease file */
-			lease_file_add(eport, iaddr, iport, proto_atoi(proto),
-			               desc, timestamp);
+			/* Preserve the original file unless every re-append succeeds. */
+			if (lease_file_add(eport, iaddr, iport, proto_atoi(proto),
+			                   desc, timestamp) < 0) {
+				saved_errno = errno ? errno : EIO;
+				syslog(LOG_ERR, "could not retain replayed lease record: %s",
+				       strerror(saved_errno));
+				goto replay_failed;
+			}
 		}
 	}
-	fclose(fd);
 
+	errno = 0;
+	if (fclose(fd) != 0) {
+		fd = NULL;
+		saved_errno = errno ? errno : EIO;
+		syslog(LOG_ERR, "could not finish reading lease file %s: %s",
+		       lease_file, strerror(saved_errno));
+		goto replay_failed;
+	}
+	fd = NULL;
+	if (miniupnpd_lease_replay_stage_publish(
+		    staging_path, lease_file, staged_fd) < 0) {
+		staged_fd = -1; /* publish closes the descriptor on failure */
+		saved_errno = errno ? errno : EIO;
+		syslog(LOG_ERR, "could not publish replayed lease file %s: %s",
+		       lease_file, strerror(saved_errno));
+		goto replay_failed;
+	}
+	staged_fd = -1;
+	lease_file_append_target = previous_append_target;
 	return 0;
+
+replay_failed:
+	lease_file_append_target = previous_append_target;
+	if (fd != NULL)
+		(void)fclose(fd);
+	if (miniupnpd_lease_replay_stage_discard(staging_path, staged_fd) < 0) {
+		syslog(LOG_WARNING, "could not remove failed staged lease file %s: %s",
+		       staging_path, strerror(errno));
+	}
+	errno = saved_errno;
+	return -1;
 }
 #endif
 

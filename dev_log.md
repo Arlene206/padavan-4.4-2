@@ -1,3 +1,11 @@
+## 2026-12-09 — Preserve lease snapshot across replay I/O failures
+
+- Defect: `reload_from_lease_file()` unlinked the only persisted lease snapshot before reading it. A later bounded-reader I/O error, failed re-append, or close failure returned early with the source file already gone. Replay now writes recoverable duplicate mappings into a same-directory staging file, keeps the original path intact throughout parsing, and atomically renames the staged snapshot only after EOF, successful input close, and fsync. Failed reads/appends/publish discard the staging file and preserve the original.
+- Added GNU89 ASan/UBSan tests for stage abort preserving the prior file, successful replacement, rename failure cleanup, and invalid path bounds; updated the lease-replay source contract. Exact-SHA validation pending.
+- Parent main: `04b5bd90079948bf8587ec701afbe6bab0f80054`.
+
+---
+
 ## 2026-12-09 — Align Tomato parser contract with bounded reader
 
 - The exact-SHA MiniUPnP text-policy run compiled and passed the GNU89 ASan/UBSan executable, then failed because the source checker still expected the previous `fgets()` loop and `%7s` `sscanf()` format. Updated clock-preflight ordering to require the bounded physical-line reader and removed both stale Tomato-load scanf assertions; a separate scanf assertion for the unrelated Tomato delete action remains intact.

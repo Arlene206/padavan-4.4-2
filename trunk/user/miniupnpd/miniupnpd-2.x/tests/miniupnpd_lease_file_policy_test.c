@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <fcntl.h>
 #include <string.h>
 
 #include "miniupnpd_lease_file_policy.h"
@@ -288,6 +289,106 @@ test_atomic_rewrite_rejects_overlong_records(void)
 }
 
 
+
+static void
+read_path_contents(const char *path, char *buffer, size_t capacity)
+{
+	FILE *stream;
+	size_t length;
+	int extra;
+
+	assert(path != NULL);
+	assert(buffer != NULL && capacity > 0);
+	stream = fopen(path, "r");
+	assert(stream != NULL);
+	length = fread(buffer, 1, capacity - 1, stream);
+	assert(!ferror(stream));
+	extra = fgetc(stream);
+	assert(extra == EOF);
+	buffer[length] = '\0';
+	assert(fclose(stream) == 0);
+}
+
+static void
+test_lease_replay_stage_abort_preserves_original(void)
+{
+	char directory[] = "/tmp/miniupnpd-lease-stage-XXXXXX";
+	char lease_path[256];
+	char staging_path[256];
+	char missing_target[256];
+	char actual[128];
+	const char original[] = "TCP:1234:192.168.1.2:80:0:old\n";
+	const char replacement[] = "UDP:2345:192.168.1.3:81:0:new\n";
+	char *created_directory;
+	int fd;
+	int length;
+
+	created_directory = mkdtemp(directory);
+	assert(created_directory != NULL);
+	length = snprintf(lease_path, sizeof(lease_path), "%s/leases", directory);
+	assert(length > 0 && (size_t)length < sizeof(lease_path));
+	length = snprintf(missing_target, sizeof(missing_target),
+	                  "%s/missing/leases", directory);
+	assert(length > 0 && (size_t)length < sizeof(missing_target));
+	fd = open(lease_path, O_WRONLY | O_CREAT | O_EXCL, 0644);
+	assert(fd >= 0);
+	assert(write(fd, original, sizeof(original) - 1) ==
+	       (ssize_t)(sizeof(original) - 1));
+	assert(close(fd) == 0);
+
+	fd = miniupnpd_lease_replay_stage_create(
+		lease_path, staging_path, sizeof(staging_path));
+	assert(fd >= 0);
+	assert(write(fd, replacement, sizeof(replacement) - 1) ==
+	       (ssize_t)(sizeof(replacement) - 1));
+	assert(miniupnpd_lease_replay_stage_discard(staging_path, fd) == 0);
+	read_path_contents(lease_path, actual, sizeof(actual));
+	assert(strcmp(actual, original) == 0);
+
+	fd = miniupnpd_lease_replay_stage_create(
+		lease_path, staging_path, sizeof(staging_path));
+	assert(fd >= 0);
+	assert(write(fd, replacement, sizeof(replacement) - 1) ==
+	       (ssize_t)(sizeof(replacement) - 1));
+	assert(miniupnpd_lease_replay_stage_publish(
+		staging_path, lease_path, fd) == 0);
+	read_path_contents(lease_path, actual, sizeof(actual));
+	assert(strcmp(actual, replacement) == 0);
+
+	fd = miniupnpd_lease_replay_stage_create(
+		lease_path, staging_path, sizeof(staging_path));
+	assert(fd >= 0);
+	assert(write(fd, original, sizeof(original) - 1) ==
+	       (ssize_t)(sizeof(original) - 1));
+	errno = 0;
+	assert(miniupnpd_lease_replay_stage_publish(
+		staging_path, missing_target, fd) == -1);
+	assert(errno == ENOENT);
+	assert(access(staging_path, F_OK) == -1 && errno == ENOENT);
+	read_path_contents(lease_path, actual, sizeof(actual));
+	assert(strcmp(actual, replacement) == 0);
+
+	assert(unlink(lease_path) == 0);
+	assert(rmdir(directory) == 0);
+}
+
+static void
+test_lease_replay_stage_rejects_invalid_paths(void)
+{
+	char staging_path[32];
+	char too_small[8];
+
+	errno = 0;
+	assert(miniupnpd_lease_replay_stage_create(
+		NULL, staging_path, sizeof(staging_path)) == -1);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(miniupnpd_lease_replay_stage_create(
+		"abc", too_small, sizeof(too_small)) == -1);
+	assert(errno == ENAMETOOLONG);
+}
+
 int
 main(void)
 {
@@ -301,6 +402,8 @@ main(void)
 	test_atomic_rewrite_rejects_invalid_arguments();
 	test_atomic_rewrite_rejects_overlong_records();
 	test_lease_append_rolls_back_partial_write();
+	test_lease_replay_stage_abort_preserves_original();
+	test_lease_replay_stage_rejects_invalid_paths();
 	puts("MiniUPnP lease-file record serialization policy: PASS");
 	return 0;
 }

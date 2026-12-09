@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Prevent lease replay from reading records it appends back to an undeleted file."""
+"""Ensure failed lease replay never discards the last complete lease snapshot."""
 
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/upnpredirect.c").read_text()
+POLICY = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_lease_file_policy.h").read_text()
+TEST = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_lease_file_policy_test.c").read_text()
 
 
 def function_body(source, signature):
@@ -22,19 +24,39 @@ def function_body(source, signature):
 
 
 replay = function_body(SOURCE, "reload_from_lease_file()")
-unlink_at = replay.index("if(unlink(lease_file) < 0)")
-error_test = replay.index("if (saved_errno != ENOENT)", unlink_at)
-close_at = replay.index("(void)fclose(fd)", error_test)
-return_at = replay.index("return -1;", close_at)
+add = function_body(SOURCE, "lease_file_add(unsigned short eport,")
 read_at = replay.index("miniupnpd_text_read_bounded_line(")
-persist_at = replay.index("lease_file_add(eport, iaddr, iport, proto_atoi(proto)")
-assert "MINIUPNPD_TEXT_LINE_INVALID" in replay
-assert "MINIUPNPD_TEXT_LINE_ERROR" in replay
-assert "miniupnpd_text_read_bounded_line(" in replay
-assert unlink_at < error_test < close_at < return_at < read_at
-assert read_at < persist_at
-assert "saved_errno = errno ? errno : EIO;" in replay
-assert "errno = saved_errno;" in replay
-assert "saved_errno != ENOENT" in replay
+error_branch = replay.split(
+    "if (line_status == MINIUPNPD_TEXT_LINE_ERROR)", 1
+)[1].split("\n\t\t}", 1)[0]
+append_at = replay.index("lease_file_add(eport, iaddr, iport, proto_atoi(proto)")
+append_error = replay[append_at:replay.index("\n\t\t}", append_at)]
+publish_at = replay.index("miniupnpd_lease_replay_stage_publish(")
+return_at = replay.index("return 0;", publish_at)
+failure_at = replay.index("replay_failed:")
 
-print("MiniUPnP lease replay unlink-failure guard: PASS")
+assert "unlink(lease_file)" not in replay
+assert "miniupnpd_lease_replay_stage_create(\n\t\tlease_file" in replay
+assert "lease_file_append_target = staging_path;" in replay
+assert "lease_file_append_target = previous_append_target;" in replay
+assert "miniupnpd_lease_replay_stage_discard(staging_path, staged_fd)" in replay
+assert "goto replay_failed;" in error_branch
+assert "goto replay_failed;" in append_error
+assert "append_path = lease_file_append_target ? lease_file_append_target : lease_file;" in add
+assert "open(append_path, O_WRONLY | O_APPEND | O_CREAT" in add
+assert read_at < append_at < publish_at < return_at < failure_at
+for marker in (
+    "miniupnpd_lease_replay_stage_create",
+    "miniupnpd_lease_replay_stage_publish",
+    "miniupnpd_lease_replay_stage_discard",
+    "fsync(fd)",
+    "rename(staging_path, lease_path)",
+):
+    assert marker in POLICY, marker
+for marker in (
+    "test_lease_replay_stage_abort_preserves_original",
+    "test_lease_replay_stage_rejects_invalid_paths",
+):
+    assert marker in TEST, marker
+
+print("MiniUPnP lease replay staged publication and failure preservation: PASS")
