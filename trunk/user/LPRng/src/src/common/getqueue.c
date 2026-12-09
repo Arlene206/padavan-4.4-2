@@ -96,7 +96,7 @@ lpd_server_pid_is_alive(pid_t pid)
  * An unreadable/malformed generation is UNKNOWN and remains active so queue
  * scheduling fails closed rather than starting a duplicate print attempt.
  */
-static int
+int
 lpd_server_job_pid_is_alive(struct line_list *job_info)
 {
 	int caller_errno = errno;

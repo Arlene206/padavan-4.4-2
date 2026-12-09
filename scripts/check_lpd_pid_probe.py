@@ -67,6 +67,7 @@ print("LPRng PID liveness integration contract: PASS")
 getqueue_source = Path("trunk/user/LPRng/src/src/common/getqueue.c").read_text()
 jobs_source = Path("trunk/user/LPRng/src/src/common/lpd_jobs.c").read_text()
 jobs_header = Path("trunk/user/LPRng/src/src/include/lpd_jobs.h").read_text()
+getqueue_header = Path("trunk/user/LPRng/src/src/include/getqueue.h").read_text()
 owner_policy = Path("trunk/user/LPRng/src/src/include/lpd_queue_owner_policy.h").read_text()
 owner_test = Path("trunk/user/LPRng/src/src/tests/lpd_queue_owner_policy.c").read_text()
 require('#include "lpd_jobs.h"' in getqueue_source and
@@ -111,6 +112,21 @@ require('Find_first_key(&job.info, "SERVER_IDENTITY",' in remove_done and
         "done-job retention must fail closed on a bare or unparseable identity marker")
 require("lpd_job_server_identity_status(pid_t expected_pid, const char *record);" in jobs_header,
         "job-owner generation check must be declared for getqueue.c")
+require("int lpd_server_job_pid_is_alive(struct line_list *job_info);" in getqueue_header and
+        "lpd_server_job_pid_is_alive(struct line_list *job_info)" in getqueue_source,
+        "the generation-aware job owner probe must be shared with the queue scheduler")
+queue_scheduler = body(jobs_source, "int Do_queue_jobs(")
+job_owner_start = queue_scheduler.index("/* Check the recorded owner generation")
+job_owner_end = queue_scheduler.index("/* get printable status */", job_owner_start)
+require("lpd_server_job_pid_is_alive(&job.info)" in
+        queue_scheduler[job_owner_start:job_owner_end],
+        "queue scheduling must not skip jobs solely because SERVER contains a stale nonzero PID")
+destination_start = queue_scheduler.index("for( j = 0; !new_dest && j < destinations; ++j )")
+destination_end = queue_scheduler.index("if( !new_dest )", destination_start)
+destination_owner = queue_scheduler[destination_start:destination_end]
+require("lpd_server_job_pid_is_alive(&job.destination)" in destination_owner and
+        "Find_flag_value(&job.destination,SERVER,Value_sep)" not in destination_owner,
+        "multi-destination scheduling must validate destination PID generations too")
 for required in ("return generation_state != 0;",
                  "return legacy_pid_alive != 0;",
                  "if (server_pid <= 1)",

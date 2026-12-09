@@ -922,9 +922,10 @@ int Do_queue_jobs( char *name, int subserver )
 #endif
 			if( job.info.count == 0 ) continue;
 
-			/* check to see if active */
-			if( (pid = Find_flag_value(&job.info,SERVER,Value_sep)) ){
-				DEBUG3("Do_queue_jobs: [%d] active %d", job_index, pid );
+			/* Check the recorded owner generation, not just a nonzero PID. */
+			pid = Find_flag_value(&job.info,SERVER,Value_sep);
+			if( lpd_server_job_pid_is_alive(&job.info) ){
+				DEBUG3("Do_queue_jobs: [%d] active or unverified owner %d", job_index, pid );
 				continue;
 			}
 
@@ -964,7 +965,7 @@ int Do_queue_jobs( char *name, int subserver )
 				all_done = 0;
 				for( j = 0; !new_dest && j < destinations; ++j ){
 					Get_destination(&job,j);
-					if( Find_flag_value(&job.destination,SERVER,Value_sep) ){
+					if( lpd_server_job_pid_is_alive(&job.destination) ){
 						break;
 					}
 					if( Find_flag_value(&job.destination,DONE_TIME,Value_sep ) ){

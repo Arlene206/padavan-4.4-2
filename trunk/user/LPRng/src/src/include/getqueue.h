@@ -219,6 +219,7 @@ char *Make_identifier( struct job *job );
 void Dump_job( char *title, struct job *job );
 void Job_printable( struct job *job, struct line_list *spool_control,
 	int *pprintable, int *pheld, int *pmove, int *perr, int *pdone );
+int lpd_server_job_pid_is_alive(struct line_list *job_info);
 int Server_active( char *file );
 void Update_destination( struct job *job );
 int Get_destination( struct job *job, int n );
