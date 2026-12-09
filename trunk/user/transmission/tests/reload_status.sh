@@ -61,7 +61,20 @@ echo "Transmission reload excludes same-binary processes using another config di
 reset_state
 make_proc 123 transmission-daemon "$TEST_BIN" 3001
 make_proc 456 transmission-daemon "$TEST_BIN" 3002
+if transmission_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 0 ] || fail "exact reload fixture was not inventoried (state=$state)"
+[ "$transmission_process_pids" = "123:3001 456:3002" ] || fail "unexpected exact reload snapshot: $transmission_process_pids"
+if transmission_process_identity_matches 123 3001; then state=0; else state=$?; fi
+[ "$state" -eq 0 ] || fail "exact reload process identity failed direct revalidation (state=$state)"
 MOCK_SIGNAL_STATUS=29
+if transmission_signal_identity HUP 123 3001; then
+  fail "direct reload signal hid mocked failure"
+else
+  direct_signal_status=$?
+fi
+[ "$direct_signal_status" -eq 29 ] || fail "direct reload signal returned $direct_signal_status instead of 29"
+[ "$(cat "$EVENTS")" = "-HUP 123" ] || fail "direct reload signal did not target exact PID snapshot"
+: > "$EVENTS"
 if func_reload > "$TMP_DIR/failed.out"; then fail "reload hid failed SIGHUP operations"; else reload_status=$?; fi
 [ "$reload_status" -eq 29 ] || fail "reload returned $reload_status instead of first signal status 29"
 grep -Fq 'Reload Transmission config:.[FAILED]' "$TMP_DIR/failed.out" || fail "failed reload did not report [FAILED]"
