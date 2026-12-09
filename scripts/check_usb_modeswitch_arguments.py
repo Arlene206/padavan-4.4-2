@@ -151,6 +151,15 @@ if not class_guard < class_free < class_access:
     fail("first interface alternate-setting fields must be validated before dereference and released on both paths")
 if "goto NextToken;" not in source[class_guard:class_access]:
     fail("a missing or failed interface descriptor must not count as a target-class match")
+
+search_devices_start = source.index("struct libusb_device* search_devices(")
+device_descriptor_check = source.index(
+    "if (libusb_get_device_descriptor(dev, &descriptor) < 0)", search_devices_start
+)
+device_descriptor_skip = source.index("continue;", device_descriptor_check)
+device_vendor_read = source.index("descriptor.idVendor", device_descriptor_skip)
+if not device_descriptor_check < device_descriptor_skip < device_vendor_read:
+    fail("search_devices must skip a device when its descriptor query fails before reading vendor/product fields")
 message_allocation_if = source.index("if (usb_modeswitch_allocate_message_buffers(")
 message_allocation_abort = source.index("abortExit();", message_allocation_if)
 first_message_endpoint = source.index("if (!MessageEndpoint)", message_allocation_abort)

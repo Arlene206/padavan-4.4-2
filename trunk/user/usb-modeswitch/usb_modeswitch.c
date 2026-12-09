@@ -1775,7 +1775,11 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 
 	while ((dev = devs[i++]) != NULL) {
 		struct libusb_device_descriptor descriptor;
-		libusb_get_device_descriptor(dev, &descriptor);
+		if (libusb_get_device_descriptor(dev, &descriptor) < 0) {
+			if (verbose)
+				fprintf(output, "   skip device: USB descriptor query failed\\n");
+			continue;
+		}
 
 		if (mode == SEARCH_BUSDEV) {
 			if ((libusb_get_bus_number(dev) != busnum) ||
