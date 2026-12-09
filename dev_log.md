@@ -1,3 +1,10 @@
+## 2026-12-09 — Make SSDP CRLF checker independent of escaped character spelling
+
+- The previous checker expression omitted the single quotes around the C character literal, so its expected token did not match the helper source. Replaced it with separate structural checks for the two-byte bound and second-byte comparison.
+- Parent main: `9891910dcd4c72b8d092c53ac2ca84b6400458cb`. Exact-SHA CI pending.
+
+---
+
 ## 2026-12-09 — Align SSDP framing checker with extracted CRLF helper
 
 - Removed the obsolete source assertion for the inline packet-end scan after framing validation moved into `miniupnpd_ssdp_find_crlf_line()`; the checker now verifies the extracted helper's definition and bounded two-byte CRLF guard directly.

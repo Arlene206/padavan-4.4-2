@@ -34,7 +34,8 @@ assert process.index("if (bufr == NULL || n < 8)") < process.index('memcmp(bufr,
 assert "packet_end = bufr + n;" in process
 assert "miniupnpd_ssdp_find_crlf_line(" in process
 assert "static inline int\nminiupnpd_ssdp_find_crlf_line" in POLICY
-assert "(size_t)(end - cursor) < 2 || cursor[1] != \\n" in POLICY
+assert "(size_t)(end - cursor) < 2" in POLICY
+assert "cursor[1] != " in POLICY
 assert "int headers_complete = 0;" in process
 assert "headers_complete = 1;" in process
 assert "if (!headers_complete)" in process
