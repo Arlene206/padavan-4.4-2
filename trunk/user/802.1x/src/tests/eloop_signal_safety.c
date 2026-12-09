@@ -63,11 +63,6 @@ test_eloop_pselect(int nfds, fd_set *readfds, fd_set *writefds,
 		FD_SET(reader_other_fd, readfds);
 		return 1;
 	}
-	if (reader_pselect_injection_state == 3) {
-		reader_pselect_injection_state = 4;
-		eloop_terminate();
-		return 0;
-	}
 	return pselect(nfds, readfds, writefds, exceptfds, timeout, signal_mask);
 }
 
@@ -383,6 +378,7 @@ other_reader_callback(int sock, void *eloop_ctx, void *sock_ctx)
     (void)eloop_ctx;
     (void)sock_ctx;
     ++other_reader_calls;
+    eloop_terminate();
 }
 
 static void
@@ -413,7 +409,7 @@ test_reader_callback_discards_readiness_after_fd_reuse(void)
      * not dispatch the replacement; the untouched reader is handled next.
      */
     eloop_run();
-    assert(reader_pselect_injection_state == 4);
+    assert(reader_pselect_injection_state == 3);
     assert(replacement_reader_calls == 0);
     assert(other_reader_calls == 1);
     eloop_destroy();

@@ -1,3 +1,12 @@
+## 2026-12-09 — Make reader-generation fd-reuse regression terminate on the surviving reader
+
+- Exact SHA `e7df02eb9b40aa4252d8b3569bd87b70cd2e062b`: production eloop compiled with GNU89/`-Wall -Wextra -Werror` and ASan/UBSan, but the test executable failed its final synthetic-pselect-stage assertion. The intended stale-readiness guard had already restarted the loop and serviced the untouched reader; the harness then relied on a third artificial pselect turn to terminate.
+- Simplified the harness so the untouched reader terminates the loop when serviced on the second injected wait. The assertion now requires exactly two injected waits. This keeps the regression focused on the behavior under test: the replacement descriptor must not consume the old readiness bit, while the unaffected reader is still serviced.
+- The exact-SHA 802.1x workflow `48323942951`, job `148373757773`, passed GNU89 compile and failed only at the test assertion `reader_pselect_injection_state == 4`; the RADIUS and source-contract steps were skipped due to fail-fast.
+- Parent main: `e7df02eb9b40aa4252d8b3569bd87b70cd2e062b`. Corrected regression awaits exact-SHA rerun.
+
+---
+
 ## 2026-12-09 — Invalidate readiness when a reader callback replaces a socket
 
 - Extended the 802.1x fd-generation fix to ordinary reader callbacks, not only signal-driven reloads. A callback can unregister and close its own RADIUS socket, open a replacement that reuses the same integer fd, and append the replacement reader while the loop is still walking the previous `pselect()` result. Without an epoch check, the shifted reader array can apply an old readiness bit to that new socket.

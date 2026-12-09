@@ -3,27 +3,26 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for the reader-callback generation follow-up: `62486fde03942735c74de6389b8cab9758690973`.
+- Parent main for the reader-generation regression harness correction: `e7df02eb9b40aa4252d8b3569bd87b70cd2e062b`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- Multi-file changes use one complete Git tree and one atomic commit; main updates are non-forced with the exact expected parent.
+- Multi-file changes use one complete Git tree and one atomic commit; main updates are non-forced with exact expected parent SHA.
 - No local checkout or MIPS cross-toolchain is available; no local firmware build or physical-router L4 result is claimed.
 
 ### Active source work
-- 802.1x signal reload now discards a readiness snapshot after any post-`pselect` signal callback. The earlier exact-SHA run on `b28458e7b2f3165fdd179bb7c1686a7878fc9e09`, workflow `48322741952`, job `148369411977`, passed GNU89/`-Werror`, ASan/UBSan and source-contract steps.
-- This follow-up adds a reader-registration generation counter so ordinary socket callbacks that replace a descriptor also invalidate the remainder of the readiness snapshot. A deterministic two-reader fd-reuse regression covers the case.
-- DHCP route cleanup rollback/source contract on `62486fde03942735c74de6389b8cab9758690973`, WAN workflow `48322856210`, passed.
-- Service PID-file authority recheck on `dab0271c9f32310121bbffb4448bdf3f719b5cef`, Process lifecycle run `48321412602`, job `148364636861`, passed.
+- 802.1x signal-driven RADIUS reload invalidates post-`pselect` readiness. Exact SHA `b28458e7b2f3165fdd179bb7c1686a7878fc9e09`, workflow `48322741952`, job `148369411977`: PASS including GNU89/`-Werror`, ASan/UBSan, signal/fd-reuse regression and source contract.
+- Reader registration/unregistration now increments an epoch. A normal reader callback that replaces its socket invalidates the remainder of the old readiness set. The first exact run of the two-reader regression compiled cleanly but failed its final harness-state assertion; the harness has now been simplified to stop after the untouched reader is serviced.
+- DHCP route cleanup rollback/source contract on `62486fde03942735c74de6389b8cab9758690973`, WAN route run `48322856210`: PASS.
+- Service PID-file authority recheck on `dab0271c9f32310121bbffb4448bdf3f719b5cef`, Process lifecycle run `48321412602`, job `148364636861`: PASS.
 
 ### Exact-SHA validation
-- 802.1x signal-reload descriptor regression: PASS on `b28458e7b2f3165fdd179bb7c1686a7878fc9e09`, run `48322741952`.
-- DHCP route cleanup rollback/source contract: PASS on `62486fde03942735c74de6389b8cab9758690973`, WAN route run `48322856210`.
-- The latest XY-C1 run previously observed on `b28458e7b2f3165fdd179bb7c1686a7878fc9e09` was `48322741557`; check its final Build/TRX/artifact states before reporting L3.
-- The reader-callback generation regression in this follow-up has not yet run on its exact resulting SHA.
+- Reader-epoch code on `e7df02eb9b40aa4252d8b3569bd87b70cd2e062b`: GNU89 compile passed; test executable failed at `reader_pselect_injection_state == 4`. Exact run `48323942951`, job `148373757773`; later workflow steps skipped. The harness correction in this commit is not yet validated.
+- XY-C1 on `e7df02eb9b40aa4252d8b3569bd87b70cd2e062b`, run `48323942686`, job `148373757730`: Build XY-C1 in progress at last poll; TRX verification and artifact upload pending.
+- Process inventory for `e7df02...`, run `48323943888`, completed PASS.
 - Physical-router L4 remains NOT VERIFIED.
 
 ### First task for the next session
-1. Check this commit's exact-SHA 802.1x workflow; confirm GNU89 `-Werror`, ASan/UBSan, and reader-callback fd-reuse regression pass. Inspect logs if it fails.
-2. Check the latest XY-C1 workflow and require Build, TRX verification and artifact upload to pass on one identical production-bearing SHA before claiming L3.
+1. Run exact-SHA 802.1x GNU89/`-Werror`, ASan/UBSan and source contract after the harness fix; investigate any runtime failure rather than weakening the test.
+2. Check XY-C1 Build, TRX verification and artifact upload all pass on one identical production-bearing SHA before claiming L3.
 3. Continue an independent evidence-backed networking, service or firmware defect.
 
 ### Mandatory handoff checkpoint
