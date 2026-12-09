@@ -1,3 +1,29 @@
+# 2026-12-08 Continuation update — Transmission argv revalidation
+
+## Branch snapshot
+- `main` before this handoff update: `66dca62f1a8e54db4358028c46d4e5a40bb3c3ab`.
+- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
+- Latest Transmission source commit: `303217bf1958a50164103b75f7b459836f062b89`.
+
+## Transmission identity hardening
+- The reload-status regression fixture now writes the daemon argv as NUL-delimited `/proc/PID/cmdline`, including the managed config/log/PID-file fd arguments. The related test/checker change is `12ea409201f100ce7a3a37fd594b975214a1425f`.
+- The dedicated Transmission identity workflow includes `trunk/user/transmission/tests/reload_status.sh` and is configured to trigger on source, both process tests, checker, and workflow changes.
+- The latest Transmission workflow result observed for the source commit:
+- Run #48223952578 on `303217bf1958a50164103b75f7b459836f062b89`: failure; reload step: not-listed.
+- Exact earlier Transmission identity run #48224680769 passed before the reload-status step was added, so it does not substitute for the new step.
+
+## Current-head workflow snapshot
+- No Actions runs are listed on the current head yet (PENDING).
+- A green host-level workflow is not evidence of an XY-C1 TRX build. Inspect the build and artifact steps independently; no physical router/L4 result is claimed.
+
+## Next concrete actions
+1. Confirm that the new `Exercise Transmission reload status propagation` step actually ran and passed on the exact Transmission source/workflow SHA above; inspect logs and fix any FAIL.
+2. Re-run or verify the Process inventory regression with the corrected reload fixture. The old failure #48224125750 is stale and must not be reported as current.
+3. Confirm whether the XY-C1 firmware-build/TRX step ran (rather than skipped) for the BusyBox `--user` and pkill changes.
+4. Continue to the next real PID/process-lifecycle defect after these checks; do not repeat passed UID/pgrep policy audits.
+
+---
+
 # 2026-12-08 Session handoff — process identity and reload regression
 
 ## Current Git state

@@ -1,3 +1,12 @@
+## 2026-12-08 — Transmission reload regression is now explicitly gated
+
+- Added argv-bearing procfs fixtures for Transmission reload identity, with the expected fd-backed config/log/PID-file argument tokens: `12ea409201f100ce7a3a37fd594b975214a1425f`.
+- The dedicated Transmission identity workflow now runs `reload_status.sh` as well as the PID-reuse snapshot test; workflow path filters cover the production script, both tests, static checker, and workflow itself.
+- Latest Transmission source commit checked: `303217bf1958a50164103b75f7b459836f062b89`. Workflow state: run #48223952578 failure, reload=not-listed.
+- Current main before this log update: `66dca62f1a8e54db4358028c46d4e5a40bb3c3ab`; backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. No firmware TRX or physical-router L4 result is claimed.
+
+---
+
 ## 2026-12-08 — Tighten BusyBox process signalling and complete Transmission argv test fixture
 
 - `41dad9aa036bf280563e532a3a93fb1fdd9b919f`: double-read start-stop-daemon `--user` UID metadata; treat changes between reads as UNKNOWN/EAGAIN. Exact BusyBox user-policy test/workflow and Process inventory workflow were observed PASS on this SHA.
