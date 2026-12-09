@@ -612,6 +612,8 @@ required_paths = {
     "trunk/user/usb-modeswitch/dispatcher.c",
     "trunk/user/usb-modeswitch/usb_modeswitch_dispatcher_argument_policy.h",
     "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h",
+    "trunk/user/usb-modeswitch/usb_modeswitch_driver_policy.h",
+    "trunk/user/usb-modeswitch/usb_modeswitch_reset_policy.h",
     "trunk/user/usb-modeswitch/tests/argument_bounds.c",
     "scripts/check_usb_modeswitch_arguments.py",
 }
