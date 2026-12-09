@@ -41,6 +41,7 @@ for test_name in (
 assert "pppd_pidfile_io_retry_policy.c" in WORKFLOW
 assert "check_pppd_pidfile_io_retry.py" in WORKFLOW
 assert "fsanitize=address,undefined" in WORKFLOW
+assert "-I trunk/user/pppd/ppp-2.4.7/pppd" in WORKFLOW
 assert "PPPD bounded PID-file I/O retry policy: PASS" in TEST
 
 print("PPPD bounded PID-file I/O retry production/source contract: PASS")

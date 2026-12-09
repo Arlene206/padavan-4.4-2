@@ -35,6 +35,7 @@ jobs:
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror \
             -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/pppd/ppp-2.4.7/pppd \
             trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_pidfile_io_retry_policy.c \
             -o "$RUNNER_TEMP/pppd-pidfile-io-retry"
       - name: Exercise bounded EINTR retry and error preservation
