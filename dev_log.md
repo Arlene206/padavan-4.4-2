@@ -1,3 +1,11 @@
+## 2026-12-09 — Align the 802.1x source checker with the generation guard
+
+- Exact SHA `cb33577b8a0432e9b264efa610f92a643d2e6d6a`, workflow `48326646484`, job `148383477760`: GNU89/`-Werror` ASan/UBSan compile, the signal/reader/timeout fd-reuse executable and both RADIUS sanitizer regressions all passed. The final production source checker still searched for the old standalone `if (res <= 0)` guard and failed because production now has the combined `res <= 0 || reader-generation-changed` check.
+- Updated the checker to require the combined guard after post-`pselect` signal dispatch. The new timeout/fd-reuse test therefore executed successfully on `cb33577b`; only the stale checker pattern blocked the workflow from PASS.
+- Parent main: `cb33577b8a0432e9b264efa610f92a643d2e6d6a`. Exact-SHA full workflow rerun pending.
+
+---
+
 ## 2026-12-09 — Discard stale readiness when timeout callbacks replace readers
 
 - A remaining event-loop generation gap existed after signal and ordinary-reader callbacks were covered: an expired timeout callback runs after `pselect()` but before the old code captured `reader_generation`. If the timeout closed/replaced a registered descriptor, the stale `rfds` bit could be applied to its replacement.

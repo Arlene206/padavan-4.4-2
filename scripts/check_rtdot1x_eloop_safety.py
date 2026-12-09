@@ -96,7 +96,8 @@ assert run.index("eloop_process_pending_signals();") < pselect_call
 post_dispatch = run.index("if (eloop_process_pending_signals() > 0)", pselect_call)
 assert pselect_call < post_dispatch
 assert post_dispatch < run.index("if (eloop.terminate)", post_dispatch)
-assert post_dispatch < run.index("if (res <= 0)", post_dispatch)
+res_ready_guard = run.index("if (res <= 0 || eloop.reader_generation != reader_generation)", post_dispatch)
+assert post_dispatch < res_ready_guard
 assert "sigprocmask(SIG_SETMASK" in run
 assert "FD_SET(eloop.readers[i].sock" in run
 assert "reader_generation = eloop.reader_generation;" in run

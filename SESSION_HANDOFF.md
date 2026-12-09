@@ -3,27 +3,27 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for the timeout-callback reader-generation fix: `e4c8a5ed5af54c8d540e38fb9d5cba967d04c78a`.
+- Parent main for the 802.1x source-checker alignment: `cb33577b8a0432e9b264efa610f92a643d2e6d6a`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - Complete-tree atomic commits; main updates are non-forced with exact expected parent SHA.
 - No local checkout/MIPS cross-toolchain or physical-router L4 validation available.
 
 ### Active source work
-- 802.1x post-`pselect` readiness is discarded after signal callbacks or reader registration changes. This follow-up also captures reader generation before timeout callbacks and discards readiness if an expired timeout replaces a socket.
-- The reader-callback test-double issue was corrected: injected pselect ready sets now clear the incoming fd_set before specifying ready descriptors. Exact SHA `e4c8a5ed5af54c8d540e38fb9d5cba967d04c78a`, run `48326118187`: C runtime, RADIUS sanitizer builds and RADIUS tests passed; the checker failed only its test-source counting assertion, now corrected.
-- DHCP route cleanup rollback/source contract on `62486fde03942735c74de6389b8cab9758690973`, WAN run `48322856210`: PASS.
-- Process PID-file authority recheck on `dab0271c9f32310121bbffb4448bdf3f719b5cef`, process run `48321412602`, job `148364636861`: PASS.
+- Event-loop readiness is discarded when signal, reader or expired-timeout callbacks replace registered descriptors. The timeout-generation regression passed on `cb33577b8a0432e9b264efa610f92a643d2e6d6a`.
+- Exact run `48326646484`, job `148383477760`: GNU89/`-Werror`, ASan/UBSan C runtime (including signal, ordinary-reader and timeout fd-reuse cases), RADIUS bounds and retry-timer tests all passed. The Python source contract failed only because it still searched for the pre-change standalone `if (res <= 0)`; this checker-only follow-up now expects the combined guard.
+- Reader pselect fake now clears its fd_set before writing simulated ready descriptors; debug probes are removed.
+- DHCP route cleanup rollback/source contract `62486fde03942735c74de6389b8cab9758690973`, WAN run `48322856210`: PASS.
+- Process PID-file authority recheck `dab0271c9f32310121bbffb4448bdf3f719b5cef`, run `48321412602`, job `148364636861`: PASS.
 
 ### Exact-SHA validation
-- Timeout-generation fix plus timeout/fd-reuse regression is committed after parent `e4c8a5ed5af54c8d540e38fb9d5cba967d04c78a`; exact-SHA 802.1x run pending.
-- Do not claim PASS until GNU89/`-Werror`, ASan/UBSan runtime and source contract all pass.
-- L3 requires Build XY-C1, TRX verification and artifact upload all PASS on one identical production-bearing SHA. No such result is currently claimed for this reader-generation source.
+- Checker alignment commit is awaiting exact-SHA 802.1x re-run; do not report PASS before the source contract passes too.
+- L3 requires Build XY-C1, TRX verification and artifact upload all PASS on one identical production-bearing SHA. No L3 claim is made for this source snapshot.
 - Physical-router L4 remains NOT VERIFIED.
 
 ### First task for the next session
-1. Check exact-SHA 802.1x run for timeout, reader-callback and signal-reload fd-reuse regressions plus the production source contract.
-2. Check latest XY-C1 and NVRAM Actions on their exact SHAs; do not infer L3 from older firmware builds.
-3. Continue independent evidence-backed networking/service/firmware fixes after the event-loop regression is green.
+1. Check exact-SHA 802.1x workflow after checker alignment; confirm all C tests and the production source contract pass.
+2. Check XY-C1 Build/TRX/artifact and NVRAM Actions on exact SHAs, without extrapolating older results.
+3. Continue independent evidence-backed networking/service/firmware fixes after this safety regression is green.
 
 ### Mandatory handoff checkpoint
 Re-fetch live main, exact-SHA Actions and accuracy of the first action before ending. Do not create a no-op handoff commit.
