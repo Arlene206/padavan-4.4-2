@@ -947,11 +947,11 @@ stat() {
 	   [ ! -e "$TEST_NONMATCH_REUSE_TRIGGER" ]; then
 		zt_test_nonmatch_exe_identity=$(/usr/bin/stat -L -c '%d:%i' "$4") || return $?
 		: > "$TEST_NONMATCH_REUSE_TRIGGER"
-		printf '4321 (sh) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 101\\n' > "$ZT_PROC_ROOT/$TEST_NONMATCH_REUSE_TARGET_PID/stat"
-		printf '%s\\n' sh > "$ZT_PROC_ROOT/$TEST_NONMATCH_REUSE_TARGET_PID/comm"
+		printf '4321 (sh) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 101\n' > "$ZT_PROC_ROOT/$TEST_NONMATCH_REUSE_TARGET_PID/stat"
+		printf '%s\n' sh > "$ZT_PROC_ROOT/$TEST_NONMATCH_REUSE_TARGET_PID/comm"
 		ln -sfn "$TEST_OTHER_ZEROTIER_EXE" "$ZT_PROC_ROOT/$TEST_NONMATCH_REUSE_TARGET_PID/exe"
-		printf '%s\\000%s\\000' "$TEST_OTHER_ZEROTIER_EXE" "$config_path" > "$ZT_PROC_ROOT/$TEST_NONMATCH_REUSE_TARGET_PID/cmdline"
-		printf '%s\\n' "$zt_test_nonmatch_exe_identity"
+		printf '%s\000%s\000' "$TEST_OTHER_ZEROTIER_EXE" "$config_path" > "$ZT_PROC_ROOT/$TEST_NONMATCH_REUSE_TARGET_PID/cmdline"
+		printf '%s\n' "$zt_test_nonmatch_exe_identity"
 		return 0
 	fi
 	/usr/bin/stat "$@"
