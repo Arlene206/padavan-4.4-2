@@ -183,6 +183,7 @@ int listen_time;
 volatile sig_atomic_t got_sigusr2;
 volatile sig_atomic_t got_sigterm;
 volatile sig_atomic_t got_sighup;
+volatile sig_atomic_t got_sigusr1;
 
 static sigset_t signals_handled;
 static volatile sig_atomic_t waiting;
@@ -623,11 +624,12 @@ static void
 handle_events()
 {
     struct timeval timo;
+    sig_atomic_t toggle_debug_pending;
 
     kill_link = open_ccp_flag = 0;
     if (sigsetjmp(sigjmp, 1) == 0) {
 	sigprocmask(SIG_BLOCK, &signals_handled, NULL);
-	if (got_sighup || got_sigterm || got_sigusr2 || got_sigchld) {
+	if (got_sighup || got_sigterm || got_sigusr1 || got_sigusr2 || got_sigchld) {
 	    sigprocmask(SIG_UNBLOCK, &signals_handled, NULL);
 	} else {
 	    waiting = 1;
@@ -637,6 +639,23 @@ handle_events()
     }
     waiting = 0;
     calltimeout();
+
+    /*
+     * Signal handlers only queue debug-toggle requests. Change the debug
+     * state and syslog mask here, outside asynchronous signal context.
+     */
+    sigprocmask(SIG_BLOCK, &signals_handled, NULL);
+    toggle_debug_pending = got_sigusr1;
+    got_sigusr1 = 0;
+    sigprocmask(SIG_UNBLOCK, &signals_handled, NULL);
+    if (toggle_debug_pending) {
+	debug = !debug;
+	if (debug) {
+	    setlogmask(LOG_UPTO(LOG_DEBUG));
+	} else {
+	    setlogmask(LOG_UPTO(LOG_WARNING));
+	}
+    }
     if (got_sighup) {
 	info("Hangup (SIGHUP)");
 	kill_link = 1;
@@ -680,6 +699,7 @@ setup_signals()
     sigaddset(&signals_handled, SIGINT);
     sigaddset(&signals_handled, SIGTERM);
     sigaddset(&signals_handled, SIGCHLD);
+    sigaddset(&signals_handled, SIGUSR1);
     sigaddset(&signals_handled, SIGUSR2);
 
 #define SIGNAL(s, handler)	do { \
@@ -1711,12 +1731,9 @@ static void
 toggle_debug(sig)
     int sig;
 {
-    debug = !debug;
-    if (debug) {
-	setlogmask(LOG_UPTO(LOG_DEBUG));
-    } else {
-	setlogmask(LOG_UPTO(LOG_WARNING));
-    }
+    got_sigusr1 = !got_sigusr1;
+    if (waiting)
+	siglongjmp(sigjmp, 1);
 }
 
 

@@ -12,17 +12,19 @@ Updated: 2026-12-09 (America/New_York)
 
 ## Active task
 
-The current source-level signal-state correction is in built `pppd` (`trunk/user/pppd/ppp-2.4.7/pppd/main.c`). The `hup()`, `term()`, `chld()` and `open_ccp()` handlers write event flags that `handle_events()` reads/clears; those flags and `waiting` were ordinary `int` despite being shared across signal-handler/mainline boundaries. They are now `volatile sig_atomic_t`, preserving signal/event semantics while using the C-defined asynchronous signal flag type. `scripts/check_pppd_pidfile_io_retry.py` now asserts all five declarations; the existing PPPD host sanitizer workflow and XY-C1 build are pending on the new SHA.
+The current PPPD signal-safety fix addresses SIGUSR1. `toggle_debug()` previously changed global `debug` and called `setlogmask()` inside the signal handler; the latter is not async-signal-safe and can deadlock when SIGUSR1 interrupts libc logging. The handler now only flips `got_sigusr1` (`volatile sig_atomic_t`) and wakes `handle_events()`. SIGUSR1 is in the managed mask; the main loop drains the flag while signals are blocked and applies the debug/log-mask change outside signal context. Multiple handled toggles retain parity. The production source checker now enforces this contract. Exact-head PPPD sanitizer workflow and XY-C1 validation are pending.
 
-The `xl2tpd` child-reaper EINTR fix is green on exact main parent `b0aafb5c4765c807e2fe9c1ab8ba2ce607b1655d`: workflow #48388463487 passed, including the GNU89 `-Werror` ASan/UBSan wait-policy executable and production source contract. It replaces the old behavior that silently treated EINTR as an empty child queue.
+The preceding PPPD shared signal flags are `volatile sig_atomic_t` on `175f2b89546a41a6e0f34a3c1efdd2a38726a245`; its bounded PID-file I/O ASan/UBSan workflow #48389547476 and AI handoff #48389547633 passed on that exact SHA.
 
-The 802.1x session-timeout callback declaration fix is present: `Ap_free_sta()` cancels `Ap_handle_session_timer`, so `sta_info.c` now has a file-local static prototype before first use and a static definition. The XY-C1 callback-order checker was corrected in `3dfd38bc2522379361fa778e0296a10195c9b443` and the subsequent workflow-format fix is in `904d351368d52af1a852559888d9f5171530d811`. On current parent `b0aafb5c4765c807e2fe9c1ab8ba2ce607b1655d`, AI handoff #48388463600, NVRAM audit #48388463280, HTTPD #48388463538, process inventory #48388463519 and workflow-size guard #48388463784 passed; XY-C1 #48388463548 had its callback source-contract step pass and was compiling XY-C1 firmware at last poll. The PPPD commit will trigger a fresh exact-head build; no L3 PASS is yet claimed.
+The concurrent `rp-l2tp` libevent signal-flag conversion on `dfa56d1405ed54af034cc49e386349a6de2285b1` also uses `volatile sig_atomic_t` and now has a focused GNU89 Werror sanitizer/source-contract workflow; exact-head run #48390516225 was pending at last poll.
 
-BusyBox `start-stop-daemon --name` reverse-`execve()` snapshot handling is green on `d3d23380cd9fc238a7da47043c1237e39492ba8b`: dedicated process-name regression #48386993487, broader procps regression #48386993299 and AI handoff contract #48386993185 passed.
+The `xl2tpd` child-reaper EINTR fix is green on `b0aafb5c4765c807e2fe9c1ab8ba2ce607b1655d`: workflow #48388463487 passed, including the GNU89 Werror ASan/UBSan wait-policy executable and production source contract.
 
-PoPToP IPv4 range parser source fix and checker are green on `a1e0c1fada9bac1de51953f878b8276ca4629546`: dedicated policy/source workflow #48385963854 and AI handoff docs #48385963841 passed. Its older XY-C1 run #48385592310 exposed the unrelated 802.1x callback compiler error, which the prototype fix above addresses.
+The 802.1x session-timeout callback declaration fix is present: `Ap_free_sta()` cancels `Ap_handle_session_timer`, so `sta_info.c` has a file-local static prototype before first use and a static definition. The exact source-order check passed on `b0aafb5c4765c807e2fe9c1ab8ba2ce607b1655d` (#48388463548, step 48); the full XY-C1 build on that parent was not confirmed. Later ec52 XY-C1 #48389718450 and current dfa XY-C1 #48390516069 were in progress at their last polls; require final target build/TRX/artifact results before claiming L3.
 
-The wpa_supplicant `os_exec(wait_completion=1)` EINTR correction passed its dedicated workflow and AI handoff validator on `c11f907a505b50c7d8eb87f86aa093ceb09410c7`.
+The concurrent iproute2 exact-child waitpid EINTR policy is green on `ec52b5d7f65a3750ae3ead3381381d45a1100592`: workflow #48389717101 passed.
+
+BusyBox process-name/reverse-execve fixes and procps checker passed on their exact SHAs `d3d2338`, `b275c09` and `e98e15a`; PoPToP IPv4 range parser policy/source #48385963854 and AI docs #48385963841 passed on `a1e0c1f`; wpa_supplicant child wait EINTR #48383293282 and AI docs #48383293091 passed on `c11f907`. Do not transfer predecessor evidence to the current source SHA.
 ## Completed source changes
 
 ### 802.1x / RADIUS
@@ -47,18 +49,19 @@ The wpa_supplicant `os_exec(wait_completion=1)` EINTR correction passed its dedi
 
 ## Verification boundary
 
-- Exact parent `b0aafb5c4765c807e2fe9c1ab8ba2ce607b1655d`: xl2tpd PID lifecycle/wait EINTR #48388463487 PASS; AI handoff contract #48388463600 PASS; NVRAM transaction audit #48388463280 PASS; HTTPD #48388463538 PASS; process lifecycle inventory #48388463519 PASS; workflow size guard #48388463784 PASS.
-- XY-C1 firmware validation #48388463548 on `b0aafb5c4765c807e2fe9c1ab8ba2ce607b1655d`: the 802.1x callback-order source checker step 48 completed/success; `Build XY-C1` step 49 was in progress at the last poll; TRX verification and artifact upload were pending. This new PPPD source commit triggers a fresh exact-head build. Do not claim L3 until all three target build/TRX/artifact steps pass.
-- Current PPPD signal-flag source-contract extension and bounded PID-file I/O ASan/UBSan workflow are pending on this commit; both trigger from the `main.c`/checker path.
-- xl2tpd child wait EINTR regression compiled and ran locally and passed the exact-parent GitHub workflow #48388463487. PoPToP range parser policy/source #48385963854 and AI docs #48385963841 passed on `a1e0c1f`; wpa_supplicant wait-EINTR #48383293282 and AI docs #48383293091 passed on `c11f907`; bootchartd readiness #48381744072 passed on `ed197b3`.
-- BusyBox process-name race/boundary tests and broader procps source checks passed on their exact SHAs `d3d2338`, `b275c09` and `e98e15a`; see earlier entries in this handoff for run IDs. Do not transfer predecessor results to new source commits.
-- Process inventory artifact #16324092234 from run #48381448000 is lexical only, not an AST/call graph. `lpd_lisa.c` is not linked by the shipped LPRng `lpd` target (`LPD_OBJS=lpd.o`); do not revisit.
-- No current MIPS/uClibc firmware/TRX artifact PASS or physical router L4 is established. L3 requires exact-source build, TRX verification and artifact upload; L4 requires device validation.
+- Exact SHA `175f2b89546a41a6e0f34a3c1efdd2a38726a245`: PPPD bounded PID-file I/O ASan/UBSan and production source checker #48389547476 PASS; AI handoff #48389547633 PASS; process lifecycle inventory #48389547638 PASS; VPN server lifecycle #48389547772 PASS. XY-C1 #48389547420 was still in progress when last queried.
+- Exact SHA `ec52b5d7f65a3750ae3ead3381381d45a1100592`: iproute2 waitpid EINTR #48389717101 PASS; AI handoff #48389718025 PASS; workflow size guard #48389718055 PASS; process inventory #48389718182 PASS; HTTPD #48389718608 PASS. XY-C1 #48389718450, lifecycle fail-closed #48389718134 and NVRAM #48389717846 were in progress at last poll.
+- Exact SHA `dfa56d1405ed54af034cc49e386349a6de2285b1`: at commit preparation, AI handoff #48390516209, XY-C1 #48390516069, workflow size guard #48390516040, HTTPD #48390516207, process inventory #48390516163, rp-l2tp signal flags #48390516225, NVRAM #48390516231 and lifecycle fail-closed #48390516457 were in progress. Recheck only against that exact SHA.
+- The current PPPD SIGUSR1 mainline-deferral change and expanded source checker are pending on the new commit. Require exact-head PPPD GNU89 Werror ASan/UBSan and source-contract PASS, then separately require XY-C1 cross-build, TRX verification and artifact upload for L3.
+- On `b0aafb5c4765c807e2fe9c1ab8ba2ce607b1655d`, xl2tpd PID lifecycle/wait EINTR #48388463487 PASS; NVRAM #48388463280 PASS; HTTPD #48388463538 PASS; process inventory #48388463519 PASS; workflow size guard #48388463784 PASS. XY-C1 callback-order step 48 passed; final build was not confirmed.
+- PoPToP range parser #48385963854 and AI docs #48385963841 passed on `a1e0c1f`; wpa_supplicant wait-EINTR #48383293282 and AI docs #48383293091 passed on `c11f907`; bootchartd readiness #48381744072 passed on `ed197b3`. Prior exact-SHA results are not evidence for current-source L3.
+- Process inventory artifact #16324092234 from run #48381448000 is lexical only, not an AST/call graph. `lpd_lisa.c` is not linked by shipped LPRng `lpd` (`LPD_OBJS=lpd.o`); do not revisit.
+- No physical router L4 validation is established. L3 requires exact-source cross-build, TRX verification and artifact upload; L4 requires device validation.
 ## Exact first action for the next GPT
 
-1. Check the exact-head PPPD bounded PID-file I/O workflow; require the existing ASan/UBSan executable and expanded signal-flag source contract to PASS.
-2. Check exact-head XY-C1 firmware validation after the PPPD signal-state type change and 802.1x callback prototype. Require full cross-build, TRX verification and artifact upload before claiming L3.
-3. Continue a distinct built, caller-backed P1 process/service audit finding; do not repeat completed BusyBox, PoPToP, xl2tpd or wpa_supplicant slices.
+1. Check the exact-head PPPD bounded PID-file I/O workflow and expanded SIGUSR1 source contract; require GNU89 Werror ASan/UBSan and all source checker assertions to PASS.
+2. Check exact-head XY-C1 cross-build after the PPPD signal-state/SIGUSR1 fixes and 802.1x callback prototype. Require full cross-build, TRX verification and artifact upload before claiming L3.
+3. Recheck rp-l2tp signal flag regression #48390516225 and other dfa checks against exact SHA `dfa56d1405ed54af034cc49e386349a6de2285b1`, then continue a distinct built, caller-backed P1 issue without repeating completed slices.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Before ending, compare live main, active source/test baseline, exact-head Actions, validation boundary, blockers and the first next task with this file. If accurate, leave it untouched and create no no-op commit. Never claim tests, target builds, artifacts or hardware checks that were not actually performed.

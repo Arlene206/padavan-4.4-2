@@ -20,6 +20,42 @@ for declaration in (
 ):
     assert declaration in SRC
 
+# SIGUSR1 only queues an async-signal-safe toggle; state and log-mask changes
+# are deferred to handle_events() after the pending parity flag is drained.
+assert "volatile sig_atomic_t got_sigusr1;" in SRC
+setup_start = SRC.index("sigemptyset(&signals_handled);")
+setup_end = SRC.index("#define SIGNAL(s, handler)", setup_start)
+signal_setup = SRC[setup_start:setup_end]
+assert "sigaddset(&signals_handled, SIGUSR1);" in signal_setup
+
+handler_start = SRC.index("toggle_debug(sig)\n")
+handler_end = SRC.index("/*\n * open_ccp", handler_start)
+toggle_handler = SRC[handler_start:handler_end]
+assert "got_sigusr1 = !got_sigusr1;" in toggle_handler
+assert "siglongjmp(sigjmp, 1);" in toggle_handler
+assert "setlogmask(" not in toggle_handler
+assert "debug =" not in toggle_handler
+
+handle_start = SRC.index("static void\nhandle_events()\n{")
+handle_end = SRC.index("/*\n * setup_signals", handle_start)
+handle_events = SRC[handle_start:handle_end]
+assert "got_sigusr1 ||" in handle_events
+assert "toggle_debug_pending = got_sigusr1;" in handle_events
+assert "got_sigusr1 = 0;" in handle_events
+calltimeout = handle_events.index("calltimeout();")
+drain_start = handle_events.index(
+    "sigprocmask(SIG_BLOCK, &signals_handled, NULL);", calltimeout
+)
+pending_read = handle_events.index("toggle_debug_pending = got_sigusr1;", drain_start)
+pending_clear = handle_events.index("got_sigusr1 = 0;", pending_read)
+drain_end = handle_events.index(
+    "sigprocmask(SIG_UNBLOCK, &signals_handled, NULL);", pending_clear
+)
+debug_update = handle_events.index("debug = !debug;")
+assert drain_start < pending_read < pending_clear < drain_end < debug_update
+assert "setlogmask(LOG_UPTO(LOG_DEBUG));" in handle_events
+assert "setlogmask(LOG_UPTO(LOG_WARNING));" in handle_events
+
 assert "PPPD_PIDFILE_IO_MAX_EINTR_RETRIES 8U" in HEADER
 assert "if (errno != EINTR)" in HEADER
 assert "errno = EINTR;" in HEADER

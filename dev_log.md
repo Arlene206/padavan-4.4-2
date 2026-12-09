@@ -1,3 +1,19 @@
+## 2026-12-09 — Defer PPPD SIGUSR1 debug updates out of signal context
+
+- `toggle_debug()` changed global `debug` and called `setlogmask()` directly in the SIGUSR1 handler. `setlogmask()` is not async-signal-safe and can deadlock if SIGUSR1 interrupts logging or another libc critical section.
+- The handler now only flips a `volatile sig_atomic_t` pending parity flag and wakes the event loop. SIGUSR1 is included in the managed signal mask; `handle_events()` drains the flag with handled signals blocked, then updates `debug` and the syslog mask in mainline context. Multiple delivered toggles retain even/odd parity.
+- Extended the PPPD production source checker to require signal masking, early wakeup, handler-only flag updates and mainline-only log-mask changes. Exact-head PPPD ASan/UBSan workflow and XY-C1 cross-build are pending; no firmware/TRX or hardware PASS is claimed.
+
+---
+
+## 2026-12-09 — Use sig_atomic_t for PPPD signal/event-loop flags
+
+- `pppd`'s `hup()`, `term()`, `chld()` and `open_ccp()` handlers write flags that `handle_events()` later reads and clears. Those flags, including `waiting` read by the handlers, were ordinary `int`; asynchronous signal-handler communication requires `volatile sig_atomic_t`.
+- Changed `got_sigusr2`, `got_sigterm`, `got_sighup`, `got_sigchld` and `waiting` to `volatile sig_atomic_t`, preserving the existing event flow while using the C-defined signal flag type. The production source checker now enforces all five declarations.
+- The exact-head PPPD bounded PID-file I/O ASan/UBSan workflow on `175f2b89546a41a6e0f34a3c1efdd2a38726a245` passed as run #48389547476; AI handoff #48389547633 also passed. Its XY-C1 run #48389547420 was still in progress when last queried.
+
+---
+
 ## 2026-12-09 — Close the reverse execve race in start-stop-daemon --name matching
 
 - `pid_is_name()` returned ABSENT immediately when its first `/proc/PID/stat` comm read did not equal `cmdname`. Linux `execve()` can change task comm while preserving PID `start_time`; a process could transition from a nonmatching executable to the daemon name after that single read, letting `--start` miss an already-running instance.
