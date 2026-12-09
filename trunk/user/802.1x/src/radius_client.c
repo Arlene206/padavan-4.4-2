@@ -159,7 +159,7 @@ static void Radius_client_timer(void *eloop_ctx, void *timeout_ctx)
 		    RADIUS_CLIENT_RETRY_SCHEDULE_FLUSH_PENDING)
 		{
 			DBGPRINT(RT_DEBUG_ERROR,
-				"Could not reschedule RADIUS retransmission timer; dropping pending requests\\n");
+				"Could not reschedule RADIUS retransmission timer; dropping pending requests\n");
 			Radius_client_flush(rtapd);
 			return;
 		}
@@ -239,7 +239,7 @@ static void Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 		    RADIUS_CLIENT_RETRY_SCHEDULE_DROP_NEW)
 		{
 			DBGPRINT(RT_DEBUG_ERROR,
-				"Could not schedule RADIUS retransmission timer; dropping new request\\n");
+				"Could not schedule RADIUS retransmission timer; dropping new request\n");
 			Radius_client_msg_free(entry);
 			return;
 		}
