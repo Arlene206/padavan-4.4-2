@@ -3,30 +3,30 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for the reader-generation regression harness correction: `e7df02eb9b40aa4252d8b3569bd87b70cd2e062b`.
+- Parent main for temporary event-loop diagnostics: `73a2c541d3bba328ca274b2495b94a570bcf0598`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- Multi-file changes use one complete Git tree and one atomic commit; main updates are non-forced with exact expected parent SHA.
-- No local checkout or MIPS cross-toolchain is available; no local firmware build or physical-router L4 result is claimed.
+- Complete-tree atomic commits; non-forced main updates with expected SHA only.
+- No local checkout/MIPS cross-toolchain or physical router validation available.
 
 ### Active source work
-- 802.1x signal-driven RADIUS reload invalidates post-`pselect` readiness. Exact SHA `b28458e7b2f3165fdd179bb7c1686a7878fc9e09`, workflow `48322741952`, job `148369411977`: PASS including GNU89/`-Werror`, ASan/UBSan, signal/fd-reuse regression and source contract.
-- Reader registration/unregistration now increments an epoch. A normal reader callback that replaces its socket invalidates the remainder of the old readiness set. The first exact run of the two-reader regression compiled cleanly but failed its final harness-state assertion; the harness has now been simplified to stop after the untouched reader is serviced.
-- DHCP route cleanup rollback/source contract on `62486fde03942735c74de6389b8cab9758690973`, WAN route run `48322856210`: PASS.
-- Service PID-file authority recheck on `dab0271c9f32310121bbffb4448bdf3f719b5cef`, Process lifecycle run `48321412602`, job `148364636861`: PASS.
+- 802.1x signal-driven stale readiness fix passed exact SHA `b28458e7b2f3165fdd179bb7c1686a7878fc9e09`, run `48322741952`, job `148369411977`.
+- The follow-up reader epoch increments after add/remove, but its two-reader fd-reuse regression still dispatches the replacement socket on exact SHA `73a2c541d3bba328ca274b2495b94a570bcf0598`, run `48324779173`, job `148376766079`. Temporary test-side probes are added to capture mutation generation and callback order; no claim of fix yet.
+- DHCP route cleanup rollback/source contract `62486fde03942735c74de6389b8cab9758690973`, WAN route run `48322856210`: PASS.
+- Process PID-file authority recheck `dab0271c9f32310121bbffb4448bdf3f719b5cef`, run `48321412602`, job `148364636861`: PASS.
 
 ### Exact-SHA validation
-- Reader-epoch code on `e7df02eb9b40aa4252d8b3569bd87b70cd2e062b`: GNU89 compile passed; test executable failed at `reader_pselect_injection_state == 4`. Exact run `48323942951`, job `148373757773`; later workflow steps skipped. The harness correction in this commit is not yet validated.
-- XY-C1 on `e7df02eb9b40aa4252d8b3569bd87b70cd2e062b`, run `48323942686`, job `148373757730`: Build XY-C1 in progress at last poll; TRX verification and artifact upload pending.
-- Process inventory for `e7df02...`, run `48323943888`, completed PASS.
+- Temporary diagnostics have not yet run on their exact SHA.
+- XY-C1 run `48324778950` on `73a2c541...` was in progress at last poll; check Build, TRX and artifact upload on one SHA.
+- Previous signal-reload fd-reuse regression `b28458e...` passed its exact-SHA GNU89, ASan/UBSan and source-contract checks.
 - Physical-router L4 remains NOT VERIFIED.
 
 ### First task for the next session
-1. Run exact-SHA 802.1x GNU89/`-Werror`, ASan/UBSan and source contract after the harness fix; investigate any runtime failure rather than weakening the test.
-2. Check XY-C1 Build, TRX verification and artifact upload all pass on one identical production-bearing SHA before claiming L3.
-3. Continue an independent evidence-backed networking, service or firmware defect.
+1. Read the exact-SHA diagnostics, find why reader-generation mutation does not abort the stale ready-set walk, then remove probes and keep a deterministic regression.
+2. Verify latest XY-C1 Build/TRX/artifact all pass on one identical SHA before claiming L3.
+3. Continue an independent evidence-backed defect after the event-loop regression passes.
 
 ### Mandatory handoff checkpoint
-Re-fetch live main, exact-SHA Actions and whether the first task remains accurate before ending. Do not create a no-op handoff commit.
+Re-check live main and exact-SHA Actions before ending; do not create a no-op handoff commit.
 
 # 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 

@@ -1,3 +1,12 @@
+## 2026-12-09 — Instrument reader-generation mismatch in fd-reuse regression
+
+- Exact SHA `73a2c541d3bba328ca274b2495b94a570bcf0598`: the reader-epoch source compiled with GNU89/`-Werror`, but the runtime regression dispatched the replacement reader. The first harness-only adjustment did not resolve it.
+- Added temporary stderr probes to record generation/count across the self-replacing callback, the two injected pselect stages and dispatch of either reader. These will be removed after the event-loop control-flow defect is isolated.
+- Exact run `48324779173`, job `148376766079`, failed at `replacement_reader_calls == 0`; compile passed, sanitizer executable failed. RADIUS and source-contract checks were skipped by fail-fast.
+- Parent main: `73a2c541d3bba328ca274b2495b94a570bcf0598`. Diagnostics pending exact-SHA run.
+
+---
+
 ## 2026-12-09 — Make reader-generation fd-reuse regression terminate on the surviving reader
 
 - Exact SHA `e7df02eb9b40aa4252d8b3569bd87b70cd2e062b`: production eloop compiled with GNU89/`-Wall -Wextra -Werror` and ASan/UBSan, but the test executable failed its final synthetic-pselect-stage assertion. The intended stale-readiness guard had already restarted the loop and serviced the untouched reader; the harness then relied on a third artificial pselect turn to terminate.

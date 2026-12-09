@@ -51,6 +51,9 @@ test_eloop_pselect(int nfds, fd_set *readfds, fd_set *writefds,
 		return 0;
 	}
 	if (reader_pselect_injection_state == 1) {
+		fprintf(stderr, "DEBUG pselect state1 gen=%lu readers=%d old=%d other=%d\n",
+		        eloop.reader_generation, eloop.reader_count,
+		        reader_reused_fd, reader_other_fd);
 		reader_pselect_injection_state = 2;
 		assert(readfds != NULL);
 		FD_SET(reader_reused_fd, readfds);
@@ -58,6 +61,8 @@ test_eloop_pselect(int nfds, fd_set *readfds, fd_set *writefds,
 		return 2;
 	}
 	if (reader_pselect_injection_state == 2) {
+		fprintf(stderr, "DEBUG pselect state2 gen=%lu readers=%d\n",
+		        eloop.reader_generation, eloop.reader_count);
 		reader_pselect_injection_state = 3;
 		assert(readfds != NULL);
 		FD_SET(reader_other_fd, readfds);
@@ -299,6 +304,8 @@ replacement_reader_callback(int sock, void *eloop_ctx, void *sock_ctx)
 	(void)eloop_ctx;
 	(void)sock_ctx;
 	++replacement_reader_calls;
+	fprintf(stderr, "DEBUG replacement callback gen=%lu state=%d\n",
+	        eloop.reader_generation, reader_pselect_injection_state);
 	eloop_terminate();
 }
 
@@ -361,7 +368,11 @@ replace_reader_from_reader_callback(int sock, void *eloop_ctx,
     (void)eloop_ctx;
     (void)sock_ctx;
     assert(sock == reader_reused_fd);
+    fprintf(stderr, "DEBUG mutator before gen=%lu readers=%d\n",
+            eloop.reader_generation, eloop.reader_count);
     assert(eloop_unregister_read_sock(sock) == 1);
+    fprintf(stderr, "DEBUG mutator after unregister gen=%lu readers=%d\n",
+            eloop.reader_generation, eloop.reader_count);
     assert(close(sock) == 0);
     assert(pipe(pipefd) == 0);
     assert(pipefd[0] == reader_reused_fd);
@@ -369,6 +380,8 @@ replace_reader_from_reader_callback(int sock, void *eloop_ctx,
     pselect_replacement_pipe[1] = pipefd[1];
     assert(eloop_register_read_sock(pipefd[0], replacement_reader_callback,
                                     NULL, NULL) == 0);
+    fprintf(stderr, "DEBUG mutator after register gen=%lu readers=%d\n",
+            eloop.reader_generation, eloop.reader_count);
 }
 
 static void
@@ -378,6 +391,8 @@ other_reader_callback(int sock, void *eloop_ctx, void *sock_ctx)
     (void)eloop_ctx;
     (void)sock_ctx;
     ++other_reader_calls;
+    fprintf(stderr, "DEBUG other reader gen=%lu state=%d\n",
+            eloop.reader_generation, reader_pselect_injection_state);
     eloop_terminate();
 }
 
