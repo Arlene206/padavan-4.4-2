@@ -49,6 +49,7 @@
 #include "libbb.h"
 #include <stdlib.h>
 #include "procps_pidlist_policy.h"
+#include "bootchartd_start_policy.h"
 /* After libbb.h, since it needs sys/types.h on some systems */
 #include <sys/utsname.h>
 
@@ -545,8 +546,23 @@ int bootchartd_main(int argc UNUSED_PARAM, char **argv)
 		 * Otherwise with short-lived PROG (e.g. "bootchartd start true")
 		 * we might send SIGUSR1 before logger sets its handler.
 		 */
-		waitpid(logger_pid, NULL, WUNTRACED);
-		kill(logger_pid, SIGCONT);
+		pid_t waited_pid;
+		int wait_status = 0, wait_error;
+
+		do {
+			errno = 0;
+			waited_pid = waitpid(logger_pid, &wait_status, WUNTRACED);
+			wait_error = errno;
+		} while (bootchartd_waitpid_should_retry(waited_pid, wait_error));
+
+		if (bootchartd_logger_ready_result(
+			    waited_pid, logger_pid, wait_status, wait_error) != 0)
+			bb_perror_msg_and_die("logger child did not reach ready state");
+		if (kill(logger_pid, SIGCONT) != 0) {
+			int saved_error = errno ? errno : EIO;
+			errno = saved_error;
+			bb_perror_msg_and_die("cannot resume bootchartd logger");
+		}
 	}
 
 	if (cmd == CMD_PID1) {

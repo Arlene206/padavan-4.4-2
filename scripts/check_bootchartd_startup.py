@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Check that bootchartd preserves the logger child's signal-handler readiness barrier."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BB = ROOT / "trunk/user/busybox/busybox-1.24.x"
+SOURCE = (BB / "init/bootchartd.c").read_text(encoding="utf-8")
+POLICY = (BB / "include/bootchartd_start_policy.h").read_text(encoding="utf-8")
+TEST = (BB / "init/tests/bootchartd_start_policy.c").read_text(encoding="utf-8")
+WORKFLOW = (ROOT / ".github/workflows/bootchartd-readiness.yml").read_text(encoding="utf-8")
+
+start = SOURCE.index("if (DO_SIGNAL_SYNC) {")
+end = SOURCE.index("\n\t}", start) + len("\n\t}")
+sync = SOURCE[start:end]
+wait_call = sync.index("waitpid(logger_pid, &wait_status, WUNTRACED)")
+retry = sync.index("bootchartd_waitpid_should_retry(waited_pid, wait_error)")
+ready = sync.index("bootchartd_logger_ready_result(")
+resume = sync.index("kill(logger_pid, SIGCONT)")
+assert wait_call < retry < ready < resume
+assert "waitpid(logger_pid, NULL, WUNTRACED)" not in SOURCE
+assert "if (kill(logger_pid, SIGCONT) != 0)" in sync
+assert "bb_perror_msg_and_die(\"logger child did not reach ready state\")" in sync
+assert "bb_perror_msg_and_die(\"cannot resume bootchartd logger\")" in sync
+
+assert "wait_result < 0 && wait_error == EINTR" in POLICY
+assert "WIFSTOPPED(wait_status)" in POLICY
+assert "WSTOPSIG(wait_status) != SIGSTOP" in POLICY
+assert "errno = EPROTO;" in POLICY
+for token in (
+    "test_waitpid_retries_only_on_eintr",
+    "test_logger_must_stop_before_continue",
+    "test_wrong_child_or_missing_wait_result_is_rejected",
+    "test_waitpid_failure_preserves_error",
+    "test_invalid_logger_pid_is_rejected",
+):
+    assert token in TEST, f"missing bootchartd readiness regression: {token}"
+
+for path in (
+    ".github/workflows/bootchartd-readiness.yml",
+    "scripts/check_bootchartd_startup.py",
+    "trunk/user/busybox/busybox-1.24.x/init/bootchartd.c",
+    "trunk/user/busybox/busybox-1.24.x/include/bootchartd_start_policy.h",
+    "trunk/user/busybox/busybox-1.24.x/init/tests/bootchartd_start_policy.c",
+):
+    assert f'"{path}"' in WORKFLOW, f"missing exact-head workflow path: {path}"
+
+print("BusyBox bootchartd logger readiness source contract: PASS")

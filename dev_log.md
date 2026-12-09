@@ -1,3 +1,13 @@
+## 2026-12-09 — Preserve bootchartd logger signal-handler readiness handshake
+
+- `bootchartd_main()` previously ignored the result of `waitpid(logger_pid, ..., WUNTRACED)` and unconditionally sent `SIGCONT`. If waitpid was interrupted, or the child exited before reaching its intentional post-handler `SIGSTOP`, the parent could resume or signal a logger that had not completed handler setup, defeating the readiness barrier documented in the code.
+- The parent now retries only `EINTR`, requires the returned PID to equal the logger PID and the wait status to be exactly a `SIGSTOP`, and fails closed on wait/handshake errors. A failed `SIGCONT` is now reported instead of silently continuing without a logger.
+- Added a pure policy regression for EINTR retry classification, stop-status/PID validation, child-exit rejection and errno preservation; a dedicated GNU89 Werror ASan/UBSan workflow and source-contract checker exercise the production ordering.
+- Completed the 13-file audit of legacy PR #1: current main already contains its CA-bootstrap/HMAC privacy implementation, tests and workflow, with later, more extensive lifecycle and trust-store hardening. No missing behavior requires a port; do not merge or replay the closed PR.
+- Exact-head bootchartd Actions are pending at commit creation. No local target firmware build, MIPS runtime test or physical-router L4 is claimed.
+
+---
+
 ## 2026-12-09 — Complete cross-session handoff governance contract
 
 - The exact-head AI documentation workflow on MPPE decrypt hardening SHA `21dd73db307fd121f95af1d4561e5365a50387d7` reached the canonical handoff and found three required cross-session execution clauses missing. The preceding end-of-session checkpoint repair passed that validation stage; the next validator failure identified the remaining handoff-specific wording.
