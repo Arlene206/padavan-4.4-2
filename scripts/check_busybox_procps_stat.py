@@ -115,14 +115,22 @@ require("if (n < 0)" in stat_block and
         "if (n < 11)" in stat_block,
         "stat I/O errors, empty records and malformed slow-parser data must fail closed")
 
+scan_loop_start = scan_body.index("for (;;) {")
+argv_reset_pos = scan_body.index(
+    "procps_scan_reset_argv(&sp->argv0, &sp->argv_len);", scan_loop_start
+)
+exe_reset_pos = scan_body.index("free(sp->exe);", argv_reset_pos)
+context_reset_pos = scan_body.index("free(sp->context);", exe_reset_pos)
+first_readdir_pos = scan_body.index("procps_readdir_with_retry(", scan_loop_start)
 cmdline_start = scan_body.rindex('strcpy(filename_tail, "cmdline");')
 cmdline_block = scan_body[cmdline_start:]
 argv_scan_start = scan_body.rindex("if (flags & (PSSCAN_ARGV0|PSSCAN_ARGVN))")
 argv_scan_block = scan_body[argv_scan_start:]
-require("sp->argv_len = 0;" in argv_scan_block and
-        argv_scan_block.index("sp->argv_len = 0;") < argv_scan_block.index('strcpy(filename_tail, "cmdline");') <
-        argv_scan_block.index("sp->argv_len = (uint16_t)cmdline_length;"),
-        "each cmdline scan must clear stale argv length before I/O and publish the complete new length")
+require(scan_loop_start < argv_reset_pos < exe_reset_pos < context_reset_pos <
+        first_readdir_pos < argv_scan_start and
+        "sp->argv_len = 0;" not in argv_scan_block and
+        "sp->argv_len = (uint16_t)cmdline_length;" in argv_scan_block,
+        "per-PID argv, executable and context state must be reset before any early continue path")
 require("read_to_alloc_buf(filename, &cmdline" in cmdline_block and
         "if (read_to_alloc_buf" in cmdline_block and
         "procps_scan_error_is_gone(read_error)" in cmdline_block and
