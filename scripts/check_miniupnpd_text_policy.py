@@ -36,7 +36,7 @@ assert "miniupnpd_lease_remaining_from_time(" in remaining_wrapper
 assert expiry_wrapper.index("errno = 0;") < expiry_wrapper.index("current_time = time(NULL);")
 assert remaining_wrapper.index("errno = 0;") < remaining_wrapper.index("current_time = time(NULL);")
 assert "miniupnpd_lease_time_to_uint" in LEASE_TIME_POLICY
-assert "now_value > (unsigned long long)UINT_MAX" in LEASE_TIME_POLICY
+assert "wide_value > (unsigned long long)UINT_MAX" in LEASE_TIME_POLICY
 redirect_create = function_body(REDIRECT, "upnp_redirect(const char * rhost")
 assert redirect_create.count("miniupnpd_set_lease_expiry(leaseduration, &timestamp)") == 2
 specific_info = function_body(REDIRECT, "upnp_get_redirection_infos(unsigned short eport")

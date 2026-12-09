@@ -1,3 +1,11 @@
+## 2026-12-09 — Align lease clock range assertion with conversion helper
+
+- The time-domain consolidation renamed the widened intermediate from `now_value` to `wide_value` inside `miniupnpd_lease_time_to_uint()`. Updated the source checker to assert the active intermediate used by the centralized range check.
+- Parent main: `b078e252344fcd26c0b9f09ac8696cd76d5810a9`. Exact-SHA sanitizer/source-contract validation pending.
+
+---
+
+
 ## 2026-12-09 — Validate the full lease clock domain before expiry comparisons
 
 - The shared lease policy initially rejected only `time_t == -1` and checked the uint32 range when adding or querying durations. The two destructive/read paths (persisted lease replay and active rule cleanup) also cast the raw `time_t` directly; a negative pre-epoch value other than `-1` could still become a huge unsigned value. Added one `time_t`-to-uint32 conversion policy and applied it before replay unlinks the file or rule cleanup enumerates/deletes entries. Negative and out-of-range clock values now fail closed with EIO/ERANGE.
