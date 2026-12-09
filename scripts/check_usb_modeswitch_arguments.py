@@ -158,7 +158,12 @@ for line in source.splitlines():
         fail("libusb_open result must be checked before using or closing its handle")
 if source.count("ret = libusb_open(dev, &devh);") != 3:
     fail("all device open paths must check the libusb status before using the handle")
-target_open = source.index("ret = libusb_open(dev, &devh);", source.index("Found target device"))
+open_sites = [match.start() for match in re.finditer(
+    r"ret = libusb_open\\(dev, &devh\\);", source
+)]
+if len(open_sites) != 3:
+    fail("all three device-open call sites must retain explicit result checks")
+target_open = open_sites[2]
 target_description = source.index("deviceDescription();", target_open)
 if source.index("if (ret == LIBUSB_SUCCESS && devh != NULL)", target_open) > target_description:
     fail("verbose target description must only use a successfully opened handle")
