@@ -1,3 +1,12 @@
+## 2026-12-09 — Validate PID-file notification and read-error gates
+
+- Exact SHA `b26a486edbfdb71a3a46de62e247147a5c96e080`: process inventory and lifecycle fail-closed regression `48330255651`, job `148396699217`, completed PASS (146/146 steps). The service-lifecycle C build/runtime and the Python shared-library/RC integration contract both passed, including: PID-file replacement during stop validation, PID-file replacement during SIGHUP notification validation, post-validation PID-file EACCES propagation, zero-signal guarantees, and corrected read-count fixtures.
+- Exact SHA process lifecycle inventory `48330255823`, job `148396470019`: PASS. This confirms the full tracked-source inventory completed with no missing candidates or read errors (10,677 tracked entries; 7,422 text files scanned).
+- XY-C1 firmware Build/TRX/artifact for production-bearing PID-file source SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`, run `48328579276`, remains in its cross-build step; do not claim L3 until build, TRX validation and artifact upload each pass.
+- Parent main: `b26a486edbfdb71a3a46de62e247147a5c96e080`.
+
+---
+
 ## 2026-12-09 — Fail closed when the post-validation PID-file read fails
 
 - Added a deterministic PID-file error injection after the selected process identity has been validated. The final authority re-read returns UNKNOWN/EACCES; stop must propagate EACCES and send neither TERM nor KILL.
