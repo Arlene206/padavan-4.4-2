@@ -383,6 +383,10 @@ test_mbim_scan_error_result_policy(void)
         usb_modeswitch_mbim_scan_failed(0) ||
         usb_modeswitch_mbim_scan_failed(2))
         return fail("MBIM scan error result was confused with a normal no-match result");
+    if (!usb_modeswitch_mbim_match_allowed(0) ||
+        usb_modeswitch_mbim_match_allowed(1) ||
+        usb_modeswitch_mbim_match_allowed(-1))
+        return fail("MBIM configuration match was accepted after an incomplete scan");
 
     return 0;
 }

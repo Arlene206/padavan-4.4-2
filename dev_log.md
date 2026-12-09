@@ -1,3 +1,11 @@
+## 2026-12-09 — Reject MBIM matches after an incomplete descriptor scan
+
+- Review of `findMBIMConfig()` found that it accumulated `scan_error` for failed device/configuration descriptor reads and malformed interface alternate-setting arrays, but an MBIM-class hit later in the same scan returned its configuration immediately. This bypassed the final error check and could turn a partially observed device inventory into a successful MBIM result.
+- The match path now frees the active configuration and returns `USB_MODESWITCH_MBIM_SCAN_ERROR` whenever an earlier scan error exists; only a complete scan may return a matching configuration. Added GNU89 policy cases for clean versus incomplete scan state and a source-order contract for cleanup/error-before-success.
+- Exact-head USB/AI Actions for this commit remain pending. Parent USB #48271729766 passed on `723639a2d975c30764feba586de19fd4d5f50307`; XY-C1 #48271462534 is still building on the prior production-source SHA `03fd14195dd80e1633e5d9a120e2aeb38bcbca3e`. A fresh same-source XY-C1 Build/TRX/artifact run is required for this C change.
+
+---
+
 ## 2026-12-09 — Fix USB checker declaration order after config-scan policy expansion
 
 - Exact-head USB regression #48271462536 on `03fd14195dd80e1633e5d9a120e2aeb38bcbca3e`: the GNU89/ASan/UBSan policy binary passed through the new descriptor-scan checks, but the Python source checker raised `NameError` because its new target-class validation slice referenced `search_devices_start` before that variable was assigned later in the script. Changed the slice anchor to resolve the `search_devices()` source offset inline; production C is unchanged.

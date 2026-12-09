@@ -15,6 +15,16 @@ usb_modeswitch_mbim_scan_failed(int result)
 }
 
 /*
+ * A successful class match is trustworthy only when no earlier candidate
+ * or configuration descriptor failed during the same device-list scan.
+ */
+static int
+usb_modeswitch_mbim_match_allowed(int scan_error)
+{
+    return scan_error == 0;
+}
+
+/*
  * The MBIM query may run without a bus/device selector. In both search
  * modes it must identify the requested default VID/PID; only the bus/device
  * restriction is optional.

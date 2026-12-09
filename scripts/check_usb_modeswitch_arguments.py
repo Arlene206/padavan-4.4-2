@@ -329,6 +329,38 @@ if mbim.index("usb_modeswitch_interface_array_is_valid(") > mbim.index("config->
 if mbim.index("usb_modeswitch_altsetting_array_is_valid(") > mbim.index("config->interface[interface_index].altsetting[0].bInterfaceClass"):
     fail("findMBIMConfig must validate alternate-setting arrays before interface class access")
 
+if "usb_modeswitch_mbim_match_allowed(int scan_error)" not in policy or \
+   "usb_modeswitch_mbim_match_allowed(scan_error)" not in mbim or \
+   "usb_modeswitch_mbim_match_allowed(1)" not in test:
+    fail("MBIM success must be gated on a complete descriptor scan")
+mbim_class_hit = mbim.index(
+    "if (config->interface[interface_index].altsetting[0].bInterfaceClass == 2"
+)
+mbim_match_guard = mbim.index(
+    "if (!usb_modeswitch_mbim_match_allowed(scan_error))", mbim_class_hit
+)
+mbim_config_release = mbim.index(
+    "libusb_free_config_descriptor(config);", mbim_match_guard
+)
+mbim_error_release = mbim.index(
+    "libusb_free_device_list(devs, 1);", mbim_config_release
+)
+mbim_error_return = mbim.index(
+    "return USB_MODESWITCH_MBIM_SCAN_ERROR;", mbim_error_release
+)
+mbim_success_release = mbim.index(
+    "libusb_free_device_list(devs, 1);", mbim_error_return
+)
+mbim_success_return = mbim.index(
+    "return result_config;", mbim_success_release
+)
+if not (
+    mbim_class_hit < mbim_match_guard < mbim_config_release <
+    mbim_error_release < mbim_error_return < mbim_success_release <
+    mbim_success_return
+):
+    fail("MBIM match must release descriptor/list state and reject incomplete scans before success")
+
 search_devices_start = source.index("struct libusb_device* search_devices(")
 if "ssize_t device_count, device_index;" not in source or \
    "device_count = libusb_get_device_list(ctx, &devs);" not in source or \

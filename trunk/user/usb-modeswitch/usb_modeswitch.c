@@ -1083,6 +1083,10 @@ int findMBIMConfig(int vendor, int product, int mode)
 
 					/* Found MBIM interface in this configuration. */
 					libusb_free_config_descriptor(config);
+					if (!usb_modeswitch_mbim_match_allowed(scan_error)) {
+						libusb_free_device_list(devs, 1);
+						return USB_MODESWITCH_MBIM_SCAN_ERROR;
+					}
 					libusb_free_device_list(devs, 1);
 					return result_config;
 				}
