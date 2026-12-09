@@ -422,6 +422,7 @@ exit "${MOCK_SLEEP_STATUS:-0}"
         # Stop must wait for the verified postcondition, even if the
         # PID-scoped signal primitive reports an error after the process exits.
         log.write_text("")
+        signal_log.write_text("")
         state.write_text("running")
         env["MOCK_TERM_STATE"] = "absent"
         env["MOCK_SIGNAL_STATUS"] = "17"

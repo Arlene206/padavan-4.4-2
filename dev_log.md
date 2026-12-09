@@ -1,7 +1,7 @@
 ## 2026-12-08 — Fix the vlmcsd lifecycle test pidof fixture
 
 - Exact-head Process lifecycle run #48202047799 on `05b32895` failed before the launch-status assertion: a prior test refactor removed the call-count trigger but left an orphan `fi` and unconditional state mutation inside the generated mock pidof shell script, so /bin/sh returned syntax status 2.
-- Remove the stale lines from the fixture. The late-fork test remains event-driven: the mock logger injects the child only after it records the startup-timeout message, and the rollback then verifies/stops that specific process. New exact-head Process lifecycle Actions pending.
+- Remove the stale orphaned `fi`/unconditional mutation from the mock `pidof`. This lets the event-driven late-fork test reach its intended path: the mock logger injects a child only after startup timeout, and rollback verifies/stops that exact PID. The next assertion then exposed test-state leakage: the standalone stop case reused the late-fork `signals.log`; this commit clears that file before the stop case. Exact-head Process lifecycle Actions pending.
 
 ---
 
