@@ -1,3 +1,10 @@
+## 2026-12-09 — Correct IGD error-contract checker literals
+
+- The new SOAP assertions needed Python single-quoted literals around the embedded `ActionFailed` string; escaped double quotes were emitted with an extra backslash and made the checker syntactically invalid. Also updated Tomato's source assertion from the earlier numeric `-2` to the public `UPNP_REDIRECTION_INFO_CLOCK_ERROR` constant.
+- Parent main: `b6e322a8b06ede892aeaa6b374dfb448defcda4e`. Exact-SHA source-policy rerun pending.
+
+---
+
 ## 2026-12-09 — Propagate lease-clock errors through IGD mapping queries
 
 - Finite port-mapping queries now return a named `UPNP_REDIRECTION_INFO_CLOCK_ERROR` result distinct from a missing mapping or out-of-range index. SOAP specific/generic lookups translate clock failures to ActionFailed rather than 714/713; range listing aborts with cleanup instead of emitting a partial listing. Tomato persistence uses the named result to reject a partial snapshot.
