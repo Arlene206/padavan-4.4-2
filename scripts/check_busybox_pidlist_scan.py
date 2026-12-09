@@ -359,6 +359,23 @@ require("PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME" in boot_stop and
         boot_preflight < boot_preflight_identity < boot_signal_phase <
         boot_signal_identity < boot_signal,
         "bootchartd stop must complete and preflight its PID/start_time snapshot, then revalidate each generation before SIGUSR1")
+boot_grow = boot_stop.index("grown_pending = procps_pidlist_vector_grow_with(", boot_scan)
+boot_alloc_failure = boot_stop.index("if (!grown_pending)", boot_grow)
+boot_alloc_error = boot_stop.index("int saved_error = errno > 0 ? errno : ENOMEM;", boot_alloc_failure)
+boot_scan_cleanup = boot_stop.index("free_procps_scan(proc);", boot_alloc_error)
+boot_iter_reset = boot_stop.index("proc = NULL;", boot_scan_cleanup)
+boot_pending_cleanup = boot_stop.index("free(pending);", boot_iter_reset)
+boot_alloc_report = boot_stop.index('bb_perror_msg("cannot stage bootchartd process list")', boot_pending_cleanup)
+boot_alloc_return = boot_stop.index("return EXIT_FAILURE;", boot_alloc_report)
+require(boot_scan < boot_grow < boot_alloc_failure < boot_alloc_error <
+        boot_scan_cleanup < boot_iter_reset < boot_pending_cleanup <
+        boot_alloc_report < boot_alloc_return and
+        "struct bootchartd_pid_candidate *pending = NULL;" in boot_stop and
+        "pending = xzalloc(" not in boot_stop and
+        "pending = xrealloc_vector(" not in boot_stop and
+        "return realloc(items, bytes);" in BOOTCHARTD and
+        "procps_pidlist_vector_grow_with" in BOOTCHARTD,
+        "bootchartd must stop before signaling when recoverable PID snapshot growth fails")
 require("PROCPS_PID_GENERATION_SKIP" in boot_stop and
         "PROCPS_PID_GENERATION_ERROR" in boot_stop and
         "errno != ESRCH" in boot_stop and
@@ -689,7 +706,12 @@ require(MDEV.rfind("errno = 0;", 0, mdev_loop) >= 0,
 
 signal_mdevs = body(MDEV, "static int signal_mdevs(")
 mdev_scan = signal_mdevs.index("while ((p = procps_scan(")
-mdev_stage = signal_mdevs.index("pending[pending_count].pid = p->pid", mdev_scan)
+mdev_grow = signal_mdevs.index("grown_pending = procps_pidlist_vector_grow_with(", mdev_scan)
+mdev_alloc_failure = signal_mdevs.index("if (!grown_pending)", mdev_grow)
+mdev_alloc_error = signal_mdevs.index("int saved_error = errno > 0 ? errno : ENOMEM;", mdev_alloc_failure)
+mdev_scan_cleanup = signal_mdevs.index("free_procps_scan(p);", mdev_alloc_error)
+mdev_iter_reset = signal_mdevs.index("p = NULL;", mdev_scan_cleanup)
+mdev_stage = signal_mdevs.index("pending[pending_count].pid = p->pid", mdev_iter_reset)
 mdev_stage_time = signal_mdevs.index("pending[pending_count].start_time = p->start_time", mdev_stage)
 mdev_scan_error = signal_mdevs.index("if (errno != 0)", mdev_stage_time)
 mdev_preflight = signal_mdevs.index("/*\n\t * Preflight every staged peer", mdev_scan_error)
@@ -701,13 +723,19 @@ mdev_signal_identity = signal_mdevs.index("procps_pid_argv0_matches(", mdev_sign
 mdev_kill = signal_mdevs.index("kill(pending[i].pid, SIGCHLD)", mdev_signal_identity)
 argv0_recheck = body(FIND_PID, "int FAST_FUNC procps_pid_argv0_matches(")
 require("PSSCAN_ARGV0|PSSCAN_START_TIME" in signal_mdevs and
-        mdev_scan < mdev_stage < mdev_stage_time < mdev_scan_error <
+        mdev_scan < mdev_grow < mdev_alloc_failure < mdev_alloc_error <
+        mdev_scan_cleanup < mdev_iter_reset < mdev_stage < mdev_stage_time < mdev_scan_error <
         mdev_preflight < mdev_preflight_loop < mdev_preflight_identity < mdev_abort <
         mdev_signal_loop < mdev_signal_identity < mdev_kill and
         'pending[i].start_time, "mdev"' in signal_mdevs and
         "procps_pid_generation_is_current(" not in signal_mdevs and
         "kill_error != ESRCH" in signal_mdevs and
         "free(pending);" in signal_mdevs and
+        "struct mdev_pid_candidate *pending = NULL;" in signal_mdevs and
+        "pending = xzalloc(" not in signal_mdevs and
+        "pending = xrealloc_vector(" not in signal_mdevs and
+        "return realloc(items, bytes);" in MDEV and
+        "procps_pidlist_vector_grow_with" in MDEV and
         argv0_recheck.count('procps_name_read_stat(pid,') == 3 and
         argv0_recheck.count('procps_name_read_file(pid, "cmdline"') == 2 and
         "start_before == expected_start_time" in argv0_recheck and

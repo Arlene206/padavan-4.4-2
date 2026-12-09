@@ -96,7 +96,10 @@
 //usage:       "\n"
 //usage:       "If /dev/mdev.log file exists, debug log will be appended to it."
 
+#include <stdlib.h>
+
 #include "libbb.h"
+#include "procps_pidlist_policy.h"
 #include "xregex.h"
 
 /* "mdev -s" scans /sys/class/xxx, looking for directories which have dev
@@ -1019,6 +1022,12 @@ wait_for_seqfile(unsigned expected_seq)
 	return seq_fd;
 }
 
+static void *
+mdev_pidlist_realloc(void *items, size_t bytes)
+{
+	return realloc(items, bytes);
+}
+
 static int signal_mdevs(unsigned my_pid)
 {
 	struct mdev_pid_candidate {
@@ -1026,7 +1035,8 @@ static int signal_mdevs(unsigned my_pid)
 		unsigned long start_time;
 	};
 	procps_status_t *p = NULL;
-	struct mdev_pid_candidate *pending = xzalloc(sizeof(*pending));
+	struct mdev_pid_candidate *pending = NULL;
+	struct mdev_pid_candidate *grown_pending;
 	unsigned int pending_count = 0, verified_count = 0;
 	unsigned int i;
 	int signal_error = 0;
@@ -1037,7 +1047,18 @@ static int signal_mdevs(unsigned my_pid)
 		 && p->argv0
 		 && strcmp(bb_basename(p->argv0), "mdev") == 0
 		) {
-			pending = xrealloc_vector(pending, 2, pending_count);
+			grown_pending = procps_pidlist_vector_grow_with(
+				pending, (size_t)pending_count, sizeof(*pending), 4U,
+				mdev_pidlist_realloc);
+			if (!grown_pending) {
+				int saved_error = errno > 0 ? errno : ENOMEM;
+				/* The iterator owns procfs state until explicitly released. */
+				free_procps_scan(p);
+				p = NULL;
+				errno = saved_error;
+				break;
+			}
+			pending = grown_pending;
 			pending[pending_count].pid = p->pid;
 			pending[pending_count].start_time = p->start_time;
 			pending_count++;

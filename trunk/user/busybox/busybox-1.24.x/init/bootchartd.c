@@ -47,6 +47,8 @@
 //config:	  and /etc/bootchartd.conf files.
 
 #include "libbb.h"
+#include <stdlib.h>
+#include "procps_pidlist_policy.h"
 /* After libbb.h, since it needs sys/types.h on some systems */
 #include <sys/utsname.h>
 
@@ -345,22 +347,41 @@ struct bootchartd_pid_candidate {
 	unsigned long start_time;
 };
 
+/* Use recoverable allocation so OOM cannot turn a safe stop into a fatal exit. */
+static void *
+bootchartd_pidlist_realloc(void *items, size_t bytes)
+{
+	return realloc(items, bytes);
+}
+
 /* Stop only processes whose PID generation still matches the complete scan. */
 static int bootchartd_stop_processes(pid_t self_pid)
 {
-	struct bootchartd_pid_candidate *pending;
+	struct bootchartd_pid_candidate *pending = NULL;
+	struct bootchartd_pid_candidate *grown_pending;
 	procps_status_t *proc = NULL;
 	unsigned int pending_count = 0, i, kept;
 	int result = EXIT_SUCCESS;
 
-	pending = xzalloc(sizeof(*pending));
 	errno = 0;
 	while ((proc = procps_scan(proc,
 			PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME)) != NULL) {
 		if ((pid_t)proc->pid == self_pid ||
 		    !procps_status_matches_name(proc, "bootchartd"))
 			continue;
-		pending = xrealloc_vector(pending, 2, pending_count);
+		grown_pending = procps_pidlist_vector_grow_with(
+			pending, (size_t)pending_count, sizeof(*pending), 4U,
+			bootchartd_pidlist_realloc);
+		if (!grown_pending) {
+			int saved_error = errno > 0 ? errno : ENOMEM;
+			free_procps_scan(proc);
+			proc = NULL;
+			free(pending);
+			errno = saved_error;
+			bb_perror_msg("cannot stage bootchartd process list");
+			return EXIT_FAILURE;
+		}
+		pending = grown_pending;
 		pending[pending_count].pid = (pid_t)proc->pid;
 		pending[pending_count].start_time = proc->start_time;
 		pending_count++;
