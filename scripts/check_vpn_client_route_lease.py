@@ -104,4 +104,48 @@ assert push.count("      - '" + path + "'") == 1
 assert pull.count("      - '" + path + "'") == 1
 assert "Verify VPN client remote-route selector validation" in workflow
 
-print("VPN client remote-route selector source contract: PASS")
+config_file = read("trunk/user/rc/src/openvpn_config_file.h")
+config_test = read("trunk/user/rc/src/tests/openvpn_config_file.c")
+route_file = read("trunk/user/rc/src/vpn_client_route_lease_file.h")
+route_file_test = read("trunk/user/rc/src/tests/vpn_client_route_lease_file.c")
+
+config_publish = body(config_file, "openvpn_config_file_publish_ex(")
+rename_position = config_publish.index("renameat(")
+published_position = config_publish.index("*published = 1;", rename_position)
+directory_sync_position = config_publish.index(
+    "config_file_sync_fd(*directory_fd)", published_position
+)
+assert rename_position < published_position < directory_sync_position
+assert "*published = 0;" in config_publish
+assert "visible-after-sync-failure" in config_test
+assert "assert(published == 1);" in config_test
+assert "assert(published == 0);" in config_test
+
+route_publish = body(route_file, "vpn_client_route_lease_file_publish_ex(")
+assert "if (published)" in route_publish
+assert "openvpn_config_file_publish_ex(" in route_publish
+assert "test_publish_reports_post_rename_directory_sync_failure" in route_file_test
+assert "route_lease_file_publish_ex(" in route_file_test
+
+publish_record = body(vpn, "vpn_client_route_lease_publish_record_ex(")
+assert "vpn_client_route_lease_file_publish_ex(" in publish_record
+up = body(vpn, "ipup_vpnc_main(")
+up_publish = up.index("vpn_client_route_lease_publish_record_ex(")
+up_published_gate = up.index("if (!route_lease_published)", up_publish)
+up_apply = up.index("vpn_client_route_lease_apply_record(&route_lease, 1)", up_publish)
+assert up_publish < up_published_gate < up_apply
+assert "continuing route setup to match the visible lease" in up
+
+down = body(vpn, "ipdown_vpnc_main(")
+down_publish = down.index("vpn_client_route_lease_publish_record_ex(")
+down_published_gate = down.index(
+    "route_lease_publish_status != 0 && !route_lease_published", down_publish
+)
+down_mark_present = down.index("route_lease_present =", down_published_gate)
+down_apply = down.index("vpn_client_route_lease_apply_record(&route_lease, 0)", down_mark_present)
+assert down_publish < down_published_gate < down_mark_present < down_apply
+assert "route_status_accumulate(" in down
+assert "route_lease_publish_status" in down
+assert "continuing down cleanup" in down
+
+print("VPN client remote-route selector and post-rename journal consistency source contract: PASS")

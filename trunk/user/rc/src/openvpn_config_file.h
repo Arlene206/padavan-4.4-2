@@ -137,8 +137,9 @@ openvpn_config_file_discard(FILE **stream, const char *staged_path,
 
 /* Publish only into the directory pinned when the stage was created. */
 static inline int
-openvpn_config_file_publish(FILE **stream, const char *staged_path,
-                            const char *path, mode_t mode, int *directory_fd)
+openvpn_config_file_publish_ex(FILE **stream, const char *staged_path,
+                               const char *path, mode_t mode,
+                               int *directory_fd, int *published)
 {
 	const char *staged_name;
 	const char *target_name;
@@ -148,6 +149,8 @@ openvpn_config_file_publish(FILE **stream, const char *staged_path,
 	int saved_errno;
 	FILE *fp;
 
+	if (published)
+		*published = 0;
 	if (!stream || !*stream || !staged_path || !staged_path[0] ||
 	    !path || !path[0] || !directory_fd || *directory_fd < 0) {
 		errno = EINVAL;
@@ -201,6 +204,9 @@ openvpn_config_file_publish(FILE **stream, const char *staged_path,
 	if (renameat(*directory_fd, staged_name,
 		     *directory_fd, target_name) != 0)
 		goto failed;
+	/* The target is visible now; a later directory-sync failure is post-commit. */
+	if (published)
+		*published = 1;
 	if (config_file_sync_fd(*directory_fd) != 0)
 		goto failed;
 	if (close(*directory_fd) != 0) {
@@ -217,6 +223,14 @@ failed:
 	(void)openvpn_config_file_discard(stream, staged_path, directory_fd);
 	errno = saved_errno;
 	return -1;
+}
+
+static inline int
+openvpn_config_file_publish(FILE **stream, const char *staged_path,
+                            const char *path, mode_t mode, int *directory_fd)
+{
+	return openvpn_config_file_publish_ex(
+		stream, staged_path, path, mode, directory_fd, NULL);
 }
 
 #endif /* PADAVAN_OPENVPN_CONFIG_FILE_H */

@@ -1448,15 +1448,17 @@ vpn_client_route_lease_apply_record(
 }
 
 static int
-vpn_client_route_lease_publish_record(
-	const struct vpn_client_route_lease_record *record)
+vpn_client_route_lease_publish_record_ex(
+	const struct vpn_client_route_lease_record *record, int *published)
 {
+	if (published)
+		*published = 0;
 	if (!record)
 		return EINVAL;
 	if (!record->default_route && !record->remote_route)
 		return 0;
-	if (vpn_client_route_lease_file_publish(
-		    VPN_CLIENT_ROUTE_LEASE_FILE, record) != 0)
+	if (vpn_client_route_lease_file_publish_ex(
+		    VPN_CLIENT_ROUTE_LEASE_FILE, record, published) != 0)
 		return errno ? errno : EIO;
 	return 0;
 }
@@ -1562,6 +1564,7 @@ ipup_vpnc_main(int argc, char **argv)
 	int status = 0, route_status, api_result, read_errno;
 	int pdns_status, vpnc_pdns = 0;
 	int lifecycle_fd, callback_state, route_cleanup_status;
+	int route_lease_published = 0;
 	struct vpn_client_route_lease_record route_lease;
 	char *pdns_value = NULL;
 	char buf[256];
@@ -1605,13 +1608,19 @@ ipup_vpnc_main(int argc, char **argv)
 			   route_status);
 		goto release_lifecycle;
 	}
-	route_status = vpn_client_route_lease_publish_record(&route_lease);
+	route_status = vpn_client_route_lease_publish_record_ex(
+		&route_lease, &route_lease_published);
 	if (route_status != 0) {
 		status = route_status_accumulate(status, route_status);
+		if (!route_lease_published) {
+			logmessage(VPNC_LOG_NAME,
+				   "cannot persist VPN route lease before route setup (status=%d)",
+				   route_status);
+			goto release_lifecycle;
+		}
 		logmessage(VPNC_LOG_NAME,
-			   "cannot persist VPN route lease before route setup (status=%d)",
+			   "VPN route lease was renamed but directory sync failed; continuing route setup to match the visible lease (status=%d)",
 			   route_status);
-		goto release_lifecycle;
 	}
 	route_status = vpn_client_route_lease_apply_record(&route_lease, 1);
 	status = route_status_accumulate(status, route_status);
@@ -1700,7 +1709,8 @@ int
 ipdown_vpnc_main(int argc, char **argv)
 {
 	int status = 0, route_status, route_cleanup_status;
-	int route_lease_present = 0;
+	int route_lease_present = 0, route_lease_published = 0;
+	int route_lease_publish_status = 0;
 	int lifecycle_fd, callback_state;
 	struct vpn_client_route_lease_record route_lease;
 	char *script_name = VPN_CLIENT_UPDOWN_SCRIPT;
@@ -1735,11 +1745,22 @@ ipdown_vpnc_main(int argc, char **argv)
 		/* Compatibility path for an older session without a route journal. */
 		route_cleanup_status = vpn_client_route_lease_build_record(
 			ifname, gw, &route_lease);
-		if (route_cleanup_status == 0)
-			route_cleanup_status = vpn_client_route_lease_publish_record(
-				&route_lease);
-		route_lease_present = route_cleanup_status == 0 &&
-			(route_lease.default_route || route_lease.remote_route);
+		if (route_cleanup_status == 0) {
+			route_lease_publish_status = vpn_client_route_lease_publish_record_ex(
+				&route_lease, &route_lease_published);
+			if (route_lease_publish_status != 0 && !route_lease_published)
+				route_cleanup_status = route_lease_publish_status;
+			else {
+				status = route_status_accumulate(
+					status, route_lease_publish_status);
+				if (route_lease_publish_status != 0)
+					logmessage(VPNC_LOG_NAME,
+						   "VPN route lease is visible but directory sync failed; continuing down cleanup (status=%d)",
+						   route_lease_publish_status);
+				route_lease_present =
+					route_lease.default_route || route_lease.remote_route;
+			}
+		}
 	}
 	if (route_cleanup_status == 0 && route_lease_present) {
 		if (strcmp(route_lease.ifname, ifname) != 0 ||

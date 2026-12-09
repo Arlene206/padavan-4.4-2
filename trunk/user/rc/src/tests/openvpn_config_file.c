@@ -14,11 +14,19 @@ static unsigned int config_file_test_fsync_calls;
 static unsigned int config_file_test_fsync_eintr_remaining;
 static int config_file_test_fsync_always_eintr;
 static unsigned int config_file_test_fsync_fail_from_call;
+static unsigned int config_file_test_fsync_fail_on_call;
+static int config_file_test_fsync_fail_errno;
 
 static int
 config_file_test_fsync(int fd)
 {
 	++config_file_test_fsync_calls;
+	if (config_file_test_fsync_fail_on_call > 0U &&
+	    config_file_test_fsync_calls == config_file_test_fsync_fail_on_call) {
+		errno = config_file_test_fsync_fail_errno ?
+			config_file_test_fsync_fail_errno : EIO;
+		return -1;
+	}
 	if (config_file_test_fsync_always_eintr ||
 	    (config_file_test_fsync_fail_from_call > 0U &&
 	     config_file_test_fsync_calls >= config_file_test_fsync_fail_from_call) ||
@@ -91,7 +99,7 @@ int
 main(void)
 {
 	char directory[] = "/tmp/openvpn-config-test.XXXXXX";
-	char config[256], victim[256], symlink_path[256];
+	char config[256], victim[256], symlink_path[256], published_config[256];
 	char mkstemp_collision[256];
 	char blocked[256], sentinel[256], staged[512], short_staged[8];
 	char missing_parent[256], linked_parent[256], linked_config[256];
@@ -101,11 +109,14 @@ main(void)
 	FILE *fp;
 	void (*old_signal)(int);
 	int write_errno, directory_fd, stage_directory_fd = -1;
+	int published = 0;
 
 	assert(mkdtemp(directory) != NULL);
 	assert(snprintf(config, sizeof(config), "%s/client.conf", directory) > 0);
 	assert(snprintf(mkstemp_collision, sizeof(mkstemp_collision),
 			"%s/mkstemp-collision", directory) > 0);
+	assert(snprintf(published_config, sizeof(published_config),
+			"%s/published.conf", directory) > 0);
 	assert(snprintf(victim, sizeof(victim), "%s/victim", directory) > 0);
 	assert(snprintf(symlink_path, sizeof(symlink_path), "%s/linked.conf", directory) > 0);
 	assert(snprintf(blocked, sizeof(blocked), "%s/blocked", directory) > 0);
@@ -178,14 +189,40 @@ main(void)
 	config_file_test_fsync_calls = 0U;
 	config_file_test_fsync_fail_from_call = 2U;
 	errno = 0;
-	assert(openvpn_config_file_publish(&fp, staged, config, 0644, &stage_directory_fd) == -1);
+	published = 1;
+	assert(openvpn_config_file_publish_ex(
+		&fp, staged, config, 0644, &stage_directory_fd, &published) == -1);
 	assert(errno == EINTR);
+	assert(published == 0);
 	assert(config_file_test_fsync_calls ==
 	       CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 2U);
 	config_file_test_fsync_fail_from_call = 0U;
 	assert(fp == NULL);
 	assert(count_staged_files(directory, "client.conf.tmp.") == 0);
 	read_exact(config, "new-config\n");
+
+	/* A failed parent sync happens after rename and must report a visible target. */
+	fp = fopen(published_config, "w");
+	assert(fp != NULL);
+	assert(fputs("before\n", fp) >= 0);
+	assert(fclose(fp) == 0);
+	fp = begin_config(published_config, staged, sizeof(staged), &stage_directory_fd);
+	assert(fp != NULL);
+	assert(fputs("visible-after-sync-failure\n", fp) >= 0);
+	config_file_test_fsync_calls = 0U;
+	config_file_test_fsync_fail_on_call = 3U;
+	config_file_test_fsync_fail_errno = EIO;
+	published = 0;
+	errno = 0;
+	assert(openvpn_config_file_publish_ex(
+		&fp, staged, published_config, 0644, &stage_directory_fd,
+		&published) == -1);
+	assert(errno == EIO);
+	assert(published == 1);
+	assert(config_file_test_fsync_calls == 3U);
+	config_file_test_fsync_fail_on_call = 0U;
+	assert(fp == NULL && stage_directory_fd == -1);
+	read_exact(published_config, "visible-after-sync-failure\n");
 
 	assert(config_file_sync_parent(config) == 0);
 	assert(snprintf(missing_parent, sizeof(missing_parent),
@@ -269,6 +306,7 @@ main(void)
 
 	assert(umask(old_umask) == 0000);
 	assert(unlink(config) == 0);
+	assert(unlink(published_config) == 0);
 	assert(unlink(mkstemp_collision) == 0);
 	assert(unlink(victim) == 0);
 	assert(unlink(symlink_path) == 0);

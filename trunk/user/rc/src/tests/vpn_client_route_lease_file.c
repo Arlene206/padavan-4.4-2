@@ -7,6 +7,24 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+static unsigned int route_lease_test_fsync_calls;
+static unsigned int route_lease_test_fsync_fail_call;
+static int route_lease_test_fsync_error;
+
+static int
+route_lease_test_fsync(int fd)
+{
+	++route_lease_test_fsync_calls;
+	if (route_lease_test_fsync_fail_call > 0U &&
+	    route_lease_test_fsync_calls == route_lease_test_fsync_fail_call) {
+		errno = route_lease_test_fsync_error ?
+			route_lease_test_fsync_error : EIO;
+		return -1;
+	}
+	return fsync(fd);
+}
+
+#define CONFIG_FILE_SYNC_FSYNC(fd) route_lease_test_fsync(fd)
 #include "vpn_client_route_lease_file.h"
 
 static struct vpn_client_route_lease_record
@@ -66,6 +84,49 @@ route_lease_fixture_read(void *context, int fd, void *buffer, size_t length)
 		fixture->interruptions_remaining =
 			fixture->interruptions_per_success;
 	return amount;
+}
+
+static void
+test_publish_reports_post_rename_directory_sync_failure(const char *directory)
+{
+	char path[PATH_MAX];
+	struct vpn_client_route_lease_record record, parsed;
+	int published = 0, present = 0;
+
+	assert(snprintf(path, sizeof(path), "%s/route.lease", directory) <
+	       (int)sizeof(path));
+	record = valid_record();
+
+	/* File data and mode sync succeed; the third fsync is the parent directory. */
+	route_lease_test_fsync_calls = 0U;
+	route_lease_test_fsync_fail_call = 3U;
+	route_lease_test_fsync_error = EIO;
+	published = 0;
+	errno = 0;
+	assert(vpn_client_route_lease_file_publish_ex(
+		path, &record, &published) == -1);
+	assert(errno == EIO);
+	assert(route_lease_test_fsync_calls == 3U);
+	assert(published == 1);
+	route_lease_test_fsync_fail_call = 0U;
+	assert(vpn_client_route_lease_file_read(path, &parsed, &present) == 0);
+	assert(present);
+	assert(strcmp(parsed.ifname, record.ifname) == 0);
+	assert(strcmp(parsed.gateway, record.gateway) == 0);
+	assert(vpn_client_route_lease_file_remove(path) == 0);
+
+	/* A file-data sync failure occurs before rename and is not published. */
+	route_lease_test_fsync_calls = 0U;
+	route_lease_test_fsync_fail_call = 1U;
+	published = 1;
+	errno = 0;
+	assert(vpn_client_route_lease_file_publish_ex(
+		path, &record, &published) == -1);
+	assert(errno == EIO);
+	assert(published == 0);
+	route_lease_test_fsync_fail_call = 0U;
+	assert(vpn_client_route_lease_file_read(path, &parsed, &present) == 0);
+	assert(!present);
 }
 
 static void
@@ -255,6 +316,7 @@ main(void)
 	assert(created != NULL);
 	test_missing_parent_directory_is_absent_lease(created);
 	test_route_lease_directory_is_owner_only(created);
+	test_publish_reports_post_rename_directory_sync_failure(created);
 	test_route_lease_file_read_bounds_eintr_retries(created);
 	test_atomic_publish_read_replace_and_remove(created);
 	test_refuse_symlink_and_non_private_state(created);

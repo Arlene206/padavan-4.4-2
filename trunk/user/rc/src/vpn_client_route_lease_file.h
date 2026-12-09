@@ -95,8 +95,9 @@ vpn_client_route_lease_file_stat_valid(const struct stat *st)
 
 /* Atomic replace through a pinned, no-symlink parent directory. */
 static inline int
-vpn_client_route_lease_file_publish(
-	const char *path, const struct vpn_client_route_lease_record *record)
+vpn_client_route_lease_file_publish_ex(
+	const char *path, const struct vpn_client_route_lease_record *record,
+	int *published)
 {
 	char line[VPN_CLIENT_ROUTE_LEASE_LINE_SIZE];
 	char staged_path[PATH_MAX];
@@ -104,6 +105,8 @@ vpn_client_route_lease_file_publish(
 	int directory_fd = -1;
 	int length, saved_errno;
 
+	if (published)
+		*published = 0;
 	if (!path || !record ||
 	    !vpn_client_route_lease_record_valid(record)) {
 		errno = EINVAL;
@@ -126,8 +129,15 @@ vpn_client_route_lease_file_publish(
 		errno = saved_errno;
 		return -1;
 	}
-	return openvpn_config_file_publish(
-		&fp, staged_path, path, S_IRUSR | S_IWUSR, &directory_fd);
+	return openvpn_config_file_publish_ex(
+		&fp, staged_path, path, S_IRUSR | S_IWUSR, &directory_fd, published);
+}
+
+static inline int
+vpn_client_route_lease_file_publish(
+	const char *path, const struct vpn_client_route_lease_record *record)
+{
+	return vpn_client_route_lease_file_publish_ex(path, record, NULL);
 }
 
 /*

@@ -1,3 +1,11 @@
+## 2026-12-09 — Keep VPN route journal and route side effects consistent after rename
+
+- Audited the atomic VPN route-lease publisher. It could successfully `renameat()` the new journal, then fail the parent-directory `fsync()` and return an error without telling callers the file was already visible. The PPP up callback then skipped route installation while leaving a lease that a later cleanup would interpret as owned routes; the compatibility down path could similarly skip deletion after publishing its journal.
+- Added an explicit `published` outcome to the config publisher and VPN route-journal writer. A pre-rename failure remains fail-closed; a post-rename sync failure reports its error but callbacks continue the matching route operation against the already-visible journal. The down callback clears its state marker only after route cleanup and lease removal succeed.
+- Added injected GNU89/ASan/UBSan regressions for pre-rename vs post-rename fsync failure and source-order checks for both PPP callbacks. Exact-SHA Actions status will be recorded after the run completes.
+
+---
+
 ## 2026-12-09 — Align QMI private-credential checker with mutable path signatures
 
 - USB modem identity Actions on SHA `23a447d30feabfd4c3b82ab332a0aa406682421b` passed WDM/NDIS discovery and WAN-start/firewall propagation, then failed the private-credential source check because `scripts/check_uqmi_private_credentials.py` still attempted to extract `qmi_control_network_stop_locked(const char *device_path)`.
