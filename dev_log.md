@@ -1,3 +1,11 @@
+## 2026-12-09 — Record XY-C1 L3 firmware validation PASS
+
+- Exact XY-C1 run `48343219584` on production-source SHA `2ddd771e5baa1835d5dd9b3b085ac972992ea71c` completed SUCCESS. Job `148443171664` reports `Build XY-C1`, `Verify TRX output`, and artifact upload all PASS on that same SHA.
+- Firmware artifact `XY-C1-firmware-2ddd771e5baa1835d5dd9b3b085ac972992ea71c` was published as artifact `16306400470`, 12,984,609 bytes, expiring `2026-12-16T16:10:40Z`. This closes L3 for the listed production-source SHA only; physical-router L4 remains unverified.
+- Refreshed the active handoff: the XY-C1 first action is closed, exact current-head host validations are recorded, and the next source-review candidate is PPPoE-MWAN interface cleanup ownership (a risk to verify, not a confirmed defect).
+
+---
+
 ## 2026-12-09 — Refresh active handoff after exact-SHA VPN validation
 
 - Refreshed the live handoff at main `4e6c2be497b4184278dc0e15b80732f34285dafb`: exact current-head focused host/Actions coverage is recorded, the frozen backup SHA is confirmed unchanged, and the legacy MiniUPnP handoff is explicitly marked historical.
