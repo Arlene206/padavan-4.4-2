@@ -637,6 +637,7 @@ process_inventory_scan_with_ops(const char *process_name,
 	char entry[PROCESS_NAME_BUFFER];
 	pid_t pid;
 	int entry_result, numeric_result, error = 0;
+	int non_init_pid_seen = 0;
 	unsigned int open_interruptions = 0, readdir_interruptions = 0;
 	size_t count = 0, capacity = 0;
 	enum process_presence state;
@@ -690,6 +691,13 @@ process_inventory_scan_with_ops(const char *process_name,
 			error = errno ? errno : EOVERFLOW;
 			goto failed;
 		}
+		/*
+		 * PID 1 is the caller's own namespace init and exists even when the
+		 * procfs mount is otherwise incomplete. Require at least one other
+		 * numeric task entry before an empty daemon match can prove ABSENT.
+		 */
+		if (pid > 1)
+			non_init_pid_seen = 1;
 		state = proc_read_identity(process_name, pid, &identity, ops, context,
 					   &error);
 		if (state == PROCESS_PRESENCE_UNKNOWN)
@@ -719,6 +727,10 @@ process_inventory_scan_with_ops(const char *process_name,
 			capacity = next;
 		}
 		items[count++] = identity;
+	}
+	if (!non_init_pid_seen) {
+		error = EIO;
+		goto failed;
 	}
 	if (ops->dir_close(context, directory) != 0) {
 		error = errno ? errno : EIO;

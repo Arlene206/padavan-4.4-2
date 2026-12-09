@@ -420,13 +420,32 @@ test_proc_open_failure(void)
 }
 
 static void
-test_normal_eof_is_absent(void)
+test_empty_procfs_inventory_is_unknown(void)
 {
 	struct fake_context context;
 	struct process_snapshot snapshot;
+
 	fake_init(&context, NULL, 0);
-	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_ABSENT);
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
 	assert(context.close_calls == 1);
+	assert(snapshot.state == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EIO);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+}
+
+static void
+test_pid_one_only_procfs_inventory_is_unknown(void)
+{
+	const char *entries[] = { "1" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 1, "init", "/sbin/init");
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(context.close_calls == 1);
+	assert(snapshot.state == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EIO);
 	assert(snapshot.count == 0 && snapshot.items == NULL);
 }
 
@@ -1126,7 +1145,8 @@ main(void)
 	test_proc_directory_eintr_retry_budget_is_bounded();
 	test_context_allocation_failure();
 	test_proc_open_failure();
-	test_normal_eof_is_absent();
+	test_empty_procfs_inventory_is_unknown();
+	test_pid_one_only_procfs_inventory_is_unknown();
 	test_proc_directory_close_failure_is_unknown();
 	test_readdir_error_is_unknown();
 	test_disappeared_pid_is_skipped();

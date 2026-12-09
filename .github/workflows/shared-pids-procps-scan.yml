@@ -10,6 +10,7 @@ on:
       - "trunk/user/shared/src/pids_scan_policy.h"
       - "trunk/user/shared/src/process_inventory.c"
       - "trunk/user/shared/src/process_inventory.h"
+      - "trunk/user/shared/src/tests/process_inventory.c"
       - "trunk/user/shared/src/tests/pids_scan_policy.c"
   pull_request:
     paths:
@@ -19,6 +20,7 @@ on:
       - "trunk/user/shared/src/pids_scan_policy.h"
       - "trunk/user/shared/src/process_inventory.c"
       - "trunk/user/shared/src/process_inventory.h"
+      - "trunk/user/shared/src/tests/process_inventory.c"
       - "trunk/user/shared/src/tests/pids_scan_policy.c"
   workflow_dispatch:
 
@@ -46,5 +48,16 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
         run: "$RUNNER_TEMP/shared-pids-scan-regression"
+      - name: Compile and run shared process inventory completeness regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            trunk/user/shared/src/process_inventory.c \
+            trunk/user/shared/src/tests/process_inventory.c \
+            -o "$RUNNER_TEMP/process-inventory-regression"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/process-inventory-regression"
+
       - name: Verify legacy procps scanner integration
         run: python3 scripts/check_shared_pids_procps_scan.py
