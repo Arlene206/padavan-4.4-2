@@ -1,3 +1,34 @@
+# 2026-12-08 接力更新（优先于下方旧记录）
+
+## 当前仓库状态
+- main: `94a9bdf9f58ee7572331e191e893b7e3ac3eadb5`；该 HEAD 最近提交标题：ci(process): run aggregate lifecycle checks for Aria2 identity changes。
+- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`；本轮未改动备份分支。
+- 本次读取 main 当前 SHA 对应的 Actions：
+- AI handoff documentation contract: completed / success (run 48217801671)
+- GitHub Actions Workflow File Size Guard: completed / success (run 48217801607)
+- HTTPD Authentication and Security Regression: completed / success (run 48217801594)
+- Process inventory and lifecycle fail-closed regression: completed / success (run 48217801577)
+
+## 本轮已推进的源码与测试
+- FRP：修正最终 PID generation sweep 的回归夹具，使 PID 复用发生在二次验证窗口。
+- Storage services：继续同步 DMS/iTunes/Torrent/Aria/FTP stop errno/final-presence 静态契约；旧检查器断言已按 helper/macro 与 errno 快照实现调整。
+- Shared process inventory：空 procfs / 仅 PID 1 的目录快照不再误报 ABSENT，改为 UNKNOWN/EIO；增加 GNU89 + ASan/UBSan 回归执行步骤。
+- ZeroTier、SmartDNS、AdGuardHome、DNS Forwarder：对“仍存在但明确已 exec 到无关镜像”的 PID 与“start_time 已改变”的新 PID generation 分开处理；前者从候选集合剔除，后者保持 UNKNOWN；补充 late-scan race 回归。
+- Transmission：明确区分 definite image mismatch 与 generation/readability uncertainty；stop/reload 的 stale generation 必须 fail closed。专用 Transmission process-identity workflow 在 `f5d8f63f7331addb52b1bd9442e7be5b21dec7f9` 上曾 PASS。
+- Aria2：同样采用四态身份结果及 late unrelated-image reuse 回归。首次新 race hook 未触发，随后提交修正测试夹具；Aria2 专用 workflow 在 `6b4c46ff1171cb9041182e1c855a0309ae4151e4` 上曾报告 PASS。不要把更早的失败 run 当成当前结论。
+
+## 接手后的第一项任务
+1. 先对照当前 main SHA 检查上面精确列出的 Actions；对 FAIL 拉取 job log 并修复首个真实失败，不要重复完整仓库审计。
+2. 继续核对 Aria2/Transmission 的进程身份是否同时绑定服务启动参数（尤其配置目录/固定 fd 参数），避免仅凭同一二进制与 comm 把用户手工启动的第二实例当作固件服务；先核实当前启动 argv 与现有测试夹具，再实现最小原子修复。
+3. 确认相关回归 PASS 后，再选择下一项独立服务生命周期缺陷；每项仍按源码→测试→原子提交→对应 SHA Actions 推进。
+
+## 验证纪律
+- 历史已知失败：Aria2 最初的 late-scan test hook 未触发，已由后续夹具修复处理；Transmission 早期 stale-generation 测试仍期待旧状态码，已更新为 UNKNOWN / fail-closed。
+- 未在当前 main SHA 上重新检查的旧 run 不可宣称为当前 PASS。
+- 本轮通过 GitHub API 创建的每个提交都必须核对 commit SHA 与 main ref；不要 force-push，不要更新备份分支。
+
+---
+
 # 2026-12-08 接力状态（当前更新）
 
 - 当前 main 父提交：`908dc2f4728088c8cef22a7ebdd31464cca44ad7`。FRP 两阶段进程快照的状态语义不一致：`frp_process_matches()` 返回 1 表示身份明确不匹配（包括 PID generation 已变化），返回 2 才表示身份信息未知；二次验证原先把两者一律作为 UNKNOWN，导致 PID reuse regression 失败。当前修复只跳过明确不匹配的旧 generation；仍存活但元数据不可读时返回 UNKNOWN 并且不发信号。
