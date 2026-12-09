@@ -1,3 +1,9 @@
+## 2026-12-09 — Align the MBIM source checker with the independent interface index
+
+- Exact-head USB run #48268536380 on `3f1912af97418aa0b6b4e6fddb86e0d8779017b2`: the GNU89 ASan/UBSan test binary passed all policies. The checker progressed through the updated device-open assertions, then raised `ValueError` because its MBIM class-access contract still searched for the old shared index `config->interface[i]`; the implementation correctly uses the new independent `interface_index`. Updated the static assertion to the new index. No production code changes.
+
+---
+
 ## 2026-12-09 — Fix the USB device-open source checker regex
 
 - Exact-head USB modeswitch Actions run #48268243315 on `840c38da6910b956f76e4cc1a1f663610610f6be`: the GNU89 ASan/UBSan regression binary passed, including the new MBIM scan-result policy. The source checker failed because its regex was over-escaped and searched for literal backslashes rather than matching the parentheses in each `libusb_open` call. Corrected the pattern to match the three call sites; production C code unchanged.
