@@ -1,3 +1,12 @@
+## 2026-12-09 — Restore runsvdir child waits when SIGCHLD is inherited ignored
+
+- `runit/runsvdir.c` waited for its `-s SCRIPT` child with `while (wait(NULL) != pid)`. An ignored `SIGCHLD` disposition survives `execve`; in that environment children are auto-reaped, `wait()` returns `ECHILD`, and the old loop spins forever, preventing the signal action from completing. Any other wait error also caused the same unbounded loop.
+- Added a scoped SIGCHLD guard: save the inherited disposition, temporarily install `SIG_DFL` before spawning the script, reap any exited service children until the script is reaped, then restore the original disposition. The wait helper retries `EINTR` but propagates `ECHILD` and other terminal errors.
+- Added GNU89 ASan/UBSan regressions for inherited `SIG_IGN` and real child wait, restoration, interleaved service-child reaping, EINTR retry, ECHILD/errno-less failures and invalid input. A static checker verifies guard/spawn/wait/restore ordering. Exact-head Actions are the test gate; no local compiler result is claimed in this connector-only environment.
+- Parent main: `0e59ab67b889d3196df41336dbcfa8dfda641788`.
+
+---
+
 ## 2026-12-08 — Fix BusyBox stat checker Python syntax
 
 - Exact source SHA `8f33cc55a5206c6b38f6f3374f8bc2640e9bdef1` showed that the previously repaired PID-list checker now passes, but the newly added procps stat checker stopped at a Python `SyntaxError: unterminated string literal` on the literal used to assert the `%llu` format. This was a checker syntax failure, not a C compilation or regression failure.

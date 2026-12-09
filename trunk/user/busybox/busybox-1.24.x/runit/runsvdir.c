@@ -38,6 +38,7 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <sys/file.h>
 #include "libbb.h"
 #include "runit_lib.h"
+#include "runsvdir_sigchld_policy.h"
 
 #define MAXSERVICES 1000
 
@@ -378,16 +379,24 @@ int runsvdir_main(int argc UNUSED_PARAM, char **argv)
 		 * In this case typically script never returns,
 		 * it halts/powers off/reboots the system. */
 		if (opt_s_argv[0]) {
+			struct runsvdir_sigchld_guard guard;
 			pid_t pid;
 
-			/* Single parameter: signal# */
-			opt_s_argv[1] = utoa(sig);
-			pid = spawn(opt_s_argv);
-			if (pid > 0) {
-				/* Remembering to wait for _any_ children,
-				 * not just pid */
-				while (wait(NULL) != pid)
-					continue;
+			/*
+			 * SIGCHLD may be inherited as SIG_IGN across exec. Temporarily
+			 * restore waitable child semantics while the signal script runs;
+			 * wait() also reaps any runsv children that exit in this window.
+			 */
+			if (runsvdir_sigchld_guard_begin(&guard) != 0) {
+				warn2_cannot("prepare SIGCHLD wait", "");
+			} else {
+				/* Single parameter: signal# */
+				opt_s_argv[1] = utoa(sig);
+				pid = spawn(opt_s_argv);
+				if (pid > 0 && runsvdir_wait_for_child(pid) != 0)
+					warn2_cannot("wait for script ", opt_s_argv[0]);
+				if (runsvdir_sigchld_guard_end(&guard) != 0)
+					warn2_cannot("restore SIGCHLD disposition", "");
 			}
 		}
 

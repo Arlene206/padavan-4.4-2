@@ -30,6 +30,12 @@ Recover once, then continue the same authorized engineering task across conversa
 - Tests cover exact `4294967297` parsing, ULLONG_MAX overflow rejection, 64-bit oldest/newest comparisons, and timeout parent-generation round-trip/overflow. Static contracts enforce the 64-bit types and API use. Existing `.github/workflows/busybox-procps-stat-regression.yml` already includes modified production/test paths in push and pull-request filters.
 - Source/test/checker Actions are the validation gate. No local checkout/compiler run is claimed and no firmware/hardware result is implied by host tests.
 
+### BusyBox runsvdir SIGCHLD wait recovery (new source slice)
+
+- Parent main: `0e59ab67b889d3196df41336dbcfa8dfda641788`. This source slice changes `trunk/user/busybox/busybox-1.24.x/runit/runsvdir.c`, adds `include/runsvdir_sigchld_policy.h`, a GNU89 ASan/UBSan policy test, a static integration checker and a dedicated GitHub Actions workflow.
+- The old `while (wait(NULL) != pid)` loop never handled terminal wait errors. If `runsvdir` inherited `SIGCHLD=SIG_IGN` across exec, the script child was auto-reaped and wait returned `ECHILD` forever. The guard now saves the inherited action, sets `SIG_DFL` before spawning the signal script, reaps any completed children, and restores the prior action after the script wait. The helper retries only `EINTR` and returns terminal errors rather than spinning.
+- Regression cases cover an actually inherited ignored disposition, a real child exit/wait, restoration, competing child reap, EINTR, ECHILD and invalid inputs. Dedicated workflow: `.github/workflows/busybox-runsvdir-sigchld.yml`. Local compilation was not available; exact-head Actions have not yet been observed.
+
 ## Verification boundary
 
 - On source SHA `8f33cc55a5206c6b38f6f3374f8bc2640e9bdef1`, BusyBox parser, pgrep identity and all earlier sanitizer tests passed; its first remaining failure was the stale PID-list checker assertion wording. Corrective SHA `23d9384b48a1f901c2202f961e9eaf9c8b2521ea` passed AI handoff docs #48230924772 and the corrected PID-list checker, then stopped because `check_busybox_procps_stat.py` had a Python `SyntaxError` at line 93 in the new `%llu` assertion. No C regression failed. This commit fixes the checker syntax; recheck on its exact SHA.
@@ -49,8 +55,8 @@ Recovery is read-only by default. Never commit merely because a GPT has taken ov
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and the frozen backup; confirm main is a descendant of this checker-syntax fix and the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect the exact-SHA `busybox-procps-stat-regression` run triggered by this checker-syntax fix. On the previous head, AI handoff docs #48230924772 passed and BusyBox's only remaining failure was an unterminated Python string at line 93 of `check_busybox_procps_stat.py`; source tests and the PID-list checker passed. Confirm the entire BusyBox job now passes.
-3. Reconcile XY-C1 run #48229193924 for `936bdbc12401f96d15fc4a628cac2a1f07279fa4`; claim firmware L3 only if Build, TRX verification and artifact upload all pass on one exact SHA. Continue with a distinct source-backed lifecycle defect after that.
+1. Refresh live `main` and the frozen backup; confirm main is a descendant of this runsvdir SIGCHLD source slice and the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect the exact-head `busybox-runsvdir-sigchld` Actions workflow for this commit. Confirm the GNU89 sanitizer regression and production integration checker pass; repair any exact failing step before unrelated work.
+3. Reconcile XY-C1 run #48230727425 for `8f33cc55a5206c6b38f6f3374f8bc2640e9bdef1`; it was still building at the previous poll. Claim firmware L3 only if Build, TRX verification and artifact upload all pass on that same SHA. Continue with a distinct source-backed lifecycle defect after that.
 4. Do not repeat completed BusyBox pgrep/pidof, wpa_supplicant, Transmission or PPPD PID-file slices. Keep L4 NOT VERIFIED until real router hardware testing is recorded.
 
