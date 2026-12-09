@@ -995,6 +995,7 @@ int findMBIMConfig(int vendor, int product, int mode)
 	size_t device_index;
 	int j, interface_index;
 	int scan_error = 0;
+	int matched_device = 0;
 
 	device_count = libusb_get_device_list(ctx, &devs);
 	if (device_count < 0 || devs == NULL) {
@@ -1018,11 +1019,6 @@ int findMBIMConfig(int vendor, int product, int mode)
 		struct libusb_device_descriptor descriptor;
 
 		dev = devs[device_index];
-		if (mode == SEARCH_BUSDEV &&
-			((libusb_get_bus_number(dev) != busnum) ||
-			 (libusb_get_device_address(dev) != devnum)))
-			continue;
-
 		if (libusb_get_device_descriptor(dev, &descriptor) < 0) {
 			if (verbose)
 				fprintf(output, "   skip device: USB descriptor query failed\n");
@@ -1030,69 +1026,66 @@ int findMBIMConfig(int vendor, int product, int mode)
 			continue;
 		}
 
-		if (mode == SEARCH_BUSDEV &&
-			(descriptor.idVendor != vendor || descriptor.idProduct != product))
+		if (!usb_modeswitch_mbim_device_matches(
+				mode == SEARCH_BUSDEV,
+				(int)libusb_get_bus_number(dev),
+				(int)libusb_get_device_address(dev),
+				busnum, devnum,
+				descriptor.idVendor, descriptor.idProduct,
+				(unsigned int)vendor, (unsigned int)product))
 			continue;
 
-		SHOW_PROGRESS(output,"Found device, search for MBIM configuration...\n");
+		matched_device = 1;
+		SHOW_PROGRESS(output,"Found default device, search for MBIM configuration...\n");
 
 		/* The wrapper expects a second configuration for MBIM mode. */
-		if (descriptor.bNumConfigurations < 2) {
-			libusb_free_device_list(devs, 1);
-			return -1;
-		}
+		if (descriptor.bNumConfigurations < 2)
+			continue;
 
-		{
-			int config_error = 0;
+		/* Check each configuration and every interface before dereferencing. */
+		for (j = 0; j < descriptor.bNumConfigurations; j++) {
+			struct libusb_config_descriptor *config = NULL;
+			int config_status;
 
-			/* Check each configuration and every interface before dereferencing. */
-			for (j = 0; j < descriptor.bNumConfigurations; j++) {
-				struct libusb_config_descriptor *config = NULL;
-				int config_status;
+			config_status = libusb_get_config_descriptor(dev, j, &config);
+			if (!usb_modeswitch_interface_array_is_valid(
+					config_status,
+					config != NULL ? config->bNumInterfaces : 0,
+					config != NULL ? config->interface : NULL)) {
+				if (config != NULL)
+					libusb_free_config_descriptor(config);
+				scan_error = 1;
+				continue;
+			}
 
-				config_status = libusb_get_config_descriptor(dev, j, &config);
-				if (!usb_modeswitch_interface_array_is_valid(
-						config_status,
-						config != NULL ? config->bNumInterfaces : 0,
-						config != NULL ? config->interface : NULL)) {
-					if (config != NULL)
-						libusb_free_config_descriptor(config);
-					config_error = 1;
+			for (interface_index = 0;
+			     interface_index < config->bNumInterfaces;
+			     interface_index++) {
+				if (!usb_modeswitch_altsetting_array_is_valid(
+						config->interface[interface_index].num_altsetting,
+						config->interface[interface_index].altsetting)) {
+					scan_error = 1;
 					continue;
 				}
 
-				for (interface_index = 0;
-				     interface_index < config->bNumInterfaces;
-				     interface_index++) {
-					if (!usb_modeswitch_altsetting_array_is_valid(
-							config->interface[interface_index].num_altsetting,
-							config->interface[interface_index].altsetting)) {
-						config_error = 1;
-						continue;
-					}
+				if (config->interface[interface_index].altsetting[0].bInterfaceClass == 2 &&
+				    config->interface[interface_index].altsetting[0].bInterfaceSubClass == 0x0e) {
+					int result_config = config->bConfigurationValue;
 
-					if (config->interface[interface_index].altsetting[0].bInterfaceClass == 2 &&
-					    config->interface[interface_index].altsetting[0].bInterfaceSubClass == 0x0e) {
-						int result_config = config->bConfigurationValue;
-
-						/* Found MBIM interface in this configuration. */
-						libusb_free_config_descriptor(config);
-						libusb_free_device_list(devs, 1);
-						return result_config;
-					}
+					/* Found MBIM interface in this configuration. */
+					libusb_free_config_descriptor(config);
+					libusb_free_device_list(devs, 1);
+					return result_config;
 				}
-				libusb_free_config_descriptor(config);
 			}
-
-			libusb_free_device_list(devs, 1);
-			if (config_error || scan_error)
-				return USB_MODESWITCH_MBIM_SCAN_ERROR;
-			return -1;
+			libusb_free_config_descriptor(config);
 		}
 	}
 
 	libusb_free_device_list(devs, 1);
-	return scan_error ? USB_MODESWITCH_MBIM_SCAN_ERROR : 0;
+	if (scan_error)
+		return USB_MODESWITCH_MBIM_SCAN_ERROR;
+	return matched_device ? -1 : 0;
 }
 
 void resetUSB ()

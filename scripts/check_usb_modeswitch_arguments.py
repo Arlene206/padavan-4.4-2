@@ -250,6 +250,19 @@ if "ssize_t device_count;" not in mbim or \
    "device_count = libusb_get_device_list(ctx, &devs);" not in mbim or \
    "device_count < 0 || devs == NULL" not in mbim:
     fail("MBIM scan must validate the device-list result and pointer before enumeration")
+
+if "usb_modeswitch_mbim_device_matches(" not in mbim or \
+   "mode == SEARCH_BUSDEV" not in mbim or \
+   "matched_device = 1;" not in mbim:
+    fail("MBIM scan must filter requested VID/PID in both default and bus/device modes")
+if "return matched_device ? -1 : 0;" not in mbim:
+    fail("MBIM scan must distinguish an unobserved VID/PID from a matched device with no MBIM configuration")
+if "unsigned int expected_vendor" not in policy or \
+   "return device_vendor == expected_vendor &&" not in policy:
+    fail("MBIM device matching policy must always compare vendor and product IDs")
+if "test_mbim_device_match_policy" not in test:
+    fail("MBIM default and bus/device VID/PID filter regression is missing")
+
 if "for (device_index = 0; device_index < (size_t)device_count; device_index++)" not in mbim or \
    "for (interface_index = 0;" not in mbim:
     fail("MBIM device and interface loops must use independent bounded indices")
@@ -347,6 +360,7 @@ for marker in (
     "USB modeswitch message-buffer partial allocation cleanup policy: PASS",
     "USB modeswitch first-interface descriptor bounds policy: PASS",
     "USB modeswitch active configuration descriptor bounds policy: PASS",
+    "USB modeswitch MBIM VID/PID and bus-device match policy: PASS",
     "USB modeswitch MBIM scan error result policy: PASS",
     "USB modeswitch dispatcher Tcl argv serialization policy: PASS",
 ):

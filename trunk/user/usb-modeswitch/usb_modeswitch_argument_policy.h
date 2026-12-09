@@ -14,6 +14,28 @@ usb_modeswitch_mbim_scan_failed(int result)
 }
 
 /*
+ * The MBIM query may run without a bus/device selector. In both search
+ * modes it must identify the requested default VID/PID; only the bus/device
+ * restriction is optional.
+ */
+static int
+usb_modeswitch_mbim_device_matches(int restrict_bus_device,
+                                   int device_bus, int device_address,
+                                   int expected_bus, int expected_address,
+                                   unsigned int device_vendor,
+                                   unsigned int device_product,
+                                   unsigned int expected_vendor,
+                                   unsigned int expected_product)
+{
+    if (restrict_bus_device &&
+        (device_bus != expected_bus || device_address != expected_address))
+        return 0;
+
+    return device_vendor == expected_vendor &&
+           device_product == expected_product;
+}
+
+/*
  * Copy command-line protocol messages without allowing a full-capacity
  * argument to leave the fixed-size destination unterminated.
  *

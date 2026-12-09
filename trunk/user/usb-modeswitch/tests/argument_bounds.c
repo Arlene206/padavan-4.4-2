@@ -237,6 +237,30 @@ test_first_interface_altsetting_validation(void)
 
 
 static int
+test_mbim_device_match_policy(void)
+{
+    if (!usb_modeswitch_mbim_device_matches(
+            0, 1, 2, 8, 9, 0x1234, 0x5678, 0x1234, 0x5678))
+        return fail("default MBIM search rejected a matching VID/PID without bus restriction");
+    if (usb_modeswitch_mbim_device_matches(
+            0, 1, 2, 8, 9, 0x9999, 0x5678, 0x1234, 0x5678) ||
+        usb_modeswitch_mbim_device_matches(
+            0, 1, 2, 8, 9, 0x1234, 0x9999, 0x1234, 0x5678))
+        return fail("default MBIM search accepted a different VID/PID");
+    if (!usb_modeswitch_mbim_device_matches(
+            1, 8, 9, 8, 9, 0x1234, 0x5678, 0x1234, 0x5678))
+        return fail("bus/device MBIM search rejected the requested device");
+    if (usb_modeswitch_mbim_device_matches(
+            1, 7, 9, 8, 9, 0x1234, 0x5678, 0x1234, 0x5678) ||
+        usb_modeswitch_mbim_device_matches(
+            1, 8, 10, 8, 9, 0x1234, 0x5678, 0x1234, 0x5678))
+        return fail("bus/device MBIM search accepted a different bus or address");
+
+    return 0;
+}
+
+
+static int
 test_mbim_scan_error_result_policy(void)
 {
     if (!usb_modeswitch_mbim_scan_failed(USB_MODESWITCH_MBIM_SCAN_ERROR) ||
@@ -518,6 +542,9 @@ main(void)
 
     if (test_dispatcher_tcl_argument_serialization() != 0)
         return 1;
+    if (test_mbim_device_match_policy() != 0)
+        return 1;
+    puts("USB modeswitch MBIM VID/PID and bus-device match policy: PASS");
     if (test_mbim_scan_error_result_policy() != 0)
         return 1;
     puts("USB modeswitch MBIM scan error result policy: PASS");

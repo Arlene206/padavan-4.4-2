@@ -1,3 +1,10 @@
+## 2026-12-09 — Filter MBIM scans by the requested default USB IDs
+
+- Review of the no-bus/device `SEARCH_DEFAULT` path found `findMBIMConfig()` only compared VID/PID when `mode == SEARCH_BUSDEV`. Without `-g`, the MBIM probe could inspect the first enumerated USB device instead of the requested `DefaultVendor/DefaultProduct`, and could report another device's MBIM configuration.
+- Added an explicit matching policy: VID/PID is always required, while bus/address matching is additionally enforced only for `SEARCH_BUSDEV`. The bounded scan now continues past matching devices with fewer than two configurations or no MBIM match, and returns distinct no-device (`0`), matching-device/no-MBIM (`-1`), and incomplete scan (`-2`) results. Added GNU89/ASan/UBSan host cases for default ID matching and bus/device restrictions. Exact-head Actions pending.
+
+---
+
 ## 2026-12-09 — Align the MBIM source checker with the independent interface index
 
 - Exact-head USB run #48268536380 on `3f1912af97418aa0b6b4e6fddb86e0d8779017b2`: the GNU89 ASan/UBSan test binary passed all policies. The checker progressed through the updated device-open assertions, then raised `ValueError` because its MBIM class-access contract still searched for the old shared index `config->interface[i]`; the implementation correctly uses the new independent `interface_index`. Updated the static assertion to the new index. No production code changes.
