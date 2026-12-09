@@ -1486,13 +1486,15 @@ exec_matcher = body(
     "static int pid_is_exec(pid_t pid)"
 )
 first_exe_read = exec_matcher.index("exelink = xmalloc_readlink(buf)")
-positive_match = exec_matcher.index("if (match)", first_exe_read)
-verified_exe_read = exec_matcher.index("verified_exelink = xmalloc_readlink(buf)", positive_match)
+verified_exe_read = exec_matcher.index("verified_exelink = xmalloc_readlink(buf)", first_exe_read)
 stable_policy = exec_matcher.index("start_stop_daemon_exec_path_snapshot_result(", verified_exe_read)
-stable_return = exec_matcher.index("return stable_match;", stable_policy)
+stable_error = exec_matcher.index("if (stable_match < 0)", stable_policy)
+stable_positive = exec_matcher.index("if (stable_match == 1)", stable_error)
+cmdline_fallback = exec_matcher.index('strcpy(procname, "cmdline")', stable_positive)
 require('#include "start_stop_daemon_exec_policy.h"' in START_STOP_DAEMON and
-        first_exe_read < positive_match < verified_exe_read < stable_policy < stable_return,
-        "start-stop-daemon -x must double-read a positive /proc/PID/exe match")
+        first_exe_read < verified_exe_read < stable_policy < stable_error < stable_positive < cmdline_fallback and
+        "if (match)" not in exec_matcher[:stable_policy],
+        "start-stop-daemon -x must double-read matching and nonmatching /proc/PID/exe snapshots")
 require("if (error == ENOENT || error == ESRCH)" in exec_matcher and
         "errno = error;" in exec_matcher and
         "free(exelink);" in exec_matcher and
