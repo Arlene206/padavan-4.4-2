@@ -2715,7 +2715,7 @@ jobs:
           down = "".join(body(
               source, "wireless_radio_force_interface_down(void *context, const char *ifname)"
           ).split())
-          assert 'doSystem("iwpriv %s set hw_nat_register=%d"' in control
+          assert 'doSystem("iwpriv%ssethw_nat_register=%d"' in control
           assert "wireless_radio_registration_failure_rollback(" in control
           assert control.index("doSystem(") < control.index(
               "wireless_radio_registration_failure_rollback("
