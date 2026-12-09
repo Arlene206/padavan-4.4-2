@@ -20,6 +20,150 @@ struct reap_observer {
     int statuses[4];
 };
 
+
+struct signal_mask_script {
+    sigset_t previous_mask;
+    sigset_t observed_mask;
+    int observed_how;
+    int fail_block;
+    int fail_restore;
+    int failure_errno;
+    unsigned int calls;
+};
+
+static int
+scripted_sigprocmask(int how, const sigset_t *set, sigset_t *old_set,
+                     void *context)
+{
+    struct signal_mask_script *script =
+        (struct signal_mask_script *)context;
+
+    assert(script != NULL);
+    assert(set != NULL);
+    script->calls++;
+    script->observed_how = how;
+    script->observed_mask = *set;
+
+    if (how == SIG_BLOCK) {
+        if (script->fail_block) {
+            errno = script->failure_errno;
+            return -1;
+        }
+        assert(old_set != NULL);
+        *old_set = script->previous_mask;
+        return 0;
+    }
+
+    assert(how == SIG_SETMASK);
+    assert(old_set == NULL);
+    if (script->fail_restore) {
+        errno = script->failure_errno;
+        return -1;
+    }
+    return 0;
+}
+
+static void
+init_signal_mask_script(struct signal_mask_script *script)
+{
+    memset(script, 0, sizeof(*script));
+    assert(sigemptyset(&script->previous_mask) == 0);
+    assert(sigaddset(&script->previous_mask, SIGUSR1) == 0);
+}
+
+static void
+test_managed_mask_blocks_all_signal_handlers_and_restores_old_mask(void)
+{
+    struct signal_mask_script script;
+    sigset_t previous;
+
+    init_signal_mask_script(&script);
+    assert(inetd_signal_mask_block_with(&previous, scripted_sigprocmask,
+                                        &script) == 0);
+    assert(script.calls == 1U);
+    assert(script.observed_how == SIG_BLOCK);
+    assert(sigismember(&script.observed_mask, SIGCHLD) == 1);
+    assert(sigismember(&script.observed_mask, SIGHUP) == 1);
+    assert(sigismember(&script.observed_mask, SIGALRM) == 1);
+    assert(sigismember(&script.observed_mask, SIGTERM) == 1);
+    assert(sigismember(&script.observed_mask, SIGINT) == 1);
+    assert(sigismember(&previous, SIGUSR1) == 1);
+    assert(inetd_signal_mask_restore_with(&previous, scripted_sigprocmask,
+                                          &script) == 0);
+    assert(script.calls == 2U);
+    assert(script.observed_how == SIG_SETMASK);
+    assert(sigismember(&script.observed_mask, SIGUSR1) == 1);
+    assert(sigismember(&script.observed_mask, SIGTERM) == 0);
+}
+
+static void
+test_managed_mask_block_failure_is_propagated(void)
+{
+    struct signal_mask_script script;
+    sigset_t previous;
+
+    init_signal_mask_script(&script);
+    script.fail_block = 1;
+    script.failure_errno = EACCES;
+    errno = 0;
+    assert(inetd_signal_mask_block_with(&previous, scripted_sigprocmask,
+                                        &script) == -1);
+    assert(errno == EACCES);
+    assert(script.calls == 1U);
+}
+
+static void
+test_managed_mask_restore_failure_is_propagated(void)
+{
+    struct signal_mask_script script;
+
+    init_signal_mask_script(&script);
+    script.fail_restore = 1;
+    script.failure_errno = EPERM;
+    errno = 0;
+    assert(inetd_signal_mask_restore_with(&script.previous_mask,
+                                          scripted_sigprocmask,
+                                          &script) == -1);
+    assert(errno == EPERM);
+    assert(script.calls == 1U);
+}
+
+static void
+test_mask_syscall_failure_without_errno_uses_eio(void)
+{
+    struct signal_mask_script script;
+    sigset_t previous;
+
+    init_signal_mask_script(&script);
+    script.fail_block = 1;
+    script.failure_errno = 0;
+    errno = 0;
+    assert(inetd_signal_mask_block_with(&previous, scripted_sigprocmask,
+                                        &script) == -1);
+    assert(errno == EIO);
+}
+
+static void
+test_signal_mask_helpers_reject_invalid_arguments(void)
+{
+    struct signal_mask_script script;
+    sigset_t previous;
+
+    init_signal_mask_script(&script);
+    errno = 0;
+    assert(inetd_signal_mask_block_with(NULL, scripted_sigprocmask,
+                                        &script) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(inetd_signal_mask_block_with(&previous, NULL, &script) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(inetd_signal_mask_restore_with(NULL, scripted_sigprocmask,
+                                          &script) == -1);
+    assert(errno == EINVAL);
+}
+
+
 static struct wait_result *scripted_results;
 static size_t scripted_count;
 static size_t scripted_index;
@@ -203,6 +347,11 @@ test_select_timeout_bounds_deferred_signal_wakeup(void)
 int
 main(void)
 {
+    test_managed_mask_blocks_all_signal_handlers_and_restores_old_mask();
+    test_managed_mask_block_failure_is_propagated();
+    test_managed_mask_restore_failure_is_propagated();
+    test_mask_syscall_failure_without_errno_uses_eio();
+    test_signal_mask_helpers_reject_invalid_arguments();
     test_managed_signal_events_coalesce_and_clear();
     test_unknown_and_null_managed_signal_inputs_are_ignored();
     test_select_timeout_bounds_deferred_signal_wakeup();

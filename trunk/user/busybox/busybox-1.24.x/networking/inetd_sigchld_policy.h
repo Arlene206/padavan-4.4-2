@@ -27,6 +27,77 @@ typedef struct {
 typedef pid_t (*inetd_waitpid_fn)(pid_t child, int *status, int options);
 typedef void (*inetd_child_reaped_fn)(pid_t child, int status, void *opaque);
 
+typedef int (*inetd_sigprocmask_fn)(int how, const sigset_t *set,
+                                    sigset_t *old_set, void *context);
+
+static inline int
+inetd_system_sigprocmask(int how, const sigset_t *set,
+                         sigset_t *old_set, void *context)
+{
+    (void)context;
+    return sigprocmask(how, set, old_set);
+}
+
+static inline int
+inetd_signal_mask_block_with(sigset_t *oldmask,
+                             inetd_sigprocmask_fn mask_fn, void *context)
+{
+    sigset_t managed;
+
+    if (oldmask == NULL || mask_fn == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (sigemptyset(&managed) != 0 ||
+        sigaddset(&managed, SIGCHLD) != 0 ||
+        sigaddset(&managed, SIGHUP) != 0 ||
+        sigaddset(&managed, SIGALRM) != 0 ||
+        sigaddset(&managed, SIGTERM) != 0 ||
+        sigaddset(&managed, SIGINT) != 0) {
+        if (errno == 0)
+            errno = EIO;
+        return -1;
+    }
+    if (mask_fn(SIG_BLOCK, &managed, oldmask, context) != 0) {
+        if (errno == 0)
+            errno = EIO;
+        return -1;
+    }
+    return 0;
+}
+
+static inline int
+inetd_signal_mask_restore_with(const sigset_t *oldmask,
+                               inetd_sigprocmask_fn mask_fn, void *context)
+{
+    if (oldmask == NULL || mask_fn == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (mask_fn(SIG_SETMASK, oldmask, NULL, context) != 0) {
+        if (errno == 0)
+            errno = EIO;
+        return -1;
+    }
+    return 0;
+}
+
+static inline int
+inetd_signal_mask_block(sigset_t *oldmask)
+{
+    return inetd_signal_mask_block_with(oldmask, inetd_system_sigprocmask,
+                                        NULL);
+}
+
+static inline int
+inetd_signal_mask_restore(const sigset_t *oldmask)
+{
+    return inetd_signal_mask_restore_with(oldmask, inetd_system_sigprocmask,
+                                          NULL);
+}
+
+
+
 static inline void
 inetd_signal_record(inetd_pending_signals *pending, int signo)
 {

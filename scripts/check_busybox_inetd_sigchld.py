@@ -84,6 +84,8 @@ handler = extract_function_body(
 )
 event_loop = SOURCE.split("for (;;) {\n\t\tint ready_fd_cnt;", 1)[1]
 mask_helper = extract_function_body(SOURCE, "static void block_managed_signals(")
+restore_helper = extract_function_body(SOURCE, "static void restore_sigmask(")
+block_policy = extract_function_body(HEADER, "inetd_signal_mask_block_with(")
 
 assert '#include "inetd_sigchld_policy.h"' in SOURCE
 assert "inetd_pending_signals pending_signals;" in SOURCE
@@ -109,8 +111,12 @@ assert "inetd_reap_children(waitpid, reap_child_status, NULL)" in SOURCE
 assert "inetd_signal_record(&G.pending_signals, SIGCHLD);" in extract_function_body(
     SOURCE, "static void reap_children(void)"
 )
+assert "inetd_signal_mask_block(oldmask)" in mask_helper
+assert "bb_perror_msg_and_die" in mask_helper
+assert "inetd_signal_mask_restore(m)" in restore_helper
+assert "bb_perror_msg_and_die" in restore_helper
 for signo in ("SIGCHLD", "SIGHUP", "SIGALRM", "SIGTERM", "SIGINT"):
-    assert f"sigaddset(&managed, {signo});" in mask_helper
+    assert f"sigaddset(&managed, {signo})" in block_policy
     assert f"sigaddset(&sa.sa_mask, {signo});" in SOURCE
     assert f"sigaction_set({signo}, &sa);" in SOURCE
 assert SOURCE.count("sa.sa_handler = record_managed_signal;") == 1
@@ -126,6 +132,11 @@ assert "if (interruptions >= INETD_MAX_WAITPID_EINTR_RETRIES)" in HEADER
 assert "if (child == 0 || (child < 0 && errno == ECHILD))" in HEADER
 assert "lib-$(CONFIG_INETD)" in KBUILD
 for marker in (
+    "test_managed_mask_blocks_all_signal_handlers_and_restores_old_mask",
+    "test_managed_mask_block_failure_is_propagated",
+    "test_managed_mask_restore_failure_is_propagated",
+    "test_mask_syscall_failure_without_errno_uses_eio",
+    "test_signal_mask_helpers_reject_invalid_arguments",
     "test_managed_signal_events_coalesce_and_clear",
     "test_unknown_and_null_managed_signal_inputs_are_ignored",
     "test_select_timeout_bounds_deferred_signal_wakeup",

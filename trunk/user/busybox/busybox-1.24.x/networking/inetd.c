@@ -410,20 +410,14 @@ static void rearm_alarm(void)
 
 static void block_managed_signals(sigset_t *oldmask)
 {
-	sigset_t managed;
-
-	sigemptyset(&managed);
-	sigaddset(&managed, SIGCHLD);
-	sigaddset(&managed, SIGHUP);
-	sigaddset(&managed, SIGALRM);
-	sigaddset(&managed, SIGTERM);
-	sigaddset(&managed, SIGINT);
-	sigprocmask(SIG_BLOCK, &managed, oldmask);
+	if (inetd_signal_mask_block(oldmask) != 0)
+		bb_perror_msg_and_die("block inetd managed signals");
 }
 
 static void restore_sigmask(sigset_t *m)
 {
-	sigprocmask(SIG_SETMASK, m, NULL);
+	if (inetd_signal_mask_restore(m) != 0)
+		bb_perror_msg_and_die("restore inetd signal mask");
 }
 
 #if ENABLE_FEATURE_INETD_RPC
