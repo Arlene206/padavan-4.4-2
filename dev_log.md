@@ -1,3 +1,11 @@
+## 2026-12-09 — Correct RADIUS server-switch test label and single-server init call
+
+- Exact 802.1x run #48422551360 on `98f52bb7abdd229016873c6e6b8789bdc9315e53` passed every GNU89/`-Werror`/ASan/UBSan compile and runtime fixture, including the new per-BSS queue policy; final source checker failed only because one assertion still expected the previous test output string.
+- The same diff review found the non-MULTIPLE_RADIUS `Radius_client_init_auth()` call had not been updated for the new `apidx` parameter. Added zero for this single-queue build and explicit source-checker assertions for both MULTIPLE_RADIUS and non-MULTIPLE_RADIUS init paths.
+- No production behavior changed in the checker; the call-site correction is required for the non-MULTIPLE_RADIUS build. Exact-SHA Actions must verify both build configuration and source checker.
+
+---
+
 ## 2026-12-09 — Scope RADIUS server failover queue changes per BSS
 
 - Confirmed a MULTIPLE_RADIUS collateral-loss defect: `Radius_change_server()` globally flushed all pending requests when one BSS switched to a server with a different shared secret. When the secret stayed unchanged, it reset retry counters/deadlines for requests from every BSS.

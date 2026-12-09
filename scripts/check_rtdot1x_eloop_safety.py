@@ -498,7 +498,12 @@ assert PRIMARY_TIMER.count("next, connect_result)") == 2
 assert "rtapd->radius->mbss_auth_serv_sock[i], i, 1)" in PRIMARY_TIMER
 assert "rtapd->radius->auth_serv_sock, 0, 1)" in PRIMARY_TIMER
 assert "primary RADIUS server unavailable; keeping current server" in PRIMARY_TIMER
-assert "802.1x RADIUS failover commit policy: PASS" in RADIUS_SWITCH_TEST
+INIT_AUTH_MULTI = body(RADIUS_CLIENT, "static int Radius_client_init_auth(rtapd *rtapd, int apidx)")
+INIT_AUTH_SINGLE = body(RADIUS_CLIENT, "static int Radius_client_init_auth(rtapd *rtapd)")
+assert "rtapd->radius->mbss_auth_serv_sock[apidx], apidx, 1)" in INIT_AUTH_MULTI
+assert "rtapd->radius->auth_serv_sock, 0, 1)" in INIT_AUTH_SINGLE
+
+assert "802.1x RADIUS failover commit and per-BSS queue policy: PASS" in RADIUS_SWITCH_TEST
 
 LIST_ADD = body(RADIUS_CLIENT, "static int Radius_client_list_add(")
 SEND_REQUEST = body(RADIUS_CLIENT, "int Radius_client_send(")

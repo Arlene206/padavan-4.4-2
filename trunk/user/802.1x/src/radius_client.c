@@ -832,7 +832,7 @@ static int Radius_client_init_auth(rtapd *rtapd)
 		return -1;
 	}
 
-	if (Radius_change_server(rtapd, rtapd->conf->auth_server, NULL, rtapd->radius->auth_serv_sock, 1)) {
+	if (Radius_change_server(rtapd, rtapd->conf->auth_server, NULL, rtapd->radius->auth_serv_sock, 0, 1)) {
 		Radius_client_close_auth_sock(&rtapd->radius->auth_serv_sock);
 		return -1;
 	}

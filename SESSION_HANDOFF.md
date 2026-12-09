@@ -12,13 +12,12 @@ Updated: 2026-12-09 (America/New_York)
 
 ## Active task
 
-- Main base for this source slice: `0edcf67e55669c87ddad7aaba0bfa0b75f203b40`. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Guest-AP checked schedule hardening and DHCPv6 signal snapshot repair remain validated as recorded below. DHCPv6 source SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58` has exact XY-C1 L3 PASS (#48418371925: Build + TRX verify + artifact upload).
-- RADIUS retry timer race fix `e75fb791842b6e62a1c0e69b2a23733f95f49de7`: all GNU89/Werror/ASan/UBSan C fixtures passed; source checker split-signature lookup was corrected on `0edcf67e55669c87ddad7aaba0bfa0b75f203b40`. That checker-only commit did not trigger the path-filtered 802.1x workflow; this source-path change will.
-- Confirmed MULTIPLE_RADIUS collateral loss: `radius_msg_list` has `ApIdx`, but the old `Radius_change_server()` globally flushed requests when one BSS changed secret and reset all BSS retry deadlines when the secret stayed equal. Config reload pointer lifetime was safe: both reload handlers call `Radius_client_clear()` (queue flush) before `Config_free()`.
-- This commit introduces `radius_client_server_queue_action()` with KEEP/RESET/DROP tests. `Radius_client_reconcile_server_queue()` now changes only matching `ApIdx` entries in MULTIPLE_RADIUS, maintains list count and station identifiers when dropping, preserves unrelated deadlines, then rebuilds the shared retry timer from the remaining queue. Non-MULTIPLE_RADIUS builds retain whole-queue behavior. If timer rebuild fails, fail-safe global flush prevents stranded requests.
-- Exact parent Firewall Startup #48421735262 on `0edcf67e55669c87ddad7aaba0bfa0b75f203b40`: PASS. Exact prior RADIUS #48421371156 on `689380f...`: all C fixtures passed; checker failed on the split signature marker now corrected.
-- Next: retrieve the exact current SHA's full 802.1x event-loop/RADIUS workflow. Continue narrow RADIUS review only after it passes.
+- Current main before this follow-up: `98f52bb7abdd229016873c6e6b8789bdc9315e53`. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- The MULTIPLE_RADIUS per-BSS queue policy and production implementation were added in `98f52bb7abdd229016873c6e6b8789bdc9315e53`. Exact 802.1x run #48422551360 compiled and ran all policy fixtures successfully (including the new KEEP/RESET/DROP tests), then failed only at a stale checker output-string assertion. Review of the production diff also found the non-MULTIPLE_RADIUS `Radius_client_init_auth()` call had not been given the new zero BSS index; this follow-up fixes that omitted call and adds checker coverage for both init variants.
+- MULTIPLE_RADIUS production behavior: entries for other BSSs retain their pending requests and retry deadlines; only target BSS entries are reset or dropped. Non-MULTIPLE builds preserve the previous global queue semantics.
+- Configuration reload clears the RADIUS queue before freeing config so queued shared-secret pointers do not outlive the configuration.
+- Guest schedule, DHCPv6 signal-mask and firewall checker status remain recorded below. DHCPv6 source SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58` has L3 XY-C1 PASS (#48418371925: Build + TRX + artifact).
+- Next: fetch exact Actions for this follow-up SHA, require the 802.1x source checker and C tests to pass, and poll XY-C1 validation for the current production source.
 
 ## Prior source milestones
 
@@ -99,18 +98,18 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- DHCPv6 production SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58`: DHCPv6 IA #48418371782, WAN callback #48418371968, DHCPv6 config durability #48418371812, DHCPv6 Reply retry #48418371899, udhcpc status #48418371786, USB hotplug #48418371878, NVRAM #48418371888, Process #48418371879 and HTTPD #48418371898 PASS. XY-C1 #48418371925 completed Build, TRX verification and artifact upload (L3); hardware L4 NOT VERIFIED.
-- Firewall checker corrections exact main SHA `0edcf67e55669c87ddad7aaba0bfa0b75f203b40`: Firewall Startup #48421735262 PASS.
-- RADIUS retry source `e75fb791842b6e62a1c0e69b2a23733f95f49de7`: all C compile/runtime tests passed, while its checker marker was fixed in `0edcf67...`; no 802.1x workflow ran on that script-only checkpoint.
-- Per-BSS queue scoping in this commit is not yet verified; inspect the exact SHA's full 802.1x GNU89/Werror/ASan/UBSan workflow before declaring PASS.
-- No physical router L4 result is claimed.
+- Exact 802.1x workflow #48422551360 on `98f52bb7abdd229016873c6e6b8789bdc9315e53`: all GNU89/Werror/ASan/UBSan compile and runtime tests passed, including the expanded per-BSS server-switch fixture; final Python checker failed on a stale expected test-output string. The non-MULTIPLE_RADIUS init call was also missing the new zero BSS index, discovered by source-diff review and fixed here.
+- This follow-up changes that call and checker expectation, but has no validation until its exact-SHA run completes.
+- Firewall Startup #48421735262 on parent `0edcf67e55669c87ddad7aaba0bfa0b75f203b40`: PASS.
+- DHCPv6 production SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58`: XY-C1 #48418371925 completed Build, TRX verification and artifact upload (L3). Router L4 is NOT VERIFIED.
+- RADIUS queue scoping source SHA `98f52bb...` XY-C1 workflow #48422551539 was started; fetch final result after this follow-up.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and check the exact current-SHA 802.1x event-loop/RADIUS run. Review every GNU89/Werror/ASan/UBSan compile/runtime step and the source checker.
-2. Fix the first real failure if present; do not mark PASS based on partial jobs.
-3. Verify no unrelated workflow failure and keep the backup unchanged.
-4. Continue narrow RADIUS review only after the per-BSS queue change is validated.
+1. Fetch live `main`; keep backup unchanged.
+2. Retrieve exact-SHA 802.1x run for this checker/callsite follow-up; inspect all C and Python steps. Fix any remaining real failure.
+3. Poll XY-C1 run for source SHA `98f52bb7abdd229016873c6e6b8789bdc9315e53`; require Build, TRX verification and artifact upload for L3.
+4. Continue no broader RADIUS changes until these exact checks pass.
 
 ## Mandatory handoff checkpoint
 
