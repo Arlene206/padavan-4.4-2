@@ -355,7 +355,7 @@ ADG_TEST_UNRELATED_SCAN_TRIGGER="$TMP_DIR/unrelated-pid-reuse"
 export ADG_TEST_REPLACE_EARLY_PID_ON_LATER_UID ADG_TEST_UNRELATED_SCAN_TRIGGER
 write_stat 123 91
 ln -sfn "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/123/exe"
-printf '%s\\000-c\\000%s\\000-w\\000%s\\000-v\\000' \\
+printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
   "${ADG_EXECUTABLE##*/}" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
 write_stat_named 124 'renamed worker)' S 6 94
 if adg_process_state; then
@@ -373,7 +373,7 @@ echo "AdGuardHome full-scan skips definite unrelated PID reuse and retains other
 ADG_TEST_REPLACE_EARLY_PID_ON_LATER_UID=0
 ln -sfn "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/123/exe"
 write_stat 123 91
-printf '%s\\000-c\\000%s\\000-w\\000%s\\000-v\\000' \\
+printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
   "${ADG_EXECUTABLE##*/}" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
 
 # Lifecycle locking also invokes flock directly and reports a genuinely
