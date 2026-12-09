@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import re
 from pathlib import Path
 
 BASE = Path("trunk/user/miniupnpd/miniupnpd-2.x")
@@ -38,7 +39,7 @@ assert "USHRT_MAX" in lease_loader
 assert "UINT_MAX" in lease_loader
 assert "strcasecmp(proto, \"TCP\")" in lease_loader
 assert "strcasecmp(proto, \"UDP\")" in lease_loader
-assert "atoi(" not in lease_loader
+assert re.search(r"(?<![A-Za-z0-9_])atoi\s*\(", lease_loader) is None
 assert "strtoul(" not in lease_loader
 assert "MINIUPNPD_TEXT_LINE_INVALID" in lease_loader
 assert "MINIUPNPD_TEXT_LINE_ERROR" in lease_loader

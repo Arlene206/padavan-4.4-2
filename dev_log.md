@@ -1,3 +1,10 @@
+## 2026-12-09 — Scope the lease numeric-conversion source assertion
+
+- The exact-SHA text workflow compiled and ran the GNU89 ASan/UBSan regression successfully, but its source checker then rejected the substring `atoi(` because the unrelated, intentionally retained `proto_atoi()` helper matched it. Scoped the assertion to an actual unqualified `atoi()` call using a word-boundary-aware regex; protocol conversion remains explicitly checked against TCP/UDP/UDPLITE.
+- Parent main: `5c721b6e14ab1f3bc5501448880d629aac72627d`. Exact-SHA source-check workflow pending.
+
+---
+
 ## 2026-12-09 — Exercise lease text trimming from a real nonzero field offset
 
 - Extended the bounded-text regression with a delimiter-prefixed lease record, ensuring the helper trims only the description slice and returns the exact in-buffer field pointer. The existing last-byte, whitespace-only, high-bit and missing-terminator cases remain.
