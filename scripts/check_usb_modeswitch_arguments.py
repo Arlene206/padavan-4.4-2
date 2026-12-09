@@ -6,6 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch.c"
+HEADER = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch.h"
 POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h"
 MESSAGE_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_message_alloc_policy.h"
 DRIVER_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_driver_policy.h"
@@ -24,6 +25,7 @@ def fail(message: str) -> None:
 
 
 source = SOURCE.read_text()
+header = HEADER.read_text()
 policy = POLICY.read_text()
 message_policy = MESSAGE_POLICY.read_text()
 driver_policy = DRIVER_POLICY.read_text()
@@ -220,6 +222,8 @@ if "usb_modeswitch_copy_config_string" not in policy or \
 if "usb_modeswitch_copy_config_string(" not in header or \
    "sizeof(Str)" not in header or "strcpy(Str, TempPP)" in header:
     fail("ParseParamString must use a destination-capacity-aware copy")
+if "Abort" + chr(92) * 2 + "n" in header:
+    fail("ParseParamString diagnostic must use a real newline escape")
 
 allocation_call = source.index("ConfigBuffer[numLines] = usb_modeswitch_duplicate_string(Str, malloc);")
 allocation_null = source.index("if (ConfigBuffer[numLines] == NULL)", allocation_call)
@@ -734,6 +738,7 @@ required_paths = {
     ".github/workflows/usb-modeswitch-argument-bounds.yml",
     "trunk/user/usb-modeswitch/Makefile",
     "trunk/user/usb-modeswitch/usb_modeswitch.c",
+    "trunk/user/usb-modeswitch/usb_modeswitch.h",
     "trunk/user/usb-modeswitch/dispatcher.c",
     "trunk/user/usb-modeswitch/usb_modeswitch_dispatcher_argument_policy.h",
     "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h",
