@@ -1,3 +1,11 @@
+## 2026-12-09 — Fix DNS Forwarder race-test entrypoint quoting
+
+- While reviewing the queued exact-head run, caught a shell-test harness issue before relying on its result: the generated AWK test entrypoint escaped shell parameter markers, which would prevent the injected test argument and captured status from expanding in the generated shell script.
+- Corrected the AWK string literals so the generated test shell evaluates the argument, status and snapshot variables. Production process-snapshot code is unchanged.
+- Parent main: dddaa7eadc7c45e8dbc216cc177bb8201b705e61.
+
+---
+
 ## 2026-12-09 — Correct DNS Forwarder checker snapshot assertion
 
 - Exact-head DNS Forwarder workflow #48237593677 failed at its first Python source-contract assertion, before any host test was run. The checker encoded a backslash before the literal shell `$`, so it expected a character absent from the production script; this was a checker-only mistake, not a product-source failure.
