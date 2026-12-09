@@ -369,12 +369,15 @@ ordered(client_snapshot, [
     "*config = pending;",
 ], "OpenVPN client snapshot and credentials")
 secret = body(openvpn, "static int\nopenvpn_create_client_secret(")
-assert "openvpn_client_secret_publish(secret_file, username, password, cleanup)" in secret
+secret_compact = "".join(secret.split())
+assert "openvpn_client_secret_publish_ex(secret_file,username,password,cleanup,published)" in secret_compact
 assert 'nvram_safe_get("vpnc_user")' not in secret
 assert 'nvram_safe_get("vpnc_pass")' not in secret
 client_conf = body(openvpn, "static int\nopenvpn_create_client_conf(")
 assert 'openvpn_create_client_secret("secret", config->username,' in client_conf
-assert 'config->password, &secret_cleanup)' in client_conf
+client_conf_compact = "".join(client_conf.split())
+assert ('openvpn_create_client_secret("secret",config->username,'
+        'config->password,&secret_cleanup,secret_published_out)!=0') in client_conf_compact
 assert "openvpn_client_secret_cleanup_staged(&secret_cleanup)" in client_conf
 openvpn_start = body(openvpn, "int\nstart_openvpn_client(void)")
 ordered(openvpn_start, [

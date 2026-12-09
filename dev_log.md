@@ -1,3 +1,10 @@
+## 2026-12-09 — Align VPN NVRAM checker with credential publication outcome
+
+- Exact VPN server lifecycle run `48343933113` on `bb55bfa65a1242c635aedacde51ac566094848f6` passed the route-lease, runtime-NVRAM and related GNU89/ASan/UBSan regressions, then failed only in `check_vpn_client_nvram_state.py`: its OpenVPN secret assertions still required the pre-outcome publisher and old four-argument helper call. Updated both source contracts to require the `published` outcome pointer to reach `openvpn_client_secret_publish_ex()`.
+- Re-run the VPN server lifecycle workflow on the checker-fix SHA; no production C was changed in this checker-only slice.
+
+---
+
 ## 2026-12-09 — Fix OpenVPN publication checker Python quoting
 
 - Exact OpenVPN credential run `48343828845` on `147dcd52ca9f26f0f84ce076027f7af75c5b1bf2` passed the GNU89/ASan/UBSan regression executables but the source checker stopped at import time: the new C-call assertion had invalid Python escaping. Replaced it with single-quoted Python fragments; this is checker-only and leaves production C unchanged.
