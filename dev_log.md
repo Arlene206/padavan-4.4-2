@@ -1,3 +1,10 @@
+## 2026-12-08 — Fail closed when fuser cannot identify proc-net socket device
+
+- Parent main: `9455d1921a866c07bd6ee2dda58e3eb52cf9a88d`. `fuser` ignored `socket(AF_INET, SOCK_DGRAM)`, `fstat()` and `close()` failures while mapping proc-net socket inodes to descriptor device numbers. A missing/invalid device could silently omit real listeners from the result.
+- Require successful socket creation, descriptor stat and close before parsing the table; clear errno before each call, preserve the first failure (EIO when unset), close the already-open proc-net stream and return `FUSER_SCAN_ERROR`. Added GNU89/ASan/UBSan policy cases for fd 0 and every failure stage, plus production source-order/cleanup checks. Exact-head Actions pending; no firmware L3 or hardware L4 claim.
+
+---
+
 ## 2026-12-08 — Reset errno before BusyBox PID enumeration
 
 - Parent main: d71587f9d6c6a76191cde8d719086a73dc1fd9c2. find_pid_by_name() now stages PID/start_time and revalidates candidates after the full procps_scan, but its EOF/error check also depends on errno.

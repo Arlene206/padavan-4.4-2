@@ -51,6 +51,21 @@ fuser_scan_preserve_error(int first_error, int next_error)
 	return next_error != 0 ? next_error : EIO;
 }
 
+/* A proc-net socket's device is required to match its inode to /proc/PID/fd. */
+static inline int
+fuser_scan_socket_setup_error(int socket_fd, int socket_error,
+			      int stat_status, int stat_error,
+			      int close_status, int close_error)
+{
+	if (socket_fd < 0)
+		return socket_error != 0 ? socket_error : EIO;
+	if (stat_status != 0)
+		return stat_error != 0 ? stat_error : EIO;
+	if (close_status != 0)
+		return close_error != 0 ? close_error : EIO;
+	return 0;
+}
+
 static inline enum fuser_scan_result
 fuser_scan_result_merge(enum fuser_scan_result current,
 			enum fuser_scan_result next)

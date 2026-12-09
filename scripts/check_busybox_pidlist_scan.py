@@ -876,6 +876,35 @@ require("fuser_scan_preserve_error" in FUSER_POLICY and
         "assert(fuser_scan_preserve_error(EIO, EACCES) == EIO)" in FUSER_TEST,
         "fuser scan cleanup policy must have regression coverage for first-error precedence")
 
+socket_call = net_scan.index("fd = socket(AF_INET, SOCK_DGRAM, 0);")
+socket_check = net_scan.index("if (fd < 0)", socket_call)
+stat_call = net_scan.index("stat_status = fstat(fd, &statbuf);", socket_check)
+stat_capture = net_scan.index("stat_error = errno;", stat_call)
+close_call = net_scan.index("close_status = close(fd);", stat_capture)
+close_capture = net_scan.index("close_error = errno;", close_call)
+socket_policy = net_scan.index("fuser_scan_socket_setup_error(", close_capture)
+socket_failure = net_scan.index("if (saved_error != 0)", socket_policy)
+stream_close = net_scan.index("if (fclose(f) != 0)", socket_failure)
+socket_error_return = net_scan.index("return FUSER_SCAN_ERROR;", stream_close)
+require(socket_call < socket_check < stat_call < stat_capture < close_call <
+        close_capture < socket_policy < socket_failure < stream_close <
+        socket_error_return and
+        "socket_error = errno;" in net_scan and
+        "errno = saved_error;" in net_scan[socket_failure:socket_error_return] and
+        "errno = 0;" in net_scan[socket_call:socket_check] and
+        "errno = 0;" in net_scan[stat_capture:close_call] and
+        "errno = 0;" in net_scan[close_capture:socket_policy] and
+        "fuser_scan_socket_setup_error" in FUSER_POLICY and
+        "test_proc_net_socket_identity_failures_are_errors" in FUSER_TEST,
+        "fuser must fail closed and close the proc-net stream when socket/fstat/close cannot establish the inode device")
+require("socket_fd < 0" in FUSER_POLICY and
+        "stat_status != 0" in FUSER_POLICY and
+        "close_status != 0" in FUSER_POLICY and
+        "return socket_error != 0 ? socket_error : EIO;" in FUSER_POLICY and
+        "return stat_error != 0 ? stat_error : EIO;" in FUSER_POLICY and
+        "return close_error != 0 ? close_error : EIO;" in FUSER_POLICY,
+        "fuser socket identity policy must preserve the first operation error and normalize missing errno to EIO")
+
 fuser_scan_pid = body(FUSER, "static enum fuser_scan_result scan_pid_target_references(")
 require('G.recursion_depth = PROC_DIR;' in fuser_scan_pid and
         'result = scan_recursive(path);' in fuser_scan_pid and

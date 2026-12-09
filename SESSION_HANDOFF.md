@@ -1,25 +1,15 @@
 # 2026-12-08 接力状态（当前更新）
 
-- 更新前 main：`77d180c694003bb48dc53d589099a34ccc087ebf`；本次文档提交为该 SHA 的直接子提交。当前 main 顶端提交：fix(transmission): roll back failed detached startup；文件：无文件列表。
-- 本轮已实施：
-  - `8e328f9809d61ccc916579f824e59457248c9061`：BusyBox `mdev` 与 `bootchartd` 的 PID 快照改为可恢复分配；内存失败时释放 procfs 迭代器并在发信号前失败关闭。
-  - `0f3ba5a3baeb433481f0071942f9a34e9290d6fd`：BusyBox `pgrep/pkill` 的候选 PID 快照增长改为可恢复分配；`-n` 命令快照使用可检查的 `strdup`，失败时释放扫描器并禁止部分结果/信号操作。
-  - 同期修正了 BusyBox procps 静态检查中因每 PID 元数据清理前移导致的旧断言。具体提交见主线历史（含 `65c64b0012c5003391cfac69e59a6fb1283c99c5` 与并行接力产生的后续修正）。
-- 精确 SHA Actions：
-  - `8e328f...`：BusyBox procps stat parser stability regression: completed/success (48195477350); Process lifecycle inventory - 8e328f9809d61ccc916579f824e59457248c9061: completed/success (48195477380); XY-C1 Firmware Validation: in_progress/PENDING (48195477417); HTTPD Authentication and Security Regression: completed/success (48195477355); USB storage hotplug stability regression: completed/success (48195477328); NVRAM transaction boundary audit: completed/success (48195477507)
-  - `0f3ba5...`：Shadowsocks proxy process lifecycle regression: completed/success (48196108907); NVRAM transaction boundary audit: completed/success (48196108891); Process lifecycle inventory - 0f3ba5a3baeb433481f0071942f9a34e9290d6fd: completed/success (48196108901); HTTPD Authentication and Security Regression: completed/cancelled (48196108935); USB storage hotplug stability regression: completed/cancelled (48196108890); BusyBox procps stat parser stability regression: completed/success (48196108896)
-- 更新前 main 最近运行：
-XY-C1 Firmware Validation: in_progress/PENDING 77d180c6 (48196331235)
-Process inventory and lifecycle fail-closed regression: in_progress/PENDING 77d180c6 (48196331244)
-USB storage hotplug stability regression: in_progress/PENDING 77d180c6 (48196331164)
-Transmission executable identity lifecycle regression: completed/success 77d180c6 (48196331328)
-Process lifecycle inventory - 77d180c694003bb48dc53d589099a34ccc087ebf: completed/success 77d180c6 (48196331098)
-HTTPD Authentication and Security Regression: completed/success 77d180c6 (48196331028)
-Aria2 path confinement build regression: in_progress/PENDING b4fd7f9a (48196219760)
-Process lifecycle inventory - b4fd7f9a04aa25cdeb39c8a47bc92e08f3b7631f: completed/success b4fd7f9a (48196219634)
-- 本次读取确认 `pgrep.c` 与 `check_busybox_pidlist_scan.py` 已包含该 PID 分配失败处理。下一项：先核验本次文档提交 SHA 的 Actions；之后继续检查 BusyBox `fuser.c` / `pstree.c` 等剩余 `procps_scan` 调用者是否存在致命分配或把扫描错误当作空快照的路径。修复只在找到明确问题后进行，保持小步源码+回归测试。
-- 备份分支启动时状态：`backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`；本轮未改写该分支。
-
+- 本次工程切片基于 main：`9455d1921a866c07bd6ee2dda58e3eb52cf9a88d`（其前序 `d314389fead63ba9cdd70295cb540c224509c092` 之后的独立 Redsocks/vlmcsd 提交已保留）。仅在 main 开发；冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改。
+- 本轮完成 BusyBox procps/fuser 定向检查与一项源码修复：
+  - `procps/fuser.c:scan_proc_net_or_maps()` 原先忽略建立 proc-net socket inode 身份所需的 `socket()`、`fstat()`、`close()` 返回值。设备号未知时仍扫描端口表，可能让 socket inode 与 `/proc/PID/fd` 的比较漏掉真实占用者。
+  - 现在三项操作任一失败都会转为 `FUSER_SCAN_ERROR`；在每次系统调用前清 errno，保留首个错误并把无 errno 错误归一为 EIO；同时关闭已打开的 proc-net FILE，不会把不完整的 socket 身份当作有效扫描。
+  - 增加 policy 单元回归，覆盖 fd 0、socket/fstat/close 失败、首错误优先级及 errno 缺失；`check_busybox_pidlist_scan.py` 检查生产调用顺序、清理和 fail-closed 契约。现有 BusyBox procps workflow 已覆盖所有相关路径。
+- 同轮检查 `procps/pstree.c`：`mread_proc()` 在 `procps_scan()` EOF 时检查 errno；扫描失败返回 -1，`pstree_main()` 在输出树前检查失败并退出，不会将部分树显示为成功。分配使用 BusyBox x* 失败即终止进程，也不会伪装成空快照。本次无需改动 pstree。
+- 本轮源码、policy 回归、静态契约、`dev_log.md` 和本接力记录将作为一个原子提交写入 main。新提交的精确 SHA Actions 尚待检查。
+- 最近 parent `9455d192` 的 push Actions：XY-C1 Firmware Validation #48198450793 为 in_progress/PENDING；Redsocks lifecycle #48198450772、Process lifecycle inventory #48198450782、HTTPD Authentication/Security #48198450803 均 completed/SUCCESS。此前 parent `d314389` 的 Process lifecycle inventory、iperf3 lifecycle、Process inventory/fail-closed Actions 均 completed/SUCCESS。
+- 下一项：检查剩余 `procps_scan()` 调用者（优先 `top.c` / `lsof.c`）是否仍把硬错误降级为正常 EOF，或在不完整快照上产生副作用；只对明确缺陷实施修复。
+- 验证边界：不声明固件 L3 或物理路由器 L4 已验证。
 ---
 
 # Padavan 4.4 — SESSION HANDOFF

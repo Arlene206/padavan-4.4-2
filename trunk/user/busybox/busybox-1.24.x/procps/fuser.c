@@ -252,13 +252,32 @@ scan_proc_net_or_maps(const char *path, unsigned port)
 	}
 
 	if (G.recursion_depth == PROC_NET) {
-		int fd;
+		int fd, stat_status = 0, close_status = 0;
+		int socket_error = 0, stat_error = 0, close_error = 0;
 
-		statbuf.st_dev = 0;
+		errno = 0;
 		fd = socket(AF_INET, SOCK_DGRAM, 0);
-		if (fd >= 0) {
-			fstat(fd, &statbuf);
-			close(fd);
+		if (fd < 0) {
+			socket_error = errno;
+		} else {
+			errno = 0;
+			stat_status = fstat(fd, &statbuf);
+			if (stat_status != 0)
+				stat_error = errno;
+			errno = 0;
+			close_status = close(fd);
+			if (close_status != 0)
+				close_error = errno;
+		}
+		saved_error = fuser_scan_socket_setup_error(
+			fd, socket_error, stat_status, stat_error,
+			close_status, close_error);
+		if (saved_error != 0) {
+			errno = 0;
+			if (fclose(f) != 0)
+				saved_error = fuser_scan_preserve_error(saved_error, errno);
+			errno = saved_error;
+			return FUSER_SCAN_ERROR;
 		}
 		fmt = "%*d: %64[0-9A-Fa-f]:%x %*x:%*x %*x "
 			"%*x:%*x %*x:%*x %*x %*d %*d %llu";

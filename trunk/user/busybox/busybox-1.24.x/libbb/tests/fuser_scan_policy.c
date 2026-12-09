@@ -33,6 +33,19 @@ test_signals_require_complete_positive_inventory(void)
 }
 
 static void
+test_proc_net_socket_identity_failures_are_errors(void)
+{
+	assert(fuser_scan_socket_setup_error(0, 0, 0, 0, 0, 0) == 0);
+	assert(fuser_scan_socket_setup_error(7, 0, 0, 0, 0, 0) == 0);
+	assert(fuser_scan_socket_setup_error(-1, EMFILE, 0, 0, 0, 0) == EMFILE);
+	assert(fuser_scan_socket_setup_error(-1, 0, 0, 0, 0, 0) == EIO);
+	assert(fuser_scan_socket_setup_error(7, 0, -1, EACCES, -1, EIO) == EACCES);
+	assert(fuser_scan_socket_setup_error(7, 0, -1, 0, 0, 0) == EIO);
+	assert(fuser_scan_socket_setup_error(7, 0, 0, 0, -1, EPERM) == EPERM);
+	assert(fuser_scan_socket_setup_error(7, 0, 0, 0, -1, 0) == EIO);
+}
+
+static void
 test_start_time_parser_handles_parentheses_in_comm(void)
 {
 	const char *record =
@@ -142,6 +155,7 @@ main(void)
 	test_errors_override_partial_matches();
 	test_scan_cleanup_preserves_first_error();
 	test_signals_require_complete_positive_inventory();
+	test_proc_net_socket_identity_failures_are_errors();
 	test_start_time_parser_handles_parentheses_in_comm();
 	test_start_time_parser_rejects_wrong_pid_and_invalid_state();
 	test_start_time_parser_rejects_truncated_and_overflow();
