@@ -23,6 +23,36 @@ static void test_execve_name_change_is_unknown(void)
 	assert(errno == EAGAIN);
 }
 
+static void test_short_comm_length_is_unambiguous(void)
+{
+	assert(start_stop_daemon_name_comm_length_result(7, 7, 15) == 1);
+	assert(errno == 0);
+	assert(start_stop_daemon_name_comm_length_result(14, 15, 15) == 1);
+	assert(errno == 0);
+}
+
+static void test_full_comm_cannot_match_shorter_or_longer_name(void)
+{
+	assert(start_stop_daemon_name_comm_length_result(15, 14, 15) == 0);
+	assert(errno == 0);
+	assert(start_stop_daemon_name_comm_length_result(15, 16, 15) == 0);
+	assert(errno == 0);
+}
+
+static void test_full_comm_and_full_expected_name_are_unknown(void)
+{
+	assert(start_stop_daemon_name_comm_length_result(15, 15, 15) == -1);
+	assert(errno == EOVERFLOW);
+}
+
+static void test_invalid_comm_lengths_fail_closed(void)
+{
+	assert(start_stop_daemon_name_comm_length_result(0, 0, 0) == -1);
+	assert(errno == EPROTO);
+	assert(start_stop_daemon_name_comm_length_result(16, 15, 15) == -1);
+	assert(errno == EPROTO);
+}
+
 static void test_invalid_snapshot_arguments_are_rejected(void)
 {
 	errno = 0;
@@ -40,6 +70,10 @@ int main(void)
 	test_stable_other_process_name_does_not_match();
 	test_execve_name_change_is_unknown();
 	test_invalid_snapshot_arguments_are_rejected();
-	puts("BusyBox start-stop-daemon stable process-name snapshot regression: PASS");
+	test_short_comm_length_is_unambiguous();
+	test_full_comm_cannot_match_shorter_or_longer_name();
+	test_full_comm_and_full_expected_name_are_unknown();
+	test_invalid_comm_lengths_fail_closed();
+	puts("BusyBox start-stop-daemon stable/truncated process-name regression: PASS");
 	return 0;
 }

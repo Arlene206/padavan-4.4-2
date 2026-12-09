@@ -362,10 +362,16 @@ static int start_stop_daemon_read_comm(pid_t pid, char *buf,
 		return -1;
 	}
 	*pe = '\0';
-	/* A 15-byte comm may be truncated, so it cannot be matched safely. */
-	if (strlen(p) >= COMM_LEN - 1) {
-		errno = 0;
-		return 0;
+	/*
+	 * A full-width comm may be a truncated longer name. If the requested
+	 * name is also full width, the match is ambiguous and must fail closed.
+	 */
+	{
+		int name_length_status = start_stop_daemon_name_comm_length_result(
+			strlen(p), strlen(cmdname), COMM_LEN - 1U);
+
+		if (name_length_status <= 0)
+			return name_length_status;
 	}
 	*comm = p;
 	errno = 0;

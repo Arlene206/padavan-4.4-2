@@ -1,3 +1,11 @@
+## 2026-12-09 — Fail closed on ambiguous 15-byte start-stop-daemon names
+
+- `/proc/PID/stat` exposes Linux task `comm` with a 15-byte payload limit. The `--name` reader treated every 15-byte observation as ABSENT because it could be truncated. When the requested name was itself exactly 15 bytes, an actually running process could therefore be missed and `--start` could launch a duplicate.
+- Added a length policy: a full-width observation with a full-width requested name is UNKNOWN (`EOVERFLOW`), not ABSENT; shorter or longer requested names still cannot equal that full-width value and remain a definite non-match. Invalid lengths fail with `EPROTO`. The production reader returns this UNKNOWN before publishing the comm pointer; existing scan/start/stop paths already propagate negative inspection results fail-closed.
+- Added GNU89 Werror ASan/UBSan boundary regressions and a source-contract checker proving the policy runs before name publication and that UNKNOWN propagates through procfs scan and start preflight. A dedicated exact-main workflow now runs both. No target BusyBox/MIPS runtime or firmware L3/L4 result is claimed.
+
+---
+
 ## 2026-12-09 — Repair wpa_supplicant wait checker and handoff heading
 
 - The exact-head wpa_supplicant test executable passed, including all new injected EINTR and real-child tests. Its source checker failed because it looked for the literal text `errno = ECHILD`, while the shared policy correctly assigns `errno = result == 0 ? ECHILD : EIO`; corrected the assertion to match the actual fallback expression.

@@ -12,7 +12,9 @@ Updated: 2026-12-09 (America/New_York)
 
 ## Active task
 
-The current engineering work is the wpa_supplicant child-wait correction below; previously completed 802.1x and bootchartd fixes remain part of the active maintenance baseline.
+The current source slice fixes a fail-open process-discovery edge case in BusyBox `start-stop-daemon --name`: a full-width 15-byte Linux `comm` observation and a requested 15-byte name are indistinguishable from a truncated longer name. The previous reader returned ABSENT, which could let `--start` launch a duplicate process. It now returns UNKNOWN with `EOVERFLOW`; the existing procfs scan and start/stop preflight propagate the inspection error fail-closed. A dedicated GNU89 Werror ASan/UBSan regression, production source-contract checker and exact-main workflow are included. Current exact-head Actions are pending.
+
+The wpa_supplicant `os_exec(wait_completion=1)` EINTR correction is complete and green on `c11f907a505b50c7d8eb87f86aa093ceb09410c7`: the shared helper retries EINTR, validates exact child PID, preserves terminal errors and propagates `-1`; async mode is unchanged. Its dedicated workflow and AI handoff validator passed on that exact SHA.
 
 ## Completed source changes
 
@@ -34,19 +36,19 @@ The current engineering work is the wpa_supplicant child-wait correction below; 
 
 - Both `os_unix.c` and `os_internal.c` previously called `waitpid(pid, &pid_status, 0)` once and ignored its result when `wait_completion` was true. POSIX permits `EINTR`; in that case this API incorrectly returned success before the requested child completed/reaped.
 - This slice adds a shared exact-child wait policy: retry `EINTR`, require the returned PID to match, preserve terminal errors, reject zero/unexpected results and propagate wait failure as `-1`. The asynchronous path is untouched; child exit status is not exposed because the documented API promises only completion waiting and `0/-1` operation status.
-- The existing wpa_supplicant daemon PID-file GNU89 Werror ASan/UBSan executable also tests injected repeated EINTR, terminal errors, wrong/zero PID results, invalid arguments and a real fork/waitpid child. Its production checker now covers both OS backends. Exact-head workflow is pending for this commit.
+- The existing wpa_supplicant daemon PID-file GNU89 Werror ASan/UBSan executable also tests injected repeated EINTR, terminal errors, wrong/zero PID results, invalid arguments and a real fork/waitpid child. Its production checker covers both OS backends. Dedicated wpa workflow #48383293282 and AI handoff workflow #48383293091 passed on exact SHA `c11f907a505b50c7d8eb87f86aa093ceb09410c7`.
 
 ## Verification boundary
 
-- Exact-head on previous product SHA `ed197b3f09e170ceff1db8388e3cc9a804a17ada`: bootchartd logger readiness #48381744072 PASS; AI handoff docs #48381744078 PASS; 802.1x #48381744119 PASS; MiniUPnP SSDP M-SEARCH #48381743994 PASS; options parser #48381744050 PASS; UDP receive framing #48381744157 PASS; NFQUEUE SSDP framing #48381744166 PASS; network/lease input #48381744197 PASS; select descriptor #48381744242 PASS; HTTPD Authentication/Security #48381744164 PASS.
+- Exact-head on product SHA `c11f907a505b50c7d8eb87f86aa093ceb09410c7`: wpa_supplicant daemon PID-file / `os_exec` wait #48383293282 PASS; AI handoff docs #48383293091 PASS; 802.1x #48383293169 PASS; MiniUPnP options #48383293031, SSDP M-SEARCH #48383293050, NFQUEUE framing #48383293093, UDP receive #48383293054, network/lease input #48383293110 and select descriptor #48383293079 PASS; HTTPD Authentication/Security #48383293077 PASS.
 - Process lifecycle inventory run #48381448000 passed on earlier base `72a342c4acfd314d0a8bd923ba54da55fd99df93`; artifact #16324092234 is a lexical inventory only, not a defect report. Manual semantic review is required.
 - The bootchartd slice had real failed predecessor runs due to its source checker: an over-escaped delimiter, then an assumption that a wrapped helper call appeared on one line. Those checker defects were corrected; bootchartd is now green on `ed197b3`. Do not count predecessor failures as passes.
-- Evidence is source review, host GNU89 Werror ASan/UBSan tests and exact-head Actions only. No current MIPS/uClibc full firmware/TRX artifact PASS, router boot or physical authentication (L4) is established.
+- Evidence is source review, host GNU89 Werror ASan/UBSan tests and exact-head Actions only. The current start-stop-daemon name-boundary workflow is pending for its new source SHA. No current MIPS/uClibc full firmware/TRX artifact PASS, router boot or physical authentication (L4) is established.
 
 ## Exact first action for the next GPT
 
-1. Check the wpa_supplicant daemon PID-file / `os_exec` wait regression and AI handoff docs on this commit's exact main SHA. Require the GNU89 Werror ASan/UBSan executable and source checker to pass; diagnose any first failing job from its log.
-2. After the wpa slice passes, continue the lexical inventory's manual semantic review at `trunk/user/LPRng/src/src/common/lpd_lisa.c` around its two `waitpid(-1, NULL, WNOHANG)` child-reaper sites. Inspect signal masking, EINTR handling, and whether a reaped PID is consumed exactly once; do not alter intentionally signal-driven BusyBox init wait behavior.
+1. Check the exact-head `BusyBox start-stop-daemon process-name boundary regression` and AI handoff contract on this commit. Require GNU89 Werror ASan/UBSan and the production fail-closed source checker to pass; triage any failed job from its log.
+2. The earlier lexical inventory's `lpd_lisa.c` candidate is not linked by the LPRng package's `TARGETS=lpd` build and is not an active runtime target; do not spend work there. After this slice passes, continue with the next distinct, built, caller-backed P1 process/service defect; do not change BusyBox init's intentional signal-driven wait semantics.
 
 ## Mandatory handoff checkpoint
 
