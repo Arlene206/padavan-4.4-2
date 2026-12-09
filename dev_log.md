@@ -1,3 +1,11 @@
+## 2026-12-09 — Fix DHCPv6 generation test declaration order
+
+- Exact-head DHCPv6 IA publication #48235281113 and WAN DHCP callback #48235281174 reached the new callback regression and failed under GNU89 -Werror because the new cleanup helper was called by an earlier test before its static definition. The production generation code and the preceding host regressions had compiled/passed up to this declaration diagnostic.
+- Added the missing forward declaration in the test translation unit; no production behavior changed.
+- Parent main: a08ef5ec48ba99fec86c01c30a6d30ac50f20964.
+
+---
+
 ## 2026-12-09 — Atomically publish DHCPv6 callback generations
 
 - The callback generation file also served as the fcntl lock inode. Its update truncated the only valid token before writing; a short write, I/O error, or interrupted process could leave an empty/partial record that every later start, stop, and callback rejected, permanently wedging DHCPv6 until /tmp was cleared.

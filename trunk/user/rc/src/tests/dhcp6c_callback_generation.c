@@ -10,6 +10,8 @@
 
 #include "dhcp6c_callback_generation_policy.h"
 
+static void callback_test_cleanup_session_files(const char *path);
+
 static void
 test_start_rollback_only_owns_a_live_client_from_this_attempt(void)
 {
