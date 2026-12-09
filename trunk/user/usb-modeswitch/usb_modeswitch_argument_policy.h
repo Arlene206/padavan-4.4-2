@@ -57,6 +57,16 @@ usb_modeswitch_device_descriptor_query_failed(int descriptor_status)
     return descriptor_status < 0;
 }
 
+/* libusb's OTHER error value is -99; use it for malformed successful output. */
+#define USB_MODESWITCH_SCAN_STRUCTURE_ERROR (-99)
+
+static int
+usb_modeswitch_scan_error_status(int operation_status)
+{
+    return operation_status < 0 ?
+           operation_status : USB_MODESWITCH_SCAN_STRUCTURE_ERROR;
+}
+
 /*
  * Copy command-line protocol messages without allowing a full-capacity
  * argument to leave the fixed-size destination unterminated.

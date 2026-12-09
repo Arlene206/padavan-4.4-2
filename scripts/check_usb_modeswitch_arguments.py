@@ -249,6 +249,18 @@ interface_reader = source[interface_start:interface_end]
 if "usb_modeswitch_altsetting_array_is_valid(" not in interface_reader:
     fail("interface class lookup must skip missing alternate-setting descriptors")
 class_guard = source.index("usb_modeswitch_first_interface_altsetting_is_valid(")
+search_devices_class_guard = source.index(
+    "if (!usb_modeswitch_first_interface_altsetting_is_valid(", search_devices_start
+)
+search_devices_class_validation = source[
+    search_devices_class_guard:source.index("ifaceClass =", search_devices_class_guard)
+]
+if "usb_modeswitch_scan_error_status(config_status)" not in search_devices_class_validation or \
+   "scan_error == 0" not in search_devices_class_validation:
+    fail("failed or malformed target-class configuration descriptors must mark enumeration incomplete")
+if "USB_MODESWITCH_SCAN_STRUCTURE_ERROR (-99)" not in policy or \
+   "test_device_descriptor_scan_failure_policy" not in test:
+    fail("configuration-descriptor scan failure status regression is missing")
 class_access = source.index("config->interface[0].altsetting[0].bInterfaceClass", class_guard)
 class_free = source.index("libusb_free_config_descriptor(config)", class_guard)
 if not class_guard < class_free < class_access:
@@ -430,6 +442,7 @@ for marker in (
     "USB modeswitch MBIM scan error result policy: PASS",
     "USB modeswitch libusb device-list result policy: PASS",
     "USB modeswitch device descriptor scan failure policy: PASS",
+    "USB modeswitch configuration descriptor scan failure policy: PASS",
     "USB modeswitch dispatcher Tcl argv serialization policy: PASS",
 ):
     if marker not in test:

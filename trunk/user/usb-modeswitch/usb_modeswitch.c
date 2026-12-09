@@ -1961,7 +1961,7 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 			if (scan_error == 0)
 				scan_error = descriptor_status;
 			if (verbose)
-				fprintf(output, "   USB descriptor query failed; scan is incomplete\\n");
+				fprintf(output, "   USB descriptor query failed; scan is incomplete\n");
 			continue;
 		}
 
@@ -2015,8 +2015,10 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 								config->interface[0].altsetting : NULL)) {
 						if (config != NULL)
 							libusb_free_config_descriptor(config);
+						if (scan_error == 0)
+							scan_error = usb_modeswitch_scan_error_status(config_status);
 						if (verbose)
-							fprintf(output, "   skip device: first interface descriptor unavailable\n");
+							fprintf(output, "   first interface descriptor unavailable; scan is incomplete\n");
 						goto NextToken;
 					}
 					ifaceClass = config->interface[0].altsetting[0].bInterfaceClass;

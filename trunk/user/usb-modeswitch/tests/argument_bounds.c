@@ -326,6 +326,9 @@ test_device_descriptor_scan_failure_policy(void)
     if (!usb_modeswitch_device_descriptor_query_failed(-5) ||
         usb_modeswitch_device_descriptor_query_failed(0))
         return fail("libusb descriptor query status was classified incorrectly");
+    if (usb_modeswitch_scan_error_status(-5) != -5 ||
+        usb_modeswitch_scan_error_status(0) != USB_MODESWITCH_SCAN_STRUCTURE_ERROR)
+        return fail("configuration descriptor failure status was not preserved or synthesized");
 
     return 0;
 }

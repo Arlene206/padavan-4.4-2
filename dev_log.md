@@ -1,3 +1,10 @@
+## 2026-12-09 — Treat malformed target-class configuration descriptors as incomplete scans
+
+- Follow-up review of `search_devices()` found a second silent-skip path: when a matching VID/PID had `TargetClass` enabled, `libusb_get_config_descriptor()` failure, a zero-interface configuration or a missing first alternate-setting array caused `goto NextToken` without marking the overall scan incomplete. The new descriptor-query sentinel from the prior slice therefore still could not distinguish this metadata failure from a normal target-class mismatch.
+- Invalid target-class configuration/first-interface results now set the same incomplete-scan status (preserving a negative libusb status, or using libusb's `-99` OTHER code for structurally malformed successful output). All four callers already abort on the sentinel. Added policy coverage and a static assertion that the config-validation failure records the error before skipping the candidate.
+
+---
+
 ## 2026-12-09 — Fail closed when USB device descriptor enumeration is incomplete
 
 - `search_devices()` skipped a device whenever `libusb_get_device_descriptor()` failed, then returned a normal count or NULL. The main path interpreted that as a complete scan and could report “Nothing to do” or make target-device success/count decisions without knowing whether an inaccessible device was the requested modem.
