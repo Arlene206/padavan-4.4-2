@@ -1,123 +1,46 @@
-<!-- CURRENT_SESSION_STATUS_START -->
-## Current session handoff — 2026-12-10 (PPPoE credential cleanup validation)
+# SESSION HANDOFF — Padavan 4.4
 
-### Git state
-- Repository: `Arlene206/padavan-4.4-2`; implementation/validation checkpoint: `121691c8db5991f7d200eeba097d8b590bff000e`. Fetch live `main` before any new write; this handoff refresh is documentation-only.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` is still `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only in this session.
-- Work on `main` only. Each logical change must be one complete Git tree and one commit, then update with `force:false` and `expected_sha` equal to the freshly fetched parent. Never force-push or create a work branch.
-- No local MIPS cross-toolchain or physical router is available. Do not claim physical-device L4.
+Updated: 2026-12-09 (America/New_York)
 
-### Completed source work
-- `503bcaada957cce6271855c9bb7c9b92b25711c2`: after every PPPD has stopped, cleanup-only now removes bounded `/tmp/ppp/options.wan0..255` and interrupted `.options.wanN.*` staging files. Symlinks are unlinked without following targets; non-regular paths are rejected; independent cleanup continues after an error. Normal startup reconciles stale credentials before creating any macvlan or launching PPPD.
-- `6a1227685be0675e34fcb5ab9bd3839c82b8d314`: partial multi-WAN startup rollback invokes cleanup-only only after all partially launched PPPD processes stop successfully; on stop failure, interface cleanup is skipped.
-- `ed5bd4a3ea8f34f59f91136d2fe9503daac0ceda`: conflicting DHCP RENEW now preserves the last-known-good interface/route/lease snapshot and leaves retry markers pending; initial conflicting BOUND retains the existing clear behavior.
-- `dc1c5f8f36027ad72bb45ce51ce4bfdc7f657094` aligned PPPoE source-contract test markers with the new cleanup regressions.
-- `121691c8db5991f7d200eeba097d8b590bff000e` aligned the WAN teardown embedded assertion and made changes to `scripts/check_pppoe_mwan_status.py` require a complete XY-C1 build through `FIRMWARE_VALIDATION_CHECKERS`. This prevents edits to a production-source gate from being host-only validated.
+## Startup state
 
-### Exact-SHA validation
-- On `dc1c5f8f36027ad72bb45ce51ce4bfdc7f657094`: PPPoE multi-WAN lifecycle run `48358133080` PASS; WAN route-status run `48358133556` PASS; WAN teardown run `48358132487` PASS.
-- On `121691c8db5991f7d200eeba097d8b590bff000e`: workflow-size guard `48358322068` PASS; AI handoff contract `48358322246` PASS; HTTPD security regression `48358322145` PASS; WAN teardown regression `48358322025` PASS.
-- XY-C1 run `48358322008` is exact-head for `121691...`. Firmware-input detection completed PASS and `Build XY-C1` was still IN_PROGRESS at the last check; `Verify TRX output` and artifact upload had not run yet. No L3 claim until Build, TRX verification and artifact upload all PASS on that exact production-source tree.
-- Historical failures on `503bca...` and `03faff...` were test/checker expectation mismatches (fixture format and stale success markers), not failed firmware builds. The corrected lifecycle, route and teardown workflows passed on `dc1c...`.
+- Repository: https://github.com/Arlene206/padavan-4.4-2
+- Main head: `0bb2e925f95c1a141c5a5e5a7da8734b437f55b0`
+- Latest main commit: fix(802.1x): correlate RADIUS replies with stations and BSS
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not rewrite or move this branch.
+- The startup restore for this session is complete. Do not repeat broad startup audits unless the branch head or handoff changes materially.
 
-### First task for the next session
-1. Fetch live `main`; inspect exact run `48358322008` for SHA `121691c8db5991f7d200eeba097d8b590bff000e`. If still running, continue independent work; if failed, inspect the job log and correct the cause; if Build XY-C1, Verify TRX output and artifact upload all pass, record L3 for this exact source tree. L4 remains unverified pending a physical router.
-2. Keep the frozen backup at `72f4f157a084f8184b9597ca5bf334b8080e5807` untouched. Before ending the next session, re-check exact-SHA Actions, backup immutability and root `dev_log.md` rolling-window size.
+## Work completed in this development session
 
-# Historical handoff archive — MiniUPnP lease/output safety (superseded by the current status above)\n\nThe material below is retained as historical project context. Its repository SHAs, active-task description, and next-session instructions refer to an earlier checkpoint; use the current status section at the top of this file for live state and next actions.\n\n# 2026-12-09 — Session handoff: MiniUPnP lease/output safety
+The primary active workstream was 802.1x / RADIUS reliability and fail-closed behavior. Main now contains the following fixes and regression coverage (with interleaved independent commits also present):
 
-# Cross-session execution mandate
+- RADIUS message finalization validates the complete 16-bit wire length before appending the optional Message-Authenticator, checks append failure, and prevents transmission of an unfinished packet.
+- RADIUS attribute-buffer growth captures validated offsets before realloc and reconstructs pointers from the new base. Offset validation avoids undefined pointer subtraction and uses uintptr_t bounds.
+- RADIUS response authentication always checks the Response-Authenticator. Message-Authenticator is optional only where permitted; EAP-bearing responses require it, and present values are checked for uniqueness, exact length and HMAC.
+- RADIUS server failover no longer loops with sleep() inside an eloop callback. Active-server state changes only after UDP connect succeeds; timer re-arm failure flushes otherwise stranded queued requests.
+- Response handling does not acknowledge/free a pending RADIUS request merely because an unauthenticated datagram guessed its Identifier. The request is detached while handlers run, consumed only on PROCESSED/QUEUED, and requeued on UNKNOWN.
+- MULTIPLE_RADIUS responses are bound to the expected BSS request socket / ApIdx; retry queue counts use saturating decrement logic.
+- RADIUS User-Password input validation rejects invalid message/data/secret pointer combinations before memory copies or MD5.
+- MPPE key debug output no longer reads a fixed 24 bytes from potentially shorter decrypted keys and no longer writes PMK bytes into logs. Both ioctl-error exits release the decrypted key buffers.
+- Source-level invariants and focused GNU89 Werror ASan/UBSan C policy regressions were added to the 802.1x workflow. Earlier exact-head 802.1x runs confirmed PASS for the RADIUS finalization, Response-Authenticator, pointer-offset and failover slices. Latest MPPE key-log/cleanup checker fix is the current top-of-tree validation target.
 
-Recover the repository once per session, then continue the same authorized engineering task across conversations. Work on `main` only. For each logical change, create every blob, one complete Git tree and **one atomic main commit**, then update `main` using `force:false` and `expected_sha` equal to the fetched parent. Validate the exact commit SHA with GitHub Actions. Do not wait on pending workflows when independent work is available. Before context exhaustion, finish a safe source slice and leave an accurate first action here. Do not ask the user what to do next.
+## Exact-head Actions status
 
-## Current repository state
+The following is the Actions state returned for `0bb2e925f95c1a141c5a5e5a7da8734b437f55b0` at handoff generation time:
+- No push-triggered workflow run was returned for this exact SHA at handoff time.
 
-- Latest verified main at handoff preparation: `5eeb7c9620662255fd6dbda586c9d4eacf43cf30`. Re-fetch live `main` before every write; concurrent session work can advance it.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Immutable; never modify, delete, rename, merge or use as a workspace. Historical `work/*` refs and closed PR #1 remain read-only.
-- Startup protocol, handoff log and main/backup state were restored once in this session. Do not repeat completed startup audits.
-- Work and commits stay on `main`. Build changes as one complete Git tree and one commit; update with `force:false` and `expected_sha` equal to the exact fetched parent. Never force-push.
-- No local checkout or MIPS cross-toolchain is available. Do not claim a local C build, product firmware build, or physical-router validation.
-- Root `dev_log.md` contains 60 records at this checkpoint. Keep the log below its governance rotation threshold and preserve archive/index integrity. `REFACTOR_ROADMAP.md` is near its 128 KiB hard limit; avoid expansion or broad rewrites.
+Interpret states literally: completed/success is PASS; completed/failure is FAIL and must be investigated from the failing job logs; queued/in_progress is PENDING. A workflow absent from the returned list is not proof of PASS. Do not claim physical-router validation from hosted CI.
 
-## Active task
+## First task for the next session
 
-The current source slice is MiniUPnP indexed mapping protocol-output safety. The previous getter unconditionally copied the eight-byte `UDPLITE\0` string to caller buffers, while Tomato consumers supplied four-byte arrays; this corrupted adjacent stack data. The capacity-aware API now accepts `protocol_size`, returns a distinct buffer error, and all discovered in-tree consumers (Tomato save/delete, SOAP generic-entry, and the mapping-count helper) pass their real capacity. Tomato parser widths now preserve the complete UDP-Lite token. Mapping-count lookup errors propagate instead of being silently interpreted as end-of-list, and SOAP returns ActionFailed rather than publishing a partial count.
+1. Check the exact-main SHA above and this handoff commit's 802.1x workflow. Confirm the MPPE key source-checker now visits both early ioctl error returns and verifies `free(keys->send)`, `free(keys->recv)`, and `free(keys)` before each return. Fix any real CI failure in a small test-only commit; then continue with a focused RADIUS/EAPOL source task.
+2. Review the MPPE decryptor/caller contract for accepted key lengths and ownership. Preserve legacy WEP compatibility; do not impose a new 32-byte-only restriction without proving the driver/protocol contract.
+3. Keep main updates atomic: fetch the live SHA, create all blobs, one full tree, one commit, then update main non-force with expected_sha. Never force-push.
 
-The GNU89 `-Wall -Wextra -Werror` ASan/UBSan regression and production-source contract both PASS on exact main SHA `5eeb7c9620662255fd6dbda586c9d4eacf43cf30` (MiniUPnP workflow run `48303694881`). All other observed host regression workflows on that same SHA also reached PASS, including HTTPD, SSDP M-SEARCH, UDP framing, NFQUEUE SSDP, select bounds, options parsing, 802.1x, and AI handoff contract. Earlier exact-SHA checker failures were source-contract-only (stale `%3s` expectation and then an undefined checker variable); they were corrected and the final run passed. Do not misreport those historical failures as sanitizer failures.
+## Validation boundaries
 
-The C89 declaration fix in `reload_from_lease_file()` is on production SHA `c5e0ead94f0bc9a0ef002e579c063fb90d3e9fb4`, the parent of the latest documentation/checker-only SHA. XY-C1 workflow run `48303670690` is still in `Build XY-C1`; TRX verification and artifact upload have not yet completed. NVRAM audit run `48303670730` was still in its final raw-userland/kernel-API audit step. These remain pending; no L3 firmware/TRX or L4 router result is claimed.
+- GitHub Actions and host-side ASan/UBSan policy tests are L2/L3 evidence only. Physical XY-C1 hardware / actual router boot and 802.1x station authentication are not claimed unless a fresh device run is recorded.
+- If a workflow is PENDING, proceed with independent work; do not wait idle. If FAIL, inspect exact job logs, fix the cause, and rerun against the new SHA.
+- Preserve firmware/toolchain compatibility (GNU89 where existing CI requires it), wire-protocol behavior, security invariants, and targeted regression coverage.
+- Keep `dev_log.md` and this file factual. Do not duplicate already completed audits or claim tests that were not run.
 
-## Completed engineering and current source coverage
-
-- MiniUPnP indexed protocol lookup now uses an explicit destination capacity; UDP-Lite is represented without stack overwrite. Regression covers TCP, UDP, UDP-Lite, undersized output and NULL output.
-- All known callers were migrated: SOAP generic-entry, Tomato save, Tomato delete, and `upnp_get_portmapping_number_of_entries()`. Tomato persistence parser widths accept seven-character protocol names.
-- Mapping-count lookup now propagates clock/buffer failures; SOAP fails closed instead of reporting an incomplete count.
-- Bounded lease replay has its C89 local declarations restored. The reader rejects NUL/overlong physical lines and strictly parses protocol, ports and timestamp before replay.
-- The exact-SHA MiniUPnP sanitizer/source-contract workflow passed on `5eeb7c9620662255fd6dbda586c9d4eacf43cf30`; the AI handoff contract also passed on that SHA (`48303694680`).
-- Product firmware validation is a separate gate. The in-progress XY-C1 job must complete Build, TRX verification and artifact upload on the production-bearing SHA before L3 can be reported.
-
-Recent USB modeswitch coverage includes bounded CLI message copies and config string copies; bounded config file/embedded lines; rejection of excess config parameters; a single configuration source per invocation; strict numeric full-token/range validation; overflow-free release-delay arithmetic; USB descriptor-width checks; checked libusb opens; VID/PID matching; device-list ownership cleanup; fail-closed descriptor scans; all-interface alternate-setting preflight; MBIM scan error policy; reset handle cleanup; driver-disconnect handling; and special-mode transfer failure cleanup.
-
-Recent logical commits:
-- `bfdce7ee4838373667ce21ce9e5ad3abd60313a9`: abort driver scanning when kernel-driver query/detach reports device disconnect.
-- `c2c258c1b4f55ad2285df02ed64182cd0368b3f7`: stop retrying terminal USB reset errors and close/clear the handle exactly once.
-- `0e90f37902f02a91771df75df5f1c9e4ea0fd977` and `184c8f6fbeb21d4f933ead06a46637e810a3a36f`: route fatal special-mode failures through shared cleanup and nonzero exit.
-- `e9535210da54c0facabb7c5268bd5864a3384d4b`: guard all 20 MobileAction control/interrupt transfers against device disconnect.
-- `4b8a1a6e34171f0ed0e49eee8ee2c8e61167725a`: strict CLI/config numeric parsing, widened reset/check fields and overflow-free release-delay decomposition.
-- `59287ad1ddffe593239442a124f5ee99da02ab34`: fix numeric checker regex; exact USB #48277021495 and HTTPD #48277021831 PASS.
-- `2d5343d37067e7c16bf9e2868b1110e0b9b5014d`: reject config parameter inventory overflow; exact USB #48277662496, HTTPD #48277662565, Process #48277662454 and NVRAM #48277662422 PASS.
-- `6ed936e59b98ce22c7a60afcd5bf26cbbe05dc56`: reject repeated `-c`, `-f`, `-t` config sources; document their mutual exclusion.
-- `91bf3cbe1c778b4289ef90b2712ed43044057e2d`: repair the config-source checker to use actual C source boundaries.
-- `866d3d6310559c163a8c65727f9b9d39c436057e`: replace `ParseParamString`'s raw `strcpy` with a capacity-aware helper and add boundary regression coverage.
-- `8a71c3bc47b0979734cee777df4cf1adb7561e5a`: normalize config-copy diagnostic newline.
-- `4b53c6c9ce312a8276be0f200269653f51209e17`: load and inspect `usb_modeswitch.h` in the checker and require it in CI paths.
-- `d57b4b3d46b023f400ef904dc1db9f1a3e8d27e9` / `80f5d5c65ac5ce565b9713fae6196fb721f89aa9`: add and then correct the four `ParseParamString` destination declaration contract in the Python checker.
-
-- `8a1c68c60df6bbe4a5a11c8981246b2e6880faf0`: restore strict/delay-only SSDP MX handling and 1..5-second bounds; add GNU89 policy regression.
-- `138fd7db93a3e7816c785fbd0ebf4fc6479a559a`: reject malformed/incomplete SSDP M-SEARCH header blocks and require the terminating CRLF empty line.
-- `9891910dcd4c72b8d092c53ac2ca84b6400458cb` and `7f47b60a8e8274a1448a32df9723dd133240b460`: fix the SSDP source checker after helper extraction and validate the two-byte CRLF guard structurally.
-- `1385c5ddb7f4ce29c8c2af5a7c65db931bf64d72`: bound MiniUPnP HTTP SID/NT token scans to the parsed header span and cast untrusted bytes to unsigned char before ctype.
-- `1372bbc40307e72cbb445d94369fdb3d170126f2`: reject zero-valued SSDP service versions using the positive decimal parser; add a GNU89 regression and production source contract.
-
-All four current `ParseParamString` destinations (`TargetProductList`, `MessageContent`, `MessageContent2`, `MessageContent3`) are `LINE_DIM` arrays. The full-line config reader limits the source string, and the bounded copy helper checks the true destination size. No further string overrun is currently evidenced.
-
-## Exact-SHA validation
-
-For documentation/log-rotation SHA `3092f011f4bcc097407ebc74cba53dc8eb7881ab`:
-- AI handoff documentation contract #48291621615: PASS; root log count was 119 and all indexed archive sizes/blob hashes/inventory validated.
-- MiniUPnP SSDP M-SEARCH bounds #48291621666: PASS.
-- MiniUPnP UDP framing #48291621696, NFQUEUE SSDP framing #48291621633, select descriptor bounds #48291621678, options parser safety #48291621723, and 802.1x event-loop/RADIUS #48291621555: PASS.
-
-For source SHA `1385c5ddb7f4ce29c8c2af5a7c65db931bf64d72`:
-- MiniUPnP SSDP header bounds #48291152460, HTTPD authentication/security #48291153080, Process inventory #48291152776 and NVRAM transaction audit #48291152592: PASS.
-- NVRAM audit log reported `RAW_USERLAND_BYPASS_COUNT: 0`, `KERNEL_NVRAM_API_REFERENCE_COUNT: 0`, and `KERNEL_NVRAM_WRITER_REFERENCE_COUNT: 0`.
-- XY-C1 #48291152581 was in progress in `Build XY-C1`; TRX verification and artifact upload had not started at the last poll. No same-SHA L3 result.
-
-For source SHA `1372bbc40307e72cbb445d94369fdb3d170126f2`:
-- AI handoff validation #48292107331, SSDP #48292107177, HTTPD #48292107384, NVRAM #48292107583, Process #48292107273, XY-C1 #48292107181 and 802.1x #48292107420 were in progress at the last poll.
-- The AI validation was expected to flag the just-added 120th root log record; the current documentation rotation moves the oldest 100 records to part-072 and leaves 20. Verify AI documentation contract on this rotation commit SHA.
-- The new zero-service-version regression must pass GNU89 ASan/UBSan and the production source trigger checker on the exact new source SHA.
-
-A historical production SHA `8a71c3bc47b0979734cee777df4cf1adb7561e5a` has a successful XY-C1 run #48279238703 and artifact #16271479699 (12,980,353 bytes, SHA-256 `2e6f13edacb7a4d96d1277b11757ad1e0ba7cc5044491ead294713ab5988d9b5`). This evidence applies only to that older SHA and must not be attributed to later code.
-
-Known checker-only failures and fixes:
-- #48290886148 on `9891910dcd4c72b8d092c53ac2ca84b6400458cb`: GNU89 compile and ASan/UBSan runtime passed; only the source checker retained an obsolete inline-scan assertion. It was corrected in #7f47.
-- #48290886436 on `9891910...` and #48291152475 on `1385c5d...` failed because the root log count exceeded the governance window; the batch rotations for part-071 and part-072 address those conditions.
-Do not label static/documentation checker failures as C sanitizer failures.
-
-## Verification boundary
-
-- GitHub Actions is the available host-test environment. No local C build, MIPS/uClibc runtime, modem hotplug test or physical-router L4 is claimed.
-- L1 source review, L2 host/Actions, L3 product firmware/TRX and L4 physical-device evidence are distinct.
-- A source commit is not firmware evidence. L3 requires Build XY-C1, TRX verification and artifact upload all pass on the same production-source SHA.
-
-## Exact first action for the next GPT
-
-1. Fetch live `main`; do not assume it is still `5eeb7c9620662255fd6dbda586c9d4eacf43cf30`. Keep the frozen backup read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Check Actions for the newly fetched exact SHA. The last fully verified MiniUPnP text-policy result is run `48303694881` on `5eeb7c9620662255fd6dbda586c9d4eacf43cf30` (GNU89 ASan/UBSan compile, runtime and source-contract checker all PASS). The AI handoff contract run `48303694680` also PASS on that SHA.
-3. Inspect XY-C1 run `48303670690` on production SHA `c5e0ead94f0bc9a0ef002e579c063fb90d3e9fb4`; the last observed active step was `Build XY-C1`. Continue checking until Build, TRX verification and artifact upload all finish. Inspect NVRAM run `48303670730` for its final audit result. Do not claim L3 before the three firmware steps pass on the same production-source SHA.
-4. Continue the next independent source-backed defect. Do not repeat the indexed protocol-buffer fix, its four caller migrations, mapping-count error propagation, or the bounded lease replay declaration repair. If a workflow is pending, continue other independent work.
-
-## Mandatory handoff checkpoint
-
-Every session must inspect live main, exact-SHA workflow results, frozen backup immutability, root log count/size and whether this first action is accurate. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action remain accurate, leave this file untouched and do not create a no-op commit.
