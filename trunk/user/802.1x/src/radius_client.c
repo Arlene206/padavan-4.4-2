@@ -533,7 +533,7 @@ Radius_change_server(rtapd *rtapd, struct hostapd_radius_server *nserv,
 			    RADIUS_CLIENT_RETRY_SCHEDULE_FLUSH_PENDING)
 			{
 				DBGPRINT(RT_DEBUG_ERROR,
-					"Could not reschedule RADIUS timer after server change; dropping pending requests\\n");
+					"Could not reschedule RADIUS timer after server change; dropping pending requests\n");
 				Radius_client_flush(rtapd);
 			}
 		}

@@ -1,3 +1,11 @@
+## 2026-12-09 — Fix escaped newline in RADIUS failover cleanup diagnostic
+
+- Corrected the diagnostic emitted when `Radius_change_server()` cannot re-arm the retry timer for pending requests. The C string previously contained two backslashes, so it printed the literal characters `\\n` instead of terminating the log line.
+- Strengthened `scripts/check_rtdot1x_eloop_safety.py` to require the single-backslash C newline escape and reject the double-escaped form.
+- This is a diagnostic-only production-source correction. Exact-head 802.1x and firmware Actions are pending after commit; no physical-router L4 is claimed.
+
+---
+
 ## 2026-12-09 — Drop RADIUS queue when failover timer re-arm fails
 
 - The same-server-secret branch in `Radius_change_server()` cancelled the current retransmission timer and then ignored `eloop_register_timeout()` failure. If timer allocation failed, requests remained linked in memory but had no scheduled retry, so the failover had silently stranded the entire pending RADIUS queue.
