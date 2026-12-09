@@ -71,6 +71,23 @@ assert "aria_signal_identity HUP 123 9101" in test
 assert "[ ! -s \"$EVENTS\" ]" in test
 assert "revalidates start_time after executable lookup" in test
 
+start_pos = source.index("func_start()")
+stop_pos = source.index("\nfunc_stop()", start_pos)
+start_body = source[start_pos:stop_pos]
+wait_pos = start_body.index("if aria_wait_started; then")
+readiness_status_pos = start_body.index("aria_readiness_status=$?", wait_pos)
+rollback_call_pos = start_body.index('aria_start_rollback "$aria_readiness_status"', readiness_status_pos)
+assert wait_pos < readiness_status_pos < rollback_call_pos
+assert 'if ! aria_wait_started' not in start_body
+rollback_pos = source.index("aria_start_rollback()")
+rollback_end = source.index("\n}\n\nfunc_start()", rollback_pos)
+rollback_body = source[rollback_pos:rollback_end]
+assert "if func_stop; then" in rollback_body
+assert "Startup rollback confirmed daemon absence" in rollback_body
+assert "Startup rollback could not confirm daemon absence" in rollback_body
+assert 'return "$aria_rollback_primary_status"' in rollback_body
+assert "Aria2 detached-start rollback preserves readiness failure and records cleanup result: PASS" in test
+
 required_paths = (
     ".github/workflows/aria2-process-identity.yml",
     "scripts/check_aria2_process_identity.py",

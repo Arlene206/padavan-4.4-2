@@ -858,6 +858,20 @@ aria_read_start_settings()
 	return 0
 }
 
+# A detached launcher can succeed before its child becomes visible in procfs.
+# Roll back any late child without replacing the original readiness failure.
+aria_start_rollback()
+{
+	aria_rollback_primary_status="$1"
+	if func_stop; then
+		logger -t "$SVC_NAME" "Startup rollback confirmed daemon absence" >/dev/null 2>&1 || true
+	else
+		aria_rollback_cleanup_status=$?
+		logger -t "$SVC_NAME" "Startup rollback could not confirm daemon absence (status=$aria_rollback_cleanup_status)" >/dev/null 2>&1 || true
+	fi
+	return "$aria_rollback_primary_status"
+}
+
 func_start()
 {
 	# Procfs must confirm absence before a new daemon can be launched.
@@ -1096,14 +1110,17 @@ fi
 	fi
 
 	if "$ARIA_FILE_OPS" "$aria_exec_mode" 7 aria2.conf incomplete.lst "$aria_log_leaf" "$aria_file_owner" -- start-stop-daemon "$@"; then
-		if ! aria_wait_started; then
+		if aria_wait_started; then
+			echo "[  OK  ]"
+			# Logging is best-effort: the daemon is already running and ready.
+			logger -t "$SVC_NAME" "daemon is started" >/dev/null 2>&1 || true
+			return 0
+		else
+			aria_readiness_status=$?
 			echo "[FAILED]"
-			return 1
+			aria_start_rollback "$aria_readiness_status"
+			return "$aria_readiness_status"
 		fi
-		echo "[  OK  ]"
-		# Logging is best-effort: the daemon is already running and ready.
-		logger -t "$SVC_NAME" "daemon is started" >/dev/null 2>&1 || true
-		return 0
 	else
 		echo "[FAILED]"
 		logger -t "$SVC_NAME" "daemon start command failed" >/dev/null 2>&1

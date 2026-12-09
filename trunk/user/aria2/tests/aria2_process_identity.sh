@@ -284,3 +284,30 @@ echo "Aria2 process-name-only lifecycle control removed: PASS"
 if grep -F 'check-certificate=false' "$SCRIPT" >/dev/null 2>&1; then fail "default config disables HTTPS certificate verification"; fi
 grep -F 'check-certificate=true' "$SCRIPT" >/dev/null 2>&1 || fail "default config does not enable HTTPS certificate verification"
 echo "Aria2 default HTTPS certificate verification is enabled: PASS"
+
+# Failed detached startup always attempts identity-safe cleanup and retains the
+# original readiness status whether cleanup succeeds or remains incomplete.
+ROLLBACK_LOG="$TMP_DIR/start-rollback.log"
+: > "$ROLLBACK_LOG"
+logger() { printf '%s\\n' "$*" >> "$ROLLBACK_LOG"; }
+TEST_ROLLBACK_CALLS=0
+TEST_ROLLBACK_STOP_STATUS=0
+func_stop()
+{
+	TEST_ROLLBACK_CALLS=$((TEST_ROLLBACK_CALLS + 1))
+	return "$TEST_ROLLBACK_STOP_STATUS"
+}
+if aria_start_rollback 2; then rollback_status=0; else rollback_status=$?; fi
+[ "$rollback_status" -eq 2 ] && [ "$TEST_ROLLBACK_CALLS" -eq 1 ] ||
+	fail "successful startup rollback changed readiness status or skipped stop"
+grep -F "Startup rollback confirmed daemon absence" "$ROLLBACK_LOG" >/dev/null ||
+	fail "successful startup rollback was not logged"
+TEST_ROLLBACK_CALLS=0
+TEST_ROLLBACK_STOP_STATUS=23
+if aria_start_rollback 1; then rollback_status=0; else rollback_status=$?; fi
+[ "$rollback_status" -eq 1 ] && [ "$TEST_ROLLBACK_CALLS" -eq 1 ] ||
+	fail "failed startup rollback masked timeout status or skipped stop"
+grep -F "Startup rollback could not confirm daemon absence (status=23)" "$ROLLBACK_LOG" >/dev/null ||
+	fail "incomplete startup rollback status was not logged"
+logger() { :; }
+echo "Aria2 detached-start rollback preserves readiness failure and records cleanup result: PASS"
