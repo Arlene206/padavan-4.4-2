@@ -870,12 +870,6 @@ ieee802_1x_receive_auth(rtapd *rtapd, struct radius_msg *msg, struct radius_msg 
 
 	DBGPRINT(RT_DEBUG_TRACE,"Receive IEEE802_1X Response Packet From Radius Server. \n");
 
-	sta = Ap_get_sta_radius_identifier(rtapd, msg->hdr->identifier);
-	if (sta == NULL)
-	{
-		return RADIUS_RX_UNKNOWN;
-	}
-
 	{
 		int has_eap_message, has_message_authenticator;
 
@@ -904,6 +898,16 @@ ieee802_1x_receive_auth(rtapd *rtapd, struct radius_msg *msg, struct radius_msg 
 	{
 		DBGPRINT(RT_DEBUG_WARN,"Unknown RADIUS message code\n");
 		return RADIUS_RX_UNKNOWN;
+	}
+
+	/* A valid response for a station that has already left is still an
+	 * authenticated ACK; release its request without changing station state. */
+	sta = Ap_get_sta_radius_identifier(rtapd, msg->hdr->identifier);
+	if (sta == NULL)
+	{
+		DBGPRINT(RT_DEBUG_DEBUG,
+			 "Authenticated RADIUS response has no active station; discarding response\n");
+		return RADIUS_RX_PROCESSED;
 	}
 
 	sta->radius_identifier = -1;

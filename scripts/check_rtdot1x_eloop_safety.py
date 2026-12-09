@@ -10,6 +10,8 @@ TEST = (ROOT / "tests/eloop_signal_safety.c").read_text()
 RADIUS_CLIENT = (ROOT / "radius_client.c").read_text()
 RADIUS_SWITCH_POLICY = (ROOT / "radius_client_server_switch_policy.h").read_text()
 RADIUS_SWITCH_TEST = (ROOT / "tests/radius_client_server_switch_policy.c").read_text()
+RADIUS_RESPONSE_POLICY = (ROOT / "radius_client_response_policy.h").read_text()
+RADIUS_RESPONSE_TEST = (ROOT / "tests/radius_client_response_policy.c").read_text()
 RADIUS = (ROOT / "radius.c").read_text()
 IEEE802_1X = (ROOT / "ieee802_1x.c").read_text()
 RADIUS_AUTH_POLICY = (ROOT / "radius_message_authenticator_policy.h").read_text()
@@ -279,6 +281,8 @@ for watched in (
     "trunk/user/802.1x/src/radius_client.c",
     "trunk/user/802.1x/src/radius_client_server_switch_policy.h",
     "trunk/user/802.1x/src/tests/radius_client_server_switch_policy.c",
+    "trunk/user/802.1x/src/radius_client_response_policy.h",
+    "trunk/user/802.1x/src/tests/radius_client_response_policy.c",
     "trunk/user/802.1x/src/ieee802_1x.c",
     "trunk/user/802.1x/src/radius_message_authenticator_policy.h",
     "trunk/user/802.1x/src/tests/radius_message_authenticator_policy.c",
@@ -350,6 +354,18 @@ assert single_init_auth.index("eloop_register_read_sock(") < single_init_auth.ri
 assert RTO.count("Radius_client_clear(rtapd);") == 5
 assert "rtapd->radius->auth_serv_sock = -1;" not in RTO
 assert "rtapd->radius->mbss_auth_serv_sock[i] = -1;" not in RTO
+RECEIVE = body(RADIUS_CLIENT, "static void Radius_client_receive(")
+assert "radius_client_response_should_ack(" in RECEIVE
+assert RECEIVE.index("radius_client_response_should_ack(") < RECEIVE.index("Radius_client_msg_free(req)")
+assert "Radius_client_msg_requeue(rtapd, req);" in RECEIVE
+assert RECEIVE.index("Radius_client_msg_requeue(rtapd, req);") < RECEIVE.index("fail:")
+assert "802.1x RADIUS response ACK policy: PASS" in RADIUS_RESPONSE_TEST
+assert "result == processed_result || result == queued_result" in RADIUS_RESPONSE_POLICY
+AUTH_RX = body(IEEE802_1X, "ieee802_1x_receive_auth(")
+assert AUTH_RX.index("Radius_msg_verify(") < AUTH_RX.index("Ap_get_sta_radius_identifier(")
+assert "Authenticated RADIUS response has no active station" in AUTH_RX
+assert "return RADIUS_RX_PROCESSED;" in AUTH_RX
+
 CHANGE_START = RADIUS_CLIENT.rindex("Radius_change_server(rtapd *rtapd")
 CHANGE_SERVER = body(RADIUS_CLIENT[CHANGE_START:], "Radius_change_server(")
 assert "sleep(" not in CHANGE_SERVER

@@ -22,6 +22,8 @@ on:
       - "trunk/user/802.1x/src/radius_client_retry_timer_policy.h"
       - "trunk/user/802.1x/src/radius_client_server_switch_policy.h"
       - "trunk/user/802.1x/src/tests/radius_client_server_switch_policy.c"
+      - "trunk/user/802.1x/src/radius_client_response_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_client_response_policy.c"
       - "trunk/user/802.1x/src/radius_client_packet_debug_policy.h"
       - "trunk/user/802.1x/src/tests/radius_client_debug_bounds.c"
       - "trunk/user/802.1x/src/rtdot1x.c"
@@ -50,6 +52,8 @@ on:
       - "trunk/user/802.1x/src/radius_client_retry_timer_policy.h"
       - "trunk/user/802.1x/src/radius_client_server_switch_policy.h"
       - "trunk/user/802.1x/src/tests/radius_client_server_switch_policy.c"
+      - "trunk/user/802.1x/src/radius_client_response_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_client_response_policy.c"
       - "trunk/user/802.1x/src/radius_client_packet_debug_policy.h"
       - "trunk/user/802.1x/src/tests/radius_client_debug_bounds.c"
       - "trunk/user/802.1x/src/rtdot1x.c"
@@ -153,6 +157,17 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
         run: /tmp/8021x-radius-server-switch
+      - name: Compile RADIUS response ACK policy regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_client_response_policy.c \
+            -o /tmp/8021x-radius-response-ack
+      - name: Run RADIUS response ACK policy regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-response-ack
       - name: Compile Microsoft RADIUS vendor subattribute bounds regression with GNU89 Werror and sanitizers
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

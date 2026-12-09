@@ -1,3 +1,11 @@
+## 2026-12-09 — Do not let unauthenticated RADIUS replies ACK pending requests
+
+- `Radius_client_receive()` removed a request from the retransmission queue as soon as the response Identifier matched, before any registered handler checked the Response-Authenticator / Message-Authenticator. `ieee802_1x_receive_auth()` returned UNKNOWN on failed authentication, but the caller had already freed the request. A spoofed response with a guessed 8-bit Identifier could therefore cancel a legitimate authentication retry without a valid shared-secret authenticator.
+- The client now detaches the matched request while handlers run, frees it only when a handler returns PROCESSED or QUEUED, and requeues it when every handler rejects the response. Detaching prevents a challenge callback from finding/reusing the same Identifier while processing. The 802.1x handler now verifies the response and validates its code before station lookup; a cryptographically valid response for a station that has already disconnected is treated as processed and safely releases the stale request.
+- Added a GNU89 Werror ASan/UBSan regression for ACK decisions and source contracts proving ACK occurs only after handler acceptance and verification precedes station lookup. Exact-head Actions pending after commit.
+
+---
+
 ## 2026-12-09 — Align RADIUS queue checker with the helper return type
 
 - Exact-head 802.1x run `48369233702` on `18285c17dbf494a3042b506f0cd475ddeb37b90c` compiled and executed all GNU89 Werror ASan/UBSan regressions successfully. The Python production-source checker then stopped at a stale marker expecting `static void Radius_client_list_add()`; the current production helper correctly returns `int`.

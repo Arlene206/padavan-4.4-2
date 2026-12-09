@@ -15,6 +15,7 @@
 #include "eloop.h"
 #include "radius_client_retry_timer_policy.h"
 #include "radius_client_server_switch_policy.h"
+#include "radius_client_response_policy.h"
 #include "radius_client_packet_debug_policy.h"
 
 /* Defaults for RADIUS retransmit values (exponential backoff) */
@@ -36,6 +37,13 @@ static void Radius_client_msg_free(struct radius_msg_list *req)
 	Radius_msg_free(req->msg);
 	free(req->msg);
 	free(req);
+}
+
+static void Radius_client_msg_requeue(rtapd *rtapd, struct radius_msg_list *req)
+{
+	req->next = rtapd->radius->msgs;
+	rtapd->radius->msgs = req;
+	rtapd->radius->num_msgs++;
 }
 
 int Radius_client_register(rtapd *apd, RadiusType msg_type,
@@ -390,35 +398,39 @@ static void Radius_client_receive(int sock, void *eloop_ctx, void *sock_ctx)
 		goto fail;
 	}
 
-	/* Remove ACKed RADIUS packet from retransmit list */
+	/* Detach while handlers run so a challenge callback can safely send a
+	 * new request without finding/reusing this Identifier. Only an accepted
+	 * response consumes the detached request. */
 	if (prev_req)
 		prev_req->next = req->next;
 	else
 		rtapd->radius->msgs = req->next;
-	rtapd->radius->num_msgs--;
+	rtapd->radius->num_msgs =
+		radius_client_pending_count_after_remove(rtapd->radius->num_msgs);
 
 	for (i = 0; i < num_handlers; i++)
 	{
 		RadiusRxResult res;
-		res = handlers[i].handler(rtapd, msg, req->msg, req->shared_secret, req->shared_secret_len, handlers[i].data);
-		switch (res) 
+
+		res = handlers[i].handler(rtapd, msg, req->msg, req->shared_secret,
+					  req->shared_secret_len, handlers[i].data);
+		if (!radius_client_response_should_ack(
+			    res, RADIUS_RX_PROCESSED, RADIUS_RX_QUEUED))
+			continue;
+
+		if (res == RADIUS_RX_PROCESSED)
 		{
-			case RADIUS_RX_PROCESSED:
 			Radius_msg_free(msg);
 			free(msg);
-			/* continue */
-			case RADIUS_RX_QUEUED:
-			Radius_client_msg_free(req);
-			return;
-			case RADIUS_RX_UNKNOWN:
-			/* continue with next handler */
-			break;
 		}
+		Radius_client_msg_free(req);
+		return;
 	}
 
-	DBGPRINT(RT_DEBUG_ERROR,"No RADIUS RX handler found (type=%d code=%d id=%d) - dropping "
-		   "packet\n", msg_type, msg->hdr->code, msg->hdr->identifier);
-	Radius_client_msg_free(req);
+	DBGPRINT(RT_DEBUG_WARN,
+		 "No RADIUS RX handler accepted response (type=%d code=%d id=%d); retaining request for retry\n",
+		 msg_type, msg->hdr->code, msg->hdr->identifier);
+	Radius_client_msg_requeue(rtapd, req);
 
  fail:
 	Radius_msg_free(msg);
