@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/wpa-supplicant-daemon-pidfile.yml"
       - "trunk/user/wpa_supplicant/src/src/utils/os_daemonize_pidfile.h"
+      - "trunk/user/wpa_supplicant/src/src/utils/os_exec_wait_policy.h"
       - "trunk/user/wpa_supplicant/src/src/utils/os_unix.c"
       - "trunk/user/wpa_supplicant/src/src/utils/os_internal.c"
       - "trunk/user/wpa_supplicant/src/src/utils/tests/os_daemonize_pidfile.c"
@@ -16,6 +17,7 @@ on:
     paths:
       - ".github/workflows/wpa-supplicant-daemon-pidfile.yml"
       - "trunk/user/wpa_supplicant/src/src/utils/os_daemonize_pidfile.h"
+      - "trunk/user/wpa_supplicant/src/src/utils/os_exec_wait_policy.h"
       - "trunk/user/wpa_supplicant/src/src/utils/os_unix.c"
       - "trunk/user/wpa_supplicant/src/src/utils/os_internal.c"
       - "trunk/user/wpa_supplicant/src/src/utils/tests/os_daemonize_pidfile.c"

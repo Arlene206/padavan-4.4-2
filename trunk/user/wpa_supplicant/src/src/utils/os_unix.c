@@ -26,6 +26,7 @@
 #include "os.h"
 #include "common.h"
 #include "os_daemonize_pidfile.h"
+#include "os_exec_wait_policy.h"
 
 #ifdef WPA_TRACE
 
@@ -833,9 +834,10 @@ int os_exec(const char *program, const char *arg, int wait_completion)
 		return -1;
 	}
 
-	if (wait_completion) {
-		/* wait for the child process to complete in the parent */
-		waitpid(pid, &pid_status, 0);
+	if (wait_completion &&
+	    wpa_os_exec_wait_for_child(pid, &pid_status, waitpid) != 0) {
+		perror("waitpid");
+		return -1;
 	}
 
 	return 0;

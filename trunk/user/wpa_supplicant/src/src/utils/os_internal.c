@@ -23,6 +23,7 @@
 #undef OS_REJECT_C_LIB_FUNCTIONS
 #include "common.h"
 #include "os_daemonize_pidfile.h"
+#include "os_exec_wait_policy.h"
 
 void os_sleep(os_time_t sec, os_time_t usec)
 {
@@ -570,9 +571,10 @@ int os_exec(const char *program, const char *arg, int wait_completion)
 		return -1;
 	}
 
-	if (wait_completion) {
-		/* wait for the child process to complete in the parent */
-		waitpid(pid, &pid_status, 0);
+	if (wait_completion &&
+	    wpa_os_exec_wait_for_child(pid, &pid_status, waitpid) != 0) {
+		wpa_printf(MSG_ERROR, "waitpid: %s", strerror(errno));
+		return -1;
 	}
 
 	return 0;

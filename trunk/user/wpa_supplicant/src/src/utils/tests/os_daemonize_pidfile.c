@@ -6,9 +6,11 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "os_daemonize_pidfile.h"
+#include "os_exec_wait_policy.h"
 
 static void
 write_file(const char *path, const char *text)
@@ -278,12 +280,154 @@ test_unsafe_parent_and_invalid_arguments(const char *directory)
     assert(errno == EINVAL);
 }
 
+struct injected_wait_step {
+    pid_t result;
+    int status;
+    int error;
+};
+
+struct injected_waiter {
+    const struct injected_wait_step *steps;
+    size_t step_count;
+    size_t step_index;
+    pid_t expected_pid;
+    unsigned int calls;
+};
+
+static struct injected_waiter *active_waiter;
+
+static pid_t
+injected_waitpid(pid_t pid, int *status, int options)
+{
+    const struct injected_wait_step *step;
+
+    assert(active_waiter != NULL);
+    assert(pid == active_waiter->expected_pid);
+    assert(options == 0);
+    assert(active_waiter->step_index < active_waiter->step_count);
+    step = &active_waiter->steps[active_waiter->step_index++];
+    active_waiter->calls++;
+    if (step->result < 0) {
+        errno = step->error;
+        return -1;
+    }
+    *status = step->status;
+    return step->result;
+}
+
+static void
+test_os_exec_wait_retries_eintr_until_exact_child_is_reaped(void)
+{
+    static const struct injected_wait_step steps[] = {
+        { -1, 0, EINTR }, { -1, 0, EINTR }, { 42, 0x1234, 0 }
+    };
+    struct injected_waiter waiter;
+    int status = -1;
+
+    memset(&waiter, 0, sizeof(waiter));
+    waiter.steps = steps;
+    waiter.step_count = sizeof(steps) / sizeof(steps[0]);
+    waiter.expected_pid = 42;
+    active_waiter = &waiter;
+    assert(wpa_os_exec_wait_for_child(42, &status, injected_waitpid) == 0);
+    assert(errno == 0);
+    assert(waiter.calls == 3U && waiter.step_index == 3U);
+    assert(status == 0x1234);
+    active_waiter = NULL;
+}
+
+static void
+test_os_exec_wait_preserves_terminal_wait_errors(void)
+{
+    static const struct injected_wait_step steps[] = {
+        { -1, 0, ECHILD }
+    };
+    struct injected_waiter waiter;
+    int status = 0;
+
+    memset(&waiter, 0, sizeof(waiter));
+    waiter.steps = steps;
+    waiter.step_count = 1;
+    waiter.expected_pid = 43;
+    active_waiter = &waiter;
+    errno = 0;
+    assert(wpa_os_exec_wait_for_child(43, &status, injected_waitpid) == -1);
+    assert(errno == ECHILD);
+    assert(waiter.calls == 1U);
+    active_waiter = NULL;
+}
+
+static void
+test_os_exec_wait_rejects_unexpected_wait_results(void)
+{
+    static const struct injected_wait_step zero_step[] = {
+        { 0, 0, 0 }
+    };
+    static const struct injected_wait_step wrong_pid_step[] = {
+        { 45, 0, 0 }
+    };
+    struct injected_waiter waiter;
+    int status = 0;
+
+    memset(&waiter, 0, sizeof(waiter));
+    waiter.steps = zero_step;
+    waiter.step_count = 1;
+    waiter.expected_pid = 44;
+    active_waiter = &waiter;
+    assert(wpa_os_exec_wait_for_child(44, &status, injected_waitpid) == -1);
+    assert(errno == ECHILD);
+    active_waiter = NULL;
+
+    memset(&waiter, 0, sizeof(waiter));
+    waiter.steps = wrong_pid_step;
+    waiter.step_count = 1;
+    waiter.expected_pid = 44;
+    active_waiter = &waiter;
+    assert(wpa_os_exec_wait_for_child(44, &status, injected_waitpid) == -1);
+    assert(errno == EIO);
+    active_waiter = NULL;
+}
+
+static void
+test_os_exec_wait_validates_arguments(void)
+{
+    int status = 0;
+
+    assert(wpa_os_exec_wait_for_child(0, &status, injected_waitpid) == -1);
+    assert(errno == EINVAL);
+    assert(wpa_os_exec_wait_for_child(-1, &status, injected_waitpid) == -1);
+    assert(errno == EINVAL);
+    assert(wpa_os_exec_wait_for_child(42, NULL, injected_waitpid) == -1);
+    assert(errno == EINVAL);
+    assert(wpa_os_exec_wait_for_child(42, &status, NULL) == -1);
+    assert(errno == EINVAL);
+}
+
+static void
+test_os_exec_wait_reaps_real_child(void)
+{
+    pid_t child = fork();
+    int status = 0;
+
+    assert(child >= 0);
+    if (child == 0)
+        _exit(7);
+    assert(wpa_os_exec_wait_for_child(child, &status, waitpid) == 0);
+    assert(WIFEXITED(status));
+    assert(WEXITSTATUS(status) == 7);
+}
+
 int
 main(void)
 {
     char directory[] = "/tmp/wpa-daemon-pidfile.XXXXXX";
 
     assert(mkdtemp(directory) != NULL);
+    test_os_exec_wait_retries_eintr_until_exact_child_is_reaped();
+    test_os_exec_wait_preserves_terminal_wait_errors();
+    test_os_exec_wait_rejects_unexpected_wait_results();
+    test_os_exec_wait_validates_arguments();
+    test_os_exec_wait_reaps_real_child();
     test_pidfile_writer_retries_and_resets_after_progress();
     test_pidfile_writer_bounds_consecutive_eintr();
     test_pidfile_writer_rejects_invalid_progress();
@@ -293,6 +437,6 @@ main(void)
     test_non_daemon_cleanup_does_not_remove_existing_file(directory);
     test_cleanup_preserves_replacement(directory);
     test_unsafe_parent_and_invalid_arguments(directory);
-    puts("wpa_supplicant daemon PID-file atomic publication/identity cleanup regression: PASS");
+    puts("wpa_supplicant daemon PID-file and os_exec child-wait regression: PASS");
     return 0;
 }

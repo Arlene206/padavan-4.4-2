@@ -1,3 +1,11 @@
+## 2026-12-09 — Retry interrupted wpa_supplicant external-command waits
+
+- The POSIX and internal OS backends implemented `os_exec(..., wait_completion=1)` with one unchecked `waitpid(pid, &pid_status, 0)`. A caught signal can make `waitpid()` return `EINTR`; `os_exec()` then returned success although the requested command was still running and had not been reaped.
+- Added a shared wait policy that retries only `EINTR`, accepts only the exact child PID, preserves terminal wait errors and rejects impossible zero/wrong-child results. Both `os_unix.c` and `os_internal.c` now return `-1` when the requested completion wait fails. The asynchronous (`wait_completion=0`) path is unchanged; child exit status remains outside this API's documented return contract.
+- Extended the existing GNU89 Werror ASan/UBSan wpa daemon regression with injected repeated-EINTR/terminal-error/result/argument tests and a real fork/waitpid child test; extended the production checker and workflow trigger for the new policy header. Exact-head Actions pending. No target firmware or hardware test claimed.
+
+---
+
 ## 2026-12-09 — Match the bootchartd wait checker to the wrapped call
 
 - The policy binary passed on `72a342c`, including archive-status cases, but the source checker failed because it searched for the full retry invocation as one line while production wraps the argument list over two lines.

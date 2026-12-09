@@ -49,6 +49,34 @@ def main() -> None:
         require('fopen(pid_file, "w")' not in source and "unlink(pid_file)" not in source,
                 f"{source_name} retains unsafe direct PID-file truncation/removal")
 
+    wait_policy = (UTILS / "os_exec_wait_policy.h").read_text()
+    for source_name in ("os_unix.c", "os_internal.c"):
+        source = (UTILS / source_name).read_text()
+        require('#include "os_exec_wait_policy.h"' in source,
+                f"{source_name} does not include the shared os_exec wait policy")
+        execute = body(source, "int os_exec(")
+        normalized_execute = " ".join(execute.split())
+        require("if (wait_completion && wpa_os_exec_wait_for_child(pid, &pid_status, waitpid) != 0)" in normalized_execute,
+                f"{source_name} does not wait for the exact child or propagate wait errors")
+        require("waitpid(pid, &pid_status, 0)" not in execute,
+                f"{source_name} still ignores an interruptible waitpid result")
+        require("return -1;" in execute,
+                f"{source_name} does not propagate child-wait failure")
+    wait_body = body(wait_policy, "wpa_os_exec_wait_for_child(")
+    require("result < 0 && errno == EINTR" in wait_body and
+            "continue;" in wait_body and
+            "result == child_pid" in wait_body and
+            "errno = ECHILD" in wait_body,
+            "os_exec wait policy must retry EINTR and validate the exact child PID")
+    for required in (
+        "test_os_exec_wait_retries_eintr_until_exact_child_is_reaped",
+        "test_os_exec_wait_preserves_terminal_wait_errors",
+        "test_os_exec_wait_rejects_unexpected_wait_results",
+        "test_os_exec_wait_validates_arguments",
+        "test_os_exec_wait_reaps_real_child",
+    ):
+        require(required in test, f"os_exec wait regression is missing: {required}")
+
     makefile = (ROOT / "trunk/user/wpa_supplicant/src/wpa_supplicant/Makefile").read_text()
     require("CONFIG_OS=unix" in makefile,
             "the package's default Unix OS backend is no longer explicit")
