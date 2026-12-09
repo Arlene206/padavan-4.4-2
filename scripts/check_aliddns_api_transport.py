@@ -542,7 +542,7 @@ require('aliddns_keeper_group_isolated "$aliddns_pid" "$aliddns_proc_root"' in s
         stop_keeper.count('sleep 1 || {') == 2 and
         'graceful keeper stop wait failed' in stop_keeper and
         'post-KILL keeper wait failed' in stop_keeper and
-        'ALIDDNS_KEEPER_STOP_GROUP_PIDS' in keeper_stop_refresh and
+        'ALIDDNS_KEEPER_STOP_GROUP_IDENTITIES' in keeper_stop_refresh and
         'ALIDDNS_KEEPER_STOP_LEGACY_PIDS' in keeper_stop_refresh,
         "keeper stop must terminate the isolated worker group, preserve legacy PID-only cleanup, and retain bounded TERM/KILL postconditions")
 require('"$aliddns_session_helper" "$scriptfilepath" keep' in keeper_start and

@@ -1219,7 +1219,6 @@ aliddns_stop_keeper() {
 	aliddns_stop_pids="$ALIDDNS_KEEPER_MATCHING_PIDS"
 	[ -n "$aliddns_stop_pids" ] || return 0
 	ALIDDNS_KEEPER_STOP_PROC_ROOT="$aliddns_proc_root"
-	ALIDDNS_KEEPER_STOP_GROUP_PIDS=""
 	ALIDDNS_KEEPER_STOP_GROUP_IDENTITIES=""
 	ALIDDNS_KEEPER_STOP_LEGACY_PIDS=""
 	for aliddns_pid in $aliddns_stop_pids; do
@@ -1234,11 +1233,6 @@ aliddns_stop_keeper() {
 					ALIDDNS_KEEPER_STOP_GROUP_IDENTITIES="$ALIDDNS_KEEPER_STOP_GROUP_IDENTITIES $aliddns_group_identity"
 				else
 					ALIDDNS_KEEPER_STOP_GROUP_IDENTITIES="$aliddns_group_identity"
-				fi
-				if [ -n "$ALIDDNS_KEEPER_STOP_GROUP_PIDS" ]; then
-					ALIDDNS_KEEPER_STOP_GROUP_PIDS="$ALIDDNS_KEEPER_STOP_GROUP_PIDS $aliddns_pid"
-				else
-					ALIDDNS_KEEPER_STOP_GROUP_PIDS="$aliddns_pid"
 				fi
 			else
 				aliddns_group_status=$?
