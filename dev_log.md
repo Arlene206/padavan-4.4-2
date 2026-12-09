@@ -1,3 +1,10 @@
+## 2026-12-09 — Remove obsolete predicate calls from lease-time regression
+
+- The exact-SHA GNU89 build caught three stale test assertions still calling the removed `miniupnpd_lease_time_is_valid()` predicate after the tests and production paths were consolidated on `miniupnpd_lease_time_to_uint()`. The failure occurred at compile time before ASan/UBSan execution; the regression now exercises the replacement conversion API only.
+- Parent main: `6087a6baa9cce12a31eb0d11accfad0f3315863c`. Exact-SHA GNU89, ASan/UBSan and source-contract validation pending.
+
+---
+
 ## 2026-12-09 — Align lease clock range assertion with conversion helper
 
 - The time-domain consolidation renamed the widened intermediate from `now_value` to `wide_value` inside `miniupnpd_lease_time_to_uint()`. Updated the source checker to assert the active intermediate used by the centralized range check.

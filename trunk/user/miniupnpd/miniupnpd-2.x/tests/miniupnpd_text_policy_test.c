@@ -206,9 +206,6 @@ test_lease_expiry_time_policy(void)
 	time_t now = (time_t)INT_MAX;
 	unsigned int available = UINT_MAX - (unsigned int)now;
 
-	assert(miniupnpd_lease_time_is_valid((time_t)0));
-	assert(miniupnpd_lease_time_is_valid((time_t)1));
-	assert(!miniupnpd_lease_time_is_valid((time_t)-1));
 	assert(miniupnpd_lease_expiry_from_time(now, 0U, &expiry) == 0);
 	assert(expiry == 0U);
 	assert(miniupnpd_lease_expiry_from_time(now, available, &expiry) == 0);
