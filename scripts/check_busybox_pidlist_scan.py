@@ -7,6 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BB = ROOT / "trunk/user/busybox/busybox-1.24.x"
 KILL = (BB / "procps/kill.c").read_text()
 PIDOF = (BB / "procps/pidof.c").read_text()
+PIDOF_SINGLE_POLICY = (BB / "include/pidof_single_policy.h").read_text()
+PIDOF_SINGLE_TEST = (BB / "libbb/tests/pidof_single_policy.c").read_text()
 BOOTCHARTD = (BB / "init/bootchartd.c").read_text()
 HALT = (BB / "init/halt.c").read_text()
 SESTATUS = (BB / "selinux/sestatus.c").read_text()
@@ -343,6 +345,23 @@ require(pidof_scan < pidof_guard < pidof_reverse,
 require("scan_failed ? EXIT_FAILURE : first" in pidof,
         "pidof must report incomplete enumeration as failure")
 
+pidof_cleanup = pidof.index("free(pidList);", pidof_reverse)
+pidof_single_policy = pidof.index("pidof_single_should_stop_after_match(", pidof_cleanup)
+pidof_outer_stop = pidof.index("break;", pidof_single_policy)
+pidof_next_name = pidof.index("argv++", pidof_outer_stop)
+require(pidof_cleanup < pidof_single_policy < pidof_outer_stop < pidof_next_name and
+        "ENABLE_FEATURE_PIDOF_SINGLE && (opt & OPT_SINGLE)" in
+        pidof[pidof_single_policy:pidof_next_name] and
+        "!first" in pidof[pidof_single_policy:pidof_next_name],
+        "pidof -s must stop the outer NAME loop only after emitting its first non-omitted PID")
+require("pidof_single_should_stop_after_match" in PIDOF_SINGLE_POLICY and
+        "pidof_single_should_stop_after_match(1, 1) == 1" in PIDOF_SINGLE_TEST and
+        "pidof_single_should_stop_after_match(1, 0) == 0" in PIDOF_SINGLE_TEST,
+        "pidof -s regression must cover found and no-result names")
+require('"trunk/user/busybox/busybox-1.24.x/include/pidof_single_policy.h"' in WORKFLOW and
+        '"trunk/user/busybox/busybox-1.24.x/libbb/tests/pidof_single_policy.c"' in WORKFLOW,
+        "procps workflow must run when the pidof policy or regression test changes")
+
 boot_stop = body(BOOTCHARTD, "static int bootchartd_stop_processes(")
 boot_scan = boot_stop.index("while ((proc = procps_scan(")
 boot_match = boot_stop.index('procps_status_matches_name(proc, "bootchartd")', boot_scan)
@@ -503,6 +522,8 @@ required_paths = (
     "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_pidlist_policy.c",
     "trunk/user/busybox/busybox-1.24.x/procps/kill.c",
     "trunk/user/busybox/busybox-1.24.x/procps/pidof.c",
+    "trunk/user/busybox/busybox-1.24.x/include/pidof_single_policy.h",
+    "trunk/user/busybox/busybox-1.24.x/libbb/tests/pidof_single_policy.c",
     "trunk/user/busybox/busybox-1.24.x/selinux/sestatus.c",
 )
 for path in required_paths:

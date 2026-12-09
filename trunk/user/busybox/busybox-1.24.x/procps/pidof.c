@@ -37,6 +37,7 @@
 
 #include "libbb.h"
 #include "procps_pidlist_policy.h"
+#include "pidof_single_policy.h"
 
 enum {
 	IF_FEATURE_PIDOF_SINGLE(OPTBIT_SINGLE,)
@@ -111,6 +112,10 @@ int pidof_main(int argc UNUSED_PARAM, char **argv)
 #endif
 		}
 		free(pidList);
+		if (pidof_single_should_stop_after_match(
+				ENABLE_FEATURE_PIDOF_SINGLE && (opt & OPT_SINGLE),
+					!first))
+			break;
 		argv++;
 	}
 	if (!first)
