@@ -278,8 +278,6 @@ exit 0
             f"1 (init) S {proc_stat_fields}\n"
         )
         executable(bin_dir / "pidof", """#!/bin/sh
-    echo running > "$MOCK_STATE_FILE"
-fi
 case "$(cat "$MOCK_STATE_FILE")" in
     running)
         mkdir -p "$PL_PROC_ROOT/123"

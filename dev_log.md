@@ -1,7 +1,14 @@
+## 2026-12-08 — Fix the vlmcsd lifecycle test pidof fixture
+
+- Exact-head Process lifecycle run #48202047799 on `05b32895` failed before the launch-status assertion: a prior test refactor removed the call-count trigger but left an orphan `fi` and unconditional state mutation inside the generated mock pidof shell script, so /bin/sh returned syntax status 2.
+- Remove the stale lines from the fixture. The late-fork test remains event-driven: the mock logger injects the child only after it records the startup-timeout message, and the rollback then verifies/stops that specific process. New exact-head Process lifecycle Actions pending.
+
+---
+
 ## 2026-12-08 — Guard long and malformed smaps lines in BusyBox procps
 
 - Parent main: `bfe6f38af173192c2e5cc3c6193a1999523831cb`. `procps_read_smaps()` read mapping lines with a 1024-byte `fgets()`; a long path could continue into another buffer, and a hyphen in that continuation would be misread as a new mapping header. That malformed fragment then reached unbounded `skip_fields()`.
-- Drain each truncated line continuation before parsing the next record; bound the four smaps header-field searches to the bytes read, and return EPROTO on an incomplete header. GNU89/ASan/UBSan helper regression passed in exact SHA run #48202047861; the source checker then failed solely because its new extraction anchor searched for literal backslash-n rather than actual line breaks. The current commit fixes that checker boundary and reruns the complete workflow.
+- Drain each truncated line continuation before parsing the next record; bound the four smaps header-field searches to the bytes read, and return EPROTO on an incomplete header. GNU89/ASan/UBSan helper regression passed in exact SHA run #48202047861; the source checker then failed solely because its extraction anchor searched for literal backslash-n rather than actual line breaks. Follow-up `5c9cee2f` uses the next function symbol as the boundary; exact-head run #48202516453 was still in progress at last check.
 ---
 
 ## 2026-12-08 — Capture errno on udhcp socket-creation failures
