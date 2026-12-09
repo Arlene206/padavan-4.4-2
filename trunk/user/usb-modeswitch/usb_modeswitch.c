@@ -579,7 +579,7 @@ int main(int argc, char **argv)
 	if (searchMode != SEARCH_BUSDEV && (TargetVendor || TargetClass)) {
 		SHOW_PROGRESS(output,"Look for target devices ...\n");
 		search_devices(&targetDeviceCount, TargetVendor, TargetProductList, TargetClass, 0,
-				SEARCH_TARGET); 
+				SEARCH_TARGET);
 		if (usb_modeswitch_device_scan_result_is_error(targetDeviceCount)) {
 			fprintf(stderr, "Could not reliably enumerate target USB devices. Abort\n");
 			abortExit();
@@ -601,7 +601,7 @@ int main(int argc, char **argv)
 		return EXIT_FAILURE;
 	}
 	dev = search_devices(&numDefaults, DefaultVendor, DefaultProductList, TargetClass,
-		Configuration, searchMode); 
+		Configuration, searchMode);
 	if (usb_modeswitch_device_scan_result_is_error(numDefaults)) {
 		fprintf(stderr, "Could not reliably enumerate default USB devices. Abort\n");
 		abortExit();

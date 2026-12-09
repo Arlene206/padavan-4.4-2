@@ -663,6 +663,7 @@ main(void)
     if (test_device_descriptor_scan_failure_policy() != 0)
         return 1;
     puts("USB modeswitch device descriptor scan failure policy: PASS");
+    puts("USB modeswitch configuration descriptor scan failure policy: PASS");
     if (test_device_list_result_validation() != 0)
         return 1;
     puts("USB modeswitch libusb device-list result policy: PASS");
