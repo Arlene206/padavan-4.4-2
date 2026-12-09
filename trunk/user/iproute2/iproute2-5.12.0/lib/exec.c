@@ -6,6 +6,7 @@
 
 #include "utils.h"
 #include "namespace.h"
+#include "iproute2_waitpid_policy.h"
 
 int cmd_exec(const char *cmd, char **argv, bool do_fork,
 	     int (*setup)(void *), void *arg)
@@ -23,7 +24,7 @@ int cmd_exec(const char *cmd, char **argv, bool do_fork,
 
 		if (pid != 0) {
 			/* Parent  */
-			if (waitpid(pid, &status, 0) < 0) {
+			if (iproute2_wait_for_child(pid, &status, waitpid) < 0) {
 				perror("waitpid");
 				exit(1);
 			}

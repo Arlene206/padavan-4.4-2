@@ -34,6 +34,7 @@ on:
       - "trunk/user/frp/frp_script.sh"
       - "trunk/user/frp/frp_download.sh"
       - "trunk/user/poptop/**"
+      - "trunk/user/iproute2/**"
       - "trunk/user/firefly/**"
       - "trunk/libs/libav/**"
       - "trunk/libs/libsqlite/Makefile"
