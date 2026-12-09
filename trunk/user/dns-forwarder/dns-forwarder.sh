@@ -544,6 +544,19 @@ dns_forwarder_read_enable_state() {
   esac
 }
 
+# A detached launcher may publish a late child after the final readiness
+# probe. Reconcile with the same identity-safe stop path before returning.
+dns_forwarder_start_rollback() {
+  dns_forwarder_rollback_primary_status="$1"
+  if func_stop; then
+    logger -t "DNS Forwarder" "startup rollback confirmed daemon absence"
+  else
+    dns_forwarder_rollback_cleanup_status=$?
+    logger -t "DNS Forwarder" "startup rollback could not confirm daemon absence (status=$dns_forwarder_rollback_cleanup_status)"
+  fi
+  return "$dns_forwarder_rollback_primary_status"
+}
+
 func_start() {
   # restart pins the checked selector before stopping the existing daemon.
   if [ "${dns_forwarder_enable_snapshot:-0}" != 1 ]; then
@@ -601,12 +614,14 @@ func_start() {
       1) ;;
       *)
         logger -t "DNS Forwarder" "cannot verify startup daemon state"
-        return 2
+        dns_forwarder_start_rollback 2
+        return $?
         ;;
     esac
     if [ "$attempt" -ge 3 ]; then
       logger -t "DNS Forwarder" "launcher returned success but no daemon appeared"
-      return 1
+      dns_forwarder_start_rollback 1
+      return $?
     fi
     attempt=$((attempt + 1))
     sleep 1

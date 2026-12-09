@@ -303,6 +303,25 @@ with tempfile.TemporaryDirectory(prefix="dns-forwarder-cwd-") as tmp:
     assert result.returncode == 0, result.stderr.decode(errors="replace")
     assert marker.read_text(encoding="utf-8") == "start"
 
+start_pos = source.index("func_start() {")
+start_end = source.index("\ndns_forwarder_locked_action()", start_pos)
+start_body = source[start_pos:start_end]
+unknown_pos = start_body.index('logger -t "DNS Forwarder" "cannot verify startup daemon state"')
+unknown_rollback_pos = start_body.index("dns_forwarder_start_rollback 2", unknown_pos)
+timeout_pos = start_body.index('logger -t "DNS Forwarder" "launcher returned success but no daemon appeared"')
+timeout_rollback_pos = start_body.index("dns_forwarder_start_rollback 1", timeout_pos)
+assert unknown_pos < unknown_rollback_pos
+assert timeout_pos < timeout_rollback_pos
+rollback_pos = source.index("dns_forwarder_start_rollback() {")
+rollback_end = source.index("\n}\n\nfunc_start() {", rollback_pos)
+rollback_body = source[rollback_pos:rollback_end]
+assert "if func_stop; then" in rollback_body
+assert "startup rollback confirmed daemon absence" in rollback_body
+assert "startup rollback could not confirm daemon absence" in rollback_body
+assert 'return "$dns_forwarder_rollback_primary_status"' in rollback_body
+assert "FAKE_START_LATE_PID=1" in test
+assert 'grep -F -- "-TERM 123" "$FAKE_SIGNAL_LOG"' in test
+
 print("DNS Forwarder launch path working-directory regression: PASS")
 print("DNS Forwarder service, installer and execvp source contracts: PASS")
 

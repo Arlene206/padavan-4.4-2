@@ -172,6 +172,22 @@ exit 0
 STUB
 cat > "$tmp/bin/logger" <<'STUB'
 #!/bin/sh
+case "$*" in
+  *"launcher returned success but no daemon appeared"*)
+    if [ "${FAKE_START_LATE_PID:-0}" = 1 ]; then
+      printf '%s\\n' 123 > "$FAKE_RUNNING_FILE"
+      mkdir -p "$PL_PROC_ROOT/123"
+      printf '%s (dns-forwarder) S' 123 > "$PL_PROC_ROOT/123/stat"
+      fake_index=0
+      while [ "$fake_index" -lt 18 ]; do
+        printf ' 0' >> "$PL_PROC_ROOT/123/stat"
+        fake_index=$((fake_index + 1))
+      done
+      printf ' 1400\\n' >> "$PL_PROC_ROOT/123/stat"
+      ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/123/exe"
+    fi
+    ;;
+esac
 exit 0
 STUB
 chmod 700 "$tmp/bin/"*
@@ -438,12 +454,25 @@ FAKE_ENABLED=1 FAKE_START_FAIL=1
 export FAKE_ENABLED FAKE_START_FAIL
 run_status 23 start
 [ ! -e "$FAKE_RUNNING_FILE" ]
-FAKE_START_FAIL=0 FAKE_START_NO_PID=1
-export FAKE_START_FAIL FAKE_START_NO_PID
+FAKE_START_FAIL=0 FAKE_START_NO_PID=1 FAKE_START_LATE_PID=1
+export FAKE_START_FAIL FAKE_START_NO_PID FAKE_START_LATE_PID
+: > "$FAKE_SIGNAL_LOG"
 run_status 1 start
-[ ! -e "$FAKE_RUNNING_FILE" ]
-FAKE_START_NO_PID=0
-export FAKE_START_NO_PID
+[ ! -e "$FAKE_RUNNING_FILE" ] || {
+  echo "late DNS Forwarder child survived failed readiness rollback" >&2
+  exit 1
+}
+[ ! -d "$PL_PROC_ROOT/123" ] || {
+  echo "late DNS Forwarder procfs entry survived failed readiness rollback" >&2
+  exit 1
+}
+[ "$(cat "$FAKE_SIGNAL_LOG")" = "-TERM 123" ] || {
+  echo "failed readiness rollback did not signal the late child by verified PID: $(cat "$FAKE_SIGNAL_LOG")" >&2
+  exit 1
+}
+FAKE_START_NO_PID=0 FAKE_START_LATE_PID=0
+export FAKE_START_NO_PID FAKE_START_LATE_PID
+
 
 
 # A same-name process with a different executable is UNKNOWN and must never
