@@ -17,6 +17,7 @@ TEST = ROOT / "trunk/user/usb-modeswitch/tests/argument_bounds.c"
 WORKFLOW = ROOT / ".github/workflows/usb-modeswitch-argument-bounds.yml"
 DISPATCHER_SOURCE = ROOT / "trunk/user/usb-modeswitch/dispatcher.c"
 DISPATCHER_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_dispatcher_argument_policy.h"
+UDEV_WRAPPER = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch.sh"
 
 
 def fail(message: str) -> None:
@@ -36,6 +37,7 @@ test = TEST.read_text()
 workflow = WORKFLOW.read_text()
 dispatcher = DISPATCHER_SOURCE.read_text()
 dispatcher_policy = DISPATCHER_POLICY.read_text()
+udev_wrapper = UDEV_WRAPPER.read_text()
 
 if '#include "usb_modeswitch_argument_policy.h"' not in source:
     fail("production usb_modeswitch.c does not include the bounded argument helper")
@@ -406,6 +408,10 @@ if not reset_call < reset_terminal < reset_break < reset_retry_limit < reset_clo
 if "resetUSB();\n\t\tdevh = NULL;" in source:
     fail("main must not discard the reset handle before resetUSB closes it")
 
+
+if 'if [ $(expr "$1" : "--.*") ]; then' in udev_wrapper or \
+   'case "$1" in\\n\\t--*)' not in udev_wrapper:
+    fail("udev wrapper must distinguish -- options from ordinary device-path arguments")
 
 if '#include "usb_modeswitch_transfer_policy.h"' not in source or \
    "usb_modeswitch_transfer_error_is_disconnect" not in transfer_policy or \

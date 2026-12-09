@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/usb-modeswitch-argument-bounds.yml"
       - "trunk/user/usb-modeswitch/Makefile"
+      - "trunk/user/usb-modeswitch/usb_modeswitch.sh"
       - "trunk/user/usb-modeswitch/usb_modeswitch.c"
       - "trunk/user/usb-modeswitch/usb_modeswitch.h"
       - "trunk/user/usb-modeswitch/dispatcher.c"
@@ -22,6 +23,7 @@ on:
     paths:
       - ".github/workflows/usb-modeswitch-argument-bounds.yml"
       - "trunk/user/usb-modeswitch/Makefile"
+      - "trunk/user/usb-modeswitch/usb_modeswitch.sh"
       - "trunk/user/usb-modeswitch/usb_modeswitch.c"
       - "trunk/user/usb-modeswitch/usb_modeswitch.h"
       - "trunk/user/usb-modeswitch/dispatcher.c"
@@ -51,5 +53,7 @@ jobs:
             -o /tmp/usb-modeswitch-argument-bounds
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/usb-modeswitch-argument-bounds
+      - name: Check POSIX udev wrapper syntax
+        run: sh -n trunk/user/usb-modeswitch/usb_modeswitch.sh
       - name: Check production parser and CI trigger contract
         run: python3 scripts/check_usb_modeswitch_arguments.py

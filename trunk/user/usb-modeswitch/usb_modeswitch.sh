@@ -17,7 +17,8 @@ device_in()
 	return 0
 }
 
-if [ $(expr "$1" : "--.*") ]; then
+case "$1" in
+	--*)
 	p_id=$4
 	if [ -z $p_id ]; then
 		prod=$5
@@ -36,7 +37,8 @@ if [ $(expr "$1" : "--.*") ]; then
 	else
 		v_id=$3
 	fi
-fi
+;; 
+esac
 PATH=/sbin:/usr/sbin:$PATH
 case "$1" in
 	--driver-bind)
