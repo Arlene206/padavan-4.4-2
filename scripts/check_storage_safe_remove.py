@@ -1295,14 +1295,30 @@ for daemon, signature in (
     require('storage_daemon_presence("' + daemon + '", NULL)' in state_fn,
             "storage daemon query must use tri-state inventory: " + daemon)
 ftp_stop = body(storage, "stop_ftp_locked(int *final_presence)")
-require("final_state = is_ftp_run();" in ftp_stop and
-        "*final_presence = final_state;" in ftp_stop and
-        "result = ftp_stop_status_result(status, final_state);" in ftp_stop and
-        "stop_errno = errno;" in ftp_stop and
-        "probe_errno = errno;" in ftp_stop and
-        "return result;" in ftp_stop and
+ftp_stop_compact = "".join(ftp_stop.split())
+require("final_state=is_ftp_run();" in ftp_stop_compact and
+        "*final_presence=final_state;" in ftp_stop_compact and
+        "result=ftp_stop_status_result(status,final_state);" in ftp_stop_compact and
+        "stop_errno=rc_service_stop_failure_errno(status,errno);" in ftp_stop_compact and
+        "probe_errno=errno;" in ftp_stop_compact and
+        "storage_service_stop_failure_errno(status,stop_errno,final_state,probe_errno)" in ftp_stop_compact and
+        "returnresult;" in ftp_stop_compact and
         "ftp_stop_status_result(int command_status, int final_presence)" in ftp_policy,
         "FTP stop must preserve the detailed command result and final tri-state presence")
+ftp_command = ftp_stop_compact.index("status=kill_services(svcs,")
+ftp_command_errno = ftp_stop_compact.index("stop_errno=rc_service_stop_failure_errno(status,errno);")
+ftp_final_reset = ftp_stop_compact.index("errno=0;", ftp_command_errno)
+ftp_final_state = ftp_stop_compact.index("final_state=is_ftp_run();")
+ftp_probe_errno = ftp_stop_compact.index("probe_errno=errno;")
+ftp_result = ftp_stop_compact.index("result=ftp_stop_status_result(status,final_state);")
+ftp_failure_errno = ftp_stop_compact.index(
+    "storage_service_stop_failure_errno(status,stop_errno,final_state,probe_errno)"
+)
+require(ftp_stop_compact.index("errno=0;") < ftp_command < ftp_command_errno <
+        ftp_final_reset < ftp_final_state < ftp_probe_errno < ftp_result <
+        ftp_failure_errno < ftp_stop_compact.rindex("returnresult;") <
+        ftp_stop_compact.rindex("return0;"),
+        "FTP stop must preserve command and final-probe errno in order")
 ftp_start = body(storage, "run_ftp_with_enable_state(int *started, int ftp_enabled)")
 require("process_state = is_ftp_run();" in ftp_start and
         "if (process_state == PROCESS_PRESENCE_RUNNING)" in ftp_start and
