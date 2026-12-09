@@ -69,7 +69,7 @@ for option, base, minimum, maximum, destination in (
     )
     if expected not in normalized_source:
         fail(f"-{option} numeric option is missing strict range validation")
-if re.search(r"\\b(?:strtol|strtoul|atoi|atol)\\s*\\(\\s*optarg", source):
+if re.search(r"\b(?:strtol|strtoul|atoi|atol)\s*\(\s*optarg", source):
     fail("readArguments still uses an unchecked numeric optarg parser")
 for parameter in (
     "TargetVendor", "TargetProduct", "TargetClass", "DefaultVendor",
