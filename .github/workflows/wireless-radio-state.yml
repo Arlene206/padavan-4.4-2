@@ -1941,6 +1941,15 @@ jobs:
           assert "nvram_get_checked(enabled_key" in helper
           assert "wireless_guest_schedule_read_value(" in helper
           assert "wireless_guest_schedule_resolve(" in helper
+          config_gate = helper.index("wireless_guest_schedule_config_status(")
+          clock_read = helper.index("time(&now)")
+          assert config_gate < clock_read
+          assert "wireless_guest_schedule_config_status(" in policy
+          config_policy = function_body(policy, "wireless_guest_schedule_config_status(")
+          assert "wireless_guest_schedule_date_valid(date)" in config_policy
+          assert "wireless_guest_schedule_time_valid(weekday_time)" in config_policy
+          assert "wireless_guest_schedule_time_valid(weekend_time)" in config_policy
+          assert "test_enabled_schedule_requires_complete_configuration" in test
 
           wl = function_body(source, "start_wifi_ap_wl(int radio_on)")
           wl_compact = "".join(wl.split())

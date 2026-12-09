@@ -73,6 +73,24 @@ wireless_guest_schedule_time_valid(const char *time)
 }
 
 /* Keep the legacy unrestricted default for absent or malformed schedules. */
+/*
+ * Checked startup paths require a complete, valid schedule once the radio or
+ * guest enable flag is set. Keep the legacy timecheck_wifi() fallback in
+ * wireless_guest_schedule_time_allowed(), but never let missing/corrupt
+ * checked NVRAM values silently turn an enabled guest AP on all day.
+ */
+static inline int
+wireless_guest_schedule_config_status(const char *date,
+                                      const char *weekday_time,
+                                      const char *weekend_time)
+{
+	if (!wireless_guest_schedule_date_valid(date) ||
+	    !wireless_guest_schedule_time_valid(weekday_time) ||
+	    !wireless_guest_schedule_time_valid(weekend_time))
+		return EINVAL;
+	return 0;
+}
+
 static inline int
 wireless_guest_schedule_time_allowed(const char *date, const char *weekday_time,
 				     const char *weekend_time, int weekday,

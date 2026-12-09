@@ -105,6 +105,36 @@ static int test_malformed_values_keep_legacy_unrestricted_default(void)
 	CHECK(wireless_guest_schedule_time_allowed("0111110", "09001700", "1000x100", 1, 12, 0) == 1);
 	return 0;
 }
+static int
+test_enabled_schedule_requires_complete_configuration(void)
+{
+	CHECK(wireless_guest_schedule_config_status(
+		"0111110", "09001700", "10001100") == 0);
+	CHECK(wireless_guest_schedule_config_status(
+		"0000000", "09001700", "10001100") == 0);
+
+	/* A missing or empty NVRAM field is not an unrestricted schedule. */
+	CHECK(wireless_guest_schedule_config_status(
+		NULL, "09001700", "10001100") == EINVAL);
+	CHECK(wireless_guest_schedule_config_status(
+		"0111110", "", "10001100") == EINVAL);
+	CHECK(wireless_guest_schedule_config_status(
+		"0111110", "09001700", NULL) == EINVAL);
+
+	/* Malformed selectors and out-of-range clock fields fail closed. */
+	CHECK(wireless_guest_schedule_config_status(
+		"01x1110", "09001700", "10001100") == EINVAL);
+	CHECK(wireless_guest_schedule_config_status(
+		"0111110", "24001700", "10001100") == EINVAL);
+	CHECK(wireless_guest_schedule_config_status(
+		"0111110", "09001700", "10001160") == EINVAL);
+
+	/* The compatibility helper retains its historical permissive fallback. */
+	CHECK(wireless_guest_schedule_time_allowed(
+		NULL, "09001700", "10001100", 1, 12, 0) == 1);
+	return 0;
+}
+
 static int test_band_schedule_key_mapping(void)
 {
 	const char *enabled_key = NULL, *date_key = NULL;
@@ -153,6 +183,7 @@ int main(void)
 	CHECK(test_weekend_and_week_boundary_overnight() == 0);
 	CHECK(test_cross_day_uses_previous_days_window() == 0);
 	CHECK(test_malformed_values_keep_legacy_unrestricted_default() == 0);
+	CHECK(test_enabled_schedule_requires_complete_configuration() == 0);
 	CHECK(test_checked_status_is_fail_closed() == 0);
 	puts("checked wireless guest schedule policy: PASS");
 	return 0;

@@ -1294,6 +1294,9 @@ wireless_guest_allowed_checked(int is_5g, int *allowed)
 	if (schedule_status == 0)
 		schedule_status = wireless_guest_schedule_read_value(
 			weekend_key, weekend_time, sizeof(weekend_time));
+	if (schedule_status == 0)
+		schedule_status = wireless_guest_schedule_config_status(
+			date, weekday_time, weekend_time);
 	if (schedule_status == 0) {
 		errno = 0;
 		if (time(&now) == (time_t)-1) {
