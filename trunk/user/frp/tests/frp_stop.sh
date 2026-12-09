@@ -158,6 +158,7 @@ FRP_MATCH_REPLACE_EXE=0
 FRP_MATCH_CALLS_FILE="$test_root/executable-match-calls"
 FRP_MATCH_CALLS=0
 FRP_SCAN_REUSE_ON_EXEC=0
+FRP_SCAN_REUSE_EXEC_CALLS=0
 FRP_SCAN_REUSE_TRIGGERED="$test_root/full-scan-reuse-triggered"
 frp_proc_executable_matches()
 {
@@ -165,10 +166,16 @@ frp_proc_executable_matches()
 	[ -L "$1" ] || return 1
 	[ "$1" -ef "$2" ] || return $?
 	if [ "$FRP_SCAN_REUSE_ON_EXEC" = "1" ] &&
-	   [ "$1" = "$FRP_PROC_ROOT/124/exe" ] &&
-	   [ ! -e "$FRP_SCAN_REUSE_TRIGGERED" ]; then
-		: > "$FRP_SCAN_REUSE_TRIGGERED"
-		frp_test_write_stat 123 frpc 200
+	   [ "$1" = "$FRP_PROC_ROOT/124/exe" ]; then
+		# The first executable check is the initial enumeration. Recycle PID
+		# 123 only on PID 124's second check, after PID 123 entered the
+		# verified-candidate set; the final generation sweep must catch it.
+		FRP_SCAN_REUSE_EXEC_CALLS=$((FRP_SCAN_REUSE_EXEC_CALLS + 1))
+		if [ "$FRP_SCAN_REUSE_EXEC_CALLS" -eq 2 ] &&
+		   [ ! -e "$FRP_SCAN_REUSE_TRIGGERED" ]; then
+			: > "$FRP_SCAN_REUSE_TRIGGERED"
+			frp_test_write_stat 123 frpc 200
+		fi
 	fi
 	if [ -n "$FRP_MATCH_REUSE_PID" ] &&
 	   [ "$1" = "$FRP_PROC_ROOT/$FRP_MATCH_REUSE_PID/exe" ]; then

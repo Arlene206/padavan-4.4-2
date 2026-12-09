@@ -592,6 +592,10 @@ require('eval("/usr/bin/frp.sh","restart")' in restart and
         'eval("/usr/bin/frp.sh","stop")' not in restart and
         'eval("/usr/bin/frp.sh","start")' not in restart,
         "RC restart must use the serialized launcher action and preserve the stop-before-start gate")
+require("FRP_SCAN_REUSE_EXEC_CALLS=0" in stop_test and
+        "FRP_SCAN_REUSE_EXEC_CALLS=$((FRP_SCAN_REUSE_EXEC_CALLS + 1))" in stop_test and
+        '[ "$FRP_SCAN_REUSE_EXEC_CALLS" -eq 2 ]' in stop_test,
+        "FRP late-reuse fixture must mutate an earlier PID only during the second-pass verification")
 for marker in ("FRPC survived stop", "FRPS survived stop",
                "KILL escalation", "stubborn FRPS", "failed cron removal",
                "five-plus-two poll bound", "same-name decoys",
