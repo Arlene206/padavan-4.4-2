@@ -24,10 +24,16 @@ assert "telnetd_sigchld_record(&got_sigchld);" in handler
 for forbidden in ("waitpid", "wait_any_nohang", "update_utmp", "G.sessions", "bb_perror_msg"):
     assert forbidden not in handler, forbidden
 
-assert "sigprocmask(SIG_BLOCK, &chld_set, &old_set)" in dispatch
-assert "telnetd_sigchld_take(&got_sigchld)" in dispatch
-assert "sigprocmask(SIG_SETMASK, &old_set, NULL)" in dispatch
+assert "telnetd_sigchld_snapshot_with(" in dispatch
+assert "telnetd_system_sigprocmask" in dispatch
+assert "snapshot_result == -1" in dispatch
+assert "snapshot_result == -2" in dispatch
+assert 'bb_perror_msg_and_die("restore SIGCHLD mask")' in dispatch
+assert "sigemptyset(&chld_set) < 0" in dispatch
+assert "sigaddset(&chld_set, SIGCHLD) < 0" in dispatch
 assert "telnetd_reap_children();" in dispatch
+assert "sigprocmask(SIG_SETMASK, &old_set, NULL)" in HEADER
+assert "if (observed)" in HEADER
 assert "telnetd_dispatch_sigchld();" in main_loop
 assert "telnetd_sigchld_record(&got_sigchld);" in SOURCE.split(
     "if (opt & OPT_WATCHCHILD)", 1
@@ -41,6 +47,11 @@ assert "goto again;" in timeout_result
 assert "lib-$(CONFIG_TELNETD)      += telnetd.o" in KBUILD
 
 for marker in (
+    "test_snapshot_restores_mask_and_preserves_signal_arriving_on_unblock",
+    "test_empty_snapshot_keeps_later_signal_pending",
+    "test_block_failure_does_not_clear_pending_flag",
+    "test_restore_failure_requeues_pending_and_requires_fatal_handling",
+    "test_snapshot_rejects_invalid_arguments",
     "test_signal_flag_coalesces_and_clears",
     "test_reaper_retries_eintr_and_drains_children",
     "test_no_ready_child_does_not_call_callback",

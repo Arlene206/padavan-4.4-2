@@ -60,6 +60,164 @@ record_reaped(pid_t child, int status, void *opaque)
     ++callback_count;
 }
 
+struct mask_script {
+    telnetd_sigchld_flag *pending;
+    sigset_t original_mask;
+    int fail_block;
+    int fail_restore;
+    int inject_on_restore;
+    int blocked;
+    unsigned int calls;
+};
+
+static int
+scripted_sigprocmask(int how, const sigset_t *set, sigset_t *old_set,
+                     void *context)
+{
+    struct mask_script *script = (struct mask_script *)context;
+
+    assert(script != NULL && set != NULL);
+    script->calls++;
+    if (how == SIG_BLOCK) {
+        if (script->fail_block) {
+            errno = EACCES;
+            return -1;
+        }
+        assert(script->blocked == 0);
+        if (old_set != NULL)
+            *old_set = script->original_mask;
+        script->blocked = 1;
+        return 0;
+    }
+
+    assert(how == SIG_SETMASK);
+    assert(script->blocked == 1);
+    if (script->inject_on_restore)
+        telnetd_sigchld_record(script->pending);
+    if (script->fail_restore) {
+        errno = EPERM;
+        return -1;
+    }
+    script->blocked = 0;
+    return 0;
+}
+
+static void
+init_mask_script(struct mask_script *script, telnetd_sigchld_flag *pending)
+{
+    memset(script, 0, sizeof(*script));
+    script->pending = pending;
+    assert(sigemptyset(&script->original_mask) == 0);
+}
+
+static void
+test_snapshot_restores_mask_and_preserves_signal_arriving_on_unblock(void)
+{
+    telnetd_sigchld_flag pending = 1;
+    struct mask_script script;
+    sigset_t chld_set;
+    int was_pending = 0;
+
+    init_mask_script(&script, &pending);
+    assert(sigemptyset(&chld_set) == 0);
+    assert(sigaddset(&chld_set, SIGCHLD) == 0);
+    script.inject_on_restore = 1;
+
+    assert(telnetd_sigchld_snapshot_with(&pending, &chld_set,
+                                         scripted_sigprocmask, &script,
+                                         &was_pending) == 0);
+    assert(was_pending == 1);
+    assert(pending == 1);
+    assert(script.calls == 2U);
+    assert(script.blocked == 0);
+}
+
+static void
+test_empty_snapshot_keeps_later_signal_pending(void)
+{
+    telnetd_sigchld_flag pending = 0;
+    struct mask_script script;
+    sigset_t chld_set;
+    int was_pending = 123;
+
+    init_mask_script(&script, &pending);
+    assert(sigemptyset(&chld_set) == 0);
+    assert(sigaddset(&chld_set, SIGCHLD) == 0);
+    script.inject_on_restore = 1;
+
+    assert(telnetd_sigchld_snapshot_with(&pending, &chld_set,
+                                         scripted_sigprocmask, &script,
+                                         &was_pending) == 0);
+    assert(was_pending == 0);
+    assert(pending == 1);
+}
+
+static void
+test_block_failure_does_not_clear_pending_flag(void)
+{
+    telnetd_sigchld_flag pending = 1;
+    struct mask_script script;
+    sigset_t chld_set;
+    int was_pending = 123;
+
+    init_mask_script(&script, &pending);
+    assert(sigemptyset(&chld_set) == 0);
+    assert(sigaddset(&chld_set, SIGCHLD) == 0);
+    script.fail_block = 1;
+    errno = 0;
+
+    assert(telnetd_sigchld_snapshot_with(&pending, &chld_set,
+                                         scripted_sigprocmask, &script,
+                                         &was_pending) == -1);
+    assert(errno == EACCES);
+    assert(pending == 1 && was_pending == 123);
+    assert(script.calls == 1U && script.blocked == 0);
+}
+
+static void
+test_restore_failure_requeues_pending_and_requires_fatal_handling(void)
+{
+    telnetd_sigchld_flag pending = 1;
+    struct mask_script script;
+    sigset_t chld_set;
+    int was_pending = 123;
+
+    init_mask_script(&script, &pending);
+    assert(sigemptyset(&chld_set) == 0);
+    assert(sigaddset(&chld_set, SIGCHLD) == 0);
+    script.fail_restore = 1;
+    script.inject_on_restore = 1;
+    errno = 0;
+
+    assert(telnetd_sigchld_snapshot_with(&pending, &chld_set,
+                                         scripted_sigprocmask, &script,
+                                         &was_pending) == -2);
+    assert(errno == EPERM);
+    assert(pending == 1 && was_pending == 123);
+    assert(script.calls == 2U && script.blocked == 1);
+}
+
+static void
+test_snapshot_rejects_invalid_arguments(void)
+{
+    telnetd_sigchld_flag pending = 1;
+    struct mask_script script;
+    sigset_t chld_set;
+    int was_pending = 0;
+
+    init_mask_script(&script, &pending);
+    assert(sigemptyset(&chld_set) == 0);
+    errno = 0;
+    assert(telnetd_sigchld_snapshot_with(NULL, &chld_set,
+                                         scripted_sigprocmask, &script,
+                                         &was_pending) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(telnetd_sigchld_snapshot_with(&pending, &chld_set, NULL,
+                                         &script, &was_pending) == -1);
+    assert(errno == EINVAL);
+}
+
 static void
 test_signal_flag_coalesces_and_clears(void)
 {
@@ -164,6 +322,11 @@ test_invalid_callbacks_are_rejected(void)
 int
 main(void)
 {
+    test_snapshot_restores_mask_and_preserves_signal_arriving_on_unblock();
+    test_empty_snapshot_keeps_later_signal_pending();
+    test_block_failure_does_not_clear_pending_flag();
+    test_restore_failure_requeues_pending_and_requires_fatal_handling();
+    test_snapshot_rejects_invalid_arguments();
     test_signal_flag_coalesces_and_clears();
     test_reaper_retries_eintr_and_drains_children();
     test_no_ready_child_does_not_call_callback();

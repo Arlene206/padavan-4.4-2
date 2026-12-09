@@ -489,28 +489,26 @@ telnetd_reap_children(void)
 static void
 telnetd_dispatch_sigchld(void)
 {
-	sigset_t chld_set, old_set;
+	sigset_t chld_set;
 	int pending;
+	int snapshot_result;
 
 	if (!got_sigchld)
 		return;
 
-	sigemptyset(&chld_set);
-	sigaddset(&chld_set, SIGCHLD);
-	if (sigprocmask(SIG_BLOCK, &chld_set, &old_set) < 0) {
-		bb_perror_msg("sigprocmask");
+	if (sigemptyset(&chld_set) < 0 ||
+	    sigaddset(&chld_set, SIGCHLD) < 0)
+		bb_perror_msg_and_die("initialize SIGCHLD mask");
+
+	snapshot_result = telnetd_sigchld_snapshot_with(
+		&got_sigchld, &chld_set, telnetd_system_sigprocmask, NULL,
+		&pending);
+	if (snapshot_result == -1) {
+		bb_perror_msg("block SIGCHLD");
 		return;
 	}
-
-	pending = telnetd_sigchld_take(&got_sigchld);
-	if (sigprocmask(SIG_SETMASK, &old_set, NULL) < 0) {
-		int save_errno = errno;
-
-		telnetd_sigchld_record(&got_sigchld);
-		errno = save_errno;
-		bb_perror_msg("sigprocmask");
-		return;
-	}
+	if (snapshot_result == -2)
+		bb_perror_msg_and_die("restore SIGCHLD mask");
 
 	if (pending)
 		telnetd_reap_children();
