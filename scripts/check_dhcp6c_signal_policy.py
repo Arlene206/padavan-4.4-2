@@ -12,13 +12,15 @@ require('#include "dhcp6c_signal_policy.h"' in SOURCE, "missing local signal pol
 require("dhcp6c_pending_signals pending_signals;" in SOURCE, "missing per-applet pending state")
 require("bb_got_signal" not in SOURCE and "record_signo" not in SOURCE,
         "legacy shared one-slot signal state must be removed")
-handler = SOURCE.split("record_dhcp6c_signal(int signo)", 1)[1].split("\\n}", 1)[0]
+handler_start = SOURCE.index("record_dhcp6c_signal(int signo)")
+handler_end = SOURCE.index("}", handler_start)
+handler = SOURCE[handler_start:handler_end]
 require("dhcp6c_signal_record(&G.pending_signals, signo);" in handler and
         "saved_errno = errno;" in handler and "errno = saved_errno;" in handler,
         "signal handler must only set flags and preserve errno")
 require("record_dhcp6c_signal);" in SOURCE, "signal setup must use local handler")
 start = SOURCE.index("static int client6_take_pending_signals(")
-end = SOURCE.index("\\nstatic void client6_mainloop", start)
+end = SOURCE.index("static void client6_mainloop", start)
 take = SOURCE[start:end]
 for token in ("sigaddset(&managed, SIGHUP)", "sigaddset(&managed, SIGTERM)",
               "sigaddset(&managed, SIGQUIT)",
@@ -34,7 +36,9 @@ require("client6_take_pending_signals(&signal_events)" in loop and
         "event loop must process both captured signal kinds")
 require(loop.index("DHCP6C_SIGNAL_SHUTDOWN") < loop.index("DHCP6C_SIGNAL_RESTART"),
         "shutdown must have precedence over simultaneous restart")
-exit_body = SOURCE.split("static void check_exit(int force)", 1)[1].split("\\n}", 1)[0]
+exit_start = SOURCE.index("static void check_exit(int force)")
+exit_end = SOURCE.index("static int client6_has_pending_ia_cleanup", exit_start)
+exit_body = SOURCE[exit_start:exit_end]
 require("ifp->shutting_down" in exit_body and
         "dhcp6c_signal_shutdown_pending(&G.pending_signals)" in exit_body,
         "completed Release must exit after the shutdown signal was consumed")
