@@ -2663,8 +2663,27 @@ watchdog_signal_instances = c_function_body(
 assert '"/proc/%ld/cmdline"' in watchdog_process_identity
 assert '"/proc/%ld/exe"' in watchdog_process_identity
 assert "watchdog_process_argv0_matches(cmdline)" in watchdog_process_identity
-assert "watchdog_process_executable_path_matches(executable_path)" in watchdog_process_identity
-assert "process_identity_validate(\"watchdog\", identity)" in watchdog_process_identity
+initial_exe_sample = watchdog_process_identity.index("readlink(path, executable_path")
+initial_identity_validation = watchdog_process_identity.index(
+    "process_identity_validate(\"watchdog\", identity)"
+)
+final_exe_sample = watchdog_process_identity.index(
+    "readlink(path, executable_path_final", initial_exe_sample + 1
+)
+stable_exe_samples = watchdog_process_identity.index(
+    "watchdog_process_executable_path_samples_match(", final_exe_sample
+)
+final_identity_validation = watchdog_process_identity.index(
+    "process_identity_validate(\"watchdog\", identity)",
+    initial_identity_validation + 1,
+)
+assert (
+    initial_exe_sample
+    < initial_identity_validation
+    < final_exe_sample
+    < stable_exe_samples
+    < final_identity_validation
+)
 assert "process_inventory_scan(\"watchdog\", snapshot)" in watchdog_process_scan_body
 assert "watchdog_process_identity_matches(" in watchdog_process_scan_body
 assert "process_identity_validate(\"watchdog\"," in watchdog_signal_instances
