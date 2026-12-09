@@ -641,7 +641,7 @@ for token in ("test_bounded_procfs_record_read", "script.chunk = 3U",
 for token in ("test_stat_identity_parser", "test_candidate_result",
               "assert(errno == EACCES);", "assert(errno == EIO);",
               "assert(errno == EINVAL);",
-              "BusyBox pkill current-command, PID-generation and signal-result policy regression: PASS"):
+              "BusyBox pgrep oldest/newest selection, pkill current-command and PID-generation policy regression: PASS"):
     require(token in PGREP_POLICY_TEST,
             f"pkill current-command regression must retain {token}")
 
