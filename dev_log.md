@@ -1,3 +1,11 @@
+## 2026-12-09 — Remove contradictory HTTPD firewall boot snapshot assertion
+
+- Parent main: `a760179beef7126d7c96739fae1513592d965a0e`. Exact-head HTTPD run #48245557366 passed its GNU89 host policy binaries and preceding integration assertions, then failed in the final firewall boot source contract: an earlier assertion required the snapshot-aware IPv4 filter builder and prohibited the legacy no-argument wrapper, while a later stale assertion still required that forbidden wrapper.
+- Replace the contradictory assertion with an ordering contract requiring `ipt_filter_default_with_snapshot(firewall_enabled)` before firewall startup status evaluation. This changes only `.github/workflows/httpd-security.yml`; no product source or runtime behavior changed, and no test requirement was removed.
+- Exact-head HTTPD and AI handoff Actions are pending for this correction commit. The firewall boot source tree `7c269174d0c0334f685eea8b6cdf0f72ebd42068` has exact XY-C1 run #48244523991 PASS for Build XY-C1, TRX verification and artifact upload (L3 VERIFIED for that source). Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-09 — Align HTTPD's firewall boot guard with atomic NVRAM reads
 
 - The first HTTPD checker refresh on `649577d8c345a3aa2a8db13ad5d2aec12fe5ade3` correctly found the new IPv4 filter builder/wrapper split, but then reached a second stale block that still expected two independent `rc_read_firewall_boot_enabled()` calls and the old no-argument NAT/filter restore APIs.
