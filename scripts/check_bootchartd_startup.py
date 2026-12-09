@@ -55,6 +55,16 @@ for path in (
 ):
     assert f'"{path}"' in WORKFLOW, f"missing exact-head workflow path: {path}"
 
+finalize_start = SOURCE.index("static int finalize(")
+archive_status = SOURCE.index("archive_status = system(", finalize_start)
+archive_check = SOURCE.index("bootchartd_archive_status_ok(archive_status)", archive_status)
+archive_failure = SOURCE.index("return EXIT_FAILURE;", archive_check)
+archive_cleanup = SOURCE.index('unlink("header")', archive_status)
+assert archive_status < archive_check < archive_failure < archive_cleanup
+assert 'bb_error_msg("unarchived bootchart data retained in %s", tempdir)' in SOURCE
+assert "return finalize(tempdir, cmd == CMD_START ? argv[2] : NULL, process_accounting);" in SOURCE
+assert "test_archive_status_controls_cleanup" in TEST
+
 command_start = SOURCE.index('if (cmd == CMD_START && argv[2])')
 command_end = SOURCE.index("\n\t}", command_start) + len("\n\t}")
 command_body = SOURCE[command_start:command_end]

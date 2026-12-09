@@ -77,4 +77,12 @@ bootchartd_child_wait_result(pid_t wait_result, pid_t child_pid,
 	return 0;
 }
 
+
+/* The logger must retain raw samples when tar fails or cannot be executed. */
+static inline int
+bootchartd_archive_status_ok(int command_status)
+{
+	return command_status == 0;
+}
+
 #endif /* BOOTCHARTD_START_POLICY_H */

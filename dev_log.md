@@ -1,3 +1,11 @@
+## 2026-12-09 — Preserve bootchart source logs when archive creation fails
+
+- `finalize()` previously ignored `system(tar ...)` status and deleted `header`, proc samples and optional process-accounting data even when tar could not create `/var/log/bootlog.tgz`. This silently destroyed the only raw logs while reporting success.
+- `finalize()` now returns its status to the logger child, checks the tar command result, reports launch/nonzero failures and leaves raw source files intact in the normal temporary directory. Cleanup runs only after archive success. Existing detached-tmpfs behavior is unchanged (the data is not unlink-cleaned there).
+- Added GNU89 Werror ASan/UBSan status-policy coverage and source ordering assertions that failure returns before any log unlink. The prior command-child policy executable passed but its checker failed on an over-escaped delimiter; the corrected checker in `d9b1d74` is included. Exact-head validation pending.
+
+---
+
 ## 2026-12-09 — Correct bootchartd source-checker block delimiter
 
 - The exact-head bootchartd host policy binary passed, but the source checker failed with `ValueError: substring not found`: a Python string literal in the new command-child integration check had one extra escaping layer and searched for the two literal characters `\n` instead of a newline/tab delimiter.

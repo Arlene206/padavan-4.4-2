@@ -274,7 +274,7 @@ static void do_logging(unsigned sample_period_us, int process_accounting)
 	}
 }
 
-static void finalize(char *tempdir, const char *prog, int process_accounting)
+static int finalize(char *tempdir, const char *prog, int process_accounting)
 {
 	//# Stop process accounting if configured
 	//local pacct=
@@ -326,9 +326,24 @@ static void finalize(char *tempdir, const char *prog, int process_accounting)
 	}
 	fclose(header_fp);
 
-	/* Package log files */
-	system(xasprintf("tar -zcf /var/log/bootlog.tgz header %s *.log", process_accounting ? "kernel_pacct" : ""));
-	/* Clean up (if we are not in detached tmpfs) */
+	/* Package log files; preserve the source data unless the archive is complete. */
+	{
+		int archive_status = system(xasprintf(
+			"tar -zcf /var/log/bootlog.tgz header %s *.log",
+			process_accounting ? "kernel_pacct" : ""));
+
+		if (!bootchartd_archive_status_ok(archive_status)) {
+			if (archive_status == -1)
+				bb_perror_msg("cannot start tar for bootchart archive");
+			else
+				bb_error_msg("tar failed to create /var/log/bootlog.tgz (status %d)",
+					archive_status);
+			if (tempdir)
+				bb_error_msg("unarchived bootchart data retained in %s", tempdir);
+			return EXIT_FAILURE;
+		}
+	}
+	/* Clean up only after the archive has been created successfully. */
 	if (tempdir) {
 		unlink("header");
 		unlink("proc_stat.log");
@@ -544,8 +559,7 @@ int bootchartd_main(int argc UNUSED_PARAM, char **argv)
 
 		tempdir = make_tempdir();
 		do_logging(sample_period_us, process_accounting);
-		finalize(tempdir, cmd == CMD_START ? argv[2] : NULL, process_accounting);
-		return EXIT_SUCCESS;
+		return finalize(tempdir, cmd == CMD_START ? argv[2] : NULL, process_accounting);
 	}
 
 	/* parent */
