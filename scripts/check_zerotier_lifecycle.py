@@ -230,6 +230,14 @@ require('"$ZT_PROC_ROOT"/[0-9]*' in process_pids_body and
         candidate_match < candidate_recheck < candidate_emit and
         '[ "$zt_match_start_final" = "$zt_saved_start" ] || return 2' in process_pids_body and
         '[ -d "$ZT_PROC_ROOT/$zt_validation_pid" ] || continue' in process_pids_body and
+        'case "$zt_validation_status" in' in process_pids_body and
+        '1)' in process_pids_body and
+        '2)' in process_pids_body and
+        '*) return 2 ;;' in process_pids_body and
+        'definite nonmatching PID reuse made the complete process inventory UNKNOWN' in test and
+        'nonmatching recycled PID remained in the validated daemon snapshot' in test and
+        'signal inventory included the recycled unrelated PID' in test and
+        'ZeroTier late scan skips a definitively unrelated reused PID and signals only the remaining daemon: PASS' in test and
         'zt_verified_pids=' in process_pids_body and
         'procfs inventory derives PID names without external sed: PASS' in test and
         'complete procfs inventory with unrelated task remains ABSENT: PASS' in test and

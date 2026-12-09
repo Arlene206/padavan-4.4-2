@@ -927,6 +927,54 @@ unset TEST_FULL_SCAN_REUSE_LOOKUP_PID TEST_FULL_SCAN_REUSE_TARGET_PID
 unset TEST_FULL_SCAN_REUSE_TRIGGER TEST_FULL_SCAN_REUSE_START_TIME
 echo "ZeroTier full-scan PID generation revalidation blocks mixed snapshots: PASS"
 
+# A later PID lookup can recycle an earlier candidate into an unrelated task.
+# Definite identity mismatch must discard only that old PID generation; it
+# must not poison the remaining complete daemon snapshot as UNKNOWN.
+: > "$TEST_KILL_LOG"
+: > "$TEST_SLEEP_LOG"
+test_proc_reset
+test_proc_add 4321 "$PROG" "$PROG" "$config_path" 100
+test_proc_add 4322 "$PROG" "$PROG" "$config_path" 200
+TEST_NONMATCH_REUSE_LOOKUP_PID=4322
+TEST_NONMATCH_REUSE_TARGET_PID=4321
+TEST_NONMATCH_REUSE_TRIGGER="$TEST_TMP/zerotier-nonmatch-reuse-trigger"
+export TEST_NONMATCH_REUSE_LOOKUP_PID TEST_NONMATCH_REUSE_TARGET_PID
+export TEST_NONMATCH_REUSE_TRIGGER
+stat() {
+	if [ "$#" -eq 4 ] && [ "$1" = "-L" ] && [ "$2" = "-c" ] &&
+	   [ "$3" = "%d:%i" ] &&
+	   [ "$4" = "$ZT_PROC_ROOT/$TEST_NONMATCH_REUSE_LOOKUP_PID/exe" ] &&
+	   [ ! -e "$TEST_NONMATCH_REUSE_TRIGGER" ]; then
+		zt_test_nonmatch_exe_identity=$(/usr/bin/stat -L -c '%d:%i' "$4") || return $?
+		: > "$TEST_NONMATCH_REUSE_TRIGGER"
+		printf '4321 (sh) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 101\\n' > "$ZT_PROC_ROOT/$TEST_NONMATCH_REUSE_TARGET_PID/stat"
+		printf '%s\\n' sh > "$ZT_PROC_ROOT/$TEST_NONMATCH_REUSE_TARGET_PID/comm"
+		ln -sfn "$TEST_OTHER_ZEROTIER_EXE" "$ZT_PROC_ROOT/$TEST_NONMATCH_REUSE_TARGET_PID/exe"
+		printf '%s\\000%s\\000' "$TEST_OTHER_ZEROTIER_EXE" "$config_path" > "$ZT_PROC_ROOT/$TEST_NONMATCH_REUSE_TARGET_PID/cmdline"
+		printf '%s\\n' "$zt_test_nonmatch_exe_identity"
+		return 0
+	fi
+	/usr/bin/stat "$@"
+}
+if zt_proc_scan_pids="$(zerotier_process_pids)"; then
+	:
+else
+	fail "definite nonmatching PID reuse made the complete process inventory UNKNOWN"
+fi
+[ "$zt_proc_scan_pids" = 4322 ] ||
+	fail "nonmatching recycled PID remained in the validated daemon snapshot: $zt_proc_scan_pids"
+[ -e "$TEST_NONMATCH_REUSE_TRIGGER" ] || fail "unrelated PID reuse was not injected"
+if ! zerotier_signal_all TERM; then
+	fail "valid daemon candidate could not be signalled after unrelated PID reuse"
+fi
+[ "$(cat "$TEST_KILL_LOG")" = "-TERM 4322" ] ||
+	fail "signal inventory included the recycled unrelated PID: $(cat "$TEST_KILL_LOG")"
+unset -f stat
+unset TEST_NONMATCH_REUSE_LOOKUP_PID TEST_NONMATCH_REUSE_TARGET_PID
+unset TEST_NONMATCH_REUSE_TRIGGER
+echo "ZeroTier late scan skips a definitively unrelated reused PID and signals only the remaining daemon: PASS"
+
+
 # Invalid one-letter task states are not a valid procfs observation.
 : > "$TEST_KILL_LOG"
 : > "$TEST_SLEEP_LOG"

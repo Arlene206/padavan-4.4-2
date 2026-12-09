@@ -2137,10 +2137,20 @@ zerotier_process_pids() {
 			fi
 		else
 			zt_validation_status=$?
-			[ -d "$ZT_PROC_ROOT/$zt_validation_pid" ] || continue
-			# An extant candidate that no longer proves its original identity
-			# makes the complete process snapshot UNKNOWN.
-			return 2
+			case "$zt_validation_status" in
+				1)
+					# The original PID generation no longer matches. A recycled
+					# unrelated process must not enter the daemon snapshot.
+					continue
+					;;
+				2)
+					# An extant candidate whose identity cannot be read makes the
+					# complete process snapshot UNKNOWN.
+					[ -d "$ZT_PROC_ROOT/$zt_validation_pid" ] || continue
+					return 2
+					;;
+				*) return 2 ;;
+			esac
 		fi
 	done
 
