@@ -25,6 +25,8 @@ on:
       - "trunk/user/802.1x/src/radius_mppe_keys_lifecycle.h"
       - "trunk/user/802.1x/src/tests/radius_mppe_keys_lifecycle.c"
       - "trunk/user/802.1x/src/radius_ms_attr_policy.h"
+      - "trunk/user/802.1x/src/radius_ms_mppe_decrypt_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_ms_mppe_decrypt_policy.c"
       - "trunk/user/802.1x/src/tests/radius_client_retry_timer_policy.c"
       - "trunk/user/802.1x/src/tests/radius_client_primary_retry_policy.c"
       - "trunk/user/802.1x/src/radius_client_retry_timer_policy.h"
@@ -66,6 +68,8 @@ on:
       - "trunk/user/802.1x/src/radius_mppe_keys_lifecycle.h"
       - "trunk/user/802.1x/src/tests/radius_mppe_keys_lifecycle.c"
       - "trunk/user/802.1x/src/radius_ms_attr_policy.h"
+      - "trunk/user/802.1x/src/radius_ms_mppe_decrypt_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_ms_mppe_decrypt_policy.c"
       - "trunk/user/802.1x/src/tests/radius_client_retry_timer_policy.c"
       - "trunk/user/802.1x/src/tests/radius_client_primary_retry_policy.c"
       - "trunk/user/802.1x/src/radius_client_retry_timer_policy.h"
@@ -234,6 +238,17 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
         run: /tmp/8021x-mppe-key-lifecycle
+      - name: Compile Microsoft MPPE decrypt input and padding regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_ms_mppe_decrypt_policy.c \
+            -o /tmp/8021x-mppe-decrypt-policy
+      - name: Run Microsoft MPPE decrypt input and padding regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-mppe-decrypt-policy
       - name: Compile Microsoft RADIUS vendor subattribute bounds regression with GNU89 Werror and sanitizers
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

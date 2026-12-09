@@ -1,3 +1,11 @@
+## 2026-12-09 — Validate RADIUS Microsoft MPPE decrypt inputs and plaintext padding
+
+- `decrypt_ms_key()` dereferenced `sent_msg->hdr->authenticator` and passed the shared-secret pointer directly to MD5 without validating either pointer. It also accepted a plaintext key-length byte that left more than the RFC 2548 maximum of 15 padding octets, including zero-length decoded keys.
+- Added MPPE decrypt input policy: non-null encrypted attribute, 16-bit salt with required high bit, 16-byte ciphertext alignment after the two salt octets, present request authenticator, and either a valid shared-secret pointer or the supported zero-length secret case (normalized to a non-null byte before MD5). Validate nonempty key length and no more than 15 trailing padding bytes.
+- Hardened Microsoft VSA traversal against inconsistent attribute-array count/capacity, null attribute pointers and undersized attribute headers. Added GNU89 Werror ASan/UBSan policy regression, workflow execution and exact source-contract assertions. This commit's exact-head Actions are pending; no target build or hardware validation claimed.
+
+---
+
 ## 2026-12-09 — Repair mandatory handoff checkpoint contract
 
 - Exact-head AI handoff checks on `ee636bf97b2ee4f82ffafa93938bb1e030d41081` (run #48375754735) and `d7c2ed934d7b838ed722ab92d5987ee3caf9f2d3` (run #48376157383) failed because the live handoff omitted required end-of-session accuracy-checkpoint language and structural headings. The failure was in the canonical handoff record, not the validator or product source.

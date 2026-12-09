@@ -16,6 +16,7 @@
 #include "radius_message_finish_policy.h"
 #include "radius_buffer_rebase_policy.h"
 #include "radius_ms_attr_policy.h"
+#include "radius_ms_mppe_decrypt_policy.h"
 #include "md5.h"
 #include "rtdot1x.h"
 
@@ -545,7 +546,8 @@ static u8 *Radius_msg_get_ms_attr(struct radius_msg *msg, u8 ms_type, size_t *al
 	int i;
 	size_t len;
 
-	if (msg == NULL)
+	if (msg == NULL || msg->attr_used > msg->attr_size ||
+	    (msg->attr_used > 0 && msg->attrs == NULL))
 		return NULL;
 
 	for (i = 0; i < msg->attr_used; i++)
@@ -555,6 +557,8 @@ static u8 *Radius_msg_get_ms_attr(struct radius_msg *msg, u8 ms_type, size_t *al
 		u32 vendor_id;
 		struct radius_attr_vendor_microsoft *ms;
 
+		if (attr == NULL || attr->length < sizeof(*attr))
+			continue;
 		if (attr->type != RADIUS_ATTR_VENDOR_SPECIFIC)
 			continue;
 
@@ -603,6 +607,7 @@ static u8 * decrypt_ms_key(u8 *key, size_t len, struct radius_msg *sent_msg,
 			   u8 *secret, size_t secret_len, size_t *reslen)
 {
 	u8 *pos, *plain, *ppos, *res;
+	u8 empty_secret = 0;
 	size_t left, plen;
 	u8 hash[MD5_MAC_LEN];
 	MD5_CTX context;
@@ -610,8 +615,14 @@ static u8 * decrypt_ms_key(u8 *key, size_t len, struct radius_msg *sent_msg,
 
 	/* key: 16-bit salt followed by encrypted key info */
 
-	if (len < 2 + 16)
+	if (reslen)
+		*reslen = 0;
+	if (!radius_ms_mppe_decrypt_inputs_valid(
+		    key, len, sent_msg != NULL && sent_msg->hdr != NULL,
+		    secret, secret_len))
 		return NULL;
+	if (secret == NULL)
+		secret = &empty_secret;
 
 	pos = key + 2;
 	left = len - 2;
@@ -648,7 +659,7 @@ static u8 * decrypt_ms_key(u8 *key, size_t len, struct radius_msg *sent_msg,
 		left -= MD5_MAC_LEN;
 	}
 
-	if (plain[0] > plen - 1)
+	if (!radius_ms_mppe_plaintext_length_valid(plain[0], plen))
 	{
 		DBGPRINT(RT_DEBUG_ERROR,"Failed to decrypt MPPE key\n");
 		free(plain);
@@ -676,8 +687,15 @@ Radius_msg_get_ms_keys(struct radius_msg *msg, struct radius_msg *sent_msg,
 	size_t keylen;
 	struct radius_ms_mppe_keys *keys;
 
-	if (msg == NULL || sent_msg == NULL)
+	u8 empty_secret = 0;
+
+	if (msg == NULL || sent_msg == NULL || sent_msg->hdr == NULL ||
+	    msg->attr_used > msg->attr_size ||
+	    (msg->attr_used > 0 && msg->attrs == NULL) ||
+	    (secret == NULL && secret_len != 0))
 		return NULL;
+	if (secret == NULL)
+		secret = &empty_secret;
 
 	keys = (struct radius_ms_mppe_keys *) malloc(sizeof(*keys));
 	if (keys == NULL)

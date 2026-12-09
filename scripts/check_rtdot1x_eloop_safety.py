@@ -24,6 +24,8 @@ RADIUS_AUTH_POLICY = (ROOT / "radius_message_authenticator_policy.h").read_text(
 RADIUS_AUTH_TEST = (ROOT / "tests/radius_message_authenticator_policy.c").read_text()
 RADIUS_MS_POLICY = (ROOT / "radius_ms_attr_policy.h").read_text()
 RADIUS_MS_TEST = (ROOT / "tests/radius_ms_attr_bounds.c").read_text()
+RADIUS_MPPE_DECRYPT_POLICY = (ROOT / "radius_ms_mppe_decrypt_policy.h").read_text()
+RADIUS_MPPE_DECRYPT_TEST = (ROOT / "tests/radius_ms_mppe_decrypt_policy.c").read_text()
 MPPE_LIFECYCLE = (ROOT / "radius_mppe_keys_lifecycle.h").read_text()
 MPPE_LIFECYCLE_TEST = (ROOT / "tests/radius_mppe_keys_lifecycle.c").read_text()
 RADIUS_ATTR_POLICY = (ROOT / "radius_attr_bounds_policy.h").read_text()
@@ -139,6 +141,32 @@ for marker in (
 ):
     assert marker in RADIUS_MS_POLICY
 assert "802.1x Microsoft RADIUS vendor subattribute length bounds: PASS" in RADIUS_MS_TEST
+
+MPPE_MS_ATTR = body(RADIUS, "static u8 *Radius_msg_get_ms_attr(")
+assert "msg->attr_used > msg->attr_size" in MPPE_MS_ATTR
+assert "msg->attrs == NULL" in MPPE_MS_ATTR
+assert "attr == NULL || attr->length < sizeof(*attr)" in MPPE_MS_ATTR
+MPPE_DECRYPT = body(RADIUS, "static u8 * decrypt_ms_key(")
+MPPE_GET_KEYS = body(RADIUS, "Radius_msg_get_ms_keys(")
+assert '#include "radius_ms_mppe_decrypt_policy.h"' in RADIUS
+assert "radius_ms_mppe_decrypt_inputs_valid(" in MPPE_DECRYPT
+assert MPPE_DECRYPT.index("radius_ms_mppe_decrypt_inputs_valid(") < MPPE_DECRYPT.index("MD5Update(")
+assert "sent_msg != NULL && sent_msg->hdr != NULL" in MPPE_DECRYPT
+assert "secret == NULL" in MPPE_DECRYPT and "&empty_secret" in MPPE_DECRYPT
+assert "radius_ms_mppe_plaintext_length_valid(plain[0], plen)" in MPPE_DECRYPT
+assert MPPE_DECRYPT.index("radius_ms_mppe_plaintext_length_valid(") < MPPE_DECRYPT.index("memcpy(res,")
+assert "sent_msg->hdr == NULL" in MPPE_GET_KEYS
+assert "secret == NULL && secret_len != 0" in MPPE_GET_KEYS
+assert "msg->attr_used > msg->attr_size" in MPPE_GET_KEYS
+assert "secret = &empty_secret;" in MPPE_GET_KEYS
+for marker in ("key_length >= 18", "(key_length - 2) % 16 == 0",
+               "(key[0] & 0x80) != 0", "request_authenticator_present",
+               "secret != NULL || secret_length == 0"):
+    assert marker in RADIUS_MPPE_DECRYPT_POLICY
+for marker in ("key_length > 0", "key_length <= plaintext_length - 1",
+               "plaintext_length - 1 - key_length <= 15"):
+    assert marker in RADIUS_MPPE_DECRYPT_POLICY
+assert "802.1x MPPE decrypt input, salt and padding policy: PASS" in RADIUS_MPPE_DECRYPT_TEST
 
 USER_PASSWORD = body(RADIUS, "Radius_msg_add_attr_user_password(")
 assert "radius_user_password_inputs_valid(" in USER_PASSWORD
