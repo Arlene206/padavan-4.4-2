@@ -33,6 +33,7 @@
 #include "codelength.h"
 #include "macros.h"
 #include "miniupnpd_udp_receive_policy.h"
+#include "miniupnpd_ssdp_header_policy.h"
 
 /* SSDP ip/port */
 #define SSDP_PORT (1900)
@@ -849,6 +850,10 @@ ProcessSSDPData(int s, const char *bufr, int n,
 #endif
 {
 	int i, l;
+	int first_line = 1;
+	int line_length;
+	const char *packet_end;
+	const char *line_start, *line_end;
 	struct lan_addr_s * lan_addr = NULL;
 	const char * st = NULL;
 	int st_len = 0;
@@ -875,6 +880,11 @@ ProcessSSDPData(int s, const char *bufr, int n,
 	 * responses SHOULD be spread at random intervals through the time period
 	 * from 0 to the number of seconds specified in the MX header field. */
 
+	/* A valid SSDP request line is longer than the method token. */
+	if (bufr == NULL || n < 8)
+		return;
+	packet_end = bufr + n;
+
 	/* get the string representation of the sender address */
 	sockaddr_to_string(sender, sender_str, sizeof(sender_str));
 	lan_addr = get_lan_for_peer(sender);
@@ -892,89 +902,101 @@ ProcessSSDPData(int s, const char *bufr, int n,
 	}
 	else if(memcmp(bufr, "M-SEARCH", 8) == 0)
 	{
-		i = 0;
-		while(i < n)
+		line_start = bufr;
+		while (line_start < packet_end)
 		{
-			while((i < n - 1) && (bufr[i] != '\r' || bufr[i+1] != '\n'))
-				i++;
-			i += 2;
-			if((i < n - 3) && (strncasecmp(bufr+i, "st:", 3) == 0))
+			line_end = line_start;
+			while (line_end < packet_end &&
+			       *line_end != '\r' && *line_end != '\n')
+				line_end++;
+			if (line_end >= packet_end || *line_end != '\r' ||
+			    packet_end - line_end < 2 || line_end[1] != '\n')
+				break;
+
+			if (first_line) {
+				first_line = 0;
+				line_start = line_end + 2;
+				continue;
+			}
+			if (line_end == line_start)
+				break;
+
+			line_length = (int)(line_end - line_start);
+			if (line_length >= 3 &&
+			    strncasecmp(line_start, "st:", 3) == 0)
 			{
-				st = bufr+i+3;
-				st_len = 0;
-				while((*st == ' ' || *st == '\t') && (st < bufr + n))
+				int version_offset;
+
+				st = line_start + 3;
+				while (st < line_end && (*st == ' ' || *st == '\t'))
 					st++;
-				while(st[st_len]!='\r' && st[st_len]!='\n'
-				     && (st + st_len < bufr + n))
-					st_len++;
-				l = st_len;
-				while(l > 0 && st[l-1] != ':')
-					l--;
-				st_ver = atoi(st+l);
+				st_len = (int)(line_end - st);
+				while (st_len > 0 &&
+				       (st[st_len - 1] == ' ' || st[st_len - 1] == '\t'))
+					st_len--;
+
+				version_offset = st_len;
+				while (version_offset > 0 && st[version_offset - 1] != ':')
+					version_offset--;
+				if (st_len == (int)(sizeof("upnp:rootdevice") - 1) &&
+				    memcmp(st, "upnp:rootdevice", sizeof("upnp:rootdevice") - 1) == 0) {
+					st_ver = 0;
+				} else if (version_offset > 0 &&
+				           miniupnpd_ssdp_parse_decimal_field(
+					       st + version_offset,
+					       (size_t)(st_len - version_offset), &st_ver) == 0) {
+					/* Bounded decimal service version. */
+				} else if (version_offset > 0) {
+					st_ver = INT_MAX;
+				} else {
+					st_ver = 0;
+				}
 				syslog(LOG_DEBUG, "ST: %.*s (ver=%d)", st_len, st, st_ver);
-				/*j = 0;*/
-				/*while(bufr[i+j]!='\r') j++;*/
-				/*syslog(LOG_INFO, "%.*s", j, bufr+i);*/
 			}
 #if defined(UPNP_STRICT) || defined(DELAY_MSEARCH_RESPONSE)
-			else if((i < n - 3) && (strncasecmp(bufr+i, "mx:", 3) == 0))
+			else if (line_length >= 3 &&
+			         strncasecmp(line_start, "mx:", 3) == 0)
 			{
-				const char * mx;
+				const char *mx;
 				int mx_len;
-				mx = bufr+i+3;
-				mx_len = 0;
-				while((*mx == ' ' || *mx == '\t') && (mx < bufr + n))
+
+				mx = line_start + 3;
+				while (mx < line_end && (*mx == ' ' || *mx == '\t'))
 					mx++;
-				while(mx[mx_len]!='\r' && mx[mx_len]!='\n'
-				     && (mx + mx_len < bufr + n))
-					mx_len++;
-				mx_value = atoi(mx);
+				mx_len = (int)(line_end - mx);
+				while (mx_len > 0 &&
+				       (mx[mx_len - 1] == ' ' || mx[mx_len - 1] == '\t'))
+					mx_len--;
+				if (miniupnpd_ssdp_parse_decimal_field(
+					    mx, (size_t)mx_len, &mx_value) != 0 ||
+				    mx_value <= 0)
+					mx_value = -1;
 				syslog(LOG_DEBUG, "MX: %.*s (value=%d)", mx_len, mx, mx_value);
 			}
 #endif /* defined(UPNP_STRICT) || defined(DELAY_MSEARCH_RESPONSE) */
 #if defined(UPNP_STRICT)
-			/* Fix UDA-1.2.10 Man header empty or invalid */
-			else if((i < n - 4) && (strncasecmp(bufr+i, "man:", 3) == 0))
+			else if (line_length >= 4 &&
+			         strncasecmp(line_start, "man:", 4) == 0)
 			{
-				const char * man;
+				const char *man;
 				int man_len;
-				man = bufr+i+4;
-				man_len = 0;
-				while((*man == ' ' || *man == '\t') && (man < bufr + n))
+
+				man = line_start + 4;
+				while (man < line_end && (*man == ' ' || *man == '\t'))
 					man++;
-				while(man[man_len]!='\r' && man[man_len]!='\n'
-				     && (man + man_len < bufr + n))
-					man_len++;
-				if(strncmp(man, "\"ssdp:discover\"", 15) != 0) {
+				man_len = (int)(line_end - man);
+				while (man_len > 0 &&
+				       (man[man_len - 1] == ' ' || man[man_len - 1] == '\t'))
+					man_len--;
+				if (man_len != 15 || memcmp(man, "\"ssdp:discover\"", 15) != 0) {
 					syslog(LOG_INFO, "ignoring SSDP packet MAN empty or invalid header");
 					return;
 				}
 			}
 #endif /* defined(UPNP_STRICT) */
+			line_start = line_end + 2;
 		}
-#ifdef UPNP_STRICT
-		/* For multicast M-SEARCH requests, if the search request does
-		 * not contain an MX header field, the device MUST silently
-		 * discard and ignore the search request. */
-		if(mx_value < 0) {
-			syslog(LOG_INFO, "ignoring SSDP packet missing MX: header");
-			return;
-		} else if(mx_value > 5) {
-			/* If the MX header field specifies a field value greater
-			 * than 5, the device SHOULD assume that it contained the
-			 * value 5 or less. */
-			mx_value = 5;
-		}
-#elif defined(DELAY_MSEARCH_RESPONSE)
-		if(mx_value < 0) {
-			mx_value = 1;
-		} else if(mx_value > 5) {
-			/* If the MX header field specifies a field value greater
-			 * than 5, the device SHOULD assume that it contained the
-			 * value 5 or less. */
-			mx_value = 5;
-		}
-#endif
+
 		/*syslog(LOG_INFO, "SSDP M-SEARCH packet received from %s",
 	           sender_str );*/
 		if(st && (st_len > 0))

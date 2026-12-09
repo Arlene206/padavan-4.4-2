@@ -1,3 +1,11 @@
+## 2026-12-09 — Bound SSDP M-SEARCH header parsing to the received datagram
+
+- MiniUPnP's M-SEARCH parser dereferenced ST/MX/MAN field bytes before checking packet bounds and passed non-NUL-terminated datagram slices to `atoi()`. A short MAN value was compared as 15 bytes regardless of its received length. In delay-response builds, `MX: 0` could also reach an integer division-by-zero expression.
+- Reworked the header scan to require complete CRLF lines and use bounded slices throughout. Added checked decimal parsing with explicit length and INT_MAX overflow rejection; malformed/zero MX now takes the existing missing-MX path (or the documented default in delay-only builds), and MAN requires an exact bounded value. GNU89 ASan/UBSan policy tests and production/path checks are wired into a dedicated workflow.
+- Parent main: `9a3a533f8e55a2fb6829b0b52d7c30ea52defb04`. Exact-SHA regression and firmware cross-build validation are pending.
+
+---
+
 ## 2026-12-09 — Remove pointer-before-buffer arithmetic from MiniUPnP config parsing
 
 - `readoptionsfile()` decremented the newline pointer before checking the lower bound. Empty lines and all-whitespace lines could form a pointer one byte before the buffer; the `equals - 1` trim also formed a before-buffer pointer for malformed lines beginning with `=`. In addition, passing a negative signed `char` to `isspace()` is undefined unless it is converted to `unsigned char`.
