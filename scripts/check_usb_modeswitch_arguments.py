@@ -152,6 +152,28 @@ if not class_guard < class_free < class_access:
 if "goto NextToken;" not in source[class_guard:class_access]:
     fail("a missing or failed interface descriptor must not count as a target-class match")
 
+if "usb_modeswitch_interface_array_is_valid" not in policy or \
+   "usb_modeswitch_altsetting_array_is_valid" not in policy:
+    fail("MBIM interface and alternate-setting structural checks are missing")
+mbim_start = source.index("int findMBIMConfig(int vendor, int product, int mode)")
+mbim_end = source.index("void resetUSB", mbim_start)
+mbim = source[mbim_start:mbim_end]
+for required in (
+    "libusb_get_device_descriptor(dev, &descriptor) < 0",
+    "config_status = libusb_get_config_descriptor(dev, j, &config)",
+    "usb_modeswitch_interface_array_is_valid(",
+    "usb_modeswitch_altsetting_array_is_valid(",
+    "libusb_free_device_list(devs, 1);",
+):
+    if required not in mbim:
+        fail(f"findMBIMConfig must validate and release MBIM descriptor state: {required}")
+if mbim.index("libusb_get_device_descriptor(dev, &descriptor) < 0") > mbim.index("descriptor.idVendor"):
+    fail("findMBIMConfig must reject failed device descriptor reads before matching IDs")
+if mbim.index("usb_modeswitch_interface_array_is_valid(") > mbim.index("config->bConfigurationValue"):
+    fail("findMBIMConfig must validate interface arrays before reading configuration metadata")
+if mbim.index("usb_modeswitch_altsetting_array_is_valid(") > mbim.index("config->interface[i].altsetting[0].bInterfaceClass"):
+    fail("findMBIMConfig must validate alternate-setting arrays before interface class access")
+
 search_devices_start = source.index("struct libusb_device* search_devices(")
 device_descriptor_check = source.index(
     "if (libusb_get_device_descriptor(dev, &descriptor) < 0)", search_devices_start

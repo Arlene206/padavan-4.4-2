@@ -216,6 +216,13 @@ test_first_interface_altsetting_validation(void)
     if (usb_modeswitch_first_interface_altsetting_is_valid(
             0, 1, interfaces, 1, NULL))
         return fail("NULL alternate-setting array was accepted");
+    if (!usb_modeswitch_interface_array_is_valid(0, 1, interfaces) ||
+        usb_modeswitch_interface_array_is_valid(-5, 1, interfaces) ||
+        usb_modeswitch_interface_array_is_valid(0, 0, NULL))
+        return fail("MBIM interface-array status or bounds validation failed");
+    if (!usb_modeswitch_altsetting_array_is_valid(1, altsettings) ||
+        usb_modeswitch_altsetting_array_is_valid(0, NULL))
+        return fail("MBIM alternate-setting bounds validation failed");
 
     return 0;
 }

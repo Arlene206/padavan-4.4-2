@@ -174,13 +174,30 @@ usb_modeswitch_duplicate_string(const char *source,
  * alternate-setting descriptor. A failed libusb query is never a match.
  */
 static int
+usb_modeswitch_interface_array_is_valid(int descriptor_status,
+                                        size_t interface_count,
+                                        const void *interfaces)
+{
+    return descriptor_status == 0 && interface_count != 0 &&
+           interfaces != NULL;
+}
+
+static int
+usb_modeswitch_altsetting_array_is_valid(size_t altsetting_count,
+                                         const void *altsettings)
+{
+    return altsetting_count != 0 && altsettings != NULL;
+}
+
+static int
 usb_modeswitch_first_interface_altsetting_is_valid(
     int descriptor_status, size_t interface_count, const void *interfaces,
     size_t altsetting_count, const void *altsettings)
 {
-    return descriptor_status == 0 && interface_count != 0 &&
-           interfaces != NULL && altsetting_count != 0 &&
-           altsettings != NULL;
+    return usb_modeswitch_interface_array_is_valid(
+               descriptor_status, interface_count, interfaces) &&
+           usb_modeswitch_altsetting_array_is_valid(
+               altsetting_count, altsettings);
 }
 
 /* USB vendor/product IDs are unsigned 16-bit descriptor fields. */
