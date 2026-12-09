@@ -175,7 +175,7 @@ cat > "$tmp/bin/logger" <<'STUB'
 case "$*" in
   *"launcher returned success but no daemon appeared"*)
     if [ "${FAKE_START_LATE_PID:-0}" = 1 ]; then
-      printf '%s\\n' 123 > "$FAKE_RUNNING_FILE"
+      printf '%s\n' 123 > "$FAKE_RUNNING_FILE"
       mkdir -p "$PL_PROC_ROOT/123"
       printf '%s (dns-forwarder) S' 123 > "$PL_PROC_ROOT/123/stat"
       fake_index=0
@@ -183,7 +183,7 @@ case "$*" in
         printf ' 0' >> "$PL_PROC_ROOT/123/stat"
         fake_index=$((fake_index + 1))
       done
-      printf ' 1400\\n' >> "$PL_PROC_ROOT/123/stat"
+      printf ' 1400\n' >> "$PL_PROC_ROOT/123/stat"
       ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/123/exe"
     fi
     ;;
