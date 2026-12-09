@@ -45,6 +45,7 @@
 #include "dhcp6c_option_bounds_policy.h"
 #include "dhcp6c_auth.h"
 #include "dhcp6c_duid_type_policy.h"
+#include "dhcp6c_signal_policy.h"
 
 #define DHCP6C_CONF     "/etc/dhcp6c.conf"
 #define DHCP6C_PIDFILE  "/var/run/dhcp6c.pid"
@@ -61,6 +62,7 @@ struct globals {
 
 	struct dhcp6_vbuf client_duid;
 	int duid_type;
+	dhcp6c_pending_signals pending_signals;
 } FIX_ALIASING;
 
 void BUG_dhcp6c_globals_too_big(void);
@@ -126,6 +128,14 @@ enum {
 //usage:      "\n	-D LL|LLT  Use LL or LLT to override default(LLT) DUID type generation"
 //usage:      "\n	-p FILE    Use FILE to dump the process ID of dhcp6c"
 
+static void
+record_dhcp6c_signal(int signo)
+{
+	int saved_errno = errno;
+	dhcp6c_signal_record(&G.pending_signals, signo);
+	errno = saved_errno;
+}
+
 int dhcp6c_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
 int dhcp6c_main(int argc UNUSED_PARAM, char **argv)
 {
@@ -154,7 +164,7 @@ int dhcp6c_main(int argc UNUSED_PARAM, char **argv)
 	}
 
 	bb_signals(0 + (1 << SIGHUP) + (1 << SIGTERM) + (1 << SIGQUIT),
-		  record_signo);
+		  record_dhcp6c_signal);
 
 	if6init(&client6_config.dhcp6c_if, argv[optind]);
 
@@ -336,14 +346,11 @@ static void free_resources(int force)
 
 static void check_exit(int force)
 {
+	struct dhcp6_if *ifp = &client6_config.dhcp6c_if;
 	if (!force) {
-		if (!bb_got_signal)
+		if (!ifp->shutting_down &&
+		    !dhcp6c_signal_shutdown_pending(&G.pending_signals))
 			return;
-
-		/*
-		 * Check if we have an outstanding event.  If we do, we cannot
-		 * exit for now.
-		 */
 		if (!TAILQ_EMPTY(&client6_config.event_list))
 			return;
 	}
@@ -401,6 +408,30 @@ static void client6_check_restart(void)
 	client6_startall(1);
 }
 
+static int client6_take_pending_signals(unsigned int *events)
+{
+	sigset_t managed, oldmask;
+	int saved_errno;
+	if (events == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+	sigemptyset(&managed);
+	sigaddset(&managed, SIGHUP);
+	sigaddset(&managed, SIGTERM);
+	sigaddset(&managed, SIGQUIT);
+	if (sigprocmask(SIG_BLOCK, &managed, &oldmask) < 0)
+		return -1;
+	*events = dhcp6c_signal_take(&G.pending_signals);
+	if (sigprocmask(SIG_SETMASK, &oldmask, NULL) < 0) {
+		saved_errno = errno;
+		dhcp6c_signal_requeue(&G.pending_signals, *events);
+		errno = saved_errno;
+		return -1;
+	}
+	return 0;
+}
+
 static void client6_mainloop(void)
 {
 	struct dhcp6_if *ifp = &client6_config.dhcp6c_if;
@@ -409,34 +440,26 @@ static void client6_mainloop(void)
 	fd_set r;
 
 	while (1) {
-		if (bb_got_signal) {
-			switch (bb_got_signal) {
-			case SIGQUIT:
-			case SIGTERM:
-				if (!ifp->shutting_down) {
-					restart_cleanup_started = ifp->restart_pending;
-					bb_info_msg("shutdown requested; draining delegated-prefix cleanup");
-					ifp->shutting_down = 1;
-					ifp->restart_pending = 0;
-					bb_got_signal = 0;
-					/* SIGHUP already released IAs; do not queue duplicate Release events. */
-					if (!restart_cleanup_started)
-						free_resources(0);
-				} else {
-					bb_got_signal = 0;
-				}
-				break;
-			case SIGHUP:
-				if (ifp->shutting_down || ifp->restart_pending) {
-					bb_got_signal = 0;
-					break;
-				}
-				bb_info_msg("restarting after delegated-prefix cleanup and Release");
-				ifp->restart_pending = 1;
-				bb_got_signal = 0;
-				free_resources(0);
-				break;
+		unsigned int signal_events;
+		if (client6_take_pending_signals(&signal_events) < 0) {
+			bb_perror_msg("sigprocmask");
+			sleep(1);
+			continue;
+		}
+		if (signal_events & DHCP6C_SIGNAL_SHUTDOWN) {
+			if (!ifp->shutting_down) {
+				restart_cleanup_started = ifp->restart_pending;
+				bb_info_msg("shutdown requested; draining delegated-prefix cleanup");
+				ifp->shutting_down = 1;
+				ifp->restart_pending = 0;
+				if (!restart_cleanup_started)
+					free_resources(0);
 			}
+		} else if ((signal_events & DHCP6C_SIGNAL_RESTART) &&
+			   !ifp->shutting_down && !ifp->restart_pending) {
+			bb_info_msg("restarting after delegated-prefix cleanup and Release");
+			ifp->restart_pending = 1;
+			free_resources(0);
 		}
 
 		client6_check_shutdown();
@@ -484,7 +507,6 @@ static void client6_mainloop(void)
 				client6_select_failed = 1;
 				ifp->shutting_down = 1;
 				ifp->restart_pending = 0;
-				bb_got_signal = 0;
 				/* SIGHUP/SIGTERM may already have started this cleanup. */
 				if (!cleanup_started)
 					free_resources(0);
