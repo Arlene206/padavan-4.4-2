@@ -1746,6 +1746,7 @@ ORIGINAL_GROUP_MEMBERS=$ALIDDNS_KEEPER_GROUP_MEMBER_IDS
 	echo "unexpected original process-group member snapshot: $ORIGINAL_GROUP_MEMBERS" >&2
 	exit 1
 }
+echo "AliDDNS process-group snapshot extracts numeric PID from /proc stat path: PASS"
 rm -rf "$PROC_ROOT/201"
 aliddns_keeper_group_has_original_member 201 "$PROC_ROOT" "$ORIGINAL_GROUP_MEMBERS" || {
 	echo "original worker was not retained as an identity anchor after its leader exited" >&2

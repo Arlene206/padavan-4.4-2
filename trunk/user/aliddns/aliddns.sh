@@ -918,8 +918,8 @@ aliddns_keeper_group_members_snapshot() {
 	aliddns_snapshot_members="$(awk -v target_pgid="$aliddns_snapshot_pgid" '
 		FNR == 1 {
 			pid = FILENAME
-			sub(/^.*\//, "", pid)
 			sub(/\/stat$/, "", pid)
+			sub(/^.*\//, "", pid)
 			if (pid !~ /^[1-9][0-9]*$/ || index($0, pid " (") != 1)
 				next
 			sub(/^.*\) /, "")

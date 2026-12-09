@@ -524,6 +524,9 @@ require('aliddns_keeper_group_isolated "$aliddns_pid" "$aliddns_proc_root"' in s
         'aliddns_keeper_group_members_snapshot "$aliddns_pid" "$aliddns_proc_root"' in stop_keeper and
         'ALIDDNS_KEEPER_STOP_GROUP_IDENTITIES' in stop_keeper and
         'ALIDDNS_KEEPER_GROUP_START_TIME=$aliddns_group_start_before' in keeper_group_isolated and
+        'pid = FILENAME' in keeper_group_members and
+        keeper_group_members.index(r'sub(/\/stat$/, "", pid)') < keeper_group_members.index(r'sub(/^.*\//, "", pid)') and
+        'AliDDNS process-group snapshot extracts numeric PID from /proc stat path: PASS' in lifecycle_test and
         'ALIDDNS_KEEPER_GROUP_MEMBER_IDS=$aliddns_snapshot_members' in keeper_group_members and
         'aliddns_keeper_group_has_original_member' in keeper_stop_refresh and
         'aliddns_keeper_group_has_original_member' in keeper_stop_signal and
