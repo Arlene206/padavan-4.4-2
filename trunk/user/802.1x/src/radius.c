@@ -357,6 +357,12 @@ int Radius_msg_verify(struct radius_msg *msg, u8 *secret, size_t secret_len, str
 		DBGPRINT(RT_DEBUG_ERROR,"No Message-Authenticator attribute found\n");
 		return 1;
 	}
+	if (!radius_attr_payload_length_is_exact(
+		    (size_t)attr->length, sizeof(*attr), MD5_MAC_LEN))
+	{
+		DBGPRINT(RT_DEBUG_ERROR,"Invalid Message-Authenticator attribute length\n");
+		return 1;
+	}
 
 	memcpy(orig, attr + 1, MD5_MAC_LEN);
 	memset(attr + 1, 0, MD5_MAC_LEN);

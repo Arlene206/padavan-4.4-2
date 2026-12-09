@@ -62,6 +62,9 @@ for marker in (
     assert marker in RADIUS_MS_POLICY
 assert "802.1x Microsoft RADIUS vendor subattribute length bounds: PASS" in RADIUS_MS_TEST
 
+VERIFY = body(RADIUS, "int Radius_msg_verify(")
+assert "radius_attr_payload_length_is_exact(" in VERIFY
+assert VERIFY.index("radius_attr_payload_length_is_exact(") < VERIFY.index("memcpy(orig, attr + 1, MD5_MAC_LEN)")
 MPPE_KEYS = body(RADIUS, "Radius_msg_get_ms_keys(struct radius_msg *msg")
 assert "decrypt_ms_key(key, keylen, sent_msg, secret, secret_len, &keys->send_len)" in MPPE_KEYS
 assert "decrypt_ms_key(key, keylen, sent_msg, secret, secret_len, &keys->recv_len)" in MPPE_KEYS

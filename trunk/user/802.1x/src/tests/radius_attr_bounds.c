@@ -17,6 +17,13 @@ main(void)
 	assert(!radius_attr_wire_length_valid(0, header, header));
 	assert(!radius_attr_wire_length_valid(8, 0, 0));
 
+	assert(radius_attr_payload_length_is_exact(18, header, 16));
+	assert(!radius_attr_payload_length_is_exact(17, header, 16));
+	assert(!radius_attr_payload_length_is_exact(19, header, 16));
+	assert(!radius_attr_payload_length_is_exact(1, header, 16));
+	assert(!radius_attr_payload_length_is_exact(18, 0, 16));
+	assert(radius_attr_payload_length_is_exact(header, header, 0));
+
 	puts("802.1x RADIUS attribute wire-length bounds: PASS");
 	return 0;
 }
