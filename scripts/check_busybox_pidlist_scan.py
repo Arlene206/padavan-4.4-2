@@ -213,7 +213,7 @@ scan_report = killall5.index('bb_perror_msg("process scan failed")', continue_po
 allocation_report = killall5.index(
     'bb_perror_msg("cannot stage process list")', scan_report
 )
-allocation_errno = killall5.rfind("errno = allocation_error;", allocation_report)
+allocation_errno = killall5.rfind("errno = allocation_error;", 0, allocation_report)
 signal_report = killall5.index("bb_perror_msg(\"can't signal pid %d\"", allocation_report)
 assert "signal pid %d" in killall5[signal_report:signal_report + 100]
 resume_report = killall5.index('bb_perror_msg("can\'t resume processes")', signal_report)
