@@ -1,3 +1,11 @@
+## 2026-12-09 — Make RADIUS attribute offset validation safe for unrelated pointers
+
+- Follow-up review found the first pointer-rebase helper still computed `pointer - buffer` before it could reject an out-of-buffer pointer. That subtraction is itself undefined unless both pointers belong to the same array object, so it could not safely validate a corrupted/stale attribute pointer.
+- Replaced pointer subtraction with `uintptr_t` address comparison/difference, then bounds-check against the live buffer length before converting the offset. Added an unrelated-allocation negative case so the sanitizer regression exercises the previously unsafe validation scenario. No production call flow changed.
+- GNU89 Werror ASan/UBSan regression and exact-head CI rerun are pending.
+
+---
+
 ## 2026-12-09 — Always verify RADIUS Response-Authenticator when Message-Authenticator is optional
 
 - The Access-Reject receive path had an empty special-case branch for packets with neither EAP-Message nor Message-Authenticator. That branch skipped `Radius_msg_verify()` completely, so the RADIUS Response-Authenticator was not checked. A forged Access-Reject matching an outstanding 8-bit request identifier could be accepted without the shared-secret response authenticator.

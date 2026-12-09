@@ -74,9 +74,12 @@ assert "nbuf - msg->buf" not in ADD_ATTR
 assert "msg->buf_used > 0xffff - sizeof(*attr) - data_len" in ADD_ATTR
 for marker in (
     "used - object_size",
-    "displacement < 0",
+    "pointer_address < buffer_address",
+    "(uintptr_t)pointer",
+    "(uintptr_t)buffer",
 ):
     assert marker in RADIUS_BUFFER_POLICY
+assert "pointer - buffer" not in RADIUS_BUFFER_POLICY
 assert "802.1x RADIUS attribute pointer rebase policy: PASS" in RADIUS_BUFFER_TEST
 
 VERIFY = body(RADIUS, "int Radius_msg_verify(")

@@ -7,12 +7,13 @@
 int
 main(void)
 {
-	unsigned char *old_buffer, *new_buffer, *rebased;
+	unsigned char *old_buffer, *new_buffer, *other_buffer, *rebased;
 	size_t offset;
 
 	old_buffer = malloc(64);
 	new_buffer = malloc(128);
-	assert(old_buffer != NULL && new_buffer != NULL);
+	other_buffer = malloc(8);
+	assert(old_buffer != NULL && new_buffer != NULL && other_buffer != NULL);
 	memset(old_buffer, 0x5a, 64);
 	memset(new_buffer, 0, 128);
 
@@ -37,7 +38,10 @@ main(void)
 					     1, &offset));
 	assert(!radius_buffer_pointer_offset(old_buffer, 64, old_buffer,
 					     1, NULL));
+	assert(!radius_buffer_pointer_offset(old_buffer, 64, other_buffer,
+					     1, &offset));
 
+	free(other_buffer);
 	free(new_buffer);
 	free(old_buffer);
 	puts("802.1x RADIUS attribute pointer rebase policy: PASS");
