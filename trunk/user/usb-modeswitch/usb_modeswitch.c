@@ -58,6 +58,7 @@
 #include <unistd.h>
 
 #include "usb_modeswitch_argument_policy.h"
+#include "usb_modeswitch_driver_policy.h"
 #include "usb_modeswitch_message_alloc_policy.h"
 #include "usb_modeswitch.h"
 
@@ -1694,6 +1695,15 @@ int detachDrivers()
 			libusb_free_config_descriptor(config);
 			return 2;
 		}
+		if (usb_modeswitch_driver_error_is_disconnect(
+				ret, LIBUSB_ERROR_NO_DEVICE)) {
+			SHOW_PROGRESS(output,
+				" Device disconnected while checking driver status for interface %d. Abort\n",
+				interface_number);
+			libusb_free_config_descriptor(config);
+			abortExit();
+			return 0;
+		}
 		if (ret < 0) {
 			SHOW_PROGRESS(output," Failed to check driver status for interface %d (error %d)\n Try to continue\n",interface_number,ret);
 			continue;
@@ -1704,6 +1714,15 @@ int detachDrivers()
 				fprintf(output," Can't do driver detaching on this platform.\n");
 				libusb_free_config_descriptor(config);
 				return 2;
+			}
+			if (usb_modeswitch_driver_error_is_disconnect(
+					ret, LIBUSB_ERROR_NO_DEVICE)) {
+				SHOW_PROGRESS(output,
+					" Device disconnected while detaching driver from interface %d. Abort\n",
+					interface_number);
+				libusb_free_config_descriptor(config);
+				abortExit();
+				return 0;
 			}
 			if (ret == 0) {
 				SHOW_PROGRESS(output," OK, driver detached\n");

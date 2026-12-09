@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "usb_modeswitch_argument_policy.h"
+#include "usb_modeswitch_driver_policy.h"
 #include "usb_modeswitch_message_alloc_policy.h"
 #include "usb_modeswitch_dispatcher_argument_policy.h"
 
@@ -310,6 +311,34 @@ test_detach_driver_altsetting_preflight_policy(void)
         usb_modeswitch_all_interface_altsettings_are_valid(
             config.interface_count, read_test_interface_altsettings, NULL))
         return fail("invalid whole-interface preflight arguments were accepted");
+
+    return 0;
+}
+
+
+static int
+test_driver_disconnect_error_policy(void)
+{
+    enum {
+        TEST_LIBUSB_ERROR_NO_DEVICE = -4,
+        TEST_LIBUSB_ERROR_NOT_FOUND = -5,
+        TEST_LIBUSB_ERROR_NOT_SUPPORTED = -12,
+        TEST_LIBUSB_ERROR_OTHER = -99
+    };
+
+    if (!usb_modeswitch_driver_error_is_disconnect(
+            TEST_LIBUSB_ERROR_NO_DEVICE, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        usb_modeswitch_driver_error_is_disconnect(
+            0, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        usb_modeswitch_driver_error_is_disconnect(
+            1, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        usb_modeswitch_driver_error_is_disconnect(
+            TEST_LIBUSB_ERROR_NOT_FOUND, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        usb_modeswitch_driver_error_is_disconnect(
+            TEST_LIBUSB_ERROR_NOT_SUPPORTED, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        usb_modeswitch_driver_error_is_disconnect(
+            TEST_LIBUSB_ERROR_OTHER, TEST_LIBUSB_ERROR_NO_DEVICE))
+        return fail("only LIBUSB_ERROR_NO_DEVICE must abort driver scanning");
 
     return 0;
 }
@@ -664,6 +693,9 @@ main(void)
     if (test_detach_driver_altsetting_preflight_policy() != 0)
         return 1;
     puts("USB modeswitch all-interface alternate-setting preflight policy: PASS");
+    if (test_driver_disconnect_error_policy() != 0)
+        return 1;
+    puts("USB modeswitch disconnected-device driver error policy: PASS");
     if (test_device_descriptor_scan_failure_policy() != 0)
         return 1;
     puts("USB modeswitch device descriptor scan failure policy: PASS");

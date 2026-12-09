@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch.c"
 POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h"
 MESSAGE_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_message_alloc_policy.h"
+DRIVER_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_driver_policy.h"
 MAKEFILE = ROOT / "trunk/user/usb-modeswitch/Makefile"
 TEST = ROOT / "trunk/user/usb-modeswitch/tests/argument_bounds.c"
 WORKFLOW = ROOT / ".github/workflows/usb-modeswitch-argument-bounds.yml"
@@ -23,6 +24,7 @@ def fail(message: str) -> None:
 source = SOURCE.read_text()
 policy = POLICY.read_text()
 message_policy = MESSAGE_POLICY.read_text()
+driver_policy = DRIVER_POLICY.read_text()
 makefile = MAKEFILE.read_text()
 test = TEST.read_text()
 workflow = WORKFLOW.read_text()
@@ -221,6 +223,33 @@ if "abortExit();" not in invalid_config_branch or "return 2;" in invalid_config_
     fail("detachDrivers must abort mode switching on active-configuration lookup failure, not treat it as platform-not-supported")
 if "libusb_free_config_descriptor(config);\n\t\t\t\treturn 2;" not in detach:
     fail("detachDrivers must release the config descriptor before the unsupported-driver return")
+
+if '#include "usb_modeswitch_driver_policy.h"' not in source or \
+   "usb_modeswitch_driver_error_is_disconnect" not in driver_policy or \
+   "test_driver_disconnect_error_policy" not in test:
+    fail("driver disconnect error policy must be shared by production and regression tests")
+query_disconnect = detach.index(
+    "if (usb_modeswitch_driver_error_is_disconnect("
+)
+query_disconnect_free = detach.index(
+    "libusb_free_config_descriptor(config);", query_disconnect
+)
+query_disconnect_abort = detach.index("abortExit();", query_disconnect_free)
+query_generic_error = detach.index("if (ret < 0)", query_disconnect)
+if not query_disconnect < query_disconnect_free < query_disconnect_abort < query_generic_error:
+    fail("kernel-driver query must abort on disconnect after releasing the active configuration")
+
+detach_call = detach.index("ret = libusb_detach_kernel_driver(devh, interface_number)")
+detach_disconnect = detach.index(
+    "if (usb_modeswitch_driver_error_is_disconnect(", detach_call
+)
+detach_disconnect_free = detach.index(
+    "libusb_free_config_descriptor(config);", detach_disconnect
+)
+detach_disconnect_abort = detach.index("abortExit();", detach_disconnect_free)
+detach_success = detach.index("if (ret == 0)", detach_call)
+if not detach_call < detach_disconnect < detach_disconnect_free < detach_disconnect_abort < detach_success:
+    fail("kernel-driver detach must abort on disconnect before accepting or continuing the result")
 
 if "config->interface[i].altsetting[0].bInterfaceNumber" not in detach or \
    "libusb_kernel_driver_active(devh, interface_number)" not in detach or \
