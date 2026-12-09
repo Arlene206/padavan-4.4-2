@@ -109,6 +109,7 @@
 #include "pppd_pidfile_policy.h"
 #include "pppd_pidfile_io_retry_policy.h"
 #include "pppd_wait_retry_policy.h"
+#include "pppd_signal_mask_policy.h"
 
 #ifdef USE_TDB
 #include "tdb.h"
@@ -628,12 +629,15 @@ handle_events()
 
     kill_link = open_ccp_flag = 0;
     if (sigsetjmp(sigjmp, 1) == 0) {
-	sigprocmask(SIG_BLOCK, &signals_handled, NULL);
+	if (pppd_signal_mask_apply(SIG_BLOCK, &signals_handled, NULL) != 0)
+	    fatal("Couldn't block pppd signal set: %m");
 	if (got_sighup || got_sigterm || got_sigusr1 || got_sigusr2 || got_sigchld) {
-	    sigprocmask(SIG_UNBLOCK, &signals_handled, NULL);
+	    if (pppd_signal_mask_apply(SIG_UNBLOCK, &signals_handled, NULL) != 0)
+		fatal("Couldn't unblock pppd signal set: %m");
 	} else {
 	    waiting = 1;
-	    sigprocmask(SIG_UNBLOCK, &signals_handled, NULL);
+	    if (pppd_signal_mask_apply(SIG_UNBLOCK, &signals_handled, NULL) != 0)
+		fatal("Couldn't unblock pppd signal set: %m");
 	    wait_input(timeleft(&timo));
 	}
     }
@@ -644,10 +648,12 @@ handle_events()
      * Signal handlers only queue debug-toggle requests. Change the debug
      * state and syslog mask here, outside asynchronous signal context.
      */
-    sigprocmask(SIG_BLOCK, &signals_handled, NULL);
+    if (pppd_signal_mask_apply(SIG_BLOCK, &signals_handled, NULL) != 0)
+	    fatal("Couldn't block pppd signal set: %m");
     toggle_debug_pending = got_sigusr1;
     got_sigusr1 = 0;
-    sigprocmask(SIG_UNBLOCK, &signals_handled, NULL);
+    if (pppd_signal_mask_apply(SIG_UNBLOCK, &signals_handled, NULL) != 0)
+		fatal("Couldn't unblock pppd signal set: %m");
     if (toggle_debug_pending) {
 	debug = !debug;
 	if (debug) {
@@ -694,13 +700,20 @@ setup_signals()
      * for each.  Only one signal handler may be active at a time.  Therefore,
      * all other signals should be masked when any handler is executing.
      */
-    sigemptyset(&signals_handled);
-    sigaddset(&signals_handled, SIGHUP);
-    sigaddset(&signals_handled, SIGINT);
-    sigaddset(&signals_handled, SIGTERM);
-    sigaddset(&signals_handled, SIGCHLD);
-    sigaddset(&signals_handled, SIGUSR1);
-    sigaddset(&signals_handled, SIGUSR2);
+    if (sigemptyset(&signals_handled) < 0)
+	fatal("Couldn't initialize pppd signal set: %m");
+    if (sigaddset(&signals_handled, SIGHUP) < 0)
+	fatal("Couldn't add SIGHUP to pppd signal set: %m");
+    if (sigaddset(&signals_handled, SIGINT) < 0)
+	fatal("Couldn't add SIGINT to pppd signal set: %m");
+    if (sigaddset(&signals_handled, SIGTERM) < 0)
+	fatal("Couldn't add SIGTERM to pppd signal set: %m");
+    if (sigaddset(&signals_handled, SIGCHLD) < 0)
+	fatal("Couldn't add SIGCHLD to pppd signal set: %m");
+    if (sigaddset(&signals_handled, SIGUSR1) < 0)
+	fatal("Couldn't add SIGUSR1 to pppd signal set: %m");
+    if (sigaddset(&signals_handled, SIGUSR2) < 0)
+	fatal("Couldn't add SIGUSR2 to pppd signal set: %m");
 
 #define SIGNAL(s, handler)	do { \
 	sa.sa_handler = handler; \
