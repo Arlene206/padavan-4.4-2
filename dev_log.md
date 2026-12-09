@@ -1,3 +1,10 @@
+## 2026-12-09 — Align QMI private-credential checker with mutable path signatures
+
+- USB modem identity Actions on SHA `23a447d30feabfd4c3b82ab332a0aa406682421b` passed WDM/NDIS discovery and WAN-start/firewall propagation, then failed the private-credential source check because `scripts/check_uqmi_private_credentials.py` still attempted to extract `qmi_control_network_stop_locked(const char *device_path)`.
+- Updated the stop-body lookup and asserted the internal start/rollback/stop helper signatures match the writable, bounded caller buffer. The QMI credentials C regression itself passed; rerun the full integration contract on this checker commit.
+
+---
+
 ## 2026-12-09 — Refresh remaining QMI helper body signatures in WAN checker
 
 - The QMI helper signature change also left two later body-extraction calls in `scripts/check_modem_wan_start_status.py` using the old `const char *device_path` signatures. The earlier checks were updated, but the later rollback and stop-body checks still raised “missing function body” in the exact WAN/firmware/process checks on SHA `4cc78abe01cecf253454959706197338c407afe2`.

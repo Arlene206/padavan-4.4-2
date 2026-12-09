@@ -55,7 +55,10 @@ def main() -> None:
     assert qmi_lock < qmi_identity < qmi_owner < qmi_owner_write < qmi_start_call
     assert "qmi_control_network_stop_locked(device_path)" in qmi_control
 
-    qmi_stop = body(modem, "qmi_control_network_stop_locked(const char *device_path)")
+    assert "static int qmi_control_network_stop_locked(char *);" in modem
+    assert "qmi_control_network_start(char *device_path)" in modem
+    assert "qmi_control_network_rollback_start(char *device_path)" in modem
+    qmi_stop = body(modem, "qmi_control_network_stop_locked(char *device_path)")
     pdh_cleanup = qmi_stop.index("cleanup_status = modem_qmi_handle_file_unlink_status(unlink_status, errno);")
     release_gate = qmi_stop.index("if (!modem_qmi_client_id_release_allowed(cleanup_status))", pdh_cleanup)
     release_return = qmi_stop.index("return 1;", release_gate)
