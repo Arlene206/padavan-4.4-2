@@ -1,3 +1,11 @@
+## 2026-12-09 — Correct the killall5 parser contract for a wrapped call
+
+- Exact-SHA run `48312517902` compiled and passed every GNU89 ASan/UBSan executable, including the expanded `killall5_scan_policy` cases, but failed in `check_busybox_pidlist_scan.py`: a source-contract substring expected the wrapped `killall5_omit_pid_is_valid()` call to keep its first argument on the same line. The C source is correct; this is a formatting-sensitive checker failure.
+- Made the source contract validate the helper call and its arguments independently, retaining the full-token and positive-PID conditions.
+- Parent main: `8687d0b51972ccb6100e4b5aae6b35adc2b1c648`; exact-SHA rerun pending.
+
+---
+
 ## 2026-12-09 — Reject partial or non-positive killall5 omit-PID arguments
 
 - `parse_killall5_omit_args()` called `bb_strtoi(arg, NULL, 10)`, so `-o123junk` was accepted as PID 123 because the conversion never checked the unconsumed suffix. It also accepted zero and negative values even though an omit entry must identify a real positive process.

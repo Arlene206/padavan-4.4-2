@@ -229,7 +229,8 @@ kill_main = body(KILL, "int kill_main(")
 killall5_parser = body(KILL, "static int parse_killall5_omit_args(")
 require("bb_strtoi(arg, &end, 10)" in killall5_parser and
         "end != arg && *end == '\\0'" in killall5_parser and
-        "killall5_omit_pid_is_valid(omit, parse_error" in killall5_parser and
+        "killall5_omit_pid_is_valid(" in killall5_parser and
+        "omit, parse_error," in killall5_parser and
         "xrealloc_vector(list, 2, *omit_count)" in killall5_parser and
         "return -1;" in killall5_parser and
         "parsed > 0" in KILL5_POLICY and
