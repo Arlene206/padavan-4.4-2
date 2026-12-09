@@ -141,16 +141,26 @@ test_legacy_server_pid_parser_rejects_malformed_fields(void)
 
 	assert(lpd_queue_owner_parse_legacy_pid("1234", &server_pid) == 0);
 	assert(server_pid == (pid_t)1234);
+	/* Leading zeroes remain decimal, matching Set_decimal_value()/atoi. */
+	assert(lpd_queue_owner_parse_legacy_pid("01234", &server_pid) == 0);
+	assert(server_pid == (pid_t)1234);
 	assert(lpd_queue_owner_parse_legacy_pid("0", &server_pid) == 0);
 	assert(server_pid == (pid_t)0);
-	assert(lpd_queue_owner_parse_legacy_pid("0x0", &server_pid) == 0);
-	assert(server_pid == (pid_t)0);
+	assert(lpd_queue_owner_parse_legacy_pid("0x0", &server_pid) == -1);
+	assert(lpd_queue_owner_parse_legacy_pid("+1234", &server_pid) == -1);
+	assert(lpd_queue_owner_parse_legacy_pid("-1", &server_pid) == -1);
+	assert(lpd_queue_owner_parse_legacy_pid(" 1234", &server_pid) == -1);
 	assert(lpd_queue_owner_parse_legacy_pid("bare", &server_pid) == -1);
 	assert(lpd_queue_owner_parse_legacy_pid("1234tail", &server_pid) == -1);
 	assert(lpd_queue_owner_parse_legacy_pid("", &server_pid) == -1);
 	assert(lpd_queue_owner_parse_legacy_pid(NULL, &server_pid) == -1);
 	assert(lpd_queue_owner_parse_legacy_pid(
 		"999999999999999999999999999999999999", &server_pid) == -1);
+	errno = EBUSY;
+	assert(lpd_queue_owner_parse_legacy_pid("1234", &server_pid) == 0);
+	assert(errno == EBUSY);
+	assert(lpd_queue_owner_parse_legacy_pid("12x", &server_pid) == -1);
+	assert(errno == EBUSY);
 }
 
 static void

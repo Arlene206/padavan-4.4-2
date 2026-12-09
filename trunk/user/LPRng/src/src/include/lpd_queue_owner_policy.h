@@ -95,15 +95,21 @@ lpd_queue_owner_record_is_active(int has_generation, pid_t server_pid,
 static inline int
 lpd_queue_owner_parse_legacy_pid(const char *value, pid_t *server_pid)
 {
+	const char *digit;
 	char *end;
 	long parsed;
 	int saved_errno, valid = 0;
 
 	if (!value || !*value || !server_pid)
 		return -1;
+	/* SERVER is emitted as decimal text; reject octal/hex/sign/space aliases. */
+	for (digit = value; *digit; ++digit) {
+		if (*digit < '0' || *digit > '9')
+			return -1;
+	}
 	saved_errno = errno;
 	errno = 0;
-	parsed = strtol(value, &end, 0);
+	parsed = strtol(value, &end, 10);
 	if (errno != ERANGE && end != value && *end == '\0' &&
 	    (long)(pid_t)parsed == parsed) {
 		*server_pid = (pid_t)parsed;

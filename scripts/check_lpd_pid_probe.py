@@ -133,6 +133,11 @@ destination_owner = queue_scheduler[destination_start:destination_end]
 require("lpd_server_job_pid_is_alive(&job.destination)" in destination_owner and
         "Find_flag_value(&job.destination,SERVER,Value_sep)" not in destination_owner,
         "multi-destination scheduling must validate destination PID generations too")
+legacy_pid_parser = body(owner_policy, "lpd_queue_owner_parse_legacy_pid(")
+require("strtol(value, &end, 10)" in legacy_pid_parser and
+        "strtol(value, &end, 0)" not in legacy_pid_parser and
+        "if (*digit < '0' || *digit > '9')" in legacy_pid_parser,
+        "legacy SERVER PID parser must accept decimal digits only, not octal/hex/sign aliases")
 for required in ("return generation_state != 0;",
                  "return legacy_pid_alive != 0;",
                  "if (server_pid <= 1)",
@@ -146,6 +151,7 @@ for marker in ("test_generation_status_overrides_reused_numeric_pid_liveness",
                "test_unparseable_generation_value_remains_active",
                "test_legacy_records_keep_numeric_pid_fallback",
                "test_legacy_server_pid_parser_rejects_malformed_fields",
+               "strtol(value, &end, 10)" in owner_policy,
                "test_malformed_legacy_owner_fields_fail_closed",
                "lpd_queue_owner_is_active(1, -1, 0) == 1",
                "lpd_queue_owner_record_is_active(1, (pid_t)0, -1, 0) == 1"):
