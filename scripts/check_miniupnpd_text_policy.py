@@ -55,7 +55,7 @@ assert "time(NULL) + leaseduration" not in tomato_save
 assert "miniupnpd_lease_time_to_uint(time(NULL), &current_time)" in tomato_load
 assert tomato_load.index("miniupnpd_lease_time_to_uint(time(NULL), &current_time)") < tomato_load.index("while (fgets(")
 assert "skipping saved UPnP mappings" in tomato_load
-assert "return -2; /* clock unavailable; do not publish a partial save */" in function_body(REDIRECT, "upnp_get_redirection_infos_by_index(int index")
+assert "return UPNP_REDIRECTION_INFO_CLOCK_ERROR;" in function_body(REDIRECT, "upnp_get_redirection_infos_by_index(int index")
 
 assert "miniupnpd_lease_time_policy.h" in PINHOLE
 assert "miniupnpd_lease_remaining_now" in LEASE_TIME_POLICY

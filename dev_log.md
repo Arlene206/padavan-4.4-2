@@ -1,3 +1,10 @@
+## 2026-12-09 — Align Tomato source contract with named lookup error
+
+- The source checker retained one earlier assertion for the by-index getter's temporary literal `-2` after the API was promoted to `UPNP_REDIRECTION_INFO_CLOCK_ERROR`. The production getter and Tomato consumer already used the named constant; updated the stale assertion to the current contract.
+- Parent main: `31bcc437ca9540ed1b78a64e68706e3a66989ea8`. Exact-SHA source-policy validation pending. The preceding exact-SHA checker run failed only on this stale assertion after the preceding commit's quote-literal syntax error had been corrected.
+
+---
+
 ## 2026-12-09 — Correct IGD error-contract checker literals
 
 - The new SOAP assertions needed Python single-quoted literals around the embedded `ActionFailed` string; escaped double quotes were emitted with an extra backslash and made the checker syntactically invalid. Also updated Tomato's source assertion from the earlier numeric `-2` to the public `UPNP_REDIRECTION_INFO_CLOCK_ERROR` constant.
