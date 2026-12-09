@@ -91,7 +91,8 @@ assert "firefly_pidfile_unlink_if_same(path, opened_status)" in rollback
 assert rollback.index("firefly_pidfile_unlink_if_same") < rollback.index("errno = saved_errno ?")
 assert "strerror(cleanup_errno)" in rollback
 
-mask_setup = body(SOURCE, "int _os_start_signal_handler(void) {")
+mask_source = SOURCE[SOURCE.rindex("int _os_start_signal_handler(void)"):]
+mask_setup = body(mask_source, "int _os_start_signal_handler(void)")
 assert "firefly_signal_mask_block_with(&set, pthread_sigmask)" in mask_setup
 assert "pthread_sigmask(SIG_BLOCK, &set, NULL) == -1" not in mask_setup
 assert mask_setup.index("sigemptyset(&set)") < mask_setup.index("firefly_signal_mask_block_with(")
