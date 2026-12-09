@@ -401,7 +401,15 @@ int Radius_msg_verify(struct radius_msg *msg, u8 *secret, size_t secret_len, str
 	MD5_CTX context;
 	u8 hash[MD5_MAC_LEN];
 
-	if (sent_msg == NULL)
+	if (msg == NULL || msg->hdr == NULL || msg->buf == NULL ||
+	    msg->buf_used < sizeof(*msg->hdr) ||
+	    (msg->attr_used > 0 && msg->attrs == NULL))
+	{
+		DBGPRINT(RT_DEBUG_ERROR,"Invalid RADIUS response state\n");
+		return 1;
+	}
+
+	if (sent_msg == NULL || sent_msg->hdr == NULL)
 	{
 		DBGPRINT(RT_DEBUG_ERROR,"No matching Access-Request message found\n");
 		return 1;
@@ -411,7 +419,7 @@ int Radius_msg_verify(struct radius_msg *msg, u8 *secret, size_t secret_len, str
 	{
 		if (msg->attrs[i]->type == RADIUS_ATTR_MESSAGE_AUTHENTICATOR)
 		{
-			if (attr != 0)
+			if (attr != NULL)
 			{
 				DBGPRINT(RT_DEBUG_ERROR,"Multiple Message-Authenticator attributes in RADIUS message\n");
 				return 1;
@@ -420,30 +428,30 @@ int Radius_msg_verify(struct radius_msg *msg, u8 *secret, size_t secret_len, str
 		}
 	}
 
-	if (attr == NULL)
+	/* RFC 2869 requires Message-Authenticator when EAP-Message is present.
+	 * When it is absent, still validate the Response Authenticator below. */
+	if (attr != NULL)
 	{
-		DBGPRINT(RT_DEBUG_ERROR,"No Message-Authenticator attribute found\n");
-		return 1;
-	}
-	if (!radius_attr_payload_length_is_exact(
-		    (size_t)attr->length, sizeof(*attr), MD5_MAC_LEN))
-	{
-		DBGPRINT(RT_DEBUG_ERROR,"Invalid Message-Authenticator attribute length\n");
-		return 1;
-	}
+		if (!radius_attr_payload_length_is_exact(
+			    (size_t)attr->length, sizeof(*attr), MD5_MAC_LEN))
+		{
+			DBGPRINT(RT_DEBUG_ERROR,"Invalid Message-Authenticator attribute length\n");
+			return 1;
+		}
 
-	memcpy(orig, attr + 1, MD5_MAC_LEN);
-	memset(attr + 1, 0, MD5_MAC_LEN);
-	memcpy(orig_authenticator, msg->hdr->authenticator, sizeof(orig_authenticator));
-	memcpy(msg->hdr->authenticator, sent_msg->hdr->authenticator, sizeof(msg->hdr->authenticator));
-	hmac_md5(secret, secret_len, msg->buf, msg->buf_used, auth);
-	memcpy(attr + 1, orig, MD5_MAC_LEN);
-	memcpy(msg->hdr->authenticator, orig_authenticator, sizeof(orig_authenticator));
+		memcpy(orig, attr + 1, MD5_MAC_LEN);
+		memset(attr + 1, 0, MD5_MAC_LEN);
+		memcpy(orig_authenticator, msg->hdr->authenticator, sizeof(orig_authenticator));
+		memcpy(msg->hdr->authenticator, sent_msg->hdr->authenticator, sizeof(msg->hdr->authenticator));
+		hmac_md5(secret, secret_len, msg->buf, msg->buf_used, auth);
+		memcpy(attr + 1, orig, MD5_MAC_LEN);
+		memcpy(msg->hdr->authenticator, orig_authenticator, sizeof(orig_authenticator));
 
-	if (memcmp(orig, auth, MD5_MAC_LEN) != 0)
-	{
-		DBGPRINT(RT_DEBUG_ERROR,"Invalid Message-Authenticator!\n");
-		return 1;
+		if (memcmp(orig, auth, MD5_MAC_LEN) != 0)
+		{
+			DBGPRINT(RT_DEBUG_ERROR,"Invalid Message-Authenticator!\n");
+			return 1;
+		}
 	}
 
 	/* ResponseAuth = MD5(Code+ID+Length+RequestAuth+Attributes+Secret) */

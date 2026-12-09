@@ -7,6 +7,9 @@ on:
       - "trunk/user/802.1x/src/eloop_timeout_policy.h"
       - "trunk/user/802.1x/src/radius_client.c"
       - "trunk/user/802.1x/src/radius.c"
+      - "trunk/user/802.1x/src/ieee802_1x.c"
+      - "trunk/user/802.1x/src/radius_message_authenticator_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_message_authenticator_policy.c"
       - "trunk/user/802.1x/src/tests/radius_attr_bounds.c"
       - "trunk/user/802.1x/src/radius_attr_bounds_policy.h"
       - "trunk/user/802.1x/src/radius_message_finish_policy.h"
@@ -30,6 +33,9 @@ on:
       - "trunk/user/802.1x/src/eloop_timeout_policy.h"
       - "trunk/user/802.1x/src/radius_client.c"
       - "trunk/user/802.1x/src/radius.c"
+      - "trunk/user/802.1x/src/ieee802_1x.c"
+      - "trunk/user/802.1x/src/radius_message_authenticator_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_message_authenticator_policy.c"
       - "trunk/user/802.1x/src/tests/radius_attr_bounds.c"
       - "trunk/user/802.1x/src/radius_attr_bounds_policy.h"
       - "trunk/user/802.1x/src/radius_message_finish_policy.h"
@@ -121,6 +127,17 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
         run: /tmp/8021x-radius-buffer-rebase
+      - name: Compile RADIUS Message-Authenticator presence policy regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_message_authenticator_policy.c \
+            -o /tmp/8021x-radius-message-authenticator
+      - name: Run RADIUS Message-Authenticator presence policy regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-message-authenticator
       - name: Compile Microsoft RADIUS vendor subattribute bounds regression with GNU89 Werror and sanitizers
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

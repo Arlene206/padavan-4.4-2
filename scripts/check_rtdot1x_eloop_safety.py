@@ -9,6 +9,9 @@ RTO = (ROOT / "rtdot1x.c").read_text()
 TEST = (ROOT / "tests/eloop_signal_safety.c").read_text()
 RADIUS_CLIENT = (ROOT / "radius_client.c").read_text()
 RADIUS = (ROOT / "radius.c").read_text()
+IEEE802_1X = (ROOT / "ieee802_1x.c").read_text()
+RADIUS_AUTH_POLICY = (ROOT / "radius_message_authenticator_policy.h").read_text()
+RADIUS_AUTH_TEST = (ROOT / "tests/radius_message_authenticator_policy.c").read_text()
 RADIUS_MS_POLICY = (ROOT / "radius_ms_attr_policy.h").read_text()
 RADIUS_MS_TEST = (ROOT / "tests/radius_ms_attr_bounds.c").read_text()
 RADIUS_ATTR_POLICY = (ROOT / "radius_attr_bounds_policy.h").read_text()
@@ -75,6 +78,19 @@ for marker in (
 ):
     assert marker in RADIUS_BUFFER_POLICY
 assert "802.1x RADIUS attribute pointer rebase policy: PASS" in RADIUS_BUFFER_TEST
+
+VERIFY = body(RADIUS, "int Radius_msg_verify(")
+assert "if (attr != NULL)" in VERIFY
+assert "No Message-Authenticator attribute found" not in VERIFY
+assert VERIFY.index("if (attr != NULL)") < VERIFY.index("/* ResponseAuth =")
+assert "Response Authenticator invalid!" in VERIFY
+AUTH_RX = body(IEEE802_1X, "ieee802_1x_receive_auth(")
+assert '#include "radius_message_authenticator_policy.h"' in IEEE802_1X
+assert "radius_message_authenticator_presence_valid(" in AUTH_RX
+assert AUTH_RX.index("radius_message_authenticator_presence_valid(") < AUTH_RX.index("Radius_msg_verify(")
+assert "msg->hdr->code == RADIUS_CODE_ACCESS_REJECT &&" not in AUTH_RX
+assert "802.1x RADIUS Message-Authenticator presence policy: PASS" in RADIUS_AUTH_TEST
+assert "return !has_eap_message || has_message_authenticator;" in RADIUS_AUTH_POLICY
 
 FINISH = body(RADIUS, "int Radius_msg_finish(")
 assert '#include "radius_message_finish_policy.h"' in RADIUS
@@ -255,6 +271,9 @@ for watched in (
     ".github/workflows/rtdot1x-eloop-safety.yml",
     "trunk/user/802.1x/src/eloop.c",
     "trunk/user/802.1x/src/radius.c",
+    "trunk/user/802.1x/src/ieee802_1x.c",
+    "trunk/user/802.1x/src/radius_message_authenticator_policy.h",
+    "trunk/user/802.1x/src/tests/radius_message_authenticator_policy.c",
     "trunk/user/802.1x/src/radius_ms_attr_policy.h",
     "trunk/user/802.1x/src/radius_attr_bounds_policy.h",
     "trunk/user/802.1x/src/radius_message_finish_policy.h",

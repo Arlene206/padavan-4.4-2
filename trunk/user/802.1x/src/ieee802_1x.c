@@ -17,6 +17,7 @@
 #include "rtdot1x.h"
 #include "ieee802_1x.h"
 #include "radius.h"
+#include "radius_message_authenticator_policy.h"
 #include "radius_client.h"
 #include "eapol_sm.h"
 #include "md5.h"
@@ -875,16 +876,25 @@ ieee802_1x_receive_auth(rtapd *rtapd, struct radius_msg *msg, struct radius_msg 
 		return RADIUS_RX_UNKNOWN;
 	}
 
-	/* RFC 2869, Ch. 5.13: valid Message-Authenticator attribute MUST be
-	 * present when packet contains an EAP-Message attribute */
-	if (msg->hdr->code == RADIUS_CODE_ACCESS_REJECT && Radius_msg_get_attr(msg,
-		RADIUS_ATTR_MESSAGE_AUTHENTICATOR, NULL, 0) < 0 &&
-		Radius_msg_get_attr(msg, RADIUS_ATTR_EAP_MESSAGE, NULL, 0) < 0)
 	{
+		int has_eap_message, has_message_authenticator;
+
+		has_eap_message = Radius_msg_get_attr(
+			msg, RADIUS_ATTR_EAP_MESSAGE, NULL, 0) >= 0;
+		has_message_authenticator = Radius_msg_get_attr(
+			msg, RADIUS_ATTR_MESSAGE_AUTHENTICATOR, NULL, 0) >= 0;
+
+		if (!radius_message_authenticator_presence_valid(
+			    has_eap_message, has_message_authenticator))
+		{
+			DBGPRINT(RT_DEBUG_ERROR,"RADIUS response with EAP-Message is missing Message-Authenticator - dropped\n");
+			return RADIUS_RX_UNKNOWN;
+		}
 	}
-	else if (Radius_msg_verify(msg, shared_secret, shared_secret_len, req))
+
+	if (Radius_msg_verify(msg, shared_secret, shared_secret_len, req))
 	{
-		DBGPRINT(RT_DEBUG_ERROR,"Incoming RADIUS packet did not have correct Message-Authenticator - dropped\n");
+		DBGPRINT(RT_DEBUG_ERROR,"Incoming RADIUS packet failed authenticator verification - dropped\n");
 		return RADIUS_RX_UNKNOWN;
 	}
 

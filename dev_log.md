@@ -1,3 +1,11 @@
+## 2026-12-09 — Always verify RADIUS Response-Authenticator when Message-Authenticator is optional
+
+- The Access-Reject receive path had an empty special-case branch for packets with neither EAP-Message nor Message-Authenticator. That branch skipped `Radius_msg_verify()` completely, so the RADIUS Response-Authenticator was not checked. A forged Access-Reject matching an outstanding 8-bit request identifier could be accepted without the shared-secret response authenticator.
+- `Radius_msg_verify()` now treats Message-Authenticator as optional when it is absent, but still validates its exact length, uniqueness and HMAC whenever it is present. The Response-Authenticator check remains unconditional for every response. The receive handler now enforces RFC 2869's Message-Authenticator requirement exactly when EAP-Message is present and always invokes verification; the old Access-Reject verification bypass is removed.
+- Added a GNU89 Werror ASan/UBSan presence-policy regression and source-contract assertions for unconditional Response-Authenticator verification. Exact-head host and XY-C1 Actions are pending after commit; no physical-router L4 is claimed.
+
+---
+
 ## 2026-12-09 — Align RADIUS source contract after buffer-growth hardening
 
 - Exact 802.1x workflow run `48364416522` for source SHA `46add744c6d6ebcb3b03e5f5672637ef837c5eed` passed all six GNU89 Werror ASan/UBSan compile/runtime regressions, including the new pointer-rebase regression, then failed in the Python source checker before its completion marker.
