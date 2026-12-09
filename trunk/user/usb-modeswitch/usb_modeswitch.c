@@ -612,9 +612,15 @@ int main(int argc, char **argv)
 			busnum = libusb_get_bus_number(dev);
 			SHOW_PROGRESS(output,"Access device %03d on bus %03d\n", devnum, busnum);
 		}
-		libusb_open(dev, &devh);
-		if (devh == NULL) {
-			SHOW_PROGRESS(output,"Error opening the device. Abort\n\n");
+		devh = NULL;
+		ret = libusb_open(dev, &devh);
+		if (ret < 0 || devh == NULL) {
+			fprintf(stderr, "Error opening the device (libusb error %d: %s). Abort\n\n",
+				ret, libusb_error_name(ret));
+			if (devh != NULL) {
+				libusb_close(devh);
+				devh = NULL;
+			}
 			abortExit();
 		}
 	}
@@ -1540,9 +1546,15 @@ int switchSonyMode ()
 	SHOW_PROGRESS(output,"\n After %d seconds:",i);
 	if ( dev ) {
 		SHOW_PROGRESS(output," device came back, proceed\n");
-		libusb_open(dev, &devh);
-		if (devh == 0) {
-			fprintf(stderr, "Error: could not get handle on device\n");
+		devh = NULL;
+		ret = libusb_open(dev, &devh);
+		if (ret < 0 || devh == NULL) {
+			fprintf(stderr, "Error: could not get handle on device (libusb error %d: %s)\n",
+				ret, libusb_error_name(ret));
+			if (devh != NULL) {
+				libusb_close(devh);
+				devh = NULL;
+			}
 			return 0;
 		}
 	} else {
@@ -1721,13 +1733,21 @@ int checkSuccess()
 
 			if (dev && (newTargetCount > targetDeviceCount)) {
 				if (verbose) {
-					libusb_open(dev, &devh);
+					devh = NULL;
+					ret = libusb_open(dev, &devh);
 					fprintf(output,"\nFound target device %03d on bus %03d\n",
 							libusb_get_device_address(dev), libusb_get_bus_number(dev));
 
-					fprintf(output,"\nTarget device description data\n");
-					deviceDescription();
-					libusb_close(devh);
+					if (ret == LIBUSB_SUCCESS && devh != NULL) {
+						fprintf(output,"\nTarget device description data\n");
+						deviceDescription();
+						libusb_close(devh);
+					} else {
+						fprintf(stderr, "Warning: could not open target device for description (libusb error %d: %s)\n",
+							ret, libusb_error_name(ret));
+						if (devh != NULL)
+							libusb_close(devh);
+					}
 					devh = NULL;
 				}
 				SHOW_PROGRESS(output," Found correct target device\n\n"

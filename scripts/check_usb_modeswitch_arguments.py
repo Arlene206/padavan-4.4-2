@@ -153,6 +153,16 @@ for line in source.splitlines():
     if line.strip() == "libusb_get_device_descriptor(dev, &descriptor);":
         fail("USB device descriptor query result must be checked before reading descriptor fields")
 
+for line in source.splitlines():
+    if line.strip() == "libusb_open(dev, &devh);":
+        fail("libusb_open result must be checked before using or closing its handle")
+if source.count("ret = libusb_open(dev, &devh);") != 3:
+    fail("all device open paths must check the libusb status before using the handle")
+target_open = source.index("ret = libusb_open(dev, &devh);", source.index("Found target device"))
+target_description = source.index("deviceDescription();", target_open)
+if source.index("if (ret == LIBUSB_SUCCESS && devh != NULL)", target_open) > target_description:
+    fail("verbose target description must only use a successfully opened handle")
+
 default_descriptor_guard = source.index(
     "if (libusb_get_device_descriptor(dev, &descriptor) < 0)"
 )
