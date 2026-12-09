@@ -8,6 +8,14 @@
 #include <strings.h>
 #include <time.h>
 
+/* time() reports an unavailable wall clock using the time_t -1 sentinel. */
+static inline int
+miniupnpd_event_time_is_valid(time_t now)
+{
+	return now != (time_t)-1 && now >= (time_t)0;
+}
+
+
 /*
  * Parse the UPnP event TIMEOUT grammar without atoi():
  *   Second-<unsigned decimal seconds>
@@ -128,13 +136,6 @@ miniupnpd_event_timeout_deadline(time_t now, int timeout,
 {
 	return miniupnpd_event_timeout_deadline_for_limit(
 		now, timeout, miniupnpd_event_time_t_max(), deadline_out);
-}
-
-/* time() reports an unavailable wall clock using the time_t -1 sentinel. */
-static inline int
-miniupnpd_event_time_is_valid(time_t now)
-{
-	return now != (time_t)-1 && now >= (time_t)0;
 }
 
 

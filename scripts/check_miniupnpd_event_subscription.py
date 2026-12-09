@@ -100,6 +100,7 @@ assert "struct timeval *timeout" in EVENTS_HEADER
 assert "upnpevents_selectfds(fd_set *readset, fd_set *writeset," in EVENTS_HEADER
 assert "sub->timeout = timeout_deadline;" in renew_body
 assert "miniupnpd_event_time_is_valid(now)" in timeout_policy
+assert timeout_policy.index("miniupnpd_event_time_is_valid(time_t now)") < timeout_policy.index("miniupnpd_event_timeout_deadline_for_limit(")
 assert "miniupnpd_event_time_is_valid((time_t)-1)" in test
 assert "test_event_clock_failure_sentinel_is_rejected" in test
 strict_renewal = renew_body.split("#ifdef UPNP_STRICT", 1)[1].split("#else", 1)[0]

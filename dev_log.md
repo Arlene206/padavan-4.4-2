@@ -1,3 +1,10 @@
+## 2026-12-09 — Fix event clock helper declaration order
+
+- The first exact-SHA `miniupnpd event subscription resource stability` build failed at the GNU89 compile step: `miniupnpd_event_timeout_deadline_for_limit()` called `miniupnpd_event_time_is_valid()` before its static inline definition, so `-Werror=implicit-function-declaration` rejected the header. Moved the helper above its first use and added a source-order assertion to prevent the regression.
+- Parent main: `a0957edc56499f106ac6f201b6c343ce9ec4195f`. The prior run failed before executing ASan/UBSan or the Python source contract; rerun pending on the corrected commit.
+
+---
+
 ## 2026-12-09 — Validate strict subscription renewal against one clock snapshot
 
 - `upnpevents_renewSubscription()` computed the new deadline from one `time(NULL)` result, then under `UPNP_STRICT` called `time(NULL)` a second time to decide whether the existing SID had already expired. If that second read failed (`(time_t)-1`), the signed comparison was false and an expired subscription could be renewed. Strict renewal now reads the clock once, rejects an invalid sentinel, uses that same validated value for the old deadline check and the new deadline calculation, and does not renew on clock failure.
