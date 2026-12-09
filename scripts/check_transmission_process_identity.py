@@ -139,3 +139,10 @@ for path in (
     assert workflow.count(f'"{path}"') == 2, f"missing push/PR path filter: {path}"
 
 print("Transmission executable/PID-reuse source contract: PASS")
+
+# Keep the reload-status regression connected to the dedicated identity workflow.
+from pathlib import Path as _TransmissionWorkflowPath
+_transmission_identity_workflow = (_TransmissionWorkflowPath(__file__).resolve().parents[1] / ".github/workflows/transmission-process-identity.yml").read_text(encoding="utf-8")
+if "Exercise Transmission reload status propagation" not in _transmission_identity_workflow or "run: sh trunk/user/transmission/tests/reload_status.sh" not in _transmission_identity_workflow:
+    raise SystemExit("Transmission reload status propagation regression must run in its identity workflow")
+
