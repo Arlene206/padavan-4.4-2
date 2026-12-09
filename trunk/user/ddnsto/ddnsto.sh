@@ -175,6 +175,13 @@ ddnsto_process_state() {
 				[ "$ddnsto_scan_uid_after" = "$ddnsto_scan_uid_before" ] &&
 					[ "$ddnsto_scan_uid_after" = "$ddnsto_expected_uid" ] || return 2
 
+				# PID starttime is unchanged by execve(). Re-read the executable
+				# inode after the UID bracket so an exec transition during this
+				# metadata window cannot retain an earlier executable identity.
+				ddnsto_scan_exe_after=$(stat -L -c '%d:%i' "/proc/$ddnsto_scan_pid/exe" 2>/dev/null) || return 2
+				[ "$ddnsto_scan_exe_after" = "$ddnsto_scan_exe" ] &&
+					[ "$ddnsto_scan_exe_after" = "$ddnsto_expected_exe" ] || return 2
+
 				if ddnsto_scan_start_after=$(pl_process_start_time "$ddnsto_scan_pid" ddnsto); then
 					:
 				else

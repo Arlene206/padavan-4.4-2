@@ -1,3 +1,12 @@
+## 2026-12-09 16:18 CST (UTC+8) — Recheck DDNSTO executable inode after UID metadata
+
+- AliDDNS follow-ups #96, #e01, #2ca and #8ab corrected AWK `/proc/<pid>/stat` path parsing, aligned the group identity state, removed the redundant numeric-PGID list and fixed the nested-worker readiness-marker checker quoting. Exact-head AliDDNS run #48259733426 and HTTPD run #48259733445 were still in progress at this checkpoint.
+- DDNSTO's post-pidof inventory already revalidated PID starttime and UID around a `/proc/PID/exe` inode read. However, `execve()` changes the executable without changing PID starttime; an inode switch after the single executable read but before the final starttime check could leave a stale program identity in the signal snapshot.
+- Added a second executable inode read after the UID-after check and before final starttime validation/publication. It must match both the earlier `/proc/PID/exe` read and the installed daemon inode. A deterministic mock keeps PID, starttime and UID constant while switching the inode between those reads; it requires UNKNOWN/nonzero and an empty signal log. Extended source-order contract.
+- This catches exec transitions observed during the metadata window; shell procfs checks still cannot make the final metadata-to-kill interval atomic. Exact-head DDNSTO/Process/XY-C1 pending. No local checkout/toolchain; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-09 16:05 CST (UTC+8) — Make AliDDNS group-stop CI failure diagnosable
 
 - Exact follow-up #48257912156 on `f6b7ef72b912d38adb0c60e08051bbc60a5bb708` still failed at the nested-worker stop postcondition, despite adding a ready-file barrier. All earlier AliDDNS API/IPv4/IPv6/DNS/custom-script regressions passed; the separate Process lifecycle, AI handoff, HTTPD, 802.1x and MiniUPnP checks on this SHA passed. The broader Process umbrella was still running at last poll.

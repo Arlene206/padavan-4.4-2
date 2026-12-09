@@ -6,7 +6,7 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Current repository state
 
-- Active branch: `main`; parent/source baseline before this slice: `f01ab876d7ac9ef363e6352f9734f2ac423032e4`.
+- Active branch: `main`; last reconciled baseline before this slice: `8abfdb3bc33c83bf169a9c1bc88b01257a4e3f4c`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and must never be modified, deleted, renamed, merged or used as a workspace.
 - All other historical `work/*` refs and closed PR #1 remain read-only legacy records; development and validation stay on `main` only.
 - Startup protocol was recovered once in this session. The former VPN server lifecycle lock task is complete on the parent SHA; exact-head push checks and XY-C1 L3 all passed as listed below.
@@ -23,13 +23,13 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Active task
 
-### Diagnose and close AliDDNS original process-group member tracking
+### Verify AliDDNS process-group generation fix and DDNSTO exec identity recheck
 
-- Commit `879ee4a58aadd90dd3acefb79e919211e94f89a9` introduced original-member PID/start_time snapshots and pre-signal revalidation to prevent signaling a recycled PGID. Its exact AliDDNS run failed at the real nested-worker stop integration before the synthetic recycled-PGID test was reached.
-- The first follow-up `f6b7ef72b912d38adb0c60e08051bbc60a5bb708` added a child-ready barrier but exact run #48257912156 still failed at the same stop postcondition. The fixture now records the worker PID, asserts it is actually in the original group-member snapshot, checks the snapshot helper independently, and streams production logger diagnostics to the failing Actions log.
-- All earlier AliDDNS API/IPv4/IPv6/DNS/custom-script tests on #f6 passed; Process lifecycle, AI handoff, HTTPD, 802.1x and MiniUPnP Actions passed; broad Process umbrella was still pending at last poll. The synthetic PGID-reuse test remains unexecuted.
-- Base main: `f6b7ef72b912d38adb0c60e08051bbc60a5bb708`. Local checkout/toolchain unavailable; no L3/L4 claim.
-- First next action: inspect the new diagnostic output and fix the precise member snapshot/stop failure before proceeding with other AliDDNS work.
+- AliDDNS commits `96ff8dfc76eecc444e6d9450ec5d76adf32f5057`, `e01a04652c6401129b601112b880201afafc983d`, `2ca3c9b1f4682c9284bdf590d613441be7439a0e` and `8abfdb3bc33c83bf169a9c1bc88b01257a4e3f4c` fixed the AWK PID basename order, aligned the original group identity variable contract, removed the redundant raw PGID list and repaired the readiness-marker source-check quoting. Exact #8ab AliDDNS run #48259733426 and HTTPD #48259733445 were pending; confirm both real nested-worker stop and synthetic recycled-PGID tests.
+- This slice hardens DDNSTO full pidof revalidation against `execve()` transitions: read `/proc/PID/exe` again after UID revalidation and before final starttime publication, requiring the inode to match both the first read and the installed daemon. Its regression leaves PID/starttime/UID stable while switching the executable inode during that window; no signal may be sent.
+- Base main: `8abfdb3bc33c83bf169a9c1bc88b01257a4e3f4c`. Exact-head DDNSTO/Process/XY-C1 Actions pending. No local checkout/toolchain; no L3/L4 claim.
+- First next action: inspect exact-head DDNSTO lifecycle and umbrella Actions; then reconcile AliDDNS #48259733426 and its XY-C1 run. Do not claim that a shell recheck makes procfs-to-kill atomic.
+
 ## Verification boundary
 
 - Host tests and source contracts do not prove MIPS/uClibc runtime behavior or actual firewall packet flow.

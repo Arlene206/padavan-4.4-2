@@ -92,10 +92,16 @@ require('ddnsto_scan_candidate_snapshot=$ddnsto_validated_snapshot' in state_bod
         'while [ "$#" -ge 2 ]; do' in state_body and
         'ddnsto_scan_start_before=$(pl_process_start_time "$ddnsto_scan_pid" ddnsto)' in state_body and
         'ddnsto_scan_exe=$(stat -L -c \'%d:%i\' "/proc/$ddnsto_scan_pid/exe" 2>/dev/null)' in state_body and
+        'ddnsto_scan_exe_after=$(stat -L -c \'%d:%i\' "/proc/$ddnsto_scan_pid/exe" 2>/dev/null)' in state_body and
+        '[ "$ddnsto_scan_exe_after" = "$ddnsto_scan_exe" ]' in state_body and
         '[ "$ddnsto_scan_start_after" = "$ddnsto_scan_start" ] || return 2' in state_body and
+        state_body.index('ddnsto_scan_uid_after=$(stat -c %u') <
+            state_body.index('ddnsto_scan_exe_after=$(stat -L') <
+            state_body.index('ddnsto_scan_start_after=$(pl_process_start_time') and
         'ddnsto_process_snapshot=$ddnsto_verified_snapshot' in state_body and
+        'DDNSTO exec identity change during final procfs revalidation is not signalled: PASS' in test and
         'DDNSTO full pidof inventory revalidates original PID generations: PASS' in test,
-        "DDNSTO must revalidate every initial pidof PID against its captured generation after the full list is inspected")
+        "DDNSTO must re-read executable identity after UID revalidation and before publishing the full PID snapshot")
 require('DDNSTO_PROCESS_LIFECYCLE_LIB' in absence_body and
         'pl_process_state ddnsto' in absence_body and
         '[ "$ddnsto_procfs_status" -eq 1 ]' in absence_body,
@@ -226,6 +232,7 @@ for marker in ("spoofed executable", "foreign UID", "unreadable executable metad
                "numeric PID", "lock-serialized", "confirmed ABSENT",
                 "PID reuse between process snapshots",
                 "PID reuse during procfs metadata collection is not signalled",
+               "exec identity change during final procfs revalidation is not signalled",
                "exit 3", "exit 4"):
     require(marker in test, f"regression omits lifecycle lock contract {marker}")
 require('flock -n 8' in test and 'TERM-BEGIN' in test and

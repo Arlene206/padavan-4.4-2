@@ -19,6 +19,9 @@ TEST_PROC_STAT_FAIL=0
 TEST_PROC_PIDS_FILE="$TEST_TMP/proc-pids"
 TEST_PROC_START_TIME_FILE="$TEST_TMP/proc-start-time"
 TEST_REUSE_EXE_LOOKUPS_FILE="$TEST_TMP/reuse-exe-lookups"
+TEST_EXEC_EXE_LOOKUPS_FILE="$TEST_TMP/exec-exe-lookups"
+TEST_PROC_EXE_ID_OVERRIDE_FILE="$TEST_TMP/proc-exe-id-override"
+TEST_EXEC_CHANGE_AFTER_LOOKUP=0
 TEST_REUSE_DURING_EXE_LOOKUP_CALL=0
 TEST_EXTRA_PID=
 TEST_SCAN_REUSE_TRIGGER="$TEST_TMP/full-scan-pid-reuse"
@@ -27,7 +30,7 @@ DDNSTO_PROCESS_LIFECYCLE_LIB="$ROOT/trunk/user/shared/scripts/process_lifecycle.
 DDNSTO_PROC_ROOT="$TEST_TMP/proc"
 TEST_HELPERS="$TEST_TMP/helpers.sh"
 LOCK_FILE="$TEST_TMP/.ddnsto.lifecycle.lock"
-export TEST_TMP TEST_STATE TEST_LOG TEST_SLEEP_LOG TEST_NVRAM_LOG TEST_OPS TEST_DAEMON_PID TEST_PIDOF_CALLS TEST_ENABLE_FILE TEST_PROC_EXE_ID TEST_PROC_UID TEST_PROC_STAT_FAIL TEST_PROC_PIDS_FILE TEST_PROC_START_TIME_FILE TEST_REUSE_EXE_LOOKUPS_FILE TEST_REUSE_DURING_EXE_LOOKUP_CALL TEST_EXTRA_PID TEST_SCAN_REUSE_TRIGGER TEST_REUSE_EARLY_PID_ON_LATER_EXE DDNSTO_PROCESS_LIFECYCLE_LIB DDNSTO_PROC_ROOT
+export TEST_TMP TEST_STATE TEST_LOG TEST_SLEEP_LOG TEST_NVRAM_LOG TEST_OPS TEST_DAEMON_PID TEST_PIDOF_CALLS TEST_ENABLE_FILE TEST_PROC_EXE_ID TEST_PROC_UID TEST_PROC_STAT_FAIL TEST_PROC_PIDS_FILE TEST_PROC_START_TIME_FILE TEST_REUSE_EXE_LOOKUPS_FILE TEST_EXEC_EXE_LOOKUPS_FILE TEST_PROC_EXE_ID_OVERRIDE_FILE TEST_EXEC_CHANGE_AFTER_LOOKUP TEST_REUSE_DURING_EXE_LOOKUP_CALL TEST_EXTRA_PID TEST_SCAN_REUSE_TRIGGER TEST_REUSE_EARLY_PID_ON_LATER_EXE DDNSTO_PROCESS_LIFECYCLE_LIB DDNSTO_PROC_ROOT
 
 mkdir -p "$TEST_BIN" "$DDNSTO_PROC_ROOT/1"
 printf '%s\n' '1 (init) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1' > "$DDNSTO_PROC_ROOT/1/stat"
@@ -183,6 +186,21 @@ if [ "$1" = "-L" ] && [ "$2" = "-c" ] && [ "$3" = "%d:%i" ]; then
 						printf " %s\n", start_time
 					}' > "$DDNSTO_PROC_ROOT/12345/stat"
 				fi
+			fi
+			if [ "${TEST_EXEC_CHANGE_AFTER_LOOKUP:-0}" -gt 0 ]; then
+				exec_lookup_count=$(cat "$TEST_EXEC_EXE_LOOKUPS_FILE" 2>/dev/null || echo 0)
+				exec_lookup_count=$((exec_lookup_count + 1))
+				printf '%s\n' "$exec_lookup_count" > "$TEST_EXEC_EXE_LOOKUPS_FILE"
+				if [ -f "$TEST_PROC_EXE_ID_OVERRIDE_FILE" ]; then
+					exec_lookup_id=$(cat "$TEST_PROC_EXE_ID_OVERRIDE_FILE")
+				else
+					exec_lookup_id=$TEST_PROC_EXE_ID
+				fi
+				if [ "$exec_lookup_count" -eq "$TEST_EXEC_CHANGE_AFTER_LOOKUP" ]; then
+					printf '8:129\n' > "$TEST_PROC_EXE_ID_OVERRIDE_FILE"
+				fi
+				echo "$exec_lookup_id"
+				exit 0
 			fi
 			echo "$TEST_PROC_EXE_ID"
 			exit 0
@@ -495,6 +513,36 @@ unset TEST_REUSE_DURING_EXE_LOOKUP_CALL
 	fail "TERM was sent to a PID recycled during procfs metadata collection"
 rm -f "$TEST_PROC_START_TIME_FILE.12345"
 echo "DDNSTO PID reuse during procfs metadata collection is not signalled: PASS"
+
+
+# Keep PID, starttime and UID stable while the executable inode changes during
+# the last fresh process-state scan. A second /proc/PID/exe read must catch it.
+: > "$TEST_LOG"
+: > "$TEST_PIDOF_CALLS"
+: > "$TEST_PROC_PIDS_FILE"
+: > "$TEST_EXEC_EXE_LOOKUPS_FILE"
+rm -f "$TEST_PROC_EXE_ID_OVERRIDE_FILE"
+printf '100\n' > "$TEST_PROC_START_TIME_FILE"
+printf '100\n' > "$TEST_PROC_START_TIME_FILE.12345"
+echo running > "$TEST_STATE"
+TEST_EXEC_CHANGE_AFTER_LOOKUP=5
+export TEST_EXEC_CHANGE_AFTER_LOOKUP
+if ddnsto_signal_validated_processes TERM; then
+	exec_change_status=0
+else
+	exec_change_status=$?
+fi
+unset TEST_EXEC_CHANGE_AFTER_LOOKUP
+[ "$exec_change_status" -ne 0 ] ||
+	fail "execve changed the target executable inode during final revalidation but the PID was accepted"
+[ "$(cat "$TEST_EXEC_EXE_LOOKUPS_FILE")" = 6 ] ||
+	fail "executable-inode switch was not observed by the second identity read"
+[ "$(cat "$TEST_PROC_EXE_ID_OVERRIDE_FILE")" = 8:129 ] ||
+	fail "executable-inode switch injection did not install the replacement inode"
+[ ! -s "$TEST_LOG" ] ||
+	fail "TERM was sent after the target executable changed during final procfs revalidation"
+rm -f "$TEST_PROC_EXE_ID_OVERRIDE_FILE"
+echo "DDNSTO exec identity change during final procfs revalidation is not signalled: PASS"
 
 # Recycle the first accepted PID while a later pidof candidate is inspected.
 # Final inventory publication must remain atomic and return UNKNOWN.
