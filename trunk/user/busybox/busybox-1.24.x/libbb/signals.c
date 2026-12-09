@@ -10,13 +10,17 @@
  */
 
 #include "libbb.h"
+#include "signal_state_policy.h"
 
 /* All known arches use small ints for signals */
-smallint bb_got_signal;
+volatile sig_atomic_t bb_got_signal;
 
 void record_signo(int signo)
 {
-	bb_got_signal = signo;
+	int saved_errno = errno;
+
+	bb_signal_state_record(&bb_got_signal, signo);
+	errno = saved_errno;
 }
 
 /* Saves 2 bytes on x86! Oh my... */
