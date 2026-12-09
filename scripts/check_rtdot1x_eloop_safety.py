@@ -30,6 +30,11 @@ assert "eloop_pending_signals[sig] = 1" in handler
 assert "handler(" not in handler
 assert "eloop.signals" not in handler
 
+register_timeout = body(ELOOP, "int eloop_register_timeout(")
+assert "handler == NULL" in register_timeout
+assert "errno = EINVAL" in register_timeout
+assert register_timeout.index("handler == NULL") < register_timeout.index("malloc(")
+
 register_signal = body(ELOOP, "int eloop_register_signal(")
 assert "sig <= 0 || sig >= NSIG" in register_signal
 assert "handler == NULL" in register_signal
@@ -77,6 +82,7 @@ for token in ("Config_read(", "Radius_client_flush(", "Config_free(", "Apd_free_
 for marker in (
     "test_descriptor_registration_is_bounded",
     "test_registered_signal_must_be_catchable",
+    "test_timeout_registration_requires_handler",
     "test_pending_signal_dispatches_only_inside_event_loop",
     "test_signal_interrupts_pselect_without_losing_wakeup",
     "test_signal_only_registration_keeps_loop_active",

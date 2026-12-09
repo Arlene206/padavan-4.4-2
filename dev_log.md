@@ -1,3 +1,11 @@
+## 2026-12-09 — Reject null 802.1x timeout callbacks before queueing
+
+- `eloop_register_timeout()` accepted a NULL callback, inserted it into the timeout queue, and later dereferenced it in `eloop_run()`. The read-socket and signal registration APIs already reject NULL callbacks, but timeout registration lacked the same guard.
+- Added an `EINVAL` rejection before allocation/queue insertion, a GNU89 ASan/UBSan regression for the NULL-callback case, and a source-order contract ensuring validation precedes allocation.
+- Parent main: `301ef145ca424301c22f5a2427e013bd809fcb5e`. Exact-SHA 802.1x sanitizer and contract checks are pending.
+
+---
+
 ## 2026-12-09 — Keep 802.1x event loop alive for signal-only registrations
 
 - `eloop_run()` stopped whenever no timeout or read descriptor existed, even if one or more signals had been registered. A signal-only consumer therefore returned before waiting for or dispatching its requested signal. The existing tests always registered a pipe reader alongside signals and missed this case.

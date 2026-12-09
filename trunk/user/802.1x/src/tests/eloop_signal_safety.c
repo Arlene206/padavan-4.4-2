@@ -174,10 +174,30 @@ test_signal_only_registration_keeps_loop_active(void)
 }
 
 
+static void
+unused_timeout_callback(void *eloop_ctx, void *timeout_ctx)
+{
+	(void)eloop_ctx;
+	(void)timeout_ctx;
+}
+
+
+static void
+test_timeout_registration_requires_handler(void)
+{
+	eloop_init(NULL);
+	errno = 0;
+	assert(eloop_register_timeout(0, 0, NULL, NULL, NULL) == -1);
+	assert(errno == EINVAL);
+	eloop_destroy();
+}
+
+
 int
 main(void)
 {
 	test_descriptor_registration_is_bounded();
+	test_timeout_registration_requires_handler();
 	test_registered_signal_must_be_catchable();
 	test_pending_signal_dispatches_only_inside_event_loop();
 	test_signal_only_registration_keeps_loop_active();
