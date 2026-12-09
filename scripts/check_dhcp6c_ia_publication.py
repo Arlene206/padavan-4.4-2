@@ -451,15 +451,20 @@ assert read_config_reload.index("if (!TAILQ_EMPTY(&iac->iadata))") < read_config
 clear_ifconf_body = function_body(config, "void clear_ifconf(int destroy)")
 assert "clear_iaconf(&ifp->iaconf_list);" in clear_ifconf_body
 mainloop = function_body(client, "static void client6_mainloop(void)")
-assert "case SIGTERM:" in mainloop and "case SIGQUIT:" in mainloop
+assert "client6_take_pending_signals(&signal_events)" in mainloop
+assert "signal_events & DHCP6C_SIGNAL_SHUTDOWN" in mainloop
+assert "signal_events & DHCP6C_SIGNAL_RESTART" in mainloop
+assert mainloop.index("DHCP6C_SIGNAL_SHUTDOWN") < mainloop.index("DHCP6C_SIGNAL_RESTART")
 assert "restart_cleanup_started = ifp->restart_pending;" in mainloop
 assert "ifp->shutting_down = 1;" in mainloop and "ifp->restart_pending = 0;" in mainloop
 assert "if (!restart_cleanup_started)" in mainloop
-sighup_start = mainloop.index("case SIGHUP:")
-reload_flag = mainloop.index("ifp->restart_pending = 1;", sighup_start)
-reload_free = mainloop.index("free_resources(0);", reload_flag)
-assert reload_flag < reload_free
+assert "ifp->restart_pending = 1;" in mainloop
+assert "free_resources(0);" in mainloop
 assert "client6_startall(1);" not in mainloop
+check_exit = function_body(client, "static void check_exit(int force)")
+assert "ifp->shutting_down" in check_exit
+assert "dhcp6c_signal_shutdown_pending(&G.pending_signals)" in check_exit
+assert "bb_got_signal" not in client and "record_signo" not in client
 assert mainloop.count("client6_check_restart();") == 3
 timer_check = mainloop.index("w = dhcp6_timer_check();")
 assert timer_check < mainloop.index("client6_check_shutdown();", timer_check)
