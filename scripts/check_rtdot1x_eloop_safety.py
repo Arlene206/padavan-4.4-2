@@ -345,5 +345,17 @@ assert single_init_auth.index("eloop_register_read_sock(") < single_init_auth.ri
 assert RTO.count("Radius_client_clear(rtapd);") == 5
 assert "rtapd->radius->auth_serv_sock = -1;" not in RTO
 assert "rtapd->radius->mbss_auth_serv_sock[i] = -1;" not in RTO
+GET_ID = body(RADIUS_CLIENT, "u8 Radius_client_get_id(rtapd *rtapd)")
+assert "next = entry->next;" in GET_ID
+assert "prev->next = next;" in GET_ID
+assert "rtapd->radius->msgs = next;" in GET_ID
+assert "radius_client_pending_count_after_remove(" in GET_ID
+assert "prev = entry;" in GET_ID
+assert "entry = next;" in GET_ID
+assert GET_ID.index("next = entry->next;") < GET_ID.index("Radius_client_msg_free(entry)")
+assert "radius_client_pending_count_after_remove" in RADIUS_RETRY_POLICY
+assert "pending_count - 1 : 0" in RADIUS_RETRY_POLICY
+assert "radius_client_pending_count_after_remove(5) == 4" in RADIUS_RETRY_TEST
+print("PASS: 802.1x RADIUS identifier reuse unlinks entries and decrements pending count")
 print("PASS: 802.1x RADIUS retry timer failure cleanup contract")
 print("PASS: 802.1x unregister and RADIUS socket lifecycle cleanup contract")

@@ -400,29 +400,29 @@ static void Radius_client_receive(int sock, void *eloop_ctx, void *sock_ctx)
 
 u8 Radius_client_get_id(rtapd *rtapd)
 {
-	struct radius_msg_list *entry, *prev, *remove;
+	struct radius_msg_list *entry, *prev, *next;
 	u8 id = rtapd->radius->next_radius_identifier++;
 
-	/* remove entries with matching id from retransmit list to avoid
-	 * using new reply from the RADIUS server with an old request */
+	/* Remove expired entries before reusing an 8-bit identifier. */
 	entry = rtapd->radius->msgs;
 	prev = NULL;
 	while (entry)
 	{
+		next = entry->next;
 		if (entry->msg->hdr->identifier == id)
 		{
 			if (prev)
-				prev->next = entry->next;
+				prev->next = next;
 			else
-				rtapd->radius->msgs = entry->next;
-			remove = entry;
-		} else
-			remove = NULL;
-		prev = entry;
-		entry = entry->next;
-
-		if (remove)
-			Radius_client_msg_free(remove);
+				rtapd->radius->msgs = next;
+			rtapd->radius->num_msgs =
+				radius_client_pending_count_after_remove(
+					rtapd->radius->num_msgs);
+			Radius_client_msg_free(entry);
+		}
+		else
+			prev = entry;
+		entry = next;
 	}
 
 	return id;
