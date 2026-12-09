@@ -1,4 +1,4 @@
-# 2026-12-09 — Session handoff: MiniUPnP framing and NVRAM boundary validation
+# 2026-12-09 — Session handoff: MiniUPnP SSDP version validation
 
 # Cross-session execution mandate
 
@@ -6,18 +6,18 @@ Recover the repository once per session, then continue the same authorized engin
 
 ## Current repository state
 
-- Source baseline at this checkpoint: `1385c5ddb7f4ce29c8c2af5a7c65db931bf64d72`; documentation rotation is committed on top of the live `main`. Refetch live `main` before every further write.
+- Source baseline at this checkpoint: `1372bbc40307e72cbb445d94369fdb3d170126f2`; documentation rotation is committed on top of the live `main`. Refetch live `main` before every further write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Immutable; never modify, delete, rename, merge or use as a workspace.
 - Historical `work/*` refs and closed PR #1 remain read-only. Development and validation stay on `main`.
 - Startup protocol, handoff log and main/backup state were restored once in this workstream. Do not repeat completed startup audits.
 - No local checkout or MIPS cross-toolchain is available. Do not claim local C compilation, product firmware build or physical-router validation.
-- Root `dev_log.md` had 219 records / 212585 bytes before this checkpoint; this rotation preserves the oldest 100 verbatim in `docs/dev-log/2026/12/part-071.md` and retains the newest 119 records / 115338 bytes. The index records the archive's exact blob SHA and size. `REFACTOR_ROADMAP.md` is 130856 bytes, below the 128 KiB hard limit (131072 bytes) by 216 bytes; avoid expansion or broad rewrites.
+- Root `dev_log.md` had 120 records / 116039 bytes before this checkpoint; this rotation preserves the oldest 100 verbatim in `docs/dev-log/2026/12/part-072.md` and retains the newest 20 records / 17754 bytes. The index records the archive's exact blob SHA and size. `REFACTOR_ROADMAP.md` is 130856 bytes, below the 128 KiB hard limit (131072 bytes) by 216 bytes; avoid expansion or broad rewrites.
 
 ## Active task
 
-The current source slice is MiniUPnP SSDP and HTTP header parsing. Completed fixes restore strict MX presence/range policy (positive MX, capped at five seconds), delay-only defaulting (one second), and reject incomplete M-SEARCH CRLF/header blocks before any response. The latest `main` baseline also bounds HTTP SID/NT token scans and safely casts network bytes before `isspace()`.
+The current source slice is MiniUPnP SSDP M-SEARCH request validation. In addition to strict MX presence/range policy (positive MX, capped at five seconds), delay-only defaulting (one second), and rejection of incomplete CRLF/header blocks, strict ST parsing now rejects zero-valued service versions. UPnP device/service type versions are one-based; the prior non-negative decimal parser had treated `...:0` as version zero, which could match a positive implemented version.
 
-Next inspect the exact-head NVRAM ioctl/kernel API audit (#48291152592 on source SHA `1385c5ddb7f4ce29c8c2af5a7c65db931bf64d72`) for final findings, and continue independent source-backed review only where a concrete issue is evidenced. XY-C1 validation (#48291152581 on that SHA) was still before Build/TRX/artifact at the last poll; do not wait on it, and do not claim L3 without all three same-SHA steps passing. The root log rotation was required by an actual governance failure and is now included in this documentation checkpoint.
+The latest source baseline also bounds HTTP SID/NT token scans and safely casts network bytes before ctype. The next action is exact-SHA validation of the zero-version regression, then continue independent review for a concrete source defect. XY-C1 and NVRAM workflows were pending on earlier exact heads; inspect their terminal results, but do not wait on pending jobs or claim L3 without Build, TRX verification and artifact upload passing on the same production-bearing SHA.
 
 ## Completed engineering and current source coverage
 
@@ -42,26 +42,33 @@ Recent logical commits:
 - `138fd7db93a3e7816c785fbd0ebf4fc6479a559a`: reject malformed/incomplete SSDP M-SEARCH header blocks and require the terminating CRLF empty line.
 - `9891910dcd4c72b8d092c53ac2ca84b6400458cb` and `7f47b60a8e8274a1448a32df9723dd133240b460`: fix the SSDP source checker after helper extraction and validate the two-byte CRLF guard structurally.
 - `1385c5ddb7f4ce29c8c2af5a7c65db931bf64d72`: bound MiniUPnP HTTP SID/NT token scans to the parsed header span and cast untrusted bytes to unsigned char before ctype.
+- `1372bbc40307e72cbb445d94369fdb3d170126f2`: reject zero-valued SSDP service versions using the positive decimal parser; add a GNU89 regression and production source contract.
 
 All four current `ParseParamString` destinations (`TargetProductList`, `MessageContent`, `MessageContent2`, `MessageContent3`) are `LINE_DIM` arrays. The full-line config reader limits the source string, and the bounded copy helper checks the true destination size. No further string overrun is currently evidenced.
 
 ## Exact-SHA validation
 
+For documentation/log-rotation SHA `3092f011f4bcc097407ebc74cba53dc8eb7881ab`:
+- AI handoff documentation contract #48291621615: PASS; root log count was 119 and all indexed archive sizes/blob hashes/inventory validated.
+- MiniUPnP SSDP M-SEARCH bounds #48291621666: PASS.
+- MiniUPnP UDP framing #48291621696, NFQUEUE SSDP framing #48291621633, select descriptor bounds #48291621678, options parser safety #48291621723, and 802.1x event-loop/RADIUS #48291621555: PASS.
+
 For source SHA `1385c5ddb7f4ce29c8c2af5a7c65db931bf64d72`:
-- MiniUPnP SSDP header bounds #48291152460: PASS; GNU89 ASan/UBSan regression and production/source-trigger contract both passed.
-- HTTPD authentication/security #48291153080: PASS.
-- Process lifecycle inventory #48291152776: PASS.
-- AI handoff documentation contract #48291152475: FAIL solely because the root log had 219 records (limit is 119); this documentation checkpoint batch-archives the oldest 100 verbatim and leaves 119 in the root. Verify the contract on the rotation commit SHA.
-- XY-C1 #48291152581: in progress at the last poll; Build XY-C1, TRX verification and artifact upload had not started. L3 is not established for this SHA.
-- NVRAM transaction boundary audit #48291152592: in progress at the final raw ioctl/userland and kernel NVRAM API audit step. Earlier pre-audit regression steps were passing.
-- Other independent HTTPD/802.1x/MiniUPnP parser jobs were not all finalized at the last poll; inspect exact-head runs rather than assuming.
+- MiniUPnP SSDP header bounds #48291152460, HTTPD authentication/security #48291153080, Process inventory #48291152776 and NVRAM transaction audit #48291152592: PASS.
+- NVRAM audit log reported `RAW_USERLAND_BYPASS_COUNT: 0`, `KERNEL_NVRAM_API_REFERENCE_COUNT: 0`, and `KERNEL_NVRAM_WRITER_REFERENCE_COUNT: 0`.
+- XY-C1 #48291152581 was in progress in `Build XY-C1`; TRX verification and artifact upload had not started at the last poll. No same-SHA L3 result.
+
+For source SHA `1372bbc40307e72cbb445d94369fdb3d170126f2`:
+- AI handoff validation #48292107331, SSDP #48292107177, HTTPD #48292107384, NVRAM #48292107583, Process #48292107273, XY-C1 #48292107181 and 802.1x #48292107420 were in progress at the last poll.
+- The AI validation was expected to flag the just-added 120th root log record; the current documentation rotation moves the oldest 100 records to part-072 and leaves 20. Verify AI documentation contract on this rotation commit SHA.
+- The new zero-service-version regression must pass GNU89 ASan/UBSan and the production source trigger checker on the exact new source SHA.
 
 A historical production SHA `8a71c3bc47b0979734cee777df4cf1adb7561e5a` has a successful XY-C1 run #48279238703 and artifact #16271479699 (12,980,353 bytes, SHA-256 `2e6f13edacb7a4d96d1277b11757ad1e0ba7cc5044491ead294713ab5988d9b5`). This evidence applies only to that older SHA and must not be attributed to later code.
 
 Known checker-only failures and fixes:
-- #48290886148 on `9891910dcd4c72b8d092c53ac2ca84b6400458cb`: GNU89 compile and ASan/UBSan runtime passed; only the source checker retained an obsolete inline-scan assertion. It was updated in #989 and the incorrect escaped-character assertion was corrected in #7f47.
-- #48290886436 on `9891910...` and #48291152475 on `1385c5d...` failed because the root log count had exceeded the governance window; this batch rotation addresses that root-log condition.
-Do not label either static/documentation checker failure as a C sanitizer failure.
+- #48290886148 on `9891910dcd4c72b8d092c53ac2ca84b6400458cb`: GNU89 compile and ASan/UBSan runtime passed; only the source checker retained an obsolete inline-scan assertion. It was corrected in #7f47.
+- #48290886436 on `9891910...` and #48291152475 on `1385c5d...` failed because the root log count exceeded the governance window; the batch rotations for part-071 and part-072 address those conditions.
+Do not label static/documentation checker failures as C sanitizer failures.
 
 ## Verification boundary
 
@@ -71,8 +78,7 @@ Do not label either static/documentation checker failure as a C sanitizer failur
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and confirm the frozen backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`. Inspect exact-SHA Actions for that live main; specifically verify AI handoff validation on the log-rotation commit, then fetch the final NVRAM audit result for #48291152592 and diagnose any actual reported reference. Check whether XY-C1 #48291152581 reached Build, TRX verification and artifact upload on the same production-bearing SHA; do not wait if it remains pending. Continue independent source review and fix only evidenced defects. Do not repeat the completed SSDP MX/CRLF slice or old USB parser audits.
-
+Fetch live `main` and confirm the frozen backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`. Inspect exact-SHA Actions for this rotation commit and confirm AI handoff documentation PASS. Verify the zero-service-version SSDP regression on source SHA `1372bbc40307e72cbb445d94369fdb3d170126f2`. Then inspect whether XY-C1 #48292107181 has reached Build, TRX verification and artifact upload on that same source SHA; verify NVRAM #48292107583's audit findings. If any job is pending, continue an independent source-backed slice; do not wait. Do not repeat the completed SSDP MX/CRLF/positive-version fix, the completed NVRAM boundary audit, or old USB parser audits.
 ## Mandatory handoff checkpoint
 
 Every session must inspect live main, exact-SHA workflow results, frozen backup immutability, root log count/size and whether this first action is accurate. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action remain accurate, leave this file untouched and do not create a no-op commit.

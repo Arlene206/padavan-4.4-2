@@ -1,5 +1,10 @@
 ## 2026-12-09 rolling-window rotation
 
+- [part-072.md](2026/12/part-072.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-09 — Drop RADIUS requests when retransmission timer allocation fails** through **2026-12-09 — Stop USB transfer loops on disconnect and reject truncated config inventories**; 98285 UTF-8 bytes; Git blob `c8fc28fcefd17616c13d45c68e364dc82be3dd92`.
+- The pre-rotation root `dev_log.md` contained 120 complete records (source blob `a1bd94c835637fbf1e699a2ff470369ae3f3a384`). The oldest 100 were archived verbatim; the newest 20 remain in root `dev_log.md`.
+
+## 2026-12-09 rolling-window rotation
+
 - [part-071.md](2026/12/part-071.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-08 — Fail PoPToP self-pipe setup closed on fcntl errors** through **2026-12-09 — Include 802.1x daemon sources in XY-C1 firmware validation triggers**; 97247 UTF-8 bytes; Git blob `17576e6034d7eed3aecfa1d644c5d3fe5d45fe09`.
 - The pre-rotation root `dev_log.md` contained 219 complete records (source blob `26d2dfea7ca1ee02d753925c19fc352be51264c3`). The oldest 100 were archived verbatim; the newest 119 remain in root `dev_log.md`.
 
@@ -82,6 +87,7 @@
 
 | Archive file | Records | Date order | Bytes | Git blob SHA |
 |---|---:|---|---:|---|
+| `docs/dev-log/2026/12/part-072.md` | 100 | 2026-12-09 — Drop RADIUS requests when retransmission timer allocation fails → 2026-12-09 — Stop USB transfer loops on disconnect and reject truncated config inventories | 98285 | `c8fc28fcefd17616c13d45c68e364dc82be3dd92` |
 | `docs/dev-log/2026/12/part-071.md` | 100 | 2026-12-08 — Fail PoPToP self-pipe setup closed on fcntl errors → 2026-12-09 — Include 802.1x daemon sources in XY-C1 firmware validation triggers | 97247 | `17576e6034d7eed3aecfa1d644c5d3fe5d45fe09` |
 | `docs/dev-log/2026/12/part-070.md` | 100 | 2026-12-08 持续开发 → 2026-12-08 — Match PoPToP checker to quoted signal-policy test path | 100682 | `c3d9bb2499a0ebe810c745026385f0b51c621d24` |
 | `docs/dev-log/2026/11/part-001.md` | 294 | 2026-11-05 → 2026-11-06 | 357382 | `5d2cfa2439d7b1be33333cee6964c005c81dc5ad` |
