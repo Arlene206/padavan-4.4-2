@@ -13,6 +13,7 @@
 #include "radius.h"
 #include "radius_client.h"
 #include "eloop.h"
+#include "radius_client_packet_debug_policy.h"
 
 /* Defaults for RADIUS retransmit values (exponential backoff) */
 #define RADIUS_CLIENT_FIRST_WAIT 1 /* seconds */
@@ -280,7 +281,7 @@ static void Radius_client_receive(int sock, void *eloop_ctx, void *sock_ctx)
 {
 	rtapd *rtapd = eloop_ctx;
 	RadiusType msg_type = (RadiusType) sock_ctx;
-	int len, i,len_80211hdr=24;
+	int len, i, len_80211hdr = 24, debug_len;
 	unsigned char buf[3000];
 	struct radius_msg *msg;
 	struct radius_rx_handler *handlers;
@@ -300,11 +301,11 @@ static void Radius_client_receive(int sock, void *eloop_ctx, void *sock_ctx)
 		return;
 	}
 	
-	if(buf[0]!=0xff)
+	debug_len = radius_client_packet_debug_length(len, len_80211hdr);
+	if (debug_len > 0 && buf[0] != 0xff)
 	{
-		int i;
 		DBGPRINT(RT_DEBUG_INFO,"  r_dump %d bytes:",len);
-		for (i = 0; i < len_80211hdr; i++)
+		for (i = 0; i < debug_len; i++)
 			DBGPRINT(RT_DEBUG_INFO," %02x", buf[i]);
 		DBGPRINT(RT_DEBUG_INFO,"\n");
 	}

@@ -1,3 +1,11 @@
+## 2026-12-09 — Bound 802.1x RADIUS packet debug dumps to received data
+
+- `Radius_client_receive()` unconditionally inspected `buf[0]` even for an empty UDP datagram and printed a fixed 24-byte prefix for shorter datagrams. The bytes beyond `recv()`'s returned length were uninitialized stack contents and could be exposed in debug logs.
+- Added a shared prefix-length policy, skip first-byte inspection for empty datagrams, and clamp debug output to the actual received length. Added GNU89 ASan/UBSan boundary cases and production source/CI path contracts.
+- Parent main: `aff065be68d092654a384e0fc19b7085e12bbb6d`. Exact-SHA 802.1x sanitizer and source-contract checks are pending.
+
+---
+
 ## 2026-12-09 — Reject null 802.1x timeout callbacks before queueing
 
 - `eloop_register_timeout()` accepted a NULL callback, inserted it into the timeout queue, and later dereferenced it in `eloop_run()`. The read-socket and signal registration APIs already reject NULL callbacks, but timeout registration lacked the same guard.

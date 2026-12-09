@@ -6,6 +6,9 @@ ELOOP = (ROOT / "eloop.c").read_text()
 HEADER = (ROOT / "eloop.h").read_text()
 RTO = (ROOT / "rtdot1x.c").read_text()
 TEST = (ROOT / "tests/eloop_signal_safety.c").read_text()
+RADIUS_CLIENT = (ROOT / "radius_client.c").read_text()
+RADIUS_POLICY = (ROOT / "radius_client_packet_debug_policy.h").read_text()
+RADIUS_TEST = (ROOT / "tests/radius_client_debug_bounds.c").read_text()
 WORKFLOW = Path(".github/workflows/rtdot1x-eloop-safety.yml").read_text()
 
 
@@ -112,4 +115,13 @@ for watched in (
 ):
     assert paths(push_section).count(watched) == 1
 
+if "datagram_length <= 0 || prefix_limit <= 0" not in RADIUS_POLICY or \
+   "datagram_length < prefix_limit ? datagram_length : prefix_limit" not in RADIUS_POLICY:
+    raise AssertionError("RADIUS debug prefix policy must clamp to received datagram bytes")
+if "debug_len = radius_client_packet_debug_length(len, len_80211hdr);" not in RADIUS_CLIENT or \
+   "if (debug_len > 0 && buf[0] != 0xff)" not in RADIUS_CLIENT or \
+   "for (i = 0; i < debug_len; i++)" not in RADIUS_CLIENT:
+    raise AssertionError("RADIUS debug dump must not inspect or print bytes outside a non-empty datagram")
+assert "802.1x RADIUS UDP debug prefix bounds regression: PASS" in RADIUS_TEST
 print("PASS: 802.1x deferred signal dispatch and select descriptor contract")
+print("PASS: 802.1x RADIUS UDP debug prefix bounds contract")
