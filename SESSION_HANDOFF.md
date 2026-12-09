@@ -1,3 +1,37 @@
+# 2026-12-08 Session handoff — process identity and reload regression
+
+## Current Git state
+- Current `main` at handoff preparation: `17289500e229db60ac534bd20853f8c13382a2e7`.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update it.
+- This session resumed from the existing handoff; no broad re-audit was repeated.
+
+## Work completed in this session
+- BusyBox `start-stop-daemon --user`: double-read `/proc/PID` owner UID and fail closed with UNKNOWN/EAGAIN if credentials change between observations. Commit: `41dad9aa036bf280563e532a3a93fb1fdd9b919f`. The sanitizer-backed user-credential policy regression and BusyBox workflow passed on that exact SHA.
+- BusyBox `pkill`: distinguish a process match from successful `kill(2)` delivery; return success only when at least one signal was delivered. Commit: `ee451473918344cb4116b3025722d13a545f2bd5`; its stale checker contract was corrected in `0d5acc2775db68215c9d489e1039c32eb04a164a`. Exact BusyBox and HTTPD security workflows passed on the corrected SHA.
+- Transmission process identity: bind matching to both managed config fd 5 and the expected daemon argv tokens. Commit `303217bf1958a50164103b75f7b459836f062b89`; fixture/checker quote contract correction: `6921f310d78cdc1da097143d11f1262dfde81218`.
+- Transmission reload fixture: add the NUL-delimited daemon cmdline, managed config fd 5, `-e /proc/self/fd/3`, and PID-file argv that the production identity check requires. Commit: `12ea409201f100ce7a3a37fd594b975214a1425f`. This addresses the observed process-inventory failure `#48224125750` at `Verify Transmission reload status propagation`, where the fixture had no `cmdline` and the now-stricter process identity correctly returned UNKNOWN.
+- Transmission identity workflow was extended to run `trunk/user/transmission/tests/reload_status.sh` directly, so the corrected reload fixture has a dedicated exact-SHA CI path.
+- Aria2 config-root/argv identity and startup fixture updates remain in the earlier handoff history; the startup fixture NUL-delimiter/continuation correction is in `abcf49d4c4c964fc7e098581cd160aedde80147e`.
+
+## Latest exact-SHA verification
+- Transmission executable-identity workflow run #48225036610 on `17289500e229db60ac534bd20853f8c13382a2e7`: success; reload-step=PASS.
+- Earlier Transmission process-identity workflow on `12ea409201f100ce7a3a37fd594b975214a1425f` was recorded as PASS, but it ran before the reload test was added to that workflow; do not treat it as validation of the new reload step.
+- XY-C1 firmware validation green runs observed in this work were not sufficient evidence of a real TRX build for the later BusyBox changes; inspect step conclusions (success vs skipped) before claiming firmware-build validation.
+- Host-level PASS does not imply XY-C1 firmware L3 or physical-router L4 validation. No physical-router result is claimed.
+
+## First task for the next GPT
+1. Inspect the Transmission executable-identity workflow run for the exact commit that added the reload step. Confirm the `Exercise Transmission reload status propagation` step itself is PASS. If FAIL, read its job log and repair the fixture/source contract in one atomic commit.
+2. Re-trigger or confirm the process-inventory regression against a commit containing the fixed Transmission reload fixture; its older failure run `#48224125750` is stale and must not be presented as current.
+3. Check the XY-C1 run's actual firmware-build/TRX step outcomes for the BusyBox `--user` and `pkill` changes. Do not mark L3 unless the build and artifact are observed.
+4. After these validations, continue with the next concrete PID/process-lifecycle defect; avoid repeating the already-passed start-stop-daemon user and pkill policy audits.
+
+## Commit discipline
+- Main only, fast-forward ref updates with `expected_sha`, `force=false`; never force-push.
+- Multi-file source/test/checker changes must be one complete tree and one commit.
+- Pending CI is not PASS; an Actions workflow PASS with a skipped firmware build is not firmware-build PASS.
+
+---
+
 # Current Session Handoff — 2026-12-08
 
 ## Branch state at handoff

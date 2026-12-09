@@ -1,3 +1,14 @@
+## 2026-12-08 — Tighten BusyBox process signalling and complete Transmission argv test fixture
+
+- `41dad9aa036bf280563e532a3a93fb1fdd9b919f`: double-read start-stop-daemon `--user` UID metadata; treat changes between reads as UNKNOWN/EAGAIN. Exact BusyBox user-policy test/workflow and Process inventory workflow were observed PASS on this SHA.
+- `ee451473918344cb4116b3025722d13a545f2bd5` plus checker correction `0d5acc2775db68215c9d489e1039c32eb04a164a`: make pkill exit status depend on successful `kill(2)`; policy host test with GNU89 + ASan/UBSan passed; corrected BusyBox and HTTPD workflows passed on exact SHA.
+- `303217bf1958a50164103b75f7b459836f062b89` + `6921f310d78cdc1da097143d11f1262dfde81218`: bind Transmission daemon matching to managed argv and fd5; fix stale checker fixture quote contract. Transmission identity workflow passed on exact fix SHA.
+- `12ea409201f100ce7a3a37fd594b975214a1425f`: fix reload-status test fixture to provide NUL-delimited argv with the required fd-backed config/log/PID paths. This corrects the stale failure on #48224125750, where missing fixture cmdline made identity resolution UNKNOWN.
+- Transmission workflow was extended to execute `reload_status.sh`; exact workflow status is recorded in the handoff. No firmware L3 / physical L4 result is claimed.
+- Current main during this handoff update: `17289500e229db60ac534bd20853f8c13382a2e7`; backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
+---
+
 ## 2026-12-08 — Distinguish FRP PID reuse from unknown procfs metadata
 
 - Parent main: `908dc2f4728088c8cef22a7ebdd31464cca44ad7`. The second phase of `frp_service_pids()` treated both `frp_process_matches()` return 1 (definite identity mismatch/PID generation change) and return 2 (identity unavailable) as UNKNOWN. This caused the existing identical-command PID reuse stop regression to fail closed unnecessarily.
