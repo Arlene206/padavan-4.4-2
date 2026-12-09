@@ -70,11 +70,18 @@ assert '_smartdns_scan_candidates=' in process_scan
 assert '_smartdns_scan_candidates="$_smartdns_scan_candidates' in process_scan
 assert scan_first_identity < scan_recheck_identity < scan_publish
 assert '[ "$_smartdns_recheck_start" = "$_smartdns_saved_start" ] || return 2' in process_scan
-assert '[ -d "$_smartdns_scan_root/$_smartdns_recheck_pid" ] || continue' in process_scan
-assert 'return 2' in process_scan[scan_recheck_identity:scan_publish]
+scan_recheck_branch = process_scan[scan_recheck_identity:scan_publish]
+assert 'case "$_smartdns_recheck_status" in' in scan_recheck_branch
+assert '1)' in scan_recheck_branch and 'continue' in scan_recheck_branch
+assert '2)' in scan_recheck_branch and '[ -d "$_smartdns_scan_root/$_smartdns_recheck_pid" ] || continue' in scan_recheck_branch
+assert 'return 2' in scan_recheck_branch
 assert '_smartdns_verified_ids=' in process_scan and '_smartdns_verified_pids=' in process_scan
 assert "procfs finds exact SmartDNS omitted beside a pidof impostor" in test
-assert "SmartDNS full-scan PID generation revalidation blocks mixed snapshots" in test
+assert "late nonmatching PID reuse preserves remaining verified daemon" in test
+assert '[ "$smartdns_process_ids" = "2356:12356" ]' in test
+assert '[ "$smartdns_process_pids" = "2356" ]' in test
+assert 'late scan signalled a recycled PID or missed the remaining daemon' in test
+assert 'SmartDNS late unrelated PID reuse is skipped without losing other verified identities' in test
 assert 'SMARTDNS_FULL_SCAN_REUSE_TRIGGER' in test
 
 assert 'wc -l < "$_smartdns_proc_dir/cmdline"' in process_identity

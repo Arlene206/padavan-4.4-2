@@ -291,10 +291,22 @@ EOF
             fi
         else
             _smartdns_recheck_status=$?
-            [ -d "$_smartdns_scan_root/$_smartdns_recheck_pid" ] || continue
-            # An extant candidate that no longer proves its captured identity
-            # makes the complete scan UNKNOWN, never a partial RUNNING result.
-            return 2
+            case "$_smartdns_recheck_status" in
+                1)
+                    # The PID is still visible, but its executable or argv
+                    # proves it is no longer the captured SmartDNS candidate.
+                    # Drop that stale generation and keep validating the
+                    # remaining original candidates.
+                    continue
+                    ;;
+                2)
+                    [ -d "$_smartdns_scan_root/$_smartdns_recheck_pid" ] || continue
+                    # An extant candidate whose identity cannot be read makes
+                    # the complete scan UNKNOWN, never a partial snapshot.
+                    return 2
+                    ;;
+                *) return 2 ;;
+            esac
         fi
     done <<EOF
 $_smartdns_scan_candidates
