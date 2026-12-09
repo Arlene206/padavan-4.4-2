@@ -1,3 +1,11 @@
+## 2026-12-09 — Align 802.1x source checker with bounded MPPE key installation
+
+- The focused GNU89/ASan/UBSan MPPE lifecycle test passed on `a829e1f`, but the enclosing source-contract checker still asserted the removed legacy receive-key guard and failed with `ValueError: substring not found`.
+- Updated the checker to require the new capacity/pointer validation, complete bounded receive-key copy, valid 32-byte pair handling, cleanup invariants, and short-key/64-byte boundary regressions.
+- The new checker assertions are part of the same 802.1x workflow; exact-head result pending.
+
+---
+
 ## 2026-12-09 — Bound MPPE receive-key copies to the driver key buffer
 
 - The 802.1X caller advertises the decrypted receive-key length in `NDIS_802_11_KEY.KeyLength`, whose `KeyMaterial` storage is 64 bytes. It previously copied only one byte for every non-32-byte key while advertising the full decrypted length, and it did not reject a vendor key longer than the driver buffer.

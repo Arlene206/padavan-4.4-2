@@ -158,10 +158,26 @@ IEEE_KEYS = body(IEEE802_1X, "static void ieee802_1x_get_keys(")
 assert "keys->recv[" not in IEEE_KEYS
 assert '"PMK =' not in IEEE_KEYS and '"PMK[16] =' not in IEEE_KEYS
 assert "goto cleanup;" in IEEE_KEYS
-assert IEEE_KEYS.index("if(keys && keys->recv_len != 0)") < IEEE_KEYS.index("cleanup:")
+assert "radius_ms_mppe_recv_key_valid(" in IEEE_KEYS
+assert "sizeof(WepKey.KeyMaterial)" in IEEE_KEYS
+assert "memcpy(WepKey.KeyMaterial, keys->recv, keys->recv_len)" in IEEE_KEYS
+assert "radius_ms_mppe_pair_valid(keys)" in IEEE_KEYS
+assert "memcpy(&WepKey.KeyMaterial[32], keys->send," in IEEE_KEYS
+assert IEEE_KEYS.index("radius_ms_mppe_recv_key_valid(") < IEEE_KEYS.index("cleanup:")
 assert "keys->send = NULL;" in IEEE_KEYS
 assert "keys->recv = NULL;" in IEEE_KEYS
 assert "radius_ms_mppe_keys_free(keys);" in IEEE_KEYS
+MPPE_RECV_POLICY = body(MPPE_LIFECYCLE, "radius_ms_mppe_recv_key_valid(")
+assert "key != NULL" in MPPE_RECV_POLICY
+assert "key_len > 0" in MPPE_RECV_POLICY
+assert "key_len <= key_capacity" in MPPE_RECV_POLICY
+MPPE_PAIR_POLICY = body(MPPE_LIFECYCLE, "radius_ms_mppe_pair_valid(")
+assert "keys->send != NULL" in MPPE_PAIR_POLICY
+assert "keys->recv != NULL" in MPPE_PAIR_POLICY
+assert "RADIUS_MS_MPPE_SESSION_KEY_LEN" in MPPE_PAIR_POLICY
+for accepted_length in ("key, 1,", "key, 5,", "key, 13,", "key, 32,", "key, 64,"):
+    assert accepted_length in MPPE_LIFECYCLE_TEST
+assert "key, 65," in MPPE_LIFECYCLE_TEST
 assert "free(keys->send);" in MPPE_LIFECYCLE
 assert "free(keys->recv);" in MPPE_LIFECYCLE
 assert "free(keys);" in MPPE_LIFECYCLE
