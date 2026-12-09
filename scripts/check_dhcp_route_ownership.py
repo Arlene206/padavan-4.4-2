@@ -36,7 +36,7 @@ assert "route_del(" not in body
 assert "dhcp_route_add_owned(" in body
 assert "dhcp_route_ownership_add_ex(" in src
 assert "route may remain installed without ownership tracking" in src
-assert "dhcp_route_ownership_cleanup(" in src
+assert "dhcp_route_ownership_cleanup_ex(" in src
 assert "dhcp_route_ownership_cleanup_ex(" in src
 cleanup_ex = policy.split("dhcp_route_ownership_cleanup_ex(", 1)[1].split(
     "dhcp_route_ownership_cleanup(", 1
@@ -97,11 +97,12 @@ route_match = policy.split(
 )[1].split("\nstatic inline int", 1)[0]
 assert "left->owner" not in route_match and "right->owner" not in route_match
 assert "dhcp_route_ownership_kernel_route_matches(&entries[i], entry)" in add_ex
-cleanup = policy.split("dhcp_route_ownership_cleanup(", 1)[1]
+cleanup = cleanup_ex
 assert "dhcp_route_ownership_kernel_route_matches(" in cleanup
 assert "if (shared_route)" in cleanup
 assert "dhcp_route_ownership_add_ex(" in policy
-assert "delete_status == 0 || delete_status == ESRCH" in policy
+assert "if (delete_status == 0) {" in cleanup_ex
+assert "if (delete_status == ESRCH || delete_status == ENOENT)" in cleanup_ex
 assert "remaining[kept++] = entries[i];" in policy
 assert "An untracked pre-existing route (EEXIST) is never claimed" in test
 assert "Two DHCP services can legitimately share one kernel route, including" in test

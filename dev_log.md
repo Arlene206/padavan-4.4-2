@@ -1,3 +1,11 @@
+## 2026-12-09 — Update DHCP cleanup source contract for rollback-aware teardown
+
+- The rollback-aware production cleanup implementation added in `bbbe06bc1d9d8dfa50f92287039fa27fdf262d24` compiled and its DHCP route ownership C regression completed successfully in WAN route run `48322191005`, but the Python integration contract failed on an obsolete assertion requiring the legacy `dhcp_route_ownership_cleanup()` wrapper to be called from `net_wan.c`.
+- Updated the contract to require the production `cleanup_ex` entry point, inspect its implementation rather than the compatibility wrapper, and assert the split successful-delete versus already-absent handling.
+- This correction is source-contract-only; the new exact-SHA workflow must re-run the DHCP route C regression and Python contract before PASS is claimed.
+
+---
+
 ## 2026-12-09 — Discard stale RADIUS socket readiness after signal-driven reload
 
 - Found a descriptor-generation race in the 802.1x event loop. `eloop_run()` builds `rfds`, enters `pselect()`, then dispatches pending signal callbacks before walking the returned readiness set. The registered `SIGUSR1`/`SIGHUP` handler reloads RADIUS state through `Radius_client_clear()` and `Radius_client_init()`, which unregisters/closes sockets and registers replacements. The OS can reuse the old descriptor number; the old `rfds` bit can then incorrectly dispatch the replacement socket even though it was never part of the completed wait generation.
