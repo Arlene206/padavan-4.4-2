@@ -338,13 +338,14 @@ cleanup_else = launch_failure.index("else {", cleanup_call)
 cleanup_success_body, _ = braced_body(
     launch_failure, launch_failure.index("{", cleanup_else)
 )
-cleanup_eval = cleanup_success_body.index("cleanup_status = eval(")
-cleanup_interfaces = cleanup_success_body.index(
+cleanup_eval = launch_failure.index("cleanup_status = eval(", cleanup_else)
+cleanup_interfaces = launch_failure.index(
     '"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup"',
     cleanup_eval,
 )
-cleanup_failure_log = cleanup_success_body.index(
-    "failed to remove partial multi-WAN interfaces after launch failure"
+cleanup_failure_log = launch_failure.index(
+    "failed to remove partial multi-WAN interfaces after launch failure",
+    cleanup_interfaces,
 )
 cleanup_log = launch_failure.index("failed to stop partial multi-WAN PPP sessions after launch failure")
 restore_errno = launch_failure.index("errno = saved_errno;")
@@ -352,6 +353,7 @@ require(
     invalidate < cleanup_gate < cleanup_call < cleanup_log < cleanup_else
     < launch_failure.index("errno = 0;", cleanup_else)
     < cleanup_eval < cleanup_interfaces < cleanup_failure_log < restore_errno
+    and "cleanup_status = eval(" in cleanup_success_body
     and "launch_mode->multiwan_enabled" in launch_failure[cleanup_gate:cleanup_call],
     "partial multi-WAN launch failure must invalidate callbacks, stop PPPD, then clean macvlans only after stop succeeds while preserving the launch errno",
 )

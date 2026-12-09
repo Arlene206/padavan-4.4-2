@@ -1,3 +1,11 @@
+## 2026-12-10 — Fix PPPoE-MWAN rollback contract index-space mismatch
+
+- Exact WAN route-status run `48350564877` on checker commit `7315334afe522b1ab4ce19447c60d12128d437b1` again failed only at the PPPoE-MWAN source contract. All preceding route, sanitizer, detector, and `mwan_lifecycle.sh` checks passed. The second failure was in the regression itself: it compared offsets from the outer launch-failure block with offsets relative to the extracted success branch.
+- Updated the checker to compare all ordering positions in one `launch_failure` index space while separately asserting the cleanup call is inside the successful-stop branch. The production C change at `6a1227685be0675e34fcb5ab9bd3839c82b8d314` is unchanged.
+- Pre-commit source-contract simulation: PASS. Resulting checker commit: `THIS COMMIT`; exact-head WAN route-status and XY-C1 workflows must rerun. Earlier failure is not a production compiler or shell-lifecycle failure.
+
+---
+
 ## 2026-12-10 — Correct PPPoE-MWAN rollback contract branch ordering
 
 - The exact WAN route-status run `48349625688` on production source/test SHA `6a1227685be0675e34fcb5ab9bd3839c82b8d314` completed with a checker-only failure in `check_pppoe_mwan_status.py`. The PPPoE detector regression, full multi-WAN shell lifecycle regression, all preceding GNU89/ASan/UBSan checks and earlier workflow steps passed; the new assertion incorrectly placed the stop-failure log after the success `else`.
