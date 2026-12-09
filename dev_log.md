@@ -1,3 +1,11 @@
+## 2026-12-09 — Point HTTPD NAT input check at the snapshot builder
+
+- Parent main: `aa887bb696f25d10be60862b09b8b8ac854656f0`. Exact-head HTTPD run #48246675032 passed the firewall filter/boot assertions repaired in the previous slice, then failed at a stale NAT assertion: the checker scoped `firewall_ipv4_address_is_safe(lan_ip_setting)` to legacy `ipt_nat_default(void)`, which is now a checked-read compatibility wrapper delegating to `ipt_nat_default_with_snapshot(int is_nat_enabled)`.
+- Retarget the same IPv4 input-validation assertion to the snapshot builder body. This preserves the intended security contract and changes only the workflow checker, handoff and log; no production source changed.
+- On parent SHA, AI handoff, workflow-size, MiniUPnP UDP/NFQUEUE/select and 802.1x Actions all passed. The corrected exact-head HTTPD rerun is pending. Firewall boot snapshot source SHA `7c269174d0c0334f685eea8b6cdf0f72ebd42068` remains L3-verified by XY-C1 #48244523991 (Build/TRX/artifact PASS); physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-09 — Remove contradictory HTTPD firewall boot snapshot assertion
 
 - Parent main: `a760179beef7126d7c96739fae1513592d965a0e`. Exact-head HTTPD run #48245557366 passed its GNU89 host policy binaries and preceding integration assertions, then failed in the final firewall boot source contract: an earlier assertion required the snapshot-aware IPv4 filter builder and prohibited the legacy no-argument wrapper, while a later stale assertion still required that forbidden wrapper.
