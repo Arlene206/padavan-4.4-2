@@ -626,7 +626,14 @@ jobs:
           assert "watchdog_process_argv0_matches" in process_policy
           assert "process_inventory_scan(\"watchdog\", snapshot)" in watchdog_process_scan
           assert "watchdog_process_identity_matches(" in watchdog_process_scan
-          assert "kill(snapshot.items[i].pid, signal_number)" in watchdog_process_signal
+          signal_identity_check = watchdog_process_signal.index(
+              "watchdog_process_identity_matches(&snapshot.items[i],"
+          )
+          signal_delivery = watchdog_process_signal.index(
+              "kill(snapshot.items[i].pid, signal_number)"
+          )
+          assert signal_identity_check < signal_delivery
+          assert "process_identity_validate(" not in watchdog_process_signal
           assert "test_only_rc_watchdog_executable_aliases_are_accepted" in process_test
           assert "test_watchdog_argv0_is_exact_basename" in process_test
           assert watchdog_start.count("watchdog_process_scan(&snapshot, &scan_error)") == 2

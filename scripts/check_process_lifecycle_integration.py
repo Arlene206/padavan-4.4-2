@@ -2686,8 +2686,14 @@ assert (
 )
 assert "process_inventory_scan(\"watchdog\", snapshot)" in watchdog_process_scan_body
 assert "watchdog_process_identity_matches(" in watchdog_process_scan_body
-assert "process_identity_validate(\"watchdog\"," in watchdog_signal_instances
-assert "kill(snapshot.items[i].pid, signal_number)" in watchdog_signal_instances
+signal_identity_check = watchdog_signal_instances.index(
+    "watchdog_process_identity_matches(&snapshot.items[i],"
+)
+signal_delivery = watchdog_signal_instances.index(
+    "kill(snapshot.items[i].pid, signal_number)"
+)
+assert signal_identity_check < signal_delivery
+assert "process_identity_validate(" not in watchdog_signal_instances
 assert '#include "watchdog_process_executable_policy.h"' in watchdog_source
 assert '"/sbin/rc"' in watchdog_process_policy and '"/sbin/watchdog"' in watchdog_process_policy
 assert "watchdog_process_argv0_matches" in watchdog_process_policy

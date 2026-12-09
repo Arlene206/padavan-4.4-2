@@ -1523,7 +1523,7 @@ watchdog_process_signal_instances(int signal_number, int *signalled,
 				  int *scan_error)
 {
 	struct process_snapshot snapshot;
-	enum process_presence presence, identity_state;
+	enum process_presence presence;
 	int saved_error = 0, check_error, match;
 	size_t i;
 
@@ -1560,15 +1560,13 @@ watchdog_process_signal_instances(int signal_number, int *signalled,
 				saved_error = check_error > 0 ? check_error : EIO;
 			continue;
 		}
-		identity_state = process_identity_validate("watchdog",
-							    &snapshot.items[i]);
-		if (identity_state == PROCESS_PRESENCE_ABSENT)
-			continue;
-		if (identity_state != PROCESS_PRESENCE_RUNNING) {
-			if (saved_error == 0)
-				saved_error = errno > 0 ? errno : EIO;
-			continue;
-		}
+		/*
+		 * watchdog_process_identity_matches() has just re-read /proc/PID/exe
+		 * around PID/argv validation. Do not add another stat/argv-only check
+		 * here: it cannot verify the executable and widens the interval between
+		 * the final executable sample and kill(2). Keep signalling adjacent to
+		 * the complete executable-aware identity check.
+		 */
 		if (kill(snapshot.items[i].pid, signal_number) != 0) {
 			if (errno != ESRCH && saved_error == 0)
 				saved_error = errno > 0 ? errno : EIO;
