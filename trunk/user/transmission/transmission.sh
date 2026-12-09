@@ -574,6 +574,20 @@ transmission_publish_settings_file()
 	return 0
 }
 
+# A detached launcher may return before its process becomes visible in procfs.
+# Stop a late child without allowing cleanup failure to mask readiness failure.
+transmission_start_rollback()
+{
+	transmission_rollback_primary_status="$1"
+	if func_stop; then
+		logger -t "$SVC_NAME" "Startup rollback confirmed daemon absence" >/dev/null 2>&1 || true
+	else
+		transmission_rollback_cleanup_status=$?
+		logger -t "$SVC_NAME" "Startup rollback could not confirm daemon absence (status=$transmission_rollback_cleanup_status)" >/dev/null 2>&1 || true
+	fi
+	return "$transmission_rollback_primary_status"
+}
+
 func_start()
 {
 	# Avoid treating an inherited environment variable as our cleanup target.
@@ -769,14 +783,17 @@ func_start()
 	if "$TRANSMISSION_FILE_OPS" exec-leaf 8 transmission.log "$transmission_file_owner" -- \
 		start-stop-daemon -S -N $SVC_PRIORITY$svc_user -x "$SVC_PATH" -- \
 		-g "$DIR_CFG" -P "$tr_pport" -p "$tr_rport" -e /proc/self/fd/3 -x "$DIR_CFG/transmission.pid"; then
-		if ! transmission_wait_started; then
+		if transmission_wait_started; then
+			echo "[  OK  ]"
+			# Logging is best-effort: the daemon is already running and ready.
+			logger -t "$SVC_NAME" "daemon is started" >/dev/null 2>&1 || true
+			return 0
+		else
+			transmission_readiness_status=$?
 			echo "[FAILED]"
-			return 1
+			transmission_start_rollback "$transmission_readiness_status"
+			return "$transmission_readiness_status"
 		fi
-		echo "[  OK  ]"
-		# Logging is best-effort: the daemon is already running and ready.
-		logger -t "$SVC_NAME" "daemon is started" >/dev/null 2>&1 || true
-		return 0
 	else
 		echo "[FAILED]"
 		logger -t "$SVC_NAME" "daemon start command failed" >/dev/null 2>&1

@@ -52,6 +52,26 @@ assert '"$TRANSMISSION_PROC_ROOT/124/exe"' in test
 assert "Transmission full procfs scan revalidates original PID generations: PASS" in test
 assert '[ -z "$transmission_process_pids" ]' in test
 
+start_pos = source.index("func_start()")
+stop_pos = source.index("\nfunc_stop()", start_pos)
+start_body = source[start_pos:stop_pos]
+wait_pos = start_body.index("if transmission_wait_started; then")
+readiness_status_pos = start_body.index("transmission_readiness_status=$?", wait_pos)
+rollback_call_pos = start_body.index(
+    'transmission_start_rollback "$transmission_readiness_status"',
+    readiness_status_pos,
+)
+assert wait_pos < readiness_status_pos < rollback_call_pos
+assert "if ! transmission_wait_started" not in start_body
+rollback_pos = source.index("transmission_start_rollback()")
+rollback_end = source.index("\n}\n\nfunc_start()", rollback_pos)
+rollback_body = source[rollback_pos:rollback_end]
+assert "if func_stop; then" in rollback_body
+assert "Startup rollback confirmed daemon absence" in rollback_body
+assert "Startup rollback could not confirm daemon absence" in rollback_body
+assert 'return "$transmission_rollback_primary_status"' in rollback_body
+assert "Transmission detached-start rollback preserves readiness failure and records cleanup result: PASS" in test
+
 for path in (
     ".github/workflows/transmission-process-identity.yml",
     "scripts/check_transmission_process_identity.py",

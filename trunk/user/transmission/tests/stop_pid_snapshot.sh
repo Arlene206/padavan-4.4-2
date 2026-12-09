@@ -161,3 +161,30 @@ echo "Transmission incomplete procfs inventory fails closed: PASS"
 if grep -F 'pidof transmission-daemon' "$SCRIPT" >/dev/null 2>&1; then fail "pidof process-name lookup remains"; fi
 if grep -F 'killall' "$SCRIPT" >/dev/null 2>&1; then fail "process-name-wide signaling remains"; fi
 echo "Transmission PID-only lifecycle control removed: PASS"
+
+# A successful daemonizer followed by a failed readiness probe must roll back
+# a late child, while retaining the original timeout/UNKNOWN status.
+ROLLBACK_LOG="$TMP_DIR/start-rollback.log"
+: > "$ROLLBACK_LOG"
+logger() { printf '%s\\n' "$*" >> "$ROLLBACK_LOG"; }
+TEST_ROLLBACK_CALLS=0
+TEST_ROLLBACK_STOP_STATUS=0
+func_stop()
+{
+	TEST_ROLLBACK_CALLS=$((TEST_ROLLBACK_CALLS + 1))
+	return "$TEST_ROLLBACK_STOP_STATUS"
+}
+if transmission_start_rollback 2; then rollback_status=0; else rollback_status=$?; fi
+[ "$rollback_status" -eq 2 ] && [ "$TEST_ROLLBACK_CALLS" -eq 1 ] ||
+	fail "successful startup rollback changed UNKNOWN readiness status or skipped stop"
+grep -F "Startup rollback confirmed daemon absence" "$ROLLBACK_LOG" >/dev/null ||
+	fail "successful startup rollback was not logged"
+TEST_ROLLBACK_CALLS=0
+TEST_ROLLBACK_STOP_STATUS=23
+if transmission_start_rollback 1; then rollback_status=0; else rollback_status=$?; fi
+[ "$rollback_status" -eq 1 ] && [ "$TEST_ROLLBACK_CALLS" -eq 1 ] ||
+	fail "failed startup rollback masked timeout status or skipped stop"
+grep -F "Startup rollback could not confirm daemon absence (status=23)" "$ROLLBACK_LOG" >/dev/null ||
+	fail "incomplete startup rollback status was not logged"
+logger() { :; }
+echo "Transmission detached-start rollback preserves readiness failure and records cleanup result: PASS"
