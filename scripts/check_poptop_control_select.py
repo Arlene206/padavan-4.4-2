@@ -244,7 +244,7 @@ for marker in ("test_pipe_descriptor_flags_are_preserved",
 
 
 manager_reaper = manager_source.split("static void sigchld_responder(int sig)", 1)[1].split(
-    "\\n}\\n", 1
+    "\n}\n", 1
 )[0]
 require("pptpd_waitpid_retry(-1, &status, WNOHANG, waitpid)" in manager_reaper,
         "manager SIGCHLD reaper must retry interrupted nonblocking waits")
@@ -271,4 +271,4 @@ require('"$SCRIPT_DIR/pptpd_manager_cleanup_policy_test.c"' in test_runner and
 require(workflow.count('"trunk/user/poptop/pptpd-1.4.0/pptpd_wait_policy.h"') == 2,
         "dedicated workflow must filter wait policy for push and pull_request")
 
-print("PoPToP signal-pipe/select and XY-C1 integration: PASS")
+print("PoPToP signal-pipe/select/child-wait and XY-C1 integration: PASS")
