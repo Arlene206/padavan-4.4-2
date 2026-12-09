@@ -1443,7 +1443,7 @@ KEEPER_READY="$TEST_DIR/keeper-ready"
 cat > "$KEEPER_CHILD" <<'KEEPER_CHILD'
 #!/bin/sh
 trap '' TERM
-printf 'ready\\n' > "$KEEPER_READY"
+printf '%s\n' "${$}" > "$KEEPER_READY"
 sleep 8
 printf 'late-update\n' > "$KEEPER_MARKER"
 while :; do sleep 1; done
@@ -1468,8 +1468,36 @@ while [ ! -e "$KEEPER_READY" ] && [ "$keeper_ready_attempt" -lt 50 ]; do
 	command sleep 0.1
 	keeper_ready_attempt=$((keeper_ready_attempt + 1))
 done
-[ -e "$KEEPER_READY" ] || { echo "keeper child did not become ready before the stop inventory snapshot" >&2; exit 1; }
-aliddns_stop_keeper || { echo "stop did not terminate the keeper's nested worker group" >&2; exit 1; }
+[ -s "$KEEPER_READY" ] || { echo "keeper child did not become ready before the stop inventory snapshot" >&2; exit 1; }
+keeper_child_pid="$(cat "$KEEPER_READY")"
+case "$keeper_child_pid" in ''|*[!0-9]*) echo "keeper child readiness marker did not contain a PID" >&2; exit 1 ;; esac
+aliddns_keeper_group_members_snapshot "$ALIDDNS_STARTED_KEEPER_PID" "/proc" || {
+	echo "cannot capture original keeper group members before stop" >&2
+	exit 1
+}
+case ",$ALIDDNS_KEEPER_GROUP_MEMBER_IDS," in
+	*",$keeper_child_pid."*) ;;
+	*)
+		echo "keeper child PID $keeper_child_pid is missing from original group snapshot: $ALIDDNS_KEEPER_GROUP_MEMBER_IDS" >&2
+		exit 1
+		;;
+esac
+aliddns_keeper_group_has_original_member "$ALIDDNS_STARTED_KEEPER_PID" "/proc" "$ALIDDNS_KEEPER_GROUP_MEMBER_IDS" || {
+	echo "original keeper group member snapshot did not validate before stop" >&2
+	exit 1
+}
+KEEPER_STOP_LOG="$TEST_DIR/keeper-stop.log"
+: > "$KEEPER_STOP_LOG"
+logger() { printf '%s\n' "$*" >> "$KEEPER_STOP_LOG"; }
+if aliddns_stop_keeper; then
+	:
+else
+	stop_status=$?
+	echo "stop did not terminate the keeper's nested worker group (status=$stop_status)" >&2
+	cat "$KEEPER_STOP_LOG" >&2
+	exit 1
+fi
+logger() { :; }
 wait "$ALIDDNS_STARTED_KEEPER_PID" 2>/dev/null || :
 # A PID-only stop would return while this TERM-ignoring worker is still asleep.
 sleep 9

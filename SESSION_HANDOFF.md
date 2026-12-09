@@ -23,13 +23,13 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Active task
 
-### Stabilize AliDDNS nested-worker process-group stop regression
+### Diagnose and close AliDDNS original process-group member tracking
 
-- Commit `879ee4a58aadd90dd3acefb79e919211e94f89a9` introduced PID/start_time snapshots for original isolated process-group members and revalidates those generations before TERM/KILL. The synthetic recycled-PGID regression and static source contract were added but not reached in CI because the earlier real nested-worker integration failed.
-- Exact run #48257341560 passed shell syntax and all API, IPv4, IPv6, DNS and custom-script suites, then failed at `stop did not terminate the keeper's nested worker group`. The fixture called stop after confirming the leader/group but did not wait for its child to appear; this made the snapshot anchor set scheduling-dependent. Follow-up adds a child-ready marker and bounded wait before stop, plus a checker assertion. Production source remains unchanged in this test-only fix.
-- Base main: `879ee4a58aadd90dd3acefb79e919211e94f89a9`. Exact-head follow-up Actions pending. No local checkout; no L3/L4 claim.
-- First next action: inspect exact-SHA AliDDNS launch suite. If it reaches and passes the real nested-worker case, verify the synthetic reused-PGID test and checker; diagnose any further failure before continuing independent work.
-
+- Commit `879ee4a58aadd90dd3acefb79e919211e94f89a9` introduced original-member PID/start_time snapshots and pre-signal revalidation to prevent signaling a recycled PGID. Its exact AliDDNS run failed at the real nested-worker stop integration before the synthetic recycled-PGID test was reached.
+- The first follow-up `f6b7ef72b912d38adb0c60e08051bbc60a5bb708` added a child-ready barrier but exact run #48257912156 still failed at the same stop postcondition. The fixture now records the worker PID, asserts it is actually in the original group-member snapshot, checks the snapshot helper independently, and streams production logger diagnostics to the failing Actions log.
+- All earlier AliDDNS API/IPv4/IPv6/DNS/custom-script tests on #f6 passed; Process lifecycle, AI handoff, HTTPD, 802.1x and MiniUPnP Actions passed; broad Process umbrella was still pending at last poll. The synthetic PGID-reuse test remains unexecuted.
+- Base main: `f6b7ef72b912d38adb0c60e08051bbc60a5bb708`. Local checkout/toolchain unavailable; no L3/L4 claim.
+- First next action: inspect the new diagnostic output and fix the precise member snapshot/stop failure before proceeding with other AliDDNS work.
 ## Verification boundary
 
 - Host tests and source contracts do not prove MIPS/uClibc runtime behavior or actual firewall packet flow.

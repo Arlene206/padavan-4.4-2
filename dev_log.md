@@ -1,3 +1,10 @@
+## 2026-12-09 16:05 CST (UTC+8) — Make AliDDNS group-stop CI failure diagnosable
+
+- Exact follow-up #48257912156 on `f6b7ef72b912d38adb0c60e08051bbc60a5bb708` still failed at the nested-worker stop postcondition, despite adding a ready-file barrier. All earlier AliDDNS API/IPv4/IPv6/DNS/custom-script regressions passed; the separate Process lifecycle, AI handoff, HTTPD, 802.1x and MiniUPnP checks on this SHA passed. The broader Process umbrella was still running at last poll.
+- The prior test barrier only proved that the child had started, not that the production procfs snapshot actually captured its PID generation. The fixture now writes its real PID to the ready marker, asserts that exact PID appears in the original group-member snapshot, independently revalidates the snapshot, and captures `logger` diagnostics from stop to stderr on failure. This distinguishes a member-scan miss from a later refresh/signal failure. Production source remains unchanged until the exact failure branch is known.
+- The synthetic recycled-PGID case remains downstream of the real integration case and has not yet run. No local checkout/toolchain or L3/L4 claim.
+
+---
 ## 2026-12-09 16:02 CST (UTC+8) — Synchronize AliDDNS nested-worker stop fixture
 
 - Exact-head AliDDNS run #48257341560 on `879ee4a58aadd90dd3acefb79e919211e94f89a9`: shell syntax and API/IPv4/IPv6/DNS/custom-script regressions all PASS; lifecycle integration reached the real nested-worker stop case then failed with `stop did not terminate the keeper's nested worker group`. The new recycled-PGID synthetic test was not reached.

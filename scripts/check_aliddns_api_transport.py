@@ -565,6 +565,10 @@ require('"$aliddns_session_helper" "$scriptfilepath" keep' in keeper_start and
         "new AliDDNS keepers must use a packaged isolated session launcher and stop must cover nested workers")
 require("AliDDNS process-group signal rejects recycled PGID without an original member: PASS" in lifecycle_test,
         "process-group stop regression must reject a recycled PGID after all original PID generations exit")
+require('keeper child PID $keeper_child_pid is missing from original group snapshot' in lifecycle_test and
+        'aliddns_keeper_group_members_snapshot "$ALIDDNS_STARTED_KEEPER_PID" "/proc"' in lifecycle_test and
+        'cat "$KEEPER_STOP_LOG" >&2' in lifecycle_test,
+        "nested-worker regression must prove the child PID is anchored and print the precise stop diagnostic")
 require('KEEPER_READY="$TEST_DIR/keeper-ready"' in lifecycle_test and
         "printf 'ready\\\\n' > \"$KEEPER_READY\"" in lifecycle_test and
         'while [ ! -e "$KEEPER_READY" ]' in lifecycle_test and
