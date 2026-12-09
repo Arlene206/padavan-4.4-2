@@ -951,7 +951,10 @@ jobs:
               "trunk/user/busybox/busybox-1.24.x/libbb/find_pid_by_name.c"
           ).read_text()
           finder_body = function_body(finder, "pid_t* FAST_FUNC find_pid_by_name")
-          assert "if (errno != 0)" in finder_body
+          scan_errno_reset = finder_body.index("errno = 0;")
+          scan_loop = finder_body.index("while ((p = procps_scan(")
+          scan_error_check = finder_body.index("if (errno != 0)", scan_loop)
+          assert scan_errno_reset < scan_loop < scan_error_check
           assert "free(pidList);" in finder_body
           for case in (
               "test_retries_after_interrupted_directory_reads",
