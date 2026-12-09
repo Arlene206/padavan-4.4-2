@@ -1,3 +1,11 @@
+## 2026-12-09 — Normalize lease and Tomato source contracts
+
+- Exact SHA `38db3bdc277d2496818c58dd6d8d4bf7e9c249de`: GNU89 ASan/UBSan C tests passed for both the lease-file policy and bounded text-input policy. The lease cleanup checker still expected a single-line path expression although the wrapper is deliberately wrapped across lines; its function body is now normalized and expects that call correctly. The text checker similarly compared a multiline Tomato description guard without whitespace normalization and expected a double-quoted NUL string instead of the C character literal. Corrected both source contracts without changing production behavior.
+- Exact-SHA rerun pending.
+- Parent main: `ad8dd5a571626b50cc6cecf934a7d67d42504e6b`.
+
+---
+
 ## 2026-12-09 — Reject embedded NUL in atomic lease rewrites
 
 - `miniupnpd_lease_file_rewrite()` used `fgets()` plus `strlen()`, so an embedded NUL truncated a non-target record and silently discarded its suffix when another lease key was rewritten. Replaced it with bounded byte-wise physical-record reading; NUL, overlong and stream I/O errors abort the temporary rewrite so the original lease snapshot remains intact.

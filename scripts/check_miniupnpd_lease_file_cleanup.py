@@ -64,9 +64,9 @@ for marker in ("test_lease_append_rolls_back_partial_write",
     assert marker in TEST, marker
 
 # Shared rewrite removes every exact matching key and preserves other keys.
-assert "miniupnpd_lease_active_path(lease_file, lease_file_append_target)" in remove
+assert "miniupnpd_lease_active_path( lease_file, lease_file_append_target)" in remove
 assert "lease_file_rewrite_entry(path, eport, proto, NULL, 0)" in remove
-assert "miniupnpd_lease_active_path(lease_file, lease_file_append_target)" in replace
+assert "miniupnpd_lease_active_path( lease_file, lease_file_append_target)" in replace
 assert "lease_file_rewrite_entry(path, eport, proto, record" in replace
 assert "miniupnpd_lease_file_rewrite(" in rewrite_entry
 assert "miniupnpd_lease_record_key_matches(" in POLICY
