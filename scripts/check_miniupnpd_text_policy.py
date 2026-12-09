@@ -5,6 +5,8 @@ from pathlib import Path
 BASE = Path("trunk/user/miniupnpd/miniupnpd-2.x")
 SOAP = (BASE / "upnpsoap.c").read_text()
 REDIRECT = (BASE / "upnpredirect.c").read_text()
+NATPMP = (BASE / "natpmp.c").read_text()
+PCP = (BASE / "pcpserver.c").read_text()
 POLICY = (BASE / "miniupnpd_text_policy.h").read_text()
 LEASE_TIME_POLICY = (BASE / "miniupnpd_lease_time_policy.h").read_text()
 TEST = (BASE / "tests/miniupnpd_text_policy_test.c").read_text()
@@ -28,6 +30,23 @@ def function_body(source, marker):
 
 
 lease_loader = function_body(REDIRECT, "int\nreload_from_lease_file()")
+assert "miniupnpd_lease_time_policy.h" in NATPMP
+assert "miniupnpd_lease_time_policy.h" in PCP
+assert "miniupnpd_lease_expiry_now" in LEASE_TIME_POLICY
+natpmp_handler = function_body(NATPMP, "void ProcessIncomingNATPMPPacket(")
+natpmp_expiry_guard = "miniupnpd_lease_expiry_now(lifetime, &timestamp)"
+assert natpmp_expiry_guard in natpmp_handler
+assert natpmp_handler.index(natpmp_expiry_guard) < natpmp_handler.index("while(resp[3] == 0)")
+assert "timestamp = time(NULL) + lifetime" not in natpmp_handler
+pcp_peer_nat = function_body(PCP, "static int CreatePCPPeer_NAT(")
+pcp_map_nat = function_body(PCP, "static int CreatePCPMap_NAT(")
+pcp_expiry_guard = "miniupnpd_lease_expiry_now(pcp_msg_info->lifetime, &timestamp)"
+assert pcp_expiry_guard in pcp_peer_nat
+assert pcp_peer_nat.index(pcp_expiry_guard) < pcp_peer_nat.index("FillSA(")
+assert pcp_expiry_guard in pcp_map_nat
+assert pcp_map_nat.index(pcp_expiry_guard) < pcp_map_nat.index("do {")
+assert "time(NULL) + pcp_msg_info->lifetime" not in pcp_peer_nat + pcp_map_nat
+
 assert '#include "miniupnpd_lease_time_policy.h"' in REDIRECT
 expiry_wrapper = function_body(REDIRECT, "miniupnpd_set_lease_expiry(unsigned int leaseduration")
 remaining_wrapper = function_body(REDIRECT, "miniupnpd_get_lease_remaining(unsigned int timestamp")
@@ -105,6 +124,7 @@ for marker in (
     "test_bounded_lease_line_reader",
     "test_lease_numeric_fields_are_strict_and_bounded",
     "test_lease_time_to_uint_policy",
+    "test_lease_expiry_now_permanent_and_invalid_output",
     "test_lease_expiry_time_policy",
     "test_lease_remaining_time_policy",
     "miniupnpd_lease_expiry_from_time",
@@ -137,6 +157,8 @@ for path in (
     ".github/workflows/miniupnpd-text-input-policy.yml",
     "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/upnpredirect.c",
+    "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c",
+    "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_text_policy.h",
     "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_lease_time_policy.h",
     "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_text_policy_test.c",

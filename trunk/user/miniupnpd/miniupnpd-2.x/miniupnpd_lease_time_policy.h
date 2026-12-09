@@ -75,4 +75,26 @@ miniupnpd_lease_remaining_from_time(time_t now, unsigned int expiry,
 	return 0;
 }
 
+/*
+ * Read the wall clock and build a backend expiry timestamp. A zero duration
+ * keeps the established permanent-lease sentinel and does not need the clock.
+ */
+static inline int
+miniupnpd_lease_expiry_now(unsigned int duration, unsigned int *expiry)
+{
+	time_t now;
+
+	if (expiry == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (duration == 0) {
+		*expiry = 0;
+		return 0;
+	}
+	errno = 0;
+	now = time(NULL);
+	return miniupnpd_lease_expiry_from_time(now, duration, expiry);
+}
+
 #endif /* MINIUPNPD_LEASE_TIME_POLICY_H */

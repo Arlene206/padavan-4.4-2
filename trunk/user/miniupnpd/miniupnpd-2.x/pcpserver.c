@@ -82,6 +82,7 @@ POSSIBILITY OF SUCH DAMAGE.
 #include "portinuse.h"
 #include "pcp_msg_struct.h"
 #include "pcp_packet_policy.h"
+#include "miniupnpd_lease_time_policy.h"
 #ifdef ENABLE_UPNPPINHOLE
 #include "upnppinhole.h"
 #endif /* ENABLE_UPNPPINHOLE */
@@ -691,8 +692,13 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 	uint16_t eport = pcp_msg_info->ext_port;  /* public port */
 
 	char peerip_s[INET6_ADDRSTRLEN], extip_s[INET6_ADDRSTRLEN];
-	time_t timestamp = time(NULL) + pcp_msg_info->lifetime;
+	unsigned int timestamp;
 	int r;
+
+	if (miniupnpd_lease_expiry_now(pcp_msg_info->lifetime, &timestamp) != 0) {
+		syslog(LOG_ERR, "PCP PEER: could not calculate lease expiry: %m");
+		return PCP_ERR_NO_RESOURCES;
+	}
 
 	FillSA((struct sockaddr*)&intip, pcp_msg_info->mapped_ip,
 	       pcp_msg_info->int_port);
@@ -897,7 +903,12 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 	char iaddr_old[INET6_ADDRSTRLEN];
 	uint16_t iport_old, eport_first = 0;
 	int any_eport_allowed = 0;
-	unsigned int timestamp = time(NULL) + pcp_msg_info->lifetime;
+	unsigned int timestamp;
+
+	if (miniupnpd_lease_expiry_now(pcp_msg_info->lifetime, &timestamp) != 0) {
+		syslog(LOG_ERR, "PCP MAP: could not calculate lease expiry: %m");
+		return PCP_ERR_NO_RESOURCES;
+	}
 
 	if (pcp_msg_info->ext_port == 0) {
 		pcp_msg_info->ext_port = pcp_msg_info->int_port;

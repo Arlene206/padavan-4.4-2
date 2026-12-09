@@ -1,3 +1,11 @@
+## 2026-12-09 — Validate lease expiry before NAT-PMP and PCP mapping replacement
+
+- NAT-PMP and PCP MAP/PEER still computed expiry with unchecked `time(NULL) + lifetime`. A clock error or a value outside the unsigned 32-bit backend timestamp range could install an invalid expiry; NAT-PMP could also delete an existing same-client mapping before calculating the replacement timestamp. Added a checked `miniupnpd_lease_expiry_now()` entry point and require it before NAT-PMP's replacement loop and before either PCP NAT mapping path can add peer/redirect rules.
+- Removed NAT-PMP's dead alternate timestamp calculation; added a GNU89 regression for the helper's permanent-lease no-clock path and NULL output; extended the MiniUPnP source contract and workflow path filters to cover both protocol handlers.
+- Parent main: `020b9d952aead826669524764f042ddb67086e7c`. Exact-SHA Actions validation pending.
+
+---
+
 ## 2026-12-09 — Remove obsolete predicate calls from lease-time regression
 
 - The exact-SHA GNU89 build caught three stale test assertions still calling the removed `miniupnpd_lease_time_is_valid()` predicate after the tests and production paths were consolidated on `miniupnpd_lease_time_to_uint()`. The failure occurred at compile time before ASan/UBSan execution; the regression now exercises the replacement conversion API only.

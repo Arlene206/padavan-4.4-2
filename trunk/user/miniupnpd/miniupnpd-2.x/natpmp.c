@@ -27,6 +27,7 @@
 #include "portinuse.h"
 #include "asyncsendto.h"
 #include "miniupnpd_udp_receive_policy.h"
+#include "miniupnpd_lease_time_policy.h"
 
 #ifdef ENABLE_NATPMP
 
@@ -354,6 +355,13 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 				unsigned short eport_first = 0;
 				int any_eport_allowed = 0;
 				char desc[64];
+
+				/* Validate expiry before the replacement loop can delete an
+				 * existing mapping for this client. */
+				if (miniupnpd_lease_expiry_now(lifetime, &timestamp) != 0) {
+					syslog(LOG_ERR, "NAT-PMP: could not calculate lease expiry: %m");
+					resp[3] = 3; /* Failure */
+				}
 				if(eport==0)	/* if no suggested external port, use same a internal port */
 					eport = iport;
 				while(resp[3] == 0) {
@@ -407,16 +415,9 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 							continue;
 						}
 					}
-					/* do the redirection */
-#if 0
-					timestamp = (unsigned)(time(NULL) - startup_time)
-					                      + lifetime;
-					snprintf(desc, sizeof(desc), "NAT-PMP %u", timestamp);
-#else
-					timestamp = time(NULL) + lifetime;
+					/* do the redirection; timestamp was checked before this loop. */
 					snprintf(desc, sizeof(desc), "NAT-PMP %hu %s",
 					         eport, (proto==IPPROTO_TCP)?"tcp":"udp");
-#endif
 					/* TODO : check return code */
 					if(upnp_redirect_internal(NULL, eport, senderaddrstr,
 					                          iport, proto, desc,
