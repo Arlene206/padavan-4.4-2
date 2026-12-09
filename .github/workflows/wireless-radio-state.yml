@@ -1488,7 +1488,9 @@ jobs:
           assert "unsigned char detached[BRIDGE_PORT_LIST_CAPACITY]" in cleanup
           assert "ret = ioctl(sockfd, SIOCBRDELIF, &ifr)" in cleanup
           assert "status = bridge_cleanup_status_update(status, ret)" in cleanup
-          assert cleanup.index("if (ret < 0)") < cleanup.index("detached[i] = 1;")
+          assert cleanup.index("if (bridge_cleanup_detach_was_performed(ret))") < cleanup.index("detached[i] = 1;") < cleanup.index("if (ret < 0)")
+          assert "return ioctl_status == 0;" in bridge_policy_header
+          assert "bridge_cleanup_detach_was_performed(-1)" in bridge_test
           assert "if (!detached[i])" in cleanup
           assert "if (do_if_down)" in cleanup
           assert "bridge_cleanup_should_set_interface_down(" in cleanup
