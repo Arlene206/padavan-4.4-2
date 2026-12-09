@@ -27,6 +27,7 @@
 #include "udpxy_select_fd_policy.h"
 #include "udpxy_fd_presence_policy.h"
 #include "udpxy_select_eintr_policy.h"
+#include "udpxy_signal_mask_policy.h"
 
 #include "mtrace.h"
 #include "util.h"
@@ -69,6 +70,7 @@ srv_loop( const char* ipaddr, int port,
     tmfd_t              *asock = NULL;
     size_t              n = 0, nasock = 0, max_nasock = LQ_BACKLOG;
     sigset_t            oset, bset;
+    int                 mask_saved = 0;
 
     assert( (port > 0) && mcast_addr && ipaddr );
 
@@ -105,11 +107,16 @@ srv_loop( const char* ipaddr, int port,
         return rc;
     }
 
-    sigemptyset (&bset);
-    sigaddset (&bset, SIGINT);
-    sigaddset (&bset, SIGQUIT);
-    sigaddset (&bset, SIGCHLD);
-    sigaddset (&bset, SIGTERM);
+    if (sigemptyset (&bset) < 0 ||
+        sigaddset (&bset, SIGINT) < 0 ||
+        sigaddset (&bset, SIGQUIT) < 0 ||
+        sigaddset (&bset, SIGCHLD) < 0 ||
+        sigaddset (&bset, SIGTERM) < 0) {
+        int mask_errno = errno ? errno : EIO;
+        mperror(g_flog, mask_errno, "%s: initialize signal mask", __func__);
+        rc = ERR_INTERNAL;
+        goto cleanup;
+    }
 
     tmout.tv_sec = g_uopt.ssel_tmout;
     tmout.tv_nsec = 0;
@@ -119,7 +126,13 @@ srv_loop( const char* ipaddr, int port,
             "[%ld] seconds\n", tmout.tv_sec) );
     }
 
-    (void) sigprocmask (SIG_BLOCK, &bset, &oset);
+    if (udpxy_signal_mask_apply(SIG_BLOCK, &bset, &oset) != 0) {
+        int mask_errno = errno;
+        mperror(g_flog, mask_errno, "%s: block signal mask", __func__);
+        rc = ERR_INTERNAL;
+        goto cleanup;
+    }
+    mask_saved = 1;
 
     TRACE( (void)tmfprintf( g_flog, "Entering server loop [%s]\n", SLOOP_TAG) );
     while (1) {
@@ -233,6 +246,7 @@ srv_loop( const char* ipaddr, int port,
 
     } /* server loop */
 
+cleanup:
     TRACE( (void)tmfprintf( g_flog, "Exited server loop [%s]\n", SLOOP_TAG) );
 
     for (i = 0; (size_t)i < nasock; ++i) {
@@ -240,8 +254,13 @@ srv_loop( const char* ipaddr, int port,
     }
     free (asock);
 
-    /* receive additional (blocked signals) */
-    (void) sigprocmask (SIG_SETMASK, &oset, NULL);
+    /* Restore the caller's mask, including exits before entering the loop. */
+    if (mask_saved &&
+        udpxy_signal_mask_apply(SIG_SETMASK, &oset, NULL) != 0) {
+        int mask_errno = errno;
+        mperror(g_flog, mask_errno, "%s: restore signal mask", __func__);
+        rc = ERR_INTERNAL;
+    }
     wait_terminated( &g_srv );
     terminate_all_clients( &g_srv );
     wait_all( &g_srv );

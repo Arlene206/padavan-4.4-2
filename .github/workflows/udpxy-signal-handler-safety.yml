@@ -6,6 +6,11 @@ on:
     paths:
       - ".github/workflows/udpxy-signal-handler-safety.yml"
       - "trunk/user/udpxy/src/udpxy.c"
+      - "trunk/user/udpxy/src/sloop_s.c"
+      - "trunk/user/udpxy/src/sloop_p.c"
+      - "trunk/user/udpxy/src/udpxy_signal_mask_policy.h"
+      - "trunk/user/udpxy/src/test/udpxy_signal_mask_policy.c"
+      - "scripts/check_udpxy_signal_mask.py"
       - "scripts/check_udpxy_fork_failure.py"
       - "trunk/user/udpxy/src/test/udpxy_client_fork_policy.c"
       - "trunk/user/udpxy/src/udpxy_client_fork_policy.h"
@@ -18,6 +23,11 @@ on:
     paths:
       - ".github/workflows/udpxy-signal-handler-safety.yml"
       - "trunk/user/udpxy/src/udpxy.c"
+      - "trunk/user/udpxy/src/sloop_s.c"
+      - "trunk/user/udpxy/src/sloop_p.c"
+      - "trunk/user/udpxy/src/udpxy_signal_mask_policy.h"
+      - "trunk/user/udpxy/src/test/udpxy_signal_mask_policy.c"
+      - "scripts/check_udpxy_signal_mask.py"
       - "scripts/check_udpxy_fork_failure.py"
       - "trunk/user/udpxy/src/test/udpxy_client_fork_policy.c"
       - "trunk/user/udpxy/src/udpxy_client_fork_policy.h"
@@ -62,3 +72,15 @@ jobs:
             "$RUNNER_TEMP/udpxy-waitpid-retry-policy"
       - name: Verify client cleanup retries interrupted waitpid
         run: python3 scripts/check_udpxy_waitpid_retry.py
+      - name: Compile and run server-loop signal-mask policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/udpxy/src \
+            trunk/user/udpxy/src/test/udpxy_signal_mask_policy.c \
+            -o "$RUNNER_TEMP/udpxy-signal-mask-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/udpxy-signal-mask-policy"
+      - name: Verify select and pselect signal-mask failure handling
+        run: python3 scripts/check_udpxy_signal_mask.py
