@@ -64,15 +64,62 @@ test_missing_terminator_and_invalid_offsets_are_rejected(void)
 	assert(miniupnpd_trim_delimited_text(NULL, 4U, 0U) == NULL);
 }
 
-static void
-test_lease_input_line_completion(void)
+static FILE *
+open_test_stream(const void *data, size_t length)
 {
-	assert(miniupnpd_text_input_line_complete(1, EOF, 0) == 1);
-	assert(miniupnpd_text_input_line_complete(0, EOF, 0) == 1);
-	assert(miniupnpd_text_input_line_complete(0, '\n', 0) == 1);
-	assert(miniupnpd_text_input_line_complete(0, 'x', 0) == 0);
-	assert(miniupnpd_text_input_line_complete(1, EOF, 1) == 0);
-	assert(miniupnpd_text_input_line_complete(0, EOF, 1) == 0);
+	FILE *stream = tmpfile();
+
+	assert(stream != NULL);
+	assert(fwrite(data, 1, length, stream) == length);
+	rewind(stream);
+	return stream;
+}
+
+static void
+test_bounded_lease_line_reader(void)
+{
+	const char valid_and_final[] = "first\nlast";
+	const char overlong_and_valid[] = "123456789\nok\n";
+	const char nul_and_valid[] = { 'x', '\0', 'y', '\n', 'o', 'k', '\n' };
+	char buffer[16];
+	char small[5];
+	size_t length = 99;
+	FILE *stream;
+	int status;
+
+	stream = open_test_stream(valid_and_final, sizeof(valid_and_final) - 1);
+	status = miniupnpd_text_read_bounded_line(stream, buffer, sizeof(buffer), &length);
+	assert(status == MINIUPNPD_TEXT_LINE_OK);
+	assert(length == 5 && strcmp(buffer, "first") == 0);
+	status = miniupnpd_text_read_bounded_line(stream, buffer, sizeof(buffer), &length);
+	assert(status == MINIUPNPD_TEXT_LINE_OK);
+	assert(length == 4 && strcmp(buffer, "last") == 0);
+	assert(miniupnpd_text_read_bounded_line(
+		stream, buffer, sizeof(buffer), &length) == MINIUPNPD_TEXT_LINE_EOF);
+	assert(fclose(stream) == 0);
+
+	stream = open_test_stream(overlong_and_valid, sizeof(overlong_and_valid) - 1);
+	status = miniupnpd_text_read_bounded_line(stream, small, sizeof(small), &length);
+	assert(status == MINIUPNPD_TEXT_LINE_INVALID);
+	assert(length == 0 && small[0] == '\0');
+	status = miniupnpd_text_read_bounded_line(stream, small, sizeof(small), &length);
+	assert(status == MINIUPNPD_TEXT_LINE_OK);
+	assert(length == 2 && strcmp(small, "ok") == 0);
+	assert(fclose(stream) == 0);
+
+	stream = open_test_stream(nul_and_valid, sizeof(nul_and_valid));
+	status = miniupnpd_text_read_bounded_line(stream, buffer, sizeof(buffer), &length);
+	assert(status == MINIUPNPD_TEXT_LINE_INVALID);
+	assert(length == 0 && buffer[0] == '\0');
+	status = miniupnpd_text_read_bounded_line(stream, buffer, sizeof(buffer), &length);
+	assert(status == MINIUPNPD_TEXT_LINE_OK);
+	assert(length == 2 && strcmp(buffer, "ok") == 0);
+	assert(fclose(stream) == 0);
+
+	assert(miniupnpd_text_read_bounded_line(
+		NULL, buffer, sizeof(buffer), &length) == MINIUPNPD_TEXT_LINE_ERROR);
+	assert(miniupnpd_text_read_bounded_line(
+		NULL, buffer, 1, &length) == MINIUPNPD_TEXT_LINE_ERROR);
 }
 
 int
@@ -83,7 +130,7 @@ main(void)
 	test_empty_field_at_last_buffer_byte_never_reads_past_end();
 	test_whitespace_only_and_high_bit_fields();
 	test_missing_terminator_and_invalid_offsets_are_rejected();
-	test_lease_input_line_completion();
+	test_bounded_lease_line_reader();
 	puts("PASS: MiniUPnP bounded text trimming and ctype input policy");
 	return 0;
 }

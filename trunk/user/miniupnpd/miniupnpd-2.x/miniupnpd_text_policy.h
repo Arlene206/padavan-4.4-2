@@ -2,6 +2,7 @@
 #define MINIUPNPD_TEXT_POLICY_H
 
 #include <ctype.h>
+#include <errno.h>
 #include <stddef.h>
 #include <stdio.h>
 
@@ -38,17 +39,68 @@ miniupnpd_trim_delimited_text(char *buffer, size_t capacity, size_t offset)
 	return buffer + start;
 }
 
+#define MINIUPNPD_TEXT_LINE_ERROR   -2
+#define MINIUPNPD_TEXT_LINE_INVALID -1
+#define MINIUPNPD_TEXT_LINE_EOF     0
+#define MINIUPNPD_TEXT_LINE_OK      1
+
 /*
- * A fgets() fragment is a complete record only when its newline was read,
- * the one-byte lookahead is the newline, or EOF ended the final record.
- * Read errors and continuation bytes must never be parsed as a new record.
+ * Read one physical line without allowing fgets() fragments or embedded NUL
+ * bytes to masquerade as complete C strings. Invalid/overlong records are
+ * consumed through their newline before the next call.
  */
 static inline int
-miniupnpd_text_input_line_complete(int has_newline, int lookahead,
-                                   int read_error)
+miniupnpd_text_read_bounded_line(FILE *stream, char *buffer, size_t capacity,
+                                 size_t *length)
 {
-	return !read_error &&
-	       (has_newline || lookahead == EOF || lookahead == '\n');
+	size_t used = 0;
+	int ch;
+	int invalid = 0;
+
+	if (buffer != NULL && capacity > 0)
+		buffer[0] = '\0';
+	if (length != NULL)
+		*length = 0;
+	if (stream == NULL || buffer == NULL || length == NULL || capacity < 2) {
+		errno = EINVAL;
+		return MINIUPNPD_TEXT_LINE_ERROR;
+	}
+
+	errno = 0;
+	while ((ch = fgetc(stream)) != EOF) {
+		if (ch == '\n') {
+			if (invalid) {
+				buffer[0] = '\0';
+				return MINIUPNPD_TEXT_LINE_INVALID;
+			}
+			buffer[used] = '\0';
+			*length = used;
+			return MINIUPNPD_TEXT_LINE_OK;
+		}
+		if (ch == '\0')
+			invalid = 1;
+		if (!invalid && used < capacity - 1)
+			buffer[used++] = (char)ch;
+		else
+			invalid = 1;
+	}
+
+	if (ferror(stream)) {
+		buffer[0] = '\0';
+		if (errno == 0)
+			errno = EIO;
+		return MINIUPNPD_TEXT_LINE_ERROR;
+	}
+	if (invalid) {
+		buffer[0] = '\0';
+		return MINIUPNPD_TEXT_LINE_INVALID;
+	}
+	if (used == 0)
+		return MINIUPNPD_TEXT_LINE_EOF;
+
+	buffer[used] = '\0';
+	*length = used;
+	return MINIUPNPD_TEXT_LINE_OK;
 }
 
 #endif /* MINIUPNPD_TEXT_POLICY_H */

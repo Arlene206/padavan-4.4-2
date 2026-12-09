@@ -1,3 +1,11 @@
+## 2026-12-09 — Read lease records as bounded byte lines
+
+- The previous line-completion lookahead fixed truncated `fgets()` fragments but relied on `strchr(line, '\\n')` and C-string scanning. An embedded NUL before a newline hid the physical line ending; the lookahead could then consume the next record's first byte and discard that otherwise valid record. A corrupted line could also expose partially parsed strings.
+- Replaced the fgets/lookahead path with a single-pass bounded reader that counts actual bytes, rejects embedded NUL and overlong records, consumes invalid records through their newline, supports a final EOF-terminated record, and distinguishes I/O errors from invalid input. Added GNU89 tmpfile regressions proving the next valid record survives both NUL and overlong records.
+- Parent main: `dc9ee60e171e79dd64c4fe665b25187a7589e04b`. Exact-SHA text-policy and firmware validation pending.
+
+---
+
 ## 2026-12-09 — Reject truncated lease-file continuation fragments
 
 - The lease reload path used `fgets(line, 128, ...)` but did not verify that it had consumed the physical line ending. A record longer than the buffer could be parsed as a truncated first record, with its continuation bytes presented as a separate record on the next iteration. The lease writer already emits bounded descriptions, but replay must also fail closed on manually edited, stale or corrupted files.

@@ -31,12 +31,14 @@ assert '#include "miniupnpd_text_policy.h"' in REDIRECT
 assert "miniupnpd_safe_isspace(rem_host[0])" in SOAP
 assert "while(isspace(rem_host[0]))" not in SOAP
 assert "miniupnpd_trim_delimited_text(" in lease_loader
-assert "miniupnpd_text_input_line_complete(" in lease_loader
-assert "strchr(line, '\\n')" in lease_loader
-assert "next_char = fgetc(fd);" in lease_loader
-assert "while (next_char != EOF && next_char != '\\n')" in lease_loader
-assert "if (ferror(fd))" in lease_loader
-assert "ignoring overlong or incomplete lease file record" in lease_loader
+assert "miniupnpd_text_read_bounded_line(" in lease_loader
+assert "MINIUPNPD_TEXT_LINE_INVALID" in lease_loader
+assert "MINIUPNPD_TEXT_LINE_ERROR" in lease_loader
+assert "ignoring overlong or NUL-containing lease file record" in lease_loader
+assert "miniupnpd_text_read_bounded_line" in POLICY
+assert "if (ch == '\\0')" in POLICY
+assert "if (ch == '\\n')" in POLICY
+assert "while ((ch = fgetc(stream)) != EOF)" in POLICY
 assert "line, sizeof(line), (size_t)(desc - line)" in lease_loader
 assert "if (desc == NULL)" in lease_loader
 for unsafe in ("while(*(p+1))", "isspace(*desc)", "isspace(*p)"):
@@ -56,7 +58,9 @@ for marker in (
     "test_whitespace_only_and_high_bit_fields",
     "test_missing_terminator_and_invalid_offsets_are_rejected",
     "test_lease_input_line_completion",
-    "miniupnpd_text_input_line_complete",
+    "test_bounded_lease_line_reader",
+    "miniupnpd_text_read_bounded_line",
+    "MINIUPNPD_TEXT_LINE_INVALID",
     "PASS: MiniUPnP bounded text trimming and ctype input policy",
 ):
     assert marker in TEST
