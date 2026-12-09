@@ -325,6 +325,21 @@ transmission_proc_stat()
 	return 0
 }
 
+# Resolve the currently managed config directory to an inode identity.
+# The daemon inherits fd 5 for this exact directory; binary identity alone
+# would also accept a manually launched Transmission instance on another root.
+transmission_process_config_dir_identity()
+{
+	transmission_config_identity_path="${DIR_LINK}/config"
+	[ -n "$DIR_LINK" ] && [ ! -L "$transmission_config_identity_path" ] &&
+		[ -d "$transmission_config_identity_path" ] || return 2
+	transmission_expected_config_dir_identity=$(stat -L -c '%d:%i' "$transmission_config_identity_path" 2>/dev/null) || return 2
+	case "$transmission_expected_config_dir_identity" in
+		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+	esac
+	return 0
+}
+
 # Identity status: 0=exact executable/start-time, 1=absent or zombie,
 # 2=unreadable procfs or changed PID generation, 3=definite nonmatching image.
 transmission_process_identity_matches()
@@ -350,6 +365,26 @@ transmission_process_identity_matches()
 	}
 	[ "$transmission_actual_exe" = "$transmission_expected_exe" ] || return 3
 
+	# fd 5 is pinned to DIR_LINK/config before start-stop-daemon launches the
+	# daemon. Compare its inode, not just the argv spelling: another instance
+	# using the same binary from a different config root is not our service.
+	if [ -z "$transmission_expected_config_dir_identity" ]; then
+		transmission_process_config_dir_identity || return 2
+	fi
+	transmission_identity_config_fd="$transmission_identity_dir/fd/5"
+	[ -L "$transmission_identity_config_fd" ] || {
+		[ -d "$transmission_identity_dir" ] && return 3
+		return 1
+	}
+	transmission_actual_config_dir_identity=$(stat -L -c '%d:%i' "$transmission_identity_config_fd" 2>/dev/null) || {
+		[ -d "$transmission_identity_dir" ] && return 2
+		return 1
+	}
+	case "$transmission_actual_config_dir_identity" in
+		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+	esac
+	[ "$transmission_actual_config_dir_identity" = "$transmission_expected_config_dir_identity" ] || return 3
+
 	# /proc/PID/stat and /proc/PID/exe are independent reads. Revalidate the
 	# start_time after resolving the executable before accepting this identity.
 	transmission_identity_initial_start_time="$transmission_stat_start_time"
@@ -358,6 +393,31 @@ transmission_process_identity_matches()
 	else
 		transmission_identity_recheck_status=$?
 		return "$transmission_identity_recheck_status"
+	fi
+	case "$transmission_stat_comm" in
+		transmission-da|transmission-daemon) ;;
+		*) return 3 ;;
+	esac
+	[ "$transmission_stat_start_time" = "$transmission_identity_initial_start_time" ] || return 2
+
+	# Re-read both identity-bearing handles after the PID-generation check.
+	# This catches same-PID exec changes and config-fd replacement as well as
+	# a PID recycled while the procfs observations were in progress.
+	transmission_identity_final_exe=$(stat -L -c '%d:%i' "$transmission_identity_dir/exe" 2>/dev/null) || {
+		[ -d "$transmission_identity_dir" ] && return 2
+		return 1
+	}
+	[ "$transmission_identity_final_exe" = "$transmission_actual_exe" ] || return 3
+	transmission_identity_final_config_dir_identity=$(stat -L -c '%d:%i' "$transmission_identity_config_fd" 2>/dev/null) || {
+		[ -d "$transmission_identity_dir" ] && return 2
+		return 1
+	}
+	[ "$transmission_identity_final_config_dir_identity" = "$transmission_actual_config_dir_identity" ] || return 3
+	if transmission_proc_stat "$transmission_identity_pid"; then
+		:
+	else
+		transmission_identity_final_stat_status=$?
+		return "$transmission_identity_final_stat_status"
 	fi
 	case "$transmission_stat_comm" in
 		transmission-da|transmission-daemon) ;;
@@ -380,6 +440,9 @@ transmission_process_state_once()
 	[ -d "$transmission_process_root" ] &&
 		[ -r "$transmission_process_root" ] &&
 		[ -x "$transmission_process_root" ] || return 2
+	transmission_expected_config_dir_identity=
+	transmission_process_config_dir_identity || return 2
+	transmission_expected_config_dir_identity_initial="$transmission_expected_config_dir_identity"
 	transmission_expected_exe=$(stat -L -c '%d:%i' "$SVC_PATH" 2>/dev/null) || return 2
 	case "$transmission_expected_exe" in
 		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
@@ -438,6 +501,8 @@ transmission_process_state_once()
 		fi
 	done
 
+	transmission_process_config_dir_identity || return 2
+	[ "$transmission_expected_config_dir_identity" = "$transmission_expected_config_dir_identity_initial" ] || return 2
 	transmission_expected_exe_after=$(stat -L -c '%d:%i' "$SVC_PATH" 2>/dev/null) || return 2
 	[ "$transmission_expected_exe_after" = "$transmission_expected_exe" ] || return 2
 	transmission_process_pids=$transmission_scan_verified_pids

@@ -31,13 +31,31 @@ start_match = identity.index(
 required_match = identity.index(
     '[ "$transmission_stat_start_time" != "$transmission_identity_required_start" ]'
 )
-assert first_stat < exe_stat < second_stat < start_match < required_match
+config_fd_stat = identity.index('transmission_actual_config_dir_identity=$(stat -L -c \'%d:%i\' "$transmission_identity_config_fd"')
+start_match_pos = identity.index('[ "$transmission_stat_start_time" = "$transmission_identity_initial_start_time" ]')
+final_exe = identity.index('transmission_identity_final_exe=$(stat -L -c \'%d:%i\' "$transmission_identity_dir/exe"')
+final_config_fd = identity.index('transmission_identity_final_config_dir_identity=$(stat -L -c \'%d:%i\' "$transmission_identity_config_fd"')
+final_stat = identity.index('transmission_proc_stat "$transmission_identity_pid"', second_stat + 1)
+assert first_stat < exe_stat < config_fd_stat < second_stat < start_match_pos < final_exe < final_config_fd < final_stat < required_match
 assert 'case "$transmission_stat_comm" in' in identity
 assert "transmission-da|transmission-daemon" in identity
 assert "return 3" in identity
 assert '[ "$transmission_stat_start_time" = "$transmission_identity_initial_start_time" ] || return 2' in identity
 assert ' [ "$transmission_stat_start_time" != "$transmission_identity_required_start" ]; then\n\t\treturn 2' in identity
 assert "command -v stat" not in source
+assert 'DIR_CFG="/proc/self/fd/5/."' in source
+assert '-g "$DIR_CFG"' in source
+assert '-x "$DIR_CFG/transmission.pid"' in source
+assert "transmission_process_config_dir_identity()" in source
+assert 'stat -L -c \'%d:%i\' "$transmission_identity_config_fd"' in source
+assert '[ "$transmission_actual_config_dir_identity" = "$transmission_expected_config_dir_identity" ] || return 3' in source
+assert '[ "$transmission_identity_final_config_dir_identity" = "$transmission_actual_config_dir_identity" ] || return 3' in source
+assert 'transmission_process_config_dir_identity || return 2' in source
+assert '[ "$transmission_expected_config_dir_identity" = "$transmission_expected_config_dir_identity_initial" ] || return 2' in source
+assert 'config_dir=${5:-$TEST_CONFIG_DIR}' in test
+assert 'fd/5' in test
+assert "Transmission excludes same-binary instances on another config directory: PASS" in test
+assert "Transmission unreadable config fd fails closed: PASS" in test
 assert "command() { return 127; }" in test
 assert "process inventory required optional command builtin" in test
 assert "TEST_EXE_REUSE_ON_STAT=1" in test

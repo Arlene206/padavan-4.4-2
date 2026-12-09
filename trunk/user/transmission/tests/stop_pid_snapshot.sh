@@ -12,10 +12,13 @@ sed '/^case "$1" in/,$d' "$SCRIPT" > "$TMP_DIR/functions.sh"
 TEST_PROC_ROOT="$TMP_DIR/proc"
 TEST_BIN="$TMP_DIR/bin/transmission-daemon"
 TEST_SPOOF_BIN="/bin/sleep"
+TEST_CONFIG_DIR="$TMP_DIR/storage/config"
+TEST_OTHER_CONFIG_DIR="$TMP_DIR/storage/manual-config"
+DIR_LINK="$TMP_DIR/storage"
 SVC_PATH="$TEST_BIN"
 TRANSMISSION_PROC_ROOT="$TEST_PROC_ROOT"
-export SVC_PATH TRANSMISSION_PROC_ROOT
-mkdir -p "$TEST_PROC_ROOT" "$TMP_DIR/bin"
+export DIR_LINK SVC_PATH TRANSMISSION_PROC_ROOT
+mkdir -p "$TEST_PROC_ROOT" "$TMP_DIR/bin" "$TEST_CONFIG_DIR" "$TEST_OTHER_CONFIG_DIR"
 : > "$TEST_BIN"; chmod 755 "$TEST_BIN"
 EVENTS="$TMP_DIR/events"; : > "$EVENTS"
 TEST_EXE_REUSE_TRIGGERED="$TMP_DIR/exe-reuse-triggered"
@@ -61,9 +64,10 @@ kill() {
   return 0
 }
 make_proc() {
-  pid=$1; comm=$2; exe=$3; start=$4
-  mkdir -p "$TEST_PROC_ROOT/$pid"
+  pid=$1; comm=$2; exe=$3; start=$4; config_dir=${5:-$TEST_CONFIG_DIR}
+  mkdir -p "$TEST_PROC_ROOT/$pid/fd"
   ln -s "$exe" "$TEST_PROC_ROOT/$pid/exe"
+  ln -s "$config_dir" "$TEST_PROC_ROOT/$pid/fd/5"
   printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' "$pid" "$comm" "$start" > "$TEST_PROC_ROOT/$pid/stat"
 }
 reset_state() {
@@ -100,6 +104,30 @@ make_proc 456 transmission-daemon "$TEST_SPOOF_BIN" 3001
 func_stop > "$TMP_DIR/spoof.out" || fail "spoof-only state should be a clean no-op"
 [ ! -s "$EVENTS" ] || fail "signal sent to comm-spoofed process"
 echo "Transmission process-name spoof rejection: PASS"
+
+# A second process with the exact same executable but a different config root
+# must not enter the managed service snapshot or receive lifecycle signals.
+reset_state
+make_proc 123 transmission-daemon "$TEST_BIN" 3101 "$TEST_OTHER_CONFIG_DIR"
+if transmission_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 1 ] || fail "same-binary process with a different config directory was accepted (state=$state)"
+func_stop > "$TMP_DIR/other-config-stop.out" || fail "other-config process should be a no-op stop"
+[ ! -s "$EVENTS" ] || fail "same-binary process on another config directory received a signal"
+[ -d "$TEST_PROC_ROOT/123" ] || fail "unmanaged same-binary process was removed"
+echo "Transmission excludes same-binary instances on another config directory: PASS"
+
+# A live matching executable whose pinned config fd cannot be resolved is UNKNOWN.
+reset_state
+make_proc 123 transmission-daemon "$TEST_BIN" 3201
+rm "$TEST_PROC_ROOT/123/fd/5"
+ln -s "$TMP_DIR/missing-config" "$TEST_PROC_ROOT/123/fd/5"
+if transmission_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 2 ] || fail "unreadable config fd should make identity UNKNOWN ($state)"
+if func_stop > "$TMP_DIR/unreadable-config-stop.out"; then fail "stop accepted an unreadable config fd"; else state=$?; fi
+[ "$state" -eq 2 ] || fail "stop should fail closed on unreadable config fd ($state)"
+[ ! -s "$EVENTS" ] || fail "process with unreadable config fd received a signal"
+echo "Transmission unreadable config fd fails closed: PASS"
+
 reset_state
 make_proc 123 transmission-daemon "$TEST_BIN" 4001
 if transmission_process_identity_matches 123 3999; then fail "stale start time was accepted"; else status=$?; fi
