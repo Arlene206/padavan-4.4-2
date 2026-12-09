@@ -28,6 +28,7 @@ static char const RCSID[] =
 
 #include "event.h"
 #include "hash.h"
+#include "event_signal_flag_policy.h"
 
 /* Kludge for figuring out NSIG */
 #ifdef NSIG
@@ -40,7 +41,7 @@ static char const RCSID[] =
 
 /* A structure for a "synchronous" signal handler */
 struct SynchronousSignalHandler {
-    int fired;			/* Have we received this signal? */
+    rp_l2tp_signal_event_flag fired;	/* Set asynchronously; consumed by DoPipe. */
     void (*handler)(int sig);	/* Handler function              */
 };
 
@@ -96,11 +97,11 @@ DoPipe(EventSelector *es,
 
     /* Fire handlers */
     for (i=0; i<MAX_SIGNALS; i++) {
-	if (SignalHandlers[i].fired &&
+	if (rp_l2tp_signal_event_take(&SignalHandlers[i].fired) &&
 	    SignalHandlers[i].handler) {
 	    SignalHandlers[i].handler(i);
 	}
-	SignalHandlers[i].fired = 0;
+	
     }
 }
 
@@ -120,7 +121,7 @@ sig_handler(int sig)
 	/* Ooops... */
 	return;
     }
-    SignalHandlers[sig].fired = 1;
+    rp_l2tp_signal_event_record(&SignalHandlers[sig].fired);
     if (!PipeFull) {
 	write(Pipe[1], &sig, 1);
 	PipeFull = 1;
