@@ -1,3 +1,11 @@
+## 2026-12-09 — Correct DNS Forwarder checker snapshot assertion
+
+- Exact-head DNS Forwarder workflow #48237593677 failed at its first Python source-contract assertion, before any host test was run. The checker encoded a backslash before the literal shell `$`, so it expected a character absent from the production script; this was a checker-only mistake, not a product-source failure.
+- Corrected the assertion to compare the literal shell assignment without the spurious backslash. The lifecycle regression and remaining workflow steps are being rerun on the new commit.
+- Parent main: 159fa26e32f3cccbfe489585fa98d16c0e7e2e63.
+
+---
+
 ## 2026-12-09 — Revalidate DNS Forwarder pidof snapshot after full inventory
 
 - The initial `pidof` identities were merged into the published snapshot before the independent procfs and shared comm inventories finished. If a candidate exited or was recycled during those scans, the final comm inventory could correctly report ABSENT while the stale non-empty snapshot still made `dns_forwarder_process_state()` return RUNNING. An idempotent start could therefore report success while the daemon was absent.

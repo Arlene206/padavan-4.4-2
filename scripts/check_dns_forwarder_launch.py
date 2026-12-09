@@ -203,7 +203,7 @@ assert "untrusted executable" in lifecycle_test
 process_state_body = function_body(launcher_script, "dns_forwarder_process_state()")
 assert "dns_forwarder_scan_executable_pids" in process_state_body
 assert "dns_forwarder_scan_token" in process_state_body
-assert "dns_forwarder_candidate_snapshot=\$dns_forwarder_snapshot" in process_state_body
+assert "dns_forwarder_candidate_snapshot=$dns_forwarder_snapshot" in process_state_body
 assert process_state_body.index("pl_process_state dns-forwarder") < process_state_body.index("dns_forwarder_candidate_snapshot")
 assert "dns_forwarder_read_identity" in process_state_body
 assert "dns_forwarder_candidate_pid" in process_state_body
