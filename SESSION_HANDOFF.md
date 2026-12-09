@@ -3,7 +3,7 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for bridge teardown ownership fix: `112c85f11f910e63f7f15ec19098dfcc5843ecd5`.
+- Parent main for bridge workflow indentation correction: `4882d1ec0abbf91ff372c6243dfbc6e9e1d7028d`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - Complete-tree atomic commits; main updates are non-forced with exact expected parent SHA.
 - No local MIPS cross-toolchain or physical-router L4 validation available.
@@ -13,14 +13,14 @@
 - PID-file authority recheck after process identity validation: source SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`; host tests/checker on `b26a486edbfdb71a3a46de62e247147a5c96e080`, run `48330255651`: PASS (146/146); exact XY-C1 run `48328579276` Build/TRX/artifact PASS, artifact `16298421687`.
 - ZeroTier full-scan PID-generation revalidation: production SHA `54095fe4da2577dc0dc669e01bb4a9b81ee696ae`, XY run `48212107540` Build/TRX/artifact PASS; host test correction `971f1bb29299cb84ac5cc177a0846ed5e6a4f3a1`, run `48212427927` PASS.
 - DHCP route cleanup rollback/source contract on `62486fde03942735c74de6389b8cab9758690973`, WAN route run `48322856210`: PASS.
-- Current slice: `br_del_all_ifs()` distinguishes a successful detach by this invocation from idempotent "already absent" reconciliation. The latter must not authorize lowering or deleting an interface that may have been moved to another bridge. Exact-SHA host regression pending.
+- Bridge teardown ownership fix: `br_del_all_ifs()` now records only ports actually detached by this invocation; idempotent absent-membership reconciliation cannot authorize down/VLAN removal. Commit `3da13bab7df0377aa5bc71a59d548577024d42f8` workflow `48334069716` failed before job creation due malformed YAML indentation; this follow-up repairs the workflow, and exact-SHA C/source-contract results are still pending.
 
 ### Validation boundary
-- Host sanitizer regressions and XY-C1 L3 are verified for the source slices above.
+- Host sanitizer regressions and XY-C1 L3 are verified for the completed source slices above.
 - Physical-router runtime (L4) is NOT VERIFIED.
 
 ### First task for the next session
-1. Check the exact-SHA bridge cleanup hotplug workflow, including sanitizer regression and source-order contract.
+1. Check the corrected exact-SHA bridge cleanup hotplug workflow; verify C regression and source-order contract pass.
 2. Continue with a separate evidence-backed networking/service defect after bridge cleanup ownership is green.
 3. Keep the handoff current at the next exact-SHA validation checkpoint.
 

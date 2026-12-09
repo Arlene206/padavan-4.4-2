@@ -1,3 +1,12 @@
+## 2026-12-09 — Repair bridge cleanup workflow indentation
+
+- The first exact-SHA run for bridge ownership commit `3da13bab7df0377aa5bc71a59d548577024d42f8`, run `48334069716`, failed before creating a job because the inserted Python source-contract assertions were not indented inside the YAML block scalar.
+- Corrected the workflow indentation and simplified its assertions: the successful-detach ownership gate must appear before the EINVAL membership reconciliation, and the detached list must have exactly one assignment.
+- The implementation and C policy test were not executed by the malformed workflow attempt; the corrected exact-SHA workflow is required before claiming PASS.
+- Parent main: `4882d1ec0abbf91ff372c6243dfbc6e9e1d7028d`.
+
+---
+
 ## 2026-12-09 — Initialize IPTV fallback status for fail-safe flow analysis
 
 - The XY-C1 build of source SHA `123d8021fd0e7016cd6e15abb6f1bf90733899db` emitted `-Wmaybe-uninitialized` for `fallback_wan_status` in `restart_iptv_locked()`. The value was assigned and read under matching `!is_ap_mode` guards, so the warning was a conservative control-flow diagnostic; initialize it to zero explicitly to make the safe default unambiguous and avoid leaving a genuine future read-before-write hidden in build noise.

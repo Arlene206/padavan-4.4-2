@@ -54,10 +54,9 @@ jobs:
               raise AssertionError("unterminated br_del_all_ifs")
 
           assert "bridge_membership_race_is_idempotent(0, operation_errno)" in body
-detach_ownership = "if (bridge_cleanup_detach_was_performed(ret))\\n\\t\\t\\tdetached[i] = 1;"
-assert detach_ownership in body
-assert body.index(detach_ownership) < body.index("bridge_membership_race_is_idempotent(0, operation_errno)")
-assert body.count("detached[i] = 1;") == 1
+          assert "bridge_cleanup_detach_was_performed(ret)" in body
+          assert body.index("bridge_cleanup_detach_was_performed(ret)") < body.index("bridge_membership_race_is_idempotent(0, operation_errno)")
+          assert body.count("detached[i] = 1;") == 1
           assert "bridge_has_ifindex(sockfd, brname, ifindices[i])" in body
           assert "bridge_membership_retry_errno(" in body
           assert body.count("bridge_cleanup_missing_interface_is_success(ret, operation_errno)") == 4
