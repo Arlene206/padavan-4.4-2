@@ -25,6 +25,17 @@ test_trim_delimited_text_with_leading_and_trailing_space(void)
 }
 
 static void
+test_nonzero_field_offset_after_delimiter(void)
+{
+	char line[] = "lease: \t  description  \r\n";
+	char *field = miniupnpd_trim_delimited_text(
+		line, sizeof(line), 6U);
+
+	assert(field == line + 10);
+	assert(strcmp(field, "description") == 0);
+}
+
+static void
 test_empty_field_at_last_buffer_byte_never_reads_past_end(void)
 {
 	char line[4] = { 'a', 'b', 'c', '\0' };
@@ -158,6 +169,7 @@ main(void)
 {
 	test_safe_ctype_for_network_and_file_bytes();
 	test_trim_delimited_text_with_leading_and_trailing_space();
+	test_nonzero_field_offset_after_delimiter();
 	test_empty_field_at_last_buffer_byte_never_reads_past_end();
 	test_whitespace_only_and_high_bit_fields();
 	test_missing_terminator_and_invalid_offsets_are_rejected();

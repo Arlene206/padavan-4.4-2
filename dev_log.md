@@ -1,3 +1,10 @@
+## 2026-12-09 — Exercise lease text trimming from a real nonzero field offset
+
+- Extended the bounded-text regression with a delimiter-prefixed lease record, ensuring the helper trims only the description slice and returns the exact in-buffer field pointer. The existing last-byte, whitespace-only, high-bit and missing-terminator cases remain.
+- Parent main: `cc04be37d8d1960eef68dee4d88e5a5164183637`. Exact-SHA regression rerun pending.
+
+---
+
 ## 2026-12-09 — Refresh lease replay source contracts for bounded reader
 
 - Exact-SHA runs for the first byte-reader integration exposed two stale static contracts, not C regressions: the text policy checker still required the superseded `fgets()` lookahead helper, and the atomic lease replay checker still searched for the old `while(fgets(...))` loop.
