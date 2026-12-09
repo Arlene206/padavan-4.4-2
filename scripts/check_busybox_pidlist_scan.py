@@ -532,8 +532,10 @@ require(pgrep_loop < pgrep_scan_snapshot < pgrep_preflight < pgrep_guard < pgrep
         "if (identity_error && errno != 0)" in pgrep[pgrep_guard:pgrep_cleanup] and
         "if (scan_error == 0)" in pgrep[pgrep_guard:pgrep_cleanup] and
         "errno != 0 && !(OPT_FIRST && matched_pid != 0)" not in
-        pgrep[pgrep_guard:pgrep_cleanup],
-        "pgrep/pkill must preserve procps_scan errno before rechecks and block signals on incomplete inventories except intentional -o early stop")
+        pgrep[pgrep_guard:pgrep_cleanup] and
+        "return pkill ? pgrep_pid_signal_exit_status((unsigned int)signaled_count) : matched_pid == 0;" in pgrep and
+        pgrep.count("if (act(") == 4 and pgrep.count("signaled_count++;") == 4,
+        "pgrep/pkill must preserve scan errors and report success only when pkill signals at least one process")
 require("test_scan_error_signal_gate" in PGREP_POLICY_TEST and
         "pgrep_pid_scan_error_blocks_signal(EIO, 1, 1) == 0" in PGREP_POLICY_TEST and
         "pgrep_pid_scan_error_blocks_signal(EIO, 0, 1) == 1" in PGREP_POLICY_TEST,
@@ -637,6 +639,18 @@ for token in ("test_stat_identity_parser", "test_candidate_result",
     require(token in PGREP_POLICY_TEST,
             f"pkill current-command regression must retain {token}")
 
+pgrep_act = body(PGREP, "static int act(unsigned pid, char *cmd, int signo)")
+require("int kill_status = kill(pid, signo);" in pgrep_act and
+        "pgrep_pid_signal_result(kill_status, kill_error)" in pgrep_act,
+        "pkill must report whether kill(2) actually delivered the requested signal")
+require("pgrep_pid_signal_exit_status" in PGREP_POLICY and
+        "successful_signals != 0U ? 0 : 1" in PGREP_POLICY,
+        "pkill must fail when matching PIDs could not be signalled")
+for token in ("pgrep_pid_signal_result(-1, EPERM) == 0",
+              "pgrep_pid_signal_result(0, EPERM) == 1",
+              "pgrep_pid_signal_exit_status(0U) == 1",
+              "pgrep_pid_signal_exit_status(1U) == 0"):
+    require(token in PGREP_POLICY_TEST, f"pkill signal-result regression must retain {token}")
 pgrep_main = body(PGREP, "int pgrep_main(")
 pgrep_scan = pgrep_main.index("while ((proc = procps_scan(")
 pgrep_last_strdup = pgrep_main.index("char *saved_cmd = strdup(cmd);", pgrep_scan)

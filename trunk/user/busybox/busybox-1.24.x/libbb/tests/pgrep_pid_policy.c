@@ -162,12 +162,29 @@ static void test_scan_error_signal_gate(void)
 	assert(pgrep_pid_scan_error_blocks_signal(EIO, 1, 1) == 0);
 }
 
+static void test_kill_result_controls_pkills_exit_status(void)
+{
+	assert(pgrep_pid_signal_result(0, EPERM) == 1);
+	assert(errno == 0);
+	assert(pgrep_pid_signal_result(-1, EPERM) == 0);
+	assert(errno == EPERM);
+	assert(pgrep_pid_signal_result(-1, 0) == 0);
+	assert(errno == EIO);
+	assert(pgrep_pid_signal_result(1, 0) == -1);
+	assert(errno == EINVAL);
+
+	assert(pgrep_pid_signal_exit_status(0U) == 1);
+	assert(pgrep_pid_signal_exit_status(1U) == 0);
+	assert(pgrep_pid_signal_exit_status(2U) == 0);
+}
+
 int main(void)
 {
 	test_bounded_procfs_record_read();
 	test_scan_error_signal_gate();
 	test_stat_identity_parser();
 	test_candidate_result();
-	puts("BusyBox pkill current-command and PID-generation policy regression: PASS");
+	test_kill_result_controls_pkills_exit_status();
+	puts("BusyBox pkill current-command, PID-generation and signal-result policy regression: PASS");
 	return 0;
 }

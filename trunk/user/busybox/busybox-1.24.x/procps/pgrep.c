@@ -264,15 +264,20 @@ static int pgrep_candidate_matches_current(pid_t pid,
 					  identity_matches, filters_match, error);
 }
 
-static void act(unsigned pid, char *cmd, int signo)
+static int act(unsigned pid, char *cmd, int signo)
 {
 	if (pgrep) {
 		if (option_mask32 & (1 << OPTBIT_L)) /* OPT_LIST */
 			printf("%u %s\n", pid, cmd);
 		else
 			printf("%u\n", pid);
-	} else
-		kill(pid, signo);
+		return 0;
+	} else {
+		int kill_status = kill(pid, signo);
+		int kill_error = kill_status == 0 ? 0 : errno;
+
+		return pgrep_pid_signal_result(kill_status, kill_error);
+	}
 }
 
 int pgrep_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
@@ -283,6 +288,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	unsigned opt;
 	int scan_mask;
 	int matched_pid;
+	int signaled_count;
 	int scan_error;
 	int allocation_error;
 	int pending_count;
@@ -346,6 +352,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 		xregcomp(&re_buffer, argv[0], OPT_ANCHOR ? REG_EXTENDED : (REG_EXTENDED|REG_NOSUB));
 
 	matched_pid = 0;
+	signaled_count = 0;
 	pending_count = 0;
 	pending_pids = NULL;
 	identity_error = 0;
@@ -434,7 +441,8 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 				pending_pids[pending_count].start_time = proc->start_time;
 				pending_count++;
 			} else {
-				act(proc->pid, cmd, signo);
+				if (act(proc->pid, cmd, signo) > 0)
+					signaled_count++;
 				if (OPT_FIRST) {
 					free_procps_scan(proc);
 					proc = NULL;
@@ -500,13 +508,15 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 
 	if (cmd_last) {
 		if (!pkill) {
-			act(matched_pid, cmd_last, signo);
+			if (act(matched_pid, cmd_last, signo) > 0)
+				signaled_count++;
 		} else if (last_generation_valid) {
 			int status = pgrep_candidate_matches_current(
 				(pid_t)last_pid, last_start_time, argv[0], &re_buffer,
 				ppid2match, sid2match, OPT_INVERT, OPT_ANCHOR, OPT_FULL);
 			if (status > 0) {
-				act(matched_pid, cmd_last, signo);
+				if (act(matched_pid, cmd_last, signo) > 0)
+					signaled_count++;
 			} else if (status < 0) {
 				scan_error = errno ? errno : EIO;
 				bb_perror_msg("cannot validate newest PID before signal");
@@ -538,9 +548,10 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 			errno = scan_error;
 			return EXIT_FAILURE;
 		}
-		act(pending_pids[i].pid, NULL, signo);
+		if (act(pending_pids[i].pid, NULL, signo) > 0)
+			signaled_count++;
 	}
 	if (ENABLE_FEATURE_CLEAN_UP)
 		free(pending_pids);
-	return matched_pid == 0; /* return 1 if no processes listed/signaled */
+	return pkill ? pgrep_pid_signal_exit_status((unsigned int)signaled_count) : matched_pid == 0;
 }

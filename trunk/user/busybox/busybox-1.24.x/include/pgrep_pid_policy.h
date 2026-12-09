@@ -195,4 +195,25 @@ pgrep_pid_scan_error_blocks_signal(int scan_error, int oldest_early_stop,
 	return 1;
 }
 
+/* A match is not a successful pkill unless kill(2) actually delivered it. */
+static inline int
+pgrep_pid_signal_result(int kill_status, int error)
+{
+	if (kill_status == 0) {
+		errno = 0;
+		return 1;
+	}
+	if (kill_status == -1) {
+		errno = error ? error : EIO;
+		return 0;
+	}
+	errno = EINVAL;
+	return -1;
+}
+
+static inline int
+pgrep_pid_signal_exit_status(unsigned int successful_signals)
+{
+	return successful_signals != 0U ? 0 : 1;
+}
 #endif /* BB_PGREP_PID_POLICY_H */
