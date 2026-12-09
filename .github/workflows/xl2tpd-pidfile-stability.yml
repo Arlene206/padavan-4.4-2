@@ -98,6 +98,8 @@ jobs:
           assert "xl2tpd_waitpid_with_retry(-1, &status, WNOHANG, waitpid)" in child_handler
           assert "if (pid == 0)" in child_handler
           assert "errno != ECHILD" in child_handler
+          assert r'waitpid(-1) failed: %s\n' in child_handler
+          assert r'waitpid(-1) failed: %s\\n' not in child_handler
           assert "while (result < 0 && errno == EINTR)" in wait_policy
           for marker in (
               "test_retries_eintr_until_child_is_reaped",

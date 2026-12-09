@@ -224,7 +224,7 @@ void child_handler (int signal)
         if (pid < 0)
         {
             if (errno != ECHILD)
-                l2tp_log(LOG_WARNING, "%s: waitpid(-1) failed: %s\\n",
+                l2tp_log(LOG_WARNING, "%s: waitpid(-1) failed: %s\n",
                          __FUNCTION__, strerror(errno));
             return;
         }
