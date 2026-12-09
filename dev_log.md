@@ -1,3 +1,11 @@
+## 2026-12-09 — Include 802.1x daemon sources in XY-C1 firmware validation triggers
+
+- The XY-C1 firmware workflow watches numerous userland packages but omitted the complete `trunk/user/802.1x/` directory. Changes to the Ralink 802.1X daemon—including the event-loop and RADIUS receive fixes—could therefore merge without scheduling a firmware cross-build.
+- Added the directory to the workflow's `push` path filters. The workflow file itself is also watched, so this commit schedules a current-main build and TRX verification.
+- Parent main: `46b73a15937b80e0900a30694161c67ccc797b4f`. Exact-SHA firmware build, TRX validation and artifact upload are pending; this is CI trigger coverage, not a build result.
+
+---
+
 ## 2026-12-09 — Bound 802.1x RADIUS packet debug dumps to received data
 
 - `Radius_client_receive()` unconditionally inspected `buf[0]` even for an empty UDP datagram and printed a fixed 24-byte prefix for shorter datagrams. The bytes beyond `recv()`'s returned length were uninitialized stack contents and could be exposed in debug logs.

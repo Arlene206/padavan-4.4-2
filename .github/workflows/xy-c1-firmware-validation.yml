@@ -19,6 +19,7 @@ on:
       - "trunk/configs/templates/*.config"
       - "trunk/user/miniupnpd/**"
       - "trunk/user/usb-modeswitch/**"
+      - "trunk/user/802.1x/**"
       - "trunk/user/vsftpd/src/**"
       - "trunk/user/LPRng/**"
       - "trunk/user/xl2tpd/**"
