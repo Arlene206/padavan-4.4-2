@@ -200,6 +200,15 @@ if "while (token != NULL && numLines < MAXLINES)" in reader:
     fail("ReadParseParam must not silently stop reading when ConfigBuffer is full")
 
 
+check_success_signature = (
+    "int checkSuccess()" + chr(10) + "{" + chr(10) +
+    chr(9) + "int ret, i = 0;"
+)
+if check_success_signature not in source:
+    fail("checkSuccess() must initialize its target-search counter when no original-device loop runs")
+if "for (i=i; i < CheckSuccess; i++)" not in source:
+    fail("checkSuccess() target search must retain the prior original-device poll count")
+
 read_arguments_start = source.index("int readArguments(int argc, char **argv)")
 read_arguments_end = source.index("int main(", read_arguments_start)
 read_arguments = source[read_arguments_start:read_arguments_end]
