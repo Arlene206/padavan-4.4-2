@@ -1045,10 +1045,11 @@ assert 'operation_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");
 assert 'int clear_if_neigh6(char *ifname);' in HEADER
 native_delete = body(NET_WAN6_SOURCE, "wan6_native_route_delete(")
 native_delete_compact = "".join(native_delete.split())
+assert "(char *)context->" not in native_delete
 for marker in (
-    'eval("ip","-6","route","del",context->gateway,"dev",(char*)context->ifname)',
-    'eval("ip","-6","route","del","default","via",(char*)context->gateway,"dev",(char*)context->ifname,"metric","1")',
-    'eval("ip","-6","route","del","default","dev",(char*)context->ifname,"metric","2048")',
+    'eval("ip","-6","route","del",context->gateway,"dev",context->ifname)',
+    'eval("ip","-6","route","del","default","via",context->gateway,"dev",context->ifname,"metric","1")',
+    'eval("ip","-6","route","del","default","dev",context->ifname,"metric","2048")',
 ):
     assert marker in native_delete_compact
 for marker in (

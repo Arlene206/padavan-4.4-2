@@ -1,3 +1,10 @@
+## 2026-12-09 — Keep WAN6 route argv integration assertions const-correct
+
+- The exact WAN-route Actions run `48337916670` on `2151c2de0101d67f2419e1cbf8b678ea852ea428` reached the source checker but failed because `scripts/check_modem_wan_start_status.py` still expected casts from the native route delete context's old `const char *` fields. Commit `2151c2de0101d67f2419e1cbf8b678ea852ea428` made the fields `char *` to match eval's mutable argv ABI; the casts were correctly removed.
+- Updated the cross-WAN integration checker to assert the cast-free argv expressions and reject reintroduction of cast-away-const. The dedicated `wan6-native-route-rollback` run `48337916873` already passed on that source SHA; WAN-route workflow rerun pending.
+
+---
+
 ## 2026-12-09 — Align process-lifecycle integration with IPTV marker helper
 
 - Exact-head process-lifecycle run `48336881752` on `32f1181ce56f32da514ff726bc84c6abdda6848c` failed only in the shared source checker: it still expected the old inline `nvram_set(..., "1")` after the checked marker publication had been factored into `iptv_proxy_msd_lite_marker_publish()`. All preceding test steps passed; this was stale test wiring, not a firmware/runtime failure.
