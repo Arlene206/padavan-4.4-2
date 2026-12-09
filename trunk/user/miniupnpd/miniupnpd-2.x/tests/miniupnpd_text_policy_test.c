@@ -312,6 +312,14 @@ test_tomato_lease_record_parser_rejects_malformed_fields(void)
 	assert(strcmp(description, "router") == 0);
 	assert(timestamp == 90000U);
 
+	strcpy(line, "tcp 1234 192.168.1.4 5678 [] 90000");
+	result = miniupnpd_tomato_lease_record_parse(
+		line, strlen(line), protocol, sizeof(protocol), &external_port,
+		address, sizeof(address), &internal_port, &description, &timestamp);
+	assert(result == 0);
+	assert(description != NULL && description[0] == '\\0');
+	assert(timestamp == 90000U);
+
 	strcpy(line, "tcp 65536 192.168.1.4 5678 [router] 90000");
 	assert(miniupnpd_tomato_lease_record_parse(
 		line, strlen(line), protocol, sizeof(protocol), &external_port,
@@ -374,6 +382,32 @@ test_redirect_protocol_name_copy_is_bounded(void)
 	assert(errno == EINVAL);
 }
 
+
+static void
+test_tomato_lease_description_serialization(void)
+{
+	char description[16];
+
+	strcpy(description, "valid text");
+	assert(miniupnpd_tomato_lease_description_is_serializable(
+		description, sizeof(description)));
+	description[0] = '\\0';
+	assert(miniupnpd_tomato_lease_description_is_serializable(
+		description, sizeof(description)));
+	strcpy(description, "bad]field");
+	assert(!miniupnpd_tomato_lease_description_is_serializable(
+		description, sizeof(description)));
+	strcpy(description, "line\\nbreak");
+	assert(!miniupnpd_tomato_lease_description_is_serializable(
+		description, sizeof(description)));
+	strcpy(description, "line\\rbreak");
+	assert(!miniupnpd_tomato_lease_description_is_serializable(
+		description, sizeof(description)));
+	memset(description, 'x', sizeof(description));
+	assert(!miniupnpd_tomato_lease_description_is_serializable(
+		description, sizeof(description)));
+}
+
 int
 main(void)
 {
@@ -388,6 +422,7 @@ main(void)
 	test_lease_numeric_fields_are_strict_and_bounded();
 	test_lease_time_to_uint_policy();
 	test_tomato_lease_record_parser_rejects_malformed_fields();
+	test_tomato_lease_description_serialization();
 	test_lease_expiry_now_permanent_and_invalid_output();
 	test_lease_remaining_now_permanent_and_invalid_output();
 	test_lease_expiry_time_policy();

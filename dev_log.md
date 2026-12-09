@@ -1,3 +1,11 @@
+## 2026-12-09 — Prevent Tomato lease-file description injection and preserve empty descriptions
+
+- The legacy Tomato snapshot format wraps descriptions in `[...]` and has no escaping. A remotely supplied mapping description containing `]` could terminate the field early; embedded CR/LF could inject additional physical lease records that `tomato_load()` later replays. Tomato save now refuses to publish a snapshot when a bounded description buffer is unterminated or contains `]`, CR or LF. The previous snapshot remains intact because the writer already uses a temporary file and publish-on-complete semantics.
+- The strict parser now accepts an empty description (`[]`), preserving valid optional-description mappings. Added tests for empty/ordinary descriptions, bracket and line-terminator rejection, and an unterminated fixed-size buffer.
+- Parent main: `87e1a7e0dec215e54a5ea2838f6015bd5d6acf50`. Exact-SHA GNU89 ASan/UBSan and source-contract validation pending.
+
+---
+
 ## 2026-12-09 — Include string declarations in Tomato parser host tests
 
 - Added the standard string header explicitly to the standalone lease-policy test because the Tomato record regression uses `strcpy`, `strlen`, and `strcmp`. This keeps the GNU89 test independent of incidental transitive includes from policy headers.

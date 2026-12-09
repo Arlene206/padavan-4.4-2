@@ -231,8 +231,6 @@ miniupnpd_tomato_lease_record_parse(char *line, size_t line_length,
 	if (offset >= line_length)
 		return -1;
 	description_length = offset - (size_t)(description_field - line);
-	if (description_length == 0)
-		return -1;
 	line[offset] = '\0';
 	offset++;
 
@@ -264,6 +262,30 @@ miniupnpd_tomato_lease_record_parse(char *line, size_t line_length,
 	*internal_port = (unsigned short)internal_value;
 	*description = description_field;
 	*timestamp = timestamp_value;
+	return 0;
+}
+
+/*
+ * Tomato's legacy lease file has no escaping for the closing bracket or line
+ * terminators inside a description. Require a terminated bounded field and
+ * reject those bytes before publishing a snapshot; empty descriptions are OK.
+ */
+static inline int
+miniupnpd_tomato_lease_description_is_serializable(const char *description,
+                                                    size_t capacity)
+{
+	size_t i;
+
+	if (description == NULL || capacity == 0)
+		return 0;
+	for (i = 0; i < capacity; i++) {
+		unsigned char c = (unsigned char)description[i];
+
+		if (c == '\0')
+			return 1;
+		if (c == ']' || c == '\r' || c == '\n')
+			return 0;
+	}
 	return 0;
 }
 

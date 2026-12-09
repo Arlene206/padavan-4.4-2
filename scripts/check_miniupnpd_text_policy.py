@@ -39,6 +39,13 @@ assert "unsigned int numeric_value;" in lease_loader
 assert "int line_status;" in lease_loader
 assert "miniupnpd_lease_time_policy.h" in DAEMON
 tomato_save = function_body(DAEMON, "tomato_save(const char *fname)")
+assert "miniupnpd_tomato_lease_description_is_serializable" in POLICY
+tomato_description_guard = "miniupnpd_tomato_lease_description_is_serializable(desc, sizeof(desc))"
+assert tomato_description_guard in tomato_save
+assert tomato_save.index(tomato_description_guard) < tomato_save.index("fprintf(f,")
+assert "test_tomato_lease_description_serialization" in TEST
+assert "description[0] = \"\\0\";" in TEST
+
 assert "UPNP_REDIRECTION_INFO_CLOCK_ERROR" in (BASE / "upnpredirect.h").read_text()
 assert "return UPNP_REDIRECTION_INFO_CLOCK_ERROR;" in function_body(REDIRECT, "upnp_get_redirection_infos(unsigned short eport")
 assert "return UPNP_REDIRECTION_INFO_CLOCK_ERROR;" in function_body(REDIRECT, "upnp_get_redirection_infos_by_index(int index")

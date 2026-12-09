@@ -162,6 +162,12 @@ tomato_save(const char *fname)
 					save_ok = 0;
 					break;
 				}
+				if (!miniupnpd_tomato_lease_description_is_serializable(
+				        desc, sizeof(desc))) {
+					syslog(LOG_ERR, "Tomato: mapping description cannot be represented in saved lease format");
+					save_ok = 0;
+					break;
+				}
 				if (fprintf(f, "%s %u %s %u [%s] %u\n",
 				            proto, eport, iaddr, iport, desc, timestamp) < 0) {
 					syslog(LOG_ERR, "Tomato: could not write saved UPnP mapping: %m");
