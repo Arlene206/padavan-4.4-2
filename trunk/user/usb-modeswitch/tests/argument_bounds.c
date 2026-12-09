@@ -222,7 +222,9 @@ test_first_interface_altsetting_validation(void)
         usb_modeswitch_interface_array_is_valid(0, 0, NULL))
         return fail("MBIM interface-array status or bounds validation failed");
     if (!usb_modeswitch_altsetting_array_is_valid(1, altsettings) ||
-        usb_modeswitch_altsetting_array_is_valid(0, NULL))
+        usb_modeswitch_altsetting_array_is_valid(0, altsettings) ||
+        usb_modeswitch_altsetting_array_is_valid(-1, altsettings) ||
+        usb_modeswitch_altsetting_array_is_valid(1, NULL))
         return fail("MBIM alternate-setting bounds validation failed");
 
     return 0;

@@ -182,6 +182,9 @@ if "goto NextToken;" not in source[class_guard:class_access]:
 if "usb_modeswitch_interface_array_is_valid" not in policy or \
    "usb_modeswitch_altsetting_array_is_valid" not in policy:
     fail("MBIM interface and alternate-setting structural checks are missing")
+if "usb_modeswitch_altsetting_array_is_valid(int altsetting_count," not in policy or \
+   "return altsetting_count > 0 && altsettings != NULL;" not in policy:
+    fail("MBIM alternate-setting counts must remain signed and strictly positive")
 mbim_start = source.index("int findMBIMConfig(int vendor, int product, int mode)")
 mbim_end = source.index("void resetUSB", mbim_start)
 mbim = source[mbim_start:mbim_end]

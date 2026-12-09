@@ -183,10 +183,14 @@ usb_modeswitch_interface_array_is_valid(int descriptor_status,
 }
 
 static int
-usb_modeswitch_altsetting_array_is_valid(size_t altsetting_count,
+usb_modeswitch_altsetting_array_is_valid(int altsetting_count,
                                          const void *altsettings)
 {
-    return altsetting_count != 0 && altsettings != NULL;
+    /*
+     * libusb reports num_altsetting as a signed int. Do not convert a
+     * negative/corrupt count to size_t before validating it.
+     */
+    return altsetting_count > 0 && altsettings != NULL;
 }
 
 static int

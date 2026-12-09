@@ -1,3 +1,10 @@
+## 2026-12-09 — Reject negative MBIM alternate-setting counts
+
+- Review found `libusb_interface.num_altsetting` is a signed `int`, but the structural guard accepted `size_t`. A corrupt negative count would be converted to a large unsigned value and incorrectly pass the nonzero check when the pointer was non-NULL.
+- Kept the validation parameter signed and require `num_altsetting > 0`; expanded the policy regression to reject negative and zero counts independently from NULL pointers, and pinned the signed-count contract in the source checker. Exact-head GNU89/ASan/UBSan and XY-C1 checks are pending.
+
+---
+
 ## 2026-12-09 — Prevent Tcl command injection through USB modeswitch dispatcher arguments
 - Follow-up source review corrected the C escape spelling in the generated Tcl wrapper and diagnostics: source strings now contain single `\\n` escapes, which produce actual newline bytes at runtime. The source checker pins this contract to prevent a literal backslash-n from reaching `Jim_Eval`.
 
