@@ -1587,7 +1587,7 @@ int switchSonyMode ()
 
 	if (ret < 0) {
 		fprintf(stderr, "Error: Sony control message failed (error %d). Abort\n\n", ret);
-		exit(0);
+		abortExit();
 	} else
 		SHOW_PROGRESS(output," OK, control message sent, wait for device to return ...\n");
 

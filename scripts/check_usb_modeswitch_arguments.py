@@ -273,6 +273,19 @@ if not reset_call < reset_terminal < reset_break < reset_retry_limit < reset_clo
 if "resetUSB();\n\t\tdevh = NULL;" in source:
     fail("main must not discard the reset handle before resetUSB closes it")
 
+sony_start = source.index("int switchSonyMode ()")
+sony_end = source.index("\\n\\n/* Get descriptor strings", sony_start)
+sony = source[sony_start:sony_end]
+sony_initial_failure = sony.index(
+    'fprintf(stderr, "Error: Sony control message failed (error %d). Abort'
+)
+sony_initial_abort = sony.index("abortExit();", sony_initial_failure)
+sony_initial_else = sony.index("} else", sony_initial_failure)
+if not sony_initial_failure < sony_initial_abort < sony_initial_else:
+    fail("Sony first control-transfer failure must run shared cleanup and report failure")
+if "exit(0);" in sony:
+    fail("Sony control-transfer failure must not exit with success before cleanup")
+
 if "config->interface[i].altsetting[0].bInterfaceNumber" not in detach or \
    "libusb_kernel_driver_active(devh, interface_number)" not in detach or \
    "libusb_detach_kernel_driver(devh, interface_number)" not in detach:
