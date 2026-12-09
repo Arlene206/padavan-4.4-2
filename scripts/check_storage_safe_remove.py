@@ -1600,7 +1600,7 @@ for daemon in ("p910nd", "lpd", "u2ec", "IPTV proxies",
                "AdGuardHome", "Shadowsocks", "Shadowsocks tunnel",
                "Adbyby", "DDNSTO", "SQM", "AliyunDrive WebDAV",
                "WireGuard", "SmartDNS", "ZeroTier", "AliDDNS", "ttyd", "FRP"):
-    require('record_service_stop_status(&stop_status, &stop_errno, "' + daemon + '"' in stop_all,
+    require('RECORD_SERVICE_STOP(&stop_status, &stop_errno, "' + daemon + '"' in stop_all,
             "stop_services must aggregate stop status: " + daemon)
 
 optional_identity_processes = {
