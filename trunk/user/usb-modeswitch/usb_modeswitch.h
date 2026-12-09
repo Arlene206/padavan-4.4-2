@@ -91,8 +91,19 @@ extern char* ReadParseParam(const char* FileName, char *VariableName);
 extern char *TempPP;
 
 #define ParseParamString(ParamFileName, Str) \
-	if ((TempPP=ReadParseParam((ParamFileName), #Str))!=NULL) \
-		strcpy(Str, TempPP); else Str[0]='\0'
+	do { \
+		char *usb_modeswitch_param_value = \
+			ReadParseParam((ParamFileName), #Str); \
+		if (usb_modeswitch_param_value != NULL) { \
+			if (usb_modeswitch_copy_config_string( \
+					(Str), sizeof(Str), usb_modeswitch_param_value) != 0) { \
+				fprintf(stderr, "Error: configuration string %s exceeds destination capacity. Abort\\n", #Str); \
+				abortExit(); \
+			} \
+		} else { \
+			(Str)[0] = '\0'; \
+		} \
+	} while (0)
 		
 #define ParseParamInt(ParamFileName, Int) \
 	if ((TempPP=ReadParseParam((ParamFileName), #Int))!=NULL) \

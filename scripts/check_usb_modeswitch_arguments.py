@@ -214,6 +214,13 @@ if "usb_modeswitch_config_source_is_allowed" not in policy or \
    "test_config_source_uniqueness_policy" not in test:
     fail("configuration source uniqueness must have a shared regression-tested policy")
 
+if "usb_modeswitch_copy_config_string" not in policy or \
+   "test_config_string_copy_policy" not in test:
+    fail("bounded configuration string copy helper must have regression coverage")
+if "usb_modeswitch_copy_config_string(" not in header or \
+   "sizeof(Str)" not in header or "strcpy(Str, TempPP)" in header:
+    fail("ParseParamString must use a destination-capacity-aware copy")
+
 allocation_call = source.index("ConfigBuffer[numLines] = usb_modeswitch_duplicate_string(Str, malloc);")
 allocation_null = source.index("if (ConfigBuffer[numLines] == NULL)", allocation_call)
 allocation_abort = source.index("abortExit();", allocation_null)
@@ -691,6 +698,7 @@ for marker in (
     "USB modeswitch strict numeric option and delay policy: PASS",
     "USB modeswitch config parameter capacity policy: PASS",
     "USB modeswitch config source uniqueness policy: PASS",
+    "USB modeswitch bounded config string copy policy: PASS",
     "USB modeswitch libusb device-list result policy: PASS",
     "USB modeswitch device descriptor scan failure policy: PASS",
     "USB modeswitch configuration descriptor scan failure policy: PASS",

@@ -448,6 +448,33 @@ test_config_source_uniqueness_policy(void)
 
 
 static int
+test_config_string_copy_policy(void)
+{
+    char destination[8] = "KEEP";
+    char seven_bytes[] = "1234567";
+
+    if (usb_modeswitch_copy_config_string(
+            destination, sizeof(destination), "1234567") != 0 ||
+        strcmp(destination, seven_bytes) != 0)
+        return fail("maximum fitting config string was not copied");
+
+    strcpy(destination, "KEEP");
+    if (usb_modeswitch_copy_config_string(
+            destination, sizeof(destination), "12345678") == 0 ||
+        strcmp(destination, "KEEP") != 0)
+        return fail("oversized config string was accepted or changed destination");
+
+    if (usb_modeswitch_copy_config_string(destination, sizeof(destination),
+                                           NULL) == 0 ||
+        usb_modeswitch_copy_config_string(destination, 0U, "x") == 0 ||
+        usb_modeswitch_copy_config_string(NULL, sizeof(destination), "x") == 0)
+        return fail("invalid config string copy arguments were accepted");
+
+    return 0;
+}
+
+
+static int
 test_device_descriptor_scan_failure_policy(void)
 {
     if (!usb_modeswitch_device_scan_result_is_error(
@@ -887,6 +914,9 @@ main(void)
     if (test_config_source_uniqueness_policy() != 0)
         return 1;
     puts("USB modeswitch config source uniqueness policy: PASS");
+    if (test_config_string_copy_policy() != 0)
+        return 1;
+    puts("USB modeswitch bounded config string copy policy: PASS");
     if (test_device_descriptor_scan_failure_policy() != 0)
         return 1;
     puts("USB modeswitch device descriptor scan failure policy: PASS");

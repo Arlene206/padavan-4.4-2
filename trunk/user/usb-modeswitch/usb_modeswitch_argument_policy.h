@@ -26,6 +26,24 @@ usb_modeswitch_config_source_is_allowed(int sources_seen)
     return sources_seen == 0;
 }
 
+/* Copy a config string only when its complete value fits the destination. */
+static int
+usb_modeswitch_copy_config_string(char *destination, size_t destination_size,
+                                  const char *source)
+{
+    size_t length;
+
+    if (destination == NULL || destination_size == 0 || source == NULL)
+        return -1;
+
+    length = strlen(source);
+    if (length >= destination_size)
+        return -1;
+
+    memcpy(destination, source, length + 1U);
+    return 0;
+}
+
 /* Parse a complete integer token and leave *value unchanged on failure. */
 static int
 usb_modeswitch_parse_integer(const char *text, int base,
