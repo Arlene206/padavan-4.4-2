@@ -1,3 +1,14 @@
+## 2026-12-10 — Preserve runsvdir service-child exits during signal-script waits
+
+- Parent main SHA: `d3ea089383bbce92257b09ac184072d6a2f19723`. Source review found that runsvdir temporarily changes SIGCHLD to SIG_DFL while running `-s SCRIPT`, then uses `wait()` for the script PID. Because `wait()` may return any exited child, an exited `runsv` service process could be reaped by this helper and silently discarded; its `sv[i].pid` remained nonzero, so `do_rescan()` would not restart that service.
+- Commit `64f2cf5ad69d8f0950ac160cbf07381710d93156` adds a reaped-child callback to the wait policy and wires it to the live service table: matching PIDs are cleared and `need_rescan` is set before restoring the prior SIGCHLD disposition.
+- Regression now injects another child PID before the signal-script PID and asserts the callback receives the PID and wait status. The checker verifies callback wiring and service-table reconciliation. Test-fixture correction `72e91ff27b6cc5b5f5f4a40e28021aa8eb1d59e2` fixed invalid-argument callback arguments and observer initialization; checker locator correction `93ce7701f46619888f9331c1859a5b804931f754` followed an exact-head checker-only failure (#48406503985).
+- Commit `55410e690bf839c26e85738ef246621ec4ad7a62` also bounds consecutive wait EINTR retries to eight retries (nine attempts); regression exercises the limit and preserves errno=EINTR.
+- Exact focused runsvdir CI #48406884304 PASS on the final source SHA: SIGCHLD policy compile/run, pending-signal policy compile/run and production checker all passed under GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. Process lifecycle inventory #48406884279 and HTTPD #48406884413 also passed on this SHA. NVRAM #48406884330 and USB #48406884623 were pending at the checkpoint. No target firmware/TRX or physical L4 claim.
+- This is a source/runtime fix, not only a docs/checker change.
+
+---
+
 ## 2026-12-10 — Align process-inventory checker with bidirectional -x snapshots
 
 - Parent main SHA: ef1f3f9055fe3e1caf584beb4cfcd528d57198a9. Process lifecycle run #48404398752 passed every compiled GNU89/Werror/ASan/UBSan host regression, including the new start-stop-daemon executable-path policy test, then failed only in scripts/check_busybox_pidlist_scan.py. The checker still required an old if (match) branch before the second /proc/PID/exe read and a return stable_match; the active matcher now intentionally takes two reads unconditionally and returns stable positive matches before the cmdline fallback.

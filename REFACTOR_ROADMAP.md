@@ -1,3 +1,9 @@
+## 2026-12-10 — Preserve runsvdir service-child exits during signal scripts
+
+- The `-s SCRIPT` wait helper used `wait()`, so it could reap a runsv service child before the script child and discard its PID. The stale `sv[i].pid` prevented later service respawn.
+- The wait policy now reports unrelated reaped children to a production callback, which clears the corresponding service PID and schedules a rescan. Repeated wait EINTR retries are capped at eight retries.
+- Regression covers callback delivery/status, terminal errors, interrupted waits and the retry ceiling; exact-head GNU89/Werror/ASan/UBSan runsvdir workflow #48406884304 PASS on `55410e690bf839c26e85738ef246621ec4ad7a62`. Process inventory #48406884279 and HTTPD #48406884413 PASS; NVRAM/USB exact-head checks were still running. No firmware/TRX/L4 claim.
+
 ## 2026-12-10 — BusyBox runsvdir signal handoff
 
 - Mask distinct control-signal updates and event-loop snapshots in volatile sig_atomic_t state; suppress respawns until dispatch. Policy/runtime contract CI PASS on cb4949; no firmware/TRX/L4 claim.

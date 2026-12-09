@@ -5,20 +5,30 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Development branch: main; latest code checkpoint is 5ba487ba23891aaac008693bee838cc0cc57b9ad. New exec workflow correction is in ba2f0ca9c254ccd32c159ccca7c555dfb49c7e0d. A concurrent process-lifecycle checker on 5ba487 then failed only because it encoded the old positive-match-only -x double-read structure; this child updates the checker to the bidirectional snapshot contract.
+- Development branch: main; latest code checkpoint is `55410e690bf839c26e85738ef246621ec4ad7a62`. The current source slice repairs runsvdir's signal-script child reaping and bounds repeated EINTR; exact-head focused CI #48406884304 passed. The intermediate checker-only failure on #48406503985 was corrected and superseded by #48406706995 and #48406884304 (both PASS).
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, move, delete, merge or use for development.
 - Closed legacy PR #1 (AliDDNS CA bootstrap/HMAC) was audited file by file; current main already contains its meaningful source, tests and workflow, with subsequent hardening. No port or merge is required.
 - Startup recovery (protocol, handoff, live main, roadmap, log index, recent log entries, branch inventory and legacy PR inventory) was performed once this session. Do not repeat broad audits without material repository changes.
 
 ## Active task
 
-BusyBox start-stop-daemon -x:
-- Source commit 5ba487ba23891aaac008693bee838cc0cc57b9ad double-reads /proc/PID/exe for both initial matches and nonmatches. Changed samples return UNKNOWN/EAGAIN; stable positive matches return RUNNING and stable nonmatches proceed to cmdline fallback.
-- Workflow corrections: 44b5077d8e582c7040e1ffb6d8311fab26a1e0a9 still retained a slash before ${{ github.sha }} due String.raw; ba2f0ca9c254ccd32c159ccca7c555dfb49c7e0d directly removed it. The new workflow must prove the exact SHA guard, compile/run, and checker on its current SHA.
-- Exact parent process-lifecycle run #48404398752 failed at scripts/check_busybox_pidlist_scan.py only, after every C policy compile/run passed (including stable executable snapshot regression). The checker expected the former if(match)-guarded second read and return stable_match; this follow-up updates it to the new unconditional double-read/positive-or-negative classification and adds the nonmatch-to-target execve test token. No production code changed in this follow-up.
-- The new process-inventory regression must be verified on this commit SHA. Backup remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807. Full target firmware/TRX and physical L4 are not claimed.
+BusyBox `runsvdir` SIGCHLD lifecycle during `-s SCRIPT`:
+
+- Source commit `64f2cf5ad69d8f0950ac160cbf07381710d93156` fixes a service-supervision bug: the temporary waitable-SIGCHLD window used `wait()`, which may reap a `runsv` service child before the signal-script child. The old helper discarded that non-script PID, leaving `sv[i].pid` stale and preventing the normal event loop from respawning the service.
+- The wait policy now reports every non-script child reaped by `wait()` to a callback. The production callback clears the matching service PID and sets `need_rescan` before the previous SIGCHLD disposition is restored.
+- Follow-ups: `72e91ff27b6cc5b5f5f4a40e28021aa8eb1d59e2` fixes the test fixture's callback arguments/observer initialization; `93ce7701f46619888f9331c1859a5b804931f754` aligns the production checker with the callback call signature; `55410e690bf839c26e85738ef246621ec4ad7a62` caps repeated wait EINTR retries at eight retries (nine total wait attempts).
+- Exact-head focused runsvdir workflow #48406884304 PASS on `55410e690bf839c26e85738ef246621ec4ad7a62`: both GNU89/`-Werror` ASan/UBSan policy executables and the production source checker passed. The pending-signal regression also passed.
+- Process lifecycle inventory #48406884279 PASS on the same SHA; artifact #16335377639 is a lexical inventory only, not semantic proof. HTTPD regression #48406884413 PASS. NVRAM audit #48406884330 and USB hotplug regression #48406884623 were still in progress at last check.
+- Earlier focused run #48406503985 failed only because the checker still searched for the old one-argument wait call; C compile and both C executables passed. Checker follow-up #93ce then passed on #48406706995; final bounded-retry code passed on #48406884304.
+- No XY-C1 firmware Build/TRX artifact or physical-router validation is claimed for this slice. Backup remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Completed source changes
+
+### BusyBox start-stop-daemon `-x` executable identity
+
+- `pid_is_exec()` double-reads `/proc/PID/exe` for both initial matches and nonmatches. A changed sample returns UNKNOWN/EAGAIN; stable positives match, while stable nonmatches continue to cmdline fallback. This closes the execve window in which a process could change from an initially nonmatching executable into the requested daemon without changing PID/start_time.
+- Source SHA `5ba487ba23891aaac008693bee838cc0cc57b9ad`; exact dedicated workflow #48404835453 passed on the follow-up workflow SHA `ba2f0ca9c254ccd32c159ccca7c555dfb49c7e0d`. Process lifecycle checker and scanner integration passed on `d3ea089383bbce92257b09ac184072d6a2f19723` (#48405245829).
+- The earlier exact parent process-lifecycle run #48404398752 failed only in the stale source checker after compiled C policy tests passed; checker correction is in `d3ea089383bbce92257b09ac184072d6a2f19723`, whose process-lifecycle run passed.
 
 ### iproute2 daemon child reaping
 
@@ -75,6 +85,10 @@ BusyBox start-stop-daemon -x:
 
 ## Verification boundary
 
+- Current exact main SHA `55410e690bf839c26e85738ef246621ec4ad7a62`: BusyBox runsvdir SIGCHLD lifecycle regression #48406884304 PASS; Process lifecycle inventory #48406884279 PASS (lexical artifact #16335377639); HTTPD Authentication and Security Regression #48406884413 PASS. NVRAM transaction audit #48406884330 and USB hotplug regression #48406884623 were in progress at last check; inspect their final states before relying on them.
+- Run #48406503985 on `72e91ff27b6cc5b5f5f4a40e28021aa8eb1d59e2` failed at the production checker because its locator still expected `runsvdir_wait_for_child(pid)`; both C compile/run stages had passed. Checker fix #93ce passed run #48406706995; latest policy including bounded EINTR passed run #48406884304.
+- The latest source slice has host GNU89/Werror/ASan/UBSan validation only. No XY-C1 Build/TRX/artifact or physical-router L4 result is claimed.
+
 - Latest source checkpoint `2b9e093de424cde2b591ad62951743ce6039c550`: BusyBox inetd deferred SIGCHLD regression #48399563566: failure; HTTPD Authentication and Security Regression #48399563551: success.
 - Inetd SIGCHLD base `bbbe4fc5dadde5252250873a90d1fb4dd8124345`: GitHub Actions Workflow File Size Guard #48397975009: success; HTTPD Authentication and Security Regression #48397974649: success; AI handoff documentation contract #48397974995: success; BusyBox inetd deferred SIGCHLD regression #48397975151: success; Process lifecycle inventory - bbbe4fc5dadde5252250873a90d1fb4dd8124345 #48397974975: success; USB storage hotplug stability regression #48397974847: cancelled; NVRAM transaction boundary audit #48397974932: cancelled; Process inventory and lifecycle fail-closed regression #48397974857: success; XY-C1 Firmware Validation #48397974805: success.
 - Inetd checker delimiter follow-up `2b9e093de424cde2b591ad62951743ce6039c550`: BusyBox inetd deferred SIGCHLD regression #48399563566: failure; HTTPD Authentication and Security Regression #48399563551: success.
@@ -88,10 +102,11 @@ BusyBox start-stop-daemon -x:
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and frozen backup; ensure backup is 72f4f157a084f8184b9597ca5bf334b8080e5807.
-2. Check exact-head runs for start-stop-daemon -x and process lifecycle inventory. The -x job must pass SHA guard, compile, execution and source checker; inventory must get beyond the updated -x matcher assertion and pass all its contracts.
-3. Fetch final statuses for parent 5ba487 XY-C1 and NVRAM runs; only same-SHA Build/TRX/artifact confirms L3.
-4. Continue with a new caller-backed process/service lifecycle defect after validation; keep commits full-tree atomic and expected-SHA non-force on main only.
+1. Fetch live main; expected current source head is `55410e690bf839c26e85738ef246621ec4ad7a62`. Confirm the frozen backup still points to `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+2. Retrieve final exact-SHA status for NVRAM run #48406884330 and USB hotplug run #48406884623 on `55410e690bf839c26e85738ef246621ec4ad7a62`; inspect logs if either failed. The runsvdir focused regression #48406884304, process inventory #48406884279 and HTTPD #48406884413 already passed.
+3. Continue to the next distinct source-backed defect from the roadmap; do not repeat completed start-stop-daemon `-x`, runsvdir signal snapshot or runsvdir child-reaper work.
+4. Keep each logical source/test/checker change in one complete tree/commit and update main non-forced with a freshly fetched expected SHA. Never force push.
+
 
 ## Mandatory handoff checkpoint
 
