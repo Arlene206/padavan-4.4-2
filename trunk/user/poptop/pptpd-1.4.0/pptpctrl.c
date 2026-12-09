@@ -48,6 +48,7 @@
 #include "pptpgre.h"
 #include "pptpdefs.h"
 #include "pptp_select_fd_policy.h"
+#include "pptpd_wait_policy.h"
 #include "ctrlpacket.h"
 #include "defaults.h"
 // placing net/if.h here fixes build on Solaris
@@ -223,8 +224,15 @@ int main(int argc, char **argv)
         syslog(LOG_INFO, "CTRL: Client %s control connection started", inet_ntoa(addr.sin_addr));
         pptp_handle_ctrl_connection(pppaddrs, inetaddrs);
         syslog(LOG_DEBUG, "CTRL: Reaping child PPP[%i]", pppfork);
-        if (pppfork > 0)
-                waitpid(pppfork, NULL, 0);
+        if (pppfork > 0 &&
+            pptpd_wait_for_child(pppfork, NULL, waitpid) != 0 &&
+            errno != ECHILD) {
+                int saved_errno = errno ? errno : EIO;
+                syslog(LOG_ERR, "CTRL: Failed to reap PPP child %ld",
+                       (long)pppfork);
+                errno = saved_errno;
+                syslog_perror("waitpid");
+        }
         syslog(LOG_INFO, "CTRL: Client %s control connection finished", inet_ntoa(addr.sin_addr));
 
         bail(0);                /* NORETURN */

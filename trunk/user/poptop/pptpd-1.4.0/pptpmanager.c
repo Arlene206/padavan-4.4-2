@@ -56,6 +56,7 @@ int deny_severity = LOG_WARNING;
 #include "compat.h"
 #include "pptpd_select_fd_policy.h"
 #include "pptpd_manager_policy.h"
+#include "pptpd_wait_policy.h"
 
 /* command line arg variables */
 extern char *ppp_binary;
@@ -180,19 +181,31 @@ char *slot_get_remote(int i)
 
 static void sigchld_responder(int sig)
 {
-  int child, status;
+  int status;
+  pid_t child;
 
-  while ((child = waitpid(-1, &status, WNOHANG)) > 0) {
+  for (;;) {
+    child = pptpd_waitpid_retry(-1, &status, WNOHANG, waitpid);
+    if (child <= 0) {
+      if (child < 0 && errno != ECHILD) {
+        int saved_errno = errno ? errno : EIO;
+        syslog(LOG_ERR, "MGR: waitpid() failed while reaping children");
+        errno = saved_errno;
+        syslog_perror("waitpid");
+      }
+      break;
+    }
+
     if (pptp_delegate) {
-      if (pptp_debug) syslog(LOG_DEBUG, "MGR: Reaped child %d", child);
+      if (pptp_debug) syslog(LOG_DEBUG, "MGR: Reaped child %d", (int)child);
     } else {
       int i;
       i = slot_find_by_pid(child);
       if (i != -1) {
         slot_set_pid(i, 0);
-        if (pptp_debug) syslog(LOG_DEBUG, "MGR: Reaped child %d", child);
+        if (pptp_debug) syslog(LOG_DEBUG, "MGR: Reaped child %d", (int)child);
       } else {
-        syslog(LOG_INFO, "MGR: Reaped unknown child %d", child);
+        syslog(LOG_INFO, "MGR: Reaped unknown child %d", (int)child);
       }
     }
   }

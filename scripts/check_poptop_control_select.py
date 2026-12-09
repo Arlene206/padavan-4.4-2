@@ -11,6 +11,7 @@ COMPAT_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/compat.c"
 MANAGER_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c"
 PPTPD_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd.c"
 SIGPIPE_POLICY_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h"
+WAIT_POLICY_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_wait_policy.h"
 SIGPIPE_TEST_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_sigpipe_policy_test.c"
 MANAGER_POLICY_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_manager_policy.h"
 MANAGER_TEST_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_manager_cleanup_policy_test.c"
@@ -28,6 +29,7 @@ pptpd_source = PPTPD_PATH.read_text()
 sigpipe_policy = SIGPIPE_POLICY_PATH.read_text()
 sigpipe_test = SIGPIPE_TEST_PATH.read_text()
 manager_policy = MANAGER_POLICY_PATH.read_text()
+wait_policy = WAIT_POLICY_PATH.read_text()
 manager_test = MANAGER_TEST_PATH.read_text()
 
 test_runner = TEST_RUNNER_PATH.read_text()
@@ -239,5 +241,34 @@ for marker in ("test_pipe_descriptor_flags_are_preserved",
                "test_pipe_descriptor_configuration_stops_on_fcntl_failure",
                "test_invalid_pipe_descriptor_is_rejected"):
     require(marker in sigpipe_test, f"descriptor setup regression missing {marker}")
+
+
+manager_reaper = manager_source.split("static void sigchld_responder(int sig)", 1)[1].split(
+    "\\n}\\n", 1
+)[0]
+require("pptpd_waitpid_retry(-1, &status, WNOHANG, waitpid)" in manager_reaper,
+        "manager SIGCHLD reaper must retry interrupted nonblocking waits")
+require("waitpid(-1, &status, WNOHANG)" not in manager_reaper,
+        "manager SIGCHLD reaper must not bypass the EINTR retry policy")
+ctrl_reaper = source.split('syslog(LOG_DEBUG, "CTRL: Reaping child PPP[%i]", pppfork)', 1)[1]
+require("pptpd_wait_for_child(pppfork, NULL, waitpid)" in ctrl_reaper,
+        "control child must wait for its exact PPPD child")
+require("while (waited < 0 && errno == EINTR)" in wait_policy,
+        "shared wait policy must retry EINTR")
+require("if (waited != child)" in wait_policy,
+        "blocking wait policy must validate exact child result")
+for marker in (
+    "test_nonblocking_reaper_retries_eintr",
+    "test_exact_control_child_wait_retries_eintr",
+    "test_exact_control_child_wait_preserves_terminal_error",
+    "test_exact_control_child_wait_rejects_wrong_result",
+    "test_wait_policy_rejects_missing_function_and_invalid_child",
+):
+    require(marker in manager_test, f"child wait regression missing {marker}")
+require('"$SCRIPT_DIR/pptpd_manager_cleanup_policy_test.c"' in test_runner and
+        '"$TMP_DIR/pptpd-manager-cleanup-policy"' in test_runner,
+        "wait policy regression must be compiled and executed")
+require(workflow.count('"trunk/user/poptop/pptpd-1.4.0/pptpd_wait_policy.h"') == 2,
+        "dedicated workflow must filter wait policy for push and pull_request")
 
 print("PoPToP signal-pipe/select and XY-C1 integration: PASS")
