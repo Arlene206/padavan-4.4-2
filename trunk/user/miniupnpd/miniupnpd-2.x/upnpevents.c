@@ -699,7 +699,8 @@ void upnpevents_processfds(fd_set *readset, fd_set *writeset)
 	curtime = time(NULL);
 	for(sub = subscriberlist.lh_first; sub != NULL; ) {
 		subnext = sub->entries.le_next;
-		if(sub->timeout && curtime > sub->timeout && sub->notify == NULL) {
+		if(sub->notify == NULL &&
+		   miniupnpd_event_subscription_deadline_expired(curtime, sub->timeout)) {
 			syslog(LOG_INFO, "subscriber timeouted : %u > %u SID=%s",
 			       (unsigned)curtime, (unsigned)sub->timeout, sub->uuid);
 			LIST_REMOVE(sub, entries);

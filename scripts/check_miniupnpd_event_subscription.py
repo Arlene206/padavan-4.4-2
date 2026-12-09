@@ -39,6 +39,7 @@ subscribe = http[subscribe_start:subscribe_end]
 
 assert '#include "miniupnpd_event_subscription_policy.h"' in events
 assert "MINIUPNPD_EVENT_MAX_SUBSCRIBERS 32U" in policy
+assert "miniupnpd_event_subscription_deadline_expired" in policy
 assert "return current_count < MINIUPNPD_EVENT_MAX_SUBSCRIBERS;" in policy
 assert "size_t subscriber_count = 0;" in add
 assert "for (current = subscriberlist.lh_first" in add
@@ -60,6 +61,7 @@ for token in (
     "miniupnpd_event_notify_limit_select_timeout",
     "MINIUPNPD_EVENT_NOTIFY_TIMEOUT_SECONDS == 3",
     "test_subscriber_capacity_boundaries",
+    "test_subscriber_cleanup_ignores_clock_failure",
     "MINIUPNPD_EVENT_MAX_SUBSCRIBERS - 1U",
     "MINIUPNPD_EVENT_MAX_SUBSCRIBERS + 1U",
 ):
@@ -108,6 +110,8 @@ assert "timeout_now = time(NULL);" in strict_renewal
 assert "miniupnpd_event_time_is_valid(timeout_now)" in strict_renewal
 assert "timeout_now > sub->timeout" in strict_renewal
 assert "time(NULL) > sub->timeout" not in renew_body
+assert "miniupnpd_event_subscription_deadline_expired(curtime, sub->timeout)" in event_process
+assert "curtime > sub->timeout" not in event_process
 
 assert "time(NULL) + timeout" not in add_body
 assert "time(NULL) + timeout" not in renew_body

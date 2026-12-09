@@ -51,4 +51,16 @@ miniupnpd_event_notify_limit_select_timeout(struct timeval *timeout,
 	}
 }
 
+/*
+ * Do not expire a subscriber when time() cannot provide a valid wall-clock
+ * value. This path frees subscriber state, so a failure sentinel must never
+ * be interpreted as a very large unsigned timestamp.
+ */
+static inline int
+miniupnpd_event_subscription_deadline_expired(time_t now, time_t deadline)
+{
+	return now != (time_t)-1 && now >= (time_t)0 &&
+	       deadline > (time_t)0 && now > deadline;
+}
+
 #endif /* MINIUPNPD_EVENT_SUBSCRIPTION_POLICY_H */

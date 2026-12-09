@@ -177,10 +177,27 @@ test_event_clock_failure_sentinel_is_rejected(void)
 	}
 }
 
+
+static void
+test_subscriber_cleanup_ignores_clock_failure(void)
+{
+	assert(!miniupnpd_event_subscription_deadline_expired(
+		(time_t)-1, (time_t)100));
+	assert(!miniupnpd_event_subscription_deadline_expired(
+		(time_t)-2, (time_t)100));
+	assert(!miniupnpd_event_subscription_deadline_expired(
+		(time_t)100, (time_t)0));
+	assert(!miniupnpd_event_subscription_deadline_expired(
+		(time_t)100, (time_t)101));
+	assert(miniupnpd_event_subscription_deadline_expired(
+		(time_t)102, (time_t)101));
+}
+
 int
 main(void)
 {
 	test_subscriber_capacity_boundaries();
+	test_subscriber_cleanup_ignores_clock_failure();
 	test_timeout_parse();
 	test_timeout_deadline();
 	test_event_clock_failure_sentinel_is_rejected();

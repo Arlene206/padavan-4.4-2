@@ -1,3 +1,11 @@
+## 2026-12-09 — Prevent subscriber deletion on a failed clock read
+
+- The event loop removed expired subscriptions using a raw `curtime > sub->timeout` comparison. If `time()` returned `(time_t)-1` on an unsigned `time_t` target, the failure sentinel could compare as a very large timestamp and delete every idle subscription. Moved the expiry decision into a checked policy helper that rejects the clock failure sentinel and negative values before comparing deadlines; active notifications and unexpired subscriptions retain their state.
+- Added GNU89 boundary coverage for `-1`, other negative values, infinite deadlines, not-yet-expired deadlines and the first expired second. The existing event subscriber regression now verifies cleanup uses the helper instead of a raw comparison.
+- Parent main: `688c7dc4161dde1f5115d0676f0f6dac476277aa`. Exact-SHA event sanitizer/source-contract validation pending.
+
+---
+
 ## 2026-12-09 — Fix event clock helper declaration order
 
 - The first exact-SHA `miniupnpd event subscription resource stability` build failed at the GNU89 compile step: `miniupnpd_event_timeout_deadline_for_limit()` called `miniupnpd_event_time_is_valid()` before its static inline definition, so `-Werror=implicit-function-declaration` rejected the header. Moved the helper above its first use and added a source-order assertion to prevent the regression.
