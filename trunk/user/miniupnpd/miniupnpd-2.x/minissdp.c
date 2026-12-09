@@ -851,6 +851,7 @@ ProcessSSDPData(int s, const char *bufr, int n,
 {
 	int i, l;
 	int first_line = 1;
+	int headers_complete = 0;
 	int line_length;
 	const char *packet_end;
 	const char *line_start, *line_end;
@@ -905,12 +906,8 @@ ProcessSSDPData(int s, const char *bufr, int n,
 		line_start = bufr;
 		while (line_start < packet_end)
 		{
-			line_end = line_start;
-			while (line_end < packet_end &&
-			       *line_end != '\r' && *line_end != '\n')
-				line_end++;
-			if (line_end >= packet_end || *line_end != '\r' ||
-			    packet_end - line_end < 2 || line_end[1] != '\n')
+			if (miniupnpd_ssdp_find_crlf_line(
+				    line_start, packet_end, &line_end) != 0)
 				break;
 
 			if (first_line) {
@@ -918,8 +915,10 @@ ProcessSSDPData(int s, const char *bufr, int n,
 				line_start = line_end + 2;
 				continue;
 			}
-			if (line_end == line_start)
+			if (line_end == line_start) {
+				headers_complete = 1;
 				break;
+			}
 
 			line_length = (int)(line_end - line_start);
 			if (line_length >= 3 &&
@@ -994,6 +993,12 @@ ProcessSSDPData(int s, const char *bufr, int n,
 			}
 #endif /* defined(UPNP_STRICT) */
 			line_start = line_end + 2;
+		}
+
+		/* Do not answer from a truncated or malformed header block. */
+		if (!headers_complete) {
+			syslog(LOG_INFO, "ignoring incomplete SSDP M-SEARCH headers");
+			return;
 		}
 
 #ifdef UPNP_STRICT

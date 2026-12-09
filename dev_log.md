@@ -1,3 +1,11 @@
+## 2026-12-09 — Reject incomplete SSDP M-SEARCH header blocks
+
+- The bounded parser stopped scanning on missing/bare-LF/truncated CRLF but then continued using any earlier fields already parsed. It also did not require the terminating empty line. Added a bounded CRLF-line helper and require a complete header terminator before MX validation or response selection.
+- Added GNU89 regression coverage for normal CRLF, the empty terminator, bare LF, missing line terminator and a one-byte truncated CRLF pair; the source checker requires the production parser to reject incomplete blocks.
+- Parent main: `8a1c68c60df6bbe4a5a11c8981246b2e6880faf0`. Exact-SHA Actions validation pending; firmware and router validation not claimed.
+
+---
+
 ## 2026-12-09 — Restore SSDP M-SEARCH MX response-window policy
 
 - The bounded parser correctly rejects non-positive MX values, but the previous post-scan policy had been removed: strict mode still accepted a request without MX and oversized values were not capped; delay-only mode could pass the -1 sentinel into unsigned delay arithmetic. Restored protocol handling through a shared normalizer: strict mode rejects missing/invalid MX, delay-only mode defaults it to one second, and both cap values at five seconds.

@@ -32,6 +32,11 @@ assert "if (bufr == NULL || n < 8)" in process
 assert process.index("if (bufr == NULL || n < 8)") < process.index('memcmp(bufr, "NOTIFY", 6)')
 assert process.index("if (bufr == NULL || n < 8)") < process.index('memcmp(bufr, "M-SEARCH", 8)')
 assert "packet_end = bufr + n;" in process
+assert "miniupnpd_ssdp_find_crlf_line(" in process
+assert "int headers_complete = 0;" in process
+assert "headers_complete = 1;" in process
+assert "if (!headers_complete)" in process
+assert process.index("if (!headers_complete)") < process.index("if(st && (st_len > 0))")
 assert "packet_end - line_end < 2 || line_end[1] != " in process
 assert "line_length = (int)(line_end - line_start);" in process
 assert "miniupnpd_ssdp_parse_decimal_field(" in process
@@ -60,6 +65,8 @@ for marker in (
     "test_invalid_and_overflowing_decimal_fields",
     "test_positive_mx_policy_rejects_zero",
     "test_mx_value_policy",
+    "test_crlf_line_framing",
+    "miniupnpd_ssdp_find_crlf_line",
     "miniupnpd_ssdp_normalize_mx_value",
     "test_int_maximum_is_accepted",
     "PASS: MiniUPnP SSDP bounded header decimal policy",

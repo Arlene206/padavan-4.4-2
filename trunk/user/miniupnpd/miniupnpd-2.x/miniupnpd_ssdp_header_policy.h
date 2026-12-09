@@ -65,4 +65,26 @@ miniupnpd_ssdp_normalize_mx_value(int value, int require_field)
 	return value > 5 ? 5 : value;
 }
 
+/*
+ * Find one CRLF-terminated line without reading beyond the received packet.
+ * A missing CRLF or a truncated CRLF pair is a malformed line.
+ */
+static inline int
+miniupnpd_ssdp_find_crlf_line(const char *start, const char *end,
+                              const char **line_end)
+{
+	const char *cursor;
+
+	if (start == NULL || end == NULL || line_end == NULL || start > end)
+		return -1;
+	cursor = start;
+	while (cursor < end && *cursor != '\r' && *cursor != '\n')
+		cursor++;
+	if (cursor >= end || *cursor != '\r' ||
+	    (size_t)(end - cursor) < 2 || cursor[1] != '\n')
+		return -1;
+	*line_end = cursor;
+	return 0;
+}
+
 #endif /* MINIUPNPD_SSDP_HEADER_POLICY_H */

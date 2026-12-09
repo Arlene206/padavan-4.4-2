@@ -88,6 +88,32 @@ test_int_maximum_is_accepted(void)
 	assert(value == INT_MAX);
 }
 
+static void
+test_crlf_line_framing(void)
+{
+	const char valid[] = "ST: upnp:rootdevice\r\n";
+	const char empty[] = "\r\n";
+	const char bare_lf[] = "ST: upnp:rootdevice\n";
+	const char missing_terminator[] = "ST: upnp:rootdevice";
+	const char truncated_cr[] = { 'S', 'T', ':', ' ', 'x', '\r' };
+	const char *line_end = NULL;
+
+	assert(miniupnpd_ssdp_find_crlf_line(valid, valid + sizeof(valid) - 1,
+	                                    &line_end) == 0);
+	assert(line_end == valid + sizeof(valid) - 3);
+	assert(miniupnpd_ssdp_find_crlf_line(empty, empty + sizeof(empty) - 1,
+	                                    &line_end) == 0);
+	assert(line_end == empty);
+	assert(miniupnpd_ssdp_find_crlf_line(bare_lf, bare_lf + sizeof(bare_lf) - 1,
+	                                    &line_end) == -1);
+	assert(miniupnpd_ssdp_find_crlf_line(missing_terminator,
+	                                    missing_terminator + sizeof(missing_terminator) - 1,
+	                                    &line_end) == -1);
+	assert(miniupnpd_ssdp_find_crlf_line(truncated_cr,
+	                                    truncated_cr + sizeof(truncated_cr),
+	                                    &line_end) == -1);
+}
+
 int
 main(void)
 {
@@ -95,6 +121,7 @@ main(void)
 	test_invalid_and_overflowing_decimal_fields();
 	test_positive_mx_policy_rejects_zero();
 	test_mx_value_policy();
+	test_crlf_line_framing();
 	test_int_maximum_is_accepted();
 	puts("PASS: MiniUPnP SSDP bounded header decimal policy");
 	return 0;
