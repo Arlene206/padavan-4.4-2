@@ -5,20 +5,23 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Development branch: main; runsvdir signal source and CI integration are based on 515fde652b827536a34206ea48813f293c0d106e; current child connects the service-spawn guard to the new local pending flags and removes shell continuation ambiguity. Fetch live main and exact-head Actions next.
+- Development branch: main; source/test checkpoint before this docs compaction is a46b0edcba1cff12c25d4b4a6ddebbf70825d2a7. runsvdir, telnetd and iproute2 focused host regressions have passed on their exact SHAs; this commit brings REFACTOR_ROADMAP.md under the handoff hard-size limit.
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, move, delete, merge or use for development.
 - Closed legacy PR #1 (AliDDNS CA bootstrap/HMAC) was audited file by file; current main already contains its meaningful source, tests and workflow, with subsequent hardening. No port or merge is required.
 - Startup recovery (protocol, handoff, live main, roadmap, log index, recent log entries, branch inventory and legacy PR inventory) was performed once this session. Do not repeat broad audits without material repository changes.
 
 ## Active task
 
-BusyBox runsvdir pending control-signal repair:
-- Source commit 8ddef1dc825f2df79648bfd7d13cdb59b25d568f introduced local volatile sig_atomic_t bits and masked handler/event-loop snapshots. Follow-up 515fde652b827536a34206ea48813f293c0d106e corrected the test include and added CI compile/run steps.
-- Final source review found runsv() still checked the old bb_got_signal global before vfork. This follow-up moves the local pending bitset declaration ahead of runsv() and makes that early-spawn guard check the same pending flags, preventing service respawns during control-signal handoff.
-- Workflow compile command is now a single shell line; source checker asserts the spawn guard and removal of the old global. Files: runit/runsvdir.c, .github/workflows/busybox-runsvdir-sigchld.yml, scripts/check_busybox_runsvdir_sigchld.py, dev_log.md, SESSION_HANDOFF.md and REFACTOR_ROADMAP.md.
-- Exact repository-layout GNU89/Werror/ASan/UBSan regression passed locally. New source commit Actions are pending until fetched; full BusyBox/MIPS build, XY-C1 Build/TRX and physical-router L4 remain unverified.
+Recent built-code fixes and exact verification:
+- BusyBox runsvdir control-signal handoff: source SHA cb4949aea668db90a56b13bd481d5bd82f64070f. The event loop replaces the racy shared bb_got_signal read/clear with masked volatile sig_atomic_t pending bits, dispatches all captured events, and keeps the pre-vfork runsv respawn guard connected. Exact workflow #48402748768 PASS (both GNU89/Werror/ASan/UBSan policy binaries and source integration checker); process lifecycle inventory #48402748827 PASS.
+- BusyBox telnetd bounded waitpid EINTR: policy SHA ae74101e91ad952ca3171bd914fdcc4c2dd0019e; regression fixture correction SHA 43b350e2849bffeffec561c012959c6333eae549. Eight retries after the first interrupted wait require nine EINTR results. Exact telnetd workflow #48403170208 PASS and process lifecycle inventory #48403170236 PASS.
+- BusyBox inetd source-checker repair: SHA fafdc6662fa4714caa414b073a49233f7f6eee62; exact inetd regression #48400367278 PASS.
+- iproute2 child wait EINTR bound: latest source SHA a46b0edcba1cff12c25d4b4a6ddebbf70825d2a7; exact waitpid regression #48403334455 PASS and workflow-size guard #48403334484 PASS. Process inventory #48403334827, HTTPD #48403334427, NVRAM #48403334340 and XY-C1 firmware validation #48403334447 were in progress at last check.
+- Prior exact-head 802.1x and MiniUPnP descriptor/datagram/SSDP/parser/network regressions passed on cb4949. HTTPD and USB runs from that prior SHA were cancelled; never label them passed.
+- AI handoff docs check #48403334402 failed because REFACTOR_ROADMAP.md had 132,316 UTF-8 bytes (limit 131,072). This docs-only commit replaces redundant top runsvdir entries and compresses repeated separators; new roadmap size is 130624 UTF-8 bytes. Check exact-head docs workflow after commit.
+- No full BusyBox MIPS build, XY-C1 TRX artifact or physical-router L4 pass is claimed.
 
-Prior exact-head inetd workflow #48400367278 passed on ancestor; telnetd focused #48400109677 and process-inventory/USB/NVRAM/HTTPD/docs checks passed on exact telnetd SHA; XY-C1 #48400109500 was still pending/in progress. Backup remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+Frozen backup remains backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
 
 ## Completed source changes
 
@@ -90,10 +93,10 @@ Prior exact-head inetd workflow #48400367278 passed on ancestor; telnetd focused
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and backup; verify backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
-2. Fetch push Actions for the new main SHA. Verify the runsvdir workflow compiles/runs both policy binaries, passes its source checker, and that the process-lifecycle inventory also passes. Inspect the earliest failing step if red.
-3. Once exact-head checks are green, continue with a distinct built-code caller-backed issue from the roadmap; do not repeat runsvdir, inetd, telnetd, ntpd, PoPToP, timeout/transformer, iproute2 or rp-l2tp.
-4. Use one complete tree/commit per logical source/test/workflow slice and non-force expected-SHA updates to main only. Never touch the backup branch.
+1. Fetch live main and backup; ensure backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+2. Check push Actions for the docs compaction commit. AI handoff documentation contract must pass its roadmap hard-size and log archive checks; verify all results against that exact SHA.
+3. Fetch final statuses for process inventory, HTTPD, NVRAM and XY-C1 on source SHA a46b0edcba1cff12c25d4b4a6ddebbf70825d2a7. Do not infer firmware level/artifact until explicitly reported.
+4. Continue the next caller-backed source defect from REFACTOR_ROADMAP.md. Keep atomic complete-tree commits and non-force expected-SHA updates on main only; never touch backup.
 
 ## Mandatory handoff checkpoint
 

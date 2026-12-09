@@ -1,49 +1,28 @@
-## 2026-12-10 — Connect runsvdir spawn suppression to local signal state
+## 2026-12-10 — BusyBox runsvdir signal handoff
 
-- When replacing runsvdir's shared bb_got_signal slot, update the earlier runsv() pre-vfork guard as well as the event-loop dispatcher. It now checks the same local volatile sig_atomic_t pending bitset, so a shutdown signal prevents further runsv spawns before the main loop dispatches it.
-- The same atomic follow-up makes the pending-signal regression compile and execute through CI using a single-line GNU89/ASan/UBSan command. Exact-head Actions remain pending.
-
----
-
-## 2026-12-10 — Preserve runsvdir control signals across event-loop handoff
-
-- The previous bb_got_signal snapshot/read then clear was not protected against the control-signal handlers. A second signal could be recorded after the read and erased by the clear. The slot was a non-volatile smallint, and different handlers could nest.
-- runsvdir now records distinct HUP/TERM/USR1/USR2/INT events in a local volatile sig_atomic_t bitset; each handler masks the entire handled-signal set, and the event loop masks it while taking/clearing. Captured events are drained one by one. A GNU89/ASan/UBSan policy regression covers accumulation, after-unmask arrival, failure/requeue and invalid-input behavior; source checker and workflow include the source/test contract.
-- Local host policy regression PASS. Exact-head runsvdir Actions and XY-C1 firmware Build/TRX/artifact are pending; physical-router L4 NOT VERIFIED.
-
----
+- Mask distinct control-signal updates and event-loop snapshots in volatile sig_atomic_t state; suppress respawns until dispatch. Policy/runtime contract CI PASS on cb4949; no firmware/TRX/L4 claim.
 
 ## 2026-12-08 — Revalidate PID generations after full daemon scans
 
 - IAPP, Redsocks, Adbyby and ZeroTier now stage PID/start_time identities and revalidate complete candidate sets before publishing. Extant changed/unreadable candidates return UNKNOWN with no partial snapshot.
 - Deterministic late-PID reuse regressions block signals and cleanup; IAPP/Redsocks/Adbyby host CI passed. ZeroTier host and XY-C1 L3 checks PASS on exact SHAs; physical-router L4 remains unverified.
 
----
-
 ## 2026-12-07 — Reject non-unicast IPv6 SIT tunnel addresses and 6rd prefixes
 
 - Reuse the shared IPv6 unicast policy in both 6IN4/6RD preflight and direct SIT startup. 6RD masks ignored host bits before classifying its canonical delegated prefix; invalid values are rejected before stopping the previous DHCPv6 client.
 - GNU89 ASan/UBSan address-policy regression and production source-order contracts added to the WAN 6rd workflow. Exact-head Actions pending; L3/L4 not yet verified.
 
----
-
 ## 2026-12-06 — Validate persisted SIT route interface tokens
 
 - WAN6 SIT route record format/parse now share canonical bounded WAN interface-name validation; malformed metadata cannot reach route deletion. GNU89 sanitizer regression and source contract added; Actions pending, L4 NOT VERIFIED.
-
----
 
 ## 2026-12-06 — Remove disabled-mktemp dependency from AdGuardHome
 
 - Firmware disables BusyBox `CONFIG_MKTEMP`, but AdGuardHome used it for first-run YAML and DNSMasq edits. Both now use bounded exclusive mode-0700 sibling-directory staging; host regression forces `mktemp` unavailable. Actions pending; L4 NOT VERIFIED.
 
----
-
 ## 2026-12-06 — Journal WINS-only Samba configuration publication
 
 - `start_wins()` journals passdb/config publication under account → Samba locks with PREPARED rollback. GNU89 + source contract PASS #47716033114 on `750e4f26885993cff254bae7bbe0588e610bdfed`; XY-C1 pending, L4 NOT VERIFIED.
-
----
 
 ## 2026-12-06 — Reject unsupported explicit DHCPv6 DUID type arguments
 
@@ -58,34 +37,24 @@
 - HTTPD's stale 12-byte product limit disagreed with mkimage's 23-byte field; prefix-only matching could authorize a different board's image. The maker also used the board-folder name instead of the selected `BOARD_PID`, breaking JDCLOUD IDs.
 - Align mkimage's `-n` with `BOARD_PID`, match all 23 zero-padded bytes, and add boundary/prefix/suffix regression plus exact-head HTTPD and XY-C1 gates.
 
----
-
 ## 2026-12-06 — Complete netutils ioctl errno coverage
 
 - All 27 `netutils.c` ioctl calls clear errno first, preserving legacy status ABI, EIO fallback and first-error semantics. GNU89/source-order and host regressions PASS; XY-C1 #47611464945 pending, no L3.
-
----
 
 ## 2026-12-05 — Normalize errno-less ifconfig ioctl failures
 
 - ifconfig() returned zero after an ioctl failed without setting errno because its legacy positive-errno status ABI copied raw errno into the result. Normalize all five ioctl failure sites to EIO when errno is unset; preserve positive errno returns and the -1 socket/name failure convention.
 - GNU89 sanitizer policy and exact source matcher added; exact-head host and firmware validation pending.
 
----
-
 ## 2026-12-05 — Refresh bridge errno process source contract
 
 - The process-lifecycle source checker retained pre-hardening errno literals for bridge create/delete and membership mutation. It now validates EIO fallback and source ordering across bridge create/delete, member and bridge names, ifindex lookup, inventory failure and final mutation.
 - Host regression and same-source firmware validation pending; no behavior assertion weakened.
 
----
-
 ## 2026-12-05 — Network interface and bridge errno hardening
 
 - Normalized errno across interface flag/IPv4/MTU queries, setters, VLAN and bridge operations; preserved primary failures across descriptor cleanup and use EIO when a failing operation supplies no errno.
 - Bridge membership rechecks remain fail-closed and retain the most relevant error; public sentinel/status ABIs and ownership/idempotency behavior are unchanged. GNU89 sanitizer policy tests and production source-order contracts cover the changed paths; exact-head validation is recorded below.
-
----
 
 ## 2026-12-05 — Preserve IPv6 interface-probe errors in sysctl and cleanup paths
 
@@ -93,22 +62,16 @@
 - Reuse the tested wan6_interface_presence_status() policy: only ENODEV/ENXIO are optional absence; all other probe failures propagate (and errno-less failures become EIO). Apply it before every sysctl/flush operation and preserve the legacy clear-helper return convention.
 - Extend the existing IPv6 source contract to verify all five caller gates. Exact-host and firmware validation pending.
 
----
-
 ## 2026-12-05 — Preserve tri-state iNIC interface probe before clearing switch isolation
 
 - Runtime VLAN reconciliation treated `is_interface_up(IFNAME_INIC_MAIN)` false as confirmed-down. That helper collapses permission/socket/ioctl failures into false; the caller then skipped `mlme_radio_rt` and could clear switch isolation based on an unknown interface state.
 - Replace the boolean probe with checked `get_interface_flags()`: only successful flags or ENODEV/ENXIO optional absence allow continuation; EACCES/EPERM/EIO and errno-less failures block the isolation transition.
 - Add GNU89 policy regressions and source-order checks in the existing LAN bridge initialization workflow. Exact-head validation pending.
 
----
-
 ## 2026-12-05 — Preserve ifconfig ioctl errno across socket cleanup
 
 - `ifconfig()` returns positive errno values for ioctl failures, and the required LAN bridge bring-up path passes both that status and global errno into its failure normalizer. Its common error exit called `close(sockfd)` without restoring errno, allowing cleanup to mask the original ioctl failure.
 - Restore errno after close while retaining the legacy status return ABI. A focused policy helper/runtime regression and production source-order assertion are added to the interface errno workflow. Exact-head validation pending.
-
----
 
 ## 2026-12-05 — Preserve membership recheck errno after bridge mutation races
 
@@ -116,15 +79,11 @@
 - The new policy keeps recheck errno when inventory is UNKNOWN, uses EIO if errno is missing, and retains the original mutation errno when a complete recheck proves the desired state was not reached. Successful idempotent rechecks remain unchanged.
 - Added regression cases to the GNU89/ASan/UBSan bridge policy test and wired that executable and source-order contract into the focused network errno workflow. Exact-head validation pending.
 
----
-
 ## 2026-12-05 — Preserve errno across bridge membership and teardown cleanup
 
 - `br_add_del_if_internal()` now preserves both member-name and bridge-name validation errors across socket close.
 - `br_del_all_ifs()` preserves bridge-name and initial port-inventory ioctl failures, then retains the first errno across partial detach/down/VLAN cleanup and final descriptor close.
 - The interface errno workflow's source contract now verifies both bridge paths and every first-error aggregation site. Exact-head Actions and XY-C1 Build/TRX/artifact checks for this child are required.
-
----
 
 ## 2026-12-05 — Preserve errno in legacy interface and VLAN mutators
 
@@ -132,22 +91,16 @@
 - These paths now preserve the saved failure through cleanup using the shared policy. `vconfig_add_if()` also reports `EINVAL` for VID values above 4095.
 - The focused source contract covers each save/close/restore sequence and VLAN range validation; exact-head host Actions and XY-C1 Build/TRX/artifact checks remain pending.
 
----
-
 ## 2026-12-05 — Preserve MTU/MAC setter errors across descriptor cleanup
 
 - `set_interface_mtu()` and `set_interface_hwaddr()` did not save ioctl errno before `close(sockfd)`; close could overwrite the operation error. The MAC setter also returned `-1` for malformed text without setting `EINVAL`.
 - Added a shared errno-after-close policy and applied it to both setters' interface-name, parse and ioctl error paths; the IRQ adapter now reuses the helper.
 - GNU89/`-Werror` ASan/UBSan coverage and source-order assertions are included in the focused workflow. Exact-head regression and XY-C1 Build/TRX/artifact validation remain pending.
 
----
-
 ## 2026-12-05 — Fix interface IRQ source-contract locator
 
 - The interface IRQ source contract initially searched for an escaped newline literal rather than the C function name. It now anchors on `get_interface_irq(const char *ifname)` and retains the errno save/close/restore ordering checks.
 - GNU89/`-Werror` ASan/UBSan policy runtime passed locally. Exact-head focused regression and XY-C1 Build/TRX/artifact checks remain pending.
-
----
 
 ## 2026-12-05 — Preserve interface IRQ errno across socket cleanup
 
@@ -155,21 +108,15 @@
 - Both failure paths now save errno before cleanup and restore it afterward, with `EIO` as a defensive fallback. IRQ zero remains a successful result.
 - GNU89/`-Werror` ASan/UBSan policy test passed locally; exact-head interface IRQ and XY-C1 Build/TRX/artifact checks remain pending. Hardware L4 is NOT VERIFIED.
 
----
-
 ## 2026-12-05 — Align SW-LRO declaration with propagated status
 
 - XY-C1 Build #47550014449 exposed a real compiler error: the implementation returned `int`, but `raether.h` still declared `void`. The header now declares the status-returning helper, and the Switch CLI contract checks the public declaration alongside the definition.
 - Corrected source needs fresh exact-SHA XY-C1 Build, TRX verification and artifact upload. Firmware L3 not yet verified.
 
----
-
 ## 2026-12-05 — Propagate SW-LRO LAN identity validation failures
 
 - SW-LRO startup's setter rejected invalid addresses but had a void return type; `ei_open()` then continued. Convert it to an error-returning helper and route failures through `fail_open`. The LAN-IP ioctl now runs it against the validated temporary value before publishing the NVRAM mirror string.
 - Switch CLI source contract verifies start rollback and ioctl validate/set/publish ordering. Exact-head validation pending; hardware L4 remains NOT VERIFIED.
-
----
 
 ## 2026-12-05 — Reject invalid boot LAN identity before HW-LRO ring setup
 
@@ -177,23 +124,17 @@
 - Validate the boot LAN IPv4 before relinquish wait, secondary RX-ring allocation and register writes. Force-port mode remains exempt because it uses hard-coded addresses. Switch source contract now asserts validation-before-side-effects.
 - Parent main `af4be901b0568934a50c53143d59162af35b7333`; exact-head firmware L3 still pending. Hardware L4 NOT VERIFIED.
 
----
-
 ## 2026-12-05 — Fix RAETH LAN IPv4 parsing before LRO conversion
 
 - `ra_mac.c::str_to_ip()` cast pointers to individual bytes as `unsigned long *` for `kstrtoul()`, overwriting adjacent stack memory. SW/HW LRO setters ignored parse errors and could use an invalid or uninitialized address.
 - Centralized bounded decimal dotted-quad validation for ioctl, procfs and LRO conversion; parser output remains unchanged on failure and setters reject before state/register writes. Regression covers octet bounds, component framing and error paths.
 - Parent main `da927fde15f13199be4dc6fd298dc8ec336baf1b`; Switch CLI and XY-C1 exact-SHA validations pending. Hardware L4 remains NOT VERIFIED.
 
----
-
 ## 2026-12-05 — Fail closed on required factory EEPROM NVRAM publication
 
 - The initial `d9d0951ecbc4d56a4e9517a77b52a7b9abc721de` fix normalized required `regspec_code` and `secret_code` setter failures; exact EEPROM MTD #47470615579 PASS and exact XY-C1 #47470615730 completed detector, Build, TRX verification and artifact upload (L3 for that source).
 - Follow-up `21a022d35ae9dfdc447995338d14da8e1d752d21` extended immediate errno normalization to all four factory MAC setters through `eeprom_nvram_set_temp_checked()`. Its initial EEPROM checker failure #47471870827 was stale checker coverage, not a C regression; exact corrected checker/MTD #47471927827 PASS on `4c8df95520ad9e610c3aebc536af3d07ab5e67b4`.
 - Exact-source XY-C1 #47471870874 for product source `21a022d35ae9dfdc447995338d14da8e1d752d21` completed successfully: firmware-input detection, Build XY-C1, TRX verification and artifact upload all PASS. L3 is verified for that EEPROM source; hardware L4 remains NOT VERIFIED.
-
----
 
 ## 2026-12-05 — Preserve primary errno across firewall restore rollback
 
@@ -202,16 +143,12 @@
 - Add fault-injection tests for apply and snapshot errno precedence when rollback/cleanup callbacks overwrite errno, plus deterministic EINVAL for malformed successful snapshot output. Extend the firewall workflow source contract to require the helper calls and regression tests.
 - Source fix commit: `5d9a228f172d769151965d73b24b096c8b14866c`; XY-C1 #47427259062 PASS on that exact source SHA. FULLCONENAT lifecycle #47427664214 PASS on checker-only descendant `82d63b7aabd54011570bf82475b1e304f287846d`. The descendant comparison changes only the workflow and continuity docs; no production source changed. Hardware L4 remains NOT VERIFIED.
 
----
-
 ## 2026-12-05 — Scope Ralink SKU transaction activation to the 5 GHz band
 
 - `gen_ralink_config_2g()` calls the shared generator with `is_aband=0`. The 5 GHz block had an unbraced `if (is_aband)`: only `symlink_sku_file()` was conditional, while `sku_transaction_active = 1` ran for 2.4 GHz as well. The 2.4 GHz path then attempted to commit a zeroed/inactive transaction, received EINVAL, and returned failure after publishing its .dat file.
 - Added braces around the complete 5 GHz operation and extended the Ralink source checker to parse both band gates and require each SKU selection and activation flag to remain inside the matching branch.
 - The Ralink workflow already runs the checker and GNU89/ASan/UBSan publication regression; the XY-C1 path filter already includes `ralink.c`. Exact-head Ralink #47424161244 and XY-C1 #47424161206 Build/TRX/artifact passed on source SHA `b9f423797a2b76471b2415fe80c9b3ec95795673`; physical wireless hardware L4 remains NOT VERIFIED.
 - Parent main SHA: `7c43a763f0d3b7f3e462497aeb87bc98b7a4be19`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; hardware/router L4 NOT VERIFIED.
-
----
 
 ## 2026-12-04 — Entware bootstrap optional ash builtin compatibility
 
@@ -223,8 +160,6 @@ Parent main: `8d89b59eed67f1850d47391a8316c087d8d9cb8e`. Removed the optional `c
 - Hardware/router L4 remains NOT VERIFIED.
 
 Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to another caller-backed fix.
-
----
 
 ## 2026-12-02 — Cross-daemon identity hardening checkpoint
 
@@ -238,23 +173,17 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - Exact current-source XY-C1 #47012487464 on `bde13f9`: Build in progress; TRX/artifact pending. Firmware L3 and hardware L4 NOT VERIFIED.
 - AI handoff documentation contract #47013273661 PASS on latest documentation main `256f7e6e34aea530c77a1ff8b87382990f47c177` (the prior missing-heading failure was corrected and rerun #47013159504 PASS).
 
----
-
 ## 2026-12-02 — Close JFile sync and UDB record-rollback stream-pair gaps
 
 - Production commits `4377edb04ac30660ef054dd088c5ce9926019e80` and `19332feb1739a76e9ad0ac210c7914fa35571f43` close both FILE streams when journaled JFile durability barriers or UDB record/journal rollback operations cannot complete. Non-journal behavior is preserved.
 - Added linker-fault regressions for both JFile sync entry points and direct `UDBRecord_saveWithDatum_()` rollback failure, plus source-checker and CMake wrapper contracts. Commit `32305b017ced5eeaa3dc41e6e87994707257916d` fixes only the diagnostic newline escapes.
 - Exact-SHA Actions for these descendants were not exposed; no local configure/build/CTest was available. The source/test slices remain CI PENDING. XY-C1 Build/TRX/artifact and physical-router L4 are not verified on these SHAs.
 
----
-
 ## 2026-12-02 — Update remaining consumers of switch WAN-readiness status
 
 - Production SHA `4b109ad4e0f9735a41235686ad194a3846218088` renamed `init_bridge()`'s exported status and firewall policy argument from VLAN-only `switch_vlan_status` to `switch_wan_status`, published only after VLAN setup and PHY reconciliation.
 - Exact source-SHA Wireless #46934381983 and WAN DHCP #46934381980 failed at the old function signature; HTTPD security #46934381815 retained old firewall gate/argument assertions. Firewall Startup's inline policy argument was corrected by checker-only commit `cb5b1c52c001805dc638ca66816394ebc8e7429a`. This repair updates the remaining consumers without weakening the status/order contract.
 - Rerun Wireless, WAN DHCP and HTTPD checks on this exact commit. XY-C1 #46934381965 was pending at last poll; no firmware L3 or physical-router L4 claim.
-
----
 
 ## 2026-12-02 — Repair PID 1 source-contract whitespace and restore roadmap headroom
 
@@ -264,8 +193,6 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - Follow-up CI on `020d59b632ec791758adce98d3cc807fe7dff9ab`: Process lifecycle #46933811871 and handoff validator #46933811904 PASS. Mdev #46933811875 passed the shared PID 1 checker and all host policy tests, then exposed one remaining stale inline assertion that expected the removed `sysctl_status == 0` merge; the workflow contract now checks the first-error helper sequence. Exact-head rerun pending.
 - Exact-head follow-up `27803f9ea9b7b7403759c109e288cbfb85b7aebd`: the mdev inline checker retained a duplicated raw multiline assertion block and failed at line 294; AI handoff also required the exact `## Active task` heading. Commit `71d611d5156cc41a21bb31dd7752cc5b10c7b269` restored both contracts, but mdev then exposed a human-readable diagnostic assertion against a whitespace-compacted block (line 121); the next correction keeps compact ordering checks and raw diagnostic checks separately. Its exact XY-C1 run was host-only, so no L3.
 - This atomic checker/documentation repair is based on parent `1e9b0b8d12cca5e8b6d119e4d8a39b4c261497fb`; exact-head CI for this commit must establish the result.
-
----
 
 ## 2026-12-02 — Preserve chronological PID 1 boot initialization errors
 
@@ -277,22 +204,16 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - `execvp()` preserves the legacy shell fallback for executable text scripts without a shebang; the GNU89 helper regression covers that compatibility path. The PID 1 workflow also source-checks both boot call sites.
 - Exact-head PID 1/Process/NVRAM/XY-C1 results are PENDING at commit creation. No local test, firmware L3 or hardware L4 result is claimed.
 
----
-
 ## 2026-12-02 — Treat incomplete automount mount-owner snapshots as UNKNOWN
 
 - `mount_from_device()` now checks a retained final newline before parsing `/proc/mounts`; empty or unterminated inventories fail closed with status 3.
 - Regression covers an empty mount table and an otherwise well-formed six-column record whose final newline is missing. Workflow inline source assertions were updated after the old `cat`-assignment contract caused a real CI failure.
 - Exact main at handoff preparation: `20c8b3bc3b210e971dd874960f695f62bc40b74b`. CI evidence: USB run #46881909088 completed/success; Verify disk spindown fails closed when mount inventory is unavailable=success; Verify automount mount-owner inventory fails closed=success; Verify filesystem-check NVRAM reads fail closed=success; Verify whole storage caller graph, operation locks and failure propagation=success; Verify checked storage eject and firmware persistence gates=success. XY-C1 evidence: XY-C1 #46881073145 on 5d42cd6 completed/success; Build XY-C1=skipped; Verify TRX output=skipped; Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9=skipped; do not infer L3 from a skipped firmware build or a run on a different SHA.
 
----
-
 ## 2026-12-02 — Canonical removable block-device aliases in safe-eject inventory
 
 - Safe-eject mount and raw-swap matching now share canonical `sd*` / `mmcblk*` validation; zero and leading-zero partition aliases fail closed. Regression covers both families.
 - Exact USB storage, AP/router mode, HTTPD, Process inventory and NVRAM audits on `014f40f` PASS. XY-C1 Build is IN_PROGRESS; TRX/artifact are pending, so L3 is not claimed.
-
----
 
 ## 2026-12-02 — Validate automatic filesystem-check selector values
 
@@ -301,22 +222,16 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - Exact source/test chain: `ef020e0` strict parser; `b418c52` shell fixture newline correction; `99603d9` private temporary test state; `76220d1` umbrella checker marker correction. USB storage #46870809478 PASS on `76220d1` (FSCK step 47 and caller-graph/eject gate step 49); HTTPD #46870431705 and Process #46870431601 PASS on `99603d9`. XY-C1 #46870809316 skipped firmware Build/TRX/artifact; no L3 claim.
 - Latest production SHA `a893a1e` adds JFile journal-position fail-closed handling; exact SkipDB #46871224267, NVRAM #46871224217, Process #46871224299 and XY-C1 #46871224292 were pending at the latest checkpoint.
 
----
-
 ## 2026-12-02 — Fail closed on existing Entware feeds and updater failures
 
 - `opt-opkg-upd.sh` now validates existing `opkg.conf` before its installed-opkg success return. Only HTTPS and local `file:/` feeds are accepted; HTTP/FTP, malformed/unknown directives, missing/empty feeds and symlinked configs fail closed.
 - `opt-start.sh` mode 2 previously skipped validation when opkg already existed and discarded updater errors. It now validates existing installs and fails startup on updater failures. The shared updater adapter closes lifecycle fd 9 and preserves the updater status.
 - On `fba2756`, the updater status/descriptor test passed; USB hotplug #46861056588 passed with firmware BusyBox ash tests. Current Process #46861709557 is pending; inventory #46861709436 PASS; XY-C1 #46861709420 is building. No L3/L4 claim.
 
----
-
 ## 2026-12-02 — Bound repeated EINTR during JFile durability barriers
 
 - `JFile_hardSyncFileDescriptor_()` previously retried `fsync()`/Apple `F_FULLFSYNC` indefinitely on repeated EINTR. Shared policy allows eight consecutive retries; the next interruption fails, and existing callers close the failed persistence stream so UDB aborts rather than claiming durability.
 - Exact main `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`: SkipDBv2 Configure/build and CTest 59/59 PASS, including the journal fsync fault-injection test; Scheduler Restore PASS. XY-C1 #46850284864 remains in Build with TRX/artifact pending; NVRAM audit #46850284636 is in progress.
-
----
 
 ## 2026-12-02 — Reject duplicate unindexed live physical UDB PIDs during startup
 
@@ -324,21 +239,15 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - Startup now gathers only unindexed PIDs with overflow-checked allocation, sorts once and rejects duplicates; indexed PID-to-position validation and O(1) runtime lookup remain unchanged. Regressions cover duplicate PID 64 beyond index EOF and duplicate PID 1 in a released hole.
 - Exact main `e54e512d5c7deb9f2cf713af18b7534f85cd9402`: SkipDBv2 build/CTest 59/59 PASS, including `udb_record_storage_test`; AI handoff, Process inventory, NVRAM, MiniUPnP and 802.1x PASS. XY-C1 #46848756486 remains in Build; TRX/artifact pending. L3/L4 not claimed.
 
----
-
 ## 2026-12-02 — Reject malformed and negative MTD numeric options
 
 - Replaced permissive `strtoul(optarg, 0, 0)` handling for `-s/-p/-l/-o/-c` with strict base-0 parsing, complete input consumption, negative rejection and destination-width validation.
 - `-s` now rejects values above INT_MAX rather than silently truncating. Added host regression for syntax and integer/size overflow boundaries; exact MTD and XY-C1 checks are pending.
 
----
-
 ## 2026-12-02 — Bound consecutive MTD writer I/O interruptions
 
 - Shared MTD policy caps no-progress EINTR retries at eight and resets after positive I/O progress. Image-input reads retain bounded legacy EAGAIN retries; other synchronous paths retry EINTR only.
 - Applied to image input, NAND dump, image verification, JFFS2 source open/read and write-all helpers. Exact-host MTD and XY-C1 verification is pending; L3/L4 are not claimed.
-
----
 
 ## 2026-12-02 — Reserve unindexed physical UDB PIDs during startup allocator reconstruction
 
@@ -347,15 +256,11 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - Exact predecessor `85700d4`: SkipDBv2 Configure/build/CTest 59/59 PASS; MiniUPnP select/NFQUEUE/UDP and 802.1x PASS. AI handoff #46842657768 had a historical checkpoint omission, subsequently repaired.
 - Exact `0c0d030`: AI handoff #46842994099 failed only because root dev_log reached 122 records; this commit archives 103 records and retains 20. No product-source or firmware validation is inferred.
 
----
-
 ## 2026-12-02 — PID-index startup reconciliation
 
 - Added a startup-only physical-record/PID-index bijection check in `UDBRecovery.c` to reject stale or forged mappings into payloads while preserving O(1) indexed runtime access (`ed68179`).
 - Exact-head tests exposed compatibility requirements: allow a truly empty index (`pid_count == 0`), avoid mutating the live record cursor during validation, and keep low-level test rows indexed when reopening a UDB.
 - Source checkpoint `123dca840734a646f4a368b5548820941d1a255a`; exact-head Actions are recorded in `SESSION_HANDOFF.md`. L3 is not claimed without same-SHA Build, TRX verification, and artifact upload; L4 remains NOT VERIFIED.
-
----
 
 ## 2026-12-02 — Harden JFile and UDB free-list persistence boundaries
 
@@ -363,16 +268,12 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - UDB public first-empty pointer writes now require an actual EMPTY physical extent; persisted offsets are revalidated against the record chain, and trusted compaction/removal writes use a private internal helper (`b6b49a7`, `31b60ba`, `c458ed2`, `145ab84`).
 - Exact current SHA `145ab842`: SkipDBv2 regression/build PASS and Process inventory PASS. XY-C1 Build/TRX/artifact and NVRAM audit were still pending; L3 and L4 are not claimed.
 
----
-
 ## 2026-12-02 — Close SkipDBv2 dirty-queue OOM propagation gaps
 
 - Added length-delimited byte-prefix APIs while preserving CString compatibility; regression covers a binary prefix ending in NUL and adjacent nonmatching keys (`fa5aed26`).
 - Fixed insert/update/replace false-success after dirty-record queue allocation failure, with injected realloc-failure coverage and reopen verification (`2285629`).
 - Extended the OOM regression to fresh database root creation and fixed `SkipDB_open()` to return failure whenever root loading closes UDB (`ebe1144`).
 - Exact `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700` host regression: Build PASS, CTest 59/59 PASS; Process inventory, NVRAM audit and handoff contract PASS. XY-C1 Build was still running; TRX/artifact pending, so L3 is not claimed.
-
----
 
 ## 2026-12-02 — Restore AI roadmap size headroom after watchdog handoff update
 
@@ -398,42 +299,30 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - RAETH RX alignment/source slice SHA 4cc61a9: dedicated GE2/RX workflow #46397762008 PASS; same-SHA XY-C1 #46397761981 Build/TRX/artifact PASS (artifact 15368303062, 12,872,723 bytes).
 - infosvr packet/source production SHA 90c5159: same-SHA XY-C1 #46477370694 Build/TRX/artifact PASS (artifact 15406412430, 12,876,018 bytes). A later test placement fix (65bf4a7) and source-contract output fix (0014f12) make exact infosvr workflow #46478006970 PASS. The initial #46477370721 test compile failure and #46477576334 stale checker assertion are both superseded by these exact corrected checks.
 
----
-
 ## 2026-11-30 — Reject empty symbolic-link targets during BusyBox archive extraction
 
 - data_extract_all() retained a TODO for corrupted archives with a NULL symlink target. It passed the pointer to symlink(2), then formatted it with %s in the failure path, risking undefined variadic behavior.
 - Reject NULL/empty targets before filesystem operations. Add GNU89 helper cases and a real empty-linkname USTAR fixture; extend Storage tests and exact XY-C1 production path coverage.
-
----
 
 ## 2026-11-30 — Bound BusyBox PAX record spans before advancing parser cursor
 
 - process_pax_hdr() previously advanced its data pointer and subtracted the untrusted decimal record length before checking whether the record fit the remaining PAX buffer. The later unsigned-underflow check rejected the record, but the out-of-object pointer arithmetic was already undefined behavior.
 - Length is now checked as nonzero and no greater than the remaining header bytes before either pointer or size changes. GNU89 boundary regression and an end-to-end malformed 4 GiB PAX-length archive followed by a valid member are added to the existing BusyBox storage workflow.
 
----
-
 ## 2026-11-30 — Include BusyBox libarchive sources in the XY-C1 firmware trigger
 
 - Source fix SHA aa70d3224e35435e3f272a904c38e6fe9ba03036 launched the storage hotplug regression and AI handoff contract, but the XY-C1 workflow's explicit push path allowlist omitted libarchive tar production files. Therefore no exact-SHA firmware Build/TRX/artifact run was created; L3 is not claimed.
 - Added the TAR parser and policy header to the firmware workflow path allowlist, plus detector tests proving both production paths require a firmware build. The workflow file itself is a build-triggering path, so this follow-up should run the full target build on its exact SHA.
-
----
 
 ## 2026-11-30 — Reject negative and unrepresentable BusyBox tar member sizes
 
 - get_header_tar.c previously assigned getOctal(tar.size) directly to signed off_t. Its octal/base-256 parser can return unsigned representations of negative values; negative off_t lengths are overloaded by BusyBox copy helpers as absolute byte counts with write-error suppression. Convert only after checking against OFF_T_MAX, failing before extraction.
 - Added a GNU89 size-conversion regression for zero, the 32-bit boundary, ULLONG_MAX, invalid limits and output preservation, plus real BusyBox tar fixtures for negative octal and base-256 headers. The storage workflow builds BusyBox, runs both checks and watches the existing recursive BusyBox path filter. Exact SHA results are pending.
 
----
-
 ## 2026-11-30 — Prevent BusyBox tar --overwrite from following symlink and hardlink leaves
 
 - `tar --overwrite` used `ARCHIVE_O_TRUNC`, which bypassed `ARCHIVE_UNLINK_OLD` and opened existing leaves with `O_TRUNC`. A crafted archive could place a symlink before a same-name regular member and redirect a root extraction write; an existing hardlink could also share the truncated inode. `data_extract_all.c` now applies the unlink-old path to `ARCHIVE_O_TRUNC` too, then creates output with `O_EXCL`. Symlink/hardlink leaf deletion is non-following; a racing replacement is rejected.
 - Regression covers symlink target contents, hardlink inode link-count/content preservation and missing paths. Exact SHA `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c`: HTTPD security #46527247259, BusyBox/ash storage #46527247227, Process #46527247240, NVRAM #46527247281 and AI handoff #46527247125 all PASS. BusyBox action compiled `data_extract_all.o`.
-
----
 
 ## 2026-11-30 — Close VSFTPD upload, USB identity and HW NAT selector slices
 
@@ -443,89 +332,61 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - `721ce2f`: rejects leading-zero SCSI/MMC device aliases. USB storage #46522107790, NVRAM #46522107892 and Process #46522107826 PASS; XY-C1 #46522108108 remains in progress at Build XY-C1.
 - `4f68b9e`: process-lifecycle checker now protects the explicit MiniUPnP stop gate in `flash_firmware()`; Process run #46522609305 was in progress. No current-source L3 claim until the later production SHA has Build, TRX and artifact success.
 
----
-
 ## 2026-11-30 — Publish FRP archive extraction atomically
 
 - FRP package extraction now stages the verified archive privately, rejects unexpected/traversal members, validates both role binaries and publishes with one same-filesystem rename. An injected mid-extraction failure leaves no visible partial package and can be retried.
 - Local GNU/POSIX shell regression PASS; exact FRP workflow and same-source XY-C1 Build/TRX/artifact pending.
-
----
 
 ## 2026-11-30 — Restore AI handoff roadmap size headroom
 
 - AI handoff docs #46301226107 failed on SHA `746a3978` because the live dashboard was 131,599 bytes (limit 131,072). Removed superseded post-matrix 2022/23 checkpoint notes; the module dashboard, priority queue, working rules and verification matrix remain, while legacy roadmap snapshots stay indexed and hash-checked.
 - HTTPD source-checker ownership assertion was fixed on `3409133d`; exact HTTPD auth/security run #46301479544 PASS. Exact-head AI docs rerun pending.
 
----
-
 ## 2026-11-30 — Fix truncated HTTP discovery requests
 
 - The networkmap HTTP probe used a 14-byte buffer although `GET / HTTP/1.1` itself is 14 bytes; its NUL terminator forced truncation before the final version digit, and the Host header was never sent. The probe now uses a checked bounded formatter and refuses partial requests before writing.
 - GNU89/Werror ASan/UBSan policy coverage verifies complete request bytes, truncation handling and invalid inputs. Exact SHA `746a3978` networkmap #46301226138, Process #46301226064 and MiniUPnP #46301226134 PASS. XY-C1 #46301346243 on product SHA `d2c620c0` remained at Build; TRX/artifact pending. Router hardware interoperability remains unverified.
-
----
 
 ## 2026-11-30 — Require DHCPv6 interface-index ancillary data at socket startup
 
 - DHCPv6 now fails startup if neither the modern nor supported legacy IPv6 packet-info socket option can be enabled. The receive path requires the ancillary interface index to accept valid Replies; the former generic helper silently ignored `setsockopt()` failures.
 - Added GNU89/Werror ASan/UBSan fault-injection coverage, source-order contracts and the XY-C1 production-header path trigger. Exact-head DHCPv6 IA regression and firmware Build/TRX/artifact pending; hardware interoperability NOT VERIFIED.
 
----
-
 ## 2026-11-28 — Tighten USB storage hotplug and automount security
 
 - Exact whole-disk eject and mdev action grammar; private automount placeholders and fsck logs; protect /media before mdev. Storage/Process/WebDAV/HTTPD/inventory L2 PASS on source `3693c17b`; exact-main XY-C1 Build/TRX/artifact pending on `e373a44`.
-
----
 
 ## 2026-11-28 — Reject SmartDNS NVRAM directive injection
 
 - Validate base daemon tokens, numeric selectors and static upstream address/group/port before emitting generated directives; regress newline injection in the config generator.
 
----
-
 ## 2026-11-28 — Align checked NVRAM startup contracts
 
 - Updated the optional-start NVRAM fixture and AliDDNS shared-autostart source checker for `nvram get_checked`; indexed the part-039 development-log shard using its full repository path.
-
----
 
 ## 2026-11-28 — Make DHCPv6 IA configuration publication crash-durable
 
 - Fsync staged DHCPv6 config contents before close/rename and the containing directory after rename; propagate directory-sync errors. Regression covers success, missing/symlinked parents and injected post-rename sync failure.
 
----
-
 ## 2026-11-28 — Persist USB modem identity directory updates
 
 - Sync the containing directory after successful modem identity metadata rename and unlink, and after metadata-directory preparation; regression covers successful, missing and symlinked parent paths.
-
----
 
 ## 2026-11-28 — Make OpenVPN file publication directory-durable
 
 - OpenVPN credential and config publishers now fsync the containing directory after successful atomic rename, using no-follow parent-directory open. Tests cover successful, missing and symlinked parents.
 
----
-
 ## 2026-11-28 — Repair media-config directory sync CI contract
 
 - Update the MiniDLNA/Firefly source assertion to require `O_DIRECTORY|O_NOFOLLOW`, matching the helper's strengthened no-follow parent-directory open. No production source rollback.
-
----
 
 ## 2026-11-28 — Make proxy config publications directory-durable
 
 - MiniUPnP and IGMP proxy now fsync the containing directory after successful atomic config rename; shared barrier uses `O_DIRECTORY|O_NOFOLLOW`. Tests cover success, missing parent and symlink parent.
 
----
-
 ## 2026-11-28 — Make media-server config publication directory-durable
 
 - MiniDLNA and Firefly now fsync the parent directory after successful atomic config rename; propagate directory-sync errors rather than claiming durable publication. Shared helper and C regressions cover successful and missing-parent sync.
-
----
 
 ## 2026-11-28 — Enable BusyBox ash command builtin for firmware lifecycle scripts
 
@@ -535,13 +396,9 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 
 - Reject symlinked Aria2 config/download directories and config/session files before privileged file creation, secret migration or recursive permission changes; recheck directories created by the launcher. Host regression is wired into the USB storage workflow.
 
----
-
 ## 2026-11-28 — Reject symlinked Transmission storage directories
 
 - Reject existing/dangling config, download, incomplete and watch directory symlinks before root writes or recursive permission/ownership changes; recheck created directories. Host regression covers production call sites and target preservation.
-
----
 
 ## 2026-11-28 — iperf3 fail-closed process discovery
 
@@ -551,14 +408,10 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 
 - Replaced ps/grep counts with per-role executable+argv identity; UNKNOWN fails closed.
 
----
-
 ## 2026-11-27 — Redsocks identity-bound stop signalling
 
 - Replaced name-wide TERM/KILL with captured PID/start-time and `/proc/PID/exe` checks. Revalidate before each signal; fail closed on PID reuse and foreign same-comm processes.
 - Regression covers foreign executables and PID reuse. Linux 4.4 lacks pidfd, so a check-to-signal race remains; router L4 is unverified.
-
----
 
 ## 2026-11-26 — Verify package-client absence with complete procfs inventory
 
@@ -566,22 +419,16 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - Shared process lifecycle now cross-checks a complete numeric procfs inventory, validates each live PID's stat and cmdline, matches NUL-separated argv, fails UNKNOWN on incomplete metadata, and re-runs pgrep for late arrivals. Exact shell regression covers false-negative pgrep, late start and incomplete cmdline.
 - Exact-head Process lifecycle and XY-C1 Build/TRX/artifact checks remain required; no hardware L4 claim.
 
----
-
 ## 2026-11-25 — Adbyby memory-helper process inventory
 
 - Process discovery reads command-line arguments before requiring an executable link, so empty/nonmatching proc entries are ABSENT non-candidates rather than UNKNOWN. Matching helper argv still requires a supported shell interpreter and, for relative invocation, verified cwd; unreadable candidate metadata remains fail-closed.
 - Added empty-cmdline/no-exe regression coverage and repaired the stop-postcondition fixture boundary. Exact-head Actions and XY-C1 status are recorded in `SESSION_HANDOFF.md`.
-
----
 
 ## 2026-11-25 — AdGuardHome persistent working directory
 
 - AdGuardHome v0.107.48 documents `-w` as the directory for filter data, query logs and other state. The launcher previously selected volatile `/tmp/AdGuardHome`, then deleted it after every successful stop; the already-created `/etc/storage/AdGuardHome` directory was unused.
 - Startup now creates/validates the persistent directory, enforces owner-only mode 0700 before DNS/firewall mutation and binds process identity to the exact persistent `-w` argument. Stop retains all data across ordinary restarts.
 - Regression covers mode, symlink/FIFO/type and permission failures, exact argv, and persistent sentinel retention after no-process/graceful/forced stop. Exact-head AdGuardHome/Process/XY-C1 validation pending; hardware L4 NOT VERIFIED.
-
----
 
 ## 2026-11-25 — VPN DNS replace mode
 
@@ -594,8 +441,6 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - GNU89 ASan/UBSan positive and negative cases cover valid/empty lists, withdrawals, hostname/IPv4/prefix/malformed tokens, CR/LF injection and overlong values. `WAN IPv6 static DNS literal validation` #45710242187 PASS on exact source SHA `c0926c379f6f9774d4992ef550353a98a347a690`.
 - Same-SHA WAN route #45710242121, WAN DHCP callback #45710242082, 6rd #45710242043, IPv6 service-type #45710241898, HTTPD #45710242155, Process #45710242116 and NVRAM #45710242112 also PASS. XY-C1 #45710242062 remained IN_PROGRESS at Build XY-C1; TRX/artifact pending.
 
----
-
 ## 2026-11-25 — VSFTPD HTTP response ordering and WAN 6RD relay-list support
 
 - VSFTPD HTTP GET now sends 200 only after RETR completes ACL validation, descriptor-relative no-follow open, regular-file and anonymous-read checks; pre-transfer failures return HTTP 400/403/404 with an empty body. The exact source-order/error-contract regression passed VSFTPD #45707415023 on `6534ff95`; Process inventory #45707415097 passed. The workflow does not emulate a live HTTP client.
@@ -603,15 +448,11 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - CA trust-store installation/startup rejects empty, non-regular and symlinked bundle paths; mocked and real-tar regressions include empty/directory/symlink entries and preserve unrelated optional-service startup. AliDDNS API transport #45705446010 PASS on `22b2a943`.
 - STOU candidate lookup is limited to 128 probes and reports EAGAIN when exhausted rather than repeating the bounded scan; VSFTPD workflow #45705011734 PASS on `8522ac96`. Current XY-C1/NVRAM checks for `6534ff95` were still pending at checkpoint; no current-source L3 claim.
 
----
-
 ## 2026-11-25 — Prevent shell injection in AdGuardHome daemon config argument
 
 - The background launch interpolated `ADG_CONFIG_FILE` into an `eval` string, causing the path to be reparsed as shell syntax. A path containing shell metacharacters could append commands to the root-launched service operation.
 - Replaced eval with a direct command invocation and separately quoted config argument. The adversarial regression passes a path containing spaces, semicolon, marker command and comment delimiter; it asserts exact argv preservation and no marker creation.
 - Existing AdGuardHome lifecycle/security suite and source checker are extended. Exact-head AdGuardHome/Process/NVRAM/AI/XY-C1 validation pending; MIPS/physical-router L3/L4 NOT VERIFIED.
-
----
 
 ## 2026-11-25 — Propagate DHCPv6 NoBinding re-establishment failures
 
@@ -619,41 +460,29 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - The NoBinding path now captures the status, clears stale errno before the operation, maps errno-less failure to EIO, and returns the first IA error through the existing delayed Reply retry path. Added a GNU89 policy regression and Python source-order contract.
 - Local GNU89 ASan/UBSan error-normalization tests PASS; parent exact-head DHCPv6 IA workflow #45700172634 PASS. This commit's exact-head checks remain pending. MIPS/physical-router L3/L4 NOT VERIFIED.
 
----
-
 ## 2026-11-25 — Avoid 32-bit overflow in DHCPv6 IA default timer ratios
 
 - DHCP lifetimes are unsigned 32-bit values; `0xffffffff` is reserved for infinity, leaving very large finite lifetimes valid. `update_ia()` previously computed default T2 as `duration * 4 / 5` and adjusted T1 as `t2 * 5 / 8`. Multiplication overflowed before division and could schedule premature Renew/Rebind exchanges.
 - Added exact quotient/remainder helpers for 4/5 and 5/8, applied to default T2 and both T1 correction sites. No 64-bit division or rounded-up result is introduced.
 - GNU89 ASan/UBSan boundary tests cover zero/small inputs, normal values, 2,000,000,000 seconds and maximum finite lifetime; the Python source checker prevents reintroduction of either overflowing expression. Focused local test PASS; exact-head Actions pending. MIPS/physical-router L3/L4 NOT VERIFIED.
 
----
-
 ## 2026-11-25 — USB modem driver unload postcondition
 
 - Unload verifies module absence; held-reference/UNKNOWN states block driver-family and QMI/cache transitions. Delay occurs only after confirmed removal.
 - GNU89 regression covers postcondition/removal accounting; exact USB workflow #45677107277 PASS on `ed0c1d9`. Latest-source L3 still requires Build/TRX/artifact; physical L4 NOT VERIFIED.
-
----
 
 ## 2026-11-25 — DHCPv6 IA lease expiry before kernel publication
 
 - Fixed a partial-publication timeout gap: update_prefix6() previously updated per-prefix expiry only after every downstream address add succeeded. A later failure could leave earlier installed addresses without their updated expiry timer while Reply retry continued.
 - Finite valid-lifetime expiry is now armed/reset before any fallible PD/NA add; infinite lifetime disarms an older finite timer; zero lifetime performs cleanup and returns before additions. GNU89 policy boundary fixture and source-order assertions added. Exact DHCPv6 IA #45647751899 and Process inventory #45647752064 PASS on cb8f014; WAN DHCP callback #45647751951 and USB storage #45647752298 PASS. AI handoff #45647751963 failed only because roadmap exceeded its 131072-byte hard limit; XY-C1 #45647751940 and NVRAM #45647752146 remain in progress.
 
----
-
 ## 2026-11-25 — WAN / DHCPv6 checkpoint
 
 - WAN gateway parser uses strict `inet_pton(AF_INET)`; GNU89 fixture rejects ambiguous legacy forms. Focused ASan/UBSan harness PASS; exact Actions pending.
 - DHCPv6 IA #45639743488 and #45641451632 PASS (`541c65d`/`5de975b`); XY-C1 #45641159900 on `98b5503` still building at last poll (TRX/artifact pending). Callback rollback #45620475975 PASS (`4180e4d`).
 
----
-
 ## DHCPv6 IA (2026-11-25)
 - IA add/remove and PD publication failures retain retryable state; GNU89 sanitizer regressions cover retry boundaries.
-
----
 
 ## 2026-11-25 状态增量：跨模块网络与打印数据边界
 
@@ -668,68 +497,46 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 
 - 移除旧文本行号解析；以精确 -C/-D 清理重复跳转，检查 -S/-F/-X/-A 状态并回滚部分安装。REMOTE_IP 在清理前按十进制 IPv4 校验；回归覆盖重复重建、检查/删除失败和部分发布回滚。
 
----
-
 ## 2026-11-24 状态增量：SmartDNS 启动回滚计数
 
 - DNSMasq 源码合同将 Start rollback 调用预期数从 7 更新为 8，纳入新增 firewall 安装失败回滚分支。
-
----
 
 ## 2026-11-24 状态增量：同步 DNSMasq SmartDNS 停止合同
 
 - `check_smartdns_dnsmasq_config.py` 改为要求先清理 NAT redirect，再停止 SmartDNS daemon，避免遗留重定向指向已停止服务。
 
----
-
 ## 2026-11-24 状态增量：SmartDNS 现有 DNSMasq 回归适配
 
 - 更新 `dnsmasq_config_preservation.sh`，同时加载新增 firewall add/delete helper 与 dispatcher；源码合同禁止 dispatcher 绕过状态包装器直接调用 iptables。
-
----
 
 ## 2026-11-24 状态增量：SmartDNS 停止顺序修正
 
 - 停止 SmartDNS 时先完成 NAT redirect 清理，再停 daemon；清理失败保持 daemon 与持久状态以供重试。源码合同固定该顺序；首轮 firewall shell 回归已在 exact SHA 运行通过。
 
----
-
 ## 2026-11-24 状态增量：SmartDNS NAT 状态传播
 
 - `Change_iptable()` 增加规则检查/删除 helper：缺失规则幂等，检查/删除错误保留首个状态；启动失败进入回滚，停止仅在 NAT 清理成功后删除持久状态。新增 IPv4/IPv6 回归与源码合同。
-
----
 
 ## 2026-11-24 状态增量：PPPoE-MWAN 按实际 LAN mask 生成源匹配
 
 - `detect.sh` 不再假设 LAN 永远为 /24：读取 `ifconfig br0` 的当前 netmask，校验连续前缀后将 CIDR 用于 mangle 与 NAT；回归覆盖 /16 生效及非连续掩码在清理旧规则前拒绝。
 
----
-
 ## 2026-11-24 状态增量：PPPoE-MWAN IPv4 前导零歧义
 
 - `detect.sh` 的 IPv4 校验现在拒绝多位前导零 octet：bundled iptables 1.8.7 的 `xtables_strtoui(..., base=0, ...)` 会将 `010` 解析为八进制。回归在旧规则清理前注入歧义静态源地址，并确认 firewall/route 保持不变。
-
----
 
 ## 2026-11-24 状态增量：AP hosts.static 分支绑定
 
 - 修复 `create_hosts_lan()` 缺失花括号导致 `else` 绑定错误、成功读取时可能误报跳过静态 hosts；workflow 源码合同固定安全检查/加载失败/不安全文件三条分支。
 
----
-
 ## 2026-11-24 状态增量：DNSMasq static-ARP 地址解析一致性
 
 - BusyBox 1.24 `arp` 使用 `INET_resolve()`/`inet_aton()`；多位前导零 octet 会按八进制解释。静态 ARP 地址校验现在拒绝这类十进制/八进制歧义，GNU89 回归和 workflow 源码合同覆盖该解析链。
-
----
 
 ## 2026-11-24 状态增量：DHCPv4 subnet mask 前缀校验
 
 - 修复 `mton()` 将任意掩码的置位数量误当作 CIDR 前缀长度的问题；非连续掩码（例如 `255.0.255.0`）此前会被导出为 `mask=16`，误导配置脚本。
 - 新增严格 host-order 连续前缀校验；非法 DHCPACK 在脚本执行/租约发布前重试并保留 renewal lease，回归覆盖 /0、/1、/24、/32 和非连续掩码。另修复 DHCPv6 expired-timer unsigned-underflow，并同步更新回归输出标签检查。
-
----
 
 ## 2026-11-24 状态增量：BusyBox udhcpc 选项位图 UB
 
@@ -737,13 +544,9 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - 新增 unsigned `1U` 位掩码策略并让 `BMASK` 统一调用；GNU89 回归覆盖 bit 30/31、32/63 跨 word 和 option 255；脚本源合同确保 `fill_envp` 不回退到有符号移位。 同一重试策略现在也将合法 `-A 0` 的 leasefail 与成功 DECLINE 重试延迟限制为至少 1 秒，避免忙循环。
 - 父 SHA `bccbe535` 的 Process/Lifecycle、Process inventory、HTTPD、WAN DHCP、NVRAM boundary 与 AI docs 均 PASS；XY-C1 Build 仍 PENDING，L3 未验证。
 
----
-
 ## 2026-11-23 状态增量
 
 - JS 输出安全基线：`51bd80e`；HTTPD 51/51、Process 5/5 PASS；XY-C1 待覆盖此 SHA。
-
----
 
 ## 2026-11-23 状态增量：DDNS JavaScript 输出上下文
 
@@ -751,15 +554,11 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - 生产源码提交 `edc313cdf61b4c888ead94e019cc1f4c87f02ffa`；HTTPD 工作流检查随后在 `6cb5c168`、`2a50ce0c` 两个原子修正提交中完成校准。精确当前 main `2a50ce0c` 的 HTTPD 安全回归及 AI handoff contract 均 PASS；NVRAM audit `#45295392634` PASS。
 - XY-C1 run `#45295392702` 对应生产源码 SHA `edc313cd`，最近观察仍在 Build（37/44），TRX 与 artifact 尚未确认；不宣称 L3。备份分支保持只读。
 
----
-
 ## 2026-11-23 状态增量：HTTPD NVRAM group / AiDisk 输入边界
 
 - Group compaction 在事务锁内复核调用方 count snapshot；Group Add 已改为单事务、全列 snapshot、count 最后发布、失败回滚，并将失败返回给 HTTP 500。回归覆盖 count 读取失败、目标列写入失败、count 已写入后报告失败，以及回滚不完整。
 - AiDisk 文件夹名在树视图的文本节点与 title 属性全部 HTML 转义；移除组索引解析不再静默截断长值后只接受数字前缀，保持精确 `-1` 终止符。HTTPD 精确 SHA `c7bcd00d` 的 51 步回归全部 PASS。
 - 当前 main `c7bcd00d`：Process inventory PASS；NVRAM transaction-boundary audit PENDING（12/14）；产品源 SHA `96431bbd` 的 XY-C1 Build/TRX/artifact 尚在 Build 阶段，故 L3 暂不宣称。备份分支只读未动。
-
----
 
 ## 2026-11-23 状态增量：RAETH MDIO / Switch 初始化
 

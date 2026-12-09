@@ -1,3 +1,12 @@
+## 2026-12-10 — Compact roadmap and verify daemon signal-wait regressions
+
+- Parent main SHA: a46b0edcba1cff12c25d4b4a6ddebbf70825d2a7. Handoff docs workflow #48403334402 failed only because REFACTOR_ROADMAP.md was 132,316 UTF-8 bytes, above the 131,072-byte guard. Replaced duplicated runsvdir top entries with one concise verified record and removed repeated horizontal-rule whitespace; new size is 130624 bytes (saved 1692 bytes).
+- Exact-head runsvdir workflow #48402748768 passed both policy executables and source integration; runsvdir process inventory #48402748827 passed. Telnetd bounded EINTR workflow #48403170208 and process inventory #48403170236 passed after the fixture was corrected to nine EINTR outcomes (initial attempt plus eight retries).
+- On exact SHA a46b0edcba1cff12c25d4b4a6ddebbf70825d2a7, iproute2 exact-child waitpid EINTR regression #48403334455 and workflow-size guard #48403334484 passed. Process lifecycle inventory #48403334827, HTTPD #48403334427, NVRAM #48403334340 and XY-C1 firmware validation #48403334447 were still in progress at checkpoint.
+- This commit changes documentation only. Verify the AI handoff docs workflow on the resulting SHA; no MIPS/TRX/hardware L4 claim.
+
+---
+
 ## 2026-12-10 — Keep runsvdir service respawn guard wired to pending control signals
 
 - Parent SHA: 515fde652b827536a34206ea48813f293c0d106e. Final source review found one remaining consumer of the former shared bb_got_signal slot in runsv(): its early guard stopped starting services after a control signal. After moving handlers to the new local sig_atomic_t bitset, that read would stay zero and could allow additional runsv children to launch during shutdown. Moved the pending bitset declaration ahead of runsv() and updated the guard to consult it.
