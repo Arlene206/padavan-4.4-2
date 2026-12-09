@@ -1,3 +1,14 @@
+## 2026-12-09 — Harden asynchronous signal snapshots and signal-mask failures
+
+- **rp-l2tp** — `25d614b0b8dfa7369e9e58683a5699fc305830a4` fixes the `DoPipe()` read/clear race by blocking the corresponding signal across the snapshot, requeues/wakes on mask-restore failure, and rejects out-of-range signal indices. Exact focused run #48412595308 PASS.
+- **BusyBox inetd** — `586099a39fbee26e3bfb8c42f45ffda57baadf39` adds checked managed-signal mask construction and restoration. Its first focused test exposed a missing `<string.h>`; `863c466dbf975de3e337d2c4a9a74d782f2c4a3d` adds it, and exact regression #48413406743 PASS.
+- **PPPD** — `7832215036867a94e346f3ced702c2c10d4bd81e` checks all handled-signal mask construction/block/unblock operations and fails closed on syscall errors. `4c8fd5e5332977526ef3452496108cd80666ba3e` consumes and applies SIGUSR1 debug-toggle state while managed signals remain blocked. `6b295f1cff603a5b57d6dfdf2c5b3146a6b705e2` aligns the existing PID-file checker with the new signal path; an intermediate run failed because the checker referenced `re` without importing it. `9280cd09e4d0d2bcfc21fbe09c320700decf3367` removes that dependency. Exact PPPD regression #48414971778 PASS on the final checker/source SHA, including GNU89/Werror/ASan/UBSan policy tests and both production source checks.
+- **UDPXY** — `67c5d9d83277ab41faf430a01388564605ef7872` adds checked `sigemptyset`/`sigaddset` construction and testable, failure-aware `sigprocmask` operations to both select and pselect server loops. Early errors now enter a cleanup path; the original signal mask is restored only when successfully captured. Exact workflow #48416084378 PASS, including all existing signal/fork/wait regressions plus the new signal-mask compile/run and source checker. Select descriptor regression #48416084340 PASS.
+- On `67c5d9d83277ab41faf430a01388564605ef7872`, workflow-size guard #48416084410, handoff contract #48416084591, process lifecycle inventory #48416084477 and HTTPD #48416084469 PASS. NVRAM #48416084280 and XY-C1 firmware validation #48416085036 remained in progress at the last poll; retrieve their final exact-SHA outcomes before relying on them.
+- Validation boundary: host-side GNU89/Werror/ASan/UBSan and source-integration tests only for these changes. No physical XY-C1 router or target firmware/TRX result is claimed.
+
+---
+
 ## 2026-12-10 — Keep roadmap within the handoff workflow size limit
 
 - AI handoff workflow #48407274084 found `REFACTOR_ROADMAP.md` at 131391 bytes, 319 above the 131072-byte limit. Consolidated duplicate runsvdir notes and compressed one historical PID 1 summary; detailed evidence remains in `dev_log.md`/Git history. The roadmap is 129185 UTF-8 bytes; recheck the handoff workflow on this docs commit.

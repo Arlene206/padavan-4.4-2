@@ -5,22 +5,27 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Development branch: main; latest code checkpoint is `55410e690bf839c26e85738ef246621ec4ad7a62`. The current source slice repairs runsvdir's signal-script child reaping and bounds repeated EINTR; exact-head focused CI #48406884304 passed. The intermediate checker-only failure on #48406503985 was corrected and superseded by #48406706995 and #48406884304 (both PASS).
-- Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, move, delete, merge or use for development.
-- Closed legacy PR #1 (AliDDNS CA bootstrap/HMAC) was audited file by file; current main already contains its meaningful source, tests and workflow, with subsequent hardening. No port or merge is required.
-- Startup recovery (protocol, handoff, live main, roadmap, log index, recent log entries, branch inventory and legacy PR inventory) was performed once this session. Do not repeat broad audits without material repository changes.
+- Latest validated source checkpoint: `67c5d9d83277ab41faf430a01388564605ef7872` (main). A documentation-only checkpoint may follow this code SHA.
+- Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains immutable; never modify, move, delete, merge or use it for development.
+- Startup protocol and handoff recovery were performed once in this session. Do not repeat broad startup audits or re-check already completed source changes without a material code change.
+- Keep all work on main using complete blobs + one Git tree + one commit, then a non-forced expected-SHA ref update. Never force-push.
 
-## Active task
+## Active development checkpoint
 
-BusyBox `runsvdir` SIGCHLD lifecycle during `-s SCRIPT`:
+This session completed four source-level hardening slices and their test/CI follow-ups:
 
-- Source commit `64f2cf5ad69d8f0950ac160cbf07381710d93156` fixes a service-supervision bug: the temporary waitable-SIGCHLD window used `wait()`, which may reap a `runsv` service child before the signal-script child. The old helper discarded that non-script PID, leaving `sv[i].pid` stale and preventing the normal event loop from respawning the service.
-- The wait policy now reports every non-script child reaped by `wait()` to a callback. The production callback clears the matching service PID and sets `need_rescan` before the previous SIGCHLD disposition is restored.
-- Follow-ups: `72e91ff27b6cc5b5f5f4a40e28021aa8eb1d59e2` fixes the test fixture's callback arguments/observer initialization; `93ce7701f46619888f9331c1859a5b804931f754` aligns the production checker with the callback call signature; `55410e690bf839c26e85738ef246621ec4ad7a62` caps repeated wait EINTR retries at eight retries (nine total wait attempts).
-- Exact-head focused runsvdir workflow #48406884304 PASS on `55410e690bf839c26e85738ef246621ec4ad7a62`: both GNU89/`-Werror` ASan/UBSan policy executables and the production source checker passed. The pending-signal regression also passed.
-- Process lifecycle inventory #48406884279 PASS on the same SHA; artifact #16335377639 is a lexical inventory only, not semantic proof. HTTPD regression #48406884413 PASS. NVRAM audit #48406884330 and USB hotplug regression #48406884623 were still in progress at last check.
-- Earlier focused run #48406503985 failed only because the checker still searched for the old one-argument wait call; C compile and both C executables passed. Checker follow-up #93ce then passed on #48406706995; final bounded-retry code passed on #48406884304.
-- No XY-C1 firmware Build/TRX artifact or physical-router validation is claimed for this slice. Backup remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+1. **rp-l2tp signal dispatch race** — commit `25d614b0b8dfa7369e9e58683a5699fc305830a4`. `DoPipe()` now blocks each corresponding signal across flag read/clear, so a same-signal event cannot be erased between the operations; restore failures requeue and wake the pipe; signal-index bounds are strict. Exact focused regression #48412595308 PASS.
+2. **BusyBox inetd managed-mask failures** — commit `586099a39fbee26e3bfb8c42f45ffda57baadf39`; the mask builder/restore helper now checks every signal-set and `sigprocmask` operation and fails closed. The first focused attempt exposed a missing `<string.h>` include in the test; follow-up `863c466dbf975de3e337d2c4a9a74d782f2c4a3d` fixed it. Exact focused workflow #48413406743 PASS.
+3. **PPPD signal-mask and debug-toggle safety** — source commit `7832215036867a94e346f3ced702c2c10d4bd81e`; follow-up `4c8fd5e5332977526ef3452496108cd80666ba3e` consumes/applies the SIGUSR1 debug-toggle while managed signals remain blocked; `6b295f1cff603a5b57d6dfdf2c5b3146a6b705e2` and `9280cd09e4d0d2bcfc21fbe09c320700decf3367` repair the legacy PID-file source checker. An earlier checker run failed due an undeclared regex helper; the final checker no longer relies on it. Exact PPPD regression #48414971778 PASS on `9280cd0...`, including the signal-mask compile/run and production source check.
+4. **UDPXY select/pselect signal masks** — commit `67c5d9d83277ab41faf430a01388564605ef7872`. Both server-loop variants now validate `sigemptyset`/`sigaddset`, check mask transitions, save whether an original mask was captured, and use a cleanup path that restores only a valid saved mask. The select variant no longer ignores unblock/reblock errors. Added injected GNU89/Werror ASan/UBSan tests and a production source checker. Exact workflow #48416084378 PASS; select descriptor regression #48416084340 PASS.
+
+The development work above is host-side source/test validation. Do not claim a target firmware/TRX artifact or physical-router validation unless a later exact-SHA workflow and device run prove it.
+
+## Immediate next task
+
+- First retrieve final exact-SHA results for NVRAM transaction audit #48416084280 and XY-C1 Firmware Validation #48416085036 on `67c5d9d83277ab41faf430a01388564605ef7872`. Both were still `in_progress` at the last check; inspect logs if either fails.
+- Then continue source review from the current UDPXY area, beginning with the remaining signal-set construction and `sigaction.sa_mask` setup in `trunk/user/udpxy/src/udpxy.c`. Make another source change only if a concrete unsafe or unchecked failure path is confirmed.
+- Do not repeat the completed rp-l2tp, inetd, PPPD or UDPXY server-loop signal-mask work.
 
 ## Completed source changes
 
@@ -85,28 +90,27 @@ BusyBox `runsvdir` SIGCHLD lifecycle during `-s SCRIPT`:
 
 ## Verification boundary
 
-- Current exact main SHA `55410e690bf839c26e85738ef246621ec4ad7a62`: BusyBox runsvdir SIGCHLD lifecycle regression #48406884304 PASS; Process lifecycle inventory #48406884279 PASS (lexical artifact #16335377639); HTTPD Authentication and Security Regression #48406884413 PASS. NVRAM transaction audit #48406884330 and USB hotplug regression #48406884623 were in progress at last check; inspect their final states before relying on them.
-- Run #48406503985 on `72e91ff27b6cc5b5f5f4a40e28021aa8eb1d59e2` failed at the production checker because its locator still expected `runsvdir_wait_for_child(pid)`; both C compile/run stages had passed. Checker fix #93ce passed run #48406706995; latest policy including bounded EINTR passed run #48406884304.
-- The latest source slice has host GNU89/Werror/ASan/UBSan validation only. No XY-C1 Build/TRX/artifact or physical-router L4 result is claimed.
-
-- Latest source checkpoint `2b9e093de424cde2b591ad62951743ce6039c550`: BusyBox inetd deferred SIGCHLD regression #48399563566: failure; HTTPD Authentication and Security Regression #48399563551: success.
-- Inetd SIGCHLD base `bbbe4fc5dadde5252250873a90d1fb4dd8124345`: GitHub Actions Workflow File Size Guard #48397975009: success; HTTPD Authentication and Security Regression #48397974649: success; AI handoff documentation contract #48397974995: success; BusyBox inetd deferred SIGCHLD regression #48397975151: success; Process lifecycle inventory - bbbe4fc5dadde5252250873a90d1fb4dd8124345 #48397974975: success; USB storage hotplug stability regression #48397974847: cancelled; NVRAM transaction boundary audit #48397974932: cancelled; Process inventory and lifecycle fail-closed regression #48397974857: success; XY-C1 Firmware Validation #48397974805: success.
-- Inetd checker delimiter follow-up `2b9e093de424cde2b591ad62951743ce6039c550`: BusyBox inetd deferred SIGCHLD regression #48399563566: failure; HTTPD Authentication and Security Regression #48399563551: success.
-- PoPToP source `79172f21959d722d41a609500cb67c1fbbc258e0`, checker fixes `6be45a5489b3ae72017fef7184eae85ded9ef908` plus self-contained correction: recheck each exact-SHA Actions run before relying on it.
-- BusyBox timeout `fea0ce77dac7d1af0bb6be56328906da94239029`: focused workflow #48394447425 PASS (7/7).
-- BusyBox archive transformer `0454d6117abd665bc83566f122c81009d1ed4a80`: focused workflow #48393888102 PASS (7/7), lifecycle #48393887756 PASS (147/147), inventory #48393887835 PASS, HTTPD #48393887609 PASS (59/59), workflow guard #48393887824 PASS (5/5), handoff #48393887755 PASS (7/7), USB #48393887624 PASS (63/63). NVRAM #48393887829 was cancelled during final raw ioctl/kernel caller audit; XY-C1 #48393887660 did not reach TRX verification/artifact upload.
-- iproute2 daemon child reaper `112799654fd89ede2ea1e01160de3768bb2ab357`: #48394903683 PASS (7/7). iproute2 cmd_exec `ec52b5d7f65a3750ae3ead3381381d45a1100592`: #48389717101 PASS.
-- Previous rp-l2tp checks are recorded in prior handoff history; never assume a predecessor SHA's result is inherited.
-- NVRAM audit cancellations are not PASS. Inventory #16327213270 was a lexical scan, not AST/interprocedural analysis.
-- No L3/L4 claim without successful exact-SHA firmware artifact/TRX and device validation.
+- Source checkpoint `67c5d9d83277ab41faf430a01388564605ef7872`:
+  - UDPXY signal-handler async-safety workflow #48416084378: PASS; all steps including client fork result, EINTR child reaper, new server-loop signal-mask compile/run, and source checker passed.
+  - UDPXY select descriptor-boundary workflow #48416084340: PASS.
+  - GitHub Actions workflow-size guard #48416084410: PASS.
+  - AI handoff documentation contract #48416084591: PASS.
+  - Process lifecycle inventory #48416084477: PASS.
+  - HTTPD Authentication and Security Regression #48416084469: PASS.
+  - NVRAM transaction boundary audit #48416084280: still in progress at last poll.
+  - XY-C1 Firmware Validation #48416085036: still in progress at last poll.
+- PPPD exact focused workflow #48414971778 passed on source/checker SHA `9280cd09e4d0d2bcfc21fbe09c320700decf3367`.
+- BusyBox inetd focused regression #48413406743 passed on `863c466dbf975de3e337d2c4a9a74d782f2c4a3d`, after adding the missing test include.
+- rp-l2tp async signal snapshot focused regression #48412595308 passed on `25d614b0b8dfa7369e9e58683a5699fc305830a4`.
+- The source-only hardening commits were not validated on XY-C1 hardware in this session. Treat any host-side CI PASS as host validation only; no firmware build/TRX or physical-router L4 PASS is claimed unless the exact run produced that evidence.
+- Intermediate FAILs were corrected and superseded: inetd test missing `<string.h>`; PPPD checker expectations for signal-set initialization/toggle ordering; PPPD checker’s undeclared regex dependency. Preserve these as historical failures, not as current outstanding defects.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main; expected current source head is `55410e690bf839c26e85738ef246621ec4ad7a62`. Confirm the frozen backup still points to `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
-2. Retrieve final exact-SHA status for NVRAM run #48406884330 and USB hotplug run #48406884623 on `55410e690bf839c26e85738ef246621ec4ad7a62`; inspect logs if either failed. The runsvdir focused regression #48406884304, process inventory #48406884279 and HTTPD #48406884413 already passed.
-3. Continue to the next distinct source-backed defect from the roadmap; do not repeat completed start-stop-daemon `-x`, runsvdir signal snapshot or runsvdir child-reaper work.
-4. Keep each logical source/test/checker change in one complete tree/commit and update main non-forced with a freshly fetched expected SHA. Never force push.
-
+1. Fetch live main and confirm the latest validated source checkpoint `67c5d9d83277ab41faf430a01388564605ef7872` is still its source ancestor; confirm frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not touch the backup.
+2. Fetch final statuses for NVRAM run #48416084280 and XY-C1 run #48416085036, both triggered on `67c5d9d83277ab41faf430a01388564605ef7872`. Inspect exact job logs on failure; do not transfer statuses from a parent SHA.
+3. Continue the next independent source-level task: inspect remaining UDPXY signal-set/action-mask construction in `trunk/user/udpxy/src/udpxy.c`; only implement a patch if a concrete failure path is confirmed.
+4. Keep one logical code slice per atomic commit using a complete tree and expected-SHA, non-forced update. Continue running the exact-SHA Actions checks; PENDING means proceed with an independent task.
 
 ## Mandatory handoff checkpoint
 
