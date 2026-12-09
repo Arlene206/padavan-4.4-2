@@ -1,3 +1,12 @@
+## 2026-12-09 — XY-C1 firmware validation PASS for PID-file source
+
+- Production-bearing source SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`, XY-C1 run `48328579276`: workflow/job completed SUCCESS; `Build XY-C1`, `Verify TRX output` and artifact upload all PASS on the same exact SHA.
+- Published artifact `XY-C1-firmware-5ae9cbac38f8f8990dec2df4b67dfc117cca8004`, artifact ID `16298421687`, 12,984,674 bytes. The artifact is available through 2026-12-16.
+- Together with host process lifecycle run `48330255651` on test/checker SHA `b26a486edbfdb71a3a46de62e247147a5c96e080`, this closes the host validation and XY-C1 L3 build slice for the PID-file authority recheck. Physical-router L4 remains unverified.
+- Parent main: `d2b613ce87d2947ae4afa6381b5bd535a37d94cd`.
+
+---
+
 ## 2026-12-09 — Validate PID-file notification and read-error gates
 
 - Exact SHA `b26a486edbfdb71a3a46de62e247147a5c96e080`: process inventory and lifecycle fail-closed regression `48330255651`, job `148396699217`, completed PASS (146/146 steps). The service-lifecycle C build/runtime and the Python shared-library/RC integration contract both passed, including: PID-file replacement during stop validation, PID-file replacement during SIGHUP notification validation, post-validation PID-file EACCES propagation, zero-signal guarantees, and corrected read-count fixtures.

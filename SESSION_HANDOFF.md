@@ -3,25 +3,25 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for exact-SHA PID-file validation checkpoint: `b26a486edbfdb71a3a46de62e247147a5c96e080`.
+- Parent main for the firmware-validation checkpoint: `d2b613ce87d2947ae4afa6381b5bd535a37d94cd`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - Complete-tree atomic commits; main updates are non-forced with exact expected parent SHA.
-- No local checkout/MIPS cross-toolchain or physical-router L4 validation available.
+- No local checkout/MIPS cross-toolchain or physical-router validation is available.
 
-### Active source work
-- 802.1x signal, reader-callback and timeout-callback stale-readiness protections passed exact SHA `dd4a958ca35145a6e73872041ca3172a7d6c9d01`, run `48326919783`, job `148384451350`: GNU89/`-Werror`, ASan/UBSan, all fd-reuse regressions, RADIUS retries and production source contract PASS.
-- PID-file validation now re-reads authority after process validation. Exact SHA `b26a486edbfdb71a3a46de62e247147a5c96e080`, process lifecycle run `48330255651`, job `148396699217`: PASS (146/146); includes stop replacement, SIGHUP notification replacement and post-validation EACCES fail-closed tests plus source contract. Process inventory `48330255823`, job `148396470019`: PASS, 10,677 tracked entries / 7,422 text files, no missing candidates or read errors.
-- DHCP route cleanup rollback/source contract `62486fde03942735c74de6389b8cab9758690973`, WAN run `48322856210`: PASS. Earlier PID-file absence recheck `dab0271c9f32310121bbffb4448bdf3f719b5cef`, run `48321412602`: PASS.
+### Verified source work
+- 802.1x signal, reader-callback and timeout-callback stale-readiness protections: exact SHA `dd4a958ca35145a6e73872041ca3172a7d6c9d01`, run `48326919783`, job `148384451350`: GNU89/`-Werror`, ASan/UBSan, fd-reuse tests, RADIUS retry/bounds and production source contract PASS.
+- PID-file authority recheck after process identity validation: production source SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`; host process lifecycle tests/checker on `b26a486edbfdb71a3a46de62e247147a5c96e080`, run `48330255651`, job `148396699217`: PASS (146/146), including stop replacement, SIGHUP notification replacement, post-validation EACCES and zero-signal regressions. Inventory run `48330255823`, job `148396470019`: PASS; 10,677 tracked entries, 7,422 text files scanned, no missing candidates/read errors.
+- PID-file production source XY-C1 L3: exact source SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`, run `48328579276`: Build, TRX verification and artifact upload all PASS. Artifact `XY-C1-firmware-5ae9cbac38f8f8990dec2df4b67dfc117cca8004`, ID `16298421687`, 12,984,674 bytes, available through 2026-12-16.
+- Earlier DHCP route cleanup rollback/source contract `62486fde03942735c74de6389b8cab9758690973`, WAN run `48322856210`: PASS. Earlier PID-file absence recheck `dab0271c9f32310121bbffb4448bdf3f719b5cef`, run `48321412602`: PASS.
 
-### Exact-SHA validation
-- PID-file production source is in commit `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`. XY-C1 run `48328579276` remains in Build XY-C1; TRX verification and artifact upload have not yet completed. Do not claim L3 until all three are PASS.
-- Later test/documentation commits (`c1a8...`, `e0dfe...`, `b26a...`) do not change the firmware-bearing production source; their XY workflow runs skip the actual firmware build.
-- Physical-router L4 remains NOT VERIFIED.
+### Validation boundary
+- Host sanitizer regressions and XY-C1 L3 are verified for the above source slices.
+- Physical router runtime (L4) is NOT VERIFIED. No claim of on-device validation.
 
 ### First task for the next session
-1. Check XY-C1 run `48328579276` on production SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`: Build, TRX verification and artifact upload.
-2. Continue with an independent evidence-backed networking/firmware source fix after the PID-file and 802.1x regression slices are green.
-3. Recheck exact-SHA Actions and update this status accurately before ending.
+1. Continue with a new evidence-backed networking/service source defect; do not repeat the completed 802.1x or PID-file slices.
+2. Keep the next change small and independently testable; validate host regression and exact-SHA Actions.
+3. Re-fetch main and update this handoff after the next validation checkpoint.
 
 ### Mandatory handoff checkpoint
 Re-fetch live main and exact-SHA Actions before ending. Do not create a no-op handoff commit.
