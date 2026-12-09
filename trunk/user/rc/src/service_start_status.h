@@ -3,6 +3,24 @@
 
 #include <errno.h>
 
+/*
+ * Stop hooks may return a nonzero status without writing errno (for example,
+ * system() can return a shell wait status). Clear stale errno before invoking
+ * each hook, then normalize an errno-less failure for the aggregate report.
+ */
+#define RC_SERVICE_STOP_INVOKE(status_lvalue, operation) do { \
+	errno = 0; \
+	(status_lvalue) = (operation); \
+} while (0)
+
+static inline int
+rc_service_stop_failure_errno(int status, int operation_errno)
+{
+	if (status == 0)
+		return 0;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
 /* A failed enable-setting read must not be interpreted as a disabled service. */
 static inline int
 rc_service_enabled_mode_decide(int read_status, int configured_mode, int *enabled)

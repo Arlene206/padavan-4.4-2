@@ -8,6 +8,29 @@
 #include "rc_notify_batch_policy.h"
 
 
+static int
+service_stop_failure_without_errno(void)
+{
+	return 17;
+}
+
+static void
+test_service_stop_errno_is_scoped_to_each_operation(void)
+{
+	int operation_status = 0;
+
+	errno = EACCES;
+	RC_SERVICE_STOP_INVOKE(operation_status, service_stop_failure_without_errno());
+	assert(operation_status == 17);
+	assert(errno == 0);
+
+	assert(rc_service_stop_failure_errno(0, EBUSY) == 0);
+	assert(rc_service_stop_failure_errno(17, EBUSY) == EBUSY);
+	assert(rc_service_stop_failure_errno(-1, 0) == EIO);
+	assert(rc_service_stop_failure_errno(17, 0) == EIO);
+	assert(rc_service_stop_failure_errno(-1, ENOMEM) == ENOMEM);
+}
+
 static void
 test_service_enable_mode_preserves_previous_state_on_read_error(void)
 {
@@ -770,6 +793,7 @@ test_ap_lan_teardown_rollback_requires_confirmed_dhcp_stop(void)
 int
 main(void)
 {
+	test_service_stop_errno_is_scoped_to_each_operation();
 	test_service_enable_mode_preserves_previous_state_on_read_error();
 	test_optional_daemon_start_preflight_is_idempotent_and_fail_closed();
 	test_lan_restart_rollback_only_restarts_confirmed_stops();

@@ -4007,22 +4007,40 @@ record_stop_body = c_function_body(
 )
 record_stop_compact = "".join(record_stop_body.split())
 assert "operation_errno=errno;" in record_stop_compact
-assert "if(*first_status==0){*first_status=status;*first_errno=operation_errno>0?operation_errno:EIO;}" in record_stop_compact
+assert "*first_errno=rc_service_stop_failure_errno(status,operation_errno);" in record_stop_compact
 assert record_stop_compact.index("logmessage(") < record_stop_compact.index("errno=*first_errno;")
+
+service_stop_policy = Path("trunk/user/rc/src/service_start_status.h").read_text()
+service_stop_policy_test = Path("trunk/user/rc/src/tests/service_start_status.c").read_text()
+assert "errno=0;" in "".join(service_stop_policy.split("RC_SERVICE_STOP_INVOKE", 1)[1].split("}", 1)[0].split())
+assert "returnoperation_errno>0?operation_errno:EIO;" in "".join(service_stop_policy.split())
+for marker in ("test_service_stop_errno_is_scoped_to_each_operation",
+               "service_stop_failure_without_errno",
+               "rc_service_stop_failure_errno(-1, 0) == EIO"):
+    assert marker in service_stop_policy_test
+
+record_macro_start = services_stop_source.index("#define RECORD_SERVICE_STOP")
+record_macro_end = services_stop_source.index("\n\nstatic enum process_presence", record_macro_start)
+record_macro = "".join(services_stop_source[record_macro_start:record_macro_end].split())
+assert "RC_SERVICE_STOP_INVOKE(operation_status,operation)" in record_macro
+assert "record_service_stop_status(first_status,first_errno,service_name,operation_status)" in record_macro
 
 stop_services_body = c_function_body(services_stop_source, "stop_services(int stopall)")
 stop_services_compact = "".join(stop_services_body.split())
-assert stop_services_compact.count("record_service_stop_status(&stop_status,&stop_errno,") >= 25
+assert stop_services_compact.count("RECORD_SERVICE_STOP(&stop_status,&stop_errno,") >= 25
+assert "record_service_stop_status(&stop_status" not in stop_services_compact
 assert stop_services_compact.rindex("errno=stop_errno;") < stop_services_compact.rindex("returnstop_status;")
 
 stop_services_lan_wan_body = c_function_body(services_stop_source, "stop_services_lan_wan(void)")
 stop_services_lan_wan_compact = "".join(stop_services_lan_wan_body.split())
-assert stop_services_lan_wan_compact.count("record_service_stop_status(&stop_status,&stop_errno,") >= 3
+assert stop_services_lan_wan_compact.count("RECORD_SERVICE_STOP(&stop_status,&stop_errno,") >= 3
+assert "record_service_stop_status(&stop_status" not in stop_services_lan_wan_compact
 assert stop_services_lan_wan_compact.rindex("errno=stop_errno;") < stop_services_lan_wan_compact.rindex("returnstop_status;")
 
 stop_misc_body = c_function_body(services_stop_source, "stop_misc(void)")
 stop_misc_compact = "".join(stop_misc_body.split())
-assert stop_misc_compact.index("stop_status=kill_services(") < stop_misc_compact.index("stop_errno=stop_status!=0?(errno>0?errno:EIO):0;")
+assert stop_misc_compact.index("errno=0;stop_status=kill_services(") < stop_misc_compact.index("stop_errno=rc_service_stop_failure_errno(stop_status,errno);")
+assert stop_misc_compact.count("RECORD_SERVICE_STOP(") == 1
 assert stop_misc_compact.rindex("errno=stop_errno;") < stop_misc_compact.rindex("returnstop_status;")
 print("RC service-stop aggregators preserve the first failing errno: PASS")
 
