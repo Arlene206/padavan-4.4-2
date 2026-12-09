@@ -41,6 +41,7 @@ procps_scan_allocate_with(size_t state_size,
         return -1;
     }
 
+    errno = 0;
     *directory_out = opendir_fn("/proc");
     if (*directory_out == NULL) {
         open_error = errno > 0 ? errno : EIO;

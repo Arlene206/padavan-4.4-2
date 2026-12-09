@@ -38,6 +38,14 @@ fake_opendir_failure(const char *path)
 }
 
 static DIR *
+fake_opendir_failure_without_errno(const char *path)
+{
+    assert(strcmp(path, "/proc") == 0);
+    opendir_calls++;
+    return NULL;
+}
+
+static DIR *
 fake_opendir_success(const char *path)
 {
     assert(strcmp(path, "/proc") == 0);
@@ -97,6 +105,25 @@ test_opendir_failure_releases_state_and_preserves_error(void)
 }
 
 static void
+test_opendir_failure_without_errno_uses_eio(void)
+{
+    void *state = NULL;
+    DIR *directory = NULL;
+
+    reset_counters();
+    errno = EDOM;
+    assert(procps_scan_allocate_with(sizeof(int), fake_calloc_success,
+           fake_opendir_failure_without_errno, fake_free,
+           &state, &directory) == -1);
+    assert(errno == EIO);
+    assert(state == NULL);
+    assert(directory == NULL);
+    assert(calloc_calls == 1);
+    assert(opendir_calls == 1);
+    assert(free_calls == 1);
+}
+
+static void
 test_success_preserves_errno_and_returns_open_directory(void)
 {
     void *state = NULL;
@@ -136,6 +163,7 @@ main(void)
 {
     test_calloc_failure_returns_enomem_before_open();
     test_opendir_failure_releases_state_and_preserves_error();
+    test_opendir_failure_without_errno_uses_eio();
     test_success_preserves_errno_and_returns_open_directory();
     test_invalid_arguments_are_rejected();
     puts("BusyBox procps scan initialization failure policy: PASS");
