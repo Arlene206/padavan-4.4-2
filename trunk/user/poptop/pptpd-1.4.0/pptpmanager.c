@@ -292,6 +292,15 @@ int pptp_manager(int argc, char **argv)
                                 sigchld_responder(signum);
                         else if (signum == SIGTERM)
                                 return signum;
+                        else if (signum < 0) {
+                                int saved_errno = errno ? errno : EIO;
+
+                                syslog(LOG_ERR, "MGR: signal pipe read failed");
+                                errno = saved_errno;
+                                syslog_perror("sigpipe_read");
+                                errno = saved_errno;
+                                return -1;
+                        }
                 }
 
                 if (FD_ISSET(hostSocket, &connSet)) {   /* A call came! */

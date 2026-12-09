@@ -9,6 +9,37 @@
 #include <sys/types.h>
 
 typedef ssize_t (*pptpd_sigpipe_write_fn)(int, const void *, size_t);
+typedef ssize_t (*pptpd_sigpipe_read_fn)(int, void *, size_t);
+
+static inline int
+pptpd_sigpipe_read_event(int fd, int *signum,
+                         pptpd_sigpipe_read_fn read_fn)
+{
+    ssize_t bytes;
+    int read_errno;
+
+    if (fd < 0 || signum == NULL || read_fn == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    do {
+        errno = 0;
+        bytes = read_fn(fd, signum, sizeof(*signum));
+        read_errno = errno;
+    } while (bytes < 0 && read_errno == EINTR);
+
+    if (bytes < 0) {
+        errno = read_errno ? read_errno : EIO;
+        return -1;
+    }
+    if (bytes != (ssize_t)sizeof(*signum)) {
+        errno = bytes == 0 ? EPIPE : EIO;
+        return -1;
+    }
+
+    return 0;
+}
 
 typedef int (*pptpd_sigpipe_fcntl_fn)(int, int, int);
 typedef int (*pptpd_sigpipe_sigaction_fn)(int, const struct sigaction *,

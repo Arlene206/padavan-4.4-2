@@ -324,8 +324,19 @@ static void pptp_handle_ctrl_connection(char **pppaddrs, struct in_addr *inetadd
 
                 /* check for pending SIGTERM delivery */
                 if (FD_ISSET(sig_fd, &fds)) {
-                        if (sigpipe_read() == SIGTERM)
+                        int signum = sigpipe_read();
+
+                        if (signum == SIGTERM)
                                 bail(SIGTERM);
+                        if (signum < 0) {
+                                int saved_errno = errno ? errno : EIO;
+
+                                syslog(LOG_ERR, "CTRL: signal pipe read failed");
+                                errno = saved_errno;
+                                syslog_perror("sigpipe_read");
+                                errno = saved_errno;
+                                goto leave_clear_call;
+                        }
                 }
 
                 /* detect startup of pppd */

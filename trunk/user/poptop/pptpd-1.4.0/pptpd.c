@@ -144,6 +144,7 @@ int main(int argc, char **argv)
 {
         /* command line options */
         int c;
+        int manager_status;
 
         /* function-local options */
         int foreground = FALSE;
@@ -477,7 +478,7 @@ int main(int argc, char **argv)
         }
 
         /* manage connections until SIGTERM */
-        pptp_manager(argc, argv);
+        manager_status = pptp_manager(argc, argv);
         
 #ifdef BCRELAY
         if (bcrelayfork > 0) {
@@ -487,7 +488,7 @@ int main(int argc, char **argv)
 #endif
 
         slot_free();
-        return 0;
+        return manager_status < 0 ? 1 : 0;
 }
 
 static int log_pid(const char *pid_file) {

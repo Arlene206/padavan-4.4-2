@@ -9,6 +9,7 @@ POLICY_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptp_select_fd_policy.h"
 TEST_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptp_select_fd_policy_test.c"
 COMPAT_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/compat.c"
 MANAGER_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c"
+PPTPD_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd.c"
 SIGPIPE_POLICY_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h"
 SIGPIPE_TEST_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_sigpipe_policy_test.c"
 TEST_RUNNER_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptp_select_fd_policy.sh"
@@ -20,6 +21,7 @@ policy = POLICY_PATH.read_text()
 test = TEST_PATH.read_text()
 compat_source = COMPAT_PATH.read_text()
 manager_source = MANAGER_PATH.read_text()
+pptpd_source = PPTPD_PATH.read_text()
 sigpipe_policy = SIGPIPE_POLICY_PATH.read_text()
 sigpipe_test = SIGPIPE_TEST_PATH.read_text()
 test_runner = TEST_RUNNER_PATH.read_text()
@@ -174,6 +176,33 @@ for marker in ("test_signal_handler_assignment_succeeds",
                "test_signal_handler_assignment_propagates_failure",
                "test_signal_handler_assignment_rejects_invalid_input"):
     require(marker in sigpipe_test, f"signal setup regression missing {marker}")
+
+read_start = compat_source.index("int sigpipe_read()")
+read_end = compat_source.index("\n}", read_start) + 2
+read_fn = compat_source[read_start:read_end]
+require("pptpd_sigpipe_read_event(sigpipe[0], &signum, read)" in read_fn,
+        "signal pipe reads must validate complete records and retry EINTR")
+manager_read = manager_source.index("int signum = sigpipe_read();")
+manager_read_end = manager_source.index("if (FD_ISSET(hostSocket", manager_read)
+require("else if (signum < 0)" in manager_source[manager_read:manager_read_end] and
+        "return -1;" in manager_source[manager_read:manager_read_end],
+        "manager must stop when its signal pipe is broken")
+ctrl_read = source.index("int signum = sigpipe_read();")
+ctrl_read_end = source.index("/* detect startup of pppd */", ctrl_read)
+require("if (signum < 0)" in source[ctrl_read:ctrl_read_end] and
+        "goto leave_clear_call;" in source[ctrl_read:ctrl_read_end],
+        "control child must tear down on signal-pipe failure")
+require("manager_status = pptp_manager(argc, argv);" in pptpd_source and
+        "return manager_status < 0 ? 1 : 0;" in pptpd_source,
+        "daemon main must propagate fatal manager errors")
+for marker in ("pptpd_sigpipe_read_event", "bytes != (ssize_t)sizeof(*signum)",
+               "bytes == 0 ? EPIPE : EIO", "read_errno == EINTR"):
+    require(marker in sigpipe_policy, f"signal read policy missing {marker}")
+for marker in ("test_pipe_read_returns_exact_signal", "test_pipe_read_retries_eintr",
+               "test_pipe_read_propagates_errno",
+               "test_pipe_read_rejects_eof_and_short_records",
+               "test_pipe_read_rejects_invalid_arguments"):
+    require(marker in sigpipe_test, f"signal read regression missing {marker}")
 
 for marker in ("F_GETFD", "F_SETFD", "FD_CLOEXEC", "F_GETFL", "F_SETFL"):
     require(marker in sigpipe_policy, f"descriptor configuration policy missing {marker}")

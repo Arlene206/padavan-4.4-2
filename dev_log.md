@@ -1,3 +1,11 @@
+## 2026-12-08 — Reject incomplete or failed PoPToP signal-pipe reads
+
+- Parent main: `8d54007dda2fa3afa0fd1af67d01baedc0c48100`. `sigpipe_read()` treated read(2) failure as signal number 0 and did not validate the returned byte count; EOF or a short record could leave the automatic signal variable uninitialized while callers continued their event loops.
+- Add a testable exact-record reader that retries EINTR, preserves genuine read errors, maps EOF to EPIPE and partial records to EIO. The manager propagates fatal signal-pipe errors to pptpd's exit status; the control child closes the active session on the same failure.
+- Host regressions cover exact record, EINTR, EAGAIN, EOF, short reads and invalid arguments; source contracts pin both caller gates and main status propagation. Exact-SHA PoPToP/XY-C1 Actions pending; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Fail closed when PoPToP cannot install signal handlers
 
 - Parent main: `79f4228e557681362f7f996ca2564090cbbbbabf`. `sigpipe_assign()` discarded the return from `sigaction(2)`, so the manager could continue accepting connections without its SIGCHLD reaper, and a per-client control child could enter its session loop without the SIGTERM cleanup handler.

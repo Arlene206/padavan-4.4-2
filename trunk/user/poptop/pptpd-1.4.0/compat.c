@@ -228,10 +228,8 @@ int sigpipe_read()
     return SIGCHLD;
   }
 
-  if (read(sigpipe[0], &signum, sizeof(signum)) == -1) {
-    syslog_perror("sigpipe read");
-    return 0;
-  }
+  if (pptpd_sigpipe_read_event(sigpipe[0], &signum, read) < 0)
+    return -1;
 
   signum = pptpd_sigpipe_prefer_events(
       signum, sigpipe_child_pending, sigpipe_termination_pending,

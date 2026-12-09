@@ -1,11 +1,10 @@
 # 2026-12-08 接力状态（当前更新）
 
-- main 父提交：`79f4228e557681362f7f996ca2564090cbbbbabf`。PoPToP 信号管道此前已检查 CLOEXEC/nonblocking 与 handler 异步安全，但 `sigpipe_assign()` 忽略 `sigaction()` 返回值：manager 可能无 SIGCHLD reaper 仍开始接入，control child 也可能没有 SIGTERM 清理 handler 就进入会话。本切片让赋值返回 errno，并在 manager/control child 启动门 fail-closed，增加 GNU89/ASan/UBSan 注入测试和源码契约。
-- `2f342bb9` PoPToP control/select、PID-file stability、Process inventory 与 XY-C1 Build/TRX/artifact 均 PASS（#48189140846/#48189140909/#48189140812）。`79f4228e` 当前 DHCPv6 IA #48204632189、AI docs #48204632297、Process inventory #48204632074、DHCP send errno #48204632106、WAN DHCP #48204632252、HTTPD #48204632321、MiniUPnP #48204632173/#48204632219/#48204632159、802.1x #48204632166、USB #48204632123、NVRAM #48204632099 均 PASS；该 SHA 的 XY-C1 #48204632077 最后检查仍 IN_PROGRESS，须重查最终 Build/TRX/artifact。
-- DHCPv6 `ifaddrconf()` control-socket 从 fatal `xsocket()` 改为可重试普通 socket，并在 logger 前后恢复规范化 errno；`846bb649` 的 C policy tests PASS，checker 错误已由 `8cefd0c7` 修复，`8cefd0c7` IA+AI docs PASS，`79f4228e` IA PASS。DHCPv6 receive/listen 源码路径已检查，未发现明确缺陷。
-- LPRng PID EPERM 修复 `2027da38` 的 LPRng/Process/AI docs/XY-C1 全部 PASS（#48185774145/#48185774151/#48185774162/#48185774191）。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，不得修改。新改动只在 main，以完整 tree/commit + expected-SHA 非强制更新。
-- 下一项：验证本次 PoPToP `sigaction()` 失败传播回归和 exact-SHA Actions；复查 `79f4228e` XY-C1。随后继续 P1 service lifecycle/network state，优先有调用路径的失败回滚缺陷。固件 L3 只按同一 SHA 的 Build/TRX/artifact 记录；实体 router L4 未验证。
+- main 父提交：`8d54007dda2fa3afa0fd1af67d01baedc0c48100`。PoPToP `sigpipe_assign()` 现将 `sigaction()` 失败返回并在 manager/control child 启动前 fail-closed。新一轮发现 `sigpipe_read()` 将 read(2) 错误伪装成 0，且对 EOF/短记录继续使用未完整初始化的 signum；当前切片新增完整记录验证、EINTR 重试、EPIPE/EIO 规范化和 manager/control child 故障清理，daemon main 保留 manager 非零错误状态。
+- `8d54007d` exact SHA：PoPToP control/signal regression #48206524125 PASS；PID-file stability（含 sigpipe policy tests）#48206524044 PASS；Process inventory #48206524091 PASS；AI handoff #48206524380 PASS；HTTPD #48206524232 PASS；802.1x #48206524076 PASS；MiniUPnP #48206524175/#48206524050/#48206524164 PASS。XY-C1 #48206524178 与 NVRAM boundary #48206524072 在最近一次检查仍 IN_PROGRESS；79f4228e 的 XY-C1 #48204632077 已完成 Build/TRX/artifact SUCCESS。
+- DHCPv6 IA retryable control-socket 修复及诊断 errno 顺序已在 `79f4228e` exact-head PASS；DHCPv6 receive/listen 源码审计没有发现进一步明确缺陷。LPRng EPERM PID probe 修复 `2027da38` 的回归和 XY-C1 全部 PASS。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，不得修改。所有改动仅写 main，用完整 tree/commit 和 expected-SHA 非强制更新。
+- 下一项：检查当前 sigpipe read 任务 exact-SHA 回归和 daemon/PID-file checks；复查 XY-C1/NVRAM。之后继续 P1 service lifecycle/network state 的 caller-backed rollback 缺陷，不重做已关闭审计。固件 L3 和实体设备 L4 区分记录。
 
 ---
 

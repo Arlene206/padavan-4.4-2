@@ -7,6 +7,96 @@
 
 #include "../pptpd_sigpipe_policy.h"
 
+struct reader_state {
+    int expected_fd;
+    ssize_t result;
+    int result_errno;
+    int calls;
+    int interrupt_first;
+    int value;
+};
+static struct reader_state reader_state;
+
+static ssize_t scripted_read(int fd, void *buffer, size_t length)
+{
+    size_t copy_length;
+
+    reader_state.calls++;
+    assert(fd == reader_state.expected_fd);
+    assert(length == sizeof(reader_state.value));
+    if (reader_state.interrupt_first && reader_state.calls == 1) {
+        errno = EINTR;
+        return -1;
+    }
+    if (reader_state.result > 0) {
+        copy_length = (size_t)reader_state.result;
+        if (copy_length > length)
+            copy_length = length;
+        memcpy(buffer, &reader_state.value, copy_length);
+    }
+    errno = reader_state.result_errno;
+    return reader_state.result;
+}
+
+static void reset_reader(int fd, ssize_t result, int error, int value)
+{
+    memset(&reader_state, 0, sizeof(reader_state));
+    reader_state.expected_fd = fd;
+    reader_state.result = result;
+    reader_state.result_errno = error;
+    reader_state.value = value;
+}
+
+static void test_pipe_read_returns_exact_signal(void)
+{
+    int signum = -1;
+    reset_reader(9, (ssize_t)sizeof(signum), 0, SIGTERM);
+    assert(pptpd_sigpipe_read_event(9, &signum, scripted_read) == 0);
+    assert(signum == SIGTERM && reader_state.calls == 1);
+}
+
+static void test_pipe_read_retries_eintr(void)
+{
+    int signum = -1;
+    reset_reader(9, (ssize_t)sizeof(signum), 0, SIGCHLD);
+    reader_state.interrupt_first = 1;
+    assert(pptpd_sigpipe_read_event(9, &signum, scripted_read) == 0);
+    assert(signum == SIGCHLD && reader_state.calls == 2);
+}
+
+static void test_pipe_read_propagates_errno(void)
+{
+    int signum = -1;
+    reset_reader(9, -1, EAGAIN, 0);
+    errno = EDOM;
+    assert(pptpd_sigpipe_read_event(9, &signum, scripted_read) == -1);
+    assert(errno == EAGAIN && reader_state.calls == 1);
+}
+
+static void test_pipe_read_rejects_eof_and_short_records(void)
+{
+    int signum = -1;
+    reset_reader(9, 0, 0, 0);
+    assert(pptpd_sigpipe_read_event(9, &signum, scripted_read) == -1);
+    assert(errno == EPIPE);
+    reset_reader(9, (ssize_t)sizeof(signum) - 1, 0, SIGTERM);
+    assert(pptpd_sigpipe_read_event(9, &signum, scripted_read) == -1);
+    assert(errno == EIO);
+}
+
+static void test_pipe_read_rejects_invalid_arguments(void)
+{
+    int signum = 0;
+    reset_reader(9, (ssize_t)sizeof(signum), 0, SIGTERM);
+    errno = EDOM;
+    assert(pptpd_sigpipe_read_event(-1, &signum, scripted_read) == -1);
+    assert(errno == EINVAL && reader_state.calls == 0);
+    assert(pptpd_sigpipe_read_event(9, NULL, scripted_read) == -1);
+    assert(errno == EINVAL && reader_state.calls == 0);
+    assert(pptpd_sigpipe_read_event(9, &signum, NULL) == -1);
+    assert(errno == EINVAL && reader_state.calls == 0);
+}
+
 struct writer_state {
     int expected_fd;
     int expected_signum;
@@ -273,6 +363,11 @@ static void test_termination_and_child_events_are_prioritized(void)
 
 int main(void)
 {
+    test_pipe_read_returns_exact_signal();
+    test_pipe_read_retries_eintr();
+    test_pipe_read_propagates_errno();
+    test_pipe_read_rejects_eof_and_short_records();
+    test_pipe_read_rejects_invalid_arguments();
     test_signal_handler_assignment_succeeds();
     test_signal_handler_assignment_propagates_failure();
     test_signal_handler_assignment_rejects_invalid_input();
