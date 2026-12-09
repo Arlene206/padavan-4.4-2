@@ -5,18 +5,18 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Development branch: main; start-stop-daemon -x source commit is 5ba487ba23891aaac008693bee838cc0cc57b9ad. Its first workflow attempt failed at the exact-SHA guard due a literal backslash before the GitHub SHA expression; this atomic child corrects the workflow and the C test has not yet run on CI.
+- Development branch: main; source commit 5ba487ba23891aaac008693bee838cc0cc57b9ad. The first workflow correction 44b5077d8e582c7040e1ffb6d8311fab26a1e0a9 still retained a backslash before the GitHub SHA expression because String.raw preserved it. This child removes the character directly; the new Actions run is needed to prove the guard and C regression.
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, move, delete, merge or use for development.
 - Closed legacy PR #1 (AliDDNS CA bootstrap/HMAC) was audited file by file; current main already contains its meaningful source, tests and workflow, with subsequent hardening. No port or merge is required.
 - Startup recovery (protocol, handoff, live main, roadmap, log index, recent log entries, branch inventory and legacy PR inventory) was performed once this session. Do not repeat broad audits without material repository changes.
 
 ## Active task
 
-BusyBox start-stop-daemon -x executable identity:
-- Source commit 5ba487ba23891aaac008693bee838cc0cc57b9ad fixes the nonmatching-to-expected execve race by double-reading /proc/PID/exe before deciding match/nonmatch. Different samples return UNKNOWN/EAGAIN; stable nonmatches continue to cmdline fallback.
-- Exact-head workflow #48404398753 failed at step 3 (Guard exact checked-out revision), before compile/run/checker. Log proves SOURCE_SHA was emitted with a literal leading backslash due malformed workflow escaping. This follow-up fixes the GitHub expression and makes the compiler command a single line; no C test result can be inferred from the failed attempt.
-- The next exact-head run must pass the checkout guard, GNU89/Werror/ASan/UBSan compile and execution, and source checker.
-- Prior runsvdir #48402748768, telnetd #48403170208, iproute2 #48403334455, inetd checker #48400367278 and docs #48403575392 exact tests remain passed as already recorded. Backup remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807. No firmware MIPS/TRX or physical L4 claim.
+BusyBox start-stop-daemon -x execve race:
+- Source commit 5ba487ba23891aaac008693bee838cc0cc57b9ad closes the nonmatching-to-target execve false negative by double-reading /proc/PID/exe before deciding match or falling back to cmdline.
+- New workflow guard correction 44b5077d8e582c7040e1ffb6d8311fab26a1e0a9 was itself still malformed: String.raw retained a literal backslash immediately before ${{ github.sha }}. Inspection of the exact committed file exposed it; this follow-up replaces the actual character using a direct string replacement. Run #48404647356 is on 44b507 and must not be counted as regression pass; verify its final result separately.
+- Current corrected workflow should expose SOURCE_SHA equal to the exact full 40-character commit SHA. Require exact checkout guard, GNU89/Werror/ASan/UBSan compile, policy executable, and source checker all pass on its new SHA.
+- Earlier exact runs: runsvdir #48402748768 PASS, telnetd #48403170208 PASS, iproute2 #48403334455 PASS, inetd checker #48400367278 PASS, docs #48403575392 PASS. Backup remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807. No MIPS/TRX or router L4 claim.
 
 ## Completed source changes
 
@@ -88,10 +88,10 @@ BusyBox start-stop-daemon -x executable identity:
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and immutable backup; confirm backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
-2. Fetch push Actions for the workflow correction child. Verify start-stop-daemon -x regression passes exact checkout guard, GNU89/Werror/ASan/UBSan compile and run, and production source checker.
-3. After it is green, fetch final statuses for the concurrent parent-SHA process inventory, XY-C1, HTTPD, NVRAM, USB, procps and start-stop-daemon --name checks separately; do not transfer statuses across SHAs.
-4. Continue with another source-backed process lifecycle defect. Use full-tree atomic commit and non-force expected-SHA update on main only.
+1. Fetch live main and backup; ensure backup is 72f4f157a084f8184b9597ca5bf334b8080e5807.
+2. Check the first new start-stop-daemon -x push run. Verify SOURCE_SHA is exactly the 40-character checked-out SHA (no leading backslash); then require GNU89/Werror/ASan/UBSan test compile/run and source checker PASS.
+3. Fetch final state of parent run #48404647356 (do not treat it as pass) and process inventory/XY-C1/HTTPD/NVRAM/USB/procps checks on the appropriate exact SHA.
+4. Continue source-backed process lifecycle work after the new -x test is green. Keep full-tree atomic commits and non-force expected-SHA main updates; never write to backup.
 
 ## Mandatory handoff checkpoint
 

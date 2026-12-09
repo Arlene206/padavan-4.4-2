@@ -1,3 +1,11 @@
+## 2026-12-10 — Remove the preserved backslash before GitHub SHA expression
+
+- Parent SHA: 44b5077d8e582c7040e1ffb6d8311fab26a1e0a9. Follow-up review of the committed YAML found that using String.raw preserved the escaping backslash, so the first workflow correction still emitted a literal backslash before ${{ github.sha }}. The exact-head run is pending/failed at the guard and has not compiled the C regression.
+- Replaced the malformed literal directly with the native GitHub Actions expression. This is the first workflow file revision expected to populate SOURCE_SHA with the checked-out commit SHA; compile remains one line.
+- Validate by inspecting the next exact-head run environment: SOURCE_SHA must equal the full 40-character commit SHA, with no leading characters. Then require regression compile, execution and Python source checker.
+
+---
+
 ## 2026-12-10 — Repair exact-SHA guard in new start-stop-daemon -x workflow
 
 - Parent SHA: 5ba487ba23891aaac008693bee838cc0cc57b9ad. The first exact-head run (#48404398753) stopped at the checked-out revision guard, before compiling or executing the new C regression. Logs show the workflow environment contained a literal leading backslash in SOURCE_SHA because the committed YAML had "\\${{ github.sha }}" rather than the GitHub expression. The assertion correctly rejected it.
