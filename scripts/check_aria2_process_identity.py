@@ -35,7 +35,13 @@ final_inode_match = identity.index(
 required_match = identity.index(
     '[ "$aria_stat_start_time" != "$aria_identity_required_start" ]'
 )
-assert first_stat < exe_stat < second_stat < start_match < final_exe < final_inode_match < required_match
+config_fd_stat = identity.index('aria_actual_config_dir_identity=$(stat -L -c \'%d:%i\' "$aria_identity_config_fd" 2>/dev/null)')
+start_match_pos = identity.index('[ "$aria_stat_start_time" = "$aria_identity_initial_start_time" ]')
+final_exe_pos = identity.index('aria_identity_final_exe=$(stat -L -c \'%d:%i\' "$aria_identity_dir/exe"')
+final_inode_match = identity.index('[ "$aria_identity_final_exe" = "$aria_actual_exe" ]')
+final_config_fd = identity.index('aria_identity_final_config_dir_identity=$(stat -L -c \'%d:%i\' "$aria_identity_config_fd" 2>/dev/null)')
+final_stat = identity.index('aria_proc_stat "$aria_identity_pid"', second_stat + 1)
+assert first_stat < exe_stat < config_fd_stat < second_stat < start_match_pos < final_exe_pos < final_inode_match < final_config_fd < final_stat < required_match
 assert "aria_process_exe_identity_matches()" in source
 assert 'aria_exe_identity_path=$(readlink "$aria_exe_identity_root/$aria_exe_identity_pid/exe" 2>/dev/null)' in source
 assert "2=unreadable procfs or changed PID generation, 3=definite nonmatching image" in source
@@ -63,6 +69,19 @@ assert 'aria_expected_exe_path=$(readlink -f "$SVC_PATH" 2>/dev/null)' in source
 assert 'case "$aria_stat_comm" in' in identity
 assert '[ "$aria_stat_comm" = "aria2c" ]' in identity
 assert "command -v stat" not in source
+assert "aria_process_config_dir_identity()" in source
+assert 'aria_identity_config_fd="$aria_identity_dir/fd/7"' in source
+assert 'aria_actual_config_dir_identity=$(stat -L -c \'%d:%i\' "$aria_identity_config_fd" 2>/dev/null)' in source
+assert '[ "$aria_actual_config_dir_identity" = "$aria_expected_config_dir_identity" ] || return 3' in source
+assert '[ "$aria_identity_final_config_dir_identity" = "$aria_actual_config_dir_identity" ] || return 3' in source
+assert 'aria_process_config_dir_identity || return 2' in source
+assert '[ "$aria_expected_config_dir_identity" = "$aria_expected_config_dir_identity_initial" ] || return 2' in source
+assert '--conf-path=/proc/self/fd/3' in source
+assert '--save-session=/proc/self/fd/7/incomplete.lst' in source
+assert 'config_dir=${5:-$TEST_CONFIG_DIR}' in test
+assert 'fd/7' in test
+assert "Aria2 excludes same-binary instances on another config directory: PASS" in test
+assert "Aria2 unreadable config fd fails closed: PASS" in test
 assert "command() { return 127; }" in test
 assert "process inventory required optional command builtin" in test
 assert "TEST_EXE_REUSE_ON_STAT=1" in test

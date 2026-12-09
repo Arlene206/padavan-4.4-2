@@ -12,10 +12,13 @@ sed '/^case "$1" in/,$d' "$SCRIPT" > "$TMP_DIR/functions.sh"
 TEST_PROC_ROOT="$TMP_DIR/proc"
 TEST_BIN="$TMP_DIR/bin/aria2c"
 TEST_SPOOF_BIN="/bin/sleep"
+TEST_CONFIG_DIR="$TMP_DIR/storage/config"
+TEST_OTHER_CONFIG_DIR="$TMP_DIR/storage/manual-config"
+DIR_LINK="$TMP_DIR/storage"
 SVC_PATH="$TEST_BIN"
 ARIA_PROC_ROOT="$TEST_PROC_ROOT"
-export SVC_PATH ARIA_PROC_ROOT TEST_PROC_ROOT TEST_BIN TEST_SPOOF_BIN
-mkdir -p "$TEST_PROC_ROOT" "$TMP_DIR/bin"
+export DIR_LINK SVC_PATH ARIA_PROC_ROOT TEST_PROC_ROOT TEST_BIN TEST_SPOOF_BIN
+mkdir -p "$TEST_PROC_ROOT" "$TMP_DIR/bin" "$TEST_CONFIG_DIR" "$TEST_OTHER_CONFIG_DIR"
 : > "$TEST_BIN"
 chmod 755 "$TEST_BIN"
 EVENTS="$TMP_DIR/events"
@@ -94,9 +97,10 @@ TEST_SIGNAL_STATUS=0
 logger() { :; }
 sleep() { :; }
 make_proc() {
-  pid=$1; comm=$2; exe=$3; start=$4
-  mkdir -p "$TEST_PROC_ROOT/$pid"
+  pid=$1; comm=$2; exe=$3; start=$4; config_dir=${5:-$TEST_CONFIG_DIR}
+  mkdir -p "$TEST_PROC_ROOT/$pid/fd"
   ln -s "$exe" "$TEST_PROC_ROOT/$pid/exe"
+  ln -s "$config_dir" "$TEST_PROC_ROOT/$pid/fd/7"
   printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' "$pid" "$comm" "$start" > "$TEST_PROC_ROOT/$pid/stat"
 }
 reset_state() {
@@ -143,6 +147,29 @@ func_start > "$TMP_DIR/already-running.out" || fail "start did not recognize exi
 [ ! -s "$TEST_START_LOG" ] || fail "start launched a duplicate daemon"
 [ ! -s "$EVENTS" ] || fail "start signalled an existing daemon"
 echo "Aria2 start accepts exact executable and avoids duplicate launch: PASS"
+
+# A manual aria2c process with the same executable but a different config
+# tree is not the managed daemon and must never receive stop signals.
+reset_state
+make_proc 123 aria2c "$TEST_BIN" 2051 "$TEST_OTHER_CONFIG_DIR"
+if aria_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 1 ] || fail "same-binary process with another config directory was accepted ($state)"
+func_stop > "$TMP_DIR/other-config-stop.out" || fail "other-config instance should be a no-op stop"
+[ ! -s "$EVENTS" ] || fail "same-binary instance on another config tree received a signal"
+[ -d "$TEST_PROC_ROOT/123" ] || fail "unmanaged same-binary process was removed"
+echo "Aria2 excludes same-binary instances on another config directory: PASS"
+
+# A live matching executable with an unreadable inherited config fd is UNKNOWN.
+reset_state
+make_proc 123 aria2c "$TEST_BIN" 2052
+rm "$TEST_PROC_ROOT/123/fd/7"
+ln -s "$TMP_DIR/missing-config" "$TEST_PROC_ROOT/123/fd/7"
+if aria_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 2 ] || fail "unreadable config fd should make identity UNKNOWN ($state)"
+if func_stop > "$TMP_DIR/unreadable-config-stop.out"; then fail "stop accepted an unreadable config fd"; else state=$?; fi
+[ "$state" -eq 2 ] || fail "stop should fail closed on unreadable config fd ($state)"
+[ ! -s "$EVENTS" ] || fail "process with unreadable config fd received a signal"
+echo "Aria2 unreadable config fd fails closed: PASS"
 
 # PID 123 passes its own identity checks first. Inspecting later PID 124 then
 # recycles 123; the post-enumeration pass must reject the mixed generation set.

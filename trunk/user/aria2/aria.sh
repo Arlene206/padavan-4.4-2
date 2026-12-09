@@ -82,6 +82,21 @@ aria_process_exe_identity_matches()
 	return 3
 }
 
+# Resolve the active Aria2 config directory to an inode identity.
+# The daemon inherits fd 7 for this directory and uses it for session/DHT
+# state; matching only aria2c would also accept unrelated manual instances.
+aria_process_config_dir_identity()
+{
+	aria_config_identity_path="${DIR_LINK}/config"
+	[ -n "$DIR_LINK" ] && [ ! -L "$aria_config_identity_path" ] &&
+		[ -d "$aria_config_identity_path" ] || return 2
+	aria_expected_config_dir_identity=$(stat -L -c '%d:%i' "$aria_config_identity_path" 2>/dev/null) || return 2
+	case "$aria_expected_config_dir_identity" in
+		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+	esac
+	return 0
+}
+
 # Identity status: 0=exact executable/start-time, 1=absent or zombie,
 # 2=unreadable procfs or changed PID generation, 3=definite nonmatching image.
 aria_process_identity_matches()
@@ -118,6 +133,26 @@ aria_process_identity_matches()
 		return "$aria_identity_exe_status"
 	fi
 
+	# fd 7 is the pinned managed config directory inherited by aria2c.
+	# Compare the fd target inode, so an unrelated manual instance using the
+	# same executable but a different config tree is a definite non-match.
+	if [ -z "$aria_expected_config_dir_identity" ]; then
+		aria_process_config_dir_identity || return 2
+	fi
+	aria_identity_config_fd="$aria_identity_dir/fd/7"
+	[ -L "$aria_identity_config_fd" ] || {
+		[ -d "$aria_identity_dir" ] && return 3
+		return 1
+	}
+	aria_actual_config_dir_identity=$(stat -L -c '%d:%i' "$aria_identity_config_fd" 2>/dev/null) || {
+		[ -d "$aria_identity_dir" ] && return 2
+		return 1
+	}
+	case "$aria_actual_config_dir_identity" in
+		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+	esac
+	[ "$aria_actual_config_dir_identity" = "$aria_expected_config_dir_identity" ] || return 3
+
 	# execve() preserves PID start_time. Re-read the executable after the
 	# generation check so an image switch between procfs observations is seen.
 	aria_identity_initial_start_time="$aria_stat_start_time"
@@ -142,6 +177,20 @@ aria_process_identity_matches()
 		return "$aria_identity_exe_status"
 	fi
 
+	aria_identity_final_config_dir_identity=$(stat -L -c '%d:%i' "$aria_identity_config_fd" 2>/dev/null) || {
+		[ -d "$aria_identity_dir" ] && return 2
+		return 1
+	}
+	[ "$aria_identity_final_config_dir_identity" = "$aria_actual_config_dir_identity" ] || return 3
+	if aria_proc_stat "$aria_identity_pid"; then
+		:
+	else
+		aria_identity_final_stat_status=$?
+		return "$aria_identity_final_stat_status"
+	fi
+	[ "$aria_stat_comm" = "aria2c" ] || return 3
+	[ "$aria_stat_start_time" = "$aria_identity_initial_start_time" ] || return 2
+
 	if [ -n "$aria_identity_required_start" ] &&
 	   [ "$aria_stat_start_time" != "$aria_identity_required_start" ]; then
 		return 2
@@ -157,6 +206,9 @@ aria_process_state_once()
 	[ -d "$aria_process_root" ] &&
 		[ -r "$aria_process_root" ] &&
 		[ -x "$aria_process_root" ] || return 2
+	aria_expected_config_dir_identity=
+	aria_process_config_dir_identity || return 2
+	aria_expected_config_dir_identity_initial="$aria_expected_config_dir_identity"
 	aria_expected_exe=$(stat -L -c '%d:%i' "$SVC_PATH" 2>/dev/null) || return 2
 	case "$aria_expected_exe" in
 		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
@@ -220,6 +272,8 @@ aria_process_state_once()
 		fi
 	done
 
+	aria_process_config_dir_identity || return 2
+	[ "$aria_expected_config_dir_identity" = "$aria_expected_config_dir_identity_initial" ] || return 2
 	aria_expected_exe_after=$(stat -L -c '%d:%i' "$SVC_PATH" 2>/dev/null) || return 2
 	[ "$aria_expected_exe_after" = "$aria_expected_exe" ] || return 2
 	aria_expected_exe_path_after=$(readlink -f "$SVC_PATH" 2>/dev/null) || return 2
