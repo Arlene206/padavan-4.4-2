@@ -151,7 +151,7 @@ assert "decrypt_ms_key(key, keylen, sent_msg, secret, secret_len, &keys->recv_le
 IEEE_KEYS = body(IEEE802_1X, "static void ieee802_1x_get_keys(")
 assert "keys->recv[" not in IEEE_KEYS
 assert '"PMK =' not in IEEE_KEYS and '"PMK[16] =' not in IEEE_KEYS
-for failed_return in re.finditer(r"\\breturn;", IEEE_KEYS):
+for failed_return in re.finditer(r"\breturn;", IEEE_KEYS):
     cleanup = IEEE_KEYS[max(0, failed_return.start() - 180):failed_return.start()]
     assert "free(keys->send);" in cleanup
     assert "free(keys->recv);" in cleanup

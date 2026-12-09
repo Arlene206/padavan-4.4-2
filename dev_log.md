@@ -1,3 +1,10 @@
+## 2026-12-09 — Correct MPPE cleanup source-check regex
+
+- The exact-head 802.1x workflow for `9639a7688f72d1aec9ffe1701cc442f811a4cbbf` was triggered and is running. Review of the checker edit found its new return matcher was double-escaped (`r"\\breturn;"`), so it would not enumerate the ioctl failure returns despite the separate key-dump assertions.
+- Corrected the regex to use a real word boundary before `return;`. The source contract now actually visits both early returns and checks the three allocations are freed immediately before each exit. No production code changed.
+
+---
+
 ## 2026-12-09 — Remove unsafe and secret-bearing MPPE key debug dumps
 
 - `ieee802_1x_get_keys()` logged fixed MPPE key offsets through byte 23 even though the decryptor accepts shorter key lengths. A validly authenticated legacy key shorter than 24 bytes could therefore trigger out-of-bounds heap reads in the debug path. The same logs exposed PMK bytes to system logs whenever INFO logging was enabled.
