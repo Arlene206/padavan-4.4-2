@@ -46,6 +46,7 @@
 #ifdef ENABLE_LEASEFILE
 #include <sys/stat.h>
 #include "miniupnpd_lease_file_policy.h"
+#include "miniupnpd_text_policy.h"
 #endif
 
 /* from <inttypes.h> */
@@ -371,14 +372,13 @@ reload_from_lease_file()
 		*(desc++) = '\0';
 		/*timestamp = (unsigned int)atoi(p);*/
 		timestamp = (unsigned int)strtoul(p, NULL, 10);
-		/* trim description */
-		while(isspace(*desc))
-			desc++;
-		p = desc;
-		while(*(p+1))
-			p++;
-		while(isspace(*p) && (p > desc))
-			*(p--) = '\0';
+		/* Trim only within the fgets buffer; empty fields are valid. */
+		desc = miniupnpd_trim_delimited_text(
+			line, sizeof(line), (size_t)(desc - line));
+		if (desc == NULL) {
+			syslog(LOG_ERR, "invalid or unterminated description in lease file");
+			continue;
+		}
 
 		if(timestamp > 0) {
 			if(timestamp <= (unsigned int)current_time) {

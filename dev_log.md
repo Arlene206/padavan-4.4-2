@@ -1,3 +1,11 @@
+## 2026-12-09 — Bound MiniUPnP lease descriptions and network ctype input
+
+- The lease-file reload path advanced `p` with `*(p+1)` before checking the buffer end. An empty description at the end of the fixed `fgets()` buffer could dereference one byte past `line[128]`; the trimming loops also passed persisted bytes directly to `isspace()`, which is undefined for negative signed-char values. A SOAP `RemoteHost` trim had the same ctype issue for network-supplied bytes.
+- Added a bounded, terminator-checked field trimmer and an unsigned-char-safe ctype wrapper. Lease reload now trims within its fixed input buffer and rejects missing terminators; SOAP remote-host whitespace uses the safe wrapper. GNU89 ASan/UBSan regressions cover the final-byte empty field, absent terminator, whitespace-only and high-bit input. A dedicated production source contract and workflow are included.
+- Parent main: `905c565e75487170ce09b9d679ef20193631133a`. Exact-SHA Actions and firmware validation are pending.
+
+---
+
 ## 2026-12-09 — Reject trailing body bytes in strict M-SEARCH datagrams
 
 - UPnP M-SEARCH requests have no message body. Strict parsing previously stopped at the terminating empty line and ignored any remaining bytes in the datagram, so malformed body data was silently accepted. It now rejects non-empty bytes after the CRLF terminator before marking the header block complete.

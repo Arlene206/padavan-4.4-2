@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+from pathlib import Path
+
+BASE = Path("trunk/user/miniupnpd/miniupnpd-2.x")
+SOAP = (BASE / "upnpsoap.c").read_text()
+REDIRECT = (BASE / "upnpredirect.c").read_text()
+POLICY = (BASE / "miniupnpd_text_policy.h").read_text()
+TEST = (BASE / "tests/miniupnpd_text_policy_test.c").read_text()
+WORKFLOW = Path(".github/workflows/miniupnpd-text-input-policy.yml").read_text()
+
+
+def function_body(source, marker):
+    start = source.find(marker)
+    assert start >= 0, f"missing function marker: {marker}"
+    brace = source.find("{", start + len(marker))
+    assert brace >= 0, f"missing function body: {marker}"
+    depth = 0
+    for pos in range(brace, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[brace + 1:pos]
+    raise AssertionError(f"unterminated function: {marker}")
+
+
+lease_loader = function_body(REDIRECT, "int\nreload_from_lease_file()")
+assert '#include "miniupnpd_text_policy.h"' in SOAP
+assert '#include "miniupnpd_text_policy.h"' in REDIRECT
+assert "miniupnpd_safe_isspace(rem_host[0])" in SOAP
+assert "isspace(rem_host[0])" not in SOAP
+assert "miniupnpd_trim_delimited_text(" in lease_loader
+assert "line, sizeof(line), (size_t)(desc - line)" in lease_loader
+assert "if (desc == NULL)" in lease_loader
+for unsafe in ("while(*(p+1))", "isspace(*desc)", "isspace(*p)"):
+    assert unsafe not in lease_loader
+
+assert "isspace((unsigned char)value)" in POLICY
+assert "while (end < capacity && buffer[end] != '\\0')" in POLICY
+assert "if (end == capacity)" in POLICY
+assert "buffer[--end] = '\\0'" in POLICY
+for marker in (
+    "test_safe_ctype_for_network_and_file_bytes",
+    "test_trim_delimited_text_with_leading_and_trailing_space",
+    "test_empty_field_at_last_buffer_byte_never_reads_past_end",
+    "test_whitespace_only_and_high_bit_fields",
+    "test_missing_terminator_and_invalid_offsets_are_rejected",
+    "PASS: MiniUPnP bounded text trimming and ctype input policy",
+):
+    assert marker in TEST
+
+before_pr = WORKFLOW.split("  pull_request:", 1)[0]
+pr_section = WORKFLOW.split("  pull_request:", 1)[1].split("permissions:", 1)[0]
+
+
+def watched_paths(section):
+    return tuple(
+        line.strip()[3:-1]
+        for line in section.splitlines()
+        if line.strip().startswith('- "')
+    )
+
+
+push_paths = watched_paths(before_pr)
+pr_paths = watched_paths(pr_section)
+assert push_paths == pr_paths
+for path in (
+    ".github/workflows/miniupnpd-text-input-policy.yml",
+    "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap.c",
+    "trunk/user/miniupnpd/miniupnpd-2.x/upnpredirect.c",
+    "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_text_policy.h",
+    "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_text_policy_test.c",
+    "scripts/check_miniupnpd_text_policy.py",
+    "dev_log.md",
+):
+    assert push_paths.count(path) == 1
+
+print("PASS: MiniUPnP network/lease text input source contract")

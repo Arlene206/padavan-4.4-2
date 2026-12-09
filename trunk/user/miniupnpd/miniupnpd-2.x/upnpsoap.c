@@ -33,6 +33,7 @@
 #include "upnpurns.h"
 #include "upnpsoap_input_policy.h"
 #include "upnpsoap_xml_policy.h"
+#include "miniupnpd_text_policy.h"
 
 /* utility function */
 static int is_numeric(const char * s)
@@ -1808,7 +1809,7 @@ AddPinhole(struct upnphttp * h, const char * action, const char * ns)
 	if(rem_host)
 	{
 		/* trim */
-		while(isspace(rem_host[0]))
+		while (miniupnpd_safe_isspace(rem_host[0]))
 			rem_host++;
 	}
 	/* Resolve a restrictive remote source to a literal IPv6 address. */
