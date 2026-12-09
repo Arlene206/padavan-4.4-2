@@ -37,6 +37,24 @@ assert "dhcp_route_add_owned(" in body
 assert "dhcp_route_ownership_add_ex(" in src
 assert "route may remain installed without ownership tracking" in src
 assert "dhcp_route_ownership_cleanup(" in src
+assert "dhcp_route_ownership_cleanup_ex(" in src
+cleanup_ex = policy.split("dhcp_route_ownership_cleanup_ex(", 1)[1].split(
+    "dhcp_route_ownership_cleanup(", 1
+)[0]
+assert "dhcp_route_ownership_save_ex(" in cleanup_ex
+assert "if (!manifest_published && add_operation)" in cleanup_ex
+assert "deleted[deleted_count++] = entries[i];" in cleanup_ex
+assert "add_operation(\n\t\t\t\t\tcontext, &deleted[i - 1U])" in cleanup_ex
+assert "dhcp_route_ownership_add_kernel_route" in src.split(
+    "dhcp_route_cleanup_owned(", 1
+)[1].split("control_dhcp_routes(", 1)[0]
+assert "rollback_status" in src.split(
+    "dhcp_route_cleanup_owned(", 1
+)[1].split("control_dhcp_routes(", 1)[0]
+assert "test_cleanup_restores_routes_when_manifest_save_fails_before_publish" in test
+assert "dhcp_ownership_file_fsync_error = EIO" in test
+assert "assert(fake.add_count == 2U);" in test
+assert "assert(fake.delete_count == 2U);" in test
 assert '#include "rc_io_retry_policy.h"' in policy
 assert "rc_io_retry_on_eintr(errno, &interruptions)" in policy
 assert "test_lock_eintr_retry_budget" in test

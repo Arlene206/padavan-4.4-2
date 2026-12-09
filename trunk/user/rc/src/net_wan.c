@@ -7754,9 +7754,18 @@ dhcp_route_add_owned(char *owner, char *ifname, int metric,
 static int
 dhcp_route_cleanup_owned(char *owner)
 {
-	return dhcp_route_ownership_cleanup(
+	int status, rollback_status = 0;
+
+	status = dhcp_route_ownership_cleanup_ex(
 		DHCP_ROUTE_OWNERSHIP_FILE, owner,
-		dhcp_route_ownership_delete_kernel_route, NULL);
+		dhcp_route_ownership_add_kernel_route,
+		dhcp_route_ownership_delete_kernel_route, NULL,
+		&rollback_status);
+	if (rollback_status != 0)
+		logmessage(LOGNAME,
+			   "failed to restore DHCP route after ownership-manifest cleanup error (status=%d, rollback_status=%d); route ownership may require manual recovery",
+			   status, rollback_status);
+	return status;
 }
 
 static int

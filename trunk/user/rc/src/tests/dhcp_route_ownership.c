@@ -12,6 +12,7 @@ static unsigned int dhcp_ownership_flock_calls;
 static unsigned int dhcp_ownership_file_fsync_calls;
 static unsigned int dhcp_ownership_directory_fsync_calls;
 static int dhcp_ownership_directory_fsync_error;
+static int dhcp_ownership_file_fsync_error;
 
 static int
 dhcp_ownership_test_flock(int fd, int operation)
@@ -40,6 +41,10 @@ dhcp_ownership_test_fsync(int fd)
 		}
 	} else {
 		++dhcp_ownership_file_fsync_calls;
+		if (dhcp_ownership_file_fsync_error != 0) {
+			errno = dhcp_ownership_file_fsync_error;
+			return -1;
+		}
 	}
 	return fsync(fd);
 }
@@ -127,6 +132,54 @@ test_manifest_directory_fsync_after_rename(
 	assert(dhcp_ownership_file_fsync_calls == 1U);
 	assert(dhcp_ownership_directory_fsync_calls == 1U);
 	assert(unlink(path) == 0);
+}
+
+static void
+test_cleanup_restores_routes_when_manifest_save_fails_before_publish(
+	const char *path, const struct dhcp_route_ownership_entry *entry)
+{
+	struct dhcp_route_ownership_entry loaded[1];
+	struct fake_routes fake;
+	char lock_path[360];
+	int rollback_status = 0;
+	size_t count = 0;
+
+	memset(&fake, 0, sizeof(fake));
+	dhcp_ownership_file_fsync_error = 0;
+	assert(dhcp_route_ownership_add(
+		path, entry, fake_add, fake_delete, &fake) == 0);
+	assert(fake.add_count == 1U);
+
+	dhcp_ownership_file_fsync_calls = 0;
+	dhcp_ownership_directory_fsync_calls = 0;
+	dhcp_ownership_file_fsync_error = EIO;
+	assert(dhcp_route_ownership_cleanup_ex(
+		path, entry->owner, fake_add, fake_delete, &fake,
+		&rollback_status) == EIO);
+	assert(fake.delete_count == 1U);
+	assert(fake.add_count == 2U);
+	assert(rollback_status == 0);
+	assert(dhcp_ownership_file_fsync_calls == 1U);
+	assert(dhcp_ownership_directory_fsync_calls == 0U);
+
+	/* The failed staged save left the old manifest in place and the route restored. */
+	dhcp_ownership_file_fsync_error = 0;
+	assert(dhcp_route_ownership_load(path, loaded, 1U, &count) == 0);
+	assert(count == 1U);
+	assert(dhcp_route_ownership_entry_matches(&loaded[0], entry));
+
+	/* A retry can now delete the restored route and publish an empty manifest. */
+	assert(dhcp_route_ownership_cleanup_ex(
+		path, entry->owner, fake_add, fake_delete, &fake,
+		&rollback_status) == 0);
+	assert(fake.delete_count == 2U);
+	count = 0;
+	assert(dhcp_route_ownership_load(path, loaded, 1U, &count) == 0);
+	assert(count == 0U);
+
+	assert(snprintf(lock_path, sizeof(lock_path), "%s.lock", path) > 0);
+	assert(unlink(path) == 0);
+	assert(unlink(lock_path) == 0);
 }
 
 static void
@@ -333,6 +386,8 @@ main(void)
 	assert(dhcp_route_ownership_entry_is_valid(&on_link_route));
 	test_manifest_directory_fsync_after_rename(directory_sync_path, &route);
 	test_add_keeps_route_when_directory_sync_fails_after_manifest_publish(
+		directory_sync_path, &route);
+	test_cleanup_restores_routes_when_manifest_save_fails_before_publish(
 		directory_sync_path, &route);
 	test_manifest_parent_directory_security(directory, &route);
 	make_entry(&other, "manv_", "eth2", 0, "203.0.113.0", "192.0.2.2", "255.255.255.0");

@@ -662,19 +662,24 @@ dhcp_route_ownership_add(
  * recorded for a later retry; absent routes are complete.
  */
 static inline int
-dhcp_route_ownership_cleanup(
+dhcp_route_ownership_cleanup_ex(
 	const char *path,
 	const char *owner,
+	dhcp_route_ownership_operation add_operation,
 	dhcp_route_ownership_operation delete_operation,
-	void *context)
+	void *context,
+	int *rollback_status)
 {
 	struct dhcp_route_ownership_entry entries[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
 	struct dhcp_route_ownership_entry remaining[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
+	struct dhcp_route_ownership_entry deleted[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
 	char *lock_path;
-	size_t count = 0, kept = 0, i, j, path_length;
-	int lock_fd = -1, status, delete_status, saved_errno;
-	int shared_route;
+	size_t count = 0, kept = 0, deleted_count = 0, i, j, path_length;
+	int lock_fd = -1, status, delete_status, save_status, restore_status, saved_errno;
+	int shared_route, manifest_published = 0;
 
+	if (rollback_status)
+		*rollback_status = 0;
 	if (!path || !path[0] ||
 	    !dhcp_route_ownership_owner_is_valid(owner) || !delete_operation)
 		return EINVAL;
@@ -718,16 +723,40 @@ dhcp_route_ownership_cleanup(
 			continue;
 
 		delete_status = delete_operation(context, &entries[i]);
-		if (delete_status == 0 || delete_status == ESRCH ||
-		    delete_status == ENOENT)
+		if (delete_status == 0) {
+			deleted[deleted_count++] = entries[i];
+			continue;
+		}
+		if (delete_status == ESRCH || delete_status == ENOENT)
 			continue;
 		if (status == 0)
 			status = delete_status;
 		remaining[kept++] = entries[i];
 	}
-	delete_status = dhcp_route_ownership_save(path, remaining, kept);
-	if (delete_status != 0 && status == 0)
-		status = delete_status;
+	save_status = dhcp_route_ownership_save_ex(
+		path, remaining, kept, &manifest_published);
+	if (save_status != 0) {
+		/*
+		 * If the staged manifest never became visible, the old manifest
+		 * still claims every route we just deleted. Restore those routes
+		 * before releasing the manifest lock so another owner cannot
+		 * inherit a stale ownership record and later delete its route.
+		 *
+		 * A post-rename directory-sync error is different: the new
+		 * manifest is already visible, so its route removals must remain.
+		 */
+		if (!manifest_published && add_operation) {
+			for (i = deleted_count; i > 0; --i) {
+				restore_status = add_operation(
+					context, &deleted[i - 1U]);
+				if (restore_status != 0 && restore_status != EEXIST &&
+				    rollback_status && *rollback_status == 0)
+					*rollback_status = restore_status;
+			}
+		}
+		if (status == 0)
+			status = save_status;
+	}
 
 out:
 	if (lock_fd >= 0) {
@@ -737,5 +766,17 @@ out:
 	}
 	return status;
 }
+
+static inline int
+dhcp_route_ownership_cleanup(
+	const char *path,
+	const char *owner,
+	dhcp_route_ownership_operation delete_operation,
+	void *context)
+{
+	return dhcp_route_ownership_cleanup_ex(
+		path, owner, NULL, delete_operation, context, NULL);
+}
+
 
 #endif /* PADAVAN_DHCP_ROUTE_OWNERSHIP_H */
