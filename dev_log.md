@@ -1,3 +1,12 @@
+## 2026-12-09 — Align PoPToP control checker with manager-owned cleanup
+
+- Exact production source commit `75986311405e873507cabc3e544e7d0d75868f4e` passed PoPToP PID-file/startup run #48250708032, including the new manager-error policy binary and lifecycle source checker.
+- Its separate control-signal run #48250707952 passed shell syntax and the SIGPIPE/select runtime policy binary, then failed in `scripts/check_poptop_control_select.py` because two source assertions still expected the old fatal `exit(-1)` and raw `return -1;`. The manager now deliberately returns `pptpd_manager_error_status(saved_errno)` so top-level daemon cleanup can stop BCrelay.
+- Updated the control checker to enforce the new return contract, absence of fatal manager exits, errno-preserving error policy, and top-level BCrelay cleanup ordering. Added the manager-policy header to both workflow path filters so changes to the consumed policy retrigger the check. No production source or runtime test changed in this follow-up.
+- Parent main: `75986311405e873507cabc3e544e7d0d75868f4e`. Exact-head checker-only workflow, remaining repository Actions and XY-C1 Build/TRX/artifact are pending. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-09 — Route PoPToP manager failures through daemon-owned cleanup
 
 - `pptp_manager()` contained six fatal `exit(-1)` calls. The daemon starts BCrelay as a separate child before entering the manager; a manager-side exit bypasses `pptpd.c`'s post-manager cleanup, leaving BCrelay running after manager setup/descriptor/select failures.

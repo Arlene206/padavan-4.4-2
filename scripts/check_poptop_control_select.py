@@ -12,6 +12,9 @@ MANAGER_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c"
 PPTPD_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd.c"
 SIGPIPE_POLICY_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h"
 SIGPIPE_TEST_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_sigpipe_policy_test.c"
+MANAGER_POLICY_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_manager_policy.h"
+MANAGER_TEST_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_manager_cleanup_policy_test.c"
+
 TEST_RUNNER_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptp_select_fd_policy.sh"
 WORKFLOW_PATH = ROOT / ".github/workflows/poptop-control-select.yml"
 XY_WORKFLOW_PATH = ROOT / ".github/workflows/xy-c1-firmware-validation.yml"
@@ -24,6 +27,9 @@ manager_source = MANAGER_PATH.read_text()
 pptpd_source = PPTPD_PATH.read_text()
 sigpipe_policy = SIGPIPE_POLICY_PATH.read_text()
 sigpipe_test = SIGPIPE_TEST_PATH.read_text()
+manager_policy = MANAGER_POLICY_PATH.read_text()
+manager_test = MANAGER_TEST_PATH.read_text()
+
 test_runner = TEST_RUNNER_PATH.read_text()
 workflow = WORKFLOW_PATH.read_text()
 xy_workflow = XY_WORKFLOW_PATH.read_text()
@@ -160,8 +166,9 @@ manager_assign = manager_source.index(
 manager_end = manager_source.index("sig_fd = sigpipe_fd();", manager_assign)
 manager_gate = manager_source[manager_assign:manager_end]
 require("syslog_perror(\"sigpipe_assign\")" in manager_gate and
-        "sigpipe_close();" in manager_gate and "exit(-1);" in manager_gate,
-        "manager must abort on signal handler installation failure")
+        "sigpipe_close();" in manager_gate and
+        "return pptpd_manager_error_status(saved_errno);" in manager_gate,
+        "manager must return signal handler installation failure to daemon cleanup")
 ctrl_assign = source.index("if (sigpipe_assign(SIGTERM) < 0)")
 ctrl_end = source.index("NOTE_VALUE(PAC, call_id_pair", ctrl_assign)
 ctrl_gate = source[ctrl_assign:ctrl_end]
@@ -185,16 +192,38 @@ require("pptpd_sigpipe_read_event(sigpipe[0], &signum, read)" in read_fn,
 manager_read = manager_source.index("int signum = sigpipe_read();")
 manager_read_end = manager_source.index("if (FD_ISSET(hostSocket", manager_read)
 require("else if (signum < 0)" in manager_source[manager_read:manager_read_end] and
-        "return -1;" in manager_source[manager_read:manager_read_end],
-        "manager must stop when its signal pipe is broken")
+        "return pptpd_manager_error_status(saved_errno);" in
+        manager_source[manager_read:manager_read_end],
+        "manager must return a signal-pipe failure to daemon cleanup")
 ctrl_read = source.index("int signum = sigpipe_read();")
 ctrl_read_end = source.index("/* detect startup of pppd */", ctrl_read)
 require("if (signum < 0)" in source[ctrl_read:ctrl_read_end] and
         "goto leave_clear_call;" in source[ctrl_read:ctrl_read_end],
         "control child must tear down on signal-pipe failure")
+
 require("manager_status = pptp_manager(argc, argv);" in pptpd_source and
         "return manager_status < 0 ? 1 : 0;" in pptpd_source,
         "daemon main must propagate fatal manager errors")
+manager_start = manager_source.index("int pptp_manager(")
+manager_end = manager_source.index("/*\n * Author: Kevin Thayer", manager_start)
+manager_function = manager_source[manager_start:manager_end]
+require("exit(-1)" not in manager_function,
+        "manager failures must return through daemon-owned child cleanup")
+require(manager_function.count("pptpd_manager_error_status(") == 7,
+        "all fatal manager and signal-pipe read errors must use the errno-preserving return policy")
+require("pptpd_manager_error_status" in manager_policy and
+        "saved_errno > 0 ? saved_errno : EIO" in manager_policy,
+        "manager error policy must preserve errno and supply a deterministic fallback")
+require("test_manager_errors_return_to_daemon_cleanup" in manager_test and
+        "pptpd_manager_error_status(EADDRINUSE)" in manager_test and
+        "pptpd_manager_error_status(0)" in manager_test,
+        "manager error return policy regression must cover primary errno and fallback")
+manager_main = pptpd_source.index("manager_status = pptp_manager(argc, argv);")
+bcrelay_cleanup = pptpd_source.index("kill(bcrelayfork, SIGTERM);", manager_main)
+require(manager_main < bcrelay_cleanup <
+        pptpd_source.index("return manager_status < 0 ? 1 : 0;", manager_main),
+        "manager failures must reach BCrelay cleanup before daemon exit")
+
 for marker in ("pptpd_sigpipe_read_event", "bytes != (ssize_t)sizeof(*signum)",
                "bytes == 0 ? EPIPE : EIO", "read_errno == EINTR"):
     require(marker in sigpipe_policy, f"signal read policy missing {marker}")

@@ -11,6 +11,7 @@ on:
       - "trunk/user/poptop/pptpd-1.4.0/pptp_select_fd_policy.h"
       - "trunk/user/poptop/pptpd-1.4.0/compat.c"
       - "trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpd_manager_policy.h"
       - "trunk/user/poptop/pptpd-1.4.0/tests/**"
   pull_request:
     paths:
@@ -22,6 +23,7 @@ on:
       - "trunk/user/poptop/pptpd-1.4.0/pptp_select_fd_policy.h"
       - "trunk/user/poptop/pptpd-1.4.0/compat.c"
       - "trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpd_manager_policy.h"
       - "trunk/user/poptop/pptpd-1.4.0/tests/**"
 
 permissions:

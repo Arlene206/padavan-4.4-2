@@ -26,11 +26,11 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Active task
 
-### Return PoPToP manager failures to the top-level daemon cleanup path
+### Align PoPToP signal/descriptor checker with manager error-return contract
 
-- Source review found six fatal `exit(-1)` paths in `pptp_manager()` (signal-pipe creation/registration, unsafe signal descriptor, host-socket creation, read-set preparation and manager `select()`). The daemon starts BCrelay as a separate child before entering the manager; these exits bypass `pptpd.c`'s post-manager cleanup, which sends SIGTERM to the companion process.
-- Replace fatal manager exits with status-bearing negative returns preserving the primary errno. The top-level caller already owns the child and, after `pptp_manager()` returns, runs the BCrelay stop path before returning its status. Add a GNU89/ASan/UBSan regression and a static integration contract.
-- Check exact-head PoPToP PID-file/startup regression, other push Actions and XY-C1 Build/TRX/artifact. No local cross-build or physical-router test is claimed; hardware L4 remains NOT VERIFIED.
+- Production commit `75986311405e873507cabc3e544e7d0d75868f4e` routes all six fatal manager exits and the signal-pipe read error through `pptpd_manager_error_status()`, allowing `pptpd.c` to stop its separately forked BCrelay child before exiting.
+- Exact-head PoPToP PID-file/startup run #48250708032 passed, including the new GNU89/ASan/UBSan manager-error regression and lifecycle source checker. Separate control-signal run #48250707952 failed only because its Python source contract still required `exit(-1)` for signal-handler installation failure and literal `return -1;` for signal-pipe read failure. The production return path is intentional; update these stale assertions and validate errno policy/top-level child cleanup.
+- XY-C1 validation for exact SHA `75986311405e873507cabc3e544e7d0d75868f4e` is running; no L3 until Build, TRX verify and artifact upload all pass on this SHA. Hardware L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
@@ -48,10 +48,10 @@ Recovery is read-only by default. Never commit merely because a GPT has taken ov
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and frozen backup; verify the PoPToP cleanup commit is main's descendant and backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head PoPToP PID-file/startup workflow: existing GNU89/ASan/UBSan regressions and Python integration checker, plus the new manager-error return regression and static proof that failures return to top-level BCrelay shutdown.
-3. Reconcile detect-internet source SHA `d5e6596255ee9444efef9b7dd795e043c51174e6` XY-C1 #48249364460; Build was in progress and TRX/artifact pending at last poll. L3 only if all three pass on that same SHA. Hardware L4 remains NOT VERIFIED.
-4. Continue with a distinct source-backed networking/service-lifecycle defect while independent checks are pending; do not reopen completed firewall, DHCPv6 callback, 6rd/SIT, ZeroTier, AdGuardHome, process inventory or procps slices without new evidence.
+1. Verify the control-checker-only follow-up on its exact SHA: PoPToP control signal descriptor regression must pass the source contract after allowing the manager's errno-preserving negative return. Exact PoPToP PID-file/startup source run #48250708032 already passed on parent SHA `7598631...`.
+2. Reconcile remaining Actions on PoPToP production source SHA `75986311405e873507cabc3e544e7d0d75868f4e`, especially XY-C1 Build/TRX/artifact. L3 only when all three pass on that exact SHA.
+3. Continue source-backed networking/service lifecycle investigation while independent runs are pending; don't repeat completed firewall snapshot, DHCPv6 callback, 6rd/SIT, ZeroTier, AdGuardHome, process inventory or procps work without new evidence.
+4. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never update or force it.
 
 ## Previous BusyBox 64-bit procfs process-generation investigation (historical context)
 
