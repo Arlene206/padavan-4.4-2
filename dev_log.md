@@ -1,3 +1,10 @@
+## 2026-12-09 — Normalize the OpenVPN credential publisher call assertion
+
+- Exact OpenVPN credential staging run `48343219556` on `2ddd771e5baa1835d5dd9b3b085ac972992ea71c` passed the OpenVPN configuration atomic-publication regression, then stopped at `check_openvpn_client_secret.py` because the new `openvpn_client_secret_publish_ex()` invocation is formatted across two C lines. Changed the source assertion to compare whitespace-normalized function text; the production and C regression changes are unchanged.
+- Re-run the credential workflow on the checker-fix SHA before treating the secret publication slice as validated.
+
+---
+
 ## 2026-12-09 — Preserve OpenVPN credential publication state after parent-sync errors
 
 - Found a second post-rename ambiguity in `openvpn_client_secret_publish()`: after the secret's `renameat()` made the credentials visible, a parent-directory `fsync()` error returned failure without telling `openvpn_create_client_conf()` that the target now existed. The caller therefore left `secret_published_out` at zero, so `start_openvpn_client()` skipped its existing stopped-daemon credential removal path.

@@ -75,7 +75,8 @@ assert "memcmp(credentials.password, zero_password" in credentials_policy_test
 
 secret_writer = body(source, "static int\nopenvpn_create_client_secret")
 assert "if (!username || !password)" in secret_writer
-assert "openvpn_client_secret_publish_ex(secret_file, username, password, cleanup, published)" in secret_writer
+secret_writer_compact = "".join(secret_writer.split())
+assert "openvpn_client_secret_publish_ex(secret_file,username,password,cleanup,published)" in secret_writer_compact
 assert "fopen(" not in secret_writer and "chmod(" not in secret_writer
 assert 'nvram_safe_get("vpnc_user")' not in secret_writer
 assert 'nvram_safe_get("vpnc_pass")' not in secret_writer
