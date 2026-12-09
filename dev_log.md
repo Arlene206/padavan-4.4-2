@@ -1,3 +1,11 @@
+## 2026-12-09 — Fix failover checker function locator after exact-head CI failure
+
+- Exact `ecfb6439e7cec3ffa405fc53c2b6005c12a020a1` 802.1x Actions run `48367102846` compiled and passed every GNU89 Werror ASan/UBSan regression, including the new RADIUS failover policy test. The Python checker then failed before validating the new failover source because its function locator searched for the literal two-character sequence `\\n` rather than a source newline.
+- Replaced that brittle escaped-signature lookup with `rindex("Radius_change_server(")`, which selects the final function definition rather than the forward declaration; the body parser then starts at the selected definition. This is a test-only correction; the production failover change remains unchanged.
+- Local failover policy regression: PASS. Exact-head 802.1x Actions for this correction pending.
+
+---
+
 ## 2026-12-09 — Keep RADIUS server failover non-blocking and retryable
 
 - `Radius_change_server()` contained an unconditional retry loop around UDP `connect()` with `sleep(10)`. It is also called from `Radius_retry_primary_timer()`, an eloop callback, so a persistent connection error could block all 802.1x station processing indefinitely. The previous loop also delayed failure handling without a finite bound.

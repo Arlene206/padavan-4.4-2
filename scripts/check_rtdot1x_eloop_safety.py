@@ -350,7 +350,7 @@ assert single_init_auth.index("eloop_register_read_sock(") < single_init_auth.ri
 assert RTO.count("Radius_client_clear(rtapd);") == 5
 assert "rtapd->radius->auth_serv_sock = -1;" not in RTO
 assert "rtapd->radius->mbss_auth_serv_sock[i] = -1;" not in RTO
-CHANGE_START = RADIUS_CLIENT.rindex("static int\\nRadius_change_server(")
+CHANGE_START = RADIUS_CLIENT.rindex("Radius_change_server(")
 CHANGE_SERVER = body(RADIUS_CLIENT[CHANGE_START:], "Radius_change_server(")
 assert "sleep(" not in CHANGE_SERVER
 assert "while (connect(" not in CHANGE_SERVER
