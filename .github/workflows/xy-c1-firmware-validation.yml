@@ -5,7 +5,6 @@ on:
     branches:
       - main
     paths:
-      - ".github/workflows/xy-c1-firmware-validation.yml"
       - "trunk/user/busybox/busybox-1.24.x/procps/pgrep.c"
       - "trunk/user/busybox/busybox-1.24.x/include/pgrep_pid_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_user_policy.h"
