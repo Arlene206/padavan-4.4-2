@@ -26,8 +26,11 @@ unlink_at = replay.index("if(unlink(lease_file) < 0)")
 error_test = replay.index("if (saved_errno != ENOENT)", unlink_at)
 close_at = replay.index("(void)fclose(fd)", error_test)
 return_at = replay.index("return -1;", close_at)
-read_at = replay.index("while(fgets(line, sizeof(line), fd))")
+read_at = replay.index("miniupnpd_text_read_bounded_line(")
 persist_at = replay.index("lease_file_add(eport, iaddr, iport, proto_atoi(proto)")
+assert "MINIUPNPD_TEXT_LINE_INVALID" in replay
+assert "MINIUPNPD_TEXT_LINE_ERROR" in replay
+assert "miniupnpd_text_read_bounded_line(" in replay
 assert unlink_at < error_test < close_at < return_at < read_at
 assert read_at < persist_at
 assert "saved_errno = errno ? errno : EIO;" in replay

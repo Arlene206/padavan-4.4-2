@@ -1,3 +1,11 @@
+## 2026-12-09 — Refresh lease replay source contracts for bounded reader
+
+- Exact-SHA runs for the first byte-reader integration exposed two stale static contracts, not C regressions: the text policy checker still required the superseded `fgets()` lookahead helper, and the atomic lease replay checker still searched for the old `while(fgets(...))` loop.
+- Updated both checkers to require the active byte-counted reader, its INVALID/ERROR result handling and current numeric-field regressions. The earlier GNU89/ASan/UBSan reader test and lease serialization tests had passed before those checker-only failures.
+- Parent main: `ba7b953bce844d1cd733228fe4965c7be1acd444`. Corrected exact-SHA Actions pending.
+
+---
+
 ## 2026-12-09 — Validate numeric fields before replaying UPnP leases
 
 - Lease replay still used `atoi()` for external/internal ports and `strtoul()` without an end pointer for expiry timestamps. Corrupt values such as signed, overflowing or partially numeric strings could be silently converted, including port wraparound; unknown protocols fell through `proto_atoi()` to TCP. Replaced those conversions with exact bounded decimal parsing, require both ports in 1..65535, accept timestamp 0 as the established infinite-lease sentinel, cap timestamps at `UINT_MAX`, and reject unsupported protocols.
