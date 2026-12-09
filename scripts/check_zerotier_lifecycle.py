@@ -1172,7 +1172,7 @@ require('int restart_zerotier(void);' in rc_header and
         'action_result = rc_notify_merge_action_result(action_result, restart_zerotier());' in rc,
         "RC ZeroTier restart status must reach the notification result")
 stop_services = function_body(services, "int\nstop_services(int stopall)")
-require('record_service_stop_status(&stop_status, &stop_errno, "ZeroTier", stop_zerotier())' in stop_services,
+require('RECORD_SERVICE_STOP(&stop_status, &stop_errno, "ZeroTier", stop_zerotier())' in stop_services,
         "stop_services must aggregate ZeroTier stop status")
 require("errno = stop_errno;" in stop_services,
         "stop_services must restore the first stop errno")
