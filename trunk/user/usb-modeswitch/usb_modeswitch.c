@@ -1568,16 +1568,10 @@ int switchSonyMode ()
  */
 int detachDrivers()
 {
-	int i, ret, config_status;
+	int i, ret, config_status, interface_number, checked = 0;
 	struct libusb_config_descriptor *config = NULL;
 
 	SHOW_PROGRESS(output,"Looking for active drivers ...\n");
-	ret = libusb_kernel_driver_active(devh, 0);
-	if (ret == LIBUSB_ERROR_NOT_SUPPORTED) {
-		fprintf(output," Can't do driver detection on this platform.\n");
-		return 2;
-	}
-
 	config_status = libusb_get_active_config_descriptor(dev, &config);
 	if (!usb_modeswitch_interface_array_is_valid(
 			config_status,
@@ -1592,13 +1586,29 @@ int detachDrivers()
 	}
 
 	for (i = 0; i < config->bNumInterfaces; i++) {
-		ret = libusb_kernel_driver_active(devh, i);
+		if (!usb_modeswitch_altsetting_array_is_valid(
+				config->interface[i].num_altsetting,
+				config->interface[i].altsetting)) {
+			SHOW_PROGRESS(output,
+				" Skipping interface entry %d with no alternate-setting descriptor.\n",
+				i);
+			continue;
+		}
+		interface_number =
+			config->interface[i].altsetting[0].bInterfaceNumber;
+		checked++;
+		ret = libusb_kernel_driver_active(devh, interface_number);
+		if (ret == LIBUSB_ERROR_NOT_SUPPORTED) {
+			fprintf(output," Can't do driver detection on this platform.\n");
+			libusb_free_config_descriptor(config);
+			return 2;
+		}
 		if (ret < 0) {
-			SHOW_PROGRESS(output," Failed to check driver status for interface %d (error %d)\n Try to continue\n",i,ret);
+			SHOW_PROGRESS(output," Failed to check driver status for interface %d (error %d)\n Try to continue\n",interface_number,ret);
 			continue;
 		}
 		if (ret) {
-			ret = libusb_detach_kernel_driver(devh, i);
+			ret = libusb_detach_kernel_driver(devh, interface_number);
 			if (ret == LIBUSB_ERROR_NOT_SUPPORTED) {
 				fprintf(output," Can't do driver detaching on this platform.\n");
 				libusb_free_config_descriptor(config);
@@ -1607,12 +1617,17 @@ int detachDrivers()
 			if (ret == 0) {
 				SHOW_PROGRESS(output," OK, driver detached\n");
 			} else {
-				SHOW_PROGRESS(output," Driver detach failed for interface %d (error %d).\n Try to continue\n",i,ret);
+				SHOW_PROGRESS(output," Driver detach failed for interface %d (error %d).\n Try to continue\n",interface_number,ret);
 				continue;
 			}
 		}
 	}
 	libusb_free_config_descriptor(config);
+	if (checked == 0) {
+		SHOW_PROGRESS(output,
+			" No valid interface alternate-setting descriptor was available for driver detection.\n");
+		return 2;
+	}
 	return 1;
 }
 

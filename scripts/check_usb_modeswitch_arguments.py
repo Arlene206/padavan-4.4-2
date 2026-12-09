@@ -182,6 +182,13 @@ if "config_status = libusb_get_active_config_descriptor(dev, &config);" not in d
 if "libusb_free_config_descriptor(config);\n\t\t\t\treturn 2;" not in detach:
     fail("detachDrivers must release the config descriptor before the unsupported-driver return")
 
+if "config.interface[i].altsetting[0].bInterfaceNumber" not in detach or \
+   "libusb_kernel_driver_active(devh, interface_number)" not in detach or \
+   "libusb_detach_kernel_driver(devh, interface_number)" not in detach:
+    fail("detachDrivers must use each descriptor's bInterfaceNumber, not its array index")
+if "libusb_kernel_driver_active(devh, 0)" in detach:
+    fail("detachDrivers must not probe a hard-coded interface zero before reading the active configuration")
+
 config_start = source.index("int get_current_config_value()")
 config_end = source.index("int get_interface_class()", config_start)
 active_config_reader = source[config_start:config_end]
