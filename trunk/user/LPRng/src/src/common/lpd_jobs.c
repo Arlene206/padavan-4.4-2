@@ -2068,6 +2068,7 @@ void Update_status( struct job *job, int status )
 			did = Find_str_value(destination,IDENTIFIER,Value_sep);
 			if(!did) did = Find_str_value(destination,TRANSFERNAME,Value_sep);
 			Set_decimal_value(destination,SERVER,0);
+			Set_str_value(destination,"SERVER_IDENTITY",0);
 		}
 	}
 #ifdef ORIGINAL_DEBUG//JY@1020

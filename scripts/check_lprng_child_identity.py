@@ -209,6 +209,16 @@ require('"SERVER_IDENTITY"' in remove_body and
 
 job_liveness = body(jobs, "int\nlpd_job_server_identity_status(")
 remove_done = body(jobs, "int Remove_done_jobs( void )")
+update_status = body(jobs, "void Update_status( struct job *job, int status )")
+destination_lookup = update_status.index("if( !Get_destination_by_name( job, did ) ){")
+destination_reset_end = update_status.index("\n\t\t}", destination_lookup)
+destination_reset = update_status[destination_lookup:destination_reset_end]
+require("Set_decimal_value(destination,SERVER,0);" in destination_reset and
+        'Set_str_value(destination,"SERVER_IDENTITY",0);' in destination_reset,
+        "completed/retried destination must clear its PID and generation metadata together")
+require('Set_decimal_value(&job->info,SERVER,0);' in update_status and
+        'Set_str_value(&job->info,"SERVER_IDENTITY",0);' in update_status,
+        "job completion must clear its PID and generation metadata together")
 require("int lpd_job_server_identity_status(pid_t expected_pid, const char *record);" in jobs_header,
         "job-owner generation validator must be exported through the shared LPRng jobs header")
 require("process_pidfile_parse_record(record" in job_liveness and
