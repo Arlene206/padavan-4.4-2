@@ -1,3 +1,11 @@
+## 2026-12-09 — Reject truncated lease-file continuation fragments
+
+- The lease reload path used `fgets(line, 128, ...)` but did not verify that it had consumed the physical line ending. A record longer than the buffer could be parsed as a truncated first record, with its continuation bytes presented as a separate record on the next iteration. The lease writer already emits bounded descriptions, but replay must also fail closed on manually edited, stale or corrupted files.
+- Added a bounded lookahead: complete newline-terminated lines and a final EOF-terminated line are accepted; a continuation fragment is drained through its newline and discarded; read errors abort replay without interpreting partial data. Added GNU89 policy tests for newline, EOF, continuation and read-error cases, plus source-contract assertions.
+- Parent main: `704c414ab4d884c670feb038242e00d49e258488`. Exact-SHA text policy and firmware validation pending.
+
+---
+
 ## 2026-12-09 — Correct MiniUPnP source-checker false positives after parser hardening
 
 - The new lease/SOAP ctype checker searched for the substring `isspace(rem_host[0])`, which also matched the suffix of the safe wrapper name `miniupnpd_safe_isspace()`. Replaced it with an exact raw-call pattern; the ASan/UBSan executable had passed before this checker-only failure.

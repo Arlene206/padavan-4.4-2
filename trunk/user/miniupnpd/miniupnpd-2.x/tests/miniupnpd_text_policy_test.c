@@ -64,6 +64,17 @@ test_missing_terminator_and_invalid_offsets_are_rejected(void)
 	assert(miniupnpd_trim_delimited_text(NULL, 4U, 0U) == NULL);
 }
 
+static void
+test_lease_input_line_completion(void)
+{
+	assert(miniupnpd_text_input_line_complete(1, EOF, 0) == 1);
+	assert(miniupnpd_text_input_line_complete(0, EOF, 0) == 1);
+	assert(miniupnpd_text_input_line_complete(0, '\n', 0) == 1);
+	assert(miniupnpd_text_input_line_complete(0, 'x', 0) == 0);
+	assert(miniupnpd_text_input_line_complete(1, EOF, 1) == 0);
+	assert(miniupnpd_text_input_line_complete(0, EOF, 1) == 0);
+}
+
 int
 main(void)
 {
@@ -72,6 +83,7 @@ main(void)
 	test_empty_field_at_last_buffer_byte_never_reads_past_end();
 	test_whitespace_only_and_high_bit_fields();
 	test_missing_terminator_and_invalid_offsets_are_rejected();
+	test_lease_input_line_completion();
 	puts("PASS: MiniUPnP bounded text trimming and ctype input policy");
 	return 0;
 }

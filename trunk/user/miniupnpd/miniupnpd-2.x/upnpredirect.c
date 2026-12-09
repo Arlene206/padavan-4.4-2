@@ -107,6 +107,8 @@ lease_file_add(unsigned short eport,
 	int record_length;
 	int rollback_failed = 0;
 	int saved_errno;
+	int line_has_newline;
+	int next_char;
 	struct miniupnpd_lease_append_ops append_ops = {
 		lseek, write, ftruncate, fsync
 	};
@@ -336,6 +338,25 @@ reload_from_lease_file()
 
 	current_time = time(NULL);
 	while(fgets(line, sizeof(line), fd)) {
+		line_has_newline = (strchr(line, '\n') != NULL);
+		next_char = EOF;
+		if (!line_has_newline)
+			next_char = fgetc(fd);
+		if (!miniupnpd_text_input_line_complete(
+			    line_has_newline, next_char, ferror(fd))) {
+			if (!ferror(fd) && next_char != EOF) {
+				while (next_char != EOF && next_char != '\n')
+					next_char = fgetc(fd);
+			}
+			if (ferror(fd)) {
+				saved_errno = errno ? errno : EIO;
+				(void)fclose(fd);
+				errno = saved_errno;
+				return -1;
+			}
+			syslog(LOG_ERR, "ignoring overlong or incomplete lease file record");
+			continue;
+		}
 		syslog(LOG_DEBUG, "parsing lease file line '%s'", line);
 		proto = line;
 		p = strchr(line, ':');

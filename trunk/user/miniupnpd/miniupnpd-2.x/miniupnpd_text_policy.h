@@ -3,6 +3,7 @@
 
 #include <ctype.h>
 #include <stddef.h>
+#include <stdio.h>
 
 /* ctype arguments must be EOF or representable as unsigned char. */
 static inline int
@@ -35,6 +36,19 @@ miniupnpd_trim_delimited_text(char *buffer, size_t capacity, size_t offset)
 		start++;
 
 	return buffer + start;
+}
+
+/*
+ * A fgets() fragment is a complete record only when its newline was read,
+ * the one-byte lookahead is the newline, or EOF ended the final record.
+ * Read errors and continuation bytes must never be parsed as a new record.
+ */
+static inline int
+miniupnpd_text_input_line_complete(int has_newline, int lookahead,
+                                   int read_error)
+{
+	return !read_error &&
+	       (has_newline || lookahead == EOF || lookahead == '\n');
 }
 
 #endif /* MINIUPNPD_TEXT_POLICY_H */
