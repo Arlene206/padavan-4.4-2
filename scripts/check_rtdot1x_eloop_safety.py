@@ -374,6 +374,12 @@ assert PRIMARY_TIMER.count("next, connect_result)") == 2
 assert "primary RADIUS server unavailable; keeping current server" in PRIMARY_TIMER
 assert "802.1x RADIUS failover commit policy: PASS" in RADIUS_SWITCH_TEST
 
+LIST_ADD = body(RADIUS_CLIENT, "static int Radius_client_list_add(")
+SEND_REQUEST = body(RADIUS_CLIENT, "int Radius_client_send(")
+assert "return -1;" in LIST_ADD
+assert "return 0;" in LIST_ADD
+assert "if (Radius_client_list_add(" in SEND_REQUEST
+assert SEND_REQUEST.index("Radius_client_list_add(") < SEND_REQUEST.index("res = send(")
 GET_ID = body(RADIUS_CLIENT, "u8 Radius_client_get_id(rtapd *rtapd)")
 assert "next = entry->next;" in GET_ID
 assert "prev->next = next;" in GET_ID
@@ -386,5 +392,6 @@ assert "radius_client_pending_count_after_remove" in RADIUS_RETRY_POLICY
 assert "pending_count - 1 : 0" in RADIUS_RETRY_POLICY
 assert "radius_client_pending_count_after_remove(5) == 4" in RADIUS_RETRY_TEST
 print("PASS: 802.1x RADIUS identifier reuse unlinks entries and decrements pending count")
+print("PASS: 802.1x RADIUS request is queued before its initial UDP send")
 print("PASS: 802.1x RADIUS retry timer failure cleanup contract")
 print("PASS: 802.1x unregister and RADIUS socket lifecycle cleanup contract")

@@ -210,7 +210,7 @@ static void Radius_client_timer(void *eloop_ctx, void *timeout_ctx)
 #endif			
 }
 
-static void Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
+static int Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 				   RadiusType msg_type, u8 *shared_secret, size_t shared_secret_len, u8 ApIdx)
 {
 	struct radius_msg_list *entry, *prev;
@@ -222,7 +222,7 @@ static void Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 		DBGPRINT(RT_DEBUG_TRACE,"eloop_terminate \n");
 		Radius_msg_free(msg);
 		free(msg);
-		return;
+		return -1;
 	}
 
 	entry = malloc(sizeof(*entry));
@@ -231,7 +231,7 @@ static void Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 		DBGPRINT(RT_DEBUG_TRACE,"Failed to add RADIUS packet into retransmit list\n");
 		Radius_msg_free(msg);
 		free(msg);
-		return;
+		return -1;
 	}
 
 	memset(entry, 0, sizeof(*entry));
@@ -255,7 +255,7 @@ static void Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 			DBGPRINT(RT_DEBUG_ERROR,
 				"Could not schedule RADIUS retransmission timer; dropping new request\n");
 			Radius_client_msg_free(entry);
-			return;
+			return -1;
 		}
 	}
 
@@ -278,6 +278,8 @@ static void Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 		}
 	} else
 		rtapd->radius->num_msgs++;
+
+	return 0;
 }
 
 int Radius_client_send(rtapd *rtapd, struct radius_msg *msg, RadiusType msg_type, u8 ApIdx)
@@ -307,11 +309,22 @@ int Radius_client_send(rtapd *rtapd, struct radius_msg *msg, RadiusType msg_type
 	}
 	name = "authentication";
 
+	/*
+	 * Establish retry ownership before the first send. If memory or timer
+	 * allocation fails, do not transmit a request that cannot be matched
+	 * or retransmitted; Radius_client_list_add() frees msg on failure.
+	 */
+	if (Radius_client_list_add(rtapd, msg, msg_type,
+				   shared_secret, shared_secret_len, ApIdx) != 0)
+	{
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "Could not queue initial RADIUS request; not sending packet\n");
+		return -1;
+	}
+
 	res = send(s, msg->buf, msg->buf_used, 0);
 	if (res < 0)
 		perror("send[RADIUS]");
-
-	Radius_client_list_add(rtapd, msg, msg_type, shared_secret, shared_secret_len, ApIdx);
 
 	return res;
 }
