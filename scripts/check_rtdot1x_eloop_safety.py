@@ -80,6 +80,9 @@ assert "callbacks[i].handler(" in pending
 register_read = body(ELOOP, "int eloop_register_read_sock(")
 assert "sock < 0 || sock >= FD_SETSIZE || handler == NULL" in register_read
 assert register_read.index("sock >= FD_SETSIZE") < register_read.index("realloc(")
+assert "eloop.reader_generation++" in register_read
+unregister_read = body(ELOOP, "int eloop_unregister_read_sock(")
+assert "eloop.reader_generation++" in unregister_read
 
 run = body(ELOOP, "void eloop_run(void)")
 assert "sigprocmask(SIG_BLOCK" in run
@@ -96,10 +99,14 @@ assert post_dispatch < run.index("if (eloop.terminate)", post_dispatch)
 assert post_dispatch < run.index("if (res <= 0)", post_dispatch)
 assert "sigprocmask(SIG_SETMASK" in run
 assert "FD_SET(eloop.readers[i].sock" in run
+assert "reader_generation = eloop.reader_generation;" in run
+assert "if (eloop.reader_generation != reader_generation)" in run
+assert "if (readers_changed)" in run
 assert '#include "../eloop.c"' in TEST
 assert "#define ELOOP_PSELECT test_eloop_pselect" in TEST
 assert "test_signal_dispatch_discards_readiness_after_fd_reuse" in TEST
 assert "test_signal_dispatch_discards_readiness_after_fd_reuse();" in TEST
+assert "test_reader_callback_discards_readiness_after_fd_reuse();" in TEST
 assert "trunk/user/802.1x/src/tests/eloop_signal_safety.c \\" in WORKFLOW
 assert "trunk/user/802.1x/src/eloop.c \\" not in WORKFLOW
 
@@ -129,6 +136,7 @@ for marker in (
     "test_pending_signal_dispatches_only_inside_event_loop",
     "test_signal_interrupts_pselect_without_losing_wakeup",
     "test_signal_only_registration_keeps_loop_active",
+    "test_reader_callback_discards_readiness_after_fd_reuse",
 ):
     assert marker in TEST
 

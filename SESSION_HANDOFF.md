@@ -3,31 +3,31 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for this 802.1x event-loop descriptor-generation fix: `bbbe06bc1d9d8dfa50f92287039fa27fdf262d24`.
+- Parent main for the reader-callback generation follow-up: `62486fde03942735c74de6389b8cab9758690973`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- Multi-file changes use one complete Git tree and one atomic commit; main update is non-forced and checks the exact parent SHA.
-- No local checkout or MIPS cross-toolchain is available; no firmware build or physical-router L4 result is claimed.
+- Multi-file changes use one complete Git tree and one atomic commit; main updates are non-forced with the exact expected parent.
+- No local checkout or MIPS cross-toolchain is available; no local firmware build or physical-router L4 result is claimed.
 
 ### Active source work
-- 802.1x event-loop readiness snapshots are now discarded after any post-`pselect` signal callback. This avoids stale fd readiness being applied to a replacement RADIUS socket after the `SIGUSR1`/`SIGHUP` reload path closes and reopens descriptors.
-- DHCP route ownership add handles post-rename directory-fsync errors without rolling back a route whose owner record is visible. A later concurrent change on `bbbe06bc1d9d8dfa50f92287039fa27fdf262d24` also added cleanup rollback when the manifest save fails before publication; that latest DHCP change still requires its exact-SHA workflow result.
-- Service-stop PID-file authority is re-read after the captured process identity exits; the exact-SHA process regression on `dab0271c9f32310121bbffb4448bdf3f719b5cef` passed.
+- 802.1x signal reload now discards a readiness snapshot after any post-`pselect` signal callback. The earlier exact-SHA run on `b28458e7b2f3165fdd179bb7c1686a7878fc9e09`, workflow `48322741952`, job `148369411977`, passed GNU89/`-Werror`, ASan/UBSan and source-contract steps.
+- This follow-up adds a reader-registration generation counter so ordinary socket callbacks that replace a descriptor also invalidate the remainder of the readiness snapshot. A deterministic two-reader fd-reuse regression covers the case.
+- DHCP route cleanup rollback/source contract on `62486fde03942735c74de6389b8cab9758690973`, WAN workflow `48322856210`, passed.
+- Service PID-file authority recheck on `dab0271c9f32310121bbffb4448bdf3f719b5cef`, Process lifecycle run `48321412602`, job `148364636861`, passed.
 
 ### Exact-SHA validation
-- DHCP route ownership source and C regressions on `6f6ced9dca93b61ba0a7ef2f94b78330a24f392f`: WAN route workflow `48320946135` PASS, including GNU89 sanitizer C executable and source contract.
-- Process lifecycle regression on `dab0271c9f32310121bbffb4448bdf3f719b5cef`: run `48321412602`, job `148364636861`, PASS.
-- Latest production-bearing XY-C1 run observed on parent `bbbe06bc1d9d8dfa50f92287039fa27fdf262d24`: run `48322189337`, Build XY-C1 in progress; TRX verification and artifact upload pending. Do not claim L3 until all three pass on the same SHA.
-- The DHCP cleanup rollback change on `bbbe06bc1d9d8dfa50f92287039fa27fdf262d24` also had Actions pending at last poll; check its WAN route regression run before treating it as validated.
-- The 802.1x descriptor-generation regression in this commit has not yet run on its exact SHA.
+- 802.1x signal-reload descriptor regression: PASS on `b28458e7b2f3165fdd179bb7c1686a7878fc9e09`, run `48322741952`.
+- DHCP route cleanup rollback/source contract: PASS on `62486fde03942735c74de6389b8cab9758690973`, WAN route run `48322856210`.
+- The latest XY-C1 run previously observed on `b28458e7b2f3165fdd179bb7c1686a7878fc9e09` was `48322741557`; check its final Build/TRX/artifact states before reporting L3.
+- The reader-callback generation regression in this follow-up has not yet run on its exact resulting SHA.
 - Physical-router L4 remains NOT VERIFIED.
 
 ### First task for the next session
-1. Check this commit's exact-SHA 802.1x workflow. Confirm GNU89 `-Werror`, ASan/UBSan, and the fd-reuse regression pass; inspect any failure logs rather than weakening the test.
-2. Check the `bbbe06bc` DHCP route rollback workflow and the same-SHA XY-C1 Build/TRX/artifact steps.
-3. Continue with an independent evidence-backed networking, service or firmware defect.
+1. Check this commit's exact-SHA 802.1x workflow; confirm GNU89 `-Werror`, ASan/UBSan, and reader-callback fd-reuse regression pass. Inspect logs if it fails.
+2. Check the latest XY-C1 workflow and require Build, TRX verification and artifact upload to pass on one identical production-bearing SHA before claiming L3.
+3. Continue an independent evidence-backed networking, service or firmware defect.
 
 ### Mandatory handoff checkpoint
-Re-fetch live main, exact-SHA Actions and the accuracy of this first task before ending. Do not create a no-op handoff commit.
+Re-fetch live main, exact-SHA Actions and whether the first task remains accurate before ending. Do not create a no-op handoff commit.
 
 # 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 

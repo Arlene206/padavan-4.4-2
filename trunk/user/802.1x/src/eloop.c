@@ -48,6 +48,7 @@ struct eloop_data {
 	void *user_data;
 
 	int max_sock, reader_count;
+	unsigned long reader_generation;
 	struct eloop_sock *readers;
 
 	struct eloop_timeout *timeout;
@@ -93,6 +94,7 @@ int eloop_register_read_sock(int sock, void (*handler)(int sock, void *eloop_ctx
 	tmp[eloop.reader_count].user_data = user_data;
 	tmp[eloop.reader_count].handler = handler;
 	eloop.reader_count++;
+	eloop.reader_generation++;
 	eloop.readers = tmp;
 
 	if (sock > eloop.max_sock)
@@ -117,6 +119,7 @@ int eloop_unregister_read_sock(int sock)
 	}
 
 	if (removed > 0) {
+		eloop.reader_generation++;
 		if (eloop.reader_count == 0) {
 			free(eloop.readers);
 			eloop.readers = NULL;
@@ -298,7 +301,8 @@ static int eloop_process_pending_signals(void)
 void eloop_run(void)
 {
 	fd_set rfds;
-	int i, res;
+	int i, res, readers_changed;
+	unsigned long reader_generation;
 	struct timeval tv, now;
 	struct timespec timeout_spec;
 	sigset_t registered_signals;
@@ -379,6 +383,13 @@ void eloop_run(void)
 		if (res <= 0)
 			continue;
 
+		/*
+		 * Reader callbacks may unregister, close and replace a socket. If
+		 * the descriptor number is reused, the remaining bits in rfds still
+		 * describe the old socket generation and must not reach the new one.
+		 */
+		reader_generation = eloop.reader_generation;
+		readers_changed = 0;
 		for (i = 0; i < eloop.reader_count; i++)
 		{
 			if (FD_ISSET(eloop.readers[i].sock, &rfds))
@@ -386,8 +397,14 @@ void eloop_run(void)
 				eloop.readers[i].handler(eloop.readers[i].sock,
 				                         eloop.readers[i].eloop_data,
 				                         eloop.readers[i].user_data);
+				if (eloop.reader_generation != reader_generation) {
+					readers_changed = 1;
+					break;
+				}
 			}
 		}
+		if (readers_changed)
+			continue;
 	}
 
 	if (sigprocmask(SIG_SETMASK, &original_mask, NULL) < 0)

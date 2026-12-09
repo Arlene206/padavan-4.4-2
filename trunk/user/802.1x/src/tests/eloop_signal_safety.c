@@ -22,6 +22,10 @@ static int pselect_injection_state;
 static int pselect_reused_fd = -1;
 static int pselect_replacement_pipe[2] = { -1, -1 };
 static volatile sig_atomic_t replacement_reader_calls;
+static int reader_pselect_injection_state;
+static int reader_reused_fd = -1;
+static int reader_other_fd = -1;
+static volatile sig_atomic_t other_reader_calls;
 
 static int
 test_eloop_pselect(int nfds, fd_set *readfds, fd_set *writefds,
@@ -43,6 +47,24 @@ test_eloop_pselect(int nfds, fd_set *readfds, fd_set *writefds,
 	}
 	if (pselect_injection_state == 2) {
 		pselect_injection_state = 3;
+		eloop_terminate();
+		return 0;
+	}
+	if (reader_pselect_injection_state == 1) {
+		reader_pselect_injection_state = 2;
+		assert(readfds != NULL);
+		FD_SET(reader_reused_fd, readfds);
+		FD_SET(reader_other_fd, readfds);
+		return 2;
+	}
+	if (reader_pselect_injection_state == 2) {
+		reader_pselect_injection_state = 3;
+		assert(readfds != NULL);
+		FD_SET(reader_other_fd, readfds);
+		return 1;
+	}
+	if (reader_pselect_injection_state == 3) {
+		reader_pselect_injection_state = 4;
 		eloop_terminate();
 		return 0;
 	}
@@ -336,6 +358,74 @@ test_signal_dispatch_discards_readiness_after_fd_reuse(void)
 
 
 static void
+replace_reader_from_reader_callback(int sock, void *eloop_ctx,
+                                    void *sock_ctx)
+{
+    int pipefd[2];
+
+    (void)eloop_ctx;
+    (void)sock_ctx;
+    assert(sock == reader_reused_fd);
+    assert(eloop_unregister_read_sock(sock) == 1);
+    assert(close(sock) == 0);
+    assert(pipe(pipefd) == 0);
+    assert(pipefd[0] == reader_reused_fd);
+    pselect_replacement_pipe[0] = pipefd[0];
+    pselect_replacement_pipe[1] = pipefd[1];
+    assert(eloop_register_read_sock(pipefd[0], replacement_reader_callback,
+                                    NULL, NULL) == 0);
+}
+
+static void
+other_reader_callback(int sock, void *eloop_ctx, void *sock_ctx)
+{
+    (void)sock;
+    (void)eloop_ctx;
+    (void)sock_ctx;
+    ++other_reader_calls;
+}
+
+static void
+test_reader_callback_discards_readiness_after_fd_reuse(void)
+{
+    int old_pipe[2];
+    int other_pipe[2];
+
+    eloop_init(NULL);
+    assert(pipe(old_pipe) == 0);
+    assert(pipe(other_pipe) == 0);
+    reader_reused_fd = old_pipe[0];
+    reader_other_fd = other_pipe[0];
+    pselect_replacement_pipe[0] = -1;
+    pselect_replacement_pipe[1] = -1;
+    replacement_reader_calls = 0;
+    other_reader_calls = 0;
+    reader_pselect_injection_state = 1;
+    assert(eloop_register_read_sock(old_pipe[0],
+                                    replace_reader_from_reader_callback,
+                                    NULL, NULL) == 0);
+    assert(eloop_register_read_sock(other_pipe[0], other_reader_callback,
+                                    NULL, NULL) == 0);
+
+    /*
+     * Both original readers are reported ready. The first callback replaces
+     * its fd with a new pipe using the same number. The stale second bit must
+     * not dispatch the replacement; the untouched reader is handled next.
+     */
+    eloop_run();
+    assert(reader_pselect_injection_state == 4);
+    assert(replacement_reader_calls == 0);
+    assert(other_reader_calls == 1);
+    eloop_destroy();
+    assert(close(old_pipe[1]) == 0);
+    assert(close(other_pipe[0]) == 0);
+    assert(close(other_pipe[1]) == 0);
+    assert(close(pselect_replacement_pipe[0]) == 0);
+    assert(close(pselect_replacement_pipe[1]) == 0);
+}
+
+
+static void
 unused_timeout_callback(void *eloop_ctx, void *timeout_ctx)
 {
 	(void)eloop_ctx;
@@ -417,6 +507,7 @@ main(void)
 	test_pending_signal_dispatches_only_inside_event_loop();
 	test_signal_only_registration_keeps_loop_active();
 	test_signal_dispatch_discards_readiness_after_fd_reuse();
+	test_reader_callback_discards_readiness_after_fd_reuse();
 	test_signal_interrupts_pselect_without_losing_wakeup();
 	puts("802.1x event-loop signal and descriptor safety regression: PASS");
 	return 0;

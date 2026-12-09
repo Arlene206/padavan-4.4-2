@@ -1,3 +1,12 @@
+## 2026-12-09 — Invalidate readiness when a reader callback replaces a socket
+
+- Extended the 802.1x fd-generation fix to ordinary reader callbacks, not only signal-driven reloads. A callback can unregister and close its own RADIUS socket, open a replacement that reuses the same integer fd, and append the replacement reader while the loop is still walking the previous `pselect()` result. Without an epoch check, the shifted reader array can apply an old readiness bit to that new socket.
+- Added a monotonically incremented reader-registration generation. After each reader callback, `eloop_run()` compares the generation and discards the remainder of the current readiness set if registrations changed; the next `pselect()` rebuilds from the live reader array.
+- Added a deterministic regression with two ready descriptors: the first callback replaces its own fd with a new pipe at the same number, while the second descriptor remains ready. The replacement callback must not run from the old readiness set, and the untouched reader must be serviced by the next wait.
+- Parent main: `62486fde03942735c74de6389b8cab9758690973`. Exact-SHA 802.1x workflow pending.
+
+---
+
 ## 2026-12-09 — Update DHCP cleanup source contract for rollback-aware teardown
 
 - The rollback-aware production cleanup implementation added in `bbbe06bc1d9d8dfa50f92287039fa27fdf262d24` compiled and its DHCP route ownership C regression completed successfully in WAN route run `48322191005`, but the Python integration contract failed on an obsolete assertion requiring the legacy `dhcp_route_ownership_cleanup()` wrapper to be called from `net_wan.c`.
