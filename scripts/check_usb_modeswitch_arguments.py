@@ -273,6 +273,26 @@ if not reset_call < reset_terminal < reset_break < reset_retry_limit < reset_clo
 if "resetUSB();\n\t\tdevh = NULL;" in source:
     fail("main must not discard the reset handle before resetUSB closes it")
 
+fatal_switch_functions = (
+    ("void switchHuaweiMode ()", "void switchSierraMode ()"),
+    ("void switchSierraMode ()", "void switchGCTMode ()"),
+    ("void switchGCTMode ()", "void switchKobilMode()"),
+    ("void switchKobilMode()", "void switchQisdaMode ()"),
+    ("void switchQisdaMode ()", "void switchQuantaMode()"),
+    ("void switchQuantaMode()", "void switchBlackberryMode ()"),
+    ("void switchBlackberryMode ()", "void switchPantechMode()"),
+    ("void switchPantechMode()", "#define EP_OUT"),
+    ("void switchSequansMode()", "void switchCiscoMode()"),
+)
+for function_start, function_end in fatal_switch_functions:
+    function_begin = source.index(function_start)
+    function_finish = source.index(function_end, function_begin)
+    function_body = source[function_begin:function_finish]
+    if "Abort" not in function_body or "abortExit();" not in function_body:
+        fail(f"{function_start} must route its fatal transfer errors through abortExit")
+    if "exit(0);" in function_body:
+        fail(f"{function_start} must not report success on a fatal transfer error")
+
 sony_start = source.index("int switchSonyMode ()")
 sony_end = source.index("\\n\\n/* Get descriptor strings", sony_start)
 sony = source[sony_start:sony_end]

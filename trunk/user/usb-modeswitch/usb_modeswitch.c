@@ -1299,7 +1299,7 @@ void switchHuaweiMode ()
 
 	if (ret != 0) {
 		fprintf(stderr, "Error: Huawei control message failed (error %d). Abort\n\n", ret);
-		exit(0);
+		abortExit();
 	}
 }
 
@@ -1316,7 +1316,7 @@ void switchSierraMode ()
 	}
 	if (ret < 0) {
 		fprintf(stderr, "Error: Sierra control message failed (error %d). Abort\n\n", ret);
-	    exit(0);
+	    abortExit();
 	}
 }
 
@@ -1347,7 +1347,7 @@ void switchGCTMode ()
 	}
 	libusb_release_interface(devh, Interface);
 	if (ret < 0)
-		exit(0);
+		abortExit();
 }
 
 
@@ -1359,7 +1359,7 @@ void switchKobilMode() {
 
 	if (ret < 0) {
 		fprintf(stderr, "Error: Kobil control message failed (error %d). Abort\n\n", ret);
-		exit(0);
+		abortExit();
 	}
 }
 
@@ -1371,7 +1371,7 @@ void switchQisdaMode () {
 	ret = libusb_control_transfer(devh, 0x40, 0x04, 0, 0, buffer, 16, 1000);
 	if (ret < 0) {
 		fprintf(stderr, "Error: Qisda control message failed (error %d). Abort\n\n", ret);
-		exit(0);
+		abortExit();
 	}
 }
 
@@ -1384,7 +1384,7 @@ void switchQuantaMode() {
 
 	if (ret < 0) {
 		SHOW_PROGRESS(output,"Error: Quanta control message failed (error %d). Abort\n\n", ret);
-		exit(0);
+		abortExit();
 	}
 }
 
@@ -1405,7 +1405,7 @@ void switchBlackberryMode ()
 
 	if (ret != 2) {
 		fprintf(stderr, "Error: Blackberry control message 2 failed (result %d). Abort\n\n", ret);
-		exit(0);
+		abortExit();
 	}
 }
 
@@ -1419,7 +1419,7 @@ void switchPantechMode()
 
 	if (ret < 0) {
 		SHOW_PROGRESS(output," Error: Pantech control message failed (error %d). Abort\n\n", ret);
-		exit(0);
+		abortExit();
 	}
 }
 
@@ -1504,7 +1504,7 @@ void switchSequansMode()
 
 	if (ret < 0) {
 		fprintf(stderr, "Error: Sequans request failed (error %d). Abort\n\n", ret);
-	    exit(0);
+	    abortExit();
 	}
 }
 
