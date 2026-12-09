@@ -410,26 +410,23 @@ static void client6_check_restart(void)
 
 static int client6_take_pending_signals(unsigned int *events)
 {
-	sigset_t managed, oldmask;
-	int saved_errno;
+	sigset_t managed;
+
 	if (events == NULL) {
 		errno = EINVAL;
 		return -1;
 	}
-	sigemptyset(&managed);
-	sigaddset(&managed, SIGHUP);
-	sigaddset(&managed, SIGTERM);
-	sigaddset(&managed, SIGQUIT);
-	if (sigprocmask(SIG_BLOCK, &managed, &oldmask) < 0)
-		return -1;
-	*events = dhcp6c_signal_take(&G.pending_signals);
-	if (sigprocmask(SIG_SETMASK, &oldmask, NULL) < 0) {
-		saved_errno = errno;
-		dhcp6c_signal_requeue(&G.pending_signals, *events);
-		errno = saved_errno;
+	if (sigemptyset(&managed) < 0 ||
+	    sigaddset(&managed, SIGHUP) < 0 ||
+	    sigaddset(&managed, SIGTERM) < 0 ||
+	    sigaddset(&managed, SIGQUIT) < 0) {
+		if (errno == 0)
+			errno = EIO;
 		return -1;
 	}
-	return 0;
+	return dhcp6c_signal_snapshot_with(&G.pending_signals, &managed,
+					   dhcp6c_system_sigprocmask,
+					   NULL, events);
 }
 
 static void client6_mainloop(void)
@@ -437,11 +434,15 @@ static void client6_mainloop(void)
 	struct dhcp6_if *ifp = &client6_config.dhcp6c_if;
 	struct timeval *w;
 	int ret, maxsock, restart_cleanup_started;
+	int signal_snapshot_result;
 	fd_set r;
 
 	while (1) {
 		unsigned int signal_events;
-		if (client6_take_pending_signals(&signal_events) < 0) {
+		signal_snapshot_result = client6_take_pending_signals(&signal_events);
+		if (signal_snapshot_result == -2)
+			bb_perror_msg_and_die("restore DHCPv6 signal mask");
+		if (signal_snapshot_result < 0) {
 			bb_perror_msg("sigprocmask");
 			sleep(1);
 			continue;
