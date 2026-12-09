@@ -1,3 +1,11 @@
+## 2026-12-09 — Handle MiniUPnP control-socket accept failures safely
+
+- The UNIX control listener logged `clientname.sun_path` with an unbounded `%s` immediately after `accept()`, before checking the return value. A failed accept left the peer address uninitialized, allowing an out-of-bounds stack read into logs; a successful accept could also return a non-NUL-terminated pathname.
+- The daemon does not use the peer address, so it now calls `accept(sctl, NULL, NULL)`, handles failures before allocating or queuing a client, suppresses expected EINTR/EAGAIN diagnostics, and logs only the accepted descriptor. Added a GNU89 ASan/UBSan errno-policy regression and production source/CI contract.
+- Parent main: `54497dea9d3579054d91e901c001fde022180649`. Exact-SHA MiniUPnP regression and firmware build checks are pending.
+
+---
+
 ## 2026-12-09 — Prevent 32-bit timeout deadline wrap in the 802.1x event loop
 
 - `eloop_register_timeout()` added unsigned API fields directly to signed `timeval` fields. On ILP32, usual arithmetic conversions can wrap before the microsecond carry is normalized, causing a timeout to be scheduled much earlier than requested; the final seconds field can also overflow.

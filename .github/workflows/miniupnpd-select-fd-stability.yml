@@ -4,6 +4,8 @@ on:
     paths:
       - ".github/workflows/miniupnpd-select-fd-stability.yml"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_control_accept_policy.h"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_control_accept_policy_test.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpevents.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/asyncsendto.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_select_fd_policy.h"
@@ -16,6 +18,8 @@ on:
     paths:
       - ".github/workflows/miniupnpd-select-fd-stability.yml"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_control_accept_policy.h"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_control_accept_policy_test.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpevents.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/asyncsendto.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_select_fd_policy.h"
@@ -39,5 +43,16 @@ jobs:
             -o /tmp/miniupnpd-select-fd-policy
       - name: Run descriptor boundary regression
         run: /tmp/miniupnpd-select-fd-policy
+      - name: Compile GNU89 ASan/UBSan control-socket accept policy regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_control_accept_policy_test.c \
+            -o /tmp/miniupnpd-control-accept-policy
+      - name: Run control-socket accept error regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/miniupnpd-control-accept-policy
       - name: Check every MiniUPnP select call site
         run: python3 scripts/check_miniupnpd_select_fd.py

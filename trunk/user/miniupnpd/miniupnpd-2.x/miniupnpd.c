@@ -49,6 +49,7 @@
 /* unix sockets */
 #ifdef USE_MINIUPNPDCTL
 #include <sys/un.h>
+#include "miniupnpd_control_accept_policy.h"
 #endif
 
 #ifdef TOMATO
@@ -2427,23 +2428,29 @@ main(int argc, char * * argv)
 		if((sctl >= 0) && miniupnpd_select_fd_is_set(&readset, sctl))
 		{
 			int s;
-			struct sockaddr_un clientname;
 			struct ctlelem * tmp;
-			socklen_t clientnamelen = sizeof(struct sockaddr_un);
-			/*syslog(LOG_DEBUG, "sctl!");*/
-			s = accept(sctl, (struct sockaddr *)&clientname,
-			           &clientnamelen);
-			syslog(LOG_DEBUG, "sctl! : '%s'", clientname.sun_path);
-			tmp = malloc(sizeof(struct ctlelem));
-			if (tmp == NULL)
+
+			/* The peer name is not needed; never log an untrusted sockaddr as %s. */
+			s = accept(sctl, NULL, NULL);
+			if (s < 0)
 			{
-				syslog(LOG_ERR, "Unable to allocate memory for ctlelem in main()");
-				close(s);
+				if (miniupnpd_control_accept_error_should_log(errno))
+					syslog(LOG_ERR, "accept(sctl): %m");
 			}
 			else
 			{
-				tmp->socket = s;
-				LIST_INSERT_HEAD(&ctllisthead, tmp, entries);
+				syslog(LOG_DEBUG, "sctl! : accepted control connection fd=%d", s);
+				tmp = malloc(sizeof(struct ctlelem));
+				if (tmp == NULL)
+				{
+					syslog(LOG_ERR, "Unable to allocate memory for ctlelem in main()");
+					close(s);
+				}
+				else
+				{
+					tmp->socket = s;
+					LIST_INSERT_HEAD(&ctllisthead, tmp, entries);
+				}
 			}
 		}
 #endif
