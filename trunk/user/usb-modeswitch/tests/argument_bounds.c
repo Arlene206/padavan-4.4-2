@@ -226,6 +226,11 @@ test_first_interface_altsetting_validation(void)
         usb_modeswitch_altsetting_array_is_valid(-1, altsettings) ||
         usb_modeswitch_altsetting_array_is_valid(1, NULL))
         return fail("MBIM alternate-setting bounds validation failed");
+    if (!usb_modeswitch_endpoint_array_is_valid(0, NULL) ||
+        !usb_modeswitch_endpoint_array_is_valid(1, altsettings) ||
+        usb_modeswitch_endpoint_array_is_valid(1, NULL) ||
+        usb_modeswitch_endpoint_array_is_valid(-1, altsettings))
+        return fail("active configuration endpoint-array bounds validation failed");
 
     return 0;
 }
@@ -510,5 +515,6 @@ main(void)
     if (test_first_interface_altsetting_validation() != 0)
         return 1;
     puts("USB modeswitch first-interface descriptor bounds policy: PASS");
+    puts("USB modeswitch active configuration descriptor bounds policy: PASS");
     return 0;
 }

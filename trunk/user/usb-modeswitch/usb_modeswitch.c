@@ -1568,7 +1568,9 @@ int switchSonyMode ()
  */
 int detachDrivers()
 {
-	int i, ret;
+	int i, ret, config_status;
+	struct libusb_config_descriptor *config = NULL;
+
 	SHOW_PROGRESS(output,"Looking for active drivers ...\n");
 	ret = libusb_kernel_driver_active(devh, 0);
 	if (ret == LIBUSB_ERROR_NOT_SUPPORTED) {
@@ -1576,10 +1578,20 @@ int detachDrivers()
 		return 2;
 	}
 
-	struct libusb_config_descriptor *config;
-	libusb_get_active_config_descriptor(dev, &config);
+	config_status = libusb_get_active_config_descriptor(dev, &config);
+	if (!usb_modeswitch_interface_array_is_valid(
+			config_status,
+			config != NULL ? config->bNumInterfaces : 0,
+			config != NULL ? config->interface : NULL)) {
+		if (config != NULL)
+			libusb_free_config_descriptor(config);
+		SHOW_PROGRESS(output,
+			" Active configuration descriptor unavailable (error %d); cannot inspect drivers.\n",
+			config_status);
+		return 2;
+	}
 
-	for (i=0; i<config->bNumInterfaces; i++) {
+	for (i = 0; i < config->bNumInterfaces; i++) {
 		ret = libusb_kernel_driver_active(devh, i);
 		if (ret < 0) {
 			SHOW_PROGRESS(output," Failed to check driver status for interface %d (error %d)\n Try to continue\n",i,ret);
@@ -1589,6 +1601,7 @@ int detachDrivers()
 			ret = libusb_detach_kernel_driver(devh, i);
 			if (ret == LIBUSB_ERROR_NOT_SUPPORTED) {
 				fprintf(output," Can't do driver detaching on this platform.\n");
+				libusb_free_config_descriptor(config);
 				return 2;
 			}
 			if (ret == 0) {
@@ -1602,7 +1615,6 @@ int detachDrivers()
 	libusb_free_config_descriptor(config);
 	return 1;
 }
-
 
 int sendMessage(char* message, int count)
 {
@@ -1946,49 +1958,88 @@ int find_first_bulk_endpoint(int direction)
 	const struct libusb_interface_descriptor *alt;
 	const struct libusb_endpoint_descriptor *ep;
 
-	for (j=0; j < active_config->bNumInterfaces; j++) {
+	if (active_config == NULL ||
+	    !usb_modeswitch_interface_array_is_valid(
+		0, active_config->bNumInterfaces, active_config->interface))
+		return 0;
+
+	for (j = 0; j < active_config->bNumInterfaces; j++) {
+		if (!usb_modeswitch_altsetting_array_is_valid(
+				active_config->interface[j].num_altsetting,
+				active_config->interface[j].altsetting))
+			continue;
 		alt = &(active_config->interface[j].altsetting[0]);
 		if (alt->bInterfaceNumber == Interface) {
-			for (i=0; i < alt->bNumEndpoints; i++) {
+			if (!usb_modeswitch_endpoint_array_is_valid(
+					alt->bNumEndpoints, alt->endpoint))
+				continue;
+			for (i = 0; i < alt->bNumEndpoints; i++) {
 				ep = &(alt->endpoint[i]);
-				if ( ( (ep->bmAttributes & LIBUSB_ENDPOINT_ADDRESS_MASK) == LIBUSB_TRANSFER_TYPE_BULK)
-						&& ( (ep->bEndpointAddress & LIBUSB_ENDPOINT_DIR_MASK) == direction ) ) {
-
+				if ((ep->bmAttributes & LIBUSB_ENDPOINT_ADDRESS_MASK) ==
+						LIBUSB_TRANSFER_TYPE_BULK &&
+				    (ep->bEndpointAddress & LIBUSB_ENDPOINT_DIR_MASK) ==
+						direction)
 					return ep->bEndpointAddress;
-				}
 			}
 		}
 	}
 	return 0;
 }
 
-
 int get_current_config_value()
 {
+	int ret;
+
 	SHOW_PROGRESS(output,"Get the current device configuration ...\n");
 	if (active_config != NULL) {
 		libusb_free_config_descriptor(active_config);
 		active_config = NULL;
 	}
-	int ret = libusb_get_active_config_descriptor(dev, &active_config);
-	if (ret < 0) {
-		SHOW_PROGRESS(output," Determining the active configuration failed (error %d). Abort\n", ret);
+	ret = libusb_get_active_config_descriptor(dev, &active_config);
+	if (!usb_modeswitch_interface_array_is_valid(
+			ret,
+			active_config != NULL ? active_config->bNumInterfaces : 0,
+			active_config != NULL ? active_config->interface : NULL)) {
+		SHOW_PROGRESS(output,
+			" Determining the active configuration failed or returned no interfaces (error %d). Abort\n",
+			ret);
+		if (active_config != NULL) {
+			libusb_free_config_descriptor(active_config);
+			active_config = NULL;
+		}
+		abortExit();
+	}
+	if (!usb_modeswitch_altsetting_array_is_valid(
+			active_config->interface[0].num_altsetting,
+			active_config->interface[0].altsetting)) {
+		SHOW_PROGRESS(output,
+			" The first active interface has no alternate-setting descriptor. Abort\n");
+		libusb_free_config_descriptor(active_config);
+		active_config = NULL;
 		abortExit();
 	}
 	return active_config->bConfigurationValue;
 }
 
-
 int get_interface_class()
 {
 	int i;
-	for (i=0; i < active_config->bNumInterfaces; i++) {
+
+	if (active_config == NULL ||
+	    !usb_modeswitch_interface_array_is_valid(
+		0, active_config->bNumInterfaces, active_config->interface))
+		return -1;
+
+	for (i = 0; i < active_config->bNumInterfaces; i++) {
+		if (!usb_modeswitch_altsetting_array_is_valid(
+				active_config->interface[i].num_altsetting,
+				active_config->interface[i].altsetting))
+			continue;
 		if (active_config->interface[i].altsetting[0].bInterfaceNumber == Interface)
 			return active_config->interface[i].altsetting[0].bInterfaceClass;
 	}
 	return -1;
 }
-
 
 /* Read a complete config line; reject overlong file/stdin lines before parsing. */
 static char *

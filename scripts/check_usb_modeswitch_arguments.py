@@ -171,6 +171,36 @@ if any(f'strcpy({name}, "read error");' not in description
 if description.count("DESCR_MAX - 1") < 3 or \
    description.count("[DESCR_MAX - 1] = '\\0';") < 6:
     fail("USB string descriptor buffers must reserve explicit NUL terminators before strstr/printing")
+
+detach_start = source.index("int detachDrivers()")
+detach_end = source.index("int sendMessage", detach_start)
+detach = source[detach_start:detach_end]
+if "config_status = libusb_get_active_config_descriptor(dev, &config);" not in detach or \
+   "usb_modeswitch_interface_array_is_valid(" not in detach or \
+   "libusb_free_config_descriptor(config);" not in detach:
+    fail("detachDrivers must validate active configuration results and release descriptors")
+if "libusb_free_config_descriptor(config);\n\t\t\t\treturn 2;" not in detach:
+    fail("detachDrivers must release the config descriptor before the unsupported-driver return")
+
+config_start = source.index("int get_current_config_value()")
+config_end = source.index("int get_interface_class()", config_start)
+active_config_reader = source[config_start:config_end]
+if "usb_modeswitch_interface_array_is_valid(" not in active_config_reader or \
+   "usb_modeswitch_altsetting_array_is_valid(" not in active_config_reader:
+    fail("get_current_config_value must validate interface and first alternate-setting arrays before returning")
+
+endpoint_start = source.index("int find_first_bulk_endpoint(int direction)")
+endpoint_end = source.index("int get_current_config_value()", endpoint_start)
+endpoint_reader = source[endpoint_start:endpoint_end]
+if "usb_modeswitch_altsetting_array_is_valid(" not in endpoint_reader or \
+   "usb_modeswitch_endpoint_array_is_valid(" not in endpoint_reader:
+    fail("bulk endpoint discovery must validate alternate-setting and endpoint arrays")
+
+interface_start = source.index("int get_interface_class()")
+interface_end = source.index("\n\n/*", interface_start)
+interface_reader = source[interface_start:interface_end]
+if "usb_modeswitch_altsetting_array_is_valid(" not in interface_reader:
+    fail("interface class lookup must skip missing alternate-setting descriptors")
 class_guard = source.index("usb_modeswitch_first_interface_altsetting_is_valid(")
 class_access = source.index("config->interface[0].altsetting[0].bInterfaceClass", class_guard)
 class_free = source.index("libusb_free_config_descriptor(config)", class_guard)
@@ -270,6 +300,7 @@ for marker in (
     "USB modeswitch config-line allocation failure policy: PASS",
     "USB modeswitch message-buffer partial allocation cleanup policy: PASS",
     "USB modeswitch first-interface descriptor bounds policy: PASS",
+    "USB modeswitch active configuration descriptor bounds policy: PASS",
     "USB modeswitch dispatcher Tcl argv serialization policy: PASS",
 ):
     if marker not in test:

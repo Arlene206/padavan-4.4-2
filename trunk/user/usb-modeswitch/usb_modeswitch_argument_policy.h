@@ -194,6 +194,13 @@ usb_modeswitch_altsetting_array_is_valid(int altsetting_count,
 }
 
 static int
+usb_modeswitch_endpoint_array_is_valid(int endpoint_count,
+                                       const void *endpoints)
+{
+    return endpoint_count == 0 || (endpoint_count > 0 && endpoints != NULL);
+}
+
+static int
 usb_modeswitch_first_interface_altsetting_is_valid(
     int descriptor_status, size_t interface_count, const void *interfaces,
     size_t altsetting_count, const void *altsettings)
