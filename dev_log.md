@@ -1,3 +1,10 @@
+## 2026-12-09 — Cover CR and LF description injection independently
+
+- Corrected the serialization regression inputs so one test exercises an embedded LF and the other an embedded CR. Both are rejected by the legacy record-format guard; previously the second fixture had inherited the LF spelling during test-string normalization.
+- Parent main: `bd15f89107e44bdc906f3a510d392bf0cf83b743`. Exact-SHA sanitizer validation pending.
+
+---
+
 ## 2026-12-09 — Keep replay-time lease removals and replacements staged
 
 - Follow-up audit found a second mutation path bypassing the staged-replay override: `lease_file_add()` appended to the staging file, but rollback via `lease_file_remove()` and existing-rule overwrite via `lease_file_replace()` still atomically rewrote the original `lease_file`. A failed firewall install during replay could therefore mutate the source snapshot while it was being read. Append, remove and replace now resolve one effective path (staging during replay, persistent file otherwise); the atomic rewrite helper accepts that path explicitly. Also removed unused parser locals from the append helper.

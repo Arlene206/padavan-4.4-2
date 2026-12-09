@@ -397,10 +397,10 @@ test_tomato_lease_description_serialization(void)
 	strcpy(description, "bad]field");
 	assert(!miniupnpd_tomato_lease_description_is_serializable(
 		description, sizeof(description)));
-	strcpy(description, "line\\nbreak");
+	strcpy(description, "line\nbreak");
 	assert(!miniupnpd_tomato_lease_description_is_serializable(
 		description, sizeof(description)));
-	strcpy(description, "line\\rbreak");
+	strcpy(description, "line\rbreak");
 	assert(!miniupnpd_tomato_lease_description_is_serializable(
 		description, sizeof(description)));
 	memset(description, 'x', sizeof(description));
