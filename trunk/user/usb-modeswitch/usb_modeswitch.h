@@ -97,7 +97,7 @@ extern char *TempPP;
 		if (usb_modeswitch_param_value != NULL) { \
 			if (usb_modeswitch_copy_config_string( \
 					(Str), sizeof(Str), usb_modeswitch_param_value) != 0) { \
-				fprintf(stderr, "Error: configuration string %s exceeds destination capacity. Abort\\n", #Str); \
+				fprintf(stderr, "Error: configuration string %s exceeds destination capacity. Abort\n", #Str); \
 				abortExit(); \
 			} \
 		} else { \
