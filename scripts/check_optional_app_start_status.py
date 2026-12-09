@@ -237,7 +237,7 @@ def check_vlmcsd():
     assert 'vlmcsd_start_rollback "$readiness_status"' in source
     assert "vlmcsd_start_rollback()" in source
     rollback_start = source.index("vlmcsd_start_rollback()")
-    rollback_end = source.index("\\n}\\n\\nfunc_start()", rollback_start)
+    rollback_end = source.index("\n}\n\nfunc_start()", rollback_start)
     rollback_body = source[rollback_start:rollback_end]
     assert "if func_stop; then" in rollback_body
     assert "startup rollback confirmed daemon absence" in rollback_body
