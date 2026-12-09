@@ -255,8 +255,8 @@ assert "test_redirect_protocol_name_copy_is_bounded" in TEST
 assert "IPPROTO_UDPLITE" in TEST and "ENOSPC" in TEST
 
 
-assert "r == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||" in mapping_count
-assert "r == UPNP_REDIRECTION_INFO_BUFFER_ERROR" in mapping_count
+assert "r == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||" in number_of_entries
+assert "r == UPNP_REDIRECTION_INFO_BUFFER_ERROR" in number_of_entries
 assert "r == UPNP_REDIRECTION_INFO_BUFFER_ERROR" in generic_entry
 assert "if (entries < 0)" in query_state
 assert 'SoapError(h, 501, "ActionFailed");' in query_state

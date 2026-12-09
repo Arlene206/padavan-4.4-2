@@ -1,3 +1,10 @@
+## 2026-12-09 — Fix mapping-count checker variable reference
+
+- The exact-SHA sanitizer build and runtime passed, but the source-contract step stopped before evaluating the new mapping-count assertions: they referenced mapping_count while the extracted function variable is named number_of_entries. Corrected both assertions to use the existing extraction; production code is unchanged.
+- Parent main: c5e0ead94f0bc9a0ef002e579c063fb90d3e9fb4. Exact-SHA source-contract rerun pending.
+
+---
+
 ## 2026-12-09 — Declare the bounded lease-replay parser state
 
 - The `XY-C1` cross-build stopped in `upnpredirect.c` because the bounded lease-file replay refactor referenced `line_status`, `line_length`, three numeric-field pointers/lengths, and `numeric_value` without local declarations. Added all missing C89-compatible locals and extended the text-policy source contract to require them. This is a compile-time repair; the earlier firmware run did not reach the build's later target stages.
