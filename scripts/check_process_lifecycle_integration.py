@@ -171,7 +171,7 @@ assert "service_lifecycle_identity_equal(&current, identity)" in validate_helper
 assert validate_helper_compact.index("ops->read_pidfile") < validate_helper_compact.index("ops->validate")
 assert "errno = EAGAIN;" in validate_helper_compact
 assert "return PROCESS_PRESENCE_UNKNOWN;" in validate_helper_compact
-assert "state = ops->validate(context, target->name, identity);" in validate_helper_compact
+assert "validation_state = ops->validate(context, target->name, identity);" in validate_helper_compact
 probe_helper = c_function_body(policy, "service_lifecycle_probe_targets(")
 probe_helper_compact = " ".join(probe_helper.split())
 assert "if (state == PROCESS_PRESENCE_ABSENT)" in probe_helper_compact
@@ -181,6 +181,7 @@ assert "targets[i].initial.items[j]" in probe_helper_compact
 assert "test_removed_pidfile_while_process_runs_blocks_stop_success" in lifecycle_test
 assert "test_pidfile_replacement_after_old_exit_blocks_stop_success" in lifecycle_test
 assert validate_helper_compact.count("state = ops->read_pidfile(context, target->pidfile, target->name, &current);") == 2
+assert "state = ops->read_pidfile(context, target->pidfile, target->name, &confirmed);" in validate_helper_compact
 assert "state = ops->read_pidfile(context, target->pidfile, target->name, &confirmed);" in validate_helper_compact
 assert validate_helper_compact.index("validation_state = ops->validate(context, target->name, identity);") < validate_helper_compact.rindex("state = ops->read_pidfile(context, target->pidfile, target->name, &confirmed);")
 second_authority_read = validate_helper_compact[validate_helper_compact.rindex("state = ops->read_pidfile(context, target->pidfile, target->name, &confirmed);"): ]

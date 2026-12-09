@@ -631,7 +631,7 @@ test_pidfile_replacement_before_signal_blocks_original_target(void)
 	assert(service_lifecycle_stop_targets(&target, 1, &fake_ops, &context,
 					      2, 0) == SERVICE_LIFECYCLE_UNKNOWN);
 	assert(errno == EAGAIN);
-	assert(service.pidfile_reads == 8);
+	assert(service.pidfile_reads == 6);
 	assert(context.term_signals == 0);
 	assert(context.kill_signals == 0);
 	process_snapshot_release(&target.initial);
@@ -1001,7 +1001,7 @@ test_pidfile_replacement_after_old_exit_blocks_stop_success(void)
 					      2, 1) == SERVICE_LIFECYCLE_UNKNOWN);
 	assert(errno == EAGAIN);
 	assert(service.present == 1 && service.pidfile_present == 1);
-	assert(service.pidfile_reads == 6);
+	assert(service.pidfile_reads == 8);
 	assert(context.term_signals == 1);
 	assert(context.kill_signals == 0);
 	assert(context.total_sleeps == 0);

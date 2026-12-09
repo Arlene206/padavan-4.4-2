@@ -3,26 +3,26 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for PID-file post-validation authority recheck: `dd4a958ca35145a6e73872041ca3172a7d6c9d01`.
+- Parent main for PID-file race fixture/checker alignment: `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - Complete-tree atomic commits; main updates are non-forced with exact expected parent SHA.
 - No local checkout/MIPS cross-toolchain or physical-router L4 validation available.
 
 ### Active source work
-- 802.1x signal, reader-callback and timeout-callback readiness-generation protections plus sanitizer regressions passed exact SHA `dd4a958ca35145a6e73872041ca3172a7d6c9d01`, run `48326919783`, job `148384451350`. The run includes GNU89/`-Werror`, ASan/UBSan, RADIUS retry and datagram-bound checks, and the production source contract.
-- A PID-file stop/notification TOCTOU remains addressed here: the authority path was read before process identity validation but not after it. A replacement published during `ops->validate()` could leave the captured still-running but detached generation eligible for signaling. Post-validation PID-file confirmation and a deterministic regression now guard that boundary.
-- DHCP route cleanup rollback/source contract on `62486fde03942735c74de6389b8cab9758690973`, WAN run `48322856210`: PASS.
-- Process PID-file authority recheck after absence on `dab0271c9f32310121bbffb4448bdf3f719b5cef`, run `48321412602`, job `148364636861`: PASS; this new post-validation replacement window was not covered before this change.
+- 802.1x signal, ordinary-reader and timeout-callback stale-readiness protections plus GNU89/`-Werror`, ASan/UBSan, RADIUS and source-contract regressions passed exact SHA `dd4a958ca35145a6e73872041ca3172a7d6c9d01`, run `48326919783`, job `148384451350`.
+- PID-file validation now rechecks authority after validating the captured process generation, blocking a replacement published during identity validation before TERM/KILL/notification. The new regression simulates the PID-file changing on the second identity validation while the captured process remains alive.
+- The initial PID-file post-validation commit's fixture counters and source checker were corrected in this follow-up; the process workflow must pass on the new exact SHA before claiming the fix.
+- DHCP route cleanup rollback on `62486fde03942735c74de6389b8cab9758690973`, WAN run `48322856210`: PASS. Earlier PID-file absence recheck `dab0271c9f32310121bbffb4448bdf3f719b5cef`, process run `48321412602`, job `148364636861`: PASS.
 
 ### Exact-SHA validation
-- PID-file post-validation change is awaiting the process lifecycle GNU89/ASan/UBSan regression and Python integration source contract on its exact SHA.
-- The 802.1x workflow is PASS on `dd4a958ca35145a6e73872041ca3172a7d6c9d01`; XY-C1 Build/TRX/artifact status for the production-bearing `cb33577b8a0432e9b264efa610f92a643d2e6d6a` is still to be checked.
+- Process lifecycle regression and inventory workflows for `5ae9cbac38f8f8990dec2df4b67dfc117cca8004` were triggered; check the precise runtime/checker outcome. The read-count/checker correction is awaiting its own exact-SHA run.
+- XY-C1 Build/TRX/artifact for production-bearing `cb33577b8a0432e9b264efa610f92a643d2e6d6a` remains to be checked.
 - L3 requires Build XY-C1, TRX verification and artifact upload all PASS on one identical production-bearing SHA. Physical-router L4 remains NOT VERIFIED.
 
 ### First task for the next session
-1. Check the exact-SHA process lifecycle regression and source contract for the post-validation PID-file recheck; fix any failure without weakening the new case.
-2. Check XY-C1 Build/TRX/artifact on the source-bearing SHA `cb33577b8a0432e9b264efa610f92a643d2e6d6a`.
-3. Continue independent evidence-backed networking/service/firmware fixes after this PID-file guard is green.
+1. Check exact-SHA process lifecycle C regression/source contract on the corrected PID-file authority commit; fix any failure without weakening the replacement-during-validation test.
+2. Check XY-C1 Build/TRX/artifact on `cb33577b8a0432e9b264efa610f92a643d2e6d6a`.
+3. Continue independent evidence-backed networking/service/firmware fixes after the PID-file regression is green.
 
 ### Mandatory handoff checkpoint
 Re-fetch live main, exact-SHA Actions and accuracy of the first action before ending. Do not create a no-op handoff commit.

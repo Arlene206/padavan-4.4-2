@@ -1,3 +1,11 @@
+## 2026-12-09 — Align PID-file race fixtures with the additional authority read
+
+- Follow-up review of commit `5ae9cbac38f8f8990dec2df4b67dfc117cca8004` found fixture bookkeeping that had not been shifted for the two post-validation reads: the pre-signal identity-change fixture expected 8 reads instead of 6, and the old-exit replacement fixture still expected 6 instead of 8. Corrected both assertions to their actual control-flow positions.
+- Updated the process integration checker to require three authority reads in `service_lifecycle_validate_identity()` (initial authority, absent-path recheck, post-identity-validation recheck) and to recognize the renamed `validation_state`.
+- Parent main: `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`. Exact-SHA process lifecycle workflow for the prior commit is pending; this correction awaits its own exact-SHA run.
+
+---
+
 ## 2026-12-09 — Recheck PID-file authority after process identity validation
 
 - Found a PID-file TOCTOU gap in `service_lifecycle_validate_identity()`: it verified that the authority file selected the captured PID/start-time, then validated that process, then returned the validation result without checking the authority path again. A replacement PID file published during `ops->validate()` could therefore leave the old daemon eligible for TERM/KILL/notification even though it was no longer the selected generation.
