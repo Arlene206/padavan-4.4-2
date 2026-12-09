@@ -170,6 +170,7 @@
 #include <sys/un.h>
 
 #include "libbb.h"
+#include "inetd_sigchld_policy.h"
 
 #if ENABLE_FEATURE_INETD_RPC
 # if defined(__UCLIBC__) && ! defined(__UCLIBC_HAS_RPC__)
@@ -307,6 +308,7 @@ struct globals {
 	rlim_t rlim_ofile_cur;
 	struct rlimit rlim_ofile;
 	servtab_t *serv_list;
+	inetd_sigchld_flag got_sigchld;
 	int global_queuelen;
 	int maxsock;         /* max fd# in allsock, -1: unknown */
 	/* whenever maxsock grows, prev_maxsock is set to new maxsock,
@@ -1062,33 +1064,36 @@ static void reread_config_file(int sig UNUSED_PARAM)
 	errno = save_errno;
 }
 
+static void reap_child_status(pid_t pid, int status, void *opaque UNUSED_PARAM)
+{
+	servtab_t *sep;
+
+	for (sep = serv_list; sep; sep = sep->se_next) {
+		if (sep->se_wait != pid)
+			continue;
+		/* One of our "wait" services */
+		if (WIFEXITED(status) && WEXITSTATUS(status))
+			bb_error_msg("%s: exit status %u",
+					sep->se_program, WEXITSTATUS(status));
+		else if (WIFSIGNALED(status))
+			bb_error_msg("%s: exit signal %u",
+					sep->se_program, WTERMSIG(status));
+		sep->se_wait = 1;
+		add_fd_to_set(sep->se_fd);
+		break;
+	}
+}
+
+static void reap_children(void)
+{
+	if (inetd_reap_children(waitpid, reap_child_status, NULL) < 0)
+		bb_perror_msg("waitpid");
+}
+
+/* Signal context: defer all child processing, logging and fd-set changes. */
 static void reap_child(int sig UNUSED_PARAM)
 {
-	pid_t pid;
-	int status;
-	servtab_t *sep;
-	int save_errno = errno;
-
-	for (;;) {
-		pid = wait_any_nohang(&status);
-		if (pid <= 0)
-			break;
-		for (sep = serv_list; sep; sep = sep->se_next) {
-			if (sep->se_wait != pid)
-				continue;
-			/* One of our "wait" services */
-			if (WIFEXITED(status) && WEXITSTATUS(status))
-				bb_error_msg("%s: exit status %u",
-						sep->se_program, WEXITSTATUS(status));
-			else if (WIFSIGNALED(status))
-				bb_error_msg("%s: exit signal %u",
-						sep->se_program, WTERMSIG(status));
-			sep->se_wait = 1;
-			add_fd_to_set(sep->se_fd);
-			break;
-		}
-	}
-	errno = save_errno;
+	inetd_sigchld_record(&G.got_sigchld);
 }
 
 static void retry_network_setup(int sig UNUSED_PARAM)
@@ -1218,6 +1223,21 @@ int inetd_main(int argc UNUSED_PARAM, char **argv)
 		int ready_fd_cnt;
 		int ctrl, accepted_fd, new_udp_fd;
 		fd_set readable;
+
+		/*
+		 * Keep SIGCHLD handling out of signal context: reap children and
+		 * update the service table only after taking the flag with SIGCHLD
+		 * blocked, so a concurrently delivered child event cannot be lost.
+		 */
+		if (G.got_sigchld) {
+			block_CHLD_HUP_ALRM(&omask);
+			if (inetd_sigchld_take(&G.got_sigchld)) {
+				restore_sigmask(&omask);
+				reap_children();
+			} else {
+				restore_sigmask(&omask);
+			}
+		}
 
 		if (maxsock < 0)
 			recalculate_maxsock();
