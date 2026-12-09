@@ -108,7 +108,7 @@ assert "if (auth_register_event_loop_signals() != 0)" in RTO
 assert 'perror("Ralink 802.1X signal registration")' in RTO
 assert RTO.index("auth_register_event_loop_signals()") < RTO.index("Apd_init(prefix_name)")
 reload_handler = body(RTO, "static void Handle_usr1(")
-for token in ("Config_read(", "Radius_client_flush(", "Config_free(", "Apd_free_stas(", "Radius_client_init("):
+for token in ("Config_read(", "Radius_client_clear(", "Config_free(", "Apd_free_stas(", "Radius_client_init("):
     assert token in reload_handler
 
 for marker in (
