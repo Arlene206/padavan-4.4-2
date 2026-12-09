@@ -135,6 +135,8 @@ service_lifecycle_validate_identity(const struct service_lifecycle_target *targe
 				    const struct process_identity *identity)
 {
 	enum process_presence state;
+	enum process_presence validation_state;
+	struct process_identity confirmed;
 
 	/*
 	 * A PID-file target is selected by both its process generation and the
@@ -219,14 +221,51 @@ service_lifecycle_validate_identity(const struct service_lifecycle_target *targe
 	}
 
 	errno = 0;
-	state = ops->validate(context, target->name, identity);
-	if (state == PROCESS_PRESENCE_UNKNOWN) {
+	validation_state = ops->validate(context, target->name, identity);
+	if (validation_state == PROCESS_PRESENCE_UNKNOWN) {
 		if (errno <= 0)
 			errno = EIO;
-	} else {
-		errno = 0;
+		return validation_state;
 	}
-	return state;
+	if (validation_state != PROCESS_PRESENCE_RUNNING &&
+	    validation_state != PROCESS_PRESENCE_ABSENT) {
+		errno = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
+	if (target->pidfile) {
+		/*
+		 * The PID file may be replaced while validating /proc identity.
+		 * Recheck it after validation so a still-live but detached daemon
+		 * cannot be signalled after another generation becomes authoritative.
+		 */
+		errno = 0;
+		state = ops->read_pidfile(context, target->pidfile,
+					  target->name, &confirmed);
+		if (state == PROCESS_PRESENCE_UNKNOWN) {
+			if (errno <= 0)
+				errno = EIO;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+		if (state == PROCESS_PRESENCE_ABSENT) {
+			if (validation_state == PROCESS_PRESENCE_ABSENT) {
+				errno = 0;
+				return validation_state;
+			}
+			errno = EAGAIN;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+		if (state != PROCESS_PRESENCE_RUNNING) {
+			errno = EIO;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+		if (!service_lifecycle_identity_equal(&confirmed, identity)) {
+			errno = EAGAIN;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+	}
+	errno = 0;
+	return validation_state;
 }
 
 static inline int

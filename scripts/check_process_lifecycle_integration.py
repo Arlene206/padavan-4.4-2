@@ -181,17 +181,20 @@ assert "targets[i].initial.items[j]" in probe_helper_compact
 assert "test_removed_pidfile_while_process_runs_blocks_stop_success" in lifecycle_test
 assert "test_pidfile_replacement_after_old_exit_blocks_stop_success" in lifecycle_test
 assert validate_helper_compact.count("state = ops->read_pidfile(context, target->pidfile, target->name, &current);") == 2
-assert validate_helper_compact.index("state = ops->validate(context, target->name, identity);") < validate_helper_compact.rindex("state = ops->read_pidfile(context, target->pidfile, target->name, &current);")
-second_authority_read = validate_helper_compact[validate_helper_compact.rindex("state = ops->read_pidfile(context, target->pidfile, target->name, &current);"):]
-assert "if (state == PROCESS_PRESENCE_RUNNING) { errno = EAGAIN; return PROCESS_PRESENCE_UNKNOWN; }" in second_authority_read
+assert "state = ops->read_pidfile(context, target->pidfile, target->name, &confirmed);" in validate_helper_compact
+assert validate_helper_compact.index("validation_state = ops->validate(context, target->name, identity);") < validate_helper_compact.rindex("state = ops->read_pidfile(context, target->pidfile, target->name, &confirmed);")
+second_authority_read = validate_helper_compact[validate_helper_compact.rindex("state = ops->read_pidfile(context, target->pidfile, target->name, &confirmed);"): ]
+assert "if (state == PROCESS_PRESENCE_ABSENT) { if (validation_state == PROCESS_PRESENCE_ABSENT) { errno = 0; return validation_state; } errno = EAGAIN; return PROCESS_PRESENCE_UNKNOWN; }" in second_authority_read
+assert "if (!service_lifecycle_identity_equal(&confirmed, identity)) { errno = EAGAIN; return PROCESS_PRESENCE_UNKNOWN; }" in second_authority_read
 assert "test_pidfile_replacement_after_identity_absence_recheck_blocks_stop_success" in lifecycle_test
 assert "test_pidfile_replacement_before_signal_blocks_original_target" in lifecycle_test
+assert "test_pidfile_replacement_during_validation_blocks_original_signal" in lifecycle_test
 replacement_branch = validate_helper_compact.split(
     "if (!service_lifecycle_identity_equal(&current, identity))", 1
 )[1].split("}", 1)[0]
 assert "errno = EAGAIN;" in replacement_branch
 assert "return PROCESS_PRESENCE_UNKNOWN;" in replacement_branch
-assert "if (state == PROCESS_PRESENCE_UNKNOWN) { if (errno <= 0) errno = EIO; } else { errno = 0; }" in validate_helper_compact
+assert "if (validation_state == PROCESS_PRESENCE_UNKNOWN) { if (errno <= 0) errno = EIO; return validation_state; }" in validate_helper_compact
 assert "service_lifecycle_validate_identity(" in policy
 
 assert "service_lifecycle_notification_allowed(signal_number)" in common_ex

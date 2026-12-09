@@ -1,3 +1,12 @@
+## 2026-12-09 — Recheck PID-file authority after process identity validation
+
+- Found a PID-file TOCTOU gap in `service_lifecycle_validate_identity()`: it verified that the authority file selected the captured PID/start-time, then validated that process, then returned the validation result without checking the authority path again. A replacement PID file published during `ops->validate()` could therefore leave the old daemon eligible for TERM/KILL/notification even though it was no longer the selected generation.
+- For PID-file targets, the helper now re-reads the authority path after process validation. It preserves ABSENT only when both identity validation and the re-read say the captured process/path are absent; a still-running captured process with a missing PID file or any replacement generation is fail-closed as UNKNOWN/EAGAIN.
+- Added a deterministic fake where the second identity validation publishes a replacement PID file while the old captured process remains alive. The post-validation read must block the first signal. Existing read-count race fixtures were adjusted for the two additional authority checks.
+- Parent main: `dd4a958ca35145a6e73872041ca3172a7d6c9d01`. GNU89/ASan/UBSan lifecycle workflow and source integration contract await exact-SHA validation.
+ 
+---
+
 ## 2026-12-09 — Align the 802.1x source checker with the generation guard
 
 - Exact SHA `cb33577b8a0432e9b264efa610f92a643d2e6d6a`, workflow `48326646484`, job `148383477760`: GNU89/`-Werror` ASan/UBSan compile, the signal/reader/timeout fd-reuse executable and both RADIUS sanitizer regressions all passed. The final production source checker still searched for the old standalone `if (res <= 0)` guard and failed because production now has the combined `res <= 0 || reader-generation-changed` check.

@@ -31,6 +31,8 @@ struct fake_service {
 	unsigned int pidfile_reads;
 	unsigned int pidfile_change_identity_after_reads;
 	unsigned int pidfile_reappear_after_reads;
+	unsigned int pidfile_replace_after_validations;
+	int pidfile_replacement_published;
 	unsigned int sleeps;
 	struct process_identity identity;
 	struct process_identity pidfile_replacement_identity;
@@ -135,6 +137,9 @@ fake_validate(void *opaque, const char *name,
 	struct fake_service *service = fake_find(context, name);
 
 	context->validations++;
+	if (service && service->pidfile_replace_after_validations > 0 &&
+	    context->validations >= service->pidfile_replace_after_validations)
+		service->pidfile_replacement_published = 1;
 	if (!service)
 		return PROCESS_PRESENCE_UNKNOWN;
 	if (service->validate_unknown_initial && context->term_signals == 0) {
@@ -244,7 +249,8 @@ fake_read_pidfile(void *opaque, const char *path, const char *name,
 		errno = ESRCH;
 		return PROCESS_PRESENCE_ABSENT;
 	}
-	*identity = service->identity;
+	*identity = service->pidfile_replacement_published ?
+		service->pidfile_replacement_identity : service->identity;
 	if (service->pidfile_change_identity_after_term &&
 	    context->term_signals > 0)
 		identity->start_time++;
@@ -615,7 +621,7 @@ test_pidfile_replacement_before_signal_blocks_original_target(void)
 	service.pidfile_present = 1;
 	/* Two preflight reads see the original file; the next read sees a
 	 * replacement generation before the first TERM can be delivered. */
-	service.pidfile_change_identity_after_reads = 4;
+	service.pidfile_change_identity_after_reads = 6;
 	fake_setup(&context, &service, 1);
 	memset(&target, 0, sizeof(target));
 	target.name = "pppd";
@@ -625,11 +631,44 @@ test_pidfile_replacement_before_signal_blocks_original_target(void)
 	assert(service_lifecycle_stop_targets(&target, 1, &fake_ops, &context,
 					      2, 0) == SERVICE_LIFECYCLE_UNKNOWN);
 	assert(errno == EAGAIN);
-	assert(service.pidfile_reads == 4);
+	assert(service.pidfile_reads == 8);
 	assert(context.term_signals == 0);
 	assert(context.kill_signals == 0);
 	process_snapshot_release(&target.initial);
 }
+
+static void
+test_pidfile_replacement_during_validation_blocks_original_signal(void)
+{
+    struct fake_service service;
+    struct fake_context context;
+    struct service_lifecycle_target target;
+
+    memset(&service, 0, sizeof(service));
+    service.name = "pppd";
+    service.present = 1;
+    service.pidfile_path = "/var/run/ppp10.pid";
+    service.pidfile_present = 1;
+    fake_setup(&context, &service, 1);
+    service.pidfile_replace_after_validations = 2;
+    service.pidfile_replacement_identity = service.identity;
+    service.pidfile_replacement_identity.pid += 1000;
+    service.pidfile_replacement_identity.start_time += 10000;
+    memset(&target, 0, sizeof(target));
+    target.name = service.name;
+    target.pidfile = service.pidfile_path;
+
+    errno = 0;
+    assert(service_lifecycle_stop_targets(&target, 1, &fake_ops, &context,
+                                          2, 0) == SERVICE_LIFECYCLE_UNKNOWN);
+    assert(errno == EAGAIN);
+    assert(context.validations == 2);
+    assert(service.pidfile_replacement_published == 1);
+    assert(context.term_signals == 0);
+    assert(context.kill_signals == 0);
+    process_snapshot_release(&target.initial);
+}
+
 
 static void
 test_pidfile_identity_change_blocks_escalation(void)
@@ -949,7 +988,7 @@ test_pidfile_replacement_after_old_exit_blocks_stop_success(void)
 	service.stop_on_term = 1;
 	service.pidfile_remove_on_term = 1;
 	fake_setup(&context, &service, 1);
-	service.pidfile_reappear_after_reads = 6;
+	service.pidfile_reappear_after_reads = 8;
 	service.pidfile_replacement_identity = service.identity;
 	service.pidfile_replacement_identity.pid += 1000;
 	service.pidfile_replacement_identity.start_time += 10000;
@@ -985,7 +1024,7 @@ test_pidfile_replacement_after_identity_absence_recheck_blocks_stop_success(void
 	service.stop_on_term = 1;
 	service.pidfile_remove_on_term = 1;
 	fake_setup(&context, &service, 1);
-	service.pidfile_reappear_after_reads = 7;
+	service.pidfile_reappear_after_reads = 9;
 	service.pidfile_replacement_identity = service.identity;
 	service.pidfile_replacement_identity.pid += 1000;
 	service.pidfile_replacement_identity.start_time += 10000;
@@ -998,7 +1037,7 @@ test_pidfile_replacement_after_identity_absence_recheck_blocks_stop_success(void
 					      2, 1) == SERVICE_LIFECYCLE_UNKNOWN);
 	assert(errno == EAGAIN);
 	assert(service.present == 1 && service.pidfile_present == 1);
-	assert(service.pidfile_reads == 7);
+	assert(service.pidfile_reads == 9);
 	assert(context.term_signals == 1);
 	assert(context.kill_signals == 0);
 	assert(context.total_sleeps == 0);
@@ -1083,6 +1122,7 @@ main(void)
 	test_pidfile_unknown_blocks_entire_preflight();
 	test_pidfile_identity_change_blocks_escalation();
 	test_pidfile_replacement_before_signal_blocks_original_target();
+	test_pidfile_replacement_during_validation_blocks_original_signal();
 	test_force_only_pidfile_target_skips_term_and_joins_kill();
 	test_identity_bound_notification_preflights_all_targets();
 	test_pidfile_notification_preflights_all_targets();
