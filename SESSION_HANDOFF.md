@@ -1,12 +1,11 @@
 # 2026-12-08 接力状态（当前更新）
 
-- 当前本轮基准 main：`e3cc9384a1a871cc989e962848b8cbe85bf90e30`。本次从 GitHub Actions 构建失败定位到一个真实编译缺陷，修复 `procps/pgrep.c` 的头文件依赖，并在静态 checker 中防止回归。提交后检查精确 SHA Actions。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，本轮未修改；仅在 main 进行原子提交，无 force push。
-- Fuser proc-net socket identity fail-closed 修复已由 exact SHA BusyBox workflow #48199285121（commit `24491567b2f38338a70626a5b241998660467c22`）验证 SUCCESS；此前两次失败均是 checker errno-reset 区间断言误写，已修正。
-- Lsof 十位 FD 名称截断修复：`safe_strncpy(..., 10)` 被有界十进制路径追加策略替代，限制到目标 ABI `INT_MAX` 并拒绝非法/非规范名字、过短目标。新 policy 单测覆盖 0、9、10 位、INT_MAX、越界、路径溢出和非法输入。精确 SHA `ee4fc4eff21f52684d64529c0fa848dfad0bd8cc` 的 BusyBox workflow #48199601373 completed/SUCCESS，Process lifecycle inventory #48199601475 completed/SUCCESS，HTTPD security #48199601348 completed/SUCCESS。
-- 同一 SHA 的 USB storage hotplug regression #48199601407 FAIL，不是 lsof 引起：完整 BusyBox 构建在 `procps/pgrep.c:421` 找不到 `procps_pidlist_vector_grow_with` 声明。实现位于 `include/procps_pidlist_policy.h`，但 `pgrep.c` 未 include；本次增加 direct include 和 checker 强制断言。USB workflow 的构建错误需在新 SHA 重跑确认。
-- 当前独立任务：分析 `procps_scan()` 剩余读取/清理路径，关注错误清除、EOF 误判、资源释放和部分快照副作用；同时检查新的 exact SHA Actions。NVRAM transaction audit #48199601400 当时仍为 IN_PROGRESS，后续如已完成应读取结果/日志。
-- 验证边界：没有声明固件 L3 或实体路由器 L4 已验证。
+- 本轮基准 main：`b6445be90fdbb5d53f2ab5de0d0626b89071edec`。本次修复从完整 BusyBox 编译日志发现的 DHCP socket 错误路径未初始化变量，提交后检查精确 SHA workflow。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，没有修改。所有工作只在 main，采用 expected-SHA 非强制更新。
+- Fuser proc-net socket identity fail-closed 修复 exact SHA BusyBox run #48199285121（commit `24491567`）PASS；Lsof 10-digit FD path 修复 exact SHA #48199601373（`ee4fc4eff`）PASS。
+- Pgrep 缺少 `procps_pidlist_policy.h` include 已在 `f3c6887b` 修复。其精确 SHA BusyBox run #48200001530、Process lifecycle #48200001166 和 USB storage hotplug full build #48200001644 均 completed/SUCCESS。
+- 新发现的 DHCP 问题：在 `udhcp_send_raw_packet()` 和 `udhcp_send_kernel_packet_impl()` 中，socket() 失败会 goto `ret_msg`，而 `saved_errno` 原先只在 `ret_close` 路径赋值，导致报告路径读取未初始化值。现在在 socket 失败分支捕获 errno，调用前先清零；添加 policy 回归和源代码顺序断言。新 DHCP workflow 与完整固件编译待验证。
+- 下一项继续检查 procps 扫描资源清理、DHCP 失败回滚和剩余完整固件构建错误。精确 SHA 未完成前不宣称 PASS。没有固件 L3 或实体路由器 L4 验证声明。
 ---
 
 # Padavan 4.4 — SESSION HANDOFF

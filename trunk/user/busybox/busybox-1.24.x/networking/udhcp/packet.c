@@ -117,8 +117,10 @@ int FAST_FUNC udhcp_send_raw_packet(struct dhcp_packet *dhcp_pkt,
 	int saved_errno;
 	const char *msg;
 
+	errno = 0;
 	fd = socket(PF_PACKET, SOCK_DGRAM, htons(ETH_P_IP));
 	if (fd < 0) {
+		saved_errno = errno;
 		msg = "socket(%s)";
 		goto ret_msg;
 	}
@@ -218,8 +220,10 @@ static int udhcp_send_kernel_packet_impl(struct dhcp_packet *dhcp_pkt,
 		return -1;
 	}
 
+	errno = 0;
 	fd = socket(PF_INET, SOCK_DGRAM, IPPROTO_UDP);
 	if (fd < 0) {
+		saved_errno = errno;
 		msg = "socket(%s)";
 		goto ret_msg;
 	}

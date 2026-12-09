@@ -43,6 +43,18 @@ assert "operation_errno > 0 ? operation_errno : EIO" in error_helper
 assert '#include "udhcp_socket_policy.h"' in packet
 
 raw = function_body(packet, "int FAST_FUNC udhcp_send_raw_packet(")
+raw_socket = raw.index("fd = socket(PF_PACKET, SOCK_DGRAM, htons(ETH_P_IP));")
+raw_socket_clear = raw.rfind("errno = 0;", 0, raw_socket)
+raw_socket_guard = raw.index("if (fd < 0)", raw_socket)
+raw_socket_capture = raw.index("saved_errno = errno;", raw_socket_guard)
+raw_socket_msg = raw.index('msg = "socket(%s)";', raw_socket_capture)
+raw_socket_goto = raw.index("goto ret_msg;", raw_socket_msg)
+raw_ret_msg = raw.index("ret_msg:", raw_socket_goto)
+raw_socket_restore = raw.index(
+    "errno = udhcp_socket_operation_errno(result, saved_errno);", raw_ret_msg
+)
+assert raw_socket_clear < raw_socket < raw_socket_guard < raw_socket_capture < \
+       raw_socket_msg < raw_socket_goto < raw_ret_msg < raw_socket_restore
 raw_close = raw.rindex("close(fd);")
 raw_save = raw.rindex("saved_errno = errno;", 0, raw_close)
 raw_save_if = raw.rindex("if (result < 0)", 0, raw_save)
@@ -57,6 +69,19 @@ assert preceded_by_errno_clear(
 )
 
 kernel = function_body(packet, "static int udhcp_send_kernel_packet_impl(")
+kernel_socket = kernel.index("fd = socket(PF_INET, SOCK_DGRAM, IPPROTO_UDP);")
+kernel_socket_clear = kernel.rfind("errno = 0;", 0, kernel_socket)
+kernel_socket_guard = kernel.index("if (fd < 0)", kernel_socket)
+kernel_socket_capture = kernel.index("saved_errno = errno;", kernel_socket_guard)
+kernel_socket_msg = kernel.index('msg = "socket(%s)";', kernel_socket_capture)
+kernel_socket_goto = kernel.index("goto ret_msg;", kernel_socket_msg)
+kernel_ret_msg = kernel.index("ret_msg:", kernel_socket_goto)
+kernel_socket_restore = kernel.index(
+    "errno = udhcp_socket_operation_errno(result, saved_errno);", kernel_ret_msg
+)
+assert kernel_socket_clear < kernel_socket < kernel_socket_guard < \
+       kernel_socket_capture < kernel_socket_msg < kernel_socket_goto < \
+       kernel_ret_msg < kernel_socket_restore
 kernel_close = kernel.rindex("close(fd);")
 kernel_save = kernel.rindex("saved_errno = errno;", 0, kernel_close)
 kernel_save_if = kernel.rindex("if (result < 0)", 0, kernel_save)

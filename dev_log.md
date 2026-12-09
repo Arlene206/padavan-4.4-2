@@ -1,8 +1,14 @@
+## 2026-12-08 — Capture errno on udhcp socket-creation failures
+
+- Parent main: `b6445be90fdbb5d53f2ab5de0d0626b89071edec`. The complete BusyBox build log warned that `saved_errno` may be uninitialized in both `udhcp_send_raw_packet()` and `udhcp_send_kernel_packet_impl()`: socket() failures jumped to `ret_msg`, while errno was only captured on the later `ret_close` path.
+- Clear errno before socket creation and capture it in each `fd < 0` branch before the shared diagnostic path. Added a focused policy regression for captured socket errno and source-order checks. Exact new-head DHCP workflow and USB full-build results pending.
+
+---
+
 ## 2026-12-08 — Fix the BusyBox pgrep PID-list policy include
 
-- Parent main: `e3cc9384a1a871cc989e962848b8cbe85bf90e30`. Exact-head USB storage hotplug build #48199601407 on `ee4fc4eff21f52684d64529c0fa848dfad0bd8cc` failed compiling `procps/pgrep.c:421`: `procps_pidlist_vector_grow_with` was implicitly declared. The implementation is a static inline function in `include/procps_pidlist_policy.h`, but pgrep.c had not included that header, so non-host firmware builds exposed the missing dependency.
-- Add the direct include and require it in `check_busybox_pidlist_scan.py`. Re-run full BusyBox compilation and the exact-head procps contract after this commit; no L3/L4 claims.
-
+- Parent main: `e3cc9384a1a871cc989e962848b8cbe85bf90e30`. Exact-head USB storage hotplug build #48199601407 on `ee4fc4eff21f52684d64529c0fa848dfad0bd8cc` failed compiling `procps/pgrep.c:421`: `procps_pidlist_vector_grow_with` was implicitly declared. The implementation is a static inline function in `include/procps_pidlist_policy.h`, but pgrep.c had not included that header.
+- Added the direct include and made `check_busybox_pidlist_scan.py` require it. Exact-head BusyBox run #48200001530, Process lifecycle inventory #48200001166 and USB storage hotplug full build #48200001644 on `f3c6887b` all completed SUCCESS; no L3/L4 claims.
 ---
 
 ## 2026-12-08 — Preserve ten-digit descriptor names in BusyBox lsof

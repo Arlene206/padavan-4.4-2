@@ -21,6 +21,24 @@ simulate_failed_io_cleanup(int operation_status, int operation_errno,
     return errno;
 }
 
+static int
+simulate_socket_creation_failure(int socket_errno)
+{
+	int saved_errno;
+
+	errno = 0;
+	errno = socket_errno; /* model socket(2) failure */
+	saved_errno = errno;
+	return udhcp_socket_operation_errno(-1, saved_errno);
+}
+
+static void
+test_socket_creation_failure_captures_errno_before_shared_report(void)
+{
+	assert(simulate_socket_creation_failure(EMFILE) == EMFILE);
+	assert(simulate_socket_creation_failure(0) == EIO);
+}
+
 static void
 test_failed_socket_operations_keep_the_primary_error(void)
 {
@@ -53,6 +71,7 @@ test_success_does_not_invent_an_operation_error(void)
 int
 main(void)
 {
+    test_socket_creation_failure_captures_errno_before_shared_report();
     test_failed_socket_operations_keep_the_primary_error();
     test_errno_less_socket_failure_maps_to_eio();
     test_ioctl_failure_keeps_primary_error_after_socket_close();
