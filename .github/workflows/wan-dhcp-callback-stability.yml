@@ -1839,7 +1839,7 @@ jobs:
           sit_rollback = sit_failed.index("cleanup_status = route_del(")
           sit_failed_compact = "".join(sit_failed.split())
           assert "cleanup_status=route_del(wan_ifname,0,sit_ep," in sit_failed_compact
-          assert "(char *)wan6_sit_route4_gateway_argument(wan_gate4)" in sit_failed[sit_rollback:]
+          assert "(char *)wan6_sit_route4_gateway_argument(route_gateway)" in sit_failed[sit_rollback:]
           assert "if (wan_route_added)" in sit_start
           assert "wan6_sit_route4_cleanup(unit)" in sit_start
           assert "wan6_sit_route4_publish(" in sit_start
