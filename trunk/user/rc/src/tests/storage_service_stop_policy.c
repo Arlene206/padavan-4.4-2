@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <stdio.h>
 
 #include "storage_service_stop_policy.h"
@@ -31,6 +32,21 @@ check_start_firewall_case(const char *name,
 }
 
 static int
+check_stop_failure_errno(const char *name, int command_status, int command_errno,
+                         int final_presence, int final_errno, int expected)
+{
+	int actual = storage_service_stop_failure_errno(command_status, command_errno,
+						 final_presence, final_errno);
+
+	if (actual != expected) {
+		fprintf(stderr, "%s: got errno %d, expected %d\n",
+			name, actual, expected);
+		return 1;
+	}
+	return 0;
+}
+
+static int
 check_merged_status(const char *name, int current_status, int next_status, int expected)
 {
 	int actual = storage_service_stop_status_merge(current_status, next_status);
@@ -49,6 +65,22 @@ main(void)
 	    !storage_service_failed_start_may_leave_daemon(1) ||
 	    !storage_service_failed_start_may_leave_daemon(-1) ||
 	    !storage_service_failed_start_may_leave_daemon(9))
+		return 1;
+
+	if (check_stop_failure_errno("stop command errno wins over later probe",
+			1, EINTR, PROCESS_PRESENCE_UNKNOWN, ENOENT, EINTR) ||
+	    check_stop_failure_errno("errno-less shell stop failure becomes EIO",
+			17, 0, PROCESS_PRESENCE_ABSENT, 0, EIO) ||
+	    check_stop_failure_errno("successful stop with absent daemon",
+			0, EACCES, PROCESS_PRESENCE_ABSENT, EBUSY, 0) ||
+	    check_stop_failure_errno("successful command with daemon still running",
+			0, 0, PROCESS_PRESENCE_RUNNING, 0, EBUSY) ||
+	    check_stop_failure_errno("unknown final inventory preserves probe errno",
+			0, 0, PROCESS_PRESENCE_UNKNOWN, ENOENT, ENOENT) ||
+	    check_stop_failure_errno("unknown final inventory without errno becomes EIO",
+			0, 0, PROCESS_PRESENCE_UNKNOWN, 0, EIO) ||
+	    check_stop_failure_errno("invalid final inventory fails closed",
+			0, 0, (enum process_presence)9, 0, EIO))
 		return 1;
 
 	if (check_case("successful stop", 0, 0, 0) ||

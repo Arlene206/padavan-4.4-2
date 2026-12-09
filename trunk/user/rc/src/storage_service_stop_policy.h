@@ -1,6 +1,8 @@
 #ifndef STORAGE_SERVICE_STOP_POLICY_H
 #define STORAGE_SERVICE_STOP_POLICY_H
 
+#include <errno.h>
+
 #include "process_inventory.h"
 
 /* A storage-backed daemon is stopped only when its stop command succeeded
@@ -15,7 +17,32 @@ storage_service_stop_complete(int command_status, int daemon_running)
 }
 
 
+/*
+ * Preserve the stop command's errno across the final process inventory.
+ * Shell/wait statuses are not errno values; a successful command followed by
+ * a RUNNING or UNKNOWN inventory has a different failure cause.
+ */
+static inline int
+storage_service_stop_failure_errno(int command_status, int command_errno,
+                                   int final_presence, int final_errno)
+{
+	if (command_status != 0)
+		return command_errno > 0 ? command_errno : EIO;
+
+	switch (final_presence) {
+	case PROCESS_PRESENCE_ABSENT:
+		return 0;
+	case PROCESS_PRESENCE_RUNNING:
+		return EBUSY;
+	case PROCESS_PRESENCE_UNKNOWN:
+		return final_errno > 0 ? final_errno : EIO;
+	default:
+		return EIO;
+	}
+}
+
 /* A fresh failed launch is still considered active unless absence is proven. */
+
 static inline int
 storage_service_failed_start_may_leave_daemon(int process_state)
 {

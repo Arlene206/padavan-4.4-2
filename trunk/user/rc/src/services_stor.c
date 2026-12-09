@@ -255,8 +255,9 @@ stop_ftp_locked(int *final_presence)
 	char* svcs[] = { "vsftpd", NULL };
 	int status, final_state, stop_errno, probe_errno, result;
 
+	errno = 0;
 	status = kill_services(svcs, 3, 1);
-	stop_errno = errno;
+	stop_errno = rc_service_stop_failure_errno(status, errno);
 	errno = 0;
 	final_state = is_ftp_run();
 	probe_errno = errno;
@@ -265,15 +266,8 @@ stop_ftp_locked(int *final_presence)
 
 	result = ftp_stop_status_result(status, final_state);
 	if (result != 0) {
-		if (status != 0)
-			errno = stop_errno > 0 ? stop_errno :
-				(probe_errno > 0 ? probe_errno : EIO);
-		else if (final_state == PROCESS_PRESENCE_UNKNOWN)
-			errno = probe_errno > 0 ? probe_errno : EIO;
-		else if (final_state == PROCESS_PRESENCE_RUNNING)
-			errno = EBUSY;
-		else
-			errno = EIO;
+		errno = storage_service_stop_failure_errno(status, stop_errno,
+						  final_state, probe_errno);
 		logmessage("FTP server",
 			   "vsftpd stop incomplete (command status=%d, final state=%d, errno=%d)",
 			   status, final_state, errno);
@@ -1858,8 +1852,9 @@ stop_samba_locked(int force_stop)
 			svcs[nmbdidx] = NULL;
 	}
 
+	errno = 0;
 	stop_status = kill_services(svcs, 5, 1);
-	stop_errno = errno;
+	stop_errno = rc_service_stop_failure_errno(stop_status, errno);
 	fastpath_status = fput_int("/proc/net/netfilter/nf_fp_smb", 0);
 
 	if (fastpath_status != 0 && fastpath_status != ENOENT)
@@ -1868,8 +1863,7 @@ stop_samba_locked(int force_stop)
 			   fastpath_status);
 
 	if (stop_status != 0) {
-		if (stop_errno != 0)
-			errno = stop_errno;
+		errno = stop_errno;
 		logmessage("Samba Server", "one or more requested Samba daemons did not stop");
 		return stop_status;
 	}
@@ -3688,7 +3682,7 @@ stop_dms_locked(void)
 {
 	char *svcs[] = { "minidlnad", NULL };
 	enum process_presence process_state;
-	int command_status;
+	int command_status, command_errno, final_state, probe_errno;
 
 	process_state = is_dms_run();
 	if (process_state == PROCESS_PRESENCE_ABSENT)
@@ -3702,8 +3696,15 @@ stop_dms_locked(void)
 		return -1;
 	}
 
+	errno = 0;
 	command_status = kill_services(svcs, 5, 1);
-	if (storage_service_stop_complete(command_status, is_dms_run()) != 0) {
+	command_errno = rc_service_stop_failure_errno(command_status, errno);
+	errno = 0;
+	final_state = is_dms_run();
+	probe_errno = errno;
+	if (storage_service_stop_complete(command_status, final_state) != 0) {
+		errno = storage_service_stop_failure_errno(command_status, command_errno,
+						  final_state, probe_errno);
 		logmessage("MiniDLNA", "daemon did not stop cleanly or process state is unknown");
 		return -1;
 	}
@@ -4056,7 +4057,7 @@ stop_itunes_locked(void)
 {
 	char *svcs[] = { "mt-daapd", NULL };
 	enum process_presence process_state;
-	int command_status;
+	int command_status, command_errno, final_state, probe_errno;
 
 	process_state = is_itunes_run();
 	if (process_state == PROCESS_PRESENCE_ABSENT)
@@ -4070,8 +4071,15 @@ stop_itunes_locked(void)
 		return -1;
 	}
 
+	errno = 0;
 	command_status = kill_services(svcs, 5, 1);
-	if (storage_service_stop_complete(command_status, is_itunes_run()) != 0) {
+	command_errno = rc_service_stop_failure_errno(command_status, errno);
+	errno = 0;
+	final_state = is_itunes_run();
+	probe_errno = errno;
+	if (storage_service_stop_complete(command_status, final_state) != 0) {
+		errno = storage_service_stop_failure_errno(command_status, command_errno,
+						  final_state, probe_errno);
 		logmessage("Firefly", "daemon did not stop cleanly or process state is unknown");
 		return -1;
 	}
@@ -4370,7 +4378,7 @@ static int stop_torrent_locked(void)
 {
 	char *svcs[] = { "transmission-daemon", NULL };
 	enum process_presence process_state;
-	int command_status;
+	int command_status, command_errno, final_state, probe_errno;
 
 
 	process_state = is_torrent_run();
@@ -4385,8 +4393,15 @@ static int stop_torrent_locked(void)
 
 	/* Use the shared identity-snapshot stop transaction instead of the
 	 * script's pidof/killall path, which cannot prove its PID snapshot. */
+	errno = 0;
 	command_status = kill_services(svcs, 25, 1);
-	if (storage_service_stop_complete(command_status, is_torrent_run()) != 0) {
+	command_errno = rc_service_stop_failure_errno(command_status, errno);
+	errno = 0;
+	final_state = is_torrent_run();
+	probe_errno = errno;
+	if (storage_service_stop_complete(command_status, final_state) != 0) {
+		errno = storage_service_stop_failure_errno(command_status, command_errno,
+						  final_state, probe_errno);
 		logmessage("Transmission", "daemon did not stop cleanly or process state is unknown");
 		return -1;
 	}
@@ -4598,7 +4613,7 @@ static int stop_aria_locked(void)
 {
 	char *svcs[] = { "aria2c", NULL };
 	enum process_presence process_state;
-	int command_status;
+	int command_status, command_errno, final_state, probe_errno;
 
 
 	process_state = is_aria_run();
@@ -4613,8 +4628,15 @@ static int stop_aria_locked(void)
 
 	/* Preserve the same PID/start-time validation used by other storage
 	 * daemons; the legacy script signals a fresh pidof/killall name lookup. */
+	errno = 0;
 	command_status = kill_services(svcs, 15, 1);
-	if (storage_service_stop_complete(command_status, is_aria_run()) != 0) {
+	command_errno = rc_service_stop_failure_errno(command_status, errno);
+	errno = 0;
+	final_state = is_aria_run();
+	probe_errno = errno;
+	if (storage_service_stop_complete(command_status, final_state) != 0) {
+		errno = storage_service_stop_failure_errno(command_status, command_errno,
+						  final_state, probe_errno);
 		logmessage("Aria", "daemon did not stop cleanly or process state is unknown");
 		return -1;
 	}
