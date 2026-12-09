@@ -32,3 +32,5 @@ jobs:
         run: python3 scripts/check_transmission_process_identity.py
       - name: Exercise Transmission process lifecycle and PID reuse race
         run: sh trunk/user/transmission/tests/stop_pid_snapshot.sh
+      - name: Exercise Transmission reload status propagation
+        run: sh trunk/user/transmission/tests/reload_status.sh
