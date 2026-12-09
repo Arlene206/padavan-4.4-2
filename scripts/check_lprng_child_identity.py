@@ -216,10 +216,10 @@ require("process_pidfile_parse_record(record" in job_liveness and
         "lpd_queue_owner_generation_matches(" in job_liveness and
         'process_identity_validate("lpd", &snapshot.items[i])' in job_liveness,
         "done-job cleanup must compare the hold-file PID/start_time with a live lpd identity")
-require('Find_str_value(&job.info,"SERVER_IDENTITY",Value_sep)' in remove_done and
-        "lpd_job_server_identity_status((pid_t)pid" in remove_done and
-        "errno != ESRCH" in remove_done,
-        "done-job cleanup must use generation metadata and fail closed for legacy liveness uncertainty")
+require("lpd_server_job_pid_is_alive(&job.info)" in remove_done and
+        "kill(" not in remove_done and
+        "lpd_job_server_identity_status(" not in remove_done,
+        "done-job cleanup must share generation-aware fail-closed PID probing with queue scheduling")
 require("lpd_queue_owner_generation_matches" in queue_policy and
         "test_recorded_job_owner_requires_exact_pid_generation" in queue_test and
         "987654322ULL" in queue_test and "EPROTO" in queue_test,
