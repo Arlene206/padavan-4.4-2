@@ -179,6 +179,14 @@ if [ "${STORAGE_TEST_START_STATUS:-23}" -ne 0 ]; then
 	exit "$STORAGE_TEST_START_STATUS"
 fi
 if [ "${STORAGE_TEST_START_NO_PID:-0}" = 0 ]; then
+	if [ "${STORAGE_TEST_DAEMON_COMM:-}" = aria2c ]; then
+		[ -d /proc/self/fd/7 ] || exit 111
+		aria_config_fd_target=$(readlink -f /proc/self/fd/7) || exit 112
+		[ -n "${STORAGE_TEST_CONFIG_FD_TARGET_FILE:-}" ] || exit 113
+		printf '%s\n' "$aria_config_fd_target" > "$STORAGE_TEST_CONFIG_FD_TARGET_FILE" || exit 114
+		[ -z "${STORAGE_TEST_TRACE_FILE:-}" ] ||
+			printf 'start-stop-daemon-fd7=%s\n' "$aria_config_fd_target" >> "$STORAGE_TEST_TRACE_FILE"
+	fi
 	if [ -n "$pidfile" ]; then
 		[ -d /proc/self/fd/5 ] || exit 90
 		[ "$pidfile" = "/proc/self/fd/5/./transmission.pid" ] || exit 91
@@ -203,12 +211,17 @@ if [ -e "$STORAGE_TEST_PENDING_FILE" ]; then
 	if [ -n "${STORAGE_TEST_PROC_ROOT:-}" ]; then
 		mkdir -p "$STORAGE_TEST_PROC_ROOT/123"
 		ln -sf "$STORAGE_TEST_DAEMON_EXE" "$STORAGE_TEST_PROC_ROOT/123/exe"
-		if [ "${STORAGE_TEST_DAEMON_COMM:-}" = transmission-daemon ]; then
+		case "${STORAGE_TEST_DAEMON_COMM:-}" in
+			transmission-daemon) config_fd_number=5 ;;
+			aria2c) config_fd_number=7 ;;
+			*) config_fd_number= ;;
+		esac
+		if [ -n "$config_fd_number" ]; then
 			[ -s "${STORAGE_TEST_CONFIG_FD_TARGET_FILE:-}" ] || exit 104
 			IFS= read -r config_fd_target < "$STORAGE_TEST_CONFIG_FD_TARGET_FILE" || exit 105
 			[ -d "$config_fd_target" ] || exit 106
 			mkdir -p "$STORAGE_TEST_PROC_ROOT/123/fd"
-			ln -s "$config_fd_target" "$STORAGE_TEST_PROC_ROOT/123/fd/5"
+			ln -s "$config_fd_target" "$STORAGE_TEST_PROC_ROOT/123/fd/$config_fd_number"
 		fi
 		if [ "${STORAGE_TEST_POST_PIDOF_STATUS:-auto}" = 2 ]; then
 			printf '%s\n' 'malformed process stat' > "$STORAGE_TEST_PROC_ROOT/123/stat"
