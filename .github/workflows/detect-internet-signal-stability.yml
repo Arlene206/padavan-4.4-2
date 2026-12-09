@@ -143,6 +143,18 @@ jobs:
           assert connect_body.index("FD_ZERO(&rset)") < connect_body.index("ret = select(")
           assert retry < connect_compact.index("if(ret<=0)")
           assert fd_guard < fd_error < fd_close < fd_errno < fd_mask
+          cleanup = connect_compact.index("done_exit:")
+          saved_errno = connect_compact.index("saved_errno=errno;", cleanup)
+          final_close = connect_compact.index("close(fd);", saved_errno)
+          restore_errno = connect_compact.index(
+              "errno=detect_internet_connect_errno_after_close(ret,saved_errno);",
+              final_close
+          )
+          connect_return = connect_compact.index("return ret;", restore_errno)
+          assert cleanup < saved_errno < final_close < restore_errno < connect_return
+          assert "detect_internet_connect_errno_after_close(" in host_policy
+          assert ("test_connect_failure_errno_survives_socket_close" in host_test and
+                  "test_connect_failure_errno_survives_socket_close();" in host_test)
           for marker in ("test_endpoint_address_survives_port_cache_reuse",
                          "test_address_backend_error_is_not_treated_as_missing_host",
                          "test_port_backend_error_invalidates_entire_endpoint",

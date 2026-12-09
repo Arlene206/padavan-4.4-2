@@ -1,3 +1,11 @@
+## 2026-12-09 — Preserve detect_internet connection errors across close()
+
+- Reviewed `detect_internet.c` and its status-bearing probe path. `di_connect_to_host()` explicitly restored the `FD_SETSIZE` error after closing an invalid descriptor, but the common `done_exit` cleanup closed the socket without preserving `errno` from the operation that caused the exit. A cleanup-time close error could therefore mask a connect refusal, select timeout or other primary failure.
+- Added `detect_internet_connect_errno_after_close()`, used it after the final socket close, and added GNU89 host regressions for preserving `ECONNREFUSED`, falling back to `EIO` when the operation errno is missing, and not leaking cleanup errors after a successful connection. Extended the source-contract checker to require the save → close → restore order.
+- Parent main: `e36891f2297dd5a3ef9224fbd1f5868d64a7532b`. Exact-head detect-internet, repository-wide push Actions and XY-C1 checks are pending. No local router/cross-compiler result is claimed. Physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-09 — Trigger AdGuardHome config verification when its identity fixture changes
 
 - Exact AdGuardHome config-security run #48238984700 on `c78c4805df8b04cafedffd2546e8564868e1a6b1` passed shell syntax and every shell/runtime regression, then failed in the static checker because it also consumes a PASS marker from `trunk/user/adguardhome/tests/adguardhome_process_identity.sh`; that marker was not yet present at the run's revision.

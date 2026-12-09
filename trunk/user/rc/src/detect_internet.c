@@ -78,7 +78,7 @@ di_alarmtimer(unsigned long sec)
 static int
 di_connect_to_host(const struct sockaddr_in *p_sa_dst, int timeout)
 {
-	int fd, flags, ret, fd_status;
+	int fd, flags, ret, fd_status, saved_errno;
 	struct linger lgr;
 	struct timeval to;
 	fd_set rset;
@@ -169,7 +169,13 @@ di_connect_to_host(const struct sockaddr_in *p_sa_dst, int timeout)
 
 done_exit:
 
-	close(fd);
+	/*
+	 * close() is cleanup, not the primary operation. Preserve the connect,
+	 * select, fcntl or SO_ERROR failure rather than exposing close()'s errno.
+	 */
+	saved_errno = errno;
+	(void)close(fd);
+	errno = detect_internet_connect_errno_after_close(ret, saved_errno);
 
 	return ret;
 }

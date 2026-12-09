@@ -104,6 +104,19 @@ detect_internet_select_should_retry(int select_status, int select_error,
 }
 
 /*
+ * Socket cleanup must not replace the error from connect/select/getsockopt.
+ * A missing operation errno is reported as EIO rather than leaking close().
+ */
+static inline int
+detect_internet_connect_errno_after_close(int operation_status,
+					  int operation_errno)
+{
+	if (operation_status == 0)
+		return 0;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
+/*
  * Router/AP mode is part of the probe snapshot. Do not accept an unreadable
  * selector as the conservative AP fallback used by legacy boolean callers:
  * this monitor must defer its probe and retry the complete snapshot instead.

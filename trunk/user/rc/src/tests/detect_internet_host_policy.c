@@ -228,6 +228,27 @@ test_select_retries_only_non_pause_interruptions(void)
 }
 
 static void
+test_connect_failure_errno_survives_socket_close(void)
+{
+	/* Simulate close() overwriting errno after the primary operation failed. */
+	errno = ECONNREFUSED;
+	{
+		int operation_errno = errno;
+		errno = EIO;
+		errno = detect_internet_connect_errno_after_close(-1, operation_errno);
+	}
+	assert(errno == ECONNREFUSED);
+
+	/* A failure without a usable primary errno has a deterministic fallback. */
+	errno = EIO;
+	assert(detect_internet_connect_errno_after_close(-1, 0) == EIO);
+
+	/* Successful connect must not leak a cleanup errno to the caller. */
+	assert(detect_internet_connect_errno_after_close(0, EIO) == 0);
+}
+
+
+static void
 test_ap_mode_backend_failure_defers_snapshot_commit(void)
 {
 	int ap_mode = 7;
@@ -279,6 +300,7 @@ main(void)
 	test_poll_mode_uses_legacy_range_fallback();
 	test_select_fdset_bounds_before_fd_set();
 	test_select_retries_only_non_pause_interruptions();
+	test_connect_failure_errno_survives_socket_close();
 	test_ap_mode_backend_failure_defers_snapshot_commit();
 	test_invalid_policy_arguments_fail_closed();
 	puts("detect_internet checked endpoint settings policy: PASS");
