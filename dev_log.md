@@ -1,3 +1,11 @@
+## 2026-12-09 — Refresh active handoff after exact-SHA VPN validation
+
+- Refreshed the live handoff at main `4e6c2be497b4184278dc0e15b80732f34285dafb`: exact current-head focused host/Actions coverage is recorded, the frozen backup SHA is confirmed unchanged, and the legacy MiniUPnP handoff is explicitly marked historical.
+- Recorded OpenVPN credential publication L2 evidence (run `48344322188` on checker-only descendant `6124a09...`) and VPN lifecycle/AI handoff PASS on current main (runs `48344492578` and `48344492575`).
+- XY-C1 run `48343219584` on production SHA `2ddd771e5baa1835d5dd9b3b085ac972992ea71c` remains in Build XY-C1; TRX verification and artifact upload are pending. No L3 result is claimed.
+
+---
+
 ## 2026-12-09 — Align VPN NVRAM checker with credential publication outcome
 
 - Exact VPN server lifecycle run `48343933113` on `bb55bfa65a1242c635aedacde51ac566094848f6` passed the route-lease, runtime-NVRAM and related GNU89/ASan/UBSan regressions, then failed only in `check_vpn_client_nvram_state.py`: its OpenVPN secret assertions still required the pre-outcome publisher and old four-argument helper call. Updated both source contracts to require the `published` outcome pointer to reach `openvpn_client_secret_publish_ex()`.

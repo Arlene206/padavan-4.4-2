@@ -1,35 +1,34 @@
 <!-- CURRENT_SESSION_STATUS_START -->
-## Current session handoff — 2026-12-09
+## Current session handoff — 2026-12-09 (refreshed)
 
 ### Git state
-- Repository: `Arlene206/padavan-4.4-2`.
-- Current main: `47931638fdc0409acb52c461e00755c0234eda14`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- Complete-tree atomic commits; main updates are non-forced with exact expected parent SHA.
-- No local MIPS cross-toolchain or physical-router L4 validation available.
+- Repository: `Arlene206/padavan-4.4-2`; live `main`: `4e6c2be497b4184278dc0e15b80732f34285dafb`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (verified unchanged; read-only).
+- Historical `work/*` branches are not workspaces. Keep all new development on `main`.
+- Create complete blobs/tree/one commit per logical slice; update main with `force:false` and exact `expected_sha`. No force push.
+- No local MIPS cross-toolchain or physical router is available. Do not claim local firmware compilation or L4 device validation.
 
-### Verified source work
-- 802.1x signal, reader-callback and timeout-callback stale-readiness protections passed exact SHA `dd4a958ca35145a6e73872041ca3172a7d6c9d01`, run `48326919783`: GNU89/`-Werror`, ASan/UBSan, fd-reuse regressions, RADIUS retry/bounds and production source contract PASS.
-- PID-file authority recheck after process identity validation: source SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`; host tests/checker on `b26a486edbfdb71a3a46de62e247147a5c96e080`, run `48330255651`: PASS (146/146); exact XY-C1 run `48328579276` Build/TRX/artifact PASS, artifact `16298421687`.
-- ZeroTier full-scan PID-generation revalidation: production SHA `54095fe4da2577dc0dc669e01bb4a9b81ee696ae`, XY run `48212107540` Build/TRX/artifact PASS; host test correction `971f1bb29299cb84ac5cc177a0846ed5e6a4f3a1`, run `48212427927` PASS.
-- DHCP route cleanup rollback/source contract on `62486fde03942735c74de6389b8cab9758690973`, WAN route run `48322856210`: PASS.
-- Bridge teardown ownership fix `3da13bab7df0377aa5bc71a59d548577024d42f8`, with workflow repair `e3a248afa33ef4f0068d92973faaf09f44c5c59c`: exact SHA bridge hotplug run `48334403535` PASS (GNU89 warnings-as-errors + ASan/UBSan C regression and source-order contract); AI handoff contract `48334403672` PASS. The cleanup now records only detach ioctls successfully performed by this invocation; idempotent absent-membership reconciliation cannot authorize interface-down/VLAN removal.
-- Latest main also includes IPTV changes: `4882d1ec0abbf91ff372c6243dfbc6e9e1d7028d` initializes `fallback_wan_status` to clear a cross-build maybe-uninitialized warning; `47931638fdc0409acb52c461e00755c0234eda14` makes MSD Lite destination config argv mutable to match the exec wrapper ABI. Their combined exact-head XY-C1 build `48334760678` is still compiling; other observed host regression runs on this SHA are passing so far.
+### Verified source work and exact-SHA tests
+- OpenVPN client credential publisher production change is on `2ddd771e5baa1835d5dd9b3b085ac972992ea71c`: publication outcome becomes true immediately after successful `renameat()`, before parent-directory sync, and is forwarded through `openvpn_create_client_secret()` to startup rollback. The focused GNU89/`-Wall -Wextra -Werror` ASan/UBSan regression and source contracts passed on checker-only descendant `6124a09fcc00ea69c281e12edc4418fe27f10a3d`, run `48344322188`. Subsequent main changes through `4e6c2be...` did not alter this production source.
+- VPN route-lease journal publication outcome handling is on production source SHA `8e7631fc52ccbbef977da6c6a70d77a984b19c57`; the up/down callback source contract now verifies visible-after-rename state and fail-closed ordering. VPN lifecycle workflow passed on current main `4e6c2be...`, run `48344492578`.
+- This session repaired stale OpenVPN and VPN NVRAM source-contract expectations in `scripts/check_openvpn_client_secret.py` and `scripts/check_vpn_client_nvram_state.py`. These were checker-only changes; no new production C changes were made by those repairs. The earlier checker failures were source-contract mismatches or Python quoting, not sanitizer failures.
+- On exact current main `4e6c2be497b4184278dc0e15b80732f34285dafb`, the following Actions passed: AI handoff `48344492575`; VPN server lifecycle `48344492578`; HTTPD security `48344492690`; MiniUPnP SSDP M-SEARCH `48344492664`; select bounds `48344492498`; NFQUEUE SSDP `48344492744`; network/lease text safety `48344493048`; 802.1x event-loop/RADIUS `48344492892`; options parser `48344492614`; UDP receive framing `48344492954`.
+- Process lifecycle inventory `48343219229` and NVRAM transaction audit `48343219741` passed on `2ddd771e...`. They remain useful evidence for the same production tree; later changes in this line were limited to tests/checkers and handoff records.
 
 ### Validation boundary
-- Host sanitizer regressions and XY-C1 L3 are verified for the completed source slices above.
-- The latest `47931638fdc0409acb52c461e00755c0234eda14` XY-C1 L3 is NOT YET VERIFIED; wait for Build, TRX verification and artifact upload on that same SHA.
+- Host regressions/source contracts (L2) for the listed slices are PASS. OpenVPN credential focused CI passed on `6124a09...`; VPN lifecycle and the common focused suite passed on current main `4e6c2be...`.
+- XY-C1 firmware run `48343219584` is for production source SHA `2ddd771e5baa1835d5dd9b3b085ac972992ea71c`; latest inspection showed job `148443171664` still in `Build XY-C1`, with TRX verification and artifact upload pending. L3 is NOT VERIFIED until Build, TRX verification, and artifact upload all pass on that same source SHA.
 - Physical-router runtime (L4) remains NOT VERIFIED.
 
 ### First task for the next session
-1. Check exact-head XY-C1 run `48334760678` on `47931638fdc0409acb52c461e00755c0234eda14`: Build XY-C1, TRX verification and artifact upload.
-2. Continue a separate evidence-backed networking/service source defect; do not repeat bridge teardown, 802.1x or PID-file slices already verified.
-3. After the next change, run its focused host tests and exact-SHA Actions, then update this handoff.
+1. Re-check exact-SHA XY-C1 run `48343219584` / job `148443171664` for source SHA `2ddd771e5baa1835d5dd9b3b085ac972992ea71c`. Record L3 only if Build, TRX verification, and artifact upload all complete successfully on that SHA.
+2. While that run is pending, continue a separate evidence-backed networking/service source defect; do not wait idly and do not repeat the OpenVPN credential-publication or VPN route-lease publication/checker slices closed above.
+3. For each new logical change: focused regression, complete-tree atomic commit, exact-SHA Actions, then refresh this handoff when its first action or validation boundary materially changes.
 
 ### Mandatory handoff checkpoint
-Re-fetch live main and exact-SHA Actions before ending. Do not create a no-op handoff commit.
+Re-fetch live main, exact-SHA Actions, frozen backup immutability, and root log count/size before ending. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action remain accurate, explicitly conclude the checkpoint with no file change and no commit.
 
-# 2026-12-09 — Session handoff: MiniUPnP lease/output safety
+# Historical handoff archive — MiniUPnP lease/output safety (superseded by the current status above)\n\nThe material below is retained as historical project context. Its repository SHAs, active-task description, and next-session instructions refer to an earlier checkpoint; use the current status section at the top of this file for live state and next actions.\n\n# 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 
 # Cross-session execution mandate
 
