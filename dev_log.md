@@ -1,3 +1,11 @@
+## 2026-12-09 — Keep RADIUS server failover non-blocking and retryable
+
+- `Radius_change_server()` contained an unconditional retry loop around UDP `connect()` with `sleep(10)`. It is also called from `Radius_retry_primary_timer()`, an eloop callback, so a persistent connection error could block all 802.1x station processing indefinitely. The previous loop also delayed failure handling without a finite bound.
+- The function now performs one UDP peer-selection attempt and returns an error immediately; the already-scheduled primary-server timer retries on its normal interval. Pending requests and retry timers are now flushed/reset only after the new peer connects successfully. The failover callback keeps the existing active-server pointer when connection fails and updates it only after success, for both MULTIPLE_RADIUS and single-server builds.
+- Added a GNU89 Werror ASan/UBSan regression for the active-server commit policy plus source contracts proving no sleep/retry loop and connect-before-queue-mutation ordering. Exact-head host and XY-C1 workflows are pending after commit; no physical-router L4 is claimed.
+
+---
+
 ## 2026-12-09 — Make RADIUS attribute offset validation safe for unrelated pointers
 
 - Follow-up review found the first pointer-rebase helper still computed `pointer - buffer` before it could reject an out-of-buffer pointer. That subtraction is itself undefined unless both pointers belong to the same array object, so it could not safely validate a corrupted/stale attribute pointer.

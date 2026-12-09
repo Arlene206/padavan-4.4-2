@@ -8,6 +8,8 @@ HEADER = (ROOT / "eloop.h").read_text()
 RTO = (ROOT / "rtdot1x.c").read_text()
 TEST = (ROOT / "tests/eloop_signal_safety.c").read_text()
 RADIUS_CLIENT = (ROOT / "radius_client.c").read_text()
+RADIUS_SWITCH_POLICY = (ROOT / "radius_client_server_switch_policy.h").read_text()
+RADIUS_SWITCH_TEST = (ROOT / "tests/radius_client_server_switch_policy.c").read_text()
 RADIUS = (ROOT / "radius.c").read_text()
 IEEE802_1X = (ROOT / "ieee802_1x.c").read_text()
 RADIUS_AUTH_POLICY = (ROOT / "radius_message_authenticator_policy.h").read_text()
@@ -274,6 +276,9 @@ for watched in (
     ".github/workflows/rtdot1x-eloop-safety.yml",
     "trunk/user/802.1x/src/eloop.c",
     "trunk/user/802.1x/src/radius.c",
+    "trunk/user/802.1x/src/radius_client.c",
+    "trunk/user/802.1x/src/radius_client_server_switch_policy.h",
+    "trunk/user/802.1x/src/tests/radius_client_server_switch_policy.c",
     "trunk/user/802.1x/src/ieee802_1x.c",
     "trunk/user/802.1x/src/radius_message_authenticator_policy.h",
     "trunk/user/802.1x/src/tests/radius_message_authenticator_policy.c",
@@ -345,6 +350,21 @@ assert single_init_auth.index("eloop_register_read_sock(") < single_init_auth.ri
 assert RTO.count("Radius_client_clear(rtapd);") == 5
 assert "rtapd->radius->auth_serv_sock = -1;" not in RTO
 assert "rtapd->radius->mbss_auth_serv_sock[i] = -1;" not in RTO
+CHANGE_START = RADIUS_CLIENT.rindex("static int\\nRadius_change_server(")
+CHANGE_SERVER = body(RADIUS_CLIENT[CHANGE_START:], "Radius_change_server(")
+assert "sleep(" not in CHANGE_SERVER
+assert "while (connect(" not in CHANGE_SERVER
+assert "if (connect(" in CHANGE_SERVER
+assert CHANGE_SERVER.index("connect(") < CHANGE_SERVER.index("Radius_client_flush(")
+assert "connect_result == 0" in RADIUS_SWITCH_POLICY
+assert "radius_client_server_after_connect(&backup, &primary, -1) == &backup" in RADIUS_SWITCH_TEST
+PRIMARY_TIMER = body(RADIUS_CLIENT, "static void Radius_retry_primary_timer(")
+assert PRIMARY_TIMER.count("connect_result = Radius_change_server(") == 2
+assert PRIMARY_TIMER.count("radius_client_server_after_connect(") == 2
+assert PRIMARY_TIMER.count("next, connect_result)") == 2
+assert "primary RADIUS server unavailable; keeping current server" in PRIMARY_TIMER
+assert "802.1x RADIUS failover commit policy: PASS" in RADIUS_SWITCH_TEST
+
 GET_ID = body(RADIUS_CLIENT, "u8 Radius_client_get_id(rtapd *rtapd)")
 assert "next = entry->next;" in GET_ID
 assert "prev->next = next;" in GET_ID

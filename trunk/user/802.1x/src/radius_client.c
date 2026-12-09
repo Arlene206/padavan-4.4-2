@@ -14,6 +14,7 @@
 #include "radius_client.h"
 #include "eloop.h"
 #include "radius_client_retry_timer_policy.h"
+#include "radius_client_server_switch_policy.h"
 #include "radius_client_packet_debug_policy.h"
 
 /* Defaults for RADIUS retransmit values (exponential backoff) */
@@ -450,23 +451,45 @@ void Radius_client_flush(rtapd *rtapd)
 
 static int
 Radius_change_server(rtapd *rtapd, struct hostapd_radius_server *nserv,
-			 struct hostapd_radius_server *oserv, int sock, int auth)
+                     struct hostapd_radius_server *oserv, int sock, int auth)
 {
 	struct sockaddr_in serv;
-	if (!oserv || nserv->shared_secret_len != oserv->shared_secret_len ||
-		memcmp(nserv->shared_secret, oserv->shared_secret, nserv->shared_secret_len) != 0)
+
+	(void)auth;
+	if (nserv == NULL || sock < 0)
+		return -1;
+
+	memset(&serv, 0, sizeof(serv));
+	serv.sin_family = AF_INET;
+	serv.sin_addr.s_addr = nserv->addr.s_addr;
+	serv.sin_port = htons(nserv->port);
+
+	/*
+	 * RADIUS uses UDP, so connect() selects the peer without waiting for a
+	 * handshake. Do not sleep/retry here: this function can run in the
+	 * eloop, and a persistent route error must not freeze all station work.
+	 * The primary-server timer will retry on its next scheduled interval.
+	 */
+	if (connect(sock, (struct sockaddr *) &serv, sizeof(serv)) < 0)
 	{
-		/* Pending RADIUS packets used different shared
-		 * secret, so they would need to be modified. Could
-		 * update all message authenticators and
-		 * User-Passwords, etc. and retry with new server. For
-		 * now, just drop all pending packets. */
+		perror("connect[radius]");
+		return -1;
+	}
+
+	if (!oserv ||
+	    nserv->shared_secret_len != oserv->shared_secret_len ||
+	    (nserv->shared_secret_len > 0 &&
+	     memcmp(nserv->shared_secret, oserv->shared_secret,
+		    nserv->shared_secret_len) != 0))
+	{
+		/* Pending messages signed with another secret cannot be reused. */
 		Radius_client_flush(rtapd);
-	} 
+	}
 	else
 	{
-		/* Reset retry counters for the new server */
 		struct radius_msg_list *entry;
+
+		/* Reset retry counters only after the new UDP peer is connected. */
 		entry = rtapd->radius->msgs;
 		while (entry)
 		{
@@ -478,45 +501,14 @@ Radius_change_server(rtapd *rtapd, struct hostapd_radius_server *nserv,
 		if (rtapd->radius->msgs)
 		{
 			eloop_cancel_timeout(Radius_client_timer, rtapd, NULL);
-			eloop_register_timeout(RADIUS_CLIENT_FIRST_WAIT, 0, Radius_client_timer, rtapd, NULL);
+			eloop_register_timeout(RADIUS_CLIENT_FIRST_WAIT, 0,
+					       Radius_client_timer, rtapd, NULL);
 		}
 	}
-	// bind before connect to assign local port
-/*Comment by rory
-	memset(&serv, 0, sizeof(serv));
-	port = 2048;
-	serv.sin_family = AF_INET;
-	//serv.sin_addr.s_addr = inet_addr("192.168.1.138");
-	serv.sin_addr.s_addr = rtapd->conf->own_ip_addr.s_addr;
-	serv.sin_port = htons(port);
-	if (bind(sock, (struct sockaddr *) &serv, sizeof(serv)) < 0)
-	{
-		perror("bind");
-		return -1;
-	}*/
-	memset(&serv, 0, sizeof(serv));
-	serv.sin_family = AF_INET;
-	serv.sin_addr.s_addr = nserv->addr.s_addr;
-	serv.sin_port = htons(nserv->port);
-#if 0
-	if (connect(sock, (struct sockaddr *) &serv, sizeof(serv)) < 0)
-	{
-		perror("connect[radius]");
-		return -1;
-	}
-#else /* add error handling */
-	{
-		int try = 0;
-		while (connect(sock, (struct sockaddr *) &serv, sizeof(serv)) < 0)
-		{
-			if((try & 0xf) == 0)
-				perror("connect[radius]");
-			sleep(10);
-			try++;
-		}
-	}
-#endif
-	DBGPRINT(RT_DEBUG_TRACE, "Radius_change_server :: Connect to Radius Server (%s:%d)\n", inet_ntoa(nserv->addr), nserv->port);
+
+	DBGPRINT(RT_DEBUG_TRACE,
+		 "Radius_change_server :: Connect to Radius Server (%s:%d)\n",
+		 inet_ntoa(nserv->addr), nserv->port);
 	return 0;
 }
 
@@ -532,25 +524,54 @@ static void Radius_retry_primary_timer(void *eloop_ctx, void *timeout_ctx)
 	for (i = 0; i < rtapd->conf->SsidNum; i++)
 	{
 		if (rtapd->radius->mbss_auth_serv_sock[i] >= 0 && rtapd->conf->mbss_auth_servers[i] &&
-			rtapd->conf->mbss_auth_server[i] != rtapd->conf->mbss_auth_servers[i])
+		    rtapd->conf->mbss_auth_server[i] != rtapd->conf->mbss_auth_servers[i])
 		{
+			struct hostapd_radius_server *next;
+			int connect_result;
+
 			oserv = rtapd->conf->mbss_auth_server[i];
-			rtapd->conf->mbss_auth_server[i] = rtapd->conf->mbss_auth_servers[i];
-			Radius_change_server(rtapd, rtapd->conf->mbss_auth_server[i], oserv, rtapd->radius->mbss_auth_serv_sock[i], 1);
+			next = rtapd->conf->mbss_auth_servers[i];
+			connect_result = Radius_change_server(
+				rtapd, next, oserv,
+				rtapd->radius->mbss_auth_serv_sock[i], 1);
+			rtapd->conf->mbss_auth_server[i] =
+				radius_client_server_after_connect(
+					oserv, next, connect_result);
+			if (connect_result == 0)
+				DBGPRINT(RT_DEBUG_WARN,
+					 "Radius_client_timer: switched RADIUS server for %s%d\n",
+					 rtapd->prefix_wlan_name, i);
+			else
+				DBGPRINT(RT_DEBUG_WARN,
+					 "Radius_client_timer: primary RADIUS server unavailable for %s%d; keeping current server\n",
+					 rtapd->prefix_wlan_name, i);
 		}
 	}
 #else
 	if (rtapd->radius->auth_serv_sock >= 0 && rtapd->conf->auth_servers &&
-		rtapd->conf->auth_server != rtapd->conf->auth_servers)
+	    rtapd->conf->auth_server != rtapd->conf->auth_servers)
 	{
+		struct hostapd_radius_server *next;
+		int connect_result;
+
 		oserv = rtapd->conf->auth_server;
-		rtapd->conf->auth_server = rtapd->conf->auth_servers;
-		Radius_change_server(rtapd, rtapd->conf->auth_server, oserv, rtapd->radius->auth_serv_sock, 1);
+		next = rtapd->conf->auth_servers;
+		connect_result = Radius_change_server(
+			rtapd, next, oserv, rtapd->radius->auth_serv_sock, 1);
+		rtapd->conf->auth_server =
+			radius_client_server_after_connect(oserv, next, connect_result);
+		if (connect_result == 0)
+			DBGPRINT(RT_DEBUG_WARN,
+				 "Radius_client_timer: switched to primary RADIUS server\n");
+		else
+			DBGPRINT(RT_DEBUG_WARN,
+				 "Radius_client_timer: primary RADIUS server unavailable; keeping current server\n");
 	}
 #endif
 
 	if (rtapd->conf->radius_retry_primary_interval)
-		eloop_register_timeout(rtapd->conf->radius_retry_primary_interval, 0, Radius_retry_primary_timer, rtapd, NULL);
+		eloop_register_timeout(rtapd->conf->radius_retry_primary_interval, 0,
+				       Radius_retry_primary_timer, rtapd, NULL);
 }
 
 static void Radius_client_close_auth_sock(int *sock)
