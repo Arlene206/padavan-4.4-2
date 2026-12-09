@@ -853,6 +853,7 @@ ProcessSSDPData(int s, const char *bufr, int n,
 	int first_line = 1;
 	int headers_complete = 0;
 #ifdef UPNP_STRICT
+	int host_seen = 0;
 	int man_seen = 0;
 	int mx_seen = 0;
 	int st_seen = 0;
@@ -933,7 +934,22 @@ ProcessSSDPData(int s, const char *bufr, int n,
 			}
 
 			line_length = (int)(line_end - line_start);
-			if (line_length >= 3 &&
+			if (line_length >= 5 &&
+			    strncasecmp(line_start, "host:", 5) == 0)
+			{
+#ifdef UPNP_STRICT
+				const char *host_value = line_start + 5;
+
+				if (!miniupnpd_ssdp_header_seen_once(&host_seen) ||
+				    !miniupnpd_ssdp_header_value_is_visible(
+					    host_value,
+					    (size_t)(line_end - host_value))) {
+					syslog(LOG_INFO, "ignoring missing or duplicate SSDP HOST header");
+					return;
+				}
+#endif
+			}
+			else if (line_length >= 3 &&
 			    strncasecmp(line_start, "st:", 3) == 0)
 			{
 #ifdef UPNP_STRICT
@@ -1030,8 +1046,8 @@ ProcessSSDPData(int s, const char *bufr, int n,
 		}
 
 #ifdef UPNP_STRICT
-		if (!man_seen || !mx_seen || !st_seen) {
-			syslog(LOG_INFO, "ignoring SSDP M-SEARCH missing required MAN/MX/ST header");
+		if (!host_seen || !man_seen || !mx_seen || !st_seen) {
+			syslog(LOG_INFO, "ignoring SSDP M-SEARCH missing required HOST/MAN/MX/ST header");
 			return;
 		}
 #endif

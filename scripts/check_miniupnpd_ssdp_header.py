@@ -47,6 +47,9 @@ assert "miniupnpd_ssdp_is_search_request_line(" in process
 assert "miniupnpd_ssdp_header_seen_once(&man_seen)" in process
 assert "miniupnpd_ssdp_header_seen_once(&mx_seen)" in process
 assert "miniupnpd_ssdp_header_seen_once(&st_seen)" in process
+assert "miniupnpd_ssdp_header_seen_once(&host_seen)" in process
+assert "miniupnpd_ssdp_header_value_is_visible(" in process
+assert "if (!host_seen || !man_seen || !mx_seen || !st_seen)" in process
 assert "if (!man_seen || !mx_seen || !st_seen)" in process
 assert process.index("miniupnpd_ssdp_is_search_request_line(") < process.index("line_start = line_end + 2")
 assert "st + version_offset" in process
@@ -81,6 +84,8 @@ for marker in (
     "test_required_header_seen_once",
     "miniupnpd_ssdp_is_search_request_line",
     "miniupnpd_ssdp_header_seen_once",
+    "test_required_host_value",
+    "miniupnpd_ssdp_header_value_is_visible",
     "test_mx_value_policy",
     "test_crlf_line_framing",
     "miniupnpd_ssdp_find_crlf_line",

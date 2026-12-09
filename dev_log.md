@@ -1,3 +1,11 @@
+## 2026-12-09 — Require a visible HOST value in strict SSDP searches
+
+- The strict M-SEARCH parser required MAN/MX/ST but still ignored the mandatory HOST field. It now accepts exactly one HOST header and rejects an empty or non-visible value; ASCII control bytes, embedded NUL and non-ASCII octets are rejected after optional surrounding SP/HTAB. This does not assume multicast-only addressing, so unicast HOST names remain possible.
+- Added GNU89 tests for multicast address, unicast hostname, surrounding whitespace, empty values, embedded NUL, controls and high-bit bytes; the production checker requires HOST to participate in the required-header gate.
+- Parent main: `b063769ed8486a370344ee100380eaf5b1e3750d`. Exact-SHA Actions pending.
+
+---
+
 ## 2026-12-09 — Require the mandatory strict M-SEARCH request line and headers
 
 - UPnP Device Architecture 1.1 requires the request line `M-SEARCH * HTTP/1.1` plus MAN, MX and ST headers; the parser previously only checked the eight-byte method prefix, validated MAN if present, and silently accepted duplicate field overrides. Strict mode now validates the complete request line, requires exactly one MAN/MX/ST field, and rejects duplicates before responding.

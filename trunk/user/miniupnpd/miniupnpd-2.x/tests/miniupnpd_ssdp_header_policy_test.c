@@ -199,6 +199,25 @@ test_required_header_seen_once(void)
 	assert(miniupnpd_ssdp_header_seen_once(NULL) == 0);
 }
 
+static void
+test_required_host_value(void)
+{
+	const char valid[] = "239.255.255.250:1900";
+	const char padded[] = " \thost.example:1900 \t";
+	const char whitespace[] = " \t ";
+	const char embedded_nul[] = { 'h', 'o', 's', 't', ':', '\0', 'x' };
+	const char control[] = { 'h', 'o', 's', 't', '\r', 'x' };
+	const char high_bit[] = { 'h', 'o', 's', 't', (char)0x80 };
+
+	assert(miniupnpd_ssdp_header_value_is_visible(valid, sizeof(valid) - 1) == 1);
+	assert(miniupnpd_ssdp_header_value_is_visible(padded, sizeof(padded) - 1) == 1);
+	assert(miniupnpd_ssdp_header_value_is_visible(whitespace, sizeof(whitespace) - 1) == 0);
+	assert(miniupnpd_ssdp_header_value_is_visible(embedded_nul, sizeof(embedded_nul)) == 0);
+	assert(miniupnpd_ssdp_header_value_is_visible(control, sizeof(control)) == 0);
+	assert(miniupnpd_ssdp_header_value_is_visible(high_bit, sizeof(high_bit)) == 0);
+	assert(miniupnpd_ssdp_header_value_is_visible(NULL, 0) == 0);
+}
+
 int
 main(void)
 {
@@ -209,6 +228,7 @@ main(void)
 	test_type_version_match_policy();
 	test_strict_search_request_line();
 	test_required_header_seen_once();
+	test_required_host_value();
 	test_mx_value_policy();
 	test_crlf_line_framing();
 	test_int_maximum_is_accepted();

@@ -132,4 +132,33 @@ miniupnpd_ssdp_header_seen_once(int *seen)
 	return 1;
 }
 
+/*
+ * HOST values are ASCII visible bytes after optional surrounding SP/HTAB.
+ * Reject empty values, controls, NUL and non-ASCII octets in request headers.
+ */
+static inline int
+miniupnpd_ssdp_header_value_is_visible(const char *value, size_t length)
+{
+	size_t start = 0;
+	size_t end = length;
+	size_t i;
+
+	if (value == NULL)
+		return 0;
+	while (start < end && (value[start] == ' ' || value[start] == '\t'))
+		start++;
+	while (end > start &&
+	       (value[end - 1] == ' ' || value[end - 1] == '\t'))
+		end--;
+	if (start == end)
+		return 0;
+	for (i = start; i < end; i++) {
+		unsigned char byte = (unsigned char)value[i];
+
+		if (byte <= 0x20 || byte >= 0x7f)
+			return 0;
+	}
+	return 1;
+}
+
 #endif /* MINIUPNPD_SSDP_HEADER_POLICY_H */
