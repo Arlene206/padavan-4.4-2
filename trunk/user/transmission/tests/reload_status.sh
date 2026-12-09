@@ -12,10 +12,13 @@ sed '/^case "$1" in/,$d' "$SCRIPT" > "$TMP_DIR/functions.sh"
 TEST_PROC_ROOT="$TMP_DIR/proc"
 TEST_BIN="$TMP_DIR/bin/transmission-daemon"
 TEST_SPOOF_BIN="/bin/sleep"
+TEST_CONFIG_DIR="$TMP_DIR/storage/config"
+TEST_OTHER_CONFIG_DIR="$TMP_DIR/storage/other-config"
+DIR_LINK="$TMP_DIR/storage"
 SVC_PATH="$TEST_BIN"
 TRANSMISSION_PROC_ROOT="$TEST_PROC_ROOT"
-export SVC_PATH TRANSMISSION_PROC_ROOT
-mkdir -p "$TEST_PROC_ROOT" "$TMP_DIR/bin"
+export DIR_LINK SVC_PATH TRANSMISSION_PROC_ROOT
+mkdir -p "$TEST_PROC_ROOT" "$TMP_DIR/bin" "$TEST_CONFIG_DIR" "$TEST_OTHER_CONFIG_DIR"
 : > "$TEST_BIN"; chmod 755 "$TEST_BIN"
 EVENTS="$TMP_DIR/events"; : > "$EVENTS"
 MOCK_SIGNAL_STATUS=0
@@ -26,9 +29,10 @@ kill() {
   return "$MOCK_SIGNAL_STATUS"
 }
 make_proc() {
-  pid=$1; comm=$2; exe=$3; start=$4
-  mkdir -p "$TEST_PROC_ROOT/$pid"
+  pid=$1; comm=$2; exe=$3; start=$4; config_dir=${5:-$TEST_CONFIG_DIR}
+  mkdir -p "$TEST_PROC_ROOT/$pid/fd"
   ln -s "$exe" "$TEST_PROC_ROOT/$pid/exe"
+  ln -s "$config_dir" "$TEST_PROC_ROOT/$pid/fd/5"
   printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' "$pid" "$comm" "$start" > "$TEST_PROC_ROOT/$pid/stat"
 }
 reset_state() {
@@ -44,6 +48,12 @@ make_proc 456 transmission-daemon "$TEST_SPOOF_BIN" 2001
 func_reload > "$TMP_DIR/spoof.out"
 [ ! -s "$EVENTS" ] || fail "reload signalled a process that only spoofed the comm name"
 echo "Transmission reload rejects process-name spoofing: PASS"
+reset_state
+make_proc 123 transmission-daemon "$TEST_BIN" 3501 "$TEST_OTHER_CONFIG_DIR"
+func_reload > "$TMP_DIR/other-config.out"
+[ ! -s "$EVENTS" ] || fail "reload signalled a same-binary process using another config directory"
+[ -d "$TEST_PROC_ROOT/123" ] || fail "unmanaged same-binary process was removed"
+echo "Transmission reload excludes same-binary processes using another config directory: PASS"
 reset_state
 make_proc 123 transmission-daemon "$TEST_BIN" 3001
 make_proc 456 transmission-daemon "$TEST_BIN" 3002

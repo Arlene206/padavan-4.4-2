@@ -69,6 +69,10 @@ assert "live replacement PID generation was accepted for reload" in reload_test
 assert "live PID generation mismatch should be UNKNOWN" in reload_test
 assert '[ "$stale_identity_status" -eq 2 ]' in reload_test
 assert 'reload signalled a PID whose start time changed' in reload_test
+assert 'DIR_LINK="$TMP_DIR/storage"' in reload_test
+assert 'config_dir=${5:-$TEST_CONFIG_DIR}' in reload_test
+assert 'ln -s "$config_dir" "$TEST_PROC_ROOT/$pid/fd/5"' in reload_test
+assert "Transmission reload excludes same-binary processes using another config directory: PASS" in reload_test
 state_start = source.index("transmission_process_state_once()")
 state_end = source.index("\n}\n\ntransmission_process_state()", state_start)
 process_scan = source[state_start:state_end]
