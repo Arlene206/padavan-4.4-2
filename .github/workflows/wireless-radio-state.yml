@@ -2675,3 +2675,48 @@ jobs:
           assert "LED CLI exact-argument validation regression: PASS" in tests
           print("LED CLI exact-argument error propagation contract: PASS")
           PY
+ 
+      - name: Verify failed hardware-NAT registration rolls back interface activation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          rc = Path("trunk/user/rc/src")
+          source = (rc / "net_wifi.c").read_text()
+          policy = (rc / "wireless_radio_policy.h").read_text()
+          tests = (rc / "tests/wireless_radio_policy.c").read_text()
+
+          def body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          control = "".join(body(
+              source, "wif_control(const char *wifname, int is_up)"
+          ).split())
+          rollback = "".join(body(
+              policy, "wireless_radio_registration_failure_rollback("
+          ).split())
+          down = "".join(body(
+              source, "wireless_radio_force_interface_down(void *context, const char *ifname)"
+          ).split())
+          assert 'doSystem("iwpriv %s set hw_nat_register=%d"' in control
+          assert "wireless_radio_registration_failure_rollback(" in control
+          assert control.index("doSystem(") < control.index(
+              "wireless_radio_registration_failure_rollback("
+          )
+          assert "ifconfig(ifname,0,NULL,NULL)" in down
+          assert "bring_down(context,ifname)" in rollback
+          assert "returnregistration_status;" in rollback
+          assert "*rollback_status=EINVAL;" in rollback
+          assert "test_hw_nat_registration_failure_rolls_back_interface_activation" in tests
+          print("HW NAT registration rollback/source contract: PASS")
+          PY

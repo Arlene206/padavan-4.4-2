@@ -43,6 +43,15 @@ int wireless_nvram_get_int_status(const char *name, int *value);
 static int wireless_nvram_get_text_status(const char *name, const char **value);
 #include <gpioutils.h>
 
+#if defined (USE_MT7615_AP) || defined (USE_MT7915_AP) || defined (USE_MT76X2_AP)
+static int
+wireless_radio_force_interface_down(void *context, const char *ifname)
+{
+	(void)context;
+	return ifconfig(ifname, 0, NULL, NULL);
+}
+#endif
+
 static int
 wif_control(const char *wifname, int is_up)
 {
@@ -55,11 +64,21 @@ wif_control(const char *wifname, int is_up)
 		int hw_nat_status = doSystem("iwpriv %s set hw_nat_register=%d",
 					     wifname, 1);
 
-		if (hw_nat_status != 0)
+		if (hw_nat_status != 0) {
+			int rollback_status = 0;
+
+			ret = wireless_radio_registration_failure_rollback(
+				wifname, hw_nat_status,
+				wireless_radio_force_interface_down, NULL,
+				&rollback_status);
 			logmessage(LOGNAME,
 				   "%s: hardware NAT registration failed for %s (status=%d)",
 				   __func__, wifname, hw_nat_status);
-		ret = wireless_radio_status_merge(ret, hw_nat_status);
+			if (rollback_status != 0)
+				logmessage(LOGNAME,
+					   "%s: failed to bring %s down after hardware NAT registration failure (status=%d)",
+					   __func__, wifname, rollback_status);
+		}
 	}
 #endif
 	return ret;

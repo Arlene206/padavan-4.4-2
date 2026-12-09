@@ -1,3 +1,11 @@
+## 2026-12-09 — Roll back WLAN VIF when hardware-NAT registration fails
+
+- Found a partial-startup path in `wif_control()`: on supported MT76xx builds, `ifconfig(..., IFUP)` could succeed and `hw_nat_register=1` fail. The caller then reported startup failure before bridge membership was committed, but the VIF remained administratively up. It now attempts to bring that VIF down and preserves the registration error while reporting rollback failure separately.
+- Added a policy regression for success/no-op, failed registration with successful rollback, failed rollback and missing rollback callback, plus a source-order contract in the wireless radio Actions workflow.
+- Parent main: `b02b63dac79425d6f7a69bfc6eb563dad533b1bb`. Exact-SHA wireless host/sanitizer and source-contract validation pending.
+
+---
+
 ## 2026-12-09 — Close the full-scan daemon PID-generation validation checkpoint
 
 - ZeroTier source fix `54095fe4da2577dc0dc669e01bb4a9b81ee696ae`: exact XY-C1 run `48212107540` completed SUCCESS; Build, TRX verification and artifact upload all PASS. Artifact `XY-C1-firmware-54095fe4da2577dc0dc669e01bb4a9b81ee696ae`, ID `16241572843`, 12,977,028 bytes.

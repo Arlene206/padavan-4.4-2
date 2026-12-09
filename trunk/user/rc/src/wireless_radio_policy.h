@@ -439,6 +439,38 @@ wireless_radio_state_transition(int is_on, const wireless_radio_state_ops_t *ops
  * than one required step (for example, ifconfig followed by HW NAT
  * registration). A later success must never hide an earlier failure.
  */
+
+/*
+ * An interface may be successfully raised before a required hardware-NAT
+ * registration fails. Roll it back immediately so callers cannot leave an
+ * unbridged, half-initialized VIF up while reporting startup failure.
+ * Preserve the registration error; report compensation separately.
+ */
+typedef int (*wireless_radio_interface_down_fn)(void *context,
+						 const char *ifname);
+
+static inline int
+wireless_radio_registration_failure_rollback(
+	const char *ifname, int registration_status,
+	wireless_radio_interface_down_fn bring_down, void *context,
+	int *rollback_status)
+{
+	if (rollback_status)
+		*rollback_status = 0;
+	if (registration_status == 0)
+		return 0;
+	if (!ifname || !ifname[0] || !bring_down) {
+		if (rollback_status)
+			*rollback_status = EINVAL;
+		return registration_status;
+	}
+	if (rollback_status)
+		*rollback_status = bring_down(context, ifname);
+	else
+		(void)bring_down(context, ifname);
+	return registration_status;
+}
+
 static inline int
 wireless_radio_status_merge(int first_status, int next_status)
 {

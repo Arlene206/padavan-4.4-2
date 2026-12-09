@@ -660,6 +660,54 @@ test_interface_and_hw_nat_failures_preserve_first_error(void)
 	       wireless_radio_status_merge(7, 0) != 7;
 }
 
+struct fake_wireless_interface_down {
+	int calls;
+	int status;
+	char ifname[32];
+};
+
+static int
+fake_wireless_interface_down(void *opaque, const char *ifname)
+{
+	struct fake_wireless_interface_down *fake =
+		(struct fake_wireless_interface_down *)opaque;
+
+	++fake->calls;
+	snprintf(fake->ifname, sizeof(fake->ifname), "%s", ifname);
+	return fake->status;
+}
+
+static int
+test_hw_nat_registration_failure_rolls_back_interface_activation(void)
+{
+	struct fake_wireless_interface_down fake;
+	int rollback_status = -1;
+	int status;
+
+	memset(&fake, 0, sizeof(fake));
+	status = wireless_radio_registration_failure_rollback(
+		"rai0", 0, fake_wireless_interface_down, &fake, &rollback_status);
+	if (status != 0 || fake.calls != 0 || rollback_status != 0)
+		return 1;
+
+	fake.status = 0;
+	status = wireless_radio_registration_failure_rollback(
+		"rai0", EIO, fake_wireless_interface_down, &fake, &rollback_status);
+	if (status != EIO || fake.calls != 1 || rollback_status != 0 ||
+	    strcmp(fake.ifname, "rai0") != 0)
+		return 1;
+
+	fake.status = EBUSY;
+	status = wireless_radio_registration_failure_rollback(
+		"rai0", EACCES, fake_wireless_interface_down, &fake, &rollback_status);
+	if (status != EACCES || fake.calls != 2 || rollback_status != EBUSY)
+		return 1;
+
+	status = wireless_radio_registration_failure_rollback(
+		"rai0", EPERM, NULL, &fake, &rollback_status);
+	return status != EPERM || rollback_status != EINVAL || fake.calls != 2;
+}
+
 static int
 test_shutdown_failure_is_sticky(void)
 {
@@ -1580,6 +1628,7 @@ main(void)
 	    test_success_is_published() ||
 	    test_interface_failures_are_not_published() ||
 	    test_interface_and_hw_nat_failures_preserve_first_error() ||
+	    test_hw_nat_registration_failure_rolls_back_interface_activation() ||
 	    test_shutdown_failure_is_sticky() ||
 	    test_inic_monitor_shutdown_failure_still_attempts_safe_teardown() ||
 	    test_incomplete_shutdown_is_reported() ||
