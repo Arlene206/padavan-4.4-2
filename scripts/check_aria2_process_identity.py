@@ -53,6 +53,7 @@ assert 'aria_process_pids=$aria_scan_verified_pids' in process_scan
 assert process_scan.index('aria_process_pids=$aria_scan_verified_pids') > process_scan.index('for aria_scan_entry in $aria_process_candidates; do')
 assert "TEST_FULL_SCAN_REUSE_ON_STAT=1" in test
 assert "TEST_FULL_SCAN_NONMATCH_ON_STAT=1" in test
+assert "export TEST_EXE_REUSE_ON_STAT TEST_FULL_SCAN_REUSE_ON_STAT TEST_FULL_SCAN_NONMATCH_ON_STAT" in reset_state
 assert "Aria2 late unrelated PID reuse is skipped while remaining verified daemon is signalled: PASS" in test
 assert '[ "$aria_process_pids" = "124:9302" ]' in test
 assert "Aria2 full procfs scan revalidates original PID generations: PASS" in test
