@@ -310,7 +310,7 @@ print("PASS: 802.1x deferred signal dispatch and select descriptor contract")
 if "schedule_status == 0" not in RADIUS_RETRY_POLICY or \
    "pending_queue ? RADIUS_CLIENT_RETRY_SCHEDULE_FLUSH_PENDING" not in RADIUS_RETRY_POLICY:
     raise AssertionError("RADIUS retry schedule failures must distinguish new and pending queue ownership")
-list_add = body(RADIUS_CLIENT, "static void Radius_client_list_add(")
+list_add = body(RADIUS_CLIENT, "static int Radius_client_list_add(")
 assert "RADIUS_CLIENT_RETRY_SCHEDULE_DROP_NEW" in list_add
 assert list_add.index("eloop_register_timeout(") < list_add.index("Radius_client_msg_free(entry)")
 assert list_add.index("Radius_client_msg_free(entry)") < list_add.index("rtapd->radius->msgs = entry")

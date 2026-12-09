@@ -1,3 +1,11 @@
+## 2026-12-09 — Align RADIUS queue checker with the helper return type
+
+- Exact-head 802.1x run `48369233702` on `18285c17dbf494a3042b506f0cd475ddeb37b90c` compiled and executed all GNU89 Werror ASan/UBSan regressions successfully. The Python production-source checker then stopped at a stale marker expecting `static void Radius_client_list_add()`; the current production helper correctly returns `int`.
+- Corrected the checker marker to match the actual `static int` definition. This is checker-only; the prior diagnostic newline fix still requires a successful source-check run on a later exact SHA.
+- Exact-head 802.1x and firmware Actions are pending after this correction; no router L4 is claimed.
+
+---
+
 ## 2026-12-09 — Fix escaped newline in RADIUS failover cleanup diagnostic
 
 - Corrected the diagnostic emitted when `Radius_change_server()` cannot re-arm the retry timer for pending requests. The C string previously contained two backslashes, so it printed the literal characters `\\n` instead of terminating the log line.
