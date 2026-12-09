@@ -145,4 +145,11 @@ miniupnpd_text_parse_positive_uint_field(const char *text, size_t length,
 	return 0;
 }
 
+/* Tomato lease records contain five non-suppressed scanf conversions. */
+static inline int
+miniupnpd_tomato_lease_record_is_complete(int conversions)
+{
+	return conversions == 5;
+}
+
 #endif /* MINIUPNPD_TEXT_POLICY_H */

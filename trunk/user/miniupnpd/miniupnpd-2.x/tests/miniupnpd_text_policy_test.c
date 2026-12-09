@@ -288,6 +288,17 @@ test_lease_remaining_now_permanent_and_invalid_output(void)
 	assert(errno == EINVAL);
 }
 
+
+static void
+test_tomato_lease_record_requires_all_fields(void)
+{
+	assert(!miniupnpd_tomato_lease_record_is_complete(0));
+	assert(!miniupnpd_tomato_lease_record_is_complete(1));
+	assert(!miniupnpd_tomato_lease_record_is_complete(4));
+	assert(miniupnpd_tomato_lease_record_is_complete(5));
+	assert(!miniupnpd_tomato_lease_record_is_complete(6));
+}
+
 int
 main(void)
 {
@@ -300,6 +311,7 @@ main(void)
 	test_bounded_lease_line_reader();
 	test_lease_numeric_fields_are_strict_and_bounded();
 	test_lease_time_to_uint_policy();
+	test_tomato_lease_record_requires_all_fields();
 	test_lease_expiry_now_permanent_and_invalid_output();
 	test_lease_remaining_now_permanent_and_invalid_output();
 	test_lease_expiry_time_policy();

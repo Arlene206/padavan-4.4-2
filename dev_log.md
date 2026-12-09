@@ -1,3 +1,11 @@
+## 2026-12-09 — Reject incomplete Tomato lease records
+
+- `tomato_load()` accepted `sscanf()` results with only four conversions even though the format contains five non-suppressed fields. A truncated or malformed line could therefore pass the guard and read `timestamp` without it having been assigned, creating an arbitrary/indefinite lease or undefined behavior. The parser now initializes `timestamp` for each row and processes a row only when all five conversions succeeded.
+- Added a shared conversion-count predicate, GNU89 boundary tests for incomplete/exact/extra conversion counts, and source-contract checks for initialization and strict completeness gating.
+- Parent main: `c3f9e84597691d07024a38e5951e0f329886b0ed`. Exact-SHA text-policy sanitizer/source-contract validation pending.
+
+---
+
 ## 2026-12-09 — Prevent subscriber deletion on a failed clock read
 
 - The event loop removed expired subscriptions using a raw `curtime > sub->timeout` comparison. If `time()` returned `(time_t)-1` on an unsigned `time_t` target, the failure sentinel could compare as a very large timestamp and delete every idle subscription. Moved the expiry decision into a checked policy helper that rejects the clock failure sentinel and negative values before comparing deadlines; active notifications and unexpired subscriptions retain their state.

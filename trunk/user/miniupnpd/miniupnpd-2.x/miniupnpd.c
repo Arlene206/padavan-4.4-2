@@ -207,7 +207,10 @@ tomato_load(void)
 		} else {
 			s[sizeof(s) - 1] = 0;
 			while (fgets(s, sizeof(s) - 1, f)) {
-				if (sscanf(s, "%3s %hu %31s %hu [%*[^]]] %u", proto, &eport, iaddr, &iport, &timestamp) >= 4)
+				timestamp = 0;
+				if (miniupnpd_tomato_lease_record_is_complete(
+				        sscanf(s, "%3s %hu %31s %hu [%*[^]]] %u",
+				               proto, &eport, iaddr, &iport, &timestamp)))
 				{
 					if (((a = strchr(s, '[')) != NULL) && ((b = strrchr(a, ']')) != NULL))
 					{

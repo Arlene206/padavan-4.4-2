@@ -55,6 +55,12 @@ assert "time(NULL) + leaseduration" not in tomato_save
 assert "miniupnpd_lease_time_to_uint(time(NULL), &current_time)" in tomato_load
 assert tomato_load.index("miniupnpd_lease_time_to_uint(time(NULL), &current_time)") < tomato_load.index("while (fgets(")
 assert "skipping saved UPnP mappings" in tomato_load
+assert "miniupnpd_tomato_lease_record_is_complete" in POLICY
+assert "timestamp = 0;" in tomato_load
+assert "miniupnpd_tomato_lease_record_is_complete(" in tomato_load
+assert "sscanf(s, \"%3s %hu %31s %hu [%*[^]]] %u\"" in tomato_load
+assert ">= 4" not in tomato_load
+assert tomato_load.index("timestamp = 0;") < tomato_load.index("miniupnpd_tomato_lease_record_is_complete(")
 assert "return UPNP_REDIRECTION_INFO_CLOCK_ERROR;" in function_body(REDIRECT, "upnp_get_redirection_infos_by_index(int index")
 
 assert "miniupnpd_lease_time_policy.h" in PINHOLE
@@ -165,6 +171,7 @@ for marker in (
     "test_bounded_lease_line_reader",
     "test_lease_numeric_fields_are_strict_and_bounded",
     "test_lease_time_to_uint_policy",
+    "test_tomato_lease_record_requires_all_fields",
     "test_lease_expiry_now_permanent_and_invalid_output",
     "test_lease_remaining_now_permanent_and_invalid_output",
     "test_lease_expiry_time_policy",
