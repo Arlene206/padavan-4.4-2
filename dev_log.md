@@ -1,3 +1,12 @@
+## 2026-12-09 — Do not treat a vanished service PID file as process exit
+
+- Found a fail-open stop-wait edge case in `service_lifecycle_probe_targets()`: after TERM, if a service removed its PID file before its process actually exited, the scan returned ABSENT with an empty snapshot. The wait loop then reported STOPPED without validating the process identity captured at transaction start, potentially authorizing a restart while the old daemon was still alive.
+- The probe now revalidates every captured identity whenever the current scan is ABSENT. A truly exited identity is accepted; a still-running PID-file identity is returned as UNKNOWN/EAGAIN; an uncertain check remains fail-closed. The same fallback also prevents process-name scans from declaring success while a captured generation still validates as running.
+- Added a regression that unlinks the PID file on TERM while keeping the exact process generation alive; stop must return UNKNOWN/EAGAIN and must not send KILL or authorize follow-up. The existing never-present PID-file test remains intact.
+- Parent main: `0cb5c17eced7717c078cc68a3ea5ebbe43e045d9`. Exact-SHA regression pending.
+
+---
+
 ## 2026-12-09 — Prevent PPPD PID-file reads from resetting the EINTR budget
 
 - The new bounded read helper was still bypassable: `read_process_start_time()` caught its final `EINTR` and continued the enclosing read loop, resetting the helper's retry counter on each pass. A persistently interrupted `/proc/<pid>/stat` read could therefore loop forever. Removed that outer retry; exhausted `EINTR` now closes the descriptor and returns the original error.

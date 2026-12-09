@@ -460,6 +460,34 @@ service_lifecycle_probe_targets(struct service_lifecycle_target *targets,
 			process_snapshot_release(&current);
 			return SERVICE_LIFECYCLE_UNKNOWN;
 		}
+		if (state == PROCESS_PRESENCE_ABSENT) {
+			/*
+			 * The authority path or process-name scan may stop reporting a
+			 * selected identity before that exact process generation exits.
+			 * Do not let an empty current snapshot authorize follow-up until
+			 * every identity captured at stop start has been validated.
+			 */
+			for (j = 0; j < targets[i].initial.count; j++) {
+				enum process_presence identity_state;
+
+				identity_state = service_lifecycle_validate_identity(
+					&targets[i], ops, context,
+					&targets[i].initial.items[j]);
+				if (identity_state == PROCESS_PRESENCE_UNKNOWN) {
+					process_snapshot_release(&current);
+					return SERVICE_LIFECYCLE_UNKNOWN;
+				}
+				if (identity_state == PROCESS_PRESENCE_RUNNING) {
+					*any_running = 1;
+					continue;
+				}
+				if (identity_state != PROCESS_PRESENCE_ABSENT) {
+					process_snapshot_release(&current);
+					errno = EIO;
+					return SERVICE_LIFECYCLE_UNKNOWN;
+				}
+			}
+		}
 		for (j = 0; j < current.count; j++) {
 			if (!service_lifecycle_target_contains(&targets[i],
 							       &current.items[j])) {

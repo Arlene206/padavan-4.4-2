@@ -3,31 +3,31 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main parent for current PPPD EINTR-budget fix: `8c7b2cfcbe16d1282f349812063e63e42d4ea601`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged).
-- All source slices use complete Git trees/commits and non-forced, expected-SHA updates of main.
+- Main parent for current service-stop fix: `0cb5c17eced7717c078cc68a3ea5ebbe43e045d9`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not modify).
+- Every multi-file slice is one complete Git tree/commit and a non-forced, expected-SHA main update.
 
-### Implemented in this stretch
-- MiniUPnP: reject embedded NUL/overlong lease records; replay via staging snapshot and atomic publication; restore replay function declaration.
-- BusyBox: preserve killall self-match across PID exit races; parse only complete positive `killall5 -o` PIDs; reclaim deleted crontab snapshots after the final tracked child; prevent duplicate starts when an identical user/command/effective-shell/5-field-schedule job is still running in a retired crontab.
-- PPPD: bounded EINTR retry on PID-file read/write. Also removed an outer retry in `read_process_start_time()` that reset the helper's bounded EINTR counter indefinitely.
+### Implemented this stretch
+- MiniUPnP: reject embedded NUL/overlong lease records; stage replay and atomically publish the current staging inode; restore the replay function declaration.
+- BusyBox: preserve killall self-match success through PID exit races; require complete positive `killall5 -o` PIDs; reclaim retired crontab snapshots and free all owned fields; prevent duplicate restarts of an identical still-running job across crontab reloads.
+- PPPD: bound PID-file EINTR retries and prevent the outer `/proc/<pid>/stat` reader from resetting the retry budget.
+- Service lifecycle: the wait probe no longer treats a disappeared PID file as proof that the previously selected process exited. It revalidates the original identity before STOPPED can authorize follow-up.
 
-### Exact-SHA validation
-- PASS on `cd73aaa5e1475344242942cec078a3cf3dbb903a`: Crond `48313924761`; process inventory `48313924784`; USB hotplug `48313924773`; MiniUPnP options `48313924443`; UDP framing `48313924719`; lease/text safety `48313924437`; NFQUEUE SSDP `48313924638`; SSDP M-SEARCH `48313924547`; HTTPD `48313924768`; 802.1x `48313924621`; select bounds `48313924699`; AI handoff docs `48313924428`; NVRAM `48313924519`; process fail-closed `48313924651`.
-- PASS on `b37326d7a7f563a8a2d76518749c1cdc21061a28`: BusyBox procps strict `killall5 -o` regression `48312881429`.
-- PASS on `8c7b2cfcbe16d1282f349812063e63e42d4ea601`: PPPD bounded PID-file I/O run `48314745681` after workflow include-path correction; GNU89 compilation, ASan/UBSan execution and production source contract all passed. The current commit adds the caller-level retry-budget fix and its source guard; exact-SHA rerun pending.
-- On `613af2ec127d94b982d375c2129414bedb9b6466`, first PPPD run `48314484462` had failed at compile due missing local header include path. Commit `8c7b2cfcbe16d1282f349812063e63e42d4ea601` fixed the workflow include path; its exact-SHA PPPD run passed.
-- XY-C1 run `48314484425`, NVRAM `48314484328`, process fail-closed `48314484527`, HTTPD `48314484748`, and workflow-size guard `48314746018` were still in progress at last poll on `613af2e...` / `8c7b2...`. Require Build + TRX + artifact upload on one latest production-bearing SHA before claiming L3.
-- Older XY-C1 run `48310002430` passed all firmware Build/TRX/artifact steps on its own older SHA `c483576c565bab567b728f3277f21094f2cfddd1`; this is not current-main firmware validation.
+### Validation
+- PASS on `cd73aaa5e1475344242942cec078a3cf3dbb903a`: Crond `48313924761`; process inventory `48313924784`; USB hotplug `48313924773`; MiniUPnP options `48313924443`; UDP framing `48313924719`; lease/text safety `48313924437`; NFQUEUE `48313924638`; SSDP bounds `48313924547`; HTTPD `48313924768`; 802.1x `48313924621`; select bounds `48313924699`; AI docs `48313924428`; NVRAM `48313924519`; process fail-closed `48313924651`.
+- PASS on `b37326d7a7f563a8a2d76518749c1cdc21061a28`: BusyBox procps/killall5 strict parsing `48312881429`.
+- PASS on `0cb5c17eced7717c078cc68a3ea5ebbe43e045d9`: PPPD bounded PID-file I/O `48315070741`; process fail-closed inventory `48315070870`; NVRAM boundary `48315070837`; HTTPD security `48315070753`.
+- XY-C1 Firmware Validation `48315070723` was still IN_PROGRESS at last poll on `0cb5c17...`; its cross-build job had not completed. No L3 claim until Build, TRX verification and artifact upload all pass on one latest production-bearing SHA.
+- The current service PID-file disappearance regression is newly added and exact-SHA validation is pending.
 - Physical-router L4 is NOT VERIFIED.
 
 ### First task for the next session
-1. Check current exact-SHA PPPD regression; confirm GNU89 compile, ASan/UBSan tests and production source contract pass.
-2. Poll newest XY-C1 and other Actions; do not claim firmware L3 until Build, TRX verification and artifact upload all pass on the same current production-bearing SHA.
-3. Continue another evidence-backed networking, service or firmware defect without repeating completed MiniUPnP, BusyBox and PPPD fixes absent new evidence.
+1. Check exact-SHA process-lifecycle regression for this commit; confirm the new missing-PID-file case and the full source-contract workflow pass.
+2. Check current XY-C1 Build, TRX verification and artifact upload on the newest production-bearing SHA.
+3. Continue with an independent evidence-backed network/service or firmware defect; do not repeat the completed MiniUPnP, BusyBox, PPPD or PID-file disappearance fixes without new evidence.
 
 ### Mandatory handoff checkpoint
-Inspect live main, frozen backup and exact-SHA Actions before ending. If this state and first task remain accurate, do not create a no-op handoff commit.
+Inspect live main, frozen backup and exact-SHA Actions before ending. If state and first task remain accurate, do not create a no-op handoff commit.
 
 # 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 
