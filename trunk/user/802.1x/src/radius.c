@@ -637,7 +637,7 @@ Radius_msg_add_attr_user_password(struct radius_msg *msg,
 	size_t buf_len;
 	u8 hash[16];
 
-	if (data_len > 128)
+	if (!radius_user_password_length_valid(data_len, sizeof(buf)))
 		return NULL;
 
 	memcpy(buf, data, data_len);

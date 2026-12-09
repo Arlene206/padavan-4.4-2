@@ -24,6 +24,12 @@ main(void)
 	assert(!radius_attr_payload_length_is_exact(18, 0, 16));
 	assert(radius_attr_payload_length_is_exact(header, header, 0));
 
+	assert(radius_user_password_length_valid(1, 128));
+	assert(radius_user_password_length_valid(128, 128));
+	assert(!radius_user_password_length_valid(0, 128));
+	assert(!radius_user_password_length_valid(129, 128));
+	assert(!radius_user_password_length_valid(1, 0));
+
 	puts("802.1x RADIUS attribute wire-length bounds: PASS");
 	return 0;
 }

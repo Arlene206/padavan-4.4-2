@@ -62,6 +62,9 @@ for marker in (
     assert marker in RADIUS_MS_POLICY
 assert "802.1x Microsoft RADIUS vendor subattribute length bounds: PASS" in RADIUS_MS_TEST
 
+USER_PASSWORD = body(RADIUS, "Radius_msg_add_attr_user_password(")
+assert "radius_user_password_length_valid(data_len, sizeof(buf))" in USER_PASSWORD
+assert USER_PASSWORD.index("radius_user_password_length_valid(") < USER_PASSWORD.index("memcpy(buf, data, data_len)")
 VERIFY = body(RADIUS, "int Radius_msg_verify(")
 assert "radius_attr_payload_length_is_exact(" in VERIFY
 assert VERIFY.index("radius_attr_payload_length_is_exact(") < VERIFY.index("memcpy(orig, attr + 1, MD5_MAC_LEN)")

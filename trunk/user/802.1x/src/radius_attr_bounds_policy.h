@@ -32,4 +32,17 @@ radius_attr_payload_length_is_exact(size_t attribute_length,
 		attribute_length - header_length == expected_payload_length;
 }
 
+/*
+ * RFC 2865 limits the User-Password plaintext to 1..128 octets. A zero-byte
+ * value cannot produce the required minimum 16-byte ciphertext block.
+ */
+static inline int
+radius_user_password_length_valid(size_t password_length,
+                                  size_t maximum_length)
+{
+	return maximum_length > 0 &&
+		password_length > 0 &&
+		password_length <= maximum_length;
+}
+
 #endif /* RADIUS_ATTR_BOUNDS_POLICY_H */
