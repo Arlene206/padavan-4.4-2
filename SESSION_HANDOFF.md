@@ -1,15 +1,12 @@
 # 2026-12-08 接力状态（当前更新）
 
-- 本次工程切片基于 main：`9455d1921a866c07bd6ee2dda58e3eb52cf9a88d`（其前序 `d314389fead63ba9cdd70295cb540c224509c092` 之后的独立 Redsocks/vlmcsd 提交已保留）。仅在 main 开发；冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改。
-- 本轮完成 BusyBox procps/fuser 定向检查与一项源码修复：
-  - `procps/fuser.c:scan_proc_net_or_maps()` 原先忽略建立 proc-net socket inode 身份所需的 `socket()`、`fstat()`、`close()` 返回值。设备号未知时仍扫描端口表，可能让 socket inode 与 `/proc/PID/fd` 的比较漏掉真实占用者。
-  - 现在三项操作任一失败都会转为 `FUSER_SCAN_ERROR`；在每次系统调用前清 errno，保留首个错误并把无 errno 错误归一为 EIO；同时关闭已打开的 proc-net FILE，不会把不完整的 socket 身份当作有效扫描。
-  - 增加 policy 单元回归，覆盖 fd 0、socket/fstat/close 失败、首错误优先级及 errno 缺失；`check_busybox_pidlist_scan.py` 检查生产调用顺序、清理和 fail-closed 契约。现有 BusyBox procps workflow 已覆盖所有相关路径。
-- 同轮检查 `procps/pstree.c`：`mread_proc()` 在 `procps_scan()` EOF 时检查 errno；扫描失败返回 -1，`pstree_main()` 在输出树前检查失败并退出，不会将部分树显示为成功。分配使用 BusyBox x* 失败即终止进程，也不会伪装成空快照。本次无需改动 pstree。
-- 本轮源码、policy 回归、静态契约、`dev_log.md` 和本接力记录将作为一个原子提交写入 main。新提交的精确 SHA Actions 尚待检查。
-- 最近 parent `9455d192` 的 push Actions：XY-C1 Firmware Validation #48198450793 为 in_progress/PENDING；Redsocks lifecycle #48198450772、Process lifecycle inventory #48198450782、HTTPD Authentication/Security #48198450803 均 completed/SUCCESS。此前 parent `d314389` 的 Process lifecycle inventory、iperf3 lifecycle、Process inventory/fail-closed Actions 均 completed/SUCCESS。
-- 下一项：检查剩余 `procps_scan()` 调用者（优先 `top.c` / `lsof.c`）是否仍把硬错误降级为正常 EOF，或在不完整快照上产生副作用；只对明确缺陷实施修复。
-- 验证边界：不声明固件 L3 或物理路由器 L4 已验证。
+- 当前 main 源码切片：`3a7d878daaa7d011390d501e29ea744e8a3b1be5`，本次修正的是该提交触发的 BusyBox checker 自身误报。仅在 main 开发；冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改。
+- Fuser 源码修复已落在 `3a7d878d`：proc-net port scan 现在要求 socket()/fstat()/close() 都成功后才使用 socket 设备号；失败时关闭已打开的 proc-net FILE，保留首错误并返回 FUSER_SCAN_ERROR。新增 GNU89/ASan/UBSan policy 边界测试。
+- 精确 SHA Actions：BusyBox procps run `48198760014` 对 `3a7d878d` 为 FAIL。其 C policy 回归步骤（包括新 fuser 测试）全部 PASS；失败发生在 `check_busybox_pidlist_scan.py` 的新源码契约：checker 错把 close errno reset 要求放在 close 错误捕获之后，而生产代码正确地在 close() 调用之前清 errno。此次提交修复 checker 的顺序断言；必须检查新 SHA 的完整 workflow，未得到新 SHA PASS 前不能标记 fuser 切片通过。
+- 同轮 `pstree.c` 已审查：procps_scan 错误经 mread_proc() 返回失败，并在 pstree_main() 渲染前退出。top.c 同样先完成扫描、发现 errno 错误即停止输出并返回失败。lsof.c 对进程目录/readdir/readlink/closedir 的硬错误返回失败，不会以成功退出码报告不完整清单（它是流式输出，后续错误时 stdout 可能已有部分行）。
+- lsof 另发现独立明确问题，下一任务优先修复：`lsof.c` 用 `safe_strncpy(name + baseofs, entry->d_name, 10)`，10 位 FD 编号会被截断成 9 位，导致高编号描述符被漏查/错误解析。需新增容量/数字校验 helper、覆盖 10 位和超长/非法输入的回归，并更新专用 workflow path filters。
+- 此前 parent `9455d192` 的 Redsocks lifecycle、Process lifecycle inventory、HTTPD Actions PASS；XY-C1 #48198450793 在本轮读取时仍为 IN_PROGRESS。此前 `d314389` 的 process lifecycle Actions 均 PASS。
+- 不声明固件 L3 或物理路由器 L4 已验证。
 ---
 
 # Padavan 4.4 — SESSION HANDOFF

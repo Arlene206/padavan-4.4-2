@@ -892,8 +892,8 @@ require(socket_call < socket_check < stat_call < stat_capture < close_call <
         "socket_error = errno;" in net_scan and
         "errno = saved_error;" in net_scan[socket_failure:socket_error_return] and
         "errno = 0;" in net_scan[socket_call:socket_check] and
+        "errno = 0;" in net_scan[socket_check:stat_call] and
         "errno = 0;" in net_scan[stat_capture:close_call] and
-        "errno = 0;" in net_scan[close_capture:socket_policy] and
         "fuser_scan_socket_setup_error" in FUSER_POLICY and
         "test_proc_net_socket_identity_failures_are_errors" in FUSER_TEST,
         "fuser must fail closed and close the proc-net stream when socket/fstat/close cannot establish the inode device")
