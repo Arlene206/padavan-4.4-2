@@ -1,3 +1,10 @@
+## 2026-12-09 — Repair text-policy checker after staged lease replay
+
+- Exact SHA `3c75b0b59ae6aaaaff41e8b00c29eb6b611ecdb2`: the expanded lease-file policy ASan/UBSan regression passed, the lease replay staged-publication source contract passed, and the complete MiniUPnP config-stability regression passed. The separate text-input policy job failed in its Python checker (not in C tests): it still required the removed pre-replay `unlink(lease_file)` and referenced `test` instead of the loaded `TEST` source variable. Updated both stale guards to require a staged snapshot and preserve the original path. Exact-SHA rerun pending.
+- Parent main: `ee1fc31ac0dffc5aac58eee209cec40ec4cf9375`.
+
+---
+
 ## 2026-12-09 — Preserve lease snapshot across replay I/O failures
 
 - Defect: `reload_from_lease_file()` unlinked the only persisted lease snapshot before reading it. A later bounded-reader I/O error, failed re-append, or close failure returned early with the source file already gone. Replay now writes recoverable duplicate mappings into a same-directory staging file, keeps the original path intact throughout parsing, and atomically renames the staged snapshot only after EOF, successful input close, and fsync. Failed reads/appends/publish discard the staging file and preserve the original.

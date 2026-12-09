@@ -75,7 +75,7 @@ assert "miniupnpd_tomato_lease_record_parse(" in tomato_load
 assert "sscanf(" not in tomato_load
 assert "MINIUPNPD_TEXT_LINE_INVALID" in tomato_load
 assert "MINIUPNPD_TEXT_LINE_ERROR" in tomato_load
-assert "test_tomato_lease_record_parser_rejects_malformed_fields" in test
+assert "test_tomato_lease_record_parser_rejects_malformed_fields" in TEST
 
 assert "return UPNP_REDIRECTION_INFO_CLOCK_ERROR;" in function_body(REDIRECT, "upnp_get_redirection_infos_by_index(int index")
 
@@ -148,7 +148,10 @@ assert "miniupnpd_trim_delimited_text(" in lease_loader
 assert "miniupnpd_text_read_bounded_line(" in lease_loader
 lease_clock_guard = "if (miniupnpd_lease_time_to_uint(time(NULL), &current_time) != 0)"
 assert lease_clock_guard in lease_loader
-assert lease_loader.index(lease_clock_guard) < lease_loader.index("if(unlink(lease_file) < 0)")
+lease_stage_create = "miniupnpd_lease_replay_stage_create("
+assert lease_stage_create in lease_loader
+assert "unlink(lease_file)" not in lease_loader
+assert lease_loader.index(lease_clock_guard) < lease_loader.index(lease_stage_create)
 assert "errno = 0;" in lease_loader
 assert "could not read a valid system time before lease replay" in lease_loader
 assert "miniupnpd_text_parse_positive_uint_field(" in lease_loader
