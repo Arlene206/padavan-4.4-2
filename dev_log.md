@@ -1,3 +1,12 @@
+## 2026-12-09 — Recheck PID-file authority after the captured service generation exits
+
+- Found a remaining stop-wait race: the PID file could be absent on the first authority read, the captured process could then validate as exited, and a replacement daemon could publish a new PID file before the validator returned ABSENT. That allowed stop to report success without observing the replacement.
+- The validator now re-reads the PID-file authority after confirming the captured identity is absent. A still-absent path remains STOPPED; a replacement generation returns UNKNOWN/EAGAIN; unreadable or invalid state remains fail-closed.
+- Added a deterministic regression that publishes a replacement on the second authority read, plus an integration source-contract assertion requiring both reads to bracket process identity validation.
+- Parent main: `6f6ced9dca93b61ba0a7ef2f94b78330a24f392f`. Exact-SHA Process lifecycle Actions pending.
+
+---
+
 ## 2026-12-09 — Point DHCP route durability checks at the save implementation
 
 - Exact SHA `8e1b1dedb0c978247a89f8a54080ed5069730712`: the DHCP route ownership C regression compiled under GNU89 with `-Wall -Wextra -Werror` and completed the ASan/UBSan executable successfully. Its subsequent Python source-contract failed because the older checker extracted the compatibility wrapper `dhcp_route_ownership_save()` instead of the new implementation `dhcp_route_ownership_save_ex()`, so durability-order assertions were applied to the wrapper.

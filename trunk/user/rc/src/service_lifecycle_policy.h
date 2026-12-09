@@ -166,8 +166,29 @@ service_lifecycle_validate_identity(const struct service_lifecycle_target *targe
 			errno = 0;
 			state = ops->validate(context, target->name, identity);
 			if (state == PROCESS_PRESENCE_ABSENT) {
+				/*
+				 * The captured process is now confirmed absent. Re-read the
+				 * authority path before reporting STOPPED: a replacement may
+				 * have published its PID file during the identity check.
+				 */
 				errno = 0;
-				return state;
+				state = ops->read_pidfile(context, target->pidfile,
+							  target->name, &current);
+				if (state == PROCESS_PRESENCE_ABSENT) {
+					errno = 0;
+					return state;
+				}
+				if (state == PROCESS_PRESENCE_UNKNOWN) {
+					if (errno <= 0)
+						errno = EIO;
+					return state;
+				}
+				if (state == PROCESS_PRESENCE_RUNNING) {
+					errno = EAGAIN;
+					return PROCESS_PRESENCE_UNKNOWN;
+				}
+				errno = EIO;
+				return PROCESS_PRESENCE_UNKNOWN;
 			}
 			if (state == PROCESS_PRESENCE_UNKNOWN) {
 				if (errno <= 0)

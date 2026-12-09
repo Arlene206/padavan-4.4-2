@@ -180,6 +180,11 @@ assert "service_lifecycle_validate_identity(" in probe_helper_compact
 assert "targets[i].initial.items[j]" in probe_helper_compact
 assert "test_removed_pidfile_while_process_runs_blocks_stop_success" in lifecycle_test
 assert "test_pidfile_replacement_after_old_exit_blocks_stop_success" in lifecycle_test
+assert validate_helper_compact.count("state = ops->read_pidfile(context, target->pidfile, target->name, &current);") == 2
+assert validate_helper_compact.index("state = ops->validate(context, target->name, identity);") < validate_helper_compact.rindex("state = ops->read_pidfile(context, target->pidfile, target->name, &current);")
+second_authority_read = validate_helper_compact[validate_helper_compact.rindex("state = ops->read_pidfile(context, target->pidfile, target->name, &current);"):]
+assert "if (state == PROCESS_PRESENCE_RUNNING) { errno = EAGAIN; return PROCESS_PRESENCE_UNKNOWN; }" in second_authority_read
+assert "test_pidfile_replacement_after_identity_absence_recheck_blocks_stop_success" in lifecycle_test
 assert "test_pidfile_replacement_before_signal_blocks_original_target" in lifecycle_test
 replacement_branch = validate_helper_compact.split(
     "if (!service_lifecycle_identity_equal(&current, identity))", 1
