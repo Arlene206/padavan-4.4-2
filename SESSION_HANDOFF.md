@@ -1,31 +1,29 @@
 # 2026-12-08 接力更新（优先于下方旧记录）
 
 ## 当前仓库状态
-- main: `94a9bdf9f58ee7572331e191e893b7e3ac3eadb5`；该 HEAD 最近提交标题：ci(process): run aggregate lifecycle checks for Aria2 identity changes。
-- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`；本轮未改动备份分支。
-- 本次读取 main 当前 SHA 对应的 Actions：
-- AI handoff documentation contract: completed / success (run 48217801671)
-- GitHub Actions Workflow File Size Guard: completed / success (run 48217801607)
-- HTTPD Authentication and Security Regression: completed / success (run 48217801594)
-- Process inventory and lifecycle fail-closed regression: completed / success (run 48217801577)
+- main（本次 handoff 提交的 parent）：`7374be1e4eda78ba98881637b3000a7ab3c8d3c9`；最近提交：ci(process): run aggregate lifecycle checks for Aria2 identity changes。
+- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`；本轮未修改备份分支。
+- 本次读取到的 main HEAD 对应 Actions：
+- AI handoff documentation contract: completed / success (run 48218433698)
 
-## 本轮已推进的源码与测试
-- FRP：修正最终 PID generation sweep 的回归夹具，使 PID 复用发生在二次验证窗口。
-- Storage services：继续同步 DMS/iTunes/Torrent/Aria/FTP stop errno/final-presence 静态契约；旧检查器断言已按 helper/macro 与 errno 快照实现调整。
-- Shared process inventory：空 procfs / 仅 PID 1 的目录快照不再误报 ABSENT，改为 UNKNOWN/EIO；增加 GNU89 + ASan/UBSan 回归执行步骤。
-- ZeroTier、SmartDNS、AdGuardHome、DNS Forwarder：对“仍存在但明确已 exec 到无关镜像”的 PID 与“start_time 已改变”的新 PID generation 分开处理；前者从候选集合剔除，后者保持 UNKNOWN；补充 late-scan race 回归。
-- Transmission：明确区分 definite image mismatch 与 generation/readability uncertainty；stop/reload 的 stale generation 必须 fail closed。专用 Transmission process-identity workflow 在 `f5d8f63f7331addb52b1bd9442e7be5b21dec7f9` 上曾 PASS。
-- Aria2：同样采用四态身份结果及 late unrelated-image reuse 回归。首次新 race hook 未触发，随后提交修正测试夹具；Aria2 专用 workflow 在 `6b4c46ff1171cb9041182e1c855a0309ae4151e4` 上曾报告 PASS。不要把更早的失败 run 当成当前结论。
+## 已完成源码/回归推进
+- FRP：补正二次 PID-generation sweep 期间的 PID 复用回归夹具。
+- Storage services：同步 DMS/iTunes/Torrent/Aria/FTP stop 的 errno 与 final-presence 快照检查契约。
+- Shared process inventory：空 procfs、仅 PID 1 的目录快照改为 UNKNOWN/EIO；加入 GNU89 + ASan/UBSan 回归。
+- ZeroTier、SmartDNS、AdGuardHome、DNS Forwarder：区分明确的无关 executable/argv 与 generation/readability UNKNOWN；新增晚期 PID 复用用例。
+- Transmission：把 definite image mismatch 和 changed PID generation 分开处理；stop/reload 对 stale generation fail closed。专用 Transmission workflow 在 `f5d8f63f7331addb52b1bd9442e7be5b21dec7f9` 曾 PASS。
+- Aria2：应用相同四态身份语义和 late-scan 回归；早期测试 hook 未触发的问题随后修正，专用 Aria2 workflow 在 `6b4c46ff1171cb9041182e1c855a0309ae4151e4` 曾 PASS。
+- 早期失败 run 不可替代当前 HEAD 的 Actions 状态；所有旧 PASS 均以所列 SHA 为边界。
 
-## 接手后的第一项任务
-1. 先对照当前 main SHA 检查上面精确列出的 Actions；对 FAIL 拉取 job log 并修复首个真实失败，不要重复完整仓库审计。
-2. 继续核对 Aria2/Transmission 的进程身份是否同时绑定服务启动参数（尤其配置目录/固定 fd 参数），避免仅凭同一二进制与 comm 把用户手工启动的第二实例当作固件服务；先核实当前启动 argv 与现有测试夹具，再实现最小原子修复。
-3. 确认相关回归 PASS 后，再选择下一项独立服务生命周期缺陷；每项仍按源码→测试→原子提交→对应 SHA Actions 推进。
+## 下个 GPT 的第一项任务
+1. 只检查上面当前 HEAD 的 Actions。对 FAIL 拉取失败 job log，修复第一个真实失败；对 PENDING 不等待，继续独立工作。
+2. 继续核验 Aria2/Transmission 的身份约束是否同时绑定服务启动参数（config dir / 固定 fd 参数），避免把同一二进制启动的其他实例识别为固件托管服务。先精确核对 launch argv 和现有测试 fixture，再做最小原子修复。
+3. 回归 PASS 后选取下一项独立缺陷；仍按“源码→测试→原子提交→对应 SHA Actions”循环。
 
-## 验证纪律
-- 历史已知失败：Aria2 最初的 late-scan test hook 未触发，已由后续夹具修复处理；Transmission 早期 stale-generation 测试仍期待旧状态码，已更新为 UNKNOWN / fail-closed。
-- 未在当前 main SHA 上重新检查的旧 run 不可宣称为当前 PASS。
-- 本轮通过 GitHub API 创建的每个提交都必须核对 commit SHA 与 main ref；不要 force-push，不要更新备份分支。
+## 提交与验证纪律
+- 本次 handoff 只更新 main；不 force push，不修改 backup branch。
+- 多文件变更先一次性建立 blobs/tree/commit，再用 expected SHA 更新 main。
+- 没有在精确 SHA 上观察到 PASS，不得写 PASS；没有 job log，不得猜失败原因。
 
 ---
 
