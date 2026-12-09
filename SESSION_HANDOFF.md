@@ -1,4 +1,4 @@
-# 2026-12-09 — Session handoff: PoPToP manager failure cleanup
+# 2026-12-09 — Session handoff: BusyBox start-stop-daemon partial-stop semantics
 
 # Cross-session execution mandate
 
@@ -6,11 +6,11 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Current repository state
 
-- Active branch: `main`; last reconciled baseline before this slice: `8abfdb3bc33c83bf169a9c1bc88b01257a4e3f4c`.
+- Active branch: `main`; current reconciled head: `cdafc7dd03a00c6e0804b2a31885e68ab10f0d83`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and must never be modified, deleted, renamed, merged or used as a workspace.
 - All other historical `work/*` refs and closed PR #1 remain read-only legacy records; development and validation stay on `main` only.
-- Startup protocol was recovered once in this session. The former VPN server lifecycle lock task is complete on the parent SHA; exact-head push checks and XY-C1 L3 all passed as listed below.
-- DNS Forwarder restart-status fix is exact-head host/ACTIONS verified: source contract, C/ASan/UBSan checks, shell lifecycle and Process inventory passed on `753e650d80c3a6af0950e0859da7af317c899660`; XY-C1 run #48255884790 remains pending Cross-build.
+- Startup protocol and this handoff were recovered once in this session. Continue from the current main head; do not repeat completed startup audits or reopen resolved tasks without new evidence.
+- AliDDNS process-group member snapshot and `/proc/<pid>/stat` PID extraction are fixed; DDNSTO stop revalidation now rereads executable identity after UID validation. Exact-source CI and XY-C1 evidence are recorded below.
 - The current repository-wide roadmap is close to its size ceiling. Update only the specific module row when its status changes; do not expand or rewrite the dashboard unnecessarily.
 - No local repository checkout or MIPS cross-toolchain is available in this session.
 
@@ -19,17 +19,21 @@ Recover once, then continue the same authorized engineering task across conversa
 - Parent main `f01ab876d7ac9ef363e6352f9734f2ac423032e4` includes the VPN server lifecycle `/tmp` trust-boundary fix: production lock acquisition verifies `/tmp` with `lstat` and requires a root-owned sticky directory before opening `/tmp/.vpns.lifecycle.lock`. Policy regression covers accepted trusted metadata and rejects missing sticky bit, wrong owner, wrong type and NULL.
 - All 12 GitHub Actions push workflows for that exact SHA completed successfully on branch `main`: NVRAM transaction audit #48251757937; AP/router checked consumers #48251758083; MiniUPnP UDP #48251757960, NFQUEUE #48251758186 and select #48251757979; AI handoff docs #48251758078; VPN lifecycle #48251758347; Process inventory #48251758060; HTTPD security #48251758013; 802.1x event loop #48251758258; DNSMasq lifecycle #48251758212; XY-C1 firmware validation #48251757924.
 - XY-C1 run #48251757924 passed detector, host steps, Build XY-C1, TRX verification and artifact upload on the exact parent SHA. This is L3 VERIFIED for that product-source tree. Physical-router L4 remains NOT VERIFIED.
+- AliDDNS: `96ff8df` fixes AWK `/proc/<pid>/stat` PID extraction; `e01a046` removes obsolete group-PID state and `8abfdb3` aligns the readiness-marker source contract. AliDDNS API transport run #48259733426 PASS and XY-C1 #48259359818 PASS (Build, TRX, artifact) on the product-source descendant.
+- DDNSTO: `60d7d13` adds a final `/proc/PID/exe` inode recheck after UID validation to reject `execve()` identity changes that preserve PID/starttime. Test expectation follow-up `10d3833` passed DDNSTO lifecycle #48260177231 and Process inventory #48260177245; XY-C1 #48259889154 passed Build/TRX/artifact for the production source tree.
+- BusyBox start-stop-daemon: `cdafc7d` fixes false success when only part of a matched process set can be signalled. Hard signal/identity failures now remain failures even with `--oknodo`; only a no-match result is suppressed. New GNU89/ASan/UBSan policy regression passed locally and in BusyBox host workflow #48262200930. Process #48262200815, HTTPD #48262200991, USB storage #48262200702, NVRAM #48262200760, AI handoff #48262200794 and workflow-size guard #48262200769 PASS. XY-C1 #48262200657 was still running at checkpoint; Build/TRX/artifact had not yet completed.
 - Prior source/validation history is recorded in `dev_log.md` and Git history; do not repeat completed audits just to reproduce summaries.
 
 ## Active task
 
-### Re-run DDNSTO executable identity validation
+### Reconcile exact-head XY-C1 validation for BusyBox stop-result fix
 
-- DDNSTO commit `60d7d13e31eedf2a1fa4c4a308bf2f72b749b340` added a second `/proc/PID/exe` inode read after UID revalidation because `execve()` does not change PID starttime. The deterministic new test keeps PID, starttime and UID stable while changing the executable inode, and requires fail-closed/no signal.
-- Exact DDNSTO run #48259889440 failed earlier in an existing PID-reuse-during-executable-lookup test. Its injection still ran at lookup 2 and the production code rejected the changed starttime; the expected total count was stale because the new post-UID read adds lookup 3. Follow-up changes only the expected counter from 2 to 3 and makes the diagnostic explicit. New exec-transition test not yet reached.
-- AliDDNS procfs member-snapshot correction and subsequent source/test checker fixes passed exact-head run #48259733426; HTTPD #48259733445 also passed on the same parent. Confirm XY-C1 status separately. DDNSTO source/test rerun is pending.
-- Base main: `60d7d13e31eedf2a1fa4c4a308bf2f72b749b340`. Local checkout/toolchain unavailable; no L3/L4 claim.
-- First next action: inspect the exact-head DDNSTO workflow. Verify both the existing PID-reuse test and new executable-inode switch regression pass, then check Process and XY-C1 runs.
+- Current production change is `cdafc7dd03a00c6e0804b2a31885e68ab10f0d83`, parent `10d3833abde74925734764f267f21cff34cbe71d`. It adds an explicit no-match outcome and a distinct operational-error outcome; partial signal delivery cannot return success, and `--oknodo` only suppresses no-match.
+- Added `start_stop_daemon_stop_policy.h`, deterministic policy tests, source-contract assertions and BusyBox workflow push/PR path coverage. GNU89 `-Wall -Wextra -Werror` plus ASan/UBSan test passed locally; exact-head BusyBox host workflow #48262200930 PASS.
+- Exact-head Process inventory #48262200815, HTTPD #48262200991, USB storage #48262200702, NVRAM #48262200760, AI handoff #48262200794 and workflow-size guard #48262200769 all PASS.
+- Exact-head XY-C1 #48262200657 was IN_PROGRESS at checkpoint. Require `Build XY-C1`, `Verify TRX output` and artifact upload to all PASS on this exact SHA before marking L3 VERIFIED. If any fails, inspect its job log and repair; do not treat host PASS as MIPS firmware validation.
+- AliDDNS and DDNSTO validation are complete as noted above. Keep physical-router L4 NOT VERIFIED absent a real router test.
+- No local repository checkout or MIPS cross-toolchain is available in this session.
 
 ## Verification boundary
 
@@ -47,10 +51,10 @@ Recovery is read-only by default. Never commit merely because a GPT has taken ov
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and frozen backup; verify the VPN lifecycle lock parent-directory hardening commit and confirm backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head VPN server stability regression: GNU89 policy binary plus static source contract must prove production uses `lstat("/tmp")` and rejects non-root/non-sticky/non-directory parents before opening `/tmp/.vpns.lifecycle.lock`.
-3. Reconcile the latest XY-C1 firmware run #48251059990 on current tree `2cb7a6559f40f17e305e627e307f15e8237da3cd`. At last poll dependency installation was still running; L3 requires Build, TRX verification and artifact upload all PASS on the same exact SHA. Physical L4 remains NOT VERIFIED.
-4. Continue a distinct source-backed task while CI runs; don't reopen completed firewall snapshot, DHCPv6 callback, 6rd/SIT, ZeroTier, AdGuardHome, process inventory/procps, detect-internet or PoPToP slices without new evidence.
+1. Read the live `main` ref and frozen backup ref once; expected baseline is `cdafc7dd03a00c6e0804b2a31885e68ab10f0d83` / `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Poll XY-C1 run #48262200657 for that exact `main` SHA. Confirm `Build XY-C1`, TRX verification and artifact upload all PASS; if failed, inspect logs and repair. Exact-head host, Process, HTTPD, USB storage, NVRAM, AI handoff and workflow-size checks already PASS.
+3. Once L3 is established, update only the existing BusyBox start-stop-daemon roadmap row and choose the next source-backed P1 task. Do not repeat the completed AliDDNS/DDNSTO audits without new evidence.
+4. Continue other independent work while checks are pending; preserve expected-SHA non-forced commits and do not touch the frozen backup.
 
 ## Previous BusyBox 64-bit procfs process-generation investigation (historical context)
 
