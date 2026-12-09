@@ -60,3 +60,48 @@ for marker in ("test_success_means_alive_even_with_stale_errno",
     require(marker in test, "PID probe regression must retain " + marker)
 
 print("LPRng PID liveness integration contract: PASS")
+
+
+# Queue job state must use the recorded PID generation when available.
+getqueue_source = Path("trunk/user/LPRng/src/src/common/getqueue.c").read_text()
+jobs_source = Path("trunk/user/LPRng/src/src/common/lpd_jobs.c").read_text()
+jobs_header = Path("trunk/user/LPRng/src/src/include/lpd_jobs.h").read_text()
+owner_policy = Path("trunk/user/LPRng/src/src/include/lpd_queue_owner_policy.h").read_text()
+owner_test = Path("trunk/user/LPRng/src/src/tests/lpd_queue_owner_policy.c").read_text()
+require('#include "lpd_jobs.h"' in getqueue_source and
+        '#include "lpd_queue_owner_policy.h"' in getqueue_source,
+        "getqueue.c must include the job-owner generation API and status policy")
+owner_probe = body(getqueue_source,
+                   "lpd_server_job_pid_is_alive(struct line_list *job_info)")
+for required in (
+    'Find_flag_value(job_info, SERVER, Value_sep)',
+    'Find_str_value(job_info, "SERVER_IDENTITY", Value_sep)',
+    'lpd_job_server_identity_status((pid_t)server_pid,',
+    'lpd_queue_owner_is_active(1, identity_state, 0)',
+    'lpd_queue_owner_is_active(0, 0,',
+    'lpd_server_pid_is_alive((pid_t)server_pid)',
+):
+    require(required in owner_probe,
+            "generation-aware job liveness must retain " + required)
+job_printable = body(getqueue_source, "void Job_printable(")
+require(job_printable.count("lpd_server_job_pid_is_alive(&job->info)") == 1 and
+        job_printable.count("lpd_server_job_pid_is_alive(&job->destination)") == 1 and
+        "lpd_server_pid_is_alive(" not in job_printable,
+        "job and destination status must use generation-aware owner checks")
+identity_status = body(jobs_source,
+                       "lpd_job_server_identity_status(pid_t expected_pid, const char *record)")
+require("process_inventory_scan(\"lpd\", &snapshot)" in identity_status and
+        "PROCESS_PRESENCE_UNKNOWN" in identity_status and
+        "lpd_queue_owner_generation_matches(" in identity_status and
+        "process_identity_validate(\"lpd\"" in identity_status,
+        "exported LPD owner check must preserve procfs tri-state and exact-generation validation")
+require("lpd_job_server_identity_status(pid_t expected_pid, const char *record);" in jobs_header,
+        "job-owner generation check must be declared for getqueue.c")
+for required in ("return generation_state != 0;",
+                 "return legacy_pid_alive != 0;"):
+    require(required in owner_policy,
+            "queue-owner status policy must retain " + required)
+for marker in ("test_generation_status_overrides_reused_numeric_pid_liveness",
+               "test_legacy_records_keep_numeric_pid_fallback",
+               "lpd_queue_owner_is_active(1, -1, 0) == 1"):
+    require(marker in owner_test, "queue-owner liveness regression must retain " + marker)

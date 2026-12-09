@@ -55,6 +55,8 @@
 #include "lockfile.h"
 #include "merge.h"
 #include "lpd_pid_probe_policy.h"
+#include "lpd_jobs.h"
+#include "lpd_queue_owner_policy.h"
 
 #if defined(USER_INCLUDE)
 # include USER_INCLUDE
@@ -85,6 +87,40 @@ lpd_server_pid_is_alive(pid_t pid)
 	probe_errno = errno;
 	errno = saved_errno;
 	return lpd_pid_probe_is_alive(pid, status, probe_errno);
+}
+
+/*
+ * New job records carry the exact LPD PID generation. Prefer that identity
+ * over kill(pid, 0), which can mistake an unrelated process after PID reuse
+ * for a live print worker. Keep legacy records on the historic PID probe.
+ * An unreadable/malformed generation is UNKNOWN and remains active so queue
+ * scheduling fails closed rather than starting a duplicate print attempt.
+ */
+static int
+lpd_server_job_pid_is_alive(struct line_list *job_info)
+{
+	int caller_errno = errno;
+	int server_pid, identity_state, result = 0;
+	char *identity;
+
+	if (!job_info)
+		goto out;
+	server_pid = Find_flag_value(job_info, SERVER, Value_sep);
+	if (server_pid <= 1)
+		goto out;
+	identity = Find_str_value(job_info, "SERVER_IDENTITY", Value_sep);
+	if (identity) {
+		identity_state = lpd_job_server_identity_status((pid_t)server_pid,
+							 identity);
+		result = lpd_queue_owner_is_active(1, identity_state, 0);
+	} else {
+		result = lpd_queue_owner_is_active(0, 0,
+						   lpd_server_pid_is_alive((pid_t)server_pid));
+	}
+
+out:
+	errno = caller_errno;
+	return result;
 }
 
 /*
@@ -1527,8 +1563,7 @@ void Job_printable( struct job *job, struct line_list *spool_control,
 		held = 1;
 	} else if( (done = Find_flag_value(&job->info,DONE_TIME,Value_sep)) ){
 		SNPRINTF(buffer,sizeof(buffer)) "done" );
-	} else if( (n = Find_flag_value(&job->info,SERVER,Value_sep))
-		&& lpd_server_pid_is_alive((pid_t)n) ){
+	} else if( lpd_server_job_pid_is_alive(&job->info) ){
 		int delta;
 		time_t now = time((void *)0);
 		time_t last_change = Find_flag_value(&job->info,START_TIME,Value_sep);
@@ -1577,8 +1612,7 @@ void Job_printable( struct job *job, struct line_list *spool_control,
 				held += 1;
 			} else if( Find_flag_value(&job->destination,DONE_TIME,Value_sep) ){
 				SNPRINTF(destbuffer,sizeof(destbuffer)) "done" );
-			} else if( (n = Find_flag_value(&job->destination,SERVER,Value_sep))
-				&& lpd_server_pid_is_alive((pid_t)n) ){
+			} else if( lpd_server_job_pid_is_alive(&job->destination) ){
 				int delta;
 				n = Find_flag_value(&job->destination,START_TIME,Value_sep);
 				delta = time((void *)0) - n;

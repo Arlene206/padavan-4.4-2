@@ -52,4 +52,18 @@ lpd_queue_owner_generation_matches(pid_t expected_pid, pid_t record_pid,
 	return 1;
 }
 
+/*
+ * Generation-aware status wins over numeric PID liveness. UNKNOWN is kept
+ * active (fail-closed); records written before generation tracking retain
+ * their historic kill(pid, 0) fallback.
+ */
+static inline int
+lpd_queue_owner_is_active(int has_generation, int generation_state,
+                          int legacy_pid_alive)
+{
+	if (has_generation)
+		return generation_state != 0;
+	return legacy_pid_alive != 0;
+}
+
 #endif /* LPD_QUEUE_OWNER_POLICY_H */

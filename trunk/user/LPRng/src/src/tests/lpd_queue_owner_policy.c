@@ -77,9 +77,29 @@ test_recorded_job_owner_requires_exact_pid_generation(void)
 }
 
 
+static void
+test_generation_status_overrides_reused_numeric_pid_liveness(void)
+{
+	assert(lpd_queue_owner_is_active(1, 1, 0) == 1);
+	/* A reused PID must not keep the old job marked as active. */
+	assert(lpd_queue_owner_is_active(1, 0, 1) == 0);
+	/* Malformed or unreadable identity remains active to avoid duplicates. */
+	assert(lpd_queue_owner_is_active(1, -1, 0) == 1);
+	assert(lpd_queue_owner_is_active(1, -1, 1) == 1);
+}
+
+static void
+test_legacy_records_keep_numeric_pid_fallback(void)
+{
+	assert(lpd_queue_owner_is_active(0, 0, 1) == 1);
+	assert(lpd_queue_owner_is_active(0, 1, 0) == 0);
+}
+
 int
 main(void)
 {	test_recorded_job_owner_requires_exact_pid_generation();
+	test_generation_status_overrides_reused_numeric_pid_liveness();
+	test_legacy_records_keep_numeric_pid_fallback();
 
 	test_record_preserves_legacy_pid_prefix();
 	test_invalid_pid_and_start_time_are_rejected();

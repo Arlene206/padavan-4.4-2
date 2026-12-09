@@ -3177,7 +3177,7 @@ void Service_queue( struct line_list *args )
 
 
 /* 1 = matching lpd generation, 0 = gone/reused, -1 = identity unknown. */
-static int
+int
 lpd_job_server_identity_status(pid_t expected_pid, const char *record)
 {
 	struct process_snapshot snapshot;

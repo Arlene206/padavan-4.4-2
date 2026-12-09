@@ -1,3 +1,11 @@
+## 2026-12-09 — Validate LPRng queue status against recorded PID generations
+
+- `SERVER_IDENTITY` already stores the LPD PID plus Linux start time, and cleanup/removal paths validate that generation. `Job_printable()` only used `kill(pid, 0)`, so after PID reuse it could continue reporting an unrelated process as the print worker and leave the old job stalled.
+- Reused the existing tri-state LPD generation validator for both job and destination status. Exact generation means active; confirmed absence/reuse means inactive; malformed or unreadable identity remains active (fail-closed). Older records without `SERVER_IDENTITY` keep the legacy PID probe.
+- Added GNU89 unit coverage for generation precedence, PID-reuse handling, UNKNOWN fail-closed behavior, and legacy fallback; extended the PID-liveness integration checker and Broadcom Makefile dependency list.
+- Parent main: `845f4bca508b7b6d4791b69ad8395317d7c32a11`.
+
+---
 ## 2026-12-09 — Align AdGuardHome config contract with private process snapshot staging
 
 - Exact-head config-security run #48238984700 had passed launcher syntax and the complete configuration/lifecycle regression, but its final Python source-contract checker still required the pre-fix first-pass write `adg_process_ids="$adg_process_ids ..."`. The production code now stages first-pass identities in `adg_scan_candidate_ids` and publishes only `adg_scan_verified_*` after the complete second identity pass.

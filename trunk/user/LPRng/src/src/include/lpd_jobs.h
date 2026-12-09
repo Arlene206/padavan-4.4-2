@@ -28,6 +28,8 @@
 #ifndef _LPD_JOBS_H_
 #define _LPD_JOBS_H_ 1
 
+#include <sys/types.h>
+
 /* PROTOTYPES */
 void Update_spool_info( struct line_list *sp );
 int cmp_server( const void *left, const void *right, const void *p );
@@ -56,5 +58,6 @@ void Fix_bq_format( int format, struct line_list *datafile );
 void Filter_files_in_job( struct job *job, int outfd, char *user_filter );
 void Service_queue( struct line_list *args );
 int Remove_done_jobs( void );
+int lpd_job_server_identity_status(pid_t expected_pid, const char *record);
 
 #endif
