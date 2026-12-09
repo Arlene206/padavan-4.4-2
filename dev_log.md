@@ -1,3 +1,11 @@
+## 2026-12-09 — Repair mandatory handoff checkpoint contract
+
+- Exact-head AI handoff checks on `ee636bf97b2ee4f82ffafa93938bb1e030d41081` (run #48375754735) and `d7c2ed934d7b838ed722ab92d5987ee3caf9f2d3` (run #48376157383) failed because the live handoff omitted required end-of-session accuracy-checkpoint language and structural headings. The failure was in the canonical handoff record, not the validator or product source.
+- This atomic documentation correction aligns the handoff with live main through `d3c371528c154d7de456b67c6354cd0f300a362c`, including bounded MPPE receive-key installation, station timeout cancellation and deauthentication-buffer cleanup. It records the exact-head 802.1x PASS and the then-pending AI handoff validation.
+- No local checkout was available to execute `scripts/check_ai_handoff_docs.py`; exact-head AI documentation Actions on this commit is the required validation. No product source changed; no L3/L4 result is claimed.
+
+---
+
 ## 2026-12-09 — Free session-timeout deauthentication buffer on ioctl failure
 
 - \`Ap_handle_session_timer()\` allocated a small deauthentication frame but returned from its \`RT_ioctl()\` error branch without freeing it. A failed driver request therefore leaked one allocation per expired station session.

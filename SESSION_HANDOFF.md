@@ -2,45 +2,52 @@
 
 Updated: 2026-12-09 (America/New_York)
 
-## Startup state
+## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Main head: `0bb2e925f95c1a141c5a5e5a7da8734b437f55b0`
-- Latest main commit: fix(802.1x): correlate RADIUS replies with stations and BSS
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not rewrite or move this branch.
-- The startup restore for this session is complete. Do not repeat broad startup audits unless the branch head or handoff changes materially.
+- Development branch: `main`; current product-source/test baseline: `d3c371528c154d7de456b67c6354cd0f300a362c`.
+- Recent main source changes: RADIUS station/BSS response correlation (`0bb2e92`); partial MPPE key cleanup (`2d234f4`); bounded MPPE receive-key installation (`bcf3417`); MPPE regression compile correction (`a829e1f`); 802.1x source-checker update (`ee636bf`); station session-timeout cancellation before freeing station context (`d7c2ed9`); and deauthentication-buffer release on session-timeout ioctl failure (`d3c3715`).
+- Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Immutable: never modify, move, delete, merge, or use for development.
+- Legacy PR #1 (`fix(aliddns): verify CA trust-store bootstrap completion`) is closed, not merged. Its head is `ba48e22609e0c81ad757b06756fe91d05f39cbf6`; it is 17 commits ahead and 11,067 behind current main, with 13 changed files concerning AliDDNS CA bootstrap/HMAC helper/tests/docs. Do not merge the obsolete branch or assume every change is missing; compare the current-main files individually before deciding whether still-valid work needs a direct, reviewed port to main.
+- Mandatory startup recovery (protocol, live main, handoff, roadmap, newest 20 log entries, log index, branch inventory and legacy PR inventory) has been performed for this session. Do not repeat the broad audit absent a material repository change.
 
-## Work completed in this development session
+## Active task
 
-The primary active workstream was 802.1x / RADIUS reliability and fail-closed behavior. Main now contains the following fixes and regression coverage (with interleaved independent commits also present):
+Recent 802.1x fixes address these lifetime/bounds defects:
 
-- RADIUS message finalization validates the complete 16-bit wire length before appending the optional Message-Authenticator, checks append failure, and prevents transmission of an unfinished packet.
-- RADIUS attribute-buffer growth captures validated offsets before realloc and reconstructs pointers from the new base. Offset validation avoids undefined pointer subtraction and uses uintptr_t bounds.
-- RADIUS response authentication always checks the Response-Authenticator. Message-Authenticator is optional only where permitted; EAP-bearing responses require it, and present values are checked for uniqueness, exact length and HMAC.
-- RADIUS server failover no longer loops with sleep() inside an eloop callback. Active-server state changes only after UDP connect succeeds; timer re-arm failure flushes otherwise stranded queued requests.
-- Response handling does not acknowledge/free a pending RADIUS request merely because an unauthenticated datagram guessed its Identifier. The request is detached while handlers run, consumed only on PROCESSED/QUEUED, and requeued on UNKNOWN.
-- MULTIPLE_RADIUS responses are bound to the expected BSS request socket / ApIdx; retry queue counts use saturating decrement logic.
-- RADIUS User-Password input validation rejects invalid message/data/secret pointer combinations before memory copies or MD5.
-- MPPE key debug output no longer reads a fixed 24 bytes from potentially shorter decrypted keys and no longer writes PMK bytes into logs. Both ioctl-error exits release the decrypted key buffers.
-- Source-level invariants and focused GNU89 Werror ASan/UBSan C policy regressions were added to the 802.1x workflow. Earlier exact-head 802.1x runs confirmed PASS for the RADIUS finalization, Response-Authenticator, pointer-offset and failover slices. Latest MPPE key-log/cleanup checker fix is the current top-of-tree validation target.
+- `ieee802_1x_get_keys()` previously advertised the full decrypted MPPE receive-key length in `NDIS_802_11_KEY.KeyLength`, but copied only one byte for every non-32-byte key, without checking the 64-byte `KeyMaterial` capacity. Commit `bcf3417d882374e4c02c4dfa24edae34ca16efda` now accepts non-null receive keys only when length is 1..64 and copies the complete key. This retains short dynamic-WEP keys (including 5 and 13 bytes), rather than imposing an unjustified 32-byte-only restriction.
+- Combining WPA send/receive halves now requires non-null pointers and exactly 32 bytes per half. Regression coverage checks receive lengths 1, 5, 13, 32 and 64; rejects zero, 65, null pointer and zero capacity; and tests incomplete/invalid pairs.
+- `Ap_free_sta()` now cancels `Ap_handle_session_timer` using the exact `(apd, sta)` timeout context before station hash/list removal and freeing. This prevents a registered callback from dereferencing freed station state.
+- `Ap_handle_session_timer()` now frees its allocated deauthentication frame when the driver `RT_ioctl()` fails. The 802.1x source contract checks both lifetime fixes.
+- Remaining engineering review: trace `decrypt_ms_key()` and `Radius_msg_get_ms_keys()` callers; verify `sent_msg->hdr`, shared-secret pointer/length combinations, encrypted block/padding bounds, zero-length decoded results and partial-allocation ownership. Do not change the accepted key-size contract without proving protocol/driver constraints. Preserve legacy short WEP keys.
 
-## Exact-head Actions status
+## Verification boundary
 
-The following is the Actions state returned for `0bb2e925f95c1a141c5a5e5a7da8734b437f55b0` at handoff generation time:
-- No push-triggered workflow run was returned for this exact SHA at handoff time.
+Exact-head GitHub Actions evidence:
 
-Interpret states literally: completed/success is PASS; completed/failure is FAIL and must be investigated from the failing job logs; queued/in_progress is PENDING. A workflow absent from the returned list is not proof of PASS. Do not claim physical-router validation from hosted CI.
+- 802.1x workflow on `d3c371528c154d7de456b67c6354cd0f300a362c`: [run #48376369867](https://github.com/Arlene206/padavan-4.4-2/actions/runs/48376369867), completed/success. GNU89 Werror host policy tests with ASan/UBSan and the 802.1x production source contract passed.
+- Process lifecycle inventory and the relevant MiniUPnP suites on the same SHA completed/success (run IDs #48376370045, #48376369863, #48376369808, #48376369745, #48376369685, #48376369711 and #48376369721).
+- AI handoff documentation contract on this SHA is [run #48376369729](https://github.com/Arlene206/padavan-4.4-2/actions/runs/48376369729), in progress at checkpoint creation. The two preceding exact-head runs, #48375754735 on `ee636bf` and #48376157383 on `d7c2ed9`, failed for the same identified canonical-record defect: `SESSION_HANDOFF.md` did not contain the required mandatory end-of-session checkpoint wording and structural headings. This checkpoint corrects the handoff; inspect the new exact-head AI run.
+- HTTPD Authentication/Security (#48376369824), NVRAM transaction audit (#48376369787) and XY-C1 Firmware Validation (#48376369855) were in progress at the last query. Do not mark them PASS without checking their exact-head outcomes.
+- The early MPPE production/test run failed because the standalone regression omitted a declaration for `memset`; `a829e1f` replaced it with explicit field assignments. The subsequent run failed in the stale checker assertion for the removed receive-key guard; `ee636bf` aligned the checker, and the later exact-head 802.1x run passed. Do not count those failed predecessor runs as successful.
 
-## First task for the next session
+Evidence is L1/L2 source review, host policy tests and exact-head Actions only. No MIPS/uClibc full firmware/TRX artifact PASS is established for this product-source SHA, and no physical router boot or station authentication (L4) is claimed.
 
-1. Check the exact-main SHA above and this handoff commit's 802.1x workflow. Confirm the MPPE key source-checker now visits both early ioctl error returns and verifies `free(keys->send)`, `free(keys->recv)`, and `free(keys)` before each return. Fix any real CI failure in a small test-only commit; then continue with a focused RADIUS/EAPOL source task.
-2. Review the MPPE decryptor/caller contract for accepted key lengths and ownership. Preserve legacy WEP compatibility; do not impose a new 32-byte-only restriction without proving the driver/protocol contract.
-3. Keep main updates atomic: fetch the live SHA, create all blobs, one full tree, one commit, then update main non-force with expected_sha. Never force-push.
+## Exact first action for the next GPT
 
-## Validation boundaries
+1. Inspect the AI handoff documentation run for the new checkpoint commit and verify PASS on its exact head SHA. If it fails, diagnose the validator log; do not weaken its required governance checks.
+2. Resume the RADIUS decryptor review in `trunk/user/802.1x/src/radius.c`: follow `decrypt_ms_key()` and `Radius_msg_get_ms_keys()` callers; validate `sent_msg->hdr`, secret pointer/length combinations, encrypted-block and padding bounds, zero-length decoded results and cleanup/ownership. Add only proven guards with a focused GNU89 Werror ASan/UBSan regression and source-contract coverage. Keep valid short WEP keys and the existing 32-byte WPA pair semantics.
+3. Once this 802.1x task is closed, rotate to the next distinct high-priority userland stability item in `REFACTOR_ROADMAP.md`; do not keep polishing 802.1x while a more important unaudited module is due. Separately finish the file-by-file comparison of closed legacy PR #1 before porting any still-valid missing AliDDNS behavior directly to main.
 
-- GitHub Actions and host-side ASan/UBSan policy tests are L2/L3 evidence only. Physical XY-C1 hardware / actual router boot and 802.1x station authentication are not claimed unless a fresh device run is recorded.
-- If a workflow is PENDING, proceed with independent work; do not wait idle. If FAIL, inspect exact job logs, fix the cause, and rerun against the new SHA.
-- Preserve firmware/toolchain compatibility (GNU89 where existing CI requires it), wire-protocol behavior, security invariants, and targeted regression coverage.
-- Keep `dev_log.md` and this file factual. Do not duplicate already completed audits or claim tests that were not run.
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Before ending, compare live main, the active source/test baseline, relevant exact-head Actions, validation boundary, blockers and the exact first action with this file. If everything remains accurate, leave it untouched and create no no-op commit. Record only material changes. Never claim tests, target builds, artifacts or hardware checks that were not actually performed.
+
+## Working constraints
+
+- Only `main` is authorized for development, commits and Actions validation. No development branches or PR-based validation.
+- For a multi-file logical slice, create every blob, one complete tree, one commit and one non-forced main update with `expected_sha` set to the parent. Re-fetch main before each write; if it moves, inspect and rebuild against the new head. Never force-push.
+- A relevant failed exact-head push check must be triaged. A pending check does not block independent work; record its exact run/SHA and continue.
+- Preserve GNU89/toolchain, ABI, protocol, security and configuration compatibility. Host ASan/UBSan does not establish target or hardware behavior.
+- Update `dev_log.md`, `SESSION_HANDOFF.md` and `REFACTOR_ROADMAP.md` only for facts that materially changed and belong in each record. Preserve historical archives.
 
