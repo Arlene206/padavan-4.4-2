@@ -2416,6 +2416,13 @@ assert '"trunk/user/rc/src/auth.c"' in xy_workflow
 watchdog_source = (root / "trunk/user/rc/src/watchdog.c").read_text()
 watchdog_process_policy = (root / "trunk/user/rc/src/watchdog_process_executable_policy.h").read_text()
 watchdog_process_test = (root / "trunk/user/rc/src/tests/watchdog_process_executable_policy.c").read_text()
+watchdog_identity = watchdog_source.split(
+    "static int\\nwatchdog_process_identity_matches(", 1
+)[1].split("\\n}\\n", 1)[0]
+assert watchdog_identity.count("readlink(path,") == 2
+assert "watchdog_process_executable_path_samples_match(" in watchdog_identity
+assert "watchdog_process_executable_path_samples_match(" in watchdog_process_policy
+assert "test_executable_path_samples_must_be_stable" in watchdog_process_test
 reboot_schedule = watchdog_source.split(
     "int timecheck_reboot(char *activeSchedule)", 1
 )[1].split("\n}\n", 1)[0]

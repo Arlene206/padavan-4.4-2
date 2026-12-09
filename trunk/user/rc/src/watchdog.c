@@ -1333,10 +1333,11 @@ watchdog_process_identity_matches(const struct process_identity *identity,
 				  int *check_error)
 {
 	char path[64], cmdline[4096], executable_path[512];
+	char executable_path_final[512];
 	char *argv0_end = NULL;
 	int path_length, fd, read_error = 0;
 	size_t used = 0;
-	ssize_t count, exe_length;
+	ssize_t count, exe_length, final_exe_length;
 	unsigned int read_interruptions = 0;
 	enum process_presence state;
 	int argv0_match, executable_match;
@@ -1421,10 +1422,39 @@ watchdog_process_identity_matches(const struct process_identity *identity,
 		errno = *check_error;
 		return -1;
 	}
-	executable_match =
-		watchdog_process_executable_path_matches(executable_path);
+	/*
+	 * process_identity_validate() rechecks the PID generation and argv, but
+	 * an execve can preserve both while changing /proc/PID/exe. Sample the
+	 * executable link again after that validation so a same-PID exec cannot
+	 * pair an old watchdog argv0 with a different executable image.
+	 */
+	errno = 0;
+	final_exe_length = readlink(path, executable_path_final,
+				   sizeof(executable_path_final) - 1);
+	if (final_exe_length < 0)
+		return watchdog_process_identity_read_failure(
+			identity, errno > 0 ? errno : EIO, check_error);
+	if ((size_t)final_exe_length >= sizeof(executable_path_final) - 1)
+		return watchdog_process_identity_read_failure(
+			identity, ENAMETOOLONG, check_error);
+	executable_path_final[final_exe_length] = '\\0';
+	executable_match = watchdog_process_executable_path_samples_match(
+		executable_path, executable_path_final);
 	if (executable_match < 0) {
-		*check_error = errno > 0 ? errno : EINVAL;
+		*check_error = errno > 0 ? errno : EAGAIN;
+		errno = *check_error;
+		return -1;
+	}
+	if (!executable_match)
+		return 0;
+
+	/* Fence PID reuse that may have occurred during the second exe read. */
+	state = process_identity_validate("watchdog", identity);
+	if (state == PROCESS_PRESENCE_ABSENT)
+		return 0;
+	if (state != PROCESS_PRESENCE_RUNNING) {
+		*check_error = errno > 0 ? errno : EIO;
+		errno = *check_error;
 		return -1;
 	}
 	return executable_match;

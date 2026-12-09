@@ -34,6 +34,26 @@ watchdog_process_executable_path_matches(const char *actual)
 	return 0;
 }
 
+/*
+ * /proc/PID/exe and /proc/PID/cmdline are separate observations. Treat a
+ * changed executable link between identity samples as UNKNOWN, not as a
+ * definite non-watchdog process.
+ */
+static inline int
+watchdog_process_executable_path_samples_match(const char *initial,
+					       const char *final)
+{
+	if (!initial || !final) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (strcmp(initial, final) != 0) {
+		errno = EAGAIN;
+		return -1;
+	}
+	return watchdog_process_executable_path_matches(final);
+}
+
 /* A process can choose argv[0] independently of the executable it runs. */
 static inline int
 watchdog_process_argv0_matches(const char *argv0)

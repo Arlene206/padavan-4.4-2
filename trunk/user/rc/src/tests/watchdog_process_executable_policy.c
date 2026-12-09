@@ -18,6 +18,21 @@ test_only_rc_watchdog_executable_aliases_are_accepted(void)
 }
 
 static void
+test_executable_path_samples_must_be_stable(void)
+{
+	assert(watchdog_process_executable_path_samples_match("/sbin/rc", "/sbin/rc") == 1);
+	assert(watchdog_process_executable_path_samples_match("/sbin/watchdog", "/sbin/watchdog") == 1);
+	assert(watchdog_process_executable_path_samples_match("/sbin/rc (deleted)", "/sbin/rc (deleted)") == 1);
+	assert(watchdog_process_executable_path_samples_match("/bin/sleep", "/bin/sleep") == 0);
+	errno = 0;
+	assert(watchdog_process_executable_path_samples_match("/sbin/rc", "/bin/sleep") == -1);
+	assert(errno == EAGAIN);
+	errno = 0;
+	assert(watchdog_process_executable_path_samples_match(NULL, "/sbin/rc") == -1);
+	assert(errno == EINVAL);
+}
+
+static void
 test_watchdog_argv0_is_exact_basename(void)
 {
 	assert(watchdog_process_argv0_matches("watchdog") == 1);
@@ -43,6 +58,7 @@ int
 main(void)
 {
 	test_only_rc_watchdog_executable_aliases_are_accepted();
+	test_executable_path_samples_must_be_stable();
 	test_watchdog_argv0_is_exact_basename();
 	test_null_inputs_fail_closed();
 	puts("RC watchdog executable identity policy: PASS");
