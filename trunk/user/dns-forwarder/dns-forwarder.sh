@@ -163,7 +163,8 @@ dns_forwarder_read_proc_start_time() {
 }
 # Capture a process identity only when executable and start_time
 # all identify the DNS Forwarder built for this firmware.
-# Return 0=verified identity, 1=gone/replaced, 2=UNKNOWN or wrong executable.
+# Return 0=verified identity, 1=gone/zombie, 2=UNKNOWN or changed generation,
+# 3=definite executable mismatch.
 dns_forwarder_read_identity() {
   [ "$#" -eq 2 ] || return 2
   dns_forwarder_identity_pid="$1"
@@ -190,8 +191,12 @@ dns_forwarder_read_identity() {
   [ "$dns_forwarder_identity_actual_uid" = "$dns_forwarder_identity_uid" ] || return 2
   if [ -n "$dns_forwarder_identity_expected_start" ] &&
      [ "$dns_forwarder_identity_start" != "$dns_forwarder_identity_expected_start" ]; then
-    return 1
+    # A live PID with a different start_time is a new generation, not a
+    # confirmed non-daemon process. Keep the whole inventory UNKNOWN.
+    return 2
   fi
+  dns_forwarder_identity_expected_exe=$(stat -L -c '%d:%i' "$dns_forwarder_bin" 2>/dev/null) || return 2
+  case "$dns_forwarder_identity_expected_exe" in ''|*[!0123456789:]*|:*|*:|*:*:*) return 2 ;; esac
 
   # BusyBox on supported firmware disables the readlink applet. The
   # POSIX test -ef primary compares the procfs exe link with the configured
@@ -200,8 +205,13 @@ dns_forwarder_read_identity() {
       "$dns_forwarder_identity_dir/exe" "$dns_forwarder_bin"; then
     :
   else
-    [ -d "$dns_forwarder_identity_dir" ] || return 1
-    return 2
+    dns_forwarder_identity_actual_exe=$(stat -L -c '%d:%i' "$dns_forwarder_identity_dir/exe" 2>/dev/null) || {
+      [ -d "$dns_forwarder_identity_dir" ] && return 2
+      return 1
+    }
+    case "$dns_forwarder_identity_actual_exe" in ''|*[!0123456789:]*|:*|*:|*:*:*) return 2 ;; esac
+    [ "$dns_forwarder_identity_actual_exe" = "$dns_forwarder_identity_expected_exe" ] && return 2
+    return 3
   fi
 
   # /proc/PID/stat and /proc/PID/exe are separate lookups. Recheck start_time
@@ -211,22 +221,29 @@ dns_forwarder_read_identity() {
   else
     return $?
   fi
-  [ "$dns_forwarder_identity_start_after" = "$dns_forwarder_identity_start" ] || return 1
+  [ "$dns_forwarder_identity_start_after" = "$dns_forwarder_identity_start" ] || return 2
   dns_forwarder_identity_uid_after=$(stat -c %u "$dns_forwarder_identity_dir" 2>/dev/null) || {
     [ -d "$dns_forwarder_identity_dir" ] && return 2
     return 1
   }
   [ "$dns_forwarder_identity_uid_after" = "$dns_forwarder_identity_uid" ] || return 2
-  dns_forwarder_executable_matches "$dns_forwarder_identity_dir/exe" "$dns_forwarder_bin" || {
-    [ -d "$dns_forwarder_identity_dir" ] && return 2
-    return 1
-  }
+  if dns_forwarder_executable_matches "$dns_forwarder_identity_dir/exe" "$dns_forwarder_bin"; then
+    :
+  else
+    dns_forwarder_identity_final_exe=$(stat -L -c '%d:%i' "$dns_forwarder_identity_dir/exe" 2>/dev/null) || {
+      [ -d "$dns_forwarder_identity_dir" ] && return 2
+      return 1
+    }
+    case "$dns_forwarder_identity_final_exe" in ''|*[!0123456789:]*|:*|*:|*:*:*) return 2 ;; esac
+    [ "$dns_forwarder_identity_final_exe" = "$dns_forwarder_identity_expected_exe" ] && return 2
+    return 3
+  fi
   if dns_forwarder_read_proc_start_time "$dns_forwarder_identity_pid"; then
     dns_forwarder_identity_start_final=$DNS_FORWARDER_PROCESS_START_TIME
   else
     return $?
   fi
-  [ "$dns_forwarder_identity_start_final" = "$dns_forwarder_identity_start" ] || return 1
+  [ "$dns_forwarder_identity_start_final" = "$dns_forwarder_identity_start" ] || return 2
 
   DNS_FORWARDER_PROCESS_START_TIME="$dns_forwarder_identity_start_final"
   return 0
@@ -291,8 +308,13 @@ dns_forwarder_scan_executable_pids() {
       DNS_FORWARDER_SCAN_TOKENS="${DNS_FORWARDER_SCAN_TOKENS}${DNS_FORWARDER_SCAN_TOKENS:+ }$dns_forwarder_scan_token"
     else
       dns_forwarder_scan_identity_status=$?
-      [ -d "$dns_forwarder_scan_dir" ] || continue
-      dns_forwarder_scan_status=2; break
+      case "$dns_forwarder_scan_identity_status" in
+        3) continue ;; # A later lookup proved this PID now runs another image.
+        *)
+          [ -d "$dns_forwarder_scan_dir" ] || continue
+          dns_forwarder_scan_status=2; break
+          ;;
+      esac
     fi
   done
   [ "$dns_forwarder_scan_restore_glob" -eq 0 ] || set -f
@@ -335,11 +357,20 @@ dns_forwarder_scan_executable_pids() {
       dns_forwarder_verified_tokens="${dns_forwarder_verified_tokens}${dns_forwarder_verified_tokens:+ }$dns_forwarder_verified_token"
     else
       dns_forwarder_recheck_status=$?
-      [ -d "$dns_forwarder_recheck_dir" ] || continue
-      # An extant process which changed generation, executable, owner or
-      # readability invalidates the snapshot; never expose its verified prefix.
-      DNS_FORWARDER_SCAN_TOKENS=
-      return 2
+      case "$dns_forwarder_recheck_status" in
+        3)
+          # The original PID generation is still readable but now names a
+          # different executable. Exclude it and keep other verified daemons.
+          continue
+          ;;
+        *)
+          [ -d "$dns_forwarder_recheck_dir" ] || continue
+          # A changed generation, owner or unreadable identity invalidates
+          # the complete snapshot; never expose its verified prefix.
+          DNS_FORWARDER_SCAN_TOKENS=
+          return 2
+          ;;
+      esac
     fi
   done
   dns_forwarder_scan_expected_exe_final=$(stat -L -c '%d:%i' "$dns_forwarder_bin" 2>/dev/null) || {
@@ -436,7 +467,7 @@ dns_forwarder_signal_one() {
   else
     dns_forwarder_signal_identity_status=$?
     case "$dns_forwarder_signal_identity_status" in
-      1) return 0 ;; # vanished or PID was reused; never signal the replacement
+      1|3) return 0 ;; # vanished or now names another image; never signal it
       *) return "$dns_forwarder_signal_identity_status" ;;
     esac
   fi

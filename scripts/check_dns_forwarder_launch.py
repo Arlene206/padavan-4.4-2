@@ -184,6 +184,12 @@ assert 'for dns_forwarder_scan_identity in $dns_forwarder_scan_candidate_tokens;
 assert 'dns_forwarder_read_identity "$dns_forwarder_recheck_pid" "$dns_forwarder_recheck_start"' in scan_body
 assert 'DNS_FORWARDER_SCAN_TOKENS=$dns_forwarder_verified_tokens' in scan_body
 assert "full-scan-race-test" in lifecycle_test
+assert "return 3" in identity_body
+assert "dns_forwarder_scan_identity_status" in scan_body
+assert "case \"$dns_forwarder_recheck_status\" in" in scan_body
+assert "3)" in scan_body
+assert "full-scan-unrelated-reuse-test" in lifecycle_test
+assert "DNS Forwarder late unrelated executable is skipped without losing remaining verified daemon: PASS" in lifecycle_test
 assert "DNS Forwarder full procfs scan revalidates original PID generations: PASS" in lifecycle_test
 assert r'print "  grep -F \" 2000\"' in lifecycle_test
 assert "awk '{print $NF}'" not in lifecycle_test

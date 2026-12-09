@@ -28,6 +28,7 @@ write_fake_stat 1 init 1
 : > "$tmp/bin/unrelated"
 chmod 700 "$tmp/bin/dns-forwarder" "$tmp/bin/unrelated"
 export DNS_FORWARDER_BIN="$tmp/bin/dns-forwarder"
+export DNS_FORWARDER_UNRELATED_BIN="$tmp/bin/unrelated"
 sed -e '2i\
 command() { return 127; }' \
   -e "s@/tmp/.dns-forwarder.lifecycle.lock@$tmp/lock/.lock@" \
@@ -54,6 +55,10 @@ command() { return 127; }' \
     done\
     printf " 2000\\n" >> "$PL_PROC_ROOT/123/stat"\
   fi' \
+  -e '/dns_forwarder_executable_matches() {/a\
+  if [ "${FAKE_FULL_SCAN_UNRELATED_REUSE:-0}" = 1 ] && [ "$1" = "$PL_PROC_ROOT/456/exe" ]; then\
+    ln -sfn "$DNS_FORWARDER_UNRELATED_BIN" "$PL_PROC_ROOT/123/exe"\
+  fi' \
   -e '/dns_forwarder_signal_start="$2"/a\
   if [ "${FAKE_PID_REUSE_BEFORE_SIGNAL:-0}" = 1 ] && [ "$dns_forwarder_signal_pid" = 123 ]; then\
     printf "%s (dns-forwarder) S" "$dns_forwarder_signal_pid" > "$PL_PROC_ROOT/$dns_forwarder_signal_pid/stat"\
@@ -79,6 +84,12 @@ if ! awk '
         print "  [ \"$scan_status\" -eq 2 ] || exit 48"
         print "  [ -z \"$DNS_FORWARDER_SCAN_TOKENS\" ] || exit 49"
         print "  grep -F \" 2000\" \"$PL_PROC_ROOT/123/stat\" >/dev/null || exit 50"
+        print "  exit 0"
+        print "fi"
+        print "if [ \"${1:-}\" = \"full-scan-unrelated-reuse-test\" ]; then"
+        print "  dns_forwarder_scan_executable_pids || exit 51"
+        print "  [ \"$DNS_FORWARDER_SCAN_TOKENS\" = \"456:1200\" ] || exit 52"
+        print "  [ \"$PL_PROC_ROOT/123/exe\" -ef \"$DNS_FORWARDER_UNRELATED_BIN\" ] || exit 53"
         print "  exit 0"
         print "fi"
         print "if [ \"${1:-}\" = \"glob-state-test\" ]; then"
@@ -327,6 +338,23 @@ else
 fi
 write_fake_stat 123 dns-forwarder 1100
 echo "DNS Forwarder full procfs scan revalidates original PID generations: PASS"
+
+# A later candidate can cause an earlier same-generation PID to exec an
+# unrelated image. Drop only that verified non-daemon; retain PID 456.
+write_fake_stat 123 dns-forwarder 1100
+write_fake_stat 456 renamed-worker 1200
+ln -sfn "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/123/exe"
+ln -sfn "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/456/exe"
+if FAKE_FULL_SCAN_UNRELATED_REUSE=1 "$tmp/dns-forwarder-glob-test.sh" full-scan-unrelated-reuse-test >/dev/null 2>&1; then
+  :
+else
+  unrelated_reuse_status=$?
+  echo "FAIL: DNS Forwarder late unrelated-executable reuse (status=$unrelated_reuse_status)" >&2
+  exit 1
+fi
+[ "$PL_PROC_ROOT/123/exe" -ef "$tmp/bin/unrelated" ]
+ln -sfn "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/123/exe"
+echo "DNS Forwarder late unrelated executable is skipped without losing remaining verified daemon: PASS"
 
 # The procfs scan temporarily enables globbing to enumerate numeric PIDs.
 # It must restore set -f when its caller entered with pathname expansion off.
