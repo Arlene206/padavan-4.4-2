@@ -42,7 +42,7 @@ assert "lease_file_append_target = previous_append_target;" in replay
 assert "miniupnpd_lease_replay_stage_discard(staging_path, staged_fd)" in replay
 assert "goto replay_failed;" in error_branch
 assert "goto replay_failed;" in append_error
-assert "append_path = lease_file_append_target ? lease_file_append_target : lease_file;" in add
+assert "miniupnpd_lease_active_path(lease_file, lease_file_append_target)" in add
 assert "open(append_path, O_WRONLY | O_APPEND | O_CREAT" in add
 assert read_at < append_at < publish_at < return_at < failure_at
 for marker in (

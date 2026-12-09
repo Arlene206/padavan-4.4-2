@@ -37,9 +37,13 @@ assert "static int\nstatic int\nlease_file_rewrite_entry" not in SOURCE
 
 lease_add = function_body(SOURCE, "lease_file_add(unsigned short eport,")
 remove = function_body(SOURCE, lease_definition)
+replace = function_body(
+    SOURCE,
+    "lease_file_replace(unsigned short eport, const char *iaddr,"
+)
 rewrite_entry = function_body(
     SOURCE,
-    "lease_file_rewrite_entry(unsigned short eport, int proto,"
+    "lease_file_rewrite_entry(const char *path, unsigned short eport, int proto,"
 )
 replace = function_body(
     SOURCE,
@@ -62,17 +66,22 @@ for marker in ("test_lease_append_rolls_back_partial_write",
     assert marker in TEST, marker
 
 # Shared rewrite removes every exact matching key and preserves other keys.
-assert "lease_file_rewrite_entry(eport, proto, NULL, 0)" in remove
+assert "miniupnpd_lease_active_path(lease_file, lease_file_append_target)" in remove
+assert "lease_file_rewrite_entry(path, eport, proto, NULL, 0)" in remove
+assert "miniupnpd_lease_active_path(lease_file, lease_file_append_target)" in replace
+assert "lease_file_rewrite_entry(path, eport, proto, record" in replace
 assert "lease_file_rewrite_entry(eport, proto, record" in replace
 assert "miniupnpd_lease_file_rewrite(" in rewrite_entry
 assert "miniupnpd_lease_record_key_matches(" in POLICY
 for marker in ("mkstemp(tmpfilename)", "fchmod(tmp", "fclose(fd)",
                "fflush(fdt)", "fsync(fileno(fdt))",
-               "rename(tmpfilename, lease_file)", "tmp_created"):
+               "rename(tmpfilename, path)", "tmp_created"):
     assert marker in rewrite_entry, marker
 assert "fd == NULL && errno != ENOENT" in rewrite_entry
 assert "ferror(source)" in POLICY
 assert "miniupnpd_lease_file_rewrite(FILE *source, FILE *destination," in POLICY
+
+assert "test_active_lease_path_prefers_replay_snapshot" in TEST
 
 for marker in ("test_exact_record_key_matching", "test_atomic_rewrite_replaces_all_matching_keys",
                "test_atomic_rewrite_remove_preserves_other_keys",

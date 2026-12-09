@@ -112,20 +112,11 @@ lease_file_add(unsigned short eport,
 	int record_length;
 	int rollback_failed = 0;
 	int saved_errno;
-	int line_status;
-	size_t line_length;
-	char *eport_field;
-	char *iport_field;
-	char *timestamp_field;
-	size_t eport_length;
-	size_t iport_length;
-	size_t timestamp_length;
-	unsigned int numeric_value;
-	struct miniupnpd_lease_append_ops append_ops = {
+		struct miniupnpd_lease_append_ops append_ops = {
 		lseek, write, ftruncate, fsync
 	};
 
-	append_path = lease_file_append_target ? lease_file_append_target : lease_file;
+	append_path = miniupnpd_lease_active_path(lease_file, lease_file_append_target);
 	if (append_path == NULL)
 		return 0;
 
@@ -168,7 +159,7 @@ lease_file_add(unsigned short eport,
 }
 
 static int
-lease_file_rewrite_entry(unsigned short eport, int proto,
+lease_file_rewrite_entry(const char *path, unsigned short eport, int proto,
                          const char *replacement, size_t replacement_length)
 {
 	FILE *fd = NULL;
@@ -181,20 +172,20 @@ lease_file_rewrite_entry(unsigned short eport, int proto,
 	char tmpfilename[128];
 	int key_length;
 
-	if (lease_file == NULL)
+	if (path == NULL)
 		return 0;
 	if (replacement == NULL && replacement_length != 0) {
 		errno = EINVAL;
 		return -1;
 	}
 
-	path_length = strlen(lease_file);
+	path_length = strlen(path);
 	if (path_length > sizeof(tmpfilename) - 7) {
 		errno = ENAMETOOLONG;
 		syslog(LOG_ERR, "Lease filename is too long");
 		return -1;
 	}
-	memcpy(tmpfilename, lease_file, path_length + 1);
+	memcpy(tmpfilename, path, path_length + 1);
 	memcpy(tmpfilename + path_length, "XXXXXX", 7);
 
 	key_length = snprintf(key, sizeof(key), "%s:%u",
@@ -204,11 +195,11 @@ lease_file_rewrite_entry(unsigned short eport, int proto,
 		return -1;
 	}
 
-	fd = fopen(lease_file, "r");
+	fd = fopen(path, "r");
 	if (fd == NULL && errno != ENOENT) {
 		int saved_errno = errno ? errno : EIO;
 		syslog(LOG_ERR, "could not read lease file %s: %s",
-		       lease_file, strerror(saved_errno));
+		       path, strerror(saved_errno));
 		errno = saved_errno;
 		return -1;
 	}
@@ -263,7 +254,7 @@ lease_file_rewrite_entry(unsigned short eport, int proto,
 
 	if (status == 0) {
 		errno = 0;
-		if (rename(tmpfilename, lease_file) < 0)
+		if (rename(tmpfilename, path) < 0)
 			status = errno ? errno : EIO;
 		else
 			tmp_created = 0;
@@ -291,7 +282,10 @@ cleanup:
 static int
 lease_file_remove(unsigned short eport, int proto)
 {
-	return lease_file_rewrite_entry(eport, proto, NULL, 0);
+	const char *path = miniupnpd_lease_active_path(
+		lease_file, lease_file_append_target);
+
+	return lease_file_rewrite_entry(path, eport, proto, NULL, 0);
 }
 
 static int
@@ -300,6 +294,8 @@ lease_file_replace(unsigned short eport, const char *iaddr,
                    const char *desc, unsigned int timestamp)
 {
 	char record[128];
+	const char *path = miniupnpd_lease_active_path(
+		lease_file, lease_file_append_target);
 	int record_length;
 
 	record_length = miniupnpd_lease_record_format(
@@ -307,7 +303,7 @@ lease_file_replace(unsigned short eport, const char *iaddr,
 		iaddr, iport, timestamp, desc);
 	if (record_length < 0)
 		return -1;
-	return lease_file_rewrite_entry(eport, proto, record,
+	return lease_file_rewrite_entry(path, eport, proto, record,
 	                                (size_t)record_length);
 }
 

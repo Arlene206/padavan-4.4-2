@@ -12,6 +12,15 @@
 
 #define MINIUPNPD_LEASE_RECORD_DESCRIPTION_MAX 63
 
+/* During replay, every lease mutation must target the staged snapshot rather
+ * than the original file being read. */
+static inline const char *
+miniupnpd_lease_active_path(const char *persistent_path,
+                            const char *staging_path)
+{
+	return staging_path != NULL ? staging_path : persistent_path;
+}
+
 /* Keep lease records single-line and within reload_from_lease_file()'s
  * 128-byte input buffer. Description text is otherwise opaque. */
 static inline int

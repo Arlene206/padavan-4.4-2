@@ -1,3 +1,11 @@
+## 2026-12-09 — Keep replay-time lease removals and replacements staged
+
+- Follow-up audit found a second mutation path bypassing the staged-replay override: `lease_file_add()` appended to the staging file, but rollback via `lease_file_remove()` and existing-rule overwrite via `lease_file_replace()` still atomically rewrote the original `lease_file`. A failed firewall install during replay could therefore mutate the source snapshot while it was being read. Append, remove and replace now resolve one effective path (staging during replay, persistent file otherwise); the atomic rewrite helper accepts that path explicitly. Also removed unused parser locals from the append helper.
+- Added GNU89 unit coverage for effective-path selection and source-contract checks for remove/replace routing. Exact-SHA Actions pending.
+- Parent main: `920ca51088561ff90c06933e65c3bd8e46e2ec57`.
+
+---
+
 ## 2026-12-09 — Prevent Tomato lease-file description injection and preserve empty descriptions
 
 - The legacy Tomato snapshot format wraps descriptions in `[...]` and has no escaping. A remotely supplied mapping description containing `]` could terminate the field early; embedded CR/LF could inject additional physical lease records that `tomato_load()` later replays. Tomato save now refuses to publish a snapshot when a bounded description buffer is unterminated or contains `]`, CR or LF. The previous snapshot remains intact because the writer already uses a temporary file and publish-on-complete semantics.

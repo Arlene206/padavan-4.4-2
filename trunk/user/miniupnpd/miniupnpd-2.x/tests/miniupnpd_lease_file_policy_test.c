@@ -389,9 +389,26 @@ test_lease_replay_stage_rejects_invalid_paths(void)
 	assert(errno == ENAMETOOLONG);
 }
 
+
+static void
+test_active_lease_path_prefers_replay_snapshot(void)
+{
+	const char *persistent = "/var/run/miniupnpd.leases";
+	const char *staging = "/var/run/miniupnpd.leasesXXXXXX";
+
+	assert(strcmp(miniupnpd_lease_active_path(persistent, staging),
+	              staging) == 0);
+	assert(strcmp(miniupnpd_lease_active_path(persistent, NULL),
+	              persistent) == 0);
+	assert(strcmp(miniupnpd_lease_active_path(NULL, staging),
+	              staging) == 0);
+	assert(miniupnpd_lease_active_path(NULL, NULL) == NULL);
+}
+
 int
 main(void)
 {
+	test_active_lease_path_prefers_replay_snapshot();
 	test_single_line_description();
 	test_description_is_bounded();
 	test_invalid_output_buffer();
