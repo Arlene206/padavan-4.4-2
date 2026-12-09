@@ -1,3 +1,10 @@
+## 2026-12-08 — Fix BusyBox stat checker Python syntax
+
+- Exact source SHA `8f33cc55a5206c6b38f6f3374f8bc2640e9bdef1` showed that the previously repaired PID-list checker now passes, but the newly added procps stat checker stopped at a Python `SyntaxError: unterminated string literal` on the literal used to assert the `%llu` format. This was a checker syntax failure, not a C compilation or regression failure.
+- Simplified that source assertion to check the `%llu ` format token directly. On corrective SHA `23d9384b48a1f901c2202f961e9eaf9c8b2521ea`, AI handoff documentation run #48230924772 passed. BusyBox parser, pgrep identity and preceding sanitizer tests passed; re-run the full exact-head workflow after this repair.
+
+---
+
 ## 2026-12-08 — Align BusyBox 64-bit regression and handoff contracts
 
 - Exact source SHA `8f33cc55a5206c6b38f6f3374f8bc2640e9bdef1` compiled and passed the bounded stat parser regression, the 64-bit field-22 test, and the pgrep identity policy test. The broad BusyBox procps job then stopped at the static source checker because it still expected the former `overflowing start_time values are rejected` assertion text after the test was intentionally made specific to `ULLONG_MAX`.

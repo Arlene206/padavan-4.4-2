@@ -32,7 +32,7 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Verification boundary
 
-- On source SHA `8f33cc55a5206c6b38f6f3374f8bc2640e9bdef1`, BusyBox run #48230727362 successfully compiled and ran the bounded stat parser regression (including the new >32-bit value), as well as the pgrep identity policy test and preceding sanitizer tests. Its later fail-closed integration step stopped on a stale static-checker assertion text; no C test failed. AI handoff run #48230727369 failed only because `## Active task` was missing. This follow-up restores both contracts; recheck both workflows on the new exact SHA.
+- On source SHA `8f33cc55a5206c6b38f6f3374f8bc2640e9bdef1`, BusyBox parser, pgrep identity and all earlier sanitizer tests passed; its first remaining failure was the stale PID-list checker assertion wording. Corrective SHA `23d9384b48a1f901c2202f961e9eaf9c8b2521ea` passed AI handoff docs #48230924772 and the corrected PID-list checker, then stopped because `check_busybox_procps_stat.py` had a Python `SyntaxError` at line 93 in the new `%llu` assertion. No C regression failed. This commit fixes the checker syntax; recheck on its exact SHA.
 - Process lifecycle inventory #48230727306 and full fail-closed process regression #48230727430 were still running at last poll. XY-C1 #48230727425 was still cross-building; TRX and artifact upload were pending. No L3 claim.
 - Exact Wpa daemon PID-file host regression passed on `7165ab0f9d0ed6686f6f07d946ca18787449ee29`; subsequent PPPD change did not touch Wpa sources.
 - Exact-base main validation listed above is green except XY-C1 which was still in Build XY-C1.
@@ -49,8 +49,8 @@ Recovery is read-only by default. Never commit merely because a GPT has taken ov
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and the frozen backup; confirm main is a descendant of this corrective commit and the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect the exact-SHA `busybox-procps-stat-regression` and AI handoff documentation Actions runs triggered by this corrective commit. The previous failures were stale checker wording and a missing required section heading; confirm both now pass. If either fails, read its exact job log and correct the failing contract in one atomic commit.
+1. Refresh live `main` and the frozen backup; confirm main is a descendant of this checker-syntax fix and the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect the exact-SHA `busybox-procps-stat-regression` run triggered by this checker-syntax fix. On the previous head, AI handoff docs #48230924772 passed and BusyBox's only remaining failure was an unterminated Python string at line 93 of `check_busybox_procps_stat.py`; source tests and the PID-list checker passed. Confirm the entire BusyBox job now passes.
 3. Reconcile XY-C1 run #48229193924 for `936bdbc12401f96d15fc4a628cac2a1f07279fa4`; claim firmware L3 only if Build, TRX verification and artifact upload all pass on one exact SHA. Continue with a distinct source-backed lifecycle defect after that.
 4. Do not repeat completed BusyBox pgrep/pidof, wpa_supplicant, Transmission or PPPD PID-file slices. Keep L4 NOT VERIFIED until real router hardware testing is recorded.
 

@@ -90,7 +90,7 @@ require("unsigned long long value = 0;" in header and
         "start_time values above ULLONG_MAX are rejected" in test and
         "unsigned long long start_time;" in api,
         "procfs start_time parsing, storage and public APIs must preserve the complete unsigned 64-bit kernel field")
-require('"%llu " in source and
+require("%llu " in source and
         "start_time already parsed as unsigned long long" in source,
         "slow and FAST_TOP procps paths must not narrow field 22")
 
