@@ -410,7 +410,7 @@ assert timer_callback.index("eloop_register_timeout(first - now") < timer_callba
 flush_position = timer_callback.index("Radius_client_flush(rtapd)")
 assert timer_callback.index("eloop_register_timeout(first - now") < flush_position
 assert flush_position < timer_callback.index("return;", flush_position)
-assert "802.1x RADIUS retry timer allocation-failure and pending-count policy: PASS" in RADIUS_RETRY_TEST
+assert "802.1x RADIUS retry timer allocation, queue-count and response-reschedule policy: PASS" in RADIUS_RETRY_TEST
 print("PASS: 802.1x RADIUS UDP debug prefix bounds contract")
 read_unregister = body(ELOOP, "int eloop_unregister_read_sock(")
 assert "eloop.reader_count--" in read_unregister

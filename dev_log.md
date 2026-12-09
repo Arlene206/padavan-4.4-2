@@ -1,3 +1,10 @@
+## 2026-12-09 — Update RADIUS retry test source-checker expectation
+
+- Exact 802.1x workflow #48420610486 on source SHA `e75fb791842b6e62a1c0e69b2a23733f95f49de7` compiled and ran all GNU89/`-Werror`/ASan/UBSan tests successfully, including the expanded RADIUS retry timer tests. It failed only in the last Python source-checker step because the checker expected the old output label after the test had been renamed.
+- Updated the checker to expect the actual new label. The timer source, policy and tests are unchanged by this correction; verify exact-SHA workflow after push.
+
+---
+
 ## 2026-12-09 — Normalize firewall checker token after compacting whitespace
 
 - Exact Firewall Startup #48419936463 on `f0aa82fef1e9d0028c9b2109490717cd1ba35e33` advanced past the first policy/test path assertion and failed at the MAC emitter source check: its whitespace compaction joins `goto failed` as `gotofailed`, but the assertion expected a space. No C compile/runtime test ran on that SHA.
