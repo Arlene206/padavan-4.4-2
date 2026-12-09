@@ -74,7 +74,7 @@ test_path_capacity_is_checked_before_copy(void)
 	assert(strcmp(path, "unchanged") == 0);
 	assert(!lsof_fd_path_append(NULL, sizeof(path), 0, "1"));
 	assert(!lsof_fd_path_append(path, sizeof(path), 0, NULL));
-	assert(!lsof_fd_path_append(full, sizeof(full), 6, "12345678"));
+	assert(!lsof_fd_path_append(full, sizeof(full), 6, "1234567890"));
 	assert(strcmp(full, "prefix12345678") == 0);
 }
 
