@@ -5,7 +5,7 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 
-#include "../include/timeout_wait_policy.h"
+#include "../../include/timeout_wait_policy.h"
 
 struct wait_result {
     pid_t result;
