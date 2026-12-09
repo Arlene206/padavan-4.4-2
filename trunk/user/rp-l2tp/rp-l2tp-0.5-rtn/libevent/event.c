@@ -18,6 +18,7 @@ static char const RCSID[] =
 "$Id: event.c 3323 2011-09-21 18:45:48Z lly.dev $";
 
 #include "event.h"
+#include "rp_l2tp_select_retry_policy.h"
 #include <stdlib.h>
 #include <errno.h>
 
@@ -81,12 +82,10 @@ int
 Event_HandleEvent(EventSelector *es)
 {
     fd_set readfds, writefds;
-    fd_set *rd, *wr;
+    fd_set readfds_template, writefds_template;
     unsigned int flags;
 
     struct timeval abs_timeout, now;
-    struct timeval timeout;
-    struct timeval *tm;
     EventHandler *eh;
 
     int r = 0;
@@ -129,44 +128,19 @@ Event_HandleEvent(EventSelector *es)
 	    }
 	}
     }
-    if (foundReadEvent) {
-	rd = &readfds;
-    } else {
-	rd = NULL;
-    }
-    if (foundWriteEvent) {
-	wr = &writefds;
-    } else {
-	wr = NULL;
-    }
-
-    if (foundTimeoutEvent) {
-	gettimeofday(&now, NULL);
-	/* Convert absolute timeout to relative timeout for select */
-	timeout.tv_usec = abs_timeout.tv_usec - now.tv_usec;
-	timeout.tv_sec = abs_timeout.tv_sec - now.tv_sec;
-	if (timeout.tv_usec < 0) {
-	    timeout.tv_usec += 1000000;
-	    timeout.tv_sec--;
-	}
-	if (timeout.tv_sec < 0 ||
-	    (timeout.tv_sec == 0 && timeout.tv_usec < 0)) {
-	    timeout.tv_sec = 0;
-	    timeout.tv_usec = 0;
-	}
-	tm = &timeout;
-    } else {
-	tm = NULL;
-    }
-
+    /*
+     * select() may modify descriptor sets and timeout on EINTR. Keep
+     * pristine templates and recompute from the absolute timer deadline.
+     */
+    readfds_template = readfds;
+    writefds_template = writefds;
     if (foundReadEvent || foundWriteEvent || foundTimeoutEvent) {
-	for(;;) {
-	    r = select(maxfd+1, rd, wr, NULL, tm);
-	    if (r < 0) {
-		if (errno == EINTR) continue;
-	    }
-	    break;
-	}
+	r = rp_l2tp_select_retry(maxfd + 1,
+	    foundReadEvent ? &readfds_template : NULL,
+	    foundWriteEvent ? &writefds_template : NULL,
+	    foundTimeoutEvent ? &abs_timeout : NULL,
+	    foundReadEvent ? &readfds : NULL,
+	    foundWriteEvent ? &writefds : NULL);
     }
 
     if (foundTimeoutEvent) gettimeofday(&now, NULL);

@@ -9,6 +9,9 @@ PIPE_HEADER = (LIBEVENT / "rp_l2tp_signal_pipe_policy.h").read_text()
 PIPE_TEST = (LIBEVENT / "tests/rp_l2tp_signal_pipe_policy.c").read_text()
 MAKEFILE = (LIBEVENT / "Makefile.in").read_text()
 TEST = (LIBEVENT / "tests/event_signal_flag_policy.c").read_text()
+EVENT_SOURCE = (LIBEVENT / "event.c").read_text()
+SELECT_HEADER = (LIBEVENT / "rp_l2tp_select_retry_policy.h").read_text()
+SELECT_TEST = (LIBEVENT / "tests/select_retry_policy.c").read_text()
 
 assert '#include "event_signal_flag_policy.h"' in SOURCE
 assert "rp_l2tp_signal_event_flag fired;" in SOURCE
@@ -69,5 +72,24 @@ assert "test_failed_signal_pipe_write_preserves_errno" in PIPE_TEST
 assert "test_interrupted_write_keeps_pipe_flag_clear_for_retry" in PIPE_TEST
 assert "test_successful_write_marks_pipe_readable" in PIPE_TEST
 assert "test_full_pipe_does_not_write_or_change_errno" in PIPE_TEST
+
+assert '#include "rp_l2tp_select_retry_policy.h"' in EVENT_SOURCE
+assert "readfds_template = readfds;" in EVENT_SOURCE
+assert "writefds_template = writefds;" in EVENT_SOURCE
+assert "rp_l2tp_select_retry(maxfd + 1," in EVENT_SOURCE
+assert "foundTimeoutEvent ? &abs_timeout : NULL" in EVENT_SOURCE
+assert "if (result < 0 && errno == EINTR)" in SELECT_HEADER
+assert "*read_result = *read_template;" in SELECT_HEADER
+assert "*write_result = *write_template;" in SELECT_HEADER
+assert "rp_l2tp_remaining_timeout(&timeout, deadline, &now)" in SELECT_HEADER
+for marker in (
+    "test_eintr_rebuilds_sets_and_recomputes_deadline",
+    "test_eintr_without_timer_still_restores_fdsets",
+    "test_non_eintr_error_is_returned_without_retry",
+    "test_expired_deadline_is_clamped_to_zero",
+    "test_invalid_arguments_are_rejected",
+):
+    assert marker in SELECT_TEST
+assert "rp_l2tp_select_retry_policy.h" in MAKEFILE
 
 print("rp-l2tp event loop uses async-signal-safe flag and errno handling: PASS")

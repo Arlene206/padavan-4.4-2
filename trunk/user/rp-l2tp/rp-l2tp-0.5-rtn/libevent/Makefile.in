@@ -11,7 +11,7 @@
 
 OBJS=event.o event_tcp.o hash.o event_sig.o
 SRCS=$(OBJS:.o=.c)
-HDRS=event.h event_tcp.h eventpriv.h hash.h event_signal_flag_policy.h rp_l2tp_waitpid_policy.h rp_l2tp_signal_pipe_policy.h
+HDRS=event.h event_tcp.h eventpriv.h hash.h event_signal_flag_policy.h rp_l2tp_waitpid_policy.h rp_l2tp_signal_pipe_policy.h rp_l2tp_select_retry_policy.h
 CFLAGS=@CFLAGS@ -I..
 
 all: libevent.a
