@@ -151,11 +151,13 @@ for marker in ("test_generation_status_overrides_reused_numeric_pid_liveness",
                "test_unparseable_generation_value_remains_active",
                "test_legacy_records_keep_numeric_pid_fallback",
                "test_legacy_server_pid_parser_rejects_malformed_fields",
-               "strtol(value, &end, 10)" in owner_policy,
                "test_malformed_legacy_owner_fields_fail_closed",
                "lpd_queue_owner_is_active(1, -1, 0) == 1",
                "lpd_queue_owner_record_is_active(1, (pid_t)0, -1, 0) == 1"):
     require(marker in owner_test, "queue-owner liveness regression must retain " + marker)
+require("strtol(value, &end, 10)" in owner_policy and
+        "strtol(value, &end, 0)" not in owner_policy,
+        "legacy SERVER PID parser must use strict decimal conversion")
 
 # A restarted queue master must not erase a worker that survived its parent.
 queue_startup = queue_scheduler.index("/* remove junk fields from job information */")
