@@ -1,3 +1,11 @@
+## 2026-12-09 — Reject undersized and length-wrapped PCP options
+
+- `ProcessIncomingPCPPacket()` read the PCP response bit at byte 1 even when the received datagram contained only one byte. The fixed receive buffer was zero-filled, but the parser still interpreted a byte that was not part of the datagram. Separately, `parsePCPOption()` stored the 16-bit option payload length plus its 4-byte header in `unsigned short`; values near 65535 wrapped to tiny totals and could make bytes inside an invalid option be parsed again as new options.
+- Added a received-length guard for the response bit and an overflow-checked `unsigned int` option total-length calculation. GNU89 ASan/UBSan regressions cover short headers, 16-bit addition boundaries and overflow; source/trigger checks verify production use.
+- Parent main: `0c83ef69f6de83e5a3e9fbc8c48581a0724bfbca`. Exact-SHA PCP, UDP receive and firmware validations are pending.
+
+---
+
 ## 2026-12-09 — Handle MiniUPnP control-socket accept failures safely
 
 - The UNIX control listener logged `clientname.sun_path` with an unbounded `%s` immediately after `accept()`, before checking the return value. A failed accept left the peer address uninitialized, allowing an out-of-bounds stack read into logs; a successful accept could also return a non-NUL-terminated pathname.

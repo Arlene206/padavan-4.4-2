@@ -7,6 +7,9 @@ TEST = (BASE / "tests/miniupnpd_udp_receive_policy_test.c").read_text()
 NATPMP = (BASE / "natpmp.c").read_text()
 MINISSDP = (BASE / "minissdp.c").read_text()
 MAIN = (BASE / "miniupnpd.c").read_text()
+PCP = (BASE / "pcpserver.c").read_text()
+PCP_POLICY = (BASE / "pcp_packet_policy.h").read_text()
+PCP_TEST = (BASE / "tests/pcp_packet_policy_test.c").read_text()
 WORKFLOW = Path(".github/workflows/miniupnpd-udp-receive-stability.yml").read_text()
 
 
@@ -61,6 +64,31 @@ pcp6_call = MAIN.index("ReceiveNATPMPOrPCPPacket(spcp_v6")
 assert MAIN.index("if(len >= 1)", pcp6_call) < MAIN.index(
     "ProcessIncomingPCPPacket", pcp6_call
 )
+
+pcp_entry = function_body(PCP, "int ProcessIncomingPCPPacket(")
+assert "miniupnpd_pcp_response_flag(buff, len)" in pcp_entry
+assert pcp_entry.index("miniupnpd_pcp_response_flag(buff, len)") < pcp_entry.index(
+    "if (response_flag)"
+)
+assert "buff[1]" not in pcp_entry
+pcp_option = function_body(PCP, "static int parsePCPOption(")
+assert "unsigned int option_length;" in pcp_option
+assert "miniupnpd_pcp_option_total_length(" in pcp_option
+assert "(unsigned int)remain < option_length" in pcp_option
+assert "unsigned short option_length;" not in pcp_option
+for marker in (
+    "test_response_flag_requires_received_header_byte",
+    "test_option_length_does_not_narrow_to_16_bits",
+    "PASS: MiniUPnP PCP header and option-length boundaries",
+):
+    assert marker in PCP_TEST
+for marker in (
+    "packet_length < 2",
+    "errno = EMSGSIZE",
+    "UINT_MAX - (unsigned int)payload_length",
+    "(unsigned int)payload_length + header_length",
+):
+    assert marker in PCP_POLICY
 
 for marker in (
     "test_complete_datagram_at_capacity_is_accepted",

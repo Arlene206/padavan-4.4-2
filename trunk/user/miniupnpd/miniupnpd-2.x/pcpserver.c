@@ -81,6 +81,7 @@ POSSIBILITY OF SUCH DAMAGE.
 #include "upnputils.h"
 #include "portinuse.h"
 #include "pcp_msg_struct.h"
+#include "pcp_packet_policy.h"
 #ifdef ENABLE_UPNPPINHOLE
 #include "upnppinhole.h"
 #endif /* ENABLE_UPNPPINHOLE */
@@ -425,7 +426,7 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 #ifdef DEBUG
 	char third_addr[INET6_ADDRSTRLEN];
 #endif /* DEBUG */
-	unsigned short option_length;
+	unsigned int option_length;
 
 	/* Do centralized option sanity checks here. */
 
@@ -434,9 +435,14 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 		return 0;
 	}
 
-	option_length = READNU16(pcp_buf + 2) + 4;	/* len */
+	if (miniupnpd_pcp_option_total_length(
+		    (uint16_t)READNU16(pcp_buf + 2), PCP_OPTION_HDR_SIZE,
+		    &option_length) < 0) {
+		pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
+		return 0;
+	}
 
-	if (remain < option_length) {
+	if ((unsigned int)remain < option_length) {
 		pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
 		return 0;
 	}
@@ -1527,6 +1533,7 @@ int ProcessIncomingPCPPacket(int s, unsigned char *buff, int len,
 	pcp_info_t pcp_msg_info;
 	struct lan_addr_s * lan_addr;
 	char addr_str[64];
+	int response_flag;
 
 	memset(&pcp_msg_info, 0, sizeof(pcp_info_t));
 
@@ -1551,7 +1558,10 @@ int ProcessIncomingPCPPacket(int s, unsigned char *buff, int len,
 		syslog(LOG_DEBUG, "PCP request received from %s %dbytes",
 		       addr_str, len);
 
-	if(buff[1] & 128) {
+	response_flag = miniupnpd_pcp_response_flag(buff, len);
+	if (response_flag < 0)
+		return 0;
+	if (response_flag) {
 		/* discarding PCP responses silently */
 		return 0;
 	}

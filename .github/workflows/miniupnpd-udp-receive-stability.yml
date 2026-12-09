@@ -4,6 +4,9 @@ on:
     paths:
       - ".github/workflows/miniupnpd-udp-receive-stability.yml"
       - "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/pcp_packet_policy.h"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/tests/pcp_packet_policy_test.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/minissdp.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_udp_receive_policy.h"
@@ -14,6 +17,9 @@ on:
     paths:
       - ".github/workflows/miniupnpd-udp-receive-stability.yml"
       - "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/pcp_packet_policy.h"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/tests/pcp_packet_policy_test.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/minissdp.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_udp_receive_policy.h"
@@ -38,5 +44,16 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
         run: /tmp/miniupnpd-udp-receive-policy
+      - name: Compile GNU89 ASan/UBSan PCP parser boundary regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/miniupnpd/miniupnpd-2.x/tests/pcp_packet_policy_test.c \
+            -o /tmp/miniupnpd-pcp-packet-policy
+      - name: Run PCP parser boundary regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/miniupnpd-pcp-packet-policy
       - name: Verify production receive paths and trigger contract
         run: python3 scripts/check_miniupnpd_udp_receive.py
