@@ -242,13 +242,17 @@ if "usb_modeswitch_interface_array_is_valid" not in policy or \
 if "usb_modeswitch_altsetting_array_is_valid(int altsetting_count," not in policy or \
    "return altsetting_count > 0 && altsettings != NULL;" not in policy:
     fail("MBIM alternate-setting counts must remain signed and strictly positive")
+if "usb_modeswitch_device_list_is_valid(ssize_t device_count," not in policy or \
+   "return device_count >= 0 && devices != NULL;" not in policy:
+    fail("libusb device-list count and pointer validator is missing")
+
 mbim_start = source.index("int findMBIMConfig(int vendor, int product, int mode)")
 mbim_end = source.index("void resetUSB", mbim_start)
 mbim = source[mbim_start:mbim_end]
 
 if "ssize_t device_count;" not in mbim or \
    "device_count = libusb_get_device_list(ctx, &devs);" not in mbim or \
-   "device_count < 0 || devs == NULL" not in mbim:
+   "usb_modeswitch_device_list_is_valid(device_count, devs)" not in mbim:
     fail("MBIM scan must validate the device-list result and pointer before enumeration")
 
 if "usb_modeswitch_mbim_device_matches(" not in mbim or \
@@ -378,6 +382,7 @@ for marker in (
     "USB modeswitch active configuration descriptor bounds policy: PASS",
     "USB modeswitch MBIM VID/PID and bus-device match policy: PASS",
     "USB modeswitch MBIM scan error result policy: PASS",
+    "USB modeswitch libusb device-list result policy: PASS",
     "USB modeswitch dispatcher Tcl argv serialization policy: PASS",
 ):
     if marker not in test:

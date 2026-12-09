@@ -1891,10 +1891,10 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 	device_count = libusb_get_device_list(ctx, &devs);
 	if (!usb_modeswitch_device_list_is_valid(device_count, devs)) {
 		if (device_count < 0)
-			fprintf(stderr, "Libusb failed to get USB access: %s (%ld)\\n",
+			fprintf(stderr, "Libusb failed to get USB access: %s (%ld)\n",
 				libusb_error_name((int)device_count), (long)device_count);
 		else
-			fprintf(stderr, "Libusb returned a NULL USB device list\\n");
+			fprintf(stderr, "Libusb returned a NULL USB device list\n");
 		if (devs != NULL)
 			libusb_free_device_list(devs, 1);
 		free(listcopy);

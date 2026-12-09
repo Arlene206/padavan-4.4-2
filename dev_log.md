@@ -1,3 +1,9 @@
+## 2026-12-09 — Align libusb list checks and diagnostics with the shared validator
+
+- Source review of `4d75beac2cb10d0bf7262b34cf83d972ac39e928` caught two follow-up contract details before relying on its new Actions: the MBIM source checker still expected the old inline `count < 0 || list == NULL` test after both scans were switched to the shared policy helper, and the new `search_devices()` error messages contained double-escaped newline sequences. Updated the checker to require the shared count/pointer validator and its host regression marker, and corrected the C diagnostics to emit real newlines. No enumeration or reference-lifetime logic changed.
+
+---
+
 ## 2026-12-09 — Bound and release repeated libusb device-list scans
 
 - `search_devices()` allocated a libusb device list on every scan, including the Sony re-enumeration retry loop, but never called `libusb_free_device_list()`. The sentinel walk also trusted a non-NULL, terminated array without checking the returned count. Repeated discovery attempts could accumulate device-list allocations and device references until process exit.
