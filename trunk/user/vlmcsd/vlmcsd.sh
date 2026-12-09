@@ -7,6 +7,20 @@ if [ ! -r "$PROCESS_LIFECYCLE_LIB" ]; then
 fi
 . "$PROCESS_LIFECYCLE_LIB" || exit 127
 
+# The detached launcher can report success before its child appears in procfs.
+# Reconcile with the identity-checked stop path without masking the readiness error.
+vlmcsd_start_rollback()
+{
+	vlmcsd_rollback_primary_status="$1"
+	if func_stop; then
+		logger -st "vlmcsd" "KMS Activation server startup rollback confirmed daemon absence."
+	else
+		vlmcsd_rollback_status=$?
+		logger -st "vlmcsd" "KMS Activation server startup rollback incomplete (status=$vlmcsd_rollback_status)."
+	fi
+	return "$vlmcsd_rollback_primary_status"
+}
+
 func_start(){
 	if pl_process_state vlmcsd; then
 		logger -st "vlmcsd" "KMS Activation server is already running."
@@ -30,6 +44,7 @@ func_start(){
 			else
 				logger -st "vlmcsd" "KMS Activation server startup state could not be verified (status=$readiness_status)."
 			fi
+			vlmcsd_start_rollback "$readiness_status"
 			return "$readiness_status"
 		fi
 	else

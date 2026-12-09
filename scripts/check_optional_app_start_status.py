@@ -234,10 +234,30 @@ def check_vlmcsd():
     assert "pl_process_state vlmcsd" in source
     assert "pl_wait_started vlmcsd 1 4 1" in source
     assert "pl_stop_named vlmcsd 3 2" in source
+    assert 'vlmcsd_start_rollback "$readiness_status"' in source
+    assert "vlmcsd_start_rollback()" in source
+    rollback_start = source.index("vlmcsd_start_rollback()")
+    rollback_end = source.index("\\n}\\n\\nfunc_start()", rollback_start)
+    rollback_body = source[rollback_start:rollback_end]
+    assert "if func_stop; then" in rollback_body
+    assert "startup rollback confirmed daemon absence" in rollback_body
+    assert "startup rollback incomplete" in rollback_body
+    assert 'return "$vlmcsd_rollback_primary_status"' in rollback_body
 
     with tempfile.TemporaryDirectory(prefix="vlmcsd-start-") as tmp:
         base = Path(tmp)
         bin_dir = mock_bin(base / "bin")
+        executable(bin_dir / "logger", """#!/bin/sh
+printf '%s\\n' "$*" >> "$MOCK_LOG"
+case "$*" in
+    *"startup timed out"*)
+        if [ "${MOCK_LATE_CHILD_ON_TIMEOUT:-0}" = 1 ]; then
+            echo running > "$MOCK_STATE_FILE"
+        fi
+        ;;
+esac
+exit 0
+""")
         state = base / "state"
         state.write_text("absent")
         starts = base / "starts.log"
@@ -365,6 +385,24 @@ exit "${MOCK_SLEEP_STATUS:-0}"
         assert "startup timed out" in log.read_text()
         assert len(sleeps.read_text().splitlines()) == 4, "readiness wait must be bounded to four sleeps"
 
+        # A child appearing after the last readiness probe is still owned by
+        # this failed start attempt and must be stopped by its verified PID.
+        log.write_text("")
+        signal_log.write_text("")
+        state.write_text("absent")
+        sleeps.unlink()
+        env["MOCK_LATE_CHILD_ON_TIMEOUT"] = "1"
+        late_timeout = run(["/bin/sh", str(VLM_SCRIPT), "start"], env)
+        assert late_timeout.returncode == 1, (
+            f"vlmcsd rollback changed the primary timeout status: {late_timeout.returncode}"
+        )
+        assert state.read_text().strip() == "absent", "late vlmcsd child survived readiness rollback"
+        assert signal_log.read_text().splitlines() == ["TERM:123"], (
+            f"late vlmcsd child was not stopped by its verified PID: {signal_log.read_text()}"
+        )
+        assert "startup rollback confirmed daemon absence" in log.read_text()
+        assert len(sleeps.read_text().splitlines()) == 4
+
         # UNKNOWN during readiness is distinct from a confirmed absence timeout.
         log.write_text("")
         state.write_text("absent")
@@ -374,6 +412,10 @@ exit "${MOCK_SLEEP_STATUS:-0}"
         assert unknown_ready.returncode == 2, unknown_ready.stderr
         assert "could not be verified" in log.read_text()
         assert len(sleeps.read_text().splitlines()) == 1
+        assert signal_log.read_text().splitlines() == ["TERM:123"], (
+            "UNKNOWN readiness rollback must not signal an unverified process"
+        )
+        assert "startup rollback incomplete (status=2)" in log.read_text()
 
         # Stop must wait for the verified postcondition, even if the
         # PID-scoped signal primitive reports an error after the process exits.
