@@ -1,3 +1,43 @@
+<!-- CURRENT_SESSION_STATUS_START -->
+## Current session handoff — 2026-12-09
+
+### Git state
+- Repository: `Arlene206/padavan-4.4-2`.
+- Source/validation head: `04b5bd90079948bf8587ec701afbe6bab0f80054` (Tomato bounded lease-record parser and matching source-contract assertions).
+- Main immediately before this handoff-only update: `3c75b0b59ae6aaaaff41e8b00c29eb6b611ecdb2`.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged/frozen during this session).
+- No force-pushes or partial per-file commits were used. Each multi-file source slice was committed as a complete tree and main was updated with an expected-SHA fast-forward.
+
+### Implemented in this session
+- Hardened UPnP wall-clock handling and unsigned expiry arithmetic across redirect creation/update/readback, lease-file replay, expired-rule cleanup, NAT-PMP, PCP MAP/PEER, IPv6 pinholes, Tomato persistence, and event subscription renewal/expiry.
+- Fixed IPv6 pinhole renewal passing an absolute expiry where a duration was expected (double-added current time).
+- Made mapping-query clock failures distinct from missing mappings; IGD SOAP returns ActionFailed instead of NoSuchEntry, and list responses abort cleanly rather than return incomplete rows.
+- Added the protocol-buffer-capacity argument to indexed redirection lookup and updated all in-tree callers, including the port-mapping count path.
+- Tightened Tomato persistence: atomic snapshot publication, valid-clock preflight, strict field parsing, bounded physical-line reads, and decimal range checks without scanf integer-overflow behavior. Malformed/overlong rows are skipped; read errors stop replay.
+- Fixed strict event renewal to use one validated clock snapshot, and prevented subscriber cleanup from deleting active subscriptions when the clock read fails.
+- Added GNU89 regression coverage and Python source-contract assertions. The latest Tomato parser slice also adds tests for valid records, port overflow, internal-port overflow, timestamp overflow, missing closing bracket, trailing tokens, and too-small protocol output buffers.
+
+### Validation state
+- Exact source SHA used for the latest parser work: `04b5bd90079948bf8587ec701afbe6bab0f80054`.
+- MiniUPnP network and lease text input safety: `completed/failure` (run 48305237002).
+- MiniUPnP SSDP M-SEARCH header bounds regression: `completed/success` (run 48305237086).
+- MiniUPnP select descriptor bounds regression: `completed/success` (run 48305236982).
+- MiniUPnP UDP datagram receive framing regression: `completed/success` (run 48305237010).
+- MiniUPnP NFQUEUE SSDP packet framing regression: `completed/success` (run 48305237033).
+- MiniUPnP options parser whitespace and pointer safety: `completed/success` (run 48305236983).
+- HTTPD Authentication and Security Regression: `completed/success` (run 48305237059).
+- 802.1x event-loop, descriptor and RADIUS safety: `completed/success` (run 48305237107).
+- AI handoff documentation contract: `completed/success` (run 48305237057).
+- Earlier verified passes on preceding commits include MiniUPnP text/lease source-policy checks and host sanitizer tests (for example run `48301266690` for commit `0c90fa7ddd6e7f044ae5bca7b2fdced0de11e629`). Do not treat an earlier SHA's PASS as validation of the latest parser changes.
+- XY-C1 firmware validation previously failed on an earlier commit because bounded lease-parser locals were undeclared; those declarations were added in commit `c5e0ead94f0bc9a0ef002e579c063fb90d3e9fb4`. A successful XY-C1 Build+TRX result for the latest source state has not been established here. Do not report firmware PASS until both build and TRX stages for the relevant SHA are green.
+
+### First task for the next session
+1. Check the exact-SHA Actions for `04b5bd90079948bf8587ec701afbe6bab0f80054` (especially MiniUPnP network/lease text safety and XY-C1 firmware validation). Read failed job logs, fix source or assertions rather than relaxing tests, and rerun from the new atomic commit SHA.
+2. Audit remaining MiniUPnP persistence/lease callers for raw numeric conversions and ensure every caller of the capacity-aware indexed lookup handles both the named clock error and buffer error.
+3. After validation, update this handoff with the exact resulting SHA and job statuses.
+
+<!-- CURRENT_SESSION_STATUS_END -->
+
 # 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 
 # Cross-session execution mandate
