@@ -40,7 +40,7 @@ assert "int line_status;" in lease_loader
 assert "miniupnpd_lease_time_policy.h" in DAEMON
 tomato_save = " ".join(function_body(DAEMON, "tomato_save(const char *fname)").split())
 assert "miniupnpd_tomato_lease_description_is_serializable" in POLICY
-tomato_description_guard = "miniupnpd_tomato_lease_description_is_serializable(desc, sizeof(desc))"
+tomato_description_guard = "miniupnpd_tomato_lease_description_is_serializable( desc, sizeof(desc))"
 assert tomato_description_guard in tomato_save
 assert tomato_save.index(tomato_description_guard) < tomato_save.index("fprintf(f,")
 assert "test_tomato_lease_description_serialization" in TEST
