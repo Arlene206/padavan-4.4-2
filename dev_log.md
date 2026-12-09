@@ -1,3 +1,11 @@
+## 2026-12-09 — Preserve RADIUS attribute pointers safely across buffer growth
+
+- `Radius_msg_add_attr()` used `realloc()` and then subtracted the returned pointer from the old buffer pointer and applied that difference to saved attribute pointers. When `realloc()` moves storage, the old pointer and all interior pointers are invalidated; arithmetic on them is undefined. Buffer-size doubling also used signed `int` arithmetic without an explicit overflow guard.
+- The code now validates the total 16-bit RADIUS wire length before allocation, captures validated per-attribute offsets while the original buffer is still alive, performs overflow-checked size_t capacity growth, and rebuilds attribute pointers from the new base after `realloc()`. On allocation failure, the original buffer and its pointers remain intact.
+- Added a GNU89 Werror ASan/UBSan regression for offset bounds and pointer rebasing plus production-source ordering checks. Exact-head Actions are pending after commit; no physical-router L4 is claimed.
+
+---
+
 ## 2026-12-09 — Fail closed on RADIUS message finalization errors
 
 - `Radius_msg_finish()` previously assumed that appending the Message-Authenticator attribute always succeeded. `Radius_msg_add_attr()` can fail during buffer or attribute-array allocation, leaving a NULL attribute pointer that the old code used in `attr + 1`. The old code also narrowed the packet length to the 16-bit wire field before reporting oversized packets.

@@ -14,6 +14,7 @@
 #include "radius.h"
 #include "radius_attr_bounds_policy.h"
 #include "radius_message_finish_policy.h"
+#include "radius_buffer_rebase_policy.h"
 #include "radius_ms_attr_policy.h"
 #include "md5.h"
 #include "rtdot1x.h"
@@ -162,36 +163,86 @@ struct radius_attr_hdr *Radius_msg_add_attr(struct radius_msg *msg, u8 type, u8 
 	size_t buf_needed;
 	struct radius_attr_hdr *attr;
 
-	if (data_len > RADIUS_MAX_ATTR_LEN)
+	if (msg == NULL || msg->buf == NULL || msg->hdr == NULL)
+		return NULL;
+
+	if (data_len > RADIUS_MAX_ATTR_LEN || (data_len > 0 && data == NULL))
 	{
-		DBGPRINT(RT_DEBUG_ERROR,"radius_msg_add_attr: too long attribute (%lu bytes)\n",
-			 (unsigned long)data_len);
+		DBGPRINT(RT_DEBUG_ERROR,"radius_msg_add_attr: invalid attribute data length or pointer\\n");
 		return NULL;
 	}
 
+	if (msg->buf_used > 0xffff - sizeof(*attr) - data_len)
+	{
+		DBGPRINT(RT_DEBUG_ERROR,"radius_msg_add_attr: message exceeds RADIUS wire length limit\\n");
+		return NULL;
+	}
 	buf_needed = msg->buf_used + sizeof(*attr) + data_len;
 
 	if (msg->buf_size < buf_needed)
 	{
-		/* allocate more space for message buffer */
+		/* Capture attribute offsets while all pointers still refer to the
+		 * original allocation. realloc() may move it and invalidate them. */
 		unsigned char *nbuf;
-		int nlen = msg->buf_size;
-		int diff, i;
+		size_t *attr_offsets = NULL;
+		size_t new_size, i;
 
-		while (nlen < buf_needed)
-			nlen *= 2;
-		nbuf = (unsigned char *) realloc(msg->buf, nlen);
-		if (nbuf == NULL)
+		if (msg->attr_used > 0)
+		{
+			if (msg->attr_used > (size_t)-1 / sizeof(*attr_offsets))
+				return NULL;
+			attr_offsets = malloc(msg->attr_used * sizeof(*attr_offsets));
+			if (attr_offsets == NULL)
+				return NULL;
+
+			for (i = 0; i < msg->attr_used; i++)
+			{
+				if (!radius_buffer_pointer_offset(
+					    msg->buf, msg->buf_used,
+					    (const unsigned char *)msg->attrs[i],
+					    sizeof(*msg->attrs[i]), &attr_offsets[i]))
+				{
+					free(attr_offsets);
+					DBGPRINT(RT_DEBUG_ERROR,"radius_msg_add_attr: invalid stored attribute pointer\\n");
+					return NULL;
+				}
+			}
+		}
+
+		new_size = msg->buf_size;
+		if (new_size == 0)
+		{
+			free(attr_offsets);
 			return NULL;
-		diff = nbuf - msg->buf;
+		}
+		while (new_size < buf_needed)
+		{
+			if (new_size > (size_t)-1 / 2)
+			{
+				free(attr_offsets);
+				return NULL;
+			}
+			new_size *= 2;
+		}
+
+		nbuf = (unsigned char *) realloc(msg->buf, new_size);
+		if (nbuf == NULL)
+		{
+			free(attr_offsets);
+			return NULL;
+		}
 		msg->buf = nbuf;
 		msg->hdr = (struct radius_hdr *) msg->buf;
-		
-		/* adjust attr pointers to match with the new buffer */
+
+		/* Reconstruct pointers from saved offsets; never subtract or add
+		 * pointers belonging to the allocation invalidated by realloc(). */
 		for (i = 0; i < msg->attr_used; i++)
-			msg->attrs[i] = (struct radius_attr_hdr *) (((u8 *) msg->attrs[i]) + diff);
-		memset(msg->buf + msg->buf_size, 0, nlen - msg->buf_size);
-		msg->buf_size = nlen;
+			msg->attrs[i] = (struct radius_attr_hdr *)
+				radius_buffer_pointer_rebase(msg->buf, attr_offsets[i]);
+		free(attr_offsets);
+
+		memset(msg->buf + msg->buf_size, 0, new_size - msg->buf_size);
+		msg->buf_size = new_size;
 	}
 
 	attr = (struct radius_attr_hdr *) (msg->buf + msg->buf_used);
@@ -200,11 +251,10 @@ struct radius_attr_hdr *Radius_msg_add_attr(struct radius_msg *msg, u8 type, u8 
 	if (data_len > 0)
 		memcpy(attr + 1, data, data_len);
 
-	msg->buf_used += sizeof(*attr) + data_len;
-
 	if (Radius_msg_add_attr_to_array(msg, attr))
 		return NULL;
 
+	msg->buf_used += sizeof(*attr) + data_len;
 	return attr;
 }
 

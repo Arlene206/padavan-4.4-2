@@ -15,6 +15,8 @@ RADIUS_ATTR_POLICY = (ROOT / "radius_attr_bounds_policy.h").read_text()
 RADIUS_ATTR_TEST = (ROOT / "tests/radius_attr_bounds.c").read_text()
 RADIUS_FINISH_POLICY = (ROOT / "radius_message_finish_policy.h").read_text()
 RADIUS_FINISH_TEST = (ROOT / "tests/radius_message_finish_policy.c").read_text()
+RADIUS_BUFFER_POLICY = (ROOT / "radius_buffer_rebase_policy.h").read_text()
+RADIUS_BUFFER_TEST = (ROOT / "tests/radius_buffer_rebase_policy.c").read_text()
 RADIUS_POLICY = (ROOT / "radius_client_packet_debug_policy.h").read_text()
 RADIUS_TEST = (ROOT / "tests/radius_client_debug_bounds.c").read_text()
 RADIUS_RETRY_POLICY = (ROOT / "radius_client_retry_timer_policy.h").read_text()
@@ -55,6 +57,21 @@ for marker in (
 ):
     assert marker in RADIUS_ATTR_POLICY
 assert "802.1x RADIUS attribute wire-length bounds: PASS" in RADIUS_ATTR_TEST
+
+ADD_ATTR = body(RADIUS, "struct radius_attr_hdr *Radius_msg_add_attr(")
+assert '#include "radius_buffer_rebase_policy.h"' in RADIUS
+assert "radius_buffer_pointer_offset(" in ADD_ATTR
+assert "radius_buffer_pointer_rebase(" in ADD_ATTR
+assert ADD_ATTR.index("radius_buffer_pointer_offset(") < ADD_ATTR.index("realloc(")
+assert ADD_ATTR.index("realloc(") < ADD_ATTR.index("radius_buffer_pointer_rebase(")
+assert "nbuf - msg->buf" not in ADD_ATTR
+assert "msg->buf_used > 0xffff - sizeof(*attr) - data_len" in ADD_ATTR
+for marker in (
+    "used - object_size",
+    "displacement < 0",
+):
+    assert marker in RADIUS_BUFFER_POLICY
+assert "802.1x RADIUS attribute pointer rebase policy: PASS" in RADIUS_BUFFER_TEST
 
 FINISH = body(RADIUS, "int Radius_msg_finish(")
 assert '#include "radius_message_finish_policy.h"' in RADIUS
@@ -239,6 +256,8 @@ for watched in (
     "trunk/user/802.1x/src/radius_attr_bounds_policy.h",
     "trunk/user/802.1x/src/radius_message_finish_policy.h",
     "trunk/user/802.1x/src/tests/radius_message_finish_policy.c",
+    "trunk/user/802.1x/src/radius_buffer_rebase_policy.h",
+    "trunk/user/802.1x/src/tests/radius_buffer_rebase_policy.c",
     "trunk/user/802.1x/src/tests/radius_attr_bounds.c",
     "trunk/user/802.1x/src/tests/radius_ms_attr_bounds.c",
     "trunk/user/802.1x/src/eloop_timeout_policy.h",
