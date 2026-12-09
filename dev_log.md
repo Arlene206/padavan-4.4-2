@@ -1,3 +1,11 @@
+## 2026-12-09 — Reject embedded NUL in atomic lease rewrites
+
+- `miniupnpd_lease_file_rewrite()` used `fgets()` plus `strlen()`, so an embedded NUL truncated a non-target record and silently discarded its suffix when another lease key was rewritten. Replaced it with bounded byte-wise physical-record reading; NUL, overlong and stream I/O errors abort the temporary rewrite so the original lease snapshot remains intact.
+- Added GNU89 ASan/UBSan coverage proving a NUL-corrupted non-target row is rejected rather than shortened, and a source contract for byte-wise framing and error handling. Exact-SHA Actions pending.
+- Parent main: `38db3bdc277d2496818c58dd6d8d4bf7e9c249de`.
+
+---
+
 ## 2026-12-09 — Repair lease staging source checker and text regression build
 
 - Exact SHA `bd15f89107e44bdc906f3a510d392bf0cf83b743` exposed two test infrastructure failures. The config-stability lease checker compared a line-wrapped active-path call as a single-line literal and retained an obsolete pre-staging `lease_file_rewrite_entry(eport, ...)` assertion; normalized the extracted functions and removed duplicate/stale assertions. The independent text-policy compile also found an unused `description_length` local in the Tomato parser and two accidentally double-escaped NUL character constants (`'\\0'`) in C tests; removed the unused local and restored proper `'\0'` constants.

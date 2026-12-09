@@ -155,20 +155,51 @@ miniupnpd_lease_file_rewrite(FILE *source, FILE *destination,
 {
 	char record[512];
 	size_t record_length;
+	int ch;
+	int saw_record;
+	int invalid_nul;
+	int overlong;
 
 	if (!destination || !key || key_length == 0 ||
 	    (!replacement && replacement_length != 0)) {
 		errno = EINVAL;
 		return -1;
 	}
-	while (source && fgets(record, sizeof(record), source) != NULL) {
-		record_length = strlen(record);
-		/* Never reinterpret a continuation chunk as a second lease record. */
-		if (record_length == sizeof(record) - 1 &&
-		    record[record_length - 1] != '\n') {
+	while (source) {
+		record_length = 0;
+		saw_record = 0;
+		invalid_nul = 0;
+		overlong = 0;
+		while ((ch = fgetc(source)) != EOF) {
+			saw_record = 1;
+			if (ch == '\0')
+				invalid_nul = 1;
+			if (record_length < sizeof(record) - 1)
+				record[record_length++] = (char)ch;
+			else
+				overlong = 1;
+			if (ch == '\n')
+				break;
+		}
+		if (ferror(source)) {
+			if (errno == 0)
+				errno = EIO;
+			return -1;
+		}
+		if (!saw_record)
+			break;
+		if (invalid_nul) {
+			errno = EILSEQ;
+			return -1;
+		}
+		/* Never reinterpret a continuation chunk as another lease record. */
+		if (overlong ||
+		    (record_length == sizeof(record) - 1 &&
+		     record[record_length - 1] != '\n')) {
 			errno = EOVERFLOW;
 			return -1;
 		}
+		record[record_length] = '\0';
 		if (!miniupnpd_lease_record_key_matches(
 			    record, record_length, key, key_length)) {
 			errno = 0;
@@ -178,11 +209,8 @@ miniupnpd_lease_file_rewrite(FILE *source, FILE *destination,
 				return -1;
 			}
 		}
-	}
-	if (source && ferror(source)) {
-		if (errno == 0)
-			errno = EIO;
-		return -1;
+		if (ch == EOF)
+			break;
 	}
 	if (replacement_length != 0) {
 		errno = 0;

@@ -259,6 +259,35 @@ test_atomic_rewrite_rejects_invalid_arguments(void)
 }
 
 static void
+test_atomic_rewrite_rejects_embedded_nul_records(void)
+{
+	static const char valid[] =
+		"UDP:2345:192.168.1.3:81:20:preserved\n";
+	static const char malformed[] =
+		"UDP:3456:192.168.1.4:82:30:visible\0hidden-suffix\n";
+	FILE *source;
+	FILE *destination;
+	char output[256];
+
+	source = tmpfile();
+	destination = tmpfile();
+	assert(source != NULL && destination != NULL);
+	assert(fwrite(valid, 1, sizeof(valid) - 1, source) == sizeof(valid) - 1);
+	assert(fwrite(malformed, 1, sizeof(malformed) - 1, source) ==
+	       sizeof(malformed) - 1);
+	rewind(source);
+	errno = 0;
+	assert(miniupnpd_lease_file_rewrite(
+		source, destination, "TCP:1234", 8, NULL, 0) == -1);
+	assert(errno == EILSEQ);
+	read_stream(destination, output, sizeof(output));
+	assert(strcmp(output, valid) == 0);
+	assert(fclose(source) == 0);
+	assert(fclose(destination) == 0);
+}
+
+
+static void
 test_atomic_rewrite_rejects_overlong_records(void)
 {
 	FILE *source;
@@ -417,6 +446,7 @@ main(void)
 	test_atomic_rewrite_remove_preserves_other_keys();
 	test_atomic_rewrite_creates_missing_file_content();
 	test_atomic_rewrite_rejects_invalid_arguments();
+	test_atomic_rewrite_rejects_embedded_nul_records();
 	test_atomic_rewrite_rejects_overlong_records();
 	test_lease_append_rolls_back_partial_write();
 	test_lease_replay_stage_abort_preserves_original();

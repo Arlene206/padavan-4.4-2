@@ -77,13 +77,20 @@ for marker in ("mkstemp(tmpfilename)", "fchmod(tmp", "fclose(fd)",
 assert "fd == NULL && errno != ENOENT" in rewrite_entry
 assert "ferror(source)" in POLICY
 assert "miniupnpd_lease_file_rewrite(FILE *source, FILE *destination," in POLICY
+rewrite_policy = function_body(POLICY, "miniupnpd_lease_file_rewrite(FILE *source,")
+assert "while ((ch = fgetc(source)) != EOF)" in rewrite_policy
+assert "if (ch == '\\0')" in rewrite_policy
+assert "errno = EILSEQ;" in rewrite_policy
+assert "strlen(record)" not in rewrite_policy
+assert "fgets(record, sizeof(record), source)" not in rewrite_policy
 
 assert "test_active_lease_path_prefers_replay_snapshot" in TEST
 
 for marker in ("test_exact_record_key_matching", "test_atomic_rewrite_replaces_all_matching_keys",
                "test_atomic_rewrite_remove_preserves_other_keys",
                "test_atomic_rewrite_creates_missing_file_content",
-               "test_atomic_rewrite_rejects_invalid_arguments"):
+               "test_atomic_rewrite_rejects_invalid_arguments",
+               "test_atomic_rewrite_rejects_embedded_nul_records"):
     assert marker in TEST, marker
 
 # New-rule persistence precedes filter publication and compensates firewall on failure.
