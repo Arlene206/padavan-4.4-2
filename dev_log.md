@@ -1,3 +1,12 @@
+## 2026-12-09 — Validate PID-file post-identity authority recheck
+
+- Exact source/test SHA `c1a8bf04a986ef7615cfaacb30eb9fd65be969aa`: process inventory and lifecycle regression run `48328947107` completed PASS, including service lifecycle all-target preflight regression and UNKNOWN/identity-revalidation/zero-signal gates. The separate process lifecycle inventory run `48328947065` also completed PASS.
+- This validates the post-`ops->validate()` PID-file authority check, the replacement-during-validation regression, and corrected PID-file read-count fixtures on the same exact SHA. All other dispatched host regression workflows for this SHA completed PASS, including 802.1x run `48328947235` and handoff documentation run `48328947357`.
+- XY-C1 full build/TRX/artifact is still running on production-bearing SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004` (run `48328579276`). Do not claim firmware L3 until all three build steps pass.
+- Parent main: `c1a8bf04a986ef7615cfaacb30eb9fd65be969aa`.
+
+---
+
 ## 2026-12-09 — Align PID-file race fixtures with the additional authority read
 
 - Follow-up review of commit `5ae9cbac38f8f8990dec2df4b67dfc117cca8004` found fixture bookkeeping that had not been shifted for the two post-validation reads: the pre-signal identity-change fixture expected 8 reads instead of 6, and the old-exit replacement fixture still expected 6 instead of 8. Corrected both assertions to their actual control-flow positions.
