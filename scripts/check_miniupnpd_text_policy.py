@@ -50,7 +50,7 @@ assert rule_cleanup.index("miniupnpd_lease_time_is_valid(current_time)") < rule_
 rule_cleanup = function_body(REDIRECT, "get_upnp_rules_state_list(int max_rules_number_target)")
 assert "errno = 0;" in rule_cleanup
 assert "current_time = time(NULL);" in rule_cleanup
-clock_guard = rule_cleanup.index("if (current_time == (time_t)-1)")
+clock_guard = rule_cleanup.index("if (!miniupnpd_lease_time_is_valid(current_time))")
 rule_scan = rule_cleanup.index("while(get_redirect_rule_by_index(")
 assert rule_cleanup.index("errno = 0;") < rule_cleanup.index("current_time = time(NULL);") < clock_guard < rule_scan
 clock_failure = rule_cleanup[clock_guard:rule_scan]

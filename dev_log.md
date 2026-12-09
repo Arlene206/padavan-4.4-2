@@ -1,3 +1,10 @@
+## 2026-12-09 — Align lease-clock checker with shared predicate
+
+- The follow-up lease-time policy moved the expired-rule cleanup guard from an inline `(time_t)-1` comparison to `miniupnpd_lease_time_is_valid()`. The production assertion already required the shared helper before the NAT scan, but a duplicated earlier assertion still searched for the removed expression. Updated that stale source contract to inspect the active guard and retain its ordering/error-path checks.
+- Parent main: `b31bd422fb8eea4407d6367c0a05017e97b89820`. The first exact-SHA run for the implementation is still in progress; this checker-only follow-up is pending validation.
+
+---
+
 ## 2026-12-09 — Check all UPnP lease timestamp calculations
 
 - Four remaining `time(NULL)` paths could silently change UPnP lease semantics: mapping creation/update added unsigned durations to a possibly failed or overflowing clock value, while two mapping-info APIs converted a failed clock read into duration zero (the UPnP permanent-lease sentinel). A shared policy now rejects `(time_t)-1`, detects values outside the 32-bit expiry domain and prevents addition overflow. Mapping changes fail before touching firewall state; query APIs return an error instead of claiming a finite lease is permanent.
