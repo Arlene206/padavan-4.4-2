@@ -5,6 +5,8 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 
+#define IPROUTE2_MAX_WAITPID_EINTR_RETRIES 8
+
 typedef pid_t (*iproute2_waitpid_fn)(pid_t child_pid, int *status,
                                     int options);
 
@@ -52,11 +54,17 @@ iproute2_reap_children(int *child_count, iproute2_waitpid_fn waitpid_fn)
 
     while (*child_count > 0) {
         int status = 0;
+        unsigned int interruptions = 0;
         pid_t waited;
 
-        do {
+        for (;;) {
             waited = waitpid_fn(-1, &status, WNOHANG);
-        } while (waited < 0 && errno == EINTR);
+            if (waited >= 0 || errno != EINTR)
+                break;
+            if (interruptions >= IPROUTE2_MAX_WAITPID_EINTR_RETRIES)
+                return -1;
+            ++interruptions;
+        }
 
         if (waited > 0) {
             --*child_count;

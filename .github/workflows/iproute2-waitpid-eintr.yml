@@ -12,6 +12,16 @@ on:
       - "trunk/user/iproute2/iproute2-5.12.0/misc/nstat.c"
       - "trunk/user/iproute2/iproute2-5.12.0/misc/rtacct.c"
 
+  pull_request:
+    paths:
+          - ".github/workflows/iproute2-waitpid-eintr.yml"
+          - "trunk/user/iproute2/iproute2-5.12.0/lib/exec.c"
+          - "trunk/user/iproute2/iproute2-5.12.0/lib/iproute2_waitpid_policy.h"
+          - "trunk/user/iproute2/iproute2-5.12.0/lib/tests/waitpid_retry_policy.c"
+          - "trunk/user/iproute2/iproute2-5.12.0/misc/ifstat.c"
+          - "trunk/user/iproute2/iproute2-5.12.0/misc/nstat.c"
+          - "trunk/user/iproute2/iproute2-5.12.0/misc/rtacct.c"
+
 permissions:
   contents: read
 
@@ -53,6 +63,8 @@ jobs:
           assert "while (waited < 0 && errno == EINTR)" in helper
           assert "if (waited != child_pid)" in helper
           assert "iproute2_reap_children" in helper
+          assert "#define IPROUTE2_MAX_WAITPID_EINTR_RETRIES 8" in helper
+          assert "if (interruptions >= IPROUTE2_MAX_WAITPID_EINTR_RETRIES)" in helper
           for marker in (
               "test_wait_retries_repeated_eintr_for_exact_child",
               "test_wait_preserves_terminal_error_after_eintr",
@@ -61,6 +73,7 @@ jobs:
               "test_reaper_retries_eintr_and_decrements_each_child",
               "test_reaper_echild_reconciles_stale_child_count",
               "test_reaper_preserves_non_echild_error_and_count",
+              "test_reaper_bounds_repeated_eintr_and_preserves_child_count",
               "test_reaper_zero_children_does_not_wait",
           ):
               assert marker in tests

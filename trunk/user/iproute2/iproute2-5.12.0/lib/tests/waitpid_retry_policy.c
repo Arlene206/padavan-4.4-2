@@ -162,6 +162,26 @@ test_reaper_preserves_non_echild_error_and_count(void)
 }
 
 static void
+test_reaper_bounds_repeated_eintr_and_preserves_child_count(void)
+{
+    struct wait_result results[] = {
+        { -1, EINTR, 0 }, { -1, EINTR, 0 }, { -1, EINTR, 0 },
+        { -1, EINTR, 0 }, { -1, EINTR, 0 }, { -1, EINTR, 0 },
+        { -1, EINTR, 0 }, { -1, EINTR, 0 }, { -1, EINTR, 0 }
+    };
+    int children = 2;
+
+    set_wait_script(results, sizeof(results) / sizeof(results[0]),
+                    -1, NULL, WNOHANG);
+    errno = 0;
+    assert(iproute2_reap_children(&children, scripted_waitpid) == -1);
+    assert(errno == EINTR);
+    assert(children == 2);
+    assert(scripted_index == 9);
+}
+
+
+static void
 test_reaper_zero_children_does_not_wait(void)
 {
     struct wait_result unused[] = { { 0, 0, 0 } };
@@ -182,6 +202,7 @@ main(void)
     test_reaper_retries_eintr_and_decrements_each_child();
     test_reaper_echild_reconciles_stale_child_count();
     test_reaper_preserves_non_echild_error_and_count();
+    test_reaper_bounds_repeated_eintr_and_preserves_child_count();
     test_reaper_zero_children_does_not_wait();
     puts("iproute2 exact-child waitpid EINTR policy: PASS");
     return 0;
