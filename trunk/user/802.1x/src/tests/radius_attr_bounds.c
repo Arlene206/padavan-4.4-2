@@ -30,6 +30,15 @@ main(void)
 	assert(!radius_user_password_length_valid(129, 128));
 	assert(!radius_user_password_length_valid(1, 0));
 
+	assert(radius_user_password_inputs_valid(1, 1, 1, 1, 1, 128));
+	assert(radius_user_password_inputs_valid(1, 1, 128, 1, 1, 128));
+	assert(radius_user_password_inputs_valid(1, 1, 16, 0, 0, 128));
+	assert(!radius_user_password_inputs_valid(0, 1, 16, 1, 1, 128));
+	assert(!radius_user_password_inputs_valid(1, 0, 16, 1, 1, 128));
+	assert(!radius_user_password_inputs_valid(1, 1, 16, 0, 1, 128));
+	assert(!radius_user_password_inputs_valid(1, 1, 0, 1, 1, 128));
+	assert(!radius_user_password_inputs_valid(1, 1, 129, 1, 1, 128));
+
 	puts("802.1x RADIUS attribute wire-length bounds: PASS");
 	return 0;
 }

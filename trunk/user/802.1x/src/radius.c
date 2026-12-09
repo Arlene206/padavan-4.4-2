@@ -708,13 +708,25 @@ Radius_msg_add_attr_user_password(struct radius_msg *msg,
 				  u8 *data, size_t data_len, u8 *secret, size_t secret_len)
 {
 	u8 buf[128];
+	u8 empty_secret = 0;
 	int padlen, i, pos;
 	MD5_CTX context;
 	size_t buf_len;
 	u8 hash[16];
 
-	if (!radius_user_password_length_valid(data_len, sizeof(buf)))
+	if (!radius_user_password_inputs_valid(
+		    msg != NULL && msg->hdr != NULL && msg->buf != NULL &&
+		    msg->hdr == (struct radius_hdr *)msg->buf &&
+		    msg->buf_used >= sizeof(*msg->hdr) &&
+		    msg->buf_used <= msg->buf_size,
+		    data != NULL, data_len, secret != NULL, secret_len,
+		    sizeof(buf)))
 		return NULL;
+
+	/* A zero-length shared secret is permitted, but still pass a valid
+	 * pointer to MD5Update() rather than relying on NULL/zero-length behavior. */
+	if (secret == NULL)
+		secret = &empty_secret;
 
 	memcpy(buf, data, data_len);
 	buf_len = data_len;

@@ -1,3 +1,11 @@
+## 2026-12-09 — Validate RADIUS User-Password pointers before cryptographic reads
+
+- `Radius_msg_add_attr_user_password()` checked only plaintext length before calling `memcpy(buf, data, data_len)`, then dereferenced `msg->hdr->authenticator` and passed `secret` to MD5. A malformed/null message, password pointer, or non-empty secret pointer could therefore crash the caller before the later `Radius_msg_add_attr()` validation had any chance to reject the request.
+- Added an input policy that validates the message/header/buffer invariants, the password pointer and 1..128-byte length, and the shared-secret pointer/length relationship before any copy or MD5 operation. A zero-length shared secret retains existing behavior while MD5 receives a valid non-NULL pointer.
+- Extended the GNU89 Werror ASan/UBSan attribute-bounds regression and exact-source checker for null input combinations and validation ordering. Exact-head Actions pending after commit.
+
+---
+
 ## 2026-12-09 — Bind MULTIPLE_RADIUS responses to their originating BSS socket
 
 - \`Radius_client_receive()\` matched requests only by RADIUS Identifier and message type, even though MULTIPLE_RADIUS creates a separate connected UDP socket for each BSS and stores the originating \`ApIdx\` in every queued request. A forged or misrouted packet arriving on one BSS's socket could therefore target another BSS's pending request if its Identifier and shared-secret authenticator matched.

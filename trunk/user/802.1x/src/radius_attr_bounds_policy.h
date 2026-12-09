@@ -45,4 +45,19 @@ radius_user_password_length_valid(size_t password_length,
 		password_length <= maximum_length;
 }
 
+/*
+ * Validate every object that the User-Password encoder reads before it
+ * copies plaintext or dereferences the message authenticator. A NULL secret
+ * is accepted only for the explicit zero-length-secret case.
+ */
+static inline int
+radius_user_password_inputs_valid(int message_valid, int password_present,
+                                  size_t password_length, int secret_present,
+                                  size_t secret_length, size_t maximum_length)
+{
+	return message_valid && password_present &&
+		(secret_length == 0 || secret_present) &&
+		radius_user_password_length_valid(password_length, maximum_length);
+}
+
 #endif /* RADIUS_ATTR_BOUNDS_POLICY_H */
