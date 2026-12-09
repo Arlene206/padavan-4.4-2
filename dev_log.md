@@ -1,3 +1,10 @@
+## 2026-12-09 — Declare the bounded lease-replay parser state
+
+- The `XY-C1` cross-build stopped in `upnpredirect.c` because the bounded lease-file replay refactor referenced `line_status`, `line_length`, three numeric-field pointers/lengths, and `numeric_value` without local declarations. Added all missing C89-compatible locals and extended the text-policy source contract to require them. This is a compile-time repair; the earlier firmware run did not reach the build's later target stages.
+- Parent main: `6352f275570dcfe4103aa9e86244f52c0ee9eed3`. The failed cross-build was run `48302282107`; corrected exact-SHA text-policy and XY-C1 validation pending.
+
+---
+
 ## 2026-12-09 — Propagate mapping-count lookup failures
 
 - The indexed-entry API now returns distinct clock and output-buffer errors, but the PortMappingNumberOfEntries helper treated any nonzero lookup result as ordinary end-of-list and silently returned a partial count. It now propagates those error codes; QueryStateVariable maps a failed/incomplete count to SOAP ActionFailed rather than publishing a misleading value. The indexed SOAP handler also maps an output-buffer error to ActionFailed.

@@ -315,6 +315,10 @@ reload_from_lease_file()
 {
 	FILE * fd;
 	char * p;
+	char *eport_field, *iport_field, *timestamp_field;
+	size_t line_length, eport_length, iport_length, timestamp_length;
+	unsigned int numeric_value;
+	int line_status;
 	unsigned short eport, iport;
 	char * proto;
 	char * iaddr;

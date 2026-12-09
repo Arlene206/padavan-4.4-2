@@ -33,6 +33,10 @@ def function_body(source, marker):
 
 
 lease_loader = function_body(REDIRECT, "int\nreload_from_lease_file()")
+assert "char *eport_field, *iport_field, *timestamp_field;" in lease_loader
+assert "size_t line_length, eport_length, iport_length, timestamp_length;" in lease_loader
+assert "unsigned int numeric_value;" in lease_loader
+assert "int line_status;" in lease_loader
 assert "miniupnpd_lease_time_policy.h" in DAEMON
 tomato_save = function_body(DAEMON, "tomato_save(const char *fname)")
 assert "UPNP_REDIRECTION_INFO_CLOCK_ERROR" in (BASE / "upnpredirect.h").read_text()
