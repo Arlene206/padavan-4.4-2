@@ -1720,7 +1720,7 @@ require("TEST_ZT_ENABLE_STATUS=19" in zerotier_test and
         "TEST_ZT_START_STATUS=23" in zerotier_test and
         "ZeroTier restart selector, ordering or failure propagation regression" in zerotier_test,
         "ZeroTier restart regression must cover selector, stop and start errors")
-require('record_service_stop_status(&stop_status, &stop_errno, "ZeroTier", stop_zerotier())' in stop_all,
+require('RECORD_SERVICE_STOP(&stop_status, &stop_errno, "ZeroTier", stop_zerotier())' in stop_all,
         "stop_services must aggregate ZeroTier stop status")
 
 frp_stop = body(services, "int stop_frp(void)")
@@ -1859,7 +1859,7 @@ require('return eval("/usr/bin/smartdns.sh","restart");' in smartdns_restart and
         "stop_smartdns()" not in smartdns_restart and
         "return start_smartdns();" not in smartdns_restart,
         "SmartDNS restart must delegate the full locked transaction to its shell wrapper")
-require(stop_all.count('record_service_stop_status(&stop_status, &stop_errno, "WireGuard"') == 1,
+require(stop_all.count('RECORD_SERVICE_STOP(&stop_status, &stop_errno, "WireGuard"') == 1,
         "stop_services must only stop WireGuard once")
 igmp_stop = body(net, "static int\nstop_igmpproxy_with_viptv_locked(")
 igmp_stop_wrapper = body(net, "static int\nstop_igmpproxy_locked(char *wan_ifname)")
@@ -1930,8 +1930,8 @@ require("int stop_igmpproxy(char *wan_ifname);" in rc_header,
         "RC header must export checked IPTV stop status")
 
 stop_all = body(services, "int\nstop_services(int stopall)")
-require('record_service_stop_status(&stop_status, &stop_errno, "p910nd", stop_p910nd());' in stop_all and
-        'record_service_stop_status(&stop_status, &stop_errno, "IPTV proxies", stop_igmpproxy(NULL));' in stop_all,
+require('RECORD_SERVICE_STOP(&stop_status, &stop_errno, "p910nd", stop_p910nd());' in stop_all and
+        'RECORD_SERVICE_STOP(&stop_status, &stop_errno, "IPTV proxies", stop_igmpproxy(NULL));' in stop_all,
         "stop_services must aggregate printer and IPTV proxy stop failures")
 flash = body(rc, "flash_firmware(void)")
 require("service_stop_status = stop_services(0);" in flash and
