@@ -20,6 +20,7 @@ nvram()
 logger() { :; }
 set -- __test_source__
 . "$repo_root/trunk/user/frp/frp.sh" __test_source__
+FRP_PROCESS_LIFECYCLE_LIB="$repo_root/trunk/user/shared/scripts/process_lifecycle.sh"
 
 # Keep this cron-transaction test independent of the CI runner's procfs visibility.
 # Daemon identity and stop behavior have dedicated fixtures in frp_lifecycle.sh.

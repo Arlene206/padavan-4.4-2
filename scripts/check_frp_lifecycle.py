@@ -517,6 +517,8 @@ require('frp_create_private_stage_dir "$FRP_CRON_ROOT" "frp-crontab"' in cron_st
         '( set -C; : > "$frp_cron_tmp" )' in cron_stage and
         'mv -fT "$frp_cron_tmp" "$frp_cron_file"' in cron_stage,
         "managed crontab must use an exclusive private same-filesystem stage and clean it on exit")
+require('FRP_PROCESS_LIFECYCLE_LIB="$repo_root/trunk/user/shared/scripts/process_lifecycle.sh"' in frp_cron_test,
+        "FRP crontab host test must use the checked-out process lifecycle helper")
 require("private crontab stage allocation failure" in frp_cron_test and
         "occupied PID/attempt candidate" in frp_cron_test and
         "FRP crontab private staging uses bounded exclusive mkdir allocation: PASS" in frp_cron_test,
