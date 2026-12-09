@@ -882,6 +882,9 @@ stat_call = net_scan.index("stat_status = fstat(fd, &statbuf);", socket_check)
 stat_capture = net_scan.index("stat_error = errno;", stat_call)
 close_call = net_scan.index("close_status = close(fd);", stat_capture)
 close_capture = net_scan.index("close_error = errno;", close_call)
+socket_reset = net_scan.rfind("errno = 0;", 0, socket_call)
+stat_reset = net_scan.rfind("errno = 0;", socket_check, stat_call)
+close_reset = net_scan.rfind("errno = 0;", stat_capture, close_call)
 socket_policy = net_scan.index("fuser_scan_socket_setup_error(", close_capture)
 socket_failure = net_scan.index("if (saved_error != 0)", socket_policy)
 stream_close = net_scan.index("if (fclose(f) != 0)", socket_failure)
@@ -891,9 +894,10 @@ require(socket_call < socket_check < stat_call < stat_capture < close_call <
         socket_error_return and
         "socket_error = errno;" in net_scan and
         "errno = saved_error;" in net_scan[socket_failure:socket_error_return] and
-        "errno = 0;" in net_scan[socket_call:socket_check] and
-        "errno = 0;" in net_scan[socket_check:stat_call] and
-        "errno = 0;" in net_scan[stat_capture:close_call] and
+        socket_reset >= 0 and socket_reset < socket_call and
+        socket_call - socket_reset < 80 and
+        socket_check < stat_reset and stat_reset < stat_call and
+        stat_capture < close_reset and close_reset < close_call and
         "fuser_scan_socket_setup_error" in FUSER_POLICY and
         "test_proc_net_socket_identity_failures_are_errors" in FUSER_TEST,
         "fuser must fail closed and close the proc-net stream when socket/fstat/close cannot establish the inode device")

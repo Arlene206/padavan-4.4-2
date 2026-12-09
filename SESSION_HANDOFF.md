@@ -1,11 +1,10 @@
 # 2026-12-08 接力状态（当前更新）
 
-- 当前 main 源码切片：`3a7d878daaa7d011390d501e29ea744e8a3b1be5`，本次修正的是该提交触发的 BusyBox checker 自身误报。仅在 main 开发；冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改。
-- Fuser 源码修复已落在 `3a7d878d`：proc-net port scan 现在要求 socket()/fstat()/close() 都成功后才使用 socket 设备号；失败时关闭已打开的 proc-net FILE，保留首错误并返回 FUSER_SCAN_ERROR。新增 GNU89/ASan/UBSan policy 边界测试。
-- 精确 SHA Actions：BusyBox procps run `48198760014` 对 `3a7d878d` 为 FAIL。其 C policy 回归步骤（包括新 fuser 测试）全部 PASS；失败发生在 `check_busybox_pidlist_scan.py` 的新源码契约：checker 错把 close errno reset 要求放在 close 错误捕获之后，而生产代码正确地在 close() 调用之前清 errno。此次提交修复 checker 的顺序断言；必须检查新 SHA 的完整 workflow，未得到新 SHA PASS 前不能标记 fuser 切片通过。
-- 同轮 `pstree.c` 已审查：procps_scan 错误经 mread_proc() 返回失败，并在 pstree_main() 渲染前退出。top.c 同样先完成扫描、发现 errno 错误即停止输出并返回失败。lsof.c 对进程目录/readdir/readlink/closedir 的硬错误返回失败，不会以成功退出码报告不完整清单（它是流式输出，后续错误时 stdout 可能已有部分行）。
-- lsof 另发现独立明确问题，下一任务优先修复：`lsof.c` 用 `safe_strncpy(name + baseofs, entry->d_name, 10)`，10 位 FD 编号会被截断成 9 位，导致高编号描述符被漏查/错误解析。需新增容量/数字校验 helper、覆盖 10 位和超长/非法输入的回归，并更新专用 workflow path filters。
-- 此前 parent `9455d192` 的 Redsocks lifecycle、Process lifecycle inventory、HTTPD Actions PASS；XY-C1 #48198450793 在本轮读取时仍为 IN_PROGRESS。此前 `d314389` 的 process lifecycle Actions 均 PASS。
+- 本轮 fuser 源码修复位于 `3a7d878daaa7d011390d501e29ea744e8a3b1be5`；后续 checker 校正提交 `9ea36a745658485cf40562fde119fa9a37d2d43c` 仍未通过新 SHA 验证。当前本次断言再校正基于 main parent `ae6ed9cac071b6ea624c38ebba3017d075b93e85`。仅在 main 开发；冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改。
+- Fuser 生产修改要求 proc-net socket()、fstat()、close() 全部成功后才使用 socket 设备号；失败时关闭已打开的 proc-net FILE、保留首错误并返回 FUSER_SCAN_ERROR。其新增 policy 单测在前两个 SHA 的所有 GNU89/ASan/UBSan 编译与执行步骤均 PASS。
+- 两次精确 SHA Actions 的 FAIL 都来自 checker 自身的 errno-reset 区间断言：`48198760014` 错把 close 前清零误要求为 close 错误捕获之后；`48199038282` 又把 socket 调用前清零检查写成了 socket 调用之后的区间。生产代码的三个系统调用均在调用前清 errno。本次改用相邻调用索引检查 reset 位置；新提交的专用 workflow 结果待验证。不能将 fuser 切片标记为整体 PASS，直到有精确 SHA 成功结果。
+- `pstree.c` 扫描错误在渲染前退出；`top.c` 扫描错误在刷新输出前退出并返回失败。lsof 过程目录/readdir/readlink/closedir 硬错误会非零退出，但可先流式输出部分行。
+- 已发现下一项明确源码缺陷：`lsof.c` 用 `safe_strncpy(name + baseofs, entry->d_name, 10)`，将 10 位 FD 编号截断为 9 位。下一步新增有界数字 fd-path helper、测试 0/9/10 位编号及过短 buffer/非法输入，并更新 workflow 路径和编译执行步骤。
 - 不声明固件 L3 或物理路由器 L4 已验证。
 ---
 
