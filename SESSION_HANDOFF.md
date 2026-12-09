@@ -502,8 +502,31 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 # Cross-session execution mandate
 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
+## Session checkpoint — 2026-12-08 (America/New_York)
+
+### Live repository state
+- Main at checkpoint: `2c5c2289f2962e81c5df99f961baeb54907ddd32` (`ci(xy-c1): validate BusyBox pidof production changes`).
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- The XY-C1 workflow previously omitted the new production BusyBox pidof source and policy header from its push path filter. Commit `2c5c2289f2962e81c5df99f961baeb54907ddd32` adds both paths, so the current main head now schedules a firmware cross-build for this pidof change.
+
+### Completed source slices in this session
+- Aria2 and Transmission service process identity now checks their managed daemon argv contracts through NUL-delimited procfs cmdline snapshots, checks stability across two reads, and fails closed on unreadable/changed cmdline. Regression fixtures/checkers cover mismatched and unreadable cmdline; Transmission reload revalidation is tested separately.
+- Watchdog executable identity is sampled around PID/argv checks; the signal loop no longer adds a weaker stat/argv-only revalidation between the executable-aware check and `kill(2)`. Unit/source contracts were aligned.
+- BusyBox `pgrep -o/-n` and `pkill -o/-n` now select by kernel process start_time rather than procfs enumeration/PID order, require a complete inventory, and revalidate the selected PID generation/current command before signal.
+- BusyBox `pidof -s` now stops the outer NAME loop only after the first non-omitted PID was emitted. New policy helper, sanitizer test, testsuite regression using repeated NAME arguments, and source contracts were added.
+- A checker guards `find_pid_by_name()` clearing stale `errno` before scanning and checking scan errors.
+- Main commits for the most recent slices: `66dca62f1a8e54db4358028c46d4e5a40bb3c3ab` (watchdog final-check/signal adjacency), `87df3de47cd9f437fe6c690d5ac52fafce77ad92` (pgrep source checker), `5fa66f6c2aa9f06f2f7508616382bd3244f71ec1` (pidof source/policy), `de079d140521ea321c02bcd5cf443e781517601c` (pidof BusyBox testsuite regression), and current `2c5c2289f2962e81c5df99f961baeb54907ddd32` (XY-C1 trigger coverage).
+
+### Verified CI (exact SHA boundaries)
+- On `de079d140521ea321c02bcd5cf443e781517601c`: BusyBox procps regression #48227340474 PASS (43/43 steps); process inventory #48227340401 PASS; USB storage hotplug #48227340428 PASS; HTTPD #48227340429 PASS; AI handoff contract #48227341254 PASS; workflow-size guard #48227340443 PASS.
+- On `87df3de47cd9f437fe6c690d5ac52fafce77ad92`: BusyBox procps regression #48226870300 PASS, including the corrected pgrep complete-scan/source contract.
+- On `66dca62f1a8e54db4358028c46d4e5a40bb3c3ab`: watchdog signal stability #48225703027 PASS (17/17); process inventory/lifecycle #48225703003 PASS (146/146); process inventory artifact #48225703039 PASS; XY-C1 firmware validation #48225703016 PASS (55 steps), including Build XY-C1, Verify TRX output and artifact upload. Artifact ID `16247324246`, 12.98 MB, named `XY-C1-firmware-66dca62f1a8e54db4358028c46d4e5a40bb3c3ab`. This proves host cross-build/TRX/artifact for that SHA, not the later pidof-source SHA.
+- On `2c5c2289f2962e81c5df99f961baeb54907ddd32` at checkpoint: XY-C1 #48227707854, process inventory/lifecycle #48227707873, AI handoff #48227707898 and HTTPD #48227707813 were still in progress; workflow-size #48227707886 had all five steps completed but had not yet reported a final run conclusion. Poll these exact run IDs before marking current-head CI complete.
+- Transmission identity dedicated run #48224079568 PASS; Transmission reload regression #48225036610 PASS. The earlier USB run #48227073250 on `5fa66...` was cancelled by a subsequent push; the later `de079...` USB run passed.
+- No physical-router test was performed. Physical hardware L4 remains NOT VERIFIED.
+
 ## Exact first action for the next GPT
 
-1. Refresh refs/heads/main; inspect exact-head BusyBox procps regression for the find_pid_by_name errno-reset assertion and all sanitizer/source-contract steps.
-2. Poll Process inventory and XY-C1 for the same SHA. Require Build XY-C1, TRX verification and artifact upload PASS on one SHA before any firmware L3 claim.
-3. Continue the next source-backed process/lifecycle issue while Actions are pending; preserve frozen backup and publish complete Git trees with non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh main and backup; confirm main still descends from `2c5c2289f2962e81c5df99f961baeb54907ddd32` and backup is still frozen.
+2. Poll exact-head runs #48227707854 (XY-C1), #48227707873 (process lifecycle), #48227707898 (handoff contract), #48227707886 (workflow size), and #48227707813 (HTTPD). For XY-C1, require Build XY-C1, Verify TRX output and artifact upload all PASS on the same SHA; inspect the artifact ID.
+3. Continue with the next concrete source-backed lifecycle defect. Do not re-audit completed Aria2/Transmission/watchdog/pgrep/pidof slices. Keep physical-router L4 marked NOT VERIFIED until actually tested.
