@@ -53,7 +53,7 @@ jobs:
       - name: Install Jim Tcl development headers
         run: |
           sudo apt-get update
-          sudo apt-get install -y libjim-dev
+          sudo apt-get install -y libjim-dev libusb-1.0-0-dev
       - name: Generate embedded Tcl dispatcher header
         run: |
           set -eu
@@ -66,6 +66,11 @@ jobs:
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror=implicit-function-declaration \
             -I /tmp -fsyntax-only trunk/user/usb-modeswitch/dispatcher.c
+      - name: Compile production modeswitch against libusb
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror=implicit-function-declaration \
+            $(pkg-config --cflags libusb-1.0) \
+            -fsyntax-only trunk/user/usb-modeswitch/usb_modeswitch.c
       - name: Compile and run USB modeswitch argument boundary regression
         run: |
           set -eu
