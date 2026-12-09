@@ -279,7 +279,7 @@ printf '%s\\n' "$calls" > "$MOCK_PIDOF_CALLS_FILE"
 # Each confirmed-ABSENT state performs two pidof calls (candidate query
 # plus post-scan race check): preflight uses 2 and four readiness probes use
 # 8. Expose the late fork on the rollback snapshot's first pidof query (11).
-if [ "${MOCK_LATE_CHILD_ON_TIMEOUT:-0}" = 1 ] && [ "$calls" -ge 11 ]; then
+if [ "${MOCK_LATE_CHILD_ON_TIMEOUT:-0}" = 1 ] && [ "$calls" -eq 11 ]; then
     echo running > "$MOCK_STATE_FILE"
 fi
 case "$(cat "$MOCK_STATE_FILE")" in
