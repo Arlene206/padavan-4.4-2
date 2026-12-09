@@ -144,6 +144,15 @@ test_invalid_inputs_are_rejected(void)
     assert(context.calls == 0);
 }
 
+static void
+test_deleted_cronfile_reclamation_waits_for_last_child(void)
+{
+    assert(crond_cronfile_should_reclaim(0, 0) == 0);
+    assert(crond_cronfile_should_reclaim(0, 1) == 0);
+    assert(crond_cronfile_should_reclaim(1, 1) == 0);
+    assert(crond_cronfile_should_reclaim(1, 0) == 1);
+}
+
 int
 main(void)
 {
@@ -154,5 +163,6 @@ main(void)
     test_eintr_exhaustion_preserves_unknown_state();
     test_non_eintr_errors_preserve_unknown_state();
     test_invalid_inputs_are_rejected();
+    test_deleted_cronfile_reclamation_waits_for_last_child();
     return 0;
 }

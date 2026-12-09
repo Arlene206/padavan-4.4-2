@@ -57,4 +57,11 @@ crond_poll_child(pid_t child, crond_waitpid_callback wait_child, void *context)
     }
 }
 
+/* Reclaim a retired crontab only after every tracked job/sendmail child exits. */
+static inline int
+crond_cronfile_should_reclaim(int deleted, int has_running)
+{
+    return deleted != 0 && has_running == 0;
+}
+
 #endif /* BUSYBOX_CROND_CHILD_WAIT_POLICY_H */

@@ -67,6 +67,8 @@ inventory = read("trunk/user/shared/src/process_inventory.c")
 inventory_header = read("trunk/user/shared/src/process_inventory.h")
 pids = read("trunk/user/shared/src/pids.c")
 crond = read("trunk/user/busybox/busybox-1.24.x/miscutils/crond.c")
+crond_wait_policy = read("trunk/user/busybox/busybox-1.24.x/miscutils/crond_child_wait_policy.h")
+crond_wait_test = read("trunk/user/busybox/busybox-1.24.x/miscutils/tests/crond_child_wait_policy.c")
 daemonizer = read("trunk/user/busybox/busybox-1.24.x/libbb/vfork_daemon_rexec.c")
 workflow = read(".github/workflows/crond-lifecycle-stability.yml")
 
@@ -206,6 +208,31 @@ rescan = crond_main.index("rescan_crontab_dir();")
 pidfile = crond_main.index('write_pidfile(CONFIG_PID_FILE_PATH "/crond.pid");')
 assert daemon_call < chdir < rescan < pidfile
 
+# Retired crontab snapshots are freed only after the last tracked child exits.
+free_line = function_body(crond, "static void free_cron_line(CronLine *line)")
+free_file = function_body(crond, "static void free_cron_file(CronFile *file)")
+delete_file = function_body(crond, "static void delete_cronfile(const char *userName)")
+completions = function_body(crond, "static int check_completions(void)")
+assert "free(line->cl_cmd)" in free_line
+assert "free(line->cl_shell)" in free_line
+assert "#if ENABLE_FEATURE_CROND_CALL_SENDMAIL" in free_line
+assert "free(line->cl_mailto)" in free_line
+assert "free_cron_line(line)" in free_file
+assert "free(file->cf_username)" in free_file
+assert "free_cron_line(line)" in delete_file
+assert "free_cron_file(file)" in delete_file
+assert "CronFile **pfile = &G.cron_files;" in completions
+assert "crond_cronfile_should_reclaim(file->cf_deleted" in completions
+assert completions.index("*pfile = file->cf_next") < completions.index("free_cron_file(file)")
+assert "pfile = &file->cf_next;" in completions
+assert "return deleted != 0 && has_running == 0;" in crond_wait_policy
+assert "test_deleted_cronfile_reclamation_waits_for_last_child" in crond_wait_test
+for marker in ("crond_cronfile_should_reclaim(0, 0) == 0",
+               "crond_cronfile_should_reclaim(0, 1) == 0",
+               "crond_cronfile_should_reclaim(1, 1) == 0",
+               "crond_cronfile_should_reclaim(1, 0) == 1"):
+    assert marker in crond_wait_test
+
 daemon_body = function_body(
     daemonizer, "void FAST_FUNC bb_daemonize_or_rexec(int flags, char **argv)"
 )
@@ -297,6 +324,8 @@ paths = (
     "trunk/user/shared/src/process_inventory.h",
     "trunk/user/shared/src/pids.c",
     "trunk/user/busybox/busybox-1.24.x/miscutils/crond.c",
+    "trunk/user/busybox/busybox-1.24.x/miscutils/crond_child_wait_policy.h",
+    "trunk/user/busybox/busybox-1.24.x/miscutils/tests/crond_child_wait_policy.c",
     "trunk/user/busybox/busybox-1.24.x/libbb/vfork_daemon_rexec.c",
     "scripts/check_crond_lifecycle.py",
 )

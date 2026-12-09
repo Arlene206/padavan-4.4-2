@@ -1,3 +1,12 @@
+## 2026-12-09 — Reclaim removed crontab snapshots after their last child exits
+
+- BusyBox `crond` retained deleted `CronFile` snapshots after their final job/sendmail child exited; an existing FIXME in `check_completions()` documented this unbounded leak across crontab reloads. The reload path also freed only `cl_cmd`, leaking owned `cl_shell` and optional `cl_mailto` strings.
+- Added shared line/file destructors and pointer-to-pointer list removal once all tracked children are finished. UNKNOWN wait states still retain the snapshot, preventing premature frees. Regression and source-contract coverage check the reclaim matrix, all owned fields and unlink-before-free ordering.
+- Exact-SHA crond and XY-C1 checks pending.
+- Parent main: `c483576c565bab567b728f3277f21094f2cfddd1`.
+
+---
+
 ## 2026-12-09 — Preserve killall self-match across PID-exit races
 
 - `killall_by_name()` already treats a self-only match as success because it deliberately excludes signaling itself. If external candidates were also seen but all vanished/reused before the preflight loop, the empty post-preflight branch incorrectly returned failure; the final signal loop did the same when all remaining external candidates exited before `kill(2)`.

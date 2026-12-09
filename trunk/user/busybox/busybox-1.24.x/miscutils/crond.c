@@ -339,6 +339,31 @@ static void FixDayDow(CronLine *line)
 	}
 }
 
+static void free_cron_line(CronLine *line)
+{
+	free(line->cl_cmd);
+	free(line->cl_shell);
+#if ENABLE_FEATURE_CROND_CALL_SENDMAIL
+	free(line->cl_mailto);
+#endif
+	free(line);
+}
+
+
+static void free_cron_file(CronFile *file)
+{
+	CronLine *line;
+	CronLine *next;
+
+	for (line = file->cf_lines; line; line = next) {
+		next = line->cl_next;
+		free_cron_line(line);
+	}
+	free(file->cf_username);
+	free(file);
+}
+
+
 /*
  * delete_cronfile() - delete user database
  *
@@ -377,14 +402,12 @@ static void delete_cronfile(const char *userName)
 					pline = &line->cl_next;
 				} else {
 					*pline = line->cl_next;
-					free(line->cl_cmd);
-					free(line);
+					free_cron_line(line);
 				}
 			}
 			if (file->cf_has_running == 0) {
 				*pfile = file->cf_next;
-				free(file->cf_username);
-				free(file);
+				free_cron_file(file);
 				continue;
 			}
 		}
@@ -876,40 +899,45 @@ crond_waitpid_nonblocking(pid_t child, int options, void *context)
 
 static int check_completions(void)
 {
+	CronFile **pfile = &G.cron_files;
 	CronFile *file;
 	CronLine *line;
 	int num_still_running = 0;
 
-	for (file = G.cron_files; file; file = file->cf_next) {
-		if (!file->cf_has_running)
-			continue;
+	while ((file = *pfile) != NULL) {
+		if (file->cf_has_running) {
+			file->cf_has_running = 0;
+			for (line = file->cf_lines; line; line = line->cl_next) {
+				enum crond_child_wait_state child_state;
 
-		file->cf_has_running = 0;
-		for (line = file->cf_lines; line; line = line->cl_next) {
-			enum crond_child_wait_state child_state;
-
-			if (line->cl_pid <= 0)
-				continue;
-
-			child_state = crond_poll_child(line->cl_pid,
-					crond_waitpid_nonblocking, NULL);
-			if (child_state == CROND_CHILD_WAIT_FINISHED) {
-				process_finished_job(file->cf_username, line);
-				if (line->cl_pid == 0) {
-					/* sendmail was not started for it */
+				if (line->cl_pid <= 0)
 					continue;
+
+				child_state = crond_poll_child(line->cl_pid,
+						crond_waitpid_nonblocking, NULL);
+				if (child_state == CROND_CHILD_WAIT_FINISHED) {
+					process_finished_job(file->cf_username, line);
+					if (line->cl_pid == 0) {
+						/* sendmail was not started for it */
+						continue;
+					}
+					/* else: sendmail was started, job is still running, fall thru */
+				} else if (child_state == CROND_CHILD_WAIT_UNKNOWN) {
+					/* Do not overlap a job when the child's state is uncertain. */
+					bb_perror_msg("waitpid for cron job %d", (int)line->cl_pid);
 				}
-				/* else: sendmail was started, job is still running, fall thru */
-			} else if (child_state == CROND_CHILD_WAIT_UNKNOWN) {
-				/* Do not overlap a job when the child's state is uncertain. */
-				bb_perror_msg("waitpid for cron job %d", (int)line->cl_pid);
+				/* Running or uncertain jobs remain tracked until a later poll. */
+				file->cf_has_running = 1;
 			}
-			/* Running or uncertain jobs remain tracked until a later poll. */
-			file->cf_has_running = 1;
 		}
-//FIXME: if !file->cf_has_running && file->deleted: delete it!
-//otherwise deleted entries will stay forever, right?
+		if (crond_cronfile_should_reclaim(file->cf_deleted,
+				file->cf_has_running)) {
+			*pfile = file->cf_next;
+			free_cron_file(file);
+			continue;
+		}
 		num_still_running += file->cf_has_running;
+		pfile = &file->cf_next;
 	}
 	return num_still_running;
 }
