@@ -809,6 +809,7 @@ required_paths = {
     ".github/workflows/usb-modeswitch-argument-bounds.yml",
     "trunk/user/usb-modeswitch/Makefile",
     "trunk/user/usb-modeswitch/usb_modeswitch.c",
+    "trunk/user/usb-modeswitch/usb_modeswitch.sh",
     "trunk/user/usb-modeswitch/usb_modeswitch.h",
     "trunk/user/usb-modeswitch/dispatcher.c",
     "trunk/user/usb-modeswitch/usb_modeswitch_dispatcher_argument_policy.h",
