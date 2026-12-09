@@ -1,3 +1,13 @@
+## 2026-12-09 — Verify scheduled firewall filter integration
+
+- A focused caller/callee review of URL, MAC and Lightweight Filter schedules in `firewall_ex.c` found no confirmed production bypass: checked URL fields are copied before subsequent NVRAM reads; read failures abort both IPv4 and IPv6 rule publication; malformed/oversized schedules remain inactive rather than becoming unqualified all-time rules; MAC whitelist rows are counted before schedule evaluation, preserving the terminal DROP rule.
+- Added semantic integration checks to `scripts/check_firewall_ip_nvram_status.py`. They guard formatter validation order, checked URL reads/copies, Lightweight Filter and indexed MAC pointer lifetimes, inactive-schedule behavior, whitelist terminal DROP, and caller abort ordering. The existing Firewall Startup Stability workflow includes this checker for push and pull_request; its exact-SHA result must be checked after this commit.
+- Latest production source parent: `684a401e38a2a1f3dba912d438a6122c3bbfcc58`. Exact host regressions PASS: DHCPv6 IA #48418371782, WAN DHCP callback #48418371968, DHCPv6 config durability #48418371812, DHCPv6 Reply retry #48418371899, udhcpc event status #48418371786, USB hotplug #48418371878, NVRAM #48418371888, Process #48418371879 and HTTPD #48418371898. XY-C1 #48418371925 was still at Build XY-C1; no L3 claim.
+- Documentation checkpoint `f70c114c936310b6a9160c205d3c06f608dd704b` exact checks: AI handoff #48418513677 and its seven MiniUPnP/802.1x companion checks PASS.
+- No production source behavior changed in this review. No local full firmware build or physical-router L4 validation was performed.
+
+---
+
 ## 2026-12-09 — Fail closed on incomplete enabled guest-AP schedules
 
 - Source commit `430da1b07626e01b7e1e6d1d4377dbddfb34d8f3` adds `wireless_guest_schedule_config_status()` and calls it from the checked guest schedule resolver before reading the clock. With the guest flag enabled, missing/empty or malformed date, weekday time or weekend time now returns `EINVAL` instead of falling through to the legacy unrestricted result. The legacy helper remains unchanged and its permissive behavior is explicitly asserted by the new regression.

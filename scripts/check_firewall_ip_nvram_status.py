@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ensure firewall IP inputs are checked and copied before rule generation."""
+"""Ensure firewall IP and scheduled-filter inputs are checked before rule generation."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -432,4 +432,143 @@ assert "firewall_enable_status = firewall_snapshot_status;" in boot
 assert "nat_enable_status = firewall_snapshot_status;" in boot
 assert "rc_read_firewall_boot_enabled(" not in RC_SOURCE
 
-print("Firewall IP NVRAM snapshot and builder transaction contract: PASS")
+# URL, MAC and Lightweight Filter schedules share one security boundary:
+# checked reads must preserve legacy defaults only for absent keys, invalid
+# values must never become unqualified rules, and backend failures must abort
+# the incomplete staged ruleset before publication.
+schedule_formatter = body(SOURCE, "timematch_conv_values(char *mstr")
+schedule_formatter_compact = "".join(schedule_formatter.split())
+schedule_guard = "if(!firewall_schedule_is_active(date,time))return0;"
+assert schedule_formatter_compact.index("mstr[0]=0;") < schedule_formatter_compact.index(schedule_guard)
+assert schedule_formatter_compact.index(schedule_guard) < schedule_formatter_compact.index("strncpy(time_s,time+0,4);")
+assert "firewall_schedule_is_active" in POLICY
+assert "test_schedule_values" not in TEST  # schedule policy has its own focused fixture below
+
+# URL filters use checked reads and copy the first shared NVRAM value before
+# performing the second lookup.
+url_schedule_reader = body(SOURCE, "timematch_conv(char *mstr")
+url_schedule_compact = "".join(url_schedule_reader.split())
+url_date_read = url_schedule_compact.index(
+    "firewall_read_string_setting_with_presence(nv_date,&date_value,&date_present)")
+url_date_error = url_schedule_compact.index("if(status!=0)", url_date_read)
+url_date_copy = url_schedule_compact.index(
+    'firewall_schedule_copy_checked_value(0,date_present,date_value,"1111111",date_buffer,sizeof(date_buffer))',
+    url_date_error)
+url_time_read = url_schedule_compact.index(
+    "firewall_read_string_setting_with_presence(nv_time,&time_value,&time_present)",
+    url_date_copy)
+url_time_error = url_schedule_compact.index("if(status!=0)", url_time_read)
+url_time_copy = url_schedule_compact.index(
+    'firewall_schedule_copy_checked_value(0,time_present,time_value,"00002359",time_buffer,sizeof(time_buffer))',
+    url_time_error)
+url_format = url_schedule_compact.index(
+    "returntimematch_conv_values(mstr,date_buffer,time_buffer);", url_time_copy)
+assert url_date_read < url_date_error < url_date_copy < url_time_read < url_time_error < url_time_copy < url_format
+
+# Lightweight Filter and indexed MAC schedules follow the same pointer-lifetime
+# rule and treat oversized/present-empty values as inactive, not all-time.
+lw_schedule_reader = body(SOURCE, "timematch_lw_filter_conv(char *mstr)")
+lw_schedule_compact = "".join(lw_schedule_reader.split())
+lw_date_read = lw_schedule_compact.index(
+    'firewall_read_string_setting_with_presence("filter_lw_date_x",&date_value,&date_present)')
+lw_date_error = lw_schedule_compact.index("if(status!=0)", lw_date_read)
+lw_date_default = lw_schedule_compact.index(
+    'firewall_schedule_value_or_default(date_present,date_value,"1111111")',
+    lw_date_error)
+lw_date_length = lw_schedule_compact.index("value_len=strlen(date_value);", lw_date_default)
+lw_date_limit = lw_schedule_compact.index(
+    "if(value_len>=sizeof(date_buffer))return0;", lw_date_length)
+lw_date_copy = lw_schedule_compact.index(
+    "memcpy(date_buffer,date_value,value_len+1);", lw_date_limit)
+lw_time_read = lw_schedule_compact.index(
+    'firewall_read_string_setting_with_presence("filter_lw_time_x",&time_value,&time_present)',
+    lw_date_copy)
+lw_time_default = lw_schedule_compact.index(
+    'firewall_schedule_value_or_default(time_present,time_value,"00002359")',
+    lw_time_read)
+lw_time_length = lw_schedule_compact.index("value_len=strlen(time_value);", lw_time_default)
+lw_time_limit = lw_schedule_compact.index(
+    "if(value_len>=sizeof(time_buffer))return0;", lw_time_length)
+lw_time_copy = lw_schedule_compact.index(
+    "memcpy(time_buffer,time_value,value_len+1);", lw_time_limit)
+lw_format = lw_schedule_compact.index(
+    "returntimematch_conv_values(mstr,date_buffer,time_buffer);", lw_time_copy)
+assert (lw_date_read < lw_date_error < lw_date_default < lw_date_length < lw_date_limit <
+        lw_date_copy < lw_time_read < lw_time_default < lw_time_length < lw_time_limit <
+        lw_time_copy < lw_format)
+
+mac_schedule_reader = body(SOURCE, "firewall_read_mac_filter_schedule(char *match, int index)")
+mac_schedule_compact = "".join(mac_schedule_reader.split())
+mac_date_read = mac_schedule_compact.index(
+    'firewall_read_indexed_string_setting_with_presence("macfilter_date_x",index,&date_value,&date_present)')
+mac_date_error = mac_schedule_compact.index("if(status!=0)", mac_date_read)
+mac_date_default = mac_schedule_compact.index(
+    'firewall_schedule_value_or_default(date_present,date_value,"1111111")',
+    mac_date_error)
+mac_date_length = mac_schedule_compact.index("value_len=strlen(date_value);", mac_date_default)
+mac_date_copy = mac_schedule_compact.index(
+    "memcpy(date_buffer,date_value,value_len+1);", mac_date_length)
+mac_time_read = mac_schedule_compact.index(
+    'firewall_read_indexed_string_setting_with_presence("macfilter_time_x",index,&time_value,&time_present)',
+    mac_date_copy)
+mac_time_error = mac_schedule_compact.index("if(status!=0)", mac_time_read)
+mac_time_default = mac_schedule_compact.index(
+    'firewall_schedule_value_or_default(time_present,time_value,"00002359")',
+    mac_time_error)
+mac_time_length = mac_schedule_compact.index("value_len=strlen(time_value);", mac_time_default)
+mac_time_copy = mac_schedule_compact.index(
+    "memcpy(time_buffer,time_value,value_len+1);", mac_time_length)
+mac_format = mac_schedule_compact.index(
+    "returntimematch_conv_values(match,date_buffer,time_buffer);", mac_time_copy)
+assert (mac_date_read < mac_date_error < mac_date_default < mac_date_length < mac_date_copy <
+        mac_time_read < mac_time_error < mac_time_default < mac_time_length < mac_time_copy <
+        mac_format)
+assert "if(value_len>=sizeof(date_buffer))date_buffer[0]='\\\\0';else" in mac_schedule_compact
+assert "if(value_len>=sizeof(time_buffer))time_buffer[0]='\\\\0';else" in mac_schedule_compact
+
+# Preserve restrictive allow-list semantics even when an individual row's
+# schedule is inactive: count the valid configured MAC row before checking its
+# schedule, skip inactive rows, and retain the chain's terminal DROP.
+mac_emitter = body(SOURCE, "include_mac_filter(FILE *fp, int mac_filter_mode, int num_entries,")
+mac_emitter_compact = "".join(mac_emitter.split())
+mac_count = mac_emitter_compact.index("mac_num++;")
+mac_schedule_read = mac_emitter_compact.index("schedule_status=firewall_read_mac_filter_schedule(mac_timematch,i);")
+mac_schedule_error = mac_emitter_compact.index("if(schedule_status<0)goto failed;", mac_schedule_read)
+mac_schedule_inactive = mac_emitter_compact.index("if(schedule_status==0)continue;", mac_schedule_error)
+mac_rule_write = mac_emitter_compact.index("if(fprintf(fp,", mac_schedule_inactive)
+mac_allowlist_drop = mac_emitter_compact.index(
+    "if(mac_filter_mode!=2&&mac_num>0)fprintf(", mac_rule_write)
+assert mac_count < mac_schedule_read < mac_schedule_error < mac_schedule_inactive < mac_rule_write < mac_allowlist_drop
+
+# Both IP families abort staged publication on checked MAC/URL schedule read
+# failures. Lightweight Filter applies only after a valid active schedule.
+for signature in ("ipt_filter_rules(char *man_if", "ip6t_filter_rules(char *man_if"):
+    builder = body(SOURCE, signature)
+    compact_builder = "".join(builder.split())
+    mac_call = compact_builder.index("include_mac_filter(")
+    mac_gate = compact_builder.index("if(include_mac_filter(", mac_call)
+    mac_abort = compact_builder.index("firewall_abort_core_restore_after_staging_failure();", mac_gate)
+    mac_remove = compact_builder.index('firewall_remove_rule_file(ipt_file,"Firewallrulefile");', mac_abort)
+    mac_return = compact_builder.index("return-1;", mac_remove)
+    assert mac_call < mac_gate < mac_abort < mac_remove < mac_return
+    url_call = compact_builder.index(
+        'url_schedule_status=timematch_conv(timematch,"url_date_x","url_time_x");')
+    url_gate = compact_builder.index("if(url_schedule_status<0)", url_call)
+    url_abort = compact_builder.index("firewall_abort_core_restore_after_staging_failure();", url_gate)
+    url_remove = compact_builder.index('firewall_remove_rule_file(ipt_file,"Firewallrulefile");', url_abort)
+    url_return = compact_builder.index("return-1;", url_remove)
+    url_active = compact_builder.index("if(url_schedule_status>0)", url_return)
+    assert url_call < url_gate < url_abort < url_remove < url_return < url_active
+
+ipv4_filter_builder = body(SOURCE, "ipt_filter_rules(char *man_if")
+ipv4_filter_compact = "".join(ipv4_filter_builder.split())
+lw_call = ipv4_filter_compact.index("lw_schedule_status=timematch_lw_filter_conv(timematch);")
+lw_gate = ipv4_filter_compact.index("if(lw_schedule_status<0)", lw_call)
+lw_abort = ipv4_filter_compact.index("firewall_abort_core_restore_after_staging_failure();", lw_gate)
+lw_remove = ipv4_filter_compact.index('firewall_remove_rule_file(ipt_file,"Firewallrulefile");', lw_abort)
+lw_return = ipv4_filter_compact.index("return-1;", lw_remove)
+lw_active = ipv4_filter_compact.index("if(lw_schedule_status>0)", lw_return)
+lw_include = ipv4_filter_compact.index("lw_status=include_lw_filter(", lw_active)
+assert lw_call < lw_gate < lw_abort < lw_remove < lw_return < lw_active < lw_include
+
+print("Firewall IP NVRAM snapshot, builder transaction and schedule integration contract: PASS")
