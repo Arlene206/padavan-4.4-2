@@ -9,6 +9,7 @@ SOURCE = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch.c"
 POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h"
 MESSAGE_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_message_alloc_policy.h"
 DRIVER_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_driver_policy.h"
+RESET_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_reset_policy.h"
 MAKEFILE = ROOT / "trunk/user/usb-modeswitch/Makefile"
 TEST = ROOT / "trunk/user/usb-modeswitch/tests/argument_bounds.c"
 WORKFLOW = ROOT / ".github/workflows/usb-modeswitch-argument-bounds.yml"
@@ -25,6 +26,7 @@ source = SOURCE.read_text()
 policy = POLICY.read_text()
 message_policy = MESSAGE_POLICY.read_text()
 driver_policy = DRIVER_POLICY.read_text()
+reset_policy = RESET_POLICY.read_text()
 makefile = MAKEFILE.read_text()
 test = TEST.read_text()
 workflow = WORKFLOW.read_text()
@@ -250,6 +252,26 @@ detach_disconnect_abort = detach.index("abortExit();", detach_disconnect_free)
 detach_success = detach.index("if (ret == 0)", detach_call)
 if not detach_call < detach_disconnect < detach_disconnect_free < detach_disconnect_abort < detach_success:
     fail("kernel-driver detach must abort on disconnect before accepting or continuing the result")
+
+if '#include "usb_modeswitch_reset_policy.h"' not in source or \
+   "usb_modeswitch_reset_error_is_terminal" not in reset_policy or \
+   "test_reset_terminal_error_policy" not in test:
+    fail("USB reset retry policy must be shared by production and regression tests")
+reset_start = source.index("void resetUSB ()")
+reset_end = source.index("int switchSendMessage", reset_start)
+reset = source[reset_start:reset_end]
+reset_call = reset.index("success = libusb_reset_device(devh);")
+reset_terminal = reset.index(
+    "if (usb_modeswitch_reset_error_is_terminal(", reset_call
+)
+reset_break = reset.index("break;", reset_terminal)
+reset_retry_limit = reset.index("if (bpoint > 100)", reset_terminal)
+reset_close = reset.index("libusb_close(devh);", reset_break)
+reset_null = reset.index("devh = NULL;", reset_close)
+if not reset_call < reset_terminal < reset_break < reset_retry_limit < reset_close < reset_null:
+    fail("USB reset must stop retrying terminal errors and close/clear the invalidated handle")
+if "resetUSB();\n\t\tdevh = NULL;" in source:
+    fail("main must not discard the reset handle before resetUSB closes it")
 
 if "config->interface[i].altsetting[0].bInterfaceNumber" not in detach or \
    "libusb_kernel_driver_active(devh, interface_number)" not in detach or \

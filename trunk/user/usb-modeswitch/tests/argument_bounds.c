@@ -5,6 +5,7 @@
 
 #include "usb_modeswitch_argument_policy.h"
 #include "usb_modeswitch_driver_policy.h"
+#include "usb_modeswitch_reset_policy.h"
 #include "usb_modeswitch_message_alloc_policy.h"
 #include "usb_modeswitch_dispatcher_argument_policy.h"
 
@@ -339,6 +340,52 @@ test_driver_disconnect_error_policy(void)
         usb_modeswitch_driver_error_is_disconnect(
             TEST_LIBUSB_ERROR_OTHER, TEST_LIBUSB_ERROR_NO_DEVICE))
         return fail("only LIBUSB_ERROR_NO_DEVICE must abort driver scanning");
+
+    return 0;
+}
+
+
+static int
+test_reset_terminal_error_policy(void)
+{
+    enum {
+        TEST_LIBUSB_ERROR_NO_DEVICE = -4,
+        TEST_LIBUSB_ERROR_NOT_FOUND = -5,
+        TEST_LIBUSB_ERROR_NOT_SUPPORTED = -12,
+        TEST_LIBUSB_ERROR_OTHER = -99
+    };
+
+    if (!usb_modeswitch_reset_error_is_terminal(
+            TEST_LIBUSB_ERROR_NOT_FOUND,
+            TEST_LIBUSB_ERROR_NOT_FOUND,
+            TEST_LIBUSB_ERROR_NO_DEVICE,
+            TEST_LIBUSB_ERROR_NOT_SUPPORTED) ||
+        !usb_modeswitch_reset_error_is_terminal(
+            TEST_LIBUSB_ERROR_NO_DEVICE,
+            TEST_LIBUSB_ERROR_NOT_FOUND,
+            TEST_LIBUSB_ERROR_NO_DEVICE,
+            TEST_LIBUSB_ERROR_NOT_SUPPORTED) ||
+        !usb_modeswitch_reset_error_is_terminal(
+            TEST_LIBUSB_ERROR_NOT_SUPPORTED,
+            TEST_LIBUSB_ERROR_NOT_FOUND,
+            TEST_LIBUSB_ERROR_NO_DEVICE,
+            TEST_LIBUSB_ERROR_NOT_SUPPORTED) ||
+        usb_modeswitch_reset_error_is_terminal(
+            TEST_LIBUSB_ERROR_OTHER,
+            TEST_LIBUSB_ERROR_NOT_FOUND,
+            TEST_LIBUSB_ERROR_NO_DEVICE,
+            TEST_LIBUSB_ERROR_NOT_SUPPORTED) ||
+        usb_modeswitch_reset_error_is_terminal(
+            -6,
+            TEST_LIBUSB_ERROR_NOT_FOUND,
+            TEST_LIBUSB_ERROR_NO_DEVICE,
+            TEST_LIBUSB_ERROR_NOT_SUPPORTED) ||
+        usb_modeswitch_reset_error_is_terminal(
+            0,
+            TEST_LIBUSB_ERROR_NOT_FOUND,
+            TEST_LIBUSB_ERROR_NO_DEVICE,
+            TEST_LIBUSB_ERROR_NOT_SUPPORTED))
+        return fail("reset retry policy must stop only for re-enumeration/disconnect/unsupported errors");
 
     return 0;
 }
@@ -696,6 +743,9 @@ main(void)
     if (test_driver_disconnect_error_policy() != 0)
         return 1;
     puts("USB modeswitch disconnected-device driver error policy: PASS");
+    if (test_reset_terminal_error_policy() != 0)
+        return 1;
+    puts("USB modeswitch reset terminal-error policy: PASS");
     if (test_device_descriptor_scan_failure_policy() != 0)
         return 1;
     puts("USB modeswitch device descriptor scan failure policy: PASS");

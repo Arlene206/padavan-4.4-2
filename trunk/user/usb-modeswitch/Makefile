@@ -12,7 +12,7 @@ SBINDIR     = $(PREFIX)/sbin
 
 all: $(PROG)
 
-$(PROG): $(OBJS) usb_modeswitch.h usb_modeswitch_argument_policy.h usb_modeswitch_driver_policy.h usb_modeswitch_message_alloc_policy.h
+$(PROG): $(OBJS) usb_modeswitch.h usb_modeswitch_argument_policy.h usb_modeswitch_driver_policy.h usb_modeswitch_reset_policy.h usb_modeswitch_message_alloc_policy.h
 	$(CC) -o $(PROG) $(OBJS) $(CFLAGS) $(LIBS) $(LDFLAGS)
 
 clean:

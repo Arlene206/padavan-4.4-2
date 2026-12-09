@@ -59,6 +59,7 @@
 
 #include "usb_modeswitch_argument_policy.h"
 #include "usb_modeswitch_driver_policy.h"
+#include "usb_modeswitch_reset_policy.h"
 #include "usb_modeswitch_message_alloc_policy.h"
 #include "usb_modeswitch.h"
 
@@ -874,7 +875,6 @@ int main(int argc, char **argv)
 
 	if (ResetUSB) {
 		resetUSB();
-		devh = NULL;
 	}
 
 	if (searchMode == SEARCH_BUSDEV && sysmode) {
@@ -1137,6 +1137,14 @@ void resetUSB ()
 			fflush(output);
 		}
 		bpoint++;
+		if (usb_modeswitch_reset_error_is_terminal(
+				success, LIBUSB_ERROR_NOT_FOUND,
+				LIBUSB_ERROR_NO_DEVICE, LIBUSB_ERROR_NOT_SUPPORTED)) {
+			SHOW_PROGRESS(output,
+				" Reset cannot be retried (error %d); close the handle and rediscover the device\n",
+				success);
+			break;
+		}
 		if (bpoint > 100) {
 			SHOW_PROGRESS(output," Reset USB device failed with error %d", success);
 			fprintf(stderr,"Reset USB device failed with error %d", success);
@@ -1146,6 +1154,16 @@ void resetUSB ()
 
 	if ( success == 0 )
 		SHOW_PROGRESS(output,"\n Device was reset\n");
+
+	/*
+	 * Reset can invalidate the handle when the device re-enumerates. The
+	 * caller intentionally performs no more I/O in either case, so close
+	 * the handle exactly once before forgetting it.
+	 */
+	if (devh != NULL) {
+		libusb_close(devh);
+		devh = NULL;
+	}
 }
 
 
