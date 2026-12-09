@@ -280,7 +280,7 @@ void eloop_run(void)
 	 * atomically installs original_mask while sleeping, so a signal cannot
 	 * slip between checking the pending flags and entering the wait.
 	 */
-	while (!eloop.terminate && (eloop.timeout || eloop.reader_count > 0))
+	while (!eloop.terminate && (eloop.timeout || eloop.reader_count > 0 || eloop.signal_count > 0))
 	{
 		eloop_process_pending_signals();
 		if (eloop.terminate)

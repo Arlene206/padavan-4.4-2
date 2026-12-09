@@ -46,6 +46,7 @@ assert register_read.index("sock >= FD_SETSIZE") < register_read.index("realloc(
 
 run = body(ELOOP, "void eloop_run(void)")
 assert "sigprocmask(SIG_BLOCK" in run
+assert "eloop.signal_count > 0" in run
 assert "pselect(" in run
 assert "eloop_process_pending_signals();" in run
 pselect_call = run.index("res = pselect(")
@@ -78,6 +79,7 @@ for marker in (
     "test_registered_signal_must_be_catchable",
     "test_pending_signal_dispatches_only_inside_event_loop",
     "test_signal_interrupts_pselect_without_losing_wakeup",
+    "test_signal_only_registration_keeps_loop_active",
 ):
     assert marker in TEST
 

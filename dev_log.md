@@ -1,3 +1,11 @@
+## 2026-12-09 — Keep 802.1x event loop alive for signal-only registrations
+
+- `eloop_run()` stopped whenever no timeout or read descriptor existed, even if one or more signals had been registered. A signal-only consumer therefore returned before waiting for or dispatching its requested signal. The existing tests always registered a pipe reader alongside signals and missed this case.
+- Included `signal_count` in the event-loop continuation condition. Added a fork-based regression that sends SIGUSR2 into a signal-only `pselect(0, ...)` wait and verifies the callback runs inside the loop, plus a source-contract assertion.
+- Parent main: `b3369c4cbb6b6e7badefc3c1be7bf4f615fad4a2`. Exact-SHA GNU89/ASan/UBSan regression is pending; no router/device test is claimed.
+
+---
+
 ## 2026-12-09 — Do not treat arbitrary libusb probe errors as modem disappearance
 
 - `checkSuccess()` treated every negative `libusb_claim_interface()` result as proof that the original modem had disconnected. That includes `LIBUSB_ERROR_BUSY`, `LIBUSB_ERROR_ACCESS`, and other failures that do not establish removal; with no target VID/PID supplied, the false disappearance was reported as a successful mode switch.

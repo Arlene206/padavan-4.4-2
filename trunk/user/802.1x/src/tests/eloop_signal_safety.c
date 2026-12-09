@@ -135,12 +135,52 @@ test_signal_interrupts_pselect_without_losing_wakeup(void)
 	close(pipefd[1]);
 }
 
+static void
+test_signal_only_registration_keeps_loop_active(void)
+{
+	pid_t parent_pid;
+	pid_t child_pid;
+	pid_t waited;
+	int status = 0;
+
+	eloop_init(NULL);
+	assert(eloop_register_signal(SIGUSR2, test_signal_callback, NULL) == 0);
+	callback_count = 0;
+	callback_ran_in_loop = 0;
+	loop_active = 1;
+	parent_pid = getpid();
+
+	child_pid = fork();
+	assert(child_pid >= 0);
+	if (child_pid == 0) {
+		usleep(100000);
+		if (kill(parent_pid, SIGUSR2) != 0)
+			_exit(1);
+		_exit(0);
+	}
+
+	/* No read sockets or timeouts: the registered signal is the only event. */
+	eloop_run();
+	loop_active = 0;
+	do {
+		waited = waitpid(child_pid, &status, 0);
+	} while (waited < 0 && errno == EINTR);
+
+	assert(waited == child_pid);
+	assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+	assert(callback_count == 1);
+	assert(callback_ran_in_loop == 1);
+	eloop_destroy();
+}
+
+
 int
 main(void)
 {
 	test_descriptor_registration_is_bounded();
 	test_registered_signal_must_be_catchable();
 	test_pending_signal_dispatches_only_inside_event_loop();
+	test_signal_only_registration_keeps_loop_active();
 	test_signal_interrupts_pselect_without_losing_wakeup();
 	puts("802.1x event-loop signal and descriptor safety regression: PASS");
 	return 0;
