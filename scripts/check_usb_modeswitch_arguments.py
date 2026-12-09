@@ -10,6 +10,7 @@ POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h"
 MESSAGE_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_message_alloc_policy.h"
 DRIVER_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_driver_policy.h"
 RESET_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_reset_policy.h"
+TRANSFER_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_transfer_policy.h"
 MAKEFILE = ROOT / "trunk/user/usb-modeswitch/Makefile"
 TEST = ROOT / "trunk/user/usb-modeswitch/tests/argument_bounds.c"
 WORKFLOW = ROOT / ".github/workflows/usb-modeswitch-argument-bounds.yml"
@@ -27,6 +28,7 @@ policy = POLICY.read_text()
 message_policy = MESSAGE_POLICY.read_text()
 driver_policy = DRIVER_POLICY.read_text()
 reset_policy = RESET_POLICY.read_text()
+transfer_policy = TRANSFER_POLICY.read_text()
 makefile = MAKEFILE.read_text()
 test = TEST.read_text()
 workflow = WORKFLOW.read_text()
@@ -272,6 +274,29 @@ if not reset_call < reset_terminal < reset_break < reset_retry_limit < reset_clo
     fail("USB reset must stop retrying terminal errors and close/clear the invalidated handle")
 if "resetUSB();\n\t\tdevh = NULL;" in source:
     fail("main must not discard the reset handle before resetUSB closes it")
+
+
+if '#include "usb_modeswitch_transfer_policy.h"' not in source or \
+   "usb_modeswitch_transfer_error_is_disconnect" not in transfer_policy or \
+   "test_transfer_disconnect_error_policy" not in test:
+    fail("transfer disconnect policy must be shared by production and regression tests")
+action_start = source.index("void switchActionMode ()")
+action_end = source.index("void switchSequansMode()", action_start)
+action_mode = source[action_start:action_end]
+action_transfer_count = (
+    action_mode.count("libusb_control_transfer(") +
+    action_mode.count("usb_interrupt_io(")
+)
+action_guard_count = action_mode.count("check_mobile_action_transfer(")
+if action_transfer_count == 0 or action_guard_count != action_transfer_count:
+    fail("every MobileAction control and interrupt transfer must check disconnect before the next request")
+guard_start = source.index("check_mobile_action_transfer(int ret)")
+guard_end = source.index("void switchActionMode ()", guard_start)
+guard = source[guard_start:guard_end]
+guard_disconnect = guard.index("usb_modeswitch_transfer_error_is_disconnect(")
+guard_abort = guard.index("abortExit();", guard_disconnect)
+if not guard_disconnect < guard_abort or "LIBUSB_ERROR_NO_DEVICE" not in guard:
+    fail("MobileAction disconnect must abort through shared resource cleanup")
 
 fatal_switch_functions = (
     ("void switchHuaweiMode ()", "void switchSierraMode ()"),
@@ -614,6 +639,7 @@ required_paths = {
     "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h",
     "trunk/user/usb-modeswitch/usb_modeswitch_driver_policy.h",
     "trunk/user/usb-modeswitch/usb_modeswitch_reset_policy.h",
+    "trunk/user/usb-modeswitch/usb_modeswitch_transfer_policy.h",
     "trunk/user/usb-modeswitch/tests/argument_bounds.c",
     "scripts/check_usb_modeswitch_arguments.py",
 }

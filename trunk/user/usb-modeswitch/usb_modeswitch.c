@@ -60,6 +60,7 @@
 #include "usb_modeswitch_argument_policy.h"
 #include "usb_modeswitch_driver_policy.h"
 #include "usb_modeswitch_reset_policy.h"
+#include "usb_modeswitch_transfer_policy.h"
 #include "usb_modeswitch_message_alloc_policy.h"
 #include "usb_modeswitch.h"
 
@@ -1431,6 +1432,24 @@ void switchPantechMode()
 #define MOBILE_ACTION_READLOOP1 63
 #define MOBILE_ACTION_READLOOP2 73
 
+/*
+ * A detached MobileAction device invalidates the handle. Check every transfer
+ * so an early disconnect cannot be hidden by a later request overwriting ret.
+ * Other protocol errors retain the legacy best-effort sequence.
+ */
+static int
+check_mobile_action_transfer(int ret)
+{
+	if (usb_modeswitch_transfer_error_is_disconnect(
+			ret, LIBUSB_ERROR_NO_DEVICE)) {
+		SHOW_PROGRESS(output,
+			" MobileAction device disconnected during control sequence. Abort\\n");
+		abortExit();
+	}
+	return ret;
+}
+
+
 /* The code here is statically derived from sniffing (and confirmed working).
  * However, I bet it could be simplified significantly.
  */
@@ -1440,43 +1459,43 @@ void switchActionMode ()
 	int ret, i;
 	SHOW_PROGRESS(output,"Send MobileAction control sequence ...\n");
 	memcpy(buffer, "\xb0\x04\x00\x00\x02\x90\x26\x86", SIZE);
-	libusb_control_transfer(devh, LIBUSB_REQUEST_TYPE_CLASS | LIBUSB_RECIPIENT_INTERFACE | LIBUSB_ENDPOINT_OUT,
-			0x09, 0x0300, 0, buffer, SIZE, 1000);
+	check_mobile_action_transfer(libusb_control_transfer(devh, LIBUSB_REQUEST_TYPE_CLASS | LIBUSB_RECIPIENT_INTERFACE | LIBUSB_ENDPOINT_OUT,
+			0x09, 0x0300, 0, buffer, SIZE, 1000));
 
 	memcpy(buffer, "\xb0\x04\x00\x00\x02\x90\x26\x86", SIZE);
-	libusb_control_transfer(devh, LIBUSB_REQUEST_TYPE_CLASS | LIBUSB_RECIPIENT_INTERFACE | LIBUSB_ENDPOINT_OUT,
-			0x09, 0x0300, 0, buffer, SIZE, 1000);
+	check_mobile_action_transfer(libusb_control_transfer(devh, LIBUSB_REQUEST_TYPE_CLASS | LIBUSB_RECIPIENT_INTERFACE | LIBUSB_ENDPOINT_OUT,
+			0x09, 0x0300, 0, buffer, SIZE, 1000));
 
-	usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000);
-	usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000);
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000));
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000));
 	memcpy(buffer, "\x37\x01\xfe\xdb\xc1\x33\x1f\x83", SIZE);
-	usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000);
-	usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000);
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000));
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000));
 	memcpy(buffer, "\x37\x0e\xb5\x9d\x3b\x8a\x91\x51", SIZE);
-	usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000);
-	usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000);
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000));
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000));
 	memcpy(buffer, "\x34\x87\xba\x0d\xfc\x8a\x91\x51", SIZE);
-	usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000);
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000));
 	for (i=0; i < MOBILE_ACTION_READLOOP1; i++) {
-		usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000);
+		check_mobile_action_transfer(usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000));
 	}
 	memcpy(buffer, "\x37\x01\xfe\xdb\xc1\x33\x1f\x83", SIZE);
-	usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000);
-	usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000);
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000));
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000));
 	memcpy(buffer, "\x37\x0e\xb5\x9d\x3b\x8a\x91\x51", SIZE);
-	usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000);
-	usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000);
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000));
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000));
 	memcpy(buffer, "\x34\x87\xba\x0d\xfc\x8a\x91\x51", SIZE);
-	usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000);
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000));
 	for (i=0; i < MOBILE_ACTION_READLOOP2; i++) {
-		usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000);
+		check_mobile_action_transfer(usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000));
 	}
 	memcpy(buffer, "\x33\x04\xfe\x00\xf4\x6c\x1f\xf0", SIZE);
-	usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000);
-	usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000);
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000));
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000));
 	memcpy(buffer, "\x32\x07\xfe\xf0\x29\xb9\x3a\xf0", SIZE);
-	ret = usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000);
-	usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000);
+	ret = check_mobile_action_transfer(usb_interrupt_io(devh, EP_OUT, buffer, SIZE, 1000));
+	check_mobile_action_transfer(usb_interrupt_io(devh, EP_IN, buffer, SIZE, 1000));
 	if (ret < 0) {
 		SHOW_PROGRESS(output," MobileAction control sequence did not complete\n"
 			" Last error was %d\n",ret);

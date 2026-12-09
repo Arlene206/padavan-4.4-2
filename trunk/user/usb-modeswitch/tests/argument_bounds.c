@@ -6,6 +6,7 @@
 #include "usb_modeswitch_argument_policy.h"
 #include "usb_modeswitch_driver_policy.h"
 #include "usb_modeswitch_reset_policy.h"
+#include "usb_modeswitch_transfer_policy.h"
 #include "usb_modeswitch_message_alloc_policy.h"
 #include "usb_modeswitch_dispatcher_argument_policy.h"
 
@@ -392,6 +393,34 @@ test_reset_terminal_error_policy(void)
 
 
 static int
+test_transfer_disconnect_error_policy(void)
+{
+    enum {
+        TEST_LIBUSB_ERROR_NO_DEVICE = -4,
+        TEST_LIBUSB_ERROR_PIPE = -9,
+        TEST_LIBUSB_ERROR_TIMEOUT = -7,
+        TEST_LIBUSB_ERROR_OTHER = -99
+    };
+
+    if (!usb_modeswitch_transfer_error_is_disconnect(
+            TEST_LIBUSB_ERROR_NO_DEVICE, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        usb_modeswitch_transfer_error_is_disconnect(
+            0, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        usb_modeswitch_transfer_error_is_disconnect(
+            8, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        usb_modeswitch_transfer_error_is_disconnect(
+            TEST_LIBUSB_ERROR_PIPE, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        usb_modeswitch_transfer_error_is_disconnect(
+            TEST_LIBUSB_ERROR_TIMEOUT, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        usb_modeswitch_transfer_error_is_disconnect(
+            TEST_LIBUSB_ERROR_OTHER, TEST_LIBUSB_ERROR_NO_DEVICE))
+        return fail("only LIBUSB_ERROR_NO_DEVICE must stop the MobileAction sequence");
+
+    return 0;
+}
+
+
+static int
 test_device_descriptor_scan_failure_policy(void)
 {
     if (!usb_modeswitch_device_scan_result_is_error(
@@ -746,6 +775,9 @@ main(void)
     if (test_reset_terminal_error_policy() != 0)
         return 1;
     puts("USB modeswitch reset terminal-error policy: PASS");
+    if (test_transfer_disconnect_error_policy() != 0)
+        return 1;
+    puts("USB modeswitch transfer disconnect error policy: PASS");
     if (test_device_descriptor_scan_failure_policy() != 0)
         return 1;
     puts("USB modeswitch device descriptor scan failure policy: PASS");
