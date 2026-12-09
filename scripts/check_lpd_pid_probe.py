@@ -51,12 +51,14 @@ require("lpd_server_pid_is_alive((pid_t)serverpid)" in server_active and
         "kill(" not in server_active,
         "server PID-file status must use the same positive-PID probe")
 
-for token in ("pid <= 0", "probe_status == 0",
-              "probe_status < 0 && probe_errno == EPERM"):
-    require(token in policy, "shared liveness policy must retain " + token)
+for token in ("pid <= 0",
+              "probe_status < 0 && probe_errno == ESRCH",
+              "return 1;"):
+    require(token in policy, "shared fail-closed liveness policy must retain " + token)
 for marker in ("test_success_means_alive_even_with_stale_errno",
                "test_permission_denied_still_means_alive",
-               "test_disappearance_and_other_errors_are_not_alive",
+               "test_only_esrch_proves_disappearance",
+               "test_unexpected_probe_errors_fail_closed",
                "test_only_positive_pid_values_are_accepted"):
     require(marker in test, "PID probe regression must retain " + marker)
 
@@ -105,11 +107,10 @@ require("process_inventory_scan(\"lpd\", &snapshot)" in identity_status and
         "process_identity_validate(\"lpd\"" in identity_status,
         "exported LPD owner check must preserve procfs tri-state and exact-generation validation")
 remove_done = body(jobs_source, "int Remove_done_jobs( void )")
-require('Find_first_key(&job.info, "SERVER_IDENTITY",' in remove_done and
-        "if (server_identity_present)" in remove_done and
-        "server_identity ?" in remove_done and
-        "lpd_job_server_identity_status((pid_t)pid, server_identity)" in remove_done,
-        "done-job retention must fail closed on a bare or unparseable identity marker")
+require("lpd_server_job_pid_is_alive(&job.info)" in remove_done and
+        "kill(" not in remove_done and
+        "lpd_job_server_identity_status(" not in remove_done,
+        "done-job retention must share generation-aware fail-closed PID probing with queue scheduling")
 require("lpd_job_server_identity_status(pid_t expected_pid, const char *record);" in jobs_header,
         "job-owner generation check must be declared for getqueue.c")
 require("int lpd_server_job_pid_is_alive(struct line_list *job_info);" in getqueue_header and

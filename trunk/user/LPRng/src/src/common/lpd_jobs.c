@@ -3250,9 +3250,7 @@ int Remove_done_jobs( void )
 	char *id;
 	int removed = 0;
 	time_t tm;
-	int job_index, info_index, pid, remove, error, done, incoming;
-	int owner_state, server_identity_present;
-	char *server_identity;
+	int job_index, info_index, remove, error, done, incoming;
 	struct line_list info;
 	char tval[SMALLBUFFER];
 
@@ -3287,25 +3285,15 @@ int Remove_done_jobs( void )
 		DEBUG3("Remove_done_jobs: remove 0x%x, done 0x%x, error 0x%x, incoming 0x%x",
 			remove, done, error, incoming );
 		if( !remove ) continue;
-		pid = Find_flag_value(&job.info,SERVER,Value_sep);
-		server_identity_present = Find_first_key(&job.info, "SERVER_IDENTITY",
-							 Value_sep, 0) == 0;
-		server_identity = Find_str_value(&job.info,"SERVER_IDENTITY",Value_sep);
-		if (server_identity_present) {
-			owner_state = server_identity ?
-				lpd_job_server_identity_status((pid_t)pid, server_identity) : -1;
-			if (owner_state != 0) {
-				DEBUG3("Remove_done_jobs: '%s' owner %d is active or unverified (state %d)",
-				       hold_file, pid, owner_state );
-				continue;
-			}
-		} else if (pid > 1) {
-			/* Old hold files lack start_time; keep them if liveness is uncertain. */
-			if (kill(pid, 0) == 0 || errno != ESRCH) {
-				DEBUG3("Remove_done_jobs: '%s' legacy owner %d is active or unverified",
-				       hold_file, pid );
-				continue;
-			}
+		/*
+		 * Use the same generation-aware, fail-closed liveness decision as
+		 * queue scheduling. Only ESRCH proves a legacy PID has disappeared;
+		 * UNKNOWN probes must not authorize deletion of an active job.
+		 */
+		if (lpd_server_job_pid_is_alive(&job.info)) {
+			DEBUG3("Remove_done_jobs: '%s' owner is active or unverified",
+			       hold_file );
+			continue;
 		}
 		if( Done_jobs_max_age_DYN > 0
 			&& ( (error && (tm - error) > Done_jobs_max_age_DYN)
