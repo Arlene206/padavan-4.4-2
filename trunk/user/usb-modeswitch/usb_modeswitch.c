@@ -2612,7 +2612,7 @@ void printVersion()
 
 void printHelp()
 {
-	fprintf(output,"\nUsage: usb_modeswitch [<params>] [-c filename]\n\n"
+	fprintf(output,"\nUsage: usb_modeswitch [<params>] [-c filename | -f text | -t]\n\n"
 	" -h, --help                    this help\n"
 	" -e, --version                 print version information and exit\n"
 	" -j, --find-mbim               return config no. with MBIM interface, exit\n\n"

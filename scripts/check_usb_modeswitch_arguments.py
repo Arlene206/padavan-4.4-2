@@ -222,6 +222,9 @@ if "usb_modeswitch_copy_config_string" not in policy or \
 if "usb_modeswitch_copy_config_string(" not in header or \
    "sizeof(Str)" not in header or "strcpy(Str, TempPP)" in header:
     fail("ParseParamString must use a destination-capacity-aware copy")
+
+if "Usage: usb_modeswitch [<params>] [-c filename | -f text | -t]" not in source:
+    fail("CLI usage synopsis must include every supported config input form")
 if "Abort" + chr(92) * 2 + "n" in header:
     fail("ParseParamString diagnostic must use a real newline escape")
 
@@ -771,4 +774,5 @@ if not required_paths.issubset(push_paths):
     fail(f"workflow trigger omitted required paths: {sorted(required_paths - push_paths)}")
 
 print("USB modeswitch config string destination capacity policy: PASS")
+print("USB modeswitch config-source help synopsis policy: PASS")
 print("USB modeswitch argument source check: PASS")

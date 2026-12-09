@@ -1,3 +1,11 @@
+## 2026-12-09 — Show all supported config input forms in CLI usage
+
+- The interactive help synopsis only advertised `-c filename` although the same help text and man page also support the mutually exclusive `-f text` and `-t` sources. Expanded the synopsis to show all three accepted input forms.
+- Added a production-source checker assertion so the synopsis cannot silently regress. The focused USB modeswitch workflow already watches both changed files.
+- Parent main: `9ee9f0dd9d5320aa5544cb4e43b978ec88af35ba`. Exact-head GNU89/ASan/UBSan and Python source/CI contract results are pending; no firmware or hardware validation is claimed.
+
+---
+
 ## 2026-12-09 — Finish bounded USB config string and source contracts
 
 - `ParseParamString` now routes its four existing fixed-buffer fields through `usb_modeswitch_copy_config_string`, checking the actual destination capacity before copying and preserving the destination on failure. The regression covers exact-fit success, one-byte overflow rejection and invalid arguments.
