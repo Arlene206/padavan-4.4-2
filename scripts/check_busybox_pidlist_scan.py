@@ -715,9 +715,20 @@ require("PSSCAN_START_TIME" in pgrep_main and
         "pending_pids[kept++] = pending_pids[i];" in pgrep_main and
         "pgrep_pid_start_time_preferred" in PGREP_POLICY and
         "pgrep_pid_scan_error_blocks_signal(scan_error)" in pgrep_main and
-        "pgrep_pid_scan_error_blocks_signal(scan_error," not in pgrep_main and
-        "break;" not in pgrep_main[pgrep_select:pgrep_stage_grow],
+        "pgrep_pid_scan_error_blocks_signal(scan_error," not in pgrep_main,
         "pgrep/pkill -o and -n must select by process start_time after a complete inventory; pkill then revalidates PID generations before signalling")
+
+selection_branch = pgrep_main[pgrep_select:pgrep_stage_grow]
+selection_first_break = selection_branch.index("break;")
+selection_last_break = selection_branch.rindex("break;")
+selection_continue = selection_branch.index("continue;", selection_last_break)
+require(selection_branch.count("break;") == 2 and
+        "if (preferred < 0)" in selection_branch and
+        selection_branch.index("identity_error = 1;") < selection_first_break <
+        selection_branch.index("if (!saved_cmd)") and
+        selection_branch.index("allocation_error = errno > 0 ? errno : ENOMEM;") <
+        selection_last_break < selection_continue,
+        "oldest/newest selection may stop scanning only after identity or allocation failure, never after the first candidate")
 
 selected_preflight = pgrep_main.index(
     "if (pkill && selected_cmd && selected_pid != 0"
