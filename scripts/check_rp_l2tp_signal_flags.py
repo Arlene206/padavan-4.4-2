@@ -31,7 +31,11 @@ assert '#include "rp_l2tp_signal_pipe_policy.h"' in SOURCE
 assert "rp_l2tp_signal_pipe_wakeup(Pipe[1], &PipeFull, sig, write);" in SOURCE
 assert "int saved_errno = errno;" in PIPE_HEADER
 assert "errno = saved_errno;" in PIPE_HEADER
+assert "write_errno == EAGAIN" in PIPE_HEADER
+assert "written == 1" in PIPE_HEADER
 assert "test_failed_signal_pipe_write_preserves_errno" in PIPE_TEST
+assert "test_interrupted_write_keeps_pipe_flag_clear_for_retry" in PIPE_TEST
+assert "test_successful_write_marks_pipe_readable" in PIPE_TEST
 assert "test_full_pipe_does_not_write_or_change_errno" in PIPE_TEST
 
 print("rp-l2tp event loop uses async-signal-safe flag and errno handling: PASS")
