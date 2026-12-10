@@ -78,7 +78,10 @@ clear_vlan = function_body(hal, "int rtk_hal_clear_vlan(void)")
 assert "return rtk_vlan_reset();" in clear_vlan
 tag_vlan = function_body(hal, "int rtk_hal_vlan_tag(struct ra_switch_ioctl_data *data)")
 assert tag_vlan.index("status = rtk_vlan_get(data->vid, &vlan);") < tag_vlan.index("return status;")
-assert "return rtk_vlan_set(data->vid, &vlan);" in tag_vlan
+assert "status = rtk_vlan_set(data->vid, &vlan);" in tag_vlan
+assert tag_vlan.rindex("return status;") > tag_vlan.index(
+    "status = rtk_vlan_set(data->vid, &vlan);"
+)
 mode_get = function_body(hal, "rtl8367c_vlan_mode_get(void *context")
 mode_set = function_body(hal, "rtl8367c_vlan_mode_set(void *context")
 assert "return rtk_vlan_get((rtk_vlan_t)vid, vlan);" in mode_get
