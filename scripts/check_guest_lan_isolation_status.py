@@ -104,10 +104,29 @@ ebtables_extensions = (
 ).read_text()
 assert "EXT_FUNC+=standard ip pkttype ip6" in ebtables_extensions
 
-iptables_mark_match = (
-    ROOT / "trunk/user/iptables/iptables-1.8.7/extensions/libxt_mark.c"
-).read_text()
+iptables_root = ROOT / "trunk/user/iptables/iptables-1.8.7"
+iptables_mark_match = (iptables_root / "extensions/libxt_mark.c").read_text()
+iptables_extension_makefile = (iptables_root / "extensions/GNUmakefile.in").read_text()
+iptables_configure = (iptables_root / "configure.ac").read_text()
+iptables_package_makefile = (ROOT / "trunk/user/iptables/Makefile").read_text()
 assert '.name          = "mark"' in iptables_mark_match
+# The IPv4/IPv6 -m mark rules need the libxt_mark matcher in the shipped
+# iptables binary. It is built from the libxt_ wildcard list; the mark
+# blacklist in configure.ac applies only to libebt_ (ebtables) modules.
+assert "pfx_build_mod := $(patsubst ${srcdir}/libxt_%.c,%,$(sort $(wildcard ${srcdir}/libxt_*.c)))" in iptables_extension_makefile
+assert "pfx_build_mod := $(filter-out @blacklist_modules@ @blacklist_x_modules@,${pfx_build_mod})" in iptables_extension_makefile
+assert "initext_func  := $(addprefix xt_,${pfx_build_mod})" in iptables_extension_makefile
+assert 'blacklist_x_modules=""' in iptables_configure
+xtables_blacklist_lines = [
+    line.strip() for line in iptables_configure.splitlines()
+    if line.strip().startswith("blacklist_modules=")
+]
+assert xtables_blacklist_lines and all(
+    "mark" not in line.split("=", 1)[1].lower()
+    for line in xtables_blacklist_lines
+)
+assert "--enable-static" in iptables_package_makefile
+assert "--disable-shared" in iptables_package_makefile
 
 # Isolated guest ingress must reach router services/WAN but never leak into
 # non-isolated bridge ports or be routed back onto the LAN bridge.
