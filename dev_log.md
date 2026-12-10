@@ -1,3 +1,11 @@
+## 2026-12-10 — Skip BCrelay egress interfaces whose bind raced with removal
+
+- Recoverable packet-socket bind handling intentionally leaves an unavailable interface slot with socket `-1` until the next discovery refresh. The transmit fan-out still attempted `sendto(-1, ...)`; `EBADF` is not a transient network error and could terminate the entire BCrelay daemon when a broadcast arrived during this window.
+- Skip unbound destination slots before packet mutation or `sendto()`. The PoPToP discovery checker now asserts that this guard is inside the egress fan-out and precedes the send call.
+- Exact-SHA PoPToP and XY-C1 validation pending; this is a bounded follow-up to the bind-race recovery slice.
+
+---
+
 ## 2026-12-10 — Fail closed on truncated BCrelay interface inventories and complete bind recovery
 
 - `SIOCGIFCONF` used a buffer sized exactly to the 255-entry application limit. Linux can silently truncate an oversized interface inventory; a full-length result therefore did not prove that the returned list was complete.

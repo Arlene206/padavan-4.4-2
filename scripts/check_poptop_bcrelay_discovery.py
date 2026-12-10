@@ -308,6 +308,15 @@ def main() -> None:
         raise AssertionError("bind callers must distinguish fatal errors from interface churn")
     if source.count("if (cur_ifsnr[i].sock_nr < 0)") < 3:
         raise AssertionError("unbound interfaces must be excluded from active-interface logs")
+    send_loop_start = source.index("/* going to relay a broadcast packet on all the other interfaces */")
+    send_loop_end = source.index("if (vnologging == 0 && relayed_any)", send_loop_start)
+    send_loop = source[send_loop_start:send_loop_end]
+    skip_unbound = "if (cur_ifsnr[j].sock_nr < 0)"
+    send_call = "sendto(cur_ifsnr[j].sock_nr"
+    if skip_unbound not in send_loop or send_call not in send_loop:
+        raise AssertionError("broadcast relay must skip discovered interfaces without a bound socket")
+    if send_loop.index(skip_unbound) > send_loop.index(send_call):
+        raise AssertionError("unbound interface guard must precede sendto")
     if source.count("continue;") < 5:
         raise AssertionError("transient discovery errors must skip only the current interface")
     if '#include "bcrelay_daemon_policy.h"' not in source:
