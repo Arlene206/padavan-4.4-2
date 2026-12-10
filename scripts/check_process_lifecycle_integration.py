@@ -2226,8 +2226,8 @@ assert stop_all_compact.index("wl_status=stop_8021x_wl();") < stop_all_compact.i
 )
 assert "if(wl_status!=0)" in stop_all_compact
 assert "if(rt_status!=0)" in stop_all_compact
-assert "return wl_status;" in stop_all_compact
-assert "return rt_status;" in stop_all_compact
+assert "returnwl_status;" in stop_all_compact
+assert "returnrt_status;" in stop_all_compact
 wireless_restart_policy = (
     root / "trunk/user/rc/src/wireless_restart_policy.h"
 ).read_text()
