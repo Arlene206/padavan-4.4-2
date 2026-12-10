@@ -240,10 +240,19 @@ test_stop_failure_recovery_attempts_every_interface(void)
 static int
 test_stop_failure_rollback_preserves_restore_and_isolation_errors(void)
 {
+    /* Interface restoration remains the primary failure. */
     if (wireless_restart_rollback_status(-EBUSY, -EACCES) != -EBUSY)
         return 1;
-    if (wireless_restart_rollback_status(0, -EIO) != -EIO)
+
+    /* Guest-isolation or later WAN recovery errors remain visible otherwise. */
+    if (wireless_restart_rollback_status(0, -EIO) != -EIO ||
+        wireless_restart_rollback_status(0, -ENETUNREACH) != -ENETUNREACH)
         return 1;
+
+    /* A later WAN failure must not replace an earlier restore failure. */
+    if (wireless_restart_rollback_status(-EIO, -ENETUNREACH) != -EIO)
+        return 1;
+
     return wireless_restart_rollback_status(0, 0) != 0;
 }
 
