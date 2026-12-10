@@ -3,7 +3,15 @@
 - `unload_nfsd()` previously discarded every `module_smart_unload()` result. The shared helper cannot distinguish an absent module from an unreadable `refcnt` file, and its positive result covers both an in-use module and a successful removal.
 - Added an NFS-specific preflight/postflight: check `is_module_loaded_status()` before interpreting refcount, skip unload when the module is already absent, busy or uninspectable, request removal only at zero references, then verify sysfs presence/refcount afterwards. Logs now distinguish busy, unknown and failed removal. Dependency order and the `void` best-effort API are preserved; cleanup remains non-blocking for safe storage removal, and the caller's `errno` is restored.
 - Added a GNU89 policy regression for absent/unknown/busy/attempt and removed/unknown/busy/failed postconditions. The NFS workflow compiles it with `-Wall -Wextra -Werror` plus ASan/UBSan and checks production integration.
-- Exact-head NFS and XY-C1 firmware validation will be checked for the resulting commit. Hardware L4 remains NOT VERIFIED.
+- Exact-head NFS workflow #48500012762 passed on commit `5b22a56b99c0382659cd22de320eb4ea41c46c27`; XY-C1 #48500012670 remained in progress at the last poll. Hardware L4 remains NOT VERIFIED.
+
+## 2026-12-10 — Enable BusyBox readlink -f and reconcile lifecycle contracts
+
+- Packaged `aria.sh` uses `readlink -f`, but firmware BusyBox disabled both `CONFIG_READLINK` and `CONFIG_FEATURE_READLINK_FOLLOW`. `62be24d03d901c578ef2c8080fa9128ab81a8a35` enables both and adds a target-BusyBox/ash smoke check; the Aria2 checker asserts the dependency.
+- Removed stale “readlink must be disabled” assumptions from dependent contracts/tests while preserving the requirement that unrelated identity probes (including ZeroTier, AdGuardHome and SmartDNS) do not invoke it. Storage's ash test uses test-only `storage_test_realpath()` rather than host `readlink -f`.
+- Process-inventory checker fixes cover Transmission's optional-binary preflight and the ash-safe fixture resolver. On exact current SHA `5b22a56b99c0382659cd22de320eb4ea41c46c27`, NFS #48500012762 and AI handoff #48500012800 passed; process inventory #48500012663 remained active at last poll.
+- USB hotplug/Optware #48498897188 passed on `b6ceffbb421bb6eb3f8cc9e4367fde43a7e581c8`; ZeroTier #48498784244, process inventory #48498784185, WAN route #48498784203 and XY-C1 #48498784271 passed on `b84b3e8014a429774ec7ba510abd8fa07d4e0fcf`.
+- No physical-router validation; hardware L4 remains NOT VERIFIED.
 
 ## 2026-12-10 — Retry Optware host-link recovery after /opt is already detached
 

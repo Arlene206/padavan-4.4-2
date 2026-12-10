@@ -1,10 +1,11 @@
-## 2026-12-10 — Align Aria2 storage lifecycle with strict process ownership
+## 2026-12-10 — NFS unload postconditions, Optware retry recovery and BusyBox compatibility
 
-- The C storage manager queries `aria.sh status` and delegates stop to `aria.sh stop`; the shell enforces executable inode, PID generation, argv and pinned-config identity. UNKNOWN remains fail-closed.
-- Production source commits: `8310f8d797b9e37bab647e35269fa6c033a1d34f`, `16379181ef500f99a082c816cd0ede71bfdaa1be`. Aria2 process identity #48484157735, package MIPS/uClibc build #48483369809, storage stop errno #48483607961, and process inventory #48484608241 passed. XY-C1 #48483979899 also passed Build, TRX verification and artifact upload for product SHA `16379181ef500f99a082c816cd0ede71bfdaa1be`.
-- USB storage checker follow-ups: #48485410171 failed on the older `aria2c` generic-inventory assertion; #48486085847 then exposed a typo expecting shell `case` syntax rather than the production C `switch`. Commit `ed34f8b67aa0befa98d5baec641c3142ef885e83` corrects that assertion; its exact-head USB run #48486470713 is pending. The previous run's C regressions and earlier source contracts had passed.
-- AI documentation contract #48485410233 failed because this file exceeded its 128 KiB UTF-8 limit (132,216 bytes). The old per-change notes below the dated checkpoint are now compacted; their original commits and previous roadmap versions remain in Git history.
-- The `rc.c` callers of `restart_wifi_wl/rt` were reviewed: notification failures retain incomplete work and CLI restart status propagates; no new confirmed caller defect was found. Next continue a distinct storage/config caller review rather than repeating Aria2 or restart-function body audits.
+- NFS teardown now distinguishes absent modules from unreadable sysfs state, skips busy/unknown modules, verifies removal with postflight presence/refcount checks, preserves dependency order and caller errno, and remains best-effort for storage detach. GNU89/ASan/UBSan policy and source integration passed NFS run #48500012762 on `5b22a56b99c0382659cd22de320eb4ea41c46c27`.
+- Optware no-mount eject retry completes interrupted home-link/localtime restoration instead of returning false success. Exact ash/storage regression #48498897188 passed on descendant SHA `b6ceffbb421bb6eb3f8cc9e4367fde43a7e581c8`.
+- BusyBox `readlink -f` support was enabled for the packaged Aria2 launcher; firmware applet smoke coverage and dependent lifecycle-contract corrections were added. Transmission process-inventory and ash-fixture checker follow-ups are recorded in `a804e15d...` and `78288aab...`.
+- On current SHA `5b22a56b99c0382659cd22de320eb4ea41c46c27`, AI handoff #48500012800 passed. Process inventory #48500012663, XY-C1 #48500012670, USB hotplug #48500012920 and NVRAM audit #48500012804 were still in progress at last poll.
+- Next: poll those exact runs, then continue the WAN DHCP initial-BOUND/static-route transaction review. No fresh WAN defect is claimed from the bounded review.
+
 ---
 
 ## 2026-12-10 — LPRng queue-owner lifecycle: exact firmware validation complete
