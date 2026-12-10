@@ -94,7 +94,7 @@ assert 'stat_fields' not in read_stat
 assert 'stat_tail' in read_stat and '${20}' in read_stat
 assert '"/proc/$pid/stat" 2>/dev/null' in read_stat
 assert "CONFIG_STAT=y" in busybox_config and "CONFIG_FEATURE_STAT_FORMAT=y" in busybox_config
-assert "# CONFIG_READLINK is not set" in busybox_config
+assert "CONFIG_READLINK=y" in busybox_config
 assert read_identity.count('stat -L -c \'%d:%i\' "/proc/$pid/exe"') == 2
 assert "readlink" not in read_identity
 assert read_identity.index('wing_ipt2socks_read_stat "$pid"') < read_identity.index('stat -L -c') < read_identity.rindex('wing_ipt2socks_read_stat "$pid"')

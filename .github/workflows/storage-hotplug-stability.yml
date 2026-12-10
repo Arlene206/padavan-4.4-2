@@ -472,7 +472,7 @@ jobs:
 
           for feature in CONFIG_ASH CONFIG_FEATURE_SH_IS_ASH CONFIG_AWK CONFIG_FLOCK \
                          CONFIG_CAT CONFIG_CHMOD CONFIG_DIRNAME CONFIG_GREP CONFIG_MKDIR \
-                         CONFIG_RM CONFIG_READLINK CONFIG_SLEEP CONFIG_STAT CONFIG_FEATURE_STAT_FORMAT CONFIG_ASH_CMDCMD CONFIG_WC \
+                         CONFIG_RM CONFIG_READLINK CONFIG_FEATURE_READLINK_FOLLOW CONFIG_SLEEP CONFIG_STAT CONFIG_FEATURE_STAT_FORMAT CONFIG_ASH_CMDCMD CONFIG_WC \
                          CONFIG_MV CONFIG_RMDIR; do
             if ! grep -qx "$feature=y" "$busybox_dir/.config"; then
               echo "Required firmware BusyBox feature is disabled: $feature" >&2
@@ -501,6 +501,13 @@ jobs:
           "$busybox_bin" ash -c 'test "$((2 + 2))" -eq 4'
           "$busybox_bin" awk 'BEGIN { exit 0 }'
           "$busybox_bin" stat -L -c '%d:%i' "$busybox_bin" >/dev/null
+          readlink_source="$RUNNER_TEMP/busybox-readlink-source"
+          readlink_link="$RUNNER_TEMP/busybox-readlink-link"
+          : > "$readlink_source"
+          ln -s "$readlink_source" "$readlink_link"
+          test "$("$busybox_bin" readlink "$readlink_link")" = "$readlink_source"
+          test "$("$busybox_bin" readlink -f "$readlink_link")" = "$readlink_source"
+          rm -f "$readlink_link" "$readlink_source"
 
           runtime_dir=$(mktemp -d)
           trap 'rm -rf "$runtime_dir"' EXIT
