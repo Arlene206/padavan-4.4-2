@@ -103,12 +103,112 @@ int main(void)
 }
 '''
 
+FILTER_HARNESS = r'''#include <errno.h>
+#include <regex.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "bcrelay_log_policy.h"
+
+static int failures;
+
+static void check(int condition, const char *name)
+{
+        if (!condition) {
+                fprintf(stderr, "BCrelay interface filter regression failed: %s\n",
+                        name);
+                ++failures;
+        }
+}
+
+static int matches(const char *pattern, const char *name)
+{
+        regex_t expression;
+        int result;
+
+        if (regcomp(&expression, pattern, REG_ICASE | REG_EXTENDED) != 0)
+                return -1;
+        result = regexec(&expression, name, 0, NULL, 0) == 0;
+        regfree(&expression);
+        return result;
+}
+
+int main(void)
+{
+        char *filter = NULL;
+
+        check(bcrelay_create_interface_filter("ppp.*", "", &filter) == 0,
+              "incoming-only filter is created");
+        if (filter != NULL) {
+                check(strcmp(filter, "ppp.*") == 0,
+                      "incoming-only filter has no trailing empty alternative");
+                check(matches(filter, "ppp0") == 1,
+                      "incoming interface still matches");
+                check(matches(filter, "eth0") == 0,
+                      "empty outgoing option does not match every interface");
+                check(matches(filter, "ipsec0") == 0,
+                      "IPsec interface remains eligible for explicit broadcast handling");
+                free(filter);
+                filter = NULL;
+        }
+
+        check(bcrelay_create_interface_filter("", "eth.*", &filter) == 0,
+              "outgoing-only filter helper remains well formed");
+        if (filter != NULL) {
+                check(strcmp(filter, "eth.*") == 0,
+                      "outgoing-only filter has no leading empty alternative");
+                check(matches(filter, "eth0") == 1,
+                      "outgoing interface still matches");
+                check(matches(filter, "wlan0") == 0,
+                      "outgoing-only filter excludes unrelated interfaces");
+                free(filter);
+                filter = NULL;
+        }
+
+        check(bcrelay_create_interface_filter("ppp.*", "eth.*", &filter) == 0,
+              "combined incoming and outgoing filter is created");
+        if (filter != NULL) {
+                check(strcmp(filter, "ppp.*|eth.*") == 0,
+                      "both nonempty patterns are separated exactly once");
+                check(matches(filter, "ppp0") == 1,
+                      "combined filter matches incoming interface");
+                check(matches(filter, "eth0") == 1,
+                      "combined filter matches outgoing interface");
+                check(matches(filter, "wlan0") == 0,
+                      "combined filter excludes unrelated interfaces");
+                free(filter);
+                filter = NULL;
+        }
+
+        errno = 0;
+        check(bcrelay_create_interface_filter("", "", &filter) == -1,
+              "two empty interface patterns are rejected");
+        check(errno == EINVAL, "empty patterns report EINVAL");
+        check(filter == NULL, "failed construction leaves output NULL");
+
+        errno = 0;
+        check(bcrelay_create_interface_filter(NULL, "eth.*", &filter) == -1,
+              "null incoming pattern is rejected");
+        check(errno == EINVAL, "null pattern reports EINVAL");
+        check(filter == NULL, "null-pattern failure leaves output NULL");
+
+        if (failures != 0)
+                return 1;
+        puts("BCrelay interface-filter empty-alternative regression: PASS");
+        return 0;
+}
+'''
+
+
 
 def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
     required = [
         '#include "bcrelay_discovery_policy.h"',
         "bcrelay_parse_ipsec_option(value, ipsec_ifname",
+        "if (ifin == empty || ifin[0]",
+        "if (ifout[0]",
+        "bcrelay_create_interface_filter(ifin, ifout, &interfaces)",
         "if (ioctl(s, SIOCGIFCONF, &ifs) < 0)",
         "bcrelay_ifconf_result_valid(0, ifs.ifc_len",
         "if (ifs.ifc_req == NULL)",
@@ -145,7 +245,23 @@ def main() -> None:
         if run.returncode:
             raise AssertionError(run.stdout + run.stderr)
 
+        filter_harness = root / "bcrelay_interface_filter.c"
+        filter_executable = root / "bcrelay_interface_filter"
+        filter_harness.write_text(FILTER_HARNESS, encoding="utf-8")
+        filter_build = subprocess.run(
+            [compiler, "-std=gnu89", "-Wall", "-Wextra", "-Werror",
+             "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
+             "-I", str(HEADER.parent), str(filter_harness), "-o", str(filter_executable)],
+            text=True, capture_output=True, check=False)
+        if filter_build.returncode:
+            raise AssertionError(filter_build.stdout + filter_build.stderr)
+        filter_run = subprocess.run(
+            [str(filter_executable)], text=True, capture_output=True, check=False)
+        if filter_run.returncode:
+            raise AssertionError(filter_run.stdout + filter_run.stderr)
+
     print("BCrelay IPsec endpoint and discovery failure policies: PASS")
+    print("BCrelay interface-filter empty-alternative regression: PASS")
 
 
 if __name__ == "__main__":

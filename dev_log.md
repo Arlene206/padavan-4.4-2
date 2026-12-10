@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-10 — Prevent empty BCrelay interface patterns from matching every interface
+
+- When `-s` supplied the required IPsec egress but `-o` was omitted, the interface-filter helper still formatted `<incoming>|`. POSIX extended regular expressions treat the trailing empty alternative as a match for every interface name, so the IPsec device could be incorrectly treated as a normal interface (ignoring its configured broadcast address), and unrelated adapters could be included in the relay set.
+- The CLI now rejects explicitly empty required incoming patterns and treats an empty optional outgoing pattern as absent. Filter construction joins only two nonempty patterns, copies a single nonempty pattern unchanged, and rejects a completely empty filter.
+- Extended the GNU89 ASan/UBSan discovery regression with real `regcomp/regexec` cases for incoming-only, outgoing-only, combined, and empty filters, including proof that an IPsec interface remains outside the regular filter. Exact-head PoPToP and XY-C1 checks pending.
+
+---
+
 ## 2026-12-10 — Treat nonblocking BCrelay send backpressure as transient
 
 - BCrelay sends with `MSG_DONTWAIT` but treated `EAGAIN/EWOULDBLOCK` and `EINTR` as fatal, exiting the relay daemon on temporary queue backpressure or an interrupted datagram send. The existing code already treated `ENOBUFS`, `ENETDOWN` and `ENXIO` as recoverable destination failures.

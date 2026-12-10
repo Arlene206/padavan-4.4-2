@@ -460,12 +460,12 @@ int main(int argc, char **argv) {
                         return 1;
                 }
   }
-  if (ifin == empty) {
+  if (ifin == empty || ifin[0] == '\0') {
        syslog(LOG_INFO,"Incoming interface required!");
        showusage(argv[0]);
        _exit(1);
   }
-  if (ifout == empty && ipsec == empty) {
+  if (ifout[0] == '\0' && ipsec == empty) {
        syslog(LOG_INFO,"Listen-mode or outgoing or IPsec interface required!");
        showusage(argv[0]);
        _exit(1);

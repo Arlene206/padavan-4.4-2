@@ -44,30 +44,47 @@ bcrelay_create_interface_filter(const char *incoming, const char *outgoing,
 {
         size_t incoming_len;
         size_t outgoing_len;
+        size_t separator_len;
         size_t capacity;
         char *value;
         int written;
         int saved_errno;
 
-        if (incoming == NULL || outgoing == NULL || filter == NULL) {
+        if (filter == NULL) {
+                errno = EINVAL;
+                return -1;
+        }
+        *filter = NULL;
+        if (incoming == NULL || outgoing == NULL) {
                 errno = EINVAL;
                 return -1;
         }
 
         incoming_len = strlen(incoming);
         outgoing_len = strlen(outgoing);
-        if (outgoing_len > (size_t)-1 - 2U ||
-            incoming_len > (size_t)-1 - outgoing_len - 2U) {
+        if (incoming_len == 0 && outgoing_len == 0) {
+                errno = EINVAL;
+                return -1;
+        }
+
+        /* An empty regex alternative matches every interface name. */
+        separator_len = incoming_len != 0 && outgoing_len != 0 ? 1U : 0U;
+        if (outgoing_len > (size_t)-1 - separator_len - 1U ||
+            incoming_len > (size_t)-1 - outgoing_len - separator_len - 1U) {
                 errno = EOVERFLOW;
                 return -1;
         }
-        capacity = incoming_len + outgoing_len + 2U;
+        capacity = incoming_len + outgoing_len + separator_len + 1U;
         value = (char *)malloc(capacity);
         if (value == NULL)
                 return -1;
 
         errno = 0;
-        written = snprintf(value, capacity, "%s|%s", incoming, outgoing);
+        if (separator_len != 0)
+                written = snprintf(value, capacity, "%s|%s", incoming, outgoing);
+        else
+                written = snprintf(value, capacity, "%s",
+                                   incoming_len != 0 ? incoming : outgoing);
         if (written < 0 || (size_t)written >= capacity) {
                 saved_errno = errno;
                 free(value);
