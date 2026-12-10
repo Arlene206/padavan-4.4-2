@@ -764,8 +764,27 @@ dhcp_route_ownership_cleanup_snapshot_ex(
 			deleted[deleted_count++] = entries[i];
 			continue;
 		}
-		if (delete_status == ESRCH || delete_status == ENOENT)
+		if (delete_status == ESRCH || delete_status == ENOENT) {
+			/*
+			 * This owner row was stale: the route was already absent before
+			 * teardown. Do not include it in the rollback image, or a later
+			 * failure on another route would resurrect it.
+			 */
+			if (snapshot) {
+				for (j = 0; j < snapshot_used; ++j) {
+					if (!dhcp_route_ownership_entry_matches(
+						    &snapshot[j], &entries[i]))
+						continue;
+					if (j + 1U < snapshot_used)
+						memmove(&snapshot[j], &snapshot[j + 1U],
+							(snapshot_used - j - 1U) *
+							sizeof(*snapshot));
+					--snapshot_used;
+					break;
+				}
+			}
 			continue;
+		}
 		if (status == 0)
 			status = delete_status;
 		remaining[kept++] = entries[i];
@@ -796,6 +815,8 @@ dhcp_route_ownership_cleanup_snapshot_ex(
 	}
 
 out:
+	if (snapshot_count)
+		*snapshot_count = snapshot_used;
 	if (lock_fd >= 0) {
 		saved_errno = dhcp_route_ownership_unlock(lock_fd);
 		if (status == 0 && saved_errno != 0)

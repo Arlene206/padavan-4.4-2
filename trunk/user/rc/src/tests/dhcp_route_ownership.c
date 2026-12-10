@@ -86,6 +86,40 @@ fake_delete(void *opaque, const struct dhcp_route_ownership_entry *entry)
 	return fake->delete_status;
 }
 
+struct snapshot_failure_routes {
+	struct fake_routes routes;
+	const char *missing_destination;
+	const char *failed_destination;
+};
+
+static int
+snapshot_failure_add(void *opaque,
+		     const struct dhcp_route_ownership_entry *entry)
+{
+	struct snapshot_failure_routes *fake =
+		(struct snapshot_failure_routes *)opaque;
+
+	return fake_add(&fake->routes, entry);
+}
+
+static int
+snapshot_failure_delete(void *opaque,
+			const struct dhcp_route_ownership_entry *entry)
+{
+	struct snapshot_failure_routes *fake =
+		(struct snapshot_failure_routes *)opaque;
+
+	assert(dhcp_route_ownership_entry_is_valid(entry));
+	fake->routes.delete_count++;
+	if (fake->missing_destination &&
+	    strcmp(entry->destination, fake->missing_destination) == 0)
+		return ENOENT;
+	if (fake->failed_destination &&
+	    strcmp(entry->destination, fake->failed_destination) == 0)
+		return EIO;
+	return fake->routes.delete_status;
+}
+
 static void
 make_entry(struct dhcp_route_ownership_entry *entry,
 	   const char *owner, const char *ifname, int metric, const char *destination,
@@ -159,6 +193,66 @@ test_cleanup_snapshot_captures_actual_owned_routes(const char *directory)
 		&snapshot, NULL, &rollback_status) == EINVAL);
 	assert(snapshot == NULL);
 	assert(lstat(path, &st) == 0 && S_ISREG(st.st_mode));
+	assert(unlink(path) == 0);
+	assert(unlink(lock_path) == 0);
+}
+
+static void
+test_cleanup_snapshot_omits_already_missing_routes(const char *directory)
+{
+	char path[PATH_MAX], lock_path[PATH_MAX];
+	struct dhcp_route_ownership_entry missing, retained;
+	struct dhcp_route_ownership_entry loaded[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
+	struct dhcp_route_ownership_entry *snapshot = NULL;
+	struct snapshot_failure_routes fake;
+	size_t snapshot_count = 0, loaded_count = 0, i;
+	int rollback_status = 0;
+
+	assert(snprintf(path, sizeof(path), "%s/missing-route-snapshot.routes",
+			directory) > 0);
+	assert(snprintf(lock_path, sizeof(lock_path), "%s.lock", path) > 0);
+	memset(&fake, 0, sizeof(fake));
+	make_entry(&missing, "wan0_", "eth2", 1, "198.51.100.0",
+		   "192.0.2.1", "255.255.255.0");
+	make_entry(&retained, "wan0_", "eth2", 1, "203.0.113.0",
+		   "192.0.2.1", "255.255.255.0");
+	assert(dhcp_route_ownership_add(
+		path, &missing, snapshot_failure_add,
+		snapshot_failure_delete, &fake) == 0);
+	assert(dhcp_route_ownership_add(
+		path, &retained, snapshot_failure_add,
+		snapshot_failure_delete, &fake) == 0);
+
+	/* The first manifest row is already absent; the next delete fails. */
+	fake.missing_destination = "198.51.100.0";
+	fake.failed_destination = "203.0.113.0";
+	assert(dhcp_route_ownership_cleanup_snapshot_ex(
+		path, "wan0_", snapshot_failure_add, snapshot_failure_delete,
+		&fake, &snapshot, &snapshot_count, &rollback_status) == EIO);
+	assert(snapshot != NULL && snapshot_count == 1U);
+	assert(dhcp_route_ownership_entry_matches(&snapshot[0], &retained));
+
+	/* Model the WAN/IPTV rollback loop over the captured entries. */
+	for (i = 0; i < snapshot_count; ++i) {
+		rollback_status = 0;
+		assert(dhcp_route_ownership_add_ex(
+			path, &snapshot[i], snapshot_failure_add,
+			snapshot_failure_delete, &fake, &rollback_status) == 0);
+		assert(rollback_status == 0);
+	}
+	assert(dhcp_route_ownership_load(
+		path, loaded, DHCP_ROUTE_OWNERSHIP_MAX_RECORDS,
+		&loaded_count) == 0);
+	assert(loaded_count == 1U);
+	assert(dhcp_route_ownership_entry_matches(&loaded[0], &retained));
+	free(snapshot);
+
+	/* The retained failed-delete route can be retried normally. */
+	fake.missing_destination = NULL;
+	fake.failed_destination = NULL;
+	assert(dhcp_route_ownership_cleanup(
+		path, "wan0_", snapshot_failure_delete, &fake) == 0);
+	assert(fake.routes.delete_count == 3U);
 	assert(unlink(path) == 0);
 	assert(unlink(lock_path) == 0);
 }
@@ -431,6 +525,7 @@ main(void)
 
 	assert(mkdtemp(directory) != NULL);
 	test_cleanup_snapshot_captures_actual_owned_routes(directory);
+	test_cleanup_snapshot_omits_already_missing_routes(directory);
 	test_lock_eintr_retry_budget(directory);
 	assert(snprintf(path, sizeof(path), "%s/owned.routes", directory) > 0);
 	assert(snprintf(directory_sync_path, sizeof(directory_sync_path),

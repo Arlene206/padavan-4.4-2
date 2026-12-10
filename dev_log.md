@@ -1,3 +1,10 @@
+## 2026-12-10 — Exclude already-absent DHCP routes from rollback snapshots
+
+- Parent main SHA: `c0856e98c021f223137c44d65d6215074e6c09dd`. Review found a rollback mismatch in `dhcp_route_ownership_cleanup_snapshot_ex()`: the snapshot copied every manifest row before teardown, including an unshared route whose delete callback then returned `ESRCH`/`ENOENT`. If a later route deletion failed, WAN/IPTV rollback replayed that stale row and installed a route that was absent before the transition.
+- The cleanup snapshot now removes only confirmed-absent, unshared entries from its rollback image. Shared entries remain captured without a kernel delete; successfully deleted and deletion-failed entries remain available for exact rollback. The manifest continues removing absent rows and preserving failed-delete rows.
+- Added a GNU89 fixture with two ordered entries: the first returns `ENOENT`, the second returns `EIO`; replaying the resulting snapshot must leave only the second owner row. The existing WAN route-status workflow compiles and runs this fixture with sanitizers.
+- Exact-SHA Actions for this commit: PENDING at commit creation. No target firmware or physical-router validation is implied.
+
 ## 2026-12-10 — Cover rollback snapshots with a shared DHCP route owner
 
 - Parent main: `f6a0fdcfd4bffe55aa427fcc68c201622931ae4f`. The snapshot regression already covered empty and exclusively-owned entries. Extended the fixture to cover a route shared by WAN and IPTV owners: snapshot/cleanup must drop only the transitioning owner's manifest reference without deleting the kernel route, and rollback must reattach that exact owner entry while the other owner remains.
