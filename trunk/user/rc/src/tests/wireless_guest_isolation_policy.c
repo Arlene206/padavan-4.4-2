@@ -272,6 +272,15 @@ test_absent_guest_bridge_port_cleanup_is_idempotent(void)
 }
 
 static void
+test_failed_local_guest_rollback_escalates_globally(void)
+{
+	assert(!wireless_guest_rollback_failure_requires_global_rollback(0, 0));
+	assert(wireless_guest_rollback_failure_requires_global_rollback(0, 1));
+	assert(wireless_guest_rollback_failure_requires_global_rollback(2, 3));
+	assert(!wireless_guest_rollback_failure_requires_global_rollback(3, 2));
+}
+
+static void
 test_rt_rollback_bridge_plan_covers_unknown_mode(void)
 {
 	unsigned int mask = 0U;
@@ -416,6 +425,7 @@ main(void)
 	test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness();
 	test_unknown_ap_dhcp_state_is_reported_and_dropped();
 	test_absent_guest_bridge_port_cleanup_is_idempotent();
+	test_failed_local_guest_rollback_escalates_globally();
 	test_rt_rollback_bridge_plan_covers_unknown_mode();
 	test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps();
 	test_startup_rollback_tracks_only_interfaces_started_here();

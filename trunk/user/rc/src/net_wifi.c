@@ -4388,6 +4388,7 @@ control_guest_wl(int guest_on, int manual)
 	int guest_is_up = 0;
 	int rollback_candidate = 0;
 	int rollback_on_unknown = 0;
+	unsigned int rollback_failures_before;
 #endif
 
 	wireless_guest_isolation_status_reset(&control_status);
@@ -4493,10 +4494,13 @@ finish_wl:
 	 */
 	if (wireless_guest_shared_isolation_failure_requires_global_rollback(isolation_status)) {
 		(void)wireless_guest_restart_fail_closed(isolation_status);
-	} else if (guest_on &&
-		   (rollback_candidate || rollback_on_unknown) &&
-		   control_status.first_status != 0) {
+	} else if (control_status.first_status != 0 &&
+		   (!guest_on || rollback_candidate || rollback_on_unknown)) {
+		rollback_failures_before = control_status.failure_count;
 		wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);
+		if (wireless_guest_rollback_failure_requires_global_rollback(
+			    rollback_failures_before, control_status.failure_count))
+			(void)wireless_guest_restart_fail_closed(control_status.first_status);
 		isolation_status = restart_guest_lan_isolation();
 		wireless_guest_isolation_record(&control_status,
 			"reconcile guest LAN isolation after 5GHz AP rollback", isolation_status);
@@ -4529,6 +4533,7 @@ control_guest_rt(int guest_on, int manual)
 	int guest_is_up = 0;
 	int rollback_candidate = 0;
 	int rollback_on_unknown = 0;
+	unsigned int rollback_failures_before;
 	const char *ifname_ap = wireless_guest_rt_interface_ifname();
 	int radio_on = 0, radio_status;
 	int i_mode_x = 0, mode_status;
@@ -4577,12 +4582,17 @@ control_guest_rt(int guest_on, int manual)
 		wireless_guest_isolation_status_record(&control_status,
 			"verify AP/router mode for iNIC guest bridge", ap_mode_status);
 		if (guest_on) {
+			unsigned int failures_before = control_status.failure_count;
+
 			/*
 			 * Without a verified bridge layout, do not leave a possibly
 			 * active guest VIF attached to either candidate LAN port.
 			 */
 			wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,
 						   IFNAME_INIC_GUEST_VLAN, &control_status);
+			if (wireless_guest_rollback_failure_requires_global_rollback(
+				    failures_before, control_status.failure_count))
+				(void)wireless_guest_restart_fail_closed(control_status.first_status);
 			return wireless_guest_isolation_control_result(0, &control_status);
 		}
 	}
@@ -4689,10 +4699,19 @@ finish_rt:
 	 */
 	if (wireless_guest_shared_isolation_failure_requires_global_rollback(isolation_status)) {
 		(void)wireless_guest_restart_fail_closed(isolation_status);
-	} else if (guest_on &&
-		   (rollback_candidate || rollback_on_unknown) &&
-		   control_status.first_status != 0) {
-		wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);
+	} else if (control_status.first_status != 0 &&
+		   (!guest_on || rollback_candidate || rollback_on_unknown)) {
+		rollback_failures_before = control_status.failure_count;
+#if defined(USE_RT3352_MII)
+		if (!ap_mode_known)
+			wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,
+						   IFNAME_INIC_GUEST_VLAN, &control_status);
+		else
+#endif
+			wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);
+		if (wireless_guest_rollback_failure_requires_global_rollback(
+			    rollback_failures_before, control_status.failure_count))
+			(void)wireless_guest_restart_fail_closed(control_status.first_status);
 		isolation_status = restart_guest_lan_isolation();
 		wireless_guest_isolation_record(&control_status,
 			"reconcile guest LAN isolation after 2.4GHz AP rollback", isolation_status);

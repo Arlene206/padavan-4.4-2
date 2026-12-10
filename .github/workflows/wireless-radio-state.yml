@@ -1065,7 +1065,7 @@ jobs:
               body_compact = "".join(body.split())
               shared_failure = "wireless_guest_shared_isolation_failure_requires_global_rollback(isolation_status)"
               global_rollback = "(void)wireless_guest_restart_fail_closed(isolation_status);"
-              local_rollback_guard = "elseif(guest_on&&(rollback_candidate||rollback_on_unknown)&&control_status.first_status!=0){"
+              local_rollback_guard = "elseif(control_status.first_status!=0&&(!guest_on||rollback_candidate||rollback_on_unknown)){"
               assert body_compact.count(shared_failure) == 2, f"{name}: both shared-isolation passes must trigger global rollback"
               assert body_compact.count(global_rollback) == 2, f"{name}: both shared-isolation failures must fail closed globally"
               assert "rollback_on_isolation_failure" not in body
@@ -1073,6 +1073,13 @@ jobs:
               first_shared_failure = body_compact.index("if(" + shared_failure + "){")
               first_global_rollback = body_compact.index(global_rollback, first_shared_failure)
               local_guard_pos = body_compact.index(local_rollback_guard, first_global_rollback)
+              assert "rollback_failures_before=control_status.failure_count;" in body_compact
+              escalation = (
+                  "wireless_guest_rollback_failure_requires_global_rollback("
+                  "rollback_failures_before,control_status.failure_count)"
+              )
+              assert escalation in body_compact
+              assert "(void)wireless_guest_restart_fail_closed(control_status.first_status);" in body_compact
               local_rollback_pos = body_compact.index(
                   "wireless_guest_ap_rollback(ifname_ap,bridge_ifname,NULL,&control_status);",
                   local_guard_pos)
@@ -1093,7 +1100,17 @@ jobs:
           assert "wireless_guest_bridge_detach_status(br_add_del_if(IFNAME_BR,rollback->bridge_ifname,0))" in detach_compact
           assert "wireless_guest_bridge_detach_status(br_add_del_if(IFNAME_BR,rollback->alternate_bridge_ifname,0))" in detach_compact
           assert "test_absent_guest_bridge_port_cleanup_is_idempotent" in guest_test
+          assert "test_failed_local_guest_rollback_escalates_globally" in guest_test
+          assert "wireless_guest_rollback_failure_requires_global_rollback" in guest_policy
           assert "wireless_guest_bridge_detach_status" in guest_policy
+          rt_guest_control = function_body(source, "control_guest_rt(int guest_on, int manual)")
+          rt_guest_control_compact = "".join(rt_guest_control.split())
+          assert "unsignedintfailures_before=control_status.failure_count;" in rt_guest_control_compact
+          assert (
+              "wireless_guest_rollback_failure_requires_global_rollback("
+              "failures_before,control_status.failure_count)"
+          ) in rt_guest_control_compact
+          assert "wireless_guest_ap_rollback(ifname_ap,IFNAME_2G_GUEST,IFNAME_INIC_GUEST_VLAN,&control_status);" in rt_guest_control_compact
           detach_compact = "".join(detach.split())
           assert "br_add_del_if(IFNAME_BR,rollback->alternate_bridge_ifname,0)" in detach_compact
           rt_rollback = function_body(source, "wireless_guest_rt_ap_rollback(")
