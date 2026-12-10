@@ -28,6 +28,20 @@ static void test_zero_delay_does_not_sleep(void)
 	assert(fake_sleep_index == 0U);
 }
 
+static void test_timer_child_pid_tracking(void)
+{
+	assert(init_delayed_kill_track_child_pid((pid_t)9876) == (pid_t)9876);
+	assert(init_delayed_kill_track_child_pid((pid_t)0) == (pid_t)0);
+	assert(init_delayed_kill_track_child_pid((pid_t)-1) == (pid_t)0);
+}
+
+static void test_only_matching_timer_child_reap_clears_tracking(void)
+{
+	assert(init_delayed_kill_after_reap((pid_t)9876, (pid_t)4321) == (pid_t)9876);
+	assert(init_delayed_kill_after_reap((pid_t)9876, (pid_t)9876) == (pid_t)0);
+	assert(init_delayed_kill_after_reap((pid_t)0, (pid_t)9876) == (pid_t)0);
+}
+
 static void test_same_positive_pid_generation_is_authorized(void)
 {
 	assert(init_delayed_kill_is_authorized((pid_t)1234, 5678ULL, 1));
@@ -54,6 +68,8 @@ static void test_vanished_reused_or_unreadable_generation_is_skipped(void)
 int main(void)
 {
 	test_interrupted_sleep_completes_the_remaining_delay();
+	test_timer_child_pid_tracking();
+	test_only_matching_timer_child_reap_clears_tracking();
 	test_zero_delay_does_not_sleep();
 	test_same_positive_pid_generation_is_authorized();
 	test_invalid_pid_is_never_authorized();

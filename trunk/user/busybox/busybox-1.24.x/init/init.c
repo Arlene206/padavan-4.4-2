@@ -203,6 +203,8 @@ struct init_action {
 };
 
 static struct init_action *init_action_list = NULL;
+/* Parent-managed so a later SIGHUP can cancel a stale timer snapshot. */
+static pid_t delayed_kill_child_pid;
 
 /* SIGTSTP reaps are deferred to the main loop, never touching utmp or the
  * mutable inittab list from signal context. */
@@ -548,6 +550,8 @@ static struct init_action *mark_terminated(pid_t pid)
 	struct init_action *a;
 
 	if (pid > 0) {
+		delayed_kill_child_pid = init_delayed_kill_after_reap(
+			delayed_kill_child_pid, pid);
 		update_utmp_DEAD_PROCESS(pid);
 		for (a = init_action_list; a; a = a->next) {
 			if (a->pid == pid) {
@@ -977,6 +981,42 @@ static void stop_handler(int sig UNUSED_PARAM)
 }
 
 #if ENABLE_FEATURE_USE_INITTAB
+static void cancel_delayed_kill_child(void)
+{
+	pid_t pid = delayed_kill_child_pid;
+	pid_t waited;
+	int saved_errno = errno;
+
+	if (pid <= 0)
+		return;
+
+	/* The child owns a private, potentially stale inittab snapshot. */
+	if (kill(pid, SIGKILL) != 0 && errno != ESRCH) {
+		int error = errno;
+		message(L_LOG, "cannot cancel delayed init KILL child %d: %s",
+			pid, strerror(error));
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
+
+	do {
+		waited = waitpid(pid, NULL, 0);
+	} while (waited < 0 && errno == EINTR);
+	if (waited < 0 && errno != ECHILD) {
+		int error = errno;
+		message(L_LOG, "cannot reap delayed init KILL child %d: %s",
+			pid, strerror(error));
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
+	if (waited > 0 && waited != pid) {
+		message(L_LOG, "unexpected child %d while cancelling delayed init KILL",
+			waited);
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
+
+	delayed_kill_child_pid = 0;
+	errno = saved_errno;
+}
+
 static void reload_inittab(void)
 {
 	sigset_t tstp_set, old_set;
@@ -990,6 +1030,8 @@ static void reload_inittab(void)
 
 	struct init_action *a, **nextp;
 
+	/* A previous child must not outlive this reload's action snapshot. */
+	cancel_delayed_kill_child();
 	message(L_LOG, "reloading /etc/inittab");
 
 	/* Disable old entries */
@@ -1017,8 +1059,11 @@ static void reload_inittab(void)
 		}
 	}
 	if (CONFIG_FEATURE_KILL_DELAY) {
+		pid_t child_pid;
+
 		/* NB: parent will wait in NOMMU case */
-		if ((BB_MMU ? fork() : vfork()) == 0) { /* child */
+		child_pid = BB_MMU ? fork() : vfork();
+		if (child_pid == 0) { /* child */
 			init_delayed_kill_wait(CONFIG_FEATURE_KILL_DELAY);
 			for (a = init_action_list; a; a = a->next) {
 				if (a->action_type == 0 && a->pid > 0 &&
@@ -1035,6 +1080,8 @@ static void reload_inittab(void)
 			}
 			_exit(EXIT_SUCCESS);
 		}
+		delayed_kill_child_pid =
+			init_delayed_kill_track_child_pid(child_pid);
 	}
 #endif
 

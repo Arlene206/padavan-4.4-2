@@ -274,3 +274,34 @@ assert "init_delayed_kill_policy.h" in WORKFLOW
 assert "tests/init_delayed_kill_policy.c" in WORKFLOW
 assert "Compile and run delayed init SIGKILL generation regression" in WORKFLOW
 print("BusyBox init delayed SIGKILL generation source contract: PASS")
+
+
+// A later inittab reload must cancel and reap the prior timer child before
+// parsing entries, so a removed-then-restored action cannot be killed by
+// the older child's private stale action-list snapshot.
+assert "static pid_t delayed_kill_child_pid;" in SOURCE
+cancel = section(
+    SOURCE,
+    "static void cancel_delayed_kill_child(void)",
+    "static void reload_inittab(void)",
+)
+assert "kill(pid, SIGKILL)" in cancel
+assert "waitpid(pid, NULL, 0)" in cancel
+assert "while (waited < 0 && errno == EINTR)" in cancel
+assert reload.index("cancel_delayed_kill_child();") < reload.index("parse_inittab();")
+assert "delayed_kill_child_pid = init_delayed_kill_track_child_pid(child_pid);" in reload
+mark = section(
+    SOURCE,
+    "static struct init_action *mark_terminated(pid_t pid)",
+    "static void flush_pending_reaped_children(void)",
+)
+assert "init_delayed_kill_after_reap" in mark
+assert "return child_pid > 0 ? child_pid : (pid_t)0;" in DELAYED_KILL_POLICY
+assert "timer_child_pid == reaped_pid" in DELAYED_KILL_POLICY
+for test_name in (
+    "test_timer_child_pid_tracking",
+    "test_only_matching_timer_child_reap_clears_tracking",
+):
+    assert f"static void {test_name}(void)" in DELAYED_KILL_TEST, test_name
+    assert f"{test_name}();" in DELAYED_KILL_TEST, test_name
+print("BusyBox init delayed KILL timer cancellation on inittab reload contract: PASS")
