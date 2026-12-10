@@ -500,7 +500,7 @@ for command, status_assignment in guest_commands.items():
     assert status_assignment in rc_source[branch:next_branch], command
 assert "return ret;" in function_body(rc_source, "int\nmain(int argc, char **argv)")
 # AP-client radio restart must surface any dependent WAN recovery failure.
-apcli_wan = function_body(wifi, "static int\ncheck_apcli_wan(int is_5g, int radio_on, int peer_restarted, int peer_radio_on)")
+apcli_wan = function_body(wifi, "static int\ncheck_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,")
 assert "ap_mode_status = get_ap_mode_status(&is_ap_mode);" in apcli_wan
 assert "if (ap_mode_status != 0)" in apcli_wan
 assert "if (is_ap_mode)" in apcli_wan and "return 0;" in apcli_wan
@@ -523,7 +523,9 @@ assert (apcli_mode_read_at < apcli_mode_error_at < apcli_manual_read_at <
 )
 assert "status = full_restart_wan();" in apcli_wan
 assert "status = try_wan_reconnect(1, 0);" in apcli_wan
-assert "wireless_restart_apcli_wan_reconnect_required(" in apcli_wan
+assert "wireless_restart_apcli_wan_transition_action(" in apcli_wan
+assert "startup_succeeded" in apcli_wan
+assert "status = stop_wan();" in apcli_wan
 assert "if (status != 0)" in apcli_wan and "return status;" in apcli_wan
 assert "WAN recovery after %s AP-client radio restart failed" in apcli_wan
 for signature, band, peer_band in (
