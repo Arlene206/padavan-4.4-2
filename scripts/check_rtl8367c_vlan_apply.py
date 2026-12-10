@@ -7,6 +7,7 @@ import re
 ROOT = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth")
 HAL = ROOT / "rtl8367c/rtk_hal.c"
 SWITCH = ROOT / "ra_switch.c"
+RA_DBG_HEADER = ROOT / "ra_dbg_proc.h"
 POLICY = ROOT / "rtl8367c/rtl8367c_vlan_apply_policy.h"
 MODE_POLICY = ROOT / "rtl8367c/rtl8367c_vlan_mode_policy.h"
 TEST = ROOT / "tests/rtl8367c_vlan_apply_policy.c"
