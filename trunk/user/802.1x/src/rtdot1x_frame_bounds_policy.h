@@ -84,17 +84,21 @@ rtdot1x_eapol_type_requires_existing_station(unsigned int type,
 }
 
 /*
- * Validate the EAP packet's own length before station lookup. EAPOL's
- * declared payload may include Ethernet padding; preserve that compatibility
- * while requiring the complete EAP header and every byte it declares.
+ * The authenticator receives EAP-Response packets from a supplicant. Other
+ * EAP codes are server-to-peer traffic and the legacy receive path ignores
+ * them; reject them before they can allocate station state. A Response also
+ * requires its one-octet EAP Type field after the fixed header.
  */
 static inline int
-rtdot1x_eap_packet_length_valid(size_t available_length,
-                                size_t declared_length,
-                                size_t eap_header_length)
+rtdot1x_eap_response_payload_valid(unsigned int code,
+                                   unsigned int response_code,
+                                   size_t available_length,
+                                   size_t declared_length,
+                                   size_t eap_header_length)
 {
-	return eap_header_length != 0 &&
-		declared_length >= eap_header_length &&
+	return code == response_code &&
+		eap_header_length != 0 &&
+		declared_length > eap_header_length &&
 		declared_length <= available_length;
 }
 

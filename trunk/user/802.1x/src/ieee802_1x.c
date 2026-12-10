@@ -682,12 +682,14 @@ void ieee802_1x_receive(
 		}
 		eap = (struct eap_hdr *)(buf + LENGTH_8021X_HDR);
 		eap_len = ntohs(eap->length);
-		if (!rtdot1x_eap_packet_length_valid(
-				(size_t)datalen, (size_t)eap_len, sizeof(*eap)))
+		if (!rtdot1x_eap_response_payload_valid(
+				eap->code, EAP_CODE_RESPONSE, (size_t)datalen,
+				(size_t)eap_len, sizeof(*eap)))
 		{
 			DBGPRINT(RT_DEBUG_ERROR,
-				 "Invalid EAP packet length (declared=%u, available=%u)\n",
-				 (unsigned int)eap_len, (unsigned int)datalen);
+				 "Invalid supplicant EAP-Response (code=%u, declared=%u, available=%u)\n",
+				 (unsigned int)eap->code, (unsigned int)eap_len,
+				 (unsigned int)datalen);
 			return;
 		}
 	}
