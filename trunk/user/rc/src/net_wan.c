@@ -8811,7 +8811,7 @@ wan_dhcp_restore_old_routes(void *opaque)
 	char *ifname = context->interface_context->ifname;
 	int status = 0, route_status;
 
-	if (dhcp_lease_ipv4_is_valid(context->old_gateway)) {
+	if (dhcp_wan_route_transition_old_gateway_is_valid(context->old_gateway)) {
 		if (context->restore_host_route &&
 		    dhcp_lease_ipv4_is_valid(context->old_ip) &&
 		    dhcp_lease_netmask_is_valid(context->old_mask) &&
@@ -9229,7 +9229,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	/* The old route inventory is still in NVRAM here. Do not publish a
 	 * replacement lease if deleting that inventory fails: restore the old
 	 * interface address and every route, then let udhcpc retry the callback. */
-	remove_old_host_route = dhcp_lease_ipv4_is_valid(old_gateway) &&
+	remove_old_host_route = dhcp_wan_route_transition_old_gateway_is_valid(old_gateway) &&
 		dhcp_lease_ipv4_is_valid(old_ip) &&
 		dhcp_lease_netmask_is_valid(old_mask) &&
 		!is_same_subnet(old_gateway, old_ip, old_mask);
@@ -9244,7 +9244,8 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	route_context.restore_host_route = remove_old_host_route;
 	route_context.remove_dhcp_routes = remove_old_dhcp_routes;
 	route_cleanup_status = dhcp_wan_route_transition_apply(
-		remove_old_host_route, dhcp_lease_ipv4_is_valid(old_gateway),
+		remove_old_host_route,
+		dhcp_wan_route_transition_old_gateway_is_valid(old_gateway),
 		remove_old_dhcp_routes, &wan_dhcp_route_transition_ops,
 		&route_context, &route_rollback_status);
 	if (route_cleanup_status != 0) {

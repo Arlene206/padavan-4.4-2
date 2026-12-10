@@ -15,6 +15,16 @@ struct dhcp_wan_route_transition_ops {
 };
 
 /*
+ * Previous lease metadata is untrusted NVRAM input. Never feed a malformed,
+ * loopback, multicast or reserved gateway into route deletion or rollback.
+ */
+static inline int
+dhcp_wan_route_transition_old_gateway_is_valid(const char *gateway)
+{
+	return dhcp_lease_ipv4_gateway_is_valid(gateway);
+}
+
+/*
  * Restore the old interface address and its route inventory. Both independent
  * recovery operations are attempted and the first error is retained.
  */

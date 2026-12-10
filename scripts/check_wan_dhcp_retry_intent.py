@@ -84,4 +84,17 @@ def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
 
 verify_callback("udhcpc_bound", "wan_ifname", "prefix")
 verify_callback("udhcpc_viptv_bound", "man_ifname", '"manv_"')
+
+# The previous WAN lease is untrusted persisted state. Apply the same strict
+# usable-unicast validation on both delete and rollback paths.
+route_restore = function_region("wan_dhcp_restore_old_routes")
+require(
+    "dhcp_wan_route_transition_old_gateway_is_valid(context->old_gateway)" in route_restore,
+    "old DHCP default/host routes are restored only for a usable unicast gateway",
+)
+wan_bound = function_region("udhcpc_bound")
+require(
+    wan_bound.count("dhcp_wan_route_transition_old_gateway_is_valid(old_gateway)") == 2,
+    "old DHCP host/default routes are deleted only for a usable unicast gateway",
+)
 print("WAN/IPTV DHCP retry intent is latched before interface and route mutations: PASS")
