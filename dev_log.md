@@ -1,9 +1,17 @@
+## 2026-12-10 — Copy RTL8367C raw register reads back to userspace
+
+- `rtk_hal_read_reg()` correctly populated `ra_switch_ioctl_data.reg_val` after a successful SMI read, but `ei_ioctl()` only copied the request from `ifr->ifr_data` and never copied the updated struct back. Thus `SW_IOCTL_READ_REG` completed successfully without returning the requested value to its caller.
+- `RAETH_SW_IOCTL` now copies the updated request struct back only for a successful `SW_IOCTL_READ_REG`. It releases `page_lock` around `copy_to_user()` (which may sleep), reacquires the lock for the common epilogue, and reports `-EFAULT` on a failed userspace writeback. Failed SMI reads still return before publishing a value.
+- Added `scripts/check_raeth_sw_ioctl_readback.py` and wired it into the switch ioctl regression workflow for both push and pull-request path filters. This is a host source-contract test; exact-head Actions and firmware validation remain pending.
+
+---
+
 ## 2026-12-10 — Gate 802.1X on the exact main AP VIF
 
 - `find_wlan_if_up()` returns the first administratively-up VIF in priority order: main AP, guest AP, AP-client and WDS. The 802.1X launch path used that generic result as proof of readiness even though `rt2860apd` and `rtinicapd` are explicitly bound to `IFNAME_5G_MAIN` and `IFNAME_2G_MAIN`. A live guest/APCLI/WDS with the main AP down could therefore launch an authenticator against a down/nonexistent main interface.
 - Both startup paths now probe the exact main AP flags and only read the auth selector / launch the daemon when that VIF is up. `ENODEV` means the optional main VIF is absent; other probe errors fail closed and remain visible. Generic first-up VIF selection remains for per-radio RSSI settings.
 - Added GNU89 policy coverage for main-up, main-down, absent, permission-error, unknown-error and invalid-output cases.
-- First exact-head run `48471092713` compiled and ran the policy tests successfully, then the production-source checker failed because its new regression marker omitted the `wireless_` prefix. Corrected the checker to match the actual test function; rerun the full source contract on the follow-up SHA. Updated the wireless workflow source contract to require the exact main interface probe before authenticator startup. Exact-head Wireless radio state and XY-C1 runs are pending; no firmware/TRX or physical-router claim yet.
+- First exact-head run `48471092713` compiled and ran the policy tests successfully, then the production-source checker failed because its new regression marker omitted the `wireless_` prefix. Corrected the checker to match the actual test function; rerun the full source contract on the follow-up SHA. Updated the wireless workflow source contract to require the exact main interface probe before authenticator startup. Follow-up Wireless radio state #48471288649 and AI handoff contract #48471288608 passed; workflow-size guard #48471288536 passed. The production-source XY-C1 build for SHA `0b5e8b7` remains in progress as run #48471092612; the docs/checker-only follow-up did not rerun the firmware build. No firmware/TRX or physical-router claim yet.
 
 ---
 
