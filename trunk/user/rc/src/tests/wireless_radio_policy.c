@@ -848,28 +848,33 @@ static int
 test_apcli_wan_action_stops_unavailable_selected_radio(void)
 {
 	if (wireless_restart_apcli_wan_transition_action(
-		    1, 0, 1, 0, 0, 1) != WIRELESS_RESTART_APCLI_WAN_STOP ||
+		    1, 0, 1, 0, 0, 0, 1) != WIRELESS_RESTART_APCLI_WAN_STOP ||
 	    wireless_restart_apcli_wan_transition_action(
-		    1, 1, 1, 0, 0, 0) != WIRELESS_RESTART_APCLI_WAN_STOP ||
+		    1, 1, 1, 0, 0, 0, 1) != WIRELESS_RESTART_APCLI_WAN_STOP ||
 	    wireless_restart_apcli_wan_transition_action(
-		    1, 1, 1, 0, 0, 1) != WIRELESS_RESTART_APCLI_WAN_RECONNECT ||
+		    1, 1, 1, 0, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_RECONNECT ||
 	    wireless_restart_apcli_wan_transition_action(
-		    0, 1, 1, 1, 0, 1) != WIRELESS_RESTART_APCLI_WAN_STOP ||
+		    0, 1, 1, 1, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_STOP ||
 	    wireless_restart_apcli_wan_transition_action(
-		    0, 1, 1, 1, 1, 0) != WIRELESS_RESTART_APCLI_WAN_STOP ||
+		    0, 1, 1, 1, 1, 1, 0) != WIRELESS_RESTART_APCLI_WAN_STOP ||
 	    wireless_restart_apcli_wan_transition_action(
-		    0, 0, 1, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_KEEP ||
+		    0, 0, 1, 0, 1, 0, 1) != WIRELESS_RESTART_APCLI_WAN_KEEP ||
 	    wireless_restart_apcli_wan_transition_action(
-		    0, 1, 1, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_KEEP ||
+		    0, 1, 1, 0, 1, 0, 1) != WIRELESS_RESTART_APCLI_WAN_KEEP ||
 	    wireless_restart_apcli_wan_transition_action(
-		    0, 1, 1, 1, 1, 1) != WIRELESS_RESTART_APCLI_WAN_RECONNECT ||
+		    0, 1, 1, 1, 1, 1, 1) != WIRELESS_RESTART_APCLI_WAN_RECONNECT ||
 	    wireless_restart_apcli_wan_transition_action(
-		    2, 1, 1, 1, 1, 1) != WIRELESS_RESTART_APCLI_WAN_KEEP)
+		    2, 1, 1, 1, 1, 1, 1) != WIRELESS_RESTART_APCLI_WAN_KEEP ||
+	    /* A failed peer must not stop a healthy primary-band WISP. */
+	    wireless_restart_apcli_wan_transition_action(
+		    1, 1, 1, 1, 1, 1, 0) != WIRELESS_RESTART_APCLI_WAN_RECONNECT ||
+	    /* The selected peer itself is stopped when its startup failed. */
+	    wireless_restart_apcli_wan_transition_action(
+		    1, 1, 0, 1, 1, 1, 0) != WIRELESS_RESTART_APCLI_WAN_STOP)
 		return 1;
 
 	return 0;
 }
-
 static int
 test_apcli_wan_recovery_failure_is_reported(void)
 {

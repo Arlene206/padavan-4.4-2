@@ -1128,7 +1128,8 @@ get_apcli_wisp_ifname(void)
 
 static int
 check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,
-                          int peer_radio_on, int startup_succeeded)
+                          int peer_radio_on, int primary_startup_succeeded,
+                          int peer_startup_succeeded)
 {
 	int man_id, wisp_id, wan_action;
 	int status = 0, ap_mode_status, is_ap_mode, ifname_status;
@@ -1205,7 +1206,7 @@ check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,
 
 	wan_action = wireless_restart_apcli_wan_transition_action(
 		is_5g, radio_on, wisp_id, peer_restarted, peer_radio_on,
-		startup_succeeded);
+		primary_startup_succeeded, peer_startup_succeeded);
 	if (man_id == wisp_id &&
 	    wan_action == WIRELESS_RESTART_APCLI_WAN_STOP) {
 		/*
@@ -1235,7 +1236,7 @@ static int
 check_apcli_wan(int is_5g, int radio_on, int peer_restarted, int peer_radio_on)
 {
 	return check_apcli_wan_reconcile(
-		is_5g, radio_on, peer_restarted, peer_radio_on, 1);
+		is_5g, radio_on, peer_restarted, peer_radio_on, 1, 1);
 }
 
 static inline int
@@ -2646,7 +2647,7 @@ wireless_restart_reconcile_apcli_wan(int primary_is_5g, int primary_radio_on,
      */
     status = check_apcli_wan_reconcile(
         primary_is_5g, primary_radio_on, peer_restarted, peer_radio_on,
-        restore_status == 0);
+        restore_status == 0, restore_status == 0);
     if (restore_status != 0)
         logmessage(LOGNAME,
                    "%s wireless stop rollback did not fully restore interfaces/isolation (status=%d); AP-client WAN will remain stopped when affected",
@@ -2779,7 +2780,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 				"5GHz wireless startup fail-closed recovery",
 				rollback_status);
 		}
-		(void)check_apcli_wan_reconcile(1, radio_on, 0, 0, 0);
+		(void)check_apcli_wan_reconcile(1, radio_on, 0, 0, 0, 1);
 		return -1;
 	}
 
@@ -2797,7 +2798,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 				"5GHz wireless startup fail-closed recovery",
 				rollback_status);
 		}
-		(void)check_apcli_wan_reconcile(1, radio_on, 0, 0, 0);
+		(void)check_apcli_wan_reconcile(1, radio_on, 0, 0, 0, 1);
 		return -1;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
@@ -2822,7 +2823,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 					"DBDC startup interface cleanup",
 					"DBDC wireless startup fail-closed recovery",
 					rollback_status);
-			(void)check_apcli_wan_reconcile(1, radio_on, 1, rt_radio_on, 0);
+			(void)check_apcli_wan_reconcile(1, radio_on, 1, rt_radio_on, 1, 0);
 			return -1;
 		}
 
@@ -2847,7 +2848,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 					"DBDC startup interface cleanup",
 					"DBDC wireless startup fail-closed recovery",
 					rollback_status);
-			(void)check_apcli_wan_reconcile(1, radio_on, 1, rt_radio_on, 0);
+			(void)check_apcli_wan_reconcile(1, radio_on, 1, rt_radio_on, 1, 0);
 			return -1;
 		}
 	}
@@ -3011,7 +3012,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 				"2.4GHz wireless startup fail-closed recovery",
 				rollback_status);
 		}
-		(void)check_apcli_wan_reconcile(0, radio_on, 0, 0, 0);
+		(void)check_apcli_wan_reconcile(0, radio_on, 0, 0, 0, 1);
 		return -1;
 	}
 
@@ -3029,7 +3030,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 				"2.4GHz wireless startup fail-closed recovery",
 				rollback_status);
 		}
-		(void)check_apcli_wan_reconcile(0, radio_on, 0, 0, 0);
+		(void)check_apcli_wan_reconcile(0, radio_on, 0, 0, 0, 1);
 		return -1;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
@@ -3054,7 +3055,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 					"DBDC startup interface cleanup",
 					"DBDC wireless startup fail-closed recovery",
 					rollback_status);
-			(void)check_apcli_wan_reconcile(0, radio_on, 1, wl_radio_on, 0);
+			(void)check_apcli_wan_reconcile(0, radio_on, 1, wl_radio_on, 1, 0);
 			return -1;
 		}
 
@@ -3079,7 +3080,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 					"DBDC startup interface cleanup",
 					"DBDC wireless startup fail-closed recovery",
 					rollback_status);
-			(void)check_apcli_wan_reconcile(0, radio_on, 1, wl_radio_on, 0);
+			(void)check_apcli_wan_reconcile(0, radio_on, 1, wl_radio_on, 1, 0);
 			return -1;
 		}
 	}

@@ -84,7 +84,8 @@ wireless_restart_apcli_wan_transition_action(int primary_is_5g,
                                               int wisp_band,
                                               int peer_restarted,
                                               int peer_radio_on,
-                                              int startup_succeeded)
+                                              int primary_startup_succeeded,
+                                              int peer_startup_succeeded)
 {
     int peer_is_5g;
 
@@ -93,17 +94,18 @@ wireless_restart_apcli_wan_transition_action(int primary_is_5g,
         (wisp_band != 0 && wisp_band != 1) ||
         (peer_restarted != 0 && peer_restarted != 1) ||
         (peer_radio_on != 0 && peer_radio_on != 1) ||
-        (startup_succeeded != 0 && startup_succeeded != 1))
+        (primary_startup_succeeded != 0 && primary_startup_succeeded != 1) ||
+        (peer_startup_succeeded != 0 && peer_startup_succeeded != 1))
         return WIRELESS_RESTART_APCLI_WAN_KEEP;
 
     if (wisp_band == primary_is_5g)
-        return primary_radio_on && startup_succeeded ?
+        return primary_radio_on && primary_startup_succeeded ?
             WIRELESS_RESTART_APCLI_WAN_RECONNECT :
             WIRELESS_RESTART_APCLI_WAN_STOP;
 
     peer_is_5g = primary_is_5g ? 0 : 1;
     if (peer_restarted && wisp_band == peer_is_5g)
-        return peer_radio_on && startup_succeeded ?
+        return peer_radio_on && peer_startup_succeeded ?
             WIRELESS_RESTART_APCLI_WAN_RECONNECT :
             WIRELESS_RESTART_APCLI_WAN_STOP;
 
