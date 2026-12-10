@@ -469,11 +469,29 @@ func_reset_nfs_state_file()
 			return 1
 		fi
 	fi
-	if ! mv -fT "$stage_file" "$destination"; then
-		rm -f "$stage_file"
-		rmdir "$stage_dir" || logger -t "NFS server" "cannot remove failed NFS state stage: $stage_dir"
-		logger -t "NFS server" "cannot atomically reset NFS state file: $destination"
-		return 1
+	if [ "$target_identity" = "absent" ]; then
+		# The destination may be created after the last lstat-style check.
+		# No-clobber rename closes that window; BusyBox mv -n may return
+		# success while leaving the staged source untouched, so verify it moved.
+		if ! mv -nT "$stage_file" "$destination"; then
+			rm -f "$stage_file"
+			rmdir "$stage_dir" || logger -t "NFS server" "cannot remove failed NFS state stage: $stage_dir"
+			logger -t "NFS server" "cannot atomically create NFS state file: $destination"
+			return 1
+		fi
+		if [ -e "$stage_file" ] || [ -L "$stage_file" ]; then
+			rm -f "$stage_file"
+			rmdir "$stage_dir" || logger -t "NFS server" "cannot remove raced NFS state stage: $stage_dir"
+			logger -t "NFS server" "NFS state target appeared during publication: $destination"
+			return 1
+		fi
+	else
+		if ! mv -fT "$stage_file" "$destination"; then
+			rm -f "$stage_file"
+			rmdir "$stage_dir" || logger -t "NFS server" "cannot remove failed NFS state stage: $stage_dir"
+			logger -t "NFS server" "cannot atomically reset NFS state file: $destination"
+			return 1
+		fi
 	fi
 	if ! rmdir "$stage_dir"; then
 		logger -t "NFS server" "NFS state reset succeeded but stage cleanup failed: $stage_dir"

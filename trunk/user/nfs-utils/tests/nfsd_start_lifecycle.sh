@@ -44,6 +44,19 @@ write_proc_entry()
 }
 
 case "$name" in
+	mv)
+		case "$1" in
+			-nT|-fT) mv_destination=$3 ;;
+			*) mv_destination=$2 ;;
+		esac
+		if [ -n "${RACE_NFS_STATE_TARGET:-}" ] &&
+		   [ "$mv_destination" = "$RACE_NFS_STATE_TARGET" ] &&
+		   [ ! -e "$mv_destination" ] && [ ! -L "$mv_destination" ]; then
+			printf '%s\\n' 'raced-state' > "$mv_destination"
+		fi
+		/usr/bin/mv "$@"
+		exit $?
+		;;
 	pidof)
 		case "$1" in
 			rpcbind) state_file="$STATE_DIR/rpcbind" ;;
@@ -170,7 +183,7 @@ esac
 exit 0
 MOCK
 chmod +x "$tmp_dir/bin/mock-command"
-for command in pidof logger touch sleep mount modprobe kill umount; do
+for command in pidof logger touch sleep mount modprobe kill umount mv; do
 	ln -s mock-command "$tmp_dir/bin/$command"
 done
 for command in rpcbind exportfs rpc.nfsd rpc.mountd; do
@@ -240,11 +253,13 @@ run_command()
 	fail_sleep_after=${7:-}
 	mutate_mount_on_term=${8:-}
 	mutate_mount_on_touch=${9:-}
+	race_state_target=${10:-}
 	if FAIL_COMMAND="$fail_command" NO_PID_COMMAND="$no_pid_command" \
 	   DELAY_PID_COMMAND="$delay_pid_command" DELAY_PID_AFTER="$delay_pid_after" \
 	   FAIL_LOGGER="$fail_logger" FAIL_SLEEP_AFTER="$fail_sleep_after" \
 	   MUTATE_MOUNT_ON_TERM="$mutate_mount_on_term" \
 	   MUTATE_MOUNT_ON_TOUCH="$mutate_mount_on_touch" \
+	   RACE_NFS_STATE_TARGET="$race_state_target" \
 	   /bin/sh "$tmp_dir/nfsd.sh" "$action"; then
 		status=0
 	else
@@ -470,6 +485,26 @@ assert_failed "$status" "NFS start with hard-linked etab"
 assert_no_command exportfs
 assert_no_command mount
 echo "NFS state reset rejects symlink and hard-link leaves without modifying aliases: PASS"
+
+# Race a new state leaf into the final publication window. mv -nT must keep
+# the racing file, report failure, and remove the now-unneeded private stage.
+reset_fixture
+mark_running_process rpcbind
+: > "$tmp_dir/etc/exports"
+status=$(run_command "" "" start "" "" "" "" "" "" "$tmp_dir/var/lib/nfs/etab")
+assert_failed "$status" "NFS state target created during atomic publication"
+[ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "raced-state" ] || {
+	echo "NFS state reset overwrote a leaf created after its final identity check" >&2
+	exit 1
+}
+if find "$tmp_dir/var/lib/nfs" -maxdepth 1 -type d -name '.etab.reset.*' | grep -q .; then
+	echo "NFS state reset leaked its private stage after a target-creation race" >&2
+	exit 1
+fi
+assert_no_command exportfs
+assert_no_command mount
+assert_no_command modprobe
+echo "NFS state reset refuses a destination created during atomic publication: PASS"
 
 # An unknown process scan must not reset an existing recovery/export database.
 reset_fixture

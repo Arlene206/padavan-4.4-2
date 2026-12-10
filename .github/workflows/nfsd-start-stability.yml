@@ -200,7 +200,12 @@ jobs:
           assert '[ -L "$destination" ]' in reset_state
           assert "stat -c '%h' \"$destination\"" in reset_state
           assert '[ "$target_links" != "1" ]' in reset_state
+          assert 'if [ "$target_identity" = "absent" ]; then' in reset_state
+          assert 'mv -nT "$stage_file" "$destination"' in reset_state
+          assert '[ -e "$stage_file" ] || [ -L "$stage_file" ]' in reset_state
           assert 'mv -fT "$stage_file" "$destination"' in reset_state
+          assert "NFS state reset refuses a destination created during atomic publication: PASS" in lifecycle_test
+          assert "RACE_NFS_STATE_TARGET" in lifecycle_test
           for state_file in ("etab", "rmtab", "xtab"):
               reset_call = "func_reset_nfs_state_file /var/lib/nfs/" + state_file
               reset_pos = start.index(reset_call)
