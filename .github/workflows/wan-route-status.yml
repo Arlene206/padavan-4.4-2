@@ -68,6 +68,7 @@ on:
       - "trunk/user/rc/src/tests/bridge_ipv6_policy.c"
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/wan_ipv4_endpoint_policy.h"
+      - "trunk/user/rc/src/tests/wan_ipv4_connectivity_policy.c"
       - "scripts/check_wan_manual_gateway.py"
       - "scripts/check_dhcp_gateway_unicast.py"
       - "trunk/user/rc/src/ppp_demand_address_policy.h"
@@ -760,6 +761,14 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 /tmp/xl2tpd-start-policy
       - name: Verify PPPoE-MWAN WAN-up and WAN-down result propagation
         run: python3 scripts/check_pppoe_mwan_status.py
+      - name: Compile and run WAN IPv4 gateway-route decision regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \\
+            -fno-omit-frame-pointer -I trunk/user/rc/src \\
+            trunk/user/rc/src/tests/wan_ipv4_connectivity_policy.c \\
+            -o /tmp/wan-ipv4-connectivity-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/wan-ipv4-connectivity-policy
       - name: Verify static MAN gateway unicast preflight
         run: python3 scripts/check_wan_manual_gateway.py
 

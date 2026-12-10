@@ -28,26 +28,48 @@ def main() -> None:
     )
     compact = "".join(gateway.split())
     snapshot = compact.index("wan_man_gateway_snapshot(")
-    optional_gate = compact.index("if(!is_valid_ipv4(man_gate))return0;", snapshot)
-    unicast_gate = compact.index(
-        "if(!wan_ipv4_literal_is_usable_unicast(man_gate))", optional_gate
+    gateway_decision = compact.index(
+        "gateway_status=wan_ipv4_gateway_route_required_status(man_gate,&gateway_route_required);",
+        snapshot,
     )
+    invalid_gate = compact.index("if(gateway_status!=0){", gateway_decision)
     status_merge = compact.index(
-        "status=route_status_accumulate(status,EINVAL);", unicast_gate
+        "status=route_status_accumulate(status,gateway_status);", invalid_gate
     )
     output_merge = compact.index(
-        "*gateway_route_status=route_status_accumulate(*gateway_route_status,EINVAL);",
+        "*gateway_route_status=route_status_accumulate(*gateway_route_status,gateway_status);",
         status_merge,
     )
-    errno_gate = compact.index("errno=EINVAL;", output_merge)
+    errno_gate = compact.index("errno=gateway_status;", output_merge)
     failure_return = compact.index("returnstatus;", errno_gate)
-    first_route = compact.index("route_add(man_ifname,metric,", failure_return)
-    assert snapshot < optional_gate < unicast_gate < status_merge
-    assert status_merge < output_merge < errno_gate < failure_return < first_route
+    no_gateway = compact.index("if(!gateway_route_required)return0;", failure_return)
+    first_route = compact.index("route_add(man_ifname,metric,", no_gateway)
+    assert snapshot < gateway_decision < invalid_gate < status_merge
+    assert status_merge < output_merge < errno_gate < failure_return < no_gateway < first_route
+    man_up = compact_fn = compact(body(
+        SOURCE,
+        "man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,",
+    ))
+    classless_add = man_up.index('add_dhcp_routes_by_prefix("wanx_",man_ifname,0)')
+    gateway_add = man_up.index(
+        "add_man_gateway_routes(man_ifname,unit,2,gateway_route_status)"
+    )
+    assert classless_add < gateway_add, (
+        "the classless direct /0 must be installed before the separate MAN gateway decision"
+    )
+    endpoint = compact(IPV4_POLICY)
+    assert "wan_ipv4_gateway_route_required_status" in endpoint
+    decision = compact(body(
+        IPV4_POLICY,
+        "wan_ipv4_gateway_route_required_status(",
+    ))
+    assert "wan_ipv4_gateway_snapshot_status(text)" in decision
+    assert 'strcmp(text,"0.0.0.0")!=0' in decision
+    assert "returnwan_ipv4_literal_is_usable_unicast(text)?0:EINVAL;" in endpoint
     assert "first_octet!=127U" in "".join(IPV4_POLICY.split())
     assert "first_octet<224U" in "".join(IPV4_POLICY.split())
     assert "inet_pton(AF_INET,text,&address)==1" in "".join(IPV4_POLICY.split())
-    assert "refusing non-unicast or non-literal MAN gateway" in gateway
+    assert "refusing invalid MAN gateway snapshot" in gateway
     viptv_policy = (ROOT / "trunk/user/rc/src/wan_viptv_static_policy.h").read_text()
     viptv_test = (ROOT / "trunk/user/rc/src/tests/wan_viptv_static_policy.c").read_text()
     require_static = (
@@ -71,7 +93,7 @@ def main() -> None:
         'wan_viptv_static_gateway_is_valid_or_empty("0.0.0.0")',
     ):
         assert case in viptv_test, "static IPTV IPv4 regression missing: " + case
-    print("Static MAN and IPTV gateways reject non-unicast and legacy aliases before route creation: PASS")
+    print("Static MAN gateways reject invalid snapshots and preserve tracked RFC3442 direct defaults: PASS")
 
 
 if __name__ == "__main__":

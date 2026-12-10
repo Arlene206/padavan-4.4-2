@@ -5375,6 +5375,7 @@ add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_rout
 	int dns_mode_status, proto_status, modem_status;
 	int status = 0, route_status, snapshot_status;
 	int man_address_valid, man_netmask_valid, gateway_off_subnet;
+	int gateway_route_required, gateway_status;
 	char man_gate_storage[16], man_addr_storage[16], man_mask_storage[16];
 	char man_dns_storage[WAN_MAN_DNS_SNAPSHOT_MAX];
 	char *next, *man_gate = man_gate_storage, *man_addr = man_addr_storage;
@@ -5397,25 +5398,28 @@ add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_rout
 			   man_ifname, snapshot_status);
 		return snapshot_status;
 	}
-	if (!is_valid_ipv4(man_gate))
-		return 0;
-
 	/*
-	 * A syntactically accepted inet_aton() value is not necessarily a usable
-	 * next hop. Reject loopback, multicast, reserved and legacy alias forms
-	 * before creating host, default or DNS routes through this gateway.
+	 * Empty and exact 0.0.0.0 snapshots do not describe a unicast MAN
+	 * gateway. In particular, an RFC3442 /0 route with next hop 0.0.0.0
+	 * was already installed by add_dhcp_routes_by_prefix() above and is
+	 * owned/removed through the DHCP route manifest, not this gateway path.
+	 * Every other non-empty value must be a canonical usable unicast literal.
 	 */
-	if (!wan_ipv4_literal_is_usable_unicast(man_gate)) {
-		status = route_status_accumulate(status, EINVAL);
+	gateway_status = wan_ipv4_gateway_route_required_status(
+		man_gate, &gateway_route_required);
+	if (gateway_status != 0) {
+		status = route_status_accumulate(status, gateway_status);
 		if (gateway_route_status)
 			*gateway_route_status = route_status_accumulate(
-				*gateway_route_status, EINVAL);
-		errno = EINVAL;
+				*gateway_route_status, gateway_status);
+		errno = gateway_status;
 		logmessage(LOGNAME,
-			   "refusing non-unicast or non-literal MAN gateway %s on %s",
-			   man_gate, man_ifname);
+			   "refusing invalid MAN gateway snapshot %s on %s (status=%d)",
+			   man_gate, man_ifname, gateway_status);
 		return status;
 	}
+	if (!gateway_route_required)
+		return 0;
 
 	man_address_valid = dhcp_lease_ipv4_is_valid(man_addr);
 	man_netmask_valid = dhcp_lease_netmask_is_valid(man_mask);

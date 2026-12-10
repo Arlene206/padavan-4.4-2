@@ -57,4 +57,24 @@ wan_ipv4_gateway_snapshot_status(const char *text)
 	return wan_ipv4_literal_is_usable_unicast(text) ? 0 : EINVAL;
 }
 
+/*
+ * Decide whether a separate route via a unicast WAN gateway is required.
+ * Empty and exact 0.0.0.0 values are valid absence/direct-route sentinels:
+ * classless RFC3442 routes are installed and tracked by their route owner.
+ */
+static inline int
+wan_ipv4_gateway_route_required_status(const char *text, int *required)
+{
+	int status;
+
+	if (!required)
+		return EINVAL;
+	*required = 0;
+	status = wan_ipv4_gateway_snapshot_status(text);
+	if (status != 0)
+		return status;
+	*required = text[0] != '\0' && strcmp(text, "0.0.0.0") != 0;
+	return 0;
+}
+
 #endif /* WAN_IPV4_ENDPOINT_POLICY_H */
