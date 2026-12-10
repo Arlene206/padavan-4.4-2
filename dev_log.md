@@ -1,3 +1,10 @@
+## 2026-12-10 — Repair USB signal-safety source-check regex after exact-SHA CI failure
+
+- Exact commit `5d8271250ebcbbf6062221193a4a1acb5faacd9a` passed USB modeswitch GNU89 production syntax compilation, the complete ASan/UBSan `argument_bounds.c` regression (including the new fork/wait SIGTERM test), and POSIX wrapper syntax. The final source checker step failed before assertions because its newly added over-escaped Python regex was syntactically invalid (`re.PatternError: missing ), unterminated subpattern`).
+- Replaced that pattern with a direct check that removes the permitted `_exit` token then rejects any remaining `exit` call in the signal-handler body. The failure was in the checker only; the production code and C regression had already passed. Re-running the full workflow is required to claim PASS.
+
+---
+
 ## 2026-12-10 — Make USB modeswitch SIGTERM termination async-signal-safe
 
 - The SIGTERM callback previously called stdio through SHOW_PROGRESS, issued a libusb interface-release request, ran full close_all() cleanup and called exit(0). These operations are not async-signal-safe; interruption during libusb or stdio activity could deadlock or corrupt process state, and the zero exit status could report an interrupted mode switch as successful.

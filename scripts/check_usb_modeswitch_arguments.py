@@ -62,7 +62,7 @@ handler_body = handler_body.split("}", 1)[0]
 for forbidden in ("libusb_", "fprintf(", "printf(", "SHOW_PROGRESS", "close_all(", "free("):
     if forbidden in handler_body:
         fail(f"SIGTERM handler calls non-async-safe operation: {forbidden}")
-if re.search(r"(?<!_)\\bexit\\s*\\(", handler_body):
+if "exit" in handler_body.replace("_exit", ""):
     fail("SIGTERM handler must not call exit() from signal context")
 if "test_sigterm_handler_uses_async_safe_termination" not in test or \
    "USB modeswitch SIGTERM handler async-safe termination policy: PASS" not in test:

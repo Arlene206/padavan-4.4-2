@@ -1,56 +1,49 @@
 # Latest session handoff — 2026-12-10
 
-> This is the authoritative current checkpoint. Sections below the historical archive marker are retained for context and may contain superseded branch checkpoints. Do not treat their old next-action notes as current.
+> This is the authoritative current checkpoint. Sections below the historical archive marker are retained for context and may contain superseded branch checkpoints. Do not treat old next-action notes as current.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- `main`: `1a0fded72044127db79b011f635376c0c8441c50` — `fix(wan): honor AP-client association timeout`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Do not modify.
-- Startup protocol recovery and main/backup branch audit were performed once. Do not repeat broad startup audits or re-audit completed work.
-- All code changes used one complete Git tree and one commit per logical slice; `main` updates used `expected_sha`, `force=false`. Never force-push.
-- GNU89 compatibility, board guards, fail-closed security boundaries and focused regression tests remain mandatory.
+- `main`: `5d8271250ebcbbf6062221193a4a1acb5faacd9a` — `fix(usb-modeswitch): make SIGTERM cleanup signal-safe`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged during session recovery. Do not modify.
+- Startup protocol recovery and main/backup branch audit were already completed once. Do not repeat broad startup audits or re-audit completed work.
+- All production edits use one complete Git tree and one commit per logical slice; main updates use `expected_sha`, `force=false`. Never force-push.
+- GNU89/uClibc/BusyBox compatibility, target-board guards, fail-closed security boundaries and focused regression tests remain mandatory.
 - Physical-router L4 validation has not been performed.
 
 ## Completed production changes in this continuation
 
-- `6ec67b9264d596ab7a2f8af3218ff3fa5ffd4572` — BCrelay: centralized the 255-interface limit, reserved a guard `ifreq` for `SIOCGIFCONF`, rejected truncated/over-limit inventories before publishing partial results, fixed the third rediscovery bind path to use recoverable bind handling, and repaired/extended the GNU89 sanitizer policy checker.
-- `1b913359822e2b9f7ad4a6ce1a1032ccd4240be9` — BCrelay: skip outgoing fan-out to discovered interface slots without an active packet socket.
-- `c03b7774edcbfb975fa9ab470794140750b34ca8` and `b799a5f2cfa94c6db5bff2c90423d4e733c7db62` — BCrelay follow-up: centralized the socket-active predicate and removed a duplicate check. The final guard preserves descriptor 0 as a valid socket and skips only negative descriptors.
-- `1a0fded72044127db79b011f635376c0c8441c50` — WAN AP-client wait: corrected the inclusive polling loop which performed seven 500 ms sleeps for a 3-second timeout. A shared poll-count helper now uses six probes and saturates before signed multiplication can overflow; tests cover negative/zero inputs, 1 and 3 seconds, and integer limits.
-- Focused WDS/APCLI and DBDC restart-cleanup review found no additional reproducible runtime defect; existing policy tests cover WDS selection, APCLI rollback ordering, peer restore and authenticator-stop postconditions.
+- `5d8271250ebcbbf6062221193a4a1acb5faacd9a` — USB modeswitch: replaced the SIGTERM callback that performed stdio, libusb calls, `close_all()` and `exit(0)` inside signal context with an async-signal-safe handler that only calls `_exit(128 + signal)`. Added a fork/wait regression, source checker, Makefile dependency and symmetric workflow paths.
+- The local focused GNU89 ASan/UBSan signal-handler harness passed. On exact SHA `5d82712`, the GitHub USB job passed production syntax compilation, the complete sanitizer-backed C regression (including the SIGTERM test), and shell syntax. Its final Python source-check step failed because a newly added checker regex was over-escaped and raised `re.PatternError`; this was a checker defect, not a C regression failure. The regex correction is the current atomic task.
+- Previous product source SHA `1a0fded72044127db79b011f635376c0c8441c50` XY-C1 validation run #48664187231 later completed with `success`. This is not validation of source changes after that SHA.
+- Latest `5d82712` run #48667003968 (XY-C1 Firmware Validation) was still running at the last poll; do not claim Build/TRX/artifact PASS until exact run completion and artifact verification.
 
 ## Verification boundary
 
-- Local GNU89 ASan/UBSan policy harness for the BCrelay interface-count boundary: PASS (synthetic focused harness; not a full firmware build).
-- Local GNU89 ASan/UBSan AP-client wait-policy harness: PASS.
-- Exact SHA `b799a5f2cfa94c6db5bff2c90423d4e733c7db62`: PoPToP control-signal/BCrelay discovery regression #48663475481 PASS.
-- Exact SHA `1a0fded72044127db79b011f635376c0c8441c50`: AP-client association status regression #48664187168 PASS; Wireless radio state regression #48664187042 PASS; AI handoff documentation contract #48664187142 PASS at the time of this checkpoint.
-- The exact-`1a0fded` Actions query showed 34 runs total: 31 completed successfully, no failures, and three still in progress:
-  - XY-C1 Firmware Validation #48664187231 — currently in the `Build XY-C1` step; all preceding host/source checks in that job had passed. TRX verification, artifact upload and final host-only report were still pending.
-  - NVRAM transaction boundary audit #48664186897 — in progress.
-  - Process inventory and lifecycle fail-closed regression #48664187026 — in progress.
-- Do not claim the full XY-C1 firmware build, TRX validation or artifact upload passed until #48664187231 completes successfully. An older XY-C1 run #48663475705 on `b799a5f` also remained in progress at the last poll; the current exact-head run is #48664187231.
+- `5d82712`: USB job #48667004141 failed at only `Check production parser and CI trigger contract`; the earlier steps were all successful: dispatcher GNU89 compilation, production `usb_modeswitch.c` GNU89 syntax compilation, full `argument_bounds.c` ASan/UBSan regression, and `sh -n` wrapper syntax.
+- All other exact-`5d82712` push runs observed at that poll completed successfully except NVRAM #48667004151 and XY-C1 #48667003968, which remained in progress. Successful runs included AI handoff docs contract #48667004083, process lifecycle #48667004220, HTTPD auth #48667004176, MiniUPnP parser/packet regressions #48667003998/#48667004092/#48667004104/#48667004107/#48667004114/#48667004153, 802.1x #48667004082 and workflow size #48667004101.
+- Exact-`5d82712` NVRAM run #48667004151 was pending/in progress at last poll. Re-check current exact-SHA results after the checker fix.
+- Host-side regression does not replace full XY-C1 build/TRX artifact or physical router verification.
 
-## Active task — finish exact-head CI, then resume targeted source review
+## Active task — repair checker and validate exact SHA, then continue
 
-Poll the three in-progress runs above. If any fails, inspect its job logs and fix the specific regression; pending work does not block independent review. After CI closes, continue targeted maintenance without re-auditing the already-reviewed WDS/APCLI/DBDC cleanup paths absent new evidence. A comment in `wireless_radio_policy.h` describing APCLI rollback should be checked against the tested behavior before any wording-only change: current tests intentionally keep bridge membership when interface-down cannot be confirmed.
+Commit the one-line checker correction replacing the malformed regex with a direct `_exit`-aware rejection check, update `dev_log.md` and this handoff, then query exact-SHA push Actions. If USB still fails, inspect only its failing step/log. Also collect final exact-head XY-C1 and NVRAM conclusions. Once pending work is closed, continue independent source review without repeating completed Wi-Fi/BCrelay/USB work.
 
 ## Exact first action for the next GPT
 
-1. Read the live `main` ref and poll exact-head run #48664187231; inspect the XY-C1 build, TRX output check and artifact result. Also collect final results for #48664186897 and #48664187026.
-2. If a job failed, inspect only its failed step/log and implement the narrow fix with a focused regression; do not repeat startup recovery.
-3. Continue the next independent source defect after closing those results. Preserve the frozen backup and use complete-tree atomic commits with non-forced expected-SHA updates.
+1. Read live `main`, check the checker-fix commit SHA and its exact push Actions.
+2. Confirm USB modeswitch argument-bounds workflow PASS on the corrected checker SHA; review any failure logs.
+3. Collect XY-C1 #48667003968 and NVRAM #48667004151 final results for `5d82712`; do not conflate them with tests on the corrected commit.
+4. Continue the next distinct, caller-backed source defect; preserve the frozen backup and use complete-tree atomic commits with non-forced expected-SHA updates.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect the live repository state and relevant exact-head Actions before ending. The checkpoint is mandatory; a document edit is conditional. If the current handoff remains accurate, leave it untouched; do not create a no-op commit. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information and must be reflected when it materially changes the next action.
+Every session MUST inspect live main and the relevant exact-head Actions before ending. A handoff-only commit is conditional: if no facts materially change, do not create a no-op commit. Exact-SHA PENDING-to-PASS/FAIL transitions must be reflected when they change the next action.
 
-# Cross-session execution mandate
+## Cross-session execution mandate
 
 Continue as the same repository maintainer across conversations: recover once, then execute. Prefer actual source repair and regression coverage over repeated summaries. One logical slice, one atomic main commit. Before context exhaustion, leave the exact current SHA, tests, Actions state and first next action here. Never claim tests, commits, firmware builds, artifacts or hardware validation that were not performed. Do not ask the user what to do next.
-
----
 
 # Historical handoff archive — 2026-12-10 (superseded snapshots)
 
