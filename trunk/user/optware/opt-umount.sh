@@ -18,8 +18,8 @@ optware_recover_unmounted_host_links()
 	local home_link=${1:-/home/admin}
 	local home_target=${2:-/home/root}
 	local localtime_link=${3:-/etc/localtime}
-	local recovery_pid=$
-	local home_link_tmp="${home_link}.optware-restore.${recovery_pid}"
+	local home_link_tmp
+	local home_link_tmp_suffix=0
 	local current_home_target
 
 	if [ -L "$home_link" ]; then
@@ -28,6 +28,15 @@ optware_recover_unmounted_host_links()
 			return 1
 		fi
 		if [ "$current_home_target" = "/opt/home/admin" ]; then
+			home_link_tmp="${home_link}.optware-restore"
+			while [ -e "$home_link_tmp" ] || [ -L "$home_link_tmp" ]; do
+				home_link_tmp_suffix=$((home_link_tmp_suffix + 1))
+				if [ "$home_link_tmp_suffix" -gt 100 ]; then
+					logger -t "$self_name" "too many stale Optware home-link recovery stages for [$home_link]"
+					return 1
+				fi
+				home_link_tmp="${home_link}.optware-restore.${home_link_tmp_suffix}"
+			done
 			if ! ln -s "$home_target" "$home_link_tmp"; then
 				logger -t "$self_name" "cannot stage stale Optware home-link recovery [$home_link_tmp]"
 				return 1

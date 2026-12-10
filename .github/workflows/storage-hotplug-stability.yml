@@ -2265,6 +2265,7 @@ jobs:
           recover_body = opt_umount[recover_start:recover_end]
           assert "readlink" in recover_body
           assert 'if [ "$current_home_target" = "/opt/home/admin" ]; then' in recover_body
+          assert 'while [ -e "$home_link_tmp" ] || [ -L "$home_link_tmp" ]; do' in recover_body
           assert 'mv -fT "$home_link_tmp" "$home_link"' in recover_body
           assert 'optware_lifecycle_restore_host_localtime "$localtime_link"' in recover_body
           opt_unmount = opt_umount.index("if ! optware_lifecycle_umount_opt; then")
@@ -2281,6 +2282,7 @@ jobs:
               "Optware teardown leaves unmanaged localtime entries untouched: PASS",
               "Optware unmounted retry repairs stale home and localtime links: PASS",
               "Optware localtime restoration remains retryable after /opt is unmounted: PASS",
+              "Optware recovery avoids clobbering an occupied staging path: PASS",
               "Optware unmounted recovery preserves unrelated host home links: PASS",
           ):
               assert marker in opt_teardown_test

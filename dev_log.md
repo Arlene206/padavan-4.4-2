@@ -1,7 +1,7 @@
 ## 2026-12-10 — Retry Optware host-link recovery after /opt is already detached
 
 - opt-umount.sh previously returned success immediately when /opt was not mounted. If a prior teardown had unmounted /opt but failed while restoring /home/admin or /etc/localtime, the storage caller correctly refused detach once, but its retry skipped the outstanding host-link recovery and could detach the backing device with dangling links.
-- Added a locked no-mount recovery path. It repairs /home/admin only when the symlink target is exactly /opt/home/admin, uses a per-process same-directory staging name and atomic rename, and retries the persistent localtime backup/absence marker. Unrelated host home links remain untouched; failed recovery continues to block storage detach.
+- Added a locked no-mount recovery path. It repairs /home/admin only when the symlink target is exactly /opt/home/admin, selects an unoccupied same-directory staging name before atomic rename, and retries the persistent localtime backup/absence marker. Unrelated host home links and pre-existing stage paths remain untouched; failed recovery continues to block storage detach.
 - Extended the teardown regression for failed home-link rename followed by retry, failed localtime restore after successful unmount, and preservation of a custom home symlink. Enabled BusyBox readlink because the target-side recovery must compare the exact managed symlink target; the hotplug workflow now verifies the applet under the firmware BusyBox build and ash.
 - Validation and exact-head Actions are recorded in the follow-up session handoff after this commit.
 

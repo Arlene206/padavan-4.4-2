@@ -362,7 +362,7 @@ if (
 	echo "Optware home-link restoration accepted a failed atomic rename" >&2
 	exit 1
 fi
-[ -L "$home_link" ] && [ "$(readlink "$home_link")" = "$opt_root/home/admin" ]
+[ -L "$home_link" ] && [ "$(readlink "$home_link")" = "/opt/home/admin" ]
 [ -L "$localtime_link" ]
 [ -f "$localtime_link.optware-backup" ] && [ "$(cat "$localtime_link.optware-backup")" = "original host timezone" ]
 [ ! -e "$home_link_tmp" ] && [ ! -L "$home_link_tmp" ]
@@ -402,6 +402,17 @@ optware_recover_unmounted_host_links "$home_link" "$home_target" "$localtime_lin
 [ -f "$localtime_link" ] && [ "$(cat "$localtime_link")" = "original host timezone" ]
 [ ! -e "$localtime_link.optware-backup" ] && [ ! -L "$localtime_link.optware-backup" ]
 echo "Optware localtime restoration remains retryable after /opt is unmounted: PASS"
+
+# An occupied recovery stage must be preserved while a new sibling name is used.
+rm -f "$home_link"
+ln -s /opt/home/admin "$home_link"
+occupied_stage="${home_link}.optware-restore"
+printf 'pre-existing stage\\n' > "$occupied_stage"
+optware_recover_unmounted_host_links "$home_link" "$home_target" "$localtime_link"
+[ -L "$home_link" ] && [ "$(readlink "$home_link")" = "$home_target" ]
+[ -f "$occupied_stage" ] && [ "$(cat "$occupied_stage")" = "pre-existing stage" ]
+rm -f "$occupied_stage"
+echo "Optware recovery avoids clobbering an occupied staging path: PASS"
 
 # A custom host home link must not be mistaken for Optware's managed link.
 custom_home_target="$host_root/home/custom-admin"
