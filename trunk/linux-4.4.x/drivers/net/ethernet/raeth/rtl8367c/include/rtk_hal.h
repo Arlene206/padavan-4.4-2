@@ -13,7 +13,7 @@ int rtk_hal_set_ingress_rate(struct ra_switch_ioctl_data *data);
 int rtk_hal_set_egress_rate(struct ra_switch_ioctl_data *data);
 void rtk_hal_dump_table(void);
 void rtk_hal_clear_table(void);
-void rtk_hal_get_phy_status(struct ra_switch_ioctl_data *data);
+int rtk_hal_get_phy_status(struct ra_switch_ioctl_data *data);
 void rtk_hal_set_port_mirror(struct ra_switch_ioctl_data *data);
 void rtk_hal_read_reg(struct ra_switch_ioctl_data *data);
 void rtk_hal_write_reg(struct ra_switch_ioctl_data *data);

@@ -74,6 +74,11 @@ for token in (
     assert token in test, token
 
 # The other VLAN-control ioctls also return the underlying RTL8367 status.
+get_phy = function_body(hal, "int rtk_hal_get_phy_status(struct ra_switch_ioctl_data *data)")
+assert "status = rtk_port_phyStatus_get(data->port, &linkStatus, &speed," in get_phy
+assert get_phy.index("if (status != RT_ERR_OK)") < get_phy.index("if (linkStatus == 1)")
+assert get_phy.index("return status;") < get_phy.index("if (linkStatus == 1)")
+assert "RT_ERR_NULL_POINTER" in get_phy
 dump_vlan = function_body(hal, "int rtk_hal_dump_vlan(void)")
 assert dump_vlan.index("status = rtk_vlan_get((rtk_vlan_t)i, &vlan);") < dump_vlan.index("if (status != RT_ERR_OK)")
 assert dump_vlan.index("return status;") < dump_vlan.index("RTK_PORTMASK_IS_PORT_SET")
@@ -99,6 +104,8 @@ mode_entrypoint = function_body(hal, "int rtk_hal_vlan_mode(struct ra_switch_ioc
 assert "rtl8367c_vlan_mode_apply(" in mode_entrypoint
 for name in ("rtk_hal_clear_vlan", "rtk_hal_vlan_tag", "rtk_hal_vlan_mode"):
     assert re.search(r"int\s+" + name + r"\s*\(", hal_header)
+phy_ioctl = ioctl.index("case SW_IOCTL_GET_PHY_STATUS:")
+assert re.search(r"ret\\s*=\\s*rtk_hal_get_phy_status\\(ioctl_data\\)\\s*;", ioctl[phy_ioctl:])
 dump_ioctl = ioctl.index("case SW_IOCTL_DUMP_VLAN:")
 assert re.search(r"ret\\s*=\\s*rtk_hal_dump_vlan\\(\\)\\s*;", ioctl[dump_ioctl:])
 

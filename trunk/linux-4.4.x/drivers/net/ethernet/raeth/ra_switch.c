@@ -6950,7 +6950,7 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_GET_PHY_STATUS:
-		rtk_hal_get_phy_status(ioctl_data);
+		ret = rtk_hal_get_phy_status(ioctl_data);
 		break;
 
 	case SW_IOCTL_SET_PORT_MIRROR:

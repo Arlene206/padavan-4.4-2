@@ -425,29 +425,42 @@ void rtk_hal_del_table(struct ra_switch_ioctl_data *data)
 	if (ret != RT_ERR_OK)
 		printk("rtk_hal_add_table failed\n");
 }
-void rtk_hal_get_phy_status(struct ra_switch_ioctl_data *data)
+int rtk_hal_get_phy_status(struct ra_switch_ioctl_data *data)
 {
 	rtk_port_linkStatus_t linkStatus;
 	rtk_port_speed_t speed;
 	rtk_port_duplex_t duplex;
+	rtk_api_ret_t status;
 
-    rtk_port_phyStatus_get(data->port, &linkStatus, &speed, &duplex);
-    printk("Port%d Status:\n", data->port);
+	if (!data)
+		return RT_ERR_NULL_POINTER;
+
+	status = rtk_port_phyStatus_get(data->port, &linkStatus, &speed,
+					&duplex);
+	if (status != RT_ERR_OK) {
+		printk("rtk_port_phyStatus_get(port=%u) failed: %d\n",
+		       data->port, status);
+		return status;
+	}
+
+	printk("Port%d Status:\n", data->port);
 	if (linkStatus == 1) {
-        printk("Link Up");
-        if (speed == 0)
+		printk("Link Up");
+		if (speed == 0)
 			printk(" 10M");
 		else if (speed == 1)
 			printk(" 100M");
 		else if (speed == 2)
-            printk(" 1000M");
-        if (duplex == 0)
+			printk(" 1000M");
+		if (duplex == 0)
 			printk(" Half Duplex\n");
 		else
 			printk(" Full Duplex\n");
-	} else
+	} else {
 		printk("Link Down\n");
+	}
 
+	return RT_ERR_OK;
 }
 
 void rtk_hal_set_port_mirror(struct ra_switch_ioctl_data *data)
