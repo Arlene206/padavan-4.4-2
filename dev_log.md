@@ -1,3 +1,12 @@
+## 2026-12-10 — Require a complete MAN gateway/address/netmask cleanup snapshot
+
+- Parent main SHA: 61ecb1d59d6691c3095cf35de2e22f1e474f2f11. Commit 27b048e74717d1934ea313a72e332d4608771191 extends MAN teardown preflight: a usable unicast saved gateway is not enough to authorize legacy host-route/DNS-route cleanup; the same persisted address and netmask must also be valid. If that tuple is incomplete, cleanup records an error, avoids route deletes that need the missing fields, still attempts the known-gateway default route and independent DHCP owner/static routes, and preserves lease/route metadata for retry.
+- Added dhcp_wan_route_transition_man_gateway_snapshot_status() policy and GNU89 regression for complete/incomplete tuples, invalid booleans and direct-default sentinel behavior. The WAN callback source checker uses whitespace-normalized matching for the multi-line call.
+- Exact-SHA WAN DHCP callback #48549292012 PASS; WAN route operation #48549291819 PASS; HTTPD #48549291913 PASS; WAN interface teardown #48549291776 PASS; IPv6 service-type check #48549291854 PASS.
+- XY-C1 build #48549291907 remained IN_PROGRESS at last inspection: all setup and pre-build checks passed, while Build XY-C1 was active and TRX/artifact steps had not started. NVRAM transaction boundary #48549291905 and process lifecycle #48549291974 were also IN_PROGRESS; no PASS is claimed.
+- Separate WAN IPv6 teardown review found no concrete defect: the no-interface path keeps the SIT endpoint route record if its kernel delete fails, because route-record cleanup is transactional and runtime IPv6 metadata clearing does not erase the separate sit_route4 owner record.
+- No local full firmware build or physical-router validation is claimed.
+
 ## 2026-12-10 — Fix LAN rollback checker extraction
 
 - Exact-SHA WAN route operation run #48545119842: PASS for `cae648b6babd3656cd458b8bb1958be50c51f471`. Callback #48545669065: PASS after correcting its stale expectation; handoff/CI follow-up runs are recorded in the session handoff.

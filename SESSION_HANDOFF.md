@@ -2,36 +2,45 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`.
-- Latest production-source commit: `cae648b6babd3656cd458b8bb1958be50c51f471`, based on `d0e6915b154047913ba7ba6d713170fddca319f8`. WAN/IPTV DHCP transition rollback now restores legacy host/default tuples only when the matching raw `route_del()` returned exactly 0; `ESRCH` remains an idempotent delete but no longer causes an absent route to be resurrected. Exact DHCP owner-manifest rollback remains independent and uses only captured entries. The `dr_enable_x` gate and shared ownership lock are unchanged.
-- Previous production-source commit: `d0e6915b154047913ba7ba6d713170fddca319f8`, based on `4935e862533634138a9fefa0e785bdcdc5f5f4bc`. LAN BOUND gateway teardown now preserves raw `ESRCH` so publication rollback does not re-add an old gateway that was already absent; its GNU89 fixture covers ENOSPC after an ESRCH delete.
-- Latest main checkpoint: `e42ccf683be6d156b58f75d81e810865c2c96f3f`. It contains workflow source-contract alignment and the corrected HTTPD checker extraction; no production C change was made after `cae648b`.
-- The retained source fix `b4543e49148ee4090267151dc885ec4d51fc6e0c` handles shared ownership of overlapping classless DHCP routes. The later attempted force-replay split was reverted because it could reinstall NVRAM route strings even when `dr_enable_x` had deliberately prevented those routes from being installed.
-- `313a5a3` introduced the `.github/workflows/xy-c1-firmware-validation.yml` apt-index refresh before ccache setup. Source-equivalent XY-C1 run #48534935581 on `0be2a2b` passed ccache setup, `Build XY-C1`, `Verify TRX output`, and artifact upload. Exact parent-source run #48536941596 on `422a360...` has now also completed successfully, including `Build XY-C1`, `Verify TRX output`, and artifact upload; this does not validate later source commit `366f93d...`.
+- Repository: Arlene206/padavan-4.4-2.
+- Latest production-source commit and current main: 27b048e74717d1934ea313a72e332d4608771191, parent 61ecb1d59d6691c3095cf35de2e22f1e474f2f11. MAN teardown now validates the persisted gateway/address/netmask tuple before treating legacy host-route and DNS-route cleanup as complete. Incomplete non-direct unicast tuples fail closed, skip route deletes that require missing fields, continue independently safe cleanup, and retain lease/route metadata for retry.
+- Previous production-source commit: 9b9869547e2c676816b12499e4a490bbf2b2a440. Added fail-closed validation of persisted MAN/WAN/IPTV gateways before BOUND, DECONFIG or teardown route operations.
+- Earlier production-source commit: cae648b6babd3656cd458b8bb1958be50c51f471. WAN/IPTV rollback restores legacy host/default tuples only when the matching raw route_del returned exactly 0; ESRCH remains idempotent but does not authorize resurrection of a previously absent route. Exact owner-manifest rollback remains separate.
+- Earlier LAN rollback commit: d0e6915b154047913ba7ba6d713170fddca319f8. LAN BOUND preserves raw ESRCH so publication rollback does not re-add an old gateway that was already absent.
+- Latest main checkpoint: 27b048e74717d1934ea313a72e332d4608771191. Checker normalization 61ecb1d is included; the 27b commit adds MAN address/netmask tuple validation and a dedicated GNU89 policy regression.
+- The retained source fix b4543e49148ee4090267151dc885ec4d51fc6e0c handles shared ownership of overlapping classless DHCP routes. The later force-replay bypass was reverted because it could install saved NVRAM route strings even when dr_enable_x had deliberately prevented those routes from being installed.
+- XY-C1 historical runs #48534935581 on 0be2a2b and #48536941596 on 422a360 passed build, TRX verification and artifact upload. Latest exact production-source run #48549291907 for 27b048e is IN_PROGRESS at last inspection: setup and pre-build checks passed, Build XY-C1 was active, and TRX/artifact steps had not started.
 - Startup recovery and the initial main/backup check were completed once earlier in this conversation. Do not repeat that audit.
-- Development remains on `main`. The immutable `backup/pre-plugin-overhaul-2026-11-14` snapshot was verified during the one-time startup recovery at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify or re-audit it absent a concrete reason.
-- No development branch, PR, force push or reset was used. The rollback and workflow fix used complete Git trees and atomic commits, with `force=false` and an `expected_sha` lease on main.
+- Development remains on main. The immutable backup/pre-plugin-overhaul-2026-11-14 snapshot was verified during the one-time startup recovery at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify or re-audit it absent a concrete reason.
+- No development branch, PR, force push or reset was used. Multi-file changes use complete Git trees and atomic commits with force=false and an expected_sha lease.
 
 ## Active task
 
 Continue the P1 DHCP route ownership/lifecycle review without repeating startup recovery or the frozen backup audit.
 
-The route-ownership lifecycle pass now covers three rollback boundaries: DHCP owner-manifest snapshots for LAN and WAN/IPTV, confirmed-delete tracking for legacy WAN/IPTV host/default routes, and raw `ESRCH` preservation for the LAN gateway transaction. Rollback no longer treats saved DHCP option strings or an idempotent absent-route result as proof that a route existed before the transition.
-
-Relevant accepted source behavior:
-- Dynamic MAN BOUND/renew handles an RFC3442 direct default through its classless route-owner manifest, separately from the unicast MAN gateway path.
-- LAN BOUND and WAN/IPTV BOUND now capture actual owner-manifest entries under lock before teardown and restore only those records via the owner API. Neither rollback path infers installed state from NVRAM route strings. The new LAN API keeps `dr_enable_x` on subsequent add/reconciliation; teardown still removes previously installed owner routes even when the live add toggle is disabled.
-- Shared route ownership from `b4543e4` is retained: an owner must not delete a route still needed by another DHCP route owner, nor claim an arbitrary pre-existing kernel route merely because route creation returns `EEXIST`.
+Accepted rollback invariants:
+- LAN BOUND and WAN/IPTV BOUND capture actual owner-manifest entries under lock and restore only those entries. Do not infer installed route state from NVRAM option strings.
+- A stale owner row whose route was already absent (ESRCH/ENOENT) must not remain in a rollback image; a later failure must not resurrect it.
+- WAN/IPTV legacy host/default routes are restored only when the matching raw delete returned exactly 0. The LAN gateway transaction follows the same ownership rule.
+- Malformed persisted WAN/IPTV/MAN gateways fail closed before destructive route operations. MAN host/DNS route teardown also requires a complete persisted address/netmask tuple; incomplete state keeps metadata for retry.
+- Shared route ownership from b4543e4 is retained: an owner must not delete a route still needed by another DHCP route owner, nor claim an arbitrary pre-existing kernel route merely because route creation returns EEXIST.
+- Preserve dr_enable_x; never restore old DHCP option strings via a bypass that can install routes disabled before the transition.
 
 Important rejected approach:
-- Commit `66b91c82230dc302aaaa31e30114363f06c7fde2` introduced a `control_dhcp_routes_internal(..., restore_snapshot)` bypass that ignored `dr_enable_x` when replaying saved NVRAM strings. That is unsafe: if DHCP dynamic routes were disabled before the transition, the saved strings may exist while the owner manifest has no such installed routes. Force-replay could therefore activate routes that were deliberately disabled. Its dependent checker/workflow changes (`2db4434`, `f404c90`) were also removed. Do not reintroduce this bypass. A future exact-rollback design must capture and restore the actual owned manifest state, not infer prior installation from NVRAM options alone.
+- Commit 66b91c82230dc302aaaa31e30114363f06c7fde2 introduced a control_dhcp_routes_internal(..., restore_snapshot) bypass that ignored dr_enable_x when replaying saved NVRAM strings. That could activate routes deliberately disabled and absent from the owner manifest. Its dependent checker/workflow changes (2db4434, f404c90) were also removed. Do not reintroduce this bypass.
 
 Next bounded review:
-1. Exact-SHA verification of the current rollback code is complete across follow-up heads: WAN route status #48545119842 PASS for `cae648b`; WAN DHCP callback #48545669065 PASS with the confirmed-delete C regression and corrected source contract. The callback run is on `b7c33b5`, whose only changes relative to `cae648b` are workflow contracts and the development log.
-2. LAN old-gateway ESRCH regression: WAN DHCP callback #48544481606 and WAN route status #48544481668 PASS for `d0e6915`. The old HTTPD inline contract and then its first correction exposed stale-checker issues; corrected checker extraction passed in HTTPD run #48545917465 on `e42ccf6`. The corrected handoff validator #48545917455 and workflow-size guard #48545917457 also PASS.
-3. Continue P1 review at MAN/IPTV DECONFIG retry boundaries. LAN `dhcp_lease_bound_apply()` was inspected: it compensates a newly added gateway only when add returned exactly 0 (not `EEXIST`), and restores an old gateway only when its delete returned exactly 0; the current ESRCH regression covers the latter. IPTV deconfig attempts address clear and route deletion independently and publishes empty lease metadata only after both succeed. Next inspect MAN runtime-snapshot clear failures and retry persistence. Preserve the `dr_enable_x` gate, shared owner lock and exact snapshot rollback; do not infer installed routes from saved DHCP option strings.
+1. Exact-SHA WAN DHCP callback #48549292012 PASS and WAN route operation #48549291819 PASS for 27b048e74717d1934ea313a72e332d4608771191. HTTPD #48549291913, WAN interface teardown #48549291776 and IPv6 service-type checked-read #48549291854 also PASS.
+2. XY-C1 build #48549291907 remains IN_PROGRESS: all pre-build checks passed and Build XY-C1 was running. NVRAM transaction audit #48549291905 and process lifecycle regression #48549291974 were also still running at last check. Treat each as PENDING, not PASS.
+3. Continue the independent WAN IPv6 route rollback integration audit. wan6_down() was inspected: DHCPv6 stop and runtime identity reads fail closed; normal teardown retains identity on kernel cleanup error; the no-selected-interface path uses wan6_sit_route4_cleanup(), whose route record remains intact after a real delete failure because only dns6/ifname6 are cleared by the metadata helper. Existing IPv4 SIT route-record fixtures cover delete failure, accepted-absent status and metadata-clear failure. No concrete defect has been confirmed in that slice. Preserve dr_enable_x, owner locks, exact rollback snapshots and retry metadata.
 
 ## Source commits completed in this session
+
+- 27b048e74717d1934ea313a72e332d4608771191 — fix(wan): retain MAN route tuple on incomplete snapshots. MAN teardown now requires a valid persisted address/netmask alongside a non-direct unicast gateway before considering legacy host/DNS route cleanup complete. Incomplete tuples fail closed, metadata is retained for retry, and independent safe cleanup remains attempted. Exact-SHA callback #48549292012 PASS; route operation #48549291819 PASS; HTTPD #48549291913 PASS; WAN interface teardown #48549291776 PASS. XY-C1 #48549291907 still IN_PROGRESS at last inspection.
+- 61ecb1d59d6691c3095cf35de2e22f1e474f2f11 — test(wan): normalize gateway preflight source checks. Finalized the multiline C call checker using whitespace normalization. Exact-SHA callback #48548630077 PASS and HTTPD #48548629959 PASS.
+- 35c7c53dc3fa2f94df6b2fbaa0b9e88ed7397d07 — test(wan): match multiline gateway preflight calls. Intermediate checker-only correction; callback #48548547569 FAIL and HTTPD #48548547538 CANCELLED. Superseded by 61ecb1d.
+- 9b9869547e2c676816b12499e4a490bbf2b2a440 — fix(network): reject malformed persisted DHCP gateways before cleanup. Validates saved MAN/WAN/IPTV gateways before BOUND, DECONFIG or teardown route operations. Exact-SHA route operation #48548192787 PASS, HTTPD #48548192676 PASS and WAN interface teardown #48548192695 PASS; callback #48548192792 failed only at a stale one-line assertion for a wrapped C call and was resolved by 61ecb1d.
+
 
 - `e42ccf683be6d156b58f75d81e810865c2c96f3f` — `test(network): fix LAN rollback checker extraction`. Corrected the HTTPD inline LAN gateway checker to extract the exact function body without relying on a nonexistent helper. HTTPD #48545917465 PASS; handoff validator #48545917455 PASS; workflow-size guard #48545917457 PASS.
 - `b7c33b526b1a2df71cc7f0e602444df73250b3b1` — `test(network): align DHCP rollback source contracts`. Updated the HTTPD and WAN DHCP callback source assertions to require raw delete status and confirmed-removal flags. Callback #48545669065 PASS. The HTTPD job #48545669156 exposed a checker-only NameError in the first HTTPD assertion edit; fixed in `e42ccf6`.
@@ -70,6 +79,10 @@ Next bounded review:
 
 ## Verification boundary
 
+- Exact production-source SHA 27b048e74717d1934ea313a72e332d4608771191: WAN DHCP callback #48549292012 PASS (including the WAN lease/route retry policy regression and updated source checker); WAN route operation #48549291819 PASS; HTTPD #48549291913 PASS; WAN interface teardown #48549291776 PASS; IPv6 service-type checked-read #48549291854 PASS.
+- For the same 27b048e SHA, XY-C1 firmware validation #48549291907 was IN_PROGRESS at last inspection: Build XY-C1 active, TRX verification/artifact upload pending. NVRAM transaction boundary #48549291905 and process lifecycle #48549291974 were also IN_PROGRESS. No conclusion has been claimed for these runs.
+- The malformed-gateway source commit 9b9869547e2c676816b12499e4a490bbf2b2a440 had WAN route operation #48548192787 PASS, HTTPD #48548192676 PASS and WAN interface teardown #48548192695 PASS. Its callback #48548192792 initially failed only at the multiline source assertion; final whitespace-normalizing checker SHA 61ecb1d passed callback #48548630077 and HTTPD #48548629959.
+
 - Parent source baseline `422a360f23afd079f8fdb1dcb7366cbcefc0f679` had exact-head WAN DHCP callback #48536941654 pass, including LAN direct-default deconfig C regression/source assertions; WAN route operation #48536941564, manual LAN resolver #48536941607, HTTPD #48536941749 and NVRAM transaction #48536941550 also passed.
 - Source-equivalent XY-C1 run #48534935581 on `0be2a2b...` and exact parent-source run #48536941596 on `422a360...` both completed `Build XY-C1`, TRX verification and artifact upload successfully.
 - Exact-child commit `366f93df270a473897e5afc03dc486b38a96f751` triggered WAN route operation #48539574163 and WAN DHCP callback #48539574054; both failed in stale Python source assertions, not in the production C regression. The route-owner GNU89/ASan binary completed before its checker failure; the callback's independent `check_wan_dhcp_retry_intent.py` step passed before the stale embedded assertion.
@@ -81,10 +94,9 @@ Next bounded review:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` (expected `e42ccf683be6d156b58f75d81e810865c2c96f3f` or a later descendant). Do not repeat startup recovery or frozen-backup inspection.
-2. Continue the P1 audit at `manv_route_deconfig()`: trace independent DHCP route cleanup, NVRAM runtime-snapshot clearing, error return and next-DECONFIG retry behavior. Inspect IPTV DECONFIG retry persistence in parallel only where it shares a concrete route/metadata invariant. Change source only for a demonstrated defect.
-3. Preserve the `dr_enable_x` gate, shared route-owner manifest locking and exact rollback snapshots. Never replay saved DHCP route strings as proof of previously installed routes.
-
+1. Fetch live main (expected 27b048e74717d1934ea313a72e332d4608771191 or a later descendant). Do not repeat startup recovery or frozen-backup inspection.
+2. Continue the WAN IPv6 route rollback integration audit around wan6_native_route_rollback() and wan6_down(). Inspect how the local eval("ip", "-6", "route", "del", ...) wrapper represents command failure before considering any idempotent-delete behavior; do not map generic shell failure to ESRCH without proof.
+3. Re-check exact-SHA run #48549291907 when useful: it was building XY-C1 with all pre-build checks passed; TRX verification and artifact upload had not yet run. Also inspect #48549291905 and #48549291974 if their in-progress audit steps finish. Preserve dr_enable_x, shared owner manifest locking and retry metadata.
 
 ## Working constraints
 
