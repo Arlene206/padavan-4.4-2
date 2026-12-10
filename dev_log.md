@@ -1,3 +1,9 @@
+## 2026-12-10 — Align PID 1 source checker with required session gate
+
+- Exact commit `001a10decba57d84ba3ac8f4cee36b7ee1cfa2ab` added `session_status == 0` to both router-init gating and the final `router_ready` predicate after hardening `setsid()` handling. The source checker still expected the previous predicate at three duplicated contract locations, causing PID 1 mdev-security workflow #48668361692 and AliyunDrive lifecycle workflow #48668361655 to fail at the checker step; their earlier sanitizer/shell/lifecycle regressions passed.
+- Updated all three checker expectations to require the new session prerequisite. No production code behavior was changed by this follow-up. Exact-SHA checker workflows must be rerun before marking the PID 1 source slice fully validated.
+
+---
 ## 2026-12-10 — Fail closed when PID 1 session creation fails
 
 - `init_main_loop()` ignored the return from `setsid()`, so an unexpected session-creation failure could pass the host-prerequisite gate without proving PID 1 had established its own session.
