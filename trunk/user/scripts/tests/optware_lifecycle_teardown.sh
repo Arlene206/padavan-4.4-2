@@ -298,6 +298,7 @@ fi
 # succeeded. Exercise the extracted restoration helper with isolated paths.
 opt_umount="$script_dir/../../optware/opt-umount.sh"
 sed -n '/^optware_restore_host_links()/,/^}/p' "$opt_umount" > "$tmpdir/optware-restore-host-links.sh"
+sed -n '/^optware_recover_unmounted_host_links()/,/^}/p' "$opt_umount" >> "$tmpdir/optware-restore-host-links.sh"
 self_name="opt-umount.sh"
 . "$tmpdir/optware-restore-host-links.sh"
 host_root="$tmpdir/host"
@@ -365,9 +366,21 @@ fi
 [ -L "$localtime_link" ]
 [ -f "$localtime_link.optware-backup" ] && [ "$(cat "$localtime_link.optware-backup")" = "original host timezone" ]
 [ ! -e "$home_link_tmp" ] && [ ! -L "$home_link_tmp" ]
+
+# The first unmount succeeded but host-link publication failed. A later eject
+# retry must enter the no-/opt recovery path and finish both pending restores.
+optware_recover_unmounted_host_links "$home_link" "$home_target" "$localtime_link"
+[ -L "$home_link" ] && [ "$(readlink "$home_link")" = "$home_target" ]
+[ -f "$localtime_link" ] && [ "$(cat "$localtime_link")" = "original host timezone" ]
+[ ! -e "$localtime_link.optware-backup" ] && [ ! -L "$localtime_link.optware-backup" ]
+echo "Optware unmounted retry repairs stale home and localtime links: PASS"
+
 # Fail only the localtime backup rename after the home link has been restored.
 rm -f "$home_link"
 ln -s "$opt_root/home/admin" "$home_link"
+printf "original host timezone\\n" > "$localtime_link"
+optware_lifecycle_save_host_localtime "$localtime_link"
+ln -s "$opt_root/etc/localtime" "$localtime_link"
 mv()
 {
 	mv_destination=
@@ -385,10 +398,19 @@ unset -f mv
 [ -L "$home_link" ] && [ "$(readlink "$home_link")" = "$home_target" ]
 [ -L "$localtime_link" ]
 [ -f "$localtime_link.optware-backup" ] && [ "$(cat "$localtime_link.optware-backup")" = "original host timezone" ]
-optware_restore_host_links "$home_link" "$home_target" "$localtime_link"
+optware_recover_unmounted_host_links "$home_link" "$home_target" "$localtime_link"
 [ -f "$localtime_link" ] && [ "$(cat "$localtime_link")" = "original host timezone" ]
 [ ! -e "$localtime_link.optware-backup" ] && [ ! -L "$localtime_link.optware-backup" ]
-echo "Optware localtime restoration preserves backup on rename failure: PASS"
+echo "Optware localtime restoration remains retryable after /opt is unmounted: PASS"
+
+# A custom host home link must not be mistaken for Optware's managed link.
+custom_home_target="$host_root/home/custom-admin"
+printf 'custom home target\\n' > "$custom_home_target"
+rm -f "$home_link"
+ln -s "$custom_home_target" "$home_link"
+optware_recover_unmounted_host_links "$home_link" "$home_target" "$localtime_link"
+[ -L "$home_link" ] && [ "$(readlink "$home_link")" = "$custom_home_target" ]
+echo "Optware unmounted recovery preserves unrelated host home links: PASS"
 
 echo "Optware host-link replacement remains atomic on rename failure: PASS"
 echo "Optware host links are restored only after a confirmed /opt unmount: PASS"

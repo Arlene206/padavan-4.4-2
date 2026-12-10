@@ -11,8 +11,52 @@ if ! optware_lifecycle_lock_try_acquire; then
 	exit 1
 fi
 
+# Complete a previously interrupted teardown after /opt has already been
+# detached. Only repair the exact managed home link; never replace a user link.
+optware_recover_unmounted_host_links()
+{
+	local home_link=${1:-/home/admin}
+	local home_target=${2:-/home/root}
+	local localtime_link=${3:-/etc/localtime}
+	local home_link_tmp="${home_link}.optware-restore.$"
+	local current_home_target
+
+	if [ -L "$home_link" ]; then
+		if ! current_home_target=$(readlink "$home_link"); then
+			logger -t "$self_name" "cannot inspect host home link during Optware recovery [$home_link]"
+			return 1
+		fi
+		if [ "$current_home_target" = "/opt/home/admin" ]; then
+			if ! ln -s "$home_target" "$home_link_tmp"; then
+				logger -t "$self_name" "cannot stage stale Optware home-link recovery [$home_link_tmp]"
+				return 1
+			fi
+			if ! mv -fT "$home_link_tmp" "$home_link"; then
+				if ! rm -f "$home_link_tmp"; then
+					logger -t "$self_name" "cannot remove failed Optware home-link recovery stage [$home_link_tmp]"
+				fi
+				logger -t "$self_name" "cannot restore stale Optware home link [$home_link]"
+				return 1
+			fi
+		fi
+	fi
+
+	# This is a no-op without a persisted backup/absence marker, and completes
+	# a failed localtime restore when the previous unmount already succeeded.
+	if ! optware_lifecycle_restore_host_localtime "$localtime_link"; then
+		logger -t "$self_name" "cannot restore pending host localtime after /opt unmount [$localtime_link]"
+		return 1
+	fi
+	return 0
+}
+
 # Recheck /opt while holding the same lock as opt-start.sh.
 if ! mountpoint -q /opt ; then
+	if ! optware_recover_unmounted_host_links; then
+		logger -t "$self_name" "cannot finish Optware host-link recovery after /opt unmount; refusing storage detach"
+		optware_lifecycle_lock_release
+		exit 1
+	fi
 	optware_lifecycle_lock_release
 	exit 0
 fi

@@ -1,3 +1,10 @@
+## 2026-12-10 — Retry Optware host-link recovery after /opt is already detached
+
+- opt-umount.sh previously returned success immediately when /opt was not mounted. If a prior teardown had unmounted /opt but failed while restoring /home/admin or /etc/localtime, the storage caller correctly refused detach once, but its retry skipped the outstanding host-link recovery and could detach the backing device with dangling links.
+- Added a locked no-mount recovery path. It repairs /home/admin only when the symlink target is exactly /opt/home/admin, uses a same-directory staged rename, and retries the persistent localtime backup/absence marker. Unrelated host home links remain untouched; failed recovery continues to block storage detach.
+- Extended the teardown regression for failed home-link rename followed by retry, failed localtime restore after successful unmount, and preservation of a custom home symlink. Enabled BusyBox readlink because the target-side recovery must compare the exact managed symlink target; the hotplug workflow now verifies the applet under the firmware BusyBox build and ash.
+- Validation and exact-head Actions are recorded in the follow-up session handoff after this commit.
+
 ## 2026-12-10 — Reject corrupt NFS enable selectors and close the Aria2 checker loop
 
 - `storage_nfs_enabled_status()` now preserves legacy missing/empty defaults and exact `"0"` / `"1"` values, but returns `EINVAL` for other present non-empty selectors without mutating the output. This prevents malformed NVRAM from being misread as an instruction to disable NFS and stopping the current daemon. GNU89 regression cases cover `"2"`, `"true"`, `" 1"` and `"01"`.

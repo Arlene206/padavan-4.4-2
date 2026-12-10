@@ -472,7 +472,7 @@ jobs:
 
           for feature in CONFIG_ASH CONFIG_FEATURE_SH_IS_ASH CONFIG_AWK CONFIG_FLOCK \
                          CONFIG_CAT CONFIG_CHMOD CONFIG_DIRNAME CONFIG_GREP CONFIG_MKDIR \
-                         CONFIG_RM CONFIG_SLEEP CONFIG_STAT CONFIG_FEATURE_STAT_FORMAT CONFIG_ASH_CMDCMD CONFIG_WC \
+                         CONFIG_RM CONFIG_READLINK CONFIG_SLEEP CONFIG_STAT CONFIG_FEATURE_STAT_FORMAT CONFIG_ASH_CMDCMD CONFIG_WC \
                          CONFIG_MV CONFIG_RMDIR; do
             if ! grep -qx "$feature=y" "$busybox_dir/.config"; then
               echo "Required firmware BusyBox feature is disabled: $feature" >&2
@@ -511,7 +511,7 @@ jobs:
             "$busybox_bin" flock -n 9
             "$busybox_bin" flock -u 9
           )
-          for applet in awk cat chmod dirname flock grep mkdir rm sleep stat wc mv rmdir; do
+          for applet in awk cat chmod dirname flock grep mkdir rm readlink sleep stat wc mv rmdir; do
             ln -s "$busybox_bin" "$runtime_dir/bin/$applet"
           done
           ln -s "$busybox_bin" "$runtime_dir/bin/sh"
@@ -1974,6 +1974,11 @@ jobs:
           assert "partial-start rollback" in opt_startup_test
           assert "startup hook inherited lifecycle lock fd 9" in opt_startup_test
           assert opt_umount.index("optware_lifecycle_lock_try_acquire") < opt_umount.index("mountpoint -q /opt")
+          unmounted_gate = opt_umount.index("if ! mountpoint -q /opt")
+          unmounted_end = opt_umount.index("\\nfi", unmounted_gate)
+          unmounted_branch = opt_umount[unmounted_gate:unmounted_end]
+          assert "if ! optware_recover_unmounted_host_links; then" in unmounted_branch
+          assert unmounted_branch.index("optware_recover_unmounted_host_links") < unmounted_branch.index("optware_lifecycle_lock_release")
           assert "optware_lifecycle_mount_matches()" in opt_lock
           assert "NF != 6" in opt_lock and "found > 1" in opt_lock
           assert 'if optware_lifecycle_mount_matches "$1" "$2" /proc/mounts; then' in opt_umount
@@ -2255,6 +2260,13 @@ jobs:
           home_restore_end = opt_umount.index(chr(10) + "}", home_restore_start)
           home_restore_body = opt_umount[home_restore_start:home_restore_end]
           home_restore_call = opt_umount.index("if ! optware_restore_host_links; then")
+          recover_start = opt_umount.index("optware_recover_unmounted_host_links()")
+          recover_end = opt_umount.index(chr(10) + "}", recover_start)
+          recover_body = opt_umount[recover_start:recover_end]
+          assert "readlink" in recover_body
+          assert 'if [ "$current_home_target" = "/opt/home/admin" ]; then' in recover_body
+          assert 'mv -fT "$home_link_tmp" "$home_link"' in recover_body
+          assert 'optware_lifecycle_restore_host_localtime "$localtime_link"' in recover_body
           opt_unmount = opt_umount.index("if ! optware_lifecycle_umount_opt; then")
           assert swap_gate < opt_unmount < home_restore_call
           assert home_restore_start < opt_unmount
@@ -2267,7 +2279,9 @@ jobs:
               "Optware localtime original host entry is restored on teardown: PASS",
               "Optware localtime absence is restored on teardown: PASS",
               "Optware teardown leaves unmanaged localtime entries untouched: PASS",
-              "Optware localtime restoration preserves backup on rename failure: PASS",
+              "Optware unmounted retry repairs stale home and localtime links: PASS",
+              "Optware localtime restoration remains retryable after /opt is unmounted: PASS",
+              "Optware unmounted recovery preserves unrelated host home links: PASS",
           ):
               assert marker in opt_teardown_test
           assert "swapoff /opt/.swap" not in opt_umount
