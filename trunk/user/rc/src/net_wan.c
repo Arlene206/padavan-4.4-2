@@ -8797,6 +8797,16 @@ wan_dhcp_delete_old_default_route(void *opaque)
 	struct wan_dhcp_route_transition_context *context =
 		(struct wan_dhcp_route_transition_context *)opaque;
 
+	/*
+	 * Classless defaults are removed by the DHCP owner manifest below.
+	 * A raw route_del here would bypass shared-owner reference accounting.
+	 */
+	if (context->remove_dhcp_routes &&
+	    dhcp_wan_route_transition_old_default_is_manifest_owned(
+		    context->old_gateway, context->old_routes_rfc,
+		    context->old_routes_ms))
+		return 0;
+
 	return route_del(context->interface_context->ifname,
 			 context->route_metric, "0.0.0.0",
 			 (char *)context->old_gateway, "0.0.0.0");
@@ -8848,18 +8858,16 @@ wan_dhcp_restore_old_routes(void *opaque)
 		(struct wan_dhcp_route_transition_context *)opaque;
 	char *ifname = context->interface_context->ifname;
 	int status = 0, route_status;
-	int direct_default_in_manifest;
+	int old_default_in_manifest;
 
-	direct_default_in_manifest =
-		context->allow_direct_gateway &&
+	old_default_in_manifest =
 		context->remove_dhcp_routes &&
 		dhcp_wan_route_transition_old_default_is_manifest_owned(
 			context->old_gateway, context->old_routes_rfc,
 			context->old_routes_ms);
-	if (!direct_default_in_manifest &&
-	    (context->allow_direct_gateway ?
-	     dhcp_wan_route_transition_old_gateway_is_valid_or_direct(context->old_gateway) :
-	     dhcp_wan_route_transition_old_gateway_is_valid(context->old_gateway))) {
+	if (context->allow_direct_gateway ?
+	    dhcp_wan_route_transition_old_gateway_is_valid_or_direct(context->old_gateway) :
+	    dhcp_wan_route_transition_old_gateway_is_valid(context->old_gateway)) {
 		if (context->restore_host_route &&
 		    dhcp_lease_ipv4_is_valid(context->old_ip) &&
 		    dhcp_lease_netmask_is_valid(context->old_mask) &&
@@ -8872,11 +8880,13 @@ wan_dhcp_restore_old_routes(void *opaque)
 			if (!dhcp_lease_route_add_is_ok(route_status))
 				status = route_status_accumulate(status, route_status);
 		}
-		route_status = route_add(ifname, context->route_metric,
-					 "0.0.0.0", (char *)context->old_gateway,
-					 "0.0.0.0");
-		if (!dhcp_lease_route_add_is_ok(route_status))
-			status = route_status_accumulate(status, route_status);
+		if (!old_default_in_manifest) {
+			route_status = route_add(ifname, context->route_metric,
+						 "0.0.0.0", (char *)context->old_gateway,
+						 "0.0.0.0");
+			if (!dhcp_lease_route_add_is_ok(route_status))
+				status = route_status_accumulate(status, route_status);
+		}
 	}
 	if (context->remove_dhcp_routes) {
 		route_status = dhcp_wan_route_transition_restore_dhcp_snapshot(

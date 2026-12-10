@@ -59,10 +59,9 @@ dhcp_wan_route_transition_old_gateway_is_valid_or_direct(const char *gateway)
 }
 
 /*
- * An IPTV classless /0 with a direct next hop is owned by the DHCP route
- * manifest. Restoring it again as the separate legacy gateway route would
- * create a duplicate default with the IPTV metric and leave that route outside
- * the owner manifest.
+ * A classless default route selected for the old lease is owned by the DHCP
+ * route manifest. Do not separately manipulate the same kernel tuple: the
+ * manifest tracks shared references across DHCP owners.
  */
 static inline int
 dhcp_wan_route_transition_old_default_is_manifest_owned(
@@ -71,7 +70,7 @@ dhcp_wan_route_transition_old_default_is_manifest_owned(
 	const char *routes;
 	char classless_gateway[INET_ADDRSTRLEN];
 
-	if (!old_gateway || strcmp(old_gateway, "0.0.0.0") != 0)
+	if (!old_gateway || !old_gateway[0])
 		return 0;
 	/* Match control_dhcp_routes(): non-empty RFC3442 takes precedence. */
 	routes = (routes_rfc && routes_rfc[0]) ? routes_rfc :
@@ -80,7 +79,7 @@ dhcp_wan_route_transition_old_default_is_manifest_owned(
 	    dhcp_lease_classless_default_gateway(
 		    routes, classless_gateway, sizeof(classless_gateway)) != 0)
 		return 0;
-	return strcmp(classless_gateway, "0.0.0.0") == 0;
+	return strcmp(classless_gateway, old_gateway) == 0;
 }
 
 

@@ -94,12 +94,19 @@ require(
     "dhcp_wan_route_transition_old_gateway_is_valid(context->old_gateway)" in route_restore,
     "route rollback allows the exact on-link sentinel only for IPTV",
 )
+delete_default = function_region("wan_dhcp_delete_old_default_route")
+require(
+    "context->remove_dhcp_routes" in delete_default and
+    "dhcp_wan_route_transition_old_default_is_manifest_owned(" in delete_default and
+    "return 0;" in delete_default,
+    "manifest-owned classless defaults are deleted only through shared-owner cleanup",
+)
 require(
     "dhcp_wan_route_transition_old_default_is_manifest_owned(" in route_restore and
     "context->old_routes_rfc" in route_restore and
     "context->old_routes_ms" in route_restore and
-    "!direct_default_in_manifest" in route_restore,
-    "IPTV direct classless /0 is restored only by its DHCP owner manifest, not a duplicate legacy default",
+    "!old_default_in_manifest" in route_restore,
+    "classless defaults are restored only by their DHCP owner manifest",
 )
 snapshot_restore = function_region("wan_dhcp_restore_dhcp_route_snapshot")
 wan_bound = function_region("udhcpc_bound")

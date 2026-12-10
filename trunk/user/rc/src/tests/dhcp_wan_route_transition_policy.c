@@ -144,22 +144,31 @@ test_previous_gateway_cleanup_requires_usable_unicast(void)
 }
 
 static void
-test_iptv_direct_gateway_sentinel_is_exact_and_scoped(void)
+test_classless_default_is_manifest_owned_for_rollback(void)
 {
 	assert(dhcp_wan_route_transition_old_default_is_manifest_owned(
 		"0.0.0.0", "0.0.0.0/0 0.0.0.0", ""));
 	assert(dhcp_wan_route_transition_old_default_is_manifest_owned(
 		"0.0.0.0", "", "0.0.0.0/0 0.0.0.0"));
+	assert(dhcp_wan_route_transition_old_default_is_manifest_owned(
+		"192.0.2.1", "0.0.0.0/0 192.0.2.1", ""));
+	assert(dhcp_wan_route_transition_old_default_is_manifest_owned(
+		"192.0.2.1", "", "0.0.0.0/0 192.0.2.1"));
 	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
-		"192.0.2.1", "0.0.0.0/0 0.0.0.0", ""));
+		"192.0.2.2", "0.0.0.0/0 192.0.2.1", ""));
+	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
+		"0.0.0.0", "0.0.0.0/0 192.0.2.1", ""));
+	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
+		"192.0.2.1", "192.0.2.0/24 192.0.2.1", ""));
 	/* A non-empty RFC3442 list takes precedence over option 249. */
 	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
-		"0.0.0.0", "192.0.2.0/24 192.0.2.1",
-		"0.0.0.0/0 0.0.0.0"));
+		"192.0.2.1", "192.0.2.0/24 192.0.2.2",
+		"0.0.0.0/0 192.0.2.1"));
 	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
 		"0.0.0.0", "", ""));
 	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
 		"0.0.0.0", "", "malformed"));
+
 	assert(!dhcp_wan_route_transition_old_gateway_is_valid("0.0.0.0"));
 	assert(dhcp_wan_route_transition_old_gateway_is_valid_or_direct("0.0.0.0"));
 	assert(dhcp_wan_route_transition_old_gateway_is_valid_or_direct("192.0.2.1"));
@@ -548,7 +557,7 @@ int
 main(void)
 {
 	test_previous_gateway_cleanup_requires_usable_unicast();
-	test_iptv_direct_gateway_sentinel_is_exact_and_scoped();
+	test_classless_default_is_manifest_owned_for_rollback();
 	test_route_transition_attempts_all_deletes_and_both_rollbacks();
 	test_route_transition_treats_absent_routes_as_success();
 	test_route_transition_snapshot_abort_keeps_primary_error();
