@@ -147,6 +147,13 @@ static void mainloop(int argc, char **argv);
  * packets, so every offset must be checked against captured and declared sizes.
  */
 static int
+bcrelay_send_error_is_transient(int error_number)
+{
+  return error_number == EINTR || error_number == ENETDOWN ||
+         error_number == ENXIO || error_number == ENOBUFS ||
+         error_number == EAGAIN || error_number == EWOULDBLOCK;
+}
+static int
 bcrelay_send_succeeded(ssize_t send_result, size_t packet_len)
 {
   return packet_len != 0 && send_result >= 0 &&
@@ -771,15 +778,20 @@ static void mainloop(int argc, char **argv)
                 nrsent = sendto(cur_ifsnr[j].sock_nr, ip, packet_len, MSG_DONTWAIT|MSG_DONTROUTE, (struct sockaddr *)&sa, salen);
                 if (nrsent < 0)
                 {
-                  if (errno == ENETDOWN) {
+                  int send_errno = errno;
+                  if (!bcrelay_send_error_is_transient(send_errno)) {
+                    syslog(LOG_ERR, "mainloop: Error, sendto failed! (rv=%d, errno=%d)",
+                           nrsent, send_errno);
+                    exit(1);
+                  }
+                  if (send_errno == ENETDOWN) {
                     syslog(LOG_NOTICE, "ignored ENETDOWN from sendto(), a network interface was going down?");
-                  } else if (errno == ENXIO) {
+                  } else if (send_errno == ENXIO) {
                     syslog(LOG_NOTICE, "ignored ENXIO from sendto(), a network interface went down?");
-                  } else if (errno == ENOBUFS) {
+                  } else if (send_errno == ENOBUFS) {
                     syslog(LOG_NOTICE, "ignored ENOBUFS from sendto(), temporary shortage of buffer memory");
                   } else {
-                    syslog(LOG_ERR, "mainloop: Error, sendto failed! (rv=%d, errno=%d)", nrsent, errno);
-                    exit(1);
+                    syslog(LOG_NOTICE, "ignored transient sendto error (errno=%d)", send_errno);
                   }
                   continue;
                 }

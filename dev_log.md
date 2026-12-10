@@ -1,3 +1,11 @@
+## 2026-12-10 — Treat nonblocking BCrelay send backpressure as transient
+
+- BCrelay sends with `MSG_DONTWAIT` but treated `EAGAIN/EWOULDBLOCK` and `EINTR` as fatal, exiting the relay daemon on temporary queue backpressure or an interrupted datagram send. The existing code already treated `ENOBUFS`, `ENETDOWN` and `ENXIO` as recoverable destination failures.
+- Added a small error policy that classifies interrupted, would-block, buffer-pressure and interface-down errors as transient; each failed datagram is dropped for that destination and relay processing continues. Unexpected errors still fail closed. The original errno is snapshotted before syslog diagnostics.
+- Extended the GNU89 ASan/UBSan BCrelay host harness to exercise every transient error and fatal classification, and tied the real send loop to the tested helper. Exact-head PoPToP and XY-C1 verification pending.
+
+---
+
 ## 2026-12-10 — Do not report failed BCrelay sends as successful relays
 
 - The BCrelay send loop ignored transient `ENETDOWN`, `ENXIO` and `ENOBUFS` failures as intended, but then unconditionally printed “Successfully relayed” and appended the failed interface to the `relayed to` syslog message. A positive short send was also treated as complete.

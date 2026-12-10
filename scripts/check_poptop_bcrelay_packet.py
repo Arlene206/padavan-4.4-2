@@ -10,8 +10,10 @@ from pathlib import Path
 SOURCE = Path("trunk/user/poptop/pptpd-1.4.0/bcrelay.c")
 SIGNATURE = "static int bcrelay_parse_ipv4_udp_packet("
 SEND_SIGNATURE = "static int\nbcrelay_send_succeeded("
+SEND_ERROR_SIGNATURE = "static int\nbcrelay_send_error_is_transient("
 
 PREAMBLE = r'''#include <arpa/inet.h>
+#include <errno.h>
 #include <netinet/ip.h>
 #include <netinet/udp.h>
 #include <stddef.h>
@@ -79,6 +81,23 @@ int main(void)
         struct udphdr *udp;
         size_t packet_len;
         size_t length;
+
+        check(bcrelay_send_error_is_transient(EINTR),
+              "interrupted nonblocking send is transient");
+        check(bcrelay_send_error_is_transient(ENETDOWN),
+              "network-down send error is transient");
+        check(bcrelay_send_error_is_transient(ENXIO),
+              "missing-interface send error is transient");
+        check(bcrelay_send_error_is_transient(ENOBUFS),
+              "send buffer exhaustion is transient");
+        check(bcrelay_send_error_is_transient(EAGAIN),
+              "nonblocking send queue exhaustion is transient");
+        check(bcrelay_send_error_is_transient(EWOULDBLOCK),
+              "would-block send error is transient");
+        check(!bcrelay_send_error_is_transient(EINVAL),
+              "invalid send arguments remain fatal");
+        check(!bcrelay_send_error_is_transient(EPIPE),
+              "unexpected send errors remain fatal");
 
         check(bcrelay_send_succeeded(28, 28),
               "complete datagram send accepted");
@@ -227,6 +246,10 @@ def main() -> None:
         raise AssertionError("relay must send only the validated IP datagram length")
     send_at = mainloop.index(send_call)
     send_error_at = mainloop.index("if (nrsent < 0)", send_at)
+    send_errno_at = mainloop.index("int send_errno = errno;", send_error_at)
+    transient_check_at = mainloop.index(
+        "bcrelay_send_error_is_transient(send_errno)", send_errno_at
+    )
     send_short_at = mainloop.index(
         "if (!bcrelay_send_succeeded((ssize_t)nrsent, packet_len))", send_at
     )
@@ -238,7 +261,7 @@ def main() -> None:
     summary_at = mainloop.index(
         'if (vnologging == 0 && relayed_any)', send_at
     )
-    if not send_at < send_error_at < send_short_at < success_at:
+    if not send_at < send_error_at < send_errno_at < transient_check_at < send_short_at < success_at:
         raise AssertionError("failed or incomplete sends must not reach success output")
     if not success_at < success_log_at < success_marker_at < summary_at:
         raise AssertionError("only complete sends may enter the successful relay log")
@@ -250,6 +273,7 @@ def main() -> None:
         raise AssertionError("fixed packet overlay must not return")
 
     function = extract_function(source, SIGNATURE)
+    send_error_function = extract_function(source, SEND_ERROR_SIGNATURE)
     send_function = extract_function(source, SEND_SIGNATURE)
     compiler = shutil.which("cc")
     if not compiler:
@@ -260,7 +284,7 @@ def main() -> None:
         harness = root / "bcrelay_packet_parser.c"
         executable = root / "bcrelay_packet_parser"
         harness.write_text(
-            PREAMBLE + "\n" + send_function + "\n" + function + "\n" + TESTS,
+            PREAMBLE + "\n" + send_error_function + "\n" + send_function + "\n" + function + "\n" + TESTS,
                            encoding="utf-8")
         build = subprocess.run(
             [compiler, "-std=gnu89", "-Wall", "-Wextra", "-Werror",
