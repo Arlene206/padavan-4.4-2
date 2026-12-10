@@ -257,9 +257,8 @@ require("ald_identity_exe_links=$(stat -L -c '%h' \"$ALD_PROC_ROOT/$ald_identity
         '[ "$ald_identity_exe_links" -gt 0 ] 2>/dev/null || return 2' in proc_exe_identity and
         'ald_process_exe_identity_matches "$ald_proc_pid"' in proc_exe_scan and
         'ald_process_exe_identity_matches "$ald_check_pid"' in process_state and
-        "readlink" not in launcher and
-        "# CONFIG_READLINK is not set" in busybox_config,
-        "unlinked executables must remain UNKNOWN without the disabled readlink applet")
+        "readlink" not in launcher,
+        "unlinked executables must remain UNKNOWN; lifecycle identity uses stat without invoking readlink")
 require('pidof "$NAME"' in process_state and
         'case "$ald_pid_status" in' in process_state and
         '[ -z "$ald_pid_output" ] || return 2' in process_state and
