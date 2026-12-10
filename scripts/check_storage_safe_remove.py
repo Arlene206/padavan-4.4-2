@@ -3365,18 +3365,19 @@ require('command_status=eval("/usr/bin/aria.sh","status");' in aria_state_compac
         "command_errno>0?command_errno:EIO" in aria_state_compact,
         "Aria process state must preserve the shell's RUNNING/ABSENT/UNKNOWN result")
 aria_run = body(storage, "run_aria_with_enable_state(int *started, int service_enabled)")
-aria_scan = aria_run.index("process_state = is_aria_run();")
-aria_running = aria_run.index("if (process_state == PROCESS_PRESENCE_RUNNING)", aria_scan)
-aria_unknown = aria_run.index("if (process_state != PROCESS_PRESENCE_ABSENT)", aria_running)
-aria_support_check = aria_run.index("storage_daemon_binary_support_status(", aria_unknown)
+aria_support_check = aria_run.index("storage_daemon_binary_support_status(")
 aria_support_error = aria_run.index("if (support_status != 0)", aria_support_check)
 aria_support_return = aria_run.index("return support_status;", aria_support_error)
 aria_absent = aria_run.index("if (!binary_supported)", aria_support_return)
-aria_launch = aria_run.index("launch_status =", aria_absent)
-require(aria_scan < aria_running < aria_unknown < aria_support_check <
-        aria_support_error < aria_support_return < aria_absent < aria_launch and
+aria_scan = aria_run.index("process_state = is_aria_run();", aria_absent)
+aria_running = aria_run.index("if (process_state == PROCESS_PRESENCE_RUNNING)", aria_scan)
+aria_unknown = aria_run.index("if (process_state != PROCESS_PRESENCE_ABSENT)", aria_running)
+aria_link = aria_run.index("storage_media_link_publish(", aria_unknown)
+aria_launch = aria_run.index('launch_status = eval("/usr/bin/aria.sh", "start")', aria_link)
+require(aria_support_check < aria_support_error < aria_support_return < aria_absent <
+        aria_scan < aria_running < aria_unknown < aria_link < aria_launch and
         "if (!is_aria_support())" not in aria_run,
-        "Aria startup must check identity before executable availability and launch")
+        "Aria startup must preflight optional binary before strict identity and launch")
 aria_stop = body(storage, "stop_aria_locked(void)")
 aria_stop_compact = "".join(aria_stop.split())
 require("is_aria_support()" not in aria_stop_compact and
