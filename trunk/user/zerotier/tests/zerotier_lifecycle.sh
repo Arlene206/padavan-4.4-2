@@ -1757,8 +1757,9 @@ unset -f mv
 [ -z "$(ls -A "$TEST_IDENTITY_SECRET_PUBLISH_RACE_TARGET")" ] ||
 	fail "identity-secret publication redirected the private key into a raced symlink target"
 
-# Force NVRAM commit failure after both files publish. The third move restores
-# the secret; race that exact path and verify that the complete old pair returns.
+# Force NVRAM commit and compensation failure after both files publish.
+# The third move races secret restoration; verify the old pair returns while
+# the newly generated pair remains in the private recovery directory.
 TEST_IDENTITY_SECRET_ROLLBACK_RACE_TARGET="$TEST_TMP/identity-secret-rollback-race-target"
 mkdir "$TEST_IDENTITY_SECRET_ROLLBACK_RACE_TARGET"
 printf '%s\n' previous-secret-key > "$TEST_CONFIG/identity.secret"
@@ -1791,8 +1792,7 @@ export TEST_NVRAM_COMMIT_FAIL
 	fail "identity-secret rollback did not restore the matching previous public key"
 [ -z "$(ls -A "$TEST_IDENTITY_SECRET_ROLLBACK_RACE_TARGET")" ] ||
 	fail "identity-secret rollback redirected the private key into a raced symlink target"
-set -- "$TEST_CONFIG"/.identity.*
-[ ! -e "$1" ] || fail "identity-secret rollback race leaked its recovery directory"
+assert_identity_nvram_recovery
 [ ! -s "$TEST_NVRAM_SECRET_STATE" ] ||
 	fail "identity-secret rollback retained the uncommitted NVRAM secret"
 secret="stored-secret"
