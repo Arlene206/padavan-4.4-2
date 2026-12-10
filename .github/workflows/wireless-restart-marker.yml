@@ -8,6 +8,8 @@ on:
       - "trunk/user/rc/src/wireless_radio_policy.h"
       - "trunk/user/rc/src/wireless_restart_policy.h"
       - "trunk/user/rc/src/tests/wireless_restart_policy.c"
+      - "trunk/user/rc/src/tests/wireless_radio_policy.c"
+      - "scripts/check_wireless_wisp_identity.py"
   pull_request:
     paths:
       - ".github/workflows/wireless-restart-marker.yml"
@@ -28,6 +30,17 @@ jobs:
             trunk/user/rc/src/tests/wireless_restart_policy.c \
             -o /tmp/wireless-restart-policy
           /tmp/wireless-restart-policy
+      - name: Verify AP-client WISP identity survives a committed radio-off target
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/wireless_radio_policy.c \
+            -o /tmp/wireless-radio-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/wireless-radio-policy
+          python3 scripts/check_wireless_wisp_identity.py
+      - name: Check restart marker, DBDC recovery and rollback contracts
+        run: |
           python3 - <<'PY'
           from pathlib import Path
 

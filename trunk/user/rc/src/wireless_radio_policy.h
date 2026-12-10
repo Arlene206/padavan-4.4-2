@@ -914,9 +914,13 @@ wireless_apcli_reconnect_snapshot_resolve(int mode_status, int mode_value,
 	return 0;
 }
 
+/*
+ * Resolve configured WISP identity independently of current radio power.
+ * Callers that reconcile a radio transition need the selected AP-client
+ * even after its new radio_x target has been persisted.
+ */
 static inline int
 wireless_apcli_wisp_config_resolve(int mode_status, int mode_x,
-				   int radio_status, int radio_enabled,
 				   int wisp_status, int wisp_enabled,
 				   int ssid_status, int ssid_present,
 				   int *is_wisp)
@@ -929,10 +933,6 @@ wireless_apcli_wisp_config_resolve(int mode_status, int mode_x,
 	if (wireless_radio_mode_x_status(mode_x) != 0)
 		return EINVAL;
 	if (mode_x != 3 && mode_x != 4)
-		return 0;
-	if (radio_status != 0)
-		return radio_status;
-	if (!radio_enabled)
 		return 0;
 	if (wisp_status != 0)
 		return wisp_status;

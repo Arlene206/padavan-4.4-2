@@ -1019,14 +1019,19 @@ failed:
 	return status;
 }
 
+/*
+ * Resolve the configured AP-client WISP identity, not its current radio
+ * power. Manual radio changes persist wl_radio_x/rt_radio_x before the
+ * restart callback runs; using that target here would erase the selected
+ * WISP identity and route a disable through full_restart_wan()/start_wan().
+ */
 static int
 wireless_apcli_wisp_band_status(struct nvram_transaction *transaction,
 				int is_5g, int *is_wisp)
 {
-	const char *mode_key, *radio_key, *wisp_key, *ssid_key;
+	const char *mode_key, *wisp_key, *ssid_key;
 	char ssid[128] = {0};
 	int mode_status, mode_x = 0;
-	int radio_status = 0, radio_enabled = 0;
 	int wisp_status = 0, wisp_enabled = 0;
 	int ssid_status = 0, ssid_present = 0;
 
@@ -1034,31 +1039,25 @@ wireless_apcli_wisp_band_status(struct nvram_transaction *transaction,
 		return EINVAL;
 	*is_wisp = 0;
 	mode_key = is_5g ? "wl_mode_x" : "rt_mode_x";
-	radio_key = is_5g ? "wl_radio_x" : "rt_radio_x";
 	wisp_key = is_5g ? "wl_sta_wisp" : "rt_sta_wisp";
 	ssid_key = is_5g ? "wl_sta_ssid" : "rt_sta_ssid";
 
 	mode_status = wireless_apcli_snapshot_int(
 		transaction, mode_key, &mode_x);
 	if (mode_status == 0 && (mode_x == 3 || mode_x == 4)) {
-		radio_status = wireless_apcli_snapshot_int(
-			transaction, radio_key, &radio_enabled);
-		if (radio_status == 0 && radio_enabled) {
-			wisp_status = wireless_apcli_snapshot_int(
-				transaction, wisp_key, &wisp_enabled);
-			if (wisp_status == 0 && wisp_enabled) {
-				ssid_status = wireless_apcli_snapshot_text(
-					transaction, ssid_key, ssid, sizeof(ssid));
-				if (ssid_status == 0)
-					ssid_present = (ssid[0] != '\0');
-			}
+		wisp_status = wireless_apcli_snapshot_int(
+			transaction, wisp_key, &wisp_enabled);
+		if (wisp_status == 0 && wisp_enabled) {
+			ssid_status = wireless_apcli_snapshot_text(
+				transaction, ssid_key, ssid, sizeof(ssid));
+			if (ssid_status == 0)
+				ssid_present = (ssid[0] != '\0');
 		}
 	}
 
 	return wireless_apcli_wisp_config_resolve(
-		mode_status, mode_x, radio_status, radio_enabled,
-		wisp_status, wisp_enabled, ssid_status, ssid_present,
-		is_wisp);
+		mode_status, mode_x, wisp_status, wisp_enabled,
+		ssid_status, ssid_present, is_wisp);
 }
 
 int

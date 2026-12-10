@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Guard AP-client WISP identity across a persisted radio transition."""
+
+from pathlib import Path
+
+
+RC = Path("trunk/user/rc/src")
+source = (RC / "net_wifi.c").read_text()
+policy = (RC / "wireless_radio_policy.h").read_text()
+tests = (RC / "tests/wireless_radio_policy.c").read_text()
+restart_tests = (RC / "tests/wireless_restart_policy.c").read_text()
+
+
+def function_body(text: str, signature: str) -> str:
+    start = text.index(signature)
+    brace = text.index("{", start)
+    depth = 0
+    for pos in range(brace, len(text)):
+        if text[pos] == "{":
+            depth += 1
+        elif text[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[brace + 1:pos]
+    raise AssertionError("unterminated function: " + signature)
+
+
+identity_reader = function_body(
+    source,
+    "wireless_apcli_wisp_band_status(struct nvram_transaction *transaction,",
+)
+identity_compact = "".join(identity_reader.split())
+assert "radio_key" not in identity_reader
+assert "radio_status" not in identity_reader
+assert "radio_enabled" not in identity_reader
+assert 'mode_key=is_5g?"wl_mode_x":"rt_mode_x";' in identity_compact
+assert 'wisp_key=is_5g?"wl_sta_wisp":"rt_sta_wisp";' in identity_compact
+assert "wireless_apcli_snapshot_int(transaction,wisp_key,&wisp_enabled)" in identity_compact
+assert "wireless_apcli_snapshot_text(transaction,ssid_key,ssid,sizeof(ssid))" in identity_compact
+assert "wireless_apcli_wisp_config_resolve(" in identity_reader
+
+identity_policy = function_body(
+    policy,
+    "wireless_apcli_wisp_config_resolve(int mode_status, int mode_x,",
+)
+assert "radio_" not in identity_policy
+assert "wireless_radio_mode_x_status(mode_x)" in identity_policy
+assert "if (mode_x != 3 && mode_x != 4)" in identity_policy
+assert "if (wisp_status != 0)" in identity_policy
+assert "*is_wisp = ssid_present;" in identity_policy
+
+manual_change = function_body(
+    source,
+    "manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)",
+)
+manual_compact = "".join(manual_change.split())
+persist = manual_compact.index("nvram_set_int(nvram_key,radio_on)")
+apply = min(
+    manual_compact.index("control_radio_wl(radio_on,1)"),
+    manual_compact.index("control_radio_rt(radio_on,1)"),
+)
+assert persist < apply
+
+reconcile = function_body(
+    source,
+    "check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,",
+)
+reconcile_compact = "".join(reconcile.split())
+transition = reconcile_compact.index("wireless_restart_apcli_wan_transition_action(")
+stop = reconcile_compact.index("status=stop_wan();")
+full_restart = reconcile_compact.index("status=full_restart_wan();")
+reconnect = reconcile_compact.index("status=try_wan_reconnect(1,0);")
+assert transition < stop < full_restart < reconnect
+assert "if(man_id==wisp_id&&wan_action==WIRELESS_RESTART_APCLI_WAN_STOP)" in reconcile_compact
+assert "wireless_restart_apcli_wan_transition_action(is_5g,radio_on,wisp_id" in reconcile_compact
+
+assert "test_apcli_wisp_config_resolve_preserves_staged_read_errors" in tests
+assert "resolver deliberately has no radio_x argument" in tests
+assert "test_apcli_wan_action_stops_unavailable_selected_radio" in restart_tests
+print("AP-client WISP identity and radio-disable WAN teardown contract: PASS")
