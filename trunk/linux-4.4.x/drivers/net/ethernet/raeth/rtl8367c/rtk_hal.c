@@ -7,6 +7,7 @@
 #include  "./include/rtk_hal.h"
 #include "rtl8367c_vlan_apply_policy.h"
 #include "rtl8367c_vlan_mode_policy.h"
+#include "rtl8367c_status_steps_policy.h"
 #include  "./include/l2.h"
 #include  "./include/stat.h"
 #include  "./include/igmp.h"
@@ -774,53 +775,129 @@ int rtk_hal_qos_get_queue_weight(struct ra_switch_ioctl_data *data)
 	return RT_ERR_OK;
 }
 
-void rtk_hal_enable_igmpsnoop(struct ra_switch_ioctl_data *data)
+struct rtl8367c_igmp_step_context {
+	rtk_portmask_t router_ports;
+	int enable;
+};
+
+static int
+rtl8367c_igmp_apply_step(void *context, unsigned int step)
 {
-	rtk_api_ret_t ret;
-	rtk_portmask_t pmask;
-	
+	struct rtl8367c_igmp_step_context *igmp =
+		(struct rtl8367c_igmp_step_context *)context;
 
-	ret = rtk_igmp_init();
-	if (data->on_off == 1) {
-		RTK_PORTMASK_CLEAR(pmask);
-		RTK_PORTMASK_PORT_SET(pmask, EXT_PORT0);
-		ret |= rtk_igmp_static_router_port_set(&pmask);
-		ret |= rtk_igmp_protocol_set(UTP_PORT4, PROTOCOL_IGMPv1, IGMP_ACTION_FORWARD);
-		ret |= rtk_igmp_protocol_set(UTP_PORT4, PROTOCOL_IGMPv2, IGMP_ACTION_FORWARD);
-		ret |= rtk_igmp_protocol_set(UTP_PORT4, PROTOCOL_MLDv1, IGMP_ACTION_FORWARD);
-		ret |= rtk_igmp_protocol_set(EXT_PORT1, PROTOCOL_IGMPv1, IGMP_ACTION_FORWARD);
-		ret |= rtk_igmp_protocol_set(EXT_PORT1, PROTOCOL_IGMPv2, IGMP_ACTION_FORWARD);
-		ret |= rtk_igmp_protocol_set(EXT_PORT1, PROTOCOL_MLDv1, IGMP_ACTION_FORWARD);
-		ret |= rtk_igmp_protocol_set(UTP_PORT0, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
-		ret |= rtk_igmp_protocol_set(UTP_PORT1, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
-		ret |= rtk_igmp_protocol_set(UTP_PORT2, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
-		ret |= rtk_igmp_protocol_set(UTP_PORT3, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
-		ret |= rtk_igmp_protocol_set(EXT_PORT0, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
+	if (!igmp)
+		return RT_ERR_NULL_POINTER;
 
-		ret |= rtk_leaky_vlan_set(LEAKY_IPMULTICAST, ENABLED);
-		ret |= rtk_l2_ipMcastForwardRouterPort_set(DISABLED);
-		/* drop unknown multicast packets*/
-		/* ret |= rtk_trap_unknownMcastPktAction_set(UTP_PORT4, MCAST_IPV4, MCAST_ACTION_DROP);*/
-	} else {
-		RTK_PORTMASK_CLEAR(pmask);
-        RTK_PORTMASK_PORT_SET(pmask, EXT_PORT0);
-        RTK_PORTMASK_PORT_SET(pmask, EXT_PORT1);
-		ret |= rtk_igmp_protocol_set(UTP_PORT0, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
-		ret |= rtk_igmp_protocol_set(UTP_PORT1, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
-		ret |= rtk_igmp_protocol_set(UTP_PORT2, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
-		ret |= rtk_igmp_protocol_set(UTP_PORT3, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
-		ret |= rtk_igmp_protocol_set(EXT_PORT0, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
-
-		ret |= rtk_igmp_static_router_port_set(&pmask);
+	if (igmp->enable) {
+		switch (step) {
+		case 0:
+			return rtk_igmp_init();
+		case 1:
+			return rtk_igmp_static_router_port_set(&igmp->router_ports);
+		case 2:
+			return rtk_igmp_protocol_set(UTP_PORT4, PROTOCOL_IGMPv1, IGMP_ACTION_FORWARD);
+		case 3:
+			return rtk_igmp_protocol_set(UTP_PORT4, PROTOCOL_IGMPv2, IGMP_ACTION_FORWARD);
+		case 4:
+			return rtk_igmp_protocol_set(UTP_PORT4, PROTOCOL_MLDv1, IGMP_ACTION_FORWARD);
+		case 5:
+			return rtk_igmp_protocol_set(EXT_PORT1, PROTOCOL_IGMPv1, IGMP_ACTION_FORWARD);
+		case 6:
+			return rtk_igmp_protocol_set(EXT_PORT1, PROTOCOL_IGMPv2, IGMP_ACTION_FORWARD);
+		case 7:
+			return rtk_igmp_protocol_set(EXT_PORT1, PROTOCOL_MLDv1, IGMP_ACTION_FORWARD);
+		case 8:
+			return rtk_igmp_protocol_set(UTP_PORT0, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
+		case 9:
+			return rtk_igmp_protocol_set(UTP_PORT1, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
+		case 10:
+			return rtk_igmp_protocol_set(UTP_PORT2, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
+		case 11:
+			return rtk_igmp_protocol_set(UTP_PORT3, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
+		case 12:
+			return rtk_igmp_protocol_set(EXT_PORT0, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
+		case 13:
+			return rtk_leaky_vlan_set(LEAKY_IPMULTICAST, ENABLED);
+		case 14:
+			return rtk_l2_ipMcastForwardRouterPort_set(DISABLED);
+		default:
+			return RT_ERR_INPUT;
+		}
 	}
-	if(ret != RT_ERR_OK)
-		printk("enable switch igmpsnoop failed\n");
+
+	switch (step) {
+	case 0:
+		return rtk_igmp_init();
+	case 1:
+		return rtk_igmp_protocol_set(UTP_PORT0, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
+	case 2:
+		return rtk_igmp_protocol_set(UTP_PORT1, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
+	case 3:
+		return rtk_igmp_protocol_set(UTP_PORT2, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
+	case 4:
+		return rtk_igmp_protocol_set(UTP_PORT3, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
+	case 5:
+		return rtk_igmp_protocol_set(EXT_PORT0, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC);
+	case 6:
+		return rtk_igmp_static_router_port_set(&igmp->router_ports);
+	default:
+		return RT_ERR_INPUT;
+	}
 }
 
-void rtk_hal_disable_igmpsnoop(void)
+static int
+rtl8367c_trunk_apply_step(void *context, unsigned int step)
 {
-	if (rtk_igmp_state_set(DISABLED) != RT_ERR_OK)
-		printk("Disable IGMP SNOOPING failed\n");
+	rtk_portmask_t *member = (rtk_portmask_t *)context;
+
+	if (!member)
+		return RT_ERR_NULL_POINTER;
+
+	switch (step) {
+	case 0:
+		return rtk_trunk_port_set(TRUNK_GROUP0, member);
+	case 1:
+		return rtk_trunk_distributionAlgorithm_set(RTK_WHOLE_SYSTEM, 0x7F);
+	default:
+		return RT_ERR_INPUT;
+	}
+}
+
+int rtk_hal_enable_igmpsnoop(struct ra_switch_ioctl_data *data)
+{
+	struct rtl8367c_igmp_step_context context;
+	unsigned int step_count;
+	int status;
+
+	if (!data)
+		return RT_ERR_NULL_POINTER;
+	if (data->on_off != 0 && data->on_off != 1)
+		return RT_ERR_INPUT;
+
+	context.enable = data->on_off;
+	RTK_PORTMASK_CLEAR(context.router_ports);
+	RTK_PORTMASK_PORT_SET(context.router_ports, EXT_PORT0);
+	if (!context.enable)
+		RTK_PORTMASK_PORT_SET(context.router_ports, EXT_PORT1);
+
+	/* Preserve the original configuration order, but stop on first failure. */
+	step_count = context.enable ? 15U : 7U;
+	status = rtl8367c_apply_steps_status(
+		&context, step_count, rtl8367c_igmp_apply_step);
+	if (status != RT_ERR_OK)
+		printk("configure switch IGMP snooping failed: %d\n", status);
+	return status;
+}
+
+int rtk_hal_disable_igmpsnoop(void)
+{
+	int status;
+
+	status = rtk_igmp_state_set(DISABLED);
+	if (status != RT_ERR_OK)
+		printk("Disable IGMP SNOOPING failed: %d\n", status);
+	return status;
 }
 
 rtk_api_ret_t rtk_port_phyTestMode_set(rtk_port_t port, rtk_port_phy_test_mode_t mode)
@@ -906,26 +983,26 @@ int rtk_hal_set_phy_test_mode(struct ra_switch_ioctl_data *data)
 	return RT_ERR_OK;
 }
 
-void rtk_hal_set_port_trunk(struct ra_switch_ioctl_data *data)
+int rtk_hal_set_port_trunk(struct ra_switch_ioctl_data *data)
 {
-
-	rtk_api_ret_t ret;
 	rtk_portmask_t member;
 	int i;
+	int status;
+
+	if (!data)
+		return RT_ERR_NULL_POINTER;
 
 	RTK_PORTMASK_CLEAR(member);
 	for (i = 0; i < 4; i++) {
 		if (data->port_map & (1 << i))
 			RTK_PORTMASK_PORT_SET(member, i);
-    }
+	}
 
-	ret = rtk_trunk_port_set(TRUNK_GROUP0, &member);
-	if (ret != RT_ERR_OK)
-		printk("rtk_trunk_port_set failed\n");
-
-	ret = rtk_trunk_distributionAlgorithm_set(RTK_WHOLE_SYSTEM, 0x7F);
-	if (ret != RT_ERR_OK)
-		printk("rtk_trunk_distributionAlgorithm_set failed\n");
+	status = rtl8367c_apply_steps_status(
+		&member, 2U, rtl8367c_trunk_apply_step);
+	if (status != RT_ERR_OK)
+		printk("configure switch trunk failed: %d\n", status);
+	return status;
 }
 
 int rtk_hal_vlan_tag(struct ra_switch_ioctl_data *data)

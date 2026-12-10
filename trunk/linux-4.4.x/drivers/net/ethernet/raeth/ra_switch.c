@@ -7018,11 +7018,11 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_ENABLE_IGMPSNOOP:
-		rtk_hal_enable_igmpsnoop(ioctl_data);
+		ret = rtk_hal_enable_igmpsnoop(ioctl_data);
 		break;
 
 	case SW_IOCTL_DISABLE_IGMPSNOOP:
-		rtk_hal_disable_igmpsnoop();
+		ret = rtk_hal_disable_igmpsnoop();
 		break;
 
 	case SW_IOCTL_SET_PHY_TEST_MODE:
@@ -7046,7 +7046,7 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_SET_PORT_TRUNK:
-		rtk_hal_set_port_trunk(ioctl_data);
+		ret = rtk_hal_set_port_trunk(ioctl_data);
 		break;
 
 	default:

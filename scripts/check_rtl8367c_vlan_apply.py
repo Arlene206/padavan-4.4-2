@@ -11,6 +11,8 @@ POLICY = ROOT / "rtl8367c/rtl8367c_vlan_apply_policy.h"
 MODE_POLICY = ROOT / "rtl8367c/rtl8367c_vlan_mode_policy.h"
 TEST = ROOT / "tests/rtl8367c_vlan_apply_policy.c"
 MODE_TEST = ROOT / "tests/rtl8367c_vlan_mode_policy.c"
+STEPS_POLICY = ROOT / "rtl8367c/rtl8367c_status_steps_policy.h"
+STEPS_TEST = ROOT / "tests/rtl8367c_status_steps_policy.c"
 HAL_HEADER = ROOT / "rtl8367c/include/rtk_hal.h"
 WORKFLOW = Path(".github/workflows/rtl8367c-vlan-apply-status.yml")
 
@@ -35,6 +37,8 @@ policy = POLICY.read_text(encoding="utf-8")
 test = TEST.read_text(encoding="utf-8")
 mode_policy = MODE_POLICY.read_text(encoding="utf-8")
 mode_test = MODE_TEST.read_text(encoding="utf-8")
+steps_policy = STEPS_POLICY.read_text(encoding="utf-8")
+steps_test = STEPS_TEST.read_text(encoding="utf-8")
 hal_header = HAL_HEADER.read_text(encoding="utf-8")
 workflow = WORKFLOW.read_text(encoding="utf-8")
 
@@ -176,6 +180,61 @@ for command, function in (
 ):
     position = ioctl.index("case " + command + ":")
     assert re.search(r"ret\s*=\s*" + function + r"\s*\(", ioctl[position:])
+
+# IGMP/MLD setup and trunk control must stop at the first exact SDK error.
+assert '#include "rtl8367c_status_steps_policy.h"' in hal
+assert "rtl8367c_apply_steps_status(" in hal
+igmp_step = function_body(hal, "rtl8367c_igmp_apply_step(void *context")
+assert "rtk_igmp_init()" in igmp_step
+assert "rtk_igmp_static_router_port_set(&igmp->router_ports)" in igmp_step
+for protocol_call in (
+    "rtk_igmp_protocol_set(UTP_PORT4, PROTOCOL_IGMPv1, IGMP_ACTION_FORWARD)",
+    "rtk_igmp_protocol_set(UTP_PORT4, PROTOCOL_IGMPv2, IGMP_ACTION_FORWARD)",
+    "rtk_igmp_protocol_set(UTP_PORT4, PROTOCOL_MLDv1, IGMP_ACTION_FORWARD)",
+    "rtk_igmp_protocol_set(EXT_PORT1, PROTOCOL_IGMPv1, IGMP_ACTION_FORWARD)",
+    "rtk_igmp_protocol_set(EXT_PORT1, PROTOCOL_IGMPv2, IGMP_ACTION_FORWARD)",
+    "rtk_igmp_protocol_set(EXT_PORT1, PROTOCOL_MLDv1, IGMP_ACTION_FORWARD)",
+    "rtk_igmp_protocol_set(UTP_PORT0, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC)",
+    "rtk_igmp_protocol_set(UTP_PORT1, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC)",
+    "rtk_igmp_protocol_set(UTP_PORT2, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC)",
+    "rtk_igmp_protocol_set(UTP_PORT3, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC)",
+    "rtk_igmp_protocol_set(EXT_PORT0, PROTOCOL_IGMPv3, IGMP_ACTION_ASIC)",
+):
+    assert protocol_call in igmp_step
+assert "rtk_leaky_vlan_set(LEAKY_IPMULTICAST, ENABLED)" in igmp_step
+assert "rtk_l2_ipMcastForwardRouterPort_set(DISABLED)" in igmp_step
+igmp_entry = function_body(hal, "int rtk_hal_enable_igmpsnoop(struct ra_switch_ioctl_data *data)")
+assert "step_count = context.enable ? 15U : 7U;" in igmp_entry
+assert "return status;" in igmp_entry
+disable_igmp = function_body(hal, "int rtk_hal_disable_igmpsnoop(void)")
+assert "status = rtk_igmp_state_set(DISABLED);" in disable_igmp
+assert "return status;" in disable_igmp
+trunk_step = function_body(hal, "rtl8367c_trunk_apply_step(void *context")
+assert "return rtk_trunk_port_set(TRUNK_GROUP0, member);" in trunk_step
+assert "return rtk_trunk_distributionAlgorithm_set(RTK_WHOLE_SYSTEM, 0x7F);" in trunk_step
+trunk_entry = function_body(hal, "int rtk_hal_set_port_trunk(struct ra_switch_ioctl_data *data)")
+assert "rtl8367c_apply_steps_status(" in trunk_entry
+assert "return status;" in trunk_entry
+for name in ("rtk_hal_enable_igmpsnoop", "rtk_hal_disable_igmpsnoop", "rtk_hal_set_port_trunk"):
+    assert re.search(r"int\s+" + name + r"\s*\(", hal_header)
+for command, function in (
+    ("SW_IOCTL_ENABLE_IGMPSNOOP", "rtk_hal_enable_igmpsnoop"),
+    ("SW_IOCTL_DISABLE_IGMPSNOOP", "rtk_hal_disable_igmpsnoop"),
+    ("SW_IOCTL_SET_PORT_TRUNK", "rtk_hal_set_port_trunk"),
+):
+    position = ioctl.index("case " + command + ":")
+    assert re.search(r"ret\s*=\s*" + function + r"\s*\(", ioctl[position:])
+assert "for (step = 0; step < step_count; ++step)" in steps_policy
+assert "if (status != 0)" in steps_policy and "return status;" in steps_policy
+for token in (
+    "test_success_runs_all_steps_in_order();",
+    "test_first_failure_stops_before_later_writes();",
+    "test_middle_failure_preserves_exact_status_and_stops();",
+    "test_last_failure_is_not_masked();",
+    "test_empty_sequence_and_missing_callback();",
+    "RTL8367C ordered hardware status policy: PASS",
+):
+    assert token in steps_test, token
 
 dump_vlan = function_body(hal, "int rtk_hal_dump_vlan(void)")
 assert dump_vlan.index("status = rtk_vlan_get((rtk_vlan_t)i, &vlan);") < dump_vlan.index("if (status != RT_ERR_OK)")

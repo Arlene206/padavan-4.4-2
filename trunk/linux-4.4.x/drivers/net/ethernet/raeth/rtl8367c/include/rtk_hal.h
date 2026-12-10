@@ -30,8 +30,8 @@ int rtk_hal_qos_set_pri2queue(struct ra_switch_ioctl_data *data);
 int rtk_hal_qos_get_pri2queue(struct ra_switch_ioctl_data *data);
 int rtk_hal_qos_set_queue_weight(struct ra_switch_ioctl_data *data);
 int rtk_hal_qos_get_queue_weight(struct ra_switch_ioctl_data *data);
-void rtk_hal_enable_igmpsnoop(struct ra_switch_ioctl_data *data);
-void rtk_hal_disable_igmpsnoop(void);
+int rtk_hal_enable_igmpsnoop(struct ra_switch_ioctl_data *data);
+int rtk_hal_disable_igmpsnoop(void);
 int rtk_hal_set_phy_test_mode(struct ra_switch_ioctl_data *data);
 int rtk_hal_get_phy_reg(struct ra_switch_ioctl_data *data);
 int rtk_hal_set_phy_reg(struct ra_switch_ioctl_data *data);
@@ -40,5 +40,5 @@ int rtk_hal_vlan_portpvid_set(rtk_port_t port, rtk_vlan_t pvid, rtk_pri_t priori
 int rtk_hal_add_table(struct ra_switch_ioctl_data *data);
 int rtk_hal_del_table(struct ra_switch_ioctl_data *data);
 int rtk_hal_vlan_mode(struct ra_switch_ioctl_data *data);
-void rtk_hal_set_port_trunk(struct ra_switch_ioctl_data *data);
+int rtk_hal_set_port_trunk(struct ra_switch_ioctl_data *data);
 #endif
