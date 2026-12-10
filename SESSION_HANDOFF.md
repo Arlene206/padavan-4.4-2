@@ -1,59 +1,58 @@
-# Session handoff update — 2026-12-10
+# Latest session handoff — 2026-12-10
 
-## Branch checkpoint
-- `main` at handoff preparation: `fa8c572dbf954a10699ef0ddf456011732a1a445` (`fix(poptop): retry interrupted BCrelay packet-socket binds`).
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify.
-- The main head includes the concurrent OpenSSL X9.42 KDF cleanup commit `30c8d5f0fffa6922d2709ae7b78ec98b42d249ab`; retained it and built subsequent work on top of the live main head.
+> This is the authoritative current checkpoint. Sections below the historical archive marker are retained for context and may contain superseded branch checkpoints. Do not treat their old next-action notes as current.
 
-## Work completed in this session
-- BCrelay send accounting: only a full datagram send is reported as successful; failed/short sends are excluded from destination logging. Nonblocking `EINTR/EAGAIN/EWOULDBLOCK/ENOBUFS` and interface-down errors no longer terminate the relay unnecessarily.
-- BCrelay interface discovery: empty regex alternatives are removed (preventing an omitted `-o` from matching every interface); explicit IPsec broadcast handling now takes precedence over general interface filters; transient interface churn skips only the incomplete interface; all discovery ioctls use a bounded eight-retry EINTR wrapper.
-- BCrelay packet-socket binding: if an interface disappears between discovery and `AF_PACKET` bind, the unbound socket is closed and retried at the next refresh instead of exiting the whole daemon. Unexpected bind errors remain fatal; failed sockets are omitted from active-interface diagnostics.
-- uClinux daemon startup: re-exec argv is bounded and NULL-terminated, retains `-d`, `--daemon` and grouped options, and uses a private child marker to prevent re-exec loops. A close-on-exec status pipe reports pre-exec failures to the parent.
-- Added/extended GNU89 host regressions with ASan/UBSan for packet parsing/send policy, discovery/filter policy, transient errno classes, EINTR bounds, daemon argv and child-status-pipe behavior. Updated stale source-contract assertions in the PID-file/discovery checks after they rejected the new implementation.
-- Every source slice was committed as a single Git tree/commit and the `main` ref was updated with `expected_sha`, `force=false`; no force push or backup mutation.
+## Current repository state
 
-## Recent implementation commits
-- `e308dc5e5a03ae5da82f6c6c7b92c3b66e0420c3` — report only complete BCrelay sends.
-- `85c2f5d66899288e1c6cc19362d31d850bc3c196` — survive nonblocking send backpressure.
-- `274216b81cfa953ec06de1adc4ce6fa62137bc99` — exclude empty interface-filter alternatives.
-- `5c6d1a26f7f90e4c77d151bb45fca1ce4e9b1438` — update PID-file source contract for separator-aware filter allocation.
-- `f706756c78ea3d687de59b10e910bbcf9d1d95ea` — prevent uClinux daemon re-exec loops.
-- `518c60799e145c76c981e713b9b9bd7b0da7866b` — report daemon pre-exec failures through status pipe.
-- `2abf2d0b8a40d8a1c63216026114a9de71c74f9d` — prioritize explicit IPsec broadcast.
-- `22fe86bc6e39d6eb0bb9d6969a1fed483146c703` — align IPsec discovery source contract.
-- `b95402edfd59f4fa769c6ea05b5d5dc383bdaf03` — tolerate transient interface-discovery races.
-- `d80f49bdde4330699aaa09863c6fdbd6a62e5b1a` — bounded EINTR retry for discovery ioctls.
-- `650b295c02c7121b73c196f55937872b475a8996` — update discovery source assertions for the retry wrapper.
-- `3bd1a29e4c985a7bf32138774f496fc1a08f6f00` — tolerate transient packet-socket bind failures.
-- The current `main` head above also includes the follow-up that applies the same bounded EINTR retry budget to `bind()`; fetch the head commit to recover its exact SHA/message before continuing.
+- Repository: `Arlene206/padavan-4.4-2`.
+- `main`: `1a0fded72044127db79b011f635376c0c8441c50` — `fix(wan): honor AP-client association timeout`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Do not modify.
+- Startup protocol recovery and main/backup branch audit were performed once. Do not repeat broad startup audits or re-audit completed work.
+- All code changes used one complete Git tree and one commit per logical slice; `main` updates used `expected_sha`, `force=false`. Never force-push.
+- GNU89 compatibility, board guards, fail-closed security boundaries and focused regression tests remain mandatory.
+- Physical-router L4 validation has not been performed.
 
-## Exact-head Actions state at this checkpoint
-- MiniUPnP NFQUEUE SSDP packet framing regression #48662737462: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
-- PoPToP PID-file startup stability #48662737544: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
-- MiniUPnP options parser whitespace and pointer safety #48662737539: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
-- MiniUPnP network and lease text input safety #48662737926: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
-- MiniUPnP select descriptor bounds regression #48662737683: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
-- MiniUPnP UDP datagram receive framing regression #48662737536: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
-- MiniUPnP SSDP M-SEARCH header bounds regression #48662737699: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
-- AI handoff documentation contract #48662737495: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
-- PoPToP control signal descriptor regression #48662737549: completed/failure (head fa8c572dbf954a10699ef0ddf456011732a1a445)
-- XY-C1 Firmware Validation #48662737548: in_progress (head fa8c572dbf954a10699ef0ddf456011732a1a445)
-- NVRAM transaction boundary audit #48662737614: in_progress (head fa8c572dbf954a10699ef0ddf456011732a1a445)
-- 802.1x event-loop, descriptor and RADIUS safety #48662737521: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
-- HTTPD Authentication and Security Regression #48662737467: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
-- Process lifecycle inventory - fa8c572dbf954a10699ef0ddf456011732a1a445 #48662737726: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+## Completed production changes in this continuation
 
-Known previous results: PoPToP signal-descriptor regression passed on `b95402edfd59f4fa769c6ea05b5d5dc383bdaf03` (#48661056939); PoPToP PID-file regression passed on that SHA (#48661056994); AI handoff documentation contract passed (#48661056937). The earlier `d80f49b` exact-head PoPToP run failed because two stale source assertions still expected direct ioctl calls; the assertions were corrected in the following commit. Do not claim the failed SHA passed.
+- `6ec67b9264d596ab7a2f8af3218ff3fa5ffd4572` — BCrelay: centralized the 255-interface limit, reserved a guard `ifreq` for `SIOCGIFCONF`, rejected truncated/over-limit inventories before publishing partial results, fixed the third rediscovery bind path to use recoverable bind handling, and repaired/extended the GNU89 sanitizer policy checker.
+- `1b913359822e2b9f7ad4a6ce1a1032ccd4240be9` — BCrelay: skip outgoing fan-out to discovered interface slots without an active packet socket.
+- `c03b7774edcbfb975fa9ab470794140750b34ca8` and `b799a5f2cfa94c6db5bff2c90423d4e733c7db62` — BCrelay follow-up: centralized the socket-active predicate and removed a duplicate check. The final guard preserves descriptor 0 as a valid socket and skips only negative descriptors.
+- `1a0fded72044127db79b011f635376c0c8441c50` — WAN AP-client wait: corrected the inclusive polling loop which performed seven 500 ms sleeps for a 3-second timeout. A shared poll-count helper now uses six probes and saturates before signed multiplication can overflow; tests cover negative/zero inputs, 1 and 3 seconds, and integer limits.
+- Focused WDS/APCLI and DBDC restart-cleanup review found no additional reproducible runtime defect; existing policy tests cover WDS selection, APCLI rollback ordering, peer restore and authenticator-stop postconditions.
 
-## First task for the next session
-1. Read the latest `main` SHA and inspect the exact-head PoPToP and XY-C1 Actions, especially the discovery/bind source-contract step and full XY-C1 firmware/TRX build. If any job failed, inspect its log and fix the specific regression before starting unrelated work.
-2. Verify that the latest bind refactor keeps unbound entries excluded from every active path (select, receive, send, and all active-interface diagnostics), then run the PoPToP and XY-C1 workflows on the exact current SHA.
-3. Continue with the next concrete source defect; preserve the backup branch and use atomic commits with expected-SHA non-force ref updates.
+## Verification boundary
+
+- Local GNU89 ASan/UBSan policy harness for the BCrelay interface-count boundary: PASS (synthetic focused harness; not a full firmware build).
+- Local GNU89 ASan/UBSan AP-client wait-policy harness: PASS.
+- Exact SHA `b799a5f2cfa94c6db5bff2c90423d4e733c7db62`: PoPToP control-signal/BCrelay discovery regression #48663475481 PASS.
+- Exact SHA `1a0fded72044127db79b011f635376c0c8441c50`: AP-client association status regression #48664187168 PASS; Wireless radio state regression #48664187042 PASS; AI handoff documentation contract #48664187142 PASS at the time of this checkpoint.
+- The exact-`1a0fded` Actions query showed 34 runs total: 31 completed successfully, no failures, and three still in progress:
+  - XY-C1 Firmware Validation #48664187231 — currently in the `Build XY-C1` step; all preceding host/source checks in that job had passed. TRX verification, artifact upload and final host-only report were still pending.
+  - NVRAM transaction boundary audit #48664186897 — in progress.
+  - Process inventory and lifecycle fail-closed regression #48664187026 — in progress.
+- Do not claim the full XY-C1 firmware build, TRX validation or artifact upload passed until #48664187231 completes successfully. An older XY-C1 run #48663475705 on `b799a5f` also remained in progress at the last poll; the current exact-head run is #48664187231.
+
+## Active task — finish exact-head CI, then resume targeted source review
+
+Poll the three in-progress runs above. If any fails, inspect its job logs and fix the specific regression; pending work does not block independent review. After CI closes, continue targeted maintenance without re-auditing the already-reviewed WDS/APCLI/DBDC cleanup paths absent new evidence. A comment in `wireless_radio_policy.h` describing APCLI rollback should be checked against the tested behavior before any wording-only change: current tests intentionally keep bridge membership when interface-down cannot be confirmed.
+
+## Exact first action for the next GPT
+
+1. Read the live `main` ref and poll exact-head run #48664187231; inspect the XY-C1 build, TRX output check and artifact result. Also collect final results for #48664186897 and #48664187026.
+2. If a job failed, inspect only its failed step/log and implement the narrow fix with a focused regression; do not repeat startup recovery.
+3. Continue the next independent source defect after closing those results. Preserve the frozen backup and use complete-tree atomic commits with non-forced expected-SHA updates.
+
+## Mandatory handoff checkpoint
+
+Every session MUST inspect the live repository state and relevant exact-head Actions before ending. The checkpoint is mandatory; a document edit is conditional. If the current handoff remains accurate, leave it untouched; do not create a no-op commit. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information and must be reflected when it materially changes the next action.
+
+# Cross-session execution mandate
+
+Continue as the same repository maintainer across conversations: recover once, then execute. Prefer actual source repair and regression coverage over repeated summaries. One logical slice, one atomic main commit. Before context exhaustion, leave the exact current SHA, tests, Actions state and first next action here. Never claim tests, commits, firmware builds, artifacts or hardware validation that were not performed. Do not ask the user what to do next.
 
 ---
 
-# Current session handoff — 2026-12-10 (latest)
+# Historical handoff archive — 2026-12-10 (superseded snapshots)
 
 ## Current repository state
 
