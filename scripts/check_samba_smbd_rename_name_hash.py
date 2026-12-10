@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Verify Samba rename propagation hashes the destination without local FSPs."""
 
-import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -44,22 +43,12 @@ FOLLOWING = [
 
 def validate_patch(patch_text: str) -> None:
     lines = patch_text.splitlines()
-    assert lines[:2] == [
+    assert lines[:3] == [
         "--- a/source3/smbd/reply.c",
         "+++ b/source3/smbd/reply.c",
+        "@@ -5828,4 +5828,12 @@",
     ]
-    hunks = [
-        (i, re.match(r"^@@ -(\\d+)(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@", line))
-        for i, line in enumerate(lines)
-    ]
-    hunks = [(i, match) for i, match in hunks if match]
-    assert len(hunks) == 1, f"expected one hunk, found {len(hunks)}"
-    index, match = hunks[0]
-    assert int(match.group(1)) == 5828
-    assert int(match.group(2) or "1") == 4
-    assert int(match.group(3)) == 5828
-    assert int(match.group(4) or "1") == 11
-    assert lines[index + 1:] == [
+    assert lines[3:] == [
         " " + CONTEXT[0],
         " " + CONTEXT[1],
         " " + CONTEXT[2],
