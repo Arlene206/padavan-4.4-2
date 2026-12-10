@@ -1484,6 +1484,12 @@ jobs:
           assert "0,radio_on,1,wl_radio_on,0,0" in "".join(
               function_body(source, "restart_wifi_rt(int radio_on, int need_reload_conf)").split()
           )
+          assert "".join(
+              function_body(source, "restart_wifi_wl(int radio_on, int need_reload_conf)").split()
+          ).count("check_apcli_wan_reconcile(1,radio_on,need_reload_conf,rt_radio_on,0,0)") == 2
+          assert "".join(
+              function_body(source, "restart_wifi_rt(int radio_on, int need_reload_conf)").split()
+          ).count("check_apcli_wan_reconcile(0,radio_on,need_reload_conf,wl_radio_on,0,0)") == 2
           apcli_reconcile = function_body(
               source,
               "check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,"

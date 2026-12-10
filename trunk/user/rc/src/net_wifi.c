@@ -2780,7 +2780,16 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 				"5GHz wireless startup fail-closed recovery",
 				rollback_status);
 		}
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+		/*
+		 * A DBDC reload stopped the peer before this band's startup. If the
+		 * primary startup now fails, neither selected APCLI can serve WAN.
+		 */
+		(void)check_apcli_wan_reconcile(1, radio_on, need_reload_conf,
+					       rt_radio_on, 0, 0);
+#else
 		(void)check_apcli_wan_reconcile(1, radio_on, 0, 0, 0, 1);
+#endif
 		return -1;
 	}
 
@@ -2798,7 +2807,16 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 				"5GHz wireless startup fail-closed recovery",
 				rollback_status);
 		}
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+		/*
+		 * A DBDC reload stopped the peer before this band's startup. If the
+		 * primary startup now fails, neither selected APCLI can serve WAN.
+		 */
+		(void)check_apcli_wan_reconcile(1, radio_on, need_reload_conf,
+					       rt_radio_on, 0, 0);
+#else
 		(void)check_apcli_wan_reconcile(1, radio_on, 0, 0, 0, 1);
+#endif
 		return -1;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
@@ -3014,7 +3032,16 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 				"2.4GHz wireless startup fail-closed recovery",
 				rollback_status);
 		}
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+		/*
+		 * A DBDC reload stopped the peer before this band's startup. If the
+		 * primary startup now fails, neither selected APCLI can serve WAN.
+		 */
+		(void)check_apcli_wan_reconcile(0, radio_on, need_reload_conf,
+					       wl_radio_on, 0, 0);
+#else
 		(void)check_apcli_wan_reconcile(0, radio_on, 0, 0, 0, 1);
+#endif
 		return -1;
 	}
 
@@ -3032,7 +3059,16 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 				"2.4GHz wireless startup fail-closed recovery",
 				rollback_status);
 		}
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+		/*
+		 * A DBDC reload stopped the peer before this band's startup. If the
+		 * primary startup now fails, neither selected APCLI can serve WAN.
+		 */
+		(void)check_apcli_wan_reconcile(0, radio_on, need_reload_conf,
+					       wl_radio_on, 0, 0);
+#else
 		(void)check_apcli_wan_reconcile(0, radio_on, 0, 0, 0, 1);
+#endif
 		return -1;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
