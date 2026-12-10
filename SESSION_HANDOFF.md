@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Checkpoint parent `main`: `ce848e55437a229112e9a79b7cf4c6b4c664bb92` — `fix(busybox): resolve fuser network targets via lowercase procfs paths`. The fuser fix is on main and its exact-SHA BusyBox procps regression passed; fetch the live ref before any follow-up write.
+- Checkpoint parent `main`: `3b45e82100a817b4382fe099bab80be6b53ee893` — `fix(ci): correct Python comment in killall5 source contract`. The killall5 source fix is at `a202b14f2840366d923a4e6e9563eee7688bd934`; its corrected exact-SHA BusyBox procps regression passed. Fetch the live ref before any follow-up write.
 - One-time startup recovery already completed. Backup `backup/pre-plugin-overhaul-2026-11-14` was verified earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat that audit or alter the snapshot without concrete need.
 - Work remains on `main`. No branch, PR, reset, force push or force update. Multi-file updates use one complete Git tree/commit and a non-forced compare-and-swap `update_ref` with the observed expected SHA.
 - Preserve routing invariants: restore only lock-captured owner-manifest entries; never infer routes from NVRAM option strings; never resurrect absent routes; preserve `dr_enable_x`; restore legacy gateway routes only after the exact delete succeeded; retain incomplete persisted snapshots for retry.
@@ -12,7 +12,7 @@
 
 Completed bounded task: BusyBox `fuser PORT/PROTO` now maps accepted protocol enums to lowercase Linux procfs table names (`tcp`, `udp`, `tcp6`, `udp6`) without changing user-facing tokens. Production commit `ce848e55437a229112e9a79b7cf4c6b4c664bb92`; exact-SHA BusyBox procps run #48568942686 PASS, including the GNU89/`-Werror`/ASan/UBSan fuser policy regression and production source contract. Process lifecycle inventory #48568942456 PASS. No firmware or router-runtime result is claimed.
 
-Active bounded task: harden BusyBox `killall5` cohort recovery. Its error path could jump to `resume` after the global `SIGSTOP` broadcast failed, then issue `SIGCONT` unconditionally. Since this invocation had not successfully stopped the cohort, the extra broadcast could restart unrelated processes that were already stopped. The production path now tracks whether the stop broadcast succeeded and gates `SIGCONT` through a tested policy helper. Exact-SHA Actions are pending after this atomic slice. No firmware or router-runtime result is claimed.
+Completed bounded task: BusyBox `killall5` now sends its recovery `SIGCONT` only when this invocation actually succeeded in broadcasting `SIGSTOP`; explicit `SIGSTOP` and `SIGCONT` requests remain unchanged. Production commit `a202b14f2840366d923a4e6e9563eee7688bd934`, with GNU89/`-Werror`/ASan/UBSan policy coverage. Initial exact-SHA workflow #48571282603 compiled and exercised the killall5 policy regression successfully, then failed in the Python source checker because its new comment used the C-style `//` marker. Checker-only correction `3b45e82100a817b4382fe099bab80be6b53ee893` changed that marker to `#`; exact rerun #48571557314 PASS (45/45 steps), including the production source contract. HTTPD #48571557461, process lifecycle inventory #48571282498, AI handoff #48571282587 and NVRAM transaction audit #48571282668 PASS. XY-C1 firmware validation #48571282517 remained in `Build XY-C1` at the last poll; no firmware or router-runtime result is claimed.
 
 ### Completed production work
 
@@ -49,13 +49,14 @@ Active bounded task: harden BusyBox `killall5` cohort recovery. Its error path c
 - AdGuardHome private-snapshot checker correction `845f4bca508b7b6d4791b69ad8395317d7c32a11`: exact config-security #48239307895 PASS. Earlier #48238984700 failed on stale checker SHA at `c78c480`, which incorrectly expected direct public PID-list appends rather than the implemented private staging and complete-generation revalidation.
 - AI handoff documentation contract #48567666632 PASS on exact parent main `340d43948dde49acd0a6acd139835a3e10d5307b`; the roadmap dashboard retains the required `AUDITING` marker while recording completed XY-C1 L3 verification and the unperformed router L4 check.
 - Exact `ce848e55437a229112e9a79b7cf4c6b4c664bb92`: BusyBox procps stat/parser workflow #48568942686 PASS (all 43 steps, including fuser GNU89/`-Werror`/ASan/UBSan policy execution and production source contract); process lifecycle inventory #48568942456 PASS; AI handoff #48568942480 PASS; associated HTTPD, MiniUPnP, NVRAM, USB, 802.1x and procps checks completed successfully.
+- Exact killall5 source commit `a202b14f2840366d923a4e6e9563eee7688bd934`: initial BusyBox procps run #48571282603 FAIL only in the Python source checker (`SyntaxError` from a C-style comment); the new GNU89/`-Werror`/ASan/UBSan killall5 policy compile and execution had already passed. Checker-only follow-up `3b45e82100a817b4382fe099bab80be6b53ee893`: BusyBox procps rerun #48571557314 PASS (45/45 steps); HTTPD #48571557461 PASS. Process lifecycle inventory #48571282498, AI handoff #48571282587, NVRAM transaction audit #48571282668, USB hotplug #48571282524, 802.1x #48571282557 and the listed MiniUPnP regressions PASS. XY-C1 firmware run #48571282517 was still running `Build XY-C1` at this checkpoint; build/TRX/artifact verification remains pending.
 - Physical-router L4 has not been performed.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-SHA BusyBox procps workflow triggered by the killall5 change. Require the GNU89/`-Werror`/ASan/UBSan policy fixture and production source contract to PASS; diagnose failures from that exact run's job log.
-2. Confirm the resume gate remains coupled to a successful global `SIGSTOP`, while explicit `SIGSTOP`/`SIGCONT` requests keep their existing behavior.
-3. Continue the evidence-based lifecycle audit on remaining procfs consumers, starting with shutdown/init callers that pin a PID generation and signal it. Do not expand scope without a reproducible defect and focused regression.
+1. Inspect exact-SHA XY-C1 firmware run #48571282517 for production source commit `a202b14f2840366d923a4e6e9563eee7688bd934`. At the last poll it was in `Build XY-C1`; require the build, TRX verification and artifact upload to finish successfully, and diagnose any failure from that run's logs.
+2. Preserve the exact test record: killall5 policy and production source checker passed on follow-up SHA `3b45e82100a817b4382fe099bab80be6b53ee893` in run #48571557314; do not repeat completed fuser/killall5 audits.
+3. Continue the process-lifecycle audit on unreviewed procfs consumers. `halt`, `mdev`, `bootchartd` and `ifplugd` PID-generation paths were inspected in this session without a reproducible defect; avoid speculative changes to read-only `ps`/`top`/ `pstree` reporting.
 4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
@@ -72,6 +73,8 @@ Continue the same development line across conversations. Use Git data APIs to cr
 - `f03e014356fb5c9ac0bce596e6a559defc5ca8ff` — `test(busybox): fix cmdline NUL fixtures`; four C test literal corrections after exact CI caught the fixture issue.
 - `ad8f6839c3f403ebea21447f374cc896a398af3d` — `test(wan): require both zeroconf identities in full teardown`; checker-only follow-up, WAN teardown run #48565233919 PASS.
 - `ce848e55437a229112e9a79b7cf4c6b4c664bb92` — `fix(busybox): resolve fuser network targets via lowercase procfs paths`; mapped TCP/UDP/TCP6/UDP6 enum values to lowercase procfs table names, added a four-protocol regression and integration source contract; exact BusyBox procps run #48568942686 PASS.
+- `a202b14f2840366d923a4e6e9563eee7688bd934` — `fix(busybox): resume killall5 cohort only after successful stop`; gated recovery SIGCONT on a successful invocation-local SIGSTOP and added policy/source-contract coverage. The first checker run exposed a Python comment-marker typo after the C regression passed.
+- `3b45e82100a817b4382fe099bab80be6b53ee893` — `fix(ci): correct Python comment in killall5 source contract`; checker-only `//` → `#` correction. Exact BusyBox procps rerun #48571557314 PASS (45/45 steps); HTTPD #48571557461 PASS.
 
 
 
@@ -134,13 +137,14 @@ Continue the same development line across conversations. Use Git data APIs to cr
 - AdGuardHome private-snapshot checker correction `845f4bca508b7b6d4791b69ad8395317d7c32a11`: exact config-security #48239307895 PASS. Earlier #48238984700 failed on stale checker SHA at `c78c480`, which incorrectly expected direct public PID-list appends rather than the implemented private staging and complete-generation revalidation.
 - AI handoff documentation contract #48567666632 PASS on exact parent main `340d43948dde49acd0a6acd139835a3e10d5307b`; the roadmap dashboard retains the required `AUDITING` marker while recording completed XY-C1 L3 verification and the unperformed router L4 check.
 - Exact `ce848e55437a229112e9a79b7cf4c6b4c664bb92`: BusyBox procps stat/parser workflow #48568942686 PASS (all 43 steps, including fuser GNU89/`-Werror`/ASan/UBSan policy execution and production source contract); process lifecycle inventory #48568942456 PASS; AI handoff #48568942480 PASS; associated HTTPD, MiniUPnP, NVRAM, USB, 802.1x and procps checks completed successfully.
+- Exact killall5 source commit `a202b14f2840366d923a4e6e9563eee7688bd934`: initial BusyBox procps run #48571282603 FAIL only in the Python source checker (`SyntaxError` from a C-style comment); the new GNU89/`-Werror`/ASan/UBSan killall5 policy compile and execution had already passed. Checker-only follow-up `3b45e82100a817b4382fe099bab80be6b53ee893`: BusyBox procps rerun #48571557314 PASS (45/45 steps); HTTPD #48571557461 PASS. Process lifecycle inventory #48571282498, AI handoff #48571282587, NVRAM transaction audit #48571282668, USB hotplug #48571282524, 802.1x #48571282557 and the listed MiniUPnP regressions PASS. XY-C1 firmware run #48571282517 was still running `Build XY-C1` at this checkpoint; build/TRX/artifact verification remains pending.
 - Physical-router L4 has not been performed.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-SHA BusyBox procps workflow triggered by the killall5 change. Require the GNU89/`-Werror`/ASan/UBSan policy fixture and production source contract to PASS; diagnose failures from that exact run's job log.
-2. Confirm the resume gate remains coupled to a successful global `SIGSTOP`, while explicit `SIGSTOP`/`SIGCONT` requests keep their existing behavior.
-3. Continue the evidence-based lifecycle audit on remaining procfs consumers, starting with shutdown/init callers that pin a PID generation and signal it. Do not expand scope without a reproducible defect and focused regression.
+1. Inspect exact-SHA XY-C1 firmware run #48571282517 for production source commit `a202b14f2840366d923a4e6e9563eee7688bd934`. At the last poll it was in `Build XY-C1`; require the build, TRX verification and artifact upload to finish successfully, and diagnose any failure from that run's logs.
+2. Preserve the exact test record: killall5 policy and production source checker passed on follow-up SHA `3b45e82100a817b4382fe099bab80be6b53ee893` in run #48571557314; do not repeat completed fuser/killall5 audits.
+3. Continue the process-lifecycle audit on unreviewed procfs consumers. `halt`, `mdev`, `bootchartd` and `ifplugd` PID-generation paths were inspected in this session without a reproducible defect; avoid speculative changes to read-only `ps`/`top`/ `pstree` reporting.
 4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint

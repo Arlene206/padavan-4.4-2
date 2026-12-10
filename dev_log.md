@@ -1,9 +1,17 @@
+## 2026-12-10 — Continue BusyBox process-lifecycle caller audit
+
+- Reviewed the PID-generation signal paths in `init/halt.c`, `util-linux/mdev.c`, `init/bootchartd.c` and `networking/ifplugd.c`. These callers stage complete procfs inventories, propagate enumeration failures, verify PID start-time/command identity and fail closed before their signal pass; no reproducible defect was found in this bounded review.
+- The remaining `ps`, `top` and `pstree` scan paths are read-only display consumers; do not make speculative behavior changes without a concrete user-visible requirement.
+- Next independent check: complete exact-SHA XY-C1 firmware validation #48571282517 for source commit `a202b14f2840366d923a4e6e9563eee7688bd934`. It was still compiling at last poll.
+
+---
+
 ## 2026-12-10 — Gate killall5 resume on a successful cohort stop
 
 - Parent main: `ce848e55437a229112e9a79b7cf4c6b4c664bb92`. The killall5 error path could jump to `resume` when `kill(-1, SIGSTOP)` failed, then issue `kill(-1, SIGCONT)` unconditionally. Since the stop broadcast failed, this invocation had not established a stopped cohort; the extra SIGCONT could unexpectedly restart unrelated processes that were already stopped.
 - Track whether a stop was requested and whether the broadcast actually succeeded. Resume the cohort only when both conditions are true; preserve the existing ESRCH handling and direct SIGSTOP/SIGCONT behavior.
 - Add a GNU89 policy regression for success/failure/not-requested combinations and bind it to the production killall5 control flow with the BusyBox procps source checker.
-- Exact-SHA Actions: pending after atomic commit. No firmware build or physical-router test claimed.
+- Initial exact-SHA BusyBox procps run #48571282603 failed at the final Python source checker with `SyntaxError` because the new checker comment used `//`; the GNU89/`-Werror`/ASan/UBSan killall5 policy compile and execution both passed before that step. Checker-only follow-up `3b45e82100a817b4382fe099bab80be6b53ee893` corrected the marker to `#`. Exact rerun #48571557314 PASS (45/45 steps), including the killall5 policy and production source integration contract; HTTPD #48571557461 PASS. Process lifecycle inventory #48571282498, AI handoff #48571282587, NVRAM #48571282668, USB hotplug #48571282524, 802.1x #48571282557 and associated MiniUPnP workflows PASS. XY-C1 firmware run #48571282517 remained in `Build XY-C1` at last poll; no firmware build or physical-router test is claimed.
 
 ---
 
