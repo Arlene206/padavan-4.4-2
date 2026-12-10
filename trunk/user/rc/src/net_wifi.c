@@ -4744,6 +4744,15 @@ static void
 ebtables_filter_guest_ap(const char *wifname, int is_aband, int i_need_dhcp,
 			 wireless_guest_isolation_status_t *status)
 {
+#if defined (USE_IPV6)
+	static const int guest_ipv6_control_icmp_types[] = {
+		WIRELESS_GUEST_IPV6_ICMP_ROUTER_SOLICITATION,
+		WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_SOLICITATION,
+		WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_ADVERTISEMENT
+	};
+	unsigned int type_index;
+	int icmp_type;
+#endif
 #if !BOARD_HAS_5G_RADIO
 	(void)is_aband;
 #endif
@@ -4754,7 +4763,36 @@ ebtables_filter_guest_ap(const char *wifname, int is_aband, int i_need_dhcp,
 		wireless_guest_isolation_record(status, "add guest INPUT non-DHCP UDP drop",
 			doSystem("ebtables -A %s -i %s -p IPv4 --ip-protocol %s --ip-destination-port ! %d -j %s",
 				 "INPUT", wifname, "udp", 67, "DROP"));
-	} else {
+	}
+#if defined (USE_IPV6)
+	/*
+	 * The LAN IPv6 INPUT chain accepts traffic arriving through br0. Keep
+	 * guest isolation effective for IPv6 too, while allowing only the
+	 * ICMPv6 control messages needed for IPv6 address/router discovery.
+	 * Router advertisements (134), echo requests and all router services
+	 * remain blocked from guest interfaces.
+	 */
+	for (type_index = 0;
+	     type_index < sizeof(guest_ipv6_control_icmp_types) /
+			  sizeof(guest_ipv6_control_icmp_types[0]);
+	     ++type_index) {
+		icmp_type = guest_ipv6_control_icmp_types[type_index];
+		if (!wireless_guest_isolation_ipv6_control_type_allowed(icmp_type)) {
+			wireless_guest_isolation_record(
+				status, "validate guest IPv6 INPUT control type", EINVAL);
+			continue;
+		}
+		wireless_guest_isolation_record(
+			status, "allow guest IPv6 neighbor/router discovery",
+			doSystem("ebtables -A %s -i %s -p IPv6 --ip6-proto %d --ip6-icmp-type %d -j %s",
+				 "INPUT", wifname, 58, icmp_type, "ACCEPT"));
+	}
+	wireless_guest_isolation_record(
+		status, "drop other guest IPv6 INPUT traffic",
+		doSystem("ebtables -A %s -i %s -p IPv6 -j %s",
+			 "INPUT", wifname, "DROP"));
+#endif
+	if (!i_need_dhcp) {
 		wireless_guest_isolation_record(status, "add guest INPUT drop",
 			doSystem("ebtables -A %s -i %s -j %s",
 				 "INPUT", wifname, "DROP"));

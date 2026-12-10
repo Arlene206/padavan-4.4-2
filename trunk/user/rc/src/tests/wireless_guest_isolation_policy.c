@@ -301,6 +301,24 @@ test_rt_rollback_bridge_plan_covers_unknown_mode(void)
 }
 
 static void
+test_guest_ipv6_input_allows_only_neighbor_and_router_discovery(void)
+{
+	assert(wireless_guest_isolation_ipv6_control_type_allowed(
+		WIRELESS_GUEST_IPV6_ICMP_ROUTER_SOLICITATION));
+	assert(wireless_guest_isolation_ipv6_control_type_allowed(
+		WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_SOLICITATION));
+	assert(wireless_guest_isolation_ipv6_control_type_allowed(
+		WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_ADVERTISEMENT));
+
+	/* Do not admit router advertisements, echo requests or redirects. */
+	assert(!wireless_guest_isolation_ipv6_control_type_allowed(134));
+	assert(!wireless_guest_isolation_ipv6_control_type_allowed(128));
+	assert(!wireless_guest_isolation_ipv6_control_type_allowed(129));
+	assert(!wireless_guest_isolation_ipv6_control_type_allowed(137));
+	assert(!wireless_guest_isolation_ipv6_control_type_allowed(58));
+}
+
+static void
 test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps(void)
 {
 	assert(!wireless_guest_isolation_ebtables_rollback_required(0U, 0U, 1U));
@@ -427,6 +445,7 @@ main(void)
 	test_absent_guest_bridge_port_cleanup_is_idempotent();
 	test_failed_local_guest_rollback_escalates_globally();
 	test_rt_rollback_bridge_plan_covers_unknown_mode();
+	test_guest_ipv6_input_allows_only_neighbor_and_router_discovery();
 	test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps();
 	test_startup_rollback_tracks_only_interfaces_started_here();
 	test_bridge_startup_rollback_includes_preexisting_aps_on_isolation_failure();

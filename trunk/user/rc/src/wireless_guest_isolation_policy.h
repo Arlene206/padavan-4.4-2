@@ -312,4 +312,23 @@ wireless_guest_bridge_detach_status(int status)
 	return status == -ENODEV ? 0 : status;
 }
 
+enum {
+	WIRELESS_GUEST_IPV6_ICMP_ROUTER_SOLICITATION = 133,
+	WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_SOLICITATION = 135,
+	WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_ADVERTISEMENT = 136
+};
+
+/*
+ * Guest INPUT filtering must preserve the ICMPv6 messages required for
+ * router discovery and neighbor resolution, but must not expose local router
+ * services or accept guest-originated router advertisements.
+ */
+static inline int
+wireless_guest_isolation_ipv6_control_type_allowed(int icmp_type)
+{
+	return icmp_type == WIRELESS_GUEST_IPV6_ICMP_ROUTER_SOLICITATION ||
+		icmp_type == WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_SOLICITATION ||
+		icmp_type == WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_ADVERTISEMENT;
+}
+
 #endif /* WIRELESS_GUEST_ISOLATION_POLICY_H */

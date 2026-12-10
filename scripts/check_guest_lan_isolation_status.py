@@ -67,6 +67,20 @@ record = function_body(wifi, "static void\nwireless_guest_isolation_record(", la
 assert "wireless_guest_isolation_status_record(status, operation, operation_status);" in record
 filter_body = function_body(wifi, "static void\nebtables_filter_guest_ap(")
 assert filter_body.count("doSystem(") == filter_body.count("wireless_guest_isolation_record(")
+assert "WIRELESS_GUEST_IPV6_ICMP_ROUTER_SOLICITATION" in filter_body
+assert "WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_SOLICITATION" in filter_body
+assert "WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_ADVERTISEMENT" in filter_body
+assert "wireless_guest_isolation_ipv6_control_type_allowed(icmp_type)" in filter_body
+assert '"--ip6-proto %d --ip6-icmp-type %d -j %s"' in filter_body
+assert '"drop other guest IPv6 INPUT traffic"' in filter_body
+assert "if (!i_need_dhcp)" in filter_body
+assert "wireless_guest_isolation_ipv6_control_type_allowed" in policy
+assert "test_guest_ipv6_input_allows_only_neighbor_and_router_discovery" in regression
+ipv6_allow_pos = filter_body.index("wireless_guest_isolation_ipv6_control_type_allowed(icmp_type)")
+ipv6_drop_pos = filter_body.index('"drop other guest IPv6 INPUT traffic"')
+fallback_drop_pos = filter_body.index('"add guest INPUT drop"')
+assert ipv6_allow_pos < ipv6_drop_pos < fallback_drop_pos
+assert filter_body.index("WIRELESS_GUEST_IPV6_ICMP_ROUTER_SOLICITATION") < ipv6_allow_pos
 isolation_body = function_body(wifi, "int\nrestart_guest_lan_isolation(void)")
 for token in (
     'operation_status = brport_set_param_int(wl_ifname_guest, "isolate_mode", bp_isolate);',
