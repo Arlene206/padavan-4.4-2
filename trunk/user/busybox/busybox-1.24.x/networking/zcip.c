@@ -251,11 +251,16 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 	 * if the kernel identity cannot be established.
 	 */
 	if (IPTV_INSTANCE) {
+		/* /sbin/zcip is ten bytes, exactly the space needed by this label. */
+		if (strlen(original_argv[0]) < sizeof("zcip-viptv") - 1) {
+			bb_error_msg("IPTV ZeroConf process-name buffer is too short");
+			return EXIT_FAILURE;
+		}
 		if (prctl(PR_SET_NAME, "zcip-viptv", 0, 0, 0) != 0) {
 			bb_perror_msg("cannot set IPTV ZeroConf process identity");
 			return EXIT_FAILURE;
 		}
-		original_argv[0] = "zcip-viptv";
+		strcpy(original_argv[0], "zcip-viptv");
 	}
 	// Open an ARP socket
 	// (need to do it before openlog to prevent openlog from taking

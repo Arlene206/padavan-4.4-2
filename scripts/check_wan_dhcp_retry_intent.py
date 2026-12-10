@@ -292,7 +292,8 @@ require(
     '#defineIPTV_INSTANCE(opts&32)' in zcip_compact and
     'if(IPTV_INSTANCE){' in zcip_compact and
     'prctl(PR_SET_NAME,"zcip-viptv",0,0,0)!=0' in zcip_compact and
-    'original_argv[0]="zcip-viptv";' in zcip_compact,
+    'strlen(original_argv[0])<sizeof("zcip-viptv")-1' in zcip_compact and
+    'strcpy(original_argv[0],"zcip-viptv");' in zcip_compact,
     "BusyBox zcip establishes a distinct IPTV identity in both comm and argv0 before interface setup",
 )
 require(
