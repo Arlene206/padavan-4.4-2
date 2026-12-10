@@ -1081,8 +1081,16 @@ assert "clear_if_neigh6(wan_ifname)" not in native_failed
 assert "clear_if_addr6(wan_ifname)" not in native_failed
 native_route_rollback = native_failed.index("wan6_native_route_rollback(")
 native_address_rollback = native_failed.index("if (address_added)")
-native_identity_gate = native_failed.index("if (identity_publish_failed)")
-native_identity_clear = native_failed.index("wan6_clear_native_identity_after_rollback(", native_identity_gate)
+native_identity_reconcile_policy = body(
+    NET_WAN6_IDENTITY_POLICY_SOURCE,
+    "wan6_native_identity_reconcile_startup_failure(",
+)
+assert "if (rollback_status != 0)" in native_identity_reconcile_policy
+assert "return wan6_native_identity_retain(" in native_identity_reconcile_policy
+assert "if (identity_publish_failed)" in native_identity_reconcile_policy
+native_identity_reconcile = native_failed.index(
+    "wan6_native_identity_reconcile_startup_failure("
+)
 rollback_steps = (
     "if (radv_touched)",
     "if (autoconf_touched)",
@@ -1092,7 +1100,11 @@ rollback_steps = (
 )
 native_rollback_positions = [native_failed.index(step) for step in rollback_steps]
 assert native_rollback_positions == sorted(native_rollback_positions)
-assert native_route_rollback < native_address_rollback < native_identity_gate < native_identity_clear
+assert native_route_rollback < native_address_rollback < native_identity_reconcile
+assert "identity_publish_failed, rollback_status" in native_failed[
+    native_identity_reconcile:native_identity_reconcile + 300
+]
+assert "test_startup_failure_publishes_identity_when_rollback_is_incomplete" in NET_WAN6_IDENTITY_POLICY_TEST
 assert "operation_status = clear_if_neigh6(wan6_ifname);" in wan6_down
 wan_route_cleanup = wan6_down.index("operation_status = clear_if_route6(wan6_ifname);")
 wan_neigh_cleanup = wan6_down.index("operation_status = clear_if_neigh6(wan6_ifname);")
