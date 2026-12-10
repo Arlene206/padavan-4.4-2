@@ -155,6 +155,33 @@ test_reload_marker_rejects_missing_writer_or_name(void)
 }
 
 static int
+test_apcli_wan_action_stops_unavailable_selected_radio(void)
+{
+    if (wireless_restart_apcli_wan_transition_action(
+            1, 0, 1, 0, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_STOP)
+        return 1;
+    if (wireless_restart_apcli_wan_transition_action(
+            0, 0, 0, 0, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_STOP)
+        return 1;
+    /* The selected WISP may be the peer band during a DBDC restart. */
+    if (wireless_restart_apcli_wan_transition_action(
+            0, 1, 1, 1, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_STOP)
+        return 1;
+    if (wireless_restart_apcli_wan_transition_action(
+            1, 1, 0, 1, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_STOP)
+        return 1;
+    /* An enabled radio whose startup failed must also stop WAN. */
+    if (wireless_restart_apcli_wan_transition_action(
+            1, 1, 1, 0, 0, 0, 1) != WIRELESS_RESTART_APCLI_WAN_STOP)
+        return 1;
+    if (wireless_restart_apcli_wan_transition_action(
+            2, 0, 1, 0, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_KEEP)
+        return 1;
+    return 0;
+}
+
+
+static int
 test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands(void)
 {
     if (!wireless_restart_apcli_wan_reconnect_required(1, 1, 1, 0, 0))
@@ -280,6 +307,7 @@ main(void)
         test_reload_marker_write_failure_is_propagated() ||
         test_marker_failure_is_reported_without_suppressing_radio_recovery() ||
         test_reload_marker_rejects_missing_writer_or_name() ||
+        test_apcli_wan_action_stops_unavailable_selected_radio() ||
         test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands() ||
         test_stop_failure_recovery_attempts_every_interface() ||
         test_stop_failure_rollback_preserves_restore_and_isolation_errors()) {
