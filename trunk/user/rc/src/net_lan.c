@@ -1323,7 +1323,12 @@ restart_switch_config_vlan(void)
 	}
 #endif
 
-	notify_reset_detect_link();
+	operation_status = notify_reset_detect_link();
+	if (operation_status != 0)
+		logmessage(LOGNAME,
+			   "switch VLAN restart continues after detect_link reset notification failed (status=%d)",
+			   operation_status);
+	start_status = rc_first_service_start_status(start_status, operation_status);
 	operation_status = switch_config_vlan(0);
 	start_status = rc_first_service_start_status(start_status, operation_status);
 

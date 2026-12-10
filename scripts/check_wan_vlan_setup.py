@@ -480,6 +480,20 @@ require("test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition
         "test_switch_phy_power_stays_quiesced_after_incomplete_setup" in bridge_init_test,
         "bridge VLAN fail-closed sequencing requires host fault-injection coverage")
 
+# Reset notifications are status-bearing lifecycle operations. Never silently
+# discard a failed detect_link start/signal after a WAN or switch transition.
+require(wan.count("= notify_reset_detect_link();") == 3 and
+        lan.count("= notify_reset_detect_link();") == 1 and
+        not re.search(r"(?m)^\s*notify_reset_detect_link\(\);", wan + lan),
+        "all WAN/switch detect_link reset notifications must preserve their status")
+full_wan_restart = body(wan, "full_restart_wan(void)")
+try_wan_restart = body(wan, "try_wan_reconnect(int try_use_modem, long pause_in_seconds)")
+require("status = rc_first_service_start_status(detect_link_status, status);" in full_wan_restart and
+        "status = rc_first_service_start_status(detect_link_status, status);" in try_wan_restart,
+        "full and manual/automatic WAN reconnects must report detect_link reset failures after completing safe WAN startup")
+require("start_status = rc_first_service_start_status(start_status, operation_status);" in switch_restart,
+        "runtime VLAN restart must retain detect_link reset errors while continuing topology reconciliation")
+
 storm = body(lan, "switch_config_storm(void)")
 storm_code = " ".join(storm.split())
 storm_keys = (

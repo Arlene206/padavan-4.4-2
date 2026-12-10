@@ -6569,6 +6569,7 @@ int
 full_restart_wan(void)
 {
 	int status;
+	int detect_link_status;
 	int reset_status;
 	int static_lan_route_status;
 	int switch_vlan_status;
@@ -6713,7 +6714,11 @@ full_restart_wan(void)
 			   status);
 		return status;
 	}
-	notify_reset_detect_link();
+	detect_link_status = notify_reset_detect_link();
+	if (detect_link_status != 0)
+		logmessage(LOGNAME,
+			   "WAN switch restart continues after detect_link reset notification failed (status=%d)",
+			   detect_link_status);
 	switch_vlan_status = switch_config_vlan(0);
 	if (switch_vlan_status != 0) {
 		logmessage(LOGNAME, "aborting full WAN restart because switch VLAN reconfiguration failed (status=%d)",
@@ -6749,13 +6754,14 @@ full_restart_wan(void)
 		return status;
 	}
 	status = start_wan();
+	status = rc_first_service_start_status(detect_link_status, status);
 	return merge_l2tp_server_start_status(status);
 }
 
 int
 try_wan_reconnect(int try_use_modem, long pause_in_seconds)
 {
-	int status;
+	int status, detect_link_status;
 	int is_ap_mode, ap_mode_status;
 
 	ap_mode_status = get_ap_mode_status(&is_ap_mode);
@@ -6811,15 +6817,20 @@ try_wan_reconnect(int try_use_modem, long pause_in_seconds)
 			return status;
 		}
 	}
-	notify_reset_detect_link();
+	detect_link_status = notify_reset_detect_link();
+	if (detect_link_status != 0)
+		logmessage(LOGNAME,
+			   "WAN reconnect continues after detect_link reset notification failed (status=%d)",
+			   detect_link_status);
 	status = start_wan();
+	status = rc_first_service_start_status(detect_link_status, status);
 	return merge_l2tp_server_start_status(status);
 }
 
 int
 deferred_wan_connect(void)
 {
-	int status, script_status, script_exists = 0;
+	int status, detect_link_status, script_status, script_exists = 0;
 	int deferred_deadline = 0, deferred_due = 0;
 	int ap_mode_status, is_ap_mode = 0;
 	int start_allowed = 0, cancel_pending = 0;
@@ -6908,8 +6919,13 @@ deferred_wan_connect(void)
 			   status);
 		return status;
 	}
-	notify_reset_detect_link();
+	detect_link_status = notify_reset_detect_link();
+	if (detect_link_status != 0)
+		logmessage(LOGNAME,
+			   "deferred WAN startup continues after detect_link reset notification failed (status=%d)",
+			   detect_link_status);
 	status = start_wan();
+	status = rc_first_service_start_status(detect_link_status, status);
 	return merge_l2tp_server_start_status(status);
 }
 
