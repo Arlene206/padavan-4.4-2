@@ -1594,6 +1594,8 @@ lan_ether_led_nvram_snapshot(int *led0, int *led1, int *led_enabled)
 #if (BOARD_NUM_ETH_LEDS > 1)
 	if (!led1)
 		return EINVAL;
+#else
+	(void)led1;
 #endif
 	status = lan_dhcp_snapshot_begin(&transaction);
 	if (status != 0) {

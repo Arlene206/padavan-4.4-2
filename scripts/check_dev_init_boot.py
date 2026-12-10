@@ -2211,6 +2211,7 @@ led_end = led_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
 assert led_begin < led0_pos <= led1_pos < led_enabled_pos < led_end
 assert "if(status==0&&end_status!=0)" in led_snapshot_compact
 assert "nvram_get_checked(" not in led_snapshot
+assert "(void)led1;" in led_snapshot
 assert "lan_nvram_get_int_status(" not in led_update
 assert "lan_ether_led_nvram_snapshot(&led0,&led1,&led_enabled)" in led_update_compact
 assert "lan_ether_led_nvram_snapshot(&led0,NULL,&led_enabled)" in led_update_compact
