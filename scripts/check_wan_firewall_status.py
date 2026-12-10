@@ -1077,11 +1077,12 @@ route_control = body(net_core, "control_static_routes(char *ift, char *ifname, i
 route_emitter = body(firewall_source, "fill_static_routes(char *buf, int len, const char *ift)")
 route_fallback = body(firewall_source, "firewall_copy_static_route_global_setting(const char *name,")
 require('nvram_safe_get("wanx_gateway")' not in route_control and
-        "if (!is_valid_ipv4(gateway))" not in route_control,
-        "static-route updates must not use an unchecked global MAN gateway read")
+        "if (!is_valid_ipv4(gateway))" not in route_control and
+        "static_route_gateway_is_valid(gateway)" in route_control,
+        "static-route updates must validate configured gateways as usable unicast or the explicit direct-route sentinel")
 require('firewall_copy_static_route_global_setting(' in route_emitter and
         '"wanx_gateway"' in route_emitter and
-        "static_route_ipv4_address_is_valid(fallback_gateway)" in route_emitter and
+        "static_route_gateway_is_valid(fallback_gateway)" in route_emitter and
         'firewall_read_string_setting(name, &value)' in route_fallback,
         "static-route implementation must retain the checked global MAN gateway fallback dependency")
 
