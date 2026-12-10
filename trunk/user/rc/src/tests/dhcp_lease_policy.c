@@ -1689,6 +1689,19 @@ main(void)
 	assert(transaction_status == 0 && rollback_status == 0);
 	assert(strcmp(fake.events, "dAP") == 0);
 
+	/* test_dhcp_lease_bound_missing_old_gateway_does_not_resurrect */
+	/* ESRCH means the old route was already absent; a later publication
+	 * failure must not make rollback recreate that missing route. */
+	memset(&fake, 0, sizeof(fake));
+	fake.delete_old_status = ESRCH;
+	fake.publish_status = ENOSPC;
+	transaction_status = dhcp_lease_bound_apply(
+		"192.0.2.10", "255.255.255.0", "192.0.2.1",
+		"192.0.2.10", "255.255.255.0", "198.51.100.1",
+		0, 0, 1, &dhcp_bound_fake_ops, &fake, &rollback_status);
+	assert(transaction_status == ENOSPC && rollback_status == 0);
+	assert(strcmp(fake.events, "dAPD") == 0);
+
 	memset(&fake, 0, sizeof(fake));
 	transaction_status = dhcp_lease_bound_apply(
 		"192.0.2.10", "255.255.255.0", "192.0.2.1",

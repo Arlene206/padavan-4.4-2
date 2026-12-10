@@ -3149,9 +3149,8 @@ lan_dhcp_bound_delete_route(void *opaque, const char *gateway)
 	struct lan_dhcp_bound_context *context =
 		(struct lan_dhcp_bound_context *)opaque;
 
-	return route_status_idempotent_delete(
-		route_del(context->lan_ifname, 0, "0.0.0.0",
-			  (char *)gateway, "0.0.0.0"));
+	return route_del(context->lan_ifname, 0, "0.0.0.0",
+			(char *)gateway, "0.0.0.0");
 }
 
 static int

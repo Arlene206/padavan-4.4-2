@@ -181,8 +181,10 @@ assert "test_lan_route_transition_rebuilds_only_for_new_or_changed_tuple" in cal
 bound_route_delete = c_function_body(
     lan, "lan_dhcp_bound_delete_route(void *opaque, const char *gateway)"
 )
-assert "return route_status_idempotent_delete(" in bound_route_delete
+assert "return route_del(" in bound_route_delete
+assert "route_status_idempotent_delete(" not in bound_route_delete
 assert "route_del(context->lan_ifname, 0, \"0.0.0.0\"," in bound_route_delete
+assert "test_dhcp_lease_bound_missing_old_gateway_does_not_resurrect" in test
 assert "if (dhcp_lease_ipv4_gateway_is_valid(snapshot.static_gateway))" in cleanup
 assert "failed to restore static LAN gateway route" in cleanup
 assert "create_hosts_lan(snapshot.static_address" not in cleanup

@@ -1,3 +1,10 @@
+## 2026-12-10 — Preserve missing LAN DHCP gateway state across rollback
+
+- Parent main SHA: `4935e862533634138a9fefa0e785bdcdc5f5f4bc`. The LAN gateway delete adapter wrapped `route_del()` in `route_status_idempotent_delete()`, converting `ESRCH` to success before `dhcp_lease_bound_apply()` could observe it. The transaction then marked the old route as deleted and, on a later failure, incorrectly re-added a route that had already been absent before BOUND/RENEW.
+- The adapter now returns the raw route status. The existing policy still treats `ESRCH` as an acceptable idempotent deletion, but its `old_route_deleted = (status == 0)` ownership test correctly prevents rollback from restoring an absent route.
+- Added a GNU89 fixture for `delete_old_status=ESRCH` followed by resolver-publication `ENOSPC`: the new gateway is deleted during rollback and the old gateway is not re-added (`dAPD`). The production source checker now requires the LAN adapter to call raw `route_del()` and forbids the ESRCH-normalizing wrapper.
+- Exact-SHA WAN DHCP callback Actions: PENDING at commit creation. No target firmware or physical-router validation is implied.
+
 ## 2026-12-10 — Restore LAN DHCP routes from the ownership manifest
 
 - Parent main SHA: `14fa2f180672202a84c44f5a380e874492f50d3a`. Continued the route-lifecycle review and found the same rollback-class defect on LAN: after a partial old-route cleanup, the BOUND/RENEW failure path replayed all saved NVRAM DHCP route strings. A stale option could therefore reinstall a route that was already absent before the transition.
