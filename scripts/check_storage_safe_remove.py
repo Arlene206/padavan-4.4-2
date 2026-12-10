@@ -1141,11 +1141,21 @@ for daemon, signature in (
     ("minidlnad", "int is_dms_run(void)"),
     ("mt-daapd", "int is_itunes_run(void)"),
     ("transmission-daemon", "int is_torrent_run(void)"),
-    ("aria2c", "int is_aria_run(void)"),
 ):
     state_fn = body(storage, signature)
     require('storage_daemon_presence("' + daemon + '", NULL)' in state_fn,
             "storage daemon query must use tri-state inventory: " + daemon)
+# Aria2 delegates to its stricter shell executable/PID-generation/argv/
+# pinned-config identity checker instead of the generic process-name scan.
+aria_state = body(storage, "int is_aria_run(void)")
+aria_state_compact = "".join(aria_state.split())
+require('command_status=eval("/usr/bin/aria.sh","status");' in aria_state_compact and
+        "case(command_status)" in aria_state_compact and
+        "returnPROCESS_PRESENCE_RUNNING;" in aria_state_compact and
+        "returnPROCESS_PRESENCE_ABSENT;" in aria_state_compact and
+        "returnPROCESS_PRESENCE_UNKNOWN;" in aria_state_compact and
+        "command_errno>0?command_errno:EIO" in aria_state_compact,
+        "Aria status must preserve the shell's RUNNING/ABSENT/UNKNOWN identity result")
 stop_body = body(storage, "stop_dms_locked(void)")
 require("storage_service_stop_complete(" in stop_body,
         "stop_dms must verify daemon absence after stop")
@@ -1153,8 +1163,7 @@ stop_body = body(storage, "stop_itunes_locked(void)")
 require("storage_service_stop_complete(" in stop_body,
         "stop_itunes must verify daemon absence after stop")
 for signature, daemon, suffix, label in (
-        ("static int stop_torrent_locked(void)", "transmission-daemon", "torrent", "Transmission"),
-        ("static int stop_aria_locked(void)", "aria2c", "aria", "Aria")):
+        ("static int stop_torrent_locked(void)", "transmission-daemon", "torrent", "Transmission"),):
     locked_stop = body(storage, signature)
     require("enum process_presence process_state;" in locked_stop and
             "process_state = is_{}_run();".format(suffix) in locked_stop,
@@ -1196,9 +1205,38 @@ for signature, daemon, suffix, label in (
 stop_body = body(storage, "stop_torrent_locked(void)")
 require("storage_service_stop_complete(" in stop_body,
         "stop_torrent must verify daemon absence after stop")
-stop_body = body(storage, "stop_aria_locked(void)")
-require("storage_service_stop_complete(" in stop_body,
-        "stop_aria must verify daemon absence after stop")
+aria_stop = body(storage, "stop_aria_locked(void)")
+aria_stop_compact = "".join(aria_stop.split())
+require("storage_service_stop_complete(" in aria_stop_compact and
+        "enumprocess_presenceprocess_state;" in aria_stop_compact and
+        "process_state=is_aria_run();" in aria_stop_compact and
+        "process_state==PROCESS_PRESENCE_ABSENT" in aria_stop_compact and
+        "process_state!=PROCESS_PRESENCE_RUNNING" in aria_stop_compact and
+        "refusingstopbecausedaemonidentityisunknown" in aria_stop_compact,
+        "Aria stop must preserve tri-state preflight and refuse UNKNOWN identity")
+aria_command = 'command_status=eval("/usr/bin/aria.sh","stop");'
+aria_command_errno = "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+aria_final_state = "final_state=is_aria_run();"
+aria_probe_errno = "probe_errno=errno;"
+aria_final_check = "storage_service_stop_complete(command_status,final_state)"
+aria_failure_errno = "storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno)"
+require(aria_command in aria_stop_compact and aria_command_errno in aria_stop_compact and
+        aria_final_state in aria_stop_compact and aria_probe_errno in aria_stop_compact and
+        aria_final_check in aria_stop_compact and aria_failure_errno in aria_stop_compact and
+        "kill_services(" not in aria_stop_compact,
+        "Aria stop must delegate to its strict identity-aware shell lifecycle")
+aria_command_pos = aria_stop_compact.index(aria_command)
+aria_errno_pos = aria_stop_compact.index(aria_command_errno)
+aria_final_reset_pos = aria_stop_compact.index("errno=0;", aria_errno_pos)
+aria_final_state_pos = aria_stop_compact.index(aria_final_state)
+aria_probe_errno_pos = aria_stop_compact.index(aria_probe_errno)
+aria_final_check_pos = aria_stop_compact.index(aria_final_check)
+aria_failure_errno_pos = aria_stop_compact.index(aria_failure_errno)
+require(aria_stop_compact.index("process_state=is_aria_run();") <
+        aria_command_pos < aria_errno_pos < aria_final_reset_pos <
+        aria_final_state_pos < aria_probe_errno_pos < aria_final_check_pos <
+        aria_failure_errno_pos < aria_stop_compact.rindex("return0;"),
+        "Aria stop must preserve command and final identity-probe errno in order")
 ftp_stop = body(storage, "stop_ftp_locked(int *final_presence)")
 ftp_stop_compact = "".join(ftp_stop.split())
 require("final_state=is_ftp_run();" in ftp_stop_compact and
@@ -1289,7 +1327,6 @@ for daemon, signature in (
     ("minidlnad", "int is_dms_run(void)"),
     ("mt-daapd", "int is_itunes_run(void)"),
     ("transmission-daemon", "int is_torrent_run(void)"),
-    ("aria2c", "int is_aria_run(void)"),
 ):
     state_fn = body(storage, signature)
     require('storage_daemon_presence("' + daemon + '", NULL)' in state_fn,
