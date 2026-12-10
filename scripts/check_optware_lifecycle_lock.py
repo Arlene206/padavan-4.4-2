@@ -340,7 +340,7 @@ require('rm -f "$home_link"' not in restore_function and
 require('Optware localtime original host entry is restored on teardown: PASS' in stop_test and
         'Optware localtime absence is restored on teardown: PASS' in stop_test and
         'Optware teardown leaves unmanaged localtime entries untouched: PASS' in stop_test and
-        'Optware localtime restoration preserves backup on rename failure: PASS' in stop_test,
+        'Optware localtime restoration remains retryable after /opt is unmounted: PASS' in stop_test,
         "Optware teardown must restore the exact pre-mount timezone entry or prior absence without deleting unmanaged host state")
 require('Optware host links are restored only after a confirmed /opt unmount: PASS' in stop_test,
         "missing Optware host-link teardown ordering regression")
