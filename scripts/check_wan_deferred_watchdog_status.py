@@ -8,6 +8,7 @@ RC = ROOT / "trunk/user/rc/src"
 WAN = (RC / "net_wan.c").read_text()
 WATCHDOG = (RC / "watchdog.c").read_text()
 HEADER = (RC / "rc.h").read_text()
+DEFERRED_TEST = (RC / "tests/wan_deferred_reconnect_policy.c").read_text()
 
 
 def body(source, signature):
@@ -160,5 +161,43 @@ require(pause_positions == tuple(sorted(pause_positions)),
         "automatic reconnect must abort before stop/start when its delay NVRAM read fails")
 require('nvram_get_int("di_recon_pause")' not in pause,
         "automatic reconnect delay must not collapse NVRAM errors into immediate reconnect")
+
+deferred_connect = body(WAN, "deferred_wan_connect(void)")
+deferred_compact = "".join(deferred_connect.split())
+deadline_read = deferred_compact.index(
+    'status=get_nvram_int_checked_status("deferred_wanup_t",&deferred_deadline);'
+)
+deadline_policy = deferred_compact.index(
+    "status=wan_deferred_reconnect_deadline_due(deferred_deadline,now,&deferred_due);"
+)
+due_guard = deferred_compact.index("if(!deferred_due)return0;")
+script_check = deferred_compact.index(
+    "script_status=check_if_file_exist_status(SCRIPT_UDHCPC_WAN,&script_exists);"
+)
+script_guard = deferred_compact.index("if(script_exists)return0;")
+modem_select = deferred_compact.index("status=select_usb_modem_to_wan();")
+select_gate = deferred_compact.index("if(status!=0){", modem_select)
+select_return = deferred_compact.index("returnstatus;", select_gate)
+deadline_clear = deferred_compact.index("status=clear_deferred_wan_reconnect_status();")
+clear_gate = deferred_compact.index("if(status!=0){", deadline_clear)
+clear_return = deferred_compact.index("returnstatus;", clear_gate)
+wan_start = deferred_compact.index("status=start_wan();")
+deferred_positions = (
+    deadline_read, deadline_policy, due_guard, script_check, script_guard,
+    modem_select, select_gate, select_return, deadline_clear, clear_gate,
+    clear_return, wan_start,
+)
+require(deferred_positions == tuple(sorted(deferred_positions)),
+        "deferred reconnect must validate its due marker, preserve it on modem-selection failure, and clear it only before WAN start")
+require(
+    "wan_deferred_reconnect_deadline_due" in policy
+    and "deadline <= now" in policy
+    and "deadline < 0" in policy,
+    "deferred deadline policy must reject stale and malformed queue events",
+)
+require(
+    "test_deadline_due_only_for_published_expired_requests" in DEFERRED_TEST,
+    "deadline due/future/cleared/invalid policy regression must be present",
+)
 
 print("Deferred WAN reconnect reports publication and watchdog failures: PASS")

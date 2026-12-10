@@ -6781,6 +6781,28 @@ int
 deferred_wan_connect(void)
 {
 	int status, script_status, script_exists = 0;
+	int deferred_deadline = 0, deferred_due = 0;
+	long now;
+
+	status = get_nvram_int_checked_status("deferred_wanup_t",
+					      &deferred_deadline);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "cannot inspect deferred WAN reconnect deadline; leaving request pending (status=%d)",
+			   status);
+		return status;
+	}
+	now = uptime();
+	status = wan_deferred_reconnect_deadline_due(deferred_deadline, now,
+						     &deferred_due);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "invalid deferred WAN reconnect deadline or clock; refusing stale request (status=%d)",
+			   status);
+		return status;
+	}
+	if (!deferred_due)
+		return 0;
 
 	script_status = check_if_file_exist_status(
 		SCRIPT_UDHCPC_WAN, &script_exists);
@@ -6796,17 +6818,24 @@ deferred_wan_connect(void)
 	if (script_exists)
 		return 0;
 
+	/*
+	 * Modem selection is a retryable prerequisite, not proof that the
+	 * deferred action has been consumed. Keep its deadline published on
+	 * failure so watchdog can retry selection on its next pass.
+	 */
+	status = select_usb_modem_to_wan();
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "aborting deferred WAN startup because USB modem selection could not be published; reconnect deadline retained (status=%d)",
+			   status);
+		return status;
+	}
+
+	/* Clear only after all retryable pre-start preparation succeeded. */
 	status = clear_deferred_wan_reconnect_status();
 	if (status != 0) {
 		logmessage(LOGNAME,
 			   "cannot clear deferred WAN reconnect deadline before startup (status=%d)",
-			   status);
-		return status;
-	}
-	status = select_usb_modem_to_wan();
-	if (status != 0) {
-		logmessage(LOGNAME,
-			   "aborting deferred WAN startup because USB modem selection could not be published (status=%d)",
 			   status);
 		return status;
 	}

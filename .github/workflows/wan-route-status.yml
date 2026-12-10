@@ -145,6 +145,8 @@ on:
       - "trunk/user/rc/src/tests/wan_teardown_policy.c"
       - "trunk/user/rc/src/wan_route_flush_policy.h"
       - "trunk/user/rc/src/tests/wan_route_flush_policy.c"
+      - "trunk/user/rc/src/wan_deferred_reconnect_policy.h"
+      - "trunk/user/rc/src/tests/wan_deferred_reconnect_policy.c"
       - "trunk/user/rc/src/tests/route_status_policy.c"
       - "trunk/user/rc/src/vpn_client.c"
       - "trunk/user/rc/src/vpn_client_callback_policy.h"
@@ -309,6 +311,8 @@ on:
       - "trunk/user/rc/src/tests/wan_teardown_policy.c"
       - "trunk/user/rc/src/wan_route_flush_policy.h"
       - "trunk/user/rc/src/tests/wan_route_flush_policy.c"
+      - "trunk/user/rc/src/wan_deferred_reconnect_policy.h"
+      - "trunk/user/rc/src/tests/wan_deferred_reconnect_policy.c"
       - "trunk/user/rc/src/tests/route_status_policy.c"
       - "trunk/user/rc/src/services.c"
       - "trunk/user/zerotier/zerotier.sh"
@@ -621,6 +625,15 @@ jobs:
             trunk/user/rc/src/tests/wan_route_flush_policy.c \
             -o /tmp/wan-route-flush-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/wan-route-flush-policy
+
+      - name: Compile and run deferred WAN reconnect deadline regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/wan_deferred_reconnect_policy.c \
+            -o /tmp/wan-deferred-reconnect-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/wan-deferred-reconnect-policy
       - name: Compile and run conntrack flush result propagation regression
         run: |
           set -eu

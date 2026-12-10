@@ -92,11 +92,35 @@ test_missing_publisher_is_rejected(void)
 	assert(wan_deferred_reconnect_schedule(10, 5, NULL, NULL) == EINVAL);
 }
 
+static void
+test_deadline_due_only_for_published_expired_requests(void)
+{
+	int due = 1;
+
+	assert(wan_deferred_reconnect_deadline_due(0, 100, &due) == 0);
+	assert(due == 0);
+	assert(wan_deferred_reconnect_deadline_due(101, 100, &due) == 0);
+	assert(due == 0);
+	assert(wan_deferred_reconnect_deadline_due(100, 100, &due) == 0);
+	assert(due == 1);
+	assert(wan_deferred_reconnect_deadline_due(99, 100, &due) == 0);
+	assert(due == 1);
+
+	due = 1;
+	assert(wan_deferred_reconnect_deadline_due(-1, 100, &due) == EINVAL);
+	assert(due == 0);
+	assert(wan_deferred_reconnect_deadline_due(99, -1, &due) == EINVAL);
+	assert(due == 0);
+	assert(wan_deferred_reconnect_deadline_due(99, 100, NULL) == EINVAL);
+}
+
+
 int
 main(void)
 {
 	test_clear_publishes_zero();
 	test_clear_preserves_nvram_failure();
+	test_deadline_due_only_for_published_expired_requests();
 	test_schedule_publishes_valid_deadline();
 	test_schedule_propagates_nvram_failure();
 	test_schedule_rejects_invalid_and_overflowing_deadlines();

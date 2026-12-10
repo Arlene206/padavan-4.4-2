@@ -47,4 +47,22 @@ wan_deferred_reconnect_schedule(long now, long delay,
 	return wan_deferred_reconnect_publish(publish, context, now + delay);
 }
 
+/*
+ * The rc notify queue may retain a duplicate deferred-connect event after
+ * the original request has already been consumed. Treat a cleared/future
+ * deadline as stale, and reject invalid negative clock/NVRAM values.
+ */
+static inline int
+wan_deferred_reconnect_deadline_due(long deadline, long now, int *due)
+{
+	if (!due)
+		return EINVAL;
+	*due = 0;
+	if (deadline < 0 || now < 0)
+		return EINVAL;
+	*due = deadline > 0 && deadline <= now;
+	return 0;
+}
+
+
 #endif
