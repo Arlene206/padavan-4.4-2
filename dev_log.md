@@ -1,3 +1,9 @@
+## 2026-12-10 — Serialize Aria2 package preparation under parallel make
+
+- The Aria2 package declared `download_test`, `extract_test` and `config_test` as independent prerequisites of `all`. The firmware build exports GNU make jobserver settings into recursive package builds, so a parallel build could run download, archive extraction/patching and configure concurrently. That creates a nondeterministic race: extraction may read an incomplete/missing archive, and configure may inspect source before patching completes.
+- Changed the dependency graph to `all -> config_test -> extract_test -> download_test`, and marked the setup targets phony. Added a regression that asserts the exact prerequisite chain and wired it into the existing Aria2 path-confinement CI workflow. Exact-SHA Actions validation is pending; no firmware build result is inferred from this source change.
+
+---
 ## 2026-12-10 — Repair USB signal-safety source-check regex after exact-SHA CI failure
 
 - Exact commit `5d8271250ebcbbf6062221193a4a1acb5faacd9a` passed USB modeswitch GNU89 production syntax compilation, the complete ASan/UBSan `argument_bounds.c` regression (including the new fork/wait SIGTERM test), and POSIX wrapper syntax. The final source checker step failed before assertions because its newly added over-escaped Python regex was syntactically invalid (`re.PatternError: missing ), unterminated subpattern`).

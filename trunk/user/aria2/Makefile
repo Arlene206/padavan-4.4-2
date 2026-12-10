@@ -10,7 +10,12 @@ LDFLAGS += -static-libstdc++
 
 THISDIR = $(shell pwd)
 
-all: download_test extract_test config_test
+.PHONY: all download_test extract_test config_test configure clean romfs
+
+# The parent firmware make propagates its parallel jobserver into package
+# builds. Serialize these stateful setup steps to prevent archive download,
+# source extraction/patching and configure from racing each other.
+all: config_test
 	$(MAKE) -j$(HOST_NCPU) -C $(SRC_NAME)
 ifeq ($(CONFIG_FIRMWARE_INCLUDE_ARIA_WEB_CONTROL),y)
 	( if [ ! -f $(THISDIR)/$(SRC_ARIA_NG_NAME).zip ]; then \
@@ -27,7 +32,7 @@ download_test:
 		wget -t5 --timeout=20 -O $(SRC_NAME).tar.xz $(SRC_URL); \
 	fi )
 
-extract_test:
+extract_test: download_test
 	( if [ ! -d $(SRC_NAME) ]; then \
 		tar xf $(SRC_NAME).tar.xz; \
 		patch -d $(SRC_NAME) -p1 -i ../disable-doc-test.patch; \
@@ -38,7 +43,7 @@ extract_test:
 		patch --batch --reverse --dry-run -d $(SRC_NAME) -p1 -i ../storage-path-confinement.patch; \
 	fi )
 
-config_test:
+config_test: extract_test
 	( if [ -f ./config_done ]; then \
 		echo "the same configuration"; \
 	else \

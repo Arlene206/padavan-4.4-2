@@ -50,6 +50,9 @@ jobs:
           patch --batch --reverse --dry-run -d aria2-1.37.0 -p1 \
             -i "$GITHUB_WORKSPACE/trunk/user/aria2/storage-path-confinement.patch"
 
+      - name: Verify package setup is serialized under parallel make
+        run: sh "$GITHUB_WORKSPACE/trunk/user/aria2/tests/parallel_build_order.sh"
+
       - name: Configure and compile patched Aria2
         run: |
           cd aria2-1.37.0
