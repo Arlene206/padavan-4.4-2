@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <errno.h>
 #include <sys/types.h>
 
 #include "init_delayed_kill_policy.h"
@@ -12,6 +13,92 @@ unsigned int sleep(unsigned int seconds)
 	assert(fake_sleep_index < 3U);
 	assert(seconds == expected_sleep_requests[fake_sleep_index]);
 	return fake_sleep_results[fake_sleep_index++];
+}
+
+struct fake_wait_event {
+	pid_t result;
+	int error;
+};
+
+static struct fake_wait_event fake_wait_events[4];
+static unsigned int fake_wait_event_count;
+static unsigned int fake_wait_event_index;
+static unsigned int fake_urgent_service_count;
+
+static pid_t fake_waitpid(pid_t pid, int *status, int options)
+{
+	struct fake_wait_event event;
+
+	assert(pid == (pid_t)9876);
+	assert(status == NULL);
+	assert(options == 0);
+	assert(fake_wait_event_index < fake_wait_event_count);
+	event = fake_wait_events[fake_wait_event_index++];
+	errno = event.error;
+	return event.result;
+}
+
+static void fake_service_urgent_signals(void)
+{
+	fake_urgent_service_count++;
+}
+
+static void set_fake_wait_event(unsigned int index, pid_t result, int error)
+{
+	fake_wait_events[index].result = result;
+	fake_wait_events[index].error = error;
+}
+
+static void test_reap_services_urgent_events_after_each_eintr(void)
+{
+	fake_wait_event_count = 3;
+	fake_wait_event_index = 0;
+	fake_urgent_service_count = 0;
+	set_fake_wait_event(0, (pid_t)-1, EINTR);
+	set_fake_wait_event(1, (pid_t)-1, EINTR);
+	set_fake_wait_event(2, (pid_t)9876, 0);
+	assert(init_delayed_kill_reap_child((pid_t)9876, fake_waitpid,
+		fake_service_urgent_signals) == 0);
+	assert(fake_wait_event_index == 3);
+	assert(fake_urgent_service_count == 2);
+}
+
+static void test_reap_accepts_already_reaped_child(void)
+{
+	fake_wait_event_count = 1;
+	fake_wait_event_index = 0;
+	fake_urgent_service_count = 0;
+	set_fake_wait_event(0, (pid_t)-1, ECHILD);
+	assert(init_delayed_kill_reap_child((pid_t)9876, fake_waitpid,
+		fake_service_urgent_signals) == 0);
+	assert(fake_wait_event_index == 1);
+	assert(fake_urgent_service_count == 0);
+}
+
+static void test_reap_rejects_unexpected_child(void)
+{
+	fake_wait_event_count = 1;
+	fake_wait_event_index = 0;
+	set_fake_wait_event(0, (pid_t)1234, 0);
+	assert(init_delayed_kill_reap_child((pid_t)9876, fake_waitpid,
+		fake_service_urgent_signals) == EIO);
+}
+
+static void test_reap_preserves_wait_errors(void)
+{
+	fake_wait_event_count = 1;
+	fake_wait_event_index = 0;
+	set_fake_wait_event(0, (pid_t)-1, EACCES);
+	assert(init_delayed_kill_reap_child((pid_t)9876, fake_waitpid,
+		fake_service_urgent_signals) == EACCES);
+}
+
+static void test_reap_rejects_invalid_inputs(void)
+{
+	assert(init_delayed_kill_reap_child((pid_t)0, fake_waitpid,
+		fake_service_urgent_signals) == EINVAL);
+	assert(init_delayed_kill_reap_child((pid_t)9876, NULL,
+		fake_service_urgent_signals) == EINVAL);
 }
 
 static void test_interrupted_sleep_completes_the_remaining_delay(void)
@@ -67,6 +154,11 @@ static void test_vanished_reused_or_unreadable_generation_is_skipped(void)
 
 int main(void)
 {
+	test_reap_services_urgent_events_after_each_eintr();
+	test_reap_accepts_already_reaped_child();
+	test_reap_rejects_unexpected_child();
+	test_reap_preserves_wait_errors();
+	test_reap_rejects_invalid_inputs();
 	test_interrupted_sleep_completes_the_remaining_delay();
 	test_timer_child_pid_tracking();
 	test_only_matching_timer_child_reap_clears_tracking();

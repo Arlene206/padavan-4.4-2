@@ -999,7 +999,7 @@ static void stop_handler(int sig UNUSED_PARAM)
 static void cancel_delayed_kill_child(void)
 {
 	pid_t pid = delayed_kill_child_pid;
-	pid_t waited;
+	int wait_error;
 	int saved_errno = errno;
 
 	if (pid <= 0)
@@ -1013,18 +1013,11 @@ static void cancel_delayed_kill_child(void)
 		pause_and_low_level_reboot(RB_HALT_SYSTEM);
 	}
 
-	do {
-		waited = waitpid(pid, NULL, 0);
-	} while (waited < 0 && errno == EINTR);
-	if (waited < 0 && errno != ECHILD) {
-		int error = errno;
+	wait_error = init_delayed_kill_reap_child(pid, waitpid,
+						 check_delayed_wait_signals);
+	if (wait_error != 0) {
 		message(L_LOG, "cannot reap delayed init KILL child %d: %s",
-			pid, strerror(error));
-		pause_and_low_level_reboot(RB_HALT_SYSTEM);
-	}
-	if (waited > 0 && waited != pid) {
-		message(L_LOG, "unexpected child %d while cancelling delayed init KILL",
-			waited);
+			pid, strerror(wait_error));
 		pause_and_low_level_reboot(RB_HALT_SYSTEM);
 	}
 
@@ -1035,15 +1028,30 @@ static void cancel_delayed_kill_child(void)
 static void reload_inittab(void)
 {
 	sigset_t tstp_set, old_set;
-	int tstp_blocked;
+	struct init_action *a, **nextp;
+	pid_t pending_pids[INIT_REAP_QUEUE_CAPACITY];
+	sig_atomic_t pending_count;
+	int i, signal_error;
 
 	sigemptyset(&tstp_set);
 	sigaddset(&tstp_set, SIGTSTP);
-	tstp_blocked = (sigprocmask(SIG_BLOCK, &tstp_set, &old_set) == 0);
-	if (tstp_blocked)
-		flush_pending_reaped_children();
+	if (sigprocmask(SIG_BLOCK, &tstp_set, &old_set) != 0) {
+		signal_error = errno > 0 ? errno : EIO;
+		message(L_LOG, "cannot block SIGTSTP before reloading inittab: %s",
+			strerror(signal_error));
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
 
-	struct init_action *a, **nextp;
+	/* Drain handler-reaped children while SIGTSTP remains blocked. */
+	pending_count = init_reap_queue_drain(
+		&pending_reaped_children, pending_pids,
+		INIT_REAP_QUEUE_CAPACITY);
+	if (pending_count < 0) {
+		message(L_LOG, "cannot drain deferred child reaps before inittab reload");
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
+	for (i = 0; i < pending_count; i++)
+		mark_terminated(pending_pids[i]);
 
 	/* A previous child must not outlive this reload's action snapshot. */
 	cancel_delayed_kill_child();
@@ -1124,8 +1132,12 @@ static void reload_inittab(void)
 	/* run_actions(RESPAWN | ASKFIRST); */
 	/* - we return to main loop, which does this automagically */
 
-	if (tstp_blocked)
-		(void)sigprocmask(SIG_SETMASK, &old_set, NULL);
+	if (sigprocmask(SIG_SETMASK, &old_set, NULL) != 0) {
+		signal_error = errno > 0 ? errno : EIO;
+		message(L_LOG, "cannot restore SIGTSTP mask after inittab reload: %s",
+			strerror(signal_error));
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
 }
 #endif
 

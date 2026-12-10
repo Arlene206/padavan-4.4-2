@@ -276,9 +276,8 @@ assert "Compile and run delayed init SIGKILL generation regression" in WORKFLOW
 print("BusyBox init delayed SIGKILL generation source contract: PASS")
 
 
-# A later inittab reload must cancel and reap the prior timer child before
-# parsing entries, so a removed-then-restored action cannot be killed by
-# the older child's private stale action-list snapshot.
+# A later inittab reload must drain signal-handler reaps before cancelling
+# the tracked child, and must service urgent events during an EINTR wait.
 assert "static pid_t delayed_kill_child_pid;" in SOURCE
 cancel = section(
     SOURCE,
@@ -286,9 +285,19 @@ cancel = section(
     "static void reload_inittab(void)",
 )
 assert "kill(pid, SIGKILL)" in cancel
-assert "waitpid(pid, NULL, 0)" in cancel
-assert "while (waited < 0 && errno == EINTR)" in cancel
-assert reload.index("cancel_delayed_kill_child();") < reload.index("parse_inittab();")
+assert "init_delayed_kill_reap_child(pid, waitpid," in cancel
+assert "check_delayed_wait_signals);" in cancel
+assert "waitpid(pid, NULL, 0)" not in cancel
+assert SOURCE.index("static void check_delayed_wait_signals(void);") < SOURCE.index(
+    "static void cancel_delayed_kill_child(void)"
+)
+assert reload.index("sigprocmask(SIG_BLOCK") < reload.index("init_reap_queue_drain")
+assert reload.index("init_reap_queue_drain") < reload.index(
+    "mark_terminated(pending_pids[i])"
+) < reload.index("cancel_delayed_kill_child();") < reload.index("parse_inittab();")
+assert "cannot block SIGTSTP before reloading inittab" in reload
+assert "cannot restore SIGTSTP mask after inittab reload" in reload
+assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in reload
 assert "delayed_kill_child_pid =" in reload
 assert "init_delayed_kill_track_child_pid(child_pid)" in reload
 mark = section(
@@ -299,13 +308,32 @@ mark = section(
 assert "init_delayed_kill_after_reap" in mark
 assert "return child_pid > 0 ? child_pid : (pid_t)0;" in DELAYED_KILL_POLICY
 assert "timer_child_pid == reaped_pid" in DELAYED_KILL_POLICY
+flush = section(
+    SOURCE,
+    "static void flush_pending_reaped_children(void)",
+    "static void check_delayed_wait_signals(void);",
+)
+assert "init_reap_queue_drain" in flush and "mark_terminated(pending_pids[i])" in flush
+wait_policy = DELAYED_KILL_POLICY[
+    DELAYED_KILL_POLICY.index("static inline int init_delayed_kill_reap_child"):
+    DELAYED_KILL_POLICY.index("/*\n * A delayed SIGKILL is authorized")
+]
+assert "waited = wait_child(pid, NULL, 0);" in wait_policy
+assert wait_policy.index("errno == EINTR") < wait_policy.index("service_signals();")
+assert "errno == ECHILD" in wait_policy
+assert "return EINVAL;" in wait_policy and "return EIO;" in wait_policy
 for test_name in (
+    "test_reap_services_urgent_events_after_each_eintr",
+    "test_reap_accepts_already_reaped_child",
+    "test_reap_rejects_unexpected_child",
+    "test_reap_preserves_wait_errors",
+    "test_reap_rejects_invalid_inputs",
     "test_timer_child_pid_tracking",
     "test_only_matching_timer_child_reap_clears_tracking",
 ):
     assert f"static void {test_name}(void)" in DELAYED_KILL_TEST, test_name
     assert f"{test_name}();" in DELAYED_KILL_TEST, test_name
-print("BusyBox init delayed KILL timer cancellation on inittab reload contract: PASS")
+print("BusyBox init delayed KILL cancellation and urgent-signal contract: PASS")
 
 
 # A queued PID is no longer safe to match after PID1 can fork again. Drain

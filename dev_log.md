@@ -1,3 +1,13 @@
+## 2026-12-10 — Keep delayed timer cancellation responsive to urgent PID1 events
+
+- Parent main: `0d9358aaf49f338098fe1fbf188664366bcbe67c`. A second SIGHUP can enter `reload_inittab()` while a forked delayed-KILL timer child exists. If the cancelled child is interrupted during `waitpid(pid, NULL, 0)`, retrying EINTR without dispatching urgent shutdown/restart events can starve PID 1. Separately, proceeding after a failed SIGTSTP mask operation could leave a handler-reaped timer PID queued and unsafe to signal after PID reuse.
+- Fail closed when blocking/restoring SIGTSTP or draining its deferred-reap queue fails. Drain the queue under the outer block and call `mark_terminated()` for every queued PID before any cancellation kill; then cancel/reap the tracked timer child before parsing the next inittab.
+- Factor an injectable exact-child reaper: every EINTR services shutdown/restart via `check_delayed_wait_signals()`, while HUP and Ctrl-Alt-Del remain queued until the mutable inittab traversal is safe. Accept ECHILD, reject unexpected positive PIDs, and preserve other wait errors.
+- Add GNU89/`-Werror`/ASan/UBSan fake-waitpid coverage for repeated EINTR, ECHILD, unexpected PID, hard error and invalid input. Extend source assertions for queue-drain/cancel/parse ordering and fail-closed mask paths.
+- Host regression: pending local compile after writing the exact fixture. Exact-SHA PID1 Actions pending after atomic commit. No firmware/router runtime result claimed for this source slice.
+
+---
+
 ## 2026-12-10 — Preserve the complete init delayed-kill grace interval
 
 - Parent main: `58318b84cdea14429145963b735623c459ebee35`. The timer child inherited PID 1's handled signal dispositions. A handled signal can interrupt `sleep(CONFIG_FEATURE_KILL_DELAY)`; ignoring its returned unslept remainder would allow the child to issue SIGKILL before the configured TERM grace period expired.
