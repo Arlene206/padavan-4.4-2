@@ -377,8 +377,16 @@ jobs:
           assert script_inspect < script_error < script_return < script_present < deferred_clear
           assert "cannot inspect WAN DHCP callback script" in deferred
           assert "check_if_file_exist(SCRIPT_UDHCPC_WAN)" not in deferred
-          assert deferred.index("cannot clear deferred WAN reconnect deadline before startup") < deferred.index(
-              "select_usb_modem_to_wan();") < deferred.index("status = start_wan();")
+          modem_select = deferred_compact.index("status=select_usb_modem_to_wan();")
+          select_gate = deferred_compact.index("if(status!=0){", modem_select)
+          select_return = deferred_compact.index("returnstatus;", select_gate)
+          deadline_clear = deferred_compact.index("status=clear_deferred_wan_reconnect_status();")
+          clear_gate = deferred_compact.index("if(status!=0){", deadline_clear)
+          clear_return = deferred_compact.index("returnstatus;", clear_gate)
+          wan_start = deferred_compact.index("status=start_wan();")
+          assert script_present < modem_select < select_gate < select_return
+          assert select_return < deadline_clear < clear_gate < clear_return < wan_start
+          assert "reconnect deadline retained" in deferred
           assert 'nvram_set_int_temp("deferred_wanup_t"' not in source
 
           assert "int pause_status, eapol_stop_status, kabinet_stop_status, resume_status;" in stop

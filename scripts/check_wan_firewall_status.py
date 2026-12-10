@@ -1009,16 +1009,21 @@ wan_up_compact = "".join(wan_up.split())
 route_snapshot_call = "route_snapshot_status=wan_unit_route_snapshot(unit,wan_gate,sizeof(wan_gate),wan_addr,sizeof(wan_addr),wan_mask,sizeof(wan_mask));"
 route_snapshot_error = "if(route_snapshot_status!=0)"
 gateway_fallback = 'wan_gate_status=get_wan_unit_value_copy_status(unit,"gateway",wan_gate,sizeof(wan_gate));'
-gateway_decision = "gateway_valid=wan_gate_status==0&&is_valid_ipv4(wan_gate);"
+gateway_validation = "route_status=wan_ipv4_gateway_snapshot_status(wan_gate);"
+gateway_decision = "gateway_valid=wan_gate[0]"
+gateway_zero_sentinel = 'strcmp(wan_gate,"0.0.0.0")!=0;'
 require(route_snapshot_call in wan_up_compact and
         gateway_fallback in wan_up_compact and
-        gateway_decision in wan_up_compact,
-        "WAN-up must use one checked route tuple and a separately checked gateway fallback")
+        gateway_validation in wan_up_compact and
+        gateway_decision in wan_up_compact and
+        gateway_zero_sentinel in wan_up_compact,
+        "WAN-up must use a checked route tuple and a strict validated gateway snapshot")
 snapshot_at = wan_up_compact.index(route_snapshot_call)
 snapshot_error_at = wan_up_compact.index(route_snapshot_error, snapshot_at)
 fallback_at = wan_up_compact.index(gateway_fallback, snapshot_error_at)
-gateway_decision_at = wan_up_compact.index(gateway_decision, fallback_at)
-require(snapshot_at < snapshot_error_at < fallback_at < gateway_decision_at and
+gateway_validation_at = wan_up_compact.index(gateway_validation, fallback_at)
+gateway_decision_at = wan_up_compact.index(gateway_decision, gateway_validation_at)
+require(snapshot_at < snapshot_error_at < fallback_at < gateway_validation_at < gateway_decision_at and
         "wan_addr_status=route_snapshot_status;" in wan_up_compact and
         "wan_mask_status=route_snapshot_status;" in wan_up_compact and
         "status=route_status_accumulate(status,route_snapshot_status);" in wan_up_compact,
