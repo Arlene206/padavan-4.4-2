@@ -41,100 +41,130 @@ int rtk_hal_switch_init(void)
 	return RT_ERR_OK;
 }
 
-void rtk_hal_dump_full_mib(void)
+int rtk_hal_dump_full_mib(void)
 {
 	rtk_port_t port;
 	rtk_stat_counter_t Cntr;
 	rtk_stat_port_type_t cntr_idx;
+	rtk_api_ret_t status;
 
 	for (port = UTP_PORT0; port < (UTP_PORT0 + 5); port++) {
-		printk("\nPort%d\n", port);
-		for (cntr_idx = STAT_IfInOctets; cntr_idx < STAT_PORT_CNTR_END; cntr_idx ++) {
-			rtk_stat_port_get(port, cntr_idx, &Cntr);
+		printk("\\nPort%d\\n", port);
+		for (cntr_idx = STAT_IfInOctets; cntr_idx < STAT_PORT_CNTR_END; cntr_idx++) {
+			status = rtk_stat_port_get(port, cntr_idx, &Cntr);
+			if (status != RT_ERR_OK) {
+				printk("rtk_stat_port_get(port=%u, counter=%u) failed: %d\\n",
+				       port, cntr_idx, status);
+				return status;
+			}
 			printk("%8llu ", Cntr);
-			if (((cntr_idx%10) == 9))
-				printk("\n");
+			if (((cntr_idx % 10) == 9))
+				printk("\\n");
 		}
 	}
 
 	for (port = EXT_PORT0; port < (EXT_PORT0 + 2); port++) {
-		printk("\nPort%d\n", port);
-		for (cntr_idx = STAT_IfInOctets; cntr_idx < STAT_PORT_CNTR_END; cntr_idx ++) {
-			rtk_stat_port_get(port, cntr_idx, &Cntr);
+		printk("\\nPort%d\\n", port);
+		for (cntr_idx = STAT_IfInOctets; cntr_idx < STAT_PORT_CNTR_END; cntr_idx++) {
+			status = rtk_stat_port_get(port, cntr_idx, &Cntr);
+			if (status != RT_ERR_OK) {
+				printk("rtk_stat_port_get(port=%u, counter=%u) failed: %d\\n",
+				       port, cntr_idx, status);
+				return status;
+			}
 			printk("%8llu ", Cntr);
-			if (((cntr_idx%10) == 9))
-				printk("\n");
+			if (((cntr_idx % 10) == 9))
+				printk("\\n");
 		}
 	}
-	rtk_stat_global_reset();
+
+	/* Keep counters intact when any read fails; reset only a complete dump. */
+	status = rtk_stat_global_reset();
+	if (status != RT_ERR_OK)
+		printk("rtk_stat_global_reset failed: %d\\n", status);
+	return status;
 }
-void rtk_dump_mib_type(rtk_stat_port_type_t cntr_idx)
+int rtk_dump_mib_type(rtk_stat_port_type_t cntr_idx)
 {
 	rtk_port_t port;
 	rtk_stat_counter_t Cntr;
+	rtk_api_ret_t status;
 
 	for (port = UTP_PORT0; port < (UTP_PORT0 + 5); port++) {
-		rtk_stat_port_get(port, cntr_idx, &Cntr);
+		status = rtk_stat_port_get(port, cntr_idx, &Cntr);
+		if (status != RT_ERR_OK) {
+			printk("rtk_stat_port_get(port=%u, counter=%u) failed: %d\\n",
+			       port, cntr_idx, status);
+			return status;
+		}
 		printk("%8llu", Cntr);
 	}
 	for (port = EXT_PORT0; port < (EXT_PORT0 + 2); port++) {
-		rtk_stat_port_get(port, cntr_idx, &Cntr);
+		status = rtk_stat_port_get(port, cntr_idx, &Cntr);
+		if (status != RT_ERR_OK) {
+			printk("rtk_stat_port_get(port=%u, counter=%u) failed: %d\\n",
+			       port, cntr_idx, status);
+			return status;
+		}
 		printk("%8llu", Cntr);
 	}
-	printk("\n");
+	printk("\\n");
+	return RT_ERR_OK;
 }
 
-void rtk_hal_dump_mib(void)
+int rtk_hal_dump_mib(void)
 {
+	rtk_api_ret_t status;
 
-	printk("==================%8s%8s%8s%8s%8s%8s%8s\n", "Port0", "Port1",
-	       "Port2", "Port3", "Port4", "Port16", "Port17");
-	/* Get TX Unicast Pkts */
+	printk("==================%8s%8s%8s%8s%8s%8s%8s\\n",
+	       "Port0", "Port1", "Port2", "Port3", "Port4", "Port16", "Port17");
 	printk("TX Unicast Pkts  :");
-	rtk_dump_mib_type(STAT_IfOutUcastPkts);
-	/* Get TX Multicast Pkts */
+	status = rtk_dump_mib_type(STAT_IfOutUcastPkts);
+	if (status != RT_ERR_OK) return status;
 	printk("TX Multicast Pkts:");
-	rtk_dump_mib_type(STAT_IfOutMulticastPkts);
-	/* Get TX BroadCast Pkts */
+	status = rtk_dump_mib_type(STAT_IfOutMulticastPkts);
+	if (status != RT_ERR_OK) return status;
 	printk("TX BroadCast Pkts:");
-	rtk_dump_mib_type(STAT_IfOutBroadcastPkts);
-	/* Get TX Collisions */
-	/* Get TX Puase Frames */
+	status = rtk_dump_mib_type(STAT_IfOutBroadcastPkts);
+	if (status != RT_ERR_OK) return status;
 	printk("TX Pause Frames  :");
-	rtk_dump_mib_type(STAT_Dot3OutPauseFrames);
-	/* Get TX Drop Events */
-	/* Get RX Unicast Pkts */
+	status = rtk_dump_mib_type(STAT_Dot3OutPauseFrames);
+	if (status != RT_ERR_OK) return status;
 	printk("RX Unicast Pkts  :");
-	rtk_dump_mib_type(STAT_IfInUcastPkts);
-	/* Get RX Multicast Pkts */
+	status = rtk_dump_mib_type(STAT_IfInUcastPkts);
+	if (status != RT_ERR_OK) return status;
 	printk("RX Multicast Pkts:");
-	rtk_dump_mib_type(STAT_IfInMulticastPkts);
-	/* Get RX Broadcast Pkts */
+	status = rtk_dump_mib_type(STAT_IfInMulticastPkts);
+	if (status != RT_ERR_OK) return status;
 	printk("RX Broadcast Pkts:");
-	rtk_dump_mib_type(STAT_IfInBroadcastPkts);
-	/* Get RX FCS Erros */
+	status = rtk_dump_mib_type(STAT_IfInBroadcastPkts);
+	if (status != RT_ERR_OK) return status;
 	printk("RX FCS Errors    :");
-	rtk_dump_mib_type(STAT_Dot3StatsFCSErrors);
-	/* Get RX Undersize Pkts */
+	status = rtk_dump_mib_type(STAT_Dot3StatsFCSErrors);
+	if (status != RT_ERR_OK) return status;
 	printk("RX Undersize Pkts:");
-	rtk_dump_mib_type(STAT_EtherStatsUnderSizePkts);
-	/* Get RX Discard Pkts */
+	status = rtk_dump_mib_type(STAT_EtherStatsUnderSizePkts);
+	if (status != RT_ERR_OK) return status;
 	printk("RX Discard Pkts  :");
-	rtk_dump_mib_type(STAT_Dot1dTpPortInDiscards);
-	/* Get RX Fragments */
+	status = rtk_dump_mib_type(STAT_Dot1dTpPortInDiscards);
+	if (status != RT_ERR_OK) return status;
 	printk("RX Fragments     :");
-	rtk_dump_mib_type(STAT_EtherStatsFragments);
-	/* Get RX Oversize Pkts */
+	status = rtk_dump_mib_type(STAT_EtherStatsFragments);
+	if (status != RT_ERR_OK) return status;
 	printk("RX Oversize Pkts :");
-	rtk_dump_mib_type(STAT_EtherOversizeStats);
-	/* Get RX Jabbers */
+	status = rtk_dump_mib_type(STAT_EtherOversizeStats);
+	if (status != RT_ERR_OK) return status;
 	printk("RX Jabbers       :");
-	rtk_dump_mib_type(STAT_EtherStatsJabbers);
-	/* Get RX Pause Frames */
+	status = rtk_dump_mib_type(STAT_EtherStatsJabbers);
+	if (status != RT_ERR_OK) return status;
 	printk("RX Pause Frames  :");
-	rtk_dump_mib_type(STAT_Dot3InPauseFrames);
-	/* clear MIB */
-	rtk_stat_global_reset();
+	status = rtk_dump_mib_type(STAT_Dot3InPauseFrames);
+	if (status != RT_ERR_OK) return status;
+
+	status = rtk_stat_global_reset();
+	if (status != RT_ERR_OK)
+		printk("rtk_stat_global_reset failed: %d\\n", status);
+	return status;
 }
 EXPORT_SYMBOL(rtk_hal_dump_mib);
 

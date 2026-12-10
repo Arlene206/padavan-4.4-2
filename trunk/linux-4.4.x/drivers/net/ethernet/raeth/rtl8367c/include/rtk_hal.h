@@ -4,8 +4,8 @@
 
 #define RTK_SW_VID_RANGE        16
 int rtk_hal_switch_init(void);
-void rtk_hal_dump_mib(void);
-void rtk_hal_dump_full_mib(void);
+int rtk_hal_dump_mib(void);
+int rtk_hal_dump_full_mib(void);
 int rtk_hal_dump_vlan(void);
 int rtk_hal_clear_vlan(void);
 int rtk_hal_set_vlan(struct ra_switch_ioctl_data *data);

@@ -6910,7 +6910,7 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 	cmd = ioctl_data->cmd;
 	switch (cmd) {
 	case SW_IOCTL_DUMP_MIB:
-		rtk_hal_dump_full_mib();
+		ret = rtk_hal_dump_full_mib();
 		break;
 
 	case SW_IOCTL_SET_EGRESS_RATE:

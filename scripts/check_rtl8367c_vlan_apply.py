@@ -236,6 +236,28 @@ for token in (
 ):
     assert token in steps_test, token
 
+# MIB reads must never print stale/uninitialized counters or clear them after a partial dump.
+mib_type = function_body(hal, "int rtk_dump_mib_type(rtk_stat_port_type_t cntr_idx)")
+assert mib_type.count("status = rtk_stat_port_get(port, cntr_idx, &Cntr);") == 2
+assert mib_type.count("if (status != RT_ERR_OK)") == 2
+assert mib_type.count("return status;") == 2
+assert mib_type.index("if (status != RT_ERR_OK)") < mib_type.index("printk(\"%8llu\", Cntr)")
+full_mib = function_body(hal, "int rtk_hal_dump_full_mib(void)")
+assert full_mib.count("status = rtk_stat_port_get(port, cntr_idx, &Cntr);") == 2
+assert full_mib.count("if (status != RT_ERR_OK)") == 2
+assert full_mib.index("return status;") < full_mib.index("printk(\"%8llu \", Cntr)")
+assert full_mib.index("rtk_stat_global_reset()") > full_mib.rindex("rtk_stat_port_get(")
+assert "status = rtk_stat_global_reset();" in full_mib
+summary_mib = function_body(hal, "int rtk_hal_dump_mib(void)")
+assert len(re.findall(r"status\\s*=\\s*rtk_dump_mib_type\\(", summary_mib)) == 14
+assert summary_mib.count("if (status != RT_ERR_OK) return status;") == 14
+assert summary_mib.index("rtk_stat_global_reset()") > summary_mib.rindex("rtk_dump_mib_type(")
+assert "status = rtk_stat_global_reset();" in summary_mib
+assert "int rtk_hal_dump_mib(void);" in hal_header
+assert "int rtk_hal_dump_full_mib(void);" in hal_header
+dump_mib_ioctl = ioctl.index("case SW_IOCTL_DUMP_MIB:")
+assert re.search(r"ret\\s*=\\s*rtk_hal_dump_full_mib\\(\\)\\s*;", ioctl[dump_mib_ioctl:])
+
 dump_vlan = function_body(hal, "int rtk_hal_dump_vlan(void)")
 assert dump_vlan.index("status = rtk_vlan_get((rtk_vlan_t)i, &vlan);") < dump_vlan.index("if (status != RT_ERR_OK)")
 assert dump_vlan.index("return status;") < dump_vlan.index("RTK_PORTMASK_IS_PORT_SET")
