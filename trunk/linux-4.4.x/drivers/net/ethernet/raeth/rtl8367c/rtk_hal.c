@@ -6,6 +6,7 @@
 #include  "./include/rate.h"
 #include  "./include/rtk_hal.h"
 #include "rtl8367c_vlan_apply_policy.h"
+#include "rtl8367c_vlan_mode_policy.h"
 #include  "./include/l2.h"
 #include  "./include/stat.h"
 #include  "./include/igmp.h"
@@ -171,13 +172,9 @@ int rtk_hal_dump_vlan(void)
 	return 0;
 }
 
-void rtk_hal_clear_vlan(void)
+int rtk_hal_clear_vlan(void)
 {
-	rtk_api_ret_t ret;
-
-	ret =  rtk_vlan_reset();
-    if (ret != RT_ERR_OK)
-        printk("rtk_vlan_reset failed\n");
+	return rtk_vlan_reset();
 }
 
 static int
@@ -206,6 +203,49 @@ rtl8367c_publish_vlan(void *context, unsigned int vid)
 
 	if (!vlan)
 		return RT_ERR_NULL_POINTER;
+	return rtk_vlan_set((rtk_vlan_t)vid, vlan);
+}
+
+struct rtl8367c_vlan_mode_context {
+	rtk_vlan_cfg_t vlan1;
+	rtk_vlan_cfg_t vlan2;
+};
+
+static rtk_vlan_cfg_t *
+rtl8367c_vlan_mode_entry(struct rtl8367c_vlan_mode_context *context,
+			 unsigned int vid)
+{
+	if (!context)
+		return NULL;
+	if (vid == 1U)
+		return &context->vlan1;
+	if (vid == 2U)
+		return &context->vlan2;
+	return NULL;
+}
+
+static int
+rtl8367c_vlan_mode_get(void *context, unsigned int vid)
+{
+	rtk_vlan_cfg_t *vlan = rtl8367c_vlan_mode_entry(
+		(struct rtl8367c_vlan_mode_context *)context, vid);
+
+	if (!vlan)
+		return RT_ERR_INPUT;
+	return rtk_vlan_get((rtk_vlan_t)vid, vlan);
+}
+
+static int
+rtl8367c_vlan_mode_set(void *context, unsigned int vid,
+		       unsigned int ivl_enable, unsigned int fid_msti)
+{
+	rtk_vlan_cfg_t *vlan = rtl8367c_vlan_mode_entry(
+		(struct rtl8367c_vlan_mode_context *)context, vid);
+
+	if (!vlan)
+		return RT_ERR_INPUT;
+	vlan->ivl_en = (rtk_enable_t)ivl_enable;
+	vlan->fid_msti = (rtk_fid_t)fid_msti;
 	return rtk_vlan_set((rtk_vlan_t)vid, vlan);
 }
 
@@ -826,53 +866,39 @@ void rtk_hal_set_port_trunk(struct ra_switch_ioctl_data *data)
 		printk("rtk_trunk_distributionAlgorithm_set failed\n");
 }
 
-void rtk_hal_vlan_tag(struct ra_switch_ioctl_data *data)
+int rtk_hal_vlan_tag(struct ra_switch_ioctl_data *data)
 {
-	rtk_api_ret_t ret;
+	rtk_api_ret_t status;
 	rtk_vlan_cfg_t vlan;
 
-    ret = rtk_vlan_get(data->vid, &vlan);
-	if (ret != RT_ERR_OK)
-		printk("rtk_vlan_get failed\n");
-	else {
-		if (data->on_off == 0)
-			RTK_PORTMASK_PORT_SET(vlan.untag, data->port);
-		else
-			RTK_PORTMASK_PORT_CLEAR(vlan.untag, data->port);
-		
-		ret = rtk_vlan_set(data->vid, &vlan);
-		if (ret != RT_ERR_OK)
-			printk("rtk_vlan_set failed\n");
+	if (!data)
+		return RT_ERR_NULL_POINTER;
+
+	status = rtk_vlan_get(data->vid, &vlan);
+	if (status != RT_ERR_OK) {
+		printk("rtk_vlan_get failed: %d\n", status);
+		return status;
 	}
+
+	if (data->on_off == 0)
+		RTK_PORTMASK_PORT_SET(vlan.untag, data->port);
+	else
+		RTK_PORTMASK_PORT_CLEAR(vlan.untag, data->port);
+
+	status = rtk_vlan_set(data->vid, &vlan);
+	if (status != RT_ERR_OK)
+		printk("rtk_vlan_set failed: %d\n", status);
+	return status;
 }
 
-void rtk_hal_vlan_mode(struct ra_switch_ioctl_data *data)
+int rtk_hal_vlan_mode(struct ra_switch_ioctl_data *data)
 {
-	rtk_vlan_cfg_t vlan1, vlan2;
-	rtk_api_ret_t ret;
+	struct rtl8367c_vlan_mode_context context;
 
-	ret = rtk_vlan_get(1, &vlan1);
-	if (ret != RT_ERR_OK)
-		printk("rtk_vlan_get failed\n");
+	if (!data)
+		return RT_ERR_NULL_POINTER;
 
-	ret = rtk_vlan_get(2, &vlan2);
-	if (ret != RT_ERR_OK)
-		printk("rtk_vlan_get failed\n");
-
-	if (data->mode == 0) { //ivl
-		vlan1.ivl_en = 1;
-		vlan1.fid_msti = 0;
-		rtk_vlan_set(1, &vlan1);
-		vlan2.ivl_en = 1;
-		vlan2.fid_msti = 0;
-		rtk_vlan_set(2, &vlan2);
-	} else if(data->mode == 1) {//svl
-		vlan1.ivl_en = 0;
-		vlan1.fid_msti = 0;
-		rtk_vlan_set(1, &vlan1);
-		vlan2.ivl_en = 0;
-		vlan2.fid_msti = 1;
-		rtk_vlan_set(2, &vlan2);
-	} else
-		printk("mode not supported\n");
+	return rtl8367c_vlan_mode_apply((unsigned int)data->mode,
+		&context, rtl8367c_vlan_mode_get, rtl8367c_vlan_mode_set,
+		RT_ERR_INPUT);
 }

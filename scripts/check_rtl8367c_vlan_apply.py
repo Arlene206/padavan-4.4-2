@@ -8,7 +8,10 @@ ROOT = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth")
 HAL = ROOT / "rtl8367c/rtk_hal.c"
 SWITCH = ROOT / "ra_switch.c"
 POLICY = ROOT / "rtl8367c/rtl8367c_vlan_apply_policy.h"
+MODE_POLICY = ROOT / "rtl8367c/rtl8367c_vlan_mode_policy.h"
 TEST = ROOT / "tests/rtl8367c_vlan_apply_policy.c"
+MODE_TEST = ROOT / "tests/rtl8367c_vlan_mode_policy.c"
+HAL_HEADER = ROOT / "rtl8367c/include/rtk_hal.h"
 WORKFLOW = Path(".github/workflows/rtl8367c-vlan-apply-status.yml")
 
 
@@ -30,6 +33,9 @@ hal = HAL.read_text(encoding="utf-8")
 switch = SWITCH.read_text(encoding="utf-8")
 policy = POLICY.read_text(encoding="utf-8")
 test = TEST.read_text(encoding="utf-8")
+mode_policy = MODE_POLICY.read_text(encoding="utf-8")
+mode_test = MODE_TEST.read_text(encoding="utf-8")
+hal_header = HAL_HEADER.read_text(encoding="utf-8")
 workflow = WORKFLOW.read_text(encoding="utf-8")
 
 assert '#include "rtl8367c_vlan_apply_policy.h"' in hal
@@ -66,6 +72,45 @@ for token in (
     "RTL8367C VLAN apply status policy: PASS",
 ):
     assert token in test, token
+
+# The other VLAN-control ioctls also return the underlying RTL8367 status.
+clear_vlan = function_body(hal, "int rtk_hal_clear_vlan(void)")
+assert "return rtk_vlan_reset();" in clear_vlan
+tag_vlan = function_body(hal, "int rtk_hal_vlan_tag(struct ra_switch_ioctl_data *data)")
+assert tag_vlan.index("status = rtk_vlan_get(data->vid, &vlan);") < tag_vlan.index("return status;")
+assert "return rtk_vlan_set(data->vid, &vlan);" in tag_vlan
+mode_get = function_body(hal, "rtl8367c_vlan_mode_get(void *context")
+mode_set = function_body(hal, "rtl8367c_vlan_mode_set(void *context")
+assert "return rtk_vlan_get((rtk_vlan_t)vid, vlan);" in mode_get
+assert "return rtk_vlan_set((rtk_vlan_t)vid, vlan);" in mode_set
+mode_apply = function_body(mode_policy, "rtl8367c_vlan_mode_apply(")
+assert mode_apply.index("get_vlan(context, 1U)") < mode_apply.index("get_vlan(context, 2U)")
+assert mode_apply.index("get_vlan(context, 2U)") < mode_apply.index("set_vlan(context, 1U")
+assert mode_apply.index("set_vlan(context, 1U") < mode_apply.index("set_vlan(context, 2U")
+assert "return status;" in mode_apply
+mode_entrypoint = function_body(hal, "int rtk_hal_vlan_mode(struct ra_switch_ioctl_data *data)")
+assert "rtl8367c_vlan_mode_apply(" in mode_entrypoint
+for name in ("rtk_hal_clear_vlan", "rtk_hal_vlan_tag", "rtk_hal_vlan_mode"):
+    assert re.search(r"int\s+" + name + r"\s*\(", hal_header)
+for command, function in (
+    ("SW_IOCTL_CLEAR_VLAN", "rtk_hal_clear_vlan"),
+    ("SW_IOCTL_VLAN_TAG", "rtk_hal_vlan_tag"),
+    ("SW_IOCTL_SET_VLAN_MODE", "rtk_hal_vlan_mode"),
+):
+    position = ioctl.index("case " + command + ":")
+    assert re.search(r"ret\s*=\s*" + function + r"\s*\(", ioctl[position:])
+
+for token in (
+    "test_ivl_reads_both_entries_before_setting_them();",
+    "test_svl_uses_distinct_vlan_two_fid();",
+    "test_first_get_error_stops_before_second_get_or_any_write();",
+    "test_second_get_error_stops_before_any_write();",
+    "test_first_set_error_stops_before_second_write();",
+    "test_second_set_error_is_returned();",
+    "test_invalid_mode_and_missing_callbacks_fail_closed();",
+    "RTL8367C VLAN mode status policy: PASS",
+):
+    assert token in mode_test, token
 
 for path in (
     "trunk/linux-4.4.x/drivers/net/ethernet/raeth/rtl8367c/rtk_hal.c",

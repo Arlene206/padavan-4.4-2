@@ -6934,7 +6934,7 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_CLEAR_VLAN:
-		rtk_hal_clear_vlan();
+		ret = rtk_hal_clear_vlan();
 		break;
 
 	case SW_IOCTL_SET_VLAN:
@@ -7038,11 +7038,11 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_VLAN_TAG:
-		rtk_hal_vlan_tag(ioctl_data);
+		ret = rtk_hal_vlan_tag(ioctl_data);
 		break;
 
 	case SW_IOCTL_SET_VLAN_MODE:
-		rtk_hal_vlan_mode(ioctl_data);
+		ret = rtk_hal_vlan_mode(ioctl_data);
 		break;
 
 	case SW_IOCTL_SET_PORT_TRUNK:
