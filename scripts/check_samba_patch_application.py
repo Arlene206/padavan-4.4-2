@@ -73,6 +73,7 @@ def check_stale_patch_cache(recipe: str) -> None:
     with tempfile.TemporaryDirectory(prefix="samba-patch-cache-") as tmp:
         root = Path(tmp)
         (root / "patches").mkdir()
+        (root / "patches" / "504.patch").write_text("retained patch", encoding="utf-8")
         (root / "patches" / "505.patch").write_text("new patch", encoding="utf-8")
         (root / "samba-3.6.25").mkdir()
         (root / "samba-3.6.25" / "stale-source").write_text("stale", encoding="utf-8")
@@ -86,6 +87,10 @@ def check_stale_patch_cache(recipe: str) -> None:
             os.utime(path, (base, base))
         patch = root / "patches" / "505.patch"
         os.utime(patch, (base + 50, base + 50))
+        os.utime(root / "patches" / "504.patch", (base, base))
+        # Keep the directory older so this first pass specifically exercises
+        # the existing per-file modified-patch timestamp check.
+        os.utime(root / "patches", (base, base))
 
         fake_bin = root / "fake-bin"
         fake_bin.mkdir()
@@ -143,6 +148,26 @@ def check_stale_patch_cache(recipe: str) -> None:
         assert result.returncode == 0, result.stdout + result.stderr
         assert calls.read_text(encoding="utf-8") == "called"
 
+        # Deleting a patch changes the patch directory timestamp but leaves
+        # every remaining patch older than config_done. The package must still
+        # discard the previously patched tree and rebuild from vendor source.
+        calls.unlink()
+        patch.unlink()
+        directory_time = time.time() + 1
+        os.utime(root / "patches", (directory_time, directory_time))
+        result = subprocess.run(
+            ["/bin/sh", "-c", recipe],
+            cwd=root,
+            env=env,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert calls.read_text(encoding="utf-8") == "called", (
+            "deleting a patch did not invalidate the extracted source cache"
+        )
+
 
 def main() -> None:
     makefile = MAKEFILE.read_text(encoding="utf-8")
@@ -160,12 +185,13 @@ def main() -> None:
     recipe = " ".join(config_lines).replace("$(SRC_DIR)", "samba-3.6.25")
     assert "[ ! -f ./config_done ]" in recipe
     assert "[ ! -d samba-3.6.25 ]" in recipe
+    assert "[ patches -nt ./config_done ]" in recipe
     assert "find patches -type f -name '*.patch' -newer ./config_done" in recipe
     assert "rm -rf samba-3.6.25" in recipe
     check_stale_patch_cache(recipe)
 
     print("Samba patch failure propagation: PASS")
-    print("Samba source-cache invalidation after patch updates: PASS")
+    print("Samba source-cache invalidation after patch additions, modifications and deletions: PASS")
 
 
 if __name__ == "__main__":

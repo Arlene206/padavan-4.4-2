@@ -1,3 +1,11 @@
+## 2026-12-10 — Invalidate Samba source cache when a patch is deleted
+
+- Found a stale-cache gap in the timestamp-based patch check: modifying or adding a patch is detected by the per-file `find -newer` scan, but deleting or renaming a patch leaves no file to scan. The old extracted source can therefore retain code from a patch no longer present in the package series.
+- The Samba `config_test` recipe now also compares the `patches/` directory timestamp with `config_done`, which changes on top-level patch additions, deletions and renames. Existing per-file checks continue to catch content modifications.
+- Extended the host fixture to prove that a deleted patch invalidates the unpacked source even while a remaining patch is older than the configuration marker; unchanged caches and marker-removal rebuilds remain covered.
+
+---
+
 ## 2026-12-10 — Rebuild Samba from source when patch inputs change
 
 - The Samba package previously skipped extraction/patching whenever `samba-3.6.25` already existed. Removing `config_done` via clean/distclean re-ran configure but still reused the old unpacked source; adding or updating a patch could therefore leave the compiled tree stale.
