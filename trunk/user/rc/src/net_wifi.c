@@ -342,7 +342,6 @@ wireless_guest_init_bridge_fail_closed(int rt_guest_was_up,
 }
 
 static int
-static int
 wireless_guest_restart_fail_closed_with_context(const char *operation,
                                                 const char *log_prefix,
                                                 int failure_status)
