@@ -3723,6 +3723,12 @@ start_skipdbv2(void)
 }
 #endif
 
+/*
+ * fatal_rollback_status is a separate boot-readiness gate: it is set only
+ * when an 802.1X launch fails and authenticator/radio cleanup cannot be
+ * confirmed. init_router() must treat that state as fatal; ordinary service
+ * launch failures remain in the function's aggregate return status.
+ */
 int
 start_services_once(int is_ap_mode, int *fatal_rollback_status)
 {
