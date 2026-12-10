@@ -190,8 +190,8 @@ wireless_restart_peer_restore_run(
     if (!operations || !operations->restore_band ||
         !operations->start_authenticator ||
         !operations->stop_authenticator || !operations->stop_interfaces ||
-        !auth_start_status || !auth_cleanup_status ||
-        !interface_cleanup_status)
+        !operations->fail_closed || !auth_start_status ||
+        !auth_cleanup_status || !interface_cleanup_status)
         return -EINVAL;
 
     *auth_start_status = 0;

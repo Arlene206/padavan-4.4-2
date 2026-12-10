@@ -435,6 +435,7 @@ test_dbdc_peer_restore_runs_auth_and_preserves_restore_error(void)
 		wireless_peer_test_fail_closed
 	};
 	wireless_peer_restore_test_context_t context;
+	wireless_restart_peer_restore_ops_t incomplete_operations;
 	int auth_start_status, auth_cleanup_status, interface_cleanup_status;
 	int status;
 
@@ -492,6 +493,16 @@ test_dbdc_peer_restore_runs_auth_and_preserves_restore_error(void)
 		&operations, &context, &auth_start_status,
 		&auth_cleanup_status, &interface_cleanup_status);
 	if (status != -EACCES)
+		return 1;
+
+	/* Missing fail-closed recovery must reject the operation before callbacks. */
+	memset(&context, 0, sizeof(context));
+	incomplete_operations = operations;
+	incomplete_operations.fail_closed = NULL;
+	if (wireless_restart_peer_restore_run(
+			&incomplete_operations, &context, &auth_start_status,
+			&auth_cleanup_status, &interface_cleanup_status) != -EINVAL ||
+	    context.event_count != 0)
 		return 1;
 
 	return wireless_restart_peer_restore_run(
