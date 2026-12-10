@@ -1,41 +1,46 @@
 # Current session handoff — 2026-12-10 (latest)
 
-> Current state supersedes all historical snapshots below. Startup recovery and the one-time branch audit were already completed in this conversation.
+## Current repository state
 
-## Branch baseline
 - Repository: `Arlene206/padavan-4.4-2`.
-- Observed `main` before this handoff commit: `df68d2a602b056700889a7686f031dfe487caf53`.
-- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Continue on main only. Never force-push or rewrite history. Each task is one complete tree + atomic commit, then a non-force ref update with `expected_sha`.
-- Keep GNU89 compatibility. Do not claim local compiler or physical-router tests unless performed.
+- `main` observed before this handoff commit: `9037a2952dfc9e271b71f8555cfdd72f3a345edf` (`fix(test): escape 802.1X lifecycle source signatures`).
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Startup protocol and one-time main/backup branch verification were already completed in this conversation; do not repeat broad startup audits.
+- Continue on `main` only. Every production change uses one complete Git tree and one atomic main commit, then a non-forced compare-and-swap ref update with the previously observed `expected_sha`. Never force-push or rewrite history.
+- Preserve GNU89 compatibility. Do not claim local compilation, firmware artifacts, or physical-router validation unless actually executed.
 
-## Source work completed
-- `8149ec6547b01bffcafd7e1c3eb08813f59adf72`: exact WDS count selection (0 means no WDS VIF), inactive-interface teardown, complete rollback and selection matrix tests.
-- `0ae6947d37c8ebd03a559154900eae291242c93a`: APCLI rollback treats absent interface/bridge as already clean while preserving real cleanup failures.
-- `c1f05fa0c516f70bace2bfb504ba38cc820522aa`: APCLI bridge stays attached unless interface-down is confirmed; failure logging and ordered rollback tests.
-- `a1d9e42fcfb374e6f8b8ccb80786c9ec3c0890b3`: DBDC startup failure restores the previously stopped peer radio and reconciles WISP WAN using per-band status.
-- `a4b0347b8d7b05d6c0d163faff5862d02ee09d3c`: injectable `wireless_restart_peer_restore_run()` with tests for callback order, auth cleanup, first-error precedence and fail-closed handling.
-- `f841ff88508ffad5d62be91520d5c6491117ce45`: 802.1X stop verifies process-absence postconditions after `kill_services`, and `stop_8021x_all` attempts both radios while preserving the first error. This also removed a stray `static int` token ahead of the peer-context typedef.
-- `31c587e80a972ab29b5683acd0aaef31b6d364a4`: XY-C1 ccache action moved after explicit dependency installation.
-- `940515736a77f25dea1db99d200a260379fa1938` and `142bad41c2d8147ad35b4564489654a55dd9c13b`: corrected marker workflow callback signature and removed an undefined `rc` variable.
-- `64e05b1104a496cb2121b38dd00d45aaa391e9c8`: added a source-contract guard against reintroducing the dangling `static int` before the peer context type.
+## Active task
 
-## CI facts and pending verification
-- On source SHA `f841ff88`: Wireless radio state #48609824973 PASS; restart marker #48609825236 PASS; process lifecycle inventory #48609824788 PASS; HTTPD #48609825125 PASS; AP/router consumer #48609824770 PASS; iNIC #48609824824 PASS; watchdog #48609824786 PASS; USB modem identity #48609824873 PASS; AI handoff #48609824710 PASS; workflow size #48609824801 PASS.
-- Still pending at last poll on `f841ff88`: XY-C1 firmware #48609824755, process inventory/fail-closed #48609824782, NVRAM transaction audit #48609824887. Do not claim a firmware/TRX success until XY-C1 passes.
-- On workflow-only head `64e05b11`: AI handoff #48610137268 PASS; workflow-size guard #48610137064 PASS; HTTPD #48610139029 was in progress at last poll.
-- The exact-head marker failures earlier were workflow-contract defects (signature whitespace and an undefined path variable); both were corrected and marker #48609490475 passed. Wireless radio source/host regression run #48609016989 passed on source SHA `a4b0347b`.
-- Subsequent changes after `f841ff88` were workflow-only when last compared. No local compile or hardware validation was performed.
+- Recent work covers exact WDS interface-count selection, safe APCLI bridge ownership, DBDC peer recovery, and verified 802.1X process-stop postconditions. See the source commit list below and the preserved checkpoint archive.
+- A stale process-lifecycle run on `f841ff88` failed because its checker still expected `return kill_services(...)` directly in each public stop function. The production code now centralizes stop + process-inventory postcondition in `wireless_stop_8021x_service()`; the integration checker was updated in `3898106ec45c64430013f60b526ec3ae40e37d73`, and a newline-escaping defect in that updated checker was corrected in `9037a2952dfc9e271b71f8555cfdd72f3a345edf`.
+- Current exact-head Actions:
+- #48610838958 Process inventory and lifecycle fail-closed regression: in_progress
+- #48610838908 LLTD daemon lifecycle stability regression: completed/success
+- #48610838837 HTTPD Authentication and Security Regression: completed/success
+- The latest process-lifecycle run is #48610838958 (on `9037a295`) and was in progress at the last poll; HTTPD #48610838837 was also in progress; LLTD #48610838908 passed.
+- XY-C1 firmware run #48609824755 remains in progress on older production SHA `f841ff88`. NVRAM transaction audit #48609824887 passed on that same SHA. Do not claim a current XY-C1/TRX build result until the workflow completes and the artifact is actually verified.
+- AI handoff run #48610592702 failed because this file lacked the required current-state section headings. This revision restores the checker-required structure; verify the new exact-head AI handoff run rather than treating the old failure as current.
 
-## First next actions
-1. Poll #48609824755 (XY-C1), #48609824782 (process inventory/fail-closed), #48609824887 (NVRAM audit), and the latest HTTPD run. Inspect and fix any concrete failing step; do not wait while independent work is available.
-2. Continue review from current main. WDS count, APCLI bridge ownership, DBDC peer restore sequencing, and 802.1X daemon-stop postconditions are already implemented and covered. Prioritize a newly reproducible defect or missing board/configuration coverage.
-3. Commit each source fix with a focused regression and update this file with exact SHA/CI state before handing off.
+## Verification boundary
 
-## Cross-session execution mandate
-Continue the same development line across conversations. Implement reproducible defects with source changes, regression tests and necessary validation. Pending workflows never block independent work. Do not repeatedly summarize completed tasks.
+- Production wireless source SHA `f841ff88508ffad5d62be91520d5c6491117ce45`: Wireless radio state #48609824973 PASS; restart marker #48609825236 PASS; process lifecycle #48609824788 PASS; HTTPD #48609825125 PASS; AP/router consumer #48609824770 PASS; iNIC #48609824824 PASS; watchdog #48609824786 PASS; USB modem identity #48609824873 PASS; AI handoff #48609824710 PASS; workflow-size guard #48609824801 PASS; NVRAM audit #48609824887 PASS.
+- On that SHA, XY-C1 #48609824755 was still running at last poll. The process-lifecycle attempt #48609824782 failed only at a stale integration assertion; the follow-up checker corrections are the commits `3898106e` and `9037a295`, with exact-head run #48610838958 in progress.
+- Earlier workflow-only changes corrected marker callback whitespace, an undefined checker path, restart source-count expectations, and ccache provisioning order. Their history remains below; do not conflate those workflow-only results with a new firmware build.
+- The DBDC peer restore policy suite and WDS/APCLI host regressions passed on their exact source/workflow SHAs as recorded in the earlier checkpoints. No local full firmware compile or physical-router L4 test was run in this continuation.
 
-## Prior checkpoint history (historical only; not current CI state)
+## Exact first action for the next GPT
+
+1. Poll #48610838958 (process lifecycle), #48610838837 (HTTPD), the new exact-head AI handoff run, and the still-pending XY-C1 #48609824755. Inspect logs if any current-head run fails; old failures on superseded SHAs are historical only.
+2. Continue a focused P1 wireless review for newly reproducible issues or missing board/configuration coverage. Do not repeat the already-covered WDS count, APCLI bridge ownership, DBDC peer recovery, or 802.1X stop-postcondition work.
+3. Make the next source change with a focused regression test and exact-SHA Actions verification. Pending jobs do not block independent tasks.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live main, compare it with this handoff, and record the exact SHA, relevant exact-SHA Actions, verification boundary, blockers, and first next action before context exhaustion. If all checkpoint facts and the first action remain accurate, leave the handoff untouched; do not create a no-op commit.
+
+# Cross-session execution mandate
+
+Continue the same development line across conversations. Implement reproducible defects with source changes, focused regression tests and necessary validation. Use one complete Git tree and one atomic main commit per logical slice, followed by a non-forced compare-and-swap update. Pending workflows never block independent work. Before context exhaustion, finish the safe active slice and leave the next GPT an accurate first action.
 
 ### 802.1x receive-path hardening
 
