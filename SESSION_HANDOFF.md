@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Source-validation main before this handoff update: `5bc00af00c5d90eb76457652a164868ef3f3f1d9`.
+- Source-validation main before this handoff update: `607e355b7481246a7f76aa5d48379459b3a37abb`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It was confirmed unchanged during the session and must remain untouched.
 - Startup recovery and branch audit were completed once. Do not repeat broad startup audits or reopen completed slices without new evidence.
 - Preserve GNU89 compatibility, fail-closed security boundaries, board compatibility, targeted regressions, complete-tree atomic commits and non-forced expected-SHA ref updates. Never force-push.
@@ -41,11 +41,21 @@ The initial review found three defects in the Samba 3.6.25 vendor patch series a
 - `d447b15aa6e349b110e62238746a4c58bfccb619` — added explicit nonzero exit handling for tar extraction, patch application, configure and bin-directory creation, plus a host checker. Intermediate checker/Makefile escaping defects from this commit were corrected in later commits; do not treat its early CI result as final.
 - `9f4e50401c6ad5486b5b25f915eb563d2d1ebf2c` — uses literal `exit 1` guards and a deterministic failing-`patch` fixture; exact-SHA Samba host workflow passed.
 - `5bc00af00c5d90eb76457652a164868ef3f3f1d9` — invalidates `config_done` and removes the extracted Samba source when the marker is absent, the source directory is missing, the package Makefile or source archive is newer, or any patch file is newer. The next configure therefore extracts a clean vendor tree and reapplies the full patch series. The host checker also exercises stale-patch invalidation, unchanged-cache reuse and marker-removal recovery.
+- `a4ff83d6fa9242ade2552a9c0612c576efe868f0` — closes the deletion/rename gap in the timestamp cache: the recipe also compares the `patches/` directory mtime with `config_done`, while per-file mtimes continue to detect modified patch contents. The regression removes one patch while retaining an older patch and proves the unpacked source is rebuilt.
+- `8cb038441c3dcf38de16140c1511610a3ead3259` — replaces the unchecked `cat patches/*.patch | patch` pipeline with a sorted shell-glob loop applying each patch file individually. A failure reading/applying any file now aborts; an empty patch set also fails closed.
+- `607e355b7481246a7f76aa5d48379459b3a37abb` — checker-only follow-up: normalize Make's doubled dollar when executing the extracted patch command and require the failing stub to record that it was actually invoked, preventing an input-redirection failure from producing a false-positive test.
 
 ## Verification boundary
 
 ### Exact-SHA verification
 
+- Exact `607e355b7481246a7f76aa5d48379459b3a37abb` Samba host run #48643864797 PASS, including the corrected patch-command stub execution and source-cache deletion regression.
+- Exact `8cb038441c3dcf38de16140c1511610a3ead3259` Samba host run #48643771509 PASS; however, its first version of the patch-command checker did not prove the stub invocation. The checker-only correction at `607e355` is the authoritative host regression for this path.
+- Exact `a4ff83d6fa9242ade2552a9c0612c576efe868f0` Samba host run #48643449211 PASS. Process inventory #48643449576, 802.1x #48643449099, HTTPD #48643449096 and the listed MiniUPnP regressions also PASS.
+- Exact `8cb038441c3dcf38de16140c1511610a3ead3259` process inventory #48643771585, 802.1x #48643771421 and the listed MiniUPnP regressions PASS; HTTPD #48643771668 was CANCELLED.
+- Exact `607e355b7481246a7f76aa5d48379459b3a37abb` other regression runs and AI handoff check were still IN_PROGRESS at this checkpoint; no XY-C1 build was triggered by this checker-only commit.
+- Exact `8cb038441c3dcf38de16140c1511610a3ead3259` XY-C1 run #48643771711, exact `a4ff83d6fa9242ade2552a9c0612c576efe868f0` XY-C1 run #48643449160, and exact `5bc00af00c5d90eb76457652a164868ef3f3f1d9` XY-C1 run #48642314885 were IN_PROGRESS at last poll. None is an L3 PASS yet. The corrected patches 503/504/505 have L3 verification on `397d983e83254fc70cec9cef005625de675900e7` only, as recorded below.
+- Local shell simulation of the exact source-cache invalidation conditions passed modified-patch detection, unchanged-cache reuse, marker-removal recovery and patch-deletion invalidation.
 - On exact `5bc00af00c5d90eb76457652a164868ef3f3f1d9`, Samba host run #48642315049 PASS. It includes the Samba configuration regression suite, TSocket port test, HMAC and perf-counter source contracts, fail-closed patch-application test, and source-cache invalidation test.
 - On exact `5bc00af00c5d90eb76457652a164868ef3f3f1d9`, process lifecycle #48642314925, 802.1x #48642314883, MiniUPnP options #48642314879, NFQUEUE SSDP #48642314756, UDP receive #48642314712, M-SEARCH #48642314713, network/lease #48642314861, HTTPD #48642314868, select bounds #48642314834 and AI handoff #48642314846 all PASS.
 - Exact `5bc00af00c5d90eb76457652a164868ef3f3f1d9` XY-C1 workflow #48642314885: dependency installation PASS; at the last poll, Build XY-C1 was IN_PROGRESS and TRX verification/artifact upload were PENDING. This is not yet an L3 PASS.
@@ -55,11 +65,12 @@ The initial review found three defects in the Samba 3.6.25 vendor patch series a
 
 ## Exact first action for the next GPT
 
-1. Poll exact-`5bc00af00c5d90eb76457652a164868ef3f3f1d9` XY-C1 run #48642314885. Inspect the full Build XY-C1, Verify TRX output and artifact-upload step results. Confirm its log shows patch 503 applied and no `tsocket_bsd.c:386` truncation warning. Only claim L3 if all three build/TRX/artifact stages pass.
-2. Investigate any exact-SHA failure as a real blocker; PENDING does not block independent work. Do not use the old failing 503 builds as validation for the corrected patch.
-3. Continue with a bounded source review only when a concrete defect can be reproduced. Do not repeat the completed Samba HMAC/perf-counter/TSocket fixes or the already-reviewed APCLI bridge ownership, WDS interface count, DBDC peer-interface recovery, 802.1X stop-postcondition, DHCP classless-route lifecycle or guest-isolation slices without new evidence.
-4. Re-fetch live `main` immediately before every write. Keep atomic Git trees/commits and non-forced compare-and-swap updates.
-
+1. Poll exact-`8cb038441c3dcf38de16140c1511610a3ead3259` XY-C1 run #48643771711. Inspect Build XY-C1, Verify TRX output and artifact upload; only claim L3 for that exact SHA if all three pass and the log shows the per-file Samba patch series applied.
+2. Reconcile exact-`a4ff83d6fa9242ade2552a9c0612c576efe868f0` XY-C1 run #48643449160 and exact-`5bc00af00c5d90eb76457652a164868ef3f3f1d9` XY-C1 run #48642314885 if they complete. PENDING runs do not block independent source review; do not claim one SHA's result for another.
+3. Confirm exact-`607e355b7481246a7f76aa5d48379459b3a37abb` regression/AI handoff runs finish. Samba host #48643864797 already PASSes with the corrected test.
+4. Continue with a bounded source review only when a concrete defect can be reproduced. Do not repeat the completed Samba HMAC/perf-counter/TSocket fixes or the already-reviewed APCLI bridge ownership, WDS interface count, DBDC peer-interface recovery, 802.1X stop-postcondition, DHCP classless-route lifecycle or guest-isolation slices without new evidence.
+5. Re-fetch live `main` immediately before every write. Keep atomic Git trees/commits and non-forced compare-and-swap updates.
+ 
 ## Mandatory handoff checkpoint
 
 Before ending a session, compare live `main`, exact-SHA Actions, verification limits and blockers with this snapshot. PENDING is not PASS. Record exact SHAs and the first concrete next action. If all facts remain accurate, do not create a no-op handoff commit.
