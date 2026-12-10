@@ -1,3 +1,9 @@
+## 2026-12-10 — Preserve RTL8367C register and rate ioctl failures
+
+- `sw_ioctl()` previously discarded the return status for ingress/egress bandwidth changes and raw switch-register read/write. The raw SMI handlers were `void`, so failures only appeared in kernel logs while userspace observed success.
+- The HAL now returns the exact SDK status, rejects null request data, and only publishes the read register value after a successful SMI read. The two rate handlers also fail closed on null input; all four ioctl dispatch cases propagate the return value.
+- Extended the RTL8367C production-source checker to lock down handler, prototype and dispatcher status propagation. The existing focused workflow runs the checker with the GNU89/Werror ASan/UBSan policy regressions; exact-head Actions pending. No firmware/TRX or hardware validation claimed.
+
 ## 2026-12-09 — Re-quiesce WAN PHY after partial VLAN/restore failures
 
 - Commit `57487c9e789a4d976882696c940dbb64336dd4ce` closes the failed-VLAN-apply gap in `full_restart_wan()`: `switch_config_vlan(0)` can fail during its first WAN PHY power-off, after some ports were already touched. The full restart now retries WAN power-off through `rc_bridge_vlan_topology_requiesce_wan()` before returning the original VLAN error. A failed retry is logged without masking the primary status.

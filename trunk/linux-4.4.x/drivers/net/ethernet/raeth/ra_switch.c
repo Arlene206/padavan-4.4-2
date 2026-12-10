@@ -6914,11 +6914,11 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_SET_EGRESS_RATE:
-		rtk_hal_set_egress_rate(ioctl_data);
+		ret = rtk_hal_set_egress_rate(ioctl_data);
 		break;
 
 	case SW_IOCTL_SET_INGRESS_RATE:
-		rtk_hal_set_ingress_rate(ioctl_data);
+		ret = rtk_hal_set_ingress_rate(ioctl_data);
 		break;
 
 	case SW_IOCTL_DUMP_VLAN:
@@ -6958,11 +6958,11 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_READ_REG:
-		rtk_hal_read_reg(ioctl_data);
+		ret = rtk_hal_read_reg(ioctl_data);
 		break;
 
 	case SW_IOCTL_WRITE_REG:
-		rtk_hal_write_reg(ioctl_data);
+		ret = rtk_hal_write_reg(ioctl_data);
 		break;
 
 	case SW_IOCTL_QOS_EN:

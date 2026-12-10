@@ -324,6 +324,9 @@ int rtk_hal_set_ingress_rate(struct ra_switch_ioctl_data *data)
 {
 	rtk_api_ret_t ret;
 
+	if (!data)
+		return RT_ERR_NULL_POINTER;
+
 	if (data->on_off == 1)
 		ret =
 		    rtk_rate_igrBandwidthCtrlRate_set(data->port, data->bw, 0,
@@ -339,6 +342,9 @@ int rtk_hal_set_ingress_rate(struct ra_switch_ioctl_data *data)
 int rtk_hal_set_egress_rate(struct ra_switch_ioctl_data *data)
 {
 	rtk_api_ret_t ret;
+
+	if (!data)
+		return RT_ERR_NULL_POINTER;
 
 	if (data->on_off == 1)
 		ret =
@@ -552,26 +558,41 @@ int rtk_hal_set_port_mirror(struct ra_switch_ioctl_data *data)
 	return status;
 }
 
-void rtk_hal_read_reg(struct ra_switch_ioctl_data *data)
+int rtk_hal_read_reg(struct ra_switch_ioctl_data *data)
 {
 	ret_t retVal;
+	rtk_uint32 value;
 
-	retVal = smi_read(data->reg_addr, &data->reg_val);
-	if(retVal != RT_ERR_OK)
-		printk("switch reg read failed\n");
-	else
-		printk("reg0x%x = 0x%x\n", data->reg_addr, data->reg_val);
+	if (!data)
+		return RT_ERR_NULL_POINTER;
+
+	retVal = smi_read(data->reg_addr, &value);
+	if (retVal != RT_ERR_OK) {
+		printk("switch reg read failed: %d\n", retVal);
+		return retVal;
+	}
+
+	/* Do not publish an undefined/partial value after a failed SMI read. */
+	data->reg_val = value;
+	printk("reg0x%x = 0x%x\n", data->reg_addr, data->reg_val);
+	return retVal;
 }
 
-void rtk_hal_write_reg(struct ra_switch_ioctl_data *data)
+int rtk_hal_write_reg(struct ra_switch_ioctl_data *data)
 {
 	ret_t retVal;
 
-    retVal = smi_write(data->reg_addr, data->reg_val);
-    if(retVal != RT_ERR_OK)
-        printk("switch reg write failed\n");
-    else
-        printk("write switch reg0x%x 0x%x success\n", data->reg_addr, data->reg_val);
+	if (!data)
+		return RT_ERR_NULL_POINTER;
+
+	retVal = smi_write(data->reg_addr, data->reg_val);
+	if (retVal != RT_ERR_OK) {
+		printk("switch reg write failed: %d\n", retVal);
+		return retVal;
+	}
+	printk("write switch reg0x%x 0x%x success\n",
+	       data->reg_addr, data->reg_val);
+	return retVal;
 }
 
 int rtk_hal_get_phy_reg(struct ra_switch_ioctl_data *data)

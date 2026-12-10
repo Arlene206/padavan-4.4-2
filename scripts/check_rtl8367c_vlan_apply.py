@@ -81,6 +81,37 @@ for token in (
 ):
     assert token in test, token
 
+# Switch register and bandwidth ioctls must preserve the SDK result end-to-end.
+for name in ("rtk_hal_set_ingress_rate", "rtk_hal_set_egress_rate"):
+    body = function_body(hal, "int " + name + "(")
+    assert "if (!data)" in body
+    assert "return RT_ERR_NULL_POINTER;" in body
+    assert "return ret;" in body
+    assert re.search(r"int\s+" + name + r"\s*\(", hal_header)
+
+read_reg = function_body(hal, "int rtk_hal_read_reg(struct ra_switch_ioctl_data *data)")
+assert "if (!data)" in read_reg
+assert "retVal = smi_read(data->reg_addr, &value);" in read_reg
+assert "if (retVal != RT_ERR_OK)" in read_reg
+assert read_reg.index("return retVal;") < read_reg.index("data->reg_val = value;")
+assert read_reg.rindex("return retVal;") > read_reg.index("data->reg_val = value;")
+write_reg = function_body(hal, "int rtk_hal_write_reg(struct ra_switch_ioctl_data *data)")
+assert "if (!data)" in write_reg
+assert "retVal = smi_write(data->reg_addr, data->reg_val);" in write_reg
+assert "if (retVal != RT_ERR_OK)" in write_reg
+assert "return retVal;" in write_reg
+for name in ("rtk_hal_read_reg", "rtk_hal_write_reg"):
+    assert re.search(r"int\s+" + name + r"\s*\(", hal_header)
+
+for command, function in (
+    ("SW_IOCTL_SET_EGRESS_RATE", "rtk_hal_set_egress_rate"),
+    ("SW_IOCTL_SET_INGRESS_RATE", "rtk_hal_set_ingress_rate"),
+    ("SW_IOCTL_READ_REG", "rtk_hal_read_reg"),
+    ("SW_IOCTL_WRITE_REG", "rtk_hal_write_reg"),
+):
+    position = ioctl.index("case " + command + ":")
+    assert re.search(r"ret\s*=\s*" + function + r"\s*\(", ioctl[position:])
+
 # The other VLAN-control ioctls also return the underlying RTL8367 status.
 get_phy = function_body(hal, "int rtk_hal_get_phy_status(struct ra_switch_ioctl_data *data)")
 assert "status = rtk_port_phyStatus_get(data->port, &linkStatus, &speed," in get_phy

@@ -1,27 +1,22 @@
 # SESSION HANDOFF — Padavan 4.4
 
-Updated: 2026-12-09 (America/New_York; Actions timestamps are UTC on 2026-12-10)
+Updated: 2026-12-10 UTC (2026-12-09 America/New_York)
 
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Live `main` before this handoff repair: `7eeea1d32980e4a8fb2cafc76ba211ffa13d1898`. The functional source tip remains `00f9e7ec4663a9e369e2fc3b693905eb4e242f2f`; the intervening `7eeea1d` checkpoint changes the WAN policy comment and handoff/log records only. Frozen archival branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Startup recovery was performed once. Do not repeat broad audits or re-check completed tasks without new evidence.
-- Preserve atomic writes: complete Git tree, one commit, non-forced `main` update with `expected_sha`; never force-push.
+- Live `main` parent for the current RTL8367C ioctl status-loss fix: `788babc08a205854c5e299e0d944f85ea45de074`. All product changes stay on `main`; frozen archival branch `backup/pre-plugin-overhaul-2026-11-14` is `72f4f157a084f8184b9597ca5bf334b8080e5807` and must remain untouched.
+- Startup recovery was performed once in this session. Do not repeat broad audits or completed source reviews.
+- Commit protocol: one full Git tree and one commit per logical slice, followed by a non-forced `main` ref update with `expected_sha`; never force-push.
 
-## Active task — Fail-closed WAN PHY recovery after VLAN topology errors
+## Active task — Preserve RTL8367C SMI/rate errors through switch ioctl
 
-- `b6beac0c4ae929f5475abc3313b55fee4e6d0259` fixed the missing WAN PHY restore after `full_restart_wan()` successfully completes `switch_config_vlan(0)` and optional GMAC2 software-bridge setup. Restore occurs before `start_wan()`; restore error blocks WAN startup.
-- `6c31ba556aeceb6fb3a5cecb3366b5430958663b` defers the runtime VLAN restart path's WAN-PHY restore until after its WAN-PVID sample. Changed/unreadable PVID delegates to the full restart, which owns the final restore.
-- `436db40015a6f3dcdf84a9ef0b6743a9af7a2bb0` repaired the WAN route and process-lifecycle source contracts to reflect PVID-check → full-restart → local-restore ordering.
-- `57487c9e789a4d976882696c940dbb64336dd4ce` makes `full_restart_wan()` retry WAN PHY power-off on failed VLAN apply before returning the original apply error. `5179dbbc6e7b1f384353fc6e536df04670849150` adds the same re-quiesce on failed WAN PHY restore because the MTK driver iterates all selected WAN ports, continues past per-port errors and can partially enable the set before returning an error.
-- `rc_bridge_vlan_topology_requiesce_wan()` is covered by `test_runtime_vlan_failure_retries_wan_quiesce()` (GNU89 policy binary) for success no-op, failed-apply power-off retry, retry error and null callback. WAN route and process-lifecycle contracts assert both integration branches and that WAN startup remains blocked.
-- Monitor recovery review complete: successful `stop_wan()` pauses `detect_internet`; `start_wan()` resumes only after preflight checks. Keep the monitor paused when full restart aborts before that gate; unconditional resume could trigger a retry without reapplying failed/partial VLAN, bridge or WAN NVRAM state. No monitor-resume code change is warranted.
-- Exact 5179 runs: WAN route #48456938417 PASS; process lifecycle #48456938420 PASS; AI handoff #48456938838 PASS; workflow-size #48456938945 PASS; NVRAM boundary #48456938670 PASS; HTTPD #48456938598 PASS; firewall #48456938660 PASS; wireless #48456938658 PASS; WAN teardown #48456938685 PASS. XY-C1 #48456938668 was still in progress at last poll.
-- Exact functional source tip 00f9 runs: AI handoff #48457389256 PASS; process inventory #48457389262 PASS; NVRAM boundary #48457389258 PASS; workflow-size #48457389390 PASS. XY-C1 #48457389260 was still building at the last poll; no TRX/artifact/L3 conclusion yet.
-- Concurrent commit `00f9e7ec4663a9e369e2fc3b693905eb4e242f2f` also fixes BusyBox start-stop-daemon PID-match errno sequencing: it evaluates `pid_matches_options()` before passing the resulting `errno` to the classifier, avoiding unspecified sibling-argument evaluation order. Its exact AI docs and process-inventory checks passed.
-- The immediately preceding `7eeea1d` handoff checkpoint accidentally damaged section boundaries while replacing text; this repair reconstructs the full document from its last intact version at 00f9 and preserves the historical milestones and mandatory checkpoint.
-- Physical-router L4 remains NOT VERIFIED.
+- Confirmed defect on the parent source: `sw_ioctl()` discarded the return status from `rtk_hal_set_ingress_rate()`, `rtk_hal_set_egress_rate()`, `rtk_hal_read_reg()` and `rtk_hal_write_reg()`. A failed SDK operation therefore looked successful to userspace. The raw SMI wrappers were `void` and only logged the error.
+- The source fix makes both raw register handlers return the exact `smi_read()`/`smi_write()` status, validates null request pointers, and publishes a read value only after SMI success. Rate setters now reject null requests, and all four `sw_ioctl()` cases assign the handler result to `ret`.
+- `scripts/check_rtl8367c_vlan_apply.py` now asserts each handler's checked call and return contract, exported prototypes, and the four dispatcher assignments. Existing RTL8367C workflow `.github/workflows/rtl8367c-vlan-apply-status.yml` already watches these source/header/checker paths and runs the GNU89/Werror ASan/UBSan policy suite plus production-source contract.
+- The source/test/docs are committed atomically on `main`. Poll exact-head Actions for the resulting commit; this checkpoint must not claim a kernel object build, firmware/TRX artifact or physical-router verification unless exact-source runs prove them.
+- The earlier WAN PHY re-quiesce task remains implemented: apply/partial-restore failures trigger a best-effort WAN power-off retry while preserving the primary error; WAN startup remains blocked on incomplete topology. The monitor intentionally stays paused if full restart aborts before the WAN-start preflight gate.
+- Next independent network queue after exact-head validation: P1 review of `trunk/user/rc/src/net_wifi.c` restart/reload and rollback state consistency. Do not repeat the completed WAN-PHY/PVID/monitor review.
 
 ## Prior source milestones
 
@@ -102,19 +97,18 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- WAN topology/PVID and PHY fail-closed recovery source chain: `b6beac0c4ae929f5475abc3313b55fee4e6d0259` (restore after full VLAN/bridge setup), `6c31ba556aeceb6fb3a5cecb3366b5430958663b` (PVID validation before restore), `436db40015a6f3dcdf84a9ef0b6743a9af7a2bb0` (checker alignment), `57487c9e789a4d976882696c940dbb64336dd4ce` (re-quiesce after VLAN apply failure), `5179dbbc6e7b1f384353fc6e536df04670849150` (re-quiesce after partial restore error).
-- Exact 5179 checks: WAN route #48456938417 PASS; process lifecycle #48456938420 PASS; AI handoff #48456938838 PASS; workflow-size #48456938945 PASS; NVRAM audit #48456938670 PASS; HTTPD #48456938598 PASS; firewall #48456938660 PASS; wireless #48456938658 PASS; WAN teardown #48456938685 PASS. XY-C1 #48456938668 was in progress.
-- Exact 00f9 checks: AI handoff #48457389256 PASS; process inventory #48457389262 PASS; NVRAM audit #48457389258 PASS; workflow-size #48457389390 PASS. XY-C1 #48457389260 was in progress at Build XY-C1. Do not claim L3 until TRX verification and artifact upload complete on an exact source-head run.
-- WAN helper GNU89 test `test_runtime_vlan_failure_retries_wan_quiesce()` and its source-contract assertions passed in exact process-lifecycle run #48456938420 and WAN route run #48456938417.
-- Physical-router L4 remains NOT VERIFIED.
+- The current source slice fixes ignored RTL8367C raw-register and ingress/egress-rate SDK statuses. The dedicated RTL8367C workflow is triggered by the touched files; exact-head host regression/source-contract and XY-C1 firmware verification must be checked after the commit.
+- At the preceding parent `f26411a5efacde8b5366a9392a13ff1fa14ff081`, HTTPD PASS (#48465940876); PID 1 mdev hotplug security FAIL (#48465940935); AliyunDrive WebDAV lifecycle FAIL (#48465940922); process inventory/lifecycle FAIL (#48465940923); USB hotplug was in progress (#48465940962). The succeeding `788babc08a205854c5e299e0d944f85ea45de074` Actions report mdev hotplug and process inventory failures again, while RTL8367C #48466160260, HTTPD #48466160066 and process-lifecycle inventory #48466160044 succeeded. Diagnose exact failed job steps before attributing them to production code.
+- The immediately prior `96734ef7f53f9641a223cc9f64e4cf7cf6ef0612` exact push checks WAN route #48465740753 and HTTPD #48465740986 both completed SUCCESS.
+- Exact WAN PHY functional source `00f9e7ec4663a9e369e2fc3b693905eb4e242f2f` had host/contract checks PASS; the historical XY-C1 run #48457389260 must only be called L3 if Build, TRX verification and artifact upload are all successful on that exact SHA.
+- Physical-router L4 remains NOT VERIFIED. Do not infer live hardware correctness from source contracts or host CI.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and poll exact functional-source XY-C1 run #48457389260. Inspect Build XY-C1, Verify TRX output and artifact upload; record L3 only if all three pass on that exact SHA. The older source-head build #48456938668 was also pending at the last poll.
-2. Do not repeat startup recovery, DBDC APCLI rollback work, PVID-order work, or the monitor-pause review. The monitor remaining paused after a failed full restart is an intentional fail-closed boundary.
-3. Continue a bounded cross-backend audit of WAN PHY power control, particularly the RTL8367 ioctl implementation behind `/dev/rtl8367`, to verify whether multi-port power operations can partially succeed before returning an error. MTK partial-success semantics are already handled by the re-quiesce retry; do not assume RTL behavior without reading its kernel handler.
-4. If a concrete additional defect is found, add a focused GNU89 regression and update exact source contracts. Otherwise move to the next independent network lifecycle issue.
-5. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED.
+1. Fetch live `main` once and poll the exact commit's `rtl8367c-vlan-apply-status` and XY-C1 runs; inspect steps/logs and classify L1 host regression separately from L3 firmware Build/TRX/artifact completion.
+2. Diagnose the mdev hotplug and other still-failing exact-head workflow runs using their precise failed-step logs; fix only proven source/checker regressions and continue independent tasks.
+3. Continue the roadmap P1 audit in `trunk/user/rc/src/net_wifi.c`: restart/reload and rollback paths, preserving radio state, guest isolation and APCLI-WISP WAN reconciliation. Avoid repeating the already-completed DBDC rollback and guest-isolation cases unless a new caller-backed defect is found.
+4. Keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` frozen. Physical-router L4 is NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
