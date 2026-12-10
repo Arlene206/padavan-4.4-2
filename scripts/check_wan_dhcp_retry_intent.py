@@ -296,12 +296,13 @@ require(
     'strcpy(original_argv[0],"zcip-viptv");' in zcip_compact,
     "BusyBox zcip establishes a distinct IPTV identity in both comm and argv0 before interface setup",
 )
+plain_argv_compact = zcip_compact.replace("script_argv", "")
 require(
     'script_argv[0]=argv[1];' in zcip_compact and
     'script_argv[1]=argv[2];' in zcip_compact and
     'script_argv[2]=NULL;' in zcip_compact and
-    re.search(r'(?<!script_)argv\\[0\\]=argv\\[1\\];', zcip_compact) is None and
-    re.search(r'(?<!script_)argv\\[1\\]=argv\\[2\\];', zcip_compact) is None and
+    'argv[0]=argv[1];' not in plain_argv_compact and
+    'argv[1]=argv[2];' not in plain_argv_compact and
     zcip_compact.count('run(script_argv,') == 4 and
     'run(argv,' not in zcip_compact,
     "BusyBox zcip keeps the kernel-visible command line intact while passing callbacks a private argv",
