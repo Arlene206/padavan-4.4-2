@@ -5,6 +5,7 @@
 - Discovery now checks the packet socket, regex compilation, `SIOCGIFCONF` allocation/result, every interface-index ioctl, and the existing address ioctls. A discovery failure logs and exits after releasing the regex and request buffer rather than continuing with partial or uninitialized interface state.
 - Added a GNU89 ASan/UBSan regression for strict IPsec parsing and `SIOCGIFCONF` result bounds, plus source-contract checks. Both PoPToP host validation and the XY-C1 production workflow run it.
 
+- The first exact-SHA CI run caught a malformed forward declaration introduced while inserting the cleanup helper: the generated source contained literal `\\n` characters instead of line breaks. Corrected the declaration before relying on any discovery-test or firmware result.
 ---
 
 ## 2026-12-10 — Validate BCrelay IPv4 UDP packets before parsing

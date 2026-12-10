@@ -229,7 +229,9 @@ struct ifsnr {
 static void copy_ifsnr(struct ifsnr *from, struct ifsnr *to);
 static int find_sock_nr(struct ifsnr *l, int ifidx);
 struct iflist *discoverActiveInterfaces(int s);
-static void bcrelay_discovery_fatal(const char *operation, regex_t *preg,\n                                    int regex_ready, struct ifreq *requests);\nvoid ip_update_checksum(unsigned char *ippdu);
+static void bcrelay_discovery_fatal(const char *operation, regex_t *preg,
+                                    int regex_ready, struct ifreq *requests);
+void ip_update_checksum(unsigned char *ippdu);
 static char *IpProtToString( unsigned char prot );
 static char *iflistToString( struct iflist *ifp );
 static char *iflistLogIToString( struct iflist *ifp, int idx, struct ifsnr *ifnr );
