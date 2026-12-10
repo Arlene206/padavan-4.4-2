@@ -4180,10 +4180,10 @@ print("RC lifecycle CHANGED/TIMEOUT results provide deterministic errno: PASS")
 
 # Delayed daemon fixtures must preserve the config directory inherited by each service.
 assert 'STORAGE_TEST_CONFIG_FD_TARGET_FILE="$config_fd_target_file"' in storage_app_start_status_test
-assert 'fd5_target=$(readlink -f /proc/self/fd/5)' in storage_app_start_status_test
+assert 'fd5_target=$(storage_test_realpath /proc/self/fd/5 2>/dev/null)' in storage_app_start_status_test
 assert 'transmission-daemon) config_fd_number=5 ;;' in storage_app_start_status_test
 assert 'aria2c) config_fd_number=7 ;;' in storage_app_start_status_test
 assert 'ln -s "$config_fd_target" "$STORAGE_TEST_PROC_ROOT/123/fd/$config_fd_number"' in storage_app_start_status_test
-assert 'readlink -f "$transmission_proc_config_fd"' in storage_app_start_status_test
+assert 'storage_test_realpath "$transmission_proc_config_fd"' in storage_app_start_status_test
 assert storage_app_start_status_test.count("printf '%s" + chr(92) + "000'") == 2
 assert ("printf '%s" + chr(92) * 2 + "000'") not in storage_app_start_status_test
