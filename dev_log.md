@@ -1,3 +1,11 @@
+## 2026-12-10 — Invalidate Samba source cache if the patch directory disappears
+
+- Follow-up review found that deleting the final patch also removes the untracked `patches/` directory. A directory-mtime test then evaluates false for the missing path, and the `find patches ... | grep` pipeline can mask the missing-directory error. A cached source tree could therefore remain eligible for reuse.
+- `config_test` now explicitly invalidates the configuration marker and extracted source when `patches/` is absent. The configure patch loop remains fail-closed if no patch files exist.
+- Extended the regression to remove the remaining patch files and the entire directory while a valid cache exists; the recipe must invalidate and re-enter configure rather than reuse the old tree.
+
+---
+
 ## 2026-12-10 — Verify the Samba patch stub is actually executed
 
 - The first follow-up review caught an escaped-dollar mistake in the new host checker: its extracted Make recipe command still contained Make's doubled dollar, so the shell could fail during input redirection before invoking the fake `patch` binary and produce a false-positive test result.

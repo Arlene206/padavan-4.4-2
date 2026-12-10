@@ -18,7 +18,7 @@ all: config_test
 	MAKEFLAGS="$(MAKE_FLAGS)" $(MAKE) -j$(HOST_NCPU) -C $(SRC_NAME)
 
 config_test:
-	( if [ ! -f ./config_done ] || [ ! -d $(SRC_DIR) ] || \
+	( if [ ! -f ./config_done ] || [ ! -d $(SRC_DIR) ] || [ ! -d patches ] || \
 		[ Makefile -nt ./config_done ] || \
 		[ $(SRC_DIR).tar.gz -nt ./config_done ] || \
 		[ patches -nt ./config_done ] || \

@@ -174,6 +174,26 @@ def check_stale_patch_cache(recipe: str) -> None:
             "deleting a patch did not invalidate the extracted source cache"
         )
 
+        # Removing the whole patch directory must not leave an old patched
+        # tree eligible for reuse. The configure path will then fail closed
+        # because there is no patch series to apply.
+        calls.unlink()
+        for remaining_patch in (root / "patches").glob("*.patch"):
+            remaining_patch.unlink()
+        (root / "patches").rmdir()
+        result = subprocess.run(
+            ["/bin/sh", "-c", recipe],
+            cwd=root,
+            env=env,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert calls.read_text(encoding="utf-8") == "called", (
+            "removing the patch directory did not invalidate the extracted source cache"
+        )
+
 
 def main() -> None:
     makefile = MAKEFILE.read_text(encoding="utf-8")
@@ -191,13 +211,14 @@ def main() -> None:
     recipe = " ".join(config_lines).replace("$(SRC_DIR)", "samba-3.6.25")
     assert "[ ! -f ./config_done ]" in recipe
     assert "[ ! -d samba-3.6.25 ]" in recipe
+    assert "[ ! -d patches ]" in recipe
     assert "[ patches -nt ./config_done ]" in recipe
     assert "find patches -type f -name '*.patch' -newer ./config_done" in recipe
     assert "rm -rf samba-3.6.25" in recipe
     check_stale_patch_cache(recipe)
 
     print("Samba patch failure propagation: PASS")
-    print("Samba source-cache invalidation after patch additions, modifications and deletions: PASS")
+    print("Samba source-cache invalidation after patch additions, modifications, deletions and directory removal: PASS")
 
 
 if __name__ == "__main__":
