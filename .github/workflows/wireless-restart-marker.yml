@@ -157,5 +157,15 @@ jobs:
           assert "step_status = operations->start_wds(context);" in restore_policy
           assert "step_status = operations->start_apcli(context);" in restore_policy
           assert "test_stop_failure_recovery_attempts_every_interface" in restore_tests
+          rollback_restore = body(
+              "wireless_restart_restore_band(int is_5g, int radio_on)"
+          )
+          compact_restore = "".join(rollback_restore.split())
+          assert compact_restore.index("wireless_restart_restore_interfaces(") < compact_restore.index(
+              "restart_guest_lan_isolation()"
+          )
+          assert "wireless_guest_restart_fail_closed(isolation_status)" in compact_restore
+          assert "wireless_restart_rollback_status(status,isolation_status)" in compact_restore
+          assert "test_stop_failure_rollback_preserves_restore_and_isolation_errors" in restore_tests
           print("Wireless restart marker, DBDC recovery and stop-failure rollback regressions: PASS")
           PY

@@ -2564,18 +2564,31 @@ wireless_restart_restore_band(int is_5g, int radio_on)
     };
     wireless_restart_restore_context_t context;
     int status;
+    int isolation_status;
 
     context.is_5g = !!is_5g;
     context.radio_on = !!radio_on;
     status = wireless_restart_restore_interfaces(&operations, &context);
+
+    /*
+     * Reattaching guest VIFs can reset bridge-port isolation state. Rebuild
+     * the shared guest policy after every stop-failure restoration, even
+     * when another interface failed to start; fail closed if it cannot be
+     * verified. Keep the interface-restore error as the primary result.
+     */
+    isolation_status = restart_guest_lan_isolation();
+    if (isolation_status != 0) {
+        logmessage(LOGNAME,
+                   "%s wireless stop rollback could not restore guest LAN isolation (status=%d)",
+                   context.is_5g ? "5GHz" : "2.4GHz", isolation_status);
+        (void)wireless_guest_restart_fail_closed(isolation_status);
+    }
+
     if (status != 0) {
         logmessage(LOGNAME,
                    "%s wireless stop rollback was incomplete (status=%d)",
                    context.is_5g ? "5GHz" : "2.4GHz", status);
-        return status;
-    }
-
-    if (context.is_5g) {
+    } else if (context.is_5g) {
         if (context.radio_on)
             update_vga_clamp_wl(0);
         LED_CONTROL(LED_SW5G, context.radio_on ? LED_ON : LED_OFF);
@@ -2584,7 +2597,8 @@ wireless_restart_restore_band(int is_5g, int radio_on)
             update_vga_clamp_rt(0);
         LED_CONTROL(LED_SW2G, context.radio_on ? LED_ON : LED_OFF);
     }
-    return 0;
+
+    return wireless_restart_rollback_status(status, isolation_status);
 }
 
 int

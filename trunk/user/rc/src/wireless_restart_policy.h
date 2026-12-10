@@ -110,4 +110,15 @@ wireless_restart_restore_interfaces(
     return status;
 }
 
+/*
+ * A stop-failure rollback must report an incomplete interface restoration
+ * before a later guest-isolation reconciliation error, without hiding that
+ * second failure when interface restoration itself succeeded.
+ */
+static inline int
+wireless_restart_rollback_status(int restore_status, int isolation_status)
+{
+    return restore_status != 0 ? restore_status : isolation_status;
+}
+
 #endif /* WIRELESS_RESTART_POLICY_H */

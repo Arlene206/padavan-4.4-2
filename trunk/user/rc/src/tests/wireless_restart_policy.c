@@ -237,6 +237,16 @@ test_stop_failure_recovery_attempts_every_interface(void)
     return wireless_restart_restore_interfaces(NULL, &context) != -EINVAL;
 }
 
+static int
+test_stop_failure_rollback_preserves_restore_and_isolation_errors(void)
+{
+    if (wireless_restart_rollback_status(-EBUSY, -EACCES) != -EBUSY)
+        return 1;
+    if (wireless_restart_rollback_status(0, -EIO) != -EIO)
+        return 1;
+    return wireless_restart_rollback_status(0, 0) != 0;
+}
+
 int
 main(void)
 {
@@ -250,7 +260,8 @@ main(void)
         test_marker_failure_is_reported_without_suppressing_radio_recovery() ||
         test_reload_marker_rejects_missing_writer_or_name() ||
         test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands() ||
-        test_stop_failure_recovery_attempts_every_interface()) {
+        test_stop_failure_recovery_attempts_every_interface() ||
+        test_stop_failure_rollback_preserves_restore_and_isolation_errors()) {
         fprintf(stderr, "Wireless restart preflight regression: FAIL\n");
         return 1;
     }
