@@ -626,7 +626,7 @@ assert "Optional SHELL/USER/HOME failures degrade but do not gate router setup" 
 assert "putenv_errno = errno" in loop
 assert "environment_status = init_router_result_from_putenv( environment_status, putenv_result, putenv_errno)" in loop_compact
 assert "if (environment_status != 0)" in loop
-assert "optional_environment_status" not in loop_compact[loop_compact.index("if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)"):loop_compact.index("router_init_status = init_router();")]
+assert "optional_environment_status" not in loop_compact[loop_compact.index("if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && session_status == 0 && environment_status == 0 && signal_status == 0)"):loop_compact.index("router_init_status = init_router();")]
 assert "optional_environment_status" not in loop_compact[loop_compact.index("router_ready ="):loop_compact.index("if (!router_ready)")]
 assert "PID 1 environment setup failed" not in loop
 assert "init_router_result_from_putenv" in result_policy
@@ -637,7 +637,7 @@ assert all(line.strip() != 'chdir("/");' for line in loop.splitlines()), "PID 1 
 assert "init_router_result_from_chdir" in result_policy
 assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
 assert "init_router_result_from_chdir(-1, 0)" in result_test
-assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
+assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && session_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
 assert "early_sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
@@ -1102,7 +1102,7 @@ assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status,
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
-assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
+assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && session_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
 assert "early_sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
@@ -1470,7 +1470,7 @@ assert storm_call < storm_phy
 assert "init_router_result_from_chdir" in result_policy
 assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
 assert "init_router_result_from_chdir(-1, 0)" in result_test
-assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
+assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && session_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
 assert "early_sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
@@ -1935,7 +1935,7 @@ assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status,
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
-assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
+assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && session_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
 assert "early_sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop

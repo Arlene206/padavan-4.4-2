@@ -1,3 +1,10 @@
+## 2026-12-10 — Complete PID 1 session-gate source-checker update
+
+- The first repair commit `0c52831aa0324e93862d9161fc7365c1f3ce2edc` updated the three normalized `router_ready` assertions but left five repeated prerequisite-gate assertions in the checker’s older sections unchanged.
+- Updated all five remaining expectations to include `session_status == 0`, matching both production gates. The failed `001a10d` mdev run showed that its GNU89/ASan/UBSan PID 1 policy test passed before the stale checker stopped the job; the corrected checker still needs exact-head validation.
+
+---
+
 ## 2026-12-10 — Align PID 1 source checker with required session gate
 
 - Exact commit `001a10decba57d84ba3ac8f4cee36b7ee1cfa2ab` added `session_status == 0` to both router-init gating and the final `router_ready` predicate after hardening `setsid()` handling. The source checker still expected the previous predicate at three duplicated contract locations, causing PID 1 mdev-security workflow #48668361692 and AliyunDrive lifecycle workflow #48668361655 to fail at the checker step; their earlier sanitizer/shell/lifecycle regressions passed.
