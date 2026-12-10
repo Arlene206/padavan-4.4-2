@@ -880,6 +880,8 @@ on:
       - "trunk/user/Makefile"
       - "scripts/check_samba_shared_header.py"
       - "trunk/linux-4.4.x/include/net/gro_cells.h"
+      - "trunk/linux-4.4.x/net/wireguard/crypto/zinc/poly1305/poly1305.c"
+      - "scripts/check_zinc_poly1305_mac_size.py"
       - "scripts/check_gro_cells_receive_result.py"
       - "scripts/check_dhcp6c_duid_header_staging.py"
       - "trunk/user/rc/src/init.c"
@@ -993,6 +995,9 @@ jobs:
 
       - name: Compile and run GRO cells receive status regression
         run: python3 scripts/check_gro_cells_receive_result.py
+
+      - name: Verify Poly1305 MAC buffer annotation
+        run: python3 scripts/check_zinc_poly1305_mac_size.py
 
       - name: Compile and run Samba parent-directory security regression
         run: |

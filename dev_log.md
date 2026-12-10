@@ -1,3 +1,11 @@
+## 2026-12-10 — Correct the Poly1305 MAC buffer size annotation
+
+- The MIPS XY-C1 build reported `-Wstringop-overflow` at `poly1305_final()`: its 16-byte MAC output was passed through an inline `poly1305_emit()` wrapper that incorrectly advertised a `POLY1305_KEY_SIZE` (32-byte) output parameter. The arch and generic emitters both write only the 16-byte MAC.
+- Corrected the wrapper contract to `POLY1305_MAC_SIZE`; this aligns it with the public finalizer and the two actual emitter implementations.
+- Added a host regression that extracts the actual inline wrapper, compiles it with the 16-byte caller fixture under GNU89/GCC `-Werror=stringop-overflow`, and verifies the source annotation. XY-C1 watches both production and checker paths.
+
+---
+
 ## 2026-12-10 — Return meaningful GRO-cell receive status
 
 - The MIPS XY-C1 build warned that `gro_cells_receive()` returns `int` but falls off the end. More importantly, its fallback discarded `netif_rx()`'s status and both packet-drop paths failed to return `NET_RX_DROP`, so callers inspecting the receive result could observe an indeterminate value.
