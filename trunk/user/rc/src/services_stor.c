@@ -4377,15 +4377,28 @@ int is_torrent_support(void)
 
 int is_torrent_run(void)
 {
-	return storage_daemon_presence("transmission-daemon", NULL);
+	int command_status, command_errno;
+
+	errno = 0;
+	command_status = eval("/usr/bin/transmission.sh", "status");
+	command_errno = errno;
+	switch (command_status) {
+	case 0:
+		errno = 0;
+		return PROCESS_PRESENCE_RUNNING;
+	case 1:
+		errno = 0;
+		return PROCESS_PRESENCE_ABSENT;
+	default:
+		errno = command_errno > 0 ? command_errno : EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
 }
 
 static int stop_torrent_locked(void)
 {
-	char *svcs[] = { "transmission-daemon", NULL };
 	enum process_presence process_state;
 	int command_status, command_errno, final_state, probe_errno;
-
 
 	process_state = is_torrent_run();
 	if (process_state == PROCESS_PRESENCE_ABSENT)
@@ -4393,14 +4406,14 @@ static int stop_torrent_locked(void)
 	if (process_state != PROCESS_PRESENCE_RUNNING) {
 		if (!errno)
 			errno = EIO;
-		logmessage("Transmission", "refusing name-wide stop because daemon presence is unknown");
+		logmessage("Transmission", "refusing stop because daemon identity is unknown");
 		return -1;
 	}
 
-	/* Use the shared identity-snapshot stop transaction instead of the
-	 * script's pidof/killall path, which cannot prove its PID snapshot. */
+	/* The shell controller verifies executable inode, PID generation,
+	 * pinned config directory and the complete launch argv before signalling. */
 	errno = 0;
-	command_status = kill_services(svcs, 25, 1);
+	command_status = eval("/usr/bin/transmission.sh", "stop");
 	command_errno = rc_service_stop_failure_errno(command_status, errno);
 	errno = 0;
 	final_state = is_torrent_run();
@@ -4408,7 +4421,7 @@ static int stop_torrent_locked(void)
 	if (storage_service_stop_complete(command_status, final_state) != 0) {
 		errno = storage_service_stop_failure_errno(command_status, command_errno,
 						  final_state, probe_errno);
-		logmessage("Transmission", "daemon did not stop cleanly or process state is unknown");
+		logmessage("Transmission", "daemon did not stop cleanly or process identity is unknown");
 		return -1;
 	}
 
@@ -4453,14 +4466,6 @@ run_torrent_with_enable_state(int *started, int service_enabled)
 	if (!service_enabled)
 		return 0;
 
-	process_state = is_torrent_run();
-	if (process_state == PROCESS_PRESENCE_RUNNING)
-		return 0;
-	if (process_state != PROCESS_PRESENCE_ABSENT) {
-		logmessage("transmission-daemon", "startup skipped because process inventory is unknown");
-		return errno ? errno : EIO;
-	}
-
 	{
 		int binary_supported = 0;
 		int support_status = storage_daemon_binary_support_status(
@@ -4471,8 +4476,19 @@ run_torrent_with_enable_state(int *started, int service_enabled)
 				   support_status);
 			return support_status;
 		}
+		/* An optional, uninstalled Transmission binary is a clean no-op.
+		 * Once present, identity must be checked before treating a daemon as
+		 * already running or attempting a launch. */
 		if (!binary_supported)
 			return 0;
+	}
+
+	process_state = is_torrent_run();
+	if (process_state == PROCESS_PRESENCE_RUNNING)
+		return 0;
+	if (process_state != PROCESS_PRESENCE_ABSENT) {
+		logmessage("transmission-daemon", "startup skipped because process identity is unknown");
+		return errno ? errno : EIO;
 	}
 
 	link_status = storage_media_link_publish(dest_dir, link_path, 0);

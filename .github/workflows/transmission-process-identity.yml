@@ -6,6 +6,7 @@ on:
       - ".github/workflows/transmission-process-identity.yml"
       - "scripts/check_transmission_process_identity.py"
       - "trunk/user/transmission/transmission.sh"
+      - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/transmission/tests/stop_pid_snapshot.sh"
       - "trunk/user/transmission/tests/reload_status.sh"
   pull_request:
@@ -13,6 +14,7 @@ on:
       - ".github/workflows/transmission-process-identity.yml"
       - "scripts/check_transmission_process_identity.py"
       - "trunk/user/transmission/transmission.sh"
+      - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/transmission/tests/stop_pid_snapshot.sh"
       - "trunk/user/transmission/tests/reload_status.sh"
 

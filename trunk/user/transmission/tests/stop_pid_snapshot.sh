@@ -88,6 +88,7 @@ make_proc 456 transmission-daemon "$TEST_SPOOF_BIN" 2002
 if transmission_process_state; then state=0; else state=$?; fi
 [ "$state" -eq 0 ] || fail "exact executable was not inventoried (state=$state)"
 [ "$transmission_process_pids" = "123:2001" ] || fail "spoofed executable entered snapshot: $transmission_process_pids"
+func_status || fail "status did not report the exact managed daemon as running"
 (
 	# Firmware ash may omit CONFIG_ASH_CMDCMD; direct stat invocation below
 	# must still build the checked Transmission process snapshot.
@@ -104,6 +105,8 @@ func_stop > "$TMP_DIR/graceful.out" || fail "graceful stop failed"
 echo "Transmission stop signals exact executable/start-time snapshot: PASS"
 reset_state
 make_proc 456 transmission-daemon "$TEST_SPOOF_BIN" 3001
+if func_status > "$TMP_DIR/spoof-status.out"; then fail "status accepted a process-name spoof"; else state=$?; fi
+[ "$state" -eq 1 ] || fail "spoof-only status should be confirmed ABSENT ($state)"
 func_stop > "$TMP_DIR/spoof.out" || fail "spoof-only state should be a clean no-op"
 [ ! -s "$EVENTS" ] || fail "signal sent to comm-spoofed process"
 echo "Transmission process-name spoof rejection: PASS"
@@ -126,6 +129,8 @@ rm "$TEST_PROC_ROOT/123/fd/5"
 ln -s "$TMP_DIR/missing-config" "$TEST_PROC_ROOT/123/fd/5"
 if transmission_process_state; then state=0; else state=$?; fi
 [ "$state" -eq 2 ] || fail "unreadable config fd should make identity UNKNOWN ($state)"
+if func_status > "$TMP_DIR/unreadable-config-status.out"; then fail "status accepted an unreadable config fd"; else state=$?; fi
+[ "$state" -eq 2 ] || fail "status should preserve UNKNOWN for an unreadable config fd ($state)"
 if func_stop > "$TMP_DIR/unreadable-config-stop.out"; then fail "stop accepted an unreadable config fd"; else state=$?; fi
 [ "$state" -eq 2 ] || fail "stop should fail closed on unreadable config fd ($state)"
 [ ! -s "$EVENTS" ] || fail "process with unreadable config fd received a signal"

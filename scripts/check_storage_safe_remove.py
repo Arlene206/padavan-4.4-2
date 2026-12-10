@@ -1140,11 +1140,23 @@ for daemon, signature in (
     ("vsftpd", "is_ftp_run(void)"),
     ("minidlnad", "int is_dms_run(void)"),
     ("mt-daapd", "int is_itunes_run(void)"),
-    ("transmission-daemon", "int is_torrent_run(void)"),
 ):
     state_fn = body(storage, signature)
     require('storage_daemon_presence("' + daemon + '", NULL)' in state_fn,
             "storage daemon query must use tri-state inventory: " + daemon)
+
+# Transmission's C adapter consumes the shell controller's strict identity.
+torrent_state = body(storage, "int is_torrent_run(void)")
+torrent_state_compact = "".join(torrent_state.split())
+require('command_status=eval("/usr/bin/transmission.sh","status");' in torrent_state_compact and
+        "switch(command_status)" in torrent_state_compact and
+        "case0:" in torrent_state_compact and "case1:" in torrent_state_compact and
+        "default:" in torrent_state_compact and
+        "returnPROCESS_PRESENCE_RUNNING;" in torrent_state_compact and
+        "returnPROCESS_PRESENCE_ABSENT;" in torrent_state_compact and
+        "returnPROCESS_PRESENCE_UNKNOWN;" in torrent_state_compact and
+        "command_errno>0?command_errno:EIO" in torrent_state_compact,
+        "Transmission state must preserve the shell's strict RUNNING/ABSENT/UNKNOWN result")
 # Aria2 delegates to its stricter shell executable/PID-generation/argv/
 # pinned-config identity checker instead of the generic process-name scan.
 aria_state = body(storage, "int is_aria_run(void)")
@@ -1165,42 +1177,39 @@ require("storage_service_stop_complete(" in stop_body,
 stop_body = body(storage, "stop_itunes_locked(void)")
 require("storage_service_stop_complete(" in stop_body,
         "stop_itunes must verify daemon absence after stop")
-for signature, daemon, suffix, label in (
-        ("static int stop_torrent_locked(void)", "transmission-daemon", "torrent", "Transmission"),):
-    locked_stop = body(storage, signature)
-    require("enum process_presence process_state;" in locked_stop and
-            "process_state = is_{}_run();".format(suffix) in locked_stop,
-            "{} stop must preserve tri-state preflight".format(label))
-    require("process_state == PROCESS_PRESENCE_ABSENT" in locked_stop and
-            "process_state != PROCESS_PRESENCE_RUNNING" in locked_stop and
-            "refusing name-wide stop because daemon presence is unknown" in locked_stop,
-            "{} stop must not signal on UNKNOWN presence".format(label))
-    expected_svcs = 'char *svcs[] = { "' + daemon + '", NULL };'
-    compact_locked_stop = "".join(locked_stop.split())
-    command_errno = "command_errno=rc_service_stop_failure_errno(command_status,errno);"
-    final_state = "final_state=is_{}_run();".format(suffix)
-    probe_errno = "probe_errno=errno;"
-    final_check = "storage_service_stop_complete(command_status,final_state)"
-    failure_errno = "storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno)"
-    require(expected_svcs in locked_stop and
-            "command_status = kill_services(svcs," in locked_stop and
-            command_errno in compact_locked_stop and
-            final_state in compact_locked_stop and
-            probe_errno in compact_locked_stop and
-            final_check in compact_locked_stop and
-            failure_errno in compact_locked_stop,
-            "{} stop must use identity-validated process lifecycle transaction".format(label))
-    command_call = compact_locked_stop.index("command_status=kill_services(svcs,")
-    command_errno_pos = compact_locked_stop.index(command_errno)
-    final_probe_reset = compact_locked_stop.index("errno=0;", command_errno_pos)
-    final_state_pos = compact_locked_stop.index(final_state)
-    probe_errno_pos = compact_locked_stop.index(probe_errno)
-    final_check_pos = compact_locked_stop.index(final_check)
-    failure_errno_pos = compact_locked_stop.index(failure_errno)
-    require(compact_locked_stop.index("errno=0;") < command_call < command_errno_pos <
-            final_probe_reset < final_state_pos < probe_errno_pos < final_check_pos <
-            failure_errno_pos < compact_locked_stop.rindex("return0;"),
-            "{} stop must preserve command and final-probe errno in order".format(label))
+torrent_stop = body(storage, "stop_torrent_locked(void)")
+torrent_stop_compact = "".join(torrent_stop.split())
+torrent_command = 'command_status=eval("/usr/bin/transmission.sh","stop");'
+torrent_command_errno = "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+torrent_final_state = "final_state=is_torrent_run();"
+torrent_probe_errno = "probe_errno=errno;"
+torrent_final_check = "storage_service_stop_complete(command_status,final_state)"
+torrent_failure_errno = "storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno)"
+require("enum process_presence process_state;" in torrent_stop and
+        "process_state = is_torrent_run();" in torrent_stop and
+        "process_state == PROCESS_PRESENCE_ABSENT" in torrent_stop and
+        "process_state != PROCESS_PRESENCE_RUNNING" in torrent_stop and
+        "refusing stop because daemon identity is unknown" in torrent_stop,
+        "Transmission stop must preserve strict tri-state identity preflight")
+require(torrent_command in torrent_stop_compact and
+        torrent_command_errno in torrent_stop_compact and
+        torrent_final_state in torrent_stop_compact and
+        torrent_probe_errno in torrent_stop_compact and
+        torrent_final_check in torrent_stop_compact and
+        torrent_failure_errno in torrent_stop_compact and
+        "kill_services(" not in torrent_stop_compact,
+        "Transmission stop must delegate to its strict identity-aware shell controller")
+torrent_command_pos = torrent_stop_compact.index(torrent_command)
+torrent_errno_pos = torrent_stop_compact.index(torrent_command_errno)
+torrent_final_reset_pos = torrent_stop_compact.index("errno=0;", torrent_errno_pos)
+torrent_final_pos = torrent_stop_compact.index(torrent_final_state)
+torrent_probe_pos = torrent_stop_compact.index(torrent_probe_errno)
+torrent_check_pos = torrent_stop_compact.index(torrent_final_check)
+torrent_failure_pos = torrent_stop_compact.index(torrent_failure_errno)
+require(torrent_stop_compact.index("errno=0;") < torrent_command_pos < torrent_errno_pos <
+        torrent_final_reset_pos < torrent_final_pos < torrent_probe_pos <
+        torrent_check_pos < torrent_failure_pos < torrent_stop_compact.rindex("return0;"),
+        "Transmission stop must preserve command and final-probe errno in order")
     legacy_script = "transmission.sh" if suffix == "torrent" else "aria.sh"
     require('eval("/usr/bin/{}"'.format(legacy_script) not in locked_stop,
             "{} stop must not call legacy pidof/killall shell path".format(label))
@@ -1329,11 +1338,23 @@ for daemon, signature in (
     ("vsftpd", "is_ftp_run(void)"),
     ("minidlnad", "int is_dms_run(void)"),
     ("mt-daapd", "int is_itunes_run(void)"),
-    ("transmission-daemon", "int is_torrent_run(void)"),
 ):
     state_fn = body(storage, signature)
     require('storage_daemon_presence("' + daemon + '", NULL)' in state_fn,
             "storage daemon query must use tri-state inventory: " + daemon)
+
+# Transmission's C adapter consumes the shell controller's strict identity.
+torrent_state = body(storage, "int is_torrent_run(void)")
+torrent_state_compact = "".join(torrent_state.split())
+require('command_status=eval("/usr/bin/transmission.sh","status");' in torrent_state_compact and
+        "switch(command_status)" in torrent_state_compact and
+        "case0:" in torrent_state_compact and "case1:" in torrent_state_compact and
+        "default:" in torrent_state_compact and
+        "returnPROCESS_PRESENCE_RUNNING;" in torrent_state_compact and
+        "returnPROCESS_PRESENCE_ABSENT;" in torrent_state_compact and
+        "returnPROCESS_PRESENCE_UNKNOWN;" in torrent_state_compact and
+        "command_errno>0?command_errno:EIO" in torrent_state_compact,
+        "Transmission state must preserve the shell's strict RUNNING/ABSENT/UNKNOWN result")
 ftp_stop = body(storage, "stop_ftp_locked(int *final_presence)")
 ftp_stop_compact = "".join(ftp_stop.split())
 require("final_state=is_ftp_run();" in ftp_stop_compact and
@@ -3315,9 +3336,15 @@ for daemon, suffix, binary_path in (
     state = body(storage, "int is_{}_run(void)".format(suffix))
     require("storage_daemon_binary_support_status(" in support and binary_path in support,
             "public {} support adapter must use checked executable inspection".format(daemon))
-    require('return storage_daemon_presence("' + daemon + '", NULL);' in state and
-            "is_{}_support()" .format(suffix) not in state,
-            "{} process inventory must not be masked by executable presence".format(daemon))
+    if suffix == "torrent":
+        torrent_state = "".join(state.split())
+        require('command_status=eval("/usr/bin/transmission.sh","status");' in torrent_state and
+                "returnPROCESS_PRESENCE_UNKNOWN;" in torrent_state,
+                "Transmission process presence must use strict shell identity rather than generic inventory")
+    else:
+        require('return storage_daemon_presence("' + daemon + '", NULL);' in state and
+                "is_{}_support()" .format(suffix) not in state,
+                "{} process inventory must not be masked by executable presence".format(daemon))
     run_signature = (
         "run_{}_with_enable_state(int *started, int service_enabled)".format(suffix)
         if suffix == "torrent" else
@@ -3334,17 +3361,29 @@ for daemon, suffix, binary_path in (
     support_return = run.index("return support_status;", support_error)
     absent_gate = run.index("if (!binary_supported)", support_return)
     launch = run.index("launch_status =", absent_gate)
-    require(process_scan < running_gate < unknown_gate < support_check < support_error <
-            support_return < absent_gate < launch and
-            "if (!is_{}_support())" .format(suffix) not in run,
-            "{} startup must check process state, then propagate executable inspection errors before launch".format(daemon))
+    if suffix == "torrent":
+        require(support_check < support_error < support_return < absent_gate <
+                process_scan < running_gate < unknown_gate < launch and
+                "if (!is_{}_support())" .format(suffix) not in run,
+                "Transmission startup must skip an absent optional binary before strict process inspection")
+    else:
+        require(process_scan < running_gate < unknown_gate < support_check < support_error <
+                support_return < absent_gate < launch and
+                "if (!is_{}_support())" .format(suffix) not in run,
+                "{} startup must check process state, then propagate executable inspection errors before launch".format(daemon))
     stop = body(storage, "stop_{}_locked(void)".format(suffix))
-    require("is_{}_support()" .format(suffix) not in stop and
-            "process_state = is_{}_run();".format(suffix) in stop and
-            "process_state == PROCESS_PRESENCE_ABSENT" in stop and
-            "process_state != PROCESS_PRESENCE_RUNNING" in stop and
-            "kill_services(svcs," in stop,
-            "{} stop must use process inventory rather than executable support presence".format(daemon))
+    if suffix == "torrent":
+        torrent_stop = "".join(stop.split())
+        require('command_status=eval("/usr/bin/transmission.sh","stop");' in torrent_stop and
+                "kill_services(" not in torrent_stop,
+                "Transmission stop must use strict shell process identity")
+    else:
+        require("is_{}_support()" .format(suffix) not in stop and
+                "process_state = is_{}_run();".format(suffix) in stop and
+                "process_state == PROCESS_PRESENCE_ABSENT" in stop and
+                "process_state != PROCESS_PRESENCE_RUNNING" in stop and
+                "kill_services(svcs," in stop,
+                "{} stop must use process inventory rather than executable support presence".format(daemon))
 
 # Aria2 intentionally does not use the generic process-name inventory or
 # name-wide kill path. Its shell adapter checks executable inode, PID

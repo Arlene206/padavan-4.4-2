@@ -146,3 +146,55 @@ _transmission_identity_workflow = (_TransmissionWorkflowPath(__file__).resolve()
 if "Exercise Transmission reload status propagation" not in _transmission_identity_workflow or "run: sh trunk/user/transmission/tests/reload_status.sh" not in _transmission_identity_workflow:
     raise SystemExit("Transmission reload status propagation regression must run in its identity workflow")
 
+
+
+// The C storage manager must consume the same strict identity contract as the
+// Transmission shell controller; generic process-name inventory does not
+// validate the pinned config-directory inode and complete launch argv.
+_storage_source = (root / "trunk/user/rc/src/services_stor.c").read_text(encoding="utf-8")
+
+
+def _storage_function(signature: str) -> str:
+    start = _storage_source.index(signature)
+    opening = _storage_source.index("{", start)
+    depth = 0
+    for index in range(opening, len(_storage_source)):
+        if _storage_source[index] == "{":
+            depth += 1
+        elif _storage_source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return _storage_source[opening + 1:index]
+    raise AssertionError("unterminated C function: " + signature)
+
+
+_torrent_state = "".join(_storage_function("int is_torrent_run(void)").split())
+assert 'command_status=eval("/usr/bin/transmission.sh","status");' in _torrent_state
+assert "switch(command_status)" in _torrent_state
+assert "case0:" in _torrent_state and "case1:" in _torrent_state and "default:" in _torrent_state
+assert "returnPROCESS_PRESENCE_RUNNING;" in _torrent_state
+assert "returnPROCESS_PRESENCE_ABSENT;" in _torrent_state
+assert "returnPROCESS_PRESENCE_UNKNOWN;" in _torrent_state
+assert "command_errno>0?command_errno:EIO" in _torrent_state
+
+_torrent_stop = "".join(_storage_function("static int stop_torrent_locked(void)").split())
+assert 'command_status=eval("/usr/bin/transmission.sh","stop");' in _torrent_stop
+assert "kill_services(" not in _torrent_stop
+assert "process_state=is_torrent_run();" in _torrent_stop
+assert "process_state==PROCESS_PRESENCE_ABSENT" in _torrent_stop
+assert "process_state!=PROCESS_PRESENCE_RUNNING" in _torrent_stop
+assert "storage_service_stop_complete(command_status,final_state)" in _torrent_stop
+assert "storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno)" in _torrent_stop
+
+_torrent_start = "".join(_storage_function("run_torrent_with_enable_state(int *started, int service_enabled)").split())
+_support_check = _torrent_start.index("storage_daemon_binary_support_status(")
+_no_binary = _torrent_start.index("if(!binary_supported)")
+_process_check = _torrent_start.index("process_state=is_torrent_run();")
+assert _support_check < _no_binary < _process_check
+assert "startup skipped because process identity is unknown" in _torrent_start
+assert workflow.count('"trunk/user/rc/src/services_stor.c"') == 2
+assert "func_status()" in source and 'status)\n\tfunc_status\n\t;;' in source
+assert "func_status || fail" in test
+assert 'if func_status > "$TMP_DIR/spoof-status.out"' in test
+assert 'if func_status > "$TMP_DIR/unreadable-config-status.out"' in test
+print("Transmission C/shell identity integration contract: PASS")

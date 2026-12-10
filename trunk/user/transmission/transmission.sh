@@ -1023,7 +1023,18 @@ func_reload()
 }
 
 
+func_status()
+{
+	# Exit status is the tri-state identity contract: 0=managed daemon,
+	# 1=confirmed absence, 2=an incomplete/unknown process inventory.
+	transmission_process_state
+}
+
+
 case "$1" in
+status)
+	func_status
+	;;
 start)
 	func_start
 	;;
