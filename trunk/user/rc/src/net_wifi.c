@@ -4993,6 +4993,8 @@ restart_guest_lan_isolation(void)
 				cleanup_status = cleanup_status != 0 ? cleanup_status : operation_status;
 				if (cleanup_status == 0) {
 					if (ebtables_disable_action == WIRELESS_GUEST_EBTABLES_DISABLE_CLEANUP_AND_UNLOAD) {
+						operation_status = module_smart_unload("ebt_ip6", 0);
+						wireless_guest_isolation_record(&status, "unload ebt_ip6 after clearing guest isolation", operation_status);
 						operation_status = module_smart_unload("ebt_ip", 0);
 						wireless_guest_isolation_record(&status, "unload ebt_ip after clearing guest isolation", operation_status);
 						operation_status = module_smart_unload("ebtable_filter", 0);

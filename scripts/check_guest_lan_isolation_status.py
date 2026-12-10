@@ -110,6 +110,7 @@ for token in (
     'wireless_guest_isolation_record(&status, "delete ebtables user chains before guest isolation"',
     'wireless_guest_isolation_record(&status, "flush ebtables rules while disabling guest isolation"',
     'wireless_guest_isolation_record(&status, "delete ebtables user chains while disabling guest isolation"',
+    'wireless_guest_isolation_record(&status, "unload ebt_ip6 after clearing guest isolation"',
     'wireless_guest_isolation_record(&status, "unload ebt_ip after clearing guest isolation"',
     'wireless_guest_isolation_record(&status, "unload ebtables filter after clearing guest isolation"',
     'wireless_guest_isolation_record(&status, "unload ebtables after clearing guest isolation"',
