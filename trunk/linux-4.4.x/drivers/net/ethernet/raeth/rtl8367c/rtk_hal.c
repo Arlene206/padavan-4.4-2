@@ -5,6 +5,7 @@
 #include  "./include/port.h"
 #include  "./include/rate.h"
 #include  "./include/rtk_hal.h"
+#include "rtl8367c_vlan_apply_policy.h"
 #include  "./include/l2.h"
 #include  "./include/stat.h"
 #include  "./include/igmp.h"
@@ -179,37 +180,63 @@ void rtk_hal_clear_vlan(void)
         printk("rtk_vlan_reset failed\n");
 }
 
+static int
+rtl8367c_clear_vlan(void *context, unsigned int vid)
+{
+	rtk_vlan_cfg_t empty;
+
+	(void)context;
+	memset(&empty, 0, sizeof(empty));
+	RTK_PORTMASK_CLEAR(empty.mbr);
+	RTK_PORTMASK_CLEAR(empty.untag);
+	return rtk_vlan_set((rtk_vlan_t)vid, &empty);
+}
+
+static int
+rtl8367c_set_vlan_pvid(void *context, unsigned int port, unsigned int vid)
+{
+	(void)context;
+	return rtk_vlan_portPvid_set((rtk_port_t)port, (rtk_vlan_t)vid, 0);
+}
+
+static int
+rtl8367c_publish_vlan(void *context, unsigned int vid)
+{
+	rtk_vlan_cfg_t *vlan = (rtk_vlan_cfg_t *)context;
+
+	if (!vlan)
+		return RT_ERR_NULL_POINTER;
+	return rtk_vlan_set((rtk_vlan_t)vid, vlan);
+}
+
 int rtk_hal_set_vlan(struct ra_switch_ioctl_data *data)
 {
 	rtk_vlan_cfg_t vlan;
-	rtk_api_ret_t ret;
 	int i;
 
-	/* clear vlan entry first */
-	memset(&vlan, 0x00, sizeof(rtk_vlan_cfg_t));
-	RTK_PORTMASK_CLEAR(vlan.mbr);
-	RTK_PORTMASK_CLEAR(vlan.untag);
-	rtk_vlan_set(data->vid, &vlan);
+	if (!data)
+		return RT_ERR_NULL_POINTER;
 
 	memset(&vlan, 0x00, sizeof(rtk_vlan_cfg_t));
 	for (i = 0; i < 5; i++) {
 		if (data->port_map & (1 << i)) {
 			RTK_PORTMASK_PORT_SET(vlan.mbr, i);
 			RTK_PORTMASK_PORT_SET(vlan.untag, i);
-			rtk_vlan_portPvid_set(i, data->vid, 0);
 		}
 	}
 	for (i = 0; i < 2; i++) {
 		if (data->port_map & (1 << (i + 5))) {
 			RTK_PORTMASK_PORT_SET(vlan.mbr, (i + EXT_PORT0));
 			RTK_PORTMASK_PORT_SET(vlan.untag, (i + EXT_PORT0));
-			rtk_vlan_portPvid_set((i + EXT_PORT0), data->vid, 0);
 		}
 	}
 	vlan.ivl_en = 1;
-	ret = rtk_vlan_set(data->vid, &vlan);
 
-	return 0;
+	return rtl8367c_vlan_apply_status(
+		(unsigned int)data->vid, (unsigned int)data->port_map,
+		(unsigned int)EXT_PORT0, &vlan,
+		rtl8367c_clear_vlan, rtl8367c_set_vlan_pvid,
+		rtl8367c_publish_vlan);
 }
 
 int rtk_hal_vlan_portpvid_set(rtk_port_t port, rtk_vlan_t pvid, rtk_pri_t priority)

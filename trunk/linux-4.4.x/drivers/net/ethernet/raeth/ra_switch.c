@@ -6938,7 +6938,7 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_SET_VLAN:
-		rtk_hal_set_vlan(ioctl_data);
+		ret = rtk_hal_set_vlan(ioctl_data);
 		break;
 
 	case SW_IOCTL_DUMP_TABLE:
