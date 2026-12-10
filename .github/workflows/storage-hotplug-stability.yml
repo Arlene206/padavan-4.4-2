@@ -2652,11 +2652,7 @@ jobs:
                       "stop_torrent": "is_torrent_run",
                       "stop_aria": "is_aria_run",
                   }[stop_name]
-                  command = "eval" if stop_name == "stop_aria" else (
-                      "kill_services" if stop_name in (
-                          "stop_dms", "stop_itunes", "stop_torrent"
-                      ) else "eval"
-                  )
+                  command = "eval" if stop_name in ("stop_aria", "stop_torrent") else "kill_services"
                   locked_compact = "".join(locked_body.split())
                   command_errno_capture = "command_errno=rc_service_stop_failure_errno(command_status,errno);"
                   final_state_capture = "final_state=" + running_check + "();"
@@ -2668,11 +2664,13 @@ jobs:
                   assert probe_errno_capture in locked_compact
                   assert final_check in locked_compact
                   assert failure_errno in locked_compact
-                  command_call = (
-                      locked_compact.index('command_status=eval("/usr/bin/aria.sh","stop");')
-                      if stop_name == "stop_aria"
-                      else locked_compact.index("command_status=kill_services(svcs,")
-                  )
+                  if stop_name in ("stop_aria", "stop_torrent"):
+                      script_name = "aria.sh" if stop_name == "stop_aria" else "transmission.sh"
+                      command_call = locked_compact.index(
+                          'command_status=eval("/usr/bin/{}","stop");'.format(script_name)
+                      )
+                  else:
+                      command_call = locked_compact.index("command_status=kill_services(svcs,")
                   command_errno = locked_compact.index(command_errno_capture)
                   final_probe_reset = locked_compact.index("errno=0;", command_errno)
                   final_state_probe = locked_compact.index(final_state_capture)
