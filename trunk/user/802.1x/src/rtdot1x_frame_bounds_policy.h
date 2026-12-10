@@ -70,4 +70,17 @@ rtdot1x_eapol_type_is_handled(unsigned int type,
 		type == eapol_logoff || type == encapsulated_asf_alert;
 }
 
+/*
+ * EAPOL-Logoff and the legacy ASF-alert branch do not initiate authentication.
+ * Require an existing supplicant context for these one-way notifications so
+ * they cannot allocate station state from unaffiliated source MAC addresses.
+ */
+static inline int
+rtdot1x_eapol_type_requires_existing_station(unsigned int type,
+                                              unsigned int eapol_logoff,
+                                              unsigned int encapsulated_asf_alert)
+{
+	return type == eapol_logoff || type == encapsulated_asf_alert;
+}
+
 #endif /* RTDOT1X_FRAME_BOUNDS_POLICY_H */

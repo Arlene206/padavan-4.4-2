@@ -21,14 +21,27 @@
 static void Ap_handle_session_timer(void *eloop_ctx, void *timeout_ctx);
 
 
-struct sta_info* Ap_get_sta(rtapd *apd, u8 *sa, u8 *apidx, u16 ethertype, int sock)
+struct sta_info* Ap_find_sta(rtapd *apd, u8 *sa)
 {
 	struct sta_info *s;
+
+	if (apd == NULL || sa == NULL)
+		return NULL;
 
 	s = apd->sta_hash[STA_HASH(sa)];
 	while (s != NULL && memcmp(s->addr, sa, 6) != 0)
 		s = s->hnext;
-	
+
+	return s;
+}
+
+
+struct sta_info* Ap_get_sta(rtapd *apd, u8 *sa, u8 *apidx, u16 ethertype, int sock)
+{
+	struct sta_info *s;
+
+	s = Ap_find_sta(apd, sa);
+
 	if (s == NULL)
 	{
 		if (apd->num_sta >= MAX_STA_COUNT)
