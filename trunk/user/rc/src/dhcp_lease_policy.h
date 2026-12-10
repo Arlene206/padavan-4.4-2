@@ -7,6 +7,19 @@
 #include <string.h>
 #include "wan_ipv4_endpoint_policy.h"
 
+/*
+ * New DHCP route installation follows the current dynamic-route setting.
+ * Lease rollback is different: it must restore a previously installed
+ * inventory after a failed transition, even if the setting changed meanwhile.
+ */
+static inline int
+dhcp_lease_dynamic_route_add_is_allowed(int dynamic_routes_enabled,
+                                       int restoring_snapshot)
+{
+	return dynamic_routes_enabled != 0 || restoring_snapshot != 0;
+}
+
+
 /* Check canonical dotted-quad syntax, including the all-zero route prefix. */
 static inline int
 dhcp_lease_ipv4_text_is_valid(const char *value)

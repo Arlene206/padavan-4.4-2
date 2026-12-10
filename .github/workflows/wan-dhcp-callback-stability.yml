@@ -721,8 +721,14 @@ jobs:
           assert "dhcp_wan_bound_retry_required(0, EIO, 0)" in route_retry_test
           assert "dhcp_wan_bound_retry_required(0, 0, EIO)" in route_retry_test
           restore_snapshot = body(source, "wan_dhcp_restore_dhcp_route_snapshot(void *opaque, const char *prefix,")
-          assert "control_dhcp_routes((char *)prefix, (char *)routes" in restore_snapshot
-          assert "context->interface_context->ifname, 0, 1" in restore_snapshot
+          assert "add_dhcp_routes_from_snapshot(" in restore_snapshot
+          route_apply = body(source, "control_dhcp_routes_internal(char *owner,")
+          assert "if (is_add && !restore_snapshot)" in route_apply
+          assert "dhcp_lease_dynamic_route_add_is_allowed(" in route_apply
+          assert "dr_enable_value, restore_snapshot" in route_apply
+          snapshot_add = body(source, "add_dhcp_routes_from_snapshot(char *owner,")
+          assert "control_dhcp_routes_internal(" in snapshot_add
+          assert "ifname, metric, 1, 1" in snapshot_add
           assert "dhcp_wan_route_transition_restore_dhcp_snapshot(" in restore_routes
           assert "old_default_in_manifest" in restore_routes
           assert "dhcp_wan_route_transition_old_default_is_manifest_owned(" in restore_routes
