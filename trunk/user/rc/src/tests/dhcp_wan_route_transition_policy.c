@@ -170,6 +170,31 @@ test_old_gateway_snapshot_requires_empty_or_safe_value(void)
 }
 
 static void
+test_man_gateway_snapshot_requires_complete_address_tuple(void)
+{
+	assert(dhcp_wan_route_transition_man_gateway_snapshot_status(
+		"", 1, 0, 0) == 0);
+	assert(dhcp_wan_route_transition_man_gateway_snapshot_status(
+		"0.0.0.0", 1, 0, 0) == 0);
+	assert(dhcp_wan_route_transition_man_gateway_snapshot_status(
+		"192.0.2.1", 1, 1, 1) == 0);
+	assert(dhcp_wan_route_transition_man_gateway_snapshot_status(
+		"192.0.2.1", 0, 1, 1) == 0);
+	assert(dhcp_wan_route_transition_man_gateway_snapshot_status(
+		"192.0.2.1", 1, 0, 1) == EINVAL);
+	assert(dhcp_wan_route_transition_man_gateway_snapshot_status(
+		"192.0.2.1", 1, 1, 0) == EINVAL);
+	assert(dhcp_wan_route_transition_man_gateway_snapshot_status(
+		"192.0.2.1", 1, 0, 0) == EINVAL);
+	assert(dhcp_wan_route_transition_man_gateway_snapshot_status(
+		"0.0.0.0", 0, 1, 1) == EINVAL);
+	assert(dhcp_wan_route_transition_man_gateway_snapshot_status(
+		"192.0.2.999", 1, 1, 1) == EINVAL);
+	assert(dhcp_wan_route_transition_man_gateway_snapshot_status(
+		"192.0.2.1", 1, 2, 1) == EINVAL);
+}
+
+static void
 test_classless_direct_default_suppresses_legacy_gateway_route(void)
 {
 	assert(dhcp_wan_route_transition_old_default_is_manifest_direct(
@@ -594,6 +619,7 @@ main(void)
 {
 	test_previous_gateway_cleanup_requires_usable_unicast();
 	test_old_gateway_snapshot_requires_empty_or_safe_value();
+	test_man_gateway_snapshot_requires_complete_address_tuple();
 	test_classless_direct_default_suppresses_legacy_gateway_route();
 	test_rollback_restores_only_confirmed_deleted_routes();
 	test_route_transition_attempts_all_deletes_and_both_rollbacks();

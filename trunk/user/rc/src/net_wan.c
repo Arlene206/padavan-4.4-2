@@ -5680,12 +5680,14 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 		is_man_dns_auto = dns_enabled > 0;
 	}
 
-	route_status = dhcp_wan_route_transition_old_gateway_snapshot_status(
-		man_gate, 1);
+	route_status = dhcp_wan_route_transition_man_gateway_snapshot_status(
+		man_gate, 1,
+		dhcp_lease_ipv4_is_valid(man_addr),
+		dhcp_lease_netmask_is_valid(man_mask));
 	if (route_status != 0) {
 		status = route_status_accumulate(status, route_status);
 		logmessage(LOGNAME,
-			   "invalid persisted MAN gateway on %s (status=%d); preserving route metadata for retry",
+			   "invalid persisted MAN gateway/address/netmask tuple on %s (status=%d); preserving route metadata for retry",
 			   man_ifname, route_status);
 	}
 

@@ -80,6 +80,31 @@ dhcp_wan_route_transition_old_gateway_snapshot_status(
 }
 
 /*
+ * A usable MAN unicast gateway may also own a host route and DNS host routes.
+ * They can be removed only when the same persisted address/netmask tuple
+ * that authorized their installation is still available. Empty/direct
+ * gateways do not use that legacy gateway-route path; their DHCP default
+ * remains owned by the route manifest.
+ */
+static inline int
+dhcp_wan_route_transition_man_gateway_snapshot_status(
+	const char *gateway, int allow_direct,
+	int address_is_valid, int netmask_is_valid)
+{
+	int status;
+
+	if ((address_is_valid != 0 && address_is_valid != 1) ||
+	    (netmask_is_valid != 0 && netmask_is_valid != 1))
+		return EINVAL;
+	status = dhcp_wan_route_transition_old_gateway_snapshot_status(
+		gateway, allow_direct);
+	if (status != 0 || !gateway[0] ||
+	    (allow_direct && strcmp(gateway, "0.0.0.0") == 0))
+		return status;
+	return address_is_valid && netmask_is_valid ? 0 : EINVAL;
+}
+
+/*
  * A direct classless /0 is installed only through the DHCP route manifest:
  * the gateway helper intentionally does not add a second default for the
  * exact 0.0.0.0 next-hop sentinel. Do not delete or recreate that absent
