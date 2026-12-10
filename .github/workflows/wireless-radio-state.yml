@@ -2319,7 +2319,7 @@ jobs:
               assert "cannot resolve effective radio schedule" in body
               assert "cannot inspect main AP interface" in body
           auth_test = (root / "tests/wireless_radio_policy.c").read_text()
-          assert "test_8021x_main_ap_vif_gate_ignores_other_vifs" in auth_test
+          assert "test_wireless_radio_main_ap_vif_gate_ignores_other_vifs" in auth_test
           assert "test_8021x_target_follows_radio_schedule" in auth_test
 
           print("Wireless 802.1X checked authentication-selector source contract: PASS")

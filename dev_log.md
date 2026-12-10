@@ -2,7 +2,8 @@
 
 - `find_wlan_if_up()` returns the first administratively-up VIF in priority order: main AP, guest AP, AP-client and WDS. The 802.1X launch path used that generic result as proof of readiness even though `rt2860apd` and `rtinicapd` are explicitly bound to `IFNAME_5G_MAIN` and `IFNAME_2G_MAIN`. A live guest/APCLI/WDS with the main AP down could therefore launch an authenticator against a down/nonexistent main interface.
 - Both startup paths now probe the exact main AP flags and only read the auth selector / launch the daemon when that VIF is up. `ENODEV` means the optional main VIF is absent; other probe errors fail closed and remain visible. Generic first-up VIF selection remains for per-radio RSSI settings.
-- Added GNU89 policy coverage for main-up, main-down, absent, permission-error, unknown-error and invalid-output cases. Updated the wireless workflow source contract to require the exact main interface probe before authenticator startup. Exact-head Wireless radio state and XY-C1 runs are pending; no firmware/TRX or physical-router claim yet.
+- Added GNU89 policy coverage for main-up, main-down, absent, permission-error, unknown-error and invalid-output cases.
+- First exact-head run `48471092713` compiled and ran the policy tests successfully, then the production-source checker failed because its new regression marker omitted the `wireless_` prefix. Corrected the checker to match the actual test function; rerun the full source contract on the follow-up SHA. Updated the wireless workflow source contract to require the exact main interface probe before authenticator startup. Exact-head Wireless radio state and XY-C1 runs are pending; no firmware/TRX or physical-router claim yet.
 
 ---
 
