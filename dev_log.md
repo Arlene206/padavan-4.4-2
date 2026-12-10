@@ -1,9 +1,15 @@
+## 2026-12-10 — Exercise WAN DHCP route-transition rollback policy
+
+- Added direct GNU89 tests for `dhcp_wan_route_transition_apply()` and snapshot-abort handling: complete delete inventory before rollback, attempt both address and route restoration after an error, treat already-absent routes as idempotent success, preserve the primary snapshot error, and reject invalid/no-op requests without network mutations.
+- No production behavior change was made because the bounded caller review did not establish a separate source defect. The tests make rollback ordering/error precedence observable before further review of the initial BOUND/static-route caller.
+- Exact WAN DHCP callback stability #48501365443 and process inventory #48501365464 passed on `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d`; AP/router mode #48501365518 and HTTPD #48501365340 also passed. XY-C1 #48501365523 and NVRAM #48501365379 were in progress at the last poll.
+
 ## 2026-12-10 — Preflight both FRP roles before lifecycle signalling
 
 - `frp_signal_all()` previously completed and signalled the FRPC inventory before it even scanned FRPS. If FRPS procfs identity then became UNKNOWN, the stop operation failed closed against KILL escalation but had already partially stopped the paired service.
 - Changed signalling to stage both complete role snapshots, revalidate every staged PID generation across both roles, and only then enter the immediate per-PID pre-signal identity check. The Linux 4.4 race window is still narrowed by the final check; no pidfd guarantee is claimed. Name-based signalling remains forbidden.
 - Added a two-role regression with valid FRPC metadata and an extant FRPS process whose status file is unreadable. The entire batch now returns UNKNOWN with an empty signal log. The PID-reuse injection moved to the immediate pre-signal recheck, and the source checker enforces the cross-role preflight ordering.
-- Exact FRP lifecycle, Process inventory and XY-C1 Actions will be checked on this commit. No physical-router L4 validation is claimed.
+- Exact FRP lifecycle #48501123861, process inventory #48501123718, HTTPD #48501123781 and AI handoff #48501123880 passed on commit `32185b3e518cc9fb1cea4d45948c03774cb87ab4`; XY-C1 #48501123843 remained in progress at the last poll. No physical-router L4 validation is claimed.
 
 ## 2026-12-10 — Verify NFS kernel-module unload postconditions without changing best-effort teardown
 

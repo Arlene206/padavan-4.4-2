@@ -1,10 +1,9 @@
-## 2026-12-10 — NFS unload postconditions, Optware retry recovery and BusyBox compatibility
+## 2026-12-10 — WAN DHCP rollback coverage and FRP paired-role preflight
 
-- NFS teardown now distinguishes absent modules from unreadable sysfs state, skips busy/unknown modules, verifies removal with postflight presence/refcount checks, preserves dependency order and caller errno, and remains best-effort for storage detach. GNU89/ASan/UBSan policy and source integration passed NFS run #48500012762 on `5b22a56b99c0382659cd22de320eb4ea41c46c27`.
-- Optware no-mount eject retry completes interrupted home-link/localtime restoration instead of returning false success. Exact ash/storage regression #48498897188 passed on descendant SHA `b6ceffbb421bb6eb3f8cc9e4367fde43a7e581c8`.
-- BusyBox `readlink -f` support was enabled for the packaged Aria2 launcher; firmware applet smoke coverage and dependent lifecycle-contract corrections were added. Transmission process-inventory and ash-fixture checker follow-ups are recorded in `a804e15d...` and `78288aab...`.
-- On current SHA `5b22a56b99c0382659cd22de320eb4ea41c46c27`, AI handoff #48500012800 passed. Process inventory #48500012663, XY-C1 #48500012670, USB hotplug #48500012920 and NVRAM audit #48500012804 were still in progress at last poll.
-- Next: poll those exact runs, then continue the WAN DHCP initial-BOUND/static-route transaction review. No fresh WAN defect is claimed from the bounded review.
+- `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d` adds direct WAN DHCP route-transition policy regressions for delete ordering, two-part rollback, idempotent absent routes, snapshot abort/error precedence and invalid/no-op requests. Exact WAN DHCP callback workflow #48501365443 and process inventory #48501365464 passed.
+- Concurrent `32185b3e518cc9fb1cea4d45948c03774cb87ab4` fixes FRP paired-role partial signalling: both FRPC/FRPS inventories and PID generations are validated before signals. Exact FRP lifecycle #48501123861, process inventory #48501123718 and XY-independent source checks passed; XY-C1 #48501123843 was still in progress.
+- On source/test SHA `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d`, AP/router mode #48501365518 and HTTPD #48501365340 passed; XY-C1 #48501365523 and NVRAM audit #48501365379 remained in progress.
+- Next: poll those exact runs and continue the bounded WAN DHCP initial-BOUND/static-route caller review. No new source defect is claimed from the current review.
 
 ---
 
