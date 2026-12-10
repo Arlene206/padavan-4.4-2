@@ -167,5 +167,34 @@ jobs:
           assert "wireless_guest_restart_fail_closed(isolation_status)" in compact_restore
           assert "wireless_restart_rollback_status(status,isolation_status)" in compact_restore
           assert "test_stop_failure_rollback_preserves_restore_and_isolation_errors" in restore_tests
+
+          wan_rollback_helper = body(
+              "wireless_restart_reconcile_apcli_wan(int primary_is_5g, int primary_radio_on,"
+              " int peer_restarted, int peer_radio_on)"
+          )
+          compact_wan_rollback = "".join(wan_rollback_helper.split())
+          assert "check_apcli_wan(primary_is_5g,primary_radio_on,peer_restarted,peer_radio_on)" in compact_wan_rollback
+          assert "if(status!=0)" in compact_wan_rollback
+
+          for signature, primary_band, peer_radio in (
+              ("restart_wifi_wl(int radio_on, int need_reload_conf)", 1, "rt_radio_on"),
+              ("restart_wifi_rt(int radio_on, int need_reload_conf)", 0, "wl_radio_on"),
+          ):
+              restart_body = body(signature)
+              compact_restart = "".join(restart_body.split())
+              assert compact_restart.count("wireless_restart_reconcile_apcli_wan(") == 5
+              assert f"wireless_restart_reconcile_apcli_wan({primary_band},radio_on,0,0)" in compact_restart
+              assert (
+                  f"wireless_restart_reconcile_apcli_wan({primary_band},radio_on,need_reload_conf,{peer_radio})"
+                  in compact_restart
+              )
+              own_auth = "stop_8021x_wl" if primary_band else "stop_8021x_rt"
+              own_auth_gate = f"stop_status={own_auth}();if(stop_status!=0)"
+              own_auth_pos = compact_restart.index(own_auth_gate)
+              own_return = compact_restart.index("returnstop_status;", own_auth_pos)
+              assert compact_restart.index(
+                  f"wireless_restart_reconcile_apcli_wan({primary_band},radio_on,need_reload_conf,{peer_radio})",
+                  own_auth_pos,
+              ) < own_return
           print("Wireless restart marker, DBDC recovery and stop-failure rollback regressions: PASS")
           PY

@@ -2601,6 +2601,20 @@ wireless_restart_restore_band(int is_5g, int radio_on)
     return wireless_restart_rollback_status(status, isolation_status);
 }
 
+static void
+wireless_restart_reconcile_apcli_wan(int primary_is_5g, int primary_radio_on,
+                                     int peer_restarted, int peer_radio_on)
+{
+    int status;
+
+    status = check_apcli_wan(primary_is_5g, primary_radio_on,
+                             peer_restarted, peer_radio_on);
+    if (status != 0)
+        logmessage(LOGNAME,
+                   "%s wireless stop rollback WAN recovery failed (status=%d)",
+                   primary_is_5g ? "5GHz" : "2.4GHz", status);
+}
+
 int
 restart_wifi_wl(int radio_on, int need_reload_conf)
 {
@@ -2637,6 +2651,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	if (stop_wifi_all_wl() < 0) {
 		logmessage(LOGNAME, "5GHz wireless restart aborted: previous interfaces did not all stop; restoring them");
 		rollback_status = wireless_restart_restore_band(1, radio_on);
+		wireless_restart_reconcile_apcli_wan(1, radio_on, 0, 0);
 		(void)rollback_status;
 		return -EIO;
 	}
@@ -2646,6 +2661,8 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			logmessage(LOGNAME, "dual-band wireless restart aborted: 2.4GHz interfaces did not all stop; restoring both radios");
 			rollback_status = wireless_restart_restore_band(1, radio_on);
 			rollback_peer_status = wireless_restart_restore_band(0, rt_radio_on);
+			wireless_restart_reconcile_apcli_wan(
+				1, radio_on, need_reload_conf, rt_radio_on);
 			(void)rollback_status;
 			(void)rollback_peer_status;
 			return -EIO;
@@ -2662,6 +2679,12 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			(void)rollback_peer_status;
 		}
 #endif
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+		wireless_restart_reconcile_apcli_wan(
+			1, radio_on, need_reload_conf, rt_radio_on);
+#else
+		wireless_restart_reconcile_apcli_wan(1, radio_on, 0, 0);
+#endif
 		(void)rollback_status;
 		return stop_status;
 	}
@@ -2675,6 +2698,8 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			auth_start_status = start_8021x_wl();
 			if (auth_start_status != 0)
 				logmessage(LOGNAME, "5GHz 802.1X recovery after peer stop failure also failed (status=%d)", auth_start_status);
+			wireless_restart_reconcile_apcli_wan(
+				1, radio_on, need_reload_conf, rt_radio_on);
 			(void)rollback_status;
 			(void)rollback_peer_status;
 			return stop_status;
@@ -2814,6 +2839,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	if (stop_wifi_all_rt() < 0) {
 		logmessage(LOGNAME, "2.4GHz wireless restart aborted: previous interfaces did not all stop; restoring them");
 		rollback_status = wireless_restart_restore_band(0, radio_on);
+		wireless_restart_reconcile_apcli_wan(0, radio_on, 0, 0);
 		(void)rollback_status;
 		return -EIO;
 	}
@@ -2823,6 +2849,8 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 			logmessage(LOGNAME, "dual-band wireless restart aborted: 5GHz interfaces did not all stop; restoring both radios");
 			rollback_status = wireless_restart_restore_band(0, radio_on);
 			rollback_peer_status = wireless_restart_restore_band(1, wl_radio_on);
+			wireless_restart_reconcile_apcli_wan(
+				0, radio_on, need_reload_conf, wl_radio_on);
 			(void)rollback_status;
 			(void)rollback_peer_status;
 			return -EIO;
@@ -2839,6 +2867,12 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 			(void)rollback_peer_status;
 		}
 #endif
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+		wireless_restart_reconcile_apcli_wan(
+			0, radio_on, need_reload_conf, wl_radio_on);
+#else
+		wireless_restart_reconcile_apcli_wan(0, radio_on, 0, 0);
+#endif
 		(void)rollback_status;
 		return stop_status;
 	}
@@ -2852,6 +2886,8 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 			auth_start_status = start_8021x_rt();
 			if (auth_start_status != 0)
 				logmessage(LOGNAME, "2.4GHz 802.1X recovery after peer stop failure also failed (status=%d)", auth_start_status);
+			wireless_restart_reconcile_apcli_wan(
+				0, radio_on, need_reload_conf, wl_radio_on);
 			(void)rollback_status;
 			(void)rollback_peer_status;
 			return stop_status;
