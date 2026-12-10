@@ -50,6 +50,19 @@ test_deconfig_metadata_restores_static_values_and_clears_dhcp_options(void)
 }
 
 static void
+test_deconfig_legacy_gateway_cleanup_skips_manifest_direct_default(void)
+{
+	/* The manifest owns this tuple; a shared route must survive this owner. */
+	assert(!lan_dhcp_deconfig_legacy_gateway_delete_required("0.0.0.0", 1));
+	/* Ordinary and upgrade-compatible legacy gateways retain their cleanup. */
+	assert(lan_dhcp_deconfig_legacy_gateway_delete_required("192.0.2.1", 1));
+	assert(lan_dhcp_deconfig_legacy_gateway_delete_required("192.0.2.1", 1));
+	assert(!lan_dhcp_deconfig_legacy_gateway_delete_required("192.0.2.1", 0));
+	assert(!lan_dhcp_deconfig_legacy_gateway_delete_required("", 1));
+	assert(!lan_dhcp_deconfig_legacy_gateway_delete_required(NULL, 1));
+}
+
+static void
 test_lan_lease_duration_requires_canonical_client_value(void)
 {
 	unsigned int seconds = 0;
@@ -292,6 +305,7 @@ int
 main(void)
 {
 	test_deconfig_metadata_restores_static_values_and_clears_dhcp_options();
+	test_deconfig_legacy_gateway_cleanup_skips_manifest_direct_default();
 	test_lan_route_transition_rebuilds_only_for_new_or_changed_tuple();
 	test_deconfig_resolver_waits_for_static_gateway_route();
 	test_lan_lease_duration_requires_canonical_client_value();

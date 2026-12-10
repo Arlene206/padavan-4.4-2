@@ -3398,7 +3398,13 @@ lan_down_auto(char *lan_ifname)
 	 * address. A failed delete must keep the old lease fields intact so a
 	 * later callback still knows which route needs reconciliation.
 	 */
-	if (is_valid_ipv4(snapshot.lease_gateway)) {
+	/*
+	 * Keep the permissive legacy validator for upgrade cleanup, but do not
+	 * issue a second raw delete for a direct classless default. The manifest
+	 * cleanup above may intentionally leave that route for another owner.
+	 */
+	if (lan_dhcp_deconfig_legacy_gateway_delete_required(
+		    snapshot.lease_gateway, is_valid_ipv4(snapshot.lease_gateway))) {
 		route_status = route_status_idempotent_delete(
 			route_del(lan_ifname, 0, "0.0.0.0",
 				  snapshot.lease_gateway, "0.0.0.0"));

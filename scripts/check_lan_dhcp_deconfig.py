@@ -1073,6 +1073,15 @@ assert "wan_ipv4_literal_is_usable_unicast(lan_ip)" in lan
 # Retain the permissive legacy parse only on delete/cleanup paths, so routes
 # created by an earlier firmware version can still be removed during upgrade.
 assert "is_valid_ipv4(ap_gateway)" in lan
-assert "is_valid_ipv4(snapshot.lease_gateway)" in cleanup
+legacy_gateway_delete = c_function_body(
+    callback_policy, "lan_dhcp_deconfig_legacy_gateway_delete_required("
+)
+assert 'strcmp(gateway, "0.0.0.0") != 0' in legacy_gateway_delete
+assert "if (!legacy_ipv4_valid || !gateway || !gateway[0])" in legacy_gateway_delete
+assert (
+    "lan_dhcp_deconfig_legacy_gateway_delete_required( snapshot.lease_gateway, "
+    "is_valid_ipv4(snapshot.lease_gateway))"
+) in compact(cleanup)
+assert "test_deconfig_legacy_gateway_cleanup_skips_manifest_direct_default" in callback_test
 
 print("LAN DHCP and IPTV deconfig transactional retry contract: PASS")

@@ -28,6 +28,23 @@ lan_dhcp_status_metadata_prepare(
 	values[3].previous_value = previous_gateway;
 }
 
+/*
+ * The LAN route-owner manifest removes classless routes before the legacy
+ * gateway cleanup runs. A direct classless /0 may still be installed because
+ * another owner references it; never raw-delete its 0.0.0.0 next-hop tuple.
+ *
+ * Keep the legacy IPv4 validity result supplied by the caller so deconfig can
+ * still clean up older firmware's inet_aton()-accepted gateway spellings.
+ */
+static inline int
+lan_dhcp_deconfig_legacy_gateway_delete_required(const char *gateway,
+						 int legacy_ipv4_valid)
+{
+	if (!legacy_ipv4_valid || !gateway || !gateway[0])
+		return 0;
+	return strcmp(gateway, "0.0.0.0") != 0;
+}
+
 /* The static LAN identity and DHCP-only options form one deconfig commit. */
 #define LAN_DHCP_DECONFIG_METADATA_COUNT 10
 
