@@ -105,9 +105,9 @@ assert "rtl8367c_vlan_mode_apply(" in mode_entrypoint
 for name in ("rtk_hal_clear_vlan", "rtk_hal_vlan_tag", "rtk_hal_vlan_mode"):
     assert re.search(r"int\s+" + name + r"\s*\(", hal_header)
 phy_ioctl = ioctl.index("case SW_IOCTL_GET_PHY_STATUS:")
-assert re.search(r"ret\\s*=\\s*rtk_hal_get_phy_status\\(ioctl_data\\)\\s*;", ioctl[phy_ioctl:])
+assert re.search(r"ret\s*=\s*rtk_hal_get_phy_status\(ioctl_data\)\s*;", ioctl[phy_ioctl:])
 dump_ioctl = ioctl.index("case SW_IOCTL_DUMP_VLAN:")
-assert re.search(r"ret\\s*=\\s*rtk_hal_dump_vlan\\(\\)\\s*;", ioctl[dump_ioctl:])
+assert re.search(r"ret\s*=\s*rtk_hal_dump_vlan\(\)\s*;", ioctl[dump_ioctl:])
 
 for command, function in (
     ("SW_IOCTL_CLEAR_VLAN", "rtk_hal_clear_vlan"),
