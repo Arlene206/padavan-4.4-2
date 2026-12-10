@@ -794,6 +794,71 @@ test_incomplete_shutdown_is_reported(void)
 	       wireless_radio_shutdown_result(0) >= 0;
 }
 
+typedef struct wireless_radio_disable_test_context {
+	const char *failed_ifname;
+	const char *const *expected_ifnames;
+	size_t expected_count;
+	size_t call_count;
+	int order_mismatch;
+} wireless_radio_disable_test_context_t;
+
+static int
+wireless_radio_test_disable_interface(void *opaque, const char *ifname)
+{
+	wireless_radio_disable_test_context_t *context =
+		(wireless_radio_disable_test_context_t *)opaque;
+	const char *expected = NULL;
+
+	if (!context || !ifname)
+		return 0;
+	if (context->call_count < context->expected_count)
+		expected = context->expected_ifnames[context->call_count];
+	if (!expected || strcmp(expected, ifname) != 0)
+		context->order_mismatch = 1;
+	++context->call_count;
+	return !context->failed_ifname ||
+		strcmp(context->failed_ifname, ifname) != 0;
+}
+
+static int
+test_inactive_vif_cleanup_attempts_every_interface(void)
+{
+	static const char *const ifnames[] = {
+		"wds3", "wds2", "wds1", "wds0"
+	};
+	wireless_radio_disable_test_context_t context = {
+		"wds2", ifnames, sizeof(ifnames) / sizeof(ifnames[0]), 0, 0
+	};
+	int all_stopped;
+
+	all_stopped = wireless_radio_disable_interfaces(
+		ifnames, sizeof(ifnames) / sizeof(ifnames[0]),
+		wireless_radio_test_disable_interface, &context, 1);
+	if (all_stopped || context.call_count != 4 || context.order_mismatch)
+		return 1;
+
+	context.failed_ifname = NULL;
+	context.call_count = 0;
+	context.order_mismatch = 0;
+	all_stopped = wireless_radio_disable_interfaces(
+		ifnames, sizeof(ifnames) / sizeof(ifnames[0]),
+		wireless_radio_test_disable_interface, &context, 1);
+	if (!all_stopped || context.call_count != 4 || context.order_mismatch)
+		return 1;
+
+	context.call_count = 0;
+	context.order_mismatch = 0;
+	all_stopped = wireless_radio_disable_interfaces(
+		ifnames, sizeof(ifnames) / sizeof(ifnames[0]),
+		wireless_radio_test_disable_interface, &context, 0);
+	if (all_stopped || context.call_count != 4 || context.order_mismatch)
+		return 1;
+
+	return wireless_radio_disable_interfaces(
+		NULL, 1, wireless_radio_test_disable_interface, &context, 1) != 0 ||
+		wireless_radio_disable_interfaces(ifnames, 4, NULL, &context, 1) != 0;
+}
+
 static int
 test_startup_failure_is_sticky(void)
 {
@@ -1810,6 +1875,7 @@ main(void)
 	    test_shutdown_failure_is_sticky() ||
 	    test_inic_monitor_shutdown_failure_still_attempts_safe_teardown() ||
 	    test_incomplete_shutdown_is_reported() ||
+	    test_inactive_vif_cleanup_attempts_every_interface() ||
 	    test_startup_failure_is_sticky() ||
 	    test_mlme_publish_failure_is_reported() ||
 	    test_incomplete_startup_is_reported() ||

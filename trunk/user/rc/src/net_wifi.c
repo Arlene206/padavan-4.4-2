@@ -424,6 +424,60 @@ wireless_stop_interface(const char *ifname, const char *bridge_ifname)
 	return 1;
 }
 
+#if BOARD_HAS_5G_RADIO
+static const char *const wireless_wl_ap_ifnames[] = {
+	IFNAME_5G_GUEST, IFNAME_5G_MAIN
+};
+static const char *const wireless_wl_wds_ifnames[] = {
+	IFNAME_5G_WDS3, IFNAME_5G_WDS2, IFNAME_5G_WDS1, IFNAME_5G_WDS0
+};
+static const char *const wireless_wl_apcli_ifnames[] = {
+	IFNAME_5G_APCLI
+};
+#endif
+#if !defined(USE_RT3352_MII)
+static const char *const wireless_rt_ap_ifnames[] = {
+	IFNAME_2G_GUEST, IFNAME_2G_MAIN
+};
+#endif
+static const char *const wireless_rt_wds_ifnames[] = {
+	IFNAME_2G_WDS3, IFNAME_2G_WDS2, IFNAME_2G_WDS1, IFNAME_2G_WDS0
+};
+static const char *const wireless_rt_apcli_ifnames[] = {
+	IFNAME_2G_APCLI
+};
+
+static int
+wireless_startup_disable_interface(void *opaque, const char *ifname)
+{
+	int status;
+
+	(void)opaque;
+	if (!ifname || !ifname[0])
+		return 0;
+
+	status = wif_control(ifname, 0);
+	if (!wireless_radio_interface_stop_succeeded(status)) {
+		logmessage(LOGNAME,
+			   "%s: failed to bring inactive wireless interface %s down (status=%d)",
+			   __func__, ifname, status);
+		return 0;
+	}
+	return 1;
+}
+
+static void
+wireless_startup_disable_interfaces(int *all_started,
+				    const char *const *ifnames,
+				    size_t count)
+{
+	if (!all_started)
+		return;
+	*all_started = wireless_radio_disable_interfaces(
+		ifnames, count, wireless_startup_disable_interface,
+		NULL, *all_started);
+}
+
 typedef struct wireless_apcli_cleanup_context {
 	const char *ifname;
 	int bridge_managed;
@@ -2079,6 +2133,9 @@ start_wifi_ap_wl(int radio_on)
 	// check WDS only, ApCli only or Radio disabled
 	if (i_mode_x == 1 || i_mode_x == 3 || !radio_on)
 	{
+		wireless_startup_disable_interfaces(
+			&all_started, wireless_wl_ap_ifnames,
+			sizeof(wireless_wl_ap_ifnames) / sizeof(wireless_wl_ap_ifnames[0]));
 		wireless_bridge_membership_record(&all_started, IFNAME_5G_GUEST, 0);
 		wireless_bridge_membership_record(&all_started, IFNAME_5G_MAIN, 0);
 	}
@@ -2238,6 +2295,9 @@ start_wifi_ap_rt(int radio_on)
 		if (!is_ap_mode)
 			wireless_bridge_membership_record(&all_started, IFNAME_INIC_GUEST_VLAN, 0);
 #else
+		wireless_startup_disable_interfaces(
+			&all_started, wireless_rt_ap_ifnames,
+			sizeof(wireless_rt_ap_ifnames) / sizeof(wireless_rt_ap_ifnames[0]));
 		wireless_bridge_membership_record(&all_started, IFNAME_2G_GUEST, 0);
 		wireless_bridge_membership_record(&all_started, IFNAME_2G_MAIN, 0);
 #endif
@@ -2371,6 +2431,9 @@ start_wifi_wds_wl(int radio_on)
 	}
 
 cleanup_wds:
+	wireless_startup_disable_interfaces(
+		&all_started, wireless_wl_wds_ifnames,
+		sizeof(wireless_wl_wds_ifnames) / sizeof(wireless_wl_wds_ifnames[0]));
 	wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS3, 0);
 	wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS2, 0);
 	wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS1, 0);
@@ -2457,6 +2520,9 @@ start_wifi_wds_rt(int radio_on)
 	}
 
 cleanup_wds:
+	wireless_startup_disable_interfaces(
+		&all_started, wireless_rt_wds_ifnames,
+		sizeof(wireless_rt_wds_ifnames) / sizeof(wireless_rt_wds_ifnames[0]));
 #if !defined(USE_RT3352_MII)
 	wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS3, 0);
 	wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS2, 0);
@@ -2532,6 +2598,9 @@ start_wifi_apcli_wl(int radio_on)
 		}
 #endif
 	} else {
+		wireless_startup_disable_interfaces(
+			&all_started, wireless_wl_apcli_ifnames,
+			sizeof(wireless_wl_apcli_ifnames) / sizeof(wireless_wl_apcli_ifnames[0]));
 		wireless_bridge_membership_record(&all_started, ifname_apcli, 0);
 	}
 #endif
@@ -2613,11 +2682,14 @@ start_wifi_apcli_rt(int radio_on)
 #endif
 #endif
 	}
+else {
+		wireless_startup_disable_interfaces(
+			&all_started, wireless_rt_apcli_ifnames,
+			sizeof(wireless_rt_apcli_ifnames) / sizeof(wireless_rt_apcli_ifnames[0]));
 #if !defined(USE_RT3352_MII)
-	else {
 		wireless_bridge_membership_record(&all_started, ifname_apcli, 0);
-	}
 #endif
+	}
 
 	return wireless_radio_startup_result(all_started);
 }

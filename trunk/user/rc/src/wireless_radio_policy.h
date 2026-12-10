@@ -530,6 +530,31 @@ wireless_radio_shutdown_result(int all_stopped)
 	return all_stopped ? 0 : -EIO;
 }
 
+typedef int (*wireless_radio_disable_interface_step)(void *context,
+                                                       const char *ifname);
+
+static inline int
+wireless_radio_disable_interfaces(
+    const char *const *ifnames, size_t count,
+    wireless_radio_disable_interface_step disable_interface,
+    void *context, int all_stopped)
+{
+    size_t i;
+
+    if ((!ifnames && count != 0) || !disable_interface)
+        return 0;
+
+    for (i = 0; i < count; ++i) {
+        int stop_succeeded = ifnames[i] && ifnames[i][0] ?
+            disable_interface(context, ifnames[i]) : 0;
+
+        all_stopped = wireless_radio_shutdown_status(
+            all_stopped, stop_succeeded);
+    }
+
+    return all_stopped;
+}
+
 /*
  * Preserve an incomplete interface-up result while WDS startup continues
  * attempting the remaining configured interfaces.
