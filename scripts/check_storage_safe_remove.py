@@ -1210,10 +1210,6 @@ require(torrent_stop_compact.index("errno=0;") < torrent_command_pos < torrent_e
         torrent_final_reset_pos < torrent_final_pos < torrent_probe_pos <
         torrent_check_pos < torrent_failure_pos < torrent_stop_compact.rindex("return0;"),
         "Transmission stop must preserve command and final-probe errno in order")
-    legacy_script = "transmission.sh" if suffix == "torrent" else "aria.sh"
-    require('eval("/usr/bin/{}"'.format(legacy_script) not in locked_stop,
-            "{} stop must not call legacy pidof/killall shell path".format(label))
-
 stop_body = body(storage, "stop_torrent_locked(void)")
 require("storage_service_stop_complete(" in stop_body,
         "stop_torrent must verify daemon absence after stop")

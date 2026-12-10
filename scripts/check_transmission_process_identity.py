@@ -148,9 +148,9 @@ if "Exercise Transmission reload status propagation" not in _transmission_identi
 
 
 
-// The C storage manager must consume the same strict identity contract as the
-// Transmission shell controller; generic process-name inventory does not
-// validate the pinned config-directory inode and complete launch argv.
+# The C storage manager must consume the same strict identity contract as the
+# Transmission shell controller; generic process-name inventory does not
+# validate the pinned config-directory inode and complete launch argv.
 _storage_source = (root / "trunk/user/rc/src/services_stor.c").read_text(encoding="utf-8")
 
 
