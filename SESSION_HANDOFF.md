@@ -3,7 +3,7 @@
 ## Repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Source/test checkpoint: `5b22a56b99c0382659cd22de320eb4ea41c46c27`. This handoff/documentation commit will advance `main` once by normal fast-forward.
+- Source/test checkpoint: `5b22a56b99c0382659cd22de320eb4ea41c46c27`. Documentation-only descendants carry this handoff and roadmap; the recorded source/test checkpoint is unchanged.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must remain untouched.
 - Work stayed on `main`; each multi-file write used one complete Git tree/commit and a non-forced ref update with `expected_sha`. No development branch, PR or force push.
 - Startup protocol/handoff recovery was completed once. Do not repeat the startup audit.
@@ -34,22 +34,22 @@
 All results below were queried for the stated exact commit SHA:
 
 - On `b6ceffbb421bb6eb3f8cc9e4367fde43a7e581c8`: USB storage hotplug/Optware regression `#48498897188` PASS; HTTPD security `#48498897245` PASS.
-- On `b84b3e8014a429774ec7ba510abd8fa07d4e0fcf`: ZeroTier lifecycle `#48498784244`, process inventory `#48498784185`, WAN route operation status `#48498784203), and XY-C1 Firmware Validation `#48498784271` PASS.
+- On `b84b3e8014a429774ec7ba510abd8fa07d4e0fcf`: ZeroTier lifecycle `#48498784244`, process inventory `#48498784185`, WAN route operation status `#48498784203`, and XY-C1 Firmware Validation `#48498784271` PASS.
 - On `a804e15db206e1be136131d76e48db8ac4d81ee6`: LLTD `#48499396529` and HTTPD `#48499396968` PASS. Process inventory `#48499396506` failed at a stale checker expectation for host `readlink -f`; the ash-safe resolver was already in use and the checker was corrected in `78288aab8762459c3042517818156c9eb7d4e89a`.
 - On `78288aab8762459c3042517818156c9eb7d4e89a`: LLTD `#48499807028` and HTTPD `#48499807059` PASS. Process inventory `#48499807168` remained in progress at the last observed poll and was superseded by the later main commit.
-- On current source/test SHA `5b22a56b99c0382659cd22de320eb4ea41c46c27`: NFS daemon start/reload `#48500012762` PASS; AI handoff contract `#48500012800` PASS. Process inventory `#48500012663` (job `148991822391`) was IN_PROGRESS at “Verify Optware lifecycle lock and startup/teardown regressions”; XY-C1 `#48500012670`, USB hotplug `#48500012920` and NVRAM audit `#48500012804` were also IN_PROGRESS at the last poll. Poll exact run IDs; do not infer a pass.
-- Superseded-SHA failures in this slice were stale fixture/checker contracts corrected by later commits, not confirmed product failures. The current process rerun remains pending.
+- On source/test SHA `5b22a56b99c0382659cd22de320eb4ea41c46c27`: NFS daemon start/reload `#48500012762`, process inventory `#48500012663` (job `148991822391`), USB hotplug `#48500012920`, NVRAM audit `#48500012804` and AI handoff contract `#48500012800` all PASS. XY-C1 `#48500012670` remained IN_PROGRESS at “Build XY-C1”; do not infer a product-build pass. The documentation-only commit `b7f9e402fdffcf41065e3943ff420495925bf42c` triggered AI handoff recheck `#48500496668`, which was IN_PROGRESS at last poll; this handoff status refresh will also trigger an exact-head docs check.
+- Superseded-SHA failures in this slice were stale fixture/checker contracts corrected by later commits, not confirmed product failures. Source/test checks now pass; only the XY-C1 cross-build and final documentation-contract rerun remain pending at the last poll.
 
 ## Exact first action for the next GPT
 
-1. Poll `#48500012663`, `#48500012670`, `#48500012920` and `#48500012804` against exact SHA `5b22a56b99c0382659cd22de320eb4ea41c46c27`. Triage the first failing job/log; never weaken production safety contracts to satisfy stale assertions.
+1. Poll XY-C1 `#48500012670` against exact SHA `5b22a56b99c0382659cd22de320eb4ea41c27` and the final AI handoff contract run triggered by the latest documentation-only commit. If either fails, inspect the exact job log and fix the underlying issue.
 2. Continue a distinct WAN DHCP route-transition review in `trunk/user/rc/src/net_wan.c`, centered on initial BOUND/static-route setup and teardown snapshot callbacks. The current callback table attempts both old-address and old-route rollback operations and aggregates route statuses; no new defect was established in the bounded pass. Do not repeat completed wireless restart, Aria2 identity, safe-remove, NFS export or Optware audits.
 3. Re-fetch `main` and the immutable backup before the next write. Keep each source/test correction in one complete tree/commit with a non-forced `expected_sha` update.
 
 ## Verification boundary
 
 - NFS module-unload policy, NFS lifecycle, Optware hotplug/ash regressions and the named lifecycle workflows passed only on the exact SHAs listed above.
-- Process inventory, XY-C1, USB hotplug and NVRAM checks on current SHA `5b22a56b99c0382659cd22de320eb4ea41c46c27` remained in progress at last poll.
+- NFS, process inventory, USB hotplug, NVRAM and the first AI handoff contract run passed on source/test SHA `5b22a56b99c0382659cd22de320eb4ea41c46c27`. XY-C1 cross-build remained in progress. The follow-up AI docs check on documentation-only descendant `b7f9e402fdffcf41065e3943ff420495925bf42c` was still running at the last poll.
 - CI/cross-build evidence does not establish physical-router operation. No physical-router test was performed; hardware L4 remains NOT VERIFIED.
 - No complete firmware/kernel build result is claimed for this checkpoint.
 
