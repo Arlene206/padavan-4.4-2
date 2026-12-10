@@ -2,7 +2,7 @@
 
 - Added direct GNU89 tests for `dhcp_wan_route_transition_apply()` and snapshot-abort handling: complete delete inventory before rollback, attempt both address and route restoration after an error, treat already-absent routes as idempotent success, preserve the primary snapshot error, and reject invalid/no-op requests without network mutations.
 - No production behavior change was made because the bounded caller review did not establish a separate source defect. The tests make rollback ordering/error precedence observable before further review of the initial BOUND/static-route caller.
-- Exact WAN DHCP callback stability #48501365443 and process inventory #48501365464 passed on `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d`; AP/router mode #48501365518 and HTTPD #48501365340 also passed. XY-C1 #48501365523 and NVRAM #48501365379 were in progress at the last poll.
+- Exact WAN DHCP callback stability #48501365443, process inventory #48501365464, AP/router mode #48501365518, HTTPD #48501365340, XY-C1 cross-build #48501365523 and NVRAM audit #48501365379 all passed on `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d`.
 
 ## 2026-12-10 — Preflight both FRP roles before lifecycle signalling
 

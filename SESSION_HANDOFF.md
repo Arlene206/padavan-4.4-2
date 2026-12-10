@@ -9,68 +9,67 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Source/test checkpoint: `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d`. This handoff update is documentation-only and advances `main` as a normal fast-forward descendant.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must remain untouched.
-- All development stayed on `main`. Multi-file writes use one complete Git tree and one commit, then update with `force=false` and `expected_sha`. No force push, development branch or PR.
-- Startup protocol and handoff recovery were completed once. Do not repeat the startup audit.
+- Work stayed on `main`; all multi-file source/doc changes use one complete Git tree and one commit, then update with `force=false` and `expected_sha`. No force push, development branch or PR.
+- Startup protocol/handoff recovery was completed once. Do not repeat the startup audit.
 
 ## Active task
 
-- On source/test SHA `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d`, WAN DHCP callback stability `#48501365443`, process inventory `#48501365464`, AP/router-mode checked-consumer `#48501365518` and HTTPD security `#48501365340` passed. XY-C1 cross-build `#48501365523` and NVRAM transaction audit `#48501365379` were in progress at the last poll.
-- Concurrent source/test commit `32185b3e518cc9fb1cea4d45948c03774cb87ab4` fixes FRP cross-role signalling preflight. Exact FRP lifecycle `#48501123861`, process inventory `#48501123718`, HTTPD `#48501123781` and AI handoff contract `#48501123880` passed; XY-C1 `#48501123843` remained in progress at the last poll.
-- This final handoff write triggers a fresh AI handoff documentation contract run. Poll the exact run for the new documentation commit; do not infer success from `#48501123880`.
+- All six exact-head checks on source/test SHA `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d` passed: WAN DHCP callback stability `#48501365443`, process inventory `#48501365464`, AP/router-mode checked-consumer `#48501365518`, HTTPD security `#48501365340`, XY-C1 cross-build `#48501365523`, and NVRAM transaction audit `#48501365379`.
+- The AI handoff documentation contract `#48501688569` passed on docs-only commit `09c2e4a230172c5b3843d5f441f9348ec15baddb`. This final status-refresh commit will trigger a new documentation-contract run; poll it against the exact new SHA.
+- Concurrent source/test commit `32185b3e518cc9fb1cea4d45948c03774cb87ab4` fixes FRP cross-role signalling preflight. FRP lifecycle `#48501123861`, process inventory `#48501123718`, HTTPD `#48501123781`, and AI handoff contract `#48501123880` passed on that exact commit.
 
 ## Completed source and regression work
 
 ### DHCP WAN route-transition rollback coverage
 
-- Commit `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d` adds four direct unit regressions to `dhcp_wan_route_transition_policy.c`.
-- Coverage verifies: all requested route deletions are attempted before rollback; both the prior address and old routes are restored after a deletion error; `ESRCH` for already-absent routes is idempotent success; snapshot abort preserves its primary error while attempting both restores; invalid requests cause no mutation; a successful snapshot/no-op does not roll back.
-- Exact WAN DHCP callback stability workflow `#48501365443` and process inventory `#48501365464` passed on this SHA. The bounded source review found no additional confirmed defect in `net_wan.c`; next inspect the initial BOUND/static-route setup and teardown snapshot callbacks rather than assuming the tests prove all production paths.
+- Commit `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d` adds four direct tests to `dhcp_wan_route_transition_policy.c`: all requested deletes are attempted before rollback; both prior address and routes are restored after an error; `ESRCH` for already-absent routes is idempotent success; snapshot abort preserves its primary error while attempting both restore operations; invalid requests/no-ops do not mutate the network.
+- The exact WAN callback workflow passed. The bounded review has not established a new source defect in the helper; continue reviewing the production initial-BOUND/static-route caller rather than treating these unit tests as proof of every call path.
 
 ### FRP paired-role signal preflight
 
-- Concurrent commit `32185b3e518cc9fb1cea4d45948c03774cb87ab4` fixes a partial-stop hazard: `frp_signal_all()` previously could signal FRPC before discovering an UNKNOWN FRPS procfs inventory.
-- It now snapshots both roles, validates the complete cross-role inventory and rechecks PID generations before signalling; it retains the immediate per-PID identity check just before each signal. Name-based signalling remains forbidden; Linux 4.4 has no pidfd guarantee.
-- A two-role regression verifies an unreadable FRPS identity blocks the batch before either role is signalled. Exact FRP workflow `#48501123861` and process inventory `#48501123718` passed on that commit.
+- Commit `32185b3e518cc9fb1cea4d45948c03774cb87ab4` fixes a partial-stop hazard: `frp_signal_all()` previously could signal FRPC before discovering an UNKNOWN FRPS procfs inventory.
+- It now snapshots both roles, validates the full cross-role inventory and rechecks PID generations before signalling, while retaining immediate per-PID identity validation before each signal. Name-based signalling remains forbidden.
+- A two-role regression verifies unreadable FRPS identity blocks the batch before either role is signalled. Exact FRP lifecycle and process-inventory workflows passed.
 
 ### NFS kernel-module unload postconditions
 
-- Commit `5b22a56b99c0382659cd22de320eb4ea41c46c27` added NFS-specific preflight/postflight around `is_module_loaded_status()`, `get_module_refcount()` and the existing unload request. Absent modules are skipped; busy/uninspectable modules are not unloaded; removal is attempted only at zero references; postflight distinguishes removed, busy, failed and unknown.
-- Dependency order and the `void` best-effort teardown API are preserved; cleanup stays non-blocking and restores caller `errno`. GNU89 policy tests cover absent/unknown/busy/attempt and removed/unknown/busy/failed outcomes.
-- Exact NFS daemon start/reload workflow `#48500012762` passed on this SHA.
+- Commit `5b22a56b99c0382659cd22de320eb4ea41c46c27` added NFS-specific preflight/postflight around `is_module_loaded_status()`, `get_module_refcount()` and the existing unload request. Absent modules are skipped; busy/uninspectable modules are not unloaded; attempts occur only at zero references; postflight distinguishes removed, busy, failed and unknown.
+- Dependency order and the `void` best-effort API are preserved; cleanup remains non-blocking and restores caller `errno`. GNU89 policy tests cover absent/unknown/busy/attempt and removed/unknown/busy/failed outcomes. Exact NFS workflow `#48500012762` passed.
 
 ### Optware eject retry after /opt has already detached
 
-- `opt-umount.sh` formerly returned success immediately when `/opt` was not mounted. If a prior unmount succeeded but restoring `/home/admin` or `/etc/localtime` failed, a later eject skipped the pending restore and could permit detach with dangling managed links or outstanding localtime state.
-- `4f66ac188ff4958969ec4ca10a585be490e00553` added a locked no-mount recovery path. It only repairs `/home/admin` when its exact target is `/opt/home/admin`, selects an unoccupied same-directory stage, publishes atomically with `mv -fT`, retries localtime restoration, preserves unrelated links/stage files and refuses detach on failure.
-- Regressions cover retry after home-link publication failure, localtime retry after unmount, occupied-stage preservation and custom-link preservation. The final collision-safe staging loop is `b5b4aa91cb50f7eea53b183fb71e5d5d16ee0e87`; source checker update is `b6ceffbb421bb6eb3f8cc9e4367fde43a7e581c8`. Exact USB hotplug/Optware workflow `#48498897188` passed on that descendant SHA.
+- `opt-umount.sh` formerly returned success immediately when `/opt` was not mounted. If a prior unmount succeeded but restoring `/home/admin` or `/etc/localtime` failed, a later eject skipped recovery and could permit detach with dangling managed links or outstanding localtime state.
+- `4f66ac188ff4958969ec4ca10a585be490e00553` added a locked no-mount recovery path. It repairs `/home/admin` only when its exact target is `/opt/home/admin`, selects an unoccupied same-directory stage, publishes atomically with `mv -fT`, retries localtime restoration and fails closed before detach.
+- Regressions cover retry after failed home-link publication, localtime retry after unmount, occupied-stage preservation and custom-link preservation. The final collision-safe staging loop is `b5b4aa91cb50f7eea53b183fb71e5d5d16ee0e87`; exact USB hotplug/Optware workflow `#48498897188` passed.
 
 ### BusyBox readlink -f compatibility
 
-- Packaged `trunk/user/aria2/aria.sh` calls `readlink -f`, but BusyBox readlink and its follow feature were disabled. `62be24d03d901c578ef2c8080fa9128ab81a8a35` enables `CONFIG_READLINK=y` and `CONFIG_FEATURE_READLINK_FOLLOW=y`, adds target-BusyBox/ash smoke coverage and makes the Aria2 checker assert both features.
-- Updated stale downstream contracts that incorrectly required readlink to remain disabled (Adbyby, FRP, DNS forwarder, ZeroTier, AdGuardHome, SmartDNS, Wing and related Aria2/storage checks). Production identity probes that intentionally avoid readlink remain independent of it.
-- Storage test-only `storage_test_realpath()` replaces host-specific `readlink -f` calls in BusyBox ash tests. Process checker follow-ups cover Transmission optional-binary preflight and the ash-safe path resolver.
+- Packaged `trunk/user/aria2/aria.sh` uses `readlink -f`, but BusyBox readlink and its follow feature were disabled. `62be24d03d901c578ef2c8080fa9128ab81a8a35` enables `CONFIG_READLINK=y` and `CONFIG_FEATURE_READLINK_FOLLOW=y`, adds target-BusyBox/ash smoke coverage and makes the Aria2 checker assert both features.
+- Reconciled stale downstream contracts (Adbyby, FRP, DNS forwarder, ZeroTier, AdGuardHome, SmartDNS, Wing and related Aria2/storage checks), while keeping unrelated production process-identity paths independent of readlink.
+- Storage ash tests use test-only `storage_test_realpath()` instead of host-specific `readlink -f`. Process-inventory checker follow-ups cover Transmission's optional-binary preflight and ash-safe path resolution.
 
 ## Exact-head Actions state
 
-All results below were queried for the stated exact commit SHA:
+All statuses below were checked against the exact listed commit SHA:
 
-- On `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d`: WAN DHCP callback stability `#48501365443`, process inventory `#48501365464`, AP/router-mode checked-consumer `#48501365518` and HTTPD security `#48501365340` PASS. XY-C1 `#48501365523` and NVRAM audit `#48501365379` were IN_PROGRESS at the last poll.
-- On `32185b3e518cc9fb1cea4d45948c03774cb87ab4`: FRP asynchronous startup lifecycle `#48501123861`, process inventory `#48501123718`, HTTPD security `#48501123781`, AI handoff contract `#48501123880`, MiniUPnP UDP/NFQUEUE/parser/descriptor regressions `#48501123728`, `#48501123881`, `#48501123693`, `#48501123847`, `#48501123738`, and 802.1x `#48501123845` PASS. XY-C1 `#48501123843` was IN_PROGRESS.
-- On `5b22a56b99c0382659cd22de320eb4ea41c46c27`: NFS `#48500012762`, process inventory `#48500012663`, USB hotplug `#48500012920`, NVRAM audit `#48500012804` and AI handoff `#48500012800` passed. XY-C1 `#48500012670` was still in progress at the last poll; it is superseded by later source/test checks and should not be used to infer the current cross-build result.
-- On `b6ceffbb421bb6eb3f8cc9e4367fde43a7e581c8`: USB storage hotplug/Optware `#48498897188` and HTTPD `#48498897245` PASS.
-- On `b84b3e8014a429774ec7ba510abd8fa07d4e0fcf`: ZeroTier lifecycle `#48498784244`, process inventory `#48498784185`, WAN route operation status `#48498784203` and XY-C1 `#48498784271` PASS.
+- `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d`: WAN DHCP callback stability `#48501365443`, process inventory `#48501365464`, AP/router-mode checked-consumer `#48501365518`, HTTPD `#48501365340`, XY-C1 `#48501365523`, and NVRAM audit `#48501365379` PASS.
+- `32185b3e518cc9fb1cea4d45948c03774cb87ab4`: FRP lifecycle `#48501123861`, process inventory `#48501123718`, HTTPD `#48501123781`, AI handoff contract `#48501123880`, MiniUPnP UDP/NFQUEUE/parser/descriptor regressions `#48501123728`, `#48501123881`, `#48501123693`, `#48501123847`, `#48501123738`, and 802.1x `#48501123845` PASS.
+- `5b22a56b99c0382659cd22de320eb4ea41c46c27`: NFS `#48500012762`, process inventory `#48500012663`, USB hotplug `#48500012920`, NVRAM `#48500012804`, and AI handoff `#48500012800` PASS.
+- `09c2e4a230172c5b3843d5f441f9348ec15baddb`: AI handoff documentation contract `#48501688569` PASS.
+- `b6ceffbb421bb6eb3f8cc9e4367fde43a7e581c8`: USB storage hotplug/Optware `#48498897188` and HTTPD `#48498897245` PASS.
+- `b84b3e8014a429774ec7ba510abd8fa07d4e0fcf`: ZeroTier lifecycle `#48498784244`, process inventory `#48498784185`, WAN route operation status `#48498784203`, and XY-C1 `#48498784271` PASS.
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 `#48501365523` and NVRAM audit `#48501365379` for exact source/test SHA `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d`; also poll the final AI handoff contract run triggered by this documentation descendant. If a run fails, inspect its exact job log before changing code.
-2. Continue the focused WAN DHCP review at `trunk/user/rc/src/net_wan.c`: follow the initial BOUND/static-route transaction through snapshot, deletion, address replacement and rollback callbacks. The unit policy tests above now cover helper ordering; look for an actual production caller defect before changing source.
-3. Re-fetch current `main` and the frozen backup before any new write. Use one complete tree/commit and non-forced `expected_sha` update; do not repeat completed Optware, NFS unload, FRP cross-role or BusyBox applet audits.
+1. Poll the AI handoff documentation contract run triggered by this final documentation commit against its exact SHA. If it fails, inspect the exact job log and repair the checker-facing handoff requirements.
+2. Continue the WAN DHCP review at `trunk/user/rc/src/net_wan.c`: trace the initial BOUND/static-route transaction through snapshot, deletion, address replacement and rollback callbacks. The policy helper is now directly covered; look for a reproducible production caller defect before modifying source.
+3. Re-fetch current `main` and frozen backup before any new write. Continue using one complete Git tree/commit and non-forced `expected_sha` update; do not repeat completed Optware, NFS unload, FRP cross-role or BusyBox applet audits.
 
 ## Verification boundary
 
-- The named policy/lifecycle Actions above are exact-SHA results; no complete firmware/kernel build result is claimed for source/test SHA `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d` while XY-C1 is active.
+- All named source/test checks for source/test SHA `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d` passed, including XY-C1 cross-build. The documentation-contract check passed on the immediately preceding docs-only commit `09c2e4a230172c5b3843d5f441f9348ec15baddb`; the final docs descendant rerun is pending.
 - No physical-router test was performed. Hardware L4 remains NOT VERIFIED.
-- The prior historical maintenance archive is retained below.
+- The historical maintenance archive is retained below.
 
 # Cross-session execution mandate
 

@@ -1,9 +1,9 @@
 ## 2026-12-10 — WAN DHCP rollback coverage and FRP paired-role preflight
 
-- `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d` adds direct WAN DHCP route-transition policy regressions for delete ordering, two-part rollback, idempotent absent routes, snapshot abort/error precedence and invalid/no-op requests. Exact WAN DHCP callback workflow #48501365443 and process inventory #48501365464 passed.
-- Concurrent `32185b3e518cc9fb1cea4d45948c03774cb87ab4` fixes FRP paired-role partial signalling: both FRPC/FRPS inventories and PID generations are validated before signals. Exact FRP lifecycle #48501123861, process inventory #48501123718 and XY-independent source checks passed; XY-C1 #48501123843 was still in progress.
-- On source/test SHA `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d`, AP/router mode #48501365518 and HTTPD #48501365340 passed; XY-C1 #48501365523 and NVRAM audit #48501365379 remained in progress.
-- Next: poll those exact runs and continue the bounded WAN DHCP initial-BOUND/static-route caller review. No new source defect is claimed from the current review.
+- Exact source/test SHA `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d` passed WAN DHCP callback stability #48501365443, process inventory #48501365464, AP/router-mode checked-consumer #48501365518, HTTPD #48501365340, XY-C1 cross-build #48501365523 and NVRAM transaction audit #48501365379.
+- This commit adds direct WAN DHCP route-transition tests for delete ordering, both rollback actions, idempotent absent routes, snapshot abort error precedence and invalid/no-op requests. The next bounded task is to examine the initial BOUND/static-route production caller; no new caller defect is claimed yet.
+- Concurrent FRP paired-role preflight fix `32185b3e518cc9fb1cea4d45948c03774cb87ab4` passed FRP #48501123861, process inventory #48501123718, HTTPD #48501123781 and AI handoff #48501123880.
+- Final handoff update triggers a fresh AI docs contract run; poll its exact SHA. No physical-router test was performed.
 
 ---
 
