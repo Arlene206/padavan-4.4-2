@@ -5680,6 +5680,15 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 		is_man_dns_auto = dns_enabled > 0;
 	}
 
+	route_status = dhcp_wan_route_transition_old_gateway_snapshot_status(
+		man_gate, 1);
+	if (route_status != 0) {
+		status = route_status_accumulate(status, route_status);
+		logmessage(LOGNAME,
+			   "invalid persisted MAN gateway on %s (status=%d); preserving route metadata for retry",
+			   man_ifname, route_status);
+	}
+
 	if (dhcp_lease_ipv4_gateway_is_valid(man_gate)) {
 		if (dhcp_lease_ipv4_is_valid(man_addr) && dhcp_lease_netmask_is_valid(man_mask) &&
 		    !is_same_subnet(man_gate, man_addr, man_mask)) {
@@ -9303,6 +9312,15 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	}
 	snprintf(old_gateway, sizeof(old_gateway), "%s",
 	 previous_text[WAN_DHCP_BOUND_GATEWAY]);
+	snapshot_status = dhcp_wan_route_transition_old_gateway_snapshot_status(
+		old_gateway, 1);
+	if (snapshot_status != 0) {
+		logmessage(log_prefix,
+			   "%s (%s) rejected malformed stored DHCP gateway (status=%d); preserving previous lease and routes",
+			   udhcpc_state, wan_ifname, snapshot_status);
+		errno = snapshot_status;
+		return snapshot_status;
+	}
 	snprintf(old_ip, sizeof(old_ip), "%s",
 	 previous_text[WAN_DHCP_BOUND_IPADDR]);
 	snprintf(old_mask, sizeof(old_mask), "%s",
@@ -9796,6 +9814,15 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 		return ENAMETOOLONG;
 	}
 	snprintf(old_gateway, sizeof(old_gateway), "%s", previous_text[2]);
+	snapshot_status = dhcp_wan_route_transition_old_gateway_snapshot_status(
+		old_gateway, 1);
+	if (snapshot_status != 0) {
+		logmessage(log_prefix,
+			   "%s (%s) rejected malformed stored IPTV DHCP gateway (status=%d); preserving previous lease and routes",
+			   udhcpc_state, man_ifname, snapshot_status);
+		errno = snapshot_status;
+		return snapshot_status;
+	}
 	snprintf(old_ip, sizeof(old_ip), "%s", previous_text[0]);
 	snprintf(old_mask, sizeof(old_mask), "%s", previous_text[1]);
 	interface_context.ifname = man_ifname;
@@ -11017,10 +11044,18 @@ manv_route_deconfig(char *man_ifname)
 		return route_status;
 	}
 
+	route_status = dhcp_wan_route_transition_old_gateway_snapshot_status(
+		old_gateway, 1);
+	if (route_status != 0)
+		logmessage(LOGNAME,
+			   "invalid persisted IPTV DHCP gateway on %s (status=%d); retaining lease metadata for retry",
+			   man_ifname, route_status);
+
+	/* The owner manifest, not the saved option text, drives route cleanup. */
 	route_result = control_dhcp_routes(
 		"manv_", route_storage[0], route_storage[1], route_storage[2],
 		man_ifname, 0, 0);
-	route_status = route_status_accumulate(0, route_result);
+	route_status = route_status_accumulate(route_status, route_result);
 	if (route_result != 0)
 		logmessage(LOGNAME,
 			   "failed to delete IPTV DHCP routes on %s (error=%d)",

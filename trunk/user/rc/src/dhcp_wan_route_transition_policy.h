@@ -59,6 +59,27 @@ dhcp_wan_route_transition_old_gateway_is_valid_or_direct(const char *gateway)
 }
 
 /*
+ * A persisted empty gateway means that no legacy default was installed.
+ * The exact 0.0.0.0 sentinel is also valid for DHCP classless direct defaults,
+ * whose routes are removed through the owner manifest. Reject every other
+ * malformed non-empty value: silently skipping its legacy route and clearing
+ * the snapshot would destroy the only information available for safe retry.
+ */
+static inline int
+dhcp_wan_route_transition_old_gateway_snapshot_status(
+	const char *gateway, int allow_direct)
+{
+	if (!gateway || (allow_direct != 0 && allow_direct != 1))
+		return EINVAL;
+	if (!gateway[0])
+		return 0;
+	if (allow_direct && strcmp(gateway, "0.0.0.0") == 0)
+		return 0;
+	return dhcp_wan_route_transition_old_gateway_is_valid(gateway) ?
+		0 : EINVAL;
+}
+
+/*
  * A direct classless /0 is installed only through the DHCP route manifest:
  * the gateway helper intentionally does not add a second default for the
  * exact 0.0.0.0 next-hop sentinel. Do not delete or recreate that absent
