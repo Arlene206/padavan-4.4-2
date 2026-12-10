@@ -2823,7 +2823,8 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 					"DBDC startup interface cleanup",
 					"DBDC wireless startup fail-closed recovery",
 					rollback_status);
-			(void)check_apcli_wan_reconcile(1, radio_on, 1, rt_radio_on, 1, 0);
+			/* The rollback above stopped both radios; neither APCLI is available. */
+			(void)check_apcli_wan_reconcile(1, radio_on, 1, rt_radio_on, 0, 0);
 			return -1;
 		}
 
@@ -2848,7 +2849,8 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 					"DBDC startup interface cleanup",
 					"DBDC wireless startup fail-closed recovery",
 					rollback_status);
-			(void)check_apcli_wan_reconcile(1, radio_on, 1, rt_radio_on, 1, 0);
+			/* The rollback above stopped both radios; neither APCLI is available. */
+			(void)check_apcli_wan_reconcile(1, radio_on, 1, rt_radio_on, 0, 0);
 			return -1;
 		}
 	}
@@ -3055,7 +3057,8 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 					"DBDC startup interface cleanup",
 					"DBDC wireless startup fail-closed recovery",
 					rollback_status);
-			(void)check_apcli_wan_reconcile(0, radio_on, 1, wl_radio_on, 1, 0);
+			/* The rollback above stopped both radios; neither APCLI is available. */
+			(void)check_apcli_wan_reconcile(0, radio_on, 1, wl_radio_on, 0, 0);
 			return -1;
 		}
 
@@ -3080,7 +3083,8 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 					"DBDC startup interface cleanup",
 					"DBDC wireless startup fail-closed recovery",
 					rollback_status);
-			(void)check_apcli_wan_reconcile(0, radio_on, 1, wl_radio_on, 1, 0);
+			/* The rollback above stopped both radios; neither APCLI is available. */
+			(void)check_apcli_wan_reconcile(0, radio_on, 1, wl_radio_on, 0, 0);
 			return -1;
 		}
 	}

@@ -1478,10 +1478,10 @@ jobs:
           assert "test_apcli_wan_action_stops_unavailable_selected_radio" in notification_test
           assert "primary_startup_succeeded" in restart_apcli_policy
           assert "peer_startup_succeeded" in restart_apcli_policy
-          assert "1,radio_on,1,rt_radio_on,1,0" in "".join(
+          assert "1,radio_on,1,rt_radio_on,0,0" in "".join(
               function_body(source, "restart_wifi_wl(int radio_on, int need_reload_conf)").split()
           )
-          assert "0,radio_on,1,wl_radio_on,1,0" in "".join(
+          assert "0,radio_on,1,wl_radio_on,0,0" in "".join(
               function_body(source, "restart_wifi_rt(int radio_on, int need_reload_conf)").split()
           )
           apcli_reconcile = function_body(
