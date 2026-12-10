@@ -214,35 +214,23 @@ require(
     "MAN teardown validates persisted default gateway before route deletion",
 )
 require(
-    re.search(
-        r"dhcp_wan_route_transition_old_gateway_snapshot_status\\s*"
-        r"\\(\\s*man_gate\\s*,\\s*1\\s*\\)",
-        man_down,
-    ) is not None and
+    "dhcp_wan_route_transition_old_gateway_snapshot_status(man_gate,1)" in
+    "".join(man_down.split()) and
     "preserving route metadata for retry" in man_down,
     "MAN teardown retains route metadata when a non-empty stored gateway is malformed",
 )
 require(
-    re.search(
-        r"dhcp_wan_route_transition_old_gateway_snapshot_status\\s*"
-        r"\\(\\s*old_gateway\\s*,\\s*1\\s*\\)",
-        viptv_deconfig,
-    ) is not None and
+    "dhcp_wan_route_transition_old_gateway_snapshot_status(old_gateway,1)" in
+    "".join(viptv_deconfig.split()) and
     "retaining lease metadata for retry" in viptv_deconfig,
     "IPTV DECONFIG fails closed on malformed persisted gateway metadata",
 )
 require(
-    re.search(
-        r"dhcp_wan_route_transition_old_gateway_snapshot_status\\s*"
-        r"\\(\\s*old_gateway\\s*,\\s*1\\s*\\)",
-        wan_bound,
-    ) is not None and
+    "dhcp_wan_route_transition_old_gateway_snapshot_status(old_gateway,1)" in
+    "".join(wan_bound.split()) and
     "preserving previous lease and routes" in wan_bound and
-    re.search(
-        r"dhcp_wan_route_transition_old_gateway_snapshot_status\\s*"
-        r"\\(\\s*old_gateway\\s*,\\s*1\\s*\\)",
-        viptv_bound,
-    ) is not None,
+    "dhcp_wan_route_transition_old_gateway_snapshot_status(old_gateway,1)" in
+    "".join(viptv_bound.split()),
     "WAN/IPTV BOUND rejects malformed old gateways before mutating the active lease",
 )
 print("WAN/IPTV DHCP retry intent is latched before interface and route mutations: PASS")
