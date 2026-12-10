@@ -104,8 +104,8 @@ jobs:
           pass_read = start.index('get_wan_unit_value_copy_status(\n        unit, "auth_pass"')
           temp_write = start.index("write_wpa_config_temp(")
           stop = start.index("ret = stop_auth_eapol();")
-          publish = start.index("rename(wpa_conf_temp, wpa_conf)")
-          publish_failure = start.index("if (rename(wpa_conf_temp, wpa_conf) != 0)", publish)
+          publish = start.index("if (rename(wpa_conf_temp, wpa_conf) != 0)")
+          publish_failure = publish
           previous_restore = start.index("restore_status = wpa_eapol_restore_service_pair(", publish_failure)
           previous_restore_return = start.index("return status;", previous_restore)
           launch = start.index("wpa_eapol_start_with_rollback(", publish_failure)
