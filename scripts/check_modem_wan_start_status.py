@@ -1980,7 +1980,7 @@ wan_order = (
 assert all(token in wan_snapshot for token in wan_order)
 assert [wan_snapshot.index(token) for token in wan_order] == sorted(wan_snapshot.index(token) for token in wan_order)
 assert "if(status==0)status=end_status;" in wan_snapshot
-assert "if(status!=0)goto failed;" in wan_snapshot
+assert "if(status!=0)gotofailed;" in wan_snapshot
 assert "*p_wisp_ifname=NULL;" in wan_snapshot
 assert "wireless_apcli_wisp_band_status(transaction,0,&is_wisp)" in wisp_snapshot or "wireless_apcli_wisp_band_status(transaction,1,&is_wisp)" in wisp_snapshot
 apcli_wan_reconcile = tight(body(NET_WIFI_SOURCE, "check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,"))
