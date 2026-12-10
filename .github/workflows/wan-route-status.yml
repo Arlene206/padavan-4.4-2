@@ -1104,6 +1104,18 @@ jobs:
           assert "test_failed_route_flush_restores_lan_routes_and_preserves_first_error" in wan_route_test
           assert "test_failed_switch_mac_table_clear_restores_lan_routes" in wan_route_test
 
+          initial_route_add = full_wan_restart.index("status = add_static_lan_routes(IFNAME_BR);")
+          initial_route_failure = full_wan_restart.index("if (status != 0)", initial_route_add)
+          initial_route_recovery = full_wan_restart.index(
+              "status = rc_wan_restore_lan_routes_after_failed_step(", initial_route_failure
+          )
+          initial_route_recovery_target = full_wan_restart.index(
+              "status, IFNAME_BR, add_static_lan_routes,", initial_route_recovery
+          )
+          initial_route_return = full_wan_restart.index("return status;", initial_route_recovery_target)
+          assert initial_route_add < initial_route_failure < initial_route_recovery < initial_route_recovery_target < initial_route_return
+          assert "test_failed_initial_static_route_install_retries_recovery" in wan_route_test
+
           try_reconnect = body(wan, "try_wan_reconnect(int try_use_modem, long pause_in_seconds)")
           reconnect_stop = try_reconnect.index("status = stop_wan();")
           reconnect_reset = try_reconnect.index("status = reset_wan_vars_status();")

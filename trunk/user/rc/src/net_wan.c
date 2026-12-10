@@ -6665,6 +6665,18 @@ full_restart_wan(void)
 	}
 	status = add_static_lan_routes(IFNAME_BR);
 	if (status != 0) {
+		/*
+		 * The first static-route installation may race a transient route
+		 * table update. Retry the idempotent LAN route restoration before
+		 * aborting; never start WAN on a partially restored LAN route set.
+		 */
+		status = rc_wan_restore_lan_routes_after_failed_step(
+			status, IFNAME_BR, add_static_lan_routes,
+			&static_lan_route_status);
+		if (static_lan_route_status != 0)
+			logmessage(LOGNAME,
+				   "static LAN route recovery also failed after initial route setup error (status=%d)",
+				   static_lan_route_status);
 		logmessage(LOGNAME, "aborting full WAN restart because static LAN routes could not be restored (status=%d)",
 			   status);
 		return status;
