@@ -46,10 +46,10 @@ def main() -> None:
     first_route = compact.index("route_add(man_ifname,metric,", no_gateway)
     assert snapshot < gateway_decision < invalid_gate < status_merge
     assert status_merge < output_merge < errno_gate < failure_return < no_gateway < first_route
-    man_up = compact(function_body(
+    man_up = "".join(function_body(
         SOURCE,
         "man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,",
-    ))
+    ).split())
     classless_add = man_up.index('add_dhcp_routes_by_prefix("wanx_",man_ifname,0)')
     gateway_add = man_up.index(
         "add_man_gateway_routes(man_ifname,unit,2,gateway_route_status)"
@@ -57,12 +57,12 @@ def main() -> None:
     assert classless_add < gateway_add, (
         "the classless direct /0 must be installed before the separate MAN gateway decision"
     )
-    endpoint = compact(IPV4_POLICY)
+    endpoint = "".join(IPV4_POLICY.split())
     assert "wan_ipv4_gateway_route_required_status" in endpoint
-    decision = compact(function_body(
+    decision = "".join(function_body(
         IPV4_POLICY,
         "wan_ipv4_gateway_route_required_status(",
-    ))
+    ).split())
     assert "wan_ipv4_gateway_snapshot_status(text)" in decision
     assert 'strcmp(text,"0.0.0.0")!=0' in decision
     assert "returnwan_ipv4_literal_is_usable_unicast(text)?0:EINVAL;" in endpoint

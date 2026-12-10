@@ -716,7 +716,22 @@ jobs:
           assert "dhcp_wan_bound_retry_required(EADDRINUSE, 0, 0)" in route_retry_test
           assert "dhcp_wan_bound_retry_required(0, EIO, 0)" in route_retry_test
           assert "dhcp_wan_bound_retry_required(0, 0, EIO)" in route_retry_test
-          assert "add_dhcp_routes_by_prefix" in restore_routes
+          restore_snapshot = body(source, "wan_dhcp_restore_dhcp_route_snapshot(void *opaque, const char *prefix,")
+          assert "control_dhcp_routes((char *)prefix, (char *)routes" in restore_snapshot
+          assert "context->interface_context->ifname, 0, 1" in restore_snapshot
+          assert "dhcp_wan_route_transition_restore_dhcp_snapshot(" in restore_routes
+          assert "context->old_routes" in restore_routes
+          assert "context->old_routes_rfc" in restore_routes
+          assert "context->old_routes_ms" in restore_routes
+          assert "route_context.old_routes = previous_text[WAN_DHCP_BOUND_ROUTES];" in callback
+          assert "route_context.old_routes_rfc = previous_text[WAN_DHCP_BOUND_ROUTES_RFC];" in callback
+          assert "route_context.old_routes_ms = previous_text[WAN_DHCP_BOUND_ROUTES_MS];" in callback
+          assert "route_context.old_routes = previous_text[3];" in viptv_bound
+          assert "route_context.old_routes_rfc = previous_text[5];" in viptv_bound
+          assert "route_context.old_routes_ms = previous_text[4];" in viptv_bound
+          assert "route_context.remove_dhcp_routes = 0;" not in source
+          assert "test_transition_replays_the_captured_old_route_strings" in route_retry_test
+          assert "test_transition_replays_the_captured_old_route_strings();" in route_retry_test
           assert "route_context.restore_host_route = remove_old_host_route;" in callback
           assert 'route_context.restore_host_route = 0;' in viptv_bound
           control_routes = body(source, "control_dhcp_routes(char *owner")
