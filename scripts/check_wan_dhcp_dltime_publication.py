@@ -123,7 +123,7 @@ assert '"0.0.0.0/198.51.100.1"' in test_source
 assert '"192.0.2.0/198.51.100.1  192.0.3.0/198.51.100.2"' in test_source
 assert '"192.0.2.0/24  198.51.100.1"' in test_source
 assert '"192.0.2.0/24\\t198.51.100.1"' in test_source
-control_body = function_body(source, "control_dhcp_routes(")
+control_body = function_body(source, "control_dhcp_routes_internal(")
 legacy_validation = control_body.index(
     "dhcp_lease_legacy_route_list_is_valid("
 )

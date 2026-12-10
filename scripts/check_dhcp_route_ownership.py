@@ -8,10 +8,15 @@ policy = (ROOT / "trunk/user/rc/src/dhcp_route_ownership.h").read_text()
 test = (ROOT / "trunk/user/rc/src/tests/dhcp_route_ownership.c").read_text()
 workflow = (ROOT / ".github/workflows/wan-route-status.yml").read_text()
 
-body = src.split("static int\ncontrol_dhcp_routes(", 1)[1].split(
+body = src.split("static int\ncontrol_dhcp_routes_internal(", 1)[1].split(
+    "\nstatic int\ncontrol_dhcp_routes(", 1
+)[0]
+wrapper = src.split("static int\ncontrol_dhcp_routes(", 1)[1].split(
     "\nint\nadd_dhcp_routes(", 1
 )[0]
 assert "dhcp_route_cleanup_owned(owner)" in body
+assert "control_dhcp_routes_internal(" in wrapper
+assert ", is_add, 0);" in wrapper
 iptv_deconfig = src.split("manv_route_deconfig(", 1)[1].split("\\n}", 1)[0]
 assert "route_result = control_dhcp_routes(" in iptv_deconfig
 assert '"manv_", route_storage[0]' in iptv_deconfig
