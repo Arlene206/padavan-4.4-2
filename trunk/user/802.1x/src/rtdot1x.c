@@ -30,6 +30,7 @@
 #include "radius_client.h"
 #include "config.h"
 #include "auth_startup_handshake.h"
+#include "rtdot1x_frame_bounds_policy.h"
 
 static pid_t
 auth_startup_waitpid_system(pid_t child, int *status, int options,
@@ -185,6 +186,7 @@ static void Handle_read(int sock, void *eloop_ctx, void *sock_ctx)
 	u16 ethertype,i;
 	priv_rec *rec;
 	size_t left;
+	int frame_status;
 	u8 RalinkIe[9] = {221, 7, 0x00, 0x0c, 0x43, 0x00, 0x00, 0x00, 0x00};
 
 	len = recv(sock, buf, sizeof(buf), 0);
@@ -196,10 +198,14 @@ static void Handle_read(int sock, void *eloop_ctx, void *sock_ctx)
 	}
 
 	rec = (priv_rec*)buf;
-	left = len -sizeof(*rec)+1;
-	if (left <= 0)
+	/* sizeof(priv_rec) includes xframe[1]; subtract that byte to obtain
+	 * the offset of xframe, and reject short datagrams before size_t math. */
+	frame_status = rtdot1x_frame_payload_length(
+		len, sizeof(*rec) - 1U, &left);
+	if (frame_status != 0)
 	{
-		DBGPRINT(RT_DEBUG_ERROR," too short recv\n");
+		DBGPRINT(RT_DEBUG_ERROR," too short recv (length=%d, status=%d)\n",
+			 len, frame_status);
 		return;
 	}
 

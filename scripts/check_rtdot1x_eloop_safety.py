@@ -45,6 +45,8 @@ RADIUS_PRIMARY_POLICY = (ROOT / "radius_client_primary_retry_policy.h").read_tex
 RADIUS_PRIMARY_TEST = (ROOT / "tests/radius_client_primary_retry_policy.c").read_text()
 RADIUS_HEADER = (ROOT / "radius_client.h").read_text()
 TIMEOUT_POLICY = (ROOT / "eloop_timeout_policy.h").read_text()
+FRAME_POLICY = (ROOT / "rtdot1x_frame_bounds_policy.h").read_text()
+FRAME_TEST = (ROOT / "tests/rtdot1x_frame_bounds.c").read_text()
 WORKFLOW = Path(".github/workflows/rtdot1x-eloop-safety.yml").read_text()
 
 
@@ -441,6 +443,8 @@ for watched in (
     "trunk/user/802.1x/src/tests/radius_mppe_keys_lifecycle.c",
     "trunk/user/802.1x/src/eloop_timeout_policy.h",
     "trunk/user/802.1x/src/rtdot1x.c",
+    "trunk/user/802.1x/src/rtdot1x_frame_bounds_policy.h",
+    "trunk/user/802.1x/src/tests/rtdot1x_frame_bounds.c",
     "trunk/user/802.1x/src/tests/eloop_signal_safety.c",
     "scripts/check_rtdot1x_eloop_safety.py",
     "dev_log.md",
@@ -739,3 +743,20 @@ SESSION_TIMER_IOCTL_ERROR = SESSION_TIMER.split("if (RT_ioctl", 1)[1].split("\n\
 assert "free(buf);" in SESSION_TIMER_IOCTL_ERROR
 assert SESSION_TIMER_IOCTL_ERROR.index("free(buf);") < SESSION_TIMER_IOCTL_ERROR.index("return;")
 print("PASS: session-timeout deauthentication buffer is released on ioctl failure")
+
+FRAME_READ = body(RTO, "static void Handle_read(")
+assert '#include "rtdot1x_frame_bounds_policy.h"' in RTO
+assert "rtdot1x_frame_payload_length(" in FRAME_READ
+assert FRAME_READ.index("rtdot1x_frame_payload_length(") < FRAME_READ.index("sa = rec->saddr;")
+assert "left = len -sizeof(*rec)+1;" not in FRAME_READ
+assert "if (received_length < 0" in FRAME_POLICY
+assert "(size_t)received_length <= payload_offset" in FRAME_POLICY
+assert "(size_t)received_length - payload_offset" in FRAME_POLICY
+for marker in (
+    "test_negative_length_is_rejected_before_conversion",
+    "test_empty_and_short_ethernet_headers_are_rejected",
+    "test_payload_length_is_exact_after_complete_header",
+    "test_missing_output_pointer_is_rejected",
+):
+    assert marker in FRAME_TEST
+print("PASS: 802.1x receive-frame length is validated before unsigned arithmetic")
