@@ -1228,16 +1228,10 @@ jobs:
               ("start_wifi_ap_wl", (
                   ("if (!wif_control_success(IFNAME_5G_MAIN, 1))",
                    ("wireless_bridge_membership_record(&all_started, IFNAME_5G_MAIN, 1)", "wif_control_m2u(1, IFNAME_5G_MAIN)")),
-                  ("if (!wif_control_success(IFNAME_5G_GUEST, 1))",
-                   ("wireless_bridge_membership_record(&all_started, IFNAME_5G_GUEST, 1)", "wif_control_m2u(1, IFNAME_5G_GUEST)")),
               )),
               ("start_wifi_ap_rt", (
-                  ("if (!wif_control_success(IFNAME_INIC_GUEST, 1))",
-                   ("wireless_bridge_membership_record(&all_started, IFNAME_INIC_GUEST_VLAN, 1)",)),
                   ("if (!wif_control_success(IFNAME_2G_MAIN, 1))",
                    ("wireless_bridge_membership_record(&all_started, IFNAME_2G_MAIN, 1)", "wif_control_m2u(0, IFNAME_2G_MAIN)")),
-                  ("if (!wif_control_success(IFNAME_2G_GUEST, 1))",
-                   ("wireless_bridge_membership_record(&all_started, IFNAME_2G_GUEST, 1)", "wif_control_m2u(0, IFNAME_2G_GUEST)")),
               )),
               ("start_wifi_apcli_wl", (
                   ("if (!wif_control_success(ifname_apcli, 1))",
@@ -1266,6 +1260,30 @@ jobs:
                       assert gate_pos < failure_return < effect_pos, (
                           f"{name}: failed interface-up may still reach {effect}"
                       )
+
+          # Guest VIFs intentionally use the opposite order from main APs:
+          # keep each guest DOWN, attach its bridge port, publish isolation,
+          # and only then allow the driver to bring the guest VIF UP.
+          wl_start = function_body(source, "start_wifi_ap_wl(int radio_on)")
+          wl_start_compact = "".join(wl_start.split())
+          wl_down = wl_start_compact.index("wif_control_success(IFNAME_5G_GUEST,0)")
+          wl_attach = wl_start_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_5G_GUEST,1)")
+          wl_stage = wl_start_compact.index("restart_guest_lan_isolation()", wl_attach)
+          wl_up = wl_start_compact.index("wif_control_success(IFNAME_5G_GUEST,1)")
+          assert wl_down < wl_attach < wl_stage < wl_up
+
+          rt_start = function_body(source, "start_wifi_ap_rt(int radio_on)")
+          rt_start_compact = "".join(rt_start.split())
+          rt_down = rt_start_compact.index("wif_control_success(IFNAME_2G_GUEST,0)")
+          rt_attach = rt_start_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_2G_GUEST,1)")
+          rt_stage = rt_start_compact.index("restart_guest_lan_isolation()", rt_attach)
+          rt_up = rt_start_compact.index("wif_control_success(IFNAME_2G_GUEST,1)")
+          assert rt_down < rt_attach < rt_stage < rt_up
+          inic_down = rt_start_compact.index("wif_control_success(IFNAME_INIC_GUEST,0)")
+          inic_attach = rt_start_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_INIC_GUEST_VLAN,1)")
+          inic_stage = rt_start_compact.index("restart_guest_lan_isolation()", inic_attach)
+          inic_up = rt_start_compact.index("wif_control_success(IFNAME_INIC_GUEST,1)")
+          assert inic_down < inic_attach < inic_stage < inic_up
 
           # A WISP AP-client is a WAN uplink in router mode. Unknown mode must
           # never be coerced to the legacy AP fallback for bridge membership.
