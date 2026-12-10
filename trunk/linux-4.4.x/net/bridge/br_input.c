@@ -173,6 +173,16 @@ int br_handle_frame_finish(struct net *net, struct sock *sk, struct sk_buff *skb
 		skb2 = skb;
 		/* Do not forward 802.1x/EAP frames */
 		skb = NULL;
+	} else if (p->flags & BR_ISOLATE_MODE) {
+		/*
+		 * Isolated guest ingress must not be flooded to non-isolated
+		 * wired LAN ports. Deliver a local copy so router services and
+		 * WAN routing remain available; the mark prevents L3 forwarding
+		 * back out through this bridge.
+		 */
+		skb2 = skb;
+		skb->mark |= BR_GUEST_ISOLATION_MARK;
+		skb = NULL;
 	} else if (is_broadcast_ether_addr(dest)) {
 		skb2 = skb;
 		unicast = false;
@@ -192,8 +202,7 @@ int br_handle_frame_finish(struct net *net, struct sock *sk, struct sk_buff *skb
 
 		unicast = false;
 		br->dev->stats.multicast++;
-	} else if ((p->flags & BR_ISOLATE_MODE) ||
-		   ((dst = __br_fdb_get(br, dest, vid)) && dst->is_local)) {
+	} else if ((dst = __br_fdb_get(br, dest, vid)) && dst->is_local) {
 		skb2 = skb;
 		/* Do not forward the packet since it's local. */
 		skb = NULL;

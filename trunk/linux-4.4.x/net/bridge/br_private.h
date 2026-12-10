@@ -32,6 +32,13 @@
 
 #define BR_VERSION	"2.3"
 
+/*
+ * Reserved skb mark bit for frames received on isolated guest bridge ports.
+ * firewall_ex.c drops marked packets routed back out through the LAN bridge,
+ * while still allowing normal guest-to-WAN routing.
+ */
+#define BR_GUEST_ISOLATION_MARK 0x80000000U
+
 /* Control of forwarding link local multicast */
 #define BR_GROUPFWD_DEFAULT	0
 /* Don't allow forwarding of control protocols like STP, MAC PAUSE and LACP */

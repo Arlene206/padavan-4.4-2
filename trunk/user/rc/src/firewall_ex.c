@@ -2998,6 +2998,13 @@ FILE *fp;
 	// FORWARD chain
 	dtype = "FORWARD";
 
+	/*
+	 * Isolated guest ingress may be routed to the WAN, but must never be
+	 * routed back onto the LAN bridge.
+	 */
+	fprintf(fp, "-A %s -m mark --mark 0x80000000/0x80000000 -o %s -j %s\n",
+		dtype, lan_if, "DROP");
+
 	if (i_mac_filter > 0)
 		fprintf(fp, "-A %s -i %s -j %s\n", dtype, lan_if, IPT_CHAIN_NAME_MAC_LIST);
 
@@ -3953,6 +3960,13 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 
 	// FORWARD chain (accept_source_route=0 by default, no needed drop RH0 packet)
 	dtype = "FORWARD";
+
+	/*
+	 * Isolated guest ingress may be routed to the WAN, but must never be
+	 * routed back onto the LAN bridge.
+	 */
+	fprintf(fp, "-A %s -m mark --mark 0x80000000/0x80000000 -o %s -j %s\n",
+		dtype, lan_if, "DROP");
 
 	if (i_mac_filter > 0)
 		fprintf(fp, "-A %s -i %s -j %s\n", dtype, lan_if, IPT_CHAIN_NAME_MAC_LIST);

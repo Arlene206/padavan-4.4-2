@@ -13,6 +13,10 @@ policy = (RC / "wireless_guest_isolation_policy.h").read_text()
 regression = (RC / "tests/wireless_guest_isolation_policy.c").read_text()
 bridge_policy = (RC / "bridge_init_policy.h").read_text()
 bridge_regression = (RC / "tests/bridge_init_policy.c").read_text()
+bridge_root = ROOT / "trunk/linux-4.4.x/net/bridge"
+bridge_input = (bridge_root / "br_input.c").read_text()
+bridge_private = (bridge_root / "br_private.h").read_text()
+firewall_source = (RC / "firewall_ex.c").read_text()
 
 
 def function_body(source, signature, last=False):
@@ -94,11 +98,43 @@ for board_dir in board_dirs:
     assert "CONFIG_IPV6=y" in kernel_config, board_dir.name
     assert "CONFIG_BRIDGE_EBT_IP6=m" in kernel_config, board_dir.name
     assert "CONFIG_FIRMWARE_ENABLE_IPV6=y" in firmware_config, board_dir.name
+    assert "CONFIG_NETFILTER_XT_MATCH_MARK=y" in kernel_config, board_dir.name
 ebtables_extensions = (
     ROOT / "trunk/user/ebtables/ebtables-2.0.10-4/extensions/Makefile"
 ).read_text()
 assert "EXT_FUNC+=standard ip pkttype ip6" in ebtables_extensions
 
+iptables_mark_match = (
+    ROOT / "trunk/user/iptables/iptables-1.8.7/extensions/libxt_mark.c"
+).read_text()
+assert '.name          = "mark"' in iptables_mark_match
+
+# Isolated guest ingress must reach router services/WAN but never leak into
+# non-isolated bridge ports or be routed back onto the LAN bridge.
+assert "#define BR_GUEST_ISOLATION_MARK 0x80000000U" in bridge_private
+bridge_input_body = function_body(bridge_input, "int br_handle_frame_finish(")
+isolate_branch = bridge_input_body.index("else if (p->flags & BR_ISOLATE_MODE)")
+mark_position = bridge_input_body.index("skb->mark |= BR_GUEST_ISOLATION_MARK;", isolate_branch)
+broadcast_position = bridge_input_body.index("else if (is_broadcast_ether_addr(dest))")
+multicast_position = bridge_input_body.index("else if (is_multicast_ether_addr(dest))")
+assert isolate_branch < mark_position < broadcast_position < multicast_position
+assert bridge_input_body.index("skb2 = skb;", isolate_branch) < mark_position
+assert bridge_input_body.index("skb = NULL;", mark_position) > mark_position
+assert "(p->flags & BR_ISOLATE_MODE) ||" not in bridge_input_body
+
+for firewall_signature in ("static int\nipt_filter_rules(", "static int\nip6t_filter_rules("):
+    filter_body = function_body(firewall_source, firewall_signature)
+    forward_start = filter_body.index('dtype = "FORWARD";')
+    mark_rule_pos = filter_body.index(
+        "-m mark --mark 0x80000000/0x80000000 -o %s -j %s",
+        forward_start
+    )
+    bridge_accept = filter_body.find('dtype, lan_if, lan_if, "ACCEPT");', forward_start)
+    established_accept = filter_body.index('"ESTABLISHED,RELATED"', forward_start)
+    assert mark_rule_pos > forward_start
+    assert mark_rule_pos < established_accept
+    if bridge_accept >= 0:
+        assert mark_rule_pos < bridge_accept
 isolation_body = function_body(wifi, "int\nrestart_guest_lan_isolation(void)")
 for token in (
     'operation_status = brport_set_param_int(wl_ifname_guest, "isolate_mode", bp_isolate);',
