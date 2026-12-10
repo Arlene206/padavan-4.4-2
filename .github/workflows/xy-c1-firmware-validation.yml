@@ -924,6 +924,7 @@ on:
       - "trunk/user/scripts/files/usr/bin/sh_ezscript.sh"
       - "trunk/user/scripts/files/usr/bin/ap_script.sh"
       - "trunk/user/scripts/tests/ap_script_lock_cleanup.sh"
+      - "trunk/user/samba36/**"
 
   workflow_dispatch:
 
@@ -935,8 +936,6 @@ permissions:
 concurrency:
   group: xy-c1-firmware-validation-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
-
-      - "trunk/user/samba36/**"
 
 jobs:
   firmware:

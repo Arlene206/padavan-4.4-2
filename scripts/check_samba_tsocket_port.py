@@ -16,7 +16,7 @@ def main() -> None:
     test = TEST.read_text(encoding="utf-8")
 
     assert "--- a/lib/tsocket/tsocket_bsd.c" in patch
-    assert "char port_str[6];" in patch
+    assert "char port_str[6];" in test
     assert (
         '-\tsnprintf(port_str, sizeof(port_str) - 1, "%u", port);'
         in patch
