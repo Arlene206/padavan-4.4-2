@@ -337,10 +337,17 @@ fake_add(struct fake_context *context, pid_t pid, const char *comm,
 }
 
 static enum process_presence
+run_scan_for(struct fake_context *context, struct process_snapshot *snapshot,
+	     const char *process_name)
+{
+	return process_inventory_scan_with_ops(process_name, snapshot, &fake_ops,
+					       context);
+}
+
+static enum process_presence
 run_scan(struct fake_context *context, struct process_snapshot *snapshot)
 {
-	return process_inventory_scan_with_ops("dnsmasq", snapshot, &fake_ops,
-					       context);
+	return run_scan_for(context, snapshot, "dnsmasq");
 }
 
 static void
@@ -860,6 +867,29 @@ test_one_and_multiple_matches(void)
 }
 
 static void
+test_zcip_process_names_keep_wan_and_iptv_instances_separate(void)
+{
+	const char *entries[] = { "123", "456" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	fake_init(&context, entries, 2);
+	fake_add(&context, 123, "zcip", "/sbin/zcip");
+	fake_add(&context, 456, "zcip-viptv", "/sbin/zcip-viptv");
+
+	assert(run_scan_for(&context, &snapshot, "zcip") ==
+	       PROCESS_PRESENCE_RUNNING);
+	assert(snapshot.count == 1 && snapshot.items[0].pid == 123);
+	process_snapshot_release(&snapshot);
+
+	assert(run_scan_for(&context, &snapshot, "zcip-viptv") ==
+	       PROCESS_PRESENCE_RUNNING);
+	assert(snapshot.count == 1 && snapshot.items[0].pid == 456);
+	process_snapshot_release(&snapshot);
+}
+
+
+static void
 test_partial_match_then_readdir_error_is_unknown(void)
 {
 	const char *entries[] = { "123", "456" };
@@ -1168,6 +1198,7 @@ main(void)
 	test_first_pid_vector_allocation_failure_is_unknown();
 	test_pid_vector_growth_failure_discards_partial_inventory();
 	test_one_and_multiple_matches();
+	test_zcip_process_names_keep_wan_and_iptv_instances_separate();
 	test_partial_match_then_readdir_error_is_unknown();
 	return 0;
 }

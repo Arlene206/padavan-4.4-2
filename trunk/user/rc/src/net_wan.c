@@ -3094,7 +3094,7 @@ wan_viptv_dynamic_stop_callback(void *opaque)
 	if (!context)
 		return EINVAL;
 	if (context->zeroconf) {
-		char *services[] = { "zcip", NULL };
+		char *services[] = { "zcip-viptv", NULL };
 		return kill_services(services, 3, 1);
 	}
 	return stop_udhcpc_viptv();
@@ -11450,7 +11450,7 @@ int start_zcip_viptv(char *man_ifname)
 	snprintf(log_prefix, sizeof(log_prefix), "%s %s Client", "ZeroConf", "IPTV");
 	logmessage(log_prefix, "starting on %s ...", man_ifname);
 
-	return eval("/sbin/zcip", "-q", man_ifname, SCRIPT_ZCIP_VIPTV);
+	return eval("/sbin/zcip", "-q", "-i", man_ifname, SCRIPT_ZCIP_VIPTV);
 }
 
 static int

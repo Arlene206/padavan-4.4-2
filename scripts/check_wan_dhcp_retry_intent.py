@@ -10,6 +10,10 @@ source = SOURCE.read_text()
 TRANSITION_POLICY = (ROOT / "trunk/user/rc/src/dhcp_wan_route_transition_policy.h").read_text()
 ZCIP_SOURCE = ROOT / "trunk/user/busybox/busybox-1.24.x/networking/zcip.c"
 zcip_source = ZCIP_SOURCE.read_text()
+PROCESS_INVENTORY_SOURCE = ROOT / "trunk/user/shared/src/process_inventory.c"
+process_inventory_source = PROCESS_INVENTORY_SOURCE.read_text()
+PROCESS_INVENTORY_TEST = ROOT / "trunk/user/shared/src/tests/process_inventory.c"
+process_inventory_test = PROCESS_INVENTORY_TEST.read_text()
 
 
 def require(condition: bool, message: str) -> None:
@@ -277,21 +281,78 @@ require(
 )
 zcip_compact = "".join(zcip_source.split())
 require(
-    'config_status=run(argv,"config",chosen_nip);' in zcip_compact and
+    'config_status=run(script_argv,"config",chosen_nip);' in zcip_compact and
     'if(config_status!=0){' in zcip_compact and
     'bb_error_msg("configcallbackfailed' in zcip_compact and
     'returnEXIT_FAILURE;' in zcip_compact,
     "BusyBox zcip exits when config callback rejects the candidate",
 )
+require(
+    'opts=getopt32(argv,"fqr:l:vi",&r_opt,&l_opt,&verbose);' in zcip_compact and
+    '#defineIPTV_INSTANCE(opts&32)' in zcip_compact and
+    'if(IPTV_INSTANCE){' in zcip_compact and
+    'prctl(PR_SET_NAME,"zcip-viptv",0,0,0)!=0' in zcip_compact and
+    'original_argv[0]="zcip-viptv";' in zcip_compact,
+    "BusyBox zcip establishes a distinct IPTV identity in both comm and argv0 before interface setup",
+)
+require(
+    'script_argv[0]=argv[1];' in zcip_compact and
+    'script_argv[1]=argv[2];' in zcip_compact and
+    'script_argv[2]=NULL;' in zcip_compact and
+    'argv[0]=argv[1];' not in zcip_compact and
+    'argv[1]=argv[2];' not in zcip_compact and
+    zcip_compact.count('run(script_argv,') == 4 and
+    'run(argv,' not in zcip_compact,
+    "BusyBox zcip keeps the kernel-visible command line intact while passing callbacks a private argv",
+)
+viptv_stop = function_region("wan_viptv_dynamic_stop_callback")
+viptv_stop_compact = "".join(viptv_stop.split())
+require(
+    'char*services[]={"zcip-viptv",NULL};' in viptv_stop_compact and
+    'kill_services(services,3,1);' in viptv_stop_compact and
+    '"zcip",' not in viptv_stop_compact,
+    "IPTV rollback stops only the IPTV-specific ZeroConf process",
+)
+viptv_start_at = source.index("int start_zcip_viptv(")
+viptv_start_end = source.index("\n}", viptv_start_at)
+viptv_start = source[viptv_start_at:viptv_start_end]
+wan_zcip_start_at = source.index("int start_zcip_wan(")
+wan_zcip_start_end = source.index("\n}", wan_zcip_start_at)
+wan_zcip_start = source[wan_zcip_start_at:wan_zcip_start_end]
+require(
+    'eval("/sbin/zcip","-q","-i",man_ifname,SCRIPT_ZCIP_VIPTV);' in "".join(viptv_start.split()),
+    "IPTV ZeroConf launcher requests its private process identity",
+)
+require(
+    'eval("/sbin/zcip",wan_ifname,SCRIPT_ZCIP_WAN);' in "".join(wan_zcip_start.split()) and
+    '"-i"' not in wan_zcip_start,
+    "normal WAN ZeroConf keeps the generic zcip identity",
+)
+inventory_compact = "".join(process_inventory_source.split())
+require(
+    '!strcmp(proc_basename(argv0),process_name)' in inventory_compact and
+    '!strcmp(identity->comm,process_name)' in inventory_compact,
+    "process inventory requires matching argv0 basename or comm for service selection",
+)
+require(
+    'fake_add(&context,123,"zcip","/sbin/zcip");' in
+    "".join(process_inventory_test.split()) and
+    'fake_add(&context,456,"zcip-viptv","/sbin/zcip-viptv");' in
+    "".join(process_inventory_test.split()) and
+    'test_zcip_process_names_keep_wan_and_iptv_instances_separate' in
+    process_inventory_test,
+    "process inventory regression proves WAN and IPTV zcip service names select only their own PID",
+)
+
 config_failure_start = zcip_compact.index('if(config_status!=0){')
 config_failure_end = zcip_compact.index('}', config_failure_start)
 config_failure = zcip_compact[config_failure_start:config_failure_end]
 require(
-    'cleanup_status=run(argv,"deconfig",chosen_nip);' not in config_failure,
+    'cleanup_status=run(script_argv,"deconfig",chosen_nip);' not in config_failure,
     "BusyBox zcip must not blindly deconfigure prior state after a rejected config callback",
 )
 require(
-    'cleanup_status=run(argv,"deconfig",chosen_nip);' in zcip_compact and
+    'cleanup_status=run(script_argv,"deconfig",chosen_nip);' in zcip_compact and
     'failedtoremoveconflictedaddress' in zcip_compact and
     'returnEXIT_FAILURE;' in zcip_compact,
     "BusyBox zcip still aborts conflict recovery when address deconfiguration fails",

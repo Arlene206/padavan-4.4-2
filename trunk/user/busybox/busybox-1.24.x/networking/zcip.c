@@ -32,6 +32,7 @@
 //usage:     "\n	-r 169.254.x.x	Request this address first"
 //usage:     "\n	-l x.x.0.0	Use this range instead of 169.254"
 //usage:     "\n	-v		Verbose"
+//usage:     "\n	-i		(Internal) identify the IPTV ZeroConf client separately"
 //usage:     "\n"
 //usage:     "\n$LOGGING=none		Suppress logging"
 //usage:     "\n$LOGGING=syslog 	Log to syslog"
@@ -46,6 +47,7 @@
 #include <linux/sockios.h>
 
 #include <syslog.h>
+#include <sys/prctl.h>
 
 /* We don't need more than 32 bits of the counter */
 #define MONOTONIC_US() ((unsigned)monotonic_us())
@@ -203,6 +205,8 @@ int zcip_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
 int zcip_main(int argc UNUSED_PARAM, char **argv)
 {
 	char *r_opt;
+	char **original_argv = argv;
+	char *script_argv[3];
 	const char *l_opt = "169.254.0.0";
 	int state;
 	int nsent;
@@ -228,17 +232,31 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 	memset(&L, 0, sizeof(L));
 	INIT_G();
 
-#define FOREGROUND (opts & 1)
-#define QUIT       (opts & 2)
+#define FOREGROUND    (opts & 1)
+#define QUIT          (opts & 2)
+#define IPTV_INSTANCE (opts & 32)
 	// Parse commandline: prog [options] ifname script
 	// exactly 2 args; -v accumulates and implies -f
 	opt_complementary = "=2:vv:vf";
-	opts = getopt32(argv, "fqr:l:v", &r_opt, &l_opt, &verbose);
+	opts = getopt32(argv, "fqr:l:vi", &r_opt, &l_opt, &verbose);
 #if !BB_MMU
 	// on NOMMU reexec early (or else we will rerun things twice)
 	if (!FOREGROUND)
 		bb_daemonize_or_rexec(0 /*was: DAEMON_CHDIR_ROOT*/, argv);
 #endif
+	/*
+	 * IPTV ZeroConf is stopped by its own process identity. Set both Linux
+	 * comm and argv[0] before daemonization so generic WAN "zcip" scans cannot
+	 * select this monitor (or vice versa). Fail before touching the interface
+	 * if the kernel identity cannot be established.
+	 */
+	if (IPTV_INSTANCE) {
+		if (prctl(PR_SET_NAME, "zcip-viptv", 0, 0, 0) != 0) {
+			bb_perror_msg("cannot set IPTV ZeroConf process identity");
+			return EXIT_FAILURE;
+		}
+		original_argv[0] = "zcip-viptv";
+	}
 	// Open an ARP socket
 	// (need to do it before openlog to prevent openlog from taking
 	// fd 3 (sock_fd==3))
@@ -270,17 +288,16 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 	}
 	argv += optind - 1;
 
-	/* Now: argv[0]:junk argv[1]:intf argv[2]:script argv[3]:NULL */
-	/* We need to make space for script argument: */
-	argv[0] = argv[1];
-	argv[1] = argv[2];
-	/* Now: argv[0]:intf argv[1]:script argv[2]:junk argv[3]:NULL */
-#define argv_intf (argv[0])
+	/* Keep the process command line intact; callbacks use a private argv. */
+	script_argv[0] = argv[1];
+	script_argv[1] = argv[2];
+	script_argv[2] = NULL;
+#define argv_intf (script_argv[0])
 
 	xsetenv("interface", argv_intf);
 
 	// Initialize the interface (modprobe, ifup, etc)
-	if (run(argv, "init", 0))
+	if (run(script_argv, "init", 0))
 		return EXIT_FAILURE;
 
 	// Initialize G.iface_sockaddr
@@ -407,7 +424,7 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 				}
 				// Switch to monitor state
 				// FIXME update filters
-				config_status = run(argv, "config", chosen_nip);
+				config_status = run(script_argv, "config", chosen_nip);
 				if (config_status != 0) {
 					/*
 					 * The config callback owns rollback of its attempted changes.
@@ -453,7 +470,7 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 				bb_error_msg("iface %s is down", argv_intf);
 				if (state >= MONITOR) {
 					// Only if we are in MONITOR or DEFEND
-					run(argv, "deconfig", chosen_nip);
+					run(script_argv, "deconfig", chosen_nip);
 				}
 				return EXIT_FAILURE;
 			}
@@ -523,7 +540,7 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 			// state == DEFEND
 			// Another src IP conflict, start over
 			VDBG("defend conflict - starting over\n");
-			cleanup_status = run(argv, "deconfig", chosen_nip);
+			cleanup_status = run(script_argv, "deconfig", chosen_nip);
 			if (cleanup_status != 0) {
 				bb_error_msg("failed to remove conflicted address on %s (status=%d); refusing another claim",
 					     argv_intf, cleanup_status);
