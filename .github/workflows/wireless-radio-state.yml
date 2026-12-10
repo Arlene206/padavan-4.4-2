@@ -1478,6 +1478,17 @@ jobs:
           assert "test_apcli_wan_action_stops_unavailable_selected_radio" in notification_test
           assert "primary_startup_succeeded" in restart_apcli_policy
           assert "peer_startup_succeeded" in restart_apcli_policy
+          rollback_reconcile = function_body(
+              source, "wireless_restart_reconcile_apcli_wan(int primary_is_5g,"
+          )
+          rollback_reconcile_compact = "".join(rollback_reconcile.split())
+          assert "primary_restore_status==0,!peer_restarted||peer_restore_status==0" in rollback_reconcile_compact
+          assert "rollback_status,rollback_peer_status" in "".join(
+              function_body(source, "restart_wifi_wl(int radio_on, int need_reload_conf)").split()
+          )
+          assert "rollback_status,rollback_peer_status" in "".join(
+              function_body(source, "restart_wifi_rt(int radio_on, int need_reload_conf)").split()
+          )
           assert "1,radio_on,1,rt_radio_on,0,0" in "".join(
               function_body(source, "restart_wifi_wl(int radio_on, int need_reload_conf)").split()
           )

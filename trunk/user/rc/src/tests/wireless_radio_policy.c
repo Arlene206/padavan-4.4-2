@@ -868,6 +868,14 @@ test_apcli_wan_action_stops_unavailable_selected_radio(void)
 	    /* A peer failure alone does not stop a primary that stayed up. */
 	    wireless_restart_apcli_wan_transition_action(
 		    1, 1, 1, 1, 1, 1, 0) != WIRELESS_RESTART_APCLI_WAN_RECONNECT ||
+	    /* A restored peer WISP remains usable when the primary restore fails. */
+	    wireless_restart_apcli_wan_transition_action(
+		    1, 1, 0, 1, 1, 0, 1) != WIRELESS_RESTART_APCLI_WAN_RECONNECT ||
+	    wireless_restart_apcli_wan_transition_action(
+		    0, 1, 1, 1, 1, 0, 1) != WIRELESS_RESTART_APCLI_WAN_RECONNECT ||
+	    /* A restored primary remains usable when only the peer restore fails. */
+	    wireless_restart_apcli_wan_transition_action(
+		    0, 1, 0, 1, 1, 1, 0) != WIRELESS_RESTART_APCLI_WAN_RECONNECT ||
 	    /* DBDC peer-start failure rolls both radios back: stop either WISP. */
 	    wireless_restart_apcli_wan_transition_action(
 		    1, 1, 1, 1, 1, 0, 0) != WIRELESS_RESTART_APCLI_WAN_STOP ||
