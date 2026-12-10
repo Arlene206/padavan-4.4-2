@@ -1202,10 +1202,10 @@ jobs:
           assert 'ret = zcip_viptv_deconfig(man_ifname)' in body(source, "zcip_viptv_main(int argc, char **argv)")
 
           zcip_viptv_start = body(source, "start_zcip_viptv(char *man_ifname)")
-          assert '"/sbin/zcip", "-q", man_ifname, SCRIPT_ZCIP_VIPTV' in zcip_viptv_start
+          assert '"/sbin/zcip", "-q", "-i", man_ifname, SCRIPT_ZCIP_VIPTV' in zcip_viptv_start
           busybox_source = Path("trunk/user/busybox/busybox-1.24.x/networking/zcip.c").read_text()
           zcip_applet = body(busybox_source, "zcip_main(int argc UNUSED_PARAM, char **argv)")
-          config_callback = zcip_applet.index('run(argv, "config", chosen_nip)')
+          config_callback = zcip_applet.index('run(script_argv, "config", chosen_nip)')
           quit_after_config = zcip_applet.index("if (QUIT)", config_callback)
           monitor_state = zcip_applet.index("timeout_ms = -1; // never timeout in monitor state", quit_after_config)
           assert config_callback < quit_after_config < monitor_state
