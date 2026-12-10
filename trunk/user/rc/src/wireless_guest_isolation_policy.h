@@ -290,11 +290,6 @@ wireless_guest_isolation_status_rollback(
 
 
 /*
- * br_add_del_if() returns -ENODEV when a candidate guest bridge port does
- * not exist. A nonexistent netdev cannot be a bridge member, so that cleanup
- * request is already satisfied; preserve all other cleanup errors.
- */
-/*
  * A local guest AP rollback is sufficient only when all down/detach/verify
  * operations complete. A newly recorded cleanup error requires the shared
  * rollback because the peer guest band may otherwise remain exposed.
@@ -306,6 +301,11 @@ wireless_guest_rollback_failure_requires_global_rollback(
 	return failures_after > failures_before;
 }
 
+/*
+ * br_add_del_if() returns -ENODEV when a candidate guest bridge port does
+ * not exist. A nonexistent netdev cannot be a bridge member, so that cleanup
+ * request is already satisfied; preserve all other cleanup errors.
+ */
 static inline int
 wireless_guest_bridge_detach_status(int status)
 {

@@ -1085,11 +1085,17 @@ jobs:
                   local_guard_pos)
               second_isolation = body_compact.index(
                   "isolation_status=restart_guest_lan_isolation();", local_rollback_pos)
+              local_escalation = body_compact.index(
+                  "if(" + escalation + ")", local_rollback_pos)
+              local_global_rollback = body_compact.index(
+                  "(void)wireless_guest_restart_fail_closed(control_status.first_status);",
+                  local_escalation)
               second_shared_failure = body_compact.index(
-                  "if(" + shared_failure + ")", second_isolation)
+                  "elseif(" + shared_failure + ")", local_escalation)
               second_global_rollback = body_compact.index(global_rollback, second_shared_failure)
               assert first_shared_failure < first_global_rollback < local_guard_pos < local_rollback_pos
-              assert local_rollback_pos < second_isolation < second_shared_failure < second_global_rollback
+              assert local_rollback_pos < second_isolation < local_escalation
+              assert local_escalation < local_global_rollback < second_shared_failure < second_global_rollback
 
           rollback = function_body(source, "wireless_guest_ap_rollback(")
           assert "wireless_guest_isolation_status_rollback(status, &ops, &context)" in rollback

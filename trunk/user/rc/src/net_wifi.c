@@ -4498,13 +4498,13 @@ finish_wl:
 		   (!guest_on || rollback_candidate || rollback_on_unknown)) {
 		rollback_failures_before = control_status.failure_count;
 		wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);
-		if (wireless_guest_rollback_failure_requires_global_rollback(
-			    rollback_failures_before, control_status.failure_count))
-			(void)wireless_guest_restart_fail_closed(control_status.first_status);
 		isolation_status = restart_guest_lan_isolation();
 		wireless_guest_isolation_record(&control_status,
 			"reconcile guest LAN isolation after 5GHz AP rollback", isolation_status);
-		if (wireless_guest_shared_isolation_failure_requires_global_rollback(isolation_status))
+		if (wireless_guest_rollback_failure_requires_global_rollback(
+			    rollback_failures_before, control_status.failure_count))
+			(void)wireless_guest_restart_fail_closed(control_status.first_status);
+		else if (wireless_guest_shared_isolation_failure_requires_global_rollback(isolation_status))
 			(void)wireless_guest_restart_fail_closed(isolation_status);
 	}
 
@@ -4709,13 +4709,13 @@ finish_rt:
 		else
 #endif
 			wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);
-		if (wireless_guest_rollback_failure_requires_global_rollback(
-			    rollback_failures_before, control_status.failure_count))
-			(void)wireless_guest_restart_fail_closed(control_status.first_status);
 		isolation_status = restart_guest_lan_isolation();
 		wireless_guest_isolation_record(&control_status,
 			"reconcile guest LAN isolation after 2.4GHz AP rollback", isolation_status);
-		if (wireless_guest_shared_isolation_failure_requires_global_rollback(isolation_status))
+		if (wireless_guest_rollback_failure_requires_global_rollback(
+			    rollback_failures_before, control_status.failure_count))
+			(void)wireless_guest_restart_fail_closed(control_status.first_status);
+		else if (wireless_guest_shared_isolation_failure_requires_global_rollback(isolation_status))
 			(void)wireless_guest_restart_fail_closed(isolation_status);
 	}
 
