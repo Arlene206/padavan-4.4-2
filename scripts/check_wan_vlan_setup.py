@@ -332,7 +332,7 @@ snapshot_return = config_bridge_code.index("return status;", snapshot_error)
 first_apply = config_bridge_code.index("rc_bridge_config_apply(")
 require(snapshot_call < snapshot_error < snapshot_return < first_apply,
         "LAN bridge NVRAM snapshot failures must abort before bridge configuration")
-require("lan_wan_bridge_mode_snapshot_status(&transaction, bridge_mode)" in bridge_snapshot_code and
+require("lan_wan_bridge_mode_snapshot_status(&transaction,bridge_mode)" in bridge_snapshot_compact and
         "get_wan_bridge_mode()" not in bridge_snapshot_code and
         "lan_wan_bridge_mode_status(&bridge_mode)" not in config_bridge_code,
         "GMAC2 LAN bridge port selection must use checked WAN bridge mode from the same snapshot")
