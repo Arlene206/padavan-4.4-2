@@ -251,6 +251,21 @@ require(
     zero_conf_iptv.index("dhcp_wan_interface_apply("),
     "ZeroConf IPTV refuses takeover before interface mutation when previous DHCP route metadata remains",
 )
+for callback_name, callback_body in (
+    ("zcip_bound", zero_conf_wan),
+    ("zcip_viptv_bound", zero_conf_iptv),
+):
+    preflight_at = callback_body.index(
+        "dhcp_wan_route_transition_zero_conf_previous_state_status("
+    )
+    reject_at = callback_body.index("if (snapshot_status != 0) {", preflight_at)
+    reject_end = callback_body.index("\n\t}", reject_at)
+    reject_body = callback_body[reject_at:reject_end]
+    require(
+        "return snapshot_status;" in reject_body and
+        "dhcp_wan_interface_apply(" not in reject_body,
+        f"{callback_name} rejects a previous-route preflight without mutating the interface",
+    )
 require(
     "return route_setup_status;" not in zero_conf_wan and
     "route setup is incomplete" in zero_conf_wan and
@@ -264,7 +279,7 @@ zcip_compact = "".join(zcip_source.split())
 require(
     'config_status=run(argv,"config",chosen_nip);' in zcip_compact and
     'if(config_status!=0){' in zcip_compact and
-    'bb_error_msg("config callback failed' in zcip_compact and
+    'bb_error_msg("configcallbackfailed' in zcip_compact and
     'returnEXIT_FAILURE;' in zcip_compact,
     "BusyBox zcip exits when config callback rejects the candidate",
 )

@@ -1,3 +1,12 @@
+## 2026-12-10 — Fix ZeroConf regression assertion and require a target build for zcip
+
+- Parent main SHA: `1d96cc963b20d1a1b451042b648233f66afcfecf`. Exact-SHA WAN DHCP callback run #48553259033 failed only at the new source assertion: the checker removes all whitespace, including inside C string literals, while the expected diagnostic text still contained spaces. The preceding 29 policy/source-contract steps passed. Corrected the compacted token and strengthened regression assertions to prove both WAN and IPTV prior-route preflight failures return before interface mutation.
+- The preceding source commit also changed BusyBox `networking/zcip.c`, but the XY-C1 firmware workflow's path filter omitted that production file. No XY-C1 run was created for `ed86414d5cd29fc3c73aeada149b3189d1474492`. Added the exact zcip source path to the push filter. The workflow's existing self-trigger entry makes this path-filter update trigger the target firmware validation.
+- Preserved two concurrent main commits while preparing this independent update: `986e36395c9b2dabc2cb0e9831c2facbde1be5b5` retained SIT recovery identity after tunnel cleanup failure, and `1d96cc963b20d1a1b451042b648233f66afcfecf` aligned both native/SIT recovery identity source checkers with the shared helper. This commit is based on their current tree, with no changes to those files.
+- Exact-SHA callback rerun and XY-C1 build will be recorded after this commit completes. No firmware/TRX or hardware result is claimed.
+
+---
+
 ## 2026-12-10 — Preserve the previous lease after a rejected ZeroConf config callback
 
 - Parent main SHA: `7c42f589ee271f2f73512b3e0ed1ce2b86a6d01a`. BusyBox zcip previously called the generic `deconfig` callback whenever a `config` callback returned failure. This is destructive for the existing ZeroConf preflight guards: WAN/IPTV can reject takeover while previous DHCP route metadata remains, before touching the interface. The WAN deconfig path clears the address and runs MAN/WAN route teardown; the IPTV deconfig path clears its address, routes and (after successful cleanup) lease metadata. A blind compensation therefore defeated the preflight protection and could destroy a valid previous lease.
