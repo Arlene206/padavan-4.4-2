@@ -727,15 +727,24 @@ jobs:
           assert "dhcp_wan_bound_retry_required(EADDRINUSE, 0, 0)" in route_retry_test
           assert "dhcp_wan_bound_retry_required(0, EIO, 0)" in route_retry_test
           assert "dhcp_wan_bound_retry_required(0, 0, EIO)" in route_retry_test
-          restore_snapshot = body(source, "wan_dhcp_restore_dhcp_route_snapshot(void *opaque, const char *prefix,")
-          assert "control_dhcp_routes((char *)prefix, (char *)routes" in restore_snapshot
-          assert "context->interface_context->ifname, 0, 1" in restore_snapshot
-          assert "dhcp_wan_route_transition_restore_dhcp_snapshot(" in restore_routes
+          delete_routes = body(source, "wan_dhcp_delete_old_dhcp_routes(void *opaque)")
+          assert "dhcp_route_cleanup_owned_snapshot(" in delete_routes
+          assert "&context->owned_route_snapshot" in delete_routes
+          assert "&context->owned_route_snapshot_count" in delete_routes
+          assert "context->owned_route_snapshot_count" in restore_routes
+          assert "dhcp_route_ownership_add_ex(" in restore_routes
+          assert "&context->owned_route_snapshot[i]" in restore_routes
+          assert "control_dhcp_routes(" not in restore_routes
+          assert "dhcp_wan_route_transition_restore_dhcp_snapshot(" not in restore_routes
           assert "old_default_is_manifest_direct" in restore_routes
           assert "dhcp_wan_route_transition_old_default_is_manifest_direct(" in restore_routes
           assert "context->old_routes" in restore_routes
           assert "context->old_routes_rfc" in restore_routes
           assert "context->old_routes_ms" in restore_routes
+          assert "memset(&route_context, 0, sizeof(route_context));" in callback
+          assert callback.count("wan_dhcp_route_transition_snapshot_release(&route_context);") >= 5
+          assert "memset(&route_context, 0, sizeof(route_context));" in viptv_bound
+          assert viptv_bound.count("wan_dhcp_route_transition_snapshot_release(&route_context);") >= 3
           assert "route_context.old_routes = previous_text[WAN_DHCP_BOUND_ROUTES];" in callback
           assert "route_context.old_routes_rfc = previous_text[WAN_DHCP_BOUND_ROUTES_RFC];" in callback
           assert "route_context.old_routes_ms = previous_text[WAN_DHCP_BOUND_ROUTES_MS];" in callback

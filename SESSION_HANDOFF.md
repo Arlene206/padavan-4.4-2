@@ -3,9 +3,9 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main's code/source baseline before this slice: `422a360f23afd079f8fdb1dcb7366cbcefc0f679` (`fix(lan): preserve shared direct DHCP default on deconfig`). Documentation-only descendants may advance `main`; fetch the live ref before writing. This slice snapshots actual WAN/IPTV owner-manifest entries under lock and restores only those entries. The accepted implementation retains the `dr_enable_x` gate; the force-replay experiment remains reverted.
+- Latest production-source commit before this checker follow-up: `366f93df270a473897e5afc03dc486b38a96f751`, based on `a56e8f2d2d68e3e07f1896ae50bb25f39f0fd51d`. It snapshots actual WAN/IPTV owner-manifest entries under lock and restores only those entries. The accepted implementation retains the `dr_enable_x` gate; the force-replay experiment remains reverted.
 - The retained source fix `b4543e49148ee4090267151dc885ec4d51fc6e0c` handles shared ownership of overlapping classless DHCP routes. The later attempted force-replay split was reverted because it could reinstall NVRAM route strings even when `dr_enable_x` had deliberately prevented those routes from being installed.
-- `313a5a3` introduced the `.github/workflows/xy-c1-firmware-validation.yml` apt-index refresh before ccache setup. Source-equivalent XY-C1 run #48534935581 on `0be2a2b` has since passed ccache setup, `Build XY-C1`, `Verify TRX output`, and artifact upload. Exact source-head 422a run #48536941596 was still building at the last check.
+- `313a5a3` introduced the `.github/workflows/xy-c1-firmware-validation.yml` apt-index refresh before ccache setup. Source-equivalent XY-C1 run #48534935581 on `0be2a2b` passed ccache setup, `Build XY-C1`, `Verify TRX output`, and artifact upload. Exact parent-source run #48536941596 on `422a360...` has now also completed successfully, including `Build XY-C1`, `Verify TRX output`, and artifact upload; this does not validate later source commit `366f93d...`.
 - Startup recovery and the initial main/backup check were completed once earlier in this conversation. Do not repeat that audit.
 - Development remains on `main`. The immutable `backup/pre-plugin-overhaul-2026-11-14` snapshot was verified during the one-time startup recovery at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify or re-audit it absent a concrete reason.
 - No development branch, PR, force push or reset was used. The rollback and workflow fix used complete Git trees and atomic commits, with `force=false` and an `expected_sha` lease on main.
@@ -25,12 +25,13 @@ Important rejected approach:
 - Commit `66b91c82230dc302aaaa31e30114363f06c7fde2` introduced a `control_dhcp_routes_internal(..., restore_snapshot)` bypass that ignored `dr_enable_x` when replaying saved NVRAM strings. That is unsafe: if DHCP dynamic routes were disabled before the transition, the saved strings may exist while the owner manifest has no such installed routes. Force-replay could therefore activate routes that were deliberately disabled. Its dependent checker/workflow changes (`2db4434`, `f404c90`) were also removed. Do not reintroduce this bypass. A future exact-rollback design must capture and restore the actual owned manifest state, not infer prior installation from NVRAM options alone.
 
 Next bounded review:
-1. Verify exact-child SHA WAN DHCP callback and WAN route-status Actions. The callback must execute its source integration checker; WAN route-status must compile the owner fixture with GNU89/Werror/ASan/UBSan.
-2. Inspect snapshot behavior under route-delete failure and manifest-save errors. Confirm shared references survive, real routes return with exact tuple fields, and WAN/IPTV release all allocated buffers.
-3. Check whether XY-C1 run #48536941596 completed build/TRX on older parent `422a360...`; its result is distinct from child-SHA firmware validation. Preserve the `dr_enable_x` gate.
+1. Verify the corrected WAN DHCP callback and WAN route-status contracts on the next exact main SHA. Child `366f93d...` failed only at stale Python source assertions: the route-owner checker inspected the compatibility wrapper instead of the new snapshot function, and the callback workflow still required the deleted raw option-string restore callback.
+2. Confirm the follow-up exact-SHA Actions pass both corrected Python contracts, execute the owner GNU89/Werror/ASan/UBSan fixture, and complete the WAN callback policy regressions. Inspect exact job logs for any new failure.
+3. Continue the P1 route lifecycle review independently while checks are pending. Preserve the `dr_enable_x` gate and exact owner-manifest restoration; never reintroduce raw NVRAM route replay.
 
 ## Source commits completed in this session
 
+- `366f93df270a473897e5afc03dc486b38a96f751` — `fix(wan): restore DHCP routes from owner manifest snapshot`. Added a lock-protected owner-manifest snapshot API; WAN/IPTV rollback now restores only routes previously recorded for that owner. Added a direct-default capture/delete/re-add C regression and callback workflow/source-checker updates. Exact child CI exposed two stale Python source assertions, being corrected in the follow-up.
 - `6fac5c4073162b6d3e3f066c34171469b292dd93` — `fix(wan): validate previous DHCP gateway before route rollback`. Normal WAN saved host/default route cleanup and rollback now require a usable unicast gateway. Added invalid/malformed gateway regression cases.
 - `071abab623eb38260ec791b7f9c033c8939523a5` — `fix(wan): validate persisted IPTV DHCP gateways`. Extended strict saved-gateway checks to IPTV BOUND old-default cleanup and IPTV deconfig.
 - `16c9de608373164192b1b79b6fa221ade82c05d7` — `fix(wan): validate stored MAN gateway before route cleanup`. MAN teardown validates the persisted gateway before deleting routes.
@@ -60,16 +61,17 @@ Next bounded review:
 ## Verification boundary
 
 - Parent source baseline `422a360f23afd079f8fdb1dcb7366cbcefc0f679` had exact-head WAN DHCP callback #48536941654 pass, including LAN direct-default deconfig C regression/source assertions; WAN route operation #48536941564, manual LAN resolver #48536941607, HTTPD #48536941749 and NVRAM transaction #48536941550 also passed.
-- Source-equivalent XY-C1 run #48534935581 on `0be2a2b5f781159d5c6470084056df2ce654778a` completed `Build XY-C1`, TRX verification and artifact upload. Exact-parent run #48536941596 on `422a360...` remained at `Build XY-C1` step 49, with TRX verification pending at the last inspection.
-- This source slice adds lock-protected actual-manifest snapshot/restore for WAN/IPTV plus a GNU89 route-owner regression. Exact child-SHA CI has not yet been inspected; no PASS is claimed.
+- Source-equivalent XY-C1 run #48534935581 on `0be2a2b...` and exact parent-source run #48536941596 on `422a360...` both completed `Build XY-C1`, TRX verification and artifact upload successfully.
+- Exact-child commit `366f93df270a473897e5afc03dc486b38a96f751` triggered WAN route operation #48539574163 and WAN DHCP callback #48539574054; both failed in stale Python source assertions, not in the production C regression. The route-owner GNU89/ASan binary completed before its checker failure; the callback's independent `check_wan_dhcp_retry_intent.py` step passed before the stale embedded assertion.
+- This checker-only follow-up updates those two source contracts to match the accepted snapshot API and actual manifest-entry restore path. Its exact-SHA Actions remain unverified until fetched.
 - Direct-vs-unicast classless-default correction `f94f2d9` and its route-operation/interface-teardown/WAN IPv4/workflow-size checks passed. Shared ownership `b4543e4` and feature-gate-preserving revert `816e0e4` remain retained.
 - No local full firmware build or physical-router test is claimed. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-head Actions; this source slice's parent was `a56e8f2d2d68e3e07f1896ae50bb25f39f0fd51d`. Do not repeat startup recovery or frozen-backup audit.
-2. Inspect exact-child WAN DHCP callback and WAN route-status jobs. Verify GNU89/ASan fixture, source checker, and snapshot release paths; inspect job logs for failures.
-3. Inspect terminal build/TRX for XY-C1 run #48536941596 on older parent `422a360...` if complete; do not conflate with child-SHA firmware validation.
+1. Fetch live `main` and exact-head Actions; this checker-only follow-up's parent is `366f93df270a473897e5afc03dc486b38a96f751`. Do not repeat startup recovery or the frozen-backup audit.
+2. Inspect the new exact-SHA WAN route-status and WAN DHCP callback runs. Verify the route-owner GNU89/ASan fixture, both corrected Python source contracts, and the WAN/IPTV callback policy regressions. Diagnose any failure from its exact job log.
+3. Continue an independent P1 route-lifecycle review while checks are pending; preserve the `dr_enable_x` gate and do not reintroduce raw NVRAM route replay.
 
 
 ## Working constraints

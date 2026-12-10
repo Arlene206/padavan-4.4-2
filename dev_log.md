@@ -1,3 +1,10 @@
+## 2026-12-10 — Align DHCP owner-manifest snapshot CI contracts
+
+- Parent main: `366f93df270a473897e5afc03dc486b38a96f751`. Exact-child WAN route operation run #48539574163 failed in the Python checker because it still extracted cleanup logic from compatibility wrapper `dhcp_route_ownership_cleanup_ex()`; the implementation now lives in `dhcp_route_ownership_cleanup_snapshot_ex()`. The GNU89/Werror/ASan/UBSan owner regression compiled and ran before the checker failed.
+- Exact-child WAN DHCP callback run #48539574054 failed in the final embedded source-contract block because it still tried to extract the removed `wan_dhcp_restore_dhcp_route_snapshot()` callback and expected raw option-string replay. The independent `check_wan_dhcp_retry_intent.py` source checker had passed.
+- Updated both contracts to inspect the real snapshot cleanup implementation and WAN/IPTV manifest-entry restore path, including paired output validation and callback snapshot initialization/release. This is a checker-only follow-up; production source was unchanged.
+- The corrected checks must be verified on this follow-up commit's exact SHA. No PASS is claimed before its Actions complete.
+
 ## 2026-12-10 — Restore WAN/IPTV routes from actual DHCP owner state
 
 - Parent main: `a56e8f2d2d68e3e07f1896ae50bb25f39f0fd51d`. Previous rollback replayed saved DHCP route-option strings through the normal installer. A concurrent `dr_enable_x` change could suppress routes that had genuinely been installed and removed, while option strings alone cannot prove which routes were active.

@@ -37,10 +37,17 @@ assert "dhcp_route_add_owned(" in body
 assert "dhcp_route_ownership_add_ex(" in src
 assert "route may remain installed without ownership tracking" in src
 assert "dhcp_route_ownership_cleanup_ex(" in src
-assert "dhcp_route_ownership_cleanup_ex(" in src
-cleanup_ex = policy.split("dhcp_route_ownership_cleanup_ex(", 1)[1].split(
-    "dhcp_route_ownership_cleanup(", 1
+assert "dhcp_route_ownership_cleanup_snapshot_ex(" in policy
+cleanup_ex = policy.split("dhcp_route_ownership_cleanup_snapshot_ex(", 1)[1].split(
+    "\nstatic inline int\ndhcp_route_ownership_cleanup_ex(", 1
 )[0]
+cleanup_wrapper = policy.split(
+    "\nstatic inline int\ndhcp_route_ownership_cleanup_ex(", 1
+)[1].split("\nstatic inline int\ndhcp_route_ownership_cleanup(", 1)[0]
+assert "return dhcp_route_ownership_cleanup_snapshot_ex(" in cleanup_wrapper
+assert "NULL, NULL, rollback_status" in cleanup_wrapper
+assert "(snapshot_entries == NULL) != (snapshot_count == NULL)" in cleanup_ex
+assert "snapshot[snapshot_used++] = entries[i];" in cleanup_ex
 assert "dhcp_route_ownership_save_ex(" in cleanup_ex
 assert "if (!manifest_published && add_operation)" in cleanup_ex
 assert "deleted[deleted_count++] = entries[i];" in cleanup_ex
