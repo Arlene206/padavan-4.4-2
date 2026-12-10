@@ -1,3 +1,14 @@
+## 2026-12-09 — Fix APCLI-WISP WAN state across DBDC startup rollbacks
+
+- Source commit fb18531121ebc514e3f41a56e81078bbe334136d fixes the DBDC peer-band startup-failure path: both radios are rolled back/down, so APCLI WAN reconciliation must mark both primary and peer startup unavailable. The prior flags incorrectly allowed a primary-band APCLI-WISP WAN to reconnect after its interface had also been stopped. Added mirrored policy cases for 5GHz/2.4GHz primary orientation and WISP selection on either band.
+- Source commit d0216cd2af66f5f0e2da017613b7b8d2ba04a5d2 fixes the DBDC primary-band startup-failure path after the peer was pre-stopped. The peer remains unavailable even though the local startup failure is primary-band; reconciliation now passes the captured peer radio target and need_reload_conf, with both startup flags false. Non-DBDC builds retain the no-peer path.
+- Checker-only commit 658be664500909e696107be705975870aa0ff6d8 updates the wireless source-contract count from four to six textual APCLI reconciliation call sites per band function. The new compile-time #if/#else branches intentionally contain both alternatives. The exact d021 run #48453560871 failed at this stale Python count assertion only; preceding C policy/regression binaries all passed. Exact follow-up Wireless radio state #48453730124 PASS on 658be66.
+- Exact 658be66 checks: Wireless radio state #48453730124 PASS; AI handoff documentation #48453730127 PASS; workflow-size guard #48453730035 PASS; HTTPD security #48453730089 PASS. The exact 658be66 XY-C1 run #48453730121 completed host validations but skipped Build/TRX/artifact because this follow-up changed only the checker workflow. Exact production-source XY-C1 run #48453560174 on d021 (which includes both source fixes) was still at Build XY-C1 in progress at the last poll; no firmware L3/artifact result is claimed. Earlier fb185 source build #48453462128 was also in progress.
+- The DBDC startup-failure slice is complete at source and focused host CI level. Physical-router L4 is not verified.
+- Next: continue the bounded review of full_restart_wan() failure handling in trunk/user/rc/src/net_wan.c, especially after stop_wan(): distinguish recoverable pre-reset failures from partial reset_wan_vars_status() NVRAM staging and later switch/VLAN failures. No new WAN source defect has been confirmed in this review yet; do not add speculative rollback.
+
+---
+
 ## 2026-12-10 — Prevent stale deferred WAN reconnect after switching to AP mode
 
 - Source commit `556c7d6a911cb9dfb02fe06d281ab4a98aad9dbd` fixes a stale queued `deferred_wan_connect` event: the event now re-reads the AP/router mode at consumption time, cancels its deadline in AP mode, preserves the deadline on mode-read failure, and starts WAN only in verified router mode.

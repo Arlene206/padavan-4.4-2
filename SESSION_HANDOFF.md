@@ -1,24 +1,28 @@
 # SESSION HANDOFF — Padavan 4.4
 
-Updated: 2026-12-09 (America/New_York; Actions timestamps below are UTC on 2026-12-10)
+Updated: 2026-12-09 (America/New_York; Actions timestamps are UTC on 2026-12-10)
 
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Current `main`: `e3e399a0b0d6be41dfc3e71015436d2eca3611c5`. Frozen archival branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Current `main`: `658be664500909e696107be705975870aa0ff6d8`. Frozen archival branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 - Startup recovery was performed once. Do not repeat broad audits or re-check completed tasks without new evidence.
 - Preserve atomic writes: complete Git tree, one commit, non-forced `main` update with `expected_sha`; never force-push.
 
-## Active task — Guard delayed WAN reconnect against stale AP-mode events: source + exact-head CI complete
+## Completed active task — DBDC APCLI-WISP WAN reconciliation on startup failure
 
-- Source commit `556c7d6a911cb9dfb02fe06d281ab4a98aad9dbd` adds a checked AP/router-mode gate to `deferred_wan_connect()`. A queued watchdog notification can outlive the router-to-AP mode transition; the consumer now re-reads mode immediately before DHCP/modem preparation. Unknown or malformed mode fails closed while retaining the pending deadline; AP mode cancels the stale deadline; only confirmed router mode may start WAN.
-- The policy helper `wan_deferred_reconnect_mode_action()` and its regression cover mode-read error, AP mode, router mode, malformed values and NULL outputs. The deferred reconnect policy binary compiled and ran in the focused WAN Actions before a later Python source-checker assertion was reached.
-- Checker-only commit `de2dfb9b33adbcc2c9a95cd0b47643270429d405` corrected two stale contract assumptions: the compacted-source checker now searches the whitespace-stripped AP-mode diagnostic, and the teardown workflow selects the post-modem deadline-clear call rather than the earlier AP-cancellation call.
-- Checker-only commit `e3e399a0b0d6be41dfc3e71015436d2eca3611c5` corrected the same post-modem clear lookup in `scripts/check_wan_deferred_watchdog_status.py`. These were test-harness failures, not production C compilation failures.
-- Exact Actions evidence: WAN route operation status regression #48446305580 PASS on `e3e399a`; WAN interface teardown regression #48446106857 PASS on `de2dfb9`; AP/router checked-consumer #48445587131 PASS on `556c7d6`; WAN DHCP callback #48445587013 PASS; wireless radio state #48445587052 PASS; HTTPD security #48446305734 PASS on `e3e399a`; AI handoff validation #48446106866 PASS; workflow size guard #48446106867 PASS.
-- Exact-source XY-C1 firmware validation #48445587258 for `556c7d6` has passed all host pre-build checks and was still running `Build XY-C1` at the last inspection. No final build/TRX/artifact result is claimed. Physical-router L4 is not verified.
-- Initial WAN route Actions #48445587208 and #48446106881 exposed the above checker defects. Their causes were fixed in `de2dfb9` and `e3e399a`; the exact-head route regression now passes. Do not treat those superseded failures as unresolved source defects.
-- Next first task: inspect only the DBDC Wi-Fi **startup-failure** branches in `trunk/user/rc/src/net_wifi.c` (`restart_wifi_wl()` / `restart_wifi_rt()`), separately from the already-completed stop-failure rollback work. Verify whether the current all-radio fail-closed rollback leaves APCLI-WISP WAN state stale, and add a focused policy/source regression only if a concrete inconsistency is confirmed. Do not re-audit the completed stop-failure interface/guest-isolation rollback.
+- fb18531121ebc514e3f41a56e81078bbe334136d corrects the DBDC peer-band startup-failure rollback in both restart_wifi_wl() and restart_wifi_rt(): because the failure path stops both radios, both APCLI startup-success flags are false before WAN reconciliation. Added GNU89 policy cases for both band orientations and APCLI-WISP selection on either band.
+- d0216cd2af66f5f0e2da017613b7b8d2ba04a5d2 corrects the mirrored primary-band startup/authenticator failure paths: in a DBDC config reload the peer radio was already stopped and remains unavailable, so reconciliation now passes peer_restarted=need_reload_conf, the preflight-captured peer target, and primary_startup_succeeded=peer_startup_succeeded=0. Non-DBDC paths remain unchanged.
+- 658be664500909e696107be705975870aa0ff6d8 fixes a workflow-only regression assertion that still expected four source-level APCLI calls after the #if/#else split; each band function now intentionally has six textual call sites. The exact d021 Wireless radio state run #48453560871 failed at that stale Python count assertion after the policy binaries passed. The checker correction was applied and the exact 658 run #48453730124 PASS.
+- Exact 658 checks: Wireless radio state #48453730124 PASS; AI handoff docs #48453730127 PASS; workflow-size guard #48453730035 PASS; HTTPD security #48453730089 PASS. The exact 658 XY-C1 run #48453730121 passed host-only checks but skipped firmware Build/TRX/artifact because the follow-up commit changed only a workflow checker. Production-source XY-C1 #48453560174 on d021 (same C source as 658) was at Build XY-C1 in progress at last poll. No final TRX/artifact or physical L4 claim.
+- Startup failure semantics checked both band directions: peer startup failure rolls both radios back; primary startup failure in DBDC occurs after peer pre-stop, so neither band remains available. The C policy regression covers primary and peer WISP selection for each orientation.
+- Do not repeat the completed stop-failure rollback work. Physical-router L4 remains unverified.
+
+## Next first task — Bound the WAN restart rollback review
+
+- Inspect full_restart_wan() in trunk/user/rc/src/net_wan.c, specifically the failure boundary after stop_wan() and before/after reset_wan_vars_status().
+- Already confirmed: route-flush/cache failures and PHY MAC-table-clear failure occur before new WAN protocol staging; the route helper makes bounded attempts to restore static LAN routes, and the function returns the original error without starting a possibly unsafe WAN. reset_wan_vars_status() can partially stage NVRAM but records a nonzero wan_vars_reset_status; start_wan() refuses activation while that status is nonzero. These are intentional fail-closed gates unless a specific rollback inconsistency is demonstrated.
+- Continue by tracing switch_config_vlan(0), bridge teardown/rebuild, modem selection, and callers' status handling. Only make a source change if a concrete state inconsistency is confirmed; add a focused regression and check exact-SHA Actions. Do not speculate by automatically restarting old WAN settings after route/switch errors.
 
 ## Prior source milestones
 
