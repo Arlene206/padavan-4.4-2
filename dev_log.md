@@ -1,3 +1,11 @@
+## 2026-12-10 — Fix two remaining PID 1 checker integration failures
+
+- Exact-SHA mdev run #48668900611 for `901f025ea76a4165db72fe4a39f24560b91b7819`: all GNU89/ASan/UBSan C regressions passed and all previous boot-gate source assertions passed, but the appended session contract raised `NameError: ROOT is not defined`. The script already defines lowercase `root` and reads `init`; the check now reuses that existing source variable.
+- Exact-SHA NVRAM audit #48668361647 for source `001a10decba57d84ba3ac8f4cee36b7ee1cfa2ab`: all NVRAM unit/concurrency/security regressions passed; its integration checker still expected the old router-init and router-ready expressions and rejected the newly required `session_status == 0`. Updated those two source-contract expressions to match the production gates.
+- Both fixes are checker-only compatibility updates; exact-head Actions on the resulting main commit are still required.
+
+---
+
 ## 2026-12-10 — Complete PID 1 session-gate source-checker update
 
 - The first repair commit `0c52831aa0324e93862d9161fc7365c1f3ce2edc` updated the three normalized `router_ready` assertions but left five repeated prerequisite-gate assertions in the checker’s older sections unchanged.

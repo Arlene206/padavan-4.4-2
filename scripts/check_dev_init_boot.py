@@ -2261,8 +2261,7 @@ for included_header in re.findall(r'^#include\s+"([^"\n]+)"', init, re.MULTILINE
     )
 
 # PID 1 must verify the setsid result before allowing the router to start.
-init_source = (ROOT / "trunk/user/rc/src/init.c").read_text(encoding="utf-8")
-loop = c_function(init_source, "init_main_loop(void)")
+loop = c_function(init, "init_main_loop(void)")
 loop_compact = "".join(loop.split())
 assert "setsid_result=setsid();" in loop_compact
 assert "setsid_errno=errno;" in loop_compact
