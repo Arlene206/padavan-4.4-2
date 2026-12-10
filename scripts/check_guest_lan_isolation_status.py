@@ -335,8 +335,16 @@ assert "restart_guest_lan_isolation()" in boot_rollback
 rt_bridge = function_body(wifi, "static const char *\nwireless_guest_rt_bridge_ifname(int is_ap_mode)")
 assert "if (!is_ap_mode)" in rt_bridge and "IFNAME_INIC_GUEST_VLAN" in rt_bridge
 
-restart_rollback = function_body(wifi, "static int\nwireless_guest_restart_fail_closed(int isolation_status)")
+restart_rollback = function_body(
+    wifi, "static int\nwireless_guest_restart_fail_closed_with_context("
+)
+restart_rollback_wrapper = function_body(
+    wifi, "static int\nwireless_guest_restart_fail_closed(int isolation_status)"
+)
 assert "wireless_guest_restart_isolation_rollback_mask(" in restart_rollback
+assert "WIRELESS_GUEST_RESTART_ROLLBACK_5G" in restart_rollback
+assert "WIRELESS_GUEST_RESTART_ROLLBACK_2G" in restart_rollback
+assert "wireless_guest_restart_fail_closed_with_context(" in restart_rollback_wrapper
 assert "WIRELESS_GUEST_RESTART_ROLLBACK_5G" in restart_rollback
 assert "WIRELESS_GUEST_RESTART_ROLLBACK_2G" in restart_rollback
 assert "wireless_guest_ap_rollback(IFNAME_5G_GUEST" in restart_rollback
