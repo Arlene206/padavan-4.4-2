@@ -1,3 +1,11 @@
+## 2026-12-10 — Block router readiness after incomplete 802.1X boot rollback
+
+- `start_services_once()` previously logged a failed 5 GHz or 2.4 GHz authenticator launch and attempted to stop the authenticator plus all band interfaces, but discarded both cleanup statuses. The aggregate error became `INIT_ROUTER_RESULT_DEGRADED`, and PID 1 treats DEGRADED as ready. A radio/authenticator state that could not be confirmed stopped could therefore be published as router-ready.
+- Added a shared rollback policy that preserves the first cleanup failure. A failed authenticator start is degradable only when both authenticator stop and band-wide radio shutdown succeed. Incomplete rollback now prevents later service startup and makes `init_router()` return `INIT_ROUTER_RESULT_FATAL` before Optware, trust-copy or persistent user startup hooks.
+- Added GNU89/ASan/UBSan regression cases and an exact-source integration checker. Process lifecycle workflow runs the regression/checker; XY-C1 watches the production helper header. Exact-SHA Actions and firmware validation are pending.
+
+---
+
 ## 2026-12-10 — Exact-SHA checkpoint for PID 1 session identity refinement
 
 - Current main is `ea15e4e6fa623fbacb73a9a61fef96ddfd9ace7d`, which extracts the PID/process-group/session identity comparison into the testable `init_router_session_identity_matches()` helper and adds independent mismatch coverage.

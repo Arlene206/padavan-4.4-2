@@ -35,6 +35,7 @@
 #include "detached_daemon_start_policy.h"
 #include "logger_start_policy.h"
 #include "service_start_status.h"
+#include "wireless_auth_start_rollback_policy.h"
 #include "watchdog_cpu_restart_policy.h"
 #include "wan_nvram_status_policy.h"
 #include "firewall_nvram_match_policy.h"
@@ -3723,39 +3724,87 @@ start_skipdbv2(void)
 #endif
 
 int
-start_services_once(int is_ap_mode)
+start_services_once(int is_ap_mode, int *fatal_rollback_status)
 {
 	int start_status = 0;
 	int bridge_stp_status, bridge_forward_delay_status;
 	int lan_stp_disabled = 0, lan_stp_read_status;
 
+	if (!fatal_rollback_status) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*fatal_rollback_status = 0;
+
 	{
 		int wl_auth_start_status = start_8021x_wl();
+		int wl_auth_stop_status = 0;
+		int wl_radio_stop_status = 0;
+		int wl_rollback_status = 0;
 
 		if (wl_auth_start_status != 0) {
 			logmessage(LOGNAME,
 				   "5GHz boot startup aborted: 802.1X authenticator launch failed (status=%d)",
 				   wl_auth_start_status);
-			if (stop_8021x_wl() != 0)
-				logmessage(LOGNAME, "5GHz boot rollback could not stop 802.1X authenticator");
-			if (stop_wifi_all_wl() < 0)
-				logmessage(LOGNAME, "5GHz boot rollback could not stop wireless interfaces");
+			wl_auth_stop_status = stop_8021x_wl();
+			if (wl_auth_stop_status != 0)
+				logmessage(LOGNAME,
+					   "5GHz boot rollback could not stop 802.1X authenticator (status=%d)",
+				   wl_auth_stop_status);
+			wl_radio_stop_status = stop_wifi_all_wl();
+			if (wl_radio_stop_status != 0)
+				logmessage(LOGNAME,
+					   "5GHz boot rollback could not stop wireless interfaces (status=%d)",
+				   wl_radio_stop_status);
+			wl_rollback_status = wireless_auth_start_rollback_status(
+				wl_auth_start_status, wl_auth_stop_status, wl_radio_stop_status);
+			if (wl_rollback_status != 0) {
+				if (*fatal_rollback_status == 0)
+					*fatal_rollback_status = wl_rollback_status;
+				logmessage(LOGNAME,
+					   "5GHz wireless security rollback incomplete; router startup must remain blocked (status=%d)",
+					   wl_rollback_status);
+			}
 		}
 		start_status = rc_first_service_start_status(start_status, wl_auth_start_status);
 	}
 	{
 		int rt_auth_start_status = start_8021x_rt();
+		int rt_auth_stop_status = 0;
+		int rt_radio_stop_status = 0;
+		int rt_rollback_status = 0;
 
 		if (rt_auth_start_status != 0) {
 			logmessage(LOGNAME,
 				   "2.4GHz boot startup aborted: 802.1X authenticator launch failed (status=%d)",
 				   rt_auth_start_status);
-			if (stop_8021x_rt() != 0)
-				logmessage(LOGNAME, "2.4GHz boot rollback could not stop 802.1X authenticator");
-			if (stop_wifi_all_rt() < 0)
-				logmessage(LOGNAME, "2.4GHz boot rollback could not stop wireless interfaces");
+			rt_auth_stop_status = stop_8021x_rt();
+			if (rt_auth_stop_status != 0)
+				logmessage(LOGNAME,
+					   "2.4GHz boot rollback could not stop 802.1X authenticator (status=%d)",
+				   rt_auth_stop_status);
+			rt_radio_stop_status = stop_wifi_all_rt();
+			if (rt_radio_stop_status != 0)
+				logmessage(LOGNAME,
+					   "2.4GHz boot rollback could not stop wireless interfaces (status=%d)",
+				   rt_radio_stop_status);
+			rt_rollback_status = wireless_auth_start_rollback_status(
+				rt_auth_start_status, rt_auth_stop_status, rt_radio_stop_status);
+			if (rt_rollback_status != 0) {
+				if (*fatal_rollback_status == 0)
+					*fatal_rollback_status = rt_rollback_status;
+				logmessage(LOGNAME,
+					   "2.4GHz wireless security rollback incomplete; router startup must remain blocked (status=%d)",
+					   rt_rollback_status);
+			}
 		}
 		start_status = rc_first_service_start_status(start_status, rt_auth_start_status);
+	}
+	if (*fatal_rollback_status != 0) {
+		logmessage(LOGNAME,
+			   "Wireless 802.1X rollback incomplete; skipping remaining boot service startup (status=%d)",
+			   *fatal_rollback_status);
+		return start_status;
 	}
 	start_status = rc_first_service_start_status(start_status, start_httpd(0));
 	start_status = rc_first_service_start_status(start_status, start_telnetd());

@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Check 802.1X startup rollback and PID 1 readiness propagation."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RC = ROOT / "trunk/user/rc/src"
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit("wireless auth rollback contract: FAIL: " + message)
+
+
+def body(source, marker):
+    start = source.find(marker)
+    require(start >= 0, "missing function " + marker)
+    brace = source.find("{", start + len(marker))
+    require(brace >= 0, "missing body for " + marker)
+    depth, state, escaped, index = 0, "code", False, brace
+    while index < len(source):
+        ch = source[index]
+        nxt = source[index + 1] if index + 1 < len(source) else ""
+        if state == "line":
+            if ch == "\n":
+                state = "code"
+        elif state == "block":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                index += 1
+        elif state == "string":
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                state = "code"
+        elif state == "char":
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == "'":
+                state = "code"
+        else:
+            if ch == "/" and nxt == "/":
+                state = "line"
+                index += 1
+            elif ch == "/" and nxt == "*":
+                state = "block"
+                index += 1
+            elif ch == '"':
+                state = "string"
+            elif ch == "'":
+                state = "char"
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[brace + 1:index]
+        index += 1
+    require(False, "unterminated function " + marker)
+
+
+services = (RC / "services.c").read_text()
+rc_source = (RC / "rc.c").read_text()
+rc_header = (RC / "rc.h").read_text()
+policy = (RC / "wireless_auth_start_rollback_policy.h").read_text()
+test = (RC / "tests/wireless_auth_start_rollback_policy.c").read_text()
+process = (ROOT / ".github/workflows/process-lifecycle-regression.yml").read_text()
+xy = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+
+service_body = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+require('#include "wireless_auth_start_rollback_policy.h"' in services,
+        "missing rollback policy include")
+require("if (!fatal_rollback_status)" in service_body and
+        "*fatal_rollback_status = 0;" in service_body,
+        "fatal output pointer not validated and initialized")
+
+for band, start, stop, radio, rollback, stop_auth, stop_radio in (
+    ("5GHz", "wl_auth_start_status", "wl_auth_stop_status", "wl_radio_stop_status",
+     "wl_rollback_status", "stop_8021x_wl()", "stop_wifi_all_wl()"),
+    ("2.4GHz", "rt_auth_start_status", "rt_auth_stop_status", "rt_radio_stop_status",
+     "rt_rollback_status", "stop_8021x_rt()", "stop_wifi_all_rt()"),
+):
+    require(f"{start} = start_8021x_" in service_body, band + " start result not captured")
+    require(f"{stop} = {stop_auth};" in service_body, band + " auth stop result discarded")
+    require(f"{radio} = {stop_radio};" in service_body, band + " radio stop result discarded")
+    require(f"{rollback} = wireless_auth_start_rollback_status(" in service_body,
+            band + " rollback policy not invoked")
+    require(f"*fatal_rollback_status = {rollback};" in service_body,
+            band + " fatal result not propagated")
+
+compact = "".join(service_body.split())
+gate = "if(*fatal_rollback_status!=0)"
+require(gate in compact, "missing early service-start gate")
+require(compact.index(gate) < compact.index("start_httpd(0)"),
+        "HTTP daemon starts before rollback is checked")
+
+policy_body = body(policy, "wireless_auth_start_rollback_status(")
+require("if (start_status == 0)" in policy_body and
+        "if (auth_stop_status != 0)" in policy_body and
+        "return auth_stop_status;" in policy_body and
+        "return radio_stop_status;" in policy_body,
+        "rollback helper does not preserve cleanup errors")
+for case in (
+    "test_successful_start_is_not_rolled_back",
+    "test_complete_rollback_is_recoverable",
+    "test_authenticator_stop_failure_is_fatal",
+    "test_radio_shutdown_failure_is_fatal",
+    "test_first_cleanup_error_is_preserved",
+    "Wireless 802.1X failed-start rollback fail-closed policy: PASS",
+):
+    require(case in test, "missing C regression " + case)
+
+init_body = body(rc_source, "init_router(void)")
+compact_init = "".join(init_body.split())
+require("intwireless_auth_rollback_status=0;" in compact_init,
+        "PID 1 rollback status not initialized")
+require("start_services_once(is_ap_mode,&wireless_auth_rollback_status)" in compact_init,
+        "PID 1 does not receive rollback status")
+require("if(wireless_auth_rollback_status!=0)" in compact_init,
+        "PID 1 is not fail-closed")
+fatal_return = compact_init.index(
+    "returnINIT_ROUTER_RESULT_FATAL;",
+    compact_init.index("if(wireless_auth_rollback_status!=0)")
+)
+for later in ("notify_leds_detect_link()", "start_rwfs_optware()",
+              'system("/usr/bin/copyscripts.sh")'):
+    require(fatal_return < compact_init.index(later),
+            "boot continues after incomplete rollback: " + later)
+require("int start_services_once(int is_ap_mode, int *fatal_rollback_status);" in rc_header,
+        "rc.h prototype mismatch")
+
+pull = process.index("\n  pull_request:")
+jobs = process.index("\njobs:")
+for name, section in (("push", process[:pull]), ("pull_request", process[pull:jobs])):
+    for path in (
+        "trunk/user/rc/src/wireless_auth_start_rollback_policy.h",
+        "trunk/user/rc/src/tests/wireless_auth_start_rollback_policy.c",
+        "scripts/check_wireless_auth_rollback.py",
+    ):
+        require('"' + path + '"' in section, name + " filter misses " + path)
+require("wireless-auth-start-rollback" in process and
+        "check_wireless_auth_rollback.py" in process,
+        "process workflow omits rollback test/checker")
+
+xy_jobs = xy.index("\njobs:")
+require('"trunk/user/rc/src/wireless_auth_start_rollback_policy.h"' in xy[:xy_jobs],
+        "XY-C1 push path filter misses rollback header")
+print("Wireless 802.1X startup rollback -> PID 1 fatal gate: PASS")

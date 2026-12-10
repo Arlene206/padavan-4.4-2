@@ -190,6 +190,9 @@ on:
       - "trunk/user/rc/src/lan_kernel_name_policy.h"
       - "trunk/user/rc/src/tests/lan_kernel_name_policy.c"
       - "trunk/user/rc/src/net_wifi.c"
+      - "trunk/user/rc/src/wireless_auth_start_rollback_policy.h"
+      - "trunk/user/rc/src/tests/wireless_auth_start_rollback_policy.c"
+      - "scripts/check_wireless_auth_rollback.py"
       - "trunk/user/802.1x/src/rtdot1x.c"
       - "trunk/user/802.1x/src/config.c"
       - "trunk/user/rc/src/optional_daemon_policy.h"
@@ -594,6 +597,9 @@ on:
       - "trunk/user/rc/src/lan_kernel_name_policy.h"
       - "trunk/user/rc/src/tests/lan_kernel_name_policy.c"
       - "trunk/user/rc/src/net_wifi.c"
+      - "trunk/user/rc/src/wireless_auth_start_rollback_policy.h"
+      - "trunk/user/rc/src/tests/wireless_auth_start_rollback_policy.c"
+      - "scripts/check_wireless_auth_rollback.py"
       - "trunk/user/802.1x/src/rtdot1x.c"
       - "trunk/user/802.1x/src/config.c"
       - "trunk/user/rc/src/optional_daemon_policy.h"
@@ -1372,6 +1378,19 @@ jobs:
             trunk/user/rc/src/tests/wan_nvram_status_policy.c \
             -o "$RUNNER_TEMP/wan0-nvram-status-policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/wan0-nvram-status-policy"
+      - name: Compile and run wireless authenticator startup rollback fail-closed regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/wireless_auth_start_rollback_policy.c \
+            -o "$RUNNER_TEMP/wireless-auth-start-rollback"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/wireless-auth-start-rollback"
+
+      - name: Check 802.1X startup rollback and PID 1 fatal gate
+        run: python3 scripts/check_wireless_auth_rollback.py
+
       - name: Compile and run RC boot service status aggregation regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

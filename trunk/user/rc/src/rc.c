@@ -4180,6 +4180,7 @@ init_router(void)
 	int boot_modules_status, boot_services_status;
 	int rwfs_mount_status;
 	int firewall_startup_status = 0, upnp_start_allowed;
+	int wireless_auth_rollback_status = 0;
 	int switch_wan_status = EIO;
 	int wan_start_status = 0;
 	int nvram_setup_status, legacy_migration_status;
@@ -4539,10 +4540,17 @@ init_router(void)
 		is_ap_mode, firewall_startup_status, wan_start_status);
 	services_set_upnp_boot_start_allowed(upnp_start_allowed);
 	{
-		int service_start_status = start_services_once(is_ap_mode);
+		int service_start_status = start_services_once(
+			is_ap_mode, &wireless_auth_rollback_status);
 
 		boot_services_status = rc_first_service_start_status(boot_services_status,
 								      service_start_status);
+		if (wireless_auth_rollback_status != 0) {
+			logmessage(LOGNAME,
+				   "Router initialization stopped: wireless 802.1X rollback could not verify authenticator/radio shutdown (status=%d)",
+				   wireless_auth_rollback_status);
+			return INIT_ROUTER_RESULT_FATAL;
+		}
 	}
 
 	{

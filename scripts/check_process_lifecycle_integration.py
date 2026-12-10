@@ -2135,7 +2135,7 @@ assert '802.1X 2.4GHz authenticator launch failed (status=%d)' in start_8021x_rt
 assert "return start_status;" in start_8021x_wl
 assert "return start_status;" in start_8021x_rt
 services_source = (root / "trunk/user/rc/src/services.c").read_text()
-boot_services = services_source.split("start_services_once(int is_ap_mode)", 1)[1].split("\n}", 1)[0]
+boot_services = services_source.split("start_services_once(int is_ap_mode, int *fatal_rollback_status)", 1)[1].split("\n}", 1)[0]
 wl_boot = boot_services.split("int wl_auth_start_status = start_8021x_wl();", 1)[1].split(
     "int rt_auth_start_status = start_8021x_rt();", 1
 )[0]
@@ -2991,7 +2991,7 @@ assert '"trunk/user/lldt/src/lldt_config_parse_policy.h"' in xy_workflow
 assert '"trunk/user/shared/src/shutils_pidfile_policy.h"' in xy_workflow
 print("LLTD/rstats detached startup postconditions and daemonization contracts: PASS")
 
-iappd_boot = services_source.split("int\nstart_services_once(int is_ap_mode)", 1)[1].split("\n}\n", 1)[0]
+iappd_boot = services_source.split("int\nstart_services_once(int is_ap_mode, int *fatal_rollback_status)", 1)[1].split("\n}\n", 1)[0]
 iappd_restart_at = iappd_boot.index('int iappd_restart_status = system("/usr/bin/iappd.sh restart");')
 tproxy_load_at = iappd_boot.index('int tproxy_module_status = system("modprobe xt_TPROXY");')
 iappd_test_at = iappd_boot.index('int iappd_test_status = system("/usr/bin/iappd.sh test");')
@@ -3229,7 +3229,7 @@ infosvr_postcondition = c_function_body(infosvr_policy, "infosvr_start_postcondi
 assert "return -1;" in infosvr_postcondition
 assert "return launch_status;" not in infosvr_postcondition
 assert "test_start_normalizes_launcher_failure_for_pid1" in infosvr_test
-boot_services = c_function_body(services_source, "start_services_once(int is_ap_mode)")
+boot_services = c_function_body(services_source, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
 for call in ("start_infosvr()", "start_lltd()", "start_rstats()"):
     assert call in boot_services, "missing optional daemon startup: " + call
 upnp_boot_gate = boot_services.split("if (upnp_boot_start_allowed)", 1)[1].split("} else {", 1)[0]

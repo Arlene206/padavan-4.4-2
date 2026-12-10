@@ -603,7 +603,7 @@ int restart_watchdog_cpu(void);
 #if defined(APP_SKIPDBV2)
 int start_skipdbv2(void);
 #endif
-int start_services_once(int is_ap_mode);
+int start_services_once(int is_ap_mode, int *fatal_rollback_status);
 void services_set_upnp_boot_start_allowed(int allow_upnp_start);
 int stop_services(int stopall);
 int stop_services_lan_wan(void);
