@@ -799,3 +799,31 @@ assert "nvram_get_checked(" not in apcli_classifier
 assert "test_apcli_wisp_config_resolve_preserves_staged_read_errors" in (
     RC / "tests/wireless_radio_policy.c"
 ).read_text()
+
+# Router-mode bridge isolation fails closed on unknown interface state or
+# a failed isolate_mode write, but does not take AP-mode or disabled guests down.
+assert "wireless_guest_router_isolation_failure_requires_rollback" in policy
+assert "test_router_guest_bridge_isolation_failure_rolls_back_requested_ap" in regression
+router_isolation_body = function_body(wifi, "int\nrestart_guest_lan_isolation(void)")
+assert router_isolation_body.count("wireless_guest_router_isolation_failure_requires_rollback(") == 5
+for diagnostic in (
+    '"inspect 5GHz guest AP state for LAN isolation"',
+    '"inspect 2.4GHz guest AP state for LAN isolation"',
+    '"inspect 2.4GHz/iNIC guest bridge port state"',
+):
+    diagnostic_pos = router_isolation_body.index(diagnostic)
+    failure_gate_pos = router_isolation_body.index(
+        "wireless_guest_router_isolation_failure_requires_rollback(", diagnostic_pos
+    )
+    assert diagnostic_pos < failure_gate_pos
+assert "is_ap_mode, wl_guest_lan_isolate, operation_status" in router_isolation_body
+assert "is_ap_mode, rt_guest_lan_isolate, operation_status" in router_isolation_body
+router_rollback_pos = router_isolation_body.index(
+    "if (router_wl_isolation_failed || router_rt_isolation_failed)"
+)
+assert router_rollback_pos < router_isolation_body.index(
+    '"router guest bridge isolation failed; taking affected guest APs offline"'
+)
+assert "wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, &status);" in router_isolation_body
+assert "wireless_guest_rt_ap_rollback(&status);" in router_isolation_body
+assert "wireless_guest_restart_fail_closed_with_context" not in router_isolation_body

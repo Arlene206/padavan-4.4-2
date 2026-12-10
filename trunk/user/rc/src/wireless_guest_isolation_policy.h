@@ -194,6 +194,19 @@ wireless_guest_shared_isolation_failure_requires_global_rollback(int isolation_s
 }
 
 /*
+ * Router-mode bridge isolation is per guest interface. Unknown interface
+ * state or a failed isolate_mode update must take that configured AP down;
+ * disabling isolation and AP-mode ebtables handling keep their own policy.
+ */
+static inline int
+wireless_guest_router_isolation_failure_requires_rollback(int is_ap_mode,
+								 int isolation_requested,
+								 int operation_status)
+{
+	return is_ap_mode == 0 && isolation_requested != 0 && operation_status != 0;
+}
+
+/*
  * Ebtables publication is all-or-nothing for an enabled guest isolation
  * policy. Any new setup failure requires taking the affected guest APs down.
  */

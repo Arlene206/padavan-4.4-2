@@ -217,6 +217,19 @@ test_shared_guest_isolation_failure_rolls_back_all_guest_bands(void)
 }
 
 static void
+test_router_guest_bridge_isolation_failure_rolls_back_requested_ap(void)
+{
+	/* AP mode is handled by the separate shared ebtables transaction. */
+	assert(!wireless_guest_router_isolation_failure_requires_rollback(1, 1, -EIO));
+	/* An isolation-disabled guest is not taken down for this setting. */
+	assert(!wireless_guest_router_isolation_failure_requires_rollback(0, 0, -EIO));
+	/* A successful state read or bridge update is safe. */
+	assert(!wireless_guest_router_isolation_failure_requires_rollback(0, 1, 0));
+	assert(wireless_guest_router_isolation_failure_requires_rollback(0, 1, -EIO));
+	assert(wireless_guest_router_isolation_failure_requires_rollback(0, 1, -EACCES));
+}
+
+static void
 test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness(void)
 {
 	int enabled = 7;
@@ -440,6 +453,7 @@ main(void)
 	test_unknown_guest_link_state_still_requests_down();
 	test_guest_activation_unknown_link_state_requires_rollback();
 	test_guest_vif_must_be_down_when_main_ap_is_down();
+	test_router_guest_bridge_isolation_failure_rolls_back_requested_ap();
 	test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness();
 	test_unknown_ap_dhcp_state_is_reported_and_dropped();
 	test_absent_guest_bridge_port_cleanup_is_idempotent();

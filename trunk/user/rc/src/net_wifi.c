@@ -4842,6 +4842,8 @@ restart_guest_lan_isolation(void)
 	int ebtables_module_status, ebtables_module_error, ebtables_disable_action;
 	unsigned int ebtables_failures_before = 0;
 	int interface_is_up = 0;
+	int router_wl_isolation_failed = 0;
+	int router_rt_isolation_failed = 0;
 	const char *rt_ifname_ap = wireless_guest_rt_interface_ifname();
 	const char *rt_ifname_guest = IFNAME_2G_GUEST;
 	wireless_guest_isolation_status_t status;
@@ -4891,6 +4893,9 @@ restart_guest_lan_isolation(void)
 							      &interface_is_up);
 	wireless_guest_isolation_record(&status,
 		"inspect 5GHz guest AP state for LAN isolation", state_status);
+	if (wireless_guest_router_isolation_failure_requires_rollback(
+		is_ap_mode, wl_guest_lan_isolate, state_status))
+		router_wl_isolation_failed = 1;
 	if (wl_guest_lan_isolate) {
 		if (is_ap_mode)
 			is_need_ebtables |= 0x10;
@@ -4901,6 +4906,9 @@ restart_guest_lan_isolation(void)
 		operation_status = brport_set_param_int(wl_ifname_guest, "isolate_mode", bp_isolate);
 		wireless_guest_isolation_record(&status, "set 5GHz guest bridge isolate_mode",
 					operation_status);
+		if (wireless_guest_router_isolation_failure_requires_rollback(
+			is_ap_mode, wl_guest_lan_isolate, operation_status))
+			router_wl_isolation_failed = 1;
 	}
 #endif
 
@@ -4909,6 +4917,9 @@ restart_guest_lan_isolation(void)
 							      &interface_is_up);
 	wireless_guest_isolation_record(&status,
 		"inspect 2.4GHz guest AP state for LAN isolation", state_status);
+	if (wireless_guest_router_isolation_failure_requires_rollback(
+		is_ap_mode, rt_guest_lan_isolate, state_status))
+		router_rt_isolation_failed = 1;
 	if (rt_guest_lan_isolate) {
 		if (is_ap_mode)
 			is_need_ebtables |= 0x01;
@@ -4924,10 +4935,16 @@ restart_guest_lan_isolation(void)
 							      &interface_is_up);
 	wireless_guest_isolation_record(&status,
 		"inspect 2.4GHz/iNIC guest bridge port state", state_status);
+	if (wireless_guest_router_isolation_failure_requires_rollback(
+		is_ap_mode, rt_guest_lan_isolate, state_status))
+		router_rt_isolation_failed = 1;
 	if (state_status == 0 && interface_is_up) {
 		operation_status = brport_set_param_int(rt_ifname_guest, "isolate_mode", bp_isolate);
 		wireless_guest_isolation_record(&status, "set 2.4GHz/iNIC guest bridge isolate_mode",
 					operation_status);
+		if (wireless_guest_router_isolation_failure_requires_rollback(
+			is_ap_mode, rt_guest_lan_isolate, operation_status))
+			router_rt_isolation_failed = 1;
 	}
 
 	if (is_ap_mode) {
@@ -5032,6 +5049,22 @@ restart_guest_lan_isolation(void)
 							   wireless_guest_rt_bridge_ifname(is_ap_mode),
 							   NULL, &status);
 		}
+	}
+
+	/*
+	 * Router bridge-port isolation is independent per guest AP. A failed
+	 * state probe or isolate_mode write must not leave that configured AP
+	 * online without a verified isolation boundary.
+	 */
+	if (router_wl_isolation_failed || router_rt_isolation_failed) {
+		logmessage(LOGNAME,
+			   "router guest bridge isolation failed; taking affected guest APs offline");
+#if BOARD_HAS_5G_RADIO
+		if (router_wl_isolation_failed)
+			wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, &status);
+#endif
+		if (router_rt_isolation_failed)
+			wireless_guest_rt_ap_rollback(&status);
 	}
 
 	if (status.first_status != 0)
