@@ -195,7 +195,7 @@ def extract_function(source: str) -> str:
 def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
 
-    main_start = source.find("static void mainloop(int argc, char **argv)\\n{")
+    main_start = source.rfind("static void mainloop(int argc, char **argv)")
     if main_start < 0:
         raise AssertionError("BCrelay mainloop is missing")
     mainloop = source[main_start:]

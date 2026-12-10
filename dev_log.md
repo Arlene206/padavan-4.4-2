@@ -7,6 +7,7 @@
 - Follow-up source review scopes packet pointers to the read block (avoiding unused function-scope locals) and keeps a real newline in the malformed-packet debug message.
 - The receive storage is explicitly aligned for both IPv4 and UDP header access, and the source-contract regression now guards the aligned read path and validated-length send path.
 - The first CI run exposed a checker-indentation regression in the added main-loop source assertions (the C parser itself had not run yet). The assertions are now correctly scoped inside `main()`; no test pass is claimed until the rerun completes.
+- The next CI run found the source-contract signature needle over-escaped (`\\n` searched for two literal backslashes instead of the definition's newline). It now locates the actual definition with `rfind()` and leaves the source parser tests to the same exact-SHA rerun.
 ---
 
 ## 2026-12-10 — Correct the Poly1305 MAC buffer size annotation
