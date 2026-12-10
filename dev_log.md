@@ -4,6 +4,7 @@
 - Added a bounds-checked IPv4/UDP parser: it validates version, protocol, IHL, captured and declared IP lengths, UDP length, and rejects fragments. The UDP pointer now follows actual IHL; only the declared IPv4 datagram length is relayed, so link-layer padding is not sent.
 - Added an ASan/UBSan host regression that extracts and compiles the actual parser and covers valid packets, IP options, padding, short/oversized lengths, invalid version/IHL, fragments, and malformed UDP lengths. Both the dedicated PoPToP workflow and XY-C1 validation run it.
 
+- Follow-up source review scopes packet pointers to the read block (avoiding unused function-scope locals) and keeps a real newline in the malformed-packet debug message.
 ---
 
 ## 2026-12-10 — Correct the Poly1305 MAC buffer size annotation

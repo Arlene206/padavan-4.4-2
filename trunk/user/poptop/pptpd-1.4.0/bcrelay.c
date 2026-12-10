@@ -471,9 +471,6 @@ static void mainloop(int argc, char **argv)
   int logstr_cntr;
   struct iflist *iflist = NULL;         // Initialised after the 1st packet
   struct sockaddr_ll sa;
-  struct iphdr *ip;
-  struct udphdr *udp;
-  size_t packet_len;
   fd_set sock_set;
   struct timeval time_2_wait;
   static struct ifsnr old_ifsnr[MAXIF+1]; // Old iflist to socket fd's mapping list
@@ -644,7 +641,7 @@ static void mainloop(int argc, char **argv)
           if (rlen <= 0 ||
               !bcrelay_parse_ipv4_udp_packet(buf, (size_t)rlen,
                                              &ip, &udp, &packet_len)) {
-            NVBCR_PRINTF(("Ignoring malformed or non-IPv4 UDP packet\\n"));
+            NVBCR_PRINTF(("Ignoring malformed or non-IPv4 UDP packet\n"));
             continue;
           }
 
