@@ -1,8 +1,16 @@
+## 2026-12-10 — Fix Samba TSocket truncation of 5-digit numeric service ports
+
+- The exact XY-C1 Build/TRX log for production source `e6abb277437cb0c93f72af40faac68654ab9e762` reported `-Wformat-truncation` in Samba 3.6.25 `lib/tsocket/tsocket_bsd.c`. The function accepts a `uint16_t`, stores into `char port_str[6]`, but passed `sizeof(port_str) - 1` (5) to `snprintf`; therefore ports 10000–65535 were truncated to four digits before numeric-service resolution (for example, 65535 became 6553).
+- Added a Samba package patch to pass the full six-byte buffer size. Added a GNU89 host regression that formats and resolves boundary ports 0, 80, 9999, 10000, 49152 and 65535 via `getaddrinfo(AI_NUMERICSERV)`, plus a source-contract checker. The Samba host workflow runs both; XY-C1 path filters now include `trunk/user/samba36/**` so the exact firmware build also validates patch application and compilation.
+- Exact Actions and firmware validation for the new commit are pending. This task does not change router service defaults or expose a new listening port.
+
+---
+
 ## 2026-12-10 — Correct iNIC guest-recovery source contract after checked activation refactor
 
 - Exact iNIC signal-lifecycle run #48632761130 on `299a4dc51600c071cc3313f70c50598b778490d0` compiled and passed the GNU89 iNIC signal, guest-schedule, detached-readiness, lifecycle-lock and unsupported-capability regressions. Its source-contract step failed because an old assertion still searched for `wireless_radio_status_success(status)` after `check_inic_mii_rebooted()` had moved to `control_guest_rt(1, 1)`.
 - Corrected the checker to enforce the actual contract: guest recovery is gated by `guest_allowed`; the shared checked activation call must be followed by a negative-status guard, a deferral diagnostic and the existing fail-closed restart-status return. The existing assertion that the obsolete status-success helper is absent remains.
-- No production code changed in this slice. Exact rerun and dependent Actions are pending. Physical-router radio behavior/L4 remains unverified.
+- No production code changed in this slice. Exact iNIC signal lifecycle run #48633255053 PASS (five GNU89 regression groups plus source contracts); the production WiFi source is firmware-validated at e6abb277437cb0c93f72af40faac68654ab9e762 as recorded in the source-build entry. Physical-router radio behavior/L4 remains unverified.
 
 ---
 

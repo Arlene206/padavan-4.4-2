@@ -936,6 +936,8 @@ concurrency:
   group: xy-c1-firmware-validation-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
+      - "trunk/user/samba36/**"
+
 jobs:
   firmware:
     name: Cross-build XY-C1 firmware
