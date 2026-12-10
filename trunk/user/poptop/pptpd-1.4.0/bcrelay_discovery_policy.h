@@ -59,6 +59,17 @@ static inline int bcrelay_parse_ipsec_option(const char *option,
  */
 #define BCRELAY_DISCOVERY_MAX_EINTR_RETRIES 8U
 
+/*
+ * A failed interface bind leaves a deliberate -1 socket sentinel. File
+ * descriptor zero is valid and must not be mistaken for an inactive socket.
+ */
+static inline int
+bcrelay_packet_socket_is_active(int socket_fd)
+{
+    return socket_fd >= 0;
+}
+
+
 static inline int
 bcrelay_discovery_should_retry_eintr(int error_number, unsigned int retries)
 {

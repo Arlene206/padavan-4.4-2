@@ -104,6 +104,15 @@ int main(void)
         check(!bcrelay_discovery_ioctl_error_is_transient(EFAULT),
               "invalid ioctl memory remains fatal");
 
+        check(!bcrelay_packet_socket_is_active(-1),
+              "unbound interface socket is inactive");
+        check(!bcrelay_packet_socket_is_active(-2),
+              "all negative socket sentinels are inactive");
+        check(bcrelay_packet_socket_is_active(0),
+              "descriptor zero remains a valid packet socket");
+        check(bcrelay_packet_socket_is_active(7),
+              "positive packet socket descriptor is active");
+
         check(bcrelay_is_explicit_ipsec_interface("ipsec0", "ipsec0"),
               "explicit IPsec interface is identified");
         check(!bcrelay_is_explicit_ipsec_interface("ipsec1", "ipsec0"),
@@ -308,6 +317,8 @@ def main() -> None:
         raise AssertionError("bind callers must distinguish fatal errors from interface churn")
     if source.count("if (cur_ifsnr[i].sock_nr < 0)") < 3:
         raise AssertionError("unbound interfaces must be excluded from active-interface logs")
+    if "bcrelay_packet_socket_is_active(cur_ifsnr[j].sock_nr)" not in source:
+        raise AssertionError("outgoing relay must skip interfaces without a successfully bound packet socket")
     send_loop_start = source.index("/* going to relay a broadcast packet on all the other interfaces */")
     send_loop_end = source.index("if (vnologging == 0 && relayed_any)", send_loop_start)
     send_loop = source[send_loop_start:send_loop_end]

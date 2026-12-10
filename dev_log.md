@@ -1,3 +1,11 @@
+## 2026-12-10 — Skip outgoing BCrelay destinations whose packet-socket bind failed
+
+- The recoverable-bind path deliberately leaves `cur_ifsnr[i].sock_nr = -1` when an interface disappears between discovery and packet-socket binding. The outgoing broadcast loop still checked only the interface index, so it could call `sendto(-1, ...)`; the resulting `EBADF` was correctly treated as an unexpected fatal send error and could terminate the entire relay daemon.
+- Outgoing destinations now require an active packet-socket descriptor before preparing or sending a broadcast. The shared predicate treats every negative sentinel as inactive while correctly accepting descriptor zero. Discovery sanitizer tests cover `-2`, `-1`, `0` and a positive descriptor, and the source contract ties the send loop to the predicate.
+- Exact-head PoPToP and XY-C1 Actions pending.
+
+---
+
 ## 2026-12-10 — Skip BCrelay egress interfaces whose bind raced with removal
 
 - Recoverable packet-socket bind handling intentionally leaves an unavailable interface slot with socket `-1` until the next discovery refresh. The transmit fan-out still attempted `sendto(-1, ...)`; `EBADF` is not a transient network error and could terminate the entire BCrelay daemon when a broadcast arrived during this window.

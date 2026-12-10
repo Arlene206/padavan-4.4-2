@@ -833,7 +833,8 @@ static void mainloop(int argc, char **argv)
               if (cur_ifsnr[j].sock_nr < 0)
                 continue;
 
-              if (iflist[j].index != ifindex_to_exclude)
+              if (iflist[j].index != ifindex_to_exclude &&
+                  bcrelay_packet_socket_is_active(cur_ifsnr[j].sock_nr))
               {
                 NVBCR_PRINTF(("Going to sent UDP Broadcast on interface: %s, sock_nr=%d\n", iflistToString(&(iflist[j])), cur_ifsnr[j].sock_nr));
 
