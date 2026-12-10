@@ -851,7 +851,7 @@ start_5g = function_body(wifi, "start_wifi_ap_wl(int radio_on)")
 start_5g_compact = "".join(start_5g.split())
 start5_down = start_5g_compact.index("wif_control_success(IFNAME_5G_GUEST,0)")
 start5_attach = start_5g_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_5G_GUEST,1)")
-start5_stage = start_5g_compact.index("restart_guest_lan_isolation()")
+start5_stage = start_5g_compact.index("restart_guest_lan_isolation()", start5_attach)
 start5_up = start_5g_compact.index("wif_control_success(IFNAME_5G_GUEST,1)")
 assert start5_down < start5_attach < start5_stage < start5_up
 
