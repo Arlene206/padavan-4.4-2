@@ -309,16 +309,16 @@ bridge_snapshot = body(
 )
 bridge_snapshot_code = " ".join(bridge_snapshot.split())
 bridge_snapshot_compact = "".join(bridge_snapshot.split())
-igmp_read = 'lan_nvram_snapshot_int_status(&transaction, "ether_igmp", &igmp_snoop)'
-m2u_read = 'lan_nvram_snapshot_int_status(&transaction, "ether_m2u", &wired_m2u)'
-mr_read = 'lan_nvram_snapshot_match_status(&transaction, "mr_enable_x", "1", &mr_enable)'
-igmp_static_port_read = 'lan_nvram_snapshot_int_status(&transaction, "ether_uport", &igmp_static_port)'
-igmp_pos = bridge_snapshot_code.index(igmp_read)
-m2u_pos = bridge_snapshot_code.index(m2u_read)
-mr_pos = bridge_snapshot_code.index(mr_read)
-port_pos = bridge_snapshot_code.index(igmp_static_port_read)
-snapshot_begin = bridge_snapshot_code.index("lan_dhcp_snapshot_begin(&transaction)")
-snapshot_end = bridge_snapshot_code.index("lan_dhcp_snapshot_end(&transaction)")
+igmp_read = 'lan_nvram_snapshot_int_status(&transaction, "ether_igmp", igmp_snoop)'
+m2u_read = 'lan_nvram_snapshot_int_status(&transaction, "ether_m2u", wired_m2u)'
+mr_read = 'lan_nvram_snapshot_match_status(&transaction, "mr_enable_x", "1", mr_enable)'
+igmp_static_port_read = 'lan_nvram_snapshot_int_status(&transaction, "ether_uport", igmp_static_port)'
+igmp_pos = bridge_snapshot_compact.index("lan_nvram_snapshot_int_status(&transaction,\"ether_igmp\",igmp_snoop)")
+m2u_pos = bridge_snapshot_compact.index("lan_nvram_snapshot_int_status(&transaction,\"ether_m2u\",wired_m2u)")
+mr_pos = bridge_snapshot_compact.index("lan_nvram_snapshot_match_status(&transaction,\"mr_enable_x\",\"1\",mr_enable)")
+port_pos = bridge_snapshot_compact.index("lan_nvram_snapshot_int_status(&transaction,\"ether_uport\",igmp_static_port)")
+snapshot_begin = bridge_snapshot_compact.index("lan_dhcp_snapshot_begin(&transaction)")
+snapshot_end = bridge_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
 require(
     snapshot_begin < igmp_pos < m2u_pos < mr_pos < port_pos < snapshot_end and
     "if(status==0&&!is_ap_mode)" in bridge_snapshot_compact and
