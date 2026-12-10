@@ -97,4 +97,14 @@ require(
     wan_bound.count("dhcp_wan_route_transition_old_gateway_is_valid(old_gateway)") == 2,
     "old DHCP host/default routes are deleted only for a usable unicast gateway",
 )
+viptv_bound = function_region("udhcpc_viptv_bound")
+require(
+    "0, dhcp_wan_route_transition_old_gateway_is_valid(old_gateway), 1," in viptv_bound,
+    "old IPTV DHCP default route is deleted only for a usable unicast gateway",
+)
+viptv_deconfig = function_region("manv_route_deconfig")
+require(
+    "if (dhcp_wan_route_transition_old_gateway_is_valid(old_gateway))" in viptv_deconfig,
+    "IPTV DHCP deconfig validates persisted default gateway before route deletion",
+)
 print("WAN/IPTV DHCP retry intent is latched before interface and route mutations: PASS")

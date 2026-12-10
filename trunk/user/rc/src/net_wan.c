@@ -9743,7 +9743,7 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	route_context.restore_host_route = 0;
 	route_context.remove_dhcp_routes = 1;
 	route_cleanup_status = dhcp_wan_route_transition_apply(
-		0, dhcp_lease_ipv4_is_valid(old_gateway), 1,
+		0, dhcp_wan_route_transition_old_gateway_is_valid(old_gateway), 1,
 		&wan_dhcp_route_transition_ops, &route_context,
 		&route_rollback_status);
 	if (route_cleanup_status != 0) {
@@ -10845,7 +10845,7 @@ manv_route_deconfig(char *man_ifname)
 			   "failed to delete IPTV DHCP routes on %s (error=%d)",
 			   man_ifname, route_result);
 
-	if (dhcp_lease_ipv4_is_valid(old_gateway)) {
+	if (dhcp_wan_route_transition_old_gateway_is_valid(old_gateway)) {
 		route_result = route_del(
 			man_ifname, 10, "0.0.0.0", old_gateway, "0.0.0.0");
 		if (!dhcp_lease_route_delete_is_ok(route_result)) {
