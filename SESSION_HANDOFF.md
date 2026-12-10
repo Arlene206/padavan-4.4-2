@@ -3,14 +3,16 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Checkpoint parent `main`: `340d43948dde49acd0a6acd139835a3e10d5307b` — `docs: record verified XY-C1 artifact and fix dashboard contract`. This handoff checkpoint advances `main`; fetch the live ref before any follow-up write.
+- Checkpoint parent `main`: `ce848e55437a229112e9a79b7cf4c6b4c664bb92` — `fix(busybox): resolve fuser network targets via lowercase procfs paths`. The fuser fix is on main and its exact-SHA BusyBox procps regression passed; fetch the live ref before any follow-up write.
 - One-time startup recovery already completed. Backup `backup/pre-plugin-overhaul-2026-11-14` was verified earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat that audit or alter the snapshot without concrete need.
 - Work remains on `main`. No branch, PR, reset, force push or force update. Multi-file updates use one complete Git tree/commit and a non-forced compare-and-swap `update_ref` with the observed expected SHA.
 - Preserve routing invariants: restore only lock-captured owner-manifest entries; never infer routes from NVRAM option strings; never resurrect absent routes; preserve `dr_enable_x`; restore legacy gateway routes only after the exact delete succeeded; retain incomplete persisted snapshots for retry.
 
 ## Active task
 
-Active bounded task: fix BusyBox `fuser PORT/PROTO` network-table lookup. The protocol mapper returned uppercase `TCP`, `UDP`, `TCP6` and `UDP6` for `/proc/net/%s`, but Linux procfs exposes the tables as lowercase `tcp`, `udp`, `tcp6` and `udp6`. Consequently an otherwise valid port selector fails its `access()` probe and is misrouted into file-target handling instead of scanning socket owners. The production mapper, four-protocol host regression and source integration contract are being corrected together. Parent main is `340d43948dde49acd0a6acd139835a3e10d5307b`; exact-SHA BusyBox procps Actions are pending after the atomic commit. No firmware or router-runtime result is claimed.
+Completed bounded task: BusyBox `fuser PORT/PROTO` now maps accepted protocol enums to lowercase Linux procfs table names (`tcp`, `udp`, `tcp6`, `udp6`) without changing user-facing tokens. Production commit `ce848e55437a229112e9a79b7cf4c6b4c664bb92`; exact-SHA BusyBox procps run #48568942686 PASS, including the GNU89/`-Werror`/ASan/UBSan fuser policy regression and production source contract. Process lifecycle inventory #48568942456 PASS. No firmware or router-runtime result is claimed.
+
+Active bounded task: harden BusyBox `killall5` cohort recovery. Its error path could jump to `resume` after the global `SIGSTOP` broadcast failed, then issue `SIGCONT` unconditionally. Since this invocation had not successfully stopped the cohort, the extra broadcast could restart unrelated processes that were already stopped. The production path now tracks whether the stop broadcast succeeded and gates `SIGCONT` through a tested policy helper. Exact-SHA Actions are pending after this atomic slice. No firmware or router-runtime result is claimed.
 
 ### Completed production work
 
@@ -46,14 +48,15 @@ Active bounded task: fix BusyBox `fuser PORT/PROTO` network-table lookup. The pr
 - Exact `ad8f6839c3f403ebea21447f374cc896a398af3d`: WAN interface teardown #48565233919 PASS; AI handoff #48565233775 PASS; HTTPD security #48565233800 PASS; associated MiniUPnP/802.1x checks PASS.
 - AdGuardHome private-snapshot checker correction `845f4bca508b7b6d4791b69ad8395317d7c32a11`: exact config-security #48239307895 PASS. Earlier #48238984700 failed on stale checker SHA at `c78c480`, which incorrectly expected direct public PID-list appends rather than the implemented private staging and complete-generation revalidation.
 - AI handoff documentation contract #48567666632 PASS on exact parent main `340d43948dde49acd0a6acd139835a3e10d5307b`; the roadmap dashboard retains the required `AUDITING` marker while recording completed XY-C1 L3 verification and the unperformed router L4 check.
+- Exact `ce848e55437a229112e9a79b7cf4c6b4c664bb92`: BusyBox procps stat/parser workflow #48568942686 PASS (all 43 steps, including fuser GNU89/`-Werror`/ASan/UBSan policy execution and production source contract); process lifecycle inventory #48568942456 PASS; AI handoff #48568942480 PASS; associated HTTPD, MiniUPnP, NVRAM, USB, 802.1x and procps checks completed successfully.
 - Physical-router L4 has not been performed.
 
 ## Exact first action for the next GPT
 
-1. Inspect the BusyBox procps stability workflow attached to the exact fuser fix commit. Require the GNU89/`-Werror`/ASan/UBSan policy test and production source contract to PASS; diagnose any failure from that run's job log.
-2. The fuser fix only changes protocol enum → procfs basename mapping; accepted CLI tokens (`TCP`, `UDP`, `TCP6`, `UDP6`) remain unchanged. Confirm the source contract binds the lowercase mapper to `/proc/net/%s`, `access()` and the actual table scan.
-3. Continue the separate process-lifecycle audit on distinct unreviewed callers; pgrep and fuser were reviewed in this session. Pending CI does not block independent work.
-4. The AI handoff documentation contract #48567666632 passed on parent `340d43948dde49acd0a6acd139835a3e10d5307b`. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
+1. Inspect the exact-SHA BusyBox procps workflow triggered by the killall5 change. Require the GNU89/`-Werror`/ASan/UBSan policy fixture and production source contract to PASS; diagnose failures from that exact run's job log.
+2. Confirm the resume gate remains coupled to a successful global `SIGSTOP`, while explicit `SIGSTOP`/`SIGCONT` requests keep their existing behavior.
+3. Continue the evidence-based lifecycle audit on remaining procfs consumers, starting with shutdown/init callers that pin a PID generation and signal it. Do not expand scope without a reproducible defect and focused regression.
+4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
 
@@ -68,6 +71,7 @@ Continue the same development line across conversations. Use Git data APIs to cr
 - `609dace69505c19829329da8b2ed863c31039b5d` — `fix(busybox): reject truncated start-stop-daemon argv matches`; production bounded cmdline parser, helper policy, GNU89 regression and source contract.
 - `f03e014356fb5c9ac0bce596e6a559defc5ca8ff` — `test(busybox): fix cmdline NUL fixtures`; four C test literal corrections after exact CI caught the fixture issue.
 - `ad8f6839c3f403ebea21447f374cc896a398af3d` — `test(wan): require both zeroconf identities in full teardown`; checker-only follow-up, WAN teardown run #48565233919 PASS.
+- `ce848e55437a229112e9a79b7cf4c6b4c664bb92` — `fix(busybox): resolve fuser network targets via lowercase procfs paths`; mapped TCP/UDP/TCP6/UDP6 enum values to lowercase procfs table names, added a four-protocol regression and integration source contract; exact BusyBox procps run #48568942686 PASS.
 
 
 
@@ -129,14 +133,15 @@ Continue the same development line across conversations. Use Git data APIs to cr
 - Exact `ad8f6839c3f403ebea21447f374cc896a398af3d`: WAN interface teardown #48565233919 PASS; AI handoff #48565233775 PASS; HTTPD security #48565233800 PASS; associated MiniUPnP/802.1x checks PASS.
 - AdGuardHome private-snapshot checker correction `845f4bca508b7b6d4791b69ad8395317d7c32a11`: exact config-security #48239307895 PASS. Earlier #48238984700 failed on stale checker SHA at `c78c480`, which incorrectly expected direct public PID-list appends rather than the implemented private staging and complete-generation revalidation.
 - AI handoff documentation contract #48567666632 PASS on exact parent main `340d43948dde49acd0a6acd139835a3e10d5307b`; the roadmap dashboard retains the required `AUDITING` marker while recording completed XY-C1 L3 verification and the unperformed router L4 check.
+- Exact `ce848e55437a229112e9a79b7cf4c6b4c664bb92`: BusyBox procps stat/parser workflow #48568942686 PASS (all 43 steps, including fuser GNU89/`-Werror`/ASan/UBSan policy execution and production source contract); process lifecycle inventory #48568942456 PASS; AI handoff #48568942480 PASS; associated HTTPD, MiniUPnP, NVRAM, USB, 802.1x and procps checks completed successfully.
 - Physical-router L4 has not been performed.
 
 ## Exact first action for the next GPT
 
-1. Inspect the BusyBox procps stability workflow attached to the exact fuser fix commit. Require the GNU89/`-Werror`/ASan/UBSan policy test and production source contract to PASS; diagnose any failure from that run's job log.
-2. The fuser fix only changes protocol enum → procfs basename mapping; accepted CLI tokens (`TCP`, `UDP`, `TCP6`, `UDP6`) remain unchanged. Confirm the source contract binds the lowercase mapper to `/proc/net/%s`, `access()` and the actual table scan.
-3. Continue the separate process-lifecycle audit on distinct unreviewed callers; pgrep and fuser were reviewed in this session. Pending CI does not block independent work.
-4. The AI handoff documentation contract #48567666632 passed on parent `340d43948dde49acd0a6acd139835a3e10d5307b`. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
+1. Inspect the exact-SHA BusyBox procps workflow triggered by the killall5 change. Require the GNU89/`-Werror`/ASan/UBSan policy fixture and production source contract to PASS; diagnose failures from that exact run's job log.
+2. Confirm the resume gate remains coupled to a successful global `SIGSTOP`, while explicit `SIGSTOP`/`SIGCONT` requests keep their existing behavior.
+3. Continue the evidence-based lifecycle audit on remaining procfs consumers, starting with shutdown/init callers that pin a PID generation and signal it. Do not expand scope without a reproducible defect and focused regression.
+4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
 

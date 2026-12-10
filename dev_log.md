@@ -1,8 +1,17 @@
+## 2026-12-10 — Gate killall5 resume on a successful cohort stop
+
+- Parent main: `ce848e55437a229112e9a79b7cf4c6b4c664bb92`. The killall5 error path could jump to `resume` when `kill(-1, SIGSTOP)` failed, then issue `kill(-1, SIGCONT)` unconditionally. Since the stop broadcast failed, this invocation had not established a stopped cohort; the extra SIGCONT could unexpectedly restart unrelated processes that were already stopped.
+- Track whether a stop was requested and whether the broadcast actually succeeded. Resume the cohort only when both conditions are true; preserve the existing ESRCH handling and direct SIGSTOP/SIGCONT behavior.
+- Add a GNU89 policy regression for success/failure/not-requested combinations and bind it to the production killall5 control flow with the BusyBox procps source checker.
+- Exact-SHA Actions: pending after atomic commit. No firmware build or physical-router test claimed.
+
+---
+
 ## 2026-12-10 — Fix BusyBox fuser procfs network-table names
 
 - Parent main: `340d43948dde49acd0a6acd139835a3e10d5307b`. `fuser_scan_network_protocol_name()` supplied uppercase `TCP`, `UDP`, `TCP6` and `UDP6` directly to the `/proc/net/%s` path builder. Linux procfs table names are lowercase, so valid port/protocol selectors failed the table availability check and fell through to file-target handling rather than finding socket-owning processes.
 - Changed the internal enum-to-path mapping to `tcp`, `udp`, `tcp6` and `udp6`; accepted CLI protocol spellings remain unchanged. Added explicit assertions for all four path basenames and a source contract tying the mapper to the `access()` and `scan_proc_net_or_maps()` calls.
-- The existing BusyBox procps workflow compiles and runs the fuser policy under GNU89, `-Werror`, ASan and UBSan, then invokes the expanded source checker. Static pre-commit checks: PASS — exact mapper block found once, all four lowercase targets asserted, and the integration contract binds path construction to table access/scanning. Exact-SHA Actions: pending after commit. No firmware build or physical-router test claimed.
+- The existing BusyBox procps workflow compiles and runs the fuser policy under GNU89, `-Werror`, ASan and UBSan, then invokes the expanded source checker. Static pre-commit checks: PASS — exact mapper block found once, all four lowercase targets asserted, and the integration contract binds path construction to table access/scanning. Exact-SHA BusyBox procps run #48568942686 PASS (GNU89/-Werror/ASan/UBSan fuser policy regression and production source contract); process lifecycle inventory #48568942456 PASS. No firmware build or physical-router test claimed.
 
 ---
 

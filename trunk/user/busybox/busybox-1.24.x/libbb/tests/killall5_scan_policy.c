@@ -20,6 +20,14 @@ static void test_incomplete_inventory_never_authorizes_signals(void)
     assert(!killall5_inventory_is_complete(EACCES));
 }
 
+static void test_resume_requires_a_successful_requested_stop(void)
+{
+    assert(killall5_should_resume_cohort(1, 1));
+    assert(!killall5_should_resume_cohort(1, 0));
+    assert(!killall5_should_resume_cohort(0, 1));
+    assert(!killall5_should_resume_cohort(0, 0));
+}
+
 static void test_staging_allocation_error_is_preserved(void)
 {
     assert(killall5_stage_allocation_error(ENOMEM) == ENOMEM);
@@ -95,6 +103,7 @@ int main(void)
 {
     test_omit_pid_requires_a_complete_positive_number();
     test_incomplete_inventory_never_authorizes_signals();
+    test_resume_requires_a_successful_requested_stop();
     test_staging_allocation_error_is_preserved();
     test_current_pid_generation_is_signalable();
     test_vanished_generation_is_skipped();

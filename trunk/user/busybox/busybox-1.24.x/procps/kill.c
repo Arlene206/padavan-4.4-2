@@ -349,16 +349,21 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 		int scan_error = 0, allocation_error = 0;
 		int signal_error = 0, resume_error = 0;
 		pid_t error_pid = 0;
+		int stop_requested = signo != SIGSTOP && signo != SIGCONT;
+		int cohort_stopped = 0;
 
 		/* Validate the complete -o list before stopping or signalling anyone. */
 		if (parse_killall5_omit_args(argv, &omit_pids, &omit_count) != 0)
 			return EXIT_FAILURE;
 		/* Allocate lazily so an empty inventory needs no staging buffer. */
 		sid = getsid(pid);
-		if (signo != SIGSTOP && signo != SIGCONT &&
-		    kill(-1, SIGSTOP) != 0 && errno != ESRCH) {
-			scan_error = errno ? errno : EIO;
-			goto resume;
+		if (stop_requested) {
+			if (kill(-1, SIGSTOP) == 0)
+				cohort_stopped = 1;
+			else if (errno != ESRCH) {
+				scan_error = errno ? errno : EIO;
+				goto resume;
+			}
 		}
 
 		/* Stage targets; no individual process is signalled during this scan. */
@@ -449,7 +454,7 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 
 	resume:
 		/* Resume the cohort before reporting any scan or signal error. */
-		if (signo != SIGSTOP && signo != SIGCONT &&
+		if (killall5_should_resume_cohort(stop_requested, cohort_stopped) &&
 		    kill(-1, SIGCONT) != 0 && errno != ESRCH)
 			resume_error = errno ? errno : EIO;
 		free(pending);

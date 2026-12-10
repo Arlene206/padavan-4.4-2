@@ -361,3 +361,30 @@ for enum_name, path_name in (
 require("test_network_protocol_names_match_procfs_table_paths" in fuser_test,
         "fuser policy regression must pin all four procfs path basenames")
 print("BusyBox fuser procfs network-table path contract: PASS")
+
+
+// killall5 must not undo a process stop that this invocation did not establish.
+kill_source = (ROOT / "trunk/user/busybox/busybox-1.24.x/procps/kill.c").read_text()
+kill_main_start = kill_source.index("int kill_main(")
+killall5_start = kill_source.index("if (killall5) {", kill_main_start)
+killall5_end = kill_source.index("/* Pid or name is required for kill/killall */", killall5_start)
+killall5_body = kill_source[killall5_start:killall5_end]
+stop_gate = killall5_body.index("if (stop_requested) {")
+stop_success = killall5_body.index("if (kill(-1, SIGSTOP) == 0)", stop_gate)
+stop_success_end = killall5_body.index("else if (errno != ESRCH)", stop_success)
+resume_label = killall5_body.index("resume:")
+resume_gate = killall5_body.index(
+    "killall5_should_resume_cohort(stop_requested, cohort_stopped)", resume_label
+)
+require("int stop_requested = signo != SIGSTOP && signo != SIGCONT;" in killall5_body and
+        "int cohort_stopped = 0;" in killall5_body and
+        stop_gate < stop_success < killall5_body.index("cohort_stopped = 1;", stop_success) <
+        stop_success_end < resume_label < resume_gate and
+        "kill(-1, SIGCONT)" in killall5_body[resume_gate:],
+        "killall5 may broadcast SIGCONT only after its own SIGSTOP broadcast succeeded")
+killall5_policy = (ROOT / "trunk/user/busybox/busybox-1.24.x/include/killall5_scan_policy.h").read_text()
+killall5_test = (ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/tests/killall5_scan_policy.c").read_text()
+require("return stop_requested != 0 && stop_succeeded != 0;" in killall5_policy and
+        "test_resume_requires_a_successful_requested_stop" in killall5_test,
+        "killall5 resume gating must have a focused policy regression")
+print("BusyBox killall5 cohort resume source contract: PASS")
