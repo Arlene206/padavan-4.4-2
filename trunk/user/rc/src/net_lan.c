@@ -1325,20 +1325,15 @@ restart_switch_config_vlan(void)
 
 	notify_reset_detect_link();
 	operation_status = switch_config_vlan(0);
-	if (operation_status == 0)
-		operation_status = rc_bridge_vlan_topology_restore_wan(
-			operation_status, phy_ports_wan_power);
 	start_status = rc_first_service_start_status(start_status, operation_status);
-	if (operation_status != 0) {
-		wan_quiesce_status = phy_ports_wan_power(0);
-		if (wan_quiesce_status != 0)
-			logmessage(LOGNAME,
-				   "VLAN topology update/WAN PHY restore failed (status=%d) and WAN PHY quiesce retry failed (status=%d)",
-				   operation_status, wan_quiesce_status);
-	}
 
 #if !defined (USE_GMAC2_TO_GPHY) && !defined (USE_GMAC2_TO_GSW)
 	if (operation_status == 0) {
+		/*
+		 * Keep the WAN PHY quiesced until the new PVID is verified. If it
+		 * changed (or cannot be read), full_restart_wan() must reconcile
+		 * WAN services before external forwarding is enabled again.
+		 */
 		pvid_wan_after = phy_vlan_pvid_wan_get();
 		if (pvid_wan_after < 0) {
 			start_status = rc_first_service_start_status(
@@ -1356,9 +1351,24 @@ restart_switch_config_vlan(void)
 					   "WAN restart after VLAN/PVID reconciliation failed (status=%d)",
 					   operation_status);
 			start_status = rc_first_service_start_status(start_status, operation_status);
+			/* full_restart_wan() owns the WAN PHY restore on this path. */
+			return start_status;
 		}
 	}
 #endif
+
+	/* No full WAN restart is needed; restore forwarding after PVID validation. */
+	if (operation_status == 0)
+		operation_status = rc_bridge_vlan_topology_restore_wan(
+			operation_status, phy_ports_wan_power);
+	start_status = rc_first_service_start_status(start_status, operation_status);
+	if (operation_status != 0) {
+		wan_quiesce_status = phy_ports_wan_power(0);
+		if (wan_quiesce_status != 0)
+			logmessage(LOGNAME,
+				   "VLAN topology update/WAN PHY restore failed (status=%d) and WAN PHY quiesce retry failed (status=%d)",
+				   operation_status, wan_quiesce_status);
+	}
 	return start_status;
 }
 

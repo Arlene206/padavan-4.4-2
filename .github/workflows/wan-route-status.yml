@@ -889,11 +889,21 @@ jobs:
           assert "if (switch_setup_status != 0)" in bridge_init_policy
           restart_vlan = body(net_lan, "restart_switch_config_vlan(void)")
           restart_apply = restart_vlan.index("operation_status = switch_config_vlan(0);")
-          restart_restore = restart_vlan.index("rc_bridge_vlan_topology_restore_wan(", restart_apply)
-          restart_quiesce = restart_vlan.index("wan_quiesce_status = phy_ports_wan_power(0);", restart_restore)
-          restart_pvid_guard = restart_vlan.index("if (operation_status == 0)", restart_quiesce)
+          restart_pvid_guard = restart_vlan.index("if (operation_status == 0)", restart_apply)
           restart_pvid = restart_vlan.index("pvid_wan_after = phy_vlan_pvid_wan_get();", restart_pvid_guard)
-          assert restart_apply < restart_restore < restart_quiesce < restart_pvid_guard < restart_pvid
+          restart_full_wan = restart_vlan.index("operation_status = full_restart_wan();", restart_pvid)
+          restart_owned_return = restart_vlan.index("return start_status;", restart_full_wan)
+          restart_restore = restart_vlan.index(
+              "operation_status = rc_bridge_vlan_topology_restore_wan(", restart_owned_return
+          )
+          restart_quiesce = restart_vlan.index(
+              "wan_quiesce_status = phy_ports_wan_power(0);", restart_restore
+          )
+          assert (
+              restart_apply < restart_pvid_guard < restart_pvid
+              < restart_full_wan < restart_owned_return < restart_restore < restart_quiesce
+          )
+          assert "full_restart_wan() owns the WAN PHY restore on this path" in restart_vlan
           assert "test_runtime_vlan_restore_reenables_wan_only_after_success" in bridge_init_test
           assert "return power_wan(1);" in bridge_init_policy
           full_wan_restart = body(wan, "full_restart_wan(void)")
