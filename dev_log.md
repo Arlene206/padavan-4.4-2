@@ -1,3 +1,9 @@
+## 2026-12-10 — Align WAN DHCP source contract with transactional Ethernet LED snapshot
+
+- Exact parent #48466822884 passed its USB modem policy, interface-name bounds regression, DHCP lease policy, LAN DHCP callback policy and WAN NVRAM status policy under GNU89/Werror ASan/UBSan. It then failed the Python source contract because `check_lan_dhcp_deconfig.py` still required direct `lan_nvram_get_int_status()` calls in `update_ether_leds()`.
+- The parent source now reads LED0/LED1/enable in one NVRAM transaction through `lan_ether_led_nvram_snapshot()`, then applies hardware LEDs only after snapshot success. Replaced obsolete direct-reader assertions with transaction ordering, checked field reads, transaction end and fail-before-hardware-mutation checks.
+- Checker-only follow-up; exact-head WAN DHCP workflow pending. No production behavior changed in this slice.
+
 ## 2026-12-10 — Preserve RTL8367C register and rate ioctl failures
 
 - `sw_ioctl()` previously discarded the return status for ingress/egress bandwidth changes and raw switch-register read/write. The raw SMI handlers were `void`, so failures only appeared in kernel logs while userspace observed success.

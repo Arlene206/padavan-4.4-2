@@ -980,16 +980,33 @@ assert "dhcp_lease_static_resolver_uses_gateway(" in manual_start
 assert "metadata_status = update_lan_status(0)" in manual_start
 assert "rc_first_service_start_status(status, metadata_status)" in manual_start
 
+led_snapshot = c_function_body(lan, "lan_ether_led_nvram_snapshot(")
+led_snapshot_compact = compact(led_snapshot)
 led_update = c_function_body(lan, "update_ether_leds(void)")
 led_update_compact = compact(led_update)
-assert 'lan_nvram_get_int_status("ether_led0", &led0)' in led_update_compact
-assert 'lan_nvram_get_int_status("led_ether_t", &led_enabled)' in led_update_compact
+led_snapshot_begin = led_snapshot_compact.index("lan_dhcp_snapshot_begin(&transaction)")
+led0_read = led_snapshot_compact.index('lan_nvram_snapshot_int_status(&transaction,"ether_led0",led0)')
+led1_read = led_snapshot_compact.index('lan_nvram_snapshot_int_status(&transaction,"ether_led1",led1)')
+led_enable_read = led_snapshot_compact.index('lan_nvram_snapshot_int_status(&transaction,"led_ether_t",led_enabled)')
+led_snapshot_end = led_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
+assert led_snapshot_begin < led0_read < led1_read < led_enable_read < led_snapshot_end
+assert led_snapshot_compact.index("if(status==0)", led0_read) < led1_read
+assert led_snapshot_compact.index("if(status==0)", led1_read) < led_enable_read
+assert "if(!led0||!led_enabled)" in led_snapshot_compact
+assert "if(!led1)" in led_snapshot_compact
+assert "goto failed;" in led_snapshot_compact
+assert "return status;" in led_snapshot_compact
+assert "lan_ether_led_nvram_snapshot(&led0,&led1,&led_enabled)" in led_update_compact
+assert "lan_ether_led_nvram_snapshot(&led0,NULL,&led_enabled)" in led_update_compact
+assert "lan_nvram_get_int_status(" not in led_update_compact
 assert 'nvram_get_int("ether_led0")' not in led_update
 assert 'nvram_get_int("ether_led1")' not in led_update
 assert 'nvram_get_int("led_ether_t")' not in led_update
 assert "cannot read Ethernet LED configuration; preserving hardware state" in led_update
-assert led_update_compact.index('lan_nvram_get_int_status("ether_led0", &led0)') < led_update_compact.index("if (status != 0)")
-assert led_update_compact.index("if (status != 0)") < led_update_compact.index("phy_led_mode_")
+led_snapshot_call = led_update_compact.index("lan_ether_led_nvram_snapshot(")
+led_snapshot_failure = led_update_compact.index("if(status!=0)", led_snapshot_call)
+first_led_apply = led_update_compact.index("phy_led_mode_")
+assert led_snapshot_call < led_snapshot_failure < first_led_apply
 bridge_init = c_function_body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
 bridge_init_compact = compact(bridge_init)
 wireless_marker = 'operation_status = nvram_set_int_temp("reload_svc_wl", 0);'

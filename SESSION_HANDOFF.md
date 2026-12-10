@@ -5,18 +5,13 @@ Updated: 2026-12-10 UTC (2026-12-09 America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Live `main` parent for the current RTL8367C ioctl status-loss fix: `788babc08a205854c5e299e0d944f85ea45de074`. All product changes stay on `main`; frozen archival branch `backup/pre-plugin-overhaul-2026-11-14` is `72f4f157a084f8184b9597ca5bf334b8080e5807` and must remain untouched.
-- Startup recovery was performed once in this session. Do not repeat broad audits or completed source reviews.
-- Commit protocol: one full Git tree and one commit per logical slice, followed by a non-forced `main` ref update with `expected_sha`; never force-push.
-
-## Active task — Preserve RTL8367C SMI/rate errors through switch ioctl
-
-- Confirmed defect on the parent source: `sw_ioctl()` discarded the return status from `rtk_hal_set_ingress_rate()`, `rtk_hal_set_egress_rate()`, `rtk_hal_read_reg()` and `rtk_hal_write_reg()`. A failed SDK operation therefore looked successful to userspace. The raw SMI wrappers were `void` and only logged the error.
-- The source fix makes both raw register handlers return the exact `smi_read()`/`smi_write()` status, validates null request pointers, and publishes a read value only after SMI success. Rate setters now reject null requests, and all four `sw_ioctl()` cases assign the handler result to `ret`.
-- `scripts/check_rtl8367c_vlan_apply.py` now asserts each handler's checked call and return contract, exported prototypes, and the four dispatcher assignments. Existing RTL8367C workflow `.github/workflows/rtl8367c-vlan-apply-status.yml` already watches these source/header/checker paths and runs the GNU89/Werror ASan/UBSan policy suite plus production-source contract.
-- The source/test/docs are committed atomically on `main`. Poll exact-head Actions for the resulting commit; this checkpoint must not claim a kernel object build, firmware/TRX artifact or physical-router verification unless exact-source runs prove them.
-- The earlier WAN PHY re-quiesce task remains implemented: apply/partial-restore failures trigger a best-effort WAN power-off retry while preserving the primary error; WAN startup remains blocked on incomplete topology. The monitor intentionally stays paused if full restart aborts before the WAN-start preflight gate.
-- Next independent network queue after exact-head validation: P1 review of `trunk/user/rc/src/net_wifi.c` restart/reload and rollback state consistency. Do not repeat the completed WAN-PHY/PVID/monitor review.
+- Main parent for this checker repair: `104dacd4df0a1f2547b6945aaa2965ab041d1ba3`. The frozen archival branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- Startup recovery was completed once in this session. Do not re-audit completed work. Product writes remain atomic full-tree commits on `main`, with non-forced ref updates using the exact expected parent SHA.
+- Completed production fix: `dfe3bcaf4be1d6372c7f987b7ff0f60e743d83dd` preserves RTL8367C SMI register/rate SDK return codes across `sw_ioctl()`. Exact RTL8367C source/ASan/UBSan workflow #48466489610, switch CLI ioctl regression #48466489621, PHY power-recovery #48466489534, and HTTPD #48466489546 passed. Its XY-C1 build #48466489657 remained in progress at the last poll; do not mark L3 without Build + TRX + artifact success.
+- Concurrent follow-up `4bbece00c3a11d094061b3e715e0c62d739122a4` removed the stale duplicate LAN switch-link source checker; exact mdev #48466614041, AliyunDrive #48466614065, WAN route #48466614040 and HTTPD #48466614038 passed.
+- Latest LAN change on the parent SHA snapshots Ethernet LED settings from one NVRAM transaction. Its production code correctly moved reads to `lan_ether_led_nvram_snapshot()`, but the WAN DHCP callback checker still expected direct calls to the old `lan_nvram_get_int_status()` in `update_ether_leds()`. Exact parent Actions #48466822884 failed only at that stale assertion, after all three GNU89 ASan/UBSan policy executables had passed.
+- Active slice: update `scripts/check_lan_dhcp_deconfig.py` to assert transaction begin, ordered checked LED-key reads, transaction end, and no LED hardware mutation after a failed snapshot. No product source change is needed for this checker-only mismatch.
+- Next source audit remains P1 wireless restart/reload and APCLI-WISP reconciliation in `trunk/user/rc/src/net_wifi.c`. Review is underway; no new production defect has yet been confirmed. Do not repeat closed DBDC rollback, guest-isolation or APCLI snapshot work.
 
 ## Prior source milestones
 
@@ -97,18 +92,17 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- The current source slice fixes ignored RTL8367C raw-register and ingress/egress-rate SDK statuses. The dedicated RTL8367C workflow is triggered by the touched files; exact-head host regression/source-contract and XY-C1 firmware verification must be checked after the commit.
-- At the preceding parent `f26411a5efacde8b5366a9392a13ff1fa14ff081`, HTTPD PASS (#48465940876); PID 1 mdev hotplug security FAIL (#48465940935); AliyunDrive WebDAV lifecycle FAIL (#48465940922); process inventory/lifecycle FAIL (#48465940923); USB hotplug was in progress (#48465940962). The succeeding `788babc08a205854c5e299e0d944f85ea45de074` Actions report mdev hotplug and process inventory failures again, while RTL8367C #48466160260, HTTPD #48466160066 and process-lifecycle inventory #48466160044 succeeded. Diagnose exact failed job steps before attributing them to production code.
-- The immediately prior `96734ef7f53f9641a223cc9f64e4cf7cf6ef0612` exact push checks WAN route #48465740753 and HTTPD #48465740986 both completed SUCCESS.
-- Exact WAN PHY functional source `00f9e7ec4663a9e369e2fc3b693905eb4e242f2f` had host/contract checks PASS; the historical XY-C1 run #48457389260 must only be called L3 if Build, TRX verification and artifact upload are all successful on that exact SHA.
-- Physical-router L4 remains NOT VERIFIED. Do not infer live hardware correctness from source contracts or host CI.
+- The current checker-only slice updates the Ethernet LED contract to match the single NVRAM transaction in `lan_ether_led_nvram_snapshot()`; exact-head WAN DHCP callback regression #48466822884 failed at the obsolete direct-reader assertion on parent `363ac125a3fe34b0ef31627df12c0d45d7ffce5c`. Earlier policy executables in that same step passed.
+- Parent `104dacd4df0a1f2547b6945aaa2965ab041d1ba3` exact push summary: WAN DHCP callback #48466822884 failed on the stale checker assertion only; process inventory #48466823042 PASS; WAN route #48466822885 PASS; HTTPD #48466822870 PASS; mdev security #48466822968 PASS; AliyunDrive #48466822823 PASS; wireless radio state #48466822881 PASS; AP/router mode #48466822808 PASS; RTL8367C #48466822832 PASS; switch CLI #48466822930 PASS. USB #48466823022 and process inventory regression #48466822942 were cancelled; duplicate NVRAM runs were cancelled.
+- XY-C1 exact-source build #48466822865 for `363ac125a3fe34b0ef31627df12c0d45d7ffce5c` was in progress at last poll; only mark L3 if Build XY-C1, TRX output verification and artifact upload succeed.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` once and poll the exact commit's `rtl8367c-vlan-apply-status` and XY-C1 runs; inspect steps/logs and classify L1 host regression separately from L3 firmware Build/TRX/artifact completion.
-2. Diagnose the mdev hotplug and other still-failing exact-head workflow runs using their precise failed-step logs; fix only proven source/checker regressions and continue independent tasks.
-3. Continue the roadmap P1 audit in `trunk/user/rc/src/net_wifi.c`: restart/reload and rollback paths, preserving radio state, guest isolation and APCLI-WISP WAN reconciliation. Avoid repeating the already-completed DBDC rollback and guest-isolation cases unless a new caller-backed defect is found.
-4. Keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` frozen. Physical-router L4 is NOT VERIFIED.
+1. Fetch live `main` once and poll exact-SHA Actions for this checker-repair commit, especially `wan-dhcp-callback-stability`; verify LED snapshot assertions pass and inspect remaining failures.
+2. Poll XY-C1 run #48466822865 for exact source `363ac125a3fe34b0ef31627df12c0d45d7ffce5c`; claim L3 only when Build, TRX verification and artifact upload all succeed.
+3. Continue P1 review of `trunk/user/rc/src/net_wifi.c` restart/reload stop/start and rollback paths, including 802.1X stop recovery and APCLI-WISP WAN reconciliation. A source defect has not yet been proven; trace caller/callee semantics before editing. Wireless radio state #48466822881 passed on `363ac...`.
+4. Keep frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged. Physical-router L4 is NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
