@@ -1,3 +1,14 @@
+## 2026-12-10 — Verify ZeroConf rollback fix and align the shared WAN6 checker contract
+
+- Current main parent SHA: `20bb2f2a8036a7c6506d189a7fe5b2ad33b409f2`. The concurrent follow-up `95091bb4e449f759e87c0f97ae892005fdbde79b` updated the embedded WAN DHCP callback workflow assertion to expect `wan6_identity_retain_recovery_handle()`, matching the shared helper introduced by the SIT recovery-identity fix. No production code was changed in this follow-up.
+- Exact-SHA validation for `95091bb`: WAN DHCP callback state stability #48554172570 PASS; AI handoff documentation contract #48554172365 PASS; HTTPD security #48554172406 PASS; workflow-size guard #48554172460 PASS. The callback workflow includes the newly strengthened zcip source contract and the native WAN6 embedded checker.
+- The zcip production fix remains `ed86414d5cd29fc3c73aeada149b3189d1474492`: failed `config` callbacks no longer call generic `deconfig`, because WAN/IPTV preflight rejection can occur before any interface change and deconfig would erase the previously valid lease/routes/metadata. The monitor's ARP-conflict deconfig path remains intact and fail-closed.
+- `20bb2f2a8036a7c6506d189a7fe5b2ad33b409f2` corrected the first new source-check failure (checker compaction removes spaces inside the C diagnostic string), explicitly asserting both WAN and IPTV preflight error paths return without interface mutation, and added the zcip source path to XY-C1 firmware validation.
+- XY-C1 run #48553828104 targets the cumulative production source at `20bb2f2`. All 48 host-side checks passed; `Build XY-C1` is still IN_PROGRESS at checkpoint, with TRX verification and artifact upload pending. No build/TRX PASS or hardware validation is claimed. A separate older XY-C1 run #48553664081 for `1d96cc9` was also still compiling, but #48553828104 is the later cumulative build.
+- The earlier callback failures were source-checker mismatches and have been fixed: #48553259033 at the compacted zcip diagnostic assertion; #48553827422 at the inline WAN6 recovery helper-name assertion. Latest exact-head callback #48554172570 passes. No production rollback was needed.
+
+---
+
 ## 2026-12-10 — Fix ZeroConf regression assertion and require a target build for zcip
 
 - Parent main SHA: `1d96cc963b20d1a1b451042b648233f66afcfecf`. Exact-SHA WAN DHCP callback run #48553259033 failed only at the new source assertion: the checker removes all whitespace, including inside C string literals, while the expected diagnostic text still contained spaces. The preceding 29 policy/source-contract steps passed. Corrected the compacted token and strengthened regression assertions to prove both WAN and IPTV prior-route preflight failures return before interface mutation.
