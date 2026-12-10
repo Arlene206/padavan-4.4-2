@@ -193,6 +193,8 @@ jobs:
               assert "rollback_peer_status=stop_status;" in peer_failure
               assert "auth_start_status=" + primary_start.replace(" ", "") in peer_failure
               assert "if(auth_start_status!=0)" in peer_failure
+              assert "auth_daemon_cleanup_status=" + primary_start.replace("start_", "stop_").replace(" ", "") in peer_failure
+              assert "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status)" in peer_failure
               assert "auth_cleanup_status=" + primary_cleanup.replace(" ", "") in peer_failure
               assert "if(auth_cleanup_status<0)(void)wireless_guest_restart_fail_closed(auth_cleanup_status);" in peer_failure
               assert "wireless_restart_rollback_status(rollback_status,auth_start_status)" in peer_failure

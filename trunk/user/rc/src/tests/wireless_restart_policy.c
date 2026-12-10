@@ -292,6 +292,11 @@ test_stop_failure_rollback_preserves_restore_and_isolation_errors(void)
     if (wireless_restart_rollback_status(-EIO, -ENETUNREACH) != -EIO)
         return 1;
 
+    /* Auth startup remains primary while a partial-start stop error is kept. */
+    if (wireless_restart_rollback_status(-EIO, -ESRCH) != -EIO ||
+        wireless_restart_rollback_status(0, -ESRCH) != -ESRCH)
+        return 1;
+
     return wireless_restart_rollback_status(0, 0) != 0;
 }
 

@@ -2846,6 +2846,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	int rollback_peer_status = 0;
 	int auth_restore_mask;
+	int auth_daemon_cleanup_status = 0;
 	int auth_cleanup_status = 0;
 	int rt_radio_on = 0;
 	int rt_radio_status;
@@ -2930,11 +2931,18 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			if (auth_start_status != 0) {
 				logmessage(LOGNAME, "5GHz 802.1X recovery after peer stop failure failed (status=%d); stopping 5GHz interfaces again",
 					   auth_start_status);
+				auth_daemon_cleanup_status = stop_8021x_wl();
+				if (auth_daemon_cleanup_status != 0)
+					logmessage(LOGNAME,
+						   "5GHz 802.1X partial-start cleanup could not confirm daemon shutdown (status=%d)",
+						   auth_daemon_cleanup_status);
 				auth_cleanup_status = stop_wifi_all_wl();
 				if (auth_cleanup_status < 0)
 					(void)wireless_guest_restart_fail_closed(auth_cleanup_status);
 				rollback_status = wireless_restart_rollback_status(
 					rollback_status, auth_start_status);
+				rollback_status = wireless_restart_rollback_status(
+					rollback_status, auth_daemon_cleanup_status);
 				rollback_status = wireless_restart_rollback_status(
 					rollback_status, auth_cleanup_status);
 			}
@@ -3113,6 +3121,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	int rollback_peer_status = 0;
 	int auth_restore_mask;
+	int auth_daemon_cleanup_status = 0;
 	int auth_cleanup_status = 0;
 	int wl_radio_on = 0;
 	int wl_radio_status;
@@ -3194,11 +3203,18 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 			if (auth_start_status != 0) {
 				logmessage(LOGNAME, "2.4GHz 802.1X recovery after peer stop failure failed (status=%d); stopping 2.4GHz interfaces again",
 					   auth_start_status);
+				auth_daemon_cleanup_status = stop_8021x_rt();
+				if (auth_daemon_cleanup_status != 0)
+					logmessage(LOGNAME,
+						   "2.4GHz 802.1X partial-start cleanup could not confirm daemon shutdown (status=%d)",
+						   auth_daemon_cleanup_status);
 				auth_cleanup_status = stop_wifi_all_rt();
 				if (auth_cleanup_status < 0)
 					(void)wireless_guest_restart_fail_closed(auth_cleanup_status);
 				rollback_status = wireless_restart_rollback_status(
 					rollback_status, auth_start_status);
+				rollback_status = wireless_restart_rollback_status(
+					rollback_status, auth_daemon_cleanup_status);
 				rollback_status = wireless_restart_rollback_status(
 					rollback_status, auth_cleanup_status);
 			}
