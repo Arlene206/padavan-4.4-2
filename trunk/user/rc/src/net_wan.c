@@ -6573,6 +6573,7 @@ full_restart_wan(void)
 	int reset_status;
 	int static_lan_route_status;
 	int switch_vlan_status;
+	int switch_vlan_quiesce_status;
 	int route_flush_status;
 	int route_ifname_status;
 	int is_ap_mode, ap_mode_status, ifname_status;
@@ -6721,6 +6722,12 @@ full_restart_wan(void)
 			   detect_link_status);
 	switch_vlan_status = switch_config_vlan(0);
 	if (switch_vlan_status != 0) {
+		switch_vlan_quiesce_status = rc_bridge_vlan_topology_requiesce_wan(
+			switch_vlan_status, phy_ports_wan_power);
+		if (switch_vlan_quiesce_status != 0)
+			logmessage(LOGNAME,
+				   "WAN PHY quiesce retry also failed after VLAN reconfiguration error (status=%d)",
+				   switch_vlan_quiesce_status);
 		logmessage(LOGNAME, "aborting full WAN restart because switch VLAN reconfiguration failed (status=%d)",
 			   switch_vlan_status);
 		return switch_vlan_status;

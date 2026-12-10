@@ -3295,10 +3295,20 @@ jobs:
           assert "rc_notify_merge_action_result(action_result, switch_config_base())" in body(init, "handle_notifications(void)")
           assert "rc_notify_merge_action_result(action_result, switch_config_storm())" in body(init, "handle_notifications(void)")
           assert "rc_notify_merge_action_result(action_result, switch_config_link())" in body(init, "handle_notifications(void)")
-          assert "switch_vlan_status = switch_config_vlan(0);" in full_wan_restart
-          assert "if (switch_vlan_status != 0)" in full_wan_restart
-          assert "return switch_vlan_status;" in full_wan_restart
-          assert full_wan_restart.index("return switch_vlan_status;") < full_wan_restart.index("status = start_wan();")
+          full_wan_vlan_apply = full_wan_restart.index("switch_vlan_status = switch_config_vlan(0);")
+          full_wan_vlan_failure = full_wan_restart.index("if (switch_vlan_status != 0)", full_wan_vlan_apply)
+          full_wan_requiesce = full_wan_restart.index(
+              "switch_vlan_quiesce_status = rc_bridge_vlan_topology_requiesce_wan(",
+              full_wan_vlan_failure,
+          )
+          full_wan_requiesce_return = full_wan_restart.index(
+              "return switch_vlan_status;", full_wan_requiesce
+          )
+          full_wan_start = full_wan_restart.index("status = start_wan();")
+          assert full_wan_vlan_apply < full_wan_vlan_failure < full_wan_requiesce
+          assert full_wan_requiesce < full_wan_requiesce_return < full_wan_start
+          assert "WAN PHY quiesce retry also failed after VLAN reconfiguration error" in full_wan_restart
+          assert "test_runtime_vlan_failure_retries_wan_quiesce();" in bridge_init_regression
           assert "status = add_static_lan_routes(IFNAME_BR);" in full_wan_restart
           assert "static LAN routes could not be restored" in full_wan_restart
           assert full_wan_restart.index("return status;") < full_wan_restart.index("status = start_wan();")

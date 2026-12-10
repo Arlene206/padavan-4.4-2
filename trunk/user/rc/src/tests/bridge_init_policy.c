@@ -768,6 +768,32 @@ test_single_mac_wan_vlan_provisioning_is_part_of_wan_readiness(void)
 }
 
 static void
+test_runtime_vlan_failure_retries_wan_quiesce(void)
+{
+	/* Successful setup needs no compensating power-off call. */
+	reset_switch_actions();
+	assert(rc_bridge_vlan_topology_requiesce_wan(0, fake_wan_phy_power) == 0);
+	assert(switch_action_count == 0);
+
+	/* A failed setup must retry power-off even if the first attempt failed. */
+	reset_switch_actions();
+	assert(rc_bridge_vlan_topology_requiesce_wan(EIO, fake_wan_phy_power) == 0);
+	assert(switch_action_count == 1);
+	assert(switch_action_types[0] == 1 && switch_action_values[0] == 0);
+
+	/* Preserve the retry error so the caller can report incomplete isolation. */
+	reset_switch_actions();
+	switch_action_results[0] = EBUSY;
+	assert(rc_bridge_vlan_topology_requiesce_wan(EIO, fake_wan_phy_power) == EBUSY);
+	assert(switch_action_count == 1);
+	assert(switch_action_types[0] == 1 && switch_action_values[0] == 0);
+
+	reset_switch_actions();
+	assert(rc_bridge_vlan_topology_requiesce_wan(EIO, NULL) == EINVAL);
+	assert(switch_action_count == 0);
+}
+
+static void
 test_runtime_vlan_restore_reenables_wan_only_after_success(void)
 {
 	reset_switch_actions();
@@ -921,6 +947,7 @@ main(void)
 	test_switch_phy_power_stays_quiesced_after_incomplete_setup();
 	test_wan_readiness_requires_confirmed_switch_isolation_and_phy();
 	test_single_mac_wan_vlan_provisioning_is_part_of_wan_readiness();
+	test_runtime_vlan_failure_retries_wan_quiesce();
 	test_runtime_vlan_restore_reenables_wan_only_after_success();
 	test_bridge_settle_wait_status_is_fail_closed();
 	test_bridge_up_requires_core_setup_and_wait();
