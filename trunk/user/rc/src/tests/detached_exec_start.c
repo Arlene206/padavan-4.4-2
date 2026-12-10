@@ -63,6 +63,37 @@ make_script(char path[], const char *contents, mode_t mode)
 }
 
 static int
+test_high_inherited_descriptors_are_closed(void)
+{
+	char command[128];
+	char *argv[4];
+	pid_t child = (pid_t)-1;
+	int base_fd;
+	int inherited_fd;
+	int length;
+
+	base_fd = open("/dev/null", O_RDONLY);
+	assert(base_fd >= 0);
+	inherited_fd = fcntl(base_fd, F_DUPFD, 256);
+	assert(inherited_fd >= 256);
+	assert(close(base_fd) == 0);
+
+	length = snprintf(command, sizeof(command),
+			  "test ! -e /proc/self/fd/%d", inherited_fd);
+	assert(length > 0 && (size_t)length < sizeof(command));
+	argv[0] = "/bin/sh";
+	argv[1] = "-c";
+	argv[2] = command;
+	argv[3] = NULL;
+
+	assert(rc_detached_exec_start(argv, &child) == 0);
+	assert(child > 0);
+	assert(wait_for_child(child, 0) == 0);
+	assert(close(inherited_fd) == 0);
+	return 0;
+}
+
+static int
 test_exec_success_returns_while_worker_is_running(void)
 {
 	char *argv[] = { "/bin/sleep", "2", NULL };
@@ -279,6 +310,7 @@ test_sigchld_fallback_preserves_original_mask(void)
 int
 main(void)
 {
+	assert(test_high_inherited_descriptors_are_closed() == 0);
 	assert(test_exec_success_returns_while_worker_is_running() == 0);
 	assert(test_interrupted_exec_handshake_kills_launched_worker() == 0);
 	assert(test_sigchld_fallback_preserves_original_mask() == 0);

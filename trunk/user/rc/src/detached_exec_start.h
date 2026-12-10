@@ -1,8 +1,10 @@
 #ifndef PADAVAN_DETACHED_EXEC_START_H
 #define PADAVAN_DETACHED_EXEC_START_H
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <signal.h>
 #include <stddef.h>
 #include <sys/types.h>
@@ -183,6 +185,88 @@ rc_detached_exec_stop_unverified_child(pid_t child,
 }
 
 /*
+ * Parse one numeric /proc/self/fd directory entry without accepting partial
+ * strings or overflowing the descriptor type.
+ */
+static int
+rc_detached_exec_parse_fd_name(const char *name, int *descriptor)
+{
+	const unsigned char *cursor = (const unsigned char *)name;
+	unsigned long value = 0;
+
+	if (!cursor || !descriptor || !cursor[0])
+		return 0;
+	while (*cursor) {
+		unsigned int digit;
+
+		if (*cursor < '0' || *cursor > '9')
+			return 0;
+		digit = (unsigned int)(*cursor - '0');
+		if (value > ((unsigned long)INT_MAX - digit) / 10UL)
+			return 0;
+		value = value * 10UL + digit;
+		++cursor;
+	}
+	*descriptor = (int)value;
+	return 1;
+}
+
+/*
+ * Close every inherited descriptor, not just the first 253 above stderr.
+ * PID 1 can hold descriptors allocated above 255; leaking one into a detached
+ * script can retain router sockets, device handles or lock files indefinitely.
+ * The directory descriptor and exec-status pipe are the only intentional
+ * exceptions. Fail closed when procfs enumeration is unavailable or fails.
+ */
+static int
+rc_detached_exec_close_inherited_descriptors(int keep_fd)
+{
+	DIR *directory;
+	struct dirent *entry;
+	int directory_fd;
+	int status = 0;
+
+	directory = opendir("/proc/self/fd");
+	if (!directory)
+		return errno > 0 ? errno : EIO;
+	directory_fd = dirfd(directory);
+	if (directory_fd < 0) {
+		status = errno > 0 ? errno : EIO;
+		(void)closedir(directory);
+		return status;
+	}
+
+	for (;;) {
+		int descriptor;
+		int close_status;
+
+		errno = 0;
+		entry = readdir(directory);
+		if (!entry) {
+			if (errno != 0 && status == 0)
+				status = errno;
+			break;
+		}
+		if (!rc_detached_exec_parse_fd_name(entry->d_name, &descriptor))
+			continue;
+		if (descriptor <= STDERR_FILENO || descriptor == keep_fd ||
+		    descriptor == directory_fd)
+			continue;
+		errno = 0;
+		if (close(descriptor) != 0) {
+			close_status = errno > 0 ? errno : EIO;
+			if (close_status != EBADF && status == 0)
+				status = close_status;
+		}
+	}
+
+	errno = 0;
+	if (closedir(directory) != 0 && status == 0)
+		status = errno > 0 ? errno : EIO;
+	return status;
+}
+
+/*
  * Start an absolute-path executable asynchronously, but synchronously verify
  * that execvp() succeeded. The worker's later exit status is intentionally not
  * observed here; PID 1's normal SIGCHLD reaper remains responsible for it.
@@ -270,10 +354,16 @@ rc_detached_exec_start_with_ops(char *const argv[], pid_t *child_pid,
 		sigprocmask(SIG_SETMASK, &empty_mask, NULL);
 		(void)setsid();
 
-		/* Keep the error-pipe writer; close inherited router descriptors. */
-		for (fd = 3; fd < 256; ++fd) {
-			if (fd != exec_pipe[1])
-				close(fd);
+		/*
+		 * Keep the error-pipe writer while closing every other inherited
+		 * descriptor. A cleanup failure is reported through the same pipe;
+		 * the child must not exec with an unverified descriptor set.
+		 */
+		child_error = rc_detached_exec_close_inherited_descriptors(
+			exec_pipe[1]);
+		if (child_error != 0) {
+			(void)rc_detached_exec_write_error(exec_pipe[1], child_error);
+			_exit(127);
 		}
 
 		/*
