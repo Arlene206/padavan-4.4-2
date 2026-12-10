@@ -1019,7 +1019,7 @@ static void reload_inittab(void)
 	if (CONFIG_FEATURE_KILL_DELAY) {
 		/* NB: parent will wait in NOMMU case */
 		if ((BB_MMU ? fork() : vfork()) == 0) { /* child */
-			sleep(CONFIG_FEATURE_KILL_DELAY);
+			init_delayed_kill_wait(CONFIG_FEATURE_KILL_DELAY);
 			for (a = init_action_list; a; a = a->next) {
 				if (a->action_type == 0 && a->pid > 0 &&
 				    a->pid_start_time != 0) {

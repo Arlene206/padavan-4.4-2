@@ -18,7 +18,7 @@ Completed bounded task: changing the DHCP dynamic-route acceptance toggle now im
 
 Completed bounded task: failed init fork/vfork calls can no longer poison `init_action.pid`. `run()` now unblocks the signal mask and normalizes a nonpositive parent result to PID 0, preserving positive child PIDs and the child-side zero path. Production commit `a1c71053bdf2bab6a688c712a9cecb0c44af1608`; PID1 reap queue run #48574115194 PASS, including the GNU89/`-Werror`/ASan/UBSan spawn fixture and production source contract. Process lifecycle inventory #48574114845 and AI handoff #48574115198 PASS. XY-C1 firmware run #48574114782 remained in Build XY-C1 at last poll; no firmware result is claimed.
 
-Active bounded task: fence PID 1's delayed `FEATURE_KILL_DELAY` SIGKILL against PID reuse. `reload_inittab()` forked a timer child with a private copy of stale action PIDs; the parent could reap a TERM-exited service and the kernel could reuse its PID before the child woke and sent SIGKILL. The timer child now acts only when a pre-TERM procfs start-time snapshot is nonzero and `procps_pid_generation_is_current()` confirms that exact generation is still present after the delay. PID values must also be positive; unavailable/vanished/replaced generations fail closed. A GNU89/`-Werror`/ASan/UBSan policy fixture and production source contract are included; exact-SHA PID1 Actions are pending after commit.
+Active bounded task: finish the delayed-kill safety slice for PID 1. The PID-generation preflight is in place and its exact-SHA regression passed; this follow-up ensures a handled signal cannot interrupt the timer child's `sleep()` and shorten the configured TERM grace interval. The timer now loops on the unslept remainder until the full delay elapses, with a host regression that simulates multiple interruptions. The procfs start-time check followed by `kill()` remains a userspace check/action pair, not an atomic pidfd signal; this 4.4 kernel tree has no pidfd facility.
 
 ### Completed production work
 
@@ -60,9 +60,9 @@ Active bounded task: fence PID 1's delayed `FEATURE_KILL_DELAY` SIGKILL against 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA BusyBox PID1 reap queue workflow triggered by the delayed-kill generation fence. Require the new GNU89/`-Werror`/ASan/UBSan fixture and production `reload_inittab()` contract to pass; diagnose any failure from that run's job log.
-2. Confirm every delayed SIGKILL is gated by the pre-TERM start-time snapshot and a post-delay `procps_pid_generation_is_current()` result of exactly 1; unknown/vanished/replaced generations must never be signaled.
-3. Continue the independent PID1 lifecycle audit on the delayed timer child's exit/reap behavior and repeated SIGHUP cases. Do not broaden changes beyond a reproducible lifecycle defect with a regression.
+1. Inspect exact-SHA BusyBox PID1 reap queue workflow for the delayed-kill follow-up. Require the interrupted-sleep remainder fixture, generation-policy fixture and production source contract to pass; diagnose failures from that run's job log.
+2. Confirm the timer waits the full configured interval across interrupted sleeps, then revalidates the pre-TERM PID start time immediately before deciding whether SIGKILL is authorized.
+3. Continue the PID1 lifecycle audit on repeated SIGHUP/timer-child behavior. The generation read and signal syscall are not atomic on this pre-pidfd kernel; do not claim a mathematical elimination of the final check/kill race.
 4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
@@ -148,9 +148,9 @@ Continue the same development line across conversations. Use Git data APIs to cr
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA BusyBox PID1 reap queue workflow triggered by the delayed-kill generation fence. Require the new GNU89/`-Werror`/ASan/UBSan fixture and production `reload_inittab()` contract to pass; diagnose any failure from that run's job log.
-2. Confirm every delayed SIGKILL is gated by the pre-TERM start-time snapshot and a post-delay `procps_pid_generation_is_current()` result of exactly 1; unknown/vanished/replaced generations must never be signaled.
-3. Continue the independent PID1 lifecycle audit on the delayed timer child's exit/reap behavior and repeated SIGHUP cases. Do not broaden changes beyond a reproducible lifecycle defect with a regression.
+1. Inspect exact-SHA BusyBox PID1 reap queue workflow for the delayed-kill follow-up. Require the interrupted-sleep remainder fixture, generation-policy fixture and production source contract to pass; diagnose failures from that run's job log.
+2. Confirm the timer waits the full configured interval across interrupted sleeps, then revalidates the pre-TERM PID start time immediately before deciding whether SIGKILL is authorized.
+3. Continue the PID1 lifecycle audit on repeated SIGHUP/timer-child behavior. The generation read and signal syscall are not atomic on this pre-pidfd kernel; do not claim a mathematical elimination of the final check/kill race.
 4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint

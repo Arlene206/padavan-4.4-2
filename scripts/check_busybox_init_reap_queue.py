@@ -246,7 +246,7 @@ assert "unsigned long long pid_start_time;" in action_struct
 assert "procps_read_pid_start_time((unsigned int)a->pid" in reload
 assert "a->pid > 0" in reload
 assert reload.index("procps_read_pid_start_time") < reload.index("kill(a->pid, SIGTERM)")
-assert reload.index("sleep(CONFIG_FEATURE_KILL_DELAY)") < reload.index(
+assert reload.index("init_delayed_kill_wait(CONFIG_FEATURE_KILL_DELAY)") < reload.index(
     "procps_pid_generation_is_current"
 )
 assert reload.index("procps_pid_generation_is_current") < reload.index(
@@ -254,6 +254,14 @@ assert reload.index("procps_pid_generation_is_current") < reload.index(
 ) < reload.index("kill(a->pid, SIGKILL)")
 assert "a->pid_start_time != 0" in reload
 assert "return pid > 0 && expected_start_time != 0 && generation_status == 1;" in DELAYED_KILL_POLICY
+assert "while (seconds != 0)" in DELAYED_KILL_POLICY
+assert "seconds = sleep(seconds);" in DELAYED_KILL_POLICY
+for test_name in (
+    "test_interrupted_sleep_completes_the_remaining_delay",
+    "test_zero_delay_does_not_sleep",
+):
+    assert f"static void {test_name}(void)" in DELAYED_KILL_TEST, test_name
+    assert f"{test_name}();" in DELAYED_KILL_TEST, test_name
 for test_name in (
     "test_same_positive_pid_generation_is_authorized",
     "test_invalid_pid_is_never_authorized",

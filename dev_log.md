@@ -1,3 +1,12 @@
+## 2026-12-10 — Preserve the complete init delayed-kill grace interval
+
+- Parent main: `58318b84cdea14429145963b735623c459ebee35`. The timer child inherited PID 1's handled signal dispositions. A handled signal can interrupt `sleep(CONFIG_FEATURE_KILL_DELAY)`; ignoring its returned unslept remainder would allow the child to issue SIGKILL before the configured TERM grace period expired.
+- Route the timer through `init_delayed_kill_wait()`, which repeats `sleep(remaining)` until zero. Extend the GNU89/`-Werror`/ASan/UBSan fixture with a fake sleep sequence (8 → 5 → 2 → 0) and a zero-delay case; extend the source contract to pin the wait loop before generation revalidation.
+- Keep the limitation explicit: start-time revalidation and kill are separate syscalls; this Linux 4.4 tree has no pidfd interface to make the signal atomic with identity validation.
+- Exact-SHA PID1 Actions are pending after atomic commit. No firmware build or physical-router test claimed.
+
+---
+
 ## 2026-12-10 — Fence BusyBox init delayed SIGKILL against PID reuse
 
 - Parent main: `a1c71053bdf2bab6a688c712a9cecb0c44af1608`. With `FEATURE_KILL_REMOVED` and nonzero `FEATURE_KILL_DELAY`, PID 1 forked a timer child that retained the stale inittab list. After the parent reaped a TERM-exited child, Linux could reuse that PID before the timer woke; the copied list then blindly delivered SIGKILL to the unrelated new process.
