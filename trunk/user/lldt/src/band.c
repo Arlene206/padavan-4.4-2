@@ -113,7 +113,7 @@ band_ChooseHelloTime(void)
 	timeval_add_ms(&now, BAND_MUL_FRAME(delay));
 	g_hello_timer = event_add(&now, state_hello_delay_timeout, /*state:*/NULL);
 	if (TRACE(TRC_BAND))
-	    dbgprintf("will hello at %ld.%06ld\n", now.tv_sec, now.tv_usec);
+	    dbgprintf("will hello at %lld.%06lld\n", (long long)now.tv_sec, (long long)now.tv_usec);
     }
     else
     {

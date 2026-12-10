@@ -1,3 +1,11 @@
+## 2026-12-10 — Match LLTD timeval debug format to argument types
+
+- The XY-C1 MIPS musl build reported two `-Wformat` diagnostics in `band_ChooseHelloTime()`: `%ld` was passed `time_t` and `suseconds_t` values both typedefed as `long long`. This is a variadic format/type mismatch in the LLTD trace path and has undefined behavior when tracing is enabled.
+- Changed the diagnostic to `%lld.%06lld` and explicitly cast both fields to `long long`, so the call uses matching argument types whether a target defines timeval fields as `long` or `long long`.
+- Added a host regression that checks the production call text and compiles/runs the same format pattern with `-Wformat=2 -Werror=format`. The LLTD lifecycle workflow runs this check; XY-C1 firmware validation now includes LLTD source changes in its path filters.
+
+---
+
 ## 2026-12-10 — Replace fixed-width LDAP escape strncpy with memcpy
 
 - The XY-C1 Samba compile log reported `source3/lib/ldap_escape.c:79` triggering `-Wstringop-truncation`: `strncpy(p, sub, 3)` copies the three-byte escape token without its terminator. That is intentional because the routine concatenates output bytes and writes one final NUL only after the loop, but GCC diagnoses this truncating `strncpy` idiom.
