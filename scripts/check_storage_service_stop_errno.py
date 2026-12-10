@@ -44,7 +44,6 @@ for signature, probe in (
     ("stop_dms_locked(void)", "is_dms_run()"),
     ("stop_itunes_locked(void)", "is_itunes_run()"),
     ("stop_torrent_locked(void)", "is_torrent_run()"),
-    ("stop_aria_locked(void)", "is_aria_run()"),
 ):
     stopped = "".join(body(signature).split())
     assert stopped.index("errno=0;command_status=kill_services(") < stopped.index(
@@ -53,6 +52,19 @@ for signature, probe in (
     assert f"final_state={probe};" in stopped
     assert "probe_errno=errno;" in stopped
     assert "errno=storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno);" in stopped
+
+# Aria2 deliberately uses its stricter executable/config/argv identity gate.
+aria_probe = "".join(body("is_aria_run(void)").split())
+assert 'command_status=eval("/usr/bin/aria.sh","status");' in aria_probe
+aria_stopped = "".join(body("stop_aria_locked(void)").split())
+assert 'errno=0;command_status=eval("/usr/bin/aria.sh","stop");' in aria_stopped
+assert aria_stopped.index('errno=0;command_status=eval("/usr/bin/aria.sh","stop");') < aria_stopped.index(
+    "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+)
+assert "final_state=is_aria_run();" in aria_stopped
+assert "probe_errno=errno;" in aria_stopped
+assert "errno=storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno);" in aria_stopped
+assert "kill_services(" not in aria_stopped
 
 compact_policy = "".join(policy.split())
 assert "command_errno>0?command_errno:EIO" in compact_policy
