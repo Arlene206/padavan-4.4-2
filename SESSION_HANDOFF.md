@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `ad413c0eaf539847c8a3bff1c6339fae097632e5`.
+- Live `main`: `c9c25d9835e0741c22bf528b56424ec7f53c03e7` (handoff-only commit over production/regression source SHA `ad413c0eaf539847c8a3bff1c6339fae097632e5`).
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not move or rewrite it.
 - Startup protocol, handoff recovery, and the one-time main/backup branch verification were completed earlier in this conversation. Do not repeat broad startup audits.
 - Continue on `main`. Preserve GNU89 compatibility, security boundaries, all-board support and regression gates. For each logical task, create one complete Git tree and atomic commit, then update `main` only with `force=false` and `expected_sha`. Never force-push.
@@ -23,7 +23,7 @@
 
 ## Exact-SHA verification boundary
 
-### Current exact main: `ad413c0eaf539847c8a3bff1c6339fae097632e5`
+### Current production/regression source SHA: `ad413c0eaf539847c8a3bff1c6339fae097632e5` (current `main` is documentation-only `c9c25d9`)
 
 - Wireless radio state regression #48621167853: PASS.
 - AP/router mode checked-consumer regression #48621167652: PASS.
@@ -33,8 +33,8 @@
 - USB modem WDM/NDIS physical identity stability #48621167671: PASS.
 - XY-C1 Firmware Validation #48621167917: IN_PROGRESS at handoff checkpoint.
 - Process inventory and lifecycle fail-closed regression #48621167964: IN_PROGRESS.
-- Process lifecycle inventory #48621167974: IN_PROGRESS.
-- HTTPD Authentication and Security Regression #48621167707: IN_PROGRESS.
+- Process lifecycle inventory #48621167974: PASS.
+- HTTPD Authentication and Security Regression #48621167707: PASS.
 - NVRAM transaction boundary audit #48621167768: IN_PROGRESS.
 
 ### Prior exact-SHA confirmation
@@ -44,7 +44,8 @@
 - Wireless radio state regression #48619424626 on `ce70529` PASS (24/24).
 - Earlier XY-C1 production build run #48619174051 on `507e024a08dadac69c3c1908571de3bfd1dce98a` was still IN_PROGRESS at last poll, with Build XY-C1 actively compiling; its status is superseded as the current build checkpoint by #48621167917, which includes the later IPv6 matcher teardown source change.
 - The older build on production snapshot `c8a1f26afe50fc5826c3984b6e63eb17b64d12de` completed successfully, but it predates the new guest IPv6 isolation source change and is not evidence for this slice.
-- Do not claim a new firmware build or artifact until the exact `ad413c0` run passes Build XY-C1, TRX verification and artifact upload. No physical-router L4 validation.
+- AI handoff documentation contract #48621476197 on documentation SHA `c9c25d9`: IN_PROGRESS.
+- Do not claim a new firmware build or artifact until exact source-SHA `ad413c0` run #48621167917 passes Build XY-C1, TRX verification and artifact upload. No physical-router L4 validation.
 
 ## Exact first action for the next GPT
 
