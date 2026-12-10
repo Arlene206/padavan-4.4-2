@@ -299,7 +299,7 @@ clear_processes
 add_process 101 frpc /tmp/frp/myfrpc.ini
 : > "$SIGNAL_LOG"
 FRP_MATCH_REUSE_PID=101
-FRP_MATCH_REUSE_CALL=3
+FRP_MATCH_REUSE_CALL=4
 FRP_MATCH_CALLS=0
 : > "$FRP_MATCH_CALLS_FILE"
 if frp_signal_all TERM; then :; else fail "PID reuse made FRP signal inventory UNKNOWN"; fi
@@ -308,6 +308,18 @@ FRP_MATCH_REUSE_PID=
 frp_process_matches 101 frpc || fail "replacement FRP fixture did not remain a valid process"
 [ "$frp_match_start_time" = 200 ] || fail "PID generation change was not injected before revalidation"
 echo "FRP identical-command PID reuse is rejected before signalling: PASS"
+
+# Both roles are inventoried and revalidated before either receives a signal.
+# A readable FRPC plus an uninspectable FRPS must not become a partial shutdown.
+setup_crontab
+clear_processes
+add_process 101 frpc /tmp/frp/myfrpc.ini
+add_process 102 frps /tmp/frp/myfrps.ini
+rm -f "$FRP_PROC_ROOT/102/status"
+: > "$SIGNAL_LOG"
+if frp_signal_all TERM; then fail "cross-role UNKNOWN inventory was accepted"; fi
+[ ! -s "$SIGNAL_LOG" ] || fail "FRPC was signalled before FRPS inventory became UNKNOWN"
+echo "FRP cross-role UNKNOWN inventory blocks partial signalling: PASS"
 
 # Missing identity metadata on an extant proc entry is not a definite mismatch.
 setup_crontab

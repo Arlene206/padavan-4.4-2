@@ -572,6 +572,13 @@ frp_signal_all()
 {
 	frp_signal="$1"
 	case "$frp_signal" in TERM|KILL) ;; *) return 1 ;; esac
+
+	# Snapshot both roles before the first signal. A per-role scan is complete,
+	# but signalling FRPC before FRPS has been inspected could leave a partially
+	# stopped pair when the second role's procfs identity is UNKNOWN.
+	frp_signal_targets=
+	frp_signal_newline='
+'
 	for frp_signal_service in frpc frps; do
 		frp_signal_snapshot=$(frp_service_pids "$frp_signal_service") || return $?
 		[ -n "$frp_signal_snapshot" ] || continue
@@ -579,17 +586,49 @@ frp_signal_all()
 			[ -n "$frp_signal_pid" ] || continue
 			case "$frp_signal_pid" in ''|0|1|*[!0-9]*) return 2 ;; esac
 			case "$frp_signal_start" in ''|*[!0-9]*) return 2 ;; esac
-			if frp_process_matches "$frp_signal_pid" "$frp_signal_service" "$frp_signal_start"; then
-				:
-			else
-				frp_signal_match_status=$?
-				case "$frp_signal_match_status" in 1) continue ;; *) return 2 ;; esac
-			fi
-			kill "-$frp_signal" "$frp_signal_pid" >/dev/null 2>&1 || :
+			frp_signal_targets="${frp_signal_targets}${frp_signal_targets:+$frp_signal_newline}$frp_signal_service $frp_signal_pid $frp_signal_start"
 		done <<EOF
 $frp_signal_snapshot
 EOF
 	done
+
+	# Revalidate the complete cross-role snapshot before any side effect. A
+	# vanished or changed generation can be dropped; UNKNOWN aborts the batch.
+	frp_signal_ready_targets=
+	while IFS=' ' read -r frp_signal_service frp_signal_pid frp_signal_start frp_signal_extra; do
+		[ -n "$frp_signal_service" ] || continue
+		case "$frp_signal_service" in frpc|frps) ;; *) return 2 ;; esac
+		case "$frp_signal_pid" in ''|0|1|*[!0-9]*) return 2 ;; esac
+		case "$frp_signal_start" in ''|*[!0-9]*) return 2 ;; esac
+		[ -z "$frp_signal_extra" ] || return 2
+		if frp_process_matches "$frp_signal_pid" "$frp_signal_service" "$frp_signal_start"; then
+			frp_signal_ready_targets="${frp_signal_ready_targets}${frp_signal_ready_targets:+$frp_signal_newline}$frp_signal_service $frp_signal_pid $frp_signal_start"
+		else
+			frp_signal_match_status=$?
+			case "$frp_signal_match_status" in 1) continue ;; *) return 2 ;; esac
+		fi
+	done <<EOF
+$frp_signal_targets
+EOF
+
+	# Linux 4.4 has no pidfd; revalidate each PID generation immediately before
+	# signalling even after the whole batch passed the preflight above.
+	while IFS=' ' read -r frp_signal_service frp_signal_pid frp_signal_start frp_signal_extra; do
+		[ -n "$frp_signal_service" ] || continue
+		case "$frp_signal_service" in frpc|frps) ;; *) return 2 ;; esac
+		case "$frp_signal_pid" in ''|0|1|*[!0-9]*) return 2 ;; esac
+		case "$frp_signal_start" in ''|*[!0-9]*) return 2 ;; esac
+		[ -z "$frp_signal_extra" ] || return 2
+		if frp_process_matches "$frp_signal_pid" "$frp_signal_service" "$frp_signal_start"; then
+			:
+		else
+			frp_signal_match_status=$?
+			case "$frp_signal_match_status" in 1) continue ;; *) return 2 ;; esac
+		fi
+		kill "-$frp_signal" "$frp_signal_pid" >/dev/null 2>&1 || :
+	done <<EOF
+$frp_signal_ready_targets
+EOF
 	return 0
 }
 

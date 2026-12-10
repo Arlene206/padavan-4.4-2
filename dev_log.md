@@ -1,3 +1,10 @@
+## 2026-12-10 — Preflight both FRP roles before lifecycle signalling
+
+- `frp_signal_all()` previously completed and signalled the FRPC inventory before it even scanned FRPS. If FRPS procfs identity then became UNKNOWN, the stop operation failed closed against KILL escalation but had already partially stopped the paired service.
+- Changed signalling to stage both complete role snapshots, revalidate every staged PID generation across both roles, and only then enter the immediate per-PID pre-signal identity check. The Linux 4.4 race window is still narrowed by the final check; no pidfd guarantee is claimed. Name-based signalling remains forbidden.
+- Added a two-role regression with valid FRPC metadata and an extant FRPS process whose status file is unreadable. The entire batch now returns UNKNOWN with an empty signal log. The PID-reuse injection moved to the immediate pre-signal recheck, and the source checker enforces the cross-role preflight ordering.
+- Exact FRP lifecycle, Process inventory and XY-C1 Actions will be checked on this commit. No physical-router L4 validation is claimed.
+
 ## 2026-12-10 — Verify NFS kernel-module unload postconditions without changing best-effort teardown
 
 - `unload_nfsd()` previously discarded every `module_smart_unload()` result. The shared helper cannot distinguish an absent module from an unreadable `refcnt` file, and its positive result covers both an in-use module and a successful removal.

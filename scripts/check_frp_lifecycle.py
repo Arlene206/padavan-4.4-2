@@ -570,8 +570,15 @@ require("if ! sleep 1;" in wait_stopped and "return 2" in wait_stopped and
         "FRP bounded stop wait must classify sleep/inventory errors as UNKNOWN")
 signal_body = function_body(source, "frp_signal_all()")
 require("frp_process_matches" in signal_body and
-        'kill "-$frp_signal" "$frp_signal_pid"' in signal_body,
-        "each FRP PID must be revalidated immediately before signalling")
+        'kill "-$frp_signal" "$frp_signal_pid"' in signal_body and
+        "frp_signal_ready_targets" in signal_body and
+        "while IFS=' ' read -r frp_signal_service frp_signal_pid frp_signal_start frp_signal_extra" in signal_body and
+        signal_body.index('for frp_signal_service in frpc frps; do') <
+        signal_body.index('frp_signal_snapshot=$(frp_service_pids "$frp_signal_service")') <
+        signal_body.index("frp_signal_ready_targets=") <
+        signal_body.index('frp_process_matches "$frp_signal_pid" "$frp_signal_service" "$frp_signal_start"') <
+        signal_body.index('kill "-$frp_signal" "$frp_signal_pid"'),
+        "FRP must inventory and revalidate both roles before signalling any daemon")
 require("killall" not in frp_template and "pidof" not in frp_template,
         "persistent FRP config script must not signal by broad process name")
 stop_daemons = function_body(source, "frp_stop_daemons()")
@@ -601,7 +608,8 @@ for marker in ("FRPC survived stop", "FRPS survived stop",
                "five-plus-two poll bound", "same-name decoys",
                "argv-matching impostor executable",
                "FRP identical-command PID reuse is rejected before signalling: PASS",
-               "FRP_MATCH_REUSE_CALL=3",
+               "FRP cross-role UNKNOWN inventory blocks partial signalling: PASS",
+               "FRP_MATCH_REUSE_CALL=4",
                "FRP process metadata remains bound to one PID generation: PASS",
                "FRP full procfs scan final generation sweep rejects late PID reuse: PASS",
                "FRP missing process-generation metadata remains UNKNOWN: PASS",
