@@ -9,7 +9,7 @@
 - Preserve GNU89 compatibility, fail-closed security boundaries, board compatibility, targeted regressions, complete-tree atomic commits and non-forced expected-SHA ref updates. Never force-push.
 - Physical-router L4 validation has not been performed.
 
-## Active development slice — Samba 3.6.25 patch application integrity
+## Active task — Samba 3.6.25 patch application integrity
 
 The initial review found three defects in the Samba 3.6.25 vendor patch series and two build-system defects that could hide or retain broken patch state:
 
@@ -42,7 +42,9 @@ The initial review found three defects in the Samba 3.6.25 vendor patch series a
 - `9f4e50401c6ad5486b5b25f915eb563d2d1ebf2c` — uses literal `exit 1` guards and a deterministic failing-`patch` fixture; exact-SHA Samba host workflow passed.
 - `5bc00af00c5d90eb76457652a164868ef3f3f1d9` — invalidates `config_done` and removes the extracted Samba source when the marker is absent, the source directory is missing, the package Makefile or source archive is newer, or any patch file is newer. The next configure therefore extracts a clean vendor tree and reapplies the full patch series. The host checker also exercises stale-patch invalidation, unchanged-cache reuse and marker-removal recovery.
 
-## Exact-SHA verification
+## Verification boundary
+
+### Exact-SHA verification
 
 - On exact `5bc00af00c5d90eb76457652a164868ef3f3f1d9`, Samba host run #48642315049 PASS. It includes the Samba configuration regression suite, TSocket port test, HMAC and perf-counter source contracts, fail-closed patch-application test, and source-cache invalidation test.
 - On exact `5bc00af00c5d90eb76457652a164868ef3f3f1d9`, process lifecycle #48642314925, 802.1x #48642314883, MiniUPnP options #48642314879, NFQUEUE SSDP #48642314756, UDP receive #48642314712, M-SEARCH #48642314713, network/lease #48642314861, HTTPD #48642314868, select bounds #48642314834 and AI handoff #48642314846 all PASS.
