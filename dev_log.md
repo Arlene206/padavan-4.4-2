@@ -1,3 +1,13 @@
+## 2026-12-10 — Validate 802.1X rollback contract and queue production firmware build
+
+- Production SHA `4d7bf37d0c2c59d83f569461787778523c06ec9a` adds a separate fatal rollback output from `start_services_once()`. PID 1 blocks router readiness if either band's authenticator and radio cleanup cannot be confirmed; the service function skips subsequent boot-service launches in that state.
+- Checker synchronization SHA `76116b8cd733291a7489f835d6aea8b7a1324fa1` updates 17 stale script/workflow consumers of the changed signature. The initial embedded firewall Python block had an indentation error; `2f208da9ce1a135e9e5b44dd9d9a4f73af82a40d` corrected it. Firewall Startup on `2f208da` and again on current source baseline `b1e8f73` PASS.
+- On exact `76116b8`, Process lifecycle #48673947916 and HTTPD #48673948364 (attempt 2) PASS. XY-C1 #48673947987 was host-only: Build, TRX and artifact steps were skipped because the checker-only diff had no firmware inputs.
+- Exact `b1e8f73ef3ff11434ef79b23cc8765b22982f474` changes `services.c` only to document the fatal output contract, ensuring the firmware-input detector sees a production-source diff. At last poll, 37/38 Actions PASS, no failures; XY-C1 #48674532603 was building, with TRX and artifact steps pending. Do not claim L3 until all three firmware steps pass on this SHA.
+- Physical-router L4 remains unverified.
+
+---
+
 ## 2026-12-10 — Synchronize boot-source contracts with 802.1X rollback status API
 
 - The production rollback fix changed `start_services_once(int is_ap_mode)` to accept an output status pointer so PID 1 can distinguish a fully rolled-back authenticator failure from an unconfirmed radio/authenticator state. Exact-SHA workflows on `4d7bf37d0c2c59d83f569461787778523c06ec9a` exposed stale source contracts in LLTD, DNS Forwarder, crond, networkmap, PID 1 notification, HTTPD, SQM, watchdog, Shadowsocks, firewall, WireGuard, GPIO, AdGuardHome, AliyunDrive, VPN server, process lifecycle and XY-C1 validation.

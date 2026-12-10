@@ -5,44 +5,37 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `58599fe2a938d455007c5c56dd37be8cc55f7867` — docs: refresh exact-head session handoff.
+- Verified source/CI baseline immediately before this handoff checkpoint: `b1e8f73ef3ff11434ef79b23cc8765b22982f474` (`docs(rc): clarify fatal wireless rollback contract`). The handoff-only commit that updates this file will become the next `main` head; always read the live ref before continuing.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
-- Startup protocol recovery and branch audit were completed once. Do not repeat broad audits.
-- Every logical task uses one complete Git tree and commit; update main with `expected_sha`, `force=false`. Never force-push.
-- Preserve GNU89/uClibc/BusyBox compatibility, board guards and fail-closed security. Physical-router L4 is unverified.
+- Startup protocol recovery and main/backup branch audit were completed once. Do not repeat them.
+- Each logical task uses one complete Git tree and one commit; update `main` with `expected_sha`, `force=false`. Never force-push.
+- Preserve GNU89/uClibc/BusyBox compatibility, board guards and fail-closed security. Physical-router L4 remains unverified.
 
-## Completed production changes in this continuation
+## Completed production slice — fail-closed 802.1X boot rollback
 
-- USB modeswitch: `5d8271250ebcbbf6062221193a4a1acb5faacd9a` plus checker correction `91d1e908d4584d3ed778ac8d48efa9016e0020de`; exact corrected USB workflow #48667319103 PASS.
-- Aria2 parallel preparation chain: `09af4f9641d494878deaad7c151bbce21baffdd0`; exact Aria2 build/path-confinement/MIPS helper workflow #48667875526 PASS.
-- PID 1 session identity: `001a10decba57d84ba3ac8f4cee36b7ee1cfa2ab` with subsequent checker/workflow alignment commits.
-- 802.1X boot rollback candidate: `NOT FOUND` — not found.
-- 802.1X patch is on current main: NO / NOT VERIFIED.
-- Exact source-commit Actions: [].
-- Process lifecycle job detail: [].
-- XY-C1 run detail: null.
+- Production fix: `4d7bf37d0c2c59d83f569461787778523c06ec9a` (`fix(wireless): block boot after incomplete 802.1X rollback`). If either 5 GHz or 2.4 GHz authenticator startup fails, the caller checks both authenticator-stop and radio-stop results. A failed/unknown cleanup is reported separately through `fatal_rollback_status`; `init_router()` then returns `INIT_ROUTER_RESULT_FATAL`. `start_services_once()` also returns before launching the remaining boot services when either band's rollback cannot be confirmed.
+- Added `wireless_auth_start_rollback_policy.h`, GNU89 policy regression `tests/wireless_auth_start_rollback_policy.c`, and `scripts/check_wireless_auth_rollback.py`. The policy test covers clean startup, fully confirmed rollback, each cleanup failure and first-cleanup-error preservation.
+- Checker synchronization commit: `76116b8cd733291a7489f835d6aea8b7a1324fa1`. Updated stale source contracts that still expected the old one-argument `start_services_once()` signature, including Process/XY-C1 boot-module checks and the firewall, HTTPD, watchdog and notification inline Python checks.
+- Workflow syntax correction: `2f208da9ce1a135e9e5b44dd9d9a4f73af82a40d` fixed indentation in the embedded Python block of `firewall-startup-stability.yml`.
+- Firmware validation trigger: `b1e8f73ef3ff11434ef79b23cc8765b22982f474` adds a contract comment above `start_services_once()`. This is behavior-neutral, but changes a real firmware input so the XY-C1 workflow runs the build against the complete production source tree instead of skipping it on the checker-only descendant diff.
 
-## Current-head Actions
+## Exact-SHA validation
 
-- No push workflow runs returned for current main.
-
-## Verification boundary
-
-- A pending or skipped firmware Build, TRX verification or artifact upload is not PASS. L3 requires all three on one exact production SHA.
-- Host-side GNU89/sanitizer tests and source checks do not replace firmware verification or physical-router L4 validation.
-- Failed Actions must be diagnosed from the failed job logs before further edits.
+- Initial production SHA `4d7bf37...`: the new 802.1X GNU89/ASan/UBSan regression and source checker passed, but unrelated source contracts still expected the old function signature. Process and XY-C1 consequently failed in later source-check steps; the XY-C1 firmware Build/TRX/artifact stages were not reached. These were stale validation contracts, not a reported compiler failure.
+- Exact checker-sync SHA `76116b8...`: Process inventory/lifecycle #48673947916 PASS; HTTPD security #48673948364 PASS on attempt 2; the affected individual lifecycle, notification, watchdog, WireGuard, VPN, AdGuardHome, AliyunDrive, SQM, LLTD, DNS Forwarder, networkmap and Crond checks passed. XY-C1 #48673947987 completed host-only validation, but Build XY-C1, TRX verification and artifact upload were SKIPPED because that commit's diff contained only validation/documentation files. Do not claim L3 from this run.
+- Exact workflow-syntax-fix SHA `2f208da...`: Firewall Startup #48674040033 PASS; HTTPD #48674040042 PASS; workflow-size guard #48674040015 PASS; AI handoff contract #48674040137 PASS.
+- Exact firmware-source SHA `b1e8f73...`: at the last poll, 37 of 38 Actions were SUCCESS and none had failed. Firewall Startup #48674532676, HTTPD #48674532721, Process lifecycle #48674532666, Process inventory #48674532703 and NVRAM audit #48674532622 passed. USB storage #48674532792 and AliDDNS transport #48674532910 also passed. The only pending run was XY-C1 #48674532603, job #149608972527, currently executing **Build XY-C1**; TRX verification and artifact upload were still pending. Recheck this exact run before claiming firmware L3.
+- L3 is established only when Build XY-C1, TRX verification and artifact upload all PASS on one exact production SHA. Host-only validation is not L3. Physical-router L4 is separate and remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Confirm live `main` remains `58599fe2a938d455007c5c56dd37be8cc55f7867`; source commit for the 802.1X rollback is `NOT FOUND`.
-2. If the rollback patch is present, inspect exact-SHA process lifecycle and XY-C1 runs above; fix any concrete failed step. If absent, resume the 802.1X rollback source slice.
-3. Collect Build, TRX verification and artifact metadata separately for one exact firmware source SHA.
-4. Continue another distinct caller-backed source defect without repeating completed USB/Aria2/PID 1 work.
+1. Read the actual live `main` ref after this handoff commit, then poll XY-C1 run #48674532603 for source SHA `b1e8f73ef3ff11434ef79b23cc8765b22982f474`. Inspect Build XY-C1, Verify TRX output and artifact upload. If all pass, record the artifact ID/name/size and mark L3 for that SHA only; otherwise diagnose the failing step and fix it.
+2. Do not rerun the startup protocol or revisit the already-reviewed WDS/APCLI/DBDC cleanup slice unless new evidence identifies a distinct defect.
+3. Continue the P1 RC/service lifecycle queue from `REFACTOR_ROADMAP.md`, choosing a bounded, caller-backed defect. Avoid speculative changes and retain exact-SHA validation.
 
 ## Cross-session mandate
 
-Recover once, then implement. Prefer source repairs and regression tests over repeated summaries. Record exact SHAs and honest CI states. Preserve the frozen backup and do not ask the user what to do next.
-
+Recover once, then implement. Prefer reproducible source repairs and targeted regressions over repeated summaries. Record exact SHAs and honest CI states. Keep pending runs distinct from PASS, preserve the frozen backup, and do not ask the user what to do next.
 
 # Historical handoff archive — 2026-12-10 (superseded snapshots)
 
