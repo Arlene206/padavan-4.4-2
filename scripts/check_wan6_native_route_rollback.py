@@ -123,7 +123,7 @@ def main() -> None:
         identity, "wan6_native_identity_reconcile_startup_failure("
     )
     assert "if (rollback_status != 0)" in identity_reconcile
-    assert "wan6_native_identity_retain(" in identity_reconcile
+    assert "wan6_identity_retain_recovery_handle(" in identity_reconcile
     assert "if (identity_publish_failed)" in identity_reconcile
     assert "wan6_clear_native_identity_after_rollback(" in identity_reconcile
     assert "test_startup_failure_publishes_identity_when_rollback_is_incomplete" in identity_test

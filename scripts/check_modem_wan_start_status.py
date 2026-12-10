@@ -1086,7 +1086,7 @@ native_identity_reconcile_policy = body(
     "wan6_native_identity_reconcile_startup_failure(",
 )
 assert "if (rollback_status != 0)" in native_identity_reconcile_policy
-assert "return wan6_native_identity_retain(" in native_identity_reconcile_policy
+assert "return wan6_identity_retain_recovery_handle(" in native_identity_reconcile_policy
 assert "if (identity_publish_failed)" in native_identity_reconcile_policy
 native_identity_reconcile = native_failed.index(
     "wan6_native_identity_reconcile_startup_failure("
