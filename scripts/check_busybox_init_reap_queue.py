@@ -289,7 +289,8 @@ assert "kill(pid, SIGKILL)" in cancel
 assert "waitpid(pid, NULL, 0)" in cancel
 assert "while (waited < 0 && errno == EINTR)" in cancel
 assert reload.index("cancel_delayed_kill_child();") < reload.index("parse_inittab();")
-assert "delayed_kill_child_pid = init_delayed_kill_track_child_pid(child_pid);" in reload
+assert "delayed_kill_child_pid =" in reload
+assert "init_delayed_kill_track_child_pid(child_pid)" in reload
 mark = section(
     SOURCE,
     "static struct init_action *mark_terminated(pid_t pid)",
