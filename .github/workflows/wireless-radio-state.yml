@@ -1782,6 +1782,24 @@ jobs:
           assert "context.bridge_managed=!!bridge_managed;" in compact_wrapper
           assert "wireless_startup_disable_interface,&context,*all_started" in compact_wrapper
 
+          # A bridge-managed VIF stays attached until its down request is
+          # confirmed. Device removal (ENODEV) is already a completed stop.
+          stop_body = "".join(function_body(
+              source,
+              "wireless_stop_interface(const char *ifname, const char *bridge_ifname)",
+          ).split())
+          down_pos = stop_body.index("ret=wif_control(ifname,0);")
+          stop_gate = stop_body.index(
+              "if(!wireless_radio_interface_stop_succeeded(ret)){", down_pos
+          )
+          missing_gate = stop_body.index("if(ret==ENODEV)return1;", stop_gate)
+          detach_pos = stop_body.index(
+              "ret=br_add_del_if(IFNAME_BR,bridge_ifname,0);", missing_gate
+          )
+          assert down_pos < stop_gate < missing_gate < detach_pos
+          assert "return0;" in stop_body[stop_gate:missing_gate]
+          assert "return1;" in stop_body[missing_gate:detach_pos]
+
           import re
           for signature in (
               "start_wifi_ap_wl(int radio_on)",
