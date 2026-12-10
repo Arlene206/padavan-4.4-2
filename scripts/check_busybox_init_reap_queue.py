@@ -306,3 +306,20 @@ for test_name in (
     assert f"static void {test_name}(void)" in DELAYED_KILL_TEST, test_name
     assert f"{test_name}();" in DELAYED_KILL_TEST, test_name
 print("BusyBox init delayed KILL timer cancellation on inittab reload contract: PASS")
+
+
+# A queued PID is no longer safe to match after PID1 can fork again. Drain
+# deferred stop-handler reaps while all signals are blocked before fork(), and
+# reconcile any child reaped during the subsequent signal-unblock window before
+# run_actions advances to another spawn.
+run = section(SOURCE, "static pid_t run(const struct init_action *a)", "static struct init_action *mark_terminated(pid_t pid)")
+assert run.index("sigprocmask_allsigs(SIG_BLOCK)") < run.index("flush_pending_reaped_children();") < run.index("fork()") if "fork()" in run else run.index("flush_pending_reaped_children();") < run.index("vfork()")
+assert "if (pid <= 0) {\n\t\t/* run() may have been interrupted after reaping unrelated children. */\n\t\tflush_pending_reaped_children();\n\t\treturn;\n\t}" in waitfor
+run_actions = section(SOURCE, "static void run_actions(int action_type)", "static void new_init_action(")
+once_actions = section(run_actions, "if (a->action_type & (SYSINIT | WAIT | ONCE | CTRLALTDEL | SHUTDOWN))", "if (a->action_type & (RESPAWN | ASKFIRST))")
+assert re.search(r"waitfor\(pid\);\s*\}\s*else\s*\{\s*/\* ONCE children.*?flush_pending_reaped_children\(\);", once_actions, re.DOTALL)
+respawn_actions = run_actions[run_actions.index("if (a->action_type & (RESPAWN | ASKFIRST))"):]
+assert re.search(r"if \(a->pid == 0\)\s*\{\s*a->pid = run\(a\);\s*/\* A stop handler.*?flush_pending_reaped_children\(\);", respawn_actions, re.DOTALL)
+assert "test_drain_reaped_pid_before_reuse_by_next_action" in TEST
+assert "test_drain_reaped_pid_before_reuse_by_next_action();" in TEST
+print("BusyBox init deferred-reap PID reuse boundary contract: PASS")

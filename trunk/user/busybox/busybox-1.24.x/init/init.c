@@ -464,6 +464,9 @@ static void init_exec(const char *command)
 	/* returns if execvp fails */
 }
 
+/* run_actions uses this before another child can reuse a queued PID. */
+static void flush_pending_reaped_children(void);
+
 /* Used only by run_actions */
 static pid_t run(const struct init_action *a)
 {
@@ -471,6 +474,8 @@ static pid_t run(const struct init_action *a)
 
 	/* Careful: don't be affected by a signal in vforked child */
 	sigprocmask_allsigs(SIG_BLOCK);
+	/* A queued PID must be reconciled before fork() can reuse it. */
+	flush_pending_reaped_children();
 	if (BB_MMU && (a->action_type & ASKFIRST))
 		pid = fork();
 	else
@@ -599,8 +604,11 @@ static void waitfor(pid_t pid)
 	pid_t wpid;
 
 	/* waitfor(run(x)): protect against failed fork inside run() */
-	if (pid <= 0)
+	if (pid <= 0) {
+		/* run() may have been interrupted after reaping unrelated children. */
+		flush_pending_reaped_children();
 		return;
+	}
 
 	/*
 	 * Wait for this exact action child. The SIGTSTP stop handler may already
@@ -657,15 +665,22 @@ static void run_actions(int action_type)
 
 		if (a->action_type & (SYSINIT | WAIT | ONCE | CTRLALTDEL | SHUTDOWN)) {
 			pid_t pid = run(a);
-			if (a->action_type & (SYSINIT | WAIT | CTRLALTDEL | SHUTDOWN))
+			if (a->action_type & (SYSINIT | WAIT | CTRLALTDEL | SHUTDOWN)) {
 				waitfor(pid);
+			} else {
+				/* ONCE children are not waited for; drain before the next fork. */
+				flush_pending_reaped_children();
+			}
 		}
 		if (a->action_type & (RESPAWN | ASKFIRST)) {
 			/* Only run stuff with pid == 0. If pid != 0,
 			 * it is already running
 			 */
-			if (a->pid == 0)
+			if (a->pid == 0) {
 				a->pid = run(a);
+				/* A stop handler may have reaped this child before run() returned. */
+				flush_pending_reaped_children();
+			}
 		}
 	}
 }

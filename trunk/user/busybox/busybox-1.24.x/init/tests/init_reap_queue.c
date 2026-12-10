@@ -234,6 +234,46 @@ static void test_wait_for_exact_child_does_not_reap_peer(void)
 }
 
 
+
+struct fake_action_pid {
+	pid_t pid;
+};
+
+/* Match mark_terminated()'s first-action-by-PID lookup. */
+static void fake_mark_terminated(struct fake_action_pid *actions,
+				 size_t count, pid_t pid)
+{
+	size_t i;
+
+	for (i = 0; i < count; i++) {
+		if (actions[i].pid == pid) {
+			actions[i].pid = 0;
+			return;
+		}
+	}
+}
+
+static void test_drain_reaped_pid_before_reuse_by_next_action(void)
+{
+	struct init_reap_queue queue = {0};
+	struct fake_action_pid actions[2] = { { 0 }, { 4242 } };
+	pid_t reaped_pids[INIT_REAP_QUEUE_CAPACITY];
+	sig_atomic_t count;
+
+	/* The old child belongs to the later action in list order. */
+	assert(init_reap_queue_push(&queue, (pid_t)4242) == 1);
+	count = init_reap_queue_drain(&queue, reaped_pids,
+				      INIT_REAP_QUEUE_CAPACITY);
+	assert(count == 1);
+	fake_mark_terminated(actions, 2, reaped_pids[0]);
+	assert(actions[1].pid == 0);
+
+	/* A subsequent earlier action may now safely receive the reused PID. */
+	actions[0].pid = (pid_t)4242;
+	assert(actions[0].pid == (pid_t)4242);
+	assert(actions[1].pid == 0);
+}
+
 int main(void)
 {
 	test_wait_for_exact_child_only();
@@ -247,5 +287,6 @@ int main(void)
 	test_fifo_drain_and_reuse();
 	test_full_queue_and_short_destination();
 	test_rejects_corrupt_queue_count();
+	test_drain_reaped_pid_before_reuse_by_next_action();
 	return 0;
 }
