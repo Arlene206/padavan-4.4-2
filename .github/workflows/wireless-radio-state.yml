@@ -2292,8 +2292,19 @@ jobs:
               fail_return = compact.index("returnread_status;", read_failure)
               schedule_off = compact.index("if(!radio_on)return0;")
               iface_probe = compact.index(f"find_wlan_if_up({band})")
+              assert compact.index("if(!wifname)return0;") > iface_probe, (
+                  signature + ": missing VIF must gate authenticator startup"
+              )
+              auth_key = "wl_auth_mode" if band == 1 else "rt_auth_mode"
+              auth_selector = compact.index(
+                  f'wireless_nvram_get_text_status("{auth_key}",&auth_mode)'
+              )
+              no_interface = compact.index("if(!wifname)return0;")
+              assert iface_probe < no_interface < auth_selector, (
+                  signature + ": authenticator selector must be read only after VIF availability"
+              )
               daemon = compact.index('eval("rt2860apd"' if band else 'eval("rtinicapd"')
-              assert read_failure < fail_return < schedule_off < iface_probe < daemon, (
+              assert read_failure < fail_return < schedule_off < iface_probe < no_interface < auth_selector < daemon, (
                   signature + ": unresolved or scheduled-off radio must gate authenticator startup"
               )
               assert "cannot resolve effective radio schedule" in body

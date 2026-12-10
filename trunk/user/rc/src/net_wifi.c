@@ -3268,6 +3268,9 @@ start_8021x_wl(void)
 #endif
 
 	wifname = find_wlan_if_up(1);
+	/* Do not launch an authenticator without an active interface to serve. */
+	if (!wifname)
+		return 0;
 	if (wifname) {
 		read_status = wireless_nvram_get_int_status(
 			"wl_KickStaRssiLow", &wl_KickStaRssiLow);
@@ -3302,8 +3305,6 @@ start_8021x_wl(void)
 	}
 #endif
 
-	if (!wifname)
-		return start_status;
 
 	status = doSystem("iwpriv %s set %s=%d",
 			  wifname, "KickStaRssiLow", wl_KickStaRssiLow);
@@ -3348,6 +3349,9 @@ start_8021x_rt(void)
 #endif
 
 	wifname = find_wlan_if_up(0);
+	/* Do not launch an authenticator without an active interface to serve. */
+	if (!wifname)
+		return 0;
 	if (wifname) {
 		read_status = wireless_nvram_get_int_status(
 			"rt_KickStaRssiLow", &rt_KickStaRssiLow);
@@ -3380,8 +3384,6 @@ start_8021x_rt(void)
 			logmessage(LOGNAME, "802.1X 2.4GHz authenticator launch failed (status=%d)", start_status);
 	}
 
-	if (!wifname)
-		return start_status;
 
 	status = doSystem("iwpriv %s set %s=%d",
 			  wifname, "KickStaRssiLow", rt_KickStaRssiLow);
