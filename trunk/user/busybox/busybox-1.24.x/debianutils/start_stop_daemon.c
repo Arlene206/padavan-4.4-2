@@ -458,7 +458,7 @@ static int check(pid_t pid)
 {
 	struct pid_list *p;
 	unsigned long long start_time;
-	int status, generation_status;
+	int status, match_status, generation_status;
 
 	if (pid <= 0) {
 		errno = EINVAL;
@@ -467,7 +467,9 @@ static int check(pid_t pid)
 	status = procps_read_pid_start_time((unsigned int)pid, &start_time);
 	if (status <= 0)
 		return status;
-	status = start_stop_daemon_match_result(pid_matches_options(pid), errno);
+	/* Capture errno after all match predicates have completed. */
+	match_status = pid_matches_options(pid);
+	status = start_stop_daemon_match_result(match_status, errno);
 	if (status != 1)
 		return status;
 	generation_status = procps_pid_generation_is_current(
@@ -489,10 +491,11 @@ static int check(pid_t pid)
 /* Revalidate each requested match predicate and the original PID generation. */
 static int check_candidate(const struct pid_list *candidate)
 {
-	int status, generation_status;
+	int status, match_status, generation_status;
 
-	status = start_stop_daemon_match_result(
-		pid_matches_options(candidate->pid), errno);
+	/* Capture errno after all match predicates have completed. */
+	match_status = pid_matches_options(candidate->pid);
+	status = start_stop_daemon_match_result(match_status, errno);
 	if (status != 1)
 		return status;
 	generation_status = procps_pid_generation_is_current(

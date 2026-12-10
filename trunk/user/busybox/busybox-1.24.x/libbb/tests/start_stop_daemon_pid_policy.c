@@ -204,6 +204,30 @@ static void test_match_result_classification(void)
 }
 
 
+static int scripted_option_match(int result, int error)
+{
+	errno = error;
+	return result;
+}
+
+static void test_match_errno_is_captured_after_predicate(void)
+{
+	int match_status, result;
+
+	errno = 0;
+	match_status = scripted_option_match(-1, EACCES);
+	result = start_stop_daemon_match_result(match_status, errno);
+	assert(result == -1);
+	assert(errno == EACCES);
+
+	errno = 0;
+	match_status = scripted_option_match(-1, EIO);
+	result = start_stop_daemon_match_result(match_status, errno);
+	assert(result == -1);
+	assert(errno == EIO);
+}
+
+
 static void test_generation_error_classification(void)
 {
 	assert(start_stop_daemon_pid_generation_result(1, 0) == 1);
@@ -246,6 +270,7 @@ int main(void)
 	test_pidfile_file_type_result();
 	test_metadata_error_classification();
 	test_match_result_classification();
+	test_match_errno_is_captured_after_predicate();
 	test_generation_error_classification();
 	test_generation_result_clears_expected_races();
 	puts("BusyBox start-stop-daemon PID identity policy regression: PASS");

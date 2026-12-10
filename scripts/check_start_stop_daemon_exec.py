@@ -7,6 +7,8 @@ BB = ROOT / "trunk/user/busybox/busybox-1.24.x"
 SOURCE = (BB / "debianutils/start_stop_daemon.c").read_text(encoding="utf-8")
 POLICY = (BB / "include/start_stop_daemon_exec_policy.h").read_text(encoding="utf-8")
 TEST = (BB / "libbb/tests/start_stop_daemon_exec_path_policy.c").read_text(encoding="utf-8")
+PID_POLICY = (BB / "include/start_stop_daemon_pid_policy.h").read_text(encoding="utf-8")
+PID_TEST = (BB / "libbb/tests/start_stop_daemon_pid_policy.c").read_text(encoding="utf-8")
 WORKFLOW = (ROOT / ".github/workflows/start-stop-daemon-exec-regression.yml").read_text(encoding="utf-8")
 
 
@@ -42,6 +44,20 @@ assert "error == ENOENT || error == ESRCH" in pid_exec
 policy_body = function_body(POLICY, "start_stop_daemon_exec_path_snapshot_result(")
 assert "strcmp(first_path, verified_path) != 0" in policy_body
 assert "errno = EAGAIN" in policy_body
+
+# C does not specify the relative evaluation order of sibling call arguments;
+# the old nested call could pass stale errno to the classifier.
+for signature, pid_expr in (
+    ("static int check(pid_t pid)", "pid"),
+    ("static int check_candidate(const struct pid_list *candidate)", "candidate->pid"),
+):
+    match_body = function_body(SOURCE, signature)
+    evaluated = f"match_status = pid_matches_options({pid_expr});"
+    classified = "status = start_stop_daemon_match_result(match_status, errno);"
+    assert match_body.index(evaluated) < match_body.index(classified)
+    assert "start_stop_daemon_match_result(pid_matches_options(" not in match_body
+assert "test_match_errno_is_captured_after_predicate" in PID_TEST
+assert "start_stop_daemon_match_result(int status, int error)" in PID_POLICY
 
 for token in (
     "test_stable_expected_executable_matches",
