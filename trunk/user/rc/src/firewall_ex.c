@@ -2805,6 +2805,16 @@ FILE *fp;
 	if (i_mac_filter > 0 && is_mac_filter_drop)
 		fprintf(fp, "-A %s -i %s -j %s\n", dtype, lan_if, IPT_CHAIN_NAME_MAC_LIST);
 
+	/* Isolated guest clients may use only essential router-side IPv4 services. */
+	fprintf(fp, "-A %s -i %s -m mark --mark 0x80000000/0x80000000 -p udp --sport %d --dport %d -j %s\n",
+		dtype, lan_if, 68, 67, "ACCEPT");
+	fprintf(fp, "-A %s -i %s -m mark --mark 0x80000000/0x80000000 -p udp --dport %d -j %s\n",
+		dtype, lan_if, 53, "ACCEPT");
+	fprintf(fp, "-A %s -i %s -m mark --mark 0x80000000/0x80000000 -p tcp --dport %d -j %s\n",
+		dtype, lan_if, 53, "ACCEPT");
+	fprintf(fp, "-A %s -i %s -m mark --mark 0x80000000/0x80000000 -j %s\n",
+		dtype, lan_if, "DROP");
+
 	/* Accept related connections, skip rest of checks */
 	fprintf(fp, "-A %s -m %s %s -j %s\n", dtype, CT_STATE, "ESTABLISHED,RELATED", "ACCEPT");
 
@@ -3844,6 +3854,22 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 	/* Policy for all traffic from MAC-filtered LAN clients */
 	if (i_mac_filter > 0 && is_mac_filter_drop)
 		fprintf(fp, "-A %s -i %s -j %s\n", dtype, lan_if, IPT_CHAIN_NAME_MAC_LIST);
+
+	/* Keep DHCPv6, DNS and neighbor discovery available to isolated guests. */
+	fprintf(fp, "-A %s -i %s -m mark --mark 0x80000000/0x80000000 -p udp --sport %d --dport %d -j %s\n",
+		dtype, lan_if, 546, 547, "ACCEPT");
+	fprintf(fp, "-A %s -i %s -m mark --mark 0x80000000/0x80000000 -p udp --dport %d -j %s\n",
+		dtype, lan_if, 53, "ACCEPT");
+	fprintf(fp, "-A %s -i %s -m mark --mark 0x80000000/0x80000000 -p tcp --dport %d -j %s\n",
+		dtype, lan_if, 53, "ACCEPT");
+	fprintf(fp, "-A %s -i %s -m mark --mark 0x80000000/0x80000000 -p %d --icmpv6-type %d -j %s\n",
+		dtype, lan_if, 58, 133, "ACCEPT");
+	fprintf(fp, "-A %s -i %s -m mark --mark 0x80000000/0x80000000 -p %d --icmpv6-type %d -j %s\n",
+		dtype, lan_if, 58, 135, "ACCEPT");
+	fprintf(fp, "-A %s -i %s -m mark --mark 0x80000000/0x80000000 -p %d --icmpv6-type %d -j %s\n",
+		dtype, lan_if, 58, 136, "ACCEPT");
+	fprintf(fp, "-A %s -i %s -m mark --mark 0x80000000/0x80000000 -j %s\n",
+		dtype, lan_if, "DROP");
 
 	/* Accept related connections, skip rest of checks */
 	fprintf(fp, "-A %s -m %s %s -j %s\n", dtype, CT_STATE, "ESTABLISHED,RELATED", "ACCEPT");

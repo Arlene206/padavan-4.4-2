@@ -124,7 +124,21 @@ assert "(p->flags & BR_ISOLATE_MODE) ||" not in bridge_input_body
 
 for firewall_signature in ("static int\nipt_filter_rules(", "static int\nip6t_filter_rules("):
     filter_body = function_body(firewall_source, firewall_signature)
+    input_start = filter_body.index('dtype = "INPUT";')
     forward_start = filter_body.index('dtype = "FORWARD";')
+    input_body = filter_body[input_start:forward_start]
+    guest_input_drop = input_body.index("-m mark --mark 0x80000000/0x80000000 -j %s")
+    established_accept = input_body.index('"ESTABLISHED,RELATED"')
+    assert guest_input_drop < established_accept
+    assert input_body.index("-p udp --sport %d --dport %d -j %s") < guest_input_drop
+    assert input_body.index("-p udp --dport %d -j %s") < guest_input_drop
+    assert input_body.index("-p tcp --dport %d -j %s") < guest_input_drop
+    assert input_body.index("-m mark --mark 0x80000000/0x80000000 -j %s") == guest_input_drop
+    assert "dtype, lan_if, " + '"ACCEPT"' in input_body
+    if firewall_signature.startswith("static int\\nip6t_"):
+        for icmp_type in (133, 135, 136):
+            assert f"-p %d --icmpv6-type %d -j %s" in input_body
+            assert f"58, {icmp_type}, \\"ACCEPT\\"" in input_body
     mark_rule_pos = filter_body.index(
         "-m mark --mark 0x80000000/0x80000000 -o %s -j %s",
         forward_start
