@@ -18,7 +18,8 @@ optware_recover_unmounted_host_links()
 	local home_link=${1:-/home/admin}
 	local home_target=${2:-/home/root}
 	local localtime_link=${3:-/etc/localtime}
-	local home_link_tmp="${home_link}.optware-restore.$"
+	local recovery_pid=$
+	local home_link_tmp="${home_link}.optware-restore.${recovery_pid}"
 	local current_home_target
 
 	if [ -L "$home_link" ]; then

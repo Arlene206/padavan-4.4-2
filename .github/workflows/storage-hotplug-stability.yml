@@ -438,7 +438,7 @@ jobs:
       - name: Verify Optware teardown status propagation regression
         run: |
           set -eu
-          sh trunk/user/scripts/tests/optware_lifecycle_teardown.sh
+          sh -x trunk/user/scripts/tests/optware_lifecycle_teardown.sh
       - name: Verify Optware startup supervision and rollback regression
         run: |
           set -eu
@@ -1975,7 +1975,7 @@ jobs:
           assert "startup hook inherited lifecycle lock fd 9" in opt_startup_test
           assert opt_umount.index("optware_lifecycle_lock_try_acquire") < opt_umount.index("mountpoint -q /opt")
           unmounted_gate = opt_umount.index("if ! mountpoint -q /opt")
-          unmounted_end = opt_umount.index("\\nfi", unmounted_gate)
+          unmounted_end = opt_umount.index("\nfi", unmounted_gate)
           unmounted_branch = opt_umount[unmounted_gate:unmounted_end]
           assert "if ! optware_recover_unmounted_host_links; then" in unmounted_branch
           assert unmounted_branch.index("optware_recover_unmounted_host_links") < unmounted_branch.index("optware_lifecycle_lock_release")
