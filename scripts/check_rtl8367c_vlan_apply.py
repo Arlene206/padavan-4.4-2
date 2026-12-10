@@ -79,6 +79,25 @@ assert "status = rtk_port_phyStatus_get(data->port, &linkStatus, &speed," in get
 assert get_phy.index("if (status != RT_ERR_OK)") < get_phy.index("if (linkStatus == 1)")
 assert get_phy.index("return status;") < get_phy.index("if (linkStatus == 1)")
 assert "RT_ERR_NULL_POINTER" in get_phy
+set_pri_queue = function_body(hal, "int rtk_hal_qos_set_pri2queue(struct ra_switch_ioctl_data *data)")
+assert "if ((unsigned int)data->qos_queue_num >= 8U)" in set_pri_queue
+assert set_pri_queue.index("rtk_qos_priMap_get(8, &pri2qid)") < set_pri_queue.index("pri2qid.pri2queue[data->qos_queue_num] =")
+assert set_pri_queue.index("return status;") < set_pri_queue.index("pri2qid.pri2queue[data->qos_queue_num] =")
+assert "status = rtk_qos_priMap_set(8, &pri2qid);" in set_pri_queue
+set_queue_weight = function_body(hal, "int rtk_hal_qos_set_queue_weight(struct ra_switch_ioctl_data *data)")
+assert "if ((unsigned int)data->qos_queue_num >= 8U)" in set_queue_weight
+assert set_queue_weight.index("if (status != RT_ERR_OK)") < set_queue_weight.index("qweights.weights[data->qos_queue_num] =")
+assert set_queue_weight.index("return status;") < set_queue_weight.index("qweights.weights[data->qos_queue_num] =")
+assert "status = rtk_qos_schedulingQueue_set(data->port, &qweights);" in set_queue_weight
+for name in ("rtk_hal_qos_set_pri2queue", "rtk_hal_qos_set_queue_weight"):
+    assert re.search(r"int\s+" + name + r"\s*\(", hal_header)
+for command, function in (
+    ("SW_IOCTL_QOS_SET_PRI2QUEUE", "rtk_hal_qos_set_pri2queue"),
+    ("SW_IOCTL_QOS_SET_QUEUE_WEIGHT", "rtk_hal_qos_set_queue_weight"),
+):
+    position = ioctl.index("case " + command + ":")
+    assert re.search(r"ret\s*=\s*" + function + r"\s*\(", ioctl[position:])
+
 get_phy_reg = function_body(hal, "int rtk_hal_get_phy_reg(struct ra_switch_ioctl_data *data)")
 assert "status = rtk_port_phyReg_get(data->port, data->reg_addr, &value);" in get_phy_reg
 assert get_phy_reg.index("if (status != RT_ERR_OK)") < get_phy_reg.index("Get:")

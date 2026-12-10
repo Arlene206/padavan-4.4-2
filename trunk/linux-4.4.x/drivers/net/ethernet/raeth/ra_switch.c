@@ -7002,7 +7002,7 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_QOS_SET_PRI2QUEUE:
-		rtk_hal_qos_set_pri2queue(ioctl_data);
+		ret = rtk_hal_qos_set_pri2queue(ioctl_data);
 		break;
 
 	case SW_IOCTL_QOS_GET_PRI2QUEUE:
@@ -7010,7 +7010,7 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_QOS_SET_QUEUE_WEIGHT:
-		rtk_hal_qos_set_queue_weight(ioctl_data);
+		ret = rtk_hal_qos_set_queue_weight(ioctl_data);
 		break;
 
 	case SW_IOCTL_QOS_GET_QUEUE_WEIGHT:

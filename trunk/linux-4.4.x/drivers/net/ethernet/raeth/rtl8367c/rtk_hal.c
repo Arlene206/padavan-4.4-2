@@ -713,16 +713,26 @@ void rtk_hal_qos_get_dscp2pri(struct ra_switch_ioctl_data *data)
 		printk("dscp%d priority is %d\n", data->qos_dscp, Int_pri);
 }
 
-void rtk_hal_qos_set_pri2queue(struct ra_switch_ioctl_data *data)
+int rtk_hal_qos_set_pri2queue(struct ra_switch_ioctl_data *data)
 {
-	rtk_api_ret_t ret;
+	rtk_api_ret_t status;
 	rtk_qos_pri2queue_t pri2qid;
 
-	ret = rtk_qos_priMap_get(8, &pri2qid);
+	if (!data)
+		return RT_ERR_NULL_POINTER;
+	if ((unsigned int)data->qos_queue_num >= 8U)
+		return RT_ERR_INPUT;
+
+	status = rtk_qos_priMap_get(8, &pri2qid);
+	if (status != RT_ERR_OK) {
+		printk("rtk_qos_priMap_get failed: %d\n", status);
+		return status;
+	}
 	pri2qid.pri2queue[data->qos_queue_num] = data->qos_pri;
-	ret = rtk_qos_priMap_set(8, &pri2qid);
-	if (ret != 0)
-		printk("rtk_qos_priMap_set failed\n");
+	status = rtk_qos_priMap_set(8, &pri2qid);
+	if (status != RT_ERR_OK)
+		printk("rtk_qos_priMap_set failed: %d\n", status);
+	return status;
 }
 
 void rtk_hal_qos_get_pri2queue(struct ra_switch_ioctl_data *data)
@@ -740,16 +750,26 @@ void rtk_hal_qos_get_pri2queue(struct ra_switch_ioctl_data *data)
 	}
 }
 
-void rtk_hal_qos_set_queue_weight(struct ra_switch_ioctl_data *data)
+int rtk_hal_qos_set_queue_weight(struct ra_switch_ioctl_data *data)
 {
-	rtk_api_ret_t ret;
+	rtk_api_ret_t status;
 	rtk_qos_queue_weights_t qweights;
 
-	ret = rtk_qos_schedulingQueue_get(data->port, &qweights);
+	if (!data)
+		return RT_ERR_NULL_POINTER;
+	if ((unsigned int)data->qos_queue_num >= 8U)
+		return RT_ERR_INPUT;
+
+	status = rtk_qos_schedulingQueue_get(data->port, &qweights);
+	if (status != RT_ERR_OK) {
+		printk("rtk_qos_schedulingQueue_get failed: %d\n", status);
+		return status;
+	}
 	qweights.weights[data->qos_queue_num] = data->qos_weight;
-	ret = rtk_qos_schedulingQueue_set(data->port, &qweights);
-	if (ret != 0)
-		printk("rtk_qos_schedulingQueue_set failed\n");
+	status = rtk_qos_schedulingQueue_set(data->port, &qweights);
+	if (status != RT_ERR_OK)
+		printk("rtk_qos_schedulingQueue_set failed: %d\n", status);
+	return status;
 }
 
 void rtk_hal_qos_get_queue_weight(struct ra_switch_ioctl_data *data)
