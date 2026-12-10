@@ -1,3 +1,8 @@
+## 2026-12-10 — Restore mandatory handoff checkpoint contract
+
+- Parent SHA: `0cfc4b1594b638dcd1aaf50033fa0c2499d00428`. The exact-head AI handoff documentation contract #48509103029 failed because the previous live handoff omitted the mandatory end-of-session accuracy checkpoint and did not use the validator's required section headings. Added the explicit mandatory checkpoint, cross-session execution mandate, and exact first-action section; refreshed the previously pending Actions state with observed outcomes.
+- The seven sibling exact-head checks on `0cfc4b1` passed. The corrected handoff contract must be verified on this child commit's own exact `main` SHA; no PASS is claimed in advance.
+
 ## 2026-12-10 — Correct the IPTV direct-gateway retry contract
 
 - Parent SHA: `0d9d70931ea03231e5de1bb1163a92ba332989c0`. This checker-only follow-up changes `scripts/check_wan_dhcp_retry_intent.py` to require `dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway)` for the IPTV BOUND route operation, matching the production helper and the IPTV-only context flag.
