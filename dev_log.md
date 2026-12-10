@@ -1,3 +1,9 @@
+## 2026-12-10 — Preserve Make's shell-dollar escaping in Samba recipe
+
+- Corrected the recipe to store doubled dollar signs for the shell's `$?` status expansion; GNU Make consumes one dollar before invoking the shell. The host contract now constructs that spelling from character codes and normalizes it before simulating the recipe, avoiding interpolation ambiguity.
+
+---
+
 ## 2026-12-10 — Normalize Makefile dollars in the patch-failure test
 
 - The fail-closed checker now expands Make's `$$` shell-variable escape before executing the extracted recipe fragment, so the simulated pipeline tests the same `exit $?` semantics that GNU Make passes to the shell.
