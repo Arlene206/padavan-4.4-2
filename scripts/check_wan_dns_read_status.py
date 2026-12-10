@@ -586,13 +586,13 @@ wisp_manual_read_error_at = wisp_migration.index("if(ifname_status!=0)", wisp_ma
 wisp_manual_nonempty_at = wisp_migration.index("if(man_ifname_nvram[0])", wisp_manual_read_error_at)
 wisp_manual_copy_at = wisp_migration.index(wisp_manual_copy, wisp_manual_nonempty_at)
 wisp_manual_copy_error_at = wisp_migration.index("if(ifname_status!=0)", wisp_manual_copy_at)
-wisp_old_ifconfig_at = wisp_migration.index("ifconfig(man_ifname,IFUP,\\"0.0.0.0\\",NULL)")
+wisp_old_ifconfig_at = wisp_migration.index('ifconfig(man_ifname,IFUP,"0.0.0.0",NULL)')
 wisp_ipv6_enable_at = wisp_migration.find("control_if_ipv6(wisp_ifname,1)")
-wisp_publish_at = wisp_migration.index("set_wan_unit_value_status(0,\\"ifname\\",wisp_ifname)")
+wisp_publish_at = wisp_migration.index('set_wan_unit_value_status(0,"ifname",wisp_ifname)')
 require(wisp_manual_snapshot_at < wisp_manual_read_error_at < wisp_manual_nonempty_at <
         wisp_manual_copy_at < wisp_manual_copy_error_at < wisp_old_ifconfig_at <
         wisp_publish_at and
-        "man_ifname[0]='\\\\0';" in wisp_migration and
+        "man_ifname[0]='\\0';" in wisp_migration and
         "errno=ifname_status;" in wisp_migration and
         "get_man_ifname(unit)" not in wisp_migration and
         "get_wan_unit_value_copy_status(" not in wisp_migration and
