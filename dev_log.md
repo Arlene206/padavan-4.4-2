@@ -1,3 +1,11 @@
+## 2026-12-10 — Pin both ZeroConf identities in full WAN teardown regression
+
+- Main parent: `f03e014356fb5c9ac0bce596e6a559defc5ca8ff`. The WAN teardown source contract checked igmpproxy, xupnpd, udpxy and msd_lite, but did not pin the two distinct ZeroConf process identities even though `stop_wan_locked()` already includes both. Extended the assertion to require `zcip-viptv` and `zcip`, preventing a later omission or identity collapse from silently passing the full-WAN-stop regression.
+- Changed `.github/workflows/wan-teardown-stability.yml` only for the executable regression contract. Production source is unchanged; this is a test-coverage hardening slice.
+- Static pre-commit check: PASS — both process identities exist in the current `stop_wan_locked()` inventory and in the strengthened assertion. Exact-SHA WAN teardown Actions: THIS COMMIT (pending after push). No full firmware build or physical-router test is claimed.
+
+---
+
 ## 2026-12-10 — Verify full WAN teardown firmware artifact and repair handoff headings
 
 - Exact-SHA XY-C1 firmware run #48560316741 on production source commit `1c708d22388dfe7e44cdfe57f06b0e27152c0ac2` completed PASS: Build XY-C1, TRX output verification and artifact upload all succeeded (55/56 steps; the optional host-only report step was skipped). This validates the zcip-viptv identity, callback argv change, IPTV-specific stop target, and addition of both zcip process identities to full WAN teardown.
