@@ -5,32 +5,18 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Current main: `06becb8d4db87597f5f3bc518fd9d0154f7c3e86` (checker-only follow-up). Latest product-source SHA: `20926c9aafc79437132d727b2085e8251aee8f11`; its LPRng legacy PID parser is strict decimal-only, matching the on-disk `SERVER` format. No intervening source changes after that product SHA.
+- Current main at this checkpoint: `7ff95863eb4cad3f04bbd2ba56cf5d9d9c93688d` (documentation checkpoint). Latest production-source SHA: `20926c9aafc79437132d727b2085e8251aee8f11`; subsequent commits `06becb8` and `7ff9586` changed only validation/docs, not firmware production inputs.
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains immutable; never modify, move, delete, merge or use it for development.
-- Startup protocol and handoff recovery were performed once in this session. Do not repeat broad startup audits or re-check already completed source changes without a material code change.
+- Startup protocol and handoff recovery were performed once in this session. Do not repeat broad startup audits or re-check already completed source changes without material new evidence.
 - Keep all work on main using complete blobs + one Git tree + one commit, then a non-forced expected-SHA ref update. Never force-push.
 
-## Active task — LPRng queue-owner lifecycle and exact-head CI
+## Active task — continue distinct RC service-lifecycle reliability work
 
-- The active source slice is the LPRng generation-aware queue-owner path. Commits on main include:
-  - `7e32be4`: malformed generation + invalid PID is UNKNOWN/active.
-  - `44df6b6`: a bare/unparseable `SERVER_IDENTITY` remains UNKNOWN; do not silently fall back to legacy PID-only semantics.
-  - `078ca3d`: queue job and per-destination scheduling use the shared generation-aware probe instead of raw nonzero PID checks.
-  - `49b2b0c`: queue restart preserves a live or UNKNOWN worker; clear stale metadata only after the shared probe proves it gone.
-  - `7b00382`: PID liveness is fail-closed on EPERM and unexpected probe errors; only ESRCH proves disappearance.
-  - `2cdcb03`: source checker updated to require the shared liveness probe in done-job cleanup.
-  - `2f6d94d`: destination completion resets `SERVER` and `SERVER_IDENTITY` together, preventing completed multi-destination jobs from remaining permanently UNKNOWN.
-  - `f4ec5b7`: malformed legacy `SERVER` PIDs fail closed.
-  - `20926c9`: legacy PID parser accepts decimal digits only (leading zeroes remain decimal; hexadecimal, signs, whitespace and non-digits are rejected), with errno preservation and regression coverage.
-  - `06becb8`: checker-only correction after exact Actions exposed a Python type error in a marker tuple.
-- Host regressions are GNU89/Werror/ASan/UBSan policy tests. Exact Actions observed:
-  - On product source SHA `20926c9`, LPRng lock/errno regression #48434791057 PASS; process inventory #48434791175 PASS; HTTPD regression #48434791099 PASS.
-  - LPRng SIGCHLD integration #48434791034 FAILED only in the source checker after both queue-owner C binaries and the earlier PID-probe checker printed PASS. The failure was a TypeError caused by a boolean accidentally included in a tuple of string markers. The correction is commit `06becb8`; exact rerun #48434967629 was in progress at last check.
-  - NVRAM audit #48434791025 was in progress (22/24 steps completed) at last check.
-  - XY-C1 firmware run #48434791046 on product source SHA `20926c9` was in Build XY-C1 (48/55 steps completed; no TRX or artifact result yet). Current main `06becb8` only changes a Python checker, so the firmware product-input SHA remains `20926c9`.
-  - HTTPD rerun #48434967535 on checker SHA `06becb8` was in progress at last check.
-- L3 is NOT VERIFIED for `20926c9` until its exact-source XY-C1 workflow completes Build, TRX verification and artifact upload. Physical-router L4 is NOT VERIFIED.
-- After exact-head CI is green, continue with a distinct source-level reliability defect from the current module inventory/priority queue; do not repeat completed LPRng work unless a new regression is evidenced.
+- The LPRng generation-aware queue-owner slice is complete at product source SHA `20926c9aafc79437132d727b2085e8251aee8f11`. It covers strict decimal legacy PID parsing, invalid/malformed generation fail-closed handling, job and destination scheduling, restart cleanup, done-job retention and paired destination completion reset.
+- Exact LPRng lock/errno #48434791057 PASS; process inventory #48434791175 PASS; HTTPD #48434791099 and its checker-followup #48434967535 PASS; NVRAM audit #48434791025 PASS; LPRng SIGCHLD rerun #48434967629 PASS. Initial SIGCHLD run #48434791034 exposed only the checker tuple TypeError after the policy C tests passed; checker-only fix `06becb8d4db87597f5f3bc518fd9d0154f7c3e86` resolves it.
+- XY-C1 #48434791046 on the exact production source SHA `20926c9aafc79437132d727b2085e8251aee8f11` completed successfully: firmware build PASS, TRX verification PASS, artifact upload PASS. Artifact `XY-C1-firmware-20926c9aafc79437132d727b2085e8251aee8f11` (id `16350215915`, 12,989,019 bytes). This establishes L3 for that product-source SHA; it does not establish physical-router L4.
+- A focused review of the DHCPv6 start/stop/rollback path in `net_wan6.c` found no new actionable defect; do not re-audit it absent new evidence.
+- Next work should move to the still-open P1 network/wireless/router-state consistency queue, beginning with the `net_wifi.c` restart/reload callers and their complete status/rollback paths. Change source only when a concrete lost error, unsafe state transition, or reproducible race is demonstrated; add a focused regression and validate the exact resulting SHA.
 
 ## Prior source milestones
 
@@ -111,17 +97,17 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- Product source SHA `b92a526064cb8e8b5347087c9fa424004c3e8b75`: focused RADIUS C fixtures compiled and ran under GNU89/Werror/ASan/UBSan. XY-C1 run #48425325567 completed PASS through Build, TRX verification and artifact upload; NVRAM #48425325617 PASS. No physical hardware test.
-- Checker-only SHA `7506a094af812f44b3446bf3eecd9c562a68e4e9`: 802.1x #48425770177 passed all C fixtures but failed at source checker line554 due uppercase/lowercase helper name; AI docs #48425770496 and HTTPD #48425770183 PASS.
-- Checker/docs SHA `80bf5597645615ad44aa8a791c59656de262f9f5`: exact 802.1x #48427796982 passed all GNU89/Werror/ASan/UBSan C compile/runtime steps, then failed only because checker line569 named a test function that no longer exists; the existing replacement test verifies the same queue-empty timeout-cancellation behavior. AI handoff docs #48427796868 failed archive inventory because part-074 had no required pipe-delimited index row.
-- This commit updates the test marker and adds the missing index inventory row. Exact-head 802.1x + AI docs Actions remain mandatory before treating this slice as green. Product inputs are unchanged; no L4 claim.
+- Product source SHA `20926c9aafc79437132d727b2085e8251aee8f11`: exact Actions LPRng lock/errno #48434791057 PASS, process inventory #48434791175 PASS, HTTPD #48434791099 PASS, NVRAM #48434791025 PASS, and corrected LPRng SIGCHLD #48434967629 PASS. The initial SIGCHLD run #48434791034 failed only in its Python source checker after the C regressions passed; checker-only correction `06becb8` was verified by the passing exact rerun.
+- Exact-source XY-C1 #48434791046 for `20926c9`: Build XY-C1 PASS, Verify TRX output PASS, upload-artifact PASS. Artifact id `16350215915`, name `XY-C1-firmware-20926c9aafc79437132d727b2085e8251aee8f11`, SHA-256 `6eb53a90cf630ade155b488bf616fa689e9d1b71ab20bddf3625ed57215e37a6`. L3 VERIFIED for this product-source SHA.
+- Physical-router L4 and printer hardware behavior remain NOT VERIFIED.
+- Separate historical RADIUS evidence below remains tied to its own source/checker SHAs; do not conflate it with the current LPRng product-source result.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head LPRng #48434967629 on `06becb8`. The preceding run #48434791034 failed at the marker loop with `TypeError: 'in <string>' requires string as left operand, not bool`; commit `06becb8` removes the boolean tuple entry and tests the strict-decimal source contract separately. Verify all policy binaries and source contracts pass.
-2. Poll XY-C1 #48434791046 (product-source SHA `20926c9`) and NVRAM #48434791025. The XY job was at Build (48/55) at last observation. Claim L3 only if Build XY-C1, TRX verification and artifact upload all succeed on that same product-source SHA. Poll HTTPD rerun #48434967535 as well; it is a checker-only follow-up.
-3. If CI closes, select the next still-open source defect from the current inventory and roadmap. Implement code + regression + focused verification in a separate atomic commit; preserve the exact-SHA evidence and do not reopen closed work without new evidence.
-4. Preserve backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; no physical-router L4 result is available.
+1. Fetch live `main`; do not repeat startup recovery or completed LPRng work. Current expected baseline is `7ff95863eb4cad3f04bbd2ba56cf5d9d9c93688`, with product-source baseline `20926c9aafc79437132d727b2085e8251aee8f11` and L3 already VERIFIED by exact XY-C1 #48434791046.
+2. Continue the P1 network/wireless consistency queue at `trunk/user/rc/src/net_wifi.c`: trace restart/reload entry points through checked NVRAM snapshots, radio/bridge side effects, rollback and returned status. Select one concrete defect only; then implement source + regression, run focused tests, commit atomically and inspect Actions attached to the exact SHA.
+3. Keep the DHCPv6 `net_wan6.c` slice closed unless new evidence identifies a regression. Preserve first-error semantics and do not downgrade UNKNOWN process/configuration states to ABSENT or disabled.
+4. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

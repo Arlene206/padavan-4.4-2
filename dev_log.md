@@ -1,10 +1,12 @@
-## 2026-12-10 — LPRng queue-owner generations and strict legacy PID parsing
+## 2026-12-10 — LPRng queue-owner generations: exact firmware validation complete
 
-- Main product-source SHA `20926c9aafc79437132d727b2085e8251aee8f11` completes a multi-step LPRng ownership hardening: scheduler checks job and destination generations; queue restart preserves live/UNKNOWN workers; done-job cleanup uses the shared owner probe; destination completion clears both PID and generation; malformed identity and legacy PID metadata fail closed; EPERM/unknown liveness cannot be mistaken for disappearance.
-- The legacy `SERVER` parser is decimal-only, checks full-string and pid_t range, preserves errno, accepts leading-zero decimal values and rejects octal/hex/sign/whitespace aliases. GNU89/Werror/ASan/UBSan queue-owner policy tests passed in exact lock-policy run #48434791057.
-- Exact source evidence: process inventory #48434791175 PASS; HTTPD #48434791099 PASS; LPRng lock/errno #48434791057 PASS. SIGCHLD integration #48434791034 exposed a Python TypeError in the source checker after its C policy tests and preceding contracts passed. Checker-only fix #06becb8 was committed; exact rerun #48434967629 was in progress at checkpoint. NVRAM #48434791025 and XY-C1 #48434791046 were also still running; XY-C1 was at Build with TRX/artifact pending.
-- L3 for product SHA `20926c9` remains pending until Build, TRX and artifact upload pass on that exact source tree. Physical-router L4 remains unverified.
-- Result: current documentation checkpoint; no new production source change in this log entry.
+- Main product-source SHA `20926c9aafc79437132d727b2085e8251aee8f11` completes generation-aware LPRng ownership: job and destination scheduling use PID/start_time checks; queue restart preserves live/UNKNOWN workers; done-job retention shares the common probe; completion clears PID and generation together; malformed identity/legacy PID metadata fail closed; only ESRCH proves disappearance.
+- The legacy `SERVER` parser is decimal-only with full-string and pid_t range checks and errno preservation. Leading-zero decimal values are accepted; hex/octal aliases, signs, whitespace and malformed fields are rejected.
+- Exact Actions: LPRng lock/errno #48434791057 PASS; corrected SIGCHLD #48434967629 PASS (initial #48434791034 exposed only a checker TypeError after C tests passed; checker-only fix is `06becb8`); process inventory #48434791175 PASS; HTTPD #48434791099 and checker follow-up #48434967535 PASS; NVRAM #48434791025 PASS.
+- Exact-source XY-C1 #48434791046 on product SHA `20926c9`: Build PASS, TRX verification PASS, artifact upload PASS. Artifact id `16350215915`, size 12,989,019 bytes, SHA-256 `6eb53a90cf630ade155b488bf616fa689e9d1b71ab20bddf3625ed57215e37a6`. L3 VERIFIED for this production-source SHA; physical-router/printer L4 NOT VERIFIED.
+- Follow-on task moves to P1 network/wireless/router-state consistency at `trunk/user/rc/src/net_wifi.c`; inspect complete restart/reload status and rollback call paths before changing source. The DHCPv6 `net_wan6.c` path was reviewed and no new actionable defect was confirmed.
+- Result: exact-source CI closure and handoff transition; no new production-source change in this entry.
+
 
 ---
 
