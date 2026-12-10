@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current live `main`: `877adb1b08c60159737b2fb8352609092c09d8d2`. This is the checker-only correction atop `0be2a2b5f781159d5c6470084056df2ce654778a` and `f94f2d9b8280156df26ce98ca8e9178ece0d9ded`; the latter contains the retained WAN/IPTV direct-classless-default source fix. The accepted route-owner code still descends from `816e0e46d231be42c65367a18b942e93a39fa959` and preserves the `dr_enable_x` gate.
+- Current live `main`: `422a360f23afd079f8fdb1dcb7366cbcefc0f679` (`fix(lan): preserve shared direct DHCP default on deconfig`). It is an atomic four-file source/test/checker fix on top of the WAN/IPTV classless-default correction `f94f2d9b8280156df26ce98ca8e9178ece0d9ded`. The accepted route-owner implementation retains the `dr_enable_x` gate; the force-replay experiment remains reverted.
 - The retained source fix `b4543e49148ee4090267151dc885ec4d51fc6e0c` handles shared ownership of overlapping classless DHCP routes. The later attempted force-replay split was reverted because it could reinstall NVRAM route strings even when `dr_enable_x` had deliberately prevented those routes from being installed.
 - `313a5a3` introduced the `.github/workflows/xy-c1-firmware-validation.yml` apt-index refresh before ccache setup. The subsequent XY-C1 run on `0be2a2b` passed ccache setup and all host-side checks, then entered `Build XY-C1`; its final build/TRX result is still pending.
 - Startup recovery and the initial main/backup check were completed once earlier in this conversation. Do not repeat that audit.
@@ -14,7 +14,7 @@
 
 Continue the P1 DHCP route ownership/lifecycle review without repeating startup recovery or the frozen backup audit.
 
-Current main `877adb1...` retains the source fix from `f94f2d9...`; `0be2a2b...` removes a stale comment and corrects the helper-boundary assertion, and `877adb1...` updates the IPTV deconfig source contract. These last two commits are checker/comment-only; the earlier force-replay split remains reverted.
+Current main `422a360...` additionally fixes LAN deconfig's second raw deletion of the classless direct default after owner-manifest cleanup. This preserves another DHCP owner's shared reference. The four-file change adds a small policy helper, GNU89 C regression, and source-checker assertions.
 
 Relevant accepted source behavior:
 - Dynamic MAN BOUND/renew handles an RFC3442 direct default through its classless route-owner manifest, separately from the unicast MAN gateway path.
@@ -25,9 +25,9 @@ Important rejected approach:
 - Commit `66b91c82230dc302aaaa31e30114363f06c7fde2` introduced a `control_dhcp_routes_internal(..., restore_snapshot)` bypass that ignored `dr_enable_x` when replaying saved NVRAM strings. That is unsafe: if DHCP dynamic routes were disabled before the transition, the saved strings may exist while the owner manifest has no such installed routes. Force-replay could therefore activate routes that were deliberately disabled. Its dependent checker/workflow changes (`2db4434`, `f404c90`) were also removed. Do not reintroduce this bypass. A future exact-rollback design must capture and restore the actual owned manifest state, not infer prior installation from NVRAM options alone.
 
 Next bounded review:
-1. Inspect XY-C1 run #48534935581 on source-equivalent SHA `0be2a2b5f781159d5c6470084056df2ce654778a`; ccache setup and all host-side checks passed, and `Build XY-C1` was still in progress at last inspection. Record only the actual build/TRX outcome.
-2. The classless-default metric review has distinguished the metric-0 owner-manifest route from a separate unicast WAN/MAN/IPTV gateway default at metric 1/2/10. Recheck relevant teardown/rollback call sites only if new evidence appears; do not broaden the direct-only exception.
-3. Keep the existing `dr_enable_x` install/restore gate. Do not reintroduce force replay from NVRAM route strings without a tested snapshot of actual owned-manifest state.
+1. Inspect current-head XY-C1 run #48536941596 (head `422a360f23afd079f8fdb1dcb7366cbcefc0f679`). All pre-build source checks had passed and `Build XY-C1` was IN_PROGRESS; TRX verification had not started at the last inspection.
+2. Exact-head Actions for `422a360`: 19 completed successfully, zero failures, one XY-C1 build pending. The WAN DHCP callback run #48536941654 passed the new LAN deconfig C regression and source checker; route-operation, manual LAN resolver, HTTPD and NVRAM boundary runs also passed.
+3. An earlier source-equivalent XY-C1 run #48534935581 on `0be2a2b` has since completed successfully, including `Build XY-C1` and `Verify TRX output`. Still record the exact current-head build/TRX outcome separately. Keep the existing `dr_enable_x` gate.
 
 ## Source commits completed in this session
 
@@ -54,31 +54,33 @@ Next bounded review:
 - `f94f2d9b8280156df26ce98ca8e9178ece0d9ded` — `fix(wan): retain unicast classless gateway route lifecycle`. Tightened the helper so only a direct `0.0.0.0/0 via 0.0.0.0` suppresses the separate legacy gateway route. Unicast classless defaults can coexist with metric-1/2/10 gateway routes alongside the metric-0 DHCP manifest route; WAN/IPTV rollback and IPTV deconfig must continue deleting/restoring the distinct legacy route. Added C coverage for matching unicast vs direct defaults.
 - `0be2a2b5f781159d5c6470084056df2ce654778a` — `fix(ci): correct direct default helper source boundary`. Removed a stale broad comment and corrected a Python source-checker newline boundary; no route behavior changed.
 - `877adb1b08c60159737b2fb8352609092c09d8d2` — `fix(ci): assert direct IPTV default ownership guard`. Updated the stale IPTV deconfig assertion to require the direct-only manifest guard while retaining cleanup of separate unicast defaults.
+- `422a360f23afd079f8fdb1dcb7366cbcefc0f679` — `fix(lan): preserve shared direct DHCP default on deconfig`. After `del_dhcp_routes_by_prefix("lanv_", ...)` cleans the owner manifest, skip the second legacy raw `route_del()` only for the exact direct `0.0.0.0` gateway sentinel. This prevents LAN deconfig from bypassing shared-owner accounting while retaining legacy cleanup for valid unicast and upgrade-compatible gateway values. Added policy C regression and checker assertion.
 
 
 ## Verification boundary
 
-- Source fix `f94f2d9b8280156df26ce98ca8e9178ece0d9ded` completed the direct-vs-unicast classless-default correction. Its exact-SHA WAN route-operation #48534679682, WAN interface-teardown #48534680292, WAN IPv4 connectivity #48534679878, and workflow-size #48534680042 runs passed.
-- The WAN DHCP callback on `f94f2d9` first failed at the Python source checker because its helper boundary searched for a literal backslash-n. The follow-up `0be2a2b` corrected that boundary, after which the callback exposed a second stale assertion still requiring unconditional IPTV default deletion.
-- On current main `877adb1b08c60159737b2fb8352609092c09d8d2`, WAN DHCP callback #48535172177: PASS, including the GNU89 C route-transition regression and the Python source contract. HTTPD authentication/security #48535172493: PASS.
-- XY-C1 run #48534935581 on `0be2a2b` passed ccache setup, dependency installation and all host-only checks; `Build XY-C1` was IN_PROGRESS at last inspection. This source is semantically identical to `f94f2d9` (the later change only removes a comment and updates a checker); no completed firmware/TRX result is claimed.
+- On exact SHA `422a360f23afd079f8fdb1dcb7366cbcefc0f679`, 20 push workflows were observed: 19 completed successfully, zero failed, and XY-C1 firmware validation #48536941596 remained in progress. Its GNU89/source pre-build checks were complete; `Build XY-C1` was active and `Verify TRX output` was pending.
+- WAN DHCP callback #48536941654: PASS. The `Compile and run LAN DHCP deconfig policy regression` step passed, and `scripts/check_lan_dhcp_deconfig.py` printed both `LAN DHCP runtime/deconfig metadata, networkmap and ancillary callback policy: PASS` and `LAN DHCP and IPTV deconfig transactional retry contract: PASS`.
+- Other exact-422a successes include WAN route operation status #48536941564, LAN bridge/wireless settle #48536941559, manual LAN resolver route failure #48536941607, HTTPD authentication/security #48536941749, NVRAM transaction boundary #48536941550, and process lifecycle inventory #48536941589. No exact-head run had failed at checkpoint time.
+- Source-equivalent XY-C1 run #48534935581 on `0be2a2b5f781159d5c6470084056df2ce654778a` has now completed successfully: ccache/dependencies, `Build XY-C1`, `Verify TRX output`, and artifact upload all passed. This does not replace the still-running exact-422a build result.
+- WAN/IPTV direct-vs-unicast classless-default fix `f94f2d9` and its exact-SHA route-operation, interface-teardown, WAN IPv4 and workflow-size checks passed. WAN DHCP callback #48535172177 and HTTPD #48535172493 passed on `877adb1`.
 - The earlier retained `b4543e4` / revert `816e0e4` WAN DHCP callback, route-operation and WAN IPv4 suites also passed. The feature-gate-bypassing force-replay experiment remains rejected and reverted.
 - No local full firmware build or physical-router test is claimed. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; expected tip at this checkpoint is `877adb1b08c60159737b2fb8352609092c09d8d2`. Do not repeat startup recovery or the frozen-backup audit.
-2. Inspect XY-C1 run #48534935581 (head `0be2a2b5f781159d5c6470084056df2ce654778a`): ccache and host-side checks passed; `Build XY-C1` was still running. Inspect build and TRX steps/logs before claiming firmware success.
-3. WAN DHCP callback #48535172177 and HTTPD authentication/security #48535172493 passed on current main `877adb1`. Continue only with a concrete new route-owner defect; preserve direct-only classless default handling and the `dr_enable_x` gate.
+1. Fetch live `main`; expected checkpoint SHA is `422a360f23afd079f8fdb1dcb7366cbcefc0f679`. Do not repeat startup recovery or the frozen-backup audit.
+2. Inspect XY-C1 run #48536941596 for this exact SHA. Its host-side checks passed and `Build XY-C1` was active; record the terminal build and TRX verification results before claiming firmware validation.
+3. If the exact-head build passes, continue only when a concrete new route-owner defect is evidenced. Preserve the direct-only classless-default exception and the `dr_enable_x` gate. No physical-router test has been performed.
 
 ## Working constraints
 
-- Preserve the saved-gateway distinction: normal WAN/MAN persisted legacy gateway cleanup remains usable-unicast-only; IPTV alone may opt into exact RFC3442 direct next hop `0.0.0.0` for old-default delete/restore/deconfig. Dynamic MAN classless direct routes are a separate manifest-owned path and must not be reclassified as legacy gateway state.
+- Preserve the saved-gateway distinction: normal WAN/MAN persisted legacy gateway cleanup remains usable-unicast-only. IPTV rollback/deconfig and LAN deconfig may recognize the exact direct `0.0.0.0` sentinel only to avoid a duplicate legacy raw delete/restore after the DHCP owner manifest handles it; do not reclassify the direct sentinel as an ordinary unicast legacy gateway. Dynamic MAN/LAN classless routes remain manifest-owned.
 - Preserve Padavan ABI, kernel 4.4, GNU89, BusyBox, MIPS/uClibc and existing NVRAM/config compatibility. Do not replace the route lifecycle with an incompatible modern API.
 - For a logical code slice, fetch the latest main ref and relevant source/test files, create all blobs, one complete tree and one commit, then update main with `force=false` and the exact parent `expected_sha`. On a rejected lease, inspect the new head and rebuild; never force-push.
 - Test the smallest policy fixture with GNU89/Werror and the repository's ASan/UBSan workflow. Then inspect the relevant Actions run by exact `head_sha`; a source-contract failure must be diagnosed separately from a production test/build failure.
 - PENDING checks do not block independent review. Do not repeatedly poll the same run without a useful interval or new evidence.
-- Update `dev_log.md` once per real milestone/commit. It had 56 complete entries before this milestone; this entry brings it to 57, within the 20–119 window. Do not rotate or modify archive indexes.
+- Update `dev_log.md` once per real milestone/commit. It has 58 complete entries before the current LAN milestone; this entry brings it to 59, within the 20–119 window. Do not rotate or modify archive indexes.
 - Update this handoff only when the active task, source baseline, exact CI state or next action materially changes. Keep one live checkpoint; Git history is the revision archive.
 - No routine handoff/roadmap snapshots, branch backups or extra PRs. Preserve the frozen backup permanently and do not touch it.
 

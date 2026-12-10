@@ -478,3 +478,12 @@ Exact-head Actions for `c0e3f5f622dfdd10068755de51f626f5867637b7`: WAN route ope
 - XY-C1 run #48534935581 on `0be2a2b5f781159d5c6470084056df2ce654778a` passed ccache setup, dependency installation and host-only checks, then remained in `Build XY-C1` at last inspection. No final build/TRX or physical hardware result is claimed.
 - The force-replay bypass of `dr_enable_x` remains reverted; current DHCP route rollback continues to use the ordinary checked install path. Next action: inspect the exact XY-C1 build/TRX outcome and only reopen route teardown review with new evidence.
 
+
+## 2026-12-10 — Protect LAN shared direct classless defaults during deconfig
+
+- Found a second shared-owner bypass in `lan_down_auto()`: after `del_dhcp_routes_by_prefix("lanv_", ...)` performed manifest cleanup, deconfig unconditionally issued a legacy `route_del()` for `snapshot.lease_gateway`. For the exact classless direct default `0.0.0.0`, this could remove a route intentionally left installed for another DHCP owner.
+- Added `lan_dhcp_deconfig_legacy_gateway_delete_required()` and gated only that second raw deletion. The caller still uses the legacy `is_valid_ipv4()` result for upgrade compatibility; valid unicast gateways continue through the legacy cleanup path. The helper suppresses only the canonical direct sentinel and null/empty/invalid values.
+- Added `test_deconfig_legacy_gateway_cleanup_skips_manifest_direct_default()` to the LAN DHCP callback policy binary and extended `check_lan_dhcp_deconfig.py` to pin the source integration.
+- Commit `422a360f23afd079f8fdb1dcb7366cbcefc0f679` is one atomic four-file main update. Exact-SHA WAN DHCP callback #48536941654 passed the C policy regression and source checker. At checkpoint, 19 of 20 push workflows were complete and successful; only exact-head XY-C1 run #48536941596 remained in progress at `Build XY-C1`.
+- Source-equivalent XY-C1 run #48534935581 later passed both `Build XY-C1` and `Verify TRX output`; this is recorded separately from the pending exact-422a firmware run. No physical hardware validation is claimed.
+
