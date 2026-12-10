@@ -1965,7 +1965,7 @@ jobs:
               "wan6_native_identity_reconcile_startup_failure(",
           )
           assert "if (rollback_status != 0)" in identity_reconcile_policy
-          assert "return wan6_native_identity_retain(" in identity_reconcile_policy
+          assert "return wan6_identity_retain_recovery_handle(" in identity_reconcile_policy
           assert "if (identity_publish_failed)" in identity_reconcile_policy
           identity_reconcile = native_failed_body.index(
               "wan6_native_identity_reconcile_startup_failure("
