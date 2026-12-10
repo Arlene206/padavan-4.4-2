@@ -419,6 +419,59 @@ test_native_identity_clear_failure_is_reported(void)
 }
 
 static void
+test_startup_failure_publishes_identity_when_rollback_is_incomplete(void)
+{
+	struct fake_identity_backend fake;
+
+	memset(&fake, 0, sizeof(fake));
+	assert(wan6_native_identity_reconcile_startup_failure(
+		fake_set_value, &fake, 2, "ppp0", 0, EIO) == 0);
+	assert(fake.set_calls == 1);
+	assert(fake.unit[0] == 2);
+	assert(strcmp(fake.names[0], "ifname6") == 0);
+	assert(strcmp(fake.values[0], "ppp0") == 0);
+
+	memset(&fake, 0, sizeof(fake));
+	assert(wan6_native_identity_reconcile_startup_failure(
+		fake_set_value, &fake, 3, "eth2", 1, EBUSY) == 0);
+	assert(fake.set_calls == 1);
+	assert(fake.unit[0] == 3);
+	assert(strcmp(fake.names[0], "ifname6") == 0);
+	assert(strcmp(fake.values[0], "eth2") == 0);
+}
+
+static void
+test_startup_failure_clears_only_an_uncommitted_identity_after_full_rollback(void)
+{
+	struct fake_identity_backend fake;
+
+	memset(&fake, 0, sizeof(fake));
+	assert(wan6_native_identity_reconcile_startup_failure(
+		fake_set_value, &fake, 1, "eth2", 1, 0) == 0);
+	assert(fake.set_calls == 1);
+	assert(strcmp(fake.names[0], "ifname6") == 0);
+	assert(strcmp(fake.values[0], "") == 0);
+
+	memset(&fake, 0, sizeof(fake));
+	assert(wan6_native_identity_reconcile_startup_failure(
+		fake_set_value, &fake, 1, "eth2", 0, 0) == 0);
+	assert(fake.set_calls == 0);
+}
+
+static void
+test_startup_failure_identity_reconciliation_rejects_invalid_flags(void)
+{
+	struct fake_identity_backend fake;
+
+	memset(&fake, 0, sizeof(fake));
+	assert(wan6_native_identity_reconcile_startup_failure(
+		fake_set_value, &fake, 1, "eth2", 2, EIO) == EINVAL);
+	assert(wan6_native_identity_reconcile_startup_failure(
+		fake_set_value, &fake, 1, "", 0, EIO) == EINVAL);
+	assert(fake.set_calls == 0);
+}
+
+static void
 test_metadata_clear_attempts_both_fields_and_preserves_first_error(void)
 {
 	struct fake_identity_backend fake;
@@ -1097,6 +1150,9 @@ main(void)
 	test_native_identity_is_retained_when_kernel_rollback_incomplete();
 	test_native_identity_is_cleared_after_complete_kernel_rollback();
 	test_native_identity_clear_failure_is_reported();
+	test_startup_failure_publishes_identity_when_rollback_is_incomplete();
+	test_startup_failure_clears_only_an_uncommitted_identity_after_full_rollback();
+	test_startup_failure_identity_reconciliation_rejects_invalid_flags();
 	test_metadata_clear_attempts_both_fields_and_preserves_first_error();
 	test_metadata_clear_can_preserve_dns_when_requested();
 	test_metadata_clear_rejects_invalid_arguments_before_side_effects();

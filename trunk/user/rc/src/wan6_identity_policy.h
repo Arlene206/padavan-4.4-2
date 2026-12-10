@@ -76,6 +76,30 @@ wan6_clear_native_identity_after_rollback(
 	return set_value(context, unit, "ifname6", "");
 }
 
+/*
+ * A failed native startup has no committed ifname6 identity. If any rollback
+ * step failed, publish a recovery handle even when the normal identity commit
+ * was never attempted; otherwise a later teardown without a request interface
+ * cannot find the partially configured kernel state. A fully rolled-back
+ * failed identity publication may clear its possibly partial NVRAM write.
+ */
+static inline int
+wan6_native_identity_reconcile_startup_failure(
+	wan6_identity_set_value_fn set_value, void *context, int unit,
+	const char *ifname, int identity_publish_failed, int rollback_status)
+{
+	if (!set_value || unit < 0 || !ifname || !ifname[0] ||
+	    (identity_publish_failed != 0 && identity_publish_failed != 1))
+		return EINVAL;
+	if (rollback_status != 0)
+		return wan6_native_identity_retain(
+			set_value, context, unit, ifname);
+	if (identity_publish_failed)
+		return wan6_clear_native_identity_after_rollback(
+			set_value, context, unit, 0);
+	return 0;
+}
+
 /* Attempt both metadata clears and preserve the first failure. */
 static inline int
 wan6_clear_runtime_metadata(wan6_identity_set_value_fn set_value,

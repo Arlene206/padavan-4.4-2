@@ -2036,17 +2036,22 @@ native_failed:
 				   "failed to remove native address installed by this startup attempt on %s (status=%d)",
 				   wan_ifname, operation_status);
 	}
-	if (identity_publish_failed) {
-		operation_status = wan6_clear_native_identity_after_rollback(
-			wan6_identity_set_value, NULL, unit, rollback_status);
-		if (rollback_status != 0)
+	operation_status = wan6_native_identity_reconcile_startup_failure(
+		wan6_identity_set_value, NULL, unit, wan_ifname,
+		identity_publish_failed, rollback_status);
+	if (rollback_status != 0) {
+		if (operation_status != 0)
 			logmessage("WAN IPv6",
-				   "retaining native IPv6 interface identity because kernel rollback was incomplete (status=%d)",
-				   rollback_status);
-		else if (operation_status != 0)
+				   "failed to publish recovery interface identity for incomplete native rollback on %s (status=%d)",
+				   wan_ifname, operation_status);
+		else
 			logmessage("WAN IPv6",
-				   "failed to clear native IPv6 interface identity after startup rollback (status=%d)",
-				   operation_status);
+				   "retained native IPv6 interface identity for incomplete rollback on %s (status=%d)",
+				   wan_ifname, rollback_status);
+	} else if (identity_publish_failed && operation_status != 0) {
+		logmessage("WAN IPv6",
+			   "failed to clear native IPv6 interface identity after complete startup rollback (status=%d)",
+			   operation_status);
 	}
 	logmessage("WAN IPv6", "native startup failed at %s on %s (status=%d)",
 		   failure, wan_ifname, status);

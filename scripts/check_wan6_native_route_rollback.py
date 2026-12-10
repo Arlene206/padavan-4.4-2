@@ -119,8 +119,23 @@ def main() -> None:
     ):
         assert token in delete_body, token
 
+    identity_reconcile = function_body(
+        identity, "wan6_native_identity_reconcile_startup_failure("
+    )
+    assert "if (rollback_status != 0)" in identity_reconcile
+    assert "wan6_native_identity_retain(" in identity_reconcile
+    assert "if (identity_publish_failed)" in identity_reconcile
+    assert "wan6_clear_native_identity_after_rollback(" in identity_reconcile
+    assert "test_startup_failure_publishes_identity_when_rollback_is_incomplete" in identity_test
+    assert "test_startup_failure_clears_only_an_uncommitted_identity_after_full_rollback" in identity_test
+    reconcile_call = rollback_body.index(
+        "wan6_native_identity_reconcile_startup_failure("
+    )
+    assert reconcile_call > address_rollback
+    assert "identity_publish_failed, rollback_status" in rollback_body[reconcile_call:reconcile_call + 300]
+    assert "wan6_native_identity_reconcile_startup_failure(" in rollback_body
     assert "wan6_native_identity_retain" in source
-    print("WAN6 native rollback retains a teardown identity when DHCPv6 may remain active")
+    print("WAN6 native rollback retains a teardown identity when DHCPv6 may remain active or kernel rollback is incomplete")
 
 
 if __name__ == "__main__":
