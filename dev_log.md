@@ -1,3 +1,11 @@
+## 2026-12-10 — Do not report failed BCrelay sends as successful relays
+
+- The BCrelay send loop ignored transient `ENETDOWN`, `ENXIO` and `ENOBUFS` failures as intended, but then unconditionally printed “Successfully relayed” and appended the failed interface to the `relayed to` syslog message. A positive short send was also treated as complete.
+- Added an exact-length send-result predicate. Failed and short sends now skip success diagnostics and destination accounting; the relay summary is emitted only when at least one complete datagram was transmitted.
+- Extended the ASan/UBSan host harness with complete, failed, zero-length, short and oversized send-result cases, and added source-order assertions tying successful accounting to the checked result. Exact-head Actions pending.
+
+---
+
 ## 2026-12-10 — Fail closed on BCrelay interface-discovery errors
 
 - Interface discovery previously dereferenced `ifs.ifc_req` after unchecked allocation and `SIOCGIFCONF`, iterated the reported byte count without validating it against the allocated capacity or `struct ifreq` boundaries, and ignored `SIOCGIFINDEX` failures before publishing interface indexes.

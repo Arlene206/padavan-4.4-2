@@ -15,6 +15,7 @@ PREAMBLE = r'''#include <arpa/inet.h>
 #include <netinet/udp.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <sys/types.h>
 #include <string.h>
 '''
 
@@ -77,6 +78,19 @@ int main(void)
         struct udphdr *udp;
         size_t packet_len;
         size_t length;
+
+        check(bcrelay_send_succeeded(28, 28),
+              "complete datagram send accepted");
+        check(!bcrelay_send_succeeded(-1, 28),
+              "failed datagram send rejected");
+        check(!bcrelay_send_succeeded(27, 28),
+              "short datagram send rejected");
+        check(!bcrelay_send_succeeded(0, 28),
+              "zero-byte datagram send rejected");
+        check(!bcrelay_send_succeeded(29, 28),
+              "oversized datagram send result rejected");
+        check(!bcrelay_send_succeeded(0, 0),
+              "empty packet length rejected");
 
         length = make_packet(&storage, 5);
         check(parse(&storage, length, &ip, &udp, &packet_len) == 1,
@@ -174,10 +188,10 @@ int main(void)
 '''
 
 
-def extract_function(source: str) -> str:
-    start = source.find(SIGNATURE)
+def extract_function(source: str, signature: str = SIGNATURE) -> str:
+    start = source.find(signature)
     if start < 0:
-        raise AssertionError("BCrelay IPv4 UDP parser is missing")
+        raise AssertionError("BCrelay function is missing: " + signature)
     brace = source.find("{", start)
     if brace < 0:
         raise AssertionError("BCrelay IPv4 UDP parser has no body")
@@ -207,12 +221,35 @@ def main() -> None:
         raise AssertionError("packet read must use aligned packet storage")
     if "bcrelay_parse_ipv4_udp_packet(packet_buf.bytes, (size_t)rlen," not in mainloop:
         raise AssertionError("packet parser must consume the aligned read buffer")
-    if "sendto(cur_ifsnr[j].sock_nr, ip, packet_len," not in mainloop:
+    send_call = "nrsent = sendto(cur_ifsnr[j].sock_nr, ip, packet_len,"
+    if send_call not in mainloop:
         raise AssertionError("relay must send only the validated IP datagram length")
+    send_at = mainloop.index(send_call)
+    send_error_at = mainloop.index("if (nrsent < 0)", send_at)
+    send_short_at = mainloop.index(
+        "if (!bcrelay_send_succeeded((ssize_t)nrsent, packet_len))", send_at
+    )
+    success_at = mainloop.index("Successfully relayed %d bytes", send_at)
+    success_log_at = mainloop.index(
+        'logstr_cntr = sprintf(logstr, "%s ", iflistLogRToString(', send_at
+    )
+    success_marker_at = mainloop.index("relayed_any = 1;", send_at)
+    summary_at = mainloop.index(
+        'if (vnologging == 0 && relayed_any)', send_at
+    )
+    if not send_at < send_error_at < send_short_at < success_at:
+        raise AssertionError("failed or incomplete sends must not reach success output")
+    if not success_at < success_log_at < success_marker_at < summary_at:
+        raise AssertionError("only complete sends may enter the successful relay log")
+    if "continue;" not in mainloop[send_error_at:send_short_at]:
+        raise AssertionError("transient send errors must skip success accounting")
+    if "continue;" not in mainloop[send_short_at:success_at]:
+        raise AssertionError("short sends must skip success accounting")
     if "struct packet *ipp_p" in mainloop or "ipp_p->" in mainloop:
         raise AssertionError("fixed packet overlay must not return")
 
-    function = extract_function(source)
+    function = extract_function(source, SIGNATURE)
+    send_function = extract_function(source, "bcrelay_send_succeeded(")
     compiler = shutil.which("cc")
     if not compiler:
         raise SystemExit("C compiler is required for the BCrelay parser regression")
@@ -221,7 +258,8 @@ def main() -> None:
         root = Path(tmp)
         harness = root / "bcrelay_packet_parser.c"
         executable = root / "bcrelay_packet_parser"
-        harness.write_text(PREAMBLE + "\n" + function + "\n" + TESTS,
+        harness.write_text(
+            PREAMBLE + "\n" + send_function + "\n" + function + "\n" + TESTS,
                            encoding="utf-8")
         build = subprocess.run(
             [compiler, "-std=gnu89", "-Wall", "-Wextra", "-Werror",

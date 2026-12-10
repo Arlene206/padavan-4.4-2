@@ -146,6 +146,12 @@ static void mainloop(int argc, char **argv);
  * Packet sockets may also deliver non-IP traffic and short or fragmented IP
  * packets, so every offset must be checked against captured and declared sizes.
  */
+static int
+bcrelay_send_succeeded(ssize_t send_result, size_t packet_len)
+{
+  return packet_len != 0 && send_result >= 0 &&
+         (size_t)send_result == packet_len;
+}
 static int bcrelay_parse_ipv4_udp_packet(unsigned char *buf, size_t buf_len,
                                          struct iphdr **ip_out,
                                          struct udphdr **udp_out,
@@ -693,6 +699,7 @@ static void mainloop(int argc, char **argv)
           {
             int nrsent;
             int ifindex_to_exclude = iflist[i].index;
+            int relayed_any = 0;
 
             NVBCR_PRINTF(("is an UDP BROADCAST (dstPort=%d, srcPort=%d) (with TTL!=1 and UDP_CHKSUM!=0)\n\n",
                            ntohs(udp->dest), ntohs(udp->source)));
@@ -761,7 +768,8 @@ static void mainloop(int argc, char **argv)
                  * there is no need to concern about the physical/link layer header because it is
                  * filled in automatically (based on the contents of sa).
                  */
-                if ((nrsent = sendto(cur_ifsnr[j].sock_nr, ip, packet_len, MSG_DONTWAIT|MSG_DONTROUTE, (struct sockaddr *)&sa, salen)) < 0)
+                nrsent = sendto(cur_ifsnr[j].sock_nr, ip, packet_len, MSG_DONTWAIT|MSG_DONTROUTE, (struct sockaddr *)&sa, salen);
+                if (nrsent < 0)
                 {
                   if (errno == ENETDOWN) {
                     syslog(LOG_NOTICE, "ignored ENETDOWN from sendto(), a network interface was going down?");
@@ -773,15 +781,23 @@ static void mainloop(int argc, char **argv)
                     syslog(LOG_ERR, "mainloop: Error, sendto failed! (rv=%d, errno=%d)", nrsent, errno);
                     exit(1);
                   }
+                  continue;
+                }
+                if (!bcrelay_send_succeeded((ssize_t)nrsent, packet_len)) {
+                  syslog(LOG_ERR, "mainloop: incomplete sendto result (rv=%d, expected=%u)",
+                         nrsent, (unsigned int)packet_len);
+                  continue;
                 }
                 NVBCR_PRINTF(("Successfully relayed %d bytes \n", nrsent));
                 if (vnologging == 0) {
                   logstr_cntr = sprintf(logstr, "%s ", iflistLogRToString(&(iflist[j]), j, &(cur_ifsnr[j])));
                   logstr += logstr_cntr;
                 }
+                relayed_any = 1;
               }
             }
-            if (vnologging == 0) syslog(LOG_INFO, "%s", log_relayed);
+            if (vnologging == 0 && relayed_any)
+              syslog(LOG_INFO, "%s", log_relayed);
           } else {
             NVBCR_PRINTF(("is NOT an UDP BROADCAST (with TTL!=1 and UDP_CHKSUM!=0)\n\n"));
           }
