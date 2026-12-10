@@ -3,39 +3,40 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main`: `95091bb4e449f759e87c0f97ae892005fdbde79b` — `test(wan6): align callback workflow with shared recovery helper`.
+- Current `main`: `1e346e230748894048fea6108ee0be0d888f7dc2` — `fix(wan6): declare SIT identity callback before startup use`.
 - One-time startup recovery was already completed. The immutable backup branch `backup/pre-plugin-overhaul-2026-11-14` remains the verified snapshot at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat its audit or modify it without concrete need.
-- Development remains directly on `main`. No feature branch, PR, reset, force push or force update was used. Multi-file changes are published through a complete tree and single commit, followed by a non-forced `update_ref` with the observed expected SHA.
-- The DHCP route ownership invariants below remain in force: restore only lock-captured owner-manifest entries, never infer installed routes from NVRAM strings, never resurrect routes already absent, preserve `dr_enable_x`, and only restore legacy gateway routes when the exact delete succeeded. Incomplete persisted gateway/address/netmask snapshots continue to fail closed and retain metadata for retry.
+- Development remains directly on `main`. No feature branch, PR, reset, force push or force update was used. Multi-file changes are published through one complete tree and one commit, then a non-forced `update_ref` with the observed expected SHA.
+- DHCP route ownership invariants remain mandatory: restore only lock-captured owner-manifest entries, never infer installed routes from NVRAM option strings, never resurrect routes already absent, preserve `dr_enable_x`, and restore legacy gateway routes only when the exact delete succeeded. Incomplete persisted gateway/address/netmask snapshots fail closed and retain metadata for retry.
 
 ## Active task and current verification
 
-The latest bounded P1 source fix is the BusyBox ZeroConf callback rollback correction. Before `ed86414d5cd29fc3c73aeada149b3189d1474492`, zcip called a generic `deconfig` after any failed `config` callback. That was destructive when `zcip_bound()` / `zcip_viptv_bound()` rejected takeover during the prior-DHCP-route preflight before mutating the interface: generic deconfig could clear the previous address, delete routes, and clear IPTV lease metadata. The callback already owns its rollback for interface and NVRAM publication failures. The config-failure branch now logs and exits without generic deconfig; conflict recovery keeps its explicit deconfig and fail-closed checks.
+The active P1 area remains WAN IPv6 startup/teardown and DHCP/ZeroConf route ownership. The broad `wan6_down()` / SIT IPv4 route-record audit was already completed once: no-interface cleanup retains the `sit_route4` record on a real route-delete error; the metadata helper only clears DNS/interface-name fields; native IPv6 route deletion through `eval("ip", ...)` returns a child exit status, not errno `ESRCH/ENODEV`, so do not normalize all nonzero child exits as absent routes.
 
-Completed commits on the current line:
-- `ed86414d5cd29fc3c73aeada149b3189d1474492` — changed BusyBox `zcip.c` config-callback failure handling and added a Python source contract.
-- `986e36395c9b2dabc2cb0e9831c2facbde1be5b5` — retained `ifname6=sit1` as a WAN IPv6 recovery handle when failed SIT startup cannot remove the incomplete tunnel.
-- `1d96cc963b20d1a1b451042b648233f66afcfecf` — updated native/SIT WAN IPv6 checkers to the shared recovery-identity helper.
-- `20bb2f2a8036a7c6506d189a7fe5b2ad33b409f2` — fixed the whitespace-normalized zcip checker, strengthened both WAN/IPTV preflight assertions, and added `networking/zcip.c` to the XY-C1 path filter.
-- `95091bb4e449f759e87c0f97ae892005fdbde79b` — updated the embedded WAN DHCP workflow assertion to the shared IPv6 recovery helper name after the preceding callback run exposed the stale expectation.
+Recent source and checker fixes:
+- `ed86414d5cd29fc3c73aeada149b3189d1474492` — BusyBox zcip config-callback failure no longer calls generic `deconfig`. WAN/IPTV ZeroConf callbacks can reject takeover before touching the interface; generic deconfig would erase a valid prior address/routes/lease metadata. Callback-local rollback remains responsible for partial changes, while ARP-conflict deconfig remains intact and fail-closed.
+- `986e36395c9b2dabc2cb0e9831c2facbde1be5b5` — retain the SIT `ifname6=sit1` recovery handle when tunnel cleanup fails, so later WAN teardown can retry removal.
+- `1d96cc963b20d1a1b451042b648233f66afcfecf` — align native/SIT source checkers with the shared recovery-identity helper.
+- `20bb2f2a8036a7c6506d189a7fe5b2ad33b409f2` — normalize the zcip source checker, assert both WAN/IPTV preflight failures return before interface mutation, and add BusyBox `networking/zcip.c` to XY-C1 build path filters.
+- `95091bb4e449f759e87c0f97ae892005fdbde79b` — fix the embedded callback-workflow assertion for the renamed WAN6 recovery helper.
+- `1e346e230748894048fea6108ee0be0d888f7dc2` — fix a real XY-C1 compile failure: `start_sit_tunnel()` used static callback `wan6_identity_set_value()` before its definition, with no prototype. Added the matching forward declaration and an ordering assertion to `check_wan6_sit_identity_rollback.py`.
 
-Exact-SHA validation on current `main` `95091bb4e449f759e87c0f97ae892005fdbde79b`:
-- WAN DHCP callback state stability #48554172570: PASS (includes the zcip callback regression and the embedded WAN6 rollback contract).
-- AI handoff documentation contract #48554172365: PASS.
-- HTTPD Authentication and Security #48554172406: PASS.
-- Workflow file-size guard #48554172460: PASS.
-- XY-C1 firmware validation is being run against cumulative production source SHA `20bb2f2a8036a7c6506d189a7fe5b2ad33b409f2` by run #48553828104. All 48 setup/host-side checks passed; `Build XY-C1` was still IN_PROGRESS at last inspection and TRX verification/artifact upload had not started. Do not report firmware or TRX PASS until those steps complete. This run includes the zcip source and the SIT recovery code; later `95091` changed only the workflow's embedded checker assertion.
-- Earlier failures were checker-only and have been superseded: `ed86414` run #48553259033 expected a spaced diagnostic after whitespace compaction; corrected in `20bb2f`. `20bb2f` run #48553827422 then failed only on the embedded checker still expecting `wan6_native_identity_retain()`; corrected in `95091`. No production source rollback was required.
-- No local full firmware build, TRX artifact, or physical-router test is claimed. Hardware L4 remains NOT VERIFIED.
+Exact-SHA Actions for source commit `1e346e230748894048fea6108ee0be0d888f7dc2`:
+- PASS: WAN DHCP callback #48555222185; WAN route status #48555222173; WAN IPv6 native route rollback #48555222254; DHCPv6 client config durability #48555222262; DHCPv6 IA/delegated prefix #48555222337; IPv6 service-type checked-read #48555222283; 6rd border relay #48555222591; WAN IPv6 static DNS #48555222629; AP/router checked-consumer #48555222251; process lifecycle #48555222378; HTTPD security #48555222321; NVRAM transaction boundary #48555222303.
+- XY-C1 firmware run #48555222284: 48 host-side setup/check steps passed; `Build XY-C1` was IN_PROGRESS at last inspection. Its predecessor run #48553828104 on `20bb2f2` FAILED in the compiler because of the missing `wan6_identity_set_value` prototype (not because of zcip); the prototype fix is in `1e346e2`. Do not report build/TRX PASS until #48555222284 finishes and its TRX/artifact steps pass.
+- Current source status includes the zcip fix and SIT recovery fix. No physical-router test is claimed.
+
+The documentation checkpoint `2fafbf660e09124d1e9abeb116ab2c2dc95be08b` passed AI handoff docs contract #48554667506; all seven other exact-head side regressions on that documentation commit also passed.
 
 ## Next task
 
-1. Inspect exact run #48553828104 until its final conclusion. If `Build XY-C1` fails, inspect the precise failing step/log and fix only the confirmed cause; if PASS, verify the separate `Verify TRX output` and artifact steps.
-2. Continue independent WAN/IPTV ZeroConf lifecycle review, focusing on the monitor's conflict-recovery and deconfig branches. Preserve the distinction: config rejection must not invoke generic deconfig, but a monitor-owned address that loses an ARP conflict still requires teardown; deconfig failure must stop conflict recovery rather than silently start probing another candidate.
-3. Do not repeat the already-completed broad `wan6_down()` / SIT IPv4 route-record review. Its no-interface path retains the `sit_route4` record on real delete failure; the new SIT recovery-identity fix is now covered by dedicated GNU89 policy tests and source contracts. Resume there only with new evidence.
-4. Update this handoff and `dev_log.md` after the next bounded source/CI result. Keep exact SHA/run status distinct; treat active builds as PENDING, not PASS.
+1. Verify XY-C1 run #48555222284 after the callback prototype fix. If it fails, inspect the exact compile/link diagnostic; otherwise verify TRX output and artifact upload.
+2. Wire the existing SIT integration checker `scripts/check_wan6_sit_identity_rollback.py` into `.github/workflows/wan6-native-route-rollback.yml`, including its script and `wan_ipv4_endpoint_policy.h` in both push and pull-request path filters. This prevents the recently strengthened SIT rollback/forward-declaration contract from remaining an unexecuted checker.
+3. Continue review only after those results. Candidate bounded audit: determine whether one-shot ZeroConf IPTV startup intentionally reports only daemon-launch status or needs a bounded startup-result handshake. `start_udhcpc_viptv()` verifies a live PID identity; `start_zcip_viptv()` invokes daemonizing `zcip -q` and returns the launcher status before its config callback. Do not switch to foreground with an arbitrary alarm timeout: terminating the child during a NVRAM/interface callback could interrupt transactional rollback. Confirm intended async semantics before changing code.
+4. Keep current and parent-SHA statuses separate. Update this handoff and `dev_log.md` after the workflow-wiring/test result.
 
 ## Source commits completed in this session
+
+
 
 
 

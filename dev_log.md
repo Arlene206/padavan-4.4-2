@@ -1,3 +1,14 @@
+## 2026-12-10 — Fix SIT callback compile failure and wire its integration checker
+
+- The cumulative XY-C1 build for `20bb2f2a8036a7c6506d189a7fe5b2ad33b409f2`, run #48553828104, failed during `Build XY-C1` with the target compiler diagnostic `net_wan6.c:1618:33: error: 'wan6_identity_set_value' undeclared`. The static callback was defined later in the translation unit and had no preceding declaration.
+- Main commit `1e346e230748894048fea6108ee0be0d888f7dc2` (parent `2fafbf660e09124d1e9abeb116ab2c2dc95be08b`) added the matching forward declaration before `start_sit_tunnel()` and extended `check_wan6_sit_identity_rollback.py` to assert exactly one declaration precedes the caller and one definition follows it. The XY-C1 rerun #48555222284 is IN_PROGRESS at `Build XY-C1`; 48 preceding checks passed at checkpoint.
+- Other exact-SHA `1e346e2` checks: WAN DHCP callback #48555222185 PASS; WAN route status #48555222173 PASS; WAN IPv6 native rollback #48555222254 PASS; DHCPv6 config durability #48555222262 PASS; DHCPv6 IA/delegated-prefix #48555222337 PASS; IPv6 service type #48555222283 PASS; 6rd #48555222591 PASS; static DNS #48555222629 PASS; AP/router checked consumer #48555222251 PASS; process lifecycle #48555222378 PASS; HTTPD #48555222321 PASS; NVRAM transaction boundary #48555222303 PASS.
+- The prior zcip regression remains validated at current source line: exact-head WAN DHCP callback #48554172570 PASS on `95091bb`; AI handoff #48554172365, HTTPD #48554172406 and workflow-size guard #48554172460 also PASS.
+- Found that `scripts/check_wan6_sit_identity_rollback.py` had been strengthened but was not invoked by any workflow. Wired it into `wan6-native-route-rollback.yml`, added its own path trigger and the additional `wan_ipv4_endpoint_policy.h` dependency to push/PR filters. Its source integration assertions supplement the existing GNU89/ASan/UBSan WAN6 identity policy fixture. The resulting workflow run will be checked on its exact commit.
+- No successful XY-C1 build/TRX artifact or hardware test is claimed until the new exact-SHA build reaches final PASS.
+
+---
+
 ## 2026-12-10 — Verify ZeroConf rollback fix and align the shared WAN6 checker contract
 
 - Current main parent SHA: `20bb2f2a8036a7c6506d189a7fe5b2ad33b409f2`. The concurrent follow-up `95091bb4e449f759e87c0f97ae892005fdbde79b` updated the embedded WAN DHCP callback workflow assertion to expect `wan6_identity_retain_recovery_handle()`, matching the shared helper introduced by the SIT recovery-identity fix. No production code was changed in this follow-up.
