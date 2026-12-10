@@ -508,16 +508,18 @@ assert '#include "wan_ifname_policy.h"' in wifi
 apcli_wan_compact = "".join(apcli_wan.split())
 apcli_mode_read_at = apcli_wan_compact.index("ap_mode_status=get_ap_mode_status(&is_ap_mode)")
 apcli_mode_error_at = apcli_wan_compact.index("if(ap_mode_status!=0)", apcli_mode_read_at)
-apcli_manual_read_at = apcli_wan_compact.index("get_wan_unit_value_copy_status(0,\"ifname\",man_ifname_nvram,sizeof(man_ifname_nvram))")
-apcli_manual_error_at = apcli_wan_compact.index("if(ifname_status!=0)", apcli_manual_read_at)
+apcli_snapshot_at = apcli_wan_compact.index("wireless_apcli_wan_snapshot_status(man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname)")
+apcli_manual_error_at = apcli_wan_compact.index("if(ifname_status!=0)", apcli_snapshot_at)
 apcli_manual_copy_at = apcli_wan_compact.index("wan_ifname_copy(man_ifname,sizeof(man_ifname),man_ifname_nvram)")
 apcli_manual_copy_error_at = apcli_wan_compact.index("if(ifname_status!=0)", apcli_manual_copy_at)
 apcli_restart_at = apcli_wan_compact.index("full_restart_wan()")
-assert (apcli_mode_read_at < apcli_mode_error_at < apcli_manual_read_at <
+assert (apcli_mode_read_at < apcli_mode_error_at < apcli_snapshot_at <
         apcli_manual_error_at < apcli_manual_copy_at < apcli_manual_copy_error_at <
         apcli_restart_at and
         "man_ifname[0]='\\0';" in apcli_wan_compact and
         "get_man_ifname(0)" not in apcli_wan and
+        "get_wan_unit_value_copy_status(" not in apcli_wan and
+        "get_apcli_wisp_ifname_status(" not in apcli_wan and
         "errno=ifname_status;" in apcli_wan_compact), (
     "AP-client restart decision must use verified router mode and checked manual-interface identity"
 )
