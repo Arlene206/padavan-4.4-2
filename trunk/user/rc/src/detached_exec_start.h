@@ -286,7 +286,6 @@ rc_detached_exec_start_with_ops(char *const argv[], pid_t *child_pid,
 	int cleanup_status = 0;
 	int mask_status;
 	int signal_number;
-	int fd;
 	sigset_t blocked_mask, original_mask;
 	pid_t child;
 	sigset_t empty_mask;
