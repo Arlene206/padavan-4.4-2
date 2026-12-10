@@ -83,4 +83,33 @@ rtdot1x_eapol_type_requires_existing_station(unsigned int type,
 	return type == eapol_logoff || type == encapsulated_asf_alert;
 }
 
+/*
+ * Validate the EAP packet's own length before station lookup. EAPOL's
+ * declared payload may include Ethernet padding; preserve that compatibility
+ * while requiring the complete EAP header and every byte it declares.
+ */
+static inline int
+rtdot1x_eap_packet_length_valid(size_t available_length,
+                                size_t declared_length,
+                                size_t eap_header_length)
+{
+	return eap_header_length != 0 &&
+		declared_length >= eap_header_length &&
+		declared_length <= available_length;
+}
+
+/*
+ * EAPOL-Start and EAPOL-Logoff have no body. Reject malformed control frames
+ * before Ap_get_sta() can consume a station slot.
+ */
+static inline int
+rtdot1x_eapol_control_payload_valid(unsigned int type,
+                                    unsigned int eapol_start,
+                                    unsigned int eapol_logoff,
+                                    size_t payload_length)
+{
+	return (type != eapol_start && type != eapol_logoff) ||
+		payload_length == 0;
+}
+
 #endif /* RTDOT1X_FRAME_BOUNDS_POLICY_H */

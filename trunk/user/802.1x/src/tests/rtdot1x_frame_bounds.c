@@ -129,6 +129,28 @@ test_logoff_and_asf_alert_require_existing_station(void)
 }
 
 
+
+static void
+test_eap_packet_length_is_validated(void)
+{
+	assert(!rtdot1x_eap_packet_length_valid(3U, 3U, 4U));
+	assert(!rtdot1x_eap_packet_length_valid(4U, 3U, 4U));
+	assert(rtdot1x_eap_packet_length_valid(4U, 4U, 4U));
+	assert(rtdot1x_eap_packet_length_valid(7U, 4U, 4U));
+	assert(!rtdot1x_eap_packet_length_valid(7U, 8U, 4U));
+	assert(!rtdot1x_eap_packet_length_valid(7U, 4U, 0U));
+}
+
+static void
+test_eapol_start_and_logoff_require_empty_payloads(void)
+{
+	assert(rtdot1x_eapol_control_payload_valid(1U, 1U, 2U, 0U));
+	assert(!rtdot1x_eapol_control_payload_valid(1U, 1U, 2U, 1U));
+	assert(rtdot1x_eapol_control_payload_valid(2U, 1U, 2U, 0U));
+	assert(!rtdot1x_eapol_control_payload_valid(2U, 1U, 2U, 1U));
+	assert(rtdot1x_eapol_control_payload_valid(0U, 1U, 2U, 8U));
+}
+
 int
 main(void)
 {
@@ -140,6 +162,8 @@ main(void)
 	test_snap_envelope_is_fully_subtracted_before_length_check();
 	test_eapol_layout_rejects_invalid_arguments();
 	test_only_implemented_eapol_types_are_accepted();
+	test_eap_packet_length_is_validated();
+	test_eapol_start_and_logoff_require_empty_payloads();
 	test_logoff_and_asf_alert_require_existing_station();
 	puts("802.1x receive-frame length bounds policy: PASS");
 	return 0;

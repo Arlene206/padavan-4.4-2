@@ -609,8 +609,9 @@ void ieee802_1x_receive(
 {
 	struct sta_info *sta;
 	struct ieee802_1x_hdr *hdr;
+	struct eap_hdr *eap;
 	char SNAP_802_1H[] = {0xaa, 0xaa, 0x03, 0x00, 0x00, 0x00};
-	u16 datalen;
+	u16 datalen, eap_len;
 	size_t header_offset, available_payload_length;
 	int has_snap_header = 0, frame_status;
 
@@ -674,7 +675,40 @@ void ieee802_1x_receive(
 		if (!sta)
 			return;
 	} else {
-		sta = Ap_get_sta(rtapd, sa, apidx, ethertype, SockNum);
+		/*
+	 * Validate type-specific payloads before Ap_get_sta(): malformed frames
+	 * from distinct source addresses must not consume the bounded station
+	 * table or allocate an EAP state machine.
+	 */
+	if (hdr->type == IEEE802_1X_TYPE_EAP_PACKET)
+	{
+		if (datalen < sizeof(*eap))
+		{
+			DBGPRINT(RT_DEBUG_ERROR, "EAP packet is shorter than its header\n");
+			return;
+		}
+		eap = (struct eap_hdr *)(buf + LENGTH_8021X_HDR);
+		eap_len = ntohs(eap->length);
+		if (!rtdot1x_eap_packet_length_valid(
+				(size_t)datalen, (size_t)eap_len, sizeof(*eap)))
+		{
+			DBGPRINT(RT_DEBUG_ERROR,
+				 "Invalid EAP packet length (declared=%u, available=%u)\n",
+				 (unsigned int)eap_len, (unsigned int)datalen);
+			return;
+		}
+	}
+	else if (!rtdot1x_eapol_control_payload_valid(
+			 hdr->type, IEEE802_1X_TYPE_EAPOL_START,
+			 IEEE802_1X_TYPE_EAPOL_LOGOFF, (size_t)datalen))
+	{
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "EAPoL control frame has a non-empty payload (type=%u, length=%u)\n",
+			 (unsigned int)hdr->type, (unsigned int)datalen);
+		return;
+	}
+
+	sta = Ap_get_sta(rtapd, sa, apidx, ethertype, SockNum);
 		if (!sta)
 			return;
 	}
