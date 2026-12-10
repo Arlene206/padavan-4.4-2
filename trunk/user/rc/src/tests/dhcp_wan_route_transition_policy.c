@@ -116,6 +116,22 @@ test_previous_gateway_cleanup_requires_usable_unicast(void)
 }
 
 static void
+test_iptv_direct_gateway_sentinel_is_exact_and_scoped(void)
+{
+	assert(!dhcp_wan_route_transition_old_gateway_is_valid("0.0.0.0"));
+	assert(dhcp_wan_route_transition_old_gateway_is_valid_or_direct("0.0.0.0"));
+	assert(dhcp_wan_route_transition_old_gateway_is_valid_or_direct("192.0.2.1"));
+	assert(!dhcp_wan_route_transition_old_gateway_is_valid_or_direct(NULL));
+	assert(!dhcp_wan_route_transition_old_gateway_is_valid_or_direct(""));
+	assert(!dhcp_wan_route_transition_old_gateway_is_valid_or_direct("0.0.0.1"));
+	assert(!dhcp_wan_route_transition_old_gateway_is_valid_or_direct("127.0.0.1"));
+	assert(!dhcp_wan_route_transition_old_gateway_is_valid_or_direct("224.0.0.1"));
+	assert(!dhcp_wan_route_transition_old_gateway_is_valid_or_direct("240.0.0.1"));
+	assert(!dhcp_wan_route_transition_old_gateway_is_valid_or_direct("255.255.255.255"));
+	assert(!dhcp_wan_route_transition_old_gateway_is_valid_or_direct("192.0.2.999"));
+}
+
+static void
 test_route_transition_attempts_all_deletes_and_both_rollbacks(void)
 {
 	struct dhcp_wan_route_transition_fixture fixture;
@@ -454,6 +470,7 @@ int
 main(void)
 {
 	test_previous_gateway_cleanup_requires_usable_unicast();
+	test_iptv_direct_gateway_sentinel_is_exact_and_scoped();
 	test_route_transition_attempts_all_deletes_and_both_rollbacks();
 	test_route_transition_treats_absent_routes_as_success();
 	test_route_transition_snapshot_abort_keeps_primary_error();

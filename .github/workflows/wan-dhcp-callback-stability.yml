@@ -704,9 +704,15 @@ jobs:
           restore_routes = body(source, "wan_dhcp_restore_old_routes(void *opaque)")
           assert "route_add(ifname, context->route_metric" in restore_routes
           assert "if (context->restore_host_route &&" in restore_routes
+          assert "context->allow_direct_gateway ?" in restore_routes
+          assert "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(context->old_gateway)" in restore_routes
+          assert "route_context.allow_direct_gateway = 0;" in callback
+          assert "route_context.allow_direct_gateway = 1;" in viptv_bound
           assert "dhcp_wan_route_setup_retry_required(int route_setup_status)" in route_policy
           assert "dhcp_wan_bound_retry_required(int lease_error, int route_setup_status," in route_policy
           assert "test_lease_error_forces_renew_rebind" in route_retry_test
+          assert "test_iptv_direct_gateway_sentinel_is_exact_and_scoped" in route_retry_test
+          assert "test_iptv_direct_gateway_sentinel_is_exact_and_scoped();" in route_retry_test
           assert "dhcp_wan_bound_retry_required(EADDRINUSE, 0, 0)" in route_retry_test
           assert "dhcp_wan_bound_retry_required(0, EIO, 0)" in route_retry_test
           assert "dhcp_wan_bound_retry_required(0, 0, EIO)" in route_retry_test
@@ -1043,6 +1049,7 @@ jobs:
           assert snapshot_call < snapshot_failure < route_delete
           assert "return route_status;" in viptv_deconfig[snapshot_failure:route_delete]
           assert "route_result = route_del(" in viptv_deconfig
+          assert "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway)" in viptv_deconfig
           assert "preserving lease metadata for retry" in viptv_deconfig
           assert "wan_dhcp_nvram_publish_values(" not in viptv_deconfig
           viptv_dhcp_deconfig = body(source, "udhcpc_viptv_deconfig(char *man_ifname)")

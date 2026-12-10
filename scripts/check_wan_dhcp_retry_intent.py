@@ -89,8 +89,21 @@ verify_callback("udhcpc_viptv_bound", "man_ifname", '"manv_"')
 # usable-unicast validation on both delete and rollback paths.
 route_restore = function_region("wan_dhcp_restore_old_routes")
 require(
+    "context->allow_direct_gateway ?" in route_restore and
+    "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(context->old_gateway)" in route_restore and
     "dhcp_wan_route_transition_old_gateway_is_valid(context->old_gateway)" in route_restore,
-    "old DHCP default/host routes are restored only for a usable unicast gateway",
+    "route rollback allows the exact on-link sentinel only for IPTV",
+)
+wan_bound = function_region("udhcpc_bound")
+require(
+    "route_context.allow_direct_gateway = 0;" in wan_bound,
+    "normal WAN route cleanup does not allow the direct-route sentinel",
+)
+viptv_bound = function_region("udhcpc_viptv_bound")
+require(
+    "route_context.allow_direct_gateway = 1;" in viptv_bound and
+    "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway), 1," in viptv_bound,
+    "IPTV route transition deletes and can restore an on-link default route",
 )
 wan_bound = function_region("udhcpc_bound")
 require(
@@ -104,8 +117,8 @@ require(
 )
 viptv_deconfig = function_region("manv_route_deconfig")
 require(
-    "if (dhcp_wan_route_transition_old_gateway_is_valid(old_gateway))" in viptv_deconfig,
-    "IPTV DHCP deconfig validates persisted default gateway before route deletion",
+    "if (dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway))" in viptv_deconfig,
+    "IPTV DHCP deconfig removes both usable-unicast and exact on-link default gateways",
 )
 man_down = function_region("man_down_internal")
 require(

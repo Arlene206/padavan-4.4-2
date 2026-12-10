@@ -2,6 +2,7 @@
 #define DHCP_WAN_ROUTE_TRANSITION_POLICY_H
 
 #include <errno.h>
+#include <string.h>
 #include "dhcp_lease_policy.h"
 
 typedef int (*dhcp_wan_route_transition_operation)(void *context);
@@ -22,6 +23,18 @@ static inline int
 dhcp_wan_route_transition_old_gateway_is_valid(const char *gateway)
 {
 	return dhcp_lease_ipv4_gateway_is_valid(gateway);
+}
+
+/*
+ * RFC3442 permits 0.0.0.0 as an on-link next hop. The IPTV callback installs
+ * that exact sentinel as a direct default route, so its teardown/rollback must
+ * recognize it without weakening persisted-gateway checks for normal WAN.
+ */
+static inline int
+dhcp_wan_route_transition_old_gateway_is_valid_or_direct(const char *gateway)
+{
+	return (gateway && strcmp(gateway, "0.0.0.0") == 0) ||
+		dhcp_wan_route_transition_old_gateway_is_valid(gateway);
 }
 
 /*
