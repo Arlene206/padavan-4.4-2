@@ -417,6 +417,10 @@ assert standalone_config.index("file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG)")
 )
 assert "if(account_lock_fd<0)" in standalone_config
 assert standalone_config.count("file_unlock(account_lock_fd)") == 2
+assert "saved_errno=errno>0?errno:EIO;" in standalone_config
+assert standalone_config.index("saved_errno=errno>0?errno:EIO;") < standalone_config.index(
+    "file_unlock(account_lock_fd)"
+)
 assert standalone_config.index("samba_config_transaction_lock_release(lock_fd)") < standalone_config.rindex(
     "file_unlock(account_lock_fd)"
 )

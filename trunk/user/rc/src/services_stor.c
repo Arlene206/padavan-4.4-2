@@ -1669,8 +1669,9 @@ write_smb_conf(void)
 	lock_fd = samba_config_transaction_lock_acquire(
 		SAMBA_CONFIG_TRANSACTION_LOCK_FILE);
 	if (lock_fd < 0) {
+		saved_errno = errno > 0 ? errno : EIO;
 		logmessage("Samba Server", "cannot lock Samba configuration publication (errno %d)",
-			   errno ? errno : EIO);
+			   saved_errno);
 		file_unlock(account_lock_fd);
 		errno = saved_errno;
 		return -1;
