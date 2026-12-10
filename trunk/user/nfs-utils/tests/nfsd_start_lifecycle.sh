@@ -52,7 +52,7 @@ case "$name" in
 		if [ -n "${RACE_NFS_STATE_TARGET:-}" ] &&
 		   [ "$mv_destination" = "$RACE_NFS_STATE_TARGET" ] &&
 		   [ ! -e "$mv_destination" ] && [ ! -L "$mv_destination" ]; then
-			printf '%s\\n' 'raced-state' > "$mv_destination"
+			printf '%s\n' 'raced-state' > "$mv_destination"
 		fi
 		/usr/bin/mv "$@"
 		exit $?
