@@ -3,26 +3,31 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current live main product-source SHA: `393b724bfc0f65c3fbf6637b9efdf08f0a27efcb`. The next commit is documentation-only and contains this handoff plus its `dev_log.md` milestone entry; fetch the exact live ref and child Actions at takeover.
-- Since the previous handoff, an independent concurrent commit `2c0e034569d230f70b66681f330edd3d182bcced` corrected an AliyunDrive checker. It was preserved unchanged; the latest source work was built as a fast-forward child of that main head.
-- Startup recovery and the required initial main/backup check were completed once in this conversation. Do not repeat the startup audit.
+- Current live `main`: `313a5a3c1c260081aedba5889b8c62852d3195fa`. This is a workflow-only child of the safe code baseline `816e0e46d231be42c65367a18b942e93a39fa959`; the source tree at 816 restores the exact DHCP route implementation/checker/workflow files from `b4543e4`.
+- The retained source fix `b4543e49148ee4090267151dc885ec4d51fc6e0c` handles shared ownership of overlapping classless DHCP routes. The later attempted force-replay split was reverted because it could reinstall NVRAM route strings even when `dr_enable_x` had deliberately prevented those routes from being installed.
+- `313a5a3` changes only `.github/workflows/xy-c1-firmware-validation.yml`: ccache setup now refreshes the apt package index before trying to install ccache. Exact-SHA XY-C1 validation for this workflow fix is still running.
+- Startup recovery and the initial main/backup check were completed once earlier in this conversation. Do not repeat that audit.
 - Development remains on `main`. The immutable `backup/pre-plugin-overhaul-2026-11-14` snapshot was verified during the one-time startup recovery at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify or re-audit it absent a concrete reason.
-- No development branch, PR, force push or reset was used. All changes used complete Git trees and one commit per logical slice, with `force=false` and an `expected_sha` lease on main.
+- No development branch, PR, force push or reset was used. The rollback and workflow fix used complete Git trees and atomic commits, with `force=false` and an `expected_sha` lease on main.
 
 ## Active task
 
-Continue the P1 DHCP route lifecycle review; do not repeat startup recovery or re-audit the frozen backup.
+Continue the P1 DHCP route ownership/lifecycle review without repeating startup recovery or the frozen backup audit.
 
-Concrete defects fixed in the current chain:
-- Dynamic MAN BOUND/renew now accepts an RFC3442 direct default `0.0.0.0/0 via 0.0.0.0` without asking the separate unicast MAN gateway helper to install a second gateway route. The classless route remains under the `wanx_` owner manifest.
-- WAN and IPTV failed BOUND publication now replay the exact pre-transition classless/legacy route strings through the existing route validator and ownership manifest. They no longer suppress restoration after an NVRAM rollback failure or reconstruct a potentially mixed tuple from live NVRAM.
-- LAN BOUND rollback uses the same immutable-snapshot approach through `add_dhcp_routes_from_snapshot()`, including when NVRAM rollback was incomplete.
-- IPTV rollback no longer recreates a second metric-10 direct default when the captured classless route tuple already contains a direct RFC3442 /0. That route is restored exactly once through `manv_` ownership.
+Current safe source baseline is the tree from `b4543e49148ee4090267151dc885ec4d51fc6e0c`, retained by revert commit `816e0e46d231be42c65367a18b942e93a39fa959`. Current main `313a5a3...` adds only the ccache workflow setup fix.
+
+Relevant accepted source behavior:
+- Dynamic MAN BOUND/renew handles an RFC3442 direct default through its classless route-owner manifest, separately from the unicast MAN gateway path.
+- WAN/IPTV and LAN BOUND rollback retain pre-transition DHCP route-option snapshots and replay through the ordinary checked DHCP route installer. This deliberately preserves the existing `dr_enable_x` gate.
+- Shared route ownership from `b4543e4` is retained: an owner must not delete a route still needed by another DHCP route owner, nor claim an arbitrary pre-existing kernel route merely because route creation returns `EEXIST`.
+
+Important rejected approach:
+- Commit `66b91c82230dc302aaaa31e30114363f06c7fde2` introduced a `control_dhcp_routes_internal(..., restore_snapshot)` bypass that ignored `dr_enable_x` when replaying saved NVRAM strings. That is unsafe: if DHCP dynamic routes were disabled before the transition, the saved strings may exist while the owner manifest has no such installed routes. Force-replay could therefore activate routes that were deliberately disabled. Its dependent checker/workflow changes (`2db4434`, `f404c90`) were also removed. Do not reintroduce this bypass. A future exact-rollback design must capture and restore the actual owned manifest state, not infer prior installation from NVRAM options alone.
 
 Next bounded review:
-1. Trace `wan_dhcp_restore_old_routes()`, `manv_route_deconfig()`, and the normal WAN/MAN teardown callbacks for direct and unicast classless defaults. Preserve the intended distinction: classless routes live in the owner manifest; legacy gateway defaults may additionally use their normal interface metric.
-2. Verify that no other rollback path adds an owner-managed route before replaying its snapshot. The ownership layer intentionally does not claim an untracked pre-existing kernel route merely because `route_add()` returns EEXIST.
-3. Check exact-SHA XY-C1 Firmware Validation #48531203809. The focused WAN DHCP transition C regression and source contracts already passed on this SHA; diagnose any later build/TRX failure separately. Make further source changes only for a reproducible defect.
+1. Finish checking the XY-C1 firmware run on `313a5a3c1c260081aedba5889b8c62852d3195fa`; the workflow now enables apt-index refresh before ccache setup. Inspect whether it reaches `Build XY-C1` and TRX verification.
+2. Continue the shared DHCP route-owner teardown and rollback review: verify that overlapping direct/unicast classless defaults remain scoped to their manifests across normal WAN, MAN and IPTV teardown.
+3. Revisit `dr_enable_x` transition semantics only with a concrete route-state reproduction. Keep current ordinary install/restore gating unless actual manifest-state preservation is designed and tested.
 
 ## Source commits completed in this session
 
@@ -41,27 +46,37 @@ Next bounded review:
 - `8af2ae053bbb130a548058651f083dba91487271` — `test(wan): align DHCP rollback and MAN gateway contracts`. Fixed the MAN gateway checker normalization and extended callback integration assertions for immutable route restoration and normal-WAN/IPTV snapshot wiring.
 - `2aaa55a627be0641bb190a1a6303018ecd4b3965` — `fix(lan): restore DHCP routes from pre-transition snapshot`. Added `add_dhcp_routes_from_snapshot()` and changed LAN cleanup/publication failure recovery to replay the captured previous route tuple even when NVRAM rollback was incomplete. Extended the callback integration contract.
 - `393b724bfc0f65c3fbf6637b9efdf08f0a27efcb` — `fix(wan): keep IPTV direct defaults with DHCP route owner`. During IPTV rollback, skip the legacy metric-10 default restore if the captured RFC3442/option-249 list already contains direct `0.0.0.0/0`; replay it once through the `manv_` route owner manifest. Added precedence, invalid-input and direct-default regressions plus source integration checks.
+- `b4543e49148ee4090267151dc885ec4d51fc6e0c` — `fix(wan): keep classless defaults under shared route ownership`. Retained fix for shared DHCP classless routes: cleanup follows owner manifests and must not remove routes still referenced by another owner. Exact-SHA WAN DHCP callback, WAN route operation and WAN IPv4 tests passed; its XY-C1 job failed before build at ccache package installation (apt could not locate ccache).
+- `66b91c82230dc302aaaa31e30114363f06c7fde2` — `fix(wan): restore DHCP routes despite live feature toggle`. Reverted by `816e0e4`: its snapshot-only bypass ignored `dr_enable_x` and could install saved DHCP route strings that had never been installed while the setting was disabled. This is not an accepted source fix.
+- `2db4434da559ecf096d262526f7eb341dbe1fa16` and `f404c90c2420cd45e32cd416a33b02eb4a194245` — checker/workflow adaptations to the temporary internal-function split; reverted together with that split.
+- `816e0e46d231be42c65367a18b942e93a39fa959` — `revert(wan): preserve DHCP dynamic-route disable semantics`. One atomic eight-file restore to the exact `b4543e4` versions of the WAN source, DHCP policy/test and dependent checker/workflow files. This retains the shared-route-ownership fix while removing the force-replay bypass and its dependent test contracts.
+- `313a5a3c1c260081aedba5889b8c62852d3195fa` — `fix(ci): refresh apt index before ccache setup`. Set `update-package-index: true` on the XY-C1 ccache action after exact b454 Actions showed package installation failing before firmware compilation because apt could not locate ccache.
+
 
 ## Verification boundary
 
-- Exact source SHA `393b724bfc0f65c3fbf6637b9efdf08f0a27efcb` includes the IPTV direct-default ownership correction and its tests/checkers.
-- Exact-SHA Actions on `393b724bfc0f65c3fbf6637b9efdf08f0a27efcb`:
-  - WAN DHCP callback state stability #48531203780: PASS. This includes compilation/execution of `tests/dhcp_wan_route_transition_policy.c`, retry-intent source check, and callback interface/publication order integration check.
-  - WAN route operation status #48531203962: PASS.
-  - WAN IPv4 connectivity status #48531204086: PASS.
-  - AI handoff documentation contract #48531203923: PASS on this source SHA; the documentation-only child commit in this handoff must be checked again.
-  - Workflow file-size guard #48531204014: PASS.
-  - NVRAM transaction boundary audit #48531203925: PASS.
-  - XY-C1 Firmware Validation #48531203809: IN_PROGRESS at checkpoint. Checkout and preceding policy checks passed; the remaining `Build XY-C1` and TRX verification steps had not completed. Do not claim a firmware/TRX artifact until this exact run completes.
-- Exact checks on preceding source SHA `2aaa55a627be0641bb190a1a6303018ecd4b3965` also passed for WAN DHCP callback #48530291468, WAN IPv4 #48530291341, WAN route operation #48530290947, AI handoff contract #48530290901 and workflow file size #48530290952. Its XY-C1 #48530292018 was still running at the last check and is superseded for source validation by #48531203809.
-- Earlier focused WAN IPv4 endpoint policy test was locally compiled/executed with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan: PASS. New DHCP route-transition policy regression passed in the exact-SHA callback workflow above.
-- No full local firmware build or physical-router test is claimed. Hardware L4 remains NOT VERIFIED.
+- Retained source baseline is `b4543e49148ee4090267151dc885ec4d51fc6e0c`; revert `816e0e46d231be42c65367a18b942e93a39fa959` restores its eight affected implementation/test/checker/workflow files. Main then received only the ccache workflow fix `313a5a3c1c260081aedba5889b8c62852d3195fa`.
+- Exact-SHA Actions on revert SHA `816e0e46d231be42c65367a18b942e93a39fa959`:
+  - WAN DHCP callback #48533799745: PASS.
+  - WAN route operation status #48533800362: PASS.
+  - WAN IPv4 connectivity #48533799566: PASS.
+  - Workflow file-size guard #48533799630: PASS.
+  - AI handoff documentation contract #48533799757: PASS.
+  - XY-C1 Firmware Validation #48533799790: IN_PROGRESS at the ccache setup step at last inspection; its workflow still had the old `update-package-index` setting.
+- Exact-SHA Actions on current main `313a5a3c1c260081aedba5889b8c62852d3195fa`:
+  - Workflow file-size guard #48534096091: PASS.
+  - AI handoff documentation contract #48534096515: PASS.
+  - HTTPD authentication/security regression #48534096177: PASS.
+  - XY-C1 Firmware Validation #48534096144: IN_PROGRESS at ccache setup after the new apt-index refresh setting. No `Build XY-C1` or TRX result is yet claimed.
+- On retained source SHA `b4543e49148ee4090267151dc885ec4d51fc6e0c`, WAN DHCP callback #48532501699, WAN route operation #48532502246, WAN IPv4 #48532501541, workflow size #48532501625, and AI handoff #48532501564 passed. XY-C1 #48532501668 failed at the ccache action before build: `E: Unable to locate package ccache`; it did not reach source compilation.
+- Earlier focused GNU89/Werror/ASan/UBSan WAN IPv4 endpoint policy test passed; the DHCP route transition policy regression on the previous source chain also passed. Do not present tests belonging to reverted code as tests of the retained b454 implementation.
+- No local full firmware build or physical-router test is claimed. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and check exact-SHA Actions for the documentation child created with this handoff. The source parent expected here is `393b724bfc0f65c3fbf6637b9efdf08f0a27efcb`.
-2. Resolve XY-C1 Firmware Validation #48531203809 for the exact source SHA. If it fails, inspect the failing step/log; do not mistake a checker failure for a firmware compile failure. The WAN DHCP callback, WAN route operation, WAN IPv4, NVRAM transaction audit and source-SHA handoff checker already passed.
-3. Continue the bounded classless direct/unicast default teardown and rollback review under Active task. Do not repeat the one-time startup recovery.
+1. Fetch live `main`; expected current tip is `313a5a3c1c260081aedba5889b8c62852d3195fa` (workflow-only ccache fix).
+2. Check exact-SHA XY-C1 run #48534096144. Confirm the ccache step succeeds with `update-package-index: true`; then inspect build/TRX steps. If it fails, use its job logs to distinguish apt/network setup from an actual compile failure.
+3. Continue the bounded DHCP shared-owner/teardown review. The current `dr_enable_x` restore gate is intentional until a real manifest-snapshot design is available. Do not repeat startup recovery or backup audit.
 
 ## Working constraints
 
@@ -70,7 +85,7 @@ Next bounded review:
 - For a logical code slice, fetch the latest main ref and relevant source/test files, create all blobs, one complete tree and one commit, then update main with `force=false` and the exact parent `expected_sha`. On a rejected lease, inspect the new head and rebuild; never force-push.
 - Test the smallest policy fixture with GNU89/Werror and the repository's ASan/UBSan workflow. Then inspect the relevant Actions run by exact `head_sha`; a source-contract failure must be diagnosed separately from a production test/build failure.
 - PENDING checks do not block independent review. Do not repeatedly poll the same run without a useful interval or new evidence.
-- Update `dev_log.md` once per real milestone/commit. It had 55 complete entries before this milestone; this entry brings it to 56, within the 20–119 window. Do not rotate or modify archive indexes.
+- Update `dev_log.md` once per real milestone/commit. It had 56 complete entries before this milestone; this entry brings it to 57, within the 20–119 window. Do not rotate or modify archive indexes.
 - Update this handoff only when the active task, source baseline, exact CI state or next action materially changes. Keep one live checkpoint; Git history is the revision archive.
 - No routine handoff/roadmap snapshots, branch backups or extra PRs. Preserve the frozen backup permanently and do not touch it.
 
