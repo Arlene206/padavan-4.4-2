@@ -55,4 +55,19 @@ rtdot1x_eapol_frame_layout(size_t received_length, int has_snap_header,
 	return 0;
 }
 
+/*
+ * The legacy authenticator only implements these EAPOL message types. Ignore
+ * other types before Ap_get_sta() allocates station state for a new source.
+ */
+static inline int
+rtdot1x_eapol_type_is_handled(unsigned int type,
+                              unsigned int eap_packet,
+                              unsigned int eapol_start,
+                              unsigned int eapol_logoff,
+                              unsigned int encapsulated_asf_alert)
+{
+	return type == eap_packet || type == eapol_start ||
+		type == eapol_logoff || type == encapsulated_asf_alert;
+}
+
 #endif /* RTDOT1X_FRAME_BOUNDS_POLICY_H */

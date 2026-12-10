@@ -779,3 +779,9 @@ for marker in (
 ):
     assert marker in FRAME_TEST
 print("PASS: 802.1x EAPOL/SNAP lengths are normalized before parsing")
+
+assert "rtdot1x_eapol_type_is_handled(" in FRAME_POLICY
+assert EAPOL_RECEIVE.index("rtdot1x_eapol_type_is_handled(") < EAPOL_RECEIVE.index("Ap_get_sta(")
+assert EAPOL_RECEIVE.index("Unsupported EAPoL message type") < EAPOL_RECEIVE.index("Ap_get_sta(")
+assert "test_only_implemented_eapol_types_are_accepted" in FRAME_TEST
+print("PASS: unsupported EAPOL message types are dropped before station allocation")

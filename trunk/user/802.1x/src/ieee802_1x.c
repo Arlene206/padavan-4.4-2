@@ -656,6 +656,17 @@ void ieee802_1x_receive(
 		return;
 	}
 
+	if (!rtdot1x_eapol_type_is_handled(
+			hdr->type, IEEE802_1X_TYPE_EAP_PACKET,
+			IEEE802_1X_TYPE_EAPOL_START,
+			IEEE802_1X_TYPE_EAPOL_LOGOFF,
+			IEEE802_1X_TYPE_EAPOL_ENCAPSULATED_ASF_ALERT))
+	{
+		DBGPRINT(RT_DEBUG_ERROR, "Unsupported EAPoL message type (%d)\n",
+			 hdr->type);
+		return;
+	}
+
 	sta = Ap_get_sta(rtapd, sa, apidx, ethertype, SockNum);
 	if (!sta)
 		return;

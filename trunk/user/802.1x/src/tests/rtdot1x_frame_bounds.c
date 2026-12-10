@@ -103,6 +103,20 @@ test_eapol_layout_rejects_invalid_arguments(void)
 					 &offset, NULL) == EINVAL);
 }
 
+
+static void
+test_only_implemented_eapol_types_are_accepted(void)
+{
+	assert(rtdot1x_eapol_type_is_handled(0, 0, 1, 2, 4));
+	assert(rtdot1x_eapol_type_is_handled(1, 0, 1, 2, 4));
+	assert(rtdot1x_eapol_type_is_handled(2, 0, 1, 2, 4));
+	assert(rtdot1x_eapol_type_is_handled(4, 0, 1, 2, 4));
+	assert(!rtdot1x_eapol_type_is_handled(3, 0, 1, 2, 4));
+	assert(!rtdot1x_eapol_type_is_handled(5, 0, 1, 2, 4));
+	assert(!rtdot1x_eapol_type_is_handled(255, 0, 1, 2, 4));
+}
+
+
 int
 main(void)
 {
@@ -113,6 +127,7 @@ main(void)
 	test_eapol_header_requires_complete_minimum_length();
 	test_snap_envelope_is_fully_subtracted_before_length_check();
 	test_eapol_layout_rejects_invalid_arguments();
+	test_only_implemented_eapol_types_are_accepted();
 	puts("802.1x receive-frame length bounds policy: PASS");
 	return 0;
 }
