@@ -93,7 +93,7 @@ assert "get_apcli_wisp_ifname_status(" not in reconcile_compact
 wan_source = (RC / "net_wan.c").read_text()
 config_wisp = function_body(
     wan_source,
-    "static int\\nconfig_apcli_wisp(void)",
+    "static int\nconfig_apcli_wisp(void)",
 )
 config_wisp_compact = "".join(config_wisp.split())
 assert "get_apcli_wan_snapshot_status(0,man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname)" in config_wisp_compact
