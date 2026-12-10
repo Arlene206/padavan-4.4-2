@@ -1,3 +1,11 @@
+## 2026-12-10 — Complete Samba HMAC-SHA256 header contract
+
+- Extended patch 504 beyond the digest-size correction to repair the same header's malformed include guard: the upstream header had `#ifndef _HMAC_SHA256_H` without a matching `#define _HMAC_SHA256_H`, so repeated direct inclusion could redeclare `struct HMACSHA256Context`.
+- Kept the digest output declaration aligned with the implementation's 32-byte `SHA256_DIGEST_LENGTH`. Verified upstream `crypto.h` includes `sha256.h` before `hmacsha256.h`, matching the existing header's dependency on `SHA256_CTX`.
+- Expanded `scripts/check_samba_hmacsha256_api.py` to require both the guard definition and the 32-byte digest declaration. Exact host and XY-C1 checks are pending on this source SHA.
+
+---
+
 ## 2026-12-10 — Align Samba HMAC-SHA256 digest declaration with implementation
 
 - The exact XY-C1 build log exposed a second Samba 3.6.25 API mismatch: `hmacsha256.h` declared the output as `uint8_t digest[20]`, while `hmacsha256.c` defines the output with `SHA256_DIGEST_LENGTH` (32). GCC emitted `-Warray-parameter`. Array parameters decay to pointers in C, so this is not claimed as an observed runtime overwrite; it is an incorrect public buffer-size contract that can mislead callers and warnings.
