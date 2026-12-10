@@ -597,7 +597,7 @@ for signature, band, bridge_mode in (
 
 assert "if (!all_started)" in function_body(wifi, "start_wifi_apcli_wl(int radio_on)")
 assert "if (!all_started)" in function_body(wifi, "start_wifi_apcli_rt(int radio_on)")
-assert "test_apcli_rollback_attempts_both_steps_and_preserves_primary_error" in (
+assert "test_apcli_rollback_keeps_bridge_when_interface_stop_fails" in (
     RC / "tests/wireless_radio_policy.c"
 ).read_text()
 
