@@ -302,7 +302,12 @@ assert "status < 0" in inic_check
 assert "wireless_radio_status_success(status)" not in inic_check
 assert "wif_control_success(IFNAME_INIC_GUEST, 1)" not in inic_check
 assert inic_check.index(guest_gate) < inic_check.index("status = control_guest_rt(1, 1);")
-assert inic_check.index("wireless_radio_status_success(status)") < inic_check.rindex(disable_return)
+guest_action = "status = control_guest_rt(1, 1);"
+guest_action_pos = inic_check.index(guest_action)
+guest_failure_pos = inic_check.index("if (status < 0)", guest_action_pos)
+guest_failure_log_pos = inic_check.index("iNIC guest AP recovery deferred until the next health check", guest_failure_pos)
+guest_failure_return_pos = inic_check.index(disable_return, guest_failure_pos)
+assert guest_action_pos < guest_failure_pos < guest_failure_log_pos < guest_failure_return_pos
 assert "iNIC guest AP recovery deferred until the next health check (status=%d)" in inic_check
 assert "wireless_guest_schedule_policy.h" in wifi
 schedule_reader = function_body(wifi, "wireless_guest_schedule_read_value(struct nvram_transaction *transaction,")

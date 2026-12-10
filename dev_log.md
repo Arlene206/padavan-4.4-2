@@ -1,3 +1,11 @@
+## 2026-12-10 — Correct iNIC guest-recovery source contract after checked activation refactor
+
+- Exact iNIC signal-lifecycle run #48632761130 on `299a4dc51600c071cc3313f70c50598b778490d0` compiled and passed the GNU89 iNIC signal, guest-schedule, detached-readiness, lifecycle-lock and unsupported-capability regressions. Its source-contract step failed because an old assertion still searched for `wireless_radio_status_success(status)` after `check_inic_mii_rebooted()` had moved to `control_guest_rt(1, 1)`.
+- Corrected the checker to enforce the actual contract: guest recovery is gated by `guest_allowed`; the shared checked activation call must be followed by a negative-status guard, a deferral diagnostic and the existing fail-closed restart-status return. The existing assertion that the obsolete status-success helper is absent remains.
+- No production code changed in this slice. Exact rerun and dependent Actions are pending. Physical-router radio behavior/L4 remains unverified.
+
+---
+
 ## 2026-12-10 — Restore MLME radio control after scheduled-off wireless restart
 
 - Starting main before the radio fix: `39cbfd5859c4f6238b102efdd44522bb8fd27cee`.
