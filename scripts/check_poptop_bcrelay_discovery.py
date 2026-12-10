@@ -11,6 +11,7 @@ HEADER = Path("trunk/user/poptop/pptpd-1.4.0/bcrelay_discovery_policy.h")
 SOURCE = Path("trunk/user/poptop/pptpd-1.4.0/bcrelay.c")
 
 HARNESS = r'''#include <arpa/inet.h>
+#include <errno.h>
 #include <net/if.h>
 #include <netinet/in.h>
 #include <stdio.h>
@@ -80,6 +81,19 @@ int main(void)
         check(!bcrelay_parse_ipsec_option("ipsec0:192.168.1.255",
                                            ifname, sizeof(ifname), NULL),
               "null address output rejected");
+
+        check(bcrelay_discovery_ioctl_error_is_transient(ENODEV),
+              "removed interface is retried");
+        check(bcrelay_discovery_ioctl_error_is_transient(ENXIO),
+              "missing interface is retried");
+        check(bcrelay_discovery_ioctl_error_is_transient(ENETDOWN),
+              "link-down ioctl race is retried");
+        check(bcrelay_discovery_ioctl_error_is_transient(EADDRNOTAVAIL),
+              "not-yet-addressed interface is retried");
+        check(!bcrelay_discovery_ioctl_error_is_transient(EIO),
+              "unexpected discovery ioctl failure remains fatal");
+        check(!bcrelay_discovery_ioctl_error_is_transient(EFAULT),
+              "invalid ioctl memory remains fatal");
 
         check(bcrelay_is_explicit_ipsec_interface("ipsec0", "ipsec0"),
               "explicit IPsec interface is identified");
@@ -242,6 +256,10 @@ def main() -> None:
     ):
         if needle not in source:
             raise AssertionError("explicit IPsec discovery precedence missing: " + needle)
+    if source.count("bcrelay_discovery_ioctl_error_is_transient(saved_errno)") < 5:
+        raise AssertionError("expected transient interface-race handling for all discovery ioctls")
+    if source.count("continue;") < 5:
+        raise AssertionError("transient discovery errors must skip only the current interface")
     if '#include "bcrelay_daemon_policy.h"' not in source:
         raise AssertionError("uClinux daemon argv policy must be shared with the main program")
     if "bcrelay_build_daemon_child_argv(argc, argv, BCRELAY_BIN," not in source:

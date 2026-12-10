@@ -1021,19 +1021,36 @@ discoverActiveInterfaces(int s) {
       memset(&ifrflags, 0, sizeof(ifrflags));
       memcpy(ifrflags.ifr_name, ifs.ifc_req[i].ifr_name,
              sizeof(ifrflags.ifr_name));
-      if (ioctl(s, SIOCGIFFLAGS, &ifrflags) < 0)
+      if (ioctl(s, SIOCGIFFLAGS, &ifrflags) < 0) {
+        int saved_errno = errno;
+        if (bcrelay_discovery_ioctl_error_is_transient(saved_errno)) {
+          syslog(LOG_DEBUG, "SIOCGIFFLAGS skipped for changing interface %s (errno=%d)",
+                 ifs.ifc_req[i].ifr_name, saved_errno);
+          memset(&iflist[cntr], 0, sizeof(iflist[cntr]));
+          continue;
+        }
+        errno = saved_errno;
         bcrelay_discovery_fatal("SIOCGIFFLAGS", &preg, 1, ifs.ifc_req);
+      }
 
       if (ifrflags.ifr_flags & IFF_UP) {
         /* Resolve the interface index before publishing the entry. */
         memset(&ifr, 0, sizeof(ifr));
         memcpy(ifr.ifr_name, ifs.ifc_req[i].ifr_name, sizeof(ifr.ifr_name));
-        if (ioctl(s, SIOCGIFINDEX, &ifr) < 0)
-          bcrelay_discovery_fatal("SIOCGIFINDEX", &preg, 1, ifs.ifc_req);
+      if (ioctl(s, SIOCGIFINDEX, &ifr) < 0) {
+        int saved_errno = errno;
+        if (bcrelay_discovery_ioctl_error_is_transient(saved_errno)) {
+          syslog(LOG_DEBUG, "SIOCGIFINDEX skipped for changing interface %s (errno=%d)",
+                 ifs.ifc_req[i].ifr_name, saved_errno);
+          memset(&iflist[cntr], 0, sizeof(iflist[cntr]));
+          continue;
+        }
+        errno = saved_errno;
+        bcrelay_discovery_fatal("SIOCGIFINDEX", &preg, 1, ifs.ifc_req);
+      }
         if (ifr.ifr_ifindex <= 0) {
-          errno = ENODEV;
-          bcrelay_discovery_fatal("invalid SIOCGIFINDEX result", &preg, 1,
-                                  ifs.ifc_req);
+          memset(&iflist[cntr], 0, sizeof(iflist[cntr]));
+          continue;
         }
         iflist[cntr].index = ifr.ifr_ifindex;
 
@@ -1045,8 +1062,17 @@ discoverActiveInterfaces(int s) {
         ifr.ifr_addr.sa_family = AF_INET;
         strncpy(ifr.ifr_name, iflist[cntr].ifname,
                 sizeof(ifr.ifr_name) - 1);
-        if (ioctl(s, SIOCGIFADDR, (char *)&ifr) < 0)
-          bcrelay_discovery_fatal("SIOCGIFADDR", &preg, 1, ifs.ifc_req);
+      if (ioctl(s, SIOCGIFADDR, (char *)&ifr) < 0) {
+        int saved_errno = errno;
+        if (bcrelay_discovery_ioctl_error_is_transient(saved_errno)) {
+          syslog(LOG_DEBUG, "SIOCGIFADDR skipped for changing interface %s (errno=%d)",
+                 iflist[cntr].ifname, saved_errno);
+          memset(&iflist[cntr], 0, sizeof(iflist[cntr]));
+          continue;
+        }
+        errno = saved_errno;
+        bcrelay_discovery_fatal("SIOCGIFADDR", &preg, 1, ifs.ifc_req);
+      }
         sin = (struct sockaddr_in *)&ifr.ifr_addr;
         iflist[cntr].ifaddr = ntohl(sin->sin_addr.s_addr);
 
@@ -1056,9 +1082,19 @@ discoverActiveInterfaces(int s) {
           ifr.ifr_addr.sa_family = AF_INET;
           strncpy(ifr.ifr_name, iflist[cntr].ifname,
                   sizeof(ifr.ifr_name) - 1);
-          if (ioctl(s, SIOCGIFDSTADDR, (char *)&ifr) < 0)
+          if (ioctl(s, SIOCGIFDSTADDR, (char *)&ifr) < 0) {
+            int saved_errno = errno;
+            if (bcrelay_discovery_ioctl_error_is_transient(saved_errno)) {
+              syslog(LOG_DEBUG,
+                     "SIOCGIFDSTADDR skipped for changing interface %s (errno=%d)",
+                     iflist[cntr].ifname, saved_errno);
+              memset(&iflist[cntr], 0, sizeof(iflist[cntr]));
+              continue;
+            }
+            errno = saved_errno;
             bcrelay_discovery_fatal("SIOCGIFDSTADDR", &preg, 1,
                                     ifs.ifc_req);
+          }
           sin = (struct sockaddr_in *)&ifr.ifr_addr;
           iflist[cntr].ifdstaddr = ntohl(sin->sin_addr.s_addr);
 
@@ -1088,13 +1124,22 @@ discoverActiveInterfaces(int s) {
       if (is_ipsec_interface) {
         memset(&ifr, 0, sizeof(ifr));
         strncpy(ifr.ifr_name, ipsec_ifname, sizeof(ifr.ifr_name) - 1);
-        if (ioctl(s, SIOCGIFINDEX, &ifr) < 0)
+        if (ioctl(s, SIOCGIFINDEX, &ifr) < 0) {
+          int saved_errno = errno;
+          if (bcrelay_discovery_ioctl_error_is_transient(saved_errno)) {
+            syslog(LOG_DEBUG,
+                   "SIOCGIFINDEX(IPsec) skipped for changing interface %s (errno=%d)",
+                   ipsec_ifname, saved_errno);
+            memset(&iflist[cntr], 0, sizeof(iflist[cntr]));
+            continue;
+          }
+          errno = saved_errno;
           bcrelay_discovery_fatal("SIOCGIFINDEX(IPsec)", &preg, 1,
                                   ifs.ifc_req);
+        }
         if (ifr.ifr_ifindex <= 0) {
-          errno = ENODEV;
-          bcrelay_discovery_fatal("invalid IPsec interface index", &preg, 1,
-                                  ifs.ifc_req);
+          memset(&iflist[cntr], 0, sizeof(iflist[cntr]));
+          continue;
         }
         iflist[cntr].index = ifr.ifr_ifindex;
         memcpy(iflist[cntr].ifname, ipsec_ifname,

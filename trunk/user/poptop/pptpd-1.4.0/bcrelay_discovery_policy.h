@@ -2,6 +2,7 @@
 #define BCRELAY_DISCOVERY_POLICY_H
 
 #include <arpa/inet.h>
+#include <errno.h>
 #include <net/if.h>
 #include <netinet/in.h>
 #include <stddef.h>
@@ -48,6 +49,18 @@ static inline int bcrelay_parse_ipsec_option(const char *option,
     interface_name[name_length] = '\0';
     *broadcast = parsed;
     return 1;
+}
+
+/*
+ * Interface enumeration races with network-manager/PPP state changes. Treat
+ * disappearance, link-down and not-yet-configured IPv4 addresses as a retry
+ * on the next discovery cycle; unexpected ioctl failures remain fatal.
+ */
+static inline int
+bcrelay_discovery_ioctl_error_is_transient(int error_number)
+{
+    return error_number == ENODEV || error_number == ENXIO ||
+           error_number == ENETDOWN || error_number == EADDRNOTAVAIL;
 }
 
 /*

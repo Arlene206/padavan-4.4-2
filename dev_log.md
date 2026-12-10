@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-10 — Keep BCrelay alive across transient interface-discovery races
+
+- Interface enumeration can become stale between `SIOCGIFCONF` and per-device ioctls. A disappearing PPP/Ethernet/IPsec interface or one whose IPv4 address is not ready could make `SIOCGIFFLAGS`, `SIOCGIFINDEX`, `SIOCGIFADDR` or `SIOCGIFDSTADDR` fail and terminate the entire relay daemon.
+- Added a narrow retryable-error policy for `ENODEV`, `ENXIO`, `ENETDOWN` and `EADDRNOTAVAIL`; these skip the current incomplete interface entry and let the next discovery cycle retry. Unexpected ioctl failures still fail closed. Invalid zero/negative interface indices are treated as temporarily unavailable instead of publishing partial entries.
+- Added sanitizer-backed cases for transient and fatal errno classes, and source contracts require this policy on each discovery ioctl path. Exact-head PoPToP and XY-C1 checks pending.
+
+---
+
 ## 2026-12-10 — Give the explicit BCrelay IPsec endpoint precedence over interface regexes
 
 - Discovery previously entered the normal-interface path whenever the outgoing regex matched an interface, and only considered the explicit `-s ipsecN:a.b.c.255` path when the regex did not match. A caller whose outgoing pattern included the IPsec device therefore silently lost the configured broadcast address and used `255.255.255.255` instead.
