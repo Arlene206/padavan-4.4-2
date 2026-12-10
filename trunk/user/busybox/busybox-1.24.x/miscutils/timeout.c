@@ -139,7 +139,10 @@ int timeout_main(int argc UNUSED_PARAM, char **argv)
 		/* Here we are grandchild. Sleep, then signal only the pinned parent. */
  grandchild:
 		while (1) {
-			sleep(1);
+			if (timeout_sleep_full_interval(1U, sleep) != 0) {
+				bb_perror_msg("timeout monitor sleep");
+				return EXIT_FAILURE;
+			}
 			if (--timeout <= 0)
 				break;
 			identity_status = procps_pid_generation_is_current(
