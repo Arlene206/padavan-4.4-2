@@ -1,0 +1,18 @@
+--- a/source3/utils/smbcacls.c
++++ b/source3/utils/smbcacls.c
+@@ -1307,5 +1307,5 @@
+ 	share = strchr_m(server,'\\');
+ 	if (!share) {
+-		printf("Invalid argument: %s\\n", share);
++		printf("Invalid argument: missing share name\\n");
+ 		return -1;
+ 	}
+--- a/source3/utils/smbcquotas.c
++++ b/source3/utils/smbcquotas.c
+@@ -701,5 +701,5 @@
+ 	share = strchr_m(server,'\\');
+ 	if (!share) {
+-		printf("Invalid argument: %s\\n", share);
++		printf("Invalid argument: missing share name\\n");
+ 		exit(EXIT_PARSE_ERROR);
+ 	}

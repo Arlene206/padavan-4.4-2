@@ -52,6 +52,8 @@ on:
       - "scripts/check_samba_ldap_escape.py"
       - "trunk/user/samba36/patches/507-fix-uninitialized-smbd-rename-name-hash.patch"
       - "scripts/check_samba_smbd_rename_name_hash.py"
+      - "trunk/user/samba36/patches/508-fix-null-share-name-diagnostic.patch"
+      - "scripts/check_samba_null_share_name_diagnostic.py"
       - "trunk/user/samba36/Makefile"
       - "scripts/check_samba_patch_application.py"
   pull_request:
@@ -105,6 +107,8 @@ on:
       - "scripts/check_samba_ldap_escape.py"
       - "trunk/user/samba36/patches/507-fix-uninitialized-smbd-rename-name-hash.patch"
       - "scripts/check_samba_smbd_rename_name_hash.py"
+      - "trunk/user/samba36/patches/508-fix-null-share-name-diagnostic.patch"
+      - "scripts/check_samba_null_share_name_diagnostic.py"
       - "trunk/user/samba36/Makefile"
       - "scripts/check_samba_patch_application.py"
 jobs:
@@ -967,5 +971,7 @@ jobs:
         run: python3 scripts/check_samba_ldap_escape.py
       - name: Verify Samba smbd rename hash initialization patch
         run: python3 scripts/check_samba_smbd_rename_name_hash.py
+      - name: Verify Samba null share-name diagnostic patch
+        run: python3 scripts/check_samba_null_share_name_diagnostic.py
       - name: Verify Samba package patch failures stop configuration
         run: python3 scripts/check_samba_patch_application.py

@@ -1,3 +1,11 @@
+## 2026-12-10 — Avoid passing a NULL share pointer to Samba CLI printf
+
+- The Samba 3.6.25 build emitted `-Wformat-overflow=` for both `smbcacls.c:1309` and `smbcquotas.c:703`. In each malformed-UNC branch, `strchr_m(server, '\\\\')` had returned NULL, but the error message still passed that pointer to `printf("%s", share)`. The C standard does not define `%s` handling for a null pointer.
+- Patch 508 replaces both diagnostics with a fixed message identifying the missing share name. Error return/exit behavior is unchanged.
+- Added a host checker that applies both hunks to line-numbered Samba 3.6.25 fixtures and verifies the null pointer is no longer formatted. The Samba stability workflow runs it for push and pull-request changes.
+
+---
+
 ## 2026-12-10 — Initialize Samba smbd rename hash before unconditional propagation
 
 - The XY-C1 Samba compile emitted `-Wmaybe-uninitialized` for `source3/smbd/reply.c`'s `new_name_hash`: the value was assigned only when a local open-file handle matched and `fsp_set_smb_fname()` succeeded, but `rename_share_filename()` was called unconditionally afterwards. A rename with no matching local handle could therefore pass an indeterminate hash to share-mode propagation.
