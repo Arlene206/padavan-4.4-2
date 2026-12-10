@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include "wan_ipv4_endpoint_policy.h"
 
 /*
  * The generic HTTPD NVRAM group accepts up to 128 rows, while the current
@@ -132,11 +133,24 @@ static_route_gateway_needs_fallback(const char *value)
 	return value && value[0] == '\0';
 }
 
+/*
+ * Static routes may use 0.0.0.0 as the explicit on-link/direct-route
+ * sentinel. Every nonzero next hop must be a canonical usable unicast
+ * address because route_manip() ultimately accepts inet_aton() aliases.
+ */
+static inline int
+static_route_gateway_is_valid(const char *value)
+{
+	if (value && strcmp(value, "0.0.0.0") == 0)
+		return 1;
+	return wan_ipv4_literal_is_usable_unicast(value);
+}
+
 static inline int
 static_route_gateway_is_valid_or_empty(const char *value)
 {
 	return static_route_gateway_needs_fallback(value) ||
-	       static_route_ipv4_address_is_valid(value);
+	       static_route_gateway_is_valid(value);
 }
 
 /*

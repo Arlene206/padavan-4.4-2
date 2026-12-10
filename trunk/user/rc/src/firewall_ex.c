@@ -1669,7 +1669,7 @@ fill_static_routes(char *buf, int len, const char *ift)
 					sizeof(fallback_gateway));
 				if (status != 0)
 					goto failed;
-				if (!static_route_ipv4_address_is_valid(fallback_gateway)) {
+				if (!static_route_gateway_is_valid(fallback_gateway)) {
 					status = EINVAL;
 					goto failed;
 				}
