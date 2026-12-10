@@ -27,6 +27,10 @@ on:
       - "trunk/user/wpa_supplicant/src/src/utils/tests/os_daemonize_pidfile.c"
       - "trunk/user/wpa_supplicant/src/wpa_supplicant/Makefile"
       - "trunk/user/wpa_supplicant/src/wpa_supplicant/.config.def"
+      - "trunk/user/wpa_supplicant/src/wpa_supplicant/bss.c"
+      - "trunk/user/wpa_supplicant/src/wpa_supplicant/bss_realloc_policy.h"
+      - "trunk/user/wpa_supplicant/src/wpa_supplicant/tests/bss_realloc_policy.c"
+      - "scripts/check_wpa_bss_realloc_refs.py"
       - "scripts/check_wpa_supplicant_daemon_pidfile.py"
   workflow_dispatch:
 

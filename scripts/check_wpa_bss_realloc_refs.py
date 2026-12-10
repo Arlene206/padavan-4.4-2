@@ -25,7 +25,8 @@ def main() -> None:
     realloc_success = post_realloc[:post_realloc.index("\n\t\t}")]
     assert "== bss" not in realloc_success
     assert "!= bss" not in realloc_success
-    assert "wpa_s->last_scan_res[realloc_refs.last_scan_res_index] = nbss" in realloc_success
+    realloc_success_compact = " ".join(realloc_success.split())
+    assert "wpa_s->last_scan_res[realloc_refs.last_scan_res_index] = nbss" in realloc_success_compact
     assert "if (realloc_refs.current_bss_matches)" in realloc_success
     assert "if (realloc_refs.pending_connect_matches)" in realloc_success
     assert "wpa_bss_update_pending_connect(pending_cwork, nbss)" in realloc_success
