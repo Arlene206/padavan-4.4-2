@@ -2198,6 +2198,30 @@ assert "storage_time_file_fsync_eintr_failures" in storage_time_test
 
 print("PID 1 persisted system-time boot-status propagation contract: PASS")
 
+# Bridge multicast, router-selection and static-port keys must not be read
+# across independent NVRAM generations before bridge programming.
+bridge_snapshot = c_function(net_lan, "lan_bridge_multicast_nvram_snapshot(")
+bridge_snapshot_compact = "".join(bridge_snapshot.split())
+bridge_config = c_function(net_lan, "config_bridge(int is_ap_mode)")
+bridge_config_compact = "".join(bridge_config.split())
+bridge_begin = bridge_snapshot_compact.index("lan_dhcp_snapshot_begin(&transaction)")
+bridge_igmp = bridge_snapshot_compact.index('"ether_igmp"')
+bridge_m2u = bridge_snapshot_compact.index('"ether_m2u"')
+bridge_mr = bridge_snapshot_compact.index('"mr_enable_x"')
+bridge_uport = bridge_snapshot_compact.index('"ether_uport"')
+bridge_end = bridge_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
+assert bridge_begin < bridge_igmp < bridge_m2u < bridge_mr < bridge_uport < bridge_end
+assert "lan_wan_bridge_mode_snapshot_status(&transaction,bridge_mode)" in bridge_snapshot_compact
+assert "nvram_get_checked(" not in bridge_snapshot
+assert "lan_nvram_get_int_status(" not in bridge_config
+assert "lan_nvram_get_match_status(" not in bridge_config
+assert "lan_wan_bridge_mode_status(" not in bridge_config
+bridge_call = bridge_config_compact.index("lan_bridge_multicast_nvram_snapshot(")
+bridge_apply = bridge_config_compact.index("rc_bridge_config_apply(")
+assert bridge_call < bridge_apply
+assert "if(status!=0)" in bridge_config_compact[bridge_call:bridge_apply]
+assert "returnstatus;" in bridge_config_compact[bridge_call:bridge_apply]
+
 # Ethernet LED policy reads every related setting from one NVRAM generation.
 led_snapshot = c_function(net_lan, "lan_ether_led_nvram_snapshot(")
 led_snapshot_compact = "".join(led_snapshot.split())

@@ -1167,6 +1167,69 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	return rc_bridge_init_result(&bridge_status);
 }
 
+/*
+ * Resolve multicast bridge behavior from one NVRAM generation. The AP/router
+ * mode selects which optional fields are relevant, but no bridge operation
+ * begins until the complete selected configuration has been read and closed.
+ */
+static int
+lan_bridge_multicast_nvram_snapshot(int is_ap_mode, int *igmp_snoop,
+                                    int *wired_m2u, int *mr_enable,
+                                    int *igmp_static_port, int *bridge_mode)
+{
+	struct nvram_transaction transaction;
+	int status, end_status;
+
+	if (!igmp_snoop || !wired_m2u || !mr_enable || !igmp_static_port)
+		return EINVAL;
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+	if (!bridge_mode)
+		return EINVAL;
+	*bridge_mode = SWAPI_WAN_BRIDGE_DISABLE;
+#else
+	(void)bridge_mode;
+#endif
+	*mr_enable = 0;
+	*igmp_static_port = -1;
+
+	status = lan_dhcp_snapshot_begin(&transaction);
+	if (status != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+
+	status = lan_nvram_snapshot_int_status(
+		&transaction, "ether_igmp", igmp_snoop);
+	if (status == 0)
+		status = lan_nvram_snapshot_int_status(
+			&transaction, "ether_m2u", wired_m2u);
+	if (status == 0 && !is_ap_mode)
+		status = lan_nvram_snapshot_match_status(
+			&transaction, "mr_enable_x", "1", mr_enable);
+	if (status == 0 && is_ap_mode)
+		status = lan_nvram_snapshot_int_status(
+			&transaction, "ether_uport", igmp_static_port);
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+	if (status == 0 && !is_ap_mode)
+		status = lan_wan_bridge_mode_snapshot_status(
+			&transaction, bridge_mode);
+#endif
+
+	errno = 0;
+	end_status = lan_dhcp_snapshot_end(&transaction);
+	if (status == 0 && end_status != 0)
+		status = errno > 0 ? errno : EIO;
+	if (status != 0)
+		goto failed;
+	return 0;
+
+failed:
+	if (status <= 0)
+		status = EIO;
+	errno = status;
+	return status;
+}
+
 int
 config_bridge(int is_ap_mode)
 {
@@ -1186,33 +1249,24 @@ config_bridge(int is_ap_mode)
         phy_igmp_snooping
     };
 
-    status = lan_nvram_get_int_status("ether_igmp", &igmp_snoop);
+    status = lan_bridge_multicast_nvram_snapshot(
+        is_ap_mode, &igmp_snoop, &wired_m2u, &mr_enable,
+        &igmp_static_port,
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+        &bridge_mode
+#else
+        NULL
+#endif
+    );
     if (status != 0) {
         logmessage(LOGNAME,
-                   "cannot read LAN IGMP snooping setting before bridge configuration (status=%d)",
-                   status);
-        errno = status;
-        return status;
-    }
-    status = lan_nvram_get_int_status("ether_m2u", &wired_m2u);
-    if (status != 0) {
-        logmessage(LOGNAME,
-                   "cannot read LAN multicast-to-unicast setting before bridge configuration (status=%d)",
+                   "cannot read LAN bridge multicast configuration from one NVRAM snapshot (status=%d)",
                    status);
         errno = status;
         return status;
     }
 
     if (!is_ap_mode) {
-        igmp_static_port = -1;
-        status = lan_nvram_get_match_status("mr_enable_x", "1", &mr_enable);
-        if (status != 0) {
-            logmessage(LOGNAME,
-                       "cannot read multicast-router setting before bridge configuration (status=%d)",
-                       status);
-            errno = status;
-            return status;
-        }
         if (mr_enable) {
             multicast_router = 2;
             multicast_querier = 0;
@@ -1222,26 +1276,10 @@ config_bridge(int is_ap_mode)
         }
         wired_ifname = IFNAME_LAN;
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
-        status = lan_wan_bridge_mode_status(&bridge_mode);
-        if (status != 0) {
-            logmessage(LOGNAME,
-                       "cannot read WAN bridge mode before LAN bridge configuration (status=%d)",
-                       status);
-            errno = status;
-            return status;
-        }
         if (bridge_mode != SWAPI_WAN_BRIDGE_DISABLE)
             wired_ifname = "eth2.1";
 #endif
     } else {
-        status = lan_nvram_get_int_status("ether_uport", &igmp_static_port);
-        if (status != 0) {
-            logmessage(LOGNAME,
-                       "cannot read LAN IGMP static port before bridge configuration (status=%d)",
-                       status);
-            errno = status;
-            return status;
-        }
         multicast_router = 0;
         multicast_querier = 1;
 #if defined (AP_MODE_LAN_TAGGED)
