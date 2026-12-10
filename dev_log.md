@@ -1,3 +1,19 @@
+## 2026-12-10 — Restore MLME radio control after scheduled-off wireless restart
+
+- Starting main before the radio fix: `39cbfd5859c4f6238b102efdd44522bb8fd27cee`.
+- `39907bb2d0fdf8df8e20d1b27dff7d65758b1261`: fixed an MLME recovery gap after scheduled-off startup. The old selector required an UP VIF, but a normal radio-off restart had brought every VIF down while leaving registered interfaces available. The new radio-control selector prefers any UP VIF, falls back only to an existing registered VIF, and fails closed when no VIF exists. 5GHz MLME and non-iNIC 2.4GHz MLME use it; RT3352 MII iNIC remains UP-only. Added five GNU89 host regressions and exact source contracts.
+- `f25d56bc5cc30fdad55d4e5f6e19c92302202d1c`: declaration-order follow-up keeps GNU89 context declarations before executable statements.
+- Local regression compiled with `-std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined` and printed `WLAN interface lookup policy regression: PASS`.
+- Exact-`39907` Wireless radio regression #48624510048 PASS. Exact-`f25d` Wireless radio #48625523000, AP/router #48625523527, USB #48625523084, HTTPD #48625523224, iNIC #48625523030, wireless marker #48625523043, watchdog #48625523060, process lifecycle #48625523032, process inventory/fail-closed #48625523247 and NVRAM audit #48625522972 all PASS.
+- Exact-`f25d` XY-C1 run #48625522924 remained IN_PROGRESS at the latest poll, still executing `Build XY-C1`; TRX verification and artifact upload were pending. Do not claim L3.
+- Main also advanced through independent guest LAN isolation source changes: `b5a46e455dcab32ef51f008b3d08f1aef67dc008` marks isolated guest bridge ingress and blocks routing it back onto the LAN bridge; `802a014c359909180fbd59d2b1313284da603c7b` restricts marked guest INPUT to necessary DHCP/DNS and IPv6 neighbor-discovery services before dropping other router-directed traffic.
+- Exact-`802a` Wireless radio run #48626196592 initially failed step 6 only because the new Python source checker had an incorrectly escaped quote in an f-string. Checker-only correction `952b810d7dc198716ebd985ccdffaa73c46fd2f6` fixed that syntax; exact-`952b` Wireless radio run #48626349468 PASS. No production C failure was reported by the failed checker run.
+- Exact-`802a` HTTPD #48626196849, process lifecycle #48626196621, WAN DHCP #48626196737, FULLCONENAT #48626196865, IPv6 service-type #48626196671, AP/router mode #48626196780, Firewall Startup #48626196640 and WAN route #48626196686 PASS. Process inventory #48626196637 and NVRAM #48626196658 were pending at last poll. XY-C1 #48626196566 remained in Build XY-C1 with TRX/artifact steps pending.
+- Latest-main exact-`952b` HTTPD #48626349256 and process inventory/fail-closed #48626349201 were still IN_PROGRESS. The checker-only commit did not trigger a new XY-C1 build.
+- Bounded APCLI/WDS startup cleanup review found no new reproducible defect. Physical-router L4 remains unverified. Next: poll the exact-SHA pending Actions above; continue only with an independently reproducible P1 defect.
+
+---
+
 ## 2026-12-10 — Fail closed on unconfirmed authenticator stops during DBDC wireless restart
 
 - Starting main `e9967ff04ed5343c7cf264df9f0dee725db76bde`; source commits `c53a6da83684a164457c52ed8dc91970f1d66a49` and `b0013cc31e22584e8a49c5613c32e6e03aad3699`.

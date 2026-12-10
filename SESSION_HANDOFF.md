@@ -3,71 +3,86 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `c9c25d9835e0741c22bf528b56424ec7f53c03e7` (handoff-only commit over production/regression source SHA `ad413c0eaf539847c8a3bff1c6339fae097632e5`).
-- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not move or rewrite it.
-- Startup protocol, handoff recovery, and the one-time main/backup branch verification were completed earlier in this conversation. Do not repeat broad startup audits.
-- Continue on `main`. Preserve GNU89 compatibility, security boundaries, all-board support and regression gates. For each logical task, create one complete Git tree and atomic commit, then update `main` only with `force=false` and `expected_sha`. Never force-push.
+- Live `main`: `952b810d7dc198716ebd985ccdffaa73c46fd2f6`.
+- The current main descends from the MLME radio-control source fix `39907bb2d0fdf8df8e20d1b27dff7d65758b1261`, through the independent guest LAN isolation commits `b5a46e455dcab32ef51f008b3d08f1aef67dc008` and `802a014c359909180fbd59d2b1313284da603c7b), then the checker-only correction `952b810d7dc198716ebd985ccdffaa73c46fd2f6). The follow-up C89 declaration-order commit is `f25d56bc5cc30fdad55d4e5f6e19c92302202d1c`.
+- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not move or rewrite it. Startup protocol and the one-time branch verification were already completed; do not repeat broad audits.
+- Keep GNU89 compatibility, security boundaries, all-board coverage and regression gates. For every logical task, create all blobs, one complete Git tree, one atomic commit, then update `main` only with `force=false` and `expected_sha`. Never force-push.
 - Physical-router L4 validation has not been performed.
 
 ## Active task
 
-- The guest AP IPv6 input-isolation slice is implemented and committed through production/regression source SHA `ad413c0eaf539847c8a3bff1c6339fae097632e5`. The immediate validation task is to complete the exact-SHA XY-C1 build and close its pending CI matrix.
-- After validation, continue a focused P1 wireless review outside WDS interface-count, APCLI bridge ownership, DBDC peer-interface recovery, 802.1X stop-postcondition and guest IPv6 isolation work. Do not reopen previously completed slices without a new reproduction.
+- The MLME radio-control fix is on current `main`: when scheduled-off startup leaves every VIF administratively DOWN, private MLME `RadioOn` control now selects a registered WLAN VIF as a fallback. It still prefers any UP VIF, and RT3352 MII iNIC keeps the strict UP-only path. The existing public `find_wlan_if_up()` behavior is unchanged.
+- The router-mode guest LAN isolation work advanced independently on `main`: isolated guest ingress is marked at the bridge, marked packets cannot be forwarded back out through the LAN bridge, and router INPUT permits only the required DHCP/DNS and IPv6 neighbor-discovery services before dropping other marked guest traffic.
+- Current exact-main validation: Wireless radio state regression #48626349468 PASS; HTTPD #48626349256 and process inventory/fail-closed #48626349201 were IN_PROGRESS at this checkpoint. Exact-source XY-C1 builds remain pending as listed below. Do not claim L3 until Build, TRX verification and artifact upload succeed for the relevant production-source SHA.
+- The bounded WDS/APCLI startup-cleanup and DBDC restoration review found no new reproducible defect. Existing code keeps an APCLI bridge attachment when interface shutdown is unconfirmed, normalizes ENODEV as already stopped, and retains teardown errors. Do not reopen those completed slices without a new reproduction.
 
 ## Completed work in this continuation
 
-### Guest AP IPv6 input isolation
+### MLME radio control after scheduled-off restart
 
-- `0290f5244497cb6e4a2ba262e1d0ce49ed51168b` — `fix(wifi): isolate guest router access over IPv6`. Closed an AP-mode guest-isolation gap: the existing ebtables guest INPUT policy constrained IPv4 but left router-destined IPv6 traffic able to reach the LAN IPv6 INPUT accept path. Guest AP INPUT now admits only ICMPv6 Router Solicitation (133), Neighbor Solicitation (135), and Neighbor Advertisement (136), then drops other IPv6 INPUT traffic. Existing IPv4/DHCP and cross-band rules remain in place.
-- `507e024a08dadac69c3c1908571de3bfd1dce98a` — `fix(wifi): keep guest ebtables operations fully accounted`. Ensured the ICMPv6 allow-list uses the same operation-result recording pattern as every ebtables command, preserving the production status/rollback accounting contract.
-- `ce70529eb764f49935602666fe245769f31f816d` — `fix(test): match complete guest IPv6 ebtables commands`. Aligned source-check assertions with the complete command string literals.
-- `fe6356c16750d21a11a649085d398a93f67df592` — `test(wifi): guard guest IPv6 matcher support across boards`. Pins the ICMPv6 type numbers in the C regression and verifies all supported board kernel configs enable IPv6 and `CONFIG_BRIDGE_EBT_IP6=m`, firmware templates enable IPv6, and the ebtables userspace build includes the `ip6` matcher plugin.
-- `ad413c0eaf539847c8a3bff1c6339fae097632e5` — `fix(wifi): unload guest IPv6 ebtables matcher on cleanup`. Adds refcount-aware `module_smart_unload("ebt_ip6", 0)` after successful guest rule cleanup, before unloading the existing IPv4 matcher and ebtables base modules. The checker now pins this teardown.
-- Source review confirmed the ebtables IPv6 userspace parser accepts numeric ICMPv6 types and that the kernel `ebt_ip6` matcher checks ICMPv6 type/code after IPv6 extension-header traversal. LAN DHCPv6 server generation is gated out in AP mode; router mode uses the separate bridge-isolation path. Do not add DHCPv6 server INPUT exceptions to this AP-only filter without a new service-mode change.
-- The all-board support guard covers the 55 board directories currently present. The CI checker is the ongoing regression gate as boards are added.
+- `39907bb2d0fdf8df8e20d1b27dff7d65758b1261` — `fix(wifi): wake MLME radios after scheduled-off restart`. Added `wlan_ifname_find_for_radio_control()` and shared `find_wlan_if_for_radio_control()`: prefer an UP VIF, otherwise choose the first registered/present VIF, and fail closed if none exists. Routed 5GHz MLME and non-iNIC 2.4GHz MLME control through this selector; preserved the RT3352 MII iNIC UP-only selector. Added five host regression cases and exact workflow source contracts.
+- `f25d56bc5cc30fdad55d4e5f6e19c92302202d1c` — `style(wifi): keep radio context declarations GNU89 ordered`. Kept the 2.4GHz MLME context declarations ahead of all executable statements.
+- Local regression command: `cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/shared/src trunk/user/shared/src/tests/wlan_ifname_lookup_policy.c -o /tmp/wlan-ifname-lookup-policy && /tmp/wlan-ifname-lookup-policy`; result: `WLAN interface lookup policy regression: PASS`.
+- Targeted APCLI/WDS review: no additional defect found; no speculative change was made.
+
+### Router-mode guest LAN isolation follow-up (independent main commits)
+
+- `b5a46e455dcab32ef51f008b3d08f1aef67dc008` — `fix(wifi): enforce router-mode guest LAN isolation`. Marks ingress from isolated guest bridge ports and drops marked traffic if it is routed back out via the LAN bridge.
+- `802a014c359909180fbd59d2b1313284da603c7b` — `fix(wifi): block isolated guests from router LAN services`. Adds marked-guest INPUT allow-rules for the required DHCP/DNS and IPv6 RS/NS/NA paths, then drops other marked traffic to router services.
+- The first exact-`802a` Wireless radio workflow #48626196592 failed in checker step 6 due to an invalid escaped-quote Python f-string in `scripts/check_guest_lan_isolation_status.py`; this was a checker syntax error, not a firmware C compilation or runtime failure. `952b810d7dc198716ebd985ccdffaa73c46fd2f6` corrected the checker quoting. Exact-`952b` Wireless radio run #48626349468 then passed.
 
 ## Verification boundary
 
-### Exact-SHA verification status
+### Exact-SHA verification
 
-### Current production/regression source SHA: `ad413c0eaf539847c8a3bff1c6339fae097632e5` (current `main` is documentation-only `c9c25d9`)
+#### Current main: `952b810d7dc198716ebd985ccdffaa73c46fd2f6`
 
-- Wireless radio state regression #48621167853: PASS.
-- AP/router mode checked-consumer regression #48621167652: PASS.
-- Wireless restart NVRAM marker failure regression #48621167708: PASS.
-- iNIC signal lifecycle stability regression #48621167858: PASS.
-- Watchdog signal lifecycle stability regression #48621167865: PASS.
-- USB modem WDM/NDIS physical identity stability #48621167671: PASS.
-- XY-C1 Firmware Validation #48621167917: IN_PROGRESS at handoff checkpoint.
-- Process inventory and lifecycle fail-closed regression #48621167964: IN_PROGRESS.
-- Process lifecycle inventory #48621167974: PASS.
-- HTTPD Authentication and Security Regression #48621167707: PASS.
-- NVRAM transaction boundary audit #48621167768: IN_PROGRESS.
+- Wireless radio state regression #48626349468: PASS.
+- HTTPD Authentication and Security Regression #48626349256: IN_PROGRESS at checkpoint.
+- Process inventory and lifecycle fail-closed regression #48626349201: IN_PROGRESS at checkpoint.
+- The `952b` commit changes only the guest-isolation source checker; no XY-C1 run was created for that checker-only commit.
 
-### Prior exact-SHA confirmation
+#### MLME source SHA: `f25d56bc5cc30fdad55d4e5f6e19c92302202d1c`
 
-- On `fe6356c16750d21a11a649085d398a93f67df592`: Wireless radio state regression #48620093724 PASS (24/24); process inventory #48620093675 PASS; process lifecycle inventory #48620093806 PASS; AP/router mode regression #48620093792 PASS; HTTPD security #48620093659 PASS; NVRAM transaction audit #48620093674 PASS.
-- XY-C1 workflow #48620093647 on `fe6356c` completed as host-only PASS; Build XY-C1, TRX verification and artifact upload were SKIPPED because the push changed only regression/checker files. This is not a firmware build result.
-- Wireless radio state regression #48619424626 on `ce70529` PASS (24/24).
-- Earlier XY-C1 production build run #48619174051 on `507e024a08dadac69c3c1908571de3bfd1dce98a` was still IN_PROGRESS at last poll, with Build XY-C1 actively compiling; its status is superseded as the current build checkpoint by #48621167917, which includes the later IPv6 matcher teardown source change.
-- The older build on production snapshot `c8a1f26afe50fc5826c3984b6e63eb17b64d12de` completed successfully, but it predates the new guest IPv6 isolation source change and is not evidence for this slice.
-- AI handoff documentation contract #48621476197 on documentation SHA `c9c25d9`: IN_PROGRESS.
-- Do not claim a new firmware build or artifact until exact source-SHA `ad413c0` run #48621167917 passes Build XY-C1, TRX verification and artifact upload. No physical-router L4 validation.
+- Wireless radio state #48625523000: PASS.
+- AP/router checked-consumer #48625523527: PASS.
+- USB modem WDM/NDIS #48625523084: PASS.
+- HTTPD #48625523224: PASS.
+- iNIC lifecycle #48625523030: PASS.
+- Wireless restart NVRAM marker #48625523043: PASS.
+- Watchdog lifecycle #48625523060: PASS.
+- Process lifecycle inventory #48625523032: PASS.
+- Process inventory/fail-closed #48625523247: PASS.
+- NVRAM transaction audit #48625522972: PASS.
+- XY-C1 Firmware Validation #48625522924: IN_PROGRESS; job #149435066589 was still executing `Build XY-C1`; TRX verification and artifact upload were pending. This is not an L3 pass.
+
+#### Guest router isolation source SHA: `802a014c359909180fbd59d2b1313284da603c7b`
+
+- Wireless radio state #48626196592: initial FAIL was solely the malformed Python checker string; corrected by `952b810`, with exact-`952b` radio regression #48626349468 PASS.
+- HTTPD #48626196849: PASS; process lifecycle inventory #48626196621: PASS; WAN DHCP #48626196737: PASS; FULLCONENAT #48626196865: PASS; IPv6 service-type #48626196671: PASS; AP/router checked-consumer #48626196780: PASS; Firewall Startup #48626196640 and WAN route #48626196686: PASS.
+- Process inventory/fail-closed #48626196637 and NVRAM audit #48626196658 were IN_PROGRESS at last poll.
+- XY-C1 Firmware Validation #48626196566: IN_PROGRESS; job #149437458205 was still executing `Build XY-C1`; TRX verification and artifact upload were pending. This is not an L3 pass.
+
+### Verification limits
+
+- Exact host regression evidence exists for the MLME policy and the guest isolation checker. The radio workflow PASS does not establish physical radio behavior on a router.
+- No current source SHA above has a confirmed complete Build + TRX verification + artifact-upload result in this checkpoint. Do not claim a new firmware artifact or L3 verification.
+- Physical-router L4 has not been performed.
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 run #48621167917 for exact SHA `ad413c0eaf539847c8a3bff1c6339fae097632e5`. Inspect the Build XY-C1, Verify TRX output and artifact-upload steps; capture artifact ID and ZIP/TRX SHA-256 values if they exist. Diagnose/fix any actual build failure.
-2. Resolve the remaining exact-`ad413c0` pending runs listed above and record only their actual conclusions.
-3. Continue a focused P1 wireless review outside already completed WDS interface-count, APCLI bridge-ownership, DBDC peer-interface, 802.1X stop-postcondition and guest IPv6 isolation work. Implement only a reproducible defect with a targeted regression and exact-SHA Actions.
-4. Re-fetch live `main` before any writes. Pending workflows do not block independent work.
+1. Poll latest-main runs #48626349256 (HTTPD) and #48626349201 (process inventory/fail-closed), then record their actual conclusions.
+2. Poll exact-source XY-C1 runs #48625522924 (`f25d56b`) and #48626196566 (`802a014`). Inspect the Build, Verify TRX output and artifact-upload steps; capture artifact ID and SHA-256 values only if actually present. Diagnose and fix a real failure if one appears.
+3. Continue independent P1 source review only where a concrete defect can be reproduced. Do not reopen APCLI bridge ownership, WDS interface count, DBDC peer-interface recovery, 802.1X stop-postcondition, or the guest isolation paths without new evidence.
+4. Re-fetch live `main` before any write. Pending workflows do not block independent work.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST compare live `main`, exact-SHA Actions, verification boundaries and blockers with this section before ending. PENDING is not PASS. Record the exact current SHA and first concrete next action. If all facts remain accurate, do not create a no-op handoff commit.
+Before ending a session, compare live `main`, exact-SHA Actions, verification limits and blockers with this snapshot. PENDING is not PASS. Record exact commit SHAs and the first concrete next action. If every fact remains accurate, do not create a no-op handoff commit.
 
 ## Cross-session execution mandate
 
-Continue the same development line. Implement reproducible defects with source fixes, targeted regressions and necessary validation. Use complete Git trees and atomic commits, then non-forced compare-and-swap updates. Finish the current safe slice before context exhaustion; do not ask the user what to do next.
+Continue the same development line across conversations. Implement reproducible defects with production source changes, targeted regressions and necessary validation. Use one complete Git tree and one atomic commit per logical task, then non-forced compare-and-swap update. Finish or accurately record the bounded slice before context exhaustion; do not ask the user what to do next.
 
 ### 802.1x receive-path hardening
 
@@ -92,7 +107,7 @@ Continue the same development line. Implement reproducible defects with source f
 - BusyBox treats a failed RENEW callback as a retryable renewal/rebind rather than deconfiguring the active lease; a failed initial BOUND callback follows its normal deconfig path. No additional reproducible defect was found in this bounded slice, so no speculative route rollback was added.
 - Relevant source is on `main` at the checkpoint above. The existing WAN DHCP route/ownership and retry-intent workflows are the regression gates for any follow-up changes.
 
-## Exact first action for the next GPT
+### Historical next-action note (superseded by the current snapshot)
 
 1. Continue the P1 wireless rollback review in `trunk/user/rc/src/net_wifi.c`, focusing on WDS/APCLI startup cleanup and per-interface DBDC restoration. Trace `start_wifi_wds_wl()/start_wifi_wds_rt()`, `start_wifi_apcli_wl()/start_wifi_apcli_rt()`, `wireless_apcli_start_fail()` and callers. Implement only a reproducible state/ownership mismatch; keep the two wireless workflows as regression gates.
 2. Do not repeat the already-completed one-time startup branch audit, EAP receive-path review, or bounded DHCP classless-route review. A pending workflow never blocks independent work.
