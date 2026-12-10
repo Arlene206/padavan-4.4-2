@@ -2210,6 +2210,7 @@ jobs:
           root = Path("trunk/user/rc/src")
           source = (root / "net_wifi.c").read_text()
           policy = (root / "wireless_auth_mode_policy.h").read_text()
+          radio_policy = (root / "wireless_radio_policy.h").read_text()
           test = (root / "tests/wireless_auth_mode_policy.c").read_text()
           workflow = Path(".github/workflows/wireless-radio-state.yml").read_text()
 
@@ -2339,7 +2340,7 @@ jobs:
           auth_test = (root / "tests/wireless_radio_policy.c").read_text()
           assert "test_wireless_radio_main_ap_vif_gate_ignores_other_vifs" in auth_test
           assert "test_wireless_radio_main_ap_recheck_detects_up_to_down_race" in auth_test
-          assert "wireless_radio_main_ap_recheck_status" in policy
+          assert "wireless_radio_main_ap_recheck_status" in radio_policy
           assert "test_8021x_target_follows_radio_schedule" in auth_test
 
           print("Wireless 802.1X checked authentication-selector source contract: PASS")
