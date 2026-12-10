@@ -2,6 +2,14 @@
 
 - Reproduced a critical defect in the per-file patch loop: GNU Make expands single-character references such as `$patch_file` and `$found_patch` before the shell sees them. The actual recipe therefore tested and redirected to `atch_file`, and the non-empty-series check compared `ound_patch`. The patch stub was never invoked; the previous checker missed this because it ran the extracted command directly under `/bin/sh`.
 - Escaped the loop references as `$$patch_file` and `$$found_patch`. Reworked the host regression to extract the real loop into a temporary Makefile and execute it through GNU Make. The test now covers successful patch invocation, a failing patch stub that must stop before configuration, and an empty patch series that must fail closed.
+- The GNU Make fixture logic was validated locally. Exact-SHA host and XY-C1 validation are pending.
+
+---
+
+## 2026-12-10 — Preserve Samba patch-loop variables through GNU Make
+
+- Reproduced a critical defect in the per-file patch loop: GNU Make expands single-character references such as `$patch_file` and `$found_patch` before the shell sees them. The actual recipe therefore tested and redirected to `atch_file`, and the non-empty-series check compared `ound_patch`. The patch stub was never invoked; the previous checker missed this because it ran the extracted command directly under `/bin/sh`.
+- Escaped the loop references as `$$patch_file` and `$$found_patch`. Reworked the host regression to extract the real loop into a temporary Makefile and execute it through GNU Make. The test now covers successful patch invocation, a failing patch stub that must stop before configuration, and an empty patch series that must fail closed.
 - Local GNU Make fixture simulation passes all three cases. Exact-SHA host and XY-C1 validation are pending.
 
 ---

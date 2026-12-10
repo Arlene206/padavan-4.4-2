@@ -36,9 +36,9 @@ def check_fail_closed_patch_pipeline(lines: list[str]) -> None:
         'patch -d $(SRC_DIR) -r - -N -p1 < "$$patch_file" || exit 1;' in line
         for line in patch_loop
     ), "patch input must use the escaped shell loop variable"
-    assert any('"$$found_patch" = yes' in line for line in patch_loop), (
-        "the non-empty patch-series check must survive GNU Make expansion"
-    )
+    assert any(
+        '[ "$$found_patch" = yes ] || exit 1;' in line for line in patch_loop
+    ), "the non-empty patch-series check must survive GNU Make expansion"
     assert not any("cat patches/*.patch | patch" in line for line in lines)
 
     for label, line in (
@@ -53,38 +53,41 @@ def check_fail_closed_patch_pipeline(lines: list[str]) -> None:
 
     # Run the exact extracted patch loop through GNU Make. Executing the shell
     # text directly would miss Make consuming one-character dollar variables.
+    tab = chr(9)
+    slash = chr(92)
+    newline = chr(10)
     make_recipe = [
         "SRC_DIR := samba-3.6.25",
         ".PHONY: check",
         "check:",
-        "\\t( \\\\",
+        tab + "( " + slash,
     ]
-    make_recipe.extend("\\t\\t" + line for line in patch_loop)
+    make_recipe.extend(tab + tab + line for line in patch_loop)
     make_recipe.extend([
-        "\\t\\t: > configure.calls; \\\\",
-        "\\t)",
+        tab + tab + ": > configure.calls; " + slash,
+        tab + ")",
     ])
 
     with tempfile.TemporaryDirectory(prefix="samba-patch-make-expansion-") as tmp:
         root = Path(tmp)
         (root / "patches").mkdir()
         fixture_patch = root / "patches" / "fixture.patch"
-        fixture_patch.write_text("fixture\\n", encoding="utf-8")
+        fixture_patch.write_text("fixture" + newline, encoding="utf-8")
         (root / "samba-3.6.25").mkdir()
 
         fake_bin = root / "fake-bin"
         fake_bin.mkdir()
         fake_patch = fake_bin / "patch"
         fake_patch.write_text(
-            "#!/bin/sh\\n"
-            "printf called >> patch.calls\\n"
-            'if [ "$PATCH_FAIL" = 1 ]; then exit 23; fi\\n'
-            "exit 0\\n",
+            "#!/bin/sh" + newline
+            + "printf called >> patch.calls" + newline
+            + 'if [ "$PATCH_FAIL" = 1 ]; then exit 23; fi' + newline
+            + "exit 0" + newline,
             encoding="utf-8",
         )
         fake_patch.chmod(0o755)
         makefile = root / "patch-loop.mk"
-        makefile.write_text("\\n".join(make_recipe) + "\\n", encoding="utf-8")
+        makefile.write_text(newline.join(make_recipe) + newline, encoding="utf-8")
 
         env = os.environ.copy()
         env["PATH"] = str(fake_bin) + os.pathsep + env.get("PATH", "")
@@ -119,7 +122,7 @@ def check_fail_closed_patch_pipeline(lines: list[str]) -> None:
             "configuration continued after a patch failure"
         )
 
-        # An empty patch series must fail closed instead of configuring an
+        # An empty patch series must fail closed rather than configuring an
         # unpacked vendor tree without any of the required patch set.
         (root / "patch.calls").unlink()
         fixture_patch.unlink()
@@ -131,7 +134,6 @@ def check_fail_closed_patch_pipeline(lines: list[str]) -> None:
         assert result.returncode != 0, "empty patch series unexpectedly succeeded"
         assert not (root / "patch.calls").exists()
         assert not (root / "configure.calls").exists()
-
 
 
 def check_stale_patch_cache(recipe: str) -> None:
