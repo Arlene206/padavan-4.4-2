@@ -50,6 +50,33 @@ assert "if (mode_x != 3 && mode_x != 4)" in identity_policy
 assert "if (wisp_status != 0)" in identity_policy
 assert "*is_wisp = ssid_present;" in identity_policy
 
+active_band = function_body(
+    source,
+    "wireless_apcli_wisp_active_band_status(struct nvram_transaction *transaction,",
+)
+active_band_compact = "".join(active_band.split())
+for key in ("rt_mode_x", "rt_radio_x", "rt_sta_wisp", "rt_sta_ssid",
+            "wl_mode_x", "wl_radio_x", "wl_sta_wisp", "wl_sta_ssid"):
+    assert key in active_band
+for earlier, later in (
+    ("mode_status==0&&(mode_x==3||mode_x==4)", "radio_key"),
+    ("radio_status==0&&radio_enabled", "wisp_key"),
+    ("wisp_status==0&&wisp_enabled", "ssid_key"),
+):
+    assert earlier in active_band_compact and later in active_band_compact
+assert "wireless_apcli_wisp_active_resolve(" in active_band
+active_snapshot = function_body(
+    source,
+    "wireless_apcli_wisp_active_snapshot_status(struct nvram_transaction *transaction,",
+)
+assert "wireless_apcli_wisp_active_band_status(" in active_snapshot
+active_getter = function_body(
+    source, "get_apcli_wisp_ifname_status(const char **p_wisp_ifname)"
+)
+assert "wireless_apcli_wisp_active_snapshot_status(&transaction,p_wisp_ifname)" in "".join(active_getter.split())
+assert "wireless_apcli_wisp_snapshot_status(&transaction,p_wisp_ifname)" not in "".join(active_getter.split())
+assert "test_apcli_wisp_active_resolve_preserves_radio_gate" in tests
+
 wan_snapshot = function_body(
     source,
     "get_apcli_wan_snapshot_status(int include_man_without_wisp,",

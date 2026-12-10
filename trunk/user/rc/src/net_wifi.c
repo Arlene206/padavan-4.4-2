@@ -1061,6 +1061,53 @@ wireless_apcli_wisp_band_status(struct nvram_transaction *transaction,
 }
 
 /*
+ * Resolve an ACTIVE AP-client WISP for reassociation and modem-selection
+ * callers. Configured identity is resolved separately so a radio-off target
+ * cannot erase the WISP WAN identity during radio restart reconciliation.
+ */
+static int
+wireless_apcli_wisp_active_band_status(struct nvram_transaction *transaction,
+                                       int is_5g, int *is_wisp)
+{
+	const char *mode_key, *radio_key, *wisp_key, *ssid_key;
+	char ssid[128] = {0};
+	int mode_status, mode_x = 0;
+	int radio_status = 0, radio_enabled = 0;
+	int wisp_status = 0, wisp_enabled = 0;
+	int ssid_status = 0, ssid_present = 0;
+
+	if (!transaction || !is_wisp || (is_5g != 0 && is_5g != 1))
+		return EINVAL;
+	*is_wisp = 0;
+	mode_key = is_5g ? "wl_mode_x" : "rt_mode_x";
+	radio_key = is_5g ? "wl_radio_x" : "rt_radio_x";
+	wisp_key = is_5g ? "wl_sta_wisp" : "rt_sta_wisp";
+	ssid_key = is_5g ? "wl_sta_ssid" : "rt_sta_ssid";
+
+	mode_status = wireless_apcli_snapshot_int(
+		transaction, mode_key, &mode_x);
+	if (mode_status == 0 && (mode_x == 3 || mode_x == 4)) {
+		radio_status = wireless_apcli_snapshot_int(
+			transaction, radio_key, &radio_enabled);
+		if (radio_status == 0 && radio_enabled) {
+			wisp_status = wireless_apcli_snapshot_int(
+				transaction, wisp_key, &wisp_enabled);
+			if (wisp_status == 0 && wisp_enabled) {
+				ssid_status = wireless_apcli_snapshot_text(
+					transaction, ssid_key, ssid, sizeof(ssid));
+				if (ssid_status == 0)
+					ssid_present = (ssid[0] != '\0');
+			}
+		}
+	}
+
+	return wireless_apcli_wisp_active_resolve(
+		mode_status, mode_x, radio_status, radio_enabled,
+		wisp_status, wisp_enabled, ssid_status, ssid_present,
+		is_wisp);
+}
+
+/*
  * Resolve the WISP uplink selector from an already-open NVRAM generation.
  * The WAN interface name and this identity must be read from the same
  * generation before comparing them during a radio restart.
@@ -1086,6 +1133,43 @@ wireless_apcli_wisp_snapshot_status(struct nvram_transaction *transaction,
 	if (status == 0 && !*p_wisp_ifname) {
 		is_wisp = 0;
 		status = wireless_apcli_wisp_band_status(transaction, 1, &is_wisp);
+		if (status == 0 && is_wisp)
+			*p_wisp_ifname = IFNAME_5G_APCLI;
+	}
+#endif
+	if (status != 0)
+		*p_wisp_ifname = NULL;
+	return status;
+}
+
+/*
+ * Resolve active (radio-enabled) WISP bands inside the caller's NVRAM
+ * generation. This is distinct from the configured-identity snapshot used to
+ * decide how WAN must be torn down after a radio disable.
+ */
+static int
+wireless_apcli_wisp_active_snapshot_status(struct nvram_transaction *transaction,
+                                           const char **p_wisp_ifname)
+{
+	int status = 0;
+#if !defined(USE_RT3352_MII) || BOARD_HAS_5G_RADIO
+	int is_wisp = 0;
+#endif
+
+	if (!transaction || !p_wisp_ifname)
+		return EINVAL;
+	*p_wisp_ifname = NULL;
+#if !defined(USE_RT3352_MII)
+	status = wireless_apcli_wisp_active_band_status(
+		transaction, 0, &is_wisp);
+	if (status == 0 && is_wisp)
+		*p_wisp_ifname = IFNAME_2G_APCLI;
+#endif
+#if BOARD_HAS_5G_RADIO
+	if (status == 0 && !*p_wisp_ifname) {
+		is_wisp = 0;
+		status = wireless_apcli_wisp_active_band_status(
+			transaction, 1, &is_wisp);
 		if (status == 0 && is_wisp)
 			*p_wisp_ifname = IFNAME_5G_APCLI;
 	}
@@ -1167,7 +1251,7 @@ get_apcli_wisp_ifname_status(const char **p_wisp_ifname)
 		status = errno > 0 ? errno : EIO;
 		goto read_failed;
 	}
-	status = wireless_apcli_wisp_snapshot_status(&transaction, p_wisp_ifname);
+	status = wireless_apcli_wisp_active_snapshot_status(&transaction, p_wisp_ifname);
 
 	/* A failed close invalidates the complete result, including a match. */
 	errno = 0;

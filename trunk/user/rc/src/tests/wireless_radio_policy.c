@@ -331,6 +331,48 @@ test_apcli_wisp_config_resolve_preserves_staged_read_errors(void)
 }
 
 static int
+test_apcli_wisp_active_resolve_preserves_radio_gate(void)
+{
+	int active = 1;
+
+	if (wireless_apcli_wisp_active_resolve(
+		EACCES, 3, 0, 1, 0, 1, 0, 1, &active) != EACCES || active)
+		return 1;
+	/* Non-STA mode short-circuits radio and selector reads. */
+	if (wireless_apcli_wisp_active_resolve(
+		0, 2, EIO, 1, EIO, 1, EIO, 1, &active) != 0 || active)
+		return 1;
+	if (wireless_apcli_wisp_active_resolve(
+		0, 3, EIO, 1, 0, 1, 0, 1, &active) != EIO || active)
+		return 1;
+	/* Radio-off means inactive; selector/SSID errors are intentionally skipped. */
+	if (wireless_apcli_wisp_active_resolve(
+		0, 4, 0, 0, EIO, 1, EIO, 1, &active) != 0 || active)
+		return 1;
+	if (wireless_apcli_wisp_active_resolve(
+		0, 3, 0, 1, EACCES, 1, 0, 1, &active) != EACCES || active)
+		return 1;
+	if (wireless_apcli_wisp_active_resolve(
+		0, 3, 0, 1, 0, 0, EIO, 1, &active) != 0 || active)
+		return 1;
+	if (wireless_apcli_wisp_active_resolve(
+		0, 3, 0, 1, 0, 1, EIO, 1, &active) != EIO || active)
+		return 1;
+	if (wireless_apcli_wisp_active_resolve(
+		0, 3, 0, 1, 0, 1, 0, 2, &active) != EINVAL || active)
+		return 1;
+	if (wireless_apcli_wisp_active_resolve(
+		0, 3, 0, 1, 0, 1, 0, 1, &active) != 0 || !active)
+		return 1;
+	if (wireless_apcli_wisp_active_resolve(
+		0, 4, 0, 1, 0, 1, 0, 0, &active) != 0 || active)
+		return 1;
+	return wireless_apcli_wisp_active_resolve(
+		0, 3, 0, 1, 0, 1, 0, 1, NULL) != EINVAL;
+}
+
+
+static int
 test_apcli_wisp_bridge_membership_fails_closed(void)
 {
 	int attach_to_lan = 0;
@@ -1717,6 +1759,7 @@ main(void)
 	    test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed() ||
 	    test_apcli_reconnect_snapshot_resolve_is_coherent_and_fails_closed() ||
 	    test_apcli_wisp_config_resolve_preserves_staged_read_errors() ||
+	    test_apcli_wisp_active_resolve_preserves_radio_gate() ||
 	    test_apcli_wisp_bridge_membership_fails_closed() ||
 	    test_wds_config_defaults_and_checked_count_validation() ||
 	    test_radio_state_transition_reads_state_before_power() ||

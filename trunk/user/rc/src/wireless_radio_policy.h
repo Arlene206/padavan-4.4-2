@@ -946,6 +946,43 @@ wireless_apcli_wisp_config_resolve(int mode_status, int mode_x,
 	return 0;
 }
 
+/*
+ * Resolve whether the configured WISP AP-client is currently active.
+ * Unlike wireless_apcli_wisp_config_resolve(), this legacy-facing policy
+ * includes the radio_x target and skips selector/SSID reads when disabled.
+ */
+static inline int
+wireless_apcli_wisp_active_resolve(int mode_status, int mode_x,
+                                   int radio_status, int radio_enabled,
+                                   int wisp_status, int wisp_enabled,
+                                   int ssid_status, int ssid_present,
+                                   int *is_wisp)
+{
+	if (!is_wisp)
+		return EINVAL;
+	*is_wisp = 0;
+	if (mode_status != 0)
+		return mode_status;
+	if (wireless_radio_mode_x_status(mode_x) != 0)
+		return EINVAL;
+	if (mode_x != 3 && mode_x != 4)
+		return 0;
+	if (radio_status != 0)
+		return radio_status;
+	if (!radio_enabled)
+		return 0;
+	if (wisp_status != 0)
+		return wisp_status;
+	if (!wisp_enabled)
+		return 0;
+	if (ssid_status != 0)
+		return ssid_status;
+	if (ssid_present != 0 && ssid_present != 1)
+		return EINVAL;
+	*is_wisp = ssid_present;
+	return 0;
+}
+
 
 /*
  * A WISP AP-client is a WAN uplink in router mode. Do not add it to the LAN

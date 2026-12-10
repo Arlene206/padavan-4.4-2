@@ -642,11 +642,19 @@ apcli_classifier = function_body(
 )
 apcli_classifier_compact = "".join(apcli_classifier.split())
 begin_pos = apcli_classifier_compact.index("nvram_transaction_begin(&transaction)")
-two_ghz_pos = apcli_classifier_compact.find("wireless_apcli_wisp_band_status(&transaction,0,&is_wisp)")
-five_ghz_pos = apcli_classifier_compact.find("wireless_apcli_wisp_band_status(&transaction,1,&is_wisp)")
+active_snapshot_pos = apcli_classifier_compact.index("wireless_apcli_wisp_active_snapshot_status(&transaction,p_wisp_ifname)")
 end_pos = apcli_classifier_compact.index("nvram_transaction_end(&transaction)")
-assert two_ghz_pos < 0 or begin_pos < two_ghz_pos < end_pos
-assert five_ghz_pos < 0 or begin_pos < five_ghz_pos < end_pos
+assert begin_pos < active_snapshot_pos < end_pos
+apcli_active_snapshot = function_body(
+    wifi, "wireless_apcli_wisp_active_snapshot_status(struct nvram_transaction *transaction,"
+)
+two_ghz_pos = apcli_active_snapshot.find("wireless_apcli_wisp_active_band_status(transaction,0,&is_wisp)")
+five_ghz_pos = apcli_active_snapshot.find("wireless_apcli_wisp_active_band_status(transaction,1,&is_wisp)")
+assert two_ghz_pos >= 0 or five_ghz_pos >= 0
+assert "wireless_apcli_wisp_band_status(" not in apcli_classifier
+assert "test_apcli_wisp_active_resolve_preserves_radio_gate" in (
+    RC / "tests/wireless_radio_policy.c"
+).read_text()
 assert end_pos > begin_pos
 assert "gotoread_failed;" in apcli_classifier_compact
 assert "if(status!=0)gotoread_failed;" in apcli_classifier_compact

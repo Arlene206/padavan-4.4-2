@@ -1910,35 +1910,42 @@ assert "firewall_log_hook_cleanup_failure" in hook_dispatch
 print("Optional firewall hook failure and staged-file cleanup propagation: PASS")
 
 
-# AP-client WISP state is WAN-selection input. All fields used to
-# choose the WAN AP-client must come from one checked NVRAM transaction.
+# AP-client WISP state is WAN-selection input. Keep configured identity
+# independent of radio_x for WAN teardown, but preserve the old radio gate
+# for consumers that need an ACTIVE WISP (reassociation/modem selection).
 def tight(source: str) -> str:
     return "".join(source.split())
 
 
 wisp_detector = tight(body(
-    NET_WIFI_SOURCE, "int\nget_apcli_wisp_ifname_status("
+    NET_WIFI_SOURCE, "int\\nget_apcli_wisp_ifname_status("
 ))
 snapshot_get = tight(body(
-    NET_WIFI_SOURCE, "static int\nwireless_apcli_snapshot_get("
+    NET_WIFI_SOURCE, "static int\\nwireless_apcli_snapshot_get("
 ))
 snapshot_int = tight(body(
-    NET_WIFI_SOURCE, "static int\nwireless_apcli_snapshot_int("
+    NET_WIFI_SOURCE, "static int\\nwireless_apcli_snapshot_int("
 ))
 snapshot_text = tight(body(
-    NET_WIFI_SOURCE, "static int\nwireless_apcli_snapshot_text("
+    NET_WIFI_SOURCE, "static int\\nwireless_apcli_snapshot_text("
 ))
 wisp_band = tight(body(
-    NET_WIFI_SOURCE, "static int\nwireless_apcli_wisp_band_status("
+    NET_WIFI_SOURCE, "static int\\nwireless_apcli_wisp_band_status("
+))
+active_snapshot = tight(body(
+    NET_WIFI_SOURCE, "static int\\nwireless_apcli_wisp_active_snapshot_status("
+))
+active_band = tight(body(
+    NET_WIFI_SOURCE, "static int\\nwireless_apcli_wisp_active_band_status("
+))
+active_resolver = tight(body(
+    WIRELESS_POLICY_SOURCE, "wireless_apcli_wisp_active_resolve("
 ))
 assert "nvram_transaction_get(" in snapshot_get
 assert "return-1;" in snapshot_get
 assert "rc_wan_nvram_copy_value(" in snapshot_int
 assert "wireless_radio_nvram_int_status(1,0,text,0,value)" in snapshot_int
 assert "rc_wan_nvram_copy_value(" in snapshot_text
-# The radio target is intentionally not part of configured WISP identity:
-# it may already be OFF when check_apcli_wan_reconcile() decides whether to
-# stop the selected WAN instead of restarting services on the disabled APCLI.
 for key in (
     "rt_mode_x", "rt_sta_wisp", "rt_sta_ssid",
     "wl_mode_x", "wl_sta_wisp", "wl_sta_ssid",
@@ -1947,21 +1954,28 @@ for key in (
 for obsolete in ("radio_key", "radio_status", "radio_enabled",
                  "rt_radio_x", "wl_radio_x"):
     assert obsolete not in wisp_band
-assert "mode_status==0&&(mode_x==3||mode_x==4)" in wisp_band
-assert "wisp_status==0&&wisp_enabled" in wisp_band
 assert "wireless_apcli_wisp_config_resolve(" in wisp_band
+for key in ("rt_mode_x", "rt_radio_x", "rt_sta_wisp", "rt_sta_ssid",
+            "wl_mode_x", "wl_radio_x", "wl_sta_wisp", "wl_sta_ssid"):
+    assert key in active_band
+assert "if(radio_status==0&&radio_enabled)" in active_band
+assert "if(wisp_status==0&&wisp_enabled)" in active_band
+assert "wireless_apcli_wisp_active_resolve(" in active_band
+assert "if(!radio_enabled)return0;" in active_resolver
+assert "wireless_apcli_wisp_active_band_status(" in active_snapshot
+assert "wireless_apcli_wisp_active_snapshot_status(&transaction,p_wisp_ifname)" in wisp_detector
+assert "wireless_apcli_wisp_snapshot_status(&transaction,p_wisp_ifname)" not in wisp_detector
 begin = wisp_detector.index("nvram_transaction_begin(&transaction)")
-two_ghz = wisp_detector.find("wireless_apcli_wisp_band_status(&transaction,0,&is_wisp)")
-five_ghz = wisp_detector.find("wireless_apcli_wisp_band_status(&transaction,1,&is_wisp)")
+active = wisp_detector.index("wireless_apcli_wisp_active_snapshot_status(&transaction,p_wisp_ifname)")
 end_transaction = wisp_detector.index("nvram_transaction_end(&transaction)")
-assert two_ghz < 0 or begin < two_ghz < end_transaction
-assert five_ghz < 0 or begin < five_ghz < end_transaction
+assert begin < active < end_transaction
 assert "if(nvram_transaction_end(&transaction)!=0)" in wisp_detector
 assert "if(status==0)status=end_status;" in wisp_detector
 assert "gotoread_failed;" in wisp_detector
 assert "errno=status;" in wisp_detector
 assert "wireless_nvram_get_int_status(" not in wisp_detector
 assert "wireless_nvram_get_text_status(" not in wisp_detector
+assert "test_apcli_wisp_active_resolve_preserves_radio_gate" in WIRELESS_TEST
 assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(SERVICES_USB_SOURCE, "try_start_usb_modem_to_wan(void)"))
 assert "if(wisp_status!=0)" in tight(body(SERVICES_USB_SOURCE, "try_start_usb_modem_to_wan(void)"))
 assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(WAN_SOURCE, "select_usb_modem_to_wan(void)"))
