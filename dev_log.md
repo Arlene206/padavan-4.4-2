@@ -1,3 +1,9 @@
+## 2026-12-10 — Cover rollback snapshots with a shared DHCP route owner
+
+- Parent main: `f6a0fdcfd4bffe55aa427fcc68c201622931ae4f`. The snapshot regression already covered empty and exclusively-owned entries. Extended the fixture to cover a route shared by WAN and IPTV owners: snapshot/cleanup must drop only the transitioning owner's manifest reference without deleting the kernel route, and rollback must reattach that exact owner entry while the other owner remains.
+- The test then tears down the second owner first and asserts that only the final owner performs a kernel delete. This exercises the new snapshot API against the existing shared-reference behavior, not just a standalone route.
+- The immediately preceding checker-alignment commit `f6a0fdc...` passed both exact-SHA workflows: WAN route operation #48540361969 and WAN DHCP callback #48540362160. This test extension has its own exact-SHA Actions pending inspection.
+
 ## 2026-12-10 — Align DHCP owner-manifest snapshot CI contracts
 
 - Parent main: `366f93df270a473897e5afc03dc486b38a96f751`. Exact-child WAN route operation run #48539574163 failed in the Python checker because it still extracted cleanup logic from compatibility wrapper `dhcp_route_ownership_cleanup_ex()`; the implementation now lives in `dhcp_route_ownership_cleanup_snapshot_ex()`. The GNU89/Werror/ASan/UBSan owner regression compiled and ran before the checker failed.

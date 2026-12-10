@@ -69,9 +69,9 @@ Next bounded review:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-head Actions; this checker-only follow-up's parent is `366f93df270a473897e5afc03dc486b38a96f751`. Do not repeat startup recovery or the frozen-backup audit.
-2. Inspect the new exact-SHA WAN route-status and WAN DHCP callback runs. Verify the route-owner GNU89/ASan fixture, both corrected Python source contracts, and the WAN/IPTV callback policy regressions. Diagnose any failure from its exact job log.
-3. Continue an independent P1 route-lifecycle review while checks are pending; preserve the `dr_enable_x` gate and do not reintroduce raw NVRAM route replay.
+1. Fetch live `main` and exact-SHA Actions; this fixture-only commit's parent was `f6a0fdcfd4bffe55aa427fcc68c201622931ae4f`. Do not repeat startup recovery or frozen-backup inspection.
+2. Verify the shared-owner snapshot test in the exact WAN route-status and WAN callback workflows. Confirm the owner C fixture and both source checkers pass.
+3. Continue the P1 route-lifecycle review independently while checks are pending; preserve the manifest lock and shared-owner semantics, and do not bypass `dr_enable_x`.
 
 
 ## Working constraints

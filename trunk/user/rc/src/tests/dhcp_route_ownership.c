@@ -555,6 +555,60 @@ main(void)
 		shared_path, "wan0_", fake_delete, &shared_fake) == 0);
 	assert(shared_fake.delete_count == 2);
 
+	/*
+	 * The transition snapshot must preserve shared kernel state. Cleaning the
+	 * first owner captures its exact row but does not delete a route still
+	 * referenced by the other service; rollback reattaches the first owner.
+	 */
+	{
+		struct dhcp_route_ownership_entry *shared_snapshot = NULL;
+		size_t shared_snapshot_count = 0;
+		int shared_rollback_status = 0;
+
+		shared_fake.add_count = 0;
+		shared_fake.delete_count = 0;
+		shared_fake.add_status = 0;
+		assert(dhcp_route_ownership_add(
+			shared_path, &shared_owner_a, fake_add, fake_delete,
+			&shared_fake) == 0);
+		shared_fake.add_status = EEXIST;
+		assert(dhcp_route_ownership_add(
+			shared_path, &shared_owner_b, fake_add, fake_delete,
+			&shared_fake) == 0);
+		assert(dhcp_route_ownership_cleanup_snapshot_ex(
+			shared_path, "wan0_", fake_add, fake_delete, &shared_fake,
+			&shared_snapshot, &shared_snapshot_count,
+			&shared_rollback_status) == 0);
+		assert(shared_snapshot != NULL && shared_snapshot_count == 1U);
+		assert(dhcp_route_ownership_entry_matches(
+			&shared_snapshot[0], &shared_owner_a));
+		assert(shared_fake.delete_count == 0U);
+		assert(dhcp_route_ownership_load(
+			shared_path, shared_loaded, DHCP_ROUTE_OWNERSHIP_MAX_RECORDS,
+			&shared_count) == 0);
+		assert(shared_count == 1U);
+		assert(dhcp_route_ownership_entry_matches(
+			&shared_loaded[0], &shared_owner_b));
+
+		assert(dhcp_route_ownership_add_ex(
+			shared_path, &shared_snapshot[0], fake_add, fake_delete,
+			&shared_fake, &shared_rollback_status) == 0);
+		assert(shared_rollback_status == 0);
+		assert(shared_fake.delete_count == 0U);
+		assert(dhcp_route_ownership_load(
+			shared_path, shared_loaded, DHCP_ROUTE_OWNERSHIP_MAX_RECORDS,
+			&shared_count) == 0);
+		assert(shared_count == 2U);
+		free(shared_snapshot);
+
+		assert(dhcp_route_ownership_cleanup(
+			shared_path, "manv_", fake_delete, &shared_fake) == 0);
+		assert(shared_fake.delete_count == 0U);
+		assert(dhcp_route_ownership_cleanup(
+			shared_path, "wan0_", fake_delete, &shared_fake) == 0);
+		assert(shared_fake.delete_count == 1U);
+	}
+
 	/* A successful add survives callback/process boundaries in the manifest. */
 	fake.add_status = 0;
 	assert(dhcp_route_ownership_add(path, &route, fake_add, fake_delete, &fake) == 0);
