@@ -52,18 +52,16 @@ assert "*is_wisp = ssid_present;" in identity_policy
 
 wan_snapshot = function_body(
     source,
-    "wireless_apcli_wan_snapshot_status(char *man_ifname,",
+    "get_apcli_wan_snapshot_status(int include_man_without_wisp,",
 )
 wan_snapshot_compact = "".join(wan_snapshot.split())
 wan_begin = wan_snapshot_compact.index("nvram_transaction_begin(&transaction)")
-man_read = wan_snapshot_compact.index(
-    'wireless_apcli_snapshot_text(&transaction,"wan0_ifname",man_ifname,man_ifname_size)'
-)
-wisp_read = wan_snapshot_compact.index(
-    "wireless_apcli_wisp_snapshot_status(&transaction,p_wisp_ifname)"
-)
+wisp_read = wan_snapshot_compact.index("wireless_apcli_wisp_snapshot_status(&transaction,p_wisp_ifname)")
+man_gate = wan_snapshot_compact.index("if(status==0&&(include_man_without_wisp||*p_wisp_ifname))")
+man_read = wan_snapshot_compact.index('wireless_apcli_snapshot_text(&transaction,"wan0_ifname",man_ifname,man_ifname_size)')
 wan_end = wan_snapshot_compact.index("nvram_transaction_end(&transaction)")
-assert wan_begin < man_read < wisp_read < wan_end
+assert wan_begin < wisp_read < man_gate < man_read < wan_end
+assert "include_man_without_wisp!=0&&include_man_without_wisp!=1" in wan_snapshot_compact
 assert "if(status==0)status=end_status;" in wan_snapshot_compact
 assert "man_ifname[0]='\\0';" in wan_snapshot_compact
 assert "*p_wisp_ifname=NULL;" in wan_snapshot_compact
@@ -89,9 +87,18 @@ transition = reconcile_compact.index("wireless_restart_apcli_wan_transition_acti
 stop = reconcile_compact.index("status=stop_wan();")
 full_restart = reconcile_compact.index("status=full_restart_wan();")
 reconnect = reconcile_compact.index("status=try_wan_reconnect(1,0);")
-assert "wireless_apcli_wan_snapshot_status(man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname)" in reconcile_compact
+assert "get_apcli_wan_snapshot_status(1,man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname)" in reconcile_compact
 assert "get_wan_unit_value_copy_status(" not in reconcile_compact
 assert "get_apcli_wisp_ifname_status(" not in reconcile_compact
+wan_source = (RC / "net_wan.c").read_text()
+config_wisp = function_body(
+    wan_source,
+    "static int\\nconfig_apcli_wisp(void)",
+)
+config_wisp_compact = "".join(config_wisp.split())
+assert "get_apcli_wan_snapshot_status(0,man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname)" in config_wisp_compact
+assert "get_apcli_wisp_ifname_status(" not in config_wisp_compact
+assert "get_wan_unit_value_copy_status(" not in config_wisp_compact
 assert transition < stop < full_restart < reconnect
 assert "if(man_id==wisp_id&&wan_action==WIRELESS_RESTART_APCLI_WAN_STOP)" in reconcile_compact
 assert "wireless_restart_apcli_wan_transition_action(is_5g,radio_on,wisp_id" in reconcile_compact

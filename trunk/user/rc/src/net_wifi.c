@@ -1101,14 +1101,16 @@ wireless_apcli_wisp_snapshot_status(struct nvram_transaction *transaction,
  * apply and compare a MAN interface from one generation with WISP state from
  * another, incorrectly choosing STOP versus full WAN restart.
  */
-static int
-wireless_apcli_wan_snapshot_status(char *man_ifname, size_t man_ifname_size,
-                                   const char **p_wisp_ifname)
+int
+get_apcli_wan_snapshot_status(int include_man_without_wisp,
+                              char *man_ifname, size_t man_ifname_size,
+                              const char **p_wisp_ifname)
 {
 	struct nvram_transaction transaction;
 	int status, end_status;
 
-	if (!man_ifname || man_ifname_size == 0 || !p_wisp_ifname)
+	if ((include_man_without_wisp != 0 && include_man_without_wisp != 1) ||
+	    !man_ifname || man_ifname_size == 0 || !p_wisp_ifname)
 		return EINVAL;
 	man_ifname[0] = '\0';
 	*p_wisp_ifname = NULL;
@@ -1118,11 +1120,17 @@ wireless_apcli_wan_snapshot_status(char *man_ifname, size_t man_ifname_size,
 		status = errno > 0 ? errno : EIO;
 		goto failed;
 	}
-	status = wireless_apcli_snapshot_text(
-		&transaction, "wan0_ifname", man_ifname, man_ifname_size);
-	if (status == 0)
-		status = wireless_apcli_wisp_snapshot_status(
-			&transaction, p_wisp_ifname);
+	status = wireless_apcli_wisp_snapshot_status(
+		&transaction, p_wisp_ifname);
+	/*
+	 * WAN restart reconciliation needs the MAN name even when no AP-client
+	 * WISP is selected. WISP migration can return early without reading
+	 * unrelated MAN state when the WISP selector is empty.
+	 */
+	if (status == 0 &&
+	    (include_man_without_wisp || *p_wisp_ifname))
+		status = wireless_apcli_snapshot_text(
+			&transaction, "wan0_ifname", man_ifname, man_ifname_size);
 
 	/* A failed close invalidates the complete MAN/WISP tuple. */
 	errno = 0;
@@ -1141,7 +1149,6 @@ failed:
 	errno = status;
 	return status;
 }
-
 int
 get_apcli_wisp_ifname_status(const char **p_wisp_ifname)
 {
@@ -1224,8 +1231,8 @@ check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,
 	 * nvram_safe_get() can otherwise turn an I/O failure into an empty name
 	 * and spuriously request a full WAN restart.
 	 */
-	ifname_status = wireless_apcli_wan_snapshot_status(
-		man_ifname_nvram, sizeof(man_ifname_nvram), &wisp_ifname);
+	ifname_status = get_apcli_wan_snapshot_status(
+		1, man_ifname_nvram, sizeof(man_ifname_nvram), &wisp_ifname);
 	if (ifname_status != 0) {
 		errno = ifname_status;
 		logmessage(LOGNAME,

@@ -508,7 +508,7 @@ assert '#include "wan_ifname_policy.h"' in wifi
 apcli_wan_compact = "".join(apcli_wan.split())
 apcli_mode_read_at = apcli_wan_compact.index("ap_mode_status=get_ap_mode_status(&is_ap_mode)")
 apcli_mode_error_at = apcli_wan_compact.index("if(ap_mode_status!=0)", apcli_mode_read_at)
-apcli_snapshot_at = apcli_wan_compact.index("wireless_apcli_wan_snapshot_status(man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname)")
+apcli_snapshot_at = apcli_wan_compact.index("get_apcli_wan_snapshot_status(1,man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname)")
 apcli_manual_error_at = apcli_wan_compact.index("if(ifname_status!=0)", apcli_snapshot_at)
 apcli_manual_copy_at = apcli_wan_compact.index("wan_ifname_copy(man_ifname,sizeof(man_ifname),man_ifname_nvram)")
 apcli_manual_copy_error_at = apcli_wan_compact.index("if(ifname_status!=0)", apcli_manual_copy_at)

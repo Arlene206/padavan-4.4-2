@@ -2855,20 +2855,21 @@ config_vinet_wan(void)
 static int
 config_apcli_wisp(void)
 {
-	int unit = 0, publication_status, ifname_status, wisp_status;
+	int publication_status, ifname_status;
 #if defined (USE_IPV6)
 	int ipv6_type, ipv6_type_status;
 #endif
 	char man_ifname[16], man_ifname_nvram[16];
 	const char *wisp_ifname = NULL;
 
-	wisp_status = get_apcli_wisp_ifname_status(&wisp_ifname);
-	if (wisp_status != 0) {
-		errno = wisp_status;
+	ifname_status = get_apcli_wan_snapshot_status(
+		0, man_ifname_nvram, sizeof(man_ifname_nvram), &wisp_ifname);
+	if (ifname_status != 0) {
+		errno = ifname_status;
 		logmessage(LOGNAME,
-			   "cannot migrate AP-client WAN without verified WISP configuration (status=%d)",
-			   wisp_status);
-		return wisp_status;
+			   "cannot migrate AP-client WAN without a consistent MAN/WISP snapshot (status=%d)",
+			   ifname_status);
+		return ifname_status;
 	}
 	if (!wisp_ifname)
 		return 0;
@@ -2885,19 +2886,9 @@ config_apcli_wisp(void)
 #endif
 
 	/*
-	 * Resolve the previous WAN interface before changing it or publishing
-	 * the AP-client interface. A safe_get-backed read can hide NVRAM errors
-	 * as an empty interface and skip the required old-interface cleanup.
+	 * The previous MAN interface was captured in the same checked NVRAM
+	 * transaction as the selected WISP interface, before either is changed.
 	 */
-	ifname_status = get_wan_unit_value_copy_status(
-		unit, "ifname", man_ifname_nvram, sizeof(man_ifname_nvram));
-	if (ifname_status != 0) {
-		errno = ifname_status;
-		logmessage(LOGNAME,
-			   "cannot read previous WAN interface before AP-client migration (status=%d)",
-			   ifname_status);
-		return ifname_status;
-	}
 	if (man_ifname_nvram[0]) {
 		ifname_status = wan_ifname_copy(
 			man_ifname, sizeof(man_ifname), man_ifname_nvram);
