@@ -107,4 +107,9 @@ require(
     "if (dhcp_wan_route_transition_old_gateway_is_valid(old_gateway))" in viptv_deconfig,
     "IPTV DHCP deconfig validates persisted default gateway before route deletion",
 )
+man_down = function_region("man_down_internal")
+require(
+    "if (dhcp_lease_ipv4_gateway_is_valid(man_gate))" in man_down,
+    "MAN teardown validates persisted default gateway before route deletion",
+)
 print("WAN/IPTV DHCP retry intent is latched before interface and route mutations: PASS")

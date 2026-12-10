@@ -5676,7 +5676,7 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 		is_man_dns_auto = dns_enabled > 0;
 	}
 
-	if (dhcp_lease_ipv4_is_valid(man_gate)) {
+	if (dhcp_lease_ipv4_gateway_is_valid(man_gate)) {
 		if (dhcp_lease_ipv4_is_valid(man_addr) && dhcp_lease_netmask_is_valid(man_mask) &&
 		    !is_same_subnet(man_gate, man_addr, man_mask)) {
 			route_status = route_del(man_ifname, 2, man_gate, NULL, "255.255.255.255");
