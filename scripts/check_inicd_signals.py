@@ -271,7 +271,7 @@ mode_parse_pos = inic_compact.index(mode_parse_call)
 mode_error_pos = inic_compact.index(mode_error_gate)
 mode_gate_pos = inic_compact.index(mode_gate)
 guest_state_pos = inic_compact.index("status = wireless_guest_interface_state_checked(")
-guest_action_pos = inic_compact.index("status = wif_control(IFNAME_INIC_GUEST, 1)")
+guest_action_pos = inic_compact.index("status = control_guest_rt(1, 1)")
 assert mode_read_pos < mode_parse_pos < mode_error_pos < mode_gate_pos < guest_state_pos < guest_action_pos
 assert "saved_errno = errno;" in inic_compact[mode_read_pos:mode_parse_pos]
 guest_state_check = "status = wireless_guest_interface_state_checked(IFNAME_INIC_GUEST,"
@@ -294,13 +294,14 @@ schedule_error_pos = inic_check.index("if (status != 0)", schedule_check_pos)
 schedule_return_pos = inic_check.index("return status;", schedule_error_pos)
 guest_action_gate_pos = inic_check.index("if (guest_allowed)", schedule_check_pos)
 assert guest_state_call_pos < guest_state_error_pos < guest_state_return_pos < guest_state_gate_pos
-assert guest_state_gate_pos < schedule_check_pos < schedule_error_pos < schedule_return_pos < guest_action_gate_pos < inic_check.index("status = wif_control(IFNAME_INIC_GUEST, 1);")
+assert guest_state_gate_pos < schedule_check_pos < schedule_error_pos < schedule_return_pos < guest_action_gate_pos < inic_check.index("status = control_guest_rt(1, 1);")
 assert "test_unknown_guest_link_state_still_requests_down" in read("trunk/user/rc/src/tests/wireless_guest_isolation_policy.c")
 assert "wireless_guest_isolation_link_state(-1, EACCES, ENODEV," in read("trunk/user/rc/src/tests/wireless_guest_isolation_policy.c")
-assert "status = wif_control(IFNAME_INIC_GUEST, 1);" in inic_check
-assert "wireless_radio_status_success(status)" in inic_check
+assert "status = control_guest_rt(1, 1);" in inic_check
+assert "status < 0" in inic_check
+assert "wireless_radio_status_success(status)" not in inic_check
 assert "wif_control_success(IFNAME_INIC_GUEST, 1)" not in inic_check
-assert inic_check.index(guest_gate) < inic_check.index("status = wif_control(IFNAME_INIC_GUEST, 1);")
+assert inic_check.index(guest_gate) < inic_check.index("status = control_guest_rt(1, 1);")
 assert inic_check.index("wireless_radio_status_success(status)") < inic_check.rindex(disable_return)
 assert "iNIC guest AP recovery deferred until the next health check (status=%d)" in inic_check
 assert "wireless_guest_schedule_policy.h" in wifi
