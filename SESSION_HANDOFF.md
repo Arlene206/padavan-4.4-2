@@ -4,20 +4,31 @@ Updated: 2026-12-10 UTC (2026-12-09 America/New_York)
 
 ## Current repository state
 
-- Repository: https://github.com/Arlene206/padavan-4.4-2
-- Live parent for this checker repair: `bcb97051b59c83adba1a1981c35934c94d4ece44`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Startup recovery is complete; do not repeat the full audit. Use atomic Git tree/commit writes and a non-forced main ref update with exact `expected_sha`.
-- RTL8367C SMI/rate status propagation commit `dfe3bcaf4be1d6372c7f987b7ff0f60e743d83dd` passed its focused source/ASan/UBSan, CLI ioctl, PHY recovery and HTTPD checks. XY-C1 validation was host-only: build, TRX and artifact steps were skipped; firmware L3 NOT VERIFIED.
-- LAN Ethernet LED settings are now read from one NVRAM transaction; failed reads prevent LED hardware mutation. The source checker updates in `6f25f9139f3b503080e784f56e3fa198b0547781` and `38971d685bc15b06df660a4ad1335e42f918582a` had successive formatting assertion mistakes, but the compiled DHCP/LAN policy tests passed before each Python source-check failure.
-- Exact WAN callback run #48467581467 on `38971d685bc15b06df660a4ad1335e42f918582a` failed only at `"goto failed;"`: the checker removed all whitespace, so the actual normalized token is `gotofailed;`. Fix this and the similarly affected `returnstatus;` check below.
-- The AI handoff check failed on 6f25 because `## Active task` was missing; the required heading was restored in commit `bcb97051b59c83adba1a1981c35934c94d4ece44`. The docs-only fix itself has not yet had an exact-head Actions run reported.
-- Latest XY-C1 run #48467581393 was still running host preflight at the last poll; earlier XY run #48467241426 completed host-only checks but skipped Build/TRX/artifact. Physical-router L4 NOT VERIFIED.
+- Repository: `Arlene206/padavan-4.4-2`.
+- Main before this handoff-only commit: `89f4fb116428d6c3c97c7ee561378695b60f1ee6`.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (left unchanged; no force push).
+- Recent main history:
+- `89f4fb116428d6c3c97c7ee561378695b60f1ee6` — fix(wireless): skip authenticator without active VIF
+- `c4e36df72670ebc6347b4bc1736ab81c2792a545` — test(wireless): expect scheduled 802.1X radio target
+- `977e3be0a87fc3e2d1e450761b08379a61c66488` — fix(wireless): honor radio schedules for 802.1X startup
+- `01174634c67ca36eb6ced376755d95c90c4ca42b` — test(lan): normalize LED checker failure labels
+- `bcb97051b59c83adba1a1981c35934c94d4ece44` — docs: restore active task handoff contract
+- `38971d685bc15b06df660a4ad1335e42f918582a` — test(lan): normalize LED snapshot source checks
+- `6f25f9139f3b503080e784f56e3fa198b0547781` — test(lan): validate transactional Ethernet LED snapshot
+- `104dacd4df0a1f2547b6945aaa2965ab041d1ba3` — fix(lan): snapshot bridge multicast settings atomically
+- The next commit from this checkpoint updates only this handoff file; source commit SHA above remains the code baseline.
 
 ## Active task
 
-- Correct the remaining no-space LED checker assertions: the extracted helper is compacted with `"".join(split())`, so the goto and return tokens are `gotofailed;` and `returnstatus;`. The previous exact CI failure #48467581467 demonstrated this directly.
-- After exact-head WAN DHCP and AI handoff validation, resume P1 Wi-Fi restart/reload review in `trunk/user/rc/src/net_wifi.c`. Determine whether an effective schedule-off radio can still start its 802.1X authenticator during primary/peer DBDC recovery; prove by caller semantics and test before changing production code. Preserve APCLI-WISP WAN reconciliation and guest isolation.
+This session continued the wireless/RADIUS and network-control maintenance work.
 
+Completed source work in the recent history includes:
+- Radio/guest schedule keys are resolved from a single NVRAM transaction, with close/read failures propagated fail-closed.
+- RTL8367C MIB dump prototype and checker alignment.
+- LAN switch VLAN, speed/flow, jumbo/green/EEE, storm-control, Ethernet LED and bridge multicast settings are read as atomic snapshots before corresponding hardware writes.
+- 802.1X startup uses the effective radio schedule target rather than only the raw enable flag; the workflow source contract was refreshed to test that behavior.
+
+A proposed early return when `find_wlan_if_up()` returns NULL was examined and not retained: the existing late NULL guard occurs after the authenticator daemon launch, which may be intentional for daemon-driven VIF bring-up. Do not move that guard ahead of daemon startup without proving the driver's VIF creation sequence.
 
 ## Prior source milestones
 
@@ -98,15 +109,16 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- Exact WAN DHCP callback run #48467581467 on `38971d685bc15b06df660a4ad1335e42f918582a` passed USB modem, WAN interface-name and the three GNU89/Werror ASan/UBSan policy binaries; it failed only in `check_lan_dhcp_deconfig.py` because the no-whitespace normalized source was compared to a spaced label string (`goto failed;` instead of `gotofailed;`). The return-label assertion had the same latent mismatch and is corrected simultaneously.
-- HTTPD #48467581420 on 38971 completed SUCCESS. XY-C1 #48467581393 was still in host preflight at last poll; build/TRX/artifact not yet established. The AI handoff follow-up after the restored section heading remains to be checked on this commit.
-- Firmware L3 and physical-router L4 are NOT VERIFIED.
+- The latest source baseline is `89f4fb116428d6c3c97c7ee561378695b60f1ee6`; inspect Actions for runs attached to this exact SHA, not runs attached to its parent or sibling commits.
+- The previous 802.1X schedule change initially exposed a stale source-contract assertion (the test still expected a raw `wl_radio_x/rt_radio_x` read). The workflow contract was updated in the subsequent commit; record the latest exact-SHA result from GitHub Actions before treating it as PASS.
+- Firmware cross-target compilation, flashing, and runtime testing on physical routers have not been performed in this ChatGPT session. Static source-contract checks and GitHub Actions are not substitutes for device validation.
+- No CI outcome is claimed here unless it is reported for the exact main SHA above.
 
 ## Exact first action for the next GPT
 
-1. Poll the exact-head WAN DHCP callback and AI handoff workflows for this retry; the LED helper assertions now match actual no-whitespace tokens.
-2. Continue the P1 Wi-Fi restart/reload audit in `trunk/user/rc/src/net_wifi.c`: validate whether primary/peer `start_8021x_wl/rt()` calls respect the effective scheduled radio target. Trace call context before edits; add a regression for schedule-off behavior and retain DBDC rollback/WISP/guest-isolation guarantees.
-3. Keep frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged. Do not claim firmware L3 or physical L4 without exact evidence.
+1. Continue the Wi-Fi lifecycle audit at `stop_8021x_wl/rt`, `stop_wifi_all_wl/rt`, and the rollback branches of `restart_wifi_wl/rt`. Trace whether authenticator termination failures are observable and whether partial-stop rollback restores the correct band/APCLI/guest state.
+2. Preserve the current `start_8021x_wl/rt` ordering until the driver's daemon/VIF bring-up semantics are established; a NULL result from the pre-daemon `find_wlan_if_up()` is not by itself proof that daemon startup should be skipped.
+3. For any confirmed defect, make one narrow source fix, add a regression contract/test, build a complete Git tree, commit, update `main` with `expected_sha` and `force=false`, then query Actions for that exact commit SHA.
 
 ## Mandatory handoff checkpoint
 
