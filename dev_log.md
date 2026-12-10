@@ -1,3 +1,12 @@
+## 2026-12-10 — Exact-SHA checkpoint for PID 1 session identity refinement
+
+- Current main is `ea15e4e6fa623fbacb73a9a61fef96ddfd9ace7d`, which extracts the PID/process-group/session identity comparison into the testable `init_router_session_identity_matches()` helper and adds independent mismatch coverage.
+- Exact-SHA mdev #48670551486 PASS, including sanitizer-backed GNU89 policy tests; NVRAM #48670551647 PASS; HTTPD #48670551861 PASS; process inventory/lifecycle #48670551446 and #48670551545 PASS; related DNSMasq, DNS forwarder, router mode, firewall, watchdog, AliyunDrive, USB storage, MiniUPnP, 802.1x and documentation workflows all PASS.
+- Exact-SHA XY-C1 #48670551586 passed its host regression/setup steps; the actual `Build XY-C1` step was IN_PROGRESS at the last poll, with TRX verification and artifact upload pending. L3 firmware validation is NOT yet established.
+- The adjacent WAN/IPv4 DHCP callback and route-transition review found no additional confirmed production defect; no speculative changes were made. Next action is to check the exact XY-C1 result, then continue with a separately evidenced source defect.
+
+---
+
 ## 2026-12-10 — Test PID 1 session and process-group identity independently
 
 - The production setsid fix already checked both `getpgrp() == getpid()` and `getsid(0) == getpid()`, but the policy test only passed a precomputed boolean. Extracted the three-ID equality check into `init_router_session_identity_matches()` so the kernel identity contract is independently executable under GNU89.
