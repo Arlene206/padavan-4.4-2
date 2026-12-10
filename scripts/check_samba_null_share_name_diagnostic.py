@@ -10,30 +10,30 @@ PATCH = Path(
     "trunk/user/samba36/patches/"
     "508-fix-null-share-name-diagnostic.patch"
 )
+TAB = chr(9)
 BS = chr(92)
+
+
+def make_case(relative_path: str, line: int, failure_action: str):
+    old_diag = TAB * 2 + 'printf("Invalid argument: %s' + BS + 'n", share);'
+    replacement = (
+        TAB * 2 + 'printf("Invalid argument: missing share name' + BS + 'n");'
+    )
+    context = [
+        TAB + "share = strchr_m(server,'" + BS * 2 + "');",
+        TAB + "if (!share) {",
+        old_diag,
+        TAB * 2 + failure_action,
+        TAB + "}",
+    ]
+    return {"line": line, "context": context, "replacement": replacement}
+
+
 CASES = {
-    "source3/utils/smbcacls.c": {
-        "line": 1307,
-        "context": [
-            "\\tshare = strchr_m(server,'\\\\');",
-            "\\tif (!share) {",
-            '\\t\\tprintf("Invalid argument: %s\\\\n", share);',
-            "\\t\\treturn -1;",
-            "\\t}",
-        ],
-        "replacement": '\\t\\tprintf("Invalid argument: missing share name\\\\n");',
-    },
-    "source3/utils/smbcquotas.c": {
-        "line": 701,
-        "context": [
-            "\\tshare = strchr_m(server,'\\\\');",
-            "\\tif (!share) {",
-            '\\t\\tprintf("Invalid argument: %s\\\\n", share);',
-            "\\t\\texit(EXIT_PARSE_ERROR);",
-            "\\t}",
-        ],
-        "replacement": '\\t\\tprintf("Invalid argument: missing share name\\\\n");',
-    },
+    "source3/utils/smbcacls.c": make_case("smbcacls.c", 1307, "return -1;"),
+    "source3/utils/smbcquotas.c": make_case(
+        "smbcquotas.c", 701, "exit(EXIT_PARSE_ERROR);"
+    ),
 }
 
 
@@ -45,7 +45,7 @@ def verify_patch_applies(patch_text: str) -> None:
             source.parent.mkdir(parents=True, exist_ok=True)
             filler = ["/* unrelated source context */"] * (case["line"] - 1)
             source.write_text(
-                "\\n".join(filler + case["context"]) + "\\n",
+                "\n".join(filler + case["context"]) + "\n",
                 encoding="utf-8",
             )
 
@@ -84,9 +84,8 @@ def verify_patch_applies(patch_text: str) -> None:
 def main() -> None:
     patch_text = PATCH.read_text(encoding="utf-8")
     assert patch_text.count("--- a/source3/utils/") == 2
-    assert patch_text.count(
-        'printf("Invalid argument: missing share name' + BS + 'n");'
-    ) == 2
+    expected = 'printf("Invalid argument: missing share name' + BS + 'n");'
+    assert patch_text.count(expected) == 2
     verify_patch_applies(patch_text)
     print("Samba null share-name diagnostic patch application: PASS")
 

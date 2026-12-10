@@ -1,3 +1,10 @@
+## 2026-12-10 — Repair Samba null share-name patch context and regression fixture
+
+- A second exact review of patch 508 found the first hunk had accidentally retained the old diagnostic as context as well as a deletion, and the generated checker over-escaped tabs and newlines. The patch would not have applied cleanly to the vendor files.
+- Rebuilt the two 5-line hunks with the old `printf` present exactly once as a deletion. Simplified the checker to construct C source bytes with `chr(9)` and `chr(92)`, then apply both hunks to line-numbered fixtures. This prevents Python and JavaScript escaping layers from changing the source text.
+
+---
+
 ## 2026-12-10 — Correct Samba null share-name patch escaping
 
 - Review of patch 508 found the first generated diff contained a doubled backslash in C string newline escapes, so its context did not exactly match Samba 3.6.25 and the host checker fixture would not represent the source bytes. Corrected both hunks to preserve the single C \\n escape and rebuilt the Python fixture literals using explicit backslash character counts.
