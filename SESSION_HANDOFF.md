@@ -5,42 +5,40 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this commit: `901f025ea76a4165db72fe4a39f24560b91b7819` (`test(pid1): complete session gate source assertions`); PID 1 source change `001a10decba57d84ba3ac8f4cee36b7ee1cfa2ab` is in its ancestry.
+- Main before this commit: `1bf12b2a88969b9a4ae77fb5267808298057fcb0`; PID 1 production source fix `001a10decba57d84ba3ac8f4cee36b7ee1cfa2ab` is in its ancestry.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
-- Startup protocol recovery and branch audit are complete. Do not repeat broad startup audits.
-- Complete-tree atomic commits, non-forced `expected_sha` main updates, GNU89/uClibc/BusyBox and board compatibility, fail-closed security and focused regressions remain mandatory. Physical-router L4 is not verified.
+- Startup protocol recovery/branch audit were completed once. Do not repeat.
+- Continue full-tree atomic commits and non-forced expected-SHA main updates. GNU89/uClibc/BusyBox compatibility and fail-closed semantics remain mandatory. No physical-router L4 validation.
 
-## Source slices in this continuation
+## This continuation's source slices
 
-- `5d827125...` / `91d1e908...`: USB modeswitch signal-safe termination fix and checker correction; exact USB workflow #48667319103 PASS.
-- `09af4f964...`: Aria2 package preparation serialized under parallel make; exact Aria2 workflow #48667875526 PASS.
-- `001a10dec...`: PID 1 checks `setsid()`; EPERM accepted only when process-group and session IDs prove PID 1 is already session leader. Added GNU89 policy tests and both router-init/readiness gates.
-- `0c52831...` partially corrected three source-checker assertions; `901f025...` corrected five remaining assertions.
-- This commit fixes the next two checker integration issues described below; no production change is made in this checker-only slice.
+- `5d827125...` / `91d1e908...`: USB modeswitch signal-safe SIGTERM and checker repair; exact USB #48667319103 PASS.
+- `09af4f964...`: Aria2 make-order serialization; exact run #48667875526 PASS.
+- `001a10dec...`: PID 1 validates `setsid()`; tolerates EPERM only after process-group/session IDs prove PID 1 is already session leader. Added GNU89 regression and required router-init/readiness gates.
+- `0c52831...`, `901f025...`, `1bf12b2...`: successive checker synchronization. This commit synchronizes the remaining inline mdev and HTTPD gate assertions.
 
-## Exact-SHA Actions and remaining validation
+## Exact-SHA Actions
 
-- PID 1 mdev run #48668900611 on `901f025...`: all C regressions, including sanitizer-backed setsid policy tests, passed; final source checker then failed with `NameError: ROOT is not defined`. This commit changes the check to reuse lowercase `root`/existing `init` variables.
-- NVRAM audit #48668361647 on `001a10dec...`: all listed NVRAM unit, concurrency, permission, integer parsing and lock regressions passed; final integration checker failed because its two expected router gate expressions omitted `session_status`. This commit aligns them with production.
-- XY-C1 firmware validation #48668361669 targets source `001a10dec...`; it was still in progress at the last poll. Any subsequent source change needs its own XY-C1 validation before firmware claims.
-- Other exact results: MiniUPnP checks on `901f...` passed (#48668900568, #48668900506, #48668900593, #48668900623, #48668900601, #48668900628); 802.1x #48668900769 and handoff #48668900729 passed. Process inventory #48668900543 and AliyunDrive #48668900599 failed; inspect those exact job logs before attributing causes. USB storage #48668900526 was still running.
-- Aria2 #48667875526 on `09af4f964...` PASS; USB #48667319103 on `91d1e908...` PASS. Earlier source SHA `5d82712...` XY-C1 #48667003968 and NVRAM #48667004151 passed.
+- PID 1 source SHA `001a10dec...`: mdev #48668361692 and NVRAM #48668361647 were not green because checker contracts were stale. mdev sanitizer-backed C regressions passed before its source checker; NVRAM's listed C, concurrency, permission, integer, and lock regressions passed before its final Python audit assertion. XY-C1 #48668361669 was still in progress at last poll.
+- Checker-fix SHA `901f025...`: mdev #48668900611 failed after C regressions passed; appended checker raised `NameError: ROOT is not defined`.
+- SHA `1bf12b2...`: standalone boot checker root reference was corrected, but mdev #48669279327 then failed its separate embedded workflow contract on two old gate strings. HTTPD #48669279294 independently failed the same two obsolete gate assertions. This commit updates both inline contracts.
+- On `1bf12b2...`, NVRAM #48669279331, process inventory #48669279215, AliyunDrive #48669279205, USB storage #48669279314 and AI handoff #48669279349 were running at last poll; MiniUPnP checks and 802.1x #48669279133 had passed.
+- Aria2 #48667875526 PASS; USB #48667319103 PASS. Earlier `5d82712...` XY-C1 #48667003968 and NVRAM #48667004151 PASS.
 
 ## Next exact actions
 
-1. Check this commit's mdev # workflow; require the entire boot checker and all sanitizer-backed regressions to pass.
-2. Check the checker-corrected NVRAM audit on the new main SHA (it is path-triggered by the modified Python checker) and record its exact result.
-3. Collect XY-C1 #48668361669 final status for source `001a10dec...`; do not call it a validation of later source commits.
-4. Inspect failure logs for #48668900543 (process inventory) and #48668900599 (AliyunDrive) and address only proven issues; collect USB-storage #48668900526 if still pending.
-5. Continue with a distinct caller-backed source defect. PENDING Actions must not block independent work.
+1. Check new commit's mdev and HTTPD workflow reruns; verify inline source gates no longer fail.
+2. Collect the exact `1bf12b2...` NVRAM, process-inventory, AliyunDrive, USB-storage, and handoff results; inspect failures by their actual failing step.
+3. Poll XY-C1 #48668361669 for source `001a10dec...`; this does not validate a later source SHA.
+4. Continue with a distinct, demonstrated source defect. Do not expand work based only on stale source-checker assertions.
 
 ## Verification boundary
 
-Host tests and source checkers do not replace XY-C1 build/TRX/artifact validation on one exact source SHA. Physical-router L4 is NOT VERIFIED. Never infer PASS from another commit or claim unperformed builds/artifacts.
+Host regressions/source checkers do not replace XY-C1 firmware build/TRX/artifact validation. Physical-router L4 is NOT VERIFIED. Never infer one SHA's CI status from another.
 
 ## Cross-session mandate
 
-Recover once, then implement. Prefer source repairs and regressions over repeated summaries. One logical task, one atomic commit. Preserve the frozen backup; do not ask what to do next.
+Recover once, then implement. Prefer source repair and regression coverage over repeated reports. One logical task per atomic commit; preserve the frozen backup.
 
 
 # Historical handoff archive — 2026-12-10 (superseded snapshots)

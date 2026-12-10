@@ -804,8 +804,8 @@ jobs:
           assert main_loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)") < main_loop_compact.index("control_signal(SIGUSR1,SIG_UNBLOCK)")
           assert "signal_status==0&&init_mdev_retry_state_is_pending" in main_loop_compact
           assert "router_init_status=INIT_ROUTER_RESULT_FATAL;" in main_loop_compact
-          assert "if(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&environment_status==0&&signal_status==0)router_init_status=init_router();" in main_loop_compact
-          assert "router_ready=(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&environment_status==0&&signal_status==0&&init_router_status_is_ready(router_init_status));" in main_loop_compact
+          assert "if(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&session_status==0&&environment_status==0&&signal_status==0)router_init_status=init_router();" in main_loop_compact
+          assert "router_ready=(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&session_status==0&&environment_status==0&&signal_status==0&&init_router_status_is_ready(router_init_status));" in main_loop_compact
           assert "init_router_result_merge_boot_status(router_init_status,optional_environment_status)" in main_loop_compact
           assert "init_router_result_merge_boot_status(router_init_status,optional_signal_status)" in main_loop_compact
           assert "elseif(init_router_status_is_degraded(router_init_status))" in main_loop_compact

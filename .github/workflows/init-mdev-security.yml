@@ -400,8 +400,8 @@ jobs:
           assert "pid1_signal_usr1_unblock_allowed(0,0)==1" in "".join(pid1_test.split())
           assert "pid1_signal_usr1_unblock_allowed(EIO,0)==0" in "".join(pid1_test.split())
           assert "signal_status==0&&init_mdev_retry_state_is_pending(&mdev_retry_state)" in main_compact
-          assert "dev_init_status==0&&nvram_node_result==0&&directory_status==0&&environment_status==0&&signal_status==0" in main_compact
-          assert "router_ready=(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&environment_status==0&&signal_status==0&&init_router_status_is_ready(router_init_status));" in main_compact
+          assert "dev_init_status==0&&nvram_node_result==0&&directory_status==0&&session_status==0&&environment_status==0&&signal_status==0" in main_compact
+          assert "router_ready=(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&session_status==0&&environment_status==0&&signal_status==0&&init_router_status_is_ready(router_init_status));" in main_compact
           assert "init_router_result_merge_boot_status(router_init_status,optional_environment_status)" in main_compact
           assert "init_router_result_merge_boot_status(router_init_status,optional_signal_status)" in main_compact
           assert "PID1signalsetupincomplete" in main_compact

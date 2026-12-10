@@ -1,3 +1,12 @@
+## 2026-12-10 — Align remaining inline PID 1 source contracts
+
+- The standalone boot checker correction in `1bf12b2a88969b9a4ae77fb5267808298057fcb0` removed the `ROOT` NameError.
+- Exact-SHA mdev run #48669279327 then reached the separate inline publication-contract step and failed on two more stale expectations that omitted the new `session_status == 0` prerequisite.
+- Exact-SHA HTTPD security run #48669279294 independently failed its embedded NVRAM-default durability checker for the same two obsolete PID 1 gate expectations.
+- Updated both embedded contracts to require session verification for router initialization and readiness. This is test/workflow synchronization, not another production change.
+
+---
+
 ## 2026-12-10 — Fix two remaining PID 1 checker integration failures
 
 - Exact-SHA mdev run #48668900611 for `901f025ea76a4165db72fe4a39f24560b91b7819`: all GNU89/ASan/UBSan C regressions passed and all previous boot-gate source assertions passed, but the appended session contract raised `NameError: ROOT is not defined`. The script already defines lowercase `root` and reads `init`; the check now reuses that existing source variable.
