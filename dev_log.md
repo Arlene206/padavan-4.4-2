@@ -11,6 +11,7 @@
 - Interface discovery treated every `EINTR` from `SIOCGIFCONF` or a per-interface ioctl as a fatal error (or, after the prior churn handling, skipped the affected interface). Signal delivery can interrupt these ioctls without indicating that the interface disappeared.
 - Added a shared eight-retry EINTR policy and routed all six discovery ioctl call sites through one bounded wrapper. Real interface-churn errors still skip the incomplete interface; unexpected failures remain fail-closed, and repeated interruption cannot spin forever.
 - Extended the GNU89 ASan/UBSan discovery policy regression to test the first/last permitted retry, exhausted budget and non-EINTR rejection; source contracts ensure every discovery ioctl uses the wrapper. Exact-head PoPToP and XY-C1 validation pending.
+- The first exact-head PoPToP run caught two source-contract strings that still expected direct `ioctl()` calls for `SIOCGIFCONF` and `SIOCGIFINDEX`. Updated them to require the shared retry wrapper instead; parser and control regressions passed before the checker stopped.
 
 ---
 
