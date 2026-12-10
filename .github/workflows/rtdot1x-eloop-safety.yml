@@ -1,0 +1,264 @@
+name: 802.1x event-loop, descriptor and RADIUS safety
+on:
+  push:
+    paths:
+      - ".github/workflows/rtdot1x-eloop-safety.yml"
+      - "trunk/user/802.1x/src/eloop.c"
+      - "trunk/user/802.1x/src/eloop_timeout_policy.h"
+      - "trunk/user/802.1x/src/radius_client.c"
+      - "trunk/user/802.1x/src/radius.c"
+      - "trunk/user/802.1x/src/ieee802_1x.c"
+      - "trunk/user/802.1x/src/radius_client.h"
+      - "trunk/user/802.1x/src/sta_info.c"
+      - "trunk/user/802.1x/src/sta_info.h"
+      - "trunk/user/802.1x/src/radius_client_station_id_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_client_station_id_policy.c"
+      - "trunk/user/802.1x/src/radius_message_authenticator_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_message_authenticator_policy.c"
+      - "trunk/user/802.1x/src/tests/radius_attr_bounds.c"
+      - "trunk/user/802.1x/src/radius_attr_bounds_policy.h"
+      - "trunk/user/802.1x/src/radius_message_finish_policy.h"
+      - "trunk/user/802.1x/src/radius_buffer_rebase_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_buffer_rebase_policy.c"
+      - "trunk/user/802.1x/src/tests/radius_message_finish_policy.c"
+      - "trunk/user/802.1x/src/tests/radius_ms_attr_bounds.c"
+      - "trunk/user/802.1x/src/radius_mppe_keys_lifecycle.h"
+      - "trunk/user/802.1x/src/tests/radius_mppe_keys_lifecycle.c"
+      - "trunk/user/802.1x/src/radius_ms_attr_policy.h"
+      - "trunk/user/802.1x/src/radius_ms_mppe_decrypt_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_ms_mppe_decrypt_policy.c"
+      - "trunk/user/802.1x/src/tests/radius_client_retry_timer_policy.c"
+      - "trunk/user/802.1x/src/tests/radius_client_primary_retry_policy.c"
+      - "trunk/user/802.1x/src/radius_client_retry_timer_policy.h"
+      - "trunk/user/802.1x/src/radius_client_primary_retry_policy.h"
+      - "trunk/user/802.1x/src/radius_client_server_switch_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_client_server_switch_policy.c"
+      - "trunk/user/802.1x/src/radius_client_response_policy.h"
+      - "trunk/user/802.1x/src/radius_client_response_socket_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_client_response_policy.c"
+      - "trunk/user/802.1x/src/tests/radius_client_response_socket_policy.c"
+      - "trunk/user/802.1x/src/radius_client_packet_debug_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_client_debug_bounds.c"
+      - "trunk/user/802.1x/src/rtdot1x.c"
+      - "trunk/user/802.1x/src/tests/eloop_signal_safety.c"
+      - "scripts/check_rtdot1x_eloop_safety.py"
+      - "dev_log.md"
+  pull_request:
+    paths:
+      - ".github/workflows/rtdot1x-eloop-safety.yml"
+      - "trunk/user/802.1x/src/eloop.c"
+      - "trunk/user/802.1x/src/eloop_timeout_policy.h"
+      - "trunk/user/802.1x/src/radius_client.c"
+      - "trunk/user/802.1x/src/radius.c"
+      - "trunk/user/802.1x/src/ieee802_1x.c"
+      - "trunk/user/802.1x/src/radius_client.h"
+      - "trunk/user/802.1x/src/sta_info.c"
+      - "trunk/user/802.1x/src/sta_info.h"
+      - "trunk/user/802.1x/src/radius_client_station_id_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_client_station_id_policy.c"
+      - "trunk/user/802.1x/src/radius_message_authenticator_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_message_authenticator_policy.c"
+      - "trunk/user/802.1x/src/tests/radius_attr_bounds.c"
+      - "trunk/user/802.1x/src/radius_attr_bounds_policy.h"
+      - "trunk/user/802.1x/src/radius_message_finish_policy.h"
+      - "trunk/user/802.1x/src/radius_buffer_rebase_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_buffer_rebase_policy.c"
+      - "trunk/user/802.1x/src/tests/radius_message_finish_policy.c"
+      - "trunk/user/802.1x/src/tests/radius_ms_attr_bounds.c"
+      - "trunk/user/802.1x/src/radius_mppe_keys_lifecycle.h"
+      - "trunk/user/802.1x/src/tests/radius_mppe_keys_lifecycle.c"
+      - "trunk/user/802.1x/src/radius_ms_attr_policy.h"
+      - "trunk/user/802.1x/src/radius_ms_mppe_decrypt_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_ms_mppe_decrypt_policy.c"
+      - "trunk/user/802.1x/src/tests/radius_client_retry_timer_policy.c"
+      - "trunk/user/802.1x/src/tests/radius_client_primary_retry_policy.c"
+      - "trunk/user/802.1x/src/radius_client_retry_timer_policy.h"
+      - "trunk/user/802.1x/src/radius_client_primary_retry_policy.h"
+      - "trunk/user/802.1x/src/radius_client_server_switch_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_client_server_switch_policy.c"
+      - "trunk/user/802.1x/src/radius_client_response_policy.h"
+      - "trunk/user/802.1x/src/radius_client_response_socket_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_client_response_policy.c"
+      - "trunk/user/802.1x/src/tests/radius_client_response_socket_policy.c"
+      - "trunk/user/802.1x/src/radius_client_packet_debug_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_client_debug_bounds.c"
+      - "trunk/user/802.1x/src/rtdot1x.c"
+      - "trunk/user/802.1x/src/tests/eloop_signal_safety.c"
+      - "scripts/check_rtdot1x_eloop_safety.py"
+      - "dev_log.md"
+permissions:
+  contents: read
+jobs:
+  eloop-safety:
+    name: Signal deferral, FD_SET and RADIUS datagram bounds
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile production eloop with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/eloop_signal_safety.c \
+            -o /tmp/8021x-eloop-safety
+      - name: Run deferred signal and descriptor regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-eloop-safety
+      - name: Compile RADIUS UDP debug-prefix regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_client_debug_bounds.c \
+            -o /tmp/8021x-radius-debug-bounds
+      - name: Compile RADIUS retry-timer failure regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_client_retry_timer_policy.c \
+            -o /tmp/8021x-radius-retry-timer-policy
+      - name: Run RADIUS retry-timer failure regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-retry-timer-policy
+      - name: Run RADIUS UDP debug-prefix regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-debug-bounds
+      - name: Compile RADIUS attribute wire-length bounds regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_attr_bounds.c \
+            -o /tmp/8021x-radius-attr-bounds
+      - name: Run RADIUS attribute wire-length bounds regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-attr-bounds
+      - name: Compile RADIUS message finalization failure regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_message_finish_policy.c \
+            -o /tmp/8021x-radius-message-finish
+      - name: Run RADIUS message finalization failure regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-message-finish
+      - name: Compile RADIUS attribute pointer rebase regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_buffer_rebase_policy.c \
+            -o /tmp/8021x-radius-buffer-rebase
+      - name: Run RADIUS attribute pointer rebase regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-buffer-rebase
+      - name: Compile RADIUS Message-Authenticator presence policy regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_message_authenticator_policy.c \
+            -o /tmp/8021x-radius-message-authenticator
+      - name: Run RADIUS Message-Authenticator presence policy regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-message-authenticator
+      - name: Compile RADIUS primary failback scheduling policy regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_client_primary_retry_policy.c \
+            -o /tmp/8021x-radius-primary-retry
+      - name: Run RADIUS primary failback scheduling policy regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-primary-retry
+      - name: Compile RADIUS failover commit policy regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_client_server_switch_policy.c \
+            -o /tmp/8021x-radius-server-switch
+      - name: Run RADIUS failover commit policy regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-server-switch
+      - name: Compile RADIUS response ACK policy regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_client_response_policy.c \
+            -o /tmp/8021x-radius-response-ack
+      - name: Run RADIUS response ACK policy regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-response-ack
+      - name: Compile RADIUS response socket isolation policy regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_client_response_socket_policy.c \
+            -o /tmp/8021x-radius-response-socket
+      - name: Run RADIUS response socket isolation policy regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-response-socket
+      - name: Compile RADIUS station identifier/BSS correlation regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_client_station_id_policy.c \
+            -o /tmp/8021x-radius-station-correlation
+      - name: Run RADIUS station identifier/BSS correlation regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-station-correlation
+      - name: Compile Microsoft MPPE partial-key ownership cleanup regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_mppe_keys_lifecycle.c \
+            -o /tmp/8021x-mppe-key-lifecycle
+      - name: Run Microsoft MPPE partial-key ownership cleanup regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-mppe-key-lifecycle
+      - name: Compile Microsoft MPPE decrypt input and padding regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_ms_mppe_decrypt_policy.c \
+            -o /tmp/8021x-mppe-decrypt-policy
+      - name: Run Microsoft MPPE decrypt input and padding regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-mppe-decrypt-policy
+      - name: Compile Microsoft RADIUS vendor subattribute bounds regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_ms_attr_bounds.c \
+            -o /tmp/8021x-radius-ms-attr-bounds
+      - name: Run Microsoft RADIUS vendor subattribute bounds regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-ms-attr-bounds
+      - name: Verify 802.1x signal and FD_SET production contracts
+        run: python3 scripts/check_rtdot1x_eloop_safety.py

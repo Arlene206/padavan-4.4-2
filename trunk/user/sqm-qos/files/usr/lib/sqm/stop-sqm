@@ -1,0 +1,70 @@
+#!/bin/sh
+
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License version 2 as
+# published by the Free Software Foundation.
+#
+#       Copyright (C) 2012-4 Michael D. Taht, Toke Høiland-Jørgensen, Sebastian Moeller
+
+# allow passing in the IFACE as first command line argument
+
+[ -n "$IFACE" ] || exit 1
+
+. /etc_ro/sqm.conf
+. ${SQM_LIB_DIR}/functions.sh
+. ${SQM_LIB_DIR}/defaults.sh
+
+if ! sqm_iface_name_is_valid "$IFACE"; then
+    sqm_error "Invalid SQM interface name: $IFACE"
+    exit 2
+fi
+[ ! -L "$SQM_STATE_DIR" ] || {
+    sqm_error "SQM state directory must not be a symlink"
+    exit 1
+}
+STATE_FILE="${SQM_STATE_DIR}/${IFACE}.state"
+[ ! -L "$STATE_FILE" ] || {
+    sqm_error "SQM state file must not be a symlink"
+    exit 1
+}
+if [ ! -f "$STATE_FILE" ] ; then
+    sqm_error "State file does not exists; SQM was not running on interface ${IFACE}"
+    exit 1
+fi
+STATE_FILE="${SQM_STATE_DIR}/${IFACE}.state"
+
+if [ -z "${SCRIPT}" ] ; then
+    sqm_error "SCRIPT value is not defined in /etc/sqm/${IFACE}.iface.conf"
+    sqm_error "Please check your configuration and try again."
+    exit 1
+fi
+
+sqm_trace; sqm_trace "$(date): Stopping." # Add some space and a date stamp to verbose log output and log files to separate runs
+sqm_log "Stopping SQM on ${IFACE}"
+
+# make sure to only delete the ifb associated with the current interface
+CUR_IFB=$( get_ifb_associated_with_if ${IFACE} )
+[ -z "$CUR_IFB" ] && CUR_IFB=$( ifb_name ${IFACE} )
+
+if ! sqm_qos_script_name_is_valid "$SCRIPT"; then
+    sqm_error "Invalid SQM shaper script name"
+    exit 2
+fi
+if [ -L "${SQM_LIB_DIR}/${SCRIPT}" ] || [ ! -f "${SQM_LIB_DIR}/${SCRIPT}" ]; then
+    sqm_error "SQM script ${SCRIPT} not found!"
+    exit 1
+fi
+
+. "${SQM_LIB_DIR}/${SCRIPT}"
+
+# SQM cleanup is intentionally best-effort: missing qdiscs and rules are normal
+# during idempotent deletion. The state marker is authoritative, however, and
+# must not be reported removed if its filesystem unlink fails.
+sqm_stop
+if rm -f "${STATE_FILE}"; then
+    exit 0
+else
+    stop_status=$?
+    sqm_error "Failed to remove SQM state file on ${IFACE} (status=${stop_status})"
+    exit "${stop_status}"
+fi

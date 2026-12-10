@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Require DHCP retry intent to be latched before WAN/IPTV network mutations."""
+
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "trunk/user/rc/src/net_wan.c"
+source = SOURCE.read_text()
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise SystemExit(f"WAN DHCP retry-intent contract: FAIL: {message}")
+
+
+def function_region(name: str) -> str:
+    match = re.search(
+        r"static\s+int\s+" + re.escape(name) + r"\s*\(",
+        source,
+    )
+    require(match is not None, f"missing function definition {name}")
+    end = source.find("\nstatic int\n", match.end())
+    require(end >= 0, f"cannot delimit function {name}")
+    return source[match.start():end]
+
+
+def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
+    body = function_region(name)
+    preflight = re.search(
+        r"publish_status\s*=\s*dhcp_wan_bound_retry_markers_prepare\s*"
+        r"\((?P<args>[^;]*)\)\s*;\s*"
+        r"if\s*\(\s*publish_status\s*!=\s*0\s*\)\s*"
+        r"\{(?P<failure>.*?)\n\s*\}",
+        body,
+        re.S,
+    )
+    require(preflight is not None, f"{name} must abort on retry-marker preflight failure")
+    args = preflight.group("args")
+    require("wan_dhcp_retry_marker_write" in args and marker_prefix in args,
+            f"{name} uses the correct retry-marker writer/prefix")
+    require("return publish_status;" in preflight.group("failure"),
+            f"{name} returns the original preflight error")
+    preflight_end = preflight.end()
+    for operation in (
+        "wan_dhcp_interface_clear",
+        "dhcp_wan_interface_apply",
+        "dhcp_wan_route_transition_apply",
+    ):
+        operation_at = body.find(operation)
+        require(operation_at >= 0, f"{name} retains {operation}")
+        require(preflight_end < operation_at,
+                f"{name} latches retry intent before {operation}")
+    require(
+        body.find("dhcp_wan_bound_retry_markers_publish(") > preflight_end,
+        f"{name} publishes the final lease/route/MTU result after applying the lease",
+    )
+    overlap = re.search(
+        r"overlaps_lan\s*=\s*is_same_subnet2\s*\([^;]*?\)\s*;\s*"
+        r"if\s*\(\s*dhcp_wan_bound_overlap_is_rejected_renewal\s*"
+        r"\(\s*overlaps_lan\s*,\s*is_renew_mode\s*\)\s*\)\s*"
+        r"\{(?P<preserve>.*?)\n\s*\}",
+        body,
+        re.S,
+    )
+    require(overlap is not None and preflight_end < overlap.start(),
+            f"{name} checks LAN overlap after retry-marker preflight")
+    require("return 0;" in overlap.group("preserve") and
+            "retry remains pending" in overlap.group("preserve"),
+            f"{name} rejects overlapping RENEW while preserving pending retries")
+    for operation in (
+        "wan_dhcp_interface_clear",
+        "dhcp_wan_interface_apply",
+        "dhcp_wan_route_transition_apply",
+        "wan_dhcp_bound_snapshot_add",
+    ):
+        operation_at = body.find(operation)
+        require(operation_at >= 0, f"{name} retains {operation}")
+        require(overlap.end() < operation_at,
+                f"{name} rejects overlapping RENEW before {operation}")
+    require(interface_name in body,
+            f"{name} keeps its expected callback interface")
+
+
+verify_callback("udhcpc_bound", "wan_ifname", "prefix")
+verify_callback("udhcpc_viptv_bound", "man_ifname", '"manv_"')
+print("WAN/IPTV DHCP retry intent is latched before interface and route mutations: PASS")

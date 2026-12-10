@@ -1,0 +1,1735 @@
+name: USB modem WDM/NDIS physical identity stability
+
+on:
+  push:
+    paths:
+      - ".github/workflows/usb-modem-identity-stability.yml"
+      - "trunk/user/libdisk/src/dev_info.c"
+      - "trunk/user/libdisk/src/dev_info.h"
+      - "trunk/user/libdisk/src/usb_info.c"
+      - "trunk/user/libdisk/src/usb_info.h"
+      - "trunk/user/libdisk/src/usb_inventory_policy.h"
+      - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
+      - "trunk/user/rc/src/hotplug_usb.c"
+      - "trunk/user/rc/src/common_ex.c"
+      - "trunk/user/rc/src/file_presence_policy.h"
+      - "trunk/user/rc/src/tests/file_presence_policy.c"
+      - "trunk/user/rc/src/hotplug_action_policy.h"
+      - "trunk/user/rc/src/tests/hotplug_action_policy.c"
+      - "trunk/user/rc/src/modem_sg_module_policy.h"
+      - "trunk/user/rc/src/tests/modem_sg_module_policy.c"
+      - "trunk/user/rc/src/modem_sr_status_policy.h"
+      - "trunk/user/rc/src/tests/modem_sr_status_policy.c"
+      - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/tests/usb_hotplug_event_policy.c"
+      - "trunk/user/rc/src/usb_hotplug_event_policy.h"
+      - "trunk/user/rc/src/modem_wan_start_policy.h"
+      - "trunk/user/rc/src/tests/modem_wan_start_policy.c"
+      - "trunk/user/rc/src/wan_nvram_status_policy.h"
+      - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
+      - "trunk/user/rc/src/usb_printer_nvram_policy.h"
+      - "trunk/user/rc/src/tests/usb_printer_nvram_policy.c"
+      - "scripts/check_usb_printer_nvram.py"
+      - "scripts/check_modem_wan_start_status.py"
+      - "trunk/user/rc/src/services_usb.c"
+      - "trunk/user/rc/src/usb_printer_child_reap_policy.h"
+      - "trunk/user/rc/src/tests/usb_printer_child_reap_policy.c"
+      - "trunk/user/rc/src/usb_printer_p910nd_policy.h"
+      - "trunk/user/rc/src/tests/usb_printer_p910nd_policy.c"
+      - "trunk/user/rc/src/usb_printer_executable_policy.h"
+      - "trunk/user/rc/src/tests/usb_printer_executable_policy.c"
+      - "trunk/user/rc/src/usb_modem.c"
+      - "trunk/user/rc/src/modem_qmi_status_file.h"
+      - "trunk/user/rc/src/tests/modem_qmi_status_file.c"
+      - "trunk/user/uqmi/main.c"
+      - "trunk/user/uqmi/dev.c"
+      - "trunk/user/uqmi/qmi-message.c"
+      - "trunk/user/uqmi/qmi-message.h"
+      - "trunk/user/uqmi/data/gen-code.pl"
+      - "trunk/user/uqmi/commands-dms.c"
+      - "trunk/user/uqmi/uqmi-response-arena-policy.h"
+      - "trunk/user/uqmi/tests/qmi_response_arena_policy.c"
+      - "scripts/check_uqmi_response_parser_bounds.py"
+      - "trunk/user/uqmi/uqmi-qmi-frame-policy.h"
+      - "trunk/user/uqmi/tests/qmi_frame_bounds.c"
+      - "scripts/check_uqmi_receive_frame_bounds.py"
+      - "trunk/user/uqmi/commands.c"
+      - "trunk/user/uqmi/uqmi-client-id-policy.h"
+      - "trunk/user/uqmi/tests/client_id_policy.c"
+      - "trunk/user/uqmi/uqmi-command-queue-policy.h"
+      - "trunk/user/uqmi/tests/command_queue.c"
+      - "trunk/user/uqmi/commands.h"
+      - "trunk/user/uqmi/commands-wds.c"
+      - "trunk/user/uqmi/commands-nas.c"
+      - "trunk/user/uqmi/uqmi-nas-mode-policy.h"
+      - "trunk/user/uqmi/tests/nas_mode_policy.c"
+      - "trunk/user/uqmi/uqmi-wds-handle-policy.h"
+      - "trunk/user/uqmi/tests/wds_handle_policy.c"
+      - "trunk/user/uqmi/commands-wms.c"
+      - "trunk/user/uqmi/uqmi-wms-index-policy.h"
+      - "trunk/user/uqmi/tests/wms_index_policy.c"
+      - "trunk/user/uqmi/uqmi-wms-number-policy.h"
+      - "trunk/user/uqmi/tests/wms_number_policy.c"
+      - "trunk/user/uqmi/uqmi-private-credentials.c"
+      - "trunk/user/uqmi/uqmi-private-credentials.h"
+      - "trunk/user/uqmi/tests/private_credentials.c"
+      - "trunk/user/uqmi/uqmi-status-file.h"
+      - "trunk/user/uqmi/tests/status_file.c"
+      - "trunk/user/uqmi/Makefile"
+      - "trunk/user/uqmi/libubox/uloop.c"
+      - "trunk/user/uqmi/libubox/uloop_process_wait_policy.h"
+      - "trunk/user/uqmi/libubox/tests/uloop_process_wait_policy.c"
+      - "scripts/check_uloop_process_reap.py"
+      - "trunk/user/rc/src/modem_qmi_credentials_file.h"
+      - "trunk/user/rc/src/tests/modem_qmi_credentials_file.c"
+      - "scripts/check_uqmi_private_credentials.py"
+      - "trunk/user/rc/src/modem_node_file.h"
+      - "trunk/user/rc/src/rc_io_retry_policy.h"
+      - "trunk/user/rc/src/modem_qmi_owner_file.h"
+      - "trunk/user/rc/src/config_file_sync.h"
+      - "trunk/user/rc/src/tests/config_file_sync_parent_path.c"
+      - "trunk/user/rc/src/modem_node_identity_policy.h"
+      - "trunk/user/rc/src/tests/modem_node_file.c"
+      - "scripts/check_modem_module_reload.py"
+      - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/detect_link.c"
+      - "trunk/user/rc/src/detect_link_modem_reconnect_policy.h"
+      - "trunk/user/rc/src/tests/detect_link_modem_reconnect_policy.c"
+      - "trunk/user/rc/src/rc.h"
+      - "trunk/user/rc/src/modem_module_reload_policy.h"
+      - "trunk/user/rc/src/tests/modem_module_reload_policy.c"
+      - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/net_wifi.c"
+      - "trunk/user/shared/src/netutils.c"
+      - "trunk/user/shared/src/netutils.h"
+      - "trunk/user/shared/src/usb_modem_wan_policy.h"
+      - "trunk/user/rc/src/tests/usb_modem_wan_policy.c"
+  pull_request:
+    paths:
+      - ".github/workflows/usb-modem-identity-stability.yml"
+      - "trunk/user/libdisk/src/dev_info.c"
+      - "trunk/user/libdisk/src/dev_info.h"
+      - "trunk/user/libdisk/src/usb_info.c"
+      - "trunk/user/libdisk/src/usb_info.h"
+      - "trunk/user/libdisk/src/usb_inventory_policy.h"
+      - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
+      - "trunk/user/rc/src/hotplug_usb.c"
+      - "trunk/user/rc/src/common_ex.c"
+      - "trunk/user/rc/src/file_presence_policy.h"
+      - "trunk/user/rc/src/tests/file_presence_policy.c"
+      - "trunk/user/rc/src/hotplug_action_policy.h"
+      - "trunk/user/rc/src/tests/hotplug_action_policy.c"
+      - "trunk/user/rc/src/modem_sg_module_policy.h"
+      - "trunk/user/rc/src/tests/modem_sg_module_policy.c"
+      - "trunk/user/rc/src/modem_sr_status_policy.h"
+      - "trunk/user/rc/src/tests/modem_sr_status_policy.c"
+      - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/tests/usb_hotplug_event_policy.c"
+      - "trunk/user/rc/src/usb_hotplug_event_policy.h"
+      - "trunk/user/rc/src/modem_wan_start_policy.h"
+      - "trunk/user/rc/src/tests/modem_wan_start_policy.c"
+      - "trunk/user/rc/src/wan_nvram_status_policy.h"
+      - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
+      - "trunk/user/rc/src/usb_printer_nvram_policy.h"
+      - "trunk/user/rc/src/tests/usb_printer_nvram_policy.c"
+      - "scripts/check_usb_printer_nvram.py"
+      - "scripts/check_modem_wan_start_status.py"
+      - "trunk/user/rc/src/services_usb.c"
+      - "trunk/user/rc/src/usb_printer_child_reap_policy.h"
+      - "trunk/user/rc/src/tests/usb_printer_child_reap_policy.c"
+      - "trunk/user/rc/src/usb_printer_p910nd_policy.h"
+      - "trunk/user/rc/src/tests/usb_printer_p910nd_policy.c"
+      - "trunk/user/rc/src/usb_printer_executable_policy.h"
+      - "trunk/user/rc/src/tests/usb_printer_executable_policy.c"
+      - "trunk/user/rc/src/usb_modem.c"
+      - "trunk/user/rc/src/modem_qmi_status_file.h"
+      - "trunk/user/rc/src/tests/modem_qmi_status_file.c"
+      - "trunk/user/uqmi/main.c"
+      - "trunk/user/uqmi/dev.c"
+      - "trunk/user/uqmi/qmi-message.c"
+      - "trunk/user/uqmi/qmi-message.h"
+      - "trunk/user/uqmi/data/gen-code.pl"
+      - "trunk/user/uqmi/commands-dms.c"
+      - "trunk/user/uqmi/uqmi-response-arena-policy.h"
+      - "trunk/user/uqmi/tests/qmi_response_arena_policy.c"
+      - "scripts/check_uqmi_response_parser_bounds.py"
+      - "trunk/user/uqmi/uqmi-qmi-frame-policy.h"
+      - "trunk/user/uqmi/tests/qmi_frame_bounds.c"
+      - "scripts/check_uqmi_receive_frame_bounds.py"
+      - "trunk/user/uqmi/commands.c"
+      - "trunk/user/uqmi/uqmi-client-id-policy.h"
+      - "trunk/user/uqmi/tests/client_id_policy.c"
+      - "trunk/user/uqmi/uqmi-command-queue-policy.h"
+      - "trunk/user/uqmi/tests/command_queue.c"
+      - "trunk/user/uqmi/commands.h"
+      - "trunk/user/uqmi/commands-wds.c"
+      - "trunk/user/uqmi/commands-nas.c"
+      - "trunk/user/uqmi/uqmi-nas-mode-policy.h"
+      - "trunk/user/uqmi/tests/nas_mode_policy.c"
+      - "trunk/user/uqmi/uqmi-wds-handle-policy.h"
+      - "trunk/user/uqmi/tests/wds_handle_policy.c"
+      - "trunk/user/uqmi/commands-wms.c"
+      - "trunk/user/uqmi/uqmi-wms-index-policy.h"
+      - "trunk/user/uqmi/tests/wms_index_policy.c"
+      - "trunk/user/uqmi/uqmi-wms-number-policy.h"
+      - "trunk/user/uqmi/tests/wms_number_policy.c"
+      - "trunk/user/uqmi/uqmi-private-credentials.c"
+      - "trunk/user/uqmi/uqmi-private-credentials.h"
+      - "trunk/user/uqmi/tests/private_credentials.c"
+      - "trunk/user/uqmi/uqmi-status-file.h"
+      - "trunk/user/uqmi/tests/status_file.c"
+      - "trunk/user/uqmi/Makefile"
+      - "trunk/user/uqmi/libubox/uloop.c"
+      - "trunk/user/uqmi/libubox/uloop_process_wait_policy.h"
+      - "trunk/user/uqmi/libubox/tests/uloop_process_wait_policy.c"
+      - "scripts/check_uloop_process_reap.py"
+      - "trunk/user/rc/src/modem_qmi_credentials_file.h"
+      - "trunk/user/rc/src/tests/modem_qmi_credentials_file.c"
+      - "scripts/check_uqmi_private_credentials.py"
+      - "trunk/user/rc/src/modem_node_file.h"
+      - "trunk/user/rc/src/rc_io_retry_policy.h"
+      - "trunk/user/rc/src/modem_qmi_owner_file.h"
+      - "trunk/user/rc/src/config_file_sync.h"
+      - "trunk/user/rc/src/tests/config_file_sync_parent_path.c"
+      - "trunk/user/rc/src/modem_node_identity_policy.h"
+      - "trunk/user/rc/src/tests/modem_node_file.c"
+      - "scripts/check_modem_module_reload.py"
+      - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/detect_link.c"
+      - "trunk/user/rc/src/detect_link_modem_reconnect_policy.h"
+      - "trunk/user/rc/src/tests/detect_link_modem_reconnect_policy.c"
+      - "trunk/user/rc/src/rc.h"
+      - "trunk/user/rc/src/modem_module_reload_policy.h"
+      - "trunk/user/rc/src/tests/modem_module_reload_policy.c"
+      - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/net_wifi.c"
+      - "trunk/user/shared/src/netutils.c"
+      - "trunk/user/shared/src/netutils.h"
+      - "trunk/user/shared/src/usb_modem_wan_policy.h"
+      - "trunk/user/rc/src/tests/usb_modem_wan_policy.c"
+
+permissions:
+  contents: read
+
+jobs:
+  usb-modem-identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run SCSI generic module readiness regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/modem_sg_module_policy.c \
+            -o /tmp/modem-sg-module-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/modem-sg-module-policy
+      - name: Compile and run SCSI CD eject/unload result policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/modem_sr_status_policy.c \
+            -o /tmp/modem-sr-status-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/modem-sr-status-policy
+      - name: Compile and run GNU89 modem identity and metadata regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/modem_node_file.c \
+            -o /tmp/modem-node-file
+          ASAN_OPTIONS=detect_leaks=1 /tmp/modem-node-file
+      - name: Compile and run modem module alternative readiness regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/modem_module_reload_policy.c \
+            -o /tmp/modem-module-reload-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/modem-module-reload-policy
+      - name: Compile and run modem WAN deferred-event retry regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/modem_wan_start_policy.c \
+            -o /tmp/modem-wan-start-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/modem-wan-start-policy
+      - name: Compile and run checked USB event-marker pair regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/usb_hotplug_event_policy.c \
+            -o /tmp/usb-hotplug-event-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-hotplug-event-policy
+      - name: Compile and run checked WAN NVRAM read policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/wan_nvram_status_policy.c \
+            -o /tmp/wan-nvram-status-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/wan-nvram-status-policy
+      - name: Compile and run checked file and device-node presence regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/file_presence_policy.c \
+            -o /tmp/file-presence-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/file-presence-policy
+      - name: Compile and run checked USB printer NVRAM policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/usb_printer_nvram_policy.c \
+            -o /tmp/usb-printer-nvram-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-printer-nvram-policy
+      - name: Compile and run USB p910nd per-device port identity regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/usb_printer_p910nd_policy.c \
+            -o /tmp/usb-printer-p910nd-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-printer-p910nd-policy
+      - name: Compile and run USB printer executable identity regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/usb_printer_executable_policy.c \
+            -o /tmp/usb-printer-executable-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-printer-executable-policy
+      - name: Compile and run checked USB modem WAN identity-read regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/shared/src trunk/user/rc/src/tests/usb_modem_wan_policy.c -o /tmp/usb-modem-wan-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-modem-wan-policy
+      - name: Compile and run strict USB inventory and endpoint policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/libdisk/src \
+            trunk/user/libdisk/src/tests/usb_inventory_policy.c \
+            -o /tmp/usb-inventory-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-inventory-policy
+      - name: Verify WDM discovery, hotplug identity publication and NDIS matching
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          libdisk = Path("trunk/user/libdisk/src")
+          rc = Path("trunk/user/rc/src")
+          dev_info = (libdisk / "dev_info.c").read_text()
+          dev_info_header = (libdisk / "dev_info.h").read_text()
+          usb_info = (libdisk / "usb_info.c").read_text()
+          usb_inventory_policy = (libdisk / "usb_inventory_policy.h").read_text()
+          usb_inventory_test = (libdisk / "tests/usb_inventory_policy.c").read_text()
+          endpoint_start = usb_info.index("int get_usb_interface_Int_endpoint(")
+          endpoint_end = usb_info.index("\nint isSerialNode(", endpoint_start)
+          endpoint_scan = usb_info[endpoint_start:endpoint_end]
+          hotplug = (rc / "hotplug_usb.c").read_text()
+          wan_network = (rc / "net_wan.c").read_text()
+          shared = Path("trunk/user/shared/src")
+          shared_netutils = (shared / "netutils.c").read_text()
+          shared_header = (shared / "netutils.h").read_text()
+          shared_policy = (shared / "usb_modem_wan_policy.h").read_text()
+          sr_policy = (rc / "modem_sr_status_policy.h").read_text()
+          sr_test = (rc / "tests/modem_sr_status_policy.c").read_text()
+          sg_policy = (rc / "modem_sg_module_policy.h").read_text()
+          sg_test = (rc / "tests/modem_sg_module_policy.c").read_text()
+          modem = (rc / "usb_modem.c").read_text()
+          rc_source = (rc / "rc.c").read_text()
+          detect_link_source = (rc / "detect_link.c").read_text()
+          services_stor = (rc / "services_stor.c").read_text()
+          retry_policy = (rc / "modem_wan_start_policy.h").read_text()
+          retry_test = (rc / "tests/modem_wan_start_policy.c").read_text()
+          services_stor = (rc / "services_stor.c").read_text()
+          services_usb = (rc / "services_usb.c").read_text()
+          metadata = (rc / "modem_node_file.h").read_text()
+          qmi_owner_file = (rc / "modem_qmi_owner_file.h").read_text()
+          identity = (rc / "modem_node_identity_policy.h").read_text()
+          test = (rc / "tests/modem_node_file.c").read_text()
+          workflow = Path(".github/workflows/usb-modem-identity-stability.yml").read_text()
+
+          def body(source, signature):
+              start = source.index(signature)
+              brace = source.index("{", start)
+              depth = 0
+              for pos in range(brace, len(source)):
+                  if source[pos] == "{":
+                      depth += 1
+                  elif source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          modem_selector = body(wan_network, "select_usb_modem_to_wan(void)")
+          modem_selector_compact = "".join(modem_selector.split())
+          assert "get_modem_wan_start_config_status(&modem_priority,&modem_devnum)" in modem_selector_compact
+          assert "if(status!=0)" in modem_selector_compact
+          # Ignore the explanatory comment mentioning the legacy wrapper;
+          # reject an actual function reference in executable selector code.
+          selector_comment_start = modem_selector.find("/*")
+          selector_comment_end = modem_selector.find("*/", selector_comment_start)
+          assert selector_comment_start >= 0 and selector_comment_end > selector_comment_start
+          modem_selector_code = (
+              modem_selector[:selector_comment_start] +
+              modem_selector[selector_comment_end + 2:]
+          )
+          assert "get_modem_devnum()" not in modem_selector_code
+          assert "modem_wan_select_device_status(" in modem_selector
+          assert "if (has_link < 0)" in modem_selector
+          assert "link_probe_status = errno > 0 ? errno : EIO;" in modem_selector
+          assert modem_selector.index("get_modem_wan_start_config_status(") < modem_selector.index("modem_wan_select_device_status(") < modem_selector.index("set_usb_modem_dev_wan(")
+          assert modem_selector.index("if (status != 0)") < modem_selector.index("set_usb_modem_dev_wan(")
+
+          loss_policy = body(wan_network, "queue_internet_lost_action_from_policy(int *skip_hook)")
+          loss_compact = "".join(loss_policy.split())
+          assert "get_modem_wan_start_config_status(&modem_priority,&modem_devnum)" in loss_compact
+          assert "modem_config_status!=0" in loss_compact
+          assert "if(modem_devnum>0)" in loss_compact
+          assert "get_modem_devnum()" not in loss_policy
+          assert loss_policy.index("get_modem_wan_start_config_status(") < loss_policy.index('queue_internet_lost_action("auto_wan_reconnect"')
+          ethernet_probe = body(wan_network, "get_wan_ether_link_direct(int is_ap_mode)")
+          assert 'get_nvram_int_checked_status("wan_src_phy", &wan_src_phy)' in ethernet_probe
+          assert 'nvram_get_int("wan_src_phy")' not in ethernet_probe
+          assert "if (status != 0)" in ethernet_probe and "errno = status;" in ethernet_probe
+          assert "errno = EIO;" in ethernet_probe and "return -1;" in ethernet_probe
+          for marker in (
+              "test_modem_selection_preserves_missing_priority_default",
+              "test_modem_selection_fails_closed_on_priority_read_error",
+              "test_modem_selection_fails_closed_on_unknown_ethernet_link",
+              "test_modem_selection_prefers_wired_link_when_present",
+              "test_modem_selection_uses_modem_only_after_confirmed_link_absence",
+              "test_modem_selection_keeps_wisp_compatibility_without_link_probe",
+              "test_modem_selection_skips_priority_read_when_no_modem_is_present",
+              "test_modem_selection_rejects_invalid_probe_and_output",
+          ):
+              assert marker in retry_test and marker + "();" in retry_test
+
+          endpoint_count_accessor = body(usb_info, "int get_usb_interface_numendpoints(")
+          assert "usb_inventory_parse_decimal_attribute(" in endpoint_count_accessor
+          assert "return -1;" in endpoint_count_accessor
+          assert "return 0;" not in endpoint_count_accessor
+          assert "usb_inventory_endpoint_name_is_valid(" in endpoint_scan
+          assert "usb_inventory_parse_endpoint_attributes(" in endpoint_scan
+          assert "actual_endpoints != endpoint_count" in endpoint_scan
+          assert "test_usb_endpoint_directory_names_are_strict" in usb_inventory_test
+          assert "ferror(fp)" in endpoint_scan and "closedir(interface_dir)" in endpoint_scan
+          assert "test_usb_endpoint_attributes_require_exact_hex_byte" in usb_inventory_test
+          usb_topology_scan = body(usb_info, "usb_info_t *get_usb_info(void)")
+          topology_compact = "".join(usb_topology_scan.split())
+          assert 'line,"Prnt=",10,127,0,&parent_value' in topology_compact
+          assert 'line,"Port=",10,127,0,&port_value' in topology_compact
+          assert 'line,"Dev#=",10,127,0,&devnum_value' in topology_compact
+          assert "test_usb_bus_integer_fields_are_strict" in usb_inventory_test
+          assert "if (has_int_pipe < 0)" in hotplug
+          assert "(has_int_pipe == 1) ? 1 : 0" in hotplug
+          assert "DEVICE_TYPE_MODEM_WDM" in dev_info_header
+          classify = body(dev_info, "get_device_type_by_device(")
+          assert "isWDMNode(device_name)" in classify
+          assert "return DEVICE_TYPE_MODEM_WDM;" in classify
+
+          resolve = body(usb_info, "get_usb_path_by_device(")
+          assert "DEVICE_TYPE_MODEM_WDM" in resolve
+          assert "SYS_PRINTER" in resolve
+          assert "realpath(device_path, resolved_path)" in resolve
+          assert "sleep(1)" in resolve[resolve.index("DEVICE_TYPE_MODEM_WDM"):]
+
+          printer = body(hotplug, "int mdev_lp_main(")
+          assert 'notify_usb_hotplug_event("on_unplug_usb_printer", device_name)' in printer
+          assert 'notify_usb_hotplug_event("on_hotplug_usb_printer", device_name)' in printer
+          assert "notify_rc(" not in printer
+          assert "return notification_status == 0 ? 0 : 1;" in printer
+
+          net = body(hotplug, "int mdev_net_main(")
+          net_action_gate = net.index("if (hotplug_action < 0)")
+          net_remove_start = net.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE) {")
+          net_remove_end = net.index("goto out_unlock;", net_remove_start)
+          assert net_action_gate < net_remove_start
+          net_remove = net[net_remove_start:net_remove_end]
+          assert "interface_down_status = ifconfig(device_name, 0, \"0.0.0.0\", NULL);" in net_remove
+          assert "interface_flags = get_interface_flags(device_name);" in net_remove
+          assert "modem_wan_unplug_interface_down_result(" in net_remove
+          assert "metadata_status = metadata_status != 0 ? metadata_status : 1;" in net_remove
+          assert net_remove.index("ifconfig(device_name, 0, \"0.0.0.0\", NULL)") < net_remove.index("get_interface_flags(device_name)") < net_remove.index("modem_wan_unplug_interface_down_result(")
+          assert net_remove.index("modem_wan_unplug_interface_down_result(") < net_remove.index('notify_usb_hotplug_event("on_unplug_usb_modem", device_name)')
+          assert "Preserve mandatory WAN cleanup on physical unplug" in net_remove
+          assert net_remove.index("modem_wan_unplug_notification_required_for_node(device_name)") < net_remove.index("modem_node_file_remove(MODEM_NODE_DIR, device_name)")
+          assert "notify_usb_hotplug_event(\"on_unplug_usb_modem\", device_name)" in net_remove
+          assert "modem_wan_hotplug_notification_result(" in net_remove
+          net_plug_start = net.index("modem_hotplug_policy_status = get_modem_hotplug_notification_status(1, &notify_modem);")
+          net_plug = net[net_plug_start:]
+          assert "if (modem_hotplug_policy_status != 0)" in net_plug
+          assert "notify_modem = 1;" in net_plug
+          assert "if (notify_modem)" in net_plug
+          assert "notify_usb_hotplug_event(\"on_hotplug_usb_modem\", device_name)" in net_plug
+          assert "modem_wan_hotplug_notification_result(" in net_plug
+          assert 'nvram_invmatch("modem_prio"' not in net
+          assert 'nvram_match("modem_rule"' not in net
+          assert "notify_rc(" not in net
+          assert '#include "modem_wan_start_policy.h"' in hotplug
+          assert "test_unplug_ifdown_failure_is_distinguished_from_removed_interface" in (
+              (rc / "tests/modem_wan_start_policy.c").read_text()
+          )
+          net = body(hotplug, "int mdev_net_main(")
+          assert "data_len >= 0 && data_len < (int)sizeof(node_data)" in net
+          assert net.index("modem_node_usb_identity_is_valid") < net.index("modem_node_file_publish_identity(")
+          assert "publish_status = modem_node_file_publish_identity(" in net
+          assert "if (publish_status != 0)" in net
+          assert "publish_status == -2" in net
+          assert "Failed to publish and remove stale NDIS metadata" in net
+          assert "Failed to publish NDIS metadata; stale metadata removed" in net
+          assert "metadata_status = 1;" in net
+          assert "return metadata_status;" in net
+          assert net.count("modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0") == 3
+          modem_notify = body(hotplug, "static int\nnotify_usb_hotplug_event(")
+          assert "notify_rc_status(event_name)" in modem_notify
+          assert "errno > 0 ? errno : EIO" in modem_notify
+          assert "modem_wan_hotplug_notification_result" in (
+              (rc / "modem_wan_start_policy.h").read_text()
+          )
+          assert "test_hotplug_notification_queue_failure_reaches_handler_result" in retry_test
+
+          tty = body(hotplug, "int mdev_tty_main(")
+          tty_action_gate = tty.index("if (hotplug_action < 0)")
+          tty_remove_start = tty.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE) {")
+          tty_remove_end = tty.index("goto out_unlock;", tty_remove_start)
+          assert tty_action_gate < tty_remove_start
+          tty_remove = tty[tty_remove_start:tty_remove_end]
+          assert "notify_usb_hotplug_event(\"on_unplug_usb_modem\", device_name)" in tty_remove
+          assert tty_remove.index("modem_wan_unplug_notification_required_for_node(device_name)") < tty_remove.index("modem_node_file_remove(MODEM_NODE_DIR, device_name)")
+          assert "modem_wan_hotplug_notification_result(" in tty_remove
+          assert "notify_rc(" not in tty
+          tty_plug_start = tty.index("modem_hotplug_policy_status = get_modem_hotplug_notification_status(0, &notify_modem);")
+          tty_plug = tty[tty_plug_start:]
+          assert "if (modem_hotplug_policy_status != 0)" in tty_plug
+          assert "notify_modem = 1;" in tty_plug
+          assert "if (notify_modem)" in tty_plug
+          assert "notify_usb_hotplug_event(\"on_hotplug_usb_modem\", device_name)" in tty_plug
+          assert "modem_wan_hotplug_notification_result(" in tty_plug
+          assert 'nvram_invmatch("modem_prio"' not in tty
+          assert 'nvram_match("modem_rule"' not in tty
+
+          tty = body(hotplug, "int mdev_tty_main(")
+          assert "publish_status = modem_node_file_publish_identity(" in tty
+          assert "if (publish_status != 0)" in tty
+          assert "Failed to publish and remove stale TTY metadata" in tty
+          assert "Failed to publish TTY metadata; stale metadata removed" in tty
+          assert "metadata_status = 1;" in tty
+          assert "return metadata_status;" in tty
+          assert "modem_node_file_remove(MODEM_NODE_DIR, device_name)" in tty
+          assert "publish_status == -2" in net
+          publish = body(metadata, "modem_node_file_publish_with_cleanup(")
+          assert "write_fn(directory, name, contents) == 0" in publish
+          assert "return remove_fn(directory, name) == 0 ? -1 : -2;" in publish
+          publish_wrapper = body(metadata, "modem_node_file_publish_identity(")
+          assert "modem_node_file_publish_with_cleanup(" in publish_wrapper
+          write_body = body(metadata, "modem_node_file_write(")
+          assert "unsigned int write_retries = 0;" in write_body
+          assert "MODEM_NODE_FILE_WRITE(" in write_body
+          assert metadata.index("#define MODEM_NODE_FILE_WRITE write") < metadata.index("modem_node_file_write(")
+          assert "rc_io_retry_on_eintr(errno, &write_retries)" in write_body
+          assert "rc_io_retry_progress(&write_retries)" in write_body
+          assert "MODEM_NODE_FILE_WRITE modem_node_test_write" in test
+          assert "test_modem_node_file_write_eintr_is_bounded" in test
+          assert "test_modem_node_file_write_eintr_is_bounded(directory);" in test
+          assert "RC_IO_MAX_EINTR_RETRIES + 1U" in test
+          assert "MODEM_NODE_TEST_WRITE_PARTIAL" in test
+          assert "modem_node_test_write_script_partial(1);" in test
+          assert "2U * RC_IO_MAX_EINTR_RETRIES + 2U" in test
+          assert "config_file_sync_fd(fd)" in write_body
+          assert write_body.index("fchmod(fd, 0644)") < write_body.index("config_file_sync_fd(fd)")
+          write_rename = write_body.index("rename(staging, path)")
+          assert write_body.index("config_file_sync_parent(path)", write_rename) > write_rename
+          qmi_flock = body(qmi_owner_file, "modem_qmi_flock_with_retry(")
+          qmi_flock_system = body(qmi_owner_file, "modem_qmi_flock_system_call(")
+          assert "MODEM_QMI_FLOCK_MAX_EINTR_RETRIES 8U" in qmi_owner_file
+          assert "errno != EINTR" in qmi_flock
+          assert "return flock(fd, operation)" in qmi_flock_system
+          assert "test_qmi_flock_retry_policy();" in test
+          qmi_lock = body(qmi_owner_file, "modem_qmi_session_lock_acquire(")
+          assert "O_NOFOLLOW" in qmi_lock and "O_NONBLOCK" in qmi_lock and "fstat(fd, &lock_stat)" in qmi_lock
+          assert "modem_qmi_flock_with_retry(fd, LOCK_EX" in qmi_lock
+          assert "S_ISREG(lock_stat.st_mode)" in qmi_lock
+          qmi_unlock = body(qmi_owner_file, "modem_qmi_session_lock_release(")
+          assert "modem_qmi_flock_with_retry(fd, LOCK_UN" in qmi_unlock
+          assert qmi_unlock.index("modem_qmi_flock_with_retry") < qmi_unlock.index("close(fd)")
+          owner_writer = body(qmi_owner_file, "modem_qmi_owner_file_write(")
+          assert "modem_node_file_write(directory, MODEM_QMI_OWNER_FILE_NAME" in owner_writer
+          owner_reader = body(qmi_owner_file, "modem_qmi_owner_file_read(")
+          assert "modem_node_file_read_identity(directory, MODEM_QMI_OWNER_FILE_NAME" in owner_reader
+          owner_policy = (rc / "modem_wan_start_policy.h").read_text()
+          owner_test = (rc / "tests/modem_wan_start_policy.c").read_text()
+          assert "modem_qmi_owner_session_preflight(" in owner_policy
+          assert "test_qmi_owner_preflight_requires_exact_physical_device();" in owner_test
+          metadata_reader = body(metadata, "modem_node_file_read_identity_ex(")
+          metadata_read_helper = body(metadata, "modem_node_file_read_with_retry(")
+          assert '#include "rc_io_retry_policy.h"' in metadata
+          assert "rc_io_retry_on_eintr(errno, retry_count)" in metadata_read_helper
+          assert "rc_io_retry_progress(retry_count)" in metadata_read_helper
+          assert "MODEM_NODE_FILE_READ(fd, buffer, length)" in metadata_read_helper
+          assert metadata_reader.count("modem_node_file_read_with_retry(") == 2
+          assert "fd, &extra, sizeof(extra), &read_retries" in metadata_reader
+          assert "fd, buffer + used, sizeof(buffer) - 1 - used, &read_retries" in metadata_reader
+          assert "RC_IO_MAX_EINTR_RETRIES + 1U" in test
+          assert '#define MODEM_NODE_FILE_READ modem_node_test_read' in test
+          assert "test_modem_node_file_read_eintr_is_bounded" in test
+          assert "test_modem_node_file_read_eintr_is_bounded(directory);" in test
+          assert "config_file_open_parent_dir(path, leaf, sizeof(leaf))" in metadata_reader
+          assert "openat(directory_fd, leaf" in metadata_reader
+          assert "O_NOFOLLOW | O_NONBLOCK" in metadata_reader
+          assert "file_stat.st_nlink != 1" in metadata_reader
+          assert "modem_node_file_parse_identity_ex(" in metadata_reader
+          assert "modem_node_file_read_identity(directory, name, devnum," in (
+              body(metadata, "modem_node_file_read_devnum(")
+          )
+          metadata_parser = body(metadata, "modem_node_file_parse_identity_ex(")
+          assert "have_pref || !have_devnum || !have_port_id" in metadata_parser
+          assert "port_id[0] = '\\0';" in metadata_reader
+          assert "port_id_out[0] = '\\0';" in metadata_parser
+          assert "port_length >= port_id_size" in metadata_parser
+          node_info_reader = body(metadata, "modem_node_file_read_node_info(")
+          assert "modem_node_file_read_identity_ex(" in node_info_reader
+          assert "*preferred_out = 0;" in node_info_reader
+          assert "read_devnum == 7 && read_preferred == 1" in test
+          assert "read_devnum == 7 && read_preferred == 0" in test
+          assert "read_devnum == 0 && read_preferred == 0" in test
+          assert 'strcmp(read_port_id, "1-1.2") == 0' in test
+          assert "read_port_id[0] == '\\0'" in test
+
+          device_unplug_policy = body(
+              retry_policy, "modem_wan_device_unplug_notification_required("
+          )
+          assert "selection_status != 0 || is_selected != 0" in device_unplug_policy
+          assert "modem_wan_unplug_notification_required(" in device_unplug_policy
+          assert "test_unplug_notification_prefers_exact_device_identity" in retry_test
+          assert "test_unplug_notification_prefers_exact_device_identity();" in retry_test
+
+          unplug_helper = body(
+              hotplug, "modem_wan_unplug_notification_required_for_node("
+          )
+          assert "modem_node_file_read_devnum(" in unplug_helper
+          assert "get_usb_modem_dev_wan_status(0, devnum, &is_selected)" in unplug_helper
+          assert "get_usb_modem_wan_status(0, &is_modem_wan)" in unplug_helper
+          assert "modem_wan_device_unplug_notification_required(" in unplug_helper
+
+          remove_body = body(metadata, "modem_node_file_remove(")
+          remove_unlink = remove_body.index("if (unlink(path) == 0)")
+          assert remove_body.index("config_file_sync_parent(path)", remove_unlink) > remove_unlink
+          dir_body = body(metadata, "modem_node_dir_prepare(")
+          assert "config_file_sync_parent(directory)" in dir_body
+          sync_helper = (rc / "config_file_sync.h").read_text()
+          assert "O_DIRECTORY | O_NOFOLLOW" in sync_helper
+          assert "config_file_sync_fd(directory_fd)" in sync_helper
+          assert "config_file_sync_parent(missing_path)" in test
+          assert "linked-parent" in test
+          assert "config_file_sync_parent(linked_path)" in test
+          assert "test_metadata_publication_cleanup" in test
+          assert "test_manual_node_index_status_is_fail_closed" in test
+          assert "test_manual_node_index_status_is_fail_closed();" in test
+          assert "modem_node_manual_index_status" in identity
+
+          identity_validator = body(identity, "modem_node_usb_identity_is_valid(")
+          assert "length >= 64" in identity_validator
+          assert "*cursor == '-'" in identity_validator
+          assert "*cursor == '.'" in identity_validator
+          assert "*cursor == '_'" in identity_validator
+          assert "!modem_node_usb_identity_is_valid(\"invalid/port\", 7)" in test
+          assert "MODEM_QMI_SESSION_LOCK_PATH \"/tmp/modem/qmi-session.lock\"" in qmi_owner_file
+
+          wdm = body(hotplug, "mdev_wdm_main(")
+          assert "get_usb_port_by_device(device_name" in wdm
+          assert "get_usb_devnum(usb_port_id)" in wdm
+          assert "modem_node_usb_identity_is_valid(usb_port_id, devnum)" in wdm
+          assert '"pref=%d\\ndevnum=%d\\nportid=%s\\n"' in wdm
+          assert wdm.index("modem_node_usb_identity_is_valid") < wdm.index(
+              "modem_node_file_publish_identity(")
+          assert "publish_status == -2" in wdm
+          assert "metadata_status = 1;" in wdm
+          assert "return metadata_status;" in wdm
+          assert "modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0" in wdm
+          net = body(hotplug, "int mdev_net_main(")
+          assert '"pref=%d\\ndevnum=%d\\nportid=%s\\n"' in net
+          assert wdm.count("modem_node_file_remove(MODEM_NODE_DIR, device_name)") >= 1
+          assert '#include "modem_qmi_status_file.h"' in hotplug
+          assert '#include "modem_qmi_owner_file.h"' in hotplug
+          assert '#include "modem_qmi_owner_file.h"' in modem
+          assert "modem_node_dir_prepare(MODEM_NODE_DIR)" in wdm
+          assert "modem_qmi_session_lock_acquire(MODEM_QMI_SESSION_LOCK_PATH)" in wdm
+          assert "modem_node_file_read_identity(" in wdm
+          assert "modem_qmi_status_file_read(QMI_CLIENT_ID, &client_id)" in wdm
+          assert "modem_qmi_status_file_read(QMI_HANDLE_PDH, &pdh_handle)" in wdm
+          assert "modem_qmi_owner_file_read(" in wdm
+          assert "modem_qmi_owner_session_preflight(" in wdm
+          assert "modem_qmi_owner_hotplug_cleanup_allowed(" in wdm
+          assert "modem_qmi_owner_markers_absent(" in wdm
+          assert "modem_qmi_owner_file_remove(MODEM_NODE_DIR)" in wdm
+          wdm_lock = wdm.index("modem_qmi_session_lock_acquire(")
+          wdm_identity = wdm.index("modem_node_file_read_identity(")
+          wdm_preflight = wdm.index("modem_qmi_owner_session_preflight(")
+          wdm_cleanup = wdm.index("modem_qmi_owner_hotplug_cleanup_allowed(")
+          wdm_unlink = wdm.index("config_file_unlink_staged(QMI_CLIENT_ID)", wdm_cleanup)
+          assert "unlink(QMI_CLIENT_ID)" not in wdm
+          assert '#include "config_file_sync.h"' in hotplug
+          wdm_verify = wdm.index("verify_client_status = modem_qmi_status_file_read(", wdm_unlink)
+          wdm_absent = wdm.index("modem_qmi_owner_markers_absent(", wdm_verify)
+          wdm_owner_remove = wdm.index("modem_qmi_owner_file_remove(MODEM_NODE_DIR)", wdm_absent)
+          wdm_publish = wdm.index("modem_node_file_publish_identity(")
+          assert wdm_lock < wdm_identity < wdm_preflight < wdm_cleanup < wdm_unlink < wdm_verify < wdm_absent < wdm_owner_remove
+          assert wdm_preflight < wdm_publish
+          assert wdm.count("modem_node_file_remove(MODEM_NODE_DIR, device_name)") >= 1
+          assert "test_qmi_owner_hotplug_cleanup_requires_exact_owner_and_complete_markers();" in retry_test
+          assert '#include "../modem_wan_start_policy.h"' in test
+          assert "test_qmi_owner_session_preflight_two_device_arbitration(directory);" in test
+          assert "test_qmi_session_lock_serializes_forked_waiter(directory);" in test
+          assert "flock(child_fd, LOCK_EX | LOCK_NB)" in test
+          assert "flock(child_fd, LOCK_EX)" in test
+          assert "poll(&ready, 1, 100)" in test
+          assert '#include "../modem_qmi_status_file.h"' in test
+          assert "test_qmi_stop_cleanup_preserves_retry_state(directory);" in test
+          assert "modem_qmi_command_status(1)" in test
+          assert "modem_qmi_handle_file_unlink_status(-1, EIO)" in test
+          assert "modem_qmi_client_id_release_allowed(cleanup_status)" in test
+          assert "modem_qmi_owner_markers_absent(client_status, pdh_status)" in test
+          assert "test_qmi_wdm_add_remove_interleavings(directory);" in test
+          assert "test_qmi_pending_start_retains_rollback_identity(directory);" in test
+          assert "modem_qmi_status_file_publish_pending(pdh_path)" in test
+          assert "modem_qmi_start_attempt_is_ambiguous(" in test
+          assert "modem_qmi_start_attempt_requires_stop(" in test
+          assert 'modem_qmi_owner_hotplug_cleanup_allowed(\n\t\t0, preflight_status' in test
+          assert 'modem_qmi_owner_hotplug_cleanup_allowed(\n\t\t1, preflight_status' in test
+
+          assert "modem_qmi_owner_session_preflight(" in test
+          assert '"1-1.2", 7' in test and '"1-1.3", 8' in test
+
+          assert "modem_qmi_owner_hotplug_cleanup_allowed(" in retry_policy
+          assert "modem_qmi_owner_markers_absent(" in retry_policy
+          qmi_control = body(modem, "qmi_control_network(const char *control_node, int is_start)")
+          qmi_lock_at = qmi_control.index("modem_qmi_session_lock_acquire(")
+          qmi_identity_at = qmi_control.index("modem_node_file_read_identity(")
+          qmi_owner_at = qmi_control.index("modem_qmi_owner_session_preflight(")
+          qmi_write_at = qmi_control.index("modem_qmi_owner_file_write(")
+          qmi_start_at = qmi_control.index("qmi_control_network_start(device_path)")
+          assert qmi_lock_at < qmi_identity_at < qmi_owner_at < qmi_write_at < qmi_start_at
+          assert "modem_qmi_owner_markers_absent(" in qmi_control
+          qmi_rollback = body(modem, "qmi_control_network_rollback_start(")
+          assert "qmi_control_network_stop_locked(device_path)" in qmi_rollback
+          assert "static int qmi_control_network_stop_locked(char *);" in modem
+          assert "qmi_control_network_rollback_start(char *device_path)" in modem
+          qmi_stop = body(modem, "qmi_control_network_stop_locked(char *device_path)")
+          assert "modem_qmi_stop_preflight(" in qmi_stop
+          assert "modem_qmi_owner_file_remove(MODEM_NODE_DIR)" in qmi_stop
+          stop_command = qmi_stop.index("command_status = modem_qmi_command_status(")
+          stop_failure = qmi_stop.index("if (command_status != 0)")
+          pdh_unlink = qmi_stop.index("unlink(QMI_HANDLE_PDH)")
+          pdh_failure = qmi_stop.index("if (!modem_qmi_client_id_release_allowed(cleanup_status))")
+          cid_release = qmi_stop.index("release_status = modem_qmi_command_status(")
+          release_failure = qmi_stop.index("if (release_status != 0)")
+          cid_unlink = qmi_stop.index("unlink(QMI_CLIENT_ID)")
+          owner_check = qmi_stop.index("modem_qmi_owner_markers_absent(")
+          owner_remove = qmi_stop.rindex("modem_qmi_owner_file_remove(MODEM_NODE_DIR)")
+          assert stop_command < stop_failure < pdh_unlink < pdh_failure < cid_release < release_failure < cid_unlink < owner_check < owner_remove
+          assert "modem_qmi_client_id_hotplug_cleanup_allowed(pdh_status)" not in wdm
+
+          legacy_finder = body(modem, "find_modem_node(")
+          assert "modem_node_manual_index_matches(fetch_index, i)" in legacy_finder
+          assert "node_valid_last" not in legacy_finder
+          assert "return -1;" in legacy_finder
+          assert "modem_node_manual_index_matches" in identity
+
+          reader = body(modem, "find_modem_node_by_usb_identity(")
+          assert "modem_node_manual_index_matches(manual_index, i)" in reader
+          assert "modem_node_file_read_identity_ex(" in reader
+          assert "modem_node_file_read_status_error(status)" in reader
+          assert "if (status == ENOENT)" in reader
+          assert "errno = read_error;" in reader and "return -2;" in reader
+          assert "fopen(" not in reader and "fgets(" not in reader
+          assert "modem_node_usb_identity_node_is_eligible(" in reader
+          assert "test_modem_node_parser_rejects_unknown_fields" in test
+          assert "test_modem_node_parser_rejects_unknown_fields(directory);" in test
+
+          manual_node_reader = body(modem, "usb_modem_read_manual_node_index_status(")
+          assert 'usb_modem_nvram_transaction_get(&transaction, "modem_node", &value)' in manual_node_reader
+          assert "rc_wan_nvram_read_int_status(" in manual_node_reader
+          assert "usb_modem_nvram_transaction_end(&transaction)" in manual_node_reader
+          assert "modem_node_manual_index_status(" in manual_node_reader
+
+          selector = body(modem, "get_modem_node_by_usb_identity(")
+          assert "usb_modem_read_manual_node_index_status(&manual_index)" in selector
+          assert "if (status != 0)" in selector and "return -2;" in selector
+          assert "manual_index, 0" in selector
+          assert "expected_devnum, -1, 1" in selector
+          assert "expected_devnum, -1, 0" in selector
+          assert 'nvram_get_int("modem_node")' not in modem
+
+          ras_selector = body(modem, "get_modem_node_ras(")
+          assert "usb_modem_read_manual_node_index_status(&manual_index)" in ras_selector
+          assert "*selection_status_out = status;" in ras_selector
+          assert "manual_index, devnum_out" in ras_selector
+          readiness = body(modem, "is_ready_modem_ras(")
+          assert "selection_status_out" in readiness
+          assert "get_modem_node_ras(node_name, devnum_out, selection_status_out)" in readiness
+
+          ndis = body(modem, "ndis_control_network(")
+          assert "wdm_node_status = errno > 0 ? errno : EIO;" in ndis
+          assert "cannot validate Huawei NCM control-node identity" in ndis
+          huawei_gate = ndis.index('if (is_usbnet_has_module(ndis_ifname, "huawei_cdc_ncm"))')
+          huawei_block = ndis[huawei_gate:ndis.index('if (is_usbnet_has_module(ndis_ifname, "cdc_ncm"))', huawei_gate)]
+          assert "if (wdm_node_status != 0)" in huawei_block
+          assert huawei_block.index("wdm_node_status != 0") < huawei_block.index("ncm_control_network(")
+          assert "manual_node_status = errno > 0 ? errno : EIO;" in ndis
+          assert "return manual_node_status;" in ndis
+          assert "cannot read manual NDIS control-node selection" in ndis
+          assert ndis.index('is_usbnet_has_module(ndis_ifname, "qmi_wwan")') < ndis.index("return manual_node_status;")
+          qmi_gate = ndis.index('if (is_usbnet_has_module(ndis_ifname, "qmi_wwan"))')
+          qmi_gate_end = ndis.index("if (strlen(control_node_wdm) > 0)", qmi_gate)
+          qmi_branch = ndis[qmi_gate:qmi_gate_end]
+          assert "*control_required = 1;" in qmi_branch
+          assert "modem_ndis_qmi_control_node_status(" in qmi_branch
+          assert "control_node_wdm[0]" in qmi_branch
+          assert qmi_branch.index("*control_required = 1;") < qmi_branch.index("modem_ndis_qmi_control_node_status(") < qmi_branch.index("return control_node_status;") < qmi_branch.index("return qmi_control_network(")
+          assert ndis.index("qmi_wwan") < ndis.index("if (strlen(control_node_wdm) > 0)")
+          assert "test_qmi_ndis_missing_control_node_blocks_dhcp" in retry_test
+          assert "test_qmi_ndis_missing_control_node_blocks_dhcp();" in retry_test
+          mbim_gate = ndis.index('if (is_usbnet_has_module(ndis_ifname, "cdc_mbim"))')
+          mbim_end = ndis.index('if (strlen(control_node_wdm) > 0)', mbim_gate)
+          mbim_branch = ndis[mbim_gate:mbim_end]
+          assert "*control_required = 1;" in mbim_branch
+          assert mbim_branch.index("*control_required = 1;") < mbim_branch.index("return mbim_control_network(")
+          mbim_control = body(modem, "mbim_control_network(const char *control_node, int is_start)")
+          assert "return ENODEV;" in mbim_control
+          assert "errno = EOPNOTSUPP;" in mbim_control
+          assert "return EOPNOTSUPP;" in mbim_control
+          assert "test_mbim_control_path_blocks_dhcp_until_supported();" in retry_test
+          assert "get_usb_port_by_device(ndis_ifname" in ndis
+          assert 'find_modem_node_by_usb_identity("cdc-wdm"' in ndis
+          tty_select = 'get_modem_node_by_usb_identity("ttyUSB", ndis_port_id, devnum)'
+          assert tty_select in ndis
+          assert 'get_modem_node("ttyUSB", devnum, NULL)' not in ndis
+          assert ndis.index("get_usb_port_by_device(ndis_ifname") < ndis.index("find_modem_node_by_usb_identity") < ndis.index(tty_select)
+          assert 'find_modem_node("cdc-wdm", 0, 0, -1, NULL)' not in ndis
+          sg = body(hotplug, "int mdev_sg_main(")
+          assert '#include "modem_sg_module_policy.h"' in hotplug
+          assert 'modem_zcd_api_result = nvram_get_checked("modem_zcd", &modem_zcd_value);' in sg
+          assert "modem_sg_zero_cd_mode_status(" in sg
+          assert 'nvram_get_int("modem_zcd")' not in sg
+          assert "cannot read modem ZeroCD mode" in sg
+          assert sg.index('nvram_get_checked("modem_zcd"') < sg.index("modem_sg_zero_cd_mode_status(") < sg.index("if (use_sr_mod)")
+          assert "modem_sg_zero_cd_mode_status(" in sg_policy
+          assert "module_load_status = module_smart_load(\"sr_mod\", NULL);" in sg
+          assert 'module_presence = is_module_loaded_status("sr_mod");' in sg
+          assert "modem_sg_module_ready_status(module_presence)" in sg
+          assert "SCSI generic module unavailable" in sg
+          assert 'int zerocd_status = _eval(zerocd_argv, NULL, 0, NULL);' in sg
+          assert "modem_sg_zerocd_command_status(zerocd_status)" in sg
+          assert "ZeroCD mode switch failed" in sg
+          assert sg.index("int zerocd_status = _eval") < sg.index("modem_sg_zerocd_command_status")
+          assert sg.index("module_load_status = module_smart_load") < sg.index("is_module_loaded_status")
+          assert sg.index("is_module_loaded_status") < sg.index("modem_sg_module_ready_status")
+          assert "return (module_presence == 1) ? 0 : -1;" in sg_policy
+          assert "return (command_status == 0) ? 0 : -1;" in sg_policy
+          for marker in (
+              "test_loaded_module_is_ready",
+              "test_absent_module_is_not_ready",
+              "test_unknown_module_state_fails_closed",
+              "test_zerocd_success_is_accepted",
+              "test_zerocd_failure_is_reported",
+              "test_missing_zero_cd_setting_preserves_legacy_default",
+              "test_present_zero_cd_setting_selects_configured_mode",
+              "test_zero_cd_backend_read_failure_fails_closed",
+              "test_zero_cd_malformed_value_fails_closed",
+              "USB SCSI generic/ZeroCD command status policy: PASS",
+          ):
+              assert marker in sg_test
+
+          assert "modem_node_usb_identity_matches" in identity
+
+          sr = body(hotplug, "int mdev_sr_main(")
+          assert '#include "modem_sr_status_policy.h"' in hotplug
+          assert 'eject_status = _eval(eject_argv, NULL, 0, NULL);' in sr
+          assert 'unload_status = module_smart_unload("sr_mod", 1);' in sr
+          assert 'is_module_loaded_status("sr_mod")' in sr
+          assert "modem_sr_completion_status(eject_status, unload_status," in sr
+          assert "SCSI CD eject failed" in sr
+          assert "sr_mod unload incomplete" in sr
+          assert sr.index("eject_status = _eval") < sr.index("unload_status = module_smart_unload")
+          assert sr.index("unload_status = module_smart_unload") < sr.index("is_module_loaded_status")
+          assert sr.index("is_module_loaded_status") < sr.index("modem_sr_completion_status")
+          assert "unload_status != 0 || module_presence == 0" in sr_policy
+          for marker in (
+              "test_successful_unload",
+              "test_in_use_module_is_a_safe_noop",
+              "test_already_absent_module_is_a_safe_noop",
+              "test_present_module_after_unload_failure_is_rejected",
+              "test_unknown_module_presence_fails_closed",
+              "test_eject_failure_is_reported_even_when_unload_is_safe",
+              "USB SCSI CD eject/unload result policy: PASS",
+          ):
+              assert marker in sr_test
+          assert "modem_node_identity_policy.h" in metadata
+
+          remove = body(modem, "safe_remove_usb_modem(void)")
+          assert "stop_udhcpc_wan(0)" in remove
+          assert '"/var/run/ppp-wan0.pid"' in remove
+          assert "kill_services_with_pidfiles" in remove
+          assert "set_usb_modem_dev_wan(0, 0)" in remove
+          assert remove.index("if (stop_status != 0)") < remove.index("set_usb_modem_dev_wan(0, 0)")
+
+          deferred_hotplug = body(services_stor, "on_deferred_hotplug_dev(void)")
+          assert "modem_wan_hotplug_retry_mask(unplug_modem||modem_unplug_pending,modem_hotplug_pending,modem_unplug_status,modem_plug_status)" in "".join(deferred_hotplug.split())
+          deferred_event_code = "".join(deferred_hotplug.split())
+          assert 'storage_read_integer_status("usb_unplug_md",0,&modem_unplug_value)' in deferred_event_code
+          assert 'storage_read_integer_status("usb_hotplug_md",0,&modem_hotplug_value)' in deferred_event_code
+          assert deferred_event_code.count("usb_hotplug_event_pair_status(") == 2
+          for marker in ("usb_unplug_lp", "usb_hotplug_lp", "usb_unplug_md", "usb_hotplug_md"):
+              assert f'nvram_match("{marker}","1")' not in deferred_event_code
+          assert "cannot read deferred modem event markers; preserving pending events for retry" in deferred_hotplug
+          assert "MODEM_WAN_HOTPLUG_RETRY_UNPLUG" in retry_policy
+          assert "MODEM_WAN_HOTPLUG_RETRY_PLUG" in retry_policy
+          assert "test_modem_hotplug_retry_mask_preserves_failed_and_coalesced_events" in retry_test
+
+          modem_start = body(services_usb, "try_start_usb_modem_to_wan(void)")
+          assert "return try_wan_reconnect(1, 0);" in modem_start
+          assert "return;" not in modem_start
+
+          deferred_hotplug = body(services_stor, "on_deferred_hotplug_dev(void)")
+          assert "int modem_unplug_status = 0;" in deferred_hotplug
+          assert "int modem_plug_status = 0;" in deferred_hotplug
+          deferred_compact = "".join(deferred_hotplug.split())
+          modem_rule_read = 'storage_read_integer_status("modem_rule",0,&modem_rule_value)'
+          modem_rule_policy = 'modem_wan_unplug_event_status(modem_rule_status,modem_rule_value,&unplug_modem)'
+          unplug_ack = 'storage_ack_event_marker_status("usb_unplug_md")'
+          assert modem_rule_read in deferred_compact
+          assert modem_rule_policy in deferred_compact
+          rule_read_pos = deferred_compact.index(modem_rule_read)
+          rule_policy_pos = deferred_compact.index(modem_rule_policy, rule_read_pos)
+          rule_error_pos = deferred_compact.index("if(modem_rule_status!=0)", rule_policy_pos)
+          unplug_start_pos = deferred_compact.index(
+              "if(modem_unplug_pending&&modem_rule_status==0&&unplug_modem)", rule_policy_pos)
+          reconnect_pos = deferred_compact.index("modem_unplug_status=try_wan_reconnect(1,0)", unplug_start_pos)
+          unplug_ack_pos = deferred_compact.index(unplug_ack, reconnect_pos)
+          assert rule_read_pos < rule_policy_pos < rule_error_pos < unplug_start_pos < reconnect_pos < unplug_ack_pos
+          assert 'nvram_get_int("modem_rule")' not in deferred_hotplug
+          assert "unplug_modem = 1;" in deferred_hotplug
+          assert "modem_unplug_status = modem_rule_status;" in deferred_hotplug
+          assert "cannot read modem WAN policy; deferring unplug transition" in deferred_hotplug
+          assert "if (modem_rule_status == 0)" not in deferred_hotplug
+          assert "modem_unplug_pending && modem_rule_status == 0 && !unplug_modem" in deferred_hotplug
+          assert "test_modem_unplug_rule_read_fails_closed" in retry_test
+          assert "test_modem_unplug_rule_read_fails_closed();" in retry_test
+          printer_unplug_read = 'storage_read_integer_status("usb_unplug_lp",0,&printer_unplug_value)'
+          printer_hotplug_read = 'storage_read_integer_status("usb_hotplug_lp",0,&printer_hotplug_value)'
+          modem_unplug_read = 'storage_read_integer_status("usb_unplug_md",0,&modem_unplug_value)'
+          modem_hotplug_read = 'storage_read_integer_status("usb_hotplug_md",0,&modem_hotplug_value)'
+          assert printer_unplug_read in deferred_compact
+          assert printer_hotplug_read in deferred_compact
+          assert modem_unplug_read in deferred_compact
+          assert modem_hotplug_read in deferred_compact
+          assert deferred_compact.count("usb_hotplug_event_pair_status(") == 2
+          for marker in ("usb_unplug_lp", "usb_hotplug_lp", "usb_unplug_md", "usb_hotplug_md"):
+              assert f'nvram_match("{marker}","1")' not in deferred_compact
+          assert "cannot read deferred printer event markers; preserving pending events for retry" in deferred_hotplug
+          assert "cannot read deferred modem event markers; preserving pending events for retry" in deferred_hotplug
+          event_policy = (rc / "usb_hotplug_event_policy.h").read_text()
+          event_test = (rc / "tests/usb_hotplug_event_policy.c").read_text()
+          assert "usb_hotplug_event_pair_status" in event_policy
+          assert "test_each_failed_marker_read_preserves_the_pair" in event_test
+
+          plug_start = deferred_hotplug[deferred_hotplug.index("if (plug_modem && !unplug_modem && !modem_unplug_pending)"): ]
+          modem_start_pos = plug_start.index("modem_plug_status = try_start_usb_modem_to_wan();")
+          modem_ack_pos = plug_start.index('storage_ack_event_marker_status("usb_hotplug_md")', modem_start_pos)
+          assert modem_start_pos < plug_start.index("modem_plug_status != 0", modem_start_pos) < modem_ack_pos
+          assert 'nvram_set_int_temp("usb_unplug_md", 1)' not in deferred_hotplug
+          assert 'nvram_set_int_temp("usb_hotplug_md", 1)' not in deferred_hotplug
+          assert "alarm(5);" in deferred_hotplug
+
+          for marker in (
+              'modem_node_manual_index_matches(-1, 0)',
+              'modem_node_manual_index_matches(4, 4)',
+              '!modem_node_manual_index_matches(4, 3)',
+              'modem_node_manual_index_matches(4, -1)',
+              'modem_node_usb_identity_matches("1-1", 7, "1-1", 7)',
+              'modem_node_usb_identity_matches("1-1", 7, "1-2", 7)',
+              'modem_node_usb_identity_matches("1-1", 7, "1-1", 8)',
+              'modem_node_usb_identity_node_is_eligible("1-1", 7, "1-1", 7, 2, 0, -1, 1)',
+              'modem_node_usb_identity_node_is_eligible("1-1", 7, "1-1", 7, 4, 0, 4, 1)',
+              "USB modem node identity, bounded metadata I/O and private staging: PASS",
+          ):
+              assert marker in test
+
+          paths = (
+              ".github/workflows/usb-modem-identity-stability.yml",
+              "trunk/user/libdisk/src/dev_info.c",
+              "trunk/user/libdisk/src/dev_info.h",
+              "trunk/user/libdisk/src/usb_info.c",
+              "trunk/user/libdisk/src/usb_inventory_policy.h",
+              "trunk/user/libdisk/src/tests/usb_inventory_policy.c",
+              "trunk/user/rc/src/hotplug_usb.c",
+              "trunk/user/rc/src/modem_sg_module_policy.h",
+              "trunk/user/rc/src/tests/modem_sg_module_policy.c",
+              "trunk/user/rc/src/modem_sr_status_policy.h",
+              "trunk/user/rc/src/tests/modem_sr_status_policy.c",
+              "trunk/user/rc/src/services_stor.c",
+              "trunk/user/rc/src/services_usb.c",
+              "trunk/user/rc/src/rc.h",
+              "trunk/user/rc/src/usb_modem.c",
+              "trunk/user/rc/src/modem_node_file.h",
+              "trunk/user/rc/src/modem_node_identity_policy.h",
+              "trunk/user/rc/src/tests/modem_node_file.c",
+              "trunk/user/shared/src/netutils.c",
+              "trunk/user/shared/src/netutils.h",
+              "trunk/user/shared/src/usb_modem_wan_policy.h",
+              "trunk/user/rc/src/tests/usb_modem_wan_policy.c",
+              "trunk/user/rc/src/modem_wan_start_policy.h",
+              "trunk/user/rc/src/tests/modem_wan_start_policy.c",
+              "trunk/user/rc/src/detect_link.c",
+              "trunk/user/rc/src/detect_link_modem_reconnect_policy.h",
+              "trunk/user/rc/src/tests/detect_link_modem_reconnect_policy.c",
+              "trunk/user/uqmi/uqmi-wds-handle-policy.h",
+              "trunk/user/uqmi/tests/wds_handle_policy.c",
+              "trunk/user/uqmi/commands-wms.c",
+              "trunk/user/uqmi/uqmi-wms-index-policy.h",
+              "trunk/user/uqmi/tests/wms_index_policy.c",
+              "trunk/user/uqmi/uqmi-wms-number-policy.h",
+              "trunk/user/uqmi/tests/wms_number_policy.c",
+              "trunk/user/uqmi/commands-nas.c",
+              "trunk/user/uqmi/uqmi-nas-mode-policy.h",
+              "trunk/user/uqmi/tests/nas_mode_policy.c",
+          )
+          filters = workflow.split("jobs:", 1)[0]
+          push_filters, pr_filters = filters.split("  pull_request:", 1)
+          for path in paths:
+              assert push_filters.count(path) == 1, f"push path missing/duplicated: {path}"
+              assert pr_filters.count(path) == 1, f"pull_request path missing/duplicated: {path}"
+
+          identity_reader = body(shared_netutils, "get_usb_modem_wan_status(int unit, int *is_modem)")
+          legacy_identity_reader = body(shared_netutils, "get_usb_modem_wan(int unit)")
+          device_identity_reader = body(shared_netutils, "get_usb_modem_dev_wan_status(int unit, int devnum, int *is_selected)")
+          legacy_device_identity_reader = body(shared_netutils, "get_usb_modem_dev_wan(int unit, int devnum)")
+          identity_test = (rc / "tests/usb_modem_wan_policy.c").read_text()
+          assert "nvram_get_checked(key, &value)" in identity_reader
+          assert "usb_modem_wan_parse_devnum_status(" in identity_reader
+          assert "get_usb_modem_wan_status" in shared_header
+          assert "get_usb_modem_wan_status(unit, &is_modem)" in legacy_identity_reader
+          assert "nvram_get_checked(key, &value)" in device_identity_reader
+          assert "usb_modem_wan_devnum_matches_status(" in device_identity_reader
+          assert "errno = status;" in device_identity_reader
+          assert "return status;" in device_identity_reader
+          assert "get_usb_modem_dev_wan_status" in shared_header
+          assert "get_usb_modem_dev_wan_status(unit, devnum, &is_selected)" in legacy_device_identity_reader
+          assert "nvram_get_int(" not in legacy_device_identity_reader
+          for marker in (
+              "test_devnum_match_requires_exact_selected_identity",
+              "test_devnum_match_preserves_absent_key_default",
+              "test_devnum_match_propagates_backend_errors",
+              "test_devnum_match_rejects_null_output",
+          ):
+              assert marker in identity_test and marker + "();" in identity_test
+
+          eject = body(services_usb, "safe_remove_usb_device(int port, const char *dev_name)")
+          compact = "".join(eject.split())
+          physical = "if(!has_modem_port){errno=ENODEV;return-1;}"
+          checked = "modem_identity_status=get_usb_modem_dev_wan_status(0,modem_devnum,&is_selected_modem);"
+          failed = "if(modem_identity_status!=0){errno=modem_identity_status;"
+          mismatch = "if(!is_selected_modem){errno=ENODEV;return-1;}"
+          removal = "modem_remove_status=safe_remove_usb_modem();"
+          assert physical in compact and checked in compact and failed in compact
+          assert mismatch in compact and removal in compact
+          assert compact.index(physical) < compact.index(checked) < compact.index(failed)
+          assert compact.index(failed) < compact.index(mismatch) < compact.index(removal)
+          assert "cannot verify selected USB modem identity before eject" in eject
+          assert "usb_modem_wan_legacy_boolean(status, is_modem)" in legacy_identity_reader
+          assert "return 0;" not in legacy_identity_reader
+          assert "nvram_get_int(" not in legacy_identity_reader
+          assert "atoi() accepts a numeric prefix" in shared_policy
+          assert "test_backend_read_errors_are_not_treated_as_absent_key" in identity_test
+          classifier = body(wan_network, "is_ifunit_modem_status(char *wan_ifname, int unit, int *modem_unit_id)")
+          assert "get_usb_modem_wan_status(unit, &is_modem)" in classifier
+          assert "get_wan_unit_value_copy_status(" in classifier
+          for signature, stop_before in (
+              ("wan_up_internal_with_route_status(char *wan_ifname, int unit,", "snprintf(wan_cnt"),
+              ("udhcpc_bound(char *wan_ifname, int is_renew_mode)", "snprintf(prefix"),
+          ):
+              lifecycle = body(wan_network, signature)
+              selected = lifecycle.index("modem_status = is_ifunit_modem_status(")
+              failed = lifecycle.index("if (modem_status != 0)", selected)
+              returned = lifecycle.index("return modem_status;", failed)
+              side_effect = lifecycle.index(stop_before)
+              assert selected < failed < returned < side_effect, signature + " must abort before side effects"
+          teardown = body(wan_network, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+          assert "status = route_status_accumulate(status, modem_status);" in teardown
+          assert "if (modem_status != 0 || modem_unit_id == 2 ||" in teardown
+          assert "wan_dns_read_status = route_status_accumulate(proto_status, modem_status);" in teardown
+          assert "if (modem_status != 0 || (!modem_unit_id &&" in teardown
+          assert "if (modem_status == 0 && !modem_unit_id && proto_status == 0" in teardown
+
+
+          startup = body(wan_network, "start_wan(void)")
+          startup_read = startup.index("get_usb_modem_wan_status(unit, &is_usb_modem)")
+          startup_failed = startup.index("if (nvram_status != 0)", startup_read)
+          startup_continue = startup.index("continue;", startup_failed)
+          startup_ifup = startup.index("interface_status = ifconfig(wan_ifname, IFUP")
+          startup_branch = startup.index("if (is_usb_modem)", startup_read)
+          assert startup_read < startup_failed < startup_continue < startup_ifup < startup_branch
+
+          stop = body(wan_network, "stop_wan_locked(void)")
+          stop_read = stop.index("get_usb_modem_wan_status(unit, &is_usb_modem)")
+          stop_failed = stop.index("if (modem_status != 0)", stop_read)
+          stop_return = stop.index("return modem_status;", stop_failed)
+          stop_pause = stop.index("notify_pause_detect_internet()", stop_read)
+          assert stop_read < stop_failed < stop_return < stop_pause
+
+          man_add = body(wan_network, "add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_route_status)")
+          assert "get_usb_modem_wan_status(unit, &is_modem_active)" in man_add
+          assert "status = route_status_accumulate(status, modem_status);" in man_add
+          assert "is_modem_active = 1;" in man_add
+          assert 'route_add(man_ifname, metric, "0.0.0.0", man_gate' in man_add
+
+          man_down = body(wan_network, "man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)")
+          assert "get_usb_modem_wan_status(unit, &is_modem_active)" in man_down
+          assert "status = route_status_accumulate(status, modem_status);" in man_down
+          assert "is_modem_active = 0;" in man_down
+          assert 'route_del(man_ifname, 2, "0.0.0.0", man_gate' in man_down
+
+          manual = body(wan_network, "manual_wan_disconnect(void)")
+          manual_read = manual.index("get_usb_modem_wan_status(0, &is_usb_modem)")
+          manual_failed = manual.index("if (status != 0)", manual_read)
+          manual_return = manual.index("return status;", manual_failed)
+          manual_stop = min(x for x in (manual.find("stop_wan()"), manual.find("stop_wan_ppp()")) if x >= 0)
+          assert manual_read < manual_failed < manual_return < manual_stop
+
+
+          resolver = body(wan_network, "update_resolvconf(int is_first_run, int do_not_notify)")
+          resolver_read = resolver.index("get_usb_modem_wan_status(0, &is_modem_wan)")
+          resolver_failed = resolver.index("if (modem_identity_status != 0)", resolver_read)
+          resolver_force = resolver.index("resolv_changed = 1;", resolver_failed)
+          assert resolver_read < resolver_failed < resolver_force
+
+          dns_mode = body(wan_network, "\nget_wan_dns_static_status(int *is_static)\n{")
+          dns_identity = dns_mode.index("get_usb_modem_wan_status(unit, &is_usb_modem)")
+          dns_failed = dns_mode.index("if (status != 0)", dns_identity)
+          dns_key = dns_mode.index('nvram_get_checked("modem_dnsa", &stored_value)')
+          assert dns_identity < dns_failed < dns_mode.index("return status;", dns_failed) < dns_key
+
+          ifname_getter = body(wan_network, "\nget_wan_ifname(char wan_ifname[16])\n{")
+          ifname_identity = ifname_getter.index("get_usb_modem_wan_status(unit, &is_usb_modem)")
+          ifname_failed = ifname_getter.index("if (status != 0)", ifname_identity)
+          ifname_return = ifname_getter.index("return status;", ifname_failed)
+          ifname_ndis = ifname_getter.index("get_wan_modem_is_ndis_status", ifname_identity)
+          assert ifname_identity < ifname_failed < ifname_return < ifname_ndis
+
+          ip4_getter = body(wan_network, "\nget_wan_ip4(int only_broadband_wan)\n{")
+          ip4_identity = ip4_getter.index("get_usb_modem_wan_status(unit, &is_usb_modem)")
+          ip4_failed = ip4_getter.index("if (status != 0)", ip4_identity)
+          ip4_return = ip4_getter.index("return INADDR_ANY;", ip4_failed)
+          ip4_proto = ip4_getter.index("get_wan_unit_proto_checked_status(unit, &wan_proto)", ip4_identity)
+          assert ip4_identity < ip4_failed < ip4_return < ip4_proto
+
+          reconnect = body(wan_network, "queue_internet_lost_action_from_policy(int *skip_hook)")
+          reconnect_config = reconnect.index("get_modem_wan_start_config_status(")
+          reconnect_config_failed = reconnect.index("if (modem_config_status != 0)", reconnect_config)
+          reconnect_identity = reconnect.index("get_usb_modem_wan_status(", reconnect_config_failed)
+          reconnect_identity_failed = reconnect.index("if (modem_identity_status != 0)", reconnect_identity)
+          reconnect_queue = reconnect.index('queue_internet_lost_action("auto_wan_reconnect"', reconnect_identity_failed)
+          assert (reconnect_config < reconnect_config_failed < reconnect_identity <
+                  reconnect_identity_failed < reconnect_queue)
+          assert "get_usb_modem_wan(" not in wan_network
+
+          net_unplug_start = net.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE) {")
+          net_unplug_end = net.index("goto out_unlock;", net_unplug_start)
+          net_unplug = net[net_unplug_start:net_unplug_end]
+          assert "modem_wan_unplug_notification_required_for_node(device_name)" in net_unplug
+          assert net_unplug.index("modem_wan_unplug_notification_required_for_node(device_name)") < net_unplug.index("modem_node_file_remove(MODEM_NODE_DIR, device_name)")
+          assert "notify_modem_unplug" in net_unplug
+          assert "get_usb_modem_wan_status(0, &is_modem_wan)" not in net_unplug
+          assert 'notify_usb_hotplug_event("on_unplug_usb_modem", device_name)' in net_unplug
+
+          tty = body(hotplug, "int mdev_tty_main(")
+          tty_unplug_start = tty.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE) {")
+          tty_unplug_end = tty.index("goto out_unlock;", tty_unplug_start)
+          tty_unplug = tty[tty_unplug_start:tty_unplug_end]
+          assert "modem_wan_unplug_notification_required_for_node(device_name)" in tty_unplug
+          assert tty_unplug.index("modem_wan_unplug_notification_required_for_node(device_name)") < tty_unplug.index("modem_node_file_remove(MODEM_NODE_DIR, device_name)")
+          assert "notify_modem_unplug" in tty_unplug
+          assert "get_usb_modem_wan_status(0, &is_modem_wan)" not in tty_unplug
+          assert 'notify_usb_hotplug_event("on_unplug_usb_modem", device_name)' in tty_unplug
+
+          modem_start = body(services_usb, "try_start_usb_modem_to_wan(void)")
+          modem_identity_read = modem_start.index("get_usb_modem_wan_status(")
+          modem_identity_gate = modem_start.index("modem_wan_auto_start_allowed(", modem_identity_read)
+          modem_identity_error = modem_start.index("if (modem_identity_status != 0)", modem_identity_gate)
+          modem_identity_return = modem_start.index("return modem_identity_status;", modem_identity_error)
+          modem_start_call = modem_start.index("return try_wan_reconnect(1, 0);")
+          assert modem_identity_read < modem_identity_gate < modem_identity_error < modem_identity_return < modem_start_call
+          assert "get_usb_modem_wan(" not in modem_start
+          for marker in (
+              "test_unplug_notification_is_conservative_on_unknown_identity",
+              "test_modem_auto_start_requires_known_non_modem_identity",
+          ):
+              assert marker in retry_test and marker + "();" in retry_test
+          assert "modem_wan_unplug_notification_required" in retry_policy
+          assert "modem_wan_auto_start_allowed" in retry_policy
+
+          link_change = "".join(body(
+              modem, "notify_modem_on_wan_ether_link_changed(int has_link)"
+          ).split())
+          link_config = link_change.index(
+              "get_modem_wan_start_config_status(&modem_priority,&modem_devnum)"
+          )
+          link_config_error = link_change.index("if(status!=0)", link_config)
+          link_priority_gate = link_change.index(
+              "if(modem_priority!=2||modem_devnum<=0)", link_config_error
+          )
+          link_wisp = link_change.index(
+              "get_wan_wisp_active_status(&is_wisp_active,NULL)", link_priority_gate
+          )
+          link_wisp_error = link_change.index("if(status!=0)", link_wisp)
+          link_wisp_gate = link_change.index("if(is_wisp_active)", link_wisp_error)
+          link_identity = link_change.index(
+              "get_usb_modem_wan_status(0,&is_modem_wan)", link_wisp_gate
+          )
+          link_identity_error = link_change.index("if(status!=0)", link_identity)
+          link_policy = link_change.index(
+              "modem_wan_link_change_reconnect_enabled(", link_identity_error
+          )
+          link_policy_error = link_change.index("if(status!=0)", link_policy)
+          link_reconnect = link_change.index(
+              'notify_rc_status("auto_wan_reconnect")', link_policy_error
+          )
+          link_notify_error = link_change.index("if(status!=0)", link_reconnect)
+          link_notify_errno = link_change.index("saved_errno=errno>0?errno:EIO;", link_notify_error)
+          link_notify_return = link_change.index("returnsaved_errno;", link_notify_errno)
+          assert (
+              link_config < link_config_error < link_priority_gate < link_wisp <
+              link_wisp_error < link_wisp_gate < link_identity <
+              link_identity_error < link_policy < link_policy_error < link_reconnect <
+              link_notify_error < link_notify_errno < link_notify_return
+          )
+          assert "notify_rc(" not in link_change
+          assert "nvram_get_int(" not in link_change
+          assert "get_modem_devnum()" not in link_change
+          assert "get_wan_wisp_active(" not in link_change
+          assert "modem_wan_link_change_reconnect_enabled" in retry_policy
+          assert "test_link_change_reconnect_requires_checked_modem_state" in retry_test
+          assert "get_usb_modem_wan(" not in modem
+
+          restart = body(rc_source, "else if (!strcmp(entry->d_name, RCN_RESTART_MODEM))")
+          # The production call deliberately spans lines; normalize whitespace
+          # before asserting the guarded identity-to-reload ordering.
+          restart_compact = "".join(restart.split())
+          restart_identity = restart_compact.index("get_usb_modem_wan_status(0,&need_restart_wan)")
+          restart_unknown = restart_compact.index("if(!modem_wan_restart_allowed(modem_identity_status))", restart_identity)
+          restart_error_merge = restart_compact.index("rc_notify_merge_action_result(", restart_unknown)
+          restart_abort = restart_compact.index("transition_failed=1;", restart_error_merge)
+          restart_module_gate = restart_compact.index("if(!transition_failed&&nvram_modem_rule!=modem_rule)", restart_abort)
+          restart_cache_publish = restart_compact.index("rc_modem_module_reload_cache_publish(", restart_module_gate)
+          restart_reload = restart_compact.index("reload_modem_modules(", restart_cache_publish)
+          restart_reload_failed = restart_compact.index("if(module_reload_status!=0)", restart_reload)
+          restart_reload_abort = restart_compact.index("transition_failed=1;", restart_reload_failed)
+          restart_type_gate = restart_compact.index("if(!transition_failed&&nvram_modem_type!=modem_type)", restart_reload_abort)
+          restart_type_publish = restart_compact.index("rc_modem_module_reload_cache_publish(", restart_type_gate)
+          restart_type_reload = restart_compact.index("reload_modem_modules(", restart_type_publish)
+          restart_type_failed = restart_compact.index("if(module_reload_status!=0)", restart_type_reload)
+          restart_type_abort = restart_compact.index("transition_failed=1;", restart_type_failed)
+          restart_final_gate = restart_compact.index("if(!transition_failed&&need_restart_wan)", restart_type_abort)
+          restart_final = restart_compact.index("full_restart_wan()", restart_final_gate)
+          assert (
+              restart_identity < restart_unknown < restart_error_merge < restart_abort <
+              restart_module_gate < restart_cache_publish < restart_reload <
+              restart_reload_failed < restart_reload_abort < restart_type_gate <
+              restart_type_publish < restart_type_reload < restart_type_failed <
+              restart_type_abort < restart_final_gate < restart_final
+          )
+          assert restart_compact.count("rc_modem_module_reload_cache_publish(") == 3
+          assert "get_usb_modem_wan(" not in restart
+
+          led_link = body(detect_link_source, "dl_handle_link_wan(void)")
+          led_link_wisp = led_link.index("get_wan_wisp_active_status(")
+          led_link_wisp_error = led_link.index("if (wisp_status != 0)", led_link_wisp)
+          led_link_wisp_gate = led_link.index("else if (!is_wisp_active)", led_link_wisp_error)
+          led_link_identity_refresh = led_link.index(
+              "dl_refresh_nonwisp_wan_led(dl_status_wan)", led_link_wisp_gate
+          )
+          led_identity_refresh = body(
+              detect_link_source, "dl_refresh_nonwisp_wan_led(int wan_link)"
+          )
+          led_link_identity = led_identity_refresh.index("get_usb_modem_wan_status(")
+          led_link_unknown = led_identity_refresh.index(
+              "if (modem_identity_status != 0)", led_link_identity
+          )
+          led_link_defer = led_identity_refresh.index(
+              "dl_note_wan_ipv4_status(modem_identity_status, wan_link)", led_link_unknown
+          )
+          led_link_return = led_identity_refresh.index("return;", led_link_defer)
+          led_link_write = led_identity_refresh.index("if (status == 0)", led_link_return)
+          assert (
+              led_link_wisp < led_link_wisp_error < led_link_wisp_gate <
+              led_link_identity_refresh
+          )
+          assert led_link_identity < led_link_unknown < led_link_defer < led_link_return < led_link_write
+          assert "usb_modem_wan_legacy_boolean(" not in led_link
+          assert "usb_modem_wan_legacy_boolean(" not in led_identity_refresh
+
+          led_refresh = body(detect_link_source, "dl_update_leds(void)")
+          led_refresh_identity = led_refresh.index("get_usb_modem_wan_status(")
+          led_refresh_unknown = led_refresh.index(
+              "if (modem_identity_status != 0)", led_refresh_identity
+          )
+          led_refresh_defer = led_refresh.index("wan_led_known = 0;", led_refresh_unknown)
+          led_refresh_gate = led_refresh.index("if (wan_led_known)", led_refresh_defer)
+          led_refresh_write = led_refresh.index("LED_CONTROL(LED_WAN", led_refresh_gate)
+          assert (
+              led_refresh_identity
+              < led_refresh_unknown
+              < led_refresh_defer
+              < led_refresh_gate
+              < led_refresh_write
+          )
+          assert "usb_modem_wan_legacy_boolean(" not in led_refresh
+          assert "get_usb_modem_wan(" not in detect_link_source
+          assert "modem_wan_restart_allowed" in retry_policy
+          assert "test_modem_restart_requires_known_identity" in retry_test
+          assert "test_modem_restart_requires_known_identity();" in retry_test
+
+          print("USB modem WDM/NDIS physical identity and TTY selection contract: PASS")
+          PY
+      - name: Verify modem module alternatives and readiness propagation
+        run: python3 scripts/check_modem_module_reload.py
+      - name: Verify WAN startup and firewall result propagation
+        run: python3 scripts/check_modem_wan_start_status.py
+      - name: Verify USB printer NVRAM failures stop daemon launch
+        run: python3 scripts/check_usb_printer_nvram.py
+
+      - name: Compile and run uqmi private credential parser regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi \
+            trunk/user/uqmi/tests/private_credentials.c \
+            trunk/user/uqmi/uqmi-private-credentials.c \
+            -o /tmp/uqmi-private-credentials
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-private-credentials
+      - name: Compile and run modem QMI private credential staging regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/modem_qmi_credentials_file.c \
+            trunk/user/uqmi/uqmi-private-credentials.c \
+            -o /tmp/modem-qmi-credentials-file
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/modem-qmi-credentials-file
+      - name: Verify QMI modem credentials never enter process arguments
+        run: python3 scripts/check_uqmi_private_credentials.py
+
+
+      - name: Compile and run atomic QMI status-file publication regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi \
+            trunk/user/uqmi/tests/status_file.c \
+            -o /tmp/uqmi-status-file
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-status-file
+      - name: Compile and run secure QMI status-file reader regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/modem_qmi_status_file.c \
+            -o /tmp/modem-qmi-status-file
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/modem-qmi-status-file
+      - name: Compile and run strict QMI inbound frame-bounds regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi \
+            trunk/user/uqmi/tests/qmi_frame_bounds.c \
+            -o /tmp/uqmi-qmi-frame-bounds
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-qmi-frame-bounds
+      - name: Verify modem QMI receive frame bounds before TLV parsing
+        run: python3 scripts/check_uqmi_receive_frame_bounds.py
+
+      - name: Compile and run strict QMI client-ID parser regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi \
+            trunk/user/uqmi/tests/client_id_policy.c \
+            -o /tmp/uqmi-client-id-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-client-id-policy
+
+      - name: Compile and run strict QMI WDS packet-data handle parser regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi \
+            trunk/user/uqmi/tests/wds_handle_policy.c \
+            -o /tmp/uqmi-wds-handle-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-wds-handle-policy
+
+      - name: Compile and run strict QMI WMS message-index parser regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi \
+            trunk/user/uqmi/tests/wms_index_policy.c \
+            -o /tmp/uqmi-wms-index-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-wms-index-policy
+
+      - name: Compile and run WMS decimal/alphanumeric address classification regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi \
+            trunk/user/uqmi/tests/wms_number_policy.c \
+            -o /tmp/uqmi-wms-number-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-wms-number-policy
+
+      - name: Compile and run bounded QMI response-arena allocation regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi \
+            trunk/user/uqmi/tests/qmi_response_arena_policy.c \
+            -o /tmp/uqmi-response-arena-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-response-arena-policy
+
+      - name: Verify generated QMI response parser bounds and callback guards
+        run: python3 scripts/check_uqmi_response_parser_bounds.py
+
+      - name: Compile and run strict QMI NAS mode-list parser regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi \
+            trunk/user/uqmi/tests/nas_mode_policy.c \
+            -o /tmp/uqmi-nas-mode-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-nas-mode-policy
+
+      - name: Compile and run bounded UQMI/libubox process reaper wait regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi/libubox \
+            trunk/user/uqmi/libubox/tests/uloop_process_wait_policy.c \
+            -o /tmp/uloop-process-wait-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uloop-process-wait-policy
+          python3 scripts/check_uloop_process_reap.py
+
+      - name: Verify QMI client IDs are only kept after atomic publication
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          commands = Path("trunk/user/uqmi/commands.c").read_text()
+          modem = Path("trunk/user/rc/src/usb_modem.c").read_text()
+          retry_policy = Path("trunk/user/rc/src/modem_wan_start_policy.h").read_text()
+          qmi_policy_test = Path("trunk/user/rc/src/tests/modem_wan_start_policy.c").read_text()
+          helper = Path("trunk/user/uqmi/uqmi-status-file.h").read_text()
+          reader = Path("trunk/user/rc/src/modem_qmi_status_file.h").read_text()
+          reader_test = Path("trunk/user/rc/src/tests/modem_qmi_status_file.c").read_text()
+          wds_source = Path("trunk/user/uqmi/commands-wds.c").read_text()
+          wds_handle_policy = Path("trunk/user/uqmi/uqmi-wds-handle-policy.h").read_text()
+          wds_handle_test = Path("trunk/user/uqmi/tests/wds_handle_policy.c").read_text()
+          wms_source = Path("trunk/user/uqmi/commands-wms.c").read_text()
+          wms_index_policy = Path("trunk/user/uqmi/uqmi-wms-index-policy.h").read_text()
+          wms_index_test = Path("trunk/user/uqmi/tests/wms_index_policy.c").read_text()
+          wms_number_policy = Path("trunk/user/uqmi/uqmi-wms-number-policy.h").read_text()
+          wms_number_test = Path("trunk/user/uqmi/tests/wms_number_policy.c").read_text()
+          nas_source = Path("trunk/user/uqmi/commands-nas.c").read_text()
+          nas_mode_policy = Path("trunk/user/uqmi/uqmi-nas-mode-policy.h").read_text()
+          nas_mode_test = Path("trunk/user/uqmi/tests/nas_mode_policy.c").read_text()
+          client_policy = Path("trunk/user/uqmi/uqmi-client-id-policy.h").read_text()
+          client_policy_test = Path("trunk/user/uqmi/tests/client_id_policy.c").read_text()
+          set_client = commands.split("cmd_set_client_id_prepare", 1)[1].split("qmi_get_array_idx", 1)[0]
+
+          getter = commands.split("cmd_get_client_id_prepare", 1)[1].split("cmd_set_client_id_prepare", 1)[0]
+          assert "uqmi_status_file_write(\"/tmp/qmi-client-id\"" in getter
+          assert "qmi_service_get_client_id(qmi, svc)" in getter
+          assert "qmi_service_release_client_id(qmi, svc)" in getter
+          assert "return QMI_CMD_EXIT;" in getter
+          assert "fopen(\"/tmp/qmi-client-id\", \"w+\")" not in getter
+          assert '#include "uqmi-client-id-policy.h"' in commands
+          assert "uqmi_parse_client_id(s, &id)" in set_client
+          assert "value > UCHAR_MAX" in client_policy
+          assert "test_client_id_parser_accepts_valid_8_bit_values" in client_policy_test
+          assert "test_client_id_parser_rejects_invalid_numbers" in client_policy_test
+
+          qmi_start_offset = modem.index("qmi_control_network_start(char *device_path)")
+          qmi_start_end = modem.index("qmi_control_network(const char *control_node", qmi_start_offset)
+          qmi_start_function = modem[qmi_start_offset:qmi_start_end]
+          assert "modem_qmi_existing_pdh_start_status(pdh_handle, errno)" in qmi_start_function
+          assert qmi_start_function.index("modem_qmi_existing_pdh_start_status") < qmi_start_function.index("if (pin_code[0])")
+          assert qmi_start_function.index("rc_wan_nvram_parse_int_value(modem_nets_text, &modem_nets)") < qmi_start_function.index("invalid QMI modem network-mode setting")
+          mode_range_gate = qmi_start_function.index("if (!modem_qmi_network_mode_is_valid(modem_nets))")
+          assert qmi_start_function.index("invalid QMI modem network-mode setting") < mode_range_gate
+          assert mode_range_gate < qmi_start_function.index("unsupported QMI modem network-mode setting") < qmi_start_function.index("modem_qmi_existing_pdh_start_status")
+          assert "return network_mode >= 0 && network_mode <= 9;" in retry_policy
+          assert "modem_qmi_network_mode_is_valid" in qmi_policy_test
+          assert "modem_qmi_client_id_should_allocate(qmi_client_id, errno)" in qmi_start_function
+          assert "reusing persisted WDS client ID" in qmi_start_function
+          assert "persisted WDS client ID is invalid or unreadable" in qmi_start_function
+          assert "modem_qmi_command_status(_eval(pin_argv, NULL, 0, NULL))" in qmi_start_function
+          assert "modem_qmi_command_status(_eval(format_argv, NULL, 0, NULL))" in qmi_start_function
+          assert "modem_qmi_command_status(_eval(mode_argv, NULL, 0, NULL))" in qmi_start_function
+          assert qmi_start_function.index("uqmi SIM PIN verification failed") < qmi_start_function.index("/* set interface format as 802.3 */")
+          assert qmi_start_function.index("uqmi failed to set 802.3 data format") < qmi_start_function.index("/* setup network modes;")
+          assert qmi_start_function.index("uqmi failed to set requested network modes") < qmi_start_function.index("/* Reuse the persisted WDS CID;")
+
+          retry_loop_start = modem.index("for (i = 0; i < MAX_QMI_TRIES; i++)")
+          retry_loop_end = modem.index("\ndone:", retry_loop_start)
+          retry_loop = modem[retry_loop_start:retry_loop_end]
+          assert "i + 1 < MAX_QMI_TRIES" in retry_loop
+          assert "modem_wait_full_delay(1U, sleep);" in retry_loop
+          assert "sleep(1);" not in retry_loop
+          assert "while (seconds != 0)" in retry_policy
+          assert "seconds = sleep_fn(seconds);" in retry_policy
+          assert "test_modem_wait_resumes_interrupted_delay" in qmi_policy_test
+          assert "test_modem_wait_resumes_interrupted_delay();" in qmi_policy_test
+          assert "sleep(1);" not in modem
+          assert modem.count("modem_wait_full_delay(1U, sleep);") >= 6
+
+          assert "mkstemp(staging)" in helper
+          assert "fchmod(fd, 0600)" in helper
+          assert "fsync(fd)" in helper
+          assert "rename(staging, path)" in helper
+          assert "unlink(staging)" in helper
+          qmi_reader_start = modem.index("static int\nget_qmi_handle(const char *fn)")
+          qmi_reader_end = modem.index("static int\nqmi_control_network_start", qmi_reader_start)
+          qmi_reader_source = modem[qmi_reader_start:qmi_reader_end]
+          assert '#include "modem_qmi_status_file.h"' in modem
+          assert "modem_qmi_status_file_read(fn, &qmi_handle)" in qmi_reader_source
+          assert "fopen(" not in qmi_reader_source
+          assert "open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)" in reader
+          assert "config_file_sync_parent(path)" in reader
+          assert '#include "rc_io_retry_policy.h"' in reader
+          assert "rc_io_retry_on_eintr(errno, &retries)" in reader
+          assert "rc_io_retry_progress(&retries)" in reader
+          assert reader.count("MODEM_QMI_STATUS_FILE_READ(") == 2
+          assert "MODEM_QMI_STATUS_FILE_WRITE(" in reader
+          assert '#define MODEM_QMI_STATUS_FILE_READ qmi_status_test_read' in reader_test
+          assert '#define MODEM_QMI_STATUS_FILE_WRITE qmi_status_test_write' in reader_test
+          assert "test_qmi_status_file_io_eintr_retries_are_bounded" in reader_test
+          assert "RC_IO_MAX_EINTR_RETRIES + 1U" in reader_test
+          assert "errno == EINTR" not in reader
+          assert "fstat(fd, &st)" in reader
+          assert "modem_qmi_status_file_metadata_status(&st)" in reader
+          assert "!S_ISREG(st->st_mode)" in reader
+          assert "st->st_uid != geteuid()" in reader
+          assert "(st->st_mode & 07777) != 0600" in reader
+          assert "st->st_nlink != 1" in reader
+          assert "memchr(buffer, '\\0', used)" in reader
+          assert "EOVERFLOW" in reader
+          for reader_case in (
+              "test_qmi_status_file_metadata_policy",
+              "test_qmi_status_file_reads_only_valid_numeric_handle",
+              "test_qmi_status_file_rejects_symlinks_and_fifo_without_blocking",
+              "test_qmi_status_file_enforces_permissions_and_link_count",
+              "test_qmi_status_file_rejects_embedded_nul_and_oversized_data",
+              "test_qmi_status_file_rejects_relative_missing_and_directory_paths",
+              "test_qmi_status_file_pending_marker_blocks_duplicate_start",
+              "test_qmi_status_file_pending_marker_sync_failure_removes_file",
+              "test_qmi_status_file_io_eintr_retries_are_bounded",
+          ):
+              assert reader_case in reader_test
+          assert "modem_qmi_handle_file_unlink_status" in qmi_start_function
+          assert "start_status = _eval(start_argv, NULL, 0, NULL)" in qmi_start_function
+          assert "pdh_handle = get_qmi_handle(QMI_HANDLE_PDH)" in qmi_start_function
+          assert "modem_qmi_start_attempt_status(start_status," in qmi_start_function
+          assert "if (check_if_file_exist(QMI_HANDLE_PDH))" not in qmi_start_function
+          assert "ambiguous_session" in qmi_start_function
+          assert "modem_qmi_start_attempt_is_ambiguous(start_status," in qmi_start_function
+          assert "handle_read_status = errno" in qmi_start_function
+          assert "modem_qmi_client_id_is_valid(qmi_client_id)" in qmi_start_function
+          cleanup_rollback_gate = qmi_start_function.index(
+              "modem_qmi_start_cleanup_failure_requires_stop("
+          )
+          cleanup_rollback_call = qmi_start_function.index(
+              "qmi_control_network_rollback_start(device_path)", cleanup_rollback_gate
+          )
+          start_rollback_gate = qmi_start_function.index(
+              "if (modem_qmi_start_attempt_requires_stop("
+          )
+          start_rollback_call = qmi_start_function.index(
+              "qmi_control_network_rollback_start(device_path)", start_rollback_gate
+          )
+          partial_cleanup = qmi_start_function.index(
+              "unlink_status = unlink(QMI_HANDLE_PDH)", start_rollback_call
+          )
+          assert "pdh_handle, handle_read_status)" in qmi_start_function
+          assert cleanup_rollback_gate < cleanup_rollback_call
+          assert cleanup_rollback_call < start_rollback_gate
+          assert start_rollback_gate < start_rollback_call < partial_cleanup
+          assert "ambiguous QMI start rollback failed" in qmi_start_function
+          assert "cannot remove failed QMI packet-data handle" in qmi_start_function
+          pending_publish = qmi_start_function.index("modem_qmi_status_file_publish_pending(QMI_HANDLE_PDH)")
+          start_command = qmi_start_function.index("start_status = _eval(start_argv, NULL, 0, NULL)")
+          start_pdh_read = qmi_start_function.index("pdh_handle = get_qmi_handle(QMI_HANDLE_PDH)", start_command)
+          start_ambiguity = qmi_start_function.index("modem_qmi_start_attempt_is_ambiguous(start_status,", start_pdh_read)
+          start_rollback_gate = qmi_start_function.index("if (modem_qmi_start_attempt_requires_stop(", start_ambiguity)
+          start_rollback_call = qmi_start_function.index("qmi_control_network_rollback_start(device_path)", start_rollback_gate)
+          assert pending_publish < start_command < start_pdh_read < start_ambiguity < start_rollback_gate < start_rollback_call
+          qmi_control_offset = modem.index("qmi_control_network(const char *control_node, int is_start)")
+          qmi_control_end = modem.index("mbim_control_network(const char *control_node", qmi_control_offset)
+          qmi_control_function = modem[qmi_control_offset:qmi_control_end]
+          qmi_start_at = qmi_control_function.index("qmi_control_network_start(device_path)")
+          owner_reservation_check = qmi_control_function.index("modem_qmi_owner_markers_absent(client_id_status, pdh_status)", qmi_start_at)
+          owner_reservation_remove = qmi_control_function.index("modem_qmi_owner_file_remove(MODEM_NODE_DIR)", owner_reservation_check)
+          assert qmi_start_at < owner_reservation_check < owner_reservation_remove
+          for policy_case in (
+              "test_qmi_stop_status_requires_success_before_cleanup",
+              "test_qmi_start_requires_command_success_and_valid_handle",
+              "test_qmi_handle_cleanup_distinguishes_missing_from_other_errors",
+              "test_qmi_handle_parser_rejects_partial_and_out_of_range_values",
+              "test_qmi_start_retry_is_blocked_when_session_may_exist",
+              "test_qmi_ambiguous_start_rolls_back_before_returning_failure",
+              "test_qmi_credential_cleanup_failure_rolls_back_possible_session",
+              "test_qmi_start_preflight_reuses_cid_and_blocks_duplicate_pdh",
+              "test_qmi_network_mode_selection_rejects_out_of_range_values",
+          ):
+              assert policy_case in qmi_policy_test
+          wds_callback_start = wds_source.index("cmd_wds_start_network_cb(struct qmi_dev")
+          wds_callback_end = wds_source.index("cmd_wds_start_network_prepare(struct qmi_dev", wds_callback_start)
+          wds_callback = wds_source[wds_callback_start:wds_callback_end]
+          assert '#include "uqmi-status-file.h"' in wds_source
+          assert 'uqmi_status_file_write("/tmp/qmi-handle"' in wds_callback
+          assert wds_callback.index("uqmi_status_file_write(") < wds_callback.index('blobmsg_add_u32(&status, "handle"')
+          assert 'fopen("/tmp/qmi-handle"' not in wds_callback
+          assert "fprintf(fp" not in wds_callback and "fclose(fp)" not in wds_callback
+          assert "Failed to publish packet data handle" in wds_callback
+          assert '#include "uqmi-wds-handle-policy.h"' in wds_source
+          assert "value > UINT32_MAX" in wds_handle_policy
+          assert "strtoull(text, &end, 0)" in wds_handle_policy
+          assert "test_malformed_handles_are_rejected_without_truncation" in wds_handle_test
+          wds_stop_offset = wds_source.index("cmd_wds_stop_network_prepare(struct qmi_dev")
+          wds_stop_end = wds_source.index("static void\ncmd_wds_get_packet_service_status_cb", wds_stop_offset)
+          wds_stop_function = wds_source[wds_stop_offset:wds_stop_end]
+          assert "uqmi_parse_wds_packet_data_handle(arg, &pdh)" in wds_stop_function
+          assert wds_stop_function.index("uqmi_parse_wds_packet_data_handle") < wds_stop_function.index("qmi_set(&wds_stn_req")
+          assert "return QMI_CMD_EXIT;" in wds_stop_function
+          assert "strtoul(arg, NULL, 0)" not in wds_stop_function
+          assert '#include "uqmi-wms-index-policy.h"' in wms_source
+          assert "strtoull(text, &end, 10)" in wms_index_policy
+          assert "value > UINT32_MAX" in wms_index_policy
+          assert "test_malformed_message_indexes_are_rejected" in wms_index_test
+          wms_read_offset = wms_source.index("cmd_wms_get_message_prepare(struct qmi_dev")
+          wms_read_end = wms_source.index("static void cmd_wms_get_raw_message_cb", wms_read_offset)
+          wms_read_function = wms_source[wms_read_offset:wms_read_end]
+          assert "uqmi_parse_wms_message_index(arg, &id)" in wms_read_function
+          assert wms_read_function.index("uqmi_parse_wms_message_index") < wms_read_function.index("qmi_set_wms_raw_read_request")
+          assert "strtoul(arg, &err, 10)" not in wms_read_function
+          assert '" %u" + (len ? 0 : 1)' in wms_source
+          wms_number_start = wms_source.index("pdu_encode_number(unsigned char *dest")
+          wms_number_end = wms_source.index("static int\npdu_encode_data", wms_number_start)
+          wms_number_function = wms_source[wms_number_start:wms_number_end]
+          assert '#include "uqmi-wms-number-policy.h"' in wms_source
+          assert "ascii = !uqmi_wms_number_is_decimal(str);" in wms_number_function
+          assert "str[i] >= '0' || str[i] <= '9'" not in wms_number_function
+          assert "test_alphanumeric_addresses_use_gsm_7bit_encoding" in wms_number_test
+          assert "uqmi_wms_address_has_payload_after_prefix" in wms_number_policy
+          assert "test_address_must_contain_data_after_international_prefix" in wms_number_test
+          assert "would accidentally inherit an international TON/NPI" in wms_number_policy
+          assert 'uqmi_wms_address_has_payload_after_prefix("+INFO")' in wms_number_test
+          assert 'uqmi_wms_address_has_payload_after_prefix("+123ABC")' in wms_number_test
+          assert "test_addresses_must_fit_seven_bit_encoder" in wms_number_test
+          assert "uqmi_wms_address_is_gsm_7bit_identity" in wms_number_policy
+          assert "(*cursor >= 0x25U && *cursor <= 0x3fU)" in wms_number_policy
+          assert 'uqmi_wms_address_is_gsm_7bit_identity(_send.smsc)' in wms_source
+          assert 'uqmi_wms_address_is_gsm_7bit_identity(_send.target)' in wms_source
+          assert "SMS addresses must be 7-bit ASCII" in wms_source
+          # Decoded SMS content must never be emitted to stderr/system logs.
+          assert 'fprintf(stderr, "Raw text:")' not in wms_source
+          assert 'fprintf(stderr, " %02x", c)' not in wms_source
+          assert 'fprintf(stderr, "\\n")' not in wms_source
+          assert "uqmi_wms_address_has_payload_after_prefix(_send.smsc)" in wms_source
+          assert "uqmi_wms_address_has_payload_after_prefix(_send.target)" in wms_source
+          assert "Invalid SMS address" in wms_source
+          wms_semioctet_start = wms_source.index("pdu_encode_semioctet(unsigned char *dest")
+          wms_semioctet_end = wms_source.index("static int\npdu_encode_7bit_str", wms_semioctet_start)
+          wms_semioctet_function = wms_source[wms_semioctet_start:wms_semioctet_end]
+          assert "uqmi_wms_encode_semioctets(dest, str)" in wms_semioctet_function
+          assert "test_semioctet_encoder_counts_odd_digit_octets" in wms_number_test
+          assert "test_semioctet_encoder_rejects_invalid_input_without_partial_write" in wms_number_test
+          assert 'uqmi_wms_encode_semioctets(encoded, "123")' in wms_number_test
+          assert "encoded[1] == 0xf3" in wms_number_test
+          assert "encoded_len = pdu_encode_semioctet(&dest[len], str);" in wms_number_function
+          assert "if (encoded_len < 0)" in wms_number_function
+          wms_prepare_start = wms_source.index("cmd_wms_send_message_prepare(struct qmi_dev")
+          wms_prepare_function = wms_source[wms_prepare_start:]
+          assert wms_prepare_function.count("if (encoded_len < 0)") == 2
+          assert wms_prepare_function.count("cur += encoded_len;") == 2
+          assert "Invalid SMSC address" in wms_prepare_function
+          assert "Invalid SMS destination address" in wms_prepare_function
+          assert "if (text[0] == '+')" in wms_number_policy
+          assert "if (!text[0])" in wms_number_policy
+          assert "for (; *text; ++text)" in wms_number_policy
+          assert '#include "uqmi-nas-mode-policy.h"' in nas_source
+          assert "uqmi_parse_nas_mode_mask(arg, modes, ARRAY_SIZE(modes), &val)" in nas_source
+          assert "strtok(arg" not in nas_source
+          assert "if (!text || !entries || entry_count == 0 || !mask || !text[0])" in nas_mode_policy
+          assert "test_empty_and_malformed_mode_lists_fail_closed" in nas_mode_test
+          assert "uqmi_parse_nas_acquisition_preference(arg, &preference_value)" in nas_source
+          assert "QMI_NAS_GSM_WCDMA_ACQUISITION_ORDER_PREFERENCE_AUTOMATIC" not in nas_source[nas_source.index("cmd_nas_set_network_preference_prepare"):nas_source.index("#define cmd_nas_set_roaming_cb")]
+          assert "test_invalid_acquisition_preferences_fail_closed" in nas_mode_test
+          qmi_preference_offset = nas_source.index("cmd_nas_set_network_preference_prepare")
+          qmi_preference_end = nas_source.index("#define cmd_nas_set_roaming_cb", qmi_preference_offset)
+          qmi_preference_function = nas_source[qmi_preference_offset:qmi_preference_end]
+          assert "uqmi_parse_nas_acquisition_preference" in qmi_preference_function
+          assert qmi_preference_function.index("uqmi_parse_nas_acquisition_preference") < qmi_preference_function.index("qmi_set(&sel_req")
+          assert "return QMI_CMD_EXIT;" in qmi_preference_function
+          qmi_control_offset = modem.index("qmi_control_network(const char *control_node, int is_start)")
+          qmi_control_end = modem.index("mbim_control_network(const char *control_node", qmi_control_offset)
+          qmi_control_function = modem[qmi_control_offset:qmi_control_end]
+          assert "modem_qmi_session_lock_acquire(MODEM_QMI_SESSION_LOCK_PATH)" in qmi_control_function
+          assert "modem_node_file_read_identity(" in qmi_control_function
+          assert "modem_qmi_owner_session_preflight(" in qmi_control_function
+          assert "modem_qmi_owner_file_write(MODEM_NODE_DIR, usb_port_id, devnum)" in qmi_control_function
+          qmi_lock_at = qmi_control_function.index("modem_qmi_session_lock_acquire(")
+          qmi_identity_at = qmi_control_function.index("modem_node_file_read_identity(")
+          qmi_owner_at = qmi_control_function.index("modem_qmi_owner_session_preflight(")
+          qmi_owner_write_at = qmi_control_function.index("modem_qmi_owner_file_write(")
+          qmi_start_at = qmi_control_function.index("qmi_control_network_start(device_path)")
+          assert qmi_lock_at < qmi_identity_at < qmi_owner_at < qmi_owner_write_at < qmi_start_at
+          qmi_stop_offset = modem.index("static int\nqmi_control_network_stop_locked(char *device_path)\n{")
+          qmi_stop_end = modem.index("static int\nqmi_control_network(const char *control_node, int is_start)", qmi_stop_offset)
+          qmi_stop_function = modem[qmi_stop_offset:qmi_stop_end]
+          assert "modem_qmi_command_status(" in qmi_stop_function
+          assert "uqmi stop-network failed" in qmi_stop_function
+          assert "preserving QMI session state" in qmi_stop_function
+          assert qmi_stop_function.index("if (command_status != 0)") < qmi_stop_function.index("unlink(QMI_HANDLE_PDH)")
+          assert "modem_qmi_handle_file_unlink_status" in qmi_stop_function
+          assert "uqmi release-client-id failed" in qmi_stop_function
+          assert "preserving client ID for retry" in qmi_stop_function
+          assert "modem_qmi_stop_preflight(" in qmi_stop_function
+          assert "qmi_client_id = get_qmi_handle(QMI_CLIENT_ID);" in qmi_stop_function
+          assert "client_id_read_status = errno;" in qmi_stop_function
+          assert "pdh_handle = get_qmi_handle(QMI_HANDLE_PDH);" in qmi_stop_function
+          assert "pdh_read_status = errno;" in qmi_stop_function
+          assert qmi_stop_function.count("get_qmi_handle(QMI_CLIENT_ID)") == 1
+          assert qmi_stop_function.count("get_qmi_handle(QMI_HANDLE_PDH)") == 1
+          assert qmi_stop_function.index('"--set-client-id"') < qmi_stop_function.index('"--stop-network"')
+          assert "modem_qmi_stop_preflight(" in qmi_policy_test
+          assert "test_qmi_stop_preflight_uses_only_the_persisted_wds_client_id" in qmi_policy_test
+          pdh_cleanup = qmi_stop_function.index("unlink(QMI_HANDLE_PDH)")
+          release_gate = qmi_stop_function.index("if (!modem_qmi_client_id_release_allowed(cleanup_status))", pdh_cleanup)
+          release_command = qmi_stop_function.index('"--release-client-id"', release_gate)
+          assert pdh_cleanup < release_gate < release_command
+          assert qmi_stop_function.count("_eval(") == 2
+          print("QMI client ID and packet-data handle fail-closed contract: PASS")
+          PY
+
+      - name: Compile and run uqmi command queue allocation regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi \
+            trunk/user/uqmi/tests/command_queue.c \
+            -o /tmp/uqmi-command-queue
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-command-queue

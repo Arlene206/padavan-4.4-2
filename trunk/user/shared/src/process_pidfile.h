@@ -1,0 +1,133 @@
+#ifndef PROCESS_PIDFILE_H
+#define PROCESS_PIDFILE_H
+
+#include <errno.h>
+#include <stddef.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include "process_inventory.h"
+
+/* Strict record format: decimal PID, one space, decimal /proc start_time. */
+int process_pidfile_parse_record(const char *text, size_t length,
+				 pid_t *pid, unsigned long long *start_time);
+int process_pidfile_parse_link_record(const char *text, size_t length,
+				      pid_t *pid, unsigned long long *start_time);
+enum process_presence process_pidfile_read_identity(const char *path,
+						    const char *process_name,
+						    struct process_identity *identity);
+int process_pidfile_write(const char *path, const char *process_name);
+int process_pidfile_signal(const char *path, const char *process_name, int sig);
+int process_pidfile_signal_group(const char *path, const char *process_name, int sig);
+int process_pidfile_signal_identity(pid_t pid, unsigned long long start_time,
+				     const char *process_name, int sig,
+				     int process_group);
+
+typedef int (*process_pidfile_signal_callback)(pid_t pid, int sig,
+                                               void *context);
+static inline int
+process_pidfile_signal_dispatch(pid_t pid, int sig, int process_group,
+                                process_pidfile_signal_callback process_fn,
+                                process_pidfile_signal_callback group_fn,
+                                void *context)
+{
+	if (pid <= 1 || sig < 0 ||
+	    (process_group ? group_fn == NULL : process_fn == NULL)) {
+		errno = EINVAL;
+		return -1;
+	}
+	return process_group ? group_fn(pid, sig, context) :
+		process_fn(pid, sig, context);
+}
+
+/*
+ * The bounded reader probes one byte after a full buffer. Positive means
+ * the file is oversized; negative preserves the underlying read error.
+ */
+static inline int
+process_pidfile_reject_trailing_data(ssize_t extra_count)
+{
+	if (extra_count < 0)
+		return -1;
+	if (extra_count > 0) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	errno = 0;
+	return 0;
+}
+
+/*
+ * Validate that the pathname still names the same protected regular file
+ * whose descriptor was read. This closes the open/read versus rename window
+ * before a PID record can become an authority for signal delivery.
+ */
+static inline int
+process_pidfile_fd_path_matches(const struct stat *opened,
+                                const struct stat *path_status)
+{
+	if (!opened || !path_status) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (!S_ISREG(path_status->st_mode) ||
+	    opened->st_dev != path_status->st_dev ||
+	    opened->st_ino != path_status->st_ino) {
+		errno = ESTALE;
+		return -1;
+	}
+	if (path_status->st_uid != 0 || path_status->st_nlink != 1 ||
+	    (path_status->st_mode & 022) != 0) {
+		errno = EPERM;
+		return -1;
+	}
+	errno = 0;
+	return 0;
+}
+
+static inline int
+process_pidfile_target_matches(pid_t expected_pid,
+			       unsigned long long expected_start_time,
+			       pid_t current_pid,
+			       unsigned long long current_start_time)
+{
+	if (expected_pid <= 1 || current_pid <= 1 ||
+	    expected_start_time == 0 || current_start_time == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (expected_pid != current_pid ||
+	    expected_start_time != current_start_time) {
+		errno = EAGAIN;
+		return -1;
+	}
+	errno = 0;
+	return 0;
+}
+
+/*
+ * An ABSENT result from a procfs snapshot is conclusive only when a second
+ * read still selects the exact PID-file generation that was scanned.
+ */
+static inline enum process_presence
+process_pidfile_stale_snapshot_result(int read_result, int read_error,
+                                      pid_t expected_pid,
+                                      unsigned long long expected_start_time,
+                                      pid_t current_pid,
+                                      unsigned long long current_start_time)
+{
+	if (read_result != 0) {
+		if (read_error <= 0)
+			read_error = EIO;
+		if (read_error == ENOENT)
+			read_error = EAGAIN;
+		errno = read_error;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (process_pidfile_target_matches(expected_pid, expected_start_time,
+					   current_pid, current_start_time) != 0)
+		return PROCESS_PRESENCE_UNKNOWN;
+	errno = ESRCH;
+	return PROCESS_PRESENCE_ABSENT;
+}
+
+#endif

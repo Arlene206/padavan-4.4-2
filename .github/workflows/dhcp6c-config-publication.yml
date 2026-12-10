@@ -1,0 +1,216 @@
+name: DHCPv6 client configuration durability regression
+
+on:
+  push:
+    paths:
+      - "trunk/user/rc/src/dhcp6c_config_file.h"
+      - "trunk/user/rc/src/tests/dhcp6c_config_file.c"
+      - "trunk/user/rc/src/config_file_sync.h"
+      - "trunk/user/rc/src/net_wan6.c"
+      - "trunk/user/rc/src/wan6_dhcp_flags_policy.h"
+      - "trunk/user/rc/src/tests/wan6_dhcp_flags_policy.c"
+      - "trunk/user/shared/src/dhcp6c_duid_file_policy.h"
+      - "trunk/user/shared/src/dhcp6c_duid_hwid_policy.h"
+      - "trunk/user/shared/src/tests/dhcp6c_duid_hwid_policy.c"
+      - "trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c"
+      - "trunk/user/shared/src/dhcp6c_duid_type_policy.h"
+      - "trunk/user/shared/src/tests/dhcp6c_duid_type_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c.c"
+      - ".github/workflows/dhcp6c-config-publication.yml"
+  pull_request:
+    paths:
+      - "trunk/user/rc/src/dhcp6c_config_file.h"
+      - "trunk/user/rc/src/tests/dhcp6c_config_file.c"
+      - "trunk/user/rc/src/config_file_sync.h"
+      - "trunk/user/rc/src/net_wan6.c"
+      - "trunk/user/rc/src/wan6_dhcp_flags_policy.h"
+      - "trunk/user/rc/src/tests/wan6_dhcp_flags_policy.c"
+      - "trunk/user/shared/src/dhcp6c_duid_file_policy.h"
+      - "trunk/user/shared/src/dhcp6c_duid_hwid_policy.h"
+      - "trunk/user/shared/src/tests/dhcp6c_duid_hwid_policy.c"
+      - "trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c"
+      - "trunk/user/shared/src/dhcp6c_duid_type_policy.h"
+      - "trunk/user/shared/src/tests/dhcp6c_duid_type_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c.c"
+      - ".github/workflows/dhcp6c-config-publication.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dhcp6c-config-publication-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dhcp6c-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run DHCPv6 configuration publication regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/dhcp6c_config_file.c \
+            -o "$RUNNER_TEMP/dhcp6c-config-publication"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/dhcp6c-config-publication"
+      - name: Compile and run DHCPv6 DUID safe-file policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c \
+            -o "$RUNNER_TEMP/dhcp6c-duid-file-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/dhcp6c-duid-file-policy"
+      - name: Compile and run DHCPv6 hardware-identity probe errno regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/dhcp6c_duid_hwid_policy.c \
+            -o "$RUNNER_TEMP/dhcp6c-duid-hwid-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/dhcp6c-duid-hwid-policy"
+      - name: Compile and run DHCPv6 DUID type argument regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/dhcp6c_duid_type_policy.c \
+            -o "$RUNNER_TEMP/dhcp6c-duid-type-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/dhcp6c-duid-type-policy"
+      - name: Compile and run DHCPv6 boolean autoconfiguration flag regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/wan6_dhcp_flags_policy.c \
+            -o "$RUNNER_TEMP/wan6-dhcp-flags-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/wan6-dhcp-flags-policy"
+      - name: Check DHCPv6 production publication contract
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          header = Path("trunk/user/rc/src/dhcp6c_config_file.h").read_text()
+          test = Path("trunk/user/rc/src/tests/dhcp6c_config_file.c").read_text()
+          source = Path("trunk/user/rc/src/net_wan6.c").read_text()
+          sync = Path("trunk/user/rc/src/config_file_sync.h").read_text()
+          wan6_flag_policy = Path("trunk/user/rc/src/wan6_dhcp_flags_policy.h").read_text()
+          wan6_flag_test = Path("trunk/user/rc/src/tests/wan6_dhcp_flags_policy.c").read_text()
+          busybox = Path("trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c").read_text()
+          duid_policy = Path("trunk/user/shared/src/dhcp6c_duid_file_policy.h").read_text()
+          duid_file_test = Path("trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c").read_text()
+          hwid_policy = Path("trunk/user/shared/src/dhcp6c_duid_hwid_policy.h").read_text()
+          hwid_test = Path("trunk/user/shared/src/tests/dhcp6c_duid_hwid_policy.c").read_text()
+          dhcp6c_cli = Path("trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c.c").read_text()
+          duid_type_policy = Path("trunk/user/shared/src/dhcp6c_duid_type_policy.h").read_text()
+          duid_type_test = Path("trunk/user/shared/src/tests/dhcp6c_duid_type_policy.c").read_text()
+          gethwid = busybox.split("static ssize_t gethwid(", 1)[1].split("\nint get_duid(", 1)[0]
+          hwid_probe_loop = gethwid.split("/* search for acceptable hwaddr */", 1)[1].split("if (l > 0)", 1)[0]
+          hwid_probe_loop_compact = "".join(hwid_probe_loop.split())
+          assert "dhcp6c_duid_hwid_probe_errno(probe_errno,probe_status)" in hwid_probe_loop_compact
+          assert "dhcp6c_duid_hwid_probe_should_retry(" in hwid_probe_loop
+          assert "probe_status = errno > 0 ? errno : EIO;" in hwid_probe_loop
+          assert hwid_probe_loop.index("probe_retries = 0;") < hwid_probe_loop.index("ioctl(skfd, SIOCGIFHWADDR, ifr)")
+          assert hwid_probe_loop.index("errno = 0;") < hwid_probe_loop.index("ioctl(skfd, SIOCGIFHWADDR, ifr)")
+          assert "DHCP6C_DUID_HWID_MAX_RETRIES 4U" in hwid_policy
+          assert "probe_errno != EINTR" in hwid_policy
+          for case in ("test_interrupted_interface_probes_retry_with_a_bound",
+                       "test_only_interrupted_probes_are_retryable"):
+              assert case in hwid_test and case + "();" in hwid_test
+          assert "if (l == 0 && probe_errno > 0)" in gethwid
+          assert "probe_errno == ENODEV" in hwid_policy
+          for case in ("test_expected_interface_probe_misses_are_ignored",
+                       "test_first_hard_interface_probe_error_is_preserved",
+                       "test_errno_less_interface_probe_failure_becomes_eio"):
+              assert case in hwid_test and case + "();" in hwid_test
+          wan6_flag_reader = source.split("wan6_read_dhcp_integer_snapshot(", 1)[1].split(
+              "dhcp6c_callback_session_advance(int fd", 1
+          )[0]
+          assert '#include "wan6_dhcp_flags_policy.h"' in source
+          assert "wan6_dhcp_flags_validate(values, count)" in wan6_flag_reader
+          assert wan6_flag_reader.index("rc_wan_nvram_parse_int_snapshot") < wan6_flag_reader.index(
+              "wan6_dhcp_flags_validate(values, count)"
+          )
+          assert "flags[i] != 0 && flags[i] != 1" in wan6_flag_policy
+          assert "test_rejects_non_boolean_flags_and_clears_the_snapshot" in wan6_flag_test
+
+          assert '#include "config_file_sync.h"' in header
+          assert "config_file_sync_fd(fileno(stream))" in header
+          assert "DHCP6C_CONFIG_FILE_FSYNC" not in header
+          assert "while (sync_result < 0 && errno == EINTR)" not in header
+          assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES 8U" in sync
+          assert "interruptions >= CONFIG_FILE_SYNC_MAX_EINTR_RETRIES" in sync
+          assert "DHCP6C_CONFIG_FILE_SYNC_PARENT(target_path)" in header
+          assert "if (DHCP6C_CONFIG_FILE_SYNC_PARENT(target_path) != 0)" in header
+          assert header.index("rename(staged_path, target_path)") < header.index(
+              "if (DHCP6C_CONFIG_FILE_SYNC_PARENT(target_path) != 0)"
+          )
+          assert "O_RDONLY | O_DIRECTORY | O_NOFOLLOW" in sync
+          assert '#include "dhcp6c_config_file.h"' in source
+          assert "dhcp6c_config_file_open_staged(staged_path, &fp)" in source
+          assert "dhcp6c_config_file_publish(fp, staged_path, conf_file)" in source
+          assert '#define DHCP6C_CONFIG_FILE_FDOPEN(fd, mode)' in header
+          assert header.count("config_file_unlink_staged(staged_path)") == 3
+          assert "config_file_unlink_staged(const char *path)" in sync
+          assert "CONFIG_FILE_SYNC_UNLINK(path) injected_stage_unlink(path)" in test
+          assert "test_staged_open_fdopen_failure_retries_cleanup();" in test
+          assert "test_publish_failure_preserves_primary_on_staged_unlink_error();" in test
+          assert "test_staged_unlink_stops_after_bounded_eintr_retries();" in test
+          assert "CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES + 2" in test
+          assert "CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES + 1" in test
+          duid_fdopen_failure = source.split("if (!fp) {", 1)[1].split(
+              "duid_write_status = 0;", 1
+          )[0]
+          assert "duid_close_status = close(duid_fd)" in duid_fdopen_failure
+          assert "duid_unlink_status = config_file_unlink_staged(duid_file)" in duid_fdopen_failure
+          assert "dhcp6c_duid_failure_errno(" in duid_fdopen_failure
+          assert "cannot remove incomplete DUID after stream setup failure" in duid_fdopen_failure
+          duid_write_failure = source.split("if (duid_error != 0) {", 1)[1].split(
+              "errno = duid_error;", 1
+          )[0]
+          assert "duid_unlink_status = config_file_unlink_staged(duid_file)" in duid_write_failure
+          assert "dhcp6c_duid_failure_errno(" in duid_write_failure
+          assert "cannot remove incomplete DUID after write failure" in duid_write_failure
+          assert source.count("config_file_unlink_staged(duid_file)") == 3
+          assert "if (config_file_unlink_staged(duid_file) != 0)" in source
+          assert "unlink(duid_file)" not in source
+          assert "#define DHCP6C_DUID_MIN_LENGTH 3U" in duid_policy
+          assert "#define DHCP6C_DUID_MAX_LENGTH 130U" in duid_policy
+          assert "dhcp6c_duid_length_valid(unsigned int duid_length)" in duid_policy
+          assert "st_size < (off_t)(sizeof(uint16_t) + DHCP6C_DUID_MIN_LENGTH)" in duid_policy
+          assert "st_size > (off_t)(sizeof(uint16_t) + DHCP6C_DUID_MAX_LENGTH)" in duid_policy
+          assert "if (!dhcp6c_duid_length_valid(len))" in busybox
+          assert "len == 0 || len > 128" not in busybox
+          assert "test_duid_length_bounds" in duid_file_test
+          assert "test_duid_open_existing_size_boundaries" in duid_file_test
+          assert "DHCP6C_DUID_MAX_LENGTH - 2U" in duid_file_test
+          assert '#include "dhcp6c_duid_type_policy.h"' in dhcp6c_cli
+          assert "dhcp6c_duid_type_parse(str_D, &G.duid_type)" in dhcp6c_cli
+          assert 'bb_error_msg_and_die("invalid DUID type (expected LL or LLT)")' in dhcp6c_cli
+          assert 'strcasecmp(value, "LL") == 0' in duid_type_policy
+          assert 'strcasecmp(value, "LLT") == 0' in duid_type_policy
+          assert "errno = EINVAL;" in duid_type_policy
+          for case in ("test_duid_type_parse_accepts_only_ll_and_llt",
+                       "test_duid_type_parse_rejects_invalid_values"):
+              assert case in duid_type_test and case + "();" in duid_type_test
+          for token in ("file_fsync_interruptions_remaining = 2", "file_fsync_always_eintr = 1",
+                        "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U", "file_fsync_error = EIO",
+                        "parent_sync_error = EIO", "config_file_sync_parent(missing_parent_target)",
+                        "config_file_sync_parent(symlink_target)"):
+              assert token in test, token
+          print("DHCPv6 staged config file and parent-directory durability contract: PASS")
+          PY

@@ -1,0 +1,94 @@
+name: Aria2 path confinement build regression
+
+on:
+  push:
+    paths:
+      - "trunk/user/aria2/**"
+      - ".github/workflows/aria2-path-confinement.yml"
+  pull_request:
+    paths:
+      - "trunk/user/aria2/**"
+      - ".github/workflows/aria2-path-confinement.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  aria2-host-build:
+    name: Apply firmware patch, compile Aria2 1.37.0 and test path confinement
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Padavan sources
+        uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl libssl-dev libxml2-dev pkg-config python3 xz-utils zlib1g-dev
+
+      - name: Download upstream Aria2 1.37.0
+        run: |
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0.tar.xz \
+            -o aria2-1.37.0.tar.xz
+          tar -xf aria2-1.37.0.tar.xz
+
+      - name: Apply the same patches used by the firmware package
+        run: |
+          patch --batch --forward -d aria2-1.37.0 -p1 \
+            -i "$GITHUB_WORKSPACE/trunk/user/aria2/disable-doc-test.patch"
+          patch --batch --forward -d aria2-1.37.0 -p1 \
+            -i "$GITHUB_WORKSPACE/trunk/user/aria2/storage-path-confinement.patch"
+
+          # Verify the exact same already-applied guard used in the firmware recipe.
+          if patch --batch --forward --dry-run -d aria2-1.37.0 -p1 \
+              -i "$GITHUB_WORKSPACE/trunk/user/aria2/storage-path-confinement.patch"; then
+            echo "Aria2 confinement patch unexpectedly applied twice" >&2
+            exit 1
+          fi
+          patch --batch --reverse --dry-run -d aria2-1.37.0 -p1 \
+            -i "$GITHUB_WORKSPACE/trunk/user/aria2/storage-path-confinement.patch"
+
+      - name: Configure and compile patched Aria2
+        run: |
+          cd aria2-1.37.0
+          ./configure \
+            --disable-nls \
+            --disable-xmltest \
+            --without-libnettle \
+            --without-libgmp \
+            --without-libgcrypt \
+            --without-libexpat \
+            --without-libcares \
+            --without-sqlite3 \
+            --without-gnutls \
+            --with-libz \
+            --with-openssl \
+            --with-libxml2
+          make -j2
+
+      - name: Verify safe nested outputs and reject traversal
+        run: |
+          sh "$GITHUB_WORKSPACE/trunk/user/aria2/tests/path_confinement_host.sh" \
+            "$GITHUB_WORKSPACE/aria2-1.37.0/src/aria2c"
+
+      - name: Link-check pinned helpers with the shipped MIPS/uClibc toolchain
+        run: |
+          TOOLCHAIN_ARCHIVE="$RUNNER_TEMP/mipsel-linux-uclibc.tar.xz"
+          TOOLCHAIN_DIR="$RUNNER_TEMP/mipsel-linux-uclibc"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://github.com/Arlene206/padavan-4.4-2/releases/download/toolchain/mipsel-linux-uclibc.tar.xz \
+            -o "$TOOLCHAIN_ARCHIVE"
+          mkdir -p "$TOOLCHAIN_DIR"
+          tar -xJf "$TOOLCHAIN_ARCHIVE" -C "$TOOLCHAIN_DIR"
+
+          CXX="$TOOLCHAIN_DIR/bin/mipsel-linux-uclibc-g++"
+          test -x "$CXX" || {
+            echo "mipsel-linux-uclibc-g++ is missing from the published toolchain" >&2
+            exit 1
+          }
+          "$CXX" -std=c++11 -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 \
+            -I "$GITHUB_WORKSPACE/aria2-1.37.0/src" \
+            "$GITHUB_WORKSPACE/trunk/user/aria2/tests/pinnedpath_mipsel_uclibc_smoke.cc" \
+            -o "$RUNNER_TEMP/pinnedpath-mipsel-uclibc-smoke"

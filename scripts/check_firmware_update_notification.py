@@ -1,0 +1,564 @@
+#!/usr/bin/env python3
+"""Verify firmware-update failures remain visible to PID 1 notifications."""
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+RC_DIR = ROOT / "trunk/user/rc/src"
+rc_source = (RC_DIR / "rc.c").read_text()
+rc_header = (RC_DIR / "rc.h").read_text()
+policy = (RC_DIR / "rc_notify_batch_policy.h").read_text()
+policy_test = (RC_DIR / "tests/rc_notify_batch_policy.c").read_text()
+stop_policy = (RC_DIR / "firmware_update_stop_policy.h").read_text()
+stop_policy_test = (RC_DIR / "tests/firmware_update_stop_policy.c").read_text()
+service_snapshot_policy = (RC_DIR / "firmware_update_service_snapshot_policy.h").read_text()
+service_snapshot_test = (RC_DIR / "tests/firmware_update_service_snapshot_policy.c").read_text()
+frp_source = (ROOT / "trunk/user/frp/frp.sh").read_text()
+ddnsto_source = (ROOT / "trunk/user/ddnsto/ddnsto.sh").read_text()
+aldriver_source = (ROOT / "trunk/user/aliyundrive-webdav/aliyundrive-webdav.sh").read_text()
+iappd_source = (ROOT / "trunk/user/ralinkiappd/iappd.sh").read_text()
+wireguard_source = (ROOT / "trunk/user/wireguard/wireguard.sh").read_text()
+wireguard_test_source = (ROOT / "trunk/user/wireguard/tests/wireguard_lifecycle.sh").read_text()
+aliddns_source = (ROOT / "trunk/user/aliddns/aliddns.sh").read_text()
+sqm_run_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh").read_text()
+sqm_start_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm").read_text()
+sqm_start_test_source = (ROOT / "trunk/user/sqm-qos/tests/start_status.sh").read_text()
+sqm_stop_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/stop-sqm").read_text()
+sqm_stop_test_source = (ROOT / "trunk/user/sqm-qos/tests/stop_status.sh").read_text()
+services_source = (RC_DIR / "services.c").read_text()
+vpn_client_source = (RC_DIR / "vpn_client.c").read_text()
+vpn_server_source = (RC_DIR / "vpn_server.c").read_text()
+vpn_openvpn_source = (RC_DIR / "vpn_openvpn.c").read_text()
+vpn_service_header = (RC_DIR / "firmware_update_vpn_service.h").read_text()
+shadowsocks_source = (ROOT / "trunk/user/shadowsocks/scripts/shadowsocks.sh").read_text()
+shadowsocks_test_source = (ROOT / "trunk/user/shadowsocks/tests/start_status.sh").read_text()
+cflags = (ROOT / "trunk/user/cflags.mk").read_text()
+
+
+def block(source, signature):
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+    for pos in range(opening, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1:pos]
+    raise AssertionError("unterminated block: " + signature)
+
+
+assert re.search(r"static\s+int\s+flash_firmware\s*\(\s*void\s*\)", rc_source)
+assert '#include "rc_notify_batch_policy.h"' in rc_source
+flash = block(rc_source, "flash_firmware(void)")
+assert not re.search(r"\breturn\s*;", flash), "firmware aborts must not return success implicitly"
+assert flash.count("return -1;") >= 10, "all preparation abort paths must return failure"
+
+assert '#include "firmware_update_stop_policy.h"' in rc_source
+assert '#include "firmware_update_service_snapshot_policy.h"' in rc_source
+background_snapshot = block(rc_source, "firmware_update_snapshot_background_services(")
+assert all(name in background_snapshot for name in (
+    '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"', '"infosvr"', '"crond"',
+    '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"',
+    '"dns-forwarder"', '"AdGuardHome"', '"smartdns"', '"adbyby"', '"ttyd"', '"zerotier-one"',
+    "firmware_update_snapshot_frp_service", "firmware_update_snapshot_ddnsto_service",
+    "firmware_update_snapshot_aldriver_service", "firmware_update_snapshot_iappd_service",
+    "firmware_update_snapshot_wireguard_service", "firmware_update_snapshot_aliddns_service",
+    "firmware_update_snapshot_shadowsocks_service"
+))
+assert all(macro in background_snapshot for macro in (
+    "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD", "APP_ZEROTIER",
+    "firmware_update_snapshot_shadowsocks_service"
+))
+snapshot_daemon = block(rc_source, "firmware_update_snapshot_background_daemon(")
+assert "record_status != 0" in snapshot_daemon
+assert "process_snapshot_release(&process);" in snapshot_daemon
+assert "presence != PROCESS_PRESENCE_ABSENT" in service_snapshot_policy
+assert "presence != PROCESS_PRESENCE_RUNNING" in service_snapshot_policy
+assert "snapshot->observed_mask = 0;" in service_snapshot_policy
+assert "PROCESS_PRESENCE_UNKNOWN" in service_snapshot_test
+
+assert "FIRMWARE_UPDATE_SERVICE_VPN_SERVER" in service_snapshot_policy
+assert "FIRMWARE_UPDATE_SERVICE_VPN_CLIENT" in service_snapshot_policy
+assert "firmware_update_vpn_client_presence" in vpn_service_header
+assert "firmware_update_vpn_server_presence" in vpn_service_header
+vpn_snapshot = block(rc_source, "firmware_update_snapshot_background_services(")
+assert "firmware_update_vpn_server_presence" in vpn_snapshot
+assert "firmware_update_vpn_client_presence" in vpn_snapshot
+vpn_client_presence = block(vpn_client_source, "firmware_update_vpn_client_presence(")
+assert "nvram_transaction_begin" in vpn_client_presence
+assert "process_pidfile_read_identity" in vpn_client_presence
+assert 'process_inventory_scan("xl2tpd"' in vpn_client_presence
+assert "firmware_update_openvpn_client_presence" in vpn_client_presence
+assert "#else" in vpn_client_presence and "ENOTSUP" in vpn_client_presence
+assert 'if (status == 0 && (type == 1 || l2tp_marker))' in vpn_client_presence
+assert '"vpnc_state_t"' in vpn_client_presence
+assert "firmware_update_vpn_client_l2tp_presence" in vpn_client_presence
+assert "firmware_update_vpn_client_l2tp_presence" in vpn_service_header
+vpn_server_presence = block(vpn_server_source, "firmware_update_vpn_server_presence(")
+assert "nvram_transaction_begin" in vpn_server_presence
+assert 'process_inventory_scan("xl2tpd"' in vpn_server_presence
+assert "vpn_server_pptpd_presence" in vpn_server_presence
+assert "firmware_update_openvpn_server_presence" in vpn_server_presence
+assert "#else" in vpn_server_presence and "ENOTSUP" in vpn_server_presence
+assert "firmware_update_vpn_server_l2tp_presence" in vpn_server_presence
+assert "firmware_update_vpn_server_l2tp_presence" in vpn_service_header
+assert "firmware_update_vpn_server_l2tp_presence" in service_snapshot_test
+assert "firmware_update_vpn_client_l2tp_presence" in service_snapshot_test
+assert "openvpn_read_process_identity(SERVER_PID_FILE" in vpn_openvpn_source
+assert "openvpn_read_process_identity(CLIENT_PID_FILE" in vpn_openvpn_source
+vpn_restore = block(rc_source, "firmware_update_restore_vpn_service(")
+assert "firmware_update_service_restore_action" in vpn_restore
+assert "FIRMWARE_UPDATE_RESTORE_UNKNOWN" in vpn_restore
+assert "start_service()" in vpn_restore
+vpn_restore_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert vpn_restore_order.index("FIRMWARE_UPDATE_SERVICE_VPN_SERVER") < vpn_restore_order.index("FIRMWARE_UPDATE_SERVICE_VPN_CLIENT")
+vpn_stop_failure = block(rc_source, "flash_firmware(void)")
+assert "firmware_update_restore_background_services(&background_services);" in vpn_stop_failure
+assert "firmware update aborted: VPN client/server endpoint stop incomplete" in vpn_stop_failure
+assert "kill_services(svcs, 6, 1)" not in vpn_stop_failure
+assert '"pppd"' not in vpn_stop_failure
+
+# The VPN process/config snapshot and endpoint stop must be one serialized
+# lifecycle operation; otherwise start/stop can race between the two.
+vpn_lock_acquire = vpn_stop_failure.index("lock_fd = vpn_server_lifecycle_lock_acquire();")
+vpn_snapshot_index = vpn_stop_failure.index(
+    "firmware_update_snapshot_background_services(&background_services)")
+vpn_client_stop_index = vpn_stop_failure.index("stop_vpn_client_under_lifecycle_lock()")
+vpn_server_stop_index = vpn_stop_failure.index("stop_vpn_server_under_lifecycle_lock()")
+vpn_lock_release_index = vpn_stop_failure.rindex(
+    "release_status = vpn_server_lifecycle_lock_release(lock_fd);")
+assert vpn_lock_acquire < vpn_snapshot_index < vpn_client_stop_index
+assert vpn_client_stop_index < vpn_server_stop_index < vpn_lock_release_index
+vpn_snapshot_failure = vpn_stop_failure[
+    vpn_snapshot_index:vpn_client_stop_index]
+assert "vpn_server_lifecycle_lock_release(lock_fd)" in vpn_snapshot_failure
+assert "snapshot_errno = errno > 0 ? errno : EIO" in vpn_snapshot_failure
+assert "errno = snapshot_errno" in vpn_snapshot_failure
+
+shadowsocks_presence = block(rc_source, "firmware_update_shadowsocks_process_presence(")
+assert 'system("/usr/bin/shadowsocks.sh status")' in shadowsocks_presence
+assert "WIFEXITED(wait_status)" in shadowsocks_presence
+assert "WEXITSTATUS(wait_status)" in shadowsocks_presence
+assert "case 3:" in shadowsocks_presence
+assert shadowsocks_presence.index("case 3:") < shadowsocks_presence.index("return PROCESS_PRESENCE_ABSENT")
+assert "return PROCESS_PRESENCE_RUNNING" in shadowsocks_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in shadowsocks_presence
+shadowsocks_snapshot = block(rc_source, "firmware_update_snapshot_shadowsocks_service(")
+assert "APP_SHADOWSOCKS" in shadowsocks_snapshot
+assert "firmware_update_shadowsocks_process_presence" in shadowsocks_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS" in shadowsocks_snapshot
+shadowsocks_starter = block(rc_source, "firmware_update_start_shadowsocks(void)")
+assert "start_ss_for_firmware_restore()" in shadowsocks_starter
+assert "firmware_update_shadowsocks_process_presence" in shadowsocks_starter
+checked_restore_start = block(services_source, "start_ss_for_firmware_restore(void)")
+checked_restore_start_compact = "".join(checked_restore_start.split())
+assert 'service_enabled_mode_status("Shadowsocks","ss_enable",&ss_enable)' in checked_restore_start_compact
+assert "if(ss_enable!=1)" in checked_restore_start_compact
+assert 'eval("/usr/bin/shadowsocks.sh","start-for-firmware-restore")' in checked_restore_start_compact
+assert "start_ss_for_firmware_restore(void)" in rc_header
+shadowsocks_restore_wrapper = block(shadowsocks_source, "ssp_start_for_firmware_restore()")
+assert 'start_status=$?' in shadowsocks_restore_wrapper
+assert '[ "$start_status" -eq 1 ] && [ "$SS_START_STATUS" -eq 0 ]' in shadowsocks_restore_wrapper
+assert 'start-for-firmware-restore)' in shadowsocks_source
+assert "expect_firmware_restore_start_status 0" in shadowsocks_test_source
+assert "expect_firmware_restore_start_status 1" in shadowsocks_test_source
+shadowsocks_restore = block(rc_source, "firmware_update_restore_shadowsocks_service(")
+assert "firmware_update_service_should_restore" in shadowsocks_restore
+assert "firmware_update_service_restore_action" in shadowsocks_restore
+assert "firmware_update_start_shadowsocks()" in shadowsocks_restore
+assert "APP_SHADOWSOCKS" in cflags
+assert "status)" in shadowsocks_source and "exit 3" in shadowsocks_source and "exit 4" in shadowsocks_source
+shadowsocks_group = block(shadowsocks_source, "ss_service_presence()")
+assert "ss_named_processes_state" in shadowsocks_group
+assert "ss_process_pattern_state '/usr/bin/ss-monitor'" in shadowsocks_group
+assert all(name in shadowsocks_group for name in (
+    "v2ray", "xray", "ss-redir", "ssr-redir", "ss-local",
+    "trojan", "ipt2socks", "srelay", "ssr-server",
+    "chinadns-ng", "dns2tcp", "dnsproxy", "microsocks"
+))
+shadowsocks_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert shadowsocks_order.index("FIRMWARE_UPDATE_SERVICE_ADBYBY") < shadowsocks_order.index("FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS")
+assert shadowsocks_order.index("FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS") < shadowsocks_order.index("FIRMWARE_UPDATE_SERVICE_ADGUARDHOME")
+shadowsocks_stop_order = block(services_source, "stop_services(int stopall)")
+assert shadowsocks_stop_order.index("stop_adguardhome()") < shadowsocks_stop_order.index("stop_ss()")
+assert shadowsocks_stop_order.index("stop_ss()") < shadowsocks_stop_order.index("stop_adbyby()")
+assert "test_shadowsocks_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+
+
+frp_presence = block(rc_source, "firmware_update_frp_process_presence(")
+assert 'system("/usr/bin/frp.sh status")' in frp_presence
+assert "WIFEXITED(wait_status)" in frp_presence
+assert "WEXITSTATUS(wait_status)" in frp_presence
+assert "case 3:" in frp_presence
+ddnsto_presence = block(rc_source, "firmware_update_ddnsto_process_presence(")
+assert 'system("/usr/bin/ddnsto.sh status")' in ddnsto_presence
+assert "WIFEXITED(wait_status)" in ddnsto_presence
+assert "WEXITSTATUS(wait_status)" in ddnsto_presence
+assert "case 3:" in ddnsto_presence
+assert ddnsto_presence.index("case 3:") < ddnsto_presence.index("return PROCESS_PRESENCE_ABSENT")
+assert "return PROCESS_PRESENCE_RUNNING" in ddnsto_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in ddnsto_presence
+ddnsto_snapshot = block(rc_source, "firmware_update_snapshot_ddnsto_service(")
+assert "APP_DDNSTO" in ddnsto_snapshot
+assert "firmware_update_ddnsto_process_presence" in ddnsto_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_DDNSTO" in ddnsto_snapshot
+assert "CONFIG_FIRMWARE_INCLUDE_DDNSTO" in cflags and "APP_DDNSTO" in cflags
+ddnsto_starter = block(rc_source, "firmware_update_start_ddnsto(void)")
+assert 'system("/usr/bin/ddnsto.sh start")' in ddnsto_starter
+assert "WIFEXITED(wait_status)" in ddnsto_starter
+assert "firmware_update_ddnsto_process_presence" in ddnsto_starter
+ddnsto_restore = block(rc_source, "firmware_update_restore_ddnsto_service(")
+assert "firmware_update_service_should_restore" in ddnsto_restore
+assert "firmware_update_service_restore_action" in ddnsto_restore
+assert "firmware_update_start_ddnsto()" in ddnsto_restore
+assert "status)" in ddnsto_source and "return 3" in ddnsto_source and "return 4" in ddnsto_source
+assert "FIRMWARE_UPDATE_SERVICE_DDNSTO" in service_snapshot_policy
+ddnsto_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert ddnsto_order.index("FIRMWARE_UPDATE_SERVICE_DDNSTO") < ddnsto_order.index("FIRMWARE_UPDATE_SERVICE_ADBYBY")
+assert "test_ddnsto_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+
+aliddns_presence = block(rc_source, "firmware_update_aliddns_process_presence(")
+assert 'system("/usr/bin/aliddns.sh status")' in aliddns_presence
+assert "WIFEXITED(wait_status)" in aliddns_presence
+assert "WEXITSTATUS(wait_status)" in aliddns_presence
+assert "case 3:" in aliddns_presence
+assert aliddns_presence.index("case 3:") < aliddns_presence.index("return PROCESS_PRESENCE_ABSENT")
+assert "return PROCESS_PRESENCE_RUNNING" in aliddns_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in aliddns_presence
+aliddns_snapshot = block(rc_source, "firmware_update_snapshot_aliddns_service(")
+assert "APP_ALIDDNS" in aliddns_snapshot
+assert "firmware_update_aliddns_process_presence" in aliddns_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_ALIDDNS" in aliddns_snapshot
+assert "APP_ALIDDNS" in cflags
+aliddns_starter = block(rc_source, "firmware_update_start_aliddns(void)")
+assert "start_aliddns()" in aliddns_starter
+assert "firmware_update_aliddns_process_presence" in aliddns_starter
+aliddns_restore = block(rc_source, "firmware_update_restore_aliddns_service(")
+assert "firmware_update_service_should_restore" in aliddns_restore
+assert "firmware_update_service_restore_action" in aliddns_restore
+assert "firmware_update_start_aliddns()" in aliddns_restore
+assert "status)" in aliddns_source and "return 3" in aliddns_source and "return 4" in aliddns_source
+assert "FIRMWARE_UPDATE_SERVICE_ALIDDNS" in service_snapshot_policy
+aliddns_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert aliddns_order.index("FIRMWARE_UPDATE_SERVICE_TTYD") < aliddns_order.index("FIRMWARE_UPDATE_SERVICE_ALIDDNS")
+assert aliddns_order.index("FIRMWARE_UPDATE_SERVICE_ALIDDNS") < aliddns_order.index("FIRMWARE_UPDATE_SERVICE_SMARTDNS")
+assert "test_aliddns_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+
+sqm_presence = block(rc_source, "firmware_update_sqm_process_presence(")
+assert 'system("/usr/lib/sqm/run.sh status")' in sqm_presence
+assert "WIFEXITED(wait_status)" in sqm_presence
+assert "WEXITSTATUS(wait_status)" in sqm_presence
+assert "case 3:" in sqm_presence
+assert sqm_presence.index("case 3:") < sqm_presence.index("return PROCESS_PRESENCE_ABSENT")
+assert "return PROCESS_PRESENCE_RUNNING" in sqm_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in sqm_presence
+sqm_snapshot = block(rc_source, "firmware_update_snapshot_sqm_service(")
+assert "APP_SQM" in sqm_snapshot and "FIRMWARE_UPDATE_SERVICE_SQM" in sqm_snapshot
+sqm_starter = block(rc_source, "firmware_update_start_sqm(void)")
+assert "start_sqm()" in sqm_starter and "firmware_update_sqm_process_presence" in sqm_starter
+sqm_restore = block(rc_source, "firmware_update_restore_sqm_service(")
+assert "firmware_update_service_should_restore" in sqm_restore
+assert "firmware_update_service_restore_action" in sqm_restore
+assert "firmware_update_start_sqm()" in sqm_restore
+assert "FIRMWARE_UPDATE_SERVICE_SQM" in service_snapshot_policy
+sqm_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert sqm_order.index("FIRMWARE_UPDATE_SERVICE_ALDRIVER") < sqm_order.index("FIRMWARE_UPDATE_SERVICE_SQM")
+assert sqm_order.index("FIRMWARE_UPDATE_SERVICE_SQM") < sqm_order.index("FIRMWARE_UPDATE_SERVICE_DDNSTO")
+assert "test_sqm_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+sqm_status = block(sqm_run_source, "sqm_status()")
+assert '[ ! -L "${SQM_STATE_DIR}" ]' in sqm_status
+assert '[ -f "${state_file}" ]' in sqm_status
+assert "return 3" in sqm_status and "return 4" in sqm_status
+assert 'if [ "$ACTION" = "status" ]; then' in sqm_run_source
+assert sqm_run_source.index('if [ "$ACTION" = "status" ]; then') < sqm_run_source.index("update-available-qdiscs")
+assert "nvram" not in sqm_status
+assert 'return "$stop_status"' in sqm_run_source
+assert "if sqm_stop_all; then" in sqm_run_source
+assert 'return "$restart_stop_status"' in sqm_run_source
+assert 'exit "$action_status"' in sqm_run_source
+assert "if sqm_start; then" in sqm_start_source
+assert 'if write_state_file "${STATE_FILE}"' in sqm_start_source
+assert "start_status=$?" in sqm_start_source
+assert "sqm_stop" in sqm_start_source
+assert 'CUR_IFB="${DEV:-}"' in sqm_start_source
+assert 'CUR_IFB=$(get_ifb_associated_with_if "${IFACE}")' in sqm_start_source
+assert 'CUR_IFB=$(ifb_name "${IFACE}")' in sqm_start_source
+assert sqm_start_source.index('CUR_IFB="${DEV:-}"') < sqm_start_source.index(chr(10) + "if sqm_stop; then" + chr(10))
+assert "fail-no-dev" in sqm_start_test_source and "CLEANUP:ifb-existing" in sqm_start_test_source
+assert 'rm -f "${STATE_FILE}"' in sqm_start_source
+assert 'exit "${start_status}"' in sqm_start_source
+assert "# SQM cleanup is intentionally best-effort" in sqm_stop_source
+assert 'if rm -f "${STATE_FILE}"; then' in sqm_stop_source
+assert "stop_status=$?" in sqm_stop_source
+assert 'exit "${stop_status}"' in sqm_stop_source
+assert 'Failed to remove SQM state file on ${IFACE}' in sqm_stop_source
+assert "RM_MODE" in sqm_stop_test_source and "exit 29" in sqm_stop_test_source
+assert "state marker removal failure was not recorded" in sqm_stop_test_source
+aldriver_presence = block(rc_source, "firmware_update_aldriver_process_presence(")
+assert 'system("/usr/bin/aliyundrive-webdav.sh status")' in aldriver_presence
+assert "WIFEXITED(wait_status)" in aldriver_presence
+assert "WEXITSTATUS(wait_status)" in aldriver_presence
+assert "case 3:" in aldriver_presence
+assert aldriver_presence.index("case 3:") < aldriver_presence.index("return PROCESS_PRESENCE_ABSENT")
+assert "return PROCESS_PRESENCE_RUNNING" in aldriver_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in aldriver_presence
+aldriver_snapshot = block(rc_source, "firmware_update_snapshot_aldriver_service(")
+assert "APP_ALDRIVER" in aldriver_snapshot
+assert "firmware_update_aldriver_process_presence" in aldriver_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_ALDRIVER" in aldriver_snapshot
+assert "CONFIG_FIRMWARE_INCLUDE_ALDRIVER" in cflags and "APP_ALDRIVER" in cflags
+aldriver_starter = block(rc_source, "firmware_update_start_aldriver(void)")
+assert 'system("/usr/bin/aliyundrive-webdav.sh start")' in aldriver_starter
+assert "WIFEXITED(wait_status)" in aldriver_starter
+assert "firmware_update_aldriver_process_presence" in aldriver_starter
+aldriver_restore = block(rc_source, "firmware_update_restore_aldriver_service(")
+assert "firmware_update_service_should_restore" in aldriver_restore
+assert "firmware_update_service_restore_action" in aldriver_restore
+assert "firmware_update_start_aldriver()" in aldriver_restore
+assert "status)" in aldriver_source and "return 3" in aldriver_source and "return 4" in aldriver_source
+assert "FIRMWARE_UPDATE_SERVICE_ALDRIVER" in service_snapshot_policy
+aldriver_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert aldriver_order.index("FIRMWARE_UPDATE_SERVICE_ZEROTIER") < aldriver_order.index("FIRMWARE_UPDATE_SERVICE_ALDRIVER")
+assert aldriver_order.index("FIRMWARE_UPDATE_SERVICE_ALDRIVER") < aldriver_order.index("FIRMWARE_UPDATE_SERVICE_DDNSTO")
+assert "test_aldriver_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+assert frp_presence.index("case 3:") < frp_presence.index("return PROCESS_PRESENCE_ABSENT")
+assert "return PROCESS_PRESENCE_RUNNING" in frp_presence
+assert "return PROCESS_PRESENCE_ABSENT" in frp_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in frp_presence
+frp_snapshot = block(rc_source, "firmware_update_snapshot_frp_service(")
+assert "APP_FRP" in frp_snapshot and "firmware_update_frp_process_presence" in frp_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_FRP" in frp_snapshot
+frp_starter = block(rc_source, "firmware_update_start_frp(void)")
+assert 'system("/usr/bin/frp.sh start")' in frp_starter
+assert "WIFEXITED(wait_status)" in frp_starter
+assert "firmware_update_frp_process_presence" in frp_starter
+frp_restore = block(rc_source, "firmware_update_restore_frp_service(")
+assert "firmware_update_service_should_restore" in frp_restore
+assert "firmware_update_service_restore_action" in frp_restore
+assert "PROCESS_PRESENCE_UNKNOWN" not in frp_restore or "RESTORE_UNKNOWN" in frp_restore
+assert "firmware_update_start_frp()" in frp_restore
+assert 'case "status"' in frp_source or 'status)' in frp_source
+assert "return 3" in frp_source and "return 4" in frp_source
+assert "FIRMWARE_UPDATE_SERVICE_FRP" in service_snapshot_policy
+iappd_presence = block(rc_source, "firmware_update_iappd_process_presence(")
+assert 'system("/usr/bin/iappd.sh test")' in iappd_presence
+assert "WIFEXITED(wait_status)" in iappd_presence and "WEXITSTATUS(wait_status)" in iappd_presence
+assert "case 1:" in iappd_presence and "return PROCESS_PRESENCE_ABSENT" in iappd_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in iappd_presence
+iappd_snapshot = block(rc_source, "firmware_update_snapshot_iappd_service(")
+assert "firmware_update_iappd_process_presence" in iappd_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_IAPPD" in iappd_snapshot
+iappd_starter = block(rc_source, "firmware_update_start_iappd(void)")
+assert 'system("/usr/bin/iappd.sh start")' in iappd_starter
+assert "firmware_update_iappd_process_presence" in iappd_starter
+iappd_restore = block(rc_source, "firmware_update_restore_iappd_service(")
+assert "firmware_update_service_restore_action" in iappd_restore
+assert "firmware_update_start_iappd()" in iappd_restore
+iappd_test_action = block(iappd_source, "test_running()")
+assert "process_state" in iappd_test_action
+assert 'test) test_running; exit $? ;;' in iappd_source
+iappd_stop_group = block(services_source, "stop_services(int stopall)")
+assert 'system("/usr/bin/iappd.sh stop")' in iappd_stop_group
+assert iappd_stop_group.index("stop_mentohust()") < iappd_stop_group.index('system("/usr/bin/iappd.sh stop")')
+assert iappd_stop_group.index('system("/usr/bin/iappd.sh stop")') < iappd_stop_group.index("stop_vlmcsd()")
+iappd_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert iappd_order.index("FIRMWARE_UPDATE_SERVICE_VLMCSD") < iappd_order.index("FIRMWARE_UPDATE_SERVICE_IAPPD")
+assert iappd_order.index("FIRMWARE_UPDATE_SERVICE_IAPPD") < iappd_order.index("FIRMWARE_UPDATE_SERVICE_MENTOHUST")
+assert "test_iappd_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+wireguard_presence = block(rc_source, "firmware_update_wireguard_process_presence(")
+assert 'system("/usr/bin/wireguard.sh status")' in wireguard_presence
+assert "WIFEXITED(wait_status)" in wireguard_presence and "WEXITSTATUS(wait_status)" in wireguard_presence
+assert "case 3:" in wireguard_presence and "return PROCESS_PRESENCE_ABSENT" in wireguard_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in wireguard_presence
+wireguard_snapshot = block(rc_source, "firmware_update_snapshot_wireguard_service(")
+assert "APP_WIREGUARD" in wireguard_snapshot
+assert "firmware_update_wireguard_process_presence" in wireguard_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_WIREGUARD" in wireguard_snapshot
+wireguard_starter = block(rc_source, "firmware_update_start_wireguard(void)")
+assert "start_wireguard()" in wireguard_starter
+assert "firmware_update_wireguard_process_presence" in wireguard_starter
+wireguard_restore = block(rc_source, "firmware_update_restore_wireguard_service(")
+assert "firmware_update_service_restore_action" in wireguard_restore
+assert "firmware_update_start_wireguard()" in wireguard_restore
+assert "status_wg()" in wireguard_source and "status)" in wireguard_source
+assert "return 3" in wireguard_source and "return 4" in wireguard_source
+assert "assert_status 3 \"$status\"" in wireguard_test_source
+assert "assert_status 4 \"$status\"" in wireguard_test_source
+assert "test_wireguard_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+wireguard_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert wireguard_order.index("FIRMWARE_UPDATE_SERVICE_ZEROTIER") < wireguard_order.index("FIRMWARE_UPDATE_SERVICE_WIREGUARD")
+assert wireguard_order.index("FIRMWARE_UPDATE_SERVICE_WIREGUARD") < wireguard_order.index("FIRMWARE_UPDATE_SERVICE_ALDRIVER")
+assert "APP_WIREGUARD" in cflags
+frp_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert frp_order.index("FIRMWARE_UPDATE_SERVICE_FRP") < frp_order.index("FIRMWARE_UPDATE_SERVICE_TTYD")
+assert "test_frp_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+iptv_snapshot = block(rc_source, "firmware_update_snapshot_iptv_service(")
+assert all('"' + name + '"' in iptv_snapshot for name in (
+    "igmpproxy", "udpxy", "msd_lite", "xupnpd"
+))
+assert "firmware_update_service_group_snapshot_presence" in iptv_snapshot
+background_restore = block(rc_source, "firmware_update_restore_background_services(")
+dns_forwarder_restore_case = background_restore.split(
+    "case FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER:", 1
+)[1].split("case FIRMWARE_UPDATE_SERVICE_IPERF3:", 1)[0]
+assert re.search(
+    r"#if\s+defined\s*\(\s*APP_DNSFORWARDER\s*\)\s*"
+    r"start_service\s*=\s*start_dnsforwarder;\s*#endif",
+    dns_forwarder_restore_case,
+), "DNS Forwarder rollback callback must be guarded when APP_DNSFORWARDER is disabled"
+assert all(name in background_restore for name in (
+    "start_crond", "start_infosvr", "start_rstats",
+    "firmware_update_start_detect_internet", "start_lltd",
+    "firmware_update_start_networkmap", "start_scutclient",
+    "start_mentohust", "start_vlmcsd", "start_iperf3",
+    "start_dnsforwarder", "firmware_update_start_adguardhome", "start_smartdns",
+    "firmware_update_start_adbyby", "start_ttyd", "start_zerotier",
+    "start_8021x_rt", "start_8021x_wl", "start_auth_kabinet_if_configured",
+    "firmware_update_start_pppoe_relay", "start_upnp",
+    "firmware_update_restore_eapol_service",
+    "firmware_update_restore_usb_printer_service",
+    "firmware_update_restore_iptv_service",
+    "firmware_update_restore_frp_service",
+    "firmware_update_restore_ddnsto_service",
+    "firmware_update_restore_aldriver_service",
+    "firmware_update_restore_iappd_service",
+    "firmware_update_restore_wireguard_service"
+))
+adguard_starter = block(rc_source, "firmware_update_start_adguardhome(void)")
+assert '"/usr/bin/adguardhome.sh", "start"' in adguard_starter
+detect_internet_starter = block(rc_source, "firmware_update_start_detect_internet(void)")
+networkmap_starter = block(rc_source, "firmware_update_start_networkmap(void)")
+assert "notify_run_detect_internet(0)" in detect_internet_starter
+assert "start_networkmap(0)" in networkmap_starter
+assert '"zerotier-one"' in background_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_ZEROTIER" in service_snapshot_policy
+assert "start_zerotier" in background_restore
+assert "FIRMWARE_UPDATE_SERVICE_TTYD" in service_snapshot_policy
+assert "test_optional_apps_restore_in_reverse_teardown_order" in service_snapshot_test
+assert "firmware_update_service_restore_order(" in background_restore
+assert flash.count("firmware_update_restore_background_services(&background_services)") >= 9
+assert flash.index("firmware_update_snapshot_background_services(&background_services)") < flash.index(
+    "stop_vpn_client_under_lifecycle_lock()"
+)
+assert "return operation_errno > 0 ? operation_errno : EIO;" in stop_policy
+stop_calls = (
+    "vpn_client_stop_status = stop_vpn_client_under_lifecycle_lock();",
+    "vpn_server_stop_status = stop_vpn_server_under_lifecycle_lock();",
+    "release_status = vpn_server_lifecycle_lock_release(lock_fd);",
+    "upnp_stop_status = stop_upnp();",
+    "service_stop_status = stop_services(0);",
+    "eapol_stop_status = stop_auth_eapol();",
+    "kabinet_stop_status = stop_auth_kabinet();",
+    "auth_stop_status = stop_8021x_all();",
+    "pppoe_stop_status = set_passthrough_pppoe(0);",
+)
+for index, call in enumerate(stop_calls):
+    call_pos = flash.index(call)
+    reset_pos = flash.rfind("errno = 0;", 0, call_pos)
+    capture_pos = flash.index(
+        "saved_errno = firmware_update_stop_first_errno(", call_pos
+    )
+    assert reset_pos >= 0 and reset_pos < call_pos < capture_pos, (
+        "each firmware stop must clear errno and capture its result"
+    )
+    if index + 1 < len(stop_calls):
+        next_pos = flash.index(stop_calls[index + 1], call_pos + len(call))
+        assert capture_pos < next_pos, (
+            "the first errno must be captured before the next independent stop"
+        )
+assert flash.count("saved_errno = firmware_update_stop_first_errno(") == len(stop_calls)
+vpn_stop_failure = block(flash, "if (stop_status != 0)")
+assert "if (saved_errno)" in vpn_stop_failure
+assert "errno = saved_errno;" in vpn_stop_failure
+assert "first errno=%d" in vpn_stop_failure
+release_failure = block(flash, "if (release_status != 0)")
+assert "release_errno = errno;" in flash
+assert "release_errno = EIO;" in release_failure
+auth_stop_failure = block(
+    flash,
+    "if (eapol_stop_status != 0 || kabinet_stop_status != 0 ||",
+)
+assert "errno = saved_errno > 0 ? saved_errno : EIO;" in auth_stop_failure
+assert "firmware_update_restore_background_services(&background_services);" in auth_stop_failure
+assert "first errno=%d" in auth_stop_failure
+assert "firmware_update_stop_first_errno(0, EACCES, 0) == 0" in stop_policy_test
+assert "firmware_update_stop_first_errno(1, 0, 0) == EIO" in stop_policy_test
+assert "first_errno == EBUSY" in stop_policy_test
+write_call = 'flash_status = eval("/tmp/mtd_write", "-r", "write", FW_IMG_NAME, FW_MTD_NAME);'
+assert write_call in flash
+assert "int upnp_stop_status, service_stop_status;" in flash
+upnp_stop_call = "upnp_stop_status = stop_upnp();"
+services_stop_call = "service_stop_status = stop_services(0);"
+assert flash.count(upnp_stop_call) == 1
+assert flash.count(services_stop_call) == 1
+assert flash.index(upnp_stop_call) < flash.index(services_stop_call)
+upnp_failure = block(flash, "if (upnp_stop_status != 0)")
+assert "MiniUPnPd did not stop" in upnp_failure
+assert "first errno=%d" in upnp_failure
+stop_failure = block(flash, "if (upnp_stop_status != 0 || service_stop_status != 0)")
+assert "errno = saved_errno > 0 ? saved_errno : EIO;" in stop_failure
+assert "firmware_update_restore_background_services(&background_services);" in stop_failure
+assert "first errno=%d" in stop_failure
+assert "return -1;" in stop_failure
+assert flash.index("if (upnp_stop_status != 0 || service_stop_status != 0)") < flash.index("storage_time_status = storage_save_time(60)")
+assert flash.index("if (upnp_stop_status != 0 || service_stop_status != 0)") < flash.index(write_call)
+assert '#include "service_wait_policy.h"' in rc_source
+assert "sleep(1);" not in flash, "pre-flash wait must not be shortened by EINTR"
+pre_flash_wait = "service_wait_seconds(1)"
+assert pre_flash_wait in flash
+assert flash.index("sync();") < flash.index(pre_flash_wait) < flash.index(write_call)
+restore_misc = block(rc_source, "firmware_update_restore_misc_services(int restore_detect_wan)")
+assert "watchdog_status = start_watchdog();" in restore_misc
+assert "if (restore_detect_wan)" in restore_misc
+assert "start_detect_wan_if_absent();" in restore_misc
+assert 'process_inventory_scan("detect_wan", &snapshot)' in flash
+assert "button_status = start_gpio_btn();" in restore_misc
+assert "errno = saved_errno;" in restore_misc
+
+wait_failure = block(flash, "if (service_wait_seconds(1) != 0)")
+assert "int wait_errno = errno ? errno : EIO;" in wait_failure
+assert "firmware_update_restore_misc_services(restore_detect_wan);" in wait_failure
+assert "errno = wait_errno;" in wait_failure
+assert "return -1;" in wait_failure
+write_failure = block(flash, "if (flash_status != 0)")
+assert "int flash_errno = errno ? errno : EIO;" in write_failure
+assert "firmware write command failed (status=%d, errno=%d)" in write_failure
+assert "firmware_update_restore_misc_services(restore_detect_wan);" in write_failure
+assert "errno = flash_errno;" in write_failure
+assert "return -1;" in write_failure
+assert flash.rstrip().endswith("return 0;"), "only successful mtd_write may report success"
+
+handler = block(rc_source, "handle_notifications(void)")
+handler_compact = " ".join(handler.split())
+firmware_event = block(handler, 'else if (!strcmp(entry->d_name, "flash_firmware"))')
+assert "stop_handle = 1;" in firmware_event
+assert "action_result = rc_notify_merge_action_result(" in firmware_event
+assert "action_result, flash_firmware());" in firmware_event
+assert "if (action_result < 0)" in handler
+assert "rc_notify_queue_marker_is_safe_at_ex(" in handler
+assert "marker_error == ENOENT || marker_unsafe" in handler
+assert "rc_notify_queue_unlinkat_retry( incomplete_dir_fd, entry->d_name, 0)" in handler_compact
+assert "unlinkat(incomplete_dir_fd, entry->d_name, 0);" not in handler
+assert handler_compact.index("if (action_result < 0)") < handler_compact.index(
+    "rc_notify_queue_unlinkat_retry( incomplete_dir_fd, entry->d_name, 0)"
+)
+
+assert "(current_result < 0 || operation_status != 0) ? -1 : 0;" in policy
+assert "rc_notify_merge_action_result(0, EBUSY) == -1" in policy_test
+assert "rc_notify_merge_action_result(0, EIO) == -1" in policy_test
+
+for relative in (
+    ".github/workflows/process-lifecycle-regression.yml",
+    ".github/workflows/xy-c1-firmware-validation.yml",
+):
+    workflow = (ROOT / relative).read_text()
+    assert "scripts/check_firmware_update_notification.py" in workflow
+    assert "Compile and run RC notification result policy regression" in workflow
+    assert "python3 scripts/check_firmware_update_notification.py" in workflow
+    assert "trunk/user/rc/src/firmware_update_stop_policy.h" in workflow
+    assert "trunk/user/rc/src/tests/firmware_update_stop_policy.c" in workflow
+    assert "Compile and run firmware-update first-stop errno policy regression" in workflow
+
+print("Firmware-update abort/write status reaches PID 1 notification incomplete-marker handling: PASS")

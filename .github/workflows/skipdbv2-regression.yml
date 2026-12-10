@@ -1,0 +1,72 @@
+name: SkipDBv2 Regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/skipdbv2-regression.yml"
+      - ".github/workflows/build.yml"
+      - "trunk/user/skipdbv2/skipdbv2/**"
+      - "trunk/user/skipdbv2/Makefile"
+      - "trunk/user/cflags.mk"
+      - "trunk/Makefile"
+      - "trunk/user/Makefile"
+      - "trunk/libs/Makefile"
+      - "trunk/configs/templates/XY-C1.config"
+      - "trunk/configs/boards/XY-C1/kernel-4.4.x.config"
+      - "trunk/linux-4.4.x/arch/mips/boot/dts/ralink/xy-c1.dts"
+      - "trunk/linux-4.4.x/drivers/gpio/gpio-button-hotplug.c"
+      - "trunk/linux-4.4.x/drivers/gpio/Makefile"
+      - "trunk/user/rc/src/gpio_btn.c"
+      - "trunk/user/rc/src/services.c"
+      - "scripts/check_skipdbv2_regression.py"
+  pull_request:
+    paths:
+      - ".github/workflows/skipdbv2-regression.yml"
+      - ".github/workflows/build.yml"
+      - "trunk/user/skipdbv2/skipdbv2/**"
+      - "trunk/user/skipdbv2/Makefile"
+      - "trunk/user/cflags.mk"
+      - "trunk/Makefile"
+      - "trunk/user/Makefile"
+      - "trunk/libs/Makefile"
+      - "trunk/configs/templates/XY-C1.config"
+      - "trunk/configs/boards/XY-C1/kernel-4.4.x.config"
+      - "trunk/linux-4.4.x/arch/mips/boot/dts/ralink/xy-c1.dts"
+      - "trunk/linux-4.4.x/drivers/gpio/gpio-button-hotplug.c"
+      - "trunk/linux-4.4.x/drivers/gpio/Makefile"
+      - "trunk/user/rc/src/gpio_btn.c"
+      - "trunk/user/rc/src/services.c"
+      - "scripts/check_skipdbv2_regression.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake gcc g++ libev-dev
+
+      - name: Verify XY-C1 firmware integration contracts
+        run: python3 scripts/check_skipdbv2_regression.py
+
+
+
+      - name: Configure
+        run: |
+          cmake -S trunk/user/skipdbv2/skipdbv2 -B build/skipdbv2 \
+            -DSKIPDB_BUILD_TESTS=ON
+
+      - name: Build all SkipDBv2 targets
+        run: cmake --build build/skipdbv2 --parallel 2
+
+      - name: Run regression tests
+        run: ctest --test-dir build/skipdbv2 --output-on-failure

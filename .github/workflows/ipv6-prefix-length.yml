@@ -1,0 +1,55 @@
+name: IPv6 prefix length regression
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "trunk/user/shared/src/netutils.c"
+      - "trunk/user/shared/src/net_ipv6_prefix_policy.h"
+      - "trunk/user/shared/src/tests/net_ipv6_prefix_policy.c"
+      - ".github/workflows/ipv6-prefix-length.yml"
+  pull_request:
+    paths:
+      - "trunk/user/shared/src/netutils.c"
+      - "trunk/user/shared/src/net_ipv6_prefix_policy.h"
+      - "trunk/user/shared/src/tests/net_ipv6_prefix_policy.c"
+      - ".github/workflows/ipv6-prefix-length.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipv6-prefix-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run exhaustive IPv6 prefix regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -Itrunk/user/shared/src \
+            trunk/user/shared/src/tests/net_ipv6_prefix_policy.c \
+            -o "$RUNNER_TEMP/net-ipv6-prefix-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/net-ipv6-prefix-policy"
+      - name: Verify netutils uses the tested prefix policy
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/shared/src/netutils.c").read_text()
+          policy = Path("trunk/user/shared/src/net_ipv6_prefix_policy.h").read_text()
+          test = Path("trunk/user/shared/src/tests/net_ipv6_prefix_policy.c").read_text()
+
+          start = source.index("static int get_prefix6_len(")
+          end = source.index("\n}", start) + 2
+          adapter = source[start:end]
+          assert '#include "net_ipv6_prefix_policy.h"' in source
+          assert "return net_ipv6_prefix_length(" in adapter
+          assert "&mask6->sin6_addr" in adapter
+          assert "for (bit = 7; bit >= 0; --bit)" in policy
+          assert "for (prefix = 0; prefix <= 128; ++prefix)" in test
+          print("IPv6 prefix policy integration: PASS")
+          PY

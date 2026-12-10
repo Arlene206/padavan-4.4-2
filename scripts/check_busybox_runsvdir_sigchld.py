@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Verify runsvdir preserves waitable SIGCHLD semantics for its signal script."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BB = ROOT / "trunk/user/busybox/busybox-1.24.x"
+SOURCE = (BB / "runit/runsvdir.c").read_text()
+HEADER = (BB / "include/runsvdir_sigchld_policy.h").read_text()
+TEST = (BB / "libbb/tests/runsvdir_sigchld_policy.c").read_text()
+SIGNAL_HEADER = (BB / "include/runsvdir_signal_policy.h").read_text()
+SIGNAL_TEST = (BB / "libbb/tests/runsvdir_signal_policy.c").read_text()
+WORKFLOW = (ROOT / ".github/workflows/busybox-runsvdir-sigchld.yml").read_text()
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise SystemExit(f"BusyBox runsvdir SIGCHLD contract: FAIL: {message}")
+
+
+require('#include "../../include/runsvdir_sigchld_policy.h"' in TEST,
+        "the host regression must include the production runsvdir policy header")
+require('#include "runsvdir_sigchld_policy.h"' in SOURCE,
+        "runsvdir must use the shared SIGCHLD/wait policy")
+begin = SOURCE.index("runsvdir_sigchld_guard_begin(&guard)")
+spawn = SOURCE.index("pid = spawn(opt_s_argv)", begin)
+wait = SOURCE.index("runsvdir_wait_for_child(pid,", spawn)
+end = SOURCE.index("runsvdir_sigchld_guard_end(&guard)", wait)
+require(begin < spawn < wait < end,
+        "SIGCHLD must be made waitable before spawn and restored after reaping")
+require("while (wait(NULL) != pid)" not in SOURCE,
+        "wait failures must not be ignored in an unbounded loop")
+require("sigaction(SIGCHLD, NULL, &guard->previous)" in HEADER and
+        "default_action.sa_handler = SIG_DFL" in HEADER and
+        "sigaction(SIGCHLD, &guard->previous, NULL)" in HEADER,
+        "the original SIGCHLD disposition must be restored after the script")
+require("if (errno == EINTR)" in HEADER and
+        "errno = ECHILD;" in HEADER,
+        "wait retries must distinguish interruptions from terminal errors")
+require("child_reaped_fn(waited, status, child_context);" in HEADER and
+        "if (waited == child)" in HEADER,
+        "wait() results for non-script children must be reported instead of silently discarded")
+require("#define RUNSVDIR_MAX_WAITPID_EINTR_RETRIES 8" in HEADER and
+        "interruptions >= RUNSVDIR_MAX_WAITPID_EINTR_RETRIES" in HEADER,
+        "script wait must cap repeated EINTR retries")
+callbackStart = SOURCE.index("static void runsvdir_record_reaped_child(")
+callbackEnd = SOURCE.index("\n}\n", callbackStart) + 3
+callbackBody = SOURCE[callbackStart:callbackEnd]
+require("sv[i].pid = 0;" in callbackBody and "*need_rescan = 1;" in callbackBody and
+        "runsvdir_wait_for_child(pid," in SOURCE and
+        "runsvdir_record_reaped_child, &need_rescan" in SOURCE,
+        "reaped runsv children must clear their service PID and schedule a rescan")
+for token in (
+    "test_wait_reports_other_reaped_children_to_service_tracker",
+    "test_wait_bounds_repeated_interruptions",
+    "test_wait_returns_non_eintr_errors",
+    "test_ignored_sigchld_is_temporarily_waitable",
+    "test_guard_rejects_invalid_state",
+):
+    require(token in TEST, f"GNU89 regression must retain {token}")
+
+require('#include "runsvdir_signal_policy.h"' in SOURCE,
+        "runsvdir must use the pending-event policy")
+require('#include "../../include/runsvdir_signal_policy.h"' in SIGNAL_TEST,
+        "the regression must compile the production signal policy")
+require("libbb/tests/runsvdir_signal_policy.c" in WORKFLOW and
+        "busybox-runsvdir-signal" in WORKFLOW,
+        "CI must compile and execute the pending-control-signal regression")
+require("typedef volatile sig_atomic_t runsvdir_signal_flags;" in SIGNAL_HEADER,
+        "signal communication must use volatile sig_atomic_t")
+require("action.sa_mask = *handled_signals;" in SOURCE and
+        "sigprocmask(SIG_BLOCK, handled_signals, &previous_mask)" in SOURCE,
+        "managed handlers must not nest while updating pending bits")
+require("runsvdir_take_pending_signals_with(" in SOURCE and
+        "while (received_signals != 0)" in SOURCE,
+        "the main loop must atomically take and individually dispatch events")
+require("if (runsvdir_pending_signals)" in SOURCE and "if (bb_got_signal)" not in SOURCE,
+        "service respawn must observe the applet-local pending control flags")
+require("sig = bb_got_signal" not in SOURCE and "bb_got_signal = 0" not in SOURCE,
+        "runsvdir must not read and clear the unprotected global signal slot")
+for path in (
+    "trunk/user/busybox/busybox-1.24.x/include/runsvdir_signal_policy.h",
+    "trunk/user/busybox/busybox-1.24.x/libbb/tests/runsvdir_signal_policy.c",
+):
+    require(WORKFLOW.count('"' + path + '"') == 2, "workflow filters must include " + path)
+for token in (
+    "test_distinct_signals_accumulate_without_overwrite",
+    "test_signal_after_restore_remains_pending",
+    "test_block_failure_preserves_pending_signals",
+    "test_restore_failure_requeues_captured_signals",
+    "test_newer_signal_survives_restore_failure",
+    "test_invalid_signals_and_arguments_fail_closed",
+):
+    require(token in SIGNAL_TEST, "missing pending-event regression: " + token)
+
+print("BusyBox runsvdir SIGCHLD and control-signal integration: PASS")

@@ -1,0 +1,55 @@
+name: LAN bridge and wireless settle wait regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/lan-bridge-init-waits.yml"
+      - "trunk/user/rc/src/net_lan.c"
+      - "trunk/user/rc/src/services_ex.c"
+      - "trunk/user/rc/src/rc.h"
+      - "trunk/user/rc/src/bridge_init_policy.h"
+      - "trunk/user/rc/src/tests/bridge_init_policy.c"
+      - "trunk/user/rc/src/service_wait_policy.h"
+      - "trunk/user/rc/src/tests/service_wait_policy.c"
+      - "scripts/check_bridge_init_waits.py"
+  pull_request:
+    paths:
+      - ".github/workflows/lan-bridge-init-waits.yml"
+      - "trunk/user/rc/src/net_lan.c"
+      - "trunk/user/rc/src/services_ex.c"
+      - "trunk/user/rc/src/rc.h"
+      - "trunk/user/rc/src/bridge_init_policy.h"
+      - "trunk/user/rc/src/tests/bridge_init_policy.c"
+      - "trunk/user/rc/src/service_wait_policy.h"
+      - "trunk/user/rc/src/tests/service_wait_policy.c"
+      - "scripts/check_bridge_init_waits.py"
+
+permissions:
+  contents: read
+
+jobs:
+  lan-bridge-init-waits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run GNU89 bridge initialization policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/bridge_init_policy.c \
+            -o "$RUNNER_TEMP/bridge-init-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/bridge-init-policy"
+      - name: Compile and run EINTR-safe shared service wait regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/service_wait_policy.c \
+            -o "$RUNNER_TEMP/service-wait-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/service-wait-policy"
+      - name: Verify LAN bridge waits, failure handling and shared EINTR policy
+        run: python3 scripts/check_bridge_init_waits.py

@@ -1,0 +1,345 @@
+name: BusyBox procps stat parser stability regression
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/busybox-procps-stat-regression.yml"
+      - "scripts/check_busybox_procps_stat.py"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/procps.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/procps_argv_reset_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_argv_reset_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/procps_scan_alloc_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_scan_alloc_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/procps_stat_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/procps_smaps_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_smaps_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_io_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/procps_io_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_stat_policy.c"
+      - "scripts/check_busybox_pidlist_scan.py"
+      - "scripts/check_busybox_pidfile.py"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/pidfile.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpd.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/files.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/d6_dhcpc.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/pidfile_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/pidfile_policy.c"
+      - "scripts/check_busybox_pidfile.py"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/pidfile.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpd.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/files.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/d6_dhcpc.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/pidfile_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/pidfile_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/debianutils/start_stop_daemon.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_stop_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_stop_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_readdir_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_readdir_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_pid_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_pid_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_exec_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_exec_path_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_name_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_name_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_user_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_user_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/killall5_scan_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/killall5_scan_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/libbb.h"
+      - "trunk/user/busybox/busybox-1.24.x/include/procps_pidlist_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/init/bootchartd.c"
+      - "trunk/user/busybox/busybox-1.24.x/init/halt.c"
+      - "trunk/user/busybox/busybox-1.24.x/miscutils/timeout.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/timeout_parent_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/find_pid_by_name.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/procps_name_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_name_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_pidlist_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/kill.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/pidof.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/pidof_single_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/pidof_single_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/testsuite/pidof.tests"
+      - "trunk/user/busybox/busybox-1.24.x/selinux/sestatus.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/pgrep.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/pgrep_pid_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/pgrep_pid_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/lsof.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/lsof_fd_path_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/lsof_fd_path_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/ps.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/pstree.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/top.c"
+      - "trunk/user/busybox/busybox-1.24.x/util-linux/mdev.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/fuser.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/fuser_scan_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/fuser_scan_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/ifplugd.c"
+
+  pull_request:
+    paths:
+      - ".github/workflows/busybox-procps-stat-regression.yml"
+      - "scripts/check_busybox_procps_stat.py"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/procps.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/procps_argv_reset_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_argv_reset_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/procps_scan_alloc_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_scan_alloc_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/procps_stat_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/procps_smaps_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_smaps_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_stat_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/procps_io_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_io_policy.c"
+      - "scripts/check_busybox_pidlist_scan.py"
+      - "trunk/user/busybox/busybox-1.24.x/debianutils/start_stop_daemon.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_stop_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_stop_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_readdir_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_readdir_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_pid_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_pid_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_exec_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_exec_path_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_name_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_name_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/killall5_scan_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/killall5_scan_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/libbb.h"
+      - "trunk/user/busybox/busybox-1.24.x/include/procps_pidlist_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/init/bootchartd.c"
+      - "trunk/user/busybox/busybox-1.24.x/init/halt.c"
+      - "trunk/user/busybox/busybox-1.24.x/miscutils/timeout.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/timeout_parent_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/find_pid_by_name.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/procps_name_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_name_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_pidlist_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/kill.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/pidof.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/pidof_single_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/pidof_single_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/testsuite/pidof.tests"
+      - "trunk/user/busybox/busybox-1.24.x/selinux/sestatus.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/pgrep.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/pgrep_pid_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/pgrep_pid_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/lsof.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/lsof_fd_path_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/lsof_fd_path_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/ps.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/pstree.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/top.c"
+      - "trunk/user/busybox/busybox-1.24.x/util-linux/mdev.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/fuser.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/fuser_scan_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/fuser_scan_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/ifplugd.c"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: busybox-procps-stat-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile bounded proc stat parser regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Itrunk/user/busybox/busybox-1.24.x/libbb \
+            trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_stat_policy.c \
+            -o "$RUNNER_TEMP/busybox-procps-stat-regression"
+      - name: Exercise empty, malformed and parenthesized comm records
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-procps-stat-regression"
+      - name: Compile bounded procps smaps line policy regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/libbb trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_smaps_policy.c -o "$RUNNER_TEMP/busybox-procps-smaps"
+      - name: Exercise smaps long-line and bounded-header policy
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-procps-smaps"
+      - name: Compile bounded interrupted-read regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Itrunk/user/busybox/busybox-1.24.x/libbb \
+            trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_io_policy.c \
+            -o "$RUNNER_TEMP/busybox-procps-io-regression"
+      - name: Exercise interrupted-read retry bound and error propagation
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-procps-io-regression"
+      - name: Compile recoverable procps scan initializer regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_scan_alloc_policy.c -o "$RUNNER_TEMP/busybox-procps-scan-alloc"
+      - name: Exercise procps scan allocation and open failure cleanup
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-procps-scan-alloc"
+      - name: Compile procps per-entry argv reset regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/include \
+            trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_argv_reset_policy.c \
+            -o "$RUNNER_TEMP/busybox-procps-argv-reset"
+      - name: Exercise procps argv reset and idempotent cleanup
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-procps-argv-reset"
+      - name: Compile nullable procps PID-list result regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Itrunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_pidlist_policy.c -o "$RUNNER_TEMP/busybox-procps-pidlist-regression"
+      - name: Exercise NULL, empty and populated procps PID lists
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-procps-pidlist-regression"
+      - name: Compile fuser scan-result policy regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Itrunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/fuser_scan_policy.c -o "$RUNNER_TEMP/busybox-fuser-scan-regression"
+
+      - name: Compile lsof descriptor path regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Itrunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/lsof_fd_path_policy.c -o "$RUNNER_TEMP/busybox-lsof-fd-path"
+
+      - name: Exercise full-width lsof descriptor names and path bounds
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-lsof-fd-path"
+      - name: Exercise fuser incomplete-inventory gating
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-fuser-scan-regression"
+      - name: Compile killall5 complete-snapshot policy regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/killall5_scan_policy.c -o "$RUNNER_TEMP/busybox-killall5-scan-regression"
+      - name: Exercise killall5 snapshot and PID-generation gates
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-killall5-scan-regression"
+      - name: Compile start-stop-daemon readdir regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_readdir_policy.c -o "$RUNNER_TEMP/busybox-start-stop-daemon-readdir"
+      - name: Exercise start-stop-daemon procfs enumeration errors
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-start-stop-daemon-readdir"
+      - name: Compile start-stop-daemon PID identity policy regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_pid_policy.c -o "$RUNNER_TEMP/busybox-start-stop-daemon-pid"
+      - name: Exercise start-stop-daemon metadata and generation classification
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-start-stop-daemon-pid"
+      - name: Compile stable start-stop-daemon executable snapshot regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_exec_path_policy.c -o "$RUNNER_TEMP/busybox-start-stop-daemon-exec-path"
+      - name: Exercise start-stop-daemon execve identity fencing
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-start-stop-daemon-exec-path"
+      - name: Compile stable start-stop-daemon process-name snapshot regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_name_policy.c -o "$RUNNER_TEMP/busybox-start-stop-daemon-name"
+      - name: Exercise start-stop-daemon name identity fencing
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-start-stop-daemon-name"
+      - name: Compile stable start-stop-daemon user identity regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_user_policy.c -o "$RUNNER_TEMP/busybox-start-stop-daemon-user"
+      - name: Exercise start-stop-daemon stable user-credential fencing
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-start-stop-daemon-user"
+      - name: Compile start-stop-daemon stop-result regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_stop_policy.c -o "$RUNNER_TEMP/busybox-start-stop-daemon-stop-policy"
+      - name: Exercise complete start-stop-daemon signal delivery and --oknodo result
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-start-stop-daemon-stop-policy"
+      - name: Compile generic PID-file target policy regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/pidfile_policy.c -o "$RUNNER_TEMP/busybox-pidfile-regression"
+      - name: Exercise safe PID-file open, write and cleanup policy
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-pidfile-regression"
+      - name: Compile process-name and argv-option matcher regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Itrunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_name_policy.c -o "$RUNNER_TEMP/busybox-procps-name-policy"
+      - name: Exercise process-name, ifplugd interface and execve matcher policy
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-procps-name-policy"
+      - name: Compile pidof single-result policy regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/pidof_single_policy.c -o "$RUNNER_TEMP/busybox-pidof-single-policy"
+      - name: Exercise pidof -s across multiple names
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-pidof-single-policy"
+      - name: Compile pgrep PID identity and current-match policy regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/pgrep_pid_policy.c -o "$RUNNER_TEMP/busybox-pgrep-pid-policy"
+      - name: Exercise pkill current-command and PID-generation revalidation
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-pgrep-pid-policy"
+      - name: Verify generic PID-file production integration
+        run: python3 scripts/check_busybox_pidfile.py
+      - name: Verify procps PID-list scan failure propagation
+        run: python3 scripts/check_busybox_pidlist_scan.py
+      - name: Verify production scanner integration
+        run: python3 scripts/check_busybox_procps_stat.py

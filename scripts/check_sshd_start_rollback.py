@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Source contract for SSH detached-daemon readiness failure rollback."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(relative):
+    return (ROOT / relative).read_text(encoding="utf-8")
+
+
+def body(source, signature):
+    start = source.index(signature)
+    brace = source.index("{", start + len(signature))
+    depth = 0
+    for pos in range(brace, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[brace + 1:pos]
+    raise AssertionError("unterminated function: " + signature)
+
+
+services = read("trunk/user/rc/src/services.c")
+workflow = read(".github/workflows/sshd-start-rollback.yml")
+test = read("trunk/user/rc/src/tests/sshd_daemon_policy.c")
+lock = read("trunk/user/rc/src/sshd_lifecycle_lock.h")
+lock_test = read("trunk/user/rc/src/tests/sshd_lifecycle_lock.c")
+policy = read("trunk/user/rc/src/sshd_daemon_policy.h")
+sshd_script = read("trunk/user/openssh/sshd.sh")
+
+start = body(services, "start_sshd_with_mode(int sshd_mode)")
+recover = body(services, "sshd_start_failure_recover(int failure_status, const char *phase)")
+timeout = start.index("errno = ETIMEDOUT;")
+timeout_log = start.index("SSH daemon did not remain running after launch", timeout)
+timeout_recovery = start.index(
+    'return sshd_start_failure_recover(-1, "readiness timeout");', timeout_log
+)
+assert timeout < timeout_log < timeout_recovery
+assert "PROCESS_PRESENCE_ABSENT);" not in start[timeout_recovery:]
+assert 'sshd_start_failure_recover(start_status, "launcher")' in start
+assert 'sshd_start_failure_recover(start_status, "initial startup")' in start
+assert 'sshd_start_failure_recover(-1, "process inventory")' in start
+assert 'sshd_start_failure_recover(start_status, "retry")' in start
+
+# Dropbear is always installed; OpenSSH can also be installed. Inventory and
+# stop both backends so a mode switch cannot mistake the alternate daemon for
+# absence, while startup must leave exactly the configured backend running.
+states = body(services, "sshd_process_states_read(int *scan_error,")
+presence_for_name = body(services, "sshd_process_presence_for_name(const char *process_name, int *scan_error)")
+stop = body(services, "stop_sshd_unlocked(void)")
+start_mode = body(services, "start_sshd_with_mode(int sshd_mode)")
+assert 'process_inventory_scan(process_name, &snapshot)' in presence_for_name
+assert '"dropbear"' in states and '"sshd"' in states
+assert "sshd_process_presence_merge" in states
+assert "test_process_inventory_merges_both_backends_fail_closed" in test
+assert "sshd_process_name_for_mode" in policy
+assert 'service_names[0] = "dropbear"' in stop
+assert 'service_names[1] = "sshd"' in stop
+assert "sshd_process_states_read" in start_mode
+assert "sshd_start_already_satisfied" in start_mode
+assert "other_state == PROCESS_PRESENCE_ABSENT" in start_mode
+assert "test_process_name_selection_follows_enabled_mode" in test
+assert "test_start_is_idempotent_only_for_selected_backend" in test
+
+# Recovery is targeted at the selected SSH daemon and followed by a fresh scan.
+assert "stop_sshd_unlocked()" in recover
+assert "stop_sshd()" not in recover
+assert "sshd_process_presence(&scan_error)" in recover
+assert "sshd_failed_start_preserve_running_state(after_stop)" in recover
+assert "errno = failure_errno;" in recover
+assert "sshd_start_postcondition" in policy
+assert "test_detached_start_requires_running_child" in test
+assert "test_failed_start_rollback_reports_unconfirmed_absence" in test
+
+
+assert '#include "sshd_lifecycle_lock.h"' in services
+assert 'SSHD_LIFECYCLE_LOCK_FILE "/tmp/.sshd.lifecycle.lock"' in lock
+assert "O_NOFOLLOW | O_CLOEXEC" in lock
+assert "st.st_nlink != 1" in lock
+assert "fchmod(fd, S_IRUSR | S_IWUSR)" in lock
+finish = body(services, "sshd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)")
+assert "sshd_lifecycle_lock_release(lock_fd)" in finish
+assert "cannot release lifecycle lock" in finish
+restart = body(services, "restart_sshd_unlocked(void)")
+assert restart.count("stop_sshd_unlocked()") == 3
+assert "stop_sshd()" not in restart
+assert "sshd_process_states_read(&scan_error, &dropbear_state," in restart
+assert "sshd_restart_mode_postcondition" in restart
+assert "sshd_restart_final_state_requires_stop(" in restart
+assert "final_stop_status = stop_sshd_unlocked();" in restart
+assert "final_scan_error" in restart
+assert "firewall_refresh_needed = firewall_refresh_needed ||" in restart
+assert restart.index("sshd_restart_final_state_requires_stop") < restart.index("firewall_refresh_needed = firewall_refresh_needed ||")
+assert "start_errno = errno > 0 ? errno : EIO;" in restart
+assert "errno = start_errno > 0 ? start_errno : EIO;" in restart
+assert "errno = firewall_errno > 0 ? firewall_errno : EIO;" in restart
+assert "test_restart_final_snapshot_requires_configured_backend" in test
+assert "test_restart_final_state_failure_triggers_fail_closed_stop" in test
+assert "sshd_restart_mode_postcondition" in policy
+assert "sshd_restart_final_state_requires_stop" in policy
+for public, internal in (("start_sshd(void)", "start_sshd_unlocked()"), ("stop_sshd(void)", "stop_sshd_unlocked()"), ("restart_sshd(void)", "restart_sshd_unlocked()")):
+    public_body = body(services, public)
+    assert "sshd_lifecycle_lock_acquire()" in public_body
+    assert internal in public_body
+    assert "sshd_lifecycle_lock_finish(" in public_body
+for marker in ("test_rejects_symlink", "test_rejects_hard_link", "test_serializes_processes_and_reports_timeout", "sshd lifecycle lock regression: PASS"):
+    assert marker in lock_test
+
+# Reload must bind the PID file to the configured OpenSSH executable, not
+# merely to a root-owned process which can spoof its comm string.
+identity = body(sshd_script, "sshd_process_start_time()")
+assert 'readlink -f "$sshd_bin"' in identity
+assert 'readlink "$process_dir/exe"' in identity
+assert '[ "$actual_executable" = "$expected_executable" ]' in identity
+assert "test_rejects_same_comm_wrong_executable" in read(
+    "trunk/user/scripts/tests/sshd_pid_executable_identity.sh"
+)
+
+for path in (
+    ".github/workflows/sshd-start-rollback.yml",
+    "trunk/user/openssh/sshd.sh",
+    "trunk/user/scripts/tests/sshd_pid_executable_identity.sh",
+    "trunk/user/rc/src/services.c",
+    "trunk/user/rc/src/sshd_lifecycle_lock.h",
+    "trunk/user/rc/src/tests/sshd_lifecycle_lock.c",
+    "trunk/user/rc/src/sshd_daemon_policy.h",
+    "trunk/user/rc/src/tests/sshd_daemon_policy.c",
+    "scripts/check_sshd_start_rollback.py",
+):
+    assert workflow.count('"' + path + '"') >= 2, path
+assert "Compile and run SSH daemon policy regression" in workflow
+assert "Compile and run SSH lifecycle lock regression" in workflow
+assert "sshd_lifecycle_lock.c" in workflow
+assert "python3 scripts/check_sshd_start_rollback.py" in workflow
+print("SSHD lifecycle operations are cross-process serialized: PASS")
+print("SSHD detached startup timeout performs targeted rollback and rescan: PASS")

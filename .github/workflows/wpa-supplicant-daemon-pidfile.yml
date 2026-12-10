@@ -1,0 +1,48 @@
+name: wpa_supplicant daemon PID-file safety regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/wpa-supplicant-daemon-pidfile.yml"
+      - "trunk/user/wpa_supplicant/src/src/utils/os_daemonize_pidfile.h"
+      - "trunk/user/wpa_supplicant/src/src/utils/os_exec_wait_policy.h"
+      - "trunk/user/wpa_supplicant/src/src/utils/os_unix.c"
+      - "trunk/user/wpa_supplicant/src/src/utils/os_internal.c"
+      - "trunk/user/wpa_supplicant/src/src/utils/tests/os_daemonize_pidfile.c"
+      - "trunk/user/wpa_supplicant/src/wpa_supplicant/Makefile"
+      - "trunk/user/wpa_supplicant/src/wpa_supplicant/.config.def"
+      - "scripts/check_wpa_supplicant_daemon_pidfile.py"
+  pull_request:
+    paths:
+      - ".github/workflows/wpa-supplicant-daemon-pidfile.yml"
+      - "trunk/user/wpa_supplicant/src/src/utils/os_daemonize_pidfile.h"
+      - "trunk/user/wpa_supplicant/src/src/utils/os_exec_wait_policy.h"
+      - "trunk/user/wpa_supplicant/src/src/utils/os_unix.c"
+      - "trunk/user/wpa_supplicant/src/src/utils/os_internal.c"
+      - "trunk/user/wpa_supplicant/src/src/utils/tests/os_daemonize_pidfile.c"
+      - "trunk/user/wpa_supplicant/src/wpa_supplicant/Makefile"
+      - "trunk/user/wpa_supplicant/src/wpa_supplicant/.config.def"
+      - "scripts/check_wpa_supplicant_daemon_pidfile.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  daemon-pidfile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run GNU89 ASan/UBSan PID-file regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -D_GNU_SOURCE \
+            -I trunk/user/wpa_supplicant/src/src/utils \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            trunk/user/wpa_supplicant/src/src/utils/tests/os_daemonize_pidfile.c \
+            -o "$RUNNER_TEMP/wpa-daemon-pidfile"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/wpa-daemon-pidfile"
+      - name: Verify daemon PID-file production integration
+        run: python3 scripts/check_wpa_supplicant_daemon_pidfile.py

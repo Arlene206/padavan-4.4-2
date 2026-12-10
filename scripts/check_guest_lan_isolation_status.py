@@ -1,0 +1,644 @@
+#!/usr/bin/env python3
+"""Verify guest-LAN isolation command results reach boot, Wi-Fi and PID-1 callers."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RC = ROOT / "trunk/user/rc/src"
+
+wifi = (RC / "net_wifi.c").read_text()
+lan = (RC / "net_lan.c").read_text()
+rc_source = (RC / "rc.c").read_text()
+rc_header = (RC / "rc.h").read_text()
+policy = (RC / "wireless_guest_isolation_policy.h").read_text()
+regression = (RC / "tests/wireless_guest_isolation_policy.c").read_text()
+bridge_policy = (RC / "bridge_init_policy.h").read_text()
+bridge_regression = (RC / "tests/bridge_init_policy.c").read_text()
+
+
+def function_body(source, signature, last=False):
+    start = source.rfind(signature) if last else source.find(signature)
+    if start < 0:
+        raise AssertionError("missing function: " + signature)
+    brace = source.find("{", start + len(signature))
+    if brace < 0:
+        raise AssertionError("missing function body: " + signature)
+    depth = 0
+    state = "code"
+    index = brace
+    while index < len(source):
+        char = source[index]
+        nxt = source[index + 1] if index + 1 < len(source) else ""
+        if state == "code":
+            if char == "/" and nxt == "*":
+                state = "block"
+                index += 1
+            elif char == "/" and nxt == "/":
+                state = "line"
+                index += 1
+            elif char == '"':
+                state = "string"
+            elif char == "'":
+                state = "char"
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[brace + 1:index]
+        elif state in ("string", "char"):
+            if char == "\\":
+                index += 1
+            elif (state == "string" and char == '"') or (state == "char" and char == "'"):
+                state = "code"
+        elif state == "block" and char == "*" and nxt == "/":
+            state = "code"
+            index += 1
+        elif state == "line" and char == "\n":
+            state = "code"
+        index += 1
+    raise AssertionError("unterminated function: " + signature)
+
+
+assert '#include "wireless_guest_isolation_policy.h"' in wifi
+assert "int restart_guest_lan_isolation(void);" in rc_header
+assert "void restart_guest_lan_isolation(void);" not in rc_header
+
+record = function_body(wifi, "static void\nwireless_guest_isolation_record(", last=True)
+assert "wireless_guest_isolation_status_record(status, operation, operation_status);" in record
+filter_body = function_body(wifi, "static void\nebtables_filter_guest_ap(")
+assert filter_body.count("doSystem(") == filter_body.count("wireless_guest_isolation_record(")
+isolation_body = function_body(wifi, "int\nrestart_guest_lan_isolation(void)")
+for token in (
+    'operation_status = brport_set_param_int(wl_ifname_guest, "isolate_mode", bp_isolate);',
+    'wireless_guest_isolation_record(&status, "set 5GHz guest bridge isolate_mode"',
+    'operation_status = brport_set_param_int(rt_ifname_guest, "isolate_mode", bp_isolate);',
+    'wireless_guest_isolation_record(&status, "set 2.4GHz/iNIC guest bridge isolate_mode"',
+    'wireless_guest_isolation_record(&status, "load ebtables filter module"',
+    'wireless_guest_isolation_record(&status, "flush ebtables rules before guest isolation"',
+    'wireless_guest_isolation_record(&status, "delete ebtables user chains before guest isolation"',
+    'wireless_guest_isolation_record(&status, "flush ebtables rules while disabling guest isolation"',
+    'wireless_guest_isolation_record(&status, "delete ebtables user chains while disabling guest isolation"',
+    'wireless_guest_isolation_record(&status, "unload ebt_ip after clearing guest isolation"',
+    'wireless_guest_isolation_record(&status, "unload ebtables filter after clearing guest isolation"',
+    'wireless_guest_isolation_record(&status, "unload ebtables after clearing guest isolation"',
+):
+    assert token in isolation_body, token
+assert "if (cleanup_status == 0)" in isolation_body
+assert "wireless_guest_isolation_ebtables_rollback_required(" in isolation_body
+assert "ebtables_failures_before = status.failure_count;" in isolation_body
+ebtables_baseline = isolation_body.index("ebtables_failures_before = status.failure_count;")
+ebtables_module_load = isolation_body.index('(void)module_smart_load("ebtable_filter", NULL);')
+ebtables_rollback = isolation_body.index("wireless_guest_isolation_ebtables_rollback_required(")
+assert ebtables_baseline < ebtables_module_load < ebtables_rollback
+assert 'wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, &status);' in isolation_body
+assert 'wireless_guest_ap_rollback(wireless_guest_rt_interface_ifname(),' in isolation_body
+assert 'taking configured guest APs offline' in isolation_body
+assert 'is_need_ebtables |= 0x10;' in isolation_body
+assert 'is_need_ebtables |= 0x01;' in isolation_body
+assert 'is_module_loaded("ebtables")' not in isolation_body
+assert '(void)module_smart_load("ebtable_filter", NULL);' in isolation_body
+enable_load_pos = isolation_body.index('(void)module_smart_load("ebtable_filter", NULL);')
+enable_probe_pos = isolation_body.index('ebtables_module_status = is_module_loaded_status("ebtable_filter");')
+enable_error_pos = isolation_body.index("wireless_guest_isolation_module_presence_error(ebtables_module_status)", enable_probe_pos)
+enable_record_pos = isolation_body.index('"load ebtables filter module"', enable_error_pos)
+enable_guard_pos = isolation_body.index("if (ebtables_module_error != 0)", enable_record_pos)
+enable_else_pos = isolation_body.index("} else {", enable_guard_pos)
+enable_flush_pos = isolation_body.index('doSystem("ebtables %s", "-F")', enable_else_pos)
+assert enable_load_pos < enable_probe_pos < enable_error_pos < enable_record_pos < enable_guard_pos < enable_else_pos < enable_flush_pos
+
+disable_probe_pos = isolation_body.index('ebtables_module_status = is_module_loaded_status("ebtables");')
+disable_action_pos = isolation_body.index("wireless_guest_isolation_ebtables_disable_action(ebtables_module_status)", disable_probe_pos)
+disable_guard_pos = isolation_body.index("if (ebtables_disable_action != WIRELESS_GUEST_EBTABLES_DISABLE_NONE)", disable_action_pos)
+disable_flush_pos = isolation_body.index('doSystem("ebtables %s", "-F")', disable_guard_pos)
+disable_cleanup_pos = isolation_body.index("if (cleanup_status == 0)", disable_flush_pos)
+unload_gate_pos = isolation_body.index(
+    "if (ebtables_disable_action == WIRELESS_GUEST_EBTABLES_DISABLE_CLEANUP_AND_UNLOAD)",
+    disable_cleanup_pos)
+assert disable_probe_pos < disable_action_pos < disable_guard_pos < disable_flush_pos < disable_cleanup_pos < unload_gate_pos
+assert "WIRELESS_GUEST_EBTABLES_DISABLE_CLEANUP_ONLY" in isolation_body
+assert "inspect ebtables module state before cleanup" in isolation_body
+assert "retaining ebtables modules because their loaded state is unknown" in isolation_body
+assert "test_ebtables_enable_requires_confirmed_module_presence" in regression
+assert "test_ebtables_disable_preserves_unknown_module_state" in regression
+assert "wireless_guest_isolation_module_presence_error" in policy
+assert "wireless_guest_isolation_ebtables_disable_action" in policy
+assert "wireless_guest_isolation_nvram_flag_status" in policy
+assert "test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness" in regression
+assert "return wireless_guest_isolation_status_result(&status);" in isolation_body
+assert "ap_mode_status = get_ap_mode_status(&is_ap_mode);" in isolation_body
+assert "int is_ap_mode = get_ap_mode();" not in isolation_body
+assert "guest LAN isolation deferred because AP/router mode cannot be verified" in isolation_body
+assert "read AP/router mode before guest LAN isolation" in isolation_body
+mode_read = isolation_body.index("ap_mode_status = get_ap_mode_status(&is_ap_mode);")
+mode_error = isolation_body.index("if (ap_mode_status != 0)", mode_read)
+mode_return = isolation_body.index("return wireless_guest_isolation_status_result(&status);", mode_error)
+first_side_effect = isolation_body.index("wireless_guest_interface_state_checked(")
+assert mode_read < mode_error < mode_return < first_side_effect
+
+isolation_compact = "".join(isolation_body.split())
+assert 'wireless_nvram_get_int_status("wl_guest_lan_isolate",&wl_guest_lan_isolate_value)' in isolation_compact
+assert 'wireless_nvram_get_int_status("rt_guest_lan_isolate",&rt_guest_lan_isolate_value)' in isolation_compact
+assert "wireless_guest_isolation_nvram_flag_status(" in isolation_body
+assert "guest LAN isolation deferred because NVRAM policy cannot be verified" in isolation_body
+dhcp_state_read = "dhcp_read_status = is_dhcpd_enabled_status(1, &configured_dhcp_enabled);"
+dhcp_state_normalize = "dhcp_read_status = wireless_guest_isolation_nvram_flag_status("
+dhcp_state_record = '"read AP DHCP server state for guest isolation"'
+dhcp_state_fail_closed = "guest isolation uses drop-all INPUT policy because AP DHCP server state cannot be read"
+assert dhcp_state_read in isolation_body
+assert dhcp_state_normalize in isolation_body
+assert dhcp_state_record in isolation_body
+assert dhcp_state_fail_closed in isolation_body
+assert "is_dhcpd_enabled(1)" not in isolation_body
+dhcp_read_pos = isolation_body.index(dhcp_state_read)
+dhcp_normalize_pos = isolation_body.index(dhcp_state_normalize, dhcp_read_pos)
+dhcp_record_pos = isolation_body.index(dhcp_state_record, dhcp_normalize_pos)
+dhcp_fallback_pos = isolation_body.index(dhcp_state_fail_closed, dhcp_record_pos)
+dhcp_ebtables_first_pos = isolation_body.index("ebtables_filter_guest_ap(", dhcp_fallback_pos)
+ebtables_baseline_pos = isolation_body.index("ebtables_failures_before = status.failure_count;")
+ebtables_rollback_pos = isolation_body.index("wireless_guest_isolation_ebtables_rollback_required(")
+assert ebtables_baseline_pos < dhcp_read_pos < dhcp_normalize_pos < dhcp_record_pos < dhcp_fallback_pos < dhcp_ebtables_first_pos < ebtables_rollback_pos
+assert "if (dhcp_read_status != 0)" in isolation_body
+assert "i_need_dhcp = 0;" in isolation_body
+assert 'nvram_wlan_get_int(1,"guest_lan_isolate")' not in isolation_compact
+assert 'nvram_wlan_get_int(0,"guest_lan_isolate")' not in isolation_compact
+wl_name_pos = isolation_body.index('"wl_guest_lan_isolate"')
+wl_guard_pos = isolation_body.rfind("#if BOARD_HAS_5G_RADIO", 0, wl_name_pos)
+wl_guard_end = isolation_body.index("#endif", wl_name_pos)
+rt_name_pos = isolation_body.index('"rt_guest_lan_isolate"')
+assert wl_guard_pos < wl_name_pos < wl_guard_end < rt_name_pos
+wl_read = isolation_compact.index('wireless_nvram_get_int_status("wl_guest_lan_isolate"')
+rt_read = isolation_compact.index('wireless_nvram_get_int_status("rt_guest_lan_isolate"')
+policy_error = isolation_compact.index("if(status.first_status!=0)", rt_read)
+policy_return = isolation_compact.index("returnwireless_guest_isolation_status_result(&status);", policy_error)
+first_state_probe = isolation_compact.index("wireless_guest_interface_state_checked(")
+assert wl_read < rt_read < policy_error < policy_return < first_state_probe
+assert isolation_body.count("wireless_guest_interface_state_checked(") == 3
+assert "is_interface_up(" not in isolation_body
+for diagnostic in (
+    "inspect 5GHz guest AP state for LAN isolation",
+    "inspect 2.4GHz guest AP state for LAN isolation",
+    "inspect 2.4GHz/iNIC guest bridge port state",
+):
+    assert diagnostic in isolation_body
+assert "failed_operations=%u" in isolation_body
+
+for signature, finish_label in (
+    ("int\ncontrol_guest_wl(int guest_on, int manual)", "finish_wl"),
+    ("int\ncontrol_guest_rt(int guest_on, int manual)", "finish_rt"),
+):
+    body = function_body(wifi, signature)
+    assert "br_add_del_if(" in body
+    assert "wireless_guest_isolation_status_record(&control_status" in body
+    assert "restart_guest_lan_isolation()" in body
+    assert "rollback_candidate = 1;" in body
+    assert body.count("wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)") == 2
+    assert "rollback_on_unknown = 1;" in body
+    body_compact = "".join(body.split())
+    shared_failure = "wireless_guest_shared_isolation_failure_requires_global_rollback(isolation_status)"
+    global_rollback = "(void)wireless_guest_restart_fail_closed(isolation_status);"
+    local_rollback_guard = "elseif(guest_on&&(rollback_candidate||rollback_on_unknown)&&control_status.first_status!=0){"
+    assert body_compact.count(shared_failure) == 2, f"{signature}: both shared-isolation passes must trigger global rollback"
+    assert body_compact.count(global_rollback) == 2, f"{signature}: both shared-isolation failures must fail closed globally"
+    assert "rollback_on_isolation_failure" not in body
+    assert "wireless_guest_activation_isolation_failure_requires_rollback" not in body
+    first_shared_failure = body_compact.index("if(" + shared_failure + "){")
+    first_global_rollback = body_compact.index(global_rollback, first_shared_failure)
+    local_guard_pos = body_compact.index(local_rollback_guard, first_global_rollback)
+    local_rollback_pos = body_compact.index(
+        "wireless_guest_ap_rollback(ifname_ap,bridge_ifname,NULL,&control_status);",
+        local_guard_pos)
+    second_isolation = body_compact.index(
+        "isolation_status=restart_guest_lan_isolation();", local_rollback_pos)
+    second_shared_failure = body_compact.index(
+        "if(" + shared_failure + ")", second_isolation)
+    second_global_rollback = body_compact.index(global_rollback, second_shared_failure)
+    assert first_shared_failure < first_global_rollback < local_guard_pos < local_rollback_pos
+    assert local_rollback_pos < second_isolation < second_shared_failure < second_global_rollback
+    assert "wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);" in body
+    assert "wireless_guest_isolation_control_result(is_ap_changed, &control_status)" in body
+    down_gate = "if (!wif_control_success(ifname_ap, 0))"
+    down_pos = body.index(down_gate)
+    down_record = body.index("wireless_guest_isolation_status_record(&control_status", down_pos)
+    detach_pos = body.index("br_add_del_if(", down_record)
+    assert down_pos < down_record < detach_pos
+    assert "goto " + finish_label + ";" not in body[down_record:detach_pos]
+
+bring_down = function_body(wifi, "wireless_guest_rollback_bring_down(void *context)")
+verify_down = function_body(wifi, "wireless_guest_rollback_verify_down(void *context)")
+assert "wireless_guest_rollback_should_request_down(status, is_up)" in bring_down
+assert "if (!wif_control_success(rollback->ifname_ap, 0))" in bring_down
+assert "return status != 0 ? status : -EIO;" in bring_down
+assert "wireless_guest_interface_state_checked(rollback->ifname_ap," in bring_down
+assert "wireless_guest_rollback_should_request_down(status, is_up)" in bring_down
+assert "if (!wif_control_success(rollback->ifname_ap, 0))" in bring_down
+assert "wireless_guest_interface_state_checked(rollback->ifname_ap," in verify_down
+assert "if (status != 0)" in verify_down
+assert "is_interface_up(" not in bring_down
+assert "is_interface_up(" not in verify_down
+
+checked_state = function_body(wifi, "wireless_guest_interface_state_checked(const char *ifname, int *is_up)")
+assert "errno = 0;" in checked_state
+assert "interface_error = errno;" in checked_state
+assert "get_interface_flags(ifname)" in checked_state
+assert "wireless_guest_isolation_link_state(interface_flags, interface_error," in checked_state
+assert "ENODEV, IFF_UP, is_up" in checked_state
+
+for signature, main_if in (
+    ("control_guest_wl(int guest_on, int manual)", "IFNAME_5G_MAIN"),
+    ("control_guest_rt(int guest_on, int manual)", "IFNAME_2G_MAIN"),
+):
+    control = function_body(wifi, signature)
+    assert "wireless_guest_interface_state_checked(" + main_if in control
+    assert "wireless_guest_interface_state_checked(ifname_ap, &guest_is_up)" in control
+    # Both the main-radio and guest-VIF probes can be UNKNOWN. An enable
+    # request must route either uncertainty through the fail-closed rollback.
+    assert control.count(
+        "wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)"
+    ) == 2
+    assert "rollback_on_unknown = 1;" in control
+    control_compact = "".join(control.split())
+    main_down_guard = "wireless_guest_main_ap_down_requires_rollback(main_is_up,state_status,guest_is_up)"
+    guest_probe_pos = control_compact.index("wireless_guest_interface_state_checked(ifname_ap,&guest_is_up)")
+    main_down_pos = control_compact.index(main_down_guard)
+    guest_unknown_pos = control_compact.index(
+        "wireless_guest_activation_unknown_requires_rollback(guest_on,state_status)",
+        main_down_pos)
+    assert guest_probe_pos < main_down_pos < guest_unknown_pos
+    assert "guest AP active while main AP is down" in control
+    assert "-ENETDOWN" in control_compact[main_down_pos:guest_unknown_pos]
+    assert "if(guest_on&&!main_is_up)" in control_compact[guest_unknown_pos:]
+    control_compact = "".join(control.split())
+    shared_failure = "wireless_guest_shared_isolation_failure_requires_global_rollback(isolation_status)"
+    global_rollback = "(void)wireless_guest_restart_fail_closed(isolation_status);"
+    assert control_compact.count(shared_failure) == 2
+    assert control_compact.count(global_rollback) == 2
+    assert "rollback_on_isolation_failure" not in control
+    assert "wireless_guest_activation_isolation_failure_requires_rollback" not in control
+    assert "if(" + shared_failure + "){" in control_compact
+    assert "elseif(guest_on&&(rollback_candidate||rollback_on_unknown)&&control_status.first_status!=0){" in control_compact
+    assert "is_interface_up(" not in control
+    assert "if (state_status != 0 || guest_is_up)" in control
+
+rollback_helper = function_body(wifi, "static void\nwireless_guest_ap_rollback(")
+assert "wireless_guest_isolation_status_rollback(status, &ops, &context)" in rollback_helper
+assert "br_add_del_if(IFNAME_BR, rollback->bridge_ifname, 0)" in wifi
+detach = function_body(wifi, "static int\nwireless_guest_rollback_detach_bridge(void *context)")
+assert "rollback->alternate_bridge_ifname" in detach
+detach_compact = "".join(detach.split())
+assert "wireless_guest_bridge_detach_status(br_add_del_if(IFNAME_BR,rollback->bridge_ifname,0))" in detach_compact
+assert "wireless_guest_bridge_detach_status(br_add_del_if(IFNAME_BR,rollback->alternate_bridge_ifname,0))" in detach_compact
+assert "test_absent_guest_bridge_port_cleanup_is_idempotent" in regression
+assert "wireless_guest_bridge_detach_status" in policy
+detach_compact = "".join(detach.split())
+assert "br_add_del_if(IFNAME_BR,rollback->alternate_bridge_ifname,0)" in detach_compact
+rt_rollback = function_body(wifi, "static void\nwireless_guest_rt_ap_rollback(")
+assert "get_ap_mode_status(&is_ap_mode)" in rt_rollback
+assert "wireless_guest_rt_bridge_cleanup_mask(" in rt_rollback
+assert "IFNAME_2G_GUEST" in rt_rollback and "IFNAME_INIC_GUEST_VLAN" in rt_rollback
+assert "wireless_guest_rt_interface_ifname()" in rt_rollback
+rt_interface = function_body(wifi, "wireless_guest_rt_interface_ifname(void)")
+assert "return IFNAME_INIC_GUEST;" in rt_interface
+assert "return IFNAME_2G_GUEST;" in rt_interface
+boot_rollback = function_body(wifi, "wireless_guest_init_bridge_fail_closed(int rt_guest_was_up,")
+assert boot_rollback.count("wireless_guest_bridge_startup_rollback_candidate(") == 2
+assert "guest_isolation_failed" in boot_rollback
+assert "if (!startup_failed || (!rollback_rt && !rollback_wl))" in boot_rollback
+assert "rt_guest_was_up, rt_guest_start_attempted" in boot_rollback
+assert "wl_guest_was_up, wl_guest_start_attempted" in boot_rollback
+restart_isolation = function_body(wifi, "int\nrestart_guest_lan_isolation(void)")
+assert "const char *rt_ifname_ap = wireless_guest_rt_interface_ifname();" in restart_isolation
+assert "wireless_guest_interface_state_checked(rt_ifname_ap," in restart_isolation
+assert "wireless_guest_interface_state_checked(rt_ifname_guest," in restart_isolation
+assert restart_isolation.index("wireless_guest_interface_state_checked(rt_ifname_ap,") < restart_isolation.index("rt_ifname_guest = IFNAME_INIC_GUEST_VLAN") < restart_isolation.index("wireless_guest_interface_state_checked(rt_ifname_guest,")
+assert "wireless_guest_interface_state_checked(rt_ifname_guest," in restart_isolation.replace(
+    "wireless_guest_interface_state_checked(rt_ifname_ap,", "wireless_guest_interface_state_checked(rt_ifname_guest,", 1
+)
+rt_control = function_body(wifi, "int\ncontrol_guest_rt(int guest_on, int manual)")
+assert "const char *ifname_ap = wireless_guest_rt_interface_ifname();" in rt_control
+assert "bridge_ifname = wireless_guest_rt_bridge_ifname(is_ap_mode);" in rt_control
+rt_control_compact = "".join(rt_control.split())
+assert "if(ap_mode_known){" in rt_control_compact
+known_cleanup_pos = rt_control_compact.index("if(ap_mode_known){")
+known_detach_pos = rt_control_compact.index("operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);", known_cleanup_pos)
+known_record_pos = rt_control_compact.index(
+    'wireless_guest_isolation_record(&control_status,"detach2.4GHzguestbridgeportfromLANbridge",operation_status);',
+    known_detach_pos)
+assert known_cleanup_pos < known_detach_pos < known_record_pos
+dual_port_cleanup = "wireless_guest_ap_rollback(ifname_ap,IFNAME_2G_GUEST,IFNAME_INIC_GUEST_VLAN,&control_status);"
+assert rt_control_compact.count(dual_port_cleanup) == 2
+mode_status_pos = rt_control.index("if (ap_mode_status == 0)")
+mode_cleanup_pos = rt_control.index("wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,", mode_status_pos)
+mode_return_pos = rt_control.index("return wireless_guest_isolation_control_result(0, &control_status);", mode_cleanup_pos)
+assert mode_status_pos < mode_cleanup_pos < mode_return_pos
+assert "wireless_guest_rt_ap_rollback(&status)" in boot_rollback
+assert "restart_guest_lan_isolation()" in boot_rollback
+rt_bridge = function_body(wifi, "static const char *\nwireless_guest_rt_bridge_ifname(int is_ap_mode)")
+assert "if (!is_ap_mode)" in rt_bridge and "IFNAME_INIC_GUEST_VLAN" in rt_bridge
+
+restart_rollback = function_body(wifi, "static int\nwireless_guest_restart_fail_closed(int isolation_status)")
+assert "wireless_guest_restart_isolation_rollback_mask(" in restart_rollback
+assert "WIRELESS_GUEST_RESTART_ROLLBACK_5G" in restart_rollback
+assert "WIRELESS_GUEST_RESTART_ROLLBACK_2G" in restart_rollback
+assert "wireless_guest_ap_rollback(IFNAME_5G_GUEST" in restart_rollback
+assert "wireless_guest_rt_ap_rollback(&status)" in restart_rollback
+assert "restart_peer" not in restart_rollback
+assert "restart_guest_lan_isolation()" in restart_rollback
+assert "test_wireless_restart_isolation_failure_rolls_back_all_guest_bands" in regression
+
+for signature in ("int\nrestart_wifi_wl(int radio_on, int need_reload_conf)",
+                  "int\nrestart_wifi_rt(int radio_on, int need_reload_conf)"):
+    body = function_body(wifi, signature)
+    assert "wireless_guest_restart_fail_closed(" in body
+m2u_control = function_body(
+    wifi, "static inline int\nwif_control_m2u(int is_aband, const char *wifname)")
+m2u_compact = "".join(m2u_control.split())
+assert "wireless_nvram_get_int_status(nvram_key, &i_m2u)" in m2u_control
+assert 'is_aband ? "wl_IgmpSnEnable" : "rt_IgmpSnEnable"' in m2u_control
+assert "if (read_status != 0)" in m2u_control
+assert "return -read_status;" in m2u_control
+assert "return brport_set_m2u(wifname, !!i_m2u);" in m2u_control
+assert m2u_compact.index("wireless_nvram_get_int_status(") < m2u_compact.index("if(read_status!=0)") < m2u_compact.index("return-read_status;") < m2u_compact.index("brport_set_m2u(")
+assert "nvram_wlan_get_int" not in m2u_control
+
+for signature in ("int\nrestart_wifi_wl(int radio_on, int need_reload_conf)",
+                  "int\nrestart_wifi_rt(int radio_on, int need_reload_conf)"):
+    body = function_body(wifi, signature)
+    compact = "".join(body.split())
+    assert "isolation_status=restart_guest_lan_isolation();" in compact
+    assert "intrestart_status=0;" in compact
+    assert "returnwireless_radio_restart_status(isolation_status,restart_status);" in compact
+
+init_bridge = function_body(lan, "int\ninit_bridge(int is_ap_mode, int *switch_wan_status)")
+assert 'rc_bridge_init_record(&bridge_status, "guest LAN isolation", guest_isolation_status);' in init_bridge
+init_bridge_compact = " ".join(init_bridge.split())
+assert "if (switch_wan_status) *switch_wan_status = EIO;" in init_bridge_compact
+assert "int switch_config_status = 0;" in init_bridge_compact
+assert "switch_vlan_setup_status" not in init_bridge_compact
+vlan_config = init_bridge_compact.index("operation_status = switch_config_vlan(1);")
+vlan_aggregate = init_bridge_compact.index("switch_config_status = rc_first_service_start_status( switch_config_status, operation_status);", vlan_config)
+vlan_record = init_bridge_compact.index('rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);', vlan_aggregate)
+switch_aggregations = []
+for switch_call in ("operation_status = switch_config_base();", "operation_status = switch_config_storm();", "operation_status = switch_config_link();"):
+    call_pos = init_bridge_compact.index(switch_call)
+    aggregate_pos = init_bridge_compact.index("switch_config_status = rc_first_service_start_status( switch_config_status, operation_status);", call_pos)
+    switch_aggregations.append((call_pos, aggregate_pos))
+    assert call_pos < aggregate_pos
+phy_reconcile = init_bridge_compact.index("switch_power_status = rc_bridge_init_switch_phy_reconcile(")
+wan_ready_publish = init_bridge_compact.index("*switch_wan_status = rc_bridge_init_wan_readiness_status(", phy_reconcile)
+assert vlan_config < vlan_aggregate < vlan_record
+assert all(vlan_record < call < aggregate < phy_reconcile for call, aggregate in switch_aggregations)
+assert phy_reconcile < wan_ready_publish
+assert "*switch_wan_status = rc_bridge_init_wan_readiness_status( switch_config_status, switch_power_status);" in init_bridge_compact
+assert "rc_bridge_init_wan_readiness_status(ENXIO, 0) == ENXIO" in bridge_regression
+assert "rc_bridge_init_wan_readiness_status" in bridge_policy
+assert "test_wan_readiness_requires_confirmed_switch_isolation_and_phy" in bridge_regression
+assert "rt_guest_state_status = wireless_guest_rt_guest_is_up(&rt_guest_was_up);" in init_bridge
+assert "wl_guest_state_status = wireless_guest_wl_guest_is_up(&wl_guest_was_up);" in init_bridge
+assert '"inspect 2.4GHz guest AP before startup"' in init_bridge
+assert '"inspect 5GHz guest AP before startup"' in init_bridge
+assert "if (rt_guest_state_status == 0)" in init_bridge
+assert "if (wl_guest_state_status == 0)" in init_bridge
+assert "rt_guest_start_attempted = rt_radio_on != 0;" in init_bridge
+assert "wl_guest_start_attempted = wl_radio_on != 0;" in init_bridge
+assert "rt_ap_start_status = start_wifi_ap_rt(rt_radio_on);" in init_bridge
+assert "wl_ap_start_status = start_wifi_ap_wl(wl_radio_on);" in init_bridge
+assert "wireless_guest_init_bridge_fail_closed(" in init_bridge
+assert "guest_isolation_status != 0" in init_bridge
+assert "int guest_isolation_failed);" in rc_header
+bridge_rollback = function_body(
+    wifi, "int\nwireless_guest_init_bridge_fail_closed("
+)
+assert bridge_rollback.count("wireless_guest_bridge_startup_rollback_candidate(") == 2
+rt_snapshot_pos = init_bridge.index(
+    "rt_guest_state_status = wireless_guest_rt_guest_is_up(&rt_guest_was_up);")
+wl_snapshot_pos = init_bridge.index(
+    "wl_guest_state_status = wireless_guest_wl_guest_is_up(&wl_guest_was_up);")
+rt_start_pos = init_bridge.index("rt_ap_start_status = start_wifi_ap_rt(rt_radio_on);")
+wl_start_pos = init_bridge.index("wl_ap_start_status = start_wifi_ap_wl(wl_radio_on);")
+isolation_pos = init_bridge.index("guest_isolation_status = restart_guest_lan_isolation();")
+rollback_pos = init_bridge.index("wireless_guest_init_bridge_fail_closed(")
+assert rt_snapshot_pos < rt_start_pos < isolation_pos < rollback_pos
+assert wl_snapshot_pos < wl_start_pos < isolation_pos < rollback_pos
+assert init_bridge.index("guest_isolation_status != 0") > isolation_pos
+init_bridge_tokens = "".join(init_bridge.split())
+assert "wireless_guest_init_bridge_fail_closed(rt_guest_was_up,wl_guest_was_up,rt_guest_start_attempted,wl_guest_start_attempted,1,guest_isolation_status!=0);" in init_bridge_tokens
+
+notification_body = function_body(rc_source, "handle_notifications(void)")
+for call in (
+    "control_guest_wl(guest_on, 1)",
+    "control_guest_rt(guest_on, 1)",
+    "control_guest_wl(1, 0)",
+    "control_guest_wl(0, 0)",
+    "control_guest_rt(1, 0)",
+    "control_guest_rt(0, 0)",
+):
+    assert call + " < 0" in notification_body, call
+
+for test_name in (
+    "test_empty_and_success_status",
+    "test_first_failure_and_independent_later_operations",
+    "test_positive_system_wait_status_is_a_failure",
+    "test_later_failures_do_not_replace_first_error",
+    "test_control_result_preserves_changed_boolean_only_on_success",
+    "test_fail_closed_rollback_attempts_every_step",
+    "test_fail_closed_rollback_success_and_invalid_ops",
+    "test_startup_rollback_tracks_only_interfaces_started_here",
+    "test_bridge_startup_rollback_includes_preexisting_aps_on_isolation_failure",
+    "test_unknown_guest_link_state_still_requests_down",
+    "test_guest_activation_unknown_link_state_requires_rollback",
+    "test_guest_vif_must_be_down_when_main_ap_is_down",
+    "test_shared_guest_isolation_failure_rolls_back_all_guest_bands",
+    "test_rt_rollback_bridge_plan_covers_unknown_mode",
+    "test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps",
+    "test_unknown_ap_dhcp_state_is_reported_and_dropped",
+    "test_null_status_is_fail_safe",
+):
+    assert test_name in regression
+assert "wireless_guest_isolation_status_record" in policy
+assert "wireless_guest_isolation_status_rollback" in policy
+assert "wireless_guest_rollback_should_request_down" in policy
+assert "wireless_guest_rt_bridge_cleanup_mask" in policy
+assert "wireless_guest_isolation_ebtables_rollback_required" in policy
+assert "wireless_guest_startup_rollback_candidate" in policy
+assert "interface_error != absent_error" in policy
+
+
+for signature, operations in (
+    ("start_wifi_ap_wl(int radio_on)", (
+        "wireless_radio_status_success(wif_control_m2u(1, IFNAME_5G_MAIN))",
+        "wireless_radio_status_success(wif_control_m2u(1, IFNAME_5G_GUEST))",
+    )),
+    ("start_wifi_ap_rt(int radio_on)", (
+        "wireless_radio_status_success(wif_control_m2u(0, IFNAME_2G_MAIN))",
+        "wireless_radio_status_success(wif_control_m2u(0, IFNAME_2G_GUEST))",
+    )),
+):
+    startup = function_body(wifi, signature)
+    for operation in operations:
+        assert operation in startup, operation
+        assert "wireless_radio_startup_status(all_started," in startup
+
+guest_commands = {
+    'radio2_guest_enable': 'ret = manual_change_guest_rt(1) < 0 ? -1 : 0;',
+    'radio2_guest_disable': 'ret = manual_change_guest_rt(0) < 0 ? -1 : 0;',
+    'radio5_guest_enable': 'ret = manual_change_guest_wl(1) < 0 ? -1 : 0;',
+    'radio5_guest_disable': 'ret = manual_change_guest_wl(0) < 0 ? -1 : 0;',
+}
+for command, status_assignment in guest_commands.items():
+    branch = rc_source.index('!strcmp(base, "' + command + '")')
+    next_branch = rc_source.find('\n\telse if ', branch)
+    if next_branch < 0:
+        next_branch = len(rc_source)
+    assert status_assignment in rc_source[branch:next_branch], command
+assert "return ret;" in function_body(rc_source, "int\nmain(int argc, char **argv)")
+# AP-client radio restart must surface any dependent WAN recovery failure.
+apcli_wan = function_body(wifi, "static int\ncheck_apcli_wan(int is_5g, int radio_on, int peer_restarted, int peer_radio_on)")
+assert "ap_mode_status = get_ap_mode_status(&is_ap_mode);" in apcli_wan
+assert "if (ap_mode_status != 0)" in apcli_wan
+assert "if (is_ap_mode)" in apcli_wan and "return 0;" in apcli_wan
+assert '#include "wan_ifname_policy.h"' in wifi
+apcli_wan_compact = "".join(apcli_wan.split())
+apcli_mode_read_at = apcli_wan_compact.index("ap_mode_status=get_ap_mode_status(&is_ap_mode)")
+apcli_mode_error_at = apcli_wan_compact.index("if(ap_mode_status!=0)", apcli_mode_read_at)
+apcli_manual_read_at = apcli_wan_compact.index("get_wan_unit_value_copy_status(0,\"ifname\",man_ifname_nvram,sizeof(man_ifname_nvram))")
+apcli_manual_error_at = apcli_wan_compact.index("if(ifname_status!=0)", apcli_manual_read_at)
+apcli_manual_copy_at = apcli_wan_compact.index("wan_ifname_copy(man_ifname,sizeof(man_ifname),man_ifname_nvram)")
+apcli_manual_copy_error_at = apcli_wan_compact.index("if(ifname_status!=0)", apcli_manual_copy_at)
+apcli_restart_at = apcli_wan_compact.index("full_restart_wan()")
+assert (apcli_mode_read_at < apcli_mode_error_at < apcli_manual_read_at <
+        apcli_manual_error_at < apcli_manual_copy_at < apcli_manual_copy_error_at <
+        apcli_restart_at and
+        "man_ifname[0]='\\0';" in apcli_wan_compact and
+        "get_man_ifname(0)" not in apcli_wan and
+        "errno=ifname_status;" in apcli_wan_compact), (
+    "AP-client restart decision must use verified router mode and checked manual-interface identity"
+)
+assert "status = full_restart_wan();" in apcli_wan
+assert "status = try_wan_reconnect(1, 0);" in apcli_wan
+assert "wireless_restart_apcli_wan_reconnect_required(" in apcli_wan
+assert "if (status != 0)" in apcli_wan and "return status;" in apcli_wan
+assert "WAN recovery after %s AP-client radio restart failed" in apcli_wan
+for signature, band, peer_band in (
+    ("int\nrestart_wifi_wl(int radio_on, int need_reload_conf)", 1, "rt_radio_on"),
+    ("int\nrestart_wifi_rt(int radio_on, int need_reload_conf)", 0, "wl_radio_on"),
+):
+    restart = function_body(wifi, signature)
+    compact = "".join(restart.split())
+    expected = f"check_apcli_wan({band},radio_on,need_reload_conf,{peer_band})"
+    fallback = f"check_apcli_wan({band},radio_on,0,0)"
+    assert expected in compact, expected
+    assert fallback in compact, fallback
+    assert "wireless_radio_restart_status(isolation_status,wan_status)" in compact
+assert "test_apcli_wan_recovery_failure_is_reported" in (
+    RC / "tests/wireless_radio_policy.c"
+).read_text()
+print("Guest-LAN bridge, ebtables and PID-1 status propagation contract: PASS")
+
+
+# AP-client startup must consume all routing selectors from one checked
+# NVRAM generation, and it must fail closed before touching the interface.
+apcli_cleanup = function_body(wifi, "static int\nwireless_apcli_start_fail(const char *ifname, int bridge_managed,")
+assert "wireless_apcli_start_cleanup_run(" in apcli_cleanup
+assert apcli_cleanup.index("wireless_apcli_start_cleanup_run(") < apcli_cleanup.index(
+    "if (interface_status != 0)"
+) < apcli_cleanup.index("if (bridge_status != 0)")
+
+apcli_start_snapshot = function_body(
+    wifi, "static int\nwireless_apcli_start_snapshot_status(int is_5g, int radio_on,"
+)
+apcli_start_snapshot_compact = "".join(apcli_start_snapshot.split())
+for token in (
+    "nvram_transaction_begin(&transaction)",
+    "wireless_apcli_snapshot_int(&transaction,mode_key,&mode_value)",
+    "wireless_apcli_snapshot_text(&transaction,ssid_key,ssid,sizeof(ssid))",
+    "wireless_apcli_snapshot_int(&transaction,wisp_key,&wisp_enabled)",
+    "wireless_apcli_snapshot_int(&transaction,sta_auto_key,&sta_auto_value)",
+    "wireless_apcli_snapshot_text(&transaction,route_mode_key,route_mode,sizeof(route_mode))",
+    "nvram_transaction_end(&transaction)",
+    "wireless_apcli_start_snapshot_resolve(",
+):
+    assert token in apcli_start_snapshot_compact
+assert "if(wisp_status==0&&check_ap_mode)" in apcli_start_snapshot_compact
+assert "if(sta_auto_status==0&&wisp_enabled)" in apcli_start_snapshot_compact
+assert "if(status==0&&end_status!=0)status=end_status;" in apcli_start_snapshot_compact
+
+for signature, band, bridge_mode in (
+    ("start_wifi_apcli_wl(int radio_on)", "1", "1"),
+    ("start_wifi_apcli_rt(int radio_on)", "0", "bridge_managed"),
+):
+    body = function_body(wifi, signature)
+    compact = "".join(body.split())
+    snapshot_call = (
+        "wireless_apcli_start_snapshot_status("
+        + band + ",radio_on," + bridge_mode
+        + ",&i_mode_x,&ssid_configured,&is_wisp,&is_ap_mode,&sta_auto)"
+    )
+    assert snapshot_call in compact
+    assert "wireless_nvram_get_int_status(" not in body
+    assert "get_ap_mode_status(&is_ap_mode)" not in body
+    assert "nvram_wlan_get_int(" not in body
+    assert "wireless_apcli_start_fail(ifname_apcli," in body
+    assert "if (mode_status != 0)" in body
+    assert "failed to configure APCLI auto-connect" in body
+    assert "if(sta_auto)" in compact
+    assert compact.index(snapshot_call) < compact.index("wif_control_success(ifname_apcli,1)")
+
+assert "if (!all_started)" in function_body(wifi, "start_wifi_apcli_wl(int radio_on)")
+assert "if (!all_started)" in function_body(wifi, "start_wifi_apcli_rt(int radio_on)")
+assert "test_apcli_rollback_attempts_both_steps_and_preserves_primary_error" in (
+    RC / "tests/wireless_radio_policy.c"
+).read_text()
+
+
+# WAN recovery must classify AP-client WISP state from one checked NVRAM
+# generation. Keep conditional reads short-circuited and invalidate results
+# when the transaction cannot be closed.
+apcli_snapshot_get = function_body(
+    wifi, "static int\nwireless_apcli_snapshot_get("
+)
+assert "nvram_transaction_get(" in apcli_snapshot_get
+assert "return -1;" in apcli_snapshot_get
+assert "nvram_get_checked(" not in apcli_snapshot_get
+for signature in (
+    "static int\nwireless_apcli_snapshot_int(",
+    "static int\nwireless_apcli_snapshot_text(",
+):
+    snapshot_reader = function_body(wifi, signature)
+    assert "rc_wan_nvram_copy_value(" in snapshot_reader
+apcli_band = function_body(
+    wifi, "static int\nwireless_apcli_wisp_band_status("
+)
+assert "wireless_apcli_wisp_config_resolve(" in apcli_band
+for key in (
+    "rt_mode_x", "rt_radio_x", "rt_sta_wisp", "rt_sta_ssid",
+    "wl_mode_x", "wl_radio_x", "wl_sta_wisp", "wl_sta_ssid",
+):
+    assert key in apcli_band
+for earlier_gate, later_read in (
+    ("mode_status == 0 && (mode_x == 3 || mode_x == 4)", "radio_key"),
+    ("radio_status == 0 && radio_enabled", "wisp_key"),
+    ("wisp_status == 0 && wisp_enabled", "ssid_key"),
+):
+    assert earlier_gate in apcli_band and later_read in apcli_band
+
+apcli_classifier = function_body(
+    wifi, "int\nget_apcli_wisp_ifname_status("
+)
+apcli_classifier_compact = "".join(apcli_classifier.split())
+begin_pos = apcli_classifier_compact.index("nvram_transaction_begin(&transaction)")
+two_ghz_pos = apcli_classifier_compact.find("wireless_apcli_wisp_band_status(&transaction,0,&is_wisp)")
+five_ghz_pos = apcli_classifier_compact.find("wireless_apcli_wisp_band_status(&transaction,1,&is_wisp)")
+end_pos = apcli_classifier_compact.index("nvram_transaction_end(&transaction)")
+assert two_ghz_pos < 0 or begin_pos < two_ghz_pos < end_pos
+assert five_ghz_pos < 0 or begin_pos < five_ghz_pos < end_pos
+assert end_pos > begin_pos
+assert "gotoread_failed;" in apcli_classifier_compact
+assert "if(status!=0)gotoread_failed;" in apcli_classifier_compact
+assert "if(status==0)status=end_status;" in apcli_classifier_compact
+assert apcli_classifier_compact.index("*p_wisp_ifname=NULL;") < begin_pos
+assert "wireless_nvram_get_int_status(" not in apcli_classifier
+assert "wireless_nvram_get_text_status(" not in apcli_classifier
+assert "nvram_get_checked(" not in apcli_classifier
+assert "test_apcli_wisp_config_resolve_preserves_staged_read_errors" in (
+    RC / "tests/wireless_radio_policy.c"
+).read_text()

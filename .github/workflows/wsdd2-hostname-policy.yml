@@ -1,0 +1,33 @@
+name: wsdd2 hostname boundary regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/wsdd2-hostname-policy.yml"
+      - "trunk/user/wsdd2/src/wsdd2.c"
+      - "trunk/user/wsdd2/src/wsd_hostname_policy.h"
+      - "trunk/user/wsdd2/src/tests/wsd_hostname_policy_test.c"
+      - "scripts/test_wsdd2_hostname_policy.sh"
+      - "scripts/check_wsdd2_hostname_policy.py"
+  pull_request:
+    paths:
+      - ".github/workflows/wsdd2-hostname-policy.yml"
+      - "trunk/user/wsdd2/src/wsdd2.c"
+      - "trunk/user/wsdd2/src/wsd_hostname_policy.h"
+      - "trunk/user/wsdd2/src/tests/wsd_hostname_policy_test.c"
+      - "scripts/test_wsdd2_hostname_policy.sh"
+      - "scripts/check_wsdd2_hostname_policy.py"
+
+permissions:
+  contents: read
+
+jobs:
+  hostname-boundary:
+    name: WSDD2 bounded hostname acquisition
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run GNU89 ASan/UBSan hostname boundary regression and source contract
+        run: sh scripts/test_wsdd2_hostname_policy.sh

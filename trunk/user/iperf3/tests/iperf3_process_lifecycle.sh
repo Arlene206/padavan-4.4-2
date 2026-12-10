@@ -1,0 +1,312 @@
+#!/bin/sh
+set -eu
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+SCRIPT="$SCRIPT_DIR/../iperf3.sh"
+TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/iperf3-process.XXXXXX")
+trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
+
+BIN_DIR="$TMP_DIR/bin"
+PROC_ROOT="$TMP_DIR/proc"
+EVENTS="$TMP_DIR/events"
+mkdir -p "$BIN_DIR" "$PROC_ROOT/1"
+: > "$EVENTS"
+IPERF3_TEST_LOGS="$TMP_DIR/logger.log"
+: > "$IPERF3_TEST_LOGS"
+export IPERF3_TEST_LOGS
+
+write_stat() {
+    printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\n' \
+        "$1" "$2" "${3:-100}" > "$PROC_ROOT/$1/stat"
+}
+write_stat 1 init
+
+cat > "$BIN_DIR/start-stop-daemon" <<'STUB'
+#!/bin/sh
+printf 'start:%s\n' "$*" >> "$IPERF3_TEST_EVENTS"
+exit "${IPERF3_LAUNCH_STATUS:-0}"
+STUB
+
+cat > "$BIN_DIR/killall" <<'STUB'
+#!/bin/sh
+printf 'killall:%s\n' "$*" >> "$IPERF3_TEST_EVENTS"
+exit 99
+STUB
+
+cat > "$BIN_DIR/busybox" <<'STUB'
+#!/bin/sh
+[ "$1" = "kill" ] || exit 99
+shift
+printf 'signal:%s %s\n' "$1" "$2" >> "$IPERF3_TEST_EVENTS"
+case "${IPERF3_KILL_MODE:-graceful}:$1" in
+    term-stalls:-TERM|kill-fails:-TERM) ;;
+    term-fails:-TERM|kill-fails:-KILL) exit 8 ;;
+    *:-TERM|*:-KILL) rm -rf "$IPERF3_PROC_ROOT/$2" ;;
+    *) exit 2 ;;
+esac
+STUB
+
+cat > "$BIN_DIR/sleep" <<'STUB'
+#!/bin/sh
+exit 0
+STUB
+
+cat > "$BIN_DIR/logger" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$*" >> "$IPERF3_TEST_LOGS"
+case "$*" in
+    *"launcher returned success but no server process appeared"*)
+        if [ "${IPERF3_TEST_LATE_PID:-0}" = 1 ]; then
+            mkdir -p "$IPERF3_PROC_ROOT/398"
+            printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\n' \
+                398 iperf3 39800 > "$IPERF3_PROC_ROOT/398/stat"
+            ln -s "$IPERF3_BIN" "$IPERF3_PROC_ROOT/398/exe"
+            printf '%s\000-s\000' "$IPERF3_BIN" > "$IPERF3_PROC_ROOT/398/cmdline"
+        fi
+        ;;
+esac
+exit 0
+STUB
+chmod 700 "$BIN_DIR/"*
+
+: > "$TMP_DIR/iperf3"
+chmod 700 "$TMP_DIR/iperf3"
+export IPERF3_TEST_EVENTS="$EVENTS" IPERF3_PROC_ROOT="$PROC_ROOT"
+export IPERF3_BIN="$TMP_DIR/iperf3"
+PATH="$BIN_DIR:$PATH"
+export PATH
+
+fail() {
+    echo "iperf3 process lifecycle regression: FAIL: $*" >&2
+    exit 1
+}
+
+run_action() {
+    sh "$SCRIPT" "$1"
+}
+
+# Source production functions for a deterministic signal-time PID-reuse test.
+sed '/^case "$1" in/,$d' "$SCRIPT" > "$TMP_DIR/functions.sh"
+. "$TMP_DIR/functions.sh"
+
+readlink() {
+    if [ "${IPERF3_SCAN_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
+       [ "$#" -eq 1 ] &&
+       [ "$1" = "$IPERF3_PROC_ROOT/331/exe" ] &&
+       [ ! -e "$IPERF3_SCAN_REUSE_TRIGGERED" ]; then
+        : > "$IPERF3_SCAN_REUSE_TRIGGERED"
+        write_stat 330 iperf3 200
+    fi
+    if [ "${IPERF3_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
+       [ "$#" -eq 1 ] &&
+       [ "$1" = "$IPERF3_PROC_ROOT/328/exe" ] &&
+       [ ! -e "$IPERF3_REUSE_TRIGGERED" ]; then
+        : > "$IPERF3_REUSE_TRIGGERED"
+        printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 101\n' \
+            328 iperf3 > "$IPERF3_PROC_ROOT/328/stat"
+    fi
+    /usr/bin/readlink "$@"
+}
+
+# Create a server-shaped procfs fixture. Matching comm alone is insufficient:
+# executable path, server argv and start_time must all be available.
+write_server() {
+    pid="$1"
+    mode="${2:-server}"
+    mkdir -p "$PROC_ROOT/$pid"
+    write_stat "$pid" iperf3
+    ln -s "$IPERF3_BIN" "$PROC_ROOT/$pid/exe"
+    case "$mode" in
+        server) printf '%s\000-s\000' "$IPERF3_BIN" > "$PROC_ROOT/$pid/cmdline" ;;
+        client) printf '%s\000-c\000127.0.0.1\000' "$IPERF3_BIN" > "$PROC_ROOT/$pid/cmdline" ;;
+    esac
+}
+
+# Exact executable + server argv is recognized and stopped by PID only.
+write_server 321
+if run_action start; then
+    :
+else
+    action_status=$?
+    fail "verified server was not accepted as RUNNING (status=$action_status)"
+fi
+[ ! -s "$EVENTS" ] || fail "duplicate start was launched for a live server"
+run_action stop || fail "verified server was not stopped"
+grep -Fqx 'signal:-TERM 321' "$EVENTS" || fail "TERM was not sent to the exact server PID"
+[ ! -d "$PROC_ROOT/321" ] || fail "stop fixture did not remove the verified server"
+[ "$(grep -c '^killall:' "$EVENTS" || :)" -eq 0 ] || fail "stop used process-name-wide killall"
+
+# Same comm and argv are insufficient when the executable is another file.
+: > "$TMP_DIR/not-iperf3"
+mkdir -p "$PROC_ROOT/322"
+write_stat 322 iperf3
+ln -s "$TMP_DIR/not-iperf3" "$PROC_ROOT/322/exe"
+printf '%s\000-s\000' "$IPERF3_BIN" > "$PROC_ROOT/322/cmdline"
+run_action stop || fail "same-name executable impostor should be treated as absent"
+[ "$(grep -c '^signal:' "$EVENTS")" -eq 1 ] || fail "same-name impostor was signalled"
+
+# The exact binary running in client mode is not the managed server.
+rm -rf "$PROC_ROOT/322"
+write_server 323 client
+run_action stop || fail "iperf3 client must not be treated as the managed server"
+[ "$(grep -c '^signal:' "$EVENTS")" -eq 1 ] || fail "iperf3 client was signalled"
+
+# A matching comm and executable with missing argv metadata is UNKNOWN.
+rm -rf "$PROC_ROOT/323"
+mkdir -p "$PROC_ROOT/324"
+write_stat 324 iperf3
+ln -s "$IPERF3_BIN" "$PROC_ROOT/324/exe"
+: > "$PROC_ROOT/324/cmdline"
+if run_action stop; then
+    fail "missing server argv metadata was accepted as ABSENT"
+else
+    action_status=$?
+fi
+[ "$action_status" -eq 2 ] || fail "missing argv metadata returned $action_status, expected UNKNOWN"
+[ "$(grep -c '^signal:' "$EVENTS")" -eq 1 ] || fail "UNKNOWN argv metadata authorized a signal"
+
+# An incomplete unrelated proc entry is also UNKNOWN and blocks lifecycle ops.
+mkdir -p "$PROC_ROOT/404"
+if run_action start; then
+    fail "startup accepted an incomplete procfs inventory"
+else
+    action_status=$?
+fi
+[ "$action_status" -eq 2 ] || fail "incomplete startup inventory returned $action_status, expected 2"
+if run_action stop; then
+    fail "stop accepted an incomplete procfs inventory"
+else
+    action_status=$?
+fi
+[ "$action_status" -eq 2 ] || fail "incomplete stop inventory returned $action_status, expected 2"
+[ "$(grep -c '^signal:' "$EVENTS")" -eq 1 ] || fail "UNKNOWN procfs state authorized an extra signal"
+
+# A stubborn verified server receives TERM then KILL after the bounded wait.
+rm -rf "$PROC_ROOT/404" "$PROC_ROOT/324"
+write_server 325
+IPERF3_KILL_MODE=term-stalls run_action stop || fail "stubborn server did not complete force-stop"
+[ "$(grep -Fxc 'signal:-TERM 325' "$EVENTS")" -eq 1 ] || fail "graceful TERM was not sent exactly once"
+[ "$(grep -Fxc 'signal:-KILL 325' "$EVENTS")" -eq 1 ] || fail "validated KILL escalation was not sent exactly once"
+[ ! -d "$PROC_ROOT/325" ] || fail "force-stop fixture did not remove the server"
+[ "$(grep -c '^killall:' "$EVENTS" || :)" -eq 0 ] || fail "a stop path used process-name-wide killall"
+
+# Signal helper failures must reach func_stop instead of being discarded.
+write_server 326
+export IPERF3_KILL_MODE=term-fails
+if run_action stop; then
+    fail "failed TERM signal was reported as a successful stop"
+else
+    action_status=$?
+fi
+unset IPERF3_KILL_MODE
+[ "$action_status" -eq 2 ] || fail "failed TERM returned $action_status, expected UNKNOWN/error 2"
+[ "$(grep -Fxc 'signal:-TERM 326' "$EVENTS")" -eq 1 ] || fail "failed TERM attempt was not recorded"
+[ "$(grep -Fxc 'signal:-KILL 326' "$EVENTS" || :)" -eq 0 ] || fail "KILL was attempted after TERM failed"
+[ -d "$PROC_ROOT/326" ] || fail "failed TERM unexpectedly removed the server fixture"
+rm -rf "$PROC_ROOT/326"
+
+# The same contract applies to a failed force-kill after a stubborn TERM.
+write_server 327
+export IPERF3_KILL_MODE=kill-fails
+if run_action stop; then
+    fail "failed KILL signal was reported as a successful stop"
+else
+    action_status=$?
+fi
+unset IPERF3_KILL_MODE
+[ "$action_status" -eq 2 ] || fail "failed KILL returned $action_status, expected UNKNOWN/error 2"
+[ "$(grep -Fxc 'signal:-TERM 327' "$EVENTS")" -eq 1 ] || fail "stubborn server did not receive TERM"
+[ "$(grep -Fxc 'signal:-KILL 327' "$EVENTS")" -eq 1 ] || fail "failed KILL attempt was not recorded"
+[ -d "$PROC_ROOT/327" ] || fail "failed KILL unexpectedly removed the server fixture"
+rm -rf "$PROC_ROOT/327"
+
+# Confirmed ABSENT permits the normal launcher; the fake launcher does not
+# create a daemon, so the bounded startup readiness check must fail.
+if run_action start; then
+    action_status=0
+else
+    action_status=$?
+fi
+[ "$action_status" -eq 1 ] || fail "mock launcher without a daemon returned $action_status, expected 1"
+grep -Fq 'start:-S -b -x ' "$EVENTS" || fail "confirmed ABSENT state did not invoke the launcher"
+
+# Recycle the PID during the executable-link lookup. The post-lookup stat
+# sample must reject the mixed identity before any PID-scoped signal.
+rm -rf "$PROC_ROOT/321"
+write_server 328
+IPERF3_EXPECTED_EXE=$(/usr/bin/readlink -f "$IPERF3_BIN")
+IPERF3_REUSE_TRIGGERED="$TMP_DIR/reuse-triggered"
+export IPERF3_REUSE_TRIGGERED
+: > "$EVENTS"
+IPERF3_REUSE_DURING_EXE_LOOKUP=1
+export IPERF3_REUSE_DURING_EXE_LOOKUP
+if iperf3_signal_one 328 100 -TERM; then
+    fail "PID replacement during executable lookup was accepted"
+else
+    action_status=$?
+fi
+[ "$action_status" -eq 1 ] || fail "PID-reuse race should be a replaced identity (status=$action_status)"
+[ -e "$IPERF3_REUSE_TRIGGERED" ] || fail "PID-reuse injection did not run during executable lookup"
+[ ! -s "$EVENTS" ] || fail "replacement process received a PID-scoped signal"
+unset IPERF3_REUSE_DURING_EXE_LOOKUP
+echo "iperf3 revalidates start_time after executable and argv lookup: PASS"
+rm -rf "$PROC_ROOT/328"
+
+# Recycle an early process while a later executable is inspected. The complete
+# scan must fail closed without exposing the already accepted PID 330.
+rm -rf "$PROC_ROOT/330" "$PROC_ROOT/331"
+write_server 330
+write_server 331
+IPERF3_SCAN_REUSE_TRIGGERED="$TMP_DIR/full-scan-reuse-triggered"
+IPERF3_SCAN_REUSE_DURING_EXE_LOOKUP=1
+export IPERF3_SCAN_REUSE_TRIGGERED IPERF3_SCAN_REUSE_DURING_EXE_LOOKUP
+if iperf3_scan_once; then
+    scan_status=0
+else
+    scan_status=$?
+fi
+unset IPERF3_SCAN_REUSE_DURING_EXE_LOOKUP
+[ -e "$IPERF3_SCAN_REUSE_TRIGGERED" ] || fail "later-PID generation-reuse injection did not run"
+[ "$scan_status" -eq 2 ] || fail "full procfs scan accepted a recycled earlier PID (status=$scan_status)"
+[ -z "$IPERF3_MATCHES" ] || fail "UNKNOWN scan published a partial PID snapshot: $IPERF3_MATCHES"
+[ "$IPERF3_MATCH_COUNT" -eq 0 ] || fail "UNKNOWN scan published a partial PID count: $IPERF3_MATCH_COUNT"
+grep -E ' 200$' "$PROC_ROOT/330/stat" >/dev/null || fail "replacement PID start_time was not written"
+echo "iperf3 full procfs scan revalidates original PID generations: PASS"
+rm -rf "$PROC_ROOT/330" "$PROC_ROOT/331"
+
+
+# Model firmware ash builds without the optional command -v builtin.
+# A verified existing server must still be recognized without launching a duplicate.
+write_server 329
+command() {
+    return 127
+}
+if func_start; then
+    :
+else
+    action_status=$?
+    fail "existing server was not recognized without command -v (status=$action_status)"
+fi
+[ ! -s "$EVENTS" ] || fail "server was relaunched when its verified identity was already running"
+echo "iperf3 lifecycle works without optional ash command -v builtin: PASS"
+
+
+# A daemon that becomes visible only after the final readiness probe is still
+# owned by this launcher attempt and must be stopped by its verified identity.
+rm -rf "$PROC_ROOT/329" "$PROC_ROOT/398"
+: > "$EVENTS"
+IPERF3_TEST_LATE_PID=1
+export IPERF3_TEST_LATE_PID
+if run_action start; then
+    action_status=0
+else
+    action_status=$?
+fi
+[ "$action_status" -eq 1 ] || fail "late-child startup timeout returned $action_status, expected 1"
+grep -Fqx 'signal:-TERM 398' "$EVENTS" || fail "late child did not receive identity-checked TERM rollback"
+[ ! -d "$PROC_ROOT/398" ] || fail "late child survived failed-start rollback"
+grep -Fq 'startup rollback confirmed server absence' "$IPERF3_TEST_LOGS" || fail "successful startup rollback was not logged"
+unset IPERF3_TEST_LATE_PID
+echo "iperf3 failed readiness rolls back a late detached child: PASS"
+
+echo "iperf3 exact executable/argv stop, start_time identity, UNKNOWN inventory, bounded TERM/KILL and startup readiness: PASS"

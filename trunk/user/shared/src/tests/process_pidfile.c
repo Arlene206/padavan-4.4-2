@@ -1,0 +1,525 @@
+#include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <signal.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include "process_pidfile.h"
+#include "process_io_retry_policy.h"
+
+static void expect_valid(const char *record, size_t length,
+			 pid_t expected_pid, unsigned long long expected_start)
+{
+	pid_t pid = 0;
+	unsigned long long start_time = 0;
+	assert(process_pidfile_parse_record(record, length, &pid, &start_time) == 0);
+	assert(pid == expected_pid);
+	assert(start_time == expected_start);
+}
+
+static void expect_invalid(const char *record, size_t length)
+{
+	pid_t pid = 0;
+	unsigned long long start_time = 0;
+	assert(process_pidfile_parse_record(record, length, &pid, &start_time) == -1);
+}
+
+static void expect_valid_link(const char *record, size_t length,
+			      pid_t expected_pid, unsigned long long expected_start)
+{
+	pid_t pid = 0;
+	unsigned long long start_time = 0;
+	assert(process_pidfile_parse_link_record(record, length, &pid, &start_time) == 0);
+	assert(pid == expected_pid);
+	assert(start_time == expected_start);
+}
+
+static void expect_invalid_link(const char *record, size_t length)
+{
+	pid_t pid = 0;
+	unsigned long long start_time = 0;
+	assert(process_pidfile_parse_link_record(record, length, &pid, &start_time) == -1);
+}
+
+struct scripted_io {
+	unsigned int interruptions;
+	unsigned int calls;
+	int failure;
+	ssize_t result;
+};
+
+struct scripted_open_io {
+	const char *path;
+	int flags;
+	unsigned int interruptions;
+	unsigned int calls;
+	int failure;
+	int result;
+};
+
+static int
+scripted_open(const char *path, int flags, void *opaque)
+{
+	struct scripted_open_io *io = (struct scripted_open_io *)opaque;
+
+	assert(path != NULL && strcmp(path, io->path) == 0);
+	assert(flags == io->flags);
+	io->calls++;
+	if (io->calls <= io->interruptions) {
+		errno = EINTR;
+		return -1;
+	}
+	if (io->failure) {
+		errno = io->failure;
+		return -1;
+	}
+	return io->result;
+}
+
+
+static ssize_t
+scripted_read(int fd, void *buffer, size_t length, void *opaque)
+{
+	struct scripted_io *io = (struct scripted_io *)opaque;
+	assert(fd == 7 && buffer != NULL && length > 0);
+	io->calls++;
+	if (io->calls <= io->interruptions) {
+		errno = EINTR;
+		return -1;
+	}
+	if (io->failure) {
+		errno = io->failure;
+		return -1;
+	}
+	return io->result;
+}
+
+static ssize_t
+scripted_write(int fd, const void *buffer, size_t length, void *opaque)
+{
+	struct scripted_io *io = (struct scripted_io *)opaque;
+	assert(fd == 7 && buffer != NULL && length > 0);
+	io->calls++;
+	if (io->calls <= io->interruptions) {
+		errno = EINTR;
+		return -1;
+	}
+	if (io->failure) {
+		errno = io->failure;
+		return -1;
+	}
+	return io->result;
+}
+
+static void
+test_process_io_open_retry_policy(void)
+{
+	struct scripted_open_io io;
+
+	memset(&io, 0, sizeof(io));
+	io.path = "/run/test.pid";
+	io.flags = O_RDONLY | O_NOFOLLOW;
+	io.interruptions = PROCESS_IO_MAX_INTERRUPTS;
+	io.result = 9;
+	assert(process_io_open_with_retry(
+		io.path, io.flags, scripted_open, &io) == 9);
+	assert(io.calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+
+	memset(&io, 0, sizeof(io));
+	io.path = "/run/test.pid";
+	io.flags = O_RDONLY | O_NOFOLLOW;
+	io.interruptions = PROCESS_IO_MAX_INTERRUPTS + 1U;
+	io.result = 9;
+	errno = 0;
+	assert(process_io_open_with_retry(
+		io.path, io.flags, scripted_open, &io) == -1);
+	assert(errno == EINTR);
+	assert(io.calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+
+	memset(&io, 0, sizeof(io));
+	io.path = "/run/test.pid";
+	io.flags = O_RDONLY;
+	io.failure = EIO;
+	errno = 0;
+	assert(process_io_open_with_retry(
+		io.path, io.flags, scripted_open, &io) == -1);
+	assert(errno == EIO && io.calls == 1U);
+
+	errno = 0;
+	assert(process_io_open_with_retry(
+		"/run/test.pid", O_RDONLY, NULL, &io) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
+test_process_io_retry_policy(void)
+{
+	char byte = 'x';
+	struct scripted_io io;
+
+	memset(&io, 0, sizeof(io));
+	io.interruptions = PROCESS_IO_MAX_INTERRUPTS;
+	io.result = 1;
+	assert(process_io_read_with_retry(7, &byte, 1, scripted_read, &io) == 1);
+	assert(io.calls == PROCESS_IO_MAX_INTERRUPTS + 1);
+
+	memset(&io, 0, sizeof(io));
+	io.interruptions = PROCESS_IO_MAX_INTERRUPTS + 1;
+	errno = 0;
+	assert(process_io_read_with_retry(7, &byte, 1, scripted_read, &io) == -1);
+	assert(errno == EINTR && io.calls == PROCESS_IO_MAX_INTERRUPTS + 1);
+
+	memset(&io, 0, sizeof(io));
+	io.interruptions = PROCESS_IO_MAX_INTERRUPTS;
+	io.result = 0;
+	assert(process_io_read_with_retry(7, &byte, 1, scripted_read, &io) == 0);
+	assert(io.calls == PROCESS_IO_MAX_INTERRUPTS + 1);
+
+	memset(&io, 0, sizeof(io));
+	io.failure = EIO;
+	errno = 0;
+	assert(process_io_read_with_retry(7, &byte, 1, scripted_read, &io) == -1);
+	assert(errno == EIO && io.calls == 1);
+
+	memset(&io, 0, sizeof(io));
+	io.interruptions = PROCESS_IO_MAX_INTERRUPTS;
+	io.result = 1;
+	assert(process_io_write_with_retry(7, &byte, 1, scripted_write, &io) == 1);
+	assert(io.calls == PROCESS_IO_MAX_INTERRUPTS + 1);
+
+	memset(&io, 0, sizeof(io));
+	io.interruptions = PROCESS_IO_MAX_INTERRUPTS + 1;
+	errno = 0;
+	assert(process_io_write_with_retry(7, &byte, 1, scripted_write, &io) == -1);
+	assert(errno == EINTR && io.calls == PROCESS_IO_MAX_INTERRUPTS + 1);
+
+	memset(&io, 0, sizeof(io));
+	io.failure = EIO;
+	errno = 0;
+	assert(process_io_write_with_retry(7, &byte, 1, scripted_write, &io) == -1);
+	assert(errno == EIO && io.calls == 1);
+
+	errno = 0;
+	assert(process_io_read_with_retry(7, &byte, 1, NULL, &io) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(process_io_write_with_retry(7, &byte, 1, NULL, &io) == -1);
+	assert(errno == EINVAL);
+}
+
+struct signal_dispatch_state {
+	unsigned int process_calls;
+	unsigned int group_calls;
+	pid_t pid;
+	int sig;
+	int result;
+	int failure_errno;
+};
+
+static int
+fake_process_signal(pid_t pid, int sig, void *opaque)
+{
+	struct signal_dispatch_state *state = (struct signal_dispatch_state *)opaque;
+	state->process_calls++;
+	state->pid = pid;
+	state->sig = sig;
+	errno = state->failure_errno;
+	return state->result;
+}
+
+static int
+fake_group_signal(pid_t pid, int sig, void *opaque)
+{
+	struct signal_dispatch_state *state = (struct signal_dispatch_state *)opaque;
+	state->group_calls++;
+	state->pid = pid;
+	state->sig = sig;
+	errno = state->failure_errno;
+	return state->result;
+}
+
+static void
+test_process_pidfile_signal_dispatch_preserves_target_type(void)
+{
+	struct signal_dispatch_state state;
+	memset(&state, 0, sizeof(state));
+	assert(process_pidfile_signal_dispatch((pid_t)1234, SIGTERM, 0,
+		fake_process_signal, fake_group_signal, &state) == 0);
+	assert(state.process_calls == 1U && state.group_calls == 0U);
+	assert(state.pid == (pid_t)1234 && state.sig == SIGTERM);
+
+	memset(&state, 0, sizeof(state));
+	assert(process_pidfile_signal_dispatch((pid_t)4321, SIGHUP, 1,
+		fake_process_signal, fake_group_signal, &state) == 0);
+	assert(state.process_calls == 0U && state.group_calls == 1U);
+	assert(state.pid == (pid_t)4321 && state.sig == SIGHUP);
+
+	memset(&state, 0, sizeof(state));
+	state.result = -1;
+	state.failure_errno = EPERM;
+	errno = 0;
+	assert(process_pidfile_signal_dispatch((pid_t)4321, SIGQUIT, 1,
+		fake_process_signal, fake_group_signal, &state) == -1);
+	assert(errno == EPERM && state.group_calls == 1U);
+
+	memset(&state, 0, sizeof(state));
+	errno = 0;
+	assert(process_pidfile_signal_dispatch((pid_t)1, SIGTERM, 0,
+		fake_process_signal, fake_group_signal, &state) == -1);
+	assert(errno == EINVAL && state.process_calls == 0U);
+	errno = 0;
+	assert(process_pidfile_signal_dispatch((pid_t)1234, -1, 1,
+		fake_process_signal, fake_group_signal, &state) == -1);
+	assert(errno == EINVAL && state.group_calls == 0U);
+	errno = 0;
+	assert(process_pidfile_signal_dispatch((pid_t)1234, SIGTERM, 1,
+		fake_process_signal, NULL, &state) == -1);
+	assert(errno == EINVAL && state.group_calls == 0U);
+}
+
+static void
+test_process_pidfile_reject_trailing_data_policy(void)
+{
+	errno = EBUSY;
+	assert(process_pidfile_reject_trailing_data(0) == 0);
+	assert(errno == 0);
+
+	errno = 0;
+	assert(process_pidfile_reject_trailing_data(1) == -1);
+	assert(errno == EOVERFLOW);
+
+	errno = EIO;
+	assert(process_pidfile_reject_trailing_data(-1) == -1);
+	assert(errno == EIO);
+}
+
+static void
+test_process_pidfile_fd_path_identity_policy(void)
+{
+	struct stat opened, path_status;
+
+	memset(&opened, 0, sizeof(opened));
+	memset(&path_status, 0, sizeof(path_status));
+	opened.st_mode = S_IFREG | 0644;
+	opened.st_uid = 0;
+	opened.st_nlink = 1;
+	opened.st_dev = 7;
+	opened.st_ino = 99;
+	path_status = opened;
+	errno = EBUSY;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == 0);
+	assert(errno == 0);
+
+	path_status.st_ino++;
+	errno = 0;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == -1);
+	assert(errno == ESTALE);
+	path_status = opened;
+
+	path_status.st_mode = S_IFLNK | 0777;
+	errno = 0;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == -1);
+	assert(errno == ESTALE);
+	path_status = opened;
+
+	path_status.st_uid = 1000;
+	errno = 0;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == -1);
+	assert(errno == EPERM);
+	path_status = opened;
+
+	path_status.st_nlink = 2;
+	errno = 0;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == -1);
+	assert(errno == EPERM);
+	path_status = opened;
+
+	path_status.st_mode |= 0020;
+	errno = 0;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == -1);
+	assert(errno == EPERM);
+
+	errno = 0;
+	assert(process_pidfile_fd_path_matches(NULL, &path_status) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
+test_process_pidfile_fd_path_rejects_real_replacement(void)
+{
+	char path[] = "/tmp/process-pidfile-path-XXXXXX";
+	char content[8] = { 0 };
+	struct stat opened, path_status;
+	int fd, replacement_fd;
+	ssize_t count;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(fstat(fd, &opened) == 0);
+	assert(lstat(path, &path_status) == 0);
+	/* Match the production trust metadata while retaining real inode ids. */
+	opened.st_mode = S_IFREG | 0644;
+	opened.st_uid = 0;
+	opened.st_nlink = 1;
+	path_status.st_mode = S_IFREG | 0644;
+	path_status.st_uid = 0;
+	path_status.st_nlink = 1;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == 0);
+
+	/* Keep the original descriptor open so the replacement cannot reuse its inode. */
+	assert(unlink(path) == 0);
+	replacement_fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+	assert(replacement_fd >= 0);
+	assert(write(replacement_fd, "keep", 4) == 4);
+	assert(close(replacement_fd) == 0);
+	assert(lstat(path, &path_status) == 0);
+	path_status.st_mode = S_IFREG | 0644;
+	path_status.st_uid = 0;
+	path_status.st_nlink = 1;
+
+	errno = 0;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == -1);
+	assert(errno == ESTALE);
+
+	replacement_fd = open(path, O_RDONLY);
+	assert(replacement_fd >= 0);
+	count = read(replacement_fd, content, sizeof(content));
+	assert(count == 4 && memcmp(content, "keep", 4) == 0);
+	assert(close(replacement_fd) == 0);
+	assert(close(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
+test_process_pidfile_stale_snapshot_result(void)
+{
+	errno = EBUSY;
+	assert(process_pidfile_stale_snapshot_result(
+		       0, 0, (pid_t)2345, 123ULL,
+		       (pid_t)2345, 123ULL) == PROCESS_PRESENCE_ABSENT);
+	assert(errno == ESRCH);
+
+	errno = 0;
+	assert(process_pidfile_stale_snapshot_result(
+		       0, 0, (pid_t)2345, 123ULL,
+		       (pid_t)3456, 123ULL) == PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EAGAIN);
+
+	errno = 0;
+	assert(process_pidfile_stale_snapshot_result(
+		       0, 0, (pid_t)2345, 123ULL,
+		       (pid_t)2345, 124ULL) == PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EAGAIN);
+
+	errno = 0;
+	assert(process_pidfile_stale_snapshot_result(
+		       -1, ENOENT, (pid_t)2345, 123ULL,
+		       0, 0) == PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EAGAIN);
+
+	errno = 0;
+	assert(process_pidfile_stale_snapshot_result(
+		       -1, EACCES, (pid_t)2345, 123ULL,
+		       0, 0) == PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EACCES);
+
+	errno = 0;
+	assert(process_pidfile_stale_snapshot_result(
+		       -1, 0, (pid_t)2345, 123ULL,
+		       0, 0) == PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EIO);
+}
+
+static void
+test_process_pidfile_path_revalidation(void)
+{
+	errno = 0;
+	assert(process_pidfile_target_matches((pid_t)1234, 99ULL,
+					      (pid_t)1234, 99ULL) == 0);
+	assert(errno == 0);
+
+	errno = 0;
+	assert(process_pidfile_target_matches((pid_t)1234, 99ULL,
+					      (pid_t)4321, 99ULL) == -1);
+	assert(errno == EAGAIN);
+
+	errno = 0;
+	assert(process_pidfile_target_matches((pid_t)1234, 99ULL,
+					      (pid_t)1234, 100ULL) == -1);
+	assert(errno == EAGAIN);
+
+	errno = 0;
+	assert(process_pidfile_target_matches((pid_t)1, 99ULL,
+					      (pid_t)1234, 99ULL) == -1);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(process_pidfile_target_matches((pid_t)1234, 0ULL,
+					      (pid_t)1234, 99ULL) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
+test_process_pidfile_identity_signal_rejects_invalid_generation(void)
+{
+	errno = 0;
+	assert(process_pidfile_signal_identity((pid_t)1, 10ULL, "lpd",
+		SIGTERM, 0) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(process_pidfile_signal_identity((pid_t)1234, 0ULL, "lpd",
+		SIGTERM, 1) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(process_pidfile_signal_identity((pid_t)1234, 10ULL, "",
+		SIGTERM, 0) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(process_pidfile_signal_identity((pid_t)1234, 10ULL, "lpd",
+		-1, 1) == -1);
+	assert(errno == EINVAL);
+}
+
+int main(void)
+{
+	test_process_pidfile_reject_trailing_data_policy();
+	test_process_pidfile_fd_path_identity_policy();
+	test_process_pidfile_fd_path_rejects_real_replacement();
+	test_process_pidfile_stale_snapshot_result();
+	test_process_pidfile_path_revalidation();
+	test_process_pidfile_identity_signal_rejects_invalid_generation();
+	test_process_pidfile_signal_dispatch_preserves_target_type();
+	test_process_io_open_retry_policy();
+	test_process_io_retry_policy();
+	expect_valid("2 1", 3, (pid_t)2, 1ULL);
+	expect_valid("2 18446744073709551615", 22, (pid_t)2, ULLONG_MAX);
+	expect_valid("00042 98765\n", 12, (pid_t)42, 98765ULL);
+	expect_invalid("", 0);
+	expect_invalid("2", 1);
+	expect_invalid("1 2", 3);
+	expect_invalid("0 2", 3);
+	expect_invalid("2 0", 3);
+	expect_invalid(" 2 3", 4);
+	expect_invalid("2  3", 4);
+	expect_invalid("2 3 ", 4);
+	expect_invalid("2 3\nX", 5);
+	expect_invalid("+2 3", 4);
+	expect_invalid("2 +3", 4);
+	expect_invalid("2147483648 3", 12);
+	expect_invalid("2 18446744073709551616", 22);
+	expect_invalid("1234567890123456789012345678901234567890123456789012345678901234", 64);
+	expect_valid_link("321\nppp12\n98765\n", 16, (pid_t)321, 98765ULL);
+	expect_valid_link("321\n\n98765\n", 11, (pid_t)321, 98765ULL);
+	expect_invalid_link("321\nppp12\n", 10);
+	expect_invalid_link("321\neth0\n98765\n", 15);
+	expect_invalid_link("321\npppA\n98765\n", 15);
+	expect_invalid_link("321\nppp12\n0\n", 12);
+	expect_invalid_link("321\nppp12\n98765\nextra\n", 22);
+	expect_invalid_link("1\nppp12\n98765\n", 14);
+	puts("process PID-file record regression: PASS");
+	return 0;
+}

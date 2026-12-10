@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+source = (ROOT / "trunk/user/rc/src/services_stor.c").read_text()
+policy = (ROOT / "trunk/user/rc/src/storage_service_stop_policy.h").read_text()
+test = (ROOT / "trunk/user/rc/src/tests/storage_service_stop_policy.c").read_text()
+status_policy = (ROOT / "trunk/user/rc/src/service_start_status.h").read_text()
+
+
+def body(signature):
+    start = source.rindex(signature)
+    brace = source.index("{", start)
+    depth = 0
+    for pos in range(brace, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[brace + 1:pos]
+    raise AssertionError("unterminated function: " + signature)
+
+
+nfs = "".join(body("stop_nfsd_locked(void)").split())
+assert nfs.index("errno=0;") < nfs.index('status=eval("/usr/bin/nfsd.sh","stop");') < nfs.index(
+    "errno=rc_service_stop_failure_errno(status,errno);"
+)
+assert nfs.endswith("returnstatus;")
+
+ftp = "".join(body("stop_ftp_locked(int *final_presence)").split())
+assert ftp.index("errno=0;status=kill_services(") < ftp.index(
+    "stop_errno=rc_service_stop_failure_errno(status,errno);"
+)
+assert "errno=storage_service_stop_failure_errno(status,stop_errno,final_state,probe_errno);" in ftp
+
+samba = "".join(body("stop_samba_locked(int force_stop)").split())
+assert samba.index("errno=0;stop_status=kill_services(") < samba.index(
+    "stop_errno=rc_service_stop_failure_errno(stop_status,errno);"
+)
+assert "errno=stop_errno;" in samba
+
+for signature, probe in (
+    ("stop_dms_locked(void)", "is_dms_run()"),
+    ("stop_itunes_locked(void)", "is_itunes_run()"),
+    ("stop_torrent_locked(void)", "is_torrent_run()"),
+    ("stop_aria_locked(void)", "is_aria_run()"),
+):
+    stopped = "".join(body(signature).split())
+    assert stopped.index("errno=0;command_status=kill_services(") < stopped.index(
+        "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+    )
+    assert f"final_state={probe};" in stopped
+    assert "probe_errno=errno;" in stopped
+    assert "errno=storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno);" in stopped
+
+compact_policy = "".join(policy.split())
+assert "command_errno>0?command_errno:EIO" in compact_policy
+assert "switch(final_presence)" in compact_policy
+assert "casePROCESS_PRESENCE_RUNNING:returnEBUSY;" in compact_policy
+assert "casePROCESS_PRESENCE_UNKNOWN:returnfinal_errno>0?final_errno:EIO;" in compact_policy
+assert "rc_service_stop_failure_errno" in status_policy
+for marker in (
+    "stop command errno wins over later probe",
+    "errno-less shell stop failure becomes EIO",
+    "successful command with daemon still running",
+    "unknown final inventory preserves probe errno",
+    "invalid final inventory fails closed",
+):
+    assert marker in test
+
+print("Storage daemon stop errno provenance and final-state regression: PASS")

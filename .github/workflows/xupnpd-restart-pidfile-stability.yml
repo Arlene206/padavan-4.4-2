@@ -1,0 +1,36 @@
+name: XUPnPD restart PID generation regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/xupnpd-restart-pidfile-stability.yml"
+      - "scripts/check_xupnpd_restart_pidfile.py"
+      - "trunk/user/xupnpd/src/luaxcore.cpp"
+      - "trunk/user/xupnpd/src/restart_pidfile_policy.h"
+      - "trunk/user/xupnpd/src/tests/restart_pidfile_policy.cpp"
+  pull_request:
+    paths:
+      - ".github/workflows/xupnpd-restart-pidfile-stability.yml"
+      - "scripts/check_xupnpd_restart_pidfile.py"
+      - "trunk/user/xupnpd/src/luaxcore.cpp"
+      - "trunk/user/xupnpd/src/restart_pidfile_policy.h"
+      - "trunk/user/xupnpd/src/tests/restart_pidfile_policy.cpp"
+
+permissions:
+  contents: read
+
+jobs:
+  xupnpd-restart-pidfile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run XUPnPD stale restart policy regressions
+        run: |
+          set -eu
+          c++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/xupnpd/src \
+            trunk/user/xupnpd/src/tests/restart_pidfile_policy.cpp \
+            -o /tmp/xupnpd-restart-pidfile
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/xupnpd-restart-pidfile
+      - name: Verify PID generation is rechecked before pidfile cleanup and restart
+        run: python3 scripts/check_xupnpd_restart_pidfile.py

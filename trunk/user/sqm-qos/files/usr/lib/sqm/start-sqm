@@ -1,0 +1,118 @@
+#!/bin/sh
+
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License version 2 as
+# published by the Free Software Foundation.
+#
+#       Copyright (C) 2012-4 Michael D. Taht, Toke Høiland-Jørgensen, Sebastian Moeller
+
+
+[ -n "$IFACE" ] || exit 1
+
+. /etc_ro/sqm.conf
+. ${SQM_LIB_DIR}/functions.sh
+. ${SQM_LIB_DIR}/defaults.sh
+
+if ! sqm_iface_name_is_valid "$IFACE"; then
+    sqm_error "Invalid SQM interface name: $IFACE"
+    exit 2
+fi
+if [ -z "${SCRIPT}" ] ; then
+    sqm_error "SCRIPT value is not defined in /etc/sqm/${IFACE}.iface.conf"
+    sqm_error "Please check your configuration and try again."
+    exit 1
+fi
+if ! sqm_qos_script_name_is_valid "$SCRIPT"; then
+    sqm_error "Invalid SQM shaper script name"
+    exit 2
+fi
+[ ! -L "$SQM_STATE_DIR" ] || {
+    sqm_error "SQM state directory must not be a symlink"
+    exit 1
+}
+STATE_FILE="${SQM_STATE_DIR}/${IFACE}.state"
+
+[ -d "${SQM_STATE_DIR}" ] || (umask 077; mkdir -p "${SQM_STATE_DIR}") || exit $?
+[ ! -L "${SQM_STATE_DIR}" ] && [ -d "${SQM_STATE_DIR}" ] || {
+    sqm_error "SQM state directory is not a real directory"
+    exit 1
+}
+[ ! -L "${STATE_FILE}" ] || {
+    sqm_error "SQM state file must not be a symlink"
+    exit 1
+}
+
+if [ -f "${STATE_FILE}" ]; then
+    sqm_error "SQM already activated on ${IFACE}."
+    exit 1
+fi
+
+# in case of spurious hotplug events, try double check whether the interface is really up
+if [ ! -d "/sys/class/net/${IFACE}" ] ; then
+    sqm_error "${IFACE} does currently not exist, not even trying to start SQM on nothing."
+    exit 1
+fi
+
+if [ "${ENABLED:-1}" -ne "1" ]; then
+    sqm_log "SQM config disabled on ${IFACE}."
+    exit 0
+fi
+
+if [ -L "${SQM_LIB_DIR}/${SCRIPT}" ] || [ ! -f "${SQM_LIB_DIR}/${SCRIPT}" ]; then
+    sqm_error "SQM script ${SCRIPT} not found!"
+    exit 1
+fi
+
+. "${SQM_LIB_DIR}/${SCRIPT}"
+
+sqm_trace; sqm_trace "$(date): Starting." # Add some space and a date stamp to verbose log output and log files to separate runs
+sqm_log "Starting SQM script: ${SCRIPT} on ${IFACE}, in: ${DOWNLINK} Kbps, out: ${UPLINK} Kbps"
+
+# Publish a complete recovery snapshot before the shaper can mutate qdiscs.
+# If the snapshot cannot be saved, abort before making kernel changes.
+if write_state_file "${STATE_FILE}" ${ALL_SQM_VARS}; then
+    :
+else
+    start_status=$?
+    sqm_error "Failed to prepare SQM state file on ${IFACE} (status=${start_status})"
+    if rm -f "${STATE_FILE}"; then
+        :
+    else
+        cleanup_status=$?
+        sqm_error "Unable to remove incomplete SQM state file (status=${cleanup_status})"
+    fi
+    exit "${start_status}"
+fi
+
+if sqm_start; then
+    sqm_log "${SCRIPT} was started on ${IFACE} successfully"
+    exit 0
+else
+    start_status=$?
+    sqm_error "Failed to start SQM on ${IFACE} (status=${start_status})"
+fi
+
+# The qos shaper selects its IFB in DEV during sqm_start(). Preserve that
+# exact device for sqm_stop(); fall back to discovery if startup failed earlier.
+CUR_IFB="${DEV:-}"
+if [ -z "$CUR_IFB" ]; then
+    CUR_IFB=$(get_ifb_associated_with_if "${IFACE}")
+fi
+if [ -z "$CUR_IFB" ]; then
+    CUR_IFB=$(ifb_name "${IFACE}")
+fi
+
+# Keep the pre-published snapshot when rollback fails so a later serialized
+# stop/restart can retry cleanup instead of losing the only recovery metadata.
+if sqm_stop; then
+    if rm -f "${STATE_FILE}"; then
+        :
+    else
+        cleanup_status=$?
+        sqm_error "Unable to remove inactive SQM state file (status=${cleanup_status})"
+    fi
+else
+    cleanup_status=$?
+    sqm_error "Failed to roll back partial SQM state on ${IFACE} (status=${cleanup_status}); retaining recovery marker"
+fi
+exit "${start_status}"

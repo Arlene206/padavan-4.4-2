@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+from pathlib import Path
+
+init = Path("trunk/user/rc/src/init.c").read_text()
+rc = Path("trunk/user/rc/src/rc.c").read_text()
+watchdog = Path("trunk/user/rc/src/watchdog.c").read_text()
+policy = Path("trunk/user/rc/src/timezone_env_policy.h").read_text()
+regression = Path("trunk/user/rc/src/tests/timezone_env_policy.c").read_text()
+workflow = Path(".github/workflows/timezone-env-stability.yml").read_text()
+xy_workflow = Path(".github/workflows/xy-c1-firmware-validation.yml").read_text()
+shutils = Path("trunk/user/shared/src/shutils.c").read_text()
+shutils_header = Path("trunk/user/shared/src/shutils.h").read_text()
+mapping_policy = Path("trunk/user/shared/src/time_zone_mapping_policy.h").read_text()
+mapping_regression = Path("trunk/user/shared/src/tests/time_zone_mapping_policy.c").read_text()
+
+
+def body(source, signature):
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+    for position in range(opening, len(source)):
+        if source[position] == "{":
+            depth += 1
+        elif source[position] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1:position]
+    raise AssertionError("unterminated function: " + signature)
+
+
+mapping = body(shutils, "time_zone_x_mapping(void)")
+mapping_compact = " ".join(mapping.split())
+assert '#include "time_zone_mapping_policy.h"' in shutils
+assert "extern int time_zone_x_mapping(void);" in shutils_header
+assert 'nvram_get_checked("time_zone", &time_zone)' in mapping_compact
+assert "shutils_time_zone_x_map(" in mapping_compact
+assert 'nvram_set("time_zone_x", mapped)' in mapping_compact
+assert 'fput_string("/etc/TZ", timezone_file)' in mapping_compact
+assert "nvram_safe_get" not in mapping
+assert "if (status != 0)" in mapping
+assert "file_length < 0" in mapping
+for marker in (
+    "read_result < 0",
+    "read_result > 1",
+    "length >= sizeof(normalized)",
+    'strcmp(normalized, "JST") == 0',
+    'strcmp(normalized, "CST-9:30CDT") == 0',
+    'strcmp(normalized, "MET-1METDST") == 0',
+    "length >= destination_size",
+    "memcpy(destination, mapped, length + 1U)",
+):
+    assert marker in mapping_policy, marker
+for marker in (
+    "test_legacy_special_mappings_are_preserved",
+    "test_missing_key_keeps_legacy_empty_value",
+    "test_read_and_argument_failures_preserve_destination",
+    "test_overlong_and_small_destination_are_not_truncated",
+    "Shared timezone mapping checked-read policy: PASS",
+):
+    assert marker in mapping_regression, marker
+
+timezone = body(rc, "setenv_tz(void)")
+compact = " ".join(timezone.split())
+assert '#include "timezone_env_policy.h"' in rc
+assert 'nvram_get_checked("time_zone_x", &time_zone)' in compact
+assert "rc_timezone_env_format_status(" in compact
+timezone_apply_call = "rc_timezone_env_apply(timezone_env + 3)"
+assert compact.index("rc_timezone_env_format_status(") < compact.index(timezone_apply_call)
+assert timezone_apply_call in compact
+assert 'setenv("TZ", timezone_env + 3, 1)' not in compact
+assert "if (status != 0)" in compact
+assert "nvram_safe_get" not in timezone
+assert "putenv(" not in timezone
+
+for marker in (
+    "read_result < 0",
+    "read_result > 1",
+    "if (read_result == 0)",
+    "if (!time_zone)",
+    "value_length > destination_size - 4U",
+    'memcpy(destination, "TZ=", 3U)',
+    "rc_timezone_env_apply(const char *time_zone)",
+    'setenv("TZ", time_zone, 1)',
+    "tzset();",
+):
+
+    assert marker in policy, marker
+
+for marker in (
+    "test_present_value_is_formatted_exactly",
+    "test_missing_key_preserves_legacy_empty_timezone",
+    "test_backend_error_leaves_destination_untouched",
+    "test_invalid_read_results_and_present_null_are_rejected",
+    "test_timezone_length_boundary_is_checked_without_truncation",
+    "test_timezone_apply_refreshes_localtime_r",
+    "test_environment_failure_skips_kernel_timezone_update",
+    "RC timezone environment checked-read policy: PASS",
+):
+    assert marker in regression, marker
+
+misc_setup = body(rc, "nvram_convert_misc_values(void)")
+misc_setup_compact = " ".join(misc_setup.split())
+assert "status = time_zone_x_mapping(); if (status != 0) return status;" in misc_setup_compact
+
+paths = (
+    ".github/workflows/timezone-env-stability.yml",
+    "scripts/check_timezone_env.py",
+    "trunk/user/rc/src/rc.c",
+    "trunk/user/rc/src/init.c",
+    "trunk/user/rc/src/watchdog.c",
+    "trunk/user/rc/src/timezone_env_policy.h",
+    "trunk/user/rc/src/tests/timezone_env_policy.c",
+    "trunk/user/shared/src/shutils.c",
+    "trunk/user/shared/src/shutils.h",
+    "trunk/user/shared/src/time_zone_mapping_policy.h",
+    "trunk/user/shared/src/tests/time_zone_mapping_policy.c",
+)
+push = workflow.split("  pull_request:", 1)[0]
+pr = workflow.split("  workflow_dispatch:", 1)[0].split("  pull_request:", 1)[1]
+for path in paths:
+    assert push.count('"' + path + '"') == 1, path
+    assert pr.count('"' + path + '"') == 1, path
+xy_push = xy_workflow.split("  workflow_dispatch:", 1)[0]
+assert xy_push.count('"trunk/user/shared/src/shutils.c"') == 1
+assert xy_push.count('"trunk/user/shared/src/time_zone_mapping_policy.h"') == 1
+
+recovery_shell = body(init, "run_shell(int timeout, int nowait)")
+recovery_compact = "".join(recovery_shell.split())
+assert '#include "timezone_env_policy.h"' in init
+assert 'nvram_get_checked("time_zone_x",&time_zone)' in recovery_compact
+assert "rc_timezone_env_format_status(" in recovery_compact
+tz_read_marker = 'tz_read_result=nvram_get_checked("time_zone_x",&time_zone)'
+tz_read_position = recovery_compact.index(tz_read_marker)
+tz_status_position = recovery_compact.index("if(tz_status!=0)", tz_read_position)
+tz_clear_position = recovery_compact.index("envp[6]=NULL", tz_read_position)
+assert tz_read_position < tz_status_position < tz_clear_position
+assert "tz_mapping_status=time_zone_x_mapping();" in recovery_compact
+assert "if(tz_mapping_status!=0)" in recovery_compact
+assert recovery_compact.index("tz_mapping_status=time_zone_x_mapping();") < recovery_compact.index(
+    "if(tz_mapping_status!=0)"
+)
+assert recovery_compact.index("if(tz_mapping_status!=0)") < recovery_compact.index("envp[6]=NULL")
+assert "}else{errno=0;tz_read_result=nvram_get_checked(\"time_zone_x\",&time_zone)" in recovery_compact
+assert 'nvram_safe_get("time_zone_x")' not in recovery_compact
+
+startup_timezone = body(rc, "set_timezone(void)")
+startup_compact = " ".join(startup_timezone.split())
+assert "status = time_zone_x_mapping();" in startup_compact
+assert "status = setenv_tz();" in startup_compact
+assert "if (status != 0)" in startup_compact
+assert startup_compact.index("status = time_zone_x_mapping();") < startup_compact.index(
+    "if (status != 0)"
+)
+assert startup_compact.index("if (status != 0)") < startup_compact.index("status = setenv_tz();")
+assert "rc_timezone_kernel_update_after_env(status, setkernel_tz)" in startup_compact
+assert startup_compact.index("status = setenv_tz();") < startup_compact.index(
+    "rc_timezone_kernel_update_after_env(status, setkernel_tz)"
+)
+assert "rc_timezone_kernel_update_after_env" in policy
+
+# The watchdog timer previously called setkernel_tz() directly. That helper
+# uses localtime_r(), so a failed time_zone_x read could publish an offset
+# derived from stale inherited libc TZ state. Require the same checked gate
+# used by PID 1 startup.
+watchdog_timer = body(watchdog, "watchdog_on_timer(void)")
+watchdog_compact = "".join(watchdog_timer.split())
+assert "timezone_status=setenv_tz();" in watchdog_compact
+assert "rc_timezone_kernel_update_after_env(timezone_status,setkernel_tz)" in watchdog_compact
+assert watchdog_compact.index("timezone_status=setenv_tz();") < watchdog_compact.index(
+    "rc_timezone_kernel_update_after_env(timezone_status,setkernel_tz)"
+)
+assert "cannotrefreshkerneltimezone;preservingpreviousoffset" in watchdog_compact
+assert "setkernel_tz();" not in watchdog_timer
+assert "if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'" in workflow
+print("RC timezone checked-read and failure-preserving integration: PASS")

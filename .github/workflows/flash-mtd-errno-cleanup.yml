@@ -1,0 +1,62 @@
+name: Flash MTD ioctl errno cleanup regression
+
+on:
+  push:
+    paths:
+      - "trunk/user/shared/src/flash_mtd.c"
+      - "trunk/user/shared/src/flash_mtd_errno_policy.h"
+      - "trunk/user/shared/src/flash_mtd_ioctl_retry_policy.h"
+      - "trunk/user/shared/src/flash_mtd_proc_policy.h"
+      - "trunk/user/shared/src/flash_mtd_unlock_policy.h"
+      - "trunk/user/shared/src/tests/flash_mtd_unlock_policy.c"
+      - "trunk/user/shared/src/process_io_retry_policy.h"
+      - "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c"
+      - "trunk/user/shared/src/tests/flash_mtd_errno_policy.c"
+      - "scripts/check_flash_mtd_errno_cleanup.py"
+      - ".github/workflows/flash-mtd-errno-cleanup.yml"
+  pull_request:
+    paths:
+      - "trunk/user/shared/src/flash_mtd.c"
+      - "trunk/user/shared/src/flash_mtd_errno_policy.h"
+      - "trunk/user/shared/src/flash_mtd_ioctl_retry_policy.h"
+      - "trunk/user/shared/src/flash_mtd_proc_policy.h"
+      - "trunk/user/shared/src/flash_mtd_unlock_policy.h"
+      - "trunk/user/shared/src/tests/flash_mtd_unlock_policy.c"
+      - "trunk/user/shared/src/process_io_retry_policy.h"
+      - "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c"
+      - "trunk/user/shared/src/tests/flash_mtd_errno_policy.c"
+      - "scripts/check_flash_mtd_errno_cleanup.py"
+      - ".github/workflows/flash-mtd-errno-cleanup.yml"
+
+jobs:
+  flash-mtd-errno-cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run GNU89 errno policy regression
+        run: |
+          gcc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/flash_mtd_errno_policy.c \
+            -o /tmp/flash-mtd-errno-policy
+          /tmp/flash-mtd-errno-policy
+      - name: Compile and run bounded read-only ioctl EINTR retry regression
+        run: |
+          set -eu
+          gcc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c \
+            -o /tmp/flash-mtd-ioctl-retry
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/flash-mtd-ioctl-retry
+      - name: Compile and run optional MTD unlock fail-closed policy regression
+        run: |
+          set -eu
+          gcc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/flash_mtd_unlock_policy.c \
+            -o /tmp/flash-mtd-unlock-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/flash-mtd-unlock-policy
+      - name: Verify MTD procfs/ioctl/open/seek/unlock and errno cleanup contract
+        run: python3 scripts/check_flash_mtd_errno_cleanup.py

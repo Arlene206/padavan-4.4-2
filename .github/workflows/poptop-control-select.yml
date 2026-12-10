@@ -1,0 +1,46 @@
+name: PoPToP control signal descriptor regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/poptop-control-select.yml"
+      - "scripts/check_poptop_control_select.py"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpctrl.c"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpd.c"
+      - "trunk/user/poptop/pptpd-1.4.0/pptp_select_fd_policy.h"
+      - "trunk/user/poptop/pptpd-1.4.0/compat.c"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpd_wait_policy.h"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpd_manager_policy.h"
+      - "trunk/user/poptop/pptpd-1.4.0/tests/**"
+  pull_request:
+    paths:
+      - ".github/workflows/poptop-control-select.yml"
+      - "scripts/check_poptop_control_select.py"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpctrl.c"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpd.c"
+      - "trunk/user/poptop/pptpd-1.4.0/pptp_select_fd_policy.h"
+      - "trunk/user/poptop/pptpd-1.4.0/compat.c"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpd_wait_policy.h"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpd_manager_policy.h"
+      - "trunk/user/poptop/pptpd-1.4.0/tests/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: poptop-control-select-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pptp-control-select:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check PoPToP control source syntax
+        run: sh -n trunk/user/poptop/pptpd-1.4.0/tests/pptp_select_fd_policy.sh
+      - name: Run signal-pipe descriptor, async-safety, and source-contract regression
+        run: sh trunk/user/poptop/pptpd-1.4.0/tests/pptp_select_fd_policy.sh

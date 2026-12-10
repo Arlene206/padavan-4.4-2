@@ -1,0 +1,262 @@
+name: MTD storage load/save/backup failure and integrity regressions
+
+on:
+  push:
+    paths:
+      - ".github/workflows/mtd-storage-save-retry.yml"
+      - "scripts/check_mtd_storage_save.py"
+      - "trunk/user/scripts/files/sbin/mtd_storage.sh"
+      - "trunk/user/scripts/tests/mtd_storage_save_retry.sh"
+      - "trunk/user/scripts/tests/mtd_storage_load_transaction.sh"
+      - "trunk/user/scripts/tests/mtd_storage_backup_failure.sh"
+      - "trunk/user/scripts/tests/mtd_storage_restore_transaction.sh"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/safe_extract_path.h"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/data_extract_all.c"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c"
+      - "trunk/user/mtd_write/src/mtd.c"
+      - "trunk/user/mtd_write/src/mtd_buffer_policy.h"
+      - "trunk/user/mtd_write/src/mtd_image_read.h"
+      - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_destructive_ioctl_policy.c"
+      - "trunk/user/mtd_write/src/mtd_parse_size_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_image_read.c"
+      - "trunk/user/mtd_write/tests/mtd_parse_size_policy.c"
+      - "trunk/user/mtd_write/src/mtd_seek_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_seek_policy.c"
+      - "trunk/user/mtd_write/src/mtd_erase_blocks.h"
+      - "trunk/user/mtd_write/tests/mtd_erase_blocks.c"
+      - "trunk/user/mtd_write/src/mtd_rollover_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_rollover_policy.c"
+      - "trunk/user/mtd_write/src/mtd_write_all.h"
+      - "trunk/user/mtd_write/tests/mtd_write_all.c"
+      - "trunk/user/mtd_write/src/mtd_write_offset_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_write_offset_policy.c"
+      - "trunk/user/mtd_write/src/mtd_unlock_policy.h"
+      - "trunk/user/mtd_write/src/mtd_dump_policy.h"
+      - "trunk/user/mtd_write/src/mtd_verify_policy.h"
+      - "trunk/user/mtd_write/src/mtd_fixup_policy.h"
+      - "trunk/user/mtd_write/src/mtd_strdup_policy.h"
+      - "trunk/user/mtd_write/src/mtd_geometry_policy.h"
+      - "trunk/user/mtd_write/src/mtd_type_policy.h"
+      - "trunk/user/mtd_write/src/mtd_write_cleanup_policy.h"
+      - "trunk/user/mtd_write/src/mtd_close_result_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_dump_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_verify_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_fixup_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_strdup_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_geometry_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_type_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_write_cleanup_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_close_result_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_buffer_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_unlock_policy.c"
+      - "trunk/user/mtd_write/src/jffs2.c"
+      - "trunk/user/mtd_write/src/mtd_jffs2_io.h"
+      - "trunk/user/mtd_write/tests/mtd_jffs2_io.c"
+  pull_request:
+    paths:
+      - ".github/workflows/mtd-storage-save-retry.yml"
+      - "scripts/check_mtd_storage_save.py"
+      - "trunk/user/scripts/files/sbin/mtd_storage.sh"
+      - "trunk/user/scripts/tests/mtd_storage_save_retry.sh"
+      - "trunk/user/scripts/tests/mtd_storage_load_transaction.sh"
+      - "trunk/user/scripts/tests/mtd_storage_backup_failure.sh"
+      - "trunk/user/scripts/tests/mtd_storage_restore_transaction.sh"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/safe_extract_path.h"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/data_extract_all.c"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c"
+      - "trunk/user/mtd_write/src/mtd.c"
+      - "trunk/user/mtd_write/src/mtd_buffer_policy.h"
+      - "trunk/user/mtd_write/src/mtd_image_read.h"
+      - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_destructive_ioctl_policy.c"
+      - "trunk/user/mtd_write/src/mtd_parse_size_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_image_read.c"
+      - "trunk/user/mtd_write/tests/mtd_parse_size_policy.c"
+      - "trunk/user/mtd_write/src/mtd_seek_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_seek_policy.c"
+      - "trunk/user/mtd_write/src/mtd_erase_blocks.h"
+      - "trunk/user/mtd_write/tests/mtd_erase_blocks.c"
+      - "trunk/user/mtd_write/src/mtd_rollover_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_rollover_policy.c"
+      - "trunk/user/mtd_write/src/mtd_write_all.h"
+      - "trunk/user/mtd_write/tests/mtd_write_all.c"
+      - "trunk/user/mtd_write/src/mtd_write_offset_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_write_offset_policy.c"
+      - "trunk/user/mtd_write/src/mtd_unlock_policy.h"
+      - "trunk/user/mtd_write/src/mtd_dump_policy.h"
+      - "trunk/user/mtd_write/src/mtd_verify_policy.h"
+      - "trunk/user/mtd_write/src/mtd_fixup_policy.h"
+      - "trunk/user/mtd_write/src/mtd_strdup_policy.h"
+      - "trunk/user/mtd_write/src/mtd_geometry_policy.h"
+      - "trunk/user/mtd_write/src/mtd_type_policy.h"
+      - "trunk/user/mtd_write/src/mtd_write_cleanup_policy.h"
+      - "trunk/user/mtd_write/src/mtd_close_result_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_dump_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_verify_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_fixup_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_strdup_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_geometry_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_type_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_write_cleanup_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_close_result_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_buffer_policy.c"
+      - "trunk/user/mtd_write/tests/mtd_unlock_policy.c"
+      - "trunk/user/mtd_write/src/jffs2.c"
+      - "trunk/user/mtd_write/src/mtd_jffs2_io.h"
+      - "trunk/user/mtd_write/tests/mtd_jffs2_io.c"
+
+permissions:
+  contents: read
+
+jobs:
+  mtd-storage-save:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check MTD storage save shell syntax
+        run: sh -n trunk/user/scripts/files/sbin/mtd_storage.sh && sh -n trunk/user/scripts/tests/mtd_storage_save_retry.sh && sh -n trunk/user/scripts/tests/mtd_storage_load_transaction.sh && sh -n trunk/user/scripts/tests/mtd_storage_backup_failure.sh && sh -n trunk/user/scripts/tests/mtd_storage_restore_transaction.sh
+      - name: Run MTD storage save failure/retry regression
+        run: sh trunk/user/scripts/tests/mtd_storage_save_retry.sh
+      - name: Run MTD storage load decompression-bound and erase-detection regression
+        run: sh trunk/user/scripts/tests/mtd_storage_load_transaction.sh
+      - name: Run MTD storage restore transaction regression
+        run: sh trunk/user/scripts/tests/mtd_storage_restore_transaction.sh
+      - name: Compile and run BusyBox archive path-safety regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c \
+            -o "$RUNNER_TEMP/bb-safe-extract-path-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/bb-safe-extract-path-test"
+      - name: Run MTD storage backup failure/integrity/cleanup regression
+        run: sh trunk/user/scripts/tests/mtd_storage_backup_failure.sh
+      - name: Run MTD numeric argument parsing regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_parse_size_policy.c \
+            -o "$RUNNER_TEMP/mtd-parse-size-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-parse-size-test"
+      - name: Run MTD writer image read-error regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/user/mtd_write/tests/mtd_image_read.c \
+            -o "$RUNNER_TEMP/mtd-image-read-test"
+          "$RUNNER_TEMP/mtd-image-read-test"
+      - name: Run MTD writer seek-error regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/user/mtd_write/tests/mtd_seek_policy.c \
+            -o "$RUNNER_TEMP/mtd-seek-test"
+          "$RUNNER_TEMP/mtd-seek-test"
+      - name: Run MTD erase failure propagation regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/user/mtd_write/tests/mtd_erase_blocks.c \
+            -o "$RUNNER_TEMP/mtd-erase-blocks-test"
+          "$RUNNER_TEMP/mtd-erase-blocks-test"
+      - name: Run MTD partition rollover failure regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/user/mtd_write/tests/mtd_rollover_policy.c \
+            -o "$RUNNER_TEMP/mtd-rollover-test"
+          "$RUNNER_TEMP/mtd-rollover-test"
+      - name: Run MTD partition-offset mapping regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_write_offset_policy.c \
+            -o "$RUNNER_TEMP/mtd-write-offset-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-write-offset-test"
+      - name: Run MTD buffer write failure regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/user/mtd_write/tests/mtd_write_all.c \
+            -o "$RUNNER_TEMP/mtd-write-all-test"
+          "$RUNNER_TEMP/mtd-write-all-test"
+      - name: Run MTD unlock failure regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/user/mtd_write/tests/mtd_unlock_policy.c \
+            -o "$RUNNER_TEMP/mtd-unlock-test"
+          "$RUNNER_TEMP/mtd-unlock-test"
+      - name: Run MTD destructive ioctl no-retry errno regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_destructive_ioctl_policy.c \
+            -o "$RUNNER_TEMP/mtd-destructive-ioctl-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-destructive-ioctl-test"
+      - name: Run MTD dump read/seek/write failure regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_dump_policy.c \
+            -o "$RUNNER_TEMP/mtd-dump-policy-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-dump-policy-test"
+      - name: Run MTD image verification regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_verify_policy.c \
+            -o "$RUNNER_TEMP/mtd-verify-policy-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-verify-policy-test"
+      - name: Run MTD target fixup status regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_fixup_policy.c \
+            -o "$RUNNER_TEMP/mtd-fixup-policy-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-fixup-policy-test"
+      - name: Run MTD device-list allocation regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_strdup_policy.c \
+            -o "$RUNNER_TEMP/mtd-strdup-policy-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-strdup-policy-test"
+      - name: Run MTD write cleanup regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_write_cleanup_policy.c \
+            -o "$RUNNER_TEMP/mtd-write-cleanup-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-write-cleanup-test"
+      - name: Run MTD NAND type classification regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_type_policy.c \
+            -o "$RUNNER_TEMP/mtd-type-policy-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-type-policy-test"
+      - name: Run MTD multi-partition buffer capacity regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_buffer_policy.c \
+            -o "$RUNNER_TEMP/mtd-buffer-policy-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-buffer-policy-test"
+      - name: Run MTD close error precedence regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_close_result_policy.c \
+            -o "$RUNNER_TEMP/mtd-close-result-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-close-result-test"
+      - name: Run MTD geometry validation regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_geometry_policy.c \
+            -o "$RUNNER_TEMP/mtd-geometry-policy-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-geometry-policy-test"
+      - name: Run JFFS2 MTD output failure regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_jffs2_io.c \
+            -o "$RUNNER_TEMP/mtd-jffs2-io-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-jffs2-io-test"
+      - name: Verify MTD storage load/save and backup safety contracts
+        run: python3 scripts/check_mtd_storage_save.py
