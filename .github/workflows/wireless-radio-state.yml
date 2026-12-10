@@ -1198,15 +1198,20 @@ jobs:
               )),
           ):
               body = function_body(source, name + "(int radio_on)")
+              compact_body = "".join(body.split())
               for gate, effects in gates:
-                  gate_pos = body.index(gate)
+                  gate_pos = compact_body.index("".join(gate.split()))
                   failure_marker = (
                       "return wireless_apcli_start_fail(ifname_apcli,"
                       if name.startswith("start_wifi_apcli") else "return -EIO;"
                   )
-                  failure_return = body.index(failure_marker, gate_pos)
+                  failure_return = compact_body.index(
+                      "".join(failure_marker.split()), gate_pos
+                  )
                   for effect in effects:
-                      effect_pos = body.index(effect, gate_pos)
+                      effect_pos = compact_body.index(
+                          "".join(effect.split()), gate_pos
+                      )
                       assert gate_pos < failure_return < effect_pos, (
                           f"{name}: failed interface-up may still reach {effect}"
                       )
