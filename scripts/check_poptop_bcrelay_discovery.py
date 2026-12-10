@@ -81,6 +81,15 @@ int main(void)
                                            ifname, sizeof(ifname), NULL),
               "null address output rejected");
 
+        check(bcrelay_is_explicit_ipsec_interface("ipsec0", "ipsec0"),
+              "explicit IPsec interface is identified");
+        check(!bcrelay_is_explicit_ipsec_interface("ipsec1", "ipsec0"),
+              "other interfaces are not treated as explicit IPsec");
+        check(!bcrelay_is_explicit_ipsec_interface("ipsec0", NULL),
+              "IPsec matching is disabled when no endpoint is configured");
+        check(!bcrelay_is_explicit_ipsec_interface(NULL, "ipsec0"),
+              "null discovered interface is rejected");
+
         check(bcrelay_ifconf_result_valid(0, 0, 4096, 32),
               "empty successful interface list accepted");
         check(bcrelay_ifconf_result_valid(0, 64, 4096, 32),
@@ -224,6 +233,15 @@ def main() -> None:
             raise AssertionError(f"BCrelay discovery source contract missing: {needle}")
     if "gethostbyname" in source:
         raise AssertionError("IPsec endpoint must not dereference a nullable hostent")
+    for needle in (
+        "bcrelay_is_explicit_ipsec_interface(",
+        "if (regex_status == 0 && !is_ipsec_interface)",
+        "if (regex_status != 0 && regex_status != REG_NOMATCH)",
+        "if (is_ipsec_interface)",
+        "memcpy(iflist[cntr].ifname, ipsec_ifname",
+    ):
+        if needle not in source:
+            raise AssertionError("explicit IPsec discovery precedence missing: " + needle)
     if '#include "bcrelay_daemon_policy.h"' not in source:
         raise AssertionError("uClinux daemon argv policy must be shared with the main program")
     if "bcrelay_build_daemon_child_argv(argc, argv, BCRELAY_BIN," not in source:

@@ -975,6 +975,7 @@ discoverActiveInterfaces(int s) {
   size_t ifconf_capacity = MAXIF * sizeof(struct ifreq);
   int i, cntr = 0;
   int regex_status;
+  int is_ipsec_interface;
   regex_t preg;
   struct ifreq ifrflags, ifr;
   struct sockaddr_in *sin;
@@ -1010,8 +1011,10 @@ discoverActiveInterfaces(int s) {
 
   for (i = 0; (size_t)i * sizeof(struct ifreq) < (size_t)ifs.ifc_len &&
               cntr < MAXIF; i++) {
+    is_ipsec_interface = bcrelay_is_explicit_ipsec_interface(
+        ifs.ifc_req[i].ifr_name, ipsec != empty ? ipsec_ifname : NULL);
     regex_status = regexec(&preg, ifs.ifc_req[i].ifr_name, 0, NULL, 0);
-    if (regex_status == 0) {
+    if (regex_status == 0 && !is_ipsec_interface) {
       /*
        * Get interface flags and check status and type.
        */
@@ -1074,7 +1077,7 @@ discoverActiveInterfaces(int s) {
         cntr++;
       }
     } else {
-      if (regex_status != REG_NOMATCH) {
+      if (regex_status != 0 && regex_status != REG_NOMATCH) {
         errno = EINVAL;
         bcrelay_discovery_fatal("regexec", &preg, 1, ifs.ifc_req);
       }
@@ -1082,8 +1085,7 @@ discoverActiveInterfaces(int s) {
       /*
        * IPsec interfaces use an explicit, already validated IPv4 broadcast.
        */
-      if (ipsec != empty &&
-          strcmp(ifs.ifc_req[i].ifr_name, ipsec_ifname) == 0) {
+      if (is_ipsec_interface) {
         memset(&ifr, 0, sizeof(ifr));
         strncpy(ifr.ifr_name, ipsec_ifname, sizeof(ifr.ifr_name) - 1);
         if (ioctl(s, SIOCGIFINDEX, &ifr) < 0)
@@ -1095,6 +1097,9 @@ discoverActiveInterfaces(int s) {
                                   ifs.ifc_req);
         }
         iflist[cntr].index = ifr.ifr_ifindex;
+        memcpy(iflist[cntr].ifname, ipsec_ifname,
+               sizeof(iflist[cntr].ifname) - 1);
+        iflist[cntr].ifname[sizeof(iflist[cntr].ifname) - 1] = '\0';
         iflist[cntr].bcast = ipsec_broadcast.s_addr;
         cntr++;
       }

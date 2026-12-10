@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-10 — Give the explicit BCrelay IPsec endpoint precedence over interface regexes
+
+- Discovery previously entered the normal-interface path whenever the outgoing regex matched an interface, and only considered the explicit `-s ipsecN:a.b.c.255` path when the regex did not match. A caller whose outgoing pattern included the IPsec device therefore silently lost the configured broadcast address and used `255.255.255.255` instead.
+- Explicit IPsec identity now takes precedence over the general interface filter, regardless of whether that regex also matches. The discovered list also stores the IPsec interface name, so destination/interface diagnostics no longer contain an empty name.
+- Added GNU89 sanitizer-backed cases for explicit, unrelated, unconfigured and NULL interface matches, plus source-order contracts for precedence and name publication. Exact-head PoPToP and XY-C1 checks pending.
+
+---
+
 ## 2026-12-10 — Report uClinux BCrelay daemon exec failures to the parent
 
 - The re-exec fix prevented recursion and argv overreads, but the parent still exited successfully whenever `vfork()` returned a child PID—even if the child's `setsid()`, `chdir()`, or `execve()` failed and it exited with an error status.

@@ -50,6 +50,19 @@ static inline int bcrelay_parse_ipsec_option(const char *option,
     return 1;
 }
 
+/*
+ * The explicit IPsec endpoint's broadcast overrides the general interface
+ * regex, even when the caller's outgoing pattern also matches that device.
+ */
+static inline int
+bcrelay_is_explicit_ipsec_interface(const char *candidate,
+                                    const char *configured_name)
+{
+    return candidate != NULL && configured_name != NULL &&
+           configured_name[0] != '\0' &&
+           strcmp(candidate, configured_name) == 0;
+}
+
 /* SIOCGIFCONF reports the captured byte count in ifc_len. */
 static inline int bcrelay_ifconf_result_valid(int ioctl_result,
                                                int returned_length,
