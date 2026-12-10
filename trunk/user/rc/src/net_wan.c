@@ -71,6 +71,7 @@
 #include "dhcp_wan_route_transition_policy.h"
 #include "wan_viptv_static_policy.h"
 #include "bridge_membership_policy.h"
+#include "bridge_init_policy.h"
 #include "bridge_ipv6_policy.h"
 #include "switch.h"
 #include "switch_status_policy.h"
@@ -6733,6 +6734,20 @@ full_restart_wan(void)
 		return status;
 	}
 #endif
+	/*
+	 * switch_config_vlan() deliberately quiesces the external WAN PHY while
+	 * programming VLAN rules and bridge mode. This full-restart path also owns
+	 * any software-bridge rebuild, so restore WAN forwarding only after the
+	 * complete topology setup has succeeded.
+	 */
+	status = rc_bridge_vlan_topology_restore_wan(
+		switch_vlan_status, phy_ports_wan_power);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "aborting full WAN restart because external WAN PHY could not be restored (status=%d)",
+			   status);
+		return status;
+	}
 	status = start_wan();
 	return merge_l2tp_server_start_status(status);
 }

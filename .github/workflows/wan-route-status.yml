@@ -896,6 +896,25 @@ jobs:
           assert restart_apply < restart_restore < restart_quiesce < restart_pvid_guard < restart_pvid
           assert "test_runtime_vlan_restore_reenables_wan_only_after_success" in bridge_init_test
           assert "return power_wan(1);" in bridge_init_policy
+          full_wan_restart = body(wan, "full_restart_wan(void)")
+          full_wan_restart_compact = "".join(full_wan_restart.split())
+          full_wan_vlan = full_wan_restart_compact.index("switch_vlan_status=switch_config_vlan(0);")
+          full_wan_restore = full_wan_restart_compact.index(
+              "status=rc_bridge_vlan_topology_restore_wan(switch_vlan_status,phy_ports_wan_power);",
+              full_wan_vlan,
+          )
+          full_wan_restore_guard = full_wan_restart_compact.index(
+              "if(status!=0)", full_wan_restore
+          )
+          full_wan_restore_return = full_wan_restart_compact.index(
+              "returnstatus;", full_wan_restore_guard
+          )
+          full_wan_start = full_wan_restart_compact.index(
+              "status=start_wan();", full_wan_restore_return
+          )
+          assert full_wan_vlan < full_wan_restore < full_wan_restore_guard
+          assert full_wan_restore_guard < full_wan_restore_return < full_wan_start
+          assert '#include "bridge_init_policy.h"' in wan
           
           stop_lan_body = body(net_lan, "stop_lan(int is_ap_mode)")
           assert "conntrack_status = flush_conntrack_table(lan_ip);" in stop_lan_body
