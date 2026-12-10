@@ -18,6 +18,7 @@
 #include "notify.h"
 #include "scan.h"
 #include "bss.h"
+#include "bss_realloc_policy.h"
 
 
 #define WPA_BSS_FREQ_CHANGED_FLAG	BIT(0)
@@ -195,9 +196,9 @@ static void wpa_bss_anqp_free(struct wpa_bss_anqp *anqp)
 }
 
 
-static void wpa_bss_update_pending_connect(struct wpa_supplicant *wpa_s,
-					   struct wpa_bss *old_bss,
-					   struct wpa_bss *new_bss)
+static struct wpa_connect_work *
+wpa_bss_get_pending_connect_work(struct wpa_supplicant *wpa_s,
+				 struct wpa_bss *bss)
 {
 	struct wpa_radio_work *work;
 	struct wpa_connect_work *cwork;
@@ -206,10 +207,20 @@ static void wpa_bss_update_pending_connect(struct wpa_supplicant *wpa_s,
 	if (!work)
 		work = radio_work_pending(wpa_s, "connect");
 	if (!work)
-		return;
+		return NULL;
 
 	cwork = work->ctx;
-	if (cwork->bss != old_bss)
+	if (!cwork || cwork->bss != bss)
+		return NULL;
+
+	return cwork;
+}
+
+
+static void wpa_bss_update_pending_connect(struct wpa_connect_work *cwork,
+					   struct wpa_bss *new_bss)
+{
+	if (!cwork)
 		return;
 
 	wpa_printf(MSG_DEBUG,
@@ -236,7 +247,8 @@ void wpa_bss_remove(struct wpa_supplicant *wpa_s, struct wpa_bss *bss,
 			}
 		}
 	}
-	wpa_bss_update_pending_connect(wpa_s, bss, NULL);
+	wpa_bss_update_pending_connect(
+		wpa_bss_get_pending_connect_work(wpa_s, bss), NULL);
 	dl_list_del(&bss->list);
 	dl_list_del(&bss->list_id);
 	wpa_s->num_bss--;
@@ -670,20 +682,33 @@ wpa_bss_update(struct wpa_supplicant *wpa_s, struct wpa_bss *bss,
 	} else {
 		struct wpa_bss *nbss;
 		struct dl_list *prev = bss->list_id.prev;
+		struct wpa_connect_work *pending_cwork;
+		struct wpa_bss_realloc_refs realloc_refs;
+
+		/*
+		 * realloc() may invalidate the old BSS pointer. Snapshot every
+		 * reference that must be redirected while the pointer is valid.
+		 */
+		pending_cwork = wpa_bss_get_pending_connect_work(wpa_s, bss);
+		wpa_bss_realloc_refs_capture(
+			wpa_s->last_scan_res, wpa_s->last_scan_res_used,
+			wpa_s->current_bss,
+			pending_cwork ? pending_cwork->bss : NULL,
+			bss, &realloc_refs);
+
 		dl_list_del(&bss->list_id);
 		nbss = os_realloc(bss, sizeof(*bss) + res->ie_len +
 				  res->beacon_ie_len);
 		if (nbss) {
-			unsigned int i;
-			for (i = 0; i < wpa_s->last_scan_res_used; i++) {
-				if (wpa_s->last_scan_res[i] == bss) {
-					wpa_s->last_scan_res[i] = nbss;
-					break;
-				}
+			if (realloc_refs.last_scan_res_index !=
+			    WPA_BSS_REALLOC_NO_SCAN_RESULT) {
+				wpa_s->last_scan_res[realloc_refs.last_scan_res_index] =
+					nbss;
 			}
-			if (wpa_s->current_bss == bss)
+			if (realloc_refs.current_bss_matches)
 				wpa_s->current_bss = nbss;
-			wpa_bss_update_pending_connect(wpa_s, bss, nbss);
+			if (realloc_refs.pending_connect_matches)
+				wpa_bss_update_pending_connect(pending_cwork, nbss);
 			bss = nbss;
 			os_memcpy(bss + 1, res + 1,
 				  res->ie_len + res->beacon_ie_len);

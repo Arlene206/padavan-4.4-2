@@ -1,3 +1,12 @@
+## 2026-12-10 — Avoid stale BSS pointers after wpa_supplicant realloc
+
+- The XY-C1 build log exposed `bss.c:686 -Wuse-after-free`: `wpa_bss_update()` called `os_realloc(bss, ...)` and then compared the old pointer against `last_scan_res[]`, `current_bss`, and the pending connect work context. The old pointer is invalidated by a successful realloc, so those comparisons are undefined behavior and can prevent reference repair when the allocation moves.
+- Added `bss_realloc_policy.h` to snapshot the first scan-result slot and whether the current-BSS and pending-connect references match while the original pointer is still valid. After successful realloc, the code updates references using only the snapshot and the returned pointer; the old BSS pointer is not inspected again. The pending radio-work context is captured before realloc as well.
+- Kept the existing allocation-failure behavior: when realloc returns NULL, the old object remains valid and its list link is restored.
+- Added a GNU89 ASan/UBSan regression for first-match, current-BSS, pending-connect, absent-reference and null-array cases, plus a source-order checker. The WPA host workflow runs both checks; the XY-C1 firmware workflow now rebuilds on wpa_supplicant source changes.
+
+---
+
 ## 2026-12-10 — Count the newline in LLTD debug output regression
 
 - Executed the format fixture locally and corrected its expected `snprintf` length to include the terminating newline byte in the rendered output. The format-warning compile and output comparison both pass.

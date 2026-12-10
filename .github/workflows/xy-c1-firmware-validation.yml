@@ -23,6 +23,7 @@ on:
       - "trunk/user/vsftpd/src/**"
       - "trunk/user/LPRng/**"
       - "trunk/user/xl2tpd/**"
+      - "trunk/user/wpa_supplicant/src/wpa_supplicant/**"
       - "trunk/user/lldt/**"
       - "trunk/user/pppoe/Makefile"
       - "trunk/user/aliyundrive-webdav/**"
