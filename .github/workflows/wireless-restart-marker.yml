@@ -120,5 +120,39 @@ jobs:
           assert "return write_marker(marker_name, 1);" in policy
           assert "wireless_restart_apcli_wan_reconnect_required" in policy
           assert "test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands" in tests
-          print("Wireless restart marker and DBDC APCLI WAN recovery regressions: PASS")
+          for signature, primary_stop, peer_stop, target_read, primary_restore, peer_restore in (
+              (
+                  "restart_wifi_wl(int radio_on, int need_reload_conf)",
+                  "stop_wifi_all_wl()",
+                  "stop_wifi_all_rt()",
+                  "wireless_radio_restart_target_status(0, &rt_radio_on)",
+                  "wireless_restart_restore_band(1, radio_on)",
+                  "wireless_restart_restore_band(0, rt_radio_on)",
+              ),
+              (
+                  "restart_wifi_rt(int radio_on, int need_reload_conf)",
+                  "stop_wifi_all_rt()",
+                  "stop_wifi_all_wl()",
+                  "wireless_radio_restart_target_status(1, &wl_radio_on)",
+                  "wireless_restart_restore_band(0, radio_on)",
+                  "wireless_restart_restore_band(1, wl_radio_on)",
+              ),
+          ):
+              function = body(signature)
+              compact = "".join(function.split())
+              assert compact.index(target_read.replace(" ", "")) < compact.index(primary_stop.replace(" ", ""))
+              assert primary_restore.replace(" ", "") in compact
+              assert peer_restore.replace(" ", "") in compact
+              peer_pos = compact.index(peer_stop.replace(" ", ""))
+              assert primary_restore.replace(" ", "") in compact[peer_pos:]
+              assert peer_restore.replace(" ", "") in compact[peer_pos:]
+
+          restore_policy = Path("trunk/user/rc/src/wireless_restart_policy.h").read_text()
+          restore_tests = Path("trunk/user/rc/src/tests/wireless_restart_policy.c").read_text()
+          assert "wireless_restart_restore_interfaces" in restore_policy
+          assert "step_status = operations->start_ap(context);" in restore_policy
+          assert "step_status = operations->start_wds(context);" in restore_policy
+          assert "step_status = operations->start_apcli(context);" in restore_policy
+          assert "test_stop_failure_recovery_attempts_every_interface" in restore_tests
+          print("Wireless restart marker, DBDC recovery and stop-failure rollback regressions: PASS")
           PY

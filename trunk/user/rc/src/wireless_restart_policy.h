@@ -71,4 +71,43 @@ wireless_restart_apcli_wan_reconnect_required(int primary_is_5g,
            wisp_band == peer_is_5g;
 }
 
+/*
+ * A failed stop can leave a radio only partly shut down. Recovery must try
+ * every interface start independently; one failed AP start must not suppress
+ * the WDS/AP-client attempts. The caller retains the original stop error.
+ */
+typedef int (*wireless_restart_restore_step)(void *context);
+
+typedef struct wireless_restart_restore_ops {
+    wireless_restart_restore_step start_ap;
+    wireless_restart_restore_step start_wds;
+    wireless_restart_restore_step start_apcli;
+} wireless_restart_restore_ops_t;
+
+static inline int
+wireless_restart_restore_interfaces(
+    const wireless_restart_restore_ops_t *operations, void *context)
+{
+    int status = 0;
+    int step_status;
+
+    if (!operations || !operations->start_ap || !operations->start_wds ||
+        !operations->start_apcli)
+        return -EINVAL;
+
+    step_status = operations->start_ap(context);
+    if (status == 0 && step_status != 0)
+        status = step_status;
+
+    step_status = operations->start_wds(context);
+    if (status == 0 && step_status != 0)
+        status = step_status;
+
+    step_status = operations->start_apcli(context);
+    if (status == 0 && step_status != 0)
+        status = step_status;
+
+    return status;
+}
+
 #endif /* WIRELESS_RESTART_POLICY_H */

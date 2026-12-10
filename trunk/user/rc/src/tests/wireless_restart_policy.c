@@ -172,6 +172,71 @@ test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands(void)
     return 0;
 }
 
+typedef struct wireless_restart_restore_test_context {
+    int calls;
+    int order[3];
+    int statuses[3];
+} wireless_restart_restore_test_context_t;
+
+static int
+fake_restore_ap(void *opaque)
+{
+    wireless_restart_restore_test_context_t *context =
+        (wireless_restart_restore_test_context_t *)opaque;
+    context->order[context->calls] = 1;
+    return context->statuses[context->calls++];
+}
+
+static int
+fake_restore_wds(void *opaque)
+{
+    wireless_restart_restore_test_context_t *context =
+        (wireless_restart_restore_test_context_t *)opaque;
+    context->order[context->calls] = 2;
+    return context->statuses[context->calls++];
+}
+
+static int
+fake_restore_apcli(void *opaque)
+{
+    wireless_restart_restore_test_context_t *context =
+        (wireless_restart_restore_test_context_t *)opaque;
+    context->order[context->calls] = 3;
+    return context->statuses[context->calls++];
+}
+
+static int
+test_stop_failure_recovery_attempts_every_interface(void)
+{
+    static const wireless_restart_restore_ops_t operations = {
+        fake_restore_ap, fake_restore_wds, fake_restore_apcli
+    };
+    wireless_restart_restore_test_context_t context;
+    int status;
+
+    memset(&context, 0, sizeof(context));
+    context.statuses[0] = -EBUSY;
+    context.statuses[1] = -EACCES;
+    context.statuses[2] = -ENODEV;
+    status = wireless_restart_restore_interfaces(&operations, &context);
+    if (status != -EBUSY || context.calls != 3 ||
+        context.order[0] != 1 || context.order[1] != 2 ||
+        context.order[2] != 3)
+        return 1;
+
+    /* A successful AP start must not erase the first later restore failure. */
+    memset(&context, 0, sizeof(context));
+    context.statuses[1] = -EACCES;
+    context.statuses[2] = -EIO;
+    status = wireless_restart_restore_interfaces(&operations, &context);
+    if (status != -EACCES || context.calls != 3 ||
+        context.order[0] != 1 || context.order[1] != 2 ||
+        context.order[2] != 3)
+        return 1;
+
+    return wireless_restart_restore_interfaces(NULL, &context) != -EINVAL;
+}
+
 int
 main(void)
 {
@@ -184,7 +249,8 @@ main(void)
         test_reload_marker_write_failure_is_propagated() ||
         test_marker_failure_is_reported_without_suppressing_radio_recovery() ||
         test_reload_marker_rejects_missing_writer_or_name() ||
-        test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands()) {
+        test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands() ||
+        test_stop_failure_recovery_attempts_every_interface()) {
         fprintf(stderr, "Wireless restart preflight regression: FAIL\n");
         return 1;
     }

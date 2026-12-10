@@ -2518,14 +2518,85 @@ reconnect_apcli(const char *ifname_apcli, int force)
 	return status;
 }
 
+
+typedef struct wireless_restart_restore_context {
+    int is_5g;
+    int radio_on;
+} wireless_restart_restore_context_t;
+
+static int
+wireless_restart_restore_ap(void *opaque)
+{
+    wireless_restart_restore_context_t *context =
+        (wireless_restart_restore_context_t *)opaque;
+    return context->is_5g ?
+        start_wifi_ap_wl(context->radio_on) :
+        start_wifi_ap_rt(context->radio_on);
+}
+
+static int
+wireless_restart_restore_wds(void *opaque)
+{
+    wireless_restart_restore_context_t *context =
+        (wireless_restart_restore_context_t *)opaque;
+    return context->is_5g ?
+        start_wifi_wds_wl(context->radio_on) :
+        start_wifi_wds_rt(context->radio_on);
+}
+
+static int
+wireless_restart_restore_apcli(void *opaque)
+{
+    wireless_restart_restore_context_t *context =
+        (wireless_restart_restore_context_t *)opaque;
+    return context->is_5g ?
+        start_wifi_apcli_wl(context->radio_on) :
+        start_wifi_apcli_rt(context->radio_on);
+}
+
+static int
+wireless_restart_restore_band(int is_5g, int radio_on)
+{
+    static const wireless_restart_restore_ops_t operations = {
+        wireless_restart_restore_ap,
+        wireless_restart_restore_wds,
+        wireless_restart_restore_apcli
+    };
+    wireless_restart_restore_context_t context;
+    int status;
+
+    context.is_5g = !!is_5g;
+    context.radio_on = !!radio_on;
+    status = wireless_restart_restore_interfaces(&operations, &context);
+    if (status != 0) {
+        logmessage(LOGNAME,
+                   "%s wireless stop rollback was incomplete (status=%d)",
+                   context.is_5g ? "5GHz" : "2.4GHz", status);
+        return status;
+    }
+
+    if (context.is_5g) {
+        if (context.radio_on)
+            update_vga_clamp_wl(0);
+        LED_CONTROL(LED_SW5G, context.radio_on ? LED_ON : LED_OFF);
+    } else {
+        if (context.radio_on)
+            update_vga_clamp_rt(0);
+        LED_CONTROL(LED_SW2G, context.radio_on ? LED_ON : LED_OFF);
+    }
+    return 0;
+}
+
 int
 restart_wifi_wl(int radio_on, int need_reload_conf)
 {
 	int auth_start_status;
 	int isolation_status = 0;
 	int restart_status = 0;
+	int stop_status, rollback_status, rollback_peer_status;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	int rt_radio_on = 0;
+	int rt_radio_status;
 #endif
 #if BOARD_HAS_5G_RADIO
 	int marker_status;
@@ -2534,26 +2605,65 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 		logmessage(LOGNAME, "Wireless restart aborted: failed to generate 5GHz configuration");
 		return -1;
 	}
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+	/* Snapshot the peer radio before either band is taken down so rollback
+	 * never has to guess whether a scheduled radio should be enabled. */
+	if (need_reload_conf) {
+		rt_radio_status = wireless_radio_restart_target_status(0, &rt_radio_on);
+		if (rt_radio_status != 0) {
+			errno = rt_radio_status;
+			logmessage(LOGNAME,
+				   "DBDC restart aborted before shutdown: cannot resolve 2.4GHz radio target (status=%d)",
+				   rt_radio_status);
+			return -rt_radio_status;
+		}
+	}
+#endif
 	if (stop_wifi_all_wl() < 0) {
-		logmessage(LOGNAME, "5GHz wireless restart aborted: previous interfaces did not all stop");
-		return -1;
+		logmessage(LOGNAME, "5GHz wireless restart aborted: previous interfaces did not all stop; restoring them");
+		rollback_status = wireless_restart_restore_band(1, radio_on);
+		(void)rollback_status;
+		return -EIO;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
 		if (stop_wifi_all_rt() < 0) {
-			logmessage(LOGNAME, "dual-band wireless restart aborted: 2.4GHz interfaces did not all stop");
-			return -1;
+			logmessage(LOGNAME, "dual-band wireless restart aborted: 2.4GHz interfaces did not all stop; restoring both radios");
+			rollback_status = wireless_restart_restore_band(1, radio_on);
+			rollback_peer_status = wireless_restart_restore_band(0, rt_radio_on);
+			(void)rollback_status;
+			(void)rollback_peer_status;
+			return -EIO;
 		}
 	}
 #endif
-	if (stop_8021x_wl() != 0) {
-		logmessage(LOGNAME, "5GHz wireless restart aborted: 802.1X daemon did not stop");
-		return -1;
+	stop_status = stop_8021x_wl();
+	if (stop_status != 0) {
+		logmessage(LOGNAME, "5GHz wireless restart aborted: 802.1X daemon did not stop; restoring radio interfaces");
+		rollback_status = wireless_restart_restore_band(1, radio_on);
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+		if (need_reload_conf) {
+			rollback_peer_status = wireless_restart_restore_band(0, rt_radio_on);
+			(void)rollback_peer_status;
+		}
+#endif
+		(void)rollback_status;
+		return stop_status;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
-	if (need_reload_conf && stop_8021x_rt() != 0) {
-		logmessage(LOGNAME, "dual-band wireless restart aborted: 2.4GHz 802.1X daemon did not stop");
-		return -1;
+	if (need_reload_conf) {
+		stop_status = stop_8021x_rt();
+		if (stop_status != 0) {
+			logmessage(LOGNAME, "dual-band wireless restart aborted: 2.4GHz 802.1X daemon did not stop; restoring both radios");
+			rollback_status = wireless_restart_restore_band(1, radio_on);
+			rollback_peer_status = wireless_restart_restore_band(0, rt_radio_on);
+			auth_start_status = start_8021x_wl();
+			if (auth_start_status != 0)
+				logmessage(LOGNAME, "5GHz 802.1X recovery after peer stop failure also failed (status=%d)", auth_start_status);
+			(void)rollback_status;
+			(void)rollback_peer_status;
+			return stop_status;
+		}
 	}
 #endif
 
@@ -2588,22 +2698,6 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
-		int rt_radio_status = wireless_radio_restart_target_status(
-			0, &rt_radio_on);
-
-		if (rt_radio_status != 0) {
-			errno = rt_radio_status;
-			logmessage(LOGNAME,
-				   "DBDC restart aborted: cannot resolve 2.4GHz radio restart target (status=%d)",
-				   rt_radio_status);
-			if (stop_8021x_wl() != 0)
-				logmessage(LOGNAME, "DBDC rollback could not stop the 5GHz 802.1X daemon");
-			if (stop_wifi_all_rt() < 0)
-				logmessage(LOGNAME, "DBDC 2.4GHz rollback was incomplete");
-			if (stop_wifi_all_wl() < 0)
-				logmessage(LOGNAME, "DBDC 5GHz rollback was incomplete");
-			return -rt_radio_status;
-		}
 		if (start_wifi_ap_rt(rt_radio_on) < 0 ||
 		    start_wifi_wds_rt(rt_radio_on) < 0 ||
 		    start_wifi_apcli_rt(rt_radio_on) < 0) {
@@ -2678,34 +2772,74 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	int marker_status;
 	int isolation_status;
 	int restart_status = 0;
+	int stop_status, rollback_status, rollback_peer_status;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	int wl_radio_on = 0;
+	int wl_radio_status;
 #endif
 
 	if (wireless_restart_preflight(need_reload_conf, gen_ralink_config_2g) < 0) {
 		logmessage(LOGNAME, "Wireless restart aborted: failed to generate 2.4GHz configuration");
 		return -1;
 	}
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+	/* Capture the peer band target before the primary radio is stopped. */
+	if (need_reload_conf) {
+		wl_radio_status = wireless_radio_restart_target_status(1, &wl_radio_on);
+		if (wl_radio_status != 0) {
+			errno = wl_radio_status;
+			logmessage(LOGNAME,
+				   "DBDC restart aborted before shutdown: cannot resolve 5GHz radio target (status=%d)",
+				   wl_radio_status);
+			return -wl_radio_status;
+		}
+	}
+#endif
 	if (stop_wifi_all_rt() < 0) {
-		logmessage(LOGNAME, "2.4GHz wireless restart aborted: previous interfaces did not all stop");
-		return -1;
+		logmessage(LOGNAME, "2.4GHz wireless restart aborted: previous interfaces did not all stop; restoring them");
+		rollback_status = wireless_restart_restore_band(0, radio_on);
+		(void)rollback_status;
+		return -EIO;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
 		if (stop_wifi_all_wl() < 0) {
-			logmessage(LOGNAME, "dual-band wireless restart aborted: 5GHz interfaces did not all stop");
-			return -1;
+			logmessage(LOGNAME, "dual-band wireless restart aborted: 5GHz interfaces did not all stop; restoring both radios");
+			rollback_status = wireless_restart_restore_band(0, radio_on);
+			rollback_peer_status = wireless_restart_restore_band(1, wl_radio_on);
+			(void)rollback_status;
+			(void)rollback_peer_status;
+			return -EIO;
 		}
 	}
 #endif
-	if (stop_8021x_rt() != 0) {
-		logmessage(LOGNAME, "2.4GHz wireless restart aborted: 802.1X daemon did not stop");
-		return -1;
+	stop_status = stop_8021x_rt();
+	if (stop_status != 0) {
+		logmessage(LOGNAME, "2.4GHz wireless restart aborted: 802.1X daemon did not stop; restoring radio interfaces");
+		rollback_status = wireless_restart_restore_band(0, radio_on);
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+		if (need_reload_conf) {
+			rollback_peer_status = wireless_restart_restore_band(1, wl_radio_on);
+			(void)rollback_peer_status;
+		}
+#endif
+		(void)rollback_status;
+		return stop_status;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
-	if (need_reload_conf && stop_8021x_wl() != 0) {
-		logmessage(LOGNAME, "dual-band wireless restart aborted: 5GHz 802.1X daemon did not stop");
-		return -1;
+	if (need_reload_conf) {
+		stop_status = stop_8021x_wl();
+		if (stop_status != 0) {
+			logmessage(LOGNAME, "dual-band wireless restart aborted: 5GHz 802.1X daemon did not stop; restoring both radios");
+			rollback_status = wireless_restart_restore_band(0, radio_on);
+			rollback_peer_status = wireless_restart_restore_band(1, wl_radio_on);
+			auth_start_status = start_8021x_rt();
+			if (auth_start_status != 0)
+				logmessage(LOGNAME, "2.4GHz 802.1X recovery after peer stop failure also failed (status=%d)", auth_start_status);
+			(void)rollback_status;
+			(void)rollback_peer_status;
+			return stop_status;
+		}
 	}
 #endif
 
@@ -2740,22 +2874,6 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
-		int wl_radio_status = wireless_radio_restart_target_status(
-			1, &wl_radio_on);
-
-		if (wl_radio_status != 0) {
-			errno = wl_radio_status;
-			logmessage(LOGNAME,
-				   "DBDC restart aborted: cannot resolve 5GHz radio restart target (status=%d)",
-				   wl_radio_status);
-			if (stop_8021x_rt() != 0)
-				logmessage(LOGNAME, "DBDC rollback could not stop the 2.4GHz 802.1X daemon");
-			if (stop_wifi_all_wl() < 0)
-				logmessage(LOGNAME, "DBDC 5GHz rollback was incomplete");
-			if (stop_wifi_all_rt() < 0)
-				logmessage(LOGNAME, "DBDC 2.4GHz rollback was incomplete");
-			return -wl_radio_status;
-		}
 		if (start_wifi_ap_wl(wl_radio_on) < 0 ||
 		    start_wifi_wds_wl(wl_radio_on) < 0 ||
 		    start_wifi_apcli_wl(wl_radio_on) < 0) {
