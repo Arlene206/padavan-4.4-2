@@ -1,3 +1,15 @@
+## 2026-12-10 — Prevent stale deferred WAN reconnect after switching to AP mode
+
+- Source commit `556c7d6a911cb9dfb02fe06d281ab4a98aad9dbd` fixes a stale queued `deferred_wan_connect` event: the event now re-reads the AP/router mode at consumption time, cancels its deadline in AP mode, preserves the deadline on mode-read failure, and starts WAN only in verified router mode.
+- Added `wan_deferred_reconnect_mode_action()` and regression coverage for unreadable/malformed mode, AP cancellation, router allow and invalid arguments.
+- Checker follow-ups: `de2dfb9b33adbcc2c9a95cd0b47643270429d405` aligns the compacted-source diagnostic assertion and teardown workflow's post-modem clear lookup; `e3e399a0b0d6be41dfc3e71015436d2eca3611c5` fixes the matching lookup in the WAN deferred reconnect checker.
+- Exact PASS: WAN route operation status #48446305580 (`e3e399a`); WAN interface teardown #48446106857 (`de2dfb9`); AP/router checked consumers #48445587131; WAN DHCP callback #48445587013; wireless radio state #48445587052; HTTPD security #48446305734 (`e3e399a`); AI handoff #48446106866; workflow file-size guard #48446106867.
+- The first exact-head route checks failed on checker assumptions, not the new C regression: #48445587208 searched a whitespace-containing phrase in compacted source; #48446106881 selected the AP-mode cancellation's earlier clear call. Both assumptions were corrected and the exact-head route run now passes.
+- XY-C1 #48445587258 for the product source SHA `556c7d6` passed the host validation steps and was at `Build XY-C1` in progress at last inspection. Firmware build/TRX/artifact completion and physical-router L4 are not yet claimed.
+- Next: inspect DBDC startup-failure rollback and APCLI-WISP WAN state in `net_wifi.c`; do not repeat the completed stop-failure rollback work.
+
+---
+
 ## 2026-12-10 — Recover Wi-Fi guest isolation and AP-client WAN after stop-failure rollback
 
 - `d1e670825ffa27c5404bd0a8517d3b5027804a04`: restored AP/WDS/AP-client interfaces now reapply guest-LAN isolation; failed verification triggers fail-closed guest rollback. First recovery error is retained.
