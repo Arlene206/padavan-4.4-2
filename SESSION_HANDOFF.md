@@ -3,25 +3,26 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current live main product-source SHA: `64838d143f361fc8c39194da3ece41131677dcab`. The next commit is a documentation-only child containing this handoff and the matching `dev_log.md` entry; fetch the live ref and exact-SHA Actions at takeover rather than assuming this file predicts its own resulting SHA.
-- Previous product-source baseline `0d9d70931ea03231e5de1bb1163a92ba332989c0` has since received exact XY-C1 Firmware Validation PASS (#48508250287) and WAN route operation PASS (#48508250280). Current source changes and their not-yet-final checks are documented below.
+- Current live main product-source SHA: `393b724bfc0f65c3fbf6637b9efdf08f0a27efcb`. The next commit is documentation-only and contains this handoff plus its `dev_log.md` milestone entry; fetch the exact live ref and child Actions at takeover.
+- Since the previous handoff, an independent concurrent commit `2c0e034569d230f70b66681f330edd3d182bcced` corrected an AliyunDrive checker. It was preserved unchanged; the latest source work was built as a fast-forward child of that main head.
+- Startup recovery and the required initial main/backup check were completed once in this conversation. Do not repeat the startup audit.
 - Development remains on `main`. The immutable `backup/pre-plugin-overhaul-2026-11-14` snapshot was verified during the one-time startup recovery at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify or re-audit it absent a concrete reason.
 - No development branch, PR, force push or reset was used. All changes used complete Git trees and one commit per logical slice, with `force=false` and an `expected_sha` lease on main.
-- Startup recovery and the required initial main/backup check were completed once in this conversation. Do not repeat the startup audit.
 
 ## Active task
 
-Continue the P1 WAN DHCP route lifecycle review. The first bounded review found no false-success defect in `control_dhcp_routes()`: it validates the selected complete route list before route side effects, tracks each installed DHCP route in the persistent owner manifest, and accumulates route-add failures for the BOUND callback. Do not reopen that already-reviewed parser/manifest work without new evidence.
+Continue the P1 DHCP route lifecycle review; do not repeat startup recovery or re-audit the frozen backup.
 
-A separate concrete caller defect was fixed in this session:
-- On dynamic MAN BOUND/renew, `man_up_internal_with_route_status()` installs the classless DHCP route list under owner `wanx_` before calling `add_man_gateway_routes()`.
-- RFC3442 permits exact `0.0.0.0` as a direct next hop, including for `0.0.0.0/0`. The classless parser and route owner accepted and installed this direct default, but the separate MAN gateway helper rejected the resulting gateway snapshot as non-unicast and returned `EINVAL` into DHCP route status.
-- The helper now treats empty and exact `0.0.0.0` as no separate unicast gateway route, leaving the classless default solely with the `wanx_` manifest. Other malformed/non-unicast non-empty MAN gateways still fail closed.
+Concrete defects fixed in the current chain:
+- Dynamic MAN BOUND/renew now accepts an RFC3442 direct default `0.0.0.0/0 via 0.0.0.0` without asking the separate unicast MAN gateway helper to install a second gateway route. The classless route remains under the `wanx_` owner manifest.
+- WAN and IPTV failed BOUND publication now replay the exact pre-transition classless/legacy route strings through the existing route validator and ownership manifest. They no longer suppress restoration after an NVRAM rollback failure or reconstruct a potentially mixed tuple from live NVRAM.
+- LAN BOUND rollback uses the same immutable-snapshot approach through `add_dhcp_routes_from_snapshot()`, including when NVRAM rollback was incomplete.
+- IPTV rollback no longer recreates a second metric-10 direct default when the captured classless route tuple already contains a direct RFC3442 /0. That route is restored exactly once through `manv_` ownership.
 
-Next source inspection:
-1. Trace dynamic MAN BOUND/renew and DECONFIG/failed-publication transitions with the `wanx_` ownership manifest. Verify that a direct RFC3442 /0 is installed once, remains scoped to its manifest owner, and is removed/restored through the existing transition/teardown path after route or NVRAM publication failure.
-2. Recheck `udhcpc_bound()` and `udhcpc_viptv_bound()` route status/error precedence around the new MAN gateway decision; retain the distinction that IPTV may use the direct sentinel for its old-default restore/delete path, while normal WAN/MAN legacy gateway cleanup remains strict.
-3. Add a regression and production change only if a reproducible additional defect is established. Do not create a speculative policy-only change.
+Next bounded review:
+1. Trace `wan_dhcp_restore_old_routes()`, `manv_route_deconfig()`, and the normal WAN/MAN teardown callbacks for direct and unicast classless defaults. Preserve the intended distinction: classless routes live in the owner manifest; legacy gateway defaults may additionally use their normal interface metric.
+2. Verify that no other rollback path adds an owner-managed route before replaying its snapshot. The ownership layer intentionally does not claim an untracked pre-existing kernel route merely because `route_add()` returns EEXIST.
+3. Check exact-SHA XY-C1 Firmware Validation #48531203809. The focused WAN DHCP transition C regression and source contracts already passed on this SHA; diagnose any later build/TRX failure separately. Make further source changes only for a reproducible defect.
 
 ## Source commits completed in this session
 
@@ -34,28 +35,33 @@ Next source inspection:
 - `168482c8d2d2cb48b990e4e0821887d81058850e` — `test(wan): cover IPTV direct gateway cleanup contract`. Checker-only correction: require the direct-aware helper in IPTV BOUND. This fixed the stale source assertion that had failed the preceding commit's WAN DHCP workflow.
 - `64838d143f361fc8c39194da3ece41131677dcab` — `fix(wan): preserve MAN classless direct default gateway`. On dynamic MAN, the validated classless route list is installed under the `wanx_` manifest before the separate gateway helper. RFC3442 permits the exact direct next hop `0.0.0.0` for /0; the old helper subsequently rejected that valid snapshot as non-unicast and made BOUND/renew route status fail. Added a checked gateway-route-required policy that skips only the separate unicast gateway/host/DNS route for empty or exact zero, while rejecting malformed/non-unicast non-empty values. Added a GNU89/Werror/ASan/UBSan regression, workflow step and ordering source contract.
 
+- `d7b24bac9353c4cb091b14eec0b41e3c09440167` — `fix(ci): correct WAN gateway test shell continuations`. Corrected escaped shell continuations in the WAN route regression compile step after its first exact-SHA run exposed the malformed command.
+- `7685e420f3df58805a35a6b2700940bea4efb8ff` — `test(wan): fix MAN gateway checker function lookup`. Corrected MAN gateway checker function extraction; a subsequent exact-SHA run identified a separate compaction-helper invocation issue, fixed in the following checker alignment.
+- `79677b62d731601f40472c2f9a756e511a3ddebf` — `fix(wan): restore old DHCP routes after snapshot failure`. Captured old normal-WAN and IPTV route-option strings in the transition context and replayed them using `control_dhcp_routes()` after incomplete NVRAM rollback. Added a route snapshot restore policy and C regression.
+- `8af2ae053bbb130a548058651f083dba91487271` — `test(wan): align DHCP rollback and MAN gateway contracts`. Fixed the MAN gateway checker normalization and extended callback integration assertions for immutable route restoration and normal-WAN/IPTV snapshot wiring.
+- `2aaa55a627be0641bb190a1a6303018ecd4b3965` — `fix(lan): restore DHCP routes from pre-transition snapshot`. Added `add_dhcp_routes_from_snapshot()` and changed LAN cleanup/publication failure recovery to replay the captured previous route tuple even when NVRAM rollback was incomplete. Extended the callback integration contract.
+- `393b724bfc0f65c3fbf6637b9efdf08f0a27efcb` — `fix(wan): keep IPTV direct defaults with DHCP route owner`. During IPTV rollback, skip the legacy metric-10 default restore if the captured RFC3442/option-249 list already contains direct `0.0.0.0/0`; replay it once through the `manv_` route owner manifest. Added precedence, invalid-input and direct-default regressions plus source integration checks.
+
 ## Verification boundary
 
-- The new focused fixture `tests/wan_ipv4_connectivity_policy.c` compiles and executes locally with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan: PASS. It covers NULL, empty, exact direct sentinel, usable unicast, abbreviated, multicast and malformed gateway inputs.
-- Source commit `64838d143f361fc8c39194da3ece41131677dcab` changes `net_wan.c`, `wan_ipv4_endpoint_policy.h`, the WAN IPv4 policy test, `check_wan_manual_gateway.py`, and `wan-route-status.yml` as one atomic main commit.
-- Exact Actions on new source SHA `64838d143f361fc8c39194da3ece41131677dcab` at the latest checkpoint:
-  - WAN IPv4 connectivity status regression #48527659276: IN_PROGRESS.
-  - WAN route operation status regression #48527659437: QUEUED.
-  - WAN DHCP callback state stability regression #48527659383: IN_PROGRESS.
-  - XY-C1 Firmware Validation #48527659172: QUEUED.
-  - GitHub Actions workflow file-size guard #48527659192: PASS.
-  - AP/router mode checked-consumer regression #48527659233: PASS.
-  - WAN 6rd multiple border-relay stability #48527659270: PASS.
-  - AI handoff documentation contract #48527659328: IN_PROGRESS on this source SHA; this handoff update will create a child documentation SHA and must be checked again there.
-- The earlier checkpoint main `6ee6d81513c44b79aad2b9d8ff8f62f3bb66c572` exact AI handoff documentation contract #48509898939 and its seven companion workflows all passed.
-- The previous product baseline `0d9d70931ea03231e5de1bb1163a92ba332989c0` XY-C1 Firmware Validation #48508250287 has now completed PASS, as has WAN route #48508250280. This does not replace the queued XY-C1 check for the new source SHA.
-- No full local firmware build or target cross-build result for source SHA `64838d1...` is claimed until its own XY-C1 run completes. No physical router test was performed; hardware L4 remains NOT VERIFIED.
+- Exact source SHA `393b724bfc0f65c3fbf6637b9efdf08f0a27efcb` includes the IPTV direct-default ownership correction and its tests/checkers.
+- Exact-SHA Actions on `393b724bfc0f65c3fbf6637b9efdf08f0a27efcb`:
+  - WAN DHCP callback state stability #48531203780: PASS. This includes compilation/execution of `tests/dhcp_wan_route_transition_policy.c`, retry-intent source check, and callback interface/publication order integration check.
+  - WAN route operation status #48531203962: PASS.
+  - WAN IPv4 connectivity status #48531204086: PASS.
+  - AI handoff documentation contract #48531203923: PASS on this source SHA; the documentation-only child commit in this handoff must be checked again.
+  - Workflow file-size guard #48531204014: PASS.
+  - NVRAM transaction boundary audit #48531203925: PASS.
+  - XY-C1 Firmware Validation #48531203809: IN_PROGRESS at checkpoint. Checkout and preceding policy checks passed; the remaining `Build XY-C1` and TRX verification steps had not completed. Do not claim a firmware/TRX artifact until this exact run completes.
+- Exact checks on preceding source SHA `2aaa55a627be0641bb190a1a6303018ecd4b3965` also passed for WAN DHCP callback #48530291468, WAN IPv4 #48530291341, WAN route operation #48530290947, AI handoff contract #48530290901 and workflow file size #48530290952. Its XY-C1 #48530292018 was still running at the last check and is superseded for source validation by #48531203809.
+- Earlier focused WAN IPv4 endpoint policy test was locally compiled/executed with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan: PASS. New DHCP route-transition policy regression passed in the exact-SHA callback workflow above.
+- No full local firmware build or physical-router test is claimed. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect Actions for the exact SHA. Expected source baseline at handoff is `64838d143f361fc8c39194da3ece41131677dcab`; the documentation-only commit that adds this handoff and the dev-log entry will be its child.
-2. Resolve the new-source exact checks before relying on the source: WAN IPv4 connectivity #48527659276, WAN route operation status #48527659437, WAN DHCP callback #48527659383, and XY-C1 Firmware Validation #48527659172. Inspect the failed job/step if any checker fails; do not mislabel a source-contract failure as a C/runtime regression. The prior baseline XY-C1 #48508250287 is already PASS.
-3. Continue the bounded MAN classless direct-default ownership and BOUND/renew/deconfig transition review under Active task. Do not repeat startup recovery or re-audit the frozen backup.
+1. Fetch live `main` and check exact-SHA Actions for the documentation child created with this handoff. The source parent expected here is `393b724bfc0f65c3fbf6637b9efdf08f0a27efcb`.
+2. Resolve XY-C1 Firmware Validation #48531203809 for the exact source SHA. If it fails, inspect the failing step/log; do not mistake a checker failure for a firmware compile failure. The WAN DHCP callback, WAN route operation, WAN IPv4, NVRAM transaction audit and source-SHA handoff checker already passed.
+3. Continue the bounded classless direct/unicast default teardown and rollback review under Active task. Do not repeat the one-time startup recovery.
 
 ## Working constraints
 
@@ -64,7 +70,7 @@ Next source inspection:
 - For a logical code slice, fetch the latest main ref and relevant source/test files, create all blobs, one complete tree and one commit, then update main with `force=false` and the exact parent `expected_sha`. On a rejected lease, inspect the new head and rebuild; never force-push.
 - Test the smallest policy fixture with GNU89/Werror and the repository's ASan/UBSan workflow. Then inspect the relevant Actions run by exact `head_sha`; a source-contract failure must be diagnosed separately from a production test/build failure.
 - PENDING checks do not block independent review. Do not repeatedly poll the same run without a useful interval or new evidence.
-- Update `dev_log.md` once per real milestone/commit. It had 54 complete entries before this milestone; this entry brings it to 55, within the 20–119 window. Do not rotate or modify archive indexes.
+- Update `dev_log.md` once per real milestone/commit. It had 55 complete entries before this milestone; this entry brings it to 56, within the 20–119 window. Do not rotate or modify archive indexes.
 - Update this handoff only when the active task, source baseline, exact CI state or next action materially changes. Keep one live checkpoint; Git history is the revision archive.
 - No routine handoff/roadmap snapshots, branch backups or extra PRs. Preserve the frozen backup permanently and do not touch it.
 
