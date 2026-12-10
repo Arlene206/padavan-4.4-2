@@ -829,6 +829,20 @@ test_apcli_forced_reenable_failure_is_reported(void)
 	return status != -EIO;
 }
 
+
+static int
+test_startup_cleanup_failure_triggers_guest_fail_closed(void)
+{
+	if (!wireless_restart_start_failure_requires_guest_fail_closed(-EIO, -EBUSY) ||
+	    !wireless_restart_start_failure_requires_guest_fail_closed(EIO, -ENODEV) ||
+	    wireless_restart_start_failure_requires_guest_fail_closed(-EIO, 0) ||
+	    wireless_restart_start_failure_requires_guest_fail_closed(0, -EIO) ||
+	    wireless_restart_start_failure_requires_guest_fail_closed(-EIO, 1))
+		return 1;
+
+	return 0;
+}
+
 static int
 test_apcli_wan_recovery_failure_is_reported(void)
 {
@@ -1639,6 +1653,7 @@ main(void)
 	    test_apcli_autoconnect_failure_is_reported() ||
 	    test_apcli_forced_reenable_failure_is_reported() ||
 	    test_apcli_wan_recovery_failure_is_reported() ||
+    test_startup_cleanup_failure_triggers_guest_fail_closed() ||
 	    test_inic_monitor_launch_failure_is_sticky() ||
 	    test_inic_force_disable_interface_failure_is_sticky() ||
 	    test_radio_notification_noop_is_success_only_when_already_at_target() ||

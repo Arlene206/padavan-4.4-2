@@ -1447,6 +1447,43 @@ jobs:
               assert peer_pos < body.index(auth_cleanup, peer_pos) < peer_failure
               assert body.index(peer_stop + " < 0", peer_pos) < peer_failure
 
+          assert (
+              "wireless_restart_start_failure_requires_guest_fail_closed" in policy
+              and "test_startup_cleanup_failure_triggers_guest_fail_closed" in tests
+          )
+          for name in ("restart_wifi_wl", "restart_wifi_rt"):
+              restart_body = function_body(source, name + "(int radio_on, int need_reload_conf)")
+              assert restart_body.count(
+                  "wireless_restart_start_failure_requires_guest_fail_closed("
+              ) == 4, f"{name}: every failed-start cleanup must gate guest fail-closed recovery"
+              assert restart_body.count(
+                  "wireless_guest_restart_fail_closed_with_context("
+              ) == 4, f"{name}: each incomplete startup cleanup must fail closed"
+              restart_compact = "".join(restart_body.split())
+              guards = []
+              calls = []
+              token = "wireless_restart_start_failure_requires_guest_fail_closed("
+              offset = 0
+              while True:
+                  position = restart_compact.find(token, offset)
+                  if position < 0:
+                      break
+                  guards.append(position)
+                  offset = position + len(token)
+              token = "wireless_guest_restart_fail_closed_with_context("
+              offset = 0
+              while True:
+                  position = restart_compact.find(token, offset)
+                  if position < 0:
+                      break
+                  calls.append(position)
+                  offset = position + len(token)
+              assert len(guards) == len(calls) == 4
+              for guard, call in zip(guards, calls):
+                  assert guard < call < restart_compact.index("return-1;", call), (
+                      f"{name}: fail-closed guest cleanup must run before returning startup failure"
+                  )
+
           # A raw bridge-add ioctl cannot safely be treated as a failure
           # until membership is checked: Linux 4.4 returns -EBUSY when the
           # interface already has a master, including an existing bridge port.

@@ -946,4 +946,18 @@ wireless_apcli_bridge_attach_status(int is_wisp, int ap_mode_status,
 	return 0;
 }
 
+
+/*
+ * A failed radio startup is normally rolled back by stopping every interface.
+ * If that cleanup is incomplete, one or more newly attached guest VIFs may
+ * remain up after their bridge-port isolation state was reset by reattachment.
+ * Only that combination requires the global guest fail-closed rollback.
+ */
+static inline int
+wireless_restart_start_failure_requires_guest_fail_closed(
+    int startup_status, int interface_cleanup_status)
+{
+    return startup_status != 0 && interface_cleanup_status < 0;
+}
+
 #endif /* WIRELESS_RADIO_POLICY_H */

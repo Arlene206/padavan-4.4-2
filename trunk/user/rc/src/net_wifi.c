@@ -342,23 +342,30 @@ wireless_guest_init_bridge_fail_closed(int rt_guest_was_up,
 }
 
 static int
-wireless_guest_restart_fail_closed(int isolation_status)
+static int
+wireless_guest_restart_fail_closed_with_context(const char *operation,
+                                                const char *log_prefix,
+                                                int failure_status)
 {
 	wireless_guest_isolation_status_t status;
 	unsigned int rollback_mask;
 	int cleanup_status;
 
+	if (!operation || !operation[0])
+		operation = "guest isolation after wireless restart";
+	if (!log_prefix || !log_prefix[0])
+		log_prefix = "wireless restart guest isolation";
+
 	wireless_guest_isolation_status_reset(&status);
-	wireless_guest_isolation_status_record(&status,
-		"guest isolation after wireless restart", isolation_status);
+	wireless_guest_isolation_status_record(&status, operation, failure_status);
 #if BOARD_HAS_5G_RADIO
 	rollback_mask = wireless_guest_restart_isolation_rollback_mask(
-		1, 1, isolation_status);
+		1, 1, failure_status);
 	if (rollback_mask & WIRELESS_GUEST_RESTART_ROLLBACK_5G)
 		wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, &status);
 #else
 	rollback_mask = wireless_guest_restart_isolation_rollback_mask(
-		1, 0, isolation_status);
+		1, 0, failure_status);
 #endif
 	/* RT3352 MII exposes the guest AP as the iNIC interface. */
 	if (rollback_mask & WIRELESS_GUEST_RESTART_ROLLBACK_2G)
@@ -368,10 +375,19 @@ wireless_guest_restart_fail_closed(int isolation_status)
 		"reconcile guest isolation after wireless rollback", cleanup_status);
 	if (status.first_status != 0)
 		logmessage(LOGNAME,
-			   "wireless restart guest isolation rollback incomplete: %s failed first (status=%d; failed_operations=%u)",
+			   "%s rollback incomplete: %s failed first (status=%d; failed_operations=%u)",
+			   log_prefix,
 			   status.first_operation ? status.first_operation : "unknown",
 			   status.first_status, status.failure_count);
 	return wireless_guest_isolation_status_result(&status);
+}
+
+static int
+wireless_guest_restart_fail_closed(int isolation_status)
+{
+	return wireless_guest_restart_fail_closed_with_context(
+		"guest isolation after wireless restart",
+		"wireless restart guest isolation", isolation_status);
 }
 
 /*
@@ -2722,8 +2738,15 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	    start_wifi_wds_wl(radio_on) < 0 ||
 	    start_wifi_apcli_wl(radio_on) < 0) {
 		logmessage(LOGNAME, "5GHz wireless startup incomplete; rolling back interfaces");
-		if (stop_wifi_all_wl() < 0)
+		rollback_status = stop_wifi_all_wl();
+		if (wireless_restart_start_failure_requires_guest_fail_closed(
+			-EIO, rollback_status)) {
 			logmessage(LOGNAME, "5GHz wireless startup rollback was incomplete");
+			(void)wireless_guest_restart_fail_closed_with_context(
+				"5GHz startup interface cleanup",
+				"5GHz wireless startup fail-closed recovery",
+				rollback_status);
+		}
 		return -1;
 	}
 
@@ -2732,8 +2755,15 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 		logmessage(LOGNAME, "5GHz wireless restart aborted: 802.1X authenticator launch failed (status=%d)", auth_start_status);
 		if (stop_8021x_wl() != 0)
 			logmessage(LOGNAME, "5GHz 802.1X startup rollback could not stop authenticator");
-		if (stop_wifi_all_wl() < 0)
+		rollback_status = stop_wifi_all_wl();
+		if (wireless_restart_start_failure_requires_guest_fail_closed(
+			-EIO, rollback_status)) {
 			logmessage(LOGNAME, "5GHz wireless restart rollback was incomplete");
+			(void)wireless_guest_restart_fail_closed_with_context(
+				"5GHz authenticator startup cleanup",
+				"5GHz wireless startup fail-closed recovery",
+				rollback_status);
+		}
 		return -1;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
@@ -2744,10 +2774,20 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			logmessage(LOGNAME, "DBDC 2.4GHz startup incomplete; rolling back both radios");
 			if (stop_8021x_wl() != 0)
 				logmessage(LOGNAME, "DBDC rollback could not stop the 5GHz 802.1X daemon");
-			if (stop_wifi_all_rt() < 0)
+			rollback_status = stop_wifi_all_rt();
+			if (rollback_status < 0)
 				logmessage(LOGNAME, "DBDC 2.4GHz startup rollback was incomplete");
-			if (stop_wifi_all_wl() < 0)
+			rollback_peer_status = stop_wifi_all_wl();
+			if (rollback_peer_status < 0)
 				logmessage(LOGNAME, "DBDC 5GHz startup rollback was incomplete");
+			rollback_status = wireless_restart_rollback_status(
+				rollback_status, rollback_peer_status);
+			if (wireless_restart_start_failure_requires_guest_fail_closed(
+				-EIO, rollback_status))
+				(void)wireless_guest_restart_fail_closed_with_context(
+					"DBDC startup interface cleanup",
+					"DBDC wireless startup fail-closed recovery",
+					rollback_status);
 			return -1;
 		}
 
@@ -2758,10 +2798,20 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 				logmessage(LOGNAME, "DBDC rollback could not stop the 2.4GHz 802.1X daemon");
 			if (stop_8021x_wl() != 0)
 				logmessage(LOGNAME, "DBDC rollback could not stop the 5GHz 802.1X daemon");
-			if (stop_wifi_all_rt() < 0)
+			rollback_status = stop_wifi_all_rt();
+			if (rollback_status < 0)
 				logmessage(LOGNAME, "DBDC 2.4GHz startup rollback was incomplete");
-			if (stop_wifi_all_wl() < 0)
+			rollback_peer_status = stop_wifi_all_wl();
+			if (rollback_peer_status < 0)
 				logmessage(LOGNAME, "DBDC 5GHz startup rollback was incomplete");
+			rollback_status = wireless_restart_rollback_status(
+				rollback_status, rollback_peer_status);
+			if (wireless_restart_start_failure_requires_guest_fail_closed(
+				-EIO, rollback_status))
+				(void)wireless_guest_restart_fail_closed_with_context(
+					"DBDC startup interface cleanup",
+					"DBDC wireless startup fail-closed recovery",
+					rollback_status);
 			return -1;
 		}
 	}
@@ -2910,8 +2960,15 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	    start_wifi_wds_rt(radio_on) < 0 ||
 	    start_wifi_apcli_rt(radio_on) < 0) {
 		logmessage(LOGNAME, "2.4GHz wireless startup incomplete; rolling back interfaces");
-		if (stop_wifi_all_rt() < 0)
+		rollback_status = stop_wifi_all_rt();
+		if (wireless_restart_start_failure_requires_guest_fail_closed(
+			-EIO, rollback_status)) {
 			logmessage(LOGNAME, "2.4GHz wireless startup rollback was incomplete");
+			(void)wireless_guest_restart_fail_closed_with_context(
+				"2.4GHz startup interface cleanup",
+				"2.4GHz wireless startup fail-closed recovery",
+				rollback_status);
+		}
 		return -1;
 	}
 
@@ -2920,8 +2977,15 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		logmessage(LOGNAME, "2.4GHz wireless restart aborted: 802.1X authenticator launch failed (status=%d)", auth_start_status);
 		if (stop_8021x_rt() != 0)
 			logmessage(LOGNAME, "2.4GHz 802.1X startup rollback could not stop authenticator");
-		if (stop_wifi_all_rt() < 0)
+		rollback_status = stop_wifi_all_rt();
+		if (wireless_restart_start_failure_requires_guest_fail_closed(
+			-EIO, rollback_status)) {
 			logmessage(LOGNAME, "2.4GHz wireless restart rollback was incomplete");
+			(void)wireless_guest_restart_fail_closed_with_context(
+				"2.4GHz authenticator startup cleanup",
+				"2.4GHz wireless startup fail-closed recovery",
+				rollback_status);
+		}
 		return -1;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
@@ -2932,10 +2996,20 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 			logmessage(LOGNAME, "DBDC 5GHz startup incomplete; rolling back both radios");
 			if (stop_8021x_rt() != 0)
 				logmessage(LOGNAME, "DBDC rollback could not stop the 2.4GHz 802.1X daemon");
-			if (stop_wifi_all_wl() < 0)
+			rollback_status = stop_wifi_all_wl();
+			if (rollback_status < 0)
 				logmessage(LOGNAME, "DBDC 5GHz startup rollback was incomplete");
-			if (stop_wifi_all_rt() < 0)
+			rollback_peer_status = stop_wifi_all_rt();
+			if (rollback_peer_status < 0)
 				logmessage(LOGNAME, "DBDC 2.4GHz startup rollback was incomplete");
+			rollback_status = wireless_restart_rollback_status(
+				rollback_status, rollback_peer_status);
+			if (wireless_restart_start_failure_requires_guest_fail_closed(
+				-EIO, rollback_status))
+				(void)wireless_guest_restart_fail_closed_with_context(
+					"DBDC startup interface cleanup",
+					"DBDC wireless startup fail-closed recovery",
+					rollback_status);
 			return -1;
 		}
 
@@ -2946,10 +3020,20 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 				logmessage(LOGNAME, "DBDC rollback could not stop the 5GHz 802.1X daemon");
 			if (stop_8021x_rt() != 0)
 				logmessage(LOGNAME, "DBDC rollback could not stop the 2.4GHz 802.1X daemon");
-			if (stop_wifi_all_wl() < 0)
+			rollback_status = stop_wifi_all_wl();
+			if (rollback_status < 0)
 				logmessage(LOGNAME, "DBDC 5GHz startup rollback was incomplete");
-			if (stop_wifi_all_rt() < 0)
+			rollback_peer_status = stop_wifi_all_rt();
+			if (rollback_peer_status < 0)
 				logmessage(LOGNAME, "DBDC 2.4GHz startup rollback was incomplete");
+			rollback_status = wireless_restart_rollback_status(
+				rollback_status, rollback_peer_status);
+			if (wireless_restart_start_failure_requires_guest_fail_closed(
+				-EIO, rollback_status))
+				(void)wireless_guest_restart_fail_closed_with_context(
+					"DBDC startup interface cleanup",
+					"DBDC wireless startup fail-closed recovery",
+					rollback_status);
 			return -1;
 		}
 	}
