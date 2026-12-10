@@ -2116,12 +2116,20 @@ jobs:
           assert guest_read_helper < inic_mii_block
           assert guest_policy_helper < inic_mii_block
           assert "wireless_guest_schedule_band_keys(" in helper
-          assert "nvram_get_checked(enabled_key" in helper
+          helper_compact = "".join(helper.split())
+          snapshot_begin = helper_compact.index("nvram_transaction_begin(&transaction)")
+          enable_read = helper_compact.index("rc_wan_nvram_copy_value(wireless_apcli_snapshot_get,&transaction,")
+          assert "wireless_radio_nvram_flag_status(" in helper
           assert "wireless_guest_schedule_read_value(" in helper
+          window_read = helper_compact.index("wireless_guest_schedule_read_value(&transaction,")
+          snapshot_end = helper_compact.index("nvram_transaction_end(&transaction)")
+          snapshot_finish = helper_compact.index("wireless_radio_snapshot_finish_status(")
+          assert snapshot_begin < enable_read < window_read < snapshot_end < snapshot_finish
+          assert "nvram_get_checked(" not in helper
           assert "wireless_guest_schedule_resolve(" in helper
           config_gate = helper.index("wireless_guest_schedule_config_status(")
           clock_read = helper.index("time(&now)")
-          assert config_gate < clock_read
+          assert config_gate < snapshot_end < clock_read
           assert "wireless_guest_schedule_config_status(" in policy
           config_policy = function_body(policy, "wireless_guest_schedule_config_status(")
           assert "wireless_guest_schedule_date_valid(date)" in config_policy
