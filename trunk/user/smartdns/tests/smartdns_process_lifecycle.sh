@@ -35,7 +35,8 @@ killall() {
     return 1
 }
 sleep() { :; }
-# This test intentionally makes readlink unusable, matching the firmware build.
+# SmartDNS identity must not depend on readlink even when another firmware
+# lifecycle helper enables that BusyBox applet.
 READLINK_CALLS=0
 readlink() { READLINK_CALLS=$((READLINK_CALLS + 1)); return 127; }
 expect_state() {

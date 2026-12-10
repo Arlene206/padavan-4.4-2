@@ -1,6 +1,35 @@
 #!/bin/sh
 # Validate Transmission and Aria start-state and exit-status propagation.
 set -eu
+storage_test_realpath()
+{
+	storage_test_path=$1
+	if [ -L "$storage_test_path" ]; then
+		storage_test_target=$(readlink "$storage_test_path") || return 1
+		case "$storage_test_target" in
+			/*) storage_test_path=$storage_test_target ;;
+			*) storage_test_path="$(dirname "$storage_test_path")/$storage_test_target" ;;
+		esac
+	fi
+	if [ -d "$storage_test_path" ]; then
+		(CDPATH=; cd -P "$storage_test_path" 2>/dev/null && pwd -P)
+		return $?
+	fi
+	case "$storage_test_path" in
+		*/*) storage_test_parent=${storage_test_path%/*}; storage_test_leaf=${storage_test_path##*/} ;;
+		*) storage_test_parent=.; storage_test_leaf=$storage_test_path ;;
+	esac
+	[ -n "$storage_test_parent" ] || storage_test_parent=/
+	(
+		CDPATH=
+		cd -P "$storage_test_parent" 2>/dev/null || exit 1
+		storage_test_resolved_parent=$(pwd -P) || exit 1
+		case "$storage_test_resolved_parent" in
+			/) printf '/%s\n' "$storage_test_leaf" ;;
+			*) printf '%s/%s\n' "$storage_test_resolved_parent" "$storage_test_leaf" ;;
+		esac
+	)
+}
 ROOT_DIR=$(pwd)
 TRANSMISSION_SRC="$ROOT_DIR/trunk/user/transmission/transmission.sh"
 ARIA_SRC="$ROOT_DIR/trunk/user/aria2/aria.sh"
@@ -119,19 +148,48 @@ chmod 755 "$STUB_DIR/hexdump"
 
 cat > "$STUB_DIR/start-stop-daemon" <<'EOF'
 #!/bin/sh
-fd3_target=$(readlink -f /proc/self/fd/3 2>/dev/null) || exit 87
+storage_test_realpath()
+{
+	storage_test_path=$1
+	if [ -L "$storage_test_path" ]; then
+		storage_test_target=$(readlink "$storage_test_path") || return 1
+		case "$storage_test_target" in
+			/*) storage_test_path=$storage_test_target ;;
+			*) storage_test_path="$(dirname "$storage_test_path")/$storage_test_target" ;;
+		esac
+	fi
+	if [ -d "$storage_test_path" ]; then
+		(CDPATH=; cd -P "$storage_test_path" 2>/dev/null && pwd -P)
+		return $?
+	fi
+	case "$storage_test_path" in
+		*/*) storage_test_parent=${storage_test_path%/*}; storage_test_leaf=${storage_test_path##*/} ;;
+		*) storage_test_parent=.; storage_test_leaf=$storage_test_path ;;
+	esac
+	[ -n "$storage_test_parent" ] || storage_test_parent=/
+	(
+		CDPATH=
+		cd -P "$storage_test_parent" 2>/dev/null || exit 1
+		storage_test_resolved_parent=$(pwd -P) || exit 1
+		case "$storage_test_resolved_parent" in
+			/) printf '/%s\n' "$storage_test_leaf" ;;
+			*) printf '%s/%s\n' "$storage_test_resolved_parent" "$storage_test_leaf" ;;
+		esac
+	)
+}
+fd3_target=$(storage_test_realpath /proc/self/fd/3 2>/dev/null) || exit 87
 [ -f /proc/self/fd/3 ] || exit 88
 aria_fd7_target=
 aria_fd9_target=
 if [ "${STORAGE_TEST_DAEMON_COMM:-}" = aria2c ]; then
 	[ -d /proc/self/fd/7 ] || exit 98
 	[ -d /proc/self/fd/9 ] || exit 99
-	aria_fd7_target=$(readlink -f /proc/self/fd/7 2>/dev/null) || exit 100
-	aria_fd9_target=$(readlink -f /proc/self/fd/9 2>/dev/null) || exit 101
+	aria_fd7_target=$(storage_test_realpath /proc/self/fd/7 2>/dev/null) || exit 100
+	aria_fd9_target=$(storage_test_realpath /proc/self/fd/9 2>/dev/null) || exit 101
 fi
 if [ "${STORAGE_TEST_HTTP_PROTO:-0}" != 0 ]; then
-	fd5_target=$(readlink -f /proc/self/fd/5 2>/dev/null) || exit 95
-	fd6_target=$(readlink -f /proc/self/fd/6 2>/dev/null) || exit 96
+	fd5_target=$(storage_test_realpath /proc/self/fd/5 2>/dev/null) || exit 95
+	fd6_target=$(storage_test_realpath /proc/self/fd/6 2>/dev/null) || exit 96
 	[ -r /proc/self/fd/5 ] && [ -r /proc/self/fd/6 ] || exit 97
 fi
 for start_option do
@@ -181,7 +239,7 @@ fi
 if [ "${STORAGE_TEST_START_NO_PID:-0}" = 0 ]; then
 	if [ "${STORAGE_TEST_DAEMON_COMM:-}" = aria2c ]; then
 		[ -d /proc/self/fd/7 ] || exit 111
-		aria_config_fd_target=$(readlink -f /proc/self/fd/7) || exit 112
+		aria_config_fd_target=$(storage_test_realpath /proc/self/fd/7) || exit 112
 		[ -n "${STORAGE_TEST_CONFIG_FD_TARGET_FILE:-}" ] || exit 113
 		printf '%s\n' "$aria_config_fd_target" > "$STORAGE_TEST_CONFIG_FD_TARGET_FILE" || exit 114
 		[ -z "${STORAGE_TEST_TRACE_FILE:-}" ] ||
@@ -190,7 +248,7 @@ if [ "${STORAGE_TEST_START_NO_PID:-0}" = 0 ]; then
 	if [ -n "$pidfile" ]; then
 		[ -d /proc/self/fd/5 ] || exit 90
 		[ "$pidfile" = "/proc/self/fd/5/./transmission.pid" ] || exit 91
-		fd5_target=$(readlink -f /proc/self/fd/5) || exit 92
+		fd5_target=$(storage_test_realpath /proc/self/fd/5) || exit 92
 		[ -n "${STORAGE_TEST_CONFIG_FD_TARGET_FILE:-}" ] || exit 102
 		printf '%s\n' "$fd5_target" > "$STORAGE_TEST_CONFIG_FD_TARGET_FILE" || exit 103
 		printf '%s\n' 123 > "$pidfile" || exit 93
@@ -325,11 +383,40 @@ exec /bin/mv "$@"
 EOF
 cat > "$STUB_DIR/mkdir" <<'EOF'
 #!/bin/sh
+storage_test_realpath()
+{
+	storage_test_path=$1
+	if [ -L "$storage_test_path" ]; then
+		storage_test_target=$(readlink "$storage_test_path") || return 1
+		case "$storage_test_target" in
+			/*) storage_test_path=$storage_test_target ;;
+			*) storage_test_path="$(dirname "$storage_test_path")/$storage_test_target" ;;
+		esac
+	fi
+	if [ -d "$storage_test_path" ]; then
+		(CDPATH=; cd -P "$storage_test_path" 2>/dev/null && pwd -P)
+		return $?
+	fi
+	case "$storage_test_path" in
+		*/*) storage_test_parent=${storage_test_path%/*}; storage_test_leaf=${storage_test_path##*/} ;;
+		*) storage_test_parent=.; storage_test_leaf=$storage_test_path ;;
+	esac
+	[ -n "$storage_test_parent" ] || storage_test_parent=/
+	(
+		CDPATH=
+		cd -P "$storage_test_parent" 2>/dev/null || exit 1
+		storage_test_resolved_parent=$(pwd -P) || exit 1
+		case "$storage_test_resolved_parent" in
+			/) printf '/%s\n' "$storage_test_leaf" ;;
+			*) printf '%s/%s\n' "$storage_test_resolved_parent" "$storage_test_leaf" ;;
+		esac
+	)
+}
 if [ -n "${STORAGE_TEST_MKDIR_FAIL_PATH:-}" ]; then
-	expected=$(readlink -f "$STORAGE_TEST_MKDIR_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_MKDIR_FAIL_PATH")
+	expected=$(storage_test_realpath "$STORAGE_TEST_MKDIR_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_MKDIR_FAIL_PATH")
 	for path in "$@"; do
 		[ "$path" = -p ] && continue
-		candidate=$(readlink -f "$path" 2>/dev/null || printf '%s' "$path")
+		candidate=$(storage_test_realpath "$path" 2>/dev/null || printf '%s' "$path")
 		[ "$candidate" = "$expected" ] && exit 9
 	done
 fi
@@ -337,11 +424,40 @@ exec /bin/mkdir "$@"
 EOF
 cat > "$STUB_DIR/chown" <<'EOF'
 #!/bin/sh
+storage_test_realpath()
+{
+	storage_test_path=$1
+	if [ -L "$storage_test_path" ]; then
+		storage_test_target=$(readlink "$storage_test_path") || return 1
+		case "$storage_test_target" in
+			/*) storage_test_path=$storage_test_target ;;
+			*) storage_test_path="$(dirname "$storage_test_path")/$storage_test_target" ;;
+		esac
+	fi
+	if [ -d "$storage_test_path" ]; then
+		(CDPATH=; cd -P "$storage_test_path" 2>/dev/null && pwd -P)
+		return $?
+	fi
+	case "$storage_test_path" in
+		*/*) storage_test_parent=${storage_test_path%/*}; storage_test_leaf=${storage_test_path##*/} ;;
+		*) storage_test_parent=.; storage_test_leaf=$storage_test_path ;;
+	esac
+	[ -n "$storage_test_parent" ] || storage_test_parent=/
+	(
+		CDPATH=
+		cd -P "$storage_test_parent" 2>/dev/null || exit 1
+		storage_test_resolved_parent=$(pwd -P) || exit 1
+		case "$storage_test_resolved_parent" in
+			/) printf '/%s\n' "$storage_test_leaf" ;;
+			*) printf '%s/%s\n' "$storage_test_resolved_parent" "$storage_test_leaf" ;;
+		esac
+	)
+}
 if [ -n "${STORAGE_TEST_CHOWN_FAIL_PATH:-}" ]; then
-	expected=$(readlink -f "$STORAGE_TEST_CHOWN_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_CHOWN_FAIL_PATH")
+	expected=$(storage_test_realpath "$STORAGE_TEST_CHOWN_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_CHOWN_FAIL_PATH")
 	for path in "$@"; do
 		case "$path" in -*) continue ;; esac
-		candidate=$(readlink -f "$path" 2>/dev/null || printf '%s' "$path")
+		candidate=$(storage_test_realpath "$path" 2>/dev/null || printf '%s' "$path")
 		[ "$candidate" = "$expected" ] && exit 9
 	done
 fi
@@ -349,11 +465,40 @@ exit 0
 EOF
 cat > "$STUB_DIR/chmod" <<'EOF'
 #!/bin/sh
+storage_test_realpath()
+{
+	storage_test_path=$1
+	if [ -L "$storage_test_path" ]; then
+		storage_test_target=$(readlink "$storage_test_path") || return 1
+		case "$storage_test_target" in
+			/*) storage_test_path=$storage_test_target ;;
+			*) storage_test_path="$(dirname "$storage_test_path")/$storage_test_target" ;;
+		esac
+	fi
+	if [ -d "$storage_test_path" ]; then
+		(CDPATH=; cd -P "$storage_test_path" 2>/dev/null && pwd -P)
+		return $?
+	fi
+	case "$storage_test_path" in
+		*/*) storage_test_parent=${storage_test_path%/*}; storage_test_leaf=${storage_test_path##*/} ;;
+		*) storage_test_parent=.; storage_test_leaf=$storage_test_path ;;
+	esac
+	[ -n "$storage_test_parent" ] || storage_test_parent=/
+	(
+		CDPATH=
+		cd -P "$storage_test_parent" 2>/dev/null || exit 1
+		storage_test_resolved_parent=$(pwd -P) || exit 1
+		case "$storage_test_resolved_parent" in
+			/) printf '/%s\n' "$storage_test_leaf" ;;
+			*) printf '%s/%s\n' "$storage_test_resolved_parent" "$storage_test_leaf" ;;
+		esac
+	)
+}
 if [ -n "${STORAGE_TEST_CHMOD_FAIL_PATH:-}" ]; then
 	last=""
 	for path in "$@"; do last="$path"; done
-	expected=$(readlink -f "$STORAGE_TEST_CHMOD_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_CHMOD_FAIL_PATH")
-	candidate=$(readlink -f "$last" 2>/dev/null || printf '%s' "$last")
+	expected=$(storage_test_realpath "$STORAGE_TEST_CHMOD_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_CHMOD_FAIL_PATH")
+	candidate=$(storage_test_realpath "$last" 2>/dev/null || printf '%s' "$last")
 	[ "$candidate" = "$expected" ] && exit 9
 fi
 # Model filesystems whose mount-wide masks make chmod a successful no-op.
@@ -365,6 +510,35 @@ EOF
 
 cat > "$STUB_DIR/storage_tree_permissions" <<'EOF'
 #!/bin/sh
+storage_test_realpath()
+{
+	storage_test_path=$1
+	if [ -L "$storage_test_path" ]; then
+		storage_test_target=$(readlink "$storage_test_path") || return 1
+		case "$storage_test_target" in
+			/*) storage_test_path=$storage_test_target ;;
+			*) storage_test_path="$(dirname "$storage_test_path")/$storage_test_target" ;;
+		esac
+	fi
+	if [ -d "$storage_test_path" ]; then
+		(CDPATH=; cd -P "$storage_test_path" 2>/dev/null && pwd -P)
+		return $?
+	fi
+	case "$storage_test_path" in
+		*/*) storage_test_parent=${storage_test_path%/*}; storage_test_leaf=${storage_test_path##*/} ;;
+		*) storage_test_parent=.; storage_test_leaf=$storage_test_path ;;
+	esac
+	[ -n "$storage_test_parent" ] || storage_test_parent=/
+	(
+		CDPATH=
+		cd -P "$storage_test_parent" 2>/dev/null || exit 1
+		storage_test_resolved_parent=$(pwd -P) || exit 1
+		case "$storage_test_resolved_parent" in
+			/) printf '/%s\n' "$storage_test_leaf" ;;
+			*) printf '%s/%s\n' "$storage_test_resolved_parent" "$storage_test_leaf" ;;
+		esac
+	)
+}
 # Test adapter for the rc applet: check the launcher's inherited directory fd.
 [ "$#" -eq 3 ] || exit 64
 case "$1" in
@@ -372,19 +546,19 @@ case "$1" in
 	*) exit 64 ;;
 esac
 [ -d "/proc/self/fd/$1" ] || exit 9
-actual=$(readlink -f "/proc/self/fd/$1") || exit 9
+actual=$(storage_test_realpath "/proc/self/fd/$1") || exit 9
 case "$2" in -|nobody|root) ;; *) exit 64 ;; esac
 case "$3" in -) ;; *[!0-7]*|'') exit 64 ;; esac
 if [ "$2" != "-" ] && [ -n "${STORAGE_TEST_CHOWN_FAIL_PATH:-}" ]; then
-	expected=$(readlink -f "$STORAGE_TEST_CHOWN_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_CHOWN_FAIL_PATH")
+	expected=$(storage_test_realpath "$STORAGE_TEST_CHOWN_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_CHOWN_FAIL_PATH")
 	[ "$actual" = "$expected" ] && exit 9
 fi
 if [ "$3" != "-" ] && [ -n "${STORAGE_TEST_CHMOD_FAIL_PATH:-}" ]; then
-	expected=$(readlink -f "$STORAGE_TEST_CHMOD_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_CHMOD_FAIL_PATH")
+	expected=$(storage_test_realpath "$STORAGE_TEST_CHMOD_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_CHMOD_FAIL_PATH")
 	[ "$actual" = "$expected" ] && exit 9
 fi
 if [ "$2" = "-" ] && [ "$3" = "-" ] && [ -n "${STORAGE_TEST_VALIDATE_FAIL_PATH:-}" ]; then
-	expected=$(readlink -f "$STORAGE_TEST_VALIDATE_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_VALIDATE_FAIL_PATH")
+	expected=$(storage_test_realpath "$STORAGE_TEST_VALIDATE_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_VALIDATE_FAIL_PATH")
 	[ "$actual" = "$expected" ] && exit 10
 fi
 if [ "$3" != "-" ]; then
@@ -534,7 +708,7 @@ assert_success()
 				{ echo "Transmission did not inherit the pinned transmission.log leaf" >&2; exit 1; }
 			transmission_config_dir="$TMP_DIR/transmission.media/volume/transmission/config"
 			transmission_proc_config_fd="$LAST_LAUNCH_STATE_DIR/proc/123/fd/5"
-			[ "$(readlink -f "$transmission_proc_config_fd")" = "$transmission_config_dir" ] ||
+			[ "$(storage_test_realpath "$transmission_proc_config_fd")" = "$transmission_config_dir" ] ||
 				{ echo "Transmission delayed-start process fixture did not inherit the pinned config directory fd 5" >&2; exit 1; }
 			[ -s "$transmission_config_dir/transmission.pid" ] ||
 				{ echo "Transmission did not create its pidfile beneath the pinned config directory" >&2; exit 1; }

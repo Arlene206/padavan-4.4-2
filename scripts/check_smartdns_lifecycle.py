@@ -92,7 +92,7 @@ assert 'smartdns_read_process_start_time "$_smartdns_identity_pid"' in process_i
 assert 'prefix = expected_pid " ("' in process_start_time
 assert '$1 !~ /^[RSDZTtXxKWPI]$/' in process_start_time
 assert 'smartdns_process_confirm_absent()' in helper
-assert "# CONFIG_READLINK is not set" in busybox_config
+assert "CONFIG_READLINK=y" in busybox_config
 assert "CONFIG_TEST=y" in busybox_config
 assert '[ "$1" -ef "$2" ]' in executable_match
 assert '[ -L "$1" ] && [ -e "$1" ] || return 2' in executable_match
