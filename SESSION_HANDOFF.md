@@ -2,19 +2,32 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current `main` checkpoint before this handoff commit: `a025e2a35b449b9a6f91c1afe009a3bd7dbe0203`.
+- Repository: `Arlene206/padavan-4.4-2`; current `main` checkpoint before this handoff commit: `b0013cc31e22584e8a49c5613c32e6e03aad3699`.
 - One-time startup recovery was completed in this session. Backup `backup/pre-plugin-overhaul-2026-11-14` was confirmed earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat the startup branch audit or alter the snapshot without concrete need.
 - Continue on `main`. No force push, reset, or branch rewrite. Build each multi-file change as one complete Git tree/commit, then update `main` with `force:false` and the observed `expected_sha`.
 - Preserve route ownership invariants: cleanup follows the persisted owner manifest, never infer route ownership from live NVRAM option strings, never resurrect routes confirmed absent, preserve the `dr_enable_x` gate, and retain incomplete persisted snapshots for retry.
-- Firmware verification boundary: exact-SHA XY-C1 build/TRX validation is now green as recorded below. No physical-router L4 test was performed.
+- Firmware verification boundary: the preceding `a025e2a` XY-C1 build/TRX run is green; exact `b0013cc` XY-C1 run #48600019288 was still building at last poll. Do not claim an artifact for this newer source SHA until its own build/TRX/upload pass. No physical-router L4 test was performed.
 
 ## Active task
 
-- Next implementation queue: P1 wireless restart/reload consistency in `trunk/user/rc/src/net_wifi.c`.
-- Current bounded inspection has not established a new source defect. Continue by tracing 802.1X daemon stop/start guarantees during DBDC paired-radio recovery, then AP/WDS/APCLI restoration. Implement only a demonstrated state/rollback mismatch; add a focused policy regression and extend `.github/workflows/wireless-radio-state.yml` or `.github/workflows/wireless-restart-marker.yml` as appropriate.
-- The 802.1x receive-path, XY-C1 TRX path and DHCP classless-route review recorded below are complete; do not repeat them.
+- Next bounded review: continue P1 wireless rollback work in `trunk/user/rc/src/net_wifi.c`, focusing on WDS/APCLI startup cleanup and DBDC peer restoration after individual interface failures.
+- The DBDC authenticator-stop recovery defect is fixed on `main` in `c53a6da83684a164457c52ed8dc91970f1d66a49`; its follow-up `b0013cc31e22584e8a49c5613c32e6e03aad3699` also stops a potentially partial 802.1X daemon launch before interface cleanup and preserves that stop error in the rollback result. Do not repeat these completed changes.
+- Exact wireless marker #48600018830, radio-state #48600018977 and AI-handoff #48600018766 PASS on `b0013cc`. Exact XY-C1 #48600019288 is still pending, last observed at the toolchain cache step; process inventory/lifecycle #48600018730 was still running at last poll.
+- Do not repeat the startup branch audit, EAP receive-path work or bounded DHCP classless-route review recorded below.
 
 ## Current session outcomes
+
+### DBDC wireless authenticator stop-failure rollback
+
+- `c53a6da83684a164457c52ed8dc91970f1d66a49` — `fix(wifi): keep DBDC radios down when auth stop is unconfirmed`. Both mirrored restart directions now leave interfaces down when a primary authenticator stop is unconfirmed; on peer-stop failure, only the band whose authenticator stop was confirmed can be restored. A failed authenticator recovery re-stops the primary interfaces and passes per-band status into APCLI-WAN reconciliation.
+- `b0013cc31e22584e8a49c5613c32e6e03aad3699` — `fix(wifi): stop partial 802.1X daemons during DBDC rollback`. If the recovery authenticator start reports failure, explicitly stop it again before radio-interface cleanup; preserve both the daemon-stop and interface-cleanup errors in rollback status.
+- Added `wireless_restart_auth_restore_mask()`, GNU89/`-Werror` tests in `wireless_restart_policy.c`, and static DBDC rollback assertions in `.github/workflows/wireless-restart-marker.yml`.
+- Exact-SHA PASS on `b0013cc`: Wireless restart marker #48600018830, Wireless radio state #48600018977, AI handoff #48600018766, process lifecycle inventory #48600018990, HTTPD security #48600019395 and workflow-size guard #48600018735. The process inventory/lifecycle fail-closed matrix #48600018730 and XY-C1 firmware #48600019288 were still pending at last poll.
+- The earlier `c53a6da` run also passed wireless marker #48599259757, radio state #48599259911, process inventory/lifecycle #48599259629, process lifecycle inventory #48599259740, HTTPD #48599259755, AI handoff #48599259748 and workflow-size guard #48599260178.
+- Exact XY-C1 `b0013cc` artifact is NOT yet verified; the previous `a025e2a` artifact applies only to that SHA. Physical-router L4 remains unverified.
+
+### 802.1x receive-path hardening
+
 
 ### 802.1x receive-path hardening
 
@@ -38,7 +51,7 @@
 
 ## Exact first action for the next GPT
 
-1. Continue the P1 wireless restart/reload rollback queue in `trunk/user/rc/src/net_wifi.c`. Start from live `main`; focus on DBDC paired-radio recovery around `restart_wifi_wl()/restart_wifi_rt()`, `wireless_restart_restore_band()`, `start_wifi_wds_wl()/start_wifi_wds_rt()`, and `start_wifi_apcli_wl()/start_wifi_apcli_rt()`. The recent inspection did not establish a new defect; make no behavior change without a reproducible state/rollback mismatch. Use `.github/workflows/wireless-radio-state.yml` and `.github/workflows/wireless-restart-marker.yml` for exact-source regression coverage.
+1. Continue the P1 wireless rollback review in `trunk/user/rc/src/net_wifi.c`, focusing on WDS/APCLI startup cleanup and per-interface DBDC restoration. Trace `start_wifi_wds_wl()/start_wifi_wds_rt()`, `start_wifi_apcli_wl()/start_wifi_apcli_rt()`, `wireless_apcli_start_fail()` and callers. Implement only a reproducible state/ownership mismatch; keep the two wireless workflows as regression gates.
 2. Do not repeat the already-completed one-time startup branch audit, EAP receive-path review, or bounded DHCP classless-route review. A pending workflow never blocks independent work.
 3. Keep physical-router L4 explicitly unverified. Do not invent a synchronous ZeroConf callback contract or add an arbitrary timeout.
 
@@ -104,6 +117,8 @@ Continue the same development line across conversations. Use Git data APIs to cr
 
 ## Source commits completed in this session
 
+- `b0013cc31e22584e8a49c5613c32e6e03aad3699` — `fix(wifi): stop partial 802.1X daemons during DBDC rollback`; exact wireless marker/radio-state, AI handoff and related regression workflows PASS. XY-C1/process matrix still pending at last poll.
+- `c53a6da83684a164457c52ed8dc91970f1d66a49` — `fix(wifi): keep DBDC radios down when auth stop is unconfirmed`; exact wireless marker and radio-state workflows PASS.
 - `538984017a44053f07f70c90ec026627cd2d196d` — `fix(802.1x): require valid supplicant EAP responses`; final EAP code/length gate and response-Type regression.
 - `0df1522610c6c1e162141c5ad08fb6a51d49f68e` — `fix(802.1x): validate frames before existing-station routing`; preflight before station lookup and allocation.
 - `5cfe7c365fde2ee889bc0baf5a3c74582f83dda4` — `fix(802.1x): validate EAP payloads before station allocation`; initial payload validation and regression scaffolding.

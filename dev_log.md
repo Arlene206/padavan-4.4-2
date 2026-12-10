@@ -1,3 +1,15 @@
+## 2026-12-10 — Fail closed on unconfirmed authenticator stops during DBDC wireless restart
+
+- Starting main `e9967ff04ed5343c7cf264df9f0dee725db76bde`; source commits `c53a6da83684a164457c52ed8dc91970f1d66a49` and `b0013cc31e22584e8a49c5613c32e6e03aad3699`.
+- Fixed both `restart_wifi_wl()` / `restart_wifi_rt()` rollback directions. A nonzero authenticator stop result no longer restores a band whose authenticator is not confirmed STOPPED. If the peer stop fails, only the primary whose authenticator stop succeeded is restored; if the primary authenticator restart fails, the daemon is stopped again and the primary radio interfaces are stopped again. Daemon-stop and interface-cleanup errors are kept in the rollback status; APCLI-WAN reconciliation sees per-band outcomes.
+- Added `wireless_restart_auth_restore_mask()`, GNU89/`-Wall -Wextra -Werror` tests, and static DBDC source contracts.
+- Exact PASS on `c53a6da`: Wireless marker #48599259757, radio state #48599259911, AI handoff #48599259748, process matrix #48599259629, process inventory #48599259740, HTTPD #48599259755 and workflow-size #48599260178.
+- Exact PASS on `b0013cc`: Wireless marker #48600018830, radio state #48600018977, AI handoff #48600018766, process inventory #48600018990, HTTPD #48600019395 and workflow-size #48600018735. Process matrix #48600018730 and XY-C1 #48600019288 were pending at last poll.
+- No L3/TRX/artifact claim for `b0013cc`; prior `a025e2a` artifact applies only to its own SHA. Physical-router L4 remains unverified.
+- Next bounded review: WDS/APCLI startup cleanup and per-interface DBDC restoration in `net_wifi.c`; only change reproducible failures.
+
+---
+
 ## 2026-12-10 — Harden 802.1x receive validation and verify the XY-C1 TRX path
 
 - Starting main: `18a363b5b92d76b065ab2220b034cac9887d2722`; handoff checkpoint before this documentation update: `a025e2a35b449b9a6f91c1afe009a3bd7dbe0203`.
