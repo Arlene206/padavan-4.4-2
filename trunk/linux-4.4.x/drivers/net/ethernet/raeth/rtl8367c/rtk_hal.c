@@ -140,11 +140,16 @@ EXPORT_SYMBOL(rtk_hal_dump_mib);
 int rtk_hal_dump_vlan(void)
 {
 	rtk_vlan_cfg_t vlan;
+	rtk_api_ret_t status;
 	int i;
 
 	printk("vid    portmap\n");
 	for (i = 0; i < RTK_SW_VID_RANGE; i++) {
-		rtk_vlan_get(i, &vlan);
+		status = rtk_vlan_get((rtk_vlan_t)i, &vlan);
+		if (status != RT_ERR_OK) {
+			printk("rtk_vlan_get(%d) failed: %d\n", i, status);
+			return status;
+		}
 		printk("%3d    ", i);
 		printk("%c",
 		       RTK_PORTMASK_IS_PORT_SET(vlan.mbr,
@@ -169,7 +174,7 @@ int rtk_hal_dump_vlan(void)
 						EXT_PORT1) ? '1' : '-');
 		printk("\n");
 	}
-	return 0;
+	return RT_ERR_OK;
 }
 
 int rtk_hal_clear_vlan(void)

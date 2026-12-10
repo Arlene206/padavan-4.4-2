@@ -6922,7 +6922,7 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_DUMP_VLAN:
-		rtk_hal_dump_vlan();
+		ret = rtk_hal_dump_vlan();
 		break;
 
 	case SW_IOCTL_ADD_L2_ADDR:
