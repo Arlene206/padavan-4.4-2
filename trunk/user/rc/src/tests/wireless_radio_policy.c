@@ -1,4 +1,5 @@
 #include "wireless_radio_policy.h"
+#include "wireless_restart_policy.h"
 
 #include <limits.h>
 #include <stdio.h>

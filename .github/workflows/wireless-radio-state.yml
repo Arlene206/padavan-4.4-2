@@ -1473,7 +1473,8 @@ jobs:
               and "test_startup_cleanup_failure_triggers_guest_fail_closed" in notification_test
           )
 
-          assert "WIRELESS_RESTART_APCLI_WAN_STOP" in notification_policy
+          restart_apcli_policy = (rc / "wireless_restart_policy.h").read_text()
+          assert "WIRELESS_RESTART_APCLI_WAN_STOP" in restart_apcli_policy
           assert "test_apcli_wan_action_stops_unavailable_selected_radio" in notification_test
           apcli_reconcile = function_body(
               source,

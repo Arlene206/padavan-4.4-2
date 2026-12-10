@@ -84,18 +84,20 @@ jobs:
               ), signature
 
           check = body(
-              "check_apcli_wan(int is_5g, int radio_on, int peer_restarted, int peer_radio_on)"
+              "check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,"
           )
           compact_check = "".join(check.split())
-          reconnect_policy_call = (
-              "wireless_restart_apcli_wan_reconnect_required("
-              "is_5g,radio_on,wisp_id,peer_restarted,peer_radio_on)"
+          action_policy_call = "wireless_restart_apcli_wan_transition_action("
+          assert action_policy_call in compact_check
+          stop_action = "status=stop_wan();"
+          full_restart_action = "status=full_restart_wan();"
+          reconnect_action = "status=try_wan_reconnect(1,0);"
+          assert (
+              compact_check.index(action_policy_call)
+              < compact_check.index(stop_action)
+              < compact_check.index(full_restart_action)
+              < compact_check.index(reconnect_action)
           )
-          assert reconnect_policy_call in compact_check
-          assert compact_check.index("if(man_id!=wisp_id)") < compact_check.index(
-              reconnect_policy_call
-          )
-          assert "status=full_restart_wan()" in compact_check
 
           for signature, target_call, peer_call, fallback_call in (
               (
