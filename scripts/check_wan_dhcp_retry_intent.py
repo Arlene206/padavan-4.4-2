@@ -95,17 +95,30 @@ require(
     "dhcp_wan_route_transition_old_gateway_is_valid(context->old_gateway)" in route_restore,
     "route rollback allows the exact on-link sentinel only for IPTV",
 )
+delete_host = function_region("wan_dhcp_delete_old_host_route")
+require(
+    "dhcp_wan_route_transition_delete_removed(status)" in delete_host and
+    "context->old_host_route_removed = 1;" in delete_host and
+    "return status;" in delete_host,
+    "WAN host-route rollback records only a confirmed successful delete",
+)
 delete_default = function_region("wan_dhcp_delete_old_default_route")
 require(
     "context->remove_dhcp_routes" in delete_default and
     "dhcp_wan_route_transition_old_default_is_manifest_direct(" in delete_default and
-    "return 0;" in delete_default,
-    "manifest-owned direct classless defaults are deleted only through the owner manifest",
+    "return 0;" in delete_default and
+    "dhcp_wan_route_transition_delete_removed(status)" in delete_default and
+    "context->old_default_route_removed = 1;" in delete_default and
+    "return status;" in delete_default,
+    "manifest-owned direct defaults skip legacy deletion and only confirmed deletes are tracked",
 )
 require(
     "dhcp_wan_route_transition_old_default_is_manifest_direct(" in route_restore and
     "context->old_routes_rfc" in route_restore and
     "context->old_routes_ms" in route_restore and
+    "context->old_host_route_removed" in route_restore and
+    "context->old_default_route_removed" in route_restore and
+    "context->old_default_route_removed &&" in route_restore and
     "!old_default_is_manifest_direct" in route_restore,
     "only direct classless defaults suppress the separate legacy gateway restore",
 )
@@ -158,6 +171,11 @@ require(
     "route_context.old_routes_rfc = previous_text[5];" in viptv_bound and
     "route_context.old_routes_ms = previous_text[4];" in viptv_bound,
     "IPTV passes its previous route tuple into transition rollback",
+)
+require(
+    "dhcp_wan_route_transition_delete_removed(int operation_status)" in TRANSITION_POLICY and
+    "return operation_status == 0;" in TRANSITION_POLICY,
+    "only a raw successful route delete is considered rollback-owned",
 )
 require(
     "route_context.remove_dhcp_routes = 0;" not in source,

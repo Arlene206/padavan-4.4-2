@@ -8859,6 +8859,8 @@ struct wan_dhcp_route_transition_context {
 	int restore_host_route;
 	int allow_direct_gateway;
 	int remove_dhcp_routes;
+	int old_host_route_removed;
+	int old_default_route_removed;
 };
 
 static void
@@ -8877,10 +8879,14 @@ wan_dhcp_delete_old_host_route(void *opaque)
 {
 	struct wan_dhcp_route_transition_context *context =
 		(struct wan_dhcp_route_transition_context *)opaque;
+	int status;
 
-	return route_del(context->interface_context->ifname,
-			 context->route_metric, (char *)context->old_gateway,
-			 NULL, "255.255.255.255");
+	status = route_del(context->interface_context->ifname,
+			   context->route_metric, (char *)context->old_gateway,
+			   NULL, "255.255.255.255");
+	if (dhcp_wan_route_transition_delete_removed(status))
+		context->old_host_route_removed = 1;
+	return status;
 }
 
 static int
@@ -8899,9 +8905,14 @@ wan_dhcp_delete_old_default_route(void *opaque)
 		    context->old_routes_ms))
 		return 0;
 
-	return route_del(context->interface_context->ifname,
-			 context->route_metric, "0.0.0.0",
-			 (char *)context->old_gateway, "0.0.0.0");
+	{
+		int status = route_del(context->interface_context->ifname,
+				       context->route_metric, "0.0.0.0",
+				       (char *)context->old_gateway, "0.0.0.0");
+		if (dhcp_wan_route_transition_delete_removed(status))
+			context->old_default_route_removed = 1;
+		return status;
+	}
 }
 
 static int
@@ -8951,7 +8962,7 @@ wan_dhcp_restore_old_routes(void *opaque)
 	if (context->allow_direct_gateway ?
 	    dhcp_wan_route_transition_old_gateway_is_valid_or_direct(context->old_gateway) :
 	    dhcp_wan_route_transition_old_gateway_is_valid(context->old_gateway)) {
-		if (context->restore_host_route &&
+		if (context->restore_host_route && context->old_host_route_removed &&
 		    dhcp_lease_ipv4_is_valid(context->old_ip) &&
 		    dhcp_lease_netmask_is_valid(context->old_mask) &&
 		    !is_same_subnet((char *)context->old_gateway,
@@ -8963,7 +8974,8 @@ wan_dhcp_restore_old_routes(void *opaque)
 			if (!dhcp_lease_route_add_is_ok(route_status))
 				status = route_status_accumulate(status, route_status);
 		}
-		if (!old_default_is_manifest_direct) {
+		if (context->old_default_route_removed &&
+		    !old_default_is_manifest_direct) {
 			route_status = route_add(ifname, context->route_metric,
 						 "0.0.0.0", (char *)context->old_gateway,
 						 "0.0.0.0");

@@ -133,6 +133,16 @@ dhcp_wan_route_transition_abort_snapshot(
 	return snapshot_status;
 }
 
+/* Only a successful delete confirms that this transition removed a route.
+ * ESRCH is acceptable for idempotent teardown, but must not trigger a route
+ * add during rollback when the route was already absent.
+ */
+static inline int
+dhcp_wan_route_transition_delete_removed(int operation_status)
+{
+	return operation_status == 0;
+}
+
 /*
  * Remove the previous lease's route inventory before publishing a replacement.
  * Every requested delete is attempted. A failed delete causes the old address

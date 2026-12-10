@@ -1,3 +1,10 @@
+## 2026-12-10 — Do not resurrect absent WAN/IPTV legacy gateway routes
+
+- Parent main SHA: `d0e6915b154047913ba7ba6d713170fddca319f8`. The DHCP route-transition policy accepts `ESRCH` for idempotent host/default-route cleanup, but `wan_dhcp_restore_old_routes()` unconditionally re-added both legacy route tuples whenever any later delete failed or lease publication rolled back. A route absent before the transition could therefore be recreated.
+- WAN/IPTV route-transition context now tracks host/default route removal separately. Each raw delete callback sets its flag only when `route_del()` returns exactly 0; `ESRCH`/other statuses do not mark the route as removed. Rollback restores each legacy route only when its matching flag is set. Manifest restoration remains independent and restores only captured owner entries.
+- Added GNU89 policy coverage for the confirmed-delete predicate and expanded the source checker to require raw status tracking and matching restore guards. The existing WAN DHCP callback workflow runs the route-transition fixture with sanitizers and checks production callback integration.
+- Exact-SHA WAN DHCP callback Actions: PENDING at commit creation. No target firmware or physical-router validation is implied.
+
 ## 2026-12-10 — Preserve missing LAN DHCP gateway state across rollback
 
 - Parent main SHA: `4935e862533634138a9fefa0e785bdcdc5f5f4bc`. The LAN gateway delete adapter wrapped `route_del()` in `route_status_idempotent_delete()`, converting `ESRCH` to success before `dhcp_lease_bound_apply()` could observe it. The transaction then marked the old route as deleted and, on a later failure, incorrectly re-added a route that had already been absent before BOUND/RENEW.

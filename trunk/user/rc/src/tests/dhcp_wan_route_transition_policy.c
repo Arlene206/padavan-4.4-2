@@ -184,6 +184,15 @@ test_classless_direct_default_suppresses_legacy_gateway_route(void)
 }
 
 static void
+test_rollback_restores_only_confirmed_deleted_routes(void)
+{
+	assert(dhcp_wan_route_transition_delete_removed(0));
+	assert(!dhcp_wan_route_transition_delete_removed(ESRCH));
+	assert(!dhcp_wan_route_transition_delete_removed(ENOENT));
+	assert(!dhcp_wan_route_transition_delete_removed(EIO));
+}
+
+static void
 test_route_transition_attempts_all_deletes_and_both_rollbacks(void)
 {
 	struct dhcp_wan_route_transition_fixture fixture;
@@ -559,6 +568,7 @@ main(void)
 {
 	test_previous_gateway_cleanup_requires_usable_unicast();
 	test_classless_direct_default_suppresses_legacy_gateway_route();
+	test_rollback_restores_only_confirmed_deleted_routes();
 	test_route_transition_attempts_all_deletes_and_both_rollbacks();
 	test_route_transition_treats_absent_routes_as_success();
 	test_route_transition_snapshot_abort_keeps_primary_error();
