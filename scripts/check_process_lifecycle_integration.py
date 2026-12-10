@@ -289,9 +289,15 @@ for signature, launcher, service_name, presence_call in storage_launch_contracts
     process_scan = normalized_start.index("process_state = " + presence_call + ";", enabled_gate)
     running_gate = normalized_start.index("if (process_state == PROCESS_PRESENCE_RUNNING)", process_scan)
     unknown_gate = normalized_start.index("if (process_state != PROCESS_PRESENCE_ABSENT)", running_gate)
-    support_check = normalized_start.index("storage_daemon_binary_support_status(", unknown_gate)
+    support_check = normalized_start.index("storage_daemon_binary_support_status(", enabled_gate)
     launcher_at = normalized_start.index(launcher, support_check)
-    assert enabled_gate < process_scan < running_gate < unknown_gate < support_check < launcher_at
+    if presence_call == "is_aria_run()":
+        # Aria2's managed identity probe executes aria.sh, so first prove the
+        # packaged daemon exists. The generic services can scan /proc before
+        # their optional-binary launch preflight.
+        assert enabled_gate < support_check < process_scan < running_gate < unknown_gate < launcher_at
+    else:
+        assert enabled_gate < process_scan < running_gate < unknown_gate < support_check < launcher_at
     assert "storage_service_enabled_status(" not in start_body
     assert "nvram_match(" not in start_body
     assert "int launch_status;" in start_body
