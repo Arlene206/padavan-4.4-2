@@ -1625,6 +1625,14 @@ jobs:
                   "wireless_guest_restart_fail_closed_with_context("
               ) == 4, f"{name}: each incomplete startup cleanup must fail closed"
               restart_compact = "".join(restart_body.split())
+              assert "if(stop_8021x_wl()!=0)" not in restart_compact
+              assert "if(stop_8021x_rt()!=0)" not in restart_compact
+              own_auth = "wl" if name == "restart_wifi_wl" else "rt"
+              peer_auth = "rt" if name == "restart_wifi_wl" else "wl"
+              assert f"auth_daemon_cleanup_status=stop_8021x_{own_auth}();" in restart_compact
+              assert f"auth_peer_cleanup_status=stop_8021x_{peer_auth}();" in restart_compact
+              assert "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status)" in restart_compact
+              assert "wireless_restart_rollback_status(rollback_status,auth_peer_cleanup_status)" in restart_compact
               guards = []
               calls = []
               token = "wireless_restart_start_failure_requires_guest_fail_closed("

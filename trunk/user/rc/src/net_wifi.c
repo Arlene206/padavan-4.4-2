@@ -3119,10 +3119,11 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	int isolation_status = 0;
 	int restart_status = 0;
 	int stop_status, rollback_status;
+	int auth_daemon_cleanup_status = 0;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	int rollback_peer_status = 0;
 	int auth_restore_mask;
-	int auth_daemon_cleanup_status = 0;
+	int auth_peer_cleanup_status = 0;
 	int auth_cleanup_status = 0;
 	int rt_radio_on = 0;
 	int rt_radio_status;
@@ -3269,9 +3270,13 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	auth_start_status = start_8021x_wl();
 	if (auth_start_status != 0) {
 		logmessage(LOGNAME, "5GHz wireless restart aborted: 802.1X authenticator launch failed (status=%d)", auth_start_status);
-		if (stop_8021x_wl() != 0)
-			logmessage(LOGNAME, "5GHz 802.1X startup rollback could not stop authenticator");
+		auth_daemon_cleanup_status = stop_8021x_wl();
+		if (auth_daemon_cleanup_status != 0)
+			logmessage(LOGNAME, "5GHz 802.1X startup rollback could not stop authenticator (status=%d)",
+				   auth_daemon_cleanup_status);
 		rollback_status = stop_wifi_all_wl();
+		rollback_status = wireless_restart_rollback_status(
+			rollback_status, auth_daemon_cleanup_status);
 		if (wireless_restart_start_failure_requires_guest_fail_closed(
 			-EIO, rollback_status)) {
 			logmessage(LOGNAME, "5GHz wireless restart rollback was incomplete");
@@ -3297,9 +3302,13 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 		    start_wifi_wds_rt(rt_radio_on) < 0 ||
 		    start_wifi_apcli_rt(rt_radio_on) < 0) {
 			logmessage(LOGNAME, "DBDC 2.4GHz startup incomplete; rolling back both radios");
-			if (stop_8021x_wl() != 0)
-				logmessage(LOGNAME, "DBDC rollback could not stop the 5GHz 802.1X daemon");
+			auth_daemon_cleanup_status = stop_8021x_wl();
+			if (auth_daemon_cleanup_status != 0)
+				logmessage(LOGNAME, "DBDC rollback could not stop the 5GHz 802.1X daemon (status=%d)",
+					   auth_daemon_cleanup_status);
 			rollback_status = stop_wifi_all_rt();
+			rollback_status = wireless_restart_rollback_status(
+				rollback_status, auth_daemon_cleanup_status);
 			if (rollback_status < 0)
 				logmessage(LOGNAME, "DBDC 2.4GHz startup rollback was incomplete");
 			rollback_peer_status = stop_wifi_all_wl();
@@ -3321,11 +3330,19 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 		auth_start_status = start_8021x_rt();
 		if (auth_start_status != 0) {
 			logmessage(LOGNAME, "DBDC startup aborted: 2.4GHz 802.1X authenticator launch failed (status=%d)", auth_start_status);
-			if (stop_8021x_rt() != 0)
-				logmessage(LOGNAME, "DBDC rollback could not stop the 2.4GHz 802.1X daemon");
-			if (stop_8021x_wl() != 0)
-				logmessage(LOGNAME, "DBDC rollback could not stop the 5GHz 802.1X daemon");
+			auth_peer_cleanup_status = stop_8021x_rt();
+			if (auth_peer_cleanup_status != 0)
+				logmessage(LOGNAME, "DBDC rollback could not stop the 2.4GHz 802.1X daemon (status=%d)",
+					   auth_peer_cleanup_status);
+			auth_daemon_cleanup_status = stop_8021x_wl();
+			if (auth_daemon_cleanup_status != 0)
+				logmessage(LOGNAME, "DBDC rollback could not stop the 5GHz 802.1X daemon (status=%d)",
+					   auth_daemon_cleanup_status);
 			rollback_status = stop_wifi_all_rt();
+			rollback_status = wireless_restart_rollback_status(
+				rollback_status, auth_daemon_cleanup_status);
+			rollback_status = wireless_restart_rollback_status(
+				rollback_status, auth_peer_cleanup_status);
 			if (rollback_status < 0)
 				logmessage(LOGNAME, "DBDC 2.4GHz startup rollback was incomplete");
 			rollback_peer_status = stop_wifi_all_wl();
@@ -3392,10 +3409,11 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	int isolation_status;
 	int restart_status = 0;
 	int stop_status, rollback_status;
+	int auth_daemon_cleanup_status = 0;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	int rollback_peer_status = 0;
 	int auth_restore_mask;
-	int auth_daemon_cleanup_status = 0;
+	int auth_peer_cleanup_status = 0;
 	int auth_cleanup_status = 0;
 	int wl_radio_on = 0;
 	int wl_radio_status;
@@ -3539,9 +3557,13 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	auth_start_status = start_8021x_rt();
 	if (auth_start_status != 0) {
 		logmessage(LOGNAME, "2.4GHz wireless restart aborted: 802.1X authenticator launch failed (status=%d)", auth_start_status);
-		if (stop_8021x_rt() != 0)
-			logmessage(LOGNAME, "2.4GHz 802.1X startup rollback could not stop authenticator");
+		auth_daemon_cleanup_status = stop_8021x_rt();
+		if (auth_daemon_cleanup_status != 0)
+			logmessage(LOGNAME, "2.4GHz 802.1X startup rollback could not stop authenticator (status=%d)",
+				   auth_daemon_cleanup_status);
 		rollback_status = stop_wifi_all_rt();
+		rollback_status = wireless_restart_rollback_status(
+			rollback_status, auth_daemon_cleanup_status);
 		if (wireless_restart_start_failure_requires_guest_fail_closed(
 			-EIO, rollback_status)) {
 			logmessage(LOGNAME, "2.4GHz wireless restart rollback was incomplete");
@@ -3567,9 +3589,13 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		    start_wifi_wds_wl(wl_radio_on) < 0 ||
 		    start_wifi_apcli_wl(wl_radio_on) < 0) {
 			logmessage(LOGNAME, "DBDC 5GHz startup incomplete; rolling back both radios");
-			if (stop_8021x_rt() != 0)
-				logmessage(LOGNAME, "DBDC rollback could not stop the 2.4GHz 802.1X daemon");
+			auth_daemon_cleanup_status = stop_8021x_rt();
+			if (auth_daemon_cleanup_status != 0)
+				logmessage(LOGNAME, "DBDC rollback could not stop the 2.4GHz 802.1X daemon (status=%d)",
+					   auth_daemon_cleanup_status);
 			rollback_status = stop_wifi_all_wl();
+			rollback_status = wireless_restart_rollback_status(
+				rollback_status, auth_daemon_cleanup_status);
 			if (rollback_status < 0)
 				logmessage(LOGNAME, "DBDC 5GHz startup rollback was incomplete");
 			rollback_peer_status = stop_wifi_all_rt();
@@ -3591,11 +3617,19 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		auth_start_status = start_8021x_wl();
 		if (auth_start_status != 0) {
 			logmessage(LOGNAME, "DBDC startup aborted: 5GHz 802.1X authenticator launch failed (status=%d)", auth_start_status);
-			if (stop_8021x_wl() != 0)
-				logmessage(LOGNAME, "DBDC rollback could not stop the 5GHz 802.1X daemon");
-			if (stop_8021x_rt() != 0)
-				logmessage(LOGNAME, "DBDC rollback could not stop the 2.4GHz 802.1X daemon");
+			auth_peer_cleanup_status = stop_8021x_wl();
+			if (auth_peer_cleanup_status != 0)
+				logmessage(LOGNAME, "DBDC rollback could not stop the 5GHz 802.1X daemon (status=%d)",
+					   auth_peer_cleanup_status);
+			auth_daemon_cleanup_status = stop_8021x_rt();
+			if (auth_daemon_cleanup_status != 0)
+				logmessage(LOGNAME, "DBDC rollback could not stop the 2.4GHz 802.1X daemon (status=%d)",
+					   auth_daemon_cleanup_status);
 			rollback_status = stop_wifi_all_wl();
+			rollback_status = wireless_restart_rollback_status(
+				rollback_status, auth_daemon_cleanup_status);
+			rollback_status = wireless_restart_rollback_status(
+				rollback_status, auth_peer_cleanup_status);
 			if (rollback_status < 0)
 				logmessage(LOGNAME, "DBDC 5GHz startup rollback was incomplete");
 			rollback_peer_status = stop_wifi_all_rt();

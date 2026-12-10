@@ -232,7 +232,7 @@ wireless_restart_authenticator_stop_status(int command_status,
     if (process_absent)
         return 0;
     if (command_status != 0)
-        return command_status;
+        return command_status < 0 ? command_status : -EIO;
     if (process_running)
         return -EBUSY;
     return -(scan_error > 0 ? scan_error : EIO);

@@ -327,7 +327,22 @@ test_authenticator_stop_requires_absent_postcondition(void)
         return 1;
     if (wireless_restart_authenticator_stop_status(0, 0, 0, EACCES) != -EACCES)
         return 1;
+    if (wireless_restart_authenticator_stop_status(EBUSY, 0, 1, 0) != -EIO)
+        return 1;
     return wireless_restart_authenticator_stop_status(0, 0, 0, 0) != -EIO;
+}
+
+static int
+test_authenticator_stop_failure_triggers_guest_fail_closed(void)
+{
+    int rollback_status;
+
+    rollback_status = wireless_restart_rollback_status(
+        0, wireless_restart_authenticator_stop_status(EBUSY, 0, 1, 0));
+    if (rollback_status >= 0)
+        return 1;
+    return wireless_restart_start_failure_requires_guest_fail_closed(
+        -EIO, rollback_status) ? 0 : 1;
 }
 
 static int
@@ -527,6 +542,7 @@ main(void)
         test_stop_failure_recovery_attempts_every_interface() ||
         test_stop_failure_rollback_preserves_restore_and_isolation_errors() ||
         test_authenticator_stop_requires_absent_postcondition() ||
+        test_authenticator_stop_failure_triggers_guest_fail_closed() ||
         test_authenticator_stop_failure_never_restores_unconfirmed_band() ||
         test_dbdc_peer_restore_runs_auth_and_preserves_restore_error()) {
         fprintf(stderr, "Wireless restart preflight regression: FAIL\n");
