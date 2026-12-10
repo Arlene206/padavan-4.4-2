@@ -1,3 +1,11 @@
+## 2026-12-10 — Replace fixed-width LDAP escape strncpy with memcpy
+
+- The XY-C1 Samba compile log reported `source3/lib/ldap_escape.c:79` triggering `-Wstringop-truncation`: `strncpy(p, sub, 3)` copies the three-byte escape token without its terminator. That is intentional because the routine concatenates output bytes and writes one final NUL only after the loop, but GCC diagnoses this truncating `strncpy` idiom.
+- Verified the Samba 3.6 branch source still has that exact line. Upstream Samba change `aff126166a1539504e0d471b890f28d21f649648` made the same replacement with `memcpy` for the same reason.
+- Added patch 506 as a context-free one-line replacement, a GNU89/ASan/UBSan regression for concatenating all four three-byte LDAP filter escapes, and a host patch-application checker. The Samba host workflow runs both the behavior test and patch contract.
+
+---
+
 ## 2026-12-10 — Preserve Samba patch-loop variables through GNU Make
 
 - Reproduced a critical defect in the per-file patch loop: GNU Make expands single-character references such as `$patch_file` and `$found_patch` before the shell sees them. The actual recipe therefore tested and redirected to `atch_file`, and the non-empty-series check compared `ound_patch`. The patch stub was never invoked; the previous checker missed this because it ran the extracted command directly under `/bin/sh`.
