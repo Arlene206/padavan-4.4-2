@@ -4777,15 +4777,12 @@ ebtables_filter_guest_ap(const char *wifname, int is_aband, int i_need_dhcp,
 			  sizeof(guest_ipv6_control_icmp_types[0]);
 	     ++type_index) {
 		icmp_type = guest_ipv6_control_icmp_types[type_index];
-		if (!wireless_guest_isolation_ipv6_control_type_allowed(icmp_type)) {
+		if (wireless_guest_isolation_ipv6_control_type_allowed(icmp_type)) {
 			wireless_guest_isolation_record(
-				status, "validate guest IPv6 INPUT control type", EINVAL);
-			continue;
+				status, "allow guest IPv6 neighbor/router discovery",
+				doSystem("ebtables -A %s -i %s -p IPv6 --ip6-proto %d --ip6-icmp-type %d -j %s",
+					 "INPUT", wifname, 58, icmp_type, "ACCEPT"));
 		}
-		wireless_guest_isolation_record(
-			status, "allow guest IPv6 neighbor/router discovery",
-			doSystem("ebtables -A %s -i %s -p IPv6 --ip6-proto %d --ip6-icmp-type %d -j %s",
-				 "INPUT", wifname, 58, icmp_type, "ACCEPT"));
 	}
 	wireless_guest_isolation_record(
 		status, "drop other guest IPv6 INPUT traffic",
