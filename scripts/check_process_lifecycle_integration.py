@@ -291,10 +291,10 @@ for signature, launcher, service_name, presence_call in storage_launch_contracts
     unknown_gate = normalized_start.index("if (process_state != PROCESS_PRESENCE_ABSENT)", running_gate)
     support_check = normalized_start.index("storage_daemon_binary_support_status(", enabled_gate)
     launcher_at = normalized_start.index(launcher, support_check)
-    if presence_call == "is_aria_run()":
-        # Aria2's managed identity probe executes aria.sh, so first prove the
-        # packaged daemon exists. The generic services can scan /proc before
-        # their optional-binary launch preflight.
+    if presence_call in ("is_aria_run()", "is_torrent_run()"):
+        # Aria2 and Transmission are optional packages whose identity probes
+        # are meaningful only after their daemon executable is confirmed to
+        # exist. Generic media services can scan /proc before launch preflight.
         assert enabled_gate < support_check < process_scan < running_gate < unknown_gate < launcher_at
     else:
         assert enabled_gate < process_scan < running_gate < unknown_gate < support_check < launcher_at
