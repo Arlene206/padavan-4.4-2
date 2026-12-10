@@ -74,12 +74,44 @@ static void test_reload_marker_rejects_non_boolean_values(void)
 	assert(reload == 0);
 	assert(watchdog_wireless_reload_marker_status(0, 1, NULL) == EINVAL);
 }
+
+static void test_guest_on_waits_for_verified_main_ap(void)
+{
+	int requested = 0, changed = 1;
+	int cached_guest = 0;
+	int status;
+
+	status = watchdog_wireless_guest_main_ready_status(1, 0, 0);
+	assert(status == -ENETDOWN);
+	assert(watchdog_wireless_state_change(status, cached_guest, 1,
+					      &requested, &changed) == -ENETDOWN);
+	assert(requested == cached_guest && changed == 0);
+
+	status = watchdog_wireless_guest_main_ready_status(1, -EIO, 0);
+	assert(status == -EIO);
+	assert(watchdog_wireless_state_change(status, cached_guest, 1,
+					      &requested, &changed) == -EIO);
+	assert(requested == cached_guest && changed == 0);
+
+	status = watchdog_wireless_guest_main_ready_status(1, 0, 1);
+	assert(status == 0);
+	assert(watchdog_wireless_state_change(status, cached_guest, 1,
+					      &requested, &changed) == 0);
+	assert(requested == 1 && changed == 1);
+
+	assert(watchdog_wireless_guest_main_ready_status(0, -EIO, 0) == 0);
+	assert(watchdog_wireless_guest_main_ready_status(0, 0, 0) == 0);
+	assert(watchdog_wireless_guest_main_ready_status(1, 0, 2) == -EINVAL);
+	assert(watchdog_wireless_guest_main_ready_status(-1, 0, 1) == -EINVAL);
+}
+
 int main(void)
 {
 	test_snapshot_preserves_cache_on_backend_error();
 	test_snapshot_rejects_unknown_values_without_mutating_cache();
 	test_verified_snapshot_updates_cache();
 	test_notifications_require_known_state_changes();
+	test_guest_on_waits_for_verified_main_ap();
 	test_failed_guest_snapshot_preserves_cache_and_never_requests_on();
 	test_unknown_guest_value_preserves_cache();
 	test_reload_marker_read_errors_are_not_treated_as_clear();

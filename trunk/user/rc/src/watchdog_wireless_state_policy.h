@@ -49,4 +49,27 @@ watchdog_wireless_reload_marker_status(int read_status, int marker,
 	*reload_required = marker;
 	return 0;
 }
+
+/*
+ * A scheduled guest AP is subordinate to the main AP. If that interface is
+ * absent, down, or cannot be inspected, keep the guest cache unchanged so a
+ * later watchdog tick retries the ON transition instead of caching a no-op.
+ * Guest OFF must remain possible even while the main AP is down.
+ */
+static inline int
+watchdog_wireless_guest_main_ready_status(int guest_on,
+					  int main_ap_read_status,
+					  int main_ap_is_up)
+{
+	if (guest_on != 0 && guest_on != 1)
+		return -EINVAL;
+	if (!guest_on)
+		return 0;
+	if (main_ap_read_status != 0)
+		return main_ap_read_status;
+	if (main_ap_is_up != 0 && main_ap_is_up != 1)
+		return -EINVAL;
+	return main_ap_is_up ? 0 : -ENETDOWN;
+}
+
 #endif /* WATCHDOG_WIRELESS_STATE_POLICY_H */

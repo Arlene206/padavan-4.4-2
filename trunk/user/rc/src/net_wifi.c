@@ -125,6 +125,29 @@ wireless_guest_interface_state_checked(const char *ifname, int *is_up)
 						   ENODEV, IFF_UP, is_up);
 }
 
+/*
+ * The watchdog must not cache a guest ON transition until its parent AP
+ * interface has been independently confirmed UP.
+ */
+int
+wireless_guest_main_ap_state_status(int is_5g, int *is_up)
+{
+	const char *ifname;
+
+	if (!is_up || (is_5g != 0 && is_5g != 1))
+		return -EINVAL;
+	if (is_5g) {
+#if BOARD_HAS_5G_RADIO
+		ifname = IFNAME_5G_MAIN;
+#else
+		return -ENODEV;
+#endif
+	} else {
+		ifname = IFNAME_2G_MAIN;
+	}
+	return wireless_guest_interface_state_checked(ifname, is_up);
+}
+
 static int
 wireless_guest_rollback_bring_down(void *context)
 {

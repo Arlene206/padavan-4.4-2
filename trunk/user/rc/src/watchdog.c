@@ -849,6 +849,7 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 	const char *guest_off_event = is_5g ? "control_wifi_guest_wl_off" : "control_wifi_guest_rt_off";
 	int enabled = 0, radio_on = 0, guest_on = 0;
 	int reload_marker = 0, reload_required = 0;
+	int main_ap_is_up = 0, main_ap_status = 0;
 	int status, requested_state, changed;
 
 	status = wireless_radio_schedule_state_status(is_5g, &enabled, &radio_on);
@@ -918,13 +919,24 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 		return;
 	}
 	status = wireless_guest_allowed_status(is_5g, &guest_on);
+	if (status == 0 && guest_on)
+		main_ap_status = wireless_guest_main_ap_state_status(is_5g, &main_ap_is_up);
+	if (status == 0)
+		status = watchdog_wireless_guest_main_ready_status(
+			guest_on, main_ap_status, main_ap_is_up);
 	status = watchdog_wireless_state_change(
 		status, svcStatus[guest_item], guest_on, &requested_state, &changed);
 	if (status != 0) {
-		if (previous_guest_error[band_index] != status)
-			logmessage("watchdog",
-				   "%s guest scheduler state is unknown; preserving cached state (status=%d)",
-				   band, status);
+		if (previous_guest_error[band_index] != status) {
+			if (status == -ENETDOWN)
+				logmessage("watchdog",
+					   "%s guest ON deferred until the main AP is up; preserving cached state",
+					   band);
+			else
+				logmessage("watchdog",
+					   "%s guest scheduler state is unknown; preserving cached state (status=%d)",
+					   band, status);
+		}
 		previous_guest_error[band_index] = status;
 		return;
 	}

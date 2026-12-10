@@ -243,6 +243,19 @@ jobs:
           compact = "".join(scheduler.split())
           assert "wireless_radio_schedule_state_status(" in compact
           assert "wireless_guest_allowed_status(" in compact
+          guest_allowed = compact.index("wireless_guest_allowed_status(")
+          main_ap_probe = compact.index("wireless_guest_main_ap_state_status(", guest_allowed)
+          guest_parent_gate = compact.index("watchdog_wireless_guest_main_ready_status(", main_ap_probe)
+          guest_state_change = compact.index("watchdog_wireless_state_change(", guest_parent_gate)
+          guest_queue = compact.index("watchdog_queue_state_notification(&svcStatus[guest_item]", guest_state_change)
+          assert guest_allowed < main_ap_probe < guest_parent_gate < guest_state_change < guest_queue
+          assert "test_guest_on_waits_for_verified_main_ap" in test
+          assert "wireless_guest_main_ap_state_status" in Path("trunk/user/rc/src/rc.h").read_text()
+          main_ap_state = body(wireless, "wireless_guest_main_ap_state_status(")
+          assert "wireless_guest_interface_state_checked(ifname, is_up)" in main_ap_state
+          assert "IFNAME_2G_MAIN" in main_ap_state
+          assert "IFNAME_5G_MAIN" in main_ap_state
+          assert "watchdog_wireless_guest_main_ready_status" in policy
           assert "watchdog_wireless_state_change(" in compact
           for lossy in ("get_enabled_radio_wl(", "get_enabled_radio_rt(",
                         "is_guest_allowed_wl(", "is_guest_allowed_rt("):

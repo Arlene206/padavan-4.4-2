@@ -540,6 +540,7 @@ wireless_radio_restart_target_status(int is_5g, int *radio_on);
 int wireless_radio_schedule_state_status(int is_5g, int *enabled_state,
 					     int *radio_on);
 int wireless_guest_allowed_status(int is_5g, int *allowed);
+int wireless_guest_main_ap_state_status(int is_5g, int *is_up);
 int  is_radio_allowed_wl(void);
 int  is_radio_allowed_rt(void);
 int  is_guest_allowed_wl(void);
