@@ -262,9 +262,10 @@ jobs:
           ):
               callback_body = "".join(body(callback).split())
               assert "".join(expected.split()) in callback_body
-          assert "test_dbdc_peer_restore_runs_auth_and_preserves_restore_error" in (
-              (rc / "tests/wireless_restart_policy.c").read_text()
-          )
+          peer_policy = Path("trunk/user/rc/src/wireless_restart_policy.h").read_text()
+          peer_tests = Path("trunk/user/rc/src/tests/wireless_restart_policy.c").read_text()
+          assert "wireless_restart_peer_restore_run" in peer_policy
+          assert "test_dbdc_peer_restore_runs_auth_and_preserves_restore_error" in peer_tests
 
           for signature, primary_band, peer_band, peer_radio in (
               ("restart_wifi_wl(int radio_on, int need_reload_conf)", 1, 0, "rt_radio_on"),
