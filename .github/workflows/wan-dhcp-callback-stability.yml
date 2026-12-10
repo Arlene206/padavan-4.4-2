@@ -2027,7 +2027,10 @@ jobs:
           assert "return start_zcip_viptv((char *)context->ifname);" in dynamic_start
           assert "return start_udhcpc_viptv((char *)context->ifname);" in dynamic_start
           assert "stop_udhcpc_viptv()" in dynamic_stop
-          assert '"zcip"' in dynamic_stop and "kill_services(services, 3, 1)" in dynamic_stop
+          assert '"zcip-viptv"' in dynamic_stop and '"zcip"' not in dynamic_stop
+          assert "kill_services(services, 3, 1)" in dynamic_stop
+          assert 'return eval("/sbin/zcip", "-q", "-i", man_ifname, SCRIPT_ZCIP_VIPTV);' in source
+          assert 'return eval("/sbin/zcip", wan_ifname, SCRIPT_ZCIP_WAN);' in source
           assert dynamic_launch in viptv_start
           dynamic_return = viptv_start.rindex("return ret;")
           assert viptv_start.index(dynamic_launch) < dynamic_return
