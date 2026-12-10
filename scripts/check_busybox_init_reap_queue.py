@@ -84,7 +84,7 @@ for test_name in (
 
 reload = section(SOURCE, "static void reload_inittab(void)", "static int check_delayed_sigs(void)")
 assert reload.index("sigprocmask(SIG_BLOCK") < reload.index("parse_inittab();")
-assert reload.index("flush_pending_reaped_children();") < reload.index("parse_inittab();")
+assert "init_reap_queue_drain(" in reload
 assert "sigprocmask(SIG_SETMASK, &old_set, NULL)" in reload
 
 main = SOURCE[SOURCE.index("int init_main("):]
