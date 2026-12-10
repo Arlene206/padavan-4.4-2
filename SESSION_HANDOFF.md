@@ -1,12 +1,21 @@
 # Current session handoff — 2026-12-10 UTC
 
-## Repository state
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, compare exact-head Actions and leave the first next action accurate before ending.
+
+## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Source/test checkpoint: `5b22a56b99c0382659cd22de320eb4ea41c46c27`. Documentation-only descendants carry this handoff and roadmap; the recorded source/test checkpoint is unchanged.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must remain untouched.
 - Work stayed on `main`; each multi-file write used one complete Git tree/commit and a non-forced ref update with `expected_sha`. No development branch, PR or force push.
 - Startup protocol/handoff recovery was completed once. Do not repeat the startup audit.
+
+## Active task
+
+- The source/test checkpoint on `5b22a56b99c0382659cd22de320eb4ea41c46c27` has passed NFS, process inventory, USB hotplug and NVRAM checks. XY-C1 cross-build `#48500012670` remained active at the last poll.
+- Documentation-only commit `c8877c3ee3646da8d211df8c18734b22c7de9d77` triggered AI handoff contract run `#48500693351`, which was queued at the last poll. The previous documentation check `#48500496668` failed because this handoff omitted the newly mandatory checkpoint section; this update restores the required checkpoint language and headings.
 
 ## Completed source and regression work
 
