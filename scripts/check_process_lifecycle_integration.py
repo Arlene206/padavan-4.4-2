@@ -2210,8 +2210,8 @@ stop_8021x_wl = wifi_source.split("int\nstop_8021x_wl(void)", 1)[1].split("\n}",
 stop_8021x_rt = wifi_source.split("int\nstop_8021x_rt(void)", 1)[1].split("\n}", 1)[0]
 stop_8021x_all = wifi_source.split("int\nstop_8021x_all(void)", 1)[1].split("\n}", 1)[0]
 stop_8021x_helper = wifi_source.split(
-    "static int\\nwireless_stop_8021x_service(const char *process_name)", 1
-)[1].split("\\n}\\n\\nint\\nstop_8021x_wl", 1)[0]
+    "static int\nwireless_stop_8021x_service(const char *process_name)", 1
+)[1].split("\n}\n\nint\nstop_8021x_wl", 1)[0]
 assert "kill_services(svcs, 3, 1)" in stop_8021x_helper
 assert "process_inventory_scan(process_name, &snapshot)" in stop_8021x_helper
 assert "scan_error = snapshot.error;" in stop_8021x_helper
