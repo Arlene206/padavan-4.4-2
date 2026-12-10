@@ -1969,8 +1969,8 @@ assert "if(wisp_status!=0)" in tight(body(WAN_SOURCE, "select_usb_modem_to_wan(v
 assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(WAN_SOURCE, "config_apcli_wisp(void)"))
 assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(WAN_SOURCE, "manual_wisp_reassoc(void)"))
 # MAN and WISP identity are one decision tuple read from the same transaction.
-wisp_snapshot = tight(body(NET_WIFI_SOURCE, "static int\\nwireless_apcli_wisp_snapshot_status("))
-wan_snapshot = tight(body(NET_WIFI_SOURCE, "static int\\nwireless_apcli_wan_snapshot_status("))
+wisp_snapshot = tight(body(NET_WIFI_SOURCE, "static int\nwireless_apcli_wisp_snapshot_status("))
+wan_snapshot = tight(body(NET_WIFI_SOURCE, "static int\nwireless_apcli_wan_snapshot_status("))
 wan_order = (
     "nvram_transaction_begin(&transaction)",
     'wireless_apcli_snapshot_text(&transaction,"wan0_ifname",man_ifname,man_ifname_size)',
