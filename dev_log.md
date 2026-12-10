@@ -1,16 +1,18 @@
 ## 2026-12-10 — Fix LAN rollback checker extraction
 
+- Exact-SHA WAN route operation run #48545119842: PASS for `cae648b6babd3656cd458b8bb1958be50c51f471`. Callback #48545669065: PASS after correcting its stale expectation; handoff/CI follow-up runs are recorded in the session handoff.
+- Exact-SHA HTTPD run #48545917465, AI handoff validator #48545917455, and workflow-size guard #48545917457: PASS for `e42ccf683be6d156b58f75d81e810865c2c96f3f`.
 - Parent main SHA: `b7c33b526b1a2df71cc7f0e602444df73250b3b1`. The route rollback source-contract commit's WAN DHCP callback workflow #48545669065 passed, including its GNU89 DHCP route-transition policy regression and the new host/default confirmed-delete checks.
 - HTTPD security workflow #48545669156 re-ran the LAN contract but stopped at the newly inserted checker expression because that inline script does not define the generic `body()` helper. This was a checker implementation error, not a source/runtime failure.
 - Replaced the helper call with explicit extraction bounded by the exact static function signature and closing brace. The HTTPD step's standalone DHCP lease policy compile/run had already passed; this commit re-runs its corrected source assertions.
-- New exact-SHA HTTPD and handoff Actions: PENDING at commit creation. No target firmware or physical-router validation is implied.
+- Exact-SHA HTTPD run #48545917465 PASS, including the corrected LAN DHCP gateway callback extraction; handoff validator #48545917455 PASS and workflow-size guard #48545917457 PASS. No target firmware or physical-router validation is implied.
 
 ## 2026-12-10 — Synchronize route rollback source contracts with confirmed-delete semantics
 
 - Parent main SHA: `cae648b6babd3656cd458b8bb1958be50c51f471`. Exact-SHA WAN route operation run #48545119842 passed for `cae648b6babd3656cd458b8bb1958be50c51f471`; AI handoff validator #48545119918 passed. WAN DHCP callback #48545120353 failed only at a stale inline source assertion expecting `wan_dhcp_delete_old_host_route()` to directly return `route_del()`, while the accepted implementation captures the raw status and records a removal flag only on status 0. The C fixture step and all earlier callback steps passed.
 - The d0e6915 LAN gateway rollback commit also exposed a stale HTTPD workflow assertion expecting `lan_dhcp_bound_delete_route()` to normalize `ESRCH` to 0. Its exact-SHA callback/route Actions and handoff validator passed; the HTTPD workflow #48544481629 failed at that obsolete assertion (line 175), not at a runtime or C test.
 - Updated both workflow contracts to inspect the concrete callback bodies and require raw delete status/confirmed-removal flags plus their matching rollback guards. These are test-contract corrections; no production source changed in this commit.
-- New exact-SHA workflow runs are PENDING at commit creation. No target firmware or physical-router validation is implied.
+- Exact-SHA WAN DHCP callback follow-up #48545669065 PASS. Its C policy/rollback regression and updated integration contract all completed successfully. The HTTPD follow-up #48545669156 failed at a test-only NameError caused by this workflow's lack of a generic `body()` helper; the fixed extraction was re-run and passed in #48545917465. No target firmware or physical-router validation is implied.
 
 ## 2026-12-10 — Do not resurrect absent WAN/IPTV legacy gateway routes
 
