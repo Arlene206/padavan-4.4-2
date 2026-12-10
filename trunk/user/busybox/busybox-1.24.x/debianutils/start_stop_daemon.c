@@ -318,14 +318,11 @@ static int pid_is_exec(pid_t pid)
 		errno = error;
 		return -1;
 	}
-	if (bytes == 0) {
-		errno = 0;
-		return 0;
-	}
-	G.execname_cmpbuf[bytes] = '\0';
-	match = (strcmp(execname, G.execname_cmpbuf) == 0);
-	errno = 0;
-	return match ? 1 : 0;
+	match = start_stop_daemon_exec_cmdline_snapshot_result(
+		G.execname_cmpbuf, (size_t)bytes, G.execname_sizeof, execname);
+	if (match < 0)
+		return -1;
+	return match;
 }
 
 static int start_stop_daemon_read_comm(pid_t pid, char *buf,

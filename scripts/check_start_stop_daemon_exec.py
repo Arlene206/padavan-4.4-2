@@ -45,6 +45,22 @@ policy_body = function_body(POLICY, "start_stop_daemon_exec_path_snapshot_result
 assert "strcmp(first_path, verified_path) != 0" in policy_body
 assert "errno = EAGAIN" in policy_body
 
+cmdline_policy = function_body(POLICY, "start_stop_daemon_exec_cmdline_snapshot_result(")
+assert "memchr(cmdline, '\\0', bytes)" in cmdline_policy
+assert "terminator - cmdline" in cmdline_policy
+assert "expected_size - 1U" in cmdline_policy
+assert "bytes < expected_size" in cmdline_policy
+assert "errno = EAGAIN" in cmdline_policy
+assert "errno = EOVERFLOW" in cmdline_policy
+assert "memcmp(cmdline, expected_path, expected_size)" in cmdline_policy
+
+cmdline_read = pid_exec.index('start_stop_daemon_read_proc_file(pid, "cmdline"')
+cmdline_match = pid_exec.index("start_stop_daemon_exec_cmdline_snapshot_result(", cmdline_read)
+assert "G.execname_cmpbuf[bytes] = '\\0';" not in pid_exec
+assert "strcmp(execname, G.execname_cmpbuf)" not in pid_exec
+assert "if (match < 0)" in pid_exec[cmdline_match:]
+assert cmdline_read < cmdline_match
+
 # C does not specify the relative evaluation order of sibling call arguments;
 # the old nested call could pass stale errno to the classifier.
 for signature, pid_expr in (
@@ -65,6 +81,12 @@ for token in (
     "test_execve_between_reads_is_unknown",
     "test_execve_from_nonmatching_to_expected_is_unknown",
     "test_invalid_snapshot_arguments_are_rejected",
+    "test_exact_cmdline_argv0_matches",
+    "test_longer_argv0_with_matching_prefix_does_not_match",
+    "test_shorter_argv0_does_not_match",
+    "test_unterminated_short_cmdline_is_unknown",
+    "test_empty_cmdline_is_a_nonmatch",
+    "test_invalid_cmdline_arguments_are_rejected",
 ):
     assert token in TEST, f"missing -x snapshot regression: {token}"
 
