@@ -43,18 +43,21 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="samba-patch-fail-closed-") as tmp:
         root = Path(tmp)
         (root / "patches").mkdir()
-        (root / "patches" / "fixture.patch").write_text("fixture\\n", encoding="utf-8")
+        (root / "patches" / "fixture.patch").write_text("fixture", encoding="utf-8")
         (root / "samba-3.6.25").mkdir()
         fake_bin = root / "fake-bin"
         fake_bin.mkdir()
         fake_patch = fake_bin / "patch"
-        fake_patch.write_text("#!/bin/sh\\nexit 23\\n", encoding="utf-8")
+        fake_patch.write_text(
+            "#!/bin/sh" + chr(10) + "exit 23" + chr(10),
+            encoding="utf-8",
+        )
         fake_patch.chmod(0o755)
 
         env = os.environ.copy()
         env["PATH"] = str(fake_bin) + os.pathsep + env.get("PATH", "")
         result = subprocess.run(
-            ["/bin/sh", "-c", command + "; printf 'CONFIGURE_CONTINUED\\n'"],
+            ["/bin/sh", "-c", command + "; printf CONFIGURE_CONTINUED"],
             cwd=root,
             env=env,
             text=True,

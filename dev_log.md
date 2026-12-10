@@ -1,3 +1,9 @@
+## 2026-12-10 — Harden Samba patch-failure regression fixture
+
+- Tightened the patch-failure regression so its fake `patch` executable is written with real line breaks and returns a deterministic nonzero status. This confirms the exact Makefile pipeline exits before the simulated follow-on configure command.
+
+---
+
 ## 2026-12-10 — Stop Samba builds when source patches fail to apply
 
 - The XY-C1 log for `704e156a5fa018b28458f7795db5dc23b3612bf2` showed patch 503 reporting `Hunk #1 FAILED at 381`, followed by compilation of the unchanged TSocket source and a repeat of the truncation warning. The package Makefile ignored the patch command's nonzero result and continued through configure/build, allowing a required source fix to be silently omitted.
