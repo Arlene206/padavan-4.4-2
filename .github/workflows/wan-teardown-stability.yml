@@ -380,7 +380,9 @@ jobs:
           modem_select = deferred_compact.index("status=select_usb_modem_to_wan();")
           select_gate = deferred_compact.index("if(status!=0){", modem_select)
           select_return = deferred_compact.index("returnstatus;", select_gate)
-          deadline_clear = deferred_compact.index("status=clear_deferred_wan_reconnect_status();")
+          deadline_clear = deferred_compact.index(
+              "status=clear_deferred_wan_reconnect_status();", select_return
+          )
           clear_gate = deferred_compact.index("if(status!=0){", deadline_clear)
           clear_return = deferred_compact.index("returnstatus;", clear_gate)
           wan_start = deferred_compact.index("status=start_wan();")

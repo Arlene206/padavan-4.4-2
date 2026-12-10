@@ -179,7 +179,7 @@ mode_action = deferred_compact.index(
 )
 mode_gate = deferred_compact.index("if(status!=0){", mode_action)
 mode_error = deferred_compact.index(
-    "cannot verify AP/router mode before deferred WAN reconnect", mode_gate
+    "cannotverifyAP/routermodebeforedeferredWANreconnect", mode_gate
 )
 mode_return = deferred_compact.index("returnstatus;", mode_error)
 cancel_gate = deferred_compact.index("if(cancel_pending){", mode_return)
