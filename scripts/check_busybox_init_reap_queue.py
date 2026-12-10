@@ -313,7 +313,11 @@ print("BusyBox init delayed KILL timer cancellation on inittab reload contract: 
 # reconcile any child reaped during the subsequent signal-unblock window before
 # run_actions advances to another spawn.
 run = section(SOURCE, "static pid_t run(const struct init_action *a)", "static struct init_action *mark_terminated(pid_t pid)")
-assert run.index("sigprocmask_allsigs(SIG_BLOCK)") < run.index("flush_pending_reaped_children();") < run.index("fork()") if "fork()" in run else run.index("flush_pending_reaped_children();") < run.index("vfork()")
+fork_call = run.find("pid = fork();")
+vfork_call = run.find("pid = vfork();")
+spawn_calls = [pos for pos in (fork_call, vfork_call) if pos >= 0]
+assert spawn_calls
+assert run.index("sigprocmask_allsigs(SIG_BLOCK)") < run.index("flush_pending_reaped_children();") < min(spawn_calls)
 assert "if (pid <= 0) {\n\t\t/* run() may have been interrupted after reaping unrelated children. */\n\t\tflush_pending_reaped_children();\n\t\treturn;\n\t}" in waitfor
 run_actions = section(SOURCE, "static void run_actions(int action_type)", "static void new_init_action(")
 once_actions = section(run_actions, "if (a->action_type & (SYSINIT | WAIT | ONCE | CTRLALTDEL | SHUTDOWN))", "if (a->action_type & (RESPAWN | ASKFIRST))")
