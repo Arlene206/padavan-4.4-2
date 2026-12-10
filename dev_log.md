@@ -1,3 +1,13 @@
+## 2026-12-10 — SIT recovery checker is now part of exact-head CI
+
+- Parent main: `1e346e230748894048fea6108ee0be0d888f7dc2`; commit: `b130e8f33dfb71f2d9f7b623c3853fbf193d1715`. The existing `scripts/check_wan6_sit_identity_rollback.py` had been strengthened with the callback forward-declaration ordering check but was not invoked by any workflow. Added it as a dedicated step in `wan6-native-route-rollback.yml`, added the script to both push/PR path filters, and added `wan_ipv4_endpoint_policy.h` as a dependency trigger.
+- Exact-SHA WAN IPv6 native route rollback workflow #48556064044 PASS (8/8 steps; both GNU89 sanitizer policy fixtures and the new SIT integration checker passed).
+- Exact-SHA AI handoff contract #48556064045 PASS (7/7); workflow-size guard #48556064128 PASS.
+- XY-C1 compile recovery remains pending at this checkpoint: run #48555222284 targets source SHA `1e346e2`, where the missing `wan6_identity_set_value()` forward declaration was added. It had passed 48 setup/host checks and remained in `Build XY-C1`; predecessor #48553828104 failed at the target compile due to that declaration-order issue. Do not infer firmware/TRX success from the policy workflow PASS.
+- No production source changed in this workflow-wiring commit. The callback, native-route, and SIT identity policy contracts are now exercised by the native-route regression workflow.
+
+---
+
 ## 2026-12-10 — Fix SIT callback compile failure and wire its integration checker
 
 - The cumulative XY-C1 build for `20bb2f2a8036a7c6506d189a7fe5b2ad33b409f2`, run #48553828104, failed during `Build XY-C1` with the target compiler diagnostic `net_wan6.c:1618:33: error: 'wan6_identity_set_value' undeclared`. The static callback was defined later in the translation unit and had no preceding declaration.
