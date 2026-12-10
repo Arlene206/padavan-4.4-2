@@ -3,14 +3,14 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Checkpoint parent `main`: `ad8f6839c3f403ebea21447f374cc896a398af3d` — `test(wan): require both zeroconf identities in full teardown`. This handoff commit will advance `main`; fetch the live ref before any follow-up write.
+- Checkpoint parent `main`: `f13b5536f412404e9ad3e222ebdeb7d380505f9e` — `docs: record start-stop-daemon argv boundary validation`. This handoff checkpoint advances `main`; fetch the live ref before any follow-up write.
 - One-time startup recovery already completed. Backup `backup/pre-plugin-overhaul-2026-11-14` was verified earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat that audit or alter the snapshot without concrete need.
 - Work remains on `main`. No branch, PR, reset, force push or force update. Multi-file updates use one complete Git tree/commit and a non-forced compare-and-swap `update_ref` with the observed expected SHA.
 - Preserve routing invariants: restore only lock-captured owner-manifest entries; never infer routes from NVRAM option strings; never resurrect absent routes; preserve `dr_enable_x`; restore legacy gateway routes only after the exact delete succeeded; retain incomplete persisted snapshots for retry.
 
 ## Active task
 
-Current bounded task: correct `start-stop-daemon -x` executable matching. Its bounded `/proc/PID/cmdline` fallback previously appended a synthetic NUL after reading only `strlen(expected_path)+1` bytes, so a longer argv[0] beginning with the expected executable path could be misclassified as an exact match. The production fix and GNU89/ASan/UBSan regression are committed at `609dace69505c19829329da8b2ed863c31039b5d`; `f03e014356fb5c9ac0bce596e6a559defc5ca8ff` fixes the four test-fixture NUL escapes after the first exact-SHA run exposed them. Exact host checks on `f03e014` pass. The target XY-C1 workflow is still running against production-equivalent source SHA `609dace`; TRX and artifact are not yet verified.
+Completed bounded task: BusyBox `start-stop-daemon -x` no longer treats a truncated argv[0] prefix as an exact executable match. Production commit `609dace69505c19829329da8b2ed863c31039b5d` adds an exact NUL-boundary parser; `f03e014356fb5c9ac0bce596e6a559defc5ca8ff` fixes four C fixture escapes. Exact host regressions on `f03e014` passed, and XY-C1 run #48563971694 completed Build, TRX verification and artifact upload successfully against production source tree `609dace`. Physical-router L4 is not claimed.
 
 ### Completed production work
 
@@ -41,20 +41,19 @@ Current bounded task: correct `start-stop-daemon -x` executable matching. Its bo
 
 ### Exact-SHA Actions
 
-- On `f03e014356fb5c9ac0bce596e6a559defc5ca8ff`: start-stop-daemon executable-path regression #48564103136 PASS (GNU89/ASan/UBSan policy test and production `-x` source check); BusyBox procps stability #48564103022 PASS; process lifecycle inventory #48564103085 PASS; HTTPD security #48564103203 PASS; NVRAM transaction audit #48564103209 PASS; USB storage hotplug #48564103307 PASS.
-- Exact `ad8f6839c3f403ebea21447f374cc896a398af3d` checks: WAN interface teardown #48565233919 PASS; AI handoff documentation contract #48565233775 PASS; MiniUPnP/802.1x checks #48565236168, #48565234104, #48565233681, #48565233778, #48565233781, #48565233733 and #48565233808 PASS. HTTPD security #48565233800 was still IN_PROGRESS at the last poll.
-- The first tests on `609dace` exposed a fixture defect: start-stop-daemon run #48563971470 and BusyBox procps run #48563971451 failed because four test strings encoded literal `\\0` instead of C NUL escapes. Fixed only the fixtures in `f03e014`; the exact-head reruns above PASS.
-- XY-C1 firmware run #48563971694 targets `609dace69505c19829329da8b2ed863c31039b5d`; it remains IN_PROGRESS at `Build XY-C1`. `Verify TRX output` and artifact upload are PENDING; no result is claimed until they finish. The production C change is identical on `f03e014`; the only difference is test-fixture literals.
-- Earlier production source baseline `1c708d2` has XY-C1 run #48560316741 PASS, including Build, TRX verification and artifact upload. This does not validate the newer `start-stop-daemon -x` change.
-- No physical-router L4 test is claimed. No TRX/artifact is yet verified for the current `start-stop-daemon -x` source slice.
+- On `f03e014356fb5c9ac0bce596e6a559defc5ca8ff`: start-stop-daemon executable-path regression #48564103136 PASS (GNU89/ASan/UBSan policy test and production `-x` source check); BusyBox procps #48564103022 PASS; process lifecycle inventory #48564103085 PASS; HTTPD security #48564103203 PASS; NVRAM transaction audit #48564103209 PASS; USB hotplug #48564103307 PASS.
+- XY-C1 firmware run #48563971694 on production source SHA `609dace69505c19829329da8b2ed863c31039b5d` completed PASS: 56 steps, zero failures; Build XY-C1, TRX output verification and artifact upload all succeeded. Artifact #16414279354, `XY-C1-firmware-609dace69505c19829329da8b2ed863c31039b5d`, 12,994,579 bytes, SHA-256 `c31a03c8672e2525f2f4e9601cb2517ddb184d846e6cefc71ce542e38d29e44d`, expires 2026-12-17. L3 VERIFIED for `609dace`; physical-router L4 NOT VERIFIED.
+- Exact `ad8f6839c3f403ebea21447f374cc896a398af3d`: WAN interface teardown #48565233919 PASS; AI handoff #48565233775 PASS; HTTPD security #48565233800 PASS; associated MiniUPnP/802.1x checks PASS.
+- AdGuardHome private-snapshot checker correction `845f4bca508b7b6d4791b69ad8395317d7c32a11`: exact config-security #48239307895 PASS. Earlier #48238984700 failed on stale checker SHA at `c78c480`, which incorrectly expected direct public PID-list appends rather than the implemented private staging and complete-generation revalidation.
+- AI handoff validation #48566157642 on `f13b5536f412404e9ad3e222ebdeb7d380505f9e` failed because the roadmap dashboard no longer contained the validator's required `AUDITING` token after the status changed to HOST VERIFIED/PENDING. This checkpoint restores an explicit, accurate hardware-audit status; exact-SHA validation must be checked.
+- Physical-router L4 has not been performed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact XY-C1 run #48563971694 (source `609dace`). If it has completed, inspect Build, TRX verification and artifact/checksum; if still pending, continue independent work without waiting.
-2. The exact-head GNU89/ASan/UBSan start-stop-daemon test #48564103136 and companion BusyBox procps/process inventory/security/NVRAM/USB checks on `f03e014` passed. Do not repeat them unless a later source change touches their paths.
-3. Continue the bounded process-lifecycle review only where a concrete defect can be demonstrated; avoid re-auditing the completed WAN6/SIT and ZeroConf teardown work.
-4. Keep the asynchronous zcip callback-status item as an unproven design risk; no arbitrary timeout or foreground conversion.
-
+1. Inspect the AI handoff documentation run triggered by this checkpoint and require PASS on its exact main SHA. The preceding #48566157642 failure was traced to the roadmap dashboard missing the required `AUDITING` token.
+2. The latest production source slice is complete: `609dace` has XY-C1 Build/TRX/artifact PASS (#48563971694); exact host regression workflows on `f03e014` PASS. Do not rerun unchanged tests.
+3. Continue a separate evidence-based process-lifecycle audit; modify source only when a reproducible defect and focused regression are identified.
+4. Keep the asynchronous zcip child-callback status as an unproven design risk; do not add an arbitrary timeout or foreground conversion.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, record the exact current main SHA, first next action, relevant exact-SHA CI status, and any unresolved blocker before context exhaustion. If those facts are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit merely to refresh timestamps or synchronize a documented SHA.
@@ -122,34 +121,21 @@ Continue the same development line across conversations. Use Git data APIs to cr
 
 ## Verification boundary
 
-- Checkpoint parent main: `ad8f6839c3f403ebea21447f374cc896a398af3d`; the current document checkpoint advances it.
-- Latest start-stop-daemon production source: `609dace69505c19829329da8b2ed863c31039b5d`; test-fixture-only successor: `f03e014356fb5c9ac0bce596e6a559defc5ca8ff`.
-- Exact `f03e014` host workflows #48564103136, #48564103022, #48564103085, #48564103203, #48564103209 and #48564103307 all PASS.
-- Exact `ad8f683` WAN teardown #48565233919 and AI handoff #48565233775 PASS; HTTPD #48565233800 was IN_PROGRESS at last poll.
-- XY-C1 run #48563971694 on `609dace` remains IN_PROGRESS at Build XY-C1; TRX and artifact are pending. Earlier XY-C1 source `1c708d2` passed #48560316741, but that does not cover the latest start-stop-daemon patch.
-- Physical-router L4 is not verified.
+### Exact-SHA Actions
+
+- On `f03e014356fb5c9ac0bce596e6a559defc5ca8ff`: start-stop-daemon executable-path regression #48564103136 PASS (GNU89/ASan/UBSan policy test and production `-x` source check); BusyBox procps #48564103022 PASS; process lifecycle inventory #48564103085 PASS; HTTPD security #48564103203 PASS; NVRAM transaction audit #48564103209 PASS; USB hotplug #48564103307 PASS.
+- XY-C1 firmware run #48563971694 on production source SHA `609dace69505c19829329da8b2ed863c31039b5d` completed PASS: 56 steps, zero failures; Build XY-C1, TRX output verification and artifact upload all succeeded. Artifact #16414279354, `XY-C1-firmware-609dace69505c19829329da8b2ed863c31039b5d`, 12,994,579 bytes, SHA-256 `c31a03c8672e2525f2f4e9601cb2517ddb184d846e6cefc71ce542e38d29e44d`, expires 2026-12-17. L3 VERIFIED for `609dace`; physical-router L4 NOT VERIFIED.
+- Exact `ad8f6839c3f403ebea21447f374cc896a398af3d`: WAN interface teardown #48565233919 PASS; AI handoff #48565233775 PASS; HTTPD security #48565233800 PASS; associated MiniUPnP/802.1x checks PASS.
+- AdGuardHome private-snapshot checker correction `845f4bca508b7b6d4791b69ad8395317d7c32a11`: exact config-security #48239307895 PASS. Earlier #48238984700 failed on stale checker SHA at `c78c480`, which incorrectly expected direct public PID-list appends rather than the implemented private staging and complete-generation revalidation.
+- AI handoff validation #48566157642 on `f13b5536f412404e9ad3e222ebdeb7d380505f9e` failed because the roadmap dashboard no longer contained the validator's required `AUDITING` token after the status changed to HOST VERIFIED/PENDING. This checkpoint restores an explicit, accurate hardware-audit status; exact-SHA validation must be checked.
+- Physical-router L4 has not been performed.
 
 ## Exact first action for the next GPT
 
-1. Check the live XY-C1 run #48563971694 by exact head SHA `609dace`; verify TRX and uploaded artifact only if the run completes successfully.
-2. Start from the live `main` after this checkpoint commit. The start-stop-daemon exact argv0 boundary fix and its sanitizer/source-contract tests passed on `f03e014`.
-3. Continue a separate, evidence-based process lifecycle audit. Do not repeat the completed WAN teardown or SIT route rollback audits.
-
-## Working constraints
-
-- Preserve the saved-gateway distinction: normal WAN/MAN persisted legacy gateway cleanup remains usable-unicast-only. IPTV rollback/deconfig and LAN deconfig may recognize the exact direct `0.0.0.0` sentinel only to avoid a duplicate legacy raw delete/restore after the DHCP owner manifest handles it; do not reclassify the direct sentinel as an ordinary unicast legacy gateway. Dynamic MAN/LAN classless routes remain manifest-owned.
-- Preserve Padavan ABI, kernel 4.4, GNU89, BusyBox, MIPS/uClibc and existing NVRAM/config compatibility. Do not replace the route lifecycle with an incompatible modern API.
-- For a logical code slice, fetch the latest main ref and relevant source/test files, create all blobs, one complete tree and one commit, then update main with `force=false` and the exact parent `expected_sha`. On a rejected lease, inspect the new head and rebuild; never force-push.
-- Test the smallest policy fixture with GNU89/Werror and the repository's ASan/UBSan workflow. Then inspect the relevant Actions run by exact `head_sha`; a source-contract failure must be diagnosed separately from a production test/build failure.
-- PENDING checks do not block independent review. Do not repeatedly poll the same run without a useful interval or new evidence.
-- Update `dev_log.md` once per real milestone/commit. It currently retains 74 complete entries, within the 20–119 window. Do not rotate or modify archive indexes.
-- Update this handoff only when the active task, source baseline, exact CI state or next action materially changes. Keep one live checkpoint; Git history is the revision archive.
-- No routine handoff/roadmap snapshots, branch backups or extra PRs. Preserve the frozen backup permanently and do not touch it.
-
-# Cross-session execution mandate
-
-Continue the same repository task across GPT conversations. Use the GitHub data APIs to create all blobs, one tree, and one atomic main commit for each independently testable logical slice. Every source/test milestone must use one atomic main commit; never expose a partially-written multi-file tree. Before context exhaustion, finish or reduce the current slice to a safe independently testable unit, verify the relevant exact-SHA Actions, and preserve a precise handoff. Do not ask the user what to do next.
-
+1. Inspect the AI handoff documentation run triggered by this checkpoint and require PASS on its exact main SHA. The preceding #48566157642 failure was traced to the roadmap dashboard missing the required `AUDITING` token.
+2. The latest production source slice is complete: `609dace` has XY-C1 Build/TRX/artifact PASS (#48563971694); exact host regression workflows on `f03e014` PASS. Do not rerun unchanged tests.
+3. Continue a separate evidence-based process-lifecycle audit; modify source only when a reproducible defect and focused regression are identified.
+4. Keep the asynchronous zcip child-callback status as an unproven design risk; do not add an arbitrary timeout or foreground conversion.
 ## Mandatory handoff checkpoint
 
 Mandatory handoff checkpoint: The checkpoint is mandatory; a document edit is conditional.

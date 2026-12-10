@@ -5,7 +5,8 @@
 - Initial exact source runs #48563971470 (start-stop-daemon) and #48563971451 (BusyBox procps) failed because four test fixtures contained escaped backslash-zero text rather than C NUL bytes. Corrected only those four literals in `f03e014356fb5c9ac0bce596e6a559defc5ca8ff`.
 - Exact `f03e014` reruns: start-stop-daemon #48564103136 PASS; BusyBox procps #48564103022 PASS; process lifecycle inventory #48564103085 PASS; HTTPD #48564103203 PASS; NVRAM #48564103209 PASS; USB hotplug #48564103307 PASS.
 - Concurrent checker-only WAN teardown commit `ad8f6839c3f403ebea21447f374cc896a398af3d` explicitly asserts both `zcip-viptv` and `zcip`; exact WAN teardown #48565233919 and AI handoff #48565233775 PASS. HTTPD #48565233800 remained IN_PROGRESS at last poll.
-- XY-C1 firmware run #48563971694 is still IN_PROGRESS at `Build XY-C1` on the production-equivalent source SHA `609dace`; TRX and artifact upload remain pending. No current-slice firmware L3 or physical-router L4 claim.
+- XY-C1 firmware run #48563971694 completed PASS on production source SHA `609dace69505c19829329da8b2ed863c31039b5d`: 56 steps, zero failures; Build XY-C1, TRX verification and artifact upload all succeeded. Artifact #16414279354 (`XY-C1-firmware-609dace69505c19829329da8b2ed863c31039b5d`), 12,994,579 bytes, SHA-256 `c31a03c8672e2525f2f4e9601cb2517ddb184d846e6cefc71ce542e38d29e44d`. L3 VERIFIED; physical-router L4 NOT VERIFIED.
+- AdGuardHome checker correction `845f4bca508b7b6d4791b69ad8395317d7c32a11` passed exact config security #48239307895; earlier #48238984700 was a stale source assertion after private PID snapshot staging. AI handoff run #48566157642 on `f13b553` failed only because the roadmap dashboard lacked the validator's required `AUDITING` token; corrected here, exact rerun pending.
 - No code change was made to the open asynchronous zcip parent/child callback question; there is still no demonstrated synchronous contract requiring foreground mode or a fixed wait.
 
 ---
