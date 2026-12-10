@@ -110,7 +110,7 @@ require(
     "only direct classless defaults suppress the separate legacy gateway restore",
 )
 direct_default_helper_start = TRANSITION_POLICY.index("dhcp_wan_route_transition_old_default_is_manifest_direct(")
-direct_default_helper_end = TRANSITION_POLICY.index("\\n}", direct_default_helper_start)
+direct_default_helper_end = TRANSITION_POLICY.index(chr(10) + "}", direct_default_helper_start)
 direct_default_helper = TRANSITION_POLICY[direct_default_helper_start:direct_default_helper_end]
 require(
     'strcmp(old_gateway, "0.0.0.0")' in direct_default_helper and

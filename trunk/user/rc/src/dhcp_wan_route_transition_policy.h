@@ -59,11 +59,6 @@ dhcp_wan_route_transition_old_gateway_is_valid_or_direct(const char *gateway)
 }
 
 /*
- * A classless default route selected for the old lease is owned by the DHCP
- * route manifest. Do not separately manipulate the same kernel tuple: the
- * manifest tracks shared references across DHCP owners.
- */
-/*
  * A direct classless /0 is installed only through the DHCP route manifest:
  * the gateway helper intentionally does not add a second default for the
  * exact 0.0.0.0 next-hop sentinel. Do not delete or recreate that absent
