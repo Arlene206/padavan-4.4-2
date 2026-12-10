@@ -304,21 +304,27 @@ assert inic_check.index(guest_gate) < inic_check.index("status = wif_control(IFN
 assert inic_check.index("wireless_radio_status_success(status)") < inic_check.rindex(disable_return)
 assert "iNIC guest AP recovery deferred until the next health check (status=%d)" in inic_check
 assert "wireless_guest_schedule_policy.h" in wifi
-schedule_reader = function_body(wifi, "wireless_guest_schedule_read_value(const char *name, char *buffer,")
+schedule_reader = function_body(wifi, "wireless_guest_schedule_read_value(struct nvram_transaction *transaction,")
 schedule_resolver = function_body(wifi, "wireless_guest_allowed_checked(int is_5g, int *allowed)")
-assert "nvram_get_checked(name, &stored_value)" in schedule_reader
-assert "wireless_guest_schedule_value_copy_status(" in schedule_reader
-assert "value_length >= buffer_size" not in schedule_reader
+assert "wireless_apcli_snapshot_text(transaction, name, buffer, buffer_size)" in "".join(schedule_reader.split())
+assert "nvram_get_checked(" not in schedule_reader
 radio_schedule_reader = function_body(
     wifi,
-    "wireless_radio_schedule_read_value(const char *name, char *buffer,")
-assert "wireless_guest_schedule_value_copy_status(" in radio_schedule_reader
+    "wireless_radio_schedule_read_value(struct nvram_transaction *transaction,")
+assert "wireless_guest_schedule_read_value(" in radio_schedule_reader
+assert "nvram_get_checked(" not in radio_schedule_reader
 assert "wireless_guest_schedule_band_keys(" in schedule_resolver
 for key in ("rt_guest_enable", "rt_guest_date_x", "rt_guest_time_x", "rt_guest_time2_x",
             "wl_guest_enable", "wl_guest_date_x", "wl_guest_time_x", "wl_guest_time2_x"):
     assert '"' + key + '"' in schedule_policy
-assert "nvram_get_checked(enabled_key, &enabled_value)" in schedule_resolver
-assert "wireless_guest_schedule_read_value(" in schedule_resolver
+schedule_resolver_compact = "".join(schedule_resolver.split())
+assert "nvram_transaction_begin(&transaction)" in schedule_resolver_compact
+assert "rc_wan_nvram_copy_value(wireless_apcli_snapshot_get,&transaction,enabled_key," in schedule_resolver_compact
+assert "wireless_radio_nvram_flag_status(1,0,enabled_value,&enabled)" in schedule_resolver_compact
+assert "wireless_guest_schedule_read_value(&transaction," in schedule_resolver_compact
+assert "nvram_transaction_end(&transaction)" in schedule_resolver_compact
+assert "wireless_radio_snapshot_finish_status(" in schedule_resolver_compact
+assert "nvram_get_checked(" not in schedule_resolver
 assert "wireless_guest_schedule_resolve" in schedule_resolver
 assert "wireless_guest_schedule_time_allowed" in schedule_resolver
 timecheck = function_body(wifi, "timecheck_wifi(int is_aband,")

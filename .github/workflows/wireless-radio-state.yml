@@ -2127,8 +2127,8 @@ jobs:
           assert snapshot_begin < enable_read < window_read < snapshot_end < snapshot_finish
           assert "nvram_get_checked(" not in helper
           assert "wireless_guest_schedule_resolve(" in helper
-          config_gate = helper.index("wireless_guest_schedule_config_status(")
-          clock_read = helper.index("time(&now)")
+          config_gate = helper_compact.index("wireless_guest_schedule_config_status(")
+          clock_read = helper_compact.index("time(&now)")
           assert config_gate < snapshot_end < clock_read
           assert "wireless_guest_schedule_config_status(" in policy
           config_policy = function_body(policy, "wireless_guest_schedule_config_status(")

@@ -264,7 +264,20 @@ jobs:
           assert "nvram_set_int_temp(reload_key,0)" in cache_compact
 
           radio = body(wireless, "wireless_radio_schedule_state_status_internal(")
-          assert "nvram_get_checked(radio_key,&enabled_value)" in "".join(radio.split())
+          radio_compact = "".join(radio.split())
+          radio_begin = radio_compact.index("nvram_transaction_begin(&transaction)")
+          radio_read = radio_compact.index("wireless_apcli_snapshot_int(&transaction,radio_key,&enabled)")
+          radio_windows = radio_compact.index("wireless_radio_schedule_read_value(&transaction,")
+          radio_end = radio_compact.index("nvram_transaction_end(&transaction)")
+          radio_finish = radio_compact.index("wireless_radio_snapshot_finish_status(")
+          assert radio_begin < radio_read < radio_windows < radio_end < radio_finish
+          assert "if(end_status!=0)*enabled_state=0;" in radio_compact
+          assert "nvram_get_checked(" not in radio
+          guest_checked = body(wireless, "wireless_guest_allowed_checked(int is_5g, int *allowed)")
+          guest_compact = "".join(guest_checked.split())
+          assert "nvram_transaction_begin(&transaction)" in guest_compact
+          assert "wireless_guest_schedule_read_value(&transaction," in guest_compact
+          assert "wireless_radio_snapshot_finish_status(" in guest_compact
           assert "wireless_radio_schedule_read_value(" in radio
           guest = body(wireless, "wireless_guest_allowed_status(")
           assert "wireless_guest_allowed_checked(is_5g,allowed)" in "".join(guest.split())
