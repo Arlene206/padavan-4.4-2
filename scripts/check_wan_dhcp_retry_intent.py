@@ -177,8 +177,9 @@ require(
 )
 viptv_deconfig = function_region("manv_route_deconfig")
 require(
-    "if (dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway))" in viptv_deconfig,
-    "IPTV DHCP deconfig removes both usable-unicast and exact on-link default gateways",
+    "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway) &&" in viptv_deconfig and
+    "dhcp_wan_route_transition_old_default_is_manifest_direct(old_gateway, route_storage[1], route_storage[2])" in viptv_deconfig,
+    "IPTV deconfig removes the separate unicast default but leaves a direct classless default to its manifest",
 )
 man_down = function_region("man_down_internal")
 require(
