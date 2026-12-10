@@ -82,6 +82,23 @@ ipv6_drop_pos = filter_body.index('"drop other guest IPv6 INPUT traffic"')
 fallback_drop_pos = filter_body.index('"add guest INPUT drop"')
 assert ipv6_allow_pos < ipv6_drop_pos < fallback_drop_pos
 assert filter_body.index("WIRELESS_GUEST_IPV6_ICMP_ROUTER_SOLICITATION") < ipv6_allow_pos
+# Every supported board must ship both the kernel ebtables IPv6 matcher and
+# the userspace matcher plugin before the IPv6 guest INPUT rules are enabled.
+boards_root = ROOT / "trunk/configs/boards"
+templates_root = ROOT / "trunk/configs/templates"
+board_dirs = sorted(path for path in boards_root.iterdir() if path.is_dir())
+assert board_dirs, "no supported board configurations found"
+for board_dir in board_dirs:
+    kernel_config = (board_dir / "kernel-4.4.x.config").read_text()
+    firmware_config = (templates_root / (board_dir.name + ".config")).read_text()
+    assert "CONFIG_IPV6=y" in kernel_config, board_dir.name
+    assert "CONFIG_BRIDGE_EBT_IP6=m" in kernel_config, board_dir.name
+    assert "CONFIG_FIRMWARE_ENABLE_IPV6=y" in firmware_config, board_dir.name
+ebtables_extensions = (
+    ROOT / "trunk/user/ebtables/ebtables-2.0.10-4/extensions/Makefile"
+).read_text()
+assert "EXT_FUNC+=standard ip pkttype ip6" in ebtables_extensions
+
 isolation_body = function_body(wifi, "int\nrestart_guest_lan_isolation(void)")
 for token in (
     'operation_status = brport_set_param_int(wl_ifname_guest, "isolate_mode", bp_isolate);',

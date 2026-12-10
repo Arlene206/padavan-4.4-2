@@ -303,12 +303,12 @@ test_rt_rollback_bridge_plan_covers_unknown_mode(void)
 static void
 test_guest_ipv6_input_allows_only_neighbor_and_router_discovery(void)
 {
-	assert(wireless_guest_isolation_ipv6_control_type_allowed(
-		WIRELESS_GUEST_IPV6_ICMP_ROUTER_SOLICITATION));
-	assert(wireless_guest_isolation_ipv6_control_type_allowed(
-		WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_SOLICITATION));
-	assert(wireless_guest_isolation_ipv6_control_type_allowed(
-		WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_ADVERTISEMENT));
+	assert(WIRELESS_GUEST_IPV6_ICMP_ROUTER_SOLICITATION == 133);
+	assert(WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_SOLICITATION == 135);
+	assert(WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_ADVERTISEMENT == 136);
+	assert(wireless_guest_isolation_ipv6_control_type_allowed(133));
+	assert(wireless_guest_isolation_ipv6_control_type_allowed(135));
+	assert(wireless_guest_isolation_ipv6_control_type_allowed(136));
 
 	/* Do not admit router advertisements, echo requests or redirects. */
 	assert(!wireless_guest_isolation_ipv6_control_type_allowed(134));
