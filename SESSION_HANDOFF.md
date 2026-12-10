@@ -3,52 +3,51 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main` before this documentation commit: `b9f57bb6c597f03280ec571703bdea39f9b97c10`.
-- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains unchanged and must not be modified.
-- Production fixes in this work segment: `8310f8d797b9e37bab647e35269fa6c033a1d34f` (Aria2 strict lifecycle identity integration) and `16379181ef500f99a082c816cd0ede71bfdaa1be` (remove a duplicate C declaration exposed during integration).
-- Follow-up commits are checker/workflow-only: `8f3d64a5cf6fe9a4fcfa8b1e5648a06b7476c885`, `f5e3a439c8cb4bb50e389cb327ff576b304cee2e`, concurrent contract update `ab47cdd73246c942cb20e3791d6c66c54e690c01`, `387b561e418a77e1e076a5fd6e1a6729bce51742`, `4bfa149fd79f24eb17b3412e74c92fb7c309fba1` and `b9f57bb6c597f03280ec571703bdea39f9b97c10`.
-- Every multi-file source change used one complete Git tree and one commit, then a non-force expected-SHA update to `main`. No force push was used.
+- Source/test checkpoint parent for this handoff update: `6a10a35f5d094123ba56eeccf4a06998174c70c5`; this documentation commit will advance `main` by one fast-forward commit.
+- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must not be modified.
+- Recent verified code/documentation commits: `ed34f8b67aa0befa98d5baec641c3142ef885e83` (Aria2 checker contract), `40f2846009783eab56606ecaf5029d35267044f6` (roadmap size compaction), `87858b3392f9395c0f7426a433b4afd9318d7465` (storage-app/Aria2 source contract), `0fc6d2832eb07078010843e873670134358f6a1b` (checker regex correction), concurrent main update `ca2627ce6673e1a537488ac52a5590004d4cad02` (Aria2 startup-order assertion), `947fb98032f3a9dbd96c42ba8dbccbcdfefd7fad` (NFS selector validation and unit cases), and `6a10a35f5d094123ba56eeccf4a06998174c70c5` (correct C empty-string literal).
+- Aria2 strict shell/C identity integration and the earlier wireless, storage-removal and NFS export-generation work remain in the parent history. Do not repeat those audits without a new caller-backed defect.
+- Every multi-file change used one complete Git tree and one commit followed by a non-forced `main` update with `expected_sha`. No force push, development branch or PR was used.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
 
-Before ending every session, inspect live `main` and the immutable backup reference, compare the production/checker baseline and the active task with the live tree, and verify relevant Actions against their exact `head_sha`. Record completed, failed, cancelled and still-pending checks accurately, along with the validation boundary and the next source-level action. A pending check does not block independent work. When all checkpoint facts and the first action remain accurate, explicitly conclude the checkpoint without a file change or no-op commit.
+Before ending every session, inspect live `main` and the immutable backup reference, compare the active task with the live tree, and verify relevant Actions against their exact `head_sha`. Record completed, failed, cancelled and pending checks accurately, along with the validation boundary and the next source-level action. A pending check does not block independent work. When all checkpoint facts and the first action remain accurate, explicitly conclude the check without a file change or no-op commit.
 
 ## Active task
 
-Aria2 process ownership is now consistent from shell lifecycle control through the C storage manager.
+NFS daemon enable configuration now distinguishes an explicit disabled value from a corrupt selector.
 
-- `aria.sh status` exposes a tri-state contract: 0 = the exact managed instance is running; 1 = no managed instance exists; 2 = procfs or ownership cannot be verified. An empty complete procfs scan can prove absence before the managed config directory is published; a live candidate still must validate the pinned fd-7 config identity.
-- `is_aria_run()` maps that status to the storage process-presence enum. `stop_aria_locked()` delegates to `aria.sh stop`, so the C manager no longer uses name-wide `kill_services("aria2c")` against unrelated same-name processes.
-- The Aria2 executable-support preflight intentionally precedes the script status call; when the optional package is not installed, C skips it without trying to execute a missing script binary.
-- Added shell regressions for absent/running/foreign-config/UNKNOWN states and for the C-facing status contract. A duplicate `static int` declaration in `services_stor.c` was removed and guarded.
-- The exact Aria2 regression passed. The storage hotplug workflow exposed an outdated checker that still expected Aria2 to use name-wide stop; its two duplicated contract blocks were updated in `b9f57bb6c597f03280ec571703bdea39f9b97c10`. Its exact-head rerun is in progress.
-- The P1 review of `restart_wifi_wl()`, `restart_wifi_rt()`, DBDC rollback, guest-isolation restoration and APCLI WAN reconciliation found no additional confirmed defect. No speculative wireless source changes were made.
+- `storage_nfs_enabled_status()` keeps legacy defaults: missing and empty values, and exact `"0"`, mean disabled; exact `"1"` means enabled.
+- A present non-empty value outside `"0"` / `"1"` now returns `EINVAL` without modifying the output snapshot. This prevents a corrupt NVRAM value such as `"2"`, `"true"`, whitespace or `"01"` from silently being interpreted as a request to stop the current NFS service.
+- GNU89 policy regression cases cover valid, missing, empty and invalid selectors and verify that invalid input leaves the caller's value unchanged.
+- Commit `947fb98032f3a9dbd96c42ba8dbccbcdfefd7fad` initially encoded the NUL character literal with an extra backslash. Its NFS action failed at compile time with `-Werror=multichar`; this was corrected in `6a10a35f5d094123ba56eeccf4a06998174c70c5` to the proper C `'\\0'` literal. The exact-head NFS regression then passed. Do not present the first run as a product/source regression; it was an introduced test-build error and was corrected.
+- The previous Aria2 checker failures were also triaged: the checker was aligned with the C `switch` mapping and optional-binary-before-shell-status ordering. Current USB validation on that lineage passed; no production Aria2 changes were needed in this slice.
 
 ## Exact validation state
 
-All listed run IDs were matched to their source/checker `head_sha`.
+All listed results were checked against their exact `head_sha`.
 
-- Aria2 process identity lifecycle regression `#48484157735`: PASS on `387b561e418a77e1e076a5fd6e1a6729bce51742`. It exercised status tri-state, absence before storage publication, foreign config, unreadable fd, cmdline failure, procfs failure, PID reuse/revalidation, executable identity and stop/reload cases.
-- Aria2 package build `#48483369809`: PASS on `8310f8d797b9e37bab647e35269fa6c033a1d34f`; patched package configure/build, MIPS/uClibc link and path-confinement checks completed.
-- Storage stop errno regression `#48483607961`: PASS on `f5e3a439c8cb4bb50e389cb327ff576b304cee2e`. Storage checked-enable snapshot regression `#48483691827`: PASS on the corresponding checker lineage.
-- Broad process inventory/lifecycle regression `#48484608241`: PASS on `4bfa149fd79f24eb17b3412e74c92fb7c309fba1`; the previous run `#48484157740` had failed only because a source checker assumed the generic daemon preflight order. The Aria-specific order was corrected and the exact rerun passed.
-- Exact current main `b9f57bb6c597f03280ec571703bdea39f9b97c10`: workflow-size guard `#48484964290`, storage-hotplug workflow syntax `#48484964321`, AI handoff documentation contract `#48484964430`, and HTTPD security `#48484964301`: PASS. USB storage hotplug stability `#48484964259`: IN_PROGRESS at the BusyBox/Optware ash regression stage; its final caller-graph checks have not yet run. The parent run `#48483979734` on `16379181...` had failed at the stale Aria name-wide-stop checker; this was the explicit reason for the current workflow-only correction.
-- XY-C1 firmware validation `#48483979899` on production-source SHA `16379181ef500f99a082c816cd0ede71bfdaa1be`: still IN_PROGRESS at `Build XY-C1`; TRX verification and artifact upload are pending. Do not claim L3 until Build, TRX verification and artifact upload all pass on the same production-input SHA.
-- No physical-router validation was performed. L4 is NOT VERIFIED.
+- On `ca2627ce6673e1a537488ac52a5590004d4cad02`: HTTPD `#48486995163`, XY-C1 Firmware Validation `#48486995212`, and USB storage hotplug stability `#48486995413`: PASS.
+- AI handoff documentation contract `#48486646544`: PASS on `40f2846009783eab56606ecaf5029d35267044f6`; the roadmap was reduced below the 128 KiB limit.
+- On current source/test SHA `6a10a35f5d094123ba56eeccf4a06998174c70c5`: NFS daemon start/reload `#48487907207`, AP/router mode checked-consumer `#48487907407`, HTTPD security `#48487907269`, and process lifecycle inventory `#48487907365`: PASS.
+- Still pending at last poll on that same SHA: NVRAM transaction boundary audit `#48487907469`, XY-C1 Firmware Validation `#48487907549`, and USB storage hotplug stability `#48487907338`. Poll their exact job steps/logs; a pending run is not a reason to stop independent work.
+- The superseded NFS run `#48487862764` on `947fb98032f3a9dbd96c42ba8dbccbcdfefd7fad` failed at the C policy compile due to the extra backslash; the exact-head rerun `#48487907207` on `6a10a35f5d094123ba56eeccf4a06998174c70c5` passed.
+- Firmware validation is CI/cross-build evidence only. No physical router validation was performed; L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Poll USB storage hotplug run `#48484964259` on `b9f57bb6c597f03280ec571703bdea39f9b97c10` and XY-C1 run `#48483979899` on `16379181ef500f99a082c816cd0ede71bfdaa1be`. Inspect exact job steps and logs; repair any confirmed failure without weakening assertions.
-2. While either run remains pending, continue the P1 network review at the callers of `restart_wifi_wl()` / `restart_wifi_rt()` in `trunk/user/rc/src/rc.c` and related boot/service dispatch. Check whether restart errors and partial rollback outcomes are propagated to the caller; do not repeat the completed function-body review.
-3. Then take the next concrete P2 storage/config issue only when the caller path establishes a reproducible defect. Keep changes atomic, GNU89/toolchain-compatible, regression-tested and committed through a non-forced expected-SHA update.
+1. Poll NVRAM `#48487907469`, XY-C1 `#48487907549`, and USB hotplug `#48487907338` against exact SHA `6a10a35f5d094123ba56eeccf4a06998174c70c5`. Triage any failure from the job logs; do not weaken source assertions.
+2. While pending, inspect the NFS module cleanup contract: `unload_nfsd()` is currently void and calls `module_smart_unload()`, whose implementation distinguishes busy, absent and failed-rmmod states imperfectly. Compare it with `is_module_loaded_status()` and callers before deciding whether an observable unload failure is a real defect. Do not change best-effort cleanup semantics without proving the service postcondition and adding a GNU89 regression.
+3. After that, continue a distinct P2 storage/config caller review only where it establishes a reproducible failure or unsafe side effect. Do not repeat the completed Aria2, wireless restart, safe-remove, NFS export-generation or start-stop-daemon reviews.
 
 ## Verification boundary
 
-- Aria shell process lifecycle and source contracts: PASS; C source was separately covered by GNU89 compilation/source-contract workflows and the broad process-lifecycle inventory regression.
-- Aria package MIPS/uClibc link and path-confinement validation: PASS.
-- XY-C1 for the Aria C integration source SHA `16379181...`: pending Build/TRX/artifact at last poll; no L3 claim.
+- NFS selector policy and GNU89 regression: PASS on the corrected current source/test SHA `6a10a35f5d094123ba56eeccf4a06998174c70c5`.
+- NFS shell lifecycle, AP/router mode, HTTPD and broad process lifecycle checks: PASS on that same SHA.
+- NVRAM boundary, XY-C1 and USB hotplug exact-head checks: pending at last poll.
+- Earlier XY-C1/USB/HTTPD triad on `ca2627ce6673e1a537488ac52a5590004d4cad02`: PASS.
 - No physical router test: L4 NOT VERIFIED.
 
 # Cross-session execution mandate
@@ -65,7 +64,6 @@ All listed run IDs were matched to their source/checker `head_sha`.
 - A relevant failed exact-head push check must be triaged. A pending check does not block independent work; record its exact run/SHA and continue.
 - Preserve GNU89/toolchain, ABI, protocol, security and configuration compatibility. Host ASan/UBSan does not establish target or hardware behavior.
 - Update `dev_log.md`, `SESSION_HANDOFF.md` and `REFACTOR_ROADMAP.md` only for material facts that belong in each record. Preserve historical archives.
-
 ---
 
 ## 2026-12-09 autonomous maintenance handoff

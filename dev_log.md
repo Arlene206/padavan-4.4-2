@@ -1,3 +1,11 @@
+## 2026-12-10 — Reject corrupt NFS enable selectors and close the Aria2 checker loop
+
+- `storage_nfs_enabled_status()` now preserves legacy missing/empty defaults and exact `"0"` / `"1"` values, but returns `EINVAL` for other present non-empty selectors without mutating the output. This prevents malformed NVRAM from being misread as an instruction to disable NFS and stopping the current daemon. GNU89 regression cases cover `"2"`, `"true"`, `" 1"` and `"01"`.
+- `947fb98032f3a9dbd96c42ba8dbccbcdfefd7fad` introduced the policy/tests but encoded the empty C character literal with an extra backslash. Exact-head NFS run `#48487862764` failed at compile with `-Werror=multichar` / `-Werror=type-limits`; corrected by `6a10a35f5d094123ba56eeccf4a06998174c70c5` to `'\\0'`. Exact NFS run `#48487907207` then passed.
+- Aria2 checker corrections culminated in main `ca2627ce6673e1a537488ac52a5590004d4cad02`: the exact-head HTTPD `#48486995163`, XY-C1 `#48486995212` and USB hotplug `#48486995413` all passed. The AI docs contract `#48486646544` passed on `40f2846009783eab56606ecaf5029d35267044f6` after roadmap compaction.
+- On exact current source/test SHA `6a10a35f5d094123ba56eeccf4a06998174c70c5`, NFS `#48487907207`, AP/router mode `#48487907407`, HTTPD `#48487907269` and process inventory `#48487907365` passed. NVRAM audit `#48487907469`, XY-C1 `#48487907549` and USB hotplug `#48487907338` remained in progress/pending at the last poll.
+- No physical router validation; L4 NOT VERIFIED.
+
 ## 2026-12-10 — Route Aria2 C lifecycle through the strict shell process identity
 
 - `services_stor.c` previously used generic `storage_daemon_presence("aria2c")` and name-wide `kill_services()`, bypassing the stricter ownership gate in `aria.sh`. This could count or terminate an unrelated same-name process.
