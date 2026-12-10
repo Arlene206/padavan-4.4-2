@@ -469,3 +469,12 @@ Exact-head Actions for `c0e3f5f622dfdd10068755de51f626f5867637b7`: WAN route ope
 - Exact b454 Actions also passed WAN DHCP callback #48532501699, WAN route operation #48532502246, WAN IPv4 #48532501541, file-size #48532501625 and AI handoff #48532501564. XY-C1 #48532501668 failed before any build step because ccache installation could not find the package; it was an environment setup failure, not a source compile error.
 - No local full firmware build or physical-router validation is claimed. Hardware L4 remains NOT VERIFIED.
 
+
+## 2026-12-10 — Separate direct classless defaults from unicast gateway routes
+
+- Main source commit `f94f2d9b8280156df26ce98ca8e9178ece0d9ded` corrected a route-identity mistake: a unicast /0 in the DHCP classless route manifest is installed at metric 0, while the normal WAN/MAN/IPTV gateway helper can install a distinct unicast default at metric 1/2/10. Matching next-hop text does not make those kernel routes identical. Only the exact direct `0.0.0.0/0 via 0.0.0.0` suppresses the separate legacy gateway route. The direct-only helper now covers WAN/IPTV transition rollback and IPTV deconfig; C regression cases distinguish direct and unicast defaults.
+- Exact-SHA WAN route-operation #48534679682, WAN interface-teardown #48534680292, WAN IPv4 connectivity #48534679878 and workflow-size #48534680042 passed on the source SHA. The WAN DHCP callback initially exposed a bad Python checker newline boundary; `0be2a2b5f781159d5c6470084056df2ce654778a` corrected it, after which the checker exposed one old assertion that still expected unconditional IPTV default deletion.
+- `877adb1b08c60159737b2fb8352609092c09d8d2` updated that assertion to require the direct-only guard. Exact-SHA WAN DHCP callback #48535172177 then passed, including the C policy binary and source-level contract. HTTPD authentication/security #48535172493 also passed.
+- XY-C1 run #48534935581 on `0be2a2b5f781159d5c6470084056df2ce654778a` passed ccache setup, dependency installation and host-only checks, then remained in `Build XY-C1` at last inspection. No final build/TRX or physical hardware result is claimed.
+- The force-replay bypass of `dr_enable_x` remains reverted; current DHCP route rollback continues to use the ordinary checked install path. Next action: inspect the exact XY-C1 build/TRX outcome and only reopen route teardown review with new evidence.
+
