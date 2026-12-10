@@ -253,7 +253,7 @@ bcrelay_discovery_ioctl_retry(int socket_fd, unsigned long request,
     result = ioctl(socket_fd, request, argument);
     if (result >= 0)
       return result;
-    if (!bcrelay_discovery_should_retry_ioctl(errno, retries))
+    if (!bcrelay_discovery_should_retry_eintr(errno, retries))
       return result;
     ++retries;
   }
@@ -1303,29 +1303,38 @@ static char *iflistLogIToString( struct iflist *ifp, int idx, struct ifsnr *ifnr
 static int bind_to_iface(int fd, int ifindex)
 {
   struct sockaddr_ll sll;
+  unsigned int retries = 0;
 
   memset(&sll, 0, sizeof(sll));
   sll.sll_family = AF_PACKET;
   sll.sll_ifindex = ifindex;
   sll.sll_protocol = htons(ETH_P_ALL);
 
-  if (bind(fd, (struct sockaddr *)&sll, sizeof(sll)) == -1) {
-    int saved_errno = errno;
+  for (;;) {
+    if (bind(fd, (struct sockaddr *)&sll, sizeof(sll)) != -1)
+      return 0;
 
-    if (bcrelay_discovery_ioctl_error_is_transient(saved_errno)) {
-      syslog(LOG_NOTICE,
-             "bind_to_iface: interface %d disappeared before binding (errno=%d)",
-             ifindex, saved_errno);
+    {
+      int saved_errno = errno;
+
+      if (bcrelay_discovery_should_retry_eintr(saved_errno, retries)) {
+        ++retries;
+        continue;
+      }
+      if (bcrelay_discovery_ioctl_error_is_transient(saved_errno)) {
+        syslog(LOG_NOTICE,
+               "bind_to_iface: interface %d disappeared before binding (errno=%d)",
+               ifindex, saved_errno);
+        errno = saved_errno;
+        return 1;
+      }
+      syslog(LOG_ERR,
+             "bind_to_iface: Error, bind failed! (rv=-1, errno=%d)",
+             saved_errno);
       errno = saved_errno;
-      return 1;
+      return -1;
     }
-    syslog(LOG_ERR,
-           "bind_to_iface: Error, bind failed! (rv=-1, errno=%d)",
-           saved_errno);
-    errno = saved_errno;
-    return -1;
   }
-  return 0;
 }
 
 static int

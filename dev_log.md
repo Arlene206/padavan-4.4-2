@@ -7,6 +7,7 @@
 ---
 
 ## 2026-12-10 — Keep BCrelay running when a discovered interface vanishes before packet-socket bind
+- Packet-socket binding also retries EINTR within the same eight-attempt budget before classifying interface-churn errors, so signal delivery during `bind()` cannot unexpectedly terminate the daemon.
 
 - A device could disappear after `discoverActiveInterfaces()` completed but before the per-interface `AF_PACKET` socket was bound. `bind_to_iface()` treated every bind error as fatal and exited the entire relay daemon, bypassing the new per-interface discovery-race handling.
 - Converted the bind helper to return success, recoverable interface-churn, or fatal-error status. `ENODEV`, `ENXIO`, `ENETDOWN` and `EADDRNOTAVAIL` now close and discard only that interface's socket; all three initial/rediscovery call sites retry it on a later refresh, while unexpected bind errors still fail closed. Unbound interfaces are excluded from active-interface logs and packet processing.

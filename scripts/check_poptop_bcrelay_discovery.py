@@ -82,13 +82,13 @@ int main(void)
                                            ifname, sizeof(ifname), NULL),
               "null address output rejected");
 
-        check(bcrelay_discovery_should_retry_ioctl(EINTR, 0),
+        check(bcrelay_discovery_should_retry_eintr(EINTR, 0),
               "first interrupted discovery ioctl is retried");
-        check(bcrelay_discovery_should_retry_ioctl(EINTR, 7),
+        check(bcrelay_discovery_should_retry_eintr(EINTR, 7),
               "last permitted interrupted discovery ioctl retry is allowed");
-        check(!bcrelay_discovery_should_retry_ioctl(EINTR, 8),
+        check(!bcrelay_discovery_should_retry_eintr(EINTR, 8),
               "interrupted discovery ioctl retry budget is bounded");
-        check(!bcrelay_discovery_should_retry_ioctl(EIO, 0),
+        check(!bcrelay_discovery_should_retry_eintr(EIO, 0),
               "non-interruption discovery ioctl errors are not retried");
 
         check(bcrelay_discovery_ioctl_error_is_transient(ENODEV),
@@ -269,13 +269,15 @@ def main() -> None:
         raise AssertionError("expected transient interface-race handling for all discovery ioctls")
     if source.count("bcrelay_discovery_ioctl_retry(s,") != 6:
         raise AssertionError("all six interface-discovery ioctls must use bounded EINTR retry")
-    if "if (!bcrelay_discovery_should_retry_ioctl(errno, retries))" not in source:
+    if "if (!bcrelay_discovery_should_retry_eintr(errno, retries))" not in source:
         raise AssertionError("discovery ioctl wrapper must stop retrying after the shared budget")
     if "static int bind_to_iface(int fd, int ifindex)" not in source:
         raise AssertionError("interface packet-socket binding must report recoverable failures")
     bind_start = source.rfind("static int bind_to_iface(int fd, int ifindex)")
     bind_body = source[bind_start:]
     if "bcrelay_discovery_ioctl_error_is_transient(saved_errno)" not in bind_body:
+    if "bcrelay_discovery_should_retry_eintr(saved_errno, retries)" not in bind_body:
+        raise AssertionError("interrupted packet-socket binds must use the bounded EINTR policy")
         raise AssertionError("transient bind races must not terminate the BCrelay process")
     if source.count("bcrelay_bind_interface_socket(&cur_ifsnr[i].sock_nr,") != 3:
         raise AssertionError("initial and both rediscovery paths must handle bind status")
