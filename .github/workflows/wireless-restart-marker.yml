@@ -258,7 +258,7 @@ jobs:
               ("wireless_restart_peer_start_authenticator(void *opaque)", "context->is_5g?start_8021x_wl():start_8021x_rt()"),
               ("wireless_restart_peer_stop_authenticator(void *opaque)", "context->is_5g?stop_8021x_wl():stop_8021x_rt()"),
               ("wireless_restart_peer_stop_interfaces(void *opaque)", "context->is_5g?stop_wifi_all_wl():stop_wifi_all_rt()"),
-              ("wireless_restart_peer_fail_closed(void *opaque,int status)", "wireless_guest_restart_fail_closed_with_context("),
+              ("wireless_restart_peer_fail_closed(void *opaque, int status)", "wireless_guest_restart_fail_closed_with_context("),
           ):
               callback_body = "".join(body(callback).split())
               assert "".join(expected.split()) in callback_body
