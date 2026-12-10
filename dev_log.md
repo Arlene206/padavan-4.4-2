@@ -1,3 +1,11 @@
+## 2026-12-10 — Validate BCrelay IPv4 UDP packets before parsing
+
+- BCrelay reads arbitrary traffic from `PF_PACKET/SOCK_DGRAM` sockets but previously cast every read buffer to a fixed `struct packet`, dereferenced IPv4/UDP fields without checking captured length or IPv4 version, used a fixed UDP offset that ignored IP options, and indexed the UDP checksum using untrusted IHL. Short, non-IPv4, malformed, or fragmented frames could therefore cause out-of-bounds reads/writes or invalid relay decisions.
+- Added a bounds-checked IPv4/UDP parser: it validates version, protocol, IHL, captured and declared IP lengths, UDP length, and rejects fragments. The UDP pointer now follows actual IHL; only the declared IPv4 datagram length is relayed, so link-layer padding is not sent.
+- Added an ASan/UBSan host regression that extracts and compiles the actual parser and covers valid packets, IP options, padding, short/oversized lengths, invalid version/IHL, fragments, and malformed UDP lengths. Both the dedicated PoPToP workflow and XY-C1 validation run it.
+
+---
+
 ## 2026-12-10 — Correct the Poly1305 MAC buffer size annotation
 
 - The MIPS XY-C1 build reported `-Wstringop-overflow` at `poly1305_final()`: its 16-byte MAC output was passed through an inline `poly1305_emit()` wrapper that incorrectly advertised a `POLY1305_KEY_SIZE` (32-byte) output parameter. The arch and generic emitters both write only the 16-byte MAC.

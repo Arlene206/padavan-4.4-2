@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Compile and exercise BCrelay's real IPv4/UDP packet parser."""
+
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+
+SOURCE = Path("trunk/user/poptop/pptpd-1.4.0/bcrelay.c")
+SIGNATURE = "static int bcrelay_parse_ipv4_udp_packet("
+
+PREAMBLE = r'''#include <arpa/inet.h>
+#include <netinet/ip.h>
+#include <netinet/udp.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+'''
+
+TESTS = r'''
+union packet_storage {
+        unsigned long align;
+        unsigned char bytes[128];
+};
+
+static int failures;
+
+static void check(int condition, const char *name)
+{
+        if (!condition) {
+                fprintf(stderr, "BCrelay packet parser regression failed: %s\n",
+                        name);
+                ++failures;
+        }
+}
+
+static size_t make_packet(union packet_storage *storage, unsigned int ihl)
+{
+        struct iphdr *ip;
+        struct udphdr *udp;
+        size_t header_len = ihl * 4;
+        size_t packet_len = header_len + sizeof(*udp);
+
+        memset(storage, 0, sizeof(*storage));
+        ip = (struct iphdr *)storage->bytes;
+        ip->version = 4;
+        ip->ihl = ihl;
+        ip->protocol = IPPROTO_UDP;
+        ip->ttl = 64;
+        ip->tot_len = htons((unsigned short)packet_len);
+        ip->id = htons(0x1234);
+        ip->saddr = htonl(0xc0a80102);
+        ip->daddr = htonl(0xc0a801ff);
+        udp = (struct udphdr *)(storage->bytes + header_len);
+        udp->source = htons(12345);
+        udp->dest = htons(1900);
+        udp->len = htons(sizeof(*udp));
+        udp->check = htons(0x1234);
+        return packet_len;
+}
+
+static int parse(union packet_storage *storage, size_t length,
+                 struct iphdr **ip, struct udphdr **udp, size_t *packet_len)
+{
+        *ip = NULL;
+        *udp = NULL;
+        *packet_len = 999;
+        return bcrelay_parse_ipv4_udp_packet(storage->bytes, length,
+                                             ip, udp, packet_len);
+}
+
+int main(void)
+{
+        union packet_storage storage;
+        struct iphdr *ip;
+        struct udphdr *udp;
+        size_t packet_len;
+        size_t length;
+
+        length = make_packet(&storage, 5);
+        check(parse(&storage, length, &ip, &udp, &packet_len) == 1,
+              "valid IPv4 UDP packet accepted");
+        check(ip == (struct iphdr *)storage.bytes, "IPv4 header pointer");
+        check(udp == (struct udphdr *)(storage.bytes + 20),
+              "UDP header follows IPv4 header");
+        check(packet_len == 28, "declared packet length returned");
+
+        /* IP options move the UDP header; never use a fixed struct overlay. */
+        length = make_packet(&storage, 6);
+        check(parse(&storage, length, &ip, &udp, &packet_len) == 1,
+              "valid IPv4 packet with options accepted");
+        check(udp == (struct udphdr *)(storage.bytes + 24),
+              "UDP pointer respects IPv4 IHL");
+
+        /* Ethernet minimum-frame padding is not part of the IP datagram. */
+        length = make_packet(&storage, 5);
+        check(parse(&storage, 60, &ip, &udp, &packet_len) == 1,
+              "valid packet with trailing frame padding accepted");
+        check(packet_len == length, "frame padding excluded from relay length");
+
+        make_packet(&storage, 5);
+        check(parse(&storage, 0, &ip, &udp, &packet_len) == 0,
+              "empty read rejected");
+        check(parse(&storage, sizeof(struct iphdr) - 1,
+                    &ip, &udp, &packet_len) == 0,
+              "short IPv4 header rejected");
+
+        make_packet(&storage, 5);
+        ip = (struct iphdr *)storage.bytes;
+        ip->version = 6;
+        check(parse(&storage, 28, &ip, &udp, &packet_len) == 0,
+              "non-IPv4 packet rejected");
+
+        make_packet(&storage, 5);
+        ip = (struct iphdr *)storage.bytes;
+        ip->ihl = 4;
+        check(parse(&storage, 28, &ip, &udp, &packet_len) == 0,
+              "IPv4 IHL below five rejected");
+
+        make_packet(&storage, 5);
+        ip = (struct iphdr *)storage.bytes;
+        ip->ihl = 15;
+        check(parse(&storage, 28, &ip, &udp, &packet_len) == 0,
+              "truncated IPv4 options rejected");
+
+        make_packet(&storage, 5);
+        ip = (struct iphdr *)storage.bytes;
+        ip->tot_len = htons(20);
+        check(parse(&storage, 28, &ip, &udp, &packet_len) == 0,
+              "IPv4 length shorter than UDP header rejected");
+
+        make_packet(&storage, 5);
+        ip = (struct iphdr *)storage.bytes;
+        ip->tot_len = htons(100);
+        check(parse(&storage, 28, &ip, &udp, &packet_len) == 0,
+              "declared IPv4 length beyond captured bytes rejected");
+
+        make_packet(&storage, 5);
+        ip = (struct iphdr *)storage.bytes;
+        ip->frag_off = htons(IP_MF);
+        check(parse(&storage, 28, &ip, &udp, &packet_len) == 0,
+              "fragment with more-fragments flag rejected");
+
+        make_packet(&storage, 5);
+        ip = (struct iphdr *)storage.bytes;
+        ip->frag_off = htons(1);
+        check(parse(&storage, 28, &ip, &udp, &packet_len) == 0,
+              "non-initial fragment rejected");
+
+        make_packet(&storage, 5);
+        udp = (struct udphdr *)(storage.bytes + 20);
+        udp->len = htons(7);
+        check(parse(&storage, 28, &ip, &udp, &packet_len) == 0,
+              "undersized UDP header length rejected");
+
+        make_packet(&storage, 5);
+        udp = (struct udphdr *)(storage.bytes + 20);
+        udp->len = htons(9);
+        check(parse(&storage, 28, &ip, &udp, &packet_len) == 0,
+              "UDP length inconsistent with IPv4 payload rejected");
+
+        make_packet(&storage, 5);
+        ip = (struct iphdr *)storage.bytes;
+        ip->protocol = IPPROTO_TCP;
+        check(parse(&storage, 28, &ip, &udp, &packet_len) == 0,
+              "non-UDP IPv4 packet rejected");
+
+        if (failures != 0)
+                return 1;
+        puts("BCrelay IPv4 UDP bounds and fragment parser: PASS");
+        return 0;
+}
+'''
+
+
+def extract_function(source: str) -> str:
+    start = source.find(SIGNATURE)
+    if start < 0:
+        raise AssertionError("BCrelay IPv4 UDP parser is missing")
+    brace = source.find("{", start)
+    if brace < 0:
+        raise AssertionError("BCrelay IPv4 UDP parser has no body")
+    depth = 0
+    for pos in range(brace, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[start:pos + 1]
+    raise AssertionError("unterminated BCrelay parser")
+
+
+def main() -> None:
+    source = SOURCE.read_text(encoding="utf-8")
+    function = extract_function(source)
+    compiler = shutil.which("cc")
+    if not compiler:
+        raise SystemExit("C compiler is required for the BCrelay parser regression")
+
+    with tempfile.TemporaryDirectory(prefix="bcrelay-ipv4-udp-") as tmp:
+        root = Path(tmp)
+        harness = root / "bcrelay_packet_parser.c"
+        executable = root / "bcrelay_packet_parser"
+        harness.write_text(PREAMBLE + "\n" + function + "\n" + TESTS,
+                           encoding="utf-8")
+        build = subprocess.run(
+            [compiler, "-std=gnu89", "-Wall", "-Wextra", "-Werror",
+             "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
+             str(harness), "-o", str(executable)],
+            text=True, capture_output=True, check=False)
+        if build.returncode:
+            raise AssertionError(build.stdout + build.stderr)
+        run = subprocess.run([str(executable)], text=True,
+                             capture_output=True, check=False)
+        if run.returncode:
+            raise AssertionError(run.stdout + run.stderr)
+
+    print("BCrelay IPv4 UDP bounds and fragment parser: PASS")
+
+
+if __name__ == "__main__":
+    main()

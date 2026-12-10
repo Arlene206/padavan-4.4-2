@@ -53,6 +53,7 @@ on:
       - "scripts/tests/test_firefly_configure_failure.py"
       - "scripts/tests/test_storage_app_helper_scope.py"
       - "scripts/check_poptop_control_select.py"
+      - "scripts/check_poptop_bcrelay_packet.py"
       - ".github/workflows/poptop-control-select.yml"
       - "trunk/user/redsocks/**"
       - "trunk/user/LPRng/src/src/common/user_auth.c"
@@ -998,6 +999,8 @@ jobs:
 
       - name: Verify Poly1305 MAC buffer annotation
         run: python3 scripts/check_zinc_poly1305_mac_size.py
+      - name: Compile and run BCrelay IPv4 UDP parser regression
+        run: python3 scripts/check_poptop_bcrelay_packet.py
 
       - name: Compile and run Samba parent-directory security regression
         run: |

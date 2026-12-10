@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/poptop-control-select.yml"
       - "scripts/check_poptop_control_select.py"
+      - "scripts/check_poptop_bcrelay_packet.py"
+      - "trunk/user/poptop/pptpd-1.4.0/bcrelay.c"
       - "trunk/user/poptop/pptpd-1.4.0/pptpctrl.c"
       - "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c"
       - "trunk/user/poptop/pptpd-1.4.0/pptpd.c"
@@ -18,6 +20,8 @@ on:
     paths:
       - ".github/workflows/poptop-control-select.yml"
       - "scripts/check_poptop_control_select.py"
+      - "scripts/check_poptop_bcrelay_packet.py"
+      - "trunk/user/poptop/pptpd-1.4.0/bcrelay.c"
       - "trunk/user/poptop/pptpd-1.4.0/pptpctrl.c"
       - "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c"
       - "trunk/user/poptop/pptpd-1.4.0/pptpd.c"
@@ -44,3 +48,5 @@ jobs:
         run: sh -n trunk/user/poptop/pptpd-1.4.0/tests/pptp_select_fd_policy.sh
       - name: Run signal-pipe descriptor, async-safety, and source-contract regression
         run: sh trunk/user/poptop/pptpd-1.4.0/tests/pptp_select_fd_policy.sh
+      - name: Compile and run BCrelay IPv4 UDP parser regression
+        run: python3 scripts/check_poptop_bcrelay_packet.py

@@ -122,12 +122,6 @@
 #define IP_IPPDU_CHECKSUM_MSB_PTR(ippdu)   ((unsigned char *)(ippdu) + 10 )
 #define IP_IPPDU_CHECKSUM_LSB_PTR(ippdu)   ((unsigned char *)(ippdu) + 11 )
 
-/*
- * Pointer macros to fields in the UDP PDU header
- */
-#define IP_UDPPDU_CHECKSUM_MSB_PTR(udppdu) ((unsigned char *)(udppdu) + 6 )
-#define IP_UDPPDU_CHECKSUM_LSB_PTR(udppdu) ((unsigned char *)(udppdu) + 7 )
-
 #define MAXIF 255               // Maximum interfaces to use
 #define MAX_SELECT_WAIT 3       // Maximum time (in secs) to wait for input on the socket/interfaces
                                 // A time-out triggers the discovery of new interfaces.
@@ -146,11 +140,54 @@ static void my_daemon(int argc, char **argv);
 #endif
 static void mainloop(int argc, char **argv);
 
-struct packet {
-  struct iphdr ip;
-  struct udphdr udp;
-  char data[ETHERMTU];
-};
+/*
+ * Validate an IPv4 UDP datagram before reading fields or changing checksums.
+ * Packet sockets may also deliver non-IP traffic and short or fragmented IP
+ * packets, so every offset must be checked against captured and declared sizes.
+ */
+static int bcrelay_parse_ipv4_udp_packet(unsigned char *buf, size_t buf_len,
+                                         struct iphdr **ip_out,
+                                         struct udphdr **udp_out,
+                                         size_t *packet_len_out)
+{
+  struct iphdr *ip;
+  struct udphdr *udp;
+  size_t ip_header_len;
+  size_t ip_packet_len;
+  size_t udp_len;
+
+  if (!buf || !ip_out || !udp_out || !packet_len_out ||
+      buf_len < sizeof(struct iphdr))
+    return 0;
+
+  ip = (struct iphdr *)buf;
+  if (ip->version != 4 || ip->protocol != IPPROTO_UDP)
+    return 0;
+
+  ip_header_len = (size_t)ip->ihl * 4;
+  if (ip_header_len < sizeof(struct iphdr) || ip_header_len > buf_len)
+    return 0;
+
+  ip_packet_len = ntohs(ip->tot_len);
+  if (ip_packet_len < ip_header_len + sizeof(struct udphdr) ||
+      ip_packet_len > buf_len)
+    return 0;
+
+  /* Do not interpret a fragment as a complete UDP datagram. */
+  if (ntohs(ip->frag_off) & (IP_MF | IP_OFFMASK))
+    return 0;
+
+  udp = (struct udphdr *)(buf + ip_header_len);
+  udp_len = ntohs(udp->len);
+  if (udp_len < sizeof(struct udphdr) ||
+      udp_len != ip_packet_len - ip_header_len)
+    return 0;
+
+  *ip_out = ip;
+  *udp_out = udp;
+  *packet_len_out = ip_packet_len;
+  return 1;
+}
 
 
 /*
@@ -434,8 +471,9 @@ static void mainloop(int argc, char **argv)
   int logstr_cntr;
   struct iflist *iflist = NULL;         // Initialised after the 1st packet
   struct sockaddr_ll sa;
-  struct packet *ipp_p;
-  unsigned char *udppdu;
+  struct iphdr *ip;
+  struct udphdr *udp;
+  size_t packet_len;
   fd_set sock_set;
   struct timeval time_2_wait;
   static struct ifsnr old_ifsnr[MAXIF+1]; // Old iflist to socket fd's mapping list
@@ -596,26 +634,42 @@ static void mainloop(int argc, char **argv)
         if ((cur_ifsnr[i].sock_nr != -1) && (FD_ISSET(cur_ifsnr[i].sock_nr,&sock_set)))
         {
           /* Valid socket number and pending input, let's read */
-          int rlen = read(cur_ifsnr[i].sock_nr, buf, sizeof(buf));
-          ipp_p = (struct packet *)&(buf[0]);
-          NVBCR_PRINTF(("IP_Packet=(tot_len=%d, id=%02x%02x, ttl=%d, prot=%s, src_ip=%d.%d.%d.%d, dst_ip=%d.%d.%d.%d) (on if: %d/%d) ", ntohs(ipp_p->ip.tot_len), (ntohs(ipp_p->ip.id))>>8, (ntohs(ipp_p->ip.id))&0x00ff, ipp_p->ip.ttl, IpProtToString(ipp_p->ip.protocol), (ntohl(ipp_p->ip.saddr))>>24, ((ntohl(ipp_p->ip.saddr))&0x00ff0000)>>16, ((ntohl(ipp_p->ip.saddr))&0x0000ff00)>>8, (ntohl(ipp_p->ip.saddr))&0x000000ff, (ntohl(ipp_p->ip.daddr))>>24, ((ntohl(ipp_p->ip.daddr))&0x00ff0000)>>16, ((ntohl(ipp_p->ip.daddr))&0x0000ff00)>>8, (ntohl(ipp_p->ip.daddr))&0x000000ff, i, iflist[i].index));
-          rcg -= 1;
+          int rlen;
+          struct iphdr *ip;
+          struct udphdr *udp;
+          size_t packet_len;
 
-          if ( (ipp_p->ip.protocol == IPPROTO_UDP) &&
-               (((ntohl(ipp_p->ip.daddr)) & 0x000000ff) == 0x000000ff) &&
-               (ipp_p->ip.ttl != 1) &&
-               (!((*IP_UDPPDU_CHECKSUM_MSB_PTR((unsigned char *)ipp_p+(4*ipp_p->ip.ihl)) == 0) &&
-               (*IP_UDPPDU_CHECKSUM_LSB_PTR((unsigned char *)ipp_p+(4*ipp_p->ip.ihl)) == 0))) )
+          rlen = read(cur_ifsnr[i].sock_nr, buf, sizeof(buf));
+          rcg -= 1;
+          if (rlen <= 0 ||
+              !bcrelay_parse_ipv4_udp_packet(buf, (size_t)rlen,
+                                             &ip, &udp, &packet_len)) {
+            NVBCR_PRINTF(("Ignoring malformed or non-IPv4 UDP packet\\n"));
+            continue;
+          }
+
+          NVBCR_PRINTF(("IP_Packet=(tot_len=%d, id=%02x%02x, ttl=%d, prot=%s, src_ip=%d.%d.%d.%d, dst_ip=%d.%d.%d.%d) (on if: %d/%d) ",
+                        ntohs(ip->tot_len), (ntohs(ip->id))>>8,
+                        (ntohs(ip->id))&0x00ff, ip->ttl,
+                        IpProtToString(ip->protocol),
+                        (ntohl(ip->saddr))>>24, ((ntohl(ip->saddr))&0x00ff0000)>>16,
+                        ((ntohl(ip->saddr))&0x0000ff00)>>8, (ntohl(ip->saddr))&0x000000ff,
+                        (ntohl(ip->daddr))>>24, ((ntohl(ip->daddr))&0x00ff0000)>>16,
+                        ((ntohl(ip->daddr))&0x0000ff00)>>8, (ntohl(ip->daddr))&0x000000ff,
+                        i, iflist[i].index));
+
+          if (((ntohl(ip->daddr) & 0x000000ff) == 0x000000ff) &&
+              (ip->ttl != 1) && (udp->check != 0))
           {
             int nrsent;
             int ifindex_to_exclude = iflist[i].index;
 
             NVBCR_PRINTF(("is an UDP BROADCAST (dstPort=%d, srcPort=%d) (with TTL!=1 and UDP_CHKSUM!=0)\n\n",
-                           ntohs(ipp_p->udp.dest), ntohs(ipp_p->udp.source)));
+                           ntohs(udp->dest), ntohs(udp->source)));
             if (vnologging == 0) {
               logstr = log_relayed;
-              logstr_cntr = sprintf(logstr, "UDP_BroadCast(sp=%d,dp=%d) from: %s relayed to: ", ntohs(ipp_p->udp.source),
-                                    ntohs(ipp_p->udp.dest), iflistLogRToString(&(iflist[i]), i, &(cur_ifsnr[i])));
+              logstr_cntr = sprintf(logstr, "UDP_BroadCast(sp=%d,dp=%d) from: %s relayed to: ", ntohs(udp->source),
+                                    ntohs(udp->dest), iflistLogRToString(&(iflist[i]), i, &(cur_ifsnr[i])));
               logstr += logstr_cntr;
             }
 
@@ -648,28 +702,26 @@ static void mainloop(int argc, char **argv)
                 if (prepare_ipp == 0) {
                   // change TimeToLive to 1, This is to avoid loops, bcrelay will *NOT* relay
                   // anything with TTL==1.
-                  ipp_p->ip.ttl = 1;
+                  ip->ttl = 1;
   
                   // The CRC gets broken here when sending over ipsec tunnels but that
                   // should not matter as we reassemble the packet at the other end.
-                  ipp_p->ip.daddr = iflist[j].bcast;
+                  ip->daddr = iflist[j].bcast;
   
                   // check IP srcAddr (on some winXP boxes it is found to be
                   // different from the configured ppp address).
                   // Only do this for PPP interfaces.
                   if ((iflist[i].flags1 & IFLIST_FLAGS1_IF_IS_PPP) &&
-                      (ntohl(ipp_p->ip.saddr) != iflist[i].ifdstaddr))
+                      (ntohl(ip->saddr) != iflist[i].ifdstaddr))
                   {
-                    ipp_p->ip.saddr = htonl(iflist[i].ifdstaddr);
+                    ip->saddr = htonl(iflist[i].ifdstaddr);
                     iflist[i].flags1 |= IFLIST_FLAGS1_CHANGED_INNER_SADDR;
                   }
   
                   // Update IP checkSum (TTL and src/dest IP Address might have changed)
-                  ip_update_checksum((unsigned char *)ipp_p);
-                  /* Disable upper layer checksum */
-                  udppdu = (unsigned char *)ipp_p + (4 * ipp_p->ip.ihl);
-                  *IP_UDPPDU_CHECKSUM_MSB_PTR(udppdu) = (unsigned char)0;
-                  *IP_UDPPDU_CHECKSUM_LSB_PTR(udppdu) = (unsigned char)0;
+                  ip_update_checksum((unsigned char *)ip);
+                  /* Disable upper layer checksum. */
+                  udp->check = 0;
 
                   prepare_ipp = 1;
                 }
@@ -679,7 +731,7 @@ static void mainloop(int argc, char **argv)
                  * there is no need to concern about the physical/link layer header because it is
                  * filled in automatically (based on the contents of sa).
                  */
-                if ((nrsent = sendto(cur_ifsnr[j].sock_nr, ipp_p, rlen, MSG_DONTWAIT|MSG_DONTROUTE, (struct sockaddr *)&sa, salen)) < 0)
+                if ((nrsent = sendto(cur_ifsnr[j].sock_nr, ip, packet_len, MSG_DONTWAIT|MSG_DONTROUTE, (struct sockaddr *)&sa, salen)) < 0)
                 {
                   if (errno == ENETDOWN) {
                     syslog(LOG_NOTICE, "ignored ENETDOWN from sendto(), a network interface was going down?");
