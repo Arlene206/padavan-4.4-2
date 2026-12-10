@@ -1,3 +1,12 @@
+## 2026-12-10 — Fail closed on truncated BCrelay interface inventories and complete bind recovery
+
+- `SIOCGIFCONF` used a buffer sized exactly to the 255-entry application limit. Linux can silently truncate an oversized interface inventory; a full-length result therefore did not prove that the returned list was complete.
+- Centralized the 255-interface limit, reserve one extra `ifreq` guard entry and reject any reported count above the supported limit with `EOVERFLOW` before publishing the list. Added GNU89/ASan/UBSan boundary coverage for empty, exact-limit, over-limit, partial, negative and invalid-entry-size results.
+- Fixed the third rediscovery path, which still called the fatal `bind_to_iface()` helper directly instead of the recoverable adapter. All initial and rediscovery paths now close/discard a vanished interface socket, retry at the next refresh, and keep unexpected errors fatal. Repaired the source checker indentation regression that caused the previous exact-head PoPToP job to stop before exercising this policy.
+- Exact-source PoPToP and XY-C1 results will be recorded after Actions complete; physical-router L4 remains unperformed.
+
+---
+
 ## 2026-12-10 — Release OpenSSL X9.42 KDF state on encode failures
 
 - XY-C1 cross-build diagnostics identified an uninitialized `ctr` output pointer in OpenSSL 3.0.21's `x942kdf_derive()`. The function only consumes the pointer after `x942_encode_otherinfo()` reports success, but initializing it makes the output contract explicit and removes the compiler's maybe-uninitialized warning.

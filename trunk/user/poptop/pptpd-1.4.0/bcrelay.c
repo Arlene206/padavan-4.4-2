@@ -124,7 +124,7 @@
 #define IP_IPPDU_CHECKSUM_MSB_PTR(ippdu)   ((unsigned char *)(ippdu) + 10 )
 #define IP_IPPDU_CHECKSUM_LSB_PTR(ippdu)   ((unsigned char *)(ippdu) + 11 )
 
-#define MAXIF 255               // Maximum interfaces to use
+#define MAXIF BCRELAY_DISCOVERY_MAX_INTERFACES
 #define MAX_SELECT_WAIT 3       // Maximum time (in secs) to wait for input on the socket/interfaces
                                 // A time-out triggers the discovery of new interfaces.
 #define MAX_NODISCOVER_IFS 12   // Maximum time (in secs) to elaps before a discovery of new
@@ -950,8 +950,13 @@ static void mainloop(int argc, char **argv)
               syslog(LOG_ERR, "mainloop: Error, socket error! (rv=%d, errno=%d)", cur_ifsnr[i].sock_nr, errno);
               exit(1);
             }
-            bind_to_iface(cur_ifsnr[i].sock_nr, iflist[i].index);
+            bind_status = bcrelay_bind_interface_socket(&cur_ifsnr[i].sock_nr,
+                                                         iflist[i].index);
             ifs_change = 1;
+            if (bind_status < 0)
+              exit(1);
+            if (bind_status > 0)
+              continue;
           }
           else
           {
@@ -1010,7 +1015,7 @@ struct iflist *
 discoverActiveInterfaces(int s) {
   static struct iflist iflist[MAXIF+1];         // Allow for MAXIF interfaces.
   static struct ifconf ifs;
-  size_t ifconf_capacity = MAXIF * sizeof(struct ifreq);
+  size_t ifconf_capacity = (MAXIF + 1U) * sizeof(struct ifreq);
   int i, cntr = 0;
   int regex_status;
   int is_ipsec_interface;
@@ -1045,6 +1050,11 @@ discoverActiveInterfaces(int s) {
     errno = EIO;
     bcrelay_discovery_fatal("invalid SIOCGIFCONF result", &preg, 1,
                             ifs.ifc_req);
+  }
+  if (!bcrelay_ifconf_result_within_limit(ifs.ifc_len, sizeof(struct ifreq))) {
+    errno = EOVERFLOW;
+    bcrelay_discovery_fatal("interface count exceeds relay capacity", &preg,
+                            1, ifs.ifc_req);
   }
 
   for (i = 0; (size_t)i * sizeof(struct ifreq) < (size_t)ifs.ifc_len &&

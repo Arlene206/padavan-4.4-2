@@ -128,9 +128,28 @@ int main(void)
         check(!bcrelay_ifconf_result_valid(0, 64, 4096, 0),
               "zero interface-entry size rejected");
 
+        check(bcrelay_ifconf_result_within_limit(0, sizeof(struct ifreq)),
+              "empty interface inventory within the configured limit");
+        check(bcrelay_ifconf_result_within_limit(
+                  (int)(BCRELAY_DISCOVERY_MAX_INTERFACES * sizeof(struct ifreq)),
+                  sizeof(struct ifreq)),
+              "exact maximum interface inventory is accepted");
+        check(!bcrelay_ifconf_result_within_limit(
+                  (int)((BCRELAY_DISCOVERY_MAX_INTERFACES + 1) * sizeof(struct ifreq)),
+                  sizeof(struct ifreq)),
+              "one guard entry beyond the maximum is rejected");
+        check(!bcrelay_ifconf_result_within_limit(
+                  (int)(BCRELAY_DISCOVERY_MAX_INTERFACES * sizeof(struct ifreq) - 1),
+                  sizeof(struct ifreq)),
+              "partial interface record is rejected by the count policy");
+        check(!bcrelay_ifconf_result_within_limit(-1, sizeof(struct ifreq)),
+              "negative interface length is rejected by the count policy");
+        check(!bcrelay_ifconf_result_within_limit(0, 0),
+              "zero entry size is rejected by the count policy");
+
         if (failures != 0)
                 return 1;
-        puts("BCrelay IPsec endpoint and SIOCGIFCONF result policies: PASS");
+        puts("BCrelay IPsec endpoint, bounded interface count and SIOCGIFCONF policies: PASS");
         return 0;
 }
 '''
@@ -242,7 +261,11 @@ def main() -> None:
         "if (ifout[0]",
         "bcrelay_create_interface_filter(ifin, ifout, &interfaces)",
         "bcrelay_discovery_ioctl_retry(s, SIOCGIFCONF, &ifs)",
+        "#define MAXIF BCRELAY_DISCOVERY_MAX_INTERFACES",
+        "size_t ifconf_capacity = (MAXIF + 1U) * sizeof(struct ifreq);",
         "bcrelay_ifconf_result_valid(0, ifs.ifc_len",
+        "bcrelay_ifconf_result_within_limit(ifs.ifc_len, sizeof(struct ifreq))",
+        'bcrelay_discovery_fatal("interface count exceeds relay capacity"',
         "if (ifs.ifc_req == NULL)",
         "if (regcomp(&preg, interfaces, REG_ICASE|REG_EXTENDED) != 0)",
         "bcrelay_discovery_ioctl_retry(s, SIOCGIFINDEX, &ifr)",
@@ -276,9 +299,9 @@ def main() -> None:
     bind_start = source.rfind("static int bind_to_iface(int fd, int ifindex)")
     bind_body = source[bind_start:]
     if "bcrelay_discovery_ioctl_error_is_transient(saved_errno)" not in bind_body:
+        raise AssertionError("transient bind races must not terminate the BCrelay process")
     if "bcrelay_discovery_should_retry_eintr(saved_errno, retries)" not in bind_body:
         raise AssertionError("interrupted packet-socket binds must use the bounded EINTR policy")
-        raise AssertionError("transient bind races must not terminate the BCrelay process")
     if source.count("bcrelay_bind_interface_socket(&cur_ifsnr[i].sock_nr,") != 3:
         raise AssertionError("initial and both rediscovery paths must handle bind status")
     if source.count("if (bind_status < 0)") != 3 or source.count("if (bind_status > 0)") != 3:

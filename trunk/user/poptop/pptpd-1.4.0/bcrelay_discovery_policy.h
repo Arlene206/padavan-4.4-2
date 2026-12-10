@@ -8,6 +8,8 @@
 #include <stddef.h>
 #include <string.h>
 
+#define BCRELAY_DISCOVERY_MAX_INTERFACES 255
+
 /*
  * Parse the documented ipsecN:a.b.c.255 form without permissive regex dots
  * or a nullable DNS hostent. The endpoint is returned in network byte order.
@@ -102,6 +104,22 @@ static inline int bcrelay_ifconf_result_valid(int ioctl_result,
     if ((size_t)returned_length % entry_size != 0)
         return 0;
     return 1;
+}
+
+/*
+ * SIOCGIFCONF may silently truncate a full result buffer. Callers reserve one
+ * guard ifreq beyond the supported inventory and reject that extra record.
+ */
+static inline int
+bcrelay_ifconf_result_within_limit(int returned_length, size_t entry_size)
+{
+    size_t entry_count;
+
+    if (returned_length < 0 || entry_size == 0 ||
+        (size_t)returned_length % entry_size != 0)
+        return 0;
+    entry_count = (size_t)returned_length / entry_size;
+    return entry_count <= (size_t)BCRELAY_DISCOVERY_MAX_INTERFACES;
 }
 
 #endif
