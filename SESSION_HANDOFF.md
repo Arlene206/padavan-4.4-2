@@ -3,47 +3,64 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `704e156a5fa018b28458f7795db5dc23b3612bf2`.
-- Parent `ab536451d8ee534a9df7138a608f5873ef54f9a7` added the Samba HMAC-SHA256 declaration correction and host source contract. The current main adds the matching header-guard fix and validates the unified-diff hunk counts.
-- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Its ref was confirmed unchanged. Do not move or rewrite it.
-- The old checkpoint at `952b810d7dc198716ebd985ccdffaa73c46fd2f6` was superseded by 18 commits before the current work. Do not repeat the one-time startup audit or reopen completed slices without new evidence.
-- Continue GNU89 compatibility, fail-closed security boundaries, all-board coverage, targeted regressions, atomic Git trees/commits and non-forced expected-SHA ref updates. Never force-push.
-- Physical-router L4 verification has not been performed.
+- Source-validation main before this handoff update: `5bc00af00c5d90eb76457652a164868ef3f3f1d9`.
+- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It was confirmed unchanged during the session and must remain untouched.
+- Startup recovery and branch audit were completed once. Do not repeat broad startup audits or reopen completed slices without new evidence.
+- Preserve GNU89 compatibility, fail-closed security boundaries, board compatibility, targeted regressions, complete-tree atomic commits and non-forced expected-SHA ref updates. Never force-push.
+- Physical-router L4 validation has not been performed.
 
-## Active task
+## Active development slice — Samba 3.6.25 patch application integrity
 
-- Samba 3.6.25 `lib/crypto/hmacsha256.h` originally declared `digest[20]` while the implementation used `SHA256_DIGEST_LENGTH` (32), producing GCC `-Warray-parameter`. The same upstream header had a malformed include guard: `#ifndef _HMAC_SHA256_H` lacked its matching `#define`.
-- `2b467df368cbffb556ffddb4434fba322a4041c9` fixed the header contract and added the guard in patch 504, plus a host checker. A local test confirmed the header changes. A local `patch --dry-run` then exposed an incorrect hunk line count in that commit's patch.
-- `704e156a5fa018b28458f7795db5dc23b3612bf2` corrected the patch hunk counts and extended `scripts/check_samba_hmacsha256_api.py` to validate all unified-diff old/new line counts. Local checker and `patch --dry-run -p1` against the Samba 3.6.25 upstream header both PASS.
-- The source change is carried in `trunk/user/samba36/patches/504-fix-hmacsha256-digest-contract.patch`; the Samba workflow runs the patch-contract checker and the XY-C1 workflow compiles the production patch.
+The initial review found three defects in the Samba 3.6.25 vendor patch series and two build-system defects that could hide or retain broken patch state:
 
-## Completed work in this continuation
+1. `lib/crypto/hmacsha256.h` declared a 20-byte digest while `hmac_sha256_final()` writes SHA-256's 32-byte digest, and the header's `#ifndef _HMAC_SHA256_H` had no matching `#define`.
+2. `source3/registry/reg_perfcount.c` allocated a UCS-2 buffer for the four-character `PERF` signature, then reused it for `global_myname()` with `sizeof(temp)` as the destination capacity. On 32-bit MIPS, this only allows a four-byte conversion buffer and truncates the published system hostname.
+3. `lib/tsocket/tsocket_bsd.c` formatted a `uint16_t` service port into a six-byte buffer using `sizeof(port_str) - 1`, making port `65535` truncate. The old context-heavy patch 503 did not apply to the vendored source and the build continued silently.
+4. The Samba package Makefile did not stop when tar extraction, patch application, configure or output-directory creation failed, allowing a partially patched or unchanged Samba tree to compile.
+5. The package's `config_done` marker allowed an existing extracted source directory to bypass re-extraction when patches changed or the marker had been removed. New patch content could therefore remain unapplied in incremental builds.
 
-### Samba HMAC-SHA256 header correction
+## Completed production changes in this continuation
 
-- `704e156a5fa018b28458f7795db5dc23b3612bf2` — `fix(ci): validate Samba HMAC patch hunk structure`. Three-file atomic commit updating patch 504, its checker and `dev_log.md`.
-- Local validation: `python3 scripts/check_samba_hmacsha256_api.py` equivalent test PASS; `patch --dry-run -p1` against the upstream Samba 3.6.25 header PASS; applied-header check confirms the guard define and 32-byte digest declaration.
-- Previous commit `2b467df368cbffb556ffddb4434fba322a4041c9` has its Samba host workflow #48637346986 PASS. Its XY-C1 build #48637347364 was still in progress at last poll; it used the earlier malformed patch hunk and is superseded by the corrected `704e156a5fa018b28458f7795db5dc23b3612bf2` build. Do not treat that earlier build as the verification of the corrected patch.
-- The latest exact-`704e156a5fa018b28458f7795db5dc23b3612bf2` Samba host run #48637652398 and XY-C1 firmware run #48637652380 were IN_PROGRESS at handoff. Other exact-head regression runs were also in progress: HTTPD #48637652312, 802.1x #48637652418, MiniUPnP network/text #48637652388, UDP framing #48637652356, NFQUEUE SSDP #48637652181, MiniUPnP option parser #48637652260, SSDP M-SEARCH #48637652192, select descriptor #48637652598, process inventory #48637652182, and AI handoff #48637652349. PENDING is not PASS.
+### HMAC-SHA256 header contract
 
-### Reconciled XY-C1 results from the prior checkpoint
+- `2b467df368cbffb556ffddb4434fba322a4041c9` — patch 504 now defines its include guard and declares `digest[SHA256_DIGEST_LENGTH]` (32 bytes), matching the implementation and SMB2 signing callsites.
+- `704e156a5fa018b28458f7795db5dc23b3612bf2` — fixed the unified-diff hunk counts and extended `scripts/check_samba_hmacsha256_api.py` to validate the guard, declaration and hunk structure.
 
-- Exact `f25d56bc5cc30fdad55d4e5f6e19c92302202d1c` run #48625522924 completed successfully: Build XY-C1, TRX output verification and artifact upload all succeeded. TRX payload reported 13,042,179 bytes. Artifact #16446375563, 12,995,170 bytes, expires 2026-12-17; uploaded ZIP SHA-256 `ebefec1b91f9b6358148361cd21a8c909ae0c41798d347c148a613cb9106684f`.
-- Exact `802a014c359909180fbd59d2b1313284da603c7b` run #48626196566 completed successfully: Build XY-C1, TRX output verification and artifact upload all succeeded. TRX payload reported 13,042,631 bytes. Artifact #16444974829, 12,995,602 bytes, expires 2026-12-17; uploaded ZIP SHA-256 `19a75acbfdf0d219834a6955ea9528d0f3084fea7d489886679ce08a007053fd`.
-- Those results establish L3 Build + TRX verification + artifact upload for their respective SHAs only; the ZIP digests above are artifact digests, not claims of a TRX-file SHA-256. Physical-router L4 remains unverified.
-- The three outstanding exact-`952b` regression runs from the previous handoff (#48626349201, #48626349256, #48626349468) all subsequently completed successfully.
-- On `ab536451d8ee534a9df7138a608f5873ef54f9a7`, Samba share stability #48636883150, HTTPD #48636883142, process inventory #48636883185, AI handoff #48636883140 and the listed MiniUPnP/802.1x checks completed successfully. XY-C1 #48636883260 was still in progress at last poll.
+### Perf-counter system hostname
+
+- `b97c8934f23169c576b382fb9a266fd78b8753ec` — added patch 505. It frees the signature buffer after copying `PERF`, allocates the actual NetBIOS hostname using `rpcstr_push_talloc()`, checks allocation/conversion failure, and computes the byte length using `sizeof(*temp)`.
+- Added `scripts/check_samba_perf_counter_hostname.py` and the Samba workflow path/step contract.
+
+### TSocket service-port formatting
+
+- `397d983e83254fc70cec9cef005625de675900e7` — reduced patch 503 to a context-free one-line replacement, so it applies to the actual vendored `snprintf` line. Expanded `scripts/check_samba_tsocket_port.py` to validate the single-line hunk, run GNU `patch --dry-run` and actual application, and retain uint16/getaddrinfo boundary coverage including 65535.
+- The earlier 704/b97 firmware logs established that the original context-heavy patch failed and the old five-byte formatting limit remained. Do not use those builds as evidence for the corrected patch.
+
+### Fail-closed Samba package build and patch cache
+
+- `d447b15aa6e349b110e62238746a4c58bfccb619` — added explicit nonzero exit handling for tar extraction, patch application, configure and bin-directory creation, plus a host checker. Intermediate checker/Makefile escaping defects from this commit were corrected in later commits; do not treat its early CI result as final.
+- `9f4e50401c6ad5486b5b25f915eb563d2d1ebf2c` — uses literal `exit 1` guards and a deterministic failing-`patch` fixture; exact-SHA Samba host workflow passed.
+- `5bc00af00c5d90eb76457652a164868ef3f3f1d9` — invalidates `config_done` and removes the extracted Samba source when the marker is absent, the source directory is missing, the package Makefile or source archive is newer, or any patch file is newer. The next configure therefore extracts a clean vendor tree and reapplies the full patch series. The host checker also exercises stale-patch invalidation, unchanged-cache reuse and marker-removal recovery.
+
+## Exact-SHA verification
+
+- On exact `5bc00af00c5d90eb76457652a164868ef3f3f1d9`, Samba host run #48642315049 PASS. It includes the Samba configuration regression suite, TSocket port test, HMAC and perf-counter source contracts, fail-closed patch-application test, and source-cache invalidation test.
+- On exact `5bc00af00c5d90eb76457652a164868ef3f3f1d9`, process lifecycle #48642314925, 802.1x #48642314883, MiniUPnP options #48642314879, NFQUEUE SSDP #48642314756, UDP receive #48642314712, M-SEARCH #48642314713, network/lease #48642314861, HTTPD #48642314868, select bounds #48642314834 and AI handoff #48642314846 all PASS.
+- Exact `5bc00af00c5d90eb76457652a164868ef3f3f1d9` XY-C1 workflow #48642314885: dependency installation PASS; at the last poll, Build XY-C1 was IN_PROGRESS and TRX verification/artifact upload were PENDING. This is not yet an L3 PASS.
+- Exact `397d983e83254fc70cec9cef005625de675900e7` XY-C1 workflow #48640179332 completed PASS: Build XY-C1, TRX output verification and artifact upload all succeeded. Artifact #16453438203 (`XY-C1-firmware-397d983e83254fc70cec9cef005625de675900e7`) is 12,995,419 bytes and expires 2026-12-17. Uploaded artifact ZIP SHA-256: `4817b1d6c02f1c34c5e4c6a2d42a2c7ed189d56669a38b752a0a993c0d6a64a0`. The 397 source SHA includes corrected patches 503/504/505; its build log shows patch 503 processing and no recurrence of the `tsocket_bsd.c:386` truncation warning. This is L3 build/TRX/artifact evidence for `397d983`, not for the newer Makefile/cache changes at `5bc00af00c5d90eb76457652a164868ef3f3f1d9`.
+- Local fixture execution of the expanded `scripts/check_samba_patch_application.py` passed both the fail-closed patch pipeline and source-cache invalidation checks. The exact-SHA `5bc00af00c5d90eb76457652a164868ef3f3f1d9` host workflow independently passed the same checker.
+- Physical-router L4 remains unverified. Artifact ZIP SHA-256 is not the TRX file's SHA-256.
 
 ## Exact first action for the next GPT
 
-1. Poll #48637652398 (Samba host), #48637652380 (XY-C1), and #48637652349 (AI handoff), then record actual results. Inspect the XY-C1 Build, Verify TRX and artifact-upload steps before claiming L3 on `704e156a5fa018b28458f7795db5dc23b3612bf2`.
-2. Poll the remaining exact-head #486376* runs; investigate only real failures. In particular, the earlier #48637347364 XY build uses the superseded malformed hunk and must not be used to judge the corrected patch.
-3. Continue independent source review only where a concrete defect can be reproduced. Do not reopen the already reviewed APCLI bridge ownership, WDS interface count, DBDC peer-interface recovery, 802.1X stop-postcondition, DHCP classless-route lifecycle, or earlier guest-isolation slices without new evidence.
-4. Re-fetch live `main` immediately before every write. Pending workflows do not block independent work.
+1. Poll exact-`5bc00af00c5d90eb76457652a164868ef3f3f1d9` XY-C1 run #48642314885. Inspect the full Build XY-C1, Verify TRX output and artifact-upload step results. Confirm its log shows patch 503 applied and no `tsocket_bsd.c:386` truncation warning. Only claim L3 if all three build/TRX/artifact stages pass.
+2. Investigate any exact-SHA failure as a real blocker; PENDING does not block independent work. Do not use the old failing 503 builds as validation for the corrected patch.
+3. Continue with a bounded source review only when a concrete defect can be reproduced. Do not repeat the completed Samba HMAC/perf-counter/TSocket fixes or the already-reviewed APCLI bridge ownership, WDS interface count, DBDC peer-interface recovery, 802.1X stop-postcondition, DHCP classless-route lifecycle or guest-isolation slices without new evidence.
+4. Re-fetch live `main` immediately before every write. Keep atomic Git trees/commits and non-forced compare-and-swap updates.
 
 ## Mandatory handoff checkpoint
 
-Before ending a session, compare live `main`, exact-SHA Actions, verification limits and blockers with this snapshot. PENDING is not PASS. Record exact commit SHAs and the first concrete next action. If every fact remains accurate, do not create a no-op handoff commit.
+Before ending a session, compare live `main`, exact-SHA Actions, verification limits and blockers with this snapshot. PENDING is not PASS. Record exact SHAs and the first concrete next action. If all facts remain accurate, do not create a no-op handoff commit.
 
 ## Cross-session execution mandate
 
