@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Latest production-source commit before this checker follow-up: `366f93df270a473897e5afc03dc486b38a96f751`, based on `a56e8f2d2d68e3e07f1896ae50bb25f39f0fd51d`. It snapshots actual WAN/IPTV owner-manifest entries under lock and restores only those entries. The accepted implementation retains the `dr_enable_x` gate; the force-replay experiment remains reverted.
+- Latest production-source commit: `0dcfc53949d2d632c8ef00fb403beca2b13eb1b6`, based on `14fa2f180672202a84c44f5a380e874492f50d3a`. LAN BOUND now captures the actual `lanv_` owner-manifest snapshot and restores only those records on partial cleanup/NVRAM publication failure; it no longer replays saved DHCP route strings. The WAN/IPTV path already uses the same exact-manifest approach. The `dr_enable_x` gate remains intact.
 - The retained source fix `b4543e49148ee4090267151dc885ec4d51fc6e0c` handles shared ownership of overlapping classless DHCP routes. The later attempted force-replay split was reverted because it could reinstall NVRAM route strings even when `dr_enable_x` had deliberately prevented those routes from being installed.
 - `313a5a3` introduced the `.github/workflows/xy-c1-firmware-validation.yml` apt-index refresh before ccache setup. Source-equivalent XY-C1 run #48534935581 on `0be2a2b` passed ccache setup, `Build XY-C1`, `Verify TRX output`, and artifact upload. Exact parent-source run #48536941596 on `422a360...` has now also completed successfully, including `Build XY-C1`, `Verify TRX output`, and artifact upload; this does not validate later source commit `366f93d...`.
 - Startup recovery and the initial main/backup check were completed once earlier in this conversation. Do not repeat that audit.
@@ -18,19 +18,21 @@ The code baseline `422a360...` fixes LAN deconfig's second raw deletion of a cla
 
 Relevant accepted source behavior:
 - Dynamic MAN BOUND/renew handles an RFC3442 direct default through its classless route-owner manifest, separately from the unicast MAN gateway path.
-- LAN BOUND rollback retains its checked route-option policy. WAN/IPTV BOUND captures actual owner-manifest entries under lock before teardown and restores only those records via the owner API. This avoids NVRAM inference and does not bypass `dr_enable_x` for new routes.
+- LAN BOUND and WAN/IPTV BOUND now capture actual owner-manifest entries under lock before teardown and restore only those records via the owner API. Neither rollback path infers installed state from NVRAM route strings. The new LAN API keeps `dr_enable_x` on subsequent add/reconciliation; teardown still removes previously installed owner routes even when the live add toggle is disabled.
 - Shared route ownership from `b4543e4` is retained: an owner must not delete a route still needed by another DHCP route owner, nor claim an arbitrary pre-existing kernel route merely because route creation returns `EEXIST`.
 
 Important rejected approach:
 - Commit `66b91c82230dc302aaaa31e30114363f06c7fde2` introduced a `control_dhcp_routes_internal(..., restore_snapshot)` bypass that ignored `dr_enable_x` when replaying saved NVRAM strings. That is unsafe: if DHCP dynamic routes were disabled before the transition, the saved strings may exist while the owner manifest has no such installed routes. Force-replay could therefore activate routes that were deliberately disabled. Its dependent checker/workflow changes (`2db4434`, `f404c90`) were also removed. Do not reintroduce this bypass. A future exact-rollback design must capture and restore the actual owned manifest state, not infer prior installation from NVRAM options alone.
 
 Next bounded review:
-1. Verify the corrected WAN DHCP callback and WAN route-status contracts on the next exact main SHA. Child `366f93d...` failed only at stale Python source assertions: the route-owner checker inspected the compatibility wrapper instead of the new snapshot function, and the callback workflow still required the deleted raw option-string restore callback.
-2. Confirm the follow-up exact-SHA Actions pass both corrected Python contracts, execute the owner GNU89/Werror/ASan/UBSan fixture, and complete the WAN callback policy regressions. Inspect exact job logs for any new failure.
-3. Continue the P1 route lifecycle review independently while checks are pending. Preserve the `dr_enable_x` gate and exact owner-manifest restoration; never reintroduce raw NVRAM route replay.
+1. Verify WAN route operation workflow #48542574451 for exact SHA `0dcfc53949d2d632c8ef00fb403beca2b13eb1b6`. Its `Compile and run DHCP route ownership manifest regression` step has passed; the job was still running its later VLAN interface rollback regression at the latest check. The matching WAN DHCP callback workflow #48542574361 is PASS.
+2. If route status finishes PASS, continue the P1 route lifecycle audit for remaining raw route deletion/restore paths and their shared-owner interactions. If it fails, inspect the exact failed step log and repair the real failing contract in a separate atomic slice.
+3. Preserve the `dr_enable_x` gate, shared-owner manifest locking, and exact rollback snapshots. Do not replay DHCP option strings as proof of installed routes.
 
 ## Source commits completed in this session
 
+- `0dcfc53949d2d632c8ef00fb403beca2b13eb1b6` — `fix(network): restore LAN DHCP routes from ownership snapshot`. Replaced LAN BOUND rollback of old option strings with exact `lanv_` owner-manifest capture/restore for partial route cleanup and NVRAM publication errors; added API declarations/implementation and updated the embedded callback workflow source contract. Exact-SHA WAN DHCP callback #48542574361 PASS; WAN route status #48542574451 still IN_PROGRESS, with the owner-manifest GNU89/ASan/UBSan fixture step PASS.
+- `14fa2f180672202a84c44f5a380e874492f50d3a` — `fix(network): exclude absent DHCP routes from rollback snapshot`. A manifest row whose delete returned `ESRCH`/`ENOENT` was removed from cleanup state but remained in the rollback image, so a later delete failure could resurrect a previously absent route. The snapshot now excludes that row and the C fixture covers ENOENT followed by EIO. Exact-SHA WAN route status #48541967257 PASS and WAN DHCP callback #48541966864 PASS.
 - `366f93df270a473897e5afc03dc486b38a96f751` — `fix(wan): restore DHCP routes from owner manifest snapshot`. Added a lock-protected owner-manifest snapshot API; WAN/IPTV rollback now restores only routes previously recorded for that owner. Added a direct-default capture/delete/re-add C regression and callback workflow/source-checker updates. Exact child CI exposed two stale Python source assertions, being corrected in the follow-up.
 - `6fac5c4073162b6d3e3f066c34171469b292dd93` — `fix(wan): validate previous DHCP gateway before route rollback`. Normal WAN saved host/default route cleanup and rollback now require a usable unicast gateway. Added invalid/malformed gateway regression cases.
 - `071abab623eb38260ec791b7f9c033c8939523a5` — `fix(wan): validate persisted IPTV DHCP gateways`. Extended strict saved-gateway checks to IPTV BOUND old-default cleanup and IPTV deconfig.
@@ -63,15 +65,16 @@ Next bounded review:
 - Parent source baseline `422a360f23afd079f8fdb1dcb7366cbcefc0f679` had exact-head WAN DHCP callback #48536941654 pass, including LAN direct-default deconfig C regression/source assertions; WAN route operation #48536941564, manual LAN resolver #48536941607, HTTPD #48536941749 and NVRAM transaction #48536941550 also passed.
 - Source-equivalent XY-C1 run #48534935581 on `0be2a2b...` and exact parent-source run #48536941596 on `422a360...` both completed `Build XY-C1`, TRX verification and artifact upload successfully.
 - Exact-child commit `366f93df270a473897e5afc03dc486b38a96f751` triggered WAN route operation #48539574163 and WAN DHCP callback #48539574054; both failed in stale Python source assertions, not in the production C regression. The route-owner GNU89/ASan binary completed before its checker failure; the callback's independent `check_wan_dhcp_retry_intent.py` step passed before the stale embedded assertion.
-- This checker-only follow-up updates those two source contracts to match the accepted snapshot API and actual manifest-entry restore path. Its exact-SHA Actions remain unverified until fetched.
+- Snapshot checker follow-up commit `14fa2f180672202a84c44f5a380e874492f50d3a`: exact-head WAN route status #48541967257 PASS and WAN DHCP callback #48541966864 PASS, including the owner-manifest regression.
+- LAN rollback commit `0dcfc53949d2d632c8ef00fb403beca2b13eb1b6`: exact-head WAN DHCP callback #48542574361 PASS; exact-head WAN route status #48542574451 remained IN_PROGRESS at the last inspection, with the DHCP ownership manifest regression step PASS. Re-check that run before continuing.
 - Direct-vs-unicast classless-default correction `f94f2d9` and its route-operation/interface-teardown/WAN IPv4/workflow-size checks passed. Shared ownership `b4543e4` and feature-gate-preserving revert `816e0e4` remain retained.
 - No local full firmware build or physical-router test is claimed. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-SHA Actions; this fixture-only commit's parent was `f6a0fdcfd4bffe55aa427fcc68c201622931ae4f`. Do not repeat startup recovery or frozen-backup inspection.
-2. Verify the shared-owner snapshot test in the exact WAN route-status and WAN callback workflows. Confirm the owner C fixture and both source checkers pass.
-3. Continue the P1 route-lifecycle review independently while checks are pending; preserve the manifest lock and shared-owner semantics, and do not bypass `dr_enable_x`.
+1. Fetch live `main` (expected `0dcfc53949d2d632c8ef00fb403beca2b13eb1b6` or its documentation checkpoint descendant) and inspect exact-SHA WAN route operation run #48542574451. Do not repeat startup recovery or frozen-backup inspection.
+2. If #48542574451 passed, continue the P1 DHCP route lifecycle review from current source. If it failed, inspect the exact job log; the WAN DHCP callback check #48542574361 is already PASS.
+3. Preserve actual owner-manifest rollback, shared route ownership and `dr_enable_x`; never switch to NVRAM route-string force replay.
 
 
 ## Working constraints

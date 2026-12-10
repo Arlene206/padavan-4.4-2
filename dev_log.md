@@ -3,14 +3,14 @@
 - Parent main SHA: `14fa2f180672202a84c44f5a380e874492f50d3a`. Continued the route-lifecycle review and found the same rollback-class defect on LAN: after a partial old-route cleanup, the BOUND/RENEW failure path replayed all saved NVRAM DHCP route strings. A stale option could therefore reinstall a route that was already absent before the transition.
 - LAN BOUND now calls `del_dhcp_routes_by_prefix_snapshot()` to capture actual `lanv_` manifest entries under the shared ownership lock. Both cleanup-failure rollback and NVRAM-publication rollback restore only those exact captured entries via `dhcp_route_ownership_add_ex()`; the snapshot is released on every handled path. The add path still honors the existing `dr_enable_x` gate, and the old string-based helper is not used by LAN rollback.
 - Added API declarations and updated the WAN DHCP callback workflow's embedded source contract to require manifest capture/restore and reject the old option-string replay. The exact owner fixture from the preceding commit covers stale-absent and failed-delete entries.
-- Exact-SHA Actions for this commit: PENDING at commit creation. No target firmware or physical-router validation is implied.
+- Exact-SHA WAN DHCP callback workflow #48542574361: PASS. Exact-SHA WAN route operation workflow #48542574451: IN_PROGRESS at last inspection; the DHCP route ownership manifest regression step itself passed. No target firmware or physical-router validation is implied.
 
 ## 2026-12-10 — Exclude already-absent DHCP routes from rollback snapshots
 
 - Parent main SHA: `c0856e98c021f223137c44d65d6215074e6c09dd`. Review found a rollback mismatch in `dhcp_route_ownership_cleanup_snapshot_ex()`: the snapshot copied every manifest row before teardown, including an unshared route whose delete callback then returned `ESRCH`/`ENOENT`. If a later route deletion failed, WAN/IPTV rollback replayed that stale row and installed a route that was absent before the transition.
 - The cleanup snapshot now removes only confirmed-absent, unshared entries from its rollback image. Shared entries remain captured without a kernel delete; successfully deleted and deletion-failed entries remain available for exact rollback. The manifest continues removing absent rows and preserving failed-delete rows.
 - Added a GNU89 fixture with two ordered entries: the first returns `ENOENT`, the second returns `EIO`; replaying the resulting snapshot must leave only the second owner row. The existing WAN route-status workflow compiles and runs this fixture with sanitizers.
-- Exact-SHA Actions for this commit: PENDING at commit creation. No target firmware or physical-router validation is implied.
+- Exact-SHA WAN route operation workflow #48541967257: PASS. Exact-SHA WAN DHCP callback workflow #48541966864: PASS. The owner GNU89/Werror/ASan/UBSan manifest regression passed in the route job. No target firmware or physical-router validation is implied.
 
 ## 2026-12-10 — Cover rollback snapshots with a shared DHCP route owner
 
