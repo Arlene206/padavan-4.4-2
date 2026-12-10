@@ -85,7 +85,7 @@ for branch_name, branch_source, selected_server in (
 ):
     append_at = branch_source.index("Config_read_radius_addr(")
     status_at = branch_source.index("auth_startup_radius_entry_status(", append_at)
-    invalid_at = branch_source.index("if (radius_addr_status == EINVAL)", status_at)
+    invalid_at = branch_source.index("if (radius_addr_status == AUTH_STARTUP_RADIUS_ENTRY_SKIP)", status_at)
     skip_at = branch_source.index("continue;", invalid_at)
     allocation_at = branch_source.index("if (radius_addr_status != 0)", skip_at)
     server_fields_at = branch_source.index(selected_server + "->", allocation_at)

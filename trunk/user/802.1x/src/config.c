@@ -220,17 +220,17 @@ BOOLEAN Query_config_from_driver(int ioctl_sock, char *prefix_name, struct rtapd
 			radius_addr_errno = errno;
 			radius_addr_status = auth_startup_radius_entry_status(
 				radius_ip, radius_addr_result, radius_addr_errno);
-			if (radius_addr_status == EINVAL) {
+			if (radius_addr_status == AUTH_STARTUP_RADIUS_ENTRY_SKIP) {
 				DBGPRINT(RT_DEBUG_ERROR,
 					 "skip RADIUS server with zero address for %s%d entry %d\n",
 					 prefix_name, i, idx);
 				continue;
 			}
 			if (radius_addr_status != 0) {
-				errno = radius_addr_status;
+				errno = -radius_addr_status;
 				DBGPRINT(RT_DEBUG_ERROR,
 					 "cannot allocate RADIUS server entry for %s%d (status=%d)\n",
-					 prefix_name, i, radius_addr_status);
+					 prefix_name, i, -radius_addr_status);
 				free(buf);
 				return FALSE;
 			}
@@ -289,17 +289,17 @@ BOOLEAN Query_config_from_driver(int ioctl_sock, char *prefix_name, struct rtapd
 			radius_addr_errno = errno;
 			radius_addr_status = auth_startup_radius_entry_status(
 				radius_ip, radius_addr_result, radius_addr_errno);
-			if (radius_addr_status == EINVAL) {
+			if (radius_addr_status == AUTH_STARTUP_RADIUS_ENTRY_SKIP) {
 				DBGPRINT(RT_DEBUG_ERROR,
 					 "skip RADIUS server with zero address for %s%d entry %d\n",
 					 prefix_name, i, idx);
 				continue;
 			}
 			if (radius_addr_status != 0) {
-				errno = radius_addr_status;
+				errno = -radius_addr_status;
 				DBGPRINT(RT_DEBUG_ERROR,
 					 "cannot allocate RADIUS server entry for %s%d (status=%d)\n",
-					 prefix_name, i, radius_addr_status);
+					 prefix_name, i, -radius_addr_status);
 				free(buf);
 				return FALSE;
 			}

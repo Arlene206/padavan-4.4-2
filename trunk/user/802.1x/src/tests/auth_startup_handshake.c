@@ -289,11 +289,14 @@ test_radius_secret_clear_is_not_optimized_away(void)
 static void
 test_driver_radius_address_rejects_empty_and_preserves_allocation_errors(void)
 {
-	assert(auth_startup_radius_entry_status(0, -1, EINVAL) == EINVAL);
-	assert(auth_startup_radius_entry_status(0, 0, 0) == EINVAL);
+	assert(auth_startup_radius_entry_status(0, -1, EINVAL) ==
+	       AUTH_STARTUP_RADIUS_ENTRY_SKIP);
+	assert(auth_startup_radius_entry_status(0, 0, 0) ==
+	       AUTH_STARTUP_RADIUS_ENTRY_SKIP);
 	assert(auth_startup_radius_entry_status(0x01020304U, 0, 0) == 0);
-	assert(auth_startup_radius_entry_status(0x01020304U, -1, ENOMEM) == ENOMEM);
-	assert(auth_startup_radius_entry_status(0x01020304U, -1, 0) == EIO);
+	assert(auth_startup_radius_entry_status(0x01020304U, -1, ENOMEM) == -ENOMEM);
+	assert(auth_startup_radius_entry_status(0x01020304U, -1, EINVAL) == -EINVAL);
+	assert(auth_startup_radius_entry_status(0x01020304U, -1, 0) == -EIO);
 }
 
 static void

@@ -140,15 +140,17 @@ auth_startup_clear_secret(void *secret, size_t secret_size)
  * failure. Callers must skip that entry before touching the current-server
  * pointer, which may still refer to a previous valid server.
  */
+#define AUTH_STARTUP_RADIUS_ENTRY_SKIP 1
+
 static inline int
 auth_startup_radius_entry_status(unsigned int address, int append_result,
                                  int saved_errno)
 {
 	if (address == 0)
-		return EINVAL;
+		return AUTH_STARTUP_RADIUS_ENTRY_SKIP;
 	if (append_result == 0)
 		return 0;
-	return saved_errno > 0 ? saved_errno : EIO;
+	return -(saved_errno > 0 ? saved_errno : EIO);
 }
 
 static inline int
