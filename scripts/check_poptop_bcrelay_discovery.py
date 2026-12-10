@@ -224,6 +224,16 @@ def main() -> None:
             raise AssertionError(f"BCrelay discovery source contract missing: {needle}")
     if "gethostbyname" in source:
         raise AssertionError("IPsec endpoint must not dereference a nullable hostent")
+    if '#include "bcrelay_daemon_policy.h"' not in source:
+        raise AssertionError("uClinux daemon argv policy must be shared with the main program")
+    if "bcrelay_build_daemon_child_argv(argc, argv, BCRELAY_BIN," not in source:
+        raise AssertionError("uClinux re-exec must use a bounded, NULL-terminated argv")
+    if '{"bcrelay-daemon-child", 0, 0, \'D\'}' not in source:
+        raise AssertionError("re-exec child marker must use a distinct long-option value")
+    if "case 'D':" not in source or "if (!daemon_child)" not in source:
+        raise AssertionError("daemon child marker must bypass recursive daemonization")
+    if "execve(BCRELAY_BIN, new_argv, environ);" not in source or "_exit(127);" not in source:
+        raise AssertionError("failed vfork exec must terminate with _exit")
 
     compiler = shutil.which("cc")
     if not compiler:

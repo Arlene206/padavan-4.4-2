@@ -104,6 +104,7 @@
 #include "our_getopt.h"
 #include "pptpd_select_fd_policy.h"
 #include "bcrelay_log_policy.h"
+#include "bcrelay_daemon_policy.h"
 #include "bcrelay_discovery_policy.h"
 
 //#define VERSION "1.0"
@@ -308,45 +309,58 @@ static void my_daemon(int argc, char **argv)
 #define BCRELAY_BIN argv[0]
 #endif
 #ifndef HAVE_FORK
-        /* need to use vfork - eg, uClinux */
+        /* uClinux has no fork(); rebuild argv without relying on -d's spelling. */
         char **new_argv;
         extern char **environ;
-        int minusd=0;
-        int i;
         int fdr;
+        int saved_errno;
 
-        /* Strip -d option */
-        new_argv = malloc((argc) * sizeof(char **));
-        fdr = open("/dev/null", O_RDONLY);
-        new_argv[0] = BCRELAY_BIN;
-        for (i = 1; argv[i] != NULL; i++) {
-                if (fdr != 0) { dup2(fdr, 0); close(fdr); }
-                if ( (strcmp(argv[i],"-d")) == 0 ) {
-                        minusd=1;
-                }
-                if (minusd) {
-                        new_argv[i] = argv[i+1];
-                } else {
-                        new_argv[i] = argv[i];
-                }
+        if (bcrelay_build_daemon_child_argv(argc, argv, BCRELAY_BIN,
+                                            &new_argv) != 0) {
+                saved_errno = errno;
+                syslog(LOG_ERR, "Unable to prepare daemon arguments (errno=%d)",
+                       saved_errno);
+                exit(1);
         }
+
+        fdr = open("/dev/null", O_RDONLY);
+        if (fdr < 0) {
+                saved_errno = errno;
+                free(new_argv);
+                syslog(LOG_ERR, "Unable to open /dev/null (errno=%d)",
+                       saved_errno);
+                exit(1);
+        }
+        if (fdr != 0) {
+                if (dup2(fdr, 0) < 0) {
+                        saved_errno = errno;
+                        close(fdr);
+                        free(new_argv);
+                        syslog(LOG_ERR, "Unable to redirect stdin (errno=%d)",
+                               saved_errno);
+                        exit(1);
+                }
+                close(fdr);
+        }
+
         syslog(LOG_DEBUG, "Option parse OK, re-execing as daemon");
         fflush(stderr);
         if ((pid = vfork()) == 0) {
-                if (setsid() < 0) {                      /* shouldn't fail */
-                        syslog(LOG_ERR, "Setsid failed!");
+                if (setsid() < 0)
                         _exit(1);
-                }
-                chdir("/");
+                if (chdir("/") < 0)
+                        _exit(1);
                 umask(0);
-                /* execve only returns on an error */
+                /* execve only returns on an error; vfork children must _exit. */
                 execve(BCRELAY_BIN, new_argv, environ);
-                exit(1);
+                _exit(127);
         } else if (pid > 0) {
-                syslog(LOG_DEBUG, "Success re-execing as daemon!");
+                syslog(LOG_DEBUG, "Re-executed daemon child");
                 exit(0);
         } else {
-                syslog(LOG_ERR, "Error vforking");
+                saved_errno = errno;
+                free(new_argv);
+                syslog(LOG_ERR, "Error vforking (errno=%d)", saved_errno);
                 exit(1);
         }
 #else
@@ -367,6 +381,7 @@ static void my_daemon(int argc, char **argv)
 int main(int argc, char **argv) {
   /* command line options */
   int c;
+  int daemon_child = 0;
   char *ifout = empty;
   char *ifin = empty;
 
@@ -392,6 +407,7 @@ int main(int argc, char **argv) {
                         {"outgoing", 1, 0, 0},
                         {"ipsec", 1, 0, 0},
                         {"version", 0, 0, 0},
+                        {"bcrelay-daemon-child", 0, 0, 'D'},
                         {0, 0, 0, 0}
                 };
 
@@ -407,6 +423,9 @@ int main(int argc, char **argv) {
                         break;
                 case 'd':
                         vdaemon = 1;
+                        break;
+                case 'D':
+                        daemon_child = 1;
                         break;
                 case 'h':
                         showusage(argv[0]);
@@ -491,10 +510,9 @@ int main(int argc, char **argv) {
     /* pid will have changed */
     openlog("bcrelay", LOG_PID, PPTP_FACILITY);
 #else   /* !HAVE_DAEMON */
-    my_daemon(argc, argv);
-    /* returns to child if !HAVE_FORK
-     * never returns if HAVE_FORK (re-execs without -d)
-     */
+    if (!daemon_child)
+      my_daemon(argc, argv);
+    /* The uClinux re-exec marks its child to avoid recursive daemonization. */
 #endif
   } else {
     syslog(LOG_INFO, "Running as child\n");

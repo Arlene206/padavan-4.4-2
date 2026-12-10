@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-10 — Stop uClinux BCrelay daemon re-exec loops
+
+- The no-`fork()` fallback only stripped the literal `-d` token. It left `--daemon` and grouped short options such as `-nd` intact, then re-executed without a NULL-terminated argv when the daemon flag was not exactly `-d`. On the uClinux build (which deliberately omits `HAVE_FORK` and `HAVE_DAEMON`), this could recursively re-exec and read beyond the allocated argv array.
+- Added a shared argv builder that copies all original options, appends an internal `--bcrelay-daemon-child` marker, allocates space for both the marker and final NULL, and validates arguments. The child parser recognizes the marker and skips daemonization. The vfork child now uses `_exit(127)` if `execve` fails, rather than calling the parent's exit handlers.
+- Added GNU89 ASan/UBSan tests for `-d`, `--daemon`, grouped `-nd`, exact argument preservation, NULL termination and invalid inputs; wired the helper into Automake/uClinux dependencies and PoPToP CI. Exact-head validation pending.
+
+---
+
 ## 2026-12-10 — Prevent empty BCrelay interface patterns from matching every interface
 
 - When `-s` supplied the required IPsec egress but `-o` was omitted, the interface-filter helper still formatted `<incoming>|`. POSIX extended regular expressions treat the trailing empty alternative as a match for every interface name, so the IPsec device could be incorrectly treated as a normal interface (ignoring its configured broadcast address), and unrelated adapters could be included in the relay set.

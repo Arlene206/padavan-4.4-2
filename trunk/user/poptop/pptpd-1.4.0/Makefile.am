@@ -32,6 +32,7 @@ debian/po/POTFILES.in debian/po/fr.po debian/po/pt_BR.po \
 debian/po/templates.pot
 
 EXTRA_DIST += tests/pptpd_select_fd_policy_test.c tests/bcrelay_log_policy_test.c \
+	tests/bcrelay_daemon_policy_test.c \
 	tests/pptpd_sigpipe_policy_test.c tests/pptpd_manager_cleanup_policy_test.c \
 	tests/pptpd_ip_range_policy_test.c
 
@@ -53,7 +54,7 @@ pptpd_LDADD = $(XTRALIBS_MGR)
 
 pptpctrl_LDADD = $(XTRALIBS_CTRL)
 
-bcrelay_SOURCES = bcrelay.c defaults.h our_syslog.h our_getopt.h pptpd_select_fd_policy.h bcrelay_log_policy.h
+bcrelay_SOURCES = bcrelay.c defaults.h our_syslog.h our_getopt.h pptpd_select_fd_policy.h bcrelay_log_policy.h bcrelay_daemon_policy.h
 
 subdirs = plugins
 
@@ -80,7 +81,7 @@ rpm:
 ##CLEANFILES = 
 
 ## DO NOT ADD BELOW THIS POINT, DEPS ARE AUTOMATICALLY ADDED
-bcrelay.o: bcrelay.c config.h defaults.h our_syslog.h our_getopt.h pptpd_select_fd_policy.h bcrelay_log_policy.h
+bcrelay.o: bcrelay.c config.h defaults.h our_syslog.h our_getopt.h pptpd_select_fd_policy.h bcrelay_log_policy.h bcrelay_daemon_policy.h
 
 compat.o: compat.c config.h compat.h our_syslog.h inststr.h pptpd_sigpipe_policy.h
 
