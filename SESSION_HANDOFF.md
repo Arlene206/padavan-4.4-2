@@ -1,3 +1,11 @@
+
+
+## 2026-12-10 follow-up — Preserve active WISP semantics separately
+
+A follow-up review caught an API-contract regression in the first radio-independent WISP identity change: `get_apcli_wisp_ifname_status()` is also used by manual reassociation and USB-modem selection, which need an ACTIVE APCLI and must continue to treat `radio_x=0` as inactive. The WAN restart/migration paths instead need CONFIGURED identity even after radio-off. The correction on current main `c0e3f5f622dfdd10068755de51f626f5867637b7` separates these contracts: `wireless_apcli_wisp_band_status()` plus `wireless_apcli_wisp_snapshot_status()` remain radio-independent for WAN teardown; new `wireless_apcli_wisp_active_band_status()` and `wireless_apcli_wisp_active_snapshot_status()` keep the old staged radio gate; public `get_apcli_wisp_ifname_status()` uses the active snapshot; `get_apcli_wan_snapshot_status()` continues to use configured identity. The pure-policy regression `test_apcli_wisp_active_resolve_preserves_radio_gate()` covers radio-off short-circuiting and staged read errors. Source guards were updated in the wireless identity, modem WAN and guest-LAN checkers.
+
+Exact-head Actions for `c0e3f5f622dfdd10068755de51f626f5867637b7`: WAN route operation status regression #48478574224: completed/success; XY-C1 Firmware Validation #48478574146: in_progress; Process inventory and lifecycle fail-closed regression #48478574227: in_progress; HTTPD Authentication and Security Regression #48478574221: completed/success; Firewall Startup Stability Regression #48478574209: completed/success; WAN DHCP callback state stability regression #48478574213: completed/success; USB modem WDM/NDIS physical identity stability #48478574884: completed/success; Wireless radio state regression #48478574165: completed/success.
+
 Updated: 2026-12-10 UTC (2026-12-09 America/New_York)
 
 ## Current repository state
