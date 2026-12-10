@@ -349,54 +349,63 @@ int rtk_hal_set_egress_rate(struct ra_switch_ioctl_data *data)
 	return ret;
 }
 
-void rtk_hal_dump_table(void)
+int rtk_hal_dump_table(void)
 {
 	rtk_uint32 i;
 	rtk_uint32 address = 0;
 	rtk_l2_ucastAddr_t l2_data;
 	rtk_l2_ipMcastAddr_t ipMcastAddr;
+	rtk_api_ret_t status;
 
-	printk("hash  port(0:17)   fid   vid  mac-address\n");
+	printk("hash  port(0:17)   fid   vid  mac-address\\n");
 	while (1) {
-		if (rtk_l2_addr_next_get(READMETHOD_NEXT_L2UC, UTP_PORT0, &address, &l2_data) != RT_ERR_OK) {
+		status = rtk_l2_addr_next_get(
+			READMETHOD_NEXT_L2UC, UTP_PORT0, &address, &l2_data);
+		if (status == RT_ERR_L2_ENTRY_NOTFOUND)
 			break;
-		} else {
-			printk("%03x   ", l2_data.address);
-			for (i = 0; i < 5; i++)
-				if ( l2_data.port == i)
-					printk("1");
-				else
-					printk("-");
-			for (i = 16; i < 18; i++)
-				if ( l2_data.port == i)
-					printk("1");
-				else
-					printk("-");
+		if (status != RT_ERR_OK) {
+			printk("rtk_l2_addr_next_get failed: %d\\n", status);
+			return status;
+		}
 
-			printk("      %2d", l2_data.fid);
-			printk("  %4d", l2_data.cvid);
-			printk("  %02x%02x%02x%02x%02x%02x\n", l2_data.mac.octet[0],
-			l2_data.mac.octet[1], l2_data.mac.octet[2], l2_data.mac.octet[3], 
-			l2_data.mac.octet[4], l2_data.mac.octet[5]);
-			address ++;
-			}
+		printk("%03x   ", l2_data.address);
+		for (i = 0; i < 5; i++)
+			printk("%c", l2_data.port == i ? '1' : '-');
+		for (i = 16; i < 18; i++)
+			printk("%c", l2_data.port == i ? '1' : '-');
+		printk("      %2d", l2_data.fid);
+		printk("  %4d", l2_data.cvid);
+		printk("  %02x%02x%02x%02x%02x%02x\\n",
+		       l2_data.mac.octet[0], l2_data.mac.octet[1],
+		       l2_data.mac.octet[2], l2_data.mac.octet[3],
+		       l2_data.mac.octet[4], l2_data.mac.octet[5]);
+		address++;
 	}
 
 	address = 0;
 	while (1) {
-        if (rtk_l2_ipMcastAddr_next_get(&address, &ipMcastAddr) != RT_ERR_OK) {
-            break;
-        } else {
-            printk("%03x   ", ipMcastAddr.address);
-            for (i = 0; i < 5; i++)
-                printk("%c", RTK_PORTMASK_IS_PORT_SET(ipMcastAddr.portmask, i) ? '1' : '-');
-            for (i = 16; i < 18; i++)
-                printk("%c", RTK_PORTMASK_IS_PORT_SET(ipMcastAddr.portmask, i) ? '1' : '-');
-			printk("                ");
-			printk("01005E%06x\n", (ipMcastAddr.dip & 0xefffff));
-            address ++;
-            }
-    }
+		status = rtk_l2_ipMcastAddr_next_get(&address, &ipMcastAddr);
+		if (status == RT_ERR_L2_ENTRY_NOTFOUND)
+			break;
+		if (status != RT_ERR_OK) {
+			printk("rtk_l2_ipMcastAddr_next_get failed: %d\\n",
+			       status);
+			return status;
+		}
+
+		printk("%03x   ", ipMcastAddr.address);
+		for (i = 0; i < 5; i++)
+			printk("%c", RTK_PORTMASK_IS_PORT_SET(
+				ipMcastAddr.portmask, i) ? '1' : '-');
+		for (i = 16; i < 18; i++)
+			printk("%c", RTK_PORTMASK_IS_PORT_SET(
+				ipMcastAddr.portmask, i) ? '1' : '-');
+		printk("                ");
+		printk("01005E%06x\\n", (ipMcastAddr.dip & 0xefffff));
+		address++;
+	}
+
+	return RT_ERR_OK;
 }
 
 int rtk_hal_clear_table(void)

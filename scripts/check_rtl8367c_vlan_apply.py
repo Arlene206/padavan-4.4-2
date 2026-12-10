@@ -258,6 +258,23 @@ assert "int rtk_hal_dump_full_mib(void);" in hal_header
 dump_mib_ioctl = ioctl.index("case SW_IOCTL_DUMP_MIB:")
 assert re.search(r"ret\s*=\s*rtk_hal_dump_full_mib\(\)\s*;", ioctl[dump_mib_ioctl:])
 
+# LUT enumeration treats only the documented no-entry sentinel as normal completion.
+dump_table = function_body(hal, "int rtk_hal_dump_table(void)")
+unicast_read = dump_table.index("status = rtk_l2_addr_next_get(")
+unicast_end = dump_table.index("if (status == RT_ERR_L2_ENTRY_NOTFOUND)", unicast_read)
+unicast_error = dump_table.index("if (status != RT_ERR_OK)", unicast_end)
+unicast_print = dump_table.index("printk(\"%03x   \", l2_data.address)", unicast_error)
+assert unicast_read < unicast_end < unicast_error < unicast_print
+assert "return status;" in dump_table[unicast_error:unicast_print]
+multicast_read = dump_table.index("status = rtk_l2_ipMcastAddr_next_get(")
+multicast_end = dump_table.index("if (status == RT_ERR_L2_ENTRY_NOTFOUND)", multicast_read)
+multicast_error = dump_table.index("if (status != RT_ERR_OK)", multicast_end)
+multicast_print = dump_table.index("printk(\"%03x   \", ipMcastAddr.address)", multicast_error)
+assert multicast_read < multicast_end < multicast_error < multicast_print
+assert "return RT_ERR_OK;" in dump_table
+assert "int rtk_hal_dump_table(void);" in hal_header
+dump_table_ioctl = ioctl.index("case SW_IOCTL_DUMP_TABLE:")
+assert re.search(r"ret\s*=\s*rtk_hal_dump_table\(\)\s*;", ioctl[dump_table_ioctl:])
 dump_vlan = function_body(hal, "int rtk_hal_dump_vlan(void)")
 assert dump_vlan.index("status = rtk_vlan_get((rtk_vlan_t)i, &vlan);") < dump_vlan.index("if (status != RT_ERR_OK)")
 assert dump_vlan.index("return status;") < dump_vlan.index("RTK_PORTMASK_IS_PORT_SET")

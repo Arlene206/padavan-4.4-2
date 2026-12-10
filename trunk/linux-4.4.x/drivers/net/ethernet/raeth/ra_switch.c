@@ -6942,7 +6942,7 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_DUMP_TABLE:
-		rtk_hal_dump_table();
+		ret = rtk_hal_dump_table();
 		break;
 
 	case SW_IOCTL_CLEAR_TABLE:
