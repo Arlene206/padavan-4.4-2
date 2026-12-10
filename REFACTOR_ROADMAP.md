@@ -1,9 +1,10 @@
 ## 2026-12-10 — Align Aria2 storage lifecycle with strict process ownership
 
-- The C storage manager now queries `aria.sh status` and delegates stop to `aria.sh stop`, sharing the shell's exact process-identity checks instead of broad process-name matching. Tri-state status keeps UNKNOWN fail-closed; absence can be proven before the optional config directory is published.
-- The optional executable support check runs before the shell status probe. A duplicate C declaration found during integration was also removed. Source commits: `8310f8d797b9e37bab647e35269fa6c033a1d34f`, `16379181ef500f99a082c816cd0ede71bfdaa1be`.
-- Aria2 lifecycle #48484157735 PASS; Aria2 package MIPS/uClibc build #48483369809 PASS; storage stop errno #48483607961 PASS; process lifecycle #48484608241 PASS. USB storage hotplug #48484964259 is in progress after its Aria-name-based checker was updated in `b9f57bb6c597f03280ec571703bdea39f9b97c10`. XY-C1 #48483979899 remains at Build, with TRX/artifact pending; no L3/L4 claim.
-- P1 wireless restart/reload and DBDC rollback review found no new confirmed defect. Next inspect `rc.c` callers for restart result/rollback propagation; then continue P2 storage/config review only with caller-backed evidence.
+- The C storage manager queries `aria.sh status` and delegates stop to `aria.sh stop`; the shell enforces executable inode, PID generation, argv and pinned-config identity. UNKNOWN remains fail-closed.
+- Production source commits: `8310f8d797b9e37bab647e35269fa6c033a1d34f`, `16379181ef500f99a082c816cd0ede71bfdaa1be`. Aria2 process identity #48484157735, package MIPS/uClibc build #48483369809, storage stop errno #48483607961, and process inventory #48484608241 passed. XY-C1 #48483979899 also passed Build, TRX verification and artifact upload for product SHA `16379181ef500f99a082c816cd0ede71bfdaa1be`.
+- USB storage checker follow-ups: #48485410171 failed on the older `aria2c` generic-inventory assertion; #48486085847 then exposed a typo expecting shell `case` syntax rather than the production C `switch`. Commit `ed34f8b67aa0befa98d5baec641c3142ef885e83` corrects that assertion; its exact-head USB run #48486470713 is pending. The previous run's C regressions and earlier source contracts had passed.
+- AI documentation contract #48485410233 failed because this file exceeded its 128 KiB UTF-8 limit (132,216 bytes). The old per-change notes below the dated checkpoint are now compacted; their original commits and previous roadmap versions remain in Git history.
+- The `rc.c` callers of `restart_wifi_wl/rt` were reviewed: notification failures retain incomplete work and CLI restart status propagates; no new confirmed caller defect was found. Next continue a distinct storage/config caller review rather than repeating Aria2 or restart-function body audits.
 ---
 
 ## 2026-12-10 — LPRng queue-owner lifecycle: exact firmware validation complete
@@ -498,134 +499,12 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - WAN gateway parser uses strict `inet_pton(AF_INET)`; GNU89 fixture rejects ambiguous legacy forms. Focused ASan/UBSan harness PASS; exact Actions pending.
 - DHCPv6 IA #45639743488 and #45641451632 PASS (`541c65d`/`5de975b`); XY-C1 #45641159900 on `98b5503` still building at last poll (TRX/artifact pending). Callback rollback #45620475975 PASS (`4180e4d`).
 
-## DHCPv6 IA (2026-11-25)
-- IA add/remove and PD publication failures retain retryable state; GNU89 sanitizer regressions cover retry boundaries.
+## Historical implementation-note retention
 
-## 2026-11-25 状态增量：跨模块网络与打印数据边界
-
-- WAN ARP：拒绝非空非法网关；#45565621317 PASS（583576a）。
-- MiniUPnP：单一严格 Content-Length、拒绝 TE/重复长度、限制 8KiB header / 64KiB body；#45566912855 PASS（019f005）。
-- SmartDNS：刷新失败保留 last-good adblock；#45568556249 PASS（1817dd6）。
-- U2EC：完整 TCP I/O、MSG_NOSIGNAL、校验实际收到的 IRP/URB 长度；#45569202180 PASS（e5d039b）。
-- p910nd：双向 FD_SET 前校验 FD_SETSIZE；Makefile 跟踪策略头文件；#45569803535 PASS（e487703）。XY-C1 #45569803520 仍在 Build，TRX/产物待证。
+Detailed pre-dashboard notes through 2026-11-25 are superseded by the consolidated module/status matrix below. Their source commits and prior roadmap revisions remain in Git history; this live file keeps the current dashboard and active priorities.
 
 ---
-## 2026-11-24 状态增量：Redsocks NAT 规则一致性
 
-- 移除旧文本行号解析；以精确 -C/-D 清理重复跳转，检查 -S/-F/-X/-A 状态并回滚部分安装。REMOTE_IP 在清理前按十进制 IPv4 校验；回归覆盖重复重建、检查/删除失败和部分发布回滚。
-
-## 2026-11-24 状态增量：SmartDNS 启动回滚计数
-
-- DNSMasq 源码合同将 Start rollback 调用预期数从 7 更新为 8，纳入新增 firewall 安装失败回滚分支。
-
-## 2026-11-24 状态增量：同步 DNSMasq SmartDNS 停止合同
-
-- `check_smartdns_dnsmasq_config.py` 改为要求先清理 NAT redirect，再停止 SmartDNS daemon，避免遗留重定向指向已停止服务。
-
-## 2026-11-24 状态增量：SmartDNS 现有 DNSMasq 回归适配
-
-- 更新 `dnsmasq_config_preservation.sh`，同时加载新增 firewall add/delete helper 与 dispatcher；源码合同禁止 dispatcher 绕过状态包装器直接调用 iptables。
-
-## 2026-11-24 状态增量：SmartDNS 停止顺序修正
-
-- 停止 SmartDNS 时先完成 NAT redirect 清理，再停 daemon；清理失败保持 daemon 与持久状态以供重试。源码合同固定该顺序；首轮 firewall shell 回归已在 exact SHA 运行通过。
-
-## 2026-11-24 状态增量：SmartDNS NAT 状态传播
-
-- `Change_iptable()` 增加规则检查/删除 helper：缺失规则幂等，检查/删除错误保留首个状态；启动失败进入回滚，停止仅在 NAT 清理成功后删除持久状态。新增 IPv4/IPv6 回归与源码合同。
-
-## 2026-11-24 状态增量：PPPoE-MWAN 按实际 LAN mask 生成源匹配
-
-- `detect.sh` 不再假设 LAN 永远为 /24：读取 `ifconfig br0` 的当前 netmask，校验连续前缀后将 CIDR 用于 mangle 与 NAT；回归覆盖 /16 生效及非连续掩码在清理旧规则前拒绝。
-
-## 2026-11-24 状态增量：PPPoE-MWAN IPv4 前导零歧义
-
-- `detect.sh` 的 IPv4 校验现在拒绝多位前导零 octet：bundled iptables 1.8.7 的 `xtables_strtoui(..., base=0, ...)` 会将 `010` 解析为八进制。回归在旧规则清理前注入歧义静态源地址，并确认 firewall/route 保持不变。
-
-## 2026-11-24 状态增量：AP hosts.static 分支绑定
-
-- 修复 `create_hosts_lan()` 缺失花括号导致 `else` 绑定错误、成功读取时可能误报跳过静态 hosts；workflow 源码合同固定安全检查/加载失败/不安全文件三条分支。
-
-## 2026-11-24 状态增量：DNSMasq static-ARP 地址解析一致性
-
-- BusyBox 1.24 `arp` 使用 `INET_resolve()`/`inet_aton()`；多位前导零 octet 会按八进制解释。静态 ARP 地址校验现在拒绝这类十进制/八进制歧义，GNU89 回归和 workflow 源码合同覆盖该解析链。
-
-## 2026-11-24 状态增量：DHCPv4 subnet mask 前缀校验
-
-- 修复 `mton()` 将任意掩码的置位数量误当作 CIDR 前缀长度的问题；非连续掩码（例如 `255.0.255.0`）此前会被导出为 `mask=16`，误导配置脚本。
-- 新增严格 host-order 连续前缀校验；非法 DHCPACK 在脚本执行/租约发布前重试并保留 renewal lease，回归覆盖 /0、/1、/24、/32 和非连续掩码。另修复 DHCPv6 expired-timer unsigned-underflow，并同步更新回归输出标签检查。
-
-## 2026-11-24 状态增量：BusyBox udhcpc 选项位图 UB
-
-- `fill_envp()` 对任意 DHCP option code 计算位图掩码，旧宏 `1 << 31` 是 signed `int` 符号位移位，属于未定义行为；option 31/63/…/255 可经远端 DHCP 响应触发。
-- 新增 unsigned `1U` 位掩码策略并让 `BMASK` 统一调用；GNU89 回归覆盖 bit 30/31、32/63 跨 word 和 option 255；脚本源合同确保 `fill_envp` 不回退到有符号移位。 同一重试策略现在也将合法 `-A 0` 的 leasefail 与成功 DECLINE 重试延迟限制为至少 1 秒，避免忙循环。
-- 父 SHA `bccbe535` 的 Process/Lifecycle、Process inventory、HTTPD、WAN DHCP、NVRAM boundary 与 AI docs 均 PASS；XY-C1 Build 仍 PENDING，L3 未验证。
-
-## 2026-11-23 状态增量
-
-- JS 输出安全基线：`51bd80e`；HTTPD 51/51、Process 5/5 PASS；XY-C1 待覆盖此 SHA。
-
-## 2026-11-23 状态增量：DDNS JavaScript 输出上下文
-
-- 修复 `ddns_hostname_x` 被 `nvram_get_x()` 放入单引号 JavaScript 字符串而造成的存储型 XSS：新增 `nvram_get_js`，复用现有 JS 字符串转义器，纳入 direct-EJ escaped-output 分类和回归合同。
-- 生产源码提交 `edc313cdf61b4c888ead94e019cc1f4c87f02ffa`；HTTPD 工作流检查随后在 `6cb5c168`、`2a50ce0c` 两个原子修正提交中完成校准。精确当前 main `2a50ce0c` 的 HTTPD 安全回归及 AI handoff contract 均 PASS；NVRAM audit `#45295392634` PASS。
-- XY-C1 run `#45295392702` 对应生产源码 SHA `edc313cd`，最近观察仍在 Build（37/44），TRX 与 artifact 尚未确认；不宣称 L3。备份分支保持只读。
-
-## 2026-11-23 状态增量：HTTPD NVRAM group / AiDisk 输入边界
-
-- Group compaction 在事务锁内复核调用方 count snapshot；Group Add 已改为单事务、全列 snapshot、count 最后发布、失败回滚，并将失败返回给 HTTP 500。回归覆盖 count 读取失败、目标列写入失败、count 已写入后报告失败，以及回滚不完整。
-- AiDisk 文件夹名在树视图的文本节点与 title 属性全部 HTML 转义；移除组索引解析不再静默截断长值后只接受数字前缀，保持精确 `-1` 终止符。HTTPD 精确 SHA `c7bcd00d` 的 51 步回归全部 PASS。
-- 当前 main `c7bcd00d`：Process inventory PASS；NVRAM transaction-boundary audit PENDING（12/14）；产品源 SHA `96431bbd` 的 XY-C1 Build/TRX/artifact 尚在 Build 阶段，故 L3 暂不宣称。备份分支只读未动。
-
-## 2026-11-23 状态增量：RAETH MDIO / Switch 初始化
-
-| 子系统 | 当前进展 | 验证/风险 | 下一步 |
-|---|---|---|---|
-| IGMPproxy multicast routing | L2 SOURCE + HOST/ACTIONS VERIFIED — FD_SETSIZE + VIF CAPACITY + MRT INIT FAILURE + ZERO-UPSTREAM FAIL-CLOSED STARTUP | The pinned 0.3 patch bounds raw-socket descriptors before every fd_set use, rejects out-of-range VIF slots before kernel publication, checks addVIF/MRT_INIT errors and closes failed multicast-router sockets. `igmpProxyInit()` now rejects zero configured upstream VIFs, disables multicast routing and returns failure before IGMP/route/timer initialization. Host policy covers zero/positive upstream counts. | Patch-application regression was corrected; the zero-upstream production guard, policy tests and source contract pass exact IGMPproxy workflow #46353316448 on `4505bfc4fd97e7b7179d8d5bede228018e99f851`. Target multicast interfaces, membership routing and router hardware L4 remain NOT VERIFIED. |
-| RAETH MII manager | MDIO timeout 改为单调纳秒；所有 timeout 点由可测策略函数覆盖 | 精确 SHA Actions 必须独立确认；硬件总线行为仍需设备实测 | 核对最新 Switch CLI / XY-C1 build 结果 |
-| RAETH DMA/RX | P1 — GE2 RX fail-closed/length/budget + RTNL teardown + RX_2B_OFFSET alignment guard (L2/L3 VERIFIED) | Six PDMA/HW-LRO/RSS paths reject unavailable GE2 targets, validate DMA-backed skb lengths and enforce NAPI budgets; pseudo-netdev teardown avoids recursive RTNL locking. Hardware RX_2B_OFFSET is enabled only when NET_IP_ALIGN equals 2. | Exact RAETH RX policy/source contract #46397762008 PASS on `4cc61a9`; exact XY-C1 #46397761981 Build/TRX/artifact PASS (artifact `15368303062`, 12,872,723 bytes). MIPS runtime, physical GE2 behavior and L4 remain unverified. |
-| MTK ESW MIB | 计数器通过临时 snapshot 聚合，任一读失败不发布半成品 | 已有逐寄存器故障注入回归 | 保留回归并关注寄存器清零语义 |
-| MTK PHY / switch init | page-select、reset-ready、VLAN busy、PHY config、TRGMII 与 GE PHY 初始化加入失败传播 | 多处 legacy API 仍以 0/void 表示失败；调用链需要持续检查 | 清理兼容 wrappers，审查 link state 和 teardown 路径 |
-| XY-C1 firmware | 构建只能由仓库 Actions 执行 | 不能用 host-only C policy test 代替固件构建 | 逐 SHA 检查构建、TRX、artifact 上传 |
-
-本记录对应代码基线 `638dd487b626b0aac718eec046573dcd1393274c`；远端 `main` 可能有并发提交，任何操作前必须重新读取 HEAD。保护分支 `backup/pre-plugin-overhaul-2026-11-14` 保持只读。
-
----
-Current implementation checkpoint (2026-11-23; parent main 5a43b18722b9d2f3f864ef6bd1025084ff1edb85):
-- AliyunDrive executable-inode guard on ba0dfca: lifecycle #45230625667, Process #45230625920 and AI docs #45230625723 PASS; shell/QEMU CLI/lifecycle/lock/RC checks passed; target router shell runtime remains unverified.
-- Shared process inventory PID-reuse guard on 9ebc579: Process #45227637642, fail-closed #45227637610 and AI docs #45227637592 PASS; XY-C1 #45227637594 passed Build/TRX/artifact on identical SHA (L3).
-- Shadowsocks backup-server startup fix on 7e81b11: lifecycle #45228682477, Process #45228682072 and AI docs #45228682265 PASS; XY-C1 #45228682113 passed Build/TRX/artifact on identical SHA (L3).
-- DNSMasq split-DNS contract fix on 53c6f66: DNSMasq #45229862631 and AI handoff #45229862614 PASS.
-- Shadowsocks DNS preflight updates: latest lifecycle #45235046114 PASS and Process #45235046275 PASS on 5a43b18. AI docs #45235046184 failed because handoff section headings/checkpoint sentence did not match validator literals; this documentation correction addresses that exact failure.
-- RStats history selector implementation on 601ad73: checked `rstats_dev_dm` read/cache copy and fail-closed publication; exact RStats workflow #45234873403 PASS; Process #45235046275 PASS on follow-up 5a43b18. AI docs #45235046184 failed on 5a43b18 and is being rerun on this correction SHA. No same-SHA XY-C1 Build/TRX/artifact evidence confirmed; L3 is not claimed.
-
-Current implementation checkpoint (2026-11-23):
-- APCLI startup fail-closes on unknown SSID/WISP state; pure GNU89 policy regression passes in Wireless radio state #45217541665. USB modem/Process/Firewall/XY checker consumers were blocked by an undefined `WIRELESS_TEST` variable in `check_modem_wan_start_status.py`; the declaration is being added. XY-C1 Build/TRX/artifact did not run on the first attempt.
-
-Current implementation checkpoint (2026-11-23):
-- APCLI startup now uses checked SSID and band-specific WISP settings. UNKNOWN configuration prevents interface start, forces best-effort APCLI shutdown/LAN bridge detach, and propagates an error for retry. GNU89 policy tests cover unknown/missing/valid SSID/WISP states. Exact-head wireless-radio-state, USB modem, Firewall, Process, AI docs and XY-C1 Build/TRX/artifact verification pending.
-
-Current implementation checkpoint (2026-11-23):
-- AP-client WISP detection now uses checked per-band NVRAM reads for mode, radio-enable, WISP flag and SSID. USB modem auto-start/device selection and AP-client WAN recovery paths propagate UNKNOWN WISP identity rather than treating it as absent. USB modem #45213624031 and #45213993738 plus Process #45213993599, Firewall #45213993561 and XY-C1 preflight #45213993569 were blocked by the same new checker expected-string whitespace mismatch; corrected literals and exact-SHA reruns pending.
-
-Current implementation checkpoint (2026-11-23):
-- Raw USB printer startup checks the detached p910nd child as `p9100d`. Exact Process #45210393886, USB storage #45210396834, Process inventory #45210393909, AI docs #45210393826, USB modem #45210393790 and NVRAM #45210393769 all PASS on `bea2a85`; XY-C1 #45210393797 was still at Build, with TRX/artifact pending.
-
-Current implementation checkpoint (2026-11-23):
-- Added the XUPNPD `xport_text[16]` checked-selector declaration assertion to the Process source checker. This mirrors the updated inline workflow contract and re-triggers the Process CI path. No production source changed; exact run pending.
-Current implementation checkpoint (2026-11-23):
-- Fixed Python heredoc indentation in the XUPNPD inline Process workflow contract. The previous workflow-only commit `8bac506` had inconsistent indentation in the injected Lua assertions and failed before jobs were runnable; exact Process rerun pending.
-Current implementation checkpoint (2026-11-23):
-- Updated stale inline Process workflow assertions for checked XUPNPD startup and IPTV Lua-config NVRAM selectors. Historical jobs #45189655889, #45190394210 and #45190706662 failed only in the obsolete final source contract; exact rerun pending.
-Current implementation checkpoint (2026-11-23):
-- RC boot now reads `lan_stp` with the checked NVRAM adapter before mutating bridge STP/forward-delay settings. Missing-key behavior remains compatible; backend/invalid reads skip both bridge changes and propagate a boot status. Added GNU89 firewall NVRAM policy cases and Process integration ordering assertions. Production/test source: `2a9f7fe`; checker whitespace-only correction: `a9053a0`. Exact Firewall Startup #45190708304 passed; Process rerun and same-product-SHA XY-C1 Build/TRX/artifact verification pending.
-
-Current implementation checkpoint (2026-11-23):
-- XUPnP Lua config stages both files before rollback-capable pair publication; checked NVRAM, mode retention and GNU89 rollback regression added. Exact-head CI pending.
-Current implementation checkpoint (2026-11-23):
-- USB printer `start_u2ec()` now propagates failure to write `apps_u2ec_ex` after successful exec instead of masking it as success. The retryable hotplug action can re-run the printer start/stop transaction. Added errno-preserving policy tests and a source-order contract; exact USB policy + XY-C1 Build/TRX/artifact checks pending.
-Current implementation checkpoint (2026-11-23):
-- `start_udpxy()`'s APP_MSD_LITE path now checks the `msd_lite_enable=1` NVRAM state write and blocks daemon launch if publication fails. The Process integration checker pins the status gate before `eval`; existing WAN NVRAM policy tests cover errno and errno-less write failures. Exact-head Process and XY-C1 Build/TRX/artifact checks pending.
 ## Whole-repository module status
 
 - AUDITING: start-stop-daemon -x now double-reads /proc/PID/exe for initial matches and nonmatches before cmdline fallback, closing the execve nonmatch-to-target false negative; changed samples fail closed with EAGAIN. --name also takes two comm samples. This slice adds a GNU89/ASan/UBSan regression and source contract; exact-head checks pending. killall snapshots PID/start_time; halt pins linuxrc; bootchartd revalidates generations. XY-C1 L3 and router L4 remain unverified.
