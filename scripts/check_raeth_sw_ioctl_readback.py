@@ -62,9 +62,11 @@ def main() -> None:
     relock = readback.index(
         "spin_lock_irq(&ei_local->page_lock);", copy_fault
     )
-    assert input_copy < call < dispatch.index(
-        "if (ret == 0 && ioctl_data.cmd == SW_IOCTL_READ_REG)"
+    readback_marker = (
+        "if (ret == 0 && (ioctl_data.cmd == SW_IOCTL_READ_REG ||"
     )
+    readback_at = dispatch.index(readback_marker)
+    assert input_copy < call < readback_at
     assert unlock < output_copy < copy_fault < relock
     assert readback.count("copy_to_user(") == 1
     assert "sizeof(ioctl_data)" in readback

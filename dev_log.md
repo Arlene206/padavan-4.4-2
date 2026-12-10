@@ -1,4 +1,5 @@
 ## 2026-12-10 — Return PHY register reads through the same switch ioctl path
+- Exact Switch CLI run #48472766522 found a stale source-checker assertion still matching the earlier single-command guard after the code was expanded to include both read commands. The preceding rate-bound, unsupported-command and existing QDMA policy checks passed; this is a regression-checker defect, corrected in the follow-up commit.
 
 - The adjacent `SW_IOCTL_GET_PHY_REG` getter exposed the same lost-output contract: `rtk_hal_get_phy_reg()` read into a local value and printed it, but did not fill `reg_val`; the RAETH dispatcher also did not copy its request struct back.
 - Successful PHY register reads now publish `data->reg_val`, and the existing lock-safe userspace copyback handles both `SW_IOCTL_READ_REG` and `SW_IOCTL_GET_PHY_REG`. Failed SDK reads return before modifying the output field.
