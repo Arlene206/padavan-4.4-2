@@ -516,42 +516,62 @@ require("start_status = rc_first_service_start_status(start_status, operation_st
 
 storm = body(lan, "switch_config_storm(void)")
 storm_code = " ".join(storm.split())
+storm_compact = "".join(storm.split())
+storm_snapshot = body(lan, "lan_switch_storm_nvram_snapshot(")
+storm_snapshot_compact = "".join(storm_snapshot.split())
 storm_keys = (
     "controlrate_unknown_unicast",
     "controlrate_unknown_multicast",
     "controlrate_multicast",
     "controlrate_broadcast",
 )
-storm_positions = [
-    storm_code.index(f'lan_nvram_get_int_range_logged_status( "{key}", 1, 1024, 1024,')
-    for key in storm_keys
-]
+storm_begin = storm_snapshot_compact.index("lan_dhcp_snapshot_begin(&transaction)")
+storm_positions = [storm_snapshot_compact.index('"' + key + '"') for key in storm_keys]
+storm_end = storm_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
+require(storm_begin < storm_positions[0] < storm_positions[1] <
+        storm_positions[2] < storm_positions[3] < storm_end,
+        "all storm-control rates must come from one NVRAM snapshot")
+range_reader = body(lan, "lan_nvram_snapshot_int_range_before_switch_apply(")
+require("lan_nvram_snapshot_int_before_switch_apply(" in range_reader and
+        "rc_wan_nvram_int_range_status(" in range_reader,
+        "storm-control range handling must preserve legacy fallback semantics")
+require("lan_nvram_snapshot_int_range_before_switch_apply(" in storm_snapshot and
+        "lan_nvram_get_int_range_logged_status(" not in storm_snapshot and
+        "nvram_get_checked(" not in storm_snapshot,
+        "storm-control rates must use the checked transaction-backed range parser")
+storm_call = storm_code.index("lan_switch_storm_nvram_snapshot(")
 first_storm_apply = storm_code.index("phy_storm_unicast_unknown(")
-require(storm_positions == sorted(storm_positions) and
-        storm_positions[-1] < first_storm_apply and
-        "if (read_status != 0) return read_status;" in storm_code,
-        "all storm-control rates must be checked and range-normalized before any switch storm-control operation")
-require("rc_wan_nvram_int_range_status( status, configured_value, minimum, maximum, fallback, normalized)" in
-        " ".join(body(lan, "lan_nvram_get_int_range_logged_status(").split()),
-        "storm-control rate helper must preserve legacy fallback only for successfully read out-of-range values")
+require(storm_call < first_storm_apply and
+        "if (read_status != 0)" in storm_code and
+        "return read_status;" in storm_code,
+        "storm-control snapshot failure must abort before hardware operations")
 for key in storm_keys:
     require(f'nvram_get_int("{key}")' not in storm_code,
             f"storm-control rate {key} must not collapse NVRAM read errors")
 
 switch_base = body(lan, "switch_config_base(void)")
-switch_base_code = " ".join(switch_base.split())
+switch_base_code = "".join(switch_base.split())
+base_snapshot = body(lan, "lan_switch_base_nvram_snapshot(")
+base_snapshot_compact = "".join(base_snapshot.split())
 base_keys = ("ether_jumbo", "ether_green", "ether_eee")
-base_positions = [
-    switch_base_code.index(f'lan_nvram_get_int_before_switch_apply( "{key}",')
-    for key in base_keys
-]
+base_begin = base_snapshot_compact.index("lan_dhcp_snapshot_begin(&transaction)")
+base_positions = [base_snapshot_compact.index('"' + key + '"') for key in base_keys]
+base_end = base_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
+require(base_begin < base_positions[0] < base_positions[1] <
+        base_positions[2] < base_end,
+        "jumbo/green/EEE settings must come from one NVRAM snapshot")
+require("lan_nvram_snapshot_int_before_switch_apply(" in base_snapshot and
+        "lan_nvram_get_int_before_switch_apply(" not in base_snapshot and
+        "nvram_get_checked(" not in base_snapshot,
+        "switch base settings must use the checked transaction-backed integer parser")
+base_call = switch_base_code.index("lan_switch_base_nvram_snapshot(")
 first_base_apply = switch_base_code.index("phy_jumbo_frames(")
-require(base_positions == sorted(base_positions) and
-        base_positions[-1] < first_base_apply and
-        "if (read_status != 0) return read_status;" in switch_base_code,
-        "jumbo/green/EEE settings must all be checked before the first switch hardware configuration")
+require(base_call < first_base_apply and
+        "if (read_status != 0)" in switch_base and
+        "return read_status;" in switch_base,
+        "switch base snapshot failure must abort before PHY configuration")
 for key in base_keys:
-    require(f'nvram_get_int("{key}")' not in switch_base_code,
+    require(f'nvram_get_int("{key}")' not in switch_base,
             f"switch base {key} must not collapse NVRAM read errors")
 
 other = body(wan, "config_soft_bridges_other(")

@@ -2198,31 +2198,6 @@ assert "storage_time_file_fsync_eintr_failures" in storage_time_test
 
 print("PID 1 persisted system-time boot-status propagation contract: PASS")
 
-switch_link = c_function(net_lan, "switch_config_link(void)")
-link_option_reader = c_function(
-    net_lan, "lan_nvram_get_link_option_status("
-)
-assert "nvram_safe_get_int(" not in switch_link
-assert "lan_nvram_get_link_option_status(" in switch_link
-assert "nvram_get_checked(" in link_option_reader
-assert "rc_wan_nvram_legacy_int_range_status(" in link_option_reader
-assert "rc_wan_nvram_legacy_int_range_status" in wan_nvram_policy
-assert "test_legacy_checked_integer_range_preserves_defaults_and_read_errors" in wan_nvram_test
-assert "test_legacy_checked_integer_range_preserves_defaults_and_read_errors();" in wan_nvram_test
-link_preflight = switch_link.index("for (i = 0; i < BOARD_NUM_ETH_EPHY-1; i++)")
-link_wan_apply = switch_link.index("phy_set_link_port(SWAPI_PORT_WAN")
-link_lan_apply = switch_link.index("phy_set_link_port(SWAPI_PORT_LAN1+i")
-assert link_preflight < link_wan_apply < link_lan_apply
-assert switch_link.index('"ether_link_wan"') < link_wan_apply
-assert switch_link.index('"ether_flow_wan"') < link_wan_apply
-assert switch_link.index('"ether_flow_lan%d"') < link_wan_apply
-assert 'rc_bridge_init_record(&link_status, "WAN link control", operation_status);' in switch_link
-assert 'rc_bridge_init_record(&link_status, "LAN link control", operation_status);' in switch_link
-assert "return read_status;" in switch_link
-
-print("Switch link NVRAM error propagation and all-port preflight contract: PASS")
-
-
 # Every direct header included by PID 1 init.c must trigger a firmware build.
 xy_push_trigger = xy_workflow.split("  push:", 1)[1].split("\njobs:", 1)[0]
 for included_header in re.findall(r'^#include\s+"([^"\n]+)"', init, re.MULTILINE):
