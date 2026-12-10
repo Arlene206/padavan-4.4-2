@@ -181,10 +181,12 @@ chmod 755 "$TMP/bin/openvpn"
 
 cat > "$TMP/bin/chmod" <<'MOCK_CHMOD'
 #!/bin/sh
-if [ "${MOCK_CHMOD_FAIL_FILE:-}" = "${2##*/}" ]; then exit 75; fi
 case "${MOCK_CHMOD_FAIL_FILE:-}:$2" in
-	ta.key:*/.ta.key.cert.*/secret|stc2.key:*/.stc2.key.cert.*/secret) exit 75 ;;
+	ca.key:*/.ca.key.cert.*/private-key|server.key:*/.server.key.cert.*/private-key|ta.key:*/.ta.key.cert.*/secret|stc2.key:*/.stc2.key.cert.*/secret)
+		exit 75
+		;;
 esac
+if [ "${MOCK_CHMOD_FAIL_FILE:-}" = "${2##*/}" ]; then exit 75; fi
 exec /bin/chmod "$@"
 MOCK_CHMOD
 chmod 755 "$TMP/bin/chmod"
@@ -357,6 +359,13 @@ assert_no_static_key_stage_leak()
 		exit 1
 	fi
 }
+assert_no_private_key_stage_leak()
+{
+	if find "$SERVER_DIR" -maxdepth 1 -type d -name '.*.key.cert.*' -print | grep -q .; then
+		echo "OpenVPN private-key staging directory leaked" >&2
+		exit 1
+	fi
+}
 
 : > "$TMP/args.log"
 printf 'outside lock sentinel\n' > "$TMP/lock-sentinel"
@@ -394,6 +403,11 @@ fi
 for key in ca.key server.key ta.key stc2.key; do
 	assert_private "$SERVER_DIR/$key"
 done
+! grep -Fq "genrsa -out $SERVER_DIR/ca.key " "$TMP/args.log"
+! grep -Fq "genrsa -out $SERVER_DIR/server.key " "$TMP/args.log"
+grep -Fq "genrsa -out $SERVER_DIR/.ca.key.cert." "$TMP/args.log"
+grep -Fq "genrsa -out $SERVER_DIR/.server.key.cert." "$TMP/args.log"
+assert_no_private_key_stage_leak
 # Legacy weak DH parameters are atomically upgraded. A failed replacement
 # leaves the previous file intact and removes the staging file.
 printf 'mock-dhparam 1024\n' > "$SERVER_DIR/dh1024.pem"
@@ -441,6 +455,27 @@ if find "$SERVER_DIR" -maxdepth 1 -type d -name ".dh1024.pem.*" -print | grep -q
 	exit 1
 fi
 rm -f "$SERVER_DIR/dh1024.pem"
+
+# New CA keys are staged and target-only renamed. A directory or file racing
+# into the final name must win, and the private staging directory is removed.
+rm -rf "$SERVER_DIR"
+mkdir -p "$SERVER_DIR"
+if MOCK_MV_RACE_TARGET="$SERVER_DIR/ca.key" run_server >/dev/null 2>&1; then
+	echo "OpenVPN published a CA key inside a directory raced into its destination" >&2
+	exit 1
+fi
+[ -d "$SERVER_DIR/ca.key" ]
+[ ! -e "$SERVER_DIR/ca.key/private-key" ]
+assert_no_private_key_stage_leak
+rmdir "$SERVER_DIR/ca.key"
+
+if MOCK_MV_RACE_FILE_TARGET="$SERVER_DIR/ca.key" run_server >/dev/null 2>&1; then
+	echo "OpenVPN overwrote a CA key destination raced into publication" >&2
+	exit 1
+fi
+[ "$(cat "$SERVER_DIR/ca.key")" = "preserve raced DH target" ]
+assert_no_private_key_stage_leak
+rm -f "$SERVER_DIR/ca.key"
 
 run_server
 
@@ -564,6 +599,7 @@ if MOCK_OPENSSL_KEY_INFO_FAIL=1 run_server; then
 fi
 [ ! -e "$SERVER_DIR/ca.key" ]
 [ ! -e "$SERVER_DIR/ca.crt" ]
+assert_no_private_key_stage_leak
 
 # A newly generated key below the RSA strength floor is also discarded.
 rm -rf "$SERVER_DIR"
@@ -573,6 +609,7 @@ if MOCK_OPENSSL_KEY_BITS=1024 run_server; then
 fi
 [ ! -e "$SERVER_DIR/ca.key" ]
 [ ! -e "$SERVER_DIR/ca.crt" ]
+assert_no_private_key_stage_leak
 
 # Weak or unparseable existing RSA keys are preserved and block reuse.
 rm -rf "$SERVER_DIR"
@@ -619,6 +656,7 @@ assert_server_openssl_empty_output()
 }
 assert_server_openssl_failure genrsa
 [ ! -e "$SERVER_DIR/ca.key" ]
+assert_no_private_key_stage_leak
 assert_server_openssl_failure ecparam -b secp256r1
 [ ! -e "$SERVER_DIR/ca.key" ]
 assert_server_openssl_failure genpkey -b ed25519
@@ -648,6 +686,7 @@ if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_CHMOD_FAIL_FILE=ca.key PATH="$TMP/bin:
 fi
 [ ! -e "$SERVER_DIR/ca.crt" ]
 [ ! -e "$SERVER_DIR/ca.key" ]
+assert_no_private_key_stage_leak
 
 # If an existing private key cannot be repaired to mode 0600, preserve the
 # user key rather than deleting it as though this run had generated it.
@@ -671,6 +710,7 @@ if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_CHMOD_FAIL_FILE=server.key PATH="$TMP/
 fi
 [ ! -e "$SERVER_DIR/server.key" ]
 [ ! -e "$SERVER_DIR/server.csr" ]
+assert_no_private_key_stage_leak
 
 # A failed permission repair must preserve a reused TLS Auth key.
 rm -rf "$SERVER_DIR"

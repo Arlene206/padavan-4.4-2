@@ -575,10 +575,22 @@ echo_process() {
 }
 
 make_cert() {
-  local CA_TRUE="" key_status req_status key_bits key_created=0
+  local CA_TRUE="" key_status req_status key_bits key_path
+  local key_is_staged=0 key_target_identity current_key_identity
+  local key_stage_dir key_stage_file
   local request_stage_dir request_stage_file target_mode target_identity current_identity
   func_validate_write_target "$1" || return $?
   func_validate_write_target "$2" || return $?
+
+  key_target_identity=absent
+  if [ -e "$1" ] || [ -L "$1" ]; then
+    key_target_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' "$1") || {
+      key_status=$?
+      echo "Error: cannot snapshot private-key destination $1 (status=$key_status)" >&2
+      return "$key_status"
+    }
+  fi
+
   target_mode=600
   target_identity=absent
   if [ -e "$2" ] || [ -L "$2" ]; then
@@ -594,39 +606,70 @@ make_cert() {
     }
   fi
   [ "${7:-}" = "ca" ] && CA_TRUE="-x509"
+
   if [ ! -s "$1" ]; then
     echo_process "Creating private key: $1"
+    if func_create_certificate_stage_dir "$1"; then
+      key_stage_dir=$certificate_stage_dir
+    else
+      key_status=$?
+      echo "Error: cannot create private-key staging directory (status=$key_status)" >&2
+      return "$key_status"
+    fi
+    key_stage_file="$key_stage_dir/private-key"
+    key_is_staged=1
+    key_path=$key_stage_file
+
     case "$4" in
       [bpsw]*)
-        if openssl ecparam -name "$4" -genkey -out "$1"; then :; else
-          key_status=$?; rm -f "$1"; echo "Error: private key generation failed for $1 (status=$key_status)" >&2; return "$key_status"
+        if openssl ecparam -name "$4" -genkey -out "$key_path"; then :; else
+          key_status=$?
+          func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+          echo "Error: private key generation failed for $1 (status=$key_status)" >&2
+          return "$key_status"
         fi ;;
       ed*)
-        if openssl genpkey -algorithm "$4" -out "$1"; then :; else
-          key_status=$?; rm -f "$1"; echo "Error: private key generation failed for $1 (status=$key_status)" >&2; return "$key_status"
+        if openssl genpkey -algorithm "$4" -out "$key_path"; then :; else
+          key_status=$?
+          func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+          echo "Error: private key generation failed for $1 (status=$key_status)" >&2
+          return "$key_status"
         fi ;;
       [1-9]*)
-        if openssl genrsa -out "$1" "$4"; then :; else
-          key_status=$?; rm -f "$1"; echo "Error: private key generation failed for $1 (status=$key_status)" >&2; return "$key_status"
+        if openssl genrsa -out "$key_path" "$4"; then :; else
+          key_status=$?
+          func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+          echo "Error: private key generation failed for $1 (status=$key_status)" >&2
+          return "$key_status"
         fi ;;
-      *) echo "Error: unsupported private key type: $4" >&2; return 1 ;;
+      *)
+        func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+        echo "Error: unsupported private key type: $4" >&2
+        return 1
+        ;;
     esac
-    if [ ! -s "$1" ]; then
-      rm -f "$1"
+    if [ ! -s "$key_path" ]; then
+      func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
       echo "Error: private key generator produced no key for $1" >&2
       return 1
     fi
-    key_created=1
+  else
+    key_path=$1
   fi
-  if [ ! -f "$1" ] || [ ! -s "$1" ]; then
+
+  if [ ! -f "$key_path" ] || [ ! -s "$key_path" ]; then
+    if [ "$key_is_staged" -eq 1 ]; then
+      func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+    fi
     echo "Error: private key is missing or empty: $1" >&2
     return 1
   fi
+
   case "$4" in
     [0-9]*)
-      # Reused RSA keys must meet the same strength floor as newly generated
-      # keys. Extract only the bit count; never store private-key material.
-      key_bits=$(openssl rsa -in "$1" -noout -text 2>/dev/null |
+      # Reused and newly generated RSA keys must meet the same strength floor.
+      # New keys stay private in a sibling stage until validation is complete.
+      key_bits=$(openssl rsa -in "$key_path" -noout -text 2>/dev/null |
         awk '/^Private-Key: \([0-9][0-9]* bit/ {
           value = $0
           sub(/^Private-Key: \(/, "", value)
@@ -635,34 +678,92 @@ make_cert() {
           found = 1
           exit
         } END { if (!found) exit 1 }') || {
-        if [ "$key_created" -eq 1 ]; then rm -f "$1"; fi
+        if [ "$key_is_staged" -eq 1 ]; then
+          func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+        fi
         echo "Error: cannot verify RSA private-key size: $1" >&2
         return 1
       }
       case "$key_bits" in
         ''|*[!0-9]*)
-          if [ "$key_created" -eq 1 ]; then rm -f "$1"; fi
+          if [ "$key_is_staged" -eq 1 ]; then
+            func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+          fi
           echo "Error: invalid RSA private-key size reported for $1" >&2
           return 1
           ;;
       esac
       if [ "${#key_bits}" -lt 4 ] ||
          { [ "${#key_bits}" -eq 4 ] && [ "$key_bits" -lt 2048 ]; }; then
-        if [ "$key_created" -eq 1 ]; then rm -f "$1"; fi
-        echo "Error: existing RSA private key is below 2048 bits: $1 ($key_bits bits)" >&2
+        if [ "$key_is_staged" -eq 1 ]; then
+          func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+        fi
+        echo "Error: private RSA key is below 2048 bits: $1 ($key_bits bits)" >&2
         return 1
       fi
       ;;
   esac
-  if chmod 600 "$1"; then :; else
+
+  if chmod 600 "$key_path"; then :; else
     key_status=$?
-    # Do not delete a reused CA/server/client key when permission repair fails.
-    # Only discard a key created by this invocation, which may remain exposed.
-    if [ "$key_created" -eq 1 ]; then
-      rm -f "$1"
+    if [ "$key_is_staged" -eq 1 ]; then
+      func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
     fi
     echo "Error: cannot protect private key $1 (status=$key_status)" >&2
     return "$key_status"
+  fi
+
+  if [ "$key_is_staged" -eq 1 ]; then
+    if func_validate_write_target "$1"; then :; else
+      key_status=$?
+      func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+      echo "Error: private-key destination became unsafe: $1" >&2
+      return "$key_status"
+    fi
+
+    if [ "$key_target_identity" = "absent" ]; then
+      if [ -e "$1" ] || [ -L "$1" ]; then
+        func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+        echo "Error: private-key destination appeared while generating: $1" >&2
+        return 1
+      fi
+      if mv -nT "$key_stage_file" "$1"; then :; else
+        key_status=$?
+        func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+        echo "Error: cannot atomically publish private key $1 (status=$key_status)" >&2
+        return "$key_status"
+      fi
+      # GNU and BusyBox mv may return success for -n when another writer won.
+      if [ -e "$key_stage_file" ] || [ -L "$key_stage_file" ]; then
+        func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+        echo "Error: private-key destination appeared during publication: $1" >&2
+        return 1
+      fi
+    else
+      current_key_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' "$1") || {
+        key_status=$?
+        func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+        echo "Error: cannot recheck private-key destination $1 (status=$key_status)" >&2
+        return "$key_status"
+      }
+      if [ "$current_key_identity" != "$key_target_identity" ]; then
+        func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+        echo "Error: private-key destination changed while generating: $1" >&2
+        return 1
+      fi
+      if mv -fT "$key_stage_file" "$1"; then :; else
+        key_status=$?
+        func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
+        echo "Error: cannot atomically publish private key $1 (status=$key_status)" >&2
+        return "$key_status"
+      fi
+    fi
+
+    if func_cleanup_certificate_stage "" "$key_stage_dir"; then :; else
+      key_status=$?
+      echo "Error: private key was published but staging cleanup failed (status=$key_status)" >&2
+      return "$key_status"
+    fi
   fi
   if func_create_certificate_stage_dir "$2"; then
     request_stage_dir=$certificate_stage_dir
