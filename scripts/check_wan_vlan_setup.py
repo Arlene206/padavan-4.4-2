@@ -454,13 +454,23 @@ require("rc_bridge_init_wan_readiness_status" in bridge_init_policy and
         "test_wan_readiness_requires_confirmed_switch_isolation_and_phy" in bridge_init_test,
         "switch WAN readiness must preserve first error and have regression coverage")
 switch_restart = body(lan, "restart_switch_config_vlan(void)")
-runtime_wan_restore = switch_restart.index("rc_bridge_vlan_topology_restore_wan(")
+restart_vlan_apply = switch_restart.index("operation_status = switch_config_vlan(0);")
+restart_pvid_guard = switch_restart.index("if (operation_status == 0)", restart_vlan_apply)
+restart_pvid_sample = switch_restart.index(
+    "pvid_wan_after = phy_vlan_pvid_wan_get();", restart_pvid_guard)
+restart_full_wan = switch_restart.index(
+    "operation_status = full_restart_wan();", restart_pvid_sample)
+restart_full_return = switch_restart.index("return start_status;", restart_full_wan)
+runtime_wan_restore = switch_restart.index(
+    "rc_bridge_vlan_topology_restore_wan(", restart_full_return)
+restart_restore_failure = switch_restart.index(
+    "if (operation_status != 0)", runtime_wan_restore)
 require("wan_quiesce_status = phy_ports_wan_power(0);" in switch_restart and
-        "if (operation_status == 0)" in switch_restart and
-        switch_restart.index("if (operation_status == 0)") < runtime_wan_restore <
-        switch_restart.index("if (operation_status != 0)", runtime_wan_restore) <
-        switch_restart.index("pvid_wan_after = phy_vlan_pvid_wan_get();"),
-        "runtime VLAN apply must restore WAN only after success, retry quiesce on failure, and skip PVID restart on error")
+        restart_vlan_apply < restart_pvid_guard < restart_pvid_sample <
+        restart_full_wan < restart_full_return < runtime_wan_restore <
+        restart_restore_failure and
+        "full_restart_wan() owns the WAN PHY restore on this path" in switch_restart,
+        "runtime VLAN apply must keep WAN quiesced through PVID validation, delegate changed/unknown PVID to full restart, and restore locally only on the unchanged-PVID path")
 require("rc_bridge_vlan_topology_restore_wan" in bridge_init_policy and
         "if (topology_status != 0)" in bridge_init_policy and
         "return power_wan(1);" in bridge_init_policy and

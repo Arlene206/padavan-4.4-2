@@ -3246,15 +3246,19 @@ jobs:
           assert "test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition();" in bridge_init_regression
           assert "test_switch_phy_power_stays_quiesced_after_incomplete_setup();" in bridge_init_regression
           assert "optional iNIC isolation reset failed" in switch_vlan
-          assert "operation_status = switch_config_vlan(0);" in switch_vlan_restart
-          runtime_wan_restore = switch_vlan_restart.index("rc_bridge_vlan_topology_restore_wan(")
-          assert switch_vlan_restart.index("if (operation_status == 0)") < runtime_wan_restore
-          assert runtime_wan_restore < switch_vlan_restart.index("if (operation_status != 0)", runtime_wan_restore)
-          assert switch_vlan_restart.index("if (operation_status != 0)", runtime_wan_restore) < switch_vlan_restart.index("pvid_wan_after = phy_vlan_pvid_wan_get();")
+          restart_vlan_apply = switch_vlan_restart.index("operation_status = switch_config_vlan(0);")
+          restart_pvid_guard = switch_vlan_restart.index("if (operation_status == 0)", restart_vlan_apply)
+          restart_pvid_sample = switch_vlan_restart.index("pvid_wan_after = phy_vlan_pvid_wan_get();", restart_pvid_guard)
+          restart_full_wan = switch_vlan_restart.index("operation_status = full_restart_wan();", restart_pvid_sample)
+          restart_full_return = switch_vlan_restart.index("return start_status;", restart_full_wan)
+          runtime_wan_restore = switch_vlan_restart.index("rc_bridge_vlan_topology_restore_wan(", restart_full_return)
+          restart_restore_failure = switch_vlan_restart.index("if (operation_status != 0)", runtime_wan_restore)
+          assert restart_vlan_apply < restart_pvid_guard < restart_pvid_sample < restart_full_wan
+          assert restart_full_return < runtime_wan_restore < restart_restore_failure
+          assert "full_restart_wan() owns the WAN PHY restore on this path" in switch_vlan_restart
+          assert "wan_quiesce_status = phy_ports_wan_power(0);" in switch_vlan_restart
           assert "test_runtime_vlan_restore_reenables_wan_only_after_success();" in bridge_init_regression
           assert "return power_wan(1);" in bridge_init_policy
-          assert "operation_status = full_restart_wan();" in switch_vlan_restart
-          assert "return start_status;" in switch_vlan_restart
           assert "int restart_switch_config_vlan(void);" in header
           assert "int switch_wan_status = EIO;" in init_body
           assert "int bridge_start_status = init_bridge(is_ap_mode, &switch_wan_status);" in init_body
