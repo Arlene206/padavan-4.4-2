@@ -5,30 +5,28 @@ Updated: 2026-12-10 UTC (2026-12-09 America/New_York)
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this handoff-only commit: `89f4fb116428d6c3c97c7ee561378695b60f1ee6`.
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (left unchanged; no force push).
+- Main before this handoff checkpoint commit: `06fb2ea0bfdc85becb38c8e1384e92aac594badd`.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; startup restoration checked it once; no force push).
 - Recent main history:
-- `89f4fb116428d6c3c97c7ee561378695b60f1ee6` — fix(wireless): skip authenticator without active VIF
-- `c4e36df72670ebc6347b4bc1736ab81c2792a545` — test(wireless): expect scheduled 802.1X radio target
-- `977e3be0a87fc3e2d1e450761b08379a61c66488` — fix(wireless): honor radio schedules for 802.1X startup
-- `01174634c67ca36eb6ced376755d95c90c4ca42b` — test(lan): normalize LED checker failure labels
-- `bcb97051b59c83adba1a1981c35934c94d4ece44` — docs: restore active task handoff contract
-- `38971d685bc15b06df660a4ad1335e42f918582a` — test(lan): normalize LED snapshot source checks
-- `6f25f9139f3b503080e784f56e3fa198b0547781` — test(lan): validate transactional Ethernet LED snapshot
-- `104dacd4df0a1f2547b6945aaa2965ab041d1ba3` — fix(lan): snapshot bridge multicast settings atomically
-- The next commit from this checkpoint updates only this handoff file; source commit SHA above remains the code baseline.
+  - `06fb2ea0bfdc85becb38c8e1384e92aac594badd` — test(raeth): accept both switch register read commands
+  - `f120a979d10cabb560efceeab8d40189f0233a7a` — fix(raeth): return PHY register reads to ioctl callers
+  - `38529ced720ae9b3d2ff1907ce822f1351d9c872` — fix(raeth): return switch register reads to userspace
+  - `47a2830b27bdebdd2160b91366bc2801d5fe6a60` — test(wireless): align main AP regression contract
+  - `0b5e8b789c5d0d068e6341d4f5fd47ab2a6fe969` — fix(wireless): gate 802.1X on main AP VIF state
+  - `2caad02045e73e767134ddf4f318b0c06e8ae69c` — docs: refresh session handoff for wireless lifecycle work
+  - `89f4fb116428d6c3c97c7ee561378695b60f1ee6` — fix(wireless): skip authenticator without active VIF
+- This checkpoint updates the handoff and root development log in one documentation commit; production source is unchanged from `f120a979d10cabb560efceeab8d40189f0233a7a`.
 
 ## Active task
 
-This session continued the wireless/RADIUS and network-control maintenance work.
+This session completed two production-source defect slices after restoring the prior handoff.
 
-Completed source work in the recent history includes:
-- Radio/guest schedule keys are resolved from a single NVRAM transaction, with close/read failures propagated fail-closed.
-- RTL8367C MIB dump prototype and checker alignment.
-- LAN switch VLAN, speed/flow, jumbo/green/EEE, storm-control, Ethernet LED and bridge multicast settings are read as atomic snapshots before corresponding hardware writes.
-- 802.1X startup uses the effective radio schedule target rather than only the raw enable flag; the workflow source contract was refreshed to test that behavior.
+- **802.1X main-interface readiness:** `find_wlan_if_up()` is a generic first-up VIF selector (main AP, guest, AP-client, WDS); it cannot prove that the exact main AP VIF used by `rt2860apd` / `rtinicapd` is up. Commit `0b5e8b789c5d0d068e6341d4f5fd47ab2a6fe969` now probes `IFNAME_5G_MAIN` / `IFNAME_2G_MAIN` directly, treats `ENODEV` as absent/not-ready, preserves other probe failures and launches the authenticator only when the bound main AP is up. The generic selector remains for per-radio RSSI settings. The policy test covers up/down/absent/permission/unknown/invalid-output cases.
+- **RTL8367C register readback:** `rtk_hal_read_reg()` already filled `reg_val` after successful SMI read, but `ei_ioctl()` did not copy the modified ioctl struct back. Commit `38529ced720ae9b3d2ff1907ce822f1351d9c872` adds success-only copy-back for `SW_IOCTL_READ_REG`; it drops `page_lock` around `copy_to_user()`, reacquires it for the common epilogue and maps copy failure to `-EFAULT`.
+- **RTL8367C PHY register readback:** `rtk_hal_get_phy_reg()` read a local value but only printed it. Commit `f120a979d10cabb560efceeab8d40189f0233a7a` publishes `data->reg_val` only after SDK success and extends the same lock-safe ioctl copy-back to `SW_IOCTL_GET_PHY_REG`.
+- The stale source-checker assertions in the first wireless/RAETH attempts were corrected by `47a2830b27bdebdd2160b91366bc2801d5fe6a60` and `06fb2ea0bfdc85becb38c8e1384e92aac594badd`. Do not revert those follow-ups.
 
-A proposed early return when `find_wlan_if_up()` returns NULL was examined and not retained: the existing late NULL guard occurs after the authenticator daemon launch, which may be intentional for daemon-driven VIF bring-up. Do not move that guard ahead of daemon startup without proving the driver's VIF creation sequence.
+The old note claiming the NULL guard was after daemon launch is stale and superseded: the current source has a pre-auth generic VIF guard plus the new exact main-AP readiness gate. The startup-order question was traced to the RC service entry points; continue preserving the established sequence.
 
 ## Prior source milestones
 
@@ -109,16 +107,18 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- The latest source baseline is `89f4fb116428d6c3c97c7ee561378695b60f1ee6`; inspect Actions for runs attached to this exact SHA, not runs attached to its parent or sibling commits.
-- The previous 802.1X schedule change initially exposed a stale source-contract assertion (the test still expected a raw `wl_radio_x/rt_radio_x` read). The workflow contract was updated in the subsequent commit; record the latest exact-SHA result from GitHub Actions before treating it as PASS.
-- Firmware cross-target compilation, flashing, and runtime testing on physical routers have not been performed in this ChatGPT session. Static source-contract checks and GitHub Actions are not substitutes for device validation.
-- No CI outcome is claimed here unless it is reported for the exact main SHA above.
+- Current documentation head before this checkpoint is `06fb2ea0bfdc85becb38c8e1384e92aac594badd`; latest production-source baseline is `f120a979d10cabb560efceeab8d40189f0233a7a`.
+- Wireless source SHA `0b5e8b789c5d0d068e6341d4f5fd47ab2a6fe969`: XY-C1 #48471092612 passed Build XY-C1, TRX verification and artifact upload (L3 for the wireless change only). Follow-up Wireless radio state #48471288649, AI handoff #48471288608 and workflow-size guard #48471288536 passed.
+- Raw register readback SHA `38529ced720ae9b3d2ff1907ce822f1351d9c872`: Switch CLI regression #48472595963 passed. XY-C1 #48472595989 was still at Build XY-C1/in_progress at last poll; TRX/artifact steps had not started.
+- Combined raw+PHY register readback SHA `f120a979d10cabb560efceeab8d40189f0233a7a`: first Switch CLI run #48472766522 failed at a stale checker assertion after the GNU89 policy and preceding checks passed. Checker correction is in `06fb2ea0bfdc85becb38c8e1384e92aac594badd`; its Switch CLI run #48472897321 and AI handoff run #48472897332 passed. Exact-source XY-C1 #48472766412 was still at Build XY-C1/in_progress at last poll; TRX/artifact remain pending.
+- Therefore L3 is verified for the 802.1X main-AP gate only. The RAETH raw/PHY ioctl production changes do not yet have a completed same-SHA Build + TRX + artifact result. No physical-router L4 validation has been performed.
+- Do not transfer a green checker-only descendant onto a different production SHA. All build/test claims must remain attached to the exact SHA shown above.
 
 ## Exact first action for the next GPT
 
-1. Continue the Wi-Fi lifecycle audit at `stop_8021x_wl/rt`, `stop_wifi_all_wl/rt`, and the rollback branches of `restart_wifi_wl/rt`. Trace whether authenticator termination failures are observable and whether partial-stop rollback restores the correct band/APCLI/guest state.
-2. Preserve the current `start_8021x_wl/rt` ordering until the driver's daemon/VIF bring-up semantics are established; a NULL result from the pre-daemon `find_wlan_if_up()` is not by itself proof that daemon startup should be skipped.
-3. For any confirmed defect, make one narrow source fix, add a regression contract/test, build a complete Git tree, commit, update `main` with `expected_sha` and `force=false`, then query Actions for that exact commit SHA.
+1. First poll exact production-source XY-C1 runs #48472766412 (SHA `f120a979d10cabb560efceeab8d40189f0233a7a`, contains both READ_REG and GET_PHY_REG fixes) and #48472595989 (SHA `38529ced720ae9b3d2ff1907ce822f1351d9c872`). Inspect Build, TRX verification and artifact upload individually; only #48472766412 can establish L3 for the combined current RAETH source changes.
+2. Continue a bounded contract mapping of `SW_IOCTL_GET_PHY_STATUS` and the QoS GET commands in `rtk_hal.c`. Current handlers print diagnostic values and do not visibly publish all outputs in `ra_switch_ioctl_data`; in-tree userland callers were not located in this review. Determine whether those calls are intentionally kernel-log diagnostics or have a real userspace output contract before changing UAPI/driver behavior. Do not invent a packed return ABI.
+3. If that mapping has no concrete defect, advance to the next distinct P1 item in `REFACTOR_ROADMAP.md`; do not repeat the completed wireless stop/rollback review or the SDK getter-status scan. For each confirmed defect, add focused regression coverage, commit one complete tree to main with a non-forced expected-SHA update, and inspect exact-head Actions.
 
 ## Mandatory handoff checkpoint
 

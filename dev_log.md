@@ -3,7 +3,7 @@
 
 - The adjacent `SW_IOCTL_GET_PHY_REG` getter exposed the same lost-output contract: `rtk_hal_get_phy_reg()` read into a local value and printed it, but did not fill `reg_val`; the RAETH dispatcher also did not copy its request struct back.
 - Successful PHY register reads now publish `data->reg_val`, and the existing lock-safe userspace copyback handles both `SW_IOCTL_READ_REG` and `SW_IOCTL_GET_PHY_REG`. Failed SDK reads return before modifying the output field.
-- Extended the focused source checker to verify both dispatcher-to-HAL paths and both success-only output assignments; added the HAL source to the workflow path filters. This follow-up is source-level only until exact-SHA checks finish.
+- Extended the focused source checker to verify both dispatcher-to-HAL paths and both success-only output assignments; added the HAL source to the workflow path filters. Exact f120 Switch CLI #48472766522 failed only at the stale checker assertion; the repaired checker passed on follow-up SHA `06fb2ea0bfdc85becb38c8e1384e92aac594badd` (#48472897321), and AI handoff #48472897332 passed. Exact production-source XY-C1 #48472766412 remained at Build XY-C1/in_progress at last poll; TRX/artifact pending.
 
 ---
 
@@ -11,7 +11,7 @@
 
 - `rtk_hal_read_reg()` correctly populated `ra_switch_ioctl_data.reg_val` after a successful SMI read, but `ei_ioctl()` only copied the request from `ifr->ifr_data` and never copied the updated struct back. Thus `SW_IOCTL_READ_REG` completed successfully without returning the requested value to its caller.
 - `RAETH_SW_IOCTL` now copies the updated request struct back only for a successful `SW_IOCTL_READ_REG`. It releases `page_lock` around `copy_to_user()` (which may sleep), reacquires the lock for the common epilogue, and reports `-EFAULT` on a failed userspace writeback. Failed SMI reads still return before publishing a value.
-- Added `scripts/check_raeth_sw_ioctl_readback.py` and wired it into the switch ioctl regression workflow for both push and pull-request path filters. This is a host source-contract test; exact-head Actions and firmware validation remain pending.
+- Added `scripts/check_raeth_sw_ioctl_readback.py` and wired it into the switch ioctl regression workflow for both push and pull-request path filters. Exact Switch CLI #48472595963 passed on this SHA; production-source XY-C1 #48472595989 was still at Build XY-C1/in_progress at last poll (TRX/artifact pending). No L3 claim for this RAETH change until the combined later source SHA is built.
 
 ---
 
@@ -20,7 +20,7 @@
 - `find_wlan_if_up()` returns the first administratively-up VIF in priority order: main AP, guest AP, AP-client and WDS. The 802.1X launch path used that generic result as proof of readiness even though `rt2860apd` and `rtinicapd` are explicitly bound to `IFNAME_5G_MAIN` and `IFNAME_2G_MAIN`. A live guest/APCLI/WDS with the main AP down could therefore launch an authenticator against a down/nonexistent main interface.
 - Both startup paths now probe the exact main AP flags and only read the auth selector / launch the daemon when that VIF is up. `ENODEV` means the optional main VIF is absent; other probe errors fail closed and remain visible. Generic first-up VIF selection remains for per-radio RSSI settings.
 - Added GNU89 policy coverage for main-up, main-down, absent, permission-error, unknown-error and invalid-output cases.
-- First exact-head run `48471092713` compiled and ran the policy tests successfully, then the production-source checker failed because its new regression marker omitted the `wireless_` prefix. Corrected the checker to match the actual test function; rerun the full source contract on the follow-up SHA. Updated the wireless workflow source contract to require the exact main interface probe before authenticator startup. Follow-up Wireless radio state #48471288649 and AI handoff contract #48471288608 passed; workflow-size guard #48471288536 passed. The production-source XY-C1 build for SHA `0b5e8b7` remains in progress as run #48471092612; the docs/checker-only follow-up did not rerun the firmware build. No firmware/TRX or physical-router claim yet.
+- First exact-head run #48471092713 compiled and ran the policy tests, then its production-source checker failed because the expected regression marker omitted the `wireless_` prefix. Follow-up Wireless radio state #48471288649, AI handoff #48471288608 and workflow-size guard #48471288536 passed. Exact production-source XY-C1 #48471092612 passed Build, TRX verification and artifact upload for SHA `0b5e8b789c5d0d068e6341d4f5fd47ab2a6fe969`; this L3 claim applies only to the wireless change. No physical-router L4 claim.
 
 ---
 
