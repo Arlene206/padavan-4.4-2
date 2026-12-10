@@ -57,9 +57,18 @@ wireless_restart_apcli_wan_reconnect_required(int primary_is_5g,
                                                int peer_restarted,
                                                int peer_radio_on)
 {
-    return wireless_restart_apcli_wan_transition_action(
-        primary_is_5g, primary_radio_on, wisp_band, peer_restarted,
-        peer_radio_on, 1) == WIRELESS_RESTART_APCLI_WAN_RECONNECT;
+    int peer_is_5g;
+
+    if ((primary_is_5g != 0 && primary_is_5g != 1) ||
+        (wisp_band != 0 && wisp_band != 1))
+        return 0;
+
+    peer_is_5g = primary_is_5g ? 0 : 1;
+    if (!!primary_radio_on && wisp_band == primary_is_5g)
+        return 1;
+
+    return !!peer_restarted && !!peer_radio_on &&
+           wisp_band == peer_is_5g;
 }
 
 

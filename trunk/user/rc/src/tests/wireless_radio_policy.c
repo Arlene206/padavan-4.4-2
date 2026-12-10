@@ -843,7 +843,6 @@ test_startup_cleanup_failure_triggers_guest_fail_closed(void)
 	return 0;
 }
 
-
 static int
 test_apcli_wan_action_stops_unavailable_selected_radio(void)
 {
@@ -1681,7 +1680,7 @@ main(void)
 	    test_apcli_forced_reenable_failure_is_reported() ||
 	    test_apcli_wan_action_stops_unavailable_selected_radio() ||
 	    test_apcli_wan_recovery_failure_is_reported() ||
-    test_startup_cleanup_failure_triggers_guest_fail_closed() ||
+	    test_startup_cleanup_failure_triggers_guest_fail_closed() ||
 	    test_inic_monitor_launch_failure_is_sticky() ||
 	    test_inic_force_disable_interface_failure_is_sticky() ||
 	    test_radio_notification_noop_is_success_only_when_already_at_target() ||
