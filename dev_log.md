@@ -1,3 +1,11 @@
+## 2026-12-10 — Correct AP-client association timeout polling bound
+
+- `wait_apcli_connected(..., 3)` used `i <= wait_sec * 2`, performing seven 500 ms sleeps (3.5 seconds) instead of the requested six (3 seconds). The timeout-to-poll conversion is now shared and saturates above `INT_MAX / 2`, avoiding signed multiplication overflow if the helper is reused with a large value.
+- Added GNU89 policy cases for negative/zero, 1-second, 3-second, half-range and saturated inputs; the APCLI source checker now requires the bounded poll count and strict `<` loop condition. The existing workflow already path-filters these source, test and checker files.
+- Exact-SHA APCLI Actions pending; XY-C1 firmware validation for the preceding BCrelay head was still running when this slice began. Physical-router L4 remains unperformed.
+
+---
+
 ## 2026-12-10 — Centralize the existing BCrelay unbound-socket guard
 
 - A follow-up source review found that the previous bind-race slice already skipped `sock_nr < 0` in the outgoing fan-out; the previous entry overstated this as a missing guard. The extra condition added in that slice was redundant rather than a newly discovered runtime defect.

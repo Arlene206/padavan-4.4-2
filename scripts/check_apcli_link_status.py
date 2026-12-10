@@ -27,6 +27,8 @@ def main() -> None:
     ralink = (RC / "ralink.c").read_text()
     wan = (RC / "net_wan.c").read_text()
     rc_header = (RC / "rc.h").read_text()
+    apcli_wait_policy = (RC / "apcli_wait_policy.h").read_text()
+    apcli_wait_test = (RC / "tests/apcli_wait_policy.c").read_text()
     workflow = (ROOT / ".github/workflows/apcli-link-status.yml").read_text()
     xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
 
@@ -51,7 +53,16 @@ def main() -> None:
     assert "if (status != 0)" in wisp_body
     assert "return status;" in wisp_body
 
+    poll_count_body = function_body(apcli_wait_policy, "rc_wan_apcli_wait_poll_count(int wait_sec)")
+    assert "wait_sec <= 0" in poll_count_body
+    assert "wait_sec > INT_MAX / 2" in poll_count_body
+    assert "return wait_sec * 2;" in poll_count_body
+    assert "rc_wan_apcli_wait_poll_count(3) == 6" in apcli_wait_test
+    assert "rc_wan_apcli_wait_poll_count(INT_MAX) == INT_MAX" in apcli_wait_test
     wait_body = function_body(wan, "wait_apcli_connected(const char *ifname, int wait_sec)")
+    assert "poll_count = rc_wan_apcli_wait_poll_count(wait_sec)" in wait_body
+    assert "i < poll_count" in wait_body
+    assert "i <= (wait_sec * 2)" not in wait_body
     assert "get_apcli_connected_status(ifname, &connected)" in wait_body
     assert "if (status != 0)" in wait_body
     assert "errno = status;" in wait_body

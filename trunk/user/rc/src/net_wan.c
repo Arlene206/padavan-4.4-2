@@ -2957,8 +2957,9 @@ static int
 wait_apcli_connected(const char *ifname, int wait_sec)
 {
 	int i, connected, status;
+	int poll_count = rc_wan_apcli_wait_poll_count(wait_sec);
 
-	for (i = 0; i <= (wait_sec * 2); i++) {
+	for (i = 0; i < poll_count; i++) {
 		if (service_wait_microseconds(500000U) != 0)
 			return -1;
 		status = get_apcli_connected_status(ifname, &connected);
