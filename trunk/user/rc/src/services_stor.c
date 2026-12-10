@@ -77,6 +77,7 @@
 #include "storage_home_link_policy.h"
 #include "storage_media_link_policy.h"
 #include "storage_nfs_export_policy.h"
+#include "storage_nfs_module_unload_policy.h"
 #include "config_file_sync.h"
 #include "storage_service_stop_policy.h"
 #include "storage_service_enable_policy.h"
@@ -3076,12 +3077,73 @@ acl_nvram_error:
 	return -1;
 }
 
+/*
+ * Module refcount and rmmod return values alone are ambiguous: a missing
+ * refcnt file can mean either an absent module or an unreadable sysfs entry,
+ * while module_smart_unload() reports both "busy" and "removed" as success.
+ * Verify sysfs presence and refcount before and after each best-effort request,
+ * but never turn a busy/unknown module into a storage-eject failure.
+ */
+static void
+storage_nfs_unload_kernel_module(const char *module_name)
+{
+	int module_status, refcount, command_status;
+	int final_status, final_refcount;
+	enum storage_nfs_module_unload_state state;
+
+	module_status = is_module_loaded_status(module_name);
+	refcount = module_status > 0 ? get_module_refcount(module_name) : -1;
+	state = storage_nfs_module_unload_preflight(module_status, refcount);
+	switch (state) {
+	case STORAGE_NFS_MODULE_UNLOAD_ABSENT:
+		return;
+	case STORAGE_NFS_MODULE_UNLOAD_BUSY:
+		logmessage("Storage", "NFS kernel module %s remains loaded (refcount=%d)",
+			   module_name, refcount);
+		return;
+	case STORAGE_NFS_MODULE_UNLOAD_UNKNOWN:
+		logmessage("Storage", "cannot inspect NFS kernel module %s before unload (module status=%d, refcount=%d); leaving it loaded",
+			   module_name, module_status, refcount);
+		return;
+	case STORAGE_NFS_MODULE_UNLOAD_ATTEMPT:
+		break;
+	default:
+		return;
+	}
+
+	command_status = module_smart_unload(module_name, 0);
+	final_status = is_module_loaded_status(module_name);
+	final_refcount = final_status > 0 ? get_module_refcount(module_name) : -1;
+	state = storage_nfs_module_unload_postflight(final_status, final_refcount);
+	switch (state) {
+	case STORAGE_NFS_MODULE_UNLOAD_REMOVED:
+		return;
+	case STORAGE_NFS_MODULE_UNLOAD_BUSY:
+		logmessage("Storage", "NFS kernel module %s remains loaded because it is in use (refcount=%d, unload status=%d)",
+			   module_name, final_refcount, command_status);
+		return;
+	case STORAGE_NFS_MODULE_UNLOAD_FAILED:
+		logmessage("Storage", "NFS kernel module %s unload did not remove the module (status=%d, refcount=%d)",
+			   module_name, command_status, final_refcount);
+		return;
+	case STORAGE_NFS_MODULE_UNLOAD_UNKNOWN:
+	default:
+		logmessage("Storage", "cannot verify NFS kernel module %s unload (module status=%d, refcount=%d, command status=%d)",
+			   module_name, final_status, final_refcount, command_status);
+		return;
+	}
+}
+
 void unload_nfsd(void)
 {
-	module_smart_unload("nfsd", 0);
-	module_smart_unload("exportfs", 0);
-	module_smart_unload("lockd", 0);
-	module_smart_unload("sunrpc", 0);
+	int saved_errno = errno;
+
+	/* Preserve dependency order and keep cleanup best-effort. */
+	storage_nfs_unload_kernel_module("nfsd");
+	storage_nfs_unload_kernel_module("exportfs");
+	storage_nfs_unload_kernel_module("lockd");
+	storage_nfs_unload_kernel_module("sunrpc");
+	errno = saved_errno;
 }
 
 /*

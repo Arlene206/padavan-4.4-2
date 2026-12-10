@@ -15,6 +15,8 @@ on:
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/storage_nfs_export_policy.h"
       - "trunk/user/rc/src/tests/storage_nfs_export_policy.c"
+      - "trunk/user/rc/src/storage_nfs_module_unload_policy.h"
+      - "trunk/user/rc/src/tests/storage_nfs_module_unload_policy.c"
   pull_request:
     paths:
       - ".github/workflows/nfsd-start-stability.yml"
@@ -28,6 +30,8 @@ on:
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/storage_nfs_export_policy.h"
       - "trunk/user/rc/src/tests/storage_nfs_export_policy.c"
+      - "trunk/user/rc/src/storage_nfs_module_unload_policy.h"
+      - "trunk/user/rc/src/tests/storage_nfs_module_unload_policy.c"
   workflow_dispatch:
 
 permissions:
@@ -57,6 +61,14 @@ jobs:
             trunk/user/rc/src/tests/service_wait_policy.c \
             -o /tmp/service-wait-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/service-wait-policy
+      - name: Compile and exercise best-effort NFS module unload postconditions
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/storage_nfs_module_unload_policy.c \
+            -o /tmp/storage-nfs-module-unload-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/storage-nfs-module-unload-policy
       - name: Verify RC command-status propagation and workflow path filters
         run: |
           python3 - <<'PY'
@@ -70,6 +82,8 @@ jobs:
           policy = Path("trunk/user/rc/src/storage_nfs_export_policy.h").read_text()
           policy_test = Path("trunk/user/rc/src/tests/storage_nfs_export_policy.c").read_text()
           workflow = Path(".github/workflows/nfsd-start-stability.yml").read_text()
+          module_unload_policy = Path("trunk/user/rc/src/storage_nfs_module_unload_policy.h").read_text()
+          module_unload_test = Path("trunk/user/rc/src/tests/storage_nfs_module_unload_policy.c").read_text()
           xy_workflow = Path(".github/workflows/xy-c1-firmware-validation.yml").read_text()
           lifecycle_test = Path("trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh").read_text()
 
@@ -262,6 +276,26 @@ jobs:
               assert prerequisite in reload
           assert "process inventory is unknown" in reload
           assert "/sbin/exportfs -r ||" in reload and "return 1" in reload
+
+          assert '#include "storage_nfs_module_unload_policy.h"' in service
+          unload_module = function_body(service, "storage_nfs_unload_kernel_module(const char *module_name)")
+          assert "is_module_loaded_status(module_name)" in unload_module
+          assert "get_module_refcount(module_name)" in unload_module
+          assert "storage_nfs_module_unload_preflight(module_status, refcount)" in unload_module
+          assert "module_smart_unload(module_name, 0)" in unload_module
+          assert "storage_nfs_module_unload_postflight(final_status, final_refcount)" in unload_module
+          for outcome in ("ABSENT", "ATTEMPT", "BUSY", "REMOVED", "FAILED", "UNKNOWN"):
+              assert "STORAGE_NFS_MODULE_UNLOAD_" + outcome in unload_module
+          unload_nfsd = function_body(service, "void unload_nfsd(void)")
+          for module_name in ("nfsd", "exportfs", "lockd", "sunrpc"):
+              assert 'storage_nfs_unload_kernel_module("' + module_name + '")' in unload_nfsd
+          assert unload_nfsd.index('storage_nfs_unload_kernel_module("nfsd")') < unload_nfsd.index('storage_nfs_unload_kernel_module("sunrpc")')
+          assert "int saved_errno = errno;" in unload_nfsd and "errno = saved_errno;" in unload_nfsd
+          assert "module_status < 0 || refcount < 0" in module_unload_policy
+          assert "module_status == 0" in module_unload_policy
+          for outcome in ("ABSENT", "ATTEMPT", "BUSY", "REMOVED", "FAILED", "UNKNOWN"):
+              assert "STORAGE_NFS_MODULE_UNLOAD_" + outcome in module_unload_test
+          assert "NFS module unload preflight/postcondition policy: PASS" in module_unload_test
 
           stop_nfsd_locked = function_body(service, "stop_nfsd_locked(void)")
           assert "errno = 0;" in stop_nfsd_locked

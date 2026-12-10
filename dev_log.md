@@ -1,3 +1,10 @@
+## 2026-12-10 — Verify NFS kernel-module unload postconditions without changing best-effort teardown
+
+- `unload_nfsd()` previously discarded every `module_smart_unload()` result. The shared helper cannot distinguish an absent module from an unreadable `refcnt` file, and its positive result covers both an in-use module and a successful removal.
+- Added an NFS-specific preflight/postflight: check `is_module_loaded_status()` before interpreting refcount, skip unload when the module is already absent, busy or uninspectable, request removal only at zero references, then verify sysfs presence/refcount afterwards. Logs now distinguish busy, unknown and failed removal. Dependency order and the `void` best-effort API are preserved; cleanup remains non-blocking for safe storage removal, and the caller's `errno` is restored.
+- Added a GNU89 policy regression for absent/unknown/busy/attempt and removed/unknown/busy/failed postconditions. The NFS workflow compiles it with `-Wall -Wextra -Werror` plus ASan/UBSan and checks production integration.
+- Exact-head NFS and XY-C1 firmware validation will be checked for the resulting commit. Hardware L4 remains NOT VERIFIED.
+
 ## 2026-12-10 — Retry Optware host-link recovery after /opt is already detached
 
 - opt-umount.sh previously returned success immediately when /opt was not mounted. If a prior teardown had unmounted /opt but failed while restoring /home/admin or /etc/localtime, the storage caller correctly refused detach once, but its retry skipped the outstanding host-link recovery and could detach the backing device with dangling links.
