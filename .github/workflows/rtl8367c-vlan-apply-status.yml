@@ -10,6 +10,7 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/rtl8367c_status_steps_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/rtl8367c/rtl8367c_status_steps_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/rtl8367c/include/rtk_hal.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_proc.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/rtl8367c_vlan_mode_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/rtl8367c/rtl8367c_vlan_mode_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/rtl8367c_vlan_apply_policy.c"

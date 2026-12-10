@@ -30,7 +30,7 @@ void debug_proc_exit(void);
 
 int tso_len_update(int tso_len);
 int num_of_txd_update(int num_of_txd);
-void rtk_hal_dump_mib(void);
+int rtk_hal_dump_mib(void);
 #ifdef CONFIG_RAETH_LRO
 int lro_stats_update(struct net_lro_mgr *lro_mgr, bool all_flushed);
 #endif
