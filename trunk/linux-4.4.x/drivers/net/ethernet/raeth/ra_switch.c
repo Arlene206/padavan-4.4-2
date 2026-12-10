@@ -16,6 +16,7 @@
 #include "ra_mac.h"
 #include "raeth_reg.h"
 #include "raeth_trgmii_calibration_policy.h"
+#include "rtl8367c_phy_power_policy.h"
 #include <linux/spinlock.h>
 #include <linux/irqdomain.h>
 #include <linux/of_irq.h>
@@ -5555,6 +5556,38 @@ int init_rtl8367s(void)
 	return 0;
 }
 
+/*
+ * The RTL8367C SDK changes the common port-enable state before walking each
+ * UTP PHY's BMCR. An MDIO error partway through that walk can leave a prefix
+ * enabled; retry whole-switch power-off and preserve the original error.
+ */
+static int
+rtl8367s_phy_power_set(void *context, int power_on)
+{
+	(void)context;
+	return rtk_port_phyEnableAll_set(power_on ? ENABLED : DISABLED);
+}
+
+static int
+rtl8367s_phy_enable_all(void)
+{
+	int rollback_status = RT_ERR_OK;
+	int status;
+
+	status = rtl8367c_phy_power_enable_with_rollback(
+		rtl8367s_phy_power_set, NULL, &rollback_status);
+	if (status != RT_ERR_OK) {
+		if (rollback_status != RT_ERR_OK)
+			pr_err("RTL8367C PHY enable failed (status=%d); power-off retry also failed (status=%d)\n",
+			       status, rollback_status);
+		else
+			pr_err("RTL8367C PHY enable failed (status=%d); power-off retry completed\n",
+			       status);
+	}
+
+	return status;
+}
+
 int set_rtl8367s_sgmii(void)
 {
 	rtk_port_mac_ability_t mac_cfg;
@@ -5573,9 +5606,18 @@ int set_rtl8367s_sgmii(void)
 	mac_cfg.nway = DISABLED;
 	mac_cfg.txpause = ENABLED;
 	mac_cfg.rxpause = ENABLED;
-	rtk_port_macForceLinkExt_set(EXT_PORT0, mode, &mac_cfg);
-	rtk_port_sgmiiNway_set(EXT_PORT0, DISABLED);
-	rtk_port_phyEnableAll_set(ENABLED);
+	status = rtk_port_macForceLinkExt_set(EXT_PORT0, mode, &mac_cfg);
+	if (status != RT_ERR_OK)
+		return status;
+
+	status = rtk_port_sgmiiNway_set(EXT_PORT0, DISABLED);
+	if (status != RT_ERR_OK)
+		return status;
+
+	status = rtl8367s_phy_enable_all();
+	if (status != RT_ERR_OK)
+		return status;
+
 	return 0;
 }
 
@@ -5597,9 +5639,18 @@ int set_rtl8367s_rgmii(void)
 	mac_cfg.nway = DISABLED;
 	mac_cfg.txpause = ENABLED;
 	mac_cfg.rxpause = ENABLED;
-	rtk_port_macForceLinkExt_set(EXT_PORT1, mode, &mac_cfg);
-	rtk_port_rgmiiDelayExt_set(EXT_PORT1, 1, 3);
-	rtk_port_phyEnableAll_set(ENABLED);
+	status = rtk_port_macForceLinkExt_set(EXT_PORT1, mode, &mac_cfg);
+	if (status != RT_ERR_OK)
+		return status;
+
+	status = rtk_port_rgmiiDelayExt_set(EXT_PORT1, 1, 3);
+	if (status != RT_ERR_OK)
+		return status;
+
+	status = rtl8367s_phy_enable_all();
+	if (status != RT_ERR_OK)
+		return status;
+
 	return 0;
 }
 
