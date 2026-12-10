@@ -65,11 +65,14 @@ jobs:
                   f'"{marker}",nvram_set_int_temp)'
               )
               assert call in compact, signature
+              marker_pos = compact.index("wireless_restart_publish_marker(")
               stop_positions = [
                   compact.index("".join(item.split())) for item in stop_calls
               ]
-              last_stop = max(stop_positions)
-              marker_pos = compact.index("wireless_restart_publish_marker(")
+              pre_marker_stops = [position for position in stop_positions
+                                  if position < marker_pos]
+              assert pre_marker_stops, signature
+              last_stop = max(pre_marker_stops)
               error_pos = compact.index("if(marker_status!=0)", marker_pos)
               merge_call = "wireless_radio_restart_status(restart_status,marker_status)"
               merge_pos = compact.index(merge_call, error_pos)

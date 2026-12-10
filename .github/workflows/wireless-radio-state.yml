@@ -1444,7 +1444,14 @@ jobs:
               # the normal startup gate; validate the normal path after it.
               own_auth_pos = body.index(own_auth, gate_pos)
               assert gate_pos < own_auth_pos
-              assert body.index(own_stop + " < 0", body.index(gate)) < body.index("return -1;", body.index(gate))
+              cleanup_assignment = "rollback_status = " + own_stop + ";"
+              cleanup_pos = body.index(cleanup_assignment, gate_pos)
+              cleanup_guard = body.index(
+                  "wireless_restart_start_failure_requires_guest_fail_closed(",
+                  cleanup_pos,
+              )
+              cleanup_return = body.index("return -1;", cleanup_guard)
+              assert cleanup_pos < cleanup_guard < cleanup_return
               peer_gate = "if (" + peer_helpers[0] + " < 0 ||"
               assert peer_gate in body, f"{name}: DBDC peer startup failures must be propagated"
               peer_pos = body.index(peer_gate)
@@ -1453,7 +1460,13 @@ jobs:
               # authentication is not launched until all peer interfaces start.
               auth_cleanup = "if (" + own_auth.replace("start_", "stop_", 1) + " != 0)"
               assert peer_pos < body.index(auth_cleanup, peer_pos) < peer_failure
-              assert body.index(peer_stop + " < 0", peer_pos) < peer_failure
+              peer_cleanup_assignment = "rollback_status = " + peer_stop + ";"
+              peer_cleanup_pos = body.index(peer_cleanup_assignment, peer_pos)
+              peer_cleanup_guard = body.index(
+                  "wireless_restart_start_failure_requires_guest_fail_closed(",
+                  peer_cleanup_pos,
+              )
+              assert peer_cleanup_pos < peer_cleanup_guard < peer_failure
 
           assert (
               "wireless_restart_start_failure_requires_guest_fail_closed" in policy
