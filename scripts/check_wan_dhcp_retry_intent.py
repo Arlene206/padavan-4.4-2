@@ -7,6 +7,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/rc/src/net_wan.c"
 source = SOURCE.read_text()
+TRANSITION_POLICY = (ROOT / "trunk/user/rc/src/dhcp_wan_route_transition_policy.h").read_text()
 
 
 def require(condition: bool, message: str) -> None:
@@ -97,16 +98,30 @@ require(
 delete_default = function_region("wan_dhcp_delete_old_default_route")
 require(
     "context->remove_dhcp_routes" in delete_default and
-    "dhcp_wan_route_transition_old_default_is_manifest_owned(" in delete_default and
+    "dhcp_wan_route_transition_old_default_is_manifest_direct(" in delete_default and
     "return 0;" in delete_default,
-    "manifest-owned classless defaults are deleted only through shared-owner cleanup",
+    "manifest-owned direct classless defaults are deleted only through the owner manifest",
 )
 require(
-    "dhcp_wan_route_transition_old_default_is_manifest_owned(" in route_restore and
+    "dhcp_wan_route_transition_old_default_is_manifest_direct(" in route_restore and
     "context->old_routes_rfc" in route_restore and
     "context->old_routes_ms" in route_restore and
-    "!old_default_in_manifest" in route_restore,
-    "classless defaults are restored only by their DHCP owner manifest",
+    "!old_default_is_manifest_direct" in route_restore,
+    "only direct classless defaults suppress the separate legacy gateway restore",
+)
+direct_default_helper_start = TRANSITION_POLICY.index("dhcp_wan_route_transition_old_default_is_manifest_direct(")
+direct_default_helper_end = TRANSITION_POLICY.index("\\n}", direct_default_helper_start)
+direct_default_helper = TRANSITION_POLICY[direct_default_helper_start:direct_default_helper_end]
+require(
+    'strcmp(old_gateway, "0.0.0.0")' in direct_default_helper and
+    'strcmp(classless_gateway, "0.0.0.0")' in direct_default_helper,
+    "only exact direct classless /0 suppresses the separate interface-metric default",
+)
+viptv_deconfig = function_region("manv_route_deconfig")
+require(
+    "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway) &&" in viptv_deconfig and
+    "dhcp_wan_route_transition_old_default_is_manifest_direct(old_gateway, route_storage[1], route_storage[2])" in viptv_deconfig,
+    "IPTV deconfig leaves direct manifest defaults to owner cleanup but deletes separate unicast defaults",
 )
 snapshot_restore = function_region("wan_dhcp_restore_dhcp_route_snapshot")
 wan_bound = function_region("udhcpc_bound")

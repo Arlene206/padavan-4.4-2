@@ -702,9 +702,12 @@ jobs:
           restore_address = body(source, "wan_dhcp_restore_old_address(void *opaque)")
           assert "wan_dhcp_interface_set" in restore_address and "wan_dhcp_interface_clear" in restore_address
           restore_routes = body(source, "wan_dhcp_restore_old_routes(void *opaque)")
+          viptv_deconfig = body(source, "manv_route_deconfig(char *man_ifname)")
+          assert "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway) &&" in viptv_deconfig
+          assert "dhcp_wan_route_transition_old_default_is_manifest_direct(old_gateway, route_storage[1], route_storage[2])" in viptv_deconfig
           delete_default = body(source, "wan_dhcp_delete_old_default_route(void *opaque)")
           assert "context->remove_dhcp_routes" in delete_default
-          assert "dhcp_wan_route_transition_old_default_is_manifest_owned(" in delete_default
+          assert "dhcp_wan_route_transition_old_default_is_manifest_direct(" in delete_default
           assert "return 0;" in delete_default
           assert "route_add(ifname, context->route_metric" in restore_routes
           assert "if (context->restore_host_route &&" in restore_routes
@@ -715,8 +718,8 @@ jobs:
           assert "dhcp_wan_route_setup_retry_required(int route_setup_status)" in route_policy
           assert "dhcp_wan_bound_retry_required(int lease_error, int route_setup_status," in route_policy
           assert "test_lease_error_forces_renew_rebind" in route_retry_test
-          assert "test_classless_default_is_manifest_owned_for_rollback" in route_retry_test
-          assert "test_classless_default_is_manifest_owned_for_rollback();" in route_retry_test
+          assert "test_classless_direct_default_suppresses_legacy_gateway_route" in route_retry_test
+          assert "test_classless_direct_default_suppresses_legacy_gateway_route();" in route_retry_test
           assert "dhcp_wan_bound_retry_required(EADDRINUSE, 0, 0)" in route_retry_test
           assert "dhcp_wan_bound_retry_required(0, EIO, 0)" in route_retry_test
           assert "dhcp_wan_bound_retry_required(0, 0, EIO)" in route_retry_test
@@ -724,8 +727,8 @@ jobs:
           assert "control_dhcp_routes((char *)prefix, (char *)routes" in restore_snapshot
           assert "context->interface_context->ifname, 0, 1" in restore_snapshot
           assert "dhcp_wan_route_transition_restore_dhcp_snapshot(" in restore_routes
-          assert "old_default_in_manifest" in restore_routes
-          assert "dhcp_wan_route_transition_old_default_is_manifest_owned(" in restore_routes
+          assert "old_default_is_manifest_direct" in restore_routes
+          assert "dhcp_wan_route_transition_old_default_is_manifest_direct(" in restore_routes
           assert "context->old_routes" in restore_routes
           assert "context->old_routes_rfc" in restore_routes
           assert "context->old_routes_ms" in restore_routes

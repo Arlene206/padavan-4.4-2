@@ -63,14 +63,24 @@ dhcp_wan_route_transition_old_gateway_is_valid_or_direct(const char *gateway)
  * route manifest. Do not separately manipulate the same kernel tuple: the
  * manifest tracks shared references across DHCP owners.
  */
+/*
+ * A direct classless /0 is installed only through the DHCP route manifest:
+ * the gateway helper intentionally does not add a second default for the
+ * exact 0.0.0.0 next-hop sentinel. Do not delete or recreate that absent
+ * legacy route during transition rollback.
+ *
+ * A unicast classless /0 may coexist with a separate legacy gateway default
+ * at the interface metric (WAN/MAN/IPTV). That route differs from the metric-0
+ * manifest entry and must retain its normal delete/restore lifecycle.
+ */
 static inline int
-dhcp_wan_route_transition_old_default_is_manifest_owned(
+dhcp_wan_route_transition_old_default_is_manifest_direct(
 	const char *old_gateway, const char *routes_rfc, const char *routes_ms)
 {
 	const char *routes;
 	char classless_gateway[INET_ADDRSTRLEN];
 
-	if (!old_gateway || !old_gateway[0])
+	if (!old_gateway || strcmp(old_gateway, "0.0.0.0") != 0)
 		return 0;
 	/* Match control_dhcp_routes(): non-empty RFC3442 takes precedence. */
 	routes = (routes_rfc && routes_rfc[0]) ? routes_rfc :
@@ -79,7 +89,7 @@ dhcp_wan_route_transition_old_default_is_manifest_owned(
 	    dhcp_lease_classless_default_gateway(
 		    routes, classless_gateway, sizeof(classless_gateway)) != 0)
 		return 0;
-	return strcmp(classless_gateway, old_gateway) == 0;
+	return strcmp(classless_gateway, "0.0.0.0") == 0;
 }
 
 

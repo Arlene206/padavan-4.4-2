@@ -8802,7 +8802,7 @@ wan_dhcp_delete_old_default_route(void *opaque)
 	 * A raw route_del here would bypass shared-owner reference accounting.
 	 */
 	if (context->remove_dhcp_routes &&
-	    dhcp_wan_route_transition_old_default_is_manifest_owned(
+	    dhcp_wan_route_transition_old_default_is_manifest_direct(
 		    context->old_gateway, context->old_routes_rfc,
 		    context->old_routes_ms))
 		return 0;
@@ -8858,11 +8858,11 @@ wan_dhcp_restore_old_routes(void *opaque)
 		(struct wan_dhcp_route_transition_context *)opaque;
 	char *ifname = context->interface_context->ifname;
 	int status = 0, route_status;
-	int old_default_in_manifest;
+	int old_default_is_manifest_direct;
 
-	old_default_in_manifest =
+	old_default_is_manifest_direct =
 		context->remove_dhcp_routes &&
-		dhcp_wan_route_transition_old_default_is_manifest_owned(
+		dhcp_wan_route_transition_old_default_is_manifest_direct(
 			context->old_gateway, context->old_routes_rfc,
 			context->old_routes_ms);
 	if (context->allow_direct_gateway ?
@@ -8880,7 +8880,7 @@ wan_dhcp_restore_old_routes(void *opaque)
 			if (!dhcp_lease_route_add_is_ok(route_status))
 				status = route_status_accumulate(status, route_status);
 		}
-		if (!old_default_in_manifest) {
+		if (!old_default_is_manifest_direct) {
 			route_status = route_add(ifname, context->route_metric,
 						 "0.0.0.0", (char *)context->old_gateway,
 						 "0.0.0.0");
@@ -10908,7 +10908,8 @@ manv_route_deconfig(char *man_ifname)
 			   "failed to delete IPTV DHCP routes on %s (error=%d)",
 			   man_ifname, route_result);
 
-	if (dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway)) {
+	if (dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway) &&
+	    !dhcp_wan_route_transition_old_default_is_manifest_direct(old_gateway, route_storage[1], route_storage[2])) {
 		route_result = route_del(
 			man_ifname, 10, "0.0.0.0", old_gateway, "0.0.0.0");
 		if (!dhcp_lease_route_delete_is_ok(route_result)) {

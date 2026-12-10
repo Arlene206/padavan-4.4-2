@@ -144,29 +144,30 @@ test_previous_gateway_cleanup_requires_usable_unicast(void)
 }
 
 static void
-test_classless_default_is_manifest_owned_for_rollback(void)
+test_classless_direct_default_suppresses_legacy_gateway_route(void)
 {
-	assert(dhcp_wan_route_transition_old_default_is_manifest_owned(
+	assert(dhcp_wan_route_transition_old_default_is_manifest_direct(
 		"0.0.0.0", "0.0.0.0/0 0.0.0.0", ""));
-	assert(dhcp_wan_route_transition_old_default_is_manifest_owned(
+	assert(dhcp_wan_route_transition_old_default_is_manifest_direct(
 		"0.0.0.0", "", "0.0.0.0/0 0.0.0.0"));
-	assert(dhcp_wan_route_transition_old_default_is_manifest_owned(
+	/* Matching unicast classless routes do not replace interface-metric defaults. */
+	assert(!dhcp_wan_route_transition_old_default_is_manifest_direct(
 		"192.0.2.1", "0.0.0.0/0 192.0.2.1", ""));
-	assert(dhcp_wan_route_transition_old_default_is_manifest_owned(
+	assert(!dhcp_wan_route_transition_old_default_is_manifest_direct(
 		"192.0.2.1", "", "0.0.0.0/0 192.0.2.1"));
-	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
+	assert(!dhcp_wan_route_transition_old_default_is_manifest_direct(
 		"192.0.2.2", "0.0.0.0/0 192.0.2.1", ""));
-	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
+	assert(!dhcp_wan_route_transition_old_default_is_manifest_direct(
 		"0.0.0.0", "0.0.0.0/0 192.0.2.1", ""));
-	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
+	assert(!dhcp_wan_route_transition_old_default_is_manifest_direct(
 		"192.0.2.1", "192.0.2.0/24 192.0.2.1", ""));
 	/* A non-empty RFC3442 list takes precedence over option 249. */
-	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
-		"192.0.2.1", "192.0.2.0/24 192.0.2.2",
-		"0.0.0.0/0 192.0.2.1"));
-	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
+	assert(!dhcp_wan_route_transition_old_default_is_manifest_direct(
+		"0.0.0.0", "192.0.2.0/24 192.0.2.2",
+		"0.0.0.0/0 0.0.0.0"));
+	assert(!dhcp_wan_route_transition_old_default_is_manifest_direct(
 		"0.0.0.0", "", ""));
-	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
+	assert(!dhcp_wan_route_transition_old_default_is_manifest_direct(
 		"0.0.0.0", "", "malformed"));
 
 	assert(!dhcp_wan_route_transition_old_gateway_is_valid("0.0.0.0"));
@@ -557,7 +558,7 @@ int
 main(void)
 {
 	test_previous_gateway_cleanup_requires_usable_unicast();
-	test_classless_default_is_manifest_owned_for_rollback();
+	test_classless_direct_default_suppresses_legacy_gateway_route();
 	test_route_transition_attempts_all_deletes_and_both_rollbacks();
 	test_route_transition_treats_absent_routes_as_success();
 	test_route_transition_snapshot_abort_keeps_primary_error();
