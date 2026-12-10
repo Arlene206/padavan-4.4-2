@@ -123,7 +123,13 @@ assert "staticchar*interfaces;" in bcrelay_compact
 assert "bcrelay_create_interface_filter(ifin,ifout,&interfaces)!=0" in bcrelay_compact
 assert "sprintf(interfaces" not in bcrelay_compact
 assert "bcrelay_create_interface_filter" in bcrelay_log_policy_compact
-assert "capacity=incoming_len+outgoing_len+2U" in bcrelay_log_policy_compact
+assert "if(filter==NULL)" in bcrelay_log_policy_compact
+assert "*filter=NULL" in bcrelay_log_policy_compact
+assert "if(incoming_len==0&&outgoing_len==0)" in bcrelay_log_policy_compact
+assert "separator_len=incoming_len!=0&&outgoing_len!=0?1U:0U" in bcrelay_log_policy_compact
+assert "capacity=incoming_len+outgoing_len+separator_len+1U" in bcrelay_log_policy_compact
+assert "if(separator_len!=0)written=snprintf(value,capacity,\"%s|%s\",incoming,outgoing);" in bcrelay_log_policy_compact
+assert "written=snprintf(value,capacity,\"%s\",incoming_len!=0?incoming:outgoing);" in bcrelay_log_policy_compact
 assert "value=(char*)malloc(capacity)" in bcrelay_log_policy_compact
 assert "*filter=value" in bcrelay_log_policy_compact
 assert "test_dynamic_interface_filter_preserves_long_patterns" in BCRELAY_LOG_TEST

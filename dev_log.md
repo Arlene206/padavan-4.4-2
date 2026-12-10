@@ -11,6 +11,7 @@
 - When `-s` supplied the required IPsec egress but `-o` was omitted, the interface-filter helper still formatted `<incoming>|`. POSIX extended regular expressions treat the trailing empty alternative as a match for every interface name, so the IPsec device could be incorrectly treated as a normal interface (ignoring its configured broadcast address), and unrelated adapters could be included in the relay set.
 - The CLI now rejects explicitly empty required incoming patterns and treats an empty optional outgoing pattern as absent. Filter construction joins only two nonempty patterns, copies a single nonempty pattern unchanged, and rejects a completely empty filter.
 - Extended the GNU89 ASan/UBSan discovery regression with real `regcomp/regexec` cases for incoming-only, outgoing-only, combined, and empty filters, including proof that an IPsec interface remains outside the regular filter. Exact-head PoPToP and XY-C1 checks pending.
+- The first exact-head run exposed a second, older PID-file workflow source contract that still required the former fixed `incoming_len + outgoing_len + 2` allocation. Updated it to assert the separator-aware capacity, nonempty-filter guard and single-pattern formatting contract; exact rerun pending.
 
 ---
 
