@@ -947,11 +947,6 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d # v1.2.24
-        with:
-          key: XY-C1-mipsel-linux-musl
-          update-package-index: true
-
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: '1.23.x'
@@ -979,6 +974,14 @@ jobs:
               fi
             done
           done
+
+      # Install the action after ccache is provisioned by apt. The cache
+      # action otherwise races the runner's package index initialization and
+      # can fail before this job reaches its explicit dependency-install step.
+      - uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d # v1.2.24
+        with:
+          key: XY-C1-mipsel-linux-musl
+          update-package-index: true
 
       - name: Verify Samba shared-header staging contract
         run: python3 scripts/check_samba_shared_header.py
