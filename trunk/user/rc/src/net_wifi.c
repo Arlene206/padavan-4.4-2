@@ -2665,7 +2665,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	int restart_status = 0;
 	int stop_status, rollback_status;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
-	int rollback_peer_status;
+	int rollback_peer_status = 0;
 	int rt_radio_on = 0;
 	int rt_radio_status;
 #endif
@@ -2704,7 +2704,9 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			rollback_status = wireless_restart_restore_band(1, radio_on);
 			rollback_peer_status = wireless_restart_restore_band(0, rt_radio_on);
 			wireless_restart_reconcile_apcli_wan(
-				1, radio_on, need_reload_conf, rt_radio_on, need_reload_conf ? wireless_restart_rollback_status(rollback_status, rollback_peer_status) : rollback_status);
+				1, radio_on, need_reload_conf, rt_radio_on,
+				wireless_restart_rollback_status(rollback_status,
+					rollback_peer_status));
 			(void)rollback_status;
 			(void)rollback_peer_status;
 			return -EIO;
@@ -2723,7 +2725,9 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 #endif
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 		wireless_restart_reconcile_apcli_wan(
-			1, radio_on, need_reload_conf, rt_radio_on, need_reload_conf ? wireless_restart_rollback_status(rollback_status, rollback_peer_status) : rollback_status);
+			1, radio_on, need_reload_conf, rt_radio_on,
+			wireless_restart_rollback_status(rollback_status,
+				rollback_peer_status));
 #else
 		wireless_restart_reconcile_apcli_wan(1, radio_on, 0, 0, rollback_status);
 #endif
@@ -2741,7 +2745,9 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			if (auth_start_status != 0)
 				logmessage(LOGNAME, "5GHz 802.1X recovery after peer stop failure also failed (status=%d)", auth_start_status);
 			wireless_restart_reconcile_apcli_wan(
-				1, radio_on, need_reload_conf, rt_radio_on, need_reload_conf ? wireless_restart_rollback_status(rollback_status, rollback_peer_status) : rollback_status);
+				1, radio_on, need_reload_conf, rt_radio_on,
+				wireless_restart_rollback_status(rollback_status,
+					rollback_peer_status));
 			(void)rollback_status;
 			(void)rollback_peer_status;
 			return stop_status;
@@ -2894,7 +2900,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	int restart_status = 0;
 	int stop_status, rollback_status;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
-	int rollback_peer_status;
+	int rollback_peer_status = 0;
 	int wl_radio_on = 0;
 	int wl_radio_status;
 #endif
@@ -2930,7 +2936,9 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 			rollback_status = wireless_restart_restore_band(0, radio_on);
 			rollback_peer_status = wireless_restart_restore_band(1, wl_radio_on);
 			wireless_restart_reconcile_apcli_wan(
-				0, radio_on, need_reload_conf, wl_radio_on, need_reload_conf ? wireless_restart_rollback_status(rollback_status, rollback_peer_status) : rollback_status);
+				0, radio_on, need_reload_conf, wl_radio_on,
+				wireless_restart_rollback_status(rollback_status,
+					rollback_peer_status));
 			(void)rollback_status;
 			(void)rollback_peer_status;
 			return -EIO;
@@ -2949,7 +2957,9 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 #endif
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 		wireless_restart_reconcile_apcli_wan(
-			0, radio_on, need_reload_conf, wl_radio_on, need_reload_conf ? wireless_restart_rollback_status(rollback_status, rollback_peer_status) : rollback_status);
+			0, radio_on, need_reload_conf, wl_radio_on,
+			wireless_restart_rollback_status(rollback_status,
+				rollback_peer_status));
 #else
 		wireless_restart_reconcile_apcli_wan(0, radio_on, 0, 0, rollback_status);
 #endif
@@ -2967,7 +2977,9 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 			if (auth_start_status != 0)
 				logmessage(LOGNAME, "2.4GHz 802.1X recovery after peer stop failure also failed (status=%d)", auth_start_status);
 			wireless_restart_reconcile_apcli_wan(
-				0, radio_on, need_reload_conf, wl_radio_on, need_reload_conf ? wireless_restart_rollback_status(rollback_status, rollback_peer_status) : rollback_status);
+				0, radio_on, need_reload_conf, wl_radio_on,
+				wireless_restart_rollback_status(rollback_status,
+					rollback_peer_status));
 			(void)rollback_status;
 			(void)rollback_peer_status;
 			return stop_status;
