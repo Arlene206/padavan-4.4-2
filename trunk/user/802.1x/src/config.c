@@ -102,11 +102,18 @@ Config_read_radius_addr(struct hostapd_radius_server **server,
     int ret = 0;
 
 	if (addr == 0)
+	{
+		errno = EINVAL;
 		return -1;
+	}
 
     nserv = realloc(*server, (*num_server + 1) * sizeof(*nserv));
     if (nserv == NULL)
+    {
+        if (errno == 0)
+            errno = ENOMEM;
         return -1;
+    }
 
     *server = nserv;
     nserv = &nserv[*num_server];
@@ -131,6 +138,8 @@ BOOLEAN Query_config_from_driver(int ioctl_sock, char *prefix_name, struct rtapd
     int		i, idx, m_num; 
 	int		radius_count = 0, radius_port_count = 0, radius_key_count = 0;    
 	int		num_eap_if = 0, num_preauth_if = 0; 
+	unsigned int radius_ip;
+	int radius_addr_result, radius_addr_errno, radius_addr_status;
 	PDOT1X_CMM_CONF pDot1xCmmConf;
 
 	*flag = 0;
@@ -202,18 +211,34 @@ BOOLEAN Query_config_from_driver(int ioctl_sock, char *prefix_name, struct rtapd
 		{			
 #ifdef MULTIPLE_RADIUS
 			// RADIUS_Server ip address
-			if (!Config_read_radius_addr(
-        	    &conf->mbss_auth_servers[i],
-	            &conf->mbss_num_auth_servers[i], 
-	            pDot1xCmmConf->Dot1xBssInfo[i].radius_srv_info[idx].radius_ip, 
-	            1812,
-            	&conf->mbss_auth_server[i]))
-    		{        	
-        	    radius_count++;
-				DBGPRINT(RT_DEBUG_TRACE, "(no.%d) Radius ip address: '%s'(%x) for %s%d\n", conf->mbss_num_auth_servers[i],
-										inet_ntoa(conf->mbss_auth_server[i]->addr), 
-										conf->mbss_auth_server[i]->addr.s_addr, prefix_name, i);
-   			}	
+			radius_ip = pDot1xCmmConf->Dot1xBssInfo[i].radius_srv_info[idx].radius_ip;
+			errno = 0;
+			radius_addr_result = Config_read_radius_addr(
+				&conf->mbss_auth_servers[i],
+				&conf->mbss_num_auth_servers[i],
+				radius_ip, 1812, &conf->mbss_auth_server[i]);
+			radius_addr_errno = errno;
+			radius_addr_status = auth_startup_radius_entry_status(
+				radius_ip, radius_addr_result, radius_addr_errno);
+			if (radius_addr_status == EINVAL) {
+				DBGPRINT(RT_DEBUG_ERROR,
+					 "skip RADIUS server with zero address for %s%d entry %d\n",
+					 prefix_name, i, idx);
+				continue;
+			}
+			if (radius_addr_status != 0) {
+				errno = radius_addr_status;
+				DBGPRINT(RT_DEBUG_ERROR,
+					 "cannot allocate RADIUS server entry for %s%d (status=%d)\n",
+					 prefix_name, i, radius_addr_status);
+				free(buf);
+				return FALSE;
+			}
+			radius_count++;
+			DBGPRINT(RT_DEBUG_TRACE, "(no.%d) Radius ip address: '%s'(%x) for %s%d\n",
+				 conf->mbss_num_auth_servers[i],
+				 inet_ntoa(conf->mbss_auth_server[i]->addr),
+				 conf->mbss_auth_server[i]->addr.s_addr, prefix_name, i);
 
 			// RADIUS_Port and RADIUS_Key      
 			if (conf->mbss_auth_server[i] && conf->mbss_auth_server[i]->addr.s_addr != 0)
@@ -256,19 +281,33 @@ BOOLEAN Query_config_from_driver(int ioctl_sock, char *prefix_name, struct rtapd
 			}
 #else
 			// RADIUS_Server ip address
-			if (!Config_read_radius_addr(
-	            &conf->auth_servers,
-	            &conf->num_auth_servers, 
-	            pDot1xCmmConf->Dot1xBssInfo[i].radius_srv_info[idx].radius_ip, 
-	            1812,
-	            &conf->auth_server))
-		    {        	
-		            radius_count++;
-			}	
-		    DBGPRINT(RT_DEBUG_TRACE, "(no.%d) Radius ip address: '%s'(%x)\n", 
-												conf->num_auth_servers,
-												inet_ntoa(conf->auth_server->addr), 
-												conf->auth_server->addr.s_addr);
+			radius_ip = pDot1xCmmConf->Dot1xBssInfo[i].radius_srv_info[idx].radius_ip;
+			errno = 0;
+			radius_addr_result = Config_read_radius_addr(
+				&conf->auth_servers, &conf->num_auth_servers,
+				radius_ip, 1812, &conf->auth_server);
+			radius_addr_errno = errno;
+			radius_addr_status = auth_startup_radius_entry_status(
+				radius_ip, radius_addr_result, radius_addr_errno);
+			if (radius_addr_status == EINVAL) {
+				DBGPRINT(RT_DEBUG_ERROR,
+					 "skip RADIUS server with zero address for %s%d entry %d\n",
+					 prefix_name, i, idx);
+				continue;
+			}
+			if (radius_addr_status != 0) {
+				errno = radius_addr_status;
+				DBGPRINT(RT_DEBUG_ERROR,
+					 "cannot allocate RADIUS server entry for %s%d (status=%d)\n",
+					 prefix_name, i, radius_addr_status);
+				free(buf);
+				return FALSE;
+			}
+			radius_count++;
+			DBGPRINT(RT_DEBUG_TRACE, "(no.%d) Radius ip address: '%s'(%x)\n",
+				 conf->num_auth_servers,
+				 inet_ntoa(conf->auth_server->addr),
+				 conf->auth_server->addr.s_addr);
 
 			// RADIUS_Port and RADIUS_Key  
 			if (conf->auth_server && conf->auth_server->addr.s_addr != 0)

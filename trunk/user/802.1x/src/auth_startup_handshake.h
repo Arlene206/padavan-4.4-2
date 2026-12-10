@@ -135,6 +135,22 @@ auth_startup_clear_secret(void *secret, size_t secret_size)
 		*cursor++ = 0;
 }
 
+/*
+ * A missing driver RADIUS address is an invalid list entry, not an allocation
+ * failure. Callers must skip that entry before touching the current-server
+ * pointer, which may still refer to a previous valid server.
+ */
+static inline int
+auth_startup_radius_entry_status(unsigned int address, int append_result,
+                                 int saved_errno)
+{
+	if (address == 0)
+		return EINVAL;
+	if (append_result == 0)
+		return 0;
+	return saved_errno > 0 ? saved_errno : EIO;
+}
+
 static inline int
 auth_startup_validate_driver_count(size_t count, size_t capacity)
 {

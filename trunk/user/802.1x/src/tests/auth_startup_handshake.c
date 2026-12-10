@@ -287,6 +287,16 @@ test_radius_secret_clear_is_not_optimized_away(void)
 }
 
 static void
+test_driver_radius_address_rejects_empty_and_preserves_allocation_errors(void)
+{
+	assert(auth_startup_radius_entry_status(0, -1, EINVAL) == EINVAL);
+	assert(auth_startup_radius_entry_status(0, 0, 0) == EINVAL);
+	assert(auth_startup_radius_entry_status(0x01020304U, 0, 0) == 0);
+	assert(auth_startup_radius_entry_status(0x01020304U, -1, ENOMEM) == ENOMEM);
+	assert(auth_startup_radius_entry_status(0x01020304U, -1, 0) == EIO);
+}
+
+static void
 test_driver_radius_fields_are_bounded(void)
 {
 	unsigned char key[64];
@@ -434,6 +444,7 @@ int
 main(void)
 {
 	test_radius_secret_clear_is_not_optimized_away();
+	test_driver_radius_address_rejects_empty_and_preserves_allocation_errors();
 	test_driver_radius_fields_are_bounded();
 	test_driver_interface_name_copy_is_bounded();
 	test_interface_name_formatting_is_bounded();

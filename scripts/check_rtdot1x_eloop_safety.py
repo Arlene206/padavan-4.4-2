@@ -6,6 +6,9 @@ ROOT = Path("trunk/user/802.1x/src")
 ELOOP = (ROOT / "eloop.c").read_text()
 HEADER = (ROOT / "eloop.h").read_text()
 RTO = (ROOT / "rtdot1x.c").read_text()
+CONFIG = (ROOT / "config.c").read_text()
+AUTH_STARTUP = (ROOT / "auth_startup_handshake.h").read_text()
+AUTH_STARTUP_TEST = (ROOT / "tests/auth_startup_handshake.c").read_text()
 TEST = (ROOT / "tests/eloop_signal_safety.c").read_text()
 RADIUS_CLIENT = (ROOT / "radius_client.c").read_text()
 RADIUS_SWITCH_POLICY = (ROOT / "radius_client_server_switch_policy.h").read_text()
@@ -60,6 +63,36 @@ def body(source, marker):
                 return source[brace + 1:pos]
     raise AssertionError(f"unterminated body: {marker}")
 
+
+CONFIG_RADIUS_ADDR = body(CONFIG, "Config_read_radius_addr(")
+assert "if (addr == 0)" in CONFIG_RADIUS_ADDR
+assert "errno = EINVAL;" in CONFIG_RADIUS_ADDR
+assert "if (errno == 0)" in CONFIG_RADIUS_ADDR
+assert "errno = ENOMEM;" in CONFIG_RADIUS_ADDR
+QUERY_CONFIG = body(CONFIG, "BOOLEAN Query_config_from_driver(")
+assert "auth_startup_radius_entry_status(" in AUTH_STARTUP
+assert "test_driver_radius_address_rejects_empty_and_preserves_allocation_errors" in AUTH_STARTUP_TEST
+assert "auth_startup_radius_entry_status(0, 0, 0) == EINVAL" in AUTH_STARTUP_TEST
+assert QUERY_CONFIG.count("auth_startup_radius_entry_status(") == 2
+multi_start = QUERY_CONFIG.index("#ifdef MULTIPLE_RADIUS")
+multi_else = QUERY_CONFIG.index("#else", multi_start)
+single_end = QUERY_CONFIG.index("#endif", multi_else)
+multi_radius = QUERY_CONFIG[multi_start:multi_else]
+single_radius = QUERY_CONFIG[multi_else:single_end]
+for branch_name, branch_source, selected_server in (
+    ("MULTIPLE_RADIUS", multi_radius, "conf->mbss_auth_server[i]"),
+    ("single RADIUS", single_radius, "conf->auth_server"),
+):
+    append_at = branch_source.index("Config_read_radius_addr(")
+    status_at = branch_source.index("auth_startup_radius_entry_status(", append_at)
+    invalid_at = branch_source.index("if (radius_addr_status == EINVAL)", status_at)
+    skip_at = branch_source.index("continue;", invalid_at)
+    allocation_at = branch_source.index("if (radius_addr_status != 0)", skip_at)
+    server_fields_at = branch_source.index(selected_server + "->", allocation_at)
+    assert append_at < status_at < invalid_at < skip_at < allocation_at < server_fields_at, (
+        branch_name + ": invalid address must skip before current-server dereference"
+    )
+    assert "free(buf);" in branch_source[allocation_at:server_fields_at]
 
 ADD_ATTR_DIAGNOSTICS = body(RADIUS, "struct radius_attr_hdr *Radius_msg_add_attr(")
 assert "invalid attribute data length or pointer" in ADD_ATTR_DIAGNOSTICS
