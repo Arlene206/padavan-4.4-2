@@ -1835,8 +1835,9 @@ jobs:
 
           # APCLI rollback must not detach a bridge port unless the VIF-down
           # request is confirmed. A failed stop retains bridge membership.
+          apcli_policy = (rc / "wireless_radio_policy.h").read_text()
           apcli_cleanup = function_body(
-              policy, "wireless_apcli_start_cleanup_run(int primary_status,"
+              apcli_policy, "wireless_apcli_start_cleanup_run(int primary_status,"
           )
           compact_apcli_cleanup = "".join(apcli_cleanup.split())
           down_pos = compact_apcli_cleanup.index("ops->bring_interface_down(context)")
