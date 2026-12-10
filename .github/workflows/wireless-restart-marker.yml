@@ -201,6 +201,27 @@ jobs:
 
           assert "wireless_restart_auth_restore_mask" in policy
           assert "test_authenticator_stop_failure_never_restores_unconfirmed_band" in tests
+          assert "test_authenticator_stop_requires_absent_postcondition" in tests
+          assert "wireless_restart_authenticator_stop_status" in policy
+
+          authenticator_stop = body(
+              "wireless_stop_8021x_service(const char *process_name)"
+          )
+          compact_authenticator_stop = "".join(authenticator_stop.split())
+          assert "kill_services(svcs,3,1)" in compact_authenticator_stop
+          assert "process_inventory_scan(process_name,&snapshot)" in compact_authenticator_stop
+          assert "process_snapshot_release(&snapshot)" in compact_authenticator_stop
+          assert "wireless_restart_authenticator_stop_status(" in compact_authenticator_stop
+          for signature, process_name in (
+              ("stop_8021x_wl(void)", "rt2860apd"),
+              ("stop_8021x_rt(void)", "rtinicapd"),
+          ):
+              stop_body = "".join(body(signature).split())
+              assert f'wireless_stop_8021x_service("{process_name}")' in stop_body
+          stop_all = "".join(body("stop_8021x_all(void)").split())
+          assert stop_all.index("stop_8021x_wl()") < stop_all.index("stop_8021x_rt()")
+          assert "if(wl_status!=0)" in stop_all
+          assert "if(rt_status!=0)" in stop_all
 
           restore_policy = Path("trunk/user/rc/src/wireless_restart_policy.h").read_text()
           restore_tests = Path("trunk/user/rc/src/tests/wireless_restart_policy.c").read_text()

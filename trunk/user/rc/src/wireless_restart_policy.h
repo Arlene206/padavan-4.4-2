@@ -223,6 +223,20 @@ wireless_restart_peer_restore_run(
  * reached the confirmed STOPPED postcondition. A failed or unattempted peer
  * stop must leave that band's interfaces down during a DBDC rollback.
  */
+static inline int
+wireless_restart_authenticator_stop_status(int command_status,
+                                           int process_absent,
+                                           int process_running,
+                                           int scan_error)
+{
+    if (process_absent)
+        return 0;
+    if (command_status != 0)
+        return command_status;
+    if (process_running)
+        return -EBUSY;
+    return -(scan_error > 0 ? scan_error : EIO);
+}
 enum {
 	WIRELESS_RESTART_AUTH_RESTORE_PRIMARY = 1U,
 	WIRELESS_RESTART_AUTH_RESTORE_PEER = 2U

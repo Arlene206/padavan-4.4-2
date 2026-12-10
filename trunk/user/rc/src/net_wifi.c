@@ -28,6 +28,7 @@
 #include <time.h>
 
 #include "rc.h"
+#include "process_inventory.h"
 #include "wireless_restart_policy.h"
 #include "wireless_radio_policy.h"
 #include "wireless_auth_mode_policy.h"
@@ -3009,7 +3010,6 @@ wireless_restart_reconcile_apcli_wan(int primary_is_5g, int primary_radio_on,
  * was already stopped and its interfaces are independent recovery work.
  * Restore that peer instead of leaving a healthy band down unnecessarily.
  */
-static int
 typedef struct wireless_restart_peer_restore_context {
 	int is_5g;
 	int radio_on;
@@ -3992,12 +3992,52 @@ start_8021x_rt(void)
 }
 
 
+static int
+wireless_stop_8021x_service(const char *process_name)
+{
+	char *svcs[2];
+	struct process_snapshot snapshot;
+	enum process_presence presence;
+	int command_status, command_errno, scan_error;
+	int status;
+
+	if (!process_name || !process_name[0]) {
+		errno = EINVAL;
+		return -EINVAL;
+	}
+	svcs[0] = (char *)process_name;
+	svcs[1] = NULL;
+	errno = 0;
+	command_status = kill_services(svcs, 3, 1);
+	command_errno = errno > 0 ? errno :
+		(command_status > 0 ? command_status : EIO);
+	memset(&snapshot, 0, sizeof(snapshot));
+	snapshot.state = PROCESS_PRESENCE_UNKNOWN;
+	presence = process_inventory_scan(process_name, &snapshot);
+	scan_error = snapshot.error;
+	process_snapshot_release(&snapshot);
+	status = wireless_restart_authenticator_stop_status(
+		command_status, presence == PROCESS_PRESENCE_ABSENT,
+		presence == PROCESS_PRESENCE_RUNNING, scan_error);
+	if (status != 0) {
+		if (command_status != 0)
+			errno = command_errno;
+		else if (presence == PROCESS_PRESENCE_RUNNING)
+			errno = EBUSY;
+		else
+			errno = scan_error > 0 ? scan_error : EIO;
+		logmessage(LOGNAME,
+			   "802.1X authenticator %s stop incomplete (command_status=%d, process_state=%d, scan_error=%d)",
+			   process_name, command_status, presence, scan_error);
+	}
+	return status;
+}
+
 int
 stop_8021x_wl(void)
 {
 #if BOARD_HAS_5G_RADIO
-	char* svcs[] = { "rt2860apd", NULL };
-	return kill_services(svcs, 3, 1);
+	return wireless_stop_8021x_service("rt2860apd");
 #else
 	return 0;
 #endif
@@ -4006,15 +4046,26 @@ stop_8021x_wl(void)
 int
 stop_8021x_rt(void)
 {
-	char* svcs[] = { "rtinicapd", NULL };
-	return kill_services(svcs, 3, 1);
+	return wireless_stop_8021x_service("rtinicapd");
 }
 
 int
 stop_8021x_all(void)
 {
-	char* svcs[] = { "rt2860apd", "rtinicapd", NULL };
-	return kill_services(svcs, 3, 1);
+	int wl_status, wl_errno, rt_status, rt_errno;
+	wl_status = stop_8021x_wl();
+	wl_errno = errno;
+	rt_status = stop_8021x_rt();
+	rt_errno = errno;
+	if (wl_status != 0) {
+		errno = wl_errno > 0 ? wl_errno : EIO;
+		return wl_status;
+	}
+	if (rt_status != 0) {
+		errno = rt_errno > 0 ? rt_errno : EIO;
+		return rt_status;
+	}
+	return 0;
 }
 
 int 
