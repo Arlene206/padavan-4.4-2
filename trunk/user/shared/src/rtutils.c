@@ -70,6 +70,22 @@ find_wlan_if_up(int is_aband)
 		is_interface_up);
 }
 
+const char *
+find_wlan_if_for_radio_control(int is_aband)
+{
+	int idx = 0;
+
+#if BOARD_HAS_5G_RADIO
+	if (is_aband)
+		idx = 1;
+#endif
+
+	return wlan_ifname_find_for_radio_control(
+		wifn_list[idx],
+		sizeof(wifn_list[idx]) / sizeof(wifn_list[idx][0]),
+		is_interface_up, is_interface_exist);
+}
+
 #if BOARD_HAS_5G_11AC
 static int
 is_phy_mode_can_vht(int i_phy_mode)

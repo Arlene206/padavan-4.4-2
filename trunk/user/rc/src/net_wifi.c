@@ -709,7 +709,7 @@ mlme_radio_wl_apply(int is_on)
 	wireless_mlme_radio_context_t context;
 
 #if BOARD_HAS_5G_RADIO
-	context.ifname = find_wlan_if_up(1);
+	context.ifname = find_wlan_if_for_radio_control(1);
 	if (!context.ifname)
 		return 0;
 #else
@@ -809,7 +809,12 @@ static const wireless_inic_radio_ops_t wireless_inic_radio_ops = {
 static int
 mlme_radio_rt_apply(int is_on)
 {
-	const char *wifname = find_wlan_if_up(0);
+	const char *wifname;
+#if defined(USE_RT3352_MII)
+	wifname = find_wlan_if_up(0);
+#else
+	wifname = find_wlan_if_for_radio_control(0);
+#endif
 #if defined(USE_RT3352_MII)
 	wireless_inic_radio_context_t context;
 #else

@@ -6,6 +6,8 @@
 #include "../wlan_ifname_lookup_policy.h"
 
 static const char *active_ifname;
+static const char *present_ifname;
+static size_t presence_probed_count;
 static const char *probed_ifnames[16];
 static size_t probed_count;
 
@@ -18,12 +20,28 @@ fake_is_up(const char *ifname)
 	return active_ifname && strcmp(active_ifname, ifname) == 0;
 }
 
+static int
+fake_is_present(const char *ifname)
+{
+	assert(ifname != NULL);
+	++presence_probed_count;
+	return present_ifname && strcmp(present_ifname, ifname) == 0;
+}
+
 static void
 reset_probe(const char *active)
 {
 	active_ifname = active;
+	present_ifname = NULL;
 	probed_count = 0;
+	presence_probed_count = 0;
 	memset(probed_ifnames, 0, sizeof(probed_ifnames));
+}
+
+static void
+set_present_ifname(const char *ifname)
+{
+	present_ifname = ifname;
 }
 
 static void
@@ -115,6 +133,93 @@ test_null_entries_are_skipped(void)
 	assert(strcmp(probed_ifnames[0], "wds2") == 0);
 }
 
+
+static void
+test_radio_control_falls_back_to_registered_down_main(void)
+{
+	static const char *const ifnames[] = {
+		"ra0", "ra1", "apcli0", "wds0", "wds1", "wds2", "wds3"
+	};
+	const char *selected;
+
+	reset_probe(NULL);
+	set_present_ifname("ra0");
+	selected = wlan_ifname_find_for_radio_control(
+		ifnames, sizeof(ifnames) / sizeof(ifnames[0]),
+		fake_is_up, fake_is_present);
+	assert(selected != NULL && strcmp(selected, "ra0") == 0);
+	assert(probed_count == sizeof(ifnames) / sizeof(ifnames[0]));
+	assert(presence_probed_count == 1U);
+}
+
+static void
+test_radio_control_prefers_later_up_vif_over_down_primary(void)
+{
+	static const char *const ifnames[] = {
+		"ra0", "ra1", "apcli0", "wds0", "wds1", "wds2", "wds3"
+	};
+	const char *selected;
+
+	reset_probe("wds0");
+	set_present_ifname("ra0");
+	selected = wlan_ifname_find_for_radio_control(
+		ifnames, sizeof(ifnames) / sizeof(ifnames[0]),
+		fake_is_up, fake_is_present);
+	assert(selected != NULL && strcmp(selected, "wds0") == 0);
+	assert(probed_count == 4U);
+	assert(presence_probed_count == 1U);
+}
+
+static void
+test_radio_control_uses_first_registered_vif_when_main_is_missing(void)
+{
+	static const char *const ifnames[] = {
+		"ra0", "ra1", "apcli0", "wds0", "wds1", "wds2", "wds3"
+	};
+	const char *selected;
+
+	reset_probe(NULL);
+	set_present_ifname("apcli0");
+	selected = wlan_ifname_find_for_radio_control(
+		ifnames, sizeof(ifnames) / sizeof(ifnames[0]),
+		fake_is_up, fake_is_present);
+	assert(selected != NULL && strcmp(selected, "apcli0") == 0);
+	assert(probed_count == sizeof(ifnames) / sizeof(ifnames[0]));
+	assert(presence_probed_count == 3U);
+}
+
+static void
+test_radio_control_fails_closed_when_all_vifs_are_absent(void)
+{
+	static const char *const ifnames[] = {
+		"ra0", "ra1", "apcli0", "wds0", "wds1", "wds2", "wds3"
+	};
+
+	reset_probe(NULL);
+	assert(wlan_ifname_find_for_radio_control(
+		ifnames, sizeof(ifnames) / sizeof(ifnames[0]),
+		fake_is_up, fake_is_present) == NULL);
+	assert(probed_count == sizeof(ifnames) / sizeof(ifnames[0]));
+	assert(presence_probed_count == sizeof(ifnames) / sizeof(ifnames[0]));
+}
+
+static void
+test_radio_control_lookup_rejects_invalid_inputs(void)
+{
+	static const char *const ifnames[] = { "ra0" };
+
+	reset_probe("ra0");
+	assert(wlan_ifname_find_for_radio_control(
+		NULL, 1U, fake_is_up, fake_is_present) == NULL);
+	assert(wlan_ifname_find_for_radio_control(
+		ifnames, 1U, NULL, fake_is_present) == NULL);
+	assert(wlan_ifname_find_for_radio_control(
+		ifnames, 1U, fake_is_up, NULL) == NULL);
+	assert(wlan_ifname_find_for_radio_control(
+		ifnames, 0U, fake_is_up, fake_is_present) == NULL);
+	assert(probed_count == 0U && presence_probed_count == 0U);
+}
+
 int
 main(void)
 {
@@ -124,6 +229,11 @@ main(void)
 	test_no_active_interface_returns_null();
 	test_null_and_empty_inputs_fail_closed();
 	test_null_entries_are_skipped();
+	test_radio_control_falls_back_to_registered_down_main();
+	test_radio_control_prefers_later_up_vif_over_down_primary();
+	test_radio_control_uses_first_registered_vif_when_main_is_missing();
+	test_radio_control_fails_closed_when_all_vifs_are_absent();
+	test_radio_control_lookup_rejects_invalid_inputs();
 	puts("WLAN interface lookup policy regression: PASS");
 	return 0;
 }
