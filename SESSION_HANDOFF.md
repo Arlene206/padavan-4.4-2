@@ -5,37 +5,44 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Verified source/CI baseline immediately before this handoff checkpoint: `b1e8f73ef3ff11434ef79b23cc8765b22982f474` (`docs(rc): clarify fatal wireless rollback contract`). The handoff-only commit that updates this file will become the next `main` head; always read the live ref before continuing.
+- Current source baseline: `83e340b4926b316ed769564d2e754e3583015b01` — `fix(rc): remove obsolete detached fd loop variable`. The handoff-only commit that follows will become live `main`; the next session must read the actual ref before continuing.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
-- Startup protocol recovery and main/backup branch audit were completed once. Do not repeat them.
-- Each logical task uses one complete Git tree and one commit; update `main` with `expected_sha`, `force=false`. Never force-push.
+- Startup protocol and main/backup branch recovery completed once. Do not repeat audits.
+- Every logical code task uses one complete Git tree and one commit; update `main` with `expected_sha`, `force=false`. Never force-push.
 - Preserve GNU89/uClibc/BusyBox compatibility, board guards and fail-closed security. Physical-router L4 remains unverified.
 
-## Completed production slice — fail-closed 802.1X boot rollback
+## Completed production slice — fail-closed 802.1X rollback
 
-- Production fix: `4d7bf37d0c2c59d83f569461787778523c06ec9a` (`fix(wireless): block boot after incomplete 802.1X rollback`). If either 5 GHz or 2.4 GHz authenticator startup fails, the caller checks both authenticator-stop and radio-stop results. A failed/unknown cleanup is reported separately through `fatal_rollback_status`; `init_router()` then returns `INIT_ROUTER_RESULT_FATAL`. `start_services_once()` also returns before launching the remaining boot services when either band's rollback cannot be confirmed.
-- Added `wireless_auth_start_rollback_policy.h`, GNU89 policy regression `tests/wireless_auth_start_rollback_policy.c`, and `scripts/check_wireless_auth_rollback.py`. The policy test covers clean startup, fully confirmed rollback, each cleanup failure and first-cleanup-error preservation.
-- Checker synchronization commit: `76116b8cd733291a7489f835d6aea8b7a1324fa1`. Updated stale source contracts that still expected the old one-argument `start_services_once()` signature, including Process/XY-C1 boot-module checks and the firewall, HTTPD, watchdog and notification inline Python checks.
-- Workflow syntax correction: `2f208da9ce1a135e9e5b44dd9d9a4f73af82a40d` fixed indentation in the embedded Python block of `firewall-startup-stability.yml`.
-- Firmware validation trigger: `b1e8f73ef3ff11434ef79b23cc8765b22982f474` adds a contract comment above `start_services_once()`. This is behavior-neutral, but changes a real firmware input so the XY-C1 workflow runs the build against the complete production source tree instead of skipping it on the checker-only descendant diff.
+- Production commit `4d7bf37d0c2c59d83f569461787778523c06ec9a`: authenticator startup failure triggers both authenticator-stop and radio-stop attempts for each band. Any unconfirmed cleanup is separately reported through `fatal_rollback_status`; PID 1 then returns `INIT_ROUTER_RESULT_FATAL`. The remaining boot services are not launched after incomplete rollback.
+- Added `wireless_auth_start_rollback_policy.h`, GNU89 regression `tests/wireless_auth_start_rollback_policy.c`, and source checker `scripts/check_wireless_auth_rollback.py`.
+- Checker sync `76116b8cd733291a7489f835d6aea8b7a1324fa1` updated 17 stale Python/workflow contracts for the two-argument API. Workflow indentation correction: `2f208da9ce1a135e9e5b44dd9d9a4f73af82a40d`.
+- Firmware-source validation trigger `b1e8f73ef3ff11434ef79b23cc8765b22982f474` changed the production source comment so XY-C1 executes target build stages rather than treating the descendant as checker-only.
+
+## Completed production slice — detached worker descriptor isolation
+
+- Commit `415891763468c9e40ca5cd5927cefedffebd46ea` replaces the fixed `3..255` close loop in `detached_exec_start.h` with enumeration of `/proc/self/fd`. It preserves only standard descriptors, the close-on-exec status-pipe writer, and the directory descriptor used during enumeration. Enumeration/close errors abort the child before exec, so an unverified descriptor set cannot leak into detached workers.
+- Commit `83e340b4926b316ed769564d2e754e3583015b01` removes the now-unused old loop variable caught by the first exact-head compiler run.
+- Added `test_high_inherited_descriptors_are_closed()` in `tests/detached_exec_start.c`: it deliberately duplicates `/dev/null` to FD >=256, launches a shell worker, and verifies that `/proc/self/fd/<n>` is absent in the worker. The existing test workflow runs this under GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
 
 ## Exact-SHA validation
 
-- Initial production SHA `4d7bf37...`: the new 802.1X GNU89/ASan/UBSan regression and source checker passed, but unrelated source contracts still expected the old function signature. Process and XY-C1 consequently failed in later source-check steps; the XY-C1 firmware Build/TRX/artifact stages were not reached. These were stale validation contracts, not a reported compiler failure.
-- Exact checker-sync SHA `76116b8...`: Process inventory/lifecycle #48673947916 PASS; HTTPD security #48673948364 PASS on attempt 2; the affected individual lifecycle, notification, watchdog, WireGuard, VPN, AdGuardHome, AliyunDrive, SQM, LLTD, DNS Forwarder, networkmap and Crond checks passed. XY-C1 #48673947987 completed host-only validation, but Build XY-C1, TRX verification and artifact upload were SKIPPED because that commit's diff contained only validation/documentation files. Do not claim L3 from this run.
-- Exact workflow-syntax-fix SHA `2f208da...`: Firewall Startup #48674040033 PASS; HTTPD #48674040042 PASS; workflow-size guard #48674040015 PASS; AI handoff contract #48674040137 PASS.
-- Exact firmware-source SHA `b1e8f73...`: at the last poll, 37 of 38 Actions were SUCCESS and none had failed. Firewall Startup #48674532676, HTTPD #48674532721, Process lifecycle #48674532666, Process inventory #48674532703 and NVRAM audit #48674532622 passed. USB storage #48674532792 and AliDDNS transport #48674532910 also passed. The only pending run was XY-C1 #48674532603, job #149608972527, currently executing **Build XY-C1**; TRX verification and artifact upload were still pending. Recheck this exact run before claiming firmware L3.
-- L3 is established only when Build XY-C1, TRX verification and artifact upload all PASS on one exact production SHA. Host-only validation is not L3. Physical-router L4 is separate and remains NOT VERIFIED.
+- Initial 802.1X source SHA `4d7bf37...`: policy regression/checker passed, but stale callers still expected the prior function signature. The resulting Process/XY source-contract failures were corrected by `76116b8...`; the initial XY job stopped before Build/TRX/artifact, not due to a reported compiler error.
+- SHA `76116b8...`: Process lifecycle #48673947916 PASS; HTTPD #48673948364 PASS on attempt 2. XY-C1 #48673947987 was host-only; Build, TRX and artifact steps were skipped because this validation-only diff had no firmware inputs. Do not claim L3 from it.
+- SHA `2f208da...`: Firewall Startup #48674040033 PASS, HTTPD #48674040042 PASS, workflow-size guard #48674040015 PASS, AI handoff contract #48674040137 PASS.
+- SHA `b1e8f73...`: 37/38 Actions succeeded; the only remaining workflow was XY-C1 #48674532603 with Build in progress and TRX/artifact pending. Newer production source SHA below supersedes it for firmware evidence.
+- SHA `415891763468c9e40ca5cd5927cefedffebd46ea`: PID 1 notification queue #48675797430 caught an unused local `fd` under `-Werror` before executing the detached-worker test; this was fixed in the immediate follow-up `83e340b...`.
+- Exact current source SHA `83e340b4926b316ed769564d2e754e3583015b01`: at last query 5/7 push Actions PASS, zero failures, two pending. PID 1 notification #48675840663 PASS and its `Compile and run detached update worker exec-status regression` step PASS (therefore high-FD regression compiled and executed). HTTPD #48675840502, AP/router mode #48675840560, NVRAM transaction audit #48675840519, and Process inventory #48675840562 PASS. Process lifecycle #48675840589 was still running prior inventory/caller steps; its dedicated detached-worker compile step had not yet run. XY-C1 #48675840605 completed the input detector and was actively running `Build XY-C1`; TRX verification and artifact upload were pending.
+- L3 only when Build XY-C1, TRX verification, and artifact upload all PASS on one exact production source SHA. Host-side regressions do not replace L3. Router hardware L4 is separate and remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Read the actual live `main` ref after this handoff commit, then poll XY-C1 run #48674532603 for source SHA `b1e8f73ef3ff11434ef79b23cc8765b22982f474`. Inspect Build XY-C1, Verify TRX output and artifact upload. If all pass, record the artifact ID/name/size and mark L3 for that SHA only; otherwise diagnose the failing step and fix it.
-2. Do not rerun the startup protocol or revisit the already-reviewed WDS/APCLI/DBDC cleanup slice unless new evidence identifies a distinct defect.
-3. Continue the P1 RC/service lifecycle queue from `REFACTOR_ROADMAP.md`, choosing a bounded, caller-backed defect. Avoid speculative changes and retain exact-SHA validation.
+1. Read live `main` after this handoff commit, then poll exact Process lifecycle #48675840589 (especially the detached worker regression) and XY-C1 #48675840605 for source SHA `83e340b...`. Diagnose any failed job from its log before edits.
+2. For L3, confirm `Build XY-C1`, `Verify TRX output`, and upload all complete successfully on that exact SHA; record artifact ID/name/size. Never treat pending, skipped, or host-only validation as PASS.
+3. Continue the P1 RC/service lifecycle queue with a bounded, caller-backed defect. Do not reopen the completed WDS/APCLI/DBDC review or duplicate the 802.1X rollback slice without new evidence.
 
 ## Cross-session mandate
 
-Recover once, then implement. Prefer reproducible source repairs and targeted regressions over repeated summaries. Record exact SHAs and honest CI states. Keep pending runs distinct from PASS, preserve the frozen backup, and do not ask the user what to do next.
+Recover once, then implement. Prefer reproducible source repairs and targeted regression tests over repeated summaries. Record exact SHAs and honest CI states, preserve the frozen backup, and do not ask the user what to do next.
 
 # Historical handoff archive — 2026-12-10 (superseded snapshots)
 

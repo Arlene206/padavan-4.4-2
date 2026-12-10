@@ -1,3 +1,13 @@
+## 2026-12-10 — Close inherited file descriptors in detached workers
+
+- Fixed the high-FD leak in `rc_detached_exec_start_with_ops()`: the old child path closed only descriptors 3–255, allowing an inherited non-CLOEXEC descriptor at 256 or higher to survive into update/autostart workers. New code enumerates `/proc/self/fd`, preserves only the exec-status writer and enumeration directory FD (plus stdio), and aborts before exec on any enumeration/cleanup error.
+- Added a regression that duplicates `/dev/null` to an FD >=256, execs a shell worker, and asserts that the descriptor is absent from the worker's `/proc/self/fd`. Atomic source/test commit `415891763468c9e40ca5cd5927cefedffebd46ea`.
+- First exact-head compiler attempt identified an obsolete `int fd` local with `-Werror=unused-variable`; removed it in follow-up `83e340b4926b316ed769564d2e754e3583015b01`.
+- Exact `83e340b...` PID 1 notification workflow #48675840663 PASS, including detached-worker exec-status regression. HTTPD #48675840502, AP/router #48675840560, NVRAM audit #48675840519 and process inventory #48675840562 PASS. Process lifecycle #48675840589 and XY-C1 #48675840605 were still running at last poll; XY had reached Build XY-C1 after the firmware-input detector passed. TRX and artifact upload were pending.
+- 802.1X rollback slice remains committed. Physical-router L4 remains unverified; do not claim firmware L3 before Build, TRX and artifact all pass on the same exact SHA.
+
+---
+
 ## 2026-12-10 — Validate 802.1X rollback contract and queue production firmware build
 
 - Production SHA `4d7bf37d0c2c59d83f569461787778523c06ec9a` adds a separate fatal rollback output from `start_services_once()`. PID 1 blocks router readiness if either band's authenticator and radio cleanup cannot be confirmed; the service function skips subsequent boot-service launches in that state.
