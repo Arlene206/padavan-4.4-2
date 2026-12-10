@@ -72,7 +72,8 @@ assert "errno = ENOMEM;" in CONFIG_RADIUS_ADDR
 QUERY_CONFIG = body(CONFIG, "BOOLEAN Query_config_from_driver(")
 assert "auth_startup_radius_entry_status(" in AUTH_STARTUP
 assert "test_driver_radius_address_rejects_empty_and_preserves_allocation_errors" in AUTH_STARTUP_TEST
-assert "auth_startup_radius_entry_status(0, 0, 0) == EINVAL" in AUTH_STARTUP_TEST
+assert "auth_startup_radius_entry_status(0, 0, 0) ==" in AUTH_STARTUP_TEST
+assert "AUTH_STARTUP_RADIUS_ENTRY_SKIP" in AUTH_STARTUP_TEST
 assert QUERY_CONFIG.count("auth_startup_radius_entry_status(") == 2
 radius_call = QUERY_CONFIG.index("Config_read_radius_addr(")
 multi_start = QUERY_CONFIG.rfind("#ifdef MULTIPLE_RADIUS", 0, radius_call)
