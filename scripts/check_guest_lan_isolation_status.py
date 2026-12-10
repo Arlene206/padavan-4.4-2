@@ -248,7 +248,7 @@ isolation_compact = "".join(isolation_body.split())
 assert 'wireless_nvram_get_int_status("wl_guest_lan_isolate",&wl_guest_lan_isolate_value)' in isolation_compact
 assert 'wireless_nvram_get_int_status("rt_guest_lan_isolate",&rt_guest_lan_isolate_value)' in isolation_compact
 assert "wireless_guest_isolation_nvram_flag_status(" in isolation_body
-assert "guest LAN isolation deferred because NVRAM policy cannot be verified" in isolation_body
+assert "guest isolation policy is unknown; taking all guest APs offline" in isolation_body
 dhcp_state_read = "dhcp_read_status = is_dhcpd_enabled_status(1, &configured_dhcp_enabled);"
 dhcp_state_normalize = "dhcp_read_status = wireless_guest_isolation_nvram_flag_status("
 dhcp_state_record = '"read AP DHCP server state for guest isolation"'
