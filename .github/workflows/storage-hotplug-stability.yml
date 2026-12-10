@@ -438,7 +438,7 @@ jobs:
       - name: Verify Optware teardown status propagation regression
         run: |
           set -eu
-          sh -x trunk/user/scripts/tests/optware_lifecycle_teardown.sh
+          sh trunk/user/scripts/tests/optware_lifecycle_teardown.sh
       - name: Verify Optware startup supervision and rollback regression
         run: |
           set -eu

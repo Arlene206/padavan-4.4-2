@@ -350,7 +350,7 @@ fi
 
 # If the atomic rename fails, retain the original Optware link and localtime.
 rm -f "$home_link"
-ln -s "$opt_root/home/admin" "$home_link"
+ln -s /opt/home/admin "$home_link"
 home_link_tmp="${home_link}.optware-restore.$$"
 if (
 	mv()
@@ -377,7 +377,7 @@ echo "Optware unmounted retry repairs stale home and localtime links: PASS"
 
 # Fail only the localtime backup rename after the home link has been restored.
 rm -f "$home_link"
-ln -s "$opt_root/home/admin" "$home_link"
+ln -s /opt/home/admin "$home_link"
 printf "original host timezone\\n" > "$localtime_link"
 optware_lifecycle_save_host_localtime "$localtime_link"
 ln -s "$opt_root/etc/localtime" "$localtime_link"
