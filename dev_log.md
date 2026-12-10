@@ -434,3 +434,14 @@ Exact-head Actions for `c0e3f5f622dfdd10068755de51f626f5867637b7`: WAN route ope
 
 ---
 
+
+---
+
+## 2026-12-10 — Preserve MAN RFC3442 direct-default route acceptance
+
+- Source review traced classless DHCP route publication through `dhcp_lease_gateway_option_select()`, `man_up_internal_with_route_status()` and `add_man_gateway_routes()`. For a valid RFC3442 default entry `0.0.0.0/0 0.0.0.0`, the classless route parser accepted the direct next hop and the `wanx_` ownership manifest installed/tracked it, but the subsequent separate MAN gateway helper rejected `0.0.0.0` as non-unicast. That returned `EINVAL` through `dhcp_route_status`, so repeated BOUND/renew callbacks could keep failing despite the directly connected default route being present.
+- Commit `64838d143f361fc8c39194da3ece41131677dcab` adds `wan_ipv4_gateway_route_required_status()`: empty and exact `0.0.0.0` snapshots require no separate unicast MAN gateway/host/DNS route; malformed and non-unicast non-empty snapshots still fail closed. The RFC3442 route remains owned by the normal DHCP route manifest and is removed by its existing scoped cleanup path. This does not enable legacy normal-WAN direct-default rollback.
+- Added GNU89 regression coverage for empty/direct/unicast/invalid gateway decisions, and extended the WAN route workflow with ASan/UBSan compilation and an integration source contract proving the classless manifest-add path precedes the separate gateway decision.
+- Local focused fixture: `cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer` compile and ASan/UBSan execution PASS.
+- Exact new-SHA Actions at checkpoint: WAN IPv4 connectivity #48527659276 IN_PROGRESS; WAN route operation status #48527659437 QUEUED; WAN DHCP callback #48527659383 IN_PROGRESS; XY-C1 Firmware Validation #48527659172 QUEUED; workflow-size guard #48527659192 PASS; AP/router mode #48527659233 PASS; WAN 6rd #48527659270 PASS. These are not yet final results for the source commit. Previous product baseline `0d9d70931ea03231e5de1bb1163a92ba332989c0` XY-C1 #48508250287 has since completed PASS; that does not validate the new source SHA.
+- No full local firmware build, target firmware/TRX result for this new SHA, or physical-router L4 test is claimed.
