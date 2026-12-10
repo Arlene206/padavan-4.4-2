@@ -1,20 +1,23 @@
 # SESSION HANDOFF — Padavan 4.4
 
-Updated: 2026-12-09 (America/New_York; Actions timestamps may be UTC on 2026-12-10)
+Updated: 2026-12-09 (America/New_York; Actions timestamps below are UTC on 2026-12-10)
 
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Current `main`: `fa8527f92388b7836c3ec40e33a89a963e2bf663`. Frozen archival branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- Current `main`: `1690d710e8e68c6bf15fc78a717b65d08adbdd33`. Frozen archival branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 - Startup recovery was performed once. Do not repeat broad audits or re-check completed tasks without new evidence.
-- Keep writes atomic: create every blob, one complete Git tree, one commit, then non-forced `main` update with the expected parent SHA. Never force-push.
+- Preserve atomic writes: complete Git tree, one commit, non-forced `main` update with `expected_sha`; never force-push.
 
-## Active task — finish wireless restart rollback validation
+## Active task — Wi-Fi restart stop-failure recovery: source and host regression complete; firmware gate pending
 
-- The focused source slice `67b86eeba7e82a90a547325f1b9d7f5d4ea679bd` added recovery after Wi-Fi interface/802.1X stop failures: attempt AP, WDS and AP-client restoration independently, preserve the original stop error, and pre-read the DBDC peer radio target before taking either band down. `fa8527f` fixes the source checker tuple to match the new checked authenticator-stop calls and scopes rollback status declarations to DBDC builds.
-- Exact Actions on `fa8527f`: Wireless restart marker #48437793171 PASS; iNIC #48437792907 PASS; AP/router checked consumers #48437792854 PASS; watchdog #48437792878 PASS; USB identity #48437792808 PASS; process inventory #48437792887 PASS; HTTPD #48437792775 PASS; workflow-size guard #48437792973 PASS. Wireless radio #48437792739 failed only because its source checker still expected the old log text (`"<band> radio restart target"`) rather than `"cannot resolve <band> radio target"`; this checker mismatch is the immediate repair. AI handoff #48437792713 failed because `REFACTOR_ROADMAP.md` was 131,252 bytes, 180 bytes above its 131,072-byte hard limit; restore headroom before ending the session.
-- NVRAM #48437792976 and XY-C1 #48437792826 were in progress at last check; verify their terminal state on the exact SHA. No L3 firmware validation for the post-LPRng Wi-Fi source SHA is claimed yet; hardware L4 remains unverified.
-- Next source work: after the checker/document repair passes, review the new `net_wifi.c` stop-failure rollback for non-DBDC and DBDC build guards and confirm exact-source XY-C1 Build/TRX/artifact validation. Do not repeat the closed DHCPv6 review absent new evidence.
+- `d1e670825ffa27c5404bd0a8517d3b5027804a04`: after partial AP/WDS/AP-client restoration, reapply guest-LAN isolation because VIF bridge reattachment can reset bridge-port state. If isolation cannot be verified, use the existing fail-closed guest rollback. Preserve the first recovery error. Policy test and source contract added.
+- `4e1fe9ddf3f45baf4210b03ba2cd6164b3ebd636`: also reconcile AP-client WAN state after each Wi-Fi interface/802.1X stop-failure rollback. A restored APCLI may have been the selected WISP interface; call the same `check_apcli_wan()` path used by a successful restart so the WAN client is reconnected (or the MAN-interface change triggers full WAN restart). DBDC calls carry the peer band restart/target snapshot.
+- `bec6d245374f2a2bcdcc40549d576f43dfb3b7fa` fixed the restart-marker checker’s multiline helper-signature lookup. The earlier marker failure on `4e1fe9d` was a checker `ValueError` from matching a multi-line C signature, not a product-source failure. `1fd79d5792476a7efc6b31dc723063105a795bc2` is a separate process-lifecycle checker ordering update from the concurrent rotator; retain it.
+- `c1ddc1116c0a2b8a5dc8f1499d24f78791f91d39` generalizes the rollback first-error policy and covers a later cleanup/WAN error not masking an earlier restoration error. `1690d710e8e68c6bf15fc78a717b65d08adbdd33` adds symmetric 2.4GHz primary/DBDC-peer APCLI-WAN reconnect cases.
+- Exact Actions evidence: Wireless radio state regression #48440584388 PASS on `4e1fe9d`; corrected Wireless restart NVRAM marker failure regression #48441126819 PASS on `c1ddc11`; process lifecycle inventory #48441126752 PASS; AP/router checked-consumer regression #48441126937 PASS; HTTPD Authentication/Security regression #48441126877 PASS. Earlier wireless radio compile/regression #48440088150 PASS and workflow-size guard #48440088134 PASS. The initial marker checker failure #48440584475 was corrected by `bec6d24` and the later exact-source marker run passed.
+- Latest exact-head XY-C1 firmware validation #48441283566 for `1690d710` is IN_PROGRESS at handoff time; no L3 claim yet. Earlier XY-C1 runs on older source heads are not a substitute. Physical-router L4 has not been performed.
+- Next first task: inspect the terminal result and artifact from XY-C1 #48441283566 for exact SHA `1690d710`; claim L3 only when Build, TRX verification and artifact upload all pass for that SHA. Then review `trunk/user/rc/src/net_wan.c` `full_restart_wan()` / `try_wan_reconnect()` failure rollback after `stop_wan()`, starting at route-flush and MAC-table failure returns; establish intended transactional semantics and add a focused regression before changing production behavior.
 
 ## Prior source milestones
 

@@ -1,3 +1,11 @@
+## 2026-12-10 — Recover Wi-Fi guest isolation and AP-client WAN after stop-failure rollback
+
+- `d1e670825ffa27c5404bd0a8517d3b5027804a04`: restored AP/WDS/AP-client interfaces now reapply guest-LAN isolation; failed verification triggers fail-closed guest rollback. First recovery error is retained.
+- `4e1fe9ddf3f45baf4210b03ba2cd6164b3ebd636`: all Wi-Fi stop/802.1X-stop failure branches now reconcile AP-client WAN state after restoring VIFs. This covers a selected APCLI WISP that was shut down before the restart aborted, including DBDC peer-band state.
+- `bec6d245374f2a2bcdcc40549d576f43dfb3b7fa` corrected a workflow checker that failed to locate the multiline helper signature; the original failure was test-harness lookup, not C compilation. `c1ddc1116c0a2b8a5dc8f1499d24f78791f91d39` expands first-error aggregation coverage; `1690d710e8e68c6bf15fc78a717b65d08adbdd33` adds mirrored 2.4GHz reconnect policy cases.
+- Exact PASS: Wireless radio state #48440584388; corrected wireless restart marker #48441126819; process lifecycle inventory #48441126752; AP/router checked-consumer #48441126937; HTTPD security regression #48441126877. XY-C1 #48441283566 is still IN_PROGRESS for the latest SHA `1690d710`; L3 and physical-router L4 are not claimed.
+- Next: inspect exact-SHA XY-C1 result/artifact, then review `full_restart_wan()` rollback after WAN stop and route-flush/MAC-table failures.
+
 ## 2026-12-10 — Align wireless restart checker and restore roadmap size headroom
 
 - `fa8527f92388b7836c3ec40e33a89a963e2bf663` aligned the wireless restart checker with stop-status assignments; its restart-marker Action passed. The radio-state checker still expected the old DBDC failure-log wording, and the AI handoff workflow found `REFACTOR_ROADMAP.md` 180 UTF-8 bytes over its 131,072-byte ceiling.
