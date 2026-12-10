@@ -16,6 +16,8 @@ bridge_regression = (RC / "tests/bridge_init_policy.c").read_text()
 bridge_root = ROOT / "trunk/linux-4.4.x/net/bridge"
 bridge_input = (bridge_root / "br_input.c").read_text()
 bridge_private = (bridge_root / "br_private.h").read_text()
+bridge_if = (bridge_root / "br_if.c").read_text()
+bridge_sysfs_if = (bridge_root / "br_sysfs_if.c").read_text()
 firewall_source = (RC / "firewall_ex.c").read_text()
 
 
@@ -827,3 +829,59 @@ assert router_rollback_pos < router_isolation_body.index(
 assert "wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, &status);" in router_isolation_body
 assert "wireless_guest_rt_ap_rollback(&status);" in router_isolation_body
 assert "wireless_guest_restart_fail_closed_with_context" not in router_isolation_body
+
+# The bridge-port sysfs object exists before a DOWN device can enter STP
+# forwarding, and store_isolate_mode has no IFF_UP precondition.
+bridge_add_body = function_body(bridge_if, "int br_add_if(struct net_bridge *br, struct net_device *dev)")
+assert bridge_add_body.index("br_sysfs_addif(p)") < bridge_add_body.index(
+    "if (netif_running(dev) && netif_oper_up(dev)"
+)
+isolate_store_body = function_body(bridge_sysfs_if, "static int store_isolate_mode(")
+assert "BR_ISOLATE_MODE" in isolate_store_body
+assert "IFF_UP" not in isolate_store_body
+
+assert "wireless_guest_isolation_bridge_port_status" in policy
+assert "test_guest_bridge_isolation_stages_while_down" in regression
+assert "operation_errno = errno;" in router_isolation_body
+assert router_isolation_body.count("wireless_guest_isolation_bridge_port_status(") == 2
+assert "rt_guest_ap_state_status = state_status;" in router_isolation_body
+
+# 5GHz and 2.4GHz AP startup must complete isolation before guest UP.
+start_5g = function_body(wifi, "start_wifi_ap_wl(int radio_on)")
+start_5g_compact = "".join(start_5g.split())
+start5_down = start_5g_compact.index("wif_control_success(IFNAME_5G_GUEST,0)")
+start5_attach = start_5g_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_5G_GUEST,1)")
+start5_stage = start_5g_compact.index("restart_guest_lan_isolation()")
+start5_up = start_5g_compact.index("wif_control_success(IFNAME_5G_GUEST,1)")
+assert start5_down < start5_attach < start5_stage < start5_up
+
+start_2g = function_body(wifi, "start_wifi_ap_rt(int radio_on)")
+start_2g_compact = "".join(start_2g.split())
+start2_down = start_2g_compact.index("wif_control_success(IFNAME_2G_GUEST,0)")
+start2_attach = start_2g_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_2G_GUEST,1)")
+start2_stage = start_2g_compact.index("restart_guest_lan_isolation()", start2_attach)
+start2_up = start_2g_compact.index("wif_control_success(IFNAME_2G_GUEST,1)")
+assert start2_down < start2_attach < start2_stage < start2_up
+inic_down = start_2g_compact.index("wif_control_success(IFNAME_INIC_GUEST,0)")
+inic_vlan_attach = start_2g_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_INIC_GUEST_VLAN,1)")
+inic_stage = start_2g_compact.index("restart_guest_lan_isolation()", inic_vlan_attach)
+inic_up = start_2g_compact.index("wif_control_success(IFNAME_INIC_GUEST,1)")
+assert inic_down < inic_vlan_attach < inic_stage < inic_up
+
+# Scheduler/manual activation must preflight UP VIFs and stage DOWN VIFs.
+wl_control = function_body(wifi, "control_guest_wl(int guest_on, int manual)")
+wl_control_compact = "".join(wl_control.split())
+wl_preflight = wl_control_compact.index("if(guest_is_up){isolation_status=restart_guest_lan_isolation();")
+wl_attach = wl_control_compact.index("br_add_del_if(IFNAME_BR,ifname_ap,1)")
+wl_stage = wl_control_compact.index("stage5GHzguestisolationbeforeAPactivation")
+wl_enable = wl_control_compact.index("wif_control_success(ifname_ap,1)")
+assert wl_preflight < wl_attach < wl_stage < wl_enable
+
+rt_control = function_body(wifi, "control_guest_rt(int guest_on, int manual)")
+rt_control_compact = "".join(rt_control.split())
+rt_preflight = rt_control_compact.index("if(guest_is_up){isolation_status=restart_guest_lan_isolation();")
+rt_stage = rt_control_compact.index("stage2.4GHzguestisolationbeforeAPactivation")
+rt_enable = rt_control_compact.index("wif_control_success(ifname_ap,1)")
+assert rt_preflight < rt_stage < rt_enable
+assert rt_control_compact.index("br_add_del_if(IFNAME_BR,IFNAME_INIC_GUEST_VLAN,1)") < rt_stage
+assert rt_control_compact.index("br_add_del_if(IFNAME_BR,ifname_ap,1)") < rt_stage

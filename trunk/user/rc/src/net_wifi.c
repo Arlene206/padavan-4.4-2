@@ -2161,6 +2161,7 @@ start_wifi_ap_wl(int radio_on)
 	int all_started = 1;
 	int i_mode_x = 0, mode_status;
 	int guest_allowed = 0, guest_status, mlme_status;
+	int isolation_status;
 
 	mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
 	if (mode_status != 0) {
@@ -2211,9 +2212,20 @@ start_wifi_ap_wl(int radio_on)
 		
 		if (guest_allowed)
 		{
+			if (!wif_control_success(IFNAME_5G_GUEST, 0)) {
+				(void)restart_guest_lan_isolation();
+				return -EIO;
+			}
+			wireless_bridge_membership_record(&all_started, IFNAME_5G_GUEST, 1);
+			if (!all_started)
+				return wireless_radio_startup_result(all_started);
+			isolation_status = restart_guest_lan_isolation();
+			all_started = wireless_radio_startup_status(
+				all_started, wireless_radio_status_success(isolation_status));
+			if (!all_started)
+				return wireless_radio_startup_result(all_started);
 			if (!wif_control_success(IFNAME_5G_GUEST, 1))
 				return -EIO;
-			wireless_bridge_membership_record(&all_started, IFNAME_5G_GUEST, 1);
 			all_started = wireless_radio_startup_status(all_started,
 				wireless_radio_status_success(wif_control_m2u(1, IFNAME_5G_GUEST)));
 		}
@@ -2232,6 +2244,7 @@ start_wifi_ap_rt(int radio_on)
 	int all_started = 1;
 	int i_mode_x = 0, mode_status;
 	int guest_allowed = 0;
+	int isolation_status;
 #if !defined(USE_RT3352_MII)
 	int guest_status, mlme_status;
 #endif
@@ -2382,10 +2395,22 @@ start_wifi_ap_rt(int radio_on)
 	if (radio_on && i_mode_x != 1 && i_mode_x != 3 &&
 	    inic_enabled && guest_allowed)
 	{
+		if (!wif_control_success(IFNAME_INIC_GUEST, 0)) {
+			(void)restart_guest_lan_isolation();
+			return -EIO;
+		}
+		if (!is_ap_mode) {
+			wireless_bridge_membership_record(&all_started, IFNAME_INIC_GUEST_VLAN, 1);
+			if (!all_started)
+				return wireless_radio_startup_result(all_started);
+		}
+		isolation_status = restart_guest_lan_isolation();
+		all_started = wireless_radio_startup_status(
+			all_started, wireless_radio_status_success(isolation_status));
+		if (!all_started)
+			return wireless_radio_startup_result(all_started);
 		if (!wif_control_success(IFNAME_INIC_GUEST, 1))
 			return -EIO;
-		if (!is_ap_mode)
-			wireless_bridge_membership_record(&all_started, IFNAME_INIC_GUEST_VLAN, 1);
 	}
 
 	// The radio restart is incomplete if its enabled health monitor cannot start.
@@ -2410,9 +2435,20 @@ start_wifi_ap_rt(int radio_on)
 		
 		if (guest_allowed)
 		{
+			if (!wif_control_success(IFNAME_2G_GUEST, 0)) {
+				(void)restart_guest_lan_isolation();
+				return -EIO;
+			}
+			wireless_bridge_membership_record(&all_started, IFNAME_2G_GUEST, 1);
+			if (!all_started)
+				return wireless_radio_startup_result(all_started);
+			isolation_status = restart_guest_lan_isolation();
+			all_started = wireless_radio_startup_status(
+				all_started, wireless_radio_status_success(isolation_status));
+			if (!all_started)
+				return wireless_radio_startup_result(all_started);
 			if (!wif_control_success(IFNAME_2G_GUEST, 1))
 				return -EIO;
-			wireless_bridge_membership_record(&all_started, IFNAME_2G_GUEST, 1);
 			all_started = wireless_radio_startup_status(all_started,
 				wireless_radio_status_success(wif_control_m2u(0, IFNAME_2G_GUEST)));
 		}
@@ -4465,9 +4501,26 @@ control_guest_wl(int guest_on, int manual)
 		return 0;
 
 	if (guest_on) {
-		if (!guest_is_up) {
-			/* Roll back only an interface that was down before this request. */
+		if (guest_is_up) {
+			isolation_status = restart_guest_lan_isolation();
+			wireless_guest_isolation_record(&control_status,
+				"verify 5GHz guest isolation before bridge update", isolation_status);
+			if (isolation_status != 0)
+				goto finish_wl;
+		} else {
 			rollback_candidate = 1;
+		}
+		operation_status = br_add_del_if(IFNAME_BR, ifname_ap, 1);
+		wireless_guest_isolation_record(&control_status,
+			"attach 5GHz guest AP to LAN bridge", operation_status);
+		if (operation_status != 0)
+			goto finish_wl;
+		if (!guest_is_up) {
+			isolation_status = restart_guest_lan_isolation();
+			wireless_guest_isolation_record(&control_status,
+				"stage 5GHz guest isolation before AP activation", isolation_status);
+			if (isolation_status != 0)
+				goto finish_wl;
 			if (!wif_control_success(ifname_ap, 1)) {
 				wireless_guest_isolation_status_record(&control_status,
 					"bring up 5GHz guest AP", -EIO);
@@ -4475,9 +4528,6 @@ control_guest_wl(int guest_on, int manual)
 			}
 			is_ap_changed = 1;
 		}
-		operation_status = br_add_del_if(IFNAME_BR, ifname_ap, 1);
-		wireless_guest_isolation_record(&control_status,
-			"attach 5GHz guest AP to LAN bridge", operation_status);
 		operation_status = wif_control_m2u(1, ifname_ap);
 		wireless_guest_isolation_record(&control_status,
 			"configure 5GHz guest AP multicast-to-unicast", operation_status);
@@ -4644,9 +4694,36 @@ control_guest_rt(int guest_on, int manual)
 		return 0;
 
 	if (guest_on) {
-		if (!guest_is_up) {
-			/* Preserve a guest AP that was already up before this call. */
+		if (guest_is_up) {
+			isolation_status = restart_guest_lan_isolation();
+			wireless_guest_isolation_record(&control_status,
+				"verify 2.4GHz guest isolation before bridge update", isolation_status);
+			if (isolation_status != 0)
+				goto finish_rt;
+		} else {
 			rollback_candidate = 1;
+		}
+#if defined(USE_RT3352_MII)
+		if (ap_mode_known && !is_ap_mode) {
+			operation_status = br_add_del_if(IFNAME_BR, IFNAME_INIC_GUEST_VLAN, 1);
+			wireless_guest_isolation_record(&control_status,
+				"attach iNIC guest VLAN to LAN bridge", operation_status);
+			if (operation_status != 0)
+				goto finish_rt;
+		}
+#else
+		operation_status = br_add_del_if(IFNAME_BR, ifname_ap, 1);
+		wireless_guest_isolation_record(&control_status,
+			"attach 2.4GHz guest AP to LAN bridge", operation_status);
+		if (operation_status != 0)
+			goto finish_rt;
+#endif
+		if (!guest_is_up) {
+			isolation_status = restart_guest_lan_isolation();
+			wireless_guest_isolation_record(&control_status,
+				"stage 2.4GHz guest isolation before AP activation", isolation_status);
+			if (isolation_status != 0)
+				goto finish_rt;
 			if (!wif_control_success(ifname_ap, 1)) {
 				wireless_guest_isolation_status_record(&control_status,
 					"bring up 2.4GHz guest AP", -EIO);
@@ -4654,16 +4731,7 @@ control_guest_rt(int guest_on, int manual)
 			}
 			is_ap_changed = 1;
 		}
-#if defined(USE_RT3352_MII)
-		if (ap_mode_known && !is_ap_mode) {
-			operation_status = br_add_del_if(IFNAME_BR, IFNAME_INIC_GUEST_VLAN, 1);
-			wireless_guest_isolation_record(&control_status,
-				"attach iNIC guest VLAN to LAN bridge", operation_status);
-		}
-#else
-		operation_status = br_add_del_if(IFNAME_BR, ifname_ap, 1);
-		wireless_guest_isolation_record(&control_status,
-			"attach 2.4GHz guest AP to LAN bridge", operation_status);
+#if !defined(USE_RT3352_MII)
 		operation_status = wif_control_m2u(0, ifname_ap);
 		wireless_guest_isolation_record(&control_status,
 			"configure 2.4GHz guest AP multicast-to-unicast", operation_status);
@@ -4844,7 +4912,10 @@ restart_guest_lan_isolation(void)
 	int ap_mode_status;
 	int cleanup_status = 0;
 	int operation_status;
+	int operation_errno;
 	int state_status;
+	int rt_guest_ap_state_status = 0;
+	int rt_guest_ap_is_up = 0;
 	int ebtables_module_status, ebtables_module_error, ebtables_disable_action;
 	unsigned int ebtables_failures_before = 0;
 	int interface_is_up = 0;
@@ -4905,11 +4976,15 @@ restart_guest_lan_isolation(void)
 	if (wl_guest_lan_isolate) {
 		if (is_ap_mode)
 			is_need_ebtables |= 0x10;
-		else if (state_status == 0 && interface_is_up)
+		else if (state_status == 0)
 			bp_isolate = 1;
 	}
-	if (state_status == 0 && interface_is_up) {
+	if (state_status == 0) {
+		errno = 0;
 		operation_status = brport_set_param_int(wl_ifname_guest, "isolate_mode", bp_isolate);
+		operation_errno = errno;
+		operation_status = wireless_guest_isolation_bridge_port_status(
+			operation_status, operation_errno, state_status, interface_is_up);
 		wireless_guest_isolation_record(&status, "set 5GHz guest bridge isolate_mode",
 					operation_status);
 		if (wireless_guest_router_isolation_failure_requires_rollback(
@@ -4921,6 +4996,8 @@ restart_guest_lan_isolation(void)
 	bp_isolate = 0;
 	state_status = wireless_guest_interface_state_checked(rt_ifname_ap,
 							      &interface_is_up);
+	rt_guest_ap_state_status = state_status;
+	rt_guest_ap_is_up = interface_is_up;
 	wireless_guest_isolation_record(&status,
 		"inspect 2.4GHz guest AP state for LAN isolation", state_status);
 	if (wireless_guest_router_isolation_failure_requires_rollback(
@@ -4929,7 +5006,7 @@ restart_guest_lan_isolation(void)
 	if (rt_guest_lan_isolate) {
 		if (is_ap_mode)
 			is_need_ebtables |= 0x01;
-		else if (state_status == 0 && interface_is_up)
+		else if (state_status == 0)
 			bp_isolate = 1;
 	}
 #if defined(USE_RT3352_MII)
@@ -4944,8 +5021,13 @@ restart_guest_lan_isolation(void)
 	if (wireless_guest_router_isolation_failure_requires_rollback(
 		is_ap_mode, rt_guest_lan_isolate, state_status))
 		router_rt_isolation_failed = 1;
-	if (state_status == 0 && interface_is_up) {
+	if (state_status == 0 && rt_guest_ap_state_status == 0) {
+		errno = 0;
 		operation_status = brport_set_param_int(rt_ifname_guest, "isolate_mode", bp_isolate);
+		operation_errno = errno;
+		operation_status = wireless_guest_isolation_bridge_port_status(
+			operation_status, operation_errno,
+			rt_guest_ap_state_status, rt_guest_ap_is_up);
 		wireless_guest_isolation_record(&status, "set 2.4GHz/iNIC guest bridge isolate_mode",
 					operation_status);
 		if (wireless_guest_router_isolation_failure_requires_rollback(

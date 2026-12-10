@@ -416,6 +416,16 @@ test_null_status_is_fail_safe(void)
 }
 
 static void
+test_guest_bridge_isolation_stages_while_down(void)
+{
+	assert(wireless_guest_isolation_bridge_port_status(-1, ENOENT, 0, 0) == 0);
+	assert(wireless_guest_isolation_bridge_port_status(0, ENOENT, 0, 0) == 0);
+	assert(wireless_guest_isolation_bridge_port_status(-1, ENOENT, 0, 1) == -1);
+	assert(wireless_guest_isolation_bridge_port_status(-1, ENOENT, -EIO, 0) == -1);
+	assert(wireless_guest_isolation_bridge_port_status(-1, EACCES, 0, 0) == -1);
+}
+
+static void
 test_ebtables_enable_requires_confirmed_module_presence(void)
 {
 	assert(wireless_guest_isolation_module_presence_error(1) == 0);
@@ -441,6 +451,7 @@ int
 main(void)
 {
 	test_empty_and_success_status();
+	test_guest_bridge_isolation_stages_while_down();
 	test_ebtables_enable_requires_confirmed_module_presence();
 	test_ebtables_disable_preserves_unknown_module_state();
 	test_first_failure_and_independent_later_operations();

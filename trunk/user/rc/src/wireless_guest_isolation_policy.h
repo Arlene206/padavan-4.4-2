@@ -207,6 +207,25 @@ wireless_guest_router_isolation_failure_requires_rollback(int is_ap_mode,
 }
 
 /*
+ * A confirmed-down optional guest VIF may not have a bridge port yet. The
+ * isolate_mode sysfs write then returns ENOENT, which is safe only while the
+ * guest AP state is known DOWN. A missing brport on an UP/unknown AP remains
+ * an isolation failure and must be handled by the fail-closed rollback.
+ */
+static inline int
+wireless_guest_isolation_bridge_port_status(int operation_status,
+                                             int operation_errno,
+                                             int guest_state_status,
+                                             int guest_is_up)
+{
+	if (operation_status == 0)
+		return 0;
+	if (guest_state_status == 0 && !guest_is_up && operation_errno == ENOENT)
+		return 0;
+	return operation_status;
+}
+
+/*
  * Ebtables publication is all-or-nothing for an enabled guest isolation
  * policy. Any new setup failure requires taking the affected guest APs down.
  */
