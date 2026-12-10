@@ -996,8 +996,8 @@ assert led_snapshot_compact.index("if(status==0)", led0_read) < led1_read
 assert led_snapshot_compact.index("if(status==0)", led1_read) < led_enable_read
 assert "if(!led0||!led_enabled)" in led_snapshot_compact
 assert "if(!led1)" in led_snapshot_compact
-assert "goto failed;" in led_snapshot_compact
-assert "return status;" in led_snapshot_compact
+assert "gotofailed;" in led_snapshot_compact
+assert "returnstatus;" in led_snapshot_compact
 assert "lan_ether_led_nvram_snapshot(&led0,&led1,&led_enabled)" in led_update_compact
 assert "lan_ether_led_nvram_snapshot(&led0,NULL,&led_enabled)" in led_update_compact
 assert "lan_nvram_get_int_status(" not in led_update_compact

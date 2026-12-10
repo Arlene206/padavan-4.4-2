@@ -1,3 +1,9 @@
+## 2026-12-10 — Correct remaining normalized LED source-check tokens
+
+- Exact WAN DHCP callback run #48467581467 passed the USB modem, WAN interface-name and compiled DHCP/LAN policy regressions, then failed at the source assertion for `goto failed;`. Since the checker strips all whitespace, the actual token is `gotofailed;`. The immediately following `return status;` assertion would have the same mismatch, so both tokens are normalized in this retry.
+- HTTPD #48467581420 passed. XY-C1 #48467581393 was still performing host preflight; no firmware/TRX/artifact result claimed.
+- Checker and handoff-only repair; exact-head WAN callback and AI documentation checks pending.
+
 ## 2026-12-10 — Restore mandatory Active task handoff section
 
 - Exact AI handoff workflow #48467241171 rejected commit `6f25f9139f3b503080e784f56e3fa198b0547781` because the required literal `## Active task` heading was missing after the state section was rewritten. The section is now restored with a concrete next task.

@@ -5,18 +5,19 @@ Updated: 2026-12-10 UTC (2026-12-09 America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Live `main` is `38971d685bc15b06df660a4ad1335e42f918582a`. Frozen archival branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
-- Startup recovery was completed once in this development session. Continue atomic full-tree commits, update only `main` using a non-forced ref update with the exact `expected_sha`, and do not repeat completed audits.
-- RTL8367C SMI/rate status propagation commit `dfe3bcaf4be1d6372c7f987b7ff0f60e743d83dd`: focused RTL8367C source/ASan/UBSan, CLI ioctl, PHY power-recovery and HTTPD workflows passed. Its exact-SHA XY-C1 job #48466489657 did host checks only; Build XY-C1, TRX verification and artifact upload were skipped, so firmware L3 is NOT VERIFIED.
-- Commit `4bbece00c3a11d094061b3e715e0c62d739122a4` removed the duplicated stale LAN switch-link checker. Exact mdev, AliyunDrive, WAN route and HTTPD follow-up checks passed.
-- The Ethernet LED source correctly reads LED0/LED1/enable in one NVRAM transaction and performs no hardware mutation if the snapshot fails. Checker commit `6f25f9139f3b503080e784f56e3fa198b0547781` failed at a whitespace-sensitive string lookup; the regression binaries passed before the checker exception. Its handoff workflow also failed because this document lacked the required `## Active task` heading.
-- Latest follow-up `38971d685bc15b06df660a4ad1335e42f918582a` removes all whitespace in the LED snapshot source contract before exact token checks. Its exact-head WAN DHCP callback #48467581467, XY-C1 #48467581393 and HTTPD #48467581420 were IN PROGRESS at handoff refresh.
-- The XY-C1 workflow on prior checker commits reported host-only validation; the Build, TRX and artifact steps were skipped by its input detector. Firmware L3 and physical-router L4 are NOT VERIFIED.
+- Live parent for this checker repair: `bcb97051b59c83adba1a1981c35934c94d4ece44`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Startup recovery is complete; do not repeat the full audit. Use atomic Git tree/commit writes and a non-forced main ref update with exact `expected_sha`.
+- RTL8367C SMI/rate status propagation commit `dfe3bcaf4be1d6372c7f987b7ff0f60e743d83dd` passed its focused source/ASan/UBSan, CLI ioctl, PHY recovery and HTTPD checks. XY-C1 validation was host-only: build, TRX and artifact steps were skipped; firmware L3 NOT VERIFIED.
+- LAN Ethernet LED settings are now read from one NVRAM transaction; failed reads prevent LED hardware mutation. The source checker updates in `6f25f9139f3b503080e784f56e3fa198b0547781` and `38971d685bc15b06df660a4ad1335e42f918582a` had successive formatting assertion mistakes, but the compiled DHCP/LAN policy tests passed before each Python source-check failure.
+- Exact WAN callback run #48467581467 on `38971d685bc15b06df660a4ad1335e42f918582a` failed only at `"goto failed;"`: the checker removed all whitespace, so the actual normalized token is `gotofailed;`. Fix this and the similarly affected `returnstatus;` check below.
+- The AI handoff check failed on 6f25 because `## Active task` was missing; the required heading was restored in commit `bcb97051b59c83adba1a1981c35934c94d4ece44`. The docs-only fix itself has not yet had an exact-head Actions run reported.
+- Latest XY-C1 run #48467581393 was still running host preflight at the last poll; earlier XY run #48467241426 completed host-only checks but skipped Build/TRX/artifact. Physical-router L4 NOT VERIFIED.
 
 ## Active task
 
-- First, validate the exact-head follow-up `38971d685bc15b06df660a4ad1335e42f918582a`: WAN DHCP callback, AI handoff (after this heading restoration), and XY-C1 host-only workflow. The stale LED source assertion was corrected by the whitespace removal in the checker; ensure it passes in CI.
-- Then continue the P1 wireless restart/reload review in `trunk/user/rc/src/net_wifi.c`. Check whether restart/DBDC recovery starts `start_8021x_wl/rt()` when the effective radio target is disabled by schedule, even though configured `wl_radio_x/rt_radio_x` remains enabled. Confirm call-path semantics and write a test before changing source. Preserve APCLI-WISP WAN rollback and guest isolation invariants.
+- Correct the remaining no-space LED checker assertions: the extracted helper is compacted with `"".join(split())`, so the goto and return tokens are `gotofailed;` and `returnstatus;`. The previous exact CI failure #48467581467 demonstrated this directly.
+- After exact-head WAN DHCP and AI handoff validation, resume P1 Wi-Fi restart/reload review in `trunk/user/rc/src/net_wifi.c`. Determine whether an effective schedule-off radio can still start its 802.1X authenticator during primary/peer DBDC recovery; prove by caller semantics and test before changing production code. Preserve APCLI-WISP WAN reconciliation and guest isolation.
+
 
 ## Prior source milestones
 
@@ -97,15 +98,15 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- On `6f25f9139f3b503080e784f56e3fa198b0547781`, WAN DHCP callback #48467241292 failed at the newly added LED assertion because `compact()` kept token spaces; the three compiled GNU89/Werror ASan/UBSan tests had passed before the Python source checker. AI handoff #48467241171 failed because `## Active task` was absent.
-- Follow-up `38971d685bc15b06df660a4ad1335e42f918582a` corrects LED checker normalization. Exact runs #48467581467 (WAN DHCP), #48467581393 (XY-C1 host validation) and #48467581420 (HTTPD) were active at refresh; poll before closing.
-- The XY-C1 workflow #48467241426 completed its host preflight successfully but skipped Build XY-C1, TRX verification and artifact upload, so there is no firmware L3 evidence. No physical-router L4 evidence exists.
+- Exact WAN DHCP callback run #48467581467 on `38971d685bc15b06df660a4ad1335e42f918582a` passed USB modem, WAN interface-name and the three GNU89/Werror ASan/UBSan policy binaries; it failed only in `check_lan_dhcp_deconfig.py` because the no-whitespace normalized source was compared to a spaced label string (`goto failed;` instead of `gotofailed;`). The return-label assertion had the same latent mismatch and is corrected simultaneously.
+- HTTPD #48467581420 on 38971 completed SUCCESS. XY-C1 #48467581393 was still in host preflight at last poll; build/TRX/artifact not yet established. The AI handoff follow-up after the restored section heading remains to be checked on this commit.
+- Firmware L3 and physical-router L4 are NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Poll exact-head WAN DHCP callback #48467581467, AI handoff for this heading-restoration commit, and XY-C1 #48467581393. Inspect the exact failed steps; do not call a host-only preflight an image build.
-2. Resume P1 audit of `trunk/user/rc/src/net_wifi.c` restart/reload and rollback: verify whether schedule-off targets still start 802.1X authenticators during primary/peer restoration; trace callers and add a policy test before any code change.
-3. Keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` frozen. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+1. Poll the exact-head WAN DHCP callback and AI handoff workflows for this retry; the LED helper assertions now match actual no-whitespace tokens.
+2. Continue the P1 Wi-Fi restart/reload audit in `trunk/user/rc/src/net_wifi.c`: validate whether primary/peer `start_8021x_wl/rt()` calls respect the effective scheduled radio target. Trace call context before edits; add a regression for schedule-off behavior and retain DBDC rollback/WISP/guest-isolation guarantees.
+3. Keep frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged. Do not claim firmware L3 or physical L4 without exact evidence.
 
 ## Mandatory handoff checkpoint
 
