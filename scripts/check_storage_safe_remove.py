@@ -3349,20 +3349,31 @@ for daemon, suffix, binary_path in (
         "run_itunes_with_enable_state(int service_enabled)"
     )
     run = body(storage, run_signature)
-    process_scan = run.index("process_state = is_{}_run();".format(suffix))
-    running_gate = run.index("if (process_state == PROCESS_PRESENCE_RUNNING)", process_scan)
-    unknown_gate = run.index("if (process_state != PROCESS_PRESENCE_ABSENT)", running_gate)
-    support_check = run.index("storage_daemon_binary_support_status(", unknown_gate)
-    support_error = run.index("if (support_status != 0)", support_check)
-    support_return = run.index("return support_status;", support_error)
-    absent_gate = run.index("if (!binary_supported)", support_return)
-    launch = run.index("launch_status =", absent_gate)
     if suffix == "torrent":
+        # Transmission's optional executable check deliberately precedes
+        # the strict shell identity query. Do not search for the support
+        # helper after the process-state branch.
+        support_check = run.index("storage_daemon_binary_support_status(")
+        support_error = run.index("if (support_status != 0)", support_check)
+        support_return = run.index("return support_status;", support_error)
+        absent_gate = run.index("if (!binary_supported)", support_return)
+        process_scan = run.index("process_state = is_torrent_run();", absent_gate)
+        running_gate = run.index("if (process_state == PROCESS_PRESENCE_RUNNING)", process_scan)
+        unknown_gate = run.index("if (process_state != PROCESS_PRESENCE_ABSENT)", running_gate)
+        launch = run.index("launch_status =", unknown_gate)
         require(support_check < support_error < support_return < absent_gate <
                 process_scan < running_gate < unknown_gate < launch and
                 "if (!is_{}_support())" .format(suffix) not in run,
                 "Transmission startup must skip an absent optional binary before strict process inspection")
     else:
+        process_scan = run.index("process_state = is_{}_run();".format(suffix))
+        running_gate = run.index("if (process_state == PROCESS_PRESENCE_RUNNING)", process_scan)
+        unknown_gate = run.index("if (process_state != PROCESS_PRESENCE_ABSENT)", running_gate)
+        support_check = run.index("storage_daemon_binary_support_status(", unknown_gate)
+        support_error = run.index("if (support_status != 0)", support_check)
+        support_return = run.index("return support_status;", support_error)
+        absent_gate = run.index("if (!binary_supported)", support_return)
+        launch = run.index("launch_status =", absent_gate)
         require(process_scan < running_gate < unknown_gate < support_check < support_error <
                 support_return < absent_gate < launch and
                 "if (!is_{}_support())" .format(suffix) not in run,
