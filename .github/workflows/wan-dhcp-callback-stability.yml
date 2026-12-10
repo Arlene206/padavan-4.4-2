@@ -1960,12 +1960,24 @@ jobs:
               "if (address_added)",
           )
           rollback_positions = [native_failed_body.index(step) for step in rollback_steps]
-          identity_gate = native_failed_body.index("if (identity_publish_failed)")
-          identity_clear = native_failed_body.index("wan6_clear_native_identity_after_rollback(", identity_gate)
+          identity_reconcile_policy = body(
+              wan6_identity_policy,
+              "wan6_native_identity_reconcile_startup_failure(",
+          )
+          assert "if (rollback_status != 0)" in identity_reconcile_policy
+          assert "return wan6_native_identity_retain(" in identity_reconcile_policy
+          assert "if (identity_publish_failed)" in identity_reconcile_policy
+          identity_reconcile = native_failed_body.index(
+              "wan6_native_identity_reconcile_startup_failure("
+          )
           assert rollback_positions == sorted(rollback_positions)
-          assert rollback_positions[-1] < identity_gate < identity_clear
+          assert rollback_positions[-1] < identity_reconcile
+          assert "identity_publish_failed, rollback_status" in native_failed_body[
+              identity_reconcile:identity_reconcile + 300
+          ]
           assert "test_native_identity_is_retained_when_kernel_rollback_incomplete" in wan6_identity_test
           assert "test_native_identity_is_cleared_after_complete_kernel_rollback" in wan6_identity_test
+          assert "test_startup_failure_publishes_identity_when_rollback_is_incomplete" in wan6_identity_test
 
           # Require each high-risk side effect to be inside the status-gating
           # macro, not merely present somewhere in a function body.
