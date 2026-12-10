@@ -51,7 +51,7 @@ static void test_invalid_snapshot_arguments_are_rejected(void)
 
 static void test_exact_cmdline_argv0_matches(void)
 {
-	const char cmdline[] = "/usr/sbin/pppd\\0--foreground\\0";
+	const char cmdline[] = "/usr/sbin/pppd\0--foreground\0";
 	const size_t expected_size = sizeof("/usr/sbin/pppd");
 
 	assert(start_stop_daemon_exec_cmdline_snapshot_result(
@@ -71,7 +71,7 @@ static void test_longer_argv0_with_matching_prefix_does_not_match(void)
 
 static void test_shorter_argv0_does_not_match(void)
 {
-	const char cmdline[] = "/usr/sbin/pp\\0/usr/sbin/pppd\\0";
+	const char cmdline[] = "/usr/sbin/pp\0/usr/sbin/pppd\0";
 	const size_t expected_size = sizeof("/usr/sbin/pppd");
 
 	assert(start_stop_daemon_exec_cmdline_snapshot_result(
