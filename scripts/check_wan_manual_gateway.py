@@ -46,7 +46,7 @@ def main() -> None:
     first_route = compact.index("route_add(man_ifname,metric,", no_gateway)
     assert snapshot < gateway_decision < invalid_gate < status_merge
     assert status_merge < output_merge < errno_gate < failure_return < no_gateway < first_route
-    man_up = compact_fn = compact(body(
+    man_up = compact(function_body(
         SOURCE,
         "man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,",
     ))
@@ -59,7 +59,7 @@ def main() -> None:
     )
     endpoint = compact(IPV4_POLICY)
     assert "wan_ipv4_gateway_route_required_status" in endpoint
-    decision = compact(body(
+    decision = compact(function_body(
         IPV4_POLICY,
         "wan_ipv4_gateway_route_required_status(",
     ))
