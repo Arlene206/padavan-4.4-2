@@ -405,8 +405,8 @@ for key in ca.key server.key ta.key stc2.key; do
 done
 ! grep -Fq "genrsa -out $SERVER_DIR/ca.key " "$TMP/args.log"
 ! grep -Fq "genrsa -out $SERVER_DIR/server.key " "$TMP/args.log"
-grep -Fq "genrsa -out $SERVER_DIR/.ca.key.cert." "$TMP/args.log"
-grep -Fq "genrsa -out $SERVER_DIR/.server.key.cert." "$TMP/args.log"
+grep -Fq "genrsa -out ./.ca.key.cert." "$TMP/args.log"
+grep -Fq "genrsa -out ./.server.key.cert." "$TMP/args.log"
 assert_no_private_key_stage_leak
 # Legacy weak DH parameters are atomically upgraded. A failed replacement
 # leaves the previous file intact and removes the staging file.
