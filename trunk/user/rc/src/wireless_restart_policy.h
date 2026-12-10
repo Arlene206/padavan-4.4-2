@@ -162,6 +162,61 @@ wireless_restart_rollback_status(int first_status, int later_status)
     return first_status != 0 ? first_status : later_status;
 }
 
+typedef int (*wireless_restart_peer_restore_step)(void *context);
+typedef void (*wireless_restart_peer_fail_closed_step)(
+    void *context, int status);
+
+typedef struct wireless_restart_peer_restore_ops {
+    wireless_restart_peer_restore_step restore_band;
+    wireless_restart_peer_restore_step start_authenticator;
+    wireless_restart_peer_restore_step stop_authenticator;
+    wireless_restart_peer_restore_step stop_interfaces;
+    wireless_restart_peer_fail_closed_step fail_closed;
+} wireless_restart_peer_restore_ops_t;
+
+/*
+ * Restore the independently stopped DBDC peer without masking the first
+ * recovery error. If its authenticator cannot start, stop the partial daemon
+ * and all peer VIFs; fail closed if interface cleanup is incomplete.
+ */
+static inline int
+wireless_restart_peer_restore_run(
+    const wireless_restart_peer_restore_ops_t *operations,
+    void *context, int *auth_start_status, int *auth_cleanup_status,
+    int *interface_cleanup_status)
+{
+    int status;
+
+    if (!operations || !operations->restore_band ||
+        !operations->start_authenticator ||
+        !operations->stop_authenticator || !operations->stop_interfaces ||
+        !auth_start_status || !auth_cleanup_status ||
+        !interface_cleanup_status)
+        return -EINVAL;
+
+    *auth_start_status = 0;
+    *auth_cleanup_status = 0;
+    *interface_cleanup_status = 0;
+
+    status = operations->restore_band(context);
+    *auth_start_status = operations->start_authenticator(context);
+    if (*auth_start_status != 0) {
+        *auth_cleanup_status = operations->stop_authenticator(context);
+        *interface_cleanup_status = operations->stop_interfaces(context);
+        if (*interface_cleanup_status < 0 && operations->fail_closed)
+            operations->fail_closed(context, *interface_cleanup_status);
+
+        status = wireless_restart_rollback_status(
+            status, *auth_start_status);
+        status = wireless_restart_rollback_status(
+            status, *auth_cleanup_status);
+        status = wireless_restart_rollback_status(
+            status, *interface_cleanup_status);
+    }
+
+    return status;
+}
+
 
 /*
  * A radio can be restored after an authenticator stop only when that stop

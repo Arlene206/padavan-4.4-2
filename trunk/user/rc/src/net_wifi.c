@@ -3010,43 +3010,104 @@ wireless_restart_reconcile_apcli_wan(int primary_is_5g, int primary_radio_on,
  * Restore that peer instead of leaving a healthy band down unnecessarily.
  */
 static int
+typedef struct wireless_restart_peer_restore_context {
+	int is_5g;
+	int radio_on;
+} wireless_restart_peer_restore_context_t;
+
+static int
+wireless_restart_peer_restore_interfaces(void *opaque)
+{
+	wireless_restart_peer_restore_context_t *context =
+		(wireless_restart_peer_restore_context_t *)opaque;
+
+	if (!context)
+		return -EINVAL;
+	return wireless_restart_restore_band(context->is_5g, context->radio_on);
+}
+
+static int
+wireless_restart_peer_start_authenticator(void *opaque)
+{
+	wireless_restart_peer_restore_context_t *context =
+		(wireless_restart_peer_restore_context_t *)opaque;
+
+	if (!context)
+		return -EINVAL;
+	return context->is_5g ? start_8021x_wl() : start_8021x_rt();
+}
+
+static int
+wireless_restart_peer_stop_authenticator(void *opaque)
+{
+	wireless_restart_peer_restore_context_t *context =
+		(wireless_restart_peer_restore_context_t *)opaque;
+
+	if (!context)
+		return -EINVAL;
+	return context->is_5g ? stop_8021x_wl() : stop_8021x_rt();
+}
+
+static int
+wireless_restart_peer_stop_interfaces(void *opaque)
+{
+	wireless_restart_peer_restore_context_t *context =
+		(wireless_restart_peer_restore_context_t *)opaque;
+
+	if (!context)
+		return -EINVAL;
+	return context->is_5g ? stop_wifi_all_wl() : stop_wifi_all_rt();
+}
+
+static void
+wireless_restart_peer_fail_closed(void *opaque, int status)
+{
+	wireless_restart_peer_restore_context_t *context =
+		(wireless_restart_peer_restore_context_t *)opaque;
+
+	logmessage(LOGNAME,
+		   "%s peer interface cleanup after authenticator failure was incomplete (status=%d)",
+		   context && context->is_5g ? "5GHz" : "2.4GHz", status);
+	(void)wireless_guest_restart_fail_closed_with_context(
+		"DBDC peer authenticator cleanup",
+		"DBDC peer wireless restore fail-closed recovery",
+		status);
+}
+
+static int
 wireless_restart_restore_peer_band(int is_5g, int radio_on)
 {
+	static const wireless_restart_peer_restore_ops_t operations = {
+		wireless_restart_peer_restore_interfaces,
+		wireless_restart_peer_start_authenticator,
+		wireless_restart_peer_stop_authenticator,
+		wireless_restart_peer_stop_interfaces,
+		wireless_restart_peer_fail_closed
+	};
+	wireless_restart_peer_restore_context_t context;
 	int status;
-	int auth_start_status;
-	int auth_cleanup_status;
-	int interface_cleanup_status;
+	int auth_start_status = 0;
+	int auth_cleanup_status = 0;
+	int interface_cleanup_status = 0;
 
-	status = wireless_restart_restore_band(is_5g, radio_on);
-	auth_start_status = is_5g ? start_8021x_wl() : start_8021x_rt();
-	if (auth_start_status != 0) {
+	context.is_5g = !!is_5g;
+	context.radio_on = !!radio_on;
+	status = wireless_restart_peer_restore_run(
+		&operations, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status);
+
+	if (auth_start_status != 0)
 		logmessage(LOGNAME,
 			   "%s peer 802.1X restore failed (status=%d); cleaning up partial peer startup",
-			   is_5g ? "5GHz" : "2.4GHz", auth_start_status);
-		auth_cleanup_status = is_5g ? stop_8021x_wl() : stop_8021x_rt();
-		if (auth_cleanup_status != 0)
-			logmessage(LOGNAME,
-				   "%s peer 802.1X cleanup could not confirm daemon shutdown (status=%d)",
-				   is_5g ? "5GHz" : "2.4GHz", auth_cleanup_status);
-		interface_cleanup_status = is_5g ? stop_wifi_all_wl() : stop_wifi_all_rt();
-		if (interface_cleanup_status < 0) {
-			logmessage(LOGNAME,
-				   "%s peer interface cleanup after authenticator failure was incomplete (status=%d)",
-				   is_5g ? "5GHz" : "2.4GHz", interface_cleanup_status);
-			(void)wireless_guest_restart_fail_closed_with_context(
-				"DBDC peer authenticator cleanup",
-				"DBDC peer wireless restore fail-closed recovery",
-				interface_cleanup_status);
-		}
-		status = wireless_restart_rollback_status(status, auth_start_status);
-		status = wireless_restart_rollback_status(status, auth_cleanup_status);
-		status = wireless_restart_rollback_status(status, interface_cleanup_status);
-	}
-
+			   context.is_5g ? "5GHz" : "2.4GHz", auth_start_status);
+	if (auth_cleanup_status != 0)
+		logmessage(LOGNAME,
+			   "%s peer 802.1X cleanup could not confirm daemon shutdown (status=%d)",
+			   context.is_5g ? "5GHz" : "2.4GHz", auth_cleanup_status);
 	if (status != 0)
 		logmessage(LOGNAME,
 			   "%s DBDC peer restore was incomplete (status=%d)",
-			   is_5g ? "5GHz" : "2.4GHz", status);
+			   context.is_5g ? "5GHz" : "2.4GHz", status);
 	return status;
 }
 #endif
