@@ -1,3 +1,9 @@
+## 2026-12-10 — Restore mandatory Active task handoff section
+
+- Exact AI handoff workflow #48467241171 rejected commit `6f25f9139f3b503080e784f56e3fa198b0547781` because the required literal `## Active task` heading was missing after the state section was rewritten. The section is now restored with a concrete next task.
+- Concurrent follow-up `38971d685bc15b06df660a4ad1335e42f918582a` fixed the LAN LED checker formatting by removing all whitespace before token matching; its WAN DHCP callback, XY-C1 host preflight and HTTPD checks are pending as of this handoff edit.
+- No production source changed in this documentation checkpoint. Firmware image and physical-device verification remain unclaimed.
+
 ## 2026-12-10 — Align WAN DHCP source contract with transactional Ethernet LED snapshot
 
 - Exact parent #48466822884 passed its USB modem policy, interface-name bounds regression, DHCP lease policy, LAN DHCP callback policy and WAN NVRAM status policy under GNU89/Werror ASan/UBSan. It then failed the Python source contract because `check_lan_dhcp_deconfig.py` still required direct `lan_nvram_get_int_status()` calls in `update_ether_leds()`.
