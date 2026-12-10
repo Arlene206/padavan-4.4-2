@@ -5,6 +5,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/rc/src/net.c").read_text()
+ZCIP_SOURCE = (ROOT / "trunk/user/busybox/busybox-1.24.x/networking/zcip.c").read_text()
+WAN_SOURCE = (ROOT / "trunk/user/rc/src/net_wan.c").read_text()
 IGMP_CONFIG_POLICY = (ROOT / "trunk/user/rc/src/igmpproxy_config_file.h").read_text()
 IPTV_NVRAM_POLICY = (ROOT / "trunk/user/rc/src/iptv_proxy_nvram_policy.h").read_text()
 IPTV_NVRAM_TEST = (ROOT / "trunk/user/rc/src/tests/iptv_proxy_nvram_policy.c").read_text()
@@ -217,4 +219,34 @@ require('"239.0.0.0/9"' in policy_test and
         'assert(igmpproxy_config_altnet_token("192.0.2.1/9"));' in IGMP_CONFIG_TEST,
         "single-digit CIDR prefixes within the valid range must remain accepted")
 
+
+# The IPTV ZeroConf client intentionally uses a distinct proc identity. Keep
+# that identity consistent across launch, rollback and full WAN teardown.
+wan_services_start = WAN_SOURCE.index("char* svcs_wan[] = {")
+wan_services_end = WAN_SOURCE.index("};", wan_services_start)
+wan_services = WAN_SOURCE[wan_services_start:wan_services_end]
+require('"zcip-viptv"' in wan_services and '"zcip"' in wan_services,
+        "full WAN stop inventory must stop both IPTV and broadband ZeroConf monitors")
+wan_stop_start = WAN_SOURCE.index("stop_wan_locked(void)")
+wan_stop_end = WAN_SOURCE.index("\\n}", wan_stop_start)
+wan_stop_body = WAN_SOURCE[wan_stop_start:wan_stop_end]
+require("kill_services(svcs_wan, 3, 1)" in wan_stop_body,
+        "full WAN teardown must apply the service inventory that includes both ZeroConf monitors")
+
+dynamic_stop_start = WAN_SOURCE.index("wan_viptv_dynamic_stop_callback(void *opaque)")
+dynamic_stop_body = WAN_SOURCE[dynamic_stop_start:WAN_SOURCE.index("\\n}", dynamic_stop_start)]
+require('"zcip-viptv"' in dynamic_stop_body and "kill_services(services, 3, 1)" in dynamic_stop_body,
+        "IPTV ZeroConf rollback must stop the renamed IPTV monitor")
+
+zcip_start_start = WAN_SOURCE.index("int start_zcip_viptv(char *man_ifname)")
+zcip_start_body = WAN_SOURCE[zcip_start_start:WAN_SOURCE.index("\\n}", zcip_start_start)]
+require('eval("/sbin/zcip", "-q", "-i", man_ifname, SCRIPT_ZCIP_VIPTV)' in zcip_start_body,
+        "IPTV ZeroConf startup must select the separate process identity")
+require('#define IPTV_INSTANCE (opts & 32)' in ZCIP_SOURCE and
+        'getopt32(argv, "fqr:l:vi"' in ZCIP_SOURCE and
+        'prctl(PR_SET_NAME, "zcip-viptv"' in ZCIP_SOURCE and
+        'strcpy(original_argv[0], "zcip-viptv")' in ZCIP_SOURCE,
+        "BusyBox zcip must publish the process name used by IPTV teardown")
+
 print("IPTV NVRAM status contract: PASS")
+print("IPTV ZeroConf stop contract: PASS")

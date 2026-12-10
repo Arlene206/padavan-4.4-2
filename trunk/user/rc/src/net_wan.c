@@ -4793,7 +4793,7 @@ stop_wan_locked(void)
 	};
 	char* svcs_wan[] = {
 		"ntpd", "inadyn", "igmpproxy", "xupnpd", "udpxy", "msd_lite",
-		"zcip", "pppoe-relay", "detect_wan", NULL
+		"zcip-viptv", "zcip", "pppoe-relay", "detect_wan", NULL
 	};
 	const char *udhcpc_pidfiles[] = {
 		"/var/run/udhcpc0.pid", "/var/run/udhcpc_viptv.pid", NULL
