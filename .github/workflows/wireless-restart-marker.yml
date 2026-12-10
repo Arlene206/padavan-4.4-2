@@ -168,10 +168,7 @@ jobs:
           assert "wireless_restart_rollback_status(status,isolation_status)" in compact_restore
           assert "test_stop_failure_rollback_preserves_restore_and_isolation_errors" in restore_tests
 
-          wan_rollback_helper = body(
-              "wireless_restart_reconcile_apcli_wan(int primary_is_5g, int primary_radio_on,"
-              " int peer_restarted, int peer_radio_on)"
-          )
+          wan_rollback_helper = body("wireless_restart_reconcile_apcli_wan(")
           compact_wan_rollback = "".join(wan_rollback_helper.split())
           assert "check_apcli_wan(primary_is_5g,primary_radio_on,peer_restarted,peer_radio_on)" in compact_wan_rollback
           assert "if(status!=0)" in compact_wan_rollback
