@@ -1614,6 +1614,24 @@ command mv "$ZT_IDENTITY_RECOVERY_DIR/identity.public.previous" "$TEST_CONFIG/id
  /bin/rm -rf "$ZT_IDENTITY_RECOVERY_DIR"
 secret="stored-secret"
 
+assert_identity_nvram_recovery()
+{
+	set -- "$TEST_CONFIG"/.identity.*
+	[ -d "$1" ] && [ ! -L "$1" ] ||
+		fail "failed NVRAM compensation did not retain a private identity recovery directory"
+	[ "$(stat -c '%a' "$1")" = 700 ] ||
+		fail "NVRAM identity recovery directory was not mode 700"
+	[ "$(cat "$1/identity.secret.generated")" = generated-secret ] ||
+		fail "NVRAM identity recovery lost the newly generated secret"
+	[ "$(cat "$1/identity.public.generated")" = generated-public ] ||
+		fail "NVRAM identity recovery lost the matching generated public key"
+	[ "$(stat -c '%a' "$1/identity.secret.generated")" = 600 ] ||
+		fail "recovered generated identity secret was not mode 600"
+	[ "$(stat -c '%a' "$1/identity.public.generated")" = 600 ] ||
+		fail "recovered generated identity public key was not mode 600"
+	/bin/rm -rf "$1"
+}
+
 # If NVRAM persistence fails after publishing both files, the file pair and
 # the volatile NVRAM value must return to their previous empty state.
 /bin/rm -f "$TEST_CONFIG/identity.secret" "$TEST_CONFIG/identity.public"
@@ -1629,6 +1647,7 @@ export TEST_NVRAM_COMMIT_FAIL
 [ ! -e "$TEST_CONFIG/identity.secret" ] || fail "NVRAM failure rollback left a secret file"
 [ ! -e "$TEST_CONFIG/identity.public" ] || fail "NVRAM failure rollback left a public-key file"
 [ ! -s "$TEST_NVRAM_SECRET_STATE" ] || fail "NVRAM failure rollback retained the uncommitted secret"
+assert_identity_nvram_recovery
 secret="stored-secret"
 
 # A failed NVRAM set must also roll back both newly published files.
@@ -1645,6 +1664,7 @@ export TEST_NVRAM_SET_FAIL
 [ ! -e "$TEST_CONFIG/identity.secret" ] || fail "NVRAM set failure rollback left a secret file"
 [ ! -e "$TEST_CONFIG/identity.public" ] || fail "NVRAM set failure rollback left a public-key file"
 [ ! -s "$TEST_NVRAM_SECRET_STATE" ] || fail "NVRAM set failure changed the original NVRAM value"
+assert_identity_nvram_recovery
 secret="stored-secret"
 
 /bin/rm -f "$TEST_CONFIG/identity.secret"

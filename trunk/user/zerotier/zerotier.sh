@@ -210,6 +210,17 @@ zerotier_prepare_identity() {
 			fi
 		done
 
+		# Keep the generated pair recoverable until NVRAM persistence is known
+		# to be durable. If both the commit and its compensation fail, the EXIT
+		# handler restores the prior live pair but retains these private links.
+		zt_identity_secret_recovery="$zt_identity_tmp_dir/identity.secret.generated"
+		zt_identity_public_recovery="$zt_identity_tmp_dir/identity.public.generated"
+		if ! ln "$zt_identity_secret_tmp" "$zt_identity_secret_recovery" ||
+		   ! ln "$zt_identity_public_tmp" "$zt_identity_public_recovery"; then
+			logger -t "zerotier" "无法保留新生成的身份恢复副本"
+			exit 1
+		fi
+
 		# Retain same-filesystem hard links to both old files before changing
 		# either destination. If links are unavailable, fail closed pre-publish.
 		if [ -e "$config_path/identity.secret" ]; then
@@ -247,6 +258,8 @@ zerotier_prepare_identity() {
 				if ! nvram set zerotier_secret="$zt_identity_original_secret" ||
 				   ! nvram commit; then
 					logger -t "zerotier" "ZeroTier NVRAM身份值回滚失败"
+					zt_identity_preserve_backup=1
+					logger -t "zerotier" "NVRAM身份值可能不确定；保留新身份恢复材料: $zt_identity_tmp_dir"
 				fi
 				exit 1
 			fi
@@ -255,6 +268,8 @@ zerotier_prepare_identity() {
 				if ! nvram set zerotier_secret="$zt_identity_original_secret" ||
 				   ! nvram commit; then
 					logger -t "zerotier" "ZeroTier NVRAM身份值回滚失败"
+					zt_identity_preserve_backup=1
+					logger -t "zerotier" "NVRAM身份值可能不确定；保留新身份恢复材料: $zt_identity_tmp_dir"
 				fi
 				exit 1
 			fi
