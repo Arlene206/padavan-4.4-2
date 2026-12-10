@@ -1408,11 +1408,11 @@ jobs:
               assert read_pos < error_pos < primary_peer_start
               assert own_auth_stop in compact and own_stop+"<0" in compact and peer_stop+"<0" in compact
               peer_abort_pos = compact.index(f"return-{peer_status};", error_pos)
-            primary_stop_pos = compact.index(own_stop + "<0", error_pos)
-            peer_stop_pos = compact.index(peer_stop + "<0", primary_stop_pos)
-            own_auth_stop_pos = compact.index(own_auth_stop, peer_stop_pos)
-            assert error_pos < peer_abort_pos < primary_stop_pos
-            assert primary_stop_pos < peer_stop_pos < own_auth_stop_pos
+              primary_stop_pos = compact.index(own_stop + "<0", error_pos)
+              peer_stop_pos = compact.index(peer_stop + "<0", primary_stop_pos)
+              own_auth_stop_pos = compact.index(own_auth_stop, peer_stop_pos)
+              assert error_pos < peer_abort_pos < primary_stop_pos
+              assert primary_stop_pos < peer_stop_pos < own_auth_stop_pos
               assert "get_enabled_radio_" not in body
               assert "is_radio_allowed_" not in body
           for name, helpers, own_auth, peer_helpers, peer_auth, own_stop, peer_stop in (
