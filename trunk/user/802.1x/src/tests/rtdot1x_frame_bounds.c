@@ -119,13 +119,13 @@ test_only_implemented_eapol_types_are_accepted(void)
 
 
 static void
-test_logoff_and_asf_alert_require_existing_station(void)
+test_eap_packets_logoff_and_asf_require_existing_station(void)
 {
-	assert(rtdot1x_eapol_type_requires_existing_station(2, 2, 4));
-	assert(rtdot1x_eapol_type_requires_existing_station(4, 2, 4));
-	assert(!rtdot1x_eapol_type_requires_existing_station(0, 2, 4));
-	assert(!rtdot1x_eapol_type_requires_existing_station(1, 2, 4));
-	assert(!rtdot1x_eapol_type_requires_existing_station(3, 2, 4));
+	assert(rtdot1x_eapol_type_requires_existing_station(0, 0, 2, 4));
+	assert(rtdot1x_eapol_type_requires_existing_station(2, 0, 2, 4));
+	assert(rtdot1x_eapol_type_requires_existing_station(4, 0, 2, 4));
+	assert(!rtdot1x_eapol_type_requires_existing_station(1, 0, 2, 4));
+	assert(!rtdot1x_eapol_type_requires_existing_station(3, 0, 2, 4));
 }
 
 
@@ -167,7 +167,7 @@ main(void)
 	test_only_implemented_eapol_types_are_accepted();
 	test_only_supplicant_eap_responses_with_complete_type_are_accepted();
 	test_eapol_start_and_logoff_require_empty_payloads();
-	test_logoff_and_asf_alert_require_existing_station();
+	test_eap_packets_logoff_and_asf_require_existing_station();
 	puts("802.1x receive-frame length bounds policy: PASS");
 	return 0;
 }

@@ -704,7 +704,8 @@ void ieee802_1x_receive(
 	}
 
 	if (rtdot1x_eapol_type_requires_existing_station(
-			hdr->type, IEEE802_1X_TYPE_EAPOL_LOGOFF,
+			hdr->type, IEEE802_1X_TYPE_EAP_PACKET,
+			IEEE802_1X_TYPE_EAPOL_LOGOFF,
 			IEEE802_1X_TYPE_EAPOL_ENCAPSULATED_ASF_ALERT)) {
 		sta = Ap_find_sta(rtapd, sa);
 		if (!sta)

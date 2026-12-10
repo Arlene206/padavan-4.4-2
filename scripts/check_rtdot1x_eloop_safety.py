@@ -799,6 +799,7 @@ EXISTING_STA_FILTER = body(IEEE802_1X, "void ieee802_1x_receive(")
 AP_FIND_STA = body(STA_INFO, "struct sta_info* Ap_find_sta(")
 AP_GET_STA = body(STA_INFO, "struct sta_info* Ap_get_sta(")
 assert "rtdot1x_eapol_type_requires_existing_station(" in FRAME_POLICY
+assert EXISTING_STA_FILTER.index("rtdot1x_eap_response_payload_valid(") < EXISTING_STA_FILTER.index("Ap_find_sta(")
 assert EXISTING_STA_FILTER.index("rtdot1x_eapol_type_requires_existing_station(") < EXISTING_STA_FILTER.index("Ap_find_sta(")
 assert EXISTING_STA_FILTER.index("Ap_find_sta(") < EXISTING_STA_FILTER.index("Ap_get_sta(")
 assert "if (!sta)" in EXISTING_STA_FILTER
@@ -806,5 +807,5 @@ assert "return NULL;" in AP_FIND_STA
 assert "s = apd->sta_hash[STA_HASH(sa)];" in AP_FIND_STA
 assert "s = Ap_find_sta(apd, sa);" in AP_GET_STA
 assert "Ap_find_sta(rtapd *apd, u8 *sa);" in STA_INFO_HEADER
-assert "test_logoff_and_asf_alert_require_existing_station" in FRAME_TEST
-print("PASS: unknown EAPOL Logoff/ASF notifications cannot allocate station state")
+assert "test_eap_packets_logoff_and_asf_require_existing_station" in FRAME_TEST
+print("PASS: EAP responses, Logoff and ASF notifications require an existing station")
