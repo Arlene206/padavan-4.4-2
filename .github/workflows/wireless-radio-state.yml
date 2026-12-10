@@ -1369,7 +1369,7 @@ jobs:
           log_at = inic_ap_start.index(monitor_log, launch_at)
           merge_at = inic_ap_start.index(monitor_merge, log_at)
           success_at = inic_ap_start.index(monitor_success, merge_at)
-          result_at = inic_ap_start.index(monitor_result)
+          result_at = inic_ap_start.index(monitor_result, success_at)
           assert gate_at < launch_at < log_at < merge_at < success_at < result_at
           assert "start_inicd()" not in inic_ap_start[:gate_at]
           assert "test_inic_monitor_launch_failure_is_sticky" in (
