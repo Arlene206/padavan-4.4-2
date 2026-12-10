@@ -1,128 +1,55 @@
-# SESSION HANDOFF — Padavan 4.4
-
 Updated: 2026-12-10 UTC (2026-12-09 America/New_York)
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this handoff checkpoint commit: `06fb2ea0bfdc85becb38c8e1384e92aac594badd`.
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; startup restoration checked it once; no force push).
-- Recent main history:
-  - `06fb2ea0bfdc85becb38c8e1384e92aac594badd` — test(raeth): accept both switch register read commands
-  - `f120a979d10cabb560efceeab8d40189f0233a7a` — fix(raeth): return PHY register reads to ioctl callers
-  - `38529ced720ae9b3d2ff1907ce822f1351d9c872` — fix(raeth): return switch register reads to userspace
-  - `47a2830b27bdebdd2160b91366bc2801d5fe6a60` — test(wireless): align main AP regression contract
-  - `0b5e8b789c5d0d068e6341d4f5fd47ab2a6fe969` — fix(wireless): gate 802.1X on main AP VIF state
-  - `2caad02045e73e767134ddf4f318b0c06e8ae69c` — docs: refresh session handoff for wireless lifecycle work
-  - `89f4fb116428d6c3c97c7ee561378695b60f1ee6` — fix(wireless): skip authenticator without active VIF
-- This checkpoint updates the handoff and root development log in one documentation commit; production source is unchanged from `f120a979d10cabb560efceeab8d40189f0233a7a`.
+- Production/checker main head before this documentation checkpoint: `1fe0c6bba4a1496758ba72e1a138920bb3d1972c`.
+- Latest production-source commit in this slice: `61bef523790847574258c69fb8cd3ee4cb58092d`; later commits listed below are source-checker corrections and handoff updates.
+- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (confirmed unchanged at checkpoint; do not modify).
+- Work stayed on `main`, using complete trees, one commit per logical slice and non-force `update_ref(expected_sha=...)`. No force push or development branch was used.
 
 ## Active task
 
-This session completed two production-source defect slices after restoring the prior handoff.
+This session fixed a concrete AP-client WISP/WAN restart regression and then made all relevant source checks reflect the shared transactional API.
 
-- **802.1X main-interface readiness:** `find_wlan_if_up()` is a generic first-up VIF selector (main AP, guest, AP-client, WDS); it cannot prove that the exact main AP VIF used by `rt2860apd` / `rtinicapd` is up. Commit `0b5e8b789c5d0d068e6341d4f5fd47ab2a6fe969` now probes `IFNAME_5G_MAIN` / `IFNAME_2G_MAIN` directly, treats `ENODEV` as absent/not-ready, preserves other probe failures and launches the authenticator only when the bound main AP is up. The generic selector remains for per-radio RSSI settings. The policy test covers up/down/absent/permission/unknown/invalid-output cases.
-- **RTL8367C register readback:** `rtk_hal_read_reg()` already filled `reg_val` after successful SMI read, but `ei_ioctl()` did not copy the modified ioctl struct back. Commit `38529ced720ae9b3d2ff1907ce822f1351d9c872` adds success-only copy-back for `SW_IOCTL_READ_REG`; it drops `page_lock` around `copy_to_user()`, reacquires it for the common epilogue and maps copy failure to `-EFAULT`.
-- **RTL8367C PHY register readback:** `rtk_hal_get_phy_reg()` read a local value but only printed it. Commit `f120a979d10cabb560efceeab8d40189f0233a7a` publishes `data->reg_val` only after SDK success and extends the same lock-safe ioctl copy-back to `SW_IOCTL_GET_PHY_REG`.
-- The stale source-checker assertions in the first wireless/RAETH attempts were corrected by `47a2830b27bdebdd2160b91366bc2801d5fe6a60` and `06fb2ea0bfdc85becb38c8e1384e92aac594badd`. Do not revert those follow-ups.
+- **Preserve WISP identity across radio-off targets:** manual radio control persists `wl_radio_x`/`rt_radio_x` before restart reconciliation. The previous WISP detector treated the radio target as part of WISP identity, so a just-disabled WISP radio could be misclassified as “not WISP”; reconciliation could then run `full_restart_wan()` and try to restart WAN through the disabled APCLI. Commit `44828d5a79f485a031d7a253e8a3b4a891e5bd6c` makes identity depend on STA mode, WISP selector and SSID, independent of the radio target. The policy regression covers a selected WISP while the radio target is off.
+- **Stop WAN when the selected APCLI is unavailable:** commit `73c0da5ac4580cb67c2d0db2d31ae0aa4a567e27` adds explicit tests for a disabled selected radio, peer-band DBDC restart and startup failure; these conditions must choose the WAN STOP action.
+- **Read MAN and WISP as one NVRAM generation:** commit `cd963fa6b981b933524fc37d8915b31fd9b0a4cd` replaced separate reads in `check_apcli_wan_reconcile()` with one checked NVRAM transaction. The previous WAN `wan0_ifname` and configured WISP interface are compared only when taken from the same generation.
+- **Reuse the same atomic snapshot during WISP migration:** commit `61bef523790847574258c69fb8cd3ee4cb58092d` promotes the helper to `get_apcli_wan_snapshot_status()`, declares it in `rc.h`, and changes `config_apcli_wisp()` to consume that same API. `include_man_without_wisp=1` makes reconciliation always capture MAN; `0` preserves the migration short-circuit when no WISP is configured. Snapshot read/close failures clear both outputs and fail closed.
+- Source-checker corrections: `de553a22b9a3748faf2fc7c418d913b0773b49b1` fixes the dedicated wireless checker signature; `8d6fb009202f717cf817f57c3f89faa2fc0e23d8` and `1fe0c6bba4a1496758ba72e1a138920bb3d1972c` align the WAN DNS source checker with the transactional WISP migration API. `1fe0c6...` is the latest code/checker main SHA before this docs-only checkpoint.
 
-The old note claiming the NULL guard was after daemon launch is stale and superseded: the current source has a pre-auth generic VIF guard plus the new exact main-AP readiness gate. The startup-order question was traced to the RC service entry points; continue preserving the established sequence.
+## Exact validation state
 
-## Prior source milestones
-
-This session completed four source-level hardening slices and their test/CI follow-ups:
-
-1. **rp-l2tp signal dispatch race** — commit `25d614b0b8dfa7369e9e58683a5699fc305830a4`. `DoPipe()` now blocks each corresponding signal across flag read/clear, so a same-signal event cannot be erased between the operations; restore failures requeue and wake the pipe; signal-index bounds are strict. Exact focused regression #48412595308 PASS.
-2. **BusyBox inetd managed-mask failures** — commit `586099a39fbee26e3bfb8c42f45ffda57baadf39`; the mask builder/restore helper now checks every signal-set and `sigprocmask` operation and fails closed. The first focused attempt exposed a missing `<string.h>` include in the test; follow-up `863c466dbf975de3e337d2c4a9a74d782f2c4a3d` fixed it. Exact focused workflow #48413406743 PASS.
-3. **PPPD signal-mask and debug-toggle safety** — source commit `7832215036867a94e346f3ced702c2c10d4bd81e`; follow-up `4c8fd5e5332977526ef3452496108cd80666ba3e` consumes/applies the SIGUSR1 debug-toggle while managed signals remain blocked; `6b295f1cff603a5b57d6dfdf2c5b3146a6b705e2` and `9280cd09e4d0d2bcfc21fbe09c320700decf3367` repair the legacy PID-file source checker. An earlier checker run failed due an undeclared regex helper; the final checker no longer relies on it. Exact PPPD regression #48414971778 PASS on `9280cd0...`, including the signal-mask compile/run and production source check.
-4. **UDPXY select/pselect signal masks** — commit `67c5d9d83277ab41faf430a01388564605ef7872`. Both server-loop variants now validate `sigemptyset`/`sigaddset`, check mask transitions, save whether an original mask was captured, and use a cleanup path that restores only a valid saved mask. The select variant no longer ignores unblock/reblock errors. Added injected GNU89/Werror ASan/UBSan tests and a production source checker. Exact workflow #48416084378 PASS; select descriptor regression #48416084340 PASS.
-
-The development work above is host-side source/test validation. Do not claim a target firmware/TRX artifact or physical-router validation unless a later exact-SHA workflow and device run prove it.
-
-## Superseded immediate next task
-
-- The earlier UDPXY signal-set review is complete: its exact focused workflow #48416084378 and select-descriptor regression #48416084340 passed on the UDPXY source checkpoint.
-- Do not repeat the completed rp-l2tp, inetd, PPPD or UDPXY server-loop signal-mask work.
-
-## Completed source changes
-
-### BusyBox start-stop-daemon `-x` executable identity
-
-- `pid_is_exec()` double-reads `/proc/PID/exe` for both initial matches and nonmatches. A changed sample returns UNKNOWN/EAGAIN; stable positives match, while stable nonmatches continue to cmdline fallback. This closes the execve window in which a process could change from an initially nonmatching executable into the requested daemon without changing PID/start_time.
-- Source SHA `5ba487ba23891aaac008693bee838cc0cc57b9ad`; exact dedicated workflow #48404835453 passed on the follow-up workflow SHA `ba2f0ca9c254ccd32c159ccca7c555dfb49c7e0d`. Process lifecycle checker and scanner integration passed on `d3ea089383bbce92257b09ac184072d6a2f19723` (#48405245829).
-- The earlier exact parent process-lifecycle run #48404398752 failed only in the stale source checker after compiled C policy tests passed; checker correction is in `d3ea089383bbce92257b09ac184072d6a2f19723`, whose process-lifecycle run passed.
-
-### iproute2 daemon child reaping
-
-- The shared `iproute2_reap_children()` policy is now used by `ifstat`, `nstat` and `rtacct`. It retries interrupted nonblocking waitpid calls, reconciles child accounting on ECHILD, preserves the count for other errors and never blocks the event loop.
-- Exact SHA `112799654fd89ede2ea1e01160de3768bb2ab357`: dedicated workflow #48394903683 PASS (7/7), including compile, runtime tests and integration checker.
-
-### BusyBox archive transformer and timeout waits
-
-- `archival/libarchive/open_transformer.c` uses an exact-child wait policy that retries EINTR, drains ready children and does not inspect stale status after a nonblocking zero result. Exact SHA `0454d6117abd665bc83566f122c81009d1ed4a80`, workflow #48393888102 PASS (7/7).
-- `miscutils/timeout.c` waits for its exact monitor child, retries EINTR, validates the return PID and fails closed on wait errors. Exact SHA `fea0ce77dac7d1af0bb6be56328906da94239029`, workflow #48394447425 PASS (7/7).
-
-### BusyBox inetd managed signal deferral
-
-- `SIGCHLD` handler now only records a `sig_atomic_t` event. Reaping, service table/fd-set updates and logging occur in the main event loop. Child waits retry EINTR, drain ready children, stop on zero/ECHILD and report unexpected errors.
-- Follow-up also defers SIGHUP reload, SIGALRM network retry and SIGTERM/SIGINT cleanup; all managed pending flags are taken under a mask that blocks the five signals.
-- Source commits: `bbbe4fc5dadde5252250873a90d1fb4dd8124345` and `see current main history`. Exact-head focused workflow results: XY-C1 Firmware Validation #48397974805: in_progress; GitHub Actions Workflow File Size Guard #48397975009: success; HTTPD Authentication and Security Regression #48397974649: success; AI handoff documentation contract #48397974995: success; BusyBox inetd deferred SIGCHLD regression #48397975151: success; Process lifecycle inventory - bbbe4fc5dadde5252250873a90d1fb4dd8124345 #48397974975: success; USB storage hotplug stability regression #48397974847: cancelled; NVRAM transaction boundary audit #48397974932: cancelled; Process inventory and lifecycle fail-closed regression #48397974857: success; no exact-head push run returned at checkpoint.
-
-### PoPToP child wait/reap EINTR handling
-
-- `pptpmanager.c` reaper retries interrupted nonblocking waits and continues draining; unexpected errors are logged. `pptpctrl.c` waits for the exact PPP child and reports unexpected errors.
-- Added injected wait policy tests and extended the existing GNU89 Werror ASan/UBSan runner, source checker and focused workflow.
-- Source `79172f21959d722d41a609500cb67c1fbbc258e0`; checker corrections `6be45a5489b3ae72017fef7184eae85ded9ef908` and `2c09c30d50d61ec72a63aba128a548da94e17964`. Exact runs: AI handoff documentation contract #48396173025: success; HTTPD Authentication and Security Regression #48396173115: success; PoPToP control signal descriptor regression #48396173219: success; Process lifecycle inventory - 79172f21959d722d41a609500cb67c1fbbc258e0 #48396173060: success; PoPToP PID-file startup stability #48396173050: success; GitHub Actions Workflow File Size Guard #48396173061: success; NVRAM transaction boundary audit #48396173027: success; XY-C1 Firmware Validation #48396173037: success; XY-C1 Firmware Validation #48397121473: success; PoPToP control signal descriptor regression #48397121722: success; HTTPD Authentication and Security Regression #48397121818: success.
-
-### BusyBox inetd deferred signal handling
-
-- SIGCHLD handler only records a `sig_atomic_t` flag; normal event-loop code reaps children, updates the wait-service fd state and logs. The wait loop retries EINTR and drains ready children.
-- Follow-up defers SIGHUP reload, SIGALRM network setup retry and SIGTERM/SIGINT cleanup. All handled signals are blocked during pending-flag take/clear.
-- Commits: `bbbe4fc5dadde5252250873a90d1fb4dd8124345`, `see current main`; the first checker-slice issue was corrected in `c1abf76ba7768509791858aad7bbfbfe0198eaf0`. Exact runs: XY-C1 Firmware Validation #48397974805: in_progress; GitHub Actions Workflow File Size Guard #48397975009: success; HTTPD Authentication and Security Regression #48397974649: success; AI handoff documentation contract #48397974995: success; BusyBox inetd deferred SIGCHLD regression #48397975151: success; Process lifecycle inventory - bbbe4fc5dadde5252250873a90d1fb4dd8124345 #48397974975: success; USB storage hotplug stability regression #48397974847: cancelled; NVRAM transaction boundary audit #48397974932: cancelled; Process inventory and lifecycle fail-closed regression #48397974857: success; no exact-SHA push run returned; HTTPD Authentication and Security Regression #48399147359: success; BusyBox inetd deferred SIGCHLD regression #48399147403: failure.
-
-### PoPToP manager/control child waits
-
-- Manager child reaper retries interrupted nonblocking waitpid; control child waits for exact PPP child PID and reports unexpected errors. Added injected tests and exact-source checker/workflow.
-- Source `79172f21959d722d41a609500cb67c1fbbc258e0`; exact run: AI handoff documentation contract #48396173025: success; HTTPD Authentication and Security Regression #48396173115: success; PoPToP control signal descriptor regression #48396173219: success; Process lifecycle inventory - 79172f21959d722d41a609500cb67c1fbbc258e0 #48396173060: success; PoPToP PID-file startup stability #48396173050: success; GitHub Actions Workflow File Size Guard #48396173061: success; NVRAM transaction boundary audit #48396173027: success; XY-C1 Firmware Validation #48396173037: success. Checker corrections `6be45a5489b3ae72017fef7184eae85ded9ef908`, `2c09c30d50d61ec72a63aba128a548da94e17964`; run: XY-C1 Firmware Validation #48397121473: success; PoPToP control signal descriptor regression #48397121722: success; HTTPD Authentication and Security Regression #48397121818: success.
-
-### 802.1x / RADIUS
-
-- RADIUS station/BSS correlation, MPPE-key partial-allocation cleanup, bounded receive-key installation, WPA 32-byte pair validation, station session-timeout cancellation before freeing station state, and deauthentication-buffer cleanup on ioctl failure are on main.
-- `ieee802_1x_get_keys()` copies the full accepted 1..64-byte receive key into the 64-byte driver buffer. Short dynamic-WEP keys (including 5- and 13-byte keys) remain accepted; WPA send/receive halves require non-null pointers and exactly 32 bytes each.
-- `decrypt_ms_key()` / `Radius_msg_get_ms_keys()` validate the request authenticator, shared-secret pointer/length, RFC 2548 salt/ciphertext framing, plaintext key length/padding and Microsoft VSA array entries.
-
-### BusyBox bootchartd
-
-- Logger startup retries `waitpid()` only on `EINTR`, validates the exact logger PID and its deliberate `SIGSTOP` after signal-handler installation before sending `SIGCONT`.
-- `dump_procs()` handles `opendir("/proc")` failure safely: expected `ENOENT`/`ENOTDIR` yields an empty sample instead of `readdir(NULL)`; unexpected errors are reported.
-- `bootchartd start PROG` retries its command-child wait on `EINTR`, validates the returned PID, attempts logger stop and returns failure when wait or logger-stop fails. It intentionally does not change child exit-status propagation.
-- `finalize()` checks tar status and preserves raw samples when archive creation fails; cleanup runs only after archive success. The logger child returns the finalizer status. The separate start-command parent does not wait for archive completion.
-- The bootchartd GNU89 Werror ASan/UBSan policy binary and production source-contract checker passed on exact main head `ed197b3f09e170ceff1db8388e3cc9a804a17ada`.
-
-### wpa_supplicant os_exec wait correctness
-
-- Both `os_unix.c` and `os_internal.c` previously called `waitpid(pid, &pid_status, 0)` once and ignored its result when `wait_completion` was true. POSIX permits `EINTR`; in that case this API incorrectly returned success before the requested child completed/reaped.
-- This slice adds a shared exact-child wait policy: retry `EINTR`, require the returned PID to match, preserve terminal errors, reject zero/unexpected results and propagate wait failure as `-1`. The asynchronous path is untouched; child exit status is not exposed because the documented API promises only completion waiting and `0/-1` operation status.
-- The existing wpa_supplicant daemon PID-file GNU89 Werror ASan/UBSan executable also tests injected repeated EINTR, terminal errors, wrong/zero PID results, invalid arguments and a real fork/waitpid child. Its production checker covers both OS backends. Dedicated wpa workflow #48383293282 and AI handoff workflow #48383293091 passed on exact SHA `c11f907a505b50c7d8eb87f86aa093ceb09410c7`.
-
-## Verification boundary
-
-- Current documentation head before this checkpoint is `06fb2ea0bfdc85becb38c8e1384e92aac594badd`; latest production-source baseline is `f120a979d10cabb560efceeab8d40189f0233a7a`.
-- Wireless source SHA `0b5e8b789c5d0d068e6341d4f5fd47ab2a6fe969`: XY-C1 #48471092612 passed Build XY-C1, TRX verification and artifact upload (L3 for the wireless change only). Follow-up Wireless radio state #48471288649, AI handoff #48471288608 and workflow-size guard #48471288536 passed.
-- Raw register readback SHA `38529ced720ae9b3d2ff1907ce822f1351d9c872`: Switch CLI regression #48472595963 passed. XY-C1 #48472595989 was still at Build XY-C1/in_progress at last poll; TRX/artifact steps had not started.
-- Combined raw+PHY register readback SHA `f120a979d10cabb560efceeab8d40189f0233a7a`: first Switch CLI run #48472766522 failed at a stale checker assertion after the GNU89 policy and preceding checks passed. Checker correction is in `06fb2ea0bfdc85becb38c8e1384e92aac594badd`; its Switch CLI run #48472897321 and AI handoff run #48472897332 passed. Exact-source XY-C1 #48472766412 was still at Build XY-C1/in_progress at last poll; TRX/artifact remain pending.
-- Therefore L3 is verified for the 802.1X main-AP gate only. The RAETH raw/PHY ioctl production changes do not yet have a completed same-SHA Build + TRX + artifact result. No physical-router L4 validation has been performed.
-- Do not transfer a green checker-only descendant onto a different production SHA. All build/test claims must remain attached to the exact SHA shown above.
+- Current exact-head SHA `1fe0c6bba4a1496758ba72e1a138920bb3d1972c`: WAN route operation status `#48477251412` PASS; HTTPD Authentication/Security `#48477251416` PASS. The WAN route job ran the WAN DNS checked-read source checker and completed its remaining policy checks successfully.
+- Wireless restart NVRAM marker `#48477035596` PASS on checker-corrected descendant `de553a22b9a3748faf2fc7c418d913b0773b49b1`.
+- Wireless radio state `#48476980560`, USB modem identity `#48476980169`, USB storage hotplug `#48476980192`, and process inventory/lifecycle `#48476980498` PASS on source SHA `61bef523790847574258c69fb8cd3ee4cb58092d`.
+- Exact source SHA `61bef...` XY-C1 Firmware Validation `#48476980228` was still in progress at the last poll, at the `Build XY-C1` step. NVRAM transaction boundary audit `#48476980501` was also in progress. Do not claim TRX verification or artifact upload until the build workflow reports those steps complete.
+- Earlier failed runs on `61bef...` were checker-contract failures, not reported production-C compile/test failures: wireless marker `#48476980199` was fixed by `de553...`; WAN route `#48476980355` was fixed by `8d6fb...` plus final string/whitespace correction `1fe0c6...`. Use the later exact-head PASS results above.
+- The unrelated XY-C1 run `#48476598002` on earlier source SHA `9c9647...` was also still running at last poll; it does not supersede the later source SHA build.
+- No physical-router validation was performed. Host policy/source tests do not prove hardware behavior. No completed XY-C1/TRX/artifact result is claimed yet for source SHA `61bef...`.
 
 ## Exact first action for the next GPT
 
-1. First poll exact production-source XY-C1 runs #48472766412 (SHA `f120a979d10cabb560efceeab8d40189f0233a7a`, contains both READ_REG and GET_PHY_REG fixes) and #48472595989 (SHA `38529ced720ae9b3d2ff1907ce822f1351d9c872`). Inspect Build, TRX verification and artifact upload individually; only #48472766412 can establish L3 for the combined current RAETH source changes.
-2. Continue a bounded contract mapping of `SW_IOCTL_GET_PHY_STATUS` and the QoS GET commands in `rtk_hal.c`. Current handlers print diagnostic values and do not visibly publish all outputs in `ra_switch_ioctl_data`; in-tree userland callers were not located in this review. Determine whether those calls are intentionally kernel-log diagnostics or have a real userspace output contract before changing UAPI/driver behavior. Do not invent a packed return ABI.
-3. If that mapping has no concrete defect, advance to the next distinct P1 item in `REFACTOR_ROADMAP.md`; do not repeat the completed wireless stop/rollback review or the SDK getter-status scan. For each confirmed defect, add focused regression coverage, commit one complete tree to main with a non-forced expected-SHA update, and inspect exact-head Actions.
+1. Poll XY-C1 Firmware Validation `#48476980228` and NVRAM transaction boundary audit `#48476980501`, both attached to source SHA `61bef523790847574258c69fb8cd3ee4cb58092d`. Inspect individual job steps/logs; for XY-C1 distinguish build, TRX verification and artifact upload.
+2. If either fails, inspect the exact failing step before changing source; distinguish a source defect from workflow/source-checker drift. Do not repeat the already-fixed WISP identity or MAN/WISP snapshot work.
+3. Continue with a bounded callsite review for any remaining code that compares configured APCLI/WISP identity with `wan0_ifname` using independent reads. Do not merge unrelated values into a shared snapshot unless the code actually makes one cross-key decision.
 
-## Mandatory handoff checkpoint
+## Verification boundary
 
-The checkpoint is mandatory; a document edit is conditional. Before ending, compare live main, active source/test baseline, exact-head Actions, validation boundary, blockers and the first next task with this file. If accurate, leave it untouched and create no no-op commit. Never claim tests, target builds, artifacts or hardware checks that were not actually performed.
+- Current production/checker baseline before this docs checkpoint: `1fe0c6bba4a1496758ba72e1a138920bb3d1972c`.
+- Radio-off WISP identity source fix: `44828d5a79f485a031d7a253e8a3b4a891e5bd6c`; STOP-action regression commit: `73c0da5ac4580cb67c2d0db2d31ae0aa4a567e27`.
+- MAN/WISP same-generation snapshot in reconcile: `cd963fa6b981b933524fc37d8915b31fd9b0a4cd`; public shared API + WISP migration integration: `61bef523790847574258c69fb8cd3ee4cb58092d`.
+- Latest WAN source-checker descendant `1fe0c6bba4a1496758ba72e1a138920bb3d1972c`: WAN route #48477251412 PASS; HTTPD #48477251416 PASS.
+- Wireless marker #48477035596 PASS on `de553a22b9a3748faf2fc7c418d913b0773b49b1`; Wireless radio #48476980560, USB modem #48476980169, USB storage #48476980192 and process inventory #48476980498 PASS on `61bef...`.
+- Exact source SHA `61bef...` XY-C1 #48476980228 and NVRAM transaction audit #48476980501 were pending at checkpoint. No target image/TRX/artifact or physical-router validation is claimed.
+- The WAN route and wireless marker failures on the first `61bef...` attempt were stale checker contracts and were repaired; their later exact descendant checks passed. See the current-session section above for run IDs and corrections.
+- Keep the distinction between host policy/source validation, target firmware build, TRX/artifact validation and physical-router validation. No L4 claim.
+
+## Exact first action for the next GPT
+
+1. Poll #48476980228 (XY-C1 Firmware Validation) and #48476980501 (NVRAM transaction boundary audit), both on source SHA `61bef523790847574258c69fb8cd3ee4cb58092d`.
+2. Inspect any failed step/log, fix only confirmed defects and rerun exact-head checks. If still pending, continue an independent bounded callsite review of cross-key MAN/WISP reads.
+3. Do not repeat completed RTL8367C readback, WISP identity or same-generation snapshot audits unless new evidence identifies a regression.
 
 # Cross-session execution mandate
 
