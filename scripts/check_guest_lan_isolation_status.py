@@ -648,8 +648,9 @@ assert begin_pos < active_snapshot_pos < end_pos
 apcli_active_snapshot = function_body(
     wifi, "wireless_apcli_wisp_active_snapshot_status(struct nvram_transaction *transaction,"
 )
-two_ghz_pos = apcli_active_snapshot.find("wireless_apcli_wisp_active_band_status(transaction,0,&is_wisp)")
-five_ghz_pos = apcli_active_snapshot.find("wireless_apcli_wisp_active_band_status(transaction,1,&is_wisp)")
+apcli_active_snapshot_compact = "".join(apcli_active_snapshot.split())
+two_ghz_pos = apcli_active_snapshot_compact.find("wireless_apcli_wisp_active_band_status(transaction,0,&is_wisp)")
+five_ghz_pos = apcli_active_snapshot_compact.find("wireless_apcli_wisp_active_band_status(transaction,1,&is_wisp)")
 assert two_ghz_pos >= 0 or five_ghz_pos >= 0
 assert "wireless_apcli_wisp_band_status(" not in apcli_classifier
 assert "test_apcli_wisp_active_resolve_preserves_radio_gate" in (

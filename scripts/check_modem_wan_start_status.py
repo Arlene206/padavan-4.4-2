@@ -1918,25 +1918,25 @@ def tight(source: str) -> str:
 
 
 wisp_detector = tight(body(
-    NET_WIFI_SOURCE, "int\\nget_apcli_wisp_ifname_status("
+    NET_WIFI_SOURCE, "int\nget_apcli_wisp_ifname_status("
 ))
 snapshot_get = tight(body(
-    NET_WIFI_SOURCE, "static int\\nwireless_apcli_snapshot_get("
+    NET_WIFI_SOURCE, "static int\nwireless_apcli_snapshot_get("
 ))
 snapshot_int = tight(body(
-    NET_WIFI_SOURCE, "static int\\nwireless_apcli_snapshot_int("
+    NET_WIFI_SOURCE, "static int\nwireless_apcli_snapshot_int("
 ))
 snapshot_text = tight(body(
-    NET_WIFI_SOURCE, "static int\\nwireless_apcli_snapshot_text("
+    NET_WIFI_SOURCE, "static int\nwireless_apcli_snapshot_text("
 ))
 wisp_band = tight(body(
-    NET_WIFI_SOURCE, "static int\\nwireless_apcli_wisp_band_status("
+    NET_WIFI_SOURCE, "static int\nwireless_apcli_wisp_band_status("
 ))
 active_snapshot = tight(body(
-    NET_WIFI_SOURCE, "static int\\nwireless_apcli_wisp_active_snapshot_status("
+    NET_WIFI_SOURCE, "static int\nwireless_apcli_wisp_active_snapshot_status("
 ))
 active_band = tight(body(
-    NET_WIFI_SOURCE, "static int\\nwireless_apcli_wisp_active_band_status("
+    NET_WIFI_SOURCE, "static int\nwireless_apcli_wisp_active_band_status("
 ))
 active_resolver = tight(body(
     WIRELESS_POLICY_SOURCE, "wireless_apcli_wisp_active_resolve("
