@@ -385,3 +385,28 @@ for source, signature, lock_release in (
 print("Samba first-error preservation across transaction-lock cleanup: PASS")
 print("WINS-only Samba configuration crash-recovery and lock-order contract: PASS")
 
+
+
+# The standalone smb.conf refresh used by restart_nmbd() must journal its
+# rename-before-directory-fsync window just like WINS and full Samba startup.
+standalone_config = compact(service_body(STORAGE_SERVICES, "write_smb_conf(void)"))
+assert standalone_config.index("samba_config_transaction_lock_acquire(") < standalone_config.index(
+    "samba_config_transaction_recover("
+)
+assert standalone_config.index("samba_config_transaction_recover(") < standalone_config.index(
+    "samba_config_transaction_begin("
+)
+assert standalone_config.index("samba_config_transaction_begin(") < standalone_config.index(
+    "write_smb_conf_unlocked(NULL,NULL,0)"
+)
+assert standalone_config.index("write_smb_conf_unlocked(NULL,NULL,0)") < standalone_config.index(
+    "samba_config_transaction_commit("
+)
+assert standalone_config.index("samba_config_transaction_commit(") < standalone_config.index(
+    "samba_config_transaction_abort("
+)
+assert "transaction_active=1" in standalone_config
+assert "samba_config_transaction_read_state(" in standalone_config
+assert "samba_config_transaction_merge_cleanup_status(" in standalone_config
+assert "test_config_only_commit_sync_failure_rolls_back_published_config" in TRANSACTION_TEST
+print("Standalone Samba configuration refresh rollback and durability contract: PASS")

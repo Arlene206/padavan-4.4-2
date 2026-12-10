@@ -11,6 +11,7 @@
 
 /* One injected EINTR verifies every transaction durability boundary. */
 static int transaction_fsync_interrupt_call = -1;
+static int transaction_fsync_fail_call = -1;
 static int transaction_fsync_call_count;
 
 static unsigned int transaction_unlink_eintr_remaining;
@@ -37,6 +38,10 @@ static int
 samba_transaction_test_fsync(int fd)
 {
 	transaction_fsync_call_count++;
+	if (transaction_fsync_call_count == transaction_fsync_fail_call) {
+		errno = EIO;
+		return -1;
+	}
 	if (transaction_fsync_call_count == transaction_fsync_interrupt_call) {
 		errno = EINTR;
 		return -1;
@@ -885,6 +890,47 @@ test_wins_only_config_recovery_restores_the_published_candidate(void)
 
 
 static void
+test_config_only_commit_sync_failure_rolls_back_published_config(void)
+{
+	char root[] = "/tmp/samba-config-only-rollback.XXXXXX";
+	char transaction[256], passdb[256], config[256], config_next[256];
+
+	assert(mkdtemp(root) != NULL);
+	make_path(transaction, sizeof(transaction), root, ".transaction");
+	make_path(passdb, sizeof(passdb), root, "smbpasswd");
+	make_path(config, sizeof(config), root, "smb.conf");
+	make_path(config_next, sizeof(config_next), root, "smb.conf.next");
+	write_text(passdb, "unchanged passdb\n", 0600);
+	write_text(config, "last good configuration\n", 0644);
+
+	/* A config-only caller still journals the unchanged passdb/config pair. */
+	assert(samba_config_transaction_begin(transaction, passdb, config) == 0);
+	replace_text(config, config_next, "new configuration\n", 0644);
+	assert_text(config, "new configuration\n");
+
+	/*
+	 * COMMIT syncs the passdb parent first, then the config parent. Fail the
+	 * second fsync, after the candidate rename but before COMMITTED is durable.
+	 */
+	transaction_fsync_call_count = 0;
+	transaction_fsync_fail_call = 2;
+	errno = 0;
+	assert(samba_config_transaction_commit(transaction, passdb, config) == -1);
+	assert(errno == EIO);
+	transaction_fsync_fail_call = -1;
+
+	assert(samba_config_transaction_abort(transaction, passdb, config) == 0);
+	assert_text(passdb, "unchanged passdb\n");
+	assert_text(config, "last good configuration\n");
+	assert(access(transaction, F_OK) != 0 && errno == ENOENT);
+
+	assert(unlink(passdb) == 0);
+	assert(unlink(config) == 0);
+	assert(rmdir(root) == 0);
+}
+
+
+static void
 test_cleanup_status_preserves_first_error(void)
 {
 	int result_errno = -1;
@@ -934,6 +980,7 @@ main(void)
 	test_parent_directory_permissions();
 	test_account_files_share_the_passdb_config_transaction();
 	test_wins_only_config_recovery_restores_the_published_candidate();
+	test_config_only_commit_sync_failure_rolls_back_published_config();
 
 	char root[] = "/tmp/samba-config-transaction.XXXXXX";
 	char lock_path[256], transaction_dir[256], passdb[256], config[256];

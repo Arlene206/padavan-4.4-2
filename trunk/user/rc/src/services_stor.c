@@ -1643,7 +1643,12 @@ confpage:
 int
 write_smb_conf(void)
 {
-	int lock_fd, result, saved_errno;
+	int lock_fd, result = -1, saved_errno = 0;
+	int transaction_active = 0;
+	int passdb_had_original = 0, config_had_original = 0;
+	int is_committed = 0, state_result;
+	int commit_status, operation_errno = 0;
+	int release_status = 0, release_errno = 0, final_errno = 0;
 
 	lock_fd = samba_config_transaction_lock_acquire(
 		SAMBA_CONFIG_TRANSACTION_LOCK_FILE);
@@ -1659,10 +1664,8 @@ write_smb_conf(void)
 		logmessage("Samba Server",
 			   "unsafe or unavailable private Samba state directory; refusing config recovery (errno %d)",
 			   saved_errno);
-		if (samba_config_transaction_lock_release(lock_fd) != 0)
-			logmessage("Samba Server", "cannot release Samba config lock after directory validation failure");
 		errno = saved_errno;
-		return -1;
+		goto out;
 	}
 
 	if (samba_config_transaction_recover(
@@ -1672,20 +1675,96 @@ write_smb_conf(void)
 		saved_errno = errno ? errno : EIO;
 		logmessage("Samba Server", "cannot recover interrupted Samba passdb/config publication (errno %d)",
 			   saved_errno);
-		samba_config_transaction_lock_release(lock_fd);
 		errno = saved_errno;
-		return -1;
+		goto out;
 	}
 
-	result = write_smb_conf_unlocked(NULL, NULL, 0);
-	if (samba_config_transaction_lock_release(lock_fd) != 0) {
+	/*
+	 * This path republishes smb.conf while smbd is already running. Journal
+	 * the candidate too: a failed directory fsync happens after rename(), so
+	 * reporting failure without a snapshot would leave an uncommitted config
+	 * visible and make power-loss recovery impossible.
+	 */
+	if (samba_config_transaction_begin(
+		SAMBA_CONFIG_TRANSACTION_DIRECTORY,
+		SAMBA_CONFIG_TRANSACTION_PASSDB,
+		SAMBA_CONFIG_TRANSACTION_CONFIG) != 0) {
 		saved_errno = errno ? errno : EIO;
-		logmessage("Samba Server", "cannot release Samba configuration lock (errno %d)",
+		logmessage("Samba Server",
+			   "cannot journal standalone Samba configuration publication (errno %d)",
 			   saved_errno);
-		if (result == 0)
-			result = -1;
 		errno = saved_errno;
+		goto out;
 	}
+	transaction_active = 1;
+
+	result = write_smb_conf_unlocked(NULL, NULL, 0);
+	if (result != 0) {
+		saved_errno = errno ? errno : EIO;
+		logmessage("Samba Server",
+			   "standalone Samba configuration publication failed; rollback requested (errno %d)",
+			   saved_errno);
+		errno = saved_errno;
+		goto out;
+	}
+
+	commit_status = samba_config_transaction_commit(
+		SAMBA_CONFIG_TRANSACTION_DIRECTORY,
+		SAMBA_CONFIG_TRANSACTION_PASSDB,
+		SAMBA_CONFIG_TRANSACTION_CONFIG);
+	if (commit_status < 0) {
+		saved_errno = errno ? errno : EIO;
+		result = -1;
+		logmessage("Samba Server",
+			   "cannot commit standalone Samba configuration publication (errno %d)",
+			   saved_errno);
+		errno = saved_errno;
+		goto out;
+	}
+	transaction_active = 0;
+	if (commit_status > 0)
+		logmessage("Samba Server",
+			   "standalone Samba configuration committed; transaction snapshot cleanup will be retried");
+
+	result = 0;
+out:
+	operation_errno = result != 0 ? (errno > 0 ? errno : EIO) : 0;
+	if (transaction_active) {
+		int transaction_errno = operation_errno > 0 ? operation_errno :
+			(errno > 0 ? errno : EIO);
+
+		state_result = samba_config_transaction_read_state(
+			SAMBA_CONFIG_TRANSACTION_DIRECTORY,
+			&passdb_had_original, &config_had_original, &is_committed);
+		if (samba_config_transaction_abort(
+			SAMBA_CONFIG_TRANSACTION_DIRECTORY,
+			SAMBA_CONFIG_TRANSACTION_PASSDB,
+			SAMBA_CONFIG_TRANSACTION_CONFIG) != 0)
+			logmessage("Samba Server",
+				   "CRITICAL: standalone Samba configuration recovery failed; journal and snapshots remain at %s (errno %d)",
+				   SAMBA_CONFIG_TRANSACTION_DIRECTORY, errno ? errno : EIO);
+		else if (state_result == 1 && is_committed)
+			logmessage("Samba Server",
+				   "standalone Samba configuration remains committed; recovery journal cleanup completed");
+		else if (state_result == 1)
+			logmessage("Samba Server", "standalone Samba configuration publication rolled back");
+		else
+			logmessage("Samba Server",
+				   "standalone Samba configuration recovery completed; prior transaction outcome is unavailable (state=%d)",
+				   state_result);
+		errno = transaction_errno;
+	}
+
+	errno = 0;
+	release_status = samba_config_transaction_lock_release(lock_fd);
+	release_errno = errno;
+	result = samba_config_transaction_merge_cleanup_status(
+		result, operation_errno, release_status, release_errno, &final_errno);
+	if (release_status != 0)
+		logmessage("Samba Server", "cannot release Samba configuration lock (errno %d)",
+			   release_errno > 0 ? release_errno : EIO);
+	if (result != 0)
+		errno = final_errno;
 	return result;
 }
 
