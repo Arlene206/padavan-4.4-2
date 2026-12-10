@@ -45,6 +45,8 @@ on:
       - "scripts/check_samba_tsocket_port.py"
       - "trunk/user/samba36/patches/504-fix-hmacsha256-digest-contract.patch"
       - "scripts/check_samba_hmacsha256_api.py"
+      - "trunk/user/samba36/patches/505-fix-perf-counter-system-name-buffer.patch"
+      - "scripts/check_samba_perf_counter_hostname.py"
   pull_request:
     paths:
       - ".github/workflows/samba-share-stability.yml"
@@ -934,3 +936,5 @@ jobs:
         run: python3 scripts/check_samba_tsocket_port.py
       - name: Verify Samba HMAC-SHA256 digest declaration
         run: python3 scripts/check_samba_hmacsha256_api.py
+      - name: Verify Samba perf-counter hostname allocation
+        run: python3 scripts/check_samba_perf_counter_hostname.py

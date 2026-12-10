@@ -1,3 +1,11 @@
+## 2026-12-10 — Preserve full Samba perf-counter system hostname
+
+- Source review of Samba 3.6.25 `source3/registry/reg_perfcount.c` found that the performance-data header first allocated `temp` only for the four-character `PERF` signature, then reused that short allocation for `global_myname()` while passing `sizeof(temp)` (pointer size) as the destination byte limit. On the 32-bit MIPS target this limits the conversion buffer to four bytes, so the exported SystemName is truncated instead of preserving the router hostname.
+- The earlier patch 502 only changed the `memset` operand to `sizeof(*temp)`; it did not fix the undersized `rpcstr_push` destination. Patch 505 now frees the signature buffer after the signature has been copied, allocates a correctly sized UCS-2 hostname with `rpcstr_push_talloc`, and computes the byte length using `sizeof(*temp)`.
+- Added a unified-diff/source-contract checker to the Samba host workflow. The XY-C1 workflow already includes `trunk/user/samba36/**`, so the exact firmware build will compile patch 505. Host regression and XY-C1 validation are pending on the new source SHA.
+
+---
+
 ## 2026-12-10 — Validate Samba HMAC-SHA256 patch hunk structure
 
 - A local `patch --dry-run -p1` exposed an incorrect old-line count in the newly extended 504 patch's include-guard hunk. The patch was corrected to include all six original context lines.
