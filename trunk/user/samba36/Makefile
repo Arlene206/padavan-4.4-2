@@ -26,8 +26,8 @@ config_test:
 
 configure:
 	( test -d $(SRC_NAME) || { \
-		tar -xf $(SRC_DIR).tar.gz || exit $?; \
-		cat patches/*.patch | patch -d $(SRC_DIR) -r - -N -p1 || exit $?; \
+		tar -xf $(SRC_DIR).tar.gz || exit 1; \
+		cat patches/*.patch | patch -d $(SRC_DIR) -r - -N -p1 || exit 1; \
 	}; \
 	cd $(SRC_NAME) && \
 	ac_cv_lib_attr_getxattr=no \
@@ -103,8 +103,8 @@ configure:
 		--without-libsmbsharemodes \
 		--without-libtevent \
 		--without-libaddns \
-		--with-shared-modules=pdb_tdbsam,pdb_wbc_sam,idmap_nss,nss_info_template,auth_winbind,auth_wbc,auth_domain || exit $?; \
-	mkdir -p bin || exit $?; \
+		--with-shared-modules=pdb_tdbsam,pdb_wbc_sam,idmap_nss,nss_info_template,auth_winbind,auth_wbc,auth_domain || exit 1; \
+	mkdir -p bin || exit 1; \
 	)
 
 clean:

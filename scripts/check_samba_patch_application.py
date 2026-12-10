@@ -32,7 +32,7 @@ def main() -> None:
         ("configure", configure_line),
         ("build directory creation", mkdir_line),
     ):
-        assert "|| exit " + chr(36) + chr(36) + "?;" in line, (
+        assert "|| exit 1;" in line, (
             f"Samba {label} failure is not propagated: {line}"
         )
 
@@ -40,7 +40,6 @@ def main() -> None:
     # binary that fails. A following shell command must not be reached.
     command = patch_line.replace("$(SRC_DIR)", "samba-3.6.25")
     command = command.removesuffix("; \\").rstrip()
-    command = command.replace(chr(36) + chr(36), chr(36))
     with tempfile.TemporaryDirectory(prefix="samba-patch-fail-closed-") as tmp:
         root = Path(tmp)
         (root / "patches").mkdir()
@@ -65,7 +64,7 @@ def main() -> None:
             capture_output=True,
             check=False,
         )
-        assert result.returncode == 23, (
+        assert result.returncode == 1, (
             f"patch failure was masked (status={result.returncode}): "
             f"{result.stdout}{result.stderr}"
         )

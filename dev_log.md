@@ -1,3 +1,10 @@
+## 2026-12-10 — Use literal nonzero exits for Samba Makefile failure gates
+
+- Replaced the shell-status escape with literal `exit 1` in the Samba package recipe. This avoids GNU Make interpreting an unescaped `$?` automatic variable and gives an unambiguous nonzero result for extraction, patch, configure and bin-directory failures.
+- Updated the host regression to assert the literal fail-fast guards and verify the extracted patch pipeline stops on a simulated status-23 patch failure.
+
+---
+
 ## 2026-12-10 — Preserve Make's shell-dollar escaping in Samba recipe
 
 - Corrected the recipe to store doubled dollar signs for the shell's `$?` status expansion; GNU Make consumes one dollar before invoking the shell. The host contract now constructs that spelling from character codes and normalizes it before simulating the recipe, avoiding interpolation ambiguity.
