@@ -57,18 +57,48 @@ wireless_restart_apcli_wan_reconnect_required(int primary_is_5g,
                                                int peer_restarted,
                                                int peer_radio_on)
 {
+    return wireless_restart_apcli_wan_transition_action(
+        primary_is_5g, primary_radio_on, wisp_band, peer_restarted,
+        peer_radio_on, 1) == WIRELESS_RESTART_APCLI_WAN_RECONNECT;
+}
+
+
+enum {
+    WIRELESS_RESTART_APCLI_WAN_KEEP = 0,
+    WIRELESS_RESTART_APCLI_WAN_STOP = 1,
+    WIRELESS_RESTART_APCLI_WAN_RECONNECT = 2
+};
+
+static inline int
+wireless_restart_apcli_wan_transition_action(int primary_is_5g,
+                                              int primary_radio_on,
+                                              int wisp_band,
+                                              int peer_restarted,
+                                              int peer_radio_on,
+                                              int startup_succeeded)
+{
     int peer_is_5g;
 
     if ((primary_is_5g != 0 && primary_is_5g != 1) ||
-        (wisp_band != 0 && wisp_band != 1))
-        return 0;
+        (primary_radio_on != 0 && primary_radio_on != 1) ||
+        (wisp_band != 0 && wisp_band != 1) ||
+        (peer_restarted != 0 && peer_restarted != 1) ||
+        (peer_radio_on != 0 && peer_radio_on != 1) ||
+        (startup_succeeded != 0 && startup_succeeded != 1))
+        return WIRELESS_RESTART_APCLI_WAN_KEEP;
+
+    if (wisp_band == primary_is_5g)
+        return primary_radio_on && startup_succeeded ?
+            WIRELESS_RESTART_APCLI_WAN_RECONNECT :
+            WIRELESS_RESTART_APCLI_WAN_STOP;
 
     peer_is_5g = primary_is_5g ? 0 : 1;
-    if (!!primary_radio_on && wisp_band == primary_is_5g)
-        return 1;
+    if (peer_restarted && wisp_band == peer_is_5g)
+        return peer_radio_on && startup_succeeded ?
+            WIRELESS_RESTART_APCLI_WAN_RECONNECT :
+            WIRELESS_RESTART_APCLI_WAN_STOP;
 
-    return !!peer_restarted && !!peer_radio_on &&
-           wisp_band == peer_is_5g;
+    return WIRELESS_RESTART_APCLI_WAN_KEEP;
 }
 
 /*

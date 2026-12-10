@@ -1472,6 +1472,27 @@ jobs:
               "wireless_restart_start_failure_requires_guest_fail_closed" in notification_policy
               and "test_startup_cleanup_failure_triggers_guest_fail_closed" in notification_test
           )
+
+          assert "WIRELESS_RESTART_APCLI_WAN_STOP" in notification_policy
+          assert "test_apcli_wan_action_stops_unavailable_selected_radio" in notification_test
+          apcli_reconcile = function_body(
+              source,
+              "check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,"
+          )
+          action_pos = apcli_reconcile.index(
+              "wireless_restart_apcli_wan_transition_action("
+          )
+          stop_pos = apcli_reconcile.index("status = stop_wan();", action_pos)
+          full_restart_pos = apcli_reconcile.index("status = full_restart_wan();", action_pos)
+          reconnect_pos = apcli_reconcile.index("status = try_wan_reconnect(1, 0);", action_pos)
+          assert action_pos < stop_pos < full_restart_pos < reconnect_pos
+          for name in ("restart_wifi_wl", "restart_wifi_rt"):
+              restart_body = function_body(
+                  source, name + "(int radio_on, int need_reload_conf)"
+              )
+              assert restart_body.count("check_apcli_wan_reconcile(") == 4, (
+                  f"{name}: all primary and DBDC startup-failure exits must reconcile APCLI WAN"
+              )
           for name in ("restart_wifi_wl", "restart_wifi_rt"):
               restart_body = function_body(source, name + "(int radio_on, int need_reload_conf)")
               assert restart_body.count(

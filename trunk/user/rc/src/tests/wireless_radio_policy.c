@@ -843,6 +843,33 @@ test_startup_cleanup_failure_triggers_guest_fail_closed(void)
 	return 0;
 }
 
+
+static int
+test_apcli_wan_action_stops_unavailable_selected_radio(void)
+{
+	if (wireless_restart_apcli_wan_transition_action(
+		    1, 0, 1, 0, 0, 1) != WIRELESS_RESTART_APCLI_WAN_STOP ||
+	    wireless_restart_apcli_wan_transition_action(
+		    1, 1, 1, 0, 0, 0) != WIRELESS_RESTART_APCLI_WAN_STOP ||
+	    wireless_restart_apcli_wan_transition_action(
+		    1, 1, 1, 0, 0, 1) != WIRELESS_RESTART_APCLI_WAN_RECONNECT ||
+	    wireless_restart_apcli_wan_transition_action(
+		    0, 1, 1, 1, 0, 1) != WIRELESS_RESTART_APCLI_WAN_STOP ||
+	    wireless_restart_apcli_wan_transition_action(
+		    0, 1, 1, 1, 1, 0) != WIRELESS_RESTART_APCLI_WAN_STOP ||
+	    wireless_restart_apcli_wan_transition_action(
+		    0, 0, 1, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_KEEP ||
+	    wireless_restart_apcli_wan_transition_action(
+		    0, 1, 1, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_KEEP ||
+	    wireless_restart_apcli_wan_transition_action(
+		    0, 1, 1, 1, 1, 1) != WIRELESS_RESTART_APCLI_WAN_RECONNECT ||
+	    wireless_restart_apcli_wan_transition_action(
+		    2, 1, 1, 1, 1, 1) != WIRELESS_RESTART_APCLI_WAN_KEEP)
+		return 1;
+
+	return 0;
+}
+
 static int
 test_apcli_wan_recovery_failure_is_reported(void)
 {
@@ -1652,6 +1679,7 @@ main(void)
 	    test_restart_failure_wait_status_is_normalized_and_sticky() ||
 	    test_apcli_autoconnect_failure_is_reported() ||
 	    test_apcli_forced_reenable_failure_is_reported() ||
+	    test_apcli_wan_action_stops_unavailable_selected_radio() ||
 	    test_apcli_wan_recovery_failure_is_reported() ||
     test_startup_cleanup_failure_triggers_guest_fail_closed() ||
 	    test_inic_monitor_launch_failure_is_sticky() ||
