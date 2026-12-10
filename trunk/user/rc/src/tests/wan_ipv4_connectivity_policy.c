@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "wan_ipv4_connectivity_policy.h"
+#include "wan_ipv4_endpoint_policy.h"
 
 #define CHECK(condition) do { \
 	if (!(condition)) { \
@@ -64,6 +65,28 @@ test_gateway_lookup_distinguishes_absent_from_read_failure(void)
 
 
 static int
+test_gateway_snapshot_rejects_ambiguous_and_nonunicast_values(void)
+{
+	CHECK(wan_ipv4_gateway_snapshot_status(NULL) == EINVAL);
+	CHECK(wan_ipv4_gateway_snapshot_status("") == 0);
+	CHECK(wan_ipv4_gateway_snapshot_status("0.0.0.0") == 0);
+	CHECK(wan_ipv4_gateway_snapshot_status("192.0.2.1") == 0);
+	CHECK(wan_ipv4_gateway_snapshot_status("10.10.20.1") == 0);
+
+	/* inet_aton() accepts these aliases; route policy must not. */
+	CHECK(wan_ipv4_gateway_snapshot_status("192.0.2") == EINVAL);
+	CHECK(wan_ipv4_gateway_snapshot_status("0300.0000.0002") == EINVAL);
+	CHECK(wan_ipv4_gateway_snapshot_status("0xC0000201") == EINVAL);
+	CHECK(wan_ipv4_gateway_snapshot_status("127.0.0.1") == EINVAL);
+	CHECK(wan_ipv4_gateway_snapshot_status("224.0.0.1") == EINVAL);
+	CHECK(wan_ipv4_gateway_snapshot_status("240.0.0.1") == EINVAL);
+	CHECK(wan_ipv4_gateway_snapshot_status("255.255.255.255") == EINVAL);
+	CHECK(wan_ipv4_gateway_snapshot_status("not-an-ip") == EINVAL);
+	return 0;
+}
+
+
+static int
 test_led_state_requires_a_complete_known_snapshot(void)
 {
 	int state = 7;
@@ -104,6 +127,7 @@ main(void)
 {
 	CHECK(test_address_lookup_distinguishes_absent_from_unknown() == 0);
 	CHECK(test_gateway_lookup_distinguishes_absent_from_read_failure() == 0);
+	CHECK(test_gateway_snapshot_rejects_ambiguous_and_nonunicast_values() == 0);
 	CHECK(test_led_state_requires_a_complete_known_snapshot() == 0);
 	puts("WAN IPv4 connectivity status policy: PASS");
 	return 0;

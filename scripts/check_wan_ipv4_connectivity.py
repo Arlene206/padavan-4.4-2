@@ -10,6 +10,7 @@ RC = ROOT / "trunk/user/rc/src"
 
 def main() -> None:
     policy = (RC / "wan_ipv4_connectivity_policy.h").read_text()
+    endpoint_policy = (RC / "wan_ipv4_endpoint_policy.h").read_text()
     policy_test = (RC / "tests/wan_ipv4_connectivity_policy.c").read_text()
     wan = (RC / "net_wan.c").read_text()
     rc_header = (RC / "rc.h").read_text()
@@ -22,6 +23,10 @@ def main() -> None:
     assert "wan_ipv4_address_lookup_status" in policy
     assert "wan_ipv4_gateway_lookup_status" in policy
     assert "wan_ipv4_led_state_status" in policy
+    assert "wan_ipv4_gateway_snapshot_status" in endpoint_policy
+    assert "test_gateway_snapshot_rejects_ambiguous_and_nonunicast_values" in policy_test
+    assert wan.count("wan_ipv4_gateway_snapshot_status(wan_gate)") == 2
+    assert "gateway_valid = wan_gate_status == 0 && is_valid_ipv4(wan_gate);" not in wan
     assert "ENODEV" in policy_test and "ENXIO" in policy_test
     assert "EADDRNOTAVAIL" in policy_test
     assert "retaining previous LED state" in detect_link

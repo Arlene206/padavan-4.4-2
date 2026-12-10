@@ -5895,7 +5895,19 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 			   wan_ifname);
 	}
 
-	gateway_valid = wan_gate_status == 0 && is_valid_ipv4(wan_gate);
+	gateway_valid = 0;
+	if (wan_gate_status == 0) {
+		route_status = wan_ipv4_gateway_snapshot_status(wan_gate);
+		if (route_status != 0) {
+			status = route_status_accumulate(status, route_status);
+			logmessage(LOGNAME,
+				   "refusing invalid WAN gateway snapshot %s on %s (status=%d)",
+				   wan_gate, wan_ifname, route_status);
+		} else {
+			gateway_valid = wan_gate[0] != '\0' &&
+				strcmp(wan_gate, "0.0.0.0") != 0;
+		}
+	}
 	ppp_index = ppp_ifindex(wan_ifname);
 	gateway_off_subnet = gateway_valid && wan_address_valid &&
 		wan_netmask_valid && ppp_index < 0 &&
@@ -6333,7 +6345,19 @@ wan_down_internal(char *wan_ifname, int unit, int is_static)
 		}
 	}
 
-	gateway_valid = wan_gate_status == 0 && is_valid_ipv4(wan_gate);
+	gateway_valid = 0;
+	if (wan_gate_status == 0) {
+		route_status = wan_ipv4_gateway_snapshot_status(wan_gate);
+		if (route_status != 0) {
+			status = route_status_accumulate(status, route_status);
+			logmessage(LOGNAME,
+				   "refusing invalid WAN gateway snapshot %s on %s (status=%d)",
+				   wan_gate, wan_ifname, route_status);
+		} else {
+			gateway_valid = wan_gate[0] != '\0' &&
+				strcmp(wan_gate, "0.0.0.0") != 0;
+		}
+	}
 	if (gateway_valid) {
 		route_status = route_del(wan_ifname, 1, "0.0.0.0", wan_gate, "0.0.0.0");
 		if (!dhcp_lease_route_delete_is_ok(route_status)) {

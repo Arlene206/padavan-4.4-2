@@ -3,7 +3,9 @@
 #define WAN_IPV4_ENDPOINT_POLICY_H
 
 #include <arpa/inet.h>
+#include <errno.h>
 #include <netinet/in.h>
+#include <string.h>
 
 /*
  * SIT outer endpoints and nonzero next-hop gateways must be usable IPv4
@@ -39,3 +41,20 @@ wan_ipv4_literal_is_usable_unicast(const char *text)
 }
 
 #endif /* WAN_IPV4_ENDPOINT_POLICY_H */
+
+
+/*
+ * WAN route snapshots may contain an empty gateway or the all-zero direct
+ * route sentinel. Every other configured next hop must be a canonical usable
+ * unicast literal: route_add()/route_del() ultimately accept inet_aton()
+ * aliases, which could otherwise target a different address than displayed.
+ */
+static inline int
+wan_ipv4_gateway_snapshot_status(const char *text)
+{
+	if (!text)
+		return EINVAL;
+	if (!text[0] || strcmp(text, "0.0.0.0") == 0)
+		return 0;
+	return wan_ipv4_literal_is_usable_unicast(text) ? 0 : EINVAL;
+}
