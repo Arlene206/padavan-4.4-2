@@ -3298,7 +3298,7 @@ require("Compile and run checked file and directory presence policy regression" 
 # Optional storage-app executable inspection must preserve UNKNOWN and not gate live process inventory.
 support_helper = body(storage, "storage_daemon_binary_support_status(const char *binary_path, int *supported)")
 support_policy_body = body(storage_daemon_support_policy, "storage_daemon_support_policy(")
-require("check_if_file_exist_status(binary_path, &available)" in re.sub(r"\s+", " ", support_helper) and
+require("check_if_file_exist_status(binary_path, &available)" in re.sub(r"\\s+", " ", support_helper) and
         "storage_daemon_support_policy(" in support_helper and
         "errno > 0 ? errno : EIO" in support_helper,
         "storage-app binary support must use checked file presence and normalize stat errors")
@@ -3310,7 +3310,6 @@ for daemon, suffix, binary_path in (
     ("minidlnad", "dms", "/usr/bin/minidlnad"),
     ("mt-daapd", "itunes", "/usr/bin/mt-daapd"),
     ("transmission-daemon", "torrent", "/usr/bin/transmission-daemon"),
-    ("aria2c", "aria", "/usr/bin/aria2c"),
 ):
     support = body(storage, "int is_{}_support(void)".format(suffix))
     state = body(storage, "int is_{}_run(void)".format(suffix))
@@ -3321,7 +3320,7 @@ for daemon, suffix, binary_path in (
             "{} process inventory must not be masked by executable presence".format(daemon))
     run_signature = (
         "run_{}_with_enable_state(int *started, int service_enabled)".format(suffix)
-        if suffix in ("torrent", "aria") else
+        if suffix == "torrent" else
         "run_{}_with_enable_state(int force_rescan, int service_enabled)".format(suffix)
         if suffix == "dms" else
         "run_itunes_with_enable_state(int service_enabled)"
@@ -3346,6 +3345,49 @@ for daemon, suffix, binary_path in (
             "process_state != PROCESS_PRESENCE_RUNNING" in stop and
             "kill_services(svcs," in stop,
             "{} stop must use process inventory rather than executable support presence".format(daemon))
+
+# Aria2 intentionally does not use the generic process-name inventory or
+# name-wide kill path. Its shell adapter checks executable inode, PID
+# generation, argv and pinned config before status, stop or reload.
+aria_support = body(storage, "int is_aria_support(void)")
+require("storage_daemon_binary_support_status(" in aria_support and
+        '"/usr/bin/aria2c"' in aria_support,
+        "Aria public support adapter must use checked executable inspection")
+aria_state = body(storage, "int is_aria_run(void)")
+aria_state_compact = "".join(aria_state.split())
+require('command_status=eval("/usr/bin/aria.sh","status");' in aria_state_compact and
+        "switch(command_status)" in aria_state_compact and
+        "case0:" in aria_state_compact and "case1:" in aria_state_compact and
+        "default:" in aria_state_compact and
+        "returnPROCESS_PRESENCE_RUNNING;" in aria_state_compact and
+        "returnPROCESS_PRESENCE_ABSENT;" in aria_state_compact and
+        "returnPROCESS_PRESENCE_UNKNOWN;" in aria_state_compact and
+        "command_errno>0?command_errno:EIO" in aria_state_compact,
+        "Aria process state must preserve the shell's RUNNING/ABSENT/UNKNOWN result")
+aria_run = body(storage, "run_aria_with_enable_state(int *started, int service_enabled)")
+aria_scan = aria_run.index("process_state = is_aria_run();")
+aria_running = aria_run.index("if (process_state == PROCESS_PRESENCE_RUNNING)", aria_scan)
+aria_unknown = aria_run.index("if (process_state != PROCESS_PRESENCE_ABSENT)", aria_running)
+aria_support_check = aria_run.index("storage_daemon_binary_support_status(", aria_unknown)
+aria_support_error = aria_run.index("if (support_status != 0)", aria_support_check)
+aria_support_return = aria_run.index("return support_status;", aria_support_error)
+aria_absent = aria_run.index("if (!binary_supported)", aria_support_return)
+aria_launch = aria_run.index("launch_status =", aria_absent)
+require(aria_scan < aria_running < aria_unknown < aria_support_check <
+        aria_support_error < aria_support_return < aria_absent < aria_launch and
+        "if (!is_aria_support())" not in aria_run,
+        "Aria startup must check identity before executable availability and launch")
+aria_stop = body(storage, "stop_aria_locked(void)")
+aria_stop_compact = "".join(aria_stop.split())
+require("is_aria_support()" not in aria_stop_compact and
+        "process_state=is_aria_run();" in aria_stop_compact and
+        "process_state==PROCESS_PRESENCE_ABSENT" in aria_stop_compact and
+        "process_state!=PROCESS_PRESENCE_RUNNING" in aria_stop_compact and
+        'command_status=eval("/usr/bin/aria.sh","stop");' in aria_stop_compact and
+        "storage_service_stop_complete(command_status,final_state)" in aria_stop_compact and
+        "kill_services(" not in aria_stop_compact,
+        "Aria stop must preserve tri-state preflight and delegate to its strict shell controller")
+
 for marker in ("test_missing_executable_is_unsupported",
                "test_inspection_error_is_propagated",
                "test_errno_less_failure_becomes_eio",
