@@ -48,6 +48,12 @@ jobs:
 
           source = Path("trunk/user/rc/src/net_wifi.c").read_text()
 
+          # A stray storage-class declaration before the DBDC context typedef
+          # makes DBDC-enabled net_wifi.c fail to compile.
+          compact_source = "".join(source.split())
+          assert "typedefstructwireless_restart_peer_restore_context" in compact_source
+          assert "staticinttypedefstructwireless_restart_peer_restore_context" not in compact_source
+
           def body(signature):
               start = source.index(signature)
               brace = source.index("{", start)
