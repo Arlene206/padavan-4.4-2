@@ -171,6 +171,24 @@ deadline_policy = deferred_compact.index(
     "status=wan_deferred_reconnect_deadline_due(deferred_deadline,now,&deferred_due);"
 )
 due_guard = deferred_compact.index("if(!deferred_due)return0;")
+mode_read = deferred_compact.index(
+    "ap_mode_status=get_ap_mode_status(&is_ap_mode);"
+)
+mode_action = deferred_compact.index(
+    "status=wan_deferred_reconnect_mode_action(ap_mode_status,is_ap_mode,&start_allowed,&cancel_pending);"
+)
+mode_gate = deferred_compact.index("if(status!=0){", mode_action)
+mode_error = deferred_compact.index(
+    "cannot verify AP/router mode before deferred WAN reconnect", mode_gate
+)
+mode_return = deferred_compact.index("returnstatus;", mode_error)
+cancel_gate = deferred_compact.index("if(cancel_pending){", mode_return)
+cancel_call = deferred_compact.index(
+    "status=clear_deferred_wan_reconnect_status();", cancel_gate
+)
+cancel_error_gate = deferred_compact.index("if(status!=0)", cancel_call)
+cancel_return = deferred_compact.index("returnstatus;", cancel_error_gate)
+router_guard = deferred_compact.index("if(!start_allowed)returnEINVAL;", cancel_return)
 script_check = deferred_compact.index(
     "script_status=check_if_file_exist_status(SCRIPT_UDHCPC_WAN,&script_exists);"
 )
@@ -183,12 +201,19 @@ clear_gate = deferred_compact.index("if(status!=0){", deadline_clear)
 clear_return = deferred_compact.index("returnstatus;", clear_gate)
 wan_start = deferred_compact.index("status=start_wan();")
 deferred_positions = (
-    deadline_read, deadline_policy, due_guard, script_check, script_guard,
-    modem_select, select_gate, select_return, deadline_clear, clear_gate,
-    clear_return, wan_start,
+    deadline_read, deadline_policy, due_guard, mode_read, mode_action,
+    mode_gate, mode_error, mode_return, cancel_gate, cancel_call,
+    cancel_error_gate, cancel_return, router_guard, script_check,
+    script_guard, modem_select, select_gate, select_return,
+    deadline_clear, clear_gate, clear_return, wan_start,
 )
 require(deferred_positions == tuple(sorted(deferred_positions)),
-        "deferred reconnect must validate its due marker, preserve it on modem-selection failure, and clear it only before WAN start")
+        "deferred reconnect must verify current router/AP mode before inspecting DHCP state or selecting a modem")
+require(
+    "wan_deferred_reconnect_mode_action" in (RC / "wan_deferred_reconnect_policy.h").read_text()
+    and "test_deferred_reconnect_requires_verified_router_mode" in DEFERRED_TEST,
+    "router/AP mode gate must have a policy helper and a registered regression",
+)
 require(
     "wan_deferred_reconnect_deadline_due" in policy
     and "deadline <= now" in policy

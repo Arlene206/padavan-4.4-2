@@ -65,4 +65,28 @@ wan_deferred_reconnect_deadline_due(long deadline, long now, int *due)
 }
 
 
+/*
+ * A delayed notify_rc event may outlive the router-mode transition that
+ * queued it. Never let that stale event start WAN in AP mode. AP mode consumes
+ * the request; an unreadable or malformed mode preserves it for a safe retry.
+ */
+static inline int
+wan_deferred_reconnect_mode_action(int mode_status, int is_ap_mode,
+                                   int *start_wan, int *clear_deadline)
+{
+	if (!start_wan || !clear_deadline)
+		return EINVAL;
+	*start_wan = 0;
+	*clear_deadline = 0;
+	if (mode_status != 0)
+		return mode_status;
+	if (is_ap_mode != 0 && is_ap_mode != 1)
+		return EINVAL;
+	if (is_ap_mode)
+		*clear_deadline = 1;
+	else
+		*start_wan = 1;
+	return 0;
+}
+
 #endif

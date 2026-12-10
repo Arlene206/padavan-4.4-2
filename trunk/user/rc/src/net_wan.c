@@ -6806,6 +6806,8 @@ deferred_wan_connect(void)
 {
 	int status, script_status, script_exists = 0;
 	int deferred_deadline = 0, deferred_due = 0;
+	int ap_mode_status, is_ap_mode = 0;
+	int start_allowed = 0, cancel_pending = 0;
 	long now;
 
 	status = get_nvram_int_checked_status("deferred_wanup_t",
@@ -6827,6 +6829,34 @@ deferred_wan_connect(void)
 	}
 	if (!deferred_due)
 		return 0;
+
+	/*
+	 * A deferred event may already be in rc's queue when the user switches
+	 * from router mode to AP mode. Re-read the mode at consumption time:
+	 * unknown mode keeps the deadline pending; AP mode cancels it.
+	 */
+	ap_mode_status = get_ap_mode_status(&is_ap_mode);
+	status = wan_deferred_reconnect_mode_action(
+		ap_mode_status, is_ap_mode, &start_allowed, &cancel_pending);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "cannot verify AP/router mode before deferred WAN reconnect; leaving request pending (status=%d)",
+			   status);
+		return status;
+	}
+	if (cancel_pending) {
+		status = clear_deferred_wan_reconnect_status();
+		if (status != 0)
+			logmessage(LOGNAME,
+				   "cannot cancel deferred WAN reconnect after entering AP mode (status=%d)",
+				   status);
+		else
+			logmessage(LOGNAME,
+				   "cancelled deferred WAN reconnect because router is in AP mode");
+		return status;
+	}
+	if (!start_allowed)
+		return EINVAL;
 
 	script_status = check_if_file_exist_status(
 		SCRIPT_UDHCPC_WAN, &script_exists);

@@ -115,12 +115,44 @@ test_deadline_due_only_for_published_expired_requests(void)
 }
 
 
+
+static void
+test_deferred_reconnect_requires_verified_router_mode(void)
+{
+	int start_wan = 1;
+	int clear_deadline = 1;
+
+	/* An unreadable mode must neither start WAN nor consume the request. */
+	assert(wan_deferred_reconnect_mode_action(EIO, 0, &start_wan,
+						  &clear_deadline) == EIO);
+	assert(start_wan == 0 && clear_deadline == 0);
+
+	/* AP mode cancels the stale delayed request instead of starting WAN. */
+	assert(wan_deferred_reconnect_mode_action(0, 1, &start_wan,
+						  &clear_deadline) == 0);
+	assert(start_wan == 0 && clear_deadline == 1);
+
+	/* Router mode is the only state that authorizes deferred WAN startup. */
+	assert(wan_deferred_reconnect_mode_action(0, 0, &start_wan,
+						  &clear_deadline) == 0);
+	assert(start_wan == 1 && clear_deadline == 0);
+
+	/* A malformed mode value fails closed and resets both output flags. */
+	assert(wan_deferred_reconnect_mode_action(0, 2, &start_wan,
+						  &clear_deadline) == EINVAL);
+	assert(start_wan == 0 && clear_deadline == 0);
+	assert(wan_deferred_reconnect_mode_action(0, 0, NULL,
+						  &clear_deadline) == EINVAL);
+}
+
+
 int
 main(void)
 {
 	test_clear_publishes_zero();
 	test_clear_preserves_nvram_failure();
 	test_deadline_due_only_for_published_expired_requests();
+	test_deferred_reconnect_requires_verified_router_mode();
 	test_schedule_publishes_valid_deadline();
 	test_schedule_propagates_nvram_failure();
 	test_schedule_rejects_invalid_and_overflowing_deadlines();
