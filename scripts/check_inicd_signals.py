@@ -306,7 +306,7 @@ assert "iNIC guest AP recovery deferred until the next health check (status=%d)"
 assert "wireless_guest_schedule_policy.h" in wifi
 schedule_reader = function_body(wifi, "wireless_guest_schedule_read_value(struct nvram_transaction *transaction,")
 schedule_resolver = function_body(wifi, "wireless_guest_allowed_checked(int is_5g, int *allowed)")
-assert "wireless_apcli_snapshot_text(transaction, name, buffer, buffer_size)" in "".join(schedule_reader.split())
+assert "wireless_apcli_snapshot_text(transaction,name,buffer,buffer_size)" in "".join(schedule_reader.split())
 assert "nvram_get_checked(" not in schedule_reader
 radio_schedule_reader = function_body(
     wifi,
