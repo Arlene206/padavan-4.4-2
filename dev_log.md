@@ -1,3 +1,16 @@
+## 2026-12-10 — Harden sestatus TTY handling and firmware CRC validation
+
+- Parent main before source fixes: `02d9f1d093cba35da896477e95049edfb14d6a7f`. Main checkpoint at handoff: `0a7caf68bd563c2a4843f255b320b5d907bfda45`.
+- `55d39d1c202b9d4295f983ce19b52afc9aa819db`: fixed `sestatus -v`'s NULL controlling-terminal dereference; missing/empty path now prints `(none)`. C test compile and exercise passed. First exact source checker #48584712955 failed only because the new checker referenced undefined `BUSYBOX`.
+- `b22e4439fa8f23587b5731e910ab8f5e70a5be12`: corrected the checker to resolve source paths from repository root. Exact BusyBox procps run #48585107644 PASS; HTTPD #48585108536 PASS.
+- `9a3a8d216228c6438b21c9d2040477485c6e80f0`: `mkimage -l` now exits failure on invalid header or payload CRC. Added generated-image regression and wired real XY-C1 TRX verification to `mkimage -l`. Exact firmware run #48586987191 passed the new checksum test (step 45); full build and output verification were still pending.
+- The earlier XY-C1 build #48583339613 on `8e2ea476d313160e2df5990a39e61fb34f122d7b` completed successfully. Artifact `16423938282`: `TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261210.trx`, 13,041,291 bytes, SHA256 `165ee527d25e4199221d90188b99864f27fcc62079bf3b38e25fcf1ad05cc061`. This artifact predates mkimage exit-status enforcement.
+- Main then advanced with 802.1x commits `02d9f1d`, `e7cdcfb`, `0a7caf6`; exact 802.1x #48587213128 and #48588264617 PASS. Latest process inventory #48588264741 and HTTPD #48588264569 PASS. NVRAM #48588264481 and latest XY-C1 #48588264538 pending at checkpoint.
+- The current BusyBox procps `find_pid_by_name()` / revalidation review found no reproducible additional defect; no source change made for that audit.
+- Next: verify latest XY-C1 `mkimage -l` result and continue independent NVRAM/process lifecycle review.
+
+---
+
 ## 2026-12-10 — Preserve BusyBox timeout countdown across caught signals
 
 - Parent main: `0953b2dde7bbde5ef4c6c65757443b4b7c6384f3`. Production commit: `8e2ea476d313160e2df5990a39e61fb34f122d7b`.

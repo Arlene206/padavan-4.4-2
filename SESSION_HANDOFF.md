@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Checkpoint parent `main`: `8e2ea476d313160e2df5990a39e61fb34f122d7b` — `fix(busybox): preserve timeout countdown across signals`.
+- Checkpoint parent `main`: `0a7caf68bd563c2a4843f255b320b5d907bfda45` — `fix(802.1x): validate EAPOL and SNAP frame lengths`.
 - One-time startup recovery already completed. Backup `backup/pre-plugin-overhaul-2026-11-14` was verified earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat that audit or alter the snapshot without concrete need.
 - Work remains on `main`. No branch, PR, reset, force push or force update. Multi-file updates use one complete Git tree/commit and a non-forced compare-and-swap `update_ref` with the observed expected SHA.
 - Preserve routing invariants: restore only lock-captured owner-manifest entries; never infer routes from NVRAM option strings; never resurrect absent routes; preserve `dr_enable_x`; restore legacy gateway routes only after the exact delete succeeded; retain incomplete persisted snapshots for retry.
@@ -28,7 +28,15 @@ Completed bounded task: PID 1's delayed-KILL cancellation now drains queued SIGT
 
 Completed bounded task: BusyBox `timeout` now consumes the unslept remainder from interrupted `sleep(1)` calls before decrementing its countdown. A repeated signal can no longer make the monitor send TERM before the configured interval expires. Production commit `8e2ea476d313160e2df5990a39e61fb34f122d7b`; GNU89/`-Werror`/ASan/UBSan fake-sleep fixture and exact production source contract both PASS in BusyBox timeout run #48583339644. The same SHA also passed process inventory #48583339583, procps stat parser #48583339496, HTTPD #48583339623, NVRAM #48583339711 and USB hotplug #48583339791. XY-C1 firmware #48583339613 remains in `Build XY-C1` (step 49); TRX verification and artifact upload are still pending, so no build result is claimed.
 
-Active bounded task: inspect the XY-C1 build for the current main SHA and continue the BusyBox procps process-name scan audit from `find_pid_by_name()` through its revalidation and incomplete-snapshot error paths. Keep any new change bounded to a reproducible correctness defect, with a GNU89/`-Werror`/ASan/UBSan regression and exact source contract.
+Completed bounded task: BusyBox `sestatus -v` no longer dereferences a NULL controlling-terminal name in non-TTY contexts. Missing or empty paths display `(none)`; SELinux context lookup is still attempted only for a real path, and the allocated name is released when cleanup is enabled. Production commit `55d39d1c202b9d4295f983ce19b52afc9aa819db`. Its C policy compile/exercise steps passed, but its first exact source-checker run #48584712955 failed with a checker-only `NameError: BUSYBOX is not defined`. Checker path correction `b22e4439fa8f23587b5731e910ab8f5e70a5be12` fixed the paths to resolve from repository root; exact BusyBox procps run #48585107644 and HTTPD #48585108536 then passed.
+
+Completed bounded task: `mkimage -l` now returns failure when either the U-Boot legacy image header CRC or payload CRC is invalid, instead of merely printing a warning and exiting success. Added a GNU89 host regression that creates a valid image, corrupts its header and payload separately, checks both nonzero exits/diagnostics, and keeps the valid product-ID listing successful. The XY-C1 workflow also runs `mkimage -l` against each produced image. Production commit `9a3a8d216228c6438b21c9d2040477485c6e80f0`. Exact firmware run #48586987191 passed the new checksum regression (step 45); `Build XY-C1` remained in progress at last poll, with output verification, artifact upload and host report pending. Do not claim this SHA's image has passed until those steps finish.
+
+Repository main advanced after those changes with the independent 802.1x safety slices: `02d9f1d093cba35da896477e95049edfb14d6a7f` (event-loop/session timer follow-up), `e7cdcfb20b4a4c1c98eafdaa639065e467e990c1` (reject truncated receive frames), and `0a7caf68bd563c2a4843f255b320b5d907bfda45` (validate EAPOL/SNAP frame lengths). Exact 802.1x runs #48587213128, #48588264617 passed; the latest process lifecycle inventory #48588264741 also passed. Latest-main HTTPD #48588264569 passed. NVRAM transaction audit #48588264481 and XY-C1 #48588264538 were still in progress at checkpoint. Earlier XY-C1 build #48583339613 on SHA `8e2ea476d313160e2df5990a39e61fb34f122d7b` completed successfully and produced artifact `16423938282` (`TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261210.trx`, 13,041,291 bytes, SHA256 `165ee527d25e4199221d90188b99864f27fcc62079bf3b38e25fcf1ad05cc061`); this predates the new mkimage exit-status enforcement and is not a validation of that new step.
+
+The bounded BusyBox `find_pid_by_name()` / procps revalidation review found no reproducible new defect: candidate PIDs are generation-pinned, comm/cmdline snapshots are re-read around revalidation, only vanished proc entries are skippable, and incomplete reads propagate errors. Do not change its intentionally tested exec-transition behavior without a concrete caller-level failure.
+
+Active bounded task: inspect exact-head XY-C1 run #48588264538 for main `0a7caf68bd563c2a4843f255b320b5d907bfda45`; require build, `mkimage -l` TRX verification, artifact upload and host-only report to finish before reporting a current firmware result. Continue independent NVRAM and remaining process-lifecycle audits while that run is pending. Keep the Linux 4.4 procfs-generation-check plus `kill()` limitation explicit; it is not an atomic pidfd signal.
 
 ### Completed production work
 
@@ -75,9 +83,9 @@ Active bounded task: inspect the XY-C1 build for the current main SHA and contin
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA XY-C1 firmware run #48583339613 for main `8e2ea476d313160e2df5990a39e61fb34f122d7b`; check the `Build XY-C1`, TRX verification and artifact-upload steps. Do not report a firmware pass until all finish successfully.
-2. Continue the bounded BusyBox procps name-scan audit at `find_pid_by_name()`: verify complete `/proc` enumeration, stable PID-generation and argv revalidation, error propagation and allocation cleanup. Add tests/fixes only for a reproducible defect.
-3. Preserve current lifecycle invariants: PID1 drains deferred SIGTSTP reaps before any subsequent fork, and timeout monitor waits the full unslept remainder before countdown decrement. The procfs generation read followed by `kill()` remains a userspace check/action pair, not atomic pidfd signalling on Linux 4.4.
+1. Inspect exact-head XY-C1 run #48588264538 for main `0a7caf68bd563c2a4843f255b320b5d907bfda45`; require `Build XY-C1`, `Verify TRX output` (including `mkimage -l` CRC validation), artifact upload and host-only report to complete. Also recheck predecessor run #48586987191, which already passed the new mkimage CRC test.
+2. Continue independent NVRAM transaction audit #48588264481 and process-lifecycle review. The recent `find_pid_by_name()` pass found no reproducible defect; do not alter the tested exec-transition semantics without a concrete caller-level failure.
+3. Preserve PID1 deferred-reap-before-fork and cancellation invariants, and the timeout monitor's full unslept-remainder countdown. Keep the procfs generation read followed by `kill()` explicitly documented as a non-atomic userspace check/action pair on Linux 4.4.
 4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
@@ -89,6 +97,11 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Continue the same development line across conversations. Use Git data APIs to create all blobs, one tree, one atomic main commit for each logical slice; use a non-forced compare-and-swap update. Before context exhaustion, finish or record the bounded slice, exact SHA, tests, CI results and next action. Do not ask the user what to do next.
 
 ## Source commits completed in this session
+
+- `9a3a8d216228c6438b21c9d2040477485c6e80f0` — `fix(mkimage): fail listing corrupted firmware images`; `mkimage -l` returns nonzero for header or payload CRC corruption, with a host-generated valid/corrupt-image regression and XY-C1 workflow integration. Exact XY-C1 #48586987191 passed the new checksum test (step 45); its build/real-image verification/artifact stages were still pending at checkpoint.
+- `b22e4439fa8f23587b5731e910ab8f5e70a5be12` — `fix(ci): resolve sestatus contract paths from repository root`; corrected the new sestatus source-contract checker after the first workflow failed with `NameError: BUSYBOX is not defined`. Exact procps run #48585107644 PASS.
+- `55d39d1c202b9d4295f983ce19b52afc9aa819db` — `fix(busybox): handle sestatus without a controlling tty`; avoid `puts(NULL)`, print `(none)`, and guard/free tty-dependent state. Its C regression compile/exercise passed; initial source checker failed before the b22 correction.
+- `8e2ea476d313160e2df5990a39e61fb34f122d7b` — `fix(busybox): preserve timeout countdown across signals`; use a remainder-aware full-interval sleep helper in the timeout grandchild. Exact timeout test #48583339644 PASS; its XY-C1 build #48583339613 later completed PASS and produced the artifact recorded above.
 
 - `8e2ea476d313160e2df5990a39e61fb34f122d7b` — `fix(busybox): preserve timeout countdown across signals`; use a remainder-aware full-interval sleep helper in the timeout grandchild, with injected repeated-interruption tests and production source assertions. Exact BusyBox timeout #48583339644 PASS; process inventory #48583339583, procps stat #48583339496, HTTPD #48583339623, NVRAM #48583339711 and USB hotplug #48583339791 PASS. XY-C1 #48583339613 remained in `Build XY-C1` at checkpoint; TRX and artifact steps pending.
 
@@ -168,9 +181,9 @@ Continue the same development line across conversations. Use Git data APIs to cr
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA XY-C1 firmware run #48583339613 for main `8e2ea476d313160e2df5990a39e61fb34f122d7b`; check the `Build XY-C1`, TRX verification and artifact-upload steps. Do not report a firmware pass until all finish successfully.
-2. Continue the bounded BusyBox procps name-scan audit at `find_pid_by_name()`: verify complete `/proc` enumeration, stable PID-generation and argv revalidation, error propagation and allocation cleanup. Add tests/fixes only for a reproducible defect.
-3. Preserve current lifecycle invariants: PID1 drains deferred SIGTSTP reaps before any subsequent fork, and timeout monitor waits the full unslept remainder before countdown decrement. The procfs generation read followed by `kill()` remains a userspace check/action pair, not atomic pidfd signalling on Linux 4.4.
+1. Inspect exact-head XY-C1 run #48588264538 for main `0a7caf68bd563c2a4843f255b320b5d907bfda45`; require `Build XY-C1`, `Verify TRX output` (including `mkimage -l` CRC validation), artifact upload and host-only report to complete. Also recheck predecessor run #48586987191, which already passed the new mkimage CRC test.
+2. Continue independent NVRAM transaction audit #48588264481 and process-lifecycle review. The recent `find_pid_by_name()` pass found no reproducible defect; do not alter the tested exec-transition semantics without a concrete caller-level failure.
+3. Preserve PID1 deferred-reap-before-fork and cancellation invariants, and the timeout monitor's full unslept-remainder countdown. Keep the procfs generation read followed by `kill()` explicitly documented as a non-atomic userspace check/action pair on Linux 4.4.
 4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
