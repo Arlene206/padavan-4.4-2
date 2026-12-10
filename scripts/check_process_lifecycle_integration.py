@@ -2209,10 +2209,33 @@ assert start_8021x_rt.index('start_status = eval("rtinicapd"') < start_8021x_rt.
 stop_8021x_wl = wifi_source.split("int\nstop_8021x_wl(void)", 1)[1].split("\n}", 1)[0]
 stop_8021x_rt = wifi_source.split("int\nstop_8021x_rt(void)", 1)[1].split("\n}", 1)[0]
 stop_8021x_all = wifi_source.split("int\nstop_8021x_all(void)", 1)[1].split("\n}", 1)[0]
-assert "return kill_services(svcs, 3, 1);" in stop_8021x_wl
+stop_8021x_helper = wifi_source.split(
+    "static int\\nwireless_stop_8021x_service(const char *process_name)", 1
+)[1].split("\\n}\\n\\nint\\nstop_8021x_wl", 1)[0]
+assert "kill_services(svcs, 3, 1)" in stop_8021x_helper
+assert "process_inventory_scan(process_name, &snapshot)" in stop_8021x_helper
+assert "scan_error = snapshot.error;" in stop_8021x_helper
+assert "process_snapshot_release(&snapshot);" in stop_8021x_helper
+assert "wireless_restart_authenticator_stop_status(" in stop_8021x_helper
+assert 'return wireless_stop_8021x_service("rt2860apd");' in stop_8021x_wl
 assert "return 0;" in stop_8021x_wl
-assert "return kill_services(svcs, 3, 1);" in stop_8021x_rt
-assert "return kill_services(svcs, 3, 1);" in stop_8021x_all
+assert 'return wireless_stop_8021x_service("rtinicapd");' in stop_8021x_rt
+stop_all_compact = "".join(stop_8021x_all.split())
+assert stop_all_compact.index("wl_status=stop_8021x_wl();") < stop_all_compact.index(
+    "rt_status=stop_8021x_rt();"
+)
+assert "if(wl_status!=0)" in stop_all_compact
+assert "if(rt_status!=0)" in stop_all_compact
+assert "return wl_status;" in stop_all_compact
+assert "return rt_status;" in stop_all_compact
+wireless_restart_policy = (
+    root / "trunk/user/rc/src/wireless_restart_policy.h"
+).read_text()
+wireless_restart_tests = (
+    root / "trunk/user/rc/src/tests/wireless_restart_policy.c"
+).read_text()
+assert "wireless_restart_authenticator_stop_status" in wireless_restart_policy
+assert "test_authenticator_stop_requires_absent_postcondition" in wireless_restart_tests
 restart_wifi_wl = wifi_source.split("restart_wifi_wl(int radio_on, int need_reload_conf)", 1)[1].split(
     "\nint\nrestart_wifi_rt", 1
 )[0]
