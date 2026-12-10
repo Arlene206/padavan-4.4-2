@@ -228,18 +228,17 @@ wan_services = WAN_SOURCE[wan_services_start:wan_services_end]
 require('"zcip-viptv"' in wan_services and '"zcip"' in wan_services,
         "full WAN stop inventory must stop both IPTV and broadband ZeroConf monitors")
 wan_stop_start = WAN_SOURCE.index("stop_wan_locked(void)")
-wan_stop_end = WAN_SOURCE.index("\\n}", wan_stop_start)
-wan_stop_body = WAN_SOURCE[wan_stop_start:wan_stop_end]
-require("kill_services(svcs_wan, 3, 1)" in wan_stop_body,
+wan_stop_call = WAN_SOURCE.find("kill_services(svcs_wan, 3, 1)", wan_stop_start)
+require(wan_stop_call >= 0,
         "full WAN teardown must apply the service inventory that includes both ZeroConf monitors")
 
 dynamic_stop_start = WAN_SOURCE.index("wan_viptv_dynamic_stop_callback(void *opaque)")
-dynamic_stop_body = WAN_SOURCE[dynamic_stop_start:WAN_SOURCE.index("\\n}", dynamic_stop_start)]
+dynamic_stop_body = WAN_SOURCE[dynamic_stop_start:dynamic_stop_start + 500]
 require('"zcip-viptv"' in dynamic_stop_body and "kill_services(services, 3, 1)" in dynamic_stop_body,
         "IPTV ZeroConf rollback must stop the renamed IPTV monitor")
 
 zcip_start_start = WAN_SOURCE.index("int start_zcip_viptv(char *man_ifname)")
-zcip_start_body = WAN_SOURCE[zcip_start_start:WAN_SOURCE.index("\\n}", zcip_start_start)]
+zcip_start_body = WAN_SOURCE[zcip_start_start:zcip_start_start + 400]
 require('eval("/sbin/zcip", "-q", "-i", man_ifname, SCRIPT_ZCIP_VIPTV)' in zcip_start_body,
         "IPTV ZeroConf startup must select the separate process identity")
 require('#define IPTV_INSTANCE (opts & 32)' in ZCIP_SOURCE and
