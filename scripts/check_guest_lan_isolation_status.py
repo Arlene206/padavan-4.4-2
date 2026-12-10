@@ -71,7 +71,8 @@ assert "WIRELESS_GUEST_IPV6_ICMP_ROUTER_SOLICITATION" in filter_body
 assert "WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_SOLICITATION" in filter_body
 assert "WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_ADVERTISEMENT" in filter_body
 assert "wireless_guest_isolation_ipv6_control_type_allowed(icmp_type)" in filter_body
-assert '"--ip6-proto %d --ip6-icmp-type %d -j %s"' in filter_body
+assert '"ebtables -A %s -i %s -p IPv6 --ip6-proto %d --ip6-icmp-type %d -j %s"' in filter_body
+assert '"ebtables -A %s -i %s -p IPv6 -j %s"' in filter_body
 assert '"drop other guest IPv6 INPUT traffic"' in filter_body
 assert "if (!i_need_dhcp)" in filter_body
 assert "wireless_guest_isolation_ipv6_control_type_allowed" in policy
