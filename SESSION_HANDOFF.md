@@ -3,47 +3,63 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Production and regression-test code baseline: `e93613face89bc894f8a65825b99707c5a0e0cfa` (production changes through `c8a1f26afe50fc5826c3984b6e63eb17b64d12de`). Documentation-only checkpoints followed at `0e9ad375a35d9bcfa86ac93ac23a679225266413` and `74d787af5f26a7a337cbddb651ef70f80edfad6e`; this refresh advances `main` again. Re-fetch the live ref before work.
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Startup protocol, handoff recovery and one-time main/backup verification were completed in this conversation. Do not repeat broad startup audits.
-- Continue on `main`; preserve GNU89 compatibility, security boundaries, board compatibility and required tests. Build each logical change as one complete Git tree/commit and update `main` only with `force=false` and `expected_sha`. Never force-push.
-- Main HEAD includes production fixes through `c8a1f26afe50fc5826c3984b6e63eb17b64d12de`; subsequent commits are checker/workflow synchronization.
+- Live `main`: `ad413c0eaf539847c8a3bff1c6339fae097632e5`.
+- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not move or rewrite it.
+- Startup protocol, handoff recovery, and the one-time main/backup branch verification were completed earlier in this conversation. Do not repeat broad startup audits.
+- Continue on `main`. Preserve GNU89 compatibility, security boundaries, all-board support and regression gates. For each logical task, create one complete Git tree and atomic commit, then update `main` only with `force=false` and `expected_sha`. Never force-push.
+- Physical-router L4 validation has not been performed.
 
-## Active task
+## Completed work in this continuation
 
-- Wireless restart / DBDC cleanup hardening: `c4df3947fa6942d6762da9f7ba549414acb6fa03` propagates 802.1X daemon-stop failures into restart rollback status. The corrected contract distinguishes peer-interface startup failure (stop the already-running primary authenticator) from peer-authenticator startup failure (stop and aggregate both daemons).
-- Guest AP fail-closed handling: `7a48d27e7b77b83835f8266ee933589a8fc6e972` makes a failed explicit guest-disable operation retry down/detach/verify. If that local rollback adds cleanup failures, shared fail-closed cleanup is invoked. RT3352 unknown AP/router mode retries both candidate bridge ports. `c8a1f26afe50fc5826c3984b6e63eb17b64d12de` orders global escalation after the local retry and isolation re-apply.
-- Checker corrections are in `a797fd7b8a03b2232f5f7a83050d37ead54e7bec`, `be2aa99a224ad07d015aaa0f374edd153c4fa225`, `bf2f6ef3c8ba33897a0148ff1113d8848bd4ab01`, and `e93613face89bc894f8a65825b99707c5a0e0cfa`. Old workflow failures on superseded SHAs were stale source assertions; do not treat them as current failures.
-- Do not repeat WDS interface-count selection, APCLI bridge ownership, DBDC peer interface recovery, or 802.1X stop-postcondition work without a newly reproduced issue.
+### Guest AP IPv6 input isolation
 
-## Verification boundary
+- `0290f5244497cb6e4a2ba262e1d0ce49ed51168b` — `fix(wifi): isolate guest router access over IPv6`. Closed an AP-mode guest-isolation gap: the existing ebtables guest INPUT policy constrained IPv4 but left router-destined IPv6 traffic able to reach the LAN IPv6 INPUT accept path. Guest AP INPUT now admits only ICMPv6 Router Solicitation (133), Neighbor Solicitation (135), and Neighbor Advertisement (136), then drops other IPv6 INPUT traffic. Existing IPv4/DHCP and cross-band rules remain in place.
+- `507e024a08dadac69c3c1908571de3bfd1dce98a` — `fix(wifi): keep guest ebtables operations fully accounted`. Ensured the ICMPv6 allow-list uses the same operation-result recording pattern as every ebtables command, preserving the production status/rollback accounting contract.
+- `ce70529eb764f49935602666fe245769f31f816d` — `fix(test): match complete guest IPv6 ebtables commands`. Aligned source-check assertions with the complete command string literals.
+- `fe6356c16750d21a11a649085d398a93f67df592` — `test(wifi): guard guest IPv6 matcher support across boards`. Pins the ICMPv6 type numbers in the C regression and verifies all supported board kernel configs enable IPv6 and `CONFIG_BRIDGE_EBT_IP6=m`, firmware templates enable IPv6, and the ebtables userspace build includes the `ip6` matcher plugin.
+- `ad413c0eaf539847c8a3bff1c6339fae097632e5` — `fix(wifi): unload guest IPv6 ebtables matcher on cleanup`. Adds refcount-aware `module_smart_unload("ebt_ip6", 0)` after successful guest rule cleanup, before unloading the existing IPv4 matcher and ebtables base modules. The checker now pins this teardown.
+- Source review confirmed the ebtables IPv6 userspace parser accepts numeric ICMPv6 types and that the kernel `ebt_ip6` matcher checks ICMPv6 type/code after IPv6 extension-header traversal. LAN DHCPv6 server generation is gated out in AP mode; router mode uses the separate bridge-isolation path. Do not add DHCPv6 server INPUT exceptions to this AP-only filter without a new service-mode change.
+- The all-board support guard covers the 55 board directories currently present. The CI checker is the ongoing regression gate as boards are added.
 
-- Exact current main SHA `e93613face89bc894f8a65825b99707c5a0e0cfa`:
-  - Wireless radio state regression #48615669880: PASS (24/24 steps; guest isolation C policy regression and `scripts/check_guest_lan_isolation_status.py` passed).
-  - HTTPD Authentication and Security Regression #48615669744: PASS (59/59).
-  - Workflow File Size Guard #48615669950: PASS (5/5).
-  - AI handoff documentation contract #48615669751: PASS (7/7).
-  - XY-C1 Firmware Validation #48615669755: workflow PASS, but `Build XY-C1`, TRX verification and artifact upload were SKIPPED because this checker-only SHA did not change firmware production inputs. This is not a firmware build result.
-- Process inventory and lifecycle fail-closed regression #48615399890: PASS (147/147) on `bf2f6ef3c8ba33897a0148ff1113d8848bd4ab01`; this includes the corrected guest-isolation checker.
-- NVRAM transaction boundary audit #48614686656: PASS (25/25) on `c8a1f26`; XY-C1 production-source build from the same source snapshot also passed (details below).
-- Actual XY-C1 build for production-source snapshot `c8a1f26afe50fc5826c3984b6e63eb17b64d12de`: run #48614686497 completed SUCCESS. `Build XY-C1`, `Verify TRX output`, and artifact upload all PASS; post-job cleanup and full workflow also completed SUCCESS. Artifact #16437712916 (`XY-C1-firmware-c8a1f26afe50fc5826c3984b6e63eb17b64d12de`, 12,994,899 bytes) contains `TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261211.trx` (13,041,963 bytes). SHA-256: ZIP `e05aa1d6f61f08e55ab0fd0adfc7666be593383d42a63a5c0fc0bf03034bbc61`; TRX `c98bca6023610d3480cffa887c86bec67c85800e4aa50596493db5477ee3a812`. Later `main` commits after c8a are checker/workflow/documentation-only; this build therefore verifies the production-source snapshot now on main.
-- The superseded wireless regression #48615400133 failed on bf2 because the workflow contained a second stale RT3352 cleanup-count assertion; `e93613f` corrected it. Current exact-head wireless run #48615669880 passes.
-- This handoff text was itself validated by AI handoff documentation contract #48616620965: PASS (7/7) on the preceding handoff checkpoint `74d787a`.
-- No local full firmware compile or physical-router L4 validation was performed in this continuation. Do not claim L4 verification.
+## Exact-SHA verification boundary
+
+### Current exact main: `ad413c0eaf539847c8a3bff1c6339fae097632e5`
+
+- Wireless radio state regression #48621167853: PASS.
+- AP/router mode checked-consumer regression #48621167652: PASS.
+- Wireless restart NVRAM marker failure regression #48621167708: PASS.
+- iNIC signal lifecycle stability regression #48621167858: PASS.
+- Watchdog signal lifecycle stability regression #48621167865: PASS.
+- USB modem WDM/NDIS physical identity stability #48621167671: PASS.
+- XY-C1 Firmware Validation #48621167917: IN_PROGRESS at handoff checkpoint.
+- Process inventory and lifecycle fail-closed regression #48621167964: IN_PROGRESS.
+- Process lifecycle inventory #48621167974: IN_PROGRESS.
+- HTTPD Authentication and Security Regression #48621167707: IN_PROGRESS.
+- NVRAM transaction boundary audit #48621167768: IN_PROGRESS.
+
+### Prior exact-SHA confirmation
+
+- On `fe6356c16750d21a11a649085d398a93f67df592`: Wireless radio state regression #48620093724 PASS (24/24); process inventory #48620093675 PASS; process lifecycle inventory #48620093806 PASS; AP/router mode regression #48620093792 PASS; HTTPD security #48620093659 PASS; NVRAM transaction audit #48620093674 PASS.
+- XY-C1 workflow #48620093647 on `fe6356c` completed as host-only PASS; Build XY-C1, TRX verification and artifact upload were SKIPPED because the push changed only regression/checker files. This is not a firmware build result.
+- Wireless radio state regression #48619424626 on `ce70529` PASS (24/24).
+- Earlier XY-C1 production build run #48619174051 on `507e024a08dadac69c3c1908571de3bfd1dce98a` was still IN_PROGRESS at last poll, with Build XY-C1 actively compiling; its status is superseded as the current build checkpoint by #48621167917, which includes the later IPv6 matcher teardown source change.
+- The older build on production snapshot `c8a1f26afe50fc5826c3984b6e63eb17b64d12de` completed successfully, but it predates the new guest IPv6 isolation source change and is not evidence for this slice.
+- Do not claim a new firmware build or artifact until the exact `ad413c0` run passes Build XY-C1, TRX verification and artifact upload. No physical-router L4 validation.
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 run #48614686497 on `c8a1f26`. If it completes, inspect Build XY-C1, TRX output verification and artifact upload; record the artifact SHA-256 if available.
-2. Continue a focused P1 wireless review outside the already-covered WDS/APCLI/DBDC/802.1X/guest-isolation slices. Reproduce a defect, add a targeted GNU89 regression, update its source checker, commit atomically, and inspect Actions for that exact SHA.
-3. Re-fetch live `main` before any writes. Pending workflows do not block independent work.
+1. Poll XY-C1 run #48621167917 for exact SHA `ad413c0eaf539847c8a3bff1c6339fae097632e5`. Inspect the Build XY-C1, Verify TRX output and artifact-upload steps; capture artifact ID and ZIP/TRX SHA-256 values if they exist. Diagnose/fix any actual build failure.
+2. Resolve the remaining exact-`ad413c0` pending runs listed above and record only their actual conclusions.
+3. Continue a focused P1 wireless review outside already completed WDS interface-count, APCLI bridge-ownership, DBDC peer-interface, 802.1X stop-postcondition and guest IPv6 isolation work. Implement only a reproducible defect with a targeted regression and exact-SHA Actions.
+4. Re-fetch live `main` before any writes. Pending workflows do not block independent work.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session must compare live `main`, relevant exact-SHA Actions, verification boundaries and blockers with this section before ending. Record the actual current SHA and next concrete action. PENDING is not PASS. If all facts and the first action remain accurate, make no no-op handoff commit.
+Every session MUST compare live `main`, exact-SHA Actions, verification boundaries and blockers with this section before ending. PENDING is not PASS. Record the exact current SHA and first concrete next action. If all facts remain accurate, do not create a no-op handoff commit.
 
-# Cross-session execution mandate
+## Cross-session execution mandate
 
-Continue the same development line across conversations. Implement reproducible defects with source changes, focused regression tests and necessary validation. Use one complete Git tree and one atomic main commit per logical slice, followed by a non-forced compare-and-swap update. Pending workflows never block independent work. Before context exhaustion, finish the safe active slice and leave the next GPT an accurate first action.
+Continue the same development line. Implement reproducible defects with source fixes, targeted regressions and necessary validation. Use complete Git trees and atomic commits, then non-forced compare-and-swap updates. Finish the current safe slice before context exhaustion; do not ask the user what to do next.
 
 ### 802.1x receive-path hardening
 
