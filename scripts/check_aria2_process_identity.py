@@ -144,7 +144,7 @@ assert "Aria2 detached-start rollback preserves readiness failure and records cl
 
 # C storage management must query and stop only the strict shell identity.
 aria_presence_start = storage.index("int is_aria_run(void)")
-aria_stop_start = storage.index("static int stop_aria_locked()", aria_presence_start)
+aria_stop_start = storage.index("static int stop_aria_locked(void)", aria_presence_start)
 aria_presence = storage[aria_presence_start:aria_stop_start]
 assert 'command_status = eval("/usr/bin/aria.sh", "status");' in aria_presence
 assert "storage_daemon_presence" not in aria_presence
