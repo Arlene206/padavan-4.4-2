@@ -46,6 +46,63 @@ test_missing_output_pointer_is_rejected(void)
 	assert(rtdot1x_frame_payload_length(60, 14U, NULL) == EINVAL);
 }
 
+static void
+test_eapol_header_requires_complete_minimum_length(void)
+{
+	size_t offset = 99, payload = 99;
+
+	assert(rtdot1x_eapol_frame_layout(0, 0, 8U, 4U,
+					 &offset, &payload) == EMSGSIZE);
+	assert(offset == 0 && payload == 0);
+	assert(rtdot1x_eapol_frame_layout(3, 0, 8U, 4U,
+					 &offset, &payload) == EMSGSIZE);
+	assert(rtdot1x_eapol_frame_layout(4, 0, 8U, 4U,
+					 &offset, &payload) == 0);
+	assert(offset == 0 && payload == 0);
+	assert(rtdot1x_eapol_frame_layout(7, 0, 8U, 4U,
+					 &offset, &payload) == 0);
+	assert(offset == 0 && payload == 3);
+}
+
+static void
+test_snap_envelope_is_fully_subtracted_before_length_check(void)
+{
+	size_t offset = 99, payload = 99;
+
+	assert(rtdot1x_eapol_frame_layout(7, 1, 8U, 4U,
+					 &offset, &payload) == EMSGSIZE);
+	assert(offset == 0 && payload == 0);
+	assert(rtdot1x_eapol_frame_layout(8, 1, 8U, 4U,
+					 &offset, &payload) == EMSGSIZE);
+	assert(offset == 0 && payload == 0);
+	assert(rtdot1x_eapol_frame_layout(11, 1, 8U, 4U,
+					 &offset, &payload) == EMSGSIZE);
+	assert(offset == 0 && payload == 0);
+	assert(rtdot1x_eapol_frame_layout(12, 1, 8U, 4U,
+					 &offset, &payload) == 0);
+	assert(offset == 8 && payload == 0);
+	assert(rtdot1x_eapol_frame_layout(19, 1, 8U, 4U,
+					 &offset, &payload) == 0);
+	assert(offset == 8 && payload == 7);
+}
+
+static void
+test_eapol_layout_rejects_invalid_arguments(void)
+{
+	size_t offset = 1, payload = 1;
+
+	assert(rtdot1x_eapol_frame_layout(12, 2, 8U, 4U,
+					 &offset, &payload) == EINVAL);
+	assert(rtdot1x_eapol_frame_layout(12, 1, 0, 4U,
+					 &offset, &payload) == EINVAL);
+	assert(rtdot1x_eapol_frame_layout(12, 0, 8U, 0,
+					 &offset, &payload) == EINVAL);
+	assert(rtdot1x_eapol_frame_layout(12, 0, 8U, 4U,
+					 NULL, &payload) == EINVAL);
+	assert(rtdot1x_eapol_frame_layout(12, 0, 8U, 4U,
+					 &offset, NULL) == EINVAL);
+}
+
 int
 main(void)
 {
@@ -53,6 +110,9 @@ main(void)
 	test_empty_and_short_ethernet_headers_are_rejected();
 	test_payload_length_is_exact_after_complete_header();
 	test_missing_output_pointer_is_rejected();
+	test_eapol_header_requires_complete_minimum_length();
+	test_snap_envelope_is_fully_subtracted_before_length_check();
+	test_eapol_layout_rejects_invalid_arguments();
 	puts("802.1x receive-frame length bounds policy: PASS");
 	return 0;
 }

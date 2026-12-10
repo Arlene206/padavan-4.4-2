@@ -20,6 +20,7 @@
 #include "radius_mppe_keys_lifecycle.h"
 #include "radius_message_authenticator_policy.h"
 #include "radius_client.h"
+#include "rtdot1x_frame_bounds_policy.h"
 #include "eapol_sm.h"
 #include "md5.h"
 #include "eloop.h"
@@ -598,60 +599,71 @@ static void handle_eap(struct sta_info *sta, u8 *buf, size_t len)
 
 /* called from handle_read(). Process the EAPOL frames from the Supplicant */
 void ieee802_1x_receive(
-		rtapd *rtapd, 
-		u8 *sa, 
-		u8 *apidx, 
-		u8 *buf, 
-		size_t len, 
+		rtapd *rtapd,
+		u8 *sa,
+		u8 *apidx,
+		u8 *buf,
+		size_t len,
 		u16 ethertype,
-		int	SockNum)
+		int SockNum)
 {
 	struct sta_info *sta;
 	struct ieee802_1x_hdr *hdr;
 	char SNAP_802_1H[] = {0xaa, 0xaa, 0x03, 0x00, 0x00, 0x00};
 	u16 datalen;
+	size_t header_offset, available_payload_length;
+	int has_snap_header = 0, frame_status;
 
 	DBGPRINT(RT_DEBUG_TRACE,"IEEE802_1X_RECEIVE : from Supplicant\n");
-	
-	sta = Ap_get_sta(rtapd, sa, apidx, ethertype, SockNum);
-	if (!sta)
-	{
-		return;
-	}
-	if (RTMPCompareMemory(buf, SNAP_802_1H, 6) == 0)
-		buf += LENGTH_802_1_H;
-	hdr = (struct ieee802_1x_hdr *) buf;
-	datalen = ntohs(hdr->length);
-	
-	if (len - sizeof(*hdr) < datalen)
-	{
-		DBGPRINT(RT_DEBUG_ERROR,"Frame too short for this IEEE 802.1X packet\n");
-		return;
-	}
 
-	if (len - sizeof(*hdr) > datalen)
-	{
-	}
-
-	if (!sta->eapol_sm)
-	{
-		sta->eapol_sm = eapol_sm_alloc(rtapd, sta);
-		if (!sta->eapol_sm)
-			return;
-	}
-
-	/* Check protocol type */
+	/* Reject unsupported Ethernet protocols before station allocation. */
 	if ((ethertype != ETH_P_PAE) && (ethertype != ETH_P_PRE_AUTH))
 	{
 		DBGPRINT(RT_DEBUG_ERROR, "Unsupported Protocol Type (%d)\n", ethertype);
 		return;
 	}
 
-	/* Check EAPoL Protocol Version */
+	/* A partial SNAP prefix is not an EAPOL header. Never compare beyond len. */
+	if (len >= sizeof(SNAP_802_1H) &&
+	    RTMPCompareMemory(buf, SNAP_802_1H, sizeof(SNAP_802_1H)) == 0)
+		has_snap_header = 1;
+
+	frame_status = rtdot1x_eapol_frame_layout(
+		len, has_snap_header, LENGTH_802_1_H, sizeof(*hdr),
+		&header_offset, &available_payload_length);
+	if (frame_status != 0)
+	{
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "Frame too short for IEEE 802.1X header (length=%lu, status=%d)\n",
+			 (unsigned long)len, frame_status);
+		return;
+	}
+	buf += header_offset;
+	len -= header_offset;
+	hdr = (struct ieee802_1x_hdr *)buf;
+	datalen = ntohs(hdr->length);
+
+	if (available_payload_length < datalen)
+	{
+		DBGPRINT(RT_DEBUG_ERROR,"Frame too short for this IEEE 802.1X packet\n");
+		return;
+	}
+
+	/* Check EAPoL Protocol Version before creating station state. */
 	if ((hdr->version != EAPOL_VERSION) && (hdr->version != EAPOL_VERSION_2))
 	{
 		DBGPRINT(RT_DEBUG_ERROR, "Unsupported EAPoL Protocol Version (%d)\n", hdr->version);
 		return;
+	}
+
+	sta = Ap_get_sta(rtapd, sa, apidx, ethertype, SockNum);
+	if (!sta)
+		return;
+	if (!sta->eapol_sm)
+	{
+		sta->eapol_sm = eapol_sm_alloc(rtapd, sta);
+		if (!sta->eapol_sm)
+			return;
 	}
 
 	switch (hdr->type)

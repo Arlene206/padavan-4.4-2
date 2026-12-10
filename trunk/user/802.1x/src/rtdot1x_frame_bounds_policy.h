@@ -24,4 +24,35 @@ rtdot1x_frame_payload_length(int received_length, size_t payload_offset,
 	return 0;
 }
 
+/*
+ * Normalize the optional 802.1H SNAP envelope and validate that a complete
+ * EAPOL header remains before callers dereference it. Return the byte offset
+ * to the EAPOL header and the exact number of bytes available after it.
+ */
+static inline int
+rtdot1x_eapol_frame_layout(size_t received_length, int has_snap_header,
+                           size_t snap_header_length,
+                           size_t eapol_header_length,
+                           size_t *header_offset,
+                           size_t *available_payload_length)
+{
+	if (!header_offset || !available_payload_length ||
+	    (has_snap_header != 0 && has_snap_header != 1) ||
+	    eapol_header_length == 0 ||
+	    (has_snap_header && snap_header_length == 0))
+		return EINVAL;
+	*header_offset = 0;
+	*available_payload_length = 0;
+	if (has_snap_header) {
+		if (received_length < snap_header_length)
+			return EMSGSIZE;
+		received_length -= snap_header_length;
+	}
+	if (received_length < eapol_header_length)
+		return EMSGSIZE;
+	*header_offset = has_snap_header ? snap_header_length : 0;
+	*available_payload_length = received_length - eapol_header_length;
+	return 0;
+}
+
 #endif /* RTDOT1X_FRAME_BOUNDS_POLICY_H */

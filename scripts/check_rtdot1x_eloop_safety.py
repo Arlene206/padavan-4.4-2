@@ -760,3 +760,22 @@ for marker in (
 ):
     assert marker in FRAME_TEST
 print("PASS: 802.1x receive-frame length is validated before unsigned arithmetic")
+
+EAPOL_RECEIVE = body(IEEE802_1X, "void ieee802_1x_receive(")
+assert '#include "rtdot1x_frame_bounds_policy.h"' in IEEE802_1X
+assert "rtdot1x_eapol_frame_layout(" in EAPOL_RECEIVE
+assert EAPOL_RECEIVE.index("RTMPCompareMemory(buf, SNAP_802_1H") < EAPOL_RECEIVE.index("rtdot1x_eapol_frame_layout(")
+assert "len >= sizeof(SNAP_802_1H)" in EAPOL_RECEIVE
+assert EAPOL_RECEIVE.index("rtdot1x_eapol_frame_layout(") < EAPOL_RECEIVE.index("hdr = (struct ieee802_1x_hdr *)buf")
+assert EAPOL_RECEIVE.index("buf += header_offset;") < EAPOL_RECEIVE.index("hdr = (struct ieee802_1x_hdr *)buf")
+assert EAPOL_RECEIVE.index("len -= header_offset;") < EAPOL_RECEIVE.index("hdr = (struct ieee802_1x_hdr *)buf")
+assert EAPOL_RECEIVE.index("available_payload_length < datalen") < EAPOL_RECEIVE.index("Ap_get_sta(")
+assert EAPOL_RECEIVE.index("hdr->version != EAPOL_VERSION") < EAPOL_RECEIVE.index("Ap_get_sta(")
+assert "len - sizeof(*hdr)" not in EAPOL_RECEIVE
+for marker in (
+    "test_eapol_header_requires_complete_minimum_length",
+    "test_snap_envelope_is_fully_subtracted_before_length_check",
+    "test_eapol_layout_rejects_invalid_arguments",
+):
+    assert marker in FRAME_TEST
+print("PASS: 802.1x EAPOL/SNAP lengths are normalized before parsing")
