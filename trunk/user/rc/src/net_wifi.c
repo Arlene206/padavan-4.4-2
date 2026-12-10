@@ -4328,6 +4328,9 @@ control_radio_wl(int radio_on, int manual)
 #if defined(USE_IWPRIV_RADIO_5G)
 		if (!mlme_radio_wl_apply(radio_on))
 			return -EIO;
+		status = check_apcli_wan(1, radio_on, 0, 0);
+		if (status != 0)
+			return wireless_radio_restart_status(0, status);
 #else
 		status = restart_wifi_wl(radio_on, 0);
 		if (status != 0)
@@ -4359,6 +4362,9 @@ control_radio_rt(int radio_on, int manual)
 #if defined(USE_IWPRIV_RADIO_2G) || defined(USE_RT3352_MII)
 		if (!mlme_radio_rt_apply(radio_on))
 			return -EIO;
+		status = check_apcli_wan(0, radio_on, 0, 0);
+		if (status != 0)
+			return wireless_radio_restart_status(0, status);
 #else
 		status = restart_wifi_rt(radio_on, 0);
 		if (status != 0)
