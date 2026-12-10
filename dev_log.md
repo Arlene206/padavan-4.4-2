@@ -1,3 +1,11 @@
+## 2026-12-10 — Test PID 1 session and process-group identity independently
+
+- The production setsid fix already checked both `getpgrp() == getpid()` and `getsid(0) == getpid()`, but the policy test only passed a precomputed boolean. Extracted the three-ID equality check into `init_router_session_identity_matches()` so the kernel identity contract is independently executable under GNU89.
+- Added positive, nonpositive-PID, process-group mismatch and session mismatch cases; EPERM is accepted only for the exact matching triple. `init_main_loop()` now routes its observed PID, process-group ID and session ID through the tested helper. The existing mdev/HTTPD source contracts and XY-C1 path filter cover this header and production caller.
+- Predecessor `8d795564...`: mdev #48669606004 PASS and HTTPD #48669606116 PASS. `1bf12b2...`: NVRAM #48669279331, process inventory #48669279215, AliyunDrive #48669279205 and USB storage #48669279314 PASS. XY-C1 #48669606029 on 8d passed host checks only; Build/TRX/artifact steps were skipped because no firmware input changed. This source change requires its own full XY-C1 build.
+
+---
+
 ## 2026-12-10 — Align remaining inline PID 1 source contracts
 
 - The standalone boot checker correction in `1bf12b2a88969b9a4ae77fb5267808298057fcb0` removed the `ROOT` NameError.

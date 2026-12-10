@@ -1192,8 +1192,8 @@ init_main_loop(void)
 		} else {
 			session_status = init_router_result_from_setsid(
 				setsid_result, setsid_errno,
-				pid1_id > 0 && getpgrp() == pid1_id &&
-				pid1_session == pid1_id);
+				init_router_session_identity_matches(pid1_id,
+						       getpgrp(), pid1_session));
 		}
 	} else {
 		session_status = init_router_result_from_setsid(

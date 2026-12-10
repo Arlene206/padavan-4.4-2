@@ -2266,7 +2266,7 @@ loop_compact = "".join(loop.split())
 assert "setsid_result=setsid();" in loop_compact
 assert "setsid_errno=errno;" in loop_compact
 assert "pid1_session=getsid(0);" in loop_compact
-assert "getpgrp()==pid1_id&&pid1_session==pid1_id" in loop_compact
+assert "init_router_session_identity_matches(pid1_id,getpgrp(),pid1_session)" in loop_compact
 assert "init_router_result_from_setsid(" in loop_compact
 assert loop_compact.count("session_status==0") == 2
 assert "PID 1 session setup failed (status=%d); router startup disabled" in loop
