@@ -159,6 +159,18 @@ test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands(void)
 {
     if (!wireless_restart_apcli_wan_reconnect_required(1, 1, 1, 0, 0))
         return 1;
+
+    /* Mirror the primary-radio and DBDC peer cases for a 2.4GHz restart. */
+    if (!wireless_restart_apcli_wan_reconnect_required(0, 1, 0, 0, 0))
+        return 1;
+    if (wireless_restart_apcli_wan_reconnect_required(0, 1, 1, 0, 0))
+        return 1;
+    if (!wireless_restart_apcli_wan_reconnect_required(0, 0, 1, 1, 1))
+        return 1;
+    if (wireless_restart_apcli_wan_reconnect_required(0, 0, 1, 1, 0))
+        return 1;
+    if (wireless_restart_apcli_wan_reconnect_required(0, 0, 1, 0, 1))
+        return 1;
     if (!wireless_restart_apcli_wan_reconnect_required(1, 0, 0, 1, 1))
         return 1;
     if (wireless_restart_apcli_wan_reconnect_required(1, 0, 0, 1, 0))
