@@ -1,152 +1,56 @@
 # Current session handoff — 2026-12-10 UTC
 
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, compare exact-head Actions and leave the first next action accurate before ending.
-
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Source/test checkpoint: `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d`. This handoff update is documentation-only and advances `main` as a normal fast-forward descendant.
-- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must remain untouched.
-- Work stayed on `main`; all multi-file source/doc changes use one complete Git tree and one commit, then update with `force=false` and `expected_sha`. No force push, development branch or PR.
-- Startup protocol/handoff recovery was completed once. Do not repeat the startup audit.
+- Live main at checkpoint: `168482c8d2d2cb48b990e4e0821887d81058850e`.
+- Last product-source/test baseline: `0d9d70931ea03231e5de1bb1163a92ba332989c0`. The live main is its fast-forward child containing the final WAN DHCP source-contract correction `168482c`; no firmware C source changed in that last checker-only commit.
+- Development remains on `main`. The immutable `backup/pre-plugin-overhaul-2026-11-14` snapshot was verified during the one-time startup recovery at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify or re-audit it absent a concrete reason.
+- No development branch, PR, force push or reset was used. All changes used complete Git trees and one commit per logical slice, with `force=false` and an `expected_sha` lease on main.
+- Startup recovery and the required initial main/backup check were completed once in this conversation. Do not repeat the startup audit.
 
-## Active task
+## Active engineering task
 
-- All six exact-head checks on source/test SHA `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d` passed: WAN DHCP callback stability `#48501365443`, process inventory `#48501365464`, AP/router-mode checked-consumer `#48501365518`, HTTPD security `#48501365340`, XY-C1 cross-build `#48501365523`, and NVRAM transaction audit `#48501365379`.
-- The AI handoff documentation contract `#48501688569` passed on docs-only commit `09c2e4a230172c5b3843d5f441f9348ec15baddb`. This final status-refresh commit will trigger a new documentation-contract run; poll it against the exact new SHA.
-- Concurrent source/test commit `32185b3e518cc9fb1cea4d45948c03774cb87ab4` fixes FRP cross-role signalling preflight. FRP lifecycle `#48501123861`, process inventory `#48501123718`, HTTPD `#48501123781`, and AI handoff contract `#48501123880` passed on that exact commit.
+Continue the P1 network/WAN route lifecycle review. This session moved beyond helper-only tests and fixed concrete production caller defects in saved-gateway cleanup, static-route gateway validation and IPTV RFC3442 direct-default cleanup.
 
-## Completed source and regression work
+The exact next source-level inspection is classless DHCP route application and partial-failure cleanup:
+1. Trace `control_dhcp_routes()` in `trunk/user/rc/src/net.c` through the route-list parser and each `route_add()`/rollback operation. Verify that a malformed or rejected later route cannot leave a partial set that is falsely published as successful.
+2. Trace the initial and renewal paths in `udhcpc_bound()` and `udhcpc_viptv_bound()` in `trunk/user/rc/src/net_wan.c`, including RFC3442 direct routes, saved old gateway state, cleanup ordering and error precedence.
+3. Add a focused GNU89 regression and source contract only when a reproducible production behavior defect is established. Preserve the direct-route sentinel semantics and normal-WAN strictness described below.
 
-### DHCP WAN route-transition rollback coverage
+## Source commits completed in this session
 
-- Commit `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d` adds four direct tests to `dhcp_wan_route_transition_policy.c`: all requested deletes are attempted before rollback; both prior address and routes are restored after an error; `ESRCH` for already-absent routes is idempotent success; snapshot abort preserves its primary error while attempting both restore operations; invalid requests/no-ops do not mutate the network.
-- The exact WAN callback workflow passed. The bounded review has not established a new source defect in the helper; continue reviewing the production initial-BOUND/static-route caller rather than treating these unit tests as proof of every call path.
+- `6fac5c4073162b6d3e3f066c34171469b292dd93` — `fix(wan): validate previous DHCP gateway before route rollback`. Normal WAN saved host/default route cleanup and rollback now require a usable unicast gateway. Added invalid/malformed gateway regression cases.
+- `071abab623eb38260ec791b7f9c033c8939523a5` — `fix(wan): validate persisted IPTV DHCP gateways`. Extended strict saved-gateway checks to IPTV BOUND old-default cleanup and IPTV deconfig.
+- `16c9de608373164192b1b79b6fa221ade82c05d7` — `fix(wan): validate stored MAN gateway before route cleanup`. MAN teardown validates the persisted gateway before deleting routes.
+- `8a1ed24b52a72ee305f8436adf5ced091af8c7a6` — `fix(network): reject unusable static route gateways`. Static routes accept exact `0.0.0.0` as direct/on-link or canonical usable unicast; reject malformed, loopback, multicast, class-E/reserved, limited broadcast and abbreviated aliases. Regression and workflow source contracts were added.
+- `2b21b1912383f37f6fc7ecce495cc3aa2e45970a` — `test(network): align gateway regression contracts`. Reconciled the WAN/firewall checkers with the new strict configured/fallback gateway predicate.
+- `0d9d70931ea03231e5de1bb1163a92ba332989c0` — `fix(wan): clean up IPTV direct default routes`. Found and fixed a concrete RFC3442 lifecycle bug: IPTV BOUND can install a direct default route with next hop `0.0.0.0`, but strict saved-gateway validation had blocked its later deconfig and failed-transition rollback. Added `dhcp_wan_route_transition_old_gateway_is_valid_or_direct()` and an explicit `allow_direct_gateway` route-context flag. The exception is enabled only in IPTV; normal WAN sets the flag to zero.
+- `168482c8d2d2cb48b990e4e0821887d81058850e` — `test(wan): cover IPTV direct gateway cleanup contract`. Checker-only correction: require the direct-aware helper in IPTV BOUND. This fixed the stale source assertion that had failed the preceding commit's WAN DHCP workflow.
 
-### FRP paired-role signal preflight
+## Regression coverage and verification boundary
 
-- Commit `32185b3e518cc9fb1cea4d45948c03774cb87ab4` fixes a partial-stop hazard: `frp_signal_all()` previously could signal FRPC before discovering an UNKNOWN FRPS procfs inventory.
-- It now snapshots both roles, validates the full cross-role inventory and rechecks PID generations before signalling, while retaining immediate per-PID identity validation before each signal. Name-based signalling remains forbidden.
-- A two-role regression verifies unreadable FRPS identity blocks the batch before either role is signalled. Exact FRP lifecycle and process-inventory workflows passed.
+- `dhcp_wan_route_transition_policy.c` now exercises strict saved-gateway rejection and exact IPTV-only direct sentinel acceptance. The C fixture compiles under GNU89 with `-Wall -Wextra -Werror` and ASan/UBSan; it executed successfully in the WAN DHCP callback workflow on product SHA `0d9d709...`.
+- Static-route policy tests cover exact direct-route sentinel and usable unicast, and reject NULL/empty, 0.0.0.1, loopback, multicast, class E, limited broadcast, malformed octets and abbreviated `127.1`.
+- Exact-head Actions on live main `168482c8d2d2cb48b990e4e0821887d81058850e`: WAN DHCP callback state stability #48508488370 PASS (33/33 steps); HTTPD Authentication and Security Regression #48508488343 PASS (59/59 steps).
+- Exact-head Actions on product source SHA `0d9d70931ea03231e5de1bb1163a92ba332989c0`: WAN route operation status #48508250280 PASS; Firewall Startup Stability #48508250252 PASS; process inventory #48508250151 PASS. WAN DHCP callback #48508250240 failed only at a stale source-contract string; the checker was corrected in child SHA `168482c`, where the exact WAN DHCP run passed. The host C policy test step itself had passed on `0d9d709`.
+- Exact-head Actions on checker follow-up `2b21b1912383f37f6fc7ecce495cc3aa2e45970a`: WAN route #48507416588 PASS, Firewall Startup #48507416871 PASS, WAN DHCP #48507416513 PASS, HTTPD #48507416609 PASS, workflow-size guard #48507416680 PASS and AI handoff docs #48507417796 PASS.
+- Earlier source SHA `8a1ed24...` had two checker-only failures (WAN route #48507024752 and Firewall Startup #48507024615) because those tests still expected the old syntax-only gateway validator. The contracts were repaired on `2b21b19...`; the corresponding exact-head checks passed there.
+- Exact push workflows on product SHA `0d9d709...` still in progress at the last poll: XY-C1 firmware cross-build #48508250287 (Build XY-C1 step, 48/55 completed); NVRAM transaction boundary audit #48508249889 (22/24 steps, raw ioctl/kernel caller audit). Older XY-C1 run #48507416638 on `2b21b19...` was also in progress at Build. The next session should query those exact run IDs before treating them as completed.
+- First strict-gateway commit `6fac5c4...` had 26/26 exact-head workflows pass. Do not infer a firmware build or hardware verification from host policy tests.
+- No physical-router test was performed. Hardware L4 remains NOT VERIFIED. XY-C1 Build/TRX/artifact is not yet established for the new route changes while the above run remains pending. Target runtime/kernel behavior is not claimed.
 
-### NFS kernel-module unload postconditions
+## Immediate next action
 
-- Commit `5b22a56b99c0382659cd22de320eb4ea41c46c27` added NFS-specific preflight/postflight around `is_module_loaded_status()`, `get_module_refcount()` and the existing unload request. Absent modules are skipped; busy/uninspectable modules are not unloaded; attempts occur only at zero references; postflight distinguishes removed, busy, failed and unknown.
-- Dependency order and the `void` best-effort API are preserved; cleanup remains non-blocking and restores caller `errno`. GNU89 policy tests cover absent/unknown/busy/attempt and removed/unknown/busy/failed outcomes. Exact NFS workflow `#48500012762` passed.
-
-### Optware eject retry after /opt has already detached
-
-- `opt-umount.sh` formerly returned success immediately when `/opt` was not mounted. If a prior unmount succeeded but restoring `/home/admin` or `/etc/localtime` failed, a later eject skipped recovery and could permit detach with dangling managed links or outstanding localtime state.
-- `4f66ac188ff4958969ec4ca10a585be490e00553` added a locked no-mount recovery path. It repairs `/home/admin` only when its exact target is `/opt/home/admin`, selects an unoccupied same-directory stage, publishes atomically with `mv -fT`, retries localtime restoration and fails closed before detach.
-- Regressions cover retry after failed home-link publication, localtime retry after unmount, occupied-stage preservation and custom-link preservation. The final collision-safe staging loop is `b5b4aa91cb50f7eea53b183fb71e5d5d16ee0e87`; exact USB hotplug/Optware workflow `#48498897188` passed.
-
-### BusyBox readlink -f compatibility
-
-- Packaged `trunk/user/aria2/aria.sh` uses `readlink -f`, but BusyBox readlink and its follow feature were disabled. `62be24d03d901c578ef2c8080fa9128ab81a8a35` enables `CONFIG_READLINK=y` and `CONFIG_FEATURE_READLINK_FOLLOW=y`, adds target-BusyBox/ash smoke coverage and makes the Aria2 checker assert both features.
-- Reconciled stale downstream contracts (Adbyby, FRP, DNS forwarder, ZeroTier, AdGuardHome, SmartDNS, Wing and related Aria2/storage checks), while keeping unrelated production process-identity paths independent of readlink.
-- Storage ash tests use test-only `storage_test_realpath()` instead of host-specific `readlink -f`. Process-inventory checker follow-ups cover Transmission's optional-binary preflight and ash-safe path resolution.
-
-## Exact-head Actions state
-
-All statuses below were checked against the exact listed commit SHA:
-
-- `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d`: WAN DHCP callback stability `#48501365443`, process inventory `#48501365464`, AP/router-mode checked-consumer `#48501365518`, HTTPD `#48501365340`, XY-C1 `#48501365523`, and NVRAM audit `#48501365379` PASS.
-- `32185b3e518cc9fb1cea4d45948c03774cb87ab4`: FRP lifecycle `#48501123861`, process inventory `#48501123718`, HTTPD `#48501123781`, AI handoff contract `#48501123880`, MiniUPnP UDP/NFQUEUE/parser/descriptor regressions `#48501123728`, `#48501123881`, `#48501123693`, `#48501123847`, `#48501123738`, and 802.1x `#48501123845` PASS.
-- `5b22a56b99c0382659cd22de320eb4ea41c46c27`: NFS `#48500012762`, process inventory `#48500012663`, USB hotplug `#48500012920`, NVRAM `#48500012804`, and AI handoff `#48500012800` PASS.
-- `09c2e4a230172c5b3843d5f441f9348ec15baddb`: AI handoff documentation contract `#48501688569` PASS.
-- `b6ceffbb421bb6eb3f8cc9e4367fde43a7e581c8`: USB storage hotplug/Optware `#48498897188` and HTTPD `#48498897245` PASS.
-- `b84b3e8014a429774ec7ba510abd8fa07d4e0fcf`: ZeroTier lifecycle `#48498784244`, process inventory `#48498784185`, WAN route operation status `#48498784203`, and XY-C1 `#48498784271` PASS.
-
-## Exact first action for the next GPT
-
-1. Poll the AI handoff documentation contract run triggered by this final documentation commit against its exact SHA. If it fails, inspect the exact job log and repair the checker-facing handoff requirements.
-2. Continue the WAN DHCP review at `trunk/user/rc/src/net_wan.c`: trace the initial BOUND/static-route transaction through snapshot, deletion, address replacement and rollback callbacks. The policy helper is now directly covered; look for a reproducible production caller defect before modifying source.
-3. Re-fetch current `main` and frozen backup before any new write. Continue using one complete Git tree/commit and non-forced `expected_sha` update; do not repeat completed Optware, NFS unload, FRP cross-role or BusyBox applet audits.
-
-## Verification boundary
-
-- All named source/test checks for source/test SHA `9e15855e2b6f2e2f4b05de5434edbc2f7f65fc1d` passed, including XY-C1 cross-build. The documentation-contract check passed on the immediately preceding docs-only commit `09c2e4a230172c5b3843d5f441f9348ec15baddb`; the final docs descendant rerun is pending.
-- No physical-router test was performed. Hardware L4 remains NOT VERIFIED.
-- The historical maintenance archive is retained below.
-
-# Cross-session execution mandate
-
-- Continue the same engineering task across GPT conversations using GitHub as durable project state; recover once, then execute instead of repeating completed audits.
-- Keep one logical slice in one atomic main commit: create all blobs, one complete tree and one commit, then update main non-forced with the expected parent SHA.
-- Before context exhaustion, finish the safe current slice or leave an exact checkpoint with the next source-level action, main SHA, tests, exact-head Actions and remaining validation boundary.
-- Do not ask the user what to do next; continue the current engineering objective and move to the next independent task when a relevant check is pending.
+Fetch the current main ref and poll only the outstanding exact-SHA Actions above: #48508250287 and #48508249889 on `0d9d709...`, plus #48507416638 on `2b21b19...`. Record their final outcome without rewriting history. If still pending, proceed with the classless DHCP route-add/partial-failure review under **Active engineering task** rather than waiting.
 
 ## Working constraints
 
-- Only `main` is authorized for development, commits and Actions validation. No development branches or PR-based validation.
-- For a multi-file logical slice, create every blob, one complete tree, one commit and one non-forced main update with `expected_sha` set to the parent. Re-fetch main before each write; if it moved, inspect and rebuild against the new head. Never force-push.
-- A relevant failed exact-head push check must be triaged. A pending check does not block independent work; record its exact run/SHA and continue.
-- Preserve GNU89/toolchain, ABI, protocol, security and configuration compatibility. Host ASan/UBSan does not establish target or hardware behavior.
-- Update `dev_log.md`, `SESSION_HANDOFF.md` and `REFACTOR_ROADMAP.md` only for material facts that belong in each record. Preserve historical archives.
----
-
-## 2026-12-09 autonomous maintenance handoff
-
-### Verified repository state at handoff snapshot
-- main parent before this handoff-note commit: `ff998b8bbceab7a118d1bc19176b69c919fe542f`
-- Latest commit message: `fix(rtl8367c): report LUT enumeration failures`
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` was not modified during this session. Initial startup restoration checked main and the backup once; no second startup audit was performed.
-- All source batches in this session used complete Git trees, one commit per logical task, and non-force `main` updates with `expected_sha`. No force push was used.
-
-### Source fixes completed in this session
-- `d4f04719ce73659d1d0bb604cc9b08d6ebfb86cc` — RTL8367C multi-PHY enable rollback: a failed per-PHY MDIO write triggers a whole-switch power-off retry; the original error is preserved and SGMII/RGMII callers now propagate failures.
-- `32435b2a938c59f45c57d2e58514a11a098291ff` — switch initialization propagates core init, VLAN and all PVID programming failures; initialization is marked ready only after all hardware setup succeeds.
-- `058d6315f5fd1bd02d09d89c16b058c8669ba6b7` — VLAN clear/PVID/member publication status is propagated from hardware callbacks through the switch ioctl.
-- `2e0d680e13e9cd48a590027c9a7ef864cf067818` — GNU89 test initializer and source-contract checker fixes for the VLAN and PHY power regressions.
-- `18c8e42fd21999ee9ddd4af8e5226fb0437f1887` — VLAN-mode reads/writes, VLAN tag updates and VLAN reset now fail fast and propagate SDK errors.
-- `05623f521e1cbdf2d2f6bd74d70ab2601b494a51` — corrected VLAN tag and ioctl source-contract matching.
-- `ba9ab9fe1f1352d8c50e8e511994d6cda0e76115` — VLAN dump stops before reading an uninitialized config after a failed hardware read.
-- `7ccbb448da47a8c9052bf879f587bce2877af986` — PHY status read errors are returned instead of printing uninitialized link/speed/duplex values.
-- `cf049db963b997604e722e07a57c7ffcc0ceb228` — corrected the VLAN/PHY ioctl regex guards in the regression checker.
-- `17e713ae2f1b796ae9d843ceb2daac59a46d1192` — L2 table clear/add/delete and port-mirror ioctl operations return their SDK status.
-- `d49347e87168a4c204d4032d170afe4956c6a936` — PHY register read/write and PHY test-mode ioctls propagate MDIO/API errors.
-- `91f93ce1a598537d2b80b9a65da6b55cb29465c0` — QoS priority-map and queue-weight writes validate queue indexes and stop before using uninitialized getter output.
-- `7b372ab2b4f584eff38ccf945eade0b2cb0fc102` — remaining RTL8367C QoS handlers return/check SDK statuses; ioctl dispatch now preserves these errors.
-- `4524fbd47efdaee5aae0044406cd1f149ee51988` — IGMP snooping configuration and trunk setup use ordered fail-fast operations; added GNU89 regression tests for step ordering and exact first-error preservation.
-- `801884d280fdc5452d79cfb85830b529f77a11ba` — per-port and summary MIB dumps stop on failed reads and do not clear counters after a partial dump.
-- `d076ff799b15eed2b50b754c81781e8902f3415e` — corrected MIB C-string escapes and regex guards.
-- `ff998b8bbceab7a118d1bc19176b69c919fe542f` — LUT enumeration treats only `RT_ERR_L2_ENTRY_NOTFOUND` as normal end-of-table and reports other read errors.
-- A rate-limit/SMI register status-propagation patch was attempted after the LUT fix, but it is not present in the checked parent tree; do not assume it landed. Reassess before retrying.
-
-### CI snapshot (exact commit SHA queries)
-- `4524fbd47efdaee5aae0044406cd1f149ee51988`: XY-C1 Firmware Validation: in_progress (#48462122667); RTL8367C VLAN apply status regression: completed/success (#48462122961); RTL8367C PHY power failure recovery: completed/success (#48462122835); GitHub Actions Workflow File Size Guard: completed/success (#48462122960); AI handoff documentation contract: completed/success (#48462122858); RAETH TRGMII calibration timeout regression: completed/success (#48462122856); HTTPD Authentication and Security Regression: completed/success (#48462122983); NVRAM transaction boundary audit: completed/cancelled (#48462122731); Switch CLI ioctl failure-status regression: completed/success (#48462122789)
-- `801884d280fdc5452d79cfb85830b529f77a11ba`: HTTPD Authentication and Security Regression: completed/cancelled (#48462292585); Switch CLI ioctl failure-status regression: completed/success (#48462292963); RAETH TRGMII calibration timeout regression: completed/success (#48462292384); NVRAM transaction boundary audit: completed/cancelled (#48462292369); RTL8367C VLAN apply status regression: completed/failure (#48462292301); RTL8367C PHY power failure recovery: completed/success (#48462292310); XY-C1 Firmware Validation: completed/failure (#48462292129)
-- `d076ff799b15eed2b50b754c81781e8902f3415e`: HTTPD Authentication and Security Regression: completed/success (#48462382230); RTL8367C VLAN apply status regression: completed/failure (#48462382268); RTL8367C PHY power failure recovery: completed/success (#48462382316); NVRAM transaction boundary audit: completed/cancelled (#48462382186)
-- `ff998b8bbceab7a118d1bc19176b69c919fe542f`: RTL8367C VLAN apply status regression: completed/failure (#48462507603); RAETH TRGMII calibration timeout regression: completed/success (#48462507019); XY-C1 Firmware Validation: in_progress (#48462507509); RTL8367C PHY power failure recovery: completed/success (#48462507061); HTTPD Authentication and Security Regression: completed/success (#48462507104); Switch CLI ioctl failure-status regression: completed/success (#48462507163); NVRAM transaction boundary audit: completed/success (#48462507183)
-- The regression workflows compile C policy tests as GNU89 with `-Wall -Wextra -Werror` and ASan/UBSan, then run source-contract checks. Do not interpret those as a complete firmware/kernel build.
-- During development, some exact-SHA runs failed on test fixture initializers or over-escaped Python regexes. Those checker/fixture defects were subsequently corrected in later commits above; retain the historical failures in mind when reviewing individual run records.
-- The earlier experiment `db74a59e2f005973d2c017acf46374157ffa200a` changed monitor-resume behavior contrary to the handoff's fail-closed rule. It was immediately reverted by `8d945c8e792894db6e5926bca3e6cb6052196c69`; no such behavior change remains.
-
-### Exact first task for the next session
-1. Fetch current `main` and exact-SHA Actions for the parent commit above and the handoff-note commit immediately after it. Resolve any FAIL before expanding the driver audit; PENDING runs do not block independent review.
-2. Continue auditing `rtk_hal.c` and `sw_ioctl()` for SDK calls whose status is ignored or whose output is read before a successful getter. Check the current tree first: another session may have landed the rate/SMI patch or other concurrent work.
-3. Keep the frozen backup unchanged. Do not revisit the already completed WAN monitor, DBDC APCLI rollback, PVID-order, or switch-initialization audits unless a new regression demonstrates a defect.
-
-### Validation limits
-- No physical-router validation was performed in this session.
-- No full target firmware/kernel cross-build was established by these source-regression workflows.
-- The userland `/dev/rtl8367` control backend was not conclusively found/mapped during the bounded search; avoid claiming these kernel-side ioctl fixes cover an unverified alternate backend.
-
-### Recent main history snapshot
-- ff998b8bbceab7a118d1bc19176b69c919fe542f fix(rtl8367c): report LUT enumeration failures
-- d076ff799b15eed2b50b754c81781e8902f3415e test(rtl8367c): correct MIB guard escapes
-- 801884d280fdc5452d79cfb85830b529f77a11ba fix(rtl8367c): propagate MIB counter read failures
-- 4524fbd47efdaee5aae0044406cd1f149ee51988 fix(rtl8367c): propagate IGMP and trunk failures
-- 7b372ab2b4f584eff38ccf945eade0b2cb0fc102 fix(rtl8367c): propagate QoS ioctl failures
-- 91f93ce1a598537d2b80b9a65da6b55cb29465c0 fix(rtl8367c): guard QoS queue updates
-- d49347e87168a4c204d4032d170afe4956c6a936 fix(rtl8367c): propagate PHY register ioctl failures
-- 17e713ae2f1b796ae9d843ceb2daac59a46d1192 fix(rtl8367c): propagate L2 and mirror ioctl failures
-- cf049db963b997604e722e07a57c7ffcc0ceb228 test(rtl8367c): correct VLAN ioctl regex guards
-- 7ccbb448da47a8c9052bf879f587bce2877af986 fix(rtl8367c): propagate PHY status read failures
-- ba9ab9fe1f1352d8c50e8e511994d6cda0e76115 fix(rtl8367c): propagate VLAN dump read failures
-- 05623f521e1cbdf2d2f6bd74d70ab2601b494a51 test(rtl8367c): align VLAN tag status contract
-- 18c8e42fd21999ee9ddd4af8e5226fb0437f1887 fix(rtl8367c): propagate VLAN control ioctl failures
-- 2e0d680e13e9cd48a590027c9a7ef864cf067818 test(rtl8367c): fix regression guards for GNU89
-- 058d6315f5fd1bd02d09d89c16b058c8669ba6b7 fix(rtl8367c): propagate VLAN apply failures
+- Preserve the saved-gateway distinction: normal WAN/MAN and persisted cleanup require usable unicast; only IPTV may opt into exact RFC3442 direct next hop `0.0.0.0` for delete/restore/deconfig.
+- Preserve Padavan ABI, kernel 4.4, GNU89, BusyBox, MIPS/uClibc and existing NVRAM/config compatibility. Do not replace the route lifecycle with an incompatible modern API.
+- For a logical code slice, fetch the latest main ref and relevant source/test files, create all blobs, one complete tree and one commit, then update main with `force=false` and the exact parent `expected_sha`. On a rejected lease, inspect the new head and rebuild; never force-push.
+- Test the smallest policy fixture with GNU89/Werror and the repository's ASan/UBSan workflow. Then inspect the relevant Actions run by exact `head_sha`; a source-contract failure must be diagnosed separately from a production test/build failure.
+- PENDING checks do not block independent review. Do not repeatedly poll the same run without a useful interval or new evidence.
+- Update `dev_log.md` once per real milestone/commit. Keep its 20–119 complete-entry window; it currently has 46 entries and this checkpoint adds seven (53 total), below the rotation threshold. Do not rotate or modify archive indexes.
+- Update this handoff only when the active task, source baseline, exact CI state or next action materially changes. Keep one live checkpoint; Git history is the revision archive.
+- No routine handoff/roadmap snapshots, branch backups or extra PRs. Preserve the frozen backup permanently and do not touch it.

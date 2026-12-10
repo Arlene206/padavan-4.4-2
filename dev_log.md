@@ -1,3 +1,39 @@
+## 2026-12-10 — Correct the IPTV direct-gateway retry contract
+
+- Parent SHA: `0d9d70931ea03231e5de1bb1163a92ba332989c0`. This checker-only follow-up changes `scripts/check_wan_dhcp_retry_intent.py` to require `dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway)` for the IPTV BOUND route operation, matching the production helper and the IPTV-only context flag.
+- The preceding exact WAN DHCP run #48508250240 had passed the GNU89/ASan route-transition C binary but stopped at this stale string assertion. On this commit, exact WAN DHCP callback run #48508488370 passed all 33 steps; HTTPD security #48508488343 passed all 59 steps. Main: `168482c8d2d2cb48b990e4e0821887d81058850e`. No product C source changed in this checker repair.
+
+## 2026-12-10 — Remove IPTV RFC3442 direct default routes on teardown and rollback
+
+- Parent SHA: `2b21b1912383f37f6fc7ecce495cc3aa2e45970a`. RFC3442 classless default routes may use `0.0.0.0` as an on-link next hop. IPTV BOUND installed that default route, but the newly strict persisted-gateway validator rejected it during deconfig and failed-transition rollback, so a stale default route could survive a lease change.
+- Added an exact-sentinel direct-aware validator, an explicit `allow_direct_gateway` bit in the route-transition context, and enabled the exception only in the IPTV callback. Normal WAN sets it to zero; IPTV sets it to one. The deconfig path uses the same scoped predicate. Added GNU89 cases for exact `0.0.0.0`, valid unicast and malformed/loopback/multicast/reserved/broadcast rejection, plus source-order contracts.
+- The route-transition C fixture compiled and executed successfully with `-std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined`. WAN route #48508250280 and Firewall Startup #48508250252 passed on this SHA. WAN DHCP #48508250240 failed only at its stale IPTV source-check assertion; that was corrected in the child checker commit `168482c`. XY-C1 #48508250287 and NVRAM audit #48508249889 were pending at the last poll. Product SHA: `0d9d70931ea03231e5de1bb1163a92ba332989c0`.
+
+## 2026-12-10 — Align static-route gateway regression contracts
+
+- Parent SHA: `8a1ed24b52a72ee305f8436adf5ced091af8c7a6`. Updated `scripts/check_wan_firewall_status.py` and `firewall-startup-stability.yml` to expect strict usable-unicast validation for fallback and configured static-route next hops, rather than the old syntax-only IPv4 predicate.
+- Exact WAN route #48507416588, Firewall Startup #48507416871, WAN DHCP #48507416513, HTTPD #48507416609, workflow-size #48507416680 and AI handoff #48507417796 passed. XY-C1 #48507416638 remained in progress at the last poll. No product source changed in this checker/contract follow-up.
+
+## 2026-12-10 — Reject unusable static-route next hops
+
+- Parent SHA: `16c9de608373164192b1b79b6fa221ade82c05d7`. Added `static_route_gateway_is_valid()`: exact `0.0.0.0` remains the explicit on-link sentinel; every other gateway must pass the canonical usable-unicast validator. Integrated it into `control_static_routes()` and firewall fallback route emission.
+- GNU89 regression cases cover the direct sentinel, usable unicast/link-local, NULL/empty, zero-network aliases, loopback, multicast, class E, limited broadcast, malformed octets and abbreviated `127.1`. WAN route #48507024752 and Firewall Startup #48507024615 initially failed because their checker expectations still named the old predicate; the contracts were corrected in the subsequent `2b21b19` commit. Host C test execution was part of those runs; XY-C1 #48507024772 also failed before completing the build.
+
+## 2026-12-10 — Validate saved MAN gateway before route cleanup
+
+- Parent SHA: `071abab623eb38260ec791b7f9c033c8939523a5`. Changed `man_down_internal()` to reject malformed, loopback, multicast and reserved persisted MAN gateways before route deletion; added a source assertion to `check_wan_dhcp_retry_intent.py`.
+- This closes the MAN teardown caller alongside the earlier BOUND/deconfig checks. Product commit: `16c9de608373164192b1b79b6fa221ade82c05d7`. Exact push checks had no recorded failure at the last poll; XY-C1 was still building.
+
+## 2026-12-10 — Validate persisted IPTV DHCP gateways before cleanup
+
+- Parent SHA: `6fac5c4073162b6d3e3f066c34171469b292dd93`. Extended strict saved-gateway validation to the IPTV BOUND old-default route and IPTV deconfig path; added source-contract assertions.
+- This prevents corrupt persisted gateway text from reaching `route_del()`. A later regression found the exact on-link RFC3442 sentinel also needed a tightly scoped exception; that was addressed in `0d9d709`. Exact push checks had no recorded failure at the last poll.
+
+## 2026-12-10 — Validate previous WAN DHCP gateway before route rollback
+
+- Parent SHA: `c5c8a3cccf1db590d330e1a9a7d9d6c29b3da40a`. Added a route-transition policy helper for strict usable-unicast validation of the previous lease gateway and applied it to normal-WAN host/default route deletion and rollback restoration. The regression rejects NULL, empty, unspecified, loopback, multicast, class-E/reserved, limited broadcast and malformed octets while accepting usable unicast.
+- Exact push-triggered checks for this commit completed successfully (26/26 workflows at the time of verification). Product SHA: `6fac5c4073162b6d3e3f066c34171469b292dd93`.
+
 ## 2026-12-10 — Supply both DBDC 802.11r profile values
 
 - The MT7915 DBDC Ralink generator emitted `FtSupport=%d;%d` with only one variadic argument in both band branches. The second conversion read an unrelated value, so the generated 5 GHz/secondary profile could contain undefined configuration data.
