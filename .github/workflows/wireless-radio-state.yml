@@ -2072,7 +2072,7 @@ jobs:
           mode_error_pos = inic_check_compact.index(mode_error_gate)
           mode_gate_pos = inic_check_compact.index(mode_gate)
           guest_state_pos = inic_check_compact.index("status = wireless_guest_interface_state_checked(")
-          guest_action_pos = inic_check_compact.index("status = wif_control(IFNAME_INIC_GUEST, 1)")
+          guest_action_pos = inic_check_compact.index("status = control_guest_rt(1, 1)")
           assert mode_read_pos < mode_parse_pos < mode_error_pos < mode_gate_pos < guest_state_pos < guest_action_pos
           assert "saved_errno = errno;" in inic_check_compact[mode_read_pos:mode_parse_pos]
           assert "if (status != 0)" in inic_check
@@ -2105,8 +2105,10 @@ jobs:
           assert "wireless_guest_isolation_link_state" in guest_isolation_policy
           assert "test_unknown_guest_link_state_still_requests_down" in guest_isolation_test
           assert "wireless_guest_isolation_link_state(-1, EACCES, ENODEV," in guest_isolation_test
-          assert "status = wif_control(IFNAME_INIC_GUEST, 1);" in inic_check
-          assert "wireless_radio_status_success(status)" in inic_check
+          assert "status = control_guest_rt(1, 1);" in inic_check
+          assert "status < 0" in inic_check
+          assert "wif_control(IFNAME_INIC_GUEST, 1)" not in inic_check
+          assert "wireless_radio_status_success(status)" not in inic_check
           assert "wif_control_success(IFNAME_INIC_GUEST, 1)" not in inic_check
           assert inic_check.index(guest_gate) < inic_check.index("status = wif_control(IFNAME_INIC_GUEST, 1);")
           assert "is_guest_allowed_rt()" not in inic_check[inic_check.index(guest_state_check):]

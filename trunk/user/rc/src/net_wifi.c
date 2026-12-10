@@ -1877,8 +1877,9 @@ check_inic_mii_rebooted(void)
 				return status;
 			}
 			if (guest_allowed) {
-				status = wif_control(IFNAME_INIC_GUEST, 1);
-				if (!wireless_radio_status_success(status)) {
+				/* Reuse the checked bridge/isolation-before-UP activation path. */
+				status = control_guest_rt(1, 1);
+				if (status < 0) {
 					logmessage(LOGNAME,
 						   "iNIC guest AP recovery deferred until the next health check (status=%d)",
 						   status);

@@ -885,3 +885,11 @@ rt_enable = rt_control_compact.index("wif_control_success(ifname_ap,1)")
 assert rt_preflight < rt_stage < rt_enable
 assert rt_control_compact.index("br_add_del_if(IFNAME_BR,IFNAME_INIC_GUEST_VLAN,1)") < rt_stage
 assert rt_control_compact.index("br_add_del_if(IFNAME_BR,ifname_ap,1)") < rt_stage
+
+
+# iNIC watchdog recovery must not bypass the verified guest enable path.
+inic_recovery = function_body(wifi, "check_inic_mii_rebooted(void)")
+inic_recovery_compact = "".join(inic_recovery.split())
+assert "status=control_guest_rt(1,1);" in inic_recovery_compact
+assert "wif_control(IFNAME_INIC_GUEST,1)" not in inic_recovery_compact
+assert "iNIC guest AP recovery deferred until the next health check" in inic_recovery
