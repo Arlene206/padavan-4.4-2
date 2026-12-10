@@ -1262,44 +1262,32 @@ wif_control_m2u(int is_aband, const char *wifname)
 #endif
 }
 
-/* Read a bounded schedule string without collapsing NVRAM backend errors. */
+/* Read a schedule string from the caller's checked NVRAM snapshot. */
 static int
-wireless_guest_schedule_read_value(const char *name, char *buffer,
-				   size_t buffer_size)
+wireless_guest_schedule_read_value(struct nvram_transaction *transaction,
+                                   const char *name, char *buffer,
+                                   size_t buffer_size)
 {
-	char *stored_value = NULL;
-	int api_result, saved_errno;
-
-	if (!name || !name[0] || !buffer || buffer_size == 0)
+	if (!transaction || !name || !name[0] || !buffer || buffer_size == 0)
 		return EINVAL;
-	buffer[0] = '\0';
-	errno = 0;
-	api_result = nvram_get_checked(name, &stored_value);
-	saved_errno = errno;
-	if (api_result < 0)
-		return saved_errno > 0 ? saved_errno : EIO;
-	if (api_result == 0)
-		return 0;
-	if (api_result != 1 || !stored_value)
-		return EIO;
-	return wireless_guest_schedule_value_copy_status(
-		stored_value, buffer, buffer_size);
+	return wireless_apcli_snapshot_text(transaction, name, buffer, buffer_size);
 }
 
 /*
- * Resolve a guest AP schedule using checked NVRAM reads for either radio.
- * Missing enable keys retain the legacy disabled default; backend errors and
- * incomplete enabled schedules are returned to the startup caller.
+ * Resolve a guest AP schedule from one NVRAM generation. The enable flag and
+ * its date/time windows must never be combined across concurrent WebUI applies.
+ * Missing enable keys retain the legacy disabled default; read/close failures
+ * are returned before any scheduler decision can be published.
  */
 static int
 wireless_guest_allowed_checked(int is_5g, int *allowed)
 {
-	char *enabled_value = NULL;
+	struct nvram_transaction transaction;
+	char enabled_value[32] = {0};
 	const char *enabled_key, *date_key, *weekday_key, *weekend_key;
-	char date[8], weekday_time[9], weekend_time[9];
-	int api_result, saved_errno, enabled = 0;
-	int enable_status, schedule_status = 0, schedule_allowed = 0;
-	int key_status;
+	char date[8] = {0}, weekday_time[9] = {0}, weekend_time[9] = {0};
+	int enabled = 0, enable_status, schedule_status = 0, schedule_allowed = 0;
+	int end_status = 0, read_status, snapshot_status, key_status;
 	time_t now;
 	struct tm *local_time;
 
@@ -1310,42 +1298,65 @@ wireless_guest_allowed_checked(int is_5g, int *allowed)
 		is_5g, &enabled_key, &date_key, &weekday_key, &weekend_key);
 	if (key_status != 0)
 		return key_status;
+
 	errno = 0;
-	api_result = nvram_get_checked(enabled_key, &enabled_value);
-	saved_errno = errno;
-	enable_status = wireless_radio_nvram_flag_status(
-		api_result, saved_errno, enabled_value, &enabled);
-	if (enable_status != 0)
-		return wireless_guest_schedule_resolve(enable_status, enabled, 0, 0, allowed);
+	if (nvram_transaction_begin(&transaction) != 0) {
+		snapshot_status = errno > 0 ? errno : EIO;
+		return wireless_guest_schedule_resolve(
+			snapshot_status, 0, 0, 0, allowed);
+	}
+
+	/* The checked getter copies into caller storage while the transaction is held. */
+	enable_status = rc_wan_nvram_copy_value(
+		wireless_apcli_snapshot_get, &transaction, enabled_key,
+		enabled_value, sizeof(enabled_value));
+	if (enable_status == 0)
+		enable_status = wireless_radio_nvram_flag_status(
+			1, 0, enabled_value, &enabled);
+	if (enable_status == 0 && enabled) {
+		schedule_status = wireless_guest_schedule_read_value(
+			&transaction, date_key, date, sizeof(date));
+		if (schedule_status == 0)
+			schedule_status = wireless_guest_schedule_read_value(
+				&transaction, weekday_key, weekday_time,
+				sizeof(weekday_time));
+		if (schedule_status == 0)
+			schedule_status = wireless_guest_schedule_read_value(
+				&transaction, weekend_key, weekend_time,
+				sizeof(weekend_time));
+		if (schedule_status == 0)
+			schedule_status = wireless_guest_schedule_config_status(
+				date, weekday_time, weekend_time);
+	}
+
+	read_status = enable_status != 0 ? enable_status :
+		(enabled ? schedule_status : 0);
+	errno = 0;
+	if (nvram_transaction_end(&transaction) != 0)
+		end_status = errno > 0 ? errno : EIO;
+	snapshot_status = wireless_radio_snapshot_finish_status(
+		read_status, end_status);
+	if (snapshot_status != 0)
+		return wireless_guest_schedule_resolve(
+			snapshot_status, 0, 0, 0, allowed);
 	if (!enabled)
 		return wireless_guest_schedule_resolve(0, 0, 0, 0, allowed);
-	schedule_status = wireless_guest_schedule_read_value(
-		date_key, date, sizeof(date));
-	if (schedule_status == 0)
-		schedule_status = wireless_guest_schedule_read_value(
-			weekday_key, weekday_time, sizeof(weekday_time));
-	if (schedule_status == 0)
-		schedule_status = wireless_guest_schedule_read_value(
-			weekend_key, weekend_time, sizeof(weekend_time));
-	if (schedule_status == 0)
-		schedule_status = wireless_guest_schedule_config_status(
-			date, weekday_time, weekend_time);
-	if (schedule_status == 0) {
-		errno = 0;
-		if (time(&now) == (time_t)-1) {
+
+	/* Do not hold the NVRAM transaction while consulting the system clock. */
+	errno = 0;
+	if (time(&now) == (time_t)-1) {
+		schedule_status = errno > 0 ? errno : EIO;
+	} else {
+		local_time = localtime(&now);
+		if (!local_time)
 			schedule_status = errno > 0 ? errno : EIO;
-		} else {
-			local_time = localtime(&now);
-			if (!local_time)
-				schedule_status = errno > 0 ? errno : EIO;
-			else
-				schedule_allowed = wireless_guest_schedule_time_allowed(
-					date, weekday_time, weekend_time, local_time->tm_wday,
-					local_time->tm_hour, local_time->tm_min);
-		}
+		else
+			schedule_allowed = wireless_guest_schedule_time_allowed(
+				date, weekday_time, weekend_time, local_time->tm_wday,
+				local_time->tm_hour, local_time->tm_min);
 	}
 	return wireless_guest_schedule_resolve(
-		enable_status, enabled, schedule_status, schedule_allowed, allowed);
+		0, enabled, schedule_status, schedule_allowed, allowed);
 }
 
 /* Status-bearing guest policy for watchdog and rc notification paths. */
@@ -1622,46 +1633,33 @@ check_inic_mii_rebooted(void)
 }
 #endif
 
-/* Read the band schedule with the same legacy length defaults, but keep I/O errors visible. */
+/* Read a radio schedule value from the caller's checked NVRAM snapshot. */
 static int
-wireless_radio_schedule_read_value(const char *name, char *buffer,
-				   size_t buffer_size)
+wireless_radio_schedule_read_value(struct nvram_transaction *transaction,
+                                   const char *name, char *buffer,
+                                   size_t buffer_size)
 {
-	char *stored_value = NULL;
-	int api_result, saved_errno;
-
-	if (!name || !name[0] || !buffer || buffer_size == 0)
-		return EINVAL;
-	buffer[0] = '\0';
-	errno = 0;
-	api_result = nvram_get_checked(name, &stored_value);
-	saved_errno = errno;
-	if (api_result < 0)
-		return saved_errno > 0 ? saved_errno : EIO;
-	if (api_result == 0)
-		return 0;
-	if (api_result != 1 || !stored_value)
-		return EIO;
-	return wireless_guest_schedule_value_copy_status(
-		stored_value, buffer, buffer_size);
+	return wireless_guest_schedule_read_value(
+		transaction, name, buffer, buffer_size);
 }
 
 /*
- * Read the radio enable flag and schedule as one checked decision. The
- * separate enabled output lets watchdog preserve legacy "disabled means no
- * scheduler notification" behavior without falling back to lossy getters.
+ * Read the radio enable flag and all schedule fields from one NVRAM generation.
+ * The separate enabled output preserves watchdog semantics when a schedule
+ * read fails, but a failed transaction close invalidates the whole snapshot.
  */
 static int
 wireless_radio_schedule_state_status_internal(int is_5g, int *enabled_state,
                                               int *radio_on)
 {
-	char *enabled_value = NULL;
+	struct nvram_transaction transaction;
 	const char *radio_key, *date_key, *weekday_key, *weekend_key;
-	char date[8], weekday_time[9], weekend_time[9];
-	int api_result, saved_errno, enabled = 0;
-	int enable_status, schedule_status = 0, schedule_allowed = 0;
+	char date[8] = {0}, weekday_time[9] = {0}, weekend_time[9] = {0};
+	int enabled = 0, enable_status, schedule_status = 0, schedule_allowed = 0;
+	int end_status = 0, read_status, snapshot_status;
 	time_t now;
 	struct tm *local_time;
+
 	if (!enabled_state || !radio_on || (is_5g != 0 && is_5g != 1))
 		return EINVAL;
 	*enabled_state = 0;
@@ -1674,41 +1672,64 @@ wireless_radio_schedule_state_status_internal(int is_5g, int *enabled_state,
 	date_key = is_5g ? "wl_radio_date_x" : "rt_radio_date_x";
 	weekday_key = is_5g ? "wl_radio_time_x" : "rt_radio_time_x";
 	weekend_key = is_5g ? "wl_radio_time2_x" : "rt_radio_time2_x";
+
 	errno = 0;
-	api_result = nvram_get_checked(radio_key, &enabled_value);
-	saved_errno = errno;
-	enable_status = wireless_radio_nvram_flag_status(
-		api_result, saved_errno, enabled_value, &enabled);
-	if (enable_status != 0)
+	if (nvram_transaction_begin(&transaction) != 0) {
+		snapshot_status = errno > 0 ? errno : EIO;
 		return wireless_radio_restart_target_resolve(
-			enable_status, enabled, 0, 0, radio_on);
-	*enabled_state = enabled;
-	if (!enabled)
-		return 0;
-	schedule_status = wireless_radio_schedule_read_value(date_key, date, sizeof(date));
-	if (schedule_status == 0)
-		schedule_status = wireless_radio_schedule_read_value(
-			weekday_key, weekday_time, sizeof(weekday_time));
-	if (schedule_status == 0)
-		schedule_status = wireless_radio_schedule_read_value(
-			weekend_key, weekend_time, sizeof(weekend_time));
-	if (schedule_status == 0) {
-		errno = 0;
-		if (time(&now) == (time_t)-1)
-			schedule_status = errno > 0 ? errno : EIO;
-		else {
-			local_time = localtime(&now);
-			if (!local_time)
-				schedule_status = errno > 0 ? errno : EIO;
-			else
-				schedule_allowed = wireless_guest_schedule_time_allowed(
-					date, weekday_time, weekend_time, local_time->tm_wday,
-					local_time->tm_hour, local_time->tm_min);
+			snapshot_status, 0, 0, 0, radio_on);
+	}
+
+	enable_status = wireless_apcli_snapshot_int(
+		&transaction, radio_key, &enabled);
+	if (enable_status == 0) {
+		*enabled_state = !!enabled;
+		if (enabled) {
+			schedule_status = wireless_radio_schedule_read_value(
+				&transaction, date_key, date, sizeof(date));
+			if (schedule_status == 0)
+				schedule_status = wireless_radio_schedule_read_value(
+					&transaction, weekday_key, weekday_time,
+					sizeof(weekday_time));
+			if (schedule_status == 0)
+				schedule_status = wireless_radio_schedule_read_value(
+					&transaction, weekend_key, weekend_time,
+					sizeof(weekend_time));
 		}
 	}
+
+	read_status = enable_status != 0 ? enable_status :
+		(enabled ? schedule_status : 0);
+	errno = 0;
+	if (nvram_transaction_end(&transaction) != 0)
+		end_status = errno > 0 ? errno : EIO;
+	snapshot_status = wireless_radio_snapshot_finish_status(
+		read_status, end_status);
+	if (end_status != 0)
+		*enabled_state = 0;
+	if (snapshot_status != 0)
+		return wireless_radio_restart_target_resolve(
+			snapshot_status, 0, 0, 0, radio_on);
+	if (!enabled)
+		return wireless_radio_restart_target_resolve(0, 0, 0, 0, radio_on);
+
+	/* Time conversion is deliberately outside the NVRAM transaction. */
+	errno = 0;
+	if (time(&now) == (time_t)-1) {
+		schedule_status = errno > 0 ? errno : EIO;
+	} else {
+		local_time = localtime(&now);
+		if (!local_time)
+			schedule_status = errno > 0 ? errno : EIO;
+		else
+			schedule_allowed = wireless_guest_schedule_time_allowed(
+				date, weekday_time, weekend_time, local_time->tm_wday,
+				local_time->tm_hour, local_time->tm_min);
+	}
 	return wireless_radio_restart_target_resolve(
-		enable_status, enabled, schedule_status, schedule_allowed, radio_on);
+		0, enabled, schedule_status, schedule_allowed, radio_on);
 }
+
 int
 wireless_radio_schedule_state_status(int is_5g, int *enabled_state, int *radio_on)
 {

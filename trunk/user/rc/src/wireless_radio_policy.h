@@ -102,6 +102,17 @@ wireless_radio_nvram_flag_status(int api_result, int saved_errno,
  * Resolve whether a scheduled radio target can be applied. A disabled radio
  * needs no schedule read; enabled radios require a known schedule result.
  */
+/*
+ * Preserve the first read error from a multi-key NVRAM snapshot. A close
+ * error invalidates an otherwise successful snapshot but never hides an
+ * earlier key-read failure.
+ */
+static inline int
+wireless_radio_snapshot_finish_status(int read_status, int end_status)
+{
+	return read_status != 0 ? read_status : end_status;
+}
+
 static inline int
 wireless_radio_restart_target_resolve(int enable_status, int enabled,
 				      int schedule_status, int schedule_allowed,

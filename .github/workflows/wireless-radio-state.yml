@@ -153,6 +153,70 @@ jobs:
           print("Wireless mode_x range and call-site contract: PASS")
           PY
 
+      - name: Verify radio and guest schedules use atomic NVRAM snapshots
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          rc = Path("trunk/user/rc/src")
+          source = (rc / "net_wifi.c").read_text()
+          policy = (rc / "wireless_radio_policy.h").read_text()
+          tests = (rc / "tests/wireless_radio_policy.c").read_text()
+
+          def body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          guest_reader = body(
+              source,
+              "wireless_guest_schedule_read_value(struct nvram_transaction *transaction,")
+          radio_reader = body(
+              source,
+              "wireless_radio_schedule_read_value(struct nvram_transaction *transaction,")
+          assert "wireless_apcli_snapshot_text(transaction, name, buffer, buffer_size)" in " ".join(guest_reader.split())
+          assert "wireless_guest_schedule_read_value(" in radio_reader
+          assert "nvram_get_checked(" not in guest_reader + radio_reader
+
+          guest = body(
+              source, "wireless_guest_allowed_checked(int is_5g, int *allowed)")
+          guest_compact = "".join(guest.split())
+          guest_begin = guest_compact.index("nvram_transaction_begin(&transaction)")
+          guest_enable = guest_compact.index("rc_wan_nvram_copy_value(wireless_apcli_snapshot_get,&transaction,")
+          guest_windows = guest_compact.index("wireless_guest_schedule_read_value(&transaction,")
+          guest_end = guest_compact.index("nvram_transaction_end(&transaction)")
+          guest_finish = guest_compact.index("wireless_radio_snapshot_finish_status(")
+          assert guest_begin < guest_enable < guest_windows < guest_end < guest_finish
+          assert "wireless_radio_nvram_flag_status(1,0,enabled_value,&enabled)" in guest_compact
+          assert "wireless_guest_schedule_config_status(" in guest_compact
+          assert "nvram_get_checked(" not in guest
+
+          radio = body(
+              source,
+              "wireless_radio_schedule_state_status_internal(int is_5g, int *enabled_state,")
+          radio_compact = "".join(radio.split())
+          radio_begin = radio_compact.index("nvram_transaction_begin(&transaction)")
+          radio_enable = radio_compact.index("wireless_apcli_snapshot_int(&transaction,radio_key,&enabled)")
+          radio_windows = radio_compact.index("wireless_radio_schedule_read_value(&transaction,")
+          radio_end = radio_compact.index("nvram_transaction_end(&transaction)")
+          radio_finish = radio_compact.index("wireless_radio_snapshot_finish_status(")
+          assert radio_begin < radio_enable < radio_windows < radio_end < radio_finish
+          assert "if(end_status!=0)*enabled_state=0;" in radio_compact
+          assert "nvram_get_checked(" not in radio
+
+          assert "wireless_radio_snapshot_finish_status" in policy
+          assert "test_wireless_radio_snapshot_finish_preserves_first_error" in tests
+          print("Wireless multi-key schedule snapshot consistency: PASS")
+          PY
+
       - name: Verify all WLAN VIFs are eligible for radio control
         run: |
           set -eu

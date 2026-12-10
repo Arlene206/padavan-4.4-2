@@ -1321,6 +1321,18 @@ test_txpower_config_value_is_normalized(void)
 }
 
 static int
+test_wireless_radio_snapshot_finish_preserves_first_error(void)
+{
+	if (wireless_radio_snapshot_finish_status(0, 0) != 0)
+		return 1;
+	if (wireless_radio_snapshot_finish_status(0, EIO) != EIO)
+		return 1;
+	if (wireless_radio_snapshot_finish_status(EACCES, 0) != EACCES)
+		return 1;
+	return wireless_radio_snapshot_finish_status(EACCES, EIO) != EACCES;
+}
+
+static int
 test_radio_restart_target_resolve_fails_closed(void)
 {
 	int radio_on = 1;
@@ -1682,7 +1694,8 @@ main(void)
 	    test_radio_interface_state_preserves_probe_errors() ||
 	    test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors() ||
 	    test_radio_display_power_value_fails_closed() ||
-	    test_radio_restart_target_resolve_fails_closed() ||
+	    test_wireless_radio_snapshot_finish_preserves_first_error() ||
+    test_radio_restart_target_resolve_fails_closed() ||
 	    test_radio_nvram_flag_status_fails_closed() ||
 	    test_txpower_nvram_read_status_fails_closed() ||
 	    test_gtk_rekey_missing_value_keeps_3600_default() ||
