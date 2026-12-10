@@ -6,6 +6,8 @@
  
  struct HMACSHA256Context {
          SHA256_CTX ctx;
+         uint8_t k_ipad[65];
+         uint8_t k_opad[65];
 @@ -34,5 +35,5 @@
  void hmac_sha256_init(const uint8_t *key, size_t key_len, struct HMACSHA256Context *ctx);
  void hmac_sha256_update(const uint8_t *data, size_t data_len, struct HMACSHA256Context *ctx);

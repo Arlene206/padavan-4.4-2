@@ -1,3 +1,11 @@
+## 2026-12-10 — Validate Samba HMAC-SHA256 patch hunk structure
+
+- A local `patch --dry-run -p1` exposed an incorrect old-line count in the newly extended 504 patch's include-guard hunk. The patch was corrected to include all six original context lines.
+- Extended the HMAC source-contract checker to parse every unified-diff hunk and verify declared old/new line counts, so malformed patch metadata fails in host CI before firmware packaging.
+- Exact patch application, host checker and XY-C1 build validation are queued on this source SHA.
+
+---
+
 ## 2026-12-10 — Complete Samba HMAC-SHA256 header contract
 
 - Extended patch 504 beyond the digest-size correction to repair the same header's malformed include guard: the upstream header had `#ifndef _HMAC_SHA256_H` without a matching `#define _HMAC_SHA256_H`, so repeated direct inclusion could redeclare `struct HMACSHA256Context`.
