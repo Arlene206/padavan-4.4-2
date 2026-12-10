@@ -332,72 +332,66 @@ for old_read in ('nvram_get_int("ether_igmp")','nvram_get_int("ether_m2u")',
 
 switch_vlan = body(lan, "switch_config_vlan(int first_call)")
 switch_vlan_code = " ".join(switch_vlan.split())
-# Match the wrapped C calls independent of the line break after the opening parenthesis.
-switch_vlan_code = switch_vlan_code.replace(
-    "lan_nvram_get_int_before_vlan_apply( ",
-    "lan_nvram_get_int_before_vlan_apply("
-)
 require("int status;" in switch_vlan_code,
-        "switch VLAN checked-read status must be declared locally")
-mode_read = 'lan_wan_bridge_mode_status(&bridge_mode)'
-isolation_read = 'lan_wan_bridge_iso_mode_status(bridge_mode, &bwan_isolation)'
-filter_read = 'lan_nvram_get_match_status("vlan_filter", "1", &is_vlan_filter)'
-vid_reads = [
-    'lan_nvram_get_int_before_vlan_apply("vlan_vid_cpu", &vlan_vid[SWAPI_VLAN_RULE_WAN_INET])',
-    'lan_nvram_get_int_before_vlan_apply("vlan_vid_iptv", &vlan_vid[SWAPI_VLAN_RULE_WAN_IPTV])',
-    'lan_nvram_get_int_before_vlan_apply("vlan_vid_lan1", &vlan_vid[SWAPI_VLAN_RULE_WAN_LAN1])',
-    'lan_nvram_get_int_before_vlan_apply("vlan_vid_lan2", &vlan_vid[SWAPI_VLAN_RULE_WAN_LAN2])',
-    'lan_nvram_get_int_before_vlan_apply("vlan_vid_lan3", &vlan_vid[SWAPI_VLAN_RULE_WAN_LAN3])',
-    'lan_nvram_get_int_before_vlan_apply("vlan_vid_lan4", &vlan_vid[SWAPI_VLAN_RULE_WAN_LAN4])',
+        "switch VLAN snapshot status must be declared locally")
+
+# All VLAN/bridge selectors must be copied from one transaction generation.
+vlan_snapshot = body(lan, "lan_switch_vlan_nvram_snapshot(")
+vlan_snapshot_code = " ".join(vlan_snapshot.split())
+vlan_snapshot_compact = "".join(vlan_snapshot.split())
+snapshot_order = [
+    "lan_dhcp_snapshot_begin(&transaction)",
+    "lan_wan_bridge_mode_snapshot_status(&transaction,bridge_mode)",
+    "lan_wan_bridge_iso_mode_snapshot_status(&transaction,*bridge_mode,bwan_isolation)",
+    'lan_nvram_snapshot_match_status(&transaction,"vlan_filter","1",is_vlan_filter)',
 ]
-pri_reads = [
-    'lan_nvram_get_int_before_vlan_apply("vlan_pri_cpu", &vlan_pri[SWAPI_VLAN_RULE_WAN_INET])',
-    'lan_nvram_get_int_before_vlan_apply("vlan_pri_iptv", &vlan_pri[SWAPI_VLAN_RULE_WAN_IPTV])',
-    'lan_nvram_get_int_before_vlan_apply("vlan_pri_lan1", &vlan_pri[SWAPI_VLAN_RULE_WAN_LAN1])',
-    'lan_nvram_get_int_before_vlan_apply("vlan_pri_lan2", &vlan_pri[SWAPI_VLAN_RULE_WAN_LAN2])',
-    'lan_nvram_get_int_before_vlan_apply("vlan_pri_lan3", &vlan_pri[SWAPI_VLAN_RULE_WAN_LAN3])',
-    'lan_nvram_get_int_before_vlan_apply("vlan_pri_lan4", &vlan_pri[SWAPI_VLAN_RULE_WAN_LAN4])',
-]
-tag_reads = [
-    'lan_nvram_get_int_before_vlan_apply("vlan_tag_lan1", &vlan_tag[SWAPI_VLAN_RULE_WAN_LAN1])',
-    'lan_nvram_get_int_before_vlan_apply("vlan_tag_lan2", &vlan_tag[SWAPI_VLAN_RULE_WAN_LAN2])',
-    'lan_nvram_get_int_before_vlan_apply("vlan_tag_lan3", &vlan_tag[SWAPI_VLAN_RULE_WAN_LAN3])',
-    'lan_nvram_get_int_before_vlan_apply("vlan_tag_lan4", &vlan_tag[SWAPI_VLAN_RULE_WAN_LAN4])',
-]
-read_order = [mode_read, isolation_read, filter_read] + vid_reads + pri_reads + tag_reads
-read_positions = [switch_vlan_code.index(item) for item in read_order]
-first_rule_apply = switch_vlan_code.index("rc_bridge_vlan_topology_apply(")
-require(read_positions == sorted(read_positions) and read_positions[-1] < first_rule_apply,
-        "switch VLAN mode, selector, VIDs, priorities and tag flags must all be checked before programming any VLAN rule")
-priority_rules = ("WAN_INET", "WAN_IPTV", "WAN_LAN1", "WAN_LAN2", "WAN_LAN3", "WAN_LAN4")
-priority_masks = [
-    f"vlan_pri[SWAPI_VLAN_RULE_{rule}] &= 0x07;"
-    for rule in priority_rules
-]
-require(all(mask in switch_vlan_code for mask in priority_masks),
+snapshot_positions = [vlan_snapshot_compact.index(item) for item in snapshot_order]
+require(snapshot_positions == sorted(snapshot_positions),
+        "switch VLAN mode, isolation and filter flag must be read in one ordered NVRAM transaction")
+for key in (
+    "vlan_vid_cpu", "vlan_vid_iptv", "vlan_vid_lan1", "vlan_vid_lan2",
+    "vlan_vid_lan3", "vlan_vid_lan4", "vlan_pri_cpu", "vlan_pri_iptv",
+    "vlan_pri_lan1", "vlan_pri_lan2", "vlan_pri_lan3", "vlan_pri_lan4",
+    "vlan_tag_lan1", "vlan_tag_lan2", "vlan_tag_lan3", "vlan_tag_lan4",
+):
+    require(f'"{key}"' in vlan_snapshot_code,
+            f"switch VLAN snapshot must include {key}")
+require("if (*is_vlan_filter)" in vlan_snapshot_code and
+        "lan_nvram_snapshot_int_before_vlan_apply(" in vlan_snapshot_code,
+        "VLAN detail keys must only be read when VLAN filtering is enabled")
+require("vlan_pri[vlan_pri_indexes[i]] &= 0x07;" in vlan_snapshot_code,
         "all six VLAN priorities must retain their legacy three-bit normalization")
-priority_mask_positions = [switch_vlan_code.index(mask) for mask in priority_masks]
-priority_read_positions = [switch_vlan_code.index(read) for read in pri_reads]
-require(
-    all(read < mask for read, mask in zip(priority_read_positions, priority_mask_positions)) and
-    priority_mask_positions == sorted(priority_mask_positions) and
-    priority_mask_positions[-1] < first_rule_apply,
-    "each checked VLAN priority must be normalized after its read and before hardware programming"
-)
-require("if (status != 0) return status;" in switch_vlan_code and
-        "lan_wan_bridge_mode_status" in switch_vlan_code and
-        "lan_wan_bridge_iso_mode_status" in switch_vlan_code,
-        "switch VLAN read failures must abort before hardware VLAN/bridge programming")
-for key in ("vlan_vid_cpu","vlan_vid_iptv","vlan_vid_lan1","vlan_vid_lan2",
-            "vlan_vid_lan3","vlan_vid_lan4","vlan_pri_cpu","vlan_pri_iptv",
-            "vlan_pri_lan1","vlan_pri_lan2","vlan_pri_lan3","vlan_pri_lan4",
-            "vlan_tag_lan1","vlan_tag_lan2","vlan_tag_lan3","vlan_tag_lan4"):
+priority_loop = vlan_snapshot_code.index("for (i = 0; i < sizeof(vlan_pri_names)")
+priority_read = vlan_snapshot_code.index("lan_nvram_snapshot_int_before_vlan_apply(", priority_loop)
+priority_mask = vlan_snapshot_code.index("vlan_pri[vlan_pri_indexes[i]] &= 0x07;", priority_loop)
+require(priority_read < priority_mask,
+        "each VLAN priority must be normalized after its checked snapshot read")
+snapshot_end = vlan_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
+require(snapshot_positions[-1] < snapshot_end and
+        "if(end_status!=0&&status==0)" in vlan_snapshot_compact and
+        "if(status!=0)" in vlan_snapshot_compact,
+        "switch VLAN snapshot close failures must abort before hardware configuration")
+require("nvram_get_checked(" not in vlan_snapshot_code and
+        "lan_nvram_get_int_status(" not in vlan_snapshot_code and
+        "lan_nvram_get_match_status(" not in vlan_snapshot_code,
+        "switch VLAN snapshot must not mix independent NVRAM reads")
+
+snapshot_call = switch_vlan_code.index("lan_switch_vlan_nvram_snapshot(")
+first_rule_apply = switch_vlan_code.index("rc_bridge_vlan_topology_apply(")
+require(snapshot_call < first_rule_apply and
+        "if (status != 0)" in switch_vlan_code and
+        "return status;" in switch_vlan_code,
+        "switch VLAN snapshot failures must abort before hardware VLAN/bridge programming")
+for key in ("vlan_vid_cpu", "vlan_vid_iptv", "vlan_vid_lan1", "vlan_vid_lan2",
+            "vlan_vid_lan3", "vlan_vid_lan4", "vlan_pri_cpu", "vlan_pri_iptv",
+            "vlan_pri_lan1", "vlan_pri_lan2", "vlan_pri_lan3", "vlan_pri_lan4",
+            "vlan_tag_lan1", "vlan_tag_lan2", "vlan_tag_lan3", "vlan_tag_lan4"):
     require(f'nvram_get_int("{key}")' not in switch_vlan_code,
             f"switch VLAN setup must not collapse NVRAM errors for {key}")
-require('nvram_match("vlan_filter", "1")' not in switch_vlan_code and
-        "get_wan_bridge_mode()" not in switch_vlan_code and
-        "get_wan_bridge_iso_mode(" not in switch_vlan_code,
-        "switch VLAN selector/bridge modes must not use lossy getters")
+require("lan_nvram_get_int_before_vlan_apply(" not in switch_vlan_code and
+        "lan_wan_bridge_mode_status(" not in switch_vlan_code and
+        "lan_wan_bridge_iso_mode_status(" not in switch_vlan_code,
+        "switch VLAN setup must consume the atomic snapshot rather than independent getters")
 
 vlan_transaction = body(bridge_init_policy, "rc_bridge_vlan_topology_apply(")
 require(vlan_transaction.index("status = ops->power_wan(0);") <
