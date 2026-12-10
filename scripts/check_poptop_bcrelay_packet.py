@@ -9,7 +9,7 @@ from pathlib import Path
 
 SOURCE = Path("trunk/user/poptop/pptpd-1.4.0/bcrelay.c")
 SIGNATURE = "static int bcrelay_parse_ipv4_udp_packet("
-SEND_SIGNATURE = "static int\\nbcrelay_send_succeeded("
+SEND_SIGNATURE = "static int\nbcrelay_send_succeeded("
 
 PREAMBLE = r'''#include <arpa/inet.h>
 #include <netinet/ip.h>
