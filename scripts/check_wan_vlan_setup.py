@@ -1002,8 +1002,11 @@ require("if (first_status != 0)" in marker_publish and
         "test_retry_marker_write_failure_keeps_followup_retry_latched" in dhcp_retry_test,
         "DHCP marker publication failure must latch a durable follow-up retry")
 iptv_zcip = body(wan, "zcip_viptv_bound(char *man_ifname)")
-require("return start_igmpproxy(man_ifname);" in iptv_zcip,
-        "ZeroConf IPTV bound must return proxy startup status")
+require("multicast_status = start_igmpproxy(man_ifname);" in iptv_zcip and
+        "multicast startup is incomplete" in iptv_zcip and
+        "return start_igmpproxy(man_ifname);" not in iptv_zcip and
+        "return 0;" in iptv_zcip,
+        "ZeroConf IPTV address remains monitored when optional proxy startup fails")
 iptv_zcip_down = body(wan, "zcip_viptv_deconfig(char *man_ifname)")
 normalized_iptv_zcip_down = " ".join(iptv_zcip_down.split())
 require("multicast_status = stop_igmpproxy(man_ifname);" in iptv_zcip_down and

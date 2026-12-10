@@ -265,13 +265,13 @@ require(
     'config_status=run(argv,"config",chosen_nip);' in zcip_compact and
     'if(config_status!=0){' in zcip_compact and
     'cleanup_status=run(argv,"deconfig",chosen_nip);' in zcip_compact and
-    'return EXIT_FAILURE;' in zcip_compact,
+    'returnEXIT_FAILURE;' in zcip_compact,
     "BusyBox zcip does not monitor a rejected config callback and compensates partial configuration",
 )
 require(
     'cleanup_status=run(argv,"deconfig",chosen_nip);' in zcip_compact and
     'failedtoremoveconflictedaddress' in zcip_compact and
-    'return EXIT_FAILURE;' in zcip_compact,
+    'returnEXIT_FAILURE;' in zcip_compact,
     "BusyBox zcip aborts conflict recovery when address deconfiguration fails",
 )
 print("WAN/IPTV DHCP retry intent is latched before interface and route mutations: PASS")
