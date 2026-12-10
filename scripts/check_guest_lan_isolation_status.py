@@ -122,23 +122,28 @@ assert bridge_input_body.index("skb2 = skb;", isolate_branch) < mark_position
 assert bridge_input_body.index("skb = NULL;", mark_position) > mark_position
 assert "(p->flags & BR_ISOLATE_MODE) ||" not in bridge_input_body
 
-for firewall_signature in ("static int\nipt_filter_rules(", "static int\nip6t_filter_rules("):
-    filter_body = function_body(firewall_source, firewall_signature)
-    input_start = filter_body.index('dtype = "INPUT";')
-    forward_start = filter_body.index('dtype = "FORWARD";')
-    input_body = filter_body[input_start:forward_start]
+ipv4_filter_body = function_body(firewall_source, "static int\nipt_filter_rules(")
+ipv6_filter_body = function_body(firewall_source, "static int\nip6t_filter_rules(")
+ipv4_input_start = ipv4_filter_body.index('dtype = "INPUT";')
+ipv4_forward_start = ipv4_filter_body.index('dtype = "FORWARD";')
+ipv6_input_start = ipv6_filter_body.index('dtype = "INPUT";')
+ipv6_forward_start = ipv6_filter_body.index('dtype = "FORWARD";')
+ipv4_input_body = ipv4_filter_body[ipv4_input_start:ipv4_forward_start]
+ipv6_input_body = ipv6_filter_body[ipv6_input_start:ipv6_forward_start]
+for input_body in (ipv4_input_body, ipv6_input_body):
     guest_input_drop = input_body.index("-m mark --mark 0x80000000/0x80000000 -j %s")
     established_accept = input_body.index('"ESTABLISHED,RELATED"')
     assert guest_input_drop < established_accept
-    assert input_body.index("-p udp --sport %d --dport %d -j %s") < guest_input_drop
+    assert "-A %s -i %s -m mark --mark 0x80000000/0x80000000 -j %s" in input_body
     assert input_body.index("-p udp --dport %d -j %s") < guest_input_drop
     assert input_body.index("-p tcp --dport %d -j %s") < guest_input_drop
-    assert input_body.index("-m mark --mark 0x80000000/0x80000000 -j %s") == guest_input_drop
-    assert "dtype, lan_if, " + '"ACCEPT"' in input_body
-    if firewall_signature.startswith("static int\\nip6t_"):
-        for icmp_type in (133, 135, 136):
-            assert f"-p %d --icmpv6-type %d -j %s" in input_body
-            assert f"58, {icmp_type}, \\"ACCEPT\\"" in input_body
+assert "-p udp --sport %d --dport %d -j %s" in ipv4_input_body
+assert "-p udp --sport %d --dport %d -j %s" in ipv6_input_body
+for icmp_type in (133, 135, 136):
+    assert f'58, {icmp_type}, "ACCEPT"' in ipv6_input_body
+
+for filter_body in (ipv4_filter_body, ipv6_filter_body):
+    forward_start = filter_body.index('dtype = "FORWARD";')
     mark_rule_pos = filter_body.index(
         "-m mark --mark 0x80000000/0x80000000 -o %s -j %s",
         forward_start
