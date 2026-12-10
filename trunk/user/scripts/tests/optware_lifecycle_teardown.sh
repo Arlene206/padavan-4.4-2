@@ -378,7 +378,7 @@ echo "Optware unmounted retry repairs stale home and localtime links: PASS"
 # Fail only the localtime backup rename after the home link has been restored.
 rm -f "$home_link"
 ln -s /opt/home/admin "$home_link"
-printf "original host timezone\\n" > "$localtime_link"
+printf '%s\n' 'original host timezone' > "$localtime_link"
 optware_lifecycle_save_host_localtime "$localtime_link"
 ln -s "$opt_root/etc/localtime" "$localtime_link"
 mv()
@@ -407,7 +407,7 @@ echo "Optware localtime restoration remains retryable after /opt is unmounted: P
 rm -f "$home_link"
 ln -s /opt/home/admin "$home_link"
 occupied_stage="${home_link}.optware-restore"
-printf 'pre-existing stage\\n' > "$occupied_stage"
+printf %s 'pre-existing stage' > "$occupied_stage"
 optware_recover_unmounted_host_links "$home_link" "$home_target" "$localtime_link"
 [ -L "$home_link" ] && [ "$(readlink "$home_link")" = "$home_target" ]
 [ -f "$occupied_stage" ] && [ "$(cat "$occupied_stage")" = "pre-existing stage" ]
@@ -416,7 +416,7 @@ echo "Optware recovery avoids clobbering an occupied staging path: PASS"
 
 # A custom host home link must not be mistaken for Optware's managed link.
 custom_home_target="$host_root/home/custom-admin"
-printf 'custom home target\\n' > "$custom_home_target"
+printf %s 'custom home target' > "$custom_home_target"
 rm -f "$home_link"
 ln -s "$custom_home_target" "$home_link"
 optware_recover_unmounted_host_links "$home_link" "$home_target" "$localtime_link"
