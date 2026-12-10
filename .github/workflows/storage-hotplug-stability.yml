@@ -3583,7 +3583,12 @@ jobs:
               assert probe_errno_capture in compact_locked
               assert final_check in compact_locked
               assert failure_errno in compact_locked
-              assert compact_locked.index("kill_services(") < compact_locked.index(command_errno_capture) < compact_locked.index(final_state_capture) < compact_locked.index(probe_errno_capture) < compact_locked.index(final_check) < compact_locked.index(failure_errno) < compact_locked.rindex("return0;")
+              command_call = (
+                  compact_locked.index('command_status=eval("/usr/bin/aria.sh","stop");')
+                  if presence_query == "is_aria_run"
+                  else compact_locked.index("kill_services(")
+              )
+              assert command_call < compact_locked.index(command_errno_capture) < compact_locked.index(final_state_capture) < compact_locked.index(probe_errno_capture) < compact_locked.index(final_check) < compact_locked.index(failure_errno) < compact_locked.rindex("return0;")
 
           print("USB storage stop lock-boundary regression: PASS")
           print("USB storage hotplug full caller graph, lock ordering and teardown contracts: PASS")
