@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Checkpoint parent `main`: `117620ef975e3956d2bb0ac2ec6fdfe597aab94c` — `docs: checkpoint killall5 fix and exact-SHA verification`. The killall5 source fix and its corrected exact-SHA regression have been recorded; fetch the live ref before any follow-up write.
+- Checkpoint parent `main`: `a1ab4b5c0b8aed66697cf50578c95c061b6b1761` — `fix(routes): restart WAN when DHCP route acceptance changes`. Static-route UI regression #48572576550 PASS; associated process inventory #48572576512 and AI handoff #48572576568 PASS. Exact XY-C1 firmware run #48572576608 was still in progress at last poll.
 - One-time startup recovery already completed. Backup `backup/pre-plugin-overhaul-2026-11-14` was verified earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat that audit or alter the snapshot without concrete need.
 - Work remains on `main`. No branch, PR, reset, force push or force update. Multi-file updates use one complete Git tree/commit and a non-forced compare-and-swap `update_ref` with the observed expected SHA.
 - Preserve routing invariants: restore only lock-captured owner-manifest entries; never infer routes from NVRAM option strings; never resurrect absent routes; preserve `dr_enable_x`; restore legacy gateway routes only after the exact delete succeeded; retain incomplete persisted snapshots for retry.
@@ -14,7 +14,9 @@ Completed bounded task: BusyBox `fuser PORT/PROTO` now maps accepted protocol en
 
 Completed bounded task: BusyBox `killall5` now sends its recovery `SIGCONT` only when this invocation actually succeeded in broadcasting `SIGSTOP`; explicit `SIGSTOP` and `SIGCONT` requests remain unchanged. Production commit `a202b14f2840366d923a4e6e9563eee7688bd934`, with GNU89/`-Werror`/ASan/UBSan policy coverage. Initial exact-SHA workflow #48571282603 compiled and exercised the killall5 policy regression successfully, then failed in the Python source checker because its new comment used the C-style `//` marker. Checker-only correction `3b45e82100a817b4382fe099bab80be6b53ee893` changed that marker to `#`; exact rerun #48571557314 PASS (45/45 steps), including the production source contract. HTTPD #48571557461, process lifecycle inventory #48571282498, AI handoff #48571282587 and NVRAM transaction audit #48571282668 PASS. XY-C1 firmware validation #48571282517 remained in `Build XY-C1` at the last poll; no firmware or router-runtime result is claimed.
 
-Active bounded task: ensure changing the DHCP dynamic-route acceptance toggle immediately reconciles installed routes. `Advanced_GWStaticRoute_Content.asp` previously selected `Apply` whenever static routes were disabled, even when `dr_enable_x` changed. Since `control_dhcp_routes()` gates additions on that setting and keeps already-installed routes in the owner manifest until a WAN restart/teardown, turning acceptance off left the old DHCP routes active. The page now compares the submitted toggle with its saved NVRAM value and selects the existing `Restart` path for either on/off transition; the static-route-enabled path is unchanged. Exact-SHA static-route UI Actions are pending after commit.
+Completed bounded task: changing the DHCP dynamic-route acceptance toggle now immediately reconciles installed routes. `Advanced_GWStaticRoute_Content.asp` compares the submitted `dr_enable_x` selection with its saved NVRAM value and selects the existing `Restart` path for either transition; static-route-enabled behavior remains unchanged. Production commit `a1ab4b5c0b8aed66697cf50578c95c061b6b1761`; static-route UI workflow #48572576550 PASS, process lifecycle inventory #48572576512 PASS, AI handoff #48572576568 PASS. Exact XY-C1 firmware run #48572576608 was still running at last poll; no firmware result is claimed.
+
+Active bounded task: prevent failed init fork/vfork calls from poisoning the inittab PID field. `run()` logged a failed fork but returned `-1`; RESPAWN/ASKFIRST callers stored that value in `init_action.pid`, where it both prevented future respawns and could later be passed to `kill(-1, SIGTERM)` during inittab removal. On Linux that negative target has broad process-group/system semantics, so an allocation-pressure fork failure could become a destructive signal broadcast. The parent/error path now unblocks signals and normalizes nonpositive fork results to PID 0, so later loops may retry and stale-entry cleanup never sees the invalid negative PID. GNU89/ASan/UBSan fixture and production source contract are included; exact-SHA init Actions are pending after commit.
 
 ### Completed production work
 
@@ -56,9 +58,9 @@ Active bounded task: ensure changing the DHCP dynamic-route acceptance toggle im
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-main Actions for the DHCP dynamic-route toggle fix. Require `static-route-ui.yml` to pass and verify it exercised `check_static_route_ui.py`; diagnose any failure from that run's log.
-2. Confirm the page compares the current `dr_enable_x` radio selection against the saved `RouterConfig/dr_enable_x` value, selecting `Restart` only when that value changes or static routes are enabled.
-3. Continue the classless DHCP route application/partial-failure cleanup audit around `control_dhcp_routes()`, `udhcpc_bound()` and `udhcpc_viptv_bound()`. The route parser, owner-manifest rollback and retry-marker flows were inspected but no defect was established there yet.
+1. Inspect exact-SHA BusyBox PID1 reap queue workflow triggered by the fork failure fix. Require the new GNU89/`-Werror`/ASan/UBSan PID normalization fixture and the source contract to pass; diagnose any failure from that run's job log.
+2. Confirm `run()` returns 0 on fork/vfork failure after unblocking signals, while positive child PIDs are preserved and PID 0 remains the child path.
+3. Continue the init lifecycle audit with a separate generation-fenced review of delayed `FEATURE_KILL_DELAY` SIGKILL handling; its current forked timer child retains PID values after the parent can reap them, so only the same procfs start-time generation may receive the delayed SIGKILL.
 4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
@@ -144,9 +146,9 @@ Continue the same development line across conversations. Use Git data APIs to cr
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-main Actions for the DHCP dynamic-route toggle fix. Require `static-route-ui.yml` to pass and verify it exercised `check_static_route_ui.py`; diagnose any failure from that run's log.
-2. Confirm the page compares the current `dr_enable_x` radio selection against the saved `RouterConfig/dr_enable_x` value, selecting `Restart` only when that value changes or static routes are enabled.
-3. Continue the classless DHCP route application/partial-failure cleanup audit around `control_dhcp_routes()`, `udhcpc_bound()` and `udhcpc_viptv_bound()`. The route parser, owner-manifest rollback and retry-marker flows were inspected but no defect was established there yet.
+1. Inspect exact-SHA BusyBox PID1 reap queue workflow triggered by the fork failure fix. Require the new GNU89/`-Werror`/ASan/UBSan PID normalization fixture and the source contract to pass; diagnose any failure from that run's job log.
+2. Confirm `run()` returns 0 on fork/vfork failure after unblocking signals, while positive child PIDs are preserved and PID 0 remains the child path.
+3. Continue the init lifecycle audit with a separate generation-fenced review of delayed `FEATURE_KILL_DELAY` SIGKILL handling; its current forked timer child retains PID values after the parent can reap them, so only the same procfs start-time generation may receive the delayed SIGKILL.
 4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint

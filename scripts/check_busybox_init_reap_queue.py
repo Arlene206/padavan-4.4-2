@@ -11,6 +11,8 @@ QUEUE = (INIT_DIR / "init_reap_queue.h").read_text()
 TEST = (INIT_DIR / "tests/init_reap_queue.c").read_text()
 SIGNAL_PENDING = (INIT_DIR / "init_signal_pending.h").read_text()
 SIGNAL_TEST = (INIT_DIR / "tests/init_signal_pending.c").read_text()
+SPAWN_POLICY = (INIT_DIR / "init_spawn_policy.h").read_text()
+SPAWN_TEST = (INIT_DIR / "tests/init_spawn_policy.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/busybox-init-reap-queue.yml").read_text()
 
 
@@ -213,3 +215,24 @@ assert "tests/init_signal_pending.c" in WORKFLOW
 assert "Compile and run delayed signal accumulator regression" in WORKFLOW
 
 print("BusyBox PID1 deferred reap queue and signal-context contract: PASS")
+
+
+# fork()/vfork() failures must never be stored as negative inittab PIDs.
+spawn = section(SOURCE, "static pid_t run(const struct init_action *a)", "static struct init_action *mark_terminated(pid_t pid)")
+assert "if (pid != 0)" in spawn
+assert "if (pid < 0)" in spawn
+assert spawn.index("if (pid < 0)") < spawn.index("sigprocmask_allsigs(SIG_UNBLOCK)")
+assert "return init_spawn_action_pid(pid);" in spawn
+assert "return pid;" not in spawn
+assert "return fork_result > 0 ? fork_result : 0;" in SPAWN_POLICY
+for test_name in (
+    "test_successful_child_pid_is_preserved",
+    "test_child_result_is_not_recorded_as_parent_pid",
+    "test_fork_failure_is_normalized_to_no_child",
+):
+    assert f"static void {test_name}(void)" in SPAWN_TEST, test_name
+    assert f"{test_name}();" in SPAWN_TEST, test_name
+assert "init_spawn_policy.h" in WORKFLOW
+assert "tests/init_spawn_policy.c" in WORKFLOW
+assert "Compile and run fork failure PID normalization regression" in WORKFLOW
+print("BusyBox init fork failure PID normalization source contract: PASS")

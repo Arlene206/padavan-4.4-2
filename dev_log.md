@@ -1,3 +1,12 @@
+## 2026-12-10 — Normalize BusyBox init fork failures before storing action PIDs
+
+- Parent main: `a1ab4b5c0b8aed66697cf50578c95c061b6b1761`. `run()` returned `-1` when fork/vfork failed. A RESPAWN/ASKFIRST caller wrote that negative value into `init_action.pid`, suppressing future respawns. If the action was later removed from inittab, the cleanup loop treated any nonzero PID as valid and could execute `kill(-1, SIGTERM)`, a broad signal target.
+- Normalize every nonpositive parent-side fork result to PID 0, preserve positive child PIDs, and keep the child-side zero path unchanged. The error branch always restores the signal mask before returning, so future main-loop iterations may retry the service.
+- Add a standalone policy helper, GNU89/`-Werror`/ASan/UBSan truth-table regression, workflow compile/run step and a production `run()` source contract.
+- Exact-SHA BusyBox PID1 Actions are pending after atomic commit. No firmware build or physical-router test claimed.
+
+---
+
 ## 2026-12-10 — Restart route reconciliation when DHCP-route acceptance changes
 
 - Parent main: `117620ef975e3956d2bb0ac2ec6fdfe597aab94c`. The gateway/static-route page used `action_mode=Apply` whenever static routes were disabled, even if the DHCP dynamic-route setting `dr_enable_x` changed. That setting is checked only when `control_dhcp_routes()` adds a route; turning it off does not itself remove already-installed DHCP routes from the owner manifest. Without a WAN restart, those routes remained active contrary to the new setting.

@@ -121,6 +121,7 @@
 #include "reboot.h"
 #include "init_reap_queue.h" /* reboot() constants */
 #include "init_signal_pending.h"
+#include "init_spawn_policy.h"
 
 #if DEBUG_SEGV_HANDLER
 # undef _GNU_SOURCE
@@ -470,11 +471,11 @@ static pid_t run(const struct init_action *a)
 		pid = fork();
 	else
 		pid = vfork();
-	if (pid < 0)
-		message(L_LOG | L_CONSOLE, "can't fork");
-	if (pid) {
+	if (pid != 0) {
+		if (pid < 0)
+			message(L_LOG | L_CONSOLE, "can't fork");
 		sigprocmask_allsigs(SIG_UNBLOCK);
-		return pid; /* Parent or error */
+		return init_spawn_action_pid(pid);
 	}
 
 	/* Child */
