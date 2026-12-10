@@ -1754,6 +1754,43 @@ jobs:
               (rc / "wireless_radio_policy.h").read_text()
           )
 
+          # A failed interface-down operation must not detach a still-live
+          # bridge port. All startup cleanup calls state bridge ownership.
+          disable_body = function_body(
+              source,
+              "wireless_startup_disable_interface(void *opaque, const char *ifname)",
+          )
+          compact_disable = "".join(disable_body.split())
+          assert (
+              "if(context&&context->bridge_managed)"
+              "returnwireless_stop_interface(ifname,ifname);"
+          ) in compact_disable
+          wrapper = function_body(
+              source,
+              "wireless_startup_disable_interfaces(int *all_started,",
+          )
+          compact_wrapper = "".join(wrapper.split())
+          assert "context.bridge_managed=!!bridge_managed;" in compact_wrapper
+          assert "wireless_startup_disable_interface,&context,*all_started" in compact_wrapper
+
+          for signature in (
+              "start_wifi_ap_wl(int radio_on)",
+              "start_wifi_wds_wl(int radio_on)",
+              "start_wifi_wds_rt(int radio_on)",
+              "start_wifi_apcli_wl(int radio_on)",
+              "start_wifi_apcli_rt(int radio_on)",
+          ):
+              body = function_body(source, signature)
+              for match in re.finditer(
+                  r"wireless_startup_disable_interfaces\\((.*?)\\);", body, re.S
+              ):
+                  args = "".join(match.group(1).split())
+                  assert args.count(",") >= 3, (signature, args)
+
+          assert "wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS3, 0)" not in (
+              function_body(source, "start_wifi_wds_wl(int radio_on)")
+          )
+
           # The periodic iNIC health check must surface failed recovery commands.
           inic_check = function_body(source, "check_inic_mii_rebooted(void)")
           assert "int\ncheck_inic_mii_rebooted(void)" in source

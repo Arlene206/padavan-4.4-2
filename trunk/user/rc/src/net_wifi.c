@@ -470,14 +470,27 @@ static const char *const wireless_rt_apcli_ifnames[] = {
 	IFNAME_2G_APCLI
 };
 
+typedef struct wireless_startup_disable_context {
+	int bridge_managed;
+} wireless_startup_disable_context_t;
+
 static int
 wireless_startup_disable_interface(void *opaque, const char *ifname)
 {
+	wireless_startup_disable_context_t *context =
+		(wireless_startup_disable_context_t *)opaque;
 	int status;
 
-	(void)opaque;
 	if (!ifname || !ifname[0])
 		return 0;
+
+	/*
+	 * Keep an interface attached while it may still be up. The shared stop
+	 * helper detaches bridge-managed ports only after the down request is
+	 * confirmed; the RT3352 iNIC AP-client path is not bridge-managed.
+	 */
+	if (context && context->bridge_managed)
+		return wireless_stop_interface(ifname, ifname);
 
 	status = wif_control(ifname, 0);
 	if (!wireless_radio_interface_stop_succeeded(status)) {
@@ -492,13 +505,16 @@ wireless_startup_disable_interface(void *opaque, const char *ifname)
 static void
 wireless_startup_disable_interfaces(int *all_started,
 				    const char *const *ifnames,
-				    size_t count)
+				    size_t count, int bridge_managed)
 {
+	wireless_startup_disable_context_t context;
+
 	if (!all_started)
 		return;
+	context.bridge_managed = !!bridge_managed;
 	*all_started = wireless_radio_disable_interfaces(
 		ifnames, count, wireless_startup_disable_interface,
-		NULL, *all_started);
+		&context, *all_started);
 }
 
 typedef struct wireless_apcli_cleanup_context {
@@ -2158,9 +2174,8 @@ start_wifi_ap_wl(int radio_on)
 	{
 		wireless_startup_disable_interfaces(
 			&all_started, wireless_wl_ap_ifnames,
-			sizeof(wireless_wl_ap_ifnames) / sizeof(wireless_wl_ap_ifnames[0]));
-		wireless_bridge_membership_record(&all_started, IFNAME_5G_GUEST, 0);
-		wireless_bridge_membership_record(&all_started, IFNAME_5G_MAIN, 0);
+			sizeof(wireless_wl_ap_ifnames) / sizeof(wireless_wl_ap_ifnames[0]),
+			1);
 	}
 
 	mlme_status = mlme_state_wl(radio_on);
@@ -2320,9 +2335,8 @@ start_wifi_ap_rt(int radio_on)
 #else
 		wireless_startup_disable_interfaces(
 			&all_started, wireless_rt_ap_ifnames,
-			sizeof(wireless_rt_ap_ifnames) / sizeof(wireless_rt_ap_ifnames[0]));
-		wireless_bridge_membership_record(&all_started, IFNAME_2G_GUEST, 0);
-		wireless_bridge_membership_record(&all_started, IFNAME_2G_MAIN, 0);
+			sizeof(wireless_rt_ap_ifnames) / sizeof(wireless_rt_ap_ifnames[0]),
+			1);
 #endif
 	}
 
@@ -2435,8 +2449,7 @@ start_wifi_wds_wl(int radio_on)
 				wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS3, 1);
 		} else {
 			wireless_startup_disable_interfaces(
-				&all_started, &wireless_wl_wds_ifnames[0], 1);
-			wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS3, 0);
+				&all_started, &wireless_wl_wds_ifnames[0], 1, 1);
 		}
 		if (wireless_radio_wds_interface_selected(wds_count, 2)) {
 			interface_started = wif_control_success(IFNAME_5G_WDS2, 1);
@@ -2445,8 +2458,7 @@ start_wifi_wds_wl(int radio_on)
 				wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS2, 1);
 		} else {
 			wireless_startup_disable_interfaces(
-				&all_started, &wireless_wl_wds_ifnames[1], 1);
-			wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS2, 0);
+				&all_started, &wireless_wl_wds_ifnames[1], 1, 1);
 		}
 		if (wireless_radio_wds_interface_selected(wds_count, 1)) {
 			interface_started = wif_control_success(IFNAME_5G_WDS1, 1);
@@ -2455,8 +2467,7 @@ start_wifi_wds_wl(int radio_on)
 				wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS1, 1);
 		} else {
 			wireless_startup_disable_interfaces(
-				&all_started, &wireless_wl_wds_ifnames[2], 1);
-			wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS1, 0);
+				&all_started, &wireless_wl_wds_ifnames[2], 1, 1);
 		}
 		if (wireless_radio_wds_interface_selected(wds_count, 0)) {
 			interface_started = wif_control_success(IFNAME_5G_WDS0, 1);
@@ -2466,8 +2477,7 @@ start_wifi_wds_wl(int radio_on)
 			}
 		} else {
 			wireless_startup_disable_interfaces(
-				&all_started, &wireless_wl_wds_ifnames[3], 1);
-			wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS0, 0);
+				&all_started, &wireless_wl_wds_ifnames[3], 1, 1);
 		}
 		if (!all_started)
 			goto cleanup_wds;
@@ -2477,11 +2487,8 @@ start_wifi_wds_wl(int radio_on)
 cleanup_wds:
 	wireless_startup_disable_interfaces(
 		&all_started, wireless_wl_wds_ifnames,
-		sizeof(wireless_wl_wds_ifnames) / sizeof(wireless_wl_wds_ifnames[0]));
-	wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS3, 0);
-	wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS2, 0);
-	wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS1, 0);
-	wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS0, 0);
+		sizeof(wireless_wl_wds_ifnames) / sizeof(wireless_wl_wds_ifnames[0]),
+		1);
 	if (mode_status != 0)
 		return wireless_radio_status_merge(-mode_status,
 					   wireless_radio_startup_result(all_started));
@@ -2535,10 +2542,12 @@ start_wifi_wds_rt(int radio_on)
 #endif
 			}
 		} else {
+			#if !defined(USE_RT3352_MII)
 			wireless_startup_disable_interfaces(
-				&all_started, &wireless_rt_wds_ifnames[0], 1);
-#if !defined(USE_RT3352_MII)
-			wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS3, 0);
+				&all_started, &wireless_rt_wds_ifnames[0], 1, 1);
+#else
+			wireless_startup_disable_interfaces(
+				&all_started, &wireless_rt_wds_ifnames[0], 1, 0);
 #endif
 		}
 		if (wireless_radio_wds_interface_selected(wds_count, 2)) {
@@ -2550,10 +2559,12 @@ start_wifi_wds_rt(int radio_on)
 #endif
 			}
 		} else {
+			#if !defined(USE_RT3352_MII)
 			wireless_startup_disable_interfaces(
-				&all_started, &wireless_rt_wds_ifnames[1], 1);
-#if !defined(USE_RT3352_MII)
-			wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS2, 0);
+				&all_started, &wireless_rt_wds_ifnames[1], 1, 1);
+#else
+			wireless_startup_disable_interfaces(
+				&all_started, &wireless_rt_wds_ifnames[1], 1, 0);
 #endif
 		}
 		if (wireless_radio_wds_interface_selected(wds_count, 1)) {
@@ -2565,10 +2576,12 @@ start_wifi_wds_rt(int radio_on)
 #endif
 			}
 		} else {
+			#if !defined(USE_RT3352_MII)
 			wireless_startup_disable_interfaces(
-				&all_started, &wireless_rt_wds_ifnames[2], 1);
-#if !defined(USE_RT3352_MII)
-			wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS1, 0);
+				&all_started, &wireless_rt_wds_ifnames[2], 1, 1);
+#else
+			wireless_startup_disable_interfaces(
+				&all_started, &wireless_rt_wds_ifnames[2], 1, 0);
 #endif
 		}
 		if (wireless_radio_wds_interface_selected(wds_count, 0)) {
@@ -2580,10 +2593,12 @@ start_wifi_wds_rt(int radio_on)
 #endif
 			}
 		} else {
+			#if !defined(USE_RT3352_MII)
 			wireless_startup_disable_interfaces(
-				&all_started, &wireless_rt_wds_ifnames[3], 1);
-#if !defined(USE_RT3352_MII)
-			wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS0, 0);
+				&all_started, &wireless_rt_wds_ifnames[3], 1, 1);
+#else
+			wireless_startup_disable_interfaces(
+				&all_started, &wireless_rt_wds_ifnames[3], 1, 0);
 #endif
 		}
 		if (!all_started)
@@ -2592,14 +2607,16 @@ start_wifi_wds_rt(int radio_on)
 	}
 
 cleanup_wds:
+#if !defined(USE_RT3352_MII)
 	wireless_startup_disable_interfaces(
 		&all_started, wireless_rt_wds_ifnames,
-		sizeof(wireless_rt_wds_ifnames) / sizeof(wireless_rt_wds_ifnames[0]));
-#if !defined(USE_RT3352_MII)
-	wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS3, 0);
-	wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS2, 0);
-	wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS1, 0);
-	wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS0, 0);
+		sizeof(wireless_rt_wds_ifnames) / sizeof(wireless_rt_wds_ifnames[0]),
+		1);
+#else
+	wireless_startup_disable_interfaces(
+		&all_started, wireless_rt_wds_ifnames,
+		sizeof(wireless_rt_wds_ifnames) / sizeof(wireless_rt_wds_ifnames[0]),
+		0);
 #endif
 	if (mode_status != 0)
 		return wireless_radio_status_merge(-mode_status,
@@ -2672,8 +2689,8 @@ start_wifi_apcli_wl(int radio_on)
 	} else {
 		wireless_startup_disable_interfaces(
 			&all_started, wireless_wl_apcli_ifnames,
-			sizeof(wireless_wl_apcli_ifnames) / sizeof(wireless_wl_apcli_ifnames[0]));
-		wireless_bridge_membership_record(&all_started, ifname_apcli, 0);
+			sizeof(wireless_wl_apcli_ifnames) / sizeof(wireless_wl_apcli_ifnames[0]),
+			1);
 	}
 #endif
 #if BOARD_HAS_5G_RADIO
@@ -2757,10 +2774,8 @@ start_wifi_apcli_rt(int radio_on)
 else {
 		wireless_startup_disable_interfaces(
 			&all_started, wireless_rt_apcli_ifnames,
-			sizeof(wireless_rt_apcli_ifnames) / sizeof(wireless_rt_apcli_ifnames[0]));
-#if !defined(USE_RT3352_MII)
-		wireless_bridge_membership_record(&all_started, ifname_apcli, 0);
-#endif
+			sizeof(wireless_rt_apcli_ifnames) / sizeof(wireless_rt_apcli_ifnames[0]),
+			bridge_managed);
 	}
 
 	return wireless_radio_startup_result(all_started);
