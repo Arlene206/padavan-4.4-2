@@ -197,4 +197,5 @@ assert "func_status()" in source and 'status)\n\tfunc_status\n\t;;' in source
 assert "func_status || fail" in test
 assert 'if func_status > "$TMP_DIR/spoof-status.out"' in test
 assert 'if func_status > "$TMP_DIR/unreadable-config-status.out"' in test
+assert 'Usage: $0 {status|start|stop|reload|restart}' in source
 print("Transmission C/shell identity integration contract: PASS")

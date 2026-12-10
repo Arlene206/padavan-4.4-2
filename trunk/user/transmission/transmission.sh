@@ -1049,7 +1049,7 @@ restart)
 	func_start
 	;;
 *)
-	echo "Usage: $0 {start|stop|reload|restart}"
+	echo "Usage: $0 {status|start|stop|reload|restart}"
 	exit 1
 	;;
 esac
