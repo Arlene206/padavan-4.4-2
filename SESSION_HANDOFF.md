@@ -1,20 +1,12 @@
-
-
-## 2026-12-10 follow-up — Preserve active WISP semantics separately
-
-A follow-up review caught an API-contract regression in the first radio-independent WISP identity change: `get_apcli_wisp_ifname_status()` is also used by manual reassociation and USB-modem selection, which need an ACTIVE APCLI and must continue to treat `radio_x=0` as inactive. The WAN restart/migration paths instead need CONFIGURED identity even after radio-off. The correction on current main `c0e3f5f622dfdd10068755de51f626f5867637b7` separates these contracts: `wireless_apcli_wisp_band_status()` plus `wireless_apcli_wisp_snapshot_status()` remain radio-independent for WAN teardown; new `wireless_apcli_wisp_active_band_status()` and `wireless_apcli_wisp_active_snapshot_status()` keep the old staged radio gate; public `get_apcli_wisp_ifname_status()` uses the active snapshot; `get_apcli_wan_snapshot_status()` continues to use configured identity. The pure-policy regression `test_apcli_wisp_active_resolve_preserves_radio_gate()` covers radio-off short-circuiting and staged read errors. Source guards were updated in the wireless identity, modem WAN and guest-LAN checkers.
-
-Exact-head Actions for `c0e3f5f622dfdd10068755de51f626f5867637b7`: WAN route operation status regression #48478574224: completed/success; XY-C1 Firmware Validation #48478574146: in_progress; Process inventory and lifecycle fail-closed regression #48478574227: in_progress; HTTPD Authentication and Security Regression #48478574221: completed/success; Firewall Startup Stability Regression #48478574209: completed/success; WAN DHCP callback state stability regression #48478574213: completed/success; USB modem WDM/NDIS physical identity stability #48478574884: completed/success; Wireless radio state regression #48478574165: completed/success.
-
-Updated: 2026-12-10 UTC (2026-12-09 America/New_York)
+# Current session handoff — 2026-12-10 UTC
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Production/checker baseline: `1fe0c6bba4a1496758ba72e1a138920bb3d1972c`; the latest live `main` before this handoff repair is documentation checkpoint `9082be972fb4985a455d5040db4acdf9210a2bf8`.
-- Latest production-source commit in this slice: `61bef523790847574258c69fb8cd3ee4cb58092d`; later commits listed below are source-checker corrections and handoff updates.
-- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (confirmed unchanged at checkpoint; do not modify).
-- Work stayed on `main`, using complete trees, one commit per logical slice and non-force `update_ref(expected_sha=...)`. No force push or development branch was used.
+- Live `main`: `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196`.
+- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Do not modify it.
+- Production-source change in this session: `2d92f8614d6fd93bd3e6e440f8c693c664eeb2eb`. Descendants `08135e84d64a5d0e71ee48e3c0bfec4b6eeba8c1` and `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196` respectively fix helper-comment ownership and the workflow's header lookup; neither changes production behavior.
+- All changes were committed to `main` as complete Git trees using non-force compare-and-swap updates. No force push or development branch was used.
 
 ## Mandatory handoff checkpoint
 
@@ -22,48 +14,39 @@ The checkpoint is mandatory; a document edit is conditional.
 
 Before ending every session, inspect live `main` and the immutable backup reference, compare the production/checker baseline and the active task with the live tree, and verify relevant Actions against their exact `head_sha`. Record completed, failed, cancelled and still-pending checks accurately, along with the validation boundary and the next source-level action. A pending check does not block independent work. When all checkpoint facts and the first action remain accurate, explicitly conclude the checkpoint without a file change or no-op commit.
 
+
 ## Active task
 
-This session fixed a concrete AP-client WISP/WAN restart regression and then made all relevant source checks reflect the shared transactional API.
+Fix the 802.1X authenticator startup race in `trunk/user/rc/src/net_wifi.c`.
 
-- **Preserve WISP identity across radio-off targets:** manual radio control persists `wl_radio_x`/`rt_radio_x` before restart reconciliation. The previous WISP detector treated the radio target as part of WISP identity, so a just-disabled WISP radio could be misclassified as “not WISP”; reconciliation could then run `full_restart_wan()` and try to restart WAN through the disabled APCLI. Commit `44828d5a79f485a031d7a253e8a3b4a891e5bd6c` makes identity depend on STA mode, WISP selector and SSID, independent of the radio target. The policy regression covers a selected WISP while the radio target is off.
-- **Stop WAN when the selected APCLI is unavailable:** commit `73c0da5ac4580cb67c2d0db2d31ae0aa4a567e27` adds explicit tests for a disabled selected radio, peer-band DBDC restart and startup failure; these conditions must choose the WAN STOP action.
-- **Read MAN and WISP as one NVRAM generation:** commit `cd963fa6b981b933524fc37d8915b31fd9b0a4cd` replaced separate reads in `check_apcli_wan_reconcile()` with one checked NVRAM transaction. The previous WAN `wan0_ifname` and configured WISP interface are compared only when taken from the same generation.
-- **Reuse the same atomic snapshot during WISP migration:** commit `61bef523790847574258c69fb8cd3ee4cb58092d` promotes the helper to `get_apcli_wan_snapshot_status()`, declares it in `rc.h`, and changes `config_apcli_wisp()` to consume that same API. `include_man_without_wisp=1` makes reconciliation always capture MAN; `0` preserves the migration short-circuit when no WISP is configured. Snapshot read/close failures clear both outputs and fail closed.
-- Source-checker corrections: `de553a22b9a3748faf2fc7c418d913b0773b49b1` fixes the dedicated wireless checker signature; `8d6fb009202f717cf817f57c3f89faa2fc0e23d8` and `1fe0c6bba4a1496758ba72e1a138920bb3d1972c` align the WAN DNS source checker with the transactional WISP migration API. `1fe0c6...` is the latest code/checker main SHA before this docs-only checkpoint.
+- `find_wlan_if_up()` scans multiple VIFs through a boolean helper that can collapse a failed interface-flags probe into “down”. The authenticator, however, is bound to the exact main AP VIF: `IFNAME_5G_MAIN` for `rt2860apd` and `IFNAME_2G_MAIN` for `rtinicapd`.
+- Commit `63fa1ad95404dbc9deb8b5f8d54b856a1c097f10` added checked exact-main-AP probes before generic VIF discovery. Commit `e427166b513c8cf75a06129fa898f79b0479a32b` added a second checked probe after discovery.
+- Review found the remaining TOCTOU case: the main AP could be UP at the first probe, go down during VIF scanning, and leave a guest VIF UP. The second probe would then mark the main AP not-ready and silently skip the authenticator. Commit `2d92f8614d6fd93bd3e6e440f8c693c664eeb2eb` snapshots the first result and fails startup with `ENETDOWN` if an initially-ready main AP is no longer ready after the scan. This leaves the existing restart/boot rollback path responsible for cleanup.
+- The pure policy `wireless_radio_main_ap_recheck_status()` is covered by `test_wireless_radio_main_ap_recheck_detects_up_to_down_race()`: stable-UP, UP→DOWN, initially-down, and DOWN→UP cases. The focused source contract verifies both bands' probe/snapshot/recheck/daemon ordering.
+- `08135e84d64a5d0e71ee48e3c0bfec4b6eeba8c1` fixes the placement of the helper comments. `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196` fixes the workflow to read the helper from `wireless_radio_policy.h`, not the separate authentication-mode policy header.
+- Prior WISP work remains complete: configured identity is kept distinct from active APCLI identity (`d1b0fce160e6d1074d13b7ccf5471f9e28143cc0`); checker alignment is `c0e3f5f622dfdd10068755de51f626f5867637b7`. Earlier same-generation MAN/WISP snapshot work is recorded in the historical handoff below.
 
 ## Exact validation state
 
-- Current exact-head SHA `1fe0c6bba4a1496758ba72e1a138920bb3d1972c`: WAN route operation status `#48477251412` PASS; HTTPD Authentication/Security `#48477251416` PASS. The WAN route job ran the WAN DNS checked-read source checker and completed its remaining policy checks successfully.
-- Wireless restart NVRAM marker `#48477035596` PASS on checker-corrected descendant `de553a22b9a3748faf2fc7c418d913b0773b49b1`.
-- Wireless radio state `#48476980560`, USB modem identity `#48476980169`, USB storage hotplug `#48476980192`, and process inventory/lifecycle `#48476980498` PASS on source SHA `61bef523790847574258c69fb8cd3ee4cb58092d`.
-- Exact source SHA `61bef523790847574258c69fb8cd3ee4cb58092d` XY-C1 Firmware Validation `#48476980228` remains `in_progress` at the Build XY-C1 step as of the latest poll; TRX verification and artifact upload have not started. NVRAM transaction boundary audit `#48476980501` completed `success` (all 23 steps passed).
-- Earlier failed runs on `61bef...` were checker-contract failures, not reported production-C compile/test failures: wireless marker `#48476980199` was fixed by `de553...`; WAN route `#48476980355` was fixed by `8d6fb...` plus final string/whitespace correction `1fe0c6...`. Use the later exact-head PASS results above.
-- The unrelated XY-C1 run `#48476598002` on earlier source SHA `9c9647...` was also still running at last poll; it does not supersede the later source SHA build.
-- No physical-router validation was performed. Host policy/source tests do not prove hardware behavior. No completed XY-C1/TRX/artifact result is claimed yet for source SHA `61bef...`.
+All run IDs below were checked against their exact `head_sha`.
+
+- Latest main SHA `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196`: Wireless radio state regression `#48481367282` PASS (all steps, including compilation/execution of policy regressions and 802.1X source-contract checks); AI handoff documentation contract `#48481367292` PASS; HTTPD Authentication/Security `#48481367300` PASS; workflow file-size guard `#48481367373` PASS.
+- The wireless workflow initially failed on prior head `08135e84d64a5d0e71ee48e3c0bfec4b6eeba8c1` (`#48481196667`) because the new helper assertion accidentally referenced the unrelated `wireless_auth_mode_policy.h` content variable. The workflow-only correction in `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196` reads `wireless_radio_policy.h`; the exact-head wireless rerun `#48481367282` passed.
+- Exact production-input SHA `2d92f8614d6fd93bd3e6e440f8c693c664eeb2eb`: XY-C1 Firmware Validation `#48481104260` is still `in_progress`. All pre-build steps through “Verify 802.1x session timer callback declaration” passed; “Build XY-C1” has not completed, and TRX verification/artifact upload are not yet complete. Do not claim L3 until Build, TRX verification and artifact upload all pass for this same production SHA.
+- XY-C1 run `#48481367286` on later workflow-only SHA `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196` completed successfully, but the build detector correctly skipped Build, TRX verification and artifact upload because that commit changed workflow logic only. It is not a substitute for the product-input build `#48481104260`.
+- No physical-router test was performed. L4 is NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 Firmware Validation `#48476980228` and NVRAM transaction boundary audit `#48476980501`, both attached to source SHA `61bef523790847574258c69fb8cd3ee4cb58092d`. Inspect individual job steps/logs; for XY-C1 distinguish build, TRX verification and artifact upload.
-2. If either fails, inspect the exact failing step before changing source; distinguish a source defect from workflow/source-checker drift. Do not repeat the already-fixed WISP identity or MAN/WISP snapshot work.
-3. Continue with a bounded callsite review for any remaining code that compares configured APCLI/WISP identity with `wan0_ifname` using independent reads. Do not merge unrelated values into a shared snapshot unless the code actually makes one cross-key decision.
+1. Poll XY-C1 run `#48481104260` on production-input SHA `2d92f8614d6fd93bd3e6e440f8c693c664eeb2eb`. Inspect its exact job and logs. Confirm Build, TRX verification and artifact upload individually; if any fails, fix the confirmed cause and obtain all three on one production-input SHA.
+2. While that run is pending, continue a bounded source review of the remaining `net_wifi.c` restart/reload/rollback paths and their boot callsites. Do not repeat the already-fixed WISP identity/snapshot audit or the 802.1X main-AP VIF race audit without new evidence.
+3. For the next concrete defect, make a small source + regression slice, run focused GNU89/compatibility checks, commit one complete tree to `main` with a non-forced expected-SHA update, then inspect Actions for that exact commit. Keep independent tasks moving while CI is pending.
 
 ## Verification boundary
 
-- Current production/checker baseline before this docs checkpoint: `1fe0c6bba4a1496758ba72e1a138920bb3d1972c`.
-- Radio-off WISP identity source fix: `44828d5a79f485a031d7a253e8a3b4a891e5bd6c`; STOP-action regression commit: `73c0da5ac4580cb67c2d0db2d31ae0aa4a567e27`.
-- MAN/WISP same-generation snapshot in reconcile: `cd963fa6b981b933524fc37d8915b31fd9b0a4cd`; public shared API + WISP migration integration: `61bef523790847574258c69fb8cd3ee4cb58092d`.
-- Latest WAN source-checker descendant `1fe0c6bba4a1496758ba72e1a138920bb3d1972c`: WAN route #48477251412 PASS; HTTPD #48477251416 PASS.
-- Wireless marker #48477035596 PASS on `de553a22b9a3748faf2fc7c418d913b0773b49b1`; Wireless radio #48476980560, USB modem #48476980169, USB storage #48476980192 and process inventory #48476980498 PASS on `61bef...`.
-- Exact source SHA `61bef...` XY-C1 #48476980228 and NVRAM transaction audit #48476980501 were pending at checkpoint. No target image/TRX/artifact or physical-router validation is claimed.
-- The WAN route and wireless marker failures on the first `61bef...` attempt were stale checker contracts and were repaired; their later exact descendant checks passed. See the current-session section above for run IDs and corrections.
-- Keep the distinction between host policy/source validation, target firmware build, TRX/artifact validation and physical-router validation. No L4 claim.
-
-## Exact first action for the next GPT
-
-1. Poll #48476980228 (XY-C1 Firmware Validation) and #48476980501 (NVRAM transaction boundary audit), both on source SHA `61bef523790847574258c69fb8cd3ee4cb58092d`.
-2. Inspect any failed step/log, fix only confirmed defects and rerun exact-head checks. If still pending, continue an independent bounded callsite review of cross-key MAN/WISP reads.
-3. Do not repeat completed RTL8367C readback, WISP identity or same-generation snapshot audits unless new evidence identifies a regression.
+- Host policy and source-contract validation for the new main-AP race fix: PASS on latest main `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196` (`#48481367282`).
+- Product-source XY-C1 validation is still pending on `2d92f8614d6fd93bd3e6e440f8c693c664eeb2eb` (`#48481104260`). A later workflow-only run skipped the production build.
+- No TRX/artifact result is claimed for the latest production-input change; no physical-router L4 validation is claimed.
 
 # Cross-session execution mandate
 
@@ -79,6 +62,8 @@ This session fixed a concrete AP-client WISP/WAN restart regression and then mad
 - A relevant failed exact-head push check must be triaged. A pending check does not block independent work; record its exact run/SHA and continue.
 - Preserve GNU89/toolchain, ABI, protocol, security and configuration compatibility. Host ASan/UBSan does not establish target or hardware behavior.
 - Update `dev_log.md`, `SESSION_HANDOFF.md` and `REFACTOR_ROADMAP.md` only for material facts that belong in each record. Preserve historical archives.
+
+---
 
 ## 2026-12-09 autonomous maintenance handoff
 

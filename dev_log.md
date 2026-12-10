@@ -1,4 +1,8 @@
+## 2026-12-10 — Fail closed when the 802.1X main AP disappears during VIF discovery
 
+- `start_8021x_wl()` and `start_8021x_rt()` now preserve the first checked main-AP readiness sample, re-probe the exact daemon-bound AP after the generic VIF scan, and abort with `ENETDOWN` if an initially-UP main AP drops while a guest/other VIF remains active. This prevents a stale main-AP sample from starting an authenticator against an unavailable interface.
+- Added `wireless_radio_main_ap_recheck_status()` and GNU89 policy cases for stable-UP, UP→DOWN, initially-down and DOWN→UP. The source contract checks both bands and the fail-closed gate before daemon launch.
+- Exact latest main `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196`: Wireless radio state `#48481367282`, AI handoff `#48481367292`, HTTPD `#48481367300` and workflow size guard `#48481367373` PASS. Exact product-input XY-C1 `#48481104260` on `2d92f8614d6fd93bd3e6e440f8c693c664eeb2eb` remains IN_PROGRESS at the build stage; TRX/artifact are pending. Hardware L4 NOT VERIFIED.
 
 ## 2026-12-10 follow-up — Preserve active WISP semantics separately
 
