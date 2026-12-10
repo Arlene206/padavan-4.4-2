@@ -195,22 +195,22 @@ def extract_function(source: str) -> str:
 def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
 
-main_start = source.find("static void mainloop(int argc, char **argv)\n{")
-if main_start < 0:
-    raise AssertionError("BCrelay mainloop is missing")
-mainloop = source[main_start:]
-if "struct iphdr ip_header_alignment;" not in mainloop:
-    raise AssertionError("packet storage must be aligned for IPv4 headers")
-if "struct udphdr udp_header_alignment;" not in mainloop:
-    raise AssertionError("packet storage must be aligned for UDP headers")
-if "read(cur_ifsnr[i].sock_nr, packet_buf.bytes, sizeof(packet_buf.bytes))" not in mainloop:
-    raise AssertionError("packet read must use aligned packet storage")
-if "bcrelay_parse_ipv4_udp_packet(packet_buf.bytes, (size_t)rlen," not in mainloop:
-    raise AssertionError("packet parser must consume the aligned read buffer")
-if "sendto(cur_ifsnr[j].sock_nr, ip, packet_len," not in mainloop:
-    raise AssertionError("relay must send only the validated IP datagram length")
-if "struct packet *ipp_p" in mainloop or "ipp_p->" in mainloop:
-    raise AssertionError("fixed packet overlay must not return")
+    main_start = source.find("static void mainloop(int argc, char **argv)\\n{")
+    if main_start < 0:
+        raise AssertionError("BCrelay mainloop is missing")
+    mainloop = source[main_start:]
+    if "struct iphdr ip_header_alignment;" not in mainloop:
+        raise AssertionError("packet storage must be aligned for IPv4 headers")
+    if "struct udphdr udp_header_alignment;" not in mainloop:
+        raise AssertionError("packet storage must be aligned for UDP headers")
+    if "read(cur_ifsnr[i].sock_nr, packet_buf.bytes, sizeof(packet_buf.bytes))" not in mainloop:
+        raise AssertionError("packet read must use aligned packet storage")
+    if "bcrelay_parse_ipv4_udp_packet(packet_buf.bytes, (size_t)rlen," not in mainloop:
+        raise AssertionError("packet parser must consume the aligned read buffer")
+    if "sendto(cur_ifsnr[j].sock_nr, ip, packet_len," not in mainloop:
+        raise AssertionError("relay must send only the validated IP datagram length")
+    if "struct packet *ipp_p" in mainloop or "ipp_p->" in mainloop:
+        raise AssertionError("fixed packet overlay must not return")
 
     function = extract_function(source)
     compiler = shutil.which("cc")
