@@ -1,116 +1,47 @@
 # Latest session handoff — 2026-12-10
 
-> Authoritative current checkpoint. Historical snapshots below the archive marker are retained but may be superseded.
+> Authoritative current checkpoint. The historical archive below this marker is retained for context and may contain superseded states.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `4d7bf37d0c2c59d83f569461787778523c06ec9a` — fix(wireless): block boot after incomplete 802.1X rollback.
+- Live `main`: `58599fe2a938d455007c5c56dd37be8cc55f7867` — docs: refresh exact-head session handoff.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
-- Startup protocol recovery and main/backup audit were completed once. Do not repeat broad startup audits.
-- Use one complete Git tree and one commit per logical task; update main with `expected_sha`, `force=false`. Never force-push.
-- Maintain GNU89/uClibc/BusyBox/board compatibility and fail-closed security. Physical-router L4 remains unverified.
+- Startup protocol recovery and branch audit were completed once. Do not repeat broad audits.
+- Every logical task uses one complete Git tree and commit; update main with `expected_sha`, `force=false`. Never force-push.
+- Preserve GNU89/uClibc/BusyBox compatibility, board guards and fail-closed security. Physical-router L4 is unverified.
 
-## Completed production changes
+## Completed production changes in this continuation
 
-- `5d8271250ebcbbf6062221193a4a1acb5faacd9a` / `91d1e908d4584d3ed778ac8d48efa9016e0020de`: USB modeswitch SIGTERM handler now uses only async-signal-safe `_exit(128 + signal)`; exact USB workflow #48667319103 PASS.
-- `09af4f9641d494878deaad7c151bbce21baffdd0`: serialized Aria2 download → extract/patch → configure under parallel make; exact build/path-confinement/MIPS helper workflow #48667875526 PASS.
-- `001a10decba57d84ba3ac8f4cee36b7ee1cfa2ab` and follow-ups: PID 1 `setsid()` / session identity validation; checker and embedded workflow assertions aligned.
-- `4d7bf37d0c2c59d83f569461787778523c06ec9a` — fix(wireless): block boot after incomplete 802.1X rollback; captures 5 GHz/2.4 GHz 802.1X cleanup statuses, gates remaining service startup on successful rollback, and returns PID 1 FATAL before later boot hooks if either authenticator or radio shutdown fails.
+- USB modeswitch: `5d8271250ebcbbf6062221193a4a1acb5faacd9a` plus checker correction `91d1e908d4584d3ed778ac8d48efa9016e0020de`; exact corrected USB workflow #48667319103 PASS.
+- Aria2 parallel preparation chain: `09af4f9641d494878deaad7c151bbce21baffdd0`; exact Aria2 build/path-confinement/MIPS helper workflow #48667875526 PASS.
+- PID 1 session identity: `001a10decba57d84ba3ac8f4cee36b7ee1cfa2ab` with subsequent checker/workflow alignment commits.
+- 802.1X boot rollback candidate: `NOT FOUND` — not found.
+- 802.1X patch is on current main: NO / NOT VERIFIED.
+- Exact source-commit Actions: [].
+- Process lifecycle job detail: [].
+- XY-C1 run detail: null.
 
-## Exact-head Actions
+## Current-head Actions
 
-- #48672587529 `LLTD daemon lifecycle stability regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672587529)
-- #48672587769 `MiniUPnP select descriptor bounds regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672587769)
-- #48672587688 `Process inventory and lifecycle fail-closed regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672587688)
-- #48672587512 `Router mode NVRAM update failure regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672587512)
-- #48672587365 `Telnetd lifecycle serialization regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672587365)
-- #48672587547 `AP-client association status regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672587547)
-- #48672585407 `AI handoff documentation contract`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585407)
-- #48672584949 `AliDDNS signed API transport security regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584949)
-- #48672585009 `USB modem WDM/NDIS physical identity stability`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585009)
-- #48672585551 `HTTPD Authentication and Security Regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585551)
-- #48672585230 `WireGuard lifecycle and key staging regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585230)
-- #48672585542 `VPN server lifecycle stability regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585542)
-- #48672585446 `OpenVPN client credential staging regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585446)
-- #48672585414 `WAN gateway ARP probe socket stability regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585414)
-- #48672585525 `PID 1 mdev hotplug configuration security regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585525)
-- #48672585423 `infosvr packet and signal lifecycle stability regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585423)
-- #48672585462 `WAN DHCP callback state stability regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585462)
-- #48672585267 `FRP asynchronous startup lifecycle regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585267)
-- #48672585433 `RC LED NVRAM status regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585433)
-- #48672585464 `Samba share configuration stability regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585464)
-- #48672585348 `NVRAM transaction boundary audit`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585348)
-- #48672585521 `MiniUPnP network and lease text input safety`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585521)
-- #48672584991 `WAN route operation status regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584991)
-- #48672585392 `MiniUPnP options parser whitespace and pointer safety`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585392)
-- #48672585337 `AdGuardHome config security regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585337)
-- #48672585560 `USB storage hotplug stability regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585560)
-- #48672585436 `RC kernel console loglevel NVRAM failure regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585436)
-- #48672585514 `GPIO button daemon startup and press timing stability regression`: queued (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585514)
-- #48672584816 `MiniUPnP NFQUEUE SSDP packet framing regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584816)
-- #48672585002 `MiniUPnP SSDP M-SEARCH header bounds regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585002)
-- #48672585251 `DNS Forwarder launch path stability regression`: completed/failure (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585251)
-- #48672584785 `Manual DDNS hostname result failure regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584785)
-- #48672584836 `GitHub Actions Workflow File Size Guard`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584836)
-- #48672585494 `Process lifecycle inventory - 4d7bf37d0c2c59d83f569461787778523c06ec9a`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585494)
-- #48672584983 `802.1x event-loop, descriptor and RADIUS safety`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584983)
-- #48672584905 `IPv6 service-type checked-read regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584905)
-- #48672585369 `NFS daemon start and reload lifecycle regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585369)
-- #48672585026 `Crond daemon lifecycle stability regression`: completed/failure (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585026)
-- #48672584918 `rstats persistence and signal lifecycle stability regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584918)
-- #48672584838 `vsftpd configuration publication stability regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584838)
-- #48672584944 `RC timezone environment NVRAM failure regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584944)
-- #48672585097 `miniupnpd atomic configuration publication regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585097)
-- #48672584860 `Inadyn fail-closed lifecycle regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584860)
-- #48672584857 `DNSMasq lifecycle stability regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584857)
-- #48672584869 `Wireless radio state regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584869)
-- #48672584850 `Adbyby download and dnsmasq configuration stability regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584850)
-- #48672585386 `XY-C1 Firmware Validation`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585386)
-- #48672584958 `detect_internet signal lifecycle stability regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584958)
-- #48672585381 `Storage file leaf no-follow regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585381)
-- #48672585378 `Router runtime NVRAM reset failure regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585378)
-- #48672584893 `SkipDBv2 Regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584893)
-- #48672585412 `HTTPD daemon lifecycle stability`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585412)
-- #48672585218 `Shadowsocks proxy process lifecycle regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585218)
-- #48672585063 `networkmap signal lifecycle stability regression`: completed/failure (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585063)
-- #48672585304 `PID 1 notification queue stability regression`: completed/failure (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585304)
-- #48672585242 `WAN IPv4 connectivity status regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585242)
-- #48672585344 `DDNSTO lifecycle stability regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585344)
-- #48672585405 `Firewall Startup Stability Regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585405)
-- #48672585310 `Logger daemon lifecycle serialization regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585310)
-- #48672585562 `watchdog signal lifecycle stability regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585562)
-- #48672585384 `iNIC signal lifecycle stability regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585384)
-- #48672584922 `ZeroTier lifecycle stability regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672584922)
-- #48672585299 `EEPROM MTD exact-read and NAND logical read/write bad-block mapping policy`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585299)
-- #48672585313 `MiniUPnP UDP datagram receive framing regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585313)
-- #48672585590 `detect_link signal lifecycle stability regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585590)
-- #48672585351 `LAN bridge and wireless settle wait regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585351)
-- #48672585255 `AliyunDrive WebDAV lifecycle stability regression`: in_progress (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585255)
-- #48672585394 `SSH detached daemon startup rollback regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585394)
-- #48672585470 `SQM QoS normal boot and lifecycle regression`: completed/failure (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585470)
-- #48672585134 `AP/router mode checked-consumer regression`: completed/success (https://github.com/Arlene206/padavan-4.4-2/actions/runs/48672585134)
-- Process lifecycle run #48672585494: in_progress on `4d7bf37d0c2c59d83f569461787778523c06ec9a`.
-- XY-C1 run #48672585386: in_progress on `4d7bf37d0c2c59d83f569461787778523c06ec9a`.
-- XY-C1 relevant build steps: [{"name":"Cross-build XY-C1 firmware","status":"in_progress","conclusion":null,"steps":[{"name":"Build XY-C1","status":"pending","conclusion":null},{"name":"Verify TRX output","status":"pending","conclusion":null},{"name":"Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9","status":"pending","conclusion":null}]}]
-- XY-C1 artifacts: []
+- No push workflow runs returned for current main.
 
 ## Verification boundary
 
-- A pending or skipped Build, TRX verification or artifact upload is not PASS. L3 requires all three on one exact production SHA.
-- Host-side GNU89/sanitizer tests and source checkers do not replace target firmware verification or physical router L4 validation.
-- If any exact-head workflow fails, inspect the failed job log and fix only the demonstrated cause.
+- A pending or skipped firmware Build, TRX verification or artifact upload is not PASS. L3 requires all three on one exact production SHA.
+- Host-side GNU89/sanitizer tests and source checks do not replace firmware verification or physical-router L4 validation.
+- Failed Actions must be diagnosed from the failed job logs before further edits.
 
 ## Exact first action for the next GPT
 
-1. Verify current live main is still `4d7bf37d0c2c59d83f569461787778523c06ec9a`, then inspect the exact-head process and XY-C1 results above.
-2. Confirm the rollback source-checker and sanitizer test actually ran; if the wireless rollback patch is absent from the current main commit, resume that source slice before unrelated work.
-3. Collect Build, TRX verification and artifact metadata separately; do not report L3 until all pass for the same source SHA.
-4. Continue another distinct caller-backed firmware defect; preserve the frozen backup and avoid re-auditing completed USB/Aria2 work.
+1. Confirm live `main` remains `58599fe2a938d455007c5c56dd37be8cc55f7867`; source commit for the 802.1X rollback is `NOT FOUND`.
+2. If the rollback patch is present, inspect exact-SHA process lifecycle and XY-C1 runs above; fix any concrete failed step. If absent, resume the 802.1X rollback source slice.
+3. Collect Build, TRX verification and artifact metadata separately for one exact firmware source SHA.
+4. Continue another distinct caller-backed source defect without repeating completed USB/Aria2/PID 1 work.
 
 ## Cross-session mandate
 
-Recover once, then implement. Prefer source fixes and regression tests over repeated summaries. Record exact SHAs and honest CI states. Do not ask the user what to do next.
+Recover once, then implement. Prefer source repairs and regression tests over repeated summaries. Record exact SHAs and honest CI states. Preserve the frozen backup and do not ask the user what to do next.
 
 
 # Historical handoff archive — 2026-12-10 (superseded snapshots)
