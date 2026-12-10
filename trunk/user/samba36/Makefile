@@ -18,7 +18,14 @@ all: config_test
 	MAKEFLAGS="$(MAKE_FLAGS)" $(MAKE) -j$(HOST_NCPU) -C $(SRC_NAME)
 
 config_test:
-	( if [ -f ./config_done ]; then \
+	( if [ ! -f ./config_done ] || [ ! -d $(SRC_DIR) ] || \
+		[ Makefile -nt ./config_done ] || \
+		[ $(SRC_DIR).tar.gz -nt ./config_done ] || \
+		find patches -type f -name '*.patch' -newer ./config_done -print | grep -q .; then \
+		rm -f ./config_done || exit 1; \
+		rm -rf $(SRC_DIR) || exit 1; \
+	fi; \
+	if [ -f ./config_done ]; then \
 		echo "the same configuration"; \
 	else \
 		make configure && touch config_done; \

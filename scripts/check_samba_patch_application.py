@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
-"""Ensure Samba source extraction, patching and configure fail closed."""
+"""Ensure Samba patch/configuration failures are visible and cache-safe."""
 
 import os
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 
 MAKEFILE = Path("trunk/user/samba36/Makefile")
 
 
-def main() -> None:
-    makefile = MAKEFILE.read_text(encoding="utf-8")
-    lines = makefile.splitlines()
-
+def check_fail_closed_patch_pipeline(lines: list[str]) -> None:
     tar_line = next(line.strip() for line in lines if "tar -xf $(SRC_DIR).tar.gz" in line)
     patch_line = next(
         line.strip()
@@ -70,7 +68,104 @@ def main() -> None:
         )
         assert "CONFIGURE_CONTINUED" not in result.stdout
 
-    print("Samba source extraction/patch/configure fail-closed contract: PASS")
+
+def check_stale_patch_cache(recipe: str) -> None:
+    with tempfile.TemporaryDirectory(prefix="samba-patch-cache-") as tmp:
+        root = Path(tmp)
+        (root / "patches").mkdir()
+        (root / "patches" / "505.patch").write_text("new patch", encoding="utf-8")
+        (root / "samba-3.6.25").mkdir()
+        (root / "samba-3.6.25" / "stale-source").write_text("stale", encoding="utf-8")
+        (root / "Makefile").write_text("old makefile", encoding="utf-8")
+        (root / "samba-3.6.25.tar.gz").write_text("old archive", encoding="utf-8")
+        marker = root / "config_done"
+        marker.write_text("old config", encoding="utf-8")
+
+        base = time.time() - 100
+        for path in (root / "Makefile", root / "samba-3.6.25.tar.gz", marker):
+            os.utime(path, (base, base))
+        patch = root / "patches" / "505.patch"
+        os.utime(patch, (base + 50, base + 50))
+
+        fake_bin = root / "fake-bin"
+        fake_bin.mkdir()
+        fake_make = fake_bin / "make"
+        fake_make.write_text(
+            "#!/bin/sh" + chr(10)
+            + "if [ -d samba-3.6.25 ]; then exit 17; fi" + chr(10)
+            + "printf called >> configure.calls" + chr(10)
+            + "mkdir -p samba-3.6.25" + chr(10)
+            + "exit 0" + chr(10),
+            encoding="utf-8",
+        )
+        fake_make.chmod(0o755)
+
+        env = os.environ.copy()
+        env["PATH"] = str(fake_bin) + os.pathsep + env.get("PATH", "")
+        result = subprocess.run(
+            ["/bin/sh", "-c", recipe],
+            cwd=root,
+            env=env,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        calls = root / "configure.calls"
+        assert calls.read_text(encoding="utf-8") == "called"
+        assert marker.exists()
+        assert (root / "samba-3.6.25").is_dir()
+
+        # An unchanged patch set keeps the valid extraction/configuration cache.
+        calls.unlink()
+        result = subprocess.run(
+            ["/bin/sh", "-c", recipe],
+            cwd=root,
+            env=env,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert not calls.exists(), "unchanged patch set unexpectedly reconfigured"
+
+        # Removing config_done (the clean/distclean path) must also force
+        # source re-extraction, even when an unpacked tree remains.
+        marker.unlink()
+        result = subprocess.run(
+            ["/bin/sh", "-c", recipe],
+            cwd=root,
+            env=env,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert calls.read_text(encoding="utf-8") == "called"
+
+
+def main() -> None:
+    makefile = MAKEFILE.read_text(encoding="utf-8")
+    lines = makefile.splitlines()
+
+    check_fail_closed_patch_pipeline(lines)
+
+    start = lines.index("config_test:")
+    end = lines.index("configure:")
+    config_lines = [
+        line.strip().rstrip("\\").strip()
+        for line in lines[start + 1:end]
+        if line.strip()
+    ]
+    recipe = " ".join(config_lines).replace("$(SRC_DIR)", "samba-3.6.25")
+    assert "[ ! -f ./config_done ]" in recipe
+    assert "[ ! -d samba-3.6.25 ]" in recipe
+    assert "find patches -type f -name '*.patch' -newer ./config_done" in recipe
+    assert "rm -rf samba-3.6.25" in recipe
+    check_stale_patch_cache(recipe)
+
+    print("Samba patch failure propagation: PASS")
+    print("Samba source-cache invalidation after patch updates: PASS")
 
 
 if __name__ == "__main__":

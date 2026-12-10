@@ -1,3 +1,11 @@
+## 2026-12-10 — Rebuild Samba from source when patch inputs change
+
+- The Samba package previously skipped extraction/patching whenever `samba-3.6.25` already existed. Removing `config_done` via clean/distclean re-ran configure but still reused the old unpacked source; adding or updating a patch could therefore leave the compiled tree stale.
+- `config_test` now invalidates both the configuration marker and unpacked source when the marker is missing, the source directory is absent, or the package Makefile, source archive or any `.patch` input is newer than the marker. The configure path then extracts a clean vendor tree and applies the full patch series.
+- Expanded the host test to run the actual extracted `config_test` shell recipe with a stub configure command, checking stale-patch invalidation, cache reuse when unchanged, and clean-triggered source refresh.
+
+---
+
 ## 2026-12-10 — Use literal nonzero exits for Samba Makefile failure gates
 
 - Replaced the shell-status escape with literal `exit 1` in the Samba package recipe. This avoids GNU Make interpreting an unescaped `$?` automatic variable and gives an unambiguous nonzero result for extraction, patch, configure and bin-directory failures.
