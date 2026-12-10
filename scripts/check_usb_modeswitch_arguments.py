@@ -13,6 +13,7 @@ DRIVER_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_driver_policy.h
 RESET_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_reset_policy.h"
 TRANSFER_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_transfer_policy.h"
 SUCCESS_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_success_policy.h"
+SIGNAL_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_signal_policy.h"
 MAKEFILE = ROOT / "trunk/user/usb-modeswitch/Makefile"
 TEST = ROOT / "trunk/user/usb-modeswitch/tests/argument_bounds.c"
 WORKFLOW = ROOT / ".github/workflows/usb-modeswitch-argument-bounds.yml"
@@ -34,6 +35,7 @@ driver_policy = DRIVER_POLICY.read_text()
 reset_policy = RESET_POLICY.read_text()
 transfer_policy = TRANSFER_POLICY.read_text()
 success_policy = SUCCESS_POLICY.read_text()
+signal_policy = SIGNAL_POLICY.read_text()
 makefile = MAKEFILE.read_text()
 test = TEST.read_text()
 workflow = WORKFLOW.read_text()
@@ -45,6 +47,29 @@ if '#include "usb_modeswitch_argument_policy.h"' not in source:
     fail("production usb_modeswitch.c does not include the bounded argument helper")
 
 normalized_source = re.sub(r"\s+", " ", source)
+
+if '#include "usb_modeswitch_signal_policy.h"' not in source:
+    fail("production usb_modeswitch.c does not include the async-safe SIGTERM policy")
+if "signal(SIGTERM, usb_modeswitch_termination_handler);" not in normalized_source:
+    fail("SIGTERM must use the dedicated async-safe termination handler")
+if "release_usb_device" in source:
+    fail("the old SIGTERM callback still performs unsafe libusb/stdio cleanup")
+if "usb_modeswitch_termination_handler(int signal_number)" not in signal_policy or \
+   "_exit(128 + signal_number);" not in signal_policy:
+    fail("SIGTERM handler must use only _exit with a failure status")
+handler_body = signal_policy.split("usb_modeswitch_termination_handler(int signal_number)", 1)[1]
+handler_body = handler_body.split("}", 1)[0]
+for forbidden in ("libusb_", "fprintf(", "printf(", "SHOW_PROGRESS", "close_all(", "free("):
+    if forbidden in handler_body:
+        fail(f"SIGTERM handler calls non-async-safe operation: {forbidden}")
+if re.search(r"(?<!_)\\bexit\\s*\\(", handler_body):
+    fail("SIGTERM handler must not call exit() from signal context")
+if "test_sigterm_handler_uses_async_safe_termination" not in test or \
+   "USB modeswitch SIGTERM handler async-safe termination policy: PASS" not in test:
+    fail("SIGTERM termination policy must have a fork/wait regression")
+if "usb_modeswitch_signal_policy.h" not in makefile:
+    fail("usb_modeswitch Makefile does not depend on the SIGTERM policy header")
+
 
 if "usb_modeswitch_parse_integer(const char *text, int base," not in policy:
     fail("strict full-token numeric parser is missing")
@@ -765,6 +790,7 @@ for marker in (
     "USB modeswitch message-buffer partial allocation cleanup policy: PASS",
     "USB modeswitch first-interface descriptor bounds policy: PASS",
     "USB modeswitch active configuration descriptor bounds policy: PASS",
+    "USB modeswitch SIGTERM handler async-safe termination policy: PASS",
     "USB modeswitch all-interface alternate-setting preflight policy: PASS",
     "USB modeswitch MBIM VID/PID and bus-device match policy: PASS",
     "USB modeswitch MBIM scan error result policy: PASS",
@@ -820,6 +846,7 @@ required_paths = {
     "trunk/user/usb-modeswitch/usb_modeswitch_reset_policy.h",
     "trunk/user/usb-modeswitch/usb_modeswitch_transfer_policy.h",
     "trunk/user/usb-modeswitch/usb_modeswitch_success_policy.h",
+    "trunk/user/usb-modeswitch/usb_modeswitch_signal_policy.h",
     "trunk/user/usb-modeswitch/tests/argument_bounds.c",
     "scripts/check_usb_modeswitch_arguments.py",
 }

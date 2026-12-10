@@ -1,3 +1,11 @@
+## 2026-12-10 — Make USB modeswitch SIGTERM termination async-signal-safe
+
+- The SIGTERM callback previously called stdio through SHOW_PROGRESS, issued a libusb interface-release request, ran full close_all() cleanup and called exit(0). These operations are not async-signal-safe; interruption during libusb or stdio activity could deadlock or corrupt process state, and the zero exit status could report an interrupted mode switch as successful.
+- Replaced the callback with a dedicated handler that only calls POSIX async-signal-safe _exit(128 + signal). Process termination closes usbfs descriptors so the kernel releases claimed interfaces; cleanup is no longer attempted from signal context. Added a fork/wait regression that verifies SIGTERM exits with a nonzero signal-derived status, plus source/Makefile/workflow contracts.
+- Exact-head GNU89/ASan/UBSan Actions and firmware build status are recorded in the session handoff. Physical-router USB modem behavior remains unverified.
+
+---
+
 ## 2026-12-10 — Correct AP-client association timeout polling bound
 
 - `wait_apcli_connected(..., 3)` used `i <= wait_sec * 2`, performing seven 500 ms sleeps (3.5 seconds) instead of the requested six (3 seconds). The timeout-to-poll conversion is now shared and saturates above `INT_MAX / 2`, avoiding signed multiplication overflow if the helper is reused with a large value.

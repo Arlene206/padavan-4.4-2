@@ -64,6 +64,7 @@
 #include "usb_modeswitch_transfer_policy.h"
 #include "usb_modeswitch_success_policy.h"
 #include "usb_modeswitch_message_alloc_policy.h"
+#include "usb_modeswitch_signal_policy.h"
 #include "usb_modeswitch.h"
 
 
@@ -552,7 +553,7 @@ int main(int argc, char **argv)
 //	output=fopen("/dev/console", "w");
 	output=stdout;
 
-	signal(SIGTERM, release_usb_device);
+	signal(SIGTERM, usb_modeswitch_termination_handler);
 
 	/*
 	 * Parameter parsing, USB preparation/diagnosis, plausibility checks
@@ -2065,16 +2066,6 @@ int read_bulk(int endpoint, unsigned char *buffer, int length)
 		} else
 			SHOW_PROGRESS(output," Response reading failed (error %d)", ret);
 	return ret;
-}
-
-
-void release_usb_device(int __attribute__((unused)) dummy)
-{
-	SHOW_PROGRESS(output,"Program cancelled by system. Bye!\n\n");
-	if (devh)
-		libusb_release_interface(devh, Interface);
-	close_all();
-	exit(0);
 }
 
 

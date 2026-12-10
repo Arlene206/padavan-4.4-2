@@ -2,6 +2,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <signal.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "usb_modeswitch_argument_policy.h"
 #include "usb_modeswitch_driver_policy.h"
@@ -9,6 +13,7 @@
 #include "usb_modeswitch_transfer_policy.h"
 #include "usb_modeswitch_success_policy.h"
 #include "usb_modeswitch_message_alloc_policy.h"
+#include "usb_modeswitch_signal_policy.h"
 #include "usb_modeswitch_dispatcher_argument_policy.h"
 
 #define MESSAGE_CAPACITY 1024
@@ -37,6 +42,34 @@ fail(const char *message)
     fprintf(stderr, "USB modeswitch argument bounds regression: FAIL: %s\n",
             message);
     return 1;
+}
+
+static int
+test_sigterm_handler_uses_async_safe_termination(void)
+{
+    pid_t child;
+    int status;
+
+    child = fork();
+    if (child < 0)
+        return fail("could not fork SIGTERM handler regression child");
+    if (child == 0) {
+        if (signal(SIGTERM, usb_modeswitch_termination_handler) == SIG_ERR)
+            _exit(126);
+        if (raise(SIGTERM) != 0)
+            _exit(125);
+        _exit(124);
+    }
+
+    while (waitpid(child, &status, 0) < 0) {
+        if (errno == EINTR)
+            continue;
+        return fail("could not wait for SIGTERM handler regression child");
+    }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 128 + SIGTERM)
+        return fail("SIGTERM handler did not terminate with the failure status 128 + signal");
+
+    return 0;
 }
 
 static int
@@ -766,6 +799,10 @@ main(void)
     char maximum[MESSAGE_CAPACITY];
     char oversized[MESSAGE_CAPACITY + 1];
     char small[8];
+
+    if (test_sigterm_handler_uses_async_safe_termination() != 0)
+        return 1;
+    puts("USB modeswitch SIGTERM handler async-safe termination policy: PASS");
 
     memset(&guarded, 0, sizeof(guarded));
     guarded.before = 0xa5;
