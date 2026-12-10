@@ -5,6 +5,205 @@
 #include "dhcp_wan_route_transition_policy.h"
 
 
+
+enum {
+	TRANSITION_DELETE_HOST = 1,
+	TRANSITION_DELETE_DEFAULT,
+	TRANSITION_DELETE_DHCP,
+	TRANSITION_RESTORE_ADDRESS,
+	TRANSITION_RESTORE_ROUTES
+};
+
+struct dhcp_wan_route_transition_fixture {
+	int delete_host_status;
+	int delete_default_status;
+	int delete_dhcp_status;
+	int restore_address_status;
+	int restore_routes_status;
+	int order[8];
+	unsigned int call_count;
+};
+
+static int
+dhcp_wan_transition_record(
+	struct dhcp_wan_route_transition_fixture *fixture, int operation,
+	int operation_status)
+{
+	if (!fixture)
+		return EINVAL;
+	if (fixture->call_count >=
+	    sizeof(fixture->order) / sizeof(fixture->order[0]))
+		return EOVERFLOW;
+	fixture->order[fixture->call_count++] = operation;
+	return operation_status;
+}
+
+static int
+dhcp_wan_transition_delete_host(void *opaque)
+{
+	struct dhcp_wan_route_transition_fixture *fixture =
+		(struct dhcp_wan_route_transition_fixture *)opaque;
+
+	return dhcp_wan_transition_record(
+		fixture, TRANSITION_DELETE_HOST, fixture->delete_host_status);
+}
+
+static int
+dhcp_wan_transition_delete_default(void *opaque)
+{
+	struct dhcp_wan_route_transition_fixture *fixture =
+		(struct dhcp_wan_route_transition_fixture *)opaque;
+
+	return dhcp_wan_transition_record(
+		fixture, TRANSITION_DELETE_DEFAULT,
+		fixture->delete_default_status);
+}
+
+static int
+dhcp_wan_transition_delete_dhcp(void *opaque)
+{
+	struct dhcp_wan_route_transition_fixture *fixture =
+		(struct dhcp_wan_route_transition_fixture *)opaque;
+
+	return dhcp_wan_transition_record(
+		fixture, TRANSITION_DELETE_DHCP, fixture->delete_dhcp_status);
+}
+
+static int
+dhcp_wan_transition_restore_address(void *opaque)
+{
+	struct dhcp_wan_route_transition_fixture *fixture =
+		(struct dhcp_wan_route_transition_fixture *)opaque;
+
+	return dhcp_wan_transition_record(
+		fixture, TRANSITION_RESTORE_ADDRESS,
+		fixture->restore_address_status);
+}
+
+static int
+dhcp_wan_transition_restore_routes(void *opaque)
+{
+	struct dhcp_wan_route_transition_fixture *fixture =
+		(struct dhcp_wan_route_transition_fixture *)opaque;
+
+	return dhcp_wan_transition_record(
+		fixture, TRANSITION_RESTORE_ROUTES,
+		fixture->restore_routes_status);
+}
+
+static const struct dhcp_wan_route_transition_ops
+dhcp_wan_transition_test_ops = {
+	dhcp_wan_transition_delete_host,
+	dhcp_wan_transition_delete_default,
+	dhcp_wan_transition_delete_dhcp,
+	dhcp_wan_transition_restore_address,
+	dhcp_wan_transition_restore_routes
+};
+
+static void
+test_route_transition_attempts_all_deletes_and_both_rollbacks(void)
+{
+	struct dhcp_wan_route_transition_fixture fixture;
+	int rollback_status = EDOM;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.delete_host_status = EIO;
+	fixture.delete_default_status = EBUSY;
+	fixture.delete_dhcp_status = ENOENT;
+	fixture.restore_address_status = EACCES;
+	fixture.restore_routes_status = ENOSPC;
+
+	assert(dhcp_wan_route_transition_apply(
+		1, 1, 1, &dhcp_wan_transition_test_ops, &fixture,
+		&rollback_status) == EIO);
+	assert(rollback_status == EACCES);
+	assert(fixture.call_count == 5U);
+	assert(fixture.order[0] == TRANSITION_DELETE_HOST);
+	assert(fixture.order[1] == TRANSITION_DELETE_DEFAULT);
+	assert(fixture.order[2] == TRANSITION_DELETE_DHCP);
+	assert(fixture.order[3] == TRANSITION_RESTORE_ADDRESS);
+	assert(fixture.order[4] == TRANSITION_RESTORE_ROUTES);
+}
+
+static void
+test_route_transition_treats_absent_routes_as_success(void)
+{
+	struct dhcp_wan_route_transition_fixture fixture;
+	int rollback_status = EDOM;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.delete_host_status = ESRCH;
+	fixture.delete_default_status = ESRCH;
+	fixture.delete_dhcp_status = ESRCH;
+
+	assert(dhcp_wan_route_transition_apply(
+		1, 1, 1, &dhcp_wan_transition_test_ops, &fixture,
+		&rollback_status) == 0);
+	assert(rollback_status == 0);
+	assert(fixture.call_count == 3U);
+	assert(fixture.order[0] == TRANSITION_DELETE_HOST);
+	assert(fixture.order[1] == TRANSITION_DELETE_DEFAULT);
+	assert(fixture.order[2] == TRANSITION_DELETE_DHCP);
+}
+
+static void
+test_route_transition_snapshot_abort_keeps_primary_error(void)
+{
+	struct dhcp_wan_route_transition_fixture fixture;
+	int rollback_status = EDOM;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.restore_address_status = EBUSY;
+	fixture.restore_routes_status = ENOSPC;
+
+	assert(dhcp_wan_route_transition_abort_snapshot(
+		EIO, &dhcp_wan_transition_test_ops, &fixture,
+		&rollback_status) == EIO);
+	assert(rollback_status == EBUSY);
+	assert(fixture.call_count == 2U);
+	assert(fixture.order[0] == TRANSITION_RESTORE_ADDRESS);
+	assert(fixture.order[1] == TRANSITION_RESTORE_ROUTES);
+
+	/* A successful snapshot does not trigger any network rollback. */
+	assert(dhcp_wan_route_transition_abort_snapshot(
+		0, &dhcp_wan_transition_test_ops, &fixture,
+		&rollback_status) == 0);
+	assert(rollback_status == 0);
+	assert(fixture.call_count == 2U);
+}
+
+static void
+test_route_transition_rejects_invalid_requests_before_mutation(void)
+{
+	struct dhcp_wan_route_transition_fixture fixture;
+	struct dhcp_wan_route_transition_ops incomplete_ops =
+		dhcp_wan_transition_test_ops;
+	int rollback_status = EDOM;
+
+	memset(&fixture, 0, sizeof(fixture));
+	assert(dhcp_wan_route_transition_apply(
+		2, 0, 0, &dhcp_wan_transition_test_ops, &fixture,
+		&rollback_status) == EINVAL);
+	assert(rollback_status == 0);
+	assert(fixture.call_count == 0U);
+	assert(dhcp_wan_route_transition_apply(
+		1, 0, 0, NULL, &fixture, &rollback_status) == EINVAL);
+	assert(fixture.call_count == 0U);
+
+	incomplete_ops.delete_host_route = NULL;
+	assert(dhcp_wan_route_transition_apply(
+		1, 0, 0, &incomplete_ops, &fixture,
+		&rollback_status) == EINVAL);
+	assert(fixture.call_count == 0U);
+
+	/* A transition with no old route inventory is a true no-op. */
+	assert(dhcp_wan_route_transition_apply(
+		0, 0, 0, &dhcp_wan_transition_test_ops, &fixture,
+		&rollback_status) == 0);
+	assert(rollback_status == 0);
+	assert(fixture.call_count == 0U);
+}
+
 static void
 test_bound_callback_status_ignores_auxiliary_service_failures(void)
 {
@@ -239,6 +438,10 @@ test_conflicting_renewal_preserves_last_good_lease_retry_intent(void)
 int
 main(void)
 {
+	test_route_transition_attempts_all_deletes_and_both_rollbacks();
+	test_route_transition_treats_absent_routes_as_success();
+	test_route_transition_snapshot_abort_keeps_primary_error();
+	test_route_transition_rejects_invalid_requests_before_mutation();
 	test_bound_callback_status_ignores_auxiliary_service_failures();
 	test_lease_error_forces_renew_rebind();
 	test_retry_decision_fails_closed_on_each_status_read_error();
