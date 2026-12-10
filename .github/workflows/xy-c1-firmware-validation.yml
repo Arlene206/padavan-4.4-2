@@ -47,6 +47,8 @@ on:
       - "trunk/libs/libsqlite/Makefile"
       - "trunk/libs/libflac/**"
       - "trunk/libs/libiconv/**"
+      - "trunk/libs/libssl/patches/131-fix-x942kdf-output-and-buffer-cleanup.patch"
+      - "scripts/check_openssl_x942kdf_patch.py"
       - "trunk/libs/libid3tag/**"
       - "trunk/libs/libz/**"
       - "scripts/tests/test_libsqlite_configure_args.py"
@@ -1000,6 +1002,8 @@ jobs:
 
       - name: Verify Poly1305 MAC buffer annotation
         run: python3 scripts/check_zinc_poly1305_mac_size.py
+      - name: Verify OpenSSL X9.42 KDF patch applies and cleans up failures
+        run: python3 scripts/check_openssl_x942kdf_patch.py
       - name: Compile and run BCrelay IPv4 UDP parser regression
         run: python3 scripts/check_poptop_bcrelay_packet.py
       - name: Compile and run BCrelay discovery policy regression

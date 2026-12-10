@@ -1,3 +1,11 @@
+## 2026-12-10 — Release OpenSSL X9.42 KDF state on encode failures
+
+- XY-C1 cross-build diagnostics identified an uninitialized `ctr` output pointer in OpenSSL 3.0.21's `x942kdf_derive()`. The function only consumes the pointer after `x942_encode_otherinfo()` reports success, but initializing it makes the output contract explicit and removes the compiler's maybe-uninitialized warning.
+- The same encoder allocated `der_buf` before its second DER encoding and validation steps, but its shared error label only called `WPACKET_cleanup()`; every failure after allocation leaked the OpenSSL buffer. It also left caller output parameters unchanged on failure.
+- Added package patch 131 to clear all output values before encoding and free `der_buf` on every unsuccessful exit. A host regression verifies the exact patch hunks apply at their pinned upstream 3.0.21 offsets and checks the resulting cleanup/pointer contract. XY-C1 runs this checker and builds the patched OpenSSL package.
+
+---
+
 ## 2026-12-10 — Treat nonblocking BCrelay send backpressure as transient
 
 - BCrelay sends with `MSG_DONTWAIT` but treated `EAGAIN/EWOULDBLOCK` and `EINTR` as fatal, exiting the relay daemon on temporary queue backpressure or an interrupted datagram send. The existing code already treated `ENOBUFS`, `ENETDOWN` and `ENXIO` as recoverable destination failures.
