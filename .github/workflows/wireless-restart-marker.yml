@@ -175,7 +175,8 @@ jobs:
 
           wan_rollback_helper = body("wireless_restart_reconcile_apcli_wan(")
           compact_wan_rollback = "".join(wan_rollback_helper.split())
-          assert "check_apcli_wan(primary_is_5g,primary_radio_on,peer_restarted,peer_radio_on)" in compact_wan_rollback
+          assert "check_apcli_wan_reconcile(primary_is_5g,primary_radio_on,peer_restarted,peer_radio_on,restore_status==0)" in compact_wan_rollback
+          assert "if(restore_status!=0)" in compact_wan_rollback
           assert "if(status!=0)" in compact_wan_rollback
 
           for signature, primary_band, peer_radio in (
@@ -185,9 +186,9 @@ jobs:
               restart_body = body(signature)
               compact_restart = "".join(restart_body.split())
               assert compact_restart.count("wireless_restart_reconcile_apcli_wan(") == 5
-              assert f"wireless_restart_reconcile_apcli_wan({primary_band},radio_on,0,0)" in compact_restart
+              assert f"wireless_restart_reconcile_apcli_wan({primary_band},radio_on,0,0,rollback_status)" in compact_restart
               assert (
-                  f"wireless_restart_reconcile_apcli_wan({primary_band},radio_on,need_reload_conf,{peer_radio})"
+                  f"wireless_restart_reconcile_apcli_wan({primary_band},radio_on,need_reload_conf,{peer_radio},need_reload_conf?wireless_restart_rollback_status(rollback_status,rollback_peer_status):rollback_status)"
                   in compact_restart
               )
               own_auth = "stop_8021x_wl" if primary_band else "stop_8021x_rt"
@@ -195,7 +196,7 @@ jobs:
               own_auth_pos = compact_restart.index(own_auth_gate)
               own_return = compact_restart.index("returnstop_status;", own_auth_pos)
               assert compact_restart.index(
-                  f"wireless_restart_reconcile_apcli_wan({primary_band},radio_on,need_reload_conf,{peer_radio})",
+                  f"wireless_restart_reconcile_apcli_wan({primary_band},radio_on,need_reload_conf,{peer_radio},need_reload_conf?wireless_restart_rollback_status(rollback_status,rollback_peer_status):rollback_status)",
                   own_auth_pos,
               ) < own_return
           print("Wireless restart marker, DBDC recovery and stop-failure rollback regressions: PASS")
