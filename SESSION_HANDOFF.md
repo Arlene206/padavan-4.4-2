@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Checkpoint parent `main`: `0d9358aaf49f338098fe1fbf188664366bcbe67c` — `fix(ci): assert queue drain before actual spawn call`, after deferred-reap production commit `0a35476eb4c1fb316a7047bb0d7611999faf7f0d`. PID1 run #48580659853 failed only in the source checker because it matched the comment text `before fork()` rather than the actual fork call; checker correction #0d9358 uses the real `pid = fork();` / `pid = vfork();` statements, and exact-head PID1 run #48580861288 PASS (9/9 steps).
+- Checkpoint parent `main`: `9f77e8c24df74ec610d63c286dddac7660b8eabe` — `fix(ci): assert direct inittab reap queue drain`.
 - One-time startup recovery already completed. Backup `backup/pre-plugin-overhaul-2026-11-14` was verified earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat that audit or alter the snapshot without concrete need.
 - Work remains on `main`. No branch, PR, reset, force push or force update. Multi-file updates use one complete Git tree/commit and a non-forced compare-and-swap `update_ref` with the observed expected SHA.
 - Preserve routing invariants: restore only lock-captured owner-manifest entries; never infer routes from NVRAM option strings; never resurrect absent routes; preserve `dr_enable_x`; restore legacy gateway routes only after the exact delete succeeded; retain incomplete persisted snapshots for retry.
@@ -24,7 +24,9 @@ Completed bounded task: handled signals can no longer shorten `FEATURE_KILL_DELA
 
 Completed bounded task: a later inittab reload now cancels and reaps the prior delayed-KILL child before parsing the next configuration. This prevents an older forked snapshot from killing a service that a subsequent SIGHUP has restored to inittab. Parent tracks the timer PID, clears it when reaped, and fails closed if cancellation/reaping fails. Production commit `bc5303290c419731e724f3b76837ac29e4bd6fe5`; checker-only corrections `8135f6a0deaa7b7739993452fd9857b3a7571552` and `89fca5df89caa4f8b0d1c6d76df0b19127dbfa72`. The first PID1 run #48577405402 failed on a Python comment typo; the first checker correction's run #48577505214 exposed a brittle multiline assignment assertion. Final exact-head PID1 run #48577752470 passed all 7 steps. Process lifecycle inventory #48577404699, USB hotplug #48577404825 and NVRAM audit #48577404363 passed on production source SHA `bc5303290c419731e724f3b76837ac29e4bd6fe5`. XY-C1 #48577404535 remained in progress at last inspection.
 
-Active bounded task: harden PID 1's delayed-KILL cancellation path. On SIGHUP reload, the parent must drain all SIGTSTP-handler reaps while SIGTSTP is blocked before sending SIGKILL to the tracked timer PID; mask, queue-drain or mask-restore failures must fail closed. When `waitpid()` is interrupted while reaping the cancelled timer, service urgent shutdown/restart events through `check_delayed_wait_signals()` before retrying, while HUP and Ctrl-Alt-Del remain deferred until the inittab traversal is safe. A GNU89/`-Werror`/ASan/UBSan fixture and production source assertions are included; exact-SHA PID1 Actions are pending after this atomic commit. Keep the separate `/proc` start-time check then `kill()` race explicit; Linux 4.4 has no pidfd signal API.
+Completed bounded task: PID 1's delayed-KILL cancellation now drains queued SIGTSTP-handler reaps under an outer SIGTSTP block before signalling the tracked timer child; mask, drain, and restore errors fail closed. An EINTR-aware exact-child wait services urgent shutdown/restart events through `check_delayed_wait_signals()` while preserving deferred HUP/Ctrl-Alt-Del handling. Production commit `7ed866c91cd8e4841ccbaf91db77bdf2f281f16f`; host regression compiled and passed with GNU89/`-Werror`/ASan/UBSan. The first exact PID1 run #48581472574 exposed only a stale source-checker assertion expecting `flush_pending_reaped_children()` inside reload; checker follow-up `9f77e8c24df74ec610d63c286dddac7660b8eabe` corrected the assertion to match the direct masked queue drain. Exact PID1 run #48581801064 PASS; process inventory #48581472776 PASS; AI handoff #48581472690 PASS; BusyBox tar #48581801335 PASS. HTTPD #48581801191 and XY-C1 firmware #48581472880: see current exact-SHA status below.
+
+Active bounded task: fix BusyBox `timeout` countdown drift when the monitor's `sleep(1)` is interrupted by a caught signal. Its return value reports the unslept remainder; decrementing the countdown immediately can send TERM early after repeated interruptions. The production loop should complete each one-second interval before decrementing, with a GNU89/`-Werror`/ASan/UBSan fake-sleep regression and an exact source contract.
 
 ### Completed production work
 
@@ -64,13 +66,16 @@ Active bounded task: harden PID 1's delayed-KILL cancellation path. On SIGHUP re
 - Exact killall5 source commit `a202b14f2840366d923a4e6e9563eee7688bd934`: initial BusyBox procps run #48571282603 FAIL only in the Python source checker (`SyntaxError` from a C-style comment); the new GNU89/`-Werror`/ASan/UBSan killall5 policy compile and execution had already passed. Checker-only follow-up `3b45e82100a817b4382fe099bab80be6b53ee893`: BusyBox procps rerun #48571557314 PASS (45/45 steps); HTTPD #48571557461 PASS. Process lifecycle inventory #48571282498, AI handoff #48571282587, NVRAM transaction audit #48571282668, USB hotplug #48571282524, 802.1x #48571282557 and the listed MiniUPnP regressions PASS. XY-C1 firmware run #48571282517 was still running `Build XY-C1` at this checkpoint; build/TRX/artifact verification remains pending.
 - Exact deferred-reap production SHA `0a35476eb4c1fb316a7047bb0d7611999faf7f0d`: PID1 run #48580659853 initially failed only at a brittle checker assertion; checker-only follow-up `0d9358aaf49f338098fe1fbf188664366bcbe67c` corrected the fork-call match and PID1 run #48580861288 PASS (9/9 steps).
 - PID1 delayed-KILL cancellation hardening in this commit adds a typed exact-child wait helper, urgent-event service after EINTR, and fail-closed SIGTSTP mask plus direct queue-drain ordering. Exact-SHA Actions pending after commit.
+- PID1 timer-cancellation production SHA `7ed866c91cd8e4841ccbaf91db77bdf2f281f16f`: local GNU89/`-Werror`/ASan/UBSan waitpid-injection fixture PASS; first exact PID1 run #48581472574 failed at a stale checker assertion only; checker follow-up `9f77e8c24df74ec610d63c286dddac7660b8eabe`, exact PID1 #48581801064 PASS.
+- Process inventory #48581472776: inventory: success. AI handoff #48581472690: validate-handoff-records: success. BusyBox tar #48581801335: host-regression: success.
+- HTTPD #48581801191: HTTPD authentication and disclosure policy: success. XY-C1 firmware #48581472880: Cross-build XY-C1 firmware: in_progress.
 - Physical-router L4 has not been performed.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA BusyBox PID1 reap queue Actions for the cancellation hardening in the latest main commit. Require the new GNU89/`-Werror`/ASan/UBSan waitpid-injection fixture and production source contract to PASS; diagnose failures from the exact job log.
-2. Confirm a second SIGHUP remains deferred while the cancelled timer child is reaped, but shutdown/restart is serviced on each `waitpid()` EINTR; the next configuration parse must only start after reaping.
-3. Confirm SIGTSTP is blocked and the pending reap queue drained before the cancellation kill, and that mask/drain/restore failures take the fatal fail-closed path. Ensure matching timer PID tracking is cleared through every successful reap path.
+1. Confirm exact-SHA PID1 run #48581801064 remains PASS (9/9) and inspect any pending exact-head workflow results: HTTPD #48581801191 and XY-C1 firmware #48581472880.
+2. Keep the PID1 cancellation invariants intact: outer SIGTSTP mask → direct queue drain → mark queued children → cancel/reap timer → parse inittab; urgent shutdown/restart must be serviced after every waitpid EINTR, while HUP/Ctrl-Alt-Del remain deferred.
+3. Implement the BusyBox `timeout` interrupted-sleep countdown fix. Verify the timer loop waits each full one-second interval via the unslept remainder before decrementing and retains the existing PID-generation/final-signal checks.
 4. Keep the separate procfs generation read plus `kill()` check/action race explicit; do not claim pidfd-level atomicity. Keep the asynchronous zcip callback-status item unproven and do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
@@ -159,9 +164,9 @@ Continue the same development line across conversations. Use Git data APIs to cr
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA BusyBox PID1 reap queue Actions for the cancellation hardening in the latest main commit. Require the new GNU89/`-Werror`/ASan/UBSan waitpid-injection fixture and production source contract to PASS; diagnose failures from the exact job log.
-2. Confirm a second SIGHUP remains deferred while the cancelled timer child is reaped, but shutdown/restart is serviced on each `waitpid()` EINTR; the next configuration parse must only start after reaping.
-3. Confirm SIGTSTP is blocked and the pending reap queue drained before the cancellation kill, and that mask/drain/restore failures take the fatal fail-closed path. Ensure matching timer PID tracking is cleared through every successful reap path.
+1. Confirm exact-SHA PID1 run #48581801064 remains PASS (9/9) and inspect any pending exact-head workflow results: HTTPD #48581801191 and XY-C1 firmware #48581472880.
+2. Keep the PID1 cancellation invariants intact: outer SIGTSTP mask → direct queue drain → mark queued children → cancel/reap timer → parse inittab; urgent shutdown/restart must be serviced after every waitpid EINTR, while HUP/Ctrl-Alt-Del remain deferred.
+3. Implement the BusyBox `timeout` interrupted-sleep countdown fix. Verify the timer loop waits each full one-second interval via the unslept remainder before decrementing and retains the existing PID-generation/final-signal checks.
 4. Keep the separate procfs generation read plus `kill()` check/action race explicit; do not claim pidfd-level atomicity. Keep the asynchronous zcip callback-status item unproven and do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint

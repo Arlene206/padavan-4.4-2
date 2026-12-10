@@ -1,3 +1,13 @@
+## 2026-12-10 — Checkpoint PID1 delayed-KILL cancellation and continue to timeout timer audit
+
+- Parent main: `9f77e8c24df74ec610d63c286dddac7660b8eabe` (`fix(ci): assert direct inittab reap queue drain`). The delayed-KILL cancellation source fix is production commit `7ed866c91cd8e4841ccbaf91db77bdf2f281f16f`; its exact GNU89/`-Werror`/ASan/UBSan injected-waitpid regression passed locally.
+- Exact PID1 run #48581472574 failed only because the Python source checker still required the obsolete `flush_pending_reaped_children()` call inside reload. Checker follow-up `9f77e8c24df74ec610d63c286dddac7660b8eabe` corrected that assertion; exact PID1 #48581801064 PASS. Process inventory #48581472776: inventory: success; AI handoff #48581472690: validate-handoff-records: success; BusyBox tar #48581801335: host-regression: success.
+- HTTPD #48581801191: HTTPD authentication and disclosure policy: success. XY-C1 firmware #48581472880: Cross-build XY-C1 firmware: in_progress.
+- Next independent source slice: BusyBox `timeout.c` ignores the unslept remainder from `sleep(1)`, allowing caught signals to shorten the configured countdown. Fix via a remainder-aware helper, GNU89/`-Werror`/ASan/UBSan fake-sleep regression, source contract and path-filtered workflow coverage.
+- Earlier XY-C1 firmware #48575874651 completed PASS (56 steps; build, TRX verification and artifact upload); artifact #16420157856 (12,993,853 bytes), L3 VERIFIED; physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-10 — Keep delayed timer cancellation responsive to urgent PID1 events
 
 - Parent main: `0d9358aaf49f338098fe1fbf188664366bcbe67c`. A second SIGHUP can enter `reload_inittab()` while a forked delayed-KILL timer child exists. If the cancelled child is interrupted during `waitpid(pid, NULL, 0)`, retrying EINTR without dispatching urgent shutdown/restart events can starve PID 1. Separately, proceeding after a failed SIGTSTP mask operation could leave a handler-reaped timer PID queued and unsafe to signal after PID reuse.
