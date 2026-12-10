@@ -276,9 +276,9 @@ assert "Compile and run delayed init SIGKILL generation regression" in WORKFLOW
 print("BusyBox init delayed SIGKILL generation source contract: PASS")
 
 
-// A later inittab reload must cancel and reap the prior timer child before
-// parsing entries, so a removed-then-restored action cannot be killed by
-// the older child's private stale action-list snapshot.
+# A later inittab reload must cancel and reap the prior timer child before
+# parsing entries, so a removed-then-restored action cannot be killed by
+# the older child's private stale action-list snapshot.
 assert "static pid_t delayed_kill_child_pid;" in SOURCE
 cancel = section(
     SOURCE,
