@@ -52,12 +52,22 @@ wan6_publish_sit_identity(wan6_identity_set_value_fn set_value,
  * not reach the normal identity commit point.
  */
 static inline int
-wan6_native_identity_retain(wan6_identity_set_value_fn set_value,
-			    void *context, int unit, const char *ifname)
+wan6_identity_retain_recovery_handle(wan6_identity_set_value_fn set_value,
+				     void *context, int unit,
+				     const char *ifname)
 {
 	if (!set_value || unit < 0 || !ifname || !ifname[0])
 		return EINVAL;
 	return set_value(context, unit, "ifname6", ifname);
+}
+
+/* Keep the existing native-specific adapter for its call sites and tests. */
+static inline int
+wan6_native_identity_retain(wan6_identity_set_value_fn set_value,
+			    void *context, int unit, const char *ifname)
+{
+	return wan6_identity_retain_recovery_handle(
+		set_value, context, unit, ifname);
 }
 
 /*
@@ -92,7 +102,7 @@ wan6_native_identity_reconcile_startup_failure(
 	    (identity_publish_failed != 0 && identity_publish_failed != 1))
 		return EINVAL;
 	if (rollback_status != 0)
-		return wan6_native_identity_retain(
+		return wan6_identity_retain_recovery_handle(
 			set_value, context, unit, ifname);
 	if (identity_publish_failed)
 		return wan6_clear_native_identity_after_rollback(
@@ -216,6 +226,31 @@ wan6_sit_identity_cleanup_should_clear(int previous_identity_is_sit,
 				       int identity_publish_attempted)
 {
 	return previous_identity_is_sit || identity_publish_attempted;
+}
+
+/*
+ * If a failed SIT startup cannot remove the tunnel, publish sit1 as the
+ * recovery interface so the next wan6_down() flushes its IPv6 routes,
+ * neighbours and addresses before retrying tunnel removal. Preserve an
+ * already committed SIT identity without an unnecessary NVRAM write; when a
+ * new identity publication was attempted, rewrite it because the failed
+ * NVRAM operation may have partially changed the stored value.
+ */
+static inline int
+wan6_sit_identity_retain_after_cleanup_failure(
+	wan6_identity_set_value_fn set_value, void *context, int unit,
+	const char *sit_ifname, int previous_identity_is_sit,
+	int identity_publish_attempted, int cleanup_status)
+{
+	if (!set_value || unit < 0 || !sit_ifname || !sit_ifname[0] ||
+	    (previous_identity_is_sit != 0 && previous_identity_is_sit != 1) ||
+	    (identity_publish_attempted != 0 && identity_publish_attempted != 1))
+		return EINVAL;
+	if (cleanup_status == 0 ||
+	    (previous_identity_is_sit && !identity_publish_attempted))
+		return 0;
+	return wan6_identity_retain_recovery_handle(
+		set_value, context, unit, sit_ifname);
 }
 
 typedef int (*wan6_sit_lan_addr6_clear_fn)(void *context);

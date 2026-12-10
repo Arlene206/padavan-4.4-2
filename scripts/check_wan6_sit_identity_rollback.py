@@ -110,6 +110,20 @@ def main() -> None:
     )
     assert "wan6_publish_sit_identity(" not in wan_up
     assert "start_sit_tunnel(ipv6_type" in wan_up
+    sit_recovery = function_body(
+        POLICY, "wan6_sit_identity_retain_after_cleanup_failure("
+    )
+    assert "if (cleanup_status == 0" in sit_recovery
+    assert "previous_identity_is_sit && !identity_publish_attempted" in sit_recovery
+    assert "wan6_identity_retain_recovery_handle(" in sit_recovery
+    assert "test_sit_cleanup_failure_publishes_recovery_identity_before_first_commit" in TEST
+    assert "test_sit_cleanup_failure_keeps_existing_identity_without_rewrite" in TEST
+    assert "test_sit_cleanup_failure_repairs_identity_after_partial_publication" in TEST
+    sit_cleanup = sit[sit.index("if (tunnel_cleanup_required)"):]
+    assert "if (cleanup_status != 0)" in sit_cleanup
+    assert "wan6_sit_identity_retain_after_cleanup_failure(" in sit_cleanup
+    assert "previous_identity_is_sit, identity_publish_attempted," in sit_cleanup
+    assert "failed to publish SIT recovery interface identity" in sit_cleanup
     assert "wan6_sit_identity_cleanup_should_clear(" in POLICY
     assert "test_sit_identity_cleanup_decision" in TEST
     assert "wan_ipv4_address_is_usable_unicast" in IPV4_POLICY

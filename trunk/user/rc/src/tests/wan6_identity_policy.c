@@ -291,6 +291,80 @@ test_sit_identity_cleanup_decision(void)
 }
 
 static void
+test_sit_cleanup_failure_publishes_recovery_identity_before_first_commit(void)
+{
+	struct fake_identity_backend fake;
+
+	memset(&fake, 0, sizeof(fake));
+	assert(wan6_sit_identity_retain_after_cleanup_failure(
+		fake_set_value, &fake, 2, "sit1", 0, 0, EBUSY) == 0);
+	assert(fake.set_calls == 1);
+	assert(fake.unit[0] == 2);
+	assert(strcmp(fake.names[0], "ifname6") == 0);
+	assert(strcmp(fake.values[0], "sit1") == 0);
+}
+
+static void
+test_sit_cleanup_failure_keeps_existing_identity_without_rewrite(void)
+{
+	struct fake_identity_backend fake;
+
+	memset(&fake, 0, sizeof(fake));
+	assert(wan6_sit_identity_retain_after_cleanup_failure(
+		fake_set_value, &fake, 1, "sit1", 1, 0, EBUSY) == 0);
+	assert(fake.set_calls == 0);
+}
+
+static void
+test_sit_cleanup_failure_repairs_identity_after_partial_publication(void)
+{
+	struct fake_identity_backend fake;
+
+	memset(&fake, 0, sizeof(fake));
+	assert(wan6_sit_identity_retain_after_cleanup_failure(
+		fake_set_value, &fake, 3, "sit1", 1, 1, EIO) == 0);
+	assert(fake.set_calls == 1);
+	assert(fake.unit[0] == 3);
+	assert(strcmp(fake.values[0], "sit1") == 0);
+
+	memset(&fake, 0, sizeof(fake));
+	fake.set_status[0] = ENOSPC;
+	assert(wan6_sit_identity_retain_after_cleanup_failure(
+		fake_set_value, &fake, 3, "sit1", 0, 1, EIO) == ENOSPC);
+	assert(fake.set_calls == 1);
+}
+
+static void
+test_sit_cleanup_success_does_not_publish_recovery_identity(void)
+{
+	struct fake_identity_backend fake;
+
+	memset(&fake, 0, sizeof(fake));
+	assert(wan6_sit_identity_retain_after_cleanup_failure(
+		fake_set_value, &fake, 1, "sit1", 0, 0, 0) == 0);
+	assert(fake.set_calls == 0);
+}
+
+static void
+test_sit_cleanup_recovery_identity_rejects_invalid_arguments(void)
+{
+	struct fake_identity_backend fake;
+
+	memset(&fake, 0, sizeof(fake));
+	assert(wan6_sit_identity_retain_after_cleanup_failure(
+		NULL, &fake, 1, "sit1", 0, 0, EBUSY) == EINVAL);
+	assert(wan6_sit_identity_retain_after_cleanup_failure(
+		fake_set_value, &fake, -1, "sit1", 0, 0, EBUSY) == EINVAL);
+	assert(wan6_sit_identity_retain_after_cleanup_failure(
+		fake_set_value, &fake, 1, "", 0, 0, EBUSY) == EINVAL);
+	assert(wan6_sit_identity_retain_after_cleanup_failure(
+		fake_set_value, &fake, 1, "sit1", 2, 0, EBUSY) == EINVAL);
+	assert(wan6_sit_identity_retain_after_cleanup_failure(
+		fake_set_value, &fake, 1, "sit1", 0, 2, EBUSY) == EINVAL);
+	assert(fake.set_calls == 0);
+}
+
+static void
 test_sit_identity_commit_success(void)
 {
 	struct fake_identity_backend fake;
@@ -1141,6 +1215,11 @@ main(void)
 	test_lan_addr6_publish_error_is_propagated();
 	test_lan_addr6_policy_rejects_invalid_arguments();
 	test_sit_identity_cleanup_decision();
+	test_sit_cleanup_failure_publishes_recovery_identity_before_first_commit();
+	test_sit_cleanup_failure_keeps_existing_identity_without_rewrite();
+	test_sit_cleanup_failure_repairs_identity_after_partial_publication();
+	test_sit_cleanup_success_does_not_publish_recovery_identity();
+	test_sit_cleanup_recovery_identity_rejects_invalid_arguments();
 	test_sit_identity_commit_success();
 	test_sit_identity_failure_removes_tunnel_and_clears_partial_identity();
 	test_sit_identity_failure_retains_state_when_tunnel_removal_fails();
