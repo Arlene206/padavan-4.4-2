@@ -2198,6 +2198,35 @@ assert "storage_time_file_fsync_eintr_failures" in storage_time_test
 
 print("PID 1 persisted system-time boot-status propagation contract: PASS")
 
+# Ethernet LED policy reads every related setting from one NVRAM generation.
+led_snapshot = c_function(net_lan, "lan_ether_led_nvram_snapshot(")
+led_snapshot_compact = "".join(led_snapshot.split())
+led_update = c_function(net_lan, "update_ether_leds(void)")
+led_update_compact = "".join(led_update.split())
+led_begin = led_snapshot_compact.index("lan_dhcp_snapshot_begin(&transaction)")
+led0_pos = led_snapshot_compact.index('"ether_led0"')
+led1_pos = led_snapshot_compact.index('"ether_led1"') if '"ether_led1"' in led_snapshot_compact else led0_pos
+led_enabled_pos = led_snapshot_compact.index('"led_ether_t"')
+led_end = led_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
+assert led_begin < led0_pos <= led1_pos < led_enabled_pos < led_end
+assert "if(status==0&&end_status!=0)" in led_snapshot_compact
+assert "nvram_get_checked(" not in led_snapshot
+assert "lan_nvram_get_int_status(" not in led_update
+assert "lan_ether_led_nvram_snapshot(&led0,&led1,&led_enabled)" in led_update_compact
+assert "lan_ether_led_nvram_snapshot(&led0,NULL,&led_enabled)" in led_update_compact
+led_snapshot_calls = [
+    led_update_compact.index("lan_ether_led_nvram_snapshot(&led0,&led1,&led_enabled)"),
+    led_update_compact.index("lan_ether_led_nvram_snapshot(&led0,NULL,&led_enabled)"),
+]
+for snapshot_call in led_snapshot_calls:
+    next_apply = min(
+        pos for pos in (
+            led_update_compact.find("phy_led_mode_green(", snapshot_call),
+            led_update_compact.find("phy_led_mode_yellow(", snapshot_call),
+        ) if pos >= 0
+    )
+    assert snapshot_call < next_apply
+
 # Every direct header included by PID 1 init.c must trigger a firmware build.
 xy_push_trigger = xy_workflow.split("  push:", 1)[1].split("\njobs:", 1)[0]
 for included_header in re.findall(r'^#include\s+"([^"\n]+)"', init, re.MULTILINE):

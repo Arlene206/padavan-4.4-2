@@ -1578,6 +1578,56 @@ is_vlan_vid_valid(int vlan_vid)
 	return (vlan_vid >= MIN_EXT_VLAN_VID && vlan_vid < 4095) ? 1 : 0;
 }
 
+#if (BOARD_NUM_ETH_LEDS > 0)
+/*
+ * LED policy spans several WebUI settings; resolve all of them from one
+ * NVRAM generation so concurrent applies cannot mix band/enable values.
+ */
+static int
+lan_ether_led_nvram_snapshot(int *led0, int *led1, int *led_enabled)
+{
+	struct nvram_transaction transaction;
+	int status, end_status;
+
+	if (!led0 || !led_enabled)
+		return EINVAL;
+#if (BOARD_NUM_ETH_LEDS > 1)
+	if (!led1)
+		return EINVAL;
+#endif
+	status = lan_dhcp_snapshot_begin(&transaction);
+	if (status != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+
+	status = lan_nvram_snapshot_int_status(
+		&transaction, "ether_led0", led0);
+#if (BOARD_NUM_ETH_LEDS > 1)
+	if (status == 0)
+		status = lan_nvram_snapshot_int_status(
+			&transaction, "ether_led1", led1);
+#endif
+	if (status == 0)
+		status = lan_nvram_snapshot_int_status(
+			&transaction, "led_ether_t", led_enabled);
+
+	errno = 0;
+	end_status = lan_dhcp_snapshot_end(&transaction);
+	if (status == 0 && end_status != 0)
+		status = errno > 0 ? errno : EIO;
+	if (status != 0)
+		goto failed;
+	return 0;
+
+failed:
+	if (status <= 0)
+		status = EIO;
+	errno = status;
+	return status;
+}
+#endif
+
 int
 update_ether_leds(void)
 {
@@ -1585,11 +1635,7 @@ update_ether_leds(void)
 	int led0, led1, led_enabled, status;
 	int first_status = 0, first_errno = 0, operation_status;
 
-	status = lan_nvram_get_int_status("ether_led0", &led0);
-	if (status == 0)
-		status = lan_nvram_get_int_status("ether_led1", &led1);
-	if (status == 0)
-		status = lan_nvram_get_int_status("led_ether_t", &led_enabled);
+	status = lan_ether_led_nvram_snapshot(&led0, &led1, &led_enabled);
 	if (status != 0) {
 		logmessage(LOGNAME,
 			   "cannot read Ethernet LED configuration; preserving hardware state (status=%d)",
@@ -1634,9 +1680,7 @@ update_ether_leds(void)
 #elif (BOARD_NUM_ETH_LEDS == 1)
 	int led0, led_enabled, status;
 
-	status = lan_nvram_get_int_status("ether_led0", &led0);
-	if (status == 0)
-		status = lan_nvram_get_int_status("led_ether_t", &led_enabled);
+	status = lan_ether_led_nvram_snapshot(&led0, NULL, &led_enabled);
 	if (status != 0) {
 		logmessage(LOGNAME,
 			   "cannot read Ethernet LED configuration; preserving hardware state (status=%d)",
