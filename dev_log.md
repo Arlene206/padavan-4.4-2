@@ -20,11 +20,11 @@
 
 ---
 
-## 2026-12-10 — Initialize Samba smbd rename hash before unconditional propagation
+## 2026-12-10 — Compute Samba rename hash independently of local FSPs
 
-- The XY-C1 Samba compile emitted `-Wmaybe-uninitialized` for `source3/smbd/reply.c`'s `new_name_hash`: the value was assigned only when a local open-file handle matched and `fsp_set_smb_fname()` succeeded, but `rename_share_filename()` was called unconditionally afterwards. A rename with no matching local handle could therefore pass an indeterminate hash to share-mode propagation.
-- Patch 507 initializes the hash to zero. This matches the later Samba implementation, which declares `uint32_t new_name_hash = 0;` before the same conditional handle scan.
-- Added a host checker that validates the one-line patch and applies it to a line-numbered Samba source fixture. The Samba stability workflow runs the checker for both push and pull-request changes.
+- Review of Samba 3.6.25's `rename_share_filename()` showed that it assigns `se->name_hash = new_name_hash` to matching remote share entries unconditionally. Merely initializing `new_name_hash` to zero removes undefined behavior but corrupts remote name hashes whenever the local smbd has no matching open FSP.
+- Patch 507 now calls the same `file_name_hash(conn, smb_fname_str_dbg(smb_fname_dst), ...)` path used by `fsp_set_smb_fname()` before iterating local FSPs. This yields the correct destination hash even when the local loop runs zero times; allocation/hash failure aborts propagation rather than publishing an invalid value.
+- Expanded the host checker to apply the patch and verify hash calculation occurs before the local FSP loop and the remote propagation call remains unconditional.
 
 ---
 
