@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main`: `e93613face89bc894f8a65825b99707c5a0e0cfa` (`test(wifi): update RT3352 rollback source assertions`).
+- Validated code baseline before the handoff refresh: `e93613face89bc894f8a65825b99707c5a0e0cfa`. The preceding handoff-only checkpoint is `0e9ad375a35d9bcfa86ac93ac23a679225266413`; this refresh advances `main` again, so the next session must re-fetch the live ref before work.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - Startup protocol, handoff recovery and one-time main/backup verification were completed in this conversation. Do not repeat broad startup audits.
 - Continue on `main`; preserve GNU89 compatibility, security boundaries, board compatibility and required tests. Build each logical change as one complete Git tree/commit and update `main` only with `force=false` and `expected_sha`. Never force-push.
