@@ -1435,6 +1435,38 @@ assert "return read_status;" in switch_link
 
 print("Switch link transactional NVRAM snapshot and all-port preflight contract: PASS")
 
+base_snapshot = c_function(net_lan, "lan_switch_base_nvram_snapshot(")
+base_snapshot_compact = "".join(base_snapshot.split())
+base_function = c_function(net_lan, "switch_config_base(void)")
+base_function_compact = "".join(base_function.split())
+base_begin = base_snapshot_compact.index("lan_dhcp_snapshot_begin(&transaction)")
+base_jumbo = base_snapshot_compact.index('"ether_jumbo"')
+base_green = base_snapshot_compact.index('"ether_green"')
+base_eee = base_snapshot_compact.index('"ether_eee"')
+base_end = base_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
+assert base_begin < base_jumbo < base_green < base_eee < base_end
+assert "nvram_get_checked(" not in base_snapshot
+base_call = base_function_compact.index("lan_switch_base_nvram_snapshot(")
+base_phy = base_function_compact.index("phy_jumbo_frames(")
+assert base_call < base_phy
+
+storm_snapshot = c_function(net_lan, "lan_switch_storm_nvram_snapshot(")
+storm_snapshot_compact = "".join(storm_snapshot.split())
+storm_function = c_function(net_lan, "switch_config_storm(void)")
+storm_function_compact = "".join(storm_function.split())
+storm_begin = storm_snapshot_compact.index("lan_dhcp_snapshot_begin(&transaction)")
+storm_unicast = storm_snapshot_compact.index('"controlrate_unknown_unicast"')
+storm_unknown_multicast = storm_snapshot_compact.index('"controlrate_unknown_multicast"')
+storm_multicast = storm_snapshot_compact.index('"controlrate_multicast"')
+storm_broadcast = storm_snapshot_compact.index('"controlrate_broadcast"')
+storm_end = storm_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
+assert storm_begin < storm_unicast < storm_unknown_multicast < storm_multicast < storm_broadcast < storm_end
+assert "nvram_get_checked(" not in storm_snapshot
+storm_call = storm_function_compact.index("lan_switch_storm_nvram_snapshot(")
+storm_phy = storm_function_compact.index("phy_storm_unicast_unknown(")
+assert storm_call < storm_phy
+
+
 assert "init_router_result_from_chdir" in result_policy
 assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
 assert "init_router_result_from_chdir(-1, 0)" in result_test

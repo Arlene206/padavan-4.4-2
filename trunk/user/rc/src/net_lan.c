@@ -374,18 +374,126 @@ failed:
 }
 
 
-static int
-lan_nvram_get_int_before_switch_apply(const char *param_name, int *value)
-{
-	int status;
 
-	status = lan_nvram_get_int_status(param_name, value);
+/*
+ * Read related switch settings from one NVRAM generation. The caller closes
+ * the snapshot before invoking any PHY operation.
+ */
+static int
+lan_nvram_snapshot_int_before_switch_apply(
+	struct nvram_transaction *transaction, const char *param_name, int *value)
+{
+	int status = lan_nvram_snapshot_int_status(
+		transaction, param_name, value);
+
 	if (status != 0) {
 		logmessage(LOGNAME,
-			   "cannot read switch setting %s before hardware configuration (status=%d)",
+			   "cannot read switch setting %s from one NVRAM snapshot (status=%d)",
 			   param_name ? param_name : "(null)", status);
 		errno = status;
 	}
+	return status;
+}
+
+static int
+lan_nvram_snapshot_int_range_before_switch_apply(
+	struct nvram_transaction *transaction, const char *param_name,
+	int minimum, int maximum, int fallback, int *normalized)
+{
+	int configured_value = 0;
+	int status;
+
+	if (!normalized)
+		return EINVAL;
+	status = lan_nvram_snapshot_int_before_switch_apply(
+		transaction, param_name, &configured_value);
+	return rc_wan_nvram_int_range_status(
+		status, configured_value, minimum, maximum, fallback, normalized);
+}
+
+static int
+lan_switch_base_nvram_snapshot(int *ether_jumbo, int *ether_green,
+                               int *ether_eee)
+{
+	struct nvram_transaction transaction;
+	int status, end_status;
+
+	if (!ether_jumbo || !ether_green || !ether_eee)
+		return EINVAL;
+	status = lan_dhcp_snapshot_begin(&transaction);
+	if (status != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+
+	status = lan_nvram_snapshot_int_before_switch_apply(
+		&transaction, "ether_jumbo", ether_jumbo);
+	if (status == 0)
+		status = lan_nvram_snapshot_int_before_switch_apply(
+			&transaction, "ether_green", ether_green);
+	if (status == 0)
+		status = lan_nvram_snapshot_int_before_switch_apply(
+			&transaction, "ether_eee", ether_eee);
+
+	errno = 0;
+	end_status = lan_dhcp_snapshot_end(&transaction);
+	if (status == 0 && end_status != 0)
+		status = errno > 0 ? errno : EIO;
+	if (status != 0)
+		goto failed;
+	return 0;
+
+failed:
+	if (status <= 0)
+		status = EIO;
+	errno = status;
+	return status;
+}
+
+static int
+lan_switch_storm_nvram_snapshot(int *unknown_unicast,
+                                int *unknown_multicast, int *multicast,
+                                int *broadcast)
+{
+	struct nvram_transaction transaction;
+	int status, end_status;
+
+	if (!unknown_unicast || !unknown_multicast || !multicast || !broadcast)
+		return EINVAL;
+	status = lan_dhcp_snapshot_begin(&transaction);
+	if (status != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+
+	status = lan_nvram_snapshot_int_range_before_switch_apply(
+		&transaction, "controlrate_unknown_unicast", 1, 1024, 1024,
+		unknown_unicast);
+	if (status == 0)
+		status = lan_nvram_snapshot_int_range_before_switch_apply(
+			&transaction, "controlrate_unknown_multicast", 1, 1024, 1024,
+			unknown_multicast);
+	if (status == 0)
+		status = lan_nvram_snapshot_int_range_before_switch_apply(
+			&transaction, "controlrate_multicast", 1, 1024, 1024,
+			multicast);
+	if (status == 0)
+		status = lan_nvram_snapshot_int_range_before_switch_apply(
+			&transaction, "controlrate_broadcast", 1, 1024, 1024,
+			broadcast);
+
+	errno = 0;
+	end_status = lan_dhcp_snapshot_end(&transaction);
+	if (status == 0 && end_status != 0)
+		status = errno > 0 ? errno : EIO;
+	if (status != 0)
+		goto failed;
+	return 0;
+
+failed:
+	if (status <= 0)
+		status = EIO;
+	errno = status;
 	return status;
 }
 
@@ -480,26 +588,6 @@ failed:
 	return status;
 }
 
-static int
-lan_nvram_get_int_range_logged_status(const char *param_name,
-				      int minimum, int maximum,
-				      int fallback, int *normalized)
-{
-	int configured_value = 0;
-	int status;
-
-	status = lan_nvram_get_int_status(param_name, &configured_value);
-	if (status != 0) {
-		logmessage(LOGNAME,
-			   "cannot read switch storm-control setting %s (status=%d)",
-			   param_name ? param_name : "(null)", status);
-		errno = status;
-		return status;
-	}
-	return rc_wan_nvram_int_range_status(
-		status, configured_value, minimum, maximum,
-		fallback, normalized);
-}
 
 in_addr_t get_lan_ip4(void)
 {
@@ -1225,16 +1313,8 @@ switch_config_base(void)
 	int ether_jumbo, ether_green, ether_eee;
 
 	rc_bridge_init_status_reset(&base_status);
-	read_status = lan_nvram_get_int_before_switch_apply(
-		"ether_jumbo", &ether_jumbo);
-	if (read_status != 0)
-		return read_status;
-	read_status = lan_nvram_get_int_before_switch_apply(
-		"ether_green", &ether_green);
-	if (read_status != 0)
-		return read_status;
-	read_status = lan_nvram_get_int_before_switch_apply(
-		"ether_eee", &ether_eee);
+	read_status = lan_switch_base_nvram_snapshot(
+		&ether_jumbo, &ether_green, &ether_eee);
 	if (read_status != 0)
 		return read_status;
 
@@ -1268,24 +1348,9 @@ switch_config_storm(void)
 	int controlrate_broadcast;
 
 	rc_bridge_init_status_reset(&storm_status);
-	read_status = lan_nvram_get_int_range_logged_status(
-		"controlrate_unknown_unicast", 1, 1024, 1024,
-		&controlrate_unknown_unicast);
-	if (read_status != 0)
-		return read_status;
-	read_status = lan_nvram_get_int_range_logged_status(
-		"controlrate_unknown_multicast", 1, 1024, 1024,
-		&controlrate_unknown_multicast);
-	if (read_status != 0)
-		return read_status;
-	read_status = lan_nvram_get_int_range_logged_status(
-		"controlrate_multicast", 1, 1024, 1024,
-		&controlrate_multicast);
-	if (read_status != 0)
-		return read_status;
-	read_status = lan_nvram_get_int_range_logged_status(
-		"controlrate_broadcast", 1, 1024, 1024,
-		&controlrate_broadcast);
+	read_status = lan_switch_storm_nvram_snapshot(
+		&controlrate_unknown_unicast, &controlrate_unknown_multicast,
+		&controlrate_multicast, &controlrate_broadcast);
 	if (read_status != 0)
 		return read_status;
 
