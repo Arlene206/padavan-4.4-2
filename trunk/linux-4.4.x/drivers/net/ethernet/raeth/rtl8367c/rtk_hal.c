@@ -570,147 +570,131 @@ int rtk_hal_set_phy_reg(struct ra_switch_ioctl_data *data)
 	       data->port, data->reg_addr, data->reg_val);
 	return RT_ERR_OK;
 }
-void rtk_hal_qos_en(struct ra_switch_ioctl_data *data)
+int rtk_hal_qos_en(struct ra_switch_ioctl_data *data)
 {
-
-	if (data->on_off == 1) {
-		if (rtk_qos_init(8) != 0)
-			printk("rtk_qos_init(8) failed\n");
-	}
-	else {
-		if (rtk_qos_init(1) != 0)
-            printk("rtk_qos_init(1) failed\n");
-	}
+	rtk_api_ret_t status;
+	if (!data) return RT_ERR_NULL_POINTER;
+	if (data->on_off != 0 && data->on_off != 1) return RT_ERR_INPUT;
+	status = rtk_qos_init(data->on_off == 1 ? 8 : 1);
+	if (status != RT_ERR_OK) printk("rtk_qos_init failed: %d\n", status);
+	return status;
 }
 
-void rtk_hal_qos_set_table2type(struct ra_switch_ioctl_data *data)
+int rtk_hal_qos_set_table2type(struct ra_switch_ioctl_data *data)
 {
-	rtk_api_ret_t ret;
+	rtk_api_ret_t status;
 	rtk_priority_select_t PriDec;
-
-	/* write all pri to 0 */
-	PriDec.port_pri = 0;
-    PriDec.dot1q_pri = 0;
-    PriDec.acl_pri = 0;
-    PriDec.cvlan_pri = 0;
-    PriDec.svlan_pri = 0;
-    PriDec.dscp_pri = 0;
-    PriDec.dmac_pri = 0;
-    PriDec.smac_pri = 0;
-
-	if (data->qos_type == 0)
-		PriDec.port_pri = 1;
-	else if (data->qos_type == 1)
-		PriDec.dot1q_pri = 1;
-	else if (data->qos_type == 2)
-		PriDec.acl_pri = 1;
-	else if (data->qos_type == 3)
-		PriDec.dscp_pri = 1;
-	else if (data->qos_type == 4)
-		PriDec.cvlan_pri = 1;
-	else if (data->qos_type == 5)
-		PriDec.svlan_pri = 1;
-	else if (data->qos_type == 6)
-		PriDec.dmac_pri = 1;
-	else if (data->qos_type == 7)
-		PriDec.smac_pri = 1;
-
-	if (data->qos_table_idx == 0)
-		ret = rtk_qos_priSel_set(PRIDECTBL_IDX0, &PriDec);
-	else
-		ret = rtk_qos_priSel_set(PRIDECTBL_IDX1, &PriDec);
-
-	if (ret != 0)
-		printk("rtk_qos_priSel_set failed\n");
-
+	if (!data) return RT_ERR_NULL_POINTER;
+	if ((unsigned int)data->qos_type >= 8U || (unsigned int)data->qos_table_idx > 1U)
+		return RT_ERR_INPUT;
+	memset(&PriDec, 0, sizeof(PriDec));
+	if (data->qos_type == 0) PriDec.port_pri = 1;
+	else if (data->qos_type == 1) PriDec.dot1q_pri = 1;
+	else if (data->qos_type == 2) PriDec.acl_pri = 1;
+	else if (data->qos_type == 3) PriDec.dscp_pri = 1;
+	else if (data->qos_type == 4) PriDec.cvlan_pri = 1;
+	else if (data->qos_type == 5) PriDec.svlan_pri = 1;
+	else if (data->qos_type == 6) PriDec.dmac_pri = 1;
+	else PriDec.smac_pri = 1;
+	status = rtk_qos_priSel_set(
+		data->qos_table_idx == 0 ? PRIDECTBL_IDX0 : PRIDECTBL_IDX1,
+		&PriDec);
+	if (status != RT_ERR_OK) printk("rtk_qos_priSel_set failed: %d\n", status);
+	return status;
 }
 
-void rtk_hal_qos_get_table2type(struct ra_switch_ioctl_data *data)
+int rtk_hal_qos_get_table2type(struct ra_switch_ioctl_data *data)
 {
-	rtk_api_ret_t ret;
+	rtk_api_ret_t status;
 	rtk_priority_select_t PriDec;
-
-	if (data->qos_table_idx == 0) {
-        ret = rtk_qos_priSel_get(PRIDECTBL_IDX0, &PriDec);
-	} else {
-        ret = rtk_qos_priSel_get(PRIDECTBL_IDX1, &PriDec);
+	if (!data) return RT_ERR_NULL_POINTER;
+	if ((unsigned int)data->qos_table_idx > 1U) return RT_ERR_INPUT;
+	status = rtk_qos_priSel_get(
+		data->qos_table_idx == 0 ? PRIDECTBL_IDX0 : PRIDECTBL_IDX1,
+		&PriDec);
+	if (status != RT_ERR_OK) {
+		printk("rtk_qos_priSel_get failed: %d\n", status);
+		return status;
 	}
+	printk("port_pri  = %d\n", PriDec.port_pri);
+	printk("dot1q_pri = %d\n", PriDec.dot1q_pri);
+	printk("acl_pri   = %d\n", PriDec.acl_pri);
+	printk("dscp_pri  = %d\n", PriDec.dscp_pri);
+	printk("cvlan_pri = %d\n", PriDec.cvlan_pri);
+	printk("svlan_pri = %d\n", PriDec.svlan_pri);
+	printk("dmac_pri  = %d\n", PriDec.dmac_pri);
+	printk("smac_pri  = %d\n", PriDec.smac_pri);
+	return RT_ERR_OK;
+}
 
-	if (ret != 0)
-        printk("rtk_qos_priSel_set failed\n");
-    else {
-		printk("port_pri  = %d\n", PriDec.port_pri);
-		printk("dot1q_pri = %d\n", PriDec.dot1q_pri);
-		printk("acl_pri   = %d\n", PriDec.acl_pri);
-		printk("dscp_pri  = %d\n", PriDec.dscp_pri);
-		printk("cvlan_pri = %d\n", PriDec.cvlan_pri);
-		printk("svlan_pri = %d\n", PriDec.svlan_pri);
-		printk("dmac_pri  = %d\n", PriDec.dmac_pri);
-		printk("smac_pri  = %d\n", PriDec.smac_pri);
+int rtk_hal_qos_set_port2table(struct ra_switch_ioctl_data *data)
+{
+	rtk_api_ret_t status;
+	if (!data) return RT_ERR_NULL_POINTER;
+	if ((unsigned int)data->qos_table_idx > 1U) return RT_ERR_INPUT;
+	status = rtk_qos_portPriSelIndex_set(data->port, data->qos_table_idx);
+	if (status != RT_ERR_OK) printk("rtk_qos_portPriSelIndex_set failed: %d\n", status);
+	return status;
+}
+
+int rtk_hal_qos_get_port2table(struct ra_switch_ioctl_data *data)
+{
+	rtk_api_ret_t status;
+	rtk_qos_priDecTbl_t index;
+	if (!data) return RT_ERR_NULL_POINTER;
+	status = rtk_qos_portPriSelIndex_get(data->port, &index);
+	if (status != RT_ERR_OK) {
+		printk("rtk_qos_portPriSelIndex_get failed: %d\n", status);
+		return status;
 	}
+	printk("port%d belongs to table%d\n", data->port, index);
+	return RT_ERR_OK;
 }
 
-void rtk_hal_qos_set_port2table(struct ra_switch_ioctl_data *data)
+int rtk_hal_qos_set_port2pri(struct ra_switch_ioctl_data *data)
 {
-	rtk_api_ret_t ret;
-	
-	ret = rtk_qos_portPriSelIndex_set(data->port, data->qos_table_idx);
-	if (ret != 0)
-		printk("rtk_qos_portPriSelIndex_set failed\n");
+	rtk_api_ret_t status;
+	if (!data) return RT_ERR_NULL_POINTER;
+	status = rtk_qos_portPri_set(data->port, data->qos_pri);
+	if (status != RT_ERR_OK) printk("rtk_qos_portPri_set failed: %d\n", status);
+	return status;
 }
 
-void rtk_hal_qos_get_port2table(struct ra_switch_ioctl_data *data)
+int rtk_hal_qos_get_port2pri(struct ra_switch_ioctl_data *data)
 {
-	rtk_api_ret_t ret;
-	rtk_qos_priDecTbl_t Index;
-	
-	ret = rtk_qos_portPriSelIndex_get(data->port, &Index);
-	if (ret != 0)
-		printk("rtk_qos_portPriSelIndex_set failed\n");
-	else
-		printk("port%d belongs to table%d\n", data->port, Index);
+	rtk_api_ret_t status;
+	rtk_pri_t priority;
+	if (!data) return RT_ERR_NULL_POINTER;
+	status = rtk_qos_portPri_get(data->port, &priority);
+	if (status != RT_ERR_OK) {
+		printk("rtk_qos_portPri_get failed: %d\n", status);
+		return status;
+	}
+	printk("port%d priority = %d\n", data->port, priority);
+	return RT_ERR_OK;
 }
 
-void rtk_hal_qos_set_port2pri(struct ra_switch_ioctl_data *data)
+int rtk_hal_qos_set_dscp2pri(struct ra_switch_ioctl_data *data)
 {
-	rtk_api_ret_t ret;
-
-	ret = rtk_qos_portPri_set(data->port, data->qos_pri);
-	if (ret != 0)
-		printk("rtk_qos_portPri_set failed\n");
+	rtk_api_ret_t status;
+	if (!data) return RT_ERR_NULL_POINTER;
+	status = rtk_qos_dscpPriRemap_set(data->qos_dscp, data->qos_pri);
+	if (status != RT_ERR_OK) printk("rtk_qos_dscpPriRemap_set failed: %d\n", status);
+	return status;
 }
 
-void rtk_hal_qos_get_port2pri(struct ra_switch_ioctl_data *data)
+int rtk_hal_qos_get_dscp2pri(struct ra_switch_ioctl_data *data)
 {
-	rtk_api_ret_t ret;
-	rtk_pri_t Int_pri;
-
-	ret = rtk_qos_portPri_get(data->port, &Int_pri);
-	if (ret != 0)
-		printk("rtk_qos_portPri_set failed\n");
-	else
-		printk("port%d priority = %d\n", data->port, Int_pri);
-}
-
-void rtk_hal_qos_set_dscp2pri(struct ra_switch_ioctl_data *data)
-{
-	rtk_api_ret_t ret;
-
-	ret = rtk_qos_dscpPriRemap_set(data->qos_dscp, data->qos_pri);
-	if (ret != 0)
-		printk("rtk_qos_dscpPriRemap_set failed\n");
-}
-
-void rtk_hal_qos_get_dscp2pri(struct ra_switch_ioctl_data *data)
-{
-	rtk_api_ret_t ret;
-	rtk_pri_t Int_pri;
-
-	ret = rtk_qos_dscpPriRemap_get(data->qos_dscp, &Int_pri);
-	if (ret != 0)
-		printk("rtk_qos_dscpPriRemap_set failed\n");
-	else
-		printk("dscp%d priority is %d\n", data->qos_dscp, Int_pri);
+	rtk_api_ret_t status;
+	rtk_pri_t priority;
+	if (!data) return RT_ERR_NULL_POINTER;
+	status = rtk_qos_dscpPriRemap_get(data->qos_dscp, &priority);
+	if (status != RT_ERR_OK) {
+		printk("rtk_qos_dscpPriRemap_get failed: %d\n", status);
+		return status;
+	}
+	printk("dscp%d priority is %d\n", data->qos_dscp, priority);
+	return RT_ERR_OK;
 }
 
 int rtk_hal_qos_set_pri2queue(struct ra_switch_ioctl_data *data)
@@ -735,19 +719,20 @@ int rtk_hal_qos_set_pri2queue(struct ra_switch_ioctl_data *data)
 	return status;
 }
 
-void rtk_hal_qos_get_pri2queue(struct ra_switch_ioctl_data *data)
+int rtk_hal_qos_get_pri2queue(struct ra_switch_ioctl_data *data)
 {
 	int i;
-	rtk_api_ret_t ret;
+	rtk_api_ret_t status;
 	rtk_qos_pri2queue_t pri2qid;
-
-	ret = rtk_qos_priMap_get(8, &pri2qid);
-	if (ret != 0)
-		printk("rtk_qos_priMap_get failed\n");
-	else {
-		for (i = 0; i < 8; i++)
-			printk("pri2qid.pri2queue[%d] = %d\n", i, pri2qid.pri2queue[i]);
+	if (!data) return RT_ERR_NULL_POINTER;
+	status = rtk_qos_priMap_get(8, &pri2qid);
+	if (status != RT_ERR_OK) {
+		printk("rtk_qos_priMap_get failed: %d\n", status);
+		return status;
 	}
+	for (i = 0; i < 8; i++)
+		printk("pri2qid.pri2queue[%d] = %d\n", i, pri2qid.pri2queue[i]);
+	return RT_ERR_OK;
 }
 
 int rtk_hal_qos_set_queue_weight(struct ra_switch_ioctl_data *data)
@@ -772,20 +757,21 @@ int rtk_hal_qos_set_queue_weight(struct ra_switch_ioctl_data *data)
 	return status;
 }
 
-void rtk_hal_qos_get_queue_weight(struct ra_switch_ioctl_data *data)
+int rtk_hal_qos_get_queue_weight(struct ra_switch_ioctl_data *data)
 {
 	int i;
-	rtk_api_ret_t ret;
+	rtk_api_ret_t status;
 	rtk_qos_queue_weights_t qweights;
-
-	ret = rtk_qos_schedulingQueue_get(data->port, &qweights);
-	if (ret != 0)
-		printk("rtk_qos_schedulingQueue_get failed\n");
-	else {
-		printk("=== Port%d queue weight ===\n", data->port);
-		for (i = 0; i < 8; i++)
-			printk("qweights.weights[%d] = %d\n",i ,qweights.weights[i]);
+	if (!data) return RT_ERR_NULL_POINTER;
+	status = rtk_qos_schedulingQueue_get(data->port, &qweights);
+	if (status != RT_ERR_OK) {
+		printk("rtk_qos_schedulingQueue_get failed: %d\n", status);
+		return status;
 	}
+	printk("=== Port%d queue weight ===\n", data->port);
+	for (i = 0; i < 8; i++)
+		printk("qweights.weights[%d] = %d\n", i, qweights.weights[i]);
+	return RT_ERR_OK;
 }
 
 void rtk_hal_enable_igmpsnoop(struct ra_switch_ioctl_data *data)

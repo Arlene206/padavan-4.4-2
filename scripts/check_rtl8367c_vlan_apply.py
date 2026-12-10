@@ -79,6 +79,40 @@ assert "status = rtk_port_phyStatus_get(data->port, &linkStatus, &speed," in get
 assert get_phy.index("if (status != RT_ERR_OK)") < get_phy.index("if (linkStatus == 1)")
 assert get_phy.index("return status;") < get_phy.index("if (linkStatus == 1)")
 assert "RT_ERR_NULL_POINTER" in get_phy
+qos_handlers = (
+    "rtk_hal_qos_en",
+    "rtk_hal_qos_set_table2type",
+    "rtk_hal_qos_get_table2type",
+    "rtk_hal_qos_set_port2table",
+    "rtk_hal_qos_get_port2table",
+    "rtk_hal_qos_set_port2pri",
+    "rtk_hal_qos_get_port2pri",
+    "rtk_hal_qos_set_dscp2pri",
+    "rtk_hal_qos_get_dscp2pri",
+    "rtk_hal_qos_get_pri2queue",
+    "rtk_hal_qos_get_queue_weight",
+)
+for name in qos_handlers:
+    body = function_body(hal, "int " + name + "(")
+    assert "return status;" in body or "return RT_ERR_OK;" in body, name
+for command, function in (
+    ("SW_IOCTL_QOS_EN", "rtk_hal_qos_en"),
+    ("SW_IOCTL_QOS_SET_TABLE2TYPE", "rtk_hal_qos_set_table2type"),
+    ("SW_IOCTL_QOS_GET_TABLE2TYPE", "rtk_hal_qos_get_table2type"),
+    ("SW_IOCTL_QOS_SET_PORT2TABLE", "rtk_hal_qos_set_port2table"),
+    ("SW_IOCTL_QOS_GET_PORT2TABLE", "rtk_hal_qos_get_port2table"),
+    ("SW_IOCTL_QOS_SET_PORT2PRI", "rtk_hal_qos_set_port2pri"),
+    ("SW_IOCTL_QOS_GET_PORT2PRI", "rtk_hal_qos_get_port2pri"),
+    ("SW_IOCTL_QOS_SET_DSCP2PRI", "rtk_hal_qos_set_dscp2pri"),
+    ("SW_IOCTL_QOS_GET_DSCP2PRI", "rtk_hal_qos_get_dscp2pri"),
+    ("SW_IOCTL_QOS_GET_PRI2QUEUE", "rtk_hal_qos_get_pri2queue"),
+    ("SW_IOCTL_QOS_GET_QUEUE_WEIGHT", "rtk_hal_qos_get_queue_weight"),
+):
+    position = ioctl.index("case " + command + ":")
+    assert re.search(r"ret\s*=\s*" + function + r"\s*\(", ioctl[position:])
+for name in qos_handlers:
+    assert re.search(r"int\s+" + name + r"\s*\(", hal_header)
+
 set_pri_queue = function_body(hal, "int rtk_hal_qos_set_pri2queue(struct ra_switch_ioctl_data *data)")
 assert "if ((unsigned int)data->qos_queue_num >= 8U)" in set_pri_queue
 assert set_pri_queue.index("rtk_qos_priMap_get(8, &pri2qid)") < set_pri_queue.index("pri2qid.pri2queue[data->qos_queue_num] =")
