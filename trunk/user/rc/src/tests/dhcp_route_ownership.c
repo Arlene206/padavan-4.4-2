@@ -101,6 +101,69 @@ make_entry(struct dhcp_route_ownership_entry *entry,
 }
 
 static void
+test_cleanup_snapshot_captures_actual_owned_routes(const char *directory)
+{
+	char path[PATH_MAX], lock_path[PATH_MAX];
+	struct dhcp_route_ownership_entry route;
+	struct dhcp_route_ownership_entry loaded[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
+	struct dhcp_route_ownership_entry *snapshot = NULL;
+	struct fake_routes fake;
+	struct stat st;
+	size_t count = 99, loaded_count = 0;
+	int rollback_status = 0;
+
+	assert(snprintf(path, sizeof(path), "%s/route-snapshot.routes",
+			directory) > 0);
+	assert(snprintf(lock_path, sizeof(lock_path), "%s.lock", path) > 0);
+	memset(&fake, 0, sizeof(fake));
+
+	/* Empty manifest cannot infer route installation from NVRAM options. */
+	assert(dhcp_route_ownership_cleanup_snapshot_ex(
+		path, "wan0_", fake_add, fake_delete, &fake,
+		&snapshot, &count, &rollback_status) == 0);
+	assert(snapshot == NULL && count == 0);
+	assert(fake.add_count == 0 && fake.delete_count == 0);
+
+	/* Capture a real direct/on-link default before kernel route deletion. */
+	make_entry(&route, "wan0_", "eth2", 0, "0.0.0.0",
+		   "0.0.0.0", "0.0.0.0");
+	assert(dhcp_route_ownership_add(
+		path, &route, fake_add, fake_delete, &fake) == 0);
+	assert(dhcp_route_ownership_cleanup_snapshot_ex(
+		path, "wan0_", fake_add, fake_delete, &fake,
+		&snapshot, &count, &rollback_status) == 0);
+	assert(snapshot != NULL && count == 1U);
+	assert(dhcp_route_ownership_entry_matches(&snapshot[0], &route));
+	assert(fake.delete_count == 1U);
+
+	/* Restore only the exact route previously recorded for this owner. */
+	assert(dhcp_route_ownership_add_ex(
+		path, &snapshot[0], fake_add, fake_delete, &fake,
+		&rollback_status) == 0);
+	assert(rollback_status == 0);
+	assert(dhcp_route_ownership_load(
+		path, loaded, DHCP_ROUTE_OWNERSHIP_MAX_RECORDS,
+		&loaded_count) == 0);
+	assert(loaded_count == 1U);
+	assert(dhcp_route_ownership_entry_matches(&loaded[0], &route));
+	free(snapshot);
+	snapshot = NULL;
+	count = 0;
+	assert(dhcp_route_ownership_cleanup(
+		path, "wan0_", fake_delete, &fake) == 0);
+	assert(fake.delete_count == 2U);
+
+	/* Invalid output-pointer pairs fail before manifest mutation. */
+	assert(dhcp_route_ownership_cleanup_snapshot_ex(
+		path, "wan0_", fake_add, fake_delete, &fake,
+		&snapshot, NULL, &rollback_status) == EINVAL);
+	assert(snapshot == NULL);
+	assert(lstat(path, &st) == 0 && S_ISREG(st.st_mode));
+	assert(unlink(path) == 0);
+	assert(unlink(lock_path) == 0);
+}
+
+static void
 test_manifest_directory_fsync_after_rename(
 	const char *path, const struct dhcp_route_ownership_entry *entry)
 {
@@ -367,6 +430,7 @@ main(void)
 	unsigned int delete_before;
 
 	assert(mkdtemp(directory) != NULL);
+	test_cleanup_snapshot_captures_actual_owned_routes(directory);
 	test_lock_eintr_retry_budget(directory);
 	assert(snprintf(path, sizeof(path), "%s/owned.routes", directory) > 0);
 	assert(snprintf(directory_sync_path, sizeof(directory_sync_path),

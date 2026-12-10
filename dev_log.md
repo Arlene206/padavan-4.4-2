@@ -1,3 +1,10 @@
+## 2026-12-10 — Restore WAN/IPTV routes from actual DHCP owner state
+
+- Parent main: `a56e8f2d2d68e3e07f1896ae50bb25f39f0fd51d`. Previous rollback replayed saved DHCP route-option strings through the normal installer. A concurrent `dr_enable_x` change could suppress routes that had genuinely been installed and removed, while option strings alone cannot prove which routes were active.
+- Added a lock-protected owner-manifest snapshot API that copies only this owner's exact route records before cleanup. WAN/IPTV rollback restores those entries with `dhcp_route_ownership_add_ex()`, preserving shared-owner accounting without NVRAM inference or a feature-toggle bypass.
+- Added GNU89 regression coverage for empty owner state, direct/on-link default capture, delete/re-add/final cleanup and invalid output-pointer pairs. WAN callback triggers and the embedded workflow path check now include the owner header/fixture; source assertions cover snapshot initialization and every callback release path.
+- Exact child-SHA WAN DHCP and route-owner Actions must be checked after the commit; no CI PASS is pre-claimed.
+
 ## 2026-12-10 — Restore mandatory handoff checkpoint contract
 
 - Parent SHA: `0cfc4b1594b638dcd1aaf50033fa0c2499d00428`. The exact-head AI handoff documentation contract #48509103029 failed because the previous live handoff omitted the mandatory end-of-session accuracy checkpoint and did not use the validator's required section headings. Added the explicit mandatory checkpoint, cross-session execution mandate, and exact first-action section; refreshed the previously pending Actions state with observed outcomes.

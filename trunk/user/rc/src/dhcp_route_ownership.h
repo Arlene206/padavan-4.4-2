@@ -662,25 +662,34 @@ dhcp_route_ownership_add(
  * recorded for a later retry; absent routes are complete.
  */
 static inline int
-dhcp_route_ownership_cleanup_ex(
+dhcp_route_ownership_cleanup_snapshot_ex(
 	const char *path,
 	const char *owner,
 	dhcp_route_ownership_operation add_operation,
 	dhcp_route_ownership_operation delete_operation,
 	void *context,
+	struct dhcp_route_ownership_entry **snapshot_entries,
+	size_t *snapshot_count,
 	int *rollback_status)
 {
 	struct dhcp_route_ownership_entry entries[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
 	struct dhcp_route_ownership_entry remaining[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
 	struct dhcp_route_ownership_entry deleted[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
+	struct dhcp_route_ownership_entry *snapshot = NULL;
 	char *lock_path;
-	size_t count = 0, kept = 0, deleted_count = 0, i, j, path_length;
+	size_t count = 0, kept = 0, deleted_count = 0, snapshot_used = 0;
+	size_t i, j, path_length;
 	int lock_fd = -1, status, delete_status, save_status, restore_status, saved_errno;
 	int shared_route, manifest_published = 0;
 
 	if (rollback_status)
 		*rollback_status = 0;
-	if (!path || !path[0] ||
+	if (snapshot_entries)
+		*snapshot_entries = NULL;
+	if (snapshot_count)
+		*snapshot_count = 0;
+	if ((snapshot_entries == NULL) != (snapshot_count == NULL) ||
+	    !path || !path[0] ||
 	    !dhcp_route_ownership_owner_is_valid(owner) || !delete_operation)
 		return EINVAL;
 	path_length = strlen(path);
@@ -700,6 +709,34 @@ dhcp_route_ownership_cleanup_ex(
 					   &count);
 	if (status != 0)
 		goto out;
+
+	/*
+	 * Saved DHCP option strings do not prove installed state: they may
+	 * remain after dynamic-route installation is disabled. Copy only this
+	 * owner's manifest entries under the cleanup lock and before the first
+	 * kernel mutation, providing an immutable rollback image.
+	 */
+	if (snapshot_entries) {
+		for (i = 0; i < count; ++i) {
+			if (strcmp(entries[i].owner, owner) == 0)
+				++snapshot_used;
+		}
+		if (snapshot_used != 0) {
+			snapshot = (struct dhcp_route_ownership_entry *)malloc(
+				snapshot_used * sizeof(*snapshot));
+			if (!snapshot) {
+				status = ENOMEM;
+				goto out;
+			}
+			snapshot_used = 0;
+			for (i = 0; i < count; ++i) {
+				if (strcmp(entries[i].owner, owner) == 0)
+					snapshot[snapshot_used++] = entries[i];
+			}
+		}
+		*snapshot_entries = snapshot;
+		*snapshot_count = snapshot_used;
+	}
 	status = 0;
 	for (i = 0; i < count; ++i) {
 		if (strcmp(entries[i].owner, owner) != 0) {
@@ -765,6 +802,20 @@ out:
 			status = saved_errno;
 	}
 	return status;
+}
+
+static inline int
+dhcp_route_ownership_cleanup_ex(
+	const char *path,
+	const char *owner,
+	dhcp_route_ownership_operation add_operation,
+	dhcp_route_ownership_operation delete_operation,
+	void *context,
+	int *rollback_status)
+{
+	return dhcp_route_ownership_cleanup_snapshot_ex(
+		path, owner, add_operation, delete_operation, context,
+		NULL, NULL, rollback_status);
 }
 
 static inline int

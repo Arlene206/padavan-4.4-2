@@ -123,20 +123,29 @@ require(
     "dhcp_wan_route_transition_old_default_is_manifest_direct(old_gateway, route_storage[1], route_storage[2])" in viptv_deconfig,
     "IPTV deconfig leaves direct manifest defaults to owner cleanup but deletes separate unicast defaults",
 )
-snapshot_restore = function_region("wan_dhcp_restore_dhcp_route_snapshot")
+delete_dhcp_routes = function_region("wan_dhcp_delete_old_dhcp_routes")
 wan_bound = function_region("udhcpc_bound")
 viptv_bound = function_region("udhcpc_viptv_bound")
 require(
-    "control_dhcp_routes((char *)prefix, (char *)routes" in snapshot_restore and
-    "context->interface_context->ifname, 0, 1" in snapshot_restore,
-    "route rollback replays its captured lease route strings through the ownership manifest",
+    "dhcp_route_cleanup_owned_snapshot(" in delete_dhcp_routes and
+    "&context->owned_route_snapshot" in delete_dhcp_routes and
+    "&context->owned_route_snapshot_count" in delete_dhcp_routes,
+    "WAN/IPTV teardown captures actual owner-manifest entries before deletion",
 )
 require(
-    "dhcp_wan_route_transition_restore_dhcp_snapshot(" in route_restore and
-    "context->old_routes" in route_restore and
-    "context->old_routes_rfc" in route_restore and
-    "context->old_routes_ms" in route_restore,
-    "route restoration uses the pre-transition immutable route snapshot",
+    "context->owned_route_snapshot_count" in route_restore and
+    "dhcp_route_ownership_add_ex(" in route_restore and
+    "&context->owned_route_snapshot[i]" in route_restore and
+    "control_dhcp_routes(" not in route_restore and
+    "dhcp_wan_route_transition_restore_dhcp_snapshot(" not in route_restore,
+    "rollback restores actual owner-manifest entries without raw DHCP option replay",
+)
+require(
+    "memset(&route_context, 0, sizeof(route_context));" in wan_bound and
+    wan_bound.count("wan_dhcp_route_transition_snapshot_release(&route_context);") >= 5 and
+    "memset(&route_context, 0, sizeof(route_context));" in viptv_bound and
+    viptv_bound.count("wan_dhcp_route_transition_snapshot_release(&route_context);") >= 3,
+    "WAN/IPTV snapshot memory is initialized and released on every callback exit",
 )
 require(
     "route_context.old_routes = previous_text[WAN_DHCP_BOUND_ROUTES];" in wan_bound and

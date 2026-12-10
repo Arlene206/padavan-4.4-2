@@ -24,6 +24,8 @@ on:
       - "scripts/check_wan_dhcp_mtu_withdrawal.py"
       - "scripts/check_wan_dhcp_retry_intent.py"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/dhcp_route_ownership.h"
+      - "trunk/user/rc/src/tests/dhcp_route_ownership.c"
       - "scripts/check_modem_wan_start_status.py"
       - "scripts/check_wan_firewall_status.py"
       - "trunk/user/rc/src/modem_wan_start_policy.h"
@@ -123,6 +125,8 @@ on:
       - "scripts/check_wan_dhcp_mtu_withdrawal.py"
       - "scripts/check_wan_dhcp_retry_intent.py"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/dhcp_route_ownership.h"
+      - "trunk/user/rc/src/tests/dhcp_route_ownership.c"
       - "scripts/check_modem_wan_start_status.py"
       - "scripts/check_wan_firewall_status.py"
       - "trunk/user/rc/src/modem_wan_start_policy.h"
@@ -1791,6 +1795,8 @@ jobs:
               "trunk/user/rc/src/tests/dhcp6c_config_file.c",
               "trunk/user/rc/src/dhcp_wan_interface_policy.h",
               "trunk/user/rc/src/dhcp_wan_route_transition_policy.h",
+              "trunk/user/rc/src/dhcp_route_ownership.h",
+              "trunk/user/rc/src/tests/dhcp_route_ownership.c",
               "trunk/user/rc/src/tests/dhcp_wan_interface_policy.c",
               "trunk/user/rc/src/wan_viptv_static_policy.h",
               "trunk/user/rc/src/tests/wan_viptv_static_policy.c",

@@ -7905,6 +7905,30 @@ dhcp_route_cleanup_owned(char *owner)
 }
 
 static int
+dhcp_route_cleanup_owned_snapshot(
+	const char *owner,
+	struct dhcp_route_ownership_entry **snapshot_entries,
+	size_t *snapshot_count)
+{
+	int status, rollback_status = 0;
+
+	if (!snapshot_entries || !snapshot_count)
+		return EINVAL;
+	*snapshot_entries = NULL;
+	*snapshot_count = 0;
+	status = dhcp_route_ownership_cleanup_snapshot_ex(
+		DHCP_ROUTE_OWNERSHIP_FILE, owner,
+		dhcp_route_ownership_add_kernel_route,
+		dhcp_route_ownership_delete_kernel_route, NULL,
+		snapshot_entries, snapshot_count, &rollback_status);
+	if (rollback_status != 0)
+		logmessage(LOGNAME,
+			   "failed to restore DHCP route after ownership-manifest cleanup error (status=%d, rollback_status=%d); route ownership may require manual recovery",
+			   status, rollback_status);
+	return status;
+}
+
+static int
 control_dhcp_routes(char *owner,
                     char *rt, char *rt_rfc, char *rt_ms,
                     char *ifname, int metric, int is_add)
@@ -8774,11 +8798,24 @@ struct wan_dhcp_route_transition_context {
 	const char *old_routes;
 	const char *old_routes_rfc;
 	const char *old_routes_ms;
+	struct dhcp_route_ownership_entry *owned_route_snapshot;
+	size_t owned_route_snapshot_count;
 	int route_metric;
 	int restore_host_route;
 	int allow_direct_gateway;
 	int remove_dhcp_routes;
 };
+
+static void
+wan_dhcp_route_transition_snapshot_release(
+	struct wan_dhcp_route_transition_context *context)
+{
+	if (!context)
+		return;
+	free(context->owned_route_snapshot);
+	context->owned_route_snapshot = NULL;
+	context->owned_route_snapshot_count = 0;
+}
 
 static int
 wan_dhcp_delete_old_host_route(void *opaque)
@@ -8818,25 +8855,12 @@ wan_dhcp_delete_old_dhcp_routes(void *opaque)
 	struct wan_dhcp_route_transition_context *context =
 		(struct wan_dhcp_route_transition_context *)opaque;
 
-	return del_dhcp_routes_by_prefix((char *)context->prefix,
-					 context->interface_context->ifname, 0);
-}
-
-static int
-wan_dhcp_restore_dhcp_route_snapshot(void *opaque, const char *prefix,
-				     const char *routes, const char *routes_rfc,
-				     const char *routes_ms)
-{
-	struct wan_dhcp_route_transition_context *context =
-		(struct wan_dhcp_route_transition_context *)opaque;
-
-	if (!context || !context->interface_context)
+	if (!context)
 		return EINVAL;
-	return control_dhcp_routes((char *)prefix, (char *)routes,
-				   (char *)routes_rfc, (char *)routes_ms,
-				   context->interface_context->ifname, 0, 1);
+	return dhcp_route_cleanup_owned_snapshot(
+		context->prefix, &context->owned_route_snapshot,
+		&context->owned_route_snapshot_count);
 }
-
 
 static int
 wan_dhcp_restore_old_address(void *opaque)
@@ -8856,10 +8880,14 @@ wan_dhcp_restore_old_routes(void *opaque)
 {
 	struct wan_dhcp_route_transition_context *context =
 		(struct wan_dhcp_route_transition_context *)opaque;
-	char *ifname = context->interface_context->ifname;
-	int status = 0, route_status;
+	char *ifname;
+	size_t i;
+	int status = 0, route_status, rollback_status;
 	int old_default_is_manifest_direct;
 
+	if (!context || !context->interface_context)
+		return EINVAL;
+	ifname = context->interface_context->ifname;
 	old_default_is_manifest_direct =
 		context->remove_dhcp_routes &&
 		dhcp_wan_route_transition_old_default_is_manifest_direct(
@@ -8888,12 +8916,25 @@ wan_dhcp_restore_old_routes(void *opaque)
 				status = route_status_accumulate(status, route_status);
 		}
 	}
-	if (context->remove_dhcp_routes) {
-		route_status = dhcp_wan_route_transition_restore_dhcp_snapshot(
-			context->prefix, context->old_routes, context->old_routes_rfc,
-			context->old_routes_ms, wan_dhcp_restore_dhcp_route_snapshot,
-			context);
+	/*
+	 * Restore only entries actually recorded for this owner before teardown.
+	 * The saved DHCP option strings do not prove prior installation state.
+	 */
+	for (i = 0; context->remove_dhcp_routes &&
+		    i < context->owned_route_snapshot_count; ++i) {
+		rollback_status = 0;
+		route_status = dhcp_route_ownership_add_ex(
+			DHCP_ROUTE_OWNERSHIP_FILE,
+			&context->owned_route_snapshot[i],
+			dhcp_route_ownership_add_kernel_route,
+			dhcp_route_ownership_delete_kernel_route, NULL,
+			&rollback_status);
 		status = route_status_accumulate(status, route_status);
+		if (rollback_status != 0)
+			logmessage(LOGNAME,
+				   "failed to roll back DHCP route ownership for %s (status=%d)",
+				   context->prefix ? context->prefix : "(unknown)",
+				   rollback_status);
 	}
 	return status;
 }
@@ -9295,6 +9336,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 		!is_same_subnet(old_gateway, old_ip, old_mask);
 	remove_old_dhcp_routes = is_man || modem_unit_id == 2 ||
 		(!modem_unit_id && wan_proto == IPV4_WAN_PROTO_IPOE_DHCP);
+	memset(&route_context, 0, sizeof(route_context));
 	route_context.interface_context = &interface_context;
 	route_context.prefix = prefix;
 	route_context.old_gateway = old_gateway;
@@ -9320,6 +9362,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 			logmessage(log_prefix,
 				   "failed to restore previous DHCP route inventory on %s (status=%d)",
 				   wan_ifname, route_rollback_status);
+		wan_dhcp_route_transition_snapshot_release(&route_context);
 		return route_cleanup_status;
 	}
 
@@ -9511,6 +9554,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 			   "cannot publish complete DHCP retry-marker tuple on %s (status=%d)",
 			   wan_ifname, publish_status);
 
+	wan_dhcp_route_transition_snapshot_release(&route_context);
 	return callback_status;
 
 snapshot_publication_failed:
@@ -9527,6 +9571,7 @@ snapshot_publication_failed:
 			logmessage(log_prefix,
 				   "cannot prepare reverse DHCP lease snapshot on %s (status=%d); preserving current interface/routes",
 				   wan_ifname, snapshot_restore_status);
+			wan_dhcp_route_transition_snapshot_release(&route_context);
 			return snapshot_status;
 		}
 		snapshot_restore_status = wan_dhcp_nvram_state_publish(
@@ -9537,6 +9582,7 @@ snapshot_publication_failed:
 				   "cannot restore committed DHCP lease snapshot after 6rd failure on %s (status=%d, rollback=%d); preserving current interface/routes",
 				   wan_ifname, snapshot_restore_status,
 				   snapshot_restore_rollback_status);
+			wan_dhcp_route_transition_snapshot_release(&route_context);
 			return snapshot_status;
 		}
 		snapshot_published = 0;
@@ -9556,6 +9602,7 @@ snapshot_publication_failed:
 		logmessage(log_prefix,
 			   "failed to restore previous DHCP address/routes on %s after snapshot error (status=%d)",
 			   wan_ifname, route_rollback_status);
+	wan_dhcp_route_transition_snapshot_release(&route_context);
 	return snapshot_abort_status;
 }
 
@@ -9795,6 +9842,7 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	 * Keep the old IPTV lease as a recoverable unit. If any old route cannot
 	 * be removed, restore both its address and route inventory before retry.
 	 */
+	memset(&route_context, 0, sizeof(route_context));
 	route_context.interface_context = &interface_context;
 	route_context.prefix = "manv_";
 	route_context.old_gateway = old_gateway;
@@ -9819,6 +9867,7 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 			logmessage(log_prefix,
 				"failed to restore previous IPTV route inventory on %s (error=%d)",
 				man_ifname, route_rollback_status);
+		wan_dhcp_route_transition_snapshot_release(&route_context);
 		return route_cleanup_status;
 	}
 
@@ -9923,6 +9972,7 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 			   "cannot publish complete IPTV DHCP retry-marker tuple (status=%d)",
 			   publish_status);
 
+	wan_dhcp_route_transition_snapshot_release(&route_context);
 	return callback_status;
 
 snapshot_publication_failed:
@@ -9941,6 +9991,7 @@ snapshot_publication_failed:
 		logmessage(log_prefix,
 			   "failed to restore previous IPTV address/routes on %s after snapshot error (status=%d)",
 			   man_ifname, route_rollback_status);
+	wan_dhcp_route_transition_snapshot_release(&route_context);
 	return snapshot_abort_status;
 }
 
