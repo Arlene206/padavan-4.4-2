@@ -573,8 +573,18 @@ storage_nfs_enabled_status(int api_result, int saved_errno,
 	if (api_result != 1 || !value)
 		return EIO;
 
-	*enabled = strcmp(value, "1") == 0;
-	return 0;
+	if (strcmp(value, "1") == 0) {
+		*enabled = 1;
+		return 0;
+	}
+	/* Empty preserves the legacy missing/empty disabled default. */
+	if (value[0] == '\\0' || strcmp(value, "0") == 0) {
+		*enabled = 0;
+		return 0;
+	}
+
+	/* A corrupt selector is not an explicit request to disable NFS. */
+	return EINVAL;
 }
 
 static int

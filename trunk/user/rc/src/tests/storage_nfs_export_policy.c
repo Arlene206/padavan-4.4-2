@@ -697,6 +697,17 @@ main(void)
 		assert(storage_nfs_enabled_status(0, 0, NULL, &enabled) == 0);
 		assert(enabled == 0);
 
+		/* Corrupt non-empty selectors must preserve the caller's snapshot. */
+		enabled = 77;
+		assert(storage_nfs_enabled_status(1, 0, "2", &enabled) == EINVAL);
+		assert(enabled == 77);
+		assert(storage_nfs_enabled_status(1, 0, "true", &enabled) == EINVAL);
+		assert(enabled == 77);
+		assert(storage_nfs_enabled_status(1, 0, " 1", &enabled) == EINVAL);
+		assert(enabled == 77);
+		assert(storage_nfs_enabled_status(1, 0, "01", &enabled) == EINVAL);
+		assert(enabled == 77);
+
 		enabled = 77;
 		assert(storage_nfs_enabled_status(-1, EACCES, NULL, &enabled) == EACCES);
 		assert(enabled == 77);
