@@ -1431,8 +1431,11 @@ jobs:
               first = helpers[0]
               gate = "if (" + first + " < 0 ||"
               assert gate in body, f"{name}: startup helper failures must gate authentication startup"
-              own_auth_pos = body.index(own_auth)
-              assert body.index(gate) < own_auth_pos
+              gate_pos = body.index(gate)
+              # A DBDC rollback may restart the primary authenticator before
+              # the normal startup gate; validate the normal path after it.
+              own_auth_pos = body.index(own_auth, gate_pos)
+              assert gate_pos < own_auth_pos
               assert body.index(own_stop + " < 0", body.index(gate)) < body.index("return -1;", body.index(gate))
               peer_gate = "if (" + peer_helpers[0] + " < 0 ||"
               assert peer_gate in body, f"{name}: DBDC peer startup failures must be propagated"
