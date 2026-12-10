@@ -267,7 +267,8 @@ static char *IpProtToString( unsigned char prot );
 static char *iflistToString( struct iflist *ifp );
 static char *iflistLogIToString( struct iflist *ifp, int idx, struct ifsnr *ifnr );
 static char *iflistLogRToString( struct iflist *ifp, int idx, struct ifsnr *ifnr );
-static void bind_to_iface(int fd, int ifindex);
+static int bind_to_iface(int fd, int ifindex);
+static int bcrelay_bind_interface_socket(int *socket_fd, int ifindex);
 
 /*
  * This global variable determines whether NVBCR_PRINTF actually
@@ -630,11 +631,18 @@ static void mainloop(int argc, char **argv)
   memset(cur_ifsnr, -1, sizeof(cur_ifsnr));
   iflist = discoverActiveInterfaces(s);
   for (i=0; iflist[i].index; ++i) {
+    int bind_status;
+
     if ((cur_ifsnr[i].sock_nr = socket(PF_PACKET, SOCK_DGRAM, htons(ETH_P_ALL))) < 0) {
       syslog(LOG_ERR, "mainloop: Error, socket error! (rv=%d, errno=%d)", cur_ifsnr[i].sock_nr, errno);
       exit(1);
     }
-    bind_to_iface(cur_ifsnr[i].sock_nr, iflist[i].index);
+    bind_status = bcrelay_bind_interface_socket(&cur_ifsnr[i].sock_nr,
+                                                 iflist[i].index);
+    if (bind_status < 0)
+      exit(1);
+    if (bind_status > 0)
+      continue;
     cur_ifsnr[i].ifindex = iflist[i].index;
   }
   NVBCR_PRINTF(("Displaying INITIAL active interfaces..\n"));
@@ -645,6 +653,8 @@ static void mainloop(int argc, char **argv)
   }
   for (i = 0; iflist[i].index; i++)
   {
+    if (cur_ifsnr[i].sock_nr < 0)
+      continue;
     NVBCR_PRINTF(("\t\tactive interface number: %d, if=(%s), sock_nr=%d\n", i, iflistToString(&(iflist[i])), cur_ifsnr[i].sock_nr));
     if (vnologging == 0) {
       logstr_cntr = sprintf(logstr, "%s ", iflistLogIToString(&(iflist[i]), i, &(cur_ifsnr[i])));
@@ -705,14 +715,20 @@ static void mainloop(int argc, char **argv)
       for (i=0; iflist[i].index; ++i) {
         /* check to see if it is a NEW interface */
         int fsnr = find_sock_nr(old_ifsnr, iflist[i].index);
+          int bind_status;
         if (fsnr == -1) {
           /* found new interface, open dedicated socket and bind it to the interface */
           if ((cur_ifsnr[i].sock_nr = socket(PF_PACKET, SOCK_DGRAM, htons(ETH_P_ALL))) < 0) {
             syslog(LOG_ERR, "mainloop: Error, socket error! (rv=%d, errno=%d)", cur_ifsnr[i].sock_nr, errno);
             exit(1);
           }
-          bind_to_iface(cur_ifsnr[i].sock_nr, iflist[i].index);
+          bind_status = bcrelay_bind_interface_socket(&cur_ifsnr[i].sock_nr,
+                                                       iflist[i].index);
           ifs_change = 1;
+          if (bind_status < 0)
+            exit(1);
+          if (bind_status > 0)
+            continue;
         }
         else
         {
@@ -746,6 +762,8 @@ static void mainloop(int argc, char **argv)
         }
         for (i = 0; iflist[i].index; i++)
         {
+          if (cur_ifsnr[i].sock_nr < 0)
+            continue;
           NVBCR_PRINTF(("\t\tactive interface number: %d, if=(%s), sock_nr=%d\n", i, iflistToString(&(iflist[i])), cur_ifsnr[i].sock_nr));
           if (vnologging == 0) {
             logstr_cntr = sprintf(logstr, "%s ", iflistLogIToString(&(iflist[i]), i, &(cur_ifsnr[i])));
@@ -925,6 +943,7 @@ static void mainloop(int argc, char **argv)
         for (i=0; iflist[i].index; ++i) {
           /* check to see if it is a NEW interface */
           int fsnr = find_sock_nr(old_ifsnr, iflist[i].index);
+          int bind_status;
           if (fsnr == -1) {
             /* found new interface, open dedicated socket and bind it to the interface */
             if ((cur_ifsnr[i].sock_nr = socket(PF_PACKET, SOCK_DGRAM, htons(ETH_P_ALL))) < 0) {
@@ -966,6 +985,8 @@ static void mainloop(int argc, char **argv)
           }
           for (i = 0; iflist[i].index; i++)
           {
+            if (cur_ifsnr[i].sock_nr < 0)
+              continue;
             NVBCR_PRINTF(("\t\tactive interface number: %d, if=(%s), sock_nr=%d\n", i, iflistToString(&(iflist[i])), cur_ifsnr[i].sock_nr));
             if (vnologging == 0) {
               logstr_cntr = sprintf(logstr, "%s ", iflistLogIToString(&(iflist[i]), i, &(cur_ifsnr[i])));
@@ -1279,19 +1300,53 @@ static char *iflistLogIToString( struct iflist *ifp, int idx, struct ifsnr *ifnr
   return str_tr;
 }
 
-static void bind_to_iface(int fd, int ifindex)
+static int bind_to_iface(int fd, int ifindex)
 {
-  struct sockaddr_ll      sll;
+  struct sockaddr_ll sll;
 
   memset(&sll, 0, sizeof(sll));
-  sll.sll_family          = AF_PACKET;
-  sll.sll_ifindex         = ifindex;
-  sll.sll_protocol        = htons(ETH_P_ALL);
+  sll.sll_family = AF_PACKET;
+  sll.sll_ifindex = ifindex;
+  sll.sll_protocol = htons(ETH_P_ALL);
 
-  if (bind(fd, (struct sockaddr *) &sll, sizeof(sll)) == -1) {
-    syslog(LOG_ERR, "bind_to_iface: Error, bind failed! (rv=-1, errno=%d)", errno);
-    exit(1);
+  if (bind(fd, (struct sockaddr *)&sll, sizeof(sll)) == -1) {
+    int saved_errno = errno;
+
+    if (bcrelay_discovery_ioctl_error_is_transient(saved_errno)) {
+      syslog(LOG_NOTICE,
+             "bind_to_iface: interface %d disappeared before binding (errno=%d)",
+             ifindex, saved_errno);
+      errno = saved_errno;
+      return 1;
+    }
+    syslog(LOG_ERR,
+           "bind_to_iface: Error, bind failed! (rv=-1, errno=%d)",
+           saved_errno);
+    errno = saved_errno;
+    return -1;
   }
+  return 0;
+}
+
+static int
+bcrelay_bind_interface_socket(int *socket_fd, int ifindex)
+{
+  int result;
+  int saved_errno;
+
+  if (socket_fd == NULL || *socket_fd < 0) {
+    errno = EINVAL;
+    return -1;
+  }
+  result = bind_to_iface(*socket_fd, ifindex);
+  if (result == 0)
+    return 0;
+
+  saved_errno = errno;
+  close(*socket_fd);
+  *socket_fd = -1;
+  errno = saved_errno;
+  return result;
 }
 
 static void copy_ifsnr(struct ifsnr *from, struct ifsnr *to)

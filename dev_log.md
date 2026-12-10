@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-10 — Keep BCrelay running when a discovered interface vanishes before packet-socket bind
+
+- A device could disappear after `discoverActiveInterfaces()` completed but before the per-interface `AF_PACKET` socket was bound. `bind_to_iface()` treated every bind error as fatal and exited the entire relay daemon, bypassing the new per-interface discovery-race handling.
+- Converted the bind helper to return success, recoverable interface-churn, or fatal-error status. `ENODEV`, `ENXIO`, `ENETDOWN` and `EADDRNOTAVAIL` now close and discard only that interface's socket; all three initial/rediscovery call sites retry it on a later refresh, while unexpected bind errors still fail closed. Unbound interfaces are excluded from active-interface logs and packet processing.
+- Extended the discovery source-contract checks to cover all bind call sites, socket cleanup and log filtering. Exact-head PoPToP and XY-C1 validation pending.
+
+---
+
 ## 2026-12-10 — Bound retries for interrupted BCrelay interface ioctls
 
 - Interface discovery treated every `EINTR` from `SIOCGIFCONF` or a per-interface ioctl as a fatal error (or, after the prior churn handling, skipped the affected interface). Signal delivery can interrupt these ioctls without indicating that the interface disappeared.

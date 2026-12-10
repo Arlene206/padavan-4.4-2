@@ -271,6 +271,18 @@ def main() -> None:
         raise AssertionError("all six interface-discovery ioctls must use bounded EINTR retry")
     if "if (!bcrelay_discovery_should_retry_ioctl(errno, retries))" not in source:
         raise AssertionError("discovery ioctl wrapper must stop retrying after the shared budget")
+    if "static int bind_to_iface(int fd, int ifindex)" not in source:
+        raise AssertionError("interface packet-socket binding must report recoverable failures")
+    bind_start = source.rfind("static int bind_to_iface(int fd, int ifindex)")
+    bind_body = source[bind_start:]
+    if "bcrelay_discovery_ioctl_error_is_transient(saved_errno)" not in bind_body:
+        raise AssertionError("transient bind races must not terminate the BCrelay process")
+    if source.count("bcrelay_bind_interface_socket(&cur_ifsnr[i].sock_nr,") != 3:
+        raise AssertionError("initial and both rediscovery paths must handle bind status")
+    if source.count("if (bind_status < 0)") != 3 or source.count("if (bind_status > 0)") != 3:
+        raise AssertionError("bind callers must distinguish fatal errors from interface churn")
+    if source.count("if (cur_ifsnr[i].sock_nr < 0)") < 3:
+        raise AssertionError("unbound interfaces must be excluded from active-interface logs")
     if source.count("continue;") < 5:
         raise AssertionError("transient discovery errors must skip only the current interface")
     if '#include "bcrelay_daemon_policy.h"' not in source:
