@@ -879,6 +879,8 @@ on:
       - "trunk/user/shared/src/router_account_nvram_policy.h"
       - "trunk/user/Makefile"
       - "scripts/check_samba_shared_header.py"
+      - "trunk/linux-4.4.x/include/net/gro_cells.h"
+      - "scripts/check_gro_cells_receive_result.py"
       - "scripts/check_dhcp6c_duid_header_staging.py"
       - "trunk/user/rc/src/init.c"
       - "trunk/user/rc/src/gpio_pins.h"
@@ -988,6 +990,9 @@ jobs:
 
       - name: Verify Samba shared-header staging contract
         run: python3 scripts/check_samba_shared_header.py
+
+      - name: Compile and run GRO cells receive status regression
+        run: python3 scripts/check_gro_cells_receive_result.py
 
       - name: Compile and run Samba parent-directory security regression
         run: |

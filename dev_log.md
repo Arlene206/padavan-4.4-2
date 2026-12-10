@@ -1,3 +1,11 @@
+## 2026-12-10 — Return meaningful GRO-cell receive status
+
+- The MIPS XY-C1 build warned that `gro_cells_receive()` returns `int` but falls off the end. More importantly, its fallback discarded `netif_rx()`'s status and both packet-drop paths failed to return `NET_RX_DROP`, so callers inspecting the receive result could observe an indeterminate value.
+- The helper now propagates `netif_rx()`, returns `NET_RX_DROP` after accounting/freeing a dropped packet, and returns `NET_RX_SUCCESS` after queueing and scheduling NAPI.
+- Added a host regression that compiles the actual helper extracted from the header with GNU89, warnings-as-errors and ASan/UBSan, then exercises fallback-status propagation, interface-down drop, backlog drop, queue success, and RCU lock balance. The XY-C1 firmware workflow runs it and watches both changed paths.
+
+---
+
 ## 2026-12-10 — Repair Samba null share-name patch context and regression fixture
 
 - A second exact review of patch 508 found the first hunk had accidentally retained the old diagnostic as context as well as a deletion, and the generated checker over-escaped tabs and newlines. The patch would not have applied cleanly to the vendor files.
