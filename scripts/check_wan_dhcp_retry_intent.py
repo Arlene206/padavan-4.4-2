@@ -94,6 +94,37 @@ require(
     "dhcp_wan_route_transition_old_gateway_is_valid(context->old_gateway)" in route_restore,
     "route rollback allows the exact on-link sentinel only for IPTV",
 )
+snapshot_restore = function_region("wan_dhcp_restore_dhcp_route_snapshot")
+wan_bound = function_region("udhcpc_bound")
+viptv_bound = function_region("udhcpc_viptv_bound")
+require(
+    "control_dhcp_routes((char *)prefix, (char *)routes" in snapshot_restore and
+    "context->interface_context->ifname, 0, 1" in snapshot_restore,
+    "route rollback replays its captured lease route strings through the ownership manifest",
+)
+require(
+    "dhcp_wan_route_transition_restore_dhcp_snapshot(" in route_restore and
+    "context->old_routes" in route_restore and
+    "context->old_routes_rfc" in route_restore and
+    "context->old_routes_ms" in route_restore,
+    "route restoration uses the pre-transition immutable route snapshot",
+)
+require(
+    "route_context.old_routes = previous_text[WAN_DHCP_BOUND_ROUTES];" in wan_bound and
+    "route_context.old_routes_rfc = previous_text[WAN_DHCP_BOUND_ROUTES_RFC];" in wan_bound and
+    "route_context.old_routes_ms = previous_text[WAN_DHCP_BOUND_ROUTES_MS];" in wan_bound,
+    "normal WAN passes its previous route tuple into transition rollback",
+)
+require(
+    "route_context.old_routes = previous_text[3];" in viptv_bound and
+    "route_context.old_routes_rfc = previous_text[5];" in viptv_bound and
+    "route_context.old_routes_ms = previous_text[4];" in viptv_bound,
+    "IPTV passes its previous route tuple into transition rollback",
+)
+require(
+    "route_context.remove_dhcp_routes = 0;" not in source,
+    "rollback never discards the old DHCP route restore after an NVRAM rollback error",
+)
 wan_bound = function_region("udhcpc_bound")
 require(
     "route_context.allow_direct_gateway = 0;" in wan_bound,

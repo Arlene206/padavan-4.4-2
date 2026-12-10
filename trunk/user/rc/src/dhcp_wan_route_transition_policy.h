@@ -6,6 +6,27 @@
 #include "dhcp_lease_policy.h"
 
 typedef int (*dhcp_wan_route_transition_operation)(void *context);
+typedef int (*dhcp_wan_route_snapshot_restore_operation)(
+	void *context, const char *prefix, const char *routes,
+	const char *routes_rfc, const char *routes_ms);
+
+/*
+ * Replay the immutable route strings captured before a lease transition.
+ * The live NVRAM tuple may be only partially restored after a transaction
+ * failure, so rollback must not re-read route strings from NVRAM.
+ */
+static inline int
+dhcp_wan_route_transition_restore_dhcp_snapshot(
+	const char *prefix, const char *routes, const char *routes_rfc,
+	const char *routes_ms,
+	dhcp_wan_route_snapshot_restore_operation restore, void *context)
+{
+	if (!prefix || !routes || !routes_rfc || !routes_ms ||
+	    !restore || !context)
+		return EINVAL;
+	return restore(context, prefix, routes, routes_rfc, routes_ms);
+}
+
 
 struct dhcp_wan_route_transition_ops {
 	dhcp_wan_route_transition_operation delete_host_route;

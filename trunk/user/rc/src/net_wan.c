@@ -8757,6 +8757,9 @@ struct wan_dhcp_route_transition_context {
 	const char *old_gateway;
 	const char *old_ip;
 	const char *old_mask;
+	const char *old_routes;
+	const char *old_routes_rfc;
+	const char *old_routes_ms;
 	int route_metric;
 	int restore_host_route;
 	int allow_direct_gateway;
@@ -8794,6 +8797,22 @@ wan_dhcp_delete_old_dhcp_routes(void *opaque)
 	return del_dhcp_routes_by_prefix((char *)context->prefix,
 					 context->interface_context->ifname, 0);
 }
+
+static int
+wan_dhcp_restore_dhcp_route_snapshot(void *opaque, const char *prefix,
+				     const char *routes, const char *routes_rfc,
+				     const char *routes_ms)
+{
+	struct wan_dhcp_route_transition_context *context =
+		(struct wan_dhcp_route_transition_context *)opaque;
+
+	if (!context || !context->interface_context)
+		return EINVAL;
+	return control_dhcp_routes((char *)prefix, (char *)routes,
+				   (char *)routes_rfc, (char *)routes_ms,
+				   context->interface_context->ifname, 0, 1);
+}
+
 
 static int
 wan_dhcp_restore_old_address(void *opaque)
@@ -8838,8 +8857,10 @@ wan_dhcp_restore_old_routes(void *opaque)
 			status = route_status_accumulate(status, route_status);
 	}
 	if (context->remove_dhcp_routes) {
-		route_status = add_dhcp_routes_by_prefix((char *)context->prefix,
-							 ifname, 0);
+		route_status = dhcp_wan_route_transition_restore_dhcp_snapshot(
+			context->prefix, context->old_routes, context->old_routes_rfc,
+			context->old_routes_ms, wan_dhcp_restore_dhcp_route_snapshot,
+			context);
 		status = route_status_accumulate(status, route_status);
 	}
 	return status;
@@ -9247,6 +9268,9 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	route_context.old_gateway = old_gateway;
 	route_context.old_ip = old_ip;
 	route_context.old_mask = old_mask;
+	route_context.old_routes = previous_text[WAN_DHCP_BOUND_ROUTES];
+	route_context.old_routes_rfc = previous_text[WAN_DHCP_BOUND_ROUTES_RFC];
+	route_context.old_routes_ms = previous_text[WAN_DHCP_BOUND_ROUTES_MS];
 	route_context.route_metric = route_metric;
 	route_context.restore_host_route = remove_old_host_route;
 	route_context.allow_direct_gateway = 0;
@@ -9488,13 +9512,10 @@ snapshot_publication_failed:
 	logmessage(log_prefix,
 		   "%s (%s) cannot publish complete DHCP lease snapshot (status=%d)",
 		   udhcpc_state, wan_ifname, snapshot_status);
-	if (snapshot_rollback_status != 0) {
+	if (snapshot_rollback_status != 0)
 		logmessage(log_prefix,
-			   "DHCP lease snapshot restoration incomplete on %s (status=%d); not replaying the possibly mixed DHCP route inventory",
+			   "DHCP lease snapshot restoration incomplete on %s (status=%d); replaying the captured pre-transition DHCP route snapshot instead of reading possibly mixed NVRAM",
 			   wan_ifname, snapshot_rollback_status);
-		/* The old address/default route are still independently recoverable. */
-		route_context.remove_dhcp_routes = 0;
-	}
 	route_rollback_status = 0;
 	snapshot_abort_status = dhcp_wan_route_transition_abort_snapshot(
 		snapshot_status, &wan_dhcp_route_transition_ops, &route_context,
@@ -9747,6 +9768,9 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	route_context.old_gateway = old_gateway;
 	route_context.old_ip = old_ip;
 	route_context.old_mask = old_mask;
+	route_context.old_routes = previous_text[3];
+	route_context.old_routes_rfc = previous_text[5];
+	route_context.old_routes_ms = previous_text[4];
 	route_context.route_metric = 10;
 	route_context.restore_host_route = 0;
 	route_context.allow_direct_gateway = 1;
@@ -9873,12 +9897,10 @@ snapshot_publication_failed:
 	logmessage(log_prefix,
 		   "%s (%s) cannot publish complete IPTV DHCP snapshot (status=%d)",
 		   udhcpc_state, man_ifname, snapshot_status);
-	if (snapshot_rollback_status != 0) {
+	if (snapshot_rollback_status != 0)
 		logmessage(log_prefix,
-			   "IPTV DHCP snapshot restoration incomplete on %s (status=%d); not replaying possibly mixed route inventory",
+			   "IPTV DHCP snapshot restoration incomplete on %s (status=%d); replaying the captured pre-transition route snapshot instead of reading possibly mixed NVRAM",
 			   man_ifname, snapshot_rollback_status);
-		route_context.remove_dhcp_routes = 0;
-	}
 	route_rollback_status = 0;
 	snapshot_abort_status = dhcp_wan_route_transition_abort_snapshot(
 		snapshot_status, &wan_dhcp_route_transition_ops, &route_context,

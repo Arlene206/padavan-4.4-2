@@ -91,6 +91,34 @@ dhcp_wan_transition_restore_routes(void *opaque)
 		fixture->restore_routes_status);
 }
 
+struct dhcp_wan_route_snapshot_fixture {
+	const char *prefix;
+	const char *routes;
+	const char *routes_rfc;
+	const char *routes_ms;
+	int status;
+	unsigned int calls;
+};
+
+static int
+dhcp_wan_route_snapshot_fixture_restore(
+	void *opaque, const char *prefix, const char *routes,
+	const char *routes_rfc, const char *routes_ms)
+{
+	struct dhcp_wan_route_snapshot_fixture *fixture =
+		(struct dhcp_wan_route_snapshot_fixture *)opaque;
+
+	if (!fixture)
+		return EINVAL;
+	fixture->prefix = prefix;
+	fixture->routes = routes;
+	fixture->routes_rfc = routes_rfc;
+	fixture->routes_ms = routes_ms;
+	++fixture->calls;
+	return fixture->status;
+}
+
+
 static const struct dhcp_wan_route_transition_ops
 dhcp_wan_transition_test_ops = {
 	dhcp_wan_transition_delete_host,
@@ -176,6 +204,42 @@ test_route_transition_treats_absent_routes_as_success(void)
 	assert(fixture.order[1] == TRANSITION_DELETE_DEFAULT);
 	assert(fixture.order[2] == TRANSITION_DELETE_DHCP);
 }
+
+static void
+test_transition_replays_the_captured_old_route_strings(void)
+{
+	struct dhcp_wan_route_snapshot_fixture fixture;
+	const char *old_routes = "198.51.100.0/24 198.51.100.1";
+	const char *old_routes_rfc = "0.0.0.0/0 0.0.0.0";
+	const char *old_routes_ms = "203.0.113.0/24 203.0.113.1";
+
+	memset(&fixture, 0, sizeof(fixture));
+	assert(dhcp_wan_route_transition_restore_dhcp_snapshot(
+		"wanx_", old_routes, old_routes_rfc, old_routes_ms,
+		dhcp_wan_route_snapshot_fixture_restore, &fixture) == 0);
+	assert(fixture.calls == 1U);
+	assert(strcmp(fixture.prefix, "wanx_") == 0);
+	assert(strcmp(fixture.routes, old_routes) == 0);
+	assert(strcmp(fixture.routes_rfc, old_routes_rfc) == 0);
+	assert(strcmp(fixture.routes_ms, old_routes_ms) == 0);
+
+	fixture.status = EIO;
+	assert(dhcp_wan_route_transition_restore_dhcp_snapshot(
+		"manv_", "", "0.0.0.0/0 0.0.0.0", "",
+		dhcp_wan_route_snapshot_fixture_restore, &fixture) == EIO);
+	assert(fixture.calls == 2U);
+	assert(strcmp(fixture.prefix, "manv_") == 0);
+	assert(strcmp(fixture.routes_rfc, "0.0.0.0/0 0.0.0.0") == 0);
+	assert(dhcp_wan_route_transition_restore_dhcp_snapshot(
+		NULL, "", "", "", dhcp_wan_route_snapshot_fixture_restore,
+		&fixture) == EINVAL);
+	assert(dhcp_wan_route_transition_restore_dhcp_snapshot(
+		"wanx_", NULL, "", "", dhcp_wan_route_snapshot_fixture_restore,
+		&fixture) == EINVAL);
+	assert(dhcp_wan_route_transition_restore_dhcp_snapshot(
+		"wanx_", "", "", "", NULL, &fixture) == EINVAL);
+}
+
 
 static void
 test_route_transition_snapshot_abort_keeps_primary_error(void)
@@ -474,6 +538,7 @@ main(void)
 	test_route_transition_attempts_all_deletes_and_both_rollbacks();
 	test_route_transition_treats_absent_routes_as_success();
 	test_route_transition_snapshot_abort_keeps_primary_error();
+	test_transition_replays_the_captured_old_route_strings();
 	test_route_transition_rejects_invalid_requests_before_mutation();
 	test_bound_callback_status_ignores_auxiliary_service_failures();
 	test_lease_error_forces_renew_rebind();
