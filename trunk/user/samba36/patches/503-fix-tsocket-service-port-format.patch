@@ -1,12 +1,5 @@
 --- a/lib/tsocket/tsocket_bsd.c
 +++ b/lib/tsocket/tsocket_bsd.c
-@@ -381,8 +381,8 @@
- 	} else {
- 		errno = EAFNOSUPPORT;
- 		return -1;
- 	}
- 
+@@ -386 +386 @@
 -	snprintf(port_str, sizeof(port_str) - 1, "%u", port);
 +	snprintf(port_str, sizeof(port_str), "%u", port);
- 
- 	ret = getaddrinfo(addr, port_str, &hints, &result);

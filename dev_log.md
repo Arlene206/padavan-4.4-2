@@ -1,3 +1,11 @@
+## 2026-12-10 — Make the Samba TSocket port fix apply to the vendored source
+
+- Exact XY-C1 build #48637652380 completed PASS, including TRX verification and artifact upload, but its build log exposed that patch 503's context-heavy hunk had failed at `lib/tsocket/tsocket_bsd.c:381`. The subsequent compiler warning still showed `sizeof(port_str) - 1`, proving the previous port fix was not present in the actual target build despite the host source-contract check passing.
+- Reduced patch 503 to a context-free one-line replacement at the exact vulnerable `snprintf` line. Expanded `scripts/check_samba_tsocket_port.py` to validate the single-line unified-diff hunk and execute both `patch --dry-run` and a real application against a fixture with the exact source path and line.
+- The prior `704e156` build therefore validates the other Samba changes, but not the TSocket port patch. Exact-SHA host and XY-C1 validation for this corrected patch are pending.
+
+---
+
 ## 2026-12-10 — Preserve full Samba perf-counter system hostname
 
 - Source review of Samba 3.6.25 `source3/registry/reg_perfcount.c` found that the performance-data header first allocated `temp` only for the four-character `PERF` signature, then reused that short allocation for `global_myname()` while passing `sizeof(temp)` (pointer size) as the destination byte limit. On the 32-bit MIPS target this limits the conversion buffer to four bytes, so the exported SystemName is truncated instead of preserving the router hostname.
