@@ -962,7 +962,7 @@ dynamic_rollback_callback = body(wan, "wan_viptv_dynamic_rollback_callback(void 
 require("start_zcip_viptv(" in dynamic_start_callback and
         "start_udhcpc_viptv(" in dynamic_start_callback and
         "stop_udhcpc_viptv()" in dynamic_stop_callback and
-        '"zcip"' in dynamic_stop_callback and
+        '"zcip-viptv"' in dynamic_stop_callback and
         "kill_services(services, 3, 1)" in dynamic_stop_callback and
         "rollback_viptv_vlan_setup(context->rollback_entry)" in dynamic_rollback_callback,
         "dynamic IPTV cleanup must use client stop and owned VLAN rollback")
