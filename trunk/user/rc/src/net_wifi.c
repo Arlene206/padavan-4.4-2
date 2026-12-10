@@ -297,6 +297,20 @@ wireless_guest_rt_ap_rollback(wireless_guest_isolation_status_t *status)
 #endif
 }
 
+/*
+ * If the shared isolation policy cannot be read, no guest AP can be assumed
+ * safe. Use rollback-only cleanup here: the normal restart fail-closed
+ * wrapper re-enters restart_guest_lan_isolation() and would recurse.
+ */
+static void
+wireless_guest_isolation_fail_closed_rollback(wireless_guest_isolation_status_t *status)
+{
+#if BOARD_HAS_5G_RADIO
+	wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, status);
+#endif
+	wireless_guest_rt_ap_rollback(status);
+}
+
 int
 wireless_guest_rt_guest_is_up(int *is_up)
 {
@@ -4938,6 +4952,9 @@ restart_guest_lan_isolation(void)
 			   ap_mode_status);
 		wireless_guest_isolation_status_record(&status,
 			"read AP/router mode before guest LAN isolation", ap_mode_status);
+		logmessage(LOGNAME,
+			   "guest isolation mode is unknown; taking all guest APs offline");
+		wireless_guest_isolation_fail_closed_rollback(&status);
 		return wireless_guest_isolation_status_result(&status);
 	}
 #if BOARD_HAS_5G_RADIO
@@ -4961,8 +4978,9 @@ restart_guest_lan_isolation(void)
 	if (status.first_status != 0) {
 		errno = status.first_status;
 		logmessage(LOGNAME,
-			   "guest LAN isolation deferred because NVRAM policy cannot be verified (failed_operations=%u,status=%d)",
+			   "guest isolation policy is unknown; taking all guest APs offline (failed_operations=%u,status=%d)",
 			   status.failure_count, status.first_status);
+		wireless_guest_isolation_fail_closed_rollback(&status);
 		return wireless_guest_isolation_status_result(&status);
 	}
 #if BOARD_HAS_5G_RADIO

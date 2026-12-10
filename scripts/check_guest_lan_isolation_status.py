@@ -893,3 +893,25 @@ inic_recovery_compact = "".join(inic_recovery.split())
 assert "status=control_guest_rt(1,1);" in inic_recovery_compact
 assert "wif_control(IFNAME_INIC_GUEST,1)" not in inic_recovery_compact
 assert "iNIC guest AP recovery deferred until the next health check" in inic_recovery
+
+
+# Unknown AP/router mode or unreadable guest-isolation NVRAM must stop all
+# guest APs. This helper is rollback-only and must never recurse into policy.
+config_rollback = function_body(wifi, "wireless_guest_isolation_fail_closed_rollback(")
+assert "wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, status);" in config_rollback
+assert "wireless_guest_rt_ap_rollback(status);" in config_rollback
+assert "restart_guest_lan_isolation()" not in config_rollback
+restart_isolation = function_body(wifi, "restart_guest_lan_isolation(void)")
+mode_error_start = restart_isolation.index("if (ap_mode_status != 0)")
+mode_error_end = restart_isolation.index("#if BOARD_HAS_5G_RADIO", mode_error_start)
+mode_error = restart_isolation[mode_error_start:mode_error_end]
+assert mode_error.index("wireless_guest_isolation_fail_closed_rollback(&status)") < mode_error.index(
+    "return wireless_guest_isolation_status_result(&status)"
+)
+settings_begin = restart_isolation.index("guest_setting_status = wireless_nvram_get_int_status")
+settings_error_start = restart_isolation.index("if (status.first_status != 0)", settings_begin)
+settings_error_end = restart_isolation.index("#if BOARD_HAS_5G_RADIO", settings_error_start)
+settings_error = restart_isolation[settings_error_start:settings_error_end]
+assert settings_error.index("wireless_guest_isolation_fail_closed_rollback(&status)") < settings_error.index(
+    "return wireless_guest_isolation_status_result(&status)"
+)
