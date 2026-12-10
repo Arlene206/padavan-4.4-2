@@ -2652,9 +2652,11 @@ jobs:
                       "stop_torrent": "is_torrent_run",
                       "stop_aria": "is_aria_run",
                   }[stop_name]
-                  command = "kill_services" if stop_name in (
-                      "stop_dms", "stop_itunes", "stop_torrent", "stop_aria"
-                  ) else "eval"
+                  command = "eval" if stop_name == "stop_aria" else (
+                      "kill_services" if stop_name in (
+                          "stop_dms", "stop_itunes", "stop_torrent"
+                      ) else "eval"
+                  )
                   locked_compact = "".join(locked_body.split())
                   command_errno_capture = "command_errno=rc_service_stop_failure_errno(command_status,errno);"
                   final_state_capture = "final_state=" + running_check + "();"
@@ -2666,7 +2668,11 @@ jobs:
                   assert probe_errno_capture in locked_compact
                   assert final_check in locked_compact
                   assert failure_errno in locked_compact
-                  command_call = locked_compact.index("command_status=kill_services(svcs,")
+                  command_call = (
+                      locked_compact.index('command_status=eval("/usr/bin/aria.sh","stop");')
+                      if stop_name == "stop_aria"
+                      else locked_compact.index("command_status=kill_services(svcs,")
+                  )
                   command_errno = locked_compact.index(command_errno_capture)
                   final_probe_reset = locked_compact.index("errno=0;", command_errno)
                   final_state_probe = locked_compact.index(final_state_capture)
@@ -2676,13 +2682,19 @@ jobs:
                   assert locked_compact.index("errno=0;") < command_call < command_errno < final_probe_reset < final_state_probe < probe_errno < final_check_pos < failure_errno_pos < locked_compact.rindex("return0;")
                   assert command in locked_body
                   assert "return -1;" in locked_body and "return 0;" in locked_body
-                  if stop_name in ("stop_torrent", "stop_aria"):
-                      process_suffix = "torrent" if stop_name == "stop_torrent" else "aria"
-                      assert "process_state = is_{}_run();".format(process_suffix) in locked_body
+                  if stop_name == "stop_torrent":
+                      assert "process_state = is_torrent_run();" in locked_body
                       assert "process_state == PROCESS_PRESENCE_ABSENT" in locked_body
                       assert "process_state != PROCESS_PRESENCE_RUNNING" in locked_body
                       assert "refusing name-wide stop because daemon presence is unknown" in locked_body
                       assert "kill_services(svcs," in locked_body
+                  elif stop_name == "stop_aria":
+                      assert "process_state = is_aria_run();" in locked_body
+                      assert "process_state == PROCESS_PRESENCE_ABSENT" in locked_body
+                      assert "process_state != PROCESS_PRESENCE_RUNNING" in locked_body
+                      assert "refusing stop because daemon identity is unknown" in locked_body
+                      assert 'command_status = eval("/usr/bin/aria.sh", "stop");' in locked_body
+                      assert "kill_services(" not in locked_body
               if stop_name == "stop_ftp":
                   assert "ftp_stop_status = stop_ftp_locked(&ftp_final_presence);" in stop_apps
                   assert "if (ftp_stop_status != 0)" in stop_apps
@@ -3266,9 +3278,11 @@ jobs:
                       "stop_torrent": "is_torrent_run",
                       "stop_aria": "is_aria_run",
                   }[stop_name]
-                  command = "kill_services" if stop_name in (
-                      "stop_dms", "stop_itunes", "stop_torrent", "stop_aria"
-                  ) else "eval"
+                  command = "eval" if stop_name == "stop_aria" else (
+                      "kill_services" if stop_name in (
+                          "stop_dms", "stop_itunes", "stop_torrent"
+                      ) else "eval"
+                  )
                   locked_compact = "".join(locked_body.split())
                   command_errno_capture = "command_errno=rc_service_stop_failure_errno(command_status,errno);"
                   final_state_capture = "final_state=" + running_check + "();"
@@ -3280,7 +3294,11 @@ jobs:
                   assert probe_errno_capture in locked_compact
                   assert final_check in locked_compact
                   assert failure_errno in locked_compact
-                  command_call = locked_compact.index("command_status=kill_services(svcs,")
+                  command_call = (
+                      locked_compact.index('command_status=eval("/usr/bin/aria.sh","stop");')
+                      if stop_name == "stop_aria"
+                      else locked_compact.index("command_status=kill_services(svcs,")
+                  )
                   command_errno = locked_compact.index(command_errno_capture)
                   final_probe_reset = locked_compact.index("errno=0;", command_errno)
                   final_state_probe = locked_compact.index(final_state_capture)
@@ -3290,13 +3308,19 @@ jobs:
                   assert locked_compact.index("errno=0;") < command_call < command_errno < final_probe_reset < final_state_probe < probe_errno < final_check_pos < failure_errno_pos < locked_compact.rindex("return0;")
                   assert command in locked_body
                   assert "return -1;" in locked_body and "return 0;" in locked_body
-                  if stop_name in ("stop_torrent", "stop_aria"):
-                      process_suffix = "torrent" if stop_name == "stop_torrent" else "aria"
-                      assert "process_state = is_{}_run();".format(process_suffix) in locked_body
+                  if stop_name == "stop_torrent":
+                      assert "process_state = is_torrent_run();" in locked_body
                       assert "process_state == PROCESS_PRESENCE_ABSENT" in locked_body
                       assert "process_state != PROCESS_PRESENCE_RUNNING" in locked_body
                       assert "refusing name-wide stop because daemon presence is unknown" in locked_body
                       assert "kill_services(svcs," in locked_body
+                  elif stop_name == "stop_aria":
+                      assert "process_state = is_aria_run();" in locked_body
+                      assert "process_state == PROCESS_PRESENCE_ABSENT" in locked_body
+                      assert "process_state != PROCESS_PRESENCE_RUNNING" in locked_body
+                      assert "refusing stop because daemon identity is unknown" in locked_body
+                      assert 'command_status = eval("/usr/bin/aria.sh", "stop");' in locked_body
+                      assert "kill_services(" not in locked_body
               if stop_name == "stop_ftp":
                   assert "ftp_stop_status = stop_ftp_locked(&ftp_final_presence);" in stop_apps
                   assert "if (ftp_stop_status != 0)" in stop_apps
