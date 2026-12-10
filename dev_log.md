@@ -1,3 +1,15 @@
+## 2026-12-10 — Reject truncated argv[0] prefixes in BusyBox start-stop-daemon -x
+
+- Parent main: `c7d79c1b596dc66279849e828aae3117efb688f0`. Production commit `609dace69505c19829329da8b2ed863c31039b5d` fixes a false-positive in `pid_is_exec()`: the bounded `/proc/PID/cmdline` read had appended a synthetic NUL at the expected executable length, allowing a longer argv[0] with the target as a prefix to pass `strcmp()`.
+- Added `start_stop_daemon_exec_cmdline_snapshot_result()`: exact match requires a real NUL at precisely the expected argv[0] boundary; a full bounded prefix with no NUL is a nonmatch, and a short unterminated read is UNKNOWN/`EAGAIN`. The C policy fixture now covers exact, longer-prefix, shorter, empty, truncated and invalid cases; the source checker pins the production call and forbids the old synthetic-NUL/strcmp path.
+- Initial exact source runs #48563971470 (start-stop-daemon) and #48563971451 (BusyBox procps) failed because four test fixtures contained escaped backslash-zero text rather than C NUL bytes. Corrected only those four literals in `f03e014356fb5c9ac0bce596e6a559defc5ca8ff`.
+- Exact `f03e014` reruns: start-stop-daemon #48564103136 PASS; BusyBox procps #48564103022 PASS; process lifecycle inventory #48564103085 PASS; HTTPD #48564103203 PASS; NVRAM #48564103209 PASS; USB hotplug #48564103307 PASS.
+- Concurrent checker-only WAN teardown commit `ad8f6839c3f403ebea21447f374cc896a398af3d` explicitly asserts both `zcip-viptv` and `zcip`; exact WAN teardown #48565233919 and AI handoff #48565233775 PASS. HTTPD #48565233800 remained IN_PROGRESS at last poll.
+- XY-C1 firmware run #48563971694 is still IN_PROGRESS at `Build XY-C1` on the production-equivalent source SHA `609dace`; TRX and artifact upload remain pending. No current-slice firmware L3 or physical-router L4 claim.
+- No code change was made to the open asynchronous zcip parent/child callback question; there is still no demonstrated synchronous contract requiring foreground mode or a fixed wait.
+
+---
+
 ## 2026-12-10 — Pin both ZeroConf identities in full WAN teardown regression
 
 - Main parent: `f03e014356fb5c9ac0bce596e6a559defc5ca8ff`. The WAN teardown source contract checked igmpproxy, xupnpd, udpxy and msd_lite, but did not pin the two distinct ZeroConf process identities even though `stop_wan_locked()` already includes both. Extended the assertion to require `zcip-viptv` and `zcip`, preventing a later omission or identity collapse from silently passing the full-WAN-stop regression.

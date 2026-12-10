@@ -3,14 +3,14 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main`: `f05a27619d35f4586b0fccebab49354d6f643314` — `docs: checkpoint WAN and IPTV ZeroConf process isolation`.
+- Checkpoint parent `main`: `ad8f6839c3f403ebea21447f374cc896a398af3d` — `test(wan): require both zeroconf identities in full teardown`. This handoff commit will advance `main`; fetch the live ref before any follow-up write.
 - One-time startup recovery already completed. Backup `backup/pre-plugin-overhaul-2026-11-14` was verified earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat that audit or alter the snapshot without concrete need.
 - Work remains on `main`. No branch, PR, reset, force push or force update. Multi-file updates use one complete Git tree/commit and a non-forced compare-and-swap `update_ref` with the observed expected SHA.
 - Preserve routing invariants: restore only lock-captured owner-manifest entries; never infer routes from NVRAM option strings; never resurrect absent routes; preserve `dr_enable_x`; restore legacy gateway routes only after the exact delete succeeded; retain incomplete persisted snapshots for retry.
 
 ## Active task
 
-The current bounded task is complete: isolate WAN and IPTV ZeroConf processes so stopping one interface cannot kill the other monitor, add both identities to full WAN teardown, and validate the result with source/unit contracts and the XY-C1 build. The production changes are described below. The latest source build and artifact are verified; the only current CI repair is the handoff-document contract failure from this checkpoint. Its checker requires exact headings, so this update restores those required headings and the cross-session checkpoint clauses.
+Current bounded task: correct `start-stop-daemon -x` executable matching. Its bounded `/proc/PID/cmdline` fallback previously appended a synthetic NUL after reading only `strlen(expected_path)+1` bytes, so a longer argv[0] beginning with the expected executable path could be misclassified as an exact match. The production fix and GNU89/ASan/UBSan regression are committed at `609dace69505c19829329da8b2ed863c31039b5d`; `f03e014356fb5c9ac0bce596e6a559defc5ca8ff` fixes the four test-fixture NUL escapes after the first exact-SHA run exposed them. Exact host checks on `f03e014` pass. The target XY-C1 workflow is still running against production-equivalent source SHA `609dace`; TRX and artifact are not yet verified.
 
 ### Completed production work
 
@@ -31,26 +31,29 @@ The current bounded task is complete: isolate WAN and IPTV ZeroConf processes so
 - `f38d2e89fcef8c5347327bd5912066f89c8cc272`, `9050dcb58873876652879829b2a82f069c9e15c5`, `dcfc752bfef8d56b020de2a82c6ebfff2103c439`, `0a4856c9d179cdc83a1b1cc2bd94128a2701069e`: checker boundary/identity corrections. They do not revert the production process isolation.
 - One-shot IPTV zcip uses `eval()` with `-q`. `eval()` waits for the exec'd zcip parent; zcip daemonizes before ARP negotiation and runs the callback in the child. The caller therefore knows daemon-launch status, not later callback status. This resembles other asynchronous client start patterns and is not yet proven to violate the intended lifecycle contract. Do not add a random foreground timeout; interruption could cut through an interface/NVRAM transaction. Revisit only with a concrete, tested synchronous/IPC contract.
 
+#### BusyBox start-stop-daemon exact executable matching
+
+- `609dace69505c19829329da8b2ed863c31039b5d`: replace the `-x` cmdline fallback's synthetic terminator + `strcmp` with `start_stop_daemon_exec_cmdline_snapshot_result()`. The helper accepts a match only when the NUL is exactly at the expected argv[0] boundary; a full bounded prefix without NUL is a definite longer-argv0 nonmatch, while an unexpectedly short unterminated read returns `EAGAIN` (unknown/fail closed). Adds exact, longer-prefix, shorter, empty, truncated and invalid-argument GNU89 regressions plus production source assertions.
+- `f03e014356fb5c9ac0bce596e6a559defc5ca8ff`: correct four NUL escapes in the C fixtures after run #48563971470 exposed that the initial test source contained literal backslash characters. Production logic is unchanged from `609dace`.
+- `ad8f6839c3f403ebea21447f374cc896a398af3d`: separate test-only WAN teardown source contract now explicitly requires both `zcip-viptv` and `zcip`; production WAN source unchanged.
+
 ## Verification boundary
 
 ### Exact-SHA Actions
 
-- XY-C1 firmware run #48555222284 on `1e346e2`: PASS, including `Build XY-C1`, TRX verification and artifact upload. This validates the earlier SIT prototype fix.
-- Process inventory/lifecycle #48558777876 on `a5bddb7`: PASS (5/5), including the WAN/IPTV separate PID fixture.
-- WAN DHCP callback #48559962838 on `4836169`: PASS (33/33); HTTPD #48559962829 PASS (59/59); workflow-size guard #48559963112 PASS (5/5); AI handoff #48559962888 PASS (7/7).
-- Process inventory/lifecycle #48560463058 on `f38d2e8`: PASS. WAN DHCP callback #48560463278 on `f38d2e8`: PASS.
-- WAN route #48560463015 on `f38d2e8` failed at `Verify WAN VLAN and bridge error propagation`: its source contract expected the old generic IPTV `zcip` stop identity. The embedded check was corrected in `9050dcb`; later WAN route #48560819597 passed.
-- Latest exact-main WAN route #48561065139 on `0a4856c`: PASS (71/71). HTTPD security #48561065346: PASS (59/59).
-- XY-C1 firmware #48560316741 on production source commit `1c708d2`: PASS (55/56; one host-only report step skipped). `Build XY-C1`, `Verify TRX output`, and artifact upload all PASS. This includes the full WAN service-inventory addition. No physical-router test is claimed.
-- Documentation checkpoint commit `f05a27619d35f4586b0fccebab49354d6f643314`: the seven MiniUPnP/802.1x safety workflows all PASS; AI handoff docs #48561936396 FAILED because this file used `## Active task`-adjacent but not the exact required headings. This commit repairs those headings and also adds the required verification boundary/next-action/checkpoint sections. The repaired exact-SHA docs check remains pending until its new run completes.
-- No local full firmware build or physical-router test is claimed. The XY-C1 Actions artifact is the verified firmware validation boundary for the production source line through `1c708d2`.
+- On `f03e014356fb5c9ac0bce596e6a559defc5ca8ff`: start-stop-daemon executable-path regression #48564103136 PASS (GNU89/ASan/UBSan policy test and production `-x` source check); BusyBox procps stability #48564103022 PASS; process lifecycle inventory #48564103085 PASS; HTTPD security #48564103203 PASS; NVRAM transaction audit #48564103209 PASS; USB storage hotplug #48564103307 PASS.
+- Exact `ad8f6839c3f403ebea21447f374cc896a398af3d` checks: WAN interface teardown #48565233919 PASS; AI handoff documentation contract #48565233775 PASS; MiniUPnP/802.1x checks #48565236168, #48565234104, #48565233681, #48565233778, #48565233781, #48565233733 and #48565233808 PASS. HTTPD security #48565233800 was still IN_PROGRESS at the last poll.
+- The first tests on `609dace` exposed a fixture defect: start-stop-daemon run #48563971470 and BusyBox procps run #48563971451 failed because four test strings encoded literal `\\0` instead of C NUL escapes. Fixed only the fixtures in `f03e014`; the exact-head reruns above PASS.
+- XY-C1 firmware run #48563971694 targets `609dace69505c19829329da8b2ed863c31039b5d`; it remains IN_PROGRESS at `Build XY-C1`. `Verify TRX output` and artifact upload are PENDING; no result is claimed until they finish. The production C change is identical on `f03e014`; the only difference is test-fixture literals.
+- Earlier production source baseline `1c708d2` has XY-C1 run #48560316741 PASS, including Build, TRX verification and artifact upload. This does not validate the newer `start-stop-daemon -x` change.
+- No physical-router L4 test is claimed. No TRX/artifact is yet verified for the current `start-stop-daemon -x` source slice.
 
 ## Exact first action for the next GPT
 
-1. Check the AI handoff documentation workflow triggered by the heading-repair commit. If it fails, inspect its exact error and repair only the missing contract, then re-run the exact-SHA check.
-2. If the docs contract passes, continue a bounded WAN teardown/process-inventory review without repeating the broad `wan6_down()`/SIT route-record audit.
-3. Keep the one-shot zcip parent/child callback-status behavior as an open design question, not a proven defect; change it only with an explicit lifecycle invariant and a regression.
-4. Record each exact commit SHA and workflow run; PENDING is not PASS. Update this handoff only when checkpoint facts materially change.
+1. Fetch live `main` and inspect exact XY-C1 run #48563971694 (source `609dace`). If it has completed, inspect Build, TRX verification and artifact/checksum; if still pending, continue independent work without waiting.
+2. The exact-head GNU89/ASan/UBSan start-stop-daemon test #48564103136 and companion BusyBox procps/process inventory/security/NVRAM/USB checks on `f03e014` passed. Do not repeat them unless a later source change touches their paths.
+3. Continue the bounded process-lifecycle review only where a concrete defect can be demonstrated; avoid re-auditing the completed WAN6/SIT and ZeroConf teardown work.
+4. Keep the asynchronous zcip callback-status item as an unproven design risk; no arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
 
@@ -61,6 +64,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Continue the same development line across conversations. Use Git data APIs to create all blobs, one tree, one atomic main commit for each logical slice; use a non-forced compare-and-swap update. Before context exhaustion, finish or record the bounded slice, exact SHA, tests, CI results and next action. Do not ask the user what to do next.
 
 ## Source commits completed in this session
+
+- `609dace69505c19829329da8b2ed863c31039b5d` — `fix(busybox): reject truncated start-stop-daemon argv matches`; production bounded cmdline parser, helper policy, GNU89 regression and source contract.
+- `f03e014356fb5c9ac0bce596e6a559defc5ca8ff` — `test(busybox): fix cmdline NUL fixtures`; four C test literal corrections after exact CI caught the fixture issue.
+- `ad8f6839c3f403ebea21447f374cc896a398af3d` — `test(wan): require both zeroconf identities in full teardown`; checker-only follow-up, WAN teardown run #48565233919 PASS.
 
 
 
@@ -115,18 +122,18 @@ Continue the same development line across conversations. Use Git data APIs to cr
 
 ## Verification boundary
 
-- Live `main`: `d0ff568ae11a9233f08e6effeccf9ce98d2daae4`; production source baseline is `1e346e230748894048fea6108ee0be0d888f7dc2`.
-- Exact-head native route/SIT rollback workflow on `b130e8f`: #48556064044 PASS; exact-head documentation check #48556064045 PASS; workflow-size guard #48556064128 PASS. The documentation-only successor #d0ff568 AI handoff check #48556469274 PASS.
-- The source regressions on `1e346e2` listed above passed. The target XY-C1 run #48555222284 remains PENDING/IN_PROGRESS at Build XY-C1, 48/55 steps passed at last poll. No TRX/artifact or physical-router result is verified.
-- The earlier target build #48553828104 failure was the missing callback prototype. The source-level correction is present at `1e346e2`, but its target build is not yet validated.
-- No local full firmware build, firmware artifact or hardware pass is claimed.
+- Checkpoint parent main: `ad8f6839c3f403ebea21447f374cc896a398af3d`; the current document checkpoint advances it.
+- Latest start-stop-daemon production source: `609dace69505c19829329da8b2ed863c31039b5d`; test-fixture-only successor: `f03e014356fb5c9ac0bce596e6a559defc5ca8ff`.
+- Exact `f03e014` host workflows #48564103136, #48564103022, #48564103085, #48564103203, #48564103209 and #48564103307 all PASS.
+- Exact `ad8f683` WAN teardown #48565233919 and AI handoff #48565233775 PASS; HTTPD #48565233800 was IN_PROGRESS at last poll.
+- XY-C1 run #48563971694 on `609dace` remains IN_PROGRESS at Build XY-C1; TRX and artifact are pending. Earlier XY-C1 source `1c708d2` passed #48560316741, but that does not cover the latest start-stop-daemon patch.
+- Physical-router L4 is not verified.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact run #48555222284; inspect the job steps. On failure, retrieve the failing build log; on success, inspect TRX verification and artifact upload/artifacts.
-2. Do not repeat startup recovery or immutable-backup inspection. The SIT integration checker is already wired and passed at #48556064044.
-3. While the target build is pending, audit the asynchronous `zcip -q` IPTV start/rollback contract. Do not infer that the daemon parent exit proves the child callback succeeded, and do not add an unsafe fixed timeout.
-4. Keep each Actions result attached to its exact SHA; a PENDING target build does not block independent work.
+1. Check the live XY-C1 run #48563971694 by exact head SHA `609dace`; verify TRX and uploaded artifact only if the run completes successfully.
+2. Start from the live `main` after this checkpoint commit. The start-stop-daemon exact argv0 boundary fix and its sanitizer/source-contract tests passed on `f03e014`.
+3. Continue a separate, evidence-based process lifecycle audit. Do not repeat the completed WAN teardown or SIT route rollback audits.
 
 ## Working constraints
 
