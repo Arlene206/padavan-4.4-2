@@ -9,6 +9,11 @@
 - Continue on `main`. Preserve GNU89 compatibility, security boundaries, all-board support and regression gates. For each logical task, create one complete Git tree and atomic commit, then update `main` only with `force=false` and `expected_sha`. Never force-push.
 - Physical-router L4 validation has not been performed.
 
+## Active task
+
+- The guest AP IPv6 input-isolation slice is implemented and committed through production/regression source SHA `ad413c0eaf539847c8a3bff1c6339fae097632e5`. The immediate validation task is to complete the exact-SHA XY-C1 build and close its pending CI matrix.
+- After validation, continue a focused P1 wireless review outside WDS interface-count, APCLI bridge ownership, DBDC peer-interface recovery, 802.1X stop-postcondition and guest IPv6 isolation work. Do not reopen previously completed slices without a new reproduction.
+
 ## Completed work in this continuation
 
 ### Guest AP IPv6 input isolation
@@ -21,7 +26,9 @@
 - Source review confirmed the ebtables IPv6 userspace parser accepts numeric ICMPv6 types and that the kernel `ebt_ip6` matcher checks ICMPv6 type/code after IPv6 extension-header traversal. LAN DHCPv6 server generation is gated out in AP mode; router mode uses the separate bridge-isolation path. Do not add DHCPv6 server INPUT exceptions to this AP-only filter without a new service-mode change.
 - The all-board support guard covers the 55 board directories currently present. The CI checker is the ongoing regression gate as boards are added.
 
-## Exact-SHA verification boundary
+## Verification boundary
+
+### Exact-SHA verification status
 
 ### Current production/regression source SHA: `ad413c0eaf539847c8a3bff1c6339fae097632e5` (current `main` is documentation-only `c9c25d9`)
 
