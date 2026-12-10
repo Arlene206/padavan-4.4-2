@@ -1,3 +1,9 @@
+## 2026-12-10 — Correct LLTD time-format fixture newline escaping
+
+- Tightened the new host checker fixture so its C program tests the actual newline escape emitted by the LLTD diagnostic instead of a literal backslash-plus-`n`. The asserted output length is consequently the exact rendered timestamp length.
+
+---
+
 ## 2026-12-10 — Match LLTD timeval debug format to argument types
 
 - The XY-C1 MIPS musl build reported two `-Wformat` diagnostics in `band_ChooseHelloTime()`: `%ld` was passed `time_t` and `suseconds_t` values both typedefed as `long long`. This is a variadic format/type mismatch in the LLTD trace path and has undefined behavior when tracing is enabled.

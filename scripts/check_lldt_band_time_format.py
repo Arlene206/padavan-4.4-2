@@ -41,10 +41,10 @@ int main(void)
 
     now.tv_sec = (time_t)1234567890123LL;
     now.tv_usec = (suseconds_t)123456;
-    length = snprintf(output, sizeof(output), "%lld.%06lld\\n",
+    length = snprintf(output, sizeof(output), "%lld.%06lld\n",
                       (long long)now.tv_sec, (long long)now.tv_usec);
     assert(length == 20);
-    assert(strcmp(output, "1234567890123.123456\\n") == 0);
+    assert(strcmp(output, "1234567890123.123456\n") == 0);
     return 0;
 }
 '''
