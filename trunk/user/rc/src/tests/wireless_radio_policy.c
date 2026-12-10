@@ -1568,6 +1568,31 @@ test_radio_interface_stop_accepts_absent_vifs_only(void)
 }
 
 static int
+test_wireless_radio_main_ap_vif_gate_ignores_other_vifs(void)
+{
+	int main_ap_ready = -1;
+
+	/* This is the exact main AP sample, not an aggregate of all VIFs. */
+	if (wireless_radio_main_ap_vif_ready(0x1, 0, ENODEV, 0x1,
+					     &main_ap_ready) != 0 || !main_ap_ready)
+		return 1;
+	if (wireless_radio_main_ap_vif_ready(0, 0, ENODEV, 0x1,
+					     &main_ap_ready) != 0 || main_ap_ready)
+		return 1;
+	if (wireless_radio_main_ap_vif_ready(-1, ENODEV, ENODEV, 0x1,
+					     &main_ap_ready) != 0 || main_ap_ready)
+		return 1;
+	if (wireless_radio_main_ap_vif_ready(-1, EACCES, ENODEV, 0x1,
+					     &main_ap_ready) != -EACCES || main_ap_ready)
+		return 1;
+	if (wireless_radio_main_ap_vif_ready(-1, 0, ENODEV, 0x1,
+					     &main_ap_ready) != -EIO || main_ap_ready)
+		return 1;
+	return wireless_radio_main_ap_vif_ready(-1, 0, ENODEV, 0x1,
+						NULL) != -EINVAL;
+}
+
+static int
 test_radio_interface_state_preserves_probe_errors(void)
 {
 	int is_up = 9;
@@ -1709,7 +1734,8 @@ main(void)
 	    test_guest_flag_change_gate_fails_closed_and_detects_changes() ||
 	    test_optional_bridge_port_detach_is_idempotent() ||
 	    test_radio_interface_stop_accepts_absent_vifs_only() ||
-	    test_radio_interface_state_preserves_probe_errors() ||
+	    test_wireless_radio_main_ap_vif_gate_ignores_other_vifs() ||
+    test_radio_interface_state_preserves_probe_errors() ||
 	    test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors() ||
 	    test_radio_display_power_value_fails_closed() ||
 	    test_wireless_radio_snapshot_finish_preserves_first_error() ||

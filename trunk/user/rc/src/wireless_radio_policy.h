@@ -230,6 +230,19 @@ wireless_radio_interface_state(int interface_flags, int interface_error,
 }
 
 /*
+ * 802.1X daemons are explicitly bound to the band's main AP VIF. Do not infer
+ * that VIF's readiness from an active guest, AP-client or WDS interface.
+ * Absence is a normal "not ready" state; other probe failures stay visible.
+ */
+static inline int
+wireless_radio_main_ap_vif_ready(int interface_flags, int interface_error,
+				 int absent_error, int up_mask, int *is_ready)
+{
+	return wireless_radio_interface_state(interface_flags, interface_error,
+				      absent_error, up_mask, is_ready);
+}
+
+/*
  * A band is on when any one of its virtual interfaces is administratively
  * up. A known-up sample makes that OR result conclusive even if another VIF
  * could not be inspected. When no VIF is known up, preserve the first probe

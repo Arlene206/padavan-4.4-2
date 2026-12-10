@@ -1,3 +1,11 @@
+## 2026-12-10 — Gate 802.1X on the exact main AP VIF
+
+- `find_wlan_if_up()` returns the first administratively-up VIF in priority order: main AP, guest AP, AP-client and WDS. The 802.1X launch path used that generic result as proof of readiness even though `rt2860apd` and `rtinicapd` are explicitly bound to `IFNAME_5G_MAIN` and `IFNAME_2G_MAIN`. A live guest/APCLI/WDS with the main AP down could therefore launch an authenticator against a down/nonexistent main interface.
+- Both startup paths now probe the exact main AP flags and only read the auth selector / launch the daemon when that VIF is up. `ENODEV` means the optional main VIF is absent; other probe errors fail closed and remain visible. Generic first-up VIF selection remains for per-radio RSSI settings.
+- Added GNU89 policy coverage for main-up, main-down, absent, permission-error, unknown-error and invalid-output cases. Updated the wireless workflow source contract to require the exact main interface probe before authenticator startup. Exact-head Wireless radio state and XY-C1 runs are pending; no firmware/TRX or physical-router claim yet.
+
+---
+
 ## 2026-12-10 — Correct remaining normalized LED source-check tokens
 
 - Exact WAN DHCP callback run #48467581467 passed the USB modem, WAN interface-name and compiled DHCP/LAN policy regressions, then failed at the source assertion for `goto failed;`. Since the checker strips all whitespace, the actual token is `gotofailed;`. The immediately following `return status;` assertion would have the same mismatch, so both tokens are normalized in this retry.

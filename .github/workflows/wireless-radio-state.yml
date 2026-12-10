@@ -2292,23 +2292,34 @@ jobs:
               fail_return = compact.index("returnread_status;", read_failure)
               schedule_off = compact.index("if(!radio_on)return0;")
               iface_probe = compact.index(f"find_wlan_if_up({band})")
-              assert compact.index("if(!wifname)return0;") > iface_probe, (
-                  signature + ": missing VIF must gate authenticator startup"
+              no_interface = compact.index("if(!wifname)return0;", iface_probe)
+              main_ifname = "IFNAME_5G_MAIN" if band == 1 else "IFNAME_2G_MAIN"
+              flags_read = f"get_interface_flags({main_ifname})"
+              assert flags_read in compact, (
+                  signature + ": inspect the exact AP VIF bound to the authenticator"
               )
+              state_call = (
+                  "wireless_radio_main_ap_vif_ready(interface_flags,interface_error,"
+                  "ENODEV,IFF_UP,&main_ap_ready)"
+              )
+              assert state_call in compact, signature + ": main AP readiness must be checked"
+              flags_at = compact.index(flags_read)
+              state_at = compact.index(state_call)
+              state_failure = compact.index("if(interface_status!=0)", state_at)
+              error_return = compact.index("returninterface_status;", state_failure)
+              auth_gate = compact.index("if(main_ap_ready){", error_return)
               auth_key = "wl_auth_mode" if band == 1 else "rt_auth_mode"
               auth_selector = compact.index(
                   f'wireless_nvram_get_text_status("{auth_key}",&auth_mode)'
               )
-              no_interface = compact.index("if(!wifname)return0;")
-              assert iface_probe < no_interface < auth_selector, (
-                  signature + ": authenticator selector must be read only after VIF availability"
-              )
               daemon = compact.index('eval("rt2860apd"' if band else 'eval("rtinicapd"')
-              assert read_failure < fail_return < schedule_off < iface_probe < no_interface < auth_selector < daemon, (
-                  signature + ": unresolved or scheduled-off radio must gate authenticator startup"
+              assert read_failure < fail_return < schedule_off < iface_probe < no_interface < flags_at < state_at < state_failure < error_return < auth_gate < auth_selector < daemon, (
+                  signature + ": schedule and exact main AP state must gate authenticator startup"
               )
               assert "cannot resolve effective radio schedule" in body
+              assert "cannot inspect main AP interface" in body
           auth_test = (root / "tests/wireless_radio_policy.c").read_text()
+          assert "test_8021x_main_ap_vif_gate_ignores_other_vifs" in auth_test
           assert "test_8021x_target_follows_radio_schedule" in auth_test
 
           print("Wireless 802.1X checked authentication-selector source contract: PASS")

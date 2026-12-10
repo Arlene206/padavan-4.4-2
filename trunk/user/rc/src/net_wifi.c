@@ -3248,6 +3248,7 @@ start_8021x_wl(void)
 	int status, read_status = 0;
 #if BOARD_HAS_5G_RADIO
 	int auth_mode_status, requires_8021x = 0;
+	int interface_flags, interface_error, interface_status, main_ap_ready = 0;
 	const char *auth_mode = "";
 #endif
 	const char *wifname;
@@ -3268,7 +3269,7 @@ start_8021x_wl(void)
 #endif
 
 	wifname = find_wlan_if_up(1);
-	/* Do not launch an authenticator without an active interface to serve. */
+	/* No active VIF remains to receive the per-radio RSSI settings. */
 	if (!wifname)
 		return 0;
 	if (wifname) {
@@ -3287,21 +3288,39 @@ start_8021x_wl(void)
 	}
 
 #if BOARD_HAS_5G_RADIO
-	/* Defer radio startup if the checked auth selector is unknown. */
-	auth_mode_status = wireless_nvram_get_text_status("wl_auth_mode", &auth_mode);
-	auth_mode_status = wireless_auth_mode_resolve_status(
-		auth_mode_status, auth_mode, &requires_8021x);
-	if (auth_mode_status != 0) {
-		errno = auth_mode_status;
+	/*
+	 * The authenticator is bound to the main AP VIF. A guest/AP-client/WDS VIF
+	 * being up is not evidence that this exact interface is ready.
+	 */
+	interface_flags = get_interface_flags(IFNAME_5G_MAIN);
+	interface_error = interface_flags < 0 ? (errno > 0 ? errno : EIO) : 0;
+	interface_status = wireless_radio_main_ap_vif_ready(
+		interface_flags, interface_error, ENODEV, IFF_UP, &main_ap_ready);
+	if (interface_status != 0) {
+		interface_status = -interface_status;
+		errno = interface_status;
 		logmessage(LOGNAME,
-			   "5GHz 802.1X startup deferred: cannot read authentication mode (status=%d)",
-			   auth_mode_status);
-		return auth_mode_status;
+			   "5GHz 802.1X startup deferred: cannot inspect main AP interface (status=%d)",
+			   interface_status);
+		return interface_status;
 	}
-	if (requires_8021x) {
-		start_status = eval("rt2860apd", "-i", IFNAME_5G_MAIN);
-		if (start_status != 0)
-			logmessage(LOGNAME, "802.1X 5GHz authenticator launch failed (status=%d)", start_status);
+	if (main_ap_ready) {
+		/* Defer radio startup if the checked auth selector is unknown. */
+		auth_mode_status = wireless_nvram_get_text_status("wl_auth_mode", &auth_mode);
+		auth_mode_status = wireless_auth_mode_resolve_status(
+			auth_mode_status, auth_mode, &requires_8021x);
+		if (auth_mode_status != 0) {
+			errno = auth_mode_status;
+			logmessage(LOGNAME,
+				   "5GHz 802.1X startup deferred: cannot read authentication mode (status=%d)",
+				   auth_mode_status);
+			return auth_mode_status;
+		}
+		if (requires_8021x) {
+			start_status = eval("rt2860apd", "-i", IFNAME_5G_MAIN);
+			if (start_status != 0)
+				logmessage(LOGNAME, "802.1X 5GHz authenticator launch failed (status=%d)", start_status);
+		}
 	}
 #endif
 
@@ -3330,6 +3349,7 @@ start_8021x_rt(void)
 	int rt_KickStaRssiLow = 0, rt_AssocReqRssiThres = 0;
 	int status, read_status = 0;
 	int auth_mode_status, requires_8021x = 0;
+	int interface_flags, interface_error, interface_status, main_ap_ready = 0;
 	const char *auth_mode = "";
 	const char *wifname;
 
@@ -3349,7 +3369,7 @@ start_8021x_rt(void)
 #endif
 
 	wifname = find_wlan_if_up(0);
-	/* Do not launch an authenticator without an active interface to serve. */
+	/* No active VIF remains to receive the per-radio RSSI settings. */
 	if (!wifname)
 		return 0;
 	if (wifname) {
@@ -3367,21 +3387,39 @@ start_8021x_rt(void)
 		}
 	}
 
-	/* Do not silently disable 802.1X when the authentication selector is unknown. */
-	auth_mode_status = wireless_nvram_get_text_status("rt_auth_mode", &auth_mode);
-	auth_mode_status = wireless_auth_mode_resolve_status(
-		auth_mode_status, auth_mode, &requires_8021x);
-	if (auth_mode_status != 0) {
-		errno = auth_mode_status;
+	/*
+	 * rtinicapd is bound to the main AP VIF; secondary VIF activity cannot
+	 * authorize a daemon that has no active main AP interface to serve.
+	 */
+	interface_flags = get_interface_flags(IFNAME_2G_MAIN);
+	interface_error = interface_flags < 0 ? (errno > 0 ? errno : EIO) : 0;
+	interface_status = wireless_radio_main_ap_vif_ready(
+		interface_flags, interface_error, ENODEV, IFF_UP, &main_ap_ready);
+	if (interface_status != 0) {
+		interface_status = -interface_status;
+		errno = interface_status;
 		logmessage(LOGNAME,
-			   "2.4GHz 802.1X startup deferred: cannot read authentication mode (status=%d)",
-			   auth_mode_status);
-		return auth_mode_status;
+			   "2.4GHz 802.1X startup deferred: cannot inspect main AP interface (status=%d)",
+			   interface_status);
+		return interface_status;
 	}
-	if (requires_8021x) {
-		start_status = eval("rtinicapd", "-i", IFNAME_2G_MAIN);
-		if (start_status != 0)
-			logmessage(LOGNAME, "802.1X 2.4GHz authenticator launch failed (status=%d)", start_status);
+	if (main_ap_ready) {
+		/* Do not silently disable 802.1X when the authentication selector is unknown. */
+		auth_mode_status = wireless_nvram_get_text_status("rt_auth_mode", &auth_mode);
+		auth_mode_status = wireless_auth_mode_resolve_status(
+			auth_mode_status, auth_mode, &requires_8021x);
+		if (auth_mode_status != 0) {
+			errno = auth_mode_status;
+			logmessage(LOGNAME,
+				   "2.4GHz 802.1X startup deferred: cannot read authentication mode (status=%d)",
+				   auth_mode_status);
+			return auth_mode_status;
+		}
+		if (requires_8021x) {
+			start_status = eval("rtinicapd", "-i", IFNAME_2G_MAIN);
+			if (start_status != 0)
+				logmessage(LOGNAME, "802.1X 2.4GHz authenticator launch failed (status=%d)", start_status);
+		}
 	}
 
 
