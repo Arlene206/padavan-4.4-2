@@ -105,6 +105,24 @@ dhcp_wan_route_transition_man_gateway_snapshot_status(
 }
 
 /*
+ * ZeroConf must not replace a previous DHCP lease tuple while its gateway,
+ * DNS host routes or DHCP route inventory may still own kernel routes. A
+ * failed DHCP teardown leaves this metadata as the only retry identity; make
+ * the next address transition stop before touching the interface.
+ */
+static inline int
+dhcp_wan_route_transition_zero_conf_previous_state_status(
+	const char *gateway, const char *dns, const char *routes,
+	const char *routes_ms, const char *routes_rfc)
+{
+	if (!gateway || !dns || !routes || !routes_ms || !routes_rfc)
+		return EINVAL;
+	if (gateway[0] || dns[0] || routes[0] || routes_ms[0] || routes_rfc[0])
+		return EBUSY;
+	return 0;
+}
+
+/*
  * A direct classless /0 is installed only through the DHCP route manifest:
  * the gateway helper intentionally does not add a second default for the
  * exact 0.0.0.0 next-hop sentinel. Do not delete or recreate that absent

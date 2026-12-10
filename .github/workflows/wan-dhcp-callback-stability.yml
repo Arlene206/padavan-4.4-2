@@ -1147,7 +1147,8 @@ jobs:
           ):
               assert marker not in zcip_bound
           assert "failed to restore previous ZeroConf WAN address" in zcip_bound
-          assert "return route_setup_status;" in zcip_bound
+          assert "route setup is incomplete" in zcip_bound
+          assert "return 0;" in zcip_bound
           assert "ifconfig(" not in zcip_bound and "man_up(" not in zcip_bound
 
           zcip_viptv_bound = body(source, "zcip_viptv_bound(char *man_ifname)")

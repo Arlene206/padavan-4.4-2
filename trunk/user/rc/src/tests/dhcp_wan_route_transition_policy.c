@@ -195,6 +195,35 @@ test_man_gateway_snapshot_requires_complete_address_tuple(void)
 }
 
 static void
+test_zero_conf_requires_previous_dhcp_routes_to_be_cleared(void)
+{
+	assert(dhcp_wan_route_transition_zero_conf_previous_state_status(
+		"", "", "", "", "") == 0);
+	assert(dhcp_wan_route_transition_zero_conf_previous_state_status(
+		"192.0.2.1", "", "", "", "") == EBUSY);
+	assert(dhcp_wan_route_transition_zero_conf_previous_state_status(
+		"", "198.51.100.53", "", "", "") == EBUSY);
+	assert(dhcp_wan_route_transition_zero_conf_previous_state_status(
+		"", "", "10.0.0.0/8 192.0.2.1", "", "") == EBUSY);
+	assert(dhcp_wan_route_transition_zero_conf_previous_state_status(
+		"", "", "", "10.0.0.0/8 192.0.2.1", "") == EBUSY);
+	assert(dhcp_wan_route_transition_zero_conf_previous_state_status(
+		"", "", "", "", "0.0.0.0/0 0.0.0.0") == EBUSY);
+	assert(dhcp_wan_route_transition_zero_conf_previous_state_status(
+		"0.0.0.0", "", "", "", "") == EBUSY);
+	assert(dhcp_wan_route_transition_zero_conf_previous_state_status(
+		NULL, "", "", "", "") == EINVAL);
+	assert(dhcp_wan_route_transition_zero_conf_previous_state_status(
+		"", NULL, "", "", "") == EINVAL);
+	assert(dhcp_wan_route_transition_zero_conf_previous_state_status(
+		"", "", NULL, "", "") == EINVAL);
+	assert(dhcp_wan_route_transition_zero_conf_previous_state_status(
+		"", "", "", NULL, "") == EINVAL);
+	assert(dhcp_wan_route_transition_zero_conf_previous_state_status(
+		"", "", "", "", NULL) == EINVAL);
+}
+
+static void
 test_classless_direct_default_suppresses_legacy_gateway_route(void)
 {
 	assert(dhcp_wan_route_transition_old_default_is_manifest_direct(
@@ -620,6 +649,7 @@ main(void)
 	test_previous_gateway_cleanup_requires_usable_unicast();
 	test_old_gateway_snapshot_requires_empty_or_safe_value();
 	test_man_gateway_snapshot_requires_complete_address_tuple();
+	test_zero_conf_requires_previous_dhcp_routes_to_be_cleared();
 	test_classless_direct_default_suppresses_legacy_gateway_route();
 	test_rollback_restores_only_confirmed_deleted_routes();
 	test_route_transition_attempts_all_deletes_and_both_rollbacks();

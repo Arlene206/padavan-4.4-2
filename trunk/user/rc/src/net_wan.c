@@ -9063,22 +9063,30 @@ enum {
 	WAN_ZCIP_SNAPSHOT_GATEWAY,
 	WAN_ZCIP_SNAPSHOT_DNS,
 	WAN_ZCIP_SNAPSHOT_IPADDR,
+	WAN_ZCIP_SNAPSHOT_ROUTES,
+	WAN_ZCIP_SNAPSHOT_ROUTES_MS,
+	WAN_ZCIP_SNAPSHOT_ROUTES_RFC,
 	WAN_ZCIP_SNAPSHOT_COUNT
 };
 
 static const char *const wan_zcip_snapshot_params[] = {
-	"wanx_netmask", "wanx_gateway", "wanx_dns", "wanx_ipaddr"
+	"wanx_netmask", "wanx_gateway", "wanx_dns", "wanx_ipaddr",
+	"wanx_routes", "wanx_routes_ms", "wanx_routes_rfc"
 };
 
 enum {
 	WAN_ZCIP_VIPTV_SNAPSHOT_NETMASK = 0,
 	WAN_ZCIP_VIPTV_SNAPSHOT_GATEWAY,
 	WAN_ZCIP_VIPTV_SNAPSHOT_IPADDR,
+	WAN_ZCIP_VIPTV_SNAPSHOT_ROUTES,
+	WAN_ZCIP_VIPTV_SNAPSHOT_ROUTES_MS,
+	WAN_ZCIP_VIPTV_SNAPSHOT_ROUTES_RFC,
 	WAN_ZCIP_VIPTV_SNAPSHOT_COUNT
 };
 
 static const char *const wan_zcip_viptv_snapshot_params[] = {
-	"manv_netmask", "manv_gateway", "manv_ipaddr"
+	"manv_netmask", "manv_gateway", "manv_ipaddr",
+	"manv_routes", "manv_routes_ms", "manv_routes_rfc"
 };
 
 static int
@@ -10154,6 +10162,20 @@ zcip_bound(char *man_ifname)
 	snprintf(old_mask, sizeof(old_mask), "%s",
 		 previous_text[WAN_ZCIP_SNAPSHOT_NETMASK]);
 
+	snapshot_status = dhcp_wan_route_transition_zero_conf_previous_state_status(
+		previous_text[WAN_ZCIP_SNAPSHOT_GATEWAY],
+		previous_text[WAN_ZCIP_SNAPSHOT_DNS],
+		previous_text[WAN_ZCIP_SNAPSHOT_ROUTES],
+		previous_text[WAN_ZCIP_SNAPSHOT_ROUTES_MS],
+		previous_text[WAN_ZCIP_SNAPSHOT_ROUTES_RFC]);
+	if (snapshot_status != 0) {
+		logmessage(log_prefix,
+			   "%s (%s) refusing ZeroConf takeover while prior DHCP route metadata remains (status=%d)",
+			   udhcpc_state, man_ifname, snapshot_status);
+		errno = snapshot_status;
+		return snapshot_status;
+	}
+
 	interface_context.ifname = man_ifname;
 	interface_status = dhcp_wan_interface_apply(old_ip, old_mask, ip, zeroconf_mask, 1,
 		&wan_dhcp_interface_ops, &interface_context, &rollback_status);
@@ -10210,7 +10232,8 @@ zcip_bound(char *man_ifname)
 	route_setup_status = man_up_internal(man_ifname, unit, 0, NULL);
 	if (route_setup_status != 0)
 		logmessage(LOGNAME, "ZeroConf address on %s is active but MAN route setup is incomplete (error=%d)", man_ifname, route_setup_status);
-	return route_setup_status;
+	/* A live link-local address is monitorable; route setup can be retried separately. */
+	return 0;
 }
 
 static int
@@ -10225,6 +10248,7 @@ zcip_viptv_bound(char *man_ifname)
 	size_t i, snapshot_count, previous_snapshot_count;
 	int interface_status, rollback_status;
 	int snapshot_status, snapshot_rollback_status, interface_rollback_status;
+	int multicast_status;
 	struct dhcp_lease_nvram_value snapshot_values[WAN_ZCIP_VIPTV_SNAPSHOT_COUNT];
 	struct nvram_transaction previous_transaction;
 	struct rc_wan_nvram_snapshot_field previous_snapshot_fields[WAN_ZCIP_VIPTV_SNAPSHOT_COUNT];
@@ -10275,6 +10299,19 @@ zcip_viptv_bound(char *man_ifname)
 	snprintf(old_mask, sizeof(old_mask), "%s",
 		 previous_text[WAN_ZCIP_VIPTV_SNAPSHOT_NETMASK]);
 
+	snapshot_status = dhcp_wan_route_transition_zero_conf_previous_state_status(
+		previous_text[WAN_ZCIP_VIPTV_SNAPSHOT_GATEWAY],
+		"", previous_text[WAN_ZCIP_VIPTV_SNAPSHOT_ROUTES],
+		previous_text[WAN_ZCIP_VIPTV_SNAPSHOT_ROUTES_MS],
+		previous_text[WAN_ZCIP_VIPTV_SNAPSHOT_ROUTES_RFC]);
+	if (snapshot_status != 0) {
+		logmessage(log_prefix,
+			   "%s (%s) refusing ZeroConf IPTV takeover while prior DHCP route metadata remains (status=%d)",
+			   udhcpc_state, man_ifname, snapshot_status);
+		errno = snapshot_status;
+		return snapshot_status;
+	}
+
 	interface_context.ifname = man_ifname;
 	interface_status = dhcp_wan_interface_apply(old_ip, old_mask, ip, zeroconf_mask, 1,
 		&wan_dhcp_interface_ops, &interface_context, &rollback_status);
@@ -10317,7 +10354,13 @@ zcip_viptv_bound(char *man_ifname)
 				   man_ifname, snapshot_rollback_status);
 		return snapshot_status;
 	}
-	return start_igmpproxy(man_ifname);
+	multicast_status = start_igmpproxy(man_ifname);
+	if (multicast_status != 0)
+		logmessage(log_prefix,
+			   "ZeroConf IPTV address on %s is active but multicast startup is incomplete (status=%d)",
+			   man_ifname, multicast_status);
+	/* Multicast startup does not decide whether the link-local address is owned. */
+	return 0;
 }
 
 static int

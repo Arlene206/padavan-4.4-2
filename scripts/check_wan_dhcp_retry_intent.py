@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/rc/src/net_wan.c"
 source = SOURCE.read_text()
 TRANSITION_POLICY = (ROOT / "trunk/user/rc/src/dhcp_wan_route_transition_policy.h").read_text()
+ZCIP_SOURCE = ROOT / "trunk/user/busybox/busybox-1.24.x/networking/zcip.c"
+zcip_source = ZCIP_SOURCE.read_text()
 
 
 def require(condition: bool, message: str) -> None:
@@ -232,5 +234,44 @@ require(
     "dhcp_wan_route_transition_old_gateway_snapshot_status(old_gateway,1)" in
     "".join(viptv_bound.split()),
     "WAN/IPTV BOUND rejects malformed old gateways before mutating the active lease",
+)
+zero_conf_wan = function_region("zcip_bound")
+zero_conf_iptv = function_region("zcip_viptv_bound")
+require(
+    "dhcp_wan_route_transition_zero_conf_previous_state_status(" in zero_conf_wan and
+    "WAN_ZCIP_SNAPSHOT_ROUTES" in zero_conf_wan and
+    zero_conf_wan.index("dhcp_wan_route_transition_zero_conf_previous_state_status(") <
+    zero_conf_wan.index("dhcp_wan_interface_apply("),
+    "ZeroConf WAN refuses takeover before interface mutation when previous DHCP route metadata remains",
+)
+require(
+    "dhcp_wan_route_transition_zero_conf_previous_state_status(" in zero_conf_iptv and
+    "WAN_ZCIP_VIPTV_SNAPSHOT_ROUTES" in zero_conf_iptv and
+    zero_conf_iptv.index("dhcp_wan_route_transition_zero_conf_previous_state_status(") <
+    zero_conf_iptv.index("dhcp_wan_interface_apply("),
+    "ZeroConf IPTV refuses takeover before interface mutation when previous DHCP route metadata remains",
+)
+require(
+    "return route_setup_status;" not in zero_conf_wan and
+    "route setup is incomplete" in zero_conf_wan and
+    "return 0;" in zero_conf_wan and
+    "return start_igmpproxy(man_ifname);" not in zero_conf_iptv and
+    "multicast startup is incomplete" in zero_conf_iptv and
+    "return 0;" in zero_conf_iptv,
+    "ZeroConf callback reports success once the address snapshot is committed despite optional route/multicast errors",
+)
+zcip_compact = "".join(zcip_source.split())
+require(
+    'config_status=run(argv,"config",chosen_nip);' in zcip_compact and
+    'if(config_status!=0){' in zcip_compact and
+    'cleanup_status=run(argv,"deconfig",chosen_nip);' in zcip_compact and
+    'return EXIT_FAILURE;' in zcip_compact,
+    "BusyBox zcip does not monitor a rejected config callback and compensates partial configuration",
+)
+require(
+    'cleanup_status=run(argv,"deconfig",chosen_nip);' in zcip_compact and
+    'failedtoremoveconflictedaddress' in zcip_compact and
+    'return EXIT_FAILURE;' in zcip_compact,
+    "BusyBox zcip aborts conflict recovery when address deconfiguration fails",
 )
 print("WAN/IPTV DHCP retry intent is latched before interface and route mutations: PASS")
