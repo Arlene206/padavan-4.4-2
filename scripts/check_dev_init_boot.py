@@ -1402,28 +1402,38 @@ print("PID 1 shutdown-script inspection status propagation: PASS")
 print("PID 1 persisted system-time boot-status propagation contract: PASS")
 
 switch_link = c_function(net_lan, "switch_config_link(void)")
+link_snapshot = c_function(net_lan, "lan_switch_link_nvram_snapshot(")
 link_option_reader = c_function(
-    net_lan, "lan_nvram_get_link_option_status("
+    net_lan, "lan_nvram_snapshot_link_option_status("
 )
+link_snapshot_compact = "".join(link_snapshot.split())
+switch_link_compact = "".join(switch_link.split())
 assert "nvram_safe_get_int(" not in switch_link
-assert "lan_nvram_get_link_option_status(" in switch_link
-assert "nvram_get_checked(" in link_option_reader
+assert "lan_switch_link_nvram_snapshot(link_modes,flow_modes)" in switch_link_compact
+assert "lan_nvram_get_link_option_status(" not in switch_link
+assert "nvram_get_checked(" not in link_option_reader
+assert "rc_wan_nvram_copy_value(" in link_option_reader
+assert "lan_dhcp_snapshot_get" in link_option_reader
 assert "rc_wan_nvram_legacy_int_range_status(" in link_option_reader
 assert "rc_wan_nvram_legacy_int_range_status" in wan_nvram_policy
 assert "test_legacy_checked_integer_range_preserves_defaults_and_read_errors" in wan_nvram_test
 assert "test_legacy_checked_integer_range_preserves_defaults_and_read_errors();" in wan_nvram_test
-link_preflight = switch_link.index("for (i = 0; i < BOARD_NUM_ETH_EPHY-1; i++)")
-link_wan_apply = switch_link.index("phy_set_link_port(SWAPI_PORT_WAN")
-link_lan_apply = switch_link.index("phy_set_link_port(SWAPI_PORT_LAN1+i")
-assert link_preflight < link_wan_apply < link_lan_apply
-assert switch_link.index('"ether_link_wan"') < link_wan_apply
-assert switch_link.index('"ether_flow_wan"') < link_wan_apply
-assert switch_link.index('"ether_flow_lan%d"') < link_wan_apply
+link_begin = link_snapshot_compact.index("lan_dhcp_snapshot_begin(&transaction)")
+link_wan = link_snapshot_compact.index('"ether_link_wan"')
+link_wan_flow = link_snapshot_compact.index('"ether_flow_wan"')
+link_lan = link_snapshot_compact.index('"ether_link_lan%d"')
+link_lan_flow = link_snapshot_compact.index('"ether_flow_lan%d"')
+link_end = link_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
+assert link_begin < link_wan < link_wan_flow < link_lan < link_lan_flow < link_end
+link_wan_apply = switch_link_compact.index("phy_set_link_port(SWAPI_PORT_WAN")
+link_lan_apply = switch_link_compact.index("phy_set_link_port(SWAPI_PORT_LAN1+")
+link_snapshot_call = switch_link_compact.index("lan_switch_link_nvram_snapshot(link_modes,flow_modes)")
+assert link_snapshot_call < link_wan_apply < link_lan_apply
 assert 'rc_bridge_init_record(&link_status, "WAN link control", operation_status);' in switch_link
 assert 'rc_bridge_init_record(&link_status, "LAN link control", operation_status);' in switch_link
 assert "return read_status;" in switch_link
 
-print("Switch link NVRAM error propagation and all-port preflight contract: PASS")
+print("Switch link transactional NVRAM snapshot and all-port preflight contract: PASS")
 
 assert "init_router_result_from_chdir" in result_policy
 assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
