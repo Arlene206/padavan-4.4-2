@@ -1187,7 +1187,13 @@ jobs:
               known_detach_pos)
           assert known_cleanup_pos < known_detach_pos < known_record_pos
           dual_port_cleanup = "wireless_guest_ap_rollback(ifname_ap,IFNAME_2G_GUEST,IFNAME_INIC_GUEST_VLAN,&control_status);"
-          assert rt_control_compact.count(dual_port_cleanup) == 2
+          assert rt_control_compact.count(dual_port_cleanup) == 3
+          assert "unsignedintfailures_before=control_status.failure_count;" in rt_control_compact
+          assert (
+              "wireless_guest_rollback_failure_requires_global_rollback("
+              "failures_before,control_status.failure_count)"
+          ) in rt_control_compact
+          assert "(void)wireless_guest_restart_fail_closed(control_status.first_status);" in rt_control_compact
           mode_status_pos = rt_control.index("if (ap_mode_status == 0)")
           mode_cleanup_pos = rt_control.index("wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,", mode_status_pos)
           mode_return_pos = rt_control.index("return wireless_guest_isolation_control_result(0, &control_status);", mode_cleanup_pos)
