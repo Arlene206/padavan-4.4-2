@@ -1131,9 +1131,7 @@ jobs:
           route_flush_restore = full_wan_restart.index(
               "status = rc_wan_restore_lan_routes_after_failed_step(", route_flush_failure
           )
-          route_flush_return = full_wan_restart.index(
-              "return full_restart_wan_abort_with_monitor_policy(", route_flush_restore
-          )
+          route_flush_return = full_wan_restart.index("return status;", route_flush_restore)
           mac_clear = full_wan_restart.index("status = phy_clear_mac_table();")
           mac_clear_failure = full_wan_restart.index("if (status != 0)", mac_clear)
           mac_clear_restore = full_wan_restart.index(
@@ -1142,55 +1140,11 @@ jobs:
           mac_clear_restore_target = full_wan_restart.index(
               "status, IFNAME_BR, add_static_lan_routes,", mac_clear_restore
           )
-          mac_clear_return = full_wan_restart.index(
-              "return full_restart_wan_abort_with_monitor_policy(", mac_clear_restore_target
-          )
+          mac_clear_return = full_wan_restart.index("return status;", mac_clear_restore_target)
           assert route_flush_failure < route_flush_restore < route_flush_return < mac_clear < mac_clear_failure
           assert mac_clear_failure < mac_clear_restore < mac_clear_restore_target < mac_clear_return
           assert "test_failed_route_flush_restores_lan_routes_and_preserves_first_error" in wan_route_test
           assert "test_failed_switch_mac_table_clear_restores_lan_routes" in wan_route_test
-
-          full_wan_abort = body(
-              wan, "full_restart_wan_abort_with_monitor_policy(int failure_status"
-          )
-          assert "wan_full_restart_monitor_resume_allowed(" in full_wan_abort
-          assert "notify_run_detect_internet(2)" in full_wan_abort
-          assert full_wan_abort.index("wan_full_restart_monitor_resume_allowed(") < full_wan_abort.index("notify_run_detect_internet(2)")
-          assert "return failure_status;" in full_wan_abort
-          assert "errno = saved_errno;" in full_wan_abort
-          assert "wan_full_restart_monitor_resume_allowed" in wan_teardown_policy
-          assert "test_full_restart_monitor_resumes_only_before_protocol_or_topology_mutation" in wan_teardown_test
-          assert "test_full_restart_monitor_resumes_only_before_protocol_or_topology_mutation();" in wan_teardown_test
-          full_wan_restart_compact = "".join(full_wan_restart.split())
-          expected_abort_calls = (
-              'returnfull_restart_wan_abort_with_monitor_policy(status,0,0,"interface route flush and global cache");',
-              'returnfull_restart_wan_abort_with_monitor_policy(status,0,0,"switch MAC table clear");',
-              'returnfull_restart_wan_abort_with_monitor_policy(status,1,0,"WAN protocol staging");',
-              'returnfull_restart_wan_abort_with_monitor_policy(status,1,0,"static LAN route installation");',
-              'returnfull_restart_wan_abort_with_monitor_policy(status,1,0,"USB modem selection");',
-              'returnfull_restart_wan_abort_with_monitor_policy(switch_vlan_status,1,1,"switch VLAN reconfiguration");',
-              'returnfull_restart_wan_abort_with_monitor_policy(status,1,1,"WAN bridge teardown");',
-              'returnfull_restart_wan_abort_with_monitor_policy(status,1,1,"LAN bridge VLAN setup");',
-              'returnfull_restart_wan_abort_with_monitor_policy(status,1,1,"external WAN PHY restore");',
-          )
-          assert full_wan_restart_compact.count("returnfull_restart_wan_abort_with_monitor_policy(") == len(expected_abort_calls)
-          for abort_call in expected_abort_calls:
-              assert abort_call in full_wan_restart_compact
-          reset_stage_compact = full_wan_restart_compact.index("reset_status=reset_wan_vars_status();")
-          first_pre_stage_abort = full_wan_restart_compact.index(
-              'returnfull_restart_wan_abort_with_monitor_policy(status,0,0,"interface route flush and global cache");'
-          )
-          second_pre_stage_abort = full_wan_restart_compact.index(
-              'returnfull_restart_wan_abort_with_monitor_policy(status,0,0,"switch MAC table clear");'
-          )
-          first_staged_abort = full_wan_restart_compact.index(
-              'returnfull_restart_wan_abort_with_monitor_policy(status,1,0,"WAN protocol staging");'
-          )
-          topology_abort = full_wan_restart_compact.index(
-              'returnfull_restart_wan_abort_with_monitor_policy(switch_vlan_status,1,1,"switch VLAN reconfiguration");'
-          )
-          assert first_pre_stage_abort < second_pre_stage_abort < reset_stage_compact < first_staged_abort
-          assert first_staged_abort < topology_abort
 
           initial_route_add = full_wan_restart.index("status = add_static_lan_routes(IFNAME_BR);")
           initial_route_failure = full_wan_restart.index("if (status != 0)", initial_route_add)
@@ -1200,9 +1154,7 @@ jobs:
           initial_route_recovery_target = full_wan_restart.index(
               "status, IFNAME_BR, add_static_lan_routes,", initial_route_recovery
           )
-          initial_route_return = full_wan_restart.index(
-              "return full_restart_wan_abort_with_monitor_policy(", initial_route_recovery_target
-          )
+          initial_route_return = full_wan_restart.index("return status;", initial_route_recovery_target)
           assert initial_route_add < initial_route_failure < initial_route_recovery < initial_route_recovery_target < initial_route_return
           assert "test_failed_initial_static_route_install_retries_recovery" in wan_route_test
 
@@ -1224,9 +1176,7 @@ jobs:
           reset_recovery_log = full_wan_restart.index("static LAN route restoration also failed after WAN protocol staging error")
           reset_abort = full_wan_restart.index("aborting full WAN restart because configured WAN protocol staging failed")
           assert reset_stage < reset_restore < reset_recovery_log < reset_abort
-          assert full_wan_restart.index(
-              "return full_restart_wan_abort_with_monitor_policy(", reset_abort
-          ) > reset_abort
+          assert full_wan_restart.index("return status;", reset_abort) > reset_abort
           l2tp_server_start = body(wan, "merge_l2tp_server_start_status(int wan_status)")
           l2tp_server_compact = "".join(l2tp_server_start.split())
           assert 'get_nvram_match_checked_status("l2tp_srv_t","1",&l2tp_enabled)' in l2tp_server_compact

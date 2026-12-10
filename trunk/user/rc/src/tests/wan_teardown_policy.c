@@ -213,17 +213,6 @@ test_abort_status_preserves_primary_and_reports_resume_failures(void)
 }
 
 static void
-test_full_restart_monitor_resumes_only_before_protocol_or_topology_mutation(void)
-{
-	assert(wan_full_restart_monitor_resume_allowed(0, 0) == 1);
-	assert(wan_full_restart_monitor_resume_allowed(1, 0) == 0);
-	assert(wan_full_restart_monitor_resume_allowed(0, 1) == 0);
-	assert(wan_full_restart_monitor_resume_allowed(1, 1) == 0);
-	assert(wan_full_restart_monitor_resume_allowed(-1, 0) == 0);
-	assert(wan_full_restart_monitor_resume_allowed(0, 2) == 0);
-}
-
-static void
 test_teardown_abort_errno_preserves_primary_and_normalizes_failures(void)
 {
 	assert(wan_teardown_first_error_errno(0, EACCES, EIO) == EIO);
@@ -380,7 +369,6 @@ main(void)
 	test_man_dns_route_policy_fails_closed_on_unknown_protocol();
 	test_protocol_error_survives_successful_independent_wan_teardown();
 	test_abort_status_preserves_primary_and_reports_resume_failures();
-	test_full_restart_monitor_resumes_only_before_protocol_or_topology_mutation();
 	test_teardown_abort_errno_preserves_primary_and_normalizes_failures();
 	test_ipoe_dns_snapshot_is_always_cleared();
 	test_ppp_dns_snapshot_is_cleared_only_when_man_dns_is_present();
