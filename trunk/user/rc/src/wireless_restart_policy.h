@@ -162,4 +162,33 @@ wireless_restart_rollback_status(int first_status, int later_status)
     return first_status != 0 ? first_status : later_status;
 }
 
+
+/*
+ * A radio can be restored after an authenticator stop only when that stop
+ * reached the confirmed STOPPED postcondition. A failed or unattempted peer
+ * stop must leave that band's interfaces down during a DBDC rollback.
+ */
+enum {
+	WIRELESS_RESTART_AUTH_RESTORE_PRIMARY = 1U,
+	WIRELESS_RESTART_AUTH_RESTORE_PEER = 2U
+};
+
+static inline unsigned int
+wireless_restart_auth_restore_mask(int primary_stop_status,
+				   int peer_stop_attempted,
+				   int peer_stop_status)
+{
+	unsigned int mask = 0;
+
+	if (peer_stop_attempted != 0 && peer_stop_attempted != 1)
+		return 0;
+
+	if (primary_stop_status == 0)
+		mask |= WIRELESS_RESTART_AUTH_RESTORE_PRIMARY;
+	if (peer_stop_attempted && peer_stop_status == 0)
+		mask |= WIRELESS_RESTART_AUTH_RESTORE_PEER;
+
+	return mask;
+}
+
 #endif /* WIRELESS_RESTART_POLICY_H */

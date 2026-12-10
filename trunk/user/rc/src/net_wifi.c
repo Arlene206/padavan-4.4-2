@@ -2845,6 +2845,8 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	int stop_status, rollback_status;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	int rollback_peer_status = 0;
+	int auth_restore_mask;
+	int auth_cleanup_status = 0;
 	int rt_radio_on = 0;
 	int rt_radio_status;
 #endif
@@ -2893,39 +2895,52 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 #endif
 	stop_status = stop_8021x_wl();
 	if (stop_status != 0) {
-		logmessage(LOGNAME, "5GHz wireless restart aborted: 802.1X daemon did not stop; restoring radio interfaces");
-		rollback_status = wireless_restart_restore_band(1, radio_on);
+		/*
+		 * An unsuccessful lifecycle stop is UNKNOWN/FAILED, not proof that
+		 * the authenticator is gone. Keep every interface already stopped.
+		 */
+		logmessage(LOGNAME, "5GHz wireless restart aborted: authenticator stop was not confirmed; leaving stopped interfaces down");
+		rollback_status = stop_status;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
-		if (need_reload_conf) {
-			rollback_peer_status = wireless_restart_restore_band(0, rt_radio_on);
-			(void)rollback_peer_status;
-		}
-#endif
-#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+		if (need_reload_conf)
+			rollback_peer_status = -EIO;
 		wireless_restart_reconcile_apcli_wan(
 			1, radio_on, need_reload_conf, rt_radio_on,
 			rollback_status, rollback_peer_status);
 #else
 		wireless_restart_reconcile_apcli_wan(1, radio_on, 0, 0, rollback_status, 0);
 #endif
-		(void)rollback_status;
 		return stop_status;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
 		stop_status = stop_8021x_rt();
 		if (stop_status != 0) {
-			logmessage(LOGNAME, "dual-band wireless restart aborted: 2.4GHz 802.1X daemon did not stop; restoring both radios");
-			rollback_status = wireless_restart_restore_band(1, radio_on);
-			rollback_peer_status = wireless_restart_restore_band(0, rt_radio_on);
+			/*
+			 * The 2.4GHz authenticator did not reach STOPPED. Restore only
+			 * 5GHz, whose authenticator stop was confirmed above.
+			 */
+			logmessage(LOGNAME, "dual-band wireless restart aborted: 2.4GHz authenticator stop was not confirmed; restoring only 5GHz");
+			auth_restore_mask = wireless_restart_auth_restore_mask(0, 1, stop_status);
+			rollback_status = (auth_restore_mask &
+				WIRELESS_RESTART_AUTH_RESTORE_PRIMARY) ?
+				wireless_restart_restore_band(1, radio_on) : -EIO;
+			rollback_peer_status = stop_status;
 			auth_start_status = start_8021x_wl();
-			if (auth_start_status != 0)
-				logmessage(LOGNAME, "5GHz 802.1X recovery after peer stop failure also failed (status=%d)", auth_start_status);
+			if (auth_start_status != 0) {
+				logmessage(LOGNAME, "5GHz 802.1X recovery after peer stop failure failed (status=%d); stopping 5GHz interfaces again",
+					   auth_start_status);
+				auth_cleanup_status = stop_wifi_all_wl();
+				if (auth_cleanup_status < 0)
+					(void)wireless_guest_restart_fail_closed(auth_cleanup_status);
+				rollback_status = wireless_restart_rollback_status(
+					rollback_status, auth_start_status);
+				rollback_status = wireless_restart_rollback_status(
+					rollback_status, auth_cleanup_status);
+			}
 			wireless_restart_reconcile_apcli_wan(
 				1, radio_on, need_reload_conf, rt_radio_on,
 				rollback_status, rollback_peer_status);
-			(void)rollback_status;
-			(void)rollback_peer_status;
 			return stop_status;
 		}
 	}
@@ -3097,6 +3112,8 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	int stop_status, rollback_status;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	int rollback_peer_status = 0;
+	int auth_restore_mask;
+	int auth_cleanup_status = 0;
 	int wl_radio_on = 0;
 	int wl_radio_status;
 #endif
@@ -3142,39 +3159,52 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 #endif
 	stop_status = stop_8021x_rt();
 	if (stop_status != 0) {
-		logmessage(LOGNAME, "2.4GHz wireless restart aborted: 802.1X daemon did not stop; restoring radio interfaces");
-		rollback_status = wireless_restart_restore_band(0, radio_on);
+		/*
+		 * An unsuccessful lifecycle stop is UNKNOWN/FAILED, not proof that
+		 * the authenticator is gone. Keep every interface already stopped.
+		 */
+		logmessage(LOGNAME, "2.4GHz wireless restart aborted: authenticator stop was not confirmed; leaving stopped interfaces down");
+		rollback_status = stop_status;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
-		if (need_reload_conf) {
-			rollback_peer_status = wireless_restart_restore_band(1, wl_radio_on);
-			(void)rollback_peer_status;
-		}
-#endif
-#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+		if (need_reload_conf)
+			rollback_peer_status = -EIO;
 		wireless_restart_reconcile_apcli_wan(
 			0, radio_on, need_reload_conf, wl_radio_on,
 			rollback_status, rollback_peer_status);
 #else
 		wireless_restart_reconcile_apcli_wan(0, radio_on, 0, 0, rollback_status, 0);
 #endif
-		(void)rollback_status;
 		return stop_status;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
 		stop_status = stop_8021x_wl();
 		if (stop_status != 0) {
-			logmessage(LOGNAME, "dual-band wireless restart aborted: 5GHz 802.1X daemon did not stop; restoring both radios");
-			rollback_status = wireless_restart_restore_band(0, radio_on);
-			rollback_peer_status = wireless_restart_restore_band(1, wl_radio_on);
+			/*
+			 * The 5GHz authenticator did not reach STOPPED. Restore only
+			 * 2.4GHz, whose authenticator stop was confirmed above.
+			 */
+			logmessage(LOGNAME, "dual-band wireless restart aborted: 5GHz authenticator stop was not confirmed; restoring only 2.4GHz");
+			auth_restore_mask = wireless_restart_auth_restore_mask(0, 1, stop_status);
+			rollback_status = (auth_restore_mask &
+				WIRELESS_RESTART_AUTH_RESTORE_PRIMARY) ?
+				wireless_restart_restore_band(0, radio_on) : -EIO;
+			rollback_peer_status = stop_status;
 			auth_start_status = start_8021x_rt();
-			if (auth_start_status != 0)
-				logmessage(LOGNAME, "2.4GHz 802.1X recovery after peer stop failure also failed (status=%d)", auth_start_status);
+			if (auth_start_status != 0) {
+				logmessage(LOGNAME, "2.4GHz 802.1X recovery after peer stop failure failed (status=%d); stopping 2.4GHz interfaces again",
+					   auth_start_status);
+				auth_cleanup_status = stop_wifi_all_rt();
+				if (auth_cleanup_status < 0)
+					(void)wireless_guest_restart_fail_closed(auth_cleanup_status);
+				rollback_status = wireless_restart_rollback_status(
+					rollback_status, auth_start_status);
+				rollback_status = wireless_restart_rollback_status(
+					rollback_status, auth_cleanup_status);
+			}
 			wireless_restart_reconcile_apcli_wan(
 				0, radio_on, need_reload_conf, wl_radio_on,
 				rollback_status, rollback_peer_status);
-			(void)rollback_status;
-			(void)rollback_peer_status;
 			return stop_status;
 		}
 	}

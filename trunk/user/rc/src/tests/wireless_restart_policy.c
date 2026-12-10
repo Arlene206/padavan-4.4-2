@@ -295,6 +295,36 @@ test_stop_failure_rollback_preserves_restore_and_isolation_errors(void)
     return wireless_restart_rollback_status(0, 0) != 0;
 }
 
+
+static int
+test_authenticator_stop_failure_never_restores_unconfirmed_band(void)
+{
+	unsigned int mask;
+
+	/* An unconfirmed primary stop must not authorize either radio. */
+	mask = wireless_restart_auth_restore_mask(-EIO, 0, 0);
+	if (mask != 0)
+		return 1;
+
+	/* A confirmed primary stop permits only that band when peer stop fails. */
+	mask = wireless_restart_auth_restore_mask(0, 1, -EIO);
+	if (mask != WIRELESS_RESTART_AUTH_RESTORE_PRIMARY)
+		return 1;
+
+	/* Both radios become eligible only after both stops are confirmed. */
+	mask = wireless_restart_auth_restore_mask(0, 1, 0);
+	if (mask != (WIRELESS_RESTART_AUTH_RESTORE_PRIMARY |
+		     WIRELESS_RESTART_AUTH_RESTORE_PEER))
+		return 1;
+
+	/* An untouched peer is not a confirmed-stop restore target. */
+	mask = wireless_restart_auth_restore_mask(0, 0, 0);
+	if (mask != WIRELESS_RESTART_AUTH_RESTORE_PRIMARY)
+		return 1;
+
+	return wireless_restart_auth_restore_mask(0, 2, 0) != 0;
+}
+
 int
 main(void)
 {
@@ -310,7 +340,8 @@ main(void)
         test_apcli_wan_action_stops_unavailable_selected_radio() ||
         test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands() ||
         test_stop_failure_recovery_attempts_every_interface() ||
-        test_stop_failure_rollback_preserves_restore_and_isolation_errors()) {
+        test_stop_failure_rollback_preserves_restore_and_isolation_errors() ||
+        test_authenticator_stop_failure_never_restores_unconfirmed_band()) {
         fprintf(stderr, "Wireless restart preflight regression: FAIL\n");
         return 1;
     }
