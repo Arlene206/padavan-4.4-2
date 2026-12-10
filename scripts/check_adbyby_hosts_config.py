@@ -309,9 +309,8 @@ require("adbyby_del_dns_step_status=$?" in del_dns and
 busybox_config = BUSYBOX_CONFIG.read_text()
 require("CONFIG_WC=y" in busybox_config and "CONFIG_TR=y" in busybox_config,
         "target BusyBox must provide wc and tr for unambiguous /proc cmdline matching")
-require("CONFIG_STAT=y" in busybox_config and "CONFIG_FEATURE_STAT_FORMAT=y" in busybox_config and
-        "# CONFIG_READLINK is not set" in busybox_config,
-        "Adbyby identity checks must use available BusyBox stat rather than disabled readlink")
+require("CONFIG_STAT=y" in busybox_config and "CONFIG_FEATURE_STAT_FORMAT=y" in busybox_config,
+        "Adbyby identity checks must use available BusyBox stat; the unrelated readlink applet may be enabled")
 require("# CONFIG_MKTEMP is not set" in busybox_config and
         not re.search(r"\bmktemp\s+", source),
         "Adbyby runtime must not depend on the target-disabled temporary-file applet")

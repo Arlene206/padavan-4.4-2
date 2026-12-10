@@ -224,7 +224,7 @@ exe_match_body = function_body(launcher_script, "dns_forwarder_executable_matche
 assert '[ "$1" -ef "$2" ]' in exe_match_body
 assert "$(readlink " not in identity_body
 busybox_config = read("trunk/configs/boards/busybox.config")
-assert "# CONFIG_READLINK is not set" in busybox_config
+assert "CONFIG_READLINK=y" in busybox_config
 assert "CONFIG_TEST=y" in busybox_config
 assert "pl_process_state dns-forwarder" in process_state_body
 assert "dns_forwarder_inventory_status" in process_state_body

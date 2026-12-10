@@ -5,7 +5,7 @@ ROOT=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
 SCRIPT="$ROOT/trunk/user/zerotier/zerotier.sh"
 TEST_TMP=$(mktemp -d "${TMPDIR:-/tmp}/zerotier-lifecycle.XXXXXX")
 
-# The target BusyBox configuration omits this optional applet; production calls must fail the test.
+# The firmware includes readlink for unrelated tools; ZeroTier production must not call it.
 mktemp() {
 	echo "ZeroTier production path unexpectedly invoked mktemp" >&2
 	return 127

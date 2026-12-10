@@ -98,9 +98,10 @@ readlink() {
   /usr/bin/readlink "$@"
 }
 
-# The firmware enables hexdump (with -e) and stat -c %N, but omits od/readlink.
-grep -qx '# CONFIG_READLINK is not set' "$ROOT/trunk/configs/boards/busybox.config" ||
-  fail "test no longer targets firmware without the readlink applet"
+# Firmware enables hexdump and stat -c %N. The production identity path
+# remains independent of readlink even though other applications use it.
+grep -qx 'CONFIG_READLINK=y' "$ROOT/trunk/configs/boards/busybox.config" ||
+  fail "firmware readlink applet configuration changed"
 grep -qx 'CONFIG_STAT=y' "$ROOT/trunk/configs/boards/busybox.config" ||
   fail "firmware stat applet is not enabled"
 grep -qx 'CONFIG_FEATURE_STAT_FORMAT=y' "$ROOT/trunk/configs/boards/busybox.config" ||
@@ -115,7 +116,7 @@ identity_source=$(sed -n '/^adg_process_identity() {$/,/^}/p' "$SCRIPT")
 printf '%s\n' "$identity_source" | grep -Fq "stat -c '%N'" ||
   fail "process identity does not use BusyBox stat symlink rendering"
 if printf '%s\n' "$identity_source" | grep -q readlink; then
-  fail "production identity function still depends on the disabled readlink applet"
+  fail "production identity function must remain independent of readlink"
 fi
 
 # Host GNU stat formats %N differently; emulate the firmware BusyBox output.

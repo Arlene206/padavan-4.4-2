@@ -14,6 +14,9 @@ workflow = (root / ".github/workflows/aria2-process-identity.yml").read_text(
 storage = (root / "trunk/user/rc/src/services_stor.c").read_text(
     encoding="utf-8"
 )
+busybox_config = (root / "trunk/configs/boards/busybox.config").read_text(
+    encoding="utf-8"
+)
 
 start = source.index("aria_process_identity_matches()")
 end = source.index("\n}\n\naria_process_state_once", start)

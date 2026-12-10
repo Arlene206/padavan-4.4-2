@@ -482,8 +482,8 @@ require("tr -cd" not in process_match and "wc -c" not in process_match and
         "FRP cmdline parser must reject embedded LF before checked NUL-to-LF conversion")
 require("CONFIG_WC=y" in busybox_config,
         "FRP procfs matcher requires the target BusyBox wc applet")
-require("CONFIG_TEST=y" in busybox_config and "# CONFIG_READLINK is not set" in busybox_config,
-        "FRP process identity must use built-in test rather than unavailable BusyBox readlink")
+require("CONFIG_TEST=y" in busybox_config and "CONFIG_READLINK=y" in busybox_config,
+        "FRP must retain built-in test and remain independent of the readlink applet")
 require("readlink" not in source and "READLINK_CALLS=0" in test and
         "FRP unlinked executable identity remains UNKNOWN: PASS" in stop_test and
         "FRP process matching invoked unavailable readlink" in test and

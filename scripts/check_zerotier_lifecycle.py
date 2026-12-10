@@ -1138,8 +1138,8 @@ read_enable = shell_function_body(script, "zerotier_read_enable_state()")
 start_instance = shell_function_body(script, "start_instance()")
 require("CONFIG_FLOCK=y" in busybox_config and "CONFIG_STAT=y" in busybox_config and
         "CONFIG_FEATURE_STAT_FORMAT=y" in busybox_config and
-        "# CONFIG_READLINK is not set" in busybox_config,
-        "the target BusyBox build must include formatted stat/hexdump, omit readlink/od and retain fail-closed lifecycle locking")
+        "CONFIG_READLINK=y" in busybox_config,
+        "the target BusyBox build must include formatted stat/hexdump/readlink and retain fail-closed lifecycle locking")
 require("ZT_LIFECYCLE_LOCK_FILE=${ZT_LIFECYCLE_LOCK_FILE:-/tmp/.zerotier.lifecycle.lock}" in script,
         "ZeroTier must use the stable /tmp lifecycle lock path")
 require('(umask 077; set -C; : > "$zt_lock_file")' in lock_prepare and
