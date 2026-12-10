@@ -578,7 +578,7 @@ storage_nfs_enabled_status(int api_result, int saved_errno,
 		return 0;
 	}
 	/* Empty preserves the legacy missing/empty disabled default. */
-	if (value[0] == '\\0' || strcmp(value, "0") == 0) {
+	if (value[0] == '\0' || strcmp(value, "0") == 0) {
 		*enabled = 0;
 		return 0;
 	}
