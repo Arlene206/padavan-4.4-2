@@ -79,6 +79,25 @@ assert "status = rtk_port_phyStatus_get(data->port, &linkStatus, &speed," in get
 assert get_phy.index("if (status != RT_ERR_OK)") < get_phy.index("if (linkStatus == 1)")
 assert get_phy.index("return status;") < get_phy.index("if (linkStatus == 1)")
 assert "RT_ERR_NULL_POINTER" in get_phy
+get_phy_reg = function_body(hal, "int rtk_hal_get_phy_reg(struct ra_switch_ioctl_data *data)")
+assert "status = rtk_port_phyReg_get(data->port, data->reg_addr, &value);" in get_phy_reg
+assert get_phy_reg.index("if (status != RT_ERR_OK)") < get_phy_reg.index("Get:")
+set_phy_reg = function_body(hal, "int rtk_hal_set_phy_reg(struct ra_switch_ioctl_data *data)")
+assert "status = rtk_port_phyReg_set(data->port, data->reg_addr, data->reg_val);" in set_phy_reg
+assert "return status;" in set_phy_reg
+test_phy = function_body(hal, "int rtk_hal_set_phy_test_mode(struct ra_switch_ioctl_data *data)")
+assert "status = rtk_port_phyTestMode_set(data->port, data->mode);" in test_phy
+assert "return status;" in test_phy
+for name in ("rtk_hal_get_phy_reg", "rtk_hal_set_phy_reg", "rtk_hal_set_phy_test_mode"):
+    assert re.search(r"int\s+" + name + r"\s*\(", hal_header)
+for command, function in (
+    ("SW_IOCTL_GET_PHY_REG", "rtk_hal_get_phy_reg"),
+    ("SW_IOCTL_SET_PHY_REG", "rtk_hal_set_phy_reg"),
+    ("SW_IOCTL_SET_PHY_TEST_MODE", "rtk_hal_set_phy_test_mode"),
+):
+    position = ioctl.index("case " + command + ":")
+    assert re.search(r"ret\s*=\s*" + function + r"\s*\(", ioctl[position:])
+
 clear_table = function_body(hal, "int rtk_hal_clear_table(void)")
 assert "return status;" in clear_table
 assert "status = rtk_l2_table_clear();" in clear_table

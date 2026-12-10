@@ -7026,15 +7026,15 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_SET_PHY_TEST_MODE:
-		rtk_hal_set_phy_test_mode(ioctl_data);
+		ret = rtk_hal_set_phy_test_mode(ioctl_data);
 		break;
 
 	case SW_IOCTL_GET_PHY_REG:
-		rtk_hal_get_phy_reg(ioctl_data);
+		ret = rtk_hal_get_phy_reg(ioctl_data);
 		break;
 
 	case SW_IOCTL_SET_PHY_REG:
-		rtk_hal_set_phy_reg(ioctl_data);
+		ret = rtk_hal_set_phy_reg(ioctl_data);
 		break;
 
 	case SW_IOCTL_VLAN_TAG:

@@ -534,27 +534,41 @@ void rtk_hal_write_reg(struct ra_switch_ioctl_data *data)
         printk("write switch reg0x%x 0x%x success\n", data->reg_addr, data->reg_val);
 }
 
-void rtk_hal_get_phy_reg(struct ra_switch_ioctl_data *data)
+int rtk_hal_get_phy_reg(struct ra_switch_ioctl_data *data)
 {
-	ret_t retVal;
-	rtk_port_phy_data_t Data;
+	rtk_api_ret_t status;
+	rtk_port_phy_data_t value;
 
-	retVal = rtk_port_phyReg_get(data->port, data->reg_addr, &Data);
-	if (retVal == RT_ERR_OK)
-		printk("Get: phy[%d].reg[%d] = 0x%04x\n", data->port, data->reg_addr, Data);
-	else
-		printk("read phy reg failed\n");
+	if (!data)
+		return RT_ERR_NULL_POINTER;
+
+	status = rtk_port_phyReg_get(data->port, data->reg_addr, &value);
+	if (status != RT_ERR_OK) {
+		printk("read phy[%d].reg[%d] failed: %d\n",
+		       data->port, data->reg_addr, status);
+		return status;
+	}
+	printk("Get: phy[%d].reg[%d] = 0x%04x\n",
+	       data->port, data->reg_addr, value);
+	return RT_ERR_OK;
 }
 
-void rtk_hal_set_phy_reg(struct ra_switch_ioctl_data *data)
+int rtk_hal_set_phy_reg(struct ra_switch_ioctl_data *data)
 {
-	ret_t retVal;
+	rtk_api_ret_t status;
 
-	retVal = rtk_port_phyReg_set(data->port, data->reg_addr, data->reg_val);
-	if (retVal == RT_ERR_OK)
-		printk("Set: phy[%d].reg[%d] = 0x%04x\n", data->port, data->reg_addr, data->reg_val);
-	else
-		printk("write phy reg failed\n");
+	if (!data)
+		return RT_ERR_NULL_POINTER;
+
+	status = rtk_port_phyReg_set(data->port, data->reg_addr, data->reg_val);
+	if (status != RT_ERR_OK) {
+		printk("write phy[%d].reg[%d] failed: %d\n",
+		       data->port, data->reg_addr, status);
+		return status;
+	}
+	printk("Set: phy[%d].reg[%d] = 0x%04x\n",
+	       data->port, data->reg_addr, data->reg_val);
+	return RT_ERR_OK;
 }
 void rtk_hal_qos_en(struct ra_switch_ioctl_data *data)
 {
@@ -870,15 +884,20 @@ rtk_api_ret_t rtk_port_phyTestMode_set(rtk_port_t port, rtk_port_phy_test_mode_t
     return RT_ERR_OK;
 }
 
-void rtk_hal_set_phy_test_mode(struct ra_switch_ioctl_data *data)
+int rtk_hal_set_phy_test_mode(struct ra_switch_ioctl_data *data)
 {
-	rtk_api_ret_t ret;
+	rtk_api_ret_t status;
 
-    ret = rtk_port_phyTestMode_set(data->port, data->mode);
-	if (ret != RT_ERR_OK)
-		printk("rtk_port_phyTestMode_set failed\n");
-	else
-		printk("set port%d in test mode %d.\n", data->port, data->mode);
+	if (!data)
+		return RT_ERR_NULL_POINTER;
+
+	status = rtk_port_phyTestMode_set(data->port, data->mode);
+	if (status != RT_ERR_OK) {
+		printk("rtk_port_phyTestMode_set failed: %d\n", status);
+		return status;
+	}
+	printk("set port%d in test mode %d.\n", data->port, data->mode);
+	return RT_ERR_OK;
 }
 
 void rtk_hal_set_port_trunk(struct ra_switch_ioctl_data *data)
