@@ -1093,6 +1093,9 @@ init_main_loop(void)
 	int early_sysctl_status;
 	int console_status;
 	int chdir_result, chdir_errno, directory_status;
+	int setsid_result, setsid_errno, session_status;
+	pid_t pid1_id, pid1_session;
+	int session_query_errno;
 	int environment_status = 0;
 	int optional_environment_status = 0;
 	int environment_index = 0;
@@ -1174,7 +1177,32 @@ init_main_loop(void)
 		logmessage(LOGNAME,
 			   "PID 1 working-directory setup failed (status=%d); router startup disabled",
 			   directory_status);
-	setsid();
+	errno = 0;
+	setsid_result = setsid();
+	setsid_errno = errno;
+	if (setsid_result < 0 && setsid_errno == EPERM) {
+		/* EPERM is expected only when PID 1 is already a session leader. */
+		pid1_id = getpid();
+		errno = 0;
+		pid1_session = getsid(0);
+		session_query_errno = errno;
+		if (pid1_session < 0) {
+			session_status = session_query_errno > 0 ?
+				session_query_errno : EIO;
+		} else {
+			session_status = init_router_result_from_setsid(
+				setsid_result, setsid_errno,
+				pid1_id > 0 && getpgrp() == pid1_id &&
+				pid1_session == pid1_id);
+		}
+	} else {
+		session_status = init_router_result_from_setsid(
+			setsid_result, setsid_errno, 0);
+	}
+	if (session_status != 0)
+		logmessage(LOGNAME,
+			   "PID 1 session setup failed (status=%d); router startup disabled",
+			   session_status);
 
 	/* Publish PATH first; optional identity variables only degrade startup. */
 	{
@@ -1233,7 +1261,7 @@ init_main_loop(void)
 
 	/* Required host prerequisites gate router init; service errors are degraded, not fatal. */
 	if (dev_init_status == 0 && nvram_node_result == 0 &&
-	    directory_status == 0 && environment_status == 0 && signal_status == 0)
+	    directory_status == 0 && session_status == 0 && environment_status == 0 && signal_status == 0)
 		router_init_status = init_router();
 	router_init_status = init_router_result_merge_sysctl_status(
 		router_init_status, early_boot_status);
@@ -1244,7 +1272,7 @@ init_main_loop(void)
 		router_init_status, optional_signal_status);
 	router_ready = (dev_init_status == 0 &&
 		       nvram_node_result == 0 &&
-		       directory_status == 0 &&
+		       directory_status == 0 && session_status == 0 &&
 		       environment_status == 0 &&
 		       signal_status == 0 &&
 		       init_router_status_is_ready(router_init_status));

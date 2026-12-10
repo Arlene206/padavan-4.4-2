@@ -2259,3 +2259,17 @@ for included_header in re.findall(r'^#include\s+"([^"\n]+)"', init, re.MULTILINE
     assert '"' + dependency + '"' in xy_push_trigger, (
         "XY-C1 firmware validation does not watch a PID 1 init.c dependency: " + dependency
     )
+
+# PID 1 must verify the setsid result before allowing the router to start.
+init_source = (ROOT / "trunk/user/rc/src/init.c").read_text(encoding="utf-8")
+loop = c_function(init_source, "init_main_loop(void)")
+loop_compact = "".join(loop.split())
+assert "setsid_result=setsid();" in loop_compact
+assert "setsid_errno=errno;" in loop_compact
+assert "pid1_session=getsid(0);" in loop_compact
+assert "getpgrp()==pid1_id&&pid1_session==pid1_id" in loop_compact
+assert "init_router_result_from_setsid(" in loop_compact
+assert loop_compact.count("session_status==0") == 2
+assert "PID 1 session setup failed (status=%d); router startup disabled" in loop
+assert "setsid();" not in loop.replace("setsid_result = setsid();", "")
+print("PID 1 session creation failure is verified before router startup: PASS")

@@ -86,6 +86,22 @@ test_optional_nvram_restore_failure_degrades_without_gating_router(void)
 	       INIT_ROUTER_RESULT_FATAL);
 }
 
+static void
+test_setsid_failure_requires_verified_session_state(void)
+{
+	/* setsid() returns the new session ID, not necessarily zero. */
+	assert(init_router_result_from_setsid(1, EPERM, 0) == 0);
+	assert(init_router_result_from_setsid(0, 0, 0) == 0);
+
+	/* EPERM is accepted only when PID 1 is already the session leader. */
+	assert(init_router_result_from_setsid(-1, EPERM, 1) == 0);
+	assert(init_router_result_from_setsid(-1, EPERM, 0) == EPERM);
+
+	/* A verified session must not hide unrelated failures or missing errno. */
+	assert(init_router_result_from_setsid(-1, EIO, 1) == EIO);
+	assert(init_router_result_from_setsid(-1, 0, 0) == EIO);
+}
+
 int
 main(void)
 {
@@ -119,6 +135,7 @@ main(void)
 	assert(init_router_result_merge_boot_status(
 		INIT_ROUTER_RESULT_FATAL, EACCES) == INIT_ROUTER_RESULT_FATAL);
 
+	test_setsid_failure_requires_verified_session_state();
 	test_mdev_failure_precedes_later_sysctl_and_console_failures();
 	test_console_failure_degrades_without_blocking_router();
 	test_reserved_sigusr2_block_failure_degrades_without_gating_router();

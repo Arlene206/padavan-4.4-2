@@ -1,3 +1,11 @@
+## 2026-12-10 — Fail closed when PID 1 session creation fails
+
+- `init_main_loop()` ignored the return from `setsid()`, so an unexpected session-creation failure could pass the host-prerequisite gate without proving PID 1 had established its own session.
+- PID 1 now captures errno immediately. The only tolerated `EPERM` case is verified with both `getpgrp() == getpid()` and `getsid(0) == getpid()`; an unverifiable or unrelated failure prevents router initialization and remains visible in the startup log.
+- Added GNU89 policy regression cases for successful `setsid()`, an already-established session, an unrelated process-group leader, non-EPERM failures and errno-less failure. The existing PID 1 workflow compiles/runs the ASan/UBSan test and checks source integration; exact-head Actions pending.
+
+---
+
 ## 2026-12-10 — Serialize Aria2 package preparation under parallel make
 
 - The Aria2 package declared `download_test`, `extract_test` and `config_test` as independent prerequisites of `all`. The firmware build exports GNU make jobserver settings into recursive package builds, so a parallel build could run download, archive extraction/patching and configure concurrently. That creates a nondeterministic race: extraction may read an incomplete/missing archive, and configure may inspect source before patching completes.

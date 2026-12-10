@@ -25,6 +25,18 @@ init_router_result_from_chdir(int call_status, int saved_errno)
 	return saved_errno > 0 ? saved_errno : EIO;
 }
 
+/* EPERM is harmless only if PID 1 already owns its session and process group. */
+static inline int
+init_router_result_from_setsid(int call_status, int saved_errno,
+			       int already_session_leader)
+{
+	if (call_status >= 0)
+		return 0;
+	if (saved_errno == EPERM && already_session_leader)
+		return 0;
+	return saved_errno > 0 ? saved_errno : EIO;
+}
+
 /* Record a failed putenv without hiding earlier environment failures. */
 static inline int
 init_router_result_from_putenv(int first_status, int call_status,
