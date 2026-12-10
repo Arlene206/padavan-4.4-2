@@ -17,6 +17,8 @@ on:
       - "trunk/user/rc/src/wireless_radio_policy.h"
       - "trunk/user/rc/src/wireless_restart_policy.h"
       - "trunk/user/rc/src/tests/wireless_restart_policy.c"
+      - "trunk/user/rc/src/tests/wireless_radio_policy.c"
+      - "scripts/check_wireless_wisp_identity.py"
 
 jobs:
   wireless-restart-marker:

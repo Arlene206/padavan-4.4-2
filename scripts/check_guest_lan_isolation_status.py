@@ -600,9 +600,11 @@ assert "test_apcli_rollback_attempts_both_steps_and_preserves_primary_error" in 
 ).read_text()
 
 
-# WAN recovery must classify AP-client WISP state from one checked NVRAM
-# generation. Keep conditional reads short-circuited and invalidate results
-# when the transaction cannot be closed.
+# WAN recovery must classify configured AP-client WISP identity from one
+# checked NVRAM generation. The radio_x target is deliberately excluded:
+# manual radio changes persist it before WAN reconciliation, but the selected
+# WISP interface must remain identifiable so a disable stops WAN rather than
+# sending full_restart_wan() back through start_wan() on that same APCLI.
 apcli_snapshot_get = function_body(
     wifi, "static int\nwireless_apcli_snapshot_get("
 )
@@ -620,13 +622,15 @@ apcli_band = function_body(
 )
 assert "wireless_apcli_wisp_config_resolve(" in apcli_band
 for key in (
-    "rt_mode_x", "rt_radio_x", "rt_sta_wisp", "rt_sta_ssid",
-    "wl_mode_x", "wl_radio_x", "wl_sta_wisp", "wl_sta_ssid",
+    "rt_mode_x", "rt_sta_wisp", "rt_sta_ssid",
+    "wl_mode_x", "wl_sta_wisp", "wl_sta_ssid",
 ):
     assert key in apcli_band
+for obsolete in ("radio_key", "radio_status", "radio_enabled",
+                 "rt_radio_x", "wl_radio_x"):
+    assert obsolete not in apcli_band
 for earlier_gate, later_read in (
-    ("mode_status == 0 && (mode_x == 3 || mode_x == 4)", "radio_key"),
-    ("radio_status == 0 && radio_enabled", "wisp_key"),
+    ("mode_status == 0 && (mode_x == 3 || mode_x == 4)", "wisp_key"),
     ("wisp_status == 0 && wisp_enabled", "ssid_key"),
 ):
     assert earlier_gate in apcli_band and later_read in apcli_band

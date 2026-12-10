@@ -43,7 +43,8 @@ identity_policy = function_body(
     policy,
     "wireless_apcli_wisp_config_resolve(int mode_status, int mode_x,",
 )
-assert "radio_" not in identity_policy
+assert "radio_status" not in identity_policy
+assert "radio_enabled" not in identity_policy
 assert "wireless_radio_mode_x_status(mode_x)" in identity_policy
 assert "if (mode_x != 3 && mode_x != 4)" in identity_policy
 assert "if (wisp_status != 0)" in identity_policy
