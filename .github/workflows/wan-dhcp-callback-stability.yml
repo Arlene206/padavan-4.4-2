@@ -2258,6 +2258,13 @@ jobs:
           assert "192.0.2.1;reboot" in lease_policy_test
           assert "status = dhcp_lease_bound_apply(" in lan_bound
           assert "status = lan_dhcp_nvram_state_publish(" in lan_bound
+          lan_route_snapshot_api = body(source, "add_dhcp_routes_from_snapshot(char *owner, char *rt, char *rt_rfc,")
+          assert "return control_dhcp_routes(owner, rt, rt_rfc, rt_ms, ifname, metric, 1);" in lan_route_snapshot_api
+          assert "add_dhcp_routes_from_snapshot(" in lan_bound
+          assert "nvram_state.previous_routes" in lan_bound
+          assert "nvram_state.previous_routes_rfc" in lan_bound
+          assert "nvram_state.previous_routes_ms" in lan_bound
+          assert "not replaying LAN DHCP routes after incomplete NVRAM rollback" not in lan_bound
           assert lan_bound.index("status = dhcp_lease_bound_apply(") < lan_bound.index("status = lan_dhcp_nvram_state_publish(")
           assert lan_bound.index("status = lan_dhcp_nvram_state_publish(") < lan_bound.index("hosts_status = lan_dhcp_publish_hosts_and_schedule_retry(")
           assert 'nvram_set_temp("lan_ipaddr_t", lease_ip)' not in lan_bound

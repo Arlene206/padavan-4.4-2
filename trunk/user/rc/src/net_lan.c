@@ -4317,8 +4317,10 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 						   "LAN rollback cleanup after route cleanup error on %s (status=%d)",
 						   lan_ifname, network_rollback_cleanup_status);
 			}
-			route_restore_status = add_dhcp_routes_by_prefix(
-				"lanv_", lan_ifname, 0);
+			route_restore_status = add_dhcp_routes_from_snapshot(
+				"lanv_", nvram_state.previous_routes,
+				nvram_state.previous_routes_rfc,
+				nvram_state.previous_routes_ms, lan_ifname, 0);
 			if (route_restore_status != 0)
 				logmessage("DHCP LAN Client",
 					   "failed to restore old LAN DHCP route inventory on %s (status=%d)",
@@ -4327,8 +4329,9 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 		}
 	}
 
-	/* Publish all ten lease fields atomically. If it fails, restore the old
-	 * route inventory only when the NVRAM rollback completed successfully. */
+	/* Publish all ten lease fields atomically. On failure, restore the old
+	 * route inventory from the pre-transition copy even if NVRAM rollback
+	 * was incomplete and its live route tuple is now mixed. */
 	status = lan_dhcp_nvram_state_publish(
 		lease_state, sizeof(lease_state) / sizeof(lease_state[0]),
 		&nvram_rollback_status);
@@ -4359,17 +4362,16 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 					   "LAN DHCP kernel/resolver rollback cleanup incomplete on %s (status=%d)",
 					   lan_ifname, network_rollback_cleanup_status);
 		}
-		if (route_transition_required && nvram_rollback_status == 0) {
-			route_restore_status = add_dhcp_routes_by_prefix(
-				"lanv_", lan_ifname, 0);
+		if (route_transition_required) {
+			route_restore_status = add_dhcp_routes_from_snapshot(
+				"lanv_", nvram_state.previous_routes,
+				nvram_state.previous_routes_rfc,
+				nvram_state.previous_routes_ms, lan_ifname, 0);
 			if (route_restore_status != 0)
 				logmessage("DHCP LAN Client",
-					   "failed to restore previous LAN DHCP routes after NVRAM publish error on %s (status=%d)",
-					   lan_ifname, route_restore_status);
-		} else if (route_transition_required && nvram_rollback_status != 0) {
-			logmessage("DHCP LAN Client",
-				   "not replaying LAN DHCP routes after incomplete NVRAM rollback on %s",
-				   lan_ifname);
+					   "failed to restore previous LAN DHCP routes from pre-transition snapshot on %s (status=%d, nvram_rollback_status=%d)",
+					   lan_ifname, route_restore_status,
+					   nvram_rollback_status);
 		}
 		return status;
 	}

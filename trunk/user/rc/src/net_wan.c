@@ -8066,6 +8066,20 @@ add_dhcp_routes(char *rt, char *rt_rfc, char *rt_ms, char *ifname, int metric)
 				   ifname, metric, 1);
 }
 
+/*
+ * Restore a captured DHCP route-option tuple without consulting live NVRAM.
+ * This is used by lease rollback after an NVRAM transaction has only partly
+ * restored its old values.
+ */
+int
+add_dhcp_routes_from_snapshot(char *owner, char *rt, char *rt_rfc,
+			      char *rt_ms, char *ifname, int metric)
+{
+	if (!owner || !owner[0] || !ifname || !ifname[0])
+		return EINVAL;
+	return control_dhcp_routes(owner, rt, rt_rfc, rt_ms, ifname, metric, 1);
+}
+
 static int
 snapshot_dhcp_route_options(const char *prefix,
 			    char *rt, size_t rt_size,
