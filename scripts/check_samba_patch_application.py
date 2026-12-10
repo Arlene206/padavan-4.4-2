@@ -13,21 +13,37 @@ MAKEFILE = Path("trunk/user/samba36/Makefile")
 
 def check_fail_closed_patch_pipeline(lines: list[str]) -> None:
     tar_line = next(line.strip() for line in lines if "tar -xf $(SRC_DIR).tar.gz" in line)
-    patch_line = next(
-        line.strip()
-        for line in lines
-        if 'patch -d $(SRC_DIR) -r - -N -p1 < "$patch_file"' in line
-    )
-    assert not any("cat patches/*.patch | patch" in line for line in lines)
     configure_line = next(
         line.strip() for line in lines
         if "--with-shared-modules=pdb_tdbsam" in line
     )
     mkdir_line = next(line.strip() for line in lines if "mkdir -p bin" in line)
 
+    loop_start = next(
+        index for index, line in enumerate(lines)
+        if line.strip().startswith("found_patch=no;")
+    )
+    loop_end = next(
+        index for index in range(loop_start, len(lines))
+        if '"$$found_patch" = yes' in lines[index] and "exit 1" in lines[index]
+    )
+    patch_loop = [line.strip() for line in lines[loop_start:loop_end + 1]]
+
+    assert any('[ -f "$$patch_file" ] || continue;' in line for line in patch_loop), (
+        "patch-file existence check must survive GNU Make expansion"
+    )
+    assert any(
+        'patch -d $(SRC_DIR) -r - -N -p1 < "$$patch_file" || exit 1;' in line
+        for line in patch_loop
+    ), "patch input must use the escaped shell loop variable"
+    assert any('"$$found_patch" = yes' in line for line in patch_loop), (
+        "the non-empty patch-series check must survive GNU Make expansion"
+    )
+    assert not any("cat patches/*.patch | patch" in line for line in lines)
+
     for label, line in (
         ("tar extraction", tar_line),
-        ("patch application", patch_line),
+        ("patch loop", patch_loop[-1]),
         ("configure", configure_line),
         ("build directory creation", mkdir_line),
     ):
@@ -35,44 +51,87 @@ def check_fail_closed_patch_pipeline(lines: list[str]) -> None:
             f"Samba {label} failure is not propagated: {line}"
         )
 
-    # Execute the exact per-file patch command with a stub patch binary that fails.
-    # A following configure command must not be reached.
-    command = patch_line.replace("$(SRC_DIR)", "samba-3.6.25")
-    command = command.replace(chr(36) + chr(36), chr(36))
-    command = command.removesuffix("; \\").rstrip()
-    with tempfile.TemporaryDirectory(prefix="samba-patch-fail-closed-") as tmp:
+    # Run the exact extracted patch loop through GNU Make. Executing the shell
+    # text directly would miss Make consuming one-character dollar variables.
+    make_recipe = [
+        "SRC_DIR := samba-3.6.25",
+        ".PHONY: check",
+        "check:",
+        "\\t( \\\\",
+    ]
+    make_recipe.extend("\\t\\t" + line for line in patch_loop)
+    make_recipe.extend([
+        "\\t\\t: > configure.calls; \\\\",
+        "\\t)",
+    ])
+
+    with tempfile.TemporaryDirectory(prefix="samba-patch-make-expansion-") as tmp:
         root = Path(tmp)
         (root / "patches").mkdir()
-        (root / "patches" / "fixture.patch").write_text("fixture", encoding="utf-8")
+        fixture_patch = root / "patches" / "fixture.patch"
+        fixture_patch.write_text("fixture\\n", encoding="utf-8")
         (root / "samba-3.6.25").mkdir()
+
         fake_bin = root / "fake-bin"
         fake_bin.mkdir()
         fake_patch = fake_bin / "patch"
         fake_patch.write_text(
-            "#!/bin/sh" + chr(10) + "printf called >> patch.calls" + chr(10) + "exit 23" + chr(10),
+            "#!/bin/sh\\n"
+            "printf called >> patch.calls\\n"
+            'if [ "$PATCH_FAIL" = 1 ]; then exit 23; fi\\n'
+            "exit 0\\n",
             encoding="utf-8",
         )
         fake_patch.chmod(0o755)
+        makefile = root / "patch-loop.mk"
+        makefile.write_text("\\n".join(make_recipe) + "\\n", encoding="utf-8")
 
         env = os.environ.copy()
         env["PATH"] = str(fake_bin) + os.pathsep + env.get("PATH", "")
-        env["patch_file"] = str(root / "patches" / "fixture.patch")
+        command = ["make", "-f", str(makefile), "check"]
+
+        # Success proves both $$patch_file and $$found_patch survive Make
+        # expansion and the selected patch is actually passed to the stub.
+        env["PATCH_FAIL"] = "0"
         result = subprocess.run(
-            ["/bin/sh", "-c", command + "; printf CONFIGURE_CONTINUED"],
-            cwd=root,
-            env=env,
-            text=True,
-            capture_output=True,
-            check=False,
+            command, cwd=root, env=env, text=True,
+            capture_output=True, check=False,
         )
-        assert result.returncode == 1, (
-            f"patch failure was masked (status={result.returncode}): "
-            f"{result.stdout}{result.stderr}"
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert (root / "patch.calls").read_text(encoding="utf-8") == "called"
+        assert (root / "configure.calls").exists()
+
+        # A nonzero patch status must abort before the configure continuation.
+        (root / "patch.calls").unlink()
+        (root / "configure.calls").unlink()
+        env["PATCH_FAIL"] = "1"
+        result = subprocess.run(
+            command, cwd=root, env=env, text=True,
+            capture_output=True, check=False,
+        )
+        assert result.returncode != 0, (
+            "failing patch command did not fail the GNU Make recipe"
         )
         assert (root / "patch.calls").read_text(encoding="utf-8") == "called", (
-            "patch stub was not invoked; shell escaping or input redirection is wrong"
+            "the failing patch stub was not invoked; Make variable expansion is wrong"
         )
-        assert "CONFIGURE_CONTINUED" not in result.stdout
+        assert not (root / "configure.calls").exists(), (
+            "configuration continued after a patch failure"
+        )
+
+        # An empty patch series must fail closed instead of configuring an
+        # unpacked vendor tree without any of the required patch set.
+        (root / "patch.calls").unlink()
+        fixture_patch.unlink()
+        env["PATCH_FAIL"] = "0"
+        result = subprocess.run(
+            command, cwd=root, env=env, text=True,
+            capture_output=True, check=False,
+        )
+        assert result.returncode != 0, "empty patch series unexpectedly succeeded"
+        assert not (root / "patch.calls").exists()
+        assert not (root / "configure.calls").exists()
+
 
 
 def check_stale_patch_cache(recipe: str) -> None:
