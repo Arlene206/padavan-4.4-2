@@ -1,3 +1,8 @@
+## 2026-12-10 — Align wireless restart checker and restore roadmap size headroom
+
+- `fa8527f92388b7836c3ec40e33a89a963e2bf663` aligned the wireless restart checker with stop-status assignments; its restart-marker Action passed. The radio-state checker still expected the old DBDC failure-log wording, and the AI handoff workflow found `REFACTOR_ROADMAP.md` 180 UTF-8 bytes over its 131,072-byte ceiling.
+- This checkpoint updates the radio-state assertion to the actual checked error log and compresses the leading LPRng evidence block without removing its source SHA, Actions references, or artifact digest. Exact-head reruns are required; no PASS is claimed until they complete.
+
 ## 2026-12-10 — LPRng queue-owner generations: exact firmware validation complete
 
 - Main product-source SHA `20926c9aafc79437132d727b2085e8251aee8f11` completes generation-aware LPRng ownership: job and destination scheduling use PID/start_time checks; queue restart preserves live/UNKNOWN workers; done-job retention shares the common probe; completion clears PID and generation together; malformed identity/legacy PID metadata fail closed; only ESRCH proves disappearance.

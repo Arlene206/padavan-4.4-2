@@ -1,22 +1,20 @@
 # SESSION HANDOFF — Padavan 4.4
 
-Updated: 2026-12-09 (America/New_York)
+Updated: 2026-12-09 (America/New_York; Actions timestamps may be UTC on 2026-12-10)
 
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Current main at this checkpoint: `7ff95863eb4cad3f04bbd2ba56cf5d9d9c93688d` (documentation checkpoint). Latest production-source SHA: `20926c9aafc79437132d727b2085e8251aee8f11`; subsequent commits `06becb8` and `7ff9586` changed only validation/docs, not firmware production inputs.
-- Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains immutable; never modify, move, delete, merge or use it for development.
-- Startup protocol and handoff recovery were performed once in this session. Do not repeat broad startup audits or re-check already completed source changes without material new evidence.
-- Keep all work on main using complete blobs + one Git tree + one commit, then a non-forced expected-SHA ref update. Never force-push.
+- Current `main`: `fa8527f92388b7836c3ec40e33a89a963e2bf663`. Frozen archival branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- Startup recovery was performed once. Do not repeat broad audits or re-check completed tasks without new evidence.
+- Keep writes atomic: create every blob, one complete Git tree, one commit, then non-forced `main` update with the expected parent SHA. Never force-push.
 
-## Active task — continue distinct RC service-lifecycle reliability work
+## Active task — finish wireless restart rollback validation
 
-- The LPRng generation-aware queue-owner slice is complete at product source SHA `20926c9aafc79437132d727b2085e8251aee8f11`. It covers strict decimal legacy PID parsing, invalid/malformed generation fail-closed handling, job and destination scheduling, restart cleanup, done-job retention and paired destination completion reset.
-- Exact LPRng lock/errno #48434791057 PASS; process inventory #48434791175 PASS; HTTPD #48434791099 and its checker-followup #48434967535 PASS; NVRAM audit #48434791025 PASS; LPRng SIGCHLD rerun #48434967629 PASS. Initial SIGCHLD run #48434791034 exposed only the checker tuple TypeError after the policy C tests passed; checker-only fix `06becb8d4db87597f5f3bc518fd9d0154f7c3e86` resolves it.
-- XY-C1 #48434791046 on the exact production source SHA `20926c9aafc79437132d727b2085e8251aee8f11` completed successfully: firmware build PASS, TRX verification PASS, artifact upload PASS. Artifact `XY-C1-firmware-20926c9aafc79437132d727b2085e8251aee8f11` (id `16350215915`, 12,989,019 bytes). This establishes L3 for that product-source SHA; it does not establish physical-router L4.
-- A focused review of the DHCPv6 start/stop/rollback path in `net_wan6.c` found no new actionable defect; do not re-audit it absent new evidence.
-- Next work should move to the still-open P1 network/wireless/router-state consistency queue, beginning with the `net_wifi.c` restart/reload callers and their complete status/rollback paths. Change source only when a concrete lost error, unsafe state transition, or reproducible race is demonstrated; add a focused regression and validate the exact resulting SHA.
+- The focused source slice `67b86eeba7e82a90a547325f1b9d7f5d4ea679bd` added recovery after Wi-Fi interface/802.1X stop failures: attempt AP, WDS and AP-client restoration independently, preserve the original stop error, and pre-read the DBDC peer radio target before taking either band down. `fa8527f` fixes the source checker tuple to match the new checked authenticator-stop calls and scopes rollback status declarations to DBDC builds.
+- Exact Actions on `fa8527f`: Wireless restart marker #48437793171 PASS; iNIC #48437792907 PASS; AP/router checked consumers #48437792854 PASS; watchdog #48437792878 PASS; USB identity #48437792808 PASS; process inventory #48437792887 PASS; HTTPD #48437792775 PASS; workflow-size guard #48437792973 PASS. Wireless radio #48437792739 failed only because its source checker still expected the old log text (`"<band> radio restart target"`) rather than `"cannot resolve <band> radio target"`; this checker mismatch is the immediate repair. AI handoff #48437792713 failed because `REFACTOR_ROADMAP.md` was 131,252 bytes, 180 bytes above its 131,072-byte hard limit; restore headroom before ending the session.
+- NVRAM #48437792976 and XY-C1 #48437792826 were in progress at last check; verify their terminal state on the exact SHA. No L3 firmware validation for the post-LPRng Wi-Fi source SHA is claimed yet; hardware L4 remains unverified.
+- Next source work: after the checker/document repair passes, review the new `net_wifi.c` stop-failure rollback for non-DBDC and DBDC build guards and confirm exact-source XY-C1 Build/TRX/artifact validation. Do not repeat the closed DHCPv6 review absent new evidence.
 
 ## Prior source milestones
 

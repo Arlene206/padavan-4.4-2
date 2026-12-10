@@ -1,12 +1,10 @@
 ## 2026-12-10 — LPRng queue-owner lifecycle: exact firmware validation complete
 
-- Product source SHA `20926c9aafc79437132d727b2085e8251aee8f11` completes generation-aware LPRng ownership: scheduler checks job and destination generations; queue restart preserves live/UNKNOWN workers; done-job retention uses the shared probe; completion clears PID and generation together; malformed generation and legacy PID metadata fail closed; only ESRCH proves disappearance.
-- Legacy `SERVER` parsing is decimal-only with full-string/range checks and errno preservation. Leading-zero decimal values remain compatible; hexadecimal/octal aliases, signs, whitespace and malformed values are rejected.
-- Exact Actions: LPRng lock/errno #48434791057 PASS; corrected SIGCHLD #48434967629 PASS (initial #48434791034 failed only on a checker TypeError, fixed by checker-only `06becb8`); process inventory #48434791175 PASS; HTTPD #48434791099 PASS and checker follow-up #48434967535 PASS; NVRAM #48434791025 PASS.
-- Exact-source XY-C1 #48434791046 on the same `20926c9` product SHA completed Build, TRX verification and artifact upload successfully. Artifact `XY-C1-firmware-20926c9aafc79437132d727b2085e8251aee8f11`, id `16350215915`, 12,989,019 bytes, SHA-256 `6eb53a90cf630ade155b488bf616fa689e9d1b71ab20bddf3625ed57215e37a6`. L3 VERIFIED for this SHA; physical-router/printer L4 remains unverified.
-- Next source-level queue: continue P1 network/wireless/router-state consistency review, beginning with `trunk/user/rc/src/net_wifi.c` restart/reload status and rollback paths. DHCPv6 `net_wan6.c` received a focused no-defect review and remains closed absent new evidence.
-
-
+- Product source SHA `20926c9aafc79437132d727b2085e8251aee8f11` completes generation-aware LPRng ownership: job/destination generations are checked, live or UNKNOWN workers survive restart, done-job retention uses the shared probe, completion clears PID+generation atomically, malformed metadata fails closed, and only ESRCH proves disappearance.
+- Legacy `SERVER` parsing is strict decimal with full-string/range checks and errno preservation; leading-zero decimal remains compatible, while signs, whitespace, base aliases and malformed values are rejected.
+- Exact PASS: LPRng #48434791057; corrected SIGCHLD #48434967629 (initial checker TypeError fixed in `06becb8`); Process #48434791175; HTTPD #48434791099 and checker follow-up #48434967535; NVRAM #48434791025.
+- Exact-source XY-C1 #48434791046 passed Build, TRX verification and artifact upload for the same source SHA. Artifact ID `16350215915`, 12,989,019 bytes, SHA-256 `6eb53a90cf630ade155b488bf616fa689e9d1b71ab20bddf3625ed57215e37a6`. L3 is verified for this SHA only; physical-router L4 is not verified.
+- Next queue: P1 network/wireless/router-state consistency, starting with `trunk/user/rc/src/net_wifi.c` restart/reload and rollback paths. DHCPv6 `net_wan6.c` had a focused no-defect review and remains closed absent new evidence.
 ---
 
 ## 2026-12-10 — BusyBox runsvdir signal and child lifecycle

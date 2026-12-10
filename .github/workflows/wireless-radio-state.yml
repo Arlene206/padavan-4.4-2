@@ -1401,7 +1401,7 @@ jobs:
               assert checked_peer in compact
               assert f"if({peer_status}!=0)" in compact
               assert f"return-{peer_status};" in compact
-              assert f"{peer_band} radio restart target" in body
+              assert f"cannot resolve {peer_band} radio target" in body
               read_pos = compact.index(checked_peer)
               error_pos = compact.index(f"if({peer_status}!=0)", read_pos)
               primary_peer_start = compact.index("start_wifi_ap_" + ("rt" if peer_band_index == 0 else "wl") + "(")
