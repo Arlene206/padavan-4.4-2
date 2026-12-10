@@ -183,13 +183,13 @@ fuser_scan_network_protocol_name(enum fuser_network_protocol protocol)
 {
 	switch (protocol) {
 	case FUSER_NETWORK_TCP:
-		return "TCP";
+		return "tcp";
 	case FUSER_NETWORK_UDP:
-		return "UDP";
+		return "udp";
 	case FUSER_NETWORK_TCP6:
-		return "TCP6";
+		return "tcp6";
 	case FUSER_NETWORK_UDP6:
-		return "UDP6";
+		return "udp6";
 	default:
 		return NULL;
 	}

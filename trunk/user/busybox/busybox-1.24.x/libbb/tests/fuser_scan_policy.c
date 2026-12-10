@@ -126,7 +126,7 @@ test_network_target_parser_accepts_exact_protocols(void)
 	assert(port == 65535U && protocol == FUSER_NETWORK_TCP6);
 	assert(fuser_scan_parse_network_target("443/UDP6", &port, &protocol));
 	assert(port == 443 && protocol == FUSER_NETWORK_UDP6);
-	assert(strcmp(fuser_scan_network_protocol_name(protocol), "UDP6") == 0);
+	assert(strcmp(fuser_scan_network_protocol_name(protocol), "udp6") == 0);
 }
 
 static void
@@ -149,6 +149,17 @@ test_network_target_parser_rejects_partial_or_invalid_tokens(void)
 	assert(fuser_scan_network_protocol_name((enum fuser_network_protocol)99) == NULL);
 }
 
+
+static void
+test_network_protocol_names_match_procfs_table_paths(void)
+{
+	assert(strcmp(fuser_scan_network_protocol_name(FUSER_NETWORK_TCP), "tcp") == 0);
+	assert(strcmp(fuser_scan_network_protocol_name(FUSER_NETWORK_UDP), "udp") == 0);
+	assert(strcmp(fuser_scan_network_protocol_name(FUSER_NETWORK_TCP6), "tcp6") == 0);
+	assert(strcmp(fuser_scan_network_protocol_name(FUSER_NETWORK_UDP6), "udp6") == 0);
+	assert(fuser_scan_network_protocol_name((enum fuser_network_protocol)99) == NULL);
+}
+
 int
 main(void)
 {
@@ -163,6 +174,7 @@ main(void)
 	test_match_vector_growth_is_geometric_and_bounded();
 	test_network_target_parser_accepts_exact_protocols();
 	test_network_target_parser_rejects_partial_or_invalid_tokens();
+	test_network_protocol_names_match_procfs_table_paths();
 	puts("BusyBox fuser bounded PID-generation and staging regression: PASS");
 	return 0;
 }

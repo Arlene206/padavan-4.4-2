@@ -1,3 +1,11 @@
+## 2026-12-10 — Fix BusyBox fuser procfs network-table names
+
+- Parent main: `340d43948dde49acd0a6acd139835a3e10d5307b`. `fuser_scan_network_protocol_name()` supplied uppercase `TCP`, `UDP`, `TCP6` and `UDP6` directly to the `/proc/net/%s` path builder. Linux procfs table names are lowercase, so valid port/protocol selectors failed the table availability check and fell through to file-target handling rather than finding socket-owning processes.
+- Changed the internal enum-to-path mapping to `tcp`, `udp`, `tcp6` and `udp6`; accepted CLI protocol spellings remain unchanged. Added explicit assertions for all four path basenames and a source contract tying the mapper to the `access()` and `scan_proc_net_or_maps()` calls.
+- The existing BusyBox procps workflow compiles and runs the fuser policy under GNU89, `-Werror`, ASan and UBSan, then invokes the expanded source checker. Static pre-commit checks: PASS — exact mapper block found once, all four lowercase targets asserted, and the integration contract binds path construction to table access/scanning. Exact-SHA Actions: pending after commit. No firmware build or physical-router test claimed.
+
+---
+
 ## 2026-12-10 — Reject truncated argv[0] prefixes in BusyBox start-stop-daemon -x
 
 - Parent main: `c7d79c1b596dc66279849e828aae3117efb688f0`. Production commit `609dace69505c19829329da8b2ed863c31039b5d` fixes a false-positive in `pid_is_exec()`: the bounded `/proc/PID/cmdline` read had appended a synthetic NUL at the expected executable length, allowing a longer argv[0] with the target as a prefix to pass `strcmp()`.

@@ -333,3 +333,31 @@ require("memchr(text, ' ', length)" in smaps_policy and
         "test_complete_and_fragmented_lines" in smaps_test and
         "BusyBox procps smaps line-boundary policy regression: PASS" in smaps_test,
         "smaps line parsing policy must have bounded memory access and direct regression coverage")
+
+
+# Keep user-facing protocol tokens separate from lowercase kernel procfs basenames.
+fuser_source = (ROOT / "trunk/user/busybox/busybox-1.24.x/procps/fuser.c").read_text()
+fuser_policy = (ROOT / "trunk/user/busybox/busybox-1.24.x/include/fuser_scan_policy.h").read_text()
+fuser_test = (ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/tests/fuser_scan_policy.c").read_text()
+fuser_main_start = fuser_source.index("int fuser_main(")
+fuser_main_body = fuser_source[fuser_main_start:]
+require("fuser_scan_network_protocol_name(protocol)" in fuser_main_body and
+        'snprintf(path, sizeof(path), "/proc/net/%s", protocol_name)' in fuser_main_body and
+        "access(path, R_OK) == 0" in fuser_main_body and
+        "scan_proc_net_or_maps(path, port)" in fuser_main_body,
+        "fuser port targets must probe and scan the procfs table selected by the protocol mapper")
+fuser_map_start = fuser_policy.index("fuser_scan_network_protocol_name(")
+fuser_map_end = fuser_policy.index("/* Accept only a complete decimal port", fuser_map_start)
+fuser_map = fuser_policy[fuser_map_start:fuser_map_end]
+for enum_name, path_name in (
+    ("FUSER_NETWORK_TCP", "tcp"),
+    ("FUSER_NETWORK_UDP", "udp"),
+    ("FUSER_NETWORK_TCP6", "tcp6"),
+    ("FUSER_NETWORK_UDP6", "udp6"),
+):
+    require("case " + enum_name + ":" in fuser_map and
+            'return "' + path_name + '";' in fuser_map,
+            "fuser protocol mapper must return lowercase procfs basename " + path_name)
+require("test_network_protocol_names_match_procfs_table_paths" in fuser_test,
+        "fuser policy regression must pin all four procfs path basenames")
+print("BusyBox fuser procfs network-table path contract: PASS")
