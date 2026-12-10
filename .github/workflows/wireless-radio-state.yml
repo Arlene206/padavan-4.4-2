@@ -2110,7 +2110,7 @@ jobs:
           assert "wif_control(IFNAME_INIC_GUEST, 1)" not in inic_check
           assert "wireless_radio_status_success(status)" not in inic_check
           assert "wif_control_success(IFNAME_INIC_GUEST, 1)" not in inic_check
-          assert inic_check.index(guest_gate) < inic_check.index("status = wif_control(IFNAME_INIC_GUEST, 1);")
+          assert inic_check.index(guest_gate) < inic_check.index("status = control_guest_rt(1, 1);")
           assert "is_guest_allowed_rt()" not in inic_check[inic_check.index(guest_state_check):]
           assert "iNIC guest AP recovery deferred until the next health check (status=%d)" in inic_check
           assert inic_check.rstrip().endswith("return 0;")
