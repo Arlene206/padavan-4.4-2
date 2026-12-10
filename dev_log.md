@@ -2,7 +2,8 @@
 
 - The BCrelay send loop ignored transient `ENETDOWN`, `ENXIO` and `ENOBUFS` failures as intended, but then unconditionally printed “Successfully relayed” and appended the failed interface to the `relayed to` syslog message. A positive short send was also treated as complete.
 - Added an exact-length send-result predicate. Failed and short sends now skip success diagnostics and destination accounting; the relay summary is emitted only when at least one complete datagram was transmitted.
-- Extended the ASan/UBSan host harness with complete, failed, zero-length, short and oversized send-result cases, and added source-order assertions tying successful accounting to the checked result. Exact-head Actions pending.
+- Extended the ASan/UBSan host harness with complete, failed, zero-length, short and oversized send-result cases, and added source-order assertions tying successful accounting to the checked result.
+- The first exact-SHA PoPToP run exposed a harness-only extraction bug: the helper test began at the function name instead of its `static int` declaration, causing GNU89 implicit-int failure. The extractor now includes the full declaration; no successful rerun is claimed yet.
 
 ---
 

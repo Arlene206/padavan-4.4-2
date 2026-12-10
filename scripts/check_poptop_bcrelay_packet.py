@@ -9,6 +9,7 @@ from pathlib import Path
 
 SOURCE = Path("trunk/user/poptop/pptpd-1.4.0/bcrelay.c")
 SIGNATURE = "static int bcrelay_parse_ipv4_udp_packet("
+SEND_SIGNATURE = "static int\\nbcrelay_send_succeeded("
 
 PREAMBLE = r'''#include <arpa/inet.h>
 #include <netinet/ip.h>
@@ -249,7 +250,7 @@ def main() -> None:
         raise AssertionError("fixed packet overlay must not return")
 
     function = extract_function(source, SIGNATURE)
-    send_function = extract_function(source, "bcrelay_send_succeeded(")
+    send_function = extract_function(source, SEND_SIGNATURE)
     compiler = shutil.which("cc")
     if not compiler:
         raise SystemExit("C compiler is required for the BCrelay parser regression")
