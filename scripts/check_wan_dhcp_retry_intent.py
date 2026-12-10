@@ -94,6 +94,13 @@ require(
     "dhcp_wan_route_transition_old_gateway_is_valid(context->old_gateway)" in route_restore,
     "route rollback allows the exact on-link sentinel only for IPTV",
 )
+require(
+    "dhcp_wan_route_transition_old_default_is_manifest_owned(" in route_restore and
+    "context->old_routes_rfc" in route_restore and
+    "context->old_routes_ms" in route_restore and
+    "!direct_default_in_manifest" in route_restore,
+    "IPTV direct classless /0 is restored only by its DHCP owner manifest, not a duplicate legacy default",
+)
 snapshot_restore = function_region("wan_dhcp_restore_dhcp_route_snapshot")
 wan_bound = function_region("udhcpc_bound")
 viptv_bound = function_region("udhcpc_viptv_bound")

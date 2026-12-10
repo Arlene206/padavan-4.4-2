@@ -8848,10 +8848,18 @@ wan_dhcp_restore_old_routes(void *opaque)
 		(struct wan_dhcp_route_transition_context *)opaque;
 	char *ifname = context->interface_context->ifname;
 	int status = 0, route_status;
+	int direct_default_in_manifest;
 
-	if (context->allow_direct_gateway ?
-	    dhcp_wan_route_transition_old_gateway_is_valid_or_direct(context->old_gateway) :
-	    dhcp_wan_route_transition_old_gateway_is_valid(context->old_gateway)) {
+	direct_default_in_manifest =
+		context->allow_direct_gateway &&
+		context->remove_dhcp_routes &&
+		dhcp_wan_route_transition_old_default_is_manifest_owned(
+			context->old_gateway, context->old_routes_rfc,
+			context->old_routes_ms);
+	if (!direct_default_in_manifest &&
+	    (context->allow_direct_gateway ?
+	     dhcp_wan_route_transition_old_gateway_is_valid_or_direct(context->old_gateway) :
+	     dhcp_wan_route_transition_old_gateway_is_valid(context->old_gateway))) {
 		if (context->restore_host_route &&
 		    dhcp_lease_ipv4_is_valid(context->old_ip) &&
 		    dhcp_lease_netmask_is_valid(context->old_mask) &&

@@ -720,6 +720,8 @@ jobs:
           assert "control_dhcp_routes((char *)prefix, (char *)routes" in restore_snapshot
           assert "context->interface_context->ifname, 0, 1" in restore_snapshot
           assert "dhcp_wan_route_transition_restore_dhcp_snapshot(" in restore_routes
+          assert "direct_default_in_manifest" in restore_routes
+          assert "dhcp_wan_route_transition_old_default_is_manifest_owned(" in restore_routes
           assert "context->old_routes" in restore_routes
           assert "context->old_routes_rfc" in restore_routes
           assert "context->old_routes_ms" in restore_routes

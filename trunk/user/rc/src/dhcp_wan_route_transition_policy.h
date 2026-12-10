@@ -59,6 +59,32 @@ dhcp_wan_route_transition_old_gateway_is_valid_or_direct(const char *gateway)
 }
 
 /*
+ * An IPTV classless /0 with a direct next hop is owned by the DHCP route
+ * manifest. Restoring it again as the separate legacy gateway route would
+ * create a duplicate default with the IPTV metric and leave that route outside
+ * the owner manifest.
+ */
+static inline int
+dhcp_wan_route_transition_old_default_is_manifest_owned(
+	const char *old_gateway, const char *routes_rfc, const char *routes_ms)
+{
+	const char *routes;
+	char classless_gateway[INET_ADDRSTRLEN];
+
+	if (!old_gateway || strcmp(old_gateway, "0.0.0.0") != 0)
+		return 0;
+	/* Match control_dhcp_routes(): non-empty RFC3442 takes precedence. */
+	routes = (routes_rfc && routes_rfc[0]) ? routes_rfc :
+		((routes_ms && routes_ms[0]) ? routes_ms : NULL);
+	if (!routes ||
+	    dhcp_lease_classless_default_gateway(
+		    routes, classless_gateway, sizeof(classless_gateway)) != 0)
+		return 0;
+	return strcmp(classless_gateway, "0.0.0.0") == 0;
+}
+
+
+/*
  * Restore the old interface address and its route inventory. Both independent
  * recovery operations are attempted and the first error is retained.
  */

@@ -146,6 +146,20 @@ test_previous_gateway_cleanup_requires_usable_unicast(void)
 static void
 test_iptv_direct_gateway_sentinel_is_exact_and_scoped(void)
 {
+	assert(dhcp_wan_route_transition_old_default_is_manifest_owned(
+		"0.0.0.0", "0.0.0.0/0 0.0.0.0", ""));
+	assert(dhcp_wan_route_transition_old_default_is_manifest_owned(
+		"0.0.0.0", "", "0.0.0.0/0 0.0.0.0"));
+	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
+		"192.0.2.1", "0.0.0.0/0 0.0.0.0", ""));
+	/* A non-empty RFC3442 list takes precedence over option 249. */
+	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
+		"0.0.0.0", "192.0.2.0/24 192.0.2.1",
+		"0.0.0.0/0 0.0.0.0"));
+	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
+		"0.0.0.0", "", ""));
+	assert(!dhcp_wan_route_transition_old_default_is_manifest_owned(
+		"0.0.0.0", "", "malformed"));
 	assert(!dhcp_wan_route_transition_old_gateway_is_valid("0.0.0.0"));
 	assert(dhcp_wan_route_transition_old_gateway_is_valid_or_direct("0.0.0.0"));
 	assert(dhcp_wan_route_transition_old_gateway_is_valid_or_direct("192.0.2.1"));
