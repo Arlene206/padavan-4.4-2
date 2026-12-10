@@ -1,3 +1,13 @@
+## 2026-12-10 — Harden 802.1x receive validation and verify the XY-C1 TRX path
+
+- Starting main: `18a363b5b92d76b065ab2220b034cac9887d2722`; handoff checkpoint before this documentation update: `a025e2a35b449b9a6f91c1afe009a3bd7dbe0203`.
+- `5cfe7c365fde2ee889bc0baf5a3c74582f83dda4`: preflight EAP/EAPOL payload shape before station allocation. `0df1522610c6c1e162141c5ad08fb6a51d49f68e`: move preflight before existing-station lookup as well. `538984017a44053f07f70c90ec026627cd2d196d`: require the supplicant EAP-Response code and a complete Type byte. Exact EAPOL receive-hardening #48590882168 PASS; process lifecycle #48590881981 PASS.
+- `a025e2a35b449b9a6f91c1afe009a3bd7dbe0203`: fix the XY-C1 TRX verification command to use `trunk/tools/mkimage/mkimage`. Exact XY-C1 run #48591459707 PASS including build, TRX verification and artifact upload. Artifact #16426854539, 12,994,067 bytes; L3 VERIFIED for this SHA, physical-router L4 NOT VERIFIED. Process inventory #48591459446, HTTPD #48591459118, AI handoff #48591459184 and workflow-size guard #48591459338 PASS.
+- Bounded DHCP classless-route/partial-failure review found no additional reproducible defect: whole-list validation precedes mutation, classless option precedence is consistent, route operation errors remain retry-visible, and BusyBox handles renewal callback failure by retrying renewal/rebind. No speculative rollback change was made.
+- Next bounded task: P1 wireless restart/reload rollback in `trunk/user/rc/src/net_wifi.c`; inspect DBDC recovery, WDS/APCLI restoration and paired 802.1X behavior before changing code.
+ 
+---
+
 ## 2026-12-10 — Harden sestatus TTY handling and firmware CRC validation
 
 - Parent main before source fixes: `02d9f1d093cba35da896477e95049edfb14d6a7f`. Main checkpoint at handoff: `0a7caf68bd563c2a4843f255b320b5d907bfda45`.

@@ -2,43 +2,50 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`.
-- Checkpoint parent `main`: `0a7caf68bd563c2a4843f255b320b5d907bfda45` — `fix(802.1x): validate EAPOL and SNAP frame lengths`.
-- One-time startup recovery already completed. Backup `backup/pre-plugin-overhaul-2026-11-14` was verified earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat that audit or alter the snapshot without concrete need.
-- Work remains on `main`. No branch, PR, reset, force push or force update. Multi-file updates use one complete Git tree/commit and a non-forced compare-and-swap `update_ref` with the observed expected SHA.
-- Preserve routing invariants: restore only lock-captured owner-manifest entries; never infer routes from NVRAM option strings; never resurrect absent routes; preserve `dr_enable_x`; restore legacy gateway routes only after the exact delete succeeded; retain incomplete persisted snapshots for retry.
+- Repository: `Arlene206/padavan-4.4-2`; current `main` checkpoint before this handoff commit: `a025e2a35b449b9a6f91c1afe009a3bd7dbe0203`.
+- One-time startup recovery was completed in this session. Backup `backup/pre-plugin-overhaul-2026-11-14` was confirmed earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat the startup branch audit or alter the snapshot without concrete need.
+- Continue on `main`. No force push, reset, or branch rewrite. Build each multi-file change as one complete Git tree/commit, then update `main` with `force:false` and the observed `expected_sha`.
+- Preserve route ownership invariants: cleanup follows the persisted owner manifest, never infer route ownership from live NVRAM option strings, never resurrect routes confirmed absent, preserve the `dr_enable_x` gate, and retain incomplete persisted snapshots for retry.
+- Firmware verification boundary: exact-SHA XY-C1 build/TRX validation is now green as recorded below. No physical-router L4 test was performed.
 
-## Active task
+## Current session outcomes
 
-Completed bounded task: BusyBox `fuser PORT/PROTO` now maps accepted protocol enums to lowercase Linux procfs table names (`tcp`, `udp`, `tcp6`, `udp6`) without changing user-facing tokens. Production commit `ce848e55437a229112e9a79b7cf4c6b4c664bb92`; exact-SHA BusyBox procps run #48568942686 PASS, including the GNU89/`-Werror`/ASan/UBSan fuser policy regression and production source contract. Process lifecycle inventory #48568942456 PASS. No firmware or router-runtime result is claimed.
+### 802.1x receive-path hardening
 
-Completed bounded task: BusyBox `killall5` now sends its recovery `SIGCONT` only when this invocation actually succeeded in broadcasting `SIGSTOP`; explicit `SIGSTOP` and `SIGCONT` requests remain unchanged. Production commit `a202b14f2840366d923a4e6e9563eee7688bd934`, with GNU89/`-Werror`/ASan/UBSan policy coverage. Initial exact-SHA workflow #48571282603 compiled and exercised the killall5 policy regression successfully, then failed in the Python source checker because its new comment used the C-style `//` marker. Checker-only correction `3b45e82100a817b4382fe099bab80be6b53ee893` changed that marker to `#`; exact rerun #48571557314 PASS (45/45 steps), including the production source contract. HTTPD #48571557461, process lifecycle inventory #48571282498, AI handoff #48571282587 and NVRAM transaction audit #48571282668 PASS. XY-C1 firmware validation #48571282517 remained in `Build XY-C1` at the last poll; no firmware or router-runtime result is claimed.
+- `5cfe7c365fde2ee889bc0baf5a3c74582f83dda4` — validate EAP packet length and EAPOL-Start/Logoff payload shape before station allocation.
+- `0df1522610c6c1e162141c5ad08fb6a51d49f68e` — move type-specific payload preflight ahead of both existing-station lookup and station allocation; a malformed frame cannot reach either path.
+- `538984017a44053f07f70c90ec026627cd2d196d` — require supplicant EAP-Response code and its Type byte, as well as a complete declared EAP length; Ethernet padding remains accepted.
+- Added regression cases in `trunk/user/802.1x/src/tests/rtdot1x_frame_bounds.c` and tightened `scripts/check_rtdot1x_eloop_safety.py`. Exact EAPOL receive-hardening #48590882168 PASS on `5389840`; process lifecycle #48590881981 PASS. The preceding ordering correction #48590609433 also passed on `0df1522`.
 
-Completed bounded task: changing the DHCP dynamic-route acceptance toggle now immediately reconciles installed routes. `Advanced_GWStaticRoute_Content.asp` compares the submitted `dr_enable_x` selection with its saved NVRAM value and selects the existing `Restart` path for either transition; static-route-enabled behavior remains unchanged. Production commit `a1ab4b5c0b8aed66697cf50578c95c061b6b1761`; static-route UI workflow #48572576550 PASS, process lifecycle inventory #48572576512 PASS, AI handoff #48572576568 PASS. Exact XY-C1 firmware run #48572576608 was still running at last poll; no firmware result is claimed.
+### XY-C1 TRX verification workflow correction
 
-Completed bounded task: failed init fork/vfork calls can no longer poison `init_action.pid`. `run()` now unblocks the signal mask and normalizes a nonpositive parent result to PID 0, preserving positive child PIDs and the child-side zero path. Production commit `a1c71053bdf2bab6a688c712a9cecb0c44af1608`; PID1 reap queue run #48574115194 PASS, including the GNU89/`-Werror`/ASan/UBSan spawn fixture and production source contract. Process lifecycle inventory #48574114845 and AI handoff #48574115198 PASS. XY-C1 firmware run #48574114782 remained in Build XY-C1 at last poll; no firmware result is claimed.
+- `a025e2a35b449b9a6f91c1afe009a3bd7dbe0203` — corrected `.github/workflows/xy-c1-firmware-validation.yml` to run `trunk/tools/mkimage/mkimage -l`, the path where the staged build actually installs the executable.
+- Exact-head XY-C1 run #48591459707 completed SUCCESS on `a025e2a`; Build XY-C1, Verify TRX output and artifact upload all succeeded. Artifact #16426854539, `XY-C1-firmware-a025e2a35b449b9a6f91c1afe009a3bd7dbe0203`, 12,994,067 bytes, expires 2026-12-17. L3 verified for this SHA only; physical-router L4 remains unverified.
+- Exact-main checks: process lifecycle #48591459446 PASS; HTTPD security #48591459118 PASS; AI handoff #48591459184 PASS; workflow size guard #48591459338 PASS.
 
-Completed bounded task: PID 1's delayed SIGKILL is fenced by the pre-TERM `/proc/PID/stat` start-time snapshot. The delayed child signals only a positive PID whose generation remains current after the delay; missing, vanished, replaced and unreadable generations fail closed. Production commit `58318b84cdea14429145963b735623c459ebee35`; exact PID1 workflow #48574781795 PASS, process inventory #48574781849 PASS and AI handoff #48574781693 PASS. XY-C1 #48574781598 was pending at last check.
+### Bounded DHCP classless-route review — closed with no new defect
 
-Completed bounded task: handled signals can no longer shorten `FEATURE_KILL_DELAY`. The timer child loops on `sleep()`'s unslept remainder until the full configured interval elapses; the GNU89/`-Werror`/ASan/UBSan fixture covers repeated interruptions (8 → 5 → 2 → 0) and zero delay. Production commit `7e77c0599e91c3f282a8677bf508d59a0be31af7`; exact PID1 #48575875563 PASS, process inventory #48575875351 PASS and AI handoff #48575875370 PASS. XY-C1 firmware #48575874651 later completed PASS (56 steps, including build, TRX verification and artifact upload); artifact #16420157856, 12,993,853 bytes, expires 2026-12-17. L3 VERIFIED; physical-router L4 NOT VERIFIED.
+- Reviewed `control_dhcp_routes()`, normal `udhcpc_bound()`, IPTV `udhcpc_viptv_bound()`, route-owner snapshot cleanup/restore, and BusyBox `udhcpc` callback handling.
+- The route parser preflights the whole legacy/classless input before mutation; RFC3442 option 121 takes precedence over option 249, and classless options suppress legacy option 33. Individual add failures are accumulated and returned; successful installs remain owner-manifest tracked, and WAN/IPTV callback route errors flow into retry-marker publication.
+- BusyBox treats a failed RENEW callback as a retryable renewal/rebind rather than deconfiguring the active lease; a failed initial BOUND callback follows its normal deconfig path. No additional reproducible defect was found in this bounded slice, so no speculative route rollback was added.
+- Relevant source is on `main` at the checkpoint above. The existing WAN DHCP route/ownership and retry-intent workflows are the regression gates for any follow-up changes.
 
-Completed bounded task: a later inittab reload now cancels and reaps the prior delayed-KILL child before parsing the next configuration. This prevents an older forked snapshot from killing a service that a subsequent SIGHUP has restored to inittab. Parent tracks the timer PID, clears it when reaped, and fails closed if cancellation/reaping fails. Production commit `bc5303290c419731e724f3b76837ac29e4bd6fe5`; checker-only corrections `8135f6a0deaa7b7739993452fd9857b3a7571552` and `89fca5df89caa4f8b0d1c6d76df0b19127dbfa72`. The first PID1 run #48577405402 failed on a Python comment typo; the first checker correction's run #48577505214 exposed a brittle multiline assignment assertion. Final exact-head PID1 run #48577752470 passed all 7 steps. Process lifecycle inventory #48577404699, USB hotplug #48577404825 and NVRAM audit #48577404363 passed on production source SHA `bc5303290c419731e724f3b76837ac29e4bd6fe5`. XY-C1 #48577404535 remained in progress at last inspection.
+## Exact first action for the next GPT
 
-Completed bounded task: PID 1's delayed-KILL cancellation now drains queued SIGTSTP-handler reaps under an outer SIGTSTP block before signalling the tracked timer child; mask, drain, and restore errors fail closed. An EINTR-aware exact-child wait services urgent shutdown/restart events through `check_delayed_wait_signals()` while preserving deferred HUP/Ctrl-Alt-Del handling. Production commit `7ed866c91cd8e4841ccbaf91db77bdf2f281f16f`; host regression compiled and passed with GNU89/`-Werror`/ASan/UBSan. The first exact PID1 run #48581472574 exposed only a stale source-checker assertion expecting `flush_pending_reaped_children()` inside reload; checker follow-up `9f77e8c24df74ec610d63c286dddac7660b8eabe` corrected the assertion to match the direct masked queue drain. Exact PID1 run #48581801064 PASS; process inventory #48581472776 PASS; AI handoff #48581472690 PASS; BusyBox tar #48581801335 PASS. HTTPD #48581801191 and XY-C1 firmware #48581472880: see current exact-SHA status below.
+1. Continue the P1 wireless restart/reload rollback queue in `trunk/user/rc/src/net_wifi.c`. Start from live `main`; focus on DBDC paired-radio recovery around `restart_wifi_wl()/restart_wifi_rt()`, `wireless_restart_restore_band()`, `start_wifi_wds_wl()/start_wifi_wds_rt()`, and `start_wifi_apcli_wl()/start_wifi_apcli_rt()`. The recent inspection did not establish a new defect; make no behavior change without a reproducible state/rollback mismatch. Use `.github/workflows/wireless-radio-state.yml` and `.github/workflows/wireless-restart-marker.yml` for exact-source regression coverage.
+2. Do not repeat the already-completed one-time startup branch audit, EAP receive-path review, or bounded DHCP classless-route review. A pending workflow never blocks independent work.
+3. Keep physical-router L4 explicitly unverified. Do not invent a synchronous ZeroConf callback contract or add an arbitrary timeout.
 
-Completed bounded task: BusyBox `timeout` now consumes the unslept remainder from interrupted `sleep(1)` calls before decrementing its countdown. A repeated signal can no longer make the monitor send TERM before the configured interval expires. Production commit `8e2ea476d313160e2df5990a39e61fb34f122d7b`; GNU89/`-Werror`/ASan/UBSan fake-sleep fixture and exact production source contract both PASS in BusyBox timeout run #48583339644. The same SHA also passed process inventory #48583339583, procps stat parser #48583339496, HTTPD #48583339623, NVRAM #48583339711 and USB hotplug #48583339791. XY-C1 firmware #48583339613 remains in `Build XY-C1` (step 49); TRX verification and artifact upload are still pending, so no build result is claimed.
+## Mandatory handoff checkpoint
 
-Completed bounded task: BusyBox `sestatus -v` no longer dereferences a NULL controlling-terminal name in non-TTY contexts. Missing or empty paths display `(none)`; SELinux context lookup is still attempted only for a real path, and the allocated name is released when cleanup is enabled. Production commit `55d39d1c202b9d4295f983ce19b52afc9aa819db`. Its C policy compile/exercise steps passed, but its first exact source-checker run #48584712955 failed with a checker-only `NameError: BUSYBOX is not defined`. Checker path correction `b22e4439fa8f23587b5731e910ab8f5e70a5be12` fixed the paths to resolve from repository root; exact BusyBox procps run #48585107644 and HTTPD #48585108536 then passed.
+Every session MUST inspect live `main`, compare it with this handoff, record the exact SHA, relevant exact-SHA Actions, verification boundary, blockers, and the first next action before context exhaustion. If all facts are current, do not create a no-op commit.
 
-Completed bounded task: `mkimage -l` now returns failure when either the U-Boot legacy image header CRC or payload CRC is invalid, instead of merely printing a warning and exiting success. Added a GNU89 host regression that creates a valid image, corrupts its header and payload separately, checks both nonzero exits/diagnostics, and keeps the valid product-ID listing successful. The XY-C1 workflow also runs `mkimage -l` against each produced image. Production commit `9a3a8d216228c6438b21c9d2040477485c6e80f0`. Exact firmware run #48586987191 passed the new checksum regression (step 45); `Build XY-C1` remained in progress at last poll, with output verification, artifact upload and host report pending. Do not claim this SHA's image has passed until those steps finish.
+## Cross-session execution mandate
 
-Repository main advanced after those changes with the independent 802.1x safety slices: `02d9f1d093cba35da896477e95049edfb14d6a7f` (event-loop/session timer follow-up), `e7cdcfb20b4a4c1c98eafdaa639065e467e990c1` (reject truncated receive frames), and `0a7caf68bd563c2a4843f255b320b5d907bfda45` (validate EAPOL/SNAP frame lengths). Exact 802.1x runs #48587213128, #48588264617 passed; the latest process lifecycle inventory #48588264741 also passed. Latest-main HTTPD #48588264569 passed. NVRAM transaction audit #48588264481 and XY-C1 #48588264538 were still in progress at checkpoint. Earlier XY-C1 build #48583339613 on SHA `8e2ea476d313160e2df5990a39e61fb34f122d7b` completed successfully and produced artifact `16423938282` (`TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261210.trx`, 13,041,291 bytes, SHA256 `165ee527d25e4199221d90188b99864f27fcc62079bf3b38e25fcf1ad05cc061`); this predates the new mkimage exit-status enforcement and is not a validation of that new step.
+Continue the same development line across conversations. Implement reproducible defects with source changes, regressions and necessary validation; use one complete Git tree and one atomic commit per logical slice, then non-forced compare-and-swap update. Finish or accurately record the bounded slice before context exhaustion.
 
-The bounded BusyBox `find_pid_by_name()` / procps revalidation review found no reproducible new defect: candidate PIDs are generation-pinned, comm/cmdline snapshots are re-read around revalidation, only vanished proc entries are skippable, and incomplete reads propagate errors. Do not change its intentionally tested exec-transition behavior without a concrete caller-level failure.
 
-Active bounded task: inspect exact-head XY-C1 run #48588264538 for main `0a7caf68bd563c2a4843f255b320b5d907bfda45`; require build, `mkimage -l` TRX verification, artifact upload and host-only report to finish before reporting a current firmware result. Continue independent NVRAM and remaining process-lifecycle audits while that run is pending. Keep the Linux 4.4 procfs-generation-check plus `kill()` limitation explicit; it is not an atomic pidfd signal.
-
-### Completed production work
+## Completed production work
 
 #### WAN IPv6/SIT recovery and ZeroConf callback safety
 
@@ -81,13 +88,6 @@ Active bounded task: inspect exact-head XY-C1 run #48588264538 for main `0a7caf6
 - HTTPD #48581801191: HTTPD authentication and disclosure policy: success. XY-C1 firmware #48581472880: Cross-build XY-C1 firmware: in_progress.
 - Physical-router L4 has not been performed.
 
-## Exact first action for the next GPT
-
-1. Inspect exact-head XY-C1 run #48588264538 for main `0a7caf68bd563c2a4843f255b320b5d907bfda45`; require `Build XY-C1`, `Verify TRX output` (including `mkimage -l` CRC validation), artifact upload and host-only report to complete. Also recheck predecessor run #48586987191, which already passed the new mkimage CRC test.
-2. Continue independent NVRAM transaction audit #48588264481 and process-lifecycle review. The recent `find_pid_by_name()` pass found no reproducible defect; do not alter the tested exec-transition semantics without a concrete caller-level failure.
-3. Preserve PID1 deferred-reap-before-fork and cancellation invariants, and the timeout monitor's full unslept-remainder countdown. Keep the procfs generation read followed by `kill()` explicitly documented as a non-atomic userspace check/action pair on Linux 4.4.
-4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
-
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, record the exact current main SHA, first next action, relevant exact-SHA CI status, and any unresolved blocker before context exhaustion. If those facts are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit merely to refresh timestamps or synchronize a documented SHA.
@@ -97,6 +97,12 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Continue the same development line across conversations. Use Git data APIs to create all blobs, one tree, one atomic main commit for each logical slice; use a non-forced compare-and-swap update. Before context exhaustion, finish or record the bounded slice, exact SHA, tests, CI results and next action. Do not ask the user what to do next.
 
 ## Source commits completed in this session
+
+- `538984017a44053f07f70c90ec026627cd2d196d` — `fix(802.1x): require valid supplicant EAP responses`; final EAP code/length gate and response-Type regression.
+- `0df1522610c6c1e162141c5ad08fb6a51d49f68e` — `fix(802.1x): validate frames before existing-station routing`; preflight before station lookup and allocation.
+- `5cfe7c365fde2ee889bc0baf5a3c74582f83dda4` — `fix(802.1x): validate EAP payloads before station allocation`; initial payload validation and regression scaffolding.
+- `a025e2a35b449b9a6f91c1afe009a3bd7dbe0203` — `fix(ci): use the staged mkimage path for TRX verification`; exact XY-C1 build, TRX verification and artifact upload passed in #48591459707.
+
 
 - `9a3a8d216228c6438b21c9d2040477485c6e80f0` — `fix(mkimage): fail listing corrupted firmware images`; `mkimage -l` returns nonzero for header or payload CRC corruption, with a host-generated valid/corrupt-image regression and XY-C1 workflow integration. Exact XY-C1 #48586987191 passed the new checksum test (step 45); its build/real-image verification/artifact stages were still pending at checkpoint.
 - `b22e4439fa8f23587b5731e910ab8f5e70a5be12` — `fix(ci): resolve sestatus contract paths from repository root`; corrected the new sestatus source-contract checker after the first workflow failed with `NameError: BUSYBOX is not defined`. Exact procps run #48585107644 PASS.
@@ -178,13 +184,6 @@ Continue the same development line across conversations. Use Git data APIs to cr
 - Exact `ce848e55437a229112e9a79b7cf4c6b4c664bb92`: BusyBox procps stat/parser workflow #48568942686 PASS (all 43 steps, including fuser GNU89/`-Werror`/ASan/UBSan policy execution and production source contract); process lifecycle inventory #48568942456 PASS; AI handoff #48568942480 PASS; associated HTTPD, MiniUPnP, NVRAM, USB, 802.1x and procps checks completed successfully.
 - Exact killall5 source commit `a202b14f2840366d923a4e6e9563eee7688bd934`: initial BusyBox procps run #48571282603 FAIL only in the Python source checker (`SyntaxError` from a C-style comment); the new GNU89/`-Werror`/ASan/UBSan killall5 policy compile and execution had already passed. Checker-only follow-up `3b45e82100a817b4382fe099bab80be6b53ee893`: BusyBox procps rerun #48571557314 PASS (45/45 steps); HTTPD #48571557461 PASS. Process lifecycle inventory #48571282498, AI handoff #48571282587, NVRAM transaction audit #48571282668, USB hotplug #48571282524, 802.1x #48571282557 and the listed MiniUPnP regressions PASS. XY-C1 firmware run #48571282517 was still running `Build XY-C1` at this checkpoint; build/TRX/artifact verification remains pending.
 - Physical-router L4 has not been performed.
-
-## Exact first action for the next GPT
-
-1. Inspect exact-head XY-C1 run #48588264538 for main `0a7caf68bd563c2a4843f255b320b5d907bfda45`; require `Build XY-C1`, `Verify TRX output` (including `mkimage -l` CRC validation), artifact upload and host-only report to complete. Also recheck predecessor run #48586987191, which already passed the new mkimage CRC test.
-2. Continue independent NVRAM transaction audit #48588264481 and process-lifecycle review. The recent `find_pid_by_name()` pass found no reproducible defect; do not alter the tested exec-transition semantics without a concrete caller-level failure.
-3. Preserve PID1 deferred-reap-before-fork and cancellation invariants, and the timeout monitor's full unslept-remainder countdown. Keep the procfs generation read followed by `kill()` explicitly documented as a non-atomic userspace check/action pair on Linux 4.4.
-4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
 
