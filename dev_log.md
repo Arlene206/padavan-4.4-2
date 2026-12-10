@@ -1,9 +1,18 @@
+## 2026-12-10 — Fence BusyBox init delayed SIGKILL against PID reuse
+
+- Parent main: `a1c71053bdf2bab6a688c712a9cecb0c44af1608`. With `FEATURE_KILL_REMOVED` and nonzero `FEATURE_KILL_DELAY`, PID 1 forked a timer child that retained the stale inittab list. After the parent reaped a TERM-exited child, Linux could reuse that PID before the timer woke; the copied list then blindly delivered SIGKILL to the unrelated new process.
+- Capture `/proc/PID/stat` start time for each positive stale action PID before sending SIGTERM. The delayed child now checks the same PID generation after sleeping and sends SIGKILL only when the start-time snapshot exists and `procps_pid_generation_is_current()` returns exactly 1. Missing, vanished, replaced and unreadable generations are skipped.
+- Reset the snapshot when an action is reaped or reused. Add a GNU89/`-Werror`/ASan/UBSan policy regression, workflow path coverage, and a production source contract for snapshot-before-TERM and revalidate-before-KILL ordering.
+- Exact-SHA PID1 Actions are pending after atomic commit. No firmware build or physical-router test claimed.
+
+---
+
 ## 2026-12-10 — Normalize BusyBox init fork failures before storing action PIDs
 
 - Parent main: `a1ab4b5c0b8aed66697cf50578c95c061b6b1761`. `run()` returned `-1` when fork/vfork failed. A RESPAWN/ASKFIRST caller wrote that negative value into `init_action.pid`, suppressing future respawns. If the action was later removed from inittab, the cleanup loop treated any nonzero PID as valid and could execute `kill(-1, SIGTERM)`, a broad signal target.
 - Normalize every nonpositive parent-side fork result to PID 0, preserve positive child PIDs, and keep the child-side zero path unchanged. The error branch always restores the signal mask before returning, so future main-loop iterations may retry the service.
 - Add a standalone policy helper, GNU89/`-Werror`/ASan/UBSan truth-table regression, workflow compile/run step and a production `run()` source contract.
-- Exact-SHA BusyBox PID1 Actions are pending after atomic commit. No firmware build or physical-router test claimed.
+- Exact-SHA PID1 reap queue run #48574115194 PASS, including the new GNU89/-Werror/ASan/UBSan spawn fixture and source contract; process lifecycle inventory #48574114845 PASS; AI handoff #48574115198 PASS. XY-C1 firmware run #48574114782 remained in Build XY-C1 at last poll. No firmware or physical-router result claimed.
 
 ---
 

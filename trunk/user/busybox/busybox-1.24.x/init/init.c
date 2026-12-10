@@ -122,6 +122,7 @@
 #include "init_reap_queue.h" /* reboot() constants */
 #include "init_signal_pending.h"
 #include "init_spawn_policy.h"
+#include "init_delayed_kill_policy.h"
 
 #if DEBUG_SEGV_HANDLER
 # undef _GNU_SOURCE
@@ -195,6 +196,7 @@
 struct init_action {
 	struct init_action *next;
 	pid_t pid;
+	unsigned long long pid_start_time;
 	uint8_t action_type;
 	char terminal[CONSOLE_NAME_SIZE];
 	char command[1];
@@ -550,6 +552,7 @@ static struct init_action *mark_terminated(pid_t pid)
 		for (a = init_action_list; a; a = a->next) {
 			if (a->pid == pid) {
 				a->pid = 0;
+				a->pid_start_time = 0;
 				return a;
 			}
 		}
@@ -703,6 +706,7 @@ static void new_init_action(uint8_t action_type, const char *command, const char
  append:
 	*nextp = a;
 	a->action_type = action_type;
+	a->pid_start_time = 0;
 	strcpy(a->command, command);
 	safe_strncpy(a->terminal, cons, sizeof(a->terminal));
 	dbg_message(L_LOG | L_CONSOLE, "command='%s' action=%x tty='%s'\n",
@@ -1002,16 +1006,33 @@ static void reload_inittab(void)
 #if ENABLE_FEATURE_KILL_REMOVED
 	/* Kill stale entries */
 	/* Be nice and send SIGTERM first */
-	for (a = init_action_list; a; a = a->next)
-		if (a->action_type == 0 && a->pid != 0)
+	for (a = init_action_list; a; a = a->next) {
+		if (a->action_type == 0 && a->pid > 0) {
+			a->pid_start_time = 0;
+			if (CONFIG_FEATURE_KILL_DELAY &&
+			    procps_read_pid_start_time((unsigned int)a->pid,
+						       &a->pid_start_time) != 1)
+				a->pid_start_time = 0;
 			kill(a->pid, SIGTERM);
+		}
+	}
 	if (CONFIG_FEATURE_KILL_DELAY) {
 		/* NB: parent will wait in NOMMU case */
 		if ((BB_MMU ? fork() : vfork()) == 0) { /* child */
 			sleep(CONFIG_FEATURE_KILL_DELAY);
-			for (a = init_action_list; a; a = a->next)
-				if (a->action_type == 0 && a->pid != 0)
-					kill(a->pid, SIGKILL);
+			for (a = init_action_list; a; a = a->next) {
+				if (a->action_type == 0 && a->pid > 0 &&
+				    a->pid_start_time != 0) {
+					int generation_status;
+
+					generation_status = procps_pid_generation_is_current(
+						(unsigned int)a->pid, a->pid_start_time);
+					if (init_delayed_kill_is_authorized(a->pid,
+								   a->pid_start_time,
+								   generation_status))
+						kill(a->pid, SIGKILL);
+				}
+			}
 			_exit(EXIT_SUCCESS);
 		}
 	}

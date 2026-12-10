@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Checkpoint parent `main`: `a1ab4b5c0b8aed66697cf50578c95c061b6b1761` — `fix(routes): restart WAN when DHCP route acceptance changes`. Static-route UI regression #48572576550 PASS; associated process inventory #48572576512 and AI handoff #48572576568 PASS. Exact XY-C1 firmware run #48572576608 was still in progress at last poll.
+- Checkpoint parent `main`: `a1c71053bdf2bab6a688c712a9cecb0c44af1608` — `fix(busybox): normalize init spawn failure PIDs`. PID1 reap queue regression #48574115194 PASS (including new GNU89/-Werror/ASan/UBSan spawn fixture and production source contract); process lifecycle inventory #48574114845 PASS; AI handoff #48574115198 PASS. Exact XY-C1 firmware run #48574114782 was still in progress at last poll.
 - One-time startup recovery already completed. Backup `backup/pre-plugin-overhaul-2026-11-14` was verified earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat that audit or alter the snapshot without concrete need.
 - Work remains on `main`. No branch, PR, reset, force push or force update. Multi-file updates use one complete Git tree/commit and a non-forced compare-and-swap `update_ref` with the observed expected SHA.
 - Preserve routing invariants: restore only lock-captured owner-manifest entries; never infer routes from NVRAM option strings; never resurrect absent routes; preserve `dr_enable_x`; restore legacy gateway routes only after the exact delete succeeded; retain incomplete persisted snapshots for retry.
@@ -16,7 +16,9 @@ Completed bounded task: BusyBox `killall5` now sends its recovery `SIGCONT` only
 
 Completed bounded task: changing the DHCP dynamic-route acceptance toggle now immediately reconciles installed routes. `Advanced_GWStaticRoute_Content.asp` compares the submitted `dr_enable_x` selection with its saved NVRAM value and selects the existing `Restart` path for either transition; static-route-enabled behavior remains unchanged. Production commit `a1ab4b5c0b8aed66697cf50578c95c061b6b1761`; static-route UI workflow #48572576550 PASS, process lifecycle inventory #48572576512 PASS, AI handoff #48572576568 PASS. Exact XY-C1 firmware run #48572576608 was still running at last poll; no firmware result is claimed.
 
-Active bounded task: prevent failed init fork/vfork calls from poisoning the inittab PID field. `run()` logged a failed fork but returned `-1`; RESPAWN/ASKFIRST callers stored that value in `init_action.pid`, where it both prevented future respawns and could later be passed to `kill(-1, SIGTERM)` during inittab removal. On Linux that negative target has broad process-group/system semantics, so an allocation-pressure fork failure could become a destructive signal broadcast. The parent/error path now unblocks signals and normalizes nonpositive fork results to PID 0, so later loops may retry and stale-entry cleanup never sees the invalid negative PID. GNU89/ASan/UBSan fixture and production source contract are included; exact-SHA init Actions are pending after commit.
+Completed bounded task: failed init fork/vfork calls can no longer poison `init_action.pid`. `run()` now unblocks the signal mask and normalizes a nonpositive parent result to PID 0, preserving positive child PIDs and the child-side zero path. Production commit `a1c71053bdf2bab6a688c712a9cecb0c44af1608`; PID1 reap queue run #48574115194 PASS, including the GNU89/`-Werror`/ASan/UBSan spawn fixture and production source contract. Process lifecycle inventory #48574114845 and AI handoff #48574115198 PASS. XY-C1 firmware run #48574114782 remained in Build XY-C1 at last poll; no firmware result is claimed.
+
+Active bounded task: fence PID 1's delayed `FEATURE_KILL_DELAY` SIGKILL against PID reuse. `reload_inittab()` forked a timer child with a private copy of stale action PIDs; the parent could reap a TERM-exited service and the kernel could reuse its PID before the child woke and sent SIGKILL. The timer child now acts only when a pre-TERM procfs start-time snapshot is nonzero and `procps_pid_generation_is_current()` confirms that exact generation is still present after the delay. PID values must also be positive; unavailable/vanished/replaced generations fail closed. A GNU89/`-Werror`/ASan/UBSan policy fixture and production source contract are included; exact-SHA PID1 Actions are pending after commit.
 
 ### Completed production work
 
@@ -58,9 +60,9 @@ Active bounded task: prevent failed init fork/vfork calls from poisoning the ini
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA BusyBox PID1 reap queue workflow triggered by the fork failure fix. Require the new GNU89/`-Werror`/ASan/UBSan PID normalization fixture and the source contract to pass; diagnose any failure from that run's job log.
-2. Confirm `run()` returns 0 on fork/vfork failure after unblocking signals, while positive child PIDs are preserved and PID 0 remains the child path.
-3. Continue the init lifecycle audit with a separate generation-fenced review of delayed `FEATURE_KILL_DELAY` SIGKILL handling; its current forked timer child retains PID values after the parent can reap them, so only the same procfs start-time generation may receive the delayed SIGKILL.
+1. Inspect exact-SHA BusyBox PID1 reap queue workflow triggered by the delayed-kill generation fence. Require the new GNU89/`-Werror`/ASan/UBSan fixture and production `reload_inittab()` contract to pass; diagnose any failure from that run's job log.
+2. Confirm every delayed SIGKILL is gated by the pre-TERM start-time snapshot and a post-delay `procps_pid_generation_is_current()` result of exactly 1; unknown/vanished/replaced generations must never be signaled.
+3. Continue the independent PID1 lifecycle audit on the delayed timer child's exit/reap behavior and repeated SIGHUP cases. Do not broaden changes beyond a reproducible lifecycle defect with a regression.
 4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
@@ -146,9 +148,9 @@ Continue the same development line across conversations. Use Git data APIs to cr
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA BusyBox PID1 reap queue workflow triggered by the fork failure fix. Require the new GNU89/`-Werror`/ASan/UBSan PID normalization fixture and the source contract to pass; diagnose any failure from that run's job log.
-2. Confirm `run()` returns 0 on fork/vfork failure after unblocking signals, while positive child PIDs are preserved and PID 0 remains the child path.
-3. Continue the init lifecycle audit with a separate generation-fenced review of delayed `FEATURE_KILL_DELAY` SIGKILL handling; its current forked timer child retains PID values after the parent can reap them, so only the same procfs start-time generation may receive the delayed SIGKILL.
+1. Inspect exact-SHA BusyBox PID1 reap queue workflow triggered by the delayed-kill generation fence. Require the new GNU89/`-Werror`/ASan/UBSan fixture and production `reload_inittab()` contract to pass; diagnose any failure from that run's job log.
+2. Confirm every delayed SIGKILL is gated by the pre-TERM start-time snapshot and a post-delay `procps_pid_generation_is_current()` result of exactly 1; unknown/vanished/replaced generations must never be signaled.
+3. Continue the independent PID1 lifecycle audit on the delayed timer child's exit/reap behavior and repeated SIGHUP cases. Do not broaden changes beyond a reproducible lifecycle defect with a regression.
 4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint

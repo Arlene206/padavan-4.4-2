@@ -13,6 +13,8 @@ SIGNAL_PENDING = (INIT_DIR / "init_signal_pending.h").read_text()
 SIGNAL_TEST = (INIT_DIR / "tests/init_signal_pending.c").read_text()
 SPAWN_POLICY = (INIT_DIR / "init_spawn_policy.h").read_text()
 SPAWN_TEST = (INIT_DIR / "tests/init_spawn_policy.c").read_text()
+DELAYED_KILL_POLICY = (INIT_DIR / "init_delayed_kill_policy.h").read_text()
+DELAYED_KILL_TEST = (INIT_DIR / "tests/init_delayed_kill_policy.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/busybox-init-reap-queue.yml").read_text()
 
 
@@ -236,3 +238,31 @@ assert "init_spawn_policy.h" in WORKFLOW
 assert "tests/init_spawn_policy.c" in WORKFLOW
 assert "Compile and run fork failure PID normalization regression" in WORKFLOW
 print("BusyBox init fork failure PID normalization source contract: PASS")
+
+
+# The delayed KILL child must revalidate the exact process generation after sleeping.
+action_struct = section(SOURCE, "struct init_action {", "};")
+assert "unsigned long long pid_start_time;" in action_struct
+assert "procps_read_pid_start_time((unsigned int)a->pid" in reload
+assert "a->pid > 0" in reload
+assert reload.index("procps_read_pid_start_time") < reload.index("kill(a->pid, SIGTERM)")
+assert reload.index("sleep(CONFIG_FEATURE_KILL_DELAY)") < reload.index(
+    "procps_pid_generation_is_current"
+)
+assert reload.index("procps_pid_generation_is_current") < reload.index(
+    "init_delayed_kill_is_authorized"
+) < reload.index("kill(a->pid, SIGKILL)")
+assert "a->pid_start_time != 0" in reload
+assert "return pid > 0 && expected_start_time != 0 && generation_status == 1;" in DELAYED_KILL_POLICY
+for test_name in (
+    "test_same_positive_pid_generation_is_authorized",
+    "test_invalid_pid_is_never_authorized",
+    "test_missing_generation_snapshot_is_never_authorized",
+    "test_vanished_reused_or_unreadable_generation_is_skipped",
+):
+    assert f"static void {test_name}(void)" in DELAYED_KILL_TEST, test_name
+    assert f"{test_name}();" in DELAYED_KILL_TEST, test_name
+assert "init_delayed_kill_policy.h" in WORKFLOW
+assert "tests/init_delayed_kill_policy.c" in WORKFLOW
+assert "Compile and run delayed init SIGKILL generation regression" in WORKFLOW
+print("BusyBox init delayed SIGKILL generation source contract: PASS")
