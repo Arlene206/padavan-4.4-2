@@ -81,20 +81,22 @@ assert multi_start >= 0, "missing MULTIPLE_RADIUS RADIUS-server branch"
 preprocessor_depth = 0
 multi_else = -1
 single_end = -1
-for directive in re.finditer(
-    r"(?m)^\\s*#\\s*(ifdef|ifndef|if|else|elif|endif)\\b",
-    QUERY_CONFIG[multi_start:],
-):
-    command = directive.group(1)
-    if command in ("ifdef", "ifndef", "if"):
-        preprocessor_depth += 1
-    elif command == "else" and preprocessor_depth == 1 and multi_else < 0:
-        multi_else = multi_start + directive.start()
-    elif command == "endif":
-        preprocessor_depth -= 1
-        if preprocessor_depth == 0:
-            single_end = multi_start + directive.start()
-            break
+directive_offset = 0
+for directive_line in QUERY_CONFIG[multi_start:].splitlines(keepends=True):
+    stripped = directive_line.lstrip()
+    if stripped.startswith("#"):
+        directive_words = stripped[1:].strip().split()
+        command = directive_words[0] if directive_words else ""
+        if command in ("ifdef", "ifndef", "if"):
+            preprocessor_depth += 1
+        elif command == "else" and preprocessor_depth == 1 and multi_else < 0:
+            multi_else = multi_start + directive_offset
+        elif command == "endif":
+            preprocessor_depth -= 1
+            if preprocessor_depth == 0:
+                single_end = multi_start + directive_offset
+                break
+    directive_offset += len(directive_line)
 assert multi_else > multi_start and single_end > multi_else, (
     "unterminated MULTIPLE_RADIUS server-entry branches"
 )
