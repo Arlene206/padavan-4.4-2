@@ -4682,7 +4682,6 @@ stop_aria(void)
 }
 
 static int
-static int
 run_aria_with_enable_state(int *started, int service_enabled)
 {
 	char *apps_name = "Aria";

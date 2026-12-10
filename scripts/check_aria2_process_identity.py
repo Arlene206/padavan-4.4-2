@@ -148,6 +148,8 @@ aria_stop_start = storage.index("static int stop_aria_locked(void)", aria_presen
 aria_presence = storage[aria_presence_start:aria_stop_start]
 assert 'command_status = eval("/usr/bin/aria.sh", "status");' in aria_presence
 assert "storage_daemon_presence" not in aria_presence
+assert "\\nstatic int\\nstatic int\\nrun_aria_with_enable_state" not in storage
+assert "\\nstatic int\\nrun_aria_with_enable_state" in storage
 aria_stop_end = storage.index("\nint\nstop_aria(void)", aria_stop_start)
 aria_stop = storage[aria_stop_start:aria_stop_end]
 assert 'command_status = eval("/usr/bin/aria.sh", "stop");' in aria_stop
