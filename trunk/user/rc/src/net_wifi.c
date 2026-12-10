@@ -3418,12 +3418,40 @@ start_8021x_wl(void)
 	}
 	if (!radio_on)
 		return 0;
+
+	/*
+	 * Probe the exact main AP before the legacy any-VIF lookup. That lookup
+	 * deliberately maps interface-probe errors to "down"; it must not let an
+	 * inaccessible main AP silently skip the required authenticator check.
+	 */
+	interface_flags = get_interface_flags(IFNAME_5G_MAIN);
+	interface_error = interface_flags < 0 ? (errno > 0 ? errno : EIO) : 0;
+	interface_status = wireless_radio_main_ap_vif_ready(
+		interface_flags, interface_error, ENODEV, IFF_UP, &main_ap_ready);
+	if (interface_status != 0) {
+		interface_status = -interface_status;
+		errno = interface_status;
+		logmessage(LOGNAME,
+			   "5GHz 802.1X startup deferred: cannot inspect main AP interface (status=%d)",
+			   interface_status);
+		return interface_status;
+	}
 #endif
 
 	wifname = find_wlan_if_up(1);
 	/* No active VIF remains to receive the per-radio RSSI settings. */
-	if (!wifname)
+	if (!wifname) {
+#if BOARD_HAS_5G_RADIO
+		/* A main AP confirmed UP must not be hidden by a failed second probe. */
+		if (main_ap_ready) {
+			errno = EIO;
+			logmessage(LOGNAME,
+				   "5GHz 802.1X startup deferred: main AP probe became unavailable");
+			return -EIO;
+		}
+#endif
 		return 0;
+	}
 	if (wifname) {
 		read_status = wireless_nvram_get_int_status(
 			"wl_KickStaRssiLow", &wl_KickStaRssiLow);
@@ -3440,22 +3468,6 @@ start_8021x_wl(void)
 	}
 
 #if BOARD_HAS_5G_RADIO
-	/*
-	 * The authenticator is bound to the main AP VIF. A guest/AP-client/WDS VIF
-	 * being up is not evidence that this exact interface is ready.
-	 */
-	interface_flags = get_interface_flags(IFNAME_5G_MAIN);
-	interface_error = interface_flags < 0 ? (errno > 0 ? errno : EIO) : 0;
-	interface_status = wireless_radio_main_ap_vif_ready(
-		interface_flags, interface_error, ENODEV, IFF_UP, &main_ap_ready);
-	if (interface_status != 0) {
-		interface_status = -interface_status;
-		errno = interface_status;
-		logmessage(LOGNAME,
-			   "5GHz 802.1X startup deferred: cannot inspect main AP interface (status=%d)",
-			   interface_status);
-		return interface_status;
-	}
 	if (main_ap_ready) {
 		/* Defer radio startup if the checked auth selector is unknown. */
 		auth_mode_status = wireless_nvram_get_text_status("wl_auth_mode", &auth_mode);
@@ -3520,10 +3532,36 @@ start_8021x_rt(void)
 		return 0;
 #endif
 
+	/*
+	 * Probe the exact main AP before the legacy any-VIF lookup. That lookup
+	 * maps interface-probe errors to "down", so it cannot gate authenticator
+	 * startup safely by itself.
+	 */
+	interface_flags = get_interface_flags(IFNAME_2G_MAIN);
+	interface_error = interface_flags < 0 ? (errno > 0 ? errno : EIO) : 0;
+	interface_status = wireless_radio_main_ap_vif_ready(
+		interface_flags, interface_error, ENODEV, IFF_UP, &main_ap_ready);
+	if (interface_status != 0) {
+		interface_status = -interface_status;
+		errno = interface_status;
+		logmessage(LOGNAME,
+			   "2.4GHz 802.1X startup deferred: cannot inspect main AP interface (status=%d)",
+			   interface_status);
+		return interface_status;
+	}
+
 	wifname = find_wlan_if_up(0);
 	/* No active VIF remains to receive the per-radio RSSI settings. */
-	if (!wifname)
+	if (!wifname) {
+		/* A main AP confirmed UP must not be hidden by a failed second probe. */
+		if (main_ap_ready) {
+			errno = EIO;
+			logmessage(LOGNAME,
+				   "2.4GHz 802.1X startup deferred: main AP probe became unavailable");
+			return -EIO;
+		}
 		return 0;
+	}
 	if (wifname) {
 		read_status = wireless_nvram_get_int_status(
 			"rt_KickStaRssiLow", &rt_KickStaRssiLow);
@@ -3539,22 +3577,6 @@ start_8021x_rt(void)
 		}
 	}
 
-	/*
-	 * rtinicapd is bound to the main AP VIF; secondary VIF activity cannot
-	 * authorize a daemon that has no active main AP interface to serve.
-	 */
-	interface_flags = get_interface_flags(IFNAME_2G_MAIN);
-	interface_error = interface_flags < 0 ? (errno > 0 ? errno : EIO) : 0;
-	interface_status = wireless_radio_main_ap_vif_ready(
-		interface_flags, interface_error, ENODEV, IFF_UP, &main_ap_ready);
-	if (interface_status != 0) {
-		interface_status = -interface_status;
-		errno = interface_status;
-		logmessage(LOGNAME,
-			   "2.4GHz 802.1X startup deferred: cannot inspect main AP interface (status=%d)",
-			   interface_status);
-		return interface_status;
-	}
 	if (main_ap_ready) {
 		/* Do not silently disable 802.1X when the authentication selector is unknown. */
 		auth_mode_status = wireless_nvram_get_text_status("rt_auth_mode", &auth_mode);
