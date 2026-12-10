@@ -2215,29 +2215,34 @@ restart_wifi_rt = wifi_source.split("restart_wifi_rt(int radio_on, int need_relo
 )[0]
 restart_wifi_wl_compact = "".join(restart_wifi_wl.split())
 restart_wifi_rt_compact = "".join(restart_wifi_rt.split())
-for restart, band, opposite_band_stop in (
-    (restart_wifi_wl_compact, "wl", "if(need_reload_conf&&stop_8021x_rt()!=0)"),
-    (restart_wifi_rt_compact, "rt", "if(need_reload_conf&&stop_8021x_wl()!=0)"),
+for restart, band, own_auth_stop, peer_auth_stop in (
+    (restart_wifi_wl_compact, "wl", "stop_status=stop_8021x_wl();", "stop_status=stop_8021x_rt();"),
+    (restart_wifi_rt_compact, "rt", "stop_status=stop_8021x_rt();", "stop_status=stop_8021x_wl();"),
 ):
     if band == "wl":
-        stop_calls = (
+        radio_stop_calls = (
             "if(stop_wifi_all_wl()<0)",
             "if(stop_wifi_all_rt()<0)",
-            "if(stop_8021x_wl()!=0)",
-            opposite_band_stop,
         )
         marker_name = "reload_svc_wl"
         start_call = "if(start_wifi_ap_wl(radio_on)<0||"
     else:
-        stop_calls = (
+        radio_stop_calls = (
             "if(stop_wifi_all_rt()<0)",
             "if(stop_wifi_all_wl()<0)",
-            "if(stop_8021x_rt()!=0)",
-            opposite_band_stop,
         )
         marker_name = "reload_svc_rt"
         start_call = "if(start_wifi_ap_rt(radio_on)<0||"
-    stop_positions = [restart.index(call) for call in stop_calls]
+
+    radio_stop_positions = [restart.index(call) for call in radio_stop_calls]
+    own_auth_stop_position = restart.index(own_auth_stop)
+    own_auth_guard_position = restart.index("if(stop_status!=0)", own_auth_stop_position)
+    peer_auth_stop_position = restart.index(peer_auth_stop, own_auth_guard_position)
+    peer_auth_guard_position = restart.index("if(stop_status!=0)", peer_auth_stop_position)
+    peer_reload_gate_position = restart.rindex(
+        "if(need_reload_conf){", 0, peer_auth_stop_position
+    )
+
     marker_call = (
         "wireless_restart_publish_marker(need_reload_conf,"
         + chr(34) + marker_name + chr(34)
@@ -2250,7 +2255,11 @@ for restart, band, opposite_band_stop in (
         error_position,
     )
     start_position = restart.index(start_call)
-    assert max(stop_positions) < marker_position < error_position < merge_position < start_position
+
+    assert max(radio_stop_positions) < own_auth_stop_position < own_auth_guard_position
+    assert own_auth_guard_position < peer_reload_gate_position < peer_auth_stop_position
+    assert peer_auth_stop_position < peer_auth_guard_position < marker_position
+    assert marker_position < error_position < merge_position < start_position
     assert "returnmarker_status;" not in restart[marker_position:start_position]
 assert "DBDC rollback could not stop the 5GHz 802.1X daemon" in restart_wifi_wl
 assert "DBDC rollback could not stop the 2.4GHz 802.1X daemon" in restart_wifi_rt
