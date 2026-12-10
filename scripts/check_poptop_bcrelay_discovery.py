@@ -322,7 +322,7 @@ def main() -> None:
     send_loop_start = source.index("/* going to relay a broadcast packet on all the other interfaces */")
     send_loop_end = source.index("if (vnologging == 0 && relayed_any)", send_loop_start)
     send_loop = source[send_loop_start:send_loop_end]
-    skip_unbound = "if (cur_ifsnr[j].sock_nr < 0)"
+    skip_unbound = "if (!bcrelay_packet_socket_is_active(cur_ifsnr[j].sock_nr))"
     send_call = "sendto(cur_ifsnr[j].sock_nr"
     if skip_unbound not in send_loop or send_call not in send_loop:
         raise AssertionError("broadcast relay must skip discovered interfaces without a bound socket")

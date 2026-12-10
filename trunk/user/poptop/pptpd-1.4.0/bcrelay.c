@@ -830,11 +830,10 @@ static void mainloop(int argc, char **argv)
               int prepare_ipp = 0; // Changing the incoming UDP broadcast needs to be done once
 
               /* A bind race can leave a discovered slot without a socket. */
-              if (cur_ifsnr[j].sock_nr < 0)
+              if (!bcrelay_packet_socket_is_active(cur_ifsnr[j].sock_nr))
                 continue;
 
-              if (iflist[j].index != ifindex_to_exclude &&
-                  bcrelay_packet_socket_is_active(cur_ifsnr[j].sock_nr))
+              if (iflist[j].index != ifindex_to_exclude)
               {
                 NVBCR_PRINTF(("Going to sent UDP Broadcast on interface: %s, sock_nr=%d\n", iflistToString(&(iflist[j])), cur_ifsnr[j].sock_nr));
 

@@ -1,7 +1,7 @@
-## 2026-12-10 — Skip outgoing BCrelay destinations whose packet-socket bind failed
+## 2026-12-10 — Centralize the existing BCrelay unbound-socket guard
 
-- The recoverable-bind path deliberately leaves `cur_ifsnr[i].sock_nr = -1` when an interface disappears between discovery and packet-socket binding. The outgoing broadcast loop still checked only the interface index, so it could call `sendto(-1, ...)`; the resulting `EBADF` was correctly treated as an unexpected fatal send error and could terminate the entire relay daemon.
-- Outgoing destinations now require an active packet-socket descriptor before preparing or sending a broadcast. The shared predicate treats every negative sentinel as inactive while correctly accepting descriptor zero. Discovery sanitizer tests cover `-2`, `-1`, `0` and a positive descriptor, and the source contract ties the send loop to the predicate.
+- A follow-up source review found that the previous bind-race slice already skipped `sock_nr < 0` in the outgoing fan-out; the previous entry overstated this as a missing guard. The extra condition added in that slice was redundant rather than a newly discovered runtime defect.
+- Kept the explicit skip, consolidated it through the tested `bcrelay_packet_socket_is_active()` predicate, and removed the duplicate condition from the destination-index check. The policy regression covers negative sentinels and confirms that descriptor zero is valid. No additional runtime defect is claimed by this refactor.
 - Exact-head PoPToP and XY-C1 Actions pending.
 
 ---
