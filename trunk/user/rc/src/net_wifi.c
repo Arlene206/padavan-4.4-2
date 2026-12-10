@@ -3002,6 +3002,55 @@ wireless_restart_reconcile_apcli_wan(int primary_is_5g, int primary_radio_on,
                    primary_is_5g ? "5GHz" : "2.4GHz", status);
 }
 
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+/*
+ * A DBDC configuration reload stops both bands before starting either one.
+ * If the initiating band then fails during startup, the peer's authenticator
+ * was already stopped and its interfaces are independent recovery work.
+ * Restore that peer instead of leaving a healthy band down unnecessarily.
+ */
+static int
+wireless_restart_restore_peer_band(int is_5g, int radio_on)
+{
+	int status;
+	int auth_start_status;
+	int auth_cleanup_status;
+	int interface_cleanup_status;
+
+	status = wireless_restart_restore_band(is_5g, radio_on);
+	auth_start_status = is_5g ? start_8021x_wl() : start_8021x_rt();
+	if (auth_start_status != 0) {
+		logmessage(LOGNAME,
+			   "%s peer 802.1X restore failed (status=%d); cleaning up partial peer startup",
+			   is_5g ? "5GHz" : "2.4GHz", auth_start_status);
+		auth_cleanup_status = is_5g ? stop_8021x_wl() : stop_8021x_rt();
+		if (auth_cleanup_status != 0)
+			logmessage(LOGNAME,
+				   "%s peer 802.1X cleanup could not confirm daemon shutdown (status=%d)",
+				   is_5g ? "5GHz" : "2.4GHz", auth_cleanup_status);
+		interface_cleanup_status = is_5g ? stop_wifi_all_wl() : stop_wifi_all_rt();
+		if (interface_cleanup_status < 0) {
+			logmessage(LOGNAME,
+				   "%s peer interface cleanup after authenticator failure was incomplete (status=%d)",
+				   is_5g ? "5GHz" : "2.4GHz", interface_cleanup_status);
+			(void)wireless_guest_restart_fail_closed_with_context(
+				"DBDC peer authenticator cleanup",
+				"DBDC peer wireless restore fail-closed recovery",
+				interface_cleanup_status);
+		}
+		status = wireless_restart_rollback_status(status, auth_start_status);
+		status = wireless_restart_rollback_status(status, auth_cleanup_status);
+		status = wireless_restart_rollback_status(status, interface_cleanup_status);
+	}
+
+	if (status != 0)
+		logmessage(LOGNAME,
+			   "%s DBDC peer restore was incomplete (status=%d)",
+			   is_5g ? "5GHz" : "2.4GHz", status);
+	return status;
+}
+#endif
+
 int
 restart_wifi_wl(int radio_on, int need_reload_conf)
 {
@@ -3145,12 +3194,11 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 				rollback_status);
 		}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
-		/*
-		 * A DBDC reload stopped the peer before this band's startup. If the
-		 * primary startup now fails, neither selected APCLI can serve WAN.
-		 */
-		(void)check_apcli_wan_reconcile(1, radio_on, need_reload_conf,
-					       rt_radio_on, 0, 0);
+		rollback_peer_status = need_reload_conf ?
+			wireless_restart_restore_peer_band(0, rt_radio_on) : 0;
+		wireless_restart_reconcile_apcli_wan(
+			1, radio_on, need_reload_conf, rt_radio_on,
+			-EIO, rollback_peer_status);
 #else
 		(void)check_apcli_wan_reconcile(1, radio_on, 0, 0, 0, 1);
 #endif
@@ -3172,12 +3220,11 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 				rollback_status);
 		}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
-		/*
-		 * A DBDC reload stopped the peer before this band's startup. If the
-		 * primary startup now fails, neither selected APCLI can serve WAN.
-		 */
-		(void)check_apcli_wan_reconcile(1, radio_on, need_reload_conf,
-					       rt_radio_on, 0, 0);
+		rollback_peer_status = need_reload_conf ?
+			wireless_restart_restore_peer_band(0, rt_radio_on) : 0;
+		wireless_restart_reconcile_apcli_wan(
+			1, radio_on, need_reload_conf, rt_radio_on,
+			-EIO, rollback_peer_status);
 #else
 		(void)check_apcli_wan_reconcile(1, radio_on, 0, 0, 0, 1);
 #endif
@@ -3417,12 +3464,11 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 				rollback_status);
 		}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
-		/*
-		 * A DBDC reload stopped the peer before this band's startup. If the
-		 * primary startup now fails, neither selected APCLI can serve WAN.
-		 */
-		(void)check_apcli_wan_reconcile(0, radio_on, need_reload_conf,
-					       wl_radio_on, 0, 0);
+		rollback_peer_status = need_reload_conf ?
+			wireless_restart_restore_peer_band(1, wl_radio_on) : 0;
+		wireless_restart_reconcile_apcli_wan(
+			0, radio_on, need_reload_conf, wl_radio_on,
+			-EIO, rollback_peer_status);
 #else
 		(void)check_apcli_wan_reconcile(0, radio_on, 0, 0, 0, 1);
 #endif
@@ -3444,12 +3490,11 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 				rollback_status);
 		}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
-		/*
-		 * A DBDC reload stopped the peer before this band's startup. If the
-		 * primary startup now fails, neither selected APCLI can serve WAN.
-		 */
-		(void)check_apcli_wan_reconcile(0, radio_on, need_reload_conf,
-					       wl_radio_on, 0, 0);
+		rollback_peer_status = need_reload_conf ?
+			wireless_restart_restore_peer_band(1, wl_radio_on) : 0;
+		wireless_restart_reconcile_apcli_wan(
+			0, radio_on, need_reload_conf, wl_radio_on,
+			-EIO, rollback_peer_status);
 #else
 		(void)check_apcli_wan_reconcile(0, radio_on, 0, 0, 0, 1);
 #endif
