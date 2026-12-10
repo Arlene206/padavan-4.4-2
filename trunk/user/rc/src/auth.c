@@ -328,7 +328,8 @@ failed:
 
 int start_auth_eapol(char *ifname, int unit, int eap_algo)
 {
-    int ret, status, cleanup_status;
+    int ret, status, cleanup_status, restore_status;
+    int restore_supplicant_cleanup_status, restore_cli_cleanup_status;
     char auth_user[2048], auth_pass[2048];
     char wpa_conf_temp[128];
     const char *wpa_conf = "/etc/wpa_supplicant.conf";
@@ -417,10 +418,29 @@ int start_auth_eapol(char *ifname, int unit, int eap_algo)
     if (rename(wpa_conf_temp, wpa_conf) != 0) {
         status = errno ? errno : EIO;
         (void)unlink(wpa_conf_temp);
+        /*
+         * rename() failed, so the previous private configuration remains at
+         * wpa_conf. stop_auth_eapol() already stopped the old daemons; restore
+         * that known-good pair rather than leaving 802.1X offline.
+         */
+        restore_status = wpa_eapol_restore_service_pair(
+            eapol_eval_argv, wpa_argv,
+            eapol_eval_argv, cli_argv,
+            eapol_stop_rollback,
+            &restore_supplicant_cleanup_status,
+            &restore_cli_cleanup_status);
+        if (restore_status == 0) {
+            logmessage("EAPoL",
+                       "private WPA configuration publish failed (status=%d); previous authentication restored",
+                       status);
+        } else {
+            logmessage("EAPoL",
+                       "private WPA configuration publish failed (status=%d); previous authentication restore failed (status=%d, supplicant cleanup=%d, CLI cleanup=%d)",
+                       status, restore_status,
+                       restore_supplicant_cleanup_status,
+                       restore_cli_cleanup_status);
+        }
         errno = status;
-        logmessage("EAPoL",
-                   "cannot atomically publish private WPA configuration (status=%d)",
-                   status);
         return status;
     }
 

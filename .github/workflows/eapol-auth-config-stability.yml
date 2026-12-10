@@ -92,14 +92,27 @@ jobs:
                          "test_null_arguments_are_rejected"):
               assert marker in test and marker + "() == 0" in test
 
+          assert "wpa_eapol_restore_service_pair" in start_policy
+          for marker in ("test_previous_service_pair_restores_in_order",
+                         "test_supplicant_restore_failure_skips_cli_and_rolls_back",
+                         "test_cli_restore_failure_rolls_back_both_daemons",
+                         "test_previous_service_restore_rejects_invalid_callbacks"):
+              assert marker in start_test and marker + "() == 0" in start_test
+
           start = body(auth, "start_auth_eapol(char *ifname, int unit, int eap_algo)")
           user_read = start.index('get_wan_unit_value_copy_status(\n        unit, "auth_user"')
           pass_read = start.index('get_wan_unit_value_copy_status(\n        unit, "auth_pass"')
           temp_write = start.index("write_wpa_config_temp(")
           stop = start.index("ret = stop_auth_eapol();")
           publish = start.index("rename(wpa_conf_temp, wpa_conf)")
-          launch = start.index("wpa_eapol_start_with_rollback(")
-          assert user_read < pass_read < temp_write < stop < publish < launch
+          publish_failure = start.index("if (rename(wpa_conf_temp, wpa_conf) != 0)", publish)
+          previous_restore = start.index("restore_status = wpa_eapol_restore_service_pair(", publish_failure)
+          previous_restore_return = start.index("return status;", previous_restore)
+          launch = start.index("wpa_eapol_start_with_rollback(", publish_failure)
+          assert user_read < pass_read < temp_write < stop < publish
+          assert publish_failure < previous_restore < previous_restore_return < launch
+          assert "previous authentication restored" in start
+          assert "previous authentication restore failed" in start
           assert 'get_wan_unit_value(unit, "auth_user")' not in start
           assert 'get_wan_unit_value(unit, "auth_pass")' not in start
           assert 'fopen(wpa_conf, "w")' not in start

@@ -36,4 +36,39 @@ wpa_eapol_start_with_rollback(wpa_eapol_start_operation start,
     return start_status;
 }
 
+/*
+ * When publishing a new configuration fails after the old services have
+ * stopped, the previous on-disk configuration is still intact. Restore the
+ * supplicant first and only start its CLI handler after that succeeds. Each
+ * failed start is rolled back so callers never leave a partial service pair.
+ */
+static inline int
+wpa_eapol_restore_service_pair(wpa_eapol_start_operation start_supplicant,
+                               void *supplicant_context,
+                               wpa_eapol_start_operation start_cli,
+                               void *cli_context,
+                               wpa_eapol_stop_operation stop,
+                               int *supplicant_cleanup_status,
+                               int *cli_cleanup_status)
+{
+    int status;
+
+    if (!start_supplicant || !start_cli || !stop ||
+        !supplicant_cleanup_status || !cli_cleanup_status) {
+        errno = EINVAL;
+        return EINVAL;
+    }
+
+    *supplicant_cleanup_status = 0;
+    *cli_cleanup_status = 0;
+    status = wpa_eapol_start_with_rollback(
+        start_supplicant, stop, supplicant_context,
+        supplicant_cleanup_status);
+    if (status != 0)
+        return status;
+
+    return wpa_eapol_start_with_rollback(
+        start_cli, stop, cli_context, cli_cleanup_status);
+}
+
 #endif /* PADAVAN_EAPOL_START_POLICY_H */
