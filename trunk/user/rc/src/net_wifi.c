@@ -1060,12 +1060,94 @@ wireless_apcli_wisp_band_status(struct nvram_transaction *transaction,
 		ssid_status, ssid_present, is_wisp);
 }
 
+/*
+ * Resolve the WISP uplink selector from an already-open NVRAM generation.
+ * The WAN interface name and this identity must be read from the same
+ * generation before comparing them during a radio restart.
+ */
+static int
+wireless_apcli_wisp_snapshot_status(struct nvram_transaction *transaction,
+                                    const char **p_wisp_ifname)
+{
+	int status = 0;
+#if !defined(USE_RT3352_MII) || BOARD_HAS_5G_RADIO
+	int is_wisp = 0;
+#endif
+
+	if (!transaction || !p_wisp_ifname)
+		return EINVAL;
+	*p_wisp_ifname = NULL;
+#if !defined(USE_RT3352_MII)
+	status = wireless_apcli_wisp_band_status(transaction, 0, &is_wisp);
+	if (status == 0 && is_wisp)
+		*p_wisp_ifname = IFNAME_2G_APCLI;
+#endif
+#if BOARD_HAS_5G_RADIO
+	if (status == 0 && !*p_wisp_ifname) {
+		is_wisp = 0;
+		status = wireless_apcli_wisp_band_status(transaction, 1, &is_wisp);
+		if (status == 0 && is_wisp)
+			*p_wisp_ifname = IFNAME_5G_APCLI;
+	}
+#endif
+	if (status != 0)
+		*p_wisp_ifname = NULL;
+	return status;
+}
+
+/*
+ * Pair wan0_ifname with the AP-client WISP selectors in a single NVRAM
+ * transaction. Separate checked reads can still straddle a concurrent WebUI
+ * apply and compare a MAN interface from one generation with WISP state from
+ * another, incorrectly choosing STOP versus full WAN restart.
+ */
+static int
+wireless_apcli_wan_snapshot_status(char *man_ifname, size_t man_ifname_size,
+                                   const char **p_wisp_ifname)
+{
+	struct nvram_transaction transaction;
+	int status, end_status;
+
+	if (!man_ifname || man_ifname_size == 0 || !p_wisp_ifname)
+		return EINVAL;
+	man_ifname[0] = '\0';
+	*p_wisp_ifname = NULL;
+
+	errno = 0;
+	if (nvram_transaction_begin(&transaction) != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+	status = wireless_apcli_snapshot_text(
+		&transaction, "wan0_ifname", man_ifname, man_ifname_size);
+	if (status == 0)
+		status = wireless_apcli_wisp_snapshot_status(
+			&transaction, p_wisp_ifname);
+
+	/* A failed close invalidates the complete MAN/WISP tuple. */
+	errno = 0;
+	if (nvram_transaction_end(&transaction) != 0) {
+		end_status = errno > 0 ? errno : EIO;
+		if (status == 0)
+			status = end_status;
+	}
+	if (status != 0)
+		goto failed;
+	return 0;
+
+failed:
+	man_ifname[0] = '\0';
+	*p_wisp_ifname = NULL;
+	errno = status;
+	return status;
+}
+
 int
 get_apcli_wisp_ifname_status(const char **p_wisp_ifname)
 {
 #if !defined(USE_RT3352_MII) || BOARD_HAS_5G_RADIO
 	struct nvram_transaction transaction;
-	int status = 0, end_status, is_wisp = 0;
+	int status = 0, end_status;
 #endif
 
 	if (!p_wisp_ifname)
@@ -1078,19 +1160,7 @@ get_apcli_wisp_ifname_status(const char **p_wisp_ifname)
 		status = errno > 0 ? errno : EIO;
 		goto read_failed;
 	}
-#if !defined(USE_RT3352_MII)
-	status = wireless_apcli_wisp_band_status(&transaction, 0, &is_wisp);
-	if (status == 0 && is_wisp)
-		*p_wisp_ifname = IFNAME_2G_APCLI;
-#endif
-#if BOARD_HAS_5G_RADIO
-	if (status == 0 && !*p_wisp_ifname) {
-		is_wisp = 0;
-		status = wireless_apcli_wisp_band_status(&transaction, 1, &is_wisp);
-		if (status == 0 && is_wisp)
-			*p_wisp_ifname = IFNAME_5G_APCLI;
-	}
-#endif
+	status = wireless_apcli_wisp_snapshot_status(&transaction, p_wisp_ifname);
 
 	/* A failed close invalidates the complete result, including a match. */
 	errno = 0;
@@ -1154,12 +1224,12 @@ check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,
 	 * nvram_safe_get() can otherwise turn an I/O failure into an empty name
 	 * and spuriously request a full WAN restart.
 	 */
-	ifname_status = get_wan_unit_value_copy_status(
-		0, "ifname", man_ifname_nvram, sizeof(man_ifname_nvram));
+	ifname_status = wireless_apcli_wan_snapshot_status(
+		man_ifname_nvram, sizeof(man_ifname_nvram), &wisp_ifname);
 	if (ifname_status != 0) {
 		errno = ifname_status;
 		logmessage(LOGNAME,
-			   "cannot decide AP-client WAN recovery without the saved interface name (status=%d)",
+			   "cannot decide AP-client WAN recovery without one consistent MAN/WISP snapshot (status=%d)",
 			   ifname_status);
 		return ifname_status;
 	}
@@ -1186,14 +1256,6 @@ check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,
 #endif
 
 	wisp_id = -1;
-	status = get_apcli_wisp_ifname_status(&wisp_ifname);
-	if (status != 0) {
-		errno = status;
-		logmessage(LOGNAME,
-			   "cannot decide AP-client WAN recovery without verified WISP configuration (status=%d)",
-			   status);
-		return status;
-	}
 	if (wisp_ifname) {
 		if (strcmp(wisp_ifname, IFNAME_2G_APCLI) == 0)
 			wisp_id = 0;

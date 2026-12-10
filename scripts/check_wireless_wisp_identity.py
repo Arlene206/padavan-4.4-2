@@ -50,6 +50,24 @@ assert "if (mode_x != 3 && mode_x != 4)" in identity_policy
 assert "if (wisp_status != 0)" in identity_policy
 assert "*is_wisp = ssid_present;" in identity_policy
 
+wan_snapshot = function_body(
+    source,
+    "wireless_apcli_wan_snapshot_status(char *man_ifname,",
+)
+wan_snapshot_compact = "".join(wan_snapshot.split())
+wan_begin = wan_snapshot_compact.index("nvram_transaction_begin(&transaction)")
+man_read = wan_snapshot_compact.index(
+    'wireless_apcli_snapshot_text(&transaction,"wan0_ifname",man_ifname,man_ifname_size)'
+)
+wisp_read = wan_snapshot_compact.index(
+    "wireless_apcli_wisp_snapshot_status(&transaction,p_wisp_ifname)"
+)
+wan_end = wan_snapshot_compact.index("nvram_transaction_end(&transaction)")
+assert wan_begin < man_read < wisp_read < wan_end
+assert "if(status==0)status=end_status;" in wan_snapshot_compact
+assert "man_ifname[0]='\\0';" in wan_snapshot_compact
+assert "*p_wisp_ifname=NULL;" in wan_snapshot_compact
+
 manual_change = function_body(
     source,
     "manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)",
@@ -71,6 +89,9 @@ transition = reconcile_compact.index("wireless_restart_apcli_wan_transition_acti
 stop = reconcile_compact.index("status=stop_wan();")
 full_restart = reconcile_compact.index("status=full_restart_wan();")
 reconnect = reconcile_compact.index("status=try_wan_reconnect(1,0);")
+assert "wireless_apcli_wan_snapshot_status(man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname)" in reconcile_compact
+assert "get_wan_unit_value_copy_status(" not in reconcile_compact
+assert "get_apcli_wisp_ifname_status(" not in reconcile_compact
 assert transition < stop < full_restart < reconnect
 assert "if(man_id==wisp_id&&wan_action==WIRELESS_RESTART_APCLI_WAN_STOP)" in reconcile_compact
 assert "wireless_restart_apcli_wan_transition_action(is_5g,radio_on,wisp_id" in reconcile_compact
