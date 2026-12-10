@@ -3,78 +3,43 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `952b810d7dc198716ebd985ccdffaa73c46fd2f6`.
-- The current main descends from the MLME radio-control source fix `39907bb2d0fdf8df8e20d1b27dff7d65758b1261`, through the independent guest LAN isolation commits `b5a46e455dcab32ef51f008b3d08f1aef67dc008` and `802a014c359909180fbd59d2b1313284da603c7b), then the checker-only correction `952b810d7dc198716ebd985ccdffaa73c46fd2f6). The follow-up C89 declaration-order commit is `f25d56bc5cc30fdad55d4e5f6e19c92302202d1c`.
-- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not move or rewrite it. Startup protocol and the one-time branch verification were already completed; do not repeat broad audits.
-- Keep GNU89 compatibility, security boundaries, all-board coverage and regression gates. For every logical task, create all blobs, one complete Git tree, one atomic commit, then update `main` only with `force=false` and `expected_sha`. Never force-push.
-- Physical-router L4 validation has not been performed.
+- Live `main`: `704e156a5fa018b28458f7795db5dc23b3612bf2`.
+- Parent `ab536451d8ee534a9df7138a608f5873ef54f9a7` added the Samba HMAC-SHA256 declaration correction and host source contract. The current main adds the matching header-guard fix and validates the unified-diff hunk counts.
+- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Its ref was confirmed unchanged. Do not move or rewrite it.
+- The old checkpoint at `952b810d7dc198716ebd985ccdffaa73c46fd2f6` was superseded by 18 commits before the current work. Do not repeat the one-time startup audit or reopen completed slices without new evidence.
+- Continue GNU89 compatibility, fail-closed security boundaries, all-board coverage, targeted regressions, atomic Git trees/commits and non-forced expected-SHA ref updates. Never force-push.
+- Physical-router L4 verification has not been performed.
 
 ## Active task
 
-- The MLME radio-control fix is on current `main`: when scheduled-off startup leaves every VIF administratively DOWN, private MLME `RadioOn` control now selects a registered WLAN VIF as a fallback. It still prefers any UP VIF, and RT3352 MII iNIC keeps the strict UP-only path. The existing public `find_wlan_if_up()` behavior is unchanged.
-- The router-mode guest LAN isolation work advanced independently on `main`: isolated guest ingress is marked at the bridge, marked packets cannot be forwarded back out through the LAN bridge, and router INPUT permits only the required DHCP/DNS and IPv6 neighbor-discovery services before dropping other marked guest traffic.
-- Current exact-main validation: Wireless radio state regression #48626349468 PASS; HTTPD #48626349256 and process inventory/fail-closed #48626349201 were IN_PROGRESS at this checkpoint. Exact-source XY-C1 builds remain pending as listed below. Do not claim L3 until Build, TRX verification and artifact upload succeed for the relevant production-source SHA.
-- The bounded WDS/APCLI startup-cleanup and DBDC restoration review found no new reproducible defect. Existing code keeps an APCLI bridge attachment when interface shutdown is unconfirmed, normalizes ENODEV as already stopped, and retains teardown errors. Do not reopen those completed slices without a new reproduction.
+- Samba 3.6.25 `lib/crypto/hmacsha256.h` originally declared `digest[20]` while the implementation used `SHA256_DIGEST_LENGTH` (32), producing GCC `-Warray-parameter`. The same upstream header had a malformed include guard: `#ifndef _HMAC_SHA256_H` lacked its matching `#define`.
+- `2b467df368cbffb556ffddb4434fba322a4041c9` fixed the header contract and added the guard in patch 504, plus a host checker. A local test confirmed the header changes. A local `patch --dry-run` then exposed an incorrect hunk line count in that commit's patch.
+- `704e156a5fa018b28458f7795db5dc23b3612bf2` corrected the patch hunk counts and extended `scripts/check_samba_hmacsha256_api.py` to validate all unified-diff old/new line counts. Local checker and `patch --dry-run -p1` against the Samba 3.6.25 upstream header both PASS.
+- The source change is carried in `trunk/user/samba36/patches/504-fix-hmacsha256-digest-contract.patch`; the Samba workflow runs the patch-contract checker and the XY-C1 workflow compiles the production patch.
 
 ## Completed work in this continuation
 
-### MLME radio control after scheduled-off restart
+### Samba HMAC-SHA256 header correction
 
-- `39907bb2d0fdf8df8e20d1b27dff7d65758b1261` — `fix(wifi): wake MLME radios after scheduled-off restart`. Added `wlan_ifname_find_for_radio_control()` and shared `find_wlan_if_for_radio_control()`: prefer an UP VIF, otherwise choose the first registered/present VIF, and fail closed if none exists. Routed 5GHz MLME and non-iNIC 2.4GHz MLME control through this selector; preserved the RT3352 MII iNIC UP-only selector. Added five host regression cases and exact workflow source contracts.
-- `f25d56bc5cc30fdad55d4e5f6e19c92302202d1c` — `style(wifi): keep radio context declarations GNU89 ordered`. Kept the 2.4GHz MLME context declarations ahead of all executable statements.
-- Local regression command: `cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/shared/src trunk/user/shared/src/tests/wlan_ifname_lookup_policy.c -o /tmp/wlan-ifname-lookup-policy && /tmp/wlan-ifname-lookup-policy`; result: `WLAN interface lookup policy regression: PASS`.
-- Targeted APCLI/WDS review: no additional defect found; no speculative change was made.
+- `704e156a5fa018b28458f7795db5dc23b3612bf2` — `fix(ci): validate Samba HMAC patch hunk structure`. Three-file atomic commit updating patch 504, its checker and `dev_log.md`.
+- Local validation: `python3 scripts/check_samba_hmacsha256_api.py` equivalent test PASS; `patch --dry-run -p1` against the upstream Samba 3.6.25 header PASS; applied-header check confirms the guard define and 32-byte digest declaration.
+- Previous commit `2b467df368cbffb556ffddb4434fba322a4041c9` has its Samba host workflow #48637346986 PASS. Its XY-C1 build #48637347364 was still in progress at last poll; it used the earlier malformed patch hunk and is superseded by the corrected `704e156a5fa018b28458f7795db5dc23b3612bf2` build. Do not treat that earlier build as the verification of the corrected patch.
+- The latest exact-`704e156a5fa018b28458f7795db5dc23b3612bf2` Samba host run #48637652398 and XY-C1 firmware run #48637652380 were IN_PROGRESS at handoff. Other exact-head regression runs were also in progress: HTTPD #48637652312, 802.1x #48637652418, MiniUPnP network/text #48637652388, UDP framing #48637652356, NFQUEUE SSDP #48637652181, MiniUPnP option parser #48637652260, SSDP M-SEARCH #48637652192, select descriptor #48637652598, process inventory #48637652182, and AI handoff #48637652349. PENDING is not PASS.
 
-### Router-mode guest LAN isolation follow-up (independent main commits)
+### Reconciled XY-C1 results from the prior checkpoint
 
-- `b5a46e455dcab32ef51f008b3d08f1aef67dc008` — `fix(wifi): enforce router-mode guest LAN isolation`. Marks ingress from isolated guest bridge ports and drops marked traffic if it is routed back out via the LAN bridge.
-- `802a014c359909180fbd59d2b1313284da603c7b` — `fix(wifi): block isolated guests from router LAN services`. Adds marked-guest INPUT allow-rules for the required DHCP/DNS and IPv6 RS/NS/NA paths, then drops other marked traffic to router services.
-- The first exact-`802a` Wireless radio workflow #48626196592 failed in checker step 6 due to an invalid escaped-quote Python f-string in `scripts/check_guest_lan_isolation_status.py`; this was a checker syntax error, not a firmware C compilation or runtime failure. `952b810d7dc198716ebd985ccdffaa73c46fd2f6` corrected the checker quoting. Exact-`952b` Wireless radio run #48626349468 then passed.
-
-## Verification boundary
-
-### Exact-SHA verification
-
-#### Current main: `952b810d7dc198716ebd985ccdffaa73c46fd2f6`
-
-- Wireless radio state regression #48626349468: PASS.
-- HTTPD Authentication and Security Regression #48626349256: IN_PROGRESS at checkpoint.
-- Process inventory and lifecycle fail-closed regression #48626349201: IN_PROGRESS at checkpoint.
-- The `952b` commit changes only the guest-isolation source checker; no XY-C1 run was created for that checker-only commit.
-
-#### MLME source SHA: `f25d56bc5cc30fdad55d4e5f6e19c92302202d1c`
-
-- Wireless radio state #48625523000: PASS.
-- AP/router checked-consumer #48625523527: PASS.
-- USB modem WDM/NDIS #48625523084: PASS.
-- HTTPD #48625523224: PASS.
-- iNIC lifecycle #48625523030: PASS.
-- Wireless restart NVRAM marker #48625523043: PASS.
-- Watchdog lifecycle #48625523060: PASS.
-- Process lifecycle inventory #48625523032: PASS.
-- Process inventory/fail-closed #48625523247: PASS.
-- NVRAM transaction audit #48625522972: PASS.
-- XY-C1 Firmware Validation #48625522924: IN_PROGRESS; job #149435066589 was still executing `Build XY-C1`; TRX verification and artifact upload were pending. This is not an L3 pass.
-
-#### Guest router isolation source SHA: `802a014c359909180fbd59d2b1313284da603c7b`
-
-- Wireless radio state #48626196592: initial FAIL was solely the malformed Python checker string; corrected by `952b810`, with exact-`952b` radio regression #48626349468 PASS.
-- HTTPD #48626196849: PASS; process lifecycle inventory #48626196621: PASS; WAN DHCP #48626196737: PASS; FULLCONENAT #48626196865: PASS; IPv6 service-type #48626196671: PASS; AP/router checked-consumer #48626196780: PASS; Firewall Startup #48626196640 and WAN route #48626196686: PASS.
-- Process inventory/fail-closed #48626196637 and NVRAM audit #48626196658 were IN_PROGRESS at last poll.
-- XY-C1 Firmware Validation #48626196566: IN_PROGRESS; job #149437458205 was still executing `Build XY-C1`; TRX verification and artifact upload were pending. This is not an L3 pass.
-
-### Verification limits
-
-- Exact host regression evidence exists for the MLME policy and the guest isolation checker. The radio workflow PASS does not establish physical radio behavior on a router.
-- No current source SHA above has a confirmed complete Build + TRX verification + artifact-upload result in this checkpoint. Do not claim a new firmware artifact or L3 verification.
-- Physical-router L4 has not been performed.
+- Exact `f25d56bc5cc30fdad55d4e5f6e19c92302202d1c` run #48625522924 completed successfully: Build XY-C1, TRX output verification and artifact upload all succeeded. TRX payload reported 13,042,179 bytes. Artifact #16446375563, 12,995,170 bytes, expires 2026-12-17; uploaded ZIP SHA-256 `ebefec1b91f9b6358148361cd21a8c909ae0c41798d347c148a613cb9106684f`.
+- Exact `802a014c359909180fbd59d2b1313284da603c7b` run #48626196566 completed successfully: Build XY-C1, TRX output verification and artifact upload all succeeded. TRX payload reported 13,042,631 bytes. Artifact #16444974829, 12,995,602 bytes, expires 2026-12-17; uploaded ZIP SHA-256 `19a75acbfdf0d219834a6955ea9528d0f3084fea7d489886679ce08a007053fd`.
+- Those results establish L3 Build + TRX verification + artifact upload for their respective SHAs only; the ZIP digests above are artifact digests, not claims of a TRX-file SHA-256. Physical-router L4 remains unverified.
+- The three outstanding exact-`952b` regression runs from the previous handoff (#48626349201, #48626349256, #48626349468) all subsequently completed successfully.
+- On `ab536451d8ee534a9df7138a608f5873ef54f9a7`, Samba share stability #48636883150, HTTPD #48636883142, process inventory #48636883185, AI handoff #48636883140 and the listed MiniUPnP/802.1x checks completed successfully. XY-C1 #48636883260 was still in progress at last poll.
 
 ## Exact first action for the next GPT
 
-1. Poll latest-main runs #48626349256 (HTTPD) and #48626349201 (process inventory/fail-closed), then record their actual conclusions.
-2. Poll exact-source XY-C1 runs #48625522924 (`f25d56b`) and #48626196566 (`802a014`). Inspect the Build, Verify TRX output and artifact-upload steps; capture artifact ID and SHA-256 values only if actually present. Diagnose and fix a real failure if one appears.
-3. Continue independent P1 source review only where a concrete defect can be reproduced. Do not reopen APCLI bridge ownership, WDS interface count, DBDC peer-interface recovery, 802.1X stop-postcondition, or the guest isolation paths without new evidence.
-4. Re-fetch live `main` before any write. Pending workflows do not block independent work.
+1. Poll #48637652398 (Samba host), #48637652380 (XY-C1), and #48637652349 (AI handoff), then record actual results. Inspect the XY-C1 Build, Verify TRX and artifact-upload steps before claiming L3 on `704e156a5fa018b28458f7795db5dc23b3612bf2`.
+2. Poll the remaining exact-head #486376* runs; investigate only real failures. In particular, the earlier #48637347364 XY build uses the superseded malformed hunk and must not be used to judge the corrected patch.
+3. Continue independent source review only where a concrete defect can be reproduced. Do not reopen the already reviewed APCLI bridge ownership, WDS interface count, DBDC peer-interface recovery, 802.1X stop-postcondition, DHCP classless-route lifecycle, or earlier guest-isolation slices without new evidence.
+4. Re-fetch live `main` immediately before every write. Pending workflows do not block independent work.
 
 ## Mandatory handoff checkpoint
 
@@ -82,7 +47,7 @@ Before ending a session, compare live `main`, exact-SHA Actions, verification li
 
 ## Cross-session execution mandate
 
-Continue the same development line across conversations. Implement reproducible defects with production source changes, targeted regressions and necessary validation. Use one complete Git tree and one atomic commit per logical task, then non-forced compare-and-swap update. Finish or accurately record the bounded slice before context exhaustion; do not ask the user what to do next.
+Continue the same development line across conversations. Implement reproducible defects with production source changes, targeted regressions and necessary validation. Use one complete Git tree and one atomic commit per logical task, then non-forced compare-and-swap update. Finish or accurately record the bounded slice before context exhaustion.
 
 ### 802.1x receive-path hardening
 
