@@ -264,14 +264,21 @@ zcip_compact = "".join(zcip_source.split())
 require(
     'config_status=run(argv,"config",chosen_nip);' in zcip_compact and
     'if(config_status!=0){' in zcip_compact and
-    'cleanup_status=run(argv,"deconfig",chosen_nip);' in zcip_compact and
+    'bb_error_msg("config callback failed' in zcip_compact and
     'returnEXIT_FAILURE;' in zcip_compact,
-    "BusyBox zcip does not monitor a rejected config callback and compensates partial configuration",
+    "BusyBox zcip exits when config callback rejects the candidate",
+)
+config_failure_start = zcip_compact.index('if(config_status!=0){')
+config_failure_end = zcip_compact.index('}', config_failure_start)
+config_failure = zcip_compact[config_failure_start:config_failure_end]
+require(
+    'cleanup_status=run(argv,"deconfig",chosen_nip);' not in config_failure,
+    "BusyBox zcip must not blindly deconfigure prior state after a rejected config callback",
 )
 require(
     'cleanup_status=run(argv,"deconfig",chosen_nip);' in zcip_compact and
     'failedtoremoveconflictedaddress' in zcip_compact and
     'returnEXIT_FAILURE;' in zcip_compact,
-    "BusyBox zcip aborts conflict recovery when address deconfiguration fails",
+    "BusyBox zcip still aborts conflict recovery when address deconfiguration fails",
 )
 print("WAN/IPTV DHCP retry intent is latched before interface and route mutations: PASS")

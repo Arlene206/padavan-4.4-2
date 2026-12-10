@@ -1,3 +1,12 @@
+## 2026-12-10 — Preserve the previous lease after a rejected ZeroConf config callback
+
+- Parent main SHA: `7c42f589ee271f2f73512b3e0ed1ce2b86a6d01a`. BusyBox zcip previously called the generic `deconfig` callback whenever a `config` callback returned failure. This is destructive for the existing ZeroConf preflight guards: WAN/IPTV can reject takeover while previous DHCP route metadata remains, before touching the interface. The WAN deconfig path clears the address and runs MAN/WAN route teardown; the IPTV deconfig path clears its address, routes and (after successful cleanup) lease metadata. A blind compensation therefore defeated the preflight protection and could destroy a valid previous lease.
+- `dhcp_wan_interface_apply()` already restores the old address when an interface ioctl fails, and the ZeroConf callbacks restore the old address when lease publication fails. Changed zcip to trust callback-local rollback, log the rejected candidate, and exit without invoking generic deconfig. Kept conflict-time deconfig and its fail-closed handling unchanged because that path tears down an address currently owned by the monitor.
+- Extended `check_wan_dhcp_retry_intent.py` to require no deconfig in the config-failure branch while preserving the conflict cleanup contract.
+- Source/checker changes were committed atomically. Exact-SHA WAN DHCP callback, WAN route and firmware Actions are pending at this checkpoint; results are recorded in the next handoff update. No full local firmware build or physical-router test is claimed.
+
+---
+
 ## 2026-12-10 — Require a complete MAN gateway/address/netmask cleanup snapshot
 
 - Parent main SHA: 61ecb1d59d6691c3095cf35de2e22f1e474f2f11. Commit 27b048e74717d1934ea313a72e332d4608771191 extends MAN teardown preflight: a usable unicast saved gateway is not enough to authorize legacy host-route/DNS-route cleanup; the same persisted address and netmask must also be valid. If that tuple is incomplete, cleanup records an error, avoids route deletes that need the missing fields, still attempts the known-gateway default route and independent DHCP owner/static routes, and preserves lease/route metadata for retry.

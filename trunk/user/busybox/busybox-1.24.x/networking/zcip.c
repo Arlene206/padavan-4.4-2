@@ -410,14 +410,13 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 				config_status = run(argv, "config", chosen_nip);
 				if (config_status != 0) {
 					/*
-					 * Do not enter MONITOR after a rejected callback. It may
-					 * have changed the interface before its lease publication
-					 * failed, so compensate before leaving the state machine.
+					 * The config callback owns rollback of its attempted changes.
+					 * A generic deconfig is unsafe here: the callback may have
+					 * rejected a preflight before touching the interface, and
+					 * deconfig could then erase a still-valid previous lease.
 					 */
-					cleanup_status = run(argv, "deconfig", chosen_nip);
-					if (cleanup_status != 0)
-						bb_error_msg("failed to clean up after config failure on %s (status=%d)",
-							     argv_intf, cleanup_status);
+					bb_error_msg("config callback failed on %s (status=%d); preserving prior interface state",
+						     argv_intf, config_status);
 					return EXIT_FAILURE;
 				}
 				// NOTE: all other exit paths should deconfig...
