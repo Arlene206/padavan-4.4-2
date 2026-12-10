@@ -6565,6 +6565,52 @@ merge_l2tp_server_start_status(int wan_status)
 		wan_status, l2tp_config_status, xl2tp_status);
 }
 
+/*
+ * stop_wan() pauses detect_internet on success. An abort before protocol
+ * staging and switch-topology mutation leaves the original WAN configuration
+ * authoritative, so the monitor can safely observe/recover the outage.
+ * Once either mutation boundary has started, probing could trigger reconnect
+ * work against incomplete protocol or forwarding state; leave it paused.
+ * A monitor-resume error is logged but never replaces the primary failure.
+ */
+static int
+full_restart_wan_abort_with_monitor_policy(int failure_status,
+					   int protocol_staging_started,
+					   int switch_topology_mutation_started,
+					   const char *operation)
+{
+	int monitor_status, monitor_errno;
+	int saved_errno = errno;
+
+	if (failure_status == 0)
+		failure_status = EIO;
+
+	if (wan_full_restart_monitor_resume_allowed(
+		    protocol_staging_started, switch_topology_mutation_started)) {
+		errno = 0;
+		monitor_status = notify_run_detect_internet(2);
+		monitor_errno = errno;
+		if (monitor_status != 0)
+			logmessage(LOGNAME,
+				   "Internet monitor resume failed after pre-configuration WAN restart failure at %s (restart status=%d, monitor status=%d, errno=%d)",
+				   operation ? operation : "unknown step",
+				   failure_status, monitor_status, monitor_errno);
+		else
+			logmessage(LOGNAME,
+				   "Internet monitor resumed after pre-configuration WAN restart failure at %s (status=%d)",
+				   operation ? operation : "unknown step", failure_status);
+	} else {
+		logmessage(LOGNAME,
+			   "leaving Internet monitor paused after WAN restart failure at %s because protocol staging or switch topology may be incomplete (status=%d)",
+			   operation ? operation : "unknown step", failure_status);
+	}
+
+	if (saved_errno <= 0)
+		saved_errno = failure_status > 0 ? failure_status : EIO;
+	errno = saved_errno;
+	return failure_status;
+}
+
 int
 full_restart_wan(void)
 {
@@ -6662,7 +6708,8 @@ full_restart_wan(void)
 				   static_lan_route_status);
 		logmessage(LOGNAME, "aborting full WAN restart because interface routes or the global route cache could not be flushed (status=%d)",
 			   status);
-		return status;
+		return full_restart_wan_abort_with_monitor_policy(
+			status, 0, 0, "interface route flush and global cache");
 	}
 	status = phy_clear_mac_table();
 	if (status != 0) {
@@ -6675,8 +6722,14 @@ full_restart_wan(void)
 				   static_lan_route_status);
 		logmessage(LOGNAME, "aborting full WAN restart because switch MAC table could not be cleared (status=%d)",
 			   status);
-		return status;
+		return full_restart_wan_abort_with_monitor_policy(
+			status, 0, 0, "switch MAC table clear");
 	}
+	/*
+	 * From this point failures intentionally keep the monitor paused:
+	 * reset_wan_vars_status() may partially stage protocol NVRAM, and later
+	 * work may leave the switch/VLAN/bridge forwarding topology incomplete.
+	 */
 	reset_status = reset_wan_vars_status();
 	if (reset_status != 0) {
 		status = rc_wan_restore_lan_routes_after_failed_reset(
@@ -6689,7 +6742,8 @@ full_restart_wan(void)
 		logmessage(LOGNAME,
 			   "aborting full WAN restart because configured WAN protocol staging failed (status=%d)",
 			   reset_status);
-		return status;
+		return full_restart_wan_abort_with_monitor_policy(
+			status, 1, 0, "WAN protocol staging");
 	}
 	status = add_static_lan_routes(IFNAME_BR);
 	if (status != 0) {
@@ -6707,14 +6761,16 @@ full_restart_wan(void)
 				   static_lan_route_status);
 		logmessage(LOGNAME, "aborting full WAN restart because static LAN routes could not be restored (status=%d)",
 			   status);
-		return status;
+		return full_restart_wan_abort_with_monitor_policy(
+			status, 1, 0, "static LAN route installation");
 	}
 	status = select_usb_modem_to_wan();
 	if (status != 0) {
 		logmessage(LOGNAME,
 			   "aborting full WAN restart because USB modem selection could not be published (status=%d)",
 			   status);
-		return status;
+		return full_restart_wan_abort_with_monitor_policy(
+			status, 1, 0, "USB modem selection");
 	}
 	detect_link_status = notify_reset_detect_link();
 	if (detect_link_status != 0)
@@ -6731,20 +6787,23 @@ full_restart_wan(void)
 				   switch_vlan_quiesce_status);
 		logmessage(LOGNAME, "aborting full WAN restart because switch VLAN reconfiguration failed (status=%d)",
 			   switch_vlan_status);
-		return switch_vlan_status;
+		return full_restart_wan_abort_with_monitor_policy(
+			switch_vlan_status, 1, 1, "switch VLAN reconfiguration");
 	}
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	status = disassembly_bridges_wan();
 	if (status != 0) {
 		logmessage(LOGNAME, "aborting full WAN restart because WAN bridge teardown failed (status=%d)",
 			   status);
-		return status;
+		return full_restart_wan_abort_with_monitor_policy(
+			status, 1, 1, "WAN bridge teardown");
 	}
 	status = config_soft_bridge_lan();
 	if (status != 0) {
 		logmessage(LOGNAME, "aborting full WAN restart because LAN bridge VLAN setup failed (status=%d)",
 			   status);
-		return status;
+		return full_restart_wan_abort_with_monitor_policy(
+			status, 1, 1, "LAN bridge VLAN setup");
 	}
 #endif
 	/*
@@ -6766,7 +6825,8 @@ full_restart_wan(void)
 		logmessage(LOGNAME,
 			   "aborting full WAN restart because external WAN PHY restore failed (status=%d, quiesce retry status=%d)",
 			   status, wan_restore_quiesce_status);
-		return status;
+		return full_restart_wan_abort_with_monitor_policy(
+			status, 1, 1, "external WAN PHY restore");
 	}
 	status = start_wan();
 	status = rc_first_service_start_status(detect_link_status, status);

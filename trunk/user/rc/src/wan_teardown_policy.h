@@ -153,6 +153,23 @@ wan_teardown_abort_status(int operation_status, int resume_status)
 	return -1;
 }
 
+/*
+ * A successful stop_wan() leaves detect_internet paused while a full restart
+ * rebuilds WAN state. It is safe to resume after an abort only while protocol
+ * staging and switch-topology mutation are both untouched. Unknown stage
+ * values fail closed.
+ */
+static inline int
+wan_full_restart_monitor_resume_allowed(int protocol_staging_started,
+					int switch_topology_mutation_started)
+{
+	if ((protocol_staging_started != 0 && protocol_staging_started != 1) ||
+	    (switch_topology_mutation_started != 0 &&
+	     switch_topology_mutation_started != 1))
+		return 0;
+	return !protocol_staging_started && !switch_topology_mutation_started;
+}
+
 /* Preserve the first errno while continuing independent teardown operations. */
 static inline int
 wan_teardown_first_error_errno(int first_errno, int operation_status,
