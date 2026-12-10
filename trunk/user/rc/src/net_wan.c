@@ -6574,6 +6574,7 @@ full_restart_wan(void)
 	int static_lan_route_status;
 	int switch_vlan_status;
 	int switch_vlan_quiesce_status;
+	int wan_restore_quiesce_status;
 	int route_flush_status;
 	int route_ifname_status;
 	int is_ap_mode, ap_mode_status, ifname_status;
@@ -6755,9 +6756,16 @@ full_restart_wan(void)
 	status = rc_bridge_vlan_topology_restore_wan(
 		switch_vlan_status, phy_ports_wan_power);
 	if (status != 0) {
+		/*
+		 * The switch driver can report a multi-port power-on error after
+		 * some WAN PHYs have already been enabled. Retry power-off before
+		 * returning so a partial restore does not leave WAN forwarding open.
+		 */
+		wan_restore_quiesce_status = rc_bridge_vlan_topology_requiesce_wan(
+			status, phy_ports_wan_power);
 		logmessage(LOGNAME,
-			   "aborting full WAN restart because external WAN PHY could not be restored (status=%d)",
-			   status);
+			   "aborting full WAN restart because external WAN PHY restore failed (status=%d, quiesce retry status=%d)",
+			   status, wan_restore_quiesce_status);
 		return status;
 	}
 	status = start_wan();

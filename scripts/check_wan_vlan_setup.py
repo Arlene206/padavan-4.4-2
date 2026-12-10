@@ -498,9 +498,21 @@ full_wan_requiesce = full_wan_restart.index(
 full_wan_requiesce_return = full_wan_restart.index(
     "return switch_vlan_status;", full_wan_requiesce)
 full_wan_start = full_wan_restart.index("status = start_wan();")
-require(full_wan_vlan_failure < full_wan_requiesce < full_wan_requiesce_return < full_wan_start and
-        "WAN PHY quiesce retry also failed after VLAN reconfiguration error" in full_wan_restart,
-        "full WAN restart must retry external PHY quiesce after VLAN setup failure and abort before WAN startup")
+full_wan_restore = full_wan_restart.index(
+    "status = rc_bridge_vlan_topology_restore_wan(", full_wan_requiesce_return)
+full_wan_restore_failure = full_wan_restart.index(
+    "if (status != 0)", full_wan_restore)
+full_wan_restore_requiesce = full_wan_restart.index(
+    "wan_restore_quiesce_status = rc_bridge_vlan_topology_requiesce_wan(",
+    full_wan_restore_failure)
+full_wan_restore_return = full_wan_restart.index(
+    "return status;", full_wan_restore_requiesce)
+require(full_wan_vlan_failure < full_wan_requiesce < full_wan_requiesce_return <
+        full_wan_restore < full_wan_restore_failure < full_wan_restore_requiesce <
+        full_wan_restore_return < full_wan_start and
+        "WAN PHY quiesce retry also failed after VLAN reconfiguration error" in full_wan_restart and
+        "external WAN PHY restore failed (status=%d, quiesce retry status=%d)" in full_wan_restart,
+        "full WAN restart must re-quiesce after VLAN-apply or partial multi-port PHY-restore failure before returning and never start WAN")
 try_wan_restart = body(wan, "try_wan_reconnect(int try_use_modem, long pause_in_seconds)")
 require("status = rc_first_service_start_status(detect_link_status, status);" in full_wan_restart and
         "status = rc_first_service_start_status(detect_link_status, status);" in try_wan_restart,

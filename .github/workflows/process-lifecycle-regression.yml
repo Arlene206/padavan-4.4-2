@@ -3308,6 +3308,22 @@ jobs:
           assert full_wan_vlan_apply < full_wan_vlan_failure < full_wan_requiesce
           assert full_wan_requiesce < full_wan_requiesce_return < full_wan_start
           assert "WAN PHY quiesce retry also failed after VLAN reconfiguration error" in full_wan_restart
+          full_wan_restore = full_wan_restart.index(
+              "status = rc_bridge_vlan_topology_restore_wan(", full_wan_requiesce_return
+          )
+          full_wan_restore_failure = full_wan_restart.index(
+              "if (status != 0)", full_wan_restore
+          )
+          full_wan_restore_requiesce = full_wan_restart.index(
+              "wan_restore_quiesce_status = rc_bridge_vlan_topology_requiesce_wan(",
+              full_wan_restore_failure,
+          )
+          full_wan_restore_return = full_wan_restart.index(
+              "return status;", full_wan_restore_requiesce
+          )
+          assert full_wan_requiesce_return < full_wan_restore < full_wan_restore_failure
+          assert full_wan_restore_failure < full_wan_restore_requiesce < full_wan_restore_return
+          assert "external WAN PHY restore failed (status=%d, quiesce retry status=%d)" in full_wan_restart
           assert "test_runtime_vlan_failure_retries_wan_quiesce();" in bridge_init_regression
           assert "status = add_static_lan_routes(IFNAME_BR);" in full_wan_restart
           assert "static LAN routes could not be restored" in full_wan_restart
