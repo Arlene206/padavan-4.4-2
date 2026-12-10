@@ -11,6 +11,9 @@ test = (root / "trunk/user/aria2/tests/aria2_process_identity.sh").read_text(
 workflow = (root / ".github/workflows/aria2-process-identity.yml").read_text(
     encoding="utf-8"
 )
+storage = (root / "trunk/user/rc/src/services_stor.c").read_text(
+    encoding="utf-8"
+)
 
 start = source.index("aria_process_identity_matches()")
 end = source.index("\n}\n\naria_process_state_once", start)
@@ -71,6 +74,18 @@ assert '[ "$aria_exe_identity_path" = "$aria_expected_exe_path (deleted)" ] && r
 assert 'aria_expected_exe_path=$(readlink -f "$SVC_PATH" 2>/dev/null)' in source
 assert 'case "$aria_stat_comm" in' in identity
 assert '[ "$aria_stat_comm" = "aria2c" ]' in identity
+status_start = source.index("aria_status()")
+status_end = source.index("\n}\n\naria_wait_started", status_start)
+status_body = source[status_start:status_end]
+assert "if aria_process_state; then" in status_body
+assert "1) return 1 ;;" in status_body
+assert "*) return 2 ;;" in status_body
+assert 'status)\n\taria_status\n\t;;' in source
+assert "aria_expected_config_dir_identity_initial=" in process_scan
+assert "if aria_process_config_dir_identity; then" in process_scan
+assert "Aria2 status proves absence before managed storage publication: PASS" in test
+assert "status did not report the exact managed daemon as RUNNING" in test
+assert "status did not preserve UNKNOWN for an unreadable config fd" in test
 assert "command -v stat" not in source
 assert "aria_process_config_dir_identity()" in source
 assert 'aria_identity_config_fd="$aria_identity_dir/fd/7"' in source
@@ -127,11 +142,28 @@ assert "Startup rollback could not confirm daemon absence" in rollback_body
 assert 'return "$aria_rollback_primary_status"' in rollback_body
 assert "Aria2 detached-start rollback preserves readiness failure and records cleanup result: PASS" in test
 
+# C storage management must query and stop only the strict shell identity.
+aria_presence_start = storage.index("int is_aria_run(void)")
+aria_stop_start = storage.index("static int stop_aria_locked()", aria_presence_start)
+aria_presence = storage[aria_presence_start:aria_stop_start]
+assert 'command_status = eval("/usr/bin/aria.sh", "status");' in aria_presence
+assert "storage_daemon_presence" not in aria_presence
+aria_stop_end = storage.index("\nint\nstop_aria(void)", aria_stop_start)
+aria_stop = storage[aria_stop_start:aria_stop_end]
+assert 'command_status = eval("/usr/bin/aria.sh", "stop");' in aria_stop
+assert "kill_services(" not in aria_stop
+assert "svcs" not in aria_stop
+aria_run_start = storage.index("static int\nrun_aria_with_enable_state", aria_stop_end)
+aria_run_end = storage.index("\nstatic int\nrun_aria_with_start_state", aria_run_start)
+aria_run = storage[aria_run_start:aria_run_end]
+assert aria_run.index("storage_daemon_binary_support_status(") < aria_run.index("process_state = is_aria_run();")
+
 required_paths = (
     ".github/workflows/aria2-process-identity.yml",
     "scripts/check_aria2_process_identity.py",
     "trunk/user/aria2/aria.sh",
     "trunk/user/aria2/tests/aria2_process_identity.sh",
+    "trunk/user/rc/src/services_stor.c",
 )
 for path in required_paths:
     assert workflow.count(f'"{path}"') == 2, f"missing push/PR path filter: {path}"

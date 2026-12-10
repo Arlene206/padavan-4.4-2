@@ -4612,12 +4612,26 @@ int is_aria_support(void)
 
 int is_aria_run(void)
 {
-	return storage_daemon_presence("aria2c", NULL);
+	int command_status, command_errno;
+
+	errno = 0;
+	command_status = eval("/usr/bin/aria.sh", "status");
+	command_errno = errno;
+	switch (command_status) {
+	case 0:
+		errno = 0;
+		return PROCESS_PRESENCE_RUNNING;
+	case 1:
+		errno = 0;
+		return PROCESS_PRESENCE_ABSENT;
+	default:
+		errno = command_errno > 0 ? command_errno : EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
 }
 
 static int stop_aria_locked(void)
 {
-	char *svcs[] = { "aria2c", NULL };
 	enum process_presence process_state;
 	int command_status, command_errno, final_state, probe_errno;
 
@@ -4628,14 +4642,14 @@ static int stop_aria_locked(void)
 	if (process_state != PROCESS_PRESENCE_RUNNING) {
 		if (!errno)
 			errno = EIO;
-		logmessage("Aria", "refusing name-wide stop because daemon presence is unknown");
+		logmessage("Aria", "refusing stop because daemon identity is unknown");
 		return -1;
 	}
 
-	/* Preserve the same PID/start-time validation used by other storage
-	 * daemons; the legacy script signals a fresh pidof/killall name lookup. */
+	/* The shell lifecycle controller validates executable inode, PID
+	 * generation, exact launch arguments and the pinned config directory. */
 	errno = 0;
-	command_status = kill_services(svcs, 15, 1);
+	command_status = eval("/usr/bin/aria.sh", "stop");
 	command_errno = rc_service_stop_failure_errno(command_status, errno);
 	errno = 0;
 	final_state = is_aria_run();
@@ -4688,14 +4702,6 @@ run_aria_with_enable_state(int *started, int service_enabled)
 	if (!service_enabled)
 		return 0;
 
-	process_state = is_aria_run();
-	if (process_state == PROCESS_PRESENCE_RUNNING)
-		return 0;
-	if (process_state != PROCESS_PRESENCE_ABSENT) {
-		logmessage("aria2c", "startup skipped because process inventory is unknown");
-		return errno ? errno : EIO;
-	}
-
 	{
 		int binary_supported = 0;
 		int support_status = storage_daemon_binary_support_status(
@@ -4708,6 +4714,14 @@ run_aria_with_enable_state(int *started, int service_enabled)
 		}
 		if (!binary_supported)
 			return 0;
+	}
+
+	process_state = is_aria_run();
+	if (process_state == PROCESS_PRESENCE_RUNNING)
+		return 0;
+	if (process_state != PROCESS_PRESENCE_ABSENT) {
+		logmessage("aria2c", "startup skipped because process inventory is unknown");
+		return errno ? errno : EIO;
 	}
 
 	link_status = storage_media_link_publish(dest_dir, link_path, 0);

@@ -169,6 +169,7 @@ aria_process_identity_matches()
 	# same executable but a different config tree is a definite non-match.
 	if [ -z "$aria_expected_config_dir_identity" ]; then
 		aria_process_config_dir_identity || return 2
+		aria_expected_config_dir_identity_initial="$aria_expected_config_dir_identity"
 	fi
 	aria_identity_config_fd="$aria_identity_dir/fd/7"
 	[ -L "$aria_identity_config_fd" ] || {
@@ -242,8 +243,12 @@ aria_process_state_once()
 		[ -r "$aria_process_root" ] &&
 		[ -x "$aria_process_root" ] || return 2
 	aria_expected_config_dir_identity=
-	aria_process_config_dir_identity || return 2
-	aria_expected_config_dir_identity_initial="$aria_expected_config_dir_identity"
+	aria_expected_config_dir_identity_initial=
+	# A not-yet-published config tree is compatible with a proven-empty
+	# process inventory. Any live aria2c candidate must validate fd 7 below.
+	if aria_process_config_dir_identity; then
+		aria_expected_config_dir_identity_initial="$aria_expected_config_dir_identity"
+	fi
 	aria_expected_exe=$(stat -L -c '%d:%i' "$SVC_PATH" 2>/dev/null) || return 2
 	case "$aria_expected_exe" in
 		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
@@ -327,6 +332,21 @@ aria_process_state()
 	fi
 	case "$aria_process_state_status" in
 		1) aria_process_state_once; return $? ;;
+		*) return 2 ;;
+	esac
+}
+
+# Public tri-state probe for the C storage manager: 0=running, 1=absent,
+# 2=procfs or ownership cannot be verified.
+aria_status()
+{
+	if aria_process_state; then
+		return 0
+	else
+		aria_status_result=$?
+	fi
+	case "$aria_status_result" in
+		1) return 1 ;;
 		*) return 2 ;;
 	esac
 }
@@ -1354,8 +1374,11 @@ restart)
 	func_stop || exit 1
 	func_start
 	;;
+status)
+	aria_status
+	;;
 *)
-	echo "Usage: $0 {start|stop|reload|restart}"
+	echo "Usage: $0 {start|stop|reload|restart|status}"
 	exit 1
 	;;
 esac

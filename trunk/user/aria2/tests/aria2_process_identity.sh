@@ -134,11 +134,22 @@ kill() {
   return 0
 }
 reset_state
+if aria_status; then status=0; else status=$?; fi
+[ "$status" -eq 1 ] || fail "status did not report an empty inventory as ABSENT ($status)"
+saved_dir_link="$DIR_LINK"
+DIR_LINK="$TMP_DIR/not-yet-published-storage"
+if aria_status; then status=0; else status=$?; fi
+[ "$status" -eq 1 ] || fail "status required a config tree when no aria2c candidate existed ($status)"
+DIR_LINK="$saved_dir_link"
+echo "Aria2 status proves absence before managed storage publication: PASS"
+
 make_proc 123 aria2c "$TEST_BIN" 2001
 make_proc 456 aria2c "$TEST_SPOOF_BIN" 2002
 if aria_process_state; then state=0; else state=$?; fi
 [ "$state" -eq 0 ] || fail "installed aria2c executable was not inventoried ($state)"
 [ "$aria_process_pids" = "123:2001" ] || fail "spoofed executable entered snapshot: $aria_process_pids"
+if aria_status; then status=0; else status=$?; fi
+[ "$status" -eq 0 ] || fail "status did not report the exact managed daemon as RUNNING ($status)"
 (
 	# Firmware ash may omit CONFIG_ASH_CMDCMD; direct stat invocation below
 	# must still build the checked process snapshot.
@@ -158,6 +169,8 @@ reset_state
 make_proc 123 aria2c "$TEST_BIN" 2051 "$TEST_OTHER_CONFIG_DIR"
 if aria_process_state; then state=0; else state=$?; fi
 [ "$state" -eq 1 ] || fail "same-binary process with another config directory was accepted ($state)"
+if aria_status; then status=0; else status=$?; fi
+[ "$status" -eq 1 ] || fail "status counted an unmanaged same-binary instance ($status)"
 func_stop > "$TMP_DIR/other-config-stop.out" || fail "other-config instance should be a no-op stop"
 [ ! -s "$EVENTS" ] || fail "same-binary instance on another config tree received a signal"
 [ -d "$TEST_PROC_ROOT/123" ] || fail "unmanaged same-binary process was removed"
@@ -170,6 +183,8 @@ rm "$TEST_PROC_ROOT/123/fd/7"
 ln -s "$TMP_DIR/missing-config" "$TEST_PROC_ROOT/123/fd/7"
 if aria_process_state; then state=0; else state=$?; fi
 [ "$state" -eq 2 ] || fail "unreadable config fd should make identity UNKNOWN ($state)"
+if aria_status; then status=0; else status=$?; fi
+[ "$status" -eq 2 ] || fail "status did not preserve UNKNOWN for an unreadable config fd ($status)"
 if func_stop > "$TMP_DIR/unreadable-config-stop.out"; then fail "stop accepted an unreadable config fd"; else state=$?; fi
 [ "$state" -eq 2 ] || fail "stop should fail closed on unreadable config fd ($state)"
 [ ! -s "$EVENTS" ] || fail "process with unreadable config fd received a signal"
@@ -338,6 +353,8 @@ if aria_process_state; then state=0; else state=$?; fi
 ARIA_PROC_ROOT="$TMP_DIR/missing-proc"; export ARIA_PROC_ROOT
 if func_stop > "$TMP_DIR/missing-proc.out"; then fail "stop succeeded with missing procfs"; else status=$?; fi
 [ "$status" -eq 2 ] || fail "missing procfs should fail closed ($status)"
+if aria_status; then status=0; else status=$?; fi
+[ "$status" -eq 2 ] || fail "status did not report missing procfs as UNKNOWN ($status)"
 [ ! -s "$EVENTS" ] || fail "signal sent with missing procfs"
 ARIA_PROC_ROOT="$TEST_PROC_ROOT"; export ARIA_PROC_ROOT
 echo "Aria2 missing procfs fails closed: PASS"
