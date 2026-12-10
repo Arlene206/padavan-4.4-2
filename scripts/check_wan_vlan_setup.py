@@ -304,31 +304,44 @@ require('nvram_match("vlan_filter", "1")' not in vinet_code,
 
 config_bridge = body(lan, "config_bridge(int is_ap_mode)")
 config_bridge_code = " ".join(config_bridge.split())
-igmp_read = 'lan_nvram_get_int_status("ether_igmp", &igmp_snoop)'
-m2u_read = 'lan_nvram_get_int_status("ether_m2u", &wired_m2u)'
-mr_read = 'lan_nvram_get_match_status("mr_enable_x", "1", &mr_enable)'
-igmp_static_port_read = 'lan_nvram_get_int_status("ether_uport", &igmp_static_port)'
-igmp_pos = config_bridge_code.index(igmp_read)
-m2u_pos = config_bridge_code.index(m2u_read)
-mr_pos = config_bridge_code.index(mr_read)
+bridge_snapshot = body(
+    lan, "lan_bridge_multicast_nvram_snapshot(int is_ap_mode,"
+)
+bridge_snapshot_code = " ".join(bridge_snapshot.split())
+bridge_snapshot_compact = "".join(bridge_snapshot.split())
+igmp_read = 'lan_nvram_snapshot_int_status(&transaction, "ether_igmp", &igmp_snoop)'
+m2u_read = 'lan_nvram_snapshot_int_status(&transaction, "ether_m2u", &wired_m2u)'
+mr_read = 'lan_nvram_snapshot_match_status(&transaction, "mr_enable_x", "1", &mr_enable)'
+igmp_static_port_read = 'lan_nvram_snapshot_int_status(&transaction, "ether_uport", &igmp_static_port)'
+igmp_pos = bridge_snapshot_code.index(igmp_read)
+m2u_pos = bridge_snapshot_code.index(m2u_read)
+mr_pos = bridge_snapshot_code.index(mr_read)
+port_pos = bridge_snapshot_code.index(igmp_static_port_read)
+snapshot_begin = bridge_snapshot_code.index("lan_dhcp_snapshot_begin(&transaction)")
+snapshot_end = bridge_snapshot_code.index("lan_dhcp_snapshot_end(&transaction)")
+require(
+    snapshot_begin < igmp_pos < m2u_pos < mr_pos < port_pos < snapshot_end and
+    "if(status==0&&!is_ap_mode)" in bridge_snapshot_compact and
+    "if(status==0&&is_ap_mode)" in bridge_snapshot_compact and
+    "if(status==0&&end_status!=0)" in bridge_snapshot_compact and
+    "if(status!=0)gotofailed;" in bridge_snapshot_compact,
+    "LAN bridge IGMP, multicast-to-unicast, multicast-router and AP static-port values must be read and closed in one checked NVRAM generation")
+snapshot_call = config_bridge_code.index("lan_bridge_multicast_nvram_snapshot(")
+snapshot_error = config_bridge_code.index("if (status != 0)", snapshot_call)
+snapshot_return = config_bridge_code.index("return status;", snapshot_error)
 first_apply = config_bridge_code.index("rc_bridge_config_apply(")
-require(igmp_pos < m2u_pos < mr_pos < first_apply and
-        config_bridge_code.index("if (status != 0)", igmp_pos) < config_bridge_code.index("return status;", igmp_pos) and
-        config_bridge_code.index("if (status != 0)", m2u_pos) < config_bridge_code.index("return status;", m2u_pos) and
-        config_bridge_code.index("if (status != 0)", mr_pos) < config_bridge_code.index("return status;", mr_pos),
-        "LAN bridge IGMP, multicast-to-unicast and multicast-router settings must fail before bridge configuration")
-require(igmp_static_port_read in config_bridge_code and
-        config_bridge_code.index("if (status != 0)", config_bridge_code.index(igmp_static_port_read)) <
-        config_bridge_code.index("return status;", config_bridge_code.index(igmp_static_port_read)) <
-        first_apply,
-        "AP LAN bridge static port read must be checked before bridge configuration")
-require('lan_wan_bridge_mode_status(&bridge_mode)' in config_bridge_code and
-        'get_wan_bridge_mode()' not in config_bridge_code,
-        "GMAC2 LAN bridge port selection must use checked WAN bridge mode")
+require(snapshot_call < snapshot_error < snapshot_return < first_apply,
+        "LAN bridge NVRAM snapshot failures must abort before bridge configuration")
+require("lan_wan_bridge_mode_snapshot_status(&transaction, bridge_mode)" in bridge_snapshot_code and
+        "get_wan_bridge_mode()" not in bridge_snapshot_code and
+        "lan_wan_bridge_mode_status(&bridge_mode)" not in config_bridge_code,
+        "GMAC2 LAN bridge port selection must use checked WAN bridge mode from the same snapshot")
 for old_read in ('nvram_get_int("ether_igmp")','nvram_get_int("ether_m2u")',
-                 'nvram_get_int("ether_uport")','nvram_match("mr_enable_x", "1")'):
-    require(old_read not in config_bridge_code,
-            f"LAN bridge must not collapse NVRAM errors for {old_read}")
+                 'nvram_get_int("ether_uport")','nvram_match("mr_enable_x", "1")',
+                 'lan_nvram_get_int_status("ether_igmp"', 'lan_nvram_get_int_status("ether_m2u"',
+                 'lan_nvram_get_int_status("ether_uport"', 'lan_nvram_get_match_status("mr_enable_x"'):
+    require(old_read not in config_bridge_code and old_read not in bridge_snapshot_code,
+            f"LAN bridge must not perform independent NVRAM reads for {old_read}")
 
 switch_vlan = body(lan, "switch_config_vlan(int first_call)")
 switch_vlan_code = " ".join(switch_vlan.split())
