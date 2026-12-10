@@ -3,7 +3,7 @@
 - Parent main SHA: `14fa2f180672202a84c44f5a380e874492f50d3a`. Continued the route-lifecycle review and found the same rollback-class defect on LAN: after a partial old-route cleanup, the BOUND/RENEW failure path replayed all saved NVRAM DHCP route strings. A stale option could therefore reinstall a route that was already absent before the transition.
 - LAN BOUND now calls `del_dhcp_routes_by_prefix_snapshot()` to capture actual `lanv_` manifest entries under the shared ownership lock. Both cleanup-failure rollback and NVRAM-publication rollback restore only those exact captured entries via `dhcp_route_ownership_add_ex()`; the snapshot is released on every handled path. The add path still honors the existing `dr_enable_x` gate, and the old string-based helper is not used by LAN rollback.
 - Added API declarations and updated the WAN DHCP callback workflow's embedded source contract to require manifest capture/restore and reject the old option-string replay. The exact owner fixture from the preceding commit covers stale-absent and failed-delete entries.
-- Exact-SHA WAN DHCP callback workflow #48542574361: PASS. Exact-SHA WAN route operation workflow #48542574451: IN_PROGRESS at last inspection; the DHCP route ownership manifest regression step itself passed. No target firmware or physical-router validation is implied.
+- Exact-SHA WAN DHCP callback workflow #48542574361: PASS. Exact-SHA WAN route operation workflow #48542574451: PASS, including the DHCP route ownership manifest regression, all subsequent WAN route policies and the final route source/ordering check. No target firmware or physical-router validation is implied.
 
 ## 2026-12-10 — Exclude already-absent DHCP routes from rollback snapshots
 
