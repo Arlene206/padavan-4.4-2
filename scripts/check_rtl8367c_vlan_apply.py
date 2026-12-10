@@ -374,4 +374,25 @@ assert "lan_wan_bridge_iso_mode_status(" not in vlan_entry
 assert "lan_nvram_get_int_status(" not in vlan_entry_compact[:hardware_apply]
 
 assert workflow.count('"trunk/user/rc/src/net_lan.c"') >= 2
+# The WAN and LAN speed/flow selectors must be read under one lock
+# before the first PHY configuration operation.
+link_snapshot = function_body(lan_rc, "lan_switch_link_nvram_snapshot(")
+link_snapshot_compact = "".join(link_snapshot.split())
+link_begin = link_snapshot_compact.index("lan_dhcp_snapshot_begin(&transaction)")
+wan_link = link_snapshot_compact.index('"ether_link_wan"')
+wan_flow = link_snapshot_compact.index('"ether_flow_wan"')
+lan_link_template = link_snapshot_compact.index('"ether_link_lan%d"')
+lan_flow_template = link_snapshot_compact.index('"ether_flow_lan%d"')
+link_end = link_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
+assert link_begin < wan_link < wan_flow < lan_link_template < lan_flow_template < link_end
+assert "nvram_get_checked(" not in link_snapshot
+assert "lan_nvram_get_link_option_status(" not in link_snapshot
+
+link_entry = function_body(lan_rc, "switch_config_link(void)")
+link_entry_compact = "".join(link_entry.split())
+link_snapshot_call = link_entry_compact.index("lan_switch_link_nvram_snapshot(link_modes,flow_modes)")
+first_phy_write = link_entry_compact.index("phy_set_link_port(")
+assert link_snapshot_call < first_phy_write
+assert "lan_nvram_get_link_option_status(" not in link_entry
+
 print("RTL8367C VLAN apply status source contract: PASS")

@@ -390,28 +390,94 @@ lan_nvram_get_int_before_switch_apply(const char *param_name, int *value)
 }
 
 static int
-lan_nvram_get_link_option_status(const char *param_name, int minimum,
-                                 int maximum, int fallback, int *normalized)
+lan_nvram_snapshot_link_option_status(struct nvram_transaction *transaction,
+                                      const char *param_name, int minimum,
+                                      int maximum, int fallback,
+                                      int *normalized)
 {
-    char *stored_value = NULL;
-    int api_result, saved_errno, status;
+	char text[32] = {0};
+	int status;
 
-    if (!param_name || !param_name[0] || !normalized)
-        return EINVAL;
+	if (!transaction || !param_name || !param_name[0] || !normalized)
+		return EINVAL;
+	status = rc_wan_nvram_copy_value(lan_dhcp_snapshot_get, transaction,
+					param_name, text, sizeof(text));
+	if (status == 0)
+		status = rc_wan_nvram_legacy_int_range_status(
+			1, 0, text, minimum, maximum, fallback, normalized);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "cannot read switch link setting %s from one NVRAM snapshot (status=%d)",
+			   param_name, status);
+		errno = status;
+	}
+	return status;
+}
 
-    errno = 0;
-    api_result = nvram_get_checked(param_name, &stored_value);
-    saved_errno = errno;
-    status = rc_wan_nvram_legacy_int_range_status(
-        api_result, saved_errno, stored_value,
-        minimum, maximum, fallback, normalized);
-    if (status != 0) {
-        logmessage(LOGNAME,
-                   "cannot read switch link setting %s before hardware configuration (status=%d)",
-                   param_name, status);
-        errno = status;
-    }
-    return status;
+static int
+lan_switch_link_nvram_snapshot(int link_modes[BOARD_NUM_ETH_EPHY],
+                               int flow_modes[BOARD_NUM_ETH_EPHY])
+{
+	struct nvram_transaction transaction;
+	char param_name[20];
+	int status, end_status;
+	int i;
+
+	if (!link_modes || !flow_modes || BOARD_NUM_ETH_EPHY < 1)
+		return EINVAL;
+
+	status = lan_dhcp_snapshot_begin(&transaction);
+	if (status != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+
+	status = lan_nvram_snapshot_link_option_status(
+		&transaction, "ether_link_wan", SWAPI_LINK_SPEED_MODE_AUTO,
+		SWAPI_LINK_SPEED_MODE_FORCE_POWER_OFF,
+		SWAPI_LINK_SPEED_MODE_AUTO, &link_modes[0]);
+	if (status != 0)
+		goto snapshot_done;
+	status = lan_nvram_snapshot_link_option_status(
+		&transaction, "ether_flow_wan",
+		SWAPI_LINK_FLOW_CONTROL_TX_RX,
+		SWAPI_LINK_FLOW_CONTROL_DISABLE,
+		SWAPI_LINK_FLOW_CONTROL_TX_RX, &flow_modes[0]);
+	if (status != 0)
+		goto snapshot_done;
+
+	for (i = 0; i < BOARD_NUM_ETH_EPHY - 1; ++i) {
+		snprintf(param_name, sizeof(param_name), "ether_link_lan%d", i + 1);
+		status = lan_nvram_snapshot_link_option_status(
+			&transaction, param_name, SWAPI_LINK_SPEED_MODE_AUTO,
+			SWAPI_LINK_SPEED_MODE_FORCE_POWER_OFF,
+			SWAPI_LINK_SPEED_MODE_AUTO, &link_modes[i + 1]);
+		if (status != 0)
+			goto snapshot_done;
+
+		snprintf(param_name, sizeof(param_name), "ether_flow_lan%d", i + 1);
+		status = lan_nvram_snapshot_link_option_status(
+			&transaction, param_name, SWAPI_LINK_FLOW_CONTROL_TX_RX,
+			SWAPI_LINK_FLOW_CONTROL_DISABLE,
+			SWAPI_LINK_FLOW_CONTROL_TX_RX, &flow_modes[i + 1]);
+		if (status != 0)
+			goto snapshot_done;
+	}
+
+snapshot_done:
+	errno = 0;
+	end_status = lan_dhcp_snapshot_end(&transaction);
+	if (status == 0 && end_status != 0)
+		status = errno > 0 ? errno : EIO;
+	if (status != 0)
+		goto failed;
+	return 0;
+
+failed:
+	if (status <= 0)
+		status = EIO;
+	errno = status;
+	return status;
 }
 
 static int
@@ -1121,45 +1187,16 @@ switch_config_link(void)
     int operation_status;
     int read_status;
     int i;
-    char nvram_param[20];
 
     rc_bridge_init_status_reset(&link_status);
 
     /*
-     * Read the complete port configuration before changing any PHY. The old
-     * safe getter mapped NVRAM backend errors to zero, making an unavailable
-     * setting indistinguishable from the legacy AUTO/default value.
+     * Use one NVRAM generation for every port's speed and flow-control
+     * selector. No PHY changes are permitted until the snapshot is complete.
      */
-    read_status = lan_nvram_get_link_option_status(
-        "ether_link_wan", SWAPI_LINK_SPEED_MODE_AUTO,
-        SWAPI_LINK_SPEED_MODE_FORCE_POWER_OFF,
-        SWAPI_LINK_SPEED_MODE_AUTO, &link_modes[0]);
+    read_status = lan_switch_link_nvram_snapshot(link_modes, flow_modes);
     if (read_status != 0)
         return read_status;
-    read_status = lan_nvram_get_link_option_status(
-        "ether_flow_wan", SWAPI_LINK_FLOW_CONTROL_TX_RX,
-        SWAPI_LINK_FLOW_CONTROL_DISABLE,
-        SWAPI_LINK_FLOW_CONTROL_TX_RX, &flow_modes[0]);
-    if (read_status != 0)
-        return read_status;
-
-    for (i = 0; i < BOARD_NUM_ETH_EPHY-1; i++) {
-        snprintf(nvram_param, sizeof(nvram_param), "ether_link_lan%d", i+1);
-        read_status = lan_nvram_get_link_option_status(
-            nvram_param, SWAPI_LINK_SPEED_MODE_AUTO,
-            SWAPI_LINK_SPEED_MODE_FORCE_POWER_OFF,
-            SWAPI_LINK_SPEED_MODE_AUTO, &link_modes[i+1]);
-        if (read_status != 0)
-            return read_status;
-
-        snprintf(nvram_param, sizeof(nvram_param), "ether_flow_lan%d", i+1);
-        read_status = lan_nvram_get_link_option_status(
-            nvram_param, SWAPI_LINK_FLOW_CONTROL_TX_RX,
-            SWAPI_LINK_FLOW_CONTROL_DISABLE,
-            SWAPI_LINK_FLOW_CONTROL_TX_RX, &flow_modes[i+1]);
-        if (read_status != 0)
-            return read_status;
-    }
 
     /* No switch port is touched until every WAN/LAN selector is readable. */
     operation_status = phy_set_link_port(SWAPI_PORT_WAN, link_modes[0], flow_modes[0]);
