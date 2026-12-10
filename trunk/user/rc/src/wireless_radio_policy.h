@@ -603,7 +603,11 @@ wireless_apcli_start_cleanup_run(int primary_status,
 		return EINVAL;
 
 	*interface_status = ops->bring_interface_down(context);
-	*bridge_status = ops->detach_bridge(context);
+	*bridge_status = 0;
+	if (wireless_radio_interface_stop_succeeded(*interface_status)) {
+		*interface_status = 0;
+		*bridge_status = ops->detach_bridge(context);
+	}
 	status = wireless_radio_status_merge(primary_status, *interface_status);
 	return wireless_radio_status_merge(status, *bridge_status);
 }

@@ -34,7 +34,7 @@ wireless_apcli_test_detach(void *opaque)
 }
 
 static int
-test_apcli_rollback_attempts_both_steps_and_preserves_primary_error(void)
+test_apcli_rollback_keeps_bridge_when_interface_stop_fails(void)
 {
 	static const wireless_apcli_cleanup_ops_t ops = {
 		wireless_apcli_test_bring_down,
@@ -50,9 +50,9 @@ test_apcli_rollback_attempts_both_steps_and_preserves_primary_error(void)
 	context.detach_status = -EACCES;
 	status = wireless_apcli_start_cleanup_run(
 		-ENETDOWN, &ops, &context, &down_status, &detach_status);
-	if (status != -ENETDOWN || context.event_count != 2 ||
-	    context.events[0] != 1 || context.events[1] != 2 ||
-	    down_status != -EBUSY || detach_status != -EACCES)
+	if (status != -ENETDOWN || context.event_count != 1 ||
+	    context.events[0] != 1 || down_status != -EBUSY ||
+	    detach_status != 0)
 		return 1;
 
 	context.event_count = 0;
@@ -60,8 +60,30 @@ test_apcli_rollback_attempts_both_steps_and_preserves_primary_error(void)
 	context.detach_status = -EACCES;
 	status = wireless_apcli_start_cleanup_run(
 		0, &ops, &context, &down_status, &detach_status);
-	if (status != -EBUSY || context.event_count != 2 ||
-	    context.events[0] != 1 || context.events[1] != 2)
+	if (status != -EBUSY || context.event_count != 1 ||
+	    context.events[0] != 1 || detach_status != 0)
+		return 1;
+
+	/* A confirmed-down interface is detached, and detach errors are kept. */
+	context.event_count = 0;
+	context.down_status = 0;
+	context.detach_status = -EACCES;
+	status = wireless_apcli_start_cleanup_run(
+		0, &ops, &context, &down_status, &detach_status);
+	if (status != -EACCES || context.event_count != 2 ||
+	    context.events[0] != 1 || context.events[1] != 2 ||
+	    down_status != 0 || detach_status != -EACCES)
+		return 1;
+
+	/* ENODEV is an already-down interface and may safely be detached. */
+	context.event_count = 0;
+	context.down_status = ENODEV;
+	context.detach_status = 0;
+	status = wireless_apcli_start_cleanup_run(
+		0, &ops, &context, &down_status, &detach_status);
+	if (status != 0 || context.event_count != 2 ||
+	    context.events[0] != 1 || context.events[1] != 2 ||
+	    down_status != 0 || detach_status != 0)
 		return 1;
 
 	return wireless_apcli_start_cleanup_run(
@@ -1874,7 +1896,7 @@ int
 main(void)
 {
 	if (test_wireless_radio_mode_x_status() ||
-	    test_apcli_rollback_attempts_both_steps_and_preserves_primary_error() ||
+	    test_apcli_rollback_keeps_bridge_when_interface_stop_fails() ||
 	    test_apcli_cleanup_normalizes_absent_interface_and_bridge() ||
 	    test_apcli_wisp_config_fails_closed() ||
 	    test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed() ||

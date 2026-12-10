@@ -561,10 +561,15 @@ wireless_apcli_start_fail(const char *ifname, int bridge_managed,
 	cleanup_status = wireless_apcli_start_cleanup_run(
 		primary_status, &cleanup_ops, &context,
 		&interface_status, &bridge_status);
-	if (interface_status != 0)
+	if (interface_status != 0) {
 		logmessage(LOGNAME,
 			   "AP-client startup rollback could not bring %s down (status=%d)",
 			   ifname, interface_status);
+		if (bridge_managed)
+			logmessage(LOGNAME,
+				   "keeping %s attached to %s because interface-down was not confirmed",
+				   ifname, IFNAME_BR);
+	}
 	if (bridge_status != 0)
 		logmessage(LOGNAME,
 			   "AP-client startup rollback could not detach %s from %s (status=%d)",

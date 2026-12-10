@@ -1815,6 +1815,25 @@ jobs:
               (rc / "tests/wireless_radio_policy.c").read_text()
           )
 
+          # APCLI rollback must not detach a bridge port unless the VIF-down
+          # request is confirmed. A failed stop retains bridge membership.
+          apcli_cleanup = function_body(
+              policy, "wireless_apcli_start_cleanup_run(int primary_status,"
+          )
+          compact_apcli_cleanup = "".join(apcli_cleanup.split())
+          down_pos = compact_apcli_cleanup.index("ops->bring_interface_down(context)")
+          guard_pos = compact_apcli_cleanup.index(
+              "if(wireless_radio_interface_stop_succeeded(*interface_status))"
+          )
+          detach_pos = compact_apcli_cleanup.index("ops->detach_bridge(context)")
+          assert down_pos < guard_pos < detach_pos
+          assert "*bridge_status=0;" in compact_apcli_cleanup
+          assert "test_apcli_rollback_keeps_bridge_when_interface_stop_fails" in (
+              (rc / "tests/wireless_radio_policy.c").read_text()
+          )
+          apcli_fail = function_body(source, "wireless_apcli_start_fail(")
+          assert "keeping %s attached to %s because interface-down was not confirmed" in apcli_fail
+
           # The periodic iNIC health check must surface failed recovery commands.
           inic_check = function_body(source, "check_inic_mii_rebooted(void)")
           assert "int\ncheck_inic_mii_rebooted(void)" in source
