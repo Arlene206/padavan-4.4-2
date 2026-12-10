@@ -1,3 +1,9 @@
+## 2026-12-10 — Align Samba HMAC-SHA256 digest declaration with implementation
+
+- The exact XY-C1 build log exposed a second Samba 3.6.25 API mismatch: `hmacsha256.h` declared the output as `uint8_t digest[20]`, while `hmacsha256.c` defines the output with `SHA256_DIGEST_LENGTH` (32). GCC emitted `-Warray-parameter`. Array parameters decay to pointers in C, so this is not claimed as an observed runtime overwrite; it is an incorrect public buffer-size contract that can mislead callers and warnings.
+- Added patch 504 to declare `digest[SHA256_DIGEST_LENGTH]`, relying on the SHA-256 header already included immediately before `hmacsha256.h` by Samba's `crypto.h`. Added an exact patch-contract checker and wired it into the Samba host workflow. XY-C1 validation is triggered by the existing `trunk/user/samba36/**` production-source filter.
+- Exact host checker and firmware build validation are pending on the new source SHA.
+---
 ## 2026-12-10 — Fix Samba TSocket truncation of 5-digit numeric service ports
 
 - The exact XY-C1 Build/TRX log for production source `e6abb277437cb0c93f72af40faac68654ab9e762` reported `-Wformat-truncation` in Samba 3.6.25 `lib/tsocket/tsocket_bsd.c`. The function accepts a `uint16_t`, stores into `char port_str[6]`, but passed `sizeof(port_str) - 1` (5) to `snprintf`; therefore ports 10000–65535 were truncated to four digits before numeric-service resolution (for example, 65535 became 6553).

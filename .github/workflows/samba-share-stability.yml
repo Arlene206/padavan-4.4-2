@@ -43,6 +43,8 @@ on:
       - "trunk/user/samba36/patches/503-fix-tsocket-service-port-format.patch"
       - "trunk/user/samba36/tests/tsocket_port_format.c"
       - "scripts/check_samba_tsocket_port.py"
+      - "trunk/user/samba36/patches/504-fix-hmacsha256-digest-contract.patch"
+      - "scripts/check_samba_hmacsha256_api.py"
   pull_request:
     paths:
       - ".github/workflows/samba-share-stability.yml"
@@ -85,6 +87,8 @@ on:
       - "trunk/user/samba36/patches/503-fix-tsocket-service-port-format.patch"
       - "trunk/user/samba36/tests/tsocket_port_format.c"
       - "scripts/check_samba_tsocket_port.py"
+      - "trunk/user/samba36/patches/504-fix-hmacsha256-digest-contract.patch"
+      - "scripts/check_samba_hmacsha256_api.py"
 jobs:
   samba-config:
     runs-on: ubuntu-latest
@@ -928,3 +932,5 @@ jobs:
             /tmp/samba-tsocket-port-format
       - name: Verify Samba TSocket port patch contract
         run: python3 scripts/check_samba_tsocket_port.py
+      - name: Verify Samba HMAC-SHA256 digest declaration
+        run: python3 scripts/check_samba_hmacsha256_api.py
