@@ -40,8 +40,6 @@ wan_ipv4_literal_is_usable_unicast(const char *text)
 	       wan_ipv4_address_is_usable_unicast(&address);
 }
 
-#endif /* WAN_IPV4_ENDPOINT_POLICY_H */
-
 
 /*
  * WAN route snapshots may contain an empty gateway or the all-zero direct
@@ -58,3 +56,5 @@ wan_ipv4_gateway_snapshot_status(const char *text)
 		return 0;
 	return wan_ipv4_literal_is_usable_unicast(text) ? 0 : EINVAL;
 }
+
+#endif /* WAN_IPV4_ENDPOINT_POLICY_H */
