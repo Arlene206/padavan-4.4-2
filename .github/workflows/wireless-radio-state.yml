@@ -1537,17 +1537,29 @@ jobs:
               assert peer_gate in body, f"{name}: DBDC peer startup failures must be propagated"
               peer_pos = body.index(peer_gate)
               peer_failure = body.index("return -1;", peer_pos)
-              # The primary radio's authenticator is already running; peer
-              # authentication is not launched until all peer interfaces start.
-              auth_cleanup = "if (" + own_auth.replace("start_", "stop_", 1) + " != 0)"
-              assert peer_pos < body.index(auth_cleanup, peer_pos) < peer_failure
+              # The primary authenticator is already running when peer
+              # startup begins. Capture peer and primary daemon-stop outcomes,
+              # then merge both into rollback before deciding fail-closed.
+              own_band = "wl" if name == "restart_wifi_wl" else "rt"
+              peer_band = "rt" if name == "restart_wifi_wl" else "wl"
+              peer_auth_cleanup = f"auth_peer_cleanup_status = stop_8021x_{peer_band}();"
+              own_auth_cleanup = f"auth_daemon_cleanup_status = stop_8021x_{own_band}();"
+              peer_auth_pos = body.index(peer_auth_cleanup, peer_pos)
+              own_auth_pos = body.index(own_auth_cleanup, peer_auth_pos)
+              assert peer_pos < peer_auth_pos < own_auth_pos < peer_failure
               peer_cleanup_assignment = "rollback_status = " + peer_stop + ";"
-              peer_cleanup_pos = body.index(peer_cleanup_assignment, peer_pos)
+              peer_cleanup_pos = body.index(peer_cleanup_assignment, own_auth_pos)
               peer_cleanup_guard = body.index(
                   "wireless_restart_start_failure_requires_guest_fail_closed(",
                   peer_cleanup_pos,
               )
               assert peer_cleanup_pos < peer_cleanup_guard < peer_failure
+              for status_name in ("auth_daemon_cleanup_status", "auth_peer_cleanup_status"):
+                  merge = (
+                      "wireless_restart_rollback_status(rollback_status,"
+                      + status_name + ")"
+                  )
+                  assert merge in "".join(body[peer_cleanup_pos:peer_cleanup_guard].split())
 
           assert (
               "wireless_restart_start_failure_requires_guest_fail_closed" in notification_policy
