@@ -28,9 +28,12 @@ INSERTED = [
     "\t\treturn;",
     "\t}",
 ]
+TRAILING = [
+    "",
+    "for(fsp = file_find_di_first(conn->sconn, lck->id); fsp;",
+    "    fsp = file_find_di_next(fsp)) {",
+]
 FOLLOWING = [
-    "\tfor (fsp = file_find_di_first(conn->sconn, lck->id); fsp;",
-    "\t    fsp = file_find_di_next(fsp)) {",
     "\t\t/* local file-handle scan */",
     "\t}",
     "",
@@ -46,19 +49,19 @@ def validate_patch(patch_text: str) -> None:
     assert lines[:3] == [
         "--- a/source3/smbd/reply.c",
         "+++ b/source3/smbd/reply.c",
-        "@@ -5828,4 +5828,12 @@",
+        "@@ -5828,7 +5828,15 @@",
     ]
-    assert lines[3:] == [
+    expected = [
         " " + CONTEXT[0],
         " " + CONTEXT[1],
         " " + CONTEXT[2],
         "-" + OLD_DECL,
-    ] + ["+" + line for line in INSERTED]
+    ] + ["+" + line for line in INSERTED] + [" " + line for line in TRAILING]
+    assert lines[3:] == expected
 
 
 def verify_patch_applies(patch_text: str) -> None:
-    # Keep the declaration at the vendor line number and model the empty-local-
-    # FSP case: hash computation precedes the loop that can update local FSPs.
+    # The trailing context pins the hunk to the real declaration-to-loop boundary.
     with tempfile.TemporaryDirectory(prefix="samba-rename-name-hash-") as tmp:
         root = Path(tmp)
         source = root / "source3/smbd/reply.c"
@@ -66,27 +69,37 @@ def verify_patch_applies(patch_text: str) -> None:
         fixture = (
             ["/* unrelated source context */"] * 5827
             + CONTEXT
+            + TRAILING
             + FOLLOWING
         )
         source.write_text("\n".join(fixture) + "\n", encoding="utf-8")
 
-        for args in (["--dry-run"], []):
-            result = subprocess.run(
-                ["patch"] + args + ["--batch", "-p1"],
-                input=patch_text,
-                text=True,
-                cwd=root,
-                capture_output=True,
-                check=False,
-            )
-            assert result.returncode == 0, result.stdout + result.stderr
+        dry_run = subprocess.run(
+            ["patch", "--dry-run", "--batch", "-p1"],
+            input=patch_text,
+            text=True,
+            cwd=root,
+            capture_output=True,
+            check=False,
+        )
+        assert dry_run.returncode == 0, dry_run.stdout + dry_run.stderr
+
+        applied = subprocess.run(
+            ["patch", "--batch", "-p1"],
+            input=patch_text,
+            text=True,
+            cwd=root,
+            capture_output=True,
+            check=False,
+        )
+        assert applied.returncode == 0, applied.stdout + applied.stderr
 
         result = source.read_text(encoding="utf-8").splitlines()
         start = result.index(CONTEXT[0])
-        loop = result.index(FOLLOWING[0])
-        rename_call = result.index(FOLLOWING[6])
+        loop = result.index(TRAILING[1])
+        rename_call = result.index(FOLLOWING[4])
         hash_call = result.index(INSERTED[3])
-        assert result[start + 3:start + 12] == INSERTED
+        assert result[start + 3:start + 3 + len(INSERTED)] == INSERTED
         assert hash_call < loop < rename_call, (
             "destination hash must be computed outside and before the local FSP scan"
         )

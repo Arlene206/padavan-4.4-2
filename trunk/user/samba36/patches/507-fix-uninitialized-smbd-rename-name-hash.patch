@@ -1,6 +1,6 @@
 --- a/source3/smbd/reply.c
 +++ b/source3/smbd/reply.c
-@@ -5828,4 +5828,12 @@
+@@ -5828,7 +5828,15 @@
  	files_struct *fsp;
  	bool did_rename = False;
  	NTSTATUS status;
@@ -14,3 +14,6 @@
 +		DEBUG(0, ("rename_open_files: file_name_hash failed\n"));
 +		return;
 +	}
+ 
+ for(fsp = file_find_di_first(conn->sconn, lck->id); fsp;
+     fsp = file_find_di_next(fsp)) {

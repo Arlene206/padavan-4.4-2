@@ -22,10 +22,9 @@
 
 ## 2026-12-10 — Compute Samba rename hash independently of local FSPs
 
-- Review of Samba 3.6.25's `rename_share_filename()` showed that it assigns `se->name_hash = new_name_hash` to matching remote share entries unconditionally. Merely initializing `new_name_hash` to zero removes undefined behavior but corrupts remote name hashes whenever the local smbd has no matching open FSP.
-- Patch 507 now calls the same `file_name_hash(conn, smb_fname_str_dbg(smb_fname_dst), ...)` path used by `fsp_set_smb_fname()` before iterating local FSPs. This yields the correct destination hash even when the local loop runs zero times; allocation/hash failure aborts propagation rather than publishing an invalid value.
-- Expanded the host checker to apply the patch and verify hash calculation occurs before the local FSP loop and the remote propagation call remains unconditional.
-
+- Review of Samba 3.6.25's `rename_share_filename()` showed that it assigns `se->name_hash = new_name_hash` to matching remote share entries unconditionally. Initializing the hash to zero would corrupt remote name hashes whenever the local smbd has no matching open FSP.
+- Patch 507 computes the destination hash with `file_name_hash(conn, smb_fname_str_dbg(smb_fname_dst), ...)` before iterating local FSPs. This is the same hash path used by `fsp_set_smb_fname()`, so the correct destination hash is available even when the local loop is empty; hash allocation failure aborts propagation.
+- The regression patch now includes the real declaration-to-loop trailing context, and the host checker verifies dry-run and actual application plus ordering before the remote share-mode propagation call.
 ---
 
 ## 2026-12-10 — Avoid stale BSS pointers after wpa_supplicant realloc
