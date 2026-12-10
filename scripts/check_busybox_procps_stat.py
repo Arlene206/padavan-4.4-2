@@ -363,7 +363,7 @@ require("test_network_protocol_names_match_procfs_table_paths" in fuser_test,
 print("BusyBox fuser procfs network-table path contract: PASS")
 
 
-// killall5 must not undo a process stop that this invocation did not establish.
+# killall5 must not undo a process stop that this invocation did not establish.
 kill_source = (ROOT / "trunk/user/busybox/busybox-1.24.x/procps/kill.c").read_text()
 kill_main_start = kill_source.index("int kill_main(")
 killall5_start = kill_source.index("if (killall5) {", kill_main_start)
