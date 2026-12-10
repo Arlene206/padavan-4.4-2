@@ -1538,15 +1538,13 @@ jobs:
               peer_pos = body.index(peer_gate)
               peer_failure = body.index("return -1;", peer_pos)
               # The primary authenticator is already running when peer
-              # startup begins. Capture peer and primary daemon-stop outcomes,
-              # then merge both into rollback before deciding fail-closed.
+              # interface startup begins. Its stop result must be merged with
+              # the peer-interface cleanup before any fail-closed decision.
               own_band = "wl" if name == "restart_wifi_wl" else "rt"
               peer_band = "rt" if name == "restart_wifi_wl" else "wl"
-              peer_auth_cleanup = f"auth_peer_cleanup_status = stop_8021x_{peer_band}();"
               own_auth_cleanup = f"auth_daemon_cleanup_status = stop_8021x_{own_band}();"
-              peer_auth_pos = body.index(peer_auth_cleanup, peer_pos)
-              own_auth_pos = body.index(own_auth_cleanup, peer_auth_pos)
-              assert peer_pos < peer_auth_pos < own_auth_pos < peer_failure
+              own_auth_pos = body.index(own_auth_cleanup, peer_pos)
+              assert peer_pos < own_auth_pos < peer_failure
               peer_cleanup_assignment = "rollback_status = " + peer_stop + ";"
               peer_cleanup_pos = body.index(peer_cleanup_assignment, own_auth_pos)
               peer_cleanup_guard = body.index(
@@ -1554,12 +1552,49 @@ jobs:
                   peer_cleanup_pos,
               )
               assert peer_cleanup_pos < peer_cleanup_guard < peer_failure
-              for status_name in ("auth_daemon_cleanup_status", "auth_peer_cleanup_status"):
-                  merge = (
-                      "wireless_restart_rollback_status(rollback_status,"
-                      + status_name + ")"
-                  )
-                  assert merge in "".join(body[peer_cleanup_pos:peer_cleanup_guard].split())
+              own_auth_merge = (
+                  "wireless_restart_rollback_status(rollback_status,"
+                  "auth_daemon_cleanup_status)"
+              )
+              assert own_auth_merge in "".join(
+                  body[peer_cleanup_pos:peer_cleanup_guard].split()
+              )
+
+              # The peer authenticator is started only after peer interfaces.
+              # If that start fails, both authenticators are explicitly stopped
+              # and both outcomes participate in the shared rollback status.
+              peer_auth_start = "auth_start_status = " + peer_auth + ";"
+              peer_auth_start_pos = body.index(peer_auth_start, peer_failure)
+              peer_auth_failure_pos = body.index(
+                  "if (auth_start_status != 0) {", peer_auth_start_pos
+              )
+              peer_auth_cleanup = f"auth_peer_cleanup_status = stop_8021x_{peer_band}();"
+              peer_auth_cleanup_pos = body.index(
+                  peer_auth_cleanup, peer_auth_failure_pos
+              )
+              own_auth_cleanup_pos = body.index(
+                  own_auth_cleanup, peer_auth_cleanup_pos
+              )
+              peer_auth_return = body.index("return -1;", peer_auth_failure_pos)
+              assert (
+                  peer_auth_start_pos < peer_auth_failure_pos
+                  < peer_auth_cleanup_pos < own_auth_cleanup_pos < peer_auth_return
+              )
+              peer_auth_rollback = "".join(
+                  body[peer_auth_failure_pos:peer_auth_return].split()
+              )
+              assert (
+                  "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status)"
+                  in peer_auth_rollback
+              )
+              assert (
+                  "wireless_restart_rollback_status(rollback_status,auth_peer_cleanup_status)"
+                  in peer_auth_rollback
+              )
+              assert (
+                  "wireless_restart_start_failure_requires_guest_fail_closed("
+                  in peer_auth_rollback
+              )
 
           assert (
               "wireless_restart_start_failure_requires_guest_fail_closed" in notification_policy
