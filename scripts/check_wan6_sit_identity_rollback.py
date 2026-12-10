@@ -77,6 +77,15 @@ int after(void) { return 1; }
 
 def main() -> None:
     verify_function_body_scanner()
+    identity_callback = "wan6_identity_set_value(void *context, int unit,"
+    callback_declarations = [
+        match.start() for match in re.finditer(re.escape(identity_callback), SOURCE)
+    ]
+    sit_start = SOURCE.index("int start_sit_tunnel(")
+    assert len(callback_declarations) == 2
+    assert callback_declarations[0] < sit_start < callback_declarations[1], (
+        "SIT startup must see a prototype for its NVRAM identity callback before use"
+    )
     sit = function_body(SOURCE, "int start_sit_tunnel(")
     wan_up = function_body(SOURCE, "int wan6_up(")
     assert "identity_publish_attempted = 1;" in sit
