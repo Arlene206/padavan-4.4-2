@@ -82,6 +82,15 @@ int main(void)
                                            ifname, sizeof(ifname), NULL),
               "null address output rejected");
 
+        check(bcrelay_discovery_should_retry_ioctl(EINTR, 0),
+              "first interrupted discovery ioctl is retried");
+        check(bcrelay_discovery_should_retry_ioctl(EINTR, 7),
+              "last permitted interrupted discovery ioctl retry is allowed");
+        check(!bcrelay_discovery_should_retry_ioctl(EINTR, 8),
+              "interrupted discovery ioctl retry budget is bounded");
+        check(!bcrelay_discovery_should_retry_ioctl(EIO, 0),
+              "non-interruption discovery ioctl errors are not retried");
+
         check(bcrelay_discovery_ioctl_error_is_transient(ENODEV),
               "removed interface is retried");
         check(bcrelay_discovery_ioctl_error_is_transient(ENXIO),
@@ -258,6 +267,10 @@ def main() -> None:
             raise AssertionError("explicit IPsec discovery precedence missing: " + needle)
     if source.count("bcrelay_discovery_ioctl_error_is_transient(saved_errno)") < 5:
         raise AssertionError("expected transient interface-race handling for all discovery ioctls")
+    if source.count("bcrelay_discovery_ioctl_retry(s,") != 6:
+        raise AssertionError("all six interface-discovery ioctls must use bounded EINTR retry")
+    if "if (!bcrelay_discovery_should_retry_ioctl(errno, retries))" not in source:
+        raise AssertionError("discovery ioctl wrapper must stop retrying after the shared budget")
     if source.count("continue;") < 5:
         raise AssertionError("transient discovery errors must skip only the current interface")
     if '#include "bcrelay_daemon_policy.h"' not in source:

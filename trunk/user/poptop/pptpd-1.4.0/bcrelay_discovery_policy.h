@@ -52,6 +52,19 @@ static inline int bcrelay_parse_ipsec_option(const char *option,
 }
 
 /*
+ * Bounded EINTR retry budget for interface discovery ioctls. Eight retries
+ * allow normal signal delivery without making a broken driver loop forever.
+ */
+#define BCRELAY_DISCOVERY_MAX_EINTR_RETRIES 8U
+
+static inline int
+bcrelay_discovery_should_retry_ioctl(int error_number, unsigned int retries)
+{
+    return error_number == EINTR &&
+           retries < BCRELAY_DISCOVERY_MAX_EINTR_RETRIES;
+}
+
+/*
  * Interface enumeration races with network-manager/PPP state changes. Treat
  * disappearance, link-down and not-yet-configured IPv4 addresses as a retry
  * on the next discovery cycle; unexpected ioctl failures remain fatal.

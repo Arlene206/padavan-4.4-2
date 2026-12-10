@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-10 — Bound retries for interrupted BCrelay interface ioctls
+
+- Interface discovery treated every `EINTR` from `SIOCGIFCONF` or a per-interface ioctl as a fatal error (or, after the prior churn handling, skipped the affected interface). Signal delivery can interrupt these ioctls without indicating that the interface disappeared.
+- Added a shared eight-retry EINTR policy and routed all six discovery ioctl call sites through one bounded wrapper. Real interface-churn errors still skip the incomplete interface; unexpected failures remain fail-closed, and repeated interruption cannot spin forever.
+- Extended the GNU89 ASan/UBSan discovery policy regression to test the first/last permitted retry, exhausted budget and non-EINTR rejection; source contracts ensure every discovery ioctl uses the wrapper. Exact-head PoPToP and XY-C1 validation pending.
+
+---
+
 ## 2026-12-10 — Keep BCrelay alive across transient interface-discovery races
 
 - Interface enumeration can become stale between `SIOCGIFCONF` and per-device ioctls. A disappearing PPP/Ethernet/IPsec interface or one whose IPv4 address is not ready could make `SIOCGIFFLAGS`, `SIOCGIFINDEX`, `SIOCGIFADDR` or `SIOCGIFDSTADDR` fail and terminate the entire relay daemon.
