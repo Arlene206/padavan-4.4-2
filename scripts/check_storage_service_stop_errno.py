@@ -43,7 +43,6 @@ assert "errno=stop_errno;" in samba
 for signature, probe in (
     ("stop_dms_locked(void)", "is_dms_run()"),
     ("stop_itunes_locked(void)", "is_itunes_run()"),
-    ("stop_torrent_locked(void)", "is_torrent_run()"),
 ):
     stopped = "".join(body(signature).split())
     assert stopped.index("errno=0;command_status=kill_services(") < stopped.index(
@@ -52,6 +51,22 @@ for signature, probe in (
     assert f"final_state={probe};" in stopped
     assert "probe_errno=errno;" in stopped
     assert "errno=storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno);" in stopped
+
+# Transmission and Aria2 both delegate stop to strict shell identity controllers.
+transmission_probe = "".join(body("is_torrent_run(void)").split())
+assert 'command_status=eval("/usr/bin/transmission.sh","status");' in transmission_probe
+assert "returnPROCESS_PRESENCE_RUNNING;" in transmission_probe
+assert "returnPROCESS_PRESENCE_ABSENT;" in transmission_probe
+assert "returnPROCESS_PRESENCE_UNKNOWN;" in transmission_probe
+transmission_stopped = "".join(body("stop_torrent_locked(void)").split())
+assert 'errno=0;command_status=eval("/usr/bin/transmission.sh","stop");' in transmission_stopped
+assert transmission_stopped.index('errno=0;command_status=eval("/usr/bin/transmission.sh","stop");') < transmission_stopped.index(
+    "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+)
+assert "final_state=is_torrent_run();" in transmission_stopped
+assert "probe_errno=errno;" in transmission_stopped
+assert "errno=storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno);" in transmission_stopped
+assert "kill_services(" not in transmission_stopped
 
 # Aria2 deliberately uses its stricter executable/config/argv identity gate.
 aria_probe = "".join(body("is_aria_run(void)").split())

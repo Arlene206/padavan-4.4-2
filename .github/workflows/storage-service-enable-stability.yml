@@ -67,7 +67,7 @@ jobs:
           for signature, service, process_probe, support_probe, link_mutation, support_first in (
               ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "dms", "process_state=is_dms_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)", False),
               ("run_itunes_with_enable_state(int service_enabled)", "itunes", "process_state=is_itunes_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)", False),
-              ("run_torrent_with_enable_state(int *started, int service_enabled)", "torrent", "process_state=is_torrent_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)", False),
+              ("run_torrent_with_enable_state(int *started, int service_enabled)", "torrent", "process_state=is_torrent_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)", True),
               ("run_aria_with_enable_state(int *started, int service_enabled)", "aria", "process_state=is_aria_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)", True),
           ):
               fn = body(source, signature)
