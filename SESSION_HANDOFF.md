@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Checkpoint parent `main`: `9f77e8c24df74ec610d63c286dddac7660b8eabe` — `fix(ci): assert direct inittab reap queue drain`.
+- Checkpoint parent `main`: `8e2ea476d313160e2df5990a39e61fb34f122d7b` — `fix(busybox): preserve timeout countdown across signals`.
 - One-time startup recovery already completed. Backup `backup/pre-plugin-overhaul-2026-11-14` was verified earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat that audit or alter the snapshot without concrete need.
 - Work remains on `main`. No branch, PR, reset, force push or force update. Multi-file updates use one complete Git tree/commit and a non-forced compare-and-swap `update_ref` with the observed expected SHA.
 - Preserve routing invariants: restore only lock-captured owner-manifest entries; never infer routes from NVRAM option strings; never resurrect absent routes; preserve `dr_enable_x`; restore legacy gateway routes only after the exact delete succeeded; retain incomplete persisted snapshots for retry.
@@ -26,7 +26,9 @@ Completed bounded task: a later inittab reload now cancels and reaps the prior d
 
 Completed bounded task: PID 1's delayed-KILL cancellation now drains queued SIGTSTP-handler reaps under an outer SIGTSTP block before signalling the tracked timer child; mask, drain, and restore errors fail closed. An EINTR-aware exact-child wait services urgent shutdown/restart events through `check_delayed_wait_signals()` while preserving deferred HUP/Ctrl-Alt-Del handling. Production commit `7ed866c91cd8e4841ccbaf91db77bdf2f281f16f`; host regression compiled and passed with GNU89/`-Werror`/ASan/UBSan. The first exact PID1 run #48581472574 exposed only a stale source-checker assertion expecting `flush_pending_reaped_children()` inside reload; checker follow-up `9f77e8c24df74ec610d63c286dddac7660b8eabe` corrected the assertion to match the direct masked queue drain. Exact PID1 run #48581801064 PASS; process inventory #48581472776 PASS; AI handoff #48581472690 PASS; BusyBox tar #48581801335 PASS. HTTPD #48581801191 and XY-C1 firmware #48581472880: see current exact-SHA status below.
 
-Active bounded task: fix BusyBox `timeout` countdown drift when the monitor's `sleep(1)` is interrupted by a caught signal. Its return value reports the unslept remainder; decrementing the countdown immediately can send TERM early after repeated interruptions. The production loop should complete each one-second interval before decrementing, with a GNU89/`-Werror`/ASan/UBSan fake-sleep regression and an exact source contract.
+Completed bounded task: BusyBox `timeout` now consumes the unslept remainder from interrupted `sleep(1)` calls before decrementing its countdown. A repeated signal can no longer make the monitor send TERM before the configured interval expires. Production commit `8e2ea476d313160e2df5990a39e61fb34f122d7b`; GNU89/`-Werror`/ASan/UBSan fake-sleep fixture and exact production source contract both PASS in BusyBox timeout run #48583339644. The same SHA also passed process inventory #48583339583, procps stat parser #48583339496, HTTPD #48583339623, NVRAM #48583339711 and USB hotplug #48583339791. XY-C1 firmware #48583339613 remains in `Build XY-C1` (step 49); TRX verification and artifact upload are still pending, so no build result is claimed.
+
+Active bounded task: inspect the XY-C1 build for the current main SHA and continue the BusyBox procps process-name scan audit from `find_pid_by_name()` through its revalidation and incomplete-snapshot error paths. Keep any new change bounded to a reproducible correctness defect, with a GNU89/`-Werror`/ASan/UBSan regression and exact source contract.
 
 ### Completed production work
 
@@ -73,10 +75,10 @@ Active bounded task: fix BusyBox `timeout` countdown drift when the monitor's `s
 
 ## Exact first action for the next GPT
 
-1. Confirm exact-SHA PID1 run #48581801064 remains PASS (9/9) and inspect any pending exact-head workflow results: HTTPD #48581801191 and XY-C1 firmware #48581472880.
-2. Keep the PID1 cancellation invariants intact: outer SIGTSTP mask → direct queue drain → mark queued children → cancel/reap timer → parse inittab; urgent shutdown/restart must be serviced after every waitpid EINTR, while HUP/Ctrl-Alt-Del remain deferred.
-3. Implement the BusyBox `timeout` interrupted-sleep countdown fix. Verify the timer loop waits each full one-second interval via the unslept remainder before decrementing and retains the existing PID-generation/final-signal checks.
-4. Keep the separate procfs generation read plus `kill()` check/action race explicit; do not claim pidfd-level atomicity. Keep the asynchronous zcip callback-status item unproven and do not add an arbitrary timeout or foreground conversion.
+1. Inspect exact-SHA XY-C1 firmware run #48583339613 for main `8e2ea476d313160e2df5990a39e61fb34f122d7b`; check the `Build XY-C1`, TRX verification and artifact-upload steps. Do not report a firmware pass until all finish successfully.
+2. Continue the bounded BusyBox procps name-scan audit at `find_pid_by_name()`: verify complete `/proc` enumeration, stable PID-generation and argv revalidation, error propagation and allocation cleanup. Add tests/fixes only for a reproducible defect.
+3. Preserve current lifecycle invariants: PID1 drains deferred SIGTSTP reaps before any subsequent fork, and timeout monitor waits the full unslept remainder before countdown decrement. The procfs generation read followed by `kill()` remains a userspace check/action pair, not atomic pidfd signalling on Linux 4.4.
+4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
 
@@ -87,6 +89,8 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Continue the same development line across conversations. Use Git data APIs to create all blobs, one tree, one atomic main commit for each logical slice; use a non-forced compare-and-swap update. Before context exhaustion, finish or record the bounded slice, exact SHA, tests, CI results and next action. Do not ask the user what to do next.
 
 ## Source commits completed in this session
+
+- `8e2ea476d313160e2df5990a39e61fb34f122d7b` — `fix(busybox): preserve timeout countdown across signals`; use a remainder-aware full-interval sleep helper in the timeout grandchild, with injected repeated-interruption tests and production source assertions. Exact BusyBox timeout #48583339644 PASS; process inventory #48583339583, procps stat #48583339496, HTTPD #48583339623, NVRAM #48583339711 and USB hotplug #48583339791 PASS. XY-C1 #48583339613 remained in `Build XY-C1` at checkpoint; TRX and artifact steps pending.
 
 - `bc5303290c419731e724f3b76837ac29e4bd6fe5` — `fix(busybox): cancel stale init kill timers on reload`; track the delayed SIGKILL timer child in PID 1, cancel/reap it before the next inittab parse, clear tracking on every reaped child, and add GNU89/`-Werror`/ASan/UBSan policy tests plus production source contracts.
 - `8135f6a0deaa7b7739993452fd9857b3a7571552` — `fix(ci): use Python comments in init timer contract`; checker-only correction after exact-SHA run #48577405402 exposed a Python syntax error.
@@ -164,10 +168,10 @@ Continue the same development line across conversations. Use Git data APIs to cr
 
 ## Exact first action for the next GPT
 
-1. Confirm exact-SHA PID1 run #48581801064 remains PASS (9/9) and inspect any pending exact-head workflow results: HTTPD #48581801191 and XY-C1 firmware #48581472880.
-2. Keep the PID1 cancellation invariants intact: outer SIGTSTP mask → direct queue drain → mark queued children → cancel/reap timer → parse inittab; urgent shutdown/restart must be serviced after every waitpid EINTR, while HUP/Ctrl-Alt-Del remain deferred.
-3. Implement the BusyBox `timeout` interrupted-sleep countdown fix. Verify the timer loop waits each full one-second interval via the unslept remainder before decrementing and retains the existing PID-generation/final-signal checks.
-4. Keep the separate procfs generation read plus `kill()` check/action race explicit; do not claim pidfd-level atomicity. Keep the asynchronous zcip callback-status item unproven and do not add an arbitrary timeout or foreground conversion.
+1. Inspect exact-SHA XY-C1 firmware run #48583339613 for main `8e2ea476d313160e2df5990a39e61fb34f122d7b`; check the `Build XY-C1`, TRX verification and artifact-upload steps. Do not report a firmware pass until all finish successfully.
+2. Continue the bounded BusyBox procps name-scan audit at `find_pid_by_name()`: verify complete `/proc` enumeration, stable PID-generation and argv revalidation, error propagation and allocation cleanup. Add tests/fixes only for a reproducible defect.
+3. Preserve current lifecycle invariants: PID1 drains deferred SIGTSTP reaps before any subsequent fork, and timeout monitor waits the full unslept remainder before countdown decrement. The procfs generation read followed by `kill()` remains a userspace check/action pair, not atomic pidfd signalling on Linux 4.4.
+4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
 

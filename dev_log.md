@@ -1,3 +1,13 @@
+## 2026-12-10 — Preserve BusyBox timeout countdown across caught signals
+
+- Parent main: `0953b2dde7bbde5ef4c6c65757443b4b7c6384f3`. Production commit: `8e2ea476d313160e2df5990a39e61fb34f122d7b`.
+- Fixed a real countdown drift: timeout monitor now repeats `sleep()` with the returned unslept remainder until one full second elapses, then decrements the configured timeout. Parent-generation revalidation and the final signal check remain unchanged.
+- Exact BusyBox timeout workflow #48583339644 PASS (compile, exercise and production source contract); process inventory #48583339583 PASS; procps stat parser #48583339496 PASS; HTTPD #48583339623 PASS; NVRAM #48583339711 PASS; USB hotplug #48583339791 PASS.
+- XY-C1 firmware #48583339613 was still executing `Build XY-C1` (step 49); TRX output verification and artifact upload pending. No firmware build or router-runtime result is claimed.
+- Next: inspect the exact-head XY-C1 result and continue the bounded procps `find_pid_by_name()` snapshot/revalidation audit; only implement a reproducible defect.
+
+---
+
 ## 2026-12-10 — Checkpoint PID1 delayed-KILL cancellation and continue to timeout timer audit
 
 - Parent main: `9f77e8c24df74ec610d63c286dddac7660b8eabe` (`fix(ci): assert direct inittab reap queue drain`). The delayed-KILL cancellation source fix is production commit `7ed866c91cd8e4841ccbaf91db77bdf2f281f16f`; its exact GNU89/`-Werror`/ASan/UBSan injected-waitpid regression passed locally.
