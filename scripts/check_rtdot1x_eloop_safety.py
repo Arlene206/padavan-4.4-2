@@ -320,6 +320,11 @@ assert "callbacks[i].handler(" in pending
 register_read = body(ELOOP, "int eloop_register_read_sock(")
 assert "sock < 0 || sock >= FD_SETSIZE || handler == NULL" in register_read
 assert register_read.index("sock >= FD_SETSIZE") < register_read.index("realloc(")
+assert register_read.index("if (eloop.readers[i].sock == sock)") < register_read.index("realloc(")
+assert "errno = EEXIST;" in register_read
+assert "test_duplicate_read_sock_registration_is_rejected" in TEST
+assert "assert(errno == EEXIST);" in TEST
+assert "assert(read(sock, &byte, 1) == 1);" in TEST
 assert "eloop.reader_generation++" in register_read
 unregister_read = body(ELOOP, "int eloop_unregister_read_sock(")
 assert "eloop.reader_generation++" in unregister_read
@@ -484,7 +489,7 @@ assert "removed++" in read_unregister
 assert "eloop.max_sock" in read_unregister
 assert "return removed;" in read_unregister
 assert "int eloop_unregister_read_sock(int sock);" in HEADER
-assert "test_unregister_read_sock_removes_duplicate_registrations" in TEST
+assert "test_duplicate_read_sock_registration_is_rejected" in TEST
 assert "test_unregister_read_sock_keeps_other_readers_active" in TEST
 
 close_auth_sock = body(RADIUS_CLIENT, "static void Radius_client_close_auth_sock(")

@@ -121,22 +121,37 @@ counting_read_callback(int sock, void *eloop_ctx, void *sock_ctx)
 
 
 static void
-test_unregister_read_sock_removes_duplicate_registrations(void)
+consuming_read_callback(int sock, void *eloop_ctx, void *sock_ctx)
+{
+	char byte;
+
+	(void)eloop_ctx;
+	(void)sock_ctx;
+	assert(read(sock, &byte, 1) == 1);
+	callback_count++;
+	eloop_terminate();
+}
+
+
+static void
+test_duplicate_read_sock_registration_is_rejected(void)
 {
 	int pipefd[2];
 
 	eloop_init(NULL);
 	assert(pipe(pipefd) == 0);
-	assert(eloop_register_read_sock(pipefd[0], counting_read_callback,
+	assert(eloop_register_read_sock(pipefd[0], consuming_read_callback,
 	                                NULL, NULL) == 0);
-	assert(eloop_register_read_sock(pipefd[0], counting_read_callback,
-	                                NULL, NULL) == 0);
-	assert(eloop_unregister_read_sock(pipefd[0]) == 2);
-	assert(eloop_unregister_read_sock(pipefd[0]) == 0);
+	errno = 0;
+	assert(eloop_register_read_sock(pipefd[0], unused_read_callback,
+	                                NULL, NULL) == -1);
+	assert(errno == EEXIST);
 	assert(write(pipefd[1], "x", 1) == 1);
 	callback_count = 0;
 	eloop_run();
-	assert(callback_count == 0);
+	assert(callback_count == 1);
+	assert(eloop_unregister_read_sock(pipefd[0]) == 1);
+	assert(eloop_unregister_read_sock(pipefd[0]) == 0);
 	eloop_destroy();
 	close(pipefd[0]);
 	close(pipefd[1]);
@@ -556,7 +571,7 @@ int
 main(void)
 {
 	test_descriptor_registration_is_bounded();
-	test_unregister_read_sock_removes_duplicate_registrations();
+	test_duplicate_read_sock_registration_is_rejected();
 	test_unregister_read_sock_keeps_other_readers_active();
 	test_timeout_registration_requires_handler();
 	test_timeout_deadline_arithmetic_is_checked();

@@ -77,10 +77,21 @@ int eloop_register_read_sock(int sock, void (*handler)(int sock, void *eloop_ctx
                              void *eloop_data, void *user_data)
 {
 	struct eloop_sock *tmp;
+	int i;
 
 	if (sock < 0 || sock >= FD_SETSIZE || handler == NULL) {
 		errno = EINVAL;
 		return -1;
+	}
+
+	/* One readiness bit represents one descriptor. Multiple callbacks for
+	 * the same blocking socket would consume the same bit repeatedly; after
+	 * the first callback drains data, a later callback can block in recv(). */
+	for (i = 0; i < eloop.reader_count; i++) {
+		if (eloop.readers[i].sock == sock) {
+			errno = EEXIST;
+			return -1;
+		}
 	}
 
 	tmp = (struct eloop_sock *)realloc(
