@@ -40,6 +40,7 @@ def main() -> None:
     # binary that fails. A following shell command must not be reached.
     command = patch_line.replace("$(SRC_DIR)", "samba-3.6.25")
     command = command.removesuffix("; \\").rstrip()
+    command = command.replace("$", "$")
     with tempfile.TemporaryDirectory(prefix="samba-patch-fail-closed-") as tmp:
         root = Path(tmp)
         (root / "patches").mkdir()

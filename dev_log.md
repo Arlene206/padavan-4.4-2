@@ -1,3 +1,9 @@
+## 2026-12-10 — Normalize Makefile dollars in the patch-failure test
+
+- The fail-closed checker now expands Make's `$$` shell-variable escape before executing the extracted recipe fragment, so the simulated pipeline tests the same `exit $?` semantics that GNU Make passes to the shell.
+
+---
+
 ## 2026-12-10 — Harden Samba patch-failure regression fixture
 
 - Tightened the patch-failure regression so its fake `patch` executable is written with real line breaks and returns a deterministic nonzero status. This confirms the exact Makefile pipeline exits before the simulated follow-on configure command.
