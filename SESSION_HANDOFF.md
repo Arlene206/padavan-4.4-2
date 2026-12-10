@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current live `main`: `c1ce42527d5a7c45a202e688ac31c77629f73a80` (handoff/dev-log checkpoint), a documentation-only child of source commit `422a360f23afd079f8fdb1dcb7366cbcefc0f679`. The latest source change is the atomic four-file LAN shared direct-default deconfig fix; the accepted route-owner implementation retains the `dr_enable_x` gate and the force-replay experiment remains reverted.
+- Latest code/source baseline: `422a360f23afd079f8fdb1dcb7366cbcefc0f679` (`fix(lan): preserve shared direct DHCP default on deconfig`), an atomic four-file source/test/checker fix on top of the WAN/IPTV classless-default correction. Documentation-only checkpoints may advance `main` without changing this source baseline; fetch the live ref before the next write. The accepted route-owner implementation retains the `dr_enable_x` gate and the force-replay experiment remains reverted.
 - The retained source fix `b4543e49148ee4090267151dc885ec4d51fc6e0c` handles shared ownership of overlapping classless DHCP routes. The later attempted force-replay split was reverted because it could reinstall NVRAM route strings even when `dr_enable_x` had deliberately prevented those routes from being installed.
 - `313a5a3` introduced the `.github/workflows/xy-c1-firmware-validation.yml` apt-index refresh before ccache setup. Source-equivalent XY-C1 run #48534935581 on `0be2a2b` has since passed ccache setup, `Build XY-C1`, `Verify TRX output`, and artifact upload. Exact source-head 422a run #48536941596 was still building at the last check.
 - Startup recovery and the initial main/backup check were completed once earlier in this conversation. Do not repeat that audit.
@@ -69,7 +69,7 @@ Next bounded review:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; expected checkpoint SHA is `c1ce42527d5a7c45a202e688ac31c77629f73a80`. Its source baseline is `422a360f23afd079f8fdb1dcb7366cbcefc0f679`. Do not repeat startup recovery or the frozen-backup audit.
+1. Fetch live `main` and confirm it is a descendant of source baseline `422a360f23afd079f8fdb1dcb7366cbcefc0f679`; later descendants may contain only handoff documentation changes. Do not repeat startup recovery or the frozen-backup audit.
 2. Inspect XY-C1 run #48536941596 for this exact SHA. Its host-side checks passed and `Build XY-C1` was active; record the terminal build and TRX verification results before claiming firmware validation.
 3. If the exact-head build passes, continue only when a concrete new route-owner defect is evidenced. Preserve the direct-only classless-default exception and the `dr_enable_x` gate. No physical-router test has been performed.
 
