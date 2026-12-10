@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "../bcrelay_daemon_policy.h"
 
@@ -93,6 +94,74 @@ test_invalid_arguments_clear_the_output(void)
         assert(errno == EINVAL);
 }
 
+
+static void
+test_status_pipe_reports_exec_success_as_eof(void)
+{
+        int descriptors[2];
+        int child_errno = -1;
+
+        assert(pipe(descriptors) == 0);
+        assert(close(descriptors[1]) == 0);
+        assert(bcrelay_daemon_read_child_status(descriptors[0],
+                                                &child_errno) == 0);
+        assert(child_errno == 0);
+        assert(close(descriptors[0]) == 0);
+}
+
+static void
+test_status_pipe_reports_child_exec_errno(void)
+{
+        int descriptors[2];
+        int child_errno = 0;
+
+        assert(pipe(descriptors) == 0);
+        assert(bcrelay_daemon_write_child_status(descriptors[1], ENOENT) == 0);
+        assert(close(descriptors[1]) == 0);
+        assert(bcrelay_daemon_read_child_status(descriptors[0],
+                                                &child_errno) == 1);
+        assert(child_errno == ENOENT);
+        assert(close(descriptors[0]) == 0);
+}
+
+static void
+test_status_pipe_rejects_truncated_child_errno(void)
+{
+        int descriptors[2];
+        int child_errno = 0;
+        int partial = EACCES;
+
+        assert(pipe(descriptors) == 0);
+        assert(write(descriptors[1], &partial, sizeof(partial) / 2U) ==
+               (ssize_t)(sizeof(partial) / 2U));
+        assert(close(descriptors[1]) == 0);
+        errno = 0;
+        assert(bcrelay_daemon_read_child_status(descriptors[0],
+                                                &child_errno) == -1);
+        assert(errno == EIO);
+        assert(close(descriptors[0]) == 0);
+}
+
+static void
+test_status_pipe_rejects_invalid_arguments(void)
+{
+        int descriptors[2];
+        int child_errno;
+
+        assert(pipe(descriptors) == 0);
+        errno = 0;
+        assert(bcrelay_daemon_read_child_status(-1, &child_errno) == -1);
+        assert(errno == EINVAL);
+        errno = 0;
+        assert(bcrelay_daemon_read_child_status(descriptors[0], NULL) == -1);
+        assert(errno == EINVAL);
+        errno = 0;
+        assert(bcrelay_daemon_write_child_status(-1, ENOENT) == -1);
+        assert(errno == EINVAL);
+        assert(close(descriptors[0]) == 0);
+        assert(close(descriptors[1]) == 0);
+}
+
 int
 main(void)
 {
@@ -100,6 +169,10 @@ main(void)
         test_long_daemon_option_is_preserved_and_terminated();
         test_grouped_short_options_are_preserved();
         test_invalid_arguments_clear_the_output();
+        test_status_pipe_reports_exec_success_as_eof();
+        test_status_pipe_reports_child_exec_errno();
+        test_status_pipe_rejects_truncated_child_errno();
+        test_status_pipe_rejects_invalid_arguments();
         puts("BCrelay uClinux daemon re-exec argument regression: PASS");
         return 0;
 }

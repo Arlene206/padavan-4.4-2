@@ -314,6 +314,10 @@ static void my_daemon(int argc, char **argv)
         extern char **environ;
         int fdr;
         int saved_errno;
+        int status_pipe[2];
+        int status_flags;
+        int child_errno;
+        int status_result;
 
         if (bcrelay_build_daemon_child_argv(argc, argv, BCRELAY_BIN,
                                             &new_argv) != 0) {
@@ -343,22 +347,72 @@ static void my_daemon(int argc, char **argv)
                 close(fdr);
         }
 
+        if (pipe(status_pipe) < 0) {
+                saved_errno = errno;
+                free(new_argv);
+                syslog(LOG_ERR, "Unable to create daemon status pipe (errno=%d)",
+                       saved_errno);
+                exit(1);
+        }
+        status_flags = fcntl(status_pipe[1], F_GETFD);
+        if (status_flags < 0 ||
+            fcntl(status_pipe[1], F_SETFD, status_flags | FD_CLOEXEC) < 0) {
+                saved_errno = errno;
+                close(status_pipe[0]);
+                close(status_pipe[1]);
+                free(new_argv);
+                syslog(LOG_ERR, "Unable to protect daemon status pipe (errno=%d)",
+                       saved_errno);
+                exit(1);
+        }
+
         syslog(LOG_DEBUG, "Option parse OK, re-execing as daemon");
         fflush(stderr);
         if ((pid = vfork()) == 0) {
-                if (setsid() < 0)
+                close(status_pipe[0]);
+                if (setsid() < 0) {
+                        child_errno = errno;
+                        bcrelay_daemon_write_child_status(status_pipe[1],
+                                                          child_errno);
                         _exit(1);
-                if (chdir("/") < 0)
+                }
+                if (chdir("/") < 0) {
+                        child_errno = errno;
+                        bcrelay_daemon_write_child_status(status_pipe[1],
+                                                          child_errno);
                         _exit(1);
+                }
                 umask(0);
-                /* execve only returns on an error; vfork children must _exit. */
+                /* FD_CLOEXEC makes EOF on the status pipe mean exec succeeded. */
                 execve(BCRELAY_BIN, new_argv, environ);
+                child_errno = errno;
+                bcrelay_daemon_write_child_status(status_pipe[1], child_errno);
                 _exit(127);
         } else if (pid > 0) {
-                syslog(LOG_DEBUG, "Re-executed daemon child");
-                exit(0);
+                close(status_pipe[1]);
+                status_result = bcrelay_daemon_read_child_status(status_pipe[0],
+                                                                 &child_errno);
+                saved_errno = errno;
+                close(status_pipe[0]);
+                free(new_argv);
+                if (status_result == 0) {
+                        syslog(LOG_DEBUG, "Re-executed daemon child");
+                        exit(0);
+                }
+                if (status_result > 0) {
+                        syslog(LOG_ERR,
+                               "Daemon child failed before exec (errno=%d)",
+                               child_errno);
+                } else {
+                        syslog(LOG_ERR,
+                               "Unable to confirm daemon child exec (errno=%d)",
+                               saved_errno);
+                }
+                exit(1);
         } else {
                 saved_errno = errno;
+                close(status_pipe[0]);
+                close(status_pipe[1]);
                 free(new_argv);
                 syslog(LOG_ERR, "Error vforking (errno=%d)", saved_errno);
                 exit(1);

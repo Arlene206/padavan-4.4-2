@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-10 — Report uClinux BCrelay daemon exec failures to the parent
+
+- The re-exec fix prevented recursion and argv overreads, but the parent still exited successfully whenever `vfork()` returned a child PID—even if the child's `setsid()`, `chdir()`, or `execve()` failed and it exited with an error status.
+- Added a close-on-exec status pipe. The child reports its saved errno on setup/exec failure; successful `execve()` closes the pipe automatically. The parent now exits zero only after observing EOF, and fails closed on a reported errno, partial status record, or read error.
+- Expanded the GNU89 ASan/UBSan regression with pipe-based success, child-error, truncated-record, and invalid-argument cases. Exact-head PoPToP and XY-C1 checks pending.
+
+---
+
 ## 2026-12-10 — Stop uClinux BCrelay daemon re-exec loops
 
 - The no-`fork()` fallback only stripped the literal `-d` token. It left `--daemon` and grouped short options such as `-nd` intact, then re-executed without a NULL-terminated argv when the daemon flag was not exactly `-d`. On the uClinux build (which deliberately omits `HAVE_FORK` and `HAVE_DAEMON`), this could recursively re-exec and read beyond the allocated argv array.

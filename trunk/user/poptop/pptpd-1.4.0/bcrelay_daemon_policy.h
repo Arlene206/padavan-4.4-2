@@ -4,6 +4,8 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <sys/types.h>
+#include <unistd.h>
 
 /*
  * Re-exec bcrelay with its original arguments plus a private child marker.
@@ -52,6 +54,74 @@ bcrelay_build_daemon_child_argv(int argc, char *const argv[],
         child_argv[argument_count] = (char *)"--bcrelay-daemon-child";
         child_argv[argument_count + 1U] = NULL;
         *argv_out = child_argv;
+        return 0;
+}
+
+/*
+ * A close-on-exec pipe distinguishes a successful execve (EOF) from a child
+ * setup/exec failure (one errno value). Short status records are corruption.
+ *
+ * Return 0 when exec succeeded, 1 when the child reported an error, or -1
+ * when the status channel itself failed.
+ */
+static inline int
+bcrelay_daemon_read_child_status(int fd, int *child_errno)
+{
+        size_t received;
+        char *target;
+
+        if (fd < 0 || child_errno == NULL) {
+                errno = EINVAL;
+                return -1;
+        }
+        *child_errno = 0;
+        received = 0;
+        target = (char *)child_errno;
+        while (received < sizeof(*child_errno)) {
+                ssize_t count = read(fd, target + received,
+                                     sizeof(*child_errno) - received);
+                if (count < 0) {
+                        if (errno == EINTR)
+                                continue;
+                        return -1;
+                }
+                if (count == 0) {
+                        if (received == 0)
+                                return 0;
+                        errno = EIO;
+                        return -1;
+                }
+                received += (size_t)count;
+        }
+        return 1;
+}
+
+static inline int
+bcrelay_daemon_write_child_status(int fd, int child_errno)
+{
+        size_t written;
+        const char *source;
+
+        if (fd < 0) {
+                errno = EINVAL;
+                return -1;
+        }
+        written = 0;
+        source = (const char *)&child_errno;
+        while (written < sizeof(child_errno)) {
+                ssize_t count = write(fd, source + written,
+                                      sizeof(child_errno) - written);
+                if (count < 0) {
+                        if (errno == EINTR)
+                                continue;
+                        return -1;
+                }
+                if (count == 0) {
+                        errno = EIO;
+                        return -1;
+                }
+                written += (size_t)count;
+        }
         return 0;
 }
 

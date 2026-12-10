@@ -234,6 +234,14 @@ def main() -> None:
         raise AssertionError("daemon child marker must bypass recursive daemonization")
     if "execve(BCRELAY_BIN, new_argv, environ);" not in source or "_exit(127);" not in source:
         raise AssertionError("failed vfork exec must terminate with _exit")
+    if "pipe(status_pipe)" not in source:
+        raise AssertionError("daemon re-exec must report child startup status")
+    if "fcntl(status_pipe[1], F_SETFD, status_flags | FD_CLOEXEC)" not in source:
+        raise AssertionError("successful exec must close the status pipe")
+    if "bcrelay_daemon_read_child_status(status_pipe[0]," not in source:
+        raise AssertionError("daemon parent must distinguish exec success from failure")
+    if "bcrelay_daemon_write_child_status(status_pipe[1], child_errno)" not in source:
+        raise AssertionError("daemon child must report pre-exec failures")
 
     compiler = shutil.which("cc")
     if not compiler:
