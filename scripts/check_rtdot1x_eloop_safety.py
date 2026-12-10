@@ -789,8 +789,10 @@ assert "rtdot1x_eapol_control_payload_valid(" in FRAME_POLICY
 assert "test_eap_packet_length_is_validated" in FRAME_TEST
 assert "test_eapol_start_and_logoff_require_empty_payloads" in FRAME_TEST
 assert EAPOL_RECEIVE.index("datalen < sizeof(*eap)") < EAPOL_RECEIVE.index("ntohs(eap->length)")
-assert EAPOL_RECEIVE.index("rtdot1x_eap_packet_length_valid(") < EAPOL_RECEIVE.index("Ap_get_sta(")
-assert EAPOL_RECEIVE.index("rtdot1x_eapol_control_payload_valid(") < EAPOL_RECEIVE.index("Ap_get_sta(")
+assert EAPOL_RECEIVE.index("rtdot1x_eap_packet_length_valid(") < EAPOL_RECEIVE.index("rtdot1x_eapol_type_requires_existing_station(")
+assert EAPOL_RECEIVE.index("rtdot1x_eapol_control_payload_valid(") < EAPOL_RECEIVE.index("rtdot1x_eapol_type_requires_existing_station(")
+assert EAPOL_RECEIVE.index("rtdot1x_eap_packet_length_valid(") < EAPOL_RECEIVE.index("Ap_find_sta(")
+assert EAPOL_RECEIVE.index("rtdot1x_eapol_control_payload_valid(") < EAPOL_RECEIVE.index("sta = Ap_get_sta(")
 print("PASS: malformed EAP and EAPOL control payloads are dropped before station allocation")
 
 EXISTING_STA_FILTER = body(IEEE802_1X, "void ieee802_1x_receive(")

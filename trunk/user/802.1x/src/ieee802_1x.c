@@ -668,15 +668,8 @@ void ieee802_1x_receive(
 		return;
 	}
 
-	if (rtdot1x_eapol_type_requires_existing_station(
-			hdr->type, IEEE802_1X_TYPE_EAPOL_LOGOFF,
-			IEEE802_1X_TYPE_EAPOL_ENCAPSULATED_ASF_ALERT)) {
-		sta = Ap_find_sta(rtapd, sa);
-		if (!sta)
-			return;
-	} else {
-		/*
-	 * Validate type-specific payloads before Ap_get_sta(): malformed frames
+	/*
+	 * Validate type-specific payloads before station lookup: malformed frames
 	 * from distinct source addresses must not consume the bounded station
 	 * table or allocate an EAP state machine.
 	 */
@@ -708,7 +701,14 @@ void ieee802_1x_receive(
 		return;
 	}
 
-	sta = Ap_get_sta(rtapd, sa, apidx, ethertype, SockNum);
+	if (rtdot1x_eapol_type_requires_existing_station(
+			hdr->type, IEEE802_1X_TYPE_EAPOL_LOGOFF,
+			IEEE802_1X_TYPE_EAPOL_ENCAPSULATED_ASF_ALERT)) {
+		sta = Ap_find_sta(rtapd, sa);
+		if (!sta)
+			return;
+	} else {
+		sta = Ap_get_sta(rtapd, sa, apidx, ethertype, SockNum);
 		if (!sta)
 			return;
 	}
