@@ -475,7 +475,11 @@ static void mainloop(int argc, char **argv)
   struct timeval time_2_wait;
   static struct ifsnr old_ifsnr[MAXIF+1]; // Old iflist to socket fd's mapping list
   static struct ifsnr cur_ifsnr[MAXIF+1]; // Current iflist to socket fd's mapping list
-  unsigned char buf[1518];
+  union {
+    struct iphdr ip_header_alignment;
+    struct udphdr udp_header_alignment;
+    unsigned char bytes[1518];
+  } packet_buf;
   char *logstr = empty;
 
   no_discifs_cntr = MAX_NODISCOVER_IFS;
@@ -636,10 +640,10 @@ static void mainloop(int argc, char **argv)
           struct udphdr *udp;
           size_t packet_len;
 
-          rlen = read(cur_ifsnr[i].sock_nr, buf, sizeof(buf));
+          rlen = read(cur_ifsnr[i].sock_nr, packet_buf.bytes, sizeof(packet_buf.bytes));
           rcg -= 1;
           if (rlen <= 0 ||
-              !bcrelay_parse_ipv4_udp_packet(buf, (size_t)rlen,
+              !bcrelay_parse_ipv4_udp_packet(packet_buf.bytes, (size_t)rlen,
                                              &ip, &udp, &packet_len)) {
             NVBCR_PRINTF(("Ignoring malformed or non-IPv4 UDP packet\n"));
             continue;

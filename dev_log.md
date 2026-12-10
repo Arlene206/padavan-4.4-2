@@ -5,6 +5,7 @@
 - Added an ASan/UBSan host regression that extracts and compiles the actual parser and covers valid packets, IP options, padding, short/oversized lengths, invalid version/IHL, fragments, and malformed UDP lengths. Both the dedicated PoPToP workflow and XY-C1 validation run it.
 
 - Follow-up source review scopes packet pointers to the read block (avoiding unused function-scope locals) and keeps a real newline in the malformed-packet debug message.
+- The receive storage is explicitly aligned for both IPv4 and UDP header access, and the source-contract regression now guards the aligned read path and validated-length send path.
 ---
 
 ## 2026-12-10 — Correct the Poly1305 MAC buffer size annotation
