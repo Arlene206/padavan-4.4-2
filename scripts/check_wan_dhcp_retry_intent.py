@@ -112,8 +112,8 @@ require(
 )
 viptv_bound = function_region("udhcpc_viptv_bound")
 require(
-    "0, dhcp_wan_route_transition_old_gateway_is_valid(old_gateway), 1," in viptv_bound,
-    "old IPTV DHCP default route is deleted only for a usable unicast gateway",
+    "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway), 1," in viptv_bound,
+    "old IPTV DHCP default route is deleted for usable unicast and the exact on-link sentinel",
 )
 viptv_deconfig = function_region("manv_route_deconfig")
 require(
