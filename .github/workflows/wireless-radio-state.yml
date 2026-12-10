@@ -2312,17 +2312,22 @@ jobs:
               assert "if(main_ap_ready){" in no_interface_block
               assert "return-EIO;" in no_interface_block
               assert "return0;" in no_interface_block
-              auth_gate = compact.index("if(main_ap_ready){", no_interface_end)
+              late_flags_at = compact.index(flags_read, no_interface_end)
+              late_state_at = compact.index(state_call, late_flags_at)
+              late_state_failure = compact.index("if(interface_status!=0)", late_state_at)
+              late_error_return = compact.index("returninterface_status;", late_state_failure)
+              auth_gate = compact.index("if(main_ap_ready){", late_error_return)
               auth_key = "wl_auth_mode" if band == 1 else "rt_auth_mode"
               auth_selector = compact.index(
                   f'wireless_nvram_get_text_status("{auth_key}",&auth_mode)'
               )
               daemon = compact.index('eval("rt2860apd"' if band else 'eval("rtinicapd"')
-              assert read_failure < fail_return < schedule_off < flags_at < state_at < state_failure < error_return < iface_probe < no_interface < auth_gate < auth_selector < daemon, (
-                  signature + ": checked main AP probe must precede the error-collapsing VIF scan"
+              assert read_failure < fail_return < schedule_off < flags_at < state_at < state_failure < error_return < iface_probe < no_interface < late_flags_at < late_state_at < late_state_failure < late_error_return < auth_gate < auth_selector < daemon, (
+                  signature + ": initial and post-scan exact main AP probes must gate authenticator startup"
               )
               assert "cannot resolve effective radio schedule" in body
               assert "cannot inspect main AP interface" in body
+              assert "cannot confirm main AP interface" in body
           auth_test = (root / "tests/wireless_radio_policy.c").read_text()
           assert "test_wireless_radio_main_ap_vif_gate_ignores_other_vifs" in auth_test
           assert "test_8021x_target_follows_radio_schedule" in auth_test

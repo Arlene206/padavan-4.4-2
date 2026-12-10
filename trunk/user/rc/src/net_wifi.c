@@ -3468,6 +3468,24 @@ start_8021x_wl(void)
 	}
 
 #if BOARD_HAS_5G_RADIO
+	/*
+	 * find_wlan_if_up() probes the main AP again while scanning all VIFs and
+	 * deliberately collapses probe errors. Reconfirm the exact daemon target
+	 * after that scan so a race cannot let a guest VIF authorize a stale
+	 * main-AP readiness sample.
+	 */
+	interface_flags = get_interface_flags(IFNAME_5G_MAIN);
+	interface_error = interface_flags < 0 ? (errno > 0 ? errno : EIO) : 0;
+	interface_status = wireless_radio_main_ap_vif_ready(
+		interface_flags, interface_error, ENODEV, IFF_UP, &main_ap_ready);
+	if (interface_status != 0) {
+		interface_status = -interface_status;
+		errno = interface_status;
+		logmessage(LOGNAME,
+			   "5GHz 802.1X startup deferred: cannot confirm main AP interface (status=%d)",
+			   interface_status);
+		return interface_status;
+	}
 	if (main_ap_ready) {
 		/* Defer radio startup if the checked auth selector is unknown. */
 		auth_mode_status = wireless_nvram_get_text_status("wl_auth_mode", &auth_mode);
@@ -3577,6 +3595,24 @@ start_8021x_rt(void)
 		}
 	}
 
+	/*
+	 * find_wlan_if_up() probes the main AP again while scanning all VIFs and
+	 * deliberately collapses probe errors. Reconfirm the exact daemon target
+	 * after that scan so a race cannot let a guest VIF authorize a stale
+	 * main-AP readiness sample.
+	 */
+	interface_flags = get_interface_flags(IFNAME_2G_MAIN);
+	interface_error = interface_flags < 0 ? (errno > 0 ? errno : EIO) : 0;
+	interface_status = wireless_radio_main_ap_vif_ready(
+		interface_flags, interface_error, ENODEV, IFF_UP, &main_ap_ready);
+	if (interface_status != 0) {
+		interface_status = -interface_status;
+		errno = interface_status;
+		logmessage(LOGNAME,
+			   "2.4GHz 802.1X startup deferred: cannot confirm main AP interface (status=%d)",
+			   interface_status);
+		return interface_status;
+	}
 	if (main_ap_ready) {
 		/* Do not silently disable 802.1X when the authentication selector is unknown. */
 		auth_mode_status = wireless_nvram_get_text_status("rt_auth_mode", &auth_mode);
