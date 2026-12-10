@@ -1,49 +1,50 @@
 # Latest session handoff — 2026-12-10
 
-> This is the authoritative current checkpoint. Sections below the historical archive marker are retained for context and may contain superseded branch checkpoints. Do not treat old next-action notes as current.
+> This is the authoritative current checkpoint. Everything below the historical archive marker is retained for context and may contain superseded branch snapshots. Use the current-state section above it.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- `main`: `5d8271250ebcbbf6062221193a4a1acb5faacd9a` — `fix(usb-modeswitch): make SIGTERM cleanup signal-safe`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged during session recovery. Do not modify.
-- Startup protocol recovery and main/backup branch audit were already completed once. Do not repeat broad startup audits or re-audit completed work.
-- All production edits use one complete Git tree and one commit per logical slice; main updates use `expected_sha`, `force=false`. Never force-push.
-- GNU89/uClibc/BusyBox compatibility, target-board guards, fail-closed security boundaries and focused regression tests remain mandatory.
-- Physical-router L4 validation has not been performed.
+- `main`: `09af4f9641d494878deaad7c151bbce21baffdd0` — `fix(aria2): serialize package preparation targets`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged during session recovery. Do not modify.
+- Startup protocol recovery and the main/backup audit were completed once. Do not repeat broad startup audits or re-audit completed work.
+- Every production slice uses one complete Git tree and one commit; `main` updates use `expected_sha`, `force=false`. Never force-push.
+- GNU89/uClibc/BusyBox compatibility, board guards, fail-closed security and focused regression tests remain mandatory.
+- No physical-router L4 validation has been performed.
 
-## Completed production changes in this continuation
+## Completed changes in this continuation
 
-- `5d8271250ebcbbf6062221193a4a1acb5faacd9a` — USB modeswitch: replaced the SIGTERM callback that performed stdio, libusb calls, `close_all()` and `exit(0)` inside signal context with an async-signal-safe handler that only calls `_exit(128 + signal)`. Added a fork/wait regression, source checker, Makefile dependency and symmetric workflow paths.
-- The local focused GNU89 ASan/UBSan signal-handler harness passed. On exact SHA `5d82712`, the GitHub USB job passed production syntax compilation, the complete sanitizer-backed C regression (including the SIGTERM test), and shell syntax. Its final Python source-check step failed because a newly added checker regex was over-escaped and raised `re.PatternError`; this was a checker defect, not a C regression failure. The regex correction is the current atomic task.
-- Previous product source SHA `1a0fded72044127db79b011f635376c0c8441c50` XY-C1 validation run #48664187231 later completed with `success`. This is not validation of source changes after that SHA.
-- Latest `5d82712` run #48667003968 (XY-C1 Firmware Validation) was still running at the last poll; do not claim Build/TRX/artifact PASS until exact run completion and artifact verification.
+- `5d8271250ebcbbf6062221193a4a1acb5faacd9a` — USB modeswitch SIGTERM handler no longer calls stdio, libusb, `close_all()` or `exit(0)` in signal context. Dedicated handler uses only async-signal-safe `_exit(128 + signal)`; added fork/wait regression and source/workflow contracts.
+- `91d1e908d4584d3ed778ac8d48efa9016e0020de` — fixed the source checker’s over-escaped exit-call regex. Exact-SHA USB modeswitch workflow #48667319103 PASS; full sanitizer regression and GNU89 production syntax passed on the prior production commit, and the corrected checker passed on this commit.
+- `09af4f9641d494878deaad7c151bbce21baffdd0` — serialized Aria2 package setup as `all -> config_test -> extract_test -> download_test`. This prevents the parallel firmware jobserver from racing archive download, extraction/patching and configure. Added `tests/parallel_build_order.sh`, wired to Aria2 CI, and recorded the status in roadmap/dev log.
+- Local Aria2 Makefile dependency regression passed its positive test and a negative control against the old parallel prerequisite graph.
 
-## Verification boundary
+## Exact-SHA verification
 
-- `5d82712`: USB job #48667004141 failed at only `Check production parser and CI trigger contract`; the earlier steps were all successful: dispatcher GNU89 compilation, production `usb_modeswitch.c` GNU89 syntax compilation, full `argument_bounds.c` ASan/UBSan regression, and `sh -n` wrapper syntax.
-- All other exact-`5d82712` push runs observed at that poll completed successfully except NVRAM #48667004151 and XY-C1 #48667003968, which remained in progress. Successful runs included AI handoff docs contract #48667004083, process lifecycle #48667004220, HTTPD auth #48667004176, MiniUPnP parser/packet regressions #48667003998/#48667004092/#48667004104/#48667004107/#48667004114/#48667004153, 802.1x #48667004082 and workflow size #48667004101.
-- Exact-`5d82712` NVRAM run #48667004151 was pending/in progress at last poll. Re-check current exact-SHA results after the checker fix.
-- Host-side regression does not replace full XY-C1 build/TRX artifact or physical router verification.
+- Commit `91d1e908d4584d3ed778ac8d48efa9016e0020de`: all observed push workflows completed PASS, including USB modeswitch #48667319103.
+- Commit `09af4f9641d494878deaad7c151bbce21baffdd0`: all observed push workflows completed PASS except Aria2 path-confinement build workflow #48667875526, which was still running at the latest poll. Its setup stages passed: checkout, dependency installation, upstream source download, application of the firmware patches, and the new parallel-build-order regression. At the latest poll, patched Aria2 configure/compile was in progress; path-confinement host checks and MIPS/uClibc link check remained pending.
+- Commit `5d8271250ebcbbf6062221193a4a1acb5faacd9a`: NVRAM transaction audit #48667004151 completed PASS; process lifecycle #48667004220 completed PASS.
+- XY-C1 Firmware Validation #48667003968 remains in progress on `5d82712`; the long Build XY-C1 step is running. Its prior host regression/checklist steps all passed, but TRX verification and artifact upload are still pending. Do not claim firmware build, TRX or artifact PASS until the exact run completes and the artifact is confirmed.
+- The old XY-C1 run #48664187231 on `1a0fded` is a different source SHA; never attribute that result to later commits.
 
-## Active task — repair checker and validate exact SHA, then continue
+## Active task — close in-flight CI and continue independent source review
 
-Commit the one-line checker correction replacing the malformed regex with a direct `_exit`-aware rejection check, update `dev_log.md` and this handoff, then query exact-SHA push Actions. If USB still fails, inspect only its failing step/log. Also collect final exact-head XY-C1 and NVRAM conclusions. Once pending work is closed, continue independent source review without repeating completed Wi-Fi/BCrelay/USB work.
+Poll Aria2 workflow #48667875526 on exact SHA `09af4f9641d494878deaad7c151bbce21baffdd0`. If it fails, inspect the failed step and logs, correct only the proven defect, add/adjust a focused regression, and make one atomic commit. If PASS, resume targeted source inspection for another distinct defect. Continue polling XY-C1 #48667003968 independently; PENDING must not block independent work. Do not revisit completed USB or Aria2 work unless new evidence requires it.
 
 ## Exact first action for the next GPT
 
-1. Read live `main`, check the checker-fix commit SHA and its exact push Actions.
-2. Confirm USB modeswitch argument-bounds workflow PASS on the corrected checker SHA; review any failure logs.
-3. Collect XY-C1 #48667003968 and NVRAM #48667004151 final results for `5d82712`; do not conflate them with tests on the corrected commit.
-4. Continue the next distinct, caller-backed source defect; preserve the frozen backup and use complete-tree atomic commits with non-forced expected-SHA updates.
+1. Confirm live `main` and inspect exact-SHA Aria2 workflow #48667875526, including the parallel-build-order test, patched host build, path-confinement test and MIPS/uClibc link step.
+2. Collect XY-C1 run #48667003968 final status, TRX verification, and artifact metadata. Report each result only for its actual source SHA.
+3. Continue a focused source review beyond the completed USB/Aria2 slices; preserve the frozen backup and use complete-tree atomic commits with expected-SHA non-forced updates.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live main and the relevant exact-head Actions before ending. A handoff-only commit is conditional: if no facts materially change, do not create a no-op commit. Exact-SHA PENDING-to-PASS/FAIL transitions must be reflected when they change the next action.
+At each session end, record live `main`, exact-SHA tests, Actions run IDs/conclusions, any remaining PENDING work, and one concrete next action. Do not create no-op handoff commits when no facts materially change. Never claim unperformed tests, builds, TRX verification, artifacts or hardware validation.
 
 ## Cross-session execution mandate
 
-Continue as the same repository maintainer across conversations: recover once, then execute. Prefer actual source repair and regression coverage over repeated summaries. One logical slice, one atomic main commit. Before context exhaustion, leave the exact current SHA, tests, Actions state and first next action here. Never claim tests, commits, firmware builds, artifacts or hardware validation that were not performed. Do not ask the user what to do next.
+Continue as the same repository maintainer: recover once, then execute. Prefer source fixes and regression tests over repetitive summaries. One logical slice, one atomic commit. Preserve board compatibility and security invariants. Do not ask the user what to do next.
+
 
 # Historical handoff archive — 2026-12-10 (superseded snapshots)
 
