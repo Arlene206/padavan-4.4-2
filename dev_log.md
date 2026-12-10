@@ -1,3 +1,12 @@
+## 2026-12-10 — Verify full WAN teardown firmware artifact and repair handoff headings
+
+- Exact-SHA XY-C1 firmware run #48560316741 on production source commit `1c708d22388dfe7e44cdfe57f06b0e27152c0ac2` completed PASS: Build XY-C1, TRX output verification and artifact upload all succeeded (55/56 steps; the optional host-only report step was skipped). This validates the zcip-viptv identity, callback argv change, IPTV-specific stop target, and addition of both zcip process identities to full WAN teardown.
+- Exact-main WAN route operation #48561065139 on `0a4856c9d179cdc83a1b1cc2bd94128a2701069e` PASS (71/71); HTTPD security #48561065346 PASS (59/59). Process inventory/lifecycle #48560463058 and WAN DHCP callback #48560463278 on `f38d2e8` both PASS. The WAN route failure #48560463015 on `f38d2e8` was a stale source-contract expectation for generic `zcip`; corrected in `9050dcb`, with later route run #48560819597 passing.
+- The handoff checkpoint commit `f05a27619d35f4586b0fccebab49354d6f643314` triggered seven MiniUPnP/802.1x regressions, all PASS, but AI handoff docs #48561936396 failed because the validator requires exact headings `## Active task`, `## Verification boundary`, and `## Exact first action for the next GPT`; the prior handoff used semantically equivalent but nonmatching section names and lacked the mandatory checkpoint/cross-session phrases. This commit repairs the document contract; its exact-SHA docs rerun is pending.
+- No new production source change in this documentation correction. No physical-router test is claimed.
+
+---
+
 ## 2026-12-10 — Complete WAN/IPTV ZeroConf stop separation and close stale checker assumptions
 
 - Main parent: `f38d2e89fcef8c5347327bd5912066f89c8cc272`; concurrent production commit `1c708d22388dfe7e44cdfe57f06b0e27152c0ac2` adds `zcip-viptv` to the full WAN stop inventory alongside the normal WAN `zcip`. This closes the orphaned IPTV-process path when full WAN teardown runs, complementing the earlier distinct argv0/comm identity and IPTV-specific dynamic rollback.

@@ -3,49 +3,66 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main`: `0a4856c9d179cdc83a1b1cc2bd94128a2701069e` — `test(wan): cover both ZeroConf teardown identities`.
-- One-time startup recovery already completed. Backup `backup/pre-plugin-overhaul-2026-11-14` was verified earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat the audit or alter this snapshot without a concrete need.
-- Work remains on `main`. No branch, PR, reset, force push or force update. Multi-file updates use one complete Git tree/commit and non-forced `update_ref` with the observed expected SHA.
+- Current `main`: `f05a27619d35f4586b0fccebab49354d6f643314` — `docs: checkpoint WAN and IPTV ZeroConf process isolation`.
+- One-time startup recovery already completed. Backup `backup/pre-plugin-overhaul-2026-11-14` was verified earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat that audit or alter the snapshot without concrete need.
+- Work remains on `main`. No branch, PR, reset, force push or force update. Multi-file updates use one complete Git tree/commit and a non-forced compare-and-swap `update_ref` with the observed expected SHA.
 - Preserve routing invariants: restore only lock-captured owner-manifest entries; never infer routes from NVRAM option strings; never resurrect absent routes; preserve `dr_enable_x`; restore legacy gateway routes only after the exact delete succeeded; retain incomplete persisted snapshots for retry.
 
-## Completed production work
+## Active task
 
-### WAN IPv6/SIT recovery and ZeroConf callback safety
+The current bounded task is complete: isolate WAN and IPTV ZeroConf processes so stopping one interface cannot kill the other monitor, add both identities to full WAN teardown, and validate the result with source/unit contracts and the XY-C1 build. The production changes are described below. The latest source build and artifact are verified; the only current CI repair is the handoff-document contract failure from this checkpoint. Its checker requires exact headings, so this update restores those required headings and the cross-session checkpoint clauses.
+
+### Completed production work
+
+#### WAN IPv6/SIT recovery and ZeroConf callback safety
 
 - `986e36395c9b2dabc2cb0e9831c2facbde1be5b5`: preserve `ifname6=sit1` recovery identity if failed SIT tunnel removal leaves the tunnel behind.
 - `1d96cc963b20d1a1b451042b648233f66afcfecf`: align native/SIT recovery source contracts with the shared identity helper.
 - `1e346e230748894048fea6108ee0be0d888f7dc2`: add a forward declaration for `wan6_identity_set_value()` before `start_sit_tunnel()`, fixing an actual XY-C1 compile error; checker pins declaration-before-use.
 - `b130e8f33dfb71f2d9f7b623c3853fbf193d1715`: execute the SIT identity integration checker from the WAN6 route rollback workflow.
-- `ed86414d5cd29fc3c73aeada149b3189d1474492`: when BusyBox zcip's config callback rejects, do not call generic `deconfig`. The WAN/IPTV callbacks may reject a previous-route preflight before changing interface state; generic deconfig would erase a still-valid previous address/routes/lease metadata. Callback-local rollback owns partial changes; ARP-conflict teardown remains explicit and fail-closed.
+- `ed86414d5cd29fc3c73aeada149b3189d1474492`: when BusyBox zcip's config callback rejects, do not call generic `deconfig`. WAN/IPTV callbacks may reject a previous-route preflight before changing interface state; generic deconfig would erase a valid previous address/routes/lease metadata. Callback-local rollback owns partial changes; ARP-conflict teardown remains explicit and fail-closed.
 - `20bb2f2a8036a7c6506d189a7fe5b2ad33b409f2` and `95091bb4e449f759e87c0f97ae892005fdbde79b`: source contract and embedded checker corrections; add zcip source to XY-C1 firmware path filters.
 
-### WAN/IPTV ZeroConf process separation
+#### WAN/IPTV ZeroConf process separation
 
-- `d01d195d160431e0c6f93203c06a643a66bff51b` and `a5bddb7c3ea1c71b054132cfd6fcd88873c09865`: distinguish IPTV ZeroConf as `zcip-viptv` in both Linux `comm` and proc cmdline argv0; update argv0 in place with a buffer-length check. IPTV startup passes `-i`; its dynamic rollback stops only `zcip-viptv`; normal WAN continues to use `zcip`. BusyBox callback commands get a private argv array so callback preparation does not overwrite the process command line.
-- The process inventory matches either argv0 basename or `comm`; therefore setting only one field would have left cross-kill possible. The C regression fixture now proves WAN `zcip` and IPTV `zcip-viptv` scans select only their own fake PID.
-- `1c708d22388dfe7e44cdfe57f06b0e27152c0ac2`: full WAN teardown now includes both process identities in its tracked service inventory, so WAN stop cannot leave the IPTV one-shot client orphaned.
+- `d01d195d160431e0c6f93203c06a643a66bff51b` and `a5bddb7c3ea1c71b054132cfd6fcd88873c09865`: distinguish IPTV ZeroConf as `zcip-viptv` in both Linux `comm` and proc cmdline argv0; update argv0 in place with a buffer-length check. IPTV startup passes `-i`; its dynamic rollback stops only `zcip-viptv`; normal WAN continues to use `zcip`. BusyBox callback commands use a private argv array so callback setup does not overwrite the process command line.
+- Process inventory matches either argv0 basename or `comm`; changing only one field would leave cross-kill possible. The C regression fixture proves WAN `zcip` and IPTV `zcip-viptv` scans select only their own fake PID.
+- `1c708d22388dfe7e44cdfe57f06b0e27152c0ac2`: full WAN teardown includes both process identities in its tracked service inventory, so WAN stop cannot leave the IPTV client orphaned.
 - `f38d2e89fcef8c5347327bd5912066f89c8cc272`, `9050dcb58873876652879829b2a82f069c9e15c5`, `dcfc752bfef8d56b020de2a82c6ebfff2103c439`, `0a4856c9d179cdc83a1b1cc2bd94128a2701069e`: checker boundary/identity corrections. They do not revert the production process isolation.
-- One-shot IPTV zcip still uses `eval()` with `-q`. `eval()` waits for the exec'd zcip parent; zcip daemonizes before ARP negotiation and runs the callback in the child. Thus the caller knows daemon launch status, not later callback status. This matches other background client startup patterns and is not yet established as a defect. Do not add a random foreground timeout; an interrupt could cut through an interface/NVRAM transaction. Revisit only with a concrete, tested synchronous/IPC contract.
+- One-shot IPTV zcip uses `eval()` with `-q`. `eval()` waits for the exec'd zcip parent; zcip daemonizes before ARP negotiation and runs the callback in the child. The caller therefore knows daemon-launch status, not later callback status. This resembles other asynchronous client start patterns and is not yet proven to violate the intended lifecycle contract. Do not add a random foreground timeout; interruption could cut through an interface/NVRAM transaction. Revisit only with a concrete, tested synchronous/IPC contract.
 
-## Exact-SHA Actions
+## Verification boundary
 
-- XY-C1 firmware run #48555222284 on `1e346e2`: PASS, including `Build XY-C1`, TRX verification and artifact upload. This validates the earlier SIT prototype fix, not all later process-identity changes.
+### Exact-SHA Actions
+
+- XY-C1 firmware run #48555222284 on `1e346e2`: PASS, including `Build XY-C1`, TRX verification and artifact upload. This validates the earlier SIT prototype fix.
 - Process inventory/lifecycle #48558777876 on `a5bddb7`: PASS (5/5), including the WAN/IPTV separate PID fixture.
 - WAN DHCP callback #48559962838 on `4836169`: PASS (33/33); HTTPD #48559962829 PASS (59/59); workflow-size guard #48559963112 PASS (5/5); AI handoff #48559962888 PASS (7/7).
 - Process inventory/lifecycle #48560463058 on `f38d2e8`: PASS. WAN DHCP callback #48560463278 on `f38d2e8`: PASS.
-- WAN route run #48560463015 on `f38d2e8` failed at `Verify WAN VLAN and bridge error propagation`: its source contract still expected the old generic IPTV `zcip` stop identity. The embedded check was corrected in `9050dcb`; the later exact-SHA WAN route run #48560819597 passed.
-- Latest exact-main WAN route #48561065139 on `0a4856c`: PASS (71/71). Latest HTTPD security #48561065346: PASS (59/59).
-- XY-C1 run #48560316741 for source commit `1c708d2` is still IN_PROGRESS at `Build XY-C1`; 48 preceding setup/host steps passed, and no failed steps were reported at last inspection. TRX verification and artifact upload are still pending. This build includes the full WAN service-inventory addition, which the earlier successful `a5bddb7` build predates. Recheck before claiming the latest source line has a firmware artifact.
-- No local full firmware build, no TRX for the current latest source line, and no physical-router test are claimed.
+- WAN route #48560463015 on `f38d2e8` failed at `Verify WAN VLAN and bridge error propagation`: its source contract expected the old generic IPTV `zcip` stop identity. The embedded check was corrected in `9050dcb`; later WAN route #48560819597 passed.
+- Latest exact-main WAN route #48561065139 on `0a4856c`: PASS (71/71). HTTPD security #48561065346: PASS (59/59).
+- XY-C1 firmware #48560316741 on production source commit `1c708d2`: PASS (55/56; one host-only report step skipped). `Build XY-C1`, `Verify TRX output`, and artifact upload all PASS. This includes the full WAN service-inventory addition. No physical-router test is claimed.
+- Documentation checkpoint commit `f05a27619d35f4586b0fccebab49354d6f643314`: the seven MiniUPnP/802.1x safety workflows all PASS; AI handoff docs #48561936396 FAILED because this file used `## Active task`-adjacent but not the exact required headings. This commit repairs those headings and also adds the required verification boundary/next-action/checkpoint sections. The repaired exact-SHA docs check remains pending until its new run completes.
+- No local full firmware build or physical-router test is claimed. The XY-C1 Actions artifact is the verified firmware validation boundary for the production source line through `1c708d2`.
 
-## Next task
+## Exact first action for the next GPT
 
-1. Poll XY-C1 run #48560316741. If failed, inspect its compiler/log output; if successful, verify the separate TRX and artifact steps.
-2. Continue a bounded source review of WAN teardown/process inventory after the build result. Do not repeat the earlier broad `wan6_down()`/SIT route-record audit.
-3. Treat the one-shot zcip parent/child result behavior as an open design question, not an established defect. Change it only with a defensible state invariant and a regression for callback failure, rather than an arbitrary timeout.
-4. After the next source/CI result, update this handoff and `dev_log.md` with exact commit/run IDs.
+1. Check the AI handoff documentation workflow triggered by the heading-repair commit. If it fails, inspect its exact error and repair only the missing contract, then re-run the exact-SHA check.
+2. If the docs contract passes, continue a bounded WAN teardown/process-inventory review without repeating the broad `wan6_down()`/SIT route-record audit.
+3. Keep the one-shot zcip parent/child callback-status behavior as an open design question, not a proven defect; change it only with an explicit lifecycle invariant and a regression.
+4. Record each exact commit SHA and workflow run; PENDING is not PASS. Update this handoff only when checkpoint facts materially change.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, record the exact current main SHA, first next action, relevant exact-SHA CI status, and any unresolved blocker before context exhaustion. If those facts are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit merely to refresh timestamps or synchronize a documented SHA.
+
+# Cross-session execution mandate
+
+Continue the same development line across conversations. Use Git data APIs to create all blobs, one tree, one atomic main commit for each logical slice; use a non-forced compare-and-swap update. Before context exhaustion, finish or record the bounded slice, exact SHA, tests, CI results and next action. Do not ask the user what to do next.
 
 ## Source commits completed in this session
+
+
 
 
 
