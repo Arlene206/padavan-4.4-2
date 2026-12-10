@@ -3002,8 +3002,11 @@ jobs:
           assert 'char resolv_backup[] = "/etc/resolv.conf.rollback.XXXXXX";' in resolver
           assert "recovery_status" in resolver
           assert 'fopen(DNS_RESOLV_CONF' not in resolver
-          assert "return route_status_idempotent_delete(" in lan
-          assert "route_del(context->lan_ifname" in lan
+          lan_bound_route_delete = body(
+              lan, "lan_dhcp_bound_delete_route(void *opaque, const char *gateway)"
+          )
+          assert "return route_del(context->lan_ifname" in lan_bound_route_delete
+          assert "route_status_idempotent_delete(" not in lan_bound_route_delete
           lan_down_start = lan.index("lan_down_auto(char *lan_ifname)")
           lan_down_end = lan.index("struct lan_dhcp_runtime_snapshot", lan_down_start)
           lan_down = lan[lan_down_start:lan_down_end]

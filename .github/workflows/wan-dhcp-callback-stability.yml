@@ -702,7 +702,16 @@ jobs:
           assert "ops->restore_old_routes(context)" in restore_old
           assert restore_old.index("ops->restore_old_address(context)") < restore_old.index("ops->restore_old_routes(context)")
           delete_host = body(source, "wan_dhcp_delete_old_host_route(void *opaque)")
-          assert "return route_del(context->interface_context->ifname" in delete_host
+          assert "status = route_del(context->interface_context->ifname" in delete_host
+          assert "dhcp_wan_route_transition_delete_removed(status)" in delete_host
+          assert "context->old_host_route_removed = 1;" in delete_host
+          assert "return status;" in delete_host
+          delete_default = body(source, "wan_dhcp_delete_old_default_route(void *opaque)")
+          assert "dhcp_wan_route_transition_delete_removed(status)" in delete_default
+          assert "context->old_default_route_removed = 1;" in delete_default
+          restore_routes = body(source, "wan_dhcp_restore_old_routes(void *opaque)")
+          assert "context->old_host_route_removed &&" in restore_routes
+          assert "context->old_default_route_removed &&" in restore_routes
           restore_address = body(source, "wan_dhcp_restore_old_address(void *opaque)")
           assert "wan_dhcp_interface_set" in restore_address and "wan_dhcp_interface_clear" in restore_address
           restore_routes = body(source, "wan_dhcp_restore_old_routes(void *opaque)")

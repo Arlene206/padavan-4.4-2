@@ -1,3 +1,10 @@
+## 2026-12-10 — Synchronize route rollback source contracts with confirmed-delete semantics
+
+- Parent main SHA: `cae648b6babd3656cd458b8bb1958be50c51f471`. Exact-SHA WAN route operation run #48545119842 passed for `cae648b6babd3656cd458b8bb1958be50c51f471`; AI handoff validator #48545119918 passed. WAN DHCP callback #48545120353 failed only at a stale inline source assertion expecting `wan_dhcp_delete_old_host_route()` to directly return `route_del()`, while the accepted implementation captures the raw status and records a removal flag only on status 0. The C fixture step and all earlier callback steps passed.
+- The d0e6915 LAN gateway rollback commit also exposed a stale HTTPD workflow assertion expecting `lan_dhcp_bound_delete_route()` to normalize `ESRCH` to 0. Its exact-SHA callback/route Actions and handoff validator passed; the HTTPD workflow #48544481629 failed at that obsolete assertion (line 175), not at a runtime or C test.
+- Updated both workflow contracts to inspect the concrete callback bodies and require raw delete status/confirmed-removal flags plus their matching rollback guards. These are test-contract corrections; no production source changed in this commit.
+- New exact-SHA workflow runs are PENDING at commit creation. No target firmware or physical-router validation is implied.
+
 ## 2026-12-10 — Do not resurrect absent WAN/IPTV legacy gateway routes
 
 - Parent main SHA: `d0e6915b154047913ba7ba6d713170fddca319f8`. The DHCP route-transition policy accepts `ESRCH` for idempotent host/default-route cleanup, but `wan_dhcp_restore_old_routes()` unconditionally re-added both legacy route tuples whenever any later delete failed or lease publication rolled back. A route absent before the transition could therefore be recreated.
