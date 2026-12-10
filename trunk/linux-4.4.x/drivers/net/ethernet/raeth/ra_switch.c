@@ -6926,11 +6926,11 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_ADD_L2_ADDR:
-		rtk_hal_add_table(ioctl_data);
+		ret = rtk_hal_add_table(ioctl_data);
 		break;
 
 	case SW_IOCTL_DEL_L2_ADDR:
-		rtk_hal_del_table(ioctl_data);
+		ret = rtk_hal_del_table(ioctl_data);
 		break;
 
 	case SW_IOCTL_CLEAR_VLAN:
@@ -6946,7 +6946,7 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_CLEAR_TABLE:
-		rtk_hal_clear_table();
+		ret = rtk_hal_clear_table();
 		break;
 
 	case SW_IOCTL_GET_PHY_STATUS:
@@ -6954,7 +6954,7 @@ int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)
 		break;
 
 	case SW_IOCTL_SET_PORT_MIRROR:
-		rtk_hal_set_port_mirror(ioctl_data);
+		ret = rtk_hal_set_port_mirror(ioctl_data);
 		break;
 
 	case SW_IOCTL_READ_REG:

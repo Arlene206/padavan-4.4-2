@@ -79,6 +79,32 @@ assert "status = rtk_port_phyStatus_get(data->port, &linkStatus, &speed," in get
 assert get_phy.index("if (status != RT_ERR_OK)") < get_phy.index("if (linkStatus == 1)")
 assert get_phy.index("return status;") < get_phy.index("if (linkStatus == 1)")
 assert "RT_ERR_NULL_POINTER" in get_phy
+clear_table = function_body(hal, "int rtk_hal_clear_table(void)")
+assert "return status;" in clear_table
+assert "status = rtk_l2_table_clear();" in clear_table
+add_table = function_body(hal, "int rtk_hal_add_table(struct ra_switch_ioctl_data *data)")
+assert "if (!data)" in add_table and "RT_ERR_NULL_POINTER" in add_table
+assert "status = rtk_l2_addr_add(&mac, &l2_entry);" in add_table
+assert add_table.rindex("return status;") > add_table.index("rtk_l2_addr_add(")
+del_table = function_body(hal, "int rtk_hal_del_table(struct ra_switch_ioctl_data *data)")
+assert "status = rtk_l2_addr_del(&mac, &l2_entry);" in del_table
+assert del_table.rindex("return status;") > del_table.index("rtk_l2_addr_del(")
+mirror = function_body(hal, "int rtk_hal_set_port_mirror(struct ra_switch_ioctl_data *data)")
+assert "status = rtk_mirror_portIso_set(ENABLED);" in mirror
+assert mirror.index("return status;") < mirror.index("rtk_mirror_portBased_set(")
+assert "status = rtk_mirror_portBased_set(data->port, &rx_portmask, &tx_portmask);" in mirror
+assert mirror.rindex("return status;") > mirror.index("rtk_mirror_portBased_set(")
+for name in ("rtk_hal_clear_table", "rtk_hal_add_table", "rtk_hal_del_table", "rtk_hal_set_port_mirror"):
+    assert re.search(r"int\s+" + name + r"\s*\(", hal_header)
+for command, function in (
+    ("SW_IOCTL_CLEAR_TABLE", "rtk_hal_clear_table"),
+    ("SW_IOCTL_ADD_L2_ADDR", "rtk_hal_add_table"),
+    ("SW_IOCTL_DEL_L2_ADDR", "rtk_hal_del_table"),
+    ("SW_IOCTL_SET_PORT_MIRROR", "rtk_hal_set_port_mirror"),
+):
+    position = ioctl.index("case " + command + ":")
+    assert re.search(r"ret\s*=\s*" + function + r"\s*\(", ioctl[position:])
+
 dump_vlan = function_body(hal, "int rtk_hal_dump_vlan(void)")
 assert dump_vlan.index("status = rtk_vlan_get((rtk_vlan_t)i, &vlan);") < dump_vlan.index("if (status != RT_ERR_OK)")
 assert dump_vlan.index("return status;") < dump_vlan.index("RTK_PORTMASK_IS_PORT_SET")

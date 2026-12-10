@@ -368,27 +368,31 @@ void rtk_hal_dump_table(void)
     }
 }
 
-void rtk_hal_clear_table(void)
+int rtk_hal_clear_table(void)
 {
-	rtk_api_ret_t ret;
+	rtk_api_ret_t status;
 
-	ret = rtk_l2_table_clear();
-	if (ret != RT_ERR_OK)
-		printk("rtk_l2_table_clear failed\n");
+	status = rtk_l2_table_clear();
+	if (status != RT_ERR_OK)
+		printk("rtk_l2_table_clear failed: %d\n", status);
+	return status;
 }
 
-void rtk_hal_add_table(struct ra_switch_ioctl_data *data)
+int rtk_hal_add_table(struct ra_switch_ioctl_data *data)
 {
-	rtk_api_ret_t ret;
+	rtk_api_ret_t status;
 	rtk_l2_ucastAddr_t l2_entry;
 	rtk_mac_t mac;
 
-	mac.octet[0] =data->mac[0];
-	mac.octet[1] =data->mac[1];
-	mac.octet[2] =data->mac[2];
-	mac.octet[3] =data->mac[3];
-	mac.octet[4] =data->mac[4];
-	mac.octet[5] =data->mac[5];
+	if (!data)
+		return RT_ERR_NULL_POINTER;
+
+	mac.octet[0] = data->mac[0];
+	mac.octet[1] = data->mac[1];
+	mac.octet[2] = data->mac[2];
+	mac.octet[3] = data->mac[3];
+	mac.octet[4] = data->mac[4];
+	mac.octet[5] = data->mac[5];
 
 	memset(&l2_entry, 0x00, sizeof(rtk_l2_ucastAddr_t));
 	l2_entry.port = data->port;
@@ -397,23 +401,27 @@ void rtk_hal_add_table(struct ra_switch_ioctl_data *data)
 	l2_entry.fid = 0;
 	l2_entry.efid = 0;
 	l2_entry.is_static = 1;
-	ret = rtk_l2_addr_add(&mac, &l2_entry);
-	if (ret != RT_ERR_OK)
-		printk("rtk_hal_add_table failed\n");
+	status = rtk_l2_addr_add(&mac, &l2_entry);
+	if (status != RT_ERR_OK)
+		printk("rtk_l2_addr_add failed: %d\n", status);
+	return status;
 }
 
-void rtk_hal_del_table(struct ra_switch_ioctl_data *data)
+int rtk_hal_del_table(struct ra_switch_ioctl_data *data)
 {
-	rtk_api_ret_t ret;
+	rtk_api_ret_t status;
 	rtk_l2_ucastAddr_t l2_entry;
 	rtk_mac_t mac;
 
-	mac.octet[0] =data->mac[0];
-	mac.octet[1] =data->mac[1];
-	mac.octet[2] =data->mac[2];
-	mac.octet[3] =data->mac[3];
-	mac.octet[4] =data->mac[4];
-	mac.octet[5] =data->mac[5];
+	if (!data)
+		return RT_ERR_NULL_POINTER;
+
+	mac.octet[0] = data->mac[0];
+	mac.octet[1] = data->mac[1];
+	mac.octet[2] = data->mac[2];
+	mac.octet[3] = data->mac[3];
+	mac.octet[4] = data->mac[4];
+	mac.octet[5] = data->mac[5];
 
 	memset(&l2_entry, 0x00, sizeof(rtk_l2_ucastAddr_t));
 	l2_entry.port = data->port;
@@ -421,9 +429,10 @@ void rtk_hal_del_table(struct ra_switch_ioctl_data *data)
 	l2_entry.cvid = data->vid;
 	l2_entry.fid = 0;
 	l2_entry.efid = 0;
-	ret = rtk_l2_addr_del(&mac, &l2_entry);
-	if (ret != RT_ERR_OK)
-		printk("rtk_hal_add_table failed\n");
+	status = rtk_l2_addr_del(&mac, &l2_entry);
+	if (status != RT_ERR_OK)
+		printk("rtk_l2_addr_del failed: %d\n", status);
+	return status;
 }
 int rtk_hal_get_phy_status(struct ra_switch_ioctl_data *data)
 {
@@ -463,34 +472,44 @@ int rtk_hal_get_phy_status(struct ra_switch_ioctl_data *data)
 	return RT_ERR_OK;
 }
 
-void rtk_hal_set_port_mirror(struct ra_switch_ioctl_data *data)
+int rtk_hal_set_port_mirror(struct ra_switch_ioctl_data *data)
 {
 	rtk_portmask_t rx_portmask;
 	rtk_portmask_t tx_portmask;
-	rtk_api_ret_t ret;
+	rtk_api_ret_t status;
 	int i;
 
-	rtk_mirror_portIso_set(ENABLED);
+	if (!data)
+		return RT_ERR_NULL_POINTER;
+
+	status = rtk_mirror_portIso_set(ENABLED);
+	if (status != RT_ERR_OK) {
+		printk("rtk_mirror_portIso_set failed: %d\n", status);
+		return status;
+	}
+
 	RTK_PORTMASK_CLEAR(rx_portmask);
 	RTK_PORTMASK_CLEAR(tx_portmask);
-    for (i = 0; i < 5; i++)
+	for (i = 0; i < 5; i++)
 		if (data->rx_port_map & (1 << i))
 			RTK_PORTMASK_PORT_SET(rx_portmask, i);
 	for (i = 0; i < 2; i++)
 		if (data->rx_port_map & (1 << (i + 5)))
 			RTK_PORTMASK_PORT_SET(rx_portmask, (i + EXT_PORT0));
 
-	RTK_PORTMASK_CLEAR(tx_portmask);
-    for (i = 0; i < 5; i++)
-        if (data->tx_port_map & (1 << i))
-            RTK_PORTMASK_PORT_SET(tx_portmask, i);
-    for (i = 0; i < 2; i++)
-        if (data->tx_port_map & (1 << (i + 5)))
-            RTK_PORTMASK_PORT_SET(tx_portmask, (i + EXT_PORT0));
+	for (i = 0; i < 5; i++)
+		if (data->tx_port_map & (1 << i))
+			RTK_PORTMASK_PORT_SET(tx_portmask, i);
+	for (i = 0; i < 2; i++)
+		if (data->tx_port_map & (1 << (i + 5)))
+			RTK_PORTMASK_PORT_SET(tx_portmask, (i + EXT_PORT0));
 
-    ret = rtk_mirror_portBased_set(data->port, &rx_portmask, &tx_portmask);
-	if (!ret)
+	status = rtk_mirror_portBased_set(data->port, &rx_portmask, &tx_portmask);
+	if (status != RT_ERR_OK)
+		printk("rtk_mirror_portBased_set failed: %d\n", status);
+	else
 		printk("rtk_mirror_portBased_set success\n");
+	return status;
 }
 
 void rtk_hal_read_reg(struct ra_switch_ioctl_data *data)
