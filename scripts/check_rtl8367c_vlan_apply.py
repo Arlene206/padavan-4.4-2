@@ -249,14 +249,14 @@ assert full_mib.index("return status;") < full_mib.index("printk(\"%8llu \", Cnt
 assert full_mib.index("rtk_stat_global_reset()") > full_mib.rindex("rtk_stat_port_get(")
 assert "status = rtk_stat_global_reset();" in full_mib
 summary_mib = function_body(hal, "int rtk_hal_dump_mib(void)")
-assert len(re.findall(r"status\\s*=\\s*rtk_dump_mib_type\\(", summary_mib)) == 14
+assert len(re.findall(r"status\s*=\s*rtk_dump_mib_type\(", summary_mib)) == 14
 assert summary_mib.count("if (status != RT_ERR_OK) return status;") == 14
 assert summary_mib.index("rtk_stat_global_reset()") > summary_mib.rindex("rtk_dump_mib_type(")
 assert "status = rtk_stat_global_reset();" in summary_mib
 assert "int rtk_hal_dump_mib(void);" in hal_header
 assert "int rtk_hal_dump_full_mib(void);" in hal_header
 dump_mib_ioctl = ioctl.index("case SW_IOCTL_DUMP_MIB:")
-assert re.search(r"ret\\s*=\\s*rtk_hal_dump_full_mib\\(\\)\\s*;", ioctl[dump_mib_ioctl:])
+assert re.search(r"ret\s*=\s*rtk_hal_dump_full_mib\(\)\s*;", ioctl[dump_mib_ioctl:])
 
 dump_vlan = function_body(hal, "int rtk_hal_dump_vlan(void)")
 assert dump_vlan.index("status = rtk_vlan_get((rtk_vlan_t)i, &vlan);") < dump_vlan.index("if (status != RT_ERR_OK)")
