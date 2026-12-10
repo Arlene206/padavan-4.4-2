@@ -1,3 +1,11 @@
+## 2026-12-10 — Return PHY register reads through the same switch ioctl path
+
+- The adjacent `SW_IOCTL_GET_PHY_REG` getter exposed the same lost-output contract: `rtk_hal_get_phy_reg()` read into a local value and printed it, but did not fill `reg_val`; the RAETH dispatcher also did not copy its request struct back.
+- Successful PHY register reads now publish `data->reg_val`, and the existing lock-safe userspace copyback handles both `SW_IOCTL_READ_REG` and `SW_IOCTL_GET_PHY_REG`. Failed SDK reads return before modifying the output field.
+- Extended the focused source checker to verify both dispatcher-to-HAL paths and both success-only output assignments; added the HAL source to the workflow path filters. This follow-up is source-level only until exact-SHA checks finish.
+
+---
+
 ## 2026-12-10 — Copy RTL8367C raw register reads back to userspace
 
 - `rtk_hal_read_reg()` correctly populated `ra_switch_ioctl_data.reg_val` after a successful SMI read, but `ei_ioctl()` only copied the request from `ifr->ifr_data` and never copied the updated struct back. Thus `SW_IOCTL_READ_REG` completed successfully without returning the requested value to its caller.

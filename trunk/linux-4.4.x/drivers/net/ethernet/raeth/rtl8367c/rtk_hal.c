@@ -609,8 +609,10 @@ int rtk_hal_get_phy_reg(struct ra_switch_ioctl_data *data)
 		       data->port, data->reg_addr, status);
 		return status;
 	}
+	/* Publish only a successfully read PHY register value to the ioctl caller. */
+	data->reg_val = value;
 	printk("Get: phy[%d].reg[%d] = 0x%04x\n",
-	       data->port, data->reg_addr, value);
+	       data->port, data->reg_addr, data->reg_val);
 	return RT_ERR_OK;
 }
 

@@ -51,8 +51,9 @@ def main() -> None:
     call = dispatch.index("ret = sw_ioctl(&ioctl_data);")
     readback = extract_block(
         dispatch,
-        "if (ret == 0 && ioctl_data.cmd == SW_IOCTL_READ_REG)",
+        "if (ret == 0 && (ioctl_data.cmd == SW_IOCTL_READ_REG ||",
     )
+    assert "ioctl_data.cmd == SW_IOCTL_GET_PHY_REG" in readback
     output_copy = readback.index(
         "copy_to_user(ifr->ifr_data, &ioctl_data,"
     )
@@ -68,6 +69,8 @@ def main() -> None:
     assert readback.count("copy_to_user(") == 1
     assert "sizeof(ioctl_data)" in readback
     assert "ret == 0" in readback
+    assert "ioctl_data.cmd == SW_IOCTL_READ_REG" in readback
+    assert "ioctl_data.cmd == SW_IOCTL_GET_PHY_REG" in readback
 
     switch_handler = switch.split(
         "int sw_ioctl(struct ra_switch_ioctl_data *ioctl_data)", 1
@@ -76,6 +79,10 @@ def main() -> None:
         "break;", 1
     )[0]
     assert "ret = rtk_hal_read_reg(ioctl_data);" in read_case
+    phy_case = switch_handler.split("case SW_IOCTL_GET_PHY_REG:", 1)[1].split(
+        "break;", 1
+    )[0]
+    assert "ret = rtk_hal_get_phy_reg(ioctl_data);" in phy_case
 
     hal_read = extract_block(
         hal, "int rtk_hal_read_reg(struct ra_switch_ioctl_data *data)"
@@ -88,7 +95,21 @@ def main() -> None:
         "register output must only be published after a successful SMI read"
     )
 
+    phy_read = extract_block(
+        hal, "int rtk_hal_get_phy_reg(struct ra_switch_ioctl_data *data)"
+    )
+    phy_get = phy_read.index(
+        "status = rtk_port_phyReg_get(data->port, data->reg_addr, &value);"
+    )
+    phy_failed = phy_read.index("if (status != RT_ERR_OK)", phy_get)
+    phy_failed_return = phy_read.index("return status;", phy_failed)
+    phy_publish = phy_read.index("data->reg_val = value;", phy_failed_return)
+    assert phy_get < phy_failed < phy_failed_return < phy_publish, (
+        "PHY register output must only be published after a successful SDK getter"
+    )
+
     assert "#define SW_IOCTL_READ_REG" in uapi
+    assert "#define SW_IOCTL_GET_PHY_REG" in uapi
     assert "unsigned int reg_val;" in uapi
     assert "struct ra_switch_ioctl_data" in uapi
     print("RAETH SW_IOCTL_READ_REG copies successful register values to userspace outside the IRQ spinlock: PASS")

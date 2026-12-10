@@ -3379,7 +3379,8 @@ phy_dump_done:
 		}
 		spin_lock_irq(&ei_local->page_lock);
 		ret = sw_ioctl(&ioctl_data);
-		if (ret == 0 && ioctl_data.cmd == SW_IOCTL_READ_REG) {
+		if (ret == 0 && (ioctl_data.cmd == SW_IOCTL_READ_REG ||
+			 ioctl_data.cmd == SW_IOCTL_GET_PHY_REG)) {
 			/* copy_to_user may sleep; do not hold the driver's IRQ spinlock. */
 			spin_unlock_irq(&ei_local->page_lock);
 			if (copy_to_user(ifr->ifr_data, &ioctl_data,

@@ -14,6 +14,7 @@ on:
       - "trunk/user/utils/src/switch/mii_mgr.c"
       - "trunk/user/utils/src/switch/tests/mii_mgr_cli.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/rtl8367c/rtk_hal.c"
       - "scripts/check_raeth_sw_ioctl_readback.py"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_mac.c"
@@ -376,7 +377,7 @@ jobs:
           print("Unsupported switch ioctl commands propagate -EOPNOTSUPP; trunk command does not fall through: PASS")
           PY
 
-      - name: Verify RTL8367C SW_IOCTL_READ_REG copies its value to userspace
+      - name: Verify RTL8367C register read ioctls copy values to userspace
         run: python3 scripts/check_raeth_sw_ioctl_readback.py
 
       - name: Verify EPHY ioctl rejects unsupported commands
