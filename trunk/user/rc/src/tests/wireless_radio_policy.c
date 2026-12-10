@@ -403,6 +403,30 @@ test_apcli_wisp_bridge_membership_fails_closed(void)
 }
 
 static int
+test_wds_interface_selection_matches_configured_count(void)
+{
+	int wds_count;
+	int interface_index;
+
+	for (wds_count = 0; wds_count <= 4; ++wds_count) {
+		for (interface_index = 0; interface_index < 4; ++interface_index) {
+			if (wireless_radio_wds_interface_selected(
+				wds_count, interface_index) !=
+			    (interface_index < wds_count))
+				return 1;
+		}
+	}
+
+	if (wireless_radio_wds_interface_selected(-1, 0) ||
+	    wireless_radio_wds_interface_selected(5, 0) ||
+	    wireless_radio_wds_interface_selected(1, -1) ||
+	    wireless_radio_wds_interface_selected(4, 4))
+		return 1;
+
+	return 0;
+}
+
+static int
 test_wds_config_defaults_and_checked_count_validation(void)
 {
 	int count = -1;
@@ -1840,6 +1864,7 @@ main(void)
 	    test_apcli_wisp_config_resolve_preserves_staged_read_errors() ||
 	    test_apcli_wisp_active_resolve_preserves_radio_gate() ||
 	    test_apcli_wisp_bridge_membership_fails_closed() ||
+	    test_wds_interface_selection_matches_configured_count() ||
 	    test_wds_config_defaults_and_checked_count_validation() ||
 	    test_radio_state_transition_reads_state_before_power() ||
 	    test_radio_state_transition_restores_previous_power_after_publish_failure() ||

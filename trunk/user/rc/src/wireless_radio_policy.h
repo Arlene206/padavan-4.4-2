@@ -814,6 +814,20 @@ wireless_radio_wds_config_resolve(int apply_status, int apply_value,
 }
 
 /*
+ * WDS indices are numbered from the base interface: count 1 selects WDS0,
+ * count 2 selects WDS1 and WDS0, and count 0 selects no WDS VIF.
+ */
+static inline int
+wireless_radio_wds_interface_selected(int wds_count, int interface_index)
+{
+	if (wds_count < 0 || wds_count > 4 ||
+	    interface_index < 0 || interface_index > 3)
+		return 0;
+
+	return interface_index < wds_count;
+}
+
+/*
  * AP-client startup requires a verified SSID and WISP flag. An unreadable
  * value must not be interpreted as an absent SSID or a non-WISP LAN port.
  */

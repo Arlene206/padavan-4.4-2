@@ -2428,28 +2428,49 @@ start_wifi_wds_wl(int radio_on)
 			goto cleanup_wds;
 		}
 
-		if (wds_count > 3) {
+		if (wireless_radio_wds_interface_selected(wds_count, 3)) {
 			interface_started = wif_control_success(IFNAME_5G_WDS3, 1);
 			all_started = wireless_radio_startup_status(all_started, interface_started);
 			if (interface_started)
 				wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS3, 1);
+		} else {
+			wireless_startup_disable_interfaces(
+				&all_started, &wireless_wl_wds_ifnames[0], 1);
+			wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS3, 0);
 		}
-		if (wds_count > 2) {
+		if (wireless_radio_wds_interface_selected(wds_count, 2)) {
 			interface_started = wif_control_success(IFNAME_5G_WDS2, 1);
 			all_started = wireless_radio_startup_status(all_started, interface_started);
 			if (interface_started)
 				wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS2, 1);
+		} else {
+			wireless_startup_disable_interfaces(
+				&all_started, &wireless_wl_wds_ifnames[1], 1);
+			wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS2, 0);
 		}
-		if (wds_count > 1) {
+		if (wireless_radio_wds_interface_selected(wds_count, 1)) {
 			interface_started = wif_control_success(IFNAME_5G_WDS1, 1);
 			all_started = wireless_radio_startup_status(all_started, interface_started);
 			if (interface_started)
 				wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS1, 1);
+		} else {
+			wireless_startup_disable_interfaces(
+				&all_started, &wireless_wl_wds_ifnames[2], 1);
+			wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS1, 0);
 		}
-		interface_started = wif_control_success(IFNAME_5G_WDS0, 1);
-		all_started = wireless_radio_startup_status(all_started, interface_started);
-		if (interface_started)
+		if (wireless_radio_wds_interface_selected(wds_count, 0)) {
+			interface_started = wif_control_success(IFNAME_5G_WDS0, 1);
+			all_started = wireless_radio_startup_status(all_started, interface_started);
+			if (interface_started) {
 			wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS0, 1);
+			}
+		} else {
+			wireless_startup_disable_interfaces(
+				&all_started, &wireless_wl_wds_ifnames[3], 1);
+			wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS0, 0);
+		}
+		if (!all_started)
+			goto cleanup_wds;
 		return wireless_radio_startup_result(all_started);
 	}
 
@@ -2505,7 +2526,7 @@ start_wifi_wds_rt(int radio_on)
 			goto cleanup_wds;
 		}
 
-		if (wds_count > 3) {
+		if (wireless_radio_wds_interface_selected(wds_count, 3)) {
 			interface_started = wif_control_success(IFNAME_2G_WDS3, 1);
 			all_started = wireless_radio_startup_status(all_started, interface_started);
 			if (interface_started) {
@@ -2513,8 +2534,14 @@ start_wifi_wds_rt(int radio_on)
 				wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS3, 1);
 #endif
 			}
+		} else {
+			wireless_startup_disable_interfaces(
+				&all_started, &wireless_rt_wds_ifnames[0], 1);
+#if !defined(USE_RT3352_MII)
+			wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS3, 0);
+#endif
 		}
-		if (wds_count > 2) {
+		if (wireless_radio_wds_interface_selected(wds_count, 2)) {
 			interface_started = wif_control_success(IFNAME_2G_WDS2, 1);
 			all_started = wireless_radio_startup_status(all_started, interface_started);
 			if (interface_started) {
@@ -2522,8 +2549,14 @@ start_wifi_wds_rt(int radio_on)
 				wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS2, 1);
 #endif
 			}
+		} else {
+			wireless_startup_disable_interfaces(
+				&all_started, &wireless_rt_wds_ifnames[1], 1);
+#if !defined(USE_RT3352_MII)
+			wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS2, 0);
+#endif
 		}
-		if (wds_count > 1) {
+		if (wireless_radio_wds_interface_selected(wds_count, 1)) {
 			interface_started = wif_control_success(IFNAME_2G_WDS1, 1);
 			all_started = wireless_radio_startup_status(all_started, interface_started);
 			if (interface_started) {
@@ -2531,14 +2564,30 @@ start_wifi_wds_rt(int radio_on)
 				wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS1, 1);
 #endif
 			}
+		} else {
+			wireless_startup_disable_interfaces(
+				&all_started, &wireless_rt_wds_ifnames[2], 1);
+#if !defined(USE_RT3352_MII)
+			wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS1, 0);
+#endif
 		}
-		interface_started = wif_control_success(IFNAME_2G_WDS0, 1);
-		all_started = wireless_radio_startup_status(all_started, interface_started);
-		if (interface_started) {
+		if (wireless_radio_wds_interface_selected(wds_count, 0)) {
+			interface_started = wif_control_success(IFNAME_2G_WDS0, 1);
+			all_started = wireless_radio_startup_status(all_started, interface_started);
+			if (interface_started) {
 #if !defined(USE_RT3352_MII)
 			wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS0, 1);
 #endif
+			}
+		} else {
+			wireless_startup_disable_interfaces(
+				&all_started, &wireless_rt_wds_ifnames[3], 1);
+#if !defined(USE_RT3352_MII)
+			wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS0, 0);
+#endif
 		}
+		if (!all_started)
+			goto cleanup_wds;
 		return wireless_radio_startup_result(all_started);
 	}
 
