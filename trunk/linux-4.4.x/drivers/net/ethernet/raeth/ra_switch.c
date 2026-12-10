@@ -5459,6 +5459,7 @@ int init_rtl8367s(void)
 	unsigned int reg_value;
 	void __iomem *virt_addr;
 	rtk_vlan_cfg_t vlan1, vlan2;
+	int status;
 
 	if (switch_init)
 		return 0;
@@ -5504,10 +5505,15 @@ int init_rtl8367s(void)
 
 		mdelay(500);
 	}
-	rtk_hal_switch_init();
-	switch_init = 1;
 
-	/* Set LAN/WAN VLAN partition */
+	status = rtk_hal_switch_init();
+	if (status != RT_ERR_OK) {
+		pr_err("%s: RTL8367 switch core initialization failed: %d\n",
+		       __func__, status);
+		return status;
+	}
+
+	/* Set LAN/WAN VLAN partition and stop at the first ASIC error. */
 	memset(&vlan1, 0x00, sizeof(rtk_vlan_cfg_t));
 	RTK_PORTMASK_PORT_SET(vlan1.mbr, EXT_PORT0);
 	RTK_PORTMASK_PORT_SET(vlan1.mbr, UTP_PORT1);
@@ -5525,7 +5531,11 @@ int init_rtl8367s(void)
 		RTK_PORTMASK_PORT_SET(vlan1.untag, UTP_PORT0);
 	}
 	vlan1.ivl_en = 1;
-	rtk_vlan_set(1, &vlan1);
+	status = rtk_vlan_set(1, &vlan1);
+	if (status != RT_ERR_OK) {
+		pr_err("%s: RTL8367 VLAN 1 setup failed: %d\n", __func__, status);
+		return status;
+	}
 
 	memset(&vlan2, 0x00, sizeof(rtk_vlan_cfg_t));
 	RTK_PORTMASK_PORT_SET(vlan2.mbr, EXT_PORT1);
@@ -5538,21 +5548,45 @@ int init_rtl8367s(void)
 		RTK_PORTMASK_PORT_SET(vlan2.untag, UTP_PORT4);
 	}
 	vlan2.ivl_en = 1;
-	rtk_vlan_set(2, &vlan2);
-
-	rtk_hal_vlan_portpvid_set(EXT_PORT0, 1, 0);
-	rtk_hal_vlan_portpvid_set(UTP_PORT1, 1, 0);
-	rtk_hal_vlan_portpvid_set(UTP_PORT2, 1, 0);
-	rtk_hal_vlan_portpvid_set(UTP_PORT3, 1, 0);
-	rtk_hal_vlan_portpvid_set(EXT_PORT1, 2, 0);
-	if (ei_local->architecture & WAN_AT_P0) {
-		rtk_hal_vlan_portpvid_set(UTP_PORT0, 2, 0);
-		rtk_hal_vlan_portpvid_set(UTP_PORT4, 1, 0);
-	} else {
-		rtk_hal_vlan_portpvid_set(UTP_PORT0, 1, 0);
-		rtk_hal_vlan_portpvid_set(UTP_PORT4, 2, 0);
+	status = rtk_vlan_set(2, &vlan2);
+	if (status != RT_ERR_OK) {
+		pr_err("%s: RTL8367 VLAN 2 setup failed: %d\n", __func__, status);
+		return status;
 	}
 
+	status = rtk_hal_vlan_portpvid_set(EXT_PORT0, 1, 0);
+	if (status != RT_ERR_OK)
+		return status;
+	status = rtk_hal_vlan_portpvid_set(UTP_PORT1, 1, 0);
+	if (status != RT_ERR_OK)
+		return status;
+	status = rtk_hal_vlan_portpvid_set(UTP_PORT2, 1, 0);
+	if (status != RT_ERR_OK)
+		return status;
+	status = rtk_hal_vlan_portpvid_set(UTP_PORT3, 1, 0);
+	if (status != RT_ERR_OK)
+		return status;
+	status = rtk_hal_vlan_portpvid_set(EXT_PORT1, 2, 0);
+	if (status != RT_ERR_OK)
+		return status;
+	if (ei_local->architecture & WAN_AT_P0) {
+		status = rtk_hal_vlan_portpvid_set(UTP_PORT0, 2, 0);
+		if (status != RT_ERR_OK)
+			return status;
+		status = rtk_hal_vlan_portpvid_set(UTP_PORT4, 1, 0);
+		if (status != RT_ERR_OK)
+			return status;
+	} else {
+		status = rtk_hal_vlan_portpvid_set(UTP_PORT0, 1, 0);
+		if (status != RT_ERR_OK)
+			return status;
+		status = rtk_hal_vlan_portpvid_set(UTP_PORT4, 2, 0);
+		if (status != RT_ERR_OK)
+			return status;
+	}
+
+	/* Do not cache a ready state until every VLAN and PVID write succeeded. */
+	switch_init = 1;
 	return 0;
 }
 

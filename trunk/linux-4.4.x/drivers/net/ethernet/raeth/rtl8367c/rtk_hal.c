@@ -17,14 +17,25 @@
 #include  "./include/qos.h"
 #include  "./include/trunk.h"
 
-void rtk_hal_switch_init(void)
+int rtk_hal_switch_init(void)
 {
-	if(rtk_switch_init() != 0)
-        printk("rtk_switch_init failed\n");
+	int status;
+
+	status = rtk_switch_init();
+	if (status != RT_ERR_OK) {
+		printk("rtk_switch_init failed: %d\n", status);
+		return status;
+	}
+
 	mdelay(500);
-	/*vlan init */
-	if (rtk_vlan_init() != 0)
-        printk("rtk_vlan_init failed\n");
+
+	status = rtk_vlan_init();
+	if (status != RT_ERR_OK) {
+		printk("rtk_vlan_init failed: %d\n", status);
+		return status;
+	}
+
+	return RT_ERR_OK;
 }
 
 void rtk_hal_dump_full_mib(void)
@@ -201,9 +212,9 @@ int rtk_hal_set_vlan(struct ra_switch_ioctl_data *data)
 	return 0;
 }
 
-void rtk_hal_vlan_portpvid_set(rtk_port_t port, rtk_vlan_t pvid, rtk_pri_t priority)
+int rtk_hal_vlan_portpvid_set(rtk_port_t port, rtk_vlan_t pvid, rtk_pri_t priority)
 {
-	rtk_vlan_portPvid_set(port, pvid, priority);
+	return rtk_vlan_portPvid_set(port, pvid, priority);
 }
 
 int rtk_hal_set_ingress_rate(struct ra_switch_ioctl_data *data)

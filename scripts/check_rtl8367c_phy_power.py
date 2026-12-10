@@ -7,6 +7,8 @@ import re
 ROOT = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth")
 source = (ROOT / "ra_switch.c").read_text(encoding="utf-8")
 api_source = (ROOT / "rtl8367c/port.c").read_text(encoding="utf-8")
+hal_source = (ROOT / "rtl8367c/rtk_hal.c").read_text(encoding="utf-8")
+hal_header = (ROOT / "rtl8367c/include/rtk_hal.h").read_text(encoding="utf-8")
 policy = (ROOT / "rtl8367c_phy_power_policy.h").read_text(encoding="utf-8")
 test = (ROOT / "tests/rtl8367c_phy_power_policy.c").read_text(encoding="utf-8")
 userland = Path("trunk/user/rc/src/switch_rtl8367.c").read_text(encoding="utf-8")
@@ -42,6 +44,20 @@ def require_checked_assignment(body, function):
     ), "status must be checked and returned immediately: " + function
 
 
+def require_all_checked_assignments(body, function, expected_count):
+    matches = list(re.finditer(
+        r"\bstatus\s*=\s*" + re.escape(function) + r"\s*\([^;]*\)\s*;",
+        body,
+    ))
+    assert len(matches) == expected_count, (function, len(matches), expected_count)
+    for match in matches:
+        tail = body[match.end():]
+        assert re.match(
+            r"\s*if\s*\(\s*status\s*!=\s*RT_ERR_OK\s*\)\s*return\s+status\s*;",
+            tail,
+        ), "status must be checked and returned immediately: " + function
+
+
 # The SDK performs a bulk port enable first, then per-PHY MDIO updates. The
 # latter return immediately on an error, so a prefix of ports may be changed.
 api = function_body(api_source, "rtk_port_phyEnableAll_set(rtk_enable_t enable)")
@@ -59,6 +75,24 @@ assert "rtl8367c_phy_power_enable_with_rollback(" in recovery
 assert "rtl8367s_phy_power_set" in recovery
 assert "rollback_status" in recovery
 assert "pr_err(" in recovery
+
+# Switch initialization must propagate ASIC/VLAN/PVID errors and remain retryable.
+hal_init = function_body(hal_source, "int rtk_hal_switch_init(void)")
+require_all_checked_assignments(hal_init, "rtk_switch_init", 1)
+require_all_checked_assignments(hal_init, "rtk_vlan_init", 1)
+pvid_wrapper = function_body(
+    hal_source, "int rtk_hal_vlan_portpvid_set(rtk_port_t port"
+)
+assert "return rtk_vlan_portPvid_set(port, pvid, priority);" in pvid_wrapper
+assert "int rtk_hal_switch_init(void);" in hal_header
+assert "int rtk_hal_vlan_portpvid_set(" in hal_header
+
+switch_init = function_body(source, "int init_rtl8367s(void)")
+require_all_checked_assignments(switch_init, "rtk_hal_switch_init", 1)
+require_all_checked_assignments(switch_init, "rtk_vlan_set", 2)
+require_all_checked_assignments(switch_init, "rtk_hal_vlan_portpvid_set", 9)
+assert switch_init.count("switch_init = 1;") == 1
+assert switch_init.index("switch_init = 1;") > switch_init.rindex("rtk_hal_vlan_portpvid_set(")
 
 sgmii = function_body(source, "int set_rtl8367s_sgmii(void)")
 require_checked_assignment(sgmii, "rtk_port_macForceLinkExt_set")
