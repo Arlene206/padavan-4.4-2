@@ -300,8 +300,8 @@ require(
     'script_argv[0]=argv[1];' in zcip_compact and
     'script_argv[1]=argv[2];' in zcip_compact and
     'script_argv[2]=NULL;' in zcip_compact and
-    'argv[0]=argv[1];' not in zcip_compact and
-    'argv[1]=argv[2];' not in zcip_compact and
+    re.search(r'(?<!script_)argv\\[0\\]=argv\\[1\\];', zcip_compact) is None and
+    re.search(r'(?<!script_)argv\\[1\\]=argv\\[2\\];', zcip_compact) is None and
     zcip_compact.count('run(script_argv,') == 4 and
     'run(argv,' not in zcip_compact,
     "BusyBox zcip keeps the kernel-visible command line intact while passing callbacks a private argv",
