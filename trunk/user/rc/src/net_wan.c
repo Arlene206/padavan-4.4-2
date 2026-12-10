@@ -8195,6 +8195,61 @@ del_dhcp_routes_by_prefix(char *prefix, char *ifname, int metric)
 				   ifname, metric, 0);
 }
 
+/*
+ * Remove a DHCP owner inventory while returning the exact entries that
+ * rollback may restore. The manifest snapshot is authoritative; DHCP option
+ * strings may describe routes that were never installed or are now absent.
+ */
+int
+del_dhcp_routes_by_prefix_snapshot(
+	char *prefix, char *ifname, int metric,
+	struct dhcp_route_ownership_entry **snapshot_entries,
+	size_t *snapshot_count)
+{
+	if (!dhcp_route_ownership_owner_is_valid(prefix) ||
+	    !ifname || !ifname[0] || metric < 0 || metric == INT_MAX ||
+	    !snapshot_entries || !snapshot_count)
+		return EINVAL;
+	return dhcp_route_cleanup_owned_snapshot(
+		prefix, snapshot_entries, snapshot_count);
+}
+
+/*
+ * Restore only manifest entries captured before a DHCP owner transition.
+ * This preserves shared-route reference accounting and never replays the
+ * configured DHCP route option strings.
+ */
+int
+restore_dhcp_routes_from_ownership_snapshot(
+	const struct dhcp_route_ownership_entry *snapshot_entries,
+	size_t snapshot_count)
+{
+	size_t i;
+	int status = 0, route_status, rollback_status;
+
+	if (snapshot_count > DHCP_ROUTE_OWNERSHIP_MAX_RECORDS ||
+	    (snapshot_count != 0 && !snapshot_entries))
+		return EINVAL;
+	for (i = 0; i < snapshot_count; ++i) {
+		if (!dhcp_route_ownership_entry_is_valid(&snapshot_entries[i]))
+			return EINVAL;
+	}
+	for (i = 0; i < snapshot_count; ++i) {
+		rollback_status = 0;
+		route_status = dhcp_route_ownership_add_ex(
+			DHCP_ROUTE_OWNERSHIP_FILE, &snapshot_entries[i],
+			dhcp_route_ownership_add_kernel_route,
+			dhcp_route_ownership_delete_kernel_route, NULL,
+			&rollback_status);
+		status = route_status_accumulate(status, route_status);
+		if (rollback_status != 0)
+			logmessage(LOGNAME,
+				   "failed to roll back DHCP route ownership for %s (status=%d)",
+				   snapshot_entries[i].owner, rollback_status);
+	}
+	return status;
+}
+
 int
 add_static_wan_routes(char *wan_ifname)
 {

@@ -34,6 +34,7 @@
 #include <nvram_linux.h>
 #include "dnsmasq_domain_policy.h"
 #include "dhcp_lease_policy.h"
+#include "dhcp_route_ownership.h"
 #include "wan_resolver_refresh_policy.h"
 #include "lan_kernel_name_policy.h"
 #include "lan_udhcpc_hostname_policy.h"
@@ -4057,6 +4058,8 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	struct dhcp_lease_nvram_value lease_state[10];
 	struct lan_dhcp_bound_context context;
 	struct lan_dhcp_bound_nvram_state nvram_state;
+	struct dhcp_route_ownership_entry *owned_route_snapshot = NULL;
+	size_t owned_route_snapshot_count = 0;
 
 	if (!lan_ifname || !*lan_ifname)
 		return EINVAL;
@@ -4298,8 +4301,9 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	/* Remove the old non-default DHCP route inventory before publishing
 	 * its replacement tuple; the LAN default route is managed separately. */
 	if (route_transition_required) {
-		route_cleanup_status = del_dhcp_routes_by_prefix(
-			"lanv_", lan_ifname, 0);
+		route_cleanup_status = del_dhcp_routes_by_prefix_snapshot(
+			"lanv_", lan_ifname, 0,
+			&owned_route_snapshot, &owned_route_snapshot_count);
 		if (route_cleanup_status != 0) {
 			logmessage("DHCP LAN Client",
 				   "cannot remove previous LAN DHCP route inventory on %s (status=%d); preserving old lease",
@@ -4323,10 +4327,11 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 						   "LAN rollback cleanup after route cleanup error on %s (status=%d)",
 						   lan_ifname, network_rollback_cleanup_status);
 			}
-			route_restore_status = add_dhcp_routes_from_snapshot(
-				"lanv_", nvram_state.previous_routes,
-				nvram_state.previous_routes_rfc,
-				nvram_state.previous_routes_ms, lan_ifname, 0);
+			route_restore_status = restore_dhcp_routes_from_ownership_snapshot(
+				owned_route_snapshot, owned_route_snapshot_count);
+			free(owned_route_snapshot);
+			owned_route_snapshot = NULL;
+			owned_route_snapshot_count = 0;
 			if (route_restore_status != 0)
 				logmessage("DHCP LAN Client",
 					   "failed to restore old LAN DHCP route inventory on %s (status=%d)",
@@ -4369,10 +4374,11 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 					   lan_ifname, network_rollback_cleanup_status);
 		}
 		if (route_transition_required) {
-			route_restore_status = add_dhcp_routes_from_snapshot(
-				"lanv_", nvram_state.previous_routes,
-				nvram_state.previous_routes_rfc,
-				nvram_state.previous_routes_ms, lan_ifname, 0);
+			route_restore_status = restore_dhcp_routes_from_ownership_snapshot(
+				owned_route_snapshot, owned_route_snapshot_count);
+			free(owned_route_snapshot);
+			owned_route_snapshot = NULL;
+			owned_route_snapshot_count = 0;
 			if (route_restore_status != 0)
 				logmessage("DHCP LAN Client",
 					   "failed to restore previous LAN DHCP routes from pre-transition snapshot on %s (status=%d, nvram_rollback_status=%d)",
@@ -4381,6 +4387,10 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 		}
 		return status;
 	}
+
+	free(owned_route_snapshot);
+	owned_route_snapshot = NULL;
+	owned_route_snapshot_count = 0;
 
 	/* Reconcile the committed tuple on every BOUND/RENEW to retry partial adds. */
 	route_setup_status = add_dhcp_routes_by_prefix("lanv_", lan_ifname, 0);

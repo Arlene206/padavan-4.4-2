@@ -323,7 +323,15 @@ int retry_internet_lost_action(void);
 int  add_dhcp_routes(char *rt, char *rt_rfc, char *rt_ms, char *ifname, int metric);
 int  add_dhcp_routes_from_snapshot(char *owner, char *rt, char *rt_rfc, char *rt_ms, char *ifname, int metric);
 int  add_dhcp_routes_by_prefix(char *prefix, char *ifname, int metric);
+struct dhcp_route_ownership_entry;
 int  del_dhcp_routes_by_prefix(char *prefix, char *ifname, int metric);
+int del_dhcp_routes_by_prefix_snapshot(
+	char *prefix, char *ifname, int metric,
+	struct dhcp_route_ownership_entry **snapshot_entries,
+	size_t *snapshot_count);
+int restore_dhcp_routes_from_ownership_snapshot(
+	const struct dhcp_route_ownership_entry *snapshot_entries,
+	size_t snapshot_count);
 int  add_static_wan_routes(char *wan_ifname);
 int  del_static_wan_routes(char *wan_ifname);
 int  add_static_man_routes(char *man_ifname);
