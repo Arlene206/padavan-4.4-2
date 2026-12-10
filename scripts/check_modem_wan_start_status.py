@@ -1936,13 +1936,18 @@ assert "return-1;" in snapshot_get
 assert "rc_wan_nvram_copy_value(" in snapshot_int
 assert "wireless_radio_nvram_int_status(1,0,text,0,value)" in snapshot_int
 assert "rc_wan_nvram_copy_value(" in snapshot_text
+# The radio target is intentionally not part of configured WISP identity:
+# it may already be OFF when check_apcli_wan_reconcile() decides whether to
+# stop the selected WAN instead of restarting services on the disabled APCLI.
 for key in (
-    "rt_mode_x", "rt_radio_x", "rt_sta_wisp", "rt_sta_ssid",
-    "wl_mode_x", "wl_radio_x", "wl_sta_wisp", "wl_sta_ssid",
+    "rt_mode_x", "rt_sta_wisp", "rt_sta_ssid",
+    "wl_mode_x", "wl_sta_wisp", "wl_sta_ssid",
 ):
     assert key in wisp_band
+for obsolete in ("radio_key", "radio_status", "radio_enabled",
+                 "rt_radio_x", "wl_radio_x"):
+    assert obsolete not in wisp_band
 assert "mode_status==0&&(mode_x==3||mode_x==4)" in wisp_band
-assert "radio_status==0&&radio_enabled" in wisp_band
 assert "wisp_status==0&&wisp_enabled" in wisp_band
 assert "wireless_apcli_wisp_config_resolve(" in wisp_band
 begin = wisp_detector.index("nvram_transaction_begin(&transaction)")
