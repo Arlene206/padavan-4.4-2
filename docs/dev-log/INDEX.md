@@ -1,3 +1,10 @@
+## 2026-12-10 rolling-window rotation — second batch
+
+- [part-075.md](2026/12/part-075.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-10 — Protect LAN shared direct classless defaults during deconfig** through **2026-12-10 — Stop Samba builds when source patches fail to apply**; 137301 UTF-8 bytes; Git blob `46c11dbbc359ae56078c0996bf937de9ccef16ba`.
+- The pre-rotation root `dev_log.md` contained 121 complete records (source blob `115d88b7996cd3440148e28b9d6fdf38a2125d98`). The oldest 100 are archived verbatim; the newest 21 remain in root `dev_log.md`.
+
+| `docs/dev-log/2026/12/part-075.md` | 100 | 2026-12-10 — Protect LAN shared direct classless defaults during deconfig → 2026-12-10 — Stop Samba builds when source patches fail to apply | 137301 | `46c11dbbc359ae56078c0996bf937de9ccef16ba` |
+
 ## 2026-12-10 rolling-window rotation
 
 - [part-074.md](2026/12/part-074.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-09 — Tighten BusyBox inetd signal source contract** through **2026-12-10 — Compact roadmap and verify daemon signal-wait regressions**; 92891 UTF-8 bytes; Git blob `c456016c3088cc457e2b49bfaf371116020d50b0`.
