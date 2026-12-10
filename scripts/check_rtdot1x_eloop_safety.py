@@ -74,9 +74,29 @@ assert "auth_startup_radius_entry_status(" in AUTH_STARTUP
 assert "test_driver_radius_address_rejects_empty_and_preserves_allocation_errors" in AUTH_STARTUP_TEST
 assert "auth_startup_radius_entry_status(0, 0, 0) == EINVAL" in AUTH_STARTUP_TEST
 assert QUERY_CONFIG.count("auth_startup_radius_entry_status(") == 2
-multi_start = QUERY_CONFIG.index("#ifdef MULTIPLE_RADIUS")
-multi_else = QUERY_CONFIG.index("#else", multi_start)
-single_end = QUERY_CONFIG.index("#endif", multi_else)
+radius_call = QUERY_CONFIG.index("Config_read_radius_addr(")
+multi_start = QUERY_CONFIG.rfind("#ifdef MULTIPLE_RADIUS", 0, radius_call)
+assert multi_start >= 0, "missing MULTIPLE_RADIUS RADIUS-server branch"
+preprocessor_depth = 0
+multi_else = -1
+single_end = -1
+for directive in re.finditer(
+    r"(?m)^\\s*#\\s*(ifdef|ifndef|if|else|elif|endif)\\b",
+    QUERY_CONFIG[multi_start:],
+):
+    command = directive.group(1)
+    if command in ("ifdef", "ifndef", "if"):
+        preprocessor_depth += 1
+    elif command == "else" and preprocessor_depth == 1 and multi_else < 0:
+        multi_else = multi_start + directive.start()
+    elif command == "endif":
+        preprocessor_depth -= 1
+        if preprocessor_depth == 0:
+            single_end = multi_start + directive.start()
+            break
+assert multi_else > multi_start and single_end > multi_else, (
+    "unterminated MULTIPLE_RADIUS server-entry branches"
+)
 multi_radius = QUERY_CONFIG[multi_start:multi_else]
 single_radius = QUERY_CONFIG[multi_else:single_end]
 for branch_name, branch_source, selected_server in (
