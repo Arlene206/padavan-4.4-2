@@ -42,8 +42,14 @@ function initial(){
 }
 
 function applyRule(){
+	var dr_enabled = document.form.dr_enable_x[0].checked ? "1" : "0";
+	var dr_enabled_before = document.form.dr_enable_x_orig.value == "1" ? "1" : "0";
+	var dr_enable_changed = dr_enabled != dr_enabled_before;
+
 	showLoading();
-	if (document.form.sr_enable_x[0].checked)
+	/* Re-run WAN route reconciliation when DHCP route acceptance changes:
+	 * otherwise routes installed by the previous setting survive an Apply. */
+	if (document.form.sr_enable_x[0].checked || dr_enable_changed)
 		document.form.action_mode.value = " Restart ";
 	else
 		document.form.action_mode.value = " Apply ";
@@ -184,6 +190,7 @@ function changeBgColor(obj, num){
     <input type="hidden" name="group_id" value="GWStatic">
     <input type="hidden" name="action_mode" value="">
     <input type="hidden" name="action_script" value="">
+    <input type="hidden" name="dr_enable_x_orig" value="<% nvram_get_x("RouterConfig", "dr_enable_x"); %>">
     <input type="hidden" name="sr_num_x_0" value="<% nvram_get_x("RouterConfig", "sr_num_x"); %>" readonly="1">
 
     <div class="container-fluid">

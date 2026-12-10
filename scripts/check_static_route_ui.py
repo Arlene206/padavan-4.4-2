@@ -29,6 +29,22 @@ def main():
     )
 
 
+
+    apply_start = source.index("function applyRule(){")
+    apply_end = source.index("\n}", apply_start)
+    apply_body = source[apply_start:apply_end]
+    assert 'name="dr_enable_x_orig" value="<% nvram_get_x("RouterConfig", "dr_enable_x"); %>"' in source, (
+        "the DHCP-route initial value must be captured from RouterConfig NVRAM"
+    )
+    assert "document.form.dr_enable_x[0].checked" in apply_body
+    assert "document.form.dr_enable_x_orig.value" in apply_body
+    assert "dr_enable_changed = dr_enabled != dr_enabled_before" in apply_body
+    assert "if (document.form.sr_enable_x[0].checked || dr_enable_changed)" in apply_body, (
+        "changing DHCP-route acceptance must select Restart even when static routes are disabled"
+    )
+    assert 'document.form.action_mode.value = " Restart ";' in apply_body
+    assert 'document.form.action_mode.value = " Apply ";' in apply_body
+
 if __name__ == "__main__":
     main()
     print("Static-route WebUI capacity boundary: OK")

@@ -1,3 +1,11 @@
+## 2026-12-10 — Restart route reconciliation when DHCP-route acceptance changes
+
+- Parent main: `117620ef975e3956d2bb0ac2ec6fdfe597aab94c`. The gateway/static-route page used `action_mode=Apply` whenever static routes were disabled, even if the DHCP dynamic-route setting `dr_enable_x` changed. That setting is checked only when `control_dhcp_routes()` adds a route; turning it off does not itself remove already-installed DHCP routes from the owner manifest. Without a WAN restart, those routes remained active contrary to the new setting.
+- The page now captures the prior `RouterConfig/dr_enable_x` value and selects the existing `Restart` action if the current radio selection differs, in either direction. Existing static-route-enabled restart behavior is preserved. Extended `check_static_route_ui.py` to pin the NVRAM snapshot, change detection and restart decision; added a focused Actions workflow so the regression runs on every relevant change.
+- Static pre-commit source assertions: PASS — the single `applyRule()` block reads current and original values, compares them, and combines that change flag with the existing static-route-enabled condition. The Python checker and exact-SHA Actions are pending after commit. No browser automation, firmware build or physical-router test is claimed.
+
+---
+
 ## 2026-12-10 — Continue BusyBox process-lifecycle caller audit
 
 - Reviewed the PID-generation signal paths in `init/halt.c`, `util-linux/mdev.c`, `init/bootchartd.c` and `networking/ifplugd.c`. These callers stage complete procfs inventories, propagate enumeration failures, verify PID start-time/command identity and fail closed before their signal pass; no reproducible defect was found in this bounded review.

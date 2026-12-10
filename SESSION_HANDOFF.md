@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Checkpoint parent `main`: `3b45e82100a817b4382fe099bab80be6b53ee893` — `fix(ci): correct Python comment in killall5 source contract`. The killall5 source fix is at `a202b14f2840366d923a4e6e9563eee7688bd934`; its corrected exact-SHA BusyBox procps regression passed. Fetch the live ref before any follow-up write.
+- Checkpoint parent `main`: `117620ef975e3956d2bb0ac2ec6fdfe597aab94c` — `docs: checkpoint killall5 fix and exact-SHA verification`. The killall5 source fix and its corrected exact-SHA regression have been recorded; fetch the live ref before any follow-up write.
 - One-time startup recovery already completed. Backup `backup/pre-plugin-overhaul-2026-11-14` was verified earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat that audit or alter the snapshot without concrete need.
 - Work remains on `main`. No branch, PR, reset, force push or force update. Multi-file updates use one complete Git tree/commit and a non-forced compare-and-swap `update_ref` with the observed expected SHA.
 - Preserve routing invariants: restore only lock-captured owner-manifest entries; never infer routes from NVRAM option strings; never resurrect absent routes; preserve `dr_enable_x`; restore legacy gateway routes only after the exact delete succeeded; retain incomplete persisted snapshots for retry.
@@ -13,6 +13,8 @@
 Completed bounded task: BusyBox `fuser PORT/PROTO` now maps accepted protocol enums to lowercase Linux procfs table names (`tcp`, `udp`, `tcp6`, `udp6`) without changing user-facing tokens. Production commit `ce848e55437a229112e9a79b7cf4c6b4c664bb92`; exact-SHA BusyBox procps run #48568942686 PASS, including the GNU89/`-Werror`/ASan/UBSan fuser policy regression and production source contract. Process lifecycle inventory #48568942456 PASS. No firmware or router-runtime result is claimed.
 
 Completed bounded task: BusyBox `killall5` now sends its recovery `SIGCONT` only when this invocation actually succeeded in broadcasting `SIGSTOP`; explicit `SIGSTOP` and `SIGCONT` requests remain unchanged. Production commit `a202b14f2840366d923a4e6e9563eee7688bd934`, with GNU89/`-Werror`/ASan/UBSan policy coverage. Initial exact-SHA workflow #48571282603 compiled and exercised the killall5 policy regression successfully, then failed in the Python source checker because its new comment used the C-style `//` marker. Checker-only correction `3b45e82100a817b4382fe099bab80be6b53ee893` changed that marker to `#`; exact rerun #48571557314 PASS (45/45 steps), including the production source contract. HTTPD #48571557461, process lifecycle inventory #48571282498, AI handoff #48571282587 and NVRAM transaction audit #48571282668 PASS. XY-C1 firmware validation #48571282517 remained in `Build XY-C1` at the last poll; no firmware or router-runtime result is claimed.
+
+Active bounded task: ensure changing the DHCP dynamic-route acceptance toggle immediately reconciles installed routes. `Advanced_GWStaticRoute_Content.asp` previously selected `Apply` whenever static routes were disabled, even when `dr_enable_x` changed. Since `control_dhcp_routes()` gates additions on that setting and keeps already-installed routes in the owner manifest until a WAN restart/teardown, turning acceptance off left the old DHCP routes active. The page now compares the submitted toggle with its saved NVRAM value and selects the existing `Restart` path for either on/off transition; the static-route-enabled path is unchanged. Exact-SHA static-route UI Actions are pending after commit.
 
 ### Completed production work
 
@@ -54,9 +56,9 @@ Completed bounded task: BusyBox `killall5` now sends its recovery `SIGCONT` only
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA XY-C1 firmware run #48571282517 for production source commit `a202b14f2840366d923a4e6e9563eee7688bd934`. At the last poll it was in `Build XY-C1`; require the build, TRX verification and artifact upload to finish successfully, and diagnose any failure from that run's logs.
-2. Preserve the exact test record: killall5 policy and production source checker passed on follow-up SHA `3b45e82100a817b4382fe099bab80be6b53ee893` in run #48571557314; do not repeat completed fuser/killall5 audits.
-3. Continue the process-lifecycle audit on unreviewed procfs consumers. `halt`, `mdev`, `bootchartd` and `ifplugd` PID-generation paths were inspected in this session without a reproducible defect; avoid speculative changes to read-only `ps`/`top`/ `pstree` reporting.
+1. Inspect exact-main Actions for the DHCP dynamic-route toggle fix. Require `static-route-ui.yml` to pass and verify it exercised `check_static_route_ui.py`; diagnose any failure from that run's log.
+2. Confirm the page compares the current `dr_enable_x` radio selection against the saved `RouterConfig/dr_enable_x` value, selecting `Restart` only when that value changes or static routes are enabled.
+3. Continue the classless DHCP route application/partial-failure cleanup audit around `control_dhcp_routes()`, `udhcpc_bound()` and `udhcpc_viptv_bound()`. The route parser, owner-manifest rollback and retry-marker flows were inspected but no defect was established there yet.
 4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
@@ -142,9 +144,9 @@ Continue the same development line across conversations. Use Git data APIs to cr
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA XY-C1 firmware run #48571282517 for production source commit `a202b14f2840366d923a4e6e9563eee7688bd934`. At the last poll it was in `Build XY-C1`; require the build, TRX verification and artifact upload to finish successfully, and diagnose any failure from that run's logs.
-2. Preserve the exact test record: killall5 policy and production source checker passed on follow-up SHA `3b45e82100a817b4382fe099bab80be6b53ee893` in run #48571557314; do not repeat completed fuser/killall5 audits.
-3. Continue the process-lifecycle audit on unreviewed procfs consumers. `halt`, `mdev`, `bootchartd` and `ifplugd` PID-generation paths were inspected in this session without a reproducible defect; avoid speculative changes to read-only `ps`/`top`/ `pstree` reporting.
+1. Inspect exact-main Actions for the DHCP dynamic-route toggle fix. Require `static-route-ui.yml` to pass and verify it exercised `check_static_route_ui.py`; diagnose any failure from that run's log.
+2. Confirm the page compares the current `dr_enable_x` radio selection against the saved `RouterConfig/dr_enable_x` value, selecting `Restart` only when that value changes or static routes are enabled.
+3. Continue the classless DHCP route application/partial-failure cleanup audit around `control_dhcp_routes()`, `udhcpc_bound()` and `udhcpc_viptv_bound()`. The route parser, owner-manifest rollback and retry-marker flows were inspected but no defect was established there yet.
 4. Keep the asynchronous zcip callback-status item unproven; do not add an arbitrary timeout or foreground conversion.
 
 ## Mandatory handoff checkpoint
