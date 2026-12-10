@@ -1,3 +1,13 @@
+## 2026-12-10 — Process lifecycle descriptor fix and firmware L3 checkpoint
+
+- Fixed the detached worker FD leak: PID 1 previously closed only descriptors 3–255, so higher non-CLOEXEC handles could survive into scripts. New code enumerates `/proc/self/fd`, preserves standard streams plus the status writer and directory FD, and aborts before exec if enumeration or close cannot be confirmed. Regression duplicates `/dev/null` at FD >=256 and checks the child cannot see it.
+- Source/test commit `415891763468c9e40ca5cd5927cefedffebd46ea`; first workflow caught unused `fd` under `-Werror`; follow-up `83e340b4926b316ed769564d2e754e3583015b01` removed it.
+- Exact `83e340b...`: Process lifecycle #48675840589 PASS (including detached worker exec-handshake regression); PID 1 notification #48675840663 PASS; AP/router, HTTPD, NVRAM transaction and process inventory all PASS. 6/7 Actions success, no failures. Only XY-C1 #48675840605 was pending, Build XY-C1 in progress, TRX/artifact pending.
+- Prior source SHA `b1e8f73ef3ff11434ef79b23cc8765b22982f474` subsequently achieved XY-C1 L3: run #48674532603 Build/TRX/artifact all PASS; artifact `16468892888` (12,997,032 bytes). TRX in archive: `TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261211.trx`, 13,044,255 bytes, SHA-256 `87523941a695802452ad372a55606f4395befc52f5468cdd5cb88887979a71c9`. This L3 result is only for b1e8 and does not validate the later detached-FD fix.
+- Physical hardware/router L4 remains unverified. Current SHA 83e340b L3 was still pending at handoff.
+
+---
+
 ## 2026-12-10 — Close inherited file descriptors in detached workers
 
 - Fixed the high-FD leak in `rc_detached_exec_start_with_ops()`: the old child path closed only descriptors 3–255, allowing an inherited non-CLOEXEC descriptor at 256 or higher to survive into update/autostart workers. New code enumerates `/proc/self/fd`, preserves only the exec-status writer and enumeration directory FD (plus stdio), and aborts before exec on any enumeration/cleanup error.
