@@ -272,13 +272,13 @@ main(void)
 	assert(symlink(dir, symlink_parent) == 0);
 	errno = 0;
 	assert(ftp_config_file_sync_parent(symlink_target) != 0);
-	assert(unlink(symlink_parent) == 0);
 
 	/* Reject a symlinked parent before creating any temporary file. */
 	assert(ftp_config_file_open(symlink_target, &staged, &fp) != 0);
 	assert(fp == NULL);
 	assert(staged.directory_fd == -1 && staged.stage_name[0] == '\0');
 	assert(errno == ELOOP || errno == ENOTDIR);
+	assert(unlink(symlink_parent) == 0);
 
 	/*
 	 * Replacing the configured parent path after staging must not redirect
