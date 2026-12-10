@@ -25,7 +25,10 @@ config_test:
 	fi )
 
 configure:
-	( test -d $(SRC_NAME) || { tar -xf $(SRC_DIR).tar.gz ; cat patches/*.patch | patch -d $(SRC_DIR) -r - -N -p1; }; \
+	( test -d $(SRC_NAME) || { \
+		tar -xf $(SRC_DIR).tar.gz || exit $?; \
+		cat patches/*.patch | patch -d $(SRC_DIR) -r - -N -p1 || exit $?; \
+	}; \
 	cd $(SRC_NAME) && \
 	ac_cv_lib_attr_getxattr=no \
 	ac_cv_search_getxattr=no \
@@ -100,8 +103,8 @@ configure:
 		--without-libsmbsharemodes \
 		--without-libtevent \
 		--without-libaddns \
-		--with-shared-modules=pdb_tdbsam,pdb_wbc_sam,idmap_nss,nss_info_template,auth_winbind,auth_wbc,auth_domain; \
-	mkdir -p bin; \
+		--with-shared-modules=pdb_tdbsam,pdb_wbc_sam,idmap_nss,nss_info_template,auth_winbind,auth_wbc,auth_domain || exit $?; \
+	mkdir -p bin || exit $?; \
 	)
 
 clean:

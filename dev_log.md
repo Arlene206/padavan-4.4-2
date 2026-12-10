@@ -1,3 +1,11 @@
+## 2026-12-10 — Stop Samba builds when source patches fail to apply
+
+- The XY-C1 log for `704e156a5fa018b28458f7795db5dc23b3612bf2` showed patch 503 reporting `Hunk #1 FAILED at 381`, followed by compilation of the unchanged TSocket source and a repeat of the truncation warning. The package Makefile ignored the patch command's nonzero result and continued through configure/build, allowing a required source fix to be silently omitted.
+- Updated the Samba package recipe to stop immediately on tar extraction or patch-application failure, and to propagate configure/bin-directory failures rather than masking them with subsequent commands.
+- Added a host regression that checks the actual recipe guards and runs the extracted patch pipeline with a failing stub `patch` command, proving later configure work is not reached. The Samba push and pull-request path filters now both include all patch-application contract inputs. Host and exact XY-C1 verification are pending on this SHA.
+
+---
+
 ## 2026-12-10 — Make the Samba TSocket port fix apply to the vendored source
 
 - Exact XY-C1 build #48637652380 completed PASS, including TRX verification and artifact upload, but its build log exposed that patch 503's context-heavy hunk had failed at `lib/tsocket/tsocket_bsd.c:381`. The subsequent compiler warning still showed `sizeof(port_str) - 1`, proving the previous port fix was not present in the actual target build despite the host source-contract check passing.

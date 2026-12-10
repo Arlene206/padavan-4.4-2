@@ -47,6 +47,8 @@ on:
       - "scripts/check_samba_hmacsha256_api.py"
       - "trunk/user/samba36/patches/505-fix-perf-counter-system-name-buffer.patch"
       - "scripts/check_samba_perf_counter_hostname.py"
+      - "trunk/user/samba36/Makefile"
+      - "scripts/check_samba_patch_application.py"
   pull_request:
     paths:
       - ".github/workflows/samba-share-stability.yml"
@@ -91,6 +93,10 @@ on:
       - "scripts/check_samba_tsocket_port.py"
       - "trunk/user/samba36/patches/504-fix-hmacsha256-digest-contract.patch"
       - "scripts/check_samba_hmacsha256_api.py"
+      - "trunk/user/samba36/patches/505-fix-perf-counter-system-name-buffer.patch"
+      - "scripts/check_samba_perf_counter_hostname.py"
+      - "trunk/user/samba36/Makefile"
+      - "scripts/check_samba_patch_application.py"
 jobs:
   samba-config:
     runs-on: ubuntu-latest
@@ -938,3 +944,5 @@ jobs:
         run: python3 scripts/check_samba_hmacsha256_api.py
       - name: Verify Samba perf-counter hostname allocation
         run: python3 scripts/check_samba_perf_counter_hostname.py
+      - name: Verify Samba package patch failures stop configuration
+        run: python3 scripts/check_samba_patch_application.py
