@@ -1111,10 +1111,11 @@ jobs:
           reconnect_abort = try_reconnect.index("return status;", reconnect_reset_guard)
           assert reconnect_stop < reconnect_reset < reconnect_reset_guard < reconnect_abort
           wan_start = body(wan, "start_wan(void)")
-          reset_gate = wan_start.index("if (wan_vars_reset_status != 0)")
-          security_read = wan_start.index('get_nvram_int_checked_status("fw_syn_cook"')
+          wan_start_compact = "".join(wan_start.split())
+          reset_gate = wan_start_compact.index("if(wan_vars_reset_status!=0)")
+          security_read = wan_start_compact.index('get_nvram_int_checked_status("fw_syn_cook"')
           assert reset_gate < security_read
-          assert "return wan_start_status;" in wan_start[reset_gate:security_read]
+          assert "returnwan_start_status;" in wan_start_compact[reset_gate:security_read]
 
           reset_stage = full_wan_restart.index("reset_status = reset_wan_vars_status();")
           reset_restore = full_wan_restart.index("rc_wan_restore_lan_routes_after_failed_reset(")
