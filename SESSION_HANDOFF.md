@@ -1,30 +1,46 @@
-# Current session handoff — 2026-12-10 UTC
+# Current session handoff — 2026-12-10 (latest)
 
-## Current repository state
+> This section supersedes older checkpoint snapshots below. The startup protocol has already been completed in this conversation; do not repeat a broad audit of completed work.
 
-- Repository: `Arlene206/padavan-4.4-2`; current `main` checkpoint before this handoff commit: `b0013cc31e22584e8a49c5613c32e6e03aad3699`.
-- One-time startup recovery was completed in this session. Backup `backup/pre-plugin-overhaul-2026-11-14` was confirmed earlier at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat the startup branch audit or alter the snapshot without concrete need.
-- Continue on `main`. No force push, reset, or branch rewrite. Build each multi-file change as one complete Git tree/commit, then update `main` with `force:false` and the observed `expected_sha`.
-- Preserve route ownership invariants: cleanup follows the persisted owner manifest, never infer route ownership from live NVRAM option strings, never resurrect routes confirmed absent, preserve the `dr_enable_x` gate, and retain incomplete persisted snapshots for retry.
-- Firmware verification boundary: the preceding `a025e2a` XY-C1 build/TRX run is green; exact `b0013cc` XY-C1 run #48600019288 was still building at last poll. Do not claim an artifact for this newer source SHA until its own build/TRX/upload pass. No physical-router L4 test was performed.
+## Repository baseline
 
-## Active task
+- Repository: `Arlene206/padavan-4.4-2`.
+- `main` immediately before this handoff update: `64e05b1104a496cb2121b38dd00d45aaa391e9c8`.
+- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Continue on `main`. No force push, reset, or branch rewrite. For each logical slice, create every changed blob, one complete tree, one atomic commit, then update the ref with `force:false` and the observed `expected_sha`.
+- Preserve GNU89 compatibility. Do not report local compilation or router hardware tests unless actually performed.
 
-- Next bounded review: continue P1 wireless rollback work in `trunk/user/rc/src/net_wifi.c`, focusing on WDS/APCLI startup cleanup and DBDC peer restoration after individual interface failures.
-- The DBDC authenticator-stop recovery defect is fixed on `main` in `c53a6da83684a164457c52ed8dc91970f1d66a49`; its follow-up `b0013cc31e22584e8a49c5613c32e6e03aad3699` also stops a potentially partial 802.1X daemon launch before interface cleanup and preserves that stop error in the rollback result. Do not repeat these completed changes.
-- Exact wireless marker #48600018830, radio-state #48600018977 and AI-handoff #48600018766 PASS on `b0013cc`. Exact XY-C1 #48600019288 is still pending, last observed at the toolchain cache step; process inventory/lifecycle #48600018730 was still running at last poll.
-- Do not repeat the startup branch audit, EAP receive-path work or bounded DHCP classless-route review recorded below.
+## Completed work in this continuation
 
-## Current session outcomes
+- `8149ec6547b01bffcafd7e1c3eb08813f59adf72` — WDS count is now exact: count 0 selects no VIF, count N selects WDS0 through WDS(N-1); excluded interfaces are stopped/detached and partial startup rolls back the whole group. Added policy matrix test and source contract.
+- `0ae6947d37c8ebd03a559154900eae291242c93a` — APCLI rollback normalizes already-absent interface/bridge outcomes while preserving genuine cleanup errors.
+- `c1f05fa0c516f70bace2bfb504ba38cc820522aa` — APCLI bridge membership is retained unless interface-down is confirmed; added failure logging and rollback-order tests.
+- `a1d9e42fcfb374e6f8b8ccb80786c9ec3c0890b3` — DBDC restart failure now attempts independent restoration of the previously stopped peer radio and reconciles WISP WAN per-band.
+- `a4b0347b8d7b05d6c0d163faff5862d02ee09d3c` — DBDC peer restore orchestration moved to injectable `wireless_restart_peer_restore_run()`; GNU89 tests cover callback order, auth-start failure cleanup, first-error preservation, and fail-closed invocation.
+- `f841ff88508ffad5d62be91520d5c6491117ce45` — 802.1X stop now verifies the daemon postcondition with process inventory after `kill_services`; `stop_8021x_all` attempts both bands and preserves the first failure. This commit also removed a dangling `static int` token that had accidentally remained before the peer-context typedef in the preceding source refactor.
+- `31c587e80a972ab29b5683acd0aaef31b6d364a4` — XY-C1 ccache action moved after the workflow's explicit build-dependency installation.
+- `940515736a77f25dea1db99d200a260379fa1938` — marker workflow callback-signature assertion corrected.
+- `142bad41c2d8147ad35b4564489654a55dd9c13b` — marker workflow now reads policy/test files through explicit `Path(...)` paths instead of an undefined `rc` variable.
+- `64e05b1104a496cb2121b38dd00d45aaa391e9c8` — workflow static contract guards the peer-context typedef against a stray preceding `static int`.
 
-### DBDC wireless authenticator stop-failure rollback
+## Verification and CI state
 
-- `c53a6da83684a164457c52ed8dc91970f1d66a49` — `fix(wifi): keep DBDC radios down when auth stop is unconfirmed`. Both mirrored restart directions now leave interfaces down when a primary authenticator stop is unconfirmed; on peer-stop failure, only the band whose authenticator stop was confirmed can be restored. A failed authenticator recovery re-stops the primary interfaces and passes per-band status into APCLI-WAN reconciliation.
-- `b0013cc31e22584e8a49c5613c32e6e03aad3699` — `fix(wifi): stop partial 802.1X daemons during DBDC rollback`. If the recovery authenticator start reports failure, explicitly stop it again before radio-interface cleanup; preserve both the daemon-stop and interface-cleanup errors in rollback status.
-- Added `wireless_restart_auth_restore_mask()`, GNU89/`-Werror` tests in `wireless_restart_policy.c`, and static DBDC rollback assertions in `.github/workflows/wireless-restart-marker.yml`.
-- Exact-SHA PASS on `b0013cc`: Wireless restart marker #48600018830, Wireless radio state #48600018977, AI handoff #48600018766, process lifecycle inventory #48600018990, HTTPD security #48600019395 and workflow-size guard #48600018735. The process inventory/lifecycle fail-closed matrix #48600018730 and XY-C1 firmware #48600019288 were still pending at last poll.
-- The earlier `c53a6da` run also passed wireless marker #48599259757, radio state #48599259911, process inventory/lifecycle #48599259629, process lifecycle inventory #48599259740, HTTPD #48599259755, AI handoff #48599259748 and workflow-size guard #48599260178.
-- Exact XY-C1 `b0013cc` artifact is NOT yet verified; the previous `a025e2a` artifact applies only to that SHA. Physical-router L4 remains unverified.
+- Latest workflow-only head `64e05b11`: AI handoff contract #48610137268 PASS; workflow-size guard #48610137064 PASS. HTTPD security #48610139029 was in progress at last poll.
+- Source commit `f841ff88`: Wireless radio state #48609824973 PASS; wireless restart marker #48609825236 PASS; HTTPD security #48609825125 PASS; process lifecycle inventory #48609824788 PASS; AP/router mode consumer #48609824770 PASS; iNIC lifecycle #48609824824 PASS; watchdog lifecycle #48609824786 PASS; USB modem identity #48609824873 PASS; AI handoff #48609824710 PASS; workflow-size guard #48609824801 PASS.
+- Still pending at last poll on `f841ff88`: XY-C1 firmware validation #48609824755, process inventory/fail-closed regression #48609824782, and NVRAM transaction audit #48609824887. Do not claim a successful firmware build/TRX until #48609824755 completes successfully.
+- The production C tree on `f841ff88` includes the peer-restore policy and 802.1X postcondition changes. The latest `64e05b11` commit is workflow-only. No local compiler or physical-router test was run in this conversation.
+
+## First actions for the next GPT
+
+1. Poll #48609824755 (XY-C1), #48609824782 (process inventory/fail-closed), #48609824887 (NVRAM transaction) and #48610139029 (HTTPD). If a run fails, inspect its failing step/log and fix the concrete cause; do not wait while independent work is available.
+2. Continue P1 wireless rollback review from the current source. WDS count, APCLI bridge ownership, DBDC peer restoration, and 802.1X daemon-stop postconditions have already been implemented and covered; do not repeat those audits. Prioritize any newly reproducible defect or missing board/configuration coverage.
+3. Once the active verification slice is resolved, make the next small atomic source/test commit and refresh this handoff with exact SHA and CI outcomes before context exhaustion.
+
+## Cross-session execution mandate
+
+Continue the same development line across conversations. Implement reproducible defects with source changes, regression tests and necessary validation. Pending workflows never block independent work. Finish or accurately record the active slice before context exhaustion.
+
+## Prior checkpoint history (historical only; not current CI state)
 
 ### 802.1x receive-path hardening
 
@@ -62,7 +78,6 @@ Every session MUST inspect live `main`, compare it with this handoff, record the
 ## Cross-session execution mandate
 
 Continue the same development line across conversations. Implement reproducible defects with source changes, regressions and necessary validation; use one complete Git tree and one atomic commit per logical slice, then non-forced compare-and-swap update. Finish or accurately record the bounded slice before context exhaustion.
-
 
 ## Completed production work
 
