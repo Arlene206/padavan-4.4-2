@@ -8,6 +8,12 @@
 - Preserve route ownership invariants: cleanup follows the persisted owner manifest, never infer route ownership from live NVRAM option strings, never resurrect routes confirmed absent, preserve the `dr_enable_x` gate, and retain incomplete persisted snapshots for retry.
 - Firmware verification boundary: exact-SHA XY-C1 build/TRX validation is now green as recorded below. No physical-router L4 test was performed.
 
+## Active task
+
+- Next implementation queue: P1 wireless restart/reload consistency in `trunk/user/rc/src/net_wifi.c`.
+- Current bounded inspection has not established a new source defect. Continue by tracing 802.1X daemon stop/start guarantees during DBDC paired-radio recovery, then AP/WDS/APCLI restoration. Implement only a demonstrated state/rollback mismatch; add a focused policy regression and extend `.github/workflows/wireless-radio-state.yml` or `.github/workflows/wireless-restart-marker.yml` as appropriate.
+- The 802.1x receive-path, XY-C1 TRX path and DHCP classless-route review recorded below are complete; do not repeat them.
+
 ## Current session outcomes
 
 ### 802.1x receive-path hardening
