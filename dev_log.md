@@ -1,3 +1,9 @@
+## 2026-12-10 — Count the newline in LLTD debug output regression
+
+- Executed the format fixture locally and corrected its expected `snprintf` length to include the terminating newline byte in the rendered output. The format-warning compile and output comparison both pass.
+
+---
+
 ## 2026-12-10 — Correct LLTD time-format fixture newline escaping
 
 - Tightened the new host checker fixture so its C program tests the actual newline escape emitted by the LLTD diagnostic instead of a literal backslash-plus-`n`. The asserted output length is consequently the exact rendered timestamp length.
