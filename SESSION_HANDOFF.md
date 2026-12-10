@@ -5,24 +5,26 @@ Updated: 2026-12-09 (America/New_York; Actions timestamps are UTC on 2026-12-10)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Current `main`: `658be664500909e696107be705975870aa0ff6d8`. Frozen archival branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Source baseline immediately before this documentation checkpoint: `6c31ba556aeceb6fb3a5cecb3366b5430958663b`. Frozen archival branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 - Startup recovery was performed once. Do not repeat broad audits or re-check completed tasks without new evidence.
 - Preserve atomic writes: complete Git tree, one commit, non-forced `main` update with `expected_sha`; never force-push.
 
-## Completed active task — DBDC APCLI-WISP WAN reconciliation on startup failure
+## Active task — Restore WAN PHY after full WAN VLAN/PVID reconciliation
 
-- fb18531121ebc514e3f41a56e81078bbe334136d corrects the DBDC peer-band startup-failure rollback in both restart_wifi_wl() and restart_wifi_rt(): because the failure path stops both radios, both APCLI startup-success flags are false before WAN reconciliation. Added GNU89 policy cases for both band orientations and APCLI-WISP selection on either band.
-- d0216cd2af66f5f0e2da017613b7b8d2ba04a5d2 corrects the mirrored primary-band startup/authenticator failure paths: in a DBDC config reload the peer radio was already stopped and remains unavailable, so reconciliation now passes peer_restarted=need_reload_conf, the preflight-captured peer target, and primary_startup_succeeded=peer_startup_succeeded=0. Non-DBDC paths remain unchanged.
-- 658be664500909e696107be705975870aa0ff6d8 fixes a workflow-only regression assertion that still expected four source-level APCLI calls after the #if/#else split; each band function now intentionally has six textual call sites. The exact d021 Wireless radio state run #48453560871 failed at that stale Python count assertion after the policy binaries passed. The checker correction was applied and the exact 658 run #48453730124 PASS.
-- Exact 658 checks: Wireless radio state #48453730124 PASS; AI handoff docs #48453730127 PASS; workflow-size guard #48453730035 PASS; HTTPD security #48453730089 PASS. The exact 658 XY-C1 run #48453730121 passed host-only checks but skipped firmware Build/TRX/artifact because the follow-up commit changed only a workflow checker. Production-source XY-C1 #48453560174 on d021 (same C source as 658) was at Build XY-C1 in progress at last poll. No final TRX/artifact or physical L4 claim.
-- Startup failure semantics checked both band directions: peer startup failure rolls both radios back; primary startup failure in DBDC occurs after peer pre-stop, so neither band remains available. The C policy regression covers primary and peer WISP selection for each orientation.
-- Do not repeat the completed stop-failure rollback work. Physical-router L4 remains unverified.
+- Source commit b6beac0c4ae929f5475abc3313b55fee4e6d0259 corrects a full WAN restart defect: switch_config_vlan(0) quiesced the external WAN PHY, but full_restart_wan() previously never restored it before start_wan(). The PHY is now restored only after VLAN and optional GMAC2 software-bridge setup fully succeeds; restore failure blocks WAN startup.
+- Follow-up 6c31ba556aeceb6fb3a5cecb3366b5430958663b defers the non-GMAC2 restart_switch_config_vlan() restore until after the WAN-PVID sample. If PVID changed or cannot be sampled, the function delegates to full_restart_wan() and returns without restoring locally; that full restart owns the restore after complete WAN reconciliation. If PVID is unchanged, the local path restores immediately after validation.
+- Existing bridge_init_policy.c test test_runtime_vlan_restore_reenables_wan_only_after_success covers the shared restore helper. WAN route workflow asserts ordering in both full_restart_wan() and restart_switch_config_vlan().
+- Exact b6be Actions PASS: WAN route #48454421924, WAN interface teardown #48454422014, WAN IPv4 connectivity #48454421830, WAN gateway ARP #48454421782, wireless #48454421868, AP/router #48454422067, HTTPD #48454422106, firewall #48454422011, detect_internet/detect_link lifecycle #48454421792/#48454421848, process lifecycle inventory #48454421942/#48454422148. XY-C1 #48454421842 and NVRAM #48454421747 were in progress at last poll.
+- Exact 6c31 Actions PASS: workflow-size #48454858362, wireless #48454858325, firewall #48454858214. WAN route #48454858313, XY-C1 #48454858352 and NVRAM #48454858373 were pending/in progress at last poll; Switch CLI #48454858232 had passed its PVID verification step but did not yet have a confirmed run-level conclusion.
+- AI handoff documentation #48454422700 (b6be) and #48454858273 (6c31) both failed solely because this file lacked the exact required heading "## Active task". This update repairs the heading; rerun exact-SHA documentation CI before treating it as green.
+- Source baseline immediately before this documentation checkpoint: 6c31ba556aeceb6fb3a5cecb3366b5430958663b. Prior DBDC APCLI-WISP failure fixes are complete on fb18531121ebc514e3f41a56e81078bbe334136d / d0216cd2af66f5f0e2da017613b7b8d2ba04a5d2, with checker fix 658be664500909e696107be705975870aa0ff6d8 and exact Wireless regression #48453730124 PASS.
+- Physical-router L4 remains NOT VERIFIED. No L3 artifact is claimed for the current WAN source changes.
 
-## Next first task — Bound the WAN restart rollback review
+## Next first task — Verify full-restart monitor recovery semantics
 
-- Inspect full_restart_wan() in trunk/user/rc/src/net_wan.c, specifically the failure boundary after stop_wan() and before/after reset_wan_vars_status().
-- Already confirmed: route-flush/cache failures and PHY MAC-table-clear failure occur before new WAN protocol staging; the route helper makes bounded attempts to restore static LAN routes, and the function returns the original error without starting a possibly unsafe WAN. reset_wan_vars_status() can partially stage NVRAM but records a nonzero wan_vars_reset_status; start_wan() refuses activation while that status is nonzero. These are intentional fail-closed gates unless a specific rollback inconsistency is demonstrated.
-- Continue by tracing switch_config_vlan(0), bridge teardown/rebuild, modem selection, and callers' status handling. Only make a source change if a concrete state inconsistency is confirmed; add a focused regression and check exact-SHA Actions. Do not speculate by automatically restarting old WAN settings after route/switch errors.
+- Trace stop_wan() success, full_restart_wan() failure exits, detect_internet's pause/resume contract, and every full-restart caller. Current behavior: stop_wan() pauses detect_internet; start_wan() resumes it; early full-restart failures between those calls leave the monitor paused.
+- Decide whether each failure class should intentionally remain fail-closed or should resume monitoring/recovery. Separate pre-reset failures from partial WAN NVRAM staging and switch/VLAN/bridge failures. Never resume a monitor in a way that can trigger unsafe WAN setup against incomplete protocol or topology state.
+- Add policy/source tests only after the intended behavior is established. Keep exact-SHA Actions and target firmware validation separate from physical-router L4.
 
 ## Prior source milestones
 
@@ -108,12 +110,14 @@ The development work above is host-side source/test validation. Do not claim a t
 - Physical-router L4 and printer hardware behavior remain NOT VERIFIED.
 - Separate historical RADIUS evidence below remains tied to its own source/checker SHAs; do not conflate it with the current LPRng product-source result.
 
+- WAN PHY/PVID restoration: production source commits `b6beac0c4ae929f5475abc3313b55fee4e6d0259` and `6c31ba556aeceb6fb3a5cecb3366b5430958663b`. Exact WAN route #48454421924 PASS; WAN interface teardown #48454422014 PASS; on 6c31, workflow-size #48454858362 PASS, wireless #48454858325 PASS, firewall #48454858214 PASS. XY-C1 #48454858352 was still in progress and no L3 result is claimed.
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; do not repeat startup recovery or completed LPRng work. Current expected baseline is `7ff95863eb4cad3f04bbd2ba56cf5d9d9c93688`, with product-source baseline `20926c9aafc79437132d727b2085e8251aee8f11` and L3 already VERIFIED by exact XY-C1 #48434791046.
-2. Continue the P1 network/wireless consistency queue at `trunk/user/rc/src/net_wifi.c`: trace restart/reload entry points through checked NVRAM snapshots, radio/bridge side effects, rollback and returned status. Select one concrete defect only; then implement source + regression, run focused tests, commit atomically and inspect Actions attached to the exact SHA.
-3. Keep the DHCPv6 `net_wan6.c` slice closed unless new evidence identifies a regression. Preserve first-error semantics and do not downgrade UNKNOWN process/configuration states to ABSENT or disabled.
-4. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED.
+1. Fetch live main once; do not repeat startup recovery or the completed DBDC APCLI rollback work.
+2. Poll exact 6c31ba556aeceb6fb3a5cecb3366b5430958663b Actions: WAN route #48454858313, XY-C1 #48454858352, NVRAM audit #48454858373 and Switch CLI PVID regression #48454858232. The latter had passed its PVID-focused step but had no confirmed run-level conclusion at the last poll.
+3. Verify the AI handoff documentation contract after this checkpoint; prior failures #48454422700 and #48454858273 were caused by the missing exact "## Active task" heading now restored here.
+4. Continue the monitor pause/recovery review for full_restart_wan() failures. Keep unknown/partial configuration and incomplete switch topology fail-closed until safe recovery semantics are proven.
+5. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
