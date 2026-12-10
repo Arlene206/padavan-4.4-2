@@ -1469,8 +1469,8 @@ jobs:
               assert peer_cleanup_pos < peer_cleanup_guard < peer_failure
 
           assert (
-              "wireless_restart_start_failure_requires_guest_fail_closed" in policy
-              and "test_startup_cleanup_failure_triggers_guest_fail_closed" in tests
+              "wireless_restart_start_failure_requires_guest_fail_closed" in notification_policy
+              and "test_startup_cleanup_failure_triggers_guest_fail_closed" in notification_test
           )
           for name in ("restart_wifi_wl", "restart_wifi_rt"):
               restart_body = function_body(source, name + "(int radio_on, int need_reload_conf)")
