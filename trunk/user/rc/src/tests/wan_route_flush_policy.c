@@ -331,6 +331,35 @@ test_failed_route_flush_restores_lan_routes_and_preserves_first_error(void)
 }
 
 static void
+test_failed_switch_mac_table_clear_restores_lan_routes(void)
+{
+	int restore_status;
+	int status;
+
+	/* The switch MAC-table clear can fail after route flush already ran. */
+	reset_case(0, 0);
+	mock_route_restore_sequence[0] = EAGAIN;
+	mock_route_restore_sequence[1] = 0;
+	mock_route_restore_sequence_count = 2;
+	status = rc_wan_restore_lan_routes_after_failed_step(
+		EIO, "br0", mock_restore_static_lan_routes, &restore_status);
+	assert(status == EIO);
+	assert(restore_status == 0);
+	assert(mock_route_restore_calls == 2);
+	assert(strcmp(mock_route_restore_ifname, "br0") == 0);
+
+	/* A persistent LAN route failure must not hide the switch error. */
+	reset_case(0, 0);
+	mock_route_restore_status = EPERM;
+	status = rc_wan_restore_lan_routes_after_failed_step(
+		EIO, "br0", mock_restore_static_lan_routes, &restore_status);
+	assert(status == EIO);
+	assert(restore_status == EPERM);
+	assert(mock_route_restore_calls == 2);
+}
+
+
+static void
 test_invalid_policy_arguments_fail_closed(void)
 {
 	char *ifnames[] = { "eth3" };
@@ -356,6 +385,7 @@ main(void)
 	test_failed_reset_restores_lan_routes_and_preserves_first_error();
 	test_failed_step_restores_lan_routes_and_preserves_first_error();
 	test_failed_route_flush_restores_lan_routes_and_preserves_first_error();
+	test_failed_switch_mac_table_clear_restores_lan_routes();
 	test_invalid_policy_arguments_fail_closed();
 	puts("WAN route flush, bounded LAN recovery retry and first-error policy: PASS");
 	return 0;
