@@ -564,6 +564,25 @@ wireless_radio_disable_interfaces(
  * when the first cleanup step fails. Preserve the original startup failure,
  * but still attempt the independent bridge cleanup.
  */
+/*
+ * AP-client rollback is idempotent when the interface or its optional bridge
+ * port was never created. Genuine stop/detach errors remain visible.
+ */
+static inline int
+wireless_apcli_cleanup_interface_status(int operation_status)
+{
+	return wireless_radio_interface_stop_succeeded(operation_status) ?
+		0 : operation_status;
+}
+
+static inline int
+wireless_apcli_cleanup_bridge_status(int bridge_managed, int operation_status)
+{
+	if (!bridge_managed)
+		return 0;
+	return wireless_radio_bridge_membership_status(0, operation_status);
+}
+
 typedef int (*wireless_apcli_cleanup_step)(void *context);
 
 typedef struct wireless_apcli_cleanup_ops {

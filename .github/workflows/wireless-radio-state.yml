@@ -1725,7 +1725,7 @@ jobs:
               ("start_wifi_wds_wl", ("IFNAME_5G_WDS3", "IFNAME_5G_WDS2", "IFNAME_5G_WDS1", "IFNAME_5G_WDS0")),
           ):
               body = function_body(source, name + "(int radio_on)")
-              assert body.count("wireless_bridge_membership_record(&all_started,") >= 8
+              assert body.count("wireless_bridge_membership_record(&all_started,") == 4
               for ifname in ifnames:
                   assert "wireless_bridge_membership_record(&all_started, " + ifname + ", 1)" in body
                   assert "wireless_bridge_membership_record(&all_started, " + ifname + ", 0)" in body
@@ -1743,9 +1743,11 @@ jobs:
                   (1, 2, "WDS1"), (0, 3, "WDS0"),
               ):
                   assert f"wireless_radio_wds_interface_selected(wds_count,{iface_index})" in compact_wds
-                  assert f"wireless_startup_disable_interfaces(&all_started,&{array_name}[{array_index}],1)" in compact_wds
+                  disable_call = f"wireless_startup_disable_interfaces(&all_started,&{array_name}[{array_index}],1,"
+                  assert disable_call in compact_wds
                   if band == 1:
-                      assert f"wireless_bridge_membership_record(&all_started,{prefix}_{suffix},0)" in compact_wds
+                      assert disable_call + "1)" in compact_wds
+                  assert f"wireless_bridge_membership_record(&all_started,{prefix}_{suffix},0)" not in compact_wds
               assert "if(!all_started)gotocleanup_wds;" in compact_wds
           assert "test_wds_interface_selection_matches_configured_count" in (
               (rc / "tests/wireless_radio_policy.c").read_text()
@@ -1790,6 +1792,20 @@ jobs:
 
           assert "wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS3, 0)" not in (
               function_body(source, "start_wifi_wds_wl(int radio_on)")
+          )
+
+          # APCLI cleanup treats an absent optional VIF/bridge port as
+          # already clean while preserving all genuine teardown failures.
+          apcli_down = "".join(function_body(
+              source, "wireless_apcli_cleanup_interface_down(void *opaque)"
+          ).split())
+          apcli_detach = "".join(function_body(
+              source, "wireless_apcli_cleanup_bridge_detach(void *opaque)"
+          ).split())
+          assert "wireless_apcli_cleanup_interface_status(wif_control(context->ifname,0))" in apcli_down
+          assert "wireless_apcli_cleanup_bridge_status(1,br_add_del_if(IFNAME_BR,context->ifname,0))" in apcli_detach
+          assert "test_apcli_cleanup_normalizes_absent_interface_and_bridge" in (
+              (rc / "tests/wireless_radio_policy.c").read_text()
           )
 
           # The periodic iNIC health check must surface failed recovery commands.

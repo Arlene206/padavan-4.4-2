@@ -69,6 +69,23 @@ test_apcli_rollback_attempts_both_steps_and_preserves_primary_error(void)
 }
 
 static int
+test_apcli_cleanup_normalizes_absent_interface_and_bridge(void)
+{
+	if (wireless_apcli_cleanup_interface_status(0) != 0 ||
+	    wireless_apcli_cleanup_interface_status(ENODEV) != 0 ||
+	    wireless_apcli_cleanup_interface_status(EBUSY) != EBUSY)
+		return 1;
+
+	if (wireless_apcli_cleanup_bridge_status(1, 0) != 0 ||
+	    wireless_apcli_cleanup_bridge_status(1, -ENODEV) != 0 ||
+	    wireless_apcli_cleanup_bridge_status(1, -EIO) != -EIO ||
+	    wireless_apcli_cleanup_bridge_status(0, -EIO) != 0)
+		return 1;
+
+	return 0;
+}
+
+static int
 test_apcli_wisp_config_fails_closed(void)
 {
 	int ssid_configured = 1, is_wisp = 1;
@@ -1858,6 +1875,7 @@ main(void)
 {
 	if (test_wireless_radio_mode_x_status() ||
 	    test_apcli_rollback_attempts_both_steps_and_preserves_primary_error() ||
+	    test_apcli_cleanup_normalizes_absent_interface_and_bridge() ||
 	    test_apcli_wisp_config_fails_closed() ||
 	    test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed() ||
 	    test_apcli_reconnect_snapshot_resolve_is_coherent_and_fails_closed() ||

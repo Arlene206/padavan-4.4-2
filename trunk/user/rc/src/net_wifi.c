@@ -528,7 +528,8 @@ wireless_apcli_cleanup_interface_down(void *opaque)
 	wireless_apcli_cleanup_context_t *context =
 		(wireless_apcli_cleanup_context_t *)opaque;
 
-	return wif_control(context->ifname, 0);
+	return wireless_apcli_cleanup_interface_status(
+		wif_control(context->ifname, 0));
 }
 
 static int
@@ -538,8 +539,9 @@ wireless_apcli_cleanup_bridge_detach(void *opaque)
 		(wireless_apcli_cleanup_context_t *)opaque;
 
 	if (!context->bridge_managed)
-		return 0;
-	return br_add_del_if(IFNAME_BR, context->ifname, 0);
+		return wireless_apcli_cleanup_bridge_status(0, 0);
+	return wireless_apcli_cleanup_bridge_status(
+		1, br_add_del_if(IFNAME_BR, context->ifname, 0));
 }
 
 static int
