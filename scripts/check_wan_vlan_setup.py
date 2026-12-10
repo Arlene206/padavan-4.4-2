@@ -966,6 +966,13 @@ require("start_zcip_viptv(" in dynamic_start_callback and
         "kill_services(services, 3, 1)" in dynamic_stop_callback and
         "rollback_viptv_vlan_setup(context->rollback_entry)" in dynamic_rollback_callback,
         "dynamic IPTV cleanup must use client stop and owned VLAN rollback")
+stop_wan = body(wan, "stop_wan_locked(void)")
+wan_stop_inventory_start = stop_wan.index("char* svcs_wan[] = {")
+wan_stop_inventory_end = stop_wan.index("};", wan_stop_inventory_start)
+wan_stop_inventory = stop_wan[wan_stop_inventory_start:wan_stop_inventory_end]
+require('"zcip-viptv"' in wan_stop_inventory and '"zcip"' in wan_stop_inventory and
+        "kill_services(svcs_wan, 3, 1)" in stop_wan,
+        "full WAN teardown must stop both distinct ZeroConf process identities")
 dynamic_launch = body(wan, "launch_viptv_wan(void)")
 require(dynamic_launch.index("wan_viptv_ifname_publish_or_rollback(") <
         dynamic_launch.index("wan_viptv_dynamic_start_with_rollback(") and
