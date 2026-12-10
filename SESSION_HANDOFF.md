@@ -1,3 +1,58 @@
+# Session handoff update — 2026-12-10
+
+## Branch checkpoint
+- `main` at handoff preparation: `fa8c572dbf954a10699ef0ddf456011732a1a445` (`fix(poptop): retry interrupted BCrelay packet-socket binds`).
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify.
+- The main head includes the concurrent OpenSSL X9.42 KDF cleanup commit `30c8d5f0fffa6922d2709ae7b78ec98b42d249ab`; retained it and built subsequent work on top of the live main head.
+
+## Work completed in this session
+- BCrelay send accounting: only a full datagram send is reported as successful; failed/short sends are excluded from destination logging. Nonblocking `EINTR/EAGAIN/EWOULDBLOCK/ENOBUFS` and interface-down errors no longer terminate the relay unnecessarily.
+- BCrelay interface discovery: empty regex alternatives are removed (preventing an omitted `-o` from matching every interface); explicit IPsec broadcast handling now takes precedence over general interface filters; transient interface churn skips only the incomplete interface; all discovery ioctls use a bounded eight-retry EINTR wrapper.
+- BCrelay packet-socket binding: if an interface disappears between discovery and `AF_PACKET` bind, the unbound socket is closed and retried at the next refresh instead of exiting the whole daemon. Unexpected bind errors remain fatal; failed sockets are omitted from active-interface diagnostics.
+- uClinux daemon startup: re-exec argv is bounded and NULL-terminated, retains `-d`, `--daemon` and grouped options, and uses a private child marker to prevent re-exec loops. A close-on-exec status pipe reports pre-exec failures to the parent.
+- Added/extended GNU89 host regressions with ASan/UBSan for packet parsing/send policy, discovery/filter policy, transient errno classes, EINTR bounds, daemon argv and child-status-pipe behavior. Updated stale source-contract assertions in the PID-file/discovery checks after they rejected the new implementation.
+- Every source slice was committed as a single Git tree/commit and the `main` ref was updated with `expected_sha`, `force=false`; no force push or backup mutation.
+
+## Recent implementation commits
+- `e308dc5e5a03ae5da82f6c6c7b92c3b66e0420c3` — report only complete BCrelay sends.
+- `85c2f5d66899288e1c6cc19362d31d850bc3c196` — survive nonblocking send backpressure.
+- `274216b81cfa953ec06de1adc4ce6fa62137bc99` — exclude empty interface-filter alternatives.
+- `5c6d1a26f7f90e4c77d151bb45fca1ce4e9b1438` — update PID-file source contract for separator-aware filter allocation.
+- `f706756c78ea3d687de59b10e910bbcf9d1d95ea` — prevent uClinux daemon re-exec loops.
+- `518c60799e145c76c981e713b9b9bd7b0da7866b` — report daemon pre-exec failures through status pipe.
+- `2abf2d0b8a40d8a1c63216026114a9de71c74f9d` — prioritize explicit IPsec broadcast.
+- `22fe86bc6e39d6eb0bb9d6969a1fed483146c703` — align IPsec discovery source contract.
+- `b95402edfd59f4fa769c6ea05b5d5dc383bdaf03` — tolerate transient interface-discovery races.
+- `d80f49bdde4330699aaa09863c6fdbd6a62e5b1a` — bounded EINTR retry for discovery ioctls.
+- `650b295c02c7121b73c196f55937872b475a8996` — update discovery source assertions for the retry wrapper.
+- `3bd1a29e4c985a7bf32138774f496fc1a08f6f00` — tolerate transient packet-socket bind failures.
+- The current `main` head above also includes the follow-up that applies the same bounded EINTR retry budget to `bind()`; fetch the head commit to recover its exact SHA/message before continuing.
+
+## Exact-head Actions state at this checkpoint
+- MiniUPnP NFQUEUE SSDP packet framing regression #48662737462: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+- PoPToP PID-file startup stability #48662737544: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+- MiniUPnP options parser whitespace and pointer safety #48662737539: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+- MiniUPnP network and lease text input safety #48662737926: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+- MiniUPnP select descriptor bounds regression #48662737683: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+- MiniUPnP UDP datagram receive framing regression #48662737536: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+- MiniUPnP SSDP M-SEARCH header bounds regression #48662737699: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+- AI handoff documentation contract #48662737495: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+- PoPToP control signal descriptor regression #48662737549: completed/failure (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+- XY-C1 Firmware Validation #48662737548: in_progress (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+- NVRAM transaction boundary audit #48662737614: in_progress (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+- 802.1x event-loop, descriptor and RADIUS safety #48662737521: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+- HTTPD Authentication and Security Regression #48662737467: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+- Process lifecycle inventory - fa8c572dbf954a10699ef0ddf456011732a1a445 #48662737726: completed/success (head fa8c572dbf954a10699ef0ddf456011732a1a445)
+
+Known previous results: PoPToP signal-descriptor regression passed on `b95402edfd59f4fa769c6ea05b5d5dc383bdaf03` (#48661056939); PoPToP PID-file regression passed on that SHA (#48661056994); AI handoff documentation contract passed (#48661056937). The earlier `d80f49b` exact-head PoPToP run failed because two stale source assertions still expected direct ioctl calls; the assertions were corrected in the following commit. Do not claim the failed SHA passed.
+
+## First task for the next session
+1. Read the latest `main` SHA and inspect the exact-head PoPToP and XY-C1 Actions, especially the discovery/bind source-contract step and full XY-C1 firmware/TRX build. If any job failed, inspect its log and fix the specific regression before starting unrelated work.
+2. Verify that the latest bind refactor keeps unbound entries excluded from every active path (select, receive, send, and all active-interface diagnostics), then run the PoPToP and XY-C1 workflows on the exact current SHA.
+3. Continue with the next concrete source defect; preserve the backup branch and use atomic commits with expected-SHA non-force ref updates.
+
+---
+
 # Current session handoff — 2026-12-10 (latest)
 
 ## Current repository state
