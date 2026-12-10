@@ -289,7 +289,10 @@ for signature, main_if in (
     assert "rollback_on_isolation_failure" not in control
     assert "wireless_guest_activation_isolation_failure_requires_rollback" not in control
     assert "if(" + shared_failure + "){" in control_compact
-    assert "elseif(guest_on&&(rollback_candidate||rollback_on_unknown)&&control_status.first_status!=0){" in control_compact
+    assert "elseif(control_status.first_status!=0&&(!guest_on||rollback_candidate||rollback_on_unknown)){" in control_compact
+    assert "rollback_failures_before=control_status.failure_count;" in control_compact
+    assert "wireless_guest_rollback_failure_requires_global_rollback(rollback_failures_before,control_status.failure_count)" in control_compact
+    assert "(void)wireless_guest_restart_fail_closed(control_status.first_status);" in control_compact
     assert "is_interface_up(" not in control
     assert "if (state_status != 0 || guest_is_up)" in control
 
@@ -302,6 +305,8 @@ detach_compact = "".join(detach.split())
 assert "wireless_guest_bridge_detach_status(br_add_del_if(IFNAME_BR,rollback->bridge_ifname,0))" in detach_compact
 assert "wireless_guest_bridge_detach_status(br_add_del_if(IFNAME_BR,rollback->alternate_bridge_ifname,0))" in detach_compact
 assert "test_absent_guest_bridge_port_cleanup_is_idempotent" in regression
+assert "test_failed_local_guest_rollback_escalates_globally" in regression
+assert "wireless_guest_rollback_failure_requires_global_rollback" in policy
 assert "wireless_guest_bridge_detach_status" in policy
 detach_compact = "".join(detach.split())
 assert "br_add_del_if(IFNAME_BR,rollback->alternate_bridge_ifname,0)" in detach_compact
@@ -339,7 +344,13 @@ known_record_pos = rt_control_compact.index(
     known_detach_pos)
 assert known_cleanup_pos < known_detach_pos < known_record_pos
 dual_port_cleanup = "wireless_guest_ap_rollback(ifname_ap,IFNAME_2G_GUEST,IFNAME_INIC_GUEST_VLAN,&control_status);"
-assert rt_control_compact.count(dual_port_cleanup) == 2
+assert rt_control_compact.count(dual_port_cleanup) == 3
+assert "unsignedintfailures_before=control_status.failure_count;" in rt_control_compact
+assert (
+    "wireless_guest_rollback_failure_requires_global_rollback("
+    "failures_before,control_status.failure_count)"
+) in rt_control_compact
+assert "(void)wireless_guest_restart_fail_closed(control_status.first_status);" in rt_control_compact
 mode_status_pos = rt_control.index("if (ap_mode_status == 0)")
 mode_cleanup_pos = rt_control.index("wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,", mode_status_pos)
 mode_return_pos = rt_control.index("return wireless_guest_isolation_control_result(0, &control_status);", mode_cleanup_pos)
