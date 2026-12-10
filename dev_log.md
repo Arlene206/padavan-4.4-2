@@ -1,3 +1,11 @@
+## 2026-12-10 — Propagate individual Samba patch-file read failures
+
+- Source review found a second fail-open case in `cat patches/*.patch | patch`: POSIX `/bin/sh` reports the last pipeline command's status. If `cat` fails to read one patch but `patch` successfully applies the remaining stream, the pipeline succeeds and the missing fix is silently omitted.
+- Replaced the aggregate pipeline with a lexically ordered per-file patch loop. Each patch command is checked independently, and an empty patch series fails rather than proceeding with an unpatched vendor tree.
+- Updated the host contract to execute the exact per-file command with a failing `patch` stub and assert that the old unchecked `cat | patch` pipeline is absent.
+
+---
+
 ## 2026-12-10 — Invalidate Samba source cache when a patch is deleted
 
 - Found a stale-cache gap in the timestamp-based patch check: modifying or adding a patch is detected by the per-file `find -newer` scan, but deleting or renaming a patch leaves no file to scan. The old extracted source can therefore retain code from a patch no longer present in the package series.

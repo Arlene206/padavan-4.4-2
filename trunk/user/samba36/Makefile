@@ -35,7 +35,13 @@ config_test:
 configure:
 	( test -d $(SRC_NAME) || { \
 		tar -xf $(SRC_DIR).tar.gz || exit 1; \
-		cat patches/*.patch | patch -d $(SRC_DIR) -r - -N -p1 || exit 1; \
+		found_patch=no; \
+		for patch_file in patches/*.patch; do \
+			[ -f "$patch_file" ] || continue; \
+			found_patch=yes; \
+			patch -d $(SRC_DIR) -r - -N -p1 < "$patch_file" || exit 1; \
+		done; \
+		[ "$found_patch" = yes ] || exit 1; \
 	}; \
 	cd $(SRC_NAME) && \
 	ac_cv_lib_attr_getxattr=no \

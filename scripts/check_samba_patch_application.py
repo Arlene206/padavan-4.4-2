@@ -16,8 +16,9 @@ def check_fail_closed_patch_pipeline(lines: list[str]) -> None:
     patch_line = next(
         line.strip()
         for line in lines
-        if "cat patches/*.patch | patch -d $(SRC_DIR)" in line
+        if 'patch -d $(SRC_DIR) -r - -N -p1 < "$patch_file"' in line
     )
+    assert not any("cat patches/*.patch | patch" in line for line in lines)
     configure_line = next(
         line.strip() for line in lines
         if "--with-shared-modules=pdb_tdbsam" in line
@@ -37,6 +38,7 @@ def check_fail_closed_patch_pipeline(lines: list[str]) -> None:
     # Execute the exact patch pipeline line from the Makefile with a stub patch
     # binary that fails. A following shell command must not be reached.
     command = patch_line.replace("$(SRC_DIR)", "samba-3.6.25")
+    command = command.replace("$", "$")
     command = command.removesuffix("; \\").rstrip()
     with tempfile.TemporaryDirectory(prefix="samba-patch-fail-closed-") as tmp:
         root = Path(tmp)
@@ -54,6 +56,7 @@ def check_fail_closed_patch_pipeline(lines: list[str]) -> None:
 
         env = os.environ.copy()
         env["PATH"] = str(fake_bin) + os.pathsep + env.get("PATH", "")
+        env["patch_file"] = str(root / "patches" / "fixture.patch")
         result = subprocess.run(
             ["/bin/sh", "-c", command + "; printf CONFIGURE_CONTINUED"],
             cwd=root,
