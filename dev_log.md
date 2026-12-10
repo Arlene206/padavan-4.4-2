@@ -1,3 +1,11 @@
+## 2026-12-10 — Initialize Samba smbd rename hash before unconditional propagation
+
+- The XY-C1 Samba compile emitted `-Wmaybe-uninitialized` for `source3/smbd/reply.c`'s `new_name_hash`: the value was assigned only when a local open-file handle matched and `fsp_set_smb_fname()` succeeded, but `rename_share_filename()` was called unconditionally afterwards. A rename with no matching local handle could therefore pass an indeterminate hash to share-mode propagation.
+- Patch 507 initializes the hash to zero. This matches the later Samba implementation, which declares `uint32_t new_name_hash = 0;` before the same conditional handle scan.
+- Added a host checker that validates the one-line patch and applies it to a line-numbered Samba source fixture. The Samba stability workflow runs the checker for both push and pull-request changes.
+
+---
+
 ## 2026-12-10 — Avoid stale BSS pointers after wpa_supplicant realloc
 
 - The XY-C1 build log exposed `bss.c:686 -Wuse-after-free`: `wpa_bss_update()` called `os_realloc(bss, ...)` and then compared the old pointer against `last_scan_res[]`, `current_bss`, and the pending connect work context. The old pointer is invalidated by a successful realloc, so those comparisons are undefined behavior and can prevent reference repair when the allocation moves.

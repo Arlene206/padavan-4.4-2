@@ -1,0 +1,8 @@
+--- a/source3/smbd/reply.c
++++ b/source3/smbd/reply.c
+@@ -5828,4 +5828,4 @@
+ 	files_struct *fsp;
+ 	bool did_rename = False;
+ 	NTSTATUS status;
+-	uint32_t new_name_hash;
++	uint32_t new_name_hash = 0;

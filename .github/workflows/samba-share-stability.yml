@@ -50,6 +50,8 @@ on:
       - "trunk/user/samba36/patches/506-fix-ldap-escape-stringop-truncation.patch"
       - "trunk/user/samba36/tests/ldap_escape_copy.c"
       - "scripts/check_samba_ldap_escape.py"
+      - "trunk/user/samba36/patches/507-fix-uninitialized-smbd-rename-name-hash.patch"
+      - "scripts/check_samba_smbd_rename_name_hash.py"
       - "trunk/user/samba36/Makefile"
       - "scripts/check_samba_patch_application.py"
   pull_request:
@@ -101,6 +103,8 @@ on:
       - "trunk/user/samba36/patches/506-fix-ldap-escape-stringop-truncation.patch"
       - "trunk/user/samba36/tests/ldap_escape_copy.c"
       - "scripts/check_samba_ldap_escape.py"
+      - "trunk/user/samba36/patches/507-fix-uninitialized-smbd-rename-name-hash.patch"
+      - "scripts/check_samba_smbd_rename_name_hash.py"
       - "trunk/user/samba36/Makefile"
       - "scripts/check_samba_patch_application.py"
 jobs:
@@ -961,5 +965,7 @@ jobs:
             /tmp/samba-ldap-escape-copy
       - name: Verify Samba LDAP escape warning patch application
         run: python3 scripts/check_samba_ldap_escape.py
+      - name: Verify Samba smbd rename hash initialization patch
+        run: python3 scripts/check_samba_smbd_rename_name_hash.py
       - name: Verify Samba package patch failures stop configuration
         run: python3 scripts/check_samba_patch_application.py
