@@ -50,7 +50,7 @@ mock_publish(void *context, unsigned int vid)
 static void
 test_success_maps_logical_wan_lan_ports_and_publishes(void)
 {
-    struct mock_vlan mock = {{0}};
+    struct mock_vlan mock = {0};
     unsigned int mask = (1U << 0) | (1U << 5) | (1U << 6);
 
     assert(rtl8367c_vlan_apply_status(37U, mask, 5U, &mock,
@@ -66,7 +66,7 @@ test_success_maps_logical_wan_lan_ports_and_publishes(void)
 static void
 test_clear_error_stops_before_pvid_or_publish(void)
 {
-    struct mock_vlan mock = {{0}};
+    struct mock_vlan mock = {0};
     mock.clear_status = -4;
 
     assert(rtl8367c_vlan_apply_status(37U, 0x7fU, 5U, &mock,
@@ -79,7 +79,7 @@ test_clear_error_stops_before_pvid_or_publish(void)
 static void
 test_pvid_error_stops_remaining_ports_and_publish(void)
 {
-    struct mock_vlan mock = {{0}};
+    struct mock_vlan mock = {0};
     mock.pvid_status[1] = -5;
 
     assert(rtl8367c_vlan_apply_status(37U, 0x07U, 5U, &mock,
@@ -92,7 +92,7 @@ test_pvid_error_stops_remaining_ports_and_publish(void)
 static void
 test_publish_error_is_returned(void)
 {
-    struct mock_vlan mock = {{0}};
+    struct mock_vlan mock = {0};
     mock.publish_status = -6;
 
     assert(rtl8367c_vlan_apply_status(37U, 0U, 5U, &mock,
@@ -105,7 +105,7 @@ test_publish_error_is_returned(void)
 static void
 test_missing_callback_fails_closed(void)
 {
-    struct mock_vlan mock = {{0}};
+    struct mock_vlan mock = {0};
 
     assert(rtl8367c_vlan_apply_status(37U, 1U, 5U, &mock,
                mock_clear, NULL, mock_publish) == -1);

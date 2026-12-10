@@ -39,8 +39,10 @@ def require_checked_assignment(body, function):
     assert match, "missing checked assignment: " + function
     tail = body[match.end():]
     assert re.match(
-        r"\s*if\s*\(\s*status\s*!=\s*RT_ERR_OK\s*\)\s*return\s+status\s*;",
+        r"\s*if\s*\(\s*status\s*!=\s*RT_ERR_OK\s*\)\s*"
+        r"(?:\{\s*[^{}]*?\breturn\s+status\s*;\s*\}|return\s+status\s*;)",
         tail,
+        re.DOTALL,
     ), "status must be checked and returned immediately: " + function
 
 
@@ -53,8 +55,10 @@ def require_all_checked_assignments(body, function, expected_count):
     for match in matches:
         tail = body[match.end():]
         assert re.match(
-            r"\s*if\s*\(\s*status\s*!=\s*RT_ERR_OK\s*\)\s*return\s+status\s*;",
+            r"\s*if\s*\(\s*status\s*!=\s*RT_ERR_OK\s*\)\s*"
+            r"(?:\{\s*[^{}]*?\breturn\s+status\s*;\s*\}|return\s+status\s*;)",
             tail,
+            re.DOTALL,
         ), "status must be checked and returned immediately: " + function
 
 
