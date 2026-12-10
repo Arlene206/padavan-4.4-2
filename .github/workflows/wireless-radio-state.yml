@@ -1721,14 +1721,14 @@ jobs:
               own_gate = "if (" + own_stop + "() < 0)"
               assert own_gate in body, f"{name}: own-radio shutdown failure is not propagated"
               own_pos = body.index(own_gate)
-              own_failure = body.index("return -1;", own_pos)
+              own_failure = body.index("return -EIO;", own_pos)
               own_auth_pos = body.index(own_auth + "()")
               start_pos = body.index(first_start + "(")
               assert own_pos < own_failure < own_auth_pos < start_pos
               peer_gate = "if (" + peer_stop + "() < 0)"
               assert peer_gate in body, f"{name}: DBDC peer stop failure is not propagated"
               peer_pos = body.index(peer_gate)
-              peer_failure = body.index("return -1;", peer_pos)
+              peer_failure = body.index("return -EIO;", peer_pos)
               peer_auth_pos = body.find(peer_auth + "()", peer_failure + len("return -1;"))
               peer_order_valid = (
                   peer_pos < peer_failure < peer_auth_pos < start_pos
