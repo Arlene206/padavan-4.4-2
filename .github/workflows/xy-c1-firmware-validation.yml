@@ -248,6 +248,7 @@ on:
       - "scripts/test_wsdd2_llmnr_tcp.sh"
       - "scripts/check_wsdd2_llmnr_tcp.py"
       - "scripts/tests/test_xy_c1_firmware_inputs.py"
+      - "scripts/tests/test_mkimage_crc.py"
       - "trunk/user/rc/src/msd_lite_config_file.h"
       - "trunk/user/rc/src/tests/msd_lite_config_file.c"
       - "trunk/user/rc/src/igmpproxy_config_file.h"
@@ -1434,6 +1435,9 @@ jobs:
         run: python3 scripts/tests/test_storage_app_helper_scope.py
       - name: Test XY-C1 firmware input detector
         run: python3 scripts/tests/test_xy_c1_firmware_inputs.py
+
+      - name: Test mkimage checksum rejection
+        run: python3 scripts/tests/test_mkimage_crc.py
       - name: Verify Firefly configure failures stop the build
         run: python3 scripts/tests/test_firefly_configure_failure.py
       - name: Verify atomic musl sys/queue.h installation
@@ -1510,6 +1514,7 @@ jobs:
             test -s "$image"
             ls -lh "$image"
             file "$image"
+            tools/mkimage/mkimage -l "$image"
           done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

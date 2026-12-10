@@ -340,6 +340,7 @@ NXTARG:		;
 
 	if (lflag) {
 		int len;
+		int checksum_error = 0;
 		char *data;
 		/*
 		 * list header information of existing image
@@ -387,8 +388,9 @@ NXTARG:		;
 
 		if (crc32 (0, data, len) != checksum) {
 			fprintf (stderr,
-				"*** Warning: \"%s\" has bad header checksum!\n",
+				"*** Error: \"%s\" has bad header checksum!\n",
 				imagefile);
+			checksum_error = 1;
 		}
 
 		data = (char *)(ptr + sizeof(image_header_t));
@@ -396,8 +398,9 @@ NXTARG:		;
 
 		if (crc32 (0, data, len) != ntohl(hdr->ih_dcrc)) {
 			fprintf (stderr,
-				"*** Warning: \"%s\" has corrupted data!\n",
+				"*** Error: \"%s\" has corrupted data!\n",
 				imagefile);
+			checksum_error = 1;
 		}
 
 		/* for multi-file images we need the data part, too */
@@ -406,7 +409,7 @@ NXTARG:		;
 		(void) munmap((void *)ptr, sbuf.st_size);
 		(void) close (ifd);
 
-		exit (EXIT_SUCCESS);
+		exit (checksum_error ? EXIT_FAILURE : EXIT_SUCCESS);
 	}
 
 	/*
