@@ -391,9 +391,9 @@ print("BusyBox killall5 cohort resume source contract: PASS")
 
 
 # sestatus -v must be safe when invoked without a controlling terminal.
-sestatus = (BUSYBOX / "selinux/sestatus.c").read_text()
-sestatus_policy = (BUSYBOX / "include/sestatus_tty_policy.h").read_text()
-sestatus_test = (BUSYBOX / "selinux/tests/sestatus_tty_policy.c").read_text()
+sestatus = (ROOT / "trunk/user/busybox/busybox-1.24.x/selinux/sestatus.c").read_text()
+sestatus_policy = (ROOT / "trunk/user/busybox/busybox-1.24.x/include/sestatus_tty_policy.h").read_text()
+sestatus_test = (ROOT / "trunk/user/busybox/busybox-1.24.x/selinux/tests/sestatus_tty_policy.c").read_text()
 sestatus_tty_start = sestatus.index("cterm = xmalloc_ttyname(0);")
 sestatus_tty_end = sestatus.index("for (i = 0; fc[i] != NULL; i++)", sestatus_tty_start)
 sestatus_tty = sestatus[sestatus_tty_start:sestatus_tty_end]
