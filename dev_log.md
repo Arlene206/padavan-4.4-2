@@ -1,3 +1,10 @@
+## 2026-12-10 — Verify the Samba patch stub is actually executed
+
+- The first follow-up review caught an escaped-dollar mistake in the new host checker: its extracted Make recipe command still contained Make's doubled dollar, so the shell could fail during input redirection before invoking the fake `patch` binary and produce a false-positive test result.
+- The checker now translates the Make escape using character codes and requires the stub to create a call marker before returning status 23. The regression can no longer pass unless it exercises the intended patch-command failure path.
+
+---
+
 ## 2026-12-10 — Propagate individual Samba patch-file read failures
 
 - Source review found a second fail-open case in `cat patches/*.patch | patch`: POSIX `/bin/sh` reports the last pipeline command's status. If `cat` fails to read one patch but `patch` successfully applies the remaining stream, the pipeline succeeds and the missing fix is silently omitted.

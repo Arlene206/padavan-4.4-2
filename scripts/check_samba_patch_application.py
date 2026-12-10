@@ -35,10 +35,10 @@ def check_fail_closed_patch_pipeline(lines: list[str]) -> None:
             f"Samba {label} failure is not propagated: {line}"
         )
 
-    # Execute the exact patch pipeline line from the Makefile with a stub patch
-    # binary that fails. A following shell command must not be reached.
+    # Execute the exact per-file patch command with a stub patch binary that fails.
+    # A following configure command must not be reached.
     command = patch_line.replace("$(SRC_DIR)", "samba-3.6.25")
-    command = command.replace("$", "$")
+    command = command.replace(chr(36) + chr(36), chr(36))
     command = command.removesuffix("; \\").rstrip()
     with tempfile.TemporaryDirectory(prefix="samba-patch-fail-closed-") as tmp:
         root = Path(tmp)
@@ -49,7 +49,7 @@ def check_fail_closed_patch_pipeline(lines: list[str]) -> None:
         fake_bin.mkdir()
         fake_patch = fake_bin / "patch"
         fake_patch.write_text(
-            "#!/bin/sh" + chr(10) + "exit 23" + chr(10),
+            "#!/bin/sh" + chr(10) + "printf called >> patch.calls" + chr(10) + "exit 23" + chr(10),
             encoding="utf-8",
         )
         fake_patch.chmod(0o755)
@@ -68,6 +68,9 @@ def check_fail_closed_patch_pipeline(lines: list[str]) -> None:
         assert result.returncode == 1, (
             f"patch failure was masked (status={result.returncode}): "
             f"{result.stdout}{result.stderr}"
+        )
+        assert (root / "patch.calls").read_text(encoding="utf-8") == "called", (
+            "patch stub was not invoked; shell escaping or input redirection is wrong"
         )
         assert "CONFIGURE_CONTINUED" not in result.stdout
 
