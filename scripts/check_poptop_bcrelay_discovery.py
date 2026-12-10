@@ -223,7 +223,7 @@ def main() -> None:
         "if (ifs.ifc_req == NULL)",
         "if (regcomp(&preg, interfaces, REG_ICASE|REG_EXTENDED) != 0)",
         "if (ioctl(s, SIOCGIFINDEX, &ifr) < 0)",
-        'strcmp(ifs.ifc_req[i].ifr_name, ipsec_ifname) == 0',
+        "bcrelay_is_explicit_ipsec_interface(",
         "iflist[cntr].bcast = ipsec_broadcast.s_addr",
         "static void bcrelay_discovery_fatal(",
         "if ((s = socket(PF_PACKET, SOCK_DGRAM, htons(ETH_P_ALL))) < 0) {",

@@ -11,6 +11,7 @@
 - Discovery previously entered the normal-interface path whenever the outgoing regex matched an interface, and only considered the explicit `-s ipsecN:a.b.c.255` path when the regex did not match. A caller whose outgoing pattern included the IPsec device therefore silently lost the configured broadcast address and used `255.255.255.255` instead.
 - Explicit IPsec identity now takes precedence over the general interface filter, regardless of whether that regex also matches. The discovered list also stores the IPsec interface name, so destination/interface diagnostics no longer contain an empty name.
 - Added GNU89 sanitizer-backed cases for explicit, unrelated, unconfigured and NULL interface matches, plus source-order contracts for precedence and name publication. Exact-head PoPToP and XY-C1 checks pending.
+- The first exact-head PoPToP run failed only because an older source assertion still required the comparison to be inline; the comparison is now in the tested discovery-policy helper. Replaced that stale assertion with a helper-integration check; the underlying source syntax and daemon/parser regressions had passed.
 
 ---
 
