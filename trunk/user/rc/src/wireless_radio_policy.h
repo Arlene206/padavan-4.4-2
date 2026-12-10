@@ -230,11 +230,6 @@ wireless_radio_interface_state(int interface_flags, int interface_error,
 }
 
 /*
- * 802.1X daemons are explicitly bound to the band's main AP VIF. Do not infer
- * that VIF's readiness from an active guest, AP-client or WDS interface.
- * Absence is a normal "not ready" state; other probe failures stay visible.
- */
-/*
  * Once the main AP was observed UP, losing it during the subsequent VIF
  * scan is a startup race, not an optional-interface absence. Abort so the
  * caller can roll back the incomplete wireless start instead of reporting
@@ -246,6 +241,11 @@ wireless_radio_main_ap_recheck_status(int was_ready, int is_ready)
 	return (was_ready && !is_ready) ? -ENETDOWN : 0;
 }
 
+/*
+ * 802.1X daemons are explicitly bound to the band's main AP VIF. Do not infer
+ * that VIF's readiness from an active guest, AP-client or WDS interface.
+ * Absence is a normal "not ready" state; other probe failures stay visible.
+ */
 static inline int
 wireless_radio_main_ap_vif_ready(int interface_flags, int interface_error,
 				 int absent_error, int up_mask, int *is_ready)
