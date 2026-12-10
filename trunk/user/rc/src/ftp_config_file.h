@@ -18,126 +18,151 @@
 #define FTP_CONFIG_FILE_OPEN_DIRECTORY rc_io_system_open
 #endif
 
-#ifndef FTP_CONFIG_FILE_UNLINK
-#define FTP_CONFIG_FILE_UNLINK unlink
+#ifndef FTP_CONFIG_FILE_UNLINKAT
+#define FTP_CONFIG_FILE_UNLINKAT unlinkat
 #endif
 
-typedef int (*ftp_config_file_unlink_fn)(const char *path);
-
-/* Preserve the stage pathname when unlink fails so the owner can retry. */
-static int
-ftp_config_file_remove_with(char *staged_path,
-                             ftp_config_file_unlink_fn unlink_fn)
-{
-	unsigned int interruptions = 0;
-	int saved_errno;
-
-	if (!staged_path || !unlink_fn) {
-		errno = EINVAL;
-		return -1;
-	}
-	if (!staged_path[0])
-		return 0;
-
-	for (;;) {
-		errno = 0;
-		if (unlink_fn(staged_path) == 0) {
-			staged_path[0] = '\0';
-			return 0;
-		}
-		saved_errno = errno;
-		if (saved_errno == ENOENT) {
-			staged_path[0] = '\0';
-			return 0;
-		}
-		if (saved_errno != EINTR ||
-		    interruptions >= CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES) {
-			errno = saved_errno ? saved_errno : EIO;
-			return -1;
-		}
-		++interruptions;
-	}
-}
-
-static int
-ftp_config_file_remove(char *staged_path)
-{
-	return ftp_config_file_remove_with(staged_path, FTP_CONFIG_FILE_UNLINK);
-}
+typedef int (*ftp_config_file_unlinkat_fn)(int directory_fd,
+                                           const char *name, int flags);
 
 /*
- * Build generated FTP configuration beside its destination. Keeping the
- * temporary file in the same directory makes the final rename atomic.
+ * Keep the parent directory descriptor for the complete staging/publication
+ * lifetime. Re-resolving an absolute pathname after staging could let a
+ * replaced parent symlink redirect rename() away from the directory where
+ * the private file was created.
  */
-static int ftp_config_file_sync_fd(int fd);
-static int ftp_config_file_sync_parent(const char *target_path);
+struct ftp_config_file_stage {
+	int directory_fd;
+	char target_name[PATH_MAX];
+	char stage_name[64];
+};
 
+/* Retry interrupted durability barriers without weakening the commit point. */
 static int
-ftp_config_file_open(const char *target_path, char *staged_path,
-                     size_t staged_path_size, FILE **stream)
+ftp_config_file_sync_fd(int fd)
 {
-	int fd;
-	int path_len;
-	int saved_errno;
+	return config_file_sync_fd(fd);
+}
 
-	if (!target_path || !*target_path || !staged_path ||
-	    staged_path_size == 0 || !stream) {
+/* Preserve the stage name and directory descriptor when unlink fails. */
+static int
+ftp_config_file_remove_with(struct ftp_config_file_stage *stage,
+                            ftp_config_file_unlinkat_fn unlinkat_fn)
+{
+	unsigned int interruptions = 0;
+	int saved_errno = 0;
+
+	if (!stage || !unlinkat_fn) {
 		errno = EINVAL;
 		return -1;
 	}
-	*stream = NULL;
-	staged_path[0] = '\0';
-
-	path_len = snprintf(staged_path, staged_path_size, "%s.XXXXXX",
-			    target_path);
-	if (path_len < 0) {
-		staged_path[0] = '\0';
-		errno = EINVAL;
-		return -1;
+	if (stage->directory_fd < 0) {
+		if (stage->stage_name[0]) {
+			errno = EINVAL;
+			return -1;
+		}
+		return 0;
 	}
-	if ((size_t)path_len >= staged_path_size) {
-		staged_path[0] = '\0';
-		errno = ENAMETOOLONG;
-		return -1;
+	if (stage->stage_name[0]) {
+		for (;;) {
+			errno = 0;
+			if (unlinkat_fn(stage->directory_fd, stage->stage_name, 0) == 0 ||
+			    errno == ENOENT) {
+				stage->stage_name[0] = '\0';
+				break;
+			}
+			saved_errno = errno;
+			if (saved_errno != EINTR ||
+			    interruptions >= CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES) {
+				errno = saved_errno ? saved_errno : EIO;
+				return -1;
+			}
+			++interruptions;
+		}
 	}
-
-	fd = mkstemp(staged_path);
-	if (fd < 0) {
-		saved_errno = errno;
-		staged_path[0] = '\0';
+	if (close(stage->directory_fd) != 0) {
+		saved_errno = errno ? errno : EIO;
+		stage->directory_fd = -1;
 		errno = saved_errno;
 		return -1;
 	}
-	if (fchmod(fd, 0644) != 0)
-		goto failed;
-
-	*stream = fdopen(fd, "w");
-	if (!*stream)
-		goto failed;
-
+	stage->directory_fd = -1;
 	return 0;
+}
 
-failed:
-	saved_errno = errno ? errno : EIO;
-	close(fd);
-	(void)ftp_config_file_remove(staged_path);
-	errno = saved_errno;
-	return -1;
+static int
+ftp_config_file_remove(struct ftp_config_file_stage *stage)
+{
+	return ftp_config_file_remove_with(stage, FTP_CONFIG_FILE_UNLINKAT);
 }
 
 /*
- * Do not replace a working configuration until all buffered output and the
- * close operation have succeeded. On every failure, discard the staged file.
+ * Resolve and pin every parent component without following symlinks, then
+ * create the exclusive stage relative to that descriptor.
  */
 static int
-ftp_config_file_publish(FILE **stream, char *staged_path,
-                        const char *target_path)
+ftp_config_file_open(const char *target_path,
+                     struct ftp_config_file_stage *stage, FILE **stream)
+{
+	int fd;
+	int saved_errno;
+
+	if (!target_path || !target_path[0] || !stage || !stream) {
+		errno = EINVAL;
+		return -1;
+	}
+	memset(stage, 0, sizeof(*stage));
+	stage->directory_fd = -1;
+	*stream = NULL;
+
+	stage->directory_fd = config_file_open_parent_dir(
+		target_path, stage->target_name, sizeof(stage->target_name));
+	if (stage->directory_fd < 0)
+		return -1;
+
+	fd = config_file_create_staged_at(stage->directory_fd,
+					  stage->stage_name,
+					  sizeof(stage->stage_name));
+	if (fd < 0) {
+		saved_errno = errno ? errno : EIO;
+		(void)close(stage->directory_fd);
+		stage->directory_fd = -1;
+		errno = saved_errno;
+		return -1;
+	}
+	if (fchmod(fd, 0644) != 0) {
+		saved_errno = errno ? errno : EIO;
+		(void)close(fd);
+		(void)ftp_config_file_remove(stage);
+		errno = saved_errno;
+		return -1;
+	}
+
+	*stream = fdopen(fd, "w");
+	if (!*stream) {
+		saved_errno = errno ? errno : EIO;
+		(void)close(fd);
+		(void)ftp_config_file_remove(stage);
+		errno = saved_errno;
+		return -1;
+	}
+	return 0;
+}
+
+/*
+ * Do not replace a working configuration until buffered output and file data
+ * are durable. Rename relative to the pinned directory, then sync that same
+ * directory descriptor instead of resolving the path again.
+ */
+static int
+ftp_config_file_publish(FILE **stream, struct ftp_config_file_stage *stage)
 {
 	FILE *fp;
 	int saved_errno;
+	int status = 0;
 
-	if (!stream || !*stream || !staged_path || !*staged_path ||
-	    !target_path || !*target_path) {
+	if (!stream || !*stream || !stage || stage->directory_fd < 0 ||
+	    !stage->stage_name[0] || !stage->target_name[0]) {
 		errno = EINVAL;
 		return -1;
 	}
@@ -148,8 +173,8 @@ ftp_config_file_publish(FILE **stream, char *staged_path,
 	errno = 0;
 	if (ferror(fp) || fflush(fp) != 0) {
 		saved_errno = errno ? errno : EIO;
-		fclose(fp);
-		(void)ftp_config_file_remove(staged_path);
+		(void)fclose(fp);
+		(void)ftp_config_file_remove(stage);
 		errno = saved_errno;
 		return -1;
 	}
@@ -157,47 +182,42 @@ ftp_config_file_publish(FILE **stream, char *staged_path,
 	errno = 0;
 	if (ftp_config_file_sync_fd(fileno(fp)) != 0) {
 		saved_errno = errno ? errno : EIO;
-		fclose(fp);
-		(void)ftp_config_file_remove(staged_path);
+		(void)fclose(fp);
+		(void)ftp_config_file_remove(stage);
 		errno = saved_errno;
 		return -1;
 	}
 
 	if (fclose(fp) != 0) {
 		saved_errno = errno ? errno : EIO;
-		(void)ftp_config_file_remove(staged_path);
+		(void)ftp_config_file_remove(stage);
 		errno = saved_errno;
 		return -1;
 	}
 
-	if (rename(staged_path, target_path) != 0) {
+	if (renameat(stage->directory_fd, stage->stage_name,
+		     stage->directory_fd, stage->target_name) != 0) {
 		saved_errno = errno ? errno : EIO;
-		(void)ftp_config_file_remove(staged_path);
+		(void)ftp_config_file_remove(stage);
 		errno = saved_errno;
 		return -1;
 	}
+	stage->stage_name[0] = '\0';
 
-	staged_path[0] = '\0';
-
-	/*
-	 * rename() already made the complete candidate visible. If the parent
-	 * sync fails, report failure so callers keep the daemon stopped; do not
-	 * claim that the new configuration will survive a power loss.
-	 */
-	if (ftp_config_file_sync_parent(target_path) != 0)
+	/* The rename is visible, but is not durable until the pinned parent syncs. */
+	if (ftp_config_file_sync_fd(stage->directory_fd) != 0)
+		status = errno ? errno : EIO;
+	if (close(stage->directory_fd) != 0 && status == 0)
+		status = errno ? errno : EIO;
+	stage->directory_fd = -1;
+	if (status != 0) {
+		errno = status;
 		return -1;
-
+	}
 	return 0;
 }
 
-/* Retry interrupted durability barriers without weakening the commit point. */
-static int
-ftp_config_file_sync_fd(int fd)
-{
-	return config_file_sync_fd(fd);
-}
-
-/* Persist the directory entry installed by rename(), not just file contents. */
+/* Retain a standalone parent-sync check for callers and path-safety tests. */
 static int
 ftp_config_file_sync_parent(const char *target_path)
 {
@@ -245,7 +265,6 @@ ftp_config_file_sync_parent(const char *target_path)
 		errno = saved_errno;
 		return -1;
 	}
-
 	return 0;
 }
 

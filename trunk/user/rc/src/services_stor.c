@@ -463,7 +463,7 @@ write_vsftpd_conf(void)
 {
 	FILE *fp = NULL;
 	struct nvram_transaction transaction;
-	char staged_path[64];
+	struct ftp_config_file_stage staged;
 	char banner_product_value[NVRAM_MAX_VALUE_LEN + 1] = {0};
 	int i_maxuser = 0, max_user_value = 0;
 	int ftp_mode_value = 0, ftp_log_value = 0;
@@ -479,6 +479,8 @@ write_vsftpd_conf(void)
 #endif
 	const char *banner_product;
 
+	memset(&staged, 0, sizeof(staged));
+	staged.directory_fd = -1;
 	memset(&transaction, 0, sizeof(transaction));
 	transaction.lock_fd = -1;
 	if (nvram_transaction_begin(&transaction) != 0) {
@@ -552,13 +554,13 @@ write_vsftpd_conf(void)
 	}
 #endif
 
-	if (ftp_config_file_open("/etc/vsftpd.conf", staged_path,
-				 sizeof(staged_path), &fp) != 0) {
+	if (ftp_config_file_open("/etc/vsftpd.conf", &staged, &fp) != 0) {
 		saved_errno = errno ? errno : EIO;
-		if (staged_path[0] && ftp_config_file_remove(staged_path) != 0)
+		if (staged.directory_fd >= 0 &&
+		    ftp_config_file_remove(&staged) != 0)
 			logmessage("FTP server",
 				   "cannot remove failed staging file '%s' (errno=%d)",
-				   staged_path, errno ? errno : EIO);
+				   staged.stage_name, errno ? errno : EIO);
 		errno = saved_errno;
 		return -1;
 	}
@@ -622,12 +624,13 @@ write_vsftpd_conf(void)
 	fprintf(fp, "max_per_ip=%d\n", i_maxuser);
 	fprintf(fp, "ftpd_banner=Welcome to %s FTP service.\n", banner_product);
 
-	if (ftp_config_file_publish(&fp, staged_path, "/etc/vsftpd.conf") != 0) {
+	if (ftp_config_file_publish(&fp, &staged) != 0) {
 		saved_errno = errno ? errno : EIO;
-		if (staged_path[0] && ftp_config_file_remove(staged_path) != 0)
+		if (staged.directory_fd >= 0 &&
+		    ftp_config_file_remove(&staged) != 0)
 			logmessage("FTP server",
 				   "cannot remove failed staging file '%s' (errno=%d)",
-				   staged_path, errno ? errno : EIO);
+				   staged.stage_name, errno ? errno : EIO);
 		errno = saved_errno;
 		return -1;
 	}

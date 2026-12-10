@@ -451,7 +451,7 @@ jobs:
           assert "rc_wan_nvram_read_int_status(api_result, saved_errno" in storage_reader
           assert "ftp_config_file_open(" in config
           assert "ftp_config_file_publish(" in config
-          assert config.count("ftp_config_file_remove(staged_path)") == 2
+          assert config.count("ftp_config_file_remove(&staged)") == 2
           assert "cannot remove failed staging file" in config
           assert config.index("ftp_config_file_open(") < config.index("fprintf(")
           assert config.index("fprintf(") < config.index("ftp_config_file_publish(")
@@ -1286,18 +1286,20 @@ jobs:
           publish_fn = function_body(helper, "ftp_config_file_publish(")
           sync_fd = function_body(helper, "ftp_config_file_sync_fd(int fd)\n{")
           sync_parent = function_body(helper, "ftp_config_file_sync_parent(const char *target_path)\n{")
-          for token in ("mkstemp(", "fchmod(", "fdopen("):
+          for token in ("config_file_open_parent_dir(", "config_file_create_staged_at(", "fchmod(fd, 0644)", 'fdopen(fd, "w")'):
               assert token in open_fn
+          assert "mkstemp(" not in open_fn
           for token in ("ferror(fp)", "fflush(fp)", "fclose(fp)",
-                        "rename(staged_path, target_path)", "ftp_config_file_remove(staged_path)"):
+                        "renameat(stage->directory_fd, stage->stage_name",
+                        "ftp_config_file_remove(stage)"):
               assert token in publish_fn, "missing FTP publication token: %s" % token
           remove_fn = function_body(helper, "ftp_config_file_remove_with(")
-          assert "unlink_fn(staged_path)" in remove_fn
-          assert "staged_path[0] = '\\0'" in remove_fn
+          assert "unlinkat_fn(stage->directory_fd, stage->stage_name, 0)" in remove_fn
+          assert "stage->stage_name[0] = '\\0'" in remove_fn
           assert "saved_errno != EINTR" in remove_fn
           assert "interruptions >= CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES" in remove_fn
-          assert "FTP_CONFIG_FILE_UNLINK unlink" in helper
-          assert "#define FTP_CONFIG_FILE_UNLINK ftp_config_test_unlink" in test
+          assert "FTP_CONFIG_FILE_UNLINKAT unlinkat" in helper
+          assert "#define FTP_CONFIG_FILE_UNLINKAT ftp_config_test_unlinkat" in test
           sync_helper = Path("trunk/user/rc/src/config_file_sync.h").read_text()
           assert "return config_file_sync_fd(fd);" in sync_fd
           assert "fsync(fd)" not in sync_fd
@@ -1314,18 +1316,27 @@ jobs:
           assert "RC_IO_MAX_EINTR_RETRIES + 1U" in test
           assert "ftp_config_test_open_always_eintr = 1" in test
           file_sync = publish_fn.index("ftp_config_file_sync_fd(fileno(fp))")
-          rename = publish_fn.index("rename(staged_path, target_path)")
-          parent_sync = publish_fn.index("ftp_config_file_sync_parent(target_path)")
+          rename = publish_fn.index("renameat(stage->directory_fd, stage->stage_name")
+          parent_sync = publish_fn.index("ftp_config_file_sync_fd(stage->directory_fd)")
           assert publish_fn.index("fflush(fp)") < file_sync < rename < parent_sync
           assert publish_fn.index("if (fclose(fp) != 0)") < rename
+          assert "config_file_open_parent_dir(" in open_fn
+          assert "config_file_create_staged_at(" in open_fn
+          assert "ftp_config_file_sync_parent(target_path)" not in publish_fn
 
           assert "ftp_config_file_sync_parent(target) == 0" in test
           assert "ftp_config_file_sync_parent(missing_target) != 0" in test
           assert "symlink(dir, symlink_parent)" in test
           assert "ftp_config_file_sync_parent(symlink_target) != 0" in test
+          assert "Replacing the configured parent path after staging" in test
+          assert "rename(pinned_parent, moved_parent)" in test
+          assert "symlink(attacker_parent, pinned_parent)" in test
+          assert "published through pinned directory" in test
+          assert "attacker-owned configuration" in test
+          assert "ftp_config_file_open(symlink_target, &staged, &fp) != 0" in test
           assert 'fopen("/dev/full", "w")' in test
           assert "listen=YES" in test
-          assert "ftp_config_file_publish(&fp, staged, target) != 0" in test
+          assert "ftp_config_file_publish(&fp, &staged) != 0" in test
           assert "ftp_config_test_fsync_always_eintr = 1" in test
           assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U" in test
           assert "ftp_config_test_fsync_eintr_remaining = 2U" in test
