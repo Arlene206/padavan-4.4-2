@@ -1,3 +1,13 @@
+## 2026-12-10 — Complete WAN/IPTV ZeroConf stop separation and close stale checker assumptions
+
+- Main parent: `f38d2e89fcef8c5347327bd5912066f89c8cc272`; concurrent production commit `1c708d22388dfe7e44cdfe57f06b0e27152c0ac2` adds `zcip-viptv` to the full WAN stop inventory alongside the normal WAN `zcip`. This closes the orphaned IPTV-process path when full WAN teardown runs, complementing the earlier distinct argv0/comm identity and IPTV-specific dynamic rollback.
+- `f38d2e8` corrected the IPTV NVRAM source-checker extraction boundaries. `9050dcb` then aligned the WAN VLAN/bridge integration assertion with the new IPTV stop identity; the failure on `f38d2e8` route run #48560463015 was checker-only at that stale expectation. `dcfc752` and `0a4856c` further tightened dynamic/full teardown source assertions.
+- Exact-SHA process inventory/lifecycle #48560463058 on `f38d2e8` PASS; WAN DHCP callback #48560463278 PASS. Exact-main WAN route #48561065139 on `0a4856c` PASS (71/71); HTTPD security #48561065346 PASS (59/59). The WAN route pass supersedes the old-identity checker failure.
+- XY-C1 firmware run #48560316741 for `1c708d2` remains IN_PROGRESS at `Build XY-C1`; 48 host/setup checks passed and TRX/artifact steps are pending. The previous successful XY-C1 run #48555222284 validates the SIT fix on `1e346e2`, and process regression #48558777876 validates the core IPTV process identity on `a5bddb7`; neither is a final artifact for the full-WAN-stop change.
+- The async zcip behavior is documented for next review: `eval()` waits for the daemonizing zcip parent, not for the child's later `config` callback. It has not yet been proven to violate the intended IPTV startup contract, so no speculative timeout/foreground change was made.
+
+---
+
 ## 2026-12-10 — SIT recovery checker is now part of exact-head CI
 
 - Parent main: `1e346e230748894048fea6108ee0be0d888f7dc2`; commit: `b130e8f33dfb71f2d9f7b623c3853fbf193d1715`. The existing `scripts/check_wan6_sit_identity_rollback.py` had been strengthened with the callback forward-declaration ordering check but was not invoked by any workflow. Added it as a dedicated step in `wan6-native-route-rollback.yml`, added the script to both push/PR path filters, and added `wan_ipv4_endpoint_policy.h` as a dependency trigger.
