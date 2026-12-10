@@ -234,6 +234,18 @@ wireless_radio_interface_state(int interface_flags, int interface_error,
  * that VIF's readiness from an active guest, AP-client or WDS interface.
  * Absence is a normal "not ready" state; other probe failures stay visible.
  */
+/*
+ * Once the main AP was observed UP, losing it during the subsequent VIF
+ * scan is a startup race, not an optional-interface absence. Abort so the
+ * caller can roll back the incomplete wireless start instead of reporting
+ * success with a guest VIF running but no authenticator bound to the main AP.
+ */
+static inline int
+wireless_radio_main_ap_recheck_status(int was_ready, int is_ready)
+{
+	return (was_ready && !is_ready) ? -ENETDOWN : 0;
+}
+
 static inline int
 wireless_radio_main_ap_vif_ready(int interface_flags, int interface_error,
 				 int absent_error, int up_mask, int *is_ready)

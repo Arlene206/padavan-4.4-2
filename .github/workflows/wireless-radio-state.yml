@@ -2316,20 +2316,30 @@ jobs:
               late_state_at = compact.index(state_call, late_flags_at)
               late_state_failure = compact.index("if(interface_status!=0)", late_state_at)
               late_error_return = compact.index("returninterface_status;", late_state_failure)
-              auth_gate = compact.index("if(main_ap_ready){", late_error_return)
+              recheck_call = (
+                  "wireless_radio_main_ap_recheck_status(main_ap_was_ready,main_ap_ready)"
+              )
+              recheck_at = compact.index(recheck_call, late_error_return)
+              recheck_failure = compact.index("if(interface_status!=0)", recheck_at)
+              recheck_return = compact.index("returninterface_status;", recheck_failure)
+              auth_gate = compact.index("if(main_ap_ready){", recheck_return)
               auth_key = "wl_auth_mode" if band == 1 else "rt_auth_mode"
               auth_selector = compact.index(
                   f'wireless_nvram_get_text_status("{auth_key}",&auth_mode)'
               )
               daemon = compact.index('eval("rt2860apd"' if band else 'eval("rtinicapd"')
-              assert read_failure < fail_return < schedule_off < flags_at < state_at < state_failure < error_return < iface_probe < no_interface < late_flags_at < late_state_at < late_state_failure < late_error_return < auth_gate < auth_selector < daemon, (
+              assert read_failure < fail_return < schedule_off < flags_at < state_at < state_failure < error_return < iface_probe < no_interface < late_flags_at < late_state_at < late_state_failure < late_error_return < recheck_at < recheck_failure < recheck_return < auth_gate < auth_selector < daemon, (
                   signature + ": initial and post-scan exact main AP probes must gate authenticator startup"
               )
               assert "cannot resolve effective radio schedule" in body
               assert "cannot inspect main AP interface" in body
               assert "cannot confirm main AP interface" in body
+              assert "main AP went down during VIF discovery" in body
+              assert "main_ap_was_ready = main_ap_ready;" in body
           auth_test = (root / "tests/wireless_radio_policy.c").read_text()
           assert "test_wireless_radio_main_ap_vif_gate_ignores_other_vifs" in auth_test
+          assert "test_wireless_radio_main_ap_recheck_detects_up_to_down_race" in auth_test
+          assert "wireless_radio_main_ap_recheck_status" in policy
           assert "test_8021x_target_follows_radio_schedule" in auth_test
 
           print("Wireless 802.1X checked authentication-selector source contract: PASS")

@@ -1634,6 +1634,20 @@ test_wireless_radio_main_ap_vif_gate_ignores_other_vifs(void)
 }
 
 static int
+test_wireless_radio_main_ap_recheck_detects_up_to_down_race(void)
+{
+	if (wireless_radio_main_ap_recheck_status(1, 1) != 0)
+		return 1;
+	if (wireless_radio_main_ap_recheck_status(1, 0) != -ENETDOWN)
+		return 1;
+	/* A disabled/absent main AP is still an allowed initial state. */
+	if (wireless_radio_main_ap_recheck_status(0, 0) != 0)
+		return 1;
+	/* A main AP that appears during VIF discovery may start normally. */
+	return wireless_radio_main_ap_recheck_status(0, 1) != 0;
+}
+
+static int
 test_radio_interface_state_preserves_probe_errors(void)
 {
 	int is_up = 9;
@@ -1777,6 +1791,7 @@ main(void)
 	    test_optional_bridge_port_detach_is_idempotent() ||
 	    test_radio_interface_stop_accepts_absent_vifs_only() ||
 	    test_wireless_radio_main_ap_vif_gate_ignores_other_vifs() ||
+	    test_wireless_radio_main_ap_recheck_detects_up_to_down_race() ||
     test_radio_interface_state_preserves_probe_errors() ||
 	    test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors() ||
 	    test_radio_display_power_value_fails_closed() ||

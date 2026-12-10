@@ -3401,6 +3401,7 @@ start_8021x_wl(void)
 #if BOARD_HAS_5G_RADIO
 	int auth_mode_status, requires_8021x = 0;
 	int interface_flags, interface_error, interface_status, main_ap_ready = 0;
+	int main_ap_was_ready = 0;
 	const char *auth_mode = "";
 #endif
 	const char *wifname;
@@ -3436,6 +3437,7 @@ start_8021x_wl(void)
 			   interface_status);
 		return interface_status;
 	}
+	main_ap_was_ready = main_ap_ready;
 #endif
 
 	wifname = find_wlan_if_up(1);
@@ -3486,6 +3488,16 @@ start_8021x_wl(void)
 			   interface_status);
 		return interface_status;
 	}
+	interface_status = wireless_radio_main_ap_recheck_status(
+		main_ap_was_ready, main_ap_ready);
+	if (interface_status != 0) {
+		interface_status = -interface_status;
+		errno = interface_status;
+		logmessage(LOGNAME,
+			   "5GHz 802.1X startup aborted: main AP went down during VIF discovery (status=%d)",
+			   interface_status);
+		return interface_status;
+	}
 	if (main_ap_ready) {
 		/* Defer radio startup if the checked auth selector is unknown. */
 		auth_mode_status = wireless_nvram_get_text_status("wl_auth_mode", &auth_mode);
@@ -3532,6 +3544,7 @@ start_8021x_rt(void)
 	int status, read_status = 0;
 	int auth_mode_status, requires_8021x = 0;
 	int interface_flags, interface_error, interface_status, main_ap_ready = 0;
+	int main_ap_was_ready = 0;
 	const char *auth_mode = "";
 	const char *wifname;
 
@@ -3567,6 +3580,7 @@ start_8021x_rt(void)
 			   interface_status);
 		return interface_status;
 	}
+	main_ap_was_ready = main_ap_ready;
 
 	wifname = find_wlan_if_up(0);
 	/* No active VIF remains to receive the per-radio RSSI settings. */
@@ -3610,6 +3624,16 @@ start_8021x_rt(void)
 		errno = interface_status;
 		logmessage(LOGNAME,
 			   "2.4GHz 802.1X startup deferred: cannot confirm main AP interface (status=%d)",
+			   interface_status);
+		return interface_status;
+	}
+	interface_status = wireless_radio_main_ap_recheck_status(
+		main_ap_was_ready, main_ap_ready);
+	if (interface_status != 0) {
+		interface_status = -interface_status;
+		errno = interface_status;
+		logmessage(LOGNAME,
+			   "2.4GHz 802.1X startup aborted: main AP went down during VIF discovery (status=%d)",
 			   interface_status);
 		return interface_status;
 	}
