@@ -1,3 +1,9 @@
+## 2026-12-10 — Supply both DBDC 802.11r profile values
+
+- The MT7915 DBDC Ralink generator emitted `FtSupport=%d;%d` with only one variadic argument in both band branches. The second conversion read an unrelated value, so the generated 5 GHz/secondary profile could contain undefined configuration data.
+- Emit the checked `ht_80211r` snapshot into both profile slots and remove the redundant band conditional. The wireless-radio workflow now inspects the production generator's DBDC preprocessor branch and rejects either the one-argument form or a reintroduced band-dependent split.
+- Exact wireless-radio-state and XY-C1 firmware validation will be checked on this commit. No physical-router L4 test is claimed.
+
 ## 2026-12-10 — Exercise WAN DHCP route-transition rollback policy
 
 - Added direct GNU89 tests for `dhcp_wan_route_transition_apply()` and snapshot-abort handling: complete delete inventory before rollback, attempt both address and route restoration after an error, treat already-absent routes as idempotent success, preserve the primary snapshot error, and reject invalid/no-op requests without network mutations.

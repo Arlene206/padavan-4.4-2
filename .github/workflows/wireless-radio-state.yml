@@ -500,6 +500,15 @@ jobs:
           assert "auth_snapshot.tx_power" in txpower_config
           assert 'nvram_wlan_get_int(is_aband, "TxPower")' not in txpower_config
           assert "test_txpower_config_value_is_normalized" in notification_test
+          # MT7915 DBDC has two profile slots. Every %d conversion must have
+          # its own argument; the old one-argument call read undefined varargs
+          # for the second slot and could write a garbage FtSupport value.
+          dbdc_ft_start = txpower_config.index("#if defined (BOARD_MT7915_DBDC)")
+          dbdc_ft_end = txpower_config.index("#else", dbdc_ft_start)
+          dbdc_ft_block = "".join(txpower_config[dbdc_ft_start:dbdc_ft_end].split())
+          assert 'fprintf(fp,"FtSupport=%d;%d\\n",i_val,i_val);' in dbdc_ft_block
+          assert 'fprintf(fp,"FtSupport=%d;%d\\n",i_val);' not in dbdc_ft_block
+          assert "if(is_aband)" not in dbdc_ft_block
           header = (rc / "rc.h").read_text()
           wan_source = (rc / "net_wan.c").read_text()
 
