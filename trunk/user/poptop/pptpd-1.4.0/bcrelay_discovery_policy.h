@@ -1,0 +1,68 @@
+#ifndef BCRELAY_DISCOVERY_POLICY_H
+#define BCRELAY_DISCOVERY_POLICY_H
+
+#include <arpa/inet.h>
+#include <net/if.h>
+#include <netinet/in.h>
+#include <stddef.h>
+#include <string.h>
+
+/*
+ * Parse the documented ipsecN:a.b.c.255 form without permissive regex dots
+ * or a nullable DNS hostent. The endpoint is returned in network byte order.
+ */
+static inline int bcrelay_parse_ipsec_option(const char *option,
+                                              char *interface_name,
+                                              size_t interface_name_size,
+                                              struct in_addr *broadcast)
+{
+    const char *colon;
+    const char *digit;
+    size_t name_length;
+    struct in_addr parsed;
+
+    if (option == NULL || interface_name == NULL || broadcast == NULL)
+        return 0;
+    if (strncmp(option, "ipsec", 5) != 0)
+        return 0;
+
+    colon = strchr(option, ':');
+    if (colon == NULL)
+        return 0;
+    name_length = (size_t)(colon - option);
+    if (name_length <= 5 || name_length >= IFNAMSIZ ||
+        name_length >= interface_name_size)
+        return 0;
+
+    for (digit = option + 5; digit < colon; ++digit) {
+        if (*digit < '0' || *digit > '9')
+            return 0;
+    }
+
+    if (inet_pton(AF_INET, colon + 1, &parsed) != 1)
+        return 0;
+    if ((ntohl(parsed.s_addr) & 0xffU) != 255U)
+        return 0;
+
+    memcpy(interface_name, option, name_length);
+    interface_name[name_length] = '\0';
+    *broadcast = parsed;
+    return 1;
+}
+
+/* SIOCGIFCONF reports the captured byte count in ifc_len. */
+static inline int bcrelay_ifconf_result_valid(int ioctl_result,
+                                               int returned_length,
+                                               size_t capacity,
+                                               size_t entry_size)
+{
+    if (ioctl_result < 0 || returned_length < 0 || entry_size == 0)
+        return 0;
+    if ((size_t)returned_length > capacity)
+        return 0;
+    if ((size_t)returned_length % entry_size != 0)
+        return 0;
+    return 1;
+}
+
+#endif

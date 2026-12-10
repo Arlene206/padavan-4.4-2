@@ -104,6 +104,7 @@
 #include "our_getopt.h"
 #include "pptpd_select_fd_policy.h"
 #include "bcrelay_log_policy.h"
+#include "bcrelay_discovery_policy.h"
 
 //#define VERSION "1.0"
 
@@ -228,7 +229,7 @@ struct ifsnr {
 static void copy_ifsnr(struct ifsnr *from, struct ifsnr *to);
 static int find_sock_nr(struct ifsnr *l, int ifidx);
 struct iflist *discoverActiveInterfaces(int s);
-void ip_update_checksum(unsigned char *ippdu);
+static void bcrelay_discovery_fatal(const char *operation, regex_t *preg,\n                                    int regex_ready, struct ifreq *requests);\nvoid ip_update_checksum(unsigned char *ippdu);
 static char *IpProtToString( unsigned char prot );
 static char *iflistToString( struct iflist *ifp );
 static char *iflistLogIToString( struct iflist *ifp, int idx, struct ifsnr *ifnr );
@@ -256,6 +257,8 @@ static char *interfaces;
 static char log_interfaces[MAX_IFLOGTOSTR*MAXIF];
 static char log_relayed[(MAX_IFLOGTOSTR-1)*MAXIF+81];
 static char *ipsec = empty;
+static char ipsec_ifname[IFNAMSIZ];
+static struct in_addr ipsec_broadcast;
 
 static void showusage(char *prog)
 {
@@ -347,7 +350,6 @@ static void my_daemon(int argc, char **argv)
 #endif
 
 int main(int argc, char **argv) {
-  regex_t preg;
   /* command line options */
   int c;
   char *ifout = empty;
@@ -394,25 +396,47 @@ int main(int argc, char **argv) {
                 case 'h':
                         showusage(argv[0]);
                         return 0;
-                case 'i':
-                        ifin = strdup(optarg);
-                        break;
-                case 'o':
-                        ifout = strdup(optarg);
-                        break;
-                case 's':
-                        ipsec = strdup(optarg);
-                        // Validate the ipsec parameters
-                        regcomp(&preg, "ipsec[0-9]+:[0-9]+.[0-9]+.[0-9]+.255", REG_EXTENDED);
-                        if (regexec(&preg, ipsec, 0, NULL, 0)) {
-                                syslog(LOG_INFO,"Bad syntax: %s", ipsec);
-                                fprintf(stderr, "\nBad syntax: %s\n", ipsec);
-                                showusage(argv[0]);
-                                return 0;
-                        } else {
-                                regfree(&preg);
-                                break;
+                case 'i': {
+                        char *value = strdup(optarg);
+                        if (value == NULL) {
+                                syslog(LOG_ERR, "Unable to allocate incoming interface filter");
+                                return 1;
                         }
+                        if (ifin != empty)
+                                free(ifin);
+                        ifin = value;
+                        break;
+                }
+                case 'o': {
+                        char *value = strdup(optarg);
+                        if (value == NULL) {
+                                syslog(LOG_ERR, "Unable to allocate outgoing interface filter");
+                                return 1;
+                        }
+                        if (ifout != empty)
+                                free(ifout);
+                        ifout = value;
+                        break;
+                }
+                case 's': {
+                        char *value = strdup(optarg);
+                        if (value == NULL) {
+                                syslog(LOG_ERR, "Unable to allocate IPsec endpoint");
+                                return 1;
+                        }
+                        if (!bcrelay_parse_ipsec_option(value, ipsec_ifname,
+                                                        sizeof(ipsec_ifname),
+                                                        &ipsec_broadcast)) {
+                                syslog(LOG_ERR, "Bad IPsec endpoint syntax: %s", value);
+                                fprintf(stderr, "\nBad IPsec endpoint syntax: %s\n", value);
+                                free(value);
+                                return 1;
+                        }
+                        if (ipsec != empty)
+                                free(ipsec);
+                        ipsec = value;
+                        break;
+                }
                 case 'v':
                         showversion();
                         return 0;
@@ -488,8 +512,11 @@ static void mainloop(int argc, char **argv)
   /*
    * Open general ethernet socket, only used to discover interfaces.
    */
-  if ((s = socket(PF_PACKET, SOCK_DGRAM, htons(ETH_P_ALL))) < 0)
-    syslog(LOG_INFO,"%s: Error creating socket", *argv);
+  if ((s = socket(PF_PACKET, SOCK_DGRAM, htons(ETH_P_ALL))) < 0) {
+    syslog(LOG_ERR, "%s: Error creating interface-discovery socket (errno=%d)",
+           *argv, errno);
+    exit(1);
+  }
 
 
   /*
@@ -841,95 +868,102 @@ static void mainloop(int argc, char **argv)
 // Discover active interfaces
 struct iflist *
 discoverActiveInterfaces(int s) {
-  static struct iflist iflist[MAXIF+1];         // Allow for MAXIF interfaces
+  static struct iflist iflist[MAXIF+1];         // Allow for MAXIF interfaces.
   static struct ifconf ifs;
+  size_t ifconf_capacity = MAXIF * sizeof(struct ifreq);
   int i, cntr = 0;
+  int regex_status;
   regex_t preg;
   struct ifreq ifrflags, ifr;
   struct sockaddr_in *sin;
 
-  /* Reset iflist */
   memset(iflist, 0, sizeof(iflist));
-  /* Reset ifs */
   memset(&ifs, 0, sizeof(ifs));
 
-  //regcomp(&preg, argv[1], REG_ICASE|REG_EXTENDED);
-  regcomp(&preg, interfaces, REG_ICASE|REG_EXTENDED);
-  ifs.ifc_len = MAXIF*sizeof(struct ifreq);
-  ifs.ifc_req = malloc(ifs.ifc_len);
-  ioctl(s, SIOCGIFCONF, &ifs);                  // Discover active interfaces
-  for (i = 0; i * sizeof(struct ifreq) < ifs.ifc_len && cntr < MAXIF; i++)
-  {
-    if (regexec(&preg, ifs.ifc_req[i].ifr_name, 0, NULL, 0) == 0) {
+  if (s < 0 || interfaces == NULL) {
+    errno = EINVAL;
+    syslog(LOG_ERR, "discoverActiveInterfaces: invalid socket or interface filter");
+    exit(1);
+  }
 
+  if (regcomp(&preg, interfaces, REG_ICASE|REG_EXTENDED) != 0) {
+    errno = EINVAL;
+    syslog(LOG_ERR, "discoverActiveInterfaces: unable to compile interface filter");
+    exit(1);
+  }
+
+  ifs.ifc_len = (int)ifconf_capacity;
+  ifs.ifc_req = malloc(ifconf_capacity);
+  if (ifs.ifc_req == NULL)
+    bcrelay_discovery_fatal("malloc(SIOCGIFCONF)", &preg, 1, NULL);
+
+  if (ioctl(s, SIOCGIFCONF, &ifs) < 0)
+    bcrelay_discovery_fatal("SIOCGIFCONF", &preg, 1, ifs.ifc_req);
+  if (!bcrelay_ifconf_result_valid(0, ifs.ifc_len, ifconf_capacity,
+                                   sizeof(struct ifreq))) {
+    errno = EIO;
+    bcrelay_discovery_fatal("invalid SIOCGIFCONF result", &preg, 1,
+                            ifs.ifc_req);
+  }
+
+  for (i = 0; (size_t)i * sizeof(struct ifreq) < (size_t)ifs.ifc_len &&
+              cntr < MAXIF; i++) {
+    regex_status = regexec(&preg, ifs.ifc_req[i].ifr_name, 0, NULL, 0);
+    if (regex_status == 0) {
       /*
        * Get interface flags and check status and type.
-       * Only if interface is up it will be used.
        */
       memset(&ifrflags, 0, sizeof(ifrflags));
-      strncpy(ifrflags.ifr_name, ifs.ifc_req[i].ifr_name, strlen(ifs.ifc_req[i].ifr_name));
-      if (ioctl(s, SIOCGIFFLAGS, &ifrflags) < 0) {
-        syslog(LOG_ERR, "discoverActiveInterfaces: Error, SIOCGIFFLAGS Failed! (errno=%d)", errno);
-        exit(1);
-      }
+      memcpy(ifrflags.ifr_name, ifs.ifc_req[i].ifr_name,
+             sizeof(ifrflags.ifr_name));
+      if (ioctl(s, SIOCGIFFLAGS, &ifrflags) < 0)
+        bcrelay_discovery_fatal("SIOCGIFFLAGS", &preg, 1, ifs.ifc_req);
 
-      if (ifrflags.ifr_flags & IFF_UP)
-      {
-        /*
-         * Get interface index
-         */
-        ioctl(s, SIOCGIFINDEX, &ifs.ifc_req[i]);
-//Fix 3mar2003
-        //iflist[cntr].index = (char)ifs.ifc_req[i].ifr_ifindex;
-        iflist[cntr].index = ifs.ifc_req[i].ifr_ifindex;
+      if (ifrflags.ifr_flags & IFF_UP) {
+        /* Resolve the interface index before publishing the entry. */
+        memset(&ifr, 0, sizeof(ifr));
+        memcpy(ifr.ifr_name, ifs.ifc_req[i].ifr_name, sizeof(ifr.ifr_name));
+        if (ioctl(s, SIOCGIFINDEX, &ifr) < 0)
+          bcrelay_discovery_fatal("SIOCGIFINDEX", &preg, 1, ifs.ifc_req);
+        if (ifr.ifr_ifindex <= 0) {
+          errno = ENODEV;
+          bcrelay_discovery_fatal("invalid SIOCGIFINDEX result", &preg, 1,
+                                  ifs.ifc_req);
+        }
+        iflist[cntr].index = ifr.ifr_ifindex;
 
-        /*
-         * Get interface name
-         */
-        strncpy(iflist[cntr].ifname, ifs.ifc_req[i].ifr_ifrn.ifrn_name,
-                sizeof(iflist[cntr].ifname));
+        memcpy(iflist[cntr].ifname, ifs.ifc_req[i].ifr_name,
+               sizeof(iflist[cntr].ifname) - 1);
         iflist[cntr].ifname[sizeof(iflist[cntr].ifname)-1] = 0;
 
-        /*
-         * Get local IP address 
-         */
         memset(&ifr, 0, sizeof(ifr));
         ifr.ifr_addr.sa_family = AF_INET;
-        (void)strncpy(ifr.ifr_name, iflist[cntr].ifname, strlen(iflist[cntr].ifname)+1);
-        if (ioctl(s, SIOCGIFADDR, (char *)&ifr) < 0) {
-          syslog(LOG_ERR, "discoverActiveInterfaces: Error, SIOCGIFADDR Failed! (errno=%d)", errno);
-          exit(1);
-        }
+        strncpy(ifr.ifr_name, iflist[cntr].ifname,
+                sizeof(ifr.ifr_name) - 1);
+        if (ioctl(s, SIOCGIFADDR, (char *)&ifr) < 0)
+          bcrelay_discovery_fatal("SIOCGIFADDR", &preg, 1, ifs.ifc_req);
         sin = (struct sockaddr_in *)&ifr.ifr_addr;
         iflist[cntr].ifaddr = ntohl(sin->sin_addr.s_addr);
 
         iflist[cntr].flags1 = 0;
-
         if (ifrflags.ifr_flags & IFF_POINTOPOINT) {
-          /*
-           * Get remote IP address (only for PPP interfaces)
-           */
           memset(&ifr, 0, sizeof(ifr));
           ifr.ifr_addr.sa_family = AF_INET;
-          (void)strncpy(ifr.ifr_name, iflist[cntr].ifname, strlen(iflist[cntr].ifname)+1);
-          if (ioctl(s, SIOCGIFDSTADDR, (char *)&ifr) < 0) {
-            syslog(LOG_ERR, "discoverActiveInterfaces: Error, SIOCGIFDSTADDR Failed! (errno=%d)", errno);
-            exit(1);
-          }
+          strncpy(ifr.ifr_name, iflist[cntr].ifname,
+                  sizeof(ifr.ifr_name) - 1);
+          if (ioctl(s, SIOCGIFDSTADDR, (char *)&ifr) < 0)
+            bcrelay_discovery_fatal("SIOCGIFDSTADDR", &preg, 1,
+                                    ifs.ifc_req);
           sin = (struct sockaddr_in *)&ifr.ifr_addr;
           iflist[cntr].ifdstaddr = ntohl(sin->sin_addr.s_addr);
 
           iflist[cntr].flags1 |= IFLIST_FLAGS1_IF_IS_PPP;
           iflist[cntr].bcast = INADDR_BROADCAST;
-        }
-        else if (ifrflags.ifr_flags & IFF_BROADCAST)
-        {
+        } else if (ifrflags.ifr_flags & IFF_BROADCAST) {
           iflist[cntr].ifdstaddr = 0;
           iflist[cntr].flags1 |= IFLIST_FLAGS1_IF_IS_ETH;
           iflist[cntr].bcast = INADDR_BROADCAST;
-        }
-        else
-        {
+        } else {
           iflist[cntr].ifdstaddr = 0;
           iflist[cntr].flags1 |= IFLIST_FLAGS1_IF_IS_UNKNOWN;
           iflist[cntr].bcast = INADDR_BROADCAST;
@@ -937,27 +971,55 @@ discoverActiveInterfaces(int s) {
 
         cntr++;
       }
-    // IPSEC tunnels are a fun one.  We must change the destination address
-    // so that it will be routed to the correct tunnel end point.
-    // We can define several tunnel end points for the same ipsec interface.
-    } else if (ipsec != empty && strncmp(ifs.ifc_req[i].ifr_name, "ipsec", 5) == 0) {
-      if (strncmp(ifs.ifc_req[i].ifr_name, ipsec, 6) == 0) {
-        struct hostent *hp = gethostbyname(ipsec+7);
-        ioctl(s, SIOCGIFINDEX, &ifs.ifc_req[i]);
-        iflist[cntr].index = ifs.ifc_req[i].ifr_ifindex; /* Store the SIOCGIFINDEX number */
-        memcpy(&(iflist[cntr++].bcast), hp->h_addr, sizeof(u_int32_t));
+    } else {
+      if (regex_status != REG_NOMATCH) {
+        errno = EINVAL;
+        bcrelay_discovery_fatal("regexec", &preg, 1, ifs.ifc_req);
+      }
+
+      /*
+       * IPsec interfaces use an explicit, already validated IPv4 broadcast.
+       */
+      if (ipsec != empty &&
+          strcmp(ifs.ifc_req[i].ifr_name, ipsec_ifname) == 0) {
+        memset(&ifr, 0, sizeof(ifr));
+        strncpy(ifr.ifr_name, ipsec_ifname, sizeof(ifr.ifr_name) - 1);
+        if (ioctl(s, SIOCGIFINDEX, &ifr) < 0)
+          bcrelay_discovery_fatal("SIOCGIFINDEX(IPsec)", &preg, 1,
+                                  ifs.ifc_req);
+        if (ifr.ifr_ifindex <= 0) {
+          errno = ENODEV;
+          bcrelay_discovery_fatal("invalid IPsec interface index", &preg, 1,
+                                  ifs.ifc_req);
+        }
+        iflist[cntr].index = ifr.ifr_ifindex;
+        iflist[cntr].bcast = ipsec_broadcast.s_addr;
+        cntr++;
       }
     }
   }
 
-  iflist[cntr].index = 0;                       // Terminate list
-  free(ifs.ifc_req);                            // Stop that leak.
+  iflist[cntr].index = 0;
+  free(ifs.ifc_req);
   regfree(&preg);
 
   return iflist;
 }
 
 
+static void bcrelay_discovery_fatal(const char *operation, regex_t *preg,
+                                    int regex_ready, struct ifreq *requests)
+{
+  int saved_errno = errno;
+
+  free(requests);
+  if (regex_ready)
+    regfree(preg);
+  errno = saved_errno;
+  syslog(LOG_ERR, "discoverActiveInterfaces: %s failed (errno=%d)",
+         operation, saved_errno);
+  exit(1);
+}
 
 unsigned int ip_compute_checksum(unsigned char *ippdu, int hlen)
 {

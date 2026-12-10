@@ -1,3 +1,12 @@
+## 2026-12-10 — Fail closed on BCrelay interface-discovery errors
+
+- Interface discovery previously dereferenced `ifs.ifc_req` after unchecked allocation and `SIOCGIFCONF`, iterated the reported byte count without validating it against the allocated capacity or `struct ifreq` boundaries, and ignored `SIOCGIFINDEX` failures before publishing interface indexes.
+- The `-s/--ipsec` validator used unescaped regex dots and then passed the endpoint to `gethostbyname()`; a syntactically accepted but unresolvable value returned a NULL hostent that was dereferenced. Replaced it with strict `ipsecN:a.b.c.255` parsing via `inet_pton()`, checked all option-string allocations, and store the validated endpoint in network byte order.
+- Discovery now checks the packet socket, regex compilation, `SIOCGIFCONF` allocation/result, every interface-index ioctl, and the existing address ioctls. A discovery failure logs and exits after releasing the regex and request buffer rather than continuing with partial or uninitialized interface state.
+- Added a GNU89 ASan/UBSan regression for strict IPsec parsing and `SIOCGIFCONF` result bounds, plus source-contract checks. Both PoPToP host validation and the XY-C1 production workflow run it.
+
+---
+
 ## 2026-12-10 — Validate BCrelay IPv4 UDP packets before parsing
 
 - BCrelay reads arbitrary traffic from `PF_PACKET/SOCK_DGRAM` sockets but previously cast every read buffer to a fixed `struct packet`, dereferenced IPv4/UDP fields without checking captured length or IPv4 version, used a fixed UDP offset that ignored IP options, and indexed the UDP checksum using untrusted IHL. Short, non-IPv4, malformed, or fragmented frames could therefore cause out-of-bounds reads/writes or invalid relay decisions.
