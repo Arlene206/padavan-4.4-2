@@ -1643,18 +1643,36 @@ confpage:
 int
 write_smb_conf(void)
 {
-	int lock_fd, result = -1, saved_errno = 0;
+	int account_lock_fd, lock_fd, result = -1, saved_errno = 0;
 	int transaction_active = 0;
 	int passdb_had_original = 0, config_had_original = 0;
 	int is_committed = 0, state_result;
 	int commit_status, operation_errno = 0;
 	int release_status = 0, release_errno = 0, final_errno = 0;
 
+	/*
+	 * Match run_samba() and start_wins(): account databases are published
+	 * under the shared account lock before taking the Samba journal lock.
+	 * This keeps standalone private-share ACL generation from overlapping a
+	 * passwd/group generation change.
+	 */
+	account_lock_fd = file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG);
+	if (account_lock_fd < 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		logmessage("Samba Server",
+			   "cannot lock Unix account database for standalone configuration publication (errno %d)",
+			   saved_errno);
+		errno = saved_errno;
+		return -1;
+	}
+
 	lock_fd = samba_config_transaction_lock_acquire(
 		SAMBA_CONFIG_TRANSACTION_LOCK_FILE);
 	if (lock_fd < 0) {
 		logmessage("Samba Server", "cannot lock Samba configuration publication (errno %d)",
 			   errno ? errno : EIO);
+		file_unlock(account_lock_fd);
+		errno = saved_errno;
 		return -1;
 	}
 
@@ -1765,6 +1783,14 @@ out:
 			   release_errno > 0 ? release_errno : EIO);
 	if (result != 0)
 		errno = final_errno;
+	{
+		int result_errno = result != 0 ? final_errno : 0;
+
+		/* Release in reverse acquisition order: Samba journal, then accounts. */
+		file_unlock(account_lock_fd);
+		if (result != 0)
+			errno = result_errno;
+	}
 	return result;
 }
 

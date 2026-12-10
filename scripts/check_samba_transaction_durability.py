@@ -409,4 +409,17 @@ assert "transaction_active=1" in standalone_config
 assert "samba_config_transaction_read_state(" in standalone_config
 assert "samba_config_transaction_merge_cleanup_status(" in standalone_config
 assert "test_config_only_commit_sync_failure_rolls_back_published_config" in TRANSACTION_TEST
+
+# Standalone smb.conf generation reads account names/ACLs and must share the
+# established account -> Samba lock order used by run_samba() and start_wins().
+assert standalone_config.index("file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG)") < standalone_config.index(
+    "samba_config_transaction_lock_acquire("
+)
+assert "if(account_lock_fd<0)" in standalone_config
+assert standalone_config.count("file_unlock(account_lock_fd)") == 2
+assert standalone_config.index("samba_config_transaction_lock_release(lock_fd)") < standalone_config.rindex(
+    "file_unlock(account_lock_fd)"
+)
+print("Standalone Samba account/journal lock order and reverse release contract: PASS")
+
 print("Standalone Samba configuration refresh rollback and durability contract: PASS")
