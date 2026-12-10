@@ -1,3 +1,11 @@
+## 2026-12-10 — Align Aria2 storage lifecycle with strict process ownership
+
+- The C storage manager now queries `aria.sh status` and delegates stop to `aria.sh stop`, sharing the shell's exact process-identity checks instead of broad process-name matching. Tri-state status keeps UNKNOWN fail-closed; absence can be proven before the optional config directory is published.
+- The optional executable support check runs before the shell status probe. A duplicate C declaration found during integration was also removed. Source commits: `8310f8d797b9e37bab647e35269fa6c033a1d34f`, `16379181ef500f99a082c816cd0ede71bfdaa1be`.
+- Aria2 lifecycle #48484157735 PASS; Aria2 package MIPS/uClibc build #48483369809 PASS; storage stop errno #48483607961 PASS; process lifecycle #48484608241 PASS. USB storage hotplug #48484964259 is in progress after its Aria-name-based checker was updated in `b9f57bb6c597f03280ec571703bdea39f9b97c10`. XY-C1 #48483979899 remains at Build, with TRX/artifact pending; no L3/L4 claim.
+- P1 wireless restart/reload and DBDC rollback review found no new confirmed defect. Next inspect `rc.c` callers for restart result/rollback propagation; then continue P2 storage/config review only with caller-backed evidence.
+---
+
 ## 2026-12-10 — LPRng queue-owner lifecycle: exact firmware validation complete
 
 - Product source SHA `20926c9aafc79437132d727b2085e8251aee8f11` completes generation-aware LPRng ownership: job/destination generations are checked, live or UNKNOWN workers survive restart, done-job retention uses the shared probe, completion clears PID+generation atomically, malformed metadata fails closed, and only ESRCH proves disappearance.

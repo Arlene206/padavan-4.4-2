@@ -1,3 +1,13 @@
+## 2026-12-10 — Route Aria2 C lifecycle through the strict shell process identity
+
+- `services_stor.c` previously used generic `storage_daemon_presence("aria2c")` and name-wide `kill_services()`, bypassing the stricter ownership gate in `aria.sh`. This could count or terminate an unrelated same-name process.
+- Commit `8310f8d797b9e37bab647e35269fa6c033a1d34f` adds an `aria.sh status` tri-state adapter and routes C presence/stop operations through the shell's executable, PID-generation, launch-argument and pinned config-directory checks. It also permits a complete empty procfs scan to prove ABSENT before the config directory is published, while keeping live unprovable candidates UNKNOWN.
+- The optional-binary support check now precedes the status command, avoiding attempts to execute a missing optional-package binary. Commit `16379181ef500f99a082c816cd0ede71bfdaa1be` also removes a duplicate `static int` declaration in the C integration.
+- Shell lifecycle tests cover absent/running/foreign-config/UNKNOWN status, missing config, unreadable fd/cmdline, procfs failure, executable identity, PID reuse/revalidation and stop/reload. Aria lifecycle #48484157735 PASS on `387b561e418a77e1e076a5fd6e1a6729bce51742`; Aria MIPS/uClibc package build #48483369809 PASS on `8310f8d797b9e37bab647e35269fa6c033a1d34f`; storage stop errno #48483607961 PASS; broad process inventory #48484608241 PASS on `4bfa149fd79f24eb17b3412e74c92fb7c309fba1`.
+- USB storage hotplug workflow #48483979734 exposed stale source checks that expected Aria's old name-wide stop. Updated both duplicated checker blocks and CI path in `b9f57bb6c597f03280ec571703bdea39f9b97c10`; exact rerun #48484964259 was IN_PROGRESS at the last poll. Workflow-size #48484964290, workflow syntax #48484964321, AI handoff #48484964430 and HTTPD #48484964301 passed on the same SHA.
+- XY-C1 #48483979899 for production-source SHA `16379181...` was still at Build XY-C1; TRX/artifact pending. No L3 claim. Physical router L4 NOT VERIFIED.
+- Reviewed wireless WL/RT restart and DBDC rollback, guest isolation restoration and APCLI-WAN reconciliation; found no additional confirmed defect and made no speculative source change. Next inspect the `rc.c` restart callers and error propagation.
+
 ## 2026-12-10 — Fail closed when the 802.1X main AP disappears during VIF discovery
 
 - `start_8021x_wl()` and `start_8021x_rt()` now preserve the first checked main-AP readiness sample, re-probe the exact daemon-bound AP after the generic VIF scan, and abort with `ENETDOWN` if an initially-UP main AP drops while a guest/other VIF remains active. This prevents a stale main-AP sample from starting an authenticator against an unavailable interface.

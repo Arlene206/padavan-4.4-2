@@ -3,10 +3,11 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196`.
-- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Do not modify it.
-- Production-source change in this session: `2d92f8614d6fd93bd3e6e440f8c693c664eeb2eb`. Descendants `08135e84d64a5d0e71ee48e3c0bfec4b6eeba8c1` and `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196` respectively fix helper-comment ownership and the workflow's header lookup; neither changes production behavior.
-- All changes were committed to `main` as complete Git trees using non-force compare-and-swap updates. No force push or development branch was used.
+- Live `main` before this documentation commit: `b9f57bb6c597f03280ec571703bdea39f9b97c10`.
+- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains unchanged and must not be modified.
+- Production fixes in this work segment: `8310f8d797b9e37bab647e35269fa6c033a1d34f` (Aria2 strict lifecycle identity integration) and `16379181ef500f99a082c816cd0ede71bfdaa1be` (remove a duplicate C declaration exposed during integration).
+- Follow-up commits are checker/workflow-only: `8f3d64a5cf6fe9a4fcfa8b1e5648a06b7476c885`, `f5e3a439c8cb4bb50e389cb327ff576b304cee2e`, concurrent contract update `ab47cdd73246c942cb20e3791d6c66c54e690c01`, `387b561e418a77e1e076a5fd6e1a6729bce51742`, `4bfa149fd79f24eb17b3412e74c92fb7c309fba1` and `b9f57bb6c597f03280ec571703bdea39f9b97c10`.
+- Every multi-file source change used one complete Git tree and one commit, then a non-force expected-SHA update to `main`. No force push was used.
 
 ## Mandatory handoff checkpoint
 
@@ -14,39 +15,41 @@ The checkpoint is mandatory; a document edit is conditional.
 
 Before ending every session, inspect live `main` and the immutable backup reference, compare the production/checker baseline and the active task with the live tree, and verify relevant Actions against their exact `head_sha`. Record completed, failed, cancelled and still-pending checks accurately, along with the validation boundary and the next source-level action. A pending check does not block independent work. When all checkpoint facts and the first action remain accurate, explicitly conclude the checkpoint without a file change or no-op commit.
 
-
 ## Active task
 
-Fix the 802.1X authenticator startup race in `trunk/user/rc/src/net_wifi.c`.
+Aria2 process ownership is now consistent from shell lifecycle control through the C storage manager.
 
-- `find_wlan_if_up()` scans multiple VIFs through a boolean helper that can collapse a failed interface-flags probe into “down”. The authenticator, however, is bound to the exact main AP VIF: `IFNAME_5G_MAIN` for `rt2860apd` and `IFNAME_2G_MAIN` for `rtinicapd`.
-- Commit `63fa1ad95404dbc9deb8b5f8d54b856a1c097f10` added checked exact-main-AP probes before generic VIF discovery. Commit `e427166b513c8cf75a06129fa898f79b0479a32b` added a second checked probe after discovery.
-- Review found the remaining TOCTOU case: the main AP could be UP at the first probe, go down during VIF scanning, and leave a guest VIF UP. The second probe would then mark the main AP not-ready and silently skip the authenticator. Commit `2d92f8614d6fd93bd3e6e440f8c693c664eeb2eb` snapshots the first result and fails startup with `ENETDOWN` if an initially-ready main AP is no longer ready after the scan. This leaves the existing restart/boot rollback path responsible for cleanup.
-- The pure policy `wireless_radio_main_ap_recheck_status()` is covered by `test_wireless_radio_main_ap_recheck_detects_up_to_down_race()`: stable-UP, UP→DOWN, initially-down, and DOWN→UP cases. The focused source contract verifies both bands' probe/snapshot/recheck/daemon ordering.
-- `08135e84d64a5d0e71ee48e3c0bfec4b6eeba8c1` fixes the placement of the helper comments. `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196` fixes the workflow to read the helper from `wireless_radio_policy.h`, not the separate authentication-mode policy header.
-- Prior WISP work remains complete: configured identity is kept distinct from active APCLI identity (`d1b0fce160e6d1074d13b7ccf5471f9e28143cc0`); checker alignment is `c0e3f5f622dfdd10068755de51f626f5867637b7`. Earlier same-generation MAN/WISP snapshot work is recorded in the historical handoff below.
+- `aria.sh status` exposes a tri-state contract: 0 = the exact managed instance is running; 1 = no managed instance exists; 2 = procfs or ownership cannot be verified. An empty complete procfs scan can prove absence before the managed config directory is published; a live candidate still must validate the pinned fd-7 config identity.
+- `is_aria_run()` maps that status to the storage process-presence enum. `stop_aria_locked()` delegates to `aria.sh stop`, so the C manager no longer uses name-wide `kill_services("aria2c")` against unrelated same-name processes.
+- The Aria2 executable-support preflight intentionally precedes the script status call; when the optional package is not installed, C skips it without trying to execute a missing script binary.
+- Added shell regressions for absent/running/foreign-config/UNKNOWN states and for the C-facing status contract. A duplicate `static int` declaration in `services_stor.c` was removed and guarded.
+- The exact Aria2 regression passed. The storage hotplug workflow exposed an outdated checker that still expected Aria2 to use name-wide stop; its two duplicated contract blocks were updated in `b9f57bb6c597f03280ec571703bdea39f9b97c10`. Its exact-head rerun is in progress.
+- The P1 review of `restart_wifi_wl()`, `restart_wifi_rt()`, DBDC rollback, guest-isolation restoration and APCLI WAN reconciliation found no additional confirmed defect. No speculative wireless source changes were made.
 
 ## Exact validation state
 
-All run IDs below were checked against their exact `head_sha`.
+All listed run IDs were matched to their source/checker `head_sha`.
 
-- Latest main SHA `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196`: Wireless radio state regression `#48481367282` PASS (all steps, including compilation/execution of policy regressions and 802.1X source-contract checks); AI handoff documentation contract `#48481367292` PASS; HTTPD Authentication/Security `#48481367300` PASS; workflow file-size guard `#48481367373` PASS.
-- The wireless workflow initially failed on prior head `08135e84d64a5d0e71ee48e3c0bfec4b6eeba8c1` (`#48481196667`) because the new helper assertion accidentally referenced the unrelated `wireless_auth_mode_policy.h` content variable. The workflow-only correction in `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196` reads `wireless_radio_policy.h`; the exact-head wireless rerun `#48481367282` passed.
-- Exact production-input SHA `2d92f8614d6fd93bd3e6e440f8c693c664eeb2eb`: XY-C1 Firmware Validation `#48481104260` is still `in_progress`. All pre-build steps through “Verify 802.1x session timer callback declaration” passed; “Build XY-C1” has not completed, and TRX verification/artifact upload are not yet complete. Do not claim L3 until Build, TRX verification and artifact upload all pass for this same production SHA.
-- XY-C1 run `#48481367286` on later workflow-only SHA `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196` completed successfully, but the build detector correctly skipped Build, TRX verification and artifact upload because that commit changed workflow logic only. It is not a substitute for the product-input build `#48481104260`.
-- No physical-router test was performed. L4 is NOT VERIFIED.
+- Aria2 process identity lifecycle regression `#48484157735`: PASS on `387b561e418a77e1e076a5fd6e1a6729bce51742`. It exercised status tri-state, absence before storage publication, foreign config, unreadable fd, cmdline failure, procfs failure, PID reuse/revalidation, executable identity and stop/reload cases.
+- Aria2 package build `#48483369809`: PASS on `8310f8d797b9e37bab647e35269fa6c033a1d34f`; patched package configure/build, MIPS/uClibc link and path-confinement checks completed.
+- Storage stop errno regression `#48483607961`: PASS on `f5e3a439c8cb4bb50e389cb327ff576b304cee2e`. Storage checked-enable snapshot regression `#48483691827`: PASS on the corresponding checker lineage.
+- Broad process inventory/lifecycle regression `#48484608241`: PASS on `4bfa149fd79f24eb17b3412e74c92fb7c309fba1`; the previous run `#48484157740` had failed only because a source checker assumed the generic daemon preflight order. The Aria-specific order was corrected and the exact rerun passed.
+- Exact current main `b9f57bb6c597f03280ec571703bdea39f9b97c10`: workflow-size guard `#48484964290`, storage-hotplug workflow syntax `#48484964321`, AI handoff documentation contract `#48484964430`, and HTTPD security `#48484964301`: PASS. USB storage hotplug stability `#48484964259`: IN_PROGRESS at the BusyBox/Optware ash regression stage; its final caller-graph checks have not yet run. The parent run `#48483979734` on `16379181...` had failed at the stale Aria name-wide-stop checker; this was the explicit reason for the current workflow-only correction.
+- XY-C1 firmware validation `#48483979899` on production-source SHA `16379181ef500f99a082c816cd0ede71bfdaa1be`: still IN_PROGRESS at `Build XY-C1`; TRX verification and artifact upload are pending. Do not claim L3 until Build, TRX verification and artifact upload all pass on the same production-input SHA.
+- No physical-router validation was performed. L4 is NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 run `#48481104260` on production-input SHA `2d92f8614d6fd93bd3e6e440f8c693c664eeb2eb`. Inspect its exact job and logs. Confirm Build, TRX verification and artifact upload individually; if any fails, fix the confirmed cause and obtain all three on one production-input SHA.
-2. While that run is pending, continue a bounded source review of the remaining `net_wifi.c` restart/reload/rollback paths and their boot callsites. Do not repeat the already-fixed WISP identity/snapshot audit or the 802.1X main-AP VIF race audit without new evidence.
-3. For the next concrete defect, make a small source + regression slice, run focused GNU89/compatibility checks, commit one complete tree to `main` with a non-forced expected-SHA update, then inspect Actions for that exact commit. Keep independent tasks moving while CI is pending.
+1. Poll USB storage hotplug run `#48484964259` on `b9f57bb6c597f03280ec571703bdea39f9b97c10` and XY-C1 run `#48483979899` on `16379181ef500f99a082c816cd0ede71bfdaa1be`. Inspect exact job steps and logs; repair any confirmed failure without weakening assertions.
+2. While either run remains pending, continue the P1 network review at the callers of `restart_wifi_wl()` / `restart_wifi_rt()` in `trunk/user/rc/src/rc.c` and related boot/service dispatch. Check whether restart errors and partial rollback outcomes are propagated to the caller; do not repeat the completed function-body review.
+3. Then take the next concrete P2 storage/config issue only when the caller path establishes a reproducible defect. Keep changes atomic, GNU89/toolchain-compatible, regression-tested and committed through a non-forced expected-SHA update.
 
 ## Verification boundary
 
-- Host policy and source-contract validation for the new main-AP race fix: PASS on latest main `3a7a7a44f6b7d01a5d7f32964048f3a3c9142196` (`#48481367282`).
-- Product-source XY-C1 validation is still pending on `2d92f8614d6fd93bd3e6e440f8c693c664eeb2eb` (`#48481104260`). A later workflow-only run skipped the production build.
-- No TRX/artifact result is claimed for the latest production-input change; no physical-router L4 validation is claimed.
+- Aria shell process lifecycle and source contracts: PASS; C source was separately covered by GNU89 compilation/source-contract workflows and the broad process-lifecycle inventory regression.
+- Aria package MIPS/uClibc link and path-confinement validation: PASS.
+- XY-C1 for the Aria C integration source SHA `16379181...`: pending Build/TRX/artifact at last poll; no L3 claim.
+- No physical router test: L4 NOT VERIFIED.
 
 # Cross-session execution mandate
 
