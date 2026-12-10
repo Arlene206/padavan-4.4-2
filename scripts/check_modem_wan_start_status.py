@@ -1963,7 +1963,10 @@ assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(WAN_SOURCE, "s
 assert "if(wisp_status!=0)" in tight(body(WAN_SOURCE, "select_usb_modem_to_wan(void)"))
 assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(WAN_SOURCE, "config_apcli_wisp(void)"))
 assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(WAN_SOURCE, "manual_wisp_reassoc(void)"))
-assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(NET_WIFI_SOURCE, "check_apcli_wan(int is_5g, int radio_on, int peer_restarted, int peer_radio_on)"))
+apcli_wan_reconcile = tight(body(NET_WIFI_SOURCE, "check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,"))
+assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in apcli_wan_reconcile
+assert "wireless_restart_apcli_wan_transition_action(" in apcli_wan_reconcile
+assert "startup_succeeded" in apcli_wan_reconcile
 assert "test_apcli_wisp_config_resolve_preserves_staged_read_errors" in WIRELESS_TEST
 assert "intget_apcli_wisp_ifname_status(constchar**p_wisp_ifname);" in tight(HEADER)
 
