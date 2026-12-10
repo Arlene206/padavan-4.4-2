@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Validated code baseline before the handoff refresh: `e93613face89bc894f8a65825b99707c5a0e0cfa`. The preceding handoff-only checkpoint is `0e9ad375a35d9bcfa86ac93ac23a679225266413`; this refresh advances `main` again, so the next session must re-fetch the live ref before work.
+- Production and regression-test code baseline: `e93613face89bc894f8a65825b99707c5a0e0cfa` (production changes through `c8a1f26afe50fc5826c3984b6e63eb17b64d12de`). Documentation-only checkpoints followed at `0e9ad375a35d9bcfa86ac93ac23a679225266413` and `74d787af5f26a7a337cbddb651ef70f80edfad6e`; this refresh advances `main` again. Re-fetch the live ref before work.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - Startup protocol, handoff recovery and one-time main/backup verification were completed in this conversation. Do not repeat broad startup audits.
 - Continue on `main`; preserve GNU89 compatibility, security boundaries, board compatibility and required tests. Build each logical change as one complete Git tree/commit and update `main` only with `force=false` and `expected_sha`. Never force-push.
@@ -25,8 +25,10 @@
   - AI handoff documentation contract #48615669751: PASS (7/7).
   - XY-C1 Firmware Validation #48615669755: workflow PASS, but `Build XY-C1`, TRX verification and artifact upload were SKIPPED because this checker-only SHA did not change firmware production inputs. This is not a firmware build result.
 - Process inventory and lifecycle fail-closed regression #48615399890: PASS (147/147) on `bf2f6ef3c8ba33897a0148ff1113d8848bd4ab01`; this includes the corrected guest-isolation checker.
-- Actual XY-C1 build for the production-source snapshot `c8a1f26afe50fc5826c3984b6e63eb17b64d12de`: run #48614686497 was still in `Build XY-C1` at the last poll; no TRX or artifact result is available yet. Poll it before claiming a build result. Later `main` commits after c8a are checker/workflow-only.
+- NVRAM transaction boundary audit #48614686656: PASS (25/25) on `c8a1f26`; XY-C1 production-source build from the same source snapshot also passed (details below).
+- Actual XY-C1 build for production-source snapshot `c8a1f26afe50fc5826c3984b6e63eb17b64d12de`: run #48614686497 completed SUCCESS. `Build XY-C1`, `Verify TRX output`, and artifact upload all PASS; post-job cleanup and full workflow also completed SUCCESS. Artifact #16437712916 (`XY-C1-firmware-c8a1f26afe50fc5826c3984b6e63eb17b64d12de`, 12,994,899 bytes) contains `TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261211.trx` (13,041,963 bytes). SHA-256: ZIP `e05aa1d6f61f08e55ab0fd0adfc7666be593383d42a63a5c0fc0bf03034bbc61`; TRX `c98bca6023610d3480cffa887c86bec67c85800e4aa50596493db5477ee3a812`. Later `main` commits after c8a are checker/workflow/documentation-only; this build therefore verifies the production-source snapshot now on main.
 - The superseded wireless regression #48615400133 failed on bf2 because the workflow contained a second stale RT3352 cleanup-count assertion; `e93613f` corrected it. Current exact-head wireless run #48615669880 passes.
+- This handoff text was itself validated by AI handoff documentation contract #48616620965: PASS (7/7) on the preceding handoff checkpoint `74d787a`.
 - No local full firmware compile or physical-router L4 validation was performed in this continuation. Do not claim L4 verification.
 
 ## Exact first action for the next GPT
