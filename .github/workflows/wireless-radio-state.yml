@@ -1773,6 +1773,7 @@ jobs:
           assert "context.bridge_managed=!!bridge_managed;" in compact_wrapper
           assert "wireless_startup_disable_interface,&context,*all_started" in compact_wrapper
 
+          import re
           for signature in (
               "start_wifi_ap_wl(int radio_on)",
               "start_wifi_wds_wl(int radio_on)",
@@ -1782,7 +1783,7 @@ jobs:
           ):
               body = function_body(source, signature)
               for match in re.finditer(
-                  r"wireless_startup_disable_interfaces\\((.*?)\\);", body, re.S
+                  r"wireless_startup_disable_interfaces\((.*?)\);", body, re.S
               ):
                   args = "".join(match.group(1).split())
                   assert args.count(",") >= 3, (signature, args)
