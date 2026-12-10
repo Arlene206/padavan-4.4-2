@@ -1722,18 +1722,20 @@ jobs:
               "start_wifi_wds_wl", "start_wifi_apcli_rt", "start_wifi_apcli_wl",
           ):
               body = function_body(source, name + "(int radio_on)")
+              compact_body = "".join(body.split())
               assert "br_add_del_if(" not in body, f"{name}: unchecked bridge call remains"
-              assert "wireless_bridge_membership_record(&all_started," in body
+              assert "wireless_bridge_membership_record(&all_started," in compact_body
               assert "wireless_radio_startup_result(all_started)" in body
           for name, ifnames in (
               ("start_wifi_wds_rt", ("IFNAME_2G_WDS3", "IFNAME_2G_WDS2", "IFNAME_2G_WDS1", "IFNAME_2G_WDS0")),
               ("start_wifi_wds_wl", ("IFNAME_5G_WDS3", "IFNAME_5G_WDS2", "IFNAME_5G_WDS1", "IFNAME_5G_WDS0")),
           ):
               body = function_body(source, name + "(int radio_on)")
-              assert body.count("wireless_bridge_membership_record(&all_started,") == 4
+              compact_body = "".join(body.split())
+              assert compact_body.count("wireless_bridge_membership_record(&all_started,") == 4
               for ifname in ifnames:
-                  assert "wireless_bridge_membership_record(&all_started, " + ifname + ", 1)" in body
-                  assert "wireless_bridge_membership_record(&all_started, " + ifname + ", 0)" in body
+                  assert f"wireless_bridge_membership_record(&all_started,{ifname},1)" in compact_body
+                  assert f"wireless_bridge_membership_record(&all_started,{ifname},0)" not in compact_body
 
           # WDS count zero must not start WDS0; every excluded VIF is
           # disabled, and a partial start failure rolls back the full group.
