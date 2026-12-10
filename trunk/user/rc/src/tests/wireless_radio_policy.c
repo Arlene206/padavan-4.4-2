@@ -1333,6 +1333,24 @@ test_wireless_radio_snapshot_finish_preserves_first_error(void)
 }
 
 static int
+test_8021x_target_follows_radio_schedule(void)
+{
+	int radio_on = -1;
+
+	/* A configured-on radio outside its schedule must not start 802.1X. */
+	if (wireless_radio_restart_target_resolve(
+		    0, 1, 0, 0, &radio_on) != 0 || radio_on != 0)
+		return 1;
+	if (wireless_radio_restart_target_resolve(
+		    0, 1, 0, 1, &radio_on) != 0 || radio_on != 1)
+		return 1;
+	if (wireless_radio_restart_target_resolve(
+		    EIO, 1, 0, 1, &radio_on) != EIO || radio_on != 0)
+		return 1;
+	return 0;
+}
+
+static int
 test_radio_restart_target_resolve_fails_closed(void)
 {
 	int radio_on = 1;
@@ -1695,6 +1713,7 @@ main(void)
 	    test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors() ||
 	    test_radio_display_power_value_fails_closed() ||
 	    test_wireless_radio_snapshot_finish_preserves_first_error() ||
+    test_8021x_target_follows_radio_schedule() ||
     test_radio_restart_target_resolve_fails_closed() ||
 	    test_radio_nvram_flag_status_fails_closed() ||
 	    test_txpower_nvram_read_status_fails_closed() ||

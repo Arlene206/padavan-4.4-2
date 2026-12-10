@@ -3253,17 +3253,17 @@ start_8021x_wl(void)
 	const char *wifname;
 
 #if BOARD_HAS_5G_RADIO
-	int radio_enabled = 0;
+	int radio_on = 0;
 
-	read_status = wireless_nvram_get_int_status("wl_radio_x", &radio_enabled);
+	read_status = wireless_radio_restart_target_status(1, &radio_on);
 	if (read_status != 0) {
 		errno = read_status;
 		logmessage(LOGNAME,
-			   "5GHz 802.1X startup deferred: cannot read radio enable state (status=%d)",
+			   "5GHz 802.1X startup deferred: cannot resolve effective radio schedule (status=%d)",
 			   read_status);
 		return read_status;
 	}
-	if (!radio_enabled)
+	if (!radio_on)
 		return 0;
 #endif
 
@@ -3333,17 +3333,17 @@ start_8021x_rt(void)
 	const char *wifname;
 
 #if !defined(USE_RT3352_MII)
-	int radio_enabled = 0;
+	int radio_on = 0;
 
-	read_status = wireless_nvram_get_int_status("rt_radio_x", &radio_enabled);
+	read_status = wireless_radio_restart_target_status(0, &radio_on);
 	if (read_status != 0) {
 		errno = read_status;
 		logmessage(LOGNAME,
-			   "2.4GHz 802.1X startup deferred: cannot read radio enable state (status=%d)",
+			   "2.4GHz 802.1X startup deferred: cannot resolve effective radio schedule (status=%d)",
 			   read_status);
 		return read_status;
 	}
-	if (!radio_enabled)
+	if (!radio_on)
 		return 0;
 #endif
 

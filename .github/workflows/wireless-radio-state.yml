@@ -2276,6 +2276,28 @@ jobs:
           ):
               assert workflow.count(path) >= 3, "missing workflow path/test registration: " + path
 
+          for signature, band, radio_key in (
+              ("start_8021x_wl(void)", 1, "wl_radio_x"),
+              ("start_8021x_rt(void)", 0, "rt_radio_x"),
+          ):
+              body = function_body(source, signature)
+              compact = "".join(body.split())
+              target = f"wireless_radio_restart_target_status({band},&radio_on)"
+              assert target in compact, signature + ": authenticator must use effective schedule target"
+              assert f'wireless_nvram_get_int_status("{radio_key}",&radio_on)' not in compact
+              assert "if(read_status!=0)" in compact
+              read_failure = compact.index("if(read_status!=0)")
+              fail_return = compact.index("returnread_status;", read_failure)
+              schedule_off = compact.index("if(!radio_on)return0;")
+              iface_probe = compact.index(f"find_wlan_if_up({band})")
+              daemon = compact.index('eval("rt2860apd"' if band else 'eval("rtinicapd"')
+              assert read_failure < fail_return < schedule_off < iface_probe < daemon, (
+                  signature + ": unresolved or scheduled-off radio must gate authenticator startup"
+              )
+              assert "cannot resolve effective radio schedule" in body
+          auth_test = (root / "tests/wireless_radio_policy.c").read_text()
+          assert "test_8021x_target_follows_radio_schedule" in auth_test
+
           print("Wireless 802.1X checked authentication-selector source contract: PASS")
           PY
 
