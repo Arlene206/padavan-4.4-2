@@ -981,9 +981,11 @@ assert "metadata_status = update_lan_status(0)" in manual_start
 assert "rc_first_service_start_status(status, metadata_status)" in manual_start
 
 led_snapshot = c_function_body(lan, "lan_ether_led_nvram_snapshot(")
-led_snapshot_compact = compact(led_snapshot)
+# Remove whitespace entirely: compact() intentionally keeps token-separating
+# spaces, while these C call-site checks compare punctuation-sensitive forms.
+led_snapshot_compact = "".join(led_snapshot.split())
 led_update = c_function_body(lan, "update_ether_leds(void)")
-led_update_compact = compact(led_update)
+led_update_compact = "".join(led_update.split())
 led_snapshot_begin = led_snapshot_compact.index("lan_dhcp_snapshot_begin(&transaction)")
 led0_read = led_snapshot_compact.index('lan_nvram_snapshot_int_status(&transaction,"ether_led0",led0)')
 led1_read = led_snapshot_compact.index('lan_nvram_snapshot_int_status(&transaction,"ether_led1",led1)')
