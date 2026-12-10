@@ -388,3 +388,23 @@ require("return stop_requested != 0 && stop_succeeded != 0;" in killall5_policy 
         "test_resume_requires_a_successful_requested_stop" in killall5_test,
         "killall5 resume gating must have a focused policy regression")
 print("BusyBox killall5 cohort resume source contract: PASS")
+
+
+# sestatus -v must be safe when invoked without a controlling terminal.
+sestatus = (BUSYBOX / "selinux/sestatus.c").read_text()
+sestatus_policy = (BUSYBOX / "include/sestatus_tty_policy.h").read_text()
+sestatus_test = (BUSYBOX / "selinux/tests/sestatus_tty_policy.c").read_text()
+sestatus_tty_start = sestatus.index("cterm = xmalloc_ttyname(0);")
+sestatus_tty_end = sestatus.index("for (i = 0; fc[i] != NULL; i++)", sestatus_tty_start)
+sestatus_tty = sestatus[sestatus_tty_start:sestatus_tty_end]
+require('#include "sestatus_tty_policy.h"' in sestatus and
+        "puts(sestatus_tty_display_path(cterm));" in sestatus_tty and
+        "puts(cterm);" not in sestatus_tty and
+        "if (cterm && lgetfilecon(cterm, &con) >= 0)" in sestatus_tty,
+        "sestatus -v must render an absent tty safely and query a context only for a real path")
+require('return tty_path && tty_path[0] ? tty_path : "(none)";' in sestatus_policy and
+        "test_missing_tty_uses_safe_placeholder" in sestatus_test and
+        "test_empty_tty_uses_safe_placeholder" in sestatus_test and
+        "test_present_tty_path_is_preserved" in sestatus_test,
+        "sestatus tty display policy must cover NULL, empty and present paths")
+print("BusyBox sestatus controlling-terminal source contract: PASS")
