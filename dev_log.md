@@ -1,3 +1,10 @@
+## 2026-12-10 — Correct Samba null share-name patch escaping
+
+- Review of patch 508 found the first generated diff contained a doubled backslash in C string newline escapes, so its context did not exactly match Samba 3.6.25 and the host checker fixture would not represent the source bytes. Corrected both hunks to preserve the single C \\n escape and rebuilt the Python fixture literals using explicit backslash character counts.
+- Re-ran the patch application fixture after this correction; it must match both source branches and verify each replacement.
+
+---
+
 ## 2026-12-10 — Avoid passing a NULL share pointer to Samba CLI printf
 
 - The Samba 3.6.25 build emitted `-Wformat-overflow=` for both `smbcacls.c:1309` and `smbcquotas.c:703`. In each malformed-UNC branch, `strchr_m(server, '\\\\')` had returned NULL, but the error message still passed that pointer to `printf("%s", share)`. The C standard does not define `%s` handling for a null pointer.
