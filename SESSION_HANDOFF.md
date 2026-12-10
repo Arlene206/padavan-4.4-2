@@ -5,26 +5,22 @@ Updated: 2026-12-09 (America/New_York; Actions timestamps are UTC on 2026-12-10)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Source baseline immediately before this documentation checkpoint: `6c31ba556aeceb6fb3a5cecb3366b5430958663b`. Frozen archival branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Source baseline immediately before this documentation checkpoint: `00f9e7ec4663a9e369e2fc3b693905eb4e242f2f`. Frozen archival branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 - Startup recovery was performed once. Do not repeat broad audits or re-check completed tasks without new evidence.
 - Preserve atomic writes: complete Git tree, one commit, non-forced `main` update with `expected_sha`; never force-push.
 
-## Active task — Restore WAN PHY after full WAN VLAN/PVID reconciliation
+## Active task — Fail-closed WAN PHY recovery after VLAN topology errors
 
-- Source commit b6beac0c4ae929f5475abc3313b55fee4e6d0259 corrects a full WAN restart defect: switch_config_vlan(0) quiesced the external WAN PHY, but full_restart_wan() previously never restored it before start_wan(). The PHY is now restored only after VLAN and optional GMAC2 software-bridge setup fully succeeds; restore failure blocks WAN startup.
-- Follow-up 6c31ba556aeceb6fb3a5cecb3366b5430958663b defers the non-GMAC2 restart_switch_config_vlan() restore until after the WAN-PVID sample. If PVID changed or cannot be sampled, the function delegates to full_restart_wan() and returns without restoring locally; that full restart owns the restore after complete WAN reconciliation. If PVID is unchanged, the local path restores immediately after validation.
-- Existing bridge_init_policy.c test test_runtime_vlan_restore_reenables_wan_only_after_success covers the shared restore helper. WAN route workflow asserts ordering in both full_restart_wan() and restart_switch_config_vlan().
-- Exact b6be Actions PASS: WAN route #48454421924, WAN interface teardown #48454422014, WAN IPv4 connectivity #48454421830, WAN gateway ARP #48454421782, wireless #48454421868, AP/router #48454422067, HTTPD #48454422106, firewall #48454422011, detect_internet/detect_link lifecycle #48454421792/#48454421848, process lifecycle inventory #48454421942/#48454422148. XY-C1 #48454421842 and NVRAM #48454421747 were in progress at last poll.
-- Exact 6c31 Actions PASS: workflow-size #48454858362, wireless #48454858325, firewall #48454858214. WAN route #48454858313, XY-C1 #48454858352 and NVRAM #48454858373 were pending/in progress at last poll; Switch CLI #48454858232 had passed its PVID verification step but did not yet have a confirmed run-level conclusion.
-- AI handoff documentation #48454422700 (b6be) and #48454858273 (6c31) both failed solely because this file lacked the exact required heading "## Active task". This update repairs the heading; rerun exact-SHA documentation CI before treating it as green.
-- Source baseline immediately before this documentation checkpoint: 6c31ba556aeceb6fb3a5cecb3366b5430958663b. Prior DBDC APCLI-WISP failure fixes are complete on fb18531121ebc514e3f41a56e81078bbe334136d / d0216cd2af66f5f0e2da017613b7b8d2ba04a5d2, with checker fix 658be664500909e696107be705975870aa0ff6d8 and exact Wireless regression #48453730124 PASS.
-- Physical-router L4 remains NOT VERIFIED. No L3 artifact is claimed for the current WAN source changes.
-
-## Next first task — Verify full-restart monitor recovery semantics
-
-- Trace stop_wan() success, full_restart_wan() failure exits, detect_internet's pause/resume contract, and every full-restart caller. Current behavior: stop_wan() pauses detect_internet; start_wan() resumes it; early full-restart failures between those calls leave the monitor paused.
-- Decide whether each failure class should intentionally remain fail-closed or should resume monitoring/recovery. Separate pre-reset failures from partial WAN NVRAM staging and switch/VLAN/bridge failures. Never resume a monitor in a way that can trigger unsafe WAN setup against incomplete protocol or topology state.
-- Add policy/source tests only after the intended behavior is established. Keep exact-SHA Actions and target firmware validation separate from physical-router L4.
+- `b6beac0c4ae929f5475abc3313b55fee4e6d0259` fixed the missing WAN PHY restore after `full_restart_wan()` successfully completes `switch_config_vlan(0)` and optional GMAC2 software-bridge setup. Restore is before `start_wan()`; restore error blocks WAN startup.
+- `6c31ba556aeceb6fb3a5cecb3366b5430958663b` defers the runtime VLAN restart path's WAN-PHY restore until after its WAN-PVID sample. Changed/unreadable PVID delegates to the full restart, which owns the final restore.
+- `436db40015a6f3dcdf84a9ef0b6743a9af7a2bb0` repaired both WAN route and process-lifecycle source contracts to reflect the correct PVID-check → full-restart → local restore ordering.
+- `57487c9e789a4d976882696c940dbb64336dd4ce` makes `full_restart_wan()` retry WAN PHY power-off on failed VLAN apply before returning the original apply error. `5179dbbc6e7b1f384353fc6e536df04670849150` adds the same re-quiesce on failed WAN PHY restore, because the MTK driver iterates all selected WAN ports, continues past per-port errors and can partially enable the set before returning an error.
+- `rc_bridge_vlan_topology_requiesce_wan()` is covered by `test_runtime_vlan_failure_retries_wan_quiesce()` (GNU89 policy binary) for success no-op, failed-apply power-off retry, retry error and null callback. WAN route / process lifecycle contracts assert both integration branches and that WAN startup remains blocked.
+- Monitor recovery review complete: successful `stop_wan()` pauses `detect_internet`; `start_wan()` resumes only after preflight checks. Keep monitor paused when full restart aborts before that gate; an unconditional resume could trigger a retry without reapplying failed/partial VLAN, bridge or WAN NVRAM state. No monitor-resume code change is warranted.
+- Exact 5179 runs: WAN route #48456938417 PASS; process lifecycle #48456938420 PASS; AI handoff #48456938838 PASS; workflow-size #48456938945 PASS; NVRAM boundary #48456938670 PASS; HTTPD #48456938598 PASS; firewall #48456938660 PASS; wireless #48456938658 PASS; WAN teardown #48456938685 PASS. XY-C1 #48456938668 was still in progress at last poll.
+- Exact current main 00f9 runs: AI handoff #48457389256 PASS; process inventory #48457389262 PASS; NVRAM boundary #48457389258 PASS; workflow-size #48457389390 PASS. XY-C1 #48457389260 still in progress at last poll (Build XY-C1); no TRX/artifact/L3 conclusion yet.
+- Concurrent commit `00f9e7ec4663a9e369e2fc3b693905eb4e242f2f` additionally fixes BusyBox start-stop-daemon PID match errno sequencing; it evaluates `pid_matches_options()` before passing the resulting `errno` to the classifier, avoiding unspecified sibling-argument evaluation order. Its exact AI docs and process inventory checks passed.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Prior source milestones
 
@@ -106,26 +102,23 @@ The development work above is host-side source/test validation. Do not claim a t
 ## Verification boundary
 
 - Product source SHA `20926c9aafc79437132d727b2085e8251aee8f11`: exact Actions LPRng lock/errno #48434791057 PASS, process inventory #48434791175 PASS, HTTPD #48434791099 PASS, NVRAM #48434791025 PASS, and corrected LPRng SIGCHLD #48434967629 PASS. The initial SIGCHLD run #48434791034 failed only in its Python source checker after the C regressions passed; checker-only correction `06becb8` was verified by the passing exact rerun.
-- Exact-source XY-C1 #48434791046 for `20926c9`: Build XY-C1 PASS, Verify TRX output PASS, upload-artifact PASS. Artifact id `16350215915`, name `XY-C1-firmware-20926c9aafc79437132d727b2085e8251aee8f11`, SHA-256 `6eb53a90cf630ade155b488bf616fa689e9d1b71ab20bddf3625ed57215e37a6`. L3 VERIFIED for this product-source SHA.
-- Physical-router L4 and printer hardware behavior remain NOT VERIFIED.
-- Separate historical RADIUS evidence below remains tied to its own source/checker SHAs; do not conflate it with the current LPRng product-source result.
+- Exact-source XY-C1 #48434791046 for `20926c9`: Build XY-C1 PASS, Verify TRX output PASS, upload-a## Verification boundary
 
-- WAN PHY/PVID restoration: production source commits `b6beac0c4ae929f5475abc3313b55fee4e6d0259` and `6c31ba556aeceb6fb3a5cecb3366b5430958663b`. Exact WAN route #48454421924 PASS; WAN interface teardown #48454422014 PASS; on 6c31, workflow-size #48454858362 PASS, wireless #48454858325 PASS, firewall #48454858214 PASS. XY-C1 #48454858352 was still in progress and no L3 result is claimed.
-## Exact first action for the next GPT
+- WAN topology/PVID and PHY fail-closed recovery source chain: `b6beac0c4ae929f5475abc3313b55fee4e6d0259` (restore after full VLAN/bridge setup), `6c31ba556aeceb6fb3a5cecb3366b5430958663b` (PVID validation before restore), `436db40015a6f3dcdf84a9ef0b6743a9af7a2bb0` (checker alignment), `57487c9e789a4d976882696c940dbb64336dd4ce` (re-quiesce after VLAN apply failure), `5179dbbc6e7b1f384353fc6e536df04670849150` (re-quiesce after partial restore error).
+- Exact 5179 checks: WAN route #48456938417 PASS; process lifecycle #48456938420 PASS; AI handoff #48456938838 PASS; workflow-size #48456938945 PASS; NVRAM audit #48456938670 PASS; HTTPD #48456938598 PASS; firewall #48456938660 PASS; wireless #48456938658 PASS; WAN teardown #48456938685 PASS. XY-C1 #48456938668 was in progress.
+- Exact 00f9 checks: AI handoff #48457389256 PASS; process inventory #48457389262 PASS; NVRAM audit #48457389258 PASS; workflow-size #48457389390 PASS. XY-C1 #48457389260 was in progress at Build XY-C1. Do not claim L3 until TRX verification and artifact upload complete on an exact source-head run.
+- WAN helper GNU89 test `test_runtime_vlan_failure_retries_wan_quiesce()` and the corresponding source-contract assertions passed in exact process-lifecycle run #48456938420 and WAN route run #48456938417.
+- Physical-router L4 remains NOT VERIFIED.
 
-1. Fetch live main once; do not repeat startup recovery or the completed DBDC APCLI rollback work.
-2. Poll exact 6c31ba556aeceb6fb3a5cecb3366b5430958663b Actions: WAN route #48454858313, XY-C1 #48454858352, NVRAM audit #48454858373 and Switch CLI PVID regression #48454858232. The latter had passed its PVID-focused step but had no confirmed run-level conclusion at the last poll.
-3. Verify the AI handoff documentation contract after this checkpoint; prior failures #48454422700 and #48454858273 were caused by the missing exact "## Active task" heading now restored here.
-4. Continue the monitor pause/recovery review for full_restart_wan() failures. Keep unknown/partial configuration and incomplete switch topology fail-closed until safe recovery semantics are proven.
+sing exact "## Active task" heading no## Exact first action for the next GPT
+
+1. Fetch live main and poll exact current-head XY-C1 run #48457389260. If it completes, inspect Build XY-C1, Verify TRX output and artifact upload; record L3 only if all three pass on that exact SHA. The older source-head build #48456938668 was also pending at last poll.
+2. Do not repeat startup recovery, DBDC APCLI rollback work, PVID-order work, or monitor-pause review. The monitor remaining paused after failed full restart is an intentional fail-closed boundary.
+3. Continue a bounded cross-backend audit of WAN PHY power control, particularly the RTL8367 ioctl implementation behind `/dev/rtl8367`, to verify whether multi-port power operations can partially succeed before reporting an error. MTK partial-success semantics are already accounted for by the re-quiesce retry; do not invent RTL behavior without reading its kernel handler.
+4. If a concrete additional defect is found, add a focused GNU89 regression and update the exact source contracts; otherwise move to the next independent network lifecycle issue.
 5. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED.
 
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. Before ending, compare live main, active source/test baseline, exact-head Actions, validation boundary, blockers and the first next task with this file. If accurate, leave it untouched and create no no-op commit. Never claim tests, target builds, artifacts or hardware checks that were not actually performed.
-
-# Cross-session execution mandate
-
-- Continue the same engineering task across GPT conversations using GitHub as durable project state; recover once, then execute instead of repeating completed audits.
+d audits.
 - Keep one logical slice in one atomic main commit: create all blobs, one complete tree and one commit, then update main non-forced with the expected parent SHA.
 - Before context exhaustion, finish the safe current slice or leave an exact checkpoint with the next source-level action, main SHA, tests, exact-head Actions and remaining validation boundary.
 - Do not ask the user what to do next; continue the current engineering objective and move to the next independent task when a relevant check is pending.

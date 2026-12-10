@@ -275,10 +275,10 @@ rc_bridge_init_bridge_up_allowed(int required_setup_status, int wait_status)
 }
 
 /*
- * A failed runtime VLAN transaction may have failed during the first WAN
- * quiesce itself. Retry power-off before returning so callers get the same
- * best-effort fail-closed behavior as the ordinary VLAN restart path.
- * The caller keeps the original topology error as the primary status.
+ * A failed runtime VLAN apply may have failed during its initial WAN quiesce,
+ * or a multi-port restore may have enabled some WAN PHYs before reporting an
+ * error. Retry power-off before returning to preserve fail-closed behavior.
+ * The caller keeps the original topology/restore error as the primary status.
  */
 static inline int
 rc_bridge_vlan_topology_requiesce_wan(int topology_status,
