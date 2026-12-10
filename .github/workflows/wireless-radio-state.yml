@@ -462,17 +462,19 @@ jobs:
               (start_8021x_rt, "2.4GHz", "rt_radio_x", "rt_KickStaRssiLow", "rt_AssocReqRssiThres"),
           ):
               compact = "".join(body.split())
-              radio_read = f'wireless_nvram_get_int_status("{radio_key}",&radio_enabled)'
+              radio_band = 1 if band == "5GHz" else 0
+              radio_read = f"wireless_radio_restart_target_status({radio_band},&radio_on)"
               assert radio_read in compact
+              assert f'wireless_nvram_get_int_status("{radio_key}",&radio_enabled)' not in compact
               assert "if(read_status!=0)" in compact
-              assert "if(!radio_enabled)" in compact
+              assert "if(!radio_on)" in compact
               assert "get_enabled_radio_" not in body
               assert f'"{kick_key}"' in body and f'"{assoc_key}"' in body
               assert "nvram_get_int(" not in body
               assert "iwpriv" in body and "wireless_radio_status_merge" in body
-              assert "startup deferred: cannot read radio enable state" in body
+              assert "startup deferred: cannot resolve effective radio schedule" in body
               assert "startup deferred: cannot read RSSI driver settings" in body
-              assert compact.index(radio_read) < compact.index("if(read_status!=0)") < compact.index("if(!radio_enabled)")
+              assert compact.index(radio_read) < compact.index("if(read_status!=0)") < compact.index("if(!radio_on)")
               if band == "5GHz":
                   assert "#if BOARD_HAS_5G_RADIO" in body
               else:
