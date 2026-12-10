@@ -32,6 +32,7 @@ def function_body(source, signature):
     raise AssertionError("unterminated function: " + signature)
 
 
+LAN_RC = Path("trunk/user/rc/src/net_lan.c")
 hal = HAL.read_text(encoding="utf-8")
 switch = SWITCH.read_text(encoding="utf-8")
 policy = POLICY.read_text(encoding="utf-8")
@@ -43,6 +44,7 @@ steps_test = STEPS_TEST.read_text(encoding="utf-8")
 hal_header = HAL_HEADER.read_text(encoding="utf-8")
 ra_dbg_header = RA_DBG_HEADER.read_text(encoding="utf-8")
 workflow = WORKFLOW.read_text(encoding="utf-8")
+lan_rc = LAN_RC.read_text(encoding="utf-8")
 
 assert '#include "rtl8367c_vlan_apply_policy.h"' in hal
 clear = function_body(hal, "rtl8367c_clear_vlan(void *context")
@@ -339,4 +341,37 @@ for path in (
 ):
     assert workflow.count('"' + path + '"') >= 2, ("missing push/PR path", path)
 
+# The VLAN bridge mode, isolation and every rule must come from one
+# transaction generation, and the transaction must be closed before PHY writes.
+vlan_snapshot = function_body(lan_rc, "lan_switch_vlan_nvram_snapshot(")
+vlan_snapshot_compact = "".join(vlan_snapshot.split())
+snapshot_begin = vlan_snapshot_compact.index("lan_dhcp_snapshot_begin(&transaction)")
+bridge_read = vlan_snapshot_compact.index("lan_wan_bridge_mode_snapshot_status(&transaction,bridge_mode)")
+isolation_read = vlan_snapshot_compact.index("lan_wan_bridge_iso_mode_snapshot_status(&transaction,*bridge_mode,bwan_isolation)")
+filter_read = vlan_snapshot_compact.index('lan_nvram_snapshot_match_status(&transaction,"vlan_filter","1",is_vlan_filter)')
+snapshot_end = vlan_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
+assert snapshot_begin < bridge_read < isolation_read < filter_read < snapshot_end
+assert "lan_nvram_get_int_before_vlan_apply(" not in vlan_snapshot
+assert "lan_nvram_get_int_status(" not in vlan_snapshot
+assert "lan_nvram_get_match_status(" not in vlan_snapshot
+assert 'if(*is_vlan_filter){' in vlan_snapshot_compact
+for key in (
+    "vlan_vid_cpu", "vlan_vid_iptv", "vlan_vid_lan1", "vlan_vid_lan2",
+    "vlan_vid_lan3", "vlan_vid_lan4", "vlan_pri_cpu", "vlan_pri_iptv",
+    "vlan_pri_lan1", "vlan_pri_lan2", "vlan_pri_lan3", "vlan_pri_lan4",
+    "vlan_tag_lan1", "vlan_tag_lan2", "vlan_tag_lan3", "vlan_tag_lan4",
+):
+    assert '"' + key + '"' in vlan_snapshot
+
+vlan_entry = function_body(lan_rc, "switch_config_vlan(int first_call)")
+vlan_entry_compact = "".join(vlan_entry.split())
+config_snapshot = vlan_entry_compact.index("lan_switch_vlan_nvram_snapshot(")
+hardware_apply = vlan_entry_compact.index("rc_bridge_vlan_topology_apply(")
+assert config_snapshot < hardware_apply
+assert "lan_nvram_get_int_before_vlan_apply(" not in vlan_entry
+assert "lan_wan_bridge_mode_status(" not in vlan_entry
+assert "lan_wan_bridge_iso_mode_status(" not in vlan_entry
+assert "lan_nvram_get_int_status(" not in vlan_entry_compact[:hardware_apply]
+
+assert workflow.count('"trunk/user/rc/src/net_lan.c"') >= 2
 print("RTL8367C VLAN apply status source contract: PASS")

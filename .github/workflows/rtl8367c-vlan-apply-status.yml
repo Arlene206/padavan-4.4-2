@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/rtl8367c/rtk_hal.c"
+      - "trunk/user/rc/src/net_lan.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/rtl8367c/rtl8367c_vlan_apply_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/rtl8367c_status_steps_policy.c"
@@ -20,6 +21,7 @@ on:
     branches: [main]
     paths:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/rtl8367c/rtk_hal.c"
+      - "trunk/user/rc/src/net_lan.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/rtl8367c/rtl8367c_vlan_apply_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/rtl8367c_status_steps_policy.c"
