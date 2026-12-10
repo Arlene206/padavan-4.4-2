@@ -7905,10 +7905,9 @@ dhcp_route_cleanup_owned(char *owner)
 }
 
 static int
-control_dhcp_routes_internal(char *owner,
-                             char *rt, char *rt_rfc, char *rt_ms,
-                             char *ifname, int metric, int is_add,
-                             int restore_snapshot)
+control_dhcp_routes(char *owner,
+                    char *rt, char *rt_rfc, char *rt_ms,
+                    char *ifname, int metric, int is_add)
 {
 	int dr_enable_value = 0;
 	int dr_enable_status;
@@ -7924,9 +7923,7 @@ control_dhcp_routes_internal(char *owner,
 	char route_destination[INET_ADDRSTRLEN];
 
 	if (!dhcp_route_ownership_owner_is_valid(owner) ||
-	    !ifname || !*ifname || metric < 0 || metric == INT_MAX ||
-	    (restore_snapshot != 0 && restore_snapshot != 1) ||
-	    (restore_snapshot && !is_add))
+	    !ifname || !*ifname || metric < 0 || metric == INT_MAX)
 		return EINVAL;
 
 	/* Cleanup is driven by the persistent ownership manifest rather than the
@@ -7934,12 +7931,8 @@ control_dhcp_routes_internal(char *owner,
 	if (!is_add)
 		return dhcp_route_cleanup_owned(owner);
 
-	/*
-	 * Keep cleanup and rollback independent of the live option. Only a new
-	 * DHCP route application consults dr_enable_x; replaying an already
-	 * installed pre-transition snapshot must restore the previous lease.
-	 */
-	if (is_add && !restore_snapshot) {
+	/* Keep cleanup working even after the dynamic-route option is disabled. */
+	if (is_add) {
 		dr_enable_status = get_nvram_match_checked_status(
 			"dr_enable_x", "1", &dr_enable_value);
 		if (dr_enable_status != 0) {
@@ -7949,11 +7942,9 @@ control_dhcp_routes_internal(char *owner,
 			errno = dr_enable_status;
 			return dr_enable_status;
 		}
+		if (!dr_enable_value)
+			return 0;
 	}
-	if (is_add &&
-	    !dhcp_lease_dynamic_route_add_is_allowed(
-		    dr_enable_value, restore_snapshot))
-		return 0;
 	if (!rt)
 		rt = "";
 	if (!rt_rfc)
@@ -8067,16 +8058,6 @@ control_dhcp_routes_internal(char *owner,
 	return status;
 }
 
-static int
-control_dhcp_routes(char *owner,
-                    char *rt, char *rt_rfc, char *rt_ms,
-                    char *ifname, int metric, int is_add)
-{
-	return control_dhcp_routes_internal(
-		owner, rt, rt_rfc, rt_ms, ifname, metric, is_add, 0);
-}
-
-
 int
 add_dhcp_routes(char *rt, char *rt_rfc, char *rt_ms, char *ifname, int metric)
 {
@@ -8096,8 +8077,7 @@ add_dhcp_routes_from_snapshot(char *owner, char *rt, char *rt_rfc,
 {
 	if (!owner || !owner[0] || !ifname || !ifname[0])
 		return EINVAL;
-	return control_dhcp_routes_internal(
-		owner, rt, rt_rfc, rt_ms, ifname, metric, 1, 1);
+	return control_dhcp_routes(owner, rt, rt_rfc, rt_ms, ifname, metric, 1);
 }
 
 static int
@@ -8852,9 +8832,9 @@ wan_dhcp_restore_dhcp_route_snapshot(void *opaque, const char *prefix,
 
 	if (!context || !context->interface_context)
 		return EINVAL;
-	return add_dhcp_routes_from_snapshot(
-		(char *)prefix, (char *)routes, (char *)routes_rfc,
-		(char *)routes_ms, context->interface_context->ifname, 0);
+	return control_dhcp_routes((char *)prefix, (char *)routes,
+				   (char *)routes_rfc, (char *)routes_ms,
+				   context->interface_context->ifname, 0, 1);
 }
 
 

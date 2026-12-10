@@ -112,15 +112,9 @@ snapshot_restore = function_region("wan_dhcp_restore_dhcp_route_snapshot")
 wan_bound = function_region("udhcpc_bound")
 viptv_bound = function_region("udhcpc_viptv_bound")
 require(
-    "add_dhcp_routes_from_snapshot(" in snapshot_restore,
-    "WAN/IPTV rollback replays captured route strings through the snapshot-only owner-manifest API",
-)
-route_apply = function_region("control_dhcp_routes_internal")
-require(
-    "if (is_add && !restore_snapshot)" in route_apply and
-    "dhcp_lease_dynamic_route_add_is_allowed(" in route_apply and
-    "dr_enable_value, restore_snapshot" in route_apply,
-    "new route installs honor dr_enable_x while rollback snapshot replay bypasses only that live gate",
+    "control_dhcp_routes((char *)prefix, (char *)routes" in snapshot_restore and
+    "context->interface_context->ifname, 0, 1" in snapshot_restore,
+    "route rollback replays its captured lease route strings through the ownership manifest",
 )
 require(
     "dhcp_wan_route_transition_restore_dhcp_snapshot(" in route_restore and

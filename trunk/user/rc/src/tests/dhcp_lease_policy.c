@@ -685,16 +685,6 @@ static const struct dhcp_lease_viptv_deconfig_ops dhcp_viptv_deconfig_fake_ops =
 
 
 static void
-test_dhcp_lease_dynamic_route_snapshot_restore_ignores_live_disable(void)
-{
-	assert(!dhcp_lease_dynamic_route_add_is_allowed(0, 0));
-	assert(dhcp_lease_dynamic_route_add_is_allowed(1, 0));
-	assert(dhcp_lease_dynamic_route_add_is_allowed(0, 1));
-	assert(dhcp_lease_dynamic_route_add_is_allowed(1, 1));
-}
-
-
-static void
 test_dhcp_lease_text_fits_buffer(void)
 {
 	char old_address[16];
@@ -1802,7 +1792,6 @@ main(void)
 	test_dhcp_lease_nvram_publish_attempts_all_and_restores_all();
 	test_dhcp_lease_6rd_snapshot_failure_restores_entire_tuple();
 	test_dhcp_lease_nvram_reverse_snapshot_validates_complete_tuple();
-	test_dhcp_lease_dynamic_route_snapshot_restore_ignores_live_disable();
 	test_dhcp_lease_text_fits_buffer();
 	test_dhcp_lease_duration_defaults_and_rejects_invalid_callback_values();
 	test_dhcp_lease_optional_value_select_preserves_valid_previous();

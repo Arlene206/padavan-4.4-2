@@ -1314,8 +1314,7 @@ jobs:
           fib_create = body(fib_semantics, "fib_create_info(struct fib_config *cfg)")
           assert "ofi = fib_find_info(fi);" in fib_create and "return ofi;" in fib_create
           
-          dynamic = body(wan, "control_dhcp_routes_internal(char *owner,")
-          assert "static int\ncontrol_dhcp_routes_internal(" in wan
+          dynamic = body(wan, "control_dhcp_routes(char *owner,")
           assert "static int\ncontrol_dhcp_routes(" in wan
           # Three error paths are accumulated: legacy add, classless normalization,
           # and classless add. The normalization path is independently status-checked.
