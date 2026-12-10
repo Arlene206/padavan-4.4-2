@@ -3,10 +3,16 @@ Updated: 2026-12-10 UTC (2026-12-09 America/New_York)
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Production/checker main head before this documentation checkpoint: `1fe0c6bba4a1496758ba72e1a138920bb3d1972c`.
+- Production/checker baseline: `1fe0c6bba4a1496758ba72e1a138920bb3d1972c`; the latest live `main` before this handoff repair is documentation checkpoint `9082be972fb4985a455d5040db4acdf9210a2bf8`.
 - Latest production-source commit in this slice: `61bef523790847574258c69fb8cd3ee4cb58092d`; later commits listed below are source-checker corrections and handoff updates.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (confirmed unchanged at checkpoint; do not modify).
 - Work stayed on `main`, using complete trees, one commit per logical slice and non-force `update_ref(expected_sha=...)`. No force push or development branch was used.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional.
+
+Before ending every session, inspect live `main` and the immutable backup reference, compare the production/checker baseline and the active task with the live tree, and verify relevant Actions against their exact `head_sha`. Record completed, failed, cancelled and still-pending checks accurately, along with the validation boundary and the next source-level action. A pending check does not block independent work. When all checkpoint facts and the first action remain accurate, explicitly conclude the checkpoint without a file change or no-op commit.
 
 ## Active task
 
@@ -23,7 +29,7 @@ This session fixed a concrete AP-client WISP/WAN restart regression and then mad
 - Current exact-head SHA `1fe0c6bba4a1496758ba72e1a138920bb3d1972c`: WAN route operation status `#48477251412` PASS; HTTPD Authentication/Security `#48477251416` PASS. The WAN route job ran the WAN DNS checked-read source checker and completed its remaining policy checks successfully.
 - Wireless restart NVRAM marker `#48477035596` PASS on checker-corrected descendant `de553a22b9a3748faf2fc7c418d913b0773b49b1`.
 - Wireless radio state `#48476980560`, USB modem identity `#48476980169`, USB storage hotplug `#48476980192`, and process inventory/lifecycle `#48476980498` PASS on source SHA `61bef523790847574258c69fb8cd3ee4cb58092d`.
-- Exact source SHA `61bef...` XY-C1 Firmware Validation `#48476980228` was still in progress at the last poll, at the `Build XY-C1` step. NVRAM transaction boundary audit `#48476980501` was also in progress. Do not claim TRX verification or artifact upload until the build workflow reports those steps complete.
+- Exact source SHA `61bef523790847574258c69fb8cd3ee4cb58092d` XY-C1 Firmware Validation `#48476980228` remains `in_progress` at the Build XY-C1 step as of the latest poll; TRX verification and artifact upload have not started. NVRAM transaction boundary audit `#48476980501` completed `success` (all 23 steps passed).
 - Earlier failed runs on `61bef...` were checker-contract failures, not reported production-C compile/test failures: wireless marker `#48476980199` was fixed by `de553...`; WAN route `#48476980355` was fixed by `8d6fb...` plus final string/whitespace correction `1fe0c6...`. Use the later exact-head PASS results above.
 - The unrelated XY-C1 run `#48476598002` on earlier source SHA `9c9647...` was also still running at last poll; it does not supersede the later source SHA build.
 - No physical-router validation was performed. Host policy/source tests do not prove hardware behavior. No completed XY-C1/TRX/artifact result is claimed yet for source SHA `61bef...`.
