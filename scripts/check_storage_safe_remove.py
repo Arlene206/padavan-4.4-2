@@ -1150,7 +1150,10 @@ for daemon, signature in (
 aria_state = body(storage, "int is_aria_run(void)")
 aria_state_compact = "".join(aria_state.split())
 require('command_status=eval("/usr/bin/aria.sh","status");' in aria_state_compact and
-        "case(command_status)" in aria_state_compact and
+        "switch(command_status)" in aria_state_compact and
+        "case0:" in aria_state_compact and
+        "case1:" in aria_state_compact and
+        "default:" in aria_state_compact and
         "returnPROCESS_PRESENCE_RUNNING;" in aria_state_compact and
         "returnPROCESS_PRESENCE_ABSENT;" in aria_state_compact and
         "returnPROCESS_PRESENCE_UNKNOWN;" in aria_state_compact and
