@@ -181,7 +181,7 @@ restart_public = function_body(services, "restart_crond(void)")
 assert "crond_lifecycle_lock_acquire()" in restart_public
 assert "restart_crond_unlocked()" in restart_public
 
-boot = function_body(services, "start_services_once(int is_ap_mode)")
+boot = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
 assert "rc_first_service_start_status(start_status, start_crond())" in boot
 assert "int start_crond(void);" in header
 assert "int stop_crond(void);" in header

@@ -147,7 +147,7 @@ route_acl_policy=read("trunk/user/rc/src/vpn_server_route_acl_policy.h")
 route_acl_policy_test=read("trunk/user/rc/src/tests/vpn_server_route_acl_policy.c")
 rc=read("trunk/user/rc/src/rc.c")
 services=read("trunk/user/rc/src/services.c")
-boot_services=body(services,"int\nstart_services_once(int is_ap_mode)")
+boot_services=body(services,"int\nstart_services_once(int is_ap_mode, int *fatal_rollback_status)")
 require("int vpn_start_status = start_vpn_server();" in boot_services and
         "if (vpn_start_status != 0)" in boot_services and
         'logmessage(LOGNAME, "VPN server boot startup failed (status=%d)",' in boot_services,
@@ -828,7 +828,7 @@ require(re.search(r'RCN_RESTART_VPNSVR[\s\S]{0,220}restart_vpn_server\s*\(\)',rc
 require(re.search(r'RCN_REAPPLY_VPNSVR[\s\S]{0,220}reapply_vpn_server\s*\(\)',rc),"PID1 reapply entry missing")
 require(re.search(r'RCN_RESTART_WINS[\s\S]{0,260}reapply_vpn_server\s*\(\)',rc),"WINS reapply entry missing")
 require(re.search(r'!strcmp\(base,\s*"restart_vpn_server"\)[\s\S]{0,160}restart_vpn_server\s*\(\)',rc),"direct RC applet entry missing")
-require("start_vpn_server();" in body(services,"start_services_once(int is_ap_mode)"),"service start entry missing")
+require("start_vpn_server();" in body(services,"start_services_once(int is_ap_mode, int *fatal_rollback_status)"),"service start entry missing")
 require('RECORD_SERVICE_STOP(&stop_status, &stop_errno, "VPN server", stop_vpn_server());' in body(services,"stop_services(int stopall)"),"service stop result must be aggregated")
 require("errno = stop_errno;" in body(services,"stop_services(int stopall)"),"service stop must restore the first errno")
 require("return stop_status;" in body(services,"stop_services(int stopall)"),"service stop failure must reach caller")

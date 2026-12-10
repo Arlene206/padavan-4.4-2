@@ -116,7 +116,7 @@ def extract_c_function_body(source, signature):
 def check_dns_forwarder_rc_shutdown_registration():
     services = RC_SERVICES_SOURCE.read_text()
     start_body = extract_c_function_body(
-        services, "start_services_once(int is_ap_mode)"
+        services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
     )
     stop_body = extract_c_function_body(services, "stop_services(int stopall)")
 
@@ -169,7 +169,7 @@ def check_dns_forwarder_rc_shutdown_registration():
 def check_ralink_iappd_rc_shutdown_registration():
     services = RC_SERVICES_SOURCE.read_text()
     start_body = extract_c_function_body(
-        services, "start_services_once(int is_ap_mode)"
+        services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
     )
     stop_body = extract_c_function_body(services, "stop_services(int stopall)")
 

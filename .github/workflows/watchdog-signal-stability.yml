@@ -622,7 +622,7 @@ jobs:
           ):
               assert marker in cpu_policy, marker
 
-          watchdog_boot = body(services, "start_services_once(int is_ap_mode)")
+          watchdog_boot = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
           assert "rc_first_service_start_status(start_status, start_watchdog())" in watchdog_boot
           watchdog_start = body(watchdog, "start_watchdog(void)")
           assert 'launch_status = eval("/sbin/watchdog")' in watchdog_start

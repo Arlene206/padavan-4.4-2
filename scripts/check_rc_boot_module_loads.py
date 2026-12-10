@@ -95,7 +95,6 @@ for name, call in (
     ("detect_internet_start_status", "start_detect_internet(0)"),
     ("dnsmasq_start_status", "start_dns_dhcpd(is_ap_mode)"),
     ("wins_start_status", "start_wins()"),
-    ("service_start_status", "start_services_once(is_ap_mode)"),
 ):
     assert f"{name} = {call};" in normalized_init, (
         f"init_router must capture {call}"
@@ -109,5 +108,22 @@ assert normalized_init.count(
     "boot_services_status, logger_start_status);"
 ) == 2, "both mutually exclusive logger paths must aggregate status"
 assert "one or more boot service startup operations failed" in init
+assert "int wireless_auth_rollback_status = 0;" in init
+service_call = (
+    "int service_start_status = start_services_once( is_ap_mode, "
+    "&wireless_auth_rollback_status);"
+)
+assert service_call in normalized_init
+assert (
+    "boot_services_status = rc_first_service_start_status("
+    "boot_services_status, service_start_status);"
+) in normalized_init
+fatal_gate = normalized_init.index("if (wireless_auth_rollback_status != 0)")
+fatal_return = normalized_init.index("return INIT_ROUTER_RESULT_FATAL;", fatal_gate)
+for later in ("notify_leds_detect_link()", "start_rwfs_optware()",
+              'system("/usr/bin/copyscripts.sh")'):
+    assert fatal_return < normalized_init.index(later), (
+        "incomplete authenticator rollback must stop boot before " + later
+    )
 
 print("RC boot module and service result aggregation contracts: PASS")

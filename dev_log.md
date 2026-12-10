@@ -1,3 +1,11 @@
+## 2026-12-10 — Synchronize boot-source contracts with 802.1X rollback status API
+
+- The production rollback fix changed `start_services_once(int is_ap_mode)` to accept an output status pointer so PID 1 can distinguish a fully rolled-back authenticator failure from an unconfirmed radio/authenticator state. Exact-SHA workflows on `4d7bf37d0c2c59d83f569461787778523c06ec9a` exposed stale source contracts in LLTD, DNS Forwarder, crond, networkmap, PID 1 notification, HTTPD, SQM, watchdog, Shadowsocks, firewall, WireGuard, GPIO, AdGuardHome, AliyunDrive, VPN server, process lifecycle and XY-C1 validation.
+- The new GNU89/ASan/UBSan 802.1X policy regression and `check_wireless_auth_rollback.py` completed successfully in Process Lifecycle. The failures occurred later in source-check steps that still expected the old one-argument signature; XY-C1 stopped at `Verify boot hardware module result propagation`, so Build XY-C1, TRX verification and artifact upload were skipped. This is a checker-contract failure, not evidence of a firmware compile failure.
+- Updated the affected Python and embedded workflow contracts to extract the new function signature/call and to assert PID 1 stops before subsequent startup hooks if rollback is incomplete. The exact-head Actions for the checker synchronization commit must pass before closing this slice. Physical-router L4 remains unverified.
+
+---
+
 ## 2026-12-10 — Block router readiness after incomplete 802.1X boot rollback
 
 - `start_services_once()` previously logged a failed 5 GHz or 2.4 GHz authenticator launch and attempted to stop the authenticator plus all band interfaces, but discarded both cleanup statuses. The aggregate error became `INIT_ROUTER_RESULT_DEGRADED`, and PID 1 treats DEGRADED as ready. A radio/authenticator state that could not be confirmed stopped could therefore be published as router-ready.

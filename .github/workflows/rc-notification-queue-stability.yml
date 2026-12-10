@@ -427,7 +427,7 @@ jobs:
           # Restart APIs must preserve launcher failures from their start phase.
           # The start entry point also serves boot startup, so disabled daemons are
           # successful no-ops rather than failed starts.
-          services_once = function_body(services, "start_services_once(int is_ap_mode)")
+          services_once = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
           assert "int ttyd_start_status = start_ttyd();" in services_once
           assert "if (ttyd_start_status != 0)" in services_once
           assert '"ttyd boot startup failed (status=%d)"' in services_once
@@ -554,7 +554,7 @@ jobs:
               assert "stop_" + name + "()" not in restart_body
               assert "start_" + name + "()" not in restart_body
 
-          optional_boot = function_body(services, "start_services_once(int is_ap_mode)")
+          optional_boot = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
           for daemon, process, script_path in (
               ("scutclient", "bin_scutclient", "/usr/bin/scutclient.sh"),
               ("mentohust", "bin_mentohust", "/usr/bin/mentohust.sh"),

@@ -104,7 +104,7 @@ for public, private in (
     assert "status = " + private + "();" in wrapper
     assert "lltd_lifecycle_lock_finish(" in wrapper
 
-assert "start_lltd()" in body(services, "start_services_once(int is_ap_mode)")
+assert "start_lltd()" in body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
 assert "stop_lltd()" in services
 assert "restart_lltd()" in rc
 assert '("start_lltd_unlocked(void)", "lltd_enable")' in process_checker

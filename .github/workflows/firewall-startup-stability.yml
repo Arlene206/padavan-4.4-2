@@ -309,7 +309,7 @@ jobs:
 
           assert "test_upnp_boot_requires_verified_wan_and_firewall_prerequisites" in startup_test
           assert "firewall_startup_policy_upnp_boot_allowed" in policy
-          assert "int start_services_once(int is_ap_mode);" in rc_header
+          assert "int start_services_once(int is_ap_mode, int *fatal_rollback_status);" in rc_header
           assert "void services_set_upnp_boot_start_allowed(int allow_upnp_start);" in rc_header
           assert "upnp_start_allowed = firewall_startup_policy_upnp_boot_allowed(" in startup
           assert "int wan_start_status = 0;" in startup
@@ -321,10 +321,18 @@ jobs:
           assert "is_ap_mode, firewall_startup_status, wan_start_status);" in startup_compact_for_upnp
           assert "boot_services_status, wan_start_status" in startup_compact_for_upnp
           assert "services_set_upnp_boot_start_allowed(upnp_start_allowed);" in startup
-          assert "start_services_once(is_ap_mode);" in " ".join(startup.split())
+          startup_compact_for_services = " ".join(startup.split())
+assert (
+    "int service_start_status = start_services_once( is_ap_mode, "
+    "&wireless_auth_rollback_status);"
+) in startup_compact_for_services
+assert "if (wireless_auth_rollback_status != 0)" in startup
+assert startup.index("if (wireless_auth_rollback_status != 0)") < startup.index(
+    "notify_leds_detect_link()"
+)
           assert "static int upnp_boot_start_allowed = 1;" in services
           assert "services_set_upnp_boot_start_allowed(int allow_upnp_start)" in services
-          service_start = body(services, "start_services_once(int is_ap_mode)")
+          service_start = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
           assert "if (upnp_boot_start_allowed)" in service_start
           assert "start_upnp()" in service_start
           deny_branch = service_start[service_start.index("} else {", service_start.index("if (upnp_boot_start_allowed)")):]

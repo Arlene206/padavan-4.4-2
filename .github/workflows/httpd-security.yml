@@ -4589,7 +4589,7 @@ jobs:
           assert "return ipt_filter_default_with_snapshot(is_fw_enabled);" in filter_wrapper
           assert "return result;" in firewall[firewall.index("ip6t_filter_default(void)"):firewall.index("ipt_nat_rules(")]
           boot_start = rc_source.index("if (!is_ap_mode) {", rc_source.index("start_dns_dhcpd(is_ap_mode);"))
-          boot_end = rc_source.index("start_services_once(is_ap_mode);", boot_start)
+          boot_end = rc_source.index("int service_start_status = start_services_once(", boot_start)
           boot = rc_source[boot_start:boot_end]
           # Firewall/NAT readiness is read once under the shared NVRAM transaction.
           assert "firewall_snapshot_status = rc_read_firewall_boot_enabled_snapshot(" in boot

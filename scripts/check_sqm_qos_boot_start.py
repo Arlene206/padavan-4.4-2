@@ -17,7 +17,7 @@ def region(source: str, start: str, end: str) -> str:
 
 def main() -> None:
     source = (ROOT / "trunk/user/rc/src/services.c").read_text()
-    boot = region(source, "start_services_once(int is_ap_mode)",
+    boot = region(source, "start_services_once(int is_ap_mode, int *fatal_rollback_status)",
                   "\nint\nstop_services(int stopall)")
     wrapper = region(source, "int start_sqm(void){",
                      "\nint restart_sqm(void){")

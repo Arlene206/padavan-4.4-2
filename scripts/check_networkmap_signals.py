@@ -493,7 +493,7 @@ assert "killall" not in restart and "pids(" not in restart
 assert "start_networkmap_unlocked(0);" in restart
 assert "start_networkmap(0);" not in restart
 assert "start_networkmap(1);" in services
-boot_start = function_body(services, "start_services_once(int is_ap_mode)")
+boot_start = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
 networkmap_start_call = "int networkmap_start_status = start_networkmap(1);"
 assert networkmap_start_call in boot_start
 assert "if (networkmap_start_status != 0)" in boot_start

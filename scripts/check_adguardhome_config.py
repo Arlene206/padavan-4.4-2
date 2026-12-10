@@ -454,7 +454,7 @@ require('eval("/usr/bin/adguardhome.sh","stop")' in services and
         'int restart_adguardhome(void)' in services,
         "RC service wrapper must call the ROMFS-installed launcher")
 adguard_start = function_body(services, "start_adguardhome(void)")
-boot_services = function_body(services, "start_services_once(int is_ap_mode)")
+boot_services = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
 require('service_enabled_mode_status(' in adguard_start and
         '"AdGuardHome", "adg_enable", &adg_mode' in adguard_start and
         'if (config_status != 0)' in adguard_start and

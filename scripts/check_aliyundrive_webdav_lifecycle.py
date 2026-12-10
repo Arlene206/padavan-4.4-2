@@ -596,7 +596,7 @@ require('return eval("/usr/bin/aliyundrive-webdav.sh","stop");' in stop_aldriver
         "int stop_aldriver(void);" in rc_header,
         "RC service wrapper must propagate checked stop status through restart, public declaration and shutdown aggregate")
 
-boot_start = services.index("start_services_once(int is_ap_mode)")
+boot_start = services.index("start_services_once(int is_ap_mode, int *fatal_rollback_status)")
 boot_end = services.index("\nint\nstop_services(int stopall)", boot_start)
 boot_services = services[boot_start:boot_end]
 require("#if defined(APP_ALDRIVER)" in boot_services and

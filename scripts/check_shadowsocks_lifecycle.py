@@ -684,7 +684,7 @@ require("dhcp-script=/tmp/attacker.sh" in adblock_test and
         "adblock regression must reject arbitrary dnsmasq directive injection")
 print("Downloaded dnsmasq directive whitelist contract: PASS")
 
-startup_services = c_function(services_source, "start_services_once(int is_ap_mode)")
+startup_services = c_function(services_source, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
 ss_start_guard = startup_services.index("#if defined(APP_SHADOWSOCKS)")
 ss_start_end = startup_services.index("#endif", ss_start_guard)
 ss_start_block = startup_services[ss_start_guard:ss_start_end]

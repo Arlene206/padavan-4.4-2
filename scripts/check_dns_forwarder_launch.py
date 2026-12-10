@@ -106,7 +106,7 @@ assert 'return eval("/usr/bin/dns-forwarder.sh","stop");' in stop
 assert 'return eval("/usr/bin/dns-forwarder.sh","restart");' in restart
 assert "stop_dnsforwarder();" not in restart
 assert "start_dnsforwarder();" in function_body(
-    services, "start_services_once(int is_ap_mode)"
+    services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
 )
 notify = function_body(rc, "handle_notifications(void)")
 assert "action_result = rc_notify_merge_action_result(action_result, restart_dnsforwarder());" in notify
