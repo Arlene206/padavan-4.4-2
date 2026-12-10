@@ -18,6 +18,9 @@ FIRMWARE_VALIDATION_CHECKERS = {
     "scripts/check_dhcp6c_duid_header_staging.py",
     "scripts/check_firmware_update_notification.py",
     "scripts/check_modem_wan_start_status.py",
+    # WAN route/firewall validation protects production route application; changes
+    # to this source contract must also be checked by the target MIPS build.
+    "scripts/check_wan_firewall_status.py",
     # The PPPoE-MWAN source-contract checker gates target-specific compilation.
     # Any change to this gate must also exercise the full MIPS firmware build.
     "scripts/check_pppoe_mwan_status.py",

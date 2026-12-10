@@ -78,6 +78,8 @@ def positions(source, marker):
 
 
 wan = (RC / "net_wan.c").read_text()
+endpoint_policy = (RC / "wan_ipv4_endpoint_policy.h").read_text()
+endpoint_test = (RC / "tests/wan_ipv4_connectivity_policy.c").read_text()
 wan_renew = body(wan, "udhcpc_renew(char *wan_ifname)")
 require("wan_dhcp_nvram_state_publish(" in wan_renew and
         "struct dhcp_lease_nvram_value renew_values[4];" in wan_renew and
@@ -1028,6 +1030,20 @@ require(snapshot_at < snapshot_error_at < fallback_at < gateway_validation_at < 
         "wan_mask_status=route_snapshot_status;" in wan_up_compact and
         "status=route_status_accumulate(status,route_snapshot_status);" in wan_up_compact,
         "failed tuple snapshots must invalidate address/netmask and propagate before gateway routing")
+require("wan_ipv4_gateway_snapshot_status(const char *text)" in endpoint_policy and
+        'strcmp(text, "0.0.0.0")' in endpoint_policy and
+        "wan_ipv4_gateway_snapshot_status(wan_gate)" in wan_up,
+        "WAN-up must validate only canonical unicast gateway snapshots")
+for gateway_case in ("192.0.2", "0300.0000.0002", "0xC0000201",
+                     "127.0.0.1", "224.0.0.1", "240.0.0.1",
+                     "255.255.255.255"):
+    require(gateway_case in endpoint_test,
+            "strict gateway snapshot regression missing case: " + gateway_case)
+wan_down_gateway = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+require("wan_ipv4_gateway_snapshot_status(wan_gate)" in wan_down_gateway and
+        "refusing invalid WAN gateway snapshot" in wan_down_gateway and
+        "gateway_valid = wan_gate[0]" in wan_down_gateway,
+        "WAN-down must apply the same strict gateway policy before route deletion")
 for unchecked_read in (
     'get_wan_unit_value(unit,"ipaddr")',
     'get_wan_unit_value(unit,"netmask")',
