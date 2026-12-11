@@ -820,10 +820,13 @@ assert re.search(
     r'get_nvram_match_checked_status\s*\(\s*"l2tp_srv_t"\s*,\s*"1"\s*,\s*&l2tp_enabled\s*\)',
     l2tp_start_merge,
 ), "L2TP server selector must use the checked NVRAM reader"
-assert "route_status_l2tp_server_start_requested(" in l2tp_start_merge
-assert "xl2tp_status = safe_start_xl2tpd();" in l2tp_start_merge
-assert "route_status_l2tp_server_start_result(" in l2tp_start_merge
+assert "route_status_l2tp_server_start_allowed(wan_status,l2tp_config_status,l2tp_enabled)" in l2tp_start_merge
+assert "xl2tp_status=safe_start_xl2tpd();" in l2tp_start_merge
+assert "route_status_l2tp_server_start_requested(" not in l2tp_start_merge
+assert "route_status_l2tp_server_start_result(wan_status,l2tp_config_status,xl2tp_status)" in l2tp_start_merge
 assert "cannot read L2TP server enable setting after WAN start" in l2tp_start_merge
+assert "L2TPserverstartupskippedbecauseWANstartupfailed" in l2tp_start_merge
+assert l2tp_start_merge.index("get_nvram_match_checked_status(") < l2tp_start_merge.index("route_status_l2tp_server_start_allowed(") < l2tp_start_merge.index("safe_start_xl2tpd()")
 assert 'nvram_match("l2tp_srv_t", "1")' not in l2tp_start_merge
 assert "test_l2tp_server_start_selector_failure_is_fail_closed" in ROUTE_STATUS_TEST
 
