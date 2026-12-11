@@ -1,11 +1,11 @@
-## 2026-12-10 — Serialize PID 1 notification dequeue and cover the enqueue race
+## 2026-12-10 — PID 1 notification lost-enqueue race fixed and XY-C1 L3 verified
 
-- Found a concrete lost-event race in PID 1: `handle_notifications()` validated a queue marker and unlinked it without the producer flock. A concurrent `notify_rc` could coalesce a new request into that marker after validation and before unlink, leaving only one dispatch for two requests.
-- Production commit `4a76ac4ced37e667e73154d4a958b7e11c374e58` serializes marker validation/removal under the `DIR_RC_INCOMPLETE` flock and releases it before action dispatch. The workflow checks the lock/probe/unlink/unlock/dispatch sequence and fail-closed branches.
-- Test commit `95c3467f4baa491ac524aa4bcec8c10491865859` adds a forked producer/consumer contention regression: the producer waits for the consumer's dequeue lock, then publishes fresh queue and incomplete markers after the old marker is removed. Exact queue workflow #48692938427 PASS.
-- On production SHA `4a76ac4`: queue #48692477971, HTTPD #48692477991, Process lifecycle #48692478096, NVRAM #48692478005, wireless radio #48692478112, AI handoff #48692478130 and workflow-size guard #48692477518 PASS. XY-C1 #48692477634 was still in Build XY-C1 at last poll; TRX/artifact pending.
-- On test-only SHA `95c3467`: queue #48692938427, HTTPD #48692938375, Process lifecycle #48692938319, process-inventory umbrella #48692938228, NVRAM #48692938234, AI handoff #48692938298 and workflow-size guard #48692938278 PASS. XY-C1 #48692938456 completed host checks, but Build/TRX/artifact were SKIPPED because this commit changed only tests/workflow. No firmware L3 or physical hardware L4 claim.
-- The queued WDS/APCLI/DBDC startup/rollback review was completed without finding another reproducible defect. Next action: re-poll the exact production XY-C1 run #48692477634, then continue on a distinct caller-backed lifecycle/network issue.
+- Production commit `4a76ac4ced37e667e73154d4a958b7e11c374e58` fixed a real race: PID 1 formerly validated/unlinked notification markers without the producer flock, permitting a concurrent enqueue to be coalesced and lost. The consumer now locks around validation/removal and releases before dispatch.
+- Test commit `95c3467f4baa491ac524aa4bcec8c10491865859` added forked consumer/producer contention coverage and a source-order contract. Queue #48692938427 PASS; HTTPD #48692938375, Process lifecycle #48692938319, process-inventory fail-closed #48692938228, NVRAM #48692938234, AI handoff #48692938298 and workflow-size guard #48692938278 PASS.
+- Exact production source SHA `4a76ac4`: queue #48692477971, HTTPD #48692477991, Process lifecycle #48692478096, NVRAM #48692478005, wireless radio #48692478112, AI handoff #48692478130 and workflow-size guard #48692477518 PASS.
+- Exact XY-C1 run #48692477634 on `4a76ac4` COMPLETED/SUCCESS. Build XY-C1, TRX verification and artifact upload all PASS. TRX `TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261211.trx`, 13,045,423 bytes. Artifact #16477182677, 12,998,452 bytes, SHA-256 `00c6ec005a9ef75a12c93e476fae9491a9d0f54c7174af9766297f9d269993b2`, expires 2026-12-18. L3 VERIFIED for source SHA `4a76ac4`; physical hardware L4 NOT VERIFIED.
+- Test-only SHA `95c3467` XY-C1 #48692938456 passed host checks but skipped Build/TRX/artifact. Docs commit `1be7c0d` passed AI docs #48693521202, 802.1x #48693521153 and MiniUPnP regressions #48693521145/#48693521126/#48693521176/#48693521252/#48693521179/#48693521226.
+- WDS/APCLI/DBDC startup and rollback inspection closed without another reproducible defect. Next: verify the AI handoff workflow for the current documentation commit, then continue with a distinct caller-backed lifecycle/network issue.
 
 ---
 

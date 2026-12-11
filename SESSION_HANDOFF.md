@@ -2,38 +2,40 @@
 
 ## Branch and repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- `main` at handoff preparation: `95c3467f4baa491ac524aa4bcec8c10491865859`; the handoff/roadmap/log update will be a documentation-only descendant.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It was rechecked and remains unchanged. Never advance or rewrite it.
-- Existing `work/*` branches were left untouched. All session commits were direct commits to `main`, built as complete Git trees and advanced with `force:false` plus the exact expected parent SHA.
-- Repository startup recovery and the branch audit were performed once. Do not repeat the startup audit or reopen closed slices without new evidence.
+- `main` immediately before this checkpoint: `1be7c0d791ae213b8bb9006098d19de6e1c780e9`; this update is documentation-only.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains unchanged. Never advance or rewrite it.
+- Existing `work/*` branches were left untouched. All changes remain direct commits to `main`, built as complete Git trees and advanced with `force:false` plus exact expected parent SHAs.
+- Startup recovery and the branch audit were completed once. Do not repeat them or reopen completed slices without new evidence.
 
 ## Completed work in this continuation
-- Reviewed the previously queued WDS/APCLI startup cleanup and per-interface DBDC restoration paths in `net_wifi.c`, including RT/WL AP, WDS, APCLI and rollback helpers. The existing changes already cover the identified failure cases; no further reproducible defect was found. Close this review slice unless new evidence appears.
-- `4a76ac4ced37e667e73154d4a958b7e11c374e58` — production fix for an RC notification lost-event race. PID 1 previously checked and unlinked a queue marker without the same `DIR_RC_INCOMPLETE` flock used by `notify_rc` producers. A producer could coalesce a new request into the still-present marker between the check and unlink, after which PID 1 dispatched only one action. `handle_notifications()` now locks before validating/removing the event marker, holds the lock through dequeue, releases it before dispatch, and fails closed on lock/probe/unlink errors.
-- `95c3467f4baa491ac524aa4bcec8c10491865859` — regression-only follow-up. Adds a forked producer/consumer contention test proving that an enqueue blocked behind the consumer's dequeue lock publishes a fresh queue and incomplete marker after the old event marker is removed. The exact workflow also asserts the production lock → validation → unlink → unlock → dispatch order.
+- Reviewed WDS/APCLI startup cleanup and per-interface DBDC restoration in `net_wifi.c`, including RT/WL AP, WDS, APCLI and rollback paths. Existing changes cover the identified failure cases; no additional reproducible defect was found. This review slice is closed absent new evidence.
+- `4a76ac4ced37e667e73154d4a958b7e11c374e58` — production fix for an RC notification lost-event race. PID 1 previously checked and unlinked a queue marker without the same `DIR_RC_INCOMPLETE` flock used by `notify_rc` producers. A producer could coalesce a new request into the still-present marker between the check and unlink, after which PID 1 dispatched only one action. `handle_notifications()` now locks before validating/removing the event marker, holds the lock through dequeue, releases before dispatch, and fails closed on lock/probe/unlink errors.
+- `95c3467f4baa491ac524aa4bcec8c10491865859` — regression-only follow-up. Adds a forked producer/consumer contention test proving an enqueue blocked behind the consumer's dequeue lock publishes a fresh queue and incomplete marker after the old event marker is removed. The workflow also checks production lock → validation → unlink → unlock → dispatch ordering.
 - Existing WAN restart status separation, VPN/WAN readiness gates, wireless fail-closed rollback and first-error chronology remain intact.
 
-## Exact-SHA Actions snapshot
-Production source SHA `4a76ac4ced37e667e73154d4a958b7e11c374e58`:
-- PID 1 notification queue stability #48692477971 PASS.
-- HTTPD authentication/security #48692477991 PASS.
-- Process lifecycle inventory #48692478096 PASS.
-- NVRAM transaction boundary audit #48692478005 PASS.
-- Wireless radio state #48692478112 PASS.
-- AI handoff documentation contract #48692478130 PASS; workflow-size guard #48692477518 PASS.
-- XY-C1 Firmware Validation #48692477634 was still IN_PROGRESS at the last poll: all preceding host/source checks passed and `Build XY-C1` was running; TRX verification and artifact upload were still pending. Do not claim L3 until all three production build steps pass on this exact SHA.
+## Exact-SHA Actions and firmware evidence
 
-Latest main before this docs update, test SHA `95c3467f4baa491ac524aa4bcec8c10491865859`:
-- PID 1 notification queue stability #48692938427 PASS, including the new forked enqueue/dequeue race regression.
-- HTTPD security #48692938375 PASS; Process lifecycle inventory #48692938319 PASS; Process inventory/lifecycle fail-closed #48692938228 PASS; NVRAM boundary audit #48692938234 PASS.
-- AI handoff docs #48692938298 PASS; workflow size guard #48692938278 PASS.
-- XY-C1 #48692938456 completed successfully as a host-only validation. Because this descendant changed only the queue test and workflow, Build XY-C1, TRX verification and artifact upload were SKIPPED; this is not firmware L3 evidence.
-- No physical router/hardware L4 testing was performed.
+Production source SHA `4a76ac4ced37e667e73154d4a958b7e11c374e58`:
+- PID 1 notification queue #48692477971 PASS; HTTPD security #48692477991 PASS; Process lifecycle #48692478096 PASS; NVRAM boundary #48692478005 PASS; Wireless radio #48692478112 PASS.
+- AI handoff documentation #48692478130 PASS; workflow-size guard #48692477518 PASS.
+- XY-C1 Firmware Validation #48692477634 COMPLETED/SUCCESS. `Build XY-C1`, `Verify TRX output` and artifact upload all PASS on this exact production SHA.
+- TRX: `trunk/images/TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261211.trx`, 13,045,423 bytes. Artifact #16477182677, `XY-C1-firmware-4a76ac4ced37e667e73154d4a958b7e11c374e58`, 12,998,452 bytes; artifact SHA-256 `00c6ec005a9ef75a12c93e476fae9491a9d0f54c7174af9766297f9d269993b2`; expires 2026-12-18.
+- Firmware L3 is VERIFIED for production-source SHA `4a76ac4` only. The subsequent `95c3467` and `1be7c0d` descendants changed only tests/workflows and documentation, not firmware production inputs. No physical router/hardware L4 test was performed.
+
+Test-only source tree SHA `95c3467f4baa491ac524aa4bcec8c10491865859`:
+- PID 1 queue #48692938427 PASS, including the forked enqueue/dequeue race regression.
+- HTTPD #48692938375, Process lifecycle #48692938319, process-inventory umbrella #48692938228, NVRAM #48692938234, AI handoff #48692938298 and workflow-size guard #48692938278 all PASS.
+- XY-C1 #48692938456 completed host validation successfully; Build/TRX/artifact were SKIPPED because the commit changed only regression/workflow files. This run is not firmware L3 evidence.
+
+Documentation checkpoint SHA `1be7c0d791ae213b8bb9006098d19de6e1c780e9`:
+- AI handoff contract #48693521202 PASS.
+- 802.1x #48693521153 PASS.
+- MiniUPnP text-input #48693521145, UDP receive #48693521126, config parser #48693521176, select bounds #48693521252, NFQUEUE framing #48693521179 and SSDP header bounds #48693521226 all PASS.
 
 ## First task for the next session
-1. Re-poll XY-C1 run #48692477634 for production SHA `4a76ac4ced37e667e73154d4a958b7e11c374e58`. If Build, TRX verification and artifact upload all pass, record the artifact ID/name/size/checksum; if it fails, inspect the full failed step log and repair the actual cause. Do not treat the test-only #48692938456 host run as an image build.
-2. Confirm `main` is the documentation descendant of `95c3467f4baa491ac524aa4bcec8c10491865859` and the frozen backup still equals `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-3. Continue with a distinct caller-backed service-lifecycle or network/router-state defect. Do not repeat the just-closed WDS/APCLI review or the notification queue race review without new evidence.
+1. Verify the AI handoff documentation workflow for this checkpoint's new documentation-only commit; inspect any failure rather than assuming it passed.
+2. Re-fetch `main` and confirm the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+3. Continue with a distinct caller-backed service-lifecycle or network/router-state defect. Do not repeat the closed WDS/APCLI review or notification queue race review without new evidence.
 
 ## Safe handoff constraints
 - Preserve the legacy WAN restart API wrapper for compatibility.
