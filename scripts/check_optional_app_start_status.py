@@ -1810,12 +1810,13 @@ def check_optional_daemon_stop_errno_preservation():
     assert "returnscan_error>0?scan_error:EIO;" in compact_policy
     assert "returnEBUSY;" in compact_policy
 
+    compact_test = "".join(test.split())
     for token in (
         "test_stop_failure_preserves_primary_errno",
         "EPERM,PROCESS_PRESENCE_UNKNOWN,EACCES",
         "PROCESS_PRESENCE_RUNNING,0)==EBUSY",
     ):
-        assert token in test, token
+        assert token in compact_test, token
 
     for function, launcher in (
         ("stop_vlmcsd(void)", 'eval("/usr/bin/vlmcsd.sh","stop")'),

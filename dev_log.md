@@ -1,3 +1,10 @@
+## 2026-12-11 — Normalize whitespace in optional-daemon errno regression contract
+
+- Exact-head Process inventory and lifecycle run #48714098430 on `e41752afadc7182f5b6844666bf9375e703169ab` compiled and ran the updated GNU89 ASan/UBSan optional-daemon policy test successfully, then failed only in the Python source checker because its test-case token comparison did not remove C formatting whitespace.
+- Normalize the policy-test source before checking multi-line assertion tokens. The production logic is unchanged; the next exact-head process-lifecycle run must verify the corrected source contract.
+
+---
+
 ## 2026-12-11 — Match the multiline optional-daemon stop definition in its source contract
 
 - Corrected the checker signature literal to use the actual newline and indentation in the C function definition. The prototype is single-line, so the multiline signature deliberately skips it and prevents the body extractor from binding to an unrelated later function.
