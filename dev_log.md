@@ -1,3 +1,10 @@
+## 2026-12-11 — Exercise Shadowsocks stop/restart/reserver status at the CLI boundary
+
+- Added a host regression that extracts and executes the real `case $1 in` CLI block with stubbed `ssp_close`, `ssp_start` and `ressp`. The three shutdown actions inject distinct statuses (61/62/63) and assert the exact status escapes while no cache drop or restart/reserver action runs.
+- The only test-harness substitution replaces the privileged `/proc/sys/vm/drop_caches` redirection with a log marker; the actual shutdown gates and action order remain the production source text. GNU shell syntax and exact-head Actions pending.
+
+---
+
 ## 2026-12-11 — Keep Shadowsocks CLI shutdown status through all actions
 
 - Exact-head Shadowsocks run #48721847219 on `eab13964ef36a0e1ccda69e6c68434ce7215c24b` passed shell syntax, startup/shutdown runtime, DNSMasq directive cleanup, process lifecycle and adblock publication tests; only the source checker failed because its old CLI assertion still required `if ! ssp_close; then exit 1`.

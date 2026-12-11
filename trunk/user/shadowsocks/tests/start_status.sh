@@ -625,3 +625,55 @@ not_called stop_dns_proxy
 not_called start_dns_proxy
 
 echo "Shadowsocks DNS proxy preflight regression: PASS"
+
+# Execute the actual CLI case statement with controlled service stubs. Replace
+# only the privileged cache-drop redirection so the stop gate is testable on a
+# host runner without touching /proc.
+case_line=$(grep -n '^case \\$1 in
+ "$SCRIPT" | cut -d: -f1)
+[ -n "$case_line" ] || fail "cannot locate Shadowsocks CLI case statement"
+CLI_ACTIONS="$TMP_DIR/shadowsocks-cli-actions.sh"
+cat > "$CLI_ACTIONS" <<'EOF_CLI'
+#!/bin/sh
+: "${CALL_LOG:?}"
+ssp_close() {
+	printf '%s\\n' ssp_close >> "$CALL_LOG"
+	return "$MOCK_CLOSE_STATUS"
+}
+ssp_start() {
+	printf '%s\\n' ssp_start >> "$CALL_LOG"
+	return 0
+}
+ressp() {
+	printf '%s\\n' ressp >> "$CALL_LOG"
+	return 0
+}
+EOF_CLI
+sed -n "${case_line},/^esac$/p" "$SCRIPT" |
+	sed 's#echo 3 > /proc/sys/vm/drop_caches#echo drop_caches >> "$CALL_LOG"#g' >> "$CLI_ACTIONS"
+
+expect_cli_shutdown_status() {
+	action=$1
+	expected=$2
+	: > "$CALL_LOG"
+	if MOCK_CLOSE_STATUS="$expected" CALL_LOG="$CALL_LOG" \
+		sh "$CLI_ACTIONS" "$action" >/dev/null 2>&1; then
+		actual=0
+	else
+		actual=$?
+	fi
+	[ "$actual" -eq "$expected" ] ||
+		fail "$action CLI returned $actual, expected exact shutdown status $expected"
+	[ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq 1 ] ||
+		fail "$action CLI performed follow-up work after shutdown failure"
+	called ssp_close
+	not_called ssp_start
+	not_called ressp
+	not_called drop_caches
+}
+
+expect_cli_shutdown_status stop 61
+expect_cli_shutdown_status restart 62
+expect_cli_shutdown_status reserver 63
+
+echo "Shadowsocks CLI shutdown status regression: PASS"
