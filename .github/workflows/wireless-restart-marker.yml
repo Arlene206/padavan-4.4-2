@@ -295,7 +295,7 @@ jobs:
           auth_start = peer_policy.index("*auth_start_status = operations->start_authenticator(context)")
           peer_restore_policy = peer_policy[policy_start:]
           assert failed_restore < cleanup < auth_start
-          assert "return wireless_restart_rollback_status(" in peer_restore_policy[cleanup:auth_start]
+          assert "return wireless_restart_rollback_status(" in peer_policy[cleanup:auth_start]
           assert "test_dbdc_peer_restore_runs_auth_and_preserves_restore_error" in peer_tests
           assert "incomplete_operations.fail_closed = NULL" in peer_tests
 
