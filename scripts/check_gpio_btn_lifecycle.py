@@ -256,6 +256,25 @@ for marker in (
 ):
     assert marker in wan_toggle_test, marker
 assert "wan_button_toggle_policy.c" in workflow
+# Do not discard the final status of state-changing WAN/shutdown button actions.
+result_logger = function_body(btn_action, "ez_action_log_failure(")
+assert "if (status != 0)" in result_logger
+assert '"Button action %s failed (status=%d)"' in result_logger
+for action, signature, call in (
+    ("WAN disconnect", "ez_action_wan_down(void)", "status = stop_wan();"),
+    ("WAN reconnect", "ez_action_wan_reconnect(void)", "status = full_restart_wan();"),
+):
+    action_body = function_body(btn_action, signature)
+    assert call in action_body
+    assert 'ez_action_log_failure("' + action + '", status);' in action_body
+toggle_action = function_body(btn_action, "ez_action_wan_toggle(void)")
+assert toggle_action.count("ez_action_log_failure(") == 2
+assert toggle_action.count("status = stop_wan();") == 1
+assert toggle_action.count("status = full_restart_wan();") == 1
+shutdown_action = function_body(btn_action, "ez_action_shutdown(void)")
+assert "status = sys_stop();" in shutdown_action
+assert 'ez_action_log_failure("shutdown", status);' in shutdown_action
+
 long_event = function_body(btn_action, "void\nbtn_event_long(int btn_id)")
 assert "case 15: // Reset settings" in long_event
 assert "btn_reset_action();" in long_event

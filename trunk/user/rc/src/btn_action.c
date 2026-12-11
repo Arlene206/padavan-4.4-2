@@ -134,25 +134,39 @@ ez_action_router_mode_allowed(const char *action)
 }
 
 static void
+ez_action_log_failure(const char *action, int status)
+{
+	if (status != 0)
+		logmessage("gpio_btn", "Button action %s failed (status=%d)",
+			   action, status);
+}
+
+static void
 ez_action_wan_down(void)
 {
+	int status;
+
 	if (!ez_action_router_mode_allowed("WAN disconnect"))
 		return;
 
 	logmessage("gpio_btn", "Perform ez-button %s...", "WAN disconnect");
 
-	stop_wan();
+	status = stop_wan();
+	ez_action_log_failure("WAN disconnect", status);
 }
 
 static void
 ez_action_wan_reconnect(void)
 {
+	int status;
+
 	if (!ez_action_router_mode_allowed("WAN reconnect"))
 		return;
 
 	logmessage("gpio_btn", "Perform ez-button %s...", "WAN reconnect");
 
-	full_restart_wan();
+	status = full_restart_wan();
+	ez_action_log_failure("WAN reconnect", status);
 }
 
 static void
@@ -191,19 +205,24 @@ ez_action_wan_toggle(void)
 
 	if (should_disconnect) {
 		logmessage("gpio_btn", "Perform ez-button %s...", "WAN disconnect");
-		stop_wan();
+		status = stop_wan();
+		ez_action_log_failure("WAN disconnect", status);
 	} else {
 		logmessage("gpio_btn", "Perform ez-button %s...", "WAN reconnect");
-		full_restart_wan();
+		status = full_restart_wan();
+		ez_action_log_failure("WAN reconnect", status);
 	}
 }
 
 static void
 ez_action_shutdown(void)
 {
+	int status;
+
 	logmessage("gpio_btn", "Perform ez-button %s...", "shutdown");
 
-	sys_stop();
+	status = sys_stop();
+	ez_action_log_failure("shutdown", status);
 }
 
 static void
