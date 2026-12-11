@@ -163,8 +163,14 @@ firewall_wrapper = compact(body(NET, "restart_firewall(void)"))
 assert "return restart_firewall_with_upnp_lifecycle_lock();" in firewall_wrapper
 
 guarded_firewall_restart = compact(
-    body(SERVICES, "restart_firewall_with_upnp_lifecycle_lock(void)")
+    body(
+        SERVICES,
+        "restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)",
+    )
 )
+assert "if (firewall_rules_status_out)" in guarded_firewall_restart
+assert "*firewall_rules_status_out = preflight_status;" in guarded_firewall_restart
+assert "*firewall_rules_status_out = firewall_status;" in guarded_firewall_restart
 assert "miniupnpd_lifecycle_lock_acquire()" in guarded_firewall_restart
 assert "miniupnpd_process_presence(&scan_error)" in guarded_firewall_restart
 assert "miniupnpd_firewall_restart_preflight_status(" in guarded_firewall_restart
