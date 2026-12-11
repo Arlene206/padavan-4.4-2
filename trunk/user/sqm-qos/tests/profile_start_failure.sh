@@ -52,6 +52,7 @@ run_profile_failure_test() {
         . "$SQM_LIB_DIR/$profile"
 
         IFACE=eth0
+        SCRIPT=$profile
         DEV=
         UPLINK=10000
         DOWNLINK=0
