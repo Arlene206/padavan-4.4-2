@@ -3356,7 +3356,7 @@ jobs:
           full_wan_requiesce_return = full_wan_restart.index(
               "return switch_vlan_status;", full_wan_requiesce
           )
-          full_wan_start = full_wan_restart.index("status = start_wan();")
+          full_wan_start = full_wan_restart.index("wan_start_status = start_wan();")
           assert full_wan_vlan_apply < full_wan_vlan_failure < full_wan_requiesce
           assert full_wan_requiesce < full_wan_requiesce_return < full_wan_start
           assert "WAN PHY quiesce retry also failed after VLAN reconfiguration error" in full_wan_restart
@@ -3379,10 +3379,10 @@ jobs:
           assert "test_runtime_vlan_failure_retries_wan_quiesce();" in bridge_init_regression
           assert "status = add_static_lan_routes(IFNAME_BR);" in full_wan_restart
           assert "static LAN routes could not be restored" in full_wan_restart
-          assert full_wan_restart.index("return status;") < full_wan_restart.index("status = start_wan();")
+          assert full_wan_restart.index("return status;") < full_wan_restart.index("wan_start_status = start_wan();")
           assert "status = phy_clear_mac_table();" in full_wan_restart
           assert "switch MAC table could not be cleared" in full_wan_restart
-          assert full_wan_restart.index("switch MAC table could not be cleared") < full_wan_restart.index("status = start_wan();")
+          assert full_wan_restart.index("switch MAC table could not be cleared") < full_wan_restart.index("wan_start_status = start_wan();")
           l2tp_start_merge_compact = " ".join(l2tp_start_merge.split())
           assert "get_nvram_match_checked_status(" in l2tp_start_merge
           assert '"l2tp_srv_t", "1", &l2tp_enabled' in l2tp_start_merge_compact

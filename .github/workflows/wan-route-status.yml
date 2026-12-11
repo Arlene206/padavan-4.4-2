@@ -929,7 +929,7 @@ jobs:
               "returnstatus;", full_wan_restore_guard
           )
           full_wan_start = full_wan_restart_compact.index(
-              "status=start_wan();", full_wan_restore_return
+              "wan_start_status=start_wan();", full_wan_restore_return
           )
           assert full_wan_vlan < full_wan_restore < full_wan_restore_guard
           assert full_wan_restore_guard < full_wan_restore_return < full_wan_start
