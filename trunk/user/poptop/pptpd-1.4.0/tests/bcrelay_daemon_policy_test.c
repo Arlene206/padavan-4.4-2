@@ -298,7 +298,7 @@ test_fork_daemon_parent_accepts_completed_child_setup(void)
         }
 
         close(descriptors[1]);
-        result = bcrelay_daemon_read_child_status(
+        result = bcrelay_daemon_read_fork_status(
                 descriptors[0], &child_errno);
         assert(result == 0);
         assert(child_errno == 0);
