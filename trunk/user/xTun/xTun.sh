@@ -12,6 +12,9 @@ BLACK_LIST=$(nvram get xTun_black_list)
 
 IP_ROUTE_TABLE=xTun
 IP_ROUTE_TABLE_ID=200
+# Kept as a fixed production root; host tests replace this shell variable
+# after sourcing so no writes are made to the host's procfs.
+XTUN_PROC_CONF_ROOT=/proc/sys/net/ipv4/conf
 FWMARK="0x023/0x023"
 SETNAME=wall
 CHAIN=xTun
@@ -94,44 +97,45 @@ restart() {
 }
 
 net_start() {
-    sysctl -w net.ipv4.ip_forward=1 >/dev/null
+    sysctl -w net.ipv4.ip_forward=1 >/dev/null || return $?
 
-    for f in /proc/sys/net/ipv4/conf/*/rp_filter; do
-        echo 0 > $f
+    for f in "$XTUN_PROC_CONF_ROOT"/*/rp_filter; do
+        [ -f "$f" ] || continue
+        printf '0\n' > "$f" || return $?
     done
 
-    iptables -t nat -N $CHAIN >/dev/null 2>&1 || (
-        iptables -t nat -D POSTROUTING -j $CHAIN
-        iptables -t nat -F $CHAIN
-        iptables -t nat -Z $CHAIN
-    )
-    iptables -t nat -A $CHAIN -o $IFACE -j MASQUERADE
-    iptables -t nat -A POSTROUTING -j $CHAIN
+    if ! iptables -t nat -N "$CHAIN" >/dev/null 2>&1; then
+        iptables -t nat -D POSTROUTING -j "$CHAIN" >/dev/null 2>&1 || :
+        iptables -t nat -F "$CHAIN" || return $?
+        iptables -t nat -Z "$CHAIN" || return $?
+    fi
+    iptables -t nat -A "$CHAIN" -o "$IFACE" -j MASQUERADE || return $?
+    iptables -t nat -A POSTROUTING -j "$CHAIN" || return $?
 
-    iptables -N $CHAIN >/dev/null 2>&1 || (
-        iptables -D FORWARD -j $CHAIN
-        iptables -F $CHAIN
-        iptables -Z $CHAIN
-    )
-    iptables -I $CHAIN 1 -i $IFACE -m state --state RELATED,ESTABLISHED -j ACCEPT
-    iptables -I $CHAIN 1 -o $IFACE -j ACCEPT
-    iptables -I FORWARD -j $CHAIN
+    if ! iptables -N "$CHAIN" >/dev/null 2>&1; then
+        iptables -D FORWARD -j "$CHAIN" >/dev/null 2>&1 || :
+        iptables -F "$CHAIN" || return $?
+        iptables -Z "$CHAIN" || return $?
+    fi
+    iptables -I "$CHAIN" 1 -i "$IFACE" -m state --state RELATED,ESTABLISHED -j ACCEPT || return $?
+    iptables -I "$CHAIN" 1 -o "$IFACE" -j ACCEPT || return $?
+    iptables -I FORWARD -j "$CHAIN" || return $?
 
-    iptables -t mangle -N $CHAIN >/dev/null 2>&1 || (
-        iptables -t mangle -D PREROUTING -j $CHAIN
-        iptables -t mangle -D OUTPUT -j $CHAIN
-        iptables -t mangle -F $CHAIN
-        iptables -t mangle -Z $CHAIN
-    )
-    ipset -N $SETNAME iphash -exist
-    iptables -t mangle -A $CHAIN -m set --match-set $SETNAME dst -j MARK --set-mark $FWMARK
-    iptables -t mangle -A PREROUTING -j $CHAIN
-    iptables -t mangle -A OUTPUT -j $CHAIN
+    if ! iptables -t mangle -N "$CHAIN" >/dev/null 2>&1; then
+        iptables -t mangle -D PREROUTING -j "$CHAIN" >/dev/null 2>&1 || :
+        iptables -t mangle -D OUTPUT -j "$CHAIN" >/dev/null 2>&1 || :
+        iptables -t mangle -F "$CHAIN" || return $?
+        iptables -t mangle -Z "$CHAIN" || return $?
+    fi
+    ipset -N "$SETNAME" iphash -exist || return $?
+    iptables -t mangle -A "$CHAIN" -m set --match-set "$SETNAME" dst -j MARK --set-mark "$FWMARK" || return $?
+    iptables -t mangle -A PREROUTING -j "$CHAIN" || return $?
+    iptables -t mangle -A OUTPUT -j "$CHAIN" || return $?
 
-    xTun_rule_ids=`ip rule list | grep "lookup $IP_ROUTE_TABLE" | sed 's/://g' | awk '{print $1}'`
-    for rule_id in $xTun_rule_ids
-    do
-        ip rule del prio $rule_id
+    xTun_rule_list=$(ip rule list) || return $?
+    xTun_rule_ids=$(printf '%s\n' "$xTun_rule_list" | awk -v table="$IP_ROUTE_TABLE" 'index($0, "lookup " table) { id=$1; sub(/:$/, "", id); print id }') || return $?
+    for rule_id in $xTun_rule_ids; do
+        ip rule del prio "$rule_id" || return $?
     done
 
     # grep -q $IP_ROUTE_TABLE /etc/iproute2/rt_tables
@@ -139,11 +143,27 @@ net_start() {
     #     echo "$IP_ROUTE_TABLE_ID $IP_ROUTE_TABLE" >> /etc/iproute2/rt_tables
     # fi
 
-    ip route add default dev $IFACE table $IP_ROUTE_TABLE_ID
-    ip route list | grep -q "$DNS dev $IFACE" || ip route add $DNS dev $IFACE
-    ip rule list | grep -q "fwmark $FWMARK lookup $IP_ROUTE_TABLE_ID" || ip rule add fwmark $FWMARK table $IP_ROUTE_TABLE_ID
+    ip route add default dev "$IFACE" table "$IP_ROUTE_TABLE_ID" || return $?
+    xTun_route_list=$(ip route list) || return $?
+    if printf '%s\n' "$xTun_route_list" | grep -F -q "$DNS dev $IFACE"; then
+        :
+    else
+        xTun_route_match_status=$?
+        [ "$xTun_route_match_status" -eq 1 ] || return "$xTun_route_match_status"
+        ip route add "$DNS" dev "$IFACE" || return $?
+    fi
 
-    ip route flush cache
+    xTun_rule_list=$(ip rule list) || return $?
+    if printf '%s\n' "$xTun_rule_list" | grep -F -q "fwmark $FWMARK lookup $IP_ROUTE_TABLE_ID"; then
+        :
+    else
+        xTun_rule_match_status=$?
+        [ "$xTun_rule_match_status" -eq 1 ] || return "$xTun_rule_match_status"
+        ip rule add fwmark "$FWMARK" table "$IP_ROUTE_TABLE_ID" || return $?
+    fi
+
+    ip route flush cache || return $?
+    return 0
 }
 
 net_stop() {

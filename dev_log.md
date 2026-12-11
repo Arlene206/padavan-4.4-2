@@ -1,3 +1,13 @@
+## 2026-12-11 — Make xTun network setup fail on its first incomplete operation
+
+- A caller-backed P1 defect appeared in the new xTun lifecycle path: `start()` now checks `net_start`, but the production `net_start()` ignored the status of sysctl, rp_filter writes, iptables/ipset and route commands, then returned the status of its final `ip route flush cache`. A failed firewall installation could therefore be reported as successful and prevent the caller's rollback.
+- Added immediate status propagation for the ordered network setup, checked procfs writes, quoted interface/rule arguments, and checked route/rule discovery before mutation. Existing-chain reset operations are checked instead of allowing a later success to hide a failed flush/zero.
+- Extended the xTun lifecycle fixture to call the real production `net_start()` against a temporary procfs root and injected command stubs. An injected NAT rule failure (status 53) must be returned unchanged and must prevent later POSTROUTING/routing operations; the ordinary start orchestration still uses its separate injected `net_start` stub.
+- Parent main SHA: 21ed8de70520dfbca17a8e2519aa1dada1fdacfa. Exact xTun lifecycle, Process inventory and XY-C1 validation are required on the new SHA. No local checkout or firmware build claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Keep the Adbyby firewall fixture compatible with checked NVRAM
 
 - Exact-SHA Adbyby run #48763035040 on 91d44f1 passed the newly added checked-selector regression and all earlier lifecycle, process-identity, download and DNS publication tests, then stopped in `firewall_snapshot.sh` after the firewall/ipset postcondition marker.

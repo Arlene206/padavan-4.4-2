@@ -39,6 +39,54 @@ fail() {
 set --
 . "$SCRIPT"
 
+# Exercise the production network setup before replacing net_start with the
+# lifecycle orchestrator stub below. The procfs root is redirected only
+# inside this host fixture; command functions inject a deterministic iptables
+# failure so a later successful route flush cannot hide it.
+XTUN_PROC_CONF_ROOT="$TMP_DIR/proc-conf"
+mkdir -p "$XTUN_PROC_CONF_ROOT/lo"
+printf '1\n' > "$XTUN_PROC_CONF_ROOT/lo/rp_filter"
+XTUN_NETWORK_LOG="$TMP_DIR/network-commands"
+: > "$XTUN_NETWORK_LOG"
+sysctl() {
+    printf 'sysctl %s\n' "$*" >> "$XTUN_NETWORK_LOG"
+    return 0
+}
+iptables() {
+    printf 'iptables %s\n' "$*" >> "$XTUN_NETWORK_LOG"
+    [ "${XTUN_FAIL_MATCH:-}" != "$*" ] || return "${XTUN_FAIL_STATUS:-53}"
+    return 0
+}
+ipset() {
+    printf 'ipset %s\n' "$*" >> "$XTUN_NETWORK_LOG"
+    return 0
+}
+ip() {
+    printf 'ip %s\n' "$*" >> "$XTUN_NETWORK_LOG"
+    case "$*" in
+        "rule list"|"route list") return 0 ;;
+        *) return 0 ;;
+    esac
+}
+XTUN_FAIL_MATCH='-t nat -A xTun -o tun0 -j MASQUERADE'
+XTUN_FAIL_STATUS=53
+if net_start; then
+    fail "net_start hid a failed NAT rule installation"
+else
+    network_status=$?
+    [ "$network_status" -eq 53 ] || fail "net_start changed NAT rule error to $network_status"
+fi
+grep -Fqx 'iptables -t nat -A xTun -o tun0 -j MASQUERADE' "$XTUN_NETWORK_LOG" ||
+    fail "net_start did not reach the injected NAT rule failure"
+! grep -Fq 'iptables -t nat -A POSTROUTING -j xTun' "$XTUN_NETWORK_LOG" ||
+    fail "net_start continued after the NAT rule failure"
+! grep -q '^ip ' "$XTUN_NETWORK_LOG" ||
+    fail "net_start mutated routes after the NAT rule failure"
+[ "$(cat "$XTUN_PROC_CONF_ROOT/lo/rp_filter")" = "0" ] ||
+    fail "net_start did not apply the rp_filter setting through the test root"
+unset XTUN_FAIL_MATCH XTUN_FAIL_STATUS
+echo "xTun network start propagates first firewall setup failure: PASS"
+
 xTun() {
     printf 'XTUN_CALL\n' >> "$EVENT_LOG"
     for arg do printf 'XTUN_ARG:%s\n' "$arg" >> "$EVENT_LOG"; done
