@@ -1,3 +1,13 @@
+## 2026-12-11 — Make xTun default-route setup idempotent and interface-exact
+
+- net_start() unconditionally added the policy-table default route, so repeated starts or partially retained routing could fail with EEXIST. It now queries the target table and adds only when an exact "default ... dev <IFACE>" entry is absent.
+- net_stop() previously used substring matching for "default dev $IFACE", which could confuse tun0x with tun0. Start/stop now share an iproute2 field matcher for the exact default destination and device token; query failures propagate rather than being treated as absence.
+- Regressions cover a near-match interface, idempotent repeated start, exact route deletion and a failed route-table snapshot (status 68) blocking both insertion and deletion.
+- Parent SHA: 19d5ee6cd5793019652bce96d1989591bcbcea68. xTun #48769837083, Process #48769837153 and AI #48769837117 PASS. XY-C1 #48769837195 was in progress before firmware-input detection; Build/TRX/artifact pending. This source SHA requires its own exact firmware run.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Match xTun fwmark rules using canonical exact tokens
 
 - xTun passed `0x023/0x023` to iproute2, but the bundled 5.12 formatter prints the same 32-bit value as `0x23/0x23`. The literal grep therefore missed the already-installed rule and could add duplicates on each start; its table substring check could also accept `lookup 2001`.

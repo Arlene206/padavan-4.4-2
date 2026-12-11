@@ -1,6 +1,6 @@
 ## 2026-12-11 — xTun route and policy-rule identity
 
-- Firewall-chain reuse and DNS destination/device matching are guarded; fwmark is normalized to iproute2's `0x23/0x23` output and matched with exact lookup-table tokens. Host checks through `5cc37b8` PASS; this source slice awaits exact-head CI. XY-C1 L3 remains unverified.
+- Firewall-chain reuse, DNS destination/device identity, canonical fwmark/table matching and idempotent default-route ownership are hardened. Exact 19d xTun/Process/AI checks PASS; XY-C1 not yet through input detection. Current default-route source slice awaits exact-head CI and firmware Build/TRX/artifact validation.
 
 ---
 

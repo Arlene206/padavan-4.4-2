@@ -82,6 +82,13 @@ ip() {
             [ -z "${XTUN_IP_RULE_LIST:-}" ] || printf '%s\n' "$XTUN_IP_RULE_LIST"
             return 0
             ;;
+        "route list table 200")
+            if [ "${XTUN_IP_ROUTE_TABLE_STATUS:-0}" -ne 0 ]; then
+                return "$XTUN_IP_ROUTE_TABLE_STATUS"
+            fi
+            [ -z "${XTUN_IP_ROUTE_TABLE_LIST:-}" ] || printf '%s\n' "$XTUN_IP_ROUTE_TABLE_LIST"
+            return 0
+            ;;
         "route list")
             [ -z "${XTUN_IP_ROUTE_LIST:-}" ] || printf '%s\n' "$XTUN_IP_ROUTE_LIST"
             return 0
@@ -304,6 +311,80 @@ grep -Fqx 'ip rule add fwmark 0x23/0x23 table 200' "$XTUN_NETWORK_LOG" ||
 unset XTUN_IP_RULE_LIST
 echo "xTun fwmark route lookup matches exact normalized iproute2 tokens: PASS"
 echo "xTun DNS route detection matches exact destination and device tokens: PASS"
+
+# Default-route operations must match an exact "dev" token and be idempotent.
+XTUN_IP_ROUTE_TABLE_LIST='default dev tun0x scope link'
+export XTUN_IP_ROUTE_TABLE_LIST
+: > "$XTUN_NETWORK_LOG"
+if net_start; then
+    :
+else
+    network_status=$?
+    fail "net_start rejected a near-match default route: $network_status"
+fi
+grep -Fqx 'ip route add default dev tun0 table 200' "$XTUN_NETWORK_LOG" ||
+    fail "net_start mistook a prefix interface for its default route"
+
+XTUN_IP_ROUTE_TABLE_LIST='default dev tun0 scope link'
+export XTUN_IP_ROUTE_TABLE_LIST
+: > "$XTUN_NETWORK_LOG"
+if net_start; then
+    :
+else
+    network_status=$?
+    fail "net_start rejected an exact existing default route: $network_status"
+fi
+! grep -Fq 'ip route add default dev tun0 table 200' "$XTUN_NETWORK_LOG" ||
+    fail "net_start duplicated its existing default route"
+
+XTUN_IP_ROUTE_TABLE_LIST='default dev tun0x scope link'
+export XTUN_IP_ROUTE_TABLE_LIST
+: > "$XTUN_NETWORK_LOG"
+if net_stop; then
+    :
+else
+    network_status=$?
+    fail "net_stop rejected a near-match default route: $network_status"
+fi
+! grep -Fq 'ip route del default dev tun0 table 200' "$XTUN_NETWORK_LOG" ||
+    fail "net_stop attempted to delete a default route on a different interface"
+
+XTUN_IP_ROUTE_TABLE_LIST='default dev tun0 scope link'
+export XTUN_IP_ROUTE_TABLE_LIST
+: > "$XTUN_NETWORK_LOG"
+if net_stop; then
+    :
+else
+    network_status=$?
+    fail "net_stop failed to delete its exact default route: $network_status"
+fi
+grep -Fqx 'ip route del default dev tun0 table 200' "$XTUN_NETWORK_LOG" ||
+    fail "net_stop did not delete its exact default route"
+
+# A failed route-table snapshot is an error, not proof the route is absent.
+XTUN_IP_ROUTE_TABLE_STATUS=68
+export XTUN_IP_ROUTE_TABLE_STATUS
+: > "$XTUN_NETWORK_LOG"
+if net_start; then
+    fail "net_start treated a failed route-table query as an absent default route"
+else
+    network_status=$?
+    [ "$network_status" -eq 68 ] || fail "net_start changed route-table query status to $network_status"
+fi
+! grep -Fq 'ip route add default dev tun0 table 200' "$XTUN_NETWORK_LOG" ||
+    fail "net_start mutated default routing after route-table query failure"
+: > "$XTUN_NETWORK_LOG"
+if xtun_delete_default_route; then
+    fail "net_stop treated a failed route-table query as an absent route"
+else
+    network_status=$?
+    [ "$network_status" -eq 68 ] || fail "net_stop changed route-table query status to $network_status"
+fi
+! grep -Fq 'ip route del default dev tun0 table 200' "$XTUN_NETWORK_LOG" ||
+    fail "net_stop deleted a default route without a successful snapshot"
+unset XTUN_IP_ROUTE_TABLE_STATUS XTUN_IP_ROUTE_TABLE_LIST
+echo "xTun default-route matching is exact, idempotent and fail-closed: PASS"
+
 
 
 

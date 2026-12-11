@@ -218,7 +218,14 @@ net_start() {
     #     echo "$IP_ROUTE_TABLE_ID $IP_ROUTE_TABLE" >> /etc/iproute2/rt_tables
     # fi
 
-    ip route add default dev "$IFACE" table "$IP_ROUTE_TABLE_ID" || return $?
+    xTun_default_route_list=$(ip route list table "$IP_ROUTE_TABLE_ID") || return $?
+    if xtun_route_list_has_default_device "$xTun_default_route_list" "$IFACE"; then
+        :
+    else
+        xtun_default_route_match_status=$?
+        [ "$xtun_default_route_match_status" -eq 1 ] || return "$xtun_default_route_match_status"
+        ip route add default dev "$IFACE" table "$IP_ROUTE_TABLE_ID" || return $?
+    fi
     xTun_route_list=$(ip route list) || return $?
     if xtun_route_list_has_dns_interface "$xTun_route_list" "$DNS" "$IFACE"; then
         :
@@ -252,6 +259,24 @@ xtun_route_list_has_dns_interface() {
         -v destination="$xtun_route_destination" \
         -v device="$xtun_route_device" '
         $1 == destination {
+            for (i = 2; i < NF; i++) {
+                if ($i == "dev" && $(i + 1) == device) {
+                    found = 1
+                    break
+                }
+            }
+        }
+        END { exit(found ? 0 : 1) }
+    '
+}
+
+# Match an iproute2 default route only when its dev token is exact.
+xtun_route_list_has_default_device() {
+    xtun_default_route_snapshot=$1
+    xtun_default_route_device=$2
+    printf '%s\n' "$xtun_default_route_snapshot" | awk \
+        -v device="$xtun_default_route_device" '
+        $1 == "default" {
             for (i = 2; i < NF; i++) {
                 if ($i == "dev" && $(i + 1) == device) {
                     found = 1
@@ -367,7 +392,7 @@ xtun_clear_iptables_chain() {
 
 xtun_delete_default_route() {
     xtun_routes=$(ip route list table "$IP_ROUTE_TABLE_ID") || return $?
-    if printf '%s\n' "$xtun_routes" | grep -F -q -e "default dev $IFACE"; then
+    if xtun_route_list_has_default_device "$xtun_routes" "$IFACE"; then
         ip route del default dev "$IFACE" table "$IP_ROUTE_TABLE_ID" >/dev/null 2>&1 || return $?
     else
         xtun_match_status=$?
