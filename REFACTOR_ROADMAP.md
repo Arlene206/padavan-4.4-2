@@ -1,19 +1,7 @@
-## 2026-12-11 — LAN bridge-dependent service startup
+## 2026-12-11 — LAN bridge-bound service helper compile safety
 
-- All normal and rollback launches of infosvr, LLTD and networkmap now use the shared br0 readiness helper. The LAN wait checker whitespace contract is repaired; DNSMasq and WAN DHCP rollback contracts are aligned to the shared helper and its three stop-success predicates. Exact-head checks pending; XY-C1 L3 unverified.
+- Bridge readiness gating now uses `should_start_*` selectors distinct from the functions they invoke. Source checker pins the C identifier distinction; production-source cross-build and exact-head tests pending.
 
-
-## 2026-12-11 — BCrelay daemon startup handshake closed; exact XY-C1 L3 verified
-
-- Production/test baseline `1a264be6348dd8881caca20840970dcfadacb0e6` fixes the reversed vfork/fork status-reader mapping in `bcrelay.c`. The uClinux vfork+exec path retains EOF-as-success with `FD_CLOEXEC`; the fork fallback requires an explicit zero/error acknowledgement and rejects EOF without a record.
-- `8a0d6fb7f0974b2e1d8fa172e445eb94d70d60cc` binds the branch-specific readers in the source contract; the GNU89/ASan/UBSan policy tests cover exec EOF, reported child errno, explicit fork success and unreported fork-child exit.
-- Exact-head source checks on `1a264be6348dd8881caca20840970dcfadacb0e6`: PoPToP #48744619426 PASS; PID-file startup #48744619353 PASS; Process inventory #48744619305 PASS; NVRAM audit #48744619334 PASS.
-- XY-C1 #48744619292 on that exact production/test SHA: Build, TRX verification and artifact upload all PASS. Artifact #16499734682, 13,001,337 bytes, SHA-256 `a726d2bf0f31e783b7862310dcd9d5ca5238f7acb6e1520c245781b2c782067a`. L3 VERIFIED for this SHA only; physical-router L4 NOT VERIFIED.
-- Workflow-only validation head `f49c144b45f643eb43664af0647e533bdfd9ce1e`: PoPToP #48745904650 PASS, including the forced-`HAVE_FORK` syntax check (step 8); AI handoff #48745904661 PASS; HTTPD #48745904621 PASS; workflow-size guard #48745904722 PASS. The first forced-fork compile attempt #48745357140 failed on missing autoconf defines; the current compile command supplies `VERSION` and `PPTP_FACILITY`.
-- Next: inspect a distinct, unclosed P1 RC/PID 1 or service-lifecycle caller. The immediately preceding `start_services_once()` / `init_router()` aggregation trace found no new defect; do not repeat it or invent one.
-
-
----
 
 ## 2026-12-11 — LAN restart now fails closed across all interface-bound stop stages
 

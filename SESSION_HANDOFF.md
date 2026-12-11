@@ -1,5 +1,5 @@
 <!-- SESSION-UPDATE-2026-12-11-R16 -->
-# 2026-12-11 Session Handoff (R33; normalize bridge helper source assertion)
+# 2026-12-11 Session Handoff (R34; fix bridge helper C identifier shadowing)
 
 # Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -21,25 +21,23 @@
 - No local checkout/compiler test was performed in this environment. Do not claim local compilation or runtime validation.
 
 ## Active task
-LAN restart bridge-readiness gate:
-- Source SHA `e338b2294074af552972e727042c3daea25873bb`: LAN bridge/wireless workflow #48772716859 PASS; Process #48772716596 PASS; AI handoff #48772716732 PASS; AP/router status consumer #48772716450 PASS.
-- Follow-up source review found four additional rollback branches, so SHA `4bdab38a338130bbd6b8e986d39d83a7f8632671` centralized all five launch groups in lan_restart_start_ready_bridge_services(). It preserves per-service stop-success predicates and checks LAN readiness before each restart.
-- Exact 4bd LAN workflow #48773258676: GNU89 bridge policy compile/run PASS and shared wait regression PASS; source-contract step FAILED on a whitespace-sensitive assertion for the normal helper call (the source code and five-call-site/rollback-predicate checks were already reached before this assertion). This is a test assertion formatting failure, not a C compile/test failure.
-- Exact 4bd Process inventory #48773258908 PASS; AI handoff #48773258369 PASS. XY-C1 #48773259164 was still running at Build XY-C1; TRX/artifact pending.
-- This commit normalizes the compact-source assertion to account for the whitespace inserted when the Python checker joins C lines. Exact-head CI for this correction is pending. No local compile/test or router validation claim.
+LAN restart bridge-readiness helper — C compile blocker corrected:
+- Exact SHA `e1ef76062a08682bff0e26da0514d99dae28fa2f`: LAN bridge/wireless workflow #48773536344 PASS (GNU89 bridge C policy test, shared EINTR wait regression and source-contract checker); AI handoff #48773536358 PASS. The source-change firmware build was not run by this checker/docs-only commit.
+- A production C defect was found in the new bridge helper: boolean parameters named `start_lltd`, `start_infosvr` and `start_networkmap` shadowed global function identifiers with the same names. The expressions `start_lltd()`, `start_infosvr()` and `start_networkmap(1)` would attempt to call integer parameters and fail compilation of net_lan.c.
+- This commit renames only the selector parameters to `should_start_*`, keeping function calls and per-branch restore predicates unchanged. The source-contract workflow now explicitly forbids these three shadowing declarations.
+- Exact-head LAN, full firmware Build/TRX/artifact and physical-router checks for this correction are pending. No local compile or router test is claimed.
 
 ## Verification boundary
-- Exact SHA `4bdab38a338130bbd6b8e986d39d83a7f8632671`: Process inventory #48773258908 PASS; AI handoff #48773258369 PASS; AP/router consumer status #48773258564 PASS.
-- LAN bridge/wireless workflow #48773258676 FAIL at the final Python source-contract assertion; GNU89 policy and EINTR wait regressions had passed. Root cause: expected call text omitted the space after the opening parenthesis after whitespace normalization.
-- XY-C1 #48773259164 was IN_PROGRESS during Build; TRX verification and artifact upload not reached. Firmware L3 not verified.
-- The current test-assertion correction needs exact-head LAN bridge/wait, Process, AI and XY-C1 validation. Physical-router L4 NOT VERIFIED.
+- Exact SHA `e1ef76062a08682bff0e26da0514d99dae28fa2f`: LAN bridge/wireless #48773536344 PASS; AI handoff #48773536358 PASS.
+- 4bd LAN run #48773258676 failed only on the preceding whitespace-normalization source assertion after both GNU89 and EINTR C tests passed. e1ef corrected that assertion and its exact-head LAN workflow passed.
+- Current production-source correction requires exact-head LAN source-contract and a real firmware cross-build. Firmware L3 and physical-router L4 remain unverified.
 - No local shell, cross-compile or hardware test claim.
 
 ## Exact first action for the next GPT
-1. Inspect exact-head LAN bridge/wireless wait, Process inventory, AI handoff and XY-C1 runs for the whitespace-normalized source assertion fix; diagnose any first failure.
-2. Verify that all five helper call sites remain guarded and all four rollback paths retain rc_service_restart_after_stop() predicates. Distinguish host-only status from firmware Build/TRX/artifact.
-3. Continue with a distinct caller-backed LAN/WAN lifecycle issue only after the gate; avoid repeating closed wireless restart and xTun route ownership scans.
-4. Use one complete Git tree and one atomic commit per logical change, then update main non-forced with expected SHA. Never force-push or modify the frozen backup; do not claim local or hardware tests.
+1. Inspect exact-head LAN bridge/wireless and AI handoff Actions for the C identifier-shadow fix; diagnose any failed source or compile gate.
+2. Confirm the helper's three selector parameters remain distinct from the three called functions and all five normal/rollback call sites preserve the readiness gate and stop-success predicates.
+3. Follow the relevant XY-C1 workflow for this production-source commit through Build, TRX verification and artifact upload; don't treat host-only checks as firmware L3.
+4. Continue with a distinct caller-backed LAN/WAN lifecycle defect after validation. Use one full Git tree and one atomic commit per task, expected-SHA non-forced main update, no force-push, no frozen-backup changes and no unverified test claims.
 
 ## Whole-repository status pointer
 - REFACTOR_ROADMAP.md remains the module dashboard and priority queue; preserve its complete status matrix and hard size limit.

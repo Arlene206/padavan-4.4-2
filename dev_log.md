@@ -1,3 +1,12 @@
+## 2026-12-11 — Fix bridge helper function-name shadowing
+
+- C source review found the bridge helper's integer selector parameters were named `start_lltd`, `start_infosvr` and `start_networkmap`, identical to the functions the helper calls. Those parameters shadowed the functions in C's ordinary identifier namespace, making the call expressions invalid.
+- Rename the selectors to `should_start_lltd`, `should_start_infosvr` and `should_start_networkmap`; preserve actual function calls and all caller stop predicates. Add source-contract assertions against the shadowing declarations.
+- Parent SHA: `f0e40c98e5cc7ede6fa05667baf1be2df1fd6ce2`. Exact parent LAN workflow #48773536344 PASS and AI handoff #48773536358 PASS; that checker/docs-only commit did not run a firmware build. This production-source correction awaits exact-head Actions. No local compile claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Align LAN rollback contracts with the shared bridge readiness gate
 
 - Exact SHA `4bdab38a338130bbd6b8e986d39d83a7f8632671` exposed three stale source-contract assumptions after bridge-bound services were centralized: LAN bridge/wait #48773258676 expected a whitespace variant of the helper call (corrected on `e1ef7606`); DNSMasq #48773258422 still required direct LLTD/infosvr/networkmap calls in rollback blocks; WAN DHCP callback #48773259030 made the same direct-call assumption in the LAN rollback contract.

@@ -119,6 +119,11 @@ lan_bound_start = function_body(
 )
 assert "lan_interface_readiness_status()" in lan_bound_start
 assert "rc_lan_interface_bound_services_start_allowed(lan_readiness_status)" in lan_bound_start
+lan_bound_signature = lan_bound_start.split("{", 1)[0]
+for selector in ("should_start_lltd", "should_start_infosvr", "should_start_networkmap"):
+    assert selector in lan_bound_signature, selector
+for shadow in ("int start_lltd", "int start_infosvr", "int start_networkmap"):
+    assert shadow not in lan_bound_signature, shadow
 for launch in ("start_lltd()", "start_infosvr()", "start_networkmap(1)"):
     assert lan_bound_start.count(launch) == 1, launch
     assert launch not in lan_restart, launch

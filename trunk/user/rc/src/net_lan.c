@@ -2595,12 +2595,12 @@ lan_restart_record_status(int *first_status, const char *operation, int status)
  */
 static void
 lan_restart_start_ready_bridge_services(int *first_status, const char *phase,
-					 int start_lltd, int start_infosvr,
-					 int start_networkmap)
+					 int should_start_lltd, int should_start_infosvr,
+					 int should_start_networkmap)
 {
 	int lan_readiness_status;
 
-	if (!first_status || (!start_lltd && !start_infosvr && !start_networkmap))
+	if (!first_status || (!should_start_lltd && !should_start_infosvr && !should_start_networkmap))
 		return;
 
 	lan_readiness_status = lan_interface_readiness_status();
@@ -2614,11 +2614,11 @@ lan_restart_start_ready_bridge_services(int *first_status, const char *phase,
 		return;
 	}
 
-	if (start_lltd)
+	if (should_start_lltd)
 		lan_restart_record_status(first_status, "start LLTD", start_lltd());
-	if (start_infosvr)
+	if (should_start_infosvr)
 		lan_restart_record_status(first_status, "start infosvr", start_infosvr());
-	if (start_networkmap)
+	if (should_start_networkmap)
 		lan_restart_record_status(first_status, "start networkmap", start_networkmap(1));
 }
 
