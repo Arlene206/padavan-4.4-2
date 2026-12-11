@@ -328,7 +328,7 @@ storage_ejected_mountpoint_is_more_specific(const char *candidate,
 {
 	if (!candidate || candidate[0] != '/')
 		return 0;
-	if (!current || current[0] == '\\0')
+	if (!current || !current[0])
 		return 1;
 	return storage_ejected_mountpoint_depth(candidate) >
 	       storage_ejected_mountpoint_depth(current);
