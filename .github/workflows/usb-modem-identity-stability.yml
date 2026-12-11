@@ -370,10 +370,11 @@ jobs:
               raise AssertionError("unterminated function: " + signature)
 
           modem_ppp_peer = body(modem, "write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)")
-          assert "rc_wan_nvram_parse_int_value(modem_dbg_value, &modem_debug_value)" in modem_ppp_peer
-          assert "usb_modem_wan_debug_option_is_enabled(modem_dbg_status, modem_debug_value)" in modem_ppp_peer
-          assert "if (modem_dbg_status != 0)" in modem_ppp_peer
-          assert "atoi(modem_dbg_value)" not in modem_ppp_peer
+          modem_ppp_peer_compact = "".join(modem_ppp_peer.split())
+          assert "rc_wan_nvram_parse_int_value(modem_dbg_value,&modem_debug_value)" in modem_ppp_peer_compact
+          assert "usb_modem_wan_debug_option_is_enabled(modem_dbg_status,modem_debug_value)" in modem_ppp_peer_compact
+          assert "if(modem_dbg_status!=0)" in modem_ppp_peer_compact
+          assert "atoi(modem_dbg_value)" not in modem_ppp_peer_compact
           assert "test_debug_flag_uses_checked_integer_parser" in (rc / "tests/usb_modem_wan_policy.c").read_text()
 
           modem_selector = body(wan_network, "select_usb_modem_to_wan(void)")
