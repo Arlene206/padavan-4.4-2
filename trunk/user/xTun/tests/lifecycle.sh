@@ -263,6 +263,46 @@ fi
 grep -Fqx 'ip route del 1.1.1.1 dev tun0' "$XTUN_NETWORK_LOG" ||
     fail "net_stop did not delete the exact DNS route"
 unset XTUN_IP_ROUTE_LIST
+
+# Bundled iproute2 renders numeric marks canonically (0x23/0x23). Recognize
+# that exact rule, but do not confuse longer table IDs or a different mask.
+XTUN_IP_RULE_LIST='100: from all fwmark 0x23/0x23 lookup 200'
+export XTUN_IP_RULE_LIST
+: > "$XTUN_NETWORK_LOG"
+if net_start; then
+    :
+else
+    network_status=$?
+    fail "net_start rejected an exact existing fwmark rule: $network_status"
+fi
+! grep -Fqx 'ip rule add fwmark 0x23/0x23 table 200' "$XTUN_NETWORK_LOG" ||
+    fail "net_start duplicated the exact existing fwmark rule"
+
+XTUN_IP_RULE_LIST='101: from all fwmark 0x23/0x23 lookup 2001'
+export XTUN_IP_RULE_LIST
+: > "$XTUN_NETWORK_LOG"
+if net_start; then
+    :
+else
+    network_status=$?
+    fail "net_start rejected a near-match fwmark table: $network_status"
+fi
+grep -Fqx 'ip rule add fwmark 0x23/0x23 table 200' "$XTUN_NETWORK_LOG" ||
+    fail "net_start treated lookup table 2001 as table 200"
+
+XTUN_IP_RULE_LIST='102: from all fwmark 0x23/0x22 lookup 200'
+export XTUN_IP_RULE_LIST
+: > "$XTUN_NETWORK_LOG"
+if net_start; then
+    :
+else
+    network_status=$?
+    fail "net_start rejected a near-match fwmark mask: $network_status"
+fi
+grep -Fqx 'ip rule add fwmark 0x23/0x23 table 200' "$XTUN_NETWORK_LOG" ||
+    fail "net_start treated a different fwmark mask as its own rule"
+unset XTUN_IP_RULE_LIST
+echo "xTun fwmark route lookup matches exact normalized iproute2 tokens: PASS"
 echo "xTun DNS route detection matches exact destination and device tokens: PASS"
 
 
@@ -350,7 +390,7 @@ ip() {
     case "$*" in
         "route list table 200") printf '%s\n' 'default dev tun0 scope link' ;;
         "route list") printf '%s\n' '1.1.1.1 dev tun0 scope link' ;;
-        "rule list") printf '%s\n' '100: from all fwmark 0x023/0x023 lookup 200' ;;
+        "rule list") printf '%s\n' '100: from all fwmark 0x23/0x23 lookup 200' ;;
     esac
     return 0
 }

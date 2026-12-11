@@ -46,7 +46,7 @@ IP_ROUTE_TABLE_ID=200
 # Kept as a fixed production root; host tests replace this shell variable
 # after sourcing so no writes are made to the host's procfs.
 XTUN_PROC_CONF_ROOT=/proc/sys/net/ipv4/conf
-FWMARK="0x023/0x023"
+FWMARK="0x23/0x23"
 SETNAME=wall
 CHAIN=xTun
 
@@ -229,7 +229,7 @@ net_start() {
     fi
 
     xTun_rule_list=$(ip rule list) || return $?
-    if printf '%s\n' "$xTun_rule_list" | grep -F -q "fwmark $FWMARK lookup $IP_ROUTE_TABLE_ID"; then
+    if xtun_rule_list_has_fwmark_table "$xTun_rule_list" "$FWMARK" "$IP_ROUTE_TABLE_ID"; then
         :
     else
         xTun_rule_match_status=$?
@@ -257,6 +257,33 @@ xtun_route_list_has_dns_interface() {
                     found = 1
                     break
                 }
+            }
+        }
+        END { exit(found ? 0 : 1) }
+    '
+}
+
+# Match the complete fwmark/mask and lookup-table tokens from ip rule output.
+# iproute2 prints numeric marks canonically (for example 0x23, not 0x023).
+xtun_rule_list_has_fwmark_table() {
+    xtun_rule_snapshot=$1
+    xtun_rule_mark=$2
+    xtun_rule_table=$3
+    printf '%s\n' "$xtun_rule_snapshot" | awk \
+        -v mark="$xtun_rule_mark" \
+        -v table="$xtun_rule_table" '
+        {
+            mark_match = 0
+            table_match = 0
+            for (i = 1; i < NF; i++) {
+                if ($i == "fwmark" && $(i + 1) == mark)
+                    mark_match = 1
+                if ($i == "lookup" && $(i + 1) == table)
+                    table_match = 1
+            }
+            if (mark_match && table_match) {
+                found = 1
+                exit
             }
         }
         END { exit(found ? 0 : 1) }

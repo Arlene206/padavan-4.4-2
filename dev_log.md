@@ -1,3 +1,12 @@
+## 2026-12-11 — Match xTun fwmark rules using canonical exact tokens
+
+- xTun passed `0x023/0x023` to iproute2, but the bundled 5.12 formatter prints the same 32-bit value as `0x23/0x23`. The literal grep therefore missed the already-installed rule and could add duplicates on each start; its table substring check could also accept `lookup 2001`.
+- Normalize the mark and use exact `fwmark` and `lookup` field comparisons. Lifecycle regressions cover canonical existing rules, a longer table ID, and a different mask.
+- Parent source SHA: `5cc37b8cb42baca9d32e476ebb997cb8cc64bca0`. xTun lifecycle #48769188277, Process inventory #48769188346 and AI handoff #48769188492 PASS; XY-C1 #48769188485 had Build XY-C1 IN_PROGRESS. Exact-head checks for this change are pending. No local shell test or firmware build is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Match xTun DNS routes by exact destination and device
 
 - net_start() and net_stop() used substring grep for "$DNS dev $IFACE". A route to the configured DNS address through a similarly prefixed interface (for example tun0x while xTun uses tun0) could be mistaken for the exact route: start would skip installing the required DNS route, and stop could try to remove a route it did not own.

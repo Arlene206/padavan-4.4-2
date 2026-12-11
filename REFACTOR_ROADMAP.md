@@ -1,6 +1,6 @@
-## 2026-12-11 — xTun teardown
+## 2026-12-11 — xTun route and policy-rule identity
 
-- net_stop and net_start preserve first errors and leave firewall chains untouched when a parent hook cannot be removed. Exact 2760 xTun/Process/AI host checks PASS. DNS route presence/removal now matches exact destination and dev tokens; near-interface regression added. XY-C1 exact source validation pending.
+- Firewall-chain reuse and DNS destination/device matching are guarded; fwmark is normalized to iproute2's `0x23/0x23` output and matched with exact lookup-table tokens. Host checks through `5cc37b8` PASS; this source slice awaits exact-head CI. XY-C1 L3 remains unverified.
 
 ---
 
