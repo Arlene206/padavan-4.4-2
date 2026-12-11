@@ -259,17 +259,20 @@ xtun_route_list_has_dns_interface() {
         -v destination="$xtun_route_destination" \
         -v device="$xtun_route_device" '
         $1 == destination {
+            has_device = 0
+            has_gateway = 0
             for (i = 2; i < NF; i++) {
-                if ($i == "dev" && $(i + 1) == device) {
-                    found = 1
-                    break
-                }
+                if ($i == "dev" && $(i + 1) == device)
+                    has_device = 1
+                if ($i == "via")
+                    has_gateway = 1
             }
+            if (has_device && !has_gateway)
+                found = 1
         }
         END { exit(found ? 0 : 1) }
     '
 }
-
 # Match an iproute2 default route only when its dev token is exact.
 xtun_route_list_has_default_device() {
     xtun_default_route_snapshot=$1
@@ -277,17 +280,20 @@ xtun_route_list_has_default_device() {
     printf '%s\n' "$xtun_default_route_snapshot" | awk \
         -v device="$xtun_default_route_device" '
         $1 == "default" {
+            has_device = 0
+            has_gateway = 0
             for (i = 2; i < NF; i++) {
-                if ($i == "dev" && $(i + 1) == device) {
-                    found = 1
-                    break
-                }
+                if ($i == "dev" && $(i + 1) == device)
+                    has_device = 1
+                if ($i == "via")
+                    has_gateway = 1
             }
+            if (has_device && !has_gateway)
+                found = 1
         }
         END { exit(found ? 0 : 1) }
     '
 }
-
 # Match the complete fwmark/mask and lookup-table tokens from ip rule output.
 # iproute2 prints numeric marks canonically (for example 0x23, not 0x023).
 xtun_rule_list_has_fwmark_table() {

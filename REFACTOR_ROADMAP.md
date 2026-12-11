@@ -1,6 +1,6 @@
 ## 2026-12-11 — xTun route and policy-rule identity
 
-- Firewall-chain reuse, DNS destination/device identity, canonical fwmark/table matching and idempotent default-route ownership are hardened. Exact 19d xTun/Process/AI checks PASS; XY-C1 not yet through input detection. Current default-route source slice awaits exact-head CI and firmware Build/TRX/artifact validation.
+- Firewall-chain reuse, DNS/default route identity, canonical fwmark matching and idempotent default-route setup are guarded. DNS/default matchers now reject gateway routes rather than claiming foreign routes. Exact host checks through `2a0b2ac` PASS; this slice awaits exact-head CI. XY-C1 L3 remains unverified.
 
 ---
 

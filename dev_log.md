@@ -1,3 +1,12 @@
+## 2026-12-11 — Preserve gateway routes during xTun route ownership checks
+
+- DNS and default route matchers compared destination and exact `dev` tokens but still accepted a route containing `via`. Such a gateway route is not the direct route xTun installs; teardown could delete a foreign route, and startup could skip its required direct route.
+- Both matchers now reject gateway routes. Regression covers DNS and default routes with `via` on the same interface: startup does not claim them and teardown leaves them untouched.
+- Parent SHA: `2a0b2acc38ca3ebfb87b7e15780a6a25b1a82292`. xTun lifecycle #48770138909, Process inventory #48770138933 and AI handoff #48770138868 PASS; XY-C1 #48770139010 was pending before Build XY-C1. Exact-head validation for this source change is pending. No local test/build claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Make xTun default-route setup idempotent and interface-exact
 
 - net_start() unconditionally added the policy-table default route, so repeated starts or partially retained routing could fail with EEXIST. It now queries the target table and adds only when an exact "default ... dev <IFACE>" entry is absent.

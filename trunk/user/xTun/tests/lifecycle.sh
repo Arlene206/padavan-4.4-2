@@ -269,6 +269,28 @@ else
 fi
 grep -Fqx 'ip route del 1.1.1.1 dev tun0' "$XTUN_NETWORK_LOG" ||
     fail "net_stop did not delete the exact DNS route"
+
+XTUN_IP_ROUTE_LIST='1.1.1.1 via 192.0.2.1 dev tun0'
+export XTUN_IP_ROUTE_LIST
+: > "$XTUN_NETWORK_LOG"
+if net_start; then
+    :
+else
+    network_status=$?
+    fail "net_start rejected a DNS gateway route snapshot: $network_status"
+fi
+grep -Fqx 'ip route add 1.1.1.1 dev tun0' "$XTUN_NETWORK_LOG" ||
+    fail "net_start mistook a DNS gateway route for its direct host route"
+
+: > "$XTUN_NETWORK_LOG"
+if xtun_delete_dns_route; then
+    :
+else
+    network_status=$?
+    fail "DNS teardown rejected a gateway route snapshot: $network_status"
+fi
+! grep -Fqx 'ip route del 1.1.1.1 dev tun0' "$XTUN_NETWORK_LOG" ||
+    fail "DNS teardown deleted a gateway route it did not install"
 unset XTUN_IP_ROUTE_LIST
 
 # Bundled iproute2 renders numeric marks canonically (0x23/0x23). Recognize
@@ -360,6 +382,28 @@ else
 fi
 grep -Fqx 'ip route del default dev tun0 table 200' "$XTUN_NETWORK_LOG" ||
     fail "net_stop did not delete its exact default route"
+
+XTUN_IP_ROUTE_TABLE_LIST='default via 192.0.2.1 dev tun0'
+export XTUN_IP_ROUTE_TABLE_LIST
+: > "$XTUN_NETWORK_LOG"
+if net_start; then
+    :
+else
+    network_status=$?
+    fail "net_start rejected a default gateway route snapshot: $network_status"
+fi
+grep -Fqx 'ip route add default dev tun0 table 200' "$XTUN_NETWORK_LOG" ||
+    fail "net_start mistook a gateway default for its direct route"
+
+: > "$XTUN_NETWORK_LOG"
+if xtun_delete_default_route; then
+    :
+else
+    network_status=$?
+    fail "default-route teardown rejected a gateway route snapshot: $network_status"
+fi
+! grep -Fqx 'ip route del default dev tun0 table 200' "$XTUN_NETWORK_LOG" ||
+    fail "default-route teardown deleted a gateway route it did not install"
 
 # A failed route-table snapshot is an error, not proof the route is absent.
 XTUN_IP_ROUTE_TABLE_STATUS=68

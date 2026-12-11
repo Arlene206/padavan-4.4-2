@@ -1,5 +1,5 @@
 <!-- SESSION-UPDATE-2026-12-11-R16 -->
-# 2026-12-11 Session Handoff (R27; idempotent xTun default-route ownership)
+# 2026-12-11 Session Handoff (R28; preserve gateway routes during xTun teardown)
 
 # Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -21,26 +21,23 @@
 - No local checkout/compiler test was performed in this environment. Do not claim local compilation or runtime validation.
 
 ## Active task
-xTun lifecycle and exact routing-state ownership:
-- Source SHA 5cc37b8cb42baca9d32e476ebb997cb8cc64bca0 fixed DNS route detection/removal to match exact destination and device tokens. Its exact xTun lifecycle #48769188277, Process inventory #48769188346 and AI handoff #48769188492 all PASS.
-- Source SHA 19d5ee6cd5793019652bce96d1989591bcbcea68 fixes fwmark duplication: iproute2 formats the same numeric value canonically as 0x23/0x23, not 0x023/0x023, and the rule matcher now compares complete fwmark and lookup tokens. Exact xTun lifecycle #48769837083, Process inventory #48769837153 and AI handoff #48769837117 PASS.
-- This slice fixes default-route ownership/idempotence: net_start() previously unconditionally added the table default route; stop identified it via substring. Start now snapshots the policy table, adds only if the exact default/dev pair is absent, and both paths propagate failed snapshots. Regressions cover tun0x near-match, repeat start, exact deletion and snapshot status 68.
-- XY-C1 #48769837195 for source 19d5 was in progress before firmware-input detection at last poll; Build/TRX/artifact steps were pending. This new source SHA requires its own full firmware validation.
-- No local shell/compile execution or physical-router validation is claimed.
+xTun lifecycle and exact route ownership:
+- Source SHA `2a0b2acc38ca3ebfb87b7e15780a6a25b1a82292` made default-route setup idempotent, added an exact destination/device matcher, and fails closed when its routing-table snapshot fails. xTun lifecycle #48770138909, Process inventory #48770138933 and AI handoff #48770138868 PASS.
+- XY-C1 #48770139010 for source 2a was in progress before Build XY-C1; TRX and artifact steps had not started. No firmware L3 claim.
+- Follow-up found the route matchers still accepted `via` gateway routes when the destination and device matched. This is not the direct route xTun installs. The current slice excludes gateway routes from both DNS and default-route ownership: startup does not skip its direct route because of a foreign gateway route, and teardown does not delete that route. Regression covers both route classes.
+- Exact-head xTun, Process, AI and XY-C1 validation for the gateway-route guard is pending. No local shell execution, firmware build or physical-router validation is claimed.
 
 ## Verification boundary
-- Exact source SHA 19d5ee6cd5793019652bce96d1989591bcbcea68: xTun lifecycle #48769837083 PASS; Process inventory #48769837153 PASS; AI handoff #48769837117 PASS. The canonical fwmark tests cover exact mask, a longer table ID and preventing duplicate rule insertion.
-- Its XY-C1 run #48769837195 was IN_PROGRESS before firmware-input detection at last poll. Build XY-C1, TRX verification and artifact upload had not started.
-- Exact predecessor SHA 5cc37b8cb42baca9d32e476ebb997cb8cc64bca0: xTun lifecycle #48769188277, Process inventory #48769188346 and AI handoff #48769188492 PASS; XY-C1 #48769188485 was in progress at Build with TRX/artifact pending at last poll.
-- Earlier exact firmware runs #48766982691 (32f) and #48767523825 (a92) completed Build, TRX verification and artifact upload; they do not validate later xTun code.
-- The current default-route change needs exact-head xTun/Process/AI/XY-C1 checks. Firmware L3 requires Build, TRX verification and artifact upload all PASS on this exact SHA. Physical-router L4 NOT VERIFIED.
-- No local shell, cross-compile, or hardware test claim.
+- Exact SHA `2a0b2acc38ca3ebfb87b7e15780a6a25b1a82292`: xTun lifecycle #48770138909 PASS; Process inventory #48770138933 PASS; AI handoff #48770138868 PASS. Default-route tests cover exact match, near-device mismatch, idempotent start and failed snapshot status 68.
+- XY-C1 #48770139010 was IN_PROGRESS before firmware Build; Build/TRX/artifact status had not advanced at last poll. Earlier XY runs for 19d5 and 5cc are not substitutes.
+- The current gateway-route ownership slice needs exact-head xTun, Process, AI and XY-C1 validation. Firmware L3 requires Build + TRX verification + artifact upload PASS for this exact source SHA. Physical-router L4 NOT VERIFIED.
+- No local shell, cross-compile or hardware test claim.
 
 ## Exact first action for the next GPT
-1. Inspect exact-head xTun lifecycle, Process inventory, AI handoff and XY-C1 results for the default-route change; fix any first-causal failure from job logs.
-2. Confirm Build XY-C1, TRX verification and artifact upload separately for this exact source SHA. The 19d predecessor XY run was not yet through input detection.
-3. After validation, inspect remaining routing idempotence/ownership, especially stale duplicate defaults and policy-rule cleanup with route snapshots; avoid repeating the now-fixed fwmark/DNS/default token checks.
-4. Use one full Git tree, one atomic commit and a non-forced expected-SHA main update. Do not force-push or modify the frozen backup. No local/hardware test claims.
+1. Inspect exact-head xTun lifecycle, Process inventory, AI handoff and XY-C1 runs for the gateway-route ownership guard; diagnose any failed first-causal step.
+2. Follow XY-C1 through Build, TRX verification and artifact upload for this exact production SHA; an in-progress run is not a completed firmware gate.
+3. Continue with the next caller-backed xTun/network issue only after validation; preserve failure propagation and never mutate a route that the service does not own.
+4. Use one full Git tree and one atomic commit per logical fix, then update main non-forced with expected SHA. Do not force-push or modify the frozen backup; do not claim local or hardware tests.
 
 ## Whole-repository status pointer
 - REFACTOR_ROADMAP.md remains the module dashboard and priority queue; preserve its complete status matrix and hard size limit.
