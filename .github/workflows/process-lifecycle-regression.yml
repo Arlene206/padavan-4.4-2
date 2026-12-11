@@ -3359,13 +3359,20 @@ jobs:
           assert "status = phy_clear_mac_table();" in full_wan_restart
           assert "switch MAC table could not be cleared" in full_wan_restart
           assert full_wan_restart.index("switch MAC table could not be cleared") < full_wan_restart.index("status = start_wan();")
+          l2tp_start_merge_compact = " ".join(l2tp_start_merge.split())
           assert "get_nvram_match_checked_status(" in l2tp_start_merge
-          assert '"l2tp_srv_t", "1", &l2tp_enabled' in " ".join(l2tp_start_merge.split())
+          assert '"l2tp_srv_t", "1", &l2tp_enabled' in l2tp_start_merge_compact
           assert "l2tp_config_status != 0" in l2tp_start_merge
-          assert "route_status_l2tp_server_start_requested(" in l2tp_start_merge
+          assert "route_status_l2tp_server_start_allowed(" in l2tp_start_merge
+          assert "wan_status, l2tp_config_status, l2tp_enabled" in l2tp_start_merge_compact
+          assert "route_status_l2tp_server_start_requested(" not in l2tp_start_merge
           assert "xl2tp_status = safe_start_xl2tpd();" in l2tp_start_merge
-          assert "wan_status == 0 && xl2tp_status < 0" in l2tp_start_merge
+          assert "L2TP server startup skipped because WAN startup failed" in l2tp_start_merge
           assert "return route_status_l2tp_server_start_result(" in l2tp_start_merge
+          l2tp_gate = l2tp_start_merge.index("route_status_l2tp_server_start_allowed(")
+          l2tp_launch = l2tp_start_merge.index("safe_start_xl2tpd()", l2tp_gate)
+          l2tp_result = l2tp_start_merge.index("return route_status_l2tp_server_start_result(", l2tp_launch)
+          assert l2tp_gate < l2tp_launch < l2tp_result
           assert "test_l2tp_server_start_selector_failure_is_fail_closed" in route_status_regression
           assert "route_status_l2tp_server_start_result(0, EIO, 0) == EIO" in route_status_regression
           for caller in (full_wan_restart, try_wan_reconnect, deferred_wan_connect):
