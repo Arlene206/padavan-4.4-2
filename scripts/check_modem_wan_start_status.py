@@ -1163,7 +1163,7 @@ assert wan6_down.count("status = route_status_accumulate(status, operation_statu
 assert 'return eval("ip", "tunnel", "del", IFNAME_SIT);' in stop_sit
 
 for signature in (
-    "full_restart_wan(void)",
+    "full_restart_wan_with_start_status(int *wan_start_status_out)",
     "try_wan_reconnect(int try_use_modem, long pause_in_seconds)",
     "deferred_wan_connect(void)",
 ):
@@ -1227,6 +1227,7 @@ for call in (
 for declaration in (
     "int start_wan(void);",
     "int full_restart_wan(void);",
+    "int full_restart_wan_with_start_status(int *wan_start_status_out);",
     "int try_wan_reconnect(int try_use_modem, long pause_in_seconds);",
     "int deferred_wan_connect(void);",
     "int auto_wan_reconnect(void);",
