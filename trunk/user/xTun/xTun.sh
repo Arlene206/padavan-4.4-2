@@ -562,8 +562,18 @@ acl() {
     esac
     [ -f "$BLACK_LIST" ] || return 0
 
+    # A while-read loop returns its last body status, not the status of a
+    # failed read at EOF. Snapshot with cat first so I/O errors are detected
+    # before any ACL entries are changed.
+    if xtun_acl_lines=$(cat "$BLACK_LIST"); then
+        :
+    else
+        xtun_acl_read_status=$?
+        return "$xtun_acl_read_status"
+    fi
+
     xtun_acl_status=0
-    if while IFS= read -r line || [ -n "$line" ]; do
+    while IFS= read -r line || [ -n "$line" ]; do
         [ -n "$line" ] || continue
         case "$line" in \\#*) continue ;; esac
         if ipset "$1" "$SETNAME" "$line" --exist; then
@@ -572,12 +582,9 @@ acl() {
             xtun_acl_step_status=$?
             [ "$xtun_acl_status" -ne 0 ] || xtun_acl_status=$xtun_acl_step_status
         fi
-    done < "$BLACK_LIST"; then
-        :
-    else
-        xtun_acl_read_status=$?
-        [ "$xtun_acl_status" -ne 0 ] || xtun_acl_status=$xtun_acl_read_status
-    fi
+    done <<EOF_XTUN_ACL
+$xtun_acl_lines
+EOF_XTUN_ACL
     return "$xtun_acl_status"
 }
 

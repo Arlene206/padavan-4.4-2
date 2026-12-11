@@ -480,6 +480,25 @@ grep -Fqx 'ipset del wall 198.51.100.1 --exist' "$XTUN_NETWORK_LOG" ||
 grep -Fqx 'ipset del wall 198.51.100.2 --exist' "$XTUN_NETWORK_LOG" ||
     fail "ACL delete stopped before attempting remaining list entries"
 unset XTUN_FAIL_IPSET_ENTRY XTUN_FAIL_IPSET_STATUS
+
+# The while compound status is not the read builtin status. A procfs regular
+# file that fails on read must be rejected before any ipset mutation.
+if [ -f /proc/self/mem ]; then
+    BLACK_LIST=/proc/self/mem
+    for XTUN_ACL_ACTION in add del; do
+        : > "$XTUN_NETWORK_LOG"
+        if acl "$XTUN_ACL_ACTION" 2>/dev/null; then
+            fail "ACL $XTUN_ACL_ACTION accepted a regular file with a read I/O error"
+        else
+            acl_read_status=$?
+            [ "$acl_read_status" -ne 0 ] || fail "ACL $XTUN_ACL_ACTION returned success after a read I/O error"
+        fi
+        ! grep -q '^ipset ' "$XTUN_NETWORK_LOG" ||
+            fail "ACL $XTUN_ACL_ACTION mutated entries from an unreadable list"
+    done
+    BLACK_LIST="$TMP_DIR/xtun-black-list"
+fi
+echo "xTun ACL detects read I/O failures before applying entries: PASS"
 echo "xTun ACL preserves first ipset error while attempting every entry: PASS"
 
 # Exercise the real production net_stop before orchestration stubs replace it.
