@@ -291,11 +291,17 @@ jobs:
           assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in main_loop
           assert "init_mdev_retry_state_is_pending(&mdev_retry_state)" in main_loop
           assert "init_mdev_retry_state_record_result(&mdev_retry_state" in main_loop
-          assert main_loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
+          assert "pid1_signal_alarm_schedule_earliest_with_ops" in pid1_policy
+          assert "pid1_signal_itimer_deadline_is_earlier(&current_timer, delay)" in pid1_policy
+          assert "test_pid1_alarm_schedule_uses_precise_deadlines" in pid1_test
+          init_alarm_wrapper = body(init, "init_schedule_alarm_earliest(unsigned int seconds)")
+          assert "pid1_signal_alarm_schedule_earliest(seconds)" in init_alarm_wrapper
+          assert "cannot schedule PID 1 retry alarm" in init_alarm_wrapper
+          assert main_loop.count("init_schedule_alarm_earliest(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
           assert "usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);" in main_loop_compact
           assert "init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status)" in main_loop_compact
           assert main_loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < main_loop_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status)")
-          assert main_loop_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status)") < main_loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+          assert main_loop_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status)") < main_loop_compact.index("init_schedule_alarm_earliest(INIT_MDEV_RETRY_DELAY_SECONDS)")
           alarm_marker = "if (signal_state.alarm_pending)"
           alarm_start = main_loop.find(alarm_marker)
           assert alarm_start >= 0

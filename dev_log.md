@@ -1,3 +1,11 @@
+## 2026-12-11 — Update the embedded mdev workflow's PID 1 alarm contract
+
+- Exact `f6e25b5e3e56397cb33ed892c0cace7654c317e2` mdev-security run #48701488311 passed the standalone mdev staging/cleanup test and the PID 1 signal-policy compile/run before failing its inline Python source-contract step. That embedded contract still expected two direct `alarm(INIT_MDEV_RETRY_DELAY_SECONDS)` calls even though production now deliberately routes them through the checked `init_schedule_alarm_earliest()` wrapper.
+- Updated the one inline copy in `.github/workflows/init-mdev-security.yml` to assert exactly two calls to the wrapper, keep SIGALRM handler-before-scheduling order, and verify the checked wrapper plus precise ITIMER_REAL policy and sub-second regression. This was the remaining mdev-specific duplicate missed by both edits to `scripts/check_dev_init_boot.py`.
+- The checker, mdev workflow and `dev_log.md` are committed together. The exact f6e reruns for mdev #48701488311, AliyunDrive #48701488198 and Process lifecycle #48701488143 were still pending/failed as described in the corresponding exact-head run records; these must be checked again on the new SHA. Firmware status remains separate; no L3 or L4 claim is made here.
+
+---
+
 ## 2026-12-11 — Match PID 1 mdev checks to the checked init alarm wrapper
 
 - Exact `02c8d9d90fddbb2da9db57aedd072bf845a48ebd` Actions exposed a second stale assertion in the four duplicated blocks of `scripts/check_dev_init_boot.py`. The source commit `7784a0a9` correctly routes both mdev retry points through `init_schedule_alarm_earliest()`, which checks and logs the shared `getitimer/setitimer` helper status; the checker still counted calls to the lower-level helper with the now-removed `alarm` callback.
