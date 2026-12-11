@@ -8,6 +8,8 @@ trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 BIN_DIR="$TMP_DIR/bin"
 EVENT_LOG="$TMP_DIR/events"
 mkdir -p "$BIN_DIR"
+XTUN_ACL_TMP_DIR="$TMP_DIR/acl-tmp"
+mkdir "$XTUN_ACL_TMP_DIR"
 export EVENT_LOG
 
 cat > "$BIN_DIR/nvram" <<'EOF_NVRAM'
@@ -495,10 +497,31 @@ if [ -f /proc/self/mem ]; then
         fi
         ! grep -q '^ipset ' "$XTUN_NETWORK_LOG" ||
             fail "ACL $XTUN_ACL_ACTION mutated entries from an unreadable list"
+        [ -z "$(ls -A "$XTUN_ACL_TMP_DIR")" ] ||
+            fail "ACL $XTUN_ACL_ACTION left a temporary snapshot after read failure"
     done
     BLACK_LIST="$TMP_DIR/xtun-black-list"
 fi
-echo "xTun ACL detects read I/O failures before applying entries: PASS"
+
+# Simulate a source read that yields bytes and then reports EIO. No partial
+# blacklist entry may reach ipset, and the private snapshot must be removed.
+cat() {
+    printf '%s\\n' '198.51.100.99'
+    return 74
+}
+: > "$XTUN_NETWORK_LOG"
+if acl add 2>/dev/null; then
+    fail "ACL accepted a partially-read blacklist after cat returned an error"
+else
+    acl_partial_status=$?
+    [ "$acl_partial_status" -eq 74 ] || fail "ACL lost the blacklist read failure status"
+fi
+! grep -q '^ipset ' "$XTUN_NETWORK_LOG" ||
+    fail "ACL applied a partial blacklist before confirming the full read"
+[ -z "$(ls -A "$XTUN_ACL_TMP_DIR")" ] ||
+    fail "ACL left a temporary snapshot after partial-read failure"
+unset -f cat
+echo "xTun ACL detects full and partial read I/O failures before applying entries: PASS"
 echo "xTun ACL preserves first ipset error while attempting every entry: PASS"
 
 # Exercise the real production net_stop before orchestration stubs replace it.

@@ -48,6 +48,7 @@ IP_ROUTE_TABLE_ID=200
 XTUN_PROC_CONF_ROOT=/proc/sys/net/ipv4/conf
 FWMARK="0x23/0x23"
 SETNAME=wall
+XTUN_ACL_TMP_DIR=${XTUN_ACL_TMP_DIR:-/tmp}
 CHAIN=xTun
 
 get_arg_tcp() {
@@ -563,12 +564,20 @@ acl() {
     [ -f "$BLACK_LIST" ] || return 0
 
     # A while-read loop returns its last body status, not the status of a
-    # failed read at EOF. Snapshot with cat first so I/O errors are detected
-    # before any ACL entries are changed.
-    if xtun_acl_lines=$(cat "$BLACK_LIST"); then
+    # failed read at EOF. Copy the list to a private temporary file first so
+    # read errors are detected before any ACL entries are changed.
+    xtun_acl_snapshot="$XTUN_ACL_TMP_DIR/xTun-acl.$"
+    rm -f "$xtun_acl_snapshot" || return $?
+    if (umask 077; set -C; : > "$xtun_acl_snapshot") 2>/dev/null; then
+        :
+    else
+        return 1
+    fi
+    if cat "$BLACK_LIST" > "$xtun_acl_snapshot"; then
         :
     else
         xtun_acl_read_status=$?
+        rm -f "$xtun_acl_snapshot" || :
         return "$xtun_acl_read_status"
     fi
 
@@ -582,9 +591,13 @@ acl() {
             xtun_acl_step_status=$?
             [ "$xtun_acl_status" -ne 0 ] || xtun_acl_status=$xtun_acl_step_status
         fi
-    done <<EOF_XTUN_ACL
-$xtun_acl_lines
-EOF_XTUN_ACL
+    done < "$xtun_acl_snapshot"
+    if rm -f "$xtun_acl_snapshot"; then
+        :
+    else
+        xtun_acl_remove_status=$?
+        [ "$xtun_acl_status" -ne 0 ] || xtun_acl_status=$xtun_acl_remove_status
+    fi
     return "$xtun_acl_status"
 }
 
