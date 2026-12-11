@@ -199,6 +199,20 @@ wireless_restart_peer_restore_run(
     *interface_cleanup_status = 0;
 
     status = operations->restore_band(context);
+    if (status != 0) {
+        /*
+         * The peer band is not ready for 802.1X if any interface failed to
+         * restore. Remove partially started interfaces instead of exposing
+         * a half-restored radio with an authenticator attached.
+         */
+        *interface_cleanup_status = operations->stop_interfaces(context);
+        if (*interface_cleanup_status < 0)
+            operations->fail_closed(context, *interface_cleanup_status);
+
+        return wireless_restart_rollback_status(
+            status, *interface_cleanup_status);
+    }
+
     *auth_start_status = operations->start_authenticator(context);
     if (*auth_start_status != 0) {
         *auth_cleanup_status = operations->stop_authenticator(context);

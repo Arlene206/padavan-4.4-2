@@ -454,17 +454,37 @@ test_dbdc_peer_restore_runs_auth_and_preserves_restore_error(void)
 	int auth_start_status, auth_cleanup_status, interface_cleanup_status;
 	int status;
 
+	/* A partial interface restore must be cleaned up before auth startup. */
 	memset(&context, 0, sizeof(context));
 	context.restore_status = -EACCES;
 	context.auth_start_status = 0;
+	context.interface_stop_status = 0;
 	status = wireless_restart_peer_restore_run(
 		&operations, &context, &auth_start_status,
 		&auth_cleanup_status, &interface_cleanup_status);
 	if (status != -EACCES || context.event_count != 2 ||
 	    context.events[0] != WIRELESS_PEER_RESTORE_BAND ||
-	    context.events[1] != WIRELESS_PEER_START_AUTH ||
+	    context.events[1] != WIRELESS_PEER_STOP_INTERFACES ||
 	    auth_start_status != 0 || auth_cleanup_status != 0 ||
 	    interface_cleanup_status != 0 || context.fail_closed_calls != 0)
+		return 1;
+
+	/* A failed rollback remains secondary and triggers fail-closed recovery. */
+	memset(&context, 0, sizeof(context));
+	context.restore_status = -EACCES;
+	context.auth_start_status = 0;
+	context.interface_stop_status = -ENODEV;
+	status = wireless_restart_peer_restore_run(
+		&operations, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status);
+	if (status != -EACCES || context.event_count != 3 ||
+	    context.events[0] != WIRELESS_PEER_RESTORE_BAND ||
+	    context.events[1] != WIRELESS_PEER_STOP_INTERFACES ||
+	    context.events[2] != WIRELESS_PEER_FAIL_CLOSED ||
+	    auth_start_status != 0 || auth_cleanup_status != 0 ||
+	    interface_cleanup_status != -ENODEV ||
+	    context.fail_closed_calls != 1 ||
+	    context.fail_closed_status != -ENODEV)
 		return 1;
 
 	memset(&context, 0, sizeof(context));
@@ -496,18 +516,6 @@ test_dbdc_peer_restore_runs_auth_and_preserves_restore_error(void)
 	    context.fail_closed_status != -ENODEV ||
 	    auth_cleanup_status != -EBUSY ||
 	    interface_cleanup_status != -ENODEV)
-		return 1;
-
-	/* A prior interface-restore error remains primary over later failures. */
-	memset(&context, 0, sizeof(context));
-	context.restore_status = -EACCES;
-	context.auth_start_status = -EIO;
-	context.auth_stop_status = -EBUSY;
-	context.interface_stop_status = -ENODEV;
-	status = wireless_restart_peer_restore_run(
-		&operations, &context, &auth_start_status,
-		&auth_cleanup_status, &interface_cleanup_status);
-	if (status != -EACCES)
 		return 1;
 
 	/* Missing fail-closed recovery must reject the operation before callbacks. */
