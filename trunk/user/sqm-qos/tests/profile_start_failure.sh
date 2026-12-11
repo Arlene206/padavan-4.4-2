@@ -42,7 +42,13 @@ run_profile_failure_test() {
     profile=$1
     (
         . "$SQM_LIB_DIR/functions.sh"
+        SQM_STATE_DIR="$TMP_DIR/state"
+        # The upstream defaults file intentionally assumes unset variables
+        # are empty. Temporarily disable nounset while sourcing it, then keep
+        # strict checking enabled for the test and shaper code.
+        set +u
         . "$SQM_LIB_DIR/defaults.sh"
+        set -u
         . "$SQM_LIB_DIR/$profile"
 
         IFACE=eth0
