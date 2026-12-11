@@ -1,3 +1,11 @@
+## 2026-12-11 — Preserve primary stop errno across optional-daemon postcondition scans
+
+- `optional_daemon_stop_status()` verifies a daemon's absence after the stop command. When the command failed and the follow-up process inventory was UNKNOWN, `optional_daemon_presence()` overwrote the command's `errno` with the scan error even though the function continued returning the command failure status. The aggregate stop path therefore retained a mismatched primary errno.
+- Capture the command errno before scanning and use a tested failure mapping: preserve the command errno (or EIO fallback) when the command failed; otherwise report the UNKNOWN inventory error, EBUSY for a still-running daemon, or EIO for an invalid state. Clear errno before the vlmcsd/iperf3 stop launchers so stale prior errors cannot masquerade as command errors.
+- Added policy regression coverage for command-error precedence, errno-less command failure, inventory-only failure, RUNNING postcondition and invalid state. Wired the source-order assertion into the existing optional-app lifecycle checker; the existing process-lifecycle workflow already compiles the sanitizer test and runs the checker. Exact-head host CI pending; no firmware L3/L4 claim.
+
+---
+
 ## 2026-12-11 — Keep runsvdir services alive when directory stat fails ambiguously
 
 - `do_rescan()` marked every tracked service directory as gone before scanning. A `stat(d_name)` error then only logged and continued; after a partial scan the teardown loop treated that entry as removed and sent `SIGTERM` to its `runsv` process. A transient `EACCES`, `EIO`, or `EINTR` could therefore stop a live service even though the directory inventory was incomplete.

@@ -182,20 +182,19 @@ optional_daemon_stop_status(const char *service_name, const char *process_name,
 			    int command_status)
 {
 	enum process_presence presence;
+	int command_errno = errno;
 	int scan_error = 0;
 	int result;
 
+	/*
+	 * The postcondition scan may fail independently of the stop command.
+	 * Keep the command's errno authoritative when it already failed.
+	 */
 	presence = optional_daemon_presence(process_name, &scan_error);
 	result = optional_daemon_stop_complete(command_status, presence);
 	if (result != 0) {
-		if (command_status == 0) {
-			if (presence == PROCESS_PRESENCE_UNKNOWN)
-				errno = scan_error > 0 ? scan_error : EIO;
-			else if (presence == PROCESS_PRESENCE_RUNNING)
-				errno = EBUSY;
-			else
-				errno = EIO;
-		}
+		errno = optional_daemon_stop_failure_errno(
+			command_status, command_errno, presence, scan_error);
 		logmessage(LOGNAME, "%s stop incomplete (command=%d, process_state=%d, scan_error=%d)",
 			   service_name, command_status, presence, scan_error);
 	}
@@ -2298,8 +2297,11 @@ int is_vlmcsd_run(void)
 
 int stop_vlmcsd(void)
 {
-	return optional_daemon_stop_status("vlmcsd", "vlmcsd",
-					   eval("/usr/bin/vlmcsd.sh", "stop"));
+	int command_status;
+
+	errno = 0;
+	command_status = eval("/usr/bin/vlmcsd.sh", "stop");
+	return optional_daemon_stop_status("vlmcsd", "vlmcsd", command_status);
 }
 
 static int
@@ -2358,8 +2360,11 @@ int is_iperf3_run(void)
 
 int stop_iperf3(void)
 {
-	return optional_daemon_stop_status("iperf3", "iperf3",
-					   eval("/usr/bin/iperf3.sh", "stop"));
+	int command_status;
+
+	errno = 0;
+	command_status = eval("/usr/bin/iperf3.sh", "stop");
+	return optional_daemon_stop_status("iperf3", "iperf3", command_status);
 }
 
 static int

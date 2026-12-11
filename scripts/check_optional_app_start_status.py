@@ -1784,6 +1784,47 @@ def check_vlmcsd_iperf3_checked_enable_reads():
         assert "nvram_safe_get(" not in restart_body
 
 
+
+def check_optional_daemon_stop_errno_preservation():
+    services = RC_SERVICES_SOURCE.read_text()
+    policy = (ROOT / "trunk/user/rc/src/optional_daemon_policy.h").read_text()
+    test = (ROOT / "trunk/user/rc/src/tests/optional_daemon_policy.c").read_text()
+
+    stop_signature = (
+        "optional_daemon_stop_status(const char *service_name, "
+        "const char *process_name,\\n\\t\\t\\t    int command_status)"
+    )
+    stop_body = extract_c_function_body(services, stop_signature)
+    compact_stop = "".join(stop_body.split())
+    assert compact_stop.index("intcommand_errno=errno;") < compact_stop.index(
+        "optional_daemon_presence(process_name,&scan_error)"
+    )
+    assert "optional_daemon_stop_failure_errno(command_status,command_errno,presence,scan_error)" in compact_stop
+
+    policy_body = extract_c_function_body(policy, "optional_daemon_stop_failure_errno(")
+    compact_policy = "".join(policy_body.split())
+    assert compact_policy.index("if(command_status!=0)") < compact_policy.index(
+        "if(state==PROCESS_PRESENCE_UNKNOWN)"
+    )
+    assert "returncommand_errno>0?command_errno:EIO;" in compact_policy
+    assert "returnscan_error>0?scan_error:EIO;" in compact_policy
+    assert "returnEBUSY;" in compact_policy
+
+    for token in (
+        "test_stop_failure_preserves_primary_errno",
+        "EPERM,PROCESS_PRESENCE_UNKNOWN,EACCES",
+        "PROCESS_PRESENCE_RUNNING,0)==EBUSY",
+    ):
+        assert token in test, token
+
+    for function, launcher in (
+        ("stop_vlmcsd(void)", 'eval("/usr/bin/vlmcsd.sh","stop")'),
+        ("stop_iperf3(void)", 'eval("/usr/bin/iperf3.sh","stop")'),
+    ):
+        body = "".join(extract_c_function_body(services, function).split())
+        assert body.index("errno=0;") < body.index(launcher)
+        assert body.index(launcher) < body.index("optional_daemon_stop_status(")
+
 if __name__ == "__main__":
     check_autostart_seed_staging_avoids_unavailable_mktemp()
     check_dns_forwarder_rc_shutdown_registration()
@@ -1799,4 +1840,5 @@ if __name__ == "__main__":
     check_sshd()
     check_dropbear()
     check_aria2_reload()
+    check_optional_daemon_stop_errno_preservation()
     print("optional app launch/lifecycle status regressions: PASS")
