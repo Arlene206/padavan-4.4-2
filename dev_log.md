@@ -1,3 +1,14 @@
+## 2026-12-11 — Close IPTV bridge readiness, Process contract and AI handoff checks
+
+- Process workflow/checker commit `667ca8aa7938e255fcd91ccd5183e85f00189b4f` replaces a stale direct bridge-config assignment assertion with the actual checked sequence: `bridge_config_status=config_bridge(...)`, status copy, then first-error aggregation. Exact Process lifecycle #48780261130 PASS (150/150).
+- The same commit restored the literal cross-session mandate but AI validation identified the exact required `Before context exhaustion` phrase. Handoff commit `42504cf4811d82afc02db8d33507a51487e41d90` now carries it and the mandatory checkpoint; exact AI handoff #48780442104 PASS (7/7).
+- Exact-main MiniUPnP SSDP-header #48780441968, select bounds #48780442175, network/lease input #48780442072, NFQUEUE framing #48780441993, options parser #48780441961, UDP datagram framing #48780441953 and 802.1x #48780442019 PASS.
+- XY-C1 #48778365064 completed Build/TRX/artifact PASS on production source `1a9f74aec0aadae4cc0e21a6fa53d44b99f79515`; artifact #16520136547 is 13,001,553 bytes with SHA-256 `cbbddbf45ec92f83efed020f0b4f3dd716e56986a3d886bf4ec6d42752c8814b`. L3 verified for this source only; physical L4 unverified.
+- No local compile or physical-router test was performed. Parent main SHA: `42504cf4811d82afc02db8d33507a51487e41d90`.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Restore exact AI handoff checkpoint phrase
 
 - Exact AI handoff run #48780261141 on `667ca8aa7938e255fcd91ccd5183e85f00189b4f` found one remaining literal contract: handoff must include the exact phrase “Before context exhaustion”. This documentation-only correction aligns the active handoff with the bootstrap validator without changing implementation.

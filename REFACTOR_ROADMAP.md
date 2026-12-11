@@ -1,6 +1,8 @@
-## 2026-12-11 — Fail-closed IPTV bridge readiness
+## 2026-12-11 — Fail-closed IPTV bridge readiness; XY-C1 L3 verified
 
-- Bridge-bound IPTV listeners (igmpproxy, udpxy and xupnpd) now require successful bridge configuration and confirmed br0 readiness across AP boot, router/AP restart and standalone start paths. Existing WAN-route GNU89/ASan/UBSan tests and source checker validate this change; XY-C1 L3 pending.
+- Bridge-bound IPTV listeners (igmpproxy, udpxy and xupnpd) require checked bridge configuration and confirmed br0 readiness across AP boot, router/AP restart and standalone WAN-triggered starts. Public udpxy/xupnpd starts check readiness under the serialized lifecycle lock.
+- Exact Process lifecycle #48780261130 PASS (150/150) after aligning the startup contract with bridge-config status → status copy → first-error aggregation. Exact main AI handoff #48780442104 PASS (7/7).
+- XY-C1 #48778365064 completed Build, TRX verification and artifact upload PASS on production source `1a9f74aec0aadae4cc0e21a6fa53d44b99f79515`. Artifact #16520136547: 13,001,553 bytes; SHA-256 `cbbddbf45ec92f83efed020f0b4f3dd716e56986a3d886bf4ec6d42752c8814b`. Firmware L3 verified for this exact source; physical-router L4 not tested.
 
 ---
 ## 2026-12-10 — PID 1 notification queue race fixed; XY-C1 L3 verified
