@@ -854,7 +854,7 @@ assert "rc_first_service_start_status(first_status, status)" in route_policy
 assert "if (!ifnames[i] || !ifnames[i][0])" in route_policy
 assert "test_all_interfaces_are_attempted_and_first_error_is_preserved" in ROUTE_FLUSH_POLICY_TEST
 assert "test_invalid_interface_does_not_skip_other_cleanup" in ROUTE_FLUSH_POLICY_TEST
-full_restart_routes = compact(body(WAN_SOURCE, "full_restart_wan(void)"))
+full_restart_routes = compact(body(WAN_SOURCE, "full_restart_wan_with_start_status(int *wan_start_status_out)"))
 route_select = compact(body(ROUTE_FLUSH_POLICY_SOURCE, "rc_wan_route_flush_select_interfaces("))
 assert "optional_ifname && optional_ifname[0]" in route_select
 assert "!required_ifname || !required_ifname[0]" in route_select
