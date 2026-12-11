@@ -114,48 +114,48 @@ egress() {
         cake*) cake_egress; return;;
     esac
 
-    $TC qdisc add dev $IFACE root handle 1: `get_stab_string` htb default 12
-    $TC class add dev $IFACE parent 1: classid 1:1 htb $LQ rate ${CEIL}kbit ceil ${CEIL}kbit $BURST `get_htb_adsll_string`
-    $TC class add dev $IFACE parent 1:1 classid 1:11 htb $LQ rate 128kbit ceil ${PRIO_RATE}kbit prio 1 `get_htb_adsll_string`
-    $TC class add dev $IFACE parent 1:1 classid 1:12 htb $LQ rate ${BE_RATE}kbit ceil ${BE_CEIL}kbit $BURST prio 2 `get_htb_adsll_string`
-    $TC class add dev $IFACE parent 1:1 classid 1:13 htb $LQ rate ${BK_RATE}kbit ceil ${BE_CEIL}kbit $BURST prio 3 `get_htb_adsll_string`
+    $TC qdisc add dev $IFACE root handle 1: `get_stab_string` htb default 12 || return $?
+    $TC class add dev $IFACE parent 1: classid 1:1 htb $LQ rate ${CEIL}kbit ceil ${CEIL}kbit $BURST `get_htb_adsll_string` || return $?
+    $TC class add dev $IFACE parent 1:1 classid 1:11 htb $LQ rate 128kbit ceil ${PRIO_RATE}kbit prio 1 `get_htb_adsll_string` || return $?
+    $TC class add dev $IFACE parent 1:1 classid 1:12 htb $LQ rate ${BE_RATE}kbit ceil ${BE_CEIL}kbit $BURST prio 2 `get_htb_adsll_string` || return $?
+    $TC class add dev $IFACE parent 1:1 classid 1:13 htb $LQ rate ${BK_RATE}kbit ceil ${BE_CEIL}kbit $BURST prio 3 `get_htb_adsll_string` || return $?
 
     $TC qdisc add dev $IFACE parent 1:11 handle 110: $QDISC \
-        `get_limit ${ELIMIT}` `get_target "${ETARGET}" ${UPLINK}` `get_ecn ${EECN}` `get_quantum 300` `get_flows ${PRIO_RATE}` ${EQDISC_OPTS}
+        `get_limit ${ELIMIT}` `get_target "${ETARGET}" ${UPLINK}` `get_ecn ${EECN}` `get_quantum 300` `get_flows ${PRIO_RATE}` ${EQDISC_OPTS} || return $?
     $TC qdisc add dev $IFACE parent 1:12 handle 120: $QDISC \
-        `get_limit ${ELIMIT}` `get_target "${ETARGET}" ${UPLINK}` `get_ecn ${EECN}` `get_quantum 300` `get_flows ${BE_RATE}` ${EQDISC_OPTS}
+        `get_limit ${ELIMIT}` `get_target "${ETARGET}" ${UPLINK}` `get_ecn ${EECN}` `get_quantum 300` `get_flows ${BE_RATE}` ${EQDISC_OPTS} || return $?
     $TC qdisc add dev $IFACE parent 1:13 handle 130: $QDISC \
-        `get_limit ${ELIMIT}` `get_target "${ETARGET}" ${UPLINK}` `get_ecn ${EECN}` `get_quantum 300` `get_flows ${BK_RATE}` ${EQDISC_OPTS}
+        `get_limit ${ELIMIT}` `get_target "${ETARGET}" ${UPLINK}` `get_ecn ${EECN}` `get_quantum 300` `get_flows ${BK_RATE}` ${EQDISC_OPTS} || return $?
 
     # Need a catchall rule
 
     $TC filter add dev $IFACE parent 1:0 protocol all prio 999 u32 \
-        match ip protocol 0 0x00 flowid 1:12
+        match ip protocol 0 0x00 flowid 1:12 || return $?
 
     # FIXME should probably change the filter here to do pre-nat
 
-    $TC filter add dev $IFACE parent 1:0 protocol ip prio 1 handle 1/${IPT_MASK} fw classid 1:11
-    $TC filter add dev $IFACE parent 1:0 protocol ip prio 2 handle 2/${IPT_MASK} fw classid 1:12
-    $TC filter add dev $IFACE parent 1:0 protocol ip prio 3 handle 3/${IPT_MASK} fw classid 1:13
+    $TC filter add dev $IFACE parent 1:0 protocol ip prio 1 handle 1/${IPT_MASK} fw classid 1:11 || return $?
+    $TC filter add dev $IFACE parent 1:0 protocol ip prio 2 handle 2/${IPT_MASK} fw classid 1:12 || return $?
+    $TC filter add dev $IFACE parent 1:0 protocol ip prio 3 handle 3/${IPT_MASK} fw classid 1:13 || return $?
 
     # ipv6 support. Note that the handle indicates the fw mark bucket that is looked for
 
-    $TC filter add dev $IFACE parent 1:0 protocol ipv6 prio 4 handle 1/${IPT_MASK} fw classid 1:11
-    $TC filter add dev $IFACE parent 1:0 protocol ipv6 prio 5 handle 2/${IPT_MASK} fw classid 1:12
-    $TC filter add dev $IFACE parent 1:0 protocol ipv6 prio 6 handle 3/${IPT_MASK} fw classid 1:13
+    $TC filter add dev $IFACE parent 1:0 protocol ipv6 prio 4 handle 1/${IPT_MASK} fw classid 1:11 || return $?
+    $TC filter add dev $IFACE parent 1:0 protocol ipv6 prio 5 handle 2/${IPT_MASK} fw classid 1:12 || return $?
+    $TC filter add dev $IFACE parent 1:0 protocol ipv6 prio 6 handle 3/${IPT_MASK} fw classid 1:13 || return $?
 
     # Arp traffic
 
-    $TC filter add dev $IFACE parent 1:0 protocol arp prio 7 handle 1/${IPT_MASK} fw classid 1:11
+    $TC filter add dev $IFACE parent 1:0 protocol arp prio 7 handle 1/${IPT_MASK} fw classid 1:11 || return $?
 
     # ICMP traffic - Don't impress your friends. Deoptimize to manage ping floods
     # better instead
 
     $TC filter add dev $IFACE parent 1:0 protocol ip prio 8 \
-        u32 match ip protocol 1 0xff flowid 1:13
+        u32 match ip protocol 1 0xff flowid 1:13 || return $?
 
     $TC filter add dev $IFACE parent 1:0 protocol ipv6 prio 9 \
-        u32 match ip protocol 1 0xff flowid 1:13
+        u32 match ip protocol 1 0xff flowid 1:13 || return $?
 }
 
 
@@ -164,14 +164,14 @@ cake_ingress()
     CAKEARGS=
     [ "$IGNORE_DSCP_INGRESS" = "1" ] && CAKEARGS="$CAKEARGS besteffort"
     $TC qdisc add dev $DEV root `get_stab_string` $QDISC bandwidth ${DOWNLINK}kbit \
-        $CAKEARGS `get_cake_lla_string` ${IQDISC_OPTS}
+        $CAKEARGS `get_cake_lla_string` ${IQDISC_OPTS} || return $?
 
-    $IP link set dev $DEV up
+    $IP link set dev $DEV up || return $?
 
     # redirect all IP packets arriving in $IFACE to $DEV
 
     $TC filter add dev $IFACE parent ffff: protocol all prio 10 u32 \
-        match u32 0 0 flowid 1:1 action mirred egress redirect dev $DEV
+        match u32 0 0 flowid 1:1 action mirred egress redirect dev $DEV || return $?
 }
 
 ingress() {
@@ -186,7 +186,7 @@ ingress() {
     BURST="`get_htb_burst $IFACE $CEIL`"
 
     $TC qdisc del dev $IFACE handle ffff: ingress 2> /dev/null
-    $TC qdisc add dev $IFACE handle ffff: ingress
+    $TC qdisc add dev $IFACE handle ffff: ingress || return $?
 
     $TC qdisc del dev $DEV root  2> /dev/null
 
@@ -196,35 +196,35 @@ ingress() {
 
     if [ "$IGNORE_DSCP_INGRESS" = "1" ]; then
         sqm_debug "Do not perform DSCP based filtering on ingress. (1-tier classification)"
-        $TC qdisc add dev $DEV root handle 1: `get_stab_string` htb default 10
-        $TC class add dev $DEV parent 1: classid 1:1 htb $LQ rate ${DOWNLINK}kbit ceil ${DOWNLINK}kbit $BURST `get_htb_adsll_string`
-        $TC class add dev $DEV parent 1:1 classid 1:10 htb $LQ rate ${DOWNLINK}kbit ceil ${DOWNLINK}kbit $BURST prio 0 `get_htb_adsll_string`
+        $TC qdisc add dev $DEV root handle 1: `get_stab_string` htb default 10 || return $?
+        $TC class add dev $DEV parent 1: classid 1:1 htb $LQ rate ${DOWNLINK}kbit ceil ${DOWNLINK}kbit $BURST `get_htb_adsll_string` || return $?
+        $TC class add dev $DEV parent 1:1 classid 1:10 htb $LQ rate ${DOWNLINK}kbit ceil ${DOWNLINK}kbit $BURST prio 0 `get_htb_adsll_string` || return $?
         $TC qdisc add dev $DEV parent 1:10 handle 110: $QDISC \
-            `get_limit ${ILIMIT}` `get_target "${ITARGET}" ${DOWNLINK}` `get_ecn ${IECN}` `get_flows ${DOWNLINK}` ${IQDISC_OPTS}
+            `get_limit ${ILIMIT}` `get_target "${ITARGET}" ${DOWNLINK}` `get_ecn ${IECN}` `get_flows ${DOWNLINK}` ${IQDISC_OPTS} || return $?
     else
         sqm_debug "Perform DSCP based filtering on ingress. (3-tier classification)"
-        $TC qdisc add dev $DEV root handle 1: `get_stab_string` htb default 12
-        $TC class add dev $DEV parent 1: classid 1:1 htb $LQ rate ${CEIL}kbit ceil ${CEIL}kbit $BURST `get_htb_adsll_string`
-        $TC class add dev $DEV parent 1:1 classid 1:11 htb $LQ rate 32kbit ceil ${PRIO_RATE}kbit prio 1 `get_htb_adsll_string`
-        $TC class add dev $DEV parent 1:1 classid 1:12 htb $LQ rate ${BE_RATE}kbit ceil ${BE_CEIL}kbit $BURST prio 2 `get_htb_adsll_string`
-        $TC class add dev $DEV parent 1:1 classid 1:13 htb $LQ rate ${BK_RATE}kbit ceil ${BE_CEIL}kbit $BURST prio 3 `get_htb_adsll_string`
+        $TC qdisc add dev $DEV root handle 1: `get_stab_string` htb default 12 || return $?
+        $TC class add dev $DEV parent 1: classid 1:1 htb $LQ rate ${CEIL}kbit ceil ${CEIL}kbit $BURST `get_htb_adsll_string` || return $?
+        $TC class add dev $DEV parent 1:1 classid 1:11 htb $LQ rate 32kbit ceil ${PRIO_RATE}kbit prio 1 `get_htb_adsll_string` || return $?
+        $TC class add dev $DEV parent 1:1 classid 1:12 htb $LQ rate ${BE_RATE}kbit ceil ${BE_CEIL}kbit $BURST prio 2 `get_htb_adsll_string` || return $?
+        $TC class add dev $DEV parent 1:1 classid 1:13 htb $LQ rate ${BK_RATE}kbit ceil ${BE_CEIL}kbit $BURST prio 3 `get_htb_adsll_string` || return $?
 
         $TC qdisc add dev $DEV parent 1:11 handle 110: $QDISC \
-            `get_limit ${ILIMIT}` `get_target "${ITARGET}" ${DOWNLINK}` `get_ecn ${IECN}` `get_quantum 500` `get_flows ${PRIO_RATE}` ${IQDISC_OPTS}
+            `get_limit ${ILIMIT}` `get_target "${ITARGET}" ${DOWNLINK}` `get_ecn ${IECN}` `get_quantum 500` `get_flows ${PRIO_RATE}` ${IQDISC_OPTS} || return $?
         $TC qdisc add dev $DEV parent 1:12 handle 120: $QDISC \
-            `get_limit ${ILIMIT}` `get_target "${ITARGET}" ${DOWNLINK}` `get_ecn ${IECN}` `get_quantum 1500` `get_flows ${BE_RATE}` ${IQDISC_OPTS}
+            `get_limit ${ILIMIT}` `get_target "${ITARGET}" ${DOWNLINK}` `get_ecn ${IECN}` `get_quantum 1500` `get_flows ${BE_RATE}` ${IQDISC_OPTS} || return $?
         $TC qdisc add dev $DEV parent 1:13 handle 130: $QDISC \
-            `get_limit ${ILIMIT}` `get_target "${ITARGET}" ${DOWNLINK}` `get_ecn ${IECN}` `get_quantum 300` `get_flows ${BK_RATE}` ${IQDISC_OPTS}
+            `get_limit ${ILIMIT}` `get_target "${ITARGET}" ${DOWNLINK}` `get_ecn ${IECN}` `get_quantum 300` `get_flows ${BK_RATE}` ${IQDISC_OPTS} || return $?
 
-        diffserv $DEV
+        diffserv $DEV || return $?
     fi
 
-    $IP link set dev $DEV up
+    $IP link set dev $DEV up || return $?
 
     # redirect all IP packets arriving in $IFACE to $DEV
 
     $TC filter add dev $IFACE parent ffff: protocol all prio 10 u32 \
-        match u32 0 0 flowid 1:1 action mirred egress redirect dev $DEV
+        match u32 0 0 flowid 1:1 action mirred egress redirect dev $DEV || return $?
 
 }
 
@@ -239,10 +239,10 @@ sqm_start() {
         sqm_prepare_ifb "$IFACE" || return $?
     fi
 
-    ipt_setup
+    ipt_setup || return $?
 
     if [ "$UPLINK" -ne 0 ]; then
-        egress
+        egress || return $?
         sqm_debug "egress shaping activated"
     else
         sqm_debug "egress shaping deactivated"
@@ -251,7 +251,7 @@ sqm_start() {
 
     if [ "$DOWNLINK" -ne 0 ]; then
         verify_qdisc ingress "ingress" || return 1
-        ingress
+        ingress || return $?
         sqm_debug "ingress shaping activated"
     else
         sqm_debug "ingress shaping deactivated"

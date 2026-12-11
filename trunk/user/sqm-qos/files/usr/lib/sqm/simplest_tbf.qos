@@ -39,17 +39,17 @@ egress() {
     $TC qdisc del dev $IFACE root 2>/dev/null
 
     $TC qdisc add dev $IFACE root handle 1: $(get_stab_string) tbf \
-        rate ${UPLINK}kbit burst $BURST latency 300ms $(get_htb_adsll_string)
+        rate ${UPLINK}kbit burst $BURST latency 300ms $(get_htb_adsll_string) || return $?
     $TC qdisc add dev $IFACE parent 1: handle 110: $QDISC \
         $(get_limit ${ELIMIT}) $(get_target "${ETARGET}" ${UPLINK}) \
-        $(get_ecn ${EECN}) $(get_flows ${UPLINK}) ${EQDISC_OPTS}
+        $(get_ecn ${EECN}) $(get_flows ${UPLINK}) ${EQDISC_OPTS} || return $?
 
 }
 
 ingress() {
     sqm_debug "ingress"
     $TC qdisc del dev $IFACE handle ffff: ingress 2>/dev/null
-    $TC qdisc add dev $IFACE handle ffff: ingress
+    $TC qdisc add dev $IFACE handle ffff: ingress || return $?
 
     MTU=$(get_mtu $IFACE)
     BURST="$(get_burst ${MTU:-1514} ${DOWNLINK})"
@@ -58,17 +58,17 @@ ingress() {
     $TC qdisc del dev $DEV root 2>/dev/null
 
     $TC qdisc add dev $DEV root handle 1: $(get_stab_string) tbf \
-        rate ${DOWNLINK}kbit burst $BURST latency 300ms $(get_htb_adsll_string)
+        rate ${DOWNLINK}kbit burst $BURST latency 300ms $(get_htb_adsll_string) || return $?
     $TC qdisc add dev $DEV parent 1: handle 110: $QDISC \
         $(get_limit ${ILIMIT}) $(get_target "${ITARGET}" ${DOWNLINK}) \
-        $(get_ecn ${IECN}) $(get_flows ${DOWNLINK}) ${IQDISC_OPTS}
+        $(get_ecn ${IECN}) $(get_flows ${DOWNLINK}) ${IQDISC_OPTS} || return $?
 
-    $IP link set dev $DEV up
+    $IP link set dev $DEV up || return $?
 
     # redirect all IP packets arriving in $IFACE to ifb0
 
     $TC filter add dev $IFACE parent ffff: protocol all prio 10 u32 \
-        match u32 0 0 flowid 1:1 action mirred egress redirect dev $DEV
+        match u32 0 0 flowid 1:1 action mirred egress redirect dev $DEV || return $?
 
 }
 
@@ -92,7 +92,7 @@ sqm_start() {
 
 
     if [ "$UPLINK" -ne 0 ]; then
-        egress
+        egress || return $?
         sqm_debug "egress shaping activated"
     else
         sqm_debug "egress shaping deactivated"
@@ -100,7 +100,7 @@ sqm_start() {
     fi
     if [ "$DOWNLINK" -ne 0 ]; then
         verify_qdisc ingress "ingress" || return 1
-        ingress
+        ingress || return $?
         sqm_debug "ingress shaping activated"
     else
         sqm_debug "ingress shaping deactivated"

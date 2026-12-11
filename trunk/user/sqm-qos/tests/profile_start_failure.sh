@@ -1,0 +1,131 @@
+#!/bin/sh
+set -eu
+
+TEST_DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+SQM_LIB_DIR="$TEST_DIR/../files/usr/lib/sqm"
+TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/sqm-profile-start.XXXXXX")
+trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
+EVENT_LOG="$TMP_DIR/commands"
+export EVENT_LOG
+
+fail() {
+    echo "FAIL: $*" >&2
+    exit 1
+}
+
+tc_test() {
+    printf 'TC:%s\n' "$*" >> "$EVENT_LOG"
+    if [ "${1:-}" = qdisc ] && [ "${2:-}" = add ] &&
+       [ "${3:-}" = dev ] && [ "${4:-}" = "${IFACE:-}" ]; then
+        case "${FAIL_TC_KIND:-}:${5:-}" in
+            egress:root)
+                return "${FAIL_TC_STATUS:-61}"
+                ;;
+            ingress:handle)
+                [ "${6:-}" = "ffff:" ] &&
+                    return "${FAIL_TC_STATUS:-62}"
+                ;;
+        esac
+    fi
+    return 0
+}
+
+ip_test() {
+    printf 'IP:%s\n' "$*" >> "$EVENT_LOG"
+    return 0
+}
+
+# All five in-tree profiles must stop at the first failed qdisc operation.
+# The startup coordinator relies on sqm_start's nonzero result to roll back
+# the partial state and retain/remove the state marker appropriately.
+run_profile_failure_test() {
+    profile=$1
+    (
+        . "$SQM_LIB_DIR/functions.sh"
+        . "$SQM_LIB_DIR/defaults.sh"
+        . "$SQM_LIB_DIR/$profile"
+
+        IFACE=eth0
+        DEV=
+        UPLINK=10000
+        DOWNLINK=0
+        QDISC=fq_codel
+        TC=tc_test
+        IP=ip_test
+
+        sqm_debug() { :; }
+        sqm_error() { :; }
+        sqm_warn() { :; }
+        do_modules() { return 0; }
+        verify_qdisc() { return 0; }
+        sqm_prepare_ifb() { DEV=ifb4eth0; return 0; }
+        ipt_setup() {
+            [ "${FAIL_IPT_STATUS:-0}" -eq 0 ] && return 0
+            return "$FAIL_IPT_STATUS"
+        }
+        get_stab_string() { :; }
+        get_cake_lla_string() { :; }
+        get_htb_quantum() { echo 300; }
+        get_htb_burst() { echo 1600; }
+        get_htb_adsll_string() { :; }
+        get_limit() { :; }
+        get_target() { :; }
+        get_ecn() { :; }
+        get_flows() { :; }
+        get_quantum() { :; }
+        get_mtu() { echo 1500; }
+        get_burst() { echo 1514; }
+        diffserv() { return 0; }
+
+        : > "$EVENT_LOG"
+        FAIL_TC_KIND=egress
+        FAIL_TC_STATUS=61
+        UPLINK=10000
+        DOWNLINK=0
+        if sqm_start; then actual=0; else actual=$?; fi
+        [ "$actual" -eq 61 ] ||
+            fail "$profile egress failure status=$actual expected=61"
+        if grep -q '^TC:filter add ' "$EVENT_LOG"; then
+            fail "$profile continued after failed egress qdisc creation"
+        fi
+
+        : > "$EVENT_LOG"
+        FAIL_TC_KIND=ingress
+        FAIL_TC_STATUS=62
+        UPLINK=0
+        DOWNLINK=10000
+        DEV=
+        if sqm_start; then actual=0; else actual=$?; fi
+        [ "$actual" -eq 62 ] ||
+            fail "$profile ingress failure status=$actual expected=62"
+        if grep -q '^TC:filter add ' "$EVENT_LOG" ||
+           grep -q '^IP:link set dev ifb4eth0 up' "$EVENT_LOG"; then
+            fail "$profile continued after failed ingress qdisc creation"
+        fi
+
+        # simple.qos additionally installs the packet-mark iptables rules
+        # required by its class filters; a failed setup must block shaping.
+        case "$profile" in
+            simple.qos)
+                : > "$EVENT_LOG"
+                unset FAIL_TC_KIND
+                FAIL_IPT_STATUS=63
+                UPLINK=10000
+                DOWNLINK=0
+                if sqm_start; then actual=0; else actual=$?; fi
+                [ "$actual" -eq 63 ] ||
+                    fail "$profile iptables setup status=$actual expected=63"
+                if grep -q '^TC:qdisc add ' "$EVENT_LOG"; then
+                    fail "$profile shaped traffic after iptables setup failed"
+                fi
+                ;;
+        esac
+    )
+}
+
+for profile in \
+    layer_cake.qos piece_of_cake.qos simple.qos simplest.qos simplest_tbf.qos; do
+    run_profile_failure_test "$profile"
+done
+
+echo "SQM shaper command failure propagation regression: PASS"
