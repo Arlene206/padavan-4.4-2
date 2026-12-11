@@ -1910,6 +1910,8 @@ print("XY-C1 MIPS/uClibc source-trigger coverage: PASS")
 wan_source = (root / "trunk/user/rc/src/detect_wan.c").read_text()
 wan_policy = (root / "trunk/user/rc/src/detect_wan_udhcpc_policy.h").read_text()
 wan_test = (root / "trunk/user/rc/src/tests/detect_wan_udhcpc_policy.c").read_text()
+wan_arp_policy = (root / "trunk/user/rc/src/detect_wan_arp_result_policy.h").read_text()
+wan_arp_test = (root / "trunk/user/rc/src/tests/detect_wan_arp_result_policy.c").read_text()
 process_workflow = (root / ".github/workflows/process-lifecycle-regression.yml").read_text()
 
 wan_renew = wan_source.split("static int\nchk_udhcpc(int ap_mode)", 1)[1].split("\n}\n", 1)[0]
@@ -1929,9 +1931,22 @@ assert 'detect_wan_udhcpc_pidfile(0), "/var/run/udhcpc0.pid"' in wan_test
 assert 'detect_wan_udhcpc_pidfile(1), "/var/run/udhcpc_lan.pid"' in wan_test
 assert 'pids("udhcpc")' not in wan_renew
 assert "return -1;" in wan_renew
-assert "renew_status = chk_udhcpc(ap_mode);" in wan_poll
-assert "if (renew_status != 0)" in wan_poll
-assert wan_poll.index("if (renew_status != 0)") < wan_poll.index("return -1;")
+renew_call = wan_poll.index("renew_status = chk_udhcpc(ap_mode);")
+renew_failure = wan_poll.index("if (renew_status != 0)", renew_call)
+retry_delay = wan_poll.index(
+    "detect_wan_arp_next_poll_delay(renew_status)", renew_failure
+)
+retry_log = wan_poll.index("retrying monitor after %u seconds", retry_delay)
+cycle_wait = wan_poll.index("detect_wan_wait(next_poll_delay);", retry_log)
+assert "unsigned int next_poll_delay;" in wan_poll
+assert "next_poll_delay = DETECT_WAN_ARP_NORMAL_POLL_SECONDS;" in wan_poll
+assert renew_call < renew_failure < retry_delay < retry_log < cycle_wait
+assert "return -1;" not in wan_poll
+assert "DETECT_WAN_ARP_NORMAL_POLL_SECONDS 20U" in wan_arp_policy
+assert "DETECT_WAN_ARP_RETRY_POLL_SECONDS 5U" in wan_arp_policy
+assert "detect_wan_arp_next_poll_delay" in wan_arp_policy
+assert "test_failed_dhcp_renewal_retries_monitor_without_termination" in wan_arp_test
+assert "test_failed_dhcp_renewal_retries_monitor_without_termination() == 0" in wan_arp_test
 assert all(state in wan_policy for state in ("PROCESS_PRESENCE_RUNNING", "PROCESS_PRESENCE_ABSENT", "PROCESS_PRESENCE_UNKNOWN"))
 assert "errno = EIO;" in wan_policy and "return -1;" in wan_policy
 assert "PROCESS_PRESENCE_UNKNOWN) == -1" in wan_test
