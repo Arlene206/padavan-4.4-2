@@ -12,6 +12,8 @@ struct fake_service {
 	int present;
 	int stop_on_term;
 	int stop_on_kill;
+	int term_signal_error;
+	int disappear_on_term_signal;
 	int initial_unknown;
 	int scan_error;
 	int unknown_after_term;
@@ -182,6 +184,12 @@ fake_signal(void *opaque, const struct process_identity *identity,
 			continue;
 		if (signal_number == SIGTERM) {
 			context->term_signals++;
+			if (service->term_signal_error > 0) {
+				if (service->disappear_on_term_signal)
+					service->present = 0;
+				errno = service->term_signal_error;
+				return -1;
+			}
 			if (service->stop_on_term == 1)
 				service->present = 0;
 			if (service->pidfile_remove_on_term)
@@ -433,6 +441,50 @@ test_disappearance_before_signal_is_not_signalled(void)
 	assert(service_lifecycle_stop(names, 2, 1, &fake_ops, &context) ==
 	       SERVICE_LIFECYCLE_STOPPED);
 	assert(context.term_signals == 0 && context.kill_signals == 0);
+}
+
+static void
+test_esrch_after_signal_race_is_confirmed_absent(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	char *names[] = { "ntpd", NULL };
+
+	memset(&service, 0, sizeof(service));
+	service.name = "ntpd";
+	service.present = 1;
+	service.term_signal_error = ESRCH;
+	service.disappear_on_term_signal = 1;
+	fake_setup(&context, &service, 1);
+
+	errno = 0;
+	assert(service_lifecycle_stop(names, 2, 1, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_STOPPED);
+	assert(context.term_signals == 1 && context.kill_signals == 0);
+	assert(context.total_sleeps == 0);
+	assert(service.present == 0);
+}
+
+static void
+test_esrch_without_confirmed_exit_remains_failure(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	char *names[] = { "ntpd", NULL };
+
+	memset(&service, 0, sizeof(service));
+	service.name = "ntpd";
+	service.present = 1;
+	service.term_signal_error = ESRCH;
+	fake_setup(&context, &service, 1);
+
+	errno = 0;
+	assert(service_lifecycle_stop(names, 2, 1, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_FAILED);
+	assert(errno == ESRCH);
+	assert(context.term_signals == 1 && context.kill_signals == 0);
+	assert(context.total_sleeps == 0);
+	assert(service.present == 1);
 }
 
 static void
@@ -1183,6 +1235,8 @@ main(void)
 	test_pid_start_time_change_blocks_escalation();
 	test_new_pid_during_preflight_is_eagain();
 	test_disappearance_before_signal_is_not_signalled();
+	test_esrch_after_signal_race_is_confirmed_absent();
+	test_esrch_without_confirmed_exit_remains_failure();
 	test_identity_unknown_in_preflight_sends_zero();
 	test_force_kill_revalidates_and_waits_for_exit();
 	test_nonforced_timeout_blocks_followup();

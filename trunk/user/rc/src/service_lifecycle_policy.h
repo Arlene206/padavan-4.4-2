@@ -391,6 +391,7 @@ service_lifecycle_signal_targets(struct service_lifecycle_target *targets,
 {
 	size_t i, j;
 	enum process_presence state;
+	int signal_status, signal_errno;
 
 	for (i = 0; i < count; i++) {
 		if (signal_number == SIGTERM && targets[i].force_only)
@@ -406,9 +407,37 @@ service_lifecycle_signal_targets(struct service_lifecycle_target *targets,
 				continue;
 			if (state != PROCESS_PRESENCE_RUNNING)
 				return SERVICE_LIFECYCLE_UNKNOWN;
-			if (ops->send_signal(context, &targets[i].initial.items[j],
-					     signal_number) != 0)
+
+			/*
+			 * The process can exit after identity validation but before
+			 * kill(2). ESRCH is benign only when a second generation-aware
+			 * validation proves that the captured process is now absent.
+			 * A replacement or an unreadable identity remains fail-closed.
+			 */
+			errno = 0;
+			signal_status = ops->send_signal(
+				context, &targets[i].initial.items[j], signal_number);
+			if (signal_status != 0) {
+				signal_errno = errno > 0 ? errno : EIO;
+				if (signal_errno == ESRCH) {
+					errno = 0;
+					state = service_lifecycle_validate_identity(
+						&targets[i], ops, context,
+						&targets[i].initial.items[j]);
+					if (state == PROCESS_PRESENCE_ABSENT) {
+						errno = 0;
+						continue;
+					}
+					if (state == PROCESS_PRESENCE_UNKNOWN)
+						return SERVICE_LIFECYCLE_UNKNOWN;
+					if (state != PROCESS_PRESENCE_RUNNING) {
+						errno = EIO;
+						return SERVICE_LIFECYCLE_UNKNOWN;
+					}
+				}
+				errno = signal_errno;
 				return SERVICE_LIFECYCLE_FAILED;
+			}
 		}
 	}
 	return SERVICE_LIFECYCLE_STOPPED;
