@@ -40,6 +40,7 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "runit_lib.h"
 #include "runsvdir_sigchld_policy.h"
 #include "runsvdir_signal_policy.h"
+#include "runsvdir_scan_policy.h"
 
 static runsvdir_signal_flags runsvdir_pending_signals;
 
@@ -157,7 +158,19 @@ static NOINLINE int do_rescan(void)
 		if (d->d_name[0] == '.')
 			continue;
 		if (stat(d->d_name, &s) == -1) {
+			int stat_error = errno;
+
 			warn2_cannot("stat ", d->d_name);
+			/*
+			 * ENOENT/ENOTDIR means this entry disappeared during the scan.
+			 * Other errors leave the directory inventory incomplete: do not
+			 * mistake an unstatable live service for a removed service.
+			 */
+			if (!runsvdir_stat_error_is_absent(stat_error)) {
+				closedir(dir);
+				errno = stat_error;
+				return 1;
+			}
 			continue;
 		}
 		if (!S_ISDIR(s.st_mode))

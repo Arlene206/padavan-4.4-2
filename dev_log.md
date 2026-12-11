@@ -1,3 +1,11 @@
+## 2026-12-11 — Keep runsvdir services alive when directory stat fails ambiguously
+
+- `do_rescan()` marked every tracked service directory as gone before scanning. A `stat(d_name)` error then only logged and continued; after a partial scan the teardown loop treated that entry as removed and sent `SIGTERM` to its `runsv` process. A transient `EACCES`, `EIO`, or `EINTR` could therefore stop a live service even though the directory inventory was incomplete.
+- Added a narrow policy that treats only `ENOENT` / `ENOTDIR` as evidence of disappearance. Other stat failures now close the directory and abort the scan before the stale-service termination loop; the caller retries promptly and leaves existing service state intact. Entries that actually vanished during the scan continue through the normal removal path.
+- Added GNU89 ASan/UBSan boundary coverage for disappearance versus uncertain errors, and extended the runsvdir integration checker/workflow to enforce that incomplete scans return before service teardown. Exact-head validation is pending for the resulting commit; the previous runsvdir SIGCHLD/control-signal tests remain unchanged.
+
+---
+
 ## 2026-12-10 — Reject malformed WAN NAT form values before NVRAM writes
 
 - The authenticated HTTPD apply path stored the submitted `wan_nat_x` string unchanged but derived `sw_mode` with `atoi()`. Values such as `1junk` were silently coerced to enabled while remaining malformed in NVRAM; the checked router-mode update parser rejects that same value, so the subsequent netfilter refresh could fail after persisting a broken setting.

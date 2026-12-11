@@ -10,6 +10,7 @@ HEADER = (BB / "include/runsvdir_sigchld_policy.h").read_text()
 TEST = (BB / "libbb/tests/runsvdir_sigchld_policy.c").read_text()
 SIGNAL_HEADER = (BB / "include/runsvdir_signal_policy.h").read_text()
 SIGNAL_TEST = (BB / "libbb/tests/runsvdir_signal_policy.c").read_text()
+SCAN_TEST = (BB / "libbb/tests/runsvdir_scan_policy.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/busybox-runsvdir-sigchld.yml").read_text()
 
 
@@ -59,6 +60,26 @@ for token in (
 ):
     require(token in TEST, f"GNU89 regression must retain {token}")
 
+require('#include "runsvdir_scan_policy.h"' in SOURCE,
+        "runsvdir must use the fail-closed directory-stat policy")
+require('#include "../../include/runsvdir_scan_policy.h"' in SCAN_TEST,
+        "the host scan regression must compile the production policy header")
+require("test_disappeared_directory_entries_are_absent" in SCAN_TEST and
+        "test_uncertain_stat_errors_abort_the_directory_scan" in SCAN_TEST,
+        "directory scan policy regression must cover disappearance and uncertain errors")
+stat_start = SOURCE.index('if (stat(d->d_name, &s) == -1)')
+stat_end = SOURCE.index("if (!S_ISDIR(s.st_mode))", stat_start)
+stat_block = SOURCE[stat_start:stat_end]
+require("int stat_error = errno;" in stat_block and
+        "runsvdir_stat_error_is_absent(stat_error)" in stat_block,
+        "do_rescan must distinguish a vanished entry from an incomplete stat")
+require("closedir(dir);" in stat_block and "errno = stat_error;" in stat_block and
+        "return 1;" in stat_block,
+        "an uncertain stat failure must close the directory and request a rescan")
+teardown = SOURCE.index("/* Send SIGTERM to runsv whose directories", stat_end)
+require(stat_block.index("return 1;") < teardown,
+        "an incomplete directory inventory must abort before stale services are terminated")
+
 require('#include "runsvdir_signal_policy.h"' in SOURCE,
         "runsvdir must use the pending-event policy")
 require('#include "../../include/runsvdir_signal_policy.h"' in SIGNAL_TEST,
@@ -83,6 +104,13 @@ for path in (
     "trunk/user/busybox/busybox-1.24.x/libbb/tests/runsvdir_signal_policy.c",
 ):
     require(WORKFLOW.count('"' + path + '"') == 2, "workflow filters must include " + path)
+for path in (
+    "trunk/user/busybox/busybox-1.24.x/include/runsvdir_scan_policy.h",
+    "trunk/user/busybox/busybox-1.24.x/libbb/tests/runsvdir_scan_policy.c",
+):
+    require(WORKFLOW.count('"' + path + '"') == 2,
+            "workflow filters must include " + path)
+
 for token in (
     "test_distinct_signals_accumulate_without_overwrite",
     "test_signal_after_restore_remains_pending",
@@ -93,4 +121,4 @@ for token in (
 ):
     require(token in SIGNAL_TEST, "missing pending-event regression: " + token)
 
-print("BusyBox runsvdir SIGCHLD and control-signal integration: PASS")
+print("BusyBox runsvdir directory scan, SIGCHLD and control-signal integration: PASS")
