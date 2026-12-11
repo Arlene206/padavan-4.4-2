@@ -119,6 +119,12 @@ static void test_missing_terminator_is_rejected(void)
 					     &length) != 0);
 }
 
+static void test_compaction_snapshot_allocator_preserves_atomic_callers(void)
+{
+	assert(nvram_compaction_snapshot_uses_vmalloc(1));
+	assert(!nvram_compaction_snapshot_uses_vmalloc(0));
+}
+
 static void test_compaction_snapshot_capacity_tracks_concurrent_growth(void)
 {
 	assert(nvram_compaction_snapshot_has_capacity(128, 128));
@@ -180,6 +186,7 @@ int main(void)
 	test_sensitive_value_clear_guards_invalid_ranges();
 	test_compaction_value_spans_are_bounded();
 	test_missing_terminator_is_rejected();
+	test_compaction_snapshot_allocator_preserves_atomic_callers();
 	test_compaction_snapshot_capacity_tracks_concurrent_growth();
 	test_compaction_destination_boundaries();
 	test_flash_entry_size_fails_closed();

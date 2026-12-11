@@ -1,3 +1,11 @@
+## 2026-12-11 — Preserve atomic kernel callers in NVRAM compaction
+
+- A compatibility review caught that `nvram_set()` is exported to kernel modules. Replacing its original `GFP_ATOMIC` compaction scratch allocation with unconditional `vmalloc` would introduce a sleep into an API whose existing implementation was deliberately non-sleeping.
+- Split the caller contract explicitly: the userspace ioctl SET path runs in process context and opts into vmalloc-backed scratch storage; the exported kernel `nvram_set()` path retains `GFP_ATOMIC` storage. Both paths allocate outside `nvram_lock`, revalidate the arena before copying, and scrub then release scratch memory with the matching allocator.
+- Added allocator-selection regression cases and source checks for both entrypoints so future changes cannot accidentally route the exported API through a sleeping allocation. Exact-SHA validation is pending for this compatibility follow-up.
+
+---
+
 ## 2026-12-11 — Require NVRAM scratch allocation after the sampled-size unlock
 
 - Tightened the compaction source contract so it identifies the unlock after reading `nvram_offset`, rather than accidentally matching the early-error branch's unlock. The assertion now proves the normal sampled-size path releases `nvram_lock` before calling `vmalloc`; this prevents a false-positive if a future edit leaves the lock held on the allocation path.

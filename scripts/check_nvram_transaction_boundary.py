@@ -961,7 +961,7 @@ def run() -> int:
             sample_unlock = compact_body.index(
                 "spin_unlock_irqrestore(&nvram_lock, flags);", size_sample
             )
-            allocation = compact_body.index("snapshot = vmalloc(allocated);")
+            allocation = compact_body.index("vmalloc(allocated)")
             copy_lock = compact_body.index("spin_lock_irqsave(&nvram_lock, flags);", sample_unlock)
             capacity_check = compact_body.index(
                 "nvram_compaction_snapshot_has_capacity(allocated, old_used)"
@@ -969,27 +969,30 @@ def run() -> int:
             snapshot_copy = compact_body.index("memcpy(snapshot, nvram_values, old_used);")
             if not (sample_lock < sample_unlock < allocation < copy_lock < capacity_check < snapshot_copy):
                 failures.append("NVRAM compaction must allocate scratch outside the spinlock and revalidate capacity before copying")
-            if "GFP_ATOMIC" in compact_body or "kmalloc(" in compact_body or "vfree(snapshot)" not in compact_body:
-                failures.append("NVRAM compaction must use sleepable vmalloc storage and release it with vfree")
+            if ("snapshot = snapshot_uses_vmalloc ?" not in compact_body or
+                "kmalloc(allocated, GFP_ATOMIC)" not in compact_body or
+                "nvram_compaction_snapshot_uses_vmalloc(allow_sleep)" not in compact_body):
+                failures.append("NVRAM compaction must retain an atomic-safe kernel API allocator and use vmalloc only when allowed")
+            if compact_body.count("nvram_compaction_snapshot_release(") < 2:
+                failures.append("NVRAM compaction scratch storage must use the shared erase-and-release helper")
             retry_unlock = compact_body.index("spin_unlock_irqrestore(&nvram_lock, flags);", capacity_check)
-            retry_wipe = compact_body.index("nvram_sensitive_buffer_clear(snapshot, allocated);", retry_unlock)
-            retry_free = compact_body.index("vfree(snapshot);", retry_wipe)
+            retry_free = compact_body.index("nvram_compaction_snapshot_release(", retry_unlock)
             retry_continue = compact_body.index("continue;", retry_free)
-            if not (retry_unlock < retry_wipe < retry_free < retry_continue):
+            if not (retry_unlock < retry_free < retry_continue):
                 failures.append("NVRAM undersized compaction snapshots must be erased and freed before retry")
         except ValueError as error:
             failures.append("NVRAM compaction allocation/revalidation contract: " + str(error))
 
         set_temp_body = extract_function(kernel_driver, "nvram_set_temp")
-        if "nvram_compact_values()" not in set_temp_body or not (
-            set_temp_body.index("nvram_compact_values()")
+        if "nvram_compact_values(allow_sleep)" not in set_temp_body or not (
+            set_temp_body.index("nvram_compact_values(allow_sleep)")
             < set_temp_body.rindex("_nvram_set(")
         ):
             failures.append("NVRAM SET must compact its arena before retrying allocation")
         try:
             first_set = set_temp_body.index("_nvram_set(")
             first_unlock = set_temp_body.index("spin_unlock_irqrestore(&nvram_lock, flags);")
-            compact_call = set_temp_body.index("nvram_compact_values()")
+            compact_call = set_temp_body.index("nvram_compact_values(allow_sleep)")
             retry_lock = set_temp_body.index("spin_lock_irqsave(&nvram_lock, flags);", first_unlock)
             retry_set = set_temp_body.rindex("_nvram_set(")
             retry_unlock = set_temp_body.rindex("spin_unlock_irqrestore(&nvram_lock, flags);")
@@ -997,6 +1000,13 @@ def run() -> int:
                 failures.append("NVRAM SET must release the spinlock before compaction and reacquire it for retry")
         except ValueError as error:
             failures.append("NVRAM SET lock/compaction ordering contract: " + str(error))
+        exported_set_body = extract_function(kernel_driver, "nvram_set")
+        ioctl_set_body = extract_function(kernel_driver, "user_nvram_set")
+        if "nvram_set_temp(name, value, 0, 0)" not in exported_set_body:
+            failures.append("exported NVRAM SET must retain its non-sleeping compaction path")
+        if "nvram_set_temp(param, value, request.is_temp, 1)" not in ioctl_set_body:
+            failures.append("userspace NVRAM ioctl SET must explicitly select the sleepable compaction path")
+
         realloc_body = extract_function(kernel_driver, "_nvram_realloc")
         try:
             value_publish = realloc_body.index("strcpy(rt->value, value)")
@@ -1016,11 +1026,13 @@ def run() -> int:
 
         for marker in (
             "nvram_compaction_value_length",
+            "nvram_compaction_snapshot_uses_vmalloc",
             "nvram_compaction_snapshot_has_capacity",
             "nvram_compaction_fits",
             "nvram_generate_entry_size",
             "test_compaction_value_spans_are_bounded",
             "test_missing_terminator_is_rejected",
+            "test_compaction_snapshot_allocator_preserves_atomic_callers",
             "test_compaction_snapshot_capacity_tracks_concurrent_growth",
             "test_compaction_destination_boundaries",
             "test_flash_entry_size_fails_closed",
@@ -1108,11 +1120,15 @@ def run() -> int:
         exit_body = extract_function(kernel_driver, "dev_nvram_exit")
         realloc_body = extract_function(kernel_driver, "_nvram_realloc")
         free_tuple_body = extract_function(kernel_driver, "_nvram_free")
-        compact_wipe = "nvram_sensitive_buffer_clear(snapshot, allocated)"
-        compact_free = "vfree(snapshot)"
-        if (compact_wipe not in compact_body or compact_free not in compact_body or
-            compact_body.index(compact_wipe) > compact_body.index(compact_free)):
-            failures.append("NVRAM compaction scratch image must be erased before vfree")
+        compact_release = extract_function(kernel_driver, "nvram_compaction_snapshot_release")
+        release_wipe = compact_release.find(
+            "nvram_sensitive_buffer_clear(snapshot, allocated)"
+        )
+        release_vfree = compact_release.find("vfree(snapshot)")
+        release_kfree = compact_release.find("kfree(snapshot)")
+        if (release_wipe < 0 or release_vfree < 0 or release_kfree < 0 or
+            release_wipe > release_vfree or release_wipe > release_kfree):
+            failures.append("NVRAM compaction scratch image must be erased before allocator-specific release")
         for body, wipe, free, label in (
             (commit_body, "nvram_sensitive_buffer_clear(bufw, NVRAM_SPACE)", "kfree(bufw)", "commit image"),
         ):

@@ -28,8 +28,15 @@ nvram_compaction_value_length(const char *pool, size_t pool_used,
 	return 0;
 }
 
+/* Only process-context ioctl SET may use the sleepable vmalloc allocator. */
+static inline int
+nvram_compaction_snapshot_uses_vmalloc(int allow_sleep)
+{
+	return allow_sleep != 0;
+}
+
 /*
- * vmalloc runs outside nvram_lock. If a concurrent writer grows the arena
+ * Scratch allocation runs outside nvram_lock. If a concurrent writer grows the arena
  * while scratch space is allocated, discard the undersized snapshot and
  * retry rather than reading beyond its allocation.
  */

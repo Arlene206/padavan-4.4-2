@@ -61,19 +61,35 @@ static char *nvram_values = NULL;
 static unsigned long nvram_offset = 0;
 
 /*
+ * Release the scratch image only after its contents have been erased. The
+ * exported kernel nvram_set() API retains its non-sleeping allocation path;
+ * only the userspace ioctl caller may request vmalloc-backed scratch storage.
+ */
+static void
+nvram_compaction_snapshot_release(char *snapshot, size_t allocated,
+                                  int uses_vmalloc)
+{
+	nvram_sensitive_buffer_clear(snapshot, allocated);
+	if (uses_vmalloc)
+		vfree(snapshot);
+	else
+		kfree(snapshot);
+}
+
+/*
  * Compact only the value arena: retaining tuple nodes and their val_tmp bits
  * keeps volatile settings volatile. Allocate the scratch image outside the
- * spinlock; vmalloc can satisfy large fragmented arenas without requiring one
- * high-order GFP_ATOMIC allocation while interrupts are disabled.
+ * spinlock; the ioctl path can use vmalloc while the exported API stays
+ * non-sleeping with GFP_ATOMIC allocation.
  */
 static int
-nvram_compact_values(void)
+nvram_compact_values(int allow_sleep)
 {
 	struct nvram_tuple *t;
 	char *snapshot;
 	unsigned long flags, base_address;
 	size_t allocated, old_used, compacted_used, bucket;
-	int ret;
+	int snapshot_uses_vmalloc, ret;
 
 	for (;;) {
 		/* Sample the required scratch size without allocating under the lock. */
@@ -87,7 +103,10 @@ nvram_compact_values(void)
 
 		if (allocated == 0)
 			return 0;
-		snapshot = vmalloc(allocated);
+		snapshot_uses_vmalloc =
+			nvram_compaction_snapshot_uses_vmalloc(allow_sleep);
+		snapshot = snapshot_uses_vmalloc ?
+			vmalloc(allocated) : kmalloc(allocated, GFP_ATOMIC);
 		if (!snapshot)
 			return -ENOMEM;
 
@@ -98,14 +117,14 @@ nvram_compact_values(void)
 		}
 		old_used = (size_t)nvram_offset;
 		/*
-		 * Another writer may have grown the arena while vmalloc slept.
+		 * Another writer may have grown the arena while scratch memory was allocated.
 		 * Release the lock and retry with a sufficiently large snapshot;
 		 * a smaller/current arena can be copied safely under this lock.
 		 */
 		if (!nvram_compaction_snapshot_has_capacity(allocated, old_used)) {
 			spin_unlock_irqrestore(&nvram_lock, flags);
-			nvram_sensitive_buffer_clear(snapshot, allocated);
-			vfree(snapshot);
+			nvram_compaction_snapshot_release(
+				snapshot, allocated, snapshot_uses_vmalloc);
 			continue;
 		}
 		if (old_used == 0) {
@@ -173,8 +192,8 @@ nvram_compact_values(void)
 
 	done:
 		spin_unlock_irqrestore(&nvram_lock, flags);
-		nvram_sensitive_buffer_clear(snapshot, allocated);
-		vfree(snapshot);
+		nvram_compaction_snapshot_release(
+			snapshot, allocated, snapshot_uses_vmalloc);
 		return ret;
 	}
 }
@@ -330,7 +349,8 @@ _nvram_reset(void)
 ///////////////////////////////////////////////////////////////////////////
 
 static int
-nvram_set_temp(const char *name, const char *value, int is_temp)
+nvram_set_temp(const char *name, const char *value, int is_temp,
+               int allow_sleep)
 {
 	int ret;
 	unsigned long flags;
@@ -348,7 +368,7 @@ nvram_set_temp(const char *name, const char *value, int is_temp)
 
 	if (ret) {
 		/* Compaction may allocate, so never run it with nvram_lock held. */
-		if (nvram_compact_values() == 0) {
+		if (nvram_compact_values(allow_sleep) == 0) {
 			spin_lock_irqsave(&nvram_lock, flags);
 			ret = _nvram_set(name, value, is_temp);
 			spin_unlock_irqrestore(&nvram_lock, flags);
@@ -361,7 +381,7 @@ nvram_set_temp(const char *name, const char *value, int is_temp)
 int
 nvram_set(const char *name, const char *value)
 {
-	return nvram_set_temp(name, value, 0);
+	return nvram_set_temp(name, value, 0, 0);
 }
 
 int
@@ -684,7 +704,7 @@ user_nvram_set(anvram_ioctl_t __user *nvr)
 	}
 
 	if (request.value)
-		ret = nvram_set_temp(param, value, request.is_temp);
+		ret = nvram_set_temp(param, value, request.is_temp, 1);
 	else
 		ret = nvram_unset(param);
 
