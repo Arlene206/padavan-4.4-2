@@ -29,6 +29,7 @@
 
 #include "rc.h"
 #include "process_pidfile.h"
+#include "detect_wan_instance_lock_policy.h"
 #include "detect_wan_arp_socket_policy.h"
 #include "detect_wan_signal_policy.h"
 #include "detect_wan_arp_result_policy.h"
@@ -39,7 +40,10 @@
 #define MAX_ARP_WAIT	5
 #define MAX_ARP_RETRY	3
 #define DW_PID_FILE	"/var/run/detect_wan.pid"
+#define DW_LOCK_FILE	"/tmp/detect_wan.lock"
 
+/* Held until the monitor exits; flock is released by the kernel on exit. */
+static int dw_instance_lock_fd = -1;
 static volatile sig_atomic_t dw_stopping;
 
 static int
@@ -487,7 +491,7 @@ int
 detect_wan_main(int argc, char *argv[])
 {
 	struct sigaction sa;
-	int result, saved_errno, cleanup_errno;
+	int result, saved_errno, cleanup_errno, lock_status;
 
 	(void)argc;
 	(void)argv;
@@ -526,7 +530,28 @@ detect_wan_main(int argc, char *argv[])
 	if (dw_stopping)
 		return 0;
 
-	/* Publish a PID/start-time identity before the monitor begins polling. */
+	/*
+	 * The PID 1 inventory check is only a snapshot. Multiple WAN-up or DHCP
+	 * callbacks can request this global monitor concurrently, so serialize
+	 * after daemonization and before publishing the PID-file authority.
+	 */
+	lock_status = detect_wan_instance_lock_acquire(
+		DW_LOCK_FILE, &dw_instance_lock_fd);
+	if (lock_status != 0) {
+		if (lock_status == EWOULDBLOCK || lock_status == EAGAIN) {
+			logmessage("detect_wan",
+				   "another gateway ARP monitor owns singleton lock %s",
+				   DW_LOCK_FILE);
+			return 0;
+		}
+		logmessage("detect_wan",
+			   "cannot acquire gateway ARP monitor lock %s (status=%d)",
+			   DW_LOCK_FILE, lock_status);
+		errno = lock_status;
+		return lock_status;
+	}
+
+	/* Publish a PID/start-time identity only after singleton ownership. */
 	if (process_pidfile_write(DW_PID_FILE, "detect_wan") < 0) {
 		saved_errno = errno ? errno : EIO;
 		errno = saved_errno;

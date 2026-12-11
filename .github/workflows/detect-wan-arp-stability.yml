@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/detect-wan-arp-stability.yml"
       - "trunk/user/rc/src/detect_wan.c"
+      - "trunk/user/rc/src/detect_wan_instance_lock_policy.h"
+      - "trunk/user/rc/src/tests/detect_wan_instance_lock_policy.c"
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
       - "trunk/user/rc/src/detect_wan_arp_result_policy.h"
@@ -23,6 +25,8 @@ on:
     paths:
       - ".github/workflows/detect-wan-arp-stability.yml"
       - "trunk/user/rc/src/detect_wan.c"
+      - "trunk/user/rc/src/detect_wan_instance_lock_policy.h"
+      - "trunk/user/rc/src/tests/detect_wan_instance_lock_policy.c"
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
       - "trunk/user/rc/src/detect_wan_arp_result_policy.h"
@@ -78,6 +82,14 @@ jobs:
             trunk/user/rc/src/tests/wan_nvram_status_policy.c \
             -o /tmp/wan-nvram-status-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/wan-nvram-status-policy
+      - name: Compile and run GNU89 detect_wan singleton-lock regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/detect_wan_instance_lock_policy.c \
+            -o /tmp/detect-wan-instance-lock-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/detect-wan-instance-lock-policy
       - name: Compile and run GNU89 signal deferral policy regression
         run: |
           set -eu
@@ -97,6 +109,8 @@ jobs:
           test = (rc / "tests/detect_wan_arp_socket_policy.c").read_text()
           signal_policy = (rc / "detect_wan_signal_policy.h").read_text()
           signal_test = (rc / "tests/detect_wan_signal_policy.c").read_text()
+          instance_lock_policy = (rc / "detect_wan_instance_lock_policy.h").read_text()
+          instance_lock_test = (rc / "tests/detect_wan_instance_lock_policy.c").read_text()
           probe_policy = (rc / "detect_wan_arp_result_policy.h").read_text()
           probe_test = (rc / "tests/detect_wan_arp_result_policy.c").read_text()
           gateway_test = (rc / "tests/detect_wan_gateway_address_policy.c").read_text()
@@ -166,6 +180,24 @@ jobs:
           assert "DETECT_WAN_ARP_NORMAL_POLL_SECONDS 20U" in probe_policy
           monitor_main = body(detect, "detect_wan_main(int argc, char *argv[])")
           assert "sigaction(SIGTERM, &sa, NULL) < 0" in monitor_main
+          assert '#include "detect_wan_instance_lock_policy.h"' in detect
+          assert '#define DW_LOCK_FILE\t"/tmp/detect_wan.lock"' in detect
+          assert "static int dw_instance_lock_fd = -1;" in detect
+          assert "detect_wan_instance_lock_acquire(DW_LOCK_FILE, &dw_instance_lock_fd)" in monitor_main
+          lock_acquire = monitor_main.index("detect_wan_instance_lock_acquire(")
+          lock_failure = monitor_main.index("if (lock_status != 0)", lock_acquire)
+          duplicate_exit = monitor_main.index("another gateway ARP monitor owns singleton lock", lock_failure)
+          pidfile_publish = 'process_pidfile_write(DW_PID_FILE, "detect_wan")'
+          pidfile_guard = monitor_main.index("if (" + pidfile_publish + " < 0)")
+          assert lock_acquire < lock_failure < duplicate_exit < pidfile_guard
+          assert "return lock_status;" in monitor_main[lock_failure:pidfile_guard]
+          lock_body = body(instance_lock_policy, "detect_wan_instance_lock_acquire_with_ops(")
+          assert "O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW" in lock_body
+          assert "LOCK_EX | LOCK_NB" in lock_body
+          assert "detect_wan_instance_lock_validate_stat(&metadata)" in lock_body
+          assert "test_exclusive_lock_contention_and_release" in instance_lock_test
+          assert "test_untrusted_lock_files_are_rejected_and_closed" in instance_lock_test
+          assert "WAN gateway monitor singleton-lock regression: PASS" in instance_lock_test
           pidfile_publish = 'process_pidfile_write(DW_PID_FILE, "detect_wan")'
           assert '#include "process_pidfile.h"' in detect
           assert pidfile_publish in monitor_main
@@ -380,6 +412,8 @@ jobs:
           paths = (
               ".github/workflows/detect-wan-arp-stability.yml",
               "trunk/user/rc/src/detect_wan.c",
+              "trunk/user/rc/src/detect_wan_instance_lock_policy.h",
+              "trunk/user/rc/src/tests/detect_wan_instance_lock_policy.c",
               "trunk/user/rc/src/detect_wan_arp_result_policy.h",
               "trunk/user/rc/src/tests/detect_wan_arp_result_policy.c",
               "trunk/user/rc/src/tests/detect_wan_gateway_address_policy.c",
