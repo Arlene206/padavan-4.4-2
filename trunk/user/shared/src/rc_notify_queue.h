@@ -6,9 +6,11 @@
 #include <stddef.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <sys/file.h>
 #include <unistd.h>
 
 #define RC_NOTIFY_QUEUE_MAX_EINTR_RETRIES 8U
+#define RC_NOTIFY_QUEUE_LOCK_NAME ".rc-notify.lock"
 
 #ifndef RC_NOTIFY_QUEUE_OPEN
 #define RC_NOTIFY_QUEUE_OPEN open
@@ -24,6 +26,9 @@
 #endif
 #ifndef RC_NOTIFY_QUEUE_UNLINKAT
 #define RC_NOTIFY_QUEUE_UNLINKAT unlinkat
+#endif
+#ifndef RC_NOTIFY_QUEUE_FLOCK
+#define RC_NOTIFY_QUEUE_FLOCK flock
 #endif
 
 static inline int
@@ -105,13 +110,27 @@ rc_notify_queue_unlinkat_retry(int dir_fd, const char *name, int flags)
 	}
 }
 
+static inline int
+rc_notify_queue_flock_retry(int fd, int operation)
+{
+	unsigned int retries = 0;
+
+	for (;;) {
+		int status = RC_NOTIFY_QUEUE_FLOCK(fd, operation);
+
+		if (status == 0 || !rc_notify_queue_retry_eintr(&retries))
+			return status;
+	}
+}
+
 /* The PID 1 notification queue is a privileged command queue. */
 static inline int
 rc_notify_event_name_is_safe(const char *name)
 {
 	const unsigned char *p;
 	size_t len = 0;
-	if (!name || !*name || !strcmp(name, ".") || !strcmp(name, ".."))
+	if (!name || !*name || !strcmp(name, ".") || !strcmp(name, "..") ||
+	    !strcmp(name, RC_NOTIFY_QUEUE_LOCK_NAME))
 		return 0;
 	for (p = (const unsigned char *)name; *p; ++p) {
 		if (++len > 128)
@@ -156,6 +175,69 @@ rc_notify_queue_open_dir(const char *path, uid_t owner)
  * A leaf ELOOP from O_NOFOLLOW and a failed metadata policy check are known
  * unsafe; every other failure leaves identity UNKNOWN.
  */
+/*
+ * Serialize queue producers with PID 1's completion-marker cleanup. The
+ * lock inode lives inside the protected incomplete directory and is never
+ * treated as an event marker. Validate the inode after taking its lock.
+ */
+static inline int
+rc_notify_queue_lock_acquire(int incomplete_dir_fd, uid_t owner)
+{
+	struct stat st;
+	int fd;
+	int created = 0;
+	int saved_errno;
+
+	fd = rc_notify_queue_openat_retry(
+		incomplete_dir_fd, RC_NOTIFY_QUEUE_LOCK_NAME,
+		O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC,
+		0600);
+	if (fd >= 0) {
+		created = 1;
+	} else if (errno == EEXIST) {
+		fd = rc_notify_queue_openat_retry(
+			incomplete_dir_fd, RC_NOTIFY_QUEUE_LOCK_NAME,
+			O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0);
+	}
+	if (fd < 0)
+		return -1;
+
+	if (rc_notify_queue_flock_retry(fd, LOCK_EX) != 0) {
+		saved_errno = errno ? errno : EIO;
+		close(fd);
+		errno = saved_errno;
+		return -1;
+	}
+	if (created && rc_notify_queue_fchmod_retry(fd, 0600) != 0) {
+		saved_errno = errno ? errno : EIO;
+		(void)rc_notify_queue_flock_retry(fd, LOCK_UN);
+		close(fd);
+		errno = saved_errno;
+		return -1;
+	}
+	if (rc_notify_queue_fstat_retry(fd, &st) != 0) {
+		saved_errno = errno ? errno : EIO;
+		(void)rc_notify_queue_flock_retry(fd, LOCK_UN);
+		close(fd);
+		errno = saved_errno;
+		return -1;
+	}
+	if (!S_ISREG(st.st_mode) || st.st_uid != owner || st.st_nlink != 1 ||
+	    (st.st_mode & 0777) != 0600) {
+		(void)rc_notify_queue_flock_retry(fd, LOCK_UN);
+		close(fd);
+		errno = EPERM;
+		return -1;
+	}
+	return fd;
+}
+
+static inline int
+rc_notify_queue_lock_release(int fd)
+{
+	return rc_notify_queue_flock_retry(fd, LOCK_UN);
+}
+
 static inline int
 rc_notify_queue_marker_is_safe_at_ex(int dir_fd, const char *name, uid_t owner,
 				     int *known_unsafe)

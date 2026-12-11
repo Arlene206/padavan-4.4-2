@@ -46,6 +46,7 @@ notify_rc_internal(const char *event_name, int wait_sec)
 {
 	int notify_dir_fd = -1;
 	int incomplete_dir_fd = -1;
+	int queue_lock_fd = -1;
 	int incomplete_created = 0;
 	int ret, i, saved_errno;
 	int marker_error, marker_status, marker_unsafe;
@@ -62,6 +63,9 @@ notify_rc_internal(const char *event_name, int wait_sec)
 	incomplete_dir_fd = rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, owner);
 	if (incomplete_dir_fd < 0)
 		goto fail;
+	queue_lock_fd = rc_notify_queue_lock_acquire(incomplete_dir_fd, owner);
+	if (queue_lock_fd < 0)
+		goto fail;
 	ret = rc_notify_queue_touch_at(incomplete_dir_fd, event_name, owner);
 	if (ret < 0)
 		goto fail;
@@ -69,6 +73,10 @@ notify_rc_internal(const char *event_name, int wait_sec)
 	if (rc_notify_queue_touch_at(notify_dir_fd, event_name, owner) < 0)
 		goto fail;
 
+	if (rc_notify_queue_lock_release(queue_lock_fd) != 0)
+		fprintf(stderr, "notify_rc: queue commit lock release failed (errno=%d)\n", errno);
+	close(queue_lock_fd);
+	queue_lock_fd = -1;
 	close(notify_dir_fd);
 	notify_dir_fd = -1;
 	if (kill(1, SIGUSR1) != 0)
@@ -105,6 +113,10 @@ fail:
 		fprintf(stderr,
 			"notify_rc: incomplete marker rollback failed (errno=%d)\n",
 			errno);
+	if (queue_lock_fd >= 0) {
+		(void)rc_notify_queue_lock_release(queue_lock_fd);
+		close(queue_lock_fd);
+	}
 	if (notify_dir_fd >= 0)
 		close(notify_dir_fd);
 	if (incomplete_dir_fd >= 0)

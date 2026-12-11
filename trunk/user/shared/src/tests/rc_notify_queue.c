@@ -15,6 +15,8 @@ static int injected_openat_error;
 static unsigned int injected_fstat_eintr;
 static unsigned int injected_fchmod_eintr;
 static unsigned int injected_unlinkat_eintr;
+static unsigned int injected_flock_eintr;
+static unsigned int injected_flock_calls;
 static unsigned int injected_open_calls;
 static unsigned int injected_openat_calls;
 static unsigned int injected_fstat_calls;
@@ -28,18 +30,21 @@ static int injected_queue_openat(int dir_fd, const char *name,
 static int injected_queue_fstat(int fd, struct stat *st);
 static int injected_queue_fchmod(int fd, mode_t mode);
 static int injected_queue_unlinkat(int dir_fd, const char *name, int flags);
+static int injected_queue_flock(int fd, int operation);
 
 #define RC_NOTIFY_QUEUE_OPEN injected_queue_open
 #define RC_NOTIFY_QUEUE_OPENAT injected_queue_openat
 #define RC_NOTIFY_QUEUE_FSTAT injected_queue_fstat
 #define RC_NOTIFY_QUEUE_FCHMOD injected_queue_fchmod
 #define RC_NOTIFY_QUEUE_UNLINKAT injected_queue_unlinkat
+#define RC_NOTIFY_QUEUE_FLOCK injected_queue_flock
 #include "rc_notify_queue.h"
 #undef RC_NOTIFY_QUEUE_OPEN
 #undef RC_NOTIFY_QUEUE_OPENAT
 #undef RC_NOTIFY_QUEUE_FSTAT
 #undef RC_NOTIFY_QUEUE_FCHMOD
 #undef RC_NOTIFY_QUEUE_UNLINKAT
+#undef RC_NOTIFY_QUEUE_FLOCK
 
 static void
 reset_injected_queue_io(void)
@@ -50,6 +55,8 @@ reset_injected_queue_io(void)
 	injected_fstat_eintr = 0;
 	injected_fchmod_eintr = 0;
 	injected_unlinkat_eintr = 0;
+	injected_flock_eintr = 0;
+	injected_flock_calls = 0;
 	injected_open_calls = 0;
 	injected_openat_calls = 0;
 	injected_fstat_calls = 0;
@@ -132,6 +139,18 @@ injected_queue_unlinkat(int dir_fd, const char *name, int flags)
 	return unlinkat(dir_fd, name, flags);
 }
 
+static int
+injected_queue_flock(int fd, int operation)
+{
+	++injected_flock_calls;
+	if (injected_flock_eintr > 0) {
+		--injected_flock_eintr;
+		errno = EINTR;
+		return -1;
+	}
+	return flock(fd, operation);
+}
+
 static void
 write_text(const char *path, const char *value)
 {
@@ -150,6 +169,81 @@ check_text(const char *path, const char *expected)
 	assert(fgets(buf, sizeof(buf), fp) != NULL);
 	assert(fclose(fp) == 0);
 	assert(strcmp(buf, expected) == 0);
+}
+
+static void
+test_serialized_queue_lock(int dir_fd, const char *queue, uid_t owner)
+{
+	char lock_path[1024];
+	char alternate_path[1024];
+	struct stat st;
+	int lock_fd;
+	int second_fd;
+	int length;
+
+	assert(!rc_notify_event_name_is_safe(RC_NOTIFY_QUEUE_LOCK_NAME));
+	length = snprintf(lock_path, sizeof(lock_path), "%s/%s",
+			  queue, RC_NOTIFY_QUEUE_LOCK_NAME);
+	assert(length > 0 && length < (int)sizeof(lock_path));
+	length = snprintf(alternate_path, sizeof(alternate_path), "%s/lock-link",
+			  queue);
+	assert(length > 0 && length < (int)sizeof(alternate_path));
+
+	reset_injected_queue_io();
+	injected_flock_eintr = 2;
+	lock_fd = rc_notify_queue_lock_acquire(dir_fd, owner);
+	assert(lock_fd >= 0);
+	assert(injected_flock_calls == 3);
+	assert(fstat(lock_fd, &st) == 0);
+	assert(S_ISREG(st.st_mode) && st.st_uid == owner);
+	assert(st.st_nlink == 1 && (st.st_mode & 0777) == 0600);
+
+	/* A distinct open file description cannot enter while the lock is held. */
+	second_fd = openat(dir_fd, RC_NOTIFY_QUEUE_LOCK_NAME, O_RDWR | O_CLOEXEC);
+	assert(second_fd >= 0);
+	errno = 0;
+	assert(flock(second_fd, LOCK_EX | LOCK_NB) < 0);
+	assert(errno == EWOULDBLOCK || errno == EAGAIN);
+	assert(rc_notify_queue_lock_release(lock_fd) == 0);
+	assert(flock(second_fd, LOCK_EX | LOCK_NB) == 0);
+	assert(flock(second_fd, LOCK_UN) == 0);
+	assert(close(second_fd) == 0);
+	assert(close(lock_fd) == 0);
+
+	reset_injected_queue_io();
+	lock_fd = rc_notify_queue_lock_acquire(dir_fd, owner);
+	assert(lock_fd >= 0 && injected_flock_calls == 1);
+	assert(rc_notify_queue_lock_release(lock_fd) == 0);
+	assert(close(lock_fd) == 0);
+
+	reset_injected_queue_io();
+	injected_flock_eintr = RC_NOTIFY_QUEUE_MAX_EINTR_RETRIES + 1;
+	errno = 0;
+	lock_fd = rc_notify_queue_lock_acquire(dir_fd, owner);
+	assert(lock_fd < 0 && errno == EINTR);
+	assert(injected_flock_calls == RC_NOTIFY_QUEUE_MAX_EINTR_RETRIES + 1);
+
+	reset_injected_queue_io();
+	lock_fd = rc_notify_queue_lock_acquire(dir_fd, owner);
+	assert(lock_fd >= 0);
+	assert(rc_notify_queue_lock_release(lock_fd) == 0);
+	assert(close(lock_fd) == 0);
+
+	assert(unlink(lock_path) == 0);
+	assert(symlink(alternate_path, lock_path) == 0);
+	errno = 0;
+	assert(rc_notify_queue_lock_acquire(dir_fd, owner) < 0);
+	assert(errno == ELOOP);
+	assert(unlink(lock_path) == 0);
+
+	write_text(lock_path, "hard-linked lock\n");
+	assert(chmod(lock_path, 0600) == 0);
+	assert(link(lock_path, alternate_path) == 0);
+	errno = 0;
+	assert(rc_notify_queue_lock_acquire(dir_fd, owner) < 0);
+	assert(errno == EPERM);
+	assert(unlink(alternate_path) == 0);
+	assert(unlink(lock_path) == 0);
 }
 
 static void
@@ -282,6 +376,7 @@ main(void)
 	assert(chmod(queue, 0700) == 0);
 	dir_fd = rc_notify_queue_open_dir(queue, owner);
 	assert(dir_fd >= 0);
+	test_serialized_queue_lock(dir_fd, queue, owner);
 	test_bounded_eintr_syscalls(dir_fd, queue, owner);
 
 	ret = rc_notify_queue_touch_at(dir_fd, "restart_firewall", owner);

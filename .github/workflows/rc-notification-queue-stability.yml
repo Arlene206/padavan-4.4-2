@@ -184,6 +184,25 @@ jobs:
           assert "queue_read_error == 0" in handler
           assert "rc_notify_schedule_read_retry" in handler
           assert "rc_notify_queue_marker_is_safe_at_ex" in queue
+          assert "RC_NOTIFY_QUEUE_LOCK_NAME" in queue and "rc_notify_queue_lock_acquire" in queue
+          assert "RC_NOTIFY_QUEUE_FLOCK" in queue and "#include <sys/file.h>" in queue
+          notify_enqueue = function_body(notify, "notify_rc_internal(")
+          deferred_retry = function_body(rc, "rc_notify_retry_deferred_hotplug_events(void)")
+          completion_start = handler.index("int completion_lock_fd = rc_notify_queue_lock_acquire(")
+          completion_end = handler.index("if (stop_handle)", completion_start)
+          completion = handler[completion_start:completion_end]
+          assert "rc_notify_queue_lock_acquire(incomplete_dir_fd, owner)" in notify_enqueue
+          assert notify_enqueue.index("rc_notify_queue_lock_acquire") < notify_enqueue.index("rc_notify_queue_touch_at(incomplete_dir_fd")
+          assert notify_enqueue.index("rc_notify_queue_touch_at(notify_dir_fd") < notify_enqueue.index("rc_notify_queue_lock_release")
+          assert "rc_notify_queue_lock_release(queue_lock_fd)" in notify_enqueue
+          assert "rc_notify_queue_lock_acquire(incomplete_fd, 0)" in deferred_retry
+          assert "rc_notify_queue_lock_release(queue_lock_fd)" in deferred_retry
+          assert "rc_notify_queue_lock_acquire(" in completion
+          assert completion.index("rc_notify_queue_marker_is_safe_at_ex") < completion.index("incomplete_dir_fd, entry->d_name, 0)")
+          assert "rc_notify_queue_lock_release(completion_lock_fd)" in completion
+          assert "test_serialized_queue_lock" in queue_test
+          assert "RC_NOTIFY_QUEUE_LOCK_NAME" in queue_test and "injected_flock_eintr" in queue_test
+          assert "rc_notify_event_name_is_safe(RC_NOTIFY_QUEUE_LOCK_NAME)" in queue_test
           assert "test_bounded_eintr_syscalls" in Path("trunk/user/shared/src/tests/rc_notify_queue.c").read_text()
           assert "marker_unsafe == 0" in Path("trunk/user/shared/src/tests/rc_notify_queue.c").read_text()
           assert "marker_unsafe == 1" in Path("trunk/user/shared/src/tests/rc_notify_queue.c").read_text()

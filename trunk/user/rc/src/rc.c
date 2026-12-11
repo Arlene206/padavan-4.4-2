@@ -4929,12 +4929,29 @@ rc_notify_retry_deferred_hotplug_events(void)
 		{ "on_unplug_mass_storage", RC_NOTIFY_HOTPLUG_RETRY_STORAGE_UNPLUG }
 	};
 	unsigned int pending = rc_deferred_hotplug_retry_mask, queued = 0;
-	int queue_fd, i, marker_status, signal_status, saved_errno;
+	int queue_fd, incomplete_fd, queue_lock_fd, i, marker_status, signal_status, saved_errno;
 	if (!pending) return;
 	queue_fd = rc_notify_queue_open_dir(DIR_RC_NOTIFY, 0);
 	if (queue_fd < 0) {
 		saved_errno = errno ? errno : EIO;
 		logmessage(LOGNAME, "cannot open RC notification queue for deferred USB retry (errno=%d)", saved_errno);
+		alarm(5);
+		return;
+	}
+	incomplete_fd = rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0);
+	if (incomplete_fd < 0) {
+		saved_errno = errno ? errno : EIO;
+		close(queue_fd);
+		logmessage(LOGNAME, "cannot open incomplete-marker directory for deferred USB retry (errno=%d)", saved_errno);
+		alarm(5);
+		return;
+	}
+	queue_lock_fd = rc_notify_queue_lock_acquire(incomplete_fd, 0);
+	if (queue_lock_fd < 0) {
+		saved_errno = errno ? errno : EIO;
+		close(incomplete_fd);
+		close(queue_fd);
+		logmessage(LOGNAME, "cannot lock notification completion markers for deferred USB retry (errno=%d)", saved_errno);
 		alarm(5);
 		return;
 	}
@@ -4948,6 +4965,12 @@ rc_notify_retry_deferred_hotplug_events(void)
 		}
 		queued |= retry_events[i].flag;
 	}
+	if (rc_notify_queue_lock_release(queue_lock_fd) != 0) {
+		saved_errno = errno ? errno : EIO;
+		logmessage(LOGNAME, "cannot release notification completion lock after deferred USB retry (errno=%d)", saved_errno);
+	}
+	close(queue_lock_fd);
+	close(incomplete_fd);
 	close(queue_fd);
 	if (queued) {
 		signal_status = kill(1, SIGUSR1);
@@ -6013,28 +6036,46 @@ handle_notifications(void)
 		if (action_result < 0) {
 			logmessage(LOGNAME, "Notification %s failed; completion marker retained", entry->d_name);
 		} else {
-			marker_status = rc_notify_queue_marker_is_safe_at_ex(
-				queue_fd, entry->d_name, 0, &marker_unsafe);
-			if (marker_status != 0) {
+			int completion_lock_fd = rc_notify_queue_lock_acquire(
+				incomplete_dir_fd, 0);
+
+			if (completion_lock_fd < 0) {
 				marker_error = errno > 0 ? errno : EIO;
-				if (marker_error == ENOENT || marker_unsafe) {
-					if (marker_unsafe &&
-					    rc_notify_queue_unlinkat_retry(
-						    queue_fd, entry->d_name, 0) != 0 &&
-					    errno != ENOENT) {
-						marker_error = errno > 0 ? errno : EIO;
-						if (queue_read_error == 0)
-							queue_read_error = marker_error;
-					} else if (rc_notify_queue_unlinkat_retry(
-						   incomplete_dir_fd, entry->d_name, 0) != 0 &&
-						   errno != ENOENT) {
-						marker_error = errno > 0 ? errno : EIO;
-						if (queue_read_error == 0)
-							queue_read_error = marker_error;
-					}
-				} else if (queue_read_error == 0) {
+				if (queue_read_error == 0)
 					queue_read_error = marker_error;
+				logmessage(LOGNAME,
+					   "Notification %s completion check deferred because marker lock failed (errno=%d)",
+					   entry->d_name, marker_error);
+			} else {
+				marker_status = rc_notify_queue_marker_is_safe_at_ex(
+					queue_fd, entry->d_name, 0, &marker_unsafe);
+				if (marker_status != 0) {
+					marker_error = errno > 0 ? errno : EIO;
+					if (marker_error == ENOENT || marker_unsafe) {
+						if (marker_unsafe &&
+						    rc_notify_queue_unlinkat_retry(
+							    queue_fd, entry->d_name, 0) != 0 &&
+						    errno != ENOENT) {
+							marker_error = errno > 0 ? errno : EIO;
+							if (queue_read_error == 0)
+								queue_read_error = marker_error;
+						} else if (rc_notify_queue_unlinkat_retry(
+							   incomplete_dir_fd, entry->d_name, 0) != 0 &&
+							   errno != ENOENT) {
+							marker_error = errno > 0 ? errno : EIO;
+							if (queue_read_error == 0)
+								queue_read_error = marker_error;
+						}
+					} else if (queue_read_error == 0) {
+						queue_read_error = marker_error;
+					}
 				}
+				if (rc_notify_queue_lock_release(completion_lock_fd) != 0) {
+					marker_error = errno > 0 ? errno : EIO;
+					if (queue_read_error == 0)
+						queue_read_error = marker_error;
+				}
+				close(completion_lock_fd);
 			}
 		}
 		if (stop_handle)
