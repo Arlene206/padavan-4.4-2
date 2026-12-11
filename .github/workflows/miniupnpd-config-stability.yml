@@ -13,6 +13,8 @@ on:
       - "trunk/user/rc/src/upnp_restart_policy.h"
       - "trunk/user/rc/src/tests/upnp_restart_policy.c"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/route_status_policy.h"
+      - "trunk/user/rc/src/tests/route_status_policy.c"
       - "trunk/user/rc/src/net.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/miniupnpd_config_file.h"
@@ -317,6 +319,8 @@ jobs:
           miniupnpd_makefile = Path("trunk/user/miniupnpd/miniupnpd-2.x/Makefile.linux").read_text()
           workflow = Path(".github/workflows/miniupnpd-config-stability.yml").read_text()
           wan = Path("trunk/user/rc/src/net_wan.c").read_text()
+          route_status_policy = Path("trunk/user/rc/src/route_status_policy.h").read_text()
+          route_status_test = Path("trunk/user/rc/src/tests/route_status_policy.c").read_text()
           net = Path("trunk/user/rc/src/net.c").read_text()
           declarations = Path("trunk/user/rc/src/rc.h").read_text()
 
@@ -834,7 +838,15 @@ jobs:
           restore_firewall = restore.index("firewall_status = start_firewall_ex();")
           assert restore_stop < restore_stop_return < restore_publish < restore_publish_check < restore_publish_return < restore_firewall
           assert "return firewall_status;" in restore
-          assert "wan_upnp_status = wan_up_status == 0 ? update_upnp() : update_upnp_no_start();" in " ".join(start_wan.split())
+          start_wan_compact = "".join(start_wan.split())
+          static_upnp_call = (
+              "wan_upnp_status=route_status_static_wan_upnp_start_allowed("
+              "wan_err,wan_route_status)?update_upnp():update_upnp_no_start();"
+          )
+          assert static_upnp_call in start_wan_compact
+          assert "route_status_static_wan_upnp_start_allowed" in route_status_policy
+          assert "test_static_wan_upnp_start_uses_core_route_status_only" in route_status_test
+          assert "wan_upnp_status=wan_up_status==0?update_upnp():update_upnp_no_start();" not in start_wan_compact
           assert "UPnP update incomplete after WAN startup" in start_wan
           assert "pid = daemonize();" in daemon_source
           daemonize_failure = daemon_source.split("if (daemon(0, 0) < 0)", 1)[1].split("pid = getpid();", 1)[0]
@@ -960,6 +972,8 @@ jobs:
               "trunk/user/rc/src/services_ex.c",
               "trunk/user/rc/src/ipv4_netmask_policy.h",
               "trunk/user/rc/src/net_wan.c",
+              "trunk/user/rc/src/route_status_policy.h",
+              "trunk/user/rc/src/tests/route_status_policy.c",
               "trunk/user/rc/src/net.c",
               "trunk/user/rc/src/rc.h",
               "trunk/user/rc/src/miniupnpd_config_file.h",
