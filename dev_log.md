@@ -1,3 +1,10 @@
+## 2026-12-11 — Align Shadowsocks source checker with status-preserving shutdown gate
+
+- Exact-head Shadowsocks lifecycle run #48721138284 on `e3badf1fa832b071f59627bd1947c350de253638` passed shell syntax, startup/shutdown runtime regression, DNSMasq cleanup, process lifecycle, and adblock publication tests, then failed only at the Python source checker: it still expected the superseded `if ! kill_process; then / return 1` sequence.
+- Updated the ordering contract to the new production flow: `if kill_process; then`, capture `command_status=$?`, return that exact status, and only then proceed to `rm -rf /tmp/cdn` and cleanup. No production script change in this correction; exact-head rerun required.
+
+---
+
 ## 2026-12-10 — Preserve Shadowsocks process-stop tri-state and first error
 
 - `kill_process()` previously collapsed every monitor/daemon stop failure to status 1, even though the process inventory returns status 2 for UNKNOWN and may return a concrete signal/wait error. The second stop error could also overwrite the useful first failure if aggregation were extended incorrectly.

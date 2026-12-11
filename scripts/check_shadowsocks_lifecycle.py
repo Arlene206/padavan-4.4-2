@@ -506,7 +506,8 @@ require("config PGREP\n\tbool \"pgrep\"\n\tdefault y" in busybox_config and
         "target BusyBox must include full-command-line pgrep/pkill")
 
 close = script[script.index("ssp_close() {"):script.index("\n\n\nclear_iptable() {")]
-ordered(close, ["if ! kill_process; then", "return 1", "rm -rf /tmp/cdn",
+ordered(close, ["if kill_process; then", "command_status=$?",
+                'return "$command_status"', "rm -rf /tmp/cdn",
                 'if "$SS_RULES" -f; then', "cgroups_cleanup",
                 "if ss_restart_dhcpd; then", 'return "$close_status"'],
         "preserve firewall/cgroup state until processes stop and propagate DNSMasq restart errors")
