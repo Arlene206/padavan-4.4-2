@@ -171,7 +171,8 @@ jobs:
           assert "Internet connectivity NVRAM publication recovered" in publisher
           reset_state = body(detect, "di_reset_state(void)")
           assert "status = di_publish_nvram_status(DI_STATUS_INIT);" in reset_state
-          assert "if (status != 0 && di_pause_received)" in reset_state
+          assert "return status;" in reset_state
+          assert "di_alarmtimer(" not in reset_state
           assert '#include "detect_internet_host_policy.h"' in detect
           assert "di_settings_error;" in detect
           load_settings = body(detect, "di_load_settings(void)")
