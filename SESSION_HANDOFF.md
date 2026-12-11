@@ -1,14 +1,26 @@
-<!-- SESSION-UPDATE-2026-12-10 -->
-## 2026-12-10 会话接力更新
+<!-- SESSION-UPDATE-2026-12-10-R2 -->
+## 2026-12-10 会话接力更新（R2；优先于下方历史记录）
 
-- 当前 `main`：`9473de55b41d6ab42dcce26ae65b4f6b66ca8e0d`；最新提交：test(pid1): align mdev workflow with checked alarm scheduler。
-- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`。
-- 本轮未确认 detect_internet 单实例锁源码提交；首项任务仍是修复 `notify_run_detect_internet()` / `start_detect_internet()` 的 check-then-launch 竞争：PID 文件在初始化之后才发布，两个并发启动可同时越过检查。应采用 daemon 后、PID 文件发布前持有的安全 flock，并增加并发/符号链接/硬链接回归。
-- 当前 HEAD 的 Actions：802.1x event-loop, descriptor and RADIUS safety: completed/success (#48701643053)；HTTPD Authentication and Security Regression: completed/success (#48701642961)；MiniUPnP UDP datagram receive framing regression: completed/success (#48701643116)；GitHub Actions Workflow File Size Guard: completed/success (#48701642927)；MiniUPnP select descriptor bounds regression: completed/success (#48701643067)；MiniUPnP SSDP M-SEARCH header bounds regression: completed/success (#48701642985)；AI handoff documentation contract: completed/success (#48701642960)；MiniUPnP NFQUEUE SSDP packet framing regression: completed/success (#48701642932)；PID 1 mdev hotplug configuration security regression: completed/success (#48701642885)；MiniUPnP network and lease text input safety: completed/success (#48701643022)；XY-C1 Firmware Validation: completed/success (#48701642958)；MiniUPnP options parser whitespace and pointer safety: completed/success (#48701642992)。
-- 当前 HEAD 的 status checks：未返回 status contexts。
-- 最近提交：`9473de55b4` test(pid1): align mdev workflow with checked alarm scheduler；`f6e25b5e3e` test(pid1): expect checked alarm wrapper in mdev boot contracts；`02c8d9d90f` test(pid1): align duplicate boot contracts with precise timer regression；`7784a0a9d1` fix(pid1): preserve shared alarm deadlines at microsecond precision；`9651bc5732` test(pid1): align mdev retry contract with shared alarm scheduler；`c446ddf1bc` test(detect-wan): normalize singleton lock call formatting。
-- 已验证的前序修复：detect_link timer readiness（`cde6120`）、detect_wan transient DHCP renewal（`aa2ce06`）、detect_internet timer readiness/runtime fail-stop（`0c40ebc`）、PID 1 shared ITIMER_REAL deadline policy（`7784a0a`）。不要重复重做这些已完成切片；先对当前 HEAD 的 CI 结果按 SHA 核验。
-- 本轮没有在本执行环境运行固件完整交叉编译；只能将 GitHub Actions 明确完成的步骤记为 CI 验证。
+- 当前工作分支：`main`。本次源码提交：`3977e60ea8d655d672118bc69f0042a83bcfc54c`（`fix(detect-internet): serialize monitor startup`）；本次文档检查点提交将在此提交之上。
+- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改动。不要将其用于本轮写入。
+- 本轮修复已关闭此前首项任务：`notify_run_detect_internet()` 的进程清单是瞬时快照，并发启动会同时观察到 ABSENT。现在 `detect_internet_main()` 在 `daemon()` 之后、初始化和 PID 文件发布之前获取 `/var/run/detect_internet.lock` 的独占 flock；锁 fd 保留到进程退出。竞争启动者记录日志并正常退出，不会发布 PID。锁路径使用 `O_NOFOLLOW|O_CLOEXEC`，并校验 root owner、常规文件、单硬链接及无 group/other 权限；不 unlink 锁文件。
+- 新增文件：`trunk/user/rc/src/detect_internet_instance_lock_policy.h`、`trunk/user/rc/src/tests/detect_internet_instance_lock_policy.c`、`.github/workflows/detect-internet-instance-lock.yml`；同时修改 `trunk/user/rc/src/detect_internet.c`。
+- 本机回归：GNU89 + `-Wall -Wextra -Werror -fsanitize=address,undefined` 编译并运行新增锁策略测试，输出 `detect_internet singleton lock regression: PASS`。
+- 对应提交 SHA `3977e60ea8d655d672118bc69f0042a83bcfc54c` 的 GitHub Actions：
+  - `detect_internet singleton launch race regression` #48704247143：completed/success；job 的 compile+ASan/UBSan 测试和 lock-before-init/PID Python 合约均 success。
+  - `detect_internet signal lifecycle stability regression` #48704247374：completed/success；GNU89 信号、endpoint、daemon readiness、NVRAM mirror 及正常上下文 dispatch 检查全部 success。
+  - `AI handoff documentation contract` #48704249573：completed/success。
+  - `WAN IPv4 connectivity status regression` #48704247355：completed/success。
+  - `HTTPD Authentication and Security Regression` #48704247232：completed/success。
+  - `GitHub Actions Workflow File Size Guard` #48704247183：completed/success。
+  - `AP/router mode checked-consumer regression` #48704247149：completed/success。
+  - `Process lifecycle inventory - 3977e60ea8d655d672118bc69f0042a83bcfc54c` #48704247166：completed/success；artifact `16482206833` 已生成。
+  - `XY-C1 Firmware Validation` #48704247223：当最后核对时 in_progress，已完成主机侧回归，正运行 `Build XY-C1`；尚未宣称固件构建通过。
+  - `Process inventory and lifecycle fail-closed regression` #48704247315：当最后核对时 in_progress；已完成的各项检查均 success，ZeroTier tri-state 检查正在运行，后续步骤 pending。
+  - `NVRAM transaction boundary audit` #48704247346：当最后核对时 in_progress，正在执行 raw ioctl / kernel API 调用审计。
+- `get_commit_combined_status` 对此 SHA 没有返回独立 status contexts；以各 workflow run / job 的结论为准。PENDING 的无关任务无需阻止其他独立修复，但后续会话应先按精确 SHA 核对剩余运行结果。
+- 未在本执行环境运行完整本地固件交叉工具链，也未在实体路由器上验证；CI 的 XY-C1 构建尚处于上述阶段。不要把 host tests 等同于设备验证。
+- 下一个建议动作：先检查 SHA `3977e60ea8d655d672118bc69f0042a83bcfc54c` 的 XY-C1 Firmware Validation #48704247223、Process inventory regression #48704247315 和 NVRAM audit #48704247346 的最终结论；若 build/test FAIL，读取具体 job logs，定位后单独原子修复。若均无阻塞，再选一个独立、调用路径明确的运行时缺陷，避免重做本次 detector-lock 修复及 handoff 中列出的历史闭环任务。
 
 # Latest session handoff — 2026-12-10
 
