@@ -1,3 +1,10 @@
+## 2026-12-11 — Match the multiline optional-daemon stop definition in its source contract
+
+- Corrected the checker signature literal to use the actual newline and indentation in the C function definition. The prototype is single-line, so the multiline signature deliberately skips it and prevents the body extractor from binding to an unrelated later function.
+- This is a source-checker-only follow-up to `a51c569de4be02b1a99b6e3c3dd554be88fe54a3`; exact-head process-lifecycle workflow is still being checked. No production behavior changed and no firmware/device claim is made.
+
+---
+
 ## 2026-12-11 — Preserve primary stop errno across optional-daemon postcondition scans
 
 - `optional_daemon_stop_status()` verifies a daemon's absence after the stop command. When the command failed and the follow-up process inventory was UNKNOWN, `optional_daemon_presence()` overwrote the command's `errno` with the scan error even though the function continued returning the command failure status. The aggregate stop path therefore retained a mismatched primary errno.

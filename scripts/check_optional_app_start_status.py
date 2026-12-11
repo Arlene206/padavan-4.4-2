@@ -1792,7 +1792,7 @@ def check_optional_daemon_stop_errno_preservation():
 
     stop_signature = (
         "optional_daemon_stop_status(const char *service_name, "
-        "const char *process_name,\\n\\t\\t\\t    int command_status)"
+        "const char *process_name,\n\t\t\t    int command_status)"
     )
     stop_body = extract_c_function_body(services, stop_signature)
     compact_stop = "".join(stop_body.split())
