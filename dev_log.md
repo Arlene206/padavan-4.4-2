@@ -1,3 +1,13 @@
+## 2026-12-11 — Fix xTun empty-DNS startup and checkpoint DDNSTO L3
+
+- Found a startup/teardown asymmetry in `trunk/user/xTun/xTun.sh`: teardown skipped DNS route deletion for an empty optional `DNS`, but startup still queried routes and attempted `ip route add "$DNS"`. An empty setting could therefore fail after earlier tunnel setup work. Commit `378994b853edcff3849180670ea6f80ef6eb3d31` guards DNS-specific route discovery/addition; its regression proves empty DNS does not trigger route discovery or an empty destination and that the tunnel default route remains installed.
+- Exact xTun lifecycle #48783642699 and Process inventory #48783642455 PASS on `378994b...`. XY-C1 #48783642659 on the exact same SHA remains IN_PROGRESS: 50 validation steps passed and Build XY-C1 was active; TRX verification and artifact upload pending. No xTun L3 claim yet.
+- Reconciled older DDNSTO evidence: source `60d7d13e31eedf2a1fa4c4a308bf2f72b749b340`, test descendant `10d3833abde74925734764f267f21cff34cbe71d`, DDNSTO #48260177231 PASS, Process #48260177245 PASS, XY-C1 #48259889154 Build/TRX/artifact PASS, artifact #16263476267 (12,979,123 bytes). Firmware L3 is verified only for `60d7d13...`; device L4 remains unverified.
+- Parent main SHA: `378994b853edcff3849180670ea6f80ef6eb3d31`. No local compile or physical router test claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Close IPTV bridge readiness, Process contract and AI handoff checks
 
 - Process workflow/checker commit `667ca8aa7938e255fcd91ccd5183e85f00189b4f` replaces a stale direct bridge-config assignment assertion with the actual checked sequence: `bridge_config_status=config_bridge(...)`, status copy, then first-error aggregation. Exact Process lifecycle #48780261130 PASS (150/150).
