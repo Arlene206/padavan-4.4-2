@@ -530,60 +530,165 @@ test_optional_event_signal_failure_classification(void)
 }
 
 
-static unsigned int fake_pid1_alarm_remaining;
-static unsigned int fake_pid1_alarm_calls;
 
-static unsigned int
-fake_pid1_alarm(unsigned int delay)
+static struct itimerval fake_pid1_alarm_timer;
+static int fake_pid1_get_status;
+static int fake_pid1_get_errno;
+static int fake_pid1_set_status;
+static int fake_pid1_set_errno;
+static int fake_pid1_get_calls;
+static int fake_pid1_set_calls;
+
+static int
+fake_pid1_getitimer(int which, struct itimerval *value)
 {
-	unsigned int previous = fake_pid1_alarm_remaining;
+	assert(which == ITIMER_REAL);
+	fake_pid1_get_calls++;
+	if (fake_pid1_get_status < 0) {
+		errno = fake_pid1_get_errno;
+		return -1;
+	}
+	*value = fake_pid1_alarm_timer;
+	return 0;
+}
 
-	fake_pid1_alarm_remaining = delay;
-	fake_pid1_alarm_calls++;
-	return previous;
+static int
+fake_pid1_setitimer(int which, const struct itimerval *value,
+		    struct itimerval *old_value)
+{
+	assert(which == ITIMER_REAL);
+	fake_pid1_set_calls++;
+	if (old_value)
+		*old_value = fake_pid1_alarm_timer;
+	if (fake_pid1_set_status < 0) {
+		errno = fake_pid1_set_errno;
+		return -1;
+	}
+	fake_pid1_alarm_timer = *value;
+	return 0;
 }
 
 static void
-test_pid1_alarm_schedule_preserves_earliest_deadline(void)
+fake_pid1_alarm_reset(void)
 {
-	fake_pid1_alarm_remaining = 0;
-	fake_pid1_alarm_calls = 0;
-	pid1_signal_alarm_schedule_earliest(5U, fake_pid1_alarm);
-	assert(fake_pid1_alarm_remaining == 5U && fake_pid1_alarm_calls == 1U);
-
-	fake_pid1_alarm_remaining = 1U;
-	fake_pid1_alarm_calls = 0;
-	pid1_signal_alarm_schedule_earliest(5U, fake_pid1_alarm);
-	assert(fake_pid1_alarm_remaining == 1U && fake_pid1_alarm_calls == 2U);
-
-	fake_pid1_alarm_remaining = 4U;
-	fake_pid1_alarm_calls = 0;
-	pid1_signal_alarm_schedule_earliest(5U, fake_pid1_alarm);
-	assert(fake_pid1_alarm_remaining == 4U && fake_pid1_alarm_calls == 2U);
-
-	fake_pid1_alarm_remaining = 5U;
-	fake_pid1_alarm_calls = 0;
-	pid1_signal_alarm_schedule_earliest(5U, fake_pid1_alarm);
-	assert(fake_pid1_alarm_remaining == 5U && fake_pid1_alarm_calls == 1U);
-
-	fake_pid1_alarm_remaining = 10U;
-	fake_pid1_alarm_calls = 0;
-	pid1_signal_alarm_schedule_earliest(5U, fake_pid1_alarm);
-	assert(fake_pid1_alarm_remaining == 5U && fake_pid1_alarm_calls == 1U);
-
-	fake_pid1_alarm_remaining = 4U;
-	fake_pid1_alarm_calls = 0;
-	pid1_signal_alarm_schedule_earliest(1U, fake_pid1_alarm);
-	assert(fake_pid1_alarm_remaining == 1U && fake_pid1_alarm_calls == 1U);
-
-	fake_pid1_alarm_remaining = 2U;
-	fake_pid1_alarm_calls = 0;
-	pid1_signal_alarm_schedule_earliest(0U, fake_pid1_alarm);
-	assert(fake_pid1_alarm_remaining == 2U && fake_pid1_alarm_calls == 0U);
-	pid1_signal_alarm_schedule_earliest(5U, NULL);
-	assert(fake_pid1_alarm_remaining == 2U && fake_pid1_alarm_calls == 0U);
+	memset(&fake_pid1_alarm_timer, 0, sizeof(fake_pid1_alarm_timer));
+	fake_pid1_get_status = 0;
+	fake_pid1_get_errno = 0;
+	fake_pid1_set_status = 0;
+	fake_pid1_set_errno = 0;
+	fake_pid1_get_calls = 0;
+	fake_pid1_set_calls = 0;
 }
 
+static void
+fake_pid1_alarm_set_value(time_t seconds, suseconds_t microseconds)
+{
+	fake_pid1_alarm_timer.it_value.tv_sec = seconds;
+	fake_pid1_alarm_timer.it_value.tv_usec = microseconds;
+}
+
+static void
+test_pid1_alarm_schedule_uses_precise_deadlines(void)
+{
+	int status;
+
+	fake_pid1_alarm_reset();
+	status = pid1_signal_alarm_schedule_earliest_with_ops(
+		5U, fake_pid1_getitimer, fake_pid1_setitimer);
+	assert(status == 0);
+	assert(fake_pid1_get_calls == 1 && fake_pid1_set_calls == 1);
+	assert(fake_pid1_alarm_timer.it_value.tv_sec == 5);
+	assert(fake_pid1_alarm_timer.it_value.tv_usec == 0);
+	assert(fake_pid1_alarm_timer.it_interval.tv_sec == 0);
+	assert(fake_pid1_alarm_timer.it_interval.tv_usec == 0);
+
+	fake_pid1_alarm_reset();
+	fake_pid1_alarm_set_value(4, 999999);
+	status = pid1_signal_alarm_schedule_earliest_with_ops(
+		5U, fake_pid1_getitimer, fake_pid1_setitimer);
+	assert(status == 0);
+	assert(fake_pid1_get_calls == 1 && fake_pid1_set_calls == 0);
+	assert(fake_pid1_alarm_timer.it_value.tv_sec == 4);
+	assert(fake_pid1_alarm_timer.it_value.tv_usec == 999999);
+
+	fake_pid1_alarm_reset();
+	fake_pid1_alarm_set_value(5, 0);
+	status = pid1_signal_alarm_schedule_earliest_with_ops(
+		5U, fake_pid1_getitimer, fake_pid1_setitimer);
+	assert(status == 0);
+	assert(fake_pid1_get_calls == 1 && fake_pid1_set_calls == 0);
+
+	fake_pid1_alarm_reset();
+	fake_pid1_alarm_set_value(5, 1);
+	status = pid1_signal_alarm_schedule_earliest_with_ops(
+		5U, fake_pid1_getitimer, fake_pid1_setitimer);
+	assert(status == 0);
+	assert(fake_pid1_set_calls == 1);
+	assert(fake_pid1_alarm_timer.it_value.tv_sec == 5);
+	assert(fake_pid1_alarm_timer.it_value.tv_usec == 0);
+
+	fake_pid1_alarm_reset();
+	fake_pid1_alarm_set_value(10, 0);
+	status = pid1_signal_alarm_schedule_earliest_with_ops(
+		5U, fake_pid1_getitimer, fake_pid1_setitimer);
+	assert(status == 0);
+	assert(fake_pid1_alarm_timer.it_value.tv_sec == 5);
+	assert(fake_pid1_alarm_timer.it_value.tv_usec == 0);
+
+	fake_pid1_alarm_reset();
+	fake_pid1_alarm_set_value(1, 500000);
+	status = pid1_signal_alarm_schedule_earliest_with_ops(
+		5U, fake_pid1_getitimer, fake_pid1_setitimer);
+	assert(status == 0 && fake_pid1_set_calls == 0);
+	assert(fake_pid1_alarm_timer.it_value.tv_sec == 1);
+	assert(fake_pid1_alarm_timer.it_value.tv_usec == 500000);
+
+	fake_pid1_alarm_reset();
+	fake_pid1_alarm_set_value(4, 500000);
+	status = pid1_signal_alarm_schedule_earliest_with_ops(
+		1U, fake_pid1_getitimer, fake_pid1_setitimer);
+	assert(status == 0 && fake_pid1_set_calls == 1);
+	assert(fake_pid1_alarm_timer.it_value.tv_sec == 1);
+	assert(fake_pid1_alarm_timer.it_value.tv_usec == 0);
+
+	fake_pid1_alarm_reset();
+	status = pid1_signal_alarm_schedule_earliest_with_ops(
+		0U, NULL, NULL);
+	assert(status == 0 && fake_pid1_get_calls == 0 && fake_pid1_set_calls == 0);
+	status = pid1_signal_alarm_schedule_earliest_with_ops(
+		5U, NULL, fake_pid1_setitimer);
+	assert(status == EINVAL);
+
+	fake_pid1_alarm_reset();
+	fake_pid1_get_status = -1;
+	fake_pid1_get_errno = EACCES;
+	status = pid1_signal_alarm_schedule_earliest_with_ops(
+		5U, fake_pid1_getitimer, fake_pid1_setitimer);
+	assert(status == EACCES && fake_pid1_set_calls == 0);
+
+	fake_pid1_alarm_reset();
+	fake_pid1_get_status = -1;
+	fake_pid1_get_errno = 0;
+	status = pid1_signal_alarm_schedule_earliest_with_ops(
+		5U, fake_pid1_getitimer, fake_pid1_setitimer);
+	assert(status == EIO && fake_pid1_set_calls == 0);
+
+	fake_pid1_alarm_reset();
+	fake_pid1_alarm_set_value(10, 0);
+	fake_pid1_set_status = -1;
+	fake_pid1_set_errno = EPERM;
+	status = pid1_signal_alarm_schedule_earliest_with_ops(
+		5U, fake_pid1_getitimer, fake_pid1_setitimer);
+	assert(status == EPERM && fake_pid1_set_calls == 1);
+
+	fake_pid1_alarm_reset();
+	fake_pid1_alarm_set_value(10, 0);
+	fake_pid1_set_status = -1;
+	fake_pid1_set_errno = 0;
+	status = pid1_signal_alarm_schedule_earliest_with_ops(
+		5U, fake_pid1_getitimer, fake_pid1_setitimer);
+	assert(status == EIO && fake_pid1_set_calls == 1);
+}
 
 int
 main(void)
@@ -595,7 +700,7 @@ main(void)
 	test_console_shell_async_mode_requires_sigchld_handler();
 	test_optional_event_signal_failure_classification();
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();
-	test_pid1_alarm_schedule_preserves_earliest_deadline();
+	test_pid1_alarm_schedule_uses_precise_deadlines();
 	test_pid1_signal_shutdown_quiescence();
 	assert(test_pid1_signal_set_initialization_reports_failures() == 0);
 	assert(test_pid1_signal_installation_reports_failures() == 0);

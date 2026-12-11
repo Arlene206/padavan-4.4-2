@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <signal.h>
+#include <sys/time.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 
@@ -73,23 +74,80 @@ pid1_signal_status_merge(int first_status, int next_status)
 	return first_status != 0 ? first_status : next_status;
 }
 
-typedef unsigned int (*pid1_signal_alarm_setter_t)(unsigned int seconds);
+
+typedef int (*pid1_signal_getitimer_fn)(int, struct itimerval *);
+typedef int (*pid1_signal_setitimer_fn)(int, const struct itimerval *,
+					struct itimerval *);
+
+/* A zero ITIMER_REAL value means there is no active deadline. */
+static inline int
+pid1_signal_itimer_deadline_is_earlier(const struct itimerval *current,
+				       unsigned int delay)
+{
+	if (current->it_value.tv_sec == 0 && current->it_value.tv_usec == 0)
+		return 0;
+	return current->it_value.tv_sec < (time_t)delay ||
+	       (current->it_value.tv_sec == (time_t)delay &&
+		current->it_value.tv_usec == 0);
+}
 
 /*
- * PID 1 retry subsystems share one ITIMER_REAL deadline. Scheduling a later
- * retry must not postpone a deadline already owned by another subsystem.
+ * alarm() reports whole, rounded-up seconds; restoring that value can
+ * postpone an earlier sub-second deadline. Compare the exact process-wide
+ * ITIMER_REAL value and only replace it when the requested deadline is sooner.
  */
-static inline void
-pid1_signal_alarm_schedule_earliest(unsigned int delay,
-				    pid1_signal_alarm_setter_t set_alarm)
+static inline int
+pid1_signal_alarm_schedule_earliest_with_ops(
+	unsigned int delay, pid1_signal_getitimer_fn get_timer,
+	pid1_signal_setitimer_fn set_timer)
 {
-	unsigned int previous_alarm;
+	struct itimerval current_timer, requested_timer;
+	int caller_errno, call_status, saved_errno, error_status;
 
-	if (delay == 0 || !set_alarm)
-		return;
-	previous_alarm = set_alarm(delay);
-	if (previous_alarm > 0 && previous_alarm < delay)
-		(void)set_alarm(previous_alarm);
+	if (delay == 0)
+		return 0;
+	if (!get_timer || !set_timer) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	caller_errno = errno;
+	errno = 0;
+	call_status = get_timer(ITIMER_REAL, &current_timer);
+	saved_errno = errno;
+	if (call_status < 0) {
+		error_status = saved_errno > 0 ? saved_errno : EIO;
+		errno = error_status;
+		return error_status;
+	}
+
+	if (pid1_signal_itimer_deadline_is_earlier(&current_timer, delay)) {
+		errno = caller_errno;
+		return 0;
+	}
+
+	requested_timer.it_value.tv_sec = (time_t)delay;
+	requested_timer.it_value.tv_usec = 0;
+	requested_timer.it_interval.tv_sec = 0;
+	requested_timer.it_interval.tv_usec = 0;
+	errno = 0;
+	call_status = set_timer(ITIMER_REAL, &requested_timer, NULL);
+	saved_errno = errno;
+	if (call_status < 0) {
+		error_status = saved_errno > 0 ? saved_errno : EIO;
+		errno = error_status;
+		return error_status;
+	}
+
+	errno = caller_errno;
+	return 0;
+}
+
+static inline int
+pid1_signal_alarm_schedule_earliest(unsigned int delay)
+{
+	return pid1_signal_alarm_schedule_earliest_with_ops(
+		delay, getitimer, setitimer);
 }
 
 /* SIGHUP and SIGUSR2 are currently no-op events in the PID 1 main loop. */

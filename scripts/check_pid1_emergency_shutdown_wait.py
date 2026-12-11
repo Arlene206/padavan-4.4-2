@@ -70,14 +70,15 @@ for path in (
 assert "service_wait_seconds(1)" in init
 assert "test_pid1_emergency_shutdown_blocks_then_terminates_then_waits" in test
 
-alarm_scheduler = body(policy, "pid1_signal_alarm_schedule_earliest(")
-assert "previous_alarm = set_alarm(delay);" in alarm_scheduler
-assert "previous_alarm > 0 && previous_alarm < delay" in alarm_scheduler
-assert "(void)set_alarm(previous_alarm);" in alarm_scheduler
-assert "test_pid1_alarm_schedule_preserves_earliest_deadline" in test
-assert "pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS, alarm);" in init
-assert init.count("pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS, alarm);") == 2
-assert "pid1_signal_alarm_schedule_earliest(5U, alarm);" in init
+alarm_scheduler = body(policy, "pid1_signal_alarm_schedule_earliest_with_ops(")
+assert "get_timer(ITIMER_REAL, &current_timer)" in alarm_scheduler
+assert "pid1_signal_itimer_deadline_is_earlier(&current_timer, delay)" in alarm_scheduler
+assert "set_timer(ITIMER_REAL, &requested_timer, NULL)" in alarm_scheduler
+assert "saved_errno > 0 ? saved_errno : EIO" in alarm_scheduler
+assert "test_pid1_alarm_schedule_uses_precise_deadlines" in test
+assert "init_schedule_alarm_earliest(INIT_MDEV_RETRY_DELAY_SECONDS);" in init
+assert init.count("init_schedule_alarm_earliest(INIT_MDEV_RETRY_DELAY_SECONDS);") == 2
+assert "init_schedule_alarm_earliest(5U);" in init
 assert "alarm(INIT_MDEV_RETRY_DELAY_SECONDS)" not in init
 assert "alarm(5);" not in init
-print("PID 1 shared alarm deadlines are preserved across init and RC retries: PASS")
+print("PID 1 shared ITIMER_REAL deadlines preserve sub-second precision: PASS")
