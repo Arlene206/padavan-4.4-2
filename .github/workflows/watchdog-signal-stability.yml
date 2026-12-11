@@ -653,9 +653,10 @@ jobs:
           assert "process_inventory_scan(\"watchdog\", snapshot)" in watchdog_process_scan
           assert "watchdog_process_identity_matches(" in watchdog_process_scan
           watchdog_process_ready_scan = body(watchdog, "watchdog_process_ready_scan(int *scan_error)")
-          assert 'process_pidfile_read_identity(WD_PID_FILE, "watchdog", &identity)' in watchdog_process_ready_scan
-          assert "watchdog_process_identity_matches(&identity, &check_error)" in watchdog_process_ready_scan
-          assert "process_presence_start_pidfile_ready(state, match)" in watchdog_process_ready_scan
+          watchdog_process_ready_compact = "".join(watchdog_process_ready_scan.split())
+          assert 'process_pidfile_read_identity(WD_PID_FILE,"watchdog",&identity)' in watchdog_process_ready_compact
+          assert "watchdog_process_identity_matches(&identity,&check_error)" in watchdog_process_ready_compact
+          assert "process_presence_start_pidfile_ready(state,match)" in watchdog_process_ready_compact
           signal_identity_check = watchdog_process_signal.index(
               "watchdog_process_identity_matches(&snapshot.items[i],"
           )

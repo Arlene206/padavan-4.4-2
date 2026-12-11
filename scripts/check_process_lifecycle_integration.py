@@ -2741,9 +2741,10 @@ watchdog_process_scan_body = c_function_body(
 watchdog_ready_scan = c_function_body(
     watchdog_source, "watchdog_process_ready_scan(int *scan_error)"
 )
-assert 'process_pidfile_read_identity(WD_PID_FILE, "watchdog", &identity)' in watchdog_ready_scan
-assert "watchdog_process_identity_matches(&identity, &check_error)" in watchdog_ready_scan
-assert "process_presence_start_pidfile_ready(state, match)" in watchdog_ready_scan
+watchdog_ready_scan_compact = "".join(watchdog_ready_scan.split())
+assert 'process_pidfile_read_identity(WD_PID_FILE,"watchdog",&identity)' in watchdog_ready_scan_compact
+assert "watchdog_process_identity_matches(&identity,&check_error)" in watchdog_ready_scan_compact
+assert "process_presence_start_pidfile_ready(state,match)" in watchdog_ready_scan_compact
 assert watchdog_ready_scan.index("process_pidfile_read_identity(") < watchdog_ready_scan.index("process_presence_start_pidfile_ready(")
 watchdog_signal_instances = c_function_body(
     watchdog_source, "watchdog_process_signal_instances(int signal_number, int *signalled,"

@@ -403,8 +403,9 @@ assert 'watchdog_start_rollback_scan' in _start_rollback
 assert 'errno = saved_errno;' in _start_rollback
 assert _start_watchdog.count('watchdog_rollback_failed_start(') == 6
 _ready_scan = function_body(_ntp_watchdog, "watchdog_process_ready_scan(int *scan_error)")
-assert 'process_pidfile_read_identity(WD_PID_FILE, "watchdog", &identity)' in _ready_scan
-assert 'process_presence_start_pidfile_ready(state, match)' in _ready_scan
+_ready_scan_compact = "".join(_ready_scan.split())
+assert 'process_pidfile_read_identity(WD_PID_FILE,"watchdog",&identity)' in _ready_scan_compact
+assert 'process_presence_start_pidfile_ready(state,match)' in _ready_scan_compact
 assert _start_watchdog.count('watchdog_process_scan(&snapshot, &scan_error)') == 1
 assert 'watchdog_process_ready_scan(&scan_error)' in _start_watchdog
 for marker in (
