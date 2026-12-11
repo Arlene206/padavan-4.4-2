@@ -501,9 +501,16 @@ def check_rc_optional_daemon_enable_reads():
         assert "nvram_match(" not in start_body
         assert "nvram_get_int(" not in start_body
         if key == "crond_enable":
-            assert 'service_nvram_match_status("crond_log","0",0,&debug_logging);' in compact_start
-            assert "cannot read crond logging mode" in start_body
-            assert "continuing with default logging" in start_body
+            # The selector preflight is intentionally separate from the
+            # enabled-only startup body so restart can preflight timezone
+            # and configuration before it tears down a running scheduler.
+            crond_enabled_start = extract_c_function_body(
+                services, "start_crond_enabled_unlocked(int timezone_prepared)"
+            )
+            compact_crond_enabled_start = "".join(crond_enabled_start.split())
+            assert 'service_nvram_match_status("crond_log","0",0,&debug_logging);' in compact_crond_enabled_start
+            assert "cannot read crond logging mode" in crond_enabled_start
+            assert "continuing with default logging" in crond_enabled_start
 
     # rstats publishes a PID/start-time identity only after allocation. A
     # process-name match is not a valid readiness signal for this daemon.

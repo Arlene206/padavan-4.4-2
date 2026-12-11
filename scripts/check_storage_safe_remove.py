@@ -1974,6 +1974,18 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
                 "return start_sqm();" not in restart_body,
                 "SQM must validate enable state and delegate one atomic shell restart")
         continue
+    if name == "aldriver":
+        # AliyunDrive validates the selector before any stop and delegates
+        # stop/start to its launcher's one locked restart transaction.
+        compact_restart = "".join(restart_body.split())
+        require("intenabled=0;" in compact_restart and
+                'service_enabled_mode_status("AliyunDriveWebDAV","aliyundrive_enable",&enabled);' in compact_restart and
+                "if(config_status!=0)returnconfig_status;" in compact_restart and
+                'returneval("/usr/bin/aliyundrive-webdav.sh","restart");' in compact_restart and
+                "stop_aldriver()" not in restart_body and
+                "start_aldriver()" not in restart_body,
+                "AliyunDrive must preflight enable state and delegate one locked restart transaction")
+        continue
     if name in mode_wrappers:
         # Other wrappers retain a validated mode snapshot before their
         # explicit C-level stop/start sequence.
