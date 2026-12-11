@@ -1,3 +1,10 @@
+## 2026-12-11 — Make runsvdir retry checker branch-scoped
+
+- The first exact-head static checker draft encoded newline/tab escapes one level too deeply, so it searched for literal backslash characters instead of the source's actual line breaks. Replaced that formatting-sensitive assertion with branch-scoped checks that locate each root-access error diagnostic and verify the retry-latch update occurs in the same `else` branch before logging.
+- Production code and GNU89 policy tests are unchanged from `85e2222`; exact-head Actions on the correction commit will re-run the static integration contract and all configured host regressions.
+
+---
+
 ## 2026-12-11 — Retry runsvdir scans after service-root access failures
 
 - Found a missed-change path in the runsvdir event loop: if `stat(svdir)` or the subsequent `chdir(svdir)` failed, `need_rescan` was left clear. When the same directory later became accessible with unchanged inode/mtime, the loop could skip `do_rescan()` and miss service additions/removals made while it was unavailable.

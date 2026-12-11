@@ -80,9 +80,14 @@ require(SOURCE.count(retry_update) == 2 and
         'root_access_status = stat(svdir, &s);' in SOURCE and
         'root_access_status = chdir(svdir);' in SOURCE,
         "failed service-root stat and chdir must preserve the rescan latch")
-require(retry_update + '\\n\\t\\t\\t\\t\\t\\twarn2_cannot("change directory to ", svdir);' in SOURCE and
-        retry_update + '\\n\\t\\t\\t\\twarn2_cannot("stat ", svdir);' in SOURCE,
-        "both service-root access failures must schedule retry before logging")
+for access_error in (
+    'warn2_cannot("change directory to ", svdir);',
+    'warn2_cannot("stat ", svdir);',
+):
+    error_at = SOURCE.index(access_error)
+    branch_start = SOURCE.rfind("} else {", 0, error_at)
+    require(branch_start >= 0 and retry_update in SOURCE[branch_start:error_at],
+            "both service-root access failures must schedule retry before logging")
 stat_start = SOURCE.index('if (stat(d->d_name, &s) == -1)')
 stat_end = SOURCE.index("if (!S_ISDIR(s.st_mode))", stat_start)
 stat_block = SOURCE[stat_start:stat_end]
