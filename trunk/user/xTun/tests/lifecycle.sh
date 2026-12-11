@@ -82,7 +82,10 @@ ip() {
             [ -z "${XTUN_IP_RULE_LIST:-}" ] || printf '%s\n' "$XTUN_IP_RULE_LIST"
             return 0
             ;;
-        "route list") return 0 ;;
+        "route list")
+            [ -z "${XTUN_IP_ROUTE_LIST:-}" ] || printf '%s\n' "$XTUN_IP_ROUTE_LIST"
+            return 0
+            ;;
         *) return 0 ;;
     esac
 }
@@ -203,6 +206,65 @@ fi
 ! grep -Fq 'iptables -t mangle -Z xTun' "$XTUN_NETWORK_LOG" ||
     fail "net_start zeroed mangle chain while PREROUTING still referenced it"
 echo "xTun network start keeps referenced firewall chains intact after detach failure: PASS"
+ 
+# The DNS route exists only when both destination and device tokens match.
+iptables() {
+    printf 'iptables %s\n' "$*" >> "$XTUN_NETWORK_LOG"
+    return 0
+}
+XTUN_IP_RULE_LIST=
+XTUN_IP_ROUTE_LIST=$(printf '%s\n' \
+    '1.1.1.1 dev tun0x scope link' \
+    '1.1.1.10 dev tun0 scope link')
+export XTUN_IP_RULE_LIST XTUN_IP_ROUTE_LIST
+: > "$XTUN_NETWORK_LOG"
+if net_start; then
+    :
+else
+    network_status=$?
+    fail "net_start rejected unrelated near-match routes: $network_status"
+fi
+grep -Fqx 'ip route add 1.1.1.1 dev tun0' "$XTUN_NETWORK_LOG" ||
+    fail "net_start mistook a prefix device/destination for the exact DNS route"
+
+XTUN_IP_ROUTE_LIST='1.1.1.1 dev tun0 scope link'
+export XTUN_IP_ROUTE_LIST
+: > "$XTUN_NETWORK_LOG"
+if net_start; then
+    :
+else
+    network_status=$?
+    fail "net_start rejected an exact existing DNS route: $network_status"
+fi
+! grep -Fq 'ip route add 1.1.1.1 dev tun0' "$XTUN_NETWORK_LOG" ||
+    fail "net_start duplicated an exact existing DNS route"
+
+XTUN_IP_ROUTE_LIST='1.1.1.1 dev tun0x scope link'
+export XTUN_IP_ROUTE_LIST
+: > "$XTUN_NETWORK_LOG"
+if net_stop; then
+    :
+else
+    network_status=$?
+    fail "net_stop treated a near-match DNS route as its own: $network_status"
+fi
+! grep -Fq 'ip route del 1.1.1.1 dev tun0' "$XTUN_NETWORK_LOG" ||
+    fail "net_stop attempted to delete a DNS route on a different interface"
+
+XTUN_IP_ROUTE_LIST='1.1.1.1 dev tun0 scope link'
+export XTUN_IP_ROUTE_LIST
+: > "$XTUN_NETWORK_LOG"
+if net_stop; then
+    :
+else
+    network_status=$?
+    fail "net_stop failed to delete the exact DNS route: $network_status"
+fi
+grep -Fqx 'ip route del 1.1.1.1 dev tun0' "$XTUN_NETWORK_LOG" ||
+    fail "net_stop did not delete the exact DNS route"
+unset XTUN_IP_ROUTE_LIST
+echo "xTun DNS route detection matches exact destination and device tokens: PASS"
+
 
 
 # ACL add/delete must report the first failed entry even when a later

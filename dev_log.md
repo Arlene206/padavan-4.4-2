@@ -1,3 +1,12 @@
+## 2026-12-11 — Match xTun DNS routes by exact destination and device
+
+- net_start() and net_stop() used substring grep for "$DNS dev $IFACE". A route to the configured DNS address through a similarly prefixed interface (for example tun0x while xTun uses tun0) could be mistaken for the exact route: start would skip installing the required DNS route, and stop could try to remove a route it did not own.
+- Added one iproute2 field matcher requiring exact destination field and exact token following "dev"; both start and teardown use it. Lifecycle regressions cover a near-match interface, an exact existing route that must not be duplicated, a near-match route that must not be deleted, and exact route removal.
+- Parent source SHA: 2760a1fb7bd0b2c2b246131457c11ec40312ebaf. xTun lifecycle #48768663492, Process inventory #48768663865 and AI handoff #48768663600 PASS. XY-C1 #48768663536 was pending before input detection; new source SHA needs its own exact Build/TRX/artifact check.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Keep xTun startup chains intact when hook detach fails
 
 - net_start() previously treated any iptables -N failure as “chain exists”, ignored failure to remove the parent jump, and proceeded to flush/zero the chain. This could mutate an active NAT/filter/mangle chain while it was still referenced.

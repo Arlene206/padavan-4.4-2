@@ -1,6 +1,6 @@
 ## 2026-12-11 — xTun teardown
 
-- xTun first-error teardown/CLI status and exact policy-table matching pass on 9af4e1c. net_start is hardened against flushing reused NAT/filter/mangle chains when parent-hook detach fails; NAT/filter/mangle fault-injection regressions were added. Exact-head checks pending. XY-C1 watches trunk/user/xTun/**; firmware L3 not yet verified.
+- net_stop and net_start preserve first errors and leave firewall chains untouched when a parent hook cannot be removed. Exact 2760 xTun/Process/AI host checks PASS. DNS route presence/removal now matches exact destination and dev tokens; near-interface regression added. XY-C1 exact source validation pending.
 
 ---
 

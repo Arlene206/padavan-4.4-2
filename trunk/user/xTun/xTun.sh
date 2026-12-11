@@ -220,7 +220,7 @@ net_start() {
 
     ip route add default dev "$IFACE" table "$IP_ROUTE_TABLE_ID" || return $?
     xTun_route_list=$(ip route list) || return $?
-    if printf '%s\n' "$xTun_route_list" | grep -F -q "$DNS dev $IFACE"; then
+    if xtun_route_list_has_dns_interface "$xTun_route_list" "$DNS" "$IFACE"; then
         :
     else
         xTun_route_match_status=$?
@@ -239,6 +239,28 @@ net_start() {
 
     ip route flush cache || return $?
     return 0
+}
+
+# Match a route only when both its destination field and dev token are exact.
+# iproute2 may append other attributes after dev, so inspect fields rather than
+# searching an unbounded substring.
+xtun_route_list_has_dns_interface() {
+    xtun_route_snapshot=$1
+    xtun_route_destination=$2
+    xtun_route_device=$3
+    printf '%s\n' "$xtun_route_snapshot" | awk \
+        -v destination="$xtun_route_destination" \
+        -v device="$xtun_route_device" '
+        $1 == destination {
+            for (i = 2; i < NF; i++) {
+                if ($i == "dev" && $(i + 1) == device) {
+                    found = 1
+                    break
+                }
+            }
+        }
+        END { exit(found ? 0 : 1) }
+    '
 }
 
 # Return 0 when the requested chain is present, 1 only when a successful
@@ -331,7 +353,7 @@ xtun_delete_default_route() {
 xtun_delete_dns_route() {
     [ -n "$DNS" ] || return 0
     xtun_routes=$(ip route list) || return $?
-    if printf '%s\n' "$xtun_routes" | grep -F -q -e "$DNS dev $IFACE"; then
+    if xtun_route_list_has_dns_interface "$xtun_routes" "$DNS" "$IFACE"; then
         ip route del "$DNS" dev "$IFACE" >/dev/null 2>&1 || return $?
     else
         xtun_match_status=$?

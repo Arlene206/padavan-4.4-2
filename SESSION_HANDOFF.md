@@ -1,5 +1,5 @@
 <!-- SESSION-UPDATE-2026-12-11-R16 -->
-# 2026-12-11 Session Handoff (R24; xTun startup firewall-chain ownership)
+# 2026-12-11 Session Handoff (R25; exact xTun DNS route identity)
 
 # Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -21,25 +21,25 @@
 - No local checkout/compiler test was performed in this environment. Do not claim local compilation or runtime validation.
 
 ## Active task
-xTun lifecycle correctness, policy-rule ownership and firewall-chain reuse:
-- Exact source SHA 9af4e1caca5cc1eaa34e3f9b4b76ecd57806a260: xTun lifecycle #48767701145 PASS; Process inventory #48767701327 PASS; AI handoff #48767701191 PASS. This confirms the successful-stop subprocess environment isolation and exact xTun/xTun_backup/xTun2 route-table matching.
-- A caller-backed start-path defect was found: when iptables -N failed, net_start() treated that as “chain already exists”, ignored parent-hook deletion errors, then flushed/zeroed the chain anyway. A failed detach could mutate an active firewall chain. The new implementation checks the exact chain snapshot, returns the original create error if the chain is absent, propagates inventory/detach errors, and only flushes after every parent hook has been removed. Regressions inject NAT/filter/mangle detach failures (65/66/67) and assert neither -F nor -Z runs.
-- XY-C1 path filter now includes trunk/user/xTun/**. Exact-source firmware runs #48766982691 (32f) and #48767523825 (a92) were still building at last poll; TRX verification and artifact upload remain pending. Exact 9af XY run #48767701178 completed successfully as host-only validation, with Build/TRX/artifact correctly skipped for its test-only change.
-- The new source SHA from this commit requires fresh exact-head xTun, Process, AI and XY-C1 validation.
-- No local shell execution, firmware build, or physical-router test is claimed.
+xTun lifecycle correctness and exact route ownership:
+- Exact source SHA 2760a1fb7bd0b2c2b246131457c11ec40312ebaf closes a start-path firewall hazard: failed iptables -N no longer blindly triggers a parent-jump best-effort delete followed by chain flush/zero. It checks the chain snapshot, propagates inventory/detach failures, and preserves active NAT/filter/mangle chains if their hooks cannot be removed.
+- Exact 2760 Actions: xTun lifecycle #48768663492 PASS; Process inventory #48768663865 PASS; AI handoff #48768663600 PASS. XY-C1 #48768663536 remained queued before firmware-input detection at last poll.
+- Review identified another concrete route consistency issue: DNS route detection and deletion use substring grep on "$DNS dev $IFACE", which can mistake a similarly named interface such as tun0x for tun0. This slice uses iproute2 field/token matching for exact destination and device in both start and teardown; regressions cover near-match, exact-existing, and exact-delete cases.
+- XY-C1 path filter includes trunk/user/xTun/**. No local shell/compile or hardware router validation is claimed.
 
 ## Verification boundary
-- Exact SHA 9af4e1caca5cc1eaa34e3f9b4b76ecd57806a260: xTun lifecycle #48767701145 PASS; Process inventory #48767701327 PASS; AI handoff #48767701191 PASS. xTun run covers network-start failures, exact policy-table identity, ACL, checked-config teardown, first-error/idempotence, CLI status precedence, successful stop and unknown-command rejection.
-- XY-C1 #48767701178 for test-only 9af completed successfully. Firmware input detection completed; Build XY-C1, TRX verification and artifact upload were all SKIPPED, and host-only validation PASS. This is the expected non-production-input result.
-- XY-C1 #48766982691 for source 32f and #48767523825 for source a92 both detected production inputs and had Build XY-C1 IN_PROGRESS at last poll; TRX and artifact steps were still pending. Neither exact source had completed L3 gates.
-- The current net_start firewall-chain reuse source/test slice requires fresh exact-head xTun, Process inventory, AI handoff and XY-C1 runs. The xTun path trigger is now enabled.
-- No local shell/compile run or hardware router validation is claimed. Firmware L3 requires exact-source Build, TRX verification and artifact upload all PASS. Physical-router L4 remains NOT VERIFIED.
+- Exact SHA 2760a1fb7bd0b2c2b246131457c11ec40312ebaf: xTun lifecycle #48768663492 PASS; Process lifecycle inventory #48768663865 PASS; AI handoff #48768663600 PASS. The host lifecycle suite includes NAT/filter/mangle failed-detach cases and verifies -F/-Z are not attempted while a parent hook remains.
+- XY-C1 #48768663536 was IN_PROGRESS at last poll before firmware-input detection; Build, TRX verification and artifact upload had not started.
+- Exact predecessor 9af4e1caca5cc1eaa34e3f9b4b76ecd57806a260 had xTun/Process/AI PASS and XY host-only validation PASS with Build/TRX/artifact skipped. It does not establish firmware L3.
+- Earlier source XY-C1 #48766982691 (32f) and #48767523825 (a92) entered Build XY-C1 but had not reached confirmed TRX/artifact completion at the last recorded poll.
+- This exact-DNS route source/test slice needs fresh xTun, Process, AI and XY-C1 checks. Firmware L3 requires Build, TRX verification and artifact upload all PASS on the exact source SHA. Physical-router L4 NOT VERIFIED.
+- No local shell, cross-compile or hardware test claim.
 
 ## Exact first action for the next GPT
-1. Inspect exact-head xTun lifecycle, Process inventory, AI handoff and XY-C1 runs for the startup firewall-chain ownership fix. Diagnose any failed first-causal job-log step.
-2. Confirm Build XY-C1, TRX verification and artifact upload separately for this exact source SHA; older 32f/a92 builds are not substitutes.
-3. After validation, address the next caller-backed xTun route issue: DNS route detection currently uses substring grep on "$DNS dev $IFACE", which can confuse address/interface prefixes. Replace with exact destination and dev-token matching plus regression cases only after confirming route data format.
-4. Keep one complete Git tree/one atomic commit per logical fix; update main non-forced with expected SHA. Do not force-push or touch the frozen backup. No local/hardware test claims.
+1. Inspect exact-head xTun lifecycle, Process inventory, AI handoff and XY-C1 for the exact DNS destination/device matcher. Fix any failed first-causal step from its job log.
+2. Confirm firmware Build, TRX verification and artifact upload for the exact source SHA separately; older source builds are not substitutes.
+3. Continue with the next caller-backed xTun/network defect only after this route matcher validates. In particular retain command failure propagation and treat missing/failed snapshots distinctly.
+4. For each repair use one full Git tree, one atomic commit and a non-forced expected-SHA main update. Do not force-push or modify the frozen backup. No local/hardware test claims.
 
 ## Whole-repository status pointer
 - REFACTOR_ROADMAP.md remains the module dashboard and priority queue; preserve its complete status matrix and hard size limit.
