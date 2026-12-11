@@ -368,6 +368,29 @@ def main() -> None:
     if source.index("return 1;", daemon_failure_start) > mainloop_pos:
         raise AssertionError("failed daemonization must return before entering mainloop")
 
+    fork_start = source.index("        pid = fork();")
+    fork_end = source.index("\n#endif\n}\n#endif", fork_start)
+    fork_body = source[fork_start:fork_end]
+    for required in (
+        "if (pipe(status_pipe) < 0)",
+        "bcrelay_daemon_read_child_status(status_pipe[0],",
+        "bcrelay_daemon_write_child_status(status_pipe[1], child_errno)",
+        "if (setsid() < 0)",
+        "if (chdir(\"/\") < 0)",
+        "close(status_pipe[1]);",
+    ):
+        if required not in fork_body:
+            raise AssertionError("fork daemon setup handshake is incomplete: " + required)
+    if fork_body.index("bcrelay_daemon_read_child_status") > fork_body.index("if (status_result == 0)"):
+        raise AssertionError("fork daemon parent must read child setup status before reporting success")
+    if fork_body.index("if (status_result == 0)") > fork_body.index("_exit(0);"):
+        raise AssertionError("fork daemon parent must not exit successfully before child setup confirmation")
+    for setup in ("if (setsid() < 0)", "if (chdir(\"/\") < 0)"):
+        setup_start = fork_body.index(setup)
+        setup_end = fork_body.index("_exit(1);", setup_start)
+        if "bcrelay_daemon_write_child_status(status_pipe[1], child_errno)" not in fork_body[setup_start:setup_end]:
+            raise AssertionError("fork daemon must propagate each child setup failure")
+
     compiler = shutil.which("cc")
     if not compiler:
         raise SystemExit("C compiler is required for BCrelay discovery regression")

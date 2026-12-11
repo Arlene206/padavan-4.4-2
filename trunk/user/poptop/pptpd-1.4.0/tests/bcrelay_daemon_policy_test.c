@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/wait.h>
 
 #include "../bcrelay_daemon_policy.h"
 
@@ -245,6 +246,66 @@ test_libc_daemon_rejects_invalid_callback_arguments(void)
         assert(errno == EINVAL);
 }
 
+static void
+test_fork_daemon_parent_receives_child_setup_error(void)
+{
+        int descriptors[2];
+        int child_errno = 0;
+        int result;
+        int wait_status;
+        pid_t child;
+
+        assert(pipe(descriptors) == 0);
+        child = fork();
+        assert(child >= 0);
+        if (child == 0) {
+                close(descriptors[0]);
+                assert(bcrelay_daemon_write_child_status(
+                               descriptors[1], EACCES) == 0);
+                close(descriptors[1]);
+                _exit(1);
+        }
+
+        close(descriptors[1]);
+        result = bcrelay_daemon_read_child_status(
+                descriptors[0], &child_errno);
+        assert(result == 1);
+        assert(child_errno == EACCES);
+        assert(close(descriptors[0]) == 0);
+        assert(waitpid(child, &wait_status, 0) == child);
+        assert(WIFEXITED(wait_status));
+        assert(WEXITSTATUS(wait_status) == 1);
+}
+
+static void
+test_fork_daemon_parent_accepts_completed_child_setup(void)
+{
+        int descriptors[2];
+        int child_errno = -1;
+        int result;
+        int wait_status;
+        pid_t child;
+
+        assert(pipe(descriptors) == 0);
+        child = fork();
+        assert(child >= 0);
+        if (child == 0) {
+                close(descriptors[0]);
+                assert(close(descriptors[1]) == 0);
+                _exit(0);
+        }
+
+        close(descriptors[1]);
+        result = bcrelay_daemon_read_child_status(
+                descriptors[0], &child_errno);
+        assert(result == 0);
+        assert(child_errno == 0);
+        assert(close(descriptors[0]) == 0);
+        assert(waitpid(child, &wait_status, 0) == child);
+        assert(WIFEXITED(wait_status));
+        assert(WEXITSTATUS(wait_status) == 0);
+}
+
 int
 main(void)
 {
@@ -260,6 +321,8 @@ main(void)
         test_libc_daemon_failure_is_reported_with_original_errno();
         test_libc_daemon_failure_without_errno_uses_eio();
         test_libc_daemon_rejects_invalid_callback_arguments();
-        puts("BCrelay libc daemon failure and uClinux re-exec policy regression: PASS");
+        test_fork_daemon_parent_receives_child_setup_error();
+        test_fork_daemon_parent_accepts_completed_child_setup();
+        puts("BCrelay libc daemon failure, fork setup handshake and uClinux re-exec policy regression: PASS");
         return 0;
 }

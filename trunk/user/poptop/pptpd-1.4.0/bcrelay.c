@@ -436,16 +436,68 @@ static void my_daemon(int argc, char **argv)
                 exit(1);
         }
 #else
-    pid=fork();
-    if (pid<0) { syslog(LOG_ERR, "Error forking"); _exit(1); }
-    if (pid>0) { syslog(LOG_DEBUG, "Parent exits"); _exit(0); }
-    if (pid==0) { syslog(LOG_DEBUG, "Running as child"); }
-    /* child (daemon) continues */
-    if (setsid() < 0) {                      /* shouldn't fail */
-      syslog(LOG_ERR, "Setsid failed!");
-      _exit(1);
-    }
-    chdir("/");
+        int status_pipe[2];
+        int child_errno;
+        int status_result;
+        int saved_errno;
+
+        /*
+         * Do not report daemon startup success merely because fork() worked.
+         * The parent waits until the child has completed setsid() and chdir(),
+         * or receives the exact setup errno from the child.
+         */
+        if (pipe(status_pipe) < 0) {
+                saved_errno = errno;
+                syslog(LOG_ERR, "Unable to create daemon status pipe (errno=%d)",
+                       saved_errno);
+                _exit(1);
+        }
+
+        pid = fork();
+        if (pid < 0) {
+                saved_errno = errno;
+                close(status_pipe[0]);
+                close(status_pipe[1]);
+                syslog(LOG_ERR, "Error forking (errno=%d)", saved_errno);
+                _exit(1);
+        }
+        if (pid > 0) {
+                close(status_pipe[1]);
+                status_result = bcrelay_daemon_read_child_status(status_pipe[0],
+                                                                 &child_errno);
+                saved_errno = errno;
+                close(status_pipe[0]);
+                if (status_result == 0) {
+                        syslog(LOG_DEBUG, "Daemon child completed setup");
+                        _exit(0);
+                }
+                if (status_result > 0) {
+                        syslog(LOG_ERR,
+                               "Daemon child setup failed (errno=%d)",
+                               child_errno);
+                } else {
+                        syslog(LOG_ERR,
+                               "Unable to confirm daemon child setup (errno=%d)",
+                               saved_errno);
+                }
+                _exit(1);
+        }
+
+        close(status_pipe[0]);
+        syslog(LOG_DEBUG, "Running as child");
+        if (setsid() < 0) {
+                child_errno = errno;
+                bcrelay_daemon_write_child_status(status_pipe[1], child_errno);
+                _exit(1);
+        }
+        if (chdir("/") < 0) {
+                child_errno = errno;
+                bcrelay_daemon_write_child_status(status_pipe[1], child_errno);
+                _exit(1);
+        }
+        umask(0);
+        /* EOF tells the parent that daemon setup completed successfully. */
+        close(status_pipe[1]);
 #endif
 }
 #endif
