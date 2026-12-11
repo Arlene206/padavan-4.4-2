@@ -1,3 +1,12 @@
+## 2026-12-11 — Restore exact AI handoff checkpoint phrase
+
+- Exact AI handoff run #48780261141 on `667ca8aa7938e255fcd91ccd5183e85f00189b4f` found one remaining literal contract: handoff must include the exact phrase “Before context exhaustion”. This documentation-only correction aligns the active handoff with the bootstrap validator without changing implementation.
+- Process lifecycle #48780261130 on the same SHA remained IN_PROGRESS at last poll; its prior exact-head run #48779658550 had failed at the stale direct bridge-status assignment in the IPTV checker, now replaced by the actual bridge_config_status → operation_status → first-error sequence.
+- Parent SHA: `667ca8aa7938e255fcd91ccd5183e85f00189b4f`. New AI check pending. XY-C1 production L3 PASS on source `1a9f74a` (Build/TRX/artifact all SUCCESS). No router L4 claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Align IPTV checker and handoff contracts with live source
 
 - Exact Process run #48779658550 on `55fb760abb4f2b554a912cf3058431b91adb7139` passed the revised LAN start-order check and then failed at the following IPTV contract: current code assigns `bridge_config_status=config_bridge(is_ap_mode)`, copies it to `operation_status` and records the first error. Replace the stale direct-assignment assertion with this normalized actual sequence.

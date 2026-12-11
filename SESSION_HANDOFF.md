@@ -5,7 +5,7 @@
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
 - All engineering changes and commits stay on `main`; keep the frozen backup immutable. Do not create development branches or pull requests, force-push, or merge the archive.
 - Every multi-file logical slice uses Git data APIs to create all blobs, one complete tree, and one atomic main commit, followed by a non-forced expected-SHA compare-and-swap of `main`.
-- Finish a safe slice before context exhaustion, record its exact commit/tests/CI, and leave one concrete next action. Do not ask the user what to do next.
+- Before context exhaustion, finish a safe slice, record its exact commit/tests/CI, and leave one concrete next action. Do not ask the user what to do next. Do not ask the user what to do next.
 
 ## Mandatory handoff checkpoint
 - Every session MUST inspect the live repository state, this handoff, the roadmap and relevant exact-head Actions before ending.
