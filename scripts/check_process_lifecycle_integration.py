@@ -751,11 +751,15 @@ for signature, confirm_name, process_name in (
 igmpproxy_start = c_function_body(
     net_source, "start_igmpproxy_with_settings_locked(char *wan_ifname,")
 igmpproxy_wrapper = c_function_body(net_source, "start_igmpproxy_locked(char *wan_ifname)")
+igmpproxy_start_compact = "".join(igmpproxy_start.split())
+igmpproxy_wrapper_compact = "".join(igmpproxy_wrapper.split())
+assert "iptv_proxy_bridge_start_status(bridge_config_status,lan_interface_readiness_status())" in igmpproxy_start_compact
+assert "if(bridge_readiness_status!=0)" in igmpproxy_start_compact
 assert 'iptv_proxy_confirm_started("igmpproxy", launch_status)' in igmpproxy_start
 assert "iptv_proxy_rollback_failed_start(" in igmpproxy_start
 assert '"igmpproxy"' in igmpproxy_start
 assert "net_iptv_proxy_nvram_settings_read(&settings)" in igmpproxy_wrapper
-assert "start_igmpproxy_with_settings_locked(wan_ifname, &settings)" in igmpproxy_wrapper
+assert "start_igmpproxy_with_settings_locked(wan_ifname,&settings,0)" in igmpproxy_wrapper_compact
 
 xupnpd_start = c_function_body(net_source, "start_xupnpd_locked(char *wan_ifname)")
 assert "is_xupnpd_support()" not in xupnpd_start
@@ -913,7 +917,7 @@ assert igmpproxy_start.index("iptv_proxy_process_presence(") < igmpproxy_start.i
 assert "iptv_proxy_confirm_started(\"igmpproxy\", launch_status)" in igmpproxy_start
 assert "return rc_first_service_start_status(start_status, launch_status);" in igmpproxy_start
 assert "net_iptv_proxy_nvram_settings_read(&settings)" in igmpproxy_wrapper
-assert "start_igmpproxy_with_settings_locked(wan_ifname, &settings)" in igmpproxy_wrapper
+assert "start_igmpproxy_with_settings_locked(wan_ifname,&settings,0)" in igmpproxy_wrapper_compact
 assert '#include "igmpproxy_config_file.h"' in net_source
 assert "igmpproxy_config_publish(" in igmpproxy_start
 assert "&retained_config_path" in igmpproxy_start
