@@ -2972,7 +2972,11 @@ jobs:
           vpn_start_after_wan = restart.index("start_vpn_server()", vpn_start_gate)
           vpn_start_skip = restart.index("VPN server startup skipped because WAN restart failed", vpn_start_after_wan)
           assert wan_restart_at < wan_status_record < vpn_start_gate < vpn_start_after_wan < vpn_start_skip
-          assert restart.count("start_vpn_server()") == 1
+          direct_vpn_start_calls = [
+              line for line in restart.splitlines()
+              if "start_vpn_server()" in line and "restart_vpn_server()" not in line
+          ]
+          assert len(direct_vpn_start_calls) == 1
           restart_order = (
               restart.index('br_set_stp(IFNAME_BR, 0)'),
               restart.index('br_set_fd(IFNAME_BR, 2)'),
