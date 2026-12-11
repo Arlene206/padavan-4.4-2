@@ -183,9 +183,9 @@ for forbidden in (
 
 release = gate.index("dnsmasq_lifecycle_lock_release(dnsmasq_lock)")
 vpn_restore = gate.index("restart_vpn_server()")
-upnp_restore = gate.index("start_upnp()")
-assert release < vpn_restore < upnp_restore
-assert gate.index("errno = dnsmasq_abort_errno;") > upnp_restore
+assert release < vpn_restore
+assert gate.index("errno = dnsmasq_abort_errno;") > vpn_restore
+assert "start_upnp()" not in gate
 for required in (
     "PROCESS_PRESENCE_RUNNING",
     "PROCESS_PRESENCE_ABSENT",
@@ -207,7 +207,6 @@ for required in (
     "start_lltd()",
     "start_infosvr()",
     "start_networkmap(1)",
-    "start_upnp()",
 ):
     assert required in gate, required
 
