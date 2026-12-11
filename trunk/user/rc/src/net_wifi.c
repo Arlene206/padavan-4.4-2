@@ -3070,6 +3070,7 @@ wireless_restart_reconcile_apcli_wan(int primary_is_5g, int primary_radio_on,
 typedef struct wireless_restart_peer_restore_context {
 	int is_5g;
 	int radio_on;
+	const char *role;
 } wireless_restart_peer_restore_context_t;
 
 static int
@@ -3123,16 +3124,17 @@ wireless_restart_peer_fail_closed(void *opaque, int status)
 		(wireless_restart_peer_restore_context_t *)opaque;
 
 	logmessage(LOGNAME,
-		   "%s peer interface cleanup after authenticator failure was incomplete (status=%d)",
-		   context && context->is_5g ? "5GHz" : "2.4GHz", status);
+		   "%s interface cleanup after authenticator failure was incomplete (status=%d)",
+		   context && context->role ? context->role : "DBDC", status);
 	(void)wireless_guest_restart_fail_closed_with_context(
-		"DBDC peer authenticator cleanup",
-		"DBDC peer wireless restore fail-closed recovery",
+		"DBDC authenticator cleanup",
+		"DBDC wireless restore fail-closed recovery",
 		status);
 }
 
 static int
-wireless_restart_restore_peer_band(int is_5g, int radio_on)
+wireless_restart_restore_band_with_authenticator(int is_5g, int radio_on,
+						  const char *role)
 {
 	static const wireless_restart_peer_restore_ops_t operations = {
 		wireless_restart_peer_restore_interfaces,
@@ -3149,23 +3151,31 @@ wireless_restart_restore_peer_band(int is_5g, int radio_on)
 
 	context.is_5g = !!is_5g;
 	context.radio_on = !!radio_on;
+	context.role = role ? role : "peer";
 	status = wireless_restart_peer_restore_run(
 		&operations, &context, &auth_start_status,
 		&auth_cleanup_status, &interface_cleanup_status);
 
 	if (auth_start_status != 0)
 		logmessage(LOGNAME,
-			   "%s peer 802.1X restore failed (status=%d); cleaning up partial peer startup",
-			   context.is_5g ? "5GHz" : "2.4GHz", auth_start_status);
+			   "%s 802.1X restore failed (status=%d); cleaning up partial authenticator startup",
+			   context.role, auth_start_status);
 	if (auth_cleanup_status != 0)
 		logmessage(LOGNAME,
-			   "%s peer 802.1X cleanup could not confirm daemon shutdown (status=%d)",
-			   context.is_5g ? "5GHz" : "2.4GHz", auth_cleanup_status);
+			   "%s 802.1X cleanup could not confirm daemon shutdown (status=%d)",
+			   context.role, auth_cleanup_status);
 	if (status != 0)
 		logmessage(LOGNAME,
-			   "%s DBDC peer restore was incomplete (status=%d)",
-			   context.is_5g ? "5GHz" : "2.4GHz", status);
+			   "%s DBDC radio restore was incomplete (status=%d)",
+			   context.role, status);
 	return status;
+}
+
+static int
+wireless_restart_restore_peer_band(int is_5g, int radio_on)
+{
+	return wireless_restart_restore_band_with_authenticator(
+		is_5g, radio_on, "peer");
 }
 #endif
 
@@ -3259,27 +3269,9 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			auth_restore_mask = wireless_restart_auth_restore_mask(0, 1, stop_status);
 			rollback_status = (auth_restore_mask &
 				WIRELESS_RESTART_AUTH_RESTORE_PRIMARY) ?
-				wireless_restart_restore_band(1, radio_on) : -EIO;
+				wireless_restart_restore_band_with_authenticator(
+					1, radio_on, "primary") : -EIO;
 			rollback_peer_status = stop_status;
-			auth_start_status = start_8021x_wl();
-			if (auth_start_status != 0) {
-				logmessage(LOGNAME, "5GHz 802.1X recovery after peer stop failure failed (status=%d); stopping 5GHz interfaces again",
-					   auth_start_status);
-				auth_daemon_cleanup_status = stop_8021x_wl();
-				if (auth_daemon_cleanup_status != 0)
-					logmessage(LOGNAME,
-						   "5GHz 802.1X partial-start cleanup could not confirm daemon shutdown (status=%d)",
-						   auth_daemon_cleanup_status);
-				auth_cleanup_status = stop_wifi_all_wl();
-				if (auth_cleanup_status < 0)
-					(void)wireless_guest_restart_fail_closed(auth_cleanup_status);
-				rollback_status = wireless_restart_rollback_status(
-					rollback_status, auth_start_status);
-				rollback_status = wireless_restart_rollback_status(
-					rollback_status, auth_daemon_cleanup_status);
-				rollback_status = wireless_restart_rollback_status(
-					rollback_status, auth_cleanup_status);
-			}
 			wireless_restart_reconcile_apcli_wan(
 				1, radio_on, need_reload_conf, rt_radio_on,
 				rollback_status, rollback_peer_status);
@@ -3546,27 +3538,9 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 			auth_restore_mask = wireless_restart_auth_restore_mask(0, 1, stop_status);
 			rollback_status = (auth_restore_mask &
 				WIRELESS_RESTART_AUTH_RESTORE_PRIMARY) ?
-				wireless_restart_restore_band(0, radio_on) : -EIO;
+				wireless_restart_restore_band_with_authenticator(
+					0, radio_on, "primary") : -EIO;
 			rollback_peer_status = stop_status;
-			auth_start_status = start_8021x_rt();
-			if (auth_start_status != 0) {
-				logmessage(LOGNAME, "2.4GHz 802.1X recovery after peer stop failure failed (status=%d); stopping 2.4GHz interfaces again",
-					   auth_start_status);
-				auth_daemon_cleanup_status = stop_8021x_rt();
-				if (auth_daemon_cleanup_status != 0)
-					logmessage(LOGNAME,
-						   "2.4GHz 802.1X partial-start cleanup could not confirm daemon shutdown (status=%d)",
-						   auth_daemon_cleanup_status);
-				auth_cleanup_status = stop_wifi_all_rt();
-				if (auth_cleanup_status < 0)
-					(void)wireless_guest_restart_fail_closed(auth_cleanup_status);
-				rollback_status = wireless_restart_rollback_status(
-					rollback_status, auth_start_status);
-				rollback_status = wireless_restart_rollback_status(
-					rollback_status, auth_daemon_cleanup_status);
-				rollback_status = wireless_restart_rollback_status(
-					rollback_status, auth_cleanup_status);
-			}
 			wireless_restart_reconcile_apcli_wan(
 				0, radio_on, need_reload_conf, wl_radio_on,
 				rollback_status, rollback_peer_status);

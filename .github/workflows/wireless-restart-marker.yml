@@ -149,30 +149,28 @@ jobs:
           assert "stop_status=stop_8021x_wl();if(stop_status!=0)" in compact_source
           assert "stop_status=stop_8021x_rt();if(stop_status!=0)" in compact_source
           assert "test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands" in tests
-          for signature, primary_stop, peer_stop, target_read, primary_restore, peer_restore, own_auth, peer_auth, primary_start, primary_cleanup in (
+          for signature, primary_stop, peer_stop, target_read, primary_restore, peer_restore, own_auth, peer_auth, primary_band in (
               (
                   "restart_wifi_wl(int radio_on, int need_reload_conf)",
                   "stop_wifi_all_wl()",
                   "stop_wifi_all_rt()",
                   "wireless_radio_restart_target_status(0, &rt_radio_on)",
-                  "wireless_restart_restore_band(1, radio_on)",
+                  "wireless_restart_restore_band_with_authenticator(1,radio_on,\"primary\")",
                   "wireless_restart_restore_band(0, rt_radio_on)",
                   "stop_8021x_wl()",
                   "stop_8021x_rt()",
-                  "start_8021x_wl()",
-                  "stop_wifi_all_wl()",
+                  1,
               ),
               (
                   "restart_wifi_rt(int radio_on, int need_reload_conf)",
                   "stop_wifi_all_rt()",
                   "stop_wifi_all_wl()",
                   "wireless_radio_restart_target_status(1, &wl_radio_on)",
-                  "wireless_restart_restore_band(0, radio_on)",
+                  "wireless_restart_restore_band_with_authenticator(0,radio_on,\"primary\")",
                   "wireless_restart_restore_band(1, wl_radio_on)",
                   "stop_8021x_rt()",
                   "stop_8021x_wl()",
-                  "start_8021x_rt()",
-                  "stop_wifi_all_rt()",
+                  0,
               ),
           ):
               function = body(signature)
@@ -197,13 +195,9 @@ jobs:
               assert primary_restore.replace(" ", "") in peer_failure
               assert peer_restore.replace(" ", "") not in peer_failure
               assert "rollback_peer_status=stop_status;" in peer_failure
-              assert "auth_start_status=" + primary_start.replace(" ", "") in peer_failure
-              assert "if(auth_start_status!=0)" in peer_failure
-              assert "auth_daemon_cleanup_status=" + primary_start.replace("start_", "stop_").replace(" ", "") in peer_failure
-              assert "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status)" in peer_failure
-              assert "auth_cleanup_status=" + primary_cleanup.replace(" ", "") in peer_failure
-              assert "if(auth_cleanup_status<0)(void)wireless_guest_restart_fail_closed(auth_cleanup_status);" in peer_failure
-              assert "wireless_restart_rollback_status(rollback_status,auth_start_status)" in peer_failure
+              assert primary_restore.replace(" ", "") in peer_failure
+              assert f'wireless_restart_restore_band_with_authenticator({primary_band},radio_on,"primary")' in peer_failure
+              assert "start_8021x_" not in peer_failure
 
           assert "wireless_restart_auth_restore_mask" in policy
           assert "test_authenticator_stop_failure_never_restores_unconfirmed_band" in tests
@@ -277,9 +271,11 @@ jobs:
           # Primary interface/authenticator startup failures occur after
           # both radios and authenticators were stopped. Restore the independent
           # peer band, then make the AP-client WAN decision from each band's result.
-          peer_helper = body("wireless_restart_restore_peer_band(int is_5g, int radio_on)")
-          compact_peer_helper = "".join(peer_helper.split())
-          assert "wireless_restart_peer_restore_run(" in compact_peer_helper
+          band_helper = body("wireless_restart_restore_band_with_authenticator(int is_5g, int radio_on,")
+          compact_band_helper = "".join(band_helper.split())
+          assert "wireless_restart_peer_restore_run(" in compact_band_helper
+          peer_wrapper = body("wireless_restart_restore_peer_band(int is_5g, int radio_on)")
+          assert 'wireless_restart_restore_band_with_authenticator(is_5g,radio_on,"peer")' in "".join(peer_wrapper.split())
           for callback, expected in (
               ("wireless_restart_peer_restore_interfaces(void *opaque)", "wireless_restart_restore_band(context->is_5g,context->radio_on)"),
               ("wireless_restart_peer_start_authenticator(void *opaque)", "context->is_5g?start_8021x_wl():start_8021x_rt()"),
@@ -293,10 +289,11 @@ jobs:
           peer_tests = Path("trunk/user/rc/src/tests/wireless_restart_policy.c").read_text()
           assert "wireless_restart_peer_restore_run" in peer_policy
           assert "!operations->fail_closed" in peer_policy
-          peer_restore_policy = body(peer_policy, "wireless_restart_peer_restore_run(")
-          failed_restore = peer_restore_policy.index("if (status != 0)")
-          cleanup = peer_restore_policy.index("operations->stop_interfaces(context)", failed_restore)
-          auth_start = peer_restore_policy.index("*auth_start_status = operations->start_authenticator(context)")
+          policy_start = peer_policy.index("wireless_restart_peer_restore_run(")
+          failed_restore = peer_policy.index("if (status != 0)", policy_start)
+          cleanup = peer_policy.index("operations->stop_interfaces(context)", failed_restore)
+          auth_start = peer_policy.index("*auth_start_status = operations->start_authenticator(context)")
+          peer_restore_policy = peer_policy[policy_start:]
           assert failed_restore < cleanup < auth_start
           assert "return wireless_restart_rollback_status(" in peer_restore_policy[cleanup:auth_start]
           assert "test_dbdc_peer_restore_runs_auth_and_preserves_restore_error" in peer_tests
