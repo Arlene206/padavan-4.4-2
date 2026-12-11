@@ -223,6 +223,14 @@ if SQM_ENABLED=invalid run_sqm start; then actual=0; else actual=$?; fi
 [ "$actual" -eq 2 ] || fail "invalid sqm_enable status=$actual expected=2"
 expect_count 0 START:lo
 
+# The failure probes deliberately removed the original active marker and the
+# mode-2 default check created a different interface marker. Restore the
+# canonical lo fixture so the lock-contention assertions start from live state.
+rm -f "$STATE_DIR/br0.state" "$STATE_DIR/lo.state"
+: > "$EVENT_LOG"
+run_sqm start
+[ -f "$STATE_DIR/lo.state" ] || fail "post-error recovery did not restore the active lo marker"
+
 # A contending start must fail before NVRAM reads or qdisc mutation.
 exec 8>>"$LOCK_FILE"
 flock -n 8 || fail "could not reserve SQM lock for start contention"
