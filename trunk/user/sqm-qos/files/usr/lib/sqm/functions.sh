@@ -86,9 +86,9 @@ ipt() {
         ip6tables $d >> ${OUTPUT_TARGET} 2>&1
     }
     sqm_trace "iptables $*"
-    iptables $* >> ${OUTPUT_TARGET} 2>&1
+    iptables $* >> ${OUTPUT_TARGET} 2>&1 || return $?
     sqm_trace "ip6tables $*"
-    ip6tables $* >> ${OUTPUT_TARGET} 2>&1
+    ip6tables $* >> ${OUTPUT_TARGET} 2>&1 || return $?
 }
 
 # wrapper to call tc to allow debug logging

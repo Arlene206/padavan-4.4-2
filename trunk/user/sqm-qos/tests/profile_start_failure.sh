@@ -13,6 +13,51 @@ fail() {
     exit 1
 }
 
+run_ipt_wrapper_status_test() {
+    (
+        set +u
+        . "$SQM_LIB_DIR/functions.sh"
+        set -u
+        OUTPUT_TARGET=/dev/null
+        sqm_trace() { :; }
+        iptables() {
+            printf "IPV4:%s\n" "$*" >> "$EVENT_LOG"
+            case " $* " in *" -D "*) return 0 ;; esac
+            [ "${IPT_FAIL_FAMILY:-}" != ipv4 ] || return "${IPT_FAIL_STATUS:-41}"
+            return 0
+        }
+        ip6tables() {
+            printf "IPV6:%s\n" "$*" >> "$EVENT_LOG"
+            case " $* " in *" -D "*) return 0 ;; esac
+            [ "${IPT_FAIL_FAMILY:-}" != ipv6 ] || return "${IPT_FAIL_STATUS:-42}"
+            return 0
+        }
+
+        : > "$EVENT_LOG"
+        IPT_FAIL_FAMILY=ipv4
+        if ipt -t mangle -A TEST_CHAIN -j ACCEPT; then actual=0; else actual=$?; fi
+        [ "$actual" -eq 41 ] || fail "ipt lost IPv4 failure status=$actual expected=41"
+        grep -Fq "IPV4:-t mangle -A TEST_CHAIN -j ACCEPT" "$EVENT_LOG" || fail "IPv4 add was not attempted"
+        if grep -Fq "IPV6:-t mangle -A TEST_CHAIN -j ACCEPT" "$EVENT_LOG"; then
+            fail "ipt continued to IPv6 after an IPv4 add failure"
+        fi
+
+        : > "$EVENT_LOG"
+        IPT_FAIL_FAMILY=ipv6
+        if ipt -t mangle -A TEST_CHAIN -j ACCEPT; then actual=0; else actual=$?; fi
+        [ "$actual" -eq 42 ] || fail "ipt lost IPv6 failure status=$actual expected=42"
+        grep -Fq "IPV4:-t mangle -A TEST_CHAIN -j ACCEPT" "$EVENT_LOG" || fail "IPv4 add was not attempted before IPv6"
+        grep -Fq "IPV6:-t mangle -A TEST_CHAIN -j ACCEPT" "$EVENT_LOG" || fail "IPv6 add was not attempted"
+
+        : > "$EVENT_LOG"
+        IPT_FAIL_FAMILY=
+        if ipt -t mangle -A TEST_CHAIN -j ACCEPT; then actual=0; else actual=$?; fi
+        [ "$actual" -eq 0 ] || fail "successful ipt returned status=$actual"
+    )
+}
+
+run_ipt_wrapper_status_test
+
 tc_test() {
     printf 'TC:%s\n' "$*" >> "$EVENT_LOG"
     if [ "${1:-}" = qdisc ] && [ "${2:-}" = add ] &&
@@ -66,9 +111,15 @@ run_profile_failure_test() {
         do_modules() { return 0; }
         verify_qdisc() { return 0; }
         sqm_prepare_ifb() { DEV=ifb4eth0; return 0; }
-        ipt_setup() {
-            [ "${FAIL_IPT_STATUS:-0}" -eq 0 ] && return 0
-            return "$FAIL_IPT_STATUS"
+        IPT_CALL=0
+        ipt() {
+            IPT_CALL=$((IPT_CALL + 1))
+            printf 'IPT:%s\n' "$*" >> "$EVENT_LOG"
+            if [ "${FAIL_IPT_CALL:-0}" -ne 0 ] &&
+               [ "$IPT_CALL" -eq "$FAIL_IPT_CALL" ]; then
+                return "${FAIL_IPT_STATUS:-63}"
+            fi
+            return 0
         }
         get_stab_string() { :; }
         get_cake_lla_string() { :; }
@@ -116,12 +167,16 @@ run_profile_failure_test() {
             simple.qos)
                 : > "$EVENT_LOG"
                 unset FAIL_TC_KIND
+                IPT_CALL=0
+                FAIL_IPT_CALL=3
                 FAIL_IPT_STATUS=63
                 UPLINK=10000
                 DOWNLINK=0
                 if sqm_start; then actual=0; else actual=$?; fi
                 [ "$actual" -eq 63 ] ||
                     fail "$profile iptables setup status=$actual expected=63"
+                [ "$IPT_CALL" -eq 3 ] ||
+                    fail "$profile continued installing iptables rules after failure (calls=$IPT_CALL)"
                 if grep -q '^TC:qdisc add ' "$EVENT_LOG"; then
                     fail "$profile shaped traffic after iptables setup failed"
                 fi
