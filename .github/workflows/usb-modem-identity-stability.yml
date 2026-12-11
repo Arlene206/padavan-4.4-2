@@ -343,12 +343,6 @@ jobs:
           sg_policy = (rc / "modem_sg_module_policy.h").read_text()
           sg_test = (rc / "tests/modem_sg_module_policy.c").read_text()
           modem = (rc / "usb_modem.c").read_text()
-          modem_ppp_peer = body(modem, "write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)")
-          assert "rc_wan_nvram_parse_int_value(modem_dbg_value, &modem_debug_value)" in modem_ppp_peer
-          assert "usb_modem_wan_debug_option_is_enabled(modem_dbg_status, modem_debug_value)" in modem_ppp_peer
-          assert "if (modem_dbg_status != 0)" in modem_ppp_peer
-          assert "atoi(modem_dbg_value)" not in modem_ppp_peer
-          assert "test_debug_flag_uses_checked_integer_parser" in (rc / "tests/usb_modem_wan_policy.c").read_text()
           rc_source = (rc / "rc.c").read_text()
           detect_link_source = (rc / "detect_link.c").read_text()
           services_stor = (rc / "services_stor.c").read_text()
@@ -374,6 +368,13 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
+
+          modem_ppp_peer = body(modem, "write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)")
+          assert "rc_wan_nvram_parse_int_value(modem_dbg_value, &modem_debug_value)" in modem_ppp_peer
+          assert "usb_modem_wan_debug_option_is_enabled(modem_dbg_status, modem_debug_value)" in modem_ppp_peer
+          assert "if (modem_dbg_status != 0)" in modem_ppp_peer
+          assert "atoi(modem_dbg_value)" not in modem_ppp_peer
+          assert "test_debug_flag_uses_checked_integer_parser" in (rc / "tests/usb_modem_wan_policy.c").read_text()
 
           modem_selector = body(wan_network, "select_usb_modem_to_wan(void)")
           modem_selector_compact = "".join(modem_selector.split())
