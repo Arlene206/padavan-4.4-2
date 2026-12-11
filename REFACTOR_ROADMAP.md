@@ -1,6 +1,6 @@
 ## 2026-12-11 — LAN bridge-dependent service startup
 
-- All normal and rollback launches of infosvr, LLTD and networkmap now use the shared br0 readiness helper. A source-check string-normalization mismatch is fixed; exact-head C/source workflow pending. XY-C1 L3 unverified.
+- All normal and rollback launches of infosvr, LLTD and networkmap now use the shared br0 readiness helper. The LAN wait checker whitespace contract is repaired; DNSMasq and WAN DHCP rollback contracts are aligned to the shared helper and its three stop-success predicates. Exact-head checks pending; XY-C1 L3 unverified.
 
 
 ## 2026-12-11 — BCrelay daemon startup handshake closed; exact XY-C1 L3 verified

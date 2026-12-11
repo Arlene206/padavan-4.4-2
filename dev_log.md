@@ -1,3 +1,12 @@
+## 2026-12-11 — Align LAN rollback contracts with the shared bridge readiness gate
+
+- Exact SHA `4bdab38a338130bbd6b8e986d39d83a7f8632671` exposed three stale source-contract assumptions after bridge-bound services were centralized: LAN bridge/wait #48773258676 expected a whitespace variant of the helper call (corrected on `e1ef7606`); DNSMasq #48773258422 still required direct LLTD/infosvr/networkmap calls in rollback blocks; WAN DHCP callback #48773259030 made the same direct-call assumption in the LAN rollback contract.
+- The latter two production paths correctly route those launches through `lan_restart_start_ready_bridge_services()`, carrying all three `rc_service_restart_after_stop()` predicates. Their checkers now pin the helper call and its per-service stop-success predicates while retaining the direct logger restore contract.
+- This is checker-only; no production source changed. Exact-head DNSMasq, WAN DHCP, LAN bridge/wait, Process and AI checks are required after this test synchronization. No local test or firmware build claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Fix bridge source-contract whitespace assertion
 
 - Exact 4bd LAN workflow reached and passed both GNU89 C regressions, then failed only because the source checker expected no space after the normal helper call's opening parenthesis. The checker first collapses C whitespace with `" ".join(...)`, so the expected call must contain that space.

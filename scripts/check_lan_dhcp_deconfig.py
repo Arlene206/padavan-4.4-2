@@ -817,23 +817,34 @@ dns_restore = lan_restart.index("start_dns_dhcpd_locked(is_ap_mode)", abort_star
 lock_release = lan_restart.index("dnsmasq_lifecycle_lock_release(dnsmasq_lock)", abort_start)
 vpn_restore = lan_restart.index("restore VPN after aborted LAN restart", abort_start)
 abort_return = lan_restart.index("return restart_status;", abort_start)
-for status_name, start_call in (
-    ("logger_stop_status", "start_logger(0)"),
-    ("lltd_stop_status", "start_lltd()"),
-    ("infosvr_stop_status", "start_infosvr()"),
-    ("networkmap_stop_status", "start_networkmap(1)"),
+for status_name in (
+    "logger_stop_status",
+    "lltd_stop_status",
+    "infosvr_stop_status",
+    "networkmap_stop_status",
 ):
     stop_call = lan_restart.index(status_name + " = stop_")
-    # full_restart_lan now has an earlier DNSMasq-stop abort path with its
-    # own service restoration. Pin this legacy LAN-teardown rollback check to
-    # the restoration that follows the LAN-stop failure's VPN restore.
-    vpn_restore = lan_restart.index("restore VPN after aborted LAN restart", abort_start)
-    restore_gate = lan_restart.index(
-        "rc_service_restart_after_stop(" + status_name + ")", vpn_restore
+    assert lan_vpn_stop < stop_call < stop_lan < abort_start
+
+# The logger keeps its own confirmed-stop guard; bridge-bound daemons now
+# restore only through the shared br0 readiness helper.
+logger_restore_gate = lan_restart.index(
+    "rc_service_restart_after_stop(logger_stop_status)", vpn_restore
+)
+logger_restore_call = lan_restart.index("start_logger(0)", logger_restore_gate)
+bridge_restore_gate = lan_restart.index(
+    "lan_restart_start_ready_bridge_services(", vpn_restore
+)
+assert (
+    lan_vpn_stop < stop_lan < abort_start < vpn_restore
+    < logger_restore_gate < logger_restore_call
+    < bridge_restore_gate < abort_return
+)
+for status_name in ("lltd_stop_status", "infosvr_stop_status", "networkmap_stop_status"):
+    assert (
+        "rc_service_restart_after_stop(" + status_name + ")"
+        in lan_restart[bridge_restore_gate:abort_return]
     )
-    restore_call = lan_restart.index(start_call, restore_gate)
-    assert lan_vpn_stop < stop_call < stop_lan < abort_start < vpn_restore < restore_gate < restore_call
-    assert restore_call < abort_return
 assert dns_restore < lock_release < vpn_restore
 assert "rc_service_restart_after_stop(int stop_status)" in service_policy
 assert "return stop_status == 0;" in service_policy

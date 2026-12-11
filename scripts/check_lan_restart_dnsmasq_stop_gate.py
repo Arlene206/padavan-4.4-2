@@ -57,6 +57,16 @@ def function_body(source, signature):
     return extract_block(source, opening)
 
 
+def assert_bridge_service_restore_gate(block):
+    """Require all bridge-bound restorations to share the production readiness gate."""
+    marker = "lan_restart_start_ready_bridge_services("
+    assert block.count(marker) == 1
+    call = block[block.index(marker):]
+    for status_name in ("lltd_stop_status", "infosvr_stop_status", "networkmap_stop_status"):
+        assert "rc_service_restart_after_stop(" + status_name + ")" in call
+    return block.index(marker)
+
+
 lan = read("trunk/user/rc/src/net_lan.c")
 rc_header = read("trunk/user/rc/src/rc.h")
 policy = read("trunk/user/rc/src/dnsmasq_restart_policy.h")
@@ -96,17 +106,10 @@ upnp_release = upnp_abort.index("dnsmasq_lifecycle_lock_release(dnsmasq_lock)")
 upnp_vpn_restore = upnp_abort.index("restart_vpn_server()")
 assert upnp_release < upnp_vpn_restore
 assert upnp_abort.index("errno = upnp_stop_errno;") > upnp_vpn_restore
-for required in (
-    "rc_service_restart_after_stop(logger_stop_status)",
-    "rc_service_restart_after_stop(lltd_stop_status)",
-    "rc_service_restart_after_stop(infosvr_stop_status)",
-    "rc_service_restart_after_stop(networkmap_stop_status)",
-    "start_logger(0)",
-    "start_lltd()",
-    "start_infosvr()",
-    "start_networkmap(1)",
-):
-    assert required in upnp_abort, required
+assert "rc_service_restart_after_stop(logger_stop_status)" in upnp_abort
+assert "start_logger(0)" in upnp_abort
+upnp_bridge_restore = assert_bridge_service_restore_gate(upnp_abort)
+assert upnp_vpn_restore < upnp_bridge_restore < upnp_abort.index("errno = upnp_stop_errno;")
 
 
 ancillary = restart.index("ancillary_stop_error = lan_restart_ancillary_stop_error(")
@@ -137,14 +140,10 @@ ancillary_release = ancillary_abort.index("dnsmasq_lifecycle_lock_release(dnsmas
 ancillary_vpn_restore = ancillary_abort.index("restart_vpn_server()")
 assert ancillary_release < ancillary_vpn_restore
 assert ancillary_abort.index("errno = ancillary_stop_error;") > ancillary_vpn_restore
-for required in (
-    "rc_service_restart_after_stop(logger_stop_status)",
-    "rc_service_restart_after_stop(lltd_stop_status)",
-    "rc_service_restart_after_stop(infosvr_stop_status)",
-    "rc_service_restart_after_stop(networkmap_stop_status)",
-    "start_logger(0)", "start_lltd()", "start_infosvr()", "start_networkmap(1)",
-):
-    assert required in ancillary_abort, required
+assert "rc_service_restart_after_stop(logger_stop_status)" in ancillary_abort
+assert "start_logger(0)" in ancillary_abort
+ancillary_bridge_restore = assert_bridge_service_restore_gate(ancillary_abort)
+assert ancillary_vpn_restore < ancillary_bridge_restore < ancillary_abort.index("errno = ancillary_stop_error;")
 
 stop = restart.index("dnsmasq_status = stop_dns_dhcpd_locked();")
 errno_capture = restart.index(
@@ -200,15 +199,10 @@ for required in (
     "dnsmasq_scan_error > 0 ?",
     "dnsmasq_abort_errno = EBUSY;",
     "rc_service_restart_after_stop(logger_stop_status)",
-    "rc_service_restart_after_stop(lltd_stop_status)",
-    "rc_service_restart_after_stop(infosvr_stop_status)",
-    "rc_service_restart_after_stop(networkmap_stop_status)",
     "start_logger(0)",
-    "start_lltd()",
-    "start_infosvr()",
-    "start_networkmap(1)",
 ):
     assert required in gate, required
+assert_bridge_service_restore_gate(gate)
 
 for required in (
     "dnsmasq_restart_policy_stop_status(0, PROCESS_PRESENCE_ABSENT) == 0",
