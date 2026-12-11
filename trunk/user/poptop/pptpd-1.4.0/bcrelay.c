@@ -570,17 +570,25 @@ int main(int argc, char **argv) {
   // If specified, become Daemon.
   if (vdaemon) {
 #if HAVE_DAEMON
+    int daemon_error;
+    int daemon_status;
+
     closelog();
     if (freopen("/dev/null", "r", stdin) == NULL) {
       syslog(LOG_ERR, "failed to reopen stdin");
     }
     /* set noclose, we want stdout/stderr still attached if we can */
-    if (daemon(0, 1) == -1) {
+    daemon_status = bcrelay_daemonize_checked(daemon, &daemon_error);
+    /* Re-open syslog in both the detached child and the failure path. */
+    openlog("bcrelay", LOG_PID, PPTP_FACILITY);
+    if (daemon_status != 0) {
+      errno = daemon_error;
       syslog_perror("daemon");
+      closelog();
+      return 1;
     }
     /* returns to child only */
     /* pid will have changed */
-    openlog("bcrelay", LOG_PID, PPTP_FACILITY);
 #else   /* !HAVE_DAEMON */
     if (!daemon_child)
       my_daemon(argc, argv);

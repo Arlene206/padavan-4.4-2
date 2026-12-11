@@ -349,6 +349,25 @@ def main() -> None:
     if "bcrelay_daemon_write_child_status(status_pipe[1], child_errno)" not in source:
         raise AssertionError("daemon child must report pre-exec failures")
 
+    daemon_failure_call = "daemon_status = bcrelay_daemonize_checked(daemon, &daemon_error);"
+    if daemon_failure_call not in source:
+        raise AssertionError("HAVE_DAEMON must route through the checked daemon wrapper")
+    if "if (daemon(0, 1) == -1)" in source:
+        raise AssertionError("daemon() failure must not be logged and ignored")
+    daemon_failure_start = source.index("if (daemon_status != 0)")
+    daemon_failure_end = source.index("/* returns to child only */", daemon_failure_start)
+    daemon_failure = source[daemon_failure_start:daemon_failure_end]
+    for required in ("errno = daemon_error;", 'syslog_perror("daemon");', "closelog();", "return 1;"):
+        if required not in daemon_failure:
+            raise AssertionError("HAVE_DAEMON failure path must exit before mainloop: " + required)
+    daemon_status_pos = source.index(daemon_failure_call)
+    openlog_pos = source.index('openlog("bcrelay", LOG_PID, PPTP_FACILITY);', daemon_status_pos)
+    if not (daemon_status_pos < openlog_pos < daemon_failure_start):
+        raise AssertionError("syslog must be reopened before reporting daemonization failure")
+    mainloop_pos = source.index("mainloop(argc,argv);", daemon_failure_end)
+    if source.index("return 1;", daemon_failure_start) > mainloop_pos:
+        raise AssertionError("failed daemonization must return before entering mainloop")
+
     compiler = shutil.which("cc")
     if not compiler:
         raise SystemExit("C compiler is required for BCrelay discovery regression")

@@ -125,4 +125,39 @@ bcrelay_daemon_write_child_status(int fd, int child_errno)
         return 0;
 }
 
+/*
+ * The libc daemon() path must not silently continue in the foreground when
+ * detachment fails. Keep the call injectable so the failure contract can
+ * be covered without forking or changing the test process session.
+ */
+typedef int (*bcrelay_daemon_function)(int nochdir, int noclose);
+
+static inline int
+bcrelay_daemonize_checked(bcrelay_daemon_function daemonize, int *error_out)
+{
+        int result;
+        int saved_errno;
+
+        if (error_out == NULL) {
+                errno = EINVAL;
+                return -1;
+        }
+        *error_out = 0;
+        if (daemonize == NULL) {
+                *error_out = EINVAL;
+                errno = EINVAL;
+                return -1;
+        }
+
+        errno = 0;
+        result = daemonize(0, 1);
+        if (result != 0) {
+                saved_errno = errno > 0 ? errno : EIO;
+                *error_out = saved_errno;
+                errno = saved_errno;
+                return -1;
+        }
+        return 0;
+}
+
 #endif

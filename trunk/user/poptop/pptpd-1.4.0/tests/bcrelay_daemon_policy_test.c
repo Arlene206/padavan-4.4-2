@@ -162,6 +162,89 @@ test_status_pipe_rejects_invalid_arguments(void)
         assert(close(descriptors[1]) == 0);
 }
 
+
+static int fake_daemon_result;
+static int fake_daemon_errno;
+static int fake_daemon_calls;
+static int fake_daemon_nochdir;
+static int fake_daemon_noclose;
+
+static int
+fake_daemonize(int nochdir, int noclose)
+{
+        ++fake_daemon_calls;
+        fake_daemon_nochdir = nochdir;
+        fake_daemon_noclose = noclose;
+        errno = fake_daemon_errno;
+        return fake_daemon_result;
+}
+
+static void
+reset_fake_daemon(int result, int error)
+{
+        fake_daemon_result = result;
+        fake_daemon_errno = error;
+        fake_daemon_calls = 0;
+        fake_daemon_nochdir = -1;
+        fake_daemon_noclose = -1;
+}
+
+static void
+test_libc_daemon_success_preserves_flags(void)
+{
+        int daemon_error = -1;
+
+        reset_fake_daemon(0, 0);
+        assert(bcrelay_daemonize_checked(fake_daemonize, &daemon_error) == 0);
+        assert(daemon_error == 0);
+        assert(fake_daemon_calls == 1);
+        assert(fake_daemon_nochdir == 0);
+        assert(fake_daemon_noclose == 1);
+}
+
+static void
+test_libc_daemon_failure_is_reported_with_original_errno(void)
+{
+        int daemon_error = 0;
+
+        reset_fake_daemon(-1, EACCES);
+        errno = 0;
+        assert(bcrelay_daemonize_checked(fake_daemonize, &daemon_error) == -1);
+        assert(daemon_error == EACCES);
+        assert(errno == EACCES);
+        assert(fake_daemon_calls == 1);
+        assert(fake_daemon_nochdir == 0);
+        assert(fake_daemon_noclose == 1);
+}
+
+static void
+test_libc_daemon_failure_without_errno_uses_eio(void)
+{
+        int daemon_error = 0;
+
+        reset_fake_daemon(-1, 0);
+        errno = EBUSY;
+        assert(bcrelay_daemonize_checked(fake_daemonize, &daemon_error) == -1);
+        assert(daemon_error == EIO);
+        assert(errno == EIO);
+        assert(fake_daemon_calls == 1);
+}
+
+static void
+test_libc_daemon_rejects_invalid_callback_arguments(void)
+{
+        int daemon_error = 0;
+
+        errno = 0;
+        assert(bcrelay_daemonize_checked(NULL, &daemon_error) == -1);
+        assert(daemon_error == EINVAL);
+        assert(errno == EINVAL);
+
+        errno = 0;
+        assert(bcrelay_daemonize_checked(fake_daemonize, NULL) == -1);
+        assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
@@ -173,6 +256,10 @@ main(void)
         test_status_pipe_reports_child_exec_errno();
         test_status_pipe_rejects_truncated_child_errno();
         test_status_pipe_rejects_invalid_arguments();
-        puts("BCrelay uClinux daemon re-exec argument regression: PASS");
+        test_libc_daemon_success_preserves_flags();
+        test_libc_daemon_failure_is_reported_with_original_errno();
+        test_libc_daemon_failure_without_errno_uses_eio();
+        test_libc_daemon_rejects_invalid_callback_arguments();
+        puts("BCrelay libc daemon failure and uClinux re-exec policy regression: PASS");
         return 0;
 }
