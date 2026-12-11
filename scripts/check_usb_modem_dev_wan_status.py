@@ -101,7 +101,7 @@ def main() -> None:
     returned = select.find("return status;", check)
     require(assignment >= 0 and check > assignment and returned > check,
             "WAN selection must return the NVRAM publication failure")
-    require_status_propagation(net_wan, "full_restart_wan(void)", "full_restart_wan")
+    require_status_propagation(net_wan, "full_restart_wan_with_start_status(int *wan_start_status_out)", "full_restart_wan")
     require_status_propagation(
         net_wan, "try_wan_reconnect(int try_use_modem, long pause_in_seconds)",
         "try_wan_reconnect",

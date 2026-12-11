@@ -1162,13 +1162,18 @@ assert wan_route_cleanup < wan_neigh_cleanup < wan_addr_cleanup
 assert wan6_down.count("status = route_status_accumulate(status, operation_status);") == 11
 assert 'return eval("ip", "tunnel", "del", IFNAME_SIT);' in stop_sit
 
+full_restart_signature = "full_restart_wan_with_start_status(int *wan_start_status_out)"
 for signature in (
-    "full_restart_wan_with_start_status(int *wan_start_status_out)",
+    full_restart_signature,
     "try_wan_reconnect(int try_use_modem, long pause_in_seconds)",
     "deferred_wan_connect(void)",
 ):
     function = compact(body(WAN_SOURCE, signature))
-    assert "status = start_wan();" in function
+    if signature == full_restart_signature:
+        assert "wan_start_status = start_wan();" in function
+        assert "status = rc_first_service_start_status(detect_link_status, wan_start_status);" in function
+    else:
+        assert "status = start_wan();" in function
     assert "return merge_l2tp_server_start_status(status);" in function
 
 wan_stop = compact(body(WAN_SOURCE, "stop_wan_locked(void)"))

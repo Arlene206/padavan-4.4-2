@@ -617,7 +617,7 @@ require(manual_ifname_read_at < manual_ifname_read_error_at < manual_ifname_vali
         "get_man_ifname(unit)" not in stop_locked_compact,
         "WAN teardown must resolve manual interface before destructive side effects and preserve read errors")
 
-full_restart = "".join(body(source, "full_restart_wan(void)").split())
+full_restart = "".join(body(source, "full_restart_wan_with_start_status(int *wan_start_status_out)").split())
 restart_manual_read = "ifname_status=get_wan_unit_value_copy_status(0,\"ifname\",man_ifname_nvram,sizeof(man_ifname_nvram))"
 restart_manual_validate = "ifname_status=wan_ifname_copy(man_ifname,sizeof(man_ifname),man_ifname_nvram)"
 restart_manual_read_at = full_restart.index(restart_manual_read)
