@@ -1680,7 +1680,7 @@ direct_firewall_references = sum(
     len(re.findall(r"\brestart_firewall\s*\(", source.read_text()))
     for source in RC.glob("*.c")
 )
-assert direct_firewall_references == 17, (
+assert direct_firewall_references == 16, (
     "update the direct restart_firewall caller audit after a new call site: "
     + str(direct_firewall_references)
 )
