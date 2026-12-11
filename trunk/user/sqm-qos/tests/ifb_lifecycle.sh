@@ -147,6 +147,25 @@ if grep -q '^IP:' "$EVENT_LOG"; then
     fail "invalid DEV reached the IP command"
 fi
 
+# sqm_stop is best-effort and idempotent. With ingress shaping disabled,
+# CUR_IFB is empty; the final optional-device test must not report teardown
+# failure merely because no IFB needed deleting.
+TC="$BIN_DIR/tc"
+IPT_MASK=0xff
+IFACE=eth0
+CUR_IFB=
+ipt() { printf 'IPT:%s\n' "$*" >> "$EVENT_LOG"; return 0; }
+: > "$EVENT_LOG"
+if sqm_stop; then actual=0; else actual=$?; fi
+[ "$actual" -eq 0 ] || fail "sqm_stop without IFB returned status=$actual expected=0"
+grep -Fq 'TC:qdisc del dev eth0 ingress' "$EVENT_LOG" ||
+    fail "sqm_stop did not remove the interface ingress qdisc"
+grep -Fq 'TC:qdisc del dev eth0 root' "$EVENT_LOG" ||
+    fail "sqm_stop did not remove the interface root qdisc"
+if grep -Fq 'IP:link delete' "$EVENT_LOG"; then
+    fail "sqm_stop attempted to delete an IFB when CUR_IFB was empty"
+fi
+
 # Every shipped profile must gate IFB allocation on ingress shaping and
 # propagate helper failure before configuring ingress qdiscs.
 for profile in \

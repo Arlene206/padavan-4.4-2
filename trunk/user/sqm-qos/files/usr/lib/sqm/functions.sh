@@ -422,6 +422,11 @@ sqm_stop() {
     [ -n "$CUR_IFB" ] && $IP link set dev ${CUR_IFB} down
     [ -n "$CUR_IFB" ] && $IP link delete ${CUR_IFB} type ifb
     [ -n "$CUR_IFB" ] && sqm_debug "${0}: ${CUR_IFB} interface deleted"
+
+    # Cleanup is deliberately best-effort: absent qdiscs and firewall rules
+    # are normal during idempotent teardown. Do not return the status of the
+    # final optional-IFB test when no IFB was configured.
+    return 0
 }
 # Note this has side effects on the prio variable
 # and depends on the interface global too
