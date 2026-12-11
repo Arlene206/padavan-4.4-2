@@ -1,3 +1,10 @@
+## 2026-12-11 — Include the string declarations used by the optional-daemon regression
+
+- A local source review immediately after the errno-preservation commit found the new test also calls `strcmp()`; added its required standard declaration so the workflow's GNU89/`-Werror` compile is self-contained.
+- Exact-head Actions remain the authoritative compile/runtime result; no production source changed.
+
+---
+
 ## 2026-12-11 — Preserve optional-daemon UNKNOWN-start errno across logging
 
 - `optional_daemon_start_status()` correctly rejected an UNKNOWN process inventory but set `errno` before calling `logmessage()` and returned without restoring it. Logging I/O could therefore replace the authoritative scan error before lifecycle wrappers propagated it.
