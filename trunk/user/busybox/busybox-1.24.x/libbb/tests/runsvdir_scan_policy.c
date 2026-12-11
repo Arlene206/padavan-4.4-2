@@ -45,6 +45,14 @@ test_root_directory_access_failure_keeps_rescan_pending(void)
 	assert(runsvdir_keep_rescan_pending(-1, 1));
 }
 
+static void
+test_failed_runsv_spawn_keeps_rescan_pending(void)
+{
+	assert(runsvdir_spawn_result_needs_rescan(0));
+	assert(runsvdir_spawn_result_needs_rescan(-1));
+	assert(!runsvdir_spawn_result_needs_rescan(1234));
+}
+
 int
 main(void)
 {
@@ -53,5 +61,6 @@ main(void)
 	test_removed_service_is_retained_when_termination_is_unconfirmed();
 	test_removed_service_is_released_after_signal_or_esrch();
 	test_root_directory_access_failure_keeps_rescan_pending();
+	test_failed_runsv_spawn_keeps_rescan_pending();
 	return EXIT_SUCCESS;
 }

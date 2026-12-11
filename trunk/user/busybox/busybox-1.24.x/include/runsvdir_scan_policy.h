@@ -36,4 +36,15 @@ runsvdir_keep_rescan_pending(int operation_status, int rescan_pending)
 	return rescan_pending || operation_status != 0;
 }
 
+/*
+ * runsv() returns zero when vfork fails or a control signal is already
+ * pending. The service is still tracked with pid == 0, so retry the scan
+ * even when the directory metadata remains unchanged.
+ */
+static inline int
+runsvdir_spawn_result_needs_rescan(int child_pid)
+{
+	return child_pid <= 0;
+}
+
 #endif /* RUNSVDIR_SCAN_POLICY_H */

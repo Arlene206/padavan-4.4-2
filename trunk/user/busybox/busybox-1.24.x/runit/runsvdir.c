@@ -204,6 +204,8 @@ static NOINLINE int do_rescan(void)
  run_ith_sv:
 			sv[i].pid = runsv(d->d_name);
 			sv[i].isgone = 0;
+			if (runsvdir_spawn_result_needs_rescan(sv[i].pid))
+				need_rescan = 1;
 		}
  next_dentry: ;
 	}

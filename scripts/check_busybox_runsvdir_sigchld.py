@@ -75,8 +75,16 @@ require("runsvdir_removed_service_signal_complete" in SCAN_HEADER and
 require("runsvdir_keep_rescan_pending" in SCAN_HEADER and
         "test_root_directory_access_failure_keeps_rescan_pending" in SCAN_TEST,
         "service-root access loss must have retry-latch regression coverage")
+require("runsvdir_spawn_result_needs_rescan" in SCAN_HEADER and
+        "test_failed_runsv_spawn_keeps_rescan_pending" in SCAN_TEST,
+        "failed or deferred runsv launches must have retry-latch regression coverage")
 compact_source = "".join(SOURCE.split())
 retry_update = "need_rescan=runsvdir_keep_rescan_pending(root_access_status,need_rescan);"
+spawn_start = SOURCE.index("sv[i].pid = runsv(d->d_name);")
+spawn_end = SOURCE.index("next_dentry:", spawn_start)
+spawn_block = "".join(SOURCE[spawn_start:spawn_end].split())
+require("if(runsvdir_spawn_result_needs_rescan(sv[i].pid))need_rescan=1;" in spawn_block,
+        "a failed or deferred runsv launch must schedule a retry despite unchanged directory metadata")
 require(compact_source.count(retry_update) == 2 and
         'root_access_status = stat(svdir, &s);' in SOURCE and
         'root_access_status = chdir(svdir);' in SOURCE,
