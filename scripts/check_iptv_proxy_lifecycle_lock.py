@@ -84,15 +84,17 @@ wrappers = (
 for signature, internal, operation in wrappers:
     entry = body(NET, signature)
     if signature == "start_iptv_proxies(char *wan_ifname)":
-        # This entry point has a fail-closed bridge-readiness return while
-        # retaining the lifecycle lock, followed by the normal start/finish.
-        ordered(entry,
+        # Compact whitespace so multiline lock-finish calls have one stable
+        # ordering representation. Both early-error and normal paths retain
+        # the same lifecycle lock.
+        entry_compact = "".join(entry.split())
+        ordered(entry_compact,
                 "net_iptv_proxy_lifecycle_lock_acquire(",
                 "iptv_proxy_bridge_start_status(",
-                "return net_iptv_proxy_lifecycle_lock_finish(lock_fd, readiness_status",
+                "returnnet_iptv_proxy_lifecycle_lock_finish(lock_fd,readiness_status",
                 internal,
-                "return net_iptv_proxy_lifecycle_lock_finish(lock_fd, status")
-        assert "if (readiness_status != 0)" in entry
+                "returnnet_iptv_proxy_lifecycle_lock_finish(lock_fd,status")
+        assert "if(readiness_status!=0)" in entry_compact
     else:
         ordered(entry, "net_iptv_proxy_lifecycle_lock_acquire(", internal,
                 "net_iptv_proxy_lifecycle_lock_finish(")
