@@ -250,6 +250,21 @@ detect_wan_arp_should_renew(int retries_exhausted, int probe_count,
            probe_count == required_probes && !probe_error &&
            (ap_mode || link_up);
 }
+
+/*
+ * A transient DHCP-renew request failure must not terminate the gateway
+ * monitor. Retry the next health cycle sooner while preserving the normal
+ * cadence after successful or unnecessary renewal.
+ */
+#define DETECT_WAN_ARP_NORMAL_POLL_SECONDS 20U
+#define DETECT_WAN_ARP_RETRY_POLL_SECONDS 5U
+
+static inline unsigned int
+detect_wan_arp_next_poll_delay(int renewal_status)
+{
+    return renewal_status == 0 ? DETECT_WAN_ARP_NORMAL_POLL_SECONDS :
+                                 DETECT_WAN_ARP_RETRY_POLL_SECONDS;
+}
 /*
  * SO_RCVTIMEO normally wakes the probe once per second, but EINTR can also
  * wake recvfrom(). Every wakeup must consult the same elapsed-time budget or

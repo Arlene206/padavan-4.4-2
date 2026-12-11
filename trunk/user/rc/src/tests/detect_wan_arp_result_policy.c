@@ -321,6 +321,21 @@ test_dhcp_renew_requires_three_real_no_reply_probes(void)
     return 0;
 }
 
+
+static int
+test_failed_dhcp_renewal_retries_monitor_without_termination(void)
+{
+    CHECK(detect_wan_arp_next_poll_delay(0) ==
+          DETECT_WAN_ARP_NORMAL_POLL_SECONDS);
+    CHECK(detect_wan_arp_next_poll_delay(-1) ==
+          DETECT_WAN_ARP_RETRY_POLL_SECONDS);
+    CHECK(detect_wan_arp_next_poll_delay(ENOENT) ==
+          DETECT_WAN_ARP_RETRY_POLL_SECONDS);
+    CHECK(detect_wan_arp_next_poll_delay(EIO) ==
+          DETECT_WAN_ARP_RETRY_POLL_SECONDS);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -335,6 +350,10 @@ main(void)
     CHECK(test_arp_probe_requires_complete_request_transmission() == 0);
     CHECK(test_dhcp_renew_requires_three_real_no_reply_probes() == 0);
     CHECK(test_ap_mode_read_failure_suppresses_gateway_probe_cycle() == 0);
+    CHECK(test_failed_dhcp_renewal_retries_monitor_without_termination() == 0);
     puts("WAN ARP reply validation and DHCP-renewal policy: PASS");
+    return 0;
+}
+
     return 0;
 }

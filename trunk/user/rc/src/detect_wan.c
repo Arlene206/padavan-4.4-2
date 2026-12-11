@@ -395,9 +395,11 @@ poll_gateway(void)
     int count, probe_count, probe_status, probe_error, link_up, renew_status;
     int ap_mode = 0, ap_mode_value, ap_mode_read_status, ap_mode_status;
     int previous_ap_mode_error = 0;
+    unsigned int next_poll_delay;
 
     while (!dw_stopping)
     {
+        next_poll_delay = DETECT_WAN_ARP_NORMAL_POLL_SECONDS;
         ap_mode_value = 0;
         ap_mode_read_status = get_ap_mode_status(&ap_mode_value);
         ap_mode_status = detect_wan_arp_ap_mode_read_status(
@@ -461,11 +463,15 @@ poll_gateway(void)
             renew_status = chk_udhcpc(ap_mode);
             if (dw_stopping)
                 break;
-            if (renew_status != 0)
-                return -1;
+            if (renew_status != 0) {
+                next_poll_delay = detect_wan_arp_next_poll_delay(renew_status);
+                logmessage("detect_wan",
+                           "gateway DHCP renewal request failed (status=%d); retrying monitor after %u seconds",
+                           renew_status, next_poll_delay);
+            }
         }
 
-        detect_wan_wait(20);
+        detect_wan_wait(next_poll_delay);
     }
 
     return 0;

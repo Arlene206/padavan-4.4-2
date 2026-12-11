@@ -154,7 +154,16 @@ jobs:
           assert "test_ap_mode_read_failure_suppresses_gateway_probe_cycle" in probe_test
           renew_call = poll_body.index("renew_status = chk_udhcpc(ap_mode);")
           assert poll_body.rfind("if (dw_stopping)", 0, renew_call) >= 0
-          assert "detect_wan_wait(20);" in poll_body
+          assert "test_failed_dhcp_renewal_retries_monitor_without_termination" in probe_test
+          renew_failure = poll_body.index("if (renew_status != 0)", renew_call)
+          retry_delay = poll_body.index("detect_wan_arp_next_poll_delay(renew_status)", renew_failure)
+          retry_log = poll_body.index("retrying monitor after %u seconds", retry_delay)
+          cycle_wait = poll_body.index("detect_wan_wait(next_poll_delay);", retry_log)
+          assert renew_call < renew_failure < retry_delay < retry_log < cycle_wait
+          assert "return -1;" not in poll_body
+          assert "detect_wan_arp_next_poll_delay" in probe_policy
+          assert "DETECT_WAN_ARP_RETRY_POLL_SECONDS 5U" in probe_policy
+          assert "DETECT_WAN_ARP_NORMAL_POLL_SECONDS 20U" in probe_policy
           monitor_main = body(detect, "detect_wan_main(int argc, char *argv[])")
           assert "sigaction(SIGTERM, &sa, NULL) < 0" in monitor_main
           pidfile_publish = 'process_pidfile_write(DW_PID_FILE, "detect_wan")'
