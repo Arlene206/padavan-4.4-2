@@ -58,7 +58,12 @@ iptables() {
     return 0
 }
 ipset() {
-    printf 'ipset %s\n' "$*" >> "$XTUN_NETWORK_LOG"
+    printf 'ipset %s\\n' "$*" >> "$XTUN_NETWORK_LOG"
+    if [ -n "${XTUN_FAIL_IPSET_ENTRY:-}" ] &&
+       [ "$2" = "$SETNAME" ] &&
+       [ "$3" = "$XTUN_FAIL_IPSET_ENTRY" ]; then
+        return "${XTUN_FAIL_IPSET_STATUS:-61}"
+    fi
     return 0
 }
 ip() {
@@ -86,6 +91,39 @@ grep -Fqx 'iptables -t nat -A xTun -o tun0 -j MASQUERADE' "$XTUN_NETWORK_LOG" ||
     fail "net_start did not apply the rp_filter setting through the test root"
 unset XTUN_FAIL_MATCH XTUN_FAIL_STATUS
 echo "xTun network start propagates first firewall setup failure: PASS"
+
+# ACL add/delete must report the first failed entry even when a later
+# operation succeeds; all entries are still attempted for complete rollback.
+BLACK_LIST="$TMP_DIR/xtun-black-list"
+printf '198.51.100.1\\n198.51.100.2\\n' > "$BLACK_LIST"
+XTUN_FAIL_IPSET_ENTRY=198.51.100.1
+XTUN_FAIL_IPSET_STATUS=61
+: > "$XTUN_NETWORK_LOG"
+if acl add; then
+    fail "ACL add hid an earlier ipset failure"
+else
+    acl_status=$?
+    [ "$acl_status" -eq 61 ] || fail "ACL add changed first ipset status to $acl_status"
+fi
+grep -Fqx 'ipset add wall 198.51.100.1 --exist' "$XTUN_NETWORK_LOG" ||
+    fail "ACL add skipped first list entry"
+grep -Fqx 'ipset add wall 198.51.100.2 --exist' "$XTUN_NETWORK_LOG" ||
+    fail "ACL add stopped before attempting remaining list entries"
+
+XTUN_FAIL_IPSET_STATUS=62
+: > "$XTUN_NETWORK_LOG"
+if acl del; then
+    fail "ACL delete hid an earlier ipset failure"
+else
+    acl_status=$?
+    [ "$acl_status" -eq 62 ] || fail "ACL delete changed first ipset status to $acl_status"
+fi
+grep -Fqx 'ipset del wall 198.51.100.1 --exist' "$XTUN_NETWORK_LOG" ||
+    fail "ACL delete skipped first list entry"
+grep -Fqx 'ipset del wall 198.51.100.2 --exist' "$XTUN_NETWORK_LOG" ||
+    fail "ACL delete stopped before attempting remaining list entries"
+unset XTUN_FAIL_IPSET_ENTRY XTUN_FAIL_IPSET_STATUS
+echo "xTun ACL preserves first ipset error while attempting every entry: PASS"
 
 xTun() {
     printf 'XTUN_CALL\n' >> "$EVENT_LOG"

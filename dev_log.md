@@ -1,3 +1,13 @@
+## 2026-12-11 — Preserve the first xTun ACL entry error
+
+- Follow-up caller review found that `acl()` had the same status-masking pattern as the previous `net_start()`: its `while read` loop returned only the last `ipset` operation's status. A failed first blacklist entry followed by a successful later entry could let startup report complete ACL installation.
+- Reworked ACL parsing to use `IFS= read -r`, quote the list path and every ipset argument, validate add/delete action, and retain the first failed ipset status while still attempting later entries. A missing optional list remains a successful no-op.
+- Added production-function regressions for both add and delete: the first entry returns status 61/62, the second succeeds, and the function must retain the first error while proving both entries were attempted.
+- Parent main SHA: dd26c71e30db2347fd2d45bbc80d0e833b303248. The xTun network-start fix at dd26c71 is pending its exact-SHA workflow result; this commit triggers a fresh xTun lifecycle validation for the combined state.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Make xTun network setup fail on its first incomplete operation
 
 - A caller-backed P1 defect appeared in the new xTun lifecycle path: `start()` now checks `net_start`, but the production `net_start()` ignored the status of sysctl, rp_filter writes, iptables/ipset and route commands, then returned the status of its final `ip route flush cache`. A failed firewall installation could therefore be reported as successful and prevent the caller's rollback.

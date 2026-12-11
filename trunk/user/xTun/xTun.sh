@@ -192,15 +192,29 @@ net_stop() {
 }
 
 acl() {
-    if [ ! -f $BLACK_LIST ]; then
-        return
-    fi
+    case "$1" in
+        add|del) ;;
+        *) return 2 ;;
+    esac
+    [ -f "$BLACK_LIST" ] || return 0
 
-    while read line;do
-        [ -z "$line" ] && continue
-        case "$line" in \#*) continue ;; esac
-        ipset $1 $SETNAME $line --exist
-    done < $BLACK_LIST
+    xtun_acl_status=0
+    if while IFS= read -r line || [ -n "$line" ]; do
+        [ -n "$line" ] || continue
+        case "$line" in \\#*) continue ;; esac
+        if ipset "$1" "$SETNAME" "$line" --exist; then
+            :
+        else
+            xtun_acl_step_status=$?
+            [ "$xtun_acl_status" -ne 0 ] || xtun_acl_status=$xtun_acl_step_status
+        fi
+    done < "$BLACK_LIST"; then
+        :
+    else
+        xtun_acl_read_status=$?
+        [ "$xtun_acl_status" -ne 0 ] || xtun_acl_status=$xtun_acl_read_status
+    fi
+    return "$xtun_acl_status"
 }
 
 show_help() {
