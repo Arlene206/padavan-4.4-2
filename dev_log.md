@@ -1,3 +1,9 @@
+## 2026-12-11 — Repair required handoff section headings
+
+- The AI handoff validator #48745577407 on `5916edffc4d4ed4df57167700b2967c6ebe8faa7` passed the atomic-main phrase check and then failed because the R11 section title did not contain the required literal `## Active task`. Renamed the active task heading and normalized the verification heading to the validator's required contract; exact-head validation must be checked again.
+
+---
+
 ## 2026-12-11 — Correct BCrelay daemon readiness reader mapping
 
 - CI-only commit `69aebd10503d992dc66b353d1577681f7270f42e` adds a GNU89 syntax-only compile of `bcrelay.c` with `HAVE_FORK` forced, independently compiling the fork fallback rather than relying on the target's selected daemon implementation. Exact-head PoPToP and XY-C1 runs were queued. The R11 AI handoff check #48745264148 failed on the missing literal `one atomic main commit`; the handoff wording was corrected in this checkpoint.

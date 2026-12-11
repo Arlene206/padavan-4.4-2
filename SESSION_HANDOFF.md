@@ -14,12 +14,12 @@
 
 ## Current repository state
 - Repository: Arlene206/padavan-4.4-2; active branch: main.
-- Current main HEAD: `69aebd10503d992dc66b353d1577681f7270f42e` (PoPToP CI-only syntax-check addition). Production source baseline remains `1a264be6348dd8881caca20840970dcfadacb0e6` (fix(bcrelay): retain vfork exec handshake semantics); this is the SHA whose production source is validated by the exact-head firmware build.
+- Current main HEAD: `5916edffc4d4ed4df57167700b2967c6ebe8faa7` (handoff/dev-log checkpoint after the PoPToP CI-only fork-fallback compile addition). Production source baseline remains `1a264be6348dd8881caca20840970dcfadacb0e6` (fix(bcrelay): retain vfork exec handshake semantics); subsequent commits in this chain change only workflow/docs, not firmware source.
 - Frozen archival branch backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. It is owner-designated read-only and must never be modified, deleted, renamed, recreated, rebased, merged, or pruned.
 - Main/backup startup recovery was completed once in this conversation. On takeover, fetch the live main ref and exact-head Actions; do not repeat the broad start-up audit.
 - Legacy PR #1 is closed and unmerged; do not resume it or create a replacement PR.
 
-## Active engineering slice — BCrelay daemon startup handshake
+## Active task — BCrelay daemon startup handshake
 Relevant paths:
 - trunk/user/poptop/pptpd-1.4.0/bcrelay.c
 - trunk/user/poptop/pptpd-1.4.0/bcrelay_daemon_policy.h
@@ -34,7 +34,7 @@ The production defect was a reversed status-reader mapping between two compile-t
 - The existing GNU89/ASan/UBSan policy test covers exec EOF success, reported child errno, explicit fork success, and unreported fork-child exit. The PoPToP source checker now binds the branch-specific readers to the production source.
 - CI commit `69aebd10503d992dc66b353d1577681f7270f42e` adds a syntax-only compile of `bcrelay.c` with `HAVE_FORK` forced, so the non-uClinux fork fallback is compiled independently of the normal target's libc-daemon/vfork selection. Exact-head PoPToP and XY-C1 workflows are queued for this CI change.
 
-## Exact-head verification boundary
+## Verification boundary — exact-head evidence
 For production/test SHA 1a264be6348dd8881caca20840970dcfadacb0e6:
 - PoPToP control signal descriptor regression #48744619426: PASS.
 - PoPToP PID-file startup stability #48744619353: PASS.
@@ -43,7 +43,7 @@ For production/test SHA 1a264be6348dd8881caca20840970dcfadacb0e6:
 - XY-C1 Firmware Validation #48744619292: IN_PROGRESS at last observation (2026-12-11 08:25 UTC). All host regression/source-contract steps before the firmware build had completed successfully, including BCrelay discovery policy; Build XY-C1 was in progress; TRX verification and artifact upload were pending. Re-fetch the same run before making any completion claim.
 - The earlier PoPToP failure #48744331661 was on superseded SHA f91ca90d38b6992bf4a23d41126400f2bfeaef34; it is not the current result. The exact-head PoPToP workflow on 1a264be passes.
 - No local host harness was run in this environment; GitHub Actions performed the exact-head regressions.
-- AI handoff validation #48745264148 on the R11 document commit failed only because the mandatory literal rule `one atomic main commit` was not present; this checkpoint restores that required phrase. The new exact-head AI handoff run must be checked before closing the documentation gate.
+- AI handoff validation #48745264148 on the R11 document commit failed because the mandatory literal rule `one atomic main commit` was missing. The follow-up #48745577407 on SHA `5916edffc4d4ed4df57167700b2967c6ebe8faa7` passed that phrase check but failed next on the missing `## Active task` section; this checkpoint renames the equivalent section and also supplies the required `## Verification boundary` heading. Re-check the new exact-head validation.
 - L3 is NOT established for 1a264be until Build, TRX verification and artifact upload all PASS on this exact production SHA. The previous L3 result on 647d114af7ef5a402d7c311f09250da8e13b20da is an older source and must not be carried forward. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
