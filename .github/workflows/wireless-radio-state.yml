@@ -1658,9 +1658,15 @@ jobs:
                   "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status)"
                   in peer_auth_rollback
               )
+              peer_cleanup_seed = "rollback_status=auth_peer_cleanup_status;"
+              own_cleanup_merge = (
+                  "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status)"
+              )
+              assert peer_cleanup_seed in peer_auth_rollback
+              assert own_cleanup_merge in peer_auth_rollback
               assert (
-                  "wireless_restart_rollback_status(rollback_status,auth_peer_cleanup_status)"
-                  in peer_auth_rollback
+                  peer_auth_rollback.index(peer_cleanup_seed)
+                  < peer_auth_rollback.index(own_cleanup_merge)
               )
               assert (
                   "wireless_restart_start_failure_requires_guest_fail_closed("
