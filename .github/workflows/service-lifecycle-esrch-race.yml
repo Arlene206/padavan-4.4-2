@@ -1,0 +1,61 @@
+name: Service lifecycle ESRCH race regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/service-lifecycle-esrch-race.yml"
+      - "trunk/user/rc/src/service_lifecycle_policy.h"
+      - "trunk/user/rc/src/tests/service_lifecycle_policy.c"
+      - "trunk/user/shared/src/process_inventory.c"
+  pull_request:
+    paths:
+      - ".github/workflows/service-lifecycle-esrch-race.yml"
+      - "trunk/user/rc/src/service_lifecycle_policy.h"
+      - "trunk/user/rc/src/tests/service_lifecycle_policy.c"
+      - "trunk/user/shared/src/process_inventory.c"
+
+concurrency:
+  group: service-lifecycle-esrch-race-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  service-lifecycle-esrch-race:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile service lifecycle policy and injected test
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/shared/src -I trunk/user/rc/src \
+            trunk/user/shared/src/process_inventory.c \
+            trunk/user/rc/src/tests/service_lifecycle_policy.c \
+            -o "$RUNNER_TEMP/service-lifecycle-esrch-race"
+      - name: Exercise confirmed-exit ESRCH handling under sanitizers
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/service-lifecycle-esrch-race"
+      - name: Verify ESRCH is ignored only after exact process absence
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          policy = Path("trunk/user/rc/src/service_lifecycle_policy.h").read_text()
+          test = Path("trunk/user/rc/src/tests/service_lifecycle_policy.c").read_text()
+          source = policy[policy.index("service_lifecycle_signal_targets("):]
+          assert "signal_errno == ESRCH" in source
+          assert source.index("ops->send_signal(") < source.index("service_lifecycle_validate_identity(", source.index("signal_errno == ESRCH"))
+          assert "state == PROCESS_PRESENCE_ABSENT" in source
+          assert "state == PROCESS_PRESENCE_UNKNOWN" in source
+          assert "errno = signal_errno;" in source
+          assert "test_esrch_after_signal_race_is_confirmed_absent" in test
+          assert "test_esrch_after_signal_race_is_confirmed_absent();" in test
+          assert "test_esrch_without_confirmed_exit_remains_failure" in test
+          assert "test_esrch_without_confirmed_exit_remains_failure();" in test
+          print("service lifecycle ESRCH generation-revalidation contract: PASS")
+          PY
