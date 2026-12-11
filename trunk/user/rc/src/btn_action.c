@@ -172,27 +172,32 @@ ez_action_wan_reconnect(void)
 static void
 ez_action_wan_toggle(void)
 {
-	char *wan_ifname;
+	char wan_ifname[IFNAMSIZ];
 	int interface_flags = -1;
-	int probe_status;
+	int ifname_read_status;
+	int probe_status = 0;
 	int should_disconnect;
 	int status;
 
 	if (!ez_action_router_mode_allowed("WAN toggle"))
 		return;
 
-	wan_ifname = get_man_ifname(0);
-	if (!wan_ifname || !wan_ifname[0]) {
-		probe_status = EINVAL;
-	} else {
+	/*
+	 * An empty MAN interface is a valid missing-optional-interface state,
+	 * not an NVRAM read error. Use the checked getter so a backend failure
+	 * cannot be mistaken for "WAN down" and trigger a reconnect.
+	 */
+	ifname_read_status = get_wan_unit_value_copy_status(
+		0, "ifname", wan_ifname, sizeof(wan_ifname));
+	if (ifname_read_status == 0 && wan_ifname[0]) {
 		errno = 0;
 		interface_flags = get_interface_flags(wan_ifname);
 		probe_status = interface_flags < 0 ?
 			(errno ? errno : EIO) : 0;
 	}
 
-	status = wan_button_toggle_decide(
-		probe_status,
+	status = wan_button_toggle_decide_checked_interface(
+		ifname_read_status, wan_ifname, probe_status,
 		interface_flags >= 0 && (interface_flags & IFF_UP),
 		&should_disconnect);
 	if (status != 0) {

@@ -48,4 +48,31 @@ wan_button_toggle_decide(int probe_status, int interface_is_up,
         return probe_status > 0 ? probe_status : EIO;
 }
 
+/*
+ * Keep a checked NVRAM read failure separate from an absent optional
+ * interface. ENODEV/ENXIO from the interface probe means "down"; the same
+ * errno from the NVRAM backend must not authorize a WAN reconnect.
+ */
+static inline int
+wan_button_toggle_decide_checked_interface(int ifname_read_status,
+                                           const char *ifname,
+                                           int interface_probe_status,
+                                           int interface_is_up,
+                                           int *disconnect)
+{
+        if (disconnect == NULL)
+                return EINVAL;
+        *disconnect = 0;
+
+        if (ifname_read_status != 0)
+                return ifname_read_status > 0 ? ifname_read_status : EIO;
+        if (ifname == NULL)
+                return EINVAL;
+        if (ifname[0] == '\0')
+                return wan_button_toggle_decide(ENODEV, 0, disconnect);
+
+        return wan_button_toggle_decide(interface_probe_status,
+                                        interface_is_up, disconnect);
+}
+
 #endif /* WAN_BUTTON_TOGGLE_POLICY_H */

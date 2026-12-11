@@ -42,6 +42,55 @@ test_probe_errors_suppress_both_wan_actions(void)
 }
 
 static void
+test_checked_ifname_absence_is_distinct_from_nvram_read_failure(void)
+{
+        int disconnect = 99;
+
+        assert(wan_button_toggle_decide_checked_interface(
+                0, "eth0", 0, 1, &disconnect) == 0);
+        assert(disconnect == 1);
+        disconnect = 99;
+        assert(wan_button_toggle_decide_checked_interface(
+                0, "eth0", 0, 0, &disconnect) == 0);
+        assert(disconnect == 0);
+
+        /* A valid empty setting means the optional interface is absent. */
+        disconnect = 99;
+        assert(wan_button_toggle_decide_checked_interface(
+                0, "", 0, 0, &disconnect) == 0);
+        assert(disconnect == 0);
+
+        /* Even ENODEV/ENXIO from the NVRAM backend are read failures. */
+        disconnect = 99;
+        assert(wan_button_toggle_decide_checked_interface(
+                ENODEV, "eth0", 0, 0, &disconnect) == ENODEV);
+        assert(disconnect == 0);
+        disconnect = 99;
+        assert(wan_button_toggle_decide_checked_interface(
+                ENXIO, "eth0", 0, 0, &disconnect) == ENXIO);
+        assert(disconnect == 0);
+        disconnect = 99;
+        assert(wan_button_toggle_decide_checked_interface(
+                -1, "eth0", 0, 1, &disconnect) == EIO);
+        assert(disconnect == 0);
+
+        /* Only ENODEV/ENXIO from the actual interface probe means "down". */
+        disconnect = 99;
+        assert(wan_button_toggle_decide_checked_interface(
+                0, "eth0", ENODEV, 0, &disconnect) == 0);
+        assert(disconnect == 0);
+        disconnect = 99;
+        assert(wan_button_toggle_decide_checked_interface(
+                0, "eth0", ENXIO, 0, &disconnect) == 0);
+        assert(disconnect == 0);
+
+        assert(wan_button_toggle_decide_checked_interface(
+                0, NULL, 0, 0, &disconnect) == EINVAL);
+        assert(wan_button_toggle_decide_checked_interface(
+                0, "eth0", EACCES, 1, NULL) == EINVAL);
+}
+
+static void
 test_router_mode_gate_requires_a_successful_checked_read(void)
 {
         int allowed = 99;
@@ -73,6 +122,7 @@ main(void)
         test_verified_interface_state_selects_one_action();
         test_only_absent_interface_errors_keep_reconnect_semantics();
         test_probe_errors_suppress_both_wan_actions();
+        test_checked_ifname_absence_is_distinct_from_nvram_read_failure();
         test_router_mode_gate_requires_a_successful_checked_read();
         test_invalid_output_is_rejected();
         puts("WAN button toggle fail-closed policy: PASS");
