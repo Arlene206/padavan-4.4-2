@@ -537,12 +537,16 @@ net_stop() {
             xtun_step_status=$?
             xtun_net_stop_record_failure "$xtun_step_status"
         fi
-        if ip route flush cache; then
-            :
-        else
-            xtun_step_status=$?
-            xtun_net_stop_record_failure "$xtun_step_status"
-        fi
+    fi
+
+    # Cache invalidation does not depend on the xTun NVRAM route settings.
+    # Attempt it even when the route snapshot is unavailable, and preserve
+    # earlier cleanup errors if the flush itself also fails.
+    if ip route flush cache; then
+        :
+    else
+        xtun_step_status=$?
+        xtun_net_stop_record_failure "$xtun_step_status"
     fi
 
     return "$xtun_net_stop_status"

@@ -1,5 +1,5 @@
 <!-- SESSION-UPDATE-2026-12-11-R16 -->
-# 2026-12-11 Session Handoff (R28; preserve gateway routes during xTun teardown)
+# 2026-12-11 Session Handoff (R29; xTun route-cache test isolation) preserve gateway routes during xTun teardown)
 
 # Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -21,23 +21,22 @@
 - No local checkout/compiler test was performed in this environment. Do not claim local compilation or runtime validation.
 
 ## Active task
-xTun lifecycle and exact route ownership:
-- Source SHA `2a0b2acc38ca3ebfb87b7e15780a6a25b1a82292` made default-route setup idempotent, added an exact destination/device matcher, and fails closed when its routing-table snapshot fails. xTun lifecycle #48770138909, Process inventory #48770138933 and AI handoff #48770138868 PASS.
-- XY-C1 #48770139010 for source 2a was in progress before Build XY-C1; TRX and artifact steps had not started. No firmware L3 claim.
-- Follow-up found the route matchers still accepted `via` gateway routes when the destination and device matched. This is not the direct route xTun installs. The current slice excludes gateway routes from both DNS and default-route ownership: startup does not skip its direct route because of a foreign gateway route, and teardown does not delete that route. Regression covers both route classes.
-- Exact-head xTun, Process, AI and XY-C1 validation for the gateway-route guard is pending. No local shell execution, firmware build or physical-router validation is claimed.
+xTun routing lifecycle:
+- The prior production slice moves `ip route flush cache` outside the config guard so cache invalidation is attempted even when checked NVRAM route settings are unavailable; route-specific list/delete calls remain skipped in that state.
+- The test-only follow-up explicitly overrides the lingering shell `ip()` function from the preceding idempotent-stop fixture. The scoped stub logs to XTUN_NETWORK_LOG and returns the injected status 62 for cache flush, ensuring the regression actually observes the call rather than seeing the prior fixture's default success.
+- The production source SHA and this test correction need exact-head xTun, Process inventory, AI handoff and XY-C1 validation. No local shell, firmware or hardware test is claimed.
 
 ## Verification boundary
-- Exact SHA `2a0b2acc38ca3ebfb87b7e15780a6a25b1a82292`: xTun lifecycle #48770138909 PASS; Process inventory #48770138933 PASS; AI handoff #48770138868 PASS. Default-route tests cover exact match, near-device mismatch, idempotent start and failed snapshot status 68.
-- XY-C1 #48770139010 was IN_PROGRESS before firmware Build; Build/TRX/artifact status had not advanced at last poll. Earlier XY runs for 19d5 and 5cc are not substitutes.
-- The current gateway-route ownership slice needs exact-head xTun, Process, AI and XY-C1 validation. Firmware L3 requires Build + TRX verification + artifact upload PASS for this exact source SHA. Physical-router L4 NOT VERIFIED.
-- No local shell, cross-compile or hardware test claim.
+- Previous production parent `cd7ac0e67a42885e0330f5bc55d2dab9d6cc7c27` is the base for this test-stub correction. Its xTun, Process and AI runs were polled earlier; see the exact commit SHA in GitHub Actions for their status.
+- This commit needs fresh exact-head xTun lifecycle, Process inventory and AI handoff checks. XY-C1 must detect the production xTun source change and finish Build, TRX verification and artifact upload on the same source SHA.
+- Earlier exact firmware builds #48766982691 (32f) and #48767523825 (a92) are valid only for their respective historical SHAs.
+- No local shell/cross-compile result is claimed; physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
-1. Inspect exact-head xTun lifecycle, Process inventory, AI handoff and XY-C1 runs for the gateway-route ownership guard; diagnose any failed first-causal step.
-2. Follow XY-C1 through Build, TRX verification and artifact upload for this exact production SHA; an in-progress run is not a completed firmware gate.
-3. Continue with the next caller-backed xTun/network issue only after validation; preserve failure propagation and never mutate a route that the service does not own.
-4. Use one full Git tree and one atomic commit per logical fix, then update main non-forced with expected SHA. Do not force-push or modify the frozen backup; do not claim local or hardware tests.
+1. Inspect exact-head xTun lifecycle/Process/AI results after the route-cache test stub correction and fix any first-causal assertion failure.
+2. Check XY-C1 Build, TRX verification and artifact upload for the exact source SHA; do not infer L3 from host tests.
+3. Continue with a distinct caller-backed routing cleanup issue after these checks, keeping exact-SHA Actions and one atomic tree/commit with a non-forced expected-SHA update.
+4. Do not force-push or modify the frozen backup. No local/hardware test claims.
 
 ## Whole-repository status pointer
 - REFACTOR_ROADMAP.md remains the module dashboard and priority queue; preserve its complete status matrix and hard size limit.

@@ -1,6 +1,6 @@
 ## 2026-12-11 — xTun route and policy-rule identity
 
-- Firewall-chain reuse, DNS/default route identity, canonical fwmark matching and idempotent default-route setup are guarded. DNS/default matchers now reject gateway routes rather than claiming foreign routes. Exact host checks through `2a0b2ac` PASS; this slice awaits exact-head CI. XY-C1 L3 remains unverified.
+- Exact DNS/default dev matching, idempotent default-route setup and canonical fwmark/table matching are in place. net_stop flushes route cache even when route config is unknown; its regression uses an isolated ip stub to inject/observe status 62. Exact-head CI pending.
 
 ---
 

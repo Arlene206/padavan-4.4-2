@@ -1,3 +1,11 @@
+## 2026-12-11 — Isolate the xTun route-cache failure-injection stub
+
+- The cache-flush regression follows a teardown idempotence fixture that overrides shell `ip()`. A scoped ip stub is installed for this case to log to XTUN_NETWORK_LOG and return the injected status 62 for `ip route flush cache`; this prevents the earlier fixture's default-success return from masking a skipped call.
+- This test-only correction verifies the prior net_stop source change, which attempts cache invalidation with unknown checked config while avoiding route-specific operations.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Preserve gateway routes during xTun route ownership checks
 
 - DNS and default route matchers compared destination and exact `dev` tokens but still accepted a route containing `via`. Such a gateway route is not the direct route xTun installs; teardown could delete a foreign route, and startup could skip its required direct route.

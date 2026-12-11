@@ -578,6 +578,38 @@ XTUN_ROUTE_CONFIG_AVAILABLE=1
 echo "xTun network stop skips route mutation when checked config is unknown: PASS"
 echo "xTun network stop preserves first error and handles absent resources: PASS"
 
+# Cache invalidation is independent of NVRAM-derived route configuration.
+# If the configuration snapshot is unknown, skip route-specific mutations but
+# still attempt the cache flush and report its failure.
+ip() {
+    printf 'ip %s\n' "$*" >> "$XTUN_NETWORK_LOG"
+    case "$*" in
+        "route flush cache")
+            [ "${XTUN_IP_ROUTE_FLUSH_STATUS:-0}" -eq 0 ] || return "$XTUN_IP_ROUTE_FLUSH_STATUS"
+            return 0
+            ;;
+    esac
+    return 0
+}
+XTUN_ROUTE_CONFIG_AVAILABLE=0
+XTUN_IP_ROUTE_FLUSH_STATUS=62
+export XTUN_ROUTE_CONFIG_AVAILABLE XTUN_IP_ROUTE_FLUSH_STATUS
+: > "$XTUN_NETWORK_LOG"
+if net_stop; then
+    fail "net_stop hid a failed route-cache flush with unavailable config"
+else
+    network_status=$?
+    [ "$network_status" -eq 62 ] || fail "net_stop changed route-cache flush status to $network_status"
+fi
+grep -Fqx 'ip route flush cache' "$XTUN_NETWORK_LOG" ||
+    fail "net_stop skipped config-independent route-cache flush"
+if grep -E '^ip (route list table 200|route list|rule list|route del)' "$XTUN_NETWORK_LOG"; then
+    fail "net_stop queried or mutated route-specific state without config"
+fi
+unset XTUN_ROUTE_CONFIG_AVAILABLE XTUN_IP_ROUTE_FLUSH_STATUS
+echo "xTun route-cache cleanup runs even when route config is unavailable: PASS"
+
+
 
 xTun() {
     printf 'XTUN_CALL\n' >> "$EVENT_LOG"
