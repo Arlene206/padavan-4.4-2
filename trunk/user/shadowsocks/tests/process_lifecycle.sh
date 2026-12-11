@@ -738,6 +738,20 @@ expect_status 1 "incomplete cgroup setup blocks worker launch" run_bin ssr-redir
 [ ! -s "$CGROUP_ATTACH_LOG" ] || fail "incomplete cgroup setup attempted task-file writes"
 [ ! -f "$PROCESS_STATE_DIR/ssr-redir" ] || fail "worker launched with incomplete cgroup setup"
 
+# A fully initialized resource policy must still permit a constrained launch.
+: > "$CGROUP_ATTACH_LOG"
+unset FAIL_CGROUP_ATTACH
+SS_CGROUPS_ENABLED=1
+SS_CGROUPS_READY=1
+RUN_BIN_MODE=ready
+expect_status 0 "configured cgroup worker launch" run_bin ssr-redir -c /tmp/test.json
+[ -f "$PROCESS_STATE_DIR/ssr-redir" ] || fail "configured cgroup worker did not launch"
+grep -Fqx '/sys/fs/cgroup/cpu/shadowsocksr/tasks' "$CGROUP_ATTACH_LOG" ||
+	fail "main successful launch omitted CPU attachment"
+grep -Fqx '/sys/fs/cgroup/memory/shadowsocksr/tasks' "$CGROUP_ATTACH_LOG" ||
+	fail "main successful launch omitted memory attachment"
+rm -f "$PROCESS_STATE_DIR/ssr-redir" "$PROCESS_STATE_DIR/ssr-redir.pids"
+
 SS_CGROUPS_ENABLED=0
 SS_CGROUPS_READY=0
 

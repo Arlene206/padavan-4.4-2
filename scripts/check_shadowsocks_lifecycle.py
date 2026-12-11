@@ -357,8 +357,11 @@ require('case "${SS_CGROUPS_ENABLED:-unknown}:${SS_CGROUPS_READY:-0}" in' in cgr
 require("CPU cgroup attachment failure blocks worker launch" in test and
         "memory cgroup attachment failure blocks worker launch" in test and
         "unknown cgroup enable state blocks worker launch" in test and
-        "incomplete cgroup setup blocks worker launch" in test,
-        "detached worker regression must cover each cgroup assignment fail-closed branch")
+        "incomplete cgroup setup blocks worker launch" in test and
+        "configured cgroup worker launch" in test and
+        "main successful launch omitted CPU attachment" in test and
+        "main successful launch omitted memory attachment" in test,
+        "detached worker regression must cover cgroup failures and successful constrained launch")
 
 main_run_start = script.index("run_bin() {")
 main_run_end = script.index("\n\n# Keep filesystem operations", main_run_start)
