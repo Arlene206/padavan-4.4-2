@@ -2068,6 +2068,8 @@ assert "process_presence_start_postcondition" in presence_policy
 assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS 4" in presence_policy
 assert "process_presence_start_postcondition(0, PROCESS_PRESENCE_RUNNING)" in presence_test
 assert "process_presence_start_postcondition(0, PROCESS_PRESENCE_UNKNOWN)" in presence_test
+assert "process_presence_start_pidfile_ready" in presence_policy
+assert "test_pidfile_readiness_requires_a_verified_executable_identity" in presence_test
 detect_internet_source = (root / "trunk/user/rc/src/detect_internet.c").read_text()
 detect_link_source = (root / "trunk/user/rc/src/detect_link.c").read_text()
 di_notify = detect_internet_source.split(
@@ -2715,7 +2717,7 @@ assert "watchdog_start_probe_wait(" in watchdog_start
 assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in watchdog_start
 assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in watchdog_start
 assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in watchdog_start
-assert watchdog_start.count("watchdog_process_scan(&snapshot, &scan_error)") == 2
+assert watchdog_start.count("watchdog_process_scan(&snapshot, &scan_error)") == 1
 assert "process_presence_start_postcondition(launch_status, presence)" in watchdog_start
 assert "presence == PROCESS_PRESENCE_UNKNOWN" in watchdog_start
 assert "cannot verify detached watchdog startup" in watchdog_start
@@ -2736,6 +2738,13 @@ watchdog_process_identity = c_function_body(
 watchdog_process_scan_body = c_function_body(
     watchdog_source, "watchdog_process_scan(struct process_snapshot *snapshot, int *scan_error)"
 )
+watchdog_ready_scan = c_function_body(
+    watchdog_source, "watchdog_process_ready_scan(int *scan_error)"
+)
+assert 'process_pidfile_read_identity(WD_PID_FILE, "watchdog", &identity)' in watchdog_ready_scan
+assert "watchdog_process_identity_matches(&identity, &check_error)" in watchdog_ready_scan
+assert "process_presence_start_pidfile_ready(state, match)" in watchdog_ready_scan
+assert watchdog_ready_scan.index("process_pidfile_read_identity(") < watchdog_ready_scan.index("process_presence_start_pidfile_ready(")
 watchdog_signal_instances = c_function_body(
     watchdog_source, "watchdog_process_signal_instances(int signal_number, int *signalled,"
 )

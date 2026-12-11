@@ -55,4 +55,13 @@ process_presence_start_postcondition(int launcher_status,
 	return process_state == PROCESS_PRESENCE_RUNNING ? 0 : -1;
 }
 
+/* A daemon is ready only after its PID-file identity and executable agree. */
+static inline int
+process_presence_start_pidfile_ready(enum process_presence pidfile_state,
+				     int executable_identity_match)
+{
+	return pidfile_state == PROCESS_PRESENCE_RUNNING &&
+		executable_identity_match == 1;
+}
+
 #endif /* PADAVAN_PROCESS_PRESENCE_START_POLICY_H */

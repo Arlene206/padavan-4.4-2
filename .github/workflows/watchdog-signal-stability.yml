@@ -508,7 +508,7 @@ jobs:
           publish = main_compact.index('if(process_pidfile_write(WD_PID_FILE,"watchdog")<0)')
           publish_failure = main_compact.index("gotowatchdog_cleanup;", publish)
           timer_start = main_compact.index("if(wd_alarmtimer(WD_NORMAL_PERIOD,0)<0)")
-          assert main_compact.index("daemon(0,0)") < publish < publish_failure < timer_start
+          assert main_compact.index("daemon(0,0)") < timer_start < publish < publish_failure
           assert "wd_notify_id" not in main
           assert "remove(WD_PID_FILE)" not in main
           assert "unlink(WD_PID_FILE)" not in main
@@ -652,6 +652,10 @@ jobs:
           assert "watchdog_process_argv0_matches" in process_policy
           assert "process_inventory_scan(\"watchdog\", snapshot)" in watchdog_process_scan
           assert "watchdog_process_identity_matches(" in watchdog_process_scan
+          watchdog_process_ready_scan = body(watchdog, "watchdog_process_ready_scan(int *scan_error)")
+          assert 'process_pidfile_read_identity(WD_PID_FILE, "watchdog", &identity)' in watchdog_process_ready_scan
+          assert "watchdog_process_identity_matches(&identity, &check_error)" in watchdog_process_ready_scan
+          assert "process_presence_start_pidfile_ready(state, match)" in watchdog_process_ready_scan
           signal_identity_check = watchdog_process_signal.index(
               "watchdog_process_identity_matches(&snapshot.items[i],"
           )
@@ -662,7 +666,8 @@ jobs:
           assert "process_identity_validate(" not in watchdog_process_signal
           assert "test_only_rc_watchdog_executable_aliases_are_accepted" in process_test
           assert "test_watchdog_argv0_is_exact_basename" in process_test
-          assert watchdog_start.count("watchdog_process_scan(&snapshot, &scan_error)") == 2
+          assert watchdog_start.count("watchdog_process_scan(&snapshot, &scan_error)") == 1
+          assert "watchdog_process_ready_scan(&scan_error)" in watchdog_start
           assert watchdog_start.count("watchdog_rollback_failed_start(") == 6
           assert watchdog_start.index("if (action == PROCESS_PRESENCE_START_NEW)") < watchdog_start.index(
               'launch_status = eval("/sbin/watchdog")'

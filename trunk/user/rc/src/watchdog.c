@@ -1529,6 +1529,64 @@ watchdog_process_scan(struct process_snapshot *snapshot, int *scan_error)
 	return presence;
 }
 
+/*
+ * Process presence precedes watchdog initialization: daemon() exposes the
+ * executable before the singleton lock, PID file and timer are committed.
+ * Treat only a start-time-bound PID file plus the exact executable identity
+ * as readiness; a visible but unpublished child must remain in the retry path.
+ */
+static enum process_presence
+watchdog_process_ready_scan(int *scan_error)
+{
+	struct process_identity identity;
+	enum process_presence state, identity_state;
+	int check_error = 0;
+	int match;
+	int saved_error = 0;
+
+	if (scan_error)
+		*scan_error = 0;
+
+	state = process_pidfile_read_identity(
+		WD_PID_FILE, "watchdog", &identity);
+	if (state == PROCESS_PRESENCE_ABSENT) {
+		errno = 0;
+		return PROCESS_PRESENCE_ABSENT;
+	}
+	if (state != PROCESS_PRESENCE_RUNNING) {
+		saved_error = (state == PROCESS_PRESENCE_UNKNOWN && errno > 0) ?
+			errno : EIO;
+		goto unknown;
+	}
+
+	match = watchdog_process_identity_matches(&identity, &check_error);
+	if (process_presence_start_pidfile_ready(state, match)) {
+		errno = 0;
+		return PROCESS_PRESENCE_RUNNING;
+	}
+	if (match == 0) {
+		/* Distinguish an exited generation from a live, wrong executable. */
+		identity_state = process_identity_validate("watchdog", &identity);
+		if (identity_state == PROCESS_PRESENCE_ABSENT) {
+			errno = 0;
+			return PROCESS_PRESENCE_ABSENT;
+		}
+		saved_error = (identity_state == PROCESS_PRESENCE_UNKNOWN &&
+			       errno > 0) ? errno : EAGAIN;
+	} else {
+		saved_error = check_error > 0 ? check_error :
+			(errno > 0 ? errno : EIO);
+	}
+
+unknown:
+	if (saved_error <= 0)
+		saved_error = EIO;
+	if (scan_error)
+		*scan_error = saved_error;
+	errno = saved_error;
+	return PROCESS_PRESENCE_UNKNOWN;
+}
+
 /* Signal only processes that pass the same executable/argv0 identity gate. */
 static int
 watchdog_process_signal_instances(int signal_number, int *signalled,
@@ -1687,6 +1745,7 @@ start_watchdog(void)
 	enum process_presence presence;
 	enum process_presence_start_action action;
 	int scan_error, launch_status, launch_errno, wait_status, wait_errno, attempt;
+	int already_running;
 
 	presence = watchdog_process_scan(&snapshot, &scan_error);
 	scan_error = snapshot.error;
@@ -1699,13 +1758,13 @@ start_watchdog(void)
 			   errno);
 		return -1;
 	}
-	if (action == PROCESS_PRESENCE_START_NOTIFY)
-		return 0;
-	if (action == PROCESS_PRESENCE_START_NEW) {
+	already_running = (action == PROCESS_PRESENCE_START_NOTIFY);
+	launch_status = 0;
+
+	if (!already_running) {
 		/*
-		 * watchdog_main() calls daemon() before publishing its PID file and
-		 * arming the timer. eval() only waits for the exiting launcher; it
-		 * cannot prove the detached child survived initialization.
+		 * watchdog_main() daemonizes before its PID file is published. A
+		 * successful launcher exit is not a readiness postcondition.
 		 */
 		errno = 0;
 		launch_status = eval("/sbin/watchdog");
@@ -1717,58 +1776,81 @@ start_watchdog(void)
 			return watchdog_rollback_failed_start(
 				launch_status, launch_errno, "launcher");
 		}
-
-		wait_status = watchdog_start_probe_wait(
-			PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);
-		if (wait_status != 0) {
-			wait_errno = errno > 0 ? errno : wait_status;
-			return watchdog_rollback_failed_start(
-				wait_status, wait_errno, "initial readiness wait");
-		}
-		for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++) {
-			presence = watchdog_process_scan(&snapshot, &scan_error);
-			if (process_presence_start_postcondition(launch_status, presence) == 0) {
-				process_snapshot_release(&snapshot);
-				return 0;
-			}
-			if (presence == PROCESS_PRESENCE_UNKNOWN) {
-				scan_error = snapshot.error > 0 ? snapshot.error : EIO;
-				process_snapshot_release(&snapshot);
-				logmessage("watchdog",
-					   "cannot verify detached watchdog startup (errno=%d)",
-					   scan_error);
-				return watchdog_rollback_failed_start(
-					-1, scan_error, "process inventory");
-			}
-			if (presence != PROCESS_PRESENCE_ABSENT) {
-				process_snapshot_release(&snapshot);
-				logmessage("watchdog",
-					   "invalid process-presence state while verifying watchdog startup");
-				return watchdog_rollback_failed_start(
-					-1, EIO, "invalid process inventory state");
-			}
-			process_snapshot_release(&snapshot);
-			if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
-				wait_status = watchdog_start_probe_wait(
-					PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
-				if (wait_status != 0) {
-					wait_errno = errno > 0 ? errno : wait_status;
-					return watchdog_rollback_failed_start(
-						wait_status, wait_errno, "retry readiness wait");
-				}
-			}
-		}
-
-		logmessage("watchdog", "watchdog daemon did not remain running after launch");
-		return watchdog_rollback_failed_start(
-			-1, ETIMEDOUT, "readiness timeout");
 	}
 
-	/* Only a confirmed ABSENT inventory may authorize a new daemon. */
-	errno = EIO;
-	logmessage("watchdog",
-		   "refusing watchdog start because process-presence policy is invalid");
-	return -1;
+	/*
+	 * Existing and newly spawned instances use the same readiness gate.
+	 * Do not report success just because /proc saw a child that has not
+	 * acquired the singleton lock or published its PID.
+	 */
+	wait_status = watchdog_start_probe_wait(
+		PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);
+	if (wait_status != 0) {
+		wait_errno = errno > 0 ? errno : wait_status;
+		if (already_running) {
+			errno = wait_errno;
+			logmessage("watchdog",
+				   "existing watchdog readiness wait failed (status=%d)",
+				   wait_status);
+			return -1;
+		}
+		return watchdog_rollback_failed_start(
+			wait_status, wait_errno, "initial readiness wait");
+	}
+
+	for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++) {
+		presence = watchdog_process_ready_scan(&scan_error);
+		if (process_presence_start_postcondition(launch_status, presence) == 0)
+			return 0;
+		if (presence == PROCESS_PRESENCE_UNKNOWN) {
+			scan_error = scan_error > 0 ? scan_error : EIO;
+			logmessage("watchdog",
+				   "cannot verify watchdog PID-file readiness (errno=%d)",
+				   scan_error);
+			if (already_running) {
+				errno = scan_error;
+				return -1;
+			}
+			return watchdog_rollback_failed_start(
+				-1, scan_error, "process inventory");
+		}
+		if (presence != PROCESS_PRESENCE_ABSENT) {
+			if (already_running) {
+				errno = EIO;
+				logmessage("watchdog",
+					   "existing watchdog readiness state is invalid");
+				return -1;
+			}
+			return watchdog_rollback_failed_start(
+				-1, EIO, "invalid process inventory state");
+		}
+		if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
+			wait_status = watchdog_start_probe_wait(
+				PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
+			if (wait_status != 0) {
+				wait_errno = errno > 0 ? errno : wait_status;
+				if (already_running) {
+					errno = wait_errno;
+					logmessage("watchdog",
+						   "existing watchdog readiness retry wait failed (status=%d)",
+						   wait_status);
+					return -1;
+				}
+				return watchdog_rollback_failed_start(
+					wait_status, wait_errno, "retry readiness wait");
+			}
+		}
+	}
+
+	if (already_running) {
+		errno = ETIMEDOUT;
+		logmessage("watchdog",
+			   "existing watchdog daemon did not publish a valid PID identity");
+		return -1;
+	}
+	logmessage("watchdog", "watchdog daemon did not remain ready after launch");
+	return watchdog_rollback_failed_start(
+		-1, ETIMEDOUT, "readiness timeout");
 }
 int
 notify_watchdog_time(void)
@@ -1906,14 +1988,14 @@ watchdog_main(int argc, char *argv[])
 	/* never invoke oom killer */
 	oom_score_adjust(getpid(), OOM_SCORE_ADJ_MIN);
 
-	/* Publish PID + start_time atomically; do not run without identity state. */
-	if (process_pidfile_write(WD_PID_FILE, "watchdog") < 0) {
+	/* Arm the monitor before publishing its PID-file readiness authority. */
+	if (wd_alarmtimer(WD_NORMAL_PERIOD, 0) < 0) {
 		saved_errno = errno;
 		goto watchdog_cleanup;
 	}
 
-	/* set timer */
-	if (wd_alarmtimer(WD_NORMAL_PERIOD, 0) < 0) {
+	/* Publish PID + start_time only after all startup prerequisites succeed. */
+	if (process_pidfile_write(WD_PID_FILE, "watchdog") < 0) {
 		saved_errno = errno;
 		goto watchdog_cleanup;
 	}

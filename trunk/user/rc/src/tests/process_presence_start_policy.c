@@ -41,6 +41,18 @@ test_detached_daemon_start_requires_confirmed_presence(void)
 	assert(process_presence_start_postcondition(17, PROCESS_PRESENCE_ABSENT) == 17);
 }
 
+static void
+test_pidfile_readiness_requires_a_verified_executable_identity(void)
+{
+	assert(process_presence_start_pidfile_ready(PROCESS_PRESENCE_RUNNING, 1));
+	assert(!process_presence_start_pidfile_ready(PROCESS_PRESENCE_RUNNING, 0));
+	assert(!process_presence_start_pidfile_ready(PROCESS_PRESENCE_RUNNING, -1));
+	assert(!process_presence_start_pidfile_ready(PROCESS_PRESENCE_RUNNING, 2));
+	assert(!process_presence_start_pidfile_ready(PROCESS_PRESENCE_ABSENT, 1));
+	assert(!process_presence_start_pidfile_ready(PROCESS_PRESENCE_UNKNOWN, 1));
+	assert(!process_presence_start_pidfile_ready((enum process_presence)9, 1));
+}
+
 int
 main(void)
 {
@@ -56,6 +68,7 @@ main(void)
 	assert(PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS == 1);
 	assert(PROCESS_PRESENCE_START_PROBE_ATTEMPTS == 4);
 	test_detached_daemon_start_requires_confirmed_presence();
+	test_pidfile_readiness_requires_a_verified_executable_identity();
 
 	test_start_status_preserves_launch_and_inventory_failures();
 
