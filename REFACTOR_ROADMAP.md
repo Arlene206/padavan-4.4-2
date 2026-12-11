@@ -1,8 +1,6 @@
-## 2026-12-11 — xTun network teardown preserves the first cleanup error
+## 2026-12-11 — xTun teardown
 
-- net_stop() previously ignored iptables, route and policy-rule deletion failures; a successful final route-cache flush could make stop() report success while firewall/routing state remained. The new teardown checks live snapshots, distinguishes an absent resource from a failed inventory, removes duplicate hooks with a bound, continues independent cleanup stages and returns the first real error.
-- The xTun lifecycle regression injects NAT hook removal status 63, verifies that filter/mangle cleanup and cache flush still run, and confirms repeated stop with all resources absent succeeds.
-- Parent SHA: 10c81f8ccdf8cc588ce84ed7e77f6ae9f45a0172. Exact-head xTun/Process checks pending. XY-C1 currently excludes trunk/user/xTun/**; no firmware L3 claim. Physical-router L4 NOT VERIFIED.
+- net_stop checks live firewall/route state, preserves the first error, leaves chains intact if a parent jump remains, and treats confirmed absence as idempotent. Regressions cover status 63, independent cleanup and repeat-stop. Checked NVRAM snapshots keep unknown routes fail-closed.
 
 ---
 

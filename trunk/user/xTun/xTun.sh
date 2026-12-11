@@ -311,52 +311,65 @@ xtun_net_stop_record_failure() {
 # Teardown is idempotent when resources are already absent. It verifies each
 # live snapshot before mutation, attempts independent cleanup stages even
 # after a failure, and preserves the first real cleanup error.
+# Teardown remains idempotent for absent resources. Do not flush a chain
+# while its parent jump could not be detached: that can weaken the active
+# firewall. Continue independent tables and routes, retaining the first error.
 net_stop() {
     xtun_net_stop_status=0
+    xtun_nat_stop_status=0
+    xtun_filter_stop_status=0
+    xtun_mangle_stop_status=0
 
     if xtun_remove_iptables_jump nat POSTROUTING; then
         :
     else
-        xtun_step_status=$?
-        xtun_net_stop_record_failure "$xtun_step_status"
+        xtun_nat_stop_status=$?
+        xtun_net_stop_record_failure "$xtun_nat_stop_status"
     fi
-    if xtun_clear_iptables_chain nat "$CHAIN"; then
-        :
-    else
-        xtun_step_status=$?
-        xtun_net_stop_record_failure "$xtun_step_status"
+    if [ "$xtun_nat_stop_status" -eq 0 ]; then
+        if xtun_clear_iptables_chain nat "$CHAIN"; then
+            :
+        else
+            xtun_step_status=$?
+            xtun_net_stop_record_failure "$xtun_step_status"
+        fi
     fi
 
     if xtun_remove_iptables_jump filter FORWARD; then
         :
     else
-        xtun_step_status=$?
-        xtun_net_stop_record_failure "$xtun_step_status"
+        xtun_filter_stop_status=$?
+        xtun_net_stop_record_failure "$xtun_filter_stop_status"
     fi
-    if xtun_clear_iptables_chain filter "$CHAIN"; then
-        :
-    else
-        xtun_step_status=$?
-        xtun_net_stop_record_failure "$xtun_step_status"
+    if [ "$xtun_filter_stop_status" -eq 0 ]; then
+        if xtun_clear_iptables_chain filter "$CHAIN"; then
+            :
+        else
+            xtun_step_status=$?
+            xtun_net_stop_record_failure "$xtun_step_status"
+        fi
     fi
 
     if xtun_remove_iptables_jump mangle PREROUTING; then
         :
     else
-        xtun_step_status=$?
-        xtun_net_stop_record_failure "$xtun_step_status"
+        xtun_mangle_stop_status=$?
+        xtun_net_stop_record_failure "$xtun_mangle_stop_status"
     fi
     if xtun_remove_iptables_jump mangle OUTPUT; then
         :
     else
         xtun_step_status=$?
+        [ "$xtun_mangle_stop_status" -ne 0 ] || xtun_mangle_stop_status=$xtun_step_status
         xtun_net_stop_record_failure "$xtun_step_status"
     fi
-    if xtun_clear_iptables_chain mangle "$CHAIN"; then
-        :
-    else
-        xtun_step_status=$?
-        xtun_net_stop_record_failure "$xtun_step_status"
+    if [ "$xtun_mangle_stop_status" -eq 0 ]; then
+        if xtun_clear_iptables_chain mangle "$CHAIN"; then
+            :
+        else
+            xtun_step_status=$?
+            xtun_net_stop_record_failure "$xtun_step_status"
+        fi
     fi
 
     if [ "${XTUN_ROUTE_CONFIG_AVAILABLE:-1}" = "1" ]; then

@@ -134,9 +134,15 @@ grep -Fqx 'ipset del wall 198.51.100.2 --exist' "$XTUN_NETWORK_LOG" ||
 unset XTUN_FAIL_IPSET_ENTRY XTUN_FAIL_IPSET_STATUS
 echo "xTun ACL preserves first ipset error while attempting every entry: PASS"
 
-# Exercise the real production net_stop before the orchestration tests replace
-# its public function with a status stub.
+# Exercise the real production net_stop before orchestration stubs replace it.
 XTUN_NETSTOP_LOG="$TMP_DIR/net-stop-commands"
+XTUN_NETSTOP_NAT_HOOK=1
+XTUN_NETSTOP_FILTER_HOOK=1
+XTUN_NETSTOP_MANGLE_PREROUTING_HOOK=1
+XTUN_NETSTOP_MANGLE_OUTPUT_HOOK=1
+XTUN_NETSTOP_NAT_CHAIN=1
+XTUN_NETSTOP_FILTER_CHAIN=1
+XTUN_NETSTOP_MANGLE_CHAIN=1
 XTUN_NETSTOP_FAIL_MATCH='-t nat -D POSTROUTING -j xTun'
 XTUN_NETSTOP_FAIL_STATUS=63
 : > "$XTUN_NETSTOP_LOG"
@@ -144,20 +150,33 @@ iptables() {
     printf 'iptables %s\n' "$*" >> "$XTUN_NETSTOP_LOG"
     case "$*" in
         "-t nat -S")
-            printf '%s\n' '-N xTun' '-A POSTROUTING -j xTun'
+            [ "$XTUN_NETSTOP_NAT_CHAIN" -eq 0 ] || printf '%s\n' '-N xTun'
+            [ "$XTUN_NETSTOP_NAT_HOOK" -eq 0 ] || printf '%s\n' '-A POSTROUTING -j xTun'
             return 0
             ;;
-        "-S")
-            printf '%s\n' '-N xTun' '-A FORWARD -j xTun'
+        "-t filter -S")
+            [ "$XTUN_NETSTOP_FILTER_CHAIN" -eq 0 ] || printf '%s\n' '-N xTun'
+            [ "$XTUN_NETSTOP_FILTER_HOOK" -eq 0 ] || printf '%s\n' '-A FORWARD -j xTun'
             return 0
             ;;
         "-t mangle -S")
-            printf '%s\n' '-N xTun' '-A PREROUTING -j xTun' '-A OUTPUT -j xTun'
+            [ "$XTUN_NETSTOP_MANGLE_CHAIN" -eq 0 ] || printf '%s\n' '-N xTun'
+            [ "$XTUN_NETSTOP_MANGLE_PREROUTING_HOOK" -eq 0 ] || printf '%s\n' '-A PREROUTING -j xTun'
+            [ "$XTUN_NETSTOP_MANGLE_OUTPUT_HOOK" -eq 0 ] || printf '%s\n' '-A OUTPUT -j xTun'
             return 0
             ;;
+        "-t nat -D POSTROUTING -j xTun")
+            [ "$*" != "$XTUN_NETSTOP_FAIL_MATCH" ] || return "$XTUN_NETSTOP_FAIL_STATUS"
+            XTUN_NETSTOP_NAT_HOOK=0
+            return 0
+            ;;
+        "-t filter -D FORWARD -j xTun") XTUN_NETSTOP_FILTER_HOOK=0; return 0 ;;
+        "-t mangle -D PREROUTING -j xTun") XTUN_NETSTOP_MANGLE_PREROUTING_HOOK=0; return 0 ;;
+        "-t mangle -D OUTPUT -j xTun") XTUN_NETSTOP_MANGLE_OUTPUT_HOOK=0; return 0 ;;
+        "-t filter -X xTun") XTUN_NETSTOP_FILTER_CHAIN=0; return 0 ;;
+        "-t mangle -X xTun") XTUN_NETSTOP_MANGLE_CHAIN=0; return 0 ;;
+        "-t nat -X xTun") return 64 ;;
     esac
-    [ "$*" != "$XTUN_NETSTOP_FAIL_MATCH" ] || return "$XTUN_NETSTOP_FAIL_STATUS"
-    [ "$*" != "-t nat -X xTun" ] || return 64
     return 0
 }
 ip() {
@@ -177,12 +196,14 @@ else
 fi
 grep -Fqx 'iptables -t nat -D POSTROUTING -j xTun' "$XTUN_NETSTOP_LOG" ||
     fail "net_stop skipped NAT hook removal"
-grep -Fqx 'iptables -t nat -X xTun' "$XTUN_NETSTOP_LOG" ||
-    fail "net_stop skipped chain cleanup after hook removal failed"
+! grep -Fq 'iptables -t nat -F xTun' "$XTUN_NETSTOP_LOG" ||
+    fail "net_stop flushed a NAT chain whose hook remained attached"
 grep -Fqx 'iptables -t filter -D FORWARD -j xTun' "$XTUN_NETSTOP_LOG" ||
     fail "net_stop skipped filter cleanup after NAT failure"
 grep -Fqx 'iptables -t mangle -D OUTPUT -j xTun' "$XTUN_NETSTOP_LOG" ||
     fail "net_stop skipped mangle cleanup after NAT failure"
+grep -Fqx 'iptables -t filter -X xTun' "$XTUN_NETSTOP_LOG" ||
+    fail "net_stop skipped filter chain removal after its hook was deleted"
 grep -Fqx 'ip route flush cache' "$XTUN_NETSTOP_LOG" ||
     fail "net_stop skipped independent route-cache cleanup"
 
@@ -191,7 +212,7 @@ grep -Fqx 'ip route flush cache' "$XTUN_NETSTOP_LOG" ||
 iptables() {
     printf 'iptables %s\n' "$*" >> "$XTUN_NETSTOP_LOG"
     case "$*" in
-        "-t nat -S"|"-S"|"-t mangle -S") return 0 ;;
+        "-t nat -S"|"-t filter -S"|"-t mangle -S") return 0 ;;
     esac
     return 0
 }

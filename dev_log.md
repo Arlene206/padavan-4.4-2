@@ -1,3 +1,13 @@
+## 2026-12-11 — Guard xTun chain cleanup when firewall detach fails
+
+- Exact xTun run #48765434777 on 0f88a7f first exposed a test stub that ignored the production -t filter -S table argument; 54a1b2e corrected the assertion, but the fixture still needed independent nat/filter/mangle state to test idempotent cleanup accurately.
+- net_stop now skips flushing/removing a chain if its parent jump could not be detached, preventing cleanup from silently weakening the still-active firewall. Independent tables and routes are still attempted and the first status is returned.
+- The regression models hook removal and per-table state, retains the status-63 failure case, and verifies repeated stop on absent resources. The roadmap entry is compressed after AI check #48765434761 reported 131168 bytes against the 131072-byte cap.
+- Parent main SHA: 54a1b2e02602fcca949395d7e58b618152bfed2d. Exact-head xTun, Process inventory and AI handoff checks are required.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Fix xTun filter-cleanup assertion exposed by lifecycle CI
 
 - The xTun lifecycle run #48765747948 on a6bb599 failed in the pre-existing production net_stop regression before reaching the new checked-NVRAM cases. The filter helper passes the explicit iptables table argument (`iptables -t filter -D FORWARD -j xTun`), but its test searched for a command without `-t filter`; the assertion was stale relative to the function's interface.
