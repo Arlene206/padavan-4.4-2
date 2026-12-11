@@ -1,6 +1,7 @@
 #ifndef DETECT_INTERNET_SIGNAL_POLICY_H
 #define DETECT_INTERNET_SIGNAL_POLICY_H
 
+#include <errno.h>
 #include <signal.h>
 
 #define DI_PENDING_TIMER      ((sig_atomic_t)0x01)
@@ -44,6 +45,34 @@ detect_internet_record_signal(volatile sig_atomic_t *pending_events,
 	default:
 		break;
 	}
+}
+
+
+/* setitimer() may fail without leaving a useful errno; readiness must fail closed. */
+static inline int
+detect_internet_alarm_timer_status(int call_status, int saved_errno)
+{
+	if (call_status == 0)
+		return 0;
+	return saved_errno > 0 ? saved_errno : EIO;
+}
+
+/*
+ * Preserve startup semantics: settings failures always get a one-second
+ * retry; an explicit autorun uses its requested delay; a paused monitor
+ * retries failed initial status publication instead of sleeping forever.
+ */
+static inline unsigned long
+detect_internet_initial_timer_seconds(int auto_run_time, int settings_status,
+				      int reset_status, int paused)
+{
+	if (settings_status != 0)
+		return 1UL;
+	if (auto_run_time > 0)
+		return (unsigned long)auto_run_time;
+	if (paused && reset_status != 0)
+		return 1UL;
+	return 0UL;
 }
 
 #endif /* DETECT_INTERNET_SIGNAL_POLICY_H */

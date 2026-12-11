@@ -154,7 +154,32 @@ main(void)
 	CHECK(test_launcher_and_pidfile_errors_are_normalized() == 0);
 	CHECK(test_pause_treats_absence_as_noop_and_reports_identity_failure() == 0);
 	CHECK(test_resume_delay_store_failure_is_not_ignored() == 0);
+
+static int
+test_alarm_timer_failure_is_normalized(void)
+{
+	CHECK(detect_internet_alarm_timer_status(0, EACCES) == 0);
+	CHECK(detect_internet_alarm_timer_status(-1, EINVAL) == EINVAL);
+	CHECK(detect_internet_alarm_timer_status(-1, 0) == EIO);
+	CHECK(detect_internet_alarm_timer_status(1, EIO) == EIO);
+	return 0;
+}
+
+static int
+test_startup_timer_is_required_only_for_active_retry_work(void)
+{
+	CHECK(detect_internet_initial_timer_seconds(0, 0, 0, 1) == 0UL);
+	CHECK(detect_internet_initial_timer_seconds(5, 0, 0, 0) == 5UL);
+	CHECK(detect_internet_initial_timer_seconds(0, EIO, 0, 1) == 1UL);
+	CHECK(detect_internet_initial_timer_seconds(0, 0, EIO, 1) == 1UL);
+	CHECK(detect_internet_initial_timer_seconds(5, EIO, EACCES, 0) == 1UL);
+	CHECK(detect_internet_initial_timer_seconds(5, 0, EIO, 0) == 5UL);
+	return 0;
+}
+
 	CHECK(test_unknown_signals_and_invalid_arguments_are_ignored() == 0);
-	puts("detect_internet signal deferral policy: PASS");
+	CHECK(test_alarm_timer_failure_is_normalized() == 0);
+	CHECK(test_startup_timer_is_required_only_for_active_retry_work() == 0);
+	puts("detect_internet signal deferral and timer readiness policy: PASS");
 	return 0;
 }

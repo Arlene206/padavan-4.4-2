@@ -224,11 +224,31 @@ jobs:
           assert main.index("sigprocmask(SIG_BLOCK, &managed_signals, &original_mask)") < main.index("sigaction(SIGHUP")
           assert "sa.sa_mask = managed_signals;" in main
           assert "sigsuspend(&wait_mask)" in main
-          initial_settings = main.index("settings_status = di_load_settings();")
-          initial_failure = main.index("if (settings_status != 0)", initial_settings)
-          initial_retry = main.index("di_alarmtimer(1);", initial_failure)
-          initial_autorun = main.index("di_alarmtimer(auto_run_time);", initial_retry)
-          assert initial_settings < initial_failure < initial_retry < initial_autorun
+          alarm_timer = body(detect, "di_alarmtimer(unsigned long sec)")
+          assert "call_status = setitimer(ITIMER_REAL, &di_itv, NULL)" in alarm_timer
+          assert "detect_internet_alarm_timer_status(call_status, saved_errno)" in alarm_timer
+          assert "if (sec != 0 && di_pidfile_published)" in alarm_timer
+          assert "di_pending_events |= DI_PENDING_TERMINATE;" in alarm_timer
+          assert "detect_internet_alarm_timer_status(" in policy
+          assert "detect_internet_initial_timer_seconds(" in policy
+          assert "test_alarm_timer_failure_is_normalized" in test
+          assert "test_startup_timer_is_required_only_for_active_retry_work" in test
+
+          reset = body(detect, "di_reset_state(void)")
+          assert "return status;" in reset
+          assert "di_alarmtimer(" not in reset
+
+          reset_call = main.index("reset_status = di_reset_state();")
+          initial_settings = main.index("settings_status = di_load_settings();", reset_call)
+          timer_policy = main.index("initial_timer_seconds = detect_internet_initial_timer_seconds(", initial_settings)
+          timer_arm = main.index("timer_status = di_alarmtimer(initial_timer_seconds);", timer_policy)
+          timer_failure = main.index("if (timer_status != 0)", timer_arm)
+          pidfile_write = main.index('process_pidfile_write(DI_PID_FILE, "detect_internet")', timer_failure)
+          pidfile_mark = main.index("di_pidfile_published = 1;", pidfile_write)
+          assert reset_call < initial_settings < timer_policy < timer_arm < timer_failure < pidfile_write < pidfile_mark
+          assert "return timer_status;" in main[timer_failure:pidfile_write]
+          assert "detect_internet_initial_timer_seconds(" in test
+          assert "sigprocmask(SIG_SETMASK, &run_mask, NULL)" in main
           assert "sigprocmask(SIG_SETMASK, &run_mask, NULL)" in main
           assert "sigprocmask(SIG_BLOCK, &managed_signals, NULL)" in main
           terminate = main.index("if (events & DI_PENDING_TERMINATE)")

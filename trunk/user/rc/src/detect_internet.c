@@ -65,14 +65,36 @@ static volatile sig_atomic_t di_pause_received = 0;
 static struct itimerval      di_itv;
 static volatile sig_atomic_t di_pending_events;
 static volatile sig_atomic_t di_pending_control = DI_CONTROL_NONE;
+static volatile sig_atomic_t di_pidfile_published = 0;
 
-static void
+static int
 di_alarmtimer(unsigned long sec)
 {
+	int call_status, saved_errno, status;
+
 	di_itv.it_value.tv_sec  = sec;
 	di_itv.it_value.tv_usec = 0;
 	di_itv.it_interval = di_itv.it_value;
-	setitimer(ITIMER_REAL, &di_itv, NULL);
+	errno = 0;
+	call_status = setitimer(ITIMER_REAL, &di_itv, NULL);
+	saved_errno = errno;
+	status = detect_internet_alarm_timer_status(call_status, saved_errno);
+	if (status != 0) {
+		logmessage("detect_internet",
+			   "cannot %s Internet monitor timer (status=%d)",
+			   sec == 0 ? "disarm" : "arm", status);
+		/*
+		 * Before PID-file publication the caller must reject startup. Once
+		 * ready, never remain blocked forever after a failed re-arm: request
+		 * termination for the main loop to clean up in normal context.
+		 */
+		if (sec != 0 && di_pidfile_published) {
+			di_pause_received = 1;
+			di_pending_events |= DI_PENDING_TERMINATE;
+		}
+		errno = status;
+	}
+	return status;
 }
 
 static int
@@ -212,7 +234,7 @@ di_publish_nvram_status(int status)
 }
 
 
-static void
+static int
 di_reset_state(void)
 {
 	int i, status;
@@ -229,8 +251,7 @@ di_reset_state(void)
 
 	di_status = DI_STATUS_INIT;
 	status = di_publish_nvram_status(DI_STATUS_INIT);
-	if (status != 0 && di_pause_received)
-		di_alarmtimer(1);
+	return status;
 }
 
 static int
@@ -560,7 +581,7 @@ di_on_sigusr1(void)
 	di_pause_received = 0;
 
 	di_alarmtimer(0);
-	di_reset_state();
+	(void)di_reset_state();
 	settings_status = di_load_settings();
 	if (settings_status != 0) {
 		di_alarmtimer(1);
@@ -761,8 +782,9 @@ detect_internet_main(int argc, char *argv[])
 {
 	pid_t pid;
 	int c, auto_run_time = 0;
-	int settings_status;
+	int settings_status, reset_status, timer_status;
 	int saved_errno;
+	unsigned long initial_timer_seconds;
 	sigset_t managed_signals, original_mask, wait_mask, run_mask;
 	struct sigaction sa;
 
@@ -835,15 +857,6 @@ detect_internet_main(int argc, char *argv[])
 	/* never invoke oom killer */
 	oom_score_adjust(pid, OOM_SCORE_ADJ_MIN);
 
-	/* Publish PID and start_time before accepting notifications. */
-	if (process_pidfile_write(DI_PID_FILE, "detect_internet") < 0) {
-		saved_errno = errno ? errno : EIO;
-		(void)sigprocmask(SIG_SETMASK, &original_mask, NULL);
-		errno = saved_errno;
-		perror("detect_internet pid file");
-		return saved_errno;
-	}
-
 	di_pending_events = 0;
 	di_pending_control = DI_CONTROL_NONE;
 	nvram_set_int_temp("di_notify_delay", 0);
@@ -851,12 +864,34 @@ detect_internet_main(int argc, char *argv[])
 	di_pause_received = (auto_run_time > 0) ? 0 : 1;
 	di_time_last_activity = 0;
 
-	di_reset_state();
+	reset_status = di_reset_state();
 	settings_status = di_load_settings();
-	if (settings_status != 0)
-		di_alarmtimer(1);
-	else if (auto_run_time > 0)
-		di_alarmtimer(auto_run_time);
+	initial_timer_seconds = detect_internet_initial_timer_seconds(
+		auto_run_time, settings_status, reset_status, di_pause_received);
+	timer_status = 0;
+	if (initial_timer_seconds > 0)
+		timer_status = di_alarmtimer(initial_timer_seconds);
+	if (timer_status != 0) {
+		(void)sigprocmask(SIG_SETMASK, &original_mask, NULL);
+		errno = timer_status;
+		perror("detect_internet startup timer");
+		return timer_status;
+	}
+
+	/* The PID file is the ready marker: state and required timer must exist. */
+	if (process_pidfile_write(DI_PID_FILE, "detect_internet") < 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		timer_status = di_alarmtimer(0);
+		if (timer_status != 0)
+			logmessage("detect_internet",
+				   "cannot disarm timer after PID-file publication failure (status=%d)",
+				   timer_status);
+		(void)sigprocmask(SIG_SETMASK, &original_mask, NULL);
+		errno = saved_errno;
+		perror("detect_internet pid file");
+		return saved_errno;
+	}
+	di_pidfile_published = 1;
 
 	for (;;) {
 		sig_atomic_t events, control;
