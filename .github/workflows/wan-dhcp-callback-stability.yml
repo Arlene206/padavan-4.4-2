@@ -24,6 +24,8 @@ on:
       - "scripts/check_wan_dhcp_mtu_withdrawal.py"
       - "scripts/check_wan_dhcp_retry_intent.py"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/route_status_policy.h"
+      - "trunk/user/rc/src/tests/route_status_policy.c"
       - "trunk/user/rc/src/dhcp_route_ownership.h"
       - "trunk/user/rc/src/tests/dhcp_route_ownership.c"
       - "scripts/check_modem_wan_start_status.py"
@@ -399,6 +401,8 @@ jobs:
 
           rc = Path("trunk/user/rc/src")
           source = (rc / "net_wan.c").read_text()
+          route_status_policy = (rc / "route_status_policy.h").read_text()
+          route_status_test = (rc / "tests/route_status_policy.c").read_text()
           lan_source = (rc / "net_lan.c").read_text()
           assert "lan_hname = get_our_hostname();" in lan_source
           assert "if (!lan_hname)" in lan_source
@@ -2245,8 +2249,13 @@ jobs:
           assert "if (!wan_err)" in static_finish
           static_route_call = "wan_up_status = wan_up_internal_with_route_status("
           static_route_flag = "if (route_status_static_wan_error(wan_err, wan_route_status))"
-          static_upnp = "wan_upnp_status = wan_up_status == 0 ? update_upnp() : update_upnp_no_start();"
-          assert static_finish.index("if (!wan_err)") < static_finish.index(static_route_call) < static_finish.index(static_route_flag) < static_finish.index(static_upnp)
+          static_upnp = "wan_upnp_status=route_status_static_wan_upnp_start_allowed(wan_err,wan_route_status)?update_upnp():update_upnp_no_start();"
+          static_finish_compact = "".join(static_finish.split())
+          assert "route_status_static_wan_upnp_start_allowed" in route_status_policy
+          assert "test_static_wan_upnp_start_uses_core_route_status_only" in route_status_test
+          assert static_finish_compact.index("if(!wan_err)") < static_finish_compact.index("wan_up_status=wan_up_internal_with_route_status(") < static_finish_compact.index("if(route_status_static_wan_error(wan_err,wan_route_status))") < static_finish_compact.index(static_upnp)
+          assert static_upnp in static_finish_compact
+          assert "wan_upnp_status=wan_up_status==0?update_upnp():update_upnp_no_start();" not in static_finish_compact
           assert "&wan_route_status" in static_finish
           assert "int ipv6_status = wan6_up(wan_ifname, unit);" in wan_start
           assert wan_start.index("/* We are done configuration */") < wan_start.index("int ipv6_status = wan6_up(wan_ifname, unit);")
