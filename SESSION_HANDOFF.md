@@ -1,5 +1,5 @@
 <!-- SESSION-UPDATE-2026-12-11-R16 -->
-# 2026-12-11 Session Handoff (R34; fix bridge helper C identifier shadowing)
+# 2026-12-11 Session Handoff (R35; bridge readiness checks synchronized)
 
 # Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -14,31 +14,32 @@
 
 ## Current repository state
 - Repository: Arlene206/padavan-4.4-2; active development branch: main.
-- This checkpoint is the current main commit; fetch live main to obtain its exact SHA before continuing.
+- This checkpoint follows test-only commit `63ad5b9dfc501b883b38a170c865626eefb9540a`; fetch live main to obtain the exact current SHA before continuing.
 - Frozen archival branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807. Owner-designated read-only: never modify, delete, rename, recreate, rebase, merge or prune it.
 - Startup recovery and the main/backup comparison were already completed in the preceding takeover. Do not repeat the broad startup audit; inspect this handoff, live main and relevant exact-SHA Actions.
 - Legacy PR #1 is closed and unmerged. Do not resume it or create another PR.
 - No local checkout/compiler test was performed in this environment. Do not claim local compilation or runtime validation.
 
 ## Active task
-LAN restart bridge-readiness helper — C compile blocker corrected:
-- Exact SHA `e1ef76062a08682bff0e26da0514d99dae28fa2f`: LAN bridge/wireless workflow #48773536344 PASS (GNU89 bridge C policy test, shared EINTR wait regression and source-contract checker); AI handoff #48773536358 PASS. The source-change firmware build was not run by this checker/docs-only commit.
-- A production C defect was found in the new bridge helper: boolean parameters named `start_lltd`, `start_infosvr` and `start_networkmap` shadowed global function identifiers with the same names. The expressions `start_lltd()`, `start_infosvr()` and `start_networkmap(1)` would attempt to call integer parameters and fail compilation of net_lan.c.
-- This commit renames only the selector parameters to `should_start_*`, keeping function calls and per-branch restore predicates unchanged. The source-contract workflow now explicitly forbids these three shadowing declarations.
-- Exact-head LAN, full firmware Build/TRX/artifact and physical-router checks for this correction are pending. No local compile or router test is claimed.
+LAN bridge readiness rollback — production C blocker and stale integration contract corrected:
+
+- Production source commit `6868b29f21de62d01e1023a8009fdbb0555a4686` renames the three bridge helper selectors to `should_start_lltd`, `should_start_infosvr` and `should_start_networkmap`. This removes the C ordinary-identifier namespace collision with the functions called by the helper. Normal and all four rollback launches remain behind the shared br0 readiness gate; rollback calls preserve confirmed-stop predicates.
+- Exact source SHA Actions: LAN bridge/wireless wait #48774051020 PASS; DNSMasq #48774051148 PASS; WAN DHCP callback #48774051259 PASS; AI handoff #48774051329 PASS; Process inventory #48774050971 PASS; AP/router checked-consumer #48774051039 PASS; NVRAM #48774050875 PASS.
+- The first Process lifecycle run #48774051181 failed because `scripts/check_process_lifecycle_integration.py` still searched for direct LLTD/infosvr/networkmap starts inside `full_restart_lan()`. Production correctly routes those restorations through `lan_restart_start_ready_bridge_services()`. Test-only commit `63ad5b9dfc501b883b38a170c865626eefb9540a` now asserts the shared helper's readiness check, selector-to-function mapping and per-service confirmed-stop arguments.
+- Exact test-only commit Actions: Process lifecycle #48775132587 PASS; LLTD lifecycle #48775132544 PASS; HTTPD security #48775132613 PASS. The firmware source is unchanged by 63ad.
+- XY-C1 firmware workflow #48774051179 is still IN_PROGRESS at the `Build XY-C1` step; no Build completion, TRX verification or artifact upload has been observed yet. No local checkout/compile or physical-router test was performed.
 
 ## Verification boundary
-- Exact SHA `e1ef76062a08682bff0e26da0514d99dae28fa2f`: LAN bridge/wireless #48773536344 PASS; AI handoff #48773536358 PASS.
-- 4bd LAN run #48773258676 failed only on the preceding whitespace-normalization source assertion after both GNU89 and EINTR C tests passed. e1ef corrected that assertion and its exact-head LAN workflow passed.
-- Current production-source correction requires exact-head LAN source-contract and a real firmware cross-build. Firmware L3 and physical-router L4 remain unverified.
-- No local shell, cross-compile or hardware test claim.
+- The production firmware source SHA is `6868b29f21de62d01e1023a8009fdbb0555a4686`; the later `63ad5b9d` commit changes only the Process lifecycle checker.
+- Exact source-head checks listed above passed except Process lifecycle #48774051181, whose stale checker expectation was corrected and rerun successfully at #48775132587 on 63ad.
+- XY-C1 #48774051179 remains in progress at Build. L3 is NOT VERIFIED until that exact source build, TRX verification and artifact upload all complete successfully. Physical-router L4 remains NOT VERIFIED.
+- No local shell, host compile, cross-compile or hardware test claim.
 
 ## Exact first action for the next GPT
-1. Inspect exact-head LAN bridge/wireless and AI handoff Actions for the C identifier-shadow fix; diagnose any failed source or compile gate.
-2. Confirm the helper's three selector parameters remain distinct from the three called functions and all five normal/rollback call sites preserve the readiness gate and stop-success predicates.
-3. Follow the relevant XY-C1 workflow for this production-source commit through Build, TRX verification and artifact upload; don't treat host-only checks as firmware L3.
-4. Continue with a distinct caller-backed LAN/WAN lifecycle defect after validation. Use one full Git tree and one atomic commit per task, expected-SHA non-forced main update, no force-push, no frozen-backup changes and no unverified test claims.
+1. Poll XY-C1 workflow #48774051179 for source SHA `6868b29f21de62d01e1023a8009fdbb0555a4686` through Build, TRX verification and artifact upload. Diagnose/fix any actual build or packaging failure; do not report L3 early.
+2. Refresh live main and exact-head Actions. Commit `63ad5b9d` is checker-only, so its PASS does not substitute for the source firmware build.
+3. After L3, continue with a distinct caller-backed LAN/WAN lifecycle defect only when reproducible evidence exists. Preserve small atomic commits, complete Git trees, expected-SHA non-forced main updates, and the frozen backup.
 
 ## Whole-repository status pointer
 - REFACTOR_ROADMAP.md remains the module dashboard and priority queue; preserve its complete status matrix and hard size limit.
-- dev_log.md is newest-first. This checkpoint adds one record; keep the root log below its 120-entry rotation threshold and hard size limit.
+- dev_log.md is newest-first. Keep the root log below its 120-entry rotation threshold and hard size limit.

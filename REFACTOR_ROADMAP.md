@@ -1,6 +1,8 @@
-## 2026-12-11 — LAN bridge-bound service helper compile safety
+## 2026-12-11 — LAN bridge readiness helper and rollback contracts validated
 
-- Bridge readiness gating now uses `should_start_*` selectors distinct from the functions they invoke. Source checker pins the C identifier distinction; production-source cross-build and exact-head tests pending.
+- Production source `6868b29f21de62d01e1023a8009fdbb0555a4686` renames bridge restore selectors to `should_start_*`, avoiding C function-name shadowing. Exact-head LAN/wait #48774051020, DNSMasq #48774051148, WAN DHCP #48774051259, AI handoff #48774051329, Process inventory #48774050971, AP/router #48774051039 and NVRAM #48774050875 PASS.
+- Process lifecycle #48774051181 found a stale test expectation for direct bridge-daemon starts. Test-only commit `63ad5b9dfc501b883b38a170c865626eefb9540a` aligns the checker with the shared readiness helper; exact-head Process #48775132587, LLTD #48775132544 and HTTPD #48775132613 PASS.
+- XY-C1 #48774051179 on production SHA 6868 remains in Build; TRX verification and artifact upload are pending. Firmware L3 and physical-router L4 are not yet verified.
 
 
 ## 2026-12-11 — LAN restart now fails closed across all interface-bound stop stages

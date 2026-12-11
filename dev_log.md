@@ -1,3 +1,12 @@
+## 2026-12-11 — Align Process lifecycle integration with bridge readiness rollback
+
+- Exact source SHA `6868b29f21de62d01e1023a8009fdbb0555a4686` corrected the C selector/function shadowing in the shared LAN bridge-service restore helper. Its Process lifecycle run #48774051181 then exposed one remaining stale source-contract block: the checker expected direct `start_lltd()`, `start_infosvr()` and `start_networkmap(1)` calls inside `full_restart_lan()`, while production correctly routed them through the readiness helper.
+- Test-only commit `63ad5b9dfc501b883b38a170c865626eefb9540a` now verifies the helper's LAN readiness gate, all three `should_start_*` selector branches and each rollback call's `rc_service_restart_after_stop()` argument.
+- Exact 63ad Actions: Process lifecycle #48775132587 PASS; LLTD lifecycle #48775132544 PASS; HTTPD security #48775132613 PASS. On source SHA 6868, LAN/wait #48774051020, DNSMasq #48774051148, WAN DHCP #48774051259, AI handoff #48774051329, Process inventory #48774050971, AP/router #48774051039 and NVRAM #48774050875 PASS. XY-C1 #48774051179 remains in Build; TRX/artifact pending. No local compile or router test claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Fix bridge helper function-name shadowing
 
 - C source review found the bridge helper's integer selector parameters were named `start_lltd`, `start_infosvr` and `start_networkmap`, identical to the functions the helper calls. Those parameters shadowed the functions in C's ordinary identifier namespace, making the call expressions invalid.
