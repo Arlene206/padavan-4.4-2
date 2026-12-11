@@ -13,6 +13,9 @@ on:
       - "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c"
       - "trunk/user/shared/src/tests/flash_mtd_errno_policy.c"
       - "scripts/check_flash_mtd_errno_cleanup.py"
+      - "trunk/user/shared/src/flash_mtd_device_name_policy.h"
+      - "trunk/user/shared/src/tests/flash_mtd_device_name_policy.c"
+      - "scripts/check_flash_mtd_device_names.py"
       - ".github/workflows/flash-mtd-errno-cleanup.yml"
   pull_request:
     paths:
@@ -26,6 +29,9 @@ on:
       - "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c"
       - "trunk/user/shared/src/tests/flash_mtd_errno_policy.c"
       - "scripts/check_flash_mtd_errno_cleanup.py"
+      - "trunk/user/shared/src/flash_mtd_device_name_policy.h"
+      - "trunk/user/shared/src/tests/flash_mtd_device_name_policy.c"
+      - "scripts/check_flash_mtd_device_names.py"
       - ".github/workflows/flash-mtd-errno-cleanup.yml"
 
 jobs:
@@ -60,3 +66,14 @@ jobs:
             /tmp/flash-mtd-unlock-policy
       - name: Verify MTD procfs/ioctl/open/seek/unlock and errno cleanup contract
         run: python3 scripts/check_flash_mtd_errno_cleanup.py
+      - name: Compile and run full-width MTD device-name regression
+        run: |
+          set -eu
+          gcc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/flash_mtd_device_name_policy.c \
+            -o /tmp/flash-mtd-device-name
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/flash-mtd-device-name
+      - name: Verify MTD device-name buffers use the tested capacities
+        run: python3 scripts/check_flash_mtd_device_names.py

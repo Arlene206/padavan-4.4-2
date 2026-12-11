@@ -35,6 +35,7 @@
 #include <mtd-abi.h>
 #include "flash_mtd.h"
 #include "flash_mtd_errno_policy.h"
+#include "flash_mtd_device_name_policy.h"
 
 #ifndef ROUNDUP
 #define ROUNDUP(x, y)		((((x)+((y)-1))/(y))*(y))
@@ -45,7 +46,7 @@
 #endif
 
 struct mtd_info {
-	char dev[8];
+	char dev[FLASH_MTD_DEVICE_NAME_SIZE];
 	unsigned int size;
 	unsigned int erasesize;
 	unsigned int writesize;
@@ -82,7 +83,7 @@ static int
 mtd_dev_open(const char *mtd_part, int flags, struct mtd_info *p_mi)
 {
 	struct mtd_info_user miu;
-	char mtd_dev[16];
+	char mtd_dev[FLASH_MTD_DEVICE_PATH_SIZE];
 	int idx, fd;
 
 	if (!p_mi)
