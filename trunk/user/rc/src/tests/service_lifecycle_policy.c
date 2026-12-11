@@ -503,7 +503,8 @@ test_esrch_after_signal_race_accepts_replacement_generation(void)
 
 	errno = 0;
 	assert(service_lifecycle_stop(names, 2, 1, &fake_ops, &context) ==
-	       SERVICE_LIFECYCLE_STOPPED);
+	       SERVICE_LIFECYCLE_CHANGED);
+	assert(errno == EAGAIN);
 	assert(context.term_signals == 1 && context.kill_signals == 0);
 	assert(context.total_sleeps == 0);
 	/* A different PID generation must never be signalled as the old target. */
