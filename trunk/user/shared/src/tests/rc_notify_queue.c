@@ -5,6 +5,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <sys/wait.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -247,6 +248,72 @@ test_serialized_queue_lock(int dir_fd, const char *queue, uid_t owner)
 }
 
 static void
+test_serialized_dequeue_preserves_concurrent_enqueue(int queue_fd,
+						     int incomplete_fd,
+						     uid_t owner)
+{
+	static const char event_name[] = "restart_dequeue_race";
+	int consumer_lock_fd, ready_pipe[2], producer_lock_fd;
+	pid_t producer;
+	char ready;
+	int child_status;
+
+	/* Establish the event that PID 1 is about to consume. */
+	assert(rc_notify_queue_touch_at(incomplete_fd, event_name, owner) == 1);
+	assert(rc_notify_queue_touch_at(queue_fd, event_name, owner) == 1);
+	consumer_lock_fd = rc_notify_queue_lock_acquire(incomplete_fd, owner);
+	assert(consumer_lock_fd >= 0);
+	assert(rc_notify_queue_marker_is_safe_at(queue_fd, event_name, owner) == 0);
+
+	assert(pipe(ready_pipe) == 0);
+	producer = fork();
+	assert(producer >= 0);
+	if (producer == 0) {
+		close(ready_pipe[0]);
+		/* Do not inherit the consumer's lock descriptor into the producer. */
+		close(consumer_lock_fd);
+		ready = 'Q';
+		if (write(ready_pipe[1], &ready, 1) != 1)
+			_exit(20);
+
+		/*
+		 * The consumer holds the queue lock across marker validation and
+		 * unlink. This enqueue must therefore wait until the old marker has
+		 * been consumed, then publish a fresh marker for the new request.
+		 */
+		producer_lock_fd = rc_notify_queue_lock_acquire(incomplete_fd, owner);
+		if (producer_lock_fd < 0)
+			_exit(21);
+		if (rc_notify_queue_touch_at(incomplete_fd, event_name, owner) < 0)
+			_exit(22);
+		if (rc_notify_queue_touch_at(queue_fd, event_name, owner) < 0)
+			_exit(23);
+		if (rc_notify_queue_lock_release(producer_lock_fd) != 0)
+			_exit(24);
+		if (close(producer_lock_fd) != 0)
+			_exit(25);
+		_exit(0);
+	}
+
+	close(ready_pipe[1]);
+	assert(read(ready_pipe[0], &ready, 1) == 1 && ready == 'Q');
+
+	/* Dequeue under the same lock used by producers. */
+	assert(rc_notify_queue_unlinkat_retry(queue_fd, event_name, 0) == 0);
+	assert(rc_notify_queue_lock_release(consumer_lock_fd) == 0);
+	assert(close(consumer_lock_fd) == 0);
+
+	assert(waitpid(producer, &child_status, 0) == producer);
+	assert(WIFEXITED(child_status) && WEXITSTATUS(child_status) == 0);
+	assert(rc_notify_queue_marker_is_safe_at(queue_fd, event_name, owner) == 0);
+	assert(rc_notify_queue_marker_is_safe_at(incomplete_fd, event_name, owner) == 0);
+
+	assert(rc_notify_queue_unlinkat_retry(queue_fd, event_name, 0) == 0);
+	assert(rc_notify_queue_unlinkat_retry(incomplete_fd, event_name, 0) == 0);
+	assert(close(ready_pipe[0]) == 0);
+}
+
+static void
 test_bounded_eintr_syscalls(int dir_fd, const char *queue, uid_t owner)
 {
 	char marker[1024];
@@ -347,7 +414,7 @@ int
 main(void)
 {
 	char root[] = "/tmp/rc-notify-test.XXXXXX";
-	char queue[512], unsafe[512], victim[512], hardlink[512], linkdir[512];
+	char queue[512], incomplete[512], unsafe[512], victim[512], hardlink[512], linkdir[512];
 	char marker[1024], long_name[130];
 	struct stat st;
 	uid_t owner = geteuid();
@@ -368,14 +435,25 @@ main(void)
 
 	assert(mkdtemp(root) != NULL);
 	snprintf(queue, sizeof(queue), "%s/queue", root);
+	snprintf(incomplete, sizeof(incomplete), "%s/incomplete", root);
 	snprintf(unsafe, sizeof(unsafe), "%s/unsafe", root);
 	snprintf(victim, sizeof(victim), "%s/victim", root);
 	snprintf(hardlink, sizeof(hardlink), "%s/hardlink", root);
 	snprintf(linkdir, sizeof(linkdir), "%s/linkdir", root);
 	assert(mkdir(queue, 0700) == 0);
 	assert(chmod(queue, 0700) == 0);
+	assert(mkdir(incomplete, 0700) == 0);
+	assert(chmod(incomplete, 0700) == 0);
 	dir_fd = rc_notify_queue_open_dir(queue, owner);
 	assert(dir_fd >= 0);
+	{
+		int incomplete_fd = rc_notify_queue_open_dir(incomplete, owner);
+		assert(incomplete_fd >= 0);
+		test_serialized_queue_lock(incomplete_fd, incomplete, owner);
+		test_serialized_dequeue_preserves_concurrent_enqueue(dir_fd, incomplete_fd, owner);
+		assert(unlinkat(incomplete_fd, RC_NOTIFY_QUEUE_LOCK_NAME, 0) == 0);
+		assert(close(incomplete_fd) == 0);
+	}
 	test_serialized_queue_lock(dir_fd, queue, owner);
 	test_bounded_eintr_syscalls(dir_fd, queue, owner);
 
@@ -430,6 +508,7 @@ main(void)
 	assert(rmdir(unsafe) == 0);
 
 	assert(close(dir_fd) == 0);
+	assert(rmdir(incomplete) == 0);
 	assert(rmdir(queue) == 0);
 	assert(unlink(victim) == 0);
 	assert(rmdir(linkdir) == 0);

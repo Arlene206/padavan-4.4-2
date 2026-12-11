@@ -210,6 +210,8 @@ jobs:
           assert completion.index("rc_notify_queue_marker_is_safe_at_ex") < completion.index("incomplete_dir_fd, entry->d_name, 0)")
           assert "rc_notify_queue_lock_release(completion_lock_fd)" in completion
           assert "test_serialized_queue_lock" in queue_test
+          assert "test_serialized_dequeue_preserves_concurrent_enqueue" in queue_test
+          assert "waitpid(producer, &child_status, 0)" in queue_test
           assert "RC_NOTIFY_QUEUE_LOCK_NAME" in queue_test and "injected_flock_eintr" in queue_test
           assert "rc_notify_event_name_is_safe(RC_NOTIFY_QUEUE_LOCK_NAME)" in queue_test
           assert "test_bounded_eintr_syscalls" in Path("trunk/user/shared/src/tests/rc_notify_queue.c").read_text()
