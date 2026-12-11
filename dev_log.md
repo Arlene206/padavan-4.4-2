@@ -1,3 +1,12 @@
+## 2026-12-11 — Allocate NVRAM compaction snapshots outside the spinlock
+
+- The kernel NVRAM SET path previously attempted a full copy of the append-only value arena with `kmalloc(old_used, GFP_ATOMIC)` while holding `nvram_lock`. Large or fragmented arenas can make this high-order atomic allocation fail even though the reclaimable live values fit comfortably in the arena.
+- Compaction now samples the required size under the spinlock, allocates a sleepable `vmalloc` snapshot after releasing it, then reacquires the lock and revalidates the current arena size before reading or moving any tuple. If concurrent SET activity grows the arena beyond the allocated snapshot, the attempt scrubs/releases its scratch image and retries with the new size. The actual tuple validation and relocation still happen under the lock, preserving pointer and `val_tmp` consistency.
+- `nvram_set_temp()` now releases `nvram_lock` before invoking compaction and reacquires it only for the retrying SET. Added snapshot-capacity boundary regression cases and source-order contracts for the allocation, revalidation, retry and sensitive-buffer cleanup paths.
+- Host regression and exact-SHA Actions results are pending for the resulting commit; no firmware or device-level claim is made here.
+
+---
+
 ## 2026-12-11 — Update the embedded mdev workflow's PID 1 alarm contract
 
 - Exact `f6e25b5e3e56397cb33ed892c0cace7654c317e2` mdev-security run #48701488311 passed the standalone mdev staging/cleanup test and the PID 1 signal-policy compile/run before failing its inline Python source-contract step. That embedded contract still expected two direct `alarm(INIT_MDEV_RETRY_DELAY_SECONDS)` calls even though production now deliberately routes them through the checked `init_schedule_alarm_earliest()` wrapper.

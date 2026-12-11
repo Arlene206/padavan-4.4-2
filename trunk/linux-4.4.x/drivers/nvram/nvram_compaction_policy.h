@@ -28,6 +28,18 @@ nvram_compaction_value_length(const char *pool, size_t pool_used,
 	return 0;
 }
 
+/*
+ * vmalloc runs outside nvram_lock. If a concurrent writer grows the arena
+ * while scratch space is allocated, discard the undersized snapshot and
+ * retry rather than reading beyond its allocation.
+ */
+static inline int
+nvram_compaction_snapshot_has_capacity(size_t snapshot_capacity,
+                                       size_t current_used)
+{
+	return current_used <= snapshot_capacity;
+}
+
 /* An arena copy consumes the value bytes plus their terminating NUL. */
 static inline int
 nvram_compaction_fits(size_t capacity, size_t used, size_t value_length)

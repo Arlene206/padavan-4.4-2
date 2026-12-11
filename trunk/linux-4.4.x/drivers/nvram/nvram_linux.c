@@ -23,6 +23,7 @@
 #include <linux/slab.h>
 
 #include <linux/mm.h>
+#include <linux/vmalloc.h>
 #include <linux/version.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
@@ -60,91 +61,122 @@ static char *nvram_values = NULL;
 static unsigned long nvram_offset = 0;
 
 /*
- * Caller holds nvram_lock. Compact only the value arena: retaining tuple
- * nodes and their val_tmp bits keeps volatile settings volatile.
+ * Compact only the value arena: retaining tuple nodes and their val_tmp bits
+ * keeps volatile settings volatile. Allocate the scratch image outside the
+ * spinlock; vmalloc can satisfy large fragmented arenas without requiring one
+ * high-order GFP_ATOMIC allocation while interrupts are disabled.
  */
 static int
 nvram_compact_values(void)
 {
 	struct nvram_tuple *t;
 	char *snapshot;
-	unsigned long base_address;
-	size_t old_used, compacted_used, bucket;
+	unsigned long flags, base_address;
+	size_t allocated, old_used, compacted_used, bucket;
 	int ret;
 
-	if (!nvram_values || nvram_offset > NVRAM_VALUES_SPACE)
-		return -EIO;
-
-	old_used = (size_t)nvram_offset;
-	if (old_used == 0)
-		return 0;
-
-	snapshot = kmalloc(old_used, GFP_ATOMIC);
-	if (!snapshot)
-		return -ENOMEM;
-	memcpy(snapshot, nvram_values, old_used);
-
-	base_address = (unsigned long)nvram_values;
-	compacted_used = 0;
-
-	/* Validate every old pointer and the total compacted size before
-	 * changing any tuple pointer or byte in the live value arena. */
-	for (bucket = 0; bucket < ARRAYSIZE(nvram_hash); bucket++) {
-		for (t = nvram_hash[bucket]; t; t = t->next) {
-			unsigned long value_address;
-			size_t source_offset, value_length;
-
-			if (!t->value) {
-				ret = -EIO;
-				goto done;
-			}
-			value_address = (unsigned long)t->value;
-			if (value_address < base_address ||
-			    (size_t)(value_address - base_address) >= old_used) {
-				ret = -EIO;
-				goto done;
-			}
-			source_offset = (size_t)(value_address - base_address);
-			if (nvram_compaction_value_length(snapshot, old_used,
-						  source_offset, &value_length) != 0) {
-				ret = -EIO;
-				goto done;
-			}
-			if (!nvram_compaction_fits(NVRAM_VALUES_SPACE,
-						   compacted_used, value_length)) {
-				ret = -ENOSPC;
-				goto done;
-			}
-			compacted_used += value_length + 1;
+	for (;;) {
+		/* Sample the required scratch size without allocating under the lock. */
+		spin_lock_irqsave(&nvram_lock, flags);
+		if (!nvram_values || nvram_offset > NVRAM_VALUES_SPACE) {
+			spin_unlock_irqrestore(&nvram_lock, flags);
+			return -EIO;
 		}
-	}
+		allocated = (size_t)nvram_offset;
+		spin_unlock_irqrestore(&nvram_lock, flags);
 
-	nvram_sensitive_buffer_clear(nvram_values, NVRAM_VALUES_SPACE);
-	compacted_used = 0;
+		if (allocated == 0)
+			return 0;
+		snapshot = vmalloc(allocated);
+		if (!snapshot)
+			return -ENOMEM;
 
-	for (bucket = 0; bucket < ARRAYSIZE(nvram_hash); bucket++) {
-		for (t = nvram_hash[bucket]; t; t = t->next) {
-			unsigned long value_address = (unsigned long)t->value;
-			size_t source_offset, value_length;
-
-			source_offset = (size_t)(value_address - base_address);
-			/* The complete source span was validated above. */
-			nvram_compaction_value_length(snapshot, old_used,
-					      source_offset, &value_length);
-			t->value = &nvram_values[compacted_used];
-			t->val_len = value_length;
-			memcpy(t->value, snapshot + source_offset, value_length + 1);
-			compacted_used += value_length + 1;
+		spin_lock_irqsave(&nvram_lock, flags);
+		if (!nvram_values || nvram_offset > NVRAM_VALUES_SPACE) {
+			ret = -EIO;
+			goto done;
 		}
+		old_used = (size_t)nvram_offset;
+		/*
+		 * Another writer may have grown the arena while vmalloc slept.
+		 * Release the lock and retry with a sufficiently large snapshot;
+		 * a smaller/current arena can be copied safely under this lock.
+		 */
+		if (!nvram_compaction_snapshot_has_capacity(allocated, old_used)) {
+			spin_unlock_irqrestore(&nvram_lock, flags);
+			nvram_sensitive_buffer_clear(snapshot, allocated);
+			vfree(snapshot);
+			continue;
+		}
+		if (old_used == 0) {
+			ret = 0;
+			goto done;
+		}
+
+		memcpy(snapshot, nvram_values, old_used);
+		base_address = (unsigned long)nvram_values;
+		compacted_used = 0;
+
+		/* Validate every old pointer and the total compacted size before
+		 * changing any tuple pointer or byte in the live value arena. */
+		for (bucket = 0; bucket < ARRAYSIZE(nvram_hash); bucket++) {
+			for (t = nvram_hash[bucket]; t; t = t->next) {
+				unsigned long value_address;
+				size_t source_offset, value_length;
+
+				if (!t->value) {
+					ret = -EIO;
+					goto done;
+				}
+				value_address = (unsigned long)t->value;
+				if (value_address < base_address ||
+				    (size_t)(value_address - base_address) >= old_used) {
+					ret = -EIO;
+					goto done;
+				}
+				source_offset = (size_t)(value_address - base_address);
+				if (nvram_compaction_value_length(snapshot, old_used,
+							  source_offset, &value_length) != 0) {
+					ret = -EIO;
+					goto done;
+				}
+				if (!nvram_compaction_fits(NVRAM_VALUES_SPACE,
+							   compacted_used, value_length)) {
+					ret = -ENOSPC;
+					goto done;
+				}
+				compacted_used += value_length + 1;
+			}
+		}
+
+		nvram_sensitive_buffer_clear(nvram_values, NVRAM_VALUES_SPACE);
+		compacted_used = 0;
+
+		for (bucket = 0; bucket < ARRAYSIZE(nvram_hash); bucket++) {
+			for (t = nvram_hash[bucket]; t; t = t->next) {
+				unsigned long value_address = (unsigned long)t->value;
+				size_t source_offset, value_length;
+
+				source_offset = (size_t)(value_address - base_address);
+				/* The complete source span was validated above. */
+				nvram_compaction_value_length(snapshot, old_used,
+						      source_offset, &value_length);
+				t->value = &nvram_values[compacted_used];
+				t->val_len = value_length;
+				memcpy(t->value, snapshot + source_offset, value_length + 1);
+				compacted_used += value_length + 1;
+			}
+		}
+
+		nvram_offset = compacted_used;
+		ret = 0;
+
+	done:
+		spin_unlock_irqrestore(&nvram_lock, flags);
+		nvram_sensitive_buffer_clear(snapshot, allocated);
+		vfree(snapshot);
+		return ret;
 	}
-
-	nvram_offset = compacted_used;
-	ret = 0;
-
-done:
-	nvram_sensitive_buffer_clear(snapshot, old_used);
-	kfree(snapshot);
-	return ret;
 }
 
 // from src/shared/bcmutils.c
@@ -312,12 +344,16 @@ nvram_set_temp(const char *name, const char *value, int is_temp)
 
 	spin_lock_irqsave(&nvram_lock, flags);
 	ret = _nvram_set(name, value, is_temp);
-	if (ret) {
-		/* Reclaim abandoned arena bytes without serializing away val_tmp. */
-		if (nvram_compact_values() == 0)
-			ret = _nvram_set(name, value, is_temp);
-	}
 	spin_unlock_irqrestore(&nvram_lock, flags);
+
+	if (ret) {
+		/* Compaction may allocate, so never run it with nvram_lock held. */
+		if (nvram_compact_values() == 0) {
+			spin_lock_irqsave(&nvram_lock, flags);
+			ret = _nvram_set(name, value, is_temp);
+			spin_unlock_irqrestore(&nvram_lock, flags);
+		}
+	}
 
 	return ret;
 }
