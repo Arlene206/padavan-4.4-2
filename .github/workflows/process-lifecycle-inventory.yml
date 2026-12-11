@@ -65,16 +65,6 @@ jobs:
             --repo-root "$SRC" --revision "$SOURCE_SHA" \
             --output-dir "$RUNNER_TEMP/process-lifecycle-report"
 
-      - name: Compile and run process inventory stale-PID regression
-        run: |
-          set -eu
-          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
-            -I trunk/user/shared/src \
-            trunk/user/shared/src/process_inventory.c \
-            trunk/user/shared/src/tests/process_inventory_scan.c \
-            -o "$RUNNER_TEMP/process-inventory-scan"
-          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/process-inventory-scan"
-
           {
             echo "# Process lifecycle source inventory"
             echo

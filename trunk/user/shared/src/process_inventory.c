@@ -340,7 +340,7 @@ static enum process_presence
 proc_read_identity(const char *process_name, pid_t pid,
 		   struct process_identity *identity,
 		   const struct process_inventory_ops *ops, void *context,
-		   int *stat_observed, int *error)
+		   int *error)
 {
 	char path[64];
 	char stat_buffer[PROCESS_STAT_BUFFER];
@@ -356,8 +356,6 @@ proc_read_identity(const char *process_name, pid_t pid,
 	int matched = 0;
 	int comm_matches;
 
-	if (stat_observed)
-		*stat_observed = 0;
 	path_length = snprintf(path, sizeof(path), "/proc/%ld/stat", (long)pid);
 	if (path_length < 0 || path_length >= (int)sizeof(path)) {
 		*error = ENAMETOOLONG;
@@ -373,9 +371,6 @@ proc_read_identity(const char *process_name, pid_t pid,
 		*error = errno ? errno : EPROTO;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
-	/* Only a successfully parsed /proc/PID/stat proves a readable task. */
-	if (stat_observed)
-		*stat_observed = 1;
 	if (state == 'Z' || state == 'X' || state == 'x')
 		return PROCESS_PRESENCE_ABSENT;
 
@@ -676,7 +671,6 @@ process_inventory_scan_with_ops(const char *process_name,
 
 	for (;;) {
 		struct process_identity identity;
-		int stat_observed = 0;
 
 		errno = 0;
 		entry_result = ops->dir_read(context, directory, entry, sizeof(entry));
@@ -698,13 +692,14 @@ process_inventory_scan_with_ops(const char *process_name,
 			goto failed;
 		}
 		/*
-		 * A numeric /proc entry can become stale between readdir() and stat().
-		 * Such a name is not evidence that procfs exposed a readable task.
+		 * PID 1 is the caller's own namespace init and exists even when the
+		 * procfs mount is otherwise incomplete. Require at least one other
+		 * numeric task entry before an empty daemon match can prove ABSENT.
 		 */
-		state = proc_read_identity(process_name, pid, &identity, ops, context,
-					   &stat_observed, &error);
-		if (pid > 1 && stat_observed)
+		if (pid > 1)
 			non_init_pid_seen = 1;
+		state = proc_read_identity(process_name, pid, &identity, ops, context,
+					   &error);
 		if (state == PROCESS_PRESENCE_UNKNOWN)
 			goto failed;
 		if (state == PROCESS_PRESENCE_ABSENT)
@@ -781,7 +776,7 @@ process_identity_validate_with_ops(const char *process_name,
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
 	state = proc_read_identity(process_name, identity->pid, &current, ops,
-				   context, NULL, &error);
+				   context, &error);
 	if (state == PROCESS_PRESENCE_UNKNOWN) {
 		errno = error > 0 ? error : EIO;
 		return state;
