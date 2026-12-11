@@ -197,7 +197,7 @@ show_help() {
 
 ProgName=$(basename $0)
 
-command=$1
+command=${1:-}
 case $command in
     "" | "-h" | "--help")
         show_help
