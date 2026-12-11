@@ -1,13 +1,7 @@
-## 2026-12-11 — LAN bridge restart readiness
+## 2026-12-11 — LAN restart bridge-bound service gating
 
-- full_restart_lan now leaves infosvr, LLTD and networkmap stopped when br0 readiness is not confirmed after start_lan. Exact-head C/source regressions pending; latest XY-C1 run was host-only (firmware stages skipped).
+- All normal and rollback launches of infosvr, LLTD and networkmap now share one br0 readiness check. Recovery paths preserve stop-success predicates. Exact-head source/C workflow pending; XY-C1 firmware L3 not yet verified.
 
-
-## 2026-12-11 — Storage hotplug mount-source identity
-
-- Storage mount inventory now accepts only canonical full `/dev/` SCSI/MMC paths; aliases and prefix lookalikes cannot be mistaken for absent removable disks. Swap-file lookup shares that validator and uses the deepest matching mountpoint. Source/test commit `fa22a4c7dbbe03cf0c4ecf1ea67c32ae302e6405`; storage hotplug #48749314895 PASS. Exact-source XY-C1 #48749314912 was still building, with TRX/artifact pending; L3 NOT VERIFIED.
-
----
 
 ## 2026-12-11 — Nested swap-file mount ownership during storage eject
 

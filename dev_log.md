@@ -1,3 +1,13 @@
+## 2026-12-11 — Gate every LAN restart bridge-bound service restoration
+
+- The first `e338b229` readiness check covered only the normal full_restart_lan() path; four early-abort rollback branches separately restored LLTD, infosvr and networkmap after confirmed stop operations. Those calls could bypass the new br0 readiness gate.
+- Centralize all five launch groups in one helper. Normal path requests all three daemons; recovery paths retain each rc_service_restart_after_stop() predicate and restore only confirmed stops. The helper checks current LAN readiness before any launch and preserves the readiness failure if it refuses startup.
+- Strengthen the workflow source contract to require exactly five helper call sites, all three launch functions only inside the helper, and all four recovery predicates. Existing policy tests cover success and nonzero/unknown readiness.
+- Parent SHA: `e338b2294074af552972e727042c3daea25873bb`. LAN bridge/wireless wait #48772716859, Process #48772716596, AI #48772716732 and AP/router consumer #48772716450 PASS. XY-C1 #48772716692 was still building; TRX/artifact pending. New exact-head validation pending. No local test/build claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Gate LAN-bound daemons on confirmed bridge readiness
 
 - full_restart_lan() stopped infosvr, LLTD and networkmap before changing the LAN interface, but restarted them unconditionally after start_lan(). If start_lan() failed before configuring br0, these daemons could still launch against an unready bridge.

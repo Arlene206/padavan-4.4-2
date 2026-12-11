@@ -2588,6 +2588,40 @@ lan_restart_record_status(int *first_status, const char *operation, int status)
 	*first_status = rc_first_service_start_status(*first_status, status);
 }
 
+/*
+ * These daemons bind or scan on br0. Recovery paths may restore only the
+ * daemons that were confirmed stopped, but no path may relaunch them while
+ * start_lan() has not confirmed the bridge interface is configured.
+ */
+static void
+lan_restart_start_ready_bridge_services(int *first_status, const char *phase,
+					 int start_lltd, int start_infosvr,
+					 int start_networkmap)
+{
+	int lan_readiness_status;
+
+	if (!first_status || (!start_lltd && !start_infosvr && !start_networkmap))
+		return;
+
+	lan_readiness_status = lan_interface_readiness_status();
+	if (!rc_lan_interface_bound_services_start_allowed(lan_readiness_status)) {
+		logmessage(LOGNAME,
+			   "skipping bridge-bound daemon %s because LAN readiness is not confirmed (status=%d)",
+			   phase ? phase : "restart", lan_readiness_status);
+		lan_restart_record_status(first_status,
+					  "verify LAN readiness before starting bridge-bound services",
+					  lan_readiness_status);
+		return;
+	}
+
+	if (start_lltd)
+		lan_restart_record_status(first_status, "start LLTD", start_lltd());
+	if (start_infosvr)
+		lan_restart_record_status(first_status, "start infosvr", start_infosvr());
+	if (start_networkmap)
+		lan_restart_record_status(first_status, "start networkmap", start_networkmap(1));
+}
+
 int
 full_restart_lan(void)
 {
@@ -2608,7 +2642,7 @@ full_restart_lan(void)
 	int dnsmasq_stop_postcondition, dnsmasq_stop_errno, dnsmasq_abort_errno;
 	enum process_presence dnsmasq_presence;
 	int wan_restart_status, wan_start_status;
-	int lan_start_status, lan_readiness_status, wait_status;
+	int lan_start_status, wait_status;
 	int logger_stop_status = 0, lltd_stop_status;
 	int infosvr_stop_status, networkmap_stop_status;
 	int restart_status = 0;
@@ -2735,18 +2769,11 @@ full_restart_lan(void)
 			lan_restart_record_status(&restart_status,
 						  "restore logger after ancillary stop failure",
 						  start_logger(0));
-		if (rc_service_restart_after_stop(lltd_stop_status))
-			lan_restart_record_status(&restart_status,
-						  "restore LLTD after ancillary stop failure",
-						  start_lltd());
-		if (rc_service_restart_after_stop(infosvr_stop_status))
-			lan_restart_record_status(&restart_status,
-						  "restore infosvr after ancillary stop failure",
-						  start_infosvr());
-		if (rc_service_restart_after_stop(networkmap_stop_status))
-			lan_restart_record_status(&restart_status,
-						  "restore networkmap after ancillary stop failure",
-						  start_networkmap(1));
+		lan_restart_start_ready_bridge_services(
+			&restart_status, "ancillary stop failure",
+			rc_service_restart_after_stop(lltd_stop_status),
+			rc_service_restart_after_stop(infosvr_stop_status),
+			rc_service_restart_after_stop(networkmap_stop_status));
 		errno = ancillary_stop_error;
 		return restart_status;
 	}
@@ -2777,18 +2804,11 @@ full_restart_lan(void)
 			lan_restart_record_status(&restart_status,
 						  "restore logger after incomplete MiniUPnP stop",
 						  start_logger(0));
-		if (rc_service_restart_after_stop(lltd_stop_status))
-			lan_restart_record_status(&restart_status,
-						  "restore LLTD after incomplete MiniUPnP stop",
-						  start_lltd());
-		if (rc_service_restart_after_stop(infosvr_stop_status))
-			lan_restart_record_status(&restart_status,
-						  "restore infosvr after incomplete MiniUPnP stop",
-						  start_infosvr());
-		if (rc_service_restart_after_stop(networkmap_stop_status))
-			lan_restart_record_status(&restart_status,
-						  "restore networkmap after incomplete MiniUPnP stop",
-						  start_networkmap(1));
+		lan_restart_start_ready_bridge_services(
+			&restart_status, "incomplete MiniUPnP stop",
+			rc_service_restart_after_stop(lltd_stop_status),
+			rc_service_restart_after_stop(infosvr_stop_status),
+			rc_service_restart_after_stop(networkmap_stop_status));
 		errno = upnp_stop_errno;
 		return restart_status;
 	}
@@ -2864,18 +2884,11 @@ full_restart_lan(void)
 			lan_restart_record_status(&restart_status,
 						  "restore logger after unsafe DNSMasq stop",
 						  start_logger(0));
-		if (rc_service_restart_after_stop(lltd_stop_status))
-			lan_restart_record_status(&restart_status,
-						  "restore LLTD after unsafe DNSMasq stop",
-						  start_lltd());
-		if (rc_service_restart_after_stop(infosvr_stop_status))
-			lan_restart_record_status(&restart_status,
-						  "restore infosvr after unsafe DNSMasq stop",
-						  start_infosvr());
-		if (rc_service_restart_after_stop(networkmap_stop_status))
-			lan_restart_record_status(&restart_status,
-						  "restore networkmap after unsafe DNSMasq stop",
-						  start_networkmap(1));
+		lan_restart_start_ready_bridge_services(
+			&restart_status, "unsafe DNSMasq stop",
+			rc_service_restart_after_stop(lltd_stop_status),
+			rc_service_restart_after_stop(infosvr_stop_status),
+			rc_service_restart_after_stop(networkmap_stop_status));
 		errno = dnsmasq_abort_errno;
 		return restart_status;
 	}
@@ -2921,15 +2934,11 @@ full_restart_lan(void)
 		if (log_remote && rc_service_restart_after_stop(logger_stop_status))
 			lan_restart_record_status(&restart_status, "restore logger after aborted LAN restart",
 						  start_logger(0));
-		if (rc_service_restart_after_stop(lltd_stop_status))
-			lan_restart_record_status(&restart_status, "restore LLTD after aborted LAN restart",
-						  start_lltd());
-		if (rc_service_restart_after_stop(infosvr_stop_status))
-			lan_restart_record_status(&restart_status, "restore infosvr after aborted LAN restart",
-						  start_infosvr());
-		if (rc_service_restart_after_stop(networkmap_stop_status))
-			lan_restart_record_status(&restart_status, "restore networkmap after aborted LAN restart",
-						  start_networkmap(1));
+		lan_restart_start_ready_bridge_services(
+			&restart_status, "aborted LAN restart",
+			rc_service_restart_after_stop(lltd_stop_status),
+			rc_service_restart_after_stop(infosvr_stop_status),
+			rc_service_restart_after_stop(networkmap_stop_status));
 		return restart_status;
 	}
 
@@ -3033,26 +3042,9 @@ full_restart_lan(void)
 	lan_restart_record_status(&restart_status, "reload NetBIOS services", reload_nmbd());
 #endif
 
-	/*
-	 * infosvr, LLTD and networkmap attach to the LAN bridge. They were
-	 * stopped before reconfiguration, so keep them stopped when start_lan()
-	 * failed before br0 readiness was confirmed.
-	 */
-	lan_readiness_status = lan_interface_readiness_status();
-	if (rc_lan_interface_bound_services_start_allowed(lan_readiness_status)) {
-		lan_restart_record_status(&restart_status, "start infosvr", start_infosvr());
-		lan_restart_record_status(&restart_status, "start LLTD", start_lltd());
-
-		/* start ARP network scanner */
-		lan_restart_record_status(&restart_status, "start networkmap", start_networkmap(1));
-	} else {
-		logmessage(LOGNAME,
-			   "skipping infosvr, LLTD and networkmap startup because LAN bridge readiness is not confirmed (status=%d)",
-			   lan_readiness_status);
-		lan_restart_record_status(&restart_status,
-					  "verify LAN readiness before starting bridge-bound services",
-					  lan_readiness_status);
-	}
+	/* Start bridge-bound services only after LAN interface readiness is confirmed. */
+	lan_restart_start_ready_bridge_services(
+		&restart_status, "normal LAN restart", 1, 1, 1);
 
 	/* force httpd logout */
 	lan_restart_record_status(&restart_status, "restart IAPP daemon",

@@ -1,5 +1,5 @@
 <!-- SESSION-UPDATE-2026-12-11-R16 -->
-# 2026-12-11 Session Handoff (R31; gate bridge-bound daemons on LAN readiness)
+# 2026-12-11 Session Handoff (R32; cover every bridge-bound service restore path)
 
 # Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -21,24 +21,24 @@
 - No local checkout/compiler test was performed in this environment. Do not claim local compilation or runtime validation.
 
 ## Active task
-LAN restart dependency ordering:
-- Exact base SHA `9c977a54c0560908f664ceeeab8a1e67388844a9`: xTun lifecycle #48771569426 PASS; Process inventory #48771569309 PASS; AI handoff #48771569307 PASS.
-- XY-C1 #48771569324 completed successfully as a host-only validation. Its Build XY-C1, TRX verification and artifact upload steps were SKIPPED, so this is not firmware L3 evidence. No physical-router L4 verification.
-- New caller-backed defect: full_restart_lan() stopped infosvr, LLTD and networkmap before the bridge reconfiguration, but restarted all three even when start_lan() failed before its br0 readiness flag was cleared from EIO. Those daemons launch against IFNAME_BR, so this could restart LAN-bound services while the bridge address/interface was not configured.
-- The current fix reads lan_interface_readiness_status() after start_lan(). It starts the three bridge-bound daemons only when that status is zero; otherwise it leaves them stopped, logs the reason and preserves the readiness error. The policy has GNU89 unit coverage and the existing workflow's source-contract checker pins production call-site gating.
-- Exact-head bridge-init-waits, Process, AI and XY-C1 checks for this commit are pending. No local compile, shell test, firmware build or hardware test is claimed.
+Complete LAN restart bridge-readiness enforcement:
+- Base SHA `e338b2294074af552972e727042c3daea25873bb`: LAN bridge/wireless wait workflow #48772716859 PASS (GNU89 policy regression, EINTR-safe wait test and Python source-contract checker); Process inventory #48772716596 PASS; AI handoff #48772716732 PASS; AP/router status-consumer regression #48772716450 PASS.
+- XY-C1 #48772716692 was still running Build XY-C1 at last poll; TRX verification and artifact upload were pending.
+- Follow-up source review found the first e338 guard covered only the normal successful restart path. Four early-abort recovery paths also relaunch infosvr, LLTD and networkmap after their stop operations. Those calls could bypass the readiness guard, especially when stop_lan() recovery failed or the previous LAN readiness state was already unknown.
+- This commit centralizes all bridge-bound service launches in lan_restart_start_ready_bridge_services(). Normal restart requests all three; rollback branches pass their per-service rc_service_restart_after_stop() predicates, so a daemon is restored only when its stop was confirmed. Every path checks lan_interface_readiness_status() first and leaves the daemons stopped on unknown/not-ready state. The static checker now asserts there are exactly five gated call sites and no direct daemon launch inside full_restart_lan().
+- Exact-head validation for this follow-up is pending. No local compile, shell test, firmware build or hardware test is claimed.
 
 ## Verification boundary
-- Exact SHA `9c977a54c0560908f664ceeeab8a1e67388844a9`: xTun lifecycle #48771569426 PASS; Process inventory #48771569309 PASS; AI handoff #48771569307 PASS.
-- XY-C1 #48771569324: workflow SUCCESS but reported host-only validation; Build, TRX and artifact upload were skipped. Do not describe this as firmware build or L3 validation.
-- The current LAN dependent-service guard requires the exact-head LAN bridge/wireless wait workflow, process inventory, AI handoff and XY-C1 checks. Physical-router L4 NOT VERIFIED.
+- Exact SHA `e338b2294074af552972e727042c3daea25873bb`: LAN bridge/wireless wait #48772716859 PASS; Process inventory #48772716596 PASS; AI handoff #48772716732 PASS; AP/router status consumers #48772716450 PASS.
+- XY-C1 #48772716692 was IN_PROGRESS during Build XY-C1; TRX and artifact upload not yet run. Firmware L3 not verified.
+- Current exact-ownership helper refactor requires exact-head LAN bridge/wait, Process, AI and XY-C1 validation. Physical-router L4 NOT VERIFIED.
 - No local shell, cross-compile or hardware test claim.
 
 ## Exact first action for the next GPT
-1. Inspect the exact-head LAN bridge/wireless wait regression, Process inventory, AI handoff and XY-C1 run for the bridge-bound daemon readiness gate; diagnose the first causal failure if present.
-2. Keep XY-C1 host-only versus firmware Build/TRX/artifact evidence distinct. Firmware L3 requires all three firmware stages PASS for the exact production SHA.
-3. Continue with a distinct caller-backed LAN/WAN lifecycle defect after this gate; do not repeat the closed wireless restart, xTun ownership, or process-inventory audits.
-4. Use one complete Git tree and one atomic commit per logic task, then update main non-forced with expected SHA. Never force-push or modify the frozen backup; do not claim local or hardware tests.
+1. Inspect the exact-head LAN bridge/wireless wait, Process inventory, AI handoff and XY-C1 runs for the complete bridge-bound service restore gate; fix the first failed job step if any.
+2. Confirm the source-contract test covers all five call sites and the four rollback stop-predicates; do not equate host-only XY-C1 with firmware L3.
+3. Continue with a distinct caller-backed LAN/WAN lifecycle defect only after these gates; do not repeat closed wireless restart or xTun ownership audits.
+4. Use one complete Git tree and one atomic commit per logical change, then update main non-forced with expected SHA. Never force-push or modify the frozen backup; do not claim local or hardware tests.
 
 ## Whole-repository status pointer
 - REFACTOR_ROADMAP.md remains the module dashboard and priority queue; preserve its complete status matrix and hard size limit.
