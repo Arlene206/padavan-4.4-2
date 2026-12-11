@@ -301,7 +301,7 @@ jobs:
           assert startup_reset < startup_failure < startup_return < timer_start < timer_failure < pid_publish < pid_failure < timer_disarm < pid_return
           reset_failure_body = main[startup_failure:startup_return]
           timer_failure_body = main[timer_failure:pid_publish]
-          pid_failure_body = main[pid_failure:main.index("\\n\\twhile (1)", pid_failure)]
+          pid_failure_body = main[pid_failure:main.index("while (1)", pid_failure)]
           assert "remove(DL_PID_FILE)" not in reset_failure_body
           assert "remove(DL_PID_FILE)" not in timer_failure_body
           assert "sigprocmask(SIG_SETMASK, &original_mask, NULL)" in timer_failure_body
