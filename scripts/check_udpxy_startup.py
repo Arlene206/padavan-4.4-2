@@ -134,7 +134,7 @@ xupnpd_start = function_body(net, "start_xupnpd_locked(char *wan_ifname)")
 assert "iptv_proxy_rollback_failed_start(" in startup
 assert "iptv_proxy_rollback_failed_start(" in igmpproxy_start
 assert "net_iptv_proxy_nvram_settings_read(&settings)" in igmpproxy_start_wrapper
-assert "start_igmpproxy_with_settings_locked(wan_ifname, &settings)" in igmpproxy_start_wrapper
+assert "start_igmpproxy_with_settings_locked(wan_ifname, &settings, 0)" in igmpproxy_start_wrapper
 assert "nvram_" not in igmpproxy_start
 assert "iptv_proxy_rollback_failed_start(" in xupnpd_start
 assert "PKG_VERSION:=0.3" in (ROOT / "trunk/user/igmpproxy/Makefile").read_text()
@@ -163,6 +163,12 @@ assert "config_values.upstream_interface = wan_ifname;" in igmpproxy_start_compa
 assert "recovery file retained at %s" in igmpproxy_start
 assert "free(retained_config_path);" in igmpproxy_start
 assert "start_udpxy_locked(wan_ifname)" in igmpproxy_start_compact
+igmp_bridge_gate = igmpproxy_start_compact.index(
+    "iptv_proxy_bridge_start_status( bridge_config_status, lan_interface_readiness_status())"
+)
+igmp_listener_start = igmpproxy_start_compact.index("start_udpxy_locked(wan_ifname)")
+assert igmp_proxy_stop < igmp_bridge_gate < igmp_listener_start
+assert "int bridge_config_status" in igmpproxy_start_compact
 assert "start_xupnpd_locked(wan_ifname)" in igmpproxy_start_compact
 assert "if (interface_status != 0)" in igmpproxy_start_compact
 

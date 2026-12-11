@@ -134,7 +134,7 @@ start_proxies_gate = start_proxies_compact.index(
 )
 start_proxies_launch = start_proxies_compact.index("start_udpxy_locked(wan_ifname)")
 require(start_proxies_gate < start_proxies_launch and
-        'returnnet_iptv_proxy_lifecycle_lock_finish(lock_fd,readiness_status,"start IPTV proxy set")' in start_proxies_compact,
+        'returnnet_iptv_proxy_lifecycle_lock_finish(lock_fd,readiness_status,"startIPTVproxyset")' in start_proxies_compact,
         "AP boot proxy startup must verify br0 readiness before launching bridge-bound listeners")
 require("settings->enabled" in start_internal and
         "settings->altnet" in start_internal and
@@ -219,7 +219,7 @@ read_wan = restart_compact.index('get_wan_unit_value_copy_status(0,"ifname",fall
 validate_wan = restart_compact.index('fallback_wan_status=wan_ifname_snapshot_status(operation_status,fallback_wan_ifname_value,fallback_wan_ifname,sizeof(fallback_wan_ifname))')
 preflight_guard = restart_compact.index("if(fallback_wan_status!=0&&!vlan_exists)")
 post_bridge_guard = restart_compact.index("if(!vlan_exists&&fallback_wan_status!=0)", bridge)
-proxy_start = restart_compact.index("start_igmpproxy_with_settings_locked(wan_ifname,&proxy_settings)")
+proxy_start = restart_compact.index("start_igmpproxy_with_settings_locked(wan_ifname,&proxy_settings,bridge_config_status)")
 require(read_wan < validate_wan < preflight_guard < bridge < vlan_checks[1] < post_bridge_guard < proxy_start,
         "restart must validate the fallback before bridge mutation when needed, then fail closed if post-bridge VLAN fallback is unavailable")
 require("get_man_ifname(0)" not in restart and
