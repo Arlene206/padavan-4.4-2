@@ -73,7 +73,7 @@ assert "refusing router-specific sysctl refresh" in sysctl
 assert "get_ap_mode()" not in sysctl
 assert "return restart_status;" in sysctl
 
-full_wan = body(wan, "full_restart_wan(void)")
+full_wan = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")
 mode_read = full_wan.index("ap_mode_status = get_ap_mode_status(&is_ap_mode)")
 mode_error = full_wan.index("if (ap_mode_status != 0)", mode_read)
 mode_noop = full_wan.index("if (is_ap_mode)", mode_error)
