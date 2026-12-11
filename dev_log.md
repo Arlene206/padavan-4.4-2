@@ -1,3 +1,14 @@
+## 2026-12-11 — Fail closed when SQM startup rollback cannot verify IFB association
+
+- start-sqm previously ignored a nonzero get_ifb_associated_with_if() status when sqm_start failed before populating DEV. An unreadable or unrecognized tc filter snapshot was then treated like an empty result, and rollback could delete the interface-derived IFB despite lacking evidence that it belonged to this shaper.
+- The rollback path now distinguishes successful-empty discovery from a failed/UNKNOWN observation. On query failure it logs the tc status, skips destructive cleanup, retains the pre-published state marker for a later retry, and returns the original shaper-start status. An explicitly selected DEV and a successful-empty legacy fallback retain their existing behavior.
+- Extended start_status.sh with tc-discovery status 46; the regression asserts no IFB-name fallback, no shaper cleanup, recovery-marker retention and preservation of the primary start status 17. Existing successful discovery/fallback cases remain covered.
+- Parent main SHA: 3f35f1bcd511257278d9145a7e90fa4a159943b0. The exact-SHA SQM, Process inventory and XY-C1 runs on the new commit must be checked after push. Parent SQM #48759383040, Process inventory #48759383167 and XY-C1 #48759383078 were still IN_PROGRESS at last observation. No local checkout/test or new L3 claim.
+- Historical SQM run #48758099039 failed because the test harness sourced defaults with nounset enabled while SCRIPT was unset; 9a881f4 and bdabda74 corrected the harness. The later SQM regression #48758965465 on 58d43cb passed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Validate complete mount-source paths before hotplug classification
 
 - `services_stor.c::is_valid_storage_device()` previously accepted any `/dev/sd` prefix. A lookalike such as `/dev/sda-backup` cannot match a `/proc/partitions` row and could be mistaken for an ejected disk while the real backing device remained mounted.

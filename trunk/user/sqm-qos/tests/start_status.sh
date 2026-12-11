@@ -29,9 +29,11 @@ get_ifb_associated_with_if() {
     case "${IFB_ASSOCIATED_MODE:-found}" in
         found) printf 'ifb-existing\n' ;;
         missing) : ;;
+        fail) return "${IFB_ASSOCIATED_STATUS:-46}" ;;
     esac
 }
 ifb_name() {
+    printf 'IFB_NAME:%s\n' "$1" >> "$EVENT_LOG"
     printf 'ifb4%s\n' "$1"
 }
 write_state_file() {
@@ -145,7 +147,61 @@ grep -q '^CLEANUP:ifb-existing$' "$EVENT_LOG" || fail "cleanup did not discover 
 
 # If discovery finds no association, use the interface-derived IFB name.
 run_start 17 fail-no-dev success 0 missing
-grep -q '^CLEANUP:ifb4lo$' "$EVENT_LOG" || fail "cleanup did not derive the fallback IFB name"
+grep -q '^CLEANUP:ifb4lo
+run_start 23 success partial-fail 0 found
+! grep -q '^START$' "$EVENT_LOG" || fail "state-write failure still changed qdiscs"
+! grep -q '^CLEANUP:' "$EVENT_LOG" || fail "state-write failure ran unnecessary shaper rollback"
+grep -q 'Failed to prepare SQM state file on lo (status=23)' "$EVENT_LOG" || \
+    fail "pre-start state-file write failure was not recorded"
+[ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "partial state file survived failed preparation"
+
+# A successful start has its recovery snapshot before the shaper runs.
+run_start 0 success success 0 found
+grep -q '^START$' "$EVENT_LOG" || fail "shaper start was not invoked"
+! grep -q '^CLEANUP:' "$EVENT_LOG" || fail "successful start unexpectedly ran rollback"
+[ -f "$SQM_STATE_DIR/lo.state" ] || fail "successful start did not publish state"
+write_line=$(grep -n '^STATE_WRITE:' "$EVENT_LOG" | cut -d: -f1)
+start_line=$(grep -n '^START$' "$EVENT_LOG" | cut -d: -f1)
+[ "$write_line" -lt "$start_line" ] || fail "successful start did not pre-publish state"
+grep -q 'was started on lo successfully' "$EVENT_LOG" || \
+    fail "successful start message missing"
+
+echo "SQM failed-start rollback preserves recovery state when cleanup fails: PASS"
+
+# Interface and shaper selectors are path components, never permission to
+# escape SQM_STATE_DIR or source a script outside SQM_LIB_DIR.
+mkdir -p "$TMP_DIR/net"
+INJECTION_MARKER="$TMP_DIR/invalid-script-sourced"
+export INJECTION_MARKER
+cat > "$TMP_DIR/evil.qos" <<'EOF_EVIL'
+: > "$INJECTION_MARKER"
+sqm_start() { return 0; }
+EOF_EVIL
+if IFACE=../net/lo SCRIPT=test.qos EVENT_LOG="$EVENT_LOG" /bin/sh "$TMP_DIR/start-sqm"; then
+    invalid_iface_status=0
+else
+    invalid_iface_status=$?
+fi
+[ "$invalid_iface_status" -eq 2 ] || fail "path-like IFACE status=$invalid_iface_status expected=2"
+[ ! -e "$TMP_DIR/net/lo.state" ] || fail "path-like IFACE wrote state outside SQM_STATE_DIR"
+if IFACE=lo SCRIPT=../evil.qos EVENT_LOG="$EVENT_LOG" /bin/sh "$TMP_DIR/start-sqm"; then
+    invalid_script_status=0
+else
+    invalid_script_status=$?
+fi
+[ "$invalid_script_status" -eq 2 ] || fail "path-like SCRIPT status=$invalid_script_status expected=2"
+[ ! -e "$INJECTION_MARKER" ] || fail "path-like SCRIPT sourced a file outside SQM_LIB_DIR"
+echo "SQM start rejects interface and shaper-script path traversal: PASS"
+ "$EVENT_LOG" || fail "cleanup did not derive the fallback IFB name"
+
+# A failed or unrecognized tc snapshot is not an empty association. Refuse
+# destructive rollback rather than guessing the interface-derived IFB name.
+run_start 17 fail-no-dev success 0 fail
+! grep -q '^CLEANUP:' "$EVENT_LOG" || fail "failed IFB discovery still ran destructive cleanup"
+! grep -q '^IFB_NAME:' "$EVENT_LOG" || fail "failed IFB discovery fell back to a guessed IFB name"
+grep -q 'Cannot verify IFB association for lo during failed-start rollback (status=46)' "$EVENT_LOG" || \
+    fail "failed IFB discovery was not recorded"
+[ -f "$SQM_STATE_DIR/lo.state" ] || fail "failed IFB discovery discarded the recovery marker"
 
 # Failure to prepare a state snapshot aborts before invoking the shaper.
 run_start 23 success partial-fail 0 found

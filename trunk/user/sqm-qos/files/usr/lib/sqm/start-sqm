@@ -96,7 +96,15 @@ fi
 # exact device for sqm_stop(); fall back to discovery if startup failed earlier.
 CUR_IFB="${DEV:-}"
 if [ -z "$CUR_IFB" ]; then
-    CUR_IFB=$(get_ifb_associated_with_if "${IFACE}")
+    # A failed or unrecognized tc snapshot is not proof that no IFB is
+    # associated. Never guess a device name for destructive rollback.
+    if CUR_IFB=$(get_ifb_associated_with_if "${IFACE}"); then
+        :
+    else
+        ifb_query_status=$?
+        sqm_error "Cannot verify IFB association for ${IFACE} during failed-start rollback (status=${ifb_query_status}); refusing cleanup and retaining recovery marker"
+        exit "${start_status}"
+    fi
 fi
 if [ -z "$CUR_IFB" ]; then
     CUR_IFB=$(ifb_name "${IFACE}")
