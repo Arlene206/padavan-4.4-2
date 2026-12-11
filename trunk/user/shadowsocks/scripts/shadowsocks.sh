@@ -1460,21 +1460,30 @@ start-for-firmware-restore)
 	echo 3 > /proc/sys/vm/drop_caches
 	;;
 stop)
-	if ! ssp_close; then
-		exit 1
+	if ssp_close; then
+		:
+	else
+		close_status=$?
+		exit "$close_status"
 	fi
 	echo 3 > /proc/sys/vm/drop_caches
 	;;
 restart)
-	if ! ssp_close; then
-		exit 1
+	if ssp_close; then
+		:
+	else
+		close_status=$?
+		exit "$close_status"
 	fi
 	ssp_start || exit $?
 	echo 3 > /proc/sys/vm/drop_caches
 	;;
 reserver)
-	if ! ssp_close; then
-		exit 1
+	if ssp_close; then
+		:
+	else
+		close_status=$?
+		exit "$close_status"
 	fi
 	ressp || exit $?
 	echo 3 > /proc/sys/vm/drop_caches

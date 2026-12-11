@@ -162,6 +162,21 @@ require('local first_status=0' in kill_process and
         'return "$first_status"' in kill_process and
         '|| status=1' not in kill_process,
         "kill_process must attempt both process groups while preserving the first tri-state/error status")
+
+stop_cli_start = script.index("\nstop)")
+restart_cli_start = script.index("\nrestart)", stop_cli_start)
+reserver_cli_start = script.index("\nreserver)", restart_cli_start)
+default_cli_start = script.index("\n*)", reserver_cli_start)
+for action, body in (
+    ("stop", script[stop_cli_start:restart_cli_start]),
+    ("restart", script[restart_cli_start:reserver_cli_start]),
+    ("reserver", script[reserver_cli_start:default_cli_start]),
+):
+    ordered(body, ("if ssp_close; then", "close_status=$?", 'exit "$close_status"'),
+            f"Shadowsocks {action} command must propagate the exact shutdown status")
+    require("if ! ssp_close" not in body,
+            f"Shadowsocks {action} command must not flatten shutdown status to 1")
+
 for name in ("v2ray", "xray", "ss-redir", "ssr-redir", "ss-local",
              "trojan", "ipt2socks", "srelay", "ssr-server",
              "chinadns-ng", "dns2tcp", "dnsproxy", "microsocks"):

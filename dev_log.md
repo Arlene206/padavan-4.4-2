@@ -1,3 +1,10 @@
+## 2026-12-10 — Propagate Shadowsocks shutdown status through CLI commands
+
+- The tri-state/first-status fix also needs to survive the final shell command boundary: `stop`, `restart` and `reserver` previously used `if ! ssp_close; then exit 1`, discarding the precise status before `eval()` returned it to the RC service wrapper.
+- These branches now capture the failure in the `else` arm of a non-negated `if` and exit with the same status. The source checker verifies all three command paths and rejects the old flattening form.
+
+---
+
 ## 2026-12-11 — Align Shadowsocks source checker with status-preserving shutdown gate
 
 - Exact-head Shadowsocks lifecycle run #48721138284 on `e3badf1fa832b071f59627bd1947c350de253638` passed shell syntax, startup/shutdown runtime regression, DNSMasq cleanup, process lifecycle, and adblock publication tests, then failed only at the Python source checker: it still expected the superseded `if ! kill_process; then / return 1` sequence.
