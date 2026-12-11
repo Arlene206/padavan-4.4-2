@@ -1,3 +1,11 @@
+## 2026-12-11 — Fail closed when detached worker session creation fails
+
+- The detached exec child previously ignored `setsid()` failure and still executed the requested worker in the caller's inherited session/process group. That silently violated the helper's detached-session contract.
+- Route session creation through the existing close-on-exec error handshake. A failure now reports the original errno to the parent and exits before exec; successful behavior and existing read/kill injection remain unchanged.
+- Added a deterministic GNU89 regression with an injected `setsid()` EPERM, asserting the parent receives EPERM and the child exits before executing `/bin/true`. Exact-head process lifecycle Actions pending.
+
+---
+
 ## 2026-12-11 — Align storage caller contract with explicit optional-daemon stop wrappers
 
 - The exact-head USB storage hotplug workflow #48714944851 on `14db7177c95f0fbc826cf38748be0778434d683c` passed the C policy/sanitizer tests and the wider storage caller graph, then failed in `check_storage_safe_remove.py` because its source contract still expected vlmcsd/iperf3 to nest `eval()` directly inside `optional_daemon_stop_status()`.

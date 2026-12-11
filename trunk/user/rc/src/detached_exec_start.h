@@ -14,6 +14,7 @@
 
 typedef ssize_t (*rc_detached_exec_read_fn)(int, void *, size_t);
 typedef int (*rc_detached_exec_kill_fn)(pid_t, int);
+typedef pid_t (*rc_detached_exec_setsid_fn)(void);
 
 /* Report a child-side exec error without waiting for the worker itself. */
 static int
@@ -275,9 +276,10 @@ rc_detached_exec_close_inherited_descriptors(int keep_fd)
  * failures can prove that an already-executed worker is rolled back.
  */
 static int
-rc_detached_exec_start_with_ops(char *const argv[], pid_t *child_pid,
-				rc_detached_exec_read_fn read_child,
-				rc_detached_exec_kill_fn signal_child)
+rc_detached_exec_start_with_session_ops(char *const argv[], pid_t *child_pid,
+					rc_detached_exec_read_fn read_child,
+					rc_detached_exec_kill_fn signal_child,
+					rc_detached_exec_setsid_fn create_session)
 {
 	int exec_pipe[2];
 	int descriptor_flags;
@@ -293,7 +295,7 @@ rc_detached_exec_start_with_ops(char *const argv[], pid_t *child_pid,
 
 	if (child_pid)
 		*child_pid = (pid_t)-1;
-	if (!argv || !argv[0] || !argv[0][0] || !read_child || !signal_child) {
+	if (!argv || !argv[0] || !argv[0][0] || !read_child || !signal_child || !create_session) {
 		errno = EINVAL;
 		return EINVAL;
 	}
@@ -351,7 +353,12 @@ rc_detached_exec_start_with_ops(char *const argv[], pid_t *child_pid,
 			signal(signal_number, SIG_DFL);
 		sigemptyset(&empty_mask);
 		sigprocmask(SIG_SETMASK, &empty_mask, NULL);
-		(void)setsid();
+		errno = 0;
+		if (create_session() < 0) {
+			child_error = errno > 0 ? errno : EIO;
+			(void)rc_detached_exec_write_error(exec_pipe[1], child_error);
+			_exit(127);
+		}
 
 		/*
 		 * Keep the error-pipe writer while closing every other inherited
@@ -415,6 +422,15 @@ rc_detached_exec_start_with_ops(char *const argv[], pid_t *child_pid,
 		child_error = EIO;
 	errno = child_error;
 	return child_error;
+}
+
+static int
+rc_detached_exec_start_with_ops(char *const argv[], pid_t *child_pid,
+				rc_detached_exec_read_fn read_child,
+				rc_detached_exec_kill_fn signal_child)
+{
+	return rc_detached_exec_start_with_session_ops(
+		argv, child_pid, read_child, signal_child, setsid);
 }
 
 static int

@@ -241,6 +241,29 @@ record_and_kill_child(pid_t child, int signal_number)
 	return kill(child, signal_number);
 }
 
+static pid_t
+fail_session_creation(void)
+{
+	errno = EPERM;
+	return (pid_t)-1;
+}
+
+static int
+test_session_creation_failure_is_reported_before_exec(void)
+{
+	char *argv[] = { "/bin/true", NULL };
+	pid_t child = (pid_t)-1;
+	int status;
+
+	errno = 0;
+	status = rc_detached_exec_start_with_session_ops(
+		argv, &child, read, record_and_kill_child, fail_session_creation);
+	assert(status == EPERM);
+	assert(errno == EPERM);
+	assert(child > 0);
+	return wait_for_child(child, 127);
+}
+
 static int
 wait_for_child_signal(pid_t child, int expected_signal)
 {
@@ -313,6 +336,7 @@ main(void)
 	assert(test_high_inherited_descriptors_are_closed() == 0);
 	assert(test_exec_success_returns_while_worker_is_running() == 0);
 	assert(test_interrupted_exec_handshake_kills_launched_worker() == 0);
+	assert(test_session_creation_failure_is_reported_before_exec() == 0);
 	assert(test_sigchld_fallback_preserves_original_mask() == 0);
 	assert(test_missing_executable_reports_enoent() == 0);
 	assert(test_non_executable_file_reports_eacces() == 0);
