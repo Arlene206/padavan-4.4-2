@@ -126,7 +126,7 @@ assert lan_restart.count("lan_restart_start_ready_bridge_services(") == 5
 assert lan_restart.count("rc_service_restart_after_stop(lltd_stop_status)") == 4
 assert lan_restart.count("rc_service_restart_after_stop(infosvr_stop_status)") == 4
 assert lan_restart.count("rc_service_restart_after_stop(networkmap_stop_status)") == 4
-assert 'lan_restart_start_ready_bridge_services(&restart_status, "normal LAN restart", 1, 1, 1);' in lan_restart_compact
+assert 'lan_restart_start_ready_bridge_services( &restart_status, "normal LAN restart", 1, 1, 1);' in lan_restart_compact
 assert "test_lan_interface_bound_services_require_confirmed_readiness();" in test
 assert "rc_lan_interface_bound_services_start_allowed(EBUSY) == 0" in test
 lan_stop = function_body(lan, "stop_lan(int is_ap_mode)")

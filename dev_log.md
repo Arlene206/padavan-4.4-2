@@ -1,3 +1,12 @@
+## 2026-12-11 — Fix bridge source-contract whitespace assertion
+
+- Exact 4bd LAN workflow reached and passed both GNU89 C regressions, then failed only because the source checker expected no space after the normal helper call's opening parenthesis. The checker first collapses C whitespace with `" ".join(...)`, so the expected call must contain that space.
+- Correct the expected compact text; the substantive helper checks (all five call sites, all three launch bodies, and four rollback predicates) were evaluated before the failed assertion.
+- Parent SHA: `4bdab38a338130bbd6b8e986d39d83a7f8632671`. Process #48773258908 and AI #48773258369 PASS. LAN #48773258676 had the single source-contract assertion failure after C tests PASS. XY-C1 #48773259164 still building at last poll. New exact-head validation pending.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Gate every LAN restart bridge-bound service restoration
 
 - The first `e338b229` readiness check covered only the normal full_restart_lan() path; four early-abort rollback branches separately restored LLTD, infosvr and networkmap after confirmed stop operations. Those calls could bypass the new br0 readiness gate.

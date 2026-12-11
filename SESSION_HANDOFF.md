@@ -1,5 +1,5 @@
 <!-- SESSION-UPDATE-2026-12-11-R16 -->
-# 2026-12-11 Session Handoff (R32; cover every bridge-bound service restore path)
+# 2026-12-11 Session Handoff (R33; normalize bridge helper source assertion)
 
 # Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -21,23 +21,24 @@
 - No local checkout/compiler test was performed in this environment. Do not claim local compilation or runtime validation.
 
 ## Active task
-Complete LAN restart bridge-readiness enforcement:
-- Base SHA `e338b2294074af552972e727042c3daea25873bb`: LAN bridge/wireless wait workflow #48772716859 PASS (GNU89 policy regression, EINTR-safe wait test and Python source-contract checker); Process inventory #48772716596 PASS; AI handoff #48772716732 PASS; AP/router status-consumer regression #48772716450 PASS.
-- XY-C1 #48772716692 was still running Build XY-C1 at last poll; TRX verification and artifact upload were pending.
-- Follow-up source review found the first e338 guard covered only the normal successful restart path. Four early-abort recovery paths also relaunch infosvr, LLTD and networkmap after their stop operations. Those calls could bypass the readiness guard, especially when stop_lan() recovery failed or the previous LAN readiness state was already unknown.
-- This commit centralizes all bridge-bound service launches in lan_restart_start_ready_bridge_services(). Normal restart requests all three; rollback branches pass their per-service rc_service_restart_after_stop() predicates, so a daemon is restored only when its stop was confirmed. Every path checks lan_interface_readiness_status() first and leaves the daemons stopped on unknown/not-ready state. The static checker now asserts there are exactly five gated call sites and no direct daemon launch inside full_restart_lan().
-- Exact-head validation for this follow-up is pending. No local compile, shell test, firmware build or hardware test is claimed.
+LAN restart bridge-readiness gate:
+- Source SHA `e338b2294074af552972e727042c3daea25873bb`: LAN bridge/wireless workflow #48772716859 PASS; Process #48772716596 PASS; AI handoff #48772716732 PASS; AP/router status consumer #48772716450 PASS.
+- Follow-up source review found four additional rollback branches, so SHA `4bdab38a338130bbd6b8e986d39d83a7f8632671` centralized all five launch groups in lan_restart_start_ready_bridge_services(). It preserves per-service stop-success predicates and checks LAN readiness before each restart.
+- Exact 4bd LAN workflow #48773258676: GNU89 bridge policy compile/run PASS and shared wait regression PASS; source-contract step FAILED on a whitespace-sensitive assertion for the normal helper call (the source code and five-call-site/rollback-predicate checks were already reached before this assertion). This is a test assertion formatting failure, not a C compile/test failure.
+- Exact 4bd Process inventory #48773258908 PASS; AI handoff #48773258369 PASS. XY-C1 #48773259164 was still running at Build XY-C1; TRX/artifact pending.
+- This commit normalizes the compact-source assertion to account for the whitespace inserted when the Python checker joins C lines. Exact-head CI for this correction is pending. No local compile/test or router validation claim.
 
 ## Verification boundary
-- Exact SHA `e338b2294074af552972e727042c3daea25873bb`: LAN bridge/wireless wait #48772716859 PASS; Process inventory #48772716596 PASS; AI handoff #48772716732 PASS; AP/router status consumers #48772716450 PASS.
-- XY-C1 #48772716692 was IN_PROGRESS during Build XY-C1; TRX and artifact upload not yet run. Firmware L3 not verified.
-- Current exact-ownership helper refactor requires exact-head LAN bridge/wait, Process, AI and XY-C1 validation. Physical-router L4 NOT VERIFIED.
+- Exact SHA `4bdab38a338130bbd6b8e986d39d83a7f8632671`: Process inventory #48773258908 PASS; AI handoff #48773258369 PASS; AP/router consumer status #48773258564 PASS.
+- LAN bridge/wireless workflow #48773258676 FAIL at the final Python source-contract assertion; GNU89 policy and EINTR wait regressions had passed. Root cause: expected call text omitted the space after the opening parenthesis after whitespace normalization.
+- XY-C1 #48773259164 was IN_PROGRESS during Build; TRX verification and artifact upload not reached. Firmware L3 not verified.
+- The current test-assertion correction needs exact-head LAN bridge/wait, Process, AI and XY-C1 validation. Physical-router L4 NOT VERIFIED.
 - No local shell, cross-compile or hardware test claim.
 
 ## Exact first action for the next GPT
-1. Inspect the exact-head LAN bridge/wireless wait, Process inventory, AI handoff and XY-C1 runs for the complete bridge-bound service restore gate; fix the first failed job step if any.
-2. Confirm the source-contract test covers all five call sites and the four rollback stop-predicates; do not equate host-only XY-C1 with firmware L3.
-3. Continue with a distinct caller-backed LAN/WAN lifecycle defect only after these gates; do not repeat closed wireless restart or xTun ownership audits.
+1. Inspect exact-head LAN bridge/wireless wait, Process inventory, AI handoff and XY-C1 runs for the whitespace-normalized source assertion fix; diagnose any first failure.
+2. Verify that all five helper call sites remain guarded and all four rollback paths retain rc_service_restart_after_stop() predicates. Distinguish host-only status from firmware Build/TRX/artifact.
+3. Continue with a distinct caller-backed LAN/WAN lifecycle issue only after the gate; avoid repeating closed wireless restart and xTun route ownership scans.
 4. Use one complete Git tree and one atomic commit per logical change, then update main non-forced with expected SHA. Never force-push or modify the frozen backup; do not claim local or hardware tests.
 
 ## Whole-repository status pointer

@@ -1,14 +1,7 @@
-## 2026-12-11 — LAN restart bridge-bound service gating
+## 2026-12-11 — LAN bridge-dependent service startup
 
-- All normal and rollback launches of infosvr, LLTD and networkmap now share one br0 readiness check. Recovery paths preserve stop-success predicates. Exact-head source/C workflow pending; XY-C1 firmware L3 not yet verified.
+- All normal and rollback launches of infosvr, LLTD and networkmap now use the shared br0 readiness helper. A source-check string-normalization mismatch is fixed; exact-head C/source workflow pending. XY-C1 L3 unverified.
 
-
-## 2026-12-11 — Nested swap-file mount ownership during storage eject
-
-- The storage hotplug path now classifies a swap file against the deepest matching mountpoint before deciding whether its backing device was physically ejected. It no longer treats a still-mounted nested filesystem's swap file as belonging to an ejected ancestor.
-- Source/test/workflow commit `ae297144967aab43d151378ebe26cb9e9570866c`; final source helper guard correction `16ffa1b2b9c4869565eb64ce2cf6c6ee1bcf622e`. Exact-SHA storage hotplug and XY-C1 Actions were still IN_PROGRESS at last poll; no L3 claim for this SHA.
-
----
 
 ## 2026-12-11 — BCrelay daemon startup handshake closed; exact XY-C1 L3 verified
 
