@@ -179,9 +179,9 @@ stop_statefile() {
 
 runmode_1(){
 export IFACE="eth2"
-nvram set hw_nat_mode=0
-nvram commit
-rmmod hw_nat
+nvram set hw_nat_mode=0 || return $?
+nvram commit || return $?
+rmmod hw_nat || return $?
 }
 
 runmode_2(){
@@ -216,35 +216,35 @@ if [ "$vlanenable" != "0" ]; then
 fi
 
 export IFACE="br0"
-nvram set hw_nat_mode=2
-nvram commit
-rmmod hw_nat
+nvram set hw_nat_mode=2 || return $?
+nvram commit || return $?
+rmmod hw_nat || return $?
 if [ "$vlanenable" != "0" ]; then
-    modprobe -q hw_nat wan_vid="$vlanid"
+    modprobe -q hw_nat wan_vid="$vlanid" || return $?
 else
-    modprobe hw_nat
+    modprobe hw_nat || return $?
 fi
-iwpriv ra0 set hw_nat_register=0
-iwpriv rai0 set hw_nat_register=0
-iwpriv rax0 set hw_nat_register=0
+iwpriv ra0 set hw_nat_register=0 || return $?
+iwpriv rai0 set hw_nat_register=0 || return $?
+iwpriv rax0 set hw_nat_register=0 || return $?
 }
 
 runmode_3(){
 export IFACE="br0"
-nvram set hw_nat_mode=0
-nvram commit
-rmmod hw_nat
+nvram set hw_nat_mode=0 || return $?
+nvram commit || return $?
+rmmod hw_nat || return $?
 }
 
 runmode_4(){
 export IFACE
-nvram set hw_nat_mode=2
-nvram commit
-rmmod hw_nat
-modprobe hw_nat
-iwpriv ra0 set hw_nat_register=0
-iwpriv rai0 set hw_nat_register=0
-iwpriv rax0 set hw_nat_register=0
+nvram set hw_nat_mode=2 || return $?
+nvram commit || return $?
+rmmod hw_nat || return $?
+modprobe hw_nat || return $?
+iwpriv ra0 set hw_nat_register=0 || return $?
+iwpriv rai0 set hw_nat_register=0 || return $?
+iwpriv rax0 set hw_nat_register=0 || return $?
 }
 
 
@@ -330,13 +330,13 @@ start_sqm_section() {
 
     # The qos UCI names are historically inverted; retain their old mapping.
     if [ "$runmode" = "1" ]; then
-        runmode_1
+        runmode_1 || return $?
     elif [ "$runmode" = "2" ]; then
         runmode_2 || return $?
     elif [ "$runmode" = "3" ]; then
-        runmode_3
+        runmode_3 || return $?
     else
-        runmode_4
+        runmode_4 || return $?
     fi
 
     "${SQM_LIB_DIR}/start-sqm"

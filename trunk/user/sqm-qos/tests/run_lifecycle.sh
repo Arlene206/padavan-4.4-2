@@ -63,6 +63,9 @@ case "$1" in
         ;;
     set|commit)
         printf 'NVRAM:%s\n' "$*" >> "$EVENT_LOG"
+        if [ "${FAIL_NVRAM_OPERATION:-}" = "$1" ]; then
+            exit "${FAIL_NVRAM_STATUS:-74}"
+        fi
         ;;
     *) exit 2 ;;
 esac
@@ -71,7 +74,12 @@ EOF_NVRAM
 for command in rmmod modprobe iwpriv; do
     cat > "$BIN_DIR/$command" <<'EOF_STUB'
 #!/bin/sh
-printf '%s:%s\n' "${0##*/}" "$*" >> "$EVENT_LOG"
+stub_name=${0##*/}
+printf '%s:%s\n' "$stub_name" "$*" >> "$EVENT_LOG"
+if [ "${FAIL_COMMAND:-}" = "$stub_name" ] ||
+   [ "${FAIL_COMMAND:-}" = "$stub_name:$1" ]; then
+    exit "${FAIL_COMMAND_STATUS:-75}"
+fi
 EOF_STUB
 done
 
@@ -217,6 +225,65 @@ expect_count 1 modprobe:hw_nat
 
 run_nvram_mode2_read_failure vlan_filter
 run_nvram_mode2_read_failure vlan_vid_cpu
+
+# Hardware-NAT selector operations are prerequisites to publishing SQM state.
+# Every failed NVRAM/module/driver mutation must stop the mode transition and
+# preserve the command's original status instead of reaching start-sqm.
+run_hw_nat_failure() {
+    mode=$1
+    failure_kind=$2
+    failure_target=$3
+    failure_status=$4
+    case "$mode" in
+        1) expected_iface=eth2 ;;
+        2|3) expected_iface=br0 ;;
+        *) expected_iface=lo ;;
+    esac
+    rm -f "$STATE_DIR/"*.state
+    : > "$EVENT_LOG"
+    if [ "$failure_kind" = nvram ]; then
+        if SQM_FLAG_OVERRIDE="$mode" FAIL_NVRAM_OPERATION="$failure_target" FAIL_NVRAM_STATUS="$failure_status" run_sqm start; then
+            actual=0
+        else
+            actual=$?
+        fi
+    else
+        if SQM_FLAG_OVERRIDE="$mode" FAIL_COMMAND="$failure_target" FAIL_COMMAND_STATUS="$failure_status" run_sqm start; then
+            actual=0
+        else
+            actual=$?
+        fi
+    fi
+    [ "$actual" -eq "$failure_status" ] || \
+        fail "HW-NAT mode $mode $failure_target status=$actual expected=$failure_status"
+    expect_count 0 "START:$expected_iface"
+    [ ! -e "$STATE_DIR/$expected_iface.state" ] || \
+        fail "HW-NAT mode $mode failure published an SQM state marker"
+    case "$failure_target" in
+        set)
+            expect_count 0 NVRAM:commit
+            expect_count 0 rmmod:hw_nat
+            ;;
+        commit)
+            expect_count 0 rmmod:hw_nat
+            ;;
+        rmmod)
+            expect_count 0 modprobe:hw_nat
+            ;;
+        modprobe:hw_nat)
+            expect_count 0 iwpriv:ra0\ set\ hw_nat_register=0
+            ;;
+        iwpriv:ra0)
+            expect_count 0 iwpriv:rai0\ set\ hw_nat_register=0
+            expect_count 0 iwpriv:rax0\ set\ hw_nat_register=0
+            ;;
+    esac
+}
+run_hw_nat_failure 1 nvram set 71
+run_hw_nat_failure 2 nvram commit 72
+run_hw_nat_failure 3 command rmmod 73
+run_hw_nat_failure 4 command modprobe:hw_nat 74
+run_hw_nat_failure 2 command iwpriv:ra0 75
 
 : > "$EVENT_LOG"
 if SQM_ENABLED=invalid run_sqm start; then actual=0; else actual=$?; fi
