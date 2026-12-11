@@ -605,6 +605,7 @@ int start_skipdbv2(void);
 #endif
 int start_services_once(int is_ap_mode, int *fatal_rollback_status);
 void services_set_upnp_boot_start_allowed(int allow_upnp_start);
+void services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start);
 int stop_services(int stopall);
 int stop_services_lan_wan(void);
 int stop_misc(void);

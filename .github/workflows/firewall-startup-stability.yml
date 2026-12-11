@@ -308,7 +308,10 @@ jobs:
           assert "test_firewall_failure_degrades_router_readiness" in startup_test
 
           assert "test_upnp_boot_requires_verified_wan_and_firewall_prerequisites" in startup_test
+          assert "test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites" in startup_test
           assert "firewall_startup_policy_upnp_boot_allowed" in policy
+          assert "firewall_startup_policy_vpn_boot_allowed" in policy
+          assert "vpn_server_start_allowed = firewall_startup_policy_vpn_boot_allowed(" in startup
           assert "int start_services_once(int is_ap_mode, int *fatal_rollback_status);" in rc_header
           assert "void services_set_upnp_boot_start_allowed(int allow_upnp_start);" in rc_header
           assert "upnp_start_allowed = firewall_startup_policy_upnp_boot_allowed(" in startup
@@ -321,6 +324,7 @@ jobs:
           assert "is_ap_mode, firewall_startup_status, wan_start_status);" in startup_compact_for_upnp
           assert "boot_services_status, wan_start_status" in startup_compact_for_upnp
           assert "services_set_upnp_boot_start_allowed(upnp_start_allowed);" in startup
+          assert "services_set_vpn_server_boot_start_allowed(vpn_server_start_allowed);" in startup
           startup_compact_for_services = " ".join(startup.split())
           assert (
               "int service_start_status = start_services_once( is_ap_mode, "
@@ -331,10 +335,19 @@ jobs:
               "notify_leds_detect_link()"
           )
           assert "static int upnp_boot_start_allowed = 1;" in services
+          assert "static int vpn_server_boot_start_allowed;" in services
           assert "services_set_upnp_boot_start_allowed(int allow_upnp_start)" in services
+          assert "services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start)" in services
           service_start = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
           assert "if (upnp_boot_start_allowed)" in service_start
           assert "start_upnp()" in service_start
+          assert "if (vpn_server_boot_start_allowed)" in service_start
+          assert service_start.count("start_vpn_server()") == 1
+          vpn_start_guard = service_start.index("if (vpn_server_boot_start_allowed)")
+          vpn_start_call = service_start.index("start_vpn_server()", vpn_start_guard)
+          vpn_start_denial = service_start.index("} else if (!is_ap_mode)", vpn_start_guard)
+          assert vpn_start_guard < vpn_start_call < vpn_start_denial
+          assert "VPN server boot startup skipped: firewall/WAN prerequisites were not verified" in service_start
           deny_branch = service_start[service_start.index("} else {", service_start.index("if (upnp_boot_start_allowed)")):]
           assert "stop_upnp()" in deny_branch
           assert "boot firewall/WAN prerequisites were not verified" in deny_branch

@@ -83,16 +83,36 @@ firewall_startup_policy_allows_wan_checked(int firewall_enable_read_status,
 }
 
 /*
- * UPnP can install externally reachable mappings. Its boot daemon must not
- * start unless WAN and firewall startup both completed without errors.
+ * Remote-facing daemons must not start until the router's firewall and WAN
+ * prerequisites have been verified. AP mode has no router-side WAN service.
  */
+static int
+firewall_startup_policy_remote_service_boot_allowed(int is_ap_mode,
+                                                     int firewall_startup_status,
+                                                     int wan_start_status)
+{
+	return !is_ap_mode && firewall_startup_status == 0 &&
+		wan_start_status == 0;
+}
+
+/* UPnP installs externally reachable mappings. */
 static int
 firewall_startup_policy_upnp_boot_allowed(int is_ap_mode,
                                            int firewall_startup_status,
                                            int wan_start_status)
 {
-	return !is_ap_mode && firewall_startup_status == 0 &&
-		wan_start_status == 0;
+	return firewall_startup_policy_remote_service_boot_allowed(
+		is_ap_mode, firewall_startup_status, wan_start_status);
+}
+
+/* VPN listeners also expose remote entry points and share the same boot gate. */
+static int
+firewall_startup_policy_vpn_boot_allowed(int is_ap_mode,
+                                         int firewall_startup_status,
+                                         int wan_start_status)
+{
+	return firewall_startup_policy_remote_service_boot_allowed(
+		is_ap_mode, firewall_startup_status, wan_start_status);
 }
 
 #endif

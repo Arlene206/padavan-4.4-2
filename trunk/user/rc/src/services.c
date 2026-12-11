@@ -53,13 +53,21 @@
 #include "detached_exec_start.h"
 #endif
 
-/* Boot-only gate set by init_router() after firewall/WAN readiness is known. */
+/* Boot-only gates set by init_router() after firewall/WAN readiness is known. */
 static int upnp_boot_start_allowed = 1;
+/* Fail closed until PID 1 explicitly verifies the remote-service prerequisites. */
+static int vpn_server_boot_start_allowed;
 
 void
 services_set_upnp_boot_start_allowed(int allow_upnp_start)
 {
 	upnp_boot_start_allowed = allow_upnp_start != 0;
+}
+
+void
+services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start)
+{
+	vpn_server_boot_start_allowed = allow_vpn_server_start != 0;
 }
 
 static int optional_daemon_start_status(const char *service_name, const char *process_name);
@@ -3817,12 +3825,20 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #if defined(APP_SSHD)
 	start_status = rc_first_service_start_status(start_status, start_sshd());
 #endif
-	{
+	if (vpn_server_boot_start_allowed) {
 		int vpn_start_status = start_vpn_server();
+
 		if (vpn_start_status != 0)
 			logmessage(LOGNAME, "VPN server boot startup failed (status=%d)",
 				   vpn_start_status);
 		start_status = rc_first_service_start_status(start_status, vpn_start_status);
+	} else if (!is_ap_mode) {
+		/*
+		 * Unlike LAN-only helpers, VPN listeners expose remote entry points.
+		 * Do not launch them with an unverified firewall or WAN state.
+		 */
+		logmessage(LOGNAME,
+			   "VPN server boot startup skipped: firewall/WAN prerequisites were not verified");
 	}
 	start_status = rc_first_service_start_status(start_status, start_watchdog());
 	start_status = rc_first_service_start_status(start_status, start_gpio_btn());

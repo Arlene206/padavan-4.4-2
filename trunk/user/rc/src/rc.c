@@ -4181,6 +4181,7 @@ init_router(void)
 	int boot_modules_status, boot_services_status;
 	int rwfs_mount_status;
 	int firewall_startup_status = 0, upnp_start_allowed;
+	int vpn_server_start_allowed;
 	int wireless_auth_rollback_status = 0;
 	int switch_wan_status = EIO;
 	int wan_start_status = 0;
@@ -4537,6 +4538,9 @@ init_router(void)
 		}
 	}
 
+	vpn_server_start_allowed = firewall_startup_policy_vpn_boot_allowed(
+		is_ap_mode, firewall_startup_status, wan_start_status);
+	services_set_vpn_server_boot_start_allowed(vpn_server_start_allowed);
 	upnp_start_allowed = firewall_startup_policy_upnp_boot_allowed(
 		is_ap_mode, firewall_startup_status, wan_start_status);
 	services_set_upnp_boot_start_allowed(upnp_start_allowed);
