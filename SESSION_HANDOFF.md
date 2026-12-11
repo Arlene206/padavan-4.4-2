@@ -1,11 +1,16 @@
-<!-- SESSION-UPDATE-2026-12-11-R14 -->
-# 2026-12-11 Session Handoff (R14; SQM QoS failed-start rollback)
+<!-- SESSION-UPDATE-2026-12-11-R15 -->
+# 2026-12-11 Session Handoff (R15; SQM QoS failed-start rollback)
 
 ## Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
 - All engineering changes and commits stay on main. No development branches, pull requests, force-push or changes to the frozen backup.
 - Each multi-file logical change uses one complete Git tree and one atomic commit, followed by a non-forced expected-SHA compare-and-swap of main.
 - Before context exhaustion, finish the current safe slice, record exact commit and CI state, and leave the next concrete task. Do not ask the user what to do next.
+
+## Mandatory handoff checkpoint
+- Every session must inspect live main, this handoff, the roadmap and relevant exact-head Actions before ending.
+- The checkpoint is mandatory; a document edit is conditional.
+- If the facts and first action remain accurate, leave the files untouched; do not create no-op commits.
 
 ## Current repository state
 - Repository: Arlene206/padavan-4.4-2; active development branch: main.
@@ -31,6 +36,7 @@ SQM QoS startup/teardown has been hardened across the recent source sequence:
 - tests/start_status.sh injects an IFB-query failure (status 46) and proves no guessed-name lookup or cleanup occurs, the recovery marker remains, and the original start status 17 is returned. Existing known-DEV, existing-IFB and successful-empty-query fallback cases remain in the test.
 
 ## Verification state
+- Previous main SHA 1ba0f5a1ce1e524e4a6b5591786064eff1191fb8: SQM workflow #48759641764 failed at shell syntax because the inserted test block had split the existing empty-association assertion; AI handoff #48759641933 failed because the R14 rewrite omitted the mandatory end-of-session checkpoint. This follow-up rebuilds start_status.sh from the complete parent fixture and restores the required checkpoint contract. These were test/documentation failures; the production start-sqm guard remains in place.
 - On parent SHA 3f35f1bcd511257278d9145a7e90fa4a159943b0, exact-SHA SQM regression #48759383040, Process inventory #48759383167 and XY-C1 #48759383078 were IN_PROGRESS at the last poll. The new main commit in this checkpoint changes start-sqm and its regression, so its own exact-SHA SQM, Process inventory and XY-C1 push runs are the required checks.
 - The immediately preceding production source SHA 58d43cb01b0913775943e3611c7711f366235f9e had SQM lifecycle regression #48758965465 PASS and Process inventory #48758965477 PASS. Its XY-C1 #48758965482 was IN_PROGRESS (Build active, TRX and artifact pending); do not infer L3 from it.
 - An earlier SQM failure is understood: run #48758099039 on fd0bc6f failed in the test harness because profile_start_failure.sh sourced defaults under nounset while SCRIPT was unset. 9a881f4e4afecbc49001ea664d475852a1d22647 disabled nounset around defaults sourcing; bdabda74afe10776c39af9a78e2a13337e153272 set SCRIPT to the current profile. The later SQM run on 58d43 passed. This was a harness failure, not a product-source runtime failure.
@@ -38,7 +44,7 @@ SQM QoS startup/teardown has been hardened across the recent source sequence:
 - No host/local test result is claimed for this session slice until Actions finish. A PENDING run does not block independent safe code work.
 
 ## Exact first action for the next GPT
-1. Fetch live main and inspect the exact-SHA push workflows triggered by this checkpoint: SQM QoS lifecycle, Process inventory and XY-C1. For XY-C1, confirm Build XY-C1, TRX verification and artifact upload all pass on the same product-source SHA before recording L3.
+1. Fetch live main and inspect the exact-SHA push workflows triggered by this correction: SQM QoS lifecycle, AI handoff documentation, Process inventory and XY-C1 (plus any other triggered checks). For XY-C1, confirm Build XY-C1, TRX verification and artifact upload all pass on the same product-source SHA before recording L3.
 2. If any workflow fails, inspect the first causal failing step and logs, fix the underlying issue with a focused regression, and push one atomic commit using the latest main SHA as the expected parent.
 3. When all checks pass, record L3 only for the exact production source SHA used by the successful Build/TRX/artifact run. Keep physical-router L4 NOT VERIFIED.
 4. Continue with a distinct caller-backed P1 item from REFACTOR_ROADMAP.md. Do not repeat completed SQM, BCrelay, storage nested-mount/canonical-path, RC LAN restart, WDS/APCLI/DBDC, WAN6, PID1 setsid or start_services_once()/init_router() audits without new evidence.

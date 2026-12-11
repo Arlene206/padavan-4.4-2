@@ -1,3 +1,12 @@
+## 2026-12-11 — Repair SQM rollback regression splice and restore handoff checkpoint contract
+
+- The R14 source guard commit was correct, but its start_status.sh insertion had split the existing successful-empty IFB fallback assertion, causing SQM #48759641764 to fail at shell syntax. Rebuilt the test from the complete parent fixture, kept the empty-result fallback assertion intact, and added the failed-query/no-cleanup/recovery-marker regression.
+- AI handoff check #48759641933 also caught that the R14 checkpoint had omitted the mandatory end-of-session accuracy checkpoint. Restored the required section and retained the exact-SHA validation boundary.
+- Both failures were identified from their actual Actions job logs. This correction changes the test harness and handoff only; the start-sqm production guard remains in the preceding main commit. New exact-head SQM, AI handoff, Process and XY-C1 runs must be checked after this commit.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Fail closed when SQM startup rollback cannot verify IFB association
 
 - start-sqm previously ignored a nonzero get_ifb_associated_with_if() status when sqm_start failed before populating DEV. An unreadable or unrecognized tc filter snapshot was then treated like an empty result, and rollback could delete the interface-derived IFB despite lacking evidence that it belonged to this shaper.
