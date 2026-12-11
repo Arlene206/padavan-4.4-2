@@ -1,3 +1,13 @@
+## 2026-12-11 — Verify xTun firmware CI L3 on exact production SHA
+
+- XY-C1 run #48783642659 for exact production/test SHA `378994b853edcff3849180670ea6f80ef6eb3d31` completed SUCCESS. `Build XY-C1`, `Verify TRX output` and artifact upload all concluded SUCCESS; non-expired artifact #16523736436 (`XY-C1-firmware-378994b853edcff3849180670ea6f80ef6eb3d31`) is 13,001,543 bytes.
+- xTun lifecycle #48783642699 and Process inventory #48783642455 had already passed on the same SHA. Firmware CI L3 is now VERIFIED for this exact source; physical-router L4 remains NOT VERIFIED.
+- The prior docs checkpoint commit `ef65214083d9d8622c2fbce5367dc6d2e7eddb95` passed all eight triggered exact-head documentation/related suites, including AI handoff #48785212497 and workflow-size guard #48785212418.
+- Updated the xTun roadmap row to L3 and changed the next handoff task to the next distinct caller-backed P1 item. No local compile or hardware test claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Fix xTun empty-DNS startup and checkpoint DDNSTO L3
 
 - Found a startup/teardown asymmetry in `trunk/user/xTun/xTun.sh`: teardown skipped DNS route deletion for an empty optional `DNS`, but startup still queried routes and attempted `ip route add "$DNS"`. An empty setting could therefore fail after earlier tunnel setup work. Commit `378994b853edcff3849180670ea6f80ef6eb3d31` guards DNS-specific route discovery/addition; its regression proves empty DNS does not trigger route discovery or an empty destination and that the tunnel default route remains installed.
