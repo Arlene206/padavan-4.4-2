@@ -168,7 +168,12 @@ igmp_bridge_gate = igmpproxy_start_compact.index(
 )
 igmp_listener_start = igmpproxy_start_compact.index("start_udpxy_locked(wan_ifname)")
 assert igmp_proxy_stop < igmp_bridge_gate < igmp_listener_start
-assert "int bridge_config_status" in igmpproxy_start_compact
+igmp_signature_start = net.index(
+    "start_igmpproxy_with_settings_locked(char *wan_ifname,"
+)
+igmp_signature_end = net.index("{", igmp_signature_start)
+igmp_signature = " ".join(net[igmp_signature_start:igmp_signature_end].split())
+assert "int bridge_config_status" in igmp_signature
 assert "start_xupnpd_locked(wan_ifname)" in igmpproxy_start_compact
 assert "if (interface_status != 0)" in igmpproxy_start_compact
 
