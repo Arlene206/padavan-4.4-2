@@ -2856,6 +2856,10 @@ full_restart_lan(void)
 		lan_restart_record_status(&restart_status,
 					  "restore VPN after unsafe DNSMasq stop",
 					  restart_vpn_server());
+		/* UPnP was stopped before DNSMasq; restore it on this no-LAN-change rollback. */
+		lan_restart_record_status(&restart_status,
+					  "restore MiniUPnP after unsafe DNSMasq stop",
+					  start_upnp());
 		if (log_remote && rc_service_restart_after_stop(logger_stop_status))
 			lan_restart_record_status(&restart_status,
 						  "restore logger after unsafe DNSMasq stop",
