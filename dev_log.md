@@ -1,3 +1,12 @@
+## 2026-12-11 — Repair Process regression workflow indentation
+
+- The normalized LAN startup contract edit in parent `3a99deeb042d5bd580616ab77799b2c3583ac06a` accidentally omitted the heredoc's YAML block indentation on its assertion line. Actions run #48779499661 was registered as a failed workflow-file validation with no regression job returned.
+- Restore the exact indentation while retaining the whitespace-normalized assertion that verifies config_bridge → first-error aggregation → return ordering in `start_lan()`. This is a workflow-only correction; no production C behavior changes.
+- Parent SHA: `3a99deeb042d5bd580616ab77799b2c3583ac06a`. New Process and AI exact-head checks pending. XY-C1 #48778365064 on production source SHA `1a9f74a` was still in Build XY-C1; TRX/artifact pending. No local tests, firmware L3 or router L4 claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Make LAN startup integration contract whitespace-stable
 
 - Exact checker commit `ae3ee999881e6d76c9913547a9e3a8eed9a5ca3b` fixed the standalone IGMP helper argument/readiness assertions. Its Process regression #48778594881 reached the inline LAN startup integration step, then failed at line 310 on the `start_lan()` bridge-result aggregation source contract.
