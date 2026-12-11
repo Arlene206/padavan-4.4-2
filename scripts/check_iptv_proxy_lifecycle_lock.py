@@ -83,11 +83,25 @@ wrappers = (
 )
 for signature, internal, operation in wrappers:
     entry = body(NET, signature)
-    ordered(entry, "net_iptv_proxy_lifecycle_lock_acquire(", internal,
-            "net_iptv_proxy_lifecycle_lock_finish(")
+    if signature == "start_iptv_proxies(char *wan_ifname)":
+        # This entry point has a fail-closed bridge-readiness return while
+        # retaining the lifecycle lock, followed by the normal start/finish.
+        ordered(entry,
+                "net_iptv_proxy_lifecycle_lock_acquire(",
+                "iptv_proxy_bridge_start_status(",
+                "return net_iptv_proxy_lifecycle_lock_finish(lock_fd, readiness_status",
+                internal,
+                "return net_iptv_proxy_lifecycle_lock_finish(lock_fd, status")
+        assert "if (readiness_status != 0)" in entry
+    else:
+        ordered(entry, "net_iptv_proxy_lifecycle_lock_acquire(", internal,
+                "net_iptv_proxy_lifecycle_lock_finish(")
     assert operation in entry
 
 proxy_set = body(NET, "start_iptv_proxies(char *wan_ifname)")
+assert "iptv_proxy_bridge_start_status(0, lan_interface_readiness_status())" in proxy_set
+assert proxy_set.index("iptv_proxy_bridge_start_status(") < proxy_set.index("start_udpxy_locked(wan_ifname)")
+assert "if (readiness_status != 0)" in proxy_set
 assert "start_udpxy_locked(wan_ifname)" in proxy_set
 assert "start_xupnpd_locked(wan_ifname)" in proxy_set
 assert "rc_first_service_start_status(" in proxy_set
