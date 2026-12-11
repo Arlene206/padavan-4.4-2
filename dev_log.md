@@ -1,3 +1,14 @@
+## 2026-12-11 — Fail closed when Adbyby restart cannot read checked NVRAM state
+
+- `adbyby_refresh_nvram_state` used legacy `nvram get` for the enable selector and the rest of the restart snapshot. A backend read failure that the legacy getter presents as an empty value could pass the existing empty-selector allowance; restart would then stop the running daemon and treat the service as disabled.
+- Switched all eight lifecycle snapshot reads to `nvram get_checked`, preserving the backend status before transient-state writes or daemon teardown.
+- Extended `tests/lifecycle_lock.sh` to make the legacy getter succeed with an enabled value while the checked selector read fails with status 41. The regression requires status 41 to propagate and verifies there are no NVRAM writes, stop calls or replacement starts. Existing stop cleanup on read failure remains covered.
+- Updated the source checker to require checked reads for all eight values and the regression marker. The existing Adbyby workflow already includes this test and checker.
+- Parent main SHA: bbef7e1de7b36e41cd5e46952e19f3f8f40bca30. Exact-SHA Adbyby configuration/lifecycle, Process inventory and XY-C1 Actions are pending for the new commit. No local checkout/runtime test is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Restore exact cross-session handoff contract headings
 
 - AI handoff run #48759882266 on 37c044f failed because the handoff used a second-level cross-session heading, omitted the literal phrase “one atomic main commit”, and labelled the verification section “Verification state”. The validator requires the exact heading and wording, in addition to the end-of-session checkpoint that was restored in R15.

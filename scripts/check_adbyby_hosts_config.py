@@ -146,12 +146,16 @@ require('case "$adbyby_enable" in' in refresh_nvram_state and
         "''|0|1)" in refresh_nvram_state and
         "Invalid adbyby_enable selector; refusing to change service state." in refresh_nvram_state and
         "return 22" in refresh_nvram_state and
-        all(f"$(nvram get {key}) || return $?" in refresh_nvram_state for key in (
+        all(f"$(nvram get_checked {key}) || return $?" in refresh_nvram_state for key in (
+            "adbyby_enable", "adbyby_ip_x", "adbyby_rules_x", "adbyby_set",
+            "http_username", "adbyby_update", "adbyby_update_hour", "adbyby_update_min")) and
+        not any(f"$(nvram get {key})" in refresh_nvram_state for key in (
             "adbyby_enable", "adbyby_ip_x", "adbyby_rules_x", "adbyby_set",
             "http_username", "adbyby_update", "adbyby_update_hour", "adbyby_update_min")),
-        "Adbyby must reject invalid enable values and preserve each NVRAM read error status")
-require("Adbyby invalid enable selectors preserve existing service: PASS" in lifecycle_test,
-        "Adbyby lifecycle regression must cover malformed selectors without NVRAM or process side effects")
+        "Adbyby must reject invalid enable values and preserve checked NVRAM backend read errors")
+require("Adbyby invalid enable selectors preserve existing service: PASS" in lifecycle_test and
+        "Adbyby restart preserves existing daemon on checked selector read failure: PASS" in lifecycle_test,
+        "Adbyby lifecycle regression must cover malformed selectors and checked NVRAM failures without process side effects")
 
 require("/etc/storage/dnsmasq/dnsmasq.conf" in helper and
         "$PROG_PATH/hosts" in helper,

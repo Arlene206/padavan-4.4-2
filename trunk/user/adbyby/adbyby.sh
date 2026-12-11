@@ -23,7 +23,9 @@ ADBYBY_PROC_ROOT='/proc'
 # Read mutable settings only after the lifecycle lock is held.
 adbyby_refresh_nvram_state()
 {
-	adbyby_enable=$(nvram get adbyby_enable) || return $?
+	# A legacy "nvram get" may turn an unavailable backend into an empty
+	# string. Use the checked form so restart cannot treat UNKNOWN as disabled.
+	adbyby_enable=$(nvram get_checked adbyby_enable) || return $?
 	case "$adbyby_enable" in
 		''|0|1) ;;
 		*)
@@ -31,13 +33,13 @@ adbyby_refresh_nvram_state()
 			return 22
 			;;
 	esac
-	adbyby_ip_x=$(nvram get adbyby_ip_x) || return $?
-	adbyby_rules_x=$(nvram get adbyby_rules_x) || return $?
-	adbyby_set=$(nvram get adbyby_set) || return $?
-	http_username=$(nvram get http_username) || return $?
-	adbyby_update=$(nvram get adbyby_update) || return $?
-	adbyby_update_hour=$(nvram get adbyby_update_hour) || return $?
-	adbyby_update_min=$(nvram get adbyby_update_min) || return $?
+	adbyby_ip_x=$(nvram get_checked adbyby_ip_x) || return $?
+	adbyby_rules_x=$(nvram get_checked adbyby_rules_x) || return $?
+	adbyby_set=$(nvram get_checked adbyby_set) || return $?
+	http_username=$(nvram get_checked http_username) || return $?
+	adbyby_update=$(nvram get_checked adbyby_update) || return $?
+	adbyby_update_hour=$(nvram get_checked adbyby_update_hour) || return $?
+	adbyby_update_min=$(nvram get_checked adbyby_update_min) || return $?
 	wan_mode="$adbyby_set"
 }
 adbyby_restart_dhcpd()

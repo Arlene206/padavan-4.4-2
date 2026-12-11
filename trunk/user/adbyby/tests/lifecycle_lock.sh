@@ -30,10 +30,17 @@ logger() { :; }
 nvram_fail_entry=""
 nvram_fail_status=37
 nvram_get_status=0
+nvram_checked_fail_entry=""
+nvram_checked_fail_status=41
 nvram() {
     case "$1" in
-        get)
+        get|get_checked)
             [ "$nvram_get_status" -eq 0 ] || return "$nvram_get_status"
+            if [ "$1" = "get_checked" ] &&
+               [ -n "$nvram_checked_fail_entry" ] &&
+               [ "$2" = "$nvram_checked_fail_entry" ]; then
+                return "$nvram_checked_fail_status"
+            fi
             case "$2" in adbyby_enable) printf '%s\n' "$test_enable" ;; *) printf '\n' ;; esac
             ;;
         set)
@@ -138,6 +145,23 @@ fi
 [ ! -s "$nvram_log" ] || fail "stop attempted resets after NVRAM read failure"
 nvram_get_status=0
 : > "$events"
+: > "$nvram_log"
+test_enable=1
+nvram_checked_fail_entry="adbyby_enable"
+nvram_checked_fail_status=41
+if adbyby_lifecycle_lock_run restart 2; then
+    fail "restart treated a failed checked enable read as a disabled service"
+else
+    status=$?
+    [ "$status" -eq 41 ] || fail "restart changed checked NVRAM read status to $status"
+fi
+[ ! -s "$events" ] || fail "restart stopped or started the daemon after checked enable read failure"
+[ ! -s "$nvram_log" ] || fail "restart reset transient NVRAM after checked enable read failure"
+nvram_checked_fail_entry=""
+echo "Adbyby restart preserves existing daemon on checked selector read failure: PASS"
+
+: > "$events"
+: > "$nvram_log"
 test_enable=1
 adbyby_lifecycle_lock_run restart 2 || fail "restart failed"
 [ "$(cat "$events")" = "$(printf 'close-begin\nclose-end\nstart')" ] || fail "restart was not one stop/start transaction"
