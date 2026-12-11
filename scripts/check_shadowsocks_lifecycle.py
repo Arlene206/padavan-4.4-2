@@ -339,6 +339,27 @@ require("ss_process_pid_count()" in helper and
         "awk '{ count += NF } END { print count + 0 }'" in helper,
         "startup readiness must count validated PIDs and preserve UNKNOWN")
 
+cgroup_setup = shell_function(script, "cgroups_init")
+cgroup_attach = shell_function(script, "ss_cgroup_attach_worker")
+require("SS_CGROUPS_ENABLED=unknown" in script and
+        "SS_CGROUPS_READY=0" in script and
+        'if ss_cgroups_enabled=$(nvram get ss_cgroups); then' in cgroup_setup and
+        "SS_CGROUPS_ENABLED=1" in cgroup_setup and
+        "SS_CGROUPS_READY=1" in cgroup_setup,
+        "cgroup selection and setup completion must be checked and snapshotted before worker launch")
+require('case "${SS_CGROUPS_ENABLED:-unknown}:${SS_CGROUPS_READY:-0}" in' in cgroup_attach and
+        '0:*) return 0 ;;' in cgroup_attach and
+        '1:1) ;;' in cgroup_attach and
+        'ss_cgroup_write_value 0 "/sys/fs/cgroup/cpu/$NAME/tasks"' in cgroup_attach and
+        'ss_cgroup_write_value 0 "/sys/fs/cgroup/memory/$NAME/tasks"' in cgroup_attach and
+        'return "$status"' in cgroup_attach,
+        "enabled cgroups must reject UNKNOWN/incomplete setup and propagate both task-file attachment errors")
+require("CPU cgroup attachment failure blocks worker launch" in test and
+        "memory cgroup attachment failure blocks worker launch" in test and
+        "unknown cgroup enable state blocks worker launch" in test and
+        "incomplete cgroup setup blocks worker launch" in test,
+        "detached worker regression must cover each cgroup assignment fail-closed branch")
+
 main_run_start = script.index("run_bin() {")
 main_run_end = script.index("\n\n# Keep filesystem operations", main_run_start)
 main_run = script[main_run_start:main_run_end]
@@ -347,8 +368,11 @@ require('if [ "$1" = "--wait-for" ]' in main_run and
         'process_name="${1##*/}"' in main_run and
         'expected_count=$((process_count + 1))' in main_run and
         'ss_wait_named_process_count "$process_name" "$expected_count" 5' in main_run and
+        'ss_cgroup_attach_worker' in main_run and
+        main_run.index('ss_cgroup_attach_worker') < main_run.index('exec "$@"') and
+        'nvram get ss_cgroups' not in main_run and
         'exec "$@"' in main_run,
-        "main launcher must verify the selected daemon process after exec")
+        "main launcher must attach a worker to configured cgroups before exec and verify its process")
 
 for label, start_token, end_token in (
     ("TCP", "start_redir_tcp() {", "\n\nstart_redir_udp() {"),

@@ -48,7 +48,11 @@ log() { record "log:$*"; printf '%s\n' "$*" >> "$LOG_FILE"; }
 nvram() {
 	case "$1:$2" in
 		get:ss_enable) echo 1 ;;
-		get:ss_cgroups) record cgroups_enabled_probe; echo "${MOCK_SS_CGROUPS:-0}" ;;
+		get:ss_cgroups)
+			record cgroups_enabled_probe
+			[ "${FAIL_CGROUPS_READ:-0}" -eq 0 ] || return "$FAIL_CGROUPS_READ"
+			echo "${MOCK_SS_CGROUPS:-0}"
+			;;
 		get:ss_cgoups_cpu_s) echo "${MOCK_CPU_LIMIT:-128}" ;;
 		get:ss_cgoups_mem_s) echo "${MOCK_MEM_LIMIT:-1048576}" ;;
 		get:global_server) echo "${MOCK_CONFIGURED_GLOBAL_SERVER:-$GLOBAL_SERVER}" ;;
@@ -117,6 +121,7 @@ reset() {
 	unset FAIL_RULES FAIL_CGROUPS FAIL_TCP FAIL_UDP FAIL_DNS FAIL_LOCAL
 	unset FAIL_WATCHCAT FAIL_AUTO_UPDATE FAIL_NVRAM_SET FAIL_DETECT
 	unset FAIL_CGROUP_MKDIR FAIL_CGROUP_CPU_WRITE FAIL_CGROUP_MEM_WRITE FAIL_CGROUP_READ
+	unset FAIL_CGROUPS_READ
 	unset MOCK_BACKUP_SERVER MOCK_UDP_RELAY_SERVER MOCK_CONFIGURED_GLOBAL_SERVER FAIL_BACKUP_READ
 	unset FAIL_PDNSD_READ FAIL_TUNNEL_READ FAIL_DNS_PROXY_STOP FAIL_DNS_PROXY_START
 	unset MOCK_PDNSD_ENABLE MOCK_TUNNEL_FORWARD
@@ -219,6 +224,16 @@ FAIL_WATCHCAT=1
 SOCKS5_ENABLE=local-node
 expect_firmware_restore_start_status 1 "local-only rollback preserves required-stage failure"
 [ "$SS_START_STATUS" -eq 1 ] || fail "failed local-only start lost its required-stage status"
+
+# An unreadable enable selector must not be mistaken for the "disabled" setting.
+reset
+MOCK_SS_CGROUPS=1
+FAIL_CGROUPS_READ=47
+expect_status 47 "resource-limit enable selector read failure"
+called cgroups_enabled_probe
+not_called cgroup_mkdir:/sys/fs/cgroup/cpu/shadowsocksr
+called start_redir_tcp
+[ "$SS_START_STATUS" -eq 47 ] || fail "cgroup selector failure was not retained as the required-stage error"
 
 # Resource-limit setup failure must not be silently reported as success.
 reset

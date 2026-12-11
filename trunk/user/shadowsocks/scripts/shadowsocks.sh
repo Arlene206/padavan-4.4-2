@@ -38,6 +38,10 @@ socks=""
 SS_RULES=/usr/bin/ss-rules
 [ -x /etc/storage/ss-rules ] && SS_RULES=/etc/storage/ss-rules
 
+# Set by cgroups_init(); UNKNOWN must never be treated as "disabled".
+SS_CGROUPS_ENABLED=unknown
+SS_CGROUPS_READY=0
+
 log() {
 	logger -t "$NAME" "$@"
 	echo "$(date "+%Y-%m-%d %H:%M:%S") $@" >> "/tmp/ssrplus.log"
@@ -125,9 +129,12 @@ run_bin() {
 	expected_count=$((process_count + 1))
 
 	(
-		if [ "$(nvram get ss_cgroups)" = "1" ]; then
-			echo 0 > /sys/fs/cgroup/cpu/$NAME/tasks
-			echo 0 > /sys/fs/cgroup/memory/$NAME/tasks
+		if ss_cgroup_attach_worker; then
+			:
+		else
+			cgroup_status=$?
+			log "Proxy worker launch blocked by cgroup attachment failure (status=$cgroup_status)"
+			exit "$cgroup_status"
 		fi
 		exec "$@" > /dev/null 2>&1
 	) &
@@ -164,9 +171,22 @@ cgroups_init() {
 	local mem_limit
 	local limit_bytes
 
-	if [ "$(nvram get ss_cgroups)" != "1" ]; then
+	local ss_cgroups_enabled
+
+	SS_CGROUPS_ENABLED=unknown
+	SS_CGROUPS_READY=0
+	if ss_cgroups_enabled=$(nvram get ss_cgroups); then
+		:
+	else
+		status=$?
+		log "Cannot read Shadowsocks cgroup enable selector (status=$status)"
+		return "$status"
+	fi
+	if [ "$ss_cgroups_enabled" != "1" ]; then
+		SS_CGROUPS_ENABLED=0
 		return 0
 	fi
+	SS_CGROUPS_ENABLED=1
 	if cpu_limit=$(nvram get ss_cgoups_cpu_s); then
 		:
 	else
@@ -213,12 +233,48 @@ cgroups_init() {
 	fi
 	[ -n "$limit_bytes" ] || return 1
 	if export GOMEMLIMIT="$limit_bytes"; then
+		SS_CGROUPS_READY=1
 		return 0
 	else
 		status=$?
 		return "$status"
 	fi
 }
+
+
+ss_cgroup_attach_worker() {
+	local status
+
+	case "${SS_CGROUPS_ENABLED:-unknown}:${SS_CGROUPS_READY:-0}" in
+		0:*) return 0 ;;
+		1:1) ;;
+		1:*)
+			log "Shadowsocks cgroup setup is incomplete; refusing to launch an unconstrained worker"
+			return 1
+			;;
+		*)
+			log "Shadowsocks cgroup enable state is unknown; refusing to launch an unconstrained worker"
+			return 2
+			;;
+	esac
+
+	if ss_cgroup_write_value 0 "/sys/fs/cgroup/cpu/$NAME/tasks"; then
+		:
+	else
+		status=$?
+		log "Cannot attach Shadowsocks worker to CPU cgroup (status=$status)"
+		return "$status"
+	fi
+	if ss_cgroup_write_value 0 "/sys/fs/cgroup/memory/$NAME/tasks"; then
+		:
+	else
+		status=$?
+		log "Cannot attach Shadowsocks worker to memory cgroup (status=$status)"
+		return "$status"
+	fi
+	return 0
+}
+
 
 cgroups_cleanup() {
 	cat /sys/fs/cgroup/cpu/$NAME/tasks > /sys/fs/cgroup/cpu/tasks

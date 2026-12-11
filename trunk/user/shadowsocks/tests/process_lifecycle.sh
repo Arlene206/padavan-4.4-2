@@ -184,6 +184,7 @@ ipset() { return 0; }
 . "$TEST_DIR/../scripts/dnsmasq_config_lifecycle.sh"
 sed -n \
 	-e '/^run_bin() {/,/^}/p' \
+	-e '/^ss_cgroup_attach_worker() {/,/^}/p' \
 	-e '/^ss_find_executable() {/,/^}/p' \
 	-e '/^ss_start_chinadns_daemon() {/,/^}/p' \
 	-e '/^ss_restart_dhcpd() {/,/^}/p' \
@@ -198,6 +199,20 @@ sed -n \
 sed -n '/^ss_monitor_process_target() {/,/^}/p' \
 	"$TEST_DIR/../scripts/ss-monitor" >> "$TMP_DIR/dns-proxy-functions.sh"
 . "$TMP_DIR/dns-proxy-functions.sh"
+
+SS_CGROUPS_ENABLED=0
+SS_CGROUPS_READY=0
+CGROUP_ATTACH_LOG="$TMP_DIR/cgroup-attach.log"
+: > "$CGROUP_ATTACH_LOG"
+ss_cgroup_write_value() {
+	[ "$#" -eq 2 ] || return 2
+	printf '%s\n' "$2" >> "$CGROUP_ATTACH_LOG"
+	case "${FAIL_CGROUP_ATTACH:-}:$2" in
+		cpu:*/cpu/shadowsocksr/tasks) return 51 ;;
+		memory:*/memory/shadowsocksr/tasks) return 52 ;;
+	esac
+	return 0
+}
 
 # Replace the firmware RC entry point with an injected process-state model.
 DNSMASQ_MOCK_BIN="$TMP_DIR/bin/dnsmasq"
@@ -651,6 +666,50 @@ expect_status 1 "stuck monitor remains a stop failure" ss_stop_process_pattern '
 [ -d "$SS_PROC_ROOT/5115" ] || fail "stuck monitor fixture disappeared"
 grep -Fqx 'PID-TERM 5115' "$KILL_LOG" || fail "stuck monitor did not receive TERM"
 grep -Fqx 'PID-KILL 5115' "$KILL_LOG" || fail "stuck monitor did not receive KILL"
+
+# Configured CPU and memory limits are mandatory for every detached worker.
+# A task-file failure must stop the launch instead of quietly running unbounded.
+: > "$CGROUP_ATTACH_LOG"
+rm -f "$PROCESS_STATE_DIR/ssr-redir" "$PROCESS_STATE_DIR/ssr-redir.pids"
+SS_CGROUPS_ENABLED=1
+SS_CGROUPS_READY=1
+FAIL_CGROUP_ATTACH=cpu
+RUN_BIN_MODE=ready
+expect_status 1 "CPU cgroup attachment failure blocks worker launch" run_bin ssr-redir -c /tmp/test.json
+[ ! -f "$PROCESS_STATE_DIR/ssr-redir" ] || fail "worker launched after CPU cgroup attachment failed"
+grep -Fqx '/sys/fs/cgroup/cpu/shadowsocksr/tasks' "$CGROUP_ATTACH_LOG" ||
+	fail "CPU cgroup attachment was not attempted"
+if grep -Fq '/sys/fs/cgroup/memory/shadowsocksr/tasks' "$CGROUP_ATTACH_LOG"; then
+	fail "memory attachment continued after CPU attachment failed"
+fi
+
+: > "$CGROUP_ATTACH_LOG"
+unset FAIL_CGROUP_ATTACH
+FAIL_CGROUP_ATTACH=memory
+expect_status 1 "memory cgroup attachment failure blocks worker launch" run_bin ssr-redir -c /tmp/test.json
+[ ! -f "$PROCESS_STATE_DIR/ssr-redir" ] || fail "worker launched after memory cgroup attachment failed"
+grep -Fqx '/sys/fs/cgroup/cpu/shadowsocksr/tasks' "$CGROUP_ATTACH_LOG" ||
+	fail "CPU cgroup attachment was not attempted before memory"
+grep -Fqx '/sys/fs/cgroup/memory/shadowsocksr/tasks' "$CGROUP_ATTACH_LOG" ||
+	fail "memory cgroup attachment failure was not observed"
+
+: > "$CGROUP_ATTACH_LOG"
+unset FAIL_CGROUP_ATTACH
+SS_CGROUPS_ENABLED=unknown
+SS_CGROUPS_READY=0
+expect_status 1 "unknown cgroup enable state blocks worker launch" run_bin ssr-redir -c /tmp/test.json
+[ ! -s "$CGROUP_ATTACH_LOG" ] || fail "unknown cgroup state attempted task-file writes"
+[ ! -f "$PROCESS_STATE_DIR/ssr-redir" ] || fail "worker launched with unknown cgroup state"
+
+: > "$CGROUP_ATTACH_LOG"
+SS_CGROUPS_ENABLED=1
+SS_CGROUPS_READY=0
+expect_status 1 "incomplete cgroup setup blocks worker launch" run_bin ssr-redir -c /tmp/test.json
+[ ! -s "$CGROUP_ATTACH_LOG" ] || fail "incomplete cgroup setup attempted task-file writes"
+[ ! -f "$PROCESS_STATE_DIR/ssr-redir" ] || fail "worker launched with incomplete cgroup setup"
+
+SS_CGROUPS_ENABLED=0
+SS_CGROUPS_READY=0
 
 # Count delta prevents an existing sibling from masking a failed worker launch.
 : > "$PROCESS_STATE_DIR/ssr-redir"
