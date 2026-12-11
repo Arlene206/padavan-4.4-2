@@ -1136,10 +1136,12 @@ ssp_run_pppoe_detect() {
 ssp_start() {
 	local stage_status
 	local local_server
+	local cgroups_init_attempted=0
 
 	SS_START_STATUS=0
 	ss_enable=`nvram get ss_enable`
 	if rules; then
+		cgroups_init_attempted=1
 		if cgroups_init; then
 			:
 		else
@@ -1174,6 +1176,17 @@ ssp_start() {
 
 	if local_server=$(nvram get socks5_enable); then
 		if [ -n "$local_server" ] && [ "$local_server" != "nil" ]; then
+			# Local-only mode skips rules(), but local SOCKS workers still need
+			# the same cgroup snapshot and resource-limit setup as global workers.
+			if [ "$cgroups_init_attempted" -eq 0 ]; then
+				cgroups_init_attempted=1
+				if cgroups_init; then
+					:
+				else
+					stage_status=$?
+					ssp_record_start_failure "resource limits" "$stage_status"
+				fi
+			fi
 			if start_local; then
 				:
 			else

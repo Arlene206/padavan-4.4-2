@@ -191,7 +191,7 @@ FAIL_RULES=12
 expect_status 12 "firewall policy failure propagates"
 called start_local
 called start_watchcat
-not_called cgroups_enabled_probe
+called cgroups_enabled_probe
 not_called start_redir_tcp
 if grep -Fq '已启动科学上网' "$LOG_FILE"; then fail "reported success after firewall failure"; fi
 
@@ -213,6 +213,7 @@ GLOBAL_SERVER=nil
 FAIL_RULES=1
 SOCKS5_ENABLE=local-node
 expect_firmware_restore_start_status 0 "healthy local-only rollback start"
+called cgroups_enabled_probe
 called start_local
 called start_watchcat
 [ "$SS_START_STATUS" -eq 0 ] || fail "healthy local-only start recorded a required-stage failure"
@@ -223,6 +224,7 @@ FAIL_RULES=1
 FAIL_WATCHCAT=1
 SOCKS5_ENABLE=local-node
 expect_firmware_restore_start_status 1 "local-only rollback preserves required-stage failure"
+called cgroups_enabled_probe
 [ "$SS_START_STATUS" -eq 1 ] || fail "failed local-only start lost its required-stage status"
 
 # An unreadable enable selector must not be mistaken for the "disabled" setting.

@@ -641,6 +641,13 @@ require('if [ "$SS_START_STATUS" -eq 0 ]; then' in startup and
 require('[ -n "$local_server" ] && [ "$local_server" != "nil" ]' in startup and
         'if [ "$GLOBAL_SERVER" != "nil" ]; then' in startup,
         "disabled local-only/global server paths must not become false startup-stage failures")
+local_cgroup_fallback = startup.index('if [ "$cgroups_init_attempted" -eq 0 ]; then')
+local_start = startup.index("if start_local; then")
+require(local_cgroup_fallback < local_start and
+        startup.rfind("if cgroups_init; then", 0, local_start) > local_cgroup_fallback and
+        "local-only rollback start" in startup_test and
+        "called cgroups_enabled_probe" in startup_test[startup_test.index("healthy local-only rollback start"):startup_test.index("local-only rollback preserves required-stage failure")],
+        "local-only startup must initialize cgroups before launching its local SOCKS worker")
 require(startup.rfind('[ "$SS_START_STATUS" -ne 0 ] && return "$SS_START_STATUS"') >
         startup.index('if ssp_run_pppoe_detect; then'),
         "return the first required failure after WAN reconciliation")
