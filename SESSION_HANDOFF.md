@@ -50,7 +50,7 @@ USB storage #48719398444 与 AI handoff #48719398504 已在本 SHA 验证成功�
 ## Mandatory handoff checkpoint
 Mandatory handoff checkpoint
 The checkpoint is mandatory; a document edit is conditional.
-Every session MUST inspect the live repository state and compare it with this handoff before ending. Relevant exact-head Actions changing from PENDING to PASS/FAIL are checkpoint information. If all checkpoint facts and the first action remain accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit. PENDING is not a gate on independent work.
+Every session MUST inspect the live repository state and compare it with this handoff before ending. Relevant exact-head Actions changing from PENDING to PASS/FAIL are checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit. PENDING is not a gate on independent work.
 
 ## Historical record
 - R7 及更早接力正文保存在 Git 历史中；旧 handoff shard 索引仍由 `docs/handoffs/INDEX.md` 管理。此根文件只保留当前权威状态，避免重复堆叠旧章节和超过 64 KiB 限制。

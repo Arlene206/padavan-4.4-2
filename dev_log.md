@@ -1,7 +1,7 @@
 ## 2026-12-11 — Restore mandatory handoff checkpoint contract after R8 validation
 
 - Exact R8 documentation workflow #48719835410 failed because the rewritten root handoff contained a checkpoint subsection but omitted the validator's required literal contract: `Mandatory handoff checkpoint` plus `The checkpoint is mandatory; a document edit is conditional.`. This was a documentation-contract failure, not a source/test regression.
-- Restored the exact checkpoint marker and added the required cross-session atomic-commit/context-exhaustion wording. The new exact-head AI handoff run will validate this correction; do not claim it passed until Actions confirms it.
+- Restored the exact checkpoint marker and added the required cross-session atomic-commit/context-exhaustion wording. A contract cross-check also aligned the accuracy condition verbatim with the validator's `are already accurate` requirement before the next exact-head run. The new AI handoff run must confirm the final text; do not claim it passed until Actions confirms it.
 
 ---
 
