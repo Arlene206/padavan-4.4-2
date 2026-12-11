@@ -226,7 +226,7 @@ ss_monitor_cgroup_read_value() {
 	[ "$#" -eq 1 ] || return 2
 	printf 'read:%s\n' "$1" >> "$MONITOR_CGROUP_LOG"
 	[ "${FAIL_MONITOR_CGROUP_READ:-0}" -eq 0 ] || return "$FAIL_MONITOR_CGROUP_READ"
-	printf '%s' "${MOCK_MONITOR_MEMORY_LIMIT:-1048576}"
+	printf '%s' "${MOCK_MONITOR_MEMORY_LIMIT-1048576}"
 }
 
 SS_CGROUPS_ENABLED=0
