@@ -43,6 +43,10 @@ if "pidfile_path_revalidation_rejects_replacements" not in pidfile_test:
     raise SystemExit("legacy pidfile signalling regression: FAIL: path replacement coverage missing")
 if "O_NOFOLLOW" not in pidfile_policy or "O_NONBLOCK" not in pidfile_policy:
     raise SystemExit("legacy pidfile open: FAIL: symlink/FIFO-safe flags are missing")
+if "O_CLOEXEC" not in pidfile_policy:
+    raise SystemExit("legacy pidfile open: FAIL: privileged descriptor is inheritable across exec")
+if "fcntl(fd, F_GETFD)" not in pidfile_test or "FD_CLOEXEC" not in pidfile_test:
+    raise SystemExit("legacy pidfile open regression: FAIL: close-on-exec flag is not tested")
 for marker in (
     "regular_pidfile_opens",
     "symlink_pidfile_is_rejected",

@@ -119,7 +119,7 @@ shutils_pidfile_open(const char *pidfile)
 		errno = EINVAL;
 		return -1;
 	}
-	return open(pidfile, O_RDONLY | O_NONBLOCK | O_NOFOLLOW);
+	return open(pidfile, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
 }
 
 #endif

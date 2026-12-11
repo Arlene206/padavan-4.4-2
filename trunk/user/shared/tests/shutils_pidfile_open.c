@@ -20,10 +20,14 @@ regular_pidfile_opens(const char *path)
 {
 	struct stat status;
 	int fd = shutils_pidfile_open(path);
+	int descriptor_flags;
 
 	assert(fd >= 0);
 	assert(fstat(fd, &status) == 0);
 	assert(S_ISREG(status.st_mode));
+	descriptor_flags = fcntl(fd, F_GETFD);
+	assert(descriptor_flags >= 0);
+	assert((descriptor_flags & FD_CLOEXEC) != 0);
 	assert(close(fd) == 0);
 }
 
