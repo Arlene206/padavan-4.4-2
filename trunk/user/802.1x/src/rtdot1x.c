@@ -30,6 +30,7 @@
 #include "radius_client.h"
 #include "config.h"
 #include "auth_startup_handshake.h"
+#include "auth_prefix_name_policy.h"
 #include "rtdot1x_frame_bounds_policy.h"
 
 static pid_t
@@ -726,7 +727,7 @@ int main(int argc, char *argv[])
 	c = (int)strlen(prefix_name);
 	if (c > 1)
 	{
-		if (isdigit(prefix_name[c-1]))
+		if (auth_prefix_last_byte_is_ascii_digit((unsigned char)prefix_name[c-1]))
 			prefix_name[c-1] = '\0';
 	}
 	else
