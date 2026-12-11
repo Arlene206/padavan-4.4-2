@@ -26,6 +26,18 @@ static void test_detached_child_must_be_present(void)
 	assert(crond_start_postcondition(0, (enum process_presence)99) == -1);
 }
 
+static void test_restart_configuration_is_preflighted(void)
+{
+	assert(crond_restart_action_for_configuration(EIO, 1) ==
+	       CROND_RESTART_ABORT);
+	assert(crond_restart_action_for_configuration(ENODATA, 0) ==
+	       CROND_RESTART_ABORT);
+	assert(crond_restart_action_for_configuration(0, 0) ==
+	       CROND_RESTART_STOP_ONLY);
+	assert(crond_restart_action_for_configuration(0, 1) ==
+	       CROND_RESTART_START);
+}
+
 static void test_restart_waits_for_complete_stop(void)
 {
 	assert(crond_restart_can_start(0));
@@ -39,6 +51,7 @@ int main(void)
 	test_timezone_setup_failure_blocks_startup();
 	test_launcher_failure_is_not_hidden();
 	test_detached_child_must_be_present();
+	test_restart_configuration_is_preflighted();
 	test_restart_waits_for_complete_stop();
 	puts("crond daemon startup and restart policy: PASS");
 	return 0;

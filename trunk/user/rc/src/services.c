@@ -804,7 +804,21 @@ crond_process_presence(int *scan_error)
 }
 
 static int
-start_crond_unlocked(void)
+crond_prepare_timezone_unlocked(void)
+{
+	int status = crond_timezone_setup_status(setenv_tz());
+
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "crond startup refused: timezone configuration failed (status=%d)",
+			   status);
+	}
+	return status;
+}
+
+static int
+start_crond_enabled_unlocked(int timezone_prepared)
 {
 	char *crond_argv[] = {
 		"/usr/sbin/crond",
@@ -813,17 +827,6 @@ start_crond_unlocked(void)
 	};
 	int launch_status, attempt, status, scan_error, preflight_status, launch_errno;
 	enum process_presence presence;
-
-	{
-		int enabled = 0;
-		int config_status = service_nvram_match_status(
-			"crond_enable", "1", 0, &enabled);
-
-		if (config_status != 0)
-			return config_status;
-		if (!enabled)
-			return 0;
-	}
 
 	/* Do not spawn a second scheduler when start is requested again. */
 	preflight_status = optional_daemon_start_status("crond", "crond");
@@ -848,13 +851,10 @@ start_crond_unlocked(void)
 		}
 	}
 
-	status = crond_timezone_setup_status(setenv_tz());
-	if (status != 0) {
-		errno = status;
-		logmessage(LOGNAME,
-			   "crond startup refused: timezone configuration failed (status=%d)",
-			   status);
-		return status;
+	if (!timezone_prepared) {
+		status = crond_prepare_timezone_unlocked();
+		if (status != 0)
+			return status;
 	}
 
 	/*
@@ -903,19 +903,54 @@ start_crond_unlocked(void)
 	return optional_daemon_rollback_failed_start("crond", -1, ETIMEDOUT);
 }
 
+
+static int
+start_crond_unlocked(void)
+{
+	int enabled = 0;
+	int config_status = service_nvram_match_status(
+		"crond_enable", "1", 0, &enabled);
+
+	if (config_status != 0)
+		return config_status;
+	if (!enabled)
+		return 0;
+	return start_crond_enabled_unlocked(0);
+}
+
+
 static int
 restart_crond_unlocked(void)
 {
-	int stop_status = stop_crond_unlocked();
+	int enabled = 0;
+	int config_status, timezone_status, stop_status;
+	enum crond_restart_action action;
 
+	config_status = service_nvram_match_status(
+		"crond_enable", "1", 0, &enabled);
+	action = crond_restart_action_for_configuration(config_status, enabled);
+	if (action == CROND_RESTART_ABORT)
+		return config_status;
+
+	/* Timezone setup is mandatory too; do not stop a working scheduler until
+	 * every checked restart prerequisite has succeeded. */
+	timezone_status = 0;
+	if (action == CROND_RESTART_START) {
+		timezone_status = crond_prepare_timezone_unlocked();
+		if (timezone_status != 0)
+			return timezone_status;
+	}
+
+	stop_status = stop_crond_unlocked();
 	if (!crond_restart_can_start(stop_status)) {
 		logmessage(LOGNAME, "refusing crond restart: previous daemon did not stop");
 		return stop_status;
 	}
 
-	return start_crond_unlocked();
+	if (action == CROND_RESTART_STOP_ONLY)
+		return 0;
+	return start_crond_enabled_unlocked(1);
 }
-
 /* POSIX record locks are process-associated; all three public operations
  * must share one lock, and restart must not release it between stop and start. */
 static int

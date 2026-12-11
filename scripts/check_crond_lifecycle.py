@@ -119,22 +119,26 @@ assert "service_wait_failure_status(status)" in wait_helper
 assert "errno = status;" not in wait_helper
 assert "return status;" not in wait_helper
 
-start = function_body(services, "start_crond_unlocked(void)")
-enable_read = start.index('"crond_enable", "1", 0, &enabled')
-config_failure = start.index("if (config_status != 0)", enable_read)
-disabled = start.index("if (!enabled)", config_failure)
-preflight = start.index("/* Do not spawn a second scheduler", disabled)
-disabled_section = start[disabled:preflight]
-assert "return config_status;" in start[config_failure:disabled]
+start = function_body(services, "start_crond_enabled_unlocked(int timezone_prepared)")
+start_wrapper = function_body(services, "start_crond_unlocked(void)")
+timezone_prepare = function_body(services, "crond_prepare_timezone_unlocked(void)")
+enable_read = start_wrapper.index('"crond_enable", "1", 0, &enabled')
+config_failure = start_wrapper.index("if (config_status != 0)", enable_read)
+disabled = start_wrapper.index("if (!enabled)", config_failure)
+disabled_section = start_wrapper[disabled:]
+assert "return config_status;" in start_wrapper[config_failure:disabled]
 assert "return 0;" in disabled_section
+assert "return start_crond_enabled_unlocked(0);" in start_wrapper
 assert "return 1;" not in disabled_section
-assert 'nvram_invmatch("crond_enable", "1")' not in start
-timezone_setup = start.index("crond_timezone_setup_status(setenv_tz())")
-timezone_gate = start.index("if (status != 0)", timezone_setup)
-timezone_return = start.index("return status;", timezone_gate)
+assert 'nvram_invmatch("crond_enable", "1")' not in start_wrapper
+timezone_setup = timezone_prepare.index("crond_timezone_setup_status(setenv_tz())")
+timezone_gate = timezone_prepare.index("if (status != 0)", timezone_setup)
+timezone_return = timezone_prepare.index("return status;", timezone_gate)
 launch_eval = start.index("launch_status = _eval(crond_argv")
-assert timezone_setup < timezone_gate < timezone_return < launch_eval
-assert "errno = status;" in start[timezone_gate:timezone_return]
+assert timezone_setup < timezone_gate < timezone_return
+assert "errno = status;" in timezone_prepare[timezone_gate:timezone_return]
+assert "if (!timezone_prepared)" in start
+assert "crond_prepare_timezone_unlocked()" in start
 assert "timezone configuration failed" in start[timezone_gate:timezone_return]
 launch_failure = function_body(start, "if (launch_status != 0)")
 assert 'optional_daemon_rollback_failed_start("crond", -1, launch_errno)' in launch_failure
@@ -171,12 +175,17 @@ assert 'errno = ETIMEDOUT;' in start
 assert 'return optional_daemon_rollback_failed_start("crond", -1, ETIMEDOUT);' in start
 
 restart = function_body(services, "restart_crond_unlocked(void)")
+restart_enable_read = restart.index('"crond_enable", "1", 0, &enabled')
+restart_action = restart.index("crond_restart_action_for_configuration(config_status, enabled)")
+restart_timezone = restart.index("crond_prepare_timezone_unlocked()")
 stop_call = restart.index("stop_status = stop_crond_unlocked();")
 gate = restart.index("crond_restart_can_start(stop_status)")
-launch = restart.index("return start_crond_unlocked();")
-assert stop_call < gate < launch
+launch = restart.index("return start_crond_enabled_unlocked(1);")
+assert restart_enable_read < restart_action < restart_timezone < stop_call < gate < launch
+assert "CROND_RESTART_ABORT" in restart and "CROND_RESTART_STOP_ONLY" in restart
 assert "refusing crond restart: previous daemon did not stop" in restart
 assert "return stop_status;" in restart
+assert "test_restart_configuration_is_preflighted" in (ROOT / "trunk/user/rc/src/tests/crond_daemon_policy.c").read_text()
 restart_public = function_body(services, "restart_crond(void)")
 assert "crond_lifecycle_lock_acquire()" in restart_public
 assert "restart_crond_unlocked()" in restart_public
