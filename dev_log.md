@@ -1,3 +1,10 @@
+## 2026-12-11 — Correct optional-daemon source checker function anchors
+
+- Exact process lifecycle run #48724212763 on `afb7257814ed477d18e078ee5320b831add0b348` passed the new optional-daemon GNU89/ASan/UBSan policy test and related RC regressions, then failed in `check_optional_app_start_status.py`: function extraction searched for the literal two-character sequence `\\n` before the definition.
+- Changed both function anchors to include the actual definition terminator `)\n{`, avoiding the forward declaration and selecting the implementation body unambiguously. No production code changed in this checker correction; exact-head rerun required.
+
+---
+
 ## 2026-12-11 — Include the string declarations used by the optional-daemon regression
 
 - A local source review immediately after the errno-preservation commit found the new test also calls `strcmp()`; added its required standard declaration so the workflow's GNU89/`-Werror` compile is self-contained.
