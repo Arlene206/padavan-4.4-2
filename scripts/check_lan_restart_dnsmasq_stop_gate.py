@@ -111,6 +111,13 @@ for required in (
     "PROCESS_PRESENCE_RUNNING",
     "PROCESS_PRESENCE_ABSENT",
     "PROCESS_PRESENCE_UNKNOWN",
+    "case PROCESS_PRESENCE_RUNNING:",
+    "case PROCESS_PRESENCE_ABSENT:",
+    "case PROCESS_PRESENCE_UNKNOWN:",
+):
+    assert required in restart, required
+
+for required in (
     "dnsmasq_scan_error > 0 ?",
     "dnsmasq_abort_errno = EBUSY;",
     "rc_service_restart_after_stop(logger_stop_status)",
