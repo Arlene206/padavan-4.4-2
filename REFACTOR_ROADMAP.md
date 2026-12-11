@@ -1,19 +1,7 @@
-## 2026-12-11 — LAN bridge readiness helper and rollback contracts validated
+## 2026-12-11 — Fail-closed IPTV bridge readiness
 
-- Production source `6868b29f21de62d01e1023a8009fdbb0555a4686` renames bridge restore selectors to `should_start_*`, avoiding C function-name shadowing. Exact-head LAN/wait #48774051020, DNSMasq #48774051148, WAN DHCP #48774051259, AI handoff #48774051329, Process inventory #48774050971, AP/router #48774051039 and NVRAM #48774050875 PASS.
-- Process lifecycle #48774051181 found a stale test expectation for direct bridge-daemon starts. Test-only commit `63ad5b9dfc501b883b38a170c865626eefb9540a` aligns the checker with the shared readiness helper; exact-head Process #48775132587, LLTD #48775132544 and HTTPD #48775132613 PASS.
-- XY-C1 #48774051179 on production SHA 6868 remains in Build; TRX verification and artifact upload are pending. Firmware L3 and physical-router L4 are not yet verified.
+- Bridge-bound IPTV listeners (igmpproxy, udpxy and xupnpd) now require successful bridge configuration and confirmed br0 readiness across AP boot, router/AP restart and standalone start paths. Existing WAN-route GNU89/ASan/UBSan tests and source checker validate this change; XY-C1 L3 pending.
 
-
-## 2026-12-11 — LAN restart now fails closed across all interface-bound stop stages
-
-- Production source SHA `647d114af7ef5a402d7c311f09250da8e13b20da` adds ordered stop-result gates for optional LAN daemons, MiniUPnP and DNSMasq before bridge teardown. A failed/unknown stop aborts before interface changes; rollback uses the existing VPN/firewall path and preserves the firewall-success gate for MiniUPnP.
-- `lan_restart_policy.h` tests logger/LLTD/infosvr/networkmap first-error selection with GNU89, ASan and UBSan in DNSMasq lifecycle workflow #48738812030: PASS. Process inventory #48738812337, Process lifecycle #48738812281, NVRAM #48738812217 and the WAN/HTTPD/firewall/wireless/AP-router/IPv6/LAN/switch/watchdog/Samba regressions on this exact SHA: PASS.
-- XY-C1 #48738811886 on the same source SHA: Build, TRX verification and artifact upload PASS. Artifact #16497519195, 13,001,446 bytes, SHA-256 `b7bbcfa1595075413cb04fadffc0c39b32ef48cf6a33c8955aed1a46b9de62cf`; TRX 13,048,107 bytes. L3 VERIFIED for `647d114` only; physical-router L4 remains NOT VERIFIED.
-- Documentation checkpoint: `d8e0574da6377cc4474b5da064ce88778e4dc89f` exact-head AI handoff validation #48739548749 PASS. The earlier `af8eb69` handoff validation failed on a missing end-of-session checkpoint clause; this was corrected in `d8e0574`.
-- Next: pursue a distinct P1 RC/PID 1 or service-lifecycle caller only when a reproducible status-propagation defect is found; avoid repeating the completed PID 1/boot aggregation review.
-
----
 ---
 ## 2026-12-10 — PID 1 notification queue race fixed; XY-C1 L3 verified
 

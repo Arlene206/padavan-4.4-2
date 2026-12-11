@@ -1,3 +1,13 @@
+## 2026-12-11 — Fail closed before starting IPTV listeners on an unready bridge
+
+- restart_iptv_locked() accumulated config_bridge() failure but still launched listeners whose downstream/listener interface is br0. AP-mode start_iptv_proxies() and standalone WAN-triggered IGMP start also lacked an explicit check of lan_interface_readiness_status().
+- Add iptv_proxy_bridge_start_status(): startup is allowed only when bridge configuration and live LAN readiness both return zero; negative/unknown statuses normalize to EIO. GNU89 policy tests cover success, either failure source, precedence and unknown values.
+- Gate AP boot before udpxy/xupnpd. Router restart passes config_bridge() status into the snapshot-based start helper; that helper still stops old listeners first, then gates all replacements. AP restart also stops old processes before checking and starting replacements. Standalone IGMP start passes bridge status zero and checks live readiness.
+- Parent SHA: `815c70762a925d5605bcf66aca2c95ad1ea4c6ba`. Existing exact-head LAN/wait #48774051020, WAN status #48774051043 and AI #48774051329 PASS; Process checker correction 63ad exact run #48775132587 PASS. XY-C1 #48774051179 on firmware source 6868 remained in Build, TRX/artifact pending. New exact-head validation pending. No local test/build claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Align Process lifecycle integration with bridge readiness rollback
 
 - Exact source SHA `6868b29f21de62d01e1023a8009fdbb0555a4686` corrected the C selector/function shadowing in the shared LAN bridge-service restore helper. Its Process lifecycle run #48774051181 then exposed one remaining stale source-contract block: the checker expected direct `start_lltd()`, `start_infosvr()` and `start_networkmap(1)` calls inside `full_restart_lan()`, while production correctly routed them through the readiness helper.

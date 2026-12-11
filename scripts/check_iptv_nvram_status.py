@@ -74,6 +74,7 @@ restart = body("restart_iptv_locked(int is_ap_mode)")
 settings_reader = body("net_iptv_proxy_nvram_settings_read(")
 marker_publish = body("iptv_proxy_msd_lite_marker_publish(int is_msd_lite)")
 start_udpxy = body("start_udpxy_locked(char *wan_ifname)")
+start_proxies = body("start_iptv_proxies(char *wan_ifname)")
 start_internal = body("start_igmpproxy_with_settings_locked(char *wan_ifname,")
 stop_internal = body("stop_igmpproxy_with_viptv_locked(")
 
@@ -125,14 +126,36 @@ require('net_nvram_copy_setting_status(\n\t\t"viptv_ifname"' in stop and
         "return nvram_status;" in stop,
         "standalone proxy stop must fail closed when VLAN identity cannot be read")
 require("net_iptv_proxy_nvram_settings_read(&settings)" in start and
-        "start_igmpproxy_with_settings_locked(wan_ifname, &settings)" in start,
+        "start_igmpproxy_with_settings_locked(wan_ifname, &settings, 0)" in start,
         "standalone proxy start must use one checked settings snapshot")
+start_proxies_compact = "".join(start_proxies.split())
+start_proxies_gate = start_proxies_compact.index(
+    "iptv_proxy_bridge_start_status(0,lan_interface_readiness_status())"
+)
+start_proxies_launch = start_proxies_compact.index("start_udpxy_locked(wan_ifname)")
+require(start_proxies_gate < start_proxies_launch and
+        'returnnet_iptv_proxy_lifecycle_lock_finish(lock_fd,readiness_status,"start IPTV proxy set")' in start_proxies_compact,
+        "AP boot proxy startup must verify br0 readiness before launching bridge-bound listeners")
 require("settings->enabled" in start_internal and
         "settings->altnet" in start_internal and
         "settings->quickleave" in start_internal and
         "stop_igmpproxy_with_viptv_locked(" in start_internal and
         "nvram_" not in start_internal,
         "proxy start side effects must not perform additional NVRAM reads")
+start_internal_compact = "".join(start_internal.split())
+internal_stop = start_internal_compact.index("stop_igmpproxy_with_viptv_locked(")
+internal_bridge_gate = start_internal_compact.index(
+    "iptv_proxy_bridge_start_status(bridge_config_status,lan_interface_readiness_status())"
+)
+internal_listener = start_internal_compact.index("start_udpxy_locked(wan_ifname)")
+internal_header_start = SOURCE.index("start_igmpproxy_with_settings_locked(char *wan_ifname,")
+internal_header_end = SOURCE.index("{", internal_header_start)
+internal_header = "".join(SOURCE[internal_header_start:internal_header_end].split())
+require(internal_stop < internal_bridge_gate < internal_listener and
+        "intbridge_config_status" in internal_header,
+        "IGMP restart must stop old listeners, then gate replacement listeners on bridge/config readiness")
+require("proxy restart aborted because LAN bridge readiness is not confirmed" in start_internal,
+        "IGMP readiness failures must be logged and propagated")
 start_internal_compact = "".join(start_internal.split())
 require('#include "igmpproxy_config_file.h"' in SOURCE and
         "igmpproxy_config_publish(igmpproxy_conf,&config_values,&retained_config_path,&config_cleanup_status)" in start_internal_compact and
@@ -205,9 +228,22 @@ require("get_man_ifname(0)" not in restart and
 require("start_igmpproxy_with_settings_locked(" in restart and
         "start_igmpproxy(wan_ifname)" not in restart,
         "restart must reuse its original snapshot and avoid a second NVRAM read")
+require("bridge_config_status = config_bridge(is_ap_mode)" in restart and
+        "start_igmpproxy_with_settings_locked(wan_ifname,&proxy_settings,bridge_config_status)" in restart_compact,
+        "router-mode restart must pass config_bridge status to proxy readiness gate")
+restart_stop = restart_compact.index("stop_igmpproxy_locked(NULL)")
+ap_gate = restart_compact.index(
+    "iptv_proxy_bridge_start_status(bridge_config_status,lan_interface_readiness_status())",
+    restart_stop,
+)
+ap_listener = restart_compact.index("start_udpxy_locked(IFNAME_BR)", ap_gate)
+require(restart_stop < ap_gate < ap_listener and
+        "returnrc_first_service_start_status(start_status,bridge_readiness_status)" in restart_compact,
+        "AP-mode restart must stop old listeners, then gate replacements on bridge readiness")
 
 policy_test = (ROOT / "trunk/user/rc/src/tests/iptv_proxy_nvram_policy.c").read_text()
-for marker in ("test_missing_keys_preserve_legacy_defaults",
+for marker in ("test_bridge_dependent_proxy_start_requires_complete_readiness",
+               "test_missing_keys_preserve_legacy_defaults",
                "test_configured_values_are_copied_to_one_snapshot",
                "test_disabled_proxy_skips_dependent_reads",
                "test_any_required_read_failure_invalidates_snapshot",

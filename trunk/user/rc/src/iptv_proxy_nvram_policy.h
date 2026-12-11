@@ -28,6 +28,18 @@ iptv_proxy_msd_lite_marker_value(int compiled_with_msd_lite)
 	return compiled_with_msd_lite ? "1" : "0";
 }
 
+/* Refuse bridge-bound IPTV listeners unless config and live br0 state are valid. */
+static inline int
+iptv_proxy_bridge_start_status(int bridge_config_status,
+			       int lan_readiness_status)
+{
+	if (bridge_config_status != 0)
+		return bridge_config_status > 0 ? bridge_config_status : EIO;
+	if (lan_readiness_status != 0)
+		return lan_readiness_status > 0 ? lan_readiness_status : EIO;
+	return 0;
+}
+
 typedef int (*iptv_proxy_nvram_copy_fn)(void *context, const char *name,
 					char *destination, size_t size);
 typedef int (*iptv_proxy_nvram_match_fn)(void *context, const char *name,

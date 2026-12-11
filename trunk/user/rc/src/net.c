@@ -1704,9 +1704,19 @@ start_xupnpd(char *wan_ifname)
 int
 start_iptv_proxies(char *wan_ifname)
 {
-	int lock_fd, status;
+	int lock_fd, status, readiness_status;
 	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("start IPTV proxy set");
 	if (lock_fd < 0) return errno > 0 ? errno : EIO;
+	readiness_status = iptv_proxy_bridge_start_status(
+		0, lan_interface_readiness_status());
+	if (readiness_status != 0) {
+		errno = readiness_status;
+		logmessage("IPTV",
+			   "refusing proxy startup because LAN bridge readiness is not confirmed (status=%d)",
+			   readiness_status);
+		return net_iptv_proxy_lifecycle_lock_finish(
+			lock_fd, readiness_status, "start IPTV proxy set");
+	}
 	status = start_udpxy_locked(wan_ifname);
 #if defined(APP_XUPNPD)
 	status = rc_first_service_start_status(status, start_xupnpd_locked(wan_ifname));
@@ -1768,13 +1778,14 @@ stop_igmpproxy(char *wan_ifname)
 
 static int
 start_igmpproxy_with_settings_locked(char *wan_ifname,
-			      const struct iptv_proxy_nvram_settings *settings)
+			      const struct iptv_proxy_nvram_settings *settings,
+			      int bridge_config_status)
 {
 	struct igmpproxy_config_values config_values;
 	const char *altnet_mask = "0.0.0.0/0";
 	char *igmpproxy_conf = "/etc/igmpproxy.conf";
 	char validated_wan_ifname[IFNAMSIZ];
-	int interface_status;
+	int interface_status, bridge_readiness_status;
 	int config_status, launch_status, scan_error = 0, saved_errno;
 	int launch_errno, vlan_exists = 0, vlan_status, config_cleanup_status = 0;
 	char *retained_config_path = NULL;
@@ -1816,6 +1827,16 @@ start_igmpproxy_with_settings_locked(char *wan_ifname,
 				   stop_status);
 			return stop_status;
 		}
+	}
+	bridge_readiness_status = iptv_proxy_bridge_start_status(
+		bridge_config_status, lan_interface_readiness_status());
+	if (bridge_readiness_status != 0) {
+		errno = bridge_readiness_status;
+		logmessage("IPTV",
+			   "proxy restart aborted because LAN bridge readiness is not confirmed (status=%d)",
+			   bridge_readiness_status);
+		return rc_first_service_start_status(start_status,
+						     bridge_readiness_status);
 	}
 	start_status = rc_first_service_start_status(start_status, start_udpxy_locked(wan_ifname));
 #if defined(APP_XUPNPD)
@@ -1885,7 +1906,7 @@ start_igmpproxy_locked(char *wan_ifname)
 			   nvram_status);
 		return nvram_status;
 	}
-	return start_igmpproxy_with_settings_locked(wan_ifname, &settings);
+	return start_igmpproxy_with_settings_locked(wan_ifname, &settings, 0);
 }
 
 int
@@ -1903,6 +1924,8 @@ static int
 restart_iptv_locked(int is_ap_mode)
 {
 	int operation_status;
+	int bridge_config_status;
+	int bridge_readiness_status;
 	int fallback_wan_status = 0;
 	int stop_status;
 	int start_status = 0;
@@ -1951,7 +1974,8 @@ restart_iptv_locked(int is_ap_mode)
 			fallback_wan_ifname;
 	}
 
-	operation_status = config_bridge(is_ap_mode);
+	bridge_config_status = config_bridge(is_ap_mode);
+	operation_status = bridge_config_status;
 	start_status = rc_first_service_start_status(start_status, operation_status);
 
 	if (!is_ap_mode) {
@@ -1980,7 +2004,7 @@ restart_iptv_locked(int is_ap_mode)
 								     fallback_wan_status);
 		}
 		operation_status = start_igmpproxy_with_settings_locked(
-			wan_ifname, &proxy_settings);
+			wan_ifname, &proxy_settings, bridge_config_status);
 		return rc_first_service_start_status(start_status, operation_status);
 	}
 
@@ -1989,6 +2013,16 @@ restart_iptv_locked(int is_ap_mode)
 		logmessage("IPTV", "AP-mode proxy restart aborted because an existing proxy did not stop (status=%d)",
 			   stop_status);
 		return rc_first_service_start_status(start_status, stop_status);
+	}
+	bridge_readiness_status = iptv_proxy_bridge_start_status(
+		bridge_config_status, lan_interface_readiness_status());
+	if (bridge_readiness_status != 0) {
+		errno = bridge_readiness_status;
+		logmessage("IPTV",
+			   "AP-mode proxy restart aborted because LAN bridge readiness is not confirmed (status=%d)",
+			   bridge_readiness_status);
+		return rc_first_service_start_status(start_status,
+						     bridge_readiness_status);
 	}
 	start_status = rc_first_service_start_status(start_status, start_udpxy_locked(IFNAME_BR));
 #if defined(APP_XUPNPD)

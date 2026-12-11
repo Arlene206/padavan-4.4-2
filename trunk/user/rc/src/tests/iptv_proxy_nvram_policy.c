@@ -97,6 +97,17 @@ test_msd_lite_marker_tracks_compiled_variant(void)
 }
 
 static void
+test_bridge_dependent_proxy_start_requires_complete_readiness(void)
+{
+	assert(iptv_proxy_bridge_start_status(0, 0) == 0);
+	assert(iptv_proxy_bridge_start_status(EIO, 0) == EIO);
+	assert(iptv_proxy_bridge_start_status(0, EBUSY) == EBUSY);
+	assert(iptv_proxy_bridge_start_status(EPERM, EBUSY) == EPERM);
+	assert(iptv_proxy_bridge_start_status(-1, 0) == EIO);
+	assert(iptv_proxy_bridge_start_status(0, -1) == EIO);
+}
+
+static void
 test_missing_keys_preserve_legacy_defaults(void)
 {
 	struct fake_nvram fake;
@@ -273,6 +284,7 @@ int
 main(void)
 {
 	test_msd_lite_marker_tracks_compiled_variant();
+	test_bridge_dependent_proxy_start_requires_complete_readiness();
 	test_missing_keys_preserve_legacy_defaults();
 	test_configured_values_are_copied_to_one_snapshot();
 	test_disabled_proxy_skips_dependent_reads();

@@ -1,5 +1,5 @@
 <!-- SESSION-UPDATE-2026-12-11-R16 -->
-# 2026-12-11 Session Handoff (R35; bridge readiness checks synchronized)
+# 2026-12-11 Session Handoff (R36; fail closed on IPTV bridge readiness)
 
 # Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -21,24 +21,25 @@
 - No local checkout/compiler test was performed in this environment. Do not claim local compilation or runtime validation.
 
 ## Active task
-LAN bridge readiness rollback — production C blocker and stale integration contract corrected:
-
-- Production source commit `6868b29f21de62d01e1023a8009fdbb0555a4686` renames the three bridge helper selectors to `should_start_lltd`, `should_start_infosvr` and `should_start_networkmap`. This removes the C ordinary-identifier namespace collision with the functions called by the helper. Normal and all four rollback launches remain behind the shared br0 readiness gate; rollback calls preserve confirmed-stop predicates.
-- Exact source SHA Actions: LAN bridge/wireless wait #48774051020 PASS; DNSMasq #48774051148 PASS; WAN DHCP callback #48774051259 PASS; AI handoff #48774051329 PASS; Process inventory #48774050971 PASS; AP/router checked-consumer #48774051039 PASS; NVRAM #48774050875 PASS.
-- The first Process lifecycle run #48774051181 failed because `scripts/check_process_lifecycle_integration.py` still searched for direct LLTD/infosvr/networkmap starts inside `full_restart_lan()`. Production correctly routes those restorations through `lan_restart_start_ready_bridge_services()`. Test-only commit `63ad5b9dfc501b883b38a170c865626eefb9540a` now asserts the shared helper's readiness check, selector-to-function mapping and per-service confirmed-stop arguments.
-- Exact test-only commit Actions: Process lifecycle #48775132587 PASS; LLTD lifecycle #48775132544 PASS; HTTPD security #48775132613 PASS. The firmware source is unchanged by 63ad.
-- XY-C1 firmware workflow #48774051179 is still IN_PROGRESS at the `Build XY-C1` step; no Build completion, TRX verification or artifact upload has been observed yet. No local checkout/compile or physical-router test was performed.
+Fail-closed startup for bridge-bound IPTV listeners:
+- Exact production SHA `6868b29f21de62d01e1023a8009fdbb0555a4686`: LAN bridge/wireless #48774051020 PASS; WAN route status #48774051043 PASS; AI handoff #48774051329 PASS. Process lifecycle #48774051181 exposed an outdated source-contract expectation; test-only main commit `63ad5b9dfc501b883b38a170c865626eefb9540a` corrected it, and exact Process #48775132587, LLTD #48775132544, HTTPD #48775132613 all PASS.
+- XY-C1 firmware validation #48774051179 remains IN_PROGRESS at Build XY-C1; TRX verification and artifact upload were not yet reached. No firmware L3 or physical-router L4 claim.
+- New caller-backed defect: restart_iptv_locked() recorded config_bridge() failure but still launched igmpproxy/udpxy/xupnpd on br0. AP-mode start_iptv_proxies() and standalone start_igmpproxy() also lacked a live LAN bridge-readiness check.
+- This change allows proxy startup only when config_bridge() succeeded and lan_interface_readiness_status() is zero. Standalone AP and WAN-triggered paths check readiness directly. Router restart passes actual config_bridge status into the shared start path; AP restart stops old listeners, then checks before replacements. The inner IGMP restart still stops old proxies before refusing new starts.
+- Exact-head IPTV WAN-route status test, Process, AI and XY-C1 validation for the current change is pending. No local compile, firmware build or router test is claimed.
 
 ## Verification boundary
-- The production firmware source SHA is `6868b29f21de62d01e1023a8009fdbb0555a4686`; the later `63ad5b9d` commit changes only the Process lifecycle checker.
-- Exact source-head checks listed above passed except Process lifecycle #48774051181, whose stale checker expectation was corrected and rerun successfully at #48775132587 on 63ad.
-- XY-C1 #48774051179 remains in progress at Build. L3 is NOT VERIFIED until that exact source build, TRX verification and artifact upload all complete successfully. Physical-router L4 remains NOT VERIFIED.
+- Exact production SHA `6868b29f21de62d01e1023a8009fdbb0555a4686`: LAN/wireless #48774051020 PASS; WAN route status #48774051043 PASS; AI #48774051329 PASS. Process #48774051181 failed at stale integration source assertion; the test-only follow-up `63ad5b9d` aligns it with the centralized bridge helper, and exact Process #48775132587 PASS.
+- XY-C1 #48774051179 on SHA 6868 was IN_PROGRESS during Build XY-C1 at last poll; no TRX/artifact success observed.
+- This IPTV commit changes net.c and existing policy/test/checker paths covered by the WAN route status workflow's GNU89 + ASan/UBSan test and source checks.
+- Current commit requires exact-head WAN route status, Process and AI results; firmware L3 requires Build, TRX verification and artifact upload PASS for exact production SHA. Physical-router L4 NOT VERIFIED.
 - No local shell, host compile, cross-compile or hardware test claim.
 
 ## Exact first action for the next GPT
-1. Poll XY-C1 workflow #48774051179 for source SHA `6868b29f21de62d01e1023a8009fdbb0555a4686` through Build, TRX verification and artifact upload. Diagnose/fix any actual build or packaging failure; do not report L3 early.
-2. Refresh live main and exact-head Actions. Commit `63ad5b9d` is checker-only, so its PASS does not substitute for the source firmware build.
-3. After L3, continue with a distinct caller-backed LAN/WAN lifecycle defect only when reproducible evidence exists. Preserve small atomic commits, complete Git trees, expected-SHA non-forced main updates, and the frozen backup.
+1. Inspect exact-head WAN route/status (IPTV C policy test plus source checker), Process and AI checks for the readiness guard; diagnose the first causal failure.
+2. Confirm failed config_bridge() and nonzero/unknown LAN readiness cannot reach AP boot, router restart, AP restart or standalone bridge-bound IPTV listener launches.
+3. Follow XY-C1 through Build, TRX verification and artifact upload for this exact production SHA; do not equate host-only checks with firmware L3.
+4. Continue with a distinct caller-backed LAN/WAN lifecycle defect after validation. Preserve atomic complete-tree commits, expected-SHA non-forced main updates, and the frozen backup.
 
 ## Whole-repository status pointer
 - REFACTOR_ROADMAP.md remains the module dashboard and priority queue; preserve its complete status matrix and hard size limit.
