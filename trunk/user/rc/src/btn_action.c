@@ -398,10 +398,12 @@ btn_reset_restore_rstats(void)
 {
 	int start_status;
 
-	/* Erase intentionally stops rstats before touching the storage MTD. */
-	if (!nvram_match("rstats_enable", "1"))
-		return;
-
+	/*
+	 * start_rstats() performs its own checked rstats_enable read. Do not
+	 * pre-gate recovery with nvram_match(): that legacy Boolean API turns a
+	 * transient NVRAM backend error into "disabled" and hides the recovery
+	 * failure after erase_storage() has already stopped the daemon.
+	 */
 	start_status = start_rstats();
 	if (start_status != 0)
 		logmessage("gpio_btn",

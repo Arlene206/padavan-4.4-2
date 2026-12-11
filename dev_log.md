@@ -1,3 +1,10 @@
+## 2026-12-11 — Keep factory-reset rstats recovery visible on NVRAM read failures
+
+- Found that `btn_reset_restore_rstats()` first called legacy `nvram_match("rstats_enable", "1")`. That API collapses a failed NVRAM backend read to false, silently skipping recovery after `mtd_storage.sh erase` has stopped rstats. The existing `start_rstats()` already performs the checked tri-state configuration read and returns/logs a backend error.
+- Removed the redundant unchecked pre-gate. The recovery path now always delegates to `start_rstats()`, which starts only when enabled, does nothing when the key is readable and disabled, and reports unknown configuration as an error. Updated the GPIO lifecycle source contract to forbid the legacy pre-gate. Exact-head Actions pending.
+
+---
+
 ## 2026-12-11 — Correct the optional-daemon checker newline anchors
 
 - Exact Process lifecycle run #48724569556 on `5af2f064ceb78385d0811c8a979320870a309de7` passed all optional-daemon policy compilation/runtime checks and earlier lifecycle regressions, then failed only because the checker still searched for a literal backslash-`n` in the two C function anchors. The prior correction accidentally retained the escaped sequence.

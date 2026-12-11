@@ -206,8 +206,8 @@ assert 'return doSystem("/sbin/mtd_storage.sh %s", "erase");' in erase_storage_b
 assert "int erase_storage(void);" in header
 
 reset_restore = function_body(btn_action, "btn_reset_restore_rstats(void)")
-assert 'nvram_match("rstats_enable", "1")' in reset_restore
 assert "start_status = start_rstats();" in reset_restore
+assert 'nvram_match("rstats_enable", "1")' not in reset_restore
 assert "if (start_status != 0)" in reset_restore
 reset_action = function_body(btn_action, "int\nbtn_reset_action(void)")
 storage_call = reset_action.index("storage_status = erase_storage();")
