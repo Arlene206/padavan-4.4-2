@@ -497,7 +497,7 @@ require(wan.count("= notify_reset_detect_link();") == 3 and
         lan.count("= notify_reset_detect_link();") == 1 and
         not re.search(r"(?m)^\s*notify_reset_detect_link\(\);", wan + lan),
         "all WAN/switch detect_link reset notifications must preserve their status")
-full_wan_restart = body(wan, "full_restart_wan(void)")
+full_wan_restart = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")
 full_wan_vlan_failure = full_wan_restart.index("if (switch_vlan_status != 0)")
 full_wan_requiesce = full_wan_restart.index(
     "switch_vlan_quiesce_status = rc_bridge_vlan_topology_requiesce_wan(",
@@ -868,7 +868,7 @@ require(old_vlan_policy.index("ops->clear_identity(context)") <
         old_vlan_policy.index("ops->remove_vlan(context)") <
         old_vlan_policy.index("ops->restore_identity(context)"),
         "old IPTV VLAN removal must clear identity first and restore it if interface removal fails")
-restart = body(wan, "full_restart_wan(void)")
+restart = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")
 lan_bridge_call = restart.index("status = config_soft_bridge_lan();")
 lan_bridge_gate = restart.index("if (status != 0)", lan_bridge_call)
 lan_bridge_log = restart.index("LAN bridge VLAN setup failed (status=%d)", lan_bridge_gate)
