@@ -185,26 +185,44 @@ write_state_file() {
 # find the ifb device associated with a specific interface, return nothing of no
 # ifb is associated with IF
 get_ifb_associated_with_if() {
+    [ "$#" -eq 1 ] || return 2
+    sqm_iface_name_is_valid "$1" || return 2
+
     local CUR_IF=$1
-    # Stray ' in the comment is a fix for broken editor syntax highlighting
-    local CUR_IFB=$( $TC_BINARY -p filter show parent ffff: dev ${CUR_IF} | grep -o -E ifb'[^)\ ]+' )    # '
+    local FILTER_OUTPUT
+    local CUR_IFB
+    local tc_status
+
+    # Read filter state once and preserve tc's status. Treating a failed
+    # observation as "no associated IFB" can create a duplicate IFB and
+    # publish a shaper configuration against an unknown ingress redirect.
+    if FILTER_OUTPUT=$("$TC_BINARY" -p filter show parent ffff: dev "$CUR_IF"); then
+        :
+    else
+        tc_status=$?
+        sqm_error "cannot inspect ingress filters for ${CUR_IF} (status=$tc_status)"
+        return "$tc_status"
+    fi
+
+    CUR_IFB=$(printf '%s\n' "$FILTER_OUTPUT" | grep -o -E 'ifb[^ )]+' || :)
     sqm_debug "ifb associated with interface ${CUR_IF}: ${CUR_IFB}"
 
-    # we could not detect an associated IFB for CUR_IF
-    if [ -z "${CUR_IFB}" ]; then
-        local TMP=$( $TC_BINARY -p filter show parent ffff: dev ${CUR_IF} )
-        if [ ! -z "${TMP}" ]; then
-            # oops, there is output but we failed to properly parse it? Ask for a user report
+    if [ -z "$CUR_IFB" ]; then
+        if [ -n "$FILTER_OUTPUT" ]; then
+            # Non-empty but unrecognized filter state is not equivalent to
+            # an empty filter list. Fail closed rather than creating another
+            # IFB while the existing redirect target is unknown.
             sqm_error "#---- CUT HERE ----#"
-            sqm_error "get_ifb_associated_with_if failed to extrect the ifb name from:"
-            sqm_error $( $TC_BINARY -p filter show parent ffff: dev ${CUR_IF} )
+            sqm_error "get_ifb_associated_with_if failed to extract the IFB name from:"
+            sqm_error "$FILTER_OUTPUT"
             sqm_error "Please report this as an issue at https://github.com/tohojo/sqm-scripts"
             sqm_error "Please copy and paste everything below the cut-here line into your issue report, thanks."
-        else
-            sqm_debug "Currently no ifb is associated with ${CUR_IF}, this is normal during starting of the sqm system."
+            return 1
         fi
+        sqm_debug "Currently no IFB is associated with ${CUR_IF}, this is normal during starting of the SQM system."
     fi
-    echo ${CUR_IFB}
+
+    printf '%s\n' "$CUR_IFB"
 }
 
 ifb_name() {
@@ -255,7 +273,7 @@ get_ifb_for_if() {
 
     local CUR_IF=$1
     local CUR_IFB
-    CUR_IFB=$(get_ifb_associated_with_if "$CUR_IF")
+    CUR_IFB=$(get_ifb_associated_with_if "$CUR_IF") || return $?
     if [ -z "$CUR_IFB" ]; then
         CUR_IFB=$(create_new_ifb_for_if "$CUR_IF") || return $?
     fi

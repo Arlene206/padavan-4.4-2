@@ -21,7 +21,11 @@ EOF_IP
 
 cat > "$BIN_DIR/tc" <<'EOF_TC'
 #!/bin/sh
-# No ingress filter means no IFB is currently associated with this device.
+printf 'TC:%s\n' "$*" >> "$EVENT_LOG"
+printf '%s\n' "${TC_FILTER_OUTPUT:-}"
+if [ "${FAIL_TC_STATUS:-0}" -ne 0 ]; then
+    exit "$FAIL_TC_STATUS"
+fi
 exit 0
 EOF_TC
 chmod 755 "$BIN_DIR/ip" "$BIN_DIR/tc"
@@ -61,6 +65,46 @@ if output=$(FAIL_IP_ADD=42 create_new_ifb_for_if eth0); then actual=0; else actu
 [ "$actual" -eq 42 ] || fail "create_new_ifb_for_if status=$actual expected=42"
 [ -z "$output" ] || fail "failed IFB create published '$output'"
 expect_ip_add
+
+# A successful tc query with an existing redirect must reuse the parsed
+# IFB name without creating another device.
+: > "$EVENT_LOG"
+if output=$(TC_FILTER_OUTPUT="filter protocol all pref 10 mirred redirect dev ifb4eth0" get_ifb_associated_with_if eth0); then actual=0; else actual=$?; fi
+[ "$actual" -eq 0 ] || fail "existing IFB query status=$actual expected=0"
+[ "$output" = "ifb4eth0" ] || fail "existing IFB parse returned '$output'"
+
+: > "$EVENT_LOG"
+if output=$(TC_FILTER_OUTPUT="filter protocol all pref 10 mirred redirect dev ifb4eth0" get_ifb_for_if eth0); then actual=0; else actual=$?; fi
+[ "$actual" -eq 0 ] || fail "existing IFB lookup status=$actual expected=0"
+[ "$output" = "ifb4eth0" ] || fail "existing IFB lookup returned '$output'"
+if grep -q '^IP:' "$EVENT_LOG"; then
+    fail "existing IFB lookup created a duplicate device"
+fi
+
+# A failed tc observation is not an empty filter list. Preserve the tc status
+# and do not create an IFB when ingress association could not be inspected.
+: > "$EVENT_LOG"
+if output=$(FAIL_TC_STATUS=46 get_ifb_associated_with_if eth0); then actual=0; else actual=$?; fi
+[ "$actual" -eq 46 ] || fail "tc query status=$actual expected=46"
+[ -z "$output" ] || fail "failed tc query returned '$output'"
+
+: > "$EVENT_LOG"
+if output=$(FAIL_TC_STATUS=47 get_ifb_for_if eth0); then actual=0; else actual=$?; fi
+[ "$actual" -eq 47 ] || fail "tc lookup status=$actual expected=47"
+[ -z "$output" ] || fail "failed tc lookup returned '$output'"
+if grep -q '^IP:' "$EVENT_LOG"; then
+    fail "failed tc query triggered IFB creation"
+fi
+
+# An unrecognized but non-empty filter result is also UNKNOWN, not proof that
+# no IFB is associated. Fail closed and leave the interface untouched.
+: > "$EVENT_LOG"
+if output=$(TC_FILTER_OUTPUT="filter protocol all pref 10 unknown-action" get_ifb_for_if eth0); then actual=0; else actual=$?; fi
+[ "$actual" -eq 1 ] || fail "unparsed tc output status=$actual expected=1"
+[ -z "$output" ] || fail "unparsed tc output returned '$output'"
+if grep -q '^IP:' "$EVENT_LOG"; then
+    fail "unparsed tc output triggered IFB creation"
+fi
 
 # get_ifb_for_if must preserve the creation failure rather than returning an
 # empty or fabricated interface name with status zero.
