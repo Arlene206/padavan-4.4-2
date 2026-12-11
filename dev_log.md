@@ -1,3 +1,12 @@
+## 2026-12-11 — Align PID 1 retry checker with shared earliest-alarm scheduler
+
+- Exact production source SHA `e15b391878f205ac30e60d10dc8118feaa5635bf` extracted shared timer ownership into `pid1_signal_alarm_schedule_earliest()` and converted both mdev retry scheduling sites. The GNU89 PID 1 signal policy already has an injected alarm regression covering an existing earlier deadline, equal/later deadlines, earlier new deadlines, zero delay and NULL setter.
+- Exact e15 Actions exposed stale source contracts in `scripts/check_dev_init_boot.py`: its duplicated PID 1 boot checks still required two direct `alarm(INIT_MDEV_RETRY_DELAY_SECONDS)` calls and compared the raw-call position. This was a checker mismatch, not a C regression; the PID 1 signal-policy executable and mdev runtime/source tests passed before the assertion.
+- Updated every duplicated checker copy to require the two shared-helper calls, verify the helper implementation and alarm regression, and retain the existing signal-installation-before-scheduling and deferred-state-before-hotplug ordering assertions. Process lifecycle, AliyunDrive WebDAV and mdev-security workflows all watch this checker on push and pull_request, so the single atomic checker commit will rerun all three exact-head suites.
+- e15 WAN checker was separately corrected on descendant `c446ddf1bc889132a8438368167e9ad52a725e11`; WAN gateway ARP socket stability #48700383152, AI handoff #48700383227, HTTPD security #48700383203 and workflow-size guard #48700383191 PASS on c446. e15 still had four source-check failures at last poll (WAN raw-format assertion fixed on c446; three failures share this stale PID 1 assertion) and XY-C1 #48700254057 remained in progress. No firmware L3 claim is made.
+
+---
+
 ## 2026-12-10 — PID 1 notification lost-enqueue race fixed and XY-C1 L3 verified
 
 - Production commit `4a76ac4ced37e667e73154d4a958b7e11c374e58` fixed a real race: PID 1 formerly validated/unlinked notification markers without the producer flock, permitting a concurrent enqueue to be coalesced and lost. The consumer now locks around validation/removal and releases before dispatch.

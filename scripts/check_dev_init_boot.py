@@ -837,12 +837,14 @@ for token in ("init_router_result_from_boot_status(0)", "init_router_result_from
     assert token in result_test, "missing router result regression: " + token
 assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
+assert "pid1_signal_alarm_schedule_earliest" in signal_policy
+assert "test_pid1_alarm_schedule_preserves_earliest_deadline" in signal_test
 assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
-assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
+assert loop.count("pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS, alarm)") == 2
 assert loop_compact.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)")
-assert loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+assert loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)") < loop_compact.index("pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS,alarm)")
 alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
 assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
 assert "dev_init.sh already completed mdev -s" in alarm_block
@@ -1243,12 +1245,14 @@ for token in ("init_router_result_from_boot_status(0)", "init_router_result_from
     assert token in result_test, "missing router result regression: " + token
 assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
+assert "pid1_signal_alarm_schedule_earliest" in signal_policy
+assert "test_pid1_alarm_schedule_preserves_earliest_deadline" in signal_test
 assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
-assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
+assert loop.count("pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS, alarm)") == 2
 assert loop_compact.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)")
-assert loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+assert loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)") < loop_compact.index("pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS,alarm)")
 alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
 assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
 assert "dev_init.sh already completed mdev -s" in alarm_block
@@ -1670,12 +1674,14 @@ for token in ("init_router_result_from_boot_status(0)", "init_router_result_from
     assert token in result_test, "missing router result regression: " + token
 assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
+assert "pid1_signal_alarm_schedule_earliest" in signal_policy
+assert "test_pid1_alarm_schedule_preserves_earliest_deadline" in signal_test
 assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
-assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
+assert loop.count("pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS, alarm)") == 2
 assert loop_compact.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)")
-assert loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+assert loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)") < loop_compact.index("pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS,alarm)")
 alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
 assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
 assert "dev_init.sh already completed mdev -s" in alarm_block
@@ -2076,12 +2082,14 @@ for token in ("init_router_result_from_boot_status(0)", "init_router_result_from
     assert token in result_test, "missing router result regression: " + token
 assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
+assert "pid1_signal_alarm_schedule_earliest" in signal_policy
+assert "test_pid1_alarm_schedule_preserves_earliest_deadline" in signal_test
 assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
-assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
+assert loop.count("pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS, alarm)") == 2
 assert loop_compact.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)")
-assert loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+assert loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)") < loop_compact.index("pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS,alarm)")
 alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
 assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
 assert "dev_init.sh already completed mdev -s" in alarm_block
