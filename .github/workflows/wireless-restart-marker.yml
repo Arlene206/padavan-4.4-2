@@ -313,5 +313,49 @@ jobs:
               assert restart_body.count(peer_restore) == 2
               assert restart_body.count(peer_reconcile) == 2
 
+          # Rollback status must follow the actual cleanup chronology.
+          for signature, peer_auth, primary_auth, peer_status, primary_status, peer_start in (
+              ("restart_wifi_wl(int radio_on, int need_reload_conf)",
+               "auth_peer_cleanup_status=stop_8021x_rt();",
+               "auth_daemon_cleanup_status=stop_8021x_wl();",
+               "stop_wifi_all_rt()", "stop_wifi_all_wl()",
+               "if(start_wifi_ap_rt(rt_radio_on)<0||"),
+              ("restart_wifi_rt(int radio_on, int need_reload_conf)",
+               "auth_peer_cleanup_status=stop_8021x_wl();",
+               "auth_daemon_cleanup_status=stop_8021x_rt();",
+               "stop_wifi_all_wl()", "stop_wifi_all_rt()",
+               "if(start_wifi_ap_wl(wl_radio_on)<0||"),
+          ):
+              restart = "".join(body(signature).split())
+              assert "wireless_restart_rollback_status(auth_daemon_cleanup_status,rollback_status)" in restart
+              peer_pos = restart.index(peer_auth)
+              primary_auth_pos = restart.index(primary_auth, peer_pos)
+              seed_pos = restart.index("rollback_status=auth_peer_cleanup_status;", primary_auth_pos)
+              auth_merge = restart.index(
+                  "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status)",
+                  seed_pos,
+              )
+              peer_radio_merge = restart.index(
+                  "wireless_restart_rollback_status(rollback_status," + peer_status + ")",
+                  auth_merge,
+              )
+              primary_radio_stop = restart.index("rollback_peer_status=" + primary_status + ";", peer_radio_merge)
+              primary_radio_merge = restart.index(
+                  "wireless_restart_rollback_status(rollback_status,rollback_peer_status)",
+                  primary_radio_stop,
+              )
+              assert peer_pos < primary_auth_pos < seed_pos < auth_merge < peer_radio_merge < primary_radio_stop < primary_radio_merge
+              start_failure = restart.index(peer_start)
+              start_auth_stop = restart.index(primary_auth, start_failure)
+              start_radio_stop = restart.index("rollback_status=" + peer_status + ";", start_auth_stop)
+              start_merge = restart.index(
+                  "wireless_restart_rollback_status(auth_daemon_cleanup_status,rollback_status)",
+                  start_radio_stop,
+              )
+              assert start_auth_stop < start_radio_stop < start_merge
+          assert "test_rollback_status_preserves_chronological_first_error" in peer_tests
+          assert "rollback_status != -EACCES" in peer_tests
+          assert "rollback_status != -ENODEV" in peer_tests
+
           print("Wireless restart marker, DBDC recovery and stop-failure rollback regressions: PASS")
           PY

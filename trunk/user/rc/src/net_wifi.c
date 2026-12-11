@@ -3325,7 +3325,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 				   auth_daemon_cleanup_status);
 		rollback_status = stop_wifi_all_wl();
 		rollback_status = wireless_restart_rollback_status(
-			rollback_status, auth_daemon_cleanup_status);
+			auth_daemon_cleanup_status, rollback_status);
 		if (wireless_restart_start_failure_requires_guest_fail_closed(
 			-EIO, rollback_status)) {
 			logmessage(LOGNAME, "5GHz wireless restart rollback was incomplete");
@@ -3357,7 +3357,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 					   auth_daemon_cleanup_status);
 			rollback_status = stop_wifi_all_rt();
 			rollback_status = wireless_restart_rollback_status(
-				rollback_status, auth_daemon_cleanup_status);
+				auth_daemon_cleanup_status, rollback_status);
 			if (rollback_status < 0)
 				logmessage(LOGNAME, "DBDC 2.4GHz startup rollback was incomplete");
 			rollback_peer_status = stop_wifi_all_wl();
@@ -3387,11 +3387,11 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			if (auth_daemon_cleanup_status != 0)
 				logmessage(LOGNAME, "DBDC rollback could not stop the 5GHz 802.1X daemon (status=%d)",
 					   auth_daemon_cleanup_status);
-			rollback_status = stop_wifi_all_rt();
+			rollback_status = auth_peer_cleanup_status;
 			rollback_status = wireless_restart_rollback_status(
 				rollback_status, auth_daemon_cleanup_status);
 			rollback_status = wireless_restart_rollback_status(
-				rollback_status, auth_peer_cleanup_status);
+				rollback_status, stop_wifi_all_rt());
 			if (rollback_status < 0)
 				logmessage(LOGNAME, "DBDC 2.4GHz startup rollback was incomplete");
 			rollback_peer_status = stop_wifi_all_wl();
@@ -3594,7 +3594,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 				   auth_daemon_cleanup_status);
 		rollback_status = stop_wifi_all_rt();
 		rollback_status = wireless_restart_rollback_status(
-			rollback_status, auth_daemon_cleanup_status);
+			auth_daemon_cleanup_status, rollback_status);
 		if (wireless_restart_start_failure_requires_guest_fail_closed(
 			-EIO, rollback_status)) {
 			logmessage(LOGNAME, "2.4GHz wireless restart rollback was incomplete");
@@ -3626,7 +3626,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 					   auth_daemon_cleanup_status);
 			rollback_status = stop_wifi_all_wl();
 			rollback_status = wireless_restart_rollback_status(
-				rollback_status, auth_daemon_cleanup_status);
+				auth_daemon_cleanup_status, rollback_status);
 			if (rollback_status < 0)
 				logmessage(LOGNAME, "DBDC 5GHz startup rollback was incomplete");
 			rollback_peer_status = stop_wifi_all_rt();
@@ -3656,11 +3656,11 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 			if (auth_daemon_cleanup_status != 0)
 				logmessage(LOGNAME, "DBDC rollback could not stop the 2.4GHz 802.1X daemon (status=%d)",
 					   auth_daemon_cleanup_status);
-			rollback_status = stop_wifi_all_wl();
+			rollback_status = auth_peer_cleanup_status;
 			rollback_status = wireless_restart_rollback_status(
 				rollback_status, auth_daemon_cleanup_status);
 			rollback_status = wireless_restart_rollback_status(
-				rollback_status, auth_peer_cleanup_status);
+				rollback_status, stop_wifi_all_wl());
 			if (rollback_status < 0)
 				logmessage(LOGNAME, "DBDC 5GHz startup rollback was incomplete");
 			rollback_peer_status = stop_wifi_all_rt();
