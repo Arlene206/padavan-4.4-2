@@ -13,7 +13,7 @@
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Latest main HEAD: `af8eb692a1e57d1bb517827f2db576b67b09583e` (documentation checkpoint commit). Latest product-source SHA: `647d114af7ef5a402d7c311f09250da8e13b20da` (`fix(rc): preserve firewall gate for MiniUPnP rollback`). The documentation commit does not alter firmware source.
+- Latest main HEAD: `d8e0574da6377cc4474b5da064ce88778e4dc89f` (documentation checkpoint commit; exact-head AI handoff validation #48739548749 PASS). Latest product-source SHA: `647d114af7ef5a402d7c311f09250da8e13b20da` (`fix(rc): preserve firewall gate for MiniUPnP rollback`). The documentation commit does not alter firmware source.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Unmodified; do not move, rewrite or force-push it.
 - Startup protocol was completed once in this conversation: handoff, development protocol, bootstrap prompt, and main/backup status were read. The next session should only verify current refs and the exact-head runs below, not repeat the full startup audit.
 
@@ -34,14 +34,15 @@ Exact-head Actions on product SHA `647d114af7ef5a402d7c311f09250da8e13b20da`:
 - Process lifecycle fail-closed #48738812281: PASS.
 - NVRAM transaction audit #48738812217: PASS.
 - WAN DHCP #48738811943, WAN route #48738811878, HTTPD #48738811927, Firewall Startup #48738812203, Wireless radio #48738812379, AP/router #48738811929, IPv6 service-type #48738811945, LAN bridge/wireless wait #48738812011, manual LAN resolver #48738812169, RTL8367 VLAN #48738811951, Switch CLI #48738812207, watchdog #48738812008, detect_link #48738812360, detect_internet #48738812145 and Samba #48738812474: PASS.
-- XY-C1 #48738811886: as of the latest poll, steps 52–54 PASS, Build step 55 IN_PROGRESS, TRX verification step 56 and artifact upload step 57 PENDING. No artifact was yet recorded. Do not claim L3 until Build, TRX and artifact upload all PASS on the same production-source SHA.
-- No local MIPS/uClibc build environment or physical router was used. L4 hardware verification is NOT performed.
+- XY-C1 #48738811886: completed PASS on exact production-source SHA `647d114af7ef5a402d7c311f09250da8e13b20da`; Build step 55, TRX verification step 56 and artifact upload step 57 all PASS. Artifact ID `16497519195`, 13,001,446 bytes, SHA-256 `b7bbcfa1595075413cb04fadffc0c39b32ef48cf6a33c8955aed1a46b9de62cf`; generated TRX is 13,048,107 bytes. L3 VERIFIED for this source SHA only.
+- Process lifecycle fail-closed #48738812281 and NVRAM audit #48738812217 also completed PASS on the same exact source SHA. AI handoff validation #48739548749 completed PASS on documentation SHA `d8e0574da6377cc4474b5da064ce88778e4dc89f`.
+- No physical router was used. L4 hardware verification is NOT performed.
 
 ## Exact first action for the next GPT
-1. Poll XY-C1 #48738811886 and confirm its head_sha is `647d114af7ef5a402d7c311f09250da8e13b20da`. If Build, TRX verification and artifact upload all PASS, record artifact ID, bytes and SHA-256, then mark L3 only for this source SHA. If any step fails, fetch its logs and fix the root cause.
-2. Confirm the documentation commit `af8eb692a1e57d1bb517827f2db576b67b09583e` exact-head AI handoff documentation and workflow-size guard results. Correct any reported contract failure before selecting another source task.
-3. Continue P1 RC/PID 1 startup-result propagation or service-lifecycle review only when a distinct caller-backed failure is found. This session checked `init_main_loop()` setsid/session validation, `init_console()` failure propagation, and major `start_services_once()` status aggregation; no new defect was established. Avoid repeating that pass.
-4. For every new logical fix: source change, regression test, one atomic Git tree/commit, expected-SHA non-forced main update, and exact-SHA Actions validation. Independent work may proceed while another run is PENDING.
+1. Continue a distinct P1 RC/PID 1 or service-lifecycle task only when a caller-backed status-loss defect is demonstrated; the prior `init_main_loop()`/`init_console()`/`start_services_once()` review found no additional confirmed issue.
+2. Preserve the build boundary: source SHA `647d114af7ef5a402d7c311f09250da8e13b20da` has L3 PASS; L4 physical-router validation remains unperformed.
+3. For every new logical fix: source change, regression test, one atomic Git tree/commit, expected-SHA non-forced main update, and exact-SHA Actions validation. Independent work may proceed while another run is PENDING.
+4. At session end, recheck main/backup and exact-head CI. Update this handoff only when facts or the next actionable task materially change.
 
 ## Whole-repository module status
 - The only newly modified production slice in this session is RC/LAN restart lifecycle. Wireless WDS/APCLI/DBDC, WAN DHCP route cleanup, IPv6 teardown and PID 1 session prerequisites were inspected only as needed; no new defect was established in those follow-up checks.

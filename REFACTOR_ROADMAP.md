@@ -1,11 +1,12 @@
 ## 2026-12-11 — LAN restart now fails closed across all interface-bound stop stages
 
-- Production source SHA `647d114af7ef5a402d7c311f09250da8e13b20da` adds ordered stop-result gates for optional LAN daemons, MiniUPnP and DNSMasq before bridge teardown. A failed/unknown stop aborts before interface changes and restores only components whose stop was confirmed.
-- Regression policy `lan_restart_policy.h` covers logger/LLTD/infosvr/networkmap first-error selection; its GNU89/ASan/UBSan test is part of DNSMasq lifecycle workflow. Exact DNSMasq #48738812030 and Process inventory #48738812337 PASS; WAN DHCP #48738811943, WAN route #48738811878, HTTPD #48738811927, Firewall Startup #48738812203, wireless radio #48738812379 and AP/router #48738811929 also PASS on this SHA.
-- Process lifecycle #48738812281 and NVRAM #48738812217 were still running at last poll. XY-C1 #48738811886 had Build in progress and TRX/artifact pending; L3 is NOT VERIFIED until all three steps pass on this same source SHA. Hardware L4 is NOT VERIFIED.
-- Important rollback constraint: `restart_vpn_server()` owns firewall + MiniUPnP restoration and only enables UPnP after a successful firewall update. Do not add an unconditional `start_upnp()` to bypass this safety gate.
-- Next: poll the three exact-head runs, then continue a distinct P1 RC/PID 1 or service-lifecycle caller only if a concrete status-propagation defect is found.
+- Production source SHA `647d114af7ef5a402d7c311f09250da8e13b20da` adds ordered stop-result gates for optional LAN daemons, MiniUPnP and DNSMasq before bridge teardown. A failed/unknown stop aborts before interface changes; rollback uses the existing VPN/firewall path and preserves the firewall-success gate for MiniUPnP.
+- `lan_restart_policy.h` tests logger/LLTD/infosvr/networkmap first-error selection with GNU89, ASan and UBSan in DNSMasq lifecycle workflow #48738812030: PASS. Process inventory #48738812337, Process lifecycle #48738812281, NVRAM #48738812217 and the WAN/HTTPD/firewall/wireless/AP-router/IPv6/LAN/switch/watchdog/Samba regressions on this exact SHA: PASS.
+- XY-C1 #48738811886 on the same source SHA: Build, TRX verification and artifact upload PASS. Artifact #16497519195, 13,001,446 bytes, SHA-256 `b7bbcfa1595075413cb04fadffc0c39b32ef48cf6a33c8955aed1a46b9de62cf`; TRX 13,048,107 bytes. L3 VERIFIED for `647d114` only; physical-router L4 remains NOT VERIFIED.
+- Documentation checkpoint: `d8e0574da6377cc4474b5da064ce88778e4dc89f` exact-head AI handoff validation #48739548749 PASS. The earlier `af8eb69` handoff validation failed on a missing end-of-session checkpoint clause; this was corrected in `d8e0574`.
+- Next: pursue a distinct P1 RC/PID 1 or service-lifecycle caller only when a reproducible status-propagation defect is found; avoid repeating the completed PID 1/boot aggregation review.
 
+---
 ---
 ## 2026-12-10 — PID 1 notification queue race fixed; XY-C1 L3 verified
 

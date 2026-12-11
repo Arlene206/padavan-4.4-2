@@ -1,10 +1,11 @@
-## 2026-12-11 — Make LAN restart abort before bridge teardown when any stop is unconfirmed
+## 2026-12-11 — LAN restart fail-closed hardening and exact XY-C1 L3 verification
 
-- `9b1d69e` adds DNSMasq stop-status + tri-state process-presence gating before `stop_lan()`; `cfb0b0f` adds a MiniUPnP stop gate; `038102f` adds checked first-error gating for logger/LLTD/infosvr/networkmap and a GNU89/ASan/UBSan runtime policy regression.
-- `6337774` and `0b495ed` correct source-check scopes exposed by the new early-abort branches. `9c75490` scopes Process lifecycle restore-gate lookup to the original LAN teardown rollback.
-- `a1fed90` initially added a direct MiniUPnP restart to DNSMasq-stop abort; source review showed `restart_vpn_server()` already restores firewall and MiniUPnP under the lifecycle lock, with UPnP start gated by firewall success. `647d114` removes the unsafe redundant direct call and pins the no-bypass rule in the DNSMasq checker.
-- On source SHA `647d114af7ef5a402d7c311f09250da8e13b20da`, DNSMasq #48738812030, Process inventory #48738812337, WAN DHCP #48738811943, WAN route #48738811878, HTTPD #48738811927, Firewall Startup #48738812203, wireless radio #48738812379 and AP/router #48738811929 PASS. Process lifecycle #48738812281 and NVRAM #48738812217 were still running; XY-C1 #48738811886 Build in progress, TRX/artifact pending. No L3 or physical L4 claim.
-- Follow-up: poll exact-head runs; continue only on a distinct caller-backed failure in PID 1 startup or service lifecycle.
+- `9b1d69e` gates bridge teardown on successful DNSMasq stop plus a complete process scan proving ABSENT; `cfb0b0f` gates on MiniUPnP stop; `038102f` fails closed on logger (when remote syslog is stopped), LLTD, infosvr and networkmap stop errors and adds `lan_restart_policy.h` with GNU89/ASan/UBSan regression coverage.
+- `6337774`, `0b495ed` and `9c75490` correct regression-checker ranges for the new early-abort paths. `a1fed90` restores through `restart_vpn_server()`; `647d114` removes a redundant direct MiniUPnP start so the existing firewall-success gate remains authoritative.
+- Exact source SHA `647d114af7ef5a402d7c311f09250da8e13b20da`: DNSMasq #48738812030, Process inventory #48738812337, Process lifecycle #48738812281, NVRAM #48738812217, and the WAN DHCP/route, HTTPD, firewall, wireless, AP/router, IPv6, LAN, switch, watchdog and Samba workflows all PASS.
+- XY-C1 #48738811886 on the same source SHA completed Build + TRX verification + artifact upload PASS. Artifact #16497519195, 13,001,446 bytes, SHA-256 `b7bbcfa1595075413cb04fadffc0c39b32ef48cf6a33c8955aed1a46b9de62cf`; TRX 13,048,107 bytes. L3 VERIFIED for this SHA only; physical-router L4 NOT VERIFIED.
+- The docs-only `af8eb69` AI handoff check failed because the checkpoint clause was missing; `d8e0574` added the mandatory checkpoint and its exact-head AI handoff validation #48739548749 PASS. Current main is `d8e0574da6377cc4474b5da064ce88778e4dc89f`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Next: a new caller-backed PID 1/service-lifecycle status-loss defect only; avoid repeating already-completed startup and main/backup audits.
 
 ---
 
