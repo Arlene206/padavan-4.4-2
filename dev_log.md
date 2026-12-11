@@ -1,3 +1,11 @@
+## 2026-12-11 — Fix compacted USB printer exec-error token
+
+- Exact USB storage run #48718964064 exposed the last checker typo: it removes all whitespace from the extracted C function, but the search token still contained a space (`return saved_exec_error;`). The source and all preceding USB printer compile/regression steps passed; the failure was only this static-check token mismatch.
+- Corrected the token to `returnsaved_exec_error;`, matching the whitespace-compacted source. The test retains its branch-specific requirement that the original SIGCHLD mask is restored only after the exact failed child has been reaped. Exact-head rerun required.
+- Exact-source XY-C1 run #48717985965 on production SHA `0a20910c26c1a8679eb00ae68a16fc7b1d64652d` completed SUCCESS: Build, TRX verification and artifact upload all passed. Artifact #16489023892 contains `TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261211.trx` (13,047,623 bytes); artifact ZIP 13,000,824 bytes, SHA-256 `bd44c36332dbd96924793aa2a45343ac9b5382ff525791b35edda38216accf28`. L3 applies to production SHA 0a20910 only; L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-11 — Correct USB printer checker body boundary
 
 - Follow-up exact run #48718660083 showed the source-check helper `body()` deliberately returns a C function body without its outer closing brace. The previous checker boundary incorrectly expected that brace after the full exec-error return. This was a test-source extraction assumption, not a production failure; all preceding storage and BusyBox steps had passed.

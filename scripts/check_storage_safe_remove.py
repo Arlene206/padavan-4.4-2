@@ -1680,7 +1680,7 @@ require("usb_printer_sigchld_restore_mask_with_ops(" in
         usb_start_compact[fork_failure_start:fork_failure_end],
         "USB printer fork failure must restore the caller's SIGCHLD mask")
 exec_failure_start = usb_start_compact.index("if(received==sizeof(exec_error))")
-exec_failure_end = usb_start_compact.index("return saved_exec_error;", exec_failure_start)
+exec_failure_end = usb_start_compact.index("returnsaved_exec_error;", exec_failure_start)
 exec_failure_branch = usb_start_compact[exec_failure_start:exec_failure_end]
 require("usb_printer_sigchld_restore_mask_with_ops(" in exec_failure_branch,
         "USB printer exec failure must restore the caller's SIGCHLD mask after reaping")
