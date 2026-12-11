@@ -560,28 +560,31 @@ static_dhcp_call = start_wan.index(
     static_finish_start,
 )
 static_finish = start_wan[static_finish_start:static_dhcp_call]
-static_route_call = static_finish.index(
-    "wan_up_status = wan_up_internal_with_route_status("
+static_finish_compact = "".join(static_finish.split())
+static_route_call = static_finish_compact.index(
+    "wan_up_status=wan_up_internal_with_route_status("
 )
-static_route_status_merge = static_finish.index(
-    "wan_start_status = rc_first_service_start_status(",
+static_route_status_merge = static_finish_compact.index(
+    "wan_start_status=rc_first_service_start_status(",
     static_route_call,
 )
-static_route_flag = static_finish.index(
-    "if (route_status_static_wan_error(wan_err, wan_route_status))",
+static_route_flag = static_finish_compact.index(
+    "if(route_status_static_wan_error(wan_err,wan_route_status))",
     static_route_status_merge,
 )
-static_error_set = static_finish.index(
-    "vlan_result = set_wan_unit_error_status(unit, wan_err);",
+static_error_set = static_finish_compact.index(
+    "vlan_result=set_wan_unit_error_status(unit,wan_err);",
     static_route_flag,
 )
-static_error_merge = static_finish.index(
-    "wan_start_status = rc_first_service_start_status(",
+static_error_merge = static_finish_compact.index(
+    "wan_start_status=rc_first_service_start_status(",
     static_error_set,
 )
-static_upnp = static_finish.index(
-    "wan_upnp_status = wan_up_status == 0 ? update_upnp() : update_upnp_no_start();"
+static_upnp_call = (
+    "wan_upnp_status=route_status_static_wan_upnp_start_allowed("
+    "wan_err,wan_route_status)?update_upnp():update_upnp_no_start();"
 )
+static_upnp = static_finish_compact.index(static_upnp_call)
 require(
     "wan_route_status = 0" in WAN
     and "wan_up_internal_with_route_status(char *, int, int, int *);" in WAN
@@ -590,8 +593,12 @@ require(
 )
 require(
     static_route_call < static_route_status_merge < static_route_flag
-    < static_error_set < static_error_merge < static_upnp,
-    "static WAN route failures must publish wanN_err after preserving the WAN-up result",
+    < static_error_set < static_error_merge < static_upnp
+    and "route_status_static_wan_upnp_start_allowed" in ROUTE_POLICY
+    and "test_static_wan_upnp_start_uses_core_route_status_only" in ROUTE_TEST
+    and static_upnp_call in static_finish_compact
+    and "wan_upnp_status=wan_up_status==0?update_upnp():update_upnp_no_start();" not in static_finish_compact,
+    "static WAN route errors must publish wanN_err and gate UPnP on core route status only",
 )
 require(
     "route_status_static_wan_error(wan_err, wan_route_status)" in static_finish
