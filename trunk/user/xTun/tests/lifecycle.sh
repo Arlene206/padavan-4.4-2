@@ -179,7 +179,7 @@ grep -Fqx 'iptables -t nat -D POSTROUTING -j xTun' "$XTUN_NETSTOP_LOG" ||
     fail "net_stop skipped NAT hook removal"
 grep -Fqx 'iptables -t nat -X xTun' "$XTUN_NETSTOP_LOG" ||
     fail "net_stop skipped chain cleanup after hook removal failed"
-grep -Fqx 'iptables -D FORWARD -j xTun' "$XTUN_NETSTOP_LOG" ||
+grep -Fqx 'iptables -t filter -D FORWARD -j xTun' "$XTUN_NETSTOP_LOG" ||
     fail "net_stop skipped filter cleanup after NAT failure"
 grep -Fqx 'iptables -t mangle -D OUTPUT -j xTun' "$XTUN_NETSTOP_LOG" ||
     fail "net_stop skipped mangle cleanup after NAT failure"

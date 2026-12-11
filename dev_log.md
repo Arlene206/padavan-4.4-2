@@ -1,3 +1,13 @@
+## 2026-12-11 — Fix xTun filter-cleanup assertion exposed by lifecycle CI
+
+- The xTun lifecycle run #48765747948 on a6bb599 failed in the pre-existing production net_stop regression before reaching the new checked-NVRAM cases. The filter helper passes the explicit iptables table argument (`iptables -t filter -D FORWARD -j xTun`), but its test searched for a command without `-t filter`; the assertion was stale relative to the function's interface.
+- Corrected the expected command line to match the actual table-qualified invocation. Shell syntax passed on the failing run; the remaining xTun lifecycle coverage must rerun on the corrected SHA.
+- The same SHA's Process lifecycle inventory #48765747970 and 802.1x safety #48765747921 passed. AI handoff #48765748027 failed solely because the roadmap was 131,168 bytes, 96 bytes over its 131,072-byte hard limit; retain this as a separate documentation repair.
+- Parent main SHA: a6bb599d6c944cf046929bfcf0cccf9e2481a3a2. No local shell test result is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Make xTun distinguish failed NVRAM reads from empty configuration
 
 - A direct audit of the bundled NVRAM CLI confirmed that legacy `nvram get` deliberately returns success even when `nvram_get_checked()` fails: the `get` branch only prints a non-NULL value and never sets the CLI error status. The explicit `get_checked` command is required to distinguish backend failure from a successfully absent/empty key.
