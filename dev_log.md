@@ -1,3 +1,10 @@
+## 2026-12-11 — Restore mandatory handoff checkpoint contract after R8 validation
+
+- Exact R8 documentation workflow #48719835410 failed because the rewritten root handoff contained a checkpoint subsection but omitted the validator's required literal contract: `Mandatory handoff checkpoint` plus `The checkpoint is mandatory; a document edit is conditional.`. This was a documentation-contract failure, not a source/test regression.
+- Restored the exact checkpoint marker and added the required cross-session atomic-commit/context-exhaustion wording. The new exact-head AI handoff run will validate this correction; do not claim it passed until Actions confirms it.
+
+---
+
 ## 2026-12-11 — Fix compacted USB printer exec-error token
 
 - Exact USB storage run #48718964064 exposed the last checker typo: it removes all whitespace from the extracted C function, but the search token still contained a space (`return saved_exec_error;`). The source and all preceding USB printer compile/regression steps passed; the failure was only this static-check token mismatch.

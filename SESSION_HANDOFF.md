@@ -3,7 +3,7 @@
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- 当前 main HEAD：`128bc6cbaea942fadf12dbc32d5c5ad24d08234f`（`test(rc): match compacted USB printer exec-error token`）。该提交只改静态源码合约与开发日志，不改变固件生产源码。
+- 当前 main HEAD（本次 handoff 修正前）：`345a3b308a92113ce0da7ee3084cb5b52dbe6f62`（`docs(ai): refresh R8 handoff with verified USB and firmware status`）。其父提交 `128bc6cbaea942fadf12dbc32d5c5ad24d08234f` 是已验证的 checker/log-only HEAD；该提交只改 `SESSION_HANDOFF.md` 与 `dev_log.md`，不改变固件生产源码。本次修正再产生一个 docs-only HEAD。
 - 冻结备份 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`；保持不动，禁止推进、重写或 force push。
 - 本对话已按启动协议恢复一次、检查 main/backup 并读取接力记录；下一对话勿重复完整启动审计。若 main 已变化，只核对新提交及其父子关系。
 - 多文件逻辑切片必须先创建全部 blobs，再创建完整 Git tree 和单个 commit；通过 `force:false` + 精确 `expected_sha` 快进 main。严禁 Contents API 逐文件制造中间状态。
@@ -39,16 +39,18 @@ USB storage #48719398444 与 AI handoff #48719398504 已在本 SHA 验证成功�
 - 实机路由器/物理设备 L4 没有执行，仍 NOT VERIFIED；CI 和 TRX artifact 不替代硬件验证。
 
 ## Exact first action for the next GPT
-1. 获取当前 live main 和 exact-head Actions（本节记录的 `128bc6c` 可能已被并行会话推进）；本轮已触发的 11 个 workflow 全部 PASS，若 main 未动无需重跑启动协议。
+1. 获取当前 live main 和 exact-head Actions。上一文档 SHA `345a3b308a92113ce0da7ee3084cb5b52dbe6f62` 的 AI handoff #48719835410 FAILED：重写后 handoff 缺少验证器要求的精确标记 `Mandatory handoff checkpoint` 与 `The checkpoint is mandatory; a document edit is conditional.`。本次修正已补齐，但修正后新 SHA 的 AI handoff 结果尚待确认。该 345 SHA 上的其它 802.1x/MiniUPnP workflows 当时 QUEUED/IN_PROGRESS，必须检查最终结论。
 2. 从 `REFACTOR_ROADMAP.md` P1 中选一个不同、未被上述切片覆盖且有明确调用者/副作用的 RC service 或 network/router-state 路径；先追踪整个调用链与回滚，再仅在能定义确定性回归时实施修复。不要重复 USB printer SIGCHLD、detached session、networkmap 或已通过的旧切片。
 3. 源码改动配套 GNU89/ASan/UBSan 回归和生产源码顺序合约，完成逻辑切片后一次性 tree/commit，expected-SHA 非强制快进 main，再核对 exact-SHA Actions；PENDING 时继续独立任务，FAIL 时读取日志并修复。
 4. 上下文结束前更新此文件，记录真实 SHA、测试和 CI，不虚报 L3/L4。
 
 # Cross-session execution mandate
-每个对话是同一持续开发者的下一段工作时间。少做重复摘要，多做已验证的源码修复。清晰缺陷必须实现、测试、原子提交并检查对应 SHA；不得只写计划、不得等待 PENDING、不得询问用户下一步、不得 force push。
+每个对话是同一持续开发者的下一段工作时间。少做重复摘要，多做已验证的源码修复。清晰缺陷必须实现、测试、原子提交并检查对应 SHA；不得只写计划、不得等待 PENDING、不得询问用户下一步、不得 force push。每个逻辑切片必须形成 one atomic main commit；Before context exhaustion，必须留下准确接力并记录测试/CI事实。
 
 ## Mandatory handoff checkpoint
-结束前检查 live repository 与本记录。只有状态或第一任务有实质变化时才更新文件；若仍准确，则明确无须文档提交。不要为了“有提交”制造 no-op commit。
+Mandatory handoff checkpoint
+The checkpoint is mandatory; a document edit is conditional.
+Every session MUST inspect the live repository state and compare it with this handoff before ending. Relevant exact-head Actions changing from PENDING to PASS/FAIL are checkpoint information. If all checkpoint facts and the first action remain accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit. PENDING is not a gate on independent work.
 
 ## Historical record
 - R7 及更早接力正文保存在 Git 历史中；旧 handoff shard 索引仍由 `docs/handoffs/INDEX.md` 管理。此根文件只保留当前权威状态，避免重复堆叠旧章节和超过 64 KiB 限制。
