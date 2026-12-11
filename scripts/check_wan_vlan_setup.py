@@ -504,7 +504,7 @@ full_wan_requiesce = full_wan_restart.index(
     full_wan_vlan_failure)
 full_wan_requiesce_return = full_wan_restart.index(
     "return switch_vlan_status;", full_wan_requiesce)
-full_wan_start = full_wan_restart.index("status = start_wan();")
+full_wan_start = full_wan_restart.index("wan_start_status = start_wan();")
 full_wan_restore = full_wan_restart.index(
     "status = rc_bridge_vlan_topology_restore_wan(", full_wan_requiesce_return)
 full_wan_restore_failure = full_wan_restart.index(
@@ -521,7 +521,7 @@ require(full_wan_vlan_failure < full_wan_requiesce < full_wan_requiesce_return <
         "external WAN PHY restore failed (status=%d, quiesce retry status=%d)" in full_wan_restart,
         "full WAN restart must re-quiesce after VLAN-apply or partial multi-port PHY-restore failure before returning and never start WAN")
 try_wan_restart = body(wan, "try_wan_reconnect(int try_use_modem, long pause_in_seconds)")
-require("status = rc_first_service_start_status(detect_link_status, status);" in full_wan_restart and
+require("status = rc_first_service_start_status(detect_link_status, wan_start_status);" in full_wan_restart and
         "status = rc_first_service_start_status(detect_link_status, status);" in try_wan_restart,
         "full and manual/automatic WAN reconnects must report detect_link reset failures after completing safe WAN startup")
 require("start_status = rc_first_service_start_status(start_status, operation_status);" in switch_restart,
@@ -873,7 +873,7 @@ lan_bridge_call = restart.index("status = config_soft_bridge_lan();")
 lan_bridge_gate = restart.index("if (status != 0)", lan_bridge_call)
 lan_bridge_log = restart.index("LAN bridge VLAN setup failed (status=%d)", lan_bridge_gate)
 lan_bridge_return = restart.index("return status;", lan_bridge_log)
-wan_restart = restart.index("status = start_wan();")
+wan_restart = restart.index("wan_start_status = start_wan();")
 require(lan_bridge_call < lan_bridge_gate < lan_bridge_log < lan_bridge_return < wan_restart,
         "full WAN restart must preserve LAN-side VLAN bridge setup failure before WAN startup")
 

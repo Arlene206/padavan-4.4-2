@@ -402,7 +402,7 @@ for case in (
     require(case in route_policy_test and case + "();" in route_policy_test,
             "WAN route recovery must have a registered injected regression: " + case)
 
-full_restart = body(wan, "full_restart_wan(void)")
+full_restart = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")
 route_flush_at = full_restart.index("route_flush_status = rc_wan_route_flush_and_cache_apply(")
 route_flush_gate = full_restart.index("if (route_flush_status != 0)", route_flush_at)
 route_flush_restore = full_restart.index(
