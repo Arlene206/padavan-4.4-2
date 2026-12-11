@@ -1704,6 +1704,18 @@ for name, script in (
         normalized_stop_arm = " ".join(stop_arm.split())
         require("func_stop" in normalized_stop_arm and "action_status=$?" in normalized_stop_arm,
                 "shell stop dispatcher must preserve func_stop status: " + name)
+    elif name in ("vlmcsd", "iperf3"):
+        # These wrappers clear stale errno and keep launcher status separate
+        # from the post-stop inventory check, so the stop command's errno is
+        # captured before the identity-bound process scan.
+        normalized = "".join(stop_body.split())
+        launcher = 'command_status=eval("{0}","stop");'.format(script)
+        postcondition = 'returnoptional_daemon_stop_status("{0}","{1}",command_status);'.format(
+            name, optional_identity_processes[name])
+        require("errno=0;" in normalized and
+                normalized.index("errno=0;") < normalized.index(launcher) <
+                normalized.index(postcondition),
+                "identity-managed stop must clear stale errno, preserve launcher status, and verify daemon absence: " + name)
     elif name in optional_identity_processes:
         normalized = " ".join(stop_body.split())
         expected = ('return optional_daemon_stop_status("{0}", "{1}", '

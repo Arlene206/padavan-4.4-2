@@ -1,3 +1,10 @@
+## 2026-12-11 — Align storage caller contract with explicit optional-daemon stop wrappers
+
+- The exact-head USB storage hotplug workflow #48714944851 on `14db7177c95f0fbc826cf38748be0778434d683c` passed the C policy/sanitizer tests and the wider storage caller graph, then failed in `check_storage_safe_remove.py` because its source contract still expected vlmcsd/iperf3 to nest `eval()` directly inside `optional_daemon_stop_status()`.
+- The updated wrappers intentionally clear stale errno, save the shell stop result in `command_status`, and then pass it to the identity-bound postcondition helper. Update the storage checker to assert that exact ordering while retaining the inline-expression contract for other daemons. No production behavior changed in this follow-up; rerun the exact-head storage workflow.
+
+---
+
 ## 2026-12-11 — Preserve optional-daemon stop errno across diagnostic logging
 
 - The stop postcondition helper now saved the authoritative command/postcondition error and assigned it to `errno` before calling `logmessage()`, but returned without restoring it. Logging implementations may perform I/O and can change the thread's errno, silently defeating the helper's explicit errno-preservation contract for its callers.
