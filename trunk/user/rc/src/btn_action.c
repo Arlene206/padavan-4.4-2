@@ -96,10 +96,14 @@ ez_action_change_guest_wifi5(void)
 }
 
 static void
+ez_action_log_failure(const char *action, int status);
+
+static void
 ez_action_usb_saferemoval(int port)
 {
 #if defined (USE_USB_SUPPORT)
 	char ez_name[24];
+	int status;
 
 	strcpy(ez_name, "safe-removal USB");
 #if (BOARD_NUM_USB_PORTS > 1)
@@ -112,7 +116,8 @@ ez_action_usb_saferemoval(int port)
 #endif
 	logmessage("gpio_btn", "Perform ez-button %s...", ez_name);
 
-	safe_remove_usb_device(port, NULL);
+	status = safe_remove_usb_device(port, NULL);
+	ez_action_log_failure("USB safe removal", status);
 #endif
 }
 
@@ -234,13 +239,15 @@ static void
 ez_action_user_script(int script_param)
 {
 	const char *ez_script = "/etc/storage/ez_buttons_script.sh";
+	int status;
 
 	if (!check_if_file_exist(ez_script))
 		return;
 
 	logmessage("gpio_btn", "Execute %s %d", ez_script, script_param);
 
-	doSystem("%s %d", ez_script, script_param);
+	status = doSystem("%s %d", ez_script, script_param);
+	ez_action_log_failure("user button script", status);
 }
 
 static void

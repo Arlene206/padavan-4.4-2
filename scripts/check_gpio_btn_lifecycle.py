@@ -267,6 +267,13 @@ for marker in (
     assert marker in wan_toggle_test, marker
 assert "wan_button_toggle_policy.c" in workflow
 # Do not discard the final status of state-changing WAN/shutdown button actions.
+usb_remove_action = function_body(btn_action, "ez_action_usb_saferemoval(int port)")
+assert "status = safe_remove_usb_device(port, NULL);" in usb_remove_action
+assert 'ez_action_log_failure("USB safe removal", status);' in usb_remove_action
+assert "static void\nez_action_log_failure(" in btn_action
+script_action = function_body(btn_action, "ez_action_user_script(int script_param)")
+assert 'status = doSystem("%s %d", ez_script, script_param);' in script_action
+assert 'ez_action_log_failure("user button script", status);' in script_action
 result_logger = function_body(btn_action, "ez_action_log_failure(")
 assert "if (status != 0)" in result_logger
 assert '"Button action %s failed (status=%d)"' in result_logger
