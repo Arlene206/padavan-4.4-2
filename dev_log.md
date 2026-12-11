@@ -1,3 +1,12 @@
+## 2026-12-11 — Make GPIO button transitions fail closed and report action failures
+
+- `43bb70147e5424033cdab01247c44f8b5432c17b` captures and logs nonzero results from WAN disconnect/reconnect/toggle and shutdown actions.
+- `91ba8e39deb59feb4f0f64198014464bff321c00` replaces the unchecked MAN `get_man_ifname()` read in WAN toggle with `get_wan_unit_value_copy_status()`. A valid empty optional `ifname` retains reconnect behavior; NVRAM read errors (including `ENODEV/ENXIO`) remain errors and cannot be misclassified as a missing interface. Added GNU89 policy coverage for the distinction.
+- `0190607cac2d467ac1a1fa147a7127614b6f66b8` repairs the regression checker variable name. `c68a638d44943ee7c251d6adb8e94c6fdcbffd28` captures USB safe-removal and custom button-script statuses. `987a8d614a624485b82ff1306faeb8e6811ed273` moves the common status logger definition before its first caller, fixing the source checker’s function-body resolution.
+- Exact-head GPIO #48734484820 PASS (GNU89 daemon, factory-reset, timing, WAN fail-closed policy, caller postconditions); Process inventory #48734484785 PASS; HTTPD #48734484960 PASS; wireless #48734484847 PASS; AP/router #48734484906 PASS; NVRAM audit #48734484796 PASS. XY-C1 #48734484822 on source SHA `987a8d614a624485b82ff1306faeb8e6811ed273` remains IN_PROGRESS: Build not yet complete, TRX verification and artifact upload pending. No current L3 claim; physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-11 — Repair Python syntax in optional-daemon checker anchors
 
 - The prior checker edit wrote literal newlines inside two Python double-quoted search strings, producing a SyntaxError before the Process lifecycle test could run. The correct source must contain the two-character Python escape `\\n`, which evaluates to the function-definition newline at runtime.
