@@ -1,3 +1,10 @@
+## 2026-12-11 — Repair Python syntax in optional-daemon checker anchors
+
+- The prior checker edit wrote literal newlines inside two Python double-quoted search strings, producing a SyntaxError before the Process lifecycle test could run. The correct source must contain the two-character Python escape `\\n`, which evaluates to the function-definition newline at runtime.
+- Restored valid escaped-newline literals for both function anchors. This is checker-only; production source and the new factory-reset recovery change are untouched. Exact-head Actions pending.
+
+---
+
 ## 2026-12-11 — Keep factory-reset rstats recovery visible on NVRAM read failures
 
 - Found that `btn_reset_restore_rstats()` first called legacy `nvram_match("rstats_enable", "1")`. That API collapses a failed NVRAM backend read to false, silently skipping recovery after `mtd_storage.sh erase` has stopped rstats. The existing `start_rstats()` already performs the checked tri-state configuration read and returns/logs a backend error.
