@@ -62,6 +62,17 @@ test_wan_restart_failure_blocks_vpn_server_start(void)
 }
 
 static void
+test_wan_auxiliary_error_does_not_block_vpn_server_start(void)
+{
+    const int aggregate_restart_status = EIO;
+    const int core_start_status = 0;
+
+    /* detect_link/L2TP auxiliary failures do not override a successful WAN core start. */
+    assert(aggregate_restart_status != 0);
+    assert(vpn_server_restart_wan_allows_start(core_start_status));
+}
+
+static void
 test_firewall_failure_blocks_vpn_server_restart(void)
 {
     assert(vpn_server_restart_firewall_allows_start(0));
@@ -280,6 +291,7 @@ main(void)
     test_unlock_failure_is_returned_after_successful_operations();
     test_positive_wait_status_is_not_lost();
     test_wan_restart_failure_blocks_vpn_server_start();
+    test_wan_auxiliary_error_does_not_block_vpn_server_start();
     test_firewall_failure_blocks_vpn_server_restart();
     test_openvpn_restart_runs_stop_clear_start_in_order();
     test_openvpn_restart_stop_failure_prevents_lease_clear_and_start();

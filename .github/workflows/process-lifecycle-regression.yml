@@ -2974,6 +2974,7 @@ jobs:
           assert "VPN server startup skipped because WAN core services did not start successfully" in restart
           assert "vpn_server_restart_wan_allows_start" in vpn_restart_policy
           assert "test_wan_restart_failure_blocks_vpn_server_start" in vpn_restart_regression
+          assert "test_wan_auxiliary_error_does_not_block_vpn_server_start" in vpn_restart_regression
           wan_restart_at = restart.index("wan_restart_status = full_restart_wan_with_start_status(&wan_start_status);")
           wan_status_record = restart.index('lan_restart_record_status(&restart_status, "restart WAN after LAN restart",', wan_restart_at)
           vpn_start_gate = restart.index("if (vpn_server_restart_wan_allows_start(wan_start_status))", wan_status_record)
