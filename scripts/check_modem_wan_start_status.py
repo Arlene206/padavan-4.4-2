@@ -1456,22 +1456,26 @@ assert "test_modem_hotplug_retry_mask_preserves_failed_and_coalesced_events" in 
 
 firewall_restart = compact(body(NET_SOURCE, "restart_firewall(void)"))
 guarded_firewall_restart = compact(
-    body(SERVICES_EX_SOURCE, "restart_firewall_with_upnp_lifecycle_lock(void)")
+    body(SERVICES_EX_SOURCE, "restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)")
 )
 firewall_rules = compact(body(NET_SOURCE, "restart_firewall_rules(int *router_mode)"))
 assert "int restart_firewall(void);" in HEADER
 assert "int restart_firewall_with_upnp_lifecycle_lock(void);" in HEADER
+assert "int restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out);" in HEADER
 assert "int restart_firewall_rules(int *router_mode);" in HEADER
 assert "return restart_firewall_with_upnp_lifecycle_lock();" in firewall_restart
 assert "miniupnpd_lifecycle_lock_acquire()" in guarded_firewall_restart
 assert "miniupnpd_process_presence(&scan_error)" in guarded_firewall_restart
 assert "preflight_status = miniupnpd_firewall_restart_preflight_status(" in guarded_firewall_restart
+assert "*firewall_rules_status_out = preflight_status;" in guarded_firewall_restart
+assert "*firewall_rules_status_out = firewall_status;" in guarded_firewall_restart
 assert "firewall_status = restart_firewall_rules(&router_mode);" in guarded_firewall_restart
 assert "update_upnp_locked(1)" in guarded_firewall_restart
 assert "update_upnp_locked(0)" in guarded_firewall_restart
 assert "miniupnpd_lifecycle_lock_finish(" in guarded_firewall_restart
-assert "status = get_ap_mode_status(&is_ap_mode);" in guarded_firewall_restart
-assert "if (is_ap_mode) return 0;" in guarded_firewall_restart
+assert "mode_status = get_ap_mode_status(&is_ap_mode);" in guarded_firewall_restart
+assert "if (is_ap_mode) {" in guarded_firewall_restart
+assert "*firewall_rules_status_out = 0;" in guarded_firewall_restart
 assert (
     guarded_firewall_restart.index("miniupnpd_lifecycle_lock_acquire()")
     < guarded_firewall_restart.index("miniupnpd_process_presence(&scan_error)")
@@ -1880,13 +1884,15 @@ assert "int start_firewall_ex(void);" in HEADER
 
 firewall_restart = compact(body(NET_SOURCE, "restart_firewall(void)"))
 guarded_firewall_restart = compact(
-    body(SERVICES_EX_SOURCE, "restart_firewall_with_upnp_lifecycle_lock(void)")
+    body(SERVICES_EX_SOURCE, "restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)")
 )
 firewall_rules = compact(body(NET_SOURCE, "restart_firewall_rules(int *router_mode)"))
 assert "return restart_firewall_with_upnp_lifecycle_lock();" in firewall_restart
 assert "miniupnpd_lifecycle_lock_acquire()" in guarded_firewall_restart
 assert "miniupnpd_process_presence(&scan_error)" in guarded_firewall_restart
 assert "preflight_status = miniupnpd_firewall_restart_preflight_status(" in guarded_firewall_restart
+assert "*firewall_rules_status_out = preflight_status;" in guarded_firewall_restart
+assert "*firewall_rules_status_out = firewall_status;" in guarded_firewall_restart
 assert "firewall_status = restart_firewall_rules(&router_mode);" in guarded_firewall_restart
 assert "saved_errno = errno ? errno : firewall_status;" in guarded_firewall_restart
 assert "upnp_status = firewall_status == 0 ? update_upnp_locked(1) : update_upnp_locked(0);" in guarded_firewall_restart
