@@ -2,7 +2,7 @@
 
 - The authenticated HTTPD apply path stored the submitted `wan_nat_x` string unchanged but derived `sw_mode` with `atoi()`. Values such as `1junk` were silently coerced to enabled while remaining malformed in NVRAM; the checked router-mode update parser rejects that same value, so the subsequent netfilter refresh could fail after persisting a broken setting.
 - Added a strict canonical boolean parser (`0` or `1`) and invoke it before current-value comparisons and before either the raw `wan_nat_x` or derived `sw_mode` write. Rejected requests now fail without mutating either key.
-- Added a GNU89 ASan/UBSan regression for valid, malformed, out-of-range and NULL inputs, and extended the router-mode source checker/workflow to prove validation order and run the regression. Local host compile/run: PASS. Exact-SHA Actions pending; no firmware L3 or physical-router L4 claim.
+- Added a GNU89 ASan/UBSan regression for valid, malformed, out-of-range and NULL inputs, and extended the router-mode source checker/workflow to prove validation order and run the regression. Local host compile/run: PASS. Exact-head router-mode NVRAM update #48712765355 and Process lifecycle #48712765637 completed PASS. XY-C1 #48712765394 remained IN_PROGRESS at Build XY-C1 when checked; TRX/artifact steps were pending. AI handoff #48712765449 failed only because SESSION_HANDOFF.md exceeded 64 KiB; R7 compresses the active handoff. No current-SHA firmware L3 or physical-router L4 claim.
 
 ---
 
