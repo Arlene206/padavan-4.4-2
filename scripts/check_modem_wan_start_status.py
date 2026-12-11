@@ -1625,7 +1625,9 @@ ipv6_restart = compact(body(NET6_SOURCE, "full_restart_ipv6(int ipv6_type_old)")
 assert "operation_status = restart_firewall();" in ipv6_restart
 assert "rc_first_service_start_status(restart_status, operation_status)" in ipv6_restart
 vpn_restart = compact(body(VPN_SERVER_SOURCE, "restart_vpn_server(void)"))
-assert "firewall_status = restart_firewall();" in vpn_restart
+assert "firewall_status = restart_firewall_with_upnp_lifecycle_lock_status( &firewall_rules_status);" in vpn_restart
+assert "vpn_server_restart_firewall_allows_start(firewall_rules_status)" in vpn_restart
+assert vpn_restart.index("restart_firewall_with_upnp_lifecycle_lock_status(") < vpn_restart.index("start_vpn_server_locked()")
 assert "vpn_server_restart_first_error(restart_status, firewall_status)" in vpn_restart
 upnp_restart = compact(body(SERVICES_EX_SOURCE, "restart_upnp(void)"))
 assert "miniupnpd_lifecycle_lock_acquire()" in upnp_restart
