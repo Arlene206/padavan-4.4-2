@@ -1,3 +1,12 @@
+## 2026-12-11 — Restore mandatory handoff checkpoint and record XY-C1 L3
+
+- Exact-head AI handoff run #48779658480 failed because the R18 handoff dropped the protocol-mandated `Mandatory handoff checkpoint` section and its explicit “document edit is conditional” rule. Restore the required contract and record the newly completed firmware validation without changing production sources.
+- XY-C1 run #48778365064, exact production SHA `1a9f74aec0aadae4cc0e21a6fa53d44b99f79515`, is now completed SUCCESS: Build XY-C1, TRX output verification and artifact upload all PASS. Non-expired artifact #16520136547 (13,001,553 bytes) belongs to that exact SHA. Firmware CI L3 PASS; router L4 NOT VERIFIED.
+- Parent SHA: `55fb760abb4f2b554a912cf3058431b91adb7139`. AI #48779658480 FAIL on the missing checkpoint section; Process #48779658550 still IN_PROGRESS at last poll. No local compile or router test claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Repair Process regression workflow indentation
 
 - The normalized LAN startup contract edit in parent `3a99deeb042d5bd580616ab77799b2c3583ac06a` accidentally omitted the heredoc's YAML block indentation on its assertion line. Actions run #48779499661 was registered as a failed workflow-file validation with no regression job returned.
