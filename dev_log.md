@@ -1,7 +1,7 @@
 ## 2026-12-11 — Fix compacted USB printer exec-error token
 
 - Exact USB storage run #48718964064 exposed the last checker typo: it removes all whitespace from the extracted C function, but the search token still contained a space (`return saved_exec_error;`). The source and all preceding USB printer compile/regression steps passed; the failure was only this static-check token mismatch.
-- Corrected the token to `returnsaved_exec_error;`, matching the whitespace-compacted source. The test retains its branch-specific requirement that the original SIGCHLD mask is restored only after the exact failed child has been reaped. Exact-head rerun required.
+- Corrected the token to `returnsaved_exec_error;`, matching the whitespace-compacted source. Exact USB storage run #48719398444 on HEAD `128bc6c` completed SUCCESS, including the USB printer exec-pipe bounded I/O regression; no checker failure remains. Exact-head AI handoff #48719398504 also PASS. Eleven triggered workflows on `128bc6c` all completed SUCCESS. Its XY-C1 run #48719398449 correctly skipped Build/TRX/artifact because this was a checker/log-only commit; firmware L3 remains attached to production SHA `0a20910`.
 - Exact-source XY-C1 run #48717985965 on production SHA `0a20910c26c1a8679eb00ae68a16fc7b1d64652d` completed SUCCESS: Build, TRX verification and artifact upload all passed. Artifact #16489023892 contains `TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261211.trx` (13,047,623 bytes); artifact ZIP 13,000,824 bytes, SHA-256 `bd44c36332dbd96924793aa2a45343ac9b5382ff525791b35edda38216accf28`. L3 applies to production SHA 0a20910 only; L4 remains NOT VERIFIED.
 
 ---
