@@ -201,7 +201,7 @@ case "$vlanenable" in
         return 2
         ;;
 esac
-while [ "${vlanenable#0}" != "$vlanenable" ]; do
+while [ "$vlanenable" != "0" ] && [ "${vlanenable#0}" != "$vlanenable" ]; do
     vlanenable=${vlanenable#0}
 done
 if [ "$vlanenable" != "0" ]; then
