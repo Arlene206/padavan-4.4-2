@@ -58,7 +58,7 @@ iptables() {
     return 0
 }
 ipset() {
-    printf 'ipset %s\\n' "$*" >> "$XTUN_NETWORK_LOG"
+    printf 'ipset %s\n' "$*" >> "$XTUN_NETWORK_LOG"
     if [ -n "${XTUN_FAIL_IPSET_ENTRY:-}" ] &&
        [ "$2" = "$SETNAME" ] &&
        [ "$3" = "$XTUN_FAIL_IPSET_ENTRY" ]; then
@@ -95,7 +95,7 @@ echo "xTun network start propagates first firewall setup failure: PASS"
 # ACL add/delete must report the first failed entry even when a later
 # operation succeeds; all entries are still attempted for complete rollback.
 BLACK_LIST="$TMP_DIR/xtun-black-list"
-printf '198.51.100.1\\n198.51.100.2\\n' > "$BLACK_LIST"
+printf '198.51.100.1\n198.51.100.2\n' > "$BLACK_LIST"
 XTUN_FAIL_IPSET_ENTRY=198.51.100.1
 XTUN_FAIL_IPSET_STATUS=61
 : > "$XTUN_NETWORK_LOG"

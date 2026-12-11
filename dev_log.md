@@ -1,3 +1,12 @@
+## 2026-12-11 — Correct xTun ACL regression fixture newline escaping
+
+- The first xTun ACL workflow run #48764694516 failed at the new test with “ACL add hid an earlier ipset failure”. The production ACL function correctly processed the fixture as a single item because its host test had emitted literal backslash-n sequences instead of two newline-separated entries; the ipset stub also logged a literal escape sequence.
+- Corrected the two POSIX `printf` formats to emit actual newlines. The network-start propagation regression passed in the same run; this correction changes the ACL fixture only.
+- Parent main SHA: 891fe9cd200a892f1d75488f290952dc7e49a28a. Re-run the xTun lifecycle regression and inspect exact-head Process / AI documentation checks. No local test result is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Preserve the first xTun ACL entry error
 
 - Follow-up caller review found that `acl()` had the same status-masking pattern as the previous `net_start()`: its `while read` loop returned only the last `ipset` operation's status. A failed first blacklist entry followed by a successful later entry could let startup report complete ACL installation.
