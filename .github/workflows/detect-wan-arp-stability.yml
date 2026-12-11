@@ -183,7 +183,8 @@ jobs:
           assert '#include "detect_wan_instance_lock_policy.h"' in detect
           assert '#define DW_LOCK_FILE\t"/tmp/detect_wan.lock"' in detect
           assert "static int dw_instance_lock_fd = -1;" in detect
-          assert "detect_wan_instance_lock_acquire(DW_LOCK_FILE, &dw_instance_lock_fd)" in monitor_main
+          monitor_main_compact = "".join(monitor_main.split())
+          assert "detect_wan_instance_lock_acquire(DW_LOCK_FILE,&dw_instance_lock_fd)" in monitor_main_compact
           lock_acquire = monitor_main.index("detect_wan_instance_lock_acquire(")
           lock_failure = monitor_main.index("if (lock_status != 0)", lock_acquire)
           duplicate_exit = monitor_main.index("another gateway ARP monitor owns singleton lock", lock_failure)
