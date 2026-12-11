@@ -55,7 +55,7 @@ tests = Path("trunk/user/rc/src/tests/upnp_restart_policy.c").read_text()
 
 restart = function_body(net, "restart_firewall(void)")
 guarded = function_body(
-    services, "restart_firewall_with_upnp_lifecycle_lock(void)"
+    services, "restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)"
 )
 
 assert "restart_firewall_with_upnp_lifecycle_lock()" in restart
@@ -71,6 +71,9 @@ refresh = guarded.index("update_upnp_locked(")
 release = guarded.rindex("miniupnpd_lifecycle_lock_finish(")
 assert lock < scan < preflight < restore < refresh < release
 assert "if (preflight_status != 0)" in guarded
+assert "if (firewall_rules_status_out)" in guarded
+assert "*firewall_rules_status_out = preflight_status;" in guarded
+assert "*firewall_rules_status_out = firewall_status;" in guarded
 assert "preserving existing UPnP mappings" in guarded
 assert "update_upnp_with_start_policy(" not in guarded
 

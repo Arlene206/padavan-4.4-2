@@ -754,7 +754,7 @@ ordered(r,[
     "if (stop_status != 0)",
     'restore_shared_xl2tpd_locked("after incomplete VPN teardown")',
     "vpn_server_lifecycle_lock_release(lock_fd)",
-    "restart_firewall_with_upnp_lifecycle_lock_status(&firewall_rules_status)",
+    "restart_firewall_with_upnp_lifecycle_lock_status(\n\t\t&firewall_rules_status)",
     "vpn_server_restart_firewall_allows_start(firewall_rules_status)",
     "start_vpn_server_locked()",
     "nfs_reload_status = reload_nfsd();",
@@ -816,7 +816,8 @@ require("if (firewall_rules_status_out)" in firewall_restart and
         "*firewall_rules_status_out = firewall_status;" in firewall_restart and
         "restart_firewall_rules(&router_mode)" in firewall_restart,
         "firewall+UPnP restart must report the core firewall result separately")
-require("restart_firewall_with_upnp_lifecycle_lock_status(&firewall_rules_status)" in r and
+require("restart_firewall_with_upnp_lifecycle_lock_status(" in r and
+        "&firewall_rules_status" in r and
         "vpn_server_restart_firewall_allows_start(firewall_rules_status)" in r,
         "VPN server restart must gate listener startup on verified core firewall rules")
 require("vpn_server_restart_first_error" in restart_policy and
