@@ -126,6 +126,37 @@ bcrelay_daemon_write_child_status(int fd, int child_errno)
 }
 
 /*
+ * Unlike the exec handshake, a forked child must explicitly acknowledge
+ * completed setup. EOF alone can also mean that the child died unexpectedly.
+ *
+ * Return 0 on an explicit success record, 1 on a reported child error, and
+ * -1 when the child exits without a complete status record or the channel
+ * itself fails.
+ */
+static inline int
+bcrelay_daemon_read_fork_status(int fd, int *child_errno)
+{
+        int result;
+
+        result = bcrelay_daemon_read_child_status(fd, child_errno);
+        if (result == 0) {
+                errno = EIO;
+                return -1;
+        }
+        if (result < 0)
+                return -1;
+        if (*child_errno < 0) {
+                errno = EIO;
+                return -1;
+        }
+        if (*child_errno > 0) {
+                errno = *child_errno;
+                return 1;
+        }
+        return 0;
+}
+
+/*
  * The libc daemon() path must not silently continue in the foreground when
  * detachment fails. Keep the call injectable so the failure contract can
  * be covered without forking or changing the test process session.

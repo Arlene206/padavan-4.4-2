@@ -373,8 +373,9 @@ def main() -> None:
     fork_body = source[fork_start:fork_end]
     for required in (
         "if (pipe(status_pipe) < 0)",
-        "bcrelay_daemon_read_child_status(status_pipe[0],",
+        "bcrelay_daemon_read_fork_status(status_pipe[0],",
         "bcrelay_daemon_write_child_status(status_pipe[1], child_errno)",
+        "bcrelay_daemon_write_child_status(status_pipe[1], 0)",
         "if (setsid() < 0)",
         "if (chdir(\"/\") < 0)",
         "close(status_pipe[1]);",

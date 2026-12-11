@@ -408,8 +408,8 @@ static void my_daemon(int argc, char **argv)
                 _exit(127);
         } else if (pid > 0) {
                 close(status_pipe[1]);
-                status_result = bcrelay_daemon_read_child_status(status_pipe[0],
-                                                                 &child_errno);
+                status_result = bcrelay_daemon_read_fork_status(status_pipe[0],
+                                                                &child_errno);
                 saved_errno = errno;
                 close(status_pipe[0]);
                 free(new_argv);
@@ -496,7 +496,9 @@ static void my_daemon(int argc, char **argv)
                 _exit(1);
         }
         umask(0);
-        /* EOF tells the parent that daemon setup completed successfully. */
+        if (bcrelay_daemon_write_child_status(status_pipe[1], 0) != 0) {
+                _exit(1);
+        }
         close(status_pipe[1]);
 #endif
 }
