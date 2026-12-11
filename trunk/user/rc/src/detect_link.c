@@ -33,6 +33,7 @@
 #include <gpioutils.h>
 
 #include "rc.h"
+#include "detect_link_instance_lock_policy.h"
 #include "usb_modem_wan_policy.h"
 #include "switch.h"
 #include "switch_status_policy.h"
@@ -53,6 +54,7 @@
 #define DL_POLL_INTERVAL	2 /* every 2 seconds  */
 #define DL_START_READY_ATTEMPTS	8U
 #define DL_PID_FILE		"/var/run/detect_link.pid"
+#define DL_LOCK_FILE		"/var/run/detect_link.lock"
 
 static unsigned long dl_counter_total = 0;
 static unsigned long dl_counter_wan_down = 0;
@@ -65,6 +67,8 @@ static unsigned int dl_modem_reconnect_retries = 0;
 
 /* Signal handlers only publish pending events; the main loop owns all work. */
 static volatile sig_atomic_t dl_pending_events = 0;
+/* Retain the singleton lock until process exit; flock is kernel-released. */
+static int dl_instance_lock_fd = -1;
 
 static int dl_wan_status_known = 0;
 static int dl_status_wan = 0;
@@ -821,7 +825,7 @@ int
 detect_link_main(int argc, char *argv[])
 {
 	pid_t pid;
-	int saved_errno, reset_status, timer_status;
+	int saved_errno, reset_status, timer_status, lock_status;
 	sig_atomic_t events;
 	sigset_t managed_signals, original_mask, wait_mask;
 	struct sigaction sa;
@@ -884,6 +888,31 @@ detect_link_main(int argc, char *argv[])
 		errno = saved_errno;
 		perror("daemon");
 		exit(saved_errno);
+	}
+
+	/*
+	 * Process inventory is a snapshot, not a mutex. Concurrent LAN/WAN
+	 * callbacks may both observe this monitor as absent and launch daemons.
+	 * Serialize after daemonization and before topology initialization or
+	 * PID-file publication; the descriptor stays open for the monitor lifetime.
+	 */
+	lock_status = detect_link_instance_lock_acquire(
+		DL_LOCK_FILE, &dl_instance_lock_fd);
+	if (lock_status != 0) {
+		if (lock_status == EWOULDBLOCK || lock_status == EAGAIN) {
+			logmessage("detect_link",
+				   "another link monitor owns singleton lock %s",
+				   DL_LOCK_FILE);
+			(void)sigprocmask(SIG_SETMASK, &original_mask, NULL);
+			return 0;
+		}
+		logmessage("detect_link",
+			   "cannot acquire link monitor lock %s (status=%d)",
+			   DL_LOCK_FILE, lock_status);
+		(void)sigprocmask(SIG_SETMASK, &original_mask, NULL);
+		errno = lock_status;
+		perror("detect_link instance lock");
+		return lock_status;
 	}
 
 	pid = getpid();
