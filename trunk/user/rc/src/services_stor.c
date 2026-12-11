@@ -5345,15 +5345,23 @@ storage_ejected_swap_file_is_on_ejected_mount(
 	const struct storage_ejected_mount_entry *mounts,
 	const struct storage_ejected_partition_entry *partitions)
 {
-	const struct storage_ejected_mount_entry *mount;
+	const struct storage_ejected_mount_entry *mount, *selected_mount = NULL;
 
+	/*
+	 * A swap file under a nested mount belongs to that deepest mount, not
+	 * to an ejected ancestor whose directory is hidden below the child mount.
+	 * Select the deepest matching mount before consulting device presence.
+	 */
 	for (mount = mounts; mount; mount = mount->next) {
-		if (!storage_ejected_partition_is_active(mount->device + 5,
-							 partitions) &&
-		    storage_ejected_swap_path_is_on_mount(swap_path, mount->mountpoint))
-			return 1;
+		if (storage_ejected_swap_path_is_on_mount(swap_path, mount->mountpoint) &&
+		    (!selected_mount || storage_ejected_mountpoint_is_more_specific(
+				    mount->mountpoint, selected_mount->mountpoint)))
+			selected_mount = mount;
 	}
-	return 0;
+
+	return selected_mount &&
+	       !storage_ejected_partition_is_active(selected_mount->device + 5,
+						     partitions);
 }
 
 static int

@@ -320,6 +320,20 @@ storage_ejected_mountpoint_depth(const char *mountpoint)
 	return depth;
 }
 
+/* Prefer the deepest mount containing a swap file; ancestor mounts are
+ * shadowed by nested mounts and must not determine that file's backing disk. */
+static int
+storage_ejected_mountpoint_is_more_specific(const char *candidate,
+					    const char *current)
+{
+	if (!candidate || candidate[0] != '/')
+		return 0;
+	if (!current || current[0] == '\\0')
+		return 1;
+	return storage_ejected_mountpoint_depth(candidate) >
+	       storage_ejected_mountpoint_depth(current);
+}
+
 static int
 storage_ejected_mountpoint_precedes_unmount(const char *candidate,
 					    const char *current)

@@ -266,6 +266,19 @@ main(void)
 	assert(storage_ejected_swap_path_is_on_mount(
 		"/media/usb/deep/dir/swapfile", "/media/usb/"));
 	assert(storage_ejected_swap_path_is_on_mount("/swapfile", "/"));
+	/* A swap file beneath a nested mount belongs to the nested filesystem. */
+	assert(storage_ejected_mountpoint_is_more_specific(
+		"/media/usb/nested", "/media/usb"));
+	assert(storage_ejected_mountpoint_is_more_specific(
+		"/media/usb/nested/deep", "/media/usb/nested"));
+	assert(!storage_ejected_mountpoint_is_more_specific(
+		"/media/usb", "/media/usb/nested"));
+	assert(!storage_ejected_mountpoint_is_more_specific(
+		"/media/other", "/media/usb"));
+	assert(!storage_ejected_mountpoint_is_more_specific(
+		"/media/usb", "/media/usb"));
+	assert(storage_ejected_mountpoint_is_more_specific("/", NULL));
+	assert(!storage_ejected_mountpoint_is_more_specific(NULL, "/media/usb"));
 	assert(!storage_ejected_swap_path_is_on_mount(
 		"/media/usb2/swapfile", "/media/usb"));
 	assert(!storage_ejected_swap_path_is_on_mount(

@@ -1118,6 +1118,12 @@ jobs:
           assert "skipping all ejected-device unmounts because swapoff did not complete" in eject
           assert "free_storage_ejected_swaps(swaps);" in eject
           assert "swapoff_status = -1;" in eject
+          swap_file_scope = function_body(storage, "storage_ejected_swap_file_is_on_ejected_mount(")
+          assert "storage_ejected_mountpoint_is_more_specific" in swap_file_scope
+          assert "selected_mount = mount;" in swap_file_scope
+          assert "return selected_mount &&" in swap_file_scope
+          assert "storage_ejected_partition_is_active(selected_mount->device + 5," in swap_file_scope
+          assert "storage_ejected_mountpoint_is_more_specific" in ejected_policy_test
           assert "fopen(PROC_PARTITIONS_FILE" not in eject
           assert "storage_ejected_partition_is_active(entry->device + 5," in eject
           assert "umount(entry->mountpoint)" in eject
