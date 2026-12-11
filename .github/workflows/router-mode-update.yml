@@ -5,6 +5,9 @@ on:
     paths:
       - ".github/workflows/router-mode-update.yml"
       - "scripts/check_router_mode_update.py"
+      - "trunk/user/httpd/src/web_ex.c"
+      - "trunk/user/httpd/src/httpd_wan_nat_value_policy.h"
+      - "trunk/user/httpd/src/tests/httpd_wan_nat_value_policy.c"
       - "trunk/user/rc/src/common_ex.c"
       - "trunk/user/shared/src/ap_mode_read_policy.h"
       - "trunk/user/shared/src/tests/ap_mode_read_policy.c"
@@ -17,6 +20,9 @@ on:
     paths:
       - ".github/workflows/router-mode-update.yml"
       - "scripts/check_router_mode_update.py"
+      - "trunk/user/httpd/src/web_ex.c"
+      - "trunk/user/httpd/src/httpd_wan_nat_value_policy.h"
+      - "trunk/user/httpd/src/tests/httpd_wan_nat_value_policy.c"
       - "trunk/user/rc/src/common_ex.c"
       - "trunk/user/shared/src/ap_mode_read_policy.h"
       - "trunk/user/shared/src/tests/ap_mode_read_policy.c"
@@ -55,5 +61,14 @@ jobs:
             trunk/user/shared/src/tests/ap_mode_read_policy.c \
             -o "$RUNNER_TEMP/ap_mode_read_policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/ap_mode_read_policy"
+      - name: Compile and run strict WAN NAT form-value regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/httpd/src \
+            trunk/user/httpd/src/tests/httpd_wan_nat_value_policy.c \
+            -o "$RUNNER_TEMP/httpd_wan_nat_value_policy"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/httpd_wan_nat_value_policy"
+
       - name: Verify checked router-mode update wiring
         run: python3 scripts/check_router_mode_update.py

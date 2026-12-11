@@ -70,6 +70,7 @@
 #include "httpd_nvram_restore_policy.h"
 #include "httpd_watchdog_stop_policy.h"
 #include "httpd_nvram_commit_policy.h"
+#include "httpd_wan_nat_value_policy.h"
 #include "httpd_auth_nvram_policy.h"
 #include "httpd_js_output_policy.h"
 #include "httpd_process_status_policy.h"
@@ -1458,6 +1459,7 @@ validate_asp_apply(webs_t wp, int sid)
 	int account_status = 0, account_error;
 	int sw_mode = 0;
 	int sw_mode_update = 0;
+	int wan_nat_value = 0;
 	struct variable *v;
 	char *value;
 	char name[64];
@@ -1475,6 +1477,13 @@ validate_asp_apply(webs_t wp, int sid)
 			continue;
 		
 		event_mask = v->event_mask & ~(EVM_BLOCK_UNSAFE);
+
+		/* Validate this binary input before equality checks or any NVRAM writes. */
+		if (!strcmp(v->name, "wan_nat_x") &&
+		    httpd_wan_nat_value_parse(value, &wan_nat_value) != 0) {
+			httpd_log("invalid WAN NAT value; expected 0 or 1");
+			return -1;
+		}
 		
 		if (!strcmp(v->longname, "Group"))
 			continue;
@@ -1563,10 +1572,8 @@ validate_asp_apply(webs_t wp, int sid)
 		
 		/* update sw_mode only after a successful checked preflight */
 		if (!strcmp(v->name, "wan_nat_x") && sw_mode_update > 0) {
-			int wan_nat_x = atoi(value);
-
 			if (httpd_nvram_set_int_status("sw_mode",
-						(wan_nat_x) ? 1 : 4) != 0)
+						(wan_nat_value) ? 1 : 4) != 0)
 				return -1;
 		}
 		

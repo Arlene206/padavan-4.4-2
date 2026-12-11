@@ -7,6 +7,9 @@ regression = Path("trunk/user/rc/src/tests/router_mode_nvram_policy.c").read_tex
 header = Path("trunk/user/rc/src/rc.h").read_text()
 wan = Path("trunk/user/rc/src/net_wan.c").read_text()
 rc = Path("trunk/user/rc/src/rc.c").read_text()
+httpd = Path("trunk/user/httpd/src/web_ex.c").read_text()
+wan_nat_policy = Path("trunk/user/httpd/src/httpd_wan_nat_value_policy.h").read_text()
+wan_nat_regression = Path("trunk/user/httpd/src/tests/httpd_wan_nat_value_policy.c").read_text()
 workflow = Path(".github/workflows/router-mode-update.yml").read_text()
 
 
@@ -60,6 +63,24 @@ for marker in (
 ):
     assert marker in regression, marker
 assert "int update_router_mode(void);" in header
+
+wan_nat_parse = body(wan_nat_policy, "httpd_wan_nat_value_parse(")
+assert "if (!enabled)" in wan_nat_parse
+assert 'strcmp(text, "0") == 0' in wan_nat_parse
+assert 'strcmp(text, "1") == 0' in wan_nat_parse
+assert "return EINVAL;" in wan_nat_parse
+assert "test_accepts_canonical_boolean_values" in wan_nat_regression
+assert "test_rejects_noncanonical_values" in wan_nat_regression
+assert "test_rejects_null_arguments" in wan_nat_regression
+
+apply = body(httpd, "validate_asp_apply(webs_t wp, int sid)")
+parse_input = apply.index("httpd_wan_nat_value_parse(value, &wan_nat_value)")
+unchanged_check = apply.index("httpd_nvram_value_matches(name, value")
+raw_write = apply.index("httpd_nvram_set_status(v->name, value)")
+mode_write = apply.index('httpd_nvram_set_int_status("sw_mode"')
+assert parse_input < unchanged_check < raw_write < mode_write
+assert "(wan_nat_value) ? 1 : 4" in apply
+assert "int wan_nat_x = atoi(value)" not in apply
 
 sysctl = body(common, "restart_all_sysctl(void)")
 sysctl_compact = " ".join(sysctl.split())

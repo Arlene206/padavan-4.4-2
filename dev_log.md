@@ -1,3 +1,11 @@
+## 2026-12-10 — Reject malformed WAN NAT form values before NVRAM writes
+
+- The authenticated HTTPD apply path stored the submitted `wan_nat_x` string unchanged but derived `sw_mode` with `atoi()`. Values such as `1junk` were silently coerced to enabled while remaining malformed in NVRAM; the checked router-mode update parser rejects that same value, so the subsequent netfilter refresh could fail after persisting a broken setting.
+- Added a strict canonical boolean parser (`0` or `1`) and invoke it before current-value comparisons and before either the raw `wan_nat_x` or derived `sw_mode` write. Rejected requests now fail without mutating either key.
+- Added a GNU89 ASan/UBSan regression for valid, malformed, out-of-range and NULL inputs, and extended the router-mode source checker/workflow to prove validation order and run the regression. Local host compile/run: PASS. Exact-SHA Actions pending; no firmware L3 or physical-router L4 claim.
+
+---
+
 ## 2026-12-11 — Retry networkmap refresh when the snapshotted daemon generation exits
 
 - Exact-head Actions on source SHA `cd2fba1011466228747e4a3df15c39bff19b11a6`: Networkmap signal lifecycle #48711590364 PASS; Process inventory/lifecycle #48711590795 PASS; NVRAM transaction boundary #48711590857 PASS; AP/router mode #48711590408 PASS; AI handoff contract #48711590534 PASS. XY-C1 Firmware Validation #48711590743 remained IN_PROGRESS at Build XY-C1; TRX verification and artifact upload were not yet confirmed.
