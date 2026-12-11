@@ -414,9 +414,9 @@ sqm_stop() {
 # and depends on the interface global too
 
 fc() {
-    $TC filter add dev $interface protocol ip parent $1 prio $prio u32 match ip tos $2 0xfc classid $3
+    $TC filter add dev $interface protocol ip parent $1 prio $prio u32 match ip tos $2 0xfc classid $3 || return $?
     prio=$(($prio + 1))
-    $TC filter add dev $interface protocol ipv6 parent $1 prio $prio u32 match ip6 priority $2 0xfc classid $3
+    $TC filter add dev $interface protocol ipv6 parent $1 prio $prio u32 match ip6 priority $2 0xfc classid $3 || return $?
     prio=$(($prio + 1))
 }
 
@@ -767,20 +767,20 @@ diffserv() {
     # Catchall
 
     $TC filter add dev $interface parent 1:0 protocol all prio 999 u32 \
-        match ip protocol 0 0x00 flowid 1:12
+        match ip protocol 0 0x00 flowid 1:12 || return $?
 
     # Find the most common matches fast
 
-    fc 1:0 0x00 1:12 # BE
-    fc 1:0 0x20 1:13 # CS1
-    fc 1:0 0x10 1:11 # IMM
-    fc 1:0 0xb8 1:11 # EF
-    fc 1:0 0xc0 1:11 # CS3
-    fc 1:0 0xe0 1:11 # CS6
-    fc 1:0 0x90 1:11 # AF42 (mosh)
+    fc 1:0 0x00 1:12 || return $? # BE
+    fc 1:0 0x20 1:13 || return $? # CS1
+    fc 1:0 0x10 1:11 || return $? # IMM
+    fc 1:0 0xb8 1:11 || return $? # EF
+    fc 1:0 0xc0 1:11 || return $? # CS3
+    fc 1:0 0xe0 1:11 || return $? # CS6
+    fc 1:0 0x90 1:11 || return $? # AF42 (mosh)
 
     # Arp traffic
-    $TC filter add dev $interface protocol arp parent 1:0 prio $prio handle 500 fw flowid 1:11
+    $TC filter add dev $interface protocol arp parent 1:0 prio $prio handle 500 fw flowid 1:11 || return $?
 
     prio=$(($prio + 1))
 }

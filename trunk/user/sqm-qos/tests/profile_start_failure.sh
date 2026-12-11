@@ -58,6 +58,45 @@ run_ipt_wrapper_status_test() {
 
 run_ipt_wrapper_status_test
 
+run_diffserv_failure_test() {
+    (
+        set +u
+        . "$SQM_LIB_DIR/functions.sh"
+        set -u
+        OUTPUT_TARGET=/dev/null
+        sqm_trace() { :; }
+        TC_FILTER_CALL=0
+        FAIL_TC_FILTER_CALL=0
+        tc_filter_test() {
+            TC_FILTER_CALL=$((TC_FILTER_CALL + 1))
+            printf 'FILTER:%s\n' "$*" >> "$EVENT_LOG"
+            if [ "$FAIL_TC_FILTER_CALL" -ne 0 ] &&
+               [ "$TC_FILTER_CALL" -eq "$FAIL_TC_FILTER_CALL" ]; then
+                return 66
+            fi
+            return 0
+        }
+        TC=tc_filter_test
+
+        for failed_call in 1 2 3 16; do
+            TC_FILTER_CALL=0
+            FAIL_TC_FILTER_CALL=$failed_call
+            : > "$EVENT_LOG"
+            if diffserv eth0; then actual=0; else actual=$?; fi
+            [ "$actual" -eq 66 ] || fail "diffserv filter $failed_call status=$actual expected=66"
+            [ "$TC_FILTER_CALL" -eq "$failed_call" ] ||
+                fail "diffserv continued after filter $failed_call failed (calls=$TC_FILTER_CALL)"
+        done
+
+        TC_FILTER_CALL=0
+        FAIL_TC_FILTER_CALL=0
+        diffserv eth0
+        [ "$TC_FILTER_CALL" -eq 16 ] || fail "diffserv success installed $TC_FILTER_CALL filters expected=16"
+    )
+}
+
+run_diffserv_failure_test
+
 tc_test() {
     printf 'TC:%s\n' "$*" >> "$EVENT_LOG"
     if [ "${1:-}" = qdisc ] && [ "${2:-}" = add ] &&
