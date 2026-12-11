@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/detect-internet-signal-stability.yml"
       - "trunk/user/rc/src/detect_internet.c"
+      - "trunk/user/rc/src/rc_integer_parse_policy.h"
       - "trunk/user/rc/src/service_daemon_wait_policy.h"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/tests/service_daemon_wait_policy.c"
@@ -222,6 +223,10 @@ jobs:
           for signal_name in ("SIGHUP", "SIGUSR1", "SIGUSR2", "SIGALRM", "SIGTERM"):
               assert f"sigaddset(&managed_signals, {signal_name})" in detect
           main = body(detect, "detect_internet_main(int argc, char *argv[])")
+          assert '#include "rc_integer_parse_policy.h"' in detect
+          autorun_parse = main.index("if (rc_atoi_checked(optarg, &auto_run_time) != 0)")
+          assert autorun_parse < main.index("if (daemon(0, 0) < 0)")
+          assert "atoi(optarg)" not in main
           assert main.index("sigprocmask(SIG_BLOCK, &managed_signals, &original_mask)") < main.index("sigaction(SIGHUP")
           assert "sa.sa_mask = managed_signals;" in main
           assert "sigsuspend(&wait_mask)" in main

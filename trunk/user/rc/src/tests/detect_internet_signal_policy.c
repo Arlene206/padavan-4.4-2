@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <errno.h>
+#include "rc_integer_parse_policy.h"
 #include "detect_internet_signal_policy.h"
 #include "detect_internet_notification_policy.h"
 
@@ -165,6 +166,25 @@ test_startup_timer_is_required_only_for_active_retry_work(void)
 }
 
 
+static int
+test_autorun_integer_overflow_is_rejected(void)
+{
+	int value = 23;
+
+	errno = 0;
+	CHECK(rc_atoi_checked("60", &value) == 0 && value == 60);
+
+	value = 23;
+	errno = 0;
+	CHECK(rc_atoi_checked("2147483648", &value) == -1);
+	CHECK(errno == ERANGE && value == 23);
+
+	errno = 0;
+	CHECK(rc_atoi_checked("-2147483649", &value) == -1);
+	CHECK(errno == ERANGE && value == 23);
+	return 0;
+}
+
 int
 main(void)
 {
@@ -180,6 +200,7 @@ main(void)
 	CHECK(test_unknown_signals_and_invalid_arguments_are_ignored() == 0);
 	CHECK(test_alarm_timer_failure_is_normalized() == 0);
 	CHECK(test_startup_timer_is_required_only_for_active_retry_work() == 0);
+	CHECK(test_autorun_integer_overflow_is_rejected() == 0);
 	puts("detect_internet signal deferral and timer readiness policy: PASS");
 	return 0;
 }

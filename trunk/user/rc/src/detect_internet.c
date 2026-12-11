@@ -28,6 +28,7 @@
 #include <sys/select.h>
 
 #include "rc.h"
+#include "rc_integer_parse_policy.h"
 #include "detect_internet_instance_lock_policy.h"
 #include "detect_internet_signal_policy.h"
 #include "detect_internet_nvram_policy.h"
@@ -798,7 +799,12 @@ detect_internet_main(int argc, char *argv[])
 		while ((c = getopt(argc, argv, "a:")) != -1) {
 			switch (c) {
 			case 'a':
-				auto_run_time = atoi(optarg);
+				if (rc_atoi_checked(optarg, &auto_run_time) != 0) {
+					saved_errno = errno > 0 ? errno : EINVAL;
+					errno = saved_errno;
+					perror("detect_internet autorun time");
+					return saved_errno;
+				}
 				break;
 			}
 		}
