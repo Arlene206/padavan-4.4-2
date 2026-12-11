@@ -1,17 +1,47 @@
-<!-- SESSION-UPDATE-2026-12-10-R3 -->
-## 2026-12-10 会话接力更新（R3；优先于下方历史记录）
+<!-- SESSION-UPDATE-2026-12-10-R4 -->
+## 2026-12-10 会话接力更新（R4；优先于 R3）
 
-- 当前源码 HEAD：`202e142abe3c1142fe519d343edd4d7f9d3057f5`，提交 `fix(detect-link): serialize monitor startup`。本轮已完成两项互相独立的 monitor singleton 修复：`3977e60ea8d655d672118bc69f0042a83bcfc54c`（detect_internet）和 `202e142abe3c1142fe519d343edd4d7f9d3057f5`（detect_link）。
-- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`，保持冻结且未修改。
-- detect_link 缺陷：`notify_reset_detect_link()` 的 process inventory 是瞬时快照；多个调用可同时将状态判为 ABSENT，并在 PID 文件发布前分别启动 daemon。现在 `detect_link_main()` 在 `daemon()` 后、拓扑初始化/周期定时器/PID 文件发布之前获取 `/var/run/detect_link.lock` 非阻塞独占 flock。冲突的第二实例记录日志后退出，不发布 PID。锁 fd 保留到进程退出；锁文件不 unlink。
-- detect_link 新增：`trunk/user/rc/src/detect_link_instance_lock_policy.h`、`trunk/user/rc/src/tests/detect_link_instance_lock_policy.c`、`.github/workflows/detect-link-instance-lock.yml`；修改 `trunk/user/rc/src/detect_link.c`。策略校验 root-owned regular file、单硬链接、无 group/other 权限，并使用 `O_NOFOLLOW|O_CLOEXEC`。
-- detect_link 本地验证：GNU89、`-Wall -Wextra -Werror`、ASan/UBSan 编译并运行锁策略回归，输出 `detect_link singleton lock regression: PASS`。源码/测试/workflow 合约检查通过，包含 daemon < lock < reset < timer < PID 发布顺序、symlink/hardlink/contention 测试和 push/PR path filter 精确校验。
-- detect_link 精确 SHA Actions：`detect_link singleton launch race regression` #48704855114 completed/success（编译运行 ASan/UBSan 测试与 daemon 锁顺序合约均 success）；`detect_link signal lifecycle stability regression` #48704855156 completed/success；`WAN IPv4 connectivity status regression` #48704855089 completed/success；`AI handoff documentation contract` #48704855079 completed/success；`AP/router mode checked-consumer regression` #48704855112 completed/success；`GitHub Actions Workflow File Size Guard` #48704855100 completed/success；`USB modem WDM/NDIS physical identity stability` #48704855146 completed/success；`Process lifecycle inventory - 202e142abe3c1142fe519d343edd4d7f9d3057f5` #48704855056 completed/success；`HTTPD Authentication and Security Regression` #48704855048 completed/success；`Process inventory and lifecycle fail-closed regression` #48704855001 completed/success；`NVRAM transaction boundary audit` #48704855161 completed/success；`USB storage hotplug stability regression` #48704855115 completed/success。
-- 该 SHA 的 `XY-C1 Firmware Validation` #48704855192 最后检查仍为 in_progress，job `Cross-build XY-C1 firmware` 正在运行。此前 `3977e60...` 的同一构建 #48704247223 也曾处于 Build XY-C1 阶段，尚未取得成功结论。不可将两者误报为 PASS；先用精确 SHA 查最终结果。
-- `get_commit_combined_status` 没有返回独立 status contexts；CI 记录以 workflow run/job 结论为准。完整本地交叉构建与实机固件验证尚未完成。
-- 前一项 detect_internet 修复 `3977e60ea8d655d672118bc69f0042a83bcfc54c` 的专属 workflow #48704247143、detect_internet signal #48704247374 及其余相关回归已 completed/success；`Process inventory` #48704247315、`NVRAM audit` #48704247346 最终均 completed/success。该 SHA 的 XY-C1 #48704247223 尚未观察到最终结果。
-- 下一项工作：先检查 `202e142abe3c1142fe519d343edd4d7f9d3057f5` 的 XY-C1 run #48704855192 及 `3977e60...` 的 XY-C1 run #48704247223 最终状态；若仍运行，继续独立缺陷分析；若失败，检查构建日志并确定是否由本次代码触发。不要重复做两项已完成 singleton lock。
-- 已审查 `gpio_btn` 的单实例候选，但目前可确认入口主要是 boot `start_services()` 与 firmware-update abort restore，尚未证明有并发触发路径，因此没有将推测性问题改成源码提交。
+### 分支和当前状态
+- 当前 `main` 源码/测试 HEAD：`14ede2bdceb9b1953f0274777c66405504fc086d`，提交 `test(rc): expect replacement generation to block stop success`。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`，本轮复核仍未变化。不要推进或改写备份分支。
+- 已按完整 Git tree + 单 commit + `force:false` + 精确 `expected_sha` 更新 `main`；未做 force push；未改动现有 `work/*` 分支。
+- 启动协议和 main/backup 状态恢复在本会话只执行一次；勿重复全仓库启动审计。
+
+### 本轮完成的源码修复
+- `3977e60ea8d655d672118bc69f0042a83bcfc54c` — `fix(detect-internet): serialize monitor startup`：在 daemonize 后、任何初始化和 PID 发布前，对 `/var/run/detect_internet.lock` 获取非阻塞独占 flock，阻止并发 monitor 启动；锁 FD 留存至进程退出。锁文件安全检查、symlink/hardlink 和 fork 争用回归均已加入。
+- `202e142abe3c1142fe519d343edd4d7f9d3057f5` — `fix(detect-link): serialize monitor startup`：对 `/var/run/detect_link.lock` 实施相同的启动串行化，避免 PID 文件发布前多个 monitor 同时通过瞬时 process inventory 检查。
+- `f30305222a2bdf9ab2fbc7d84adf9fcd40b75197` — `fix(detect-internet): reject autorun integer overflow`：将 detect_internet CLI 的 `atoi(optarg)` 改为 `rc_atoi_checked`；超出 int 范围时返回错误，不继续 daemonize。补充正负溢出单元回归、源码顺序契约和 path filter。
+- `becabcfa358369022e730d6b5f9e289e017a19dc` — `fix(usb-modem): parse ppp debug flag safely`：将 pppd 配置中的 `atoi(modem_dbg_value)` 替换为 `rc_wan_nvram_parse_int_value`；只有解析成功且值正好为 1 才写入 `debug`，损坏/溢出值 fail closed 为不启用 debug。补充有效值、空白、尾随字符、溢出回归。
+- USB Modem 修改后的兼容性/CI 合约也修正了：`f402925b3a59d2318ed9e3b32208a889fb27d32d` 将源码提取断言移动到 `body()` 定义之后，并为 WAN workflow 增加测试所需 include 路径；`12d028c02f6e510cb6bf9d1335b3767671dc7752` 更新过时的 `atoi` 源码断言；`04c82e75efd7c9a7980695810c923c0c9064299d` 对跨 workflow 的函数体断言统一去空白后检查。最终精确 SHA `04c82e7` 的 USB modem、workflow-size、AI handoff、HTTPD 四个 workflow 均 PASS。
+- `14ede2bdceb9b1953f0274777c66405504fc086d` 修正了另一会话新增的 ESRCH replacement-generation 测试期望：当旧进程信号竞争返回 ESRCH、但同名新 PID generation 仍运行时，`service_lifecycle_stop()` 应返回 `SERVICE_LIFECYCLE_CHANGED` 且 `errno=EAGAIN`，不能报告 STOPPED；测试确认没有对替代 generation 发信号或等待。此逻辑符合 `service_lifecycle_wait_for_exit()` 对快照外新 generation 的安全检测，不需要修改生产策略。
+
+### 精确 SHA Actions 状态
+- 当前 SHA `14ede2bdceb9b1953f0274777c66405504fc086d`：
+  - Service lifecycle ESRCH race regression #48706525872：completed/success（ASan/UBSan 编译运行与 ESRCH 代际重验证契约均通过）。
+  - Process lifecycle inventory #48706525860：completed/success。
+  - AP/router mode checked-consumer #48706525995：completed/success。
+  - watchdog signal lifecycle #48706525979：completed/success。
+  - HTTPD security #48706526009：completed/success。
+  - XY-C1 Firmware Validation #48706525977：检查时仍 in_progress，job 正在 Post Check out source；不可记为 PASS。
+  - Process inventory and lifecycle fail-closed #48706525929：检查时仍 in_progress，正在执行 lifecycle consumer 验证；不可记为 PASS。
+  - NVRAM transaction boundary audit #48706526033：检查时仍 in_progress，正在审计 raw userland ioctl / kernel NVRAM 调用；不可记为 PASS。
+- `f3030522` 精确 SHA：detect_internet signal #48705322578、singleton launch #48705322567、Process lifecycle inventory #48705322653、AI handoff #48705322532、workflow-size #48705322672、WAN IPv4 #48705322490、AP/router #48705322568、HTTPD #48705322483、NVRAM #48705322626、XY-C1 #48705322552 均 completed/success；Process inventory fail-closed #48705322625 为 cancelled（不是 failure）。
+- `202e142a` 精确 SHA：detect_link singleton #48704855114、signal #48704855156、Process lifecycle #48704855056、Process inventory fail-closed #48704855001、HTTPD #48704855048、AP/router #48704855112、WAN IPv4 #48704855089、NVRAM #48704855161、USB modem #48704855146、USB storage #48704855115、workflow-size #48704855100、AI handoff #48704855079、XY-C1 #48704855192 均 completed/success。
+- `3977e60e` 精确 SHA 的 detect_internet singleton #48704247143 与 signal lifecycle #48704247374 均 PASS；XY-C1 #48704247223 后续查询为 completed/success。
+- `12d028c` 的 XY-C1 #48706109038 在检查时仍 in_progress；USB run #48706108991 的失败来自该 SHA 尚未完成空白归一化的旧断言，已由 `04c82e7` 修复，不要把它记成当前 head 回归。WAN DHCP #48706108962、WAN route #48706109203、Firewall startup #48706109028 均 PASS。
+- 测试回归阶段曾在 `be7e887dc2f50a8a6230bdfff6a253c055633a0e` 的 Service lifecycle ESRCH workflow #48706360946 失败，原因是测试错误地期望 STOPPED；正确的 CHANGED/EAGAIN 期望已在 `14ede2b` 修复，当前精确 SHA 对应 workflow #48706525872 PASS。
+- 所有未结束任务必须按 PENDING/IN_PROGRESS 记录，不得将 Post action / 尚未结束的 job 推断为 PASS。物理路由器实机 L4 验证仍未做。
+
+### 已关闭事项 / 避免重复审查
+- 不要重复做 detect_internet 或 detect_link 单实例锁审查；两者已有独立锁与 exact-SHA CI。
+- WDS/APCLI/DBDC 恢复路径审查、PID 1 notification queue lost-event race 审查与修复、GPIO button 并发单实例猜测均已在先前 handoff 记录；没有新证据不要重开。
+- 已检查 `services.c` 中 `start_frp` / `start_ddnsto` / `start_adbyby` void wrapper；在 `rc.c` 未发现真实调用点，尚不足以据此改变 ABI。不要仅凭存在 void wrapper 就改为 int。
+- 检查 `get_param_int_hex()` 时，只定位到 `common_ex.c` 中的定义；已扫描的 RC 源文件中未发现调用点，当前不足以当成在用的输入处理缺陷。不要做无调用链的猜测性改动。
+
+### 下个会话第一项任务
+1. 首先只轮询当前 HEAD `14ede2b...` 的三个 PENDING workflow：XY-C1 #48706525977、Process inventory fail-closed #48706525929、NVRAM audit #48706526033；如失败再取 job log，定位真实失败步骤。不要等待它们而停止独立开发。
+2. 然后选择一个有真实调用链的 RC/WAN/服务生命周期缺陷，做源码修复 + 回归；避免重做已经关闭的 singleton、ESRCH、WDS/APCLI、通知队列工作。
+3. 修改多文件时仍先创建完整 blobs/tree/commit，再用精确 expected SHA、force:false 更新 main；每个逻辑切片原子提交并查 exact-SHA Actions。最终更新本文件，不覆盖下方 R3 和历史接力记录。
 
 # Latest session handoff — 2026-12-10
 
