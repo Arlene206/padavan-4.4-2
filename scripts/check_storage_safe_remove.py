@@ -2037,7 +2037,7 @@ require("return stop_status;" in igmp_start and
         'eval("/bin/igmpproxy", igmpproxy_conf)' in igmp_start,
         "snapshot-aware IPTV start must propagate stop and enabled proxy launch status")
 require("net_iptv_proxy_nvram_settings_read(&settings)" in igmp_start_wrapper and
-        "start_igmpproxy_with_settings_locked(wan_ifname, &settings)" in igmp_start_wrapper,
+        "start_igmpproxy_with_settings_locked(wan_ifname, &settings, 0)" in igmp_start_wrapper,
         "public IPTV start must validate one settings snapshot before service changes")
 
 iptv_restart = body(net, "static int\nrestart_iptv_locked(int is_ap_mode)")
@@ -2045,7 +2045,7 @@ iptv_settings_read = "operation_status = net_iptv_proxy_nvram_settings_read(&pro
 iptv_vlan_probe = "operation_status = inspect_vlan_iface("
 iptv_fallback_read = "operation_status = get_wan_unit_value_copy_status("
 iptv_fallback_status = "fallback_wan_status = wan_ifname_snapshot_status("
-iptv_bridge_call = "operation_status = config_bridge(is_ap_mode);"
+iptv_bridge_call = "bridge_config_status = config_bridge(is_ap_mode);"
 iptv_start_call = "operation_status = start_igmpproxy_with_settings_locked("
 require("struct iptv_proxy_nvram_settings proxy_settings;" in iptv_restart and
         "if (!is_ap_mode)" in iptv_restart and
@@ -2074,6 +2074,24 @@ require("struct iptv_proxy_nvram_settings proxy_settings;" in iptv_restart and
         "get_man_ifname(0)" not in iptv_restart and
         "get_wan_ifname()" not in iptv_restart,
         "IPTV restart must use one checked VLAN/WAN snapshot, preserve a valid VLAN when fallback is unavailable, and aggregate bridge/proxy/stop/start results")
+iptv_restart_compact = "".join(iptv_restart.split())
+require("start_igmpproxy_with_settings_locked(wan_ifname,&proxy_settings,bridge_config_status)" in iptv_restart_compact,
+        "router-mode restart must carry bridge configuration status into the bridge-bound proxy start")
+ap_stop_gate = iptv_restart_compact.index("stop_igmpproxy_locked(NULL)")
+ap_bridge_gate = iptv_restart_compact.index(
+    "iptv_proxy_bridge_start_status(bridge_config_status,lan_interface_readiness_status())",
+    ap_stop_gate,
+)
+ap_listener_start = iptv_restart_compact.index("start_udpxy_locked(IFNAME_BR)", ap_bridge_gate)
+require(ap_stop_gate < ap_bridge_gate < ap_listener_start,
+        "AP restart must stop old listeners and confirm bridge readiness before replacement startup")
+igmp_start_compact = "".join(igmp_start.split())
+igmp_bridge_gate = igmp_start_compact.index(
+    "iptv_proxy_bridge_start_status(bridge_config_status,lan_interface_readiness_status())"
+)
+igmp_listener_start = igmp_start_compact.index("start_udpxy_locked(wan_ifname)")
+require(igmp_start_compact.index("stop_igmpproxy_with_viptv_locked(") < igmp_bridge_gate < igmp_listener_start,
+        "WAN IGMP restart must stop existing listeners before bridge/config readiness gate and replacement start")
 require("int restart_iptv(int is_ap_mode);" in rc_header and
         "int start_igmpproxy(char *wan_ifname);" in rc_header,
         "IPTV start/restart declarations must return checked status")
