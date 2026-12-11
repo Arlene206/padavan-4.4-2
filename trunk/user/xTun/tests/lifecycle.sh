@@ -1,0 +1,179 @@
+#!/bin/sh
+set -eu
+
+REPO_ROOT=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
+SCRIPT="$REPO_ROOT/trunk/user/xTun/xTun.sh"
+TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/xtun-lifecycle.XXXXXX")
+trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
+BIN_DIR="$TMP_DIR/bin"
+EVENT_LOG="$TMP_DIR/events"
+mkdir -p "$BIN_DIR"
+export EVENT_LOG
+
+cat > "$BIN_DIR/nvram" <<'EOF_NVRAM'
+#!/bin/sh
+[ "$1" = get ] || exit 2
+case "$2" in
+    xTun_iface) printf '%s\n' "${XTUN_IFACE:-tun0}" ;;
+    xTun_cidr) printf '%s\n' "${XTUN_CIDR:-10.8.0.0/24}" ;;
+    xTun_server) printf '%s\n' "${XTUN_SERVER:-vpn.example.test}" ;;
+    xTun_port) printf '%s\n' "${XTUN_PORT:-443}" ;;
+    xTun_tcp) printf '%s\n' "${XTUN_TCP:-1}" ;;
+    xTun_key) printf '%s\n' "${XTUN_KEY:-test key}" ;;
+    xTun_dns) printf '%s\n' "${XTUN_DNS:-1.1.1.1}" ;;
+    xTun_black_list) printf '%s\n' "${XTUN_BLACK_LIST:-}" ;;
+    *) exit 1 ;;
+esac
+EOF_NVRAM
+chmod 755 "$BIN_DIR/nvram"
+PATH="$BIN_DIR:$PATH"
+export PATH
+
+fail() {
+    echo "FAIL: $*" >&2
+    exit 1
+}
+
+# Sourcing the entry-point with no command prints usage but leaves its
+# lifecycle functions available for deterministic, command-free tests.
+set --
+. "$SCRIPT"
+
+xTun() {
+    printf 'XTUN_CALL\n' >> "$EVENT_LOG"
+    for arg do printf 'XTUN_ARG:%s\n' "$arg" >> "$EVENT_LOG"; done
+    case "${1:-}:${2:-}" in
+        --signal:stop) return "${XTUN_STOP_STATUS:-0}" ;;
+        --signal:quit) return "${XTUN_QUIT_STATUS:-0}" ;;
+        *) return "${XTUN_START_STATUS:-0}" ;;
+    esac
+}
+
+net_start() {
+    printf 'NET_START\n' >> "$EVENT_LOG"
+    return "${NET_START_STATUS:-0}"
+}
+
+net_stop() {
+    printf 'NET_STOP\n' >> "$EVENT_LOG"
+    return "${NET_STOP_STATUS:-0}"
+}
+
+acl() {
+    printf 'ACL:%s\n' "$1" >> "$EVENT_LOG"
+    case "$1" in
+        add) return "${ACL_ADD_STATUS:-0}" ;;
+        del) return "${ACL_DEL_STATUS:-0}" ;;
+        *) return 2 ;;
+    esac
+}
+
+expect_status() {
+    expected=$1
+    shift
+    if "$@"; then actual=0; else actual=$?; fi
+    [ "$actual" -eq "$expected" ] ||
+        fail "$*: status=$actual expected=$expected"
+}
+
+reset_state() {
+    : > "$EVENT_LOG"
+    XTUN_START_STATUS=0
+    XTUN_STOP_STATUS=0
+    XTUN_QUIT_STATUS=0
+    NET_START_STATUS=0
+    NET_STOP_STATUS=0
+    ACL_ADD_STATUS=0
+    ACL_DEL_STATUS=0
+    export XTUN_START_STATUS XTUN_STOP_STATUS XTUN_QUIT_STATUS
+    export NET_START_STATUS NET_STOP_STATUS ACL_ADD_STATUS ACL_DEL_STATUS
+}
+
+# A failed daemon launch must not configure routes or claim start success.
+reset_state
+XTUN_START_STATUS=31
+export XTUN_START_STATUS
+expect_status 31 start
+[ "$(grep -c '^XTUN_CALL$' "$EVENT_LOG")" -eq 1 ] || fail "failed launch did not call xTun exactly once"
+! grep -q '^NET_START$' "$EVENT_LOG" || fail "routes were configured after daemon launch failed"
+! grep -q '^ACL:add$' "$EVENT_LOG" || fail "ACL was installed after daemon launch failed"
+
+# A route/firewall setup failure rolls back the daemon and preserves the
+# original setup status despite cleanup failures.
+reset_state
+NET_START_STATUS=32
+NET_STOP_STATUS=71
+ACL_DEL_STATUS=72
+XTUN_STOP_STATUS=73
+export NET_START_STATUS NET_STOP_STATUS ACL_DEL_STATUS XTUN_STOP_STATUS
+expect_status 32 start
+grep -q '^NET_STOP$' "$EVENT_LOG" || fail "route failure did not trigger net_stop"
+grep -q '^ACL:del$' "$EVENT_LOG" || fail "route failure did not trigger ACL cleanup"
+grep -q '^XTUN_ARG:stop$' "$EVENT_LOG" || fail "route failure did not stop the tunnel daemon"
+
+# ACL setup is part of startup. Its failure must roll back routing and daemon
+# state instead of being hidden by a later successful operation.
+reset_state
+ACL_ADD_STATUS=33
+NET_STOP_STATUS=74
+XTUN_STOP_STATUS=75
+export ACL_ADD_STATUS NET_STOP_STATUS XTUN_STOP_STATUS
+expect_status 33 start
+grep -q '^ACL:add$' "$EVENT_LOG" || fail "ACL setup was not attempted"
+grep -q '^NET_STOP$' "$EVENT_LOG" || fail "ACL failure did not roll back routes"
+grep -q '^ACL:del$' "$EVENT_LOG" || fail "ACL failure did not roll back ACL state"
+grep -q '^XTUN_ARG:stop$' "$EVENT_LOG" || fail "ACL failure did not stop the daemon"
+
+# Verify NVRAM values remain single arguments, including a key containing
+# spaces, and TCP mode remains an explicit command-line option.
+reset_state
+start
+grep -Fq 'XTUN_ARG:test key' "$EVENT_LOG" || fail "xTun key was split into multiple arguments"
+grep -Fq 'XTUN_ARG:-t' "$EVENT_LOG" || fail "TCP mode argument was lost"
+[ "$(grep -c '^NET_START$' "$EVENT_LOG")" -eq 1 ] || fail "successful start did not configure routing once"
+grep -q '^ACL:add$' "$EVENT_LOG" || fail "successful start did not add the ACL"
+
+# Teardown attempts every action and reports the first error in operation
+# order; a later success must not mask an earlier cleanup failure.
+reset_state
+NET_STOP_STATUS=41
+ACL_DEL_STATUS=42
+XTUN_STOP_STATUS=43
+export NET_STOP_STATUS ACL_DEL_STATUS XTUN_STOP_STATUS
+expect_status 41 stop
+grep -q '^NET_STOP$' "$EVENT_LOG" || fail "stop skipped route cleanup"
+grep -q '^ACL:del$' "$EVENT_LOG" || fail "stop skipped ACL cleanup"
+grep -q '^XTUN_ARG:stop$' "$EVENT_LOG" || fail "stop skipped daemon signal"
+
+reset_state
+ACL_DEL_STATUS=44
+XTUN_STOP_STATUS=45
+export ACL_DEL_STATUS XTUN_STOP_STATUS
+expect_status 44 stop
+grep -q '^XTUN_ARG:stop$' "$EVENT_LOG" || fail "ACL error prevented daemon stop"
+
+reset_state
+NET_STOP_STATUS=46
+ACL_DEL_STATUS=47
+XTUN_QUIT_STATUS=48
+export NET_STOP_STATUS ACL_DEL_STATUS XTUN_QUIT_STATUS
+expect_status 46 shutdown
+grep -q '^XTUN_ARG:quit$' "$EVENT_LOG" || fail "shutdown skipped quit signal"
+
+# Restart must not launch a second daemon when the previous instance's
+# teardown failed.
+reset_state
+NET_STOP_STATUS=49
+export NET_STOP_STATUS
+expect_status 49 restart
+! grep -q '^NET_START$' "$EVENT_LOG" || fail "restart ignored stop failure and started again"
+! grep -q '^XTUN_ARG:-i$' "$EVENT_LOG" || fail "restart launched xTun after failed teardown"
+
+# A clean restart stops the old instance before starting the replacement.
+reset_state
+expect_status 0 restart
+[ "$(grep -c '^XTUN_CALL$' "$EVENT_LOG")" -ge 2 ] || fail "restart did not stop then start xTun"
+grep -q '^NET_STOP$' "$EVENT_LOG" || fail "restart omitted route teardown"
+grep -q '^NET_START$' "$EVENT_LOG" || fail "restart omitted route setup"
+
+echo "xTun orchestration status and rollback regression: PASS"

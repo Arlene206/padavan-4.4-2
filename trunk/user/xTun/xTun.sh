@@ -23,25 +23,73 @@ get_arg_tcp() {
 }
 
 start() {
-    xTun -i $IFACE -I $CIDR -k $KEY -c $SERVER -p $PORT $(get_arg_tcp)
-    net_start
-    acl add
+    # Keep every NVRAM value as one argument; unquoted expansion splits keys
+    # and addresses and can expand wildcard characters in their contents.
+    if [ "$TCP" = "1" ]; then
+        xTun -i "$IFACE" -I "$CIDR" -k "$KEY" -c "$SERVER" -p "$PORT" -t
+    else
+        xTun -i "$IFACE" -I "$CIDR" -k "$KEY" -c "$SERVER" -p "$PORT"
+    fi || return $?
+
+    # A failed route/firewall setup must not leave the tunnel daemon running.
+    if net_start; then
+        :
+    else
+        xtun_start_status=$?
+        net_stop >/dev/null 2>&1 || :
+        acl del >/dev/null 2>&1 || :
+        xTun --signal stop >/dev/null 2>&1 || :
+        return "$xtun_start_status"
+    fi
+
+    # ACL setup is part of startup too. Roll back all resources on failure,
+    # but preserve the original setup error if cleanup also fails.
+    if acl add; then
+        return 0
+    else
+        xtun_start_status=$?
+        net_stop >/dev/null 2>&1 || :
+        acl del >/dev/null 2>&1 || :
+        xTun --signal stop >/dev/null 2>&1 || :
+        return "$xtun_start_status"
+    fi
+}
+
+# Teardown is best-effort: attempt every action while preserving the
+# first failure instead of allowing the final signal status to mask it.
+xtun_teardown() {
+    xtun_teardown_signal=$1
+    xtun_teardown_status=0
+    if net_stop; then
+        :
+    else
+        xtun_teardown_status=$?
+    fi
+    if acl del; then
+        :
+    else
+        xtun_teardown_step_status=$?
+        [ "$xtun_teardown_status" -ne 0 ] || xtun_teardown_status=$xtun_teardown_step_status
+    fi
+    if xTun --signal "$xtun_teardown_signal"; then
+        :
+    else
+        xtun_teardown_step_status=$?
+        [ "$xtun_teardown_status" -ne 0 ] || xtun_teardown_status=$xtun_teardown_step_status
+    fi
+    return "$xtun_teardown_status"
 }
 
 stop() {
-    net_stop
-    acl del
-    xTun --signal stop
+    xtun_teardown stop
 }
 
 shutdown() {
-    net_stop
-    acl del
-    xTun --signal quit
+    xtun_teardown quit
 }
 
 restart() {
-    stop
+    stop || return $?
     start
 }
 
