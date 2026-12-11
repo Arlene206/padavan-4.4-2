@@ -68,6 +68,7 @@ PPP_VALUE_POLICY_SOURCE = (RC / "ppp_option_value_policy.h").read_text()
 PPP_VALUE_POLICY_TEST = (RC / "tests/ppp_option_value_policy.c").read_text()
 WAN_NVRAM_POLICY_SOURCE = (RC / "wan_nvram_status_policy.h").read_text()
 WAN_NVRAM_POLICY_TEST = (RC / "tests/wan_nvram_status_policy.c").read_text()
+ROUTE_STATUS_POLICY_SOURCE = (RC / "route_status_policy.h").read_text()
 ROUTE_STATUS_TEST = (RC / "tests/route_status_policy.c").read_text()
 USB_MODEM_WAN_POLICY_SOURCE = (ROOT / "trunk/user/shared/src/usb_modem_wan_policy.h").read_text()
 USB_MODEM_WAN_POLICY_TEST = (RC / "tests/usb_modem_wan_policy.c").read_text()
@@ -652,9 +653,13 @@ assert ppp_branch.index("vlan_result = launch_wan_pppd(unit, wan_proto);", wanx_
 
 ipoe_end = wan_start.index("return wan_start_status;", ipoe_branch_start)
 ipoe_branch = wan_start[ipoe_branch_start:ipoe_end]
-upnp_reload_call = "wan_upnp_status = wan_up_status == 0 ? update_upnp() : update_upnp_no_start();"
-assert upnp_reload_call in ipoe_branch
-upnp_reload_pos = ipoe_branch.index(upnp_reload_call)
+ipoe_compact = "".join(ipoe_branch.split())
+upnp_reload_call = "wan_upnp_status=route_status_static_wan_upnp_start_allowed(wan_err,wan_route_status)?update_upnp():update_upnp_no_start();"
+assert upnp_reload_call in ipoe_compact
+assert "wan_up_status==0?update_upnp():update_upnp_no_start();" not in ipoe_compact
+assert "route_status_static_wan_upnp_start_allowed" in ROUTE_STATUS_POLICY_SOURCE
+assert "test_static_wan_upnp_start_uses_core_route_status_only" in ROUTE_STATUS_TEST
+upnp_reload_pos = ipoe_branch.index("wan_upnp_status = route_status_static_wan_upnp_start_allowed(")
 ipoe_route_call = "wan_up_status = wan_up_internal_with_route_status("
 ipoe_route_flag = "if (route_status_static_wan_error(wan_err, wan_route_status))"
 ipoe_route_marker = "vlan_result = set_wan_unit_error_status(unit, wan_err);"

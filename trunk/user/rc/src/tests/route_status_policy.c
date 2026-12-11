@@ -270,6 +270,20 @@ test_static_wan_error_flag_tracks_core_route_phase_only(void)
 	assert(route_status_static_wan_error(1, EHOSTUNREACH));
 }
 
+static void
+test_static_wan_upnp_start_uses_core_route_status_only(void)
+{
+	/* A failed optional service must not prevent UPnP on a configured WAN. */
+	int ancillary_status = EIO;
+	int route_status = 0;
+
+	assert(ancillary_status != 0);
+	assert(route_status_static_wan_upnp_start_allowed(0, route_status));
+	assert(!route_status_static_wan_upnp_start_allowed(0, EHOSTUNREACH));
+	assert(!route_status_static_wan_upnp_start_allowed(0, -1));
+	assert(!route_status_static_wan_upnp_start_allowed(1, route_status));
+}
+
 int
 main(void)
 {
@@ -285,6 +299,7 @@ main(void)
 	test_ap_gateway_route_cleanup_accepts_absent_route_only();
 	test_l2tp_server_start_selector_failure_is_fail_closed();
 	test_static_wan_error_flag_tracks_core_route_phase_only();
+	test_static_wan_upnp_start_uses_core_route_status_only();
 	test_vpn_route_idempotence_does_not_hide_real_failures();
 	test_vpn_server_remote_route_failure_survives_later_callback_work();
 	test_vpn_server_custom_hook_failure_is_not_hidden();

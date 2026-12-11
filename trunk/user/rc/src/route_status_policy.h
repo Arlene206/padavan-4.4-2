@@ -102,4 +102,11 @@ route_status_static_wan_error(int configuration_error, int route_status)
 	return configuration_error != 0 || route_status != 0;
 }
 
+/* Optional post-route service failures must not suppress UPnP on a ready WAN. */
+static inline int
+route_status_static_wan_upnp_start_allowed(int configuration_error, int route_status)
+{
+	return !route_status_static_wan_error(configuration_error, route_status);
+}
+
 #endif
