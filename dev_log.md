@@ -1,3 +1,12 @@
+## 2026-12-11 — Make LAN startup integration contract whitespace-stable
+
+- Exact checker commit `ae3ee999881e6d76c9913547a9e3a8eed9a5ca3b` fixed the standalone IGMP helper argument/readiness assertions. Its Process regression #48778594881 reached the inline LAN startup integration step, then failed at line 310 on the `start_lan()` bridge-result aggregation source contract.
+- The production `start_lan()` sequence configures the bridge, folds that result into its first-error status, and returns the accumulated status. Replace the brittle raw-text check with a whitespace-normalized ordered assertion over config → aggregation → return; no production C behavior is changed in this test-only correction.
+- Parent SHA: `ae3ee999881e6d76c9913547a9e3a8eed9a5ca3b`. Exact-head HTTPD #48778594844 and LLTD #48778594733 PASS; Process #48778594881 FAIL at the stated inline assertion. New exact-head Process and AI validation pending. XY-C1 #48778365064 on production source SHA `1a9f74a` was still building at last inspection; TRX/artifact pending. No local compile, firmware L3 or router L4 claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Fail closed before starting IPTV listeners on an unready bridge
 
 - restart_iptv_locked() accumulated config_bridge() failure but still launched listeners whose downstream/listener interface is br0. AP-mode start_iptv_proxies() and standalone WAN-triggered IGMP start also lacked an explicit check of lan_interface_readiness_status().

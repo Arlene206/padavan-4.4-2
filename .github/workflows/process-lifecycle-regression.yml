@@ -3030,7 +3030,8 @@ jobs:
                             "phy_igmp_snooping"):
               assert operation in bridge_policy_body
           assert "operation_status = config_bridge(is_ap_mode);" in start_lan
-          assert "rc_first_service_start_status(start_status, operation_status)" in start_lan
+          start_lan_compact = "".join(start_lan.split())
+assert "operation_status=config_bridge(is_ap_mode);start_status=rc_first_service_start_status(start_status,operation_status);returnstart_status;" in start_lan_compact
           assert "operation_status = config_bridge(is_ap_mode);" in iptv
           assert "return rc_first_service_start_status(start_status, operation_status);" in iptv
           assert "return rc_first_service_start_status(start_status, stop_status);" in iptv
