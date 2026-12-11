@@ -1,3 +1,10 @@
+## 2026-12-11 — Update PID 1 notification-queue contract for logged optional script failures
+
+- Exact-head PID 1 notification queue run #48717422649 failed only because its inline checker still required `start_detached_script()` to return `rc_detached_exec_start()` directly. The helper now intentionally records the return status, reports nonzero launch failures, restores errno after logging, and returns the original status.
+- Update the inline workflow contract to validate that exact ordering while retaining the two optional call-site checks. Production behavior remains optional/nonfatal; this is a checker-only repair. Rerun notification queue and all dependent lifecycle workflows on the new SHA.
+
+---
+
 ## 2026-12-11 — Log failed optional detached startup-script launches
 
 - `init_router()` launched `/etc/storage/started_script.sh` and `/usr/bin/autostart.sh` through `start_detached_script()` but intentionally ignored the helper's return value to keep these user-provided scripts optional. The helper returned precise launch failures, yet emitted no diagnostic, leaving missing executables, fork failures, session-setup errors and exec failures invisible during boot.
