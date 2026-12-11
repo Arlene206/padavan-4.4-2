@@ -1,3 +1,15 @@
+<!-- SESSION-UPDATE-2026-12-10 -->
+## 2026-12-10 会话接力更新
+
+- 当前 `main`：`9473de55b41d6ab42dcce26ae65b4f6b66ca8e0d`；最新提交：test(pid1): align mdev workflow with checked alarm scheduler。
+- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`。
+- 本轮未确认 detect_internet 单实例锁源码提交；首项任务仍是修复 `notify_run_detect_internet()` / `start_detect_internet()` 的 check-then-launch 竞争：PID 文件在初始化之后才发布，两个并发启动可同时越过检查。应采用 daemon 后、PID 文件发布前持有的安全 flock，并增加并发/符号链接/硬链接回归。
+- 当前 HEAD 的 Actions：802.1x event-loop, descriptor and RADIUS safety: completed/success (#48701643053)；HTTPD Authentication and Security Regression: completed/success (#48701642961)；MiniUPnP UDP datagram receive framing regression: completed/success (#48701643116)；GitHub Actions Workflow File Size Guard: completed/success (#48701642927)；MiniUPnP select descriptor bounds regression: completed/success (#48701643067)；MiniUPnP SSDP M-SEARCH header bounds regression: completed/success (#48701642985)；AI handoff documentation contract: completed/success (#48701642960)；MiniUPnP NFQUEUE SSDP packet framing regression: completed/success (#48701642932)；PID 1 mdev hotplug configuration security regression: completed/success (#48701642885)；MiniUPnP network and lease text input safety: completed/success (#48701643022)；XY-C1 Firmware Validation: completed/success (#48701642958)；MiniUPnP options parser whitespace and pointer safety: completed/success (#48701642992)。
+- 当前 HEAD 的 status checks：未返回 status contexts。
+- 最近提交：`9473de55b4` test(pid1): align mdev workflow with checked alarm scheduler；`f6e25b5e3e` test(pid1): expect checked alarm wrapper in mdev boot contracts；`02c8d9d90f` test(pid1): align duplicate boot contracts with precise timer regression；`7784a0a9d1` fix(pid1): preserve shared alarm deadlines at microsecond precision；`9651bc5732` test(pid1): align mdev retry contract with shared alarm scheduler；`c446ddf1bc` test(detect-wan): normalize singleton lock call formatting。
+- 已验证的前序修复：detect_link timer readiness（`cde6120`）、detect_wan transient DHCP renewal（`aa2ce06`）、detect_internet timer readiness/runtime fail-stop（`0c40ebc`）、PID 1 shared ITIMER_REAL deadline policy（`7784a0a`）。不要重复重做这些已完成切片；先对当前 HEAD 的 CI 结果按 SHA 核验。
+- 本轮没有在本执行环境运行固件完整交叉编译；只能将 GitHub Actions 明确完成的步骤记为 CI 验证。
+
 # Latest session handoff — 2026-12-10
 
 ## Branch and repository state
