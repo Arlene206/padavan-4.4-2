@@ -53,7 +53,7 @@ test_positive_wait_status_is_not_lost(void)
 static void
 test_wan_restart_failure_blocks_vpn_server_start(void)
 {
-    const int failures[] = { -1, EIO, EBUSY, ETIMEDOUT, 256 };
+    const int failures[] = { -1, -EIO, EIO, EBUSY, ETIMEDOUT, 256 };
     int i;
 
     assert(vpn_server_restart_wan_allows_start(0));

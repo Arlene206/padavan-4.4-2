@@ -2944,7 +2944,15 @@ jobs:
           assert "return rc_first_service_start_status(status, saved_errno);" in manual
           assert "return status;" in manual
 
-          restart = body(lan, "full_restart_lan(void)")
+          wan_restart_impl = body(net_wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")
+wan_restart_impl_compact = " ".join(wan_restart_impl.split())
+assert "if (wan_start_status_out) *wan_start_status_out = EIO;" in wan_restart_impl_compact
+assert "wan_start_status = start_wan();" in wan_restart_impl_compact
+assert "*wan_start_status_out = wan_start_status;" in wan_restart_impl_compact
+assert "rc_first_service_start_status(detect_link_status, wan_start_status)" in wan_restart_impl_compact
+assert "merge_l2tp_server_start_status(status)" in wan_restart_impl_compact
+assert "int full_restart_wan_with_start_status(int *wan_start_status_out);" in header
+restart = body(lan, "full_restart_lan(void)")
           assert 'lan_restart_record_status(&restart_status, "disable LAN bridge STP",' in restart
           assert 'br_set_stp(IFNAME_BR, 0));' in restart
           assert 'lan_restart_record_status(&restart_status, "set LAN bridge forward delay for restart",' in restart
@@ -2960,15 +2968,15 @@ jobs:
           assert 'lan_restart_record_status(&restart_status, "restore LAN bridge forward delay",' in restart
           assert 'br_set_fd(IFNAME_BR, 15));' in restart
           assert 'lan_restart_record_status(&restart_status, "restart WAN after LAN restart",' in restart
-          assert "int wan_restart_status;" in restart
-          assert "wan_restart_status = full_restart_wan();" in restart
-          assert "vpn_server_restart_wan_allows_start(wan_restart_status)" in restart
-          assert "VPN server startup skipped because WAN restart failed" in restart
+          assert "int wan_restart_status, wan_start_status;" in restart
+          assert "wan_restart_status = full_restart_wan_with_start_status(&wan_start_status);" in restart
+          assert "vpn_server_restart_wan_allows_start(wan_start_status)" in restart
+          assert "VPN server startup skipped because WAN core services did not start successfully" in restart
           assert "vpn_server_restart_wan_allows_start" in vpn_restart_policy
           assert "test_wan_restart_failure_blocks_vpn_server_start" in vpn_restart_regression
-          wan_restart_at = restart.index("wan_restart_status = full_restart_wan();")
+          wan_restart_at = restart.index("wan_restart_status = full_restart_wan_with_start_status(&wan_start_status);")
           wan_status_record = restart.index('lan_restart_record_status(&restart_status, "restart WAN after LAN restart",', wan_restart_at)
-          vpn_start_gate = restart.index("if (vpn_server_restart_wan_allows_start(wan_restart_status))", wan_status_record)
+          vpn_start_gate = restart.index("if (vpn_server_restart_wan_allows_start(wan_start_status))", wan_status_record)
           vpn_start_after_wan = restart.index("start_vpn_server()", vpn_start_gate)
           vpn_start_skip = restart.index("VPN server startup skipped because WAN restart failed", vpn_start_after_wan)
           assert wan_restart_at < wan_status_record < vpn_start_gate < vpn_start_after_wan < vpn_start_skip

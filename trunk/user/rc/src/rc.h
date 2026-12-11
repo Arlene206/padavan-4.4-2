@@ -311,6 +311,7 @@ int wan_up(char *wan_ifname, int unit, int is_static);
 int wan_down(char *wan_ifname, int unit, int is_static);
 int select_usb_modem_to_wan(void);
 int full_restart_wan(void);
+int full_restart_wan_with_start_status(int *wan_start_status_out);
 int try_wan_reconnect(int try_use_modem, long pause_in_seconds);
 int auto_wan_reconnect(void);
 int auto_wan_reconnect_pause(void);
