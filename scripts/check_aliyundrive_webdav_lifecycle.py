@@ -495,7 +495,7 @@ require('if [ "$ald_start_status" -eq 2 ]; then' in start and
         "only a newly launched, known-unready daemon may enter bounded cleanup")
 require('ald_process_state' in start and
         '无法确认进程状态，拒绝启动重复实例' in start and
-        start.index('ald_process_state') < start.index('ald_read_start_options_unlocked') and
+        start.index('ald_process_state') < start.index('refresh_token=') and
         '跳过重复启动' in start,
         "duplicate start must exit before reading credentials or launching another daemon")
 
