@@ -957,7 +957,10 @@ def run() -> int:
             failures.append("NVRAM arena compaction must preserve tuple volatility metadata in place")
         try:
             sample_lock = compact_body.index("spin_lock_irqsave(&nvram_lock, flags);")
-            sample_unlock = compact_body.index("spin_unlock_irqrestore(&nvram_lock, flags);", sample_lock)
+            size_sample = compact_body.index("allocated = (size_t)nvram_offset;", sample_lock)
+            sample_unlock = compact_body.index(
+                "spin_unlock_irqrestore(&nvram_lock, flags);", size_sample
+            )
             allocation = compact_body.index("snapshot = vmalloc(allocated);")
             copy_lock = compact_body.index("spin_lock_irqsave(&nvram_lock, flags);", sample_unlock)
             capacity_check = compact_body.index(

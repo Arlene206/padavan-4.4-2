@@ -1,3 +1,10 @@
+## 2026-12-11 — Require NVRAM scratch allocation after the sampled-size unlock
+
+- Tightened the compaction source contract so it identifies the unlock after reading `nvram_offset`, rather than accidentally matching the early-error branch's unlock. The assertion now proves the normal sampled-size path releases `nvram_lock` before calling `vmalloc`; this prevents a false-positive if a future edit leaves the lock held on the allocation path.
+- Regression-only follow-up to `252cf49619c1fd55c1d19e8a8e746b6bf0545ba0`; exact-SHA NVRAM and firmware workflows on the source commit were still running when this assertion was strengthened.
+
+---
+
 ## 2026-12-11 — Allocate NVRAM compaction snapshots outside the spinlock
 
 - The kernel NVRAM SET path previously attempted a full copy of the append-only value arena with `kmalloc(old_used, GFP_ATOMIC)` while holding `nvram_lock`. Large or fragmented arenas can make this high-order atomic allocation fail even though the reclaimable live values fit comfortably in the arena.
