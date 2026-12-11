@@ -1,3 +1,10 @@
+## 2026-12-11 — Keep Shadowsocks CLI shutdown status through all actions
+
+- Exact-head Shadowsocks run #48721847219 on `eab13964ef36a0e1ccda69e6c68434ce7215c24b` passed shell syntax, startup/shutdown runtime, DNSMasq directive cleanup, process lifecycle and adblock publication tests; only the source checker failed because its old CLI assertion still required `if ! ssp_close; then exit 1`.
+- Updated the per-action source contract for `stop`, `restart` and `reserver` to require a non-negated `if ssp_close`, capture of the exact status in the `else` branch and `exit "$close_status"` before follow-up actions. The production CLI code already preserves that status; this is a validation-only correction. Exact-head rerun required.
+
+---
+
 ## 2026-12-10 — Propagate Shadowsocks shutdown status through CLI commands
 
 - The tri-state/first-status fix also needs to survive the final shell command boundary: `stop`, `restart` and `reserver` previously used `if ! ssp_close; then exit 1`, discarding the precise status before `eval()` returned it to the RC service wrapper.

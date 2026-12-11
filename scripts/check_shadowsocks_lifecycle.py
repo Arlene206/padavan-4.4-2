@@ -533,8 +533,12 @@ require('ss_restart_dhcpd() {\n\t/sbin/restart_dhcpd' in script and
 for action in ("stop)", "restart)", "reserver)"):
     start = script.index(action, script.index("case $1 in"))
     end = script.find(";;", start)
-    require("if ! ssp_close; then" in script[start:end] and "exit 1" in script[start:end],
-            f"{action[:-1]} must abort follow-up cleanup/start on stop failure")
+    action_body = script[start:end]
+    ordered(action_body, ("if ssp_close; then", "else", "close_status=$?",
+                          'exit "$close_status"'),
+            f"{action[:-1]} must preserve the exact shutdown status before follow-up work")
+    require("if ! ssp_close" not in action_body,
+            f"{action[:-1]} must not flatten shutdown status to a generic failure")
 
 require("Run exact DNSMasq directive cleanup regression" in workflow, "workflow must run exact directive regression")
 require("exit_on_term" in test and "exit_on_kill" in test and
