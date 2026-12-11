@@ -166,29 +166,184 @@ net_start() {
     return 0
 }
 
-net_stop() {
-    iptables -t nat -D POSTROUTING -j $CHAIN 2>/dev/null
-    iptables -t nat -F $CHAIN 2>/dev/null
-    iptables -t nat -X $CHAIN 2>/dev/null
+# Exact line checks distinguish an absent resource from a failed snapshot.
+xtun_iptables_line_present() {
+    printf '%s\n' "$1" | grep -F -x -e "$2" >/dev/null
+}
 
-    iptables -D FORWARD -j $CHAIN 2>/dev/null
-    iptables -F $CHAIN 2>/dev/null
-    iptables -X $CHAIN 2>/dev/null
+xtun_remove_iptables_jump() {
+    xtun_table=$1
+    xtun_parent=$2
+    xtun_rule="-A $xtun_parent -j $CHAIN"
+    xtun_rules=$(iptables -t "$xtun_table" -S) || return $?
 
-    iptables -t mangle -D PREROUTING -j $CHAIN 2>/dev/null
-    iptables -t mangle -D OUTPUT -j $CHAIN 2>/dev/null
-    iptables -t mangle -F $CHAIN 2>/dev/null
-    iptables -t mangle -X $CHAIN 2>/dev/null
-
-    ip route del default dev $IFACE table $IP_ROUTE_TABLE_ID >/dev/null 2>&1
-    ip route del $DNS dev $IFACE >/dev/null 2>&1
-    xTun_rule_ids=`ip rule list | grep "lookup $IP_ROUTE_TABLE_ID" | sed 's/://g' | awk '{print $1}'`
-    for rule_id in $xTun_rule_ids
-    do
-        ip rule del prio $rule_id
+    # Remove duplicate copies too, but bound the loop in case an iptables
+    # backend reports success without actually changing its ruleset.
+    xtun_remove_attempts=0
+    while :; do
+        if xtun_iptables_line_present "$xtun_rules" "$xtun_rule"; then
+            [ "$xtun_remove_attempts" -lt 32 ] || return 1
+            iptables -t "$xtun_table" -D "$xtun_parent" -j "$CHAIN" >/dev/null 2>&1 || return $?
+            xtun_remove_attempts=$((xtun_remove_attempts + 1))
+            xtun_rules=$(iptables -t "$xtun_table" -S) || return $?
+        else
+            xtun_match_status=$?
+            [ "$xtun_match_status" -eq 1 ] && return 0
+            return "$xtun_match_status"
+        fi
     done
+}
 
-    ip route flush cache
+xtun_clear_iptables_chain() {
+    xtun_table=$1
+    xtun_chain=$2
+    xtun_rules=$(iptables -t "$xtun_table" -S) || return $?
+    if xtun_iptables_line_present "$xtun_rules" "-N $xtun_chain"; then
+        iptables -t "$xtun_table" -F "$xtun_chain" || return $?
+        iptables -t "$xtun_table" -X "$xtun_chain" || return $?
+    else
+        xtun_match_status=$?
+        [ "$xtun_match_status" -eq 1 ] && return 0
+        return "$xtun_match_status"
+    fi
+    return 0
+}
+
+xtun_delete_default_route() {
+    xtun_routes=$(ip route list table "$IP_ROUTE_TABLE_ID") || return $?
+    if printf '%s\n' "$xtun_routes" | grep -F -q -e "default dev $IFACE"; then
+        ip route del default dev "$IFACE" table "$IP_ROUTE_TABLE_ID" >/dev/null 2>&1 || return $?
+    else
+        xtun_match_status=$?
+        [ "$xtun_match_status" -eq 1 ] && return 0
+        return "$xtun_match_status"
+    fi
+    return 0
+}
+
+xtun_delete_dns_route() {
+    [ -n "$DNS" ] || return 0
+    xtun_routes=$(ip route list) || return $?
+    if printf '%s\n' "$xtun_routes" | grep -F -q -e "$DNS dev $IFACE"; then
+        ip route del "$DNS" dev "$IFACE" >/dev/null 2>&1 || return $?
+    else
+        xtun_match_status=$?
+        [ "$xtun_match_status" -eq 1 ] && return 0
+        return "$xtun_match_status"
+    fi
+    return 0
+}
+
+xtun_delete_route_rules() {
+    xtun_rules=$(ip rule list) || return $?
+    xtun_rule_ids=$(printf '%s\n' "$xtun_rules" | awk -v table="$IP_ROUTE_TABLE_ID" '
+        {
+            for (i = 1; i < NF; i++) {
+                if ($i == "lookup" && $(i + 1) == table) {
+                    id = $1
+                    sub(/:$/, "", id)
+                    if (id !~ /^[0-9]+$/)
+                        exit 1
+                    print id
+                    break
+                }
+            }
+        }
+    ') || return $?
+
+    xtun_rule_status=0
+    for xtun_rule_id in $xtun_rule_ids; do
+        if ip rule del prio "$xtun_rule_id"; then
+            :
+        else
+            xtun_step_status=$?
+            [ "$xtun_rule_status" -ne 0 ] || xtun_rule_status=$xtun_step_status
+        fi
+    done
+    return "$xtun_rule_status"
+}
+
+xtun_net_stop_record_failure() {
+    [ "$xtun_net_stop_status" -ne 0 ] || xtun_net_stop_status=$1
+}
+
+# Teardown is idempotent when resources are already absent. It verifies each
+# live snapshot before mutation, attempts independent cleanup stages even
+# after a failure, and preserves the first real cleanup error.
+net_stop() {
+    xtun_net_stop_status=0
+
+    if xtun_remove_iptables_jump nat POSTROUTING; then
+        :
+    else
+        xtun_step_status=$?
+        xtun_net_stop_record_failure "$xtun_step_status"
+    fi
+    if xtun_clear_iptables_chain nat "$CHAIN"; then
+        :
+    else
+        xtun_step_status=$?
+        xtun_net_stop_record_failure "$xtun_step_status"
+    fi
+
+    if xtun_remove_iptables_jump filter FORWARD; then
+        :
+    else
+        xtun_step_status=$?
+        xtun_net_stop_record_failure "$xtun_step_status"
+    fi
+    if xtun_clear_iptables_chain filter "$CHAIN"; then
+        :
+    else
+        xtun_step_status=$?
+        xtun_net_stop_record_failure "$xtun_step_status"
+    fi
+
+    if xtun_remove_iptables_jump mangle PREROUTING; then
+        :
+    else
+        xtun_step_status=$?
+        xtun_net_stop_record_failure "$xtun_step_status"
+    fi
+    if xtun_remove_iptables_jump mangle OUTPUT; then
+        :
+    else
+        xtun_step_status=$?
+        xtun_net_stop_record_failure "$xtun_step_status"
+    fi
+    if xtun_clear_iptables_chain mangle "$CHAIN"; then
+        :
+    else
+        xtun_step_status=$?
+        xtun_net_stop_record_failure "$xtun_step_status"
+    fi
+
+    if xtun_delete_default_route; then
+        :
+    else
+        xtun_step_status=$?
+        xtun_net_stop_record_failure "$xtun_step_status"
+    fi
+    if xtun_delete_dns_route; then
+        :
+    else
+        xtun_step_status=$?
+        xtun_net_stop_record_failure "$xtun_step_status"
+    fi
+    if xtun_delete_route_rules; then
+        :
+    else
+        xtun_step_status=$?
+        xtun_net_stop_record_failure "$xtun_step_status"
+    fi
+    if ip route flush cache; then
+        :
+    else
+        xtun_step_status=$?
+        xtun_net_stop_record_failure "$xtun_step_status"
+    fi
+
+    return "$xtun_net_stop_status"
 }
 
 acl() {

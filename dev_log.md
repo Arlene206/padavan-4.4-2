@@ -1,3 +1,13 @@
+## 2026-12-11 — Preserve xTun network teardown failures and idempotent stop
+
+- net_stop() ignored iptables, route and policy-rule deletion failures; the trailing route-cache flush could mask an earlier error and make teardown report success while firewall/routing state remained.
+- Teardown now checks live iptables/routing snapshots before mutation, propagates inventory and deletion errors, treats confirmed absence as a no-op, removes duplicate hooks with a bound, attempts independent cleanup stages, and returns the first error.
+- The lifecycle regression injects NAT hook removal status 63, requires filter/mangle and route-cache cleanup to continue, and verifies repeated stop with absent resources succeeds.
+- Parent main SHA: 10c81f8ccdf8cc588ce84ed7e77f6ae9f45a0172. Exact-head xTun lifecycle and Process inventory Actions are required after this commit. No local checkout or shell test claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Correct xTun ACL regression fixture newline escaping
 
 - The first xTun ACL workflow run #48764694516 failed at the new test with “ACL add hid an earlier ipset failure”. The production ACL function correctly processed the fixture as a single item because its host test had emitted literal backslash-n sequences instead of two newline-separated entries; the ipset stub also logged a literal escape sequence.

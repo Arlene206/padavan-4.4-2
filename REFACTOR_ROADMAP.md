@@ -1,3 +1,11 @@
+## 2026-12-11 — xTun network teardown preserves the first cleanup error
+
+- net_stop() previously ignored iptables, route and policy-rule deletion failures; a successful final route-cache flush could make stop() report success while firewall/routing state remained. The new teardown checks live snapshots, distinguishes an absent resource from a failed inventory, removes duplicate hooks with a bound, continues independent cleanup stages and returns the first real error.
+- The xTun lifecycle regression injects NAT hook removal status 63, verifies that filter/mangle cleanup and cache flush still run, and confirms repeated stop with all resources absent succeeds.
+- Parent SHA: 10c81f8ccdf8cc588ce84ed7e77f6ae9f45a0172. Exact-head xTun/Process checks pending. XY-C1 currently excludes trunk/user/xTun/**; no firmware L3 claim. Physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-11 — Storage hotplug mount-source identity
 
 - Storage mount inventory now accepts only canonical full `/dev/` SCSI/MMC paths; aliases and prefix lookalikes cannot be mistaken for absent removable disks. Swap-file lookup shares that validator and uses the deepest matching mountpoint. Source/test commit `fa22a4c7dbbe03cf0c4ecf1ea67c32ae302e6405`; storage hotplug #48749314895 PASS. Exact-source XY-C1 #48749314912 was still building, with TRX/artifact pending; L3 NOT VERIFIED.

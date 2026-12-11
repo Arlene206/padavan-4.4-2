@@ -125,6 +125,87 @@ grep -Fqx 'ipset del wall 198.51.100.2 --exist' "$XTUN_NETWORK_LOG" ||
 unset XTUN_FAIL_IPSET_ENTRY XTUN_FAIL_IPSET_STATUS
 echo "xTun ACL preserves first ipset error while attempting every entry: PASS"
 
+# Exercise the real production net_stop before the orchestration tests replace
+# its public function with a status stub.
+XTUN_NETSTOP_LOG="$TMP_DIR/net-stop-commands"
+XTUN_NETSTOP_FAIL_MATCH='-t nat -D POSTROUTING -j xTun'
+XTUN_NETSTOP_FAIL_STATUS=63
+: > "$XTUN_NETSTOP_LOG"
+iptables() {
+    printf 'iptables %s\n' "$*" >> "$XTUN_NETSTOP_LOG"
+    case "$*" in
+        "-t nat -S")
+            printf '%s\n' '-N xTun' '-A POSTROUTING -j xTun'
+            return 0
+            ;;
+        "-S")
+            printf '%s\n' '-N xTun' '-A FORWARD -j xTun'
+            return 0
+            ;;
+        "-t mangle -S")
+            printf '%s\n' '-N xTun' '-A PREROUTING -j xTun' '-A OUTPUT -j xTun'
+            return 0
+            ;;
+    esac
+    [ "$*" != "$XTUN_NETSTOP_FAIL_MATCH" ] || return "$XTUN_NETSTOP_FAIL_STATUS"
+    [ "$*" != "-t nat -X xTun" ] || return 64
+    return 0
+}
+ip() {
+    printf 'ip %s\n' "$*" >> "$XTUN_NETSTOP_LOG"
+    case "$*" in
+        "route list table 200") printf '%s\n' 'default dev tun0 scope link' ;;
+        "route list") printf '%s\n' '1.1.1.1 dev tun0 scope link' ;;
+        "rule list") printf '%s\n' '100: from all fwmark 0x023/0x023 lookup 200' ;;
+    esac
+    return 0
+}
+if net_stop; then
+    fail "net_stop hid a failed firewall hook removal"
+else
+    net_stop_status=$?
+    [ "$net_stop_status" -eq 63 ] || fail "net_stop changed first cleanup status to $net_stop_status"
+fi
+grep -Fqx 'iptables -t nat -D POSTROUTING -j xTun' "$XTUN_NETSTOP_LOG" ||
+    fail "net_stop skipped NAT hook removal"
+grep -Fqx 'iptables -t nat -X xTun' "$XTUN_NETSTOP_LOG" ||
+    fail "net_stop skipped chain cleanup after hook removal failed"
+grep -Fqx 'iptables -D FORWARD -j xTun' "$XTUN_NETSTOP_LOG" ||
+    fail "net_stop skipped filter cleanup after NAT failure"
+grep -Fqx 'iptables -t mangle -D OUTPUT -j xTun' "$XTUN_NETSTOP_LOG" ||
+    fail "net_stop skipped mangle cleanup after NAT failure"
+grep -Fqx 'ip route flush cache' "$XTUN_NETSTOP_LOG" ||
+    fail "net_stop skipped independent route-cache cleanup"
+
+# A repeated stop after all resources are absent remains a successful no-op.
+: > "$XTUN_NETSTOP_LOG"
+iptables() {
+    printf 'iptables %s\n' "$*" >> "$XTUN_NETSTOP_LOG"
+    case "$*" in
+        "-t nat -S"|"-S"|"-t mangle -S") return 0 ;;
+    esac
+    return 0
+}
+ip() {
+    printf 'ip %s\n' "$*" >> "$XTUN_NETSTOP_LOG"
+    case "$*" in
+        "route list table 200"|"route list"|"rule list") return 0 ;;
+    esac
+    return 0
+}
+if net_stop; then
+    :
+else
+    fail "net_stop reported failure for already-absent resources"
+fi
+if grep -E 'iptables .* -[DFX] |ip route del|ip rule del' "$XTUN_NETSTOP_LOG"; then
+    fail "net_stop mutated already-absent resources"
+fi
+grep -Fqx 'ip route flush cache' "$XTUN_NETSTOP_LOG" ||
+    fail "idempotent stop skipped route-cache flush"
+echo "xTun network stop preserves first error and handles absent resources: PASS"
+
+
 xTun() {
     printf 'XTUN_CALL\n' >> "$EVENT_LOG"
     for arg do printf 'XTUN_ARG:%s\n' "$arg" >> "$EVENT_LOG"; done
