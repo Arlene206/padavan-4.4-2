@@ -1621,9 +1621,11 @@ jobs:
                   peer_cleanup_pos,
               )
               assert peer_cleanup_pos < peer_cleanup_guard < peer_failure
+              # Preserve the first failure by recording the authenticator stop
+              # before the peer-interface cleanup that follows it.
               own_auth_merge = (
-                  "wireless_restart_rollback_status(rollback_status,"
-                  "auth_daemon_cleanup_status)"
+                  "wireless_restart_rollback_status(auth_daemon_cleanup_status,"
+                  "rollback_status)"
               )
               assert own_auth_merge in "".join(
                   body[peer_cleanup_pos:peer_cleanup_guard].split()
