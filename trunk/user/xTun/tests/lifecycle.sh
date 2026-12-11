@@ -21,7 +21,7 @@ case "$2" in
     xTun_port) printf '%s\n' "${XTUN_PORT:-443}" ;;
     xTun_tcp) printf '%s\n' "${XTUN_TCP:-1}" ;;
     xTun_key) printf '%s\n' "${XTUN_KEY:-test key}" ;;
-    xTun_dns) printf '%s\n' "${XTUN_DNS:-1.1.1.1}" ;;
+    xTun_dns) printf '%s\n' "${XTUN_DNS-1.1.1.1}" ;;
     xTun_black_list) printf '%s\n' "${XTUN_BLACK_LIST:-}" ;;
     *) exit 1 ;;
 esac
@@ -245,6 +245,23 @@ else
 fi
 ! grep -Fq 'ip route add 1.1.1.1 dev tun0' "$XTUN_NETWORK_LOG" ||
     fail "net_start duplicated an exact existing DNS route"
+
+# An empty optional DNS setting must not generate an invalid empty route.
+DNS=
+: > "$XTUN_NETWORK_LOG"
+if net_start; then
+    :
+else
+    network_status=$?
+    fail "net_start rejected an empty optional DNS setting: $network_status"
+fi
+! grep -Fqx 'ip route list' "$XTUN_NETWORK_LOG" ||
+    fail "net_start queried routes for an unset DNS destination"
+! grep -Fqx 'ip route add  dev tun0' "$XTUN_NETWORK_LOG" ||
+    fail "net_start attempted to add an empty DNS route destination"
+grep -Fqx 'ip route add default dev tun0 table 200' "$XTUN_NETWORK_LOG" ||
+    fail "empty DNS setting skipped the required tunnel default route"
+DNS=1.1.1.1
 
 XTUN_IP_ROUTE_LIST='1.1.1.1 dev tun0x scope link'
 export XTUN_IP_ROUTE_LIST

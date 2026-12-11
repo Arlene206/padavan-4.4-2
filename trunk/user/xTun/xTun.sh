@@ -226,13 +226,16 @@ net_start() {
         [ "$xtun_default_route_match_status" -eq 1 ] || return "$xtun_default_route_match_status"
         ip route add default dev "$IFACE" table "$IP_ROUTE_TABLE_ID" || return $?
     fi
-    xTun_route_list=$(ip route list) || return $?
-    if xtun_route_list_has_dns_interface "$xTun_route_list" "$DNS" "$IFACE"; then
-        :
-    else
-        xTun_route_match_status=$?
-        [ "$xTun_route_match_status" -eq 1 ] || return "$xTun_route_match_status"
-        ip route add "$DNS" dev "$IFACE" || return $?
+    # DNS is optional; match teardown semantics and avoid an empty route destination.
+    if [ -n "$DNS" ]; then
+        xTun_route_list=$(ip route list) || return $?
+        if xtun_route_list_has_dns_interface "$xTun_route_list" "$DNS" "$IFACE"; then
+            :
+        else
+            xTun_route_match_status=$?
+            [ "$xTun_route_match_status" -eq 1 ] || return "$xTun_route_match_status"
+            ip route add "$DNS" dev "$IFACE" || return $?
+        fi
     fi
 
     xTun_rule_list=$(ip rule list) || return $?
