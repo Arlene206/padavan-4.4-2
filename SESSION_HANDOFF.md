@@ -2,7 +2,7 @@
 
 ## Branch and repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- `main` immediately before this checkpoint: `1be7c0d791ae213b8bb9006098d19de6e1c780e9`; this update is documentation-only.
+- `main` immediately before this checkpoint: `3f03ff21f688c0be0100fed100d396897f76eeed`; this update is documentation-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains unchanged. Never advance or rewrite it.
 - Existing `work/*` branches were left untouched. All changes remain direct commits to `main`, built as complete Git trees and advanced with `force:false` plus exact expected parent SHAs.
 - Startup recovery and the branch audit were completed once. Do not repeat them or reopen completed slices without new evidence.
@@ -20,7 +20,7 @@ Production source SHA `4a76ac4ced37e667e73154d4a958b7e11c374e58`:
 - AI handoff documentation #48692478130 PASS; workflow-size guard #48692477518 PASS.
 - XY-C1 Firmware Validation #48692477634 COMPLETED/SUCCESS. `Build XY-C1`, `Verify TRX output` and artifact upload all PASS on this exact production SHA.
 - TRX: `trunk/images/TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261211.trx`, 13,045,423 bytes. Artifact #16477182677, `XY-C1-firmware-4a76ac4ced37e667e73154d4a958b7e11c374e58`, 12,998,452 bytes; artifact SHA-256 `00c6ec005a9ef75a12c93e476fae9491a9d0f54c7174af9766297f9d269993b2`; expires 2026-12-18.
-- Firmware L3 is VERIFIED for production-source SHA `4a76ac4` only. The subsequent `95c3467` and `1be7c0d` descendants changed only tests/workflows and documentation, not firmware production inputs. No physical router/hardware L4 test was performed.
+- Firmware L3 is VERIFIED for production-source SHA `4a76ac4` only. The subsequent `95c3467`, `1be7c0d` and `3f03ff2` descendants changed only tests/workflows and documentation, not firmware production inputs. No physical router/hardware L4 test was performed.
 
 Test-only source tree SHA `95c3467f4baa491ac524aa4bcec8c10491865859`:
 - PID 1 queue #48692938427 PASS, including the forked enqueue/dequeue race regression.
@@ -32,9 +32,14 @@ Documentation checkpoint SHA `1be7c0d791ae213b8bb9006098d19de6e1c780e9`:
 - 802.1x #48693521153 PASS.
 - MiniUPnP text-input #48693521145, UDP receive #48693521126, config parser #48693521176, select bounds #48693521252, NFQUEUE framing #48693521179 and SSDP header bounds #48693521226 all PASS.
 
+Latest documentation checkpoint SHA `3f03ff21f688c0be0100fed100d396897f76eeed`:
+- AI handoff contract #48693806703 PASS.
+- 802.1x #48693806887 PASS.
+- MiniUPnP text-input #48693806917, UDP receive #48693806704, config parser #48693806803, select bounds #48693806733, NFQUEUE framing #48693806712 and SSDP header bounds #48693806633 all PASS.
+
 ## First task for the next session
-1. Verify the AI handoff documentation workflow for this checkpoint's new documentation-only commit; inspect any failure rather than assuming it passed.
-2. Re-fetch `main` and confirm the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+1. Re-fetch the current `main` SHA and inspect its exact-head Actions, including the AI handoff workflow triggered by this documentation-only commit. Diagnose any failure; a passing documentation check does not validate unrelated firmware inputs.
+2. Confirm the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 3. Continue with a distinct caller-backed service-lifecycle or network/router-state defect. Do not repeat the closed WDS/APCLI review or notification queue race review without new evidence.
 
 ## Safe handoff constraints
