@@ -108,6 +108,35 @@ assert identity_copy < identity_failure < ifup < ifup_failure < ifup_return < if
 assert ifup_return < lan_start.index("start_udhcpc_lan(lan_ifname)")
 assert ifup_return < lan_start.index("add_static_lan_routes(lan_ifname)")
 assert ifup_return < lan_start.index("config_bridge(is_ap_mode)")
+
+# full_restart_lan stops these daemons before changing br0. Do not restart
+# any of them until start_lan has confirmed the bridge interface is configured.
+lan_restart = function_body(lan, "full_restart_lan(void)")
+lan_restart_compact = " ".join(lan_restart.split())
+lan_restart_launch = lan_restart_compact.index("lan_start_status = start_lan(is_ap_mode, 1);")
+lan_readiness_probe = lan_restart_compact.index(
+    "lan_readiness_status = lan_interface_readiness_status();",
+    lan_restart_launch,
+)
+lan_bound_gate = function_body(
+    lan_restart,
+    "if (rc_lan_interface_bound_services_start_allowed(lan_readiness_status))",
+)
+for launch in (
+    'lan_restart_record_status(&restart_status, "start infosvr", start_infosvr());',
+    'lan_restart_record_status(&restart_status, "start LLTD", start_lltd());',
+    'lan_restart_record_status(&restart_status, "start networkmap", start_networkmap(1));',
+):
+    assert launch in " ".join(lan_bound_gate.split()), launch
+    assert lan_restart.count(launch) == 1, launch
+assert lan_restart_launch < lan_readiness_probe
+assert lan_readiness_probe < lan_restart_compact.index(
+    "if (rc_lan_interface_bound_services_start_allowed(lan_readiness_status))",
+    lan_restart_launch,
+)
+assert "skipping infosvr, LLTD and networkmap startup because LAN bridge readiness is not confirmed" in lan_restart
+assert "test_lan_interface_bound_services_require_confirmed_readiness();" in test
+assert "rc_lan_interface_bound_services_start_allowed(EBUSY) == 0" in test
 lan_stop = function_body(lan, "stop_lan(int is_ap_mode)")
 lan_stop_compact = " ".join(lan_stop.split())
 stop_client = lan_stop_compact.index("ap_dhcp_stop_status = stop_udhcpc_lan();")

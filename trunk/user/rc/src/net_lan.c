@@ -2608,7 +2608,7 @@ full_restart_lan(void)
 	int dnsmasq_stop_postcondition, dnsmasq_stop_errno, dnsmasq_abort_errno;
 	enum process_presence dnsmasq_presence;
 	int wan_restart_status, wan_start_status;
-	int lan_start_status, wait_status;
+	int lan_start_status, lan_readiness_status, wait_status;
 	int logger_stop_status = 0, lltd_stop_status;
 	int infosvr_stop_status, networkmap_stop_status;
 	int restart_status = 0;
@@ -3033,11 +3033,26 @@ full_restart_lan(void)
 	lan_restart_record_status(&restart_status, "reload NetBIOS services", reload_nmbd());
 #endif
 
-	lan_restart_record_status(&restart_status, "start infosvr", start_infosvr());
-	lan_restart_record_status(&restart_status, "start LLTD", start_lltd());
+	/*
+	 * infosvr, LLTD and networkmap attach to the LAN bridge. They were
+	 * stopped before reconfiguration, so keep them stopped when start_lan()
+	 * failed before br0 readiness was confirmed.
+	 */
+	lan_readiness_status = lan_interface_readiness_status();
+	if (rc_lan_interface_bound_services_start_allowed(lan_readiness_status)) {
+		lan_restart_record_status(&restart_status, "start infosvr", start_infosvr());
+		lan_restart_record_status(&restart_status, "start LLTD", start_lltd());
 
-	/* start ARP network scanner */
-	lan_restart_record_status(&restart_status, "start networkmap", start_networkmap(1));
+		/* start ARP network scanner */
+		lan_restart_record_status(&restart_status, "start networkmap", start_networkmap(1));
+	} else {
+		logmessage(LOGNAME,
+			   "skipping infosvr, LLTD and networkmap startup because LAN bridge readiness is not confirmed (status=%d)",
+			   lan_readiness_status);
+		lan_restart_record_status(&restart_status,
+					  "verify LAN readiness before starting bridge-bound services",
+					  lan_readiness_status);
+	}
 
 	/* force httpd logout */
 	lan_restart_record_status(&restart_status, "restart IAPP daemon",

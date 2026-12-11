@@ -257,6 +257,13 @@ rc_lan_interface_status_after_client_stop(int current_status, int stop_status)
 	return rc_lan_interface_failure_status(current_status, 0);
 }
 
+/* Do not launch services bound to br0 until start_lan() confirms its setup. */
+static inline int
+rc_lan_interface_bound_services_start_allowed(int readiness_status)
+{
+	return readiness_status == 0;
+}
+
 static inline int
 rc_bridge_init_bridge_up_block_status(int required_setup_status, int wait_status)
 {

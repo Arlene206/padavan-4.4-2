@@ -1,8 +1,7 @@
-## 2026-12-11 — xTun route lifecycle validation
+## 2026-12-11 — LAN bridge restart readiness
 
-- Route teardown skips table-specific operations when checked config is unknown but still attempts the independent cache flush. Exact-head xTun CI exposed a stale test assertion that rejected all `ip` calls; the fixture now expects exactly one cache-flush call. Correction awaits exact-head CI; XY-C1 L3 remains unverified.
+- full_restart_lan now leaves infosvr, LLTD and networkmap stopped when br0 readiness is not confirmed after start_lan. Exact-head C/source regressions pending; latest XY-C1 run was host-only (firmware stages skipped).
 
----
 
 ## 2026-12-11 — Storage hotplug mount-source identity
 

@@ -1,3 +1,13 @@
+## 2026-12-11 — Gate LAN-bound daemons on confirmed bridge readiness
+
+- full_restart_lan() stopped infosvr, LLTD and networkmap before changing the LAN interface, but restarted them unconditionally after start_lan(). If start_lan() failed before configuring br0, these daemons could still launch against an unready bridge.
+- Recheck lan_interface_readiness_status() and only restart the three IFNAME_BR-bound services on confirmed success. Otherwise leave them stopped and preserve/log the readiness error.
+- Add GNU89 policy coverage for success and nonzero/unknown readiness, plus source-contract assertions that all three production launches remain inside the readiness gate.
+- Base SHA: `9c977a54c0560908f664ceeeab8a1e67388844a9`. xTun lifecycle #48771569426, Process #48771569309 and AI handoff #48771569307 PASS. XY-C1 #48771569324 was host-only; Build/TRX/artifact SKIPPED. New exact-head validation pending. No local test/build claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Align route-unknown xTun test with independent cache flush
 
 - Exact-head xTun lifecycle #48771291746 failed because an older assertion rejected every `ip` command when checked route NVRAM was unavailable. The production contract now permits exactly one independent operation in that state: `ip route flush cache`.
