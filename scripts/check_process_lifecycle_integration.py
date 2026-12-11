@@ -1831,7 +1831,11 @@ for stop_status, start_call in (
     ("networkmap_stop_status", "start_networkmap(1)"),
 ):
     stop_call = lan_restart_transaction.index(stop_status + " = stop_")
-    restore_gate = lan_restart_transaction.index("rc_service_restart_after_stop(" + stop_status + ")")
+    # Earlier fail-closed LAN abort paths have their own restoration gate.
+    # Pin this check to the later LAN-teardown rollback following its VPN restore.
+    restore_gate = lan_restart_transaction.index(
+        "rc_service_restart_after_stop(" + stop_status + ")", lan_vpn_restore
+    )
     restore = lan_restart_transaction.index(start_call, restore_gate)
     assert lan_vpn_abort < stop_call < lan_dhcp_failure
     assert lan_vpn_restore < restore_gate < restore
