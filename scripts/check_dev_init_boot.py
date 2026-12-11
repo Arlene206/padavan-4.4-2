@@ -2292,3 +2292,23 @@ assert loop_compact.count("session_status==0") == 2
 assert "PID 1 session setup failed (status=%d); router startup disabled" in loop
 assert "setsid();" not in loop.replace("setsid_result = setsid();", "")
 print("PID 1 session creation failure is verified before router startup: PASS")
+
+# Optional user/storage startup scripts remain nonfatal to boot, but a failed
+# detached launch must be visible and must retain its original errno.
+detached_script = c_function(rc, "start_detached_script(const char *script_path)")
+detached_script_compact = "".join(detached_script.split())
+launch_call = detached_script_compact.index(
+    "launch_status=rc_detached_exec_start(argv,NULL);"
+)
+failure_gate = detached_script_compact.index("if(launch_status!=0)")
+errno_capture = detached_script_compact.index(
+    "saved_errno=errno>0?errno:launch_status;"
+)
+diagnostic = detached_script_compact.index("logmessage(LOGNAME,")
+errno_restore = detached_script_compact.index("errno=saved_errno;")
+returned_status = detached_script_compact.index("returnlaunch_status;")
+assert launch_call < failure_gate < errno_capture < diagnostic < errno_restore < returned_status
+assert "optional startup script %s could not be launched (status=%d)" in detached_script
+assert 'start_detached_script("/etc/storage/started_script.sh");' in router
+assert 'start_detached_script("/usr/bin/autostart.sh");' in router
+print("Optional detached startup script launch failures are logged without changing boot policy: PASS")

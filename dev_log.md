@@ -1,3 +1,11 @@
+## 2026-12-11 — Log failed optional detached startup-script launches
+
+- `init_router()` launched `/etc/storage/started_script.sh` and `/usr/bin/autostart.sh` through `start_detached_script()` but intentionally ignored the helper's return value to keep these user-provided scripts optional. The helper returned precise launch failures, yet emitted no diagnostic, leaving missing executables, fork failures, session-setup errors and exec failures invisible during boot.
+- Keep the optional/nonfatal boot behavior unchanged, but log every failed launch with its script path and status. Capture the authoritative errno (falling back to the returned status) before logging and restore it afterward so logging I/O cannot obscure the launch error.
+- Extend the PID 1 boot source contract to check status → errno capture → diagnostic → errno restore ordering and both optional call sites. The existing process-lifecycle workflow compiles PID 1 policy regression tests and runs `check_dev_init_boot.py`; exact-head Actions pending. No firmware L3/L4 claim.
+
+---
+
 ## 2026-12-11 — Reap USB printer launcher after exec-pipe read failure
 
 - `start_usb_printer_daemon()` had a cleanup hole: a hard/bounded-EINTR failure reading its close-on-exec pipe entered process-name rollback without terminating or reaping the exact `fork()` child. The child may still be between fork and exec (invisible to daemon-name inventory), or may already have exec'd; a pre-exec child could survive and an exited direct child could remain a zombie.

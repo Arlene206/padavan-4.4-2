@@ -4165,8 +4165,19 @@ static int
 start_detached_script(const char *script_path)
 {
 	char *argv[] = { (char *)script_path, NULL };
+	int launch_status;
+	int saved_errno;
 
-	return rc_detached_exec_start(argv, NULL);
+	errno = 0;
+	launch_status = rc_detached_exec_start(argv, NULL);
+	if (launch_status != 0) {
+		saved_errno = errno > 0 ? errno : launch_status;
+		logmessage(LOGNAME,
+			   "optional startup script %s could not be launched (status=%d)",
+			   script_path, launch_status);
+		errno = saved_errno;
+	}
+	return launch_status;
 }
 
 int 
