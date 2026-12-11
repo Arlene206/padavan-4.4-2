@@ -205,6 +205,8 @@ on:
       - "trunk/user/rc/src/rc_nvram_legacy_migration_policy.h"
       - "trunk/user/rc/src/tests/rc_nvram_legacy_migration_policy.c"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/shared/src/flash_mtd.h"
+      - "scripts/check_rc_flash_mtd_prototype.py"
       - "trunk/user/rc/src/detached_exec_start.h"
       - "trunk/user/rc/src/tests/detached_exec_start.c"
       - "trunk/user/rc/src/firmware_update_stop_policy.h"
@@ -612,6 +614,8 @@ on:
       - "trunk/user/rc/src/rc_nvram_legacy_migration_policy.h"
       - "trunk/user/rc/src/tests/rc_nvram_legacy_migration_policy.c"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/shared/src/flash_mtd.h"
+      - "scripts/check_rc_flash_mtd_prototype.py"
       - "trunk/user/rc/src/detached_exec_start.h"
       - "trunk/user/rc/src/tests/detached_exec_start.c"
       - "trunk/user/rc/src/firmware_update_stop_policy.h"
@@ -2709,6 +2713,9 @@ jobs:
             "$RUNNER_TEMP/detached-exec-start"
       - name: Verify shared-library and RC integration boundaries
         run: python3 scripts/check_process_lifecycle_integration.py
+
+      - name: Verify RC flash MTD prototype visibility
+        run: python3 scripts/check_rc_flash_mtd_prototype.py
 
       - name: Verify LAN startup error propagation through PID 1 and LAN restart
         run: |

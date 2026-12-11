@@ -42,6 +42,7 @@
 #include <dirent.h>
 
 #include <rstats.h>
+#include <flash_mtd.h>
 #if defined (USE_STORAGE)
 #include <disk_initial.h>
 #endif
