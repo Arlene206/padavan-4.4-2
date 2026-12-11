@@ -383,8 +383,13 @@ def main() -> None:
     ):
         if required not in fork_body:
             raise AssertionError("fork daemon setup handshake is incomplete: " + required)
-    if fork_body.index("bcrelay_daemon_read_child_status") > fork_body.index("if (status_result == 0)"):
-        raise AssertionError("fork daemon parent must read child setup status before reporting success")
+    vfork_body = source[vfork_start:fork_start]
+    if "bcrelay_daemon_read_child_status(status_pipe[0]," not in vfork_body:
+        raise AssertionError("uClinux vfork daemon must retain the close-on-exec status reader")
+    if "FD_CLOEXEC" not in vfork_body:
+        raise AssertionError("uClinux vfork daemon must keep close-on-exec success signaling")
+    if fork_body.index("bcrelay_daemon_read_fork_status") > fork_body.index("if (status_result == 0)"):
+        raise AssertionError("fork daemon parent must read explicit child setup status before reporting success")
     if fork_body.index("if (status_result == 0)") > fork_body.index("_exit(0);"):
         raise AssertionError("fork daemon parent must not exit successfully before child setup confirmation")
     for setup in ("if (setsid() < 0)", "if (chdir(\"/\") < 0)"):
