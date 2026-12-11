@@ -83,16 +83,18 @@ wrappers = (
 )
 for signature, internal, operation in wrappers:
     entry = body(NET, signature)
-    if signature == "start_iptv_proxies(char *wan_ifname)":
-        # Compact whitespace so multiline lock-finish calls have one stable
-        # ordering representation. Both early-error and normal paths retain
-        # the same lifecycle lock.
+    if signature in (
+            "start_udpxy(char *wan_ifname)",
+            "start_xupnpd(char *wan_ifname)",
+            "start_iptv_proxies(char *wan_ifname)"):
+        # Standalone bridge-bound starts and the combined boot entry point
+        # must check LAN readiness while holding the lifecycle lock.
         entry_compact = "".join(entry.split())
         ordered(entry_compact,
                 "net_iptv_proxy_lifecycle_lock_acquire(",
-                "iptv_proxy_bridge_start_status(",
+                "iptv_proxy_bridge_start_status(0,lan_interface_readiness_status())",
                 "returnnet_iptv_proxy_lifecycle_lock_finish(lock_fd,readiness_status",
-                internal,
+                "".join(internal.split()),
                 "returnnet_iptv_proxy_lifecycle_lock_finish(lock_fd,status")
         assert "if(readiness_status!=0)" in entry_compact
     else:
@@ -110,6 +112,17 @@ assert "if(readiness_status!=0)" in proxy_set_compact
 assert "start_udpxy_locked(wan_ifname)" in proxy_set
 assert "start_xupnpd_locked(wan_ifname)" in proxy_set
 assert "rc_first_service_start_status(" in proxy_set
+
+for signature, internal in (
+    ("start_udpxy(char *wan_ifname)", "start_udpxy_locked(wan_ifname)"),
+    ("start_xupnpd(char *wan_ifname)", "start_xupnpd_locked(wan_ifname)"),
+):
+    standalone_start = body(NET, signature)
+    standalone_compact = "".join(standalone_start.split())
+    gate = "iptv_proxy_bridge_start_status(0,lan_interface_readiness_status())"
+    assert gate in standalone_compact
+    assert standalone_compact.index(gate) < standalone_compact.index(internal)
+    assert "returnnet_iptv_proxy_lifecycle_lock_finish(lock_fd,readiness_status" in standalone_compact
 assert "int start_iptv_proxies(char *wan_ifname);" in RC_H
 assert "start_iptv_proxies(IFNAME_BR)" in SERVICES
 assert "start_udpxy(IFNAME_BR)" not in SERVICES

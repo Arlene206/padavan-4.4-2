@@ -943,9 +943,19 @@ start_udpxy_locked(char *wan_ifname)
 int
 start_udpxy(char *wan_ifname)
 {
-	int lock_fd, status;
+	int lock_fd, status, readiness_status;
 	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("start udpxy");
 	if (lock_fd < 0) return errno > 0 ? errno : EIO;
+	readiness_status = iptv_proxy_bridge_start_status(
+		0, lan_interface_readiness_status());
+	if (readiness_status != 0) {
+		errno = readiness_status;
+		logmessage("IPTV",
+			   "refusing udpxy startup because LAN bridge readiness is not confirmed (status=%d)",
+			   readiness_status);
+		return net_iptv_proxy_lifecycle_lock_finish(
+			lock_fd, readiness_status, "start udpxy");
+	}
 	status = start_udpxy_locked(wan_ifname);
 	return net_iptv_proxy_lifecycle_lock_finish(lock_fd, status, "start udpxy");
 }
@@ -1691,9 +1701,19 @@ xupnpd_config_prepare_failed:
 int
 start_xupnpd(char *wan_ifname)
 {
-	int lock_fd, status;
+	int lock_fd, status, readiness_status;
 	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("start xupnpd");
 	if (lock_fd < 0) return errno > 0 ? errno : EIO;
+	readiness_status = iptv_proxy_bridge_start_status(
+		0, lan_interface_readiness_status());
+	if (readiness_status != 0) {
+		errno = readiness_status;
+		logmessage("IPTV",
+			   "refusing xupnpd startup because LAN bridge readiness is not confirmed (status=%d)",
+			   readiness_status);
+		return net_iptv_proxy_lifecycle_lock_finish(
+			lock_fd, readiness_status, "start xupnpd");
+	}
 	status = start_xupnpd_locked(wan_ifname);
 	return net_iptv_proxy_lifecycle_lock_finish(lock_fd, status, "start xupnpd");
 }
