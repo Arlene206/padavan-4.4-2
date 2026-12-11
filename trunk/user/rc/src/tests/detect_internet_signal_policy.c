@@ -164,9 +164,6 @@ test_startup_timer_is_required_only_for_active_retry_work(void)
 	return 0;
 }
 
-	CHECK(test_unknown_signals_and_invalid_arguments_are_ignored() == 0);
-	CHECK(test_alarm_timer_failure_is_normalized() == 0);
-	CHECK(test_startup_timer_is_required_only_for_active_retry_work() == 0);
 
 int
 main(void)
@@ -180,7 +177,6 @@ main(void)
 	CHECK(test_launcher_and_pidfile_errors_are_normalized() == 0);
 	CHECK(test_pause_treats_absence_as_noop_and_reports_identity_failure() == 0);
 	CHECK(test_resume_delay_store_failure_is_not_ignored() == 0);
-
 	CHECK(test_unknown_signals_and_invalid_arguments_are_ignored() == 0);
 	CHECK(test_alarm_timer_failure_is_normalized() == 0);
 	CHECK(test_startup_timer_is_required_only_for_active_retry_work() == 0);
