@@ -1,50 +1,48 @@
 # Latest session handoff — 2026-12-10
 
-> Authoritative current checkpoint. The historical handoff archive below remains intact; older statements in it may be superseded by this section.
-
-## Current repository state
-
+## Branch and repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current production source baseline: `83e340b4926b316ed769564d2e754e3583015b01` (`fix(rc): remove obsolete detached fd loop variable`). The pending docs-only checkpoint will advance main; read the live ref before starting the next session.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
-- Startup protocol and branch recovery completed once; do not repeat.
-- Multi-file tasks must use one complete Git tree + one commit, then update `main` with `expected_sha` and `force=false`. Never force-push.
-- Maintain GNU89/uClibc/BusyBox compatibility and fail-closed behavior. Router hardware L4 remains unverified.
+- `main` at handoff preparation: `9206513cd44f25bade1c9fae0c515575959fe9ec`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not advance or rewrite this backup.
+- All changes described below are on `main`; multi-file changes were committed as complete Git trees and advanced with non-forced expected-SHA ref updates.
 
-## Production fixes
+## Production changes completed
+- `7ffc28f1719062846fc56811a23998ab7f54e6ea` — LAN recovery no longer starts the VPN server after a failed WAN recovery.
+- `7639c859a5028ee8ed580b1a0104baec288a6182` — VPN server restart checks the core firewall restart status before exposing listeners.
+- `c845fb9413cb01f899dc8989c7eedbbf2c8e2d5b` and `182024fa7690438c9ea88ef6f2b67e5ef1a5e46e` — wireless restart cleanup is fail-closed; rollback status preserves the chronologically first failure across authenticator/interface cleanup.
+- `d8a98b0c218a6eaae87b34247903b5a56ed80b89` — split aggregate WAN restart status from core WAN service-start status with `full_restart_wan_with_start_status()`; legacy `full_restart_wan()` remains as a compatibility wrapper. LAN VPN restart is gated on core `start_wan()` success, while the aggregate return still preserves route/detect-link/L2TP errors for callers.
+- WAN route/UPnP result policy was further tightened in the later mainline changes; static WAN UPnP startup is now conditioned on the WAN/route status helper rather than only the old WAN-up status expression.
 
-### 802.1X boot rollback
+## Regression/checker maintenance in this session
+- Added VPN-start gate cases for negative errno-style and positive nonzero status values, plus the successful-core-start/auxiliary-error case.
+- Updated embedded/static source checks to follow the status-aware WAN restart implementation. Relevant checker-sync commits include:
+  - `cb7cae19df0c6738bbf5ea156db395bf14850194` — WAN VLAN checker body lookup follows the split WAN helper.
+  - `ff3d51a8d9255883efbb5c70382211c3c6bc17d3` — WAN route workflow’s embedded checker follows the split WAN helper.
+  - `9206513cd44f25bade1c9fae0c515575959fe9ec` — process lifecycle workflow’s embedded checker follows the split WAN helper.
+- Additional upstream/parallel checker synchronization on main corrected WAN firewall, initial MTU, WAN DNS, USB modem, and process integration assertions after the helper split. Preserve those commits; do not revert them.
+- Regression coverage is primarily host-side/static plus policy C tests. No physical router/N1 hardware run is claimed.
 
-- `4d7bf37d0c2c59d83f569461787778523c06ec9a` makes authenticator startup failure attempt both authenticator-stop and radio-stop on that band. Unconfirmed cleanup is propagated separately through `fatal_rollback_status`; PID 1 returns fatal before readiness or later startup hooks.
-- Added `wireless_auth_start_rollback_policy.h`, GNU89 C regression, and `scripts/check_wireless_auth_rollback.py`.
-- Stale checker/workflow sync `76116b8cd733291a7489f835d6aea8b7a1324fa1`; firewall embedded Python indentation fix `2f208da9ce1a135e9e5b44dd9d9a4f73af82a40d`.
+## CI snapshot observed while handing off
+- XY-C1 Firmware Validation: run #48689391549, SHA 23cab8453fd8, completed/success
+- Process inventory and lifecycle regression: no recent branch run returned
+- WAN route status regression: no recent branch run returned
+- WAN DHCP callback stability: no recent branch run returned
+- HTTPD authentication and disclosure policy: no recent branch run returned
+- A successful WAN route validation was observed on the status-aware WAN implementation before the last checker-only commits; the process lifecycle run on the immediately preceding source SHA was still progressing through its LAN restart section when last inspected. The latest exact-main runs above take precedence; re-query them before interpreting status.
+- XY-C1 build/verification must be associated with its exact run SHA and artifact. Do not claim a current-main firmware build unless Build XY-C1, TRX verification, and artifact upload all succeeded for the same source tree. The last observed production build run was on an earlier checker-only descendant; confirm its head SHA and changed paths before treating it as equivalent to current main.
 
-### Detached worker descriptor isolation
+## First task for the next session
+1. Re-query Actions for the current `main` SHA. Finish the exact `Process inventory and lifecycle regression` run and inspect any failed step’s full log; the earlier failing static lookup of `full_restart_wan(void)` was updated to `full_restart_wan_with_start_status(...)`, so verify the rerun rather than assuming it passed.
+2. Confirm the latest XY-C1 run completed Build XY-C1, TRX output validation, and artifact upload; record run ID, source SHA, artifact ID/name/size.
+3. Continue fixing any newly exposed failing test contract before starting unrelated refactors. Keep the frozen backup untouched.
 
-- `415891763468c9e40ca5cd5927cefedffebd46ea` replaces the fixed `3..255` close loop with full `/proc/self/fd` enumeration. It preserves standard streams, the exec-status pipe writer and the enumeration directory fd; any enumeration/close failure aborts the child before exec.
-- Regression `test_high_inherited_descriptors_are_closed()` duplicates `/dev/null` to FD >=256, starts a shell worker, and asserts that FD is absent from the worker's `/proc/self/fd`.
-- `83e340b4926b316ed769564d2e754e3583015b01` removes the old, now-unused loop variable detected by the first exact-head `-Werror` compile.
-
-## Exact-SHA validation
-
-- Initial 802.1X SHA `4d7bf37...`: new policy regression passed; stale one-argument source contracts failed in subsequent checks. Corrected by `76116b8...`.
-- SHA `76116b8...`: Process lifecycle #48673947916 PASS and HTTPD #48673948364 PASS (attempt 2). XY-C1 #48673947987 was intentionally host-only because the diff had no production firmware inputs; do not claim L3 from it.
-- SHA `2f208da...`: Firewall Startup #48674040033 PASS, HTTPD #48674040042 PASS, workflow-size guard #48674040015 PASS, AI handoff contract #48674040137 PASS.
-- SHA `b1e8f73ef3ff11434ef79b23cc8765b22982f474`: XY-C1 run #48674532603 completed PASS, including **Build XY-C1**, **Verify TRX output**, and artifact upload. This establishes firmware L3 for that exact source SHA only. Artifact: ID `16468892888`, name `XY-C1-firmware-b1e8f73ef3ff11434ef79b23cc8765b22982f474`, 12,997,032 bytes, SHA-256 `eee5de761b2fae251a4219e91897cf1cd9af383db93ef472e1b3ee39fbb11a17`. It contains `TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261211.trx` (13,044,255 bytes; SHA-256 `87523941a695802452ad372a55606f4395befc52f5468cdd5cb88887979a71c9`). This artifact predates the detached-FD fix below.
-- First detached-FD commit `4158917...` failed its first compile due solely to an obsolete local `fd` triggering `-Werror=unused-variable`; follow-up `83e340b...` removed it.
-- Exact current source SHA `83e340b...`: 6/7 Actions PASS, zero failures. Process lifecycle #48675840589 PASS, including `Compile and run detached worker exec-handshake and rollback regression`. PID 1 notification #48675840663 PASS (same detached-worker test), AP/router mode #48675840560 PASS, HTTPD #48675840502 PASS, NVRAM transaction #48675840519 PASS, process inventory #48675840562 PASS. Only XY-C1 #48675840605 remained in progress: firmware-input detector PASS, **Build XY-C1 in progress**, TRX verification and artifact upload pending.
-- Current-source L3 is NOT YET VERIFIED. L3 requires Build, TRX verification and artifact upload all PASS on `83e340b...` (or a later production SHA). Host regression PASS does not substitute for L3. Router hardware L4 remains NOT VERIFIED.
-
-## Exact first action for the next GPT
-
-1. Read the live `main` ref and poll XY-C1 run #48675840605 for source SHA `83e340b...`. Check Build XY-C1, TRX verification and artifact upload. Diagnose any failure from its job log and repair before claiming L3.
-2. After the exact current build finishes, update this handoff with its conclusion/artifact metadata, then resume the P1 RC/service lifecycle queue with a bounded, distinct, reproducible defect.
-3. Do not rerun startup recovery, modify the frozen backup, or reopen the already-reviewed WDS/APCLI/DBDC and 802.1X rollback slices without new evidence.
-
-## Cross-session mandate
-
-Recover once, then implement. Keep exact SHA/test/CI states honest. Prefer source repairs and regression coverage over repeated summaries; never ask the user what to do next.
-
+## Safe handoff constraints
+- Preserve the legacy WAN restart API wrapper for compatibility.
+- Keep VPN startup fail-closed on nonzero core WAN start status and on failed core firewall rules.
+- Preserve first-error chronology in wireless cleanup.
+- For multi-file changes, create all blobs, then one complete tree and one commit; update `main` only with `force:false` and `expected_sha`.
+- Do not treat skipped, pending, or host-only checks as firmware build success.
+ 
 # Historical handoff archive — 2026-12-10 (superseded snapshots)
 
 ## Current repository state
