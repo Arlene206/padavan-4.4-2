@@ -57,5 +57,9 @@ jobs:
           assert "test_esrch_after_signal_race_is_confirmed_absent();" in test
           assert "test_esrch_without_confirmed_exit_remains_failure" in test
           assert "test_esrch_without_confirmed_exit_remains_failure();" in test
+          assert "test_esrch_pidfile_target_confirms_process_exit" in test
+          assert "test_esrch_pidfile_target_confirms_process_exit();" in test
+          assert "test_esrch_pidfile_recheck_rejects_replacement_generation" in test
+          assert "test_esrch_pidfile_recheck_rejects_replacement_generation();" in test
           print("service lifecycle ESRCH generation-revalidation contract: PASS")
           PY

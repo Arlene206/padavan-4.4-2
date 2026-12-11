@@ -536,6 +536,69 @@ test_esrch_recheck_unknown_preserves_identity_error(void)
 }
 
 static void
+test_esrch_pidfile_target_confirms_process_exit(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	struct service_lifecycle_target target;
+
+	memset(&service, 0, sizeof(service));
+	service.name = "pppd";
+	service.present = 1;
+	service.pidfile_path = "/var/run/ppp10.pid";
+	service.pidfile_present = 1;
+	service.term_signal_error = ESRCH;
+	service.disappear_on_term_signal = 1;
+	fake_setup(&context, &service, 1);
+	memset(&target, 0, sizeof(target));
+	target.name = service.name;
+	target.pidfile = service.pidfile_path;
+
+	errno = 0;
+	assert(service_lifecycle_stop_targets(&target, 1, &fake_ops, &context,
+					      2, 0) == SERVICE_LIFECYCLE_STOPPED);
+	assert(errno == 0);
+	assert(context.term_signals == 1 && context.kill_signals == 0);
+	assert(context.total_sleeps == 0);
+	assert(service.present == 0 && service.pidfile_present == 1);
+	process_snapshot_release(&target.initial);
+}
+
+static void
+test_esrch_pidfile_recheck_rejects_replacement_generation(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	struct service_lifecycle_target target;
+
+	memset(&service, 0, sizeof(service));
+	service.name = "pppd";
+	service.present = 1;
+	service.pidfile_path = "/var/run/ppp10.pid";
+	service.pidfile_present = 1;
+	service.term_signal_error = ESRCH;
+	service.disappear_on_term_signal = 1;
+	fake_setup(&context, &service, 1);
+	service.pidfile_reappear_after_reads = 7;
+	service.pidfile_replacement_identity = service.identity;
+	service.pidfile_replacement_identity.pid += 1000;
+	service.pidfile_replacement_identity.start_time += 10000;
+	memset(&target, 0, sizeof(target));
+	target.name = service.name;
+	target.pidfile = service.pidfile_path;
+
+	errno = 0;
+	assert(service_lifecycle_stop_targets(&target, 1, &fake_ops, &context,
+					      2, 0) == SERVICE_LIFECYCLE_UNKNOWN);
+	assert(errno == EAGAIN);
+	assert(context.term_signals == 1 && context.kill_signals == 0);
+	assert(context.total_sleeps == 0);
+	assert(service.present == 1 && service.pidfile_present == 1);
+	assert(service.identity.pid == service.pidfile_replacement_identity.pid);
+	process_snapshot_release(&target.initial);
+}
+
+static void
 test_identity_unknown_in_preflight_sends_zero(void)
 {
 	struct fake_service service;
@@ -1287,6 +1350,8 @@ main(void)
 	test_esrch_without_confirmed_exit_remains_failure();
 	test_esrch_after_signal_race_accepts_replacement_generation();
 	test_esrch_recheck_unknown_preserves_identity_error();
+	test_esrch_pidfile_target_confirms_process_exit();
+	test_esrch_pidfile_recheck_rejects_replacement_generation();
 	test_identity_unknown_in_preflight_sends_zero();
 	test_force_kill_revalidates_and_waits_for_exit();
 	test_nonforced_timeout_blocks_followup();
