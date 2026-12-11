@@ -173,14 +173,14 @@ test_success_and_duplicate_queue_are_reported(void)
 static void
 test_failed_enqueue_retries_incomplete_rollback(void)
 {
-	test_openat_create_failure_on = 2;
+	test_openat_create_failure_on = 3;
 	test_openat_create_calls = 0;
 	test_unlinkat_eintr_remaining = 2;
 	test_unlinkat_calls = 0;
 	errno = 0;
 	assert(notify_rc_status("retry_cleanup") == -1);
 	assert(errno == EIO);
-	assert(test_openat_create_calls == 2);
+	assert(test_openat_create_calls == 3);
 	assert(test_unlinkat_calls == 3);
 	assert(test_unlinkat_eintr_remaining == 0);
 	assert_marker_absent(DIR_RC_INCOMPLETE, "retry_cleanup");
@@ -203,15 +203,16 @@ static void
 test_wait_retries_after_transient_probe_error(void)
 {
 	/*
-	 * Four setup fstats precede the first completion-marker probe. Force
-	 * that probe through its bounded EINTR budget; the next poll succeeds.
+	 * Five setup fstats (two directories, lock inode and two markers)
+	 * precede the first completion-marker probe. Force that probe through
+	 * its bounded EINTR budget; the next poll succeeds.
 	 */
 	test_fstat_calls = 0;
-	test_fstat_eintr_start_call = 5;
+	test_fstat_eintr_start_call = 6;
 	test_fstat_eintr_remaining = 9;
 	test_sleep_calls = 0;
 	notify_rc_and_wait("wait_retry", 2);
-	assert(test_fstat_calls == 14);
+	assert(test_fstat_calls == 15);
 	assert(test_fstat_eintr_remaining == 0);
 	assert(test_sleep_calls == 2);
 	assert_marker(DIR_RC_NOTIFY, "wait_retry");
@@ -266,6 +267,7 @@ test_invalid_or_unsafe_queue_is_rejected(void)
 
 	remove_marker(DIR_RC_INCOMPLETE, "restart_firewall");
 	remove_marker(DIR_RC_INCOMPLETE, "restart_dns");
+	remove_marker(DIR_RC_INCOMPLETE, RC_NOTIFY_QUEUE_LOCK_NAME);
 	assert(rmdir(DIR_RC_INCOMPLETE) == 0);
 	assert(mkdir(DIR_RC_INCOMPLETE, 0777) == 0);
 	assert(chmod(DIR_RC_INCOMPLETE, 0777) == 0);
