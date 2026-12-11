@@ -113,6 +113,11 @@ require('ss_publish_and_restart_dnsmasq "/etc/storage/dnsmasq/dnsmasq.conf" "/us
         'dnsmasq_restart_done=1' in oversea and
         'cat >> /etc/storage/dnsmasq/dnsmasq.conf' not in oversea,
         "oversea mode must use atomic DNSMasq config publication and one RC-serialized restart")
+require('if kill_process; then' in close and
+        'command_status=$?' in close and
+        'return "$command_status"' in close and
+        'Proxy process stop incomplete (status=$command_status)' in close,
+        "shutdown must preserve and log the process stop status while keeping shared state intact")
 require("ss_dnsmasq_remove_exact_directive" in close and "conf-dir=/tmp/dnsmasq.dom/" in close and
         "conf-dir=/tmp/cdn" in close and "conf-dir=/etc/storage/dnsmasq.oversea" in close and "sed -i" not in close,
         "shutdown must use exact DNSMasq directives rather than substring deletion")
@@ -147,9 +152,16 @@ require(". /usr/bin/shadowsocks_process_lifecycle.sh || exit 1" in script,
         "runtime script must load the installed lifecycle helper")
 require("$(ROMFSINST) $(THISDIR)/scripts/ /usr/bin/" in makefile,
         "ROMFS must install the lifecycle helper beside shadowsocks.sh")
-require("ss_stop_named_processes" in script and
-        "ss_stop_process_pattern '/usr/bin/ss-monitor'" in script,
+kill_process = shell_function(script, "kill_process")
+require("ss_stop_named_processes" in kill_process and
+        "ss_stop_process_pattern '/usr/bin/ss-monitor'" in kill_process,
         "kill_process must stop all proxy and monitor process groups")
+require('local first_status=0' in kill_process and
+        'stop_status=$?' in kill_process and
+        'first_status=$stop_status' in kill_process and
+        'return "$first_status"' in kill_process and
+        '|| status=1' not in kill_process,
+        "kill_process must attempt both process groups while preserving the first tri-state/error status")
 for name in ("v2ray", "xray", "ss-redir", "ssr-redir", "ss-local",
              "trojan", "ipt2socks", "srelay", "ssr-server",
              "chinadns-ng", "dns2tcp", "dnsproxy", "microsocks"):

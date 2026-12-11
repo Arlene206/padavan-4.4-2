@@ -28,6 +28,7 @@ sed -n \
 	-e '/^ss_restart_dhcpd() {/,/^}/p' \
 	-e '/^ss_run_detect() {/,/^}/p' \
 	-e '/^ssp_close() {/,/^}/p' \
+	-e '/^kill_process() {/,/^}/p' \
 	"$SCRIPT" > "$TMP_DIR/start-functions.sh"
 . "$TMP_DIR/start-functions.sh"
 
@@ -373,7 +374,14 @@ grep -Fq '备用服务器启动成功！' "$LOG_FILE" || fail "optional cron fai
 # Exercise the shutdown contract with injected service and cleanup failures.
 SS_RULES=mock_ss_rules
 mock_ss_rules() { record "ss_rules:$1"; return "${FAIL_SS_RULES:-0}"; }
-kill_process() { record kill_process; return "${FAIL_KILL_PROCESS:-0}"; }
+ss_stop_process_pattern() {
+	record stop_monitor
+	return "${FAIL_MONITOR_STOP:-0}"
+}
+ss_stop_named_processes() {
+	record "stop_named:$*"
+	return "${FAIL_NAMED_STOP:-0}"
+}
 cgroups_cleanup() { record cgroups_cleanup; return 0; }
 clear_iptable() { record clear_iptable; return 0; }
 ss_restart_dhcpd() { record restart_dhcpd; return "${FAIL_RESTART_DHCPD:-0}"; }
@@ -393,7 +401,8 @@ close_reset() {
 	: > "$CALL_LOG"
 	: > "$LOG_FILE"
 	pppoemwan=0
-	unset FAIL_SS_RULES FAIL_KILL_PROCESS FAIL_RESTART_DHCPD FAIL_DETECT_SCRIPT FAIL_DNSMASQ_CLEANUP
+	unset FAIL_SS_RULES FAIL_MONITOR_STOP FAIL_NAMED_STOP
+	unset FAIL_RESTART_DHCPD FAIL_DETECT_SCRIPT FAIL_DNSMASQ_CLEANUP
 }
 close_expect_status() {
 	expected=$1
@@ -404,9 +413,27 @@ close_expect_status() {
 close_called() { grep -Fqx "$1" "$CALL_LOG" || fail "shutdown missed stage: $1"; }
 close_not_called() { if grep -Fqx "$1" "$CALL_LOG"; then fail "shutdown unexpectedly ran stage: $1"; fi; }
 
+# kill_process must retain the first helper failure, including UNKNOWN (2),
+# while still attempting the second process group.
+close_reset
+FAIL_MONITOR_STOP=2
+FAIL_NAMED_STOP=73
+if kill_process; then actual=0; else actual=$?; fi
+[ "$actual" -eq 2 ] || fail "kill_process flattened or replaced first UNKNOWN status (got $actual)"
+close_called stop_monitor
+close_called 'stop_named:v2ray xray ss-redir ssr-redir ss-local trojan ipt2socks srelay ssr-server chinadns-ng dns2tcp dnsproxy microsocks'
+
+close_reset
+FAIL_NAMED_STOP=74
+if kill_process; then actual=0; else actual=$?; fi
+[ "$actual" -eq 74 ] || fail "kill_process lost daemon stop status when monitor stop succeeded"
+close_called stop_monitor
+close_called 'stop_named:v2ray xray ss-redir ssr-redir ss-local trojan ipt2socks srelay ssr-server chinadns-ng dns2tcp dnsproxy microsocks'
+
 close_reset
 close_expect_status 0 "healthy shutdown"
-close_called kill_process
+close_called stop_monitor
+close_called 'stop_named:v2ray xray ss-redir ssr-redir ss-local trojan ipt2socks srelay ssr-server chinadns-ng dns2tcp dnsproxy microsocks'
 close_called 'ss_rules:-f'
 close_called cgroups_cleanup
 close_called clear_iptable
@@ -430,11 +457,13 @@ close_called restart_dhcpd
 close_called detect
 
 close_reset
-FAIL_KILL_PROCESS=76
-close_expect_status 1 "proxy stop failure aborts shutdown"
+FAIL_MONITOR_STOP=2
+FAIL_NAMED_STOP=73
+close_expect_status 2 "proxy UNKNOWN state is preserved through shutdown"
 close_not_called rm_cdn
 close_not_called restart_dhcpd
 close_not_called detect
+grep -Fq 'Proxy process stop incomplete (status=2)' "$LOG_FILE" || fail "proxy stop status was not logged"
 
 echo "Shadowsocks startup/shutdown status regression: PASS"
  

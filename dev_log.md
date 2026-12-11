@@ -1,3 +1,11 @@
+## 2026-12-10 — Preserve Shadowsocks process-stop tri-state and first error
+
+- `kill_process()` previously collapsed every monitor/daemon stop failure to status 1, even though the process inventory returns status 2 for UNKNOWN and may return a concrete signal/wait error. The second stop error could also overwrite the useful first failure if aggregation were extended incorrectly.
+- It now attempts both process groups and preserves the first non-zero status exactly. `ssp_close()` logs that status and returns it unchanged while still preserving firewall, DNS and cgroup state on an incomplete shutdown.
+- Expanded the startup/shutdown regression to exercise the production `kill_process()` implementation with monitor UNKNOWN + daemon error, daemon-only error, and the shutdown gate. Added source contracts for first-status preservation. Exact-head Shadowsocks lifecycle Actions pending.
+
+---
+
 ## 2026-12-11 — Restore mandatory handoff checkpoint contract after R8 validation
 
 - Exact R8 documentation workflow #48719835410 failed because the rewritten root handoff contained a checkpoint subsection but omitted the validator's required literal contract: `Mandatory handoff checkpoint` plus `The checkpoint is mandatory; a document edit is conditional.`. This was a documentation-contract failure, not a source/test regression.

@@ -1211,9 +1211,12 @@ ssp_close() {
 
 	# Do not tear down firewall/configuration state while a proxy process can
 	# still be running and consuming it.
-	if ! kill_process; then
-		log "Proxy process stop incomplete; preserving Shadowsocks firewall and cgroup state"
-		return 1
+	if kill_process; then
+		:
+	else
+		command_status=$?
+		log "Proxy process stop incomplete (status=$command_status); preserving Shadowsocks firewall and cgroup state"
+		return "$command_status"
 	fi
 	rm -rf /tmp/cdn
 	if "$SS_RULES" -f; then
@@ -1290,14 +1293,28 @@ clear_iptable() {
 }
 
 kill_process() {
-	local status=0
-	ss_stop_process_pattern '/usr/bin/ss-monitor' || status=1
-	ss_stop_named_processes \
+	local first_status=0
+	local stop_status
+
+	if ss_stop_process_pattern '/usr/bin/ss-monitor'; then
+		:
+	else
+		stop_status=$?
+		first_status=$stop_status
+	fi
+	if ss_stop_named_processes \
 		v2ray xray \
 		ss-redir ssr-redir ss-local \
 		trojan ipt2socks srelay ssr-server \
-		chinadns-ng dns2tcp dnsproxy microsocks || status=1
-	return "$status"
+		chinadns-ng dns2tcp dnsproxy microsocks; then
+		:
+	else
+		stop_status=$?
+		if [ "$first_status" -eq 0 ]; then
+			first_status=$stop_status
+		fi
+	fi
+	return "$first_status"
 }
 
 # Report the complete Shadowsocks daemon group with the same tri-state
