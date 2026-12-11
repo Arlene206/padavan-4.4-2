@@ -102,6 +102,9 @@ test_exec_success_returns_while_worker_is_running(void)
 	assert(rc_detached_exec_start(argv, &child) == 0);
 	assert(child > 0);
 	assert(kill(child, 0) == 0);
+	/* A successful launch must detach into its own session/process group. */
+	assert(getsid(child) == child);
+	assert(getpgid(child) == child);
 	return wait_for_child(child, 0);
 }
 

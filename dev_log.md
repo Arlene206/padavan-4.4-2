@@ -1,3 +1,10 @@
+## 2026-12-11 — Assert successful detached workers own their session
+
+- The new detached-exec contract fails closed when child `setsid()` fails, but its success-path test previously proved only that the worker stayed alive after the parent returned. It did not assert that the worker actually became a session and process-group leader.
+- Extend the running-worker regression to require both `getsid(child) == child` and `getpgid(child) == child`; add a source contract so future changes cannot silently remove these checks. The existing process-lifecycle workflow compiles and executes this test under GNU89 sanitizers. Exact-head Actions pending.
+
+---
+
 ## 2026-12-11 — Fail closed when detached worker session creation fails
 
 - The detached exec child previously ignored `setsid()` failure and still executed the requested worker in the caller's inherited session/process group. That silently violated the helper's detached-session contract.

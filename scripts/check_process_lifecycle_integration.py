@@ -4093,6 +4093,8 @@ assert "sigprocmask(SIG_BLOCK, blocked_mask, original_mask)" in detached_exec
 assert "sigprocmask(SIG_SETMASK, original_mask, NULL)" in detached_exec
 assert "return rc_detached_exec_start_with_ops(argv, child_pid, read, kill);" in detached_exec
 assert "test_interrupted_exec_handshake_kills_launched_worker" in detached_exec_test
+assert "assert(getsid(child) == child);" in detached_exec_test
+assert "assert(getpgid(child) == child);" in detached_exec_test
 assert "injected_read_saw_exec_eof == 1" in detached_exec_test
 assert "sigismember(&after_mask, SIGCHLD)" in detached_exec_test
 assert "wait_for_child_signal(child, SIGKILL)" in detached_exec_test
