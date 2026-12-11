@@ -1,5 +1,5 @@
 <!-- SESSION-UPDATE-2026-12-11-R16 -->
-# 2026-12-11 Session Handoff (R22; xTun route-table identity cleanup)
+# 2026-12-11 Session Handoff (R23; xTun CLI test environment isolation)
 
 # Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -22,23 +22,26 @@
 
 ## Active task
 xTun lifecycle correctness, policy-rule ownership and firmware validation:
-- 32f763ec17a6d340ef4338267408d7ebbabba949 fixes two production defects: keep the initial NVRAM failure ahead of a later net_stop error, and preserve the status/argument vector through the shell entry-point. Run #48766982692 then failed only after shell syntax and earlier network/ACL/teardown checks, because the inserted test grep line was malformed. Commit 51b9847a400b176f8bf770ba3dfcf8f7d642d904 rebuilds that block from the clean parent fixture.
-- New code audit found net_start() used index($0, "lookup " table) to identify route rules. That substring matcher could delete unrelated rules for tables such as xTun_backup or xTun2 when cleaning stale xTun entries. This slice matches the complete lookup token, rejects malformed priorities, and tests three similarly named tables.
-- Exact-head xTun/Process/AI checks for 51b are pending. XY-C1 exact source run #48766982691 for 32f has reached Build XY-C1; TRX verification/artifact remain pending. The new rule-matcher source change will trigger a fresh XY-C1 build on its own SHA.
-- No local shell execution or router validation is claimed.
+- 32f763ec17a6d340ef4338267408d7ebbabba949 fixed NVRAM-first teardown status and CLI exit propagation. The 32f xTun run failed first on an incorrectly assembled test block; 51b9847a400b176f8bf770ba3dfcf8f7d642d904 rebuilt that block cleanly.
+- The 51b xTun run #48767299844 then passed syntax, NVRAM/teardown status-precedence and failed-CLI-status 49 assertions, but failed the successful-stop subprocess check: the parent fixture still exported XTUN_NVRAM_FAIL_KEY=xTun_iface and status 48, so the child correctly returned 48. This test-only follow-up explicitly clears those variables for the success case.
+- a92a03a55559a25e9a799f0d7b2d969dc7d62ad7 fixed a real net_start() bug: substring matching of lookup xTun could delete unrelated xTun_backup/xTun2 rules. Exact token matching and the three-table regression are in that SHA. Its exact xTun run #48767523820 was in progress at last poll.
+- XY-C1 path filter now includes trunk/user/xTun/**. Exact production source 32f run #48766982691 is still building; TRX/artifact remain pending. The new route-table matcher source commit will trigger its own full XY-C1 build.
+- No local shell execution or hardware test is claimed.
 
 ## Verification boundary
-- Exact xTun/Process/AI checks on source 432cbe44b477e8185cb856996dc7d6269f574cef all PASS. Path-filter commit 515dae3dfaa13f1d59e4b381ff3ba6ea06d0d392 AI and Process checks PASS; XY-C1 #48766538487 reached Build, TRX/artifact steps pending.
-- Source 32f763ec17a6d340ef4338267408d7ebbabba949: xTun #48766982692 FAIL. POSIX syntax and earlier net_start, ACL, net_stop error/idempotence tests passed; the log shows the new test block was malformed and grep treated tail words as file names. AI handoff #48766982756 PASS; Process inventory #48766982721 PASS. XY-C1 #48766982691 has passed firmware-input detection and is currently building XY-C1; TRX and artifact steps were pending at last poll.
-- Corrected lifecycle fixture on 51b and the exact-table route-rule regression in this commit require exact-head xTun, Process and AI checks. The 51b workflow run is still pending at last poll.
-- Firmware L3 is not yet established: wait for exact 32f Build, TRX verification and artifact upload all PASS; later xTun source commits also need their own exact-source build. Physical-router L4 NOT VERIFIED.
-- No local shell test or local compile is claimed.
+- Source 432cbe44b477e8185cb856996dc7d6269f574cef xTun lifecycle, Process inventory, AI handoff and seven MiniUPnP/802.1x regressions PASS.
+- Path-filter commit 515dae3dfaa13f1d59e4b381ff3ba6ea06d0d392: AI and Process PASS; XY-C1 run #48766538487 reached Build; TRX/artifact pending at last poll.
+- Source 32f763ec17a6d340ef4338267408d7ebbabba949: xTun run #48766982692 failed in malformed test fixture (grep interpreted words as file names); AI #48766982756 PASS and Process #48766982721 PASS. XY-C1 #48766982691 reached Build XY-C1; TRX/artifact pending.
+- Test-only commit 51b9847a400b176f8bf770ba3dfcf8f7d642d904: xTun #48767299844 failed at successful-stop CLI assertion because the parent test process left XTUN_NVRAM_FAIL_KEY/status 48 exported; POSIX shell syntax passed, as did first-error test and CLI failed-status 49 test. Process #48767299777 PASS and AI #48767299894 PASS.
+- Source commit a92a03a55559a25e9a799f0d7b2d969dc7d62ad7 adds exact route-table token matching and tests xTun/xTun_backup/xTun2. Its xTun run #48767523820 was in progress at last poll; Process #48767523829 and AI #48767523797 queued; XY-C1 #48767523825 in progress.
+- New test-only environment-isolation change requires fresh exact-head xTun/Process/AI checks. XY-C1 must be recorded by exact source SHA and Build/TRX/artifact stage; firmware L3 and physical-router L4 remain NOT VERIFIED.
+- No local shell test or local build is claimed.
 
 ## Exact first action for the next GPT
-1. Inspect exact-head xTun, Process inventory and AI handoff runs for this route-table identity slice; fix any first-causal regression from the job log.
-2. Continue polling XY-C1 #48766982691 for exact source SHA 32f763ec17a6d340ef4338267408d7ebbabba949. Record Build, TRX verification and artifact upload separately; do not infer success from Build alone.
-3. Verify the path-filter change triggers XY-C1 for this new xTun source commit. Continue with distinct caller-backed P1 issues, using one full Git tree/one commit and expected-SHA non-force updates.
-4. No local test or physical-router validation is claimed. Never modify the frozen backup.
+1. Inspect current exact-head xTun lifecycle, Process inventory and AI handoff runs after clearing XTUN_NVRAM_FAIL_KEY for the successful CLI subprocess case; confirm the policy table exact-match regression also passes.
+2. Poll XY-C1 #48766982691 for source SHA 32f through Build, TRX verification and artifact upload. Also inspect the new XY-C1 run for source SHA a92a03a55559a25e9a799f0d7b2d969dc7d62ad7.
+3. Continue distinct caller-backed P1 issues. Use one full Git tree/one atomic commit and non-forced expected-SHA updates. No force-push, no frozen backup changes.
+4. Keep firmware L3 and physical L4 unverified until their exact gates have passed; do not claim local tests.
 
 ## Whole-repository status pointer
 - REFACTOR_ROADMAP.md remains the module dashboard and priority queue; preserve its complete status matrix and hard size limit.

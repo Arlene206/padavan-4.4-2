@@ -1,6 +1,6 @@
 ## 2026-12-11 — xTun teardown
 
-- xTun teardown/NVRAM status handling and CLI exit propagation are fixed; the CLI regression fixture was rebuilt after #48766982692 exposed malformed grep insertion. net_start now matches complete policy-table lookup tokens, preventing xTun rules cleanup from deleting xTun_backup/xTun2 rules. xTun route identity regression pending. XY-C1 exact 32f source build/TRX/artifact pending.
+- net_stop first-error checks and CLI exit propagation are in place. net_start now compares complete lookup-table tokens; regression prevents xTun cleanup from deleting xTun_backup/xTun2 rules. The 51b CLI fixture exposed inherited fail-NVRAM env in the successful-stop subprocess; this follow-up isolates that environment. Exact a92 xTun/XY checks pending.
 ---
 
 ## 2026-12-11 — Storage hotplug mount-source identity

@@ -2,6 +2,7 @@
 
 - net_start() selected stale policy rules with substring index($0, "lookup " table), so table xTun could also match and delete policy rules for xTun_backup or xTun2. Replaced it with token-by-token lookup-name equality and numeric priority validation.
 - Added regression input with three similar table names; only the priority using exact table xTun may be deleted.
+- The 51b xTun run #48767299844 passed syntax and failed-status checks but the success subprocess inherited XTUN_NVRAM_FAIL_KEY=xTun_iface/status 48 from the previous test. This test-only follow-up clears those two variables for that child.
 - In parallel, source SHA 32f exposed a malformed CLI regression block in xTun run #48766982692. The corrected test-only 51b commit rebuilds the full block; its exact Actions were pending at last poll. XY-C1 #48766982691 for source 32f had reached Build XY-C1; TRX/artifact pending.
 - THIS COMMIT.
 

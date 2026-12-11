@@ -377,7 +377,7 @@ else
     cli_status=$?
     [ "$cli_status" -eq 49 ] || fail "xTun CLI changed stop status to $cli_status"
 fi
-if sh "$SCRIPT" stop >/dev/null 2>&1; then
+if XTUN_NVRAM_FAIL_KEY= XTUN_NVRAM_FAIL_STATUS=47 sh "$SCRIPT" stop >/dev/null 2>&1; then
     :
 else
     cli_status=$?
