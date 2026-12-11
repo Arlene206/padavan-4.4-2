@@ -1,3 +1,9 @@
+## 2026-12-11 — Storage hotplug mount-source identity
+
+- Storage mount inventory now accepts only canonical full `/dev/` SCSI/MMC paths; aliases and prefix lookalikes cannot be mistaken for absent removable disks. Swap-file lookup shares that validator and uses the deepest matching mountpoint. Source/test commit `fa22a4c7dbbe03cf0c4ecf1ea67c32ae302e6405`; storage hotplug #48749314895 PASS. Exact-source XY-C1 #48749314912 was still building, with TRX/artifact pending; L3 NOT VERIFIED.
+
+---
+
 ## 2026-12-11 — Nested swap-file mount ownership during storage eject
 
 - The storage hotplug path now classifies a swap file against the deepest matching mountpoint before deciding whether its backing device was physically ejected. It no longer treats a still-mounted nested filesystem's swap file as belonging to an ejected ancestor.

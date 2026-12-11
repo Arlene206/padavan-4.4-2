@@ -1,3 +1,20 @@
+## 2026-12-11 — Validate complete mount-source paths before hotplug classification
+
+- `services_stor.c::is_valid_storage_device()` previously accepted any `/dev/sd` prefix. A lookalike such as `/dev/sda-backup` cannot match a `/proc/partitions` row and could be mistaken for an ejected disk while the real backing device remained mounted.
+- Added `storage_hotplug_device_path_is_valid()` to validate full `/dev/` sources against canonical SCSI/MMC names. The central mount filter and swap-mount lookup now share it. GNU89 policy cases cover valid SCSI/MMC paths, feature gating, malformed suffixes, prefix aliases, UUID/mapper aliases and unsupported NVMe names; the workflow contract binds both callers to the regression.
+- Source/test/workflow commit: `fa22a4c7dbbe03cf0c4ecf1ea67c32ae302e6405`.
+- Exact-SHA Actions: storage hotplug #48749314895 PASS; NVRAM #48749315152 PASS; Process inventory #48749314906 PASS; storage workflow syntax #48749315357 PASS; workflow-size guard #48749315095 PASS. XY-C1 #48749314912 was IN_PROGRESS: host/source steps PASS, Build running, TRX/artifact pending. No local checkout/compiler; L3 NOT VERIFIED for fa22a4c; L4 NOT VERIFIED.
+
+---
+
+## 2026-12-11 — Match swap files to the deepest mounted filesystem
+
+- Storage eject previously associated a swap-file path with any matching ejected ancestor mount, even when a deeper active mount shadowed that directory. The classifier now selects the deepest matching mountpoint before checking its backing device, preventing an unaffected nested disk's swap file from being passed to `swapoff()`.
+- Source sequence: `ae297144967aab43d151378ebe26cb9e9570866c` (initial deepest-mount slice), `16ffa1b2b9c4869565eb64ce2cf6c6ee1bcf622e` (empty-string guard correction), `6aff16d6f77022129c63d1725c1d0e217e19df47` (device-aware lookup), `1c6be7b7fba0dde4eda95e402f22080db45c64ed` (source-contract sync), `0e7ab62616dadb78578ca805bdc5b0d68a28c9c5` (canonical swap-mount names), and `fa22a4c7dbbe03cf0c4ecf1ea67c32ae302e6405` (shared full-path validation).
+- Final exact-head storage hotplug regression #48749314895 PASS; XY-C1 #48749314912 still requires Build, TRX and artifact upload before L3 can be assigned. Physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-11 — Classify swap files by their deepest mounted filesystem
 
 - `storage_ejected_swap_file_is_on_ejected_mount()` previously returned true when a swap-file path was below any ejected mount ancestor, even if a deeper mount on an attached disk shadowed that ancestor. This could unnecessarily `swapoff()` a swap file backed by an unaffected nested disk.
