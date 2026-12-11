@@ -52,6 +52,7 @@
 #include "switch.h"
 #include "switch_status_policy.h"
 #include "service_start_status.h"
+#include "vpn_server_restart_policy.h"
 #include "logger_start_policy.h"
 #include "bridge_config_policy.h"
 #include "bridge_init_policy.h"
@@ -2597,6 +2598,7 @@ full_restart_lan(void)
 	char log_remote_address[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
 	int dnsmasq_lock, dnsmasq_lock_errno, release_status;
 	int dnsmasq_status, dnsmasq_start_status, vpn_status;
+	int wan_restart_status;
 	int lan_start_status, wait_status;
 	int logger_stop_status = 0, lltd_stop_status;
 	int infosvr_stop_status, networkmap_stop_status;
@@ -2811,10 +2813,18 @@ full_restart_lan(void)
 		}
 		
 		if (is_wan_err) {
+			wan_restart_status = full_restart_wan();
 			lan_restart_record_status(&restart_status, "restart WAN after LAN restart",
-						  full_restart_wan());
-			lan_restart_record_status(&restart_status, "start VPN server after WAN restart",
-						  start_vpn_server());
+						  wan_restart_status);
+			if (vpn_server_restart_wan_allows_start(wan_restart_status)) {
+				lan_restart_record_status(&restart_status,
+							  "start VPN server after WAN restart",
+							  start_vpn_server());
+			} else {
+				logmessage(LOGNAME,
+					   "VPN server startup skipped because WAN restart failed (status=%d)",
+					   wan_restart_status);
+			}
 		} else {
 			/* restart vpn server, firewall and miniupnpd */
 			lan_restart_record_status(&restart_status, "restart VPN server",

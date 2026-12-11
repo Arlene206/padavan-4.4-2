@@ -2737,6 +2737,8 @@ jobs:
           net = (rc / "net.c").read_text()
           net_wan = (rc / "net_wan.c").read_text()
           route_status_regression = (rc / "tests/route_status_policy.c").read_text()
+          vpn_restart_policy = (rc / "vpn_server_restart_policy.h").read_text()
+          vpn_restart_regression = (rc / "tests/vpn_server_restart_policy.c").read_text()
           netutils = Path("trunk/user/shared/src/netutils.c").read_text()
           bridge_policy = (rc / "bridge_config_policy.h").read_text()
           bridge_regression = (rc / "tests/bridge_config_policy.c").read_text()
@@ -2959,9 +2961,19 @@ jobs:
           assert 'br_set_fd(IFNAME_BR, 15));' in restart
           assert 'lan_restart_record_status(&restart_status, "restart WAN after LAN restart",' in restart
           assert 'full_restart_wan());' in restart
-          assert 'lan_restart_record_status(&restart_status, "start VPN server after WAN restart",' in restart
-          wan_restart_at = restart.index('full_restart_wan()')
-          vpn_start_after_wan = restart.index('start_vpn_server()', wan_restart_at)
+          assert "int wan_restart_status;" in restart
+          assert "wan_restart_status = full_restart_wan();" in restart
+          assert "vpn_server_restart_wan_allows_start(wan_restart_status)" in restart
+          assert "VPN server startup skipped because WAN restart failed" in restart
+          assert "vpn_server_restart_wan_allows_start" in vpn_restart_policy
+          assert "test_wan_restart_failure_blocks_vpn_server_start" in vpn_restart_regression
+          wan_restart_at = restart.index("wan_restart_status = full_restart_wan();")
+          wan_status_record = restart.index('lan_restart_record_status(&restart_status, "restart WAN after LAN restart",', wan_restart_at)
+          vpn_start_gate = restart.index("if (vpn_server_restart_wan_allows_start(wan_restart_status))", wan_status_record)
+          vpn_start_after_wan = restart.index("start_vpn_server()", vpn_start_gate)
+          vpn_start_skip = restart.index("VPN server startup skipped because WAN restart failed", vpn_start_after_wan)
+          assert wan_restart_at < wan_status_record < vpn_start_gate < vpn_start_after_wan < vpn_start_skip
+          assert restart.count("start_vpn_server()") == 1
           restart_order = (
               restart.index('br_set_stp(IFNAME_BR, 0)'),
               restart.index('br_set_fd(IFNAME_BR, 2)'),

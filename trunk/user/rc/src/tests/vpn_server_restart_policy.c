@@ -51,6 +51,17 @@ test_positive_wait_status_is_not_lost(void)
 }
 
 static void
+test_wan_restart_failure_blocks_vpn_server_start(void)
+{
+    const int failures[] = { -1, EIO, EBUSY, ETIMEDOUT, 256 };
+    int i;
+
+    assert(vpn_server_restart_wan_allows_start(0));
+    for (i = 0; i < (int)(sizeof(failures) / sizeof(failures[0])); ++i)
+        assert(!vpn_server_restart_wan_allows_start(failures[i]));
+}
+
+static void
 test_firewall_failure_blocks_vpn_server_restart(void)
 {
     assert(vpn_server_restart_firewall_allows_start(0));
@@ -268,6 +279,7 @@ main(void)
     test_first_failure_survives_later_restore_and_unlock_errors();
     test_unlock_failure_is_returned_after_successful_operations();
     test_positive_wait_status_is_not_lost();
+    test_wan_restart_failure_blocks_vpn_server_start();
     test_firewall_failure_blocks_vpn_server_restart();
     test_openvpn_restart_runs_stop_clear_start_in_order();
     test_openvpn_restart_stop_failure_prevents_lease_clear_and_start();

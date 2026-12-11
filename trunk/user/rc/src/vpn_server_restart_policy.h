@@ -11,6 +11,13 @@ vpn_server_restart_first_error(int current_status, int next_status)
     return current_status != 0 ? current_status : next_status;
 }
 
+/* A failed WAN recovery must not expose a remote-facing VPN listener. */
+static inline int
+vpn_server_restart_wan_allows_start(int wan_restart_status)
+{
+    return wan_restart_status == 0;
+}
+
 /* Do not launch a remote-facing VPN listener until core firewall rules applied. */
 static inline int
 vpn_server_restart_firewall_allows_start(int firewall_rules_status)
