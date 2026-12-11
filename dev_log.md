@@ -1,3 +1,10 @@
+## 2026-12-11 — Correct USB printer checker body boundary
+
+- Follow-up exact run #48718660083 showed the source-check helper `body()` deliberately returns a C function body without its outer closing brace. The previous checker boundary incorrectly expected that brace after the full exec-error return. This was a test-source extraction assumption, not a production failure; all preceding storage and BusyBox steps had passed.
+- The exec-error/partial-frame source checks now split at the in-body token `return saved_exec_error;` without expecting the outer brace. The partial branch is then bounded by its own final `errno=EIO;`. Exact-head USB storage rerun required.
+
+---
+
 ## 2026-12-11 — Repair USB printer SIGCHLD contract boundary
 
 - Exact USB storage run #48718156634 reached the updated source checker and failed because it searched for a whitespace-bearing comment phrase inside a whitespace-compacted C function. The production source and the child-reap regression steps had passed up to that checker.
