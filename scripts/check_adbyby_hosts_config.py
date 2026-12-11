@@ -399,8 +399,9 @@ require("stop_mem_helper" in lifecycle_test and
 require("ps | grep admem.sh" not in source and "kill -9 $(ps" not in source,
         "Adbyby close must not signal processes by a spoofable command-name substring")
 
-require("adbyby_refresh_nvram_state" in firewall_test,
-        "firewall host fixture must initialize the launcher state before direct helper calls")
+require("adbyby_refresh_nvram_state" in firewall_test and
+        'get|get_checked)' in firewall_test,
+        "firewall host fixture must initialize launcher state through the checked NVRAM interface")
 
 require("stat -c '%u %a %h'" in lock_prepare and '[ -L "$adbyby_lock_file" ]' in lock_prepare,
         "lifecycle lock validates owner, mode, links and symlink state")

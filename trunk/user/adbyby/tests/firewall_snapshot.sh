@@ -13,7 +13,7 @@ mkdir -m 700 "$test_root/bin" "$test_root/private" "$test_root/ipset-state"
 cat > "$test_root/bin/nvram" <<'EOF'
 #!/bin/sh
 case "$1" in
-    get)
+    get|get_checked)
         case "$2" in
             http_username) printf '%s\n' root ;;
             *) printf '%s\n' 0 ;;

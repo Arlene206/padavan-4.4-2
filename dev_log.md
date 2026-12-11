@@ -1,3 +1,13 @@
+## 2026-12-11 — Keep the Adbyby firewall fixture compatible with checked NVRAM
+
+- Exact-SHA Adbyby run #48763035040 on 91d44f1 passed the newly added checked-selector regression and all earlier lifecycle, process-identity, download and DNS publication tests, then stopped in `firewall_snapshot.sh` after the firewall/ipset postcondition marker.
+- Root cause: that host fixture's fake `nvram` executable accepted only legacy `get`. After `adbyby_refresh_nvram_state()` correctly switched to `get_checked`, the mock's permissive catch-all returned success with empty values. The later blockip fixture then ran with an invalid configuration snapshot. This is a stale test double, not a failure of production NVRAM code.
+- The fixture now maps `get` and `get_checked` to identical deterministic values. The source checker requires the checked form so a future lifecycle snapshot API change cannot silently leave this fixture stale. The dedicated lifecycle test separately injects checked-read status 41 and verifies no NVRAM write or daemon teardown.
+- Parent main SHA: cf7dc743ef3903acf230fe93590cd60c19848169; concurrent xTun startup/teardown commits c6cae77 and cf7dc74 are retained unchanged. Process inventory #48763035049 and AI handoff #48763035051 PASS on 91d44f1. XY-C1 #48763035075 was still in progress at last poll. Exact-SHA Adbyby rerun and current-head CI remain to be checked.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Fail closed when Adbyby restart cannot read checked NVRAM state
 
 - `adbyby_refresh_nvram_state` used legacy `nvram get` for the enable selector and the rest of the restart snapshot. A backend read failure that the legacy getter presents as an empty value could pass the existing empty-selector allowance; restart would then stop the running daemon and treat the service as disabled.
