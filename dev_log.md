@@ -1,3 +1,12 @@
+## 2026-12-11 — Match PID 1 mdev checks to the checked init alarm wrapper
+
+- Exact `02c8d9d90fddbb2da9db57aedd072bf845a48ebd` Actions exposed a second stale assertion in the four duplicated blocks of `scripts/check_dev_init_boot.py`. The source commit `7784a0a9` correctly routes both mdev retry points through `init_schedule_alarm_earliest()`, which checks and logs the shared `getitimer/setitimer` helper status; the checker still counted calls to the lower-level helper with the now-removed `alarm` callback.
+- PID 1 mdev security #48701367378 failed only at this obsolete call-count assertion after the new test-name assertion had been corrected. Updated all four duplicate copies to require exactly two calls to the checked init wrapper, verify its definition, and keep the precise shared-policy comparison and regression checks.
+- The same `check_dev_init_boot.py` is watched by Process lifecycle, AliyunDrive WebDAV and mdev-security workflows. Exact-head reruns on this checker-only commit are required to close the remaining source-contract failures. At last poll, 02c8d9d Process lifecycle #48701367397, AliyunDrive #48701367349 and firmware XY-C1 status were pending; mdev #48701367378 was the only completed failure reported so far.
+- No firmware L3 claim: XY-C1 #48701019774 was still in progress on production SHA `7784a0a`; this commit only changes checker and log files. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-11 — Preserve sub-second PID 1 deadlines and synchronize duplicate boot contracts
 
 - Production commit `7784a0a9d1234a1f4d69eabca1202b1a3d226ce0` corrected a real timing defect in the earlier `alarm()`-return scheduler: remaining ITIMER_REAL time is rounded to whole seconds by `alarm()`, so a deadline at 4.999999 seconds could be reported as 5 and then be postponed by a new five-second request. PID 1 now compares the exact `getitimer(ITIMER_REAL)` value and only replaces the timer when the requested deadline is strictly earlier; `setitimer` and all callback errors are checked.
