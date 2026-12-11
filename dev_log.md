@@ -1,3 +1,12 @@
+## 2026-12-11 — Match exact xTun policy route-table names during start
+
+- net_start() selected stale policy rules with substring index($0, "lookup " table), so table xTun could also match and delete policy rules for xTun_backup or xTun2. Replaced it with token-by-token lookup-name equality and numeric priority validation.
+- Added regression input with three similar table names; only the priority using exact table xTun may be deleted.
+- In parallel, source SHA 32f exposed a malformed CLI regression block in xTun run #48766982692. The corrected test-only 51b commit rebuilds the full block; its exact Actions were pending at last poll. XY-C1 #48766982691 for source 32f had reached Build XY-C1; TRX/artifact pending.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Repair xTun CLI regression block after exact-head test failure
 
 - Source SHA 32f763ec17a6d340ef4338267408d7ebbabba949 passed POSIX syntax and earlier network-start, ACL, network-stop and idempotence tests, but xTun lifecycle #48766982692 failed at the newly inserted NVRAM/CLI block. Job log showed a malformed grep line split the words "must not configure routes" into separate path arguments; this was a test fixture assembly error.

@@ -175,7 +175,20 @@ net_start() {
     iptables -t mangle -A OUTPUT -j "$CHAIN" || return $?
 
     xTun_rule_list=$(ip rule list) || return $?
-    xTun_rule_ids=$(printf '%s\n' "$xTun_rule_list" | awk -v table="$IP_ROUTE_TABLE" 'index($0, "lookup " table) { id=$1; sub(/:$/, "", id); print id }') || return $?
+    xTun_rule_ids=$(printf '%s\n' "$xTun_rule_list" | awk -v table="$IP_ROUTE_TABLE" '
+        {
+            for (i = 1; i < NF; i++) {
+                if ($i == "lookup" && $(i + 1) == table) {
+                    id = $1
+                    sub(/:$/, "", id)
+                    if (id !~ /^[0-9]+$/)
+                        exit 1
+                    print id
+                    break
+                }
+            }
+        }
+    ') || return $?
     for rule_id in $xTun_rule_ids; do
         ip rule del prio "$rule_id" || return $?
     done

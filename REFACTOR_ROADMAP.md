@@ -1,6 +1,6 @@
 ## 2026-12-11 — xTun teardown
 
-- net_stop checks live firewall/route state and preserves first errors; checked NVRAM snapshots fail closed. Exact 432c source lifecycle/Process/AI checks PASS. XY-C1 now watches trunk/user/xTun/**. Source 32f fixes teardown/CLI exit-status propagation; its xTun test fixture required correction after run #48766982692. Exact-source XY-C1 Build/TRX/artifact remains pending.
+- xTun teardown/NVRAM status handling and CLI exit propagation are fixed; the CLI regression fixture was rebuilt after #48766982692 exposed malformed grep insertion. net_start now matches complete policy-table lookup tokens, preventing xTun rules cleanup from deleting xTun_backup/xTun2 rules. xTun route identity regression pending. XY-C1 exact 32f source build/TRX/artifact pending.
 ---
 
 ## 2026-12-11 — Storage hotplug mount-source identity

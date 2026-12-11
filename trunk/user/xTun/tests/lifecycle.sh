@@ -78,7 +78,11 @@ ipset() {
 ip() {
     printf 'ip %s\n' "$*" >> "$XTUN_NETWORK_LOG"
     case "$*" in
-        "rule list"|"route list") return 0 ;;
+        "rule list")
+            [ -z "${XTUN_IP_RULE_LIST:-}" ] || printf '%s\n' "$XTUN_IP_RULE_LIST"
+            return 0
+            ;;
+        "route list") return 0 ;;
         *) return 0 ;;
     esac
 }
@@ -100,6 +104,29 @@ grep -Fqx 'iptables -t nat -A xTun -o tun0 -j MASQUERADE' "$XTUN_NETWORK_LOG" ||
     fail "net_start did not apply the rp_filter setting through the test root"
 unset XTUN_FAIL_MATCH XTUN_FAIL_STATUS
 echo "xTun network start propagates first firewall setup failure: PASS"
+
+# Policy-table cleanup must compare the complete lookup token. A substring
+# match on "xTun" must never delete rules owned by xTun_backup or xTun2.
+XTUN_IP_RULE_LIST=$(printf '%s\n' \
+    '100: from all lookup xTun' \
+    '101: from all lookup xTun_backup' \
+    '102: from all lookup xTun2')
+export XTUN_IP_RULE_LIST
+: > "$XTUN_NETWORK_LOG"
+if net_start; then
+    :
+else
+    network_status=$?
+    fail "net_start failed while cleaning policy rules: $network_status"
+fi
+grep -Fqx 'ip rule del prio 100' "$XTUN_NETWORK_LOG" ||
+    fail "net_start did not remove the stale xTun policy rule"
+! grep -Fq 'ip rule del prio 101' "$XTUN_NETWORK_LOG" ||
+    fail "net_start removed the unrelated xTun_backup policy rule"
+! grep -Fq 'ip rule del prio 102' "$XTUN_NETWORK_LOG" ||
+    fail "net_start removed the unrelated xTun2 policy rule"
+unset XTUN_IP_RULE_LIST
+echo "xTun policy cleanup matches complete route-table names: PASS"
 
 # ACL add/delete must report the first failed entry even when a later
 # operation succeeds; all entries are still attempted for complete rollback.
