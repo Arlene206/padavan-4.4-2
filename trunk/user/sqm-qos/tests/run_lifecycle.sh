@@ -49,8 +49,11 @@ cat > "$BIN_DIR/nvram" <<'EOF_NVRAM'
 case "$1" in
     get)
         printf 'NVRAM_GET:%s\n' "$2" >> "$EVENT_LOG"
+        if [ "${FAIL_NVRAM_KEY:-}" = "$2" ]; then
+            exit "${FAIL_NVRAM_STATUS:-73}"
+        fi
         case "$2" in
-            sqm_flag) echo 4 ;;
+            sqm_flag) echo "${SQM_FLAG_OVERRIDE:-4}" ;;
             sqm_active) echo "${SQM_ACTIVE_OVERRIDE:-lo}" ;;
             sqm_enable) echo "${SQM_ENABLED:-1}" ;;
             *) echo 0 ;;
@@ -160,6 +163,50 @@ expect_count 0 START:lo
 if SQM_ACTIVE_OVERRIDE='../net/lo' PATH="$BIN_DIR:$PATH" \
     /bin/sh "$TMP_DIR/run.sh" start; then actual=0; else actual=$?; fi
 [ "$actual" -eq 2 ] || fail "path-like configured interface status=$actual expected=2"
+expect_count 0 START:lo
+
+# Backend read errors must not become disabled/default configuration.
+run_nvram_read_failure() {
+    failed_key=$1
+    rm -f "$STATE_DIR/lo.state"
+    : > "$EVENT_LOG"
+    if FAIL_NVRAM_KEY="$failed_key" FAIL_NVRAM_STATUS=73 run_sqm start; then
+        actual=0
+    else
+        actual=$?
+    fi
+    [ "$actual" -eq 73 ] || fail "NVRAM read $failed_key status=$actual expected=73"
+    expect_count 0 START:lo
+    expect_count 0 rmmod:hw_nat
+    [ ! -e "$STATE_DIR/lo.state" ] || fail "NVRAM read $failed_key failure published an SQM state marker"
+}
+run_nvram_read_failure sqm_flag
+run_nvram_read_failure sqm_active
+run_nvram_read_failure sqm_enable
+run_nvram_read_failure sqm_up_speed
+
+# Mode-2 VLAN selectors must be checked before persisted or hardware changes.
+run_nvram_mode2_read_failure() {
+    failed_key=$1
+    rm -f "$STATE_DIR/br0.state"
+    : > "$EVENT_LOG"
+    if SQM_FLAG_OVERRIDE=2 FAIL_NVRAM_KEY="$failed_key" FAIL_NVRAM_STATUS=73 run_sqm start; then
+        actual=0
+    else
+        actual=$?
+    fi
+    [ "$actual" -eq 73 ] || fail "NVRAM read $failed_key status=$actual expected=73"
+    expect_count 0 START:br0
+    expect_count 0 rmmod:hw_nat
+    ! grep -q '^NVRAM:set ' "$EVENT_LOG" || fail "VLAN read failure changed persisted HW-NAT mode"
+    [ ! -e "$STATE_DIR/br0.state" ] || fail "VLAN read failure published an SQM state marker"
+}
+run_nvram_mode2_read_failure vlan_filter
+run_nvram_mode2_read_failure vlan_vid_cpu
+
+: > "$EVENT_LOG"
+if SQM_ENABLED=invalid run_sqm start; then actual=0; else actual=$?; fi
+[ "$actual" -eq 2 ] || fail "invalid sqm_enable status=$actual expected=2"
 expect_count 0 START:lo
 
 # A contending start must fail before NVRAM reads or qdisc mutation.

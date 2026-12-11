@@ -9,6 +9,26 @@
 
 . /etc_ro/sqm.conf
 
+# Checked NVRAM reads keep backend failures distinct from absent keys.
+# A missing key remains a successful read with an empty value.
+sqm_nvram_read() {
+    if SQM_NVRAM_VALUE=$(nvram get "$1"); then
+        return 0
+    else
+        sqm_nvram_read_status=$?
+        [ "$sqm_nvram_read_status" -ne 0 ] || sqm_nvram_read_status=1
+        echo "sqm: cannot read NVRAM key $1 (status=$sqm_nvram_read_status)" >&2
+        return "$sqm_nvram_read_status"
+    fi
+}
+
+sqm_nvram_export() {
+    [ "$#" -eq 2 ] || return 2
+    sqm_nvram_read "$2" || return $?
+    export "$1=$SQM_NVRAM_VALUE"
+}
+
+
 ACTION="${1:-start}"
 RUN_IFACE="$2"
 SQM_LIFECYCLE_LOCK_FILE=/tmp/.sqm-qos.lifecycle.lock
@@ -165,17 +185,41 @@ rmmod hw_nat
 }
 
 runmode_2(){
+local vlanenable
+local vlanid
+
+# Read VLAN selectors before changing the persisted HW-NAT mode or modules.
+sqm_nvram_read vlan_filter || return $?
+vlanenable="$SQM_NVRAM_VALUE"
+case "$vlanenable" in
+    ''|*[!0-9]*)
+        echo "sqm: invalid vlan_filter value" >&2
+        return 2
+        ;;
+esac
+while [ "${vlanenable#0}" != "$vlanenable" ]; do
+    vlanenable=${vlanenable#0}
+done
+if [ "$vlanenable" != "0" ]; then
+    sqm_nvram_read vlan_vid_cpu || return $?
+    vlanid="$SQM_NVRAM_VALUE"
+    case "$vlanid" in
+        ''|*[!0-9]*)
+            echo "sqm: invalid vlan_vid_cpu value" >&2
+            return 2
+            ;;
+    esac
+fi
+
 export IFACE="br0"
 nvram set hw_nat_mode=2
 nvram commit
 rmmod hw_nat
-vlanenable="$(nvram get vlan_filter )"
-if [ "$vlanenable" -ne 0 ]; then
-vlanid="$(nvram get vlan_vid_cpu )"
-modprobe -q hw_nat wan_vid="$vlanid"
+if [ "$vlanenable" != "0" ]; then
+    modprobe -q hw_nat wan_vid="$vlanid"
 else
-modprobe hw_nat
-fi 
+    modprobe hw_nat
+fi
 iwpriv ra0 set hw_nat_register=0
 iwpriv rai0 set hw_nat_register=0
 iwpriv rax0 set hw_nat_register=0
@@ -201,71 +245,95 @@ iwpriv rax0 set hw_nat_register=0
 
 
 start_sqm_section() {
-    runmode="$(nvram get sqm_flag)"
-    local section="sqm_"
+    local runmode
+    local sqm_enabled
 
-    # Resolve the interface before scoped filtering or state-marker lookup.
+    # Selector reads are prerequisites: a backend error must not look like a
+    # disabled service or an empty interface.
+    sqm_nvram_read sqm_flag || return $?
+    runmode="$SQM_NVRAM_VALUE"
     case "$runmode" in
         1) IFACE=eth2 ;;
         2|3) IFACE=br0 ;;
-        *) IFACE="$(nvram get sqm_active)" ;;
+        *) sqm_nvram_read sqm_active || return $?
+           IFACE="$SQM_NVRAM_VALUE" ;;
     esac
     if ! sqm_iface_name_is_valid "$IFACE"; then
         echo "sqm: invalid configured interface name" >&2
         return 2
     fi
     [ -z "$RUN_IFACE" ] || [ "$RUN_IFACE" = "$IFACE" ] || return 0
-    [ "$(nvram get sqm_enable)" -eq 1 ] || return 0
+
+    sqm_nvram_read sqm_enable || return $?
+    sqm_enabled="$SQM_NVRAM_VALUE"
+    case "$sqm_enabled" in
+        '')
+            # A missing legacy selector is the normal disabled default.
+            return 0
+            ;;
+        *[!0-9]*)
+            echo "sqm: invalid sqm_enable value" >&2
+            return 2
+            ;;
+    esac
+    # Preserve numeric legacy values such as 01 while rejecting malformed
+    # selectors before the shell test can silently treat them as disabled.
+    while [ "${sqm_enabled#0}" != "$sqm_enabled" ]; do
+        sqm_enabled=${sqm_enabled#0}
+    done
+    [ "$sqm_enabled" = "1" ] || return 0
+
     [ ! -L "$SQM_STATE_DIR" ] || {
         echo "sqm: state directory must not be a symlink" >&2
         return 1
     }
     [ -f "${SQM_STATE_DIR}/${IFACE}.state" ] && return 0
 
-    export DOWNLINK=$(nvram get sqm_up_speed)
-    export UPLINK=$(nvram get sqm_down_speed)
-    export LLAM=$(nvram get sqm_linklayer_adaptation_mechanism)
-    export LINKLAYER=$(nvram get sqm_linklayer)
-    export OVERHEAD=$(nvram get sqm_overhead)
-    export STAB_MTU=$(nvram get sqm_tcMTU)
-    export STAB_TSIZE=$(nvram get sqm_tcTSIZE)
-    export STAB_MPU=$(nvram get sqm_tcMPU)
-    export ILIMIT=$(nvram get sqm_ilimit)
-    export ELIMIT=$(nvram get sqm_elimit)
-    export ITARGET=$(nvram get sqm_itarget)
-    export ETARGET=$(nvram get sqm_etarget)
-    export IECN=$(nvram get sqm_ingress_ecn)
-    export EECN=$(nvram get sqm_egress_ecn)
-    export IQDISC_OPTS=$(nvram get sqm_iqdisc_opts)
-    export EQDISC_OPTS=$(nvram get sqm_eqdisc_opts)
-    export TARGET=$(nvram get sqm_target)
-    export SHAPER_BURST=$(nvram get sqm_shaper_burst)
-    export HTB_QUANTUM_FUNCTION=$(nvram get sqm_htb_quantum_function)
-    export QDISC=$(nvram get sqm_qdisc)
-    export SCRIPT=$(nvram get sqm_script)
+    # Read the complete shaping configuration before changing hardware mode,
+    # modules, qdiscs or state files. Every CLI status remains observable.
+    sqm_nvram_export DOWNLINK sqm_up_speed || return $?
+    sqm_nvram_export UPLINK sqm_down_speed || return $?
+    sqm_nvram_export LLAM sqm_linklayer_adaptation_mechanism || return $?
+    sqm_nvram_export LINKLAYER sqm_linklayer || return $?
+    sqm_nvram_export OVERHEAD sqm_overhead || return $?
+    sqm_nvram_export STAB_MTU sqm_tcMTU || return $?
+    sqm_nvram_export STAB_TSIZE sqm_tcTSIZE || return $?
+    sqm_nvram_export STAB_MPU sqm_tcMPU || return $?
+    sqm_nvram_export ILIMIT sqm_ilimit || return $?
+    sqm_nvram_export ELIMIT sqm_elimit || return $?
+    sqm_nvram_export ITARGET sqm_itarget || return $?
+    sqm_nvram_export ETARGET sqm_etarget || return $?
+    sqm_nvram_export IECN sqm_ingress_ecn || return $?
+    sqm_nvram_export EECN sqm_egress_ecn || return $?
+    sqm_nvram_export IQDISC_OPTS sqm_iqdisc_opts || return $?
+    sqm_nvram_export EQDISC_OPTS sqm_eqdisc_opts || return $?
+    sqm_nvram_export TARGET sqm_target || return $?
+    sqm_nvram_export SHAPER_BURST sqm_shaper_burst || return $?
+    sqm_nvram_export HTB_QUANTUM_FUNCTION sqm_htb_quantum_function || return $?
+    sqm_nvram_export QDISC sqm_qdisc || return $?
+    sqm_nvram_export SCRIPT sqm_script || return $?
 
-    # The UCI names for these two variables are confusing and should have been
-    # changed ages ago. For now, keep the bad UCI names but use meaningful
-    # variable names in the scripts to not break user configs.
-    export ZERO_DSCP_INGRESS=$(nvram get sqm_squash_dscp)
-    export IGNORE_DSCP_INGRESS=$(nvram get sqm_squash_ingress)
-
-    # If SQM_DEBUG or SQM_VERBOSITY_* were passed in via the command line make
-    # them available to the other scripts this allows to override sqm's log
-    # level as set in the GUI for quick debugging without GUI accesss.
-    export SQM_DEBUG=${SQM_DEBUG:-$(nvram get sqm_debug_log)}
-    export SQM_VERBOSITY_MAX=${SQM_VERBOSITY_MAX:-$(nvram get sqm_log_level)}
+    # Keep the legacy names and preserve caller-supplied debug overrides.
+    sqm_nvram_export ZERO_DSCP_INGRESS sqm_squash_dscp || return $?
+    sqm_nvram_export IGNORE_DSCP_INGRESS sqm_squash_ingress || return $?
+    if [ -z "${SQM_DEBUG:-}" ]; then
+        sqm_nvram_export SQM_DEBUG sqm_debug_log || return $?
+    fi
+    if [ -z "${SQM_VERBOSITY_MAX:-}" ]; then
+        sqm_nvram_export SQM_VERBOSITY_MAX sqm_log_level || return $?
+    fi
     export SQM_VERBOSITY_MIN
-    
-if [ "$runmode" = "1" ]; then
-	runmode_1
-elif [ "$runmode" = "2" ]; then
-	runmode_2
-elif [ "$runmode" = "3" ]; then
-	runmode_3
-else   
-	runmode_4
-fi
+
+    # The qos UCI names are historically inverted; retain their old mapping.
+    if [ "$runmode" = "1" ]; then
+        runmode_1
+    elif [ "$runmode" = "2" ]; then
+        runmode_2
+    elif [ "$runmode" = "3" ]; then
+        runmode_3
+    else
+        runmode_4
+    fi
 
     "${SQM_LIB_DIR}/start-sqm"
 }

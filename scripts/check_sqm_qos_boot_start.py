@@ -60,6 +60,28 @@ def main() -> None:
     start_section = region(run_script, "start_sqm_section() {", "\nsqm_stop_all()")
     assert start_section.index('case "$runmode" in') < start_section.index('sqm_iface_name_is_valid "$IFACE"')
     assert start_section.index('sqm_iface_name_is_valid "$IFACE"') < start_section.index('[ -f "${SQM_STATE_DIR}/${IFACE}.state" ]')
+    nvram_reader = region(run_script, "sqm_nvram_read() {", "\n}")
+    nvram_exporter = region(run_script, "sqm_nvram_export() {", "\n}")
+    assert 'SQM_NVRAM_VALUE=$(nvram get "$1")' in nvram_reader
+    assert "cannot read NVRAM key" in nvram_reader
+    assert 'sqm_nvram_read "$2" || return $?' in nvram_exporter
+    assert 'export "$1=$SQM_NVRAM_VALUE"' in nvram_exporter
+    assert "sqm_nvram_read sqm_flag || return $?" in start_section
+    assert "sqm_nvram_read sqm_active || return $?" in start_section
+    assert "sqm_nvram_read sqm_enable || return $?" in start_section
+    assert "sqm_nvram_export DOWNLINK sqm_up_speed || return $?" in start_section
+    assert "sqm_nvram_export SCRIPT sqm_script || return $?" in start_section
+    assert start_section.index("sqm_nvram_read sqm_flag") < start_section.index("sqm_nvram_export DOWNLINK sqm_up_speed")
+    assert start_section.index("sqm_nvram_export SCRIPT sqm_script") < start_section.index("runmode_1")
+    mode2 = region(run_script, "runmode_2(){", "\n}")
+    assert "sqm_nvram_read vlan_filter || return $?" in mode2
+    assert "sqm_nvram_read vlan_vid_cpu || return $?" in mode2
+    assert mode2.index("sqm_nvram_read vlan_filter") < mode2.index("nvram set hw_nat_mode=2")
+    assert mode2.index("sqm_nvram_read vlan_vid_cpu") < mode2.index("rmmod hw_nat")
+    assert "run_nvram_read_failure sqm_flag" in run_test
+    assert "run_nvram_read_failure sqm_up_speed" in run_test
+    assert "run_nvram_mode2_read_failure vlan_filter" in run_test
+    assert "run_nvram_mode2_read_failure vlan_vid_cpu" in run_test
     runmode_four = region(run_script, "runmode_4(){", "\n}")
     assert "export IFACE" in runmode_four and "nvram get sqm_active" not in runmode_four
     assert '[ ! -L "$SQM_STATE_DIR" ]' in region(run_script, "sqm_stop_all() {", "\nsqm_start_all()")
