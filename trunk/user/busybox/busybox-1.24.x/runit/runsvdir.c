@@ -367,6 +367,7 @@ int runsvdir_main(int argc UNUSED_PARAM, char **argv)
 	for (;;) {
 		unsigned now;
 		unsigned sig;
+		int root_access_status;
 
 		/* collect children */
 		for (;;) {
@@ -387,12 +388,14 @@ int runsvdir_main(int argc UNUSED_PARAM, char **argv)
 			/* wait at least a second */
 			stampcheck = now + 1;
 
-			if (stat(svdir, &s) != -1) {
+			root_access_status = stat(svdir, &s);
+			if (root_access_status == 0) {
 				if (need_rescan || s.st_mtime != last_mtime
 				 || s.st_ino != last_ino || s.st_dev != last_dev
 				) {
 					/* svdir modified */
-					if (chdir(svdir) != -1) {
+					root_access_status = chdir(svdir);
+					if (root_access_status == 0) {
 						last_mtime = s.st_mtime;
 						last_dev = s.st_dev;
 						last_ino = s.st_ino;
@@ -407,10 +410,14 @@ int runsvdir_main(int argc UNUSED_PARAM, char **argv)
 							sleep(5);
 						}
 					} else {
+						need_rescan = runsvdir_keep_rescan_pending(
+							root_access_status, need_rescan);
 						warn2_cannot("change directory to ", svdir);
 					}
 				}
 			} else {
+				need_rescan = runsvdir_keep_rescan_pending(
+					root_access_status, need_rescan);
 				warn2_cannot("stat ", svdir);
 			}
 		}

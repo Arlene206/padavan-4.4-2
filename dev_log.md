@@ -1,3 +1,11 @@
+## 2026-12-11 — Retry runsvdir scans after service-root access failures
+
+- Found a missed-change path in the runsvdir event loop: if `stat(svdir)` or the subsequent `chdir(svdir)` failed, `need_rescan` was left clear. When the same directory later became accessible with unchanged inode/mtime, the loop could skip `do_rescan()` and miss service additions/removals made while it was unavailable.
+- Both root-access failures now retain the rescan latch; the one-second retry path remains active until a complete scan succeeds. Added a shared sticky-latch policy, GNU89/ASan/UBSan regression for success/failure and prior-pending cases, and source integration assertions for both failure branches.
+- Exact-head BusyBox runsvdir Actions pending; no MIPS/uClibc or physical-router validation claimed.
+
+---
+
 ## 2026-12-11 — Harden the extracted Shadowsocks CLI regression harness
 
 - Corrected the test's case-selector quoting to use a fixed-string lookup and ensured the stub event logger uses a single shell printf newline escape. The test still executes the exact production CLI case block while rewriting only the cache-drop redirection to a host-side log marker.

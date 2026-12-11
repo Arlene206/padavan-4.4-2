@@ -25,4 +25,15 @@ runsvdir_removed_service_signal_complete(int kill_status, int error_number)
 		(kill_status < 0 && error_number == ESRCH);
 }
 
+/*
+ * A failed stat/chdir of the service root must keep the retry latch set.
+ * Otherwise a later successful stat with unchanged mtime/inode can suppress
+ * the scan that was missed while the directory was unavailable.
+ */
+static inline int
+runsvdir_keep_rescan_pending(int operation_status, int rescan_pending)
+{
+	return rescan_pending || operation_status != 0;
+}
+
 #endif /* RUNSVDIR_SCAN_POLICY_H */

@@ -72,6 +72,17 @@ require("runsvdir_removed_service_signal_complete" in SCAN_HEADER and
         "test_removed_service_is_retained_when_termination_is_unconfirmed" in SCAN_TEST and
         "test_removed_service_is_released_after_signal_or_esrch" in SCAN_TEST,
         "removed-service signal completion policy must have positive and fail-closed regression coverage")
+require("runsvdir_keep_rescan_pending" in SCAN_HEADER and
+        "test_root_directory_access_failure_keeps_rescan_pending" in SCAN_TEST,
+        "service-root access loss must have retry-latch regression coverage")
+retry_update = "need_rescan = runsvdir_keep_rescan_pending(root_access_status, need_rescan);"
+require(SOURCE.count(retry_update) == 2 and
+        'root_access_status = stat(svdir, &s);' in SOURCE and
+        'root_access_status = chdir(svdir);' in SOURCE,
+        "failed service-root stat and chdir must preserve the rescan latch")
+require(retry_update + '\\n\\t\\t\\t\\t\\t\\twarn2_cannot("change directory to ", svdir);' in SOURCE and
+        retry_update + '\\n\\t\\t\\t\\twarn2_cannot("stat ", svdir);' in SOURCE,
+        "both service-root access failures must schedule retry before logging")
 stat_start = SOURCE.index('if (stat(d->d_name, &s) == -1)')
 stat_end = SOURCE.index("if (!S_ISDIR(s.st_mode))", stat_start)
 stat_block = SOURCE[stat_start:stat_end]

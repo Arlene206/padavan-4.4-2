@@ -36,6 +36,15 @@ test_removed_service_is_released_after_signal_or_esrch(void)
 	assert(runsvdir_removed_service_signal_complete(-1, ESRCH));
 }
 
+static void
+test_root_directory_access_failure_keeps_rescan_pending(void)
+{
+	assert(!runsvdir_keep_rescan_pending(0, 0));
+	assert(runsvdir_keep_rescan_pending(-1, 0));
+	assert(runsvdir_keep_rescan_pending(0, 1));
+	assert(runsvdir_keep_rescan_pending(-1, 1));
+}
+
 int
 main(void)
 {
@@ -43,5 +52,6 @@ main(void)
 	test_uncertain_stat_errors_abort_the_directory_scan();
 	test_removed_service_is_retained_when_termination_is_unconfirmed();
 	test_removed_service_is_released_after_signal_or_esrch();
+	test_root_directory_access_failure_keeps_rescan_pending();
 	return EXIT_SUCCESS;
 }
