@@ -488,6 +488,53 @@ test_esrch_without_confirmed_exit_remains_failure(void)
 }
 
 static void
+test_esrch_after_signal_race_accepts_replacement_generation(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	char *names[] = { "ntpd", NULL };
+
+	memset(&service, 0, sizeof(service));
+	service.name = "ntpd";
+	service.present = 1;
+	service.term_signal_error = ESRCH;
+	service.change_identity_after_term = 1;
+	fake_setup(&context, &service, 1);
+
+	errno = 0;
+	assert(service_lifecycle_stop(names, 2, 1, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_STOPPED);
+	assert(context.term_signals == 1 && context.kill_signals == 0);
+	assert(context.total_sleeps == 0);
+	/* A different PID generation must never be signalled as the old target. */
+	assert(service.present == 1);
+}
+
+static void
+test_esrch_recheck_unknown_preserves_identity_error(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	char *names[] = { "ntpd", NULL };
+
+	memset(&service, 0, sizeof(service));
+	service.name = "ntpd";
+	service.present = 1;
+	service.term_signal_error = ESRCH;
+	service.validate_unknown_after_term = 1;
+	service.validate_error = EACCES;
+	fake_setup(&context, &service, 1);
+
+	errno = 0;
+	assert(service_lifecycle_stop(names, 2, 1, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_UNKNOWN);
+	assert(errno == EACCES);
+	assert(context.term_signals == 1 && context.kill_signals == 0);
+	assert(context.total_sleeps == 0);
+	assert(service.present == 1);
+}
+
+static void
 test_identity_unknown_in_preflight_sends_zero(void)
 {
 	struct fake_service service;
@@ -1237,6 +1284,8 @@ main(void)
 	test_disappearance_before_signal_is_not_signalled();
 	test_esrch_after_signal_race_is_confirmed_absent();
 	test_esrch_without_confirmed_exit_remains_failure();
+	test_esrch_after_signal_race_accepts_replacement_generation();
+	test_esrch_recheck_unknown_preserves_identity_error();
 	test_identity_unknown_in_preflight_sends_zero();
 	test_force_kill_revalidates_and_waits_for_exit();
 	test_nonforced_timeout_blocks_followup();
