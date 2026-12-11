@@ -1,6 +1,6 @@
 ## 2026-12-11 — xTun teardown
 
-- net_stop checks live firewall/route state and preserves first errors; xTun NVRAM uses checked snapshots and fails closed on unknown route configuration. Exact source 432cbe44 xTun lifecycle/Process/AI checks all PASS. XY-C1 now includes trunk/user/xTun/**. The current CLI slice preserves first teardown error and propagates lifecycle return codes to the shell caller.
+- net_stop checks live firewall/route state and preserves first errors; checked NVRAM snapshots fail closed. Exact 432c source lifecycle/Process/AI checks PASS. XY-C1 now watches trunk/user/xTun/**. Source 32f fixes teardown/CLI exit-status propagation; its xTun test fixture required correction after run #48766982692. Exact-source XY-C1 Build/TRX/artifact remains pending.
 ---
 
 ## 2026-12-11 — Storage hotplug mount-source identity

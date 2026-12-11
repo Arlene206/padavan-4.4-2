@@ -1,3 +1,12 @@
+## 2026-12-11 — Repair xTun CLI regression block after exact-head test failure
+
+- Source SHA 32f763ec17a6d340ef4338267408d7ebbabba949 passed POSIX syntax and earlier network-start, ACL, network-stop and idempotence tests, but xTun lifecycle #48766982692 failed at the newly inserted NVRAM/CLI block. Job log showed a malformed grep line split the words "must not configure routes" into separate path arguments; this was a test fixture assembly error.
+- Rebuilt the entire block from the clean 515dae3 parent fixture. It tests first-error status 48 vs later net_stop 62, the actual stop subprocess status 49, successful status 0 and unknown command status 1.
+- AI handoff #48766982756 PASS. Process inventory #48766982721 and XY-C1 #48766982691 were still running. The latter is the exact production source SHA 32f and should be followed through Build/TRX/artifact.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Preserve xTun teardown and command-dispatch exit status
 
 - Caller-level review found xtun_teardown() overwrote an initial checked-NVRAM failure with a later net_stop error instead of preserving the first error. It now retains the NVRAM status while continuing firewall cleanup, ACL deletion and daemon signalling.
