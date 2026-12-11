@@ -1124,8 +1124,13 @@ jobs:
           assert "if (!selected_mount)" in swap_file_scope
           assert "storage_ejected_mount_device_partition_name(selected_mount->device)" in swap_file_scope
           device_name_scope = function_body(policy, "storage_ejected_mount_device_partition_name(")
-          assert "storage_hotplug_device_name_is_valid(name, 1)" in device_name_scope
-          assert "storage_hotplug_device_name_is_valid(name, 0)" in device_name_scope
+          assert "storage_hotplug_device_path_is_valid(device, 1)" in device_name_scope
+          storage_device_scope = function_body(storage, "is_valid_storage_device(")
+          assert "storage_hotplug_device_path_is_valid(devname, 1)" in storage_device_scope
+          assert "storage_hotplug_device_path_is_valid(devname, 0)" in storage_device_scope
+          assert "storage_hotplug_device_path_is_valid" in name_policy_test
+          assert '"/dev/sda-backup", 0' in name_policy_test
+          assert '"/dev/disk/by-uuid/abc", 1' in name_policy_test
           assert "storage_ejected_mount_device_partition_name" in ejected_policy_test
           for unsupported_source in (
               "/dev/disk/by-uuid/abc", "/dev/mapper/vg-data",

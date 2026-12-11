@@ -85,6 +85,21 @@ storage_hotplug_device_name_is_valid(const char *device_name, int is_mmc)
 	return 1;
 }
 
+/* Validate a complete /dev path before treating it as removable storage. */
+static inline int
+storage_hotplug_device_path_is_valid(const char *device_path, int allow_mmc)
+{
+	const char *device_name;
+
+	if (!device_path || strncmp(device_path, "/dev/", 5) != 0)
+		return 0;
+
+	device_name = device_path + 5;
+	if (storage_hotplug_device_name_is_valid(device_name, 0))
+		return 1;
+
+	return allow_mmc && storage_hotplug_device_name_is_valid(device_name, 1);
+}
 
 /* snprintf succeeds only when its complete output fits and no error occurred. */
 static inline int

@@ -96,6 +96,27 @@ test_canonical_mmc_hotplug_device_names(void)
 	assert(!storage_hotplug_device_name_is_valid("mmcblk0/../../etc", 1));
 }
 
+static void
+test_canonical_storage_device_paths(void)
+{
+	assert(storage_hotplug_device_path_is_valid("/dev/sda", 0));
+	assert(storage_hotplug_device_path_is_valid("/dev/sdaa128", 0));
+	assert(storage_hotplug_device_path_is_valid("/dev/mmcblk0p2", 1));
+	assert(!storage_hotplug_device_path_is_valid("/dev/mmcblk0p2", 0));
+
+	assert(!storage_hotplug_device_path_is_valid(NULL, 1));
+	assert(!storage_hotplug_device_path_is_valid("", 1));
+	assert(!storage_hotplug_device_path_is_valid("sda1", 1));
+	assert(!storage_hotplug_device_path_is_valid("/dev/sd", 0));
+	assert(!storage_hotplug_device_path_is_valid("/dev/sda0", 0));
+	assert(!storage_hotplug_device_path_is_valid("/dev/sda01", 0));
+	assert(!storage_hotplug_device_path_is_valid("/dev/sda-backup", 0));
+	assert(!storage_hotplug_device_path_is_valid("/dev/sda1-alias", 0));
+	assert(!storage_hotplug_device_path_is_valid("/dev/disk/by-uuid/abc", 1));
+	assert(!storage_hotplug_device_path_is_valid("/dev/mapper/vg-data", 1));
+	assert(!storage_hotplug_device_path_is_valid("/dev/nvme0n1p1", 1));
+}
+
 int
 main(void)
 {
@@ -106,6 +127,7 @@ main(void)
 	test_decimal_tokens_require_complete_bounded_digits();
 	test_canonical_scsi_hotplug_device_names();
 	test_canonical_mmc_hotplug_device_names();
+	test_canonical_storage_device_paths();
 
 	puts("storage hotplug share-name formatting policy: PASS");
 	return 0;

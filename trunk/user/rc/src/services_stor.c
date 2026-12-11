@@ -73,6 +73,7 @@
 #include "storage_mount_inventory_policy.h"
 #include "storage_optware_start_policy.h"
 #include "storage_deferred_start_policy.h"
+#include "storage_hotplug_name_policy.h"
 #include "storage_ejected_inventory_policy.h"
 #include "storage_home_link_policy.h"
 #include "storage_media_link_policy.h"
@@ -124,14 +125,11 @@ static int storage_rollback_stor_apps_after_stop_failure(
 static int
 is_valid_storage_device(const char *devname)
 {
-	if (strncmp(devname, "/dev/sd", 7) == 0
 #if defined (USE_MMC_SUPPORT)
-	 || strncmp(devname, "/dev/mmcblk", 11) == 0
+	return storage_hotplug_device_path_is_valid(devname, 1);
+#else
+	return storage_hotplug_device_path_is_valid(devname, 0);
 #endif
-	    )
-		return 1;
-
-	return 0;
 }
 
 /*

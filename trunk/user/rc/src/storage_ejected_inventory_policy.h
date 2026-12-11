@@ -259,24 +259,7 @@ storage_ejected_disk_matches_request(const char *requested, const char *candidat
 static const char *
 storage_ejected_mount_device_partition_name(const char *device)
 {
-	const char *name;
-
-	if (!device || strncmp(device, "/dev/", 5) != 0 || !device[5])
-		return NULL;
-
-	name = device + 5;
-	/*
-	 * /proc/partitions records kernel names (sda1, mmcblk0p2), not arbitrary
-	 * /dev aliases such as disk/by-uuid/... or mapper/.... Passing those
-	 * aliases to the inventory comparator would falsely classify an active
-	 * filesystem as ejected because no row can ever match the alias string.
-	 * Unsupported device families fail closed rather than being treated as
-	 * missing removable media.
-	 */
-	if (strncmp(name, "mmcblk", 6) == 0)
-		return storage_hotplug_device_name_is_valid(name, 1) ? name : NULL;
-
-	return storage_hotplug_device_name_is_valid(name, 0) ? name : NULL;
+	return storage_hotplug_device_path_is_valid(device, 1) ? device + 5 : NULL;
 }
 
 /* Match one physical disk and its partition naming scheme without prefix aliases. */
