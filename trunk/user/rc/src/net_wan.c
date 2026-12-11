@@ -6557,15 +6557,23 @@ merge_l2tp_server_start_status(int wan_status)
 			   "cannot read L2TP server enable setting after WAN start (status=%d)",
 			   l2tp_config_status);
 
-	/* Do not treat an unreadable enable selector as a disabled server. */
-	if (route_status_l2tp_server_start_requested(
-		    l2tp_config_status, l2tp_enabled)) {
+	/*
+	 * The shared xl2tpd instance can expose the configured L2TP VPN server.
+	 * A failed WAN start must not restart that remote-facing daemon, even
+	 * when a previous VPN-server invocation left its ownership marker set.
+	 */
+	if (route_status_l2tp_server_start_allowed(
+		    wan_status, l2tp_config_status, l2tp_enabled)) {
 		/* safe_start_xl2tpd() returns 1 when the shared daemon is already running. */
 		xl2tp_status = safe_start_xl2tpd();
-		if (wan_status == 0 && xl2tp_status < 0)
+		if (xl2tp_status < 0)
 			logmessage(LOGNAME,
 				   "L2TP server start failed after WAN start (status=%d)",
 				   xl2tp_status);
+	} else if (wan_status != 0 && l2tp_config_status == 0 && l2tp_enabled) {
+		logmessage(LOGNAME,
+			   "L2TP server startup skipped because WAN startup failed (status=%d)",
+			   wan_status);
 	}
 
 	return route_status_l2tp_server_start_result(

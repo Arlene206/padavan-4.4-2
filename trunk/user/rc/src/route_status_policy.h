@@ -63,11 +63,19 @@ route_status_wan_gateway_host_route_required(int gateway_valid,
 			gateway_off_subnet);
 }
 
-/* An unreadable L2TP server selector must not be mistaken for disabled. */
+/* An unreadable selector or failed WAN start must not launch the L2TP server. */
 static inline int
 route_status_l2tp_server_start_requested(int selector_status, int enabled)
 {
 	return selector_status == 0 && enabled;
+}
+
+static inline int
+route_status_l2tp_server_start_allowed(int wan_status, int selector_status,
+                                       int enabled)
+{
+	return wan_status == 0 &&
+		route_status_l2tp_server_start_requested(selector_status, enabled);
 }
 
 /* Keep WAN/config failures first; xl2tpd uses 1 as an already-running success. */

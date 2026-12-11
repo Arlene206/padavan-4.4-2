@@ -1219,6 +1219,11 @@ jobs:
           
           assert '#include "route_status_policy.h"' in net
           assert '#include "route_status_policy.h"' in wan
+          l2tp_server_merge = body(wan, "merge_l2tp_server_start_status(int wan_status)")
+          assert "route_status_l2tp_server_start_allowed(" in l2tp_server_merge
+          assert "xl2tp_status = safe_start_xl2tpd();" in l2tp_server_merge
+          assert "L2TP server startup skipped because WAN startup failed" in l2tp_server_merge
+          assert "route_status_l2tp_server_start_requested(" not in l2tp_server_merge
           static = body(net, "control_static_routes(char *ift, char *ifname, int is_add)")
           firewall_static_routes = body(firewall_source, "fill_static_routes(char *buf, int len, const char *ift)")
           assert "int status = 0, route_status, api_result, saved_errno, enabled;" in static
