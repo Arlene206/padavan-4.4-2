@@ -1,9 +1,12 @@
-## 2026-12-11 — Correct BCrelay daemon readiness reader mapping
+## 2026-12-11 — BCrelay daemon startup handshake closed; exact XY-C1 L3 verified
 
-- Production/test baseline 1a264be6348dd8881caca20840970dcfadacb0e6 fixes the reversed vfork/fork status-reader mapping in bcrelay.c. The uClinux vfork+exec path uses the EOF-success reader with FD_CLOEXEC; the fork fallback requires an explicit zero/error acknowledgement and rejects EOF without a record.
-- 8a0d6fb7f0974b2e1d8fa172e445eb94d70d60cc binds the two branch-specific semantics in check_poptop_bcrelay_discovery.py; 1a264be6348dd8881caca20840970dcfadacb0e6 applies the production fix. Existing GNU89/ASan/UBSan policy tests cover EOF, acknowledgement and child-failure cases.
-- Exact-head main push checks: PoPToP #48744619426 PASS; PID-file #48744619353 PASS; Process inventory #48744619305 PASS; NVRAM #48744619334 PASS. XY-C1 #48744619292 was IN_PROGRESS at last poll (host/source-contract steps passed; Build active; TRX/artifact pending). No L3 claim for this SHA; physical-router L4 NOT VERIFIED.
-- Next: inspect the same-SHA XY-C1 run and require Build + TRX verification + artifact upload before assigning L3. Then select a distinct caller-backed P1 issue from the priority queue.
+- Production/test baseline `1a264be6348dd8881caca20840970dcfadacb0e6` fixes the reversed vfork/fork status-reader mapping in `bcrelay.c`. The uClinux vfork+exec path retains EOF-as-success with `FD_CLOEXEC`; the fork fallback requires an explicit zero/error acknowledgement and rejects EOF without a record.
+- `8a0d6fb7f0974b2e1d8fa172e445eb94d70d60cc` binds the branch-specific readers in the source contract; the GNU89/ASan/UBSan policy tests cover exec EOF, reported child errno, explicit fork success and unreported fork-child exit.
+- Exact-head source checks on `1a264be6348dd8881caca20840970dcfadacb0e6`: PoPToP #48744619426 PASS; PID-file startup #48744619353 PASS; Process inventory #48744619305 PASS; NVRAM audit #48744619334 PASS.
+- XY-C1 #48744619292 on that exact production/test SHA: Build, TRX verification and artifact upload all PASS. Artifact #16499734682, 13,001,337 bytes, SHA-256 `a726d2bf0f31e783b7862310dcd9d5ca5238f7acb6e1520c245781b2c782067a`. L3 VERIFIED for this SHA only; physical-router L4 NOT VERIFIED.
+- Workflow-only validation head `f49c144b45f643eb43664af0647e533bdfd9ce1e`: PoPToP #48745904650 PASS, including the forced-`HAVE_FORK` syntax check (step 8); AI handoff #48745904661 PASS; HTTPD #48745904621 PASS; workflow-size guard #48745904722 PASS. The first forced-fork compile attempt #48745357140 failed on missing autoconf defines; the current compile command supplies `VERSION` and `PPTP_FACILITY`.
+- Next: inspect a distinct, unclosed P1 RC/PID 1 or service-lifecycle caller. The immediately preceding `start_services_once()` / `init_router()` aggregation trace found no new defect; do not repeat it or invent one.
+
 
 ---
 

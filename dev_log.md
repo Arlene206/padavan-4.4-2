@@ -1,3 +1,13 @@
+## 2026-12-11 — Close BCrelay daemon handshake and verify exact-source XY-C1 L3
+
+- Production/test SHA `1a264be6348dd8881caca20840970dcfadacb0e6` corrects the vfork+exec EOF-success reader versus fork explicit-ack reader mapping in BCrelay. The fork fallback now cannot report ready when the child exits without a complete acknowledgement.
+- Exact-source host checks on 1a264be: PoPToP #48744619426, PID-file #48744619353, Process inventory #48744619305 and NVRAM #48744619334 all PASS. XY-C1 #48744619292 completed Build + TRX verification + artifact upload PASS: artifact #16499734682, 13,001,337 bytes, SHA-256 `a726d2bf0f31e783b7862310dcd9d5ca5238f7acb6e1520c245781b2c782067a`. L3 VERIFIED for 1a264be only; physical-router L4 NOT VERIFIED.
+- Forced-`HAVE_FORK` workflow syntax compile was repaired to pass the required autoconf definitions. On workflow-only validation SHA `f49c144b45f643eb43664af0647e533bdfd9ce1e`, PoPToP #48745904650 passed, including the fork fallback compile step; AI handoff #48745904661, HTTPD #48745904621 and workflow-size guard #48745904722 also PASS. The earlier compile attempt #48745357140 failed on missing defines and is superseded.
+- The current main HEAD `f49c144b45f643eb43664af0647e533bdfd9ce1e` contains only workflow/docs changes after production/test SHA 1a264be; the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Next P1 trace: select a distinct unclosed RC/PID 1 or service-lifecycle caller and trace its status through the final consumer. The preceding `start_services_once()` / `init_router()` aggregation review found no new defect; do not repeat it. No new source defect was committed in this checkpoint.
+
+---
+
 ## 2026-12-11 — Repair required handoff section headings
 
 - The AI handoff validator #48745577407 on `5916edffc4d4ed4df57167700b2967c6ebe8faa7` passed the atomic-main phrase check and then failed because the R11 section title did not contain the required literal `## Active task`. Renamed the active task heading and normalized the verification heading to the validator's required contract; exact-head validation must be checked again.
