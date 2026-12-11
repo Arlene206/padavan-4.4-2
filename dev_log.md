@@ -1,3 +1,14 @@
+## 2026-12-10 — Serialize PID 1 notification dequeue and cover the enqueue race
+
+- Found a concrete lost-event race in PID 1: `handle_notifications()` validated a queue marker and unlinked it without the producer flock. A concurrent `notify_rc` could coalesce a new request into that marker after validation and before unlink, leaving only one dispatch for two requests.
+- Production commit `4a76ac4ced37e667e73154d4a958b7e11c374e58` serializes marker validation/removal under the `DIR_RC_INCOMPLETE` flock and releases it before action dispatch. The workflow checks the lock/probe/unlink/unlock/dispatch sequence and fail-closed branches.
+- Test commit `95c3467f4baa491ac524aa4bcec8c10491865859` adds a forked producer/consumer contention regression: the producer waits for the consumer's dequeue lock, then publishes fresh queue and incomplete markers after the old marker is removed. Exact queue workflow #48692938427 PASS.
+- On production SHA `4a76ac4`: queue #48692477971, HTTPD #48692477991, Process lifecycle #48692478096, NVRAM #48692478005, wireless radio #48692478112, AI handoff #48692478130 and workflow-size guard #48692477518 PASS. XY-C1 #48692477634 was still in Build XY-C1 at last poll; TRX/artifact pending.
+- On test-only SHA `95c3467`: queue #48692938427, HTTPD #48692938375, Process lifecycle #48692938319, process-inventory umbrella #48692938228, NVRAM #48692938234, AI handoff #48692938298 and workflow-size guard #48692938278 PASS. XY-C1 #48692938456 completed host checks, but Build/TRX/artifact were SKIPPED because this commit changed only tests/workflow. No firmware L3 or physical hardware L4 claim.
+- The queued WDS/APCLI/DBDC startup/rollback review was completed without finding another reproducible defect. Next action: re-poll the exact production XY-C1 run #48692477634, then continue on a distinct caller-backed lifecycle/network issue.
+
+---
+
 ## 2026-12-10 — Process lifecycle descriptor fix and firmware L3 checkpoint
 
 - Fixed the detached worker FD leak: PID 1 previously closed only descriptors 3–255, so higher non-CLOEXEC handles could survive into scripts. New code enumerates `/proc/self/fd`, preserves standard streams plus the status writer and directory FD, and aborts before exec if enumeration or close cannot be confirmed. Regression duplicates `/dev/null` at FD >=256 and checks the child cannot see it.

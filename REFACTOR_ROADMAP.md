@@ -1,3 +1,12 @@
+## 2026-12-10 — Serialize PID 1 notification dequeue with producers
+
+- Production fix: `4a76ac4ced37e667e73154d4a958b7e11c374e58` protects queue-marker validation and unlink in `handle_notifications()` with the existing incomplete-marker flock. This closes a lost-enqueue race where a producer could coalesce into the old marker after PID 1's validation but before its unlink. PID 1 now releases the lock before dispatch and preserves fail-closed error handling.
+- Regression follow-up: `95c3467f4baa491ac524aa4bcec8c10491865859` adds a forked producer/consumer lock-contention test and a source-order contract. Exact queue workflow #48692938427 PASS. Exact main test SHA also passed HTTPD #48692938375, Process lifecycle #48692938319, Process inventory fail-closed #48692938228, NVRAM #48692938234, AI handoff #48692938298 and workflow-size guard #48692938278.
+- The production-source SHA `4a76ac4` passed queue #48692477971, HTTPD #48692477991, Process lifecycle #48692478096, NVRAM #48692478005, wireless-radio #48692478112 and AI handoff #48692478130. XY-C1 #48692477634 was still building at the last poll: Build XY-C1 IN_PROGRESS; TRX/artifact pending. The test-only descendant XY-C1 #48692938456 is host-only with Build/TRX/artifact SKIPPED. Firmware L3 remains unverified until the production SHA completes all three steps; physical-router L4 is not verified.
+- The formerly queued WDS/APCLI/DBDC startup and rollback inspection is now closed: those paths were traced and no additional reproducible defect was found. Next queue: verify the exact production XY-C1 result, then pursue a distinct caller-backed process/service lifecycle or network/router-state defect; do not repeat closed audits absent new evidence.
+
+---
+
 ## 2026-12-10 — Validate WAN DHCP route cleanup and static next-hop safety
 
 - Product-source sequence on `main`: `6fac5c4` strict validation of persisted WAN gateways; `071abab` and `16c9de6` extend safe cleanup to IPTV and MAN; `8a1ed24` rejects invalid static-route next hops while retaining the exact direct-route sentinel; `0d9d709` scopes RFC3442 `0.0.0.0` direct-default cleanup/rollback to IPTV; `168482c` aligns the final WAN DHCP source contract.

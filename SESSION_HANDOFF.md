@@ -2,39 +2,38 @@
 
 ## Branch and repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- `main` at handoff preparation: `9206513cd44f25bade1c9fae0c515575959fe9ec`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not advance or rewrite this backup.
-- All changes described below are on `main`; multi-file changes were committed as complete Git trees and advanced with non-forced expected-SHA ref updates.
+- `main` at handoff preparation: `95c3467f4baa491ac524aa4bcec8c10491865859`; the handoff/roadmap/log update will be a documentation-only descendant.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It was rechecked and remains unchanged. Never advance or rewrite it.
+- Existing `work/*` branches were left untouched. All session commits were direct commits to `main`, built as complete Git trees and advanced with `force:false` plus the exact expected parent SHA.
+- Repository startup recovery and the branch audit were performed once. Do not repeat the startup audit or reopen closed slices without new evidence.
 
-## Production changes completed
-- `7ffc28f1719062846fc56811a23998ab7f54e6ea` — LAN recovery no longer starts the VPN server after a failed WAN recovery.
-- `7639c859a5028ee8ed580b1a0104baec288a6182` — VPN server restart checks the core firewall restart status before exposing listeners.
-- `c845fb9413cb01f899dc8989c7eedbbf2c8e2d5b` and `182024fa7690438c9ea88ef6f2b67e5ef1a5e46e` — wireless restart cleanup is fail-closed; rollback status preserves the chronologically first failure across authenticator/interface cleanup.
-- `d8a98b0c218a6eaae87b34247903b5a56ed80b89` — split aggregate WAN restart status from core WAN service-start status with `full_restart_wan_with_start_status()`; legacy `full_restart_wan()` remains as a compatibility wrapper. LAN VPN restart is gated on core `start_wan()` success, while the aggregate return still preserves route/detect-link/L2TP errors for callers.
-- WAN route/UPnP result policy was further tightened in the later mainline changes; static WAN UPnP startup is now conditioned on the WAN/route status helper rather than only the old WAN-up status expression.
+## Completed work in this continuation
+- Reviewed the previously queued WDS/APCLI startup cleanup and per-interface DBDC restoration paths in `net_wifi.c`, including RT/WL AP, WDS, APCLI and rollback helpers. The existing changes already cover the identified failure cases; no further reproducible defect was found. Close this review slice unless new evidence appears.
+- `4a76ac4ced37e667e73154d4a958b7e11c374e58` — production fix for an RC notification lost-event race. PID 1 previously checked and unlinked a queue marker without the same `DIR_RC_INCOMPLETE` flock used by `notify_rc` producers. A producer could coalesce a new request into the still-present marker between the check and unlink, after which PID 1 dispatched only one action. `handle_notifications()` now locks before validating/removing the event marker, holds the lock through dequeue, releases it before dispatch, and fails closed on lock/probe/unlink errors.
+- `95c3467f4baa491ac524aa4bcec8c10491865859` — regression-only follow-up. Adds a forked producer/consumer contention test proving that an enqueue blocked behind the consumer's dequeue lock publishes a fresh queue and incomplete marker after the old event marker is removed. The exact workflow also asserts the production lock → validation → unlink → unlock → dispatch order.
+- Existing WAN restart status separation, VPN/WAN readiness gates, wireless fail-closed rollback and first-error chronology remain intact.
 
-## Regression/checker maintenance in this session
-- Added VPN-start gate cases for negative errno-style and positive nonzero status values, plus the successful-core-start/auxiliary-error case.
-- Updated embedded/static source checks to follow the status-aware WAN restart implementation. Relevant checker-sync commits include:
-  - `cb7cae19df0c6738bbf5ea156db395bf14850194` — WAN VLAN checker body lookup follows the split WAN helper.
-  - `ff3d51a8d9255883efbb5c70382211c3c6bc17d3` — WAN route workflow’s embedded checker follows the split WAN helper.
-  - `9206513cd44f25bade1c9fae0c515575959fe9ec` — process lifecycle workflow’s embedded checker follows the split WAN helper.
-- Additional upstream/parallel checker synchronization on main corrected WAN firewall, initial MTU, WAN DNS, USB modem, and process integration assertions after the helper split. Preserve those commits; do not revert them.
-- Regression coverage is primarily host-side/static plus policy C tests. No physical router/N1 hardware run is claimed.
+## Exact-SHA Actions snapshot
+Production source SHA `4a76ac4ced37e667e73154d4a958b7e11c374e58`:
+- PID 1 notification queue stability #48692477971 PASS.
+- HTTPD authentication/security #48692477991 PASS.
+- Process lifecycle inventory #48692478096 PASS.
+- NVRAM transaction boundary audit #48692478005 PASS.
+- Wireless radio state #48692478112 PASS.
+- AI handoff documentation contract #48692478130 PASS; workflow-size guard #48692477518 PASS.
+- XY-C1 Firmware Validation #48692477634 was still IN_PROGRESS at the last poll: all preceding host/source checks passed and `Build XY-C1` was running; TRX verification and artifact upload were still pending. Do not claim L3 until all three production build steps pass on this exact SHA.
 
-## CI snapshot observed while handing off
-- XY-C1 Firmware Validation: run #48689391549, SHA 23cab8453fd8, completed/success
-- Process inventory and lifecycle regression: no recent branch run returned
-- WAN route status regression: no recent branch run returned
-- WAN DHCP callback stability: no recent branch run returned
-- HTTPD authentication and disclosure policy: no recent branch run returned
-- A successful WAN route validation was observed on the status-aware WAN implementation before the last checker-only commits; the process lifecycle run on the immediately preceding source SHA was still progressing through its LAN restart section when last inspected. The latest exact-main runs above take precedence; re-query them before interpreting status.
-- XY-C1 build/verification must be associated with its exact run SHA and artifact. Do not claim a current-main firmware build unless Build XY-C1, TRX verification, and artifact upload all succeeded for the same source tree. The last observed production build run was on an earlier checker-only descendant; confirm its head SHA and changed paths before treating it as equivalent to current main.
+Latest main before this docs update, test SHA `95c3467f4baa491ac524aa4bcec8c10491865859`:
+- PID 1 notification queue stability #48692938427 PASS, including the new forked enqueue/dequeue race regression.
+- HTTPD security #48692938375 PASS; Process lifecycle inventory #48692938319 PASS; Process inventory/lifecycle fail-closed #48692938228 PASS; NVRAM boundary audit #48692938234 PASS.
+- AI handoff docs #48692938298 PASS; workflow size guard #48692938278 PASS.
+- XY-C1 #48692938456 completed successfully as a host-only validation. Because this descendant changed only the queue test and workflow, Build XY-C1, TRX verification and artifact upload were SKIPPED; this is not firmware L3 evidence.
+- No physical router/hardware L4 testing was performed.
 
 ## First task for the next session
-1. Re-query Actions for the current `main` SHA. Finish the exact `Process inventory and lifecycle regression` run and inspect any failed step’s full log; the earlier failing static lookup of `full_restart_wan(void)` was updated to `full_restart_wan_with_start_status(...)`, so verify the rerun rather than assuming it passed.
-2. Confirm the latest XY-C1 run completed Build XY-C1, TRX output validation, and artifact upload; record run ID, source SHA, artifact ID/name/size.
-3. Continue fixing any newly exposed failing test contract before starting unrelated refactors. Keep the frozen backup untouched.
+1. Re-poll XY-C1 run #48692477634 for production SHA `4a76ac4ced37e667e73154d4a958b7e11c374e58`. If Build, TRX verification and artifact upload all pass, record the artifact ID/name/size/checksum; if it fails, inspect the full failed step log and repair the actual cause. Do not treat the test-only #48692938456 host run as an image build.
+2. Confirm `main` is the documentation descendant of `95c3467f4baa491ac524aa4bcec8c10491865859` and the frozen backup still equals `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+3. Continue with a distinct caller-backed service-lifecycle or network/router-state defect. Do not repeat the just-closed WDS/APCLI review or the notification queue race review without new evidence.
 
 ## Safe handoff constraints
 - Preserve the legacy WAN restart API wrapper for compatibility.
