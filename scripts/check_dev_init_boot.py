@@ -838,7 +838,9 @@ for token in ("init_router_result_from_boot_status(0)", "init_router_result_from
 assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
 assert "pid1_signal_alarm_schedule_earliest" in signal_policy
-assert "test_pid1_alarm_schedule_preserves_earliest_deadline" in signal_test
+assert "pid1_signal_alarm_schedule_earliest_with_ops" in signal_policy
+assert "pid1_signal_itimer_deadline_is_earlier(&current_timer, delay)" in signal_policy
+assert "test_pid1_alarm_schedule_uses_precise_deadlines" in signal_test
 assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
@@ -1246,7 +1248,9 @@ for token in ("init_router_result_from_boot_status(0)", "init_router_result_from
 assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
 assert "pid1_signal_alarm_schedule_earliest" in signal_policy
-assert "test_pid1_alarm_schedule_preserves_earliest_deadline" in signal_test
+assert "pid1_signal_alarm_schedule_earliest_with_ops" in signal_policy
+assert "pid1_signal_itimer_deadline_is_earlier(&current_timer, delay)" in signal_policy
+assert "test_pid1_alarm_schedule_uses_precise_deadlines" in signal_test
 assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
@@ -1675,7 +1679,9 @@ for token in ("init_router_result_from_boot_status(0)", "init_router_result_from
 assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
 assert "pid1_signal_alarm_schedule_earliest" in signal_policy
-assert "test_pid1_alarm_schedule_preserves_earliest_deadline" in signal_test
+assert "pid1_signal_alarm_schedule_earliest_with_ops" in signal_policy
+assert "pid1_signal_itimer_deadline_is_earlier(&current_timer, delay)" in signal_policy
+assert "test_pid1_alarm_schedule_uses_precise_deadlines" in signal_test
 assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
@@ -2083,7 +2089,9 @@ for token in ("init_router_result_from_boot_status(0)", "init_router_result_from
 assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
 assert "pid1_signal_alarm_schedule_earliest" in signal_policy
-assert "test_pid1_alarm_schedule_preserves_earliest_deadline" in signal_test
+assert "pid1_signal_alarm_schedule_earliest_with_ops" in signal_policy
+assert "pid1_signal_itimer_deadline_is_earlier(&current_timer, delay)" in signal_policy
+assert "test_pid1_alarm_schedule_uses_precise_deadlines" in signal_test
 assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop

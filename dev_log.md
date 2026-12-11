@@ -1,3 +1,12 @@
+## 2026-12-11 — Preserve sub-second PID 1 deadlines and synchronize duplicate boot contracts
+
+- Production commit `7784a0a9d1234a1f4d69eabca1202b1a3d226ce0` corrected a real timing defect in the earlier `alarm()`-return scheduler: remaining ITIMER_REAL time is rounded to whole seconds by `alarm()`, so a deadline at 4.999999 seconds could be reported as 5 and then be postponed by a new five-second request. PID 1 now compares the exact `getitimer(ITIMER_REAL)` value and only replaces the timer when the requested deadline is strictly earlier; `setitimer` and all callback errors are checked.
+- The GNU89 PID 1 signal regression now exercises exact sub-second boundaries (4s+999999us, 5s, 5s+1us, 1.5s), replacement and preservation, zero delay, invalid callbacks, get/set failures and errno-less failures. The source commit also converts both init retry paths and RC hotplug/queue retries to the common checked scheduler.
+- Exact-head Actions on `7784a0a9` exposed another checker-only mismatch: three PID 1 boot-contract workflows still expected the previous test name `test_pid1_alarm_schedule_preserves_earliest_deadline`. The actual test was renamed to `test_pid1_alarm_schedule_uses_precise_deadlines`; each of the four duplicated blocks in `scripts/check_dev_init_boot.py` now pins the new test and the precise helper/comparison implementation. PID 1 mdev #48701019433, AliyunDrive #48701019712 and Process lifecycle #48701019511 all failed at this stale assertion, not at the alarm policy regression. This follow-up is expected to rerun those workflows on one exact SHA.
+- XY-C1 firmware validation #48701019774 on production SHA `7784a0a` was still in progress at the last poll. Firmware Build/TRX/artifact status is therefore PENDING; no L3 claim is made. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-11 — Align PID 1 retry checker with shared earliest-alarm scheduler
 
 - Exact production source SHA `e15b391878f205ac30e60d10dc8118feaa5635bf` extracted shared timer ownership into `pid1_signal_alarm_schedule_earliest()` and converted both mdev retry scheduling sites. The GNU89 PID 1 signal policy already has an injected alarm regression covering an existing earlier deadline, equal/later deadlines, earlier new deadlines, zero delay and NULL setter.
