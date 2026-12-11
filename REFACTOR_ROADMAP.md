@@ -1,3 +1,12 @@
+## 2026-12-11 — Correct BCrelay daemon readiness reader mapping
+
+- Production/test baseline 1a264be6348dd8881caca20840970dcfadacb0e6 fixes the reversed vfork/fork status-reader mapping in bcrelay.c. The uClinux vfork+exec path uses the EOF-success reader with FD_CLOEXEC; the fork fallback requires an explicit zero/error acknowledgement and rejects EOF without a record.
+- 8a0d6fb7f0974b2e1d8fa172e445eb94d70d60cc binds the two branch-specific semantics in check_poptop_bcrelay_discovery.py; 1a264be6348dd8881caca20840970dcfadacb0e6 applies the production fix. Existing GNU89/ASan/UBSan policy tests cover EOF, acknowledgement and child-failure cases.
+- Exact-head main push checks: PoPToP #48744619426 PASS; PID-file #48744619353 PASS; Process inventory #48744619305 PASS; NVRAM #48744619334 PASS. XY-C1 #48744619292 was IN_PROGRESS at last poll (host/source-contract steps passed; Build active; TRX/artifact pending). No L3 claim for this SHA; physical-router L4 NOT VERIFIED.
+- Next: inspect the same-SHA XY-C1 run and require Build + TRX verification + artifact upload before assigning L3. Then select a distinct caller-backed P1 issue from the priority queue.
+
+---
+
 ## 2026-12-11 — LAN restart now fails closed across all interface-bound stop stages
 
 - Production source SHA `647d114af7ef5a402d7c311f09250da8e13b20da` adds ordered stop-result gates for optional LAN daemons, MiniUPnP and DNSMasq before bridge teardown. A failed/unknown stop aborts before interface changes; rollback uses the existing VPN/firewall path and preserves the firewall-success gate for MiniUPnP.

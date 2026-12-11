@@ -1,3 +1,12 @@
+## 2026-12-11 — Correct BCrelay daemon readiness reader mapping
+
+- The vfork/exec path has a close-on-exec status pipe: EOF means successful exec and must be accepted by bcrelay_daemon_read_child_status(). The fork fallback instead requires an explicit errno/zero record; EOF without that record is failure and must be rejected by bcrelay_daemon_read_fork_status().
+- The prior production call sites were reversed, creating both a false daemon-start failure after successful uClinux exec and a false-success possibility when the fork child exited before acknowledging setup.
+- 8a0d6fb7f0974b2e1d8fa172e445eb94d70d60cc separated the source-contract assertions by compile-time branch; 1a264be6348dd8881caca20840970dcfadacb0e6 corrected the production readers. Existing GNU89/ASan/UBSan regression cases cover EOF success, explicit fork acknowledgement, child errno, and unreported child exit.
+- Exact-head Actions on 1a264be6348dd8881caca20840970dcfadacb0e6: PoPToP #48744619426 PASS; PID-file startup #48744619353 PASS; Process inventory #48744619305 PASS; NVRAM #48744619334 PASS. XY-C1 #48744619292 was still IN_PROGRESS at last observation: host/source-contract steps passed, Build was active, TRX/artifact pending. No L3 claim for this SHA yet; L4 NOT VERIFIED. Local checkout/harness unavailable in this environment.
+
+---
+
 ## 2026-12-11 — LAN restart fail-closed hardening and exact XY-C1 L3 verification
 
 - `9b1d69e` gates bridge teardown on successful DNSMasq stop plus a complete process scan proving ABSENT; `cfb0b0f` gates on MiniUPnP stop; `038102f` fails closed on logger (when remote syslog is stopped), LLTD, infosvr and networkmap stop errors and adds `lan_restart_policy.h` with GNU89/ASan/UBSan regression coverage.
