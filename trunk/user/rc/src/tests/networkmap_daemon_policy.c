@@ -13,6 +13,9 @@ struct fake_networkmap {
 	size_t next_state;
 	int validation_error;
 	int signal_error;
+	pid_t signal_error_pid;
+	int signal_attempt_count;
+	pid_t attempted_pids[4];
 	int signal_count;
 	pid_t signalled_pids[4];
 	int signalled_signals[4];
@@ -37,7 +40,11 @@ static int
 fake_send_signal(void *context, pid_t pid, int sig)
 {
 	struct fake_networkmap *fake = (struct fake_networkmap *)context;
-	if (fake->signal_error) {
+
+	assert(fake->signal_attempt_count < 4);
+	fake->attempted_pids[fake->signal_attempt_count++] = pid;
+	if (fake->signal_error &&
+	    (!fake->signal_error_pid || fake->signal_error_pid == pid)) {
 		errno = fake->signal_error;
 		return -1;
 	}
@@ -143,8 +150,10 @@ main(void)
 		};
 		struct fake_networkmap fake;
 		fake_init(&fake, states, 4);
+		errno = 0;
 		assert(networkmap_signal_snapshot(&snapshot, SIGUSR1, fake_validate,
-						  fake_send_signal, &fake) == 0);
+						  fake_send_signal, &fake) == -1);
+		assert(errno == ESRCH && fake.signal_attempt_count == 0);
 		assert(fake.signal_count == 0);
 	}
 
@@ -156,9 +165,26 @@ main(void)
 		struct fake_networkmap fake;
 		fake_init(&fake, states, 4);
 		fake.signal_error = ESRCH;
+		errno = 0;
+		assert(networkmap_signal_snapshot(&snapshot, SIGUSR1, fake_validate,
+						  fake_send_signal, &fake) == -1);
+		assert(errno == ESRCH && fake.signal_attempt_count == 2);
+		assert(fake.signal_count == 0);
+	}
+	{
+		const enum process_presence states[] = {
+			PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING,
+			PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING
+		};
+		struct fake_networkmap fake;
+		fake_init(&fake, states, 4);
+		fake.signal_error = ESRCH;
+		fake.signal_error_pid = 101;
 		assert(networkmap_signal_snapshot(&snapshot, SIGUSR1, fake_validate,
 						  fake_send_signal, &fake) == 0);
-		assert(fake.signal_count == 0);
+		assert(fake.signal_attempt_count == 2 && fake.signal_count == 1);
+		assert(fake.attempted_pids[0] == 101 && fake.attempted_pids[1] == 202);
+		assert(fake.signalled_pids[0] == 202);
 	}
 
 	{

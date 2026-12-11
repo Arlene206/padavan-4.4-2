@@ -43,6 +43,7 @@ networkmap_signal_snapshot(const struct process_snapshot *snapshot, int sig,
 {
 	size_t i;
 	int saved_errno;
+	int signalled = 0;
 	enum process_presence state;
 
 	if (!snapshot || !validate || !send_signal || sig <= 0) {
@@ -85,12 +86,23 @@ networkmap_signal_snapshot(const struct process_snapshot *snapshot, int sig,
 			errno = saved_errno;
 			return -1;
 		}
+		signalled = 1;
 	}
 
+	/*
+	 * A successful inventory does not mean a refresh happened: every
+	 * snapshotted daemon may have exited between the scan and its signal.
+	 * Let the caller rescan and start a replacement when the generation is gone.
+	 */
+	if (!signalled) {
+		errno = ESRCH;
+		return -1;
+	}
 	return 0;
 }
 
 
+#define NETWORKMAP_REFRESH_RETRY_ATTEMPTS 3
 #define NETWORKMAP_START_INITIAL_WAIT_SECONDS 1
 #define NETWORKMAP_START_RETRY_WAIT_SECONDS 1
 #define NETWORKMAP_START_PROBE_ATTEMPTS 4

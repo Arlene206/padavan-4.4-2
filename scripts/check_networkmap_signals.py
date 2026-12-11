@@ -491,6 +491,14 @@ assert "networkmap_action_for_presence(state)" in restart
 assert "networkmap_signal_snapshot(&snapshot, SIGUSR1" in restart
 assert "killall" not in restart and "pids(" not in restart
 assert "start_networkmap_unlocked(0);" in restart
+assert "NETWORKMAP_REFRESH_RETRY_ATTEMPTS 3" in daemon_policy
+assert "for (attempt = 0; attempt < NETWORKMAP_REFRESH_RETRY_ATTEMPTS; attempt++)" in restart
+assert "if (saved_errno != ESRCH)" in restart
+refresh_signal = function_body(daemon_policy, "networkmap_signal_snapshot(")
+assert "int signalled = 0;" in refresh_signal
+assert "signalled = 1;" in refresh_signal
+assert "if (!signalled)" in refresh_signal
+assert "errno = ESRCH;" in refresh_signal
 assert "start_networkmap(0);" not in restart
 assert "start_networkmap(1);" in services
 boot_start = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
@@ -512,6 +520,8 @@ assert "PROCESS_PRESENCE_UNKNOWN" in daemon_test
 assert "networkmap_start_postcondition(0, PROCESS_PRESENCE_RUNNING)" in daemon_test
 assert "networkmap_start_postcondition(0, PROCESS_PRESENCE_UNKNOWN)" in daemon_test
 assert "EACCES" in daemon_test and "EPERM" in daemon_test and "ESRCH" in daemon_test
+assert "fake.signal_attempt_count == 2" in daemon_test
+assert "fake.signalled_pids[0] == 202" in daemon_test
 
 # A single lifecycle lock spans every externally callable networkmap transition.
 assert '#include "networkmap_lifecycle_lock.h"' in services

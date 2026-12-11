@@ -1,3 +1,11 @@
+## 2026-12-11 — Retry networkmap refresh when the snapshotted daemon generation exits
+
+- The identity-bound refresh helper preflighted each PID/start-time correctly, but returned success when every revalidated process had disappeared or every targeted `kill(SIGUSR1)` lost the race with exit (ESRCH). In that window no daemon received the refresh and `restart_networkmap()` falsely reported success while the map worker could be absent.
+- The helper now reports ESRCH when zero signals were delivered. The lifecycle-locked restart path performs a bounded three-attempt fresh inventory: a confirmed ABSENT state starts a replacement through the existing checked startup path; RUNNING receives a new identity-bound signal; UNKNOWN still aborts without signalling. A continuously churning generation fails with EAGAIN instead of claiming refresh success.
+- Extended the GNU89 sanitizer policy regression for all-ABSENT revalidation, ESRCH on every signal, and mixed ESRCH plus a successful signal to another live process. The networkmap Actions workflow already watches these production, test, policy and checker paths; exact-head Actions results are pending.
+
+---
+
 ## 2026-12-11 — Preserve atomic kernel callers in NVRAM compaction
 
 - A compatibility review caught that `nvram_set()` is exported to kernel modules. Replacing its original `GFP_ATOMIC` compaction scratch allocation with unconditional `vmalloc` would introduce a sleep into an API whose existing implementation was deliberately non-sleeping.

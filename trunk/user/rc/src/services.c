@@ -1084,37 +1084,49 @@ restart_networkmap_unlocked(void)
 	struct process_snapshot snapshot;
 	enum process_presence state;
 	enum networkmap_daemon_action action;
-	int scan_error;
-	int result;
-	int saved_errno;
+	int scan_error, result, saved_errno, attempt;
 
-	state = process_inventory_scan("networkmap", &snapshot);
-	action = networkmap_action_for_presence(state);
-	if (action == NETWORKMAP_DAEMON_ABORT) {
-		scan_error = snapshot.error > 0 ? snapshot.error : EIO;
+	/*
+	 * A daemon can exit after the first inventory but before its identity-
+	 * bound SIGUSR1. If every snapshotted generation vanished, rescan instead
+	 * of reporting a successful refresh that never reached a process.
+	 */
+	for (attempt = 0; attempt < NETWORKMAP_REFRESH_RETRY_ATTEMPTS; attempt++) {
+		state = process_inventory_scan("networkmap", &snapshot);
+		action = networkmap_action_for_presence(state);
+		if (action == NETWORKMAP_DAEMON_ABORT) {
+			scan_error = snapshot.error > 0 ? snapshot.error : EIO;
+			process_snapshot_release(&snapshot);
+			errno = scan_error;
+			logmessage(LOGNAME,
+				   "networkmap restart aborted: process inventory unknown (errno=%d)",
+				   scan_error);
+			return -1;
+		}
+		if (action == NETWORKMAP_DAEMON_START) {
+			process_snapshot_release(&snapshot);
+			return start_networkmap_unlocked(0);
+		}
+
+		result = networkmap_signal_snapshot(&snapshot, SIGUSR1,
+						    networkmap_validate_identity,
+						    networkmap_send_signal, NULL);
+		saved_errno = errno;
 		process_snapshot_release(&snapshot);
-		errno = scan_error;
-		logmessage(LOGNAME, "networkmap restart aborted: process inventory unknown (errno=%d)",
-			   scan_error);
-		return -1;
-	}
-	if (action == NETWORKMAP_DAEMON_START) {
-		process_snapshot_release(&snapshot);
-		return start_networkmap_unlocked(0);
-	}
-
-	result = networkmap_signal_snapshot(&snapshot, SIGUSR1,
-					    networkmap_validate_identity,
-					    networkmap_send_signal, NULL);
-	saved_errno = errno;
-	process_snapshot_release(&snapshot);
-	if (result != 0) {
-		errno = saved_errno ? saved_errno : EIO;
-		logmessage(LOGNAME, "networkmap refresh signal failed (errno=%d)", errno);
-		return -1;
+		if (result == 0)
+			return 0;
+		if (saved_errno != ESRCH) {
+			errno = saved_errno > 0 ? saved_errno : EIO;
+			logmessage(LOGNAME,
+				   "networkmap refresh signal failed (errno=%d)", errno);
+			return -1;
+		}
 	}
 
-	return 0;
+	errno = EAGAIN;
+	logmessage(LOGNAME,
+		   "networkmap restart could not refresh a stable process generation");
+	return -1;
 }
 
 /*
