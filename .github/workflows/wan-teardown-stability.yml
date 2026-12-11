@@ -234,7 +234,7 @@ jobs:
           remove_bridge = bridge_cleanup.index("ret = br_add_del_bridge(", failed_detach)
           assert detach_pos < failed_detach < skip_remove < remove_bridge
 
-          full_restart = function_body(source, "full_restart_wan(void)")
+          full_restart = function_body(source, "full_restart_wan_with_start_status(int *wan_start_status_out)")
           wan_bridge_call = full_restart.index("status = disassembly_bridges_wan();")
           wan_bridge_gate = full_restart.index("if (status != 0)", wan_bridge_call)
           wan_bridge_log = full_restart.index("WAN bridge teardown failed (status=%d)", wan_bridge_gate)
@@ -243,7 +243,7 @@ jobs:
           lan_bridge_gate = full_restart.index("if (status != 0)", lan_bridge_call)
           lan_bridge_log = full_restart.index("LAN bridge VLAN setup failed (status=%d)", lan_bridge_gate)
           lan_bridge_return = full_restart.index("return status;", lan_bridge_log)
-          wan_start_pos = full_restart.index("status = start_wan();")
+          wan_start_pos = full_restart.index("wan_start_status = start_wan();")
           assert (wan_bridge_call < wan_bridge_gate < wan_bridge_log < wan_bridge_return <
                   lan_bridge_call < lan_bridge_gate < lan_bridge_log < lan_bridge_return < wan_start_pos)
           ppp_cleanup_helper = function_body(source, "stop_pppoe_mwan_interfaces(void)")
