@@ -127,6 +127,83 @@ grep -Fqx 'ip rule del prio 100' "$XTUN_NETWORK_LOG" ||
     fail "net_start removed the unrelated xTun2 policy rule"
 unset XTUN_IP_RULE_LIST
 echo "xTun policy cleanup matches complete route-table names: PASS"
+# Existing chains must never be flushed while a parent hook remains attached.
+# The create failure is expected for an existing chain; a failed detach is not.
+: > "$XTUN_NETWORK_LOG"
+iptables() {
+    printf 'iptables %s\n' "$*" >> "$XTUN_NETWORK_LOG"
+    case "$*" in
+        "-t nat -N xTun") return 1 ;;
+        "-t nat -S")
+            printf '%s\n' '-N xTun' '-A POSTROUTING -j xTun'
+            return 0
+            ;;
+        "-t nat -D POSTROUTING -j xTun") return 65 ;;
+    esac
+    return 0
+}
+if net_start; then
+    fail "net_start hid a failed NAT hook detach"
+else
+    network_status=$?
+    [ "$network_status" -eq 65 ] || fail "net_start changed NAT hook detach status to $network_status"
+fi
+! grep -Fq 'iptables -t nat -F xTun' "$XTUN_NETWORK_LOG" ||
+    fail "net_start flushed NAT chain while POSTROUTING still referenced it"
+! grep -Fq 'iptables -t nat -Z xTun' "$XTUN_NETWORK_LOG" ||
+    fail "net_start zeroed NAT chain while POSTROUTING still referenced it"
+! grep -Fq 'iptables -t nat -A xTun' "$XTUN_NETWORK_LOG" ||
+    fail "net_start appended to NAT chain after detach failed"
+
+: > "$XTUN_NETWORK_LOG"
+iptables() {
+    printf 'iptables %s\n' "$*" >> "$XTUN_NETWORK_LOG"
+    case "$*" in
+        "-N xTun") return 1 ;;
+        "-t filter -S")
+            printf '%s\n' '-N xTun' '-A FORWARD -j xTun'
+            return 0
+            ;;
+        "-t filter -D FORWARD -j xTun") return 66 ;;
+    esac
+    return 0
+}
+if net_start; then
+    fail "net_start hid a failed filter hook detach"
+else
+    network_status=$?
+    [ "$network_status" -eq 66 ] || fail "net_start changed filter hook detach status to $network_status"
+fi
+! grep -Fq 'iptables -t filter -F xTun' "$XTUN_NETWORK_LOG" ||
+    fail "net_start flushed filter chain while FORWARD still referenced it"
+! grep -Fq 'iptables -t filter -Z xTun' "$XTUN_NETWORK_LOG" ||
+    fail "net_start zeroed filter chain while FORWARD still referenced it"
+
+: > "$XTUN_NETWORK_LOG"
+iptables() {
+    printf 'iptables %s\n' "$*" >> "$XTUN_NETWORK_LOG"
+    case "$*" in
+        "-t mangle -N xTun") return 1 ;;
+        "-t mangle -S")
+            printf '%s\n' '-N xTun' '-A PREROUTING -j xTun' '-A OUTPUT -j xTun'
+            return 0
+            ;;
+        "-t mangle -D PREROUTING -j xTun") return 67 ;;
+    esac
+    return 0
+}
+if net_start; then
+    fail "net_start hid a failed mangle hook detach"
+else
+    network_status=$?
+    [ "$network_status" -eq 67 ] || fail "net_start changed mangle hook detach status to $network_status"
+fi
+! grep -Fq 'iptables -t mangle -F xTun' "$XTUN_NETWORK_LOG" ||
+    fail "net_start flushed mangle chain while PREROUTING still referenced it"
+! grep -Fq 'iptables -t mangle -Z xTun' "$XTUN_NETWORK_LOG" ||
+    fail "net_start zeroed mangle chain while PREROUTING still referenced it"
+echo "xTun network start keeps referenced firewall chains intact after detach failure: PASS"
+
 
 # ACL add/delete must report the first failed entry even when a later
 # operation succeeds; all entries are still attempted for complete rollback.

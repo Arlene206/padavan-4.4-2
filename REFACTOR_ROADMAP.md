@@ -1,6 +1,7 @@
 ## 2026-12-11 — xTun teardown
 
-- net_stop first-error checks and CLI exit propagation are in place. net_start now compares complete lookup-table tokens; regression prevents xTun cleanup from deleting xTun_backup/xTun2 rules. The 51b CLI fixture exposed inherited fail-NVRAM env in the successful-stop subprocess; this follow-up isolates that environment. Exact a92 xTun/XY checks pending.
+- xTun first-error teardown/CLI status and exact policy-table matching pass on 9af4e1c. net_start is hardened against flushing reused NAT/filter/mangle chains when parent-hook detach fails; NAT/filter/mangle fault-injection regressions were added. Exact-head checks pending. XY-C1 watches trunk/user/xTun/**; firmware L3 not yet verified.
+
 ---
 
 ## 2026-12-11 — Storage hotplug mount-source identity

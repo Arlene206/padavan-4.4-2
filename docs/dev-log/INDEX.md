@@ -1,3 +1,10 @@
+## 2026-12-11 rolling-window rotation
+
+- [part-076.md](2026/12/part-076.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-10 — Harden Samba patch-failure regression fixture** through **2026-12-11 — Close BCrelay daemon handshake and verify exact-source XY-C1 L3**; 94284 UTF-8 bytes; Git blob `152a56485cad68a431368b031c8013d9f40c437c`.
+- The pre-rotation root `dev_log.md` contained 120 complete records (source blob `342e803252c8c4611c8114661f39f41dcff8ef98`). The oldest 100 records are archived without rewriting; root retains the newest 20 complete records.
+
+| `docs/dev-log/2026/12/part-076.md` | 100 | 2026-12-10 — Harden Samba patch-failure regression fixture → 2026-12-11 — Close BCrelay daemon handshake and verify exact-source XY-C1 L3 | 94284 | `152a56485cad68a431368b031c8013d9f40c437c` |
+
 ## 2026-12-10 rolling-window rotation — second batch
 
 - [part-075.md](2026/12/part-075.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-10 — Protect LAN shared direct classless defaults during deconfig** through **2026-12-10 — Stop Samba builds when source patches fail to apply**; 137301 UTF-8 bytes; Git blob `46c11dbbc359ae56078c0996bf937de9ccef16ba`.

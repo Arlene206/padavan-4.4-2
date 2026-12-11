@@ -146,28 +146,48 @@ net_start() {
         printf '0\n' > "$f" || return $?
     done
 
-    if ! iptables -t nat -N "$CHAIN" >/dev/null 2>&1; then
-        iptables -t nat -D POSTROUTING -j "$CHAIN" >/dev/null 2>&1 || :
-        iptables -t nat -F "$CHAIN" || return $?
-        iptables -t nat -Z "$CHAIN" || return $?
+    if iptables -t nat -N "$CHAIN" >/dev/null 2>&1; then
+        :
+    else
+        xtun_start_create_status=$?
+        if xtun_start_chain_exists nat "$CHAIN"; then
+            xtun_start_reset_existing_chain nat "$CHAIN" POSTROUTING || return $?
+        else
+            xtun_start_chain_status=$?
+            [ "$xtun_start_chain_status" -eq 1 ] && return "$xtun_start_create_status"
+            return "$xtun_start_chain_status"
+        fi
     fi
     iptables -t nat -A "$CHAIN" -o "$IFACE" -j MASQUERADE || return $?
     iptables -t nat -A POSTROUTING -j "$CHAIN" || return $?
 
-    if ! iptables -N "$CHAIN" >/dev/null 2>&1; then
-        iptables -D FORWARD -j "$CHAIN" >/dev/null 2>&1 || :
-        iptables -F "$CHAIN" || return $?
-        iptables -Z "$CHAIN" || return $?
+    if iptables -N "$CHAIN" >/dev/null 2>&1; then
+        :
+    else
+        xtun_start_create_status=$?
+        if xtun_start_chain_exists filter "$CHAIN"; then
+            xtun_start_reset_existing_chain filter "$CHAIN" FORWARD || return $?
+        else
+            xtun_start_chain_status=$?
+            [ "$xtun_start_chain_status" -eq 1 ] && return "$xtun_start_create_status"
+            return "$xtun_start_chain_status"
+        fi
     fi
     iptables -I "$CHAIN" 1 -i "$IFACE" -m state --state RELATED,ESTABLISHED -j ACCEPT || return $?
     iptables -I "$CHAIN" 1 -o "$IFACE" -j ACCEPT || return $?
     iptables -I FORWARD -j "$CHAIN" || return $?
 
-    if ! iptables -t mangle -N "$CHAIN" >/dev/null 2>&1; then
-        iptables -t mangle -D PREROUTING -j "$CHAIN" >/dev/null 2>&1 || :
-        iptables -t mangle -D OUTPUT -j "$CHAIN" >/dev/null 2>&1 || :
-        iptables -t mangle -F "$CHAIN" || return $?
-        iptables -t mangle -Z "$CHAIN" || return $?
+    if iptables -t mangle -N "$CHAIN" >/dev/null 2>&1; then
+        :
+    else
+        xtun_start_create_status=$?
+        if xtun_start_chain_exists mangle "$CHAIN"; then
+            xtun_start_reset_existing_chain mangle "$CHAIN" PREROUTING OUTPUT || return $?
+        else
+            xtun_start_chain_status=$?
+            [ "$xtun_start_chain_status" -eq 1 ] && return "$xtun_start_create_status"
+            return "$xtun_start_chain_status"
+        fi
     fi
     ipset -N "$SETNAME" iphash -exist || return $?
     iptables -t mangle -A "$CHAIN" -m set --match-set "$SETNAME" dst -j MARK --set-mark "$FWMARK" || return $?
@@ -218,6 +238,38 @@ net_start() {
     fi
 
     ip route flush cache || return $?
+    return 0
+}
+
+# Return 0 when the requested chain is present, 1 only when a successful
+# ruleset snapshot proves it is absent, and propagate inventory failures.
+xtun_start_chain_exists() {
+    xtun_start_table=$1
+    xtun_start_chain=$2
+    xtun_start_rules=$(iptables -t "$xtun_start_table" -S) || return $?
+    if xtun_iptables_line_present "$xtun_start_rules" "-N $xtun_start_chain"; then
+        return 0
+    else
+        xtun_start_match_status=$?
+        [ "$xtun_start_match_status" -eq 1 ] && return 1
+        return "$xtun_start_match_status"
+    fi
+}
+
+# Reusing a chain is safe only after every parent hook is confirmed detached.
+# A failed detach must never be followed by a flush of the live chain.
+xtun_start_reset_existing_chain() {
+    xtun_start_table=$1
+    xtun_start_chain=$2
+    xtun_start_parent_one=$3
+    xtun_start_parent_two=${4:-}
+
+    xtun_remove_iptables_jump "$xtun_start_table" "$xtun_start_parent_one" || return $?
+    if [ -n "$xtun_start_parent_two" ]; then
+        xtun_remove_iptables_jump "$xtun_start_table" "$xtun_start_parent_two" || return $?
+    fi
+    iptables -t "$xtun_start_table" -F "$xtun_start_chain" || return $?
+    iptables -t "$xtun_start_table" -Z "$xtun_start_chain" || return $?
     return 0
 }
 
