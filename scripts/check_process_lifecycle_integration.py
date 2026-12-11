@@ -3525,7 +3525,7 @@ unlock = firewall_restart_compact.rindex("miniupnpd_lifecycle_lock_finish(")
 assert lock < scan < preflight < restore < refresh < aggregate < unlock
 
 for signature in (
-    "full_restart_wan(void)",
+    "full_restart_wan_with_start_status(int *wan_start_status_out)",
     "try_wan_reconnect(int try_use_modem, long pause_in_seconds)",
     "manual_wan_disconnect(void)",
     "get_wan_ip4(int only_broadband_wan)",
