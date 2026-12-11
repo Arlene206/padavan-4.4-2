@@ -1,3 +1,13 @@
+## 2026-12-11 — Align IPTV checker and handoff contracts with live source
+
+- Exact Process run #48779658550 on `55fb760abb4f2b554a912cf3058431b91adb7139` passed the revised LAN start-order check and then failed at the following IPTV contract: current code assigns `bridge_config_status=config_bridge(is_ap_mode)`, copies it to `operation_status` and records the first error. Replace the stale direct-assignment assertion with this normalized actual sequence.
+- Exact AI run #48779930909 on `0382b48e77e379d7603411220f32ef065fb2f9d5` found that the handoff needed the canonical `# Cross-session execution mandate` header and phrase `one atomic main commit` plus the required task, verification and next-action sections. Restore those rather than weakening the validator.
+- XY-C1 run #48778365064 on production SHA `1a9f74aec0aadae4cc0e21a6fa53d44b99f79515` completed SUCCESS: Build, TRX verification and artifact upload all PASS; artifact #16520136547 is non-expired (13,001,553 bytes). Firmware CI L3 PASS; router L4 NOT VERIFIED.
+- Parent SHA: `0382b48e77e379d7603411220f32ef065fb2f9d5`. The corrected Process and AI checks for this commit are pending. No local compile or physical test claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Restore mandatory handoff checkpoint and record XY-C1 L3
 
 - Exact-head AI handoff run #48779658480 failed because the R18 handoff dropped the protocol-mandated `Mandatory handoff checkpoint` section and its explicit “document edit is conditional” rule. Restore the required contract and record the newly completed firmware validation without changing production sources.

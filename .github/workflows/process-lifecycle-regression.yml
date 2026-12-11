@@ -3032,7 +3032,8 @@ jobs:
           assert "operation_status = config_bridge(is_ap_mode);" in start_lan
           start_lan_compact = "".join(start_lan.split())
           assert "operation_status=config_bridge(is_ap_mode);start_status=rc_first_service_start_status(start_status,operation_status);returnstart_status;" in start_lan_compact
-          assert "operation_status = config_bridge(is_ap_mode);" in iptv
+          iptv_compact = "".join(iptv.split())
+          assert "bridge_config_status=config_bridge(is_ap_mode);operation_status=bridge_config_status;start_status=rc_first_service_start_status(start_status,operation_status);" in iptv_compact
           assert "return rc_first_service_start_status(start_status, operation_status);" in iptv
           assert "return rc_first_service_start_status(start_status, stop_status);" in iptv
           assert "test_first_failure_is_returned_after_all_operations" in bridge_regression

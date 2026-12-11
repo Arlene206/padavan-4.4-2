@@ -1,11 +1,11 @@
-<!-- SESSION-UPDATE-2026-12-11-R18 -->
-# 2026-12-11 Session Handoff (R38; repair Process workflow and verify IPTV build)
+<!-- SESSION-UPDATE-2026-12-11-R20 -->
+# 2026-12-11 Session Handoff (R40; stabilize IPTV and AI handoff contracts)
 
-## Cross-session execution mandate
-- This repository is one continuous development effort. Recover once, then execute; do not repeat closed audits.
-- All engineering changes and commits stay on `main`. No development branches, pull requests, force-push or changes to the frozen backup.
-- Multi-file changes use Git blobs, one complete tree, one atomic commit, then a non-forced expected-SHA update of `main`.
-- Finish a safe slice before context exhaustion and leave the exact first next action. Do not ask the user what to do next.
+# Cross-session execution mandate
+- This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
+- All engineering changes and commits stay on `main`; keep the frozen backup immutable. Do not create development branches or pull requests, force-push, or merge the archive.
+- Every multi-file logical slice uses Git data APIs to create all blobs, one complete tree, and one atomic main commit, followed by a non-forced expected-SHA compare-and-swap of `main`.
+- Finish a safe slice before context exhaustion, record its exact commit/tests/CI, and leave one concrete next action. Do not ask the user what to do next.
 
 ## Mandatory handoff checkpoint
 - Every session MUST inspect the live repository state, this handoff, the roadmap and relevant exact-head Actions before ending.
@@ -14,29 +14,36 @@
 - If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
 
 ## Current repository state
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Active production IPTV source baseline: `1a9f74aec0aadae4cc0e21a6fa53d44b99f79515`.
-- Current main before this correction: `3a99deeb042d5bd580616ab77799b2c3583ac06a`.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, delete, rename, recreate, rebase, merge or prune it.
-- Startup recovery and branch comparison were completed earlier; do not repeat the broad audit.
+- Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
+- Main before this commit: `0382b48e77e379d7603411220f32ef065fb2f9d5`.
+- Production IPTV bridge-readiness source baseline: `1a9f74aec0aadae4cc0e21a6fa53d44b99f79515`.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; owner-designated read-only. Never modify/delete/rename/recreate/rebase/merge/prune it.
+- Startup recovery and branch comparison were completed earlier in this continuous effort. Do not repeat broad startup audits.
 - Legacy PR #1 is closed and unmerged. Do not resume it or create another PR.
-- No local checkout/compiler test, target firmware build, or router test was performed in this environment.
+- No local checkout, local compile, cross-compile, or physical router test was performed in this environment.
 
-## Active IPTV bridge-readiness work
-- Production commit `a67937990a80ed49e7a2d9a00468a2dd1f9c733c` gated proxy startup on bridge-configuration success and live LAN readiness. Follow-up production commit `1a9f74aec0aadae4cc0e21a6fa53d44b99f79515` added the live readiness gate to standalone WAN-triggered udpxy/xupnpd starts.
-- Exact production-SHA checks on `1a9f74a`: WAN route #48778364822, AP/router #48778364857, HTTPD #48778365006, WAN DHCP #48778364861, DNSMasq #48778364838, XUPnPD storage #48778364874, startup wait #48778364940, Firewall #48778364909, Process inventory #48778364856, MiniUPnP #48778365083, USB hotplug #48778364953, and NVRAM audit #48778364852 PASS.
-- XY-C1 validation #48778365064 on exact production SHA `1a9f74aec0aadae4cc0e21a6fa53d44b99f79515` is now COMPLETED/SUCCESS. The `Build XY-C1`, `Verify TRX output` and artifact upload steps all returned SUCCESS; non-expired artifact #16520136547 (`XY-C1-firmware-1a9f74aec0aadae4cc0e21a6fa53d44b99f79515`, 13,001,553 bytes) is available. Firmware CI L3 is PASS for this exact production SHA; physical-router L4 remains NOT VERIFIED.
-- Test-only commit `ae3ee999881e6d76c9913547a9e3a8eed9a5ca3b` updated Process integration checks for the three-argument standalone IGMP helper and startup bridge-readiness guard. HTTPD #48778594844 and LLTD #48778594733 PASS; Process #48778594881 failed in its inline LAN startup source-contract assertion at line 310.
-- Follow-up test/documentation commit `3a99deeb042d5bd580616ab77799b2c3583ac06a` attempted to replace the brittle assertion with a normalized config→aggregate→return order check, but its heredoc assertion missed YAML block indentation. Workflow-file validation #48779499661 therefore failed before a job was created. Commit `55fb760abb4f2b554a912cf3058431b91adb7139` restores indentation. On exact SHA `55fb760`, AI handoff check #48779658480 failed because this handoff omitted the mandatory end-of-session checkpoint section (rather than due to the newly fixed source check); the exact-head Process run #48779658550 is still IN_PROGRESS at the checkpoint poll.
-- Production source has not been locally compiled. Physical router L4 remains NOT VERIFIED.
+## Active task
+- Close two exact-source CI regressions caused by stale checker/documentation contracts; no production C behavior is changed in this slice.
+- Production IPTV source commits `a67937990a80ed49e7a2d9a00468a2dd1f9c733c` and `1a9f74aec0aadae4cc0e21a6fa53d44b99f79515` enforce bridge configuration success and confirmed live LAN readiness before starting bridge-bound IPTV listeners. Router restart preserves the real bridge config status; AP boot/restart and standalone WAN-triggered starts check the live readiness gate.
+- Checker commit `ae3ee999881e6d76c9913547a9e3a8eed9a5ca3b` updated standalone IGMP call/readiness source contracts. Its exact Process run #48778594881 then exposed another stale LAN startup assertion.
+- Test-only commit `3a99deeb042d5bd580616ab77799b2c3583ac06a` introduced an indentation error in the workflow heredoc; workflow-file validation #48779499661 failed before a job was created.
+- Test-only commit `55fb760abb4f2b554a912cf3058431b91adb7139` fixed that indentation and normalized the LAN start-result assertion. Its exact Process run #48779658550 reached the next stale IPTV assertion: the implementation assigns `bridge_config_status = config_bridge(is_ap_mode)`, then copies it to `operation_status` and aggregates it. The checker had incorrectly expected a direct `operation_status = config_bridge(...)` assignment. This commit aligns that check with the actual order.
+- AI handoff run #48779658480 failed because the handoff omitted the mandated checkpoint block. Follow-up AI run #48779930909 confirmed that the handoff also must retain the exact `# Cross-session execution mandate` heading and required phrase `one atomic main commit`, plus the canonical Active task / Verification boundary / Exact first action headings. This version restores those contracts.
+- XY-C1 run #48778365064 on exact production SHA `1a9f74aec0aadae4cc0e21a6fa53d44b99f79515` is COMPLETED/SUCCESS. Build XY-C1, TRX output verification and artifact upload all succeeded; non-expired artifact #16520136547 (`XY-C1-firmware-1a9f74aec0aadae4cc0e21a6fa53d44b99f79515`, 13,001,553 bytes) is available. Firmware CI L3 PASS for that production SHA; physical-router L4 remains NOT VERIFIED.
 
-## Exact first actions
-1. Fetch live `main` and exact-head push Actions for this handoff correction. Verify AI #48779658480 and Process #48779658550 on their new exact SHA; diagnose the first remaining causal failure.
-2. Firmware CI L3 is already PASS for production SHA `1a9f74a` (Build, TRX verification and artifact upload all SUCCESS; artifact #16520136547). Do not claim physical-router L4.
-3. After those gates close, inspect a distinct, caller-backed P1 service/network defect from `REFACTOR_ROADMAP.md`; do not reopen the completed WDS/APCLI/DBDC review.
-4. Continue atomic direct-to-main commits with expected-SHA protection. Keep the backup immutable and never equate host-only checks with firmware or hardware validation.
+## Verification boundary
+- Exact production-SHA 1a9f74a checks: WAN route #48778364822, AP/router #48778364857, HTTPD #48778365006, WAN DHCP #48778364861, DNSMasq #48778364838, XUPnPD storage #48778364874, startup wait #48778364940, Firewall #48778364909, Process inventory #48778364856, MiniUPnP #48778365083, USB hotplug #48778364953, and NVRAM audit #48778364852 all PASS.
+- Exact production-SHA XY-C1 #48778365064 is fully SUCCESS (Build + TRX + artifact upload); firmware CI L3 PASS, router L4 NOT VERIFIED.
+- Test-only SHA 55fb760 Process #48779658550 FAIL at the stale direct-assignment IPTV source assertion; this commit replaces it with a normalized check of the actual bridge-config → status-copy → first-error aggregation sequence.
+- AI handoff #48779930909 FAIL at the missing exact continuous-execution contract; this commit restores the required header, phrase, checkpoint and canonical sections. Its exact-head rerun is pending.
+- Prior workflow syntax check #48779499661 failed because of the temporary YAML indentation defect in 3a99de; 55fb760 restored it. Workflow file-size guard #48779658545 PASS on 55fb760.
+- No local compile, runtime or physical-router test is claimed.
 
-## Documentation boundaries
-- Replace this handoff only when the active task, validation boundary or first action materially changes.
-- `dev_log.md` remains newest-first and must stay within its 20–119 record rolling window and size limit.
-- `REFACTOR_ROADMAP.md` remains the module dashboard; do not rewrite it for routine SHA/CI synchronization.
+## Exact first action for the next GPT
+1. Fetch live `main` and exact-head push Actions for this commit. Verify the Process lifecycle and AI handoff runs; diagnose their first remaining causal failure rather than broadly re-auditing finished work.
+2. If those checks pass, select a distinct caller-backed P1 lifecycle/network defect from `REFACTOR_ROADMAP.md`; do not reopen completed IPTV, PPPoE-MWAN, or wireless WDS/APCLI/DBDC reviews without new evidence.
+3. Preserve atomic full-tree commits, expected-SHA non-forced main updates, exact SHA reporting and the frozen backup. Record firmware L3 only for an exact production source with Build/TRX/artifact success; no hardware L4 without a physical test.
+
+## Whole-repository module status
+- `REFACTOR_ROADMAP.md` is the dashboard and priority queue; preserve its full status matrix and hard size limit.
+- `dev_log.md` is newest-first. Keep the root log between 20 and 119 complete entries and preserve the archive index/immutable batch rules.
