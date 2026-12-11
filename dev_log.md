@@ -1,3 +1,13 @@
+## 2026-12-11 — Make LAN restart abort before bridge teardown when any stop is unconfirmed
+
+- `9b1d69e` adds DNSMasq stop-status + tri-state process-presence gating before `stop_lan()`; `cfb0b0f` adds a MiniUPnP stop gate; `038102f` adds checked first-error gating for logger/LLTD/infosvr/networkmap and a GNU89/ASan/UBSan runtime policy regression.
+- `6337774` and `0b495ed` correct source-check scopes exposed by the new early-abort branches. `9c75490` scopes Process lifecycle restore-gate lookup to the original LAN teardown rollback.
+- `a1fed90` initially added a direct MiniUPnP restart to DNSMasq-stop abort; source review showed `restart_vpn_server()` already restores firewall and MiniUPnP under the lifecycle lock, with UPnP start gated by firewall success. `647d114` removes the unsafe redundant direct call and pins the no-bypass rule in the DNSMasq checker.
+- On source SHA `647d114af7ef5a402d7c311f09250da8e13b20da`, DNSMasq #48738812030, Process inventory #48738812337, WAN DHCP #48738811943, WAN route #48738811878, HTTPD #48738811927, Firewall Startup #48738812203, wireless radio #48738812379 and AP/router #48738811929 PASS. Process lifecycle #48738812281 and NVRAM #48738812217 were still running; XY-C1 #48738811886 Build in progress, TRX/artifact pending. No L3 or physical L4 claim.
+- Follow-up: poll exact-head runs; continue only on a distinct caller-backed failure in PID 1 startup or service lifecycle.
+
+---
+
 ## 2026-12-11 — Make GPIO button transitions fail closed and report action failures
 
 - `43bb70147e5424033cdab01247c44f8b5432c17b` captures and logs nonzero results from WAN disconnect/reconnect/toggle and shutdown actions.

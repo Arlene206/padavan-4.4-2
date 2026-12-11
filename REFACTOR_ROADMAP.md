@@ -1,3 +1,12 @@
+## 2026-12-11 — LAN restart now fails closed across all interface-bound stop stages
+
+- Production source SHA `647d114af7ef5a402d7c311f09250da8e13b20da` adds ordered stop-result gates for optional LAN daemons, MiniUPnP and DNSMasq before bridge teardown. A failed/unknown stop aborts before interface changes and restores only components whose stop was confirmed.
+- Regression policy `lan_restart_policy.h` covers logger/LLTD/infosvr/networkmap first-error selection; its GNU89/ASan/UBSan test is part of DNSMasq lifecycle workflow. Exact DNSMasq #48738812030 and Process inventory #48738812337 PASS; WAN DHCP #48738811943, WAN route #48738811878, HTTPD #48738811927, Firewall Startup #48738812203, wireless radio #48738812379 and AP/router #48738811929 also PASS on this SHA.
+- Process lifecycle #48738812281 and NVRAM #48738812217 were still running at last poll. XY-C1 #48738811886 had Build in progress and TRX/artifact pending; L3 is NOT VERIFIED until all three steps pass on this same source SHA. Hardware L4 is NOT VERIFIED.
+- Important rollback constraint: `restart_vpn_server()` owns firewall + MiniUPnP restoration and only enables UPnP after a successful firewall update. Do not add an unconditional `start_upnp()` to bypass this safety gate.
+- Next: poll the three exact-head runs, then continue a distinct P1 RC/PID 1 or service-lifecycle caller only if a concrete status-propagation defect is found.
+
+---
 ## 2026-12-10 — PID 1 notification queue race fixed; XY-C1 L3 verified
 
 - Production fix `4a76ac4ced37e667e73154d4a958b7e11c374e58` serializes PID 1 queue-marker validation/removal under the `DIR_RC_INCOMPLETE` producer flock, preventing a new enqueue from being coalesced into a marker just before PID 1 removes it. Lock is released before dispatch; failures fail closed.
