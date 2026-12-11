@@ -133,6 +133,17 @@ main(void)
 	assert(!storage_ejected_disk_or_partition("mmcblk0p01", "mmcblk0", 1));
 	assert(!storage_ejected_disk_or_partition("mmcblk0p", "mmcblk0", 1));
 	assert(!storage_ejected_disk_or_partition("mmcblk01p1", "mmcblk0", 1));
+	assert(strcmp(storage_ejected_mount_device_partition_name("/dev/sda1"),
+		      "sda1") == 0);
+	assert(strcmp(storage_ejected_mount_device_partition_name("/dev/mmcblk0p2"),
+		      "mmcblk0p2") == 0);
+	assert(storage_ejected_mount_device_partition_name(NULL) == NULL);
+	assert(storage_ejected_mount_device_partition_name("") == NULL);
+	assert(storage_ejected_mount_device_partition_name("none") == NULL);
+	assert(storage_ejected_mount_device_partition_name("proc") == NULL);
+	assert(storage_ejected_mount_device_partition_name("tmpfs") == NULL);
+	assert(storage_ejected_mount_device_partition_name("/dev") == NULL);
+	assert(storage_ejected_mount_device_partition_name("/dev/") == NULL);
 	assert(storage_ejected_mount_matches_disk("/dev/sda12", "sda"));
 	assert(!storage_ejected_mount_matches_disk("/dev/sda0", "sda"));
 	assert(!storage_ejected_mount_matches_disk("/dev/sda01", "sda"));

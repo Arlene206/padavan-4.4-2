@@ -255,6 +255,15 @@ storage_ejected_disk_matches_request(const char *requested, const char *candidat
 	return candidate && *candidate && strcmp(requested, candidate) == 0;
 }
 
+/* Return a /dev/ source's inventory name; pseudo-filesystems are not disks. */
+static const char *
+storage_ejected_mount_device_partition_name(const char *device)
+{
+	if (!device || strncmp(device, "/dev/", 5) != 0 || !device[5])
+		return NULL;
+	return device + 5;
+}
+
 /* Match one physical disk and its partition naming scheme without prefix aliases. */
 static int
 storage_ejected_disk_or_partition(const char *candidate, const char *disk,

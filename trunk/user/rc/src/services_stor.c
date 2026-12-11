@@ -5359,9 +5359,16 @@ storage_ejected_swap_file_is_on_ejected_mount(
 			selected_mount = mount;
 	}
 
-	return selected_mount &&
-	       !storage_ejected_partition_is_active(selected_mount->device + 5,
-						     partitions);
+	if (!selected_mount)
+		return 0;
+
+	{
+		const char *device_name =
+			storage_ejected_mount_device_partition_name(selected_mount->device);
+
+		return device_name &&
+		       !storage_ejected_partition_is_active(device_name, partitions);
+	}
 }
 
 static int
