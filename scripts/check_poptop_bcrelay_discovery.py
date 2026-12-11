@@ -368,7 +368,7 @@ def main() -> None:
     if source.index("return 1;", daemon_failure_start) > mainloop_pos:
         raise AssertionError("failed daemonization must return before entering mainloop")
 
-    fork_start = source.index("        pid = fork();")
+    fork_start = source.index("        if (pipe(status_pipe) < 0)")
     fork_end = source.index("\n#endif\n}\n#endif", fork_start)
     fork_body = source[fork_start:fork_end]
     for required in (
