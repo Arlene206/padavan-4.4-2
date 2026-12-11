@@ -1,5 +1,7 @@
 ## 2026-12-11 — Correct BCrelay daemon readiness reader mapping
 
+- CI-only commit `69aebd10503d992dc66b353d1577681f7270f42e` adds a GNU89 syntax-only compile of `bcrelay.c` with `HAVE_FORK` forced, independently compiling the fork fallback rather than relying on the target's selected daemon implementation. Exact-head PoPToP and XY-C1 runs were queued. The R11 AI handoff check #48745264148 failed on the missing literal `one atomic main commit`; the handoff wording was corrected in this checkpoint.
+
 - The vfork/exec path has a close-on-exec status pipe: EOF means successful exec and must be accepted by bcrelay_daemon_read_child_status(). The fork fallback instead requires an explicit errno/zero record; EOF without that record is failure and must be rejected by bcrelay_daemon_read_fork_status().
 - The prior production call sites were reversed, creating both a false daemon-start failure after successful uClinux exec and a false-success possibility when the fork child exited before acknowledging setup.
 - 8a0d6fb7f0974b2e1d8fa172e445eb94d70d60cc separated the source-contract assertions by compile-time branch; 1a264be6348dd8881caca20840970dcfadacb0e6 corrected the production readers. Existing GNU89/ASan/UBSan regression cases cover EOF success, explicit fork acknowledgement, child errno, and unreported child exit.
