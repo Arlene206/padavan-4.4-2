@@ -2960,7 +2960,6 @@ jobs:
           assert 'lan_restart_record_status(&restart_status, "restore LAN bridge forward delay",' in restart
           assert 'br_set_fd(IFNAME_BR, 15));' in restart
           assert 'lan_restart_record_status(&restart_status, "restart WAN after LAN restart",' in restart
-          assert 'full_restart_wan());' in restart
           assert "int wan_restart_status;" in restart
           assert "wan_restart_status = full_restart_wan();" in restart
           assert "vpn_server_restart_wan_allows_start(wan_restart_status)" in restart
