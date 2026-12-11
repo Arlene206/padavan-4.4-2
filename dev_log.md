@@ -2,7 +2,7 @@
 
 - A compatibility review caught that `nvram_set()` is exported to kernel modules. Replacing its original `GFP_ATOMIC` compaction scratch allocation with unconditional `vmalloc` would introduce a sleep into an API whose existing implementation was deliberately non-sleeping.
 - Split the caller contract explicitly: the userspace ioctl SET path runs in process context and opts into vmalloc-backed scratch storage; the exported kernel `nvram_set()` path retains `GFP_ATOMIC` storage. Both paths allocate outside `nvram_lock`, revalidate the arena before copying, and scrub then release scratch memory with the matching allocator.
-- Added allocator-selection regression cases and source checks for both entrypoints so future changes cannot accidentally route the exported API through a sleeping allocation. Exact-SHA validation is pending for this compatibility follow-up.
+- Added allocator-selection regression cases and source checks for both entrypoints so future changes cannot accidentally route the exported API through a sleeping allocation. Exact-SHA NVRAM transaction boundary audit #48710263454 completed PASS, including compaction policy and unlocked snapshot sizing/retry coverage. XY-C1 firmware validation #48710263480 was still IN_PROGRESS at the Build XY-C1 step when this log was updated; TRX verification and artifact upload remained pending.
 
 ---
 

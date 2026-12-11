@@ -1,3 +1,38 @@
+<!-- SESSION-UPDATE-2026-12-11-R5 -->
+## 2026-12-11 会话接力更新（R5；本节优先于下方 R4 及更早记录）
+
+### 分支和项目状态
+- 当前源码/测试 HEAD：`8a64a690e5d184ce75319d65c79cfe956801caa8`（`fix(nvram): preserve atomic kernel caller semantics`）。本次之后如仅有接力文档提交，必须同时注明源码 HEAD 与文档 HEAD。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`，复核未变；严禁推进、重写或 force push。
+- 启动协议、接力记录和 main/backup 状态恢复已在本会话执行一次；新会话不要重复完整启动审计，直接按本节恢复。
+- 所有多文件更改继续先创建完整 blobs + 单个完整 Git tree + 单个 commit，再用 `force:false` 与精确 `expected_sha` 更新 main。不要用逐文件 Contents API 制造半成品提交。
+
+### 本会话源码修复
+- `252cf49619c1fd55c1d19e8a8e746b6bf0545ba0` — `fix(nvram): allocate compaction snapshots outside spinlock`：修复 NVRAM append-only value arena 压缩在持有 `nvram_lock` 时申请大块 `GFP_ATOMIC` 缓冲的问题。先锁内采样 `nvram_offset`，解锁后分配 scratch，再锁内复核容量并完成验证/搬迁；并发增长时擦除、释放并重试。
+- `57403668a15fd92c7b22b66f015d86876781efc0` — `test(nvram): verify sampled-size unlock before vmalloc`：修正静态源码合约，确保断言定位的是采样大小之后的实际解锁点。
+- `8a64a690e5d184ce75319d65c79cfe956801caa8` — `fix(nvram): preserve atomic kernel caller semantics`：兼容性复核发现 `nvram_set()` 是导出的内核 API，不能无条件切换到可能睡眠的 `vmalloc`。现在只有进程上下文中的用户态 ioctl SET 明确允许使用 `vmalloc`；导出的内核 `nvram_set()` 仍使用 `kmalloc(..., GFP_ATOMIC)`。两个分配器路径都在锁外申请、锁内复核/搬迁，并在锁外擦除后通过匹配的 `vfree/kfree` 释放。增加分配器选择、并发容量和源代码顺序回归。
+- 三个提交均按完整 Git tree + 单 commit + expected-SHA 快进更新 main；未更改冻结备份。
+
+### 精确 SHA Actions 状态（源码 SHA 8a64a690）
+- NVRAM transaction boundary audit #48710263454：completed / success。压缩与 flash-capacity policy、unlocked snapshot sizing/retry、并发 commit 等测试均 PASS；raw-userland/kernel boundary 审计输出 `RAW_USERLAND_BYPASS_COUNT=0`、`KERNEL_SOURCE_FILES_SCANNED=44150`、`KERNEL_NVRAM_API_REFERENCE_COUNT=0`、`KERNEL_NVRAM_WRITER_REFERENCE_COUNT=0`，最终审计 PASS。
+- AI handoff documentation contract #48710263665：completed / success。
+- XY-C1 Firmware Validation #48710263480：检查时仍 in_progress，当前停在 `Build XY-C1`；其之前的 host-side 检查均 completed / success。TRX output verification 和 artifact upload 尚 pending，不能声称固件构建已 PASS。后续必须按该 run 的 job/log 确认构建结论与 artifact。
+- 实机路由器 L4 验证仍未完成；CI 不能替代实机验证。
+
+### 已完成事项 / 避免重复
+- NVRAM compaction 的锁外分配、容量复核、分配器兼容和 scratch 擦除已在当前 SHA 有针对性回归与静态审计；除非出现新的失败证据，不要重复重做这项审计。
+- 本会话也检查了 PID 1 启动结果、WAN/firewall gate、service start/stop 结果聚合和 VPN server restart gate；没有基于猜测提交额外修改。
+- VPN server restart 在 AP mode 会提前返回成功。本会话未将其认定为缺陷：还没有证明切换 AP mode 是运行时操作或该转换没有其它服务 teardown。若后续继续该方向，先追踪实际 mode-change caller/重启边界和已有 stop 调用，再决定是否需要修复。
+
+### 下个会话第一项任务
+1. 首先只轮询精确源码 SHA `8a64a690e5d184ce75319d65c79cfe956801caa8` 的 XY-C1 run #48710263480：若失败，查看对应 job logs 并确认是当前补丁引起；若成功，确认 TRX 验证和上传的 artifact 确实存在。不要把 in-progress 当作 PASS。
+2. 随后继续 REFACTOR_ROADMAP 的 P1 RC/WAN/service-lifecycle 工作，优先选择有真实调用链与可复现失败后果的事项；不要重复本节已关闭的 NVRAM compaction、singleton monitor、ESRCH generation 或旧启动审计。
+3. 下一次源码切片仍需修改 → 回归 → 单 commit → exact-SHA Actions；结束前再更新本接力文件，并保留 R4 及其历史内容供追溯。
+
+---
+
+<!-- R4 and older handoff records are retained below for history; R5 above is authoritative. -->
+
 <!-- SESSION-UPDATE-2026-12-10-R4 -->
 ## 2026-12-10 会话接力更新（R4；优先于 R3）
 
