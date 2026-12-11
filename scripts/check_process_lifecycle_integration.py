@@ -2668,17 +2668,16 @@ assert "httpd_lifecycle_lock_finish(lock_fd, status, \"restart\")" in httpd_rest
 assert "PROCESS_PRESENCE_START_ABORT" in watchdog_dnsmasq
 assert "PROCESS_PRESENCE_START_NEW" in watchdog_dnsmasq
 assert "dnsmasq_missing = 0;" in watchdog_dnsmasq
-assert "PROCESS_PRESENCE_START_NOTIFY" in watchdog_start
-assert "PROCESS_PRESENCE_START_NEW" in watchdog_start
 assert "PROCESS_PRESENCE_START_ABORT" in watchdog_start
-assert "if (action == PROCESS_PRESENCE_START_NEW)" in watchdog_start
+assert "already_running = (action == PROCESS_PRESENCE_START_NOTIFY);" in watchdog_start
+assert "if (!already_running)" in watchdog_start
 assert "launch_status = eval(\"/sbin/watchdog\")" in watchdog_start
 assert "if (launch_status != 0)" in watchdog_start
 assert "watchdog launcher failed (status=%d)" in watchdog_start
 assert "watchdog_rollback_failed_start(" in watchdog_start
 assert watchdog_start.count("watchdog_rollback_failed_start(") == 6
 assert "return launch_status;" not in watchdog_start
-assert watchdog_start.index("if (action == PROCESS_PRESENCE_START_NEW)") < watchdog_start.index(
+assert watchdog_start.index("if (!already_running)") < watchdog_start.index(
     "launch_status = eval(\"/sbin/watchdog\")"
 ) < watchdog_start.index("if (launch_status != 0)")
 watchdog_start_stop = c_function_body(
@@ -2720,9 +2719,11 @@ assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in watchdog_start
 assert watchdog_start.count("watchdog_process_scan(&snapshot, &scan_error)") == 1
 assert "process_presence_start_postcondition(launch_status, presence)" in watchdog_start
 assert "presence == PROCESS_PRESENCE_UNKNOWN" in watchdog_start
-assert "cannot verify detached watchdog startup" in watchdog_start
-assert "watchdog daemon did not remain running after launch" in watchdog_start
-assert "refusing watchdog start because process-presence policy is invalid" in watchdog_start
+assert "cannot verify watchdog PID-file readiness" in watchdog_start
+assert "watchdog daemon did not remain ready after launch" in watchdog_start
+assert "refusing watchdog start because process inventory is unknown" in watchdog_start
+assert "watchdog_process_ready_scan(&scan_error)" in watchdog_start
+assert "already_running" in watchdog_start
 assert "start_watchdog()" in watchdog_notify
 assert "pids(" not in watchdog_notify
 assert "process_pidfile_signal(WD_PID_FILE, \"watchdog\", SIGHUP)" in watchdog_notify

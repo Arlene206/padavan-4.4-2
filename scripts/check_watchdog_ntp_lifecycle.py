@@ -417,7 +417,14 @@ for marker in (
     '-1, ETIMEDOUT, "readiness timeout"',
 ):
     assert marker in _start_watchdog, marker
-assert 'return -1;' in _start_watchdog[:_start_watchdog.index('if (action == PROCESS_PRESENCE_START_NEW)')]
+_action_start = _start_watchdog.index(
+    "action = process_presence_start_action_for_state(presence);"
+)
+_abort_gate_end = _start_watchdog.index("already_running =", _action_start)
+_abort_gate = _start_watchdog[_action_start:_abort_gate_end]
+assert "if (action == PROCESS_PRESENCE_START_ABORT)" in _abort_gate
+assert "return -1;" in _abort_gate
+assert "if (!already_running)" in _start_watchdog
 
 
 # Scheduled radio/guest state is committed only after a durable PID 1 queue

@@ -670,7 +670,9 @@ jobs:
           assert watchdog_start.count("watchdog_process_scan(&snapshot, &scan_error)") == 1
           assert "watchdog_process_ready_scan(&scan_error)" in watchdog_start
           assert watchdog_start.count("watchdog_rollback_failed_start(") == 6
-          assert watchdog_start.index("if (action == PROCESS_PRESENCE_START_NEW)") < watchdog_start.index(
+          assert "PROCESS_PRESENCE_START_ABORT" in watchdog_start
+          assert "already_running = (action == PROCESS_PRESENCE_START_NOTIFY);" in watchdog_start
+          assert watchdog_start.index("if (!already_running)") < watchdog_start.index(
               'launch_status = eval("/sbin/watchdog")'
           ) < watchdog_start.index("if (launch_status != 0)")
           for marker in (
