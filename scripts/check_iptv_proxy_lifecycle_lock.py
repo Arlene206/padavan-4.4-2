@@ -101,9 +101,12 @@ for signature, internal, operation in wrappers:
     assert operation in entry
 
 proxy_set = body(NET, "start_iptv_proxies(char *wan_ifname)")
-assert "iptv_proxy_bridge_start_status(0, lan_interface_readiness_status())" in proxy_set
-assert proxy_set.index("iptv_proxy_bridge_start_status(") < proxy_set.index("start_udpxy_locked(wan_ifname)")
-assert "if (readiness_status != 0)" in proxy_set
+proxy_set_compact = "".join(proxy_set.split())
+assert "iptv_proxy_bridge_start_status(0,lan_interface_readiness_status())" in proxy_set_compact
+assert proxy_set_compact.index("iptv_proxy_bridge_start_status(") < proxy_set_compact.index(
+    "start_udpxy_locked(wan_ifname)"
+)
+assert "if(readiness_status!=0)" in proxy_set_compact
 assert "start_udpxy_locked(wan_ifname)" in proxy_set
 assert "start_xupnpd_locked(wan_ifname)" in proxy_set
 assert "rc_first_service_start_status(" in proxy_set
