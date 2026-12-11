@@ -209,6 +209,7 @@ sed -n \
 sed -n '/^run_bin() {/,/^}/p' "$TEST_DIR/../scripts/ss-monitor" |
 	sed '1s/^run_bin()/ss_monitor_run_bin()/' >> "$TMP_DIR/dns-proxy-functions.sh"
 . "$TMP_DIR/dns-proxy-functions.sh"
+NAME=shadowsocksr
 
 MONITOR_CGROUP_LOG="$TMP_DIR/monitor-cgroup.log"
 : > "$MONITOR_CGROUP_LOG"
