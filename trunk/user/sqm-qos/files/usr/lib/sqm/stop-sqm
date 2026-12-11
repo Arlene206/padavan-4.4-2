@@ -42,9 +42,23 @@ fi
 sqm_trace; sqm_trace "$(date): Stopping." # Add some space and a date stamp to verbose log output and log files to separate runs
 sqm_log "Stopping SQM on ${IFACE}"
 
-# make sure to only delete the ifb associated with the current interface
-CUR_IFB=$( get_ifb_associated_with_if ${IFACE} )
-[ -z "$CUR_IFB" ] && CUR_IFB=$( ifb_name ${IFACE} )
+# Make sure to delete only the IFB associated with this interface.
+# A failed tc inspection is not evidence that no IFB is attached: abort before
+# touching qdiscs or deleting a derived name, and retain the recovery marker.
+if CUR_IFB=$(get_ifb_associated_with_if "$IFACE"); then
+    :
+else
+    ifb_query_status=$?
+    sqm_error "Cannot verify IFB association for ${IFACE} (status=${ifb_query_status}); refusing cleanup and retaining state"
+    exit "$ifb_query_status"
+fi
+if [ -z "$CUR_IFB" ]; then
+    CUR_IFB=$(ifb_name "$IFACE") || {
+        ifb_name_status=$?
+        sqm_error "Cannot determine IFB name for ${IFACE} (status=${ifb_name_status}); refusing cleanup"
+        exit "$ifb_name_status"
+    }
+fi
 
 if ! sqm_qos_script_name_is_valid "$SCRIPT"; then
     sqm_error "Invalid SQM shaper script name"

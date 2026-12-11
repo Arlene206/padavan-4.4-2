@@ -27,7 +27,12 @@ sqm_trace() {
     :
 }
 get_ifb_associated_with_if() {
-    printf 'ifb4lo\n'
+    case "${IFB_QUERY_MODE:-found}" in
+        found) printf 'ifb4lo\n' ;;
+        absent) return 0 ;;
+        fail) return "${IFB_QUERY_STATUS:-46}" ;;
+        *) return 47 ;;
+    esac
 }
 ifb_name() {
     printf 'ifb4%s\n' "$1"
@@ -48,6 +53,7 @@ EOF_DEFAULTS
 cat > "$SQM_LIB_DIR/test.qos" <<'EOF_SHAPER'
 sqm_stop() {
     printf 'STOP\n' >> "$EVENT_LOG"
+    printf "CUR_IFB:%s\n" "$CUR_IFB" >> "$EVENT_LOG"
     return 0
 }
 EOF_SHAPER
@@ -83,8 +89,9 @@ create_state() {
 run_stop() {
     expected_status=$1
     rm_mode=$2
+    ifb_mode=${3:-found}
     if IFACE=lo SCRIPT=test.qos EVENT_LOG="$EVENT_LOG" \
-        RM_MODE="$rm_mode" PATH="$BIN_DIR:$PATH" \
+        RM_MODE="$rm_mode" IFB_QUERY_MODE="$ifb_mode" PATH="$BIN_DIR:$PATH" \
         /bin/sh "$TMP_DIR/stop-sqm"; then
         actual_status=0
     else
@@ -99,6 +106,23 @@ create_state
 run_stop 0 success
 grep -q '^STOP$' "$EVENT_LOG" || fail "shaper cleanup was not invoked"
 [ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "successful stop retained its state marker"
+grep -Fq "CUR_IFB:ifb4lo" "$EVENT_LOG" || fail "associated IFB was not passed to shaper cleanup"
+
+# A successful empty filter snapshot means no redirect exists; only then is
+# the deterministic interface-derived IFB name safe to use as a fallback.
+create_state
+run_stop 0 success absent
+grep -Fq "CUR_IFB:ifb4lo" "$EVENT_LOG" || fail "empty IFB association did not use the safe fallback"
+[ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "empty-association stop retained its state marker"
+
+# An unreadable tc snapshot must not be treated as an empty association. Do
+# not source the shaper, delete an IFB, or remove the recovery marker.
+create_state
+run_stop 46 success fail
+! grep -Fq "STOP" "$EVENT_LOG" || fail "failed IFB query still ran destructive shaper cleanup"
+grep -Fq "Cannot verify IFB association for lo (status=46)" "$EVENT_LOG" || \
+    fail "failed IFB query was not recorded"
+[ -f "$SQM_STATE_DIR/lo.state" ] || fail "failed IFB query discarded the recovery marker"
 
 # A failed marker removal must be visible to run.sh and firmware teardown.
 create_state
