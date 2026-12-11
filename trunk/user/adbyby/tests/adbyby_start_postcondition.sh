@@ -317,4 +317,14 @@ else
 fi
 [ "$restart_status" -eq 37 ] || fail "restart did not preserve start status 37"
 
+# A failed teardown/cleanup must retain its exact status and block relaunch.
+adbyby_close() { return 53; }
+adbyby_start() { fail "restart launched after an unsuccessful close"; }
+if adbyby_lifecycle_locked_action restart; then
+	fail "restart accepted an unsuccessful close"
+else
+	restart_status=$?
+fi
+[ "$restart_status" -eq 53 ] || fail "restart changed close status 53 to $restart_status"
+
 echo "Adbyby detached-start readiness and restart propagation regression: PASS"

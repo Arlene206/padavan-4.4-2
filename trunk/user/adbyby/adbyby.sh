@@ -2901,7 +2901,7 @@ adbyby_lifecycle_locked_action() {
 		B) adbyby_refresh_blockip_set ;;
 		start) adbyby_start ;;
 		restart)
-			adbyby_close || return 1
+			adbyby_close || return $?
 			if [ "$adbyby_enable" = "1" ]; then
 				adbyby_start || return $?
 			fi
