@@ -163,15 +163,22 @@ dl_refresh_nonwisp_wan_led(int wan_link)
 }
 
 
-static void
+static int
 dl_alarmtimer(unsigned long sec)
 {
 	struct itimerval itv;
+	int call_status, saved_errno, status;
 
 	itv.it_value.tv_sec  = sec;
 	itv.it_value.tv_usec = 0;
 	itv.it_interval = itv.it_value;
-	setitimer(ITIMER_REAL, &itv, NULL);
+	errno = 0;
+	call_status = setitimer(ITIMER_REAL, &itv, NULL);
+	saved_errno = errno;
+	status = detect_link_alarm_timer_status(call_status, saved_errno);
+	if (status != 0)
+		errno = status;
+	return status;
 }
 
 static int
@@ -814,7 +821,7 @@ int
 detect_link_main(int argc, char *argv[])
 {
 	pid_t pid;
-	int saved_errno, reset_status;
+	int saved_errno, reset_status, timer_status;
 	sig_atomic_t events;
 	sigset_t managed_signals, original_mask, wait_mask;
 	struct sigaction sa;
@@ -884,27 +891,44 @@ detect_link_main(int argc, char *argv[])
 	/* never invoke oom killer */
 	oom_score_adjust(pid, OOM_SCORE_ADJ_MIN);
 
-	/* Publish PID and start_time before accepting notifications. */
-	if (process_pidfile_write(DL_PID_FILE, "detect_link") < 0) {
-		saved_errno = errno ? errno : EIO;
-		(void)sigprocmask(SIG_SETMASK, &original_mask, NULL);
-		errno = saved_errno;
-		perror("detect_link pid file");
-		return saved_errno;
-	}
-
+	/*
+	 * The PID file is the daemon-readiness marker. Do not publish it until
+	 * topology initialization and the periodic timer have both succeeded.
+	 * Managed signals remain blocked, so a timer expiration during publication
+	 * is safely queued for the first sigsuspend() wait.
+	 */
 	reset_status = dl_reset_state();
 	if (reset_status != 0) {
-		if (remove(DL_PID_FILE) != 0 && errno != ENOENT)
-			logmessage("detect_link",
-				   "cannot remove PID file after AP/router mode read failure (errno=%d)",
-				   errno);
 		(void)sigprocmask(SIG_SETMASK, &original_mask, NULL);
 		errno = reset_status;
 		perror("detect_link startup AP/router mode");
 		return reset_status;
 	}
-	dl_alarmtimer(DL_POLL_INTERVAL);
+
+	timer_status = dl_alarmtimer(DL_POLL_INTERVAL);
+	if (timer_status != 0) {
+		logmessage("detect_link",
+			   "cannot arm periodic link-monitor timer (status=%d); stopping daemon",
+			   timer_status);
+		(void)sigprocmask(SIG_SETMASK, &original_mask, NULL);
+		errno = timer_status;
+		perror("detect_link startup timer");
+		return timer_status;
+	}
+
+	/* Publish PID + start_time only after all readiness prerequisites pass. */
+	if (process_pidfile_write(DL_PID_FILE, "detect_link") < 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		timer_status = dl_alarmtimer(0);
+		if (timer_status != 0)
+			logmessage("detect_link",
+				   "cannot disarm timer after PID-file publication failure (status=%d)",
+				   timer_status);
+		(void)sigprocmask(SIG_SETMASK, &original_mask, NULL);
+		errno = saved_errno;
+		perror("detect_link pid file");
+		return saved_errno;
+	}
 
 	while (1) {
 		/*
@@ -913,7 +937,11 @@ detect_link_main(int argc, char *argv[])
 		 */
 		if (sigsuspend(&wait_mask) < 0 && errno != EINTR) {
 			saved_errno = errno;
-			dl_alarmtimer(0);
+			timer_status = dl_alarmtimer(0);
+			if (timer_status != 0)
+				logmessage("detect_link",
+					   "cannot disarm link-monitor timer during fatal wait cleanup (status=%d)",
+					   timer_status);
 			if (remove(DL_PID_FILE) != 0 && errno != ENOENT)
 				logmessage("detect_link", "cannot remove pid file (errno=%d)", errno);
 			(void)sigprocmask(SIG_SETMASK, &original_mask, NULL);
@@ -926,7 +954,11 @@ detect_link_main(int argc, char *argv[])
 
 		/* Stop wins over refresh and timer work. */
 		if (events & DL_PENDING_TERMINATE) {
-			dl_alarmtimer(0);
+			timer_status = dl_alarmtimer(0);
+			if (timer_status != 0)
+				logmessage("detect_link",
+					   "cannot disarm link-monitor timer during shutdown (status=%d)",
+					   timer_status);
 			if (remove(DL_PID_FILE) != 0 && errno != ENOENT)
 				logmessage("detect_link", "cannot remove pid file (errno=%d)", errno);
 			(void)sigprocmask(SIG_SETMASK, &original_mask, NULL);

@@ -279,13 +279,34 @@ jobs:
           assert "detect_link_apply_ap_mode_read(status,ap_mode,&dl_is_ap_mode)" in reset_compact
           assert "if(status!=0)returnstatus;" in reset_compact
           assert "get_ap_mode()" not in reset_body
+          alarm_timer = body(detect, "dl_alarmtimer(unsigned long sec)")
+          assert "call_status = setitimer(ITIMER_REAL, &itv, NULL)" in alarm_timer
+          assert "detect_link_alarm_timer_status(call_status, saved_errno)" in alarm_timer
+          assert "if (status != 0)" in alarm_timer and "errno = status;" in alarm_timer
+          assert "detect_link_alarm_timer_status(" in policy
+          assert "test_alarm_timer_setup_failure_is_propagated" in test
+          assert "test_alarm_timer_setup_failure_is_propagated() == 0" in test
+          assert "detect_link signal deferral and timer readiness policy: PASS" in test
+
           main = body(detect, "detect_link_main(int argc, char *argv[])")
           startup_reset = main.index("reset_status = dl_reset_state();")
           startup_failure = main.index("if (reset_status != 0)", startup_reset)
           startup_return = main.index("return reset_status;", startup_failure)
-          timer_start = main.index("dl_alarmtimer(DL_POLL_INTERVAL)", startup_return)
-          startup_cleanup = main.index("remove(DL_PID_FILE)", startup_failure)
-          assert startup_reset < startup_failure < startup_cleanup < startup_return < timer_start
+          timer_start = main.index("timer_status = dl_alarmtimer(DL_POLL_INTERVAL)", startup_return)
+          timer_failure = main.index("if (timer_status != 0)", timer_start)
+          pid_publish = main.index('if (process_pidfile_write(DL_PID_FILE, "detect_link") < 0)', timer_failure)
+          pid_failure = main.index("saved_errno = errno > 0 ? errno : EIO;", pid_publish)
+          timer_disarm = main.index("timer_status = dl_alarmtimer(0)", pid_failure)
+          pid_return = main.index("return saved_errno;", timer_disarm)
+          assert startup_reset < startup_failure < startup_return < timer_start < timer_failure < pid_publish < pid_failure < timer_disarm < pid_return
+          reset_failure_body = main[startup_failure:startup_return]
+          timer_failure_body = main[timer_failure:pid_publish]
+          pid_failure_body = main[pid_failure:main.index("\\n\\twhile (1)", pid_failure)]
+          assert "remove(DL_PID_FILE)" not in reset_failure_body
+          assert "remove(DL_PID_FILE)" not in timer_failure_body
+          assert "sigprocmask(SIG_SETMASK, &original_mask, NULL)" in timer_failure_body
+          assert "timer_status = dl_alarmtimer(0)" in pid_failure_body
+          assert "errno = saved_errno;" in pid_failure_body
           reset_dispatch = main.index("if (events & DL_PENDING_RESET)")
           timer_dispatch = main.index("if (events & DL_PENDING_TIMER)", reset_dispatch)
           assert "reset_status = dl_reset_state();" in main[reset_dispatch:timer_dispatch]
@@ -315,7 +336,9 @@ jobs:
           led_refresh = main.index("if (events & DL_PENDING_LED_REFRESH)", timer)
           assert snapshot < terminate < reset < timer < led_refresh
           stop_body = main[terminate:reset]
-          assert "dl_alarmtimer(0)" in stop_body and "remove(DL_PID_FILE)" in stop_body
+          assert "timer_status = dl_alarmtimer(0)" in stop_body
+          assert "if (timer_status != 0)" in stop_body
+          assert "remove(DL_PID_FILE)" in stop_body
           assert "return 0;" in stop_body
 
           assert "DL_PENDING_TIMER" in policy and "DL_PENDING_LED_REFRESH" in policy

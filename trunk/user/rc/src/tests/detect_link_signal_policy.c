@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <errno.h>
 #include "detect_link_signal_policy.h"
 
 #define CHECK(condition) do { \
@@ -79,6 +80,17 @@ test_unknown_signals_and_null_state_are_ignored(void)
 	return 0;
 }
 
+
+static int
+test_alarm_timer_setup_failure_is_propagated(void)
+{
+	CHECK(detect_link_alarm_timer_status(0, EACCES) == 0);
+	CHECK(detect_link_alarm_timer_status(-1, EINVAL) == EINVAL);
+	CHECK(detect_link_alarm_timer_status(-1, 0) == EIO);
+	CHECK(detect_link_alarm_timer_status(1, EIO) == EIO);
+	return 0;
+}
+
 int
 main(void)
 {
@@ -87,6 +99,7 @@ main(void)
 	CHECK(test_termination_remains_pending_with_other_events() == 0);
 	CHECK(test_snapshot_is_cleared_for_next_wait() == 0);
 	CHECK(test_unknown_signals_and_null_state_are_ignored() == 0);
-	puts("detect_link signal deferral policy: PASS");
+	CHECK(test_alarm_timer_setup_failure_is_propagated() == 0);
+	puts("detect_link signal deferral and timer readiness policy: PASS");
 	return 0;
 }
