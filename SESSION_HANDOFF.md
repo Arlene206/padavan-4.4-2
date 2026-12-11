@@ -1,26 +1,17 @@
-<!-- SESSION-UPDATE-2026-12-10-R2 -->
-## 2026-12-10 会话接力更新（R2；优先于下方历史记录）
+<!-- SESSION-UPDATE-2026-12-10-R3 -->
+## 2026-12-10 会话接力更新（R3；优先于下方历史记录）
 
-- 当前工作分支：`main`。本次源码提交：`3977e60ea8d655d672118bc69f0042a83bcfc54c`（`fix(detect-internet): serialize monitor startup`）；本次文档检查点提交将在此提交之上。
-- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改动。不要将其用于本轮写入。
-- 本轮修复已关闭此前首项任务：`notify_run_detect_internet()` 的进程清单是瞬时快照，并发启动会同时观察到 ABSENT。现在 `detect_internet_main()` 在 `daemon()` 之后、初始化和 PID 文件发布之前获取 `/var/run/detect_internet.lock` 的独占 flock；锁 fd 保留到进程退出。竞争启动者记录日志并正常退出，不会发布 PID。锁路径使用 `O_NOFOLLOW|O_CLOEXEC`，并校验 root owner、常规文件、单硬链接及无 group/other 权限；不 unlink 锁文件。
-- 新增文件：`trunk/user/rc/src/detect_internet_instance_lock_policy.h`、`trunk/user/rc/src/tests/detect_internet_instance_lock_policy.c`、`.github/workflows/detect-internet-instance-lock.yml`；同时修改 `trunk/user/rc/src/detect_internet.c`。
-- 本机回归：GNU89 + `-Wall -Wextra -Werror -fsanitize=address,undefined` 编译并运行新增锁策略测试，输出 `detect_internet singleton lock regression: PASS`。
-- 对应提交 SHA `3977e60ea8d655d672118bc69f0042a83bcfc54c` 的 GitHub Actions：
-  - `detect_internet singleton launch race regression` #48704247143：completed/success；job 的 compile+ASan/UBSan 测试和 lock-before-init/PID Python 合约均 success。
-  - `detect_internet signal lifecycle stability regression` #48704247374：completed/success；GNU89 信号、endpoint、daemon readiness、NVRAM mirror 及正常上下文 dispatch 检查全部 success。
-  - `AI handoff documentation contract` #48704249573：completed/success。
-  - `WAN IPv4 connectivity status regression` #48704247355：completed/success。
-  - `HTTPD Authentication and Security Regression` #48704247232：completed/success。
-  - `GitHub Actions Workflow File Size Guard` #48704247183：completed/success。
-  - `AP/router mode checked-consumer regression` #48704247149：completed/success。
-  - `Process lifecycle inventory - 3977e60ea8d655d672118bc69f0042a83bcfc54c` #48704247166：completed/success；artifact `16482206833` 已生成。
-  - `XY-C1 Firmware Validation` #48704247223：当最后核对时 in_progress，已完成主机侧回归，正运行 `Build XY-C1`；尚未宣称固件构建通过。
-  - `Process inventory and lifecycle fail-closed regression` #48704247315：当最后核对时 in_progress；已完成的各项检查均 success，ZeroTier tri-state 检查正在运行，后续步骤 pending。
-  - `NVRAM transaction boundary audit` #48704247346：当最后核对时 in_progress，正在执行 raw ioctl / kernel API 调用审计。
-- `get_commit_combined_status` 对此 SHA 没有返回独立 status contexts；以各 workflow run / job 的结论为准。PENDING 的无关任务无需阻止其他独立修复，但后续会话应先按精确 SHA 核对剩余运行结果。
-- 未在本执行环境运行完整本地固件交叉工具链，也未在实体路由器上验证；CI 的 XY-C1 构建尚处于上述阶段。不要把 host tests 等同于设备验证。
-- 下一个建议动作：先检查 SHA `3977e60ea8d655d672118bc69f0042a83bcfc54c` 的 XY-C1 Firmware Validation #48704247223、Process inventory regression #48704247315 和 NVRAM audit #48704247346 的最终结论；若 build/test FAIL，读取具体 job logs，定位后单独原子修复。若均无阻塞，再选一个独立、调用路径明确的运行时缺陷，避免重做本次 detector-lock 修复及 handoff 中列出的历史闭环任务。
+- 当前源码 HEAD：`202e142abe3c1142fe519d343edd4d7f9d3057f5`，提交 `fix(detect-link): serialize monitor startup`。本轮已完成两项互相独立的 monitor singleton 修复：`3977e60ea8d655d672118bc69f0042a83bcfc54c`（detect_internet）和 `202e142abe3c1142fe519d343edd4d7f9d3057f5`（detect_link）。
+- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`，保持冻结且未修改。
+- detect_link 缺陷：`notify_reset_detect_link()` 的 process inventory 是瞬时快照；多个调用可同时将状态判为 ABSENT，并在 PID 文件发布前分别启动 daemon。现在 `detect_link_main()` 在 `daemon()` 后、拓扑初始化/周期定时器/PID 文件发布之前获取 `/var/run/detect_link.lock` 非阻塞独占 flock。冲突的第二实例记录日志后退出，不发布 PID。锁 fd 保留到进程退出；锁文件不 unlink。
+- detect_link 新增：`trunk/user/rc/src/detect_link_instance_lock_policy.h`、`trunk/user/rc/src/tests/detect_link_instance_lock_policy.c`、`.github/workflows/detect-link-instance-lock.yml`；修改 `trunk/user/rc/src/detect_link.c`。策略校验 root-owned regular file、单硬链接、无 group/other 权限，并使用 `O_NOFOLLOW|O_CLOEXEC`。
+- detect_link 本地验证：GNU89、`-Wall -Wextra -Werror`、ASan/UBSan 编译并运行锁策略回归，输出 `detect_link singleton lock regression: PASS`。源码/测试/workflow 合约检查通过，包含 daemon < lock < reset < timer < PID 发布顺序、symlink/hardlink/contention 测试和 push/PR path filter 精确校验。
+- detect_link 精确 SHA Actions：`detect_link singleton launch race regression` #48704855114 completed/success（编译运行 ASan/UBSan 测试与 daemon 锁顺序合约均 success）；`detect_link signal lifecycle stability regression` #48704855156 completed/success；`WAN IPv4 connectivity status regression` #48704855089 completed/success；`AI handoff documentation contract` #48704855079 completed/success；`AP/router mode checked-consumer regression` #48704855112 completed/success；`GitHub Actions Workflow File Size Guard` #48704855100 completed/success；`USB modem WDM/NDIS physical identity stability` #48704855146 completed/success；`Process lifecycle inventory - 202e142abe3c1142fe519d343edd4d7f9d3057f5` #48704855056 completed/success；`HTTPD Authentication and Security Regression` #48704855048 completed/success；`Process inventory and lifecycle fail-closed regression` #48704855001 completed/success；`NVRAM transaction boundary audit` #48704855161 completed/success；`USB storage hotplug stability regression` #48704855115 completed/success。
+- 该 SHA 的 `XY-C1 Firmware Validation` #48704855192 最后检查仍为 in_progress，job `Cross-build XY-C1 firmware` 正在运行。此前 `3977e60...` 的同一构建 #48704247223 也曾处于 Build XY-C1 阶段，尚未取得成功结论。不可将两者误报为 PASS；先用精确 SHA 查最终结果。
+- `get_commit_combined_status` 没有返回独立 status contexts；CI 记录以 workflow run/job 结论为准。完整本地交叉构建与实机固件验证尚未完成。
+- 前一项 detect_internet 修复 `3977e60ea8d655d672118bc69f0042a83bcfc54c` 的专属 workflow #48704247143、detect_internet signal #48704247374 及其余相关回归已 completed/success；`Process inventory` #48704247315、`NVRAM audit` #48704247346 最终均 completed/success。该 SHA 的 XY-C1 #48704247223 尚未观察到最终结果。
+- 下一项工作：先检查 `202e142abe3c1142fe519d343edd4d7f9d3057f5` 的 XY-C1 run #48704855192 及 `3977e60...` 的 XY-C1 run #48704247223 最终状态；若仍运行，继续独立缺陷分析；若失败，检查构建日志并确定是否由本次代码触发。不要重复做两项已完成 singleton lock。
+- 已审查 `gpio_btn` 的单实例候选，但目前可确认入口主要是 boot `start_services()` 与 firmware-update abort restore，尚未证明有并发触发路径，因此没有将推测性问题改成源码提交。
 
 # Latest session handoff — 2026-12-10
 
