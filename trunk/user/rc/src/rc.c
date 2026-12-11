@@ -4889,6 +4889,13 @@ rc_notify_set_deferred_hotplug_marker(const char *event_name, const char *marker
 #endif
 
 
+static void
+rc_notify_schedule_alarm_earliest(unsigned int delay)
+{
+	rc_notify_alarm_schedule_earliest(delay, alarm);
+}
+
+
 int
 rc_notify_schedule_deferred_hotplug_retry(const char *event_name)
 {
@@ -4902,7 +4909,7 @@ rc_notify_schedule_deferred_hotplug_retry(const char *event_name)
 	if (getpid() == 1) {
 		rc_deferred_hotplug_retry_mask = rc_notify_hotplug_retry_record(
 			rc_deferred_hotplug_retry_mask, event_name, EIO);
-		alarm(5);
+		rc_notify_schedule_alarm_earliest(5U);
 		return 0;
 	}
 
@@ -4935,7 +4942,7 @@ rc_notify_retry_deferred_hotplug_events(void)
 	if (queue_fd < 0) {
 		saved_errno = errno ? errno : EIO;
 		logmessage(LOGNAME, "cannot open RC notification queue for deferred USB retry (errno=%d)", saved_errno);
-		alarm(5);
+		rc_notify_schedule_alarm_earliest(5U);
 		return;
 	}
 	incomplete_fd = rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0);
@@ -4943,7 +4950,7 @@ rc_notify_retry_deferred_hotplug_events(void)
 		saved_errno = errno ? errno : EIO;
 		close(queue_fd);
 		logmessage(LOGNAME, "cannot open incomplete-marker directory for deferred USB retry (errno=%d)", saved_errno);
-		alarm(5);
+		rc_notify_schedule_alarm_earliest(5U);
 		return;
 	}
 	queue_lock_fd = rc_notify_queue_lock_acquire(incomplete_fd, 0);
@@ -4952,7 +4959,7 @@ rc_notify_retry_deferred_hotplug_events(void)
 		close(incomplete_fd);
 		close(queue_fd);
 		logmessage(LOGNAME, "cannot lock notification completion markers for deferred USB retry (errno=%d)", saved_errno);
-		alarm(5);
+		rc_notify_schedule_alarm_earliest(5U);
 		return;
 	}
 	for (i = 0; i < (int)(sizeof(retry_events) / sizeof(retry_events[0])); ++i) {
@@ -4980,7 +4987,7 @@ rc_notify_retry_deferred_hotplug_events(void)
 		}
 		rc_deferred_hotplug_retry_mask = rc_notify_hotplug_retry_complete(pending, queued, signal_status);
 	}
-	if (rc_deferred_hotplug_retry_mask) alarm(5);
+	if (rc_deferred_hotplug_retry_mask) rc_notify_schedule_alarm_earliest(5U);
 }
 
 
@@ -4989,21 +4996,16 @@ static rc_notify_read_retry_state_t rc_notify_read_retry_state = { 0 };
 static void
 rc_notify_schedule_read_retry(const char *operation, int read_status)
 {
-	unsigned int previous_alarm;
-
 	if (read_status <= 0)
 		read_status = EIO;
 	rc_notify_read_retry_state_record(&rc_notify_read_retry_state,
 					  read_status);
 
 	/*
-	 * SIGALRM is shared by deferred PID 1 work. Move the retry earlier when
-	 * its current deadline is later, but never postpone an earlier deadline.
+	 * SIGALRM is shared by deferred PID 1 work. Preserve whichever retry
+	 * deadline is already earliest instead of postponing it.
 	 */
-	previous_alarm = alarm(RC_NOTIFY_READ_RETRY_DELAY_SECONDS);
-	if (previous_alarm > 0 &&
-	    previous_alarm < RC_NOTIFY_READ_RETRY_DELAY_SECONDS)
-		alarm(previous_alarm);
+	rc_notify_schedule_alarm_earliest(RC_NOTIFY_READ_RETRY_DELAY_SECONDS);
 
 	logmessage(LOGNAME,
 		   "RC notification queue %s failed (errno=%d); retry scheduled",
@@ -5409,7 +5411,7 @@ handle_notifications(void)
 			action_result = rc_notify_merge_action_result(
 				action_result,
 				rc_notify_set_deferred_hotplug_marker("on_hotplug_usb_printer", "usb_hotplug_lp"));
-			alarm(5);
+			rc_notify_schedule_alarm_earliest(5U);
 		}
 		else if (!strcmp(entry->d_name, "on_unplug_usb_printer"))
 		{
@@ -5417,7 +5419,7 @@ handle_notifications(void)
 			action_result = rc_notify_merge_action_result(
 				action_result,
 				rc_notify_set_deferred_hotplug_marker("on_unplug_usb_printer", "usb_unplug_lp"));
-			alarm(5);
+			rc_notify_schedule_alarm_earliest(5U);
 		}
 		else if (!strcmp(entry->d_name, "on_hotplug_usb_modem"))
 		{
@@ -5425,7 +5427,7 @@ handle_notifications(void)
 			action_result = rc_notify_merge_action_result(
 				action_result,
 				rc_notify_set_deferred_hotplug_marker("on_hotplug_usb_modem", "usb_hotplug_md"));
-			alarm(5);
+			rc_notify_schedule_alarm_earliest(5U);
 		}
 		else if (!strcmp(entry->d_name, "on_unplug_usb_modem"))
 		{
@@ -5433,7 +5435,7 @@ handle_notifications(void)
 			action_result = rc_notify_merge_action_result(
 				action_result,
 				rc_notify_set_deferred_hotplug_marker("on_unplug_usb_modem", "usb_unplug_md"));
-			alarm(5);
+			rc_notify_schedule_alarm_earliest(5U);
 		}
 #endif
 #if defined (USE_STORAGE)
@@ -5443,7 +5445,7 @@ handle_notifications(void)
 			action_result = rc_notify_merge_action_result(
 				action_result,
 				rc_notify_set_deferred_hotplug_marker("on_hotplug_mass_storage", "usb_hotplug_ms"));
-			alarm(5);
+			rc_notify_schedule_alarm_earliest(5U);
 		}
 		else if (!strcmp(entry->d_name, "on_unplug_mass_storage"))
 		{

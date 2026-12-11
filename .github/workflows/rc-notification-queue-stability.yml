@@ -275,11 +275,25 @@ jobs:
           assert "test_deferred_hotplug_retry_lifecycle();" in test
           retry_scheduler = function_body(rc, "rc_notify_schedule_deferred_hotplug_retry(")
           assert "getpid() == 1" in retry_scheduler
+          assert "rc_notify_schedule_alarm_earliest(5U);" in retry_scheduler
           assert "notify_rc_status(event_name)" in retry_scheduler
           assert "rc_deferred_hotplug_retry_mask = rc_notify_hotplug_retry_record(" in retry_scheduler
           assert "int rc_notify_schedule_deferred_hotplug_retry(const char *event_name);" in rc_header
+          alarm_policy = function_body(policy, "rc_notify_alarm_schedule_earliest(")
+          assert "previous_alarm = set_alarm(delay);" in alarm_policy
+          assert "previous_alarm > 0 && previous_alarm < delay" in alarm_policy
+          assert "(void)set_alarm(previous_alarm);" in alarm_policy
+          assert "test_shared_alarm_preserves_earliest_deadline();" in test
+          alarm_scheduler = function_body(rc, "rc_notify_schedule_alarm_earliest(unsigned int delay)")
+          assert "rc_notify_alarm_schedule_earliest(delay, alarm);" in alarm_scheduler
+          assert "alarm(5);" not in rc
+          assert "alarm(RC_NOTIFY_READ_RETRY_DELAY_SECONDS)" not in rc
+          read_retry = function_body(rc, "rc_notify_schedule_read_retry(")
+          assert "rc_notify_schedule_alarm_earliest(RC_NOTIFY_READ_RETRY_DELAY_SECONDS);" in read_retry
+
           retry_worker = function_body(rc, "rc_notify_retry_deferred_hotplug_events(void)")
           assert '"on_unplug_mass_storage"' in retry_worker and "RC_NOTIFY_HOTPLUG_RETRY_STORAGE_UNPLUG" in retry_worker
+          assert "rc_notify_schedule_alarm_earliest(5U);" in retry_worker
           assert "rc_notify_queue_open_dir(DIR_RC_NOTIFY, 0)" in retry_worker
           assert "rc_notify_queue_touch_at(" in retry_worker and "kill(1, SIGUSR1)" in retry_worker
           assert "rc_notify_hotplug_retry_complete(" in retry_worker
@@ -293,7 +307,8 @@ jobs:
           ):
               event_body = function_body(handler, 'else if (!strcmp(entry->d_name, "' + event_name + '"))')
               assert 'rc_notify_set_deferred_hotplug_marker("' + event_name + '", "' + marker_name + '")' in event_body
-              assert "rc_notify_merge_action_result(" in event_body and "alarm(5);" in event_body
+              assert "rc_notify_merge_action_result(" in event_body
+              assert "rc_notify_schedule_alarm_earliest(5U);" in event_body
           marker_writer = function_body(rc, "rc_notify_set_deferred_hotplug_marker(")
           assert "nvram_set_int_temp(marker_name, 1)" in marker_writer
           assert "rc_notify_hotplug_retry_record(" in marker_writer

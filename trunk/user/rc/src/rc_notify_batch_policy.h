@@ -85,4 +85,24 @@ rc_notify_merge_action_result(int current_result, int operation_status)
 	return (current_result < 0 || operation_status != 0) ? -1 : 0;
 }
 
+
+typedef unsigned int (*rc_notify_alarm_setter_t)(unsigned int seconds);
+
+/*
+ * SIGALRM is shared by independent PID 1 retry paths. Scheduling a later
+ * retry must not postpone an earlier deadline already owned by another path.
+ */
+static inline void
+rc_notify_alarm_schedule_earliest(unsigned int delay,
+				  rc_notify_alarm_setter_t set_alarm)
+{
+	unsigned int previous_alarm;
+
+	if (delay == 0 || !set_alarm)
+		return;
+	previous_alarm = set_alarm(delay);
+	if (previous_alarm > 0 && previous_alarm < delay)
+		(void)set_alarm(previous_alarm);
+}
+
 #endif /* RC_NOTIFY_BATCH_POLICY_H */

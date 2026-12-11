@@ -84,6 +84,62 @@ test_batch_error_is_sticky_after_later_success(void)
 	assert(result == -1);
 }
 
+
+static unsigned int fake_alarm_remaining;
+static unsigned int fake_alarm_calls;
+
+static unsigned int
+fake_alarm(unsigned int delay)
+{
+	unsigned int previous = fake_alarm_remaining;
+
+	fake_alarm_remaining = delay;
+	fake_alarm_calls++;
+	return previous;
+}
+
+static void
+test_shared_alarm_preserves_earliest_deadline(void)
+{
+	fake_alarm_remaining = 0;
+	fake_alarm_calls = 0;
+	rc_notify_alarm_schedule_earliest(5U, fake_alarm);
+	assert(fake_alarm_remaining == 5U && fake_alarm_calls == 1U);
+
+	fake_alarm_remaining = 1U;
+	fake_alarm_calls = 0;
+	rc_notify_alarm_schedule_earliest(5U, fake_alarm);
+	assert(fake_alarm_remaining == 1U && fake_alarm_calls == 2U);
+
+	fake_alarm_remaining = 4U;
+	fake_alarm_calls = 0;
+	rc_notify_alarm_schedule_earliest(5U, fake_alarm);
+	assert(fake_alarm_remaining == 4U && fake_alarm_calls == 2U);
+
+	fake_alarm_remaining = 5U;
+	fake_alarm_calls = 0;
+	rc_notify_alarm_schedule_earliest(5U, fake_alarm);
+	assert(fake_alarm_remaining == 5U && fake_alarm_calls == 1U);
+
+	fake_alarm_remaining = 10U;
+	fake_alarm_calls = 0;
+	rc_notify_alarm_schedule_earliest(5U, fake_alarm);
+	assert(fake_alarm_remaining == 5U && fake_alarm_calls == 1U);
+
+	fake_alarm_remaining = 4U;
+	fake_alarm_calls = 0;
+	rc_notify_alarm_schedule_earliest(1U, fake_alarm);
+	assert(fake_alarm_remaining == 1U && fake_alarm_calls == 1U);
+
+	fake_alarm_remaining = 2U;
+	fake_alarm_calls = 0;
+	rc_notify_alarm_schedule_earliest(0U, fake_alarm);
+	assert(fake_alarm_remaining == 2U && fake_alarm_calls == 0U);
+	rc_notify_alarm_schedule_earliest(5U, NULL);
+	assert(fake_alarm_remaining == 2U && fake_alarm_calls == 0U);
+}
+
+
 int
 main(void)
 {
@@ -105,6 +161,7 @@ main(void)
 	test_notification_directory_read_retry_lifecycle();
 	test_deferred_hotplug_event_retry_mapping();
 	test_deferred_hotplug_retry_lifecycle();
+	test_shared_alarm_preserves_earliest_deadline();
 
 	return 0;
 }
