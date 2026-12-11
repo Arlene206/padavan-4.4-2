@@ -174,7 +174,10 @@ nvram() {
 	case "$1:$2" in
 		get:pdnsd_enable) echo "${DNS_PDNSD_ENABLE:-0}" ;;
 		get:tunnel_forward) echo "${DNS_UPSTREAM-8.8.8.8#53}" ;;
-		get:ss_cgroups) echo "${MOCK_SS_CGROUPS:-0}" ;;
+		get:ss_cgroups)
+			[ "${FAIL_CGROUPS_READ:-0}" -eq 0 ] || return "$FAIL_CGROUPS_READ"
+			echo "${MOCK_SS_CGROUPS:-0}"
+			;;
 		get:ss_watchcat) echo "${WATCHCAT_ENABLED:-0}" ;;
 		*) return 90 ;;
 	esac
@@ -198,7 +201,32 @@ sed -n \
 	"$TEST_DIR/../scripts/shadowsocks.sh" > "$TMP_DIR/dns-proxy-functions.sh"
 sed -n '/^ss_monitor_process_target() {/,/^}/p' \
 	"$TEST_DIR/../scripts/ss-monitor" >> "$TMP_DIR/dns-proxy-functions.sh"
+sed -n \
+	-e '/^ss_monitor_cgroup_write_value() {/,/^}/p' \
+	-e '/^ss_monitor_cgroup_read_value() {/,/^}/p' \
+	-e '/^ss_monitor_cgroup_attach_worker() {/,/^}/p' \
+	"$TEST_DIR/../scripts/ss-monitor" >> "$TMP_DIR/dns-proxy-functions.sh"
+sed -n '/^run_bin() {/,/^}/p' "$TEST_DIR/../scripts/ss-monitor" |
+	sed '1s/^run_bin()/ss_monitor_run_bin()/' >> "$TMP_DIR/dns-proxy-functions.sh"
 . "$TMP_DIR/dns-proxy-functions.sh"
+
+MONITOR_CGROUP_LOG="$TMP_DIR/monitor-cgroup.log"
+: > "$MONITOR_CGROUP_LOG"
+ss_monitor_cgroup_write_value() {
+	[ "$#" -eq 2 ] || return 2
+	printf 'write:%s\n' "$2" >> "$MONITOR_CGROUP_LOG"
+	case "${FAIL_MONITOR_CGROUP_ATTACH:-}:$2" in
+		cpu:*/cpu/shadowsocksr/tasks) return 61 ;;
+		memory:*/memory/shadowsocksr/tasks) return 62 ;;
+	esac
+	return 0
+}
+ss_monitor_cgroup_read_value() {
+	[ "$#" -eq 1 ] || return 2
+	printf 'read:%s\n' "$1" >> "$MONITOR_CGROUP_LOG"
+	[ "${FAIL_MONITOR_CGROUP_READ:-0}" -eq 0 ] || return "$FAIL_MONITOR_CGROUP_READ"
+	printf '%s' "${MOCK_MONITOR_MEMORY_LIMIT:-1048576}"
+}
 
 SS_CGROUPS_ENABLED=0
 SS_CGROUPS_READY=0
@@ -668,6 +696,7 @@ grep -Fqx 'PID-TERM 5115' "$KILL_LOG" || fail "stuck monitor did not receive TER
 grep -Fqx 'PID-KILL 5115' "$KILL_LOG" || fail "stuck monitor did not receive KILL"
 
 # Configured CPU and memory limits are mandatory for every detached worker.
+reset_proc_fixture
 # A task-file failure must stop the launch instead of quietly running unbounded.
 : > "$CGROUP_ATTACH_LOG"
 rm -f "$PROCESS_STATE_DIR/ssr-redir" "$PROCESS_STATE_DIR/ssr-redir.pids"
@@ -710,6 +739,62 @@ expect_status 1 "incomplete cgroup setup blocks worker launch" run_bin ssr-redir
 
 SS_CGROUPS_ENABLED=0
 SS_CGROUPS_READY=0
+
+# Watchcat replacement must obey the same cgroup fail-closed contract.
+reset_proc_fixture
+rm -f "$PROCESS_STATE_DIR/ssr-redir" "$PROCESS_STATE_DIR/ssr-redir.pids" "$PROCESS_STATE_DIR/pidof_unknown"
+: > "$MONITOR_CGROUP_LOG"
+MOCK_SS_CGROUPS=1
+FAIL_CGROUPS_READ=48
+expect_status 48 "watchcat replacement refuses unreadable cgroup selector" ss_monitor_run_bin ssr-redir -c /tmp/test.json
+[ ! -s "$MONITOR_CGROUP_LOG" ] || fail "unreadable monitor selector attempted cgroup writes"
+[ ! -f "$PROCESS_STATE_DIR/ssr-redir" ] || fail "monitor launched replacement with unreadable selector"
+
+unset FAIL_CGROUPS_READ
+: > "$MONITOR_CGROUP_LOG"
+FAIL_MONITOR_CGROUP_ATTACH=cpu
+RUN_BIN_MODE=ready
+expect_status 1 "watchcat CPU cgroup attachment failure blocks worker launch" ss_monitor_run_bin ssr-redir -c /tmp/test.json
+[ ! -f "$PROCESS_STATE_DIR/ssr-redir" ] || fail "monitor launched worker after CPU cgroup attachment failed"
+grep -Fqx 'write:/sys/fs/cgroup/cpu/shadowsocksr/tasks' "$MONITOR_CGROUP_LOG" ||
+	fail "monitor did not attempt CPU cgroup attachment"
+if grep -Fq 'write:/sys/fs/cgroup/memory/shadowsocksr/tasks' "$MONITOR_CGROUP_LOG"; then
+	fail "monitor continued to memory attachment after CPU attachment failed"
+fi
+
+: > "$MONITOR_CGROUP_LOG"
+unset FAIL_MONITOR_CGROUP_ATTACH
+FAIL_MONITOR_CGROUP_ATTACH=memory
+expect_status 1 "watchcat memory cgroup attachment failure blocks worker launch" ss_monitor_run_bin ssr-redir -c /tmp/test.json
+[ ! -f "$PROCESS_STATE_DIR/ssr-redir" ] || fail "monitor launched worker after memory cgroup attachment failed"
+
+: > "$MONITOR_CGROUP_LOG"
+unset FAIL_MONITOR_CGROUP_ATTACH
+FAIL_MONITOR_CGROUP_READ=49
+expect_status 1 "watchcat memory-limit read failure blocks worker launch" ss_monitor_run_bin ssr-redir -c /tmp/test.json
+[ ! -f "$PROCESS_STATE_DIR/ssr-redir" ] || fail "monitor launched worker after memory-limit read failed"
+
+: > "$MONITOR_CGROUP_LOG"
+unset FAIL_MONITOR_CGROUP_READ
+MOCK_MONITOR_MEMORY_LIMIT=
+expect_status 1 "watchcat empty memory limit blocks worker launch" ss_monitor_run_bin ssr-redir -c /tmp/test.json
+[ ! -f "$PROCESS_STATE_DIR/ssr-redir" ] || fail "monitor launched worker with empty memory limit"
+
+: > "$MONITOR_CGROUP_LOG"
+MOCK_MONITOR_MEMORY_LIMIT=1048576
+expect_status 0 "watchcat configured cgroup worker launch" ss_monitor_run_bin ssr-redir -c /tmp/test.json
+[ -f "$PROCESS_STATE_DIR/ssr-redir" ] || fail "monitor did not launch successfully after cgroup assignment"
+grep -Fqx 'write:/sys/fs/cgroup/cpu/shadowsocksr/tasks' "$MONITOR_CGROUP_LOG" ||
+	fail "monitor successful launch omitted CPU attachment"
+grep -Fqx 'write:/sys/fs/cgroup/memory/shadowsocksr/tasks' "$MONITOR_CGROUP_LOG" ||
+	fail "monitor successful launch omitted memory attachment"
+grep -Fqx 'read:/sys/fs/cgroup/memory/shadowsocksr/memory.limit_in_bytes' "$MONITOR_CGROUP_LOG" ||
+	fail "monitor successful launch omitted memory-limit readback"
+
+rm -f "$PROCESS_STATE_DIR/ssr-redir" "$PROCESS_STATE_DIR/ssr-redir.pids" "$PROCESS_STATE_DIR/pidof_unknown"
+reset_proc_fixture
+MOCK_SS_CGROUPS=0
+unset MOCK_MONITOR_MEMORY_LIMIT
 
 # Count delta prevents an existing sibling from masking a failed worker launch.
 : > "$PROCESS_STATE_DIR/ssr-redir"

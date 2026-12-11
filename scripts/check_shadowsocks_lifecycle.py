@@ -389,11 +389,34 @@ for label, start_token, end_token in (
 require('run_bin --wait-for ipt2socks lua /etc_ro/ss/gensocks.lua' in script,
         "Lua generator must be checked against its ipt2socks child")
 
+monitor_cgroup_attach = shell_function(monitor, "ss_monitor_cgroup_attach_worker")
+monitor_cgroup_run = shell_function(monitor, "run_bin")
+require('if cgroups_enabled=$(nvram get ss_cgroups); then' in monitor_cgroup_run and
+        'if ss_monitor_cgroup_attach_worker "$cgroups_enabled"; then' in monitor_cgroup_run and
+        monitor_cgroup_run.index('if ss_monitor_cgroup_attach_worker "$cgroups_enabled"; then') <
+        monitor_cgroup_run.index('exec "$@"') and
+        'nvram get ss_cgroups' in monitor_cgroup_run,
+        "watchcat replacement must check and snapshot its cgroup selector before forking the worker")
+require('ss_monitor_cgroup_write_value 0 "/sys/fs/cgroup/cpu/$NAME/tasks"' in monitor_cgroup_attach and
+        'ss_monitor_cgroup_write_value 0 "/sys/fs/cgroup/memory/$NAME/tasks"' in monitor_cgroup_attach and
+        'ss_monitor_cgroup_read_value "$memory_limit_file"' in monitor_cgroup_attach and
+        '[ -n "$limit_bytes" ]' in monitor_cgroup_attach and
+        'export GOMEMLIMIT="$limit_bytes"' in monitor_cgroup_attach and
+        'return "$status"' in monitor_cgroup_attach,
+        "watchcat worker must fail closed on either cgroup assignment and memory limit readback error")
+require("watchcat replacement refuses unreadable cgroup selector" in test and
+        "watchcat CPU cgroup attachment failure blocks worker launch" in test and
+        "watchcat memory cgroup attachment failure blocks worker launch" in test and
+        "watchcat memory-limit read failure blocks worker launch" in test and
+        "watchcat empty memory limit blocks worker launch" in test,
+        "watchcat cgroup regression must cover selector, task writes and memory-limit failures")
+
 monitor_run_start = monitor.index("run_bin() {")
 monitor_run_end = monitor.index("\n\nstop_dns_proxy() {", monitor_run_start)
 monitor_run = monitor[monitor_run_start:monitor_run_end]
 require('ss_process_pid_count "$process_name"' in monitor_run and
         'ss_wait_named_process_count "$process_name" "$expected_count" 5' in monitor_run and
+        'ss_monitor_cgroup_attach_worker "$cgroups_enabled"' in monitor_run and
         'exec "$@"' in monitor_run and
         'if run_bin /usr/bin/ssr-server' in monitor and
         'if run_bin "/usr/bin/$bin"' in monitor,
