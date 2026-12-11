@@ -102,4 +102,49 @@ modem_node_usb_identity_node_is_eligible(const char *expected_port_id,
 	return !require_preferred || candidate_pref > 0;
 }
 
+/*
+ * Parse one USB VID/PID as exactly one 16-bit hexadecimal value. Accept the
+ * optional 0x prefix used by command-line callers, but reject signs,
+ * whitespace, trailing data and values wider than the USB descriptor field.
+ * The caller's output is changed only after the entire token is validated.
+ */
+static inline int
+modem_node_parse_usb_id(const char *text, int *value_out)
+{
+	const unsigned char *cursor;
+	unsigned int value = 0;
+	unsigned int digits = 0;
+
+	if (!text || !value_out)
+		return EINVAL;
+
+	cursor = (const unsigned char *)text;
+	if (cursor[0] == '0' && (cursor[1] == 'x' || cursor[1] == 'X'))
+		cursor += 2;
+
+	for (; *cursor; ++cursor) {
+		unsigned int nibble;
+
+		if (*cursor >= '0' && *cursor <= '9')
+			nibble = (unsigned int)(*cursor - '0');
+		else if (*cursor >= 'a' && *cursor <= 'f')
+			nibble = (unsigned int)(*cursor - 'a' + 10);
+		else if (*cursor >= 'A' && *cursor <= 'F')
+			nibble = (unsigned int)(*cursor - 'A' + 10);
+		else
+			return EINVAL;
+
+		if (digits == 4U)
+			return ERANGE;
+		value = (value << 4) | nibble;
+		++digits;
+	}
+
+	if (digits == 0U)
+		return EINVAL;
+
+	*value_out = (int)value;
+	return 0;
+}
+
 #endif /* PADAVAN_MODEM_NODE_IDENTITY_POLICY_H */

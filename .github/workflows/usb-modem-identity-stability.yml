@@ -90,6 +90,7 @@ on:
       - "trunk/user/rc/src/tests/config_file_sync_parent_path.c"
       - "trunk/user/rc/src/modem_node_identity_policy.h"
       - "trunk/user/rc/src/tests/modem_node_file.c"
+      - "trunk/user/rc/src/tests/modem_usb_id_policy.c"
       - "scripts/check_modem_module_reload.py"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/detect_link.c"
@@ -240,6 +241,14 @@ jobs:
             trunk/user/rc/src/tests/modem_node_file.c \
             -o /tmp/modem-node-file
           ASAN_OPTIONS=detect_leaks=1 /tmp/modem-node-file
+      - name: Compile and run strict USB VID/PID parser regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/modem_usb_id_policy.c \
+            -o /tmp/modem-usb-id-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/modem-usb-id-policy
       - name: Compile and run modem module alternative readiness regression
         run: |
           set -eu
@@ -368,6 +377,19 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
+
+          modem_vid_pid = body(modem, "get_modem_vid_pid(const char *modem_node")
+          assert "modem_node_parse_usb_id(usb_vid, &parsed_vid)" in modem_vid_pid
+          assert "modem_node_parse_usb_id(usb_pid, &parsed_pid)" in modem_vid_pid
+          assert modem_vid_pid.index("modem_node_parse_usb_id(usb_vid") < modem_vid_pid.index("*vid = parsed_vid")
+          assert "strtol(usb_vid" not in modem_vid_pid and "strtol(usb_pid" not in modem_vid_pid
+          zerocd = body(modem, "zerocd_main(int argc, char **argv)")
+          assert "modem_node_parse_usb_id(argv[1], &i_vid)" in zerocd
+          assert "modem_node_parse_usb_id(argv[2], &i_pid)" in zerocd
+          assert zerocd.index("modem_node_parse_usb_id(argv[1], &i_vid)") < zerocd.index("daemon(0, 0)")
+          assert "strtol(argv[1]" not in zerocd and "strtol(argv[2]" not in zerocd
+          assert "modem_node_parse_usb_id" in (rc / "modem_node_identity_policy.h").read_text()
+          assert "test_usb_id_overflow_is_rejected" in (rc / "tests/modem_usb_id_policy.c").read_text()
 
           modem_ppp_peer = body(modem, "write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)")
           modem_ppp_peer_compact = "".join(modem_ppp_peer.split())

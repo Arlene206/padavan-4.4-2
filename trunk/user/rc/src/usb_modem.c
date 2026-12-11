@@ -60,6 +60,11 @@ get_modem_vid_pid(const char *modem_node, int *vid, int *pid)
 {
 	char usb_port_id[64], usb_vid[8], usb_pid[8];
 
+	int parsed_vid, parsed_pid;
+
+	if (!vid || !pid)
+		return 0;
+
 	// get USB port.
 	if(!get_usb_port_by_device(modem_node, usb_port_id, sizeof(usb_port_id)))
 		return 0;
@@ -72,9 +77,12 @@ get_modem_vid_pid(const char *modem_node, int *vid, int *pid)
 	if(!get_usb_pid(usb_port_id, usb_pid, sizeof(usb_pid)))
 		return 0;
 
-	*vid = strtol(usb_vid, NULL, 16);
-	*pid = strtol(usb_pid, NULL, 16);
+	if (modem_node_parse_usb_id(usb_vid, &parsed_vid) != 0 ||
+	    modem_node_parse_usb_id(usb_pid, &parsed_pid) != 0)
+		return 0;
 
+	*vid = parsed_vid;
+	*pid = parsed_pid;
 	return 1;
 }
 
@@ -2391,11 +2399,22 @@ catch_sig_zerocd(int sig)
 int
 zerocd_main(int argc, char **argv)
 {
-	int i, i_vid, i_pid, res;
+	int i, i_vid, i_pid, res, parse_status, saved_errno;
 
-	if (argc != 3) {
-		printf("Usage: %s [vid] [pid]\n", argv[0]);
+	if (argc != 3 || !argv || !argv[1] || !argv[2]) {
+		printf("Usage: zerocd [vid] [pid]\\n");
 		return EINVAL;
+	}
+
+	/* Reject malformed VID/PID values before detaching from the caller. */
+	parse_status = modem_node_parse_usb_id(argv[1], &i_vid);
+	if (parse_status == 0)
+		parse_status = modem_node_parse_usb_id(argv[2], &i_pid);
+	if (parse_status != 0) {
+		errno = parse_status;
+		logmessage("zerocd", "invalid USB VID/PID argument (status=%d)",
+			   parse_status);
+		return parse_status;
 	}
 
 	signal(SIGPIPE, SIG_IGN);
@@ -2404,10 +2423,13 @@ zerocd_main(int argc, char **argv)
 	signal(SIGHUP,  SIG_IGN);
 	signal(SIGTERM, catch_sig_zerocd);
 
-	daemon(0, 0);
-
-	i_vid = strtol(argv[1], NULL, 16);
-	i_pid = strtol(argv[2], NULL, 16);
+	if (daemon(0, 0) < 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		errno = saved_errno;
+		logmessage("zerocd", "cannot daemonize USB mode switch helper (errno=%d)",
+			   saved_errno);
+		return saved_errno;
+	}
 
 	res = launch_usb_modeswitch(i_vid, i_pid, 1);
 	if (res == 0) {
