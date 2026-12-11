@@ -49,6 +49,7 @@
 #include "udhcpc_start_readiness.h"
 #include "dnsmasq_file.h"
 #include "dnsmasq_lifecycle_lock.h"
+#include "dnsmasq_restart_policy.h"
 #include "switch.h"
 #include "switch_status_policy.h"
 #include "service_start_status.h"
@@ -2598,6 +2599,9 @@ full_restart_lan(void)
 	char log_remote_address[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
 	int dnsmasq_lock, dnsmasq_lock_errno, release_status;
 	int dnsmasq_status, dnsmasq_start_status, vpn_status;
+	int dnsmasq_presence_status, dnsmasq_scan_error = 0;
+	int dnsmasq_stop_postcondition, dnsmasq_stop_errno, dnsmasq_abort_errno;
+	enum process_presence dnsmasq_presence;
 	int wan_restart_status, wan_start_status;
 	int lan_start_status, wait_status;
 	int logger_stop_status = 0, lltd_stop_status;
@@ -2691,7 +2695,87 @@ full_restart_lan(void)
 	lan_restart_record_status(&restart_status, "stop miniupnpd", stop_upnp());
 	/* Preserve DNSMasq status for its start gate and aggregate it separately. */
 	dnsmasq_status = stop_dns_dhcpd_locked();
+	/* Preserve stop errno before logging or the follow-up process scan. */
+	dnsmasq_stop_errno = errno > 0 ? errno : EIO;
 	lan_restart_record_status(&restart_status, "stop DNSMasq", dnsmasq_status);
+
+	/*
+	 * DNSMasq owns the current DHCP/DNS configuration. Do not reconfigure
+	 * the LAN bridge while an old daemon may still be serving its previous
+	 * lease pool. A successful kill result is not enough: require a complete
+	 * post-stop inventory proving ABSENT while the lifecycle lock is held.
+	 */
+	dnsmasq_scan_error = 0;
+	dnsmasq_presence_status = dnsmasq_process_status(&dnsmasq_scan_error);
+	switch (dnsmasq_presence_status) {
+	case PROCESS_PRESENCE_RUNNING:
+		dnsmasq_presence = PROCESS_PRESENCE_RUNNING;
+		break;
+	case PROCESS_PRESENCE_ABSENT:
+		dnsmasq_presence = PROCESS_PRESENCE_ABSENT;
+		break;
+	case PROCESS_PRESENCE_UNKNOWN:
+	default:
+		dnsmasq_presence = PROCESS_PRESENCE_UNKNOWN;
+		break;
+	}
+	dnsmasq_stop_postcondition = dnsmasq_restart_policy_stop_status(
+		dnsmasq_status, dnsmasq_presence);
+	if (dnsmasq_stop_postcondition != 0) {
+		if (dnsmasq_status != 0) {
+			dnsmasq_abort_errno = dnsmasq_status > 0 ?
+				dnsmasq_status : dnsmasq_stop_errno;
+		} else if (dnsmasq_presence == PROCESS_PRESENCE_UNKNOWN) {
+			dnsmasq_abort_errno = dnsmasq_scan_error > 0 ?
+				dnsmasq_scan_error : EIO;
+			lan_restart_record_status(&restart_status,
+						  "verify DNSMasq stop postcondition",
+						  dnsmasq_abort_errno);
+		} else {
+			dnsmasq_abort_errno = EBUSY;
+			lan_restart_record_status(&restart_status,
+						  "verify DNSMasq stop postcondition",
+						  dnsmasq_abort_errno);
+		}
+		logmessage(LOGNAME,
+			   "LAN restart aborted before interface teardown: DNSMasq stop postcondition is not safe (stop_status=%d, presence=%d, scan_error=%d, status=%d)",
+			   dnsmasq_status, (int)dnsmasq_presence, dnsmasq_scan_error,
+			   dnsmasq_abort_errno);
+
+		/* Release DNSMasq before VPN/firewall restoration to preserve lock order. */
+		release_status = dnsmasq_lifecycle_lock_release(dnsmasq_lock);
+		if (release_status != 0) {
+			dnsmasq_lock_errno = errno ? errno : EIO;
+			logmessage(LOGNAME,
+				   "cannot release DNSMasq lifecycle lock after unsafe stop (errno=%d)",
+				   dnsmasq_lock_errno);
+			release_status = dnsmasq_lock_errno;
+		}
+		lan_restart_record_status(&restart_status,
+					  "release DNSMasq lock after unsafe stop",
+					  release_status);
+		lan_restart_record_status(&restart_status,
+					  "restore VPN after unsafe DNSMasq stop",
+					  restart_vpn_server());
+		if (log_remote && rc_service_restart_after_stop(logger_stop_status))
+			lan_restart_record_status(&restart_status,
+						  "restore logger after unsafe DNSMasq stop",
+						  start_logger(0));
+		if (rc_service_restart_after_stop(lltd_stop_status))
+			lan_restart_record_status(&restart_status,
+						  "restore LLTD after unsafe DNSMasq stop",
+						  start_lltd());
+		if (rc_service_restart_after_stop(infosvr_stop_status))
+			lan_restart_record_status(&restart_status,
+						  "restore infosvr after unsafe DNSMasq stop",
+						  start_infosvr());
+		if (rc_service_restart_after_stop(networkmap_stop_status))
+			lan_restart_record_status(&restart_status,
+						  "restore networkmap after unsafe DNSMasq stop",
+						  start_networkmap(1));
+		errno = dnsmasq_abort_errno;
+		return restart_status;
+	}
 	lan_status = stop_lan(is_ap_mode);
 	lan_restart_record_status(&restart_status, "stop LAN services", lan_status);
 	if (lan_status != 0) {

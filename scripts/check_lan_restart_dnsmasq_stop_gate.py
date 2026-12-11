@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Pin the LAN restart gate to a confirmed DNSMasq stop postcondition."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def extract_block(source, opening):
+    depth = 0
+    state = "code"
+    pos = opening
+    while pos < len(source):
+        char = source[pos]
+        next_char = source[pos + 1] if pos + 1 < len(source) else ""
+        if state == "code":
+            if char == '"':
+                state = "string"
+            elif char == "'":
+                state = "char"
+            elif char == "/" and next_char == "*":
+                state = "block_comment"
+                pos += 1
+            elif char == "/" and next_char == "/":
+                state = "line_comment"
+                pos += 1
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[opening + 1:pos]
+        elif state in ("string", "char"):
+            if char == "\\":
+                pos += 1
+            elif (state == "string" and char == '"') or (
+                state == "char" and char == "'"
+            ):
+                state = "code"
+        elif state == "block_comment":
+            if char == "*" and next_char == "/":
+                state = "code"
+                pos += 1
+        elif state == "line_comment":
+            if char == "\n":
+                state = "code"
+        pos += 1
+    raise AssertionError("unterminated C block")
+
+
+def function_body(source, signature):
+    start = source.index(signature)
+    opening = source.index("{", start + len(signature))
+    return extract_block(source, opening)
+
+
+lan = read("trunk/user/rc/src/net_lan.c")
+rc_header = read("trunk/user/rc/src/rc.h")
+policy = read("trunk/user/rc/src/dnsmasq_restart_policy.h")
+policy_test = read("trunk/user/rc/src/tests/dnsmasq_restart_policy.c")
+workflow = read(".github/workflows/dnsmasq-lifecycle.yml")
+restart = function_body(lan, "full_restart_lan(void)")
+
+assert '#include "dnsmasq_restart_policy.h"' in lan
+assert "int dnsmasq_process_status(int *scan_error);" in rc_header
+assert "dnsmasq_restart_policy_stop_status" in policy
+
+stop = restart.index("dnsmasq_status = stop_dns_dhcpd_locked();")
+errno_capture = restart.index(
+    "dnsmasq_stop_errno = errno > 0 ? errno : EIO;", stop
+)
+stop_record = restart.index(
+    'lan_restart_record_status(&restart_status, "stop DNSMasq", dnsmasq_status);',
+    errno_capture,
+)
+presence_scan = restart.index(
+    "dnsmasq_presence_status = dnsmasq_process_status(&dnsmasq_scan_error);",
+    stop_record,
+)
+presence_switch = restart.index("switch (dnsmasq_presence_status)", presence_scan)
+postcondition = restart.index(
+    "dnsmasq_stop_postcondition = dnsmasq_restart_policy_stop_status(",
+    presence_switch,
+)
+abort_gate = restart.index(
+    "if (dnsmasq_stop_postcondition != 0)", postcondition
+)
+lan_teardown = restart.index("lan_status = stop_lan(is_ap_mode);", abort_gate)
+assert stop < errno_capture < stop_record < presence_scan < presence_switch
+assert presence_switch < postcondition < abort_gate < lan_teardown
+
+gate = extract_block(restart, restart.index("{", abort_gate))
+for forbidden in (
+    "stop_lan(",
+    "start_lan(",
+    "start_dns_dhcpd_locked(",
+    "phy_ports_lan_power(",
+    "reset_lan_vars_status(",
+    "br_set_stp(",
+):
+    assert forbidden not in gate, forbidden
+
+release = gate.index("dnsmasq_lifecycle_lock_release(dnsmasq_lock)")
+vpn_restore = gate.index("restart_vpn_server()")
+assert release < vpn_restore
+assert gate.index("errno = dnsmasq_abort_errno;") > vpn_restore
+for required in (
+    "PROCESS_PRESENCE_RUNNING",
+    "PROCESS_PRESENCE_ABSENT",
+    "PROCESS_PRESENCE_UNKNOWN",
+    "dnsmasq_scan_error > 0 ?",
+    "dnsmasq_abort_errno = EBUSY;",
+    "rc_service_restart_after_stop(logger_stop_status)",
+    "rc_service_restart_after_stop(lltd_stop_status)",
+    "rc_service_restart_after_stop(infosvr_stop_status)",
+    "rc_service_restart_after_stop(networkmap_stop_status)",
+    "start_logger(0)",
+    "start_lltd()",
+    "start_infosvr()",
+    "start_networkmap(1)",
+):
+    assert required in gate, required
+
+for required in (
+    "dnsmasq_restart_policy_stop_status(0, PROCESS_PRESENCE_ABSENT) == 0",
+    "dnsmasq_restart_policy_stop_status(0, PROCESS_PRESENCE_RUNNING) == EBUSY",
+    "dnsmasq_restart_policy_stop_status(0, PROCESS_PRESENCE_UNKNOWN) == EIO",
+):
+    assert required in policy_test, required
+
+# Keep the checker in both push and pull_request path filters.
+filters = workflow.split("jobs:", 1)[0]
+push_filters, pr_filters = filters.split("  pull_request:", 1)
+script_path = '"scripts/check_lan_restart_dnsmasq_stop_gate.py"'
+assert push_filters.count(script_path) == 1
+assert pr_filters.count(script_path) == 1
+assert (
+    "Verify LAN restart aborts unless DNSMasq is confirmed absent"
+    in workflow
+)
+print("LAN restart requires a confirmed DNSMasq stop before teardown: PASS")

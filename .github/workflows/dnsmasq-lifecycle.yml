@@ -46,6 +46,7 @@ on:
       - ".github/workflows/inadyn-lifecycle-stability.yml"
       - "trunk/user/rc/src/dnsmasq_restart_policy.h"
       - "scripts/check_dnsmasq_start_rollback.py"
+      - "scripts/check_lan_restart_dnsmasq_stop_gate.py"
       - "trunk/user/rc/src/tests/dnsmasq_restart_policy.c"
       - "trunk/user/shared/src/process_inventory.c"
       - "trunk/user/shared/src/process_inventory.h"
@@ -125,6 +126,7 @@ on:
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/dnsmasq_restart_policy.h"
       - "scripts/check_dnsmasq_start_rollback.py"
+      - "scripts/check_lan_restart_dnsmasq_stop_gate.py"
       - "trunk/user/rc/src/tests/dnsmasq_restart_policy.c"
       - "trunk/user/shared/src/process_inventory.c"
       - "trunk/user/shared/src/process_inventory.h"
@@ -239,6 +241,8 @@ jobs:
           "$RUNNER_TEMP/dnsmasq-restart-policy"
       - name: Verify DNSMasq failed-start rollback and lock contract
         run: python3 scripts/check_dnsmasq_start_rollback.py
+      - name: Verify LAN restart aborts unless DNSMasq is confirmed absent
+        run: python3 scripts/check_lan_restart_dnsmasq_stop_gate.py
       - name: Compile and run DNSMasq resolver-file creation policy regression
         run: |
           set -eu
