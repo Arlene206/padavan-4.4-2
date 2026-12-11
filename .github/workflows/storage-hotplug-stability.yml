@@ -1123,7 +1123,15 @@ jobs:
           assert "selected_mount = mount;" in swap_file_scope
           assert "if (!selected_mount)" in swap_file_scope
           assert "storage_ejected_mount_device_partition_name(selected_mount->device)" in swap_file_scope
+          device_name_scope = function_body(policy, "storage_ejected_mount_device_partition_name(")
+          assert "storage_hotplug_device_name_is_valid(name, 1)" in device_name_scope
+          assert "storage_hotplug_device_name_is_valid(name, 0)" in device_name_scope
           assert "storage_ejected_mount_device_partition_name" in ejected_policy_test
+          for unsupported_source in (
+              "/dev/disk/by-uuid/abc", "/dev/mapper/vg-data",
+              "/dev/dm-0", "/dev/nvme0n1p1", "/dev/loop0",
+          ):
+              assert "storage_ejected_mount_device_partition_name(\"" + unsupported_source + "\") == NULL" in ejected_policy_test
           assert "storage_ejected_mountpoint_is_more_specific" in ejected_policy_test
           assert "fopen(PROC_PARTITIONS_FILE" not in eject
           assert "storage_ejected_partition_is_active(entry->device + 5," in eject

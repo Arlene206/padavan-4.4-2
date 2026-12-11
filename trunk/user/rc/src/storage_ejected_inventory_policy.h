@@ -255,13 +255,28 @@ storage_ejected_disk_matches_request(const char *requested, const char *candidat
 	return candidate && *candidate && strcmp(requested, candidate) == 0;
 }
 
-/* Return a /dev/ source's inventory name; pseudo-filesystems are not disks. */
+/* Return only a canonical block name represented by /proc/partitions. */
 static const char *
 storage_ejected_mount_device_partition_name(const char *device)
 {
+	const char *name;
+
 	if (!device || strncmp(device, "/dev/", 5) != 0 || !device[5])
 		return NULL;
-	return device + 5;
+
+	name = device + 5;
+	/*
+	 * /proc/partitions records kernel names (sda1, mmcblk0p2), not arbitrary
+	 * /dev aliases such as disk/by-uuid/... or mapper/.... Passing those
+	 * aliases to the inventory comparator would falsely classify an active
+	 * filesystem as ejected because no row can ever match the alias string.
+	 * Unsupported device families fail closed rather than being treated as
+	 * missing removable media.
+	 */
+	if (strncmp(name, "mmcblk", 6) == 0)
+		return storage_hotplug_device_name_is_valid(name, 1) ? name : NULL;
+
+	return storage_hotplug_device_name_is_valid(name, 0) ? name : NULL;
 }
 
 /* Match one physical disk and its partition naming scheme without prefix aliases. */

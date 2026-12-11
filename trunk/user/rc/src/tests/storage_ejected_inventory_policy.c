@@ -144,6 +144,18 @@ main(void)
 	assert(storage_ejected_mount_device_partition_name("tmpfs") == NULL);
 	assert(storage_ejected_mount_device_partition_name("/dev") == NULL);
 	assert(storage_ejected_mount_device_partition_name("/dev/") == NULL);
+	/* Only canonical inventory names can match /proc/partitions rows. */
+	assert(strcmp(storage_ejected_mount_device_partition_name("/dev/sda"),
+		      "sda") == 0);
+	assert(strcmp(storage_ejected_mount_device_partition_name("/dev/sdaa12"),
+		      "sdaa12") == 0);
+	assert(storage_ejected_mount_device_partition_name("/dev/sda0") == NULL);
+	assert(storage_ejected_mount_device_partition_name("/dev/sda01") == NULL);
+	assert(storage_ejected_mount_device_partition_name("/dev/disk/by-uuid/abc") == NULL);
+	assert(storage_ejected_mount_device_partition_name("/dev/mapper/vg-data") == NULL);
+	assert(storage_ejected_mount_device_partition_name("/dev/dm-0") == NULL);
+	assert(storage_ejected_mount_device_partition_name("/dev/nvme0n1p1") == NULL);
+	assert(storage_ejected_mount_device_partition_name("/dev/loop0") == NULL);
 	assert(storage_ejected_mount_matches_disk("/dev/sda12", "sda"));
 	assert(!storage_ejected_mount_matches_disk("/dev/sda0", "sda"));
 	assert(!storage_ejected_mount_matches_disk("/dev/sda01", "sda"));
