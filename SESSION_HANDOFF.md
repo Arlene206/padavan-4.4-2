@@ -1,3 +1,43 @@
+<!-- SESSION-UPDATE-2026-12-11-R6 -->
+## 2026-12-11 会话接力更新（R6；高于 R5）
+
+### 分支和 SHA
+- 当前 main 文档提交父提交 / 源码测试 HEAD：`cd2fba1011466228747e4a3df15c39bff19b11a6`（`fix(networkmap): retry refresh after daemon exit race`）。
+- 本次接力更新只改 `SESSION_HANDOFF.md` 与 `dev_log.md`；提交后 main 会有一个新的文档 HEAD，源码 HEAD 仍为 `cd2fba1011466228747e4a3df15c39bff19b11a6`。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 已再次确认仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`。不要推进、重写或 force push。
+- 启动协议在本对话已执行一次，不要重复完整启动审计。继续使用完整 Git tree + 单 commit + `force:false` + 精确 `expected_sha`。
+
+### 本对话新增源码修复
+- `cd2fba1011466228747e4a3df15c39bff19b11a6` — `fix(networkmap): retry refresh after daemon exit race`。
+- 修复前：networkmap restart 在初始扫描后，如所有 PID generation 均在身份复核时消失，或对所有候选发送 `SIGUSR1` 均遇到 `ESRCH`，signal helper 仍返回 success；结果是“没有任何 daemon 收到刷新信号”却向调用者报告刷新成功。
+- 修复后：helper 只有真正至少发送成功一次才返回 success；零信号发送会以 `ESRCH` 返回。持有 lifecycle lock 的 restart 在 ESRCH 后最多重新扫描 3 次；确认 ABSENT 时走已有 checked start 路径，RUNNING 时重新做 PID/start-time identity-bound signal，UNKNOWN 或其它错误 fail closed，持续 generation churn 以 `EAGAIN` 返回。
+- 回归覆盖全 ABSENT、全信号 ESRCH、混合 ESRCH + 至少一个真实成功信号。变更文件：`networkmap_daemon_policy.h`、其测试、`services.c`、`check_networkmap_signals.py`、`dev_log.md`。
+
+### 精确 SHA Actions（源码 SHA cd2fba1）
+- Networkmap signal lifecycle #48711590364：COMPLETED / SUCCESS。具体步骤包括 GNU89 signal deferral、identity-bound refresh、lifecycle lock、ARP/packet/atomic PID/lease/socket/http regressions 和 source-contract checker，均 SUCCESS。
+- Process inventory/lifecycle #48711590795：COMPLETED / SUCCESS。
+- NVRAM transaction boundary #48711590857：COMPLETED / SUCCESS；本次 exact-head 的 NVRAM node permission、lock/contension/crash release、checked integer parsing、raw-userland/kernel boundary audit 均 SUCCESS。
+- AP/router mode checked-consumer #48711590408：COMPLETED / SUCCESS。
+- AI handoff documentation contract #48711590534：COMPLETED / SUCCESS。
+- XY-C1 Firmware Validation #48711590743：最后检查仍为 IN_PROGRESS，job `149735957639` 卡在/运行于 `Build XY-C1`；此前生产输入探测和 802.1x callback declaration checks 均 SUCCESS，`Verify TRX output` 与 artifact upload 仍 PENDING。曾尝试读取正在运行 job logs，但 GitHub artifact log endpoint 返回 BlobNotFound；因此不推断 build 失败或成功。必须继续检查最终 run conclusion、TRX 校验和 artifact 存在性，未完成前不得写固件 PASS。
+- 这些 run 的 head SHA 都精确指向 `cd2fba1011466228747e4a3df15c39bff19b11a6`，不是文档更新后的新 SHA。
+- 实机路由器 L4 仍未做，CI 不替代真实设备验证。
+
+### 已审查但未提交的候选
+- 继续检查了 WAN teardown、`stop_wan_locked()` 和 `full_restart_wan_with_start_status()`。这些路径有不少 checked NVRAM reads、callback identity fencing、error aggregation、route snapshot ownership 和 fail-closed rollback。对“协议读取失败时按静态路径进行 best-effort route cleanup”的候选，没有证据证明会删除不属于该 WAN 的路由；未做猜测性修改。
+- WAN classless-route/route ownership、APCLI/WDS/DBDC rollback、PID-1 startup、NVRAM compaction 等已覆盖事项不要重复审计，除非 CI 失败或出现新的具体反例。
+- Networkmap 修复的 exact-head Actions 已通过，不要重复同一问题或同一套测试。
+
+### 下个 GPT 第一项任务
+1. 立即重查 XY-C1 run #48711590743。若已结束，检查 job `149735957639` 的结论；若成功，确认 `Verify TRX output` 成功，artifact upload 成功且下载 artifact 列表中确实存在产物；若失败，查看日志定位实际编译错误。不要因为 workflow in_progress 或 build step started 就报 PASS。
+2. 完成 firmware 状态核验后，继续从 `REFACTOR_ROADMAP.md` 中选择尚未关闭且可形成可复现回归的 P1 RC/WAN/service-lifecycle 缺陷；不要只写计划。
+3. 新切片继续：源码修改 + 针对性回归 + 本地可执行验证/Actions → 完整 tree 原子 commit → 精确 SHA Actions；如果仅有文档推进，也单独原子提交 handoff 并验证。
+4. 下次接力需保留 R5/R4 和其下历史，不得覆盖历史段落。
+
+---
+
+<!-- R5 and older handoff records are retained below for history; R6 above is authoritative. -->
+
 <!-- SESSION-UPDATE-2026-12-11-R5 -->
 ## 2026-12-11 会话接力更新（R5；本节优先于下方 R4 及更早记录）
 
