@@ -1,3 +1,12 @@
+## 2026-12-11 — Restore exact cross-session handoff contract headings
+
+- AI handoff run #48759882266 on 37c044f failed because the handoff used a second-level cross-session heading, omitted the literal phrase “one atomic main commit”, and labelled the verification section “Verification state”. The validator requires the exact heading and wording, in addition to the end-of-session checkpoint that was restored in R15.
+- Normalized the handoff headings and atomic-commit wording without changing production source or regression code.
+- Latest product-source SHA 0320b7d: SQM regression #48760112187 PASS; Process inventory #48760112000 PASS; XY-C1 #48760112027 IN_PROGRESS at last check. L3 remains pending on exact Build/TRX/artifact completion.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Repair SQM rollback regression splice and restore handoff checkpoint contract
 
 - The R14 source guard commit was correct, but its start_status.sh insertion had split the existing successful-empty IFB fallback assertion, causing SQM #48759641764 to fail at shell syntax. Rebuilt the test from the complete parent fixture, kept the empty-result fallback assertion intact, and added the failed-query/no-cleanup/recovery-marker regression.
