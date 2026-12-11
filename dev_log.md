@@ -1,3 +1,10 @@
+## 2026-12-11 — Correct the optional-daemon checker newline anchors
+
+- Exact Process lifecycle run #48724569556 on `5af2f064ceb78385d0811c8a979320870a309de7` passed all optional-daemon policy compilation/runtime checks and earlier lifecycle regressions, then failed only because the checker still searched for a literal backslash-`n` in the two C function anchors. The prior correction accidentally retained the escaped sequence.
+- Replaced both anchors with actual newline characters between the full function signature and opening brace. This avoids forward declarations and targets each implementation body. No production code changed; exact-head Process lifecycle rerun required.
+
+---
+
 ## 2026-12-11 — Correct optional-daemon source checker function anchors
 
 - Exact process lifecycle run #48724212763 on `afb7257814ed477d18e078ee5320b831add0b348` passed the new optional-daemon GNU89/ASan/UBSan policy test and related RC regressions, then failed in `check_optional_app_start_status.py`: function extraction searched for the literal two-character sequence `\\n` before the definition.

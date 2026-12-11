@@ -1792,7 +1792,8 @@ def check_optional_daemon_start_errno_preservation():
 
     start_body = extract_c_function_body(
         services,
-        "optional_daemon_start_status(const char *service_name, const char *process_name)\\n{",
+        "optional_daemon_start_status(const char *service_name, const char *process_name)
+{",
     )
     compact_start = "".join(start_body.split())
     assert (
@@ -1801,7 +1802,8 @@ def check_optional_daemon_start_errno_preservation():
     ) in compact_start
 
     logger_body = extract_c_function_body(
-        services, "optional_daemon_start_log_failure(const char *service_name, int failure_errno)\\n{"
+        services, "optional_daemon_start_log_failure(const char *service_name, int failure_errno)
+{"
     )
     assert "logmessage(LOGNAME," in logger_body
     assert "failure_errno" in logger_body
