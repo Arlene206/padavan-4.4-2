@@ -3,6 +3,8 @@ name: SQM QoS normal boot and lifecycle regression
 on:
   push:
     paths:
+      - "trunk/user/sqm-qos/files/usr/lib/sqm/*.qos"
+      - "trunk/user/sqm-qos/tests/ifb_lifecycle.sh"
       - ".github/workflows/sqm-qos-lifecycle.yml"
       - "trunk/user/rc/src/services.c"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
@@ -17,6 +19,8 @@ on:
       - "scripts/check_sqm_qos_boot_start.py"
   pull_request:
     paths:
+      - "trunk/user/sqm-qos/files/usr/lib/sqm/*.qos"
+      - "trunk/user/sqm-qos/tests/ifb_lifecycle.sh"
       - ".github/workflows/sqm-qos-lifecycle.yml"
       - "trunk/user/rc/src/services.c"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
@@ -41,6 +45,13 @@ jobs:
       - name: Check SQM shell syntax
         run: |
           sh -n trunk/user/sqm-qos/files/usr/lib/sqm/run.sh
+          sh -n trunk/user/sqm-qos/files/usr/lib/sqm/functions.sh
+          sh -n trunk/user/sqm-qos/files/usr/lib/sqm/layer_cake.qos
+          sh -n trunk/user/sqm-qos/files/usr/lib/sqm/piece_of_cake.qos
+          sh -n trunk/user/sqm-qos/files/usr/lib/sqm/simple.qos
+          sh -n trunk/user/sqm-qos/files/usr/lib/sqm/simplest.qos
+          sh -n trunk/user/sqm-qos/files/usr/lib/sqm/simplest_tbf.qos
+          sh -n trunk/user/sqm-qos/tests/ifb_lifecycle.sh
           sh -n trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm
           sh -n trunk/user/sqm-qos/files/usr/lib/sqm/stop-sqm
           sh -n trunk/user/sqm-qos/tests/run_status.sh
@@ -50,6 +61,8 @@ jobs:
           sh -n trunk/user/sqm-qos/tests/state_file_quote.sh
       - name: Exercise SQM state inspection and stop semantics
         run: sh trunk/user/sqm-qos/tests/run_status.sh
+      - name: Exercise IFB creation failure propagation
+        run: sh trunk/user/sqm-qos/tests/ifb_lifecycle.sh
       - name: Exercise SQM lifecycle serialization and atomic restart
         run: sh trunk/user/sqm-qos/tests/run_lifecycle.sh
       - name: Exercise SQM startup rollback

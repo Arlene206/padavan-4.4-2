@@ -53,7 +53,9 @@ sqm_start() {
     verify_qdisc $QDISC "cake" || return 1
     sqm_debug "Starting ${SCRIPT}"
 
-    [ -z "$DEV" ] && DEV=$( get_ifb_for_if ${IFACE} )
+    if [ "$DOWNLINK" -ne 0 ]; then
+        sqm_prepare_ifb "$IFACE" || return $?
+    fi
 
     if [ "${UPLINK}" -ne 0 ];
     then

@@ -224,19 +224,19 @@ ifb_name() {
 
 # if required
 create_new_ifb_for_if() {
-    local NEW_IFB=$(ifb_name $1)
-    create_ifb ${NEW_IFB}
-    echo $NEW_IFB
-    return $?
+    [ "$#" -eq 1 ] || return 2
+    sqm_iface_name_is_valid "$1" || return 2
+
+    local NEW_IFB
+    NEW_IFB=$(ifb_name "$1") || return $?
+    create_ifb "$NEW_IFB" || return $?
+    printf '%s\n' "$NEW_IFB"
 }
 
-
-# TODO: report failures
 create_ifb() {
-    local CUR_IFB=${1}
-    $IP link add name ${CUR_IFB} type ifb
-    ret=$?
-    return $?
+    [ "$#" -eq 1 ] || return 2
+    sqm_iface_name_is_valid "$1" || return 2
+    $IP link add name "$1" type ifb
 }
 
 delete_ifb() {
@@ -247,15 +247,37 @@ delete_ifb() {
 }
 
 
-# the best match is either the IFB already associated with the current interface
-# or a new named IFB
+# The best match is either the IFB already associated with the current
+# interface or a newly-created IFB. Never publish a name for a failed create.
 get_ifb_for_if() {
+    [ "$#" -eq 1 ] || return 2
+    sqm_iface_name_is_valid "$1" || return 2
+
     local CUR_IF=$1
-    # if an ifb is already associated return that
-    local CUR_IFB=$( get_ifb_associated_with_if ${CUR_IF} )
-    [ -z "$CUR_IFB" ] && CUR_IFB=$( create_new_ifb_for_if ${CUR_IF} )
-    [ -z "$CUR_IFB" ] && sqm_warn "Could not find existing IFB for ${CUR_IF}, nor create a new IFB instead..."
-    echo ${CUR_IFB}
+    local CUR_IFB
+    CUR_IFB=$(get_ifb_associated_with_if "$CUR_IF")
+    if [ -z "$CUR_IFB" ]; then
+        CUR_IFB=$(create_new_ifb_for_if "$CUR_IF") || return $?
+    fi
+    if ! sqm_iface_name_is_valid "$CUR_IFB"; then
+        sqm_warn "Could not find a valid IFB for ${CUR_IF}, nor create a new IFB instead..."
+        return 1
+    fi
+    printf '%s\n' "$CUR_IFB"
+}
+
+# Prepare the IFB only when ingress shaping is enabled. Propagate creation
+# errors so a missing device cannot be recorded as a successful SQM start.
+sqm_prepare_ifb() {
+    [ "$#" -eq 1 ] || return 2
+    sqm_iface_name_is_valid "$1" || return 2
+    if [ -z "${DEV:-}" ]; then
+        DEV=$(get_ifb_for_if "$1") || return $?
+    fi
+    if ! sqm_iface_name_is_valid "$DEV"; then
+        sqm_warn "Invalid IFB interface name for ${1}"
+        return 1
+    fi
 }
 
 
