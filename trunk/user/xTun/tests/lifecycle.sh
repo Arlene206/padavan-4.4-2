@@ -12,7 +12,8 @@ export EVENT_LOG
 
 cat > "$BIN_DIR/nvram" <<'EOF_NVRAM'
 #!/bin/sh
-[ "$1" = get ] || exit 2
+[ "$1" = get_checked ] || exit 2
+[ "${XTUN_NVRAM_FAIL_KEY:-}" != "$2" ] || exit "${XTUN_NVRAM_FAIL_STATUS:-47}"
 case "$2" in
     xTun_iface) printf '%s\n' "${XTUN_IFACE:-tun0}" ;;
     xTun_cidr) printf '%s\n' "${XTUN_CIDR:-10.8.0.0/24}" ;;
@@ -38,6 +39,14 @@ fail() {
 # lifecycle functions available for deterministic, command-free tests.
 set --
 . "$SCRIPT"
+
+# Read all configuration through the checked CLI before the production
+# network functions are exercised. A backend failure must not publish a
+# partial snapshot as if missing values were legitimate empty strings.
+XTUN_CONFIG_LOADED=0
+xtun_load_config || fail "checked NVRAM snapshot did not load"
+[ "$IFACE" = "tun0" ] || fail "checked NVRAM snapshot lost interface value"
+[ "$KEY" = "test key" ] || fail "checked NVRAM snapshot lost key value"
 
 # Exercise the production network setup before replacing net_start with the
 # lifecycle orchestrator stub below. The procfs root is redirected only
@@ -203,6 +212,18 @@ if grep -E 'iptables .* -[DFX] |ip route del|ip rule del' "$XTUN_NETSTOP_LOG"; t
 fi
 grep -Fqx 'ip route flush cache' "$XTUN_NETSTOP_LOG" ||
     fail "idempotent stop skipped route-cache flush"
+
+# If checked configuration reads fail during stop, still clean the static
+# firewall hooks, but skip interface-specific route mutation.
+XTUN_ROUTE_CONFIG_AVAILABLE=0
+: > "$XTUN_NETSTOP_LOG"
+if net_stop; then :; else fail "net_stop failed while only route configuration was unknown"; fi
+grep -q '^iptables ' "$XTUN_NETSTOP_LOG" ||
+    fail "route-unknown teardown skipped configuration-independent firewall cleanup"
+! grep -q '^ip ' "$XTUN_NETSTOP_LOG" ||
+    fail "route-unknown teardown attempted interface-specific routing"
+XTUN_ROUTE_CONFIG_AVAILABLE=1
+echo "xTun network stop skips route mutation when checked config is unknown: PASS"
 echo "xTun network stop preserves first error and handles absent resources: PASS"
 
 
@@ -245,6 +266,11 @@ expect_status() {
 
 reset_state() {
     : > "$EVENT_LOG"
+    XTUN_CONFIG_LOADED=0
+    XTUN_ROUTE_CONFIG_AVAILABLE=1
+    XTUN_NVRAM_FAIL_KEY=
+    XTUN_NVRAM_FAIL_STATUS=47
+    export XTUN_NVRAM_FAIL_KEY XTUN_NVRAM_FAIL_STATUS
     XTUN_START_STATUS=0
     XTUN_STOP_STATUS=0
     XTUN_QUIT_STATUS=0
@@ -255,6 +281,29 @@ reset_state() {
     export XTUN_START_STATUS XTUN_STOP_STATUS XTUN_QUIT_STATUS
     export NET_START_STATUS NET_STOP_STATUS ACL_ADD_STATUS ACL_DEL_STATUS
 }
+
+# A failed checked NVRAM read must stop before starting the daemon or
+# publishing any routes/ACL state.
+reset_state
+XTUN_NVRAM_FAIL_KEY=xTun_iface
+XTUN_NVRAM_FAIL_STATUS=47
+export XTUN_NVRAM_FAIL_KEY XTUN_NVRAM_FAIL_STATUS
+expect_status 47 start
+! grep -q '^XTUN_CALL$' "$EVENT_LOG" || fail "start launched the daemon after checked NVRAM failure"
+! grep -q '^NET_START$' "$EVENT_LOG" || fail "start configured routes after checked NVRAM failure"
+! grep -q '^ACL:add$' "$EVENT_LOG" || fail "start published ACL state after checked NVRAM failure"
+[ "$XTUN_CONFIG_LOADED" -eq 0 ] || fail "failed checked NVRAM read published a loaded snapshot"
+
+# A stop with an unavailable configuration must still attempt independent
+# firewall cleanup and signal the daemon, while returning the read error.
+reset_state
+XTUN_NVRAM_FAIL_KEY=xTun_iface
+XTUN_NVRAM_FAIL_STATUS=48
+export XTUN_NVRAM_FAIL_KEY XTUN_NVRAM_FAIL_STATUS
+expect_status 48 stop
+grep -q '^NET_STOP$' "$EVENT_LOG" || fail "stop skipped configuration-independent firewall cleanup"
+grep -q '^ACL:del$' "$EVENT_LOG" || fail "stop skipped ACL teardown attempt"
+grep -q '^XTUN_ARG:stop$' "$EVENT_LOG" || fail "stop skipped daemon signal after checked NVRAM failure"
 
 # A failed daemon launch must not configure routes or claim start success.
 reset_state

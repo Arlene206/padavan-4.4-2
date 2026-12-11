@@ -1,3 +1,14 @@
+## 2026-12-11 — Make xTun distinguish failed NVRAM reads from empty configuration
+
+- A direct audit of the bundled NVRAM CLI confirmed that legacy `nvram get` deliberately returns success even when `nvram_get_checked()` fails: the `get` branch only prints a non-NULL value and never sets the CLI error status. The explicit `get_checked` command is required to distinguish backend failure from a successfully absent/empty key.
+- xTun previously performed eight unchecked legacy reads at script load. A backend failure could leave IFACE, CIDR, server, port, key, DNS and blacklist empty while the command returned success; `start` could then launch a malformed tunnel and mutate routes/firewall with incomplete configuration.
+- Removed eager reads and added an all-or-nothing checked snapshot. Startup returns the first read status before daemon or network mutation. Teardown remains available during an NVRAM outage: it still attempts static firewall cleanup and daemon signalling, reports the read error, and skips interface-specific route changes while the route configuration is UNKNOWN.
+- Updated the NVRAM test double to the checked CLI, added status-47 startup and status-48 stop failure regressions, and directly asserted that production `net_stop` skips route commands when configuration is unknown while still removing independent firewall hooks.
+- Parent main SHA: 0f88a7fbc5baacc796a5931103b918c9ebd4a060. Exact xTun lifecycle, Process inventory and AI handoff workflows must pass on the new commit. No local shell execution or firmware build is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Preserve xTun network teardown failures and idempotent stop
 
 - net_stop() ignored iptables, route and policy-rule deletion failures; the trailing route-cache flush could mask an earlier error and make teardown report success while firewall/routing state remained.

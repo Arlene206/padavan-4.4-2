@@ -1,14 +1,45 @@
 #!/bin/sh
 
-IFACE=$(nvram get xTun_iface)
-CIDR=$(nvram get xTun_cidr)
-SERVER=$(nvram get xTun_server)
-PORT=$(nvram get xTun_port)
-TCP=$(nvram get xTun_tcp)
-KEY=$(nvram get xTun_key)
+# NVRAM reads are deferred until a lifecycle command actually needs them.
+# Keep a failed/unknown snapshot distinct from a successful empty value.
+XTUN_CONFIG_LOADED=0
+XTUN_ROUTE_CONFIG_AVAILABLE=1
 
-DNS=$(nvram get xTun_dns)
-BLACK_LIST=$(nvram get xTun_black_list)
+xtun_load_config() {
+    [ "${XTUN_CONFIG_LOADED:-0}" = "1" ] && return 0
+
+    XTUN_CONFIG_LOADED=0
+    XTUN_ROUTE_CONFIG_AVAILABLE=0
+    IFACE=
+    CIDR=
+    SERVER=
+    PORT=
+    TCP=
+    KEY=
+    DNS=
+    BLACK_LIST=
+
+    if xtun_iface_value=$(nvram get_checked xTun_iface); then :; else return $?; fi
+    if xtun_cidr_value=$(nvram get_checked xTun_cidr); then :; else return $?; fi
+    if xtun_server_value=$(nvram get_checked xTun_server); then :; else return $?; fi
+    if xtun_port_value=$(nvram get_checked xTun_port); then :; else return $?; fi
+    if xtun_tcp_value=$(nvram get_checked xTun_tcp); then :; else return $?; fi
+    if xtun_key_value=$(nvram get_checked xTun_key); then :; else return $?; fi
+    if xtun_dns_value=$(nvram get_checked xTun_dns); then :; else return $?; fi
+    if xtun_black_list_value=$(nvram get_checked xTun_black_list); then :; else return $?; fi
+
+    IFACE=$xtun_iface_value
+    CIDR=$xtun_cidr_value
+    SERVER=$xtun_server_value
+    PORT=$xtun_port_value
+    TCP=$xtun_tcp_value
+    KEY=$xtun_key_value
+    DNS=$xtun_dns_value
+    BLACK_LIST=$xtun_black_list_value
+    XTUN_ROUTE_CONFIG_AVAILABLE=1
+    XTUN_CONFIG_LOADED=1
+    return 0
+}
 
 IP_ROUTE_TABLE=xTun
 IP_ROUTE_TABLE_ID=200
@@ -26,6 +57,10 @@ get_arg_tcp() {
 }
 
 start() {
+    # Do not launch or mutate routing until the complete NVRAM snapshot is
+    # known to be readable. Empty values remain distinct from backend errors.
+    xtun_load_config || return $?
+
     # Keep every NVRAM value as one argument; unquoted expansion splits keys
     # and addresses and can expand wildcard characters in their contents.
     if [ "$TCP" = "1" ]; then
@@ -62,7 +97,13 @@ start() {
 # first failure instead of allowing the final signal status to mask it.
 xtun_teardown() {
     xtun_teardown_signal=$1
-    xtun_teardown_status=0
+    if xtun_load_config; then
+        xtun_teardown_status=0
+    else
+        # Still remove configuration-independent firewall hooks and signal
+        # the daemon, but never guess interface/DNS routes from failed reads.
+        xtun_teardown_status=$?
+    fi
     if net_stop; then
         :
     else
@@ -318,29 +359,31 @@ net_stop() {
         xtun_net_stop_record_failure "$xtun_step_status"
     fi
 
-    if xtun_delete_default_route; then
-        :
-    else
-        xtun_step_status=$?
-        xtun_net_stop_record_failure "$xtun_step_status"
-    fi
-    if xtun_delete_dns_route; then
-        :
-    else
-        xtun_step_status=$?
-        xtun_net_stop_record_failure "$xtun_step_status"
-    fi
-    if xtun_delete_route_rules; then
-        :
-    else
-        xtun_step_status=$?
-        xtun_net_stop_record_failure "$xtun_step_status"
-    fi
-    if ip route flush cache; then
-        :
-    else
-        xtun_step_status=$?
-        xtun_net_stop_record_failure "$xtun_step_status"
+    if [ "${XTUN_ROUTE_CONFIG_AVAILABLE:-1}" = "1" ]; then
+        if xtun_delete_default_route; then
+            :
+        else
+            xtun_step_status=$?
+            xtun_net_stop_record_failure "$xtun_step_status"
+        fi
+        if xtun_delete_dns_route; then
+            :
+        else
+            xtun_step_status=$?
+            xtun_net_stop_record_failure "$xtun_step_status"
+        fi
+        if xtun_delete_route_rules; then
+            :
+        else
+            xtun_step_status=$?
+            xtun_net_stop_record_failure "$xtun_step_status"
+        fi
+        if ip route flush cache; then
+            :
+        else
+            xtun_step_status=$?
+            xtun_net_stop_record_failure "$xtun_step_status"
+        fi
     fi
 
     return "$xtun_net_stop_status"
