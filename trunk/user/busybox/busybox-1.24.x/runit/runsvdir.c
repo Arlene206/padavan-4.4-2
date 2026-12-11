@@ -219,8 +219,22 @@ static NOINLINE int do_rescan(void)
 	for (i = 0; i < svnum; i++) {
 		if (!sv[i].isgone)
 			continue;
-		if (sv[i].pid)
-			kill(sv[i].pid, SIGTERM);
+		if (sv[i].pid) {
+			int signal_status, signal_error;
+
+			errno = 0;
+			signal_status = kill(sv[i].pid, SIGTERM);
+			signal_error = signal_status == 0 ? 0 :
+				(errno > 0 ? errno : EIO);
+			if (!runsvdir_removed_service_signal_complete(
+				    signal_status, signal_error)) {
+				need_rescan = 1;
+				bb_error_msg(
+					"%s: warning: cannot terminate runsv pid %ld for removed service (status=%d)",
+					svdir, (long)sv[i].pid, signal_error);
+				continue;
+			}
+		}
 		svnum--;
 		sv[i] = sv[svnum];
 		i--; /* so that we don't skip new sv[i] (bug was here!) */

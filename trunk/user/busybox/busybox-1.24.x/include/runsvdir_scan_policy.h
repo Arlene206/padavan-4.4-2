@@ -14,4 +14,15 @@ runsvdir_stat_error_is_absent(int error_number)
 	return error_number == ENOENT || error_number == ENOTDIR;
 }
 
+/*
+ * A removed service is no longer tracked only after SIGTERM was delivered or
+ * ESRCH confirms that the direct runsv child has already exited.
+ */
+static inline int
+runsvdir_removed_service_signal_complete(int kill_status, int error_number)
+{
+	return kill_status == 0 ||
+		(kill_status < 0 && error_number == ESRCH);
+}
+
 #endif /* RUNSVDIR_SCAN_POLICY_H */

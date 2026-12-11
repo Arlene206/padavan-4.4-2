@@ -10,6 +10,7 @@ HEADER = (BB / "include/runsvdir_sigchld_policy.h").read_text()
 TEST = (BB / "libbb/tests/runsvdir_sigchld_policy.c").read_text()
 SIGNAL_HEADER = (BB / "include/runsvdir_signal_policy.h").read_text()
 SIGNAL_TEST = (BB / "libbb/tests/runsvdir_signal_policy.c").read_text()
+SCAN_HEADER = (BB / "include/runsvdir_scan_policy.h").read_text()
 SCAN_TEST = (BB / "libbb/tests/runsvdir_scan_policy.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/busybox-runsvdir-sigchld.yml").read_text()
 
@@ -67,6 +68,10 @@ require('#include "../../include/runsvdir_scan_policy.h"' in SCAN_TEST,
 require("test_disappeared_directory_entries_are_absent" in SCAN_TEST and
         "test_uncertain_stat_errors_abort_the_directory_scan" in SCAN_TEST,
         "directory scan policy regression must cover disappearance and uncertain errors")
+require("runsvdir_removed_service_signal_complete" in SCAN_HEADER and
+        "test_removed_service_is_retained_when_termination_is_unconfirmed" in SCAN_TEST and
+        "test_removed_service_is_released_after_signal_or_esrch" in SCAN_TEST,
+        "removed-service signal completion policy must have positive and fail-closed regression coverage")
 stat_start = SOURCE.index('if (stat(d->d_name, &s) == -1)')
 stat_end = SOURCE.index("if (!S_ISDIR(s.st_mode))", stat_start)
 stat_block = SOURCE[stat_start:stat_end]
@@ -79,6 +84,13 @@ require("closedir(dir);" in stat_block and "errno = stat_error;" in stat_block a
 teardown = SOURCE.index("/* Send SIGTERM to runsv whose directories", stat_end)
 require(stat_block.index("return 1;") < teardown,
         "an incomplete directory inventory must abort before stale services are terminated")
+signal_start = SOURCE.index("signal_status = kill(sv[i].pid, SIGTERM);", teardown)
+signal_end = SOURCE.index("svnum--;", signal_start)
+signal_block = SOURCE[signal_start:signal_end]
+require("runsvdir_removed_service_signal_complete(" in signal_block and
+        "need_rescan = 1;" in signal_block and
+        "signal_error" in signal_block and "continue;" in signal_block,
+        "a failed SIGTERM must retain the tracked runsv and request a retry")
 
 require('#include "runsvdir_signal_policy.h"' in SOURCE,
         "runsvdir must use the pending-event policy")
