@@ -1824,6 +1824,19 @@ lan_router_restore = lan_restart_transaction.index("start_lan(0, 1)", lan_dhcp_f
 lan_dns_unlock = lan_restart_transaction.index("dnsmasq_lifecycle_lock_release(dnsmasq_lock)", lan_dhcp_failure)
 lan_vpn_restore = lan_restart_transaction.index('lan_restart_record_status(&restart_status, "restore VPN after aborted LAN restart",', lan_dns_unlock)
 assert lan_dhcp_failure < lan_router_restore < lan_dns_unlock < lan_vpn_restore
+bridge_start_helper = c_function_body(
+    net_lan_dhcp, "lan_restart_start_ready_bridge_services("
+)
+for selector, start_call in (
+    ("should_start_lltd", "start_lltd()"),
+    ("should_start_infosvr", "start_infosvr()"),
+    ("should_start_networkmap", "start_networkmap(1)"),
+):
+    selector_gate = bridge_start_helper.index("if (" + selector + ")")
+    assert bridge_start_helper.index(
+        "rc_lan_interface_bound_services_start_allowed(lan_readiness_status)"
+    ) < selector_gate < bridge_start_helper.index(start_call, selector_gate)
+
 for stop_status, start_call in (
     ("logger_stop_status", "start_logger(0)"),
     ("lltd_stop_status", "start_lltd()"),
@@ -1832,13 +1845,26 @@ for stop_status, start_call in (
 ):
     stop_call = lan_restart_transaction.index(stop_status + " = stop_")
     # Earlier fail-closed LAN abort paths have their own restoration gate.
-    # Pin this check to the later LAN-teardown rollback following its VPN restore.
-    restore_gate = lan_restart_transaction.index(
-        "rc_service_restart_after_stop(" + stop_status + ")", lan_vpn_restore
-    )
-    restore = lan_restart_transaction.index(start_call, restore_gate)
+    # The logger remains a direct start; bridge-bound daemons are restored
+    # through the shared readiness helper and its confirmed-stop selectors.
+    if stop_status == "logger_stop_status":
+        restore_gate = lan_restart_transaction.index(
+            "rc_service_restart_after_stop(" + stop_status + ")", lan_vpn_restore
+        )
+        restore = lan_restart_transaction.index(start_call, restore_gate)
+    else:
+        restore_gate = lan_restart_transaction.index(
+            "lan_restart_start_ready_bridge_services(", lan_vpn_restore
+        )
+        restore_end = lan_restart_transaction.index(";", restore_gate) + 1
+        restore_call = lan_restart_transaction[restore_gate:restore_end]
+        assert (
+            "rc_service_restart_after_stop(" + stop_status + ")"
+            in restore_call
+        )
+        restore = restore_gate
     assert lan_vpn_abort < stop_call < lan_dhcp_failure
-    assert lan_vpn_restore < restore_gate < restore
+    assert lan_vpn_restore < restore_gate <= restore
 
 switch_vlan_restart = c_function_body(net_lan_dhcp, "restart_switch_config_vlan(void)")
 switch_vlan_mode = switch_vlan_restart.index("get_ap_mode_status(&is_ap_mode)")
