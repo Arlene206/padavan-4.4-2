@@ -11,6 +11,20 @@ vpn_server_restart_first_error(int current_status, int next_status)
     return current_status != 0 ? current_status : next_status;
 }
 
+/*
+ * Keep the errno associated with the first failed restart phase. The status
+ * alone is aggregated separately, so a later start/restore error must not
+ * replace the diagnostic errno from an earlier firewall/UPnP failure.
+ */
+static inline int
+vpn_server_restart_first_errno(int current_status, int current_errno,
+                               int next_errno)
+{
+    if (current_status != 0)
+        return current_errno > 0 ? current_errno : EIO;
+    return next_errno > 0 ? next_errno : EIO;
+}
+
 /* A failed core WAN service start must not expose a remote-facing VPN listener. */
 static inline int
 vpn_server_restart_wan_allows_start(int wan_start_status)

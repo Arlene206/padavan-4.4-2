@@ -820,8 +820,22 @@ require("restart_firewall_with_upnp_lifecycle_lock_status(" in r and
         "&firewall_rules_status" in r and
         "vpn_server_restart_firewall_allows_start(firewall_rules_status)" in r,
         "VPN server restart must gate listener startup on verified core firewall rules")
+
+firewall_error_capture = r.index("saved_errno = vpn_server_restart_first_errno(")
+start_call = r.index("start_status = start_vpn_server_locked();")
+start_error_branch = r.index("if (start_status != 0)", start_call)
+start_errno_capture = r.index("saved_errno = vpn_server_restart_first_errno(", start_error_branch)
+start_status_merge = r.index(
+    "restart_status = vpn_server_restart_first_error(restart_status, start_status);",
+    start_error_branch,
+)
+require(firewall_error_capture < start_call < start_error_branch <
+        start_errno_capture < start_status_merge,
+        "VPN restart must preserve the earlier firewall/UPnP errno when VPN startup later fails")
 require("vpn_server_restart_first_error" in restart_policy and
-        "vpn_server_restart_first_error" in restart_policy_test and
+        "vpn_server_restart_first_errno" in restart_policy and
+        "test_first_errno_preserves_chronological_failure" in restart_policy_test and
+        "vpn_server_restart_first_errno" in restart_policy_test and
         "vpn_server_stop_restore_run" in restart_policy and
         "test_vpn_server_stop_always_attempts_shared_restore" in restart_policy_test and
         "vpn_server_restart_should_restore_shared_xl2tpd" in restart_policy and

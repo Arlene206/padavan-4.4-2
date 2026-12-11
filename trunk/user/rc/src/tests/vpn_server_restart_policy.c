@@ -38,6 +38,15 @@ test_first_failure_survives_later_restore_and_unlock_errors(void)
 }
 
 static void
+test_first_errno_preserves_chronological_failure(void)
+{
+    assert(vpn_server_restart_first_errno(0, 0, EACCES) == EACCES);
+    assert(vpn_server_restart_first_errno(EIO, EACCES, EBUSY) == EACCES);
+    assert(vpn_server_restart_first_errno(EIO, 0, EBUSY) == EIO);
+    assert(vpn_server_restart_first_errno(0, 0, 0) == EIO);
+}
+
+static void
 test_unlock_failure_is_returned_after_successful_operations(void)
 {
     assert(vpn_server_restart_first_error(0, -1) == -1);
@@ -288,6 +297,7 @@ main(void)
     test_start_failure_is_returned();
     test_restore_failure_is_returned_when_start_succeeded();
     test_first_failure_survives_later_restore_and_unlock_errors();
+    test_first_errno_preserves_chronological_failure();
     test_unlock_failure_is_returned_after_successful_operations();
     test_positive_wait_status_is_not_lost();
     test_wan_restart_failure_blocks_vpn_server_start();

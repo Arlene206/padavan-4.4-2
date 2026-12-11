@@ -1614,9 +1614,9 @@ restart_vpn_server(void)
 	firewall_status = restart_firewall_with_upnp_lifecycle_lock_status(
 		&firewall_rules_status);
 	if (firewall_status != 0) {
-		if (restart_status == 0)
-			saved_errno = errno ? errno :
-				(firewall_status > 0 ? firewall_status : EIO);
+		saved_errno = vpn_server_restart_first_errno(
+			restart_status, saved_errno,
+			errno ? errno : (firewall_status > 0 ? firewall_status : EIO));
 		logmessage(VPNS_LOG_NAME,
 			   "VPN server firewall/UPnP refresh incomplete (status=%d, core firewall=%d)",
 			   firewall_status, firewall_rules_status);
@@ -1625,12 +1625,13 @@ restart_vpn_server(void)
 
 	if (vpn_server_restart_firewall_allows_start(firewall_rules_status)) {
 		start_status = start_vpn_server_locked();
-		restart_status = vpn_server_restart_first_error(restart_status, start_status);
 		if (start_status != 0) {
-			saved_errno = errno ? errno : EIO;
+			saved_errno = vpn_server_restart_first_errno(
+				restart_status, saved_errno, errno);
 			logmessage(VPNS_LOG_NAME, "VPN server restart failed (status=%d, errno=%d)",
 				   start_status, saved_errno);
 		}
+		restart_status = vpn_server_restart_first_error(restart_status, start_status);
 	} else {
 		logmessage(VPNS_LOG_NAME,
 			   "VPN server startup skipped because firewall rules were not verified (status=%d)",
