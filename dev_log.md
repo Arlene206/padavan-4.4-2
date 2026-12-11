@@ -1,3 +1,10 @@
+## 2026-12-11 — Normalize C whitespace in the runsvdir retry contract
+
+- Exact BusyBox run #48723760224 on `85e2222df243edf5cb06856ba5ad11fef96ed141` passed all three GNU89/ASan/UBSan policy compile/runtime steps, then failed the source checker: the checker expected the multiline C call `runsvdir_keep_rescan_pending(...)` to occupy one line.
+- The corrected contract whitespace-compacts both production source and each individual error branch before checking call count/order. This keeps the assertion tied to the two actual root-access failure branches without depending on C formatting. Exact-head rerun required.
+
+---
+
 ## 2026-12-11 — Make runsvdir retry checker branch-scoped
 
 - The first exact-head static checker draft encoded newline/tab escapes one level too deeply, so it searched for literal backslash characters instead of the source's actual line breaks. Replaced that formatting-sensitive assertion with branch-scoped checks that locate each root-access error diagnostic and verify the retry-latch update occurs in the same `else` branch before logging.

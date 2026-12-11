@@ -75,8 +75,9 @@ require("runsvdir_removed_service_signal_complete" in SCAN_HEADER and
 require("runsvdir_keep_rescan_pending" in SCAN_HEADER and
         "test_root_directory_access_failure_keeps_rescan_pending" in SCAN_TEST,
         "service-root access loss must have retry-latch regression coverage")
-retry_update = "need_rescan = runsvdir_keep_rescan_pending(root_access_status, need_rescan);"
-require(SOURCE.count(retry_update) == 2 and
+compact_source = "".join(SOURCE.split())
+retry_update = "need_rescan=runsvdir_keep_rescan_pending(root_access_status,need_rescan);"
+require(compact_source.count(retry_update) == 2 and
         'root_access_status = stat(svdir, &s);' in SOURCE and
         'root_access_status = chdir(svdir);' in SOURCE,
         "failed service-root stat and chdir must preserve the rescan latch")
@@ -86,7 +87,8 @@ for access_error in (
 ):
     error_at = SOURCE.index(access_error)
     branch_start = SOURCE.rfind("} else {", 0, error_at)
-    require(branch_start >= 0 and retry_update in SOURCE[branch_start:error_at],
+    branch_source = "".join(SOURCE[branch_start:error_at].split())
+    require(branch_start >= 0 and retry_update in branch_source,
             "both service-root access failures must schedule retry before logging")
 stat_start = SOURCE.index('if (stat(d->d_name, &s) == -1)')
 stat_end = SOURCE.index("if (!S_ISDIR(s.st_mode))", stat_start)
