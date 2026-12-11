@@ -589,9 +589,25 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 		usb_printer_exec_pipe_read_syscall, NULL);
 	close(exec_pipe[0]);
 
-	if (read_error != 0)
-		return usb_printer_daemon_start_failure_recover(process_name,
-							 read_error);
+	if (read_error != 0) {
+		int child_status, reap_status;
+
+		/*
+		 * A hard read failure does not imply that the forked child has
+		 * exited: it may still be between fork() and execv(), or already
+		 * running the daemon. Terminate our exact child and reap it before
+		 * process-name rollback handles any daemonized descendant.
+		 */
+		reap_status = usb_printer_terminate_and_reap_child(
+			child, &child_status, kill, waitpid);
+		if (reap_status != 0)
+			logmessage(LOGNAME,
+				   "cannot terminate/reap USB printer exec child %ld after exec-pipe read failure (read_status=%d, cleanup_status=%d)",
+				   (long)child, read_error, reap_status);
+		errno = read_error;
+		return usb_printer_daemon_start_failure_recover(
+			process_name, read_error);
+	}
 	if (received == 0) {
 		start_status = usb_printer_daemon_postcondition(process_name);
 		if (start_status != 0)

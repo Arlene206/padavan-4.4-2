@@ -1,3 +1,11 @@
+## 2026-12-11 — Reap USB printer launcher after exec-pipe read failure
+
+- `start_usb_printer_daemon()` had a cleanup hole: a hard/bounded-EINTR failure reading its close-on-exec pipe entered process-name rollback without terminating or reaping the exact `fork()` child. The child may still be between fork and exec (invisible to daemon-name inventory), or may already have exec'd; a pre-exec child could survive and an exited direct child could remain a zombie.
+- The read-error path now sends SIGKILL to the direct child, retries bounded signal/wait EINTR, reaps it, treats ESRCH/ECHILD as already gone, and then performs the existing process-name rollback for any daemonized descendant. Non-ESRCH kill failures do not enter a potentially blocking wait; the primary read error remains authoritative and cleanup failure is logged.
+- Extended the existing GNU89 ASan/UBSan child-reap policy suite with injected kill/wait errors, bounded EINTR, ESRCH/ECHILD and a real running-child SIGKILL/reap test. Extended the storage source contract to enforce exact-child cleanup before daemon-name rollback. Exact-head Actions pending.
+
+---
+
 ## 2026-12-11 — Assert successful detached workers own their session
 
 - The new detached-exec contract fails closed when child `setsid()` fails, but its success-path test previously proved only that the worker stayed alive after the parent returned. It did not assert that the worker actually became a session and process-group leader.
