@@ -1,3 +1,10 @@
+## 2026-12-11 — Order USB printer SIGCHLD source contract after source extraction
+
+- The first USB child-reaper source-contract draft referenced `usb_start` and `terminate_call` before their extraction/definition. Moved the SIGCHLD ordering assertions below the original USB read-error extraction so the checker validates production code rather than failing with a Python name-resolution error.
+- No production code changed in this correction; exact-head storage and process lifecycle workflows must exercise the reordered checker.
+
+---
+
 ## 2026-12-11 — Close SIGCHLD reaper race in USB printer child rollback
 
 - Follow-up review found PID 1's SIGCHLD handler drains `waitpid(-1, WNOHANG)`. Without masking SIGCHLD across the USB launcher handshake, that handler could reap the direct child before the read-error cleanup calls `kill(child, SIGKILL)`; a rapidly reused PID could make the kill target an unrelated process.

@@ -1627,6 +1627,34 @@ require("PROCESS_PRESENCE_UNKNOWN" in ftp_test and "EACCES" in ftp_test,
         "FTP wait regression must cover process-inventory failures")
 
 
+# A read failure from the close-on-exec pipe does not prove the forked
+# child exited; kill and reap that exact child before daemon-name rollback.
+usb_start = body(services_usb, "static int\nstart_usb_printer_daemon(")
+read_error_start = usb_start.index("if (read_error != 0)")
+read_error_end = usb_start.index("if (received == 0)", read_error_start)
+read_error_branch = usb_start[read_error_start:read_error_end]
+read_error_compact = "".join(read_error_branch.split())
+terminate_call = "usb_printer_terminate_and_reap_child(child,&child_status,kill,waitpid)"
+require(terminate_call in read_error_compact,
+        "USB printer exec-pipe read failure must terminate and reap its direct child")
+require(read_error_compact.index(terminate_call) <
+        read_error_compact.index("usb_printer_daemon_start_failure_recover"),
+        "USB printer daemon-name rollback must follow exact-child termination/reaping")
+for token in ("signal_child(child,SIGKILL)",
+              "if(signal_error==ESRCH)",
+              "usb_printer_reap_failed_exec_child(",
+              "if(reap_status==ECHILD)"):
+    require(token in "".join(usb_child_reap_policy.split()),
+            "USB printer child abort/reap policy missing " + token)
+for case in ("test_terminate_and_reap_retries_kill_and_wait_interruptions",
+             "test_terminate_and_reap_treats_esrch_and_echild_as_already_gone",
+             "test_terminate_and_reap_does_not_block_after_kill_error",
+             "test_terminate_and_reap_bounds_persistent_kill_eintr",
+             "test_real_running_child_is_terminated_and_reaped"):
+    require(case in usb_child_reap_test and case + "() == 0" in usb_child_reap_test,
+            "USB printer child cleanup regression missing " + case)
+
+
 # PID 1's SIGCHLD handler drains waitpid(-1), so the USB launcher must
 # keep its direct child unreapable until exact-PID cleanup finishes.
 usb_start_compact = "".join(usb_start.split())
@@ -1669,34 +1697,6 @@ for case in ("test_sigchld_mask_blocks_and_restores_exact_caller_state",
              "test_terminate_and_reap_requires_sigchld_blocked_by_caller"):
     require(case in usb_child_reap_test and case + "() == 0" in usb_child_reap_test,
             "USB printer SIGCHLD race regression missing " + case)
-
-
-# A read failure from the close-on-exec pipe does not prove the forked
-# child exited; kill and reap that exact child before daemon-name rollback.
-usb_start = body(services_usb, "static int\nstart_usb_printer_daemon(")
-read_error_start = usb_start.index("if (read_error != 0)")
-read_error_end = usb_start.index("if (received == 0)", read_error_start)
-read_error_branch = usb_start[read_error_start:read_error_end]
-read_error_compact = "".join(read_error_branch.split())
-terminate_call = "usb_printer_terminate_and_reap_child(child,&child_status,kill,waitpid)"
-require(terminate_call in read_error_compact,
-        "USB printer exec-pipe read failure must terminate and reap its direct child")
-require(read_error_compact.index(terminate_call) <
-        read_error_compact.index("usb_printer_daemon_start_failure_recover"),
-        "USB printer daemon-name rollback must follow exact-child termination/reaping")
-for token in ("signal_child(child,SIGKILL)",
-              "if(signal_error==ESRCH)",
-              "usb_printer_reap_failed_exec_child(",
-              "if(reap_status==ECHILD)"):
-    require(token in "".join(usb_child_reap_policy.split()),
-            "USB printer child abort/reap policy missing " + token)
-for case in ("test_terminate_and_reap_retries_kill_and_wait_interruptions",
-             "test_terminate_and_reap_treats_esrch_and_echild_as_already_gone",
-             "test_terminate_and_reap_does_not_block_after_kill_error",
-             "test_terminate_and_reap_bounds_persistent_kill_eintr",
-             "test_real_running_child_is_terminated_and_reaped"):
-    require(case in usb_child_reap_test and case + "() == 0" in usb_child_reap_test,
-            "USB printer child cleanup regression missing " + case)
 
 
 # Printer daemon stop results must reach the firmware flash gate.
