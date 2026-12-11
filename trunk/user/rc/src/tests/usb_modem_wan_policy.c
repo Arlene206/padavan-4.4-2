@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "usb_modem_wan_policy.h"
+#include "wan_nvram_status_policy.h"
 
 struct fake_nvram_writer {
 	int result;
@@ -258,6 +259,31 @@ test_interface_presence_distinguishes_absent_from_unknown(void)
 		&interface_present) == EINVAL);
 }
 
+
+static void
+test_debug_flag_uses_checked_integer_parser(void)
+{
+	int debug_value = 0;
+	int status;
+
+	status = rc_wan_nvram_parse_int_value("1", &debug_value);
+	assert(status == 0 && usb_modem_wan_debug_option_is_enabled(status, debug_value));
+
+	status = rc_wan_nvram_parse_int_value("0", &debug_value);
+	assert(status == 0 && !usb_modem_wan_debug_option_is_enabled(status, debug_value));
+
+	status = rc_wan_nvram_parse_int_value(" 1 \t", &debug_value);
+	assert(status == 0 && usb_modem_wan_debug_option_is_enabled(status, debug_value));
+
+	debug_value = 1;
+	status = rc_wan_nvram_parse_int_value("1debug", &debug_value);
+	assert(status == EINVAL && !usb_modem_wan_debug_option_is_enabled(status, debug_value));
+
+	debug_value = 1;
+	status = rc_wan_nvram_parse_int_value("2147483648", &debug_value);
+	assert(status == ERANGE && !usb_modem_wan_debug_option_is_enabled(status, debug_value));
+}
+
 int
 main(void)
 {
@@ -281,6 +307,7 @@ main(void)
 	test_devnum_match_rejects_null_output();
 	test_legacy_boolean_fails_closed_on_identity_read_error();
 	test_interface_presence_distinguishes_absent_from_unknown();
+	test_debug_flag_uses_checked_integer_parser();
 	puts("USB modem WAN checked identity read and tri-state interface presence policy regression: PASS");
 	return 0;
 }

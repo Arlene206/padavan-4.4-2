@@ -266,8 +266,8 @@ write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)
 	FILE *fp;
 	struct nvram_transaction transaction;
 	struct rc_wan_nvram_snapshot_field fields[7];
-	int modem_type, vid = 0, pid = 0, saved_errno;
-	int snapshot_status, modem_type_status, mtu_status, modem_mtu;
+	int modem_type, modem_debug_value = 0, vid = 0, pid = 0, saved_errno;
+	int snapshot_status, modem_type_status, modem_dbg_status, mtu_status, modem_mtu;
 	char modem_type_value[32], user[256], pass[256], isp[256];
 	char modem_mtu_value[32], modem_dnsa_value[32], modem_dbg_value[32];
 	const char *failed_credential = NULL;
@@ -321,6 +321,13 @@ write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)
 		errno = saved_errno;
 		return 0;
 	}
+
+	modem_dbg_status = rc_wan_nvram_parse_int_value(
+		modem_dbg_value, &modem_debug_value);
+	if (modem_dbg_status != 0)
+		logmessage(LOGNAME,
+			   "invalid USB modem debug flag in PPP peer snapshot (status=%d); leaving pppd debug disabled",
+			   modem_dbg_status);
 
 	mtu_status = modem_wan_mtu_read_status(1, 0, modem_mtu_value,
 						 &modem_mtu);
@@ -376,7 +383,8 @@ write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)
 	fprintf(fp, "minunit %d\n", RAS_PPP_UNIT);
 	fprintf(fp, "linkname wan%d\n", unit);
 
-	if (atoi(modem_dbg_value) == 1)
+	if (usb_modem_wan_debug_option_is_enabled(modem_dbg_status,
+						  modem_debug_value))
 		fprintf(fp, "debug\n");
 
 	connect = "Generic_conn.scr";

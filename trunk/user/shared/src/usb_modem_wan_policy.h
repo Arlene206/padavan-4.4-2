@@ -149,4 +149,12 @@ usb_modem_wan_publish_nvram(int unit, int devnum,
 	return saved_errno > 0 ? saved_errno : EIO;
 }
 
+/* Optional pppd diagnostics are enabled only by a valid checked value of 1.
+ * Any malformed or overflowing NVRAM setting must fail closed to no debug. */
+static inline int
+usb_modem_wan_debug_option_is_enabled(int parse_status, int debug_value)
+{
+	return parse_status == 0 && debug_value == 1;
+}
+
 #endif /* USB_MODEM_WAN_POLICY_H */
