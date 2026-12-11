@@ -1121,7 +1121,7 @@ jobs:
           swap_file_scope = function_body(storage, "storage_ejected_swap_file_is_on_ejected_mount(")
           assert "storage_ejected_mountpoint_is_more_specific" in swap_file_scope
           assert "selected_mount = mount;" in swap_file_scope
-          assert "return selected_mount &&" in swap_file_scope
+          assert "if (!selected_mount)" in swap_file_scope
           assert "storage_ejected_mount_device_partition_name(selected_mount->device)" in swap_file_scope
           assert "storage_ejected_mount_device_partition_name" in ejected_policy_test
           assert "storage_ejected_mountpoint_is_more_specific" in ejected_policy_test
