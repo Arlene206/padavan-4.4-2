@@ -1627,6 +1627,50 @@ require("PROCESS_PRESENCE_UNKNOWN" in ftp_test and "EACCES" in ftp_test,
         "FTP wait regression must cover process-inventory failures")
 
 
+# PID 1's SIGCHLD handler drains waitpid(-1), so the USB launcher must
+# keep its direct child unreapable until exact-PID cleanup finishes.
+usb_start_compact = "".join(usb_start.split())
+mask_block = usb_start_compact.index("usb_printer_sigchld_block_with_ops(")
+fork_call = usb_start_compact.index("child=fork();")
+require(mask_block < fork_call,
+        "USB printer launcher must block SIGCHLD before fork")
+read_branch_start = usb_start_compact.index("if(read_error!=0)")
+read_branch_end = usb_start_compact.index("if(received==0)", read_branch_start)
+read_branch_compact = usb_start_compact[read_branch_start:read_branch_end]
+require(read_branch_compact.index(terminate_call) <
+        read_branch_compact.index("usb_printer_sigchld_restore_mask_with_ops(") <
+        read_branch_compact.index("usb_printer_daemon_start_failure_recover("),
+        "USB printer exact child must be reaped before SIGCHLD is unblocked and rollback begins")
+success_branch_start = usb_start_compact.index("if(received==0)")
+success_branch_end = usb_start_compact.index("if(received==sizeof(exec_error))", success_branch_start)
+require("usb_printer_sigchld_restore_mask_with_ops(" in
+        usb_start_compact[success_branch_start:success_branch_end],
+        "USB printer successful exec must restore the caller's SIGCHLD mask before readiness wait")
+fork_failure_start = usb_start_compact.index("if(child<0)")
+fork_failure_end = usb_start_compact.index("if(child==0)", fork_failure_start)
+require("usb_printer_sigchld_restore_mask_with_ops(" in
+        usb_start_compact[fork_failure_start:fork_failure_end],
+        "USB printer fork failure must restore the caller's SIGCHLD mask")
+exec_failure_start = usb_start_compact.index("if(received==sizeof(exec_error))")
+exec_failure_end = usb_start_compact.index("A partial status write", exec_failure_start)
+require("usb_printer_sigchld_restore_mask_with_ops(" in
+        usb_start_compact[exec_failure_start:exec_failure_end],
+        "USB printer exec failure must restore the caller's SIGCHLD mask after reaping")
+partial_failure_start = usb_start_compact.index("A partial status write")
+require("usb_printer_sigchld_restore_mask_with_ops(" in
+        usb_start_compact[partial_failure_start:],
+        "USB printer partial exec-error frame must restore the caller's SIGCHLD mask")
+for token in ("usb_printer_sigchld_block_with_ops",
+              "usb_printer_sigchld_restore_mask_with_ops",
+              "SIG_BLOCK", "SIG_SETMASK"):
+    require(token in usb_child_reap_policy,
+            "USB printer launcher SIGCHLD mask policy missing " + token)
+for case in ("test_sigchld_mask_blocks_and_restores_exact_caller_state",
+             "test_terminate_and_reap_requires_sigchld_blocked_by_caller"):
+    require(case in usb_child_reap_test and case + "() == 0" in usb_child_reap_test,
+            "USB printer SIGCHLD race regression missing " + case)
+
+
 # A read failure from the close-on-exec pipe does not prove the forked
 # child exited; kill and reap that exact child before daemon-name rollback.
 usb_start = body(services_usb, "static int\nstart_usb_printer_daemon(")

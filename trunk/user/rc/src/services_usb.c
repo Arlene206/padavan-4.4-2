@@ -499,6 +499,8 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 	int exec_pipe[2];
 	int pipe_flags, exec_error = 0, read_error = 0, saved_error;
 	int scan_error = 0, start_status, signal_reset_status;
+	int sigchld_mask_status, mask_restore_status;
+	sigset_t saved_sigmask;
 	pid_t child;
 	size_t received = 0, written = 0;
 	enum process_presence presence;
@@ -558,11 +560,33 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 		return saved_error;
 	}
 
-	child = fork();
-	if (child < 0) {
-		saved_error = errno;
+	/*
+	 * PID 1's SIGCHLD handler drains waitpid(-1). Keep it from reaping this
+	 * direct child until the exec handshake either succeeds or its exact PID
+	 * has been terminated/reaped; otherwise kill(child, SIGKILL) could race
+	 * a handler reap and signal a reused, unrelated PID.
+	 */
+	sigchld_mask_status = usb_printer_sigchld_block_with_ops(
+		&saved_sigmask, sigemptyset, sigaddset, sigprocmask);
+	if (sigchld_mask_status != 0) {
 		close(exec_pipe[0]);
 		close(exec_pipe[1]);
+		errno = sigchld_mask_status;
+		return sigchld_mask_status;
+	}
+
+	child = fork();
+	if (child < 0) {
+		saved_error = errno > 0 ? errno : EIO;
+		mask_restore_status = usb_printer_sigchld_restore_mask_with_ops(
+			&saved_sigmask, sigprocmask);
+		if (mask_restore_status != 0)
+			logmessage(LOGNAME,
+				   "cannot restore SIGCHLD mask after USB printer fork failure (fork_status=%d, mask_status=%d)",
+				   saved_error, mask_restore_status);
+		close(exec_pipe[0]);
+		close(exec_pipe[1]);
+		errno = saved_error;
 		return saved_error;
 	}
 	if (child == 0) {
@@ -604,11 +628,24 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 			logmessage(LOGNAME,
 				   "cannot terminate/reap USB printer exec child %ld after exec-pipe read failure (read_status=%d, cleanup_status=%d)",
 				   (long)child, read_error, reap_status);
+		mask_restore_status = usb_printer_sigchld_restore_mask_with_ops(
+			&saved_sigmask, sigprocmask);
+		if (mask_restore_status != 0)
+			logmessage(LOGNAME,
+				   "cannot restore SIGCHLD mask after USB printer exec-pipe read failure (read_status=%d, mask_status=%d)",
+				   read_error, mask_restore_status);
 		errno = read_error;
 		return usb_printer_daemon_start_failure_recover(
 			process_name, read_error);
 	}
 	if (received == 0) {
+		mask_restore_status = usb_printer_sigchld_restore_mask_with_ops(
+			&saved_sigmask, sigprocmask);
+		if (mask_restore_status != 0) {
+			errno = mask_restore_status;
+			return usb_printer_daemon_start_failure_recover(
+				process_name, mask_restore_status);
+		}
 		start_status = usb_printer_daemon_postcondition(process_name);
 		if (start_status != 0)
 			return usb_printer_daemon_start_failure_recover(
@@ -625,6 +662,12 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 			logmessage(LOGNAME,
 				   "cannot reap failed USB printer exec child (status=%d)",
 				   reap_status);
+		mask_restore_status = usb_printer_sigchld_restore_mask_with_ops(
+			&saved_sigmask, sigprocmask);
+		if (mask_restore_status != 0)
+			logmessage(LOGNAME,
+				   "cannot restore SIGCHLD mask after failed USB printer exec (exec_status=%d, mask_status=%d)",
+				   saved_exec_error, mask_restore_status);
 		errno = saved_exec_error;
 		return saved_exec_error;
 	}
@@ -638,6 +681,12 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 			logmessage(LOGNAME,
 				   "cannot reap partially reported USB printer exec child (status=%d)",
 				   reap_status);
+		mask_restore_status = usb_printer_sigchld_restore_mask_with_ops(
+			&saved_sigmask, sigprocmask);
+		if (mask_restore_status != 0)
+			logmessage(LOGNAME,
+				   "cannot restore SIGCHLD mask after partial USB printer exec error (mask_status=%d)",
+				   mask_restore_status);
 	}
 	errno = EIO;
 	return usb_printer_daemon_start_failure_recover(process_name, EIO);

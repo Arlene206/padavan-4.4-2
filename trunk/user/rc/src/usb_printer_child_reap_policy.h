@@ -7,6 +7,53 @@
 
 #include "rc_io_retry_policy.h"
 
+typedef int (*usb_printer_sigmask_fn)(int, const sigset_t *, sigset_t *);
+typedef int (*usb_printer_sigemptyset_fn)(sigset_t *);
+typedef int (*usb_printer_sigaddset_fn)(sigset_t *, int);
+
+/*
+ * PID 1 reaps all children from its SIGCHLD handler. Save the caller's exact
+ * mask and block SIGCHLD around fork/exec handshake so the direct child stays
+ * waitable by its launcher, not by the asynchronous waitpid(-1) reaper.
+ */
+static inline int
+usb_printer_sigchld_block_with_ops(sigset_t *saved_mask,
+                                   usb_printer_sigemptyset_fn empty_set,
+                                   usb_printer_sigaddset_fn add_set,
+                                   usb_printer_sigmask_fn update_mask)
+{
+    sigset_t child_mask;
+
+    if (!saved_mask || !empty_set || !add_set || !update_mask) {
+        errno = EINVAL;
+        return EINVAL;
+    }
+    errno = 0;
+    if (empty_set(&child_mask) < 0)
+        return errno > 0 ? errno : EIO;
+    errno = 0;
+    if (add_set(&child_mask, SIGCHLD) < 0)
+        return errno > 0 ? errno : EIO;
+    errno = 0;
+    if (update_mask(SIG_BLOCK, &child_mask, saved_mask) < 0)
+        return errno > 0 ? errno : EIO;
+    return 0;
+}
+
+static inline int
+usb_printer_sigchld_restore_mask_with_ops(
+    const sigset_t *saved_mask, usb_printer_sigmask_fn update_mask)
+{
+    if (!saved_mask || !update_mask) {
+        errno = EINVAL;
+        return EINVAL;
+    }
+    errno = 0;
+    if (update_mask(SIG_SETMASK, saved_mask, NULL) < 0)
+        return errno > 0 ? errno : EIO;
+    return 0;
+}
+
 typedef pid_t (*usb_printer_waitpid_fn)(pid_t child, int *status, int options);
 
 /*

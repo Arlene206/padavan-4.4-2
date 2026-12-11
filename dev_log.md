@@ -1,3 +1,11 @@
+## 2026-12-11 — Close SIGCHLD reaper race in USB printer child rollback
+
+- Follow-up review found PID 1's SIGCHLD handler drains `waitpid(-1, WNOHANG)`. Without masking SIGCHLD across the USB launcher handshake, that handler could reap the direct child before the read-error cleanup calls `kill(child, SIGKILL)`; a rapidly reused PID could make the kill target an unrelated process.
+- The launcher now saves the caller's exact signal mask and blocks only SIGCHLD before `fork()`. The child uses the existing `rc_child_signal_reset_status()` to restore its own empty mask before exec. The parent keeps SIGCHLD blocked until it has either reaped the exact failed child or confirmed exec success, then restores the original mask on every parent return path.
+- Added GNU89 policy tests for exact caller-mask restoration (both originally blocked and unblocked states) and assertions that kill/wait callbacks execute only while SIGCHLD is blocked. The source contract enforces block-before-fork and reap-before-unblock ordering. Exact-head Actions pending.
+
+---
+
 ## 2026-12-11 — Update PID 1 notification-queue contract for logged optional script failures
 
 - Exact-head PID 1 notification queue run #48717422649 failed only because its inline checker still required `start_detached_script()` to return `rc_detached_exec_start()` directly. The helper now intentionally records the return status, reports nonzero launch failures, restores errno after logging, and returns the original status.
