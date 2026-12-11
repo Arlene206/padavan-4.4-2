@@ -96,7 +96,12 @@ ez_action_change_guest_wifi5(void)
 }
 
 static void
-ez_action_log_failure(const char *action, int status);
+ez_action_log_failure(const char *action, int status)
+{
+	if (status != 0)
+		logmessage("gpio_btn", "Button action %s failed (status=%d)",
+			   action, status);
+}
 
 static void
 ez_action_usb_saferemoval(int port)
@@ -136,14 +141,6 @@ ez_action_router_mode_allowed(const char *action)
 		return 0;
 	}
 	return allowed;
-}
-
-static void
-ez_action_log_failure(const char *action, int status)
-{
-	if (status != 0)
-		logmessage("gpio_btn", "Button action %s failed (status=%d)",
-			   action, status);
 }
 
 static void
