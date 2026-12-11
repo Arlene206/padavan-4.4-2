@@ -1,3 +1,10 @@
+## 2026-12-11 — Repair USB printer SIGCHLD contract boundary
+
+- Exact USB storage run #48718156634 reached the updated source checker and failed because it searched for a whitespace-bearing comment phrase inside a whitespace-compacted C function. The production source and the child-reap regression steps had passed up to that checker.
+- Replaced the comment-text boundary with stable executable C tokens: the full exec-error branch ends at `return saved_exec_error;`, and the partial-frame branch is checked through its final `errno=EIO;`. This preserves branch-specific mask-restore assertions without depending on comments or formatting. Exact-head rerun required.
+
+---
+
 ## 2026-12-11 — Order USB printer SIGCHLD source contract after source extraction
 
 - The first USB child-reaper source-contract draft referenced `usb_start` and `terminate_call` before their extraction/definition. Moved the SIGCHLD ordering assertions below the original USB read-error extraction so the checker validates production code rather than failing with a Python name-resolution error.
