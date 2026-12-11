@@ -13,6 +13,29 @@ optional_daemon_start_allowed(enum process_presence state)
 	return state == PROCESS_PRESENCE_ABSENT;
 }
 
+/*
+ * An UNKNOWN inventory aborts optional-daemon startup. Keep its diagnostic
+ * from replacing the errno that explains why the process snapshot failed.
+ */
+typedef void (*optional_daemon_start_failure_logger)(const char *service_name,
+						     int failure_errno);
+
+static inline int
+optional_daemon_start_failure_status(
+	int scan_error, const char *service_name,
+	optional_daemon_start_failure_logger logger)
+{
+	int failure_errno;
+
+	if (!service_name || !service_name[0] || !logger)
+		return -EINVAL;
+	failure_errno = scan_error > 0 ? scan_error : EIO;
+	errno = failure_errno;
+	logger(service_name, failure_errno);
+	errno = failure_errno;
+	return -1;
+}
+
 static inline int
 optional_daemon_failed_start_may_survive(enum process_presence after_stop)
 {

@@ -159,6 +159,13 @@ optional_daemon_presence(const char *process_name, int *scan_error)
 	return presence;
 }
 
+static void
+optional_daemon_start_log_failure(const char *service_name, int failure_errno)
+{
+	logmessage(LOGNAME, "%s start aborted: process inventory unknown (errno=%d)",
+		   service_name, failure_errno);
+}
+
 static int
 optional_daemon_start_status(const char *service_name, const char *process_name)
 {
@@ -171,10 +178,8 @@ optional_daemon_start_status(const char *service_name, const char *process_name)
 	if (presence == PROCESS_PRESENCE_RUNNING)
 		return 1;
 
-	errno = scan_error > 0 ? scan_error : EIO;
-	logmessage(LOGNAME, "%s start aborted: process inventory unknown (errno=%d)",
-		   service_name, errno);
-	return -1;
+	return optional_daemon_start_failure_status(
+		scan_error, service_name, optional_daemon_start_log_failure);
 }
 
 static int

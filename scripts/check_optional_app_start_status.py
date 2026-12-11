@@ -1785,6 +1785,53 @@ def check_vlmcsd_iperf3_checked_enable_reads():
 
 
 
+def check_optional_daemon_start_errno_preservation():
+    services = RC_SERVICES_SOURCE.read_text()
+    policy = OPTIONAL_DAEMON_POLICY.read_text()
+    test = (ROOT / "trunk/user/rc/src/tests/optional_daemon_policy.c").read_text()
+
+    start_body = extract_c_function_body(
+        services,
+        "\\noptional_daemon_start_status(const char *service_name, const char *process_name)",
+    )
+    compact_start = "".join(start_body.split())
+    assert (
+        "returnoptional_daemon_start_failure_status("
+        "scan_error,service_name,optional_daemon_start_log_failure);"
+    ) in compact_start
+
+    logger_body = extract_c_function_body(
+        services, "\\noptional_daemon_start_log_failure("
+    )
+    assert "logmessage(LOGNAME," in logger_body
+    assert "failure_errno" in logger_body
+
+    policy_body = extract_c_function_body(
+        policy, "optional_daemon_start_failure_status("
+    )
+    compact_policy = "".join(policy_body.split())
+    first_errno = compact_policy.index("errno=failure_errno;")
+    logger_call = compact_policy.index("logger(service_name,failure_errno);")
+    restored_errno = compact_policy.rindex("errno=failure_errno;")
+    assert first_errno < logger_call < restored_errno
+    assert compact_policy.count("errno=failure_errno;") == 2
+    assert "failure_errno=scan_error>0?scan_error:EIO;" in compact_policy
+    assert "if(!service_name||!service_name[0]||!logger)return-EINVAL;" in compact_policy
+
+    compact_test = "".join(test.split())
+    for token in (
+        "test_start_failure_errno_survives_logging",
+        "errno=EBADF;",
+        'EACCES,"crond",fake_start_failure_logger)==-1',
+        "assert(errno==EACCES)",
+        '0,"dnsmasq",fake_start_failure_logger)==-1',
+        "assert(errno==EIO)",
+    ):
+        assert token in compact_test, token
+
+    print("optional daemon UNKNOWN-start errno survives logging regression: PASS")
+
+
 def check_optional_daemon_stop_errno_preservation():
     services = RC_SERVICES_SOURCE.read_text()
     policy = (ROOT / "trunk/user/rc/src/optional_daemon_policy.h").read_text()
@@ -1847,5 +1894,6 @@ if __name__ == "__main__":
     check_sshd()
     check_dropbear()
     check_aria2_reload()
+    check_optional_daemon_start_errno_preservation()
     check_optional_daemon_stop_errno_preservation()
     print("optional app launch/lifecycle status regressions: PASS")

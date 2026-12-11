@@ -1,3 +1,11 @@
+## 2026-12-11 — Preserve optional-daemon UNKNOWN-start errno across logging
+
+- `optional_daemon_start_status()` correctly rejected an UNKNOWN process inventory but set `errno` before calling `logmessage()` and returned without restoring it. Logging I/O could therefore replace the authoritative scan error before lifecycle wrappers propagated it.
+- Added a callback-based policy helper that preserves the scan error (or EIO fallback) across diagnostics; its GNU89 regression injects a logger that deliberately changes errno. Extended the process-lifecycle source contract to enforce the production helper/callback ordering.
+- Exact-head Process lifecycle and firmware checks pending; no firmware L3 or physical-router L4 claim.
+
+---
+
 ## 2026-12-11 — Normalize C whitespace in the runsvdir retry contract
 
 - Exact BusyBox run #48723760224 on `85e2222df243edf5cb06856ba5ad11fef96ed141` passed all three GNU89/ASan/UBSan policy compile/runtime steps, then failed the source checker: the checker expected the multiline C call `runsvdir_keep_rescan_pending(...)` to occupy one line.
