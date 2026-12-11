@@ -2211,10 +2211,14 @@ assert zerocd_sigterm == "if(sig==SIGTERM){_exit(0);}"
 # Invalid zerocd CLI invocation is a usage failure, not a successful no-op.
 zerocd_main = tight(body(USB_SOURCE, "zerocd_main(int argc, char **argv)"))
 zerocd_arg_guard = zerocd_main[:zerocd_main.index("signal(SIGPIPE")]
-assert "if(argc!=3){" in zerocd_arg_guard
-assert 'Usage:%s[vid][pid]' in zerocd_arg_guard
+assert "if(argc!=3||!argv||!argv[1]||!argv[2]){" in zerocd_arg_guard
+assert 'Usage:zerocd[vid][pid]' in zerocd_arg_guard
+assert "modem_node_parse_usb_id(argv[1],&i_vid)" in zerocd_arg_guard
+assert "modem_node_parse_usb_id(argv[2],&i_pid)" in zerocd_arg_guard
 assert "returnEINVAL;" in zerocd_arg_guard
 assert "return0;" not in zerocd_arg_guard
+assert zerocd_arg_guard.index("modem_node_parse_usb_id(argv[1],&i_vid)") < zerocd_main.index("daemon(0,0)")
+assert "strtol(argv[1]" not in zerocd_main and "strtol(argv[2]" not in zerocd_main
 
 print("QMI stop reuses the persisted WDS CID and fails closed without session ownership: PASS")
 
