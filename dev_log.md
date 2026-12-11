@@ -1,3 +1,12 @@
+## 2026-12-11 — Align route-unknown xTun test with independent cache flush
+
+- Exact-head xTun lifecycle #48771291746 failed because an older assertion rejected every `ip` command when checked route NVRAM was unavailable. The production contract now permits exactly one independent operation in that state: `ip route flush cache`.
+- Tighten the fixture to require exactly one logged `ip` invocation and verify that it is the cache flush. This still rejects route/rule inventory and per-interface mutation; the separate status-62 injection test remains.
+- Parent SHA: `66a9163d871ba2f89ab8d5adbeb1fc2a5ebbbd5d`. Previous exact-head xTun test was FAIL at the stale assertion; Process #48771292309 and AI handoff #48771291794 PASS. XY-C1 #48771291928 had not started Build XY-C1. New exact-head validation pending.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Isolate the xTun route-cache failure-injection stub
 
 - The cache-flush regression follows a teardown idempotence fixture that overrides shell `ip()`. A scoped ip stub is installed for this case to log to XTUN_NETWORK_LOG and return the injected status 62 for `ip route flush cache`; this prevents the earlier fixture's default-success return from masking a skipped call.

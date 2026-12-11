@@ -572,8 +572,11 @@ XTUN_ROUTE_CONFIG_AVAILABLE=0
 if net_stop; then :; else fail "net_stop failed while only route configuration was unknown"; fi
 grep -q '^iptables ' "$XTUN_NETSTOP_LOG" ||
     fail "route-unknown teardown skipped configuration-independent firewall cleanup"
-! grep -q '^ip ' "$XTUN_NETSTOP_LOG" ||
-    fail "route-unknown teardown attempted interface-specific routing"
+netstop_ip_count=$(grep -c '^ip ' "$XTUN_NETSTOP_LOG" || :)
+[ "$netstop_ip_count" -eq 1 ] ||
+    fail "route-unknown teardown attempted route-specific operations"
+grep -Fqx 'ip route flush cache' "$XTUN_NETSTOP_LOG" ||
+    fail "route-unknown teardown skipped independent route-cache flush"
 XTUN_ROUTE_CONFIG_AVAILABLE=1
 echo "xTun network stop skips route mutation when checked config is unknown: PASS"
 echo "xTun network stop preserves first error and handles absent resources: PASS"

@@ -1,6 +1,6 @@
-## 2026-12-11 — xTun route and policy-rule identity
+## 2026-12-11 — xTun route lifecycle validation
 
-- Exact DNS/default dev matching, idempotent default-route setup and canonical fwmark/table matching are in place. net_stop flushes route cache even when route config is unknown; its regression uses an isolated ip stub to inject/observe status 62. Exact-head CI pending.
+- Route teardown skips table-specific operations when checked config is unknown but still attempts the independent cache flush. Exact-head xTun CI exposed a stale test assertion that rejected all `ip` calls; the fixture now expects exactly one cache-flush call. Correction awaits exact-head CI; XY-C1 L3 remains unverified.
 
 ---
 
