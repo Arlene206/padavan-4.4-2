@@ -3483,7 +3483,10 @@ assert mode_read < mode_failure < mode_fallback < mode_aggregate < bridge_start
 assert "blocking WAN startup" in router_init
 
 firewall_wrapper = c_function_body(net_source, "restart_firewall(void)")
-firewall_restart = c_function_body(lifecycle_services_ex, "restart_firewall_with_upnp_lifecycle_lock(void)")
+firewall_restart = c_function_body(
+    lifecycle_services_ex,
+    "restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)",
+)
 firewall_restart_compact = " ".join(firewall_restart.split())
 firewall_policy = miniupnpd_firewall_policy
 firewall_rules = c_function_body(net_source, "restart_firewall_rules(int *router_mode)")
@@ -3499,6 +3502,9 @@ assert "return restart_firewall_with_upnp_lifecycle_lock();" in firewall_wrapper
 assert "miniupnpd_firewall_restart_preflight_status" in firewall_policy
 assert "PROCESS_PRESENCE_UNKNOWN" in firewall_policy
 assert "scan_error > 0 ? scan_error : EIO" in firewall_policy
+assert "if (firewall_rules_status_out)" in firewall_restart_compact
+assert "*firewall_rules_status_out = preflight_status;" in firewall_restart_compact
+assert "*firewall_rules_status_out = firewall_status;" in firewall_restart_compact
 assert "miniupnpd_lifecycle_lock_acquire()" in firewall_restart_compact
 assert "miniupnpd_process_presence(&scan_error)" in firewall_restart_compact
 assert "miniupnpd_firewall_restart_preflight_status(" in firewall_restart_compact
