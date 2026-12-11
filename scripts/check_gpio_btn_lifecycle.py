@@ -250,9 +250,9 @@ assert wan_toggle_action.index("get_wan_unit_value_copy_status(") < wan_toggle_a
 assert wan_toggle_action.index("get_interface_flags(wan_ifname)") < wan_toggle_action.index("wan_button_toggle_decide_checked_interface(")
 assert "ifname_read_status == 0 && wan_ifname[0]" in wan_toggle_action
 assert "ifname_read_status, wan_ifname, probe_status" in wan_toggle_action
-assert "wan_button_toggle_decide_checked_interface" in wan_button_toggle_policy
-assert "ifname_read_status != 0" in wan_button_toggle_policy
-assert "ifname[0] == '\\0'" in wan_button_toggle_policy
+assert "wan_button_toggle_decide_checked_interface" in wan_toggle_policy
+assert "ifname_read_status != 0" in wan_toggle_policy
+assert "ifname[0] == '\\0'" in wan_toggle_policy
 assert "test_checked_ifname_absence_is_distinct_from_nvram_read_failure" in wan_toggle_test
 assert wan_toggle_action.index("if (status != 0)") < wan_toggle_action.index("stop_wan();")
 assert wan_toggle_action.index("if (status != 0)") < wan_toggle_action.index("full_restart_wan();")
