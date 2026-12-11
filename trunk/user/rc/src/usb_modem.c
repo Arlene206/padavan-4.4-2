@@ -59,7 +59,6 @@ static int
 get_modem_vid_pid(const char *modem_node, int *vid, int *pid)
 {
 	char usb_port_id[64], usb_vid[8], usb_pid[8];
-
 	int parsed_vid, parsed_pid;
 
 	if (!vid || !pid)
@@ -2402,7 +2401,7 @@ zerocd_main(int argc, char **argv)
 	int i, i_vid, i_pid, res, parse_status, saved_errno;
 
 	if (argc != 3 || !argv || !argv[1] || !argv[2]) {
-		printf("Usage: zerocd [vid] [pid]\\n");
+		printf("Usage: zerocd [vid] [pid]\n");
 		return EINVAL;
 	}
 
