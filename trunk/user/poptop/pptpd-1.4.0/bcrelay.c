@@ -408,7 +408,7 @@ static void my_daemon(int argc, char **argv)
                 _exit(127);
         } else if (pid > 0) {
                 close(status_pipe[1]);
-                status_result = bcrelay_daemon_read_fork_status(status_pipe[0],
+                status_result = bcrelay_daemon_read_child_status(status_pipe[0],
                                                                 &child_errno);
                 saved_errno = errno;
                 close(status_pipe[0]);
@@ -463,7 +463,7 @@ static void my_daemon(int argc, char **argv)
         }
         if (pid > 0) {
                 close(status_pipe[1]);
-                status_result = bcrelay_daemon_read_child_status(status_pipe[0],
+                status_result = bcrelay_daemon_read_fork_status(status_pipe[0],
                                                                  &child_errno);
                 saved_errno = errno;
                 close(status_pipe[0]);
