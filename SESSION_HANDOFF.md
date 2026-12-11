@@ -2,7 +2,7 @@
 ## 2026-12-10 会话接力更新（R4；优先于 R3）
 
 ### 分支和当前状态
-- 当前 `main` 源码/测试 HEAD：`14ede2bdceb9b1953f0274777c66405504fc086d`，提交 `test(rc): expect replacement generation to block stop success`。
+- 当前 `main` 实际 HEAD：`15e2cbc51f2cfbdefaf37518066bdd5b31e290d1`，这是仅更新 `SESSION_HANDOFF.md` 的文档检查点；源码/测试 HEAD 仍为 `14ede2bdceb9b1953f0274777c66405504fc086d`（`test(rc): expect replacement generation to block stop success`）。文档提交 AI handoff contract #48706796307 已 completed/success。
 - 冻结备份 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`，本轮复核仍未变化。不要推进或改写备份分支。
 - 已按完整 Git tree + 单 commit + `force:false` + 精确 `expected_sha` 更新 `main`；未做 force push；未改动现有 `work/*` 分支。
 - 启动协议和 main/backup 状态恢复在本会话只执行一次；勿重复全仓库启动审计。
@@ -22,8 +22,8 @@
   - AP/router mode checked-consumer #48706525995：completed/success。
   - watchdog signal lifecycle #48706525979：completed/success。
   - HTTPD security #48706526009：completed/success。
-  - XY-C1 Firmware Validation #48706525977：检查时仍 in_progress，job 正在 Post Check out source；不可记为 PASS。
-  - Process inventory and lifecycle fail-closed #48706525929：检查时仍 in_progress，正在执行 lifecycle consumer 验证；不可记为 PASS。
+  - XY-C1 Firmware Validation #48706525977：completed/success；host-only validations 全部通过。但 Build XY-C1、TRX 验证和 artifact upload 均 skipped（该测试 SHA 没有 firmware production input change），因此不是新的固件 L3 构建证据。
+  - Process inventory and lifecycle fail-closed #48706525929：completed/success。
   - NVRAM transaction boundary audit #48706526033：检查时仍 in_progress，正在审计 raw userland ioctl / kernel NVRAM 调用；不可记为 PASS。
 - `f3030522` 精确 SHA：detect_internet signal #48705322578、singleton launch #48705322567、Process lifecycle inventory #48705322653、AI handoff #48705322532、workflow-size #48705322672、WAN IPv4 #48705322490、AP/router #48705322568、HTTPD #48705322483、NVRAM #48705322626、XY-C1 #48705322552 均 completed/success；Process inventory fail-closed #48705322625 为 cancelled（不是 failure）。
 - `202e142a` 精确 SHA：detect_link singleton #48704855114、signal #48704855156、Process lifecycle #48704855056、Process inventory fail-closed #48704855001、HTTPD #48704855048、AP/router #48704855112、WAN IPv4 #48704855089、NVRAM #48704855161、USB modem #48704855146、USB storage #48704855115、workflow-size #48704855100、AI handoff #48704855079、XY-C1 #48704855192 均 completed/success。
@@ -39,7 +39,7 @@
 - 检查 `get_param_int_hex()` 时，只定位到 `common_ex.c` 中的定义；已扫描的 RC 源文件中未发现调用点，当前不足以当成在用的输入处理缺陷。不要做无调用链的猜测性改动。
 
 ### 下个会话第一项任务
-1. 首先只轮询当前 HEAD `14ede2b...` 的三个 PENDING workflow：XY-C1 #48706525977、Process inventory fail-closed #48706525929、NVRAM audit #48706526033；如失败再取 job log，定位真实失败步骤。不要等待它们而停止独立开发。
+1. 当前 `main` 为文档-only SHA `15e2cbc...`，其 AI handoff contract #48706796307 已 PASS；源码/测试 SHA `14ede2b...` 上只剩 NVRAM audit #48706526033 仍 PENDING（正在检查 raw userland ioctl/kernel NVRAM 调用），完成后若失败再看 log。XY-C1 #48706525977 与 Process inventory fail-closed #48706525929 已分别 success；XY build/TRX 在此测试 SHA 被正确跳过。不要等待 NVRAM audit 而停止独立开发。
 2. 然后选择一个有真实调用链的 RC/WAN/服务生命周期缺陷，做源码修复 + 回归；避免重做已经关闭的 singleton、ESRCH、WDS/APCLI、通知队列工作。
 3. 修改多文件时仍先创建完整 blobs/tree/commit，再用精确 expected SHA、force:false 更新 main；每个逻辑切片原子提交并查 exact-SHA Actions。最终更新本文件，不覆盖下方 R3 和历史接力记录。
 
