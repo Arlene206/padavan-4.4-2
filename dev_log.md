@@ -1,3 +1,12 @@
+## 2026-12-11 — Add xTun package to exact-source XY-C1 firmware validation
+
+- xTun lifecycle #48766147149, Process lifecycle inventory #48766147093, AI handoff #48766147111 and the seven triggered MiniUPnP/802.1x regressions all PASS on exact source SHA 432cbe44b477e8185cb856996dc7d6269f574cef.
+- XY-C1 did not run for that source because its push path filter omitted trunk/user/xTun/**. The package Makefile's romfs target installs xTun.sh into firmware; add the full package path to the XY-C1 trigger so later xTun source changes get Build, TRX verification and artifact validation.
+- The next source slice is a CLI dispatcher status propagation defect found in xTun.sh. No firmware L3 or physical-router L4 is claimed for prior xTun changes.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Guard xTun chain cleanup when firewall detach fails
 
 - Exact xTun run #48765434777 on 0f88a7f first exposed a test stub that ignored the production -t filter -S table argument; 54a1b2e corrected the assertion, but the fixture still needed independent nat/filter/mangle state to test idempotent cleanup accurately.

@@ -18,6 +18,7 @@ on:
       - "trunk/configs/boards/*/board.h"
       - "trunk/configs/templates/*.config"
       - "trunk/user/miniupnpd/**"
+      - "trunk/user/xTun/**"
       - "trunk/user/usb-modeswitch/**"
       - "trunk/user/802.1x/**"
       - "trunk/user/vsftpd/src/**"

@@ -1,5 +1,5 @@
 <!-- SESSION-UPDATE-2026-12-11-R16 -->
-# 2026-12-11 Session Handoff (R18; xTun checked config and teardown)
+# 2026-12-11 Session Handoff (R19; exact-SHA xTun checks and firmware-path coverage)
 
 # Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -21,27 +21,24 @@
 - No local checkout/compiler test was performed in this environment. Do not claim local compilation or runtime validation.
 
 ## Active task
-xTun startup, configuration, networking, ACL and teardown lifecycle hardening:
-- c6cae773a2967074d3485ec7b82d2c4003b63bba added startup rollback and first-error teardown; cf7dc743ef3903acf230fe93590cd60c19848169 enabled safe host testing.
-- dd26c71e30db2347fd2d45bbc80d0e833b303248 checked all network setup operations; 891fe9cd200a892f1d75488f290952dc7e49a28a fixed ACL error aggregation; 10c81f8ccdf8cc588ce84ed7e77f6ae9f45a0172 repaired the multi-line ACL fixture.
-- 0f88a7fbc5baacc796a5931103b918c9ebd4a060 added firewall/route snapshot checks to net_stop. Its test #48765434777 then exposed an incomplete table-specific test stub (production invokes -t filter -S); AI run #48765434761 also found the roadmap 96 bytes over its 131072-byte cap.
-- a6bb599d6c944cf046929bfcf0cccf9e2481a3a2 switched all eight xTun settings to nvram get_checked and made teardown skip interface-specific route changes when the snapshot is UNKNOWN, while still attempting independent firewall cleanup and daemon signalling. 54a1b2e02602fcca949395d7e58b618152bfed2d corrected the explicit filter-table expectation.
-- This correction models separate iptables tables and mutation state in the teardown fixture. Production stop now leaves a chain untouched when its parent jump could not be removed, avoiding accidental weakening of an active firewall, while continuing independent cleanup. Regressions cover first-error status 63, later cleanup and idempotent repeat-stop. Exact-head Actions remain required; no local shell or firmware build is claimed.
+xTun lifecycle hardening and target-build coverage:
+- c6cae773a2967074d3485ec7b82d2c4003b63bba through 54a1b2e02602fcca949395d7e58b618152bfed2d cover daemon start/rollback, safe sourcing, checked network configuration, ACL first-error handling, checked NVRAM snapshots, and the first lifecycle fixture corrections.
+- 0f88a7fbc5baacc796a5931103b918c9ebd4a060 added checked firewall/route teardown. 432cbe44b477e8185cb856996dc7d6269f574cef guarded chain flushing when parent jump detach fails and fixed the per-table lifecycle fixture.
+- Exact head 432cbe44: xTun lifecycle #48766147149 PASS; Process inventory #48766147093 PASS; AI handoff #48766147111 PASS. The seven triggered MiniUPnP/802.1x regressions also PASS. This SHA did not trigger XY-C1 because its path filter omitted xTun.
+- Confirmed firmware coverage gap: trunk/user/xTun/Makefile installs xTun.sh as /usr/bin/xTun.sh in romfs, but XY-C1 watched many other packages and not this package. This commit adds trunk/user/xTun/** to the XY-C1 push path filter. The workflow supports manual dispatch but this connector cannot dispatch it. A later genuine xTun source commit will now trigger exact-source Build/TRX/artifact checks.
+- New caller-backed defect found during this review: xTun's top-level command dispatcher invokes the lifecycle function but does not propagate its nonzero return. The next slice adds a CLI-level regression and fixes status propagation, with XY-C1 now watching the package. No local shell or firmware build is claimed.
 
 ## Verification boundary
-- xTun lifecycle #48765434777 on 0f88a7f failed because its initial fixture stub did not recognize production's "-t filter -S"; shell syntax, net_start and ACL regressions passed before the filter assertion. Commit 54a1b2e corrected the filter-table expectation on top of a6bb599, which also added checked NVRAM snapshot handling.
-- AI handoff #48765434761 on 0f88a7f failed because REFACTOR_ROADMAP.md was 131168 bytes, 96 bytes over its 131072-byte hard limit. This commit shortens the new xTun entry. Exact-head AI validation must confirm the corrected byte count and document contract.
-- On parent 54a1b2e02602fcca949395d7e58b618152bfed2d, xTun lifecycle #48765984383, Process inventory #48765984569 and AI handoff #48765984476 were IN_PROGRESS at last poll. New exact-head xTun, Process and AI runs are required after this commit.
-- XY-C1 excludes trunk/user/xTun/** from its push path filter. No firmware Build/TRX/artifact validation exists for this xTun work; firmware L3 and physical-router L4 remain NOT VERIFIED.
-- Earlier dd26c71 checks passed xTun lifecycle #48764213281, Process inventory #48764213373 and AI handoff #48764213356; these do not validate later xTun code.
-- No local shell test or compiler run is claimed. PENDING workflows do not block independent safe work.
+- Exact source SHA 432cbe44b477e8185cb856996dc7d6269f574cef: xTun lifecycle #48766147149 PASS; Process lifecycle inventory #48766147093 PASS; AI handoff #48766147111 PASS. The seven triggered MiniUPnP and 802.1x checks on the same SHA also PASS.
+- Earlier xTun attempts were corrected from actual job logs: #48765434777 initially failed because its fixture did not recognize the filter-table query; #48765434761 failed because roadmap exceeded the 131072-byte limit. The table-aware test and compact roadmap are in 432c, and its exact-head tests above passed.
+- XY-C1 did not run for 432c because its push path filter omitted trunk/user/xTun/**. xTun/Makefile confirms romfs installs xTun.sh into firmware. This commit closes the filter gap; its own workflow trigger is a host-only docs/config run because changed paths are under .github and checker docs classifications. A following xTun source SHA should get the full firmware build.
+- No local checkout, shell test or compile was available here. Firmware L3 and physical-router L4 remain NOT VERIFIED until exact-source Build, TRX verification, artifact upload and router test respectively.
 
 ## Exact first action for the next GPT
-1. Fetch live main and inspect exact-head xTun lifecycle, Process inventory and AI handoff runs for the checked-NVRAM and guarded-teardown slice. Diagnose any failure from the first causal job-log step.
-2. Then continue with a distinct caller-backed P1 item from REFACTOR_ROADMAP.md; do not repeat completed SQM, BCrelay, storage nested-mount/canonical-path, RC LAN restart, WDS/APCLI/DBDC, WAN6, PID1 setsid or start_services_once()/init_router() audits without new evidence.
-3. For each repair, create all blobs and one complete Git tree, then one atomic main commit with non-forced expected-SHA compare-and-swap. Never force-push or modify the frozen backup.
-4. XY-C1 excludes trunk/user/xTun/**. Do not assign xTun firmware L3 before Build, TRX verification and artifact upload pass on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
-5. Perform the mandatory handoff checkpoint at session end; update this file only when facts or the next concrete action materially change.
+1. Inspect the exact-head XY-C1 workflow and AI handoff checks triggered by the path-filter correction; the former should skip the firmware build for this workflow-only commit while still running host validation.
+2. Implement the identified xTun CLI exit-status defect: add a subprocess regression that forces checked NVRAM status 48 through `sh xTun.sh stop`, then quote dispatch arguments and explicitly exit with the lifecycle function's status. That source commit should now trigger XY-C1 Build/TRX/artifact verification.
+3. On each source slice, create one complete Git tree and one atomic commit; update main non-forced with expected SHA. Diagnose exact-head workflow failure from job logs. Do not claim firmware L3 unless Build, TRX verification and artifact upload all pass on the exact source SHA.
+4. Continue distinct caller-backed P1 items from REFACTOR_ROADMAP.md; do not repeat completed audits. Frozen backup remains untouched. Physical-router L4 remains NOT VERIFIED.
 
 ## Whole-repository status pointer
 - REFACTOR_ROADMAP.md remains the module dashboard and priority queue; preserve its complete status matrix and hard size limit.
