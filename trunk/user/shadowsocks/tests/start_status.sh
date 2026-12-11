@@ -629,23 +629,22 @@ echo "Shadowsocks DNS proxy preflight regression: PASS"
 # Execute the actual CLI case statement with controlled service stubs. Replace
 # only the privileged cache-drop redirection so the stop gate is testable on a
 # host runner without touching /proc.
-case_line=$(grep -n '^case \\$1 in
- "$SCRIPT" | cut -d: -f1)
+case_line=$(grep -n -F 'case $1 in' "$SCRIPT" | cut -d: -f1)
 [ -n "$case_line" ] || fail "cannot locate Shadowsocks CLI case statement"
 CLI_ACTIONS="$TMP_DIR/shadowsocks-cli-actions.sh"
 cat > "$CLI_ACTIONS" <<'EOF_CLI'
 #!/bin/sh
 : "${CALL_LOG:?}"
 ssp_close() {
-	printf '%s\\n' ssp_close >> "$CALL_LOG"
+	printf '%s\n' ssp_close >> "$CALL_LOG"
 	return "$MOCK_CLOSE_STATUS"
 }
 ssp_start() {
-	printf '%s\\n' ssp_start >> "$CALL_LOG"
+	printf '%s\n' ssp_start >> "$CALL_LOG"
 	return 0
 }
 ressp() {
-	printf '%s\\n' ressp >> "$CALL_LOG"
+	printf '%s\n' ressp >> "$CALL_LOG"
 	return 0
 }
 EOF_CLI

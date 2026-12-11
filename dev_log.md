@@ -1,3 +1,10 @@
+## 2026-12-11 — Harden the extracted Shadowsocks CLI regression harness
+
+- Corrected the test's case-selector quoting to use a fixed-string lookup and ensured the stub event logger uses a single shell printf newline escape. The test still executes the exact production CLI case block while rewriting only the cache-drop redirection to a host-side log marker.
+- Exact-head runtime and syntax Actions are pending; no production script changes in this test-harness correction.
+
+---
+
 ## 2026-12-11 — Exercise Shadowsocks stop/restart/reserver status at the CLI boundary
 
 - Added a host regression that extracts and executes the real `case $1 in` CLI block with stubbed `ssp_close`, `ssp_start` and `ressp`. The three shutdown actions inject distinct statuses (61/62/63) and assert the exact status escapes while no cache drop or restart/reserver action runs.
