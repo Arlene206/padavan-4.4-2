@@ -1,6 +1,6 @@
 ## 2026-12-11 — xTun teardown
 
-- net_stop checks live firewall/route state, preserves the first error, leaves chains intact if a parent jump remains, and treats confirmed absence as idempotent. xTun lifecycle, Process inventory and AI handoff all PASS on 432cbe44. XY-C1 path filter was missing xTun; this commit adds it so future xTun source SHAs receive firmware Build/TRX/artifact validation.
+- net_stop checks live firewall/route state and preserves first errors; xTun NVRAM uses checked snapshots and fails closed on unknown route configuration. Exact source 432cbe44 xTun lifecycle/Process/AI checks all PASS. XY-C1 now includes trunk/user/xTun/**. The current CLI slice preserves first teardown error and propagates lifecycle return codes to the shell caller.
 ---
 
 ## 2026-12-11 — Storage hotplug mount-source identity

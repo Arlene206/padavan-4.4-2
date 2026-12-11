@@ -107,7 +107,8 @@ xtun_teardown() {
     if net_stop; then
         :
     else
-        xtun_teardown_status=$?
+        xtun_teardown_step_status=$?
+        [ "$xtun_teardown_status" -ne 0 ] || xtun_teardown_status=$xtun_teardown_step_status
     fi
     if acl del; then
         :
@@ -448,12 +449,21 @@ case $command in
         show_help
         ;;
     *)
-        shift
-        ${command} $@
-        if [ $? = 127 ]; then
+        # Resolve the command before invocation so a nested status 127 is not
+        # confused with an unknown command. Preserve argv boundaries and the
+        # lifecycle function's exit status for init/service callers.
+        if ! command -v "$command" >/dev/null 2>&1; then
             echo "Error: '$command' is not a known command." >&2
             echo "       Run '$ProgName --help' for a list of known commands." >&2
             exit 1
         fi
+        shift
+        if "$command" "$@"; then
+            exit 0
+        else
+            xtun_command_status=$?
+            exit "$xtun_command_status"
+        fi
         ;;
+
 esac

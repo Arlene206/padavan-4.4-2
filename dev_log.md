@@ -1,3 +1,13 @@
+## 2026-12-11 — Preserve xTun teardown and command-dispatch exit status
+
+- Caller-level review found xtun_teardown() overwrote an initial checked-NVRAM failure with a later net_stop error instead of preserving the first error. It now retains the NVRAM status while continuing firewall cleanup, ACL deletion and daemon signalling.
+- The top-level dispatcher invoked stop/start/restart but its final conditional returned success for most non-127 failures. It now resolves commands before invocation, preserves argument boundaries, and exits with the lifecycle function's exact status.
+- Regression extends the status-48 case with later net_stop status 62, tests the actual xTun.sh stop process with status 49, checks successful stop status zero, and rejects an unknown command.
+- Parent main SHA: 515dae3dfaa13f1d59e4b381ff3ba6ea06d0d392. Exact-head xTun, Process inventory, AI handoff and XY-C1 Build/TRX/artifact checks required after this source change. No local test/build claim.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Add xTun package to exact-source XY-C1 firmware validation
 
 - xTun lifecycle #48766147149, Process lifecycle inventory #48766147093, AI handoff #48766147111 and the seven triggered MiniUPnP/802.1x regressions all PASS on exact source SHA 432cbe44b477e8185cb856996dc7d6269f574cef.
