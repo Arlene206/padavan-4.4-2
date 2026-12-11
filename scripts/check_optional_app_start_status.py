@@ -1800,6 +1800,12 @@ def check_optional_daemon_stop_errno_preservation():
         "optional_daemon_presence(process_name,&scan_error)"
     )
     assert "optional_daemon_stop_failure_errno(command_status,command_errno,presence,scan_error)" in compact_stop
+    assert "intfailure_errno;" in compact_stop
+    failure_assignment = compact_stop.index("failure_errno=optional_daemon_stop_failure_errno(")
+    log_call = compact_stop.index("logmessage(LOGNAME,")
+    errno_restore = compact_stop.rindex("errno=failure_errno;")
+    assert compact_stop.count("errno=failure_errno;") == 2
+    assert failure_assignment < log_call < errno_restore
 
     policy_body = extract_c_function_body(policy, "optional_daemon_stop_failure_errno(")
     compact_policy = "".join(policy_body.split())

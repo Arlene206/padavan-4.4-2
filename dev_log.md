@@ -1,3 +1,11 @@
+## 2026-12-11 — Preserve optional-daemon stop errno across diagnostic logging
+
+- The stop postcondition helper now saved the authoritative command/postcondition error and assigned it to `errno` before calling `logmessage()`, but returned without restoring it. Logging implementations may perform I/O and can change the thread's errno, silently defeating the helper's explicit errno-preservation contract for its callers.
+- Keep the failure code in `failure_errno`, expose it during logging, then restore it immediately after the diagnostic call. Extend the production source contract to require both the pre-log assignment and the post-log restoration, in that order.
+- This is a narrow follow-up to the optional-daemon stop-error fix; the policy's precedence remains unchanged. Exact-head Process lifecycle Actions are pending for this commit.
+
+---
+
 ## 2026-12-11 — Normalize whitespace in optional-daemon errno regression contract
 
 - Exact-head Process inventory and lifecycle run #48714098430 on `e41752afadc7182f5b6844666bf9375e703169ab` compiled and ran the updated GNU89 ASan/UBSan optional-daemon policy test successfully, then failed only in the Python source checker because its test-case token comparison did not remove C formatting whitespace.

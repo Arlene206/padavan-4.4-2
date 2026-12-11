@@ -184,6 +184,7 @@ optional_daemon_stop_status(const char *service_name, const char *process_name,
 	enum process_presence presence;
 	int command_errno = errno;
 	int scan_error = 0;
+	int failure_errno;
 	int result;
 
 	/*
@@ -193,10 +194,13 @@ optional_daemon_stop_status(const char *service_name, const char *process_name,
 	presence = optional_daemon_presence(process_name, &scan_error);
 	result = optional_daemon_stop_complete(command_status, presence);
 	if (result != 0) {
-		errno = optional_daemon_stop_failure_errno(
+		failure_errno = optional_daemon_stop_failure_errno(
 			command_status, command_errno, presence, scan_error);
+		errno = failure_errno;
 		logmessage(LOGNAME, "%s stop incomplete (command=%d, process_state=%d, scan_error=%d)",
 			   service_name, command_status, presence, scan_error);
+		/* Logging may touch errno; preserve the stop operation's error contract. */
+		errno = failure_errno;
 	}
 	return result;
 }
