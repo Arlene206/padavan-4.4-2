@@ -1,3 +1,12 @@
+## 2026-12-11 — Classify swap files by their deepest mounted filesystem
+
+- `storage_ejected_swap_file_is_on_ejected_mount()` previously returned true when a swap-file path was below any ejected mount ancestor, even if a deeper mount on an attached disk shadowed that ancestor. This could unnecessarily `swapoff()` a swap file backed by an unaffected nested disk.
+- The caller now selects the deepest matching mountpoint before testing whether that mount's device is absent. Added `storage_ejected_mountpoint_is_more_specific()`, cases for nested/parent/root depth, and a workflow source contract binding the production selection to the policy test.
+- Source/test/workflow commit: `ae297144967aab43d151378ebe26cb9e9570866c`; follow-up `16ffa1b2b9c4869565eb64ce2cf6c6ee1bcf622e` corrected the helper's empty-string guard before validation.
+- Exact final-SHA Actions last observed: storage hotplug #48747114267 IN_PROGRESS (eject regression pending); XY-C1 #48747114159 IN_PROGRESS (Build/TRX/artifact pending); process inventory #48747114265, NVRAM #48747114133 and HTTPD #48747114220 IN_PROGRESS; AP/router #48747114127 PASS. The previous ae297 run #48747037369 was cancelled after the follow-up push. No local host compile; no L3 claim for 16ffa1b. L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-11 — Close BCrelay daemon handshake and verify exact-source XY-C1 L3
 
 - Production/test SHA `1a264be6348dd8881caca20840970dcfadacb0e6` corrects the vfork+exec EOF-success reader versus fork explicit-ack reader mapping in BCrelay. The fork fallback now cannot report ready when the child exits without a complete acknowledgement.

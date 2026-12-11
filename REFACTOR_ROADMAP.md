@@ -1,3 +1,10 @@
+## 2026-12-11 — Nested swap-file mount ownership during storage eject
+
+- The storage hotplug path now classifies a swap file against the deepest matching mountpoint before deciding whether its backing device was physically ejected. It no longer treats a still-mounted nested filesystem's swap file as belonging to an ejected ancestor.
+- Source/test/workflow commit `ae297144967aab43d151378ebe26cb9e9570866c`; final source helper guard correction `16ffa1b2b9c4869565eb64ce2cf6c6ee1bcf622e`. Exact-SHA storage hotplug and XY-C1 Actions were still IN_PROGRESS at last poll; no L3 claim for this SHA.
+
+---
+
 ## 2026-12-11 — BCrelay daemon startup handshake closed; exact XY-C1 L3 verified
 
 - Production/test baseline `1a264be6348dd8881caca20840970dcfadacb0e6` fixes the reversed vfork/fork status-reader mapping in `bcrelay.c`. The uClinux vfork+exec path retains EOF-as-success with `FD_CLOEXEC`; the fork fallback requires an explicit zero/error acknowledgement and rejects EOF without a record.
