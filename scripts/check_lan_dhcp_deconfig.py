@@ -824,9 +824,14 @@ for status_name, start_call in (
     ("networkmap_stop_status", "start_networkmap(1)"),
 ):
     stop_call = lan_restart.index(status_name + " = stop_")
-    restore_gate = lan_restart.index("rc_service_restart_after_stop(" + status_name + ")")
+    # full_restart_lan now has an earlier DNSMasq-stop abort path with its
+    # own service restoration. Pin this legacy LAN-teardown rollback check to
+    # the restoration that follows the LAN-stop failure's VPN restore.
+    vpn_restore = lan_restart.index("restore VPN after aborted LAN restart", abort_start)
+    restore_gate = lan_restart.index(
+        "rc_service_restart_after_stop(" + status_name + ")", vpn_restore
+    )
     restore_call = lan_restart.index(start_call, restore_gate)
-    vpn_restore = lan_restart.index("restore VPN after aborted LAN restart")
     assert lan_vpn_stop < stop_call < stop_lan < abort_start < vpn_restore < restore_gate < restore_call
     assert restore_call < abort_return
 assert dns_restore < lock_release < vpn_restore
