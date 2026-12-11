@@ -88,10 +88,11 @@ di_alarmtimer(unsigned long sec)
 		 * ready, never remain blocked forever after a failed re-arm: request
 		 * termination for the main loop to clean up in normal context.
 		 */
-		if (sec != 0 && di_pidfile_published) {
-			di_pause_received = 1;
-			di_pending_events |= DI_PENDING_TERMINATE;
-		}
+		if (sec != 0 && di_pidfile_published &&
+		    kill(getpid(), SIGTERM) < 0)
+			logmessage("detect_internet",
+				   "cannot queue timer-failure shutdown signal (errno=%d)",
+				   errno > 0 ? errno : EIO);
 		errno = status;
 	}
 	return status;

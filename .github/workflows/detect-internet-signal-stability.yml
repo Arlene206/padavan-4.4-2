@@ -228,8 +228,9 @@ jobs:
           alarm_timer = body(detect, "di_alarmtimer(unsigned long sec)")
           assert "call_status = setitimer(ITIMER_REAL, &di_itv, NULL)" in alarm_timer
           assert "detect_internet_alarm_timer_status(call_status, saved_errno)" in alarm_timer
-          assert "if (sec != 0 && di_pidfile_published)" in alarm_timer
-          assert "di_pending_events |= DI_PENDING_TERMINATE;" in alarm_timer
+          assert "sec != 0 && di_pidfile_published" in alarm_timer
+          assert "kill(getpid(), SIGTERM)" in alarm_timer
+          assert "cannot queue timer-failure shutdown signal" in alarm_timer
           assert "detect_internet_alarm_timer_status(" in policy
           assert "detect_internet_initial_timer_seconds(" in policy
           assert "test_alarm_timer_failure_is_normalized" in test
