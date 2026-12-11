@@ -108,6 +108,44 @@ for required in (
 ):
     assert required in upnp_abort, required
 
+
+ancillary = restart.index("ancillary_stop_error = lan_restart_ancillary_stop_error(")
+logger_stop = restart.index("logger_stop_status = stop_logger()")
+lltd_stop = restart.index("lltd_stop_status = stop_lltd()")
+infosvr_stop = restart.index("infosvr_stop_status = stop_infosvr()")
+networkmap_stop = restart.index("networkmap_stop_status = stop_networkmap()")
+upnp_stop = restart.index("upnp_stop_status = stop_upnp()")
+assert logger_stop < lltd_stop < infosvr_stop < networkmap_stop < ancillary < upnp_stop
+for status_name, errno_name in (
+    ("logger_stop_status", "logger_stop_errno"),
+    ("lltd_stop_status", "lltd_stop_errno"),
+    ("infosvr_stop_status", "infosvr_stop_errno"),
+    ("networkmap_stop_status", "networkmap_stop_errno"),
+):
+    status_pos = restart.index(status_name + " = stop_", logger_stop)
+    errno_pos = restart.index(errno_name + " = lan_restart_stop_errno(", status_pos)
+    record_pos = restart.index('lan_restart_record_status(&restart_status, "stop ', errno_pos)
+    assert status_pos < errno_pos < record_pos
+assert '#include "lan_restart_policy.h"' in lan
+policy_header = read("trunk/user/rc/src/lan_restart_policy.h")
+assert "lan_restart_ancillary_stop_error" in policy_header
+ancillary_gate = restart.index("if (ancillary_stop_error != 0)")
+ancillary_abort = extract_block(restart, restart.index("{", ancillary_gate))
+for forbidden in ("stop_upnp()", "stop_dns_dhcpd_locked()", "stop_lan(", "start_lan("):
+    assert forbidden not in ancillary_abort, forbidden
+ancillary_release = ancillary_abort.index("dnsmasq_lifecycle_lock_release(dnsmasq_lock)")
+ancillary_vpn_restore = ancillary_abort.index("restart_vpn_server()")
+assert ancillary_release < ancillary_vpn_restore
+assert ancillary_abort.index("errno = ancillary_stop_error;") > ancillary_vpn_restore
+for required in (
+    "rc_service_restart_after_stop(logger_stop_status)",
+    "rc_service_restart_after_stop(lltd_stop_status)",
+    "rc_service_restart_after_stop(infosvr_stop_status)",
+    "rc_service_restart_after_stop(networkmap_stop_status)",
+    "start_logger(0)", "start_lltd()", "start_infosvr()", "start_networkmap(1)",
+):
+    assert required in ancillary_abort, required
+
 stop = restart.index("dnsmasq_status = stop_dns_dhcpd_locked();")
 errno_capture = restart.index(
     "dnsmasq_stop_errno = errno > 0 ? errno : EIO;", stop

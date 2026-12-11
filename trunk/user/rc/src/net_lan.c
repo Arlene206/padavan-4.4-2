@@ -50,6 +50,7 @@
 #include "dnsmasq_file.h"
 #include "dnsmasq_lifecycle_lock.h"
 #include "dnsmasq_restart_policy.h"
+#include "lan_restart_policy.h"
 #include "switch.h"
 #include "switch_status_policy.h"
 #include "service_start_status.h"
@@ -2599,6 +2600,9 @@ full_restart_lan(void)
 	char log_remote_address[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
 	int dnsmasq_lock, dnsmasq_lock_errno, release_status;
 	int dnsmasq_status, dnsmasq_start_status, vpn_status;
+	int ancillary_stop_error;
+	int logger_stop_errno = 0, lltd_stop_errno, infosvr_stop_errno;
+	int networkmap_stop_errno;
 	int upnp_stop_status, upnp_stop_errno;
 	int dnsmasq_presence_status, dnsmasq_scan_error = 0;
 	int dnsmasq_stop_postcondition, dnsmasq_stop_errno, dnsmasq_abort_errno;
@@ -2685,14 +2689,67 @@ full_restart_lan(void)
 	 * the first error for PID 1's incomplete-notification accounting. */
 	if (log_remote) {
 		logger_stop_status = stop_logger();
+		logger_stop_errno = lan_restart_stop_errno(logger_stop_status, errno);
 		lan_restart_record_status(&restart_status, "stop logger", logger_stop_status);
 	}
 	lltd_stop_status = stop_lltd();
+	lltd_stop_errno = lan_restart_stop_errno(lltd_stop_status, errno);
 	lan_restart_record_status(&restart_status, "stop LLTD", lltd_stop_status);
 	infosvr_stop_status = stop_infosvr();
+	infosvr_stop_errno = lan_restart_stop_errno(infosvr_stop_status, errno);
 	lan_restart_record_status(&restart_status, "stop infosvr", infosvr_stop_status);
 	networkmap_stop_status = stop_networkmap();
+	networkmap_stop_errno = lan_restart_stop_errno(networkmap_stop_status, errno);
 	lan_restart_record_status(&restart_status, "stop networkmap", networkmap_stop_status);
+
+	/*
+	 * A failed stop leaves the daemon's interface ownership uncertain. Do
+	 * not take down or readdress the bridge: the subsequent start() calls
+	 * treat an existing daemon as already running and cannot rebind it.
+	 */
+	ancillary_stop_error = lan_restart_ancillary_stop_error(
+		log_remote,
+		logger_stop_status, logger_stop_errno,
+		lltd_stop_status, lltd_stop_errno,
+		infosvr_stop_status, infosvr_stop_errno,
+		networkmap_stop_status, networkmap_stop_errno);
+	if (ancillary_stop_error != 0) {
+		logmessage(LOGNAME,
+			   "LAN restart aborted before MiniUPnP/DNSMasq stop and bridge teardown: an interface-bound service did not stop (status=%d)",
+			   ancillary_stop_error);
+		release_status = dnsmasq_lifecycle_lock_release(dnsmasq_lock);
+		if (release_status != 0) {
+			dnsmasq_lock_errno = errno ? errno : EIO;
+			logmessage(LOGNAME,
+				   "cannot release DNSMasq lifecycle lock after ancillary stop failure (errno=%d)",
+				   dnsmasq_lock_errno);
+			release_status = dnsmasq_lock_errno;
+		}
+		lan_restart_record_status(&restart_status,
+					  "release DNSMasq lock after ancillary stop failure",
+					  release_status);
+		lan_restart_record_status(&restart_status,
+					  "restore VPN after ancillary stop failure",
+					  restart_vpn_server());
+		if (log_remote && rc_service_restart_after_stop(logger_stop_status))
+			lan_restart_record_status(&restart_status,
+						  "restore logger after ancillary stop failure",
+						  start_logger(0));
+		if (rc_service_restart_after_stop(lltd_stop_status))
+			lan_restart_record_status(&restart_status,
+						  "restore LLTD after ancillary stop failure",
+						  start_lltd());
+		if (rc_service_restart_after_stop(infosvr_stop_status))
+			lan_restart_record_status(&restart_status,
+						  "restore infosvr after ancillary stop failure",
+						  start_infosvr());
+		if (rc_service_restart_after_stop(networkmap_stop_status))
+			lan_restart_record_status(&restart_status,
+						  "restore networkmap after ancillary stop failure",
+						  start_networkmap(1));
+		errno = ancillary_stop_error;
+		return restart_status;
+	}
 	upnp_stop_status = stop_upnp();
 	upnp_stop_errno = upnp_stop_status > 0 ? upnp_stop_status :
 		(errno > 0 ? errno : EIO);
