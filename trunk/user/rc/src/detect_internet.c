@@ -28,6 +28,7 @@
 #include <sys/select.h>
 
 #include "rc.h"
+#include "detect_internet_instance_lock_policy.h"
 #include "detect_internet_signal_policy.h"
 #include "detect_internet_nvram_policy.h"
 #include "detect_internet_host_policy.h"
@@ -42,6 +43,7 @@
 #define DI_MAX_HOSTS	6
 #define DI_STATUS_INIT	2
 #define DI_PID_FILE	"/var/run/detect_internet.pid"
+#define DI_LOCK_FILE	"/var/run/detect_internet.lock"
 #define DI_START_READY_ATTEMPTS	8U
 
 static struct sockaddr_in    di_host_sa[DI_MAX_HOSTS];
@@ -66,6 +68,8 @@ static struct itimerval      di_itv;
 static volatile sig_atomic_t di_pending_events;
 static volatile sig_atomic_t di_pending_control = DI_CONTROL_NONE;
 static volatile sig_atomic_t di_pidfile_published = 0;
+/* Retained until process exit; kernel releases the singleton flock. */
+static int di_instance_lock_fd = -1;
 
 static int
 di_alarmtimer(unsigned long sec)
@@ -784,7 +788,7 @@ detect_internet_main(int argc, char *argv[])
 	pid_t pid;
 	int c, auto_run_time = 0;
 	int settings_status, reset_status, timer_status;
-	int saved_errno;
+	int saved_errno, lock_status;
 	unsigned long initial_timer_seconds;
 	sigset_t managed_signals, original_mask, wait_mask, run_mask;
 	struct sigaction sa;
@@ -851,6 +855,31 @@ detect_internet_main(int argc, char *argv[])
 		errno = saved_errno;
 		perror("daemon");
 		return saved_errno;
+	}
+
+	/*
+	 * Process inventory is a snapshot, not a mutex. Concurrent WAN/LAN
+	 * callbacks can both observe this monitor as absent and launch daemons.
+	 * Acquire the stable private lock after daemonization but before any
+	 * initialization or PID-file publication, then hold it until exit.
+	 */
+	lock_status = detect_internet_instance_lock_acquire(
+		DI_LOCK_FILE, &di_instance_lock_fd);
+	if (lock_status != 0) {
+		if (lock_status == EWOULDBLOCK || lock_status == EAGAIN) {
+			logmessage("detect_internet",
+				   "another Internet monitor owns singleton lock %s",
+				   DI_LOCK_FILE);
+			(void)sigprocmask(SIG_SETMASK, &original_mask, NULL);
+			return 0;
+		}
+		logmessage("detect_internet",
+			   "cannot acquire Internet monitor lock %s (status=%d)",
+			   DI_LOCK_FILE, lock_status);
+		(void)sigprocmask(SIG_SETMASK, &original_mask, NULL);
+		errno = lock_status;
+		perror("detect_internet instance lock");
+		return lock_status;
 	}
 
 	pid = getpid();
