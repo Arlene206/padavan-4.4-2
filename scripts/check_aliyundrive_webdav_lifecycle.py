@@ -161,7 +161,10 @@ cleanup_failed_start = function_body(launcher, "ald_cleanup_failed_start() {")
 http_ready = function_body(launcher, "ald_http_ready() {")
 lock = function_body(launcher, "ald_run_locked() {")
 stop = function_body(launcher, "ald_kill_unlocked() {")
-start = function_body(launcher, "ald_start_unlocked() {")
+start = function_body(launcher, "ald_start_with_enable_unlocked() {")
+start_wrapper = function_body(launcher, "ald_start_unlocked() {")
+restart = function_body(launcher, "ald_restart_unlocked() {")
+restart_wrapper = function_body(launcher, "restart_ald() {")
 stop_wrapper = function_body(launcher, "stop_ald() {")
 status_action = function_body(launcher, "ald_status_unlocked() {")
 status_wrapper = function_body(launcher, "status_ald() {")
@@ -211,7 +214,7 @@ nvram_keys = (
     "ald_cache_size", "ald_cache_ttl", "ald_root", "ald_domain_id",
     "ald_no_trash", "ald_read_only",
 )
-require(all(f"ald_nvram_get {key}" in start for key in nvram_keys),
+require(all(f"ald_nvram_get {key}" in (start + start_wrapper) for key in nvram_keys),
         "every AliyunDrive startup setting must fail closed on NVRAM read errors")
 
 enable_cases = start.split('case "$enable" in', 1)[1].split("\n  esac", 1)[0]
@@ -492,7 +495,7 @@ require('if [ "$ald_start_status" -eq 2 ]; then' in start and
         "only a newly launched, known-unready daemon may enter bounded cleanup")
 require('ald_process_state' in start and
         '无法确认进程状态，拒绝启动重复实例' in start and
-        start.index('ald_process_state') < start.index('refresh_token=') and
+        start.index('ald_process_state') < start.index('ald_read_start_options_unlocked') and
         '跳过重复启动' in start,
         "duplicate start must exit before reading credentials or launching another daemon")
 
@@ -548,7 +551,9 @@ require('flock -n 9' in lock and 'flock -u 9' in lock and
         'aliyundrive_lock_provision < normalized.index("mdev -s || exit 1")' in dev_init_checker and
         'ald_run_locked ald_kill_unlocked' in launcher and
         'ald_run_locked ald_start_unlocked' in launcher and
+        'ald_run_locked ald_restart_unlocked' in launcher and
         'ald_kill_unlocked' in start and
+        'ald_run_locked ald_restart_unlocked' in restart_wrapper and
         'rm -f "$ALD_LOCK_FILE"' not in lock,
         "start/stop must use the pre-provisioned private lock inode and reject replaceable paths")
 
@@ -587,10 +592,16 @@ start_aldriver_body = function_body(services, "int start_aldriver(void)")
 require('return eval("/usr/bin/aliyundrive-webdav.sh","stop");' in stop_aldriver_body and
         'return eval("/usr/bin/aliyundrive-webdav.sh","start");' in start_aldriver_body and
         'int start_aldriver(void);' in rc_header and
-        "if (stop_status != 0)" in restart_aldriver_body and
-        restart_aldriver_body.index("if (stop_status != 0)") < restart_aldriver_body.index("return start_aldriver();") and
-        "return start_aldriver();" in restart_aldriver_body and
-        "return start_aldriver();" not in restart_aldriver_body[:restart_aldriver_body.index("if (stop_status != 0)")] and
+        'service_enabled_mode_status(' in restart_aldriver_body and
+        'if (config_status != 0)' in restart_aldriver_body and
+        restart_aldriver_body.index('if (config_status != 0)') < restart_aldriver_body.index('eval("/usr/bin/aliyundrive-webdav.sh", "restart")') and
+        'eval("/usr/bin/aliyundrive-webdav.sh", "restart")' in restart_aldriver_body and
+        'restart)\n    restart_ald' in launcher and
+        'if enable="$(ald_nvram_get aliyundrive_enable)"; then :; else return 1; fi' in restart and
+        restart.index('ald_kill_unlocked') < restart.index('ald_start_with_enable_unlocked') and
+        'TEST_ENABLE=1' in test and
+        'FAIL: restart stopped the existing daemon before validating its enable selector' in test and
+        'FAIL: enabled restart did not stop once and launch the replacement daemon' in test and
         'RECORD_SERVICE_STOP(&stop_status, &stop_errno, "AliyunDrive WebDAV", stop_aldriver());' in stop_all and
         "errno = stop_errno;" in stop_all and
         "int stop_aldriver(void);" in rc_header,

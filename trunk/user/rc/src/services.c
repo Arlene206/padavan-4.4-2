@@ -2564,13 +2564,16 @@ int start_aldriver(void){
 }
 
 int restart_aldriver(void){
-	int stop_status = stop_aldriver();
+	int enabled = 0;
+	int config_status = service_enabled_mode_status(
+		"AliyunDrive WebDAV", "aliyundrive_enable", &enabled);
 
-	if (stop_status != 0) {
-		logmessage(LOGNAME, "aldriver restart aborted because stop failed");
-		return stop_status;
-	}
-	return start_aldriver();
+	/* Preserve the running daemon when the selector backend is unreadable. */
+	if (config_status != 0)
+		return config_status;
+
+	/* The launcher rechecks and reuses the selector under its lifecycle lock. */
+	return eval("/usr/bin/aliyundrive-webdav.sh", "restart");
 }
 #endif
 

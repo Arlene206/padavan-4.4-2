@@ -1413,6 +1413,17 @@ fi
   echo "FAIL: NVRAM enable read failure stopped the existing daemon" >&2; exit 1;
 }
 
+# Restart must use the same checked selector before its first stop operation.
+TEST_TERM_COUNT=0
+TEST_KILL_COUNT=0
+if restart_ald; then
+  echo "FAIL: restart accepted an unreadable enable selector" >&2
+  exit 1
+fi
+[ "$TEST_RUNNING" -eq 1 ] && [ "$TEST_TERM_COUNT" -eq 0 ] && [ "$TEST_KILL_COUNT" -eq 0 ] || {
+  echo "FAIL: restart stopped the existing daemon before validating its enable selector" >&2; exit 1;
+}
+
 # Fail every enabled-start setting before workdir permissions or process launch change.
 TEST_RUNNING=0
 chmod 755 "$ALD_WORK_DIR"
@@ -1673,6 +1684,23 @@ cmp -s "$TEST_DIR/expected-special-env" "$TEST_ENV_LOG" &&
   echo "FAIL: special-domain options differ from the existing policy" >&2; exit 1;
 }
 
+# Restart must stop and relaunch under one script-owned lock.
+TEST_ENABLE=1
+TEST_NVRAM_FAIL_KEY=
+TEST_RUNNING=1
+TEST_TERM_BEHAVIOR=after-one-poll
+TEST_KILL_BEHAVIOR=exit
+TEST_TERM_COUNT=0
+TEST_KILL_COUNT=0
+TEST_SLEEP_COUNT=0
+TEST_HTTP_MODE=ready
+: > "$TEST_HTTP_LOG"
+rm -f "$TEST_ARG_LOG" "$TEST_RUN_MARKER"
+restart_ald || { echo "FAIL: enabled restart did not complete a stop/start transaction" >&2; exit 1; }
+[ "$TEST_TERM_COUNT" -eq 1 ] && [ "$TEST_KILL_COUNT" -eq 0 ] &&
+[ -f "$TEST_ARG_LOG" ] && [ -e "$TEST_RUN_MARKER" ] || {
+  echo "FAIL: enabled restart did not stop once and launch the replacement daemon" >&2; exit 1;
+}
 echo "AliyunDrive WebDAV private token workdir and umask regression: PASS"
 echo "AliyunDrive WebDAV bounded stop and validated-PID signaling regression: PASS"
 echo "AliyunDrive WebDAV duplicate-start guard and argv integrity regression: PASS"

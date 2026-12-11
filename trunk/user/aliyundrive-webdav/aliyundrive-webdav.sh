@@ -892,10 +892,10 @@ ald_kill_unlocked() {
 }
 
 
-ald_start_unlocked() {
+ald_start_with_enable_unlocked() {
+  enable=$1
   logger -t "阿里云盘" "正在启动..."
   NAME=aliyundrive-webdav
-  if enable="$(ald_nvram_get aliyundrive_enable)"; then :; else return 1; fi
   case "$enable" in
     1|on|true|yes|enabled)
       if host="$(ald_nvram_get ald_host)"; then :; else return 1; fi
@@ -993,6 +993,31 @@ ald_start_unlocked() {
   esac
 }
 
+
+ald_start_unlocked() {
+  if enable="$(ald_nvram_get aliyundrive_enable)"; then :; else return 1; fi
+  ald_start_with_enable_unlocked "$enable"
+}
+
+ald_restart_unlocked() {
+  # Read the enable selector before stopping anything, then reuse this exact
+  # checked value for the replacement start while retaining one lifecycle lock.
+  if enable="$(ald_nvram_get aliyundrive_enable)"; then :; else return 1; fi
+  case "$enable" in
+    1|on|true|yes|enabled)
+      ald_kill_unlocked || return 1
+      ald_start_with_enable_unlocked "$enable"
+      ;;
+    ''|0|off|false|no|disabled|OFF|FALSE|NO|DISABLED)
+      ald_kill_unlocked
+      ;;
+    *)
+      logger -t "阿里云盘" "NVRAM enable selector is invalid; preserving current service"
+      return 1
+      ;;
+  esac
+}
+
 kill_ald() {
   ald_run_locked ald_kill_unlocked
 }
@@ -1003,6 +1028,10 @@ start_ald() {
 
 stop_ald() {
   kill_ald
+}
+
+restart_ald() {
+  ald_run_locked ald_restart_unlocked
 }
 
 # Firmware rollback needs a process-only query. Lock/setup failures must never
@@ -1038,6 +1067,9 @@ case "$1" in
     ;;
   stop)
     stop_ald
+    ;;
+  restart)
+    restart_ald
     ;;
   status)
     status_ald
