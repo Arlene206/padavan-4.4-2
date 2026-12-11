@@ -2599,6 +2599,7 @@ full_restart_lan(void)
 	char log_remote_address[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
 	int dnsmasq_lock, dnsmasq_lock_errno, release_status;
 	int dnsmasq_status, dnsmasq_start_status, vpn_status;
+	int upnp_stop_status, upnp_stop_errno;
 	int dnsmasq_presence_status, dnsmasq_scan_error = 0;
 	int dnsmasq_stop_postcondition, dnsmasq_stop_errno, dnsmasq_abort_errno;
 	enum process_presence dnsmasq_presence;
@@ -2692,7 +2693,48 @@ full_restart_lan(void)
 	lan_restart_record_status(&restart_status, "stop infosvr", infosvr_stop_status);
 	networkmap_stop_status = stop_networkmap();
 	lan_restart_record_status(&restart_status, "stop networkmap", networkmap_stop_status);
-	lan_restart_record_status(&restart_status, "stop miniupnpd", stop_upnp());
+	upnp_stop_status = stop_upnp();
+	upnp_stop_errno = upnp_stop_status > 0 ? upnp_stop_status :
+		(errno > 0 ? errno : EIO);
+	lan_restart_record_status(&restart_status, "stop miniupnpd", upnp_stop_status);
+	if (upnp_stop_status != 0) {
+		logmessage(LOGNAME,
+			   "LAN restart aborted before DNSMasq stop and interface teardown: miniupnpd stop did not complete (status=%d errno=%d)",
+			   upnp_stop_status, upnp_stop_errno);
+		/* Do not change LAN addressing while MiniUPnP may still own it. */
+		release_status = dnsmasq_lifecycle_lock_release(dnsmasq_lock);
+		if (release_status != 0) {
+			dnsmasq_lock_errno = errno ? errno : EIO;
+			logmessage(LOGNAME,
+				   "cannot release DNSMasq lifecycle lock after incomplete MiniUPnP stop (errno=%d)",
+				   dnsmasq_lock_errno);
+			release_status = dnsmasq_lock_errno;
+		}
+		lan_restart_record_status(&restart_status,
+					  "release DNSMasq lock after incomplete MiniUPnP stop",
+					  release_status);
+		lan_restart_record_status(&restart_status,
+					  "restore VPN after incomplete MiniUPnP stop",
+					  restart_vpn_server());
+		if (log_remote && rc_service_restart_after_stop(logger_stop_status))
+			lan_restart_record_status(&restart_status,
+						  "restore logger after incomplete MiniUPnP stop",
+						  start_logger(0));
+		if (rc_service_restart_after_stop(lltd_stop_status))
+			lan_restart_record_status(&restart_status,
+						  "restore LLTD after incomplete MiniUPnP stop",
+						  start_lltd());
+		if (rc_service_restart_after_stop(infosvr_stop_status))
+			lan_restart_record_status(&restart_status,
+						  "restore infosvr after incomplete MiniUPnP stop",
+						  start_infosvr());
+		if (rc_service_restart_after_stop(networkmap_stop_status))
+			lan_restart_record_status(&restart_status,
+						  "restore networkmap after incomplete MiniUPnP stop",
+						  start_networkmap(1));
+		errno = upnp_stop_errno;
+		return restart_status;
+	}
 	/* Preserve DNSMasq status for its start gate and aggregate it separately. */
 	dnsmasq_status = stop_dns_dhcpd_locked();
 	/* Preserve stop errno before logging or the follow-up process scan. */

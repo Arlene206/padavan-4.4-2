@@ -68,6 +68,46 @@ assert '#include "dnsmasq_restart_policy.h"' in lan
 assert "int dnsmasq_process_status(int *scan_error);" in rc_header
 assert "dnsmasq_restart_policy_stop_status" in policy
 
+
+# miniupnpd's stop wrapper already confirms ABSENT or returns an error.
+upnp_stop = restart.index("upnp_stop_status = stop_upnp();")
+upnp_errno = restart.index(
+    "upnp_stop_errno = upnp_stop_status > 0 ?", upnp_stop
+)
+upnp_record = restart.index(
+    'lan_restart_record_status(&restart_status, "stop miniupnpd", upnp_stop_status);',
+    upnp_errno,
+)
+upnp_gate = restart.index(
+    "if (upnp_stop_status != 0)", upnp_record
+)
+upnp_abort = extract_block(restart, restart.index("{", upnp_gate))
+dnsmasq_stop = restart.index("dnsmasq_status = stop_dns_dhcpd_locked();", upnp_gate)
+assert upnp_stop < upnp_errno < upnp_record < upnp_gate < dnsmasq_stop
+
+for forbidden in (
+    "stop_dns_dhcpd_locked(",
+    "stop_lan(",
+    "start_lan(",
+    "start_dns_dhcpd_locked(",
+):
+    assert forbidden not in upnp_abort, forbidden
+upnp_release = upnp_abort.index("dnsmasq_lifecycle_lock_release(dnsmasq_lock)")
+upnp_vpn_restore = upnp_abort.index("restart_vpn_server()")
+assert upnp_release < upnp_vpn_restore
+assert upnp_abort.index("errno = upnp_stop_errno;") > upnp_vpn_restore
+for required in (
+    "rc_service_restart_after_stop(logger_stop_status)",
+    "rc_service_restart_after_stop(lltd_stop_status)",
+    "rc_service_restart_after_stop(infosvr_stop_status)",
+    "rc_service_restart_after_stop(networkmap_stop_status)",
+    "start_logger(0)",
+    "start_lltd()",
+    "start_infosvr()",
+    "start_networkmap(1)",
+):
+    assert required in upnp_abort, required
+
 stop = restart.index("dnsmasq_status = stop_dns_dhcpd_locked();")
 errno_capture = restart.index(
     "dnsmasq_stop_errno = errno > 0 ? errno : EIO;", stop
