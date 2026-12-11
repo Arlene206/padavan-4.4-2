@@ -3657,7 +3657,7 @@ update_upnp_locked(int allow_start)
  * is active, do not flush its live mappings.
  */
 int
-restart_firewall_with_upnp_lifecycle_lock(void)
+restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 {
 	int is_ap_mode;
 	int mode_status;
@@ -3671,15 +3671,22 @@ restart_firewall_with_upnp_lifecycle_lock(void)
 	int router_mode = 0;
 	enum process_presence presence;
 
+	if (firewall_rules_status_out)
+		*firewall_rules_status_out = EIO;
 	mode_status = get_ap_mode_status(&is_ap_mode);
 	if (mode_status != 0) {
 		logmessage(LOGNAME,
 			   "aborting firewall restart because AP/router mode cannot be verified (status=%d)",
 			   mode_status);
+		if (firewall_rules_status_out)
+			*firewall_rules_status_out = mode_status;
 		return mode_status;
 	}
-	if (is_ap_mode)
+	if (is_ap_mode) {
+		if (firewall_rules_status_out)
+			*firewall_rules_status_out = 0;
 		return 0;
+	}
 
 	lock_fd = miniupnpd_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
@@ -3687,6 +3694,8 @@ restart_firewall_with_upnp_lifecycle_lock(void)
 		logmessage(LOGNAME,
 			   "cannot acquire miniupnpd lifecycle lock; refusing firewall restart (errno=%d)",
 			   lock_errno);
+		if (firewall_rules_status_out)
+			*firewall_rules_status_out = lock_errno;
 		return lock_errno;
 	}
 
@@ -3694,6 +3703,8 @@ restart_firewall_with_upnp_lifecycle_lock(void)
 	preflight_status = miniupnpd_firewall_restart_preflight_status(
 		presence, scan_error);
 	if (preflight_status != 0) {
+		if (firewall_rules_status_out)
+			*firewall_rules_status_out = preflight_status;
 		errno = preflight_status;
 		logmessage(LOGNAME,
 			   "firewall restart aborted before table restore: miniupnpd process inventory is not trustworthy (state=%d, errno=%d); preserving existing UPnP mappings",
@@ -3703,6 +3714,8 @@ restart_firewall_with_upnp_lifecycle_lock(void)
 	}
 
 	firewall_status = restart_firewall_rules(&router_mode);
+	if (firewall_rules_status_out)
+		*firewall_rules_status_out = firewall_status;
 	if (!router_mode) {
 		status = firewall_status;
 		return miniupnpd_lifecycle_lock_finish(
@@ -3727,6 +3740,12 @@ restart_firewall_with_upnp_lifecycle_lock(void)
 	status = rc_first_service_start_status(firewall_status, upnp_status);
 	return miniupnpd_lifecycle_lock_finish(
 		lock_fd, status, "firewall restart");
+}
+
+int
+restart_firewall_with_upnp_lifecycle_lock(void)
+{
+	return restart_firewall_with_upnp_lifecycle_lock_status(NULL);
 }
 
 static int

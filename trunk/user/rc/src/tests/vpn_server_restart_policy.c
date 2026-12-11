@@ -50,6 +50,14 @@ test_positive_wait_status_is_not_lost(void)
     assert(vpn_server_restart_first_error(0, 256) == 256);
 }
 
+static void
+test_firewall_failure_blocks_vpn_server_restart(void)
+{
+    assert(vpn_server_restart_firewall_allows_start(0));
+    assert(!vpn_server_restart_firewall_allows_start(EIO));
+    assert(!vpn_server_restart_firewall_allows_start(-1));
+}
+
 
 static int openvpn_step_order;
 static int openvpn_stop_status;
@@ -260,6 +268,7 @@ main(void)
     test_first_failure_survives_later_restore_and_unlock_errors();
     test_unlock_failure_is_returned_after_successful_operations();
     test_positive_wait_status_is_not_lost();
+    test_firewall_failure_blocks_vpn_server_restart();
     test_openvpn_restart_runs_stop_clear_start_in_order();
     test_openvpn_restart_stop_failure_prevents_lease_clear_and_start();
     test_openvpn_restart_lease_clear_failure_prevents_start();

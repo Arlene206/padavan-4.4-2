@@ -11,6 +11,13 @@ vpn_server_restart_first_error(int current_status, int next_status)
     return current_status != 0 ? current_status : next_status;
 }
 
+/* Do not launch a remote-facing VPN listener until core firewall rules applied. */
+static inline int
+vpn_server_restart_firewall_allows_start(int firewall_rules_status)
+{
+    return firewall_rules_status == 0;
+}
+
 typedef int (*vpn_server_stop_step_fn)(void *context);
 
 /*

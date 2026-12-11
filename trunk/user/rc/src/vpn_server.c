@@ -1561,6 +1561,7 @@ restart_vpn_server(void)
 {
 	int lock_fd, start_status, stop_status, saved_errno = 0, restore_status;
 	int release_status, restart_status = 0, release_errno, firewall_status;
+	int firewall_rules_status = 0;
 	int ap_mode = 0, ap_mode_status, should_run_router_service;
 #if defined(APP_NFSD)
 	int nfs_reload_status;
@@ -1607,22 +1608,34 @@ restart_vpn_server(void)
 		return vpn_server_restart_first_error(restart_status,
 						      release_status == 0 ? 0 : -1);
 	}
-	start_status = start_vpn_server_locked();
-	restart_status = vpn_server_restart_first_error(restart_status, start_status);
-	if (start_status != 0) {
-		saved_errno = errno ? errno : EIO;
-		logmessage(VPNS_LOG_NAME, "VPN server restart failed (status=%d, errno=%d)",
-			   start_status, saved_errno);
-	}
-
-	firewall_status = restart_firewall();
+	/* Apply and verify the core firewall before exposing a replacement VPN listener.
+	 * The aggregate result can also contain a non-fatal UPnP refresh error, so
+	 * keep the core firewall status separate for the start decision. */
+	firewall_status = restart_firewall_with_upnp_lifecycle_lock_status(
+		&firewall_rules_status);
 	if (firewall_status != 0) {
 		if (restart_status == 0)
-			saved_errno = errno ? errno : EIO;
-		logmessage(VPNS_LOG_NAME, "VPN server restarted but firewall/UPnP refresh failed (status=%d)",
-			   firewall_status);
+			saved_errno = errno ? errno :
+				(firewall_status > 0 ? firewall_status : EIO);
+		logmessage(VPNS_LOG_NAME,
+			   "VPN server firewall/UPnP refresh incomplete (status=%d, core firewall=%d)",
+			   firewall_status, firewall_rules_status);
 	}
 	restart_status = vpn_server_restart_first_error(restart_status, firewall_status);
+
+	if (vpn_server_restart_firewall_allows_start(firewall_rules_status)) {
+		start_status = start_vpn_server_locked();
+		restart_status = vpn_server_restart_first_error(restart_status, start_status);
+		if (start_status != 0) {
+			saved_errno = errno ? errno : EIO;
+			logmessage(VPNS_LOG_NAME, "VPN server restart failed (status=%d, errno=%d)",
+				   start_status, saved_errno);
+		}
+	} else {
+		logmessage(VPNS_LOG_NAME,
+			   "VPN server startup skipped because firewall rules were not verified (status=%d)",
+			   firewall_rules_status);
+	}
 #if defined(APP_NFSD)
 	nfs_reload_status = reload_nfsd();
 	if (nfs_reload_status != 0) {

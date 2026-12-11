@@ -147,6 +147,7 @@ route_acl_policy=read("trunk/user/rc/src/vpn_server_route_acl_policy.h")
 route_acl_policy_test=read("trunk/user/rc/src/tests/vpn_server_route_acl_policy.c")
 rc=read("trunk/user/rc/src/rc.c")
 services=read("trunk/user/rc/src/services.c")
+services_ex=read("trunk/user/rc/src/services_ex.c")
 boot_services=body(services,"int\nstart_services_once(int is_ap_mode, int *fatal_rollback_status)")
 require("int vpn_start_status = start_vpn_server();" in boot_services and
         "if (vpn_start_status != 0)" in boot_services and
@@ -704,6 +705,7 @@ require("vpn-server-config-policy" in workflow and
         "VPN configuration gate unit test is not compiled by the VPN workflow")
 
 tp=body(vpn,"stop_vpn_server_locked(void)")
+firewall_restart=body(services_ex,"restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)")
 r=body(vpn,"restart_vpn_server(void)")
 a=body(vpn,"reapply_vpn_server(void)")
 ap=body(vpn,"reapply_vpn_server_locked(void)")
@@ -752,8 +754,9 @@ ordered(r,[
     "if (stop_status != 0)",
     'restore_shared_xl2tpd_locked("after incomplete VPN teardown")',
     "vpn_server_lifecycle_lock_release(lock_fd)",
+    "restart_firewall_with_upnp_lifecycle_lock_status(&firewall_rules_status)",
+    "vpn_server_restart_firewall_allows_start(firewall_rules_status)",
     "start_vpn_server_locked()",
-    "restart_firewall()",
     "nfs_reload_status = reload_nfsd();",
     "if (nfs_reload_status != 0)",
     "vpn_server_restart_first_error(restart_status,",
@@ -805,6 +808,17 @@ require("int restart_vpn_server(void);" in rc_header,
         "restart status must be part of the public RC declaration")
 require('#include "vpn_server_restart_policy.h"' in vpn,
         "restart error policy helper is not integrated")
+require("vpn_server_restart_firewall_allows_start" in restart_policy and
+        "test_firewall_failure_blocks_vpn_server_restart" in restart_policy_test,
+        "VPN server must refuse restart after an unverified core firewall apply")
+require("if (firewall_rules_status_out)" in firewall_restart and
+        "*firewall_rules_status_out = preflight_status;" in firewall_restart and
+        "*firewall_rules_status_out = firewall_status;" in firewall_restart and
+        "restart_firewall_rules(&router_mode)" in firewall_restart,
+        "firewall+UPnP restart must report the core firewall result separately")
+require("restart_firewall_with_upnp_lifecycle_lock_status(&firewall_rules_status)" in r and
+        "vpn_server_restart_firewall_allows_start(firewall_rules_status)" in r,
+        "VPN server restart must gate listener startup on verified core firewall rules")
 require("vpn_server_restart_first_error" in restart_policy and
         "vpn_server_restart_first_error" in restart_policy_test and
         "vpn_server_stop_restore_run" in restart_policy and
@@ -842,7 +856,7 @@ for p in ("trunk/user/rc/src/vpn_server.c","trunk/user/rc/src/vpn_openvpn.c",
           "trunk/user/rc/src/tests/vpn_server_lifecycle_lock.c",
           "trunk/user/rc/src/vpn_server_restart_policy.h",
           "trunk/user/rc/src/tests/vpn_server_restart_policy.c","trunk/user/rc/src/rc.c",
-          "trunk/user/rc/src/services.c","trunk/user/rc/src/rc.h",
+          "trunk/user/rc/src/services.c","trunk/user/rc/src/services_ex.c","trunk/user/rc/src/rc.h",
           "trunk/user/pppoe/mwan.sh",
           "trunk/user/rc/src/net_ppp.c",
           "trunk/user/rc/src/vpn_client.c",
