@@ -204,7 +204,11 @@ assert "fields,7,usb_modem_nvram_transaction_begin" in "".join(ras_conf_writer.s
 assert 'nvram_invmatch("modem_dnsa"' not in ras_conf_writer
 assert 'nvram_get_int("modem_dbg"' not in ras_conf_writer
 assert 'strcmp(modem_dnsa_value,"0")!=0' in "".join(ras_conf_writer.split())
-assert "atoi(modem_dbg_value)==1" in "".join(ras_conf_writer.split())
+assert "rc_wan_nvram_parse_int_value(modem_dbg_value,&modem_debug_value)" in ras_conf_compact
+assert "usb_modem_wan_debug_option_is_enabled(modem_dbg_status,modem_debug_value)" in ras_conf_compact
+assert "if(modem_dbg_status!=0)" in ras_conf_compact
+assert "atoi(modem_dbg_value)" not in ras_conf_writer
+assert ras_conf_compact.index("rc_wan_nvram_parse_int_value(modem_dbg_value,&modem_debug_value)") < ras_conf_compact.index("ppp_options_file_open(call_path)")
 assert "usb_modem_nvram_transaction_begin" in ras_conf_writer
 assert "usb_modem_nvram_transaction_get" in ras_conf_writer
 assert "usb_modem_nvram_transaction_end" in ras_conf_writer
