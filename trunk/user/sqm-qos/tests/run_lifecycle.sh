@@ -56,6 +56,8 @@ case "$1" in
             sqm_flag) echo "${SQM_FLAG_OVERRIDE:-4}" ;;
             sqm_active) echo "${SQM_ACTIVE_OVERRIDE:-lo}" ;;
             sqm_enable) echo "${SQM_ENABLED:-1}" ;;
+            vlan_filter) echo "${VLAN_FILTER_OVERRIDE-0}" ;;
+            vlan_vid_cpu) echo "${VLAN_VID_CPU_OVERRIDE-1}" ;;
             *) echo 0 ;;
         esac
         ;;
@@ -190,7 +192,7 @@ run_nvram_mode2_read_failure() {
     failed_key=$1
     rm -f "$STATE_DIR/br0.state"
     : > "$EVENT_LOG"
-    if SQM_FLAG_OVERRIDE=2 FAIL_NVRAM_KEY="$failed_key" FAIL_NVRAM_STATUS=73 run_sqm start; then
+    if SQM_FLAG_OVERRIDE=2 VLAN_FILTER_OVERRIDE=1 FAIL_NVRAM_KEY="$failed_key" FAIL_NVRAM_STATUS=73 run_sqm start; then
         actual=0
     else
         actual=$?
@@ -201,6 +203,18 @@ run_nvram_mode2_read_failure() {
     ! grep -q '^NVRAM:set ' "$EVENT_LOG" || fail "VLAN read failure changed persisted HW-NAT mode"
     [ ! -e "$STATE_DIR/br0.state" ] || fail "VLAN read failure published an SQM state marker"
 }
+# An absent legacy VLAN selector remains the disabled/default mode.
+rm -f "$STATE_DIR/br0.state"
+: > "$EVENT_LOG"
+if SQM_FLAG_OVERRIDE=2 VLAN_FILTER_OVERRIDE='' run_sqm start; then
+    :
+else
+    actual=$?
+    fail "empty vlan_filter status=$actual expected=0"
+fi
+expect_count 1 modprobe:hw_nat
+[ -f "$STATE_DIR/br0.state" ] || fail "empty vlan_filter did not preserve the legacy disabled-VLAN start"
+
 run_nvram_mode2_read_failure vlan_filter
 run_nvram_mode2_read_failure vlan_vid_cpu
 

@@ -78,6 +78,7 @@ def main() -> None:
     assert "sqm_nvram_read vlan_vid_cpu || return $?" in mode2
     assert mode2.index("sqm_nvram_read vlan_filter") < mode2.index("nvram set hw_nat_mode=2")
     assert mode2.index("sqm_nvram_read vlan_vid_cpu") < mode2.index("rmmod hw_nat")
+    assert "runmode_2 || return $?" in start_section
     assert "run_nvram_read_failure sqm_flag" in run_test
     assert "run_nvram_read_failure sqm_up_speed" in run_test
     assert "run_nvram_mode2_read_failure vlan_filter" in run_test

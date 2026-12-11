@@ -192,7 +192,11 @@ local vlanid
 sqm_nvram_read vlan_filter || return $?
 vlanenable="$SQM_NVRAM_VALUE"
 case "$vlanenable" in
-    ''|*[!0-9]*)
+    '')
+        # An absent legacy vlan_filter key means VLAN mode is disabled.
+        vlanenable=0
+        ;;
+    *[!0-9]*)
         echo "sqm: invalid vlan_filter value" >&2
         return 2
         ;;
@@ -328,7 +332,7 @@ start_sqm_section() {
     if [ "$runmode" = "1" ]; then
         runmode_1
     elif [ "$runmode" = "2" ]; then
-        runmode_2
+        runmode_2 || return $?
     elif [ "$runmode" = "3" ]; then
         runmode_3
     else
