@@ -85,10 +85,23 @@ ipt() {
         sqm_trace "ip6tables ${d}"
         ip6tables $d >> ${OUTPUT_TARGET} 2>&1
     }
+    local ipt_first_status=0
+    local ipt_family_status
+
     sqm_trace "iptables $*"
-    iptables $* >> ${OUTPUT_TARGET} 2>&1 || return $?
+    if iptables $* >> ${OUTPUT_TARGET} 2>&1; then
+        :
+    else
+        ipt_first_status=$?
+    fi
     sqm_trace "ip6tables $*"
-    ip6tables $* >> ${OUTPUT_TARGET} 2>&1 || return $?
+    if ip6tables $* >> ${OUTPUT_TARGET} 2>&1; then
+        :
+    else
+        ipt_family_status=$?
+        [ "$ipt_first_status" -ne 0 ] || ipt_first_status=$ipt_family_status
+    fi
+    return "$ipt_first_status"
 }
 
 # wrapper to call tc to allow debug logging

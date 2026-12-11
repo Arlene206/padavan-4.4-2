@@ -22,14 +22,26 @@ run_ipt_wrapper_status_test() {
         sqm_trace() { :; }
         iptables() {
             printf "IPV4:%s\n" "$*" >> "$EVENT_LOG"
-            case " $* " in *" -D "*) return 0 ;; esac
-            [ "${IPT_FAIL_FAMILY:-}" != ipv4 ] || return "${IPT_FAIL_STATUS:-41}"
+            case " $* " in
+                *" -D "*)
+                    [ "${IPT_FAIL_DELETE_FAMILY:-}" != ipv4 ] || return "${IPT_FAIL_DELETE_STATUS:-51}"
+                    return 0
+                    ;;
+            esac
+            [ "${IPT_FAIL_FAMILY:-}" != ipv4 ] &&
+                [ "${IPT_FAIL_FAMILY:-}" != both ] || return "${IPT_FAIL_STATUS:-41}"
             return 0
         }
         ip6tables() {
             printf "IPV6:%s\n" "$*" >> "$EVENT_LOG"
-            case " $* " in *" -D "*) return 0 ;; esac
-            [ "${IPT_FAIL_FAMILY:-}" != ipv6 ] || return "${IPT_FAIL_STATUS:-42}"
+            case " $* " in
+                *" -D "*)
+                    [ "${IPT_FAIL_DELETE_FAMILY:-}" != ipv6 ] || return "${IPT_FAIL_DELETE_STATUS:-52}"
+                    return 0
+                    ;;
+            esac
+            [ "${IPT_FAIL_FAMILY:-}" != ipv6 ] &&
+                [ "${IPT_FAIL_FAMILY:-}" != both ] || return "${IPT_FAIL_STATUS:-42}"
             return 0
         }
 
@@ -38,9 +50,8 @@ run_ipt_wrapper_status_test() {
         if ipt -t mangle -A TEST_CHAIN -j ACCEPT; then actual=0; else actual=$?; fi
         [ "$actual" -eq 41 ] || fail "ipt lost IPv4 failure status=$actual expected=41"
         grep -Fq "IPV4:-t mangle -A TEST_CHAIN -j ACCEPT" "$EVENT_LOG" || fail "IPv4 add was not attempted"
-        if grep -Fq "IPV6:-t mangle -A TEST_CHAIN -j ACCEPT" "$EVENT_LOG"; then
-            fail "ipt continued to IPv6 after an IPv4 add failure"
-        fi
+        grep -Fq "IPV6:-t mangle -A TEST_CHAIN -j ACCEPT" "$EVENT_LOG" ||
+            fail "ipt skipped IPv6 after an IPv4 add failure"
 
         : > "$EVENT_LOG"
         IPT_FAIL_FAMILY=ipv6
@@ -50,7 +61,22 @@ run_ipt_wrapper_status_test() {
         grep -Fq "IPV6:-t mangle -A TEST_CHAIN -j ACCEPT" "$EVENT_LOG" || fail "IPv6 add was not attempted"
 
         : > "$EVENT_LOG"
+        IPT_FAIL_FAMILY=both
+        if ipt -t mangle -A TEST_CHAIN -j ACCEPT; then actual=0; else actual=$?; fi
+        [ "$actual" -eq 41 ] || fail "ipt did not preserve the first family failure (status=$actual)"
+        grep -Fq "IPV4:-t mangle -A TEST_CHAIN -j ACCEPT" "$EVENT_LOG" || fail "IPv4 failure was not attempted"
+        grep -Fq "IPV6:-t mangle -A TEST_CHAIN -j ACCEPT" "$EVENT_LOG" || fail "IPv6 failure was not attempted"
+
+        : > "$EVENT_LOG"
         IPT_FAIL_FAMILY=
+        IPT_FAIL_DELETE_FAMILY=ipv4
+        if ipt -t mangle -D TEST_CHAIN -j ACCEPT; then actual=0; else actual=$?; fi
+        [ "$actual" -eq 51 ] || fail "ipt delete did not preserve IPv4 cleanup error (status=$actual)"
+        grep -Fq "IPV4:-t mangle -D TEST_CHAIN -j ACCEPT" "$EVENT_LOG" || fail "IPv4 delete was not attempted"
+        grep -Fq "IPV6:-t mangle -D TEST_CHAIN -j ACCEPT" "$EVENT_LOG" || fail "IPv6 delete was skipped after IPv4 failure"
+
+        : > "$EVENT_LOG"
+        IPT_FAIL_DELETE_FAMILY=
         if ipt -t mangle -A TEST_CHAIN -j ACCEPT; then actual=0; else actual=$?; fi
         [ "$actual" -eq 0 ] || fail "successful ipt returned status=$actual"
     )
