@@ -139,7 +139,7 @@ assert timezone_setup < timezone_gate < timezone_return
 assert "errno = status;" in timezone_prepare[timezone_gate:timezone_return]
 assert "if (!timezone_prepared)" in start
 assert "crond_prepare_timezone_unlocked()" in start
-assert "timezone configuration failed" in start[timezone_gate:timezone_return]
+assert "timezone configuration failed" in timezone_prepare[timezone_gate:timezone_return]
 launch_failure = function_body(start, "if (launch_status != 0)")
 assert 'optional_daemon_rollback_failed_start("crond", -1, launch_errno)' in launch_failure
 assert "launch_errno = errno;" in launch_failure

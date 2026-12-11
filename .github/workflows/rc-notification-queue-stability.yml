@@ -602,6 +602,13 @@ jobs:
                       assert "if(sqm_mode!=1)returnstop_sqm();" in compact_restart
                       assert 'returneval("/usr/lib/sqm/run.sh","restart");' in compact_restart
                       assert "returnstart_sqm();" not in compact_restart
+                  elif name == "aldriver":
+                      compact_restart = "".join(restart_body.split())
+                      assert 'service_enabled_mode_status("AliyunDriveWebDAV","aliyundrive_enable",&enabled);' in compact_restart
+                      assert "if(config_status!=0)returnconfig_status;" in compact_restart
+                      assert 'returneval("/usr/bin/aliyundrive-webdav.sh","restart");' in compact_restart
+                      assert "returnstop_aldriver();" not in compact_restart
+                      assert "returnstart_aldriver();" not in compact_restart
                   else:
                       assert "return start_" + name + "();" in restart_body
                       assert "start_" + name + "();" not in restart_body.replace(
