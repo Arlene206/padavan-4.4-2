@@ -82,6 +82,7 @@ extern int mtk_esw_node_status(void);
 #include "wireless_module_load_policy.h"
 #include "vpn_server_lifecycle_lock.h"
 #include "rc_notify_batch_policy.h"
+#include "pid1_signal_policy.h"
 #include "detached_exec_start.h"
 #include "conntrack_flush_policy.h"
 #include "firmware_update_stop_policy.h"
@@ -4892,7 +4893,7 @@ rc_notify_set_deferred_hotplug_marker(const char *event_name, const char *marker
 static void
 rc_notify_schedule_alarm_earliest(unsigned int delay)
 {
-	rc_notify_alarm_schedule_earliest(delay, alarm);
+	pid1_signal_alarm_schedule_earliest(delay, alarm);
 }
 
 

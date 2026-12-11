@@ -22,6 +22,7 @@ on:
       - "trunk/user/rc/src/tests/rc_notify_batch_policy.c"
       - "trunk/user/rc/src/init.c"
       - "trunk/user/rc/src/pid1_signal_policy.h"
+      - "trunk/user/rc/src/tests/pid1_signal_policy.c"
       - "trunk/user/shared/src/notify_rc.c"
       - "trunk/user/shared/src/rc_notify_queue.h"
       - "trunk/user/shared/src/tests/rc_notify_queue.c"
@@ -50,6 +51,7 @@ on:
       - "trunk/user/rc/src/tests/rc_notify_batch_policy.c"
       - "trunk/user/rc/src/init.c"
       - "trunk/user/rc/src/pid1_signal_policy.h"
+      - "trunk/user/rc/src/tests/pid1_signal_policy.c"
       - "trunk/user/shared/src/notify_rc.c"
       - "trunk/user/shared/src/rc_notify_queue.h"
       - "trunk/user/shared/src/tests/rc_notify_queue.c"
@@ -140,6 +142,8 @@ jobs:
           sshd_policy = Path("trunk/user/rc/src/sshd_daemon_policy.h").read_text()
           sshd_test = Path("trunk/user/rc/src/tests/sshd_daemon_policy.c").read_text()
           policy = Path("trunk/user/rc/src/rc_notify_batch_policy.h").read_text()
+          pid1_signal_policy = Path("trunk/user/rc/src/pid1_signal_policy.h").read_text()
+          pid1_signal_test = Path("trunk/user/rc/src/tests/pid1_signal_policy.c").read_text()
           conntrack_policy = Path("trunk/user/rc/src/conntrack_flush_policy.h").read_text()
           conntrack_test = Path("trunk/user/rc/src/tests/conntrack_flush_policy.c").read_text()
           test = Path("trunk/user/rc/src/tests/rc_notify_batch_policy.c").read_text()
@@ -279,13 +283,18 @@ jobs:
           assert "notify_rc_status(event_name)" in retry_scheduler
           assert "rc_deferred_hotplug_retry_mask = rc_notify_hotplug_retry_record(" in retry_scheduler
           assert "int rc_notify_schedule_deferred_hotplug_retry(const char *event_name);" in rc_header
-          alarm_policy = function_body(policy, "rc_notify_alarm_schedule_earliest(")
+          alarm_policy = function_body(pid1_signal_policy, "pid1_signal_alarm_schedule_earliest(")
           assert "previous_alarm = set_alarm(delay);" in alarm_policy
           assert "previous_alarm > 0 && previous_alarm < delay" in alarm_policy
           assert "(void)set_alarm(previous_alarm);" in alarm_policy
-          assert "test_shared_alarm_preserves_earliest_deadline();" in test
+          assert "test_pid1_alarm_schedule_preserves_earliest_deadline();" in pid1_signal_test
           alarm_scheduler = function_body(rc, "rc_notify_schedule_alarm_earliest(unsigned int delay)")
-          assert "rc_notify_alarm_schedule_earliest(delay, alarm);" in alarm_scheduler
+          assert "pid1_signal_alarm_schedule_earliest(delay, alarm);" in alarm_scheduler
+          assert "pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS, alarm);" in init
+          assert init.count("pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS, alarm);") == 2
+          assert "pid1_signal_alarm_schedule_earliest(5U, alarm);" in init
+          assert "alarm(INIT_MDEV_RETRY_DELAY_SECONDS)" not in init
+          assert "alarm(5);" not in init
           assert "alarm(5);" not in rc
           assert "alarm(RC_NOTIFY_READ_RETRY_DELAY_SECONDS)" not in rc
           read_retry = function_body(rc, "rc_notify_schedule_read_retry(")

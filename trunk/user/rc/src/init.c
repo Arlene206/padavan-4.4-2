@@ -1247,7 +1247,7 @@ init_main_loop(void)
 
 	/* Schedule retry only after SIGALRM handler installation. */
 	if (signal_status == 0 && init_mdev_retry_state_is_pending(&mdev_retry_state))
-		alarm(INIT_MDEV_RETRY_DELAY_SECONDS);
+		pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS, alarm);
 
 	/* SIGUSR2 is reserved and its event handler currently has no router action. */
 	mask_status = control_signal(SIGUSR2, SIG_BLOCK);
@@ -1470,7 +1470,7 @@ init_main_loop(void)
 					logmessage(LOGNAME,
 						   "deferred mdev initialization failed (status=%d); retrying",
 						   mdev_status);
-					alarm(INIT_MDEV_RETRY_DELAY_SECONDS);
+					pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS, alarm);
 				} else {
 					logmessage(LOGNAME,
 						   "mdev kernel hotplug handler restored by deferred retry");
@@ -1478,7 +1478,7 @@ init_main_loop(void)
 			}
 #if defined (USE_NAND_FLASH)
 			if (router_ready && retry_rwfs_optware() != 0)
-				alarm(5);
+				pid1_signal_alarm_schedule_earliest(5U, alarm);
 #endif
 #if defined (USE_USB_SUPPORT) || defined (USE_STORAGE)
 			if (router_ready)

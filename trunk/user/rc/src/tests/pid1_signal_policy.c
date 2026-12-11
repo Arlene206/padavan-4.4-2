@@ -529,6 +529,62 @@ test_optional_event_signal_failure_classification(void)
 	assert(!pid1_signal_event_failure_is_optional(SIGTERM));
 }
 
+
+static unsigned int fake_pid1_alarm_remaining;
+static unsigned int fake_pid1_alarm_calls;
+
+static unsigned int
+fake_pid1_alarm(unsigned int delay)
+{
+	unsigned int previous = fake_pid1_alarm_remaining;
+
+	fake_pid1_alarm_remaining = delay;
+	fake_pid1_alarm_calls++;
+	return previous;
+}
+
+static void
+test_pid1_alarm_schedule_preserves_earliest_deadline(void)
+{
+	fake_pid1_alarm_remaining = 0;
+	fake_pid1_alarm_calls = 0;
+	pid1_signal_alarm_schedule_earliest(5U, fake_pid1_alarm);
+	assert(fake_pid1_alarm_remaining == 5U && fake_pid1_alarm_calls == 1U);
+
+	fake_pid1_alarm_remaining = 1U;
+	fake_pid1_alarm_calls = 0;
+	pid1_signal_alarm_schedule_earliest(5U, fake_pid1_alarm);
+	assert(fake_pid1_alarm_remaining == 1U && fake_pid1_alarm_calls == 2U);
+
+	fake_pid1_alarm_remaining = 4U;
+	fake_pid1_alarm_calls = 0;
+	pid1_signal_alarm_schedule_earliest(5U, fake_pid1_alarm);
+	assert(fake_pid1_alarm_remaining == 4U && fake_pid1_alarm_calls == 2U);
+
+	fake_pid1_alarm_remaining = 5U;
+	fake_pid1_alarm_calls = 0;
+	pid1_signal_alarm_schedule_earliest(5U, fake_pid1_alarm);
+	assert(fake_pid1_alarm_remaining == 5U && fake_pid1_alarm_calls == 1U);
+
+	fake_pid1_alarm_remaining = 10U;
+	fake_pid1_alarm_calls = 0;
+	pid1_signal_alarm_schedule_earliest(5U, fake_pid1_alarm);
+	assert(fake_pid1_alarm_remaining == 5U && fake_pid1_alarm_calls == 1U);
+
+	fake_pid1_alarm_remaining = 4U;
+	fake_pid1_alarm_calls = 0;
+	pid1_signal_alarm_schedule_earliest(1U, fake_pid1_alarm);
+	assert(fake_pid1_alarm_remaining == 1U && fake_pid1_alarm_calls == 1U);
+
+	fake_pid1_alarm_remaining = 2U;
+	fake_pid1_alarm_calls = 0;
+	pid1_signal_alarm_schedule_earliest(0U, fake_pid1_alarm);
+	assert(fake_pid1_alarm_remaining == 2U && fake_pid1_alarm_calls == 0U);
+	pid1_signal_alarm_schedule_earliest(5U, NULL);
+	assert(fake_pid1_alarm_remaining == 2U && fake_pid1_alarm_calls == 0U);
+}
+
+
 int
 main(void)
 {
@@ -539,6 +595,7 @@ main(void)
 	test_console_shell_async_mode_requires_sigchld_handler();
 	test_optional_event_signal_failure_classification();
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();
+	test_pid1_alarm_schedule_preserves_earliest_deadline();
 	test_pid1_signal_shutdown_quiescence();
 	assert(test_pid1_signal_set_initialization_reports_failures() == 0);
 	assert(test_pid1_signal_installation_reports_failures() == 0);

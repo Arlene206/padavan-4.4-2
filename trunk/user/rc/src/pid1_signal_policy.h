@@ -73,6 +73,25 @@ pid1_signal_status_merge(int first_status, int next_status)
 	return first_status != 0 ? first_status : next_status;
 }
 
+typedef unsigned int (*pid1_signal_alarm_setter_t)(unsigned int seconds);
+
+/*
+ * PID 1 retry subsystems share one ITIMER_REAL deadline. Scheduling a later
+ * retry must not postpone a deadline already owned by another subsystem.
+ */
+static inline void
+pid1_signal_alarm_schedule_earliest(unsigned int delay,
+				    pid1_signal_alarm_setter_t set_alarm)
+{
+	unsigned int previous_alarm;
+
+	if (delay == 0 || !set_alarm)
+		return;
+	previous_alarm = set_alarm(delay);
+	if (previous_alarm > 0 && previous_alarm < delay)
+		(void)set_alarm(previous_alarm);
+}
+
 /* SIGHUP and SIGUSR2 are currently no-op events in the PID 1 main loop. */
 static inline int
 pid1_signal_event_failure_is_optional(int signal_number)

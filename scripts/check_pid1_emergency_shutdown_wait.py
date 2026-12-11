@@ -69,4 +69,15 @@ for path in (
     assert workflow.count(path) >= 2, path
 assert "service_wait_seconds(1)" in init
 assert "test_pid1_emergency_shutdown_blocks_then_terminates_then_waits" in test
-print("PID 1 emergency shutdown grace interval is protected from SIGCHLD interruption: PASS")
+
+alarm_scheduler = body(policy, "pid1_signal_alarm_schedule_earliest(")
+assert "previous_alarm = set_alarm(delay);" in alarm_scheduler
+assert "previous_alarm > 0 && previous_alarm < delay" in alarm_scheduler
+assert "(void)set_alarm(previous_alarm);" in alarm_scheduler
+assert "test_pid1_alarm_schedule_preserves_earliest_deadline" in test
+assert "pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS, alarm);" in init
+assert init.count("pid1_signal_alarm_schedule_earliest(INIT_MDEV_RETRY_DELAY_SECONDS, alarm);") == 2
+assert "pid1_signal_alarm_schedule_earliest(5U, alarm);" in init
+assert "alarm(INIT_MDEV_RETRY_DELAY_SECONDS)" not in init
+assert "alarm(5);" not in init
+print("PID 1 shared alarm deadlines are preserved across init and RC retries: PASS")
