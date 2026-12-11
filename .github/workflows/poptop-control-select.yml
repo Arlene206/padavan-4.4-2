@@ -73,5 +73,6 @@ jobs:
       - name: Syntax-check BCrelay fork-based daemon fallback
         run: |
           cc -std=gnu89 -fsyntax-only -DHAVE_FORK -DBCRELAY \
+            -DVERSION='"fork-check"' -DPPTP_FACILITY=LOG_DAEMON \
             -include trunk/user/poptop/pptpd-1.4.0/config.embed.h \
             trunk/user/poptop/pptpd-1.4.0/bcrelay.c
