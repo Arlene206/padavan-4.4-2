@@ -184,6 +184,15 @@ jobs:
           assert "queue_read_error == 0" in handler
           assert "rc_notify_schedule_read_retry" in handler
           assert "rc_notify_queue_marker_is_safe_at_ex" in queue
+          dequeue_lock = handler.index("dequeue_lock_fd = rc_notify_queue_lock_acquire(incomplete_dir_fd, 0);")
+          dequeue_probe = handler.index("marker_status = rc_notify_queue_marker_is_safe_at_ex(", dequeue_lock)
+          dequeue_unlock = handler.index("rc_notify_queue_lock_release(dequeue_lock_fd)", dequeue_probe)
+          dequeue_dispatch = handler.index('printf("rc notification:', dequeue_unlock)
+          dequeue_compact = " ".join(handler[dequeue_lock:dequeue_unlock].split())
+          assert dequeue_lock < dequeue_probe < dequeue_unlock < dequeue_dispatch
+          assert "rc_notify_queue_unlinkat_retry(queue_fd, entry->d_name, 0)" in dequeue_compact
+          assert "if (dequeue_lock_fd < 0)" in handler
+          assert "if (dequeue_skip) continue;" in " ".join(handler.split())
           assert "RC_NOTIFY_QUEUE_LOCK_NAME" in queue and "rc_notify_queue_lock_acquire" in queue
           assert "RC_NOTIFY_QUEUE_FLOCK" in queue and "#include <sys/file.h>" in queue
           notify_enqueue = function_body(notify, "notify_rc_internal(")

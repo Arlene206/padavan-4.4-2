@@ -5063,6 +5063,7 @@ handle_notifications(void)
 		struct dirent *entry;
 		int action_result = 0;
 		int marker_error, marker_status, marker_unsafe, unlink_status;
+		int dequeue_lock_fd, dequeue_skip, dequeue_release_status;
 		
 		errno = 0;
 		entry = readdir(directory);
@@ -5080,34 +5081,69 @@ handle_notifications(void)
 			continue;
 
 		/*
+		 * Serialize marker validation and dequeue with producers. Without this
+		 * lock, a producer can observe the old marker after our validation,
+		 * coalesce its request into that marker, and then have the consumer
+		 * unlink it before dispatching only one action.
+		 */
+		dequeue_skip = 0;
+		dequeue_lock_fd = rc_notify_queue_lock_acquire(incomplete_dir_fd, 0);
+		if (dequeue_lock_fd < 0) {
+			marker_error = errno > 0 ? errno : EIO;
+			if (queue_read_error == 0)
+				queue_read_error = marker_error;
+			logmessage(LOGNAME,
+				   "Notification %s dequeue deferred because marker lock failed (errno=%d)",
+				   entry->d_name, marker_error);
+			continue;
+		}
+
+		/*
 		 * Only a positively identified unsafe marker may be purged. An I/O
 		 * failure leaves its identity UNKNOWN, so retain it and retry later.
+		 * Both the check and removal stay inside the producer's queue lock.
 		 */
 		marker_status = rc_notify_queue_marker_is_safe_at_ex(
 			queue_fd, entry->d_name, 0, &marker_unsafe);
 		if (marker_status != 0) {
 			marker_error = errno > 0 ? errno : EIO;
-			if (marker_error == ENOENT)
-				continue;
-			if (marker_unsafe) {
+			if (marker_error == ENOENT) {
+				dequeue_skip = 1;
+			} else if (marker_unsafe) {
 				unlink_status = rc_notify_queue_unlinkat_retry(
 					queue_fd, entry->d_name, 0);
 				if (unlink_status != 0 && errno != ENOENT &&
 				    queue_read_error == 0)
 					queue_read_error = errno > 0 ? errno : EIO;
-			} else if (queue_read_error == 0) {
-				queue_read_error = marker_error;
+				dequeue_skip = 1;
+			} else {
+				if (queue_read_error == 0)
+					queue_read_error = marker_error;
+				dequeue_skip = 1;
 			}
-			continue;
 		}
 
 		/* Do not dispatch an event until its queue marker is removed. */
-		if (rc_notify_queue_unlinkat_retry(queue_fd, entry->d_name, 0) != 0) {
+		if (!dequeue_skip &&
+		    rc_notify_queue_unlinkat_retry(queue_fd, entry->d_name, 0) != 0) {
 			marker_error = errno > 0 ? errno : EIO;
 			if (marker_error != ENOENT && queue_read_error == 0)
 				queue_read_error = marker_error;
-			continue;
+			dequeue_skip = 1;
 		}
+
+		dequeue_release_status = rc_notify_queue_lock_release(dequeue_lock_fd);
+		if (dequeue_release_status != 0) {
+			marker_error = errno > 0 ? errno : EIO;
+			if (queue_read_error == 0)
+				queue_read_error = marker_error;
+			logmessage(LOGNAME,
+				   "Notification %s dequeue lock release failed (errno=%d)",
+				   entry->d_name, marker_error);
+		}
+		close(dequeue_lock_fd);
+		if (dequeue_skip)
+			continue;
 
 		printf("rc notification: %s\n", entry->d_name);
 
