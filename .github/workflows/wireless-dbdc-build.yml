@@ -11,6 +11,7 @@ on:
       - "trunk/rules.mk"
       - "trunk/include/cmake.mk"
       - "trunk/libs/Makefile"
+      - "trunk/libs/libudns/Makefile"
       - "trunk/libs/mbedtls/Makefile"
       - "trunk/user/rc/src/net_wifi.c"
       - "trunk/user/rc/src/wireless_restart_policy.h"
@@ -157,6 +158,22 @@ jobs:
           assert "wireless_restart_peer_restore_run(" in source
           assert "test_dbdc_peer_restore_runs_auth_and_preserves_restore_error" in policy_test
           print(f"{target}: {define} selected; DBDC production path and regression present")
+          PY
+
+      - name: Verify pinned udns upstream source uses HTTPS
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          source = Path("trunk/libs/libudns/Makefile").read_text()
+          url = re.search(r"^PKG_SOURCE_URL:=(\S+)\s*$", source, re.M)
+          digest = re.search(r"^PKG_HASH:=([0-9a-f]{64})\s*$", source, re.M)
+          assert url and url.group(1) == "https://www.corpit.ru/mjt/udns/", (
+              "udns downloads must use the upstream HTTPS endpoint"
+          )
+          assert digest, "udns source must keep its SHA-256 integrity pin"
+          print("udns upstream HTTPS endpoint and SHA-256 pin verified")
           PY
 
       - name: Check optional firmware-update restore feature guards
