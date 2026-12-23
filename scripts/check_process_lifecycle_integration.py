@@ -3103,6 +3103,11 @@ for statement in (
     assert statement not in standalone_boot_calls
 print("Optional RC daemon startup status propagation and feature guards: PASS")
 
+service_status_header = (root / "trunk/user/rc/src/service_start_status.h").read_text()
+service_status_test = (root / "trunk/user/rc/src/tests/service_start_status.c").read_text()
+assert "rc_service_start_failure_errno" in service_status_header
+assert "test_service_start_failure_errno_is_captured_before_diagnostics" in service_status_test
+
 telnetd_start = c_function_body(services_source, "start_telnetd_unlocked(void)")
 telnetd_impl = (root / "trunk/user/busybox/busybox-1.24.x/networking/telnetd.c").read_text()
 assert "if (!(opt & OPT_FOREGROUND))" in telnetd_impl
@@ -3120,8 +3125,16 @@ assert telnet_config_failure < telnet_disabled < telnet_start_gate
 assert 'nvram_match("telnetd", "1")' not in telnetd_start
 telnetd_start_compact = " ".join(telnetd_start.split())
 assert 'logmessage(LOGNAME, "telnetd start aborted: process inventory unavailable (status=%d)", start_status);' in telnetd_start_compact
-assert 'start_status = eval("telnetd");' in telnetd_start
+assert 'errno = 0;\\n\\tstart_status = eval("telnetd");' in telnetd_start
+assert "rc_service_start_failure_errno(start_status, errno)" in telnetd_start
+assert 'telnetd_start_failure_recover(start_status, failure_errno, "launcher")' in telnetd_start
 assert 'logmessage(LOGNAME, "telnetd launcher failed (status=%d)", start_status);' in telnetd_start
+launch_index = telnetd_start.index('start_status = eval("telnetd");')
+launch_error_capture = telnetd_start.index("failure_errno = rc_service_start_failure_errno(start_status, errno);", launch_index)
+launch_error_log = telnetd_start.index('logmessage(LOGNAME, "telnetd launcher failed', launch_index)
+assert launch_index < launch_error_capture < launch_error_log
+recovery_signature = "telnetd_start_failure_recover(int failure_status, int failure_errno, const char *phase)"
+assert recovery_signature in services_source
 assert "process_presence_start_postcondition" in telnetd_start
 assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in telnetd_start
 assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in telnetd_start

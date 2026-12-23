@@ -32,6 +32,23 @@ test_service_stop_errno_is_scoped_to_each_operation(void)
 }
 
 static void
+test_service_start_failure_errno_is_captured_before_diagnostics(void)
+{
+	int saved_errno;
+
+	errno = EACCES;
+	saved_errno = rc_service_start_failure_errno(17, errno);
+	/* A logger or rollback may overwrite the thread-local errno afterward. */
+	errno = EBADF;
+	errno = saved_errno;
+	assert(errno == EACCES);
+
+	assert(rc_service_start_failure_errno(17, 0) == 17);
+	assert(rc_service_start_failure_errno(-1, 0) == EIO);
+	assert(rc_service_start_failure_errno(0, ENOENT) == ENOENT);
+}
+
+static void
 test_service_enable_mode_preserves_previous_state_on_read_error(void)
 {
 	const int errors[] = { -1, EACCES, EIO, ETIMEDOUT, ENOMEM };
@@ -794,6 +811,7 @@ int
 main(void)
 {
 	test_service_stop_errno_is_scoped_to_each_operation();
+	test_service_start_failure_errno_is_captured_before_diagnostics();
 	test_service_enable_mode_preserves_previous_state_on_read_error();
 	test_optional_daemon_start_preflight_is_idempotent_and_fail_closed();
 	test_lan_restart_rollback_only_restarts_confirmed_stops();

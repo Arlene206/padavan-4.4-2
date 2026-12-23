@@ -21,6 +21,15 @@ rc_service_stop_failure_errno(int status, int operation_errno)
 	return operation_errno > 0 ? operation_errno : EIO;
 }
 
+/* Capture a daemon launch failure before logging or rollback can change errno. */
+static inline int
+rc_service_start_failure_errno(int status, int operation_errno)
+{
+	if (operation_errno > 0)
+		return operation_errno;
+	return status > 0 ? status : EIO;
+}
+
 /* A failed enable-setting read must not be interpreted as a disabled service. */
 static inline int
 rc_service_enabled_mode_decide(int read_status, int configured_mode, int *enabled)

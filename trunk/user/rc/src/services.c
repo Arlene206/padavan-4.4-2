@@ -1284,9 +1284,8 @@ stop_telnetd_unlocked(void)
 }
 
 static int
-telnetd_start_failure_recover(int failure_status, const char *phase)
+telnetd_start_failure_recover(int failure_status, int failure_errno, const char *phase)
 {
-	int failure_errno = errno > 0 ? errno : EIO;
 	int stop_status;
 	int scan_error = 0;
 	enum process_presence after_stop;
@@ -1331,7 +1330,7 @@ run_telnetd_unlocked(void)
 static int
 start_telnetd_unlocked(void)
 {
-	int start_status, attempt, scan_error;
+	int start_status, attempt, scan_error, failure_errno;
 	int telnet_enabled = 0;
 	int config_status = service_nvram_match_status(
 		"telnetd", "1", 0, &telnet_enabled);
@@ -1346,8 +1345,11 @@ start_telnetd_unlocked(void)
 	if (start_status > 0)
 		return 0;
 	if (start_status < 0) {
+		failure_errno = rc_service_start_failure_errno(start_status, errno);
+		errno = failure_errno;
 		logmessage(LOGNAME, "telnetd start aborted: process inventory unavailable (status=%d)",
 			   start_status);
+		errno = failure_errno;
 		return start_status;
 	}
 
@@ -1356,38 +1358,48 @@ start_telnetd_unlocked(void)
 	 * the parent, so a bind or post-fork setup failure must not be reported as
 	 * a successful remote-terminal start.
 	 */
+	errno = 0;
 	start_status = eval("telnetd");
 	if (start_status != 0) {
+		failure_errno = rc_service_start_failure_errno(start_status, errno);
+		errno = failure_errno;
 		logmessage(LOGNAME, "telnetd launcher failed (status=%d)", start_status);
-		if (errno <= 0)
-			errno = start_status > 0 ? start_status : EIO;
-		return telnetd_start_failure_recover(start_status, "launcher");
+		errno = failure_errno;
+		return telnetd_start_failure_recover(start_status, failure_errno, "launcher");
 	}
 
 	start_status = service_start_probe_wait("telnetd", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);
-	if (start_status != 0)
-		return telnetd_start_failure_recover(start_status, "initial startup");
+	if (start_status != 0) {
+		failure_errno = rc_service_start_failure_errno(start_status, errno);
+		return telnetd_start_failure_recover(start_status, failure_errno, "initial startup");
+	}
 	for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++) {
 		process_state = optional_daemon_presence("telnetd", &scan_error);
 		if (process_presence_start_postcondition(start_status, process_state) == 0)
 			return 0;
 		if (process_state == PROCESS_PRESENCE_UNKNOWN) {
-			errno = scan_error > 0 ? scan_error : EIO;
+			failure_errno = scan_error > 0 ? scan_error : EIO;
+			errno = failure_errno;
 			logmessage(LOGNAME, "cannot verify telnetd startup (scan_error=%d)",
-				   errno);
-			return telnetd_start_failure_recover(-1, "process inventory");
+				   failure_errno);
+			errno = failure_errno;
+			return telnetd_start_failure_recover(-1, failure_errno, "process inventory");
 		}
 		if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
 			start_status = service_start_probe_wait("telnetd", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
-			if (start_status != 0)
-				return telnetd_start_failure_recover(start_status, "retry");
+			if (start_status != 0) {
+				failure_errno = rc_service_start_failure_errno(start_status, errno);
+				return telnetd_start_failure_recover(start_status, failure_errno, "retry");
+			}
 		}
 	}
 
-	errno = ETIMEDOUT;
+	failure_errno = ETIMEDOUT;
+	errno = failure_errno;
 	logmessage(LOGNAME, "telnetd daemon did not remain running after launch");
+	errno = failure_errno;
 	/* A detached listener can appear just after the final ABSENT snapshot. */
-	return telnetd_start_failure_recover(-1, "readiness timeout");
+	return telnetd_start_failure_recover(-1, failure_errno, "readiness timeout");
 }
 
 /* Keep manual restart and queued stop/start notifications in one critical

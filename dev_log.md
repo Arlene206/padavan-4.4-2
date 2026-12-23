@@ -1,3 +1,14 @@
+## 2026-12-23 — Preserve telnetd startup errno across diagnostics and rollback
+
+- The telnetd start path invoked eval() without clearing stale errno, then logged a failed launch before the recovery helper captured errno. A successful preflight can leave errno untouched; the launcher can therefore inherit an unrelated error, and diagnostics can replace the failure errno before it is returned.
+- Clear errno before eval(), capture and normalize its failure immediately, and pass the primary error explicitly through failed initial/retry waits, UNKNOWN inventory and readiness-timeout rollback. Restore it after diagnostics and cleanup.
+- Added a service-start-status regression for preserving a primary errno and positive-status/EIO fallbacks. The process-lifecycle source checker now requires capture-before-log, explicit rollback propagation and this regression; the existing workflow compiles the test with GNU89, -Werror, ASan and UBSan and already watches each changed path.
+- Parent main e5f1df7d493977a7677651521937d0e88dc82750: exact MiniUPnP config #51421446420, nft callback #51421446396 and AI handoff #51421446432 PASS. Parent XY-C1 build #51421216082 and NVRAM audit #51421207496 were still IN_PROGRESS on source ancestor bf29e274eb38b41407407700bbf5c0aeedfdcb54; they do not validate this new services.c change.
+- No local full firmware build or router hardware test was run. This commit needs its own process-lifecycle and XY-C1 exact-head checks.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Remove stale PEER delete checker after lifecycle change
 
 - Exact `bf29e27` config and nft callback workflows failed in the PCP source-contract checker because a later block still attempted to extract the removed `DeletePCPPeer()` routine. The same checker already asserts that no PEER delete path exists; that obsolete buffer-initialization check is therefore contradictory.
