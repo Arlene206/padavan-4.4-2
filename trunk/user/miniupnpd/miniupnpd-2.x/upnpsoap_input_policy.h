@@ -278,7 +278,7 @@ miniupnpd_soap_remote_host_matches_mapping(const char *requested,
  * The backend documents -2 as NOT FOUND; other negative values are failures.
  */
 static inline int
-miniupnpd_soap_pinhole_info_error(int result)
+miniupnpd_soap_pinhole_backend_error(int result)
 {
 	if (result >= 0)
 		return 0;

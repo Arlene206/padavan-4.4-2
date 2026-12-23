@@ -2256,6 +2256,7 @@ static void
 DeletePinhole(struct upnphttp * h, const char * action, const char * ns)
 {
 	int n;
+	int error_code;
 #if 0
 	static const char resp[] =
 		"<u:DeletePinholeResponse "
@@ -2321,10 +2322,16 @@ DeletePinhole(struct upnphttp * h, const char * action, const char * ns)
 	}
 
 	n = upnp_delete_inboundpinhole(uid);
-	if(n < 0)
-	{
+	error_code = miniupnpd_soap_pinhole_backend_error(n);
+	if (error_code == 704) {
+		syslog(LOG_INFO, "%s: (inbound) pinhole with ID %d no longer exists",
+		       action, uid);
+		SoapError(h, 704, "NoSuchEntry");
+		return;
+	}
+	if (error_code != 0) {
 		syslog(LOG_INFO, "%s: (inbound) failed to remove pinhole with ID: %d",
-	           action, uid);
+		       action, uid);
 		SoapError(h, 501, "ActionFailed");
 		return;
 	}
@@ -2448,7 +2455,7 @@ GetPinholePackets(struct upnphttp * h, const char * action, const char * ns)
 	                          &proto,
 	                          NULL, 0, /* desc, desclen */
 	                          &leasetime, &packets);
-	error_code = miniupnpd_soap_pinhole_info_error(n);
+	error_code = miniupnpd_soap_pinhole_backend_error(n);
 	if (error_code == 704) {
 		SoapError(h, 704, "NoSuchEntry");
 		return;

@@ -612,7 +612,7 @@ jobs:
               assert "miniupnpd_soap_parse_int(uid_str, &uid)" in pinhole_uid_action
               assert "atoi(" not in pinhole_uid_action
           pinhole_info_error = get_pinhole_packets.index(
-              "miniupnpd_soap_pinhole_info_error(n)"
+              "miniupnpd_soap_pinhole_backend_error(n)"
           )
           pinhole_missing = get_pinhole_packets.index("if (error_code == 704)", pinhole_info_error)
           pinhole_failure = get_pinhole_packets.index("if (error_code != 0)", pinhole_missing)
@@ -623,7 +623,23 @@ jobs:
           assert 'SoapError(h, 501, "ActionFailed");' in get_pinhole_packets
           assert "if (n >= 0)" not in get_pinhole_packets
           assert "#if 0" not in get_pinhole_packets
-          assert "miniupnpd_soap_pinhole_info_error" in soap_policy
+          delete_pinhole_backend_error = delete_pinhole.index(
+              "miniupnpd_soap_pinhole_backend_error(n)"
+          )
+          delete_pinhole_missing = delete_pinhole.index(
+              "if (error_code == 704)", delete_pinhole_backend_error
+          )
+          delete_pinhole_failure = delete_pinhole.index(
+              "if (error_code != 0)", delete_pinhole_missing
+          )
+          delete_pinhole_success = delete_pinhole.index(
+              "BuildSendAndCloseSoapResp(", delete_pinhole_failure
+          )
+          assert delete_pinhole_backend_error < delete_pinhole_missing < delete_pinhole_failure < delete_pinhole_success
+          assert 'SoapError(h, 704, "NoSuchEntry");' in delete_pinhole
+          assert 'SoapError(h, 501, "ActionFailed");' in delete_pinhole
+          assert "miniupnpd_soap_pinhole_backend_error" in soap_policy
+          assert "test_pinhole_backend_result_errors" in soap_test
           assert "test_pinhole_info_result_errors" in soap_test
           assert "miniupnpd_soap_parse_port(rem_port, &rport)" in outbound_pinhole
           assert "miniupnpd_soap_parse_nonzero_port(int_port, &iport)" in outbound_pinhole

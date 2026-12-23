@@ -1,3 +1,13 @@
+## 2026-12-23 — Return NoSuchEntry when a pinhole disappears during delete
+
+- The iptables pinhole backend returns `-2` when the pinhole's in-memory entry or firewall rule no longer exists, including the race after SOAP's `upnp_get_pinhole_info()` preflight. `DeletePinhole()` previously collapsed every negative delete result into SOAP 501 `ActionFailed`, misreporting an already-absent pinhole as an internal failure.
+- Renamed the tested pinhole result mapper to the backend-neutral `miniupnpd_soap_pinhole_backend_error()` and use it for both `GetPinholePackets()` and the delete mutation. Result `-2` maps to 704 `NoSuchEntry`; internal/unsupported negative results map to 501; nonnegative results remain success.
+- Added source-contract assertions for DeletePinhole's missing-entry and backend-failure ordering. The existing GNU89 result-policy regression covers `-2`, `-1`, `-42`, zero and positive values.
+- Parent main: `245cc4ac54c77bd40eb2c4cd42c6db3bf218cf39`. Exact-head MiniUPnP regression, nft default/strict IGDv2 build and XY-C1 validation are required; no fresh result is claimed yet.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Fail closed when GetPinholePackets lookup fails
 
 - `GetPinholePackets()` previously serialized a successful response with the default packet count of zero whenever `upnp_get_pinhole_info()` returned a negative result. Its legacy error branch was disabled with `#if 0` and referenced an unrelated variable, so missing UIDs and backend failures were silently represented as zero packets.
