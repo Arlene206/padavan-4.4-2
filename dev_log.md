@@ -1,3 +1,13 @@
+## 2026-12-23 — Update legacy iptables errno checker for PEER lifecycle correction
+
+- The exact 5dadf396 MiniUPnP config regression reached the legacy iptables errno checker after its preceding regressions passed, then failed because the checker still extracted the now-removed `DeletePCPPeer()` routine.
+- Updated the checker to preserve all existing libiptc errno assertions while enforcing the new protocol invariant: PEER lifetime zero is rejected before mapping operations and no PEER delete function or call path exists. It also requires the zero-lifetime runtime test in the config workflow.
+- The 5dadf396 exact run failed only at this stale source-checker reference; no C compilation/test failure had occurred before it. This follow-up gets a fresh exact-SHA config run.
+- Parent main SHA: `5dadf3961ac70269a8e6af7775b0ec95f0be49fb`.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Prevent PCP PEER lifetime-zero requests from deleting mappings
 
 - `ValidatePCPMsg()` dispatched PEER requests with lifetime zero to `DeletePCPPeer()`, which actively removed the outbound tuple. RFC 6887 §12.1 defines PEER as create/extend only and explicitly says a PEER request cannot reduce or delete a mapping. This bypassed the protocol's intended lifecycle and could tear down active outbound state.

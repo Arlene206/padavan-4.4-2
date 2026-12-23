@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard legacy libiptc redirect lookup errno semantics."""
+"""Guard legacy libiptc redirect errno and PCP PEER lifecycle semantics."""
 
 from pathlib import Path
 
@@ -105,15 +105,19 @@ assert peer_getter.index("lookup_errno = errno ? errno : ENOENT;", peer_next_cal
 assert peer_getter.index("errno = lookup_errno ? lookup_errno : ENOENT;", peer_getter.index("iptc_free(")) > peer_getter.index("iptc_free(")
 assert "if (r < 0)\\n\\t\\terrno = lookup_errno" not in peer_getter
 
-pcp_peer = PCP[PCP.index("static void DeletePCPPeer("):PCP.index("#endif /* PCP_PEER */", PCP.index("static void DeletePCPPeer("))]
-assert "lookup_result = get_peer_rule_by_index(" in pcp_peer
-assert "miniupnpd_redirect_query_is_backend_error(" in pcp_peer
-assert "PCP_ERR_NETWORK_FAILURE" in pcp_peer
-assert "PCP_ERR_NO_RESOURCES" in pcp_peer
-delete_failure = pcp_peer[pcp_peer.index("if (_upnp_delete_redir("):]
-assert "pcp_msg_info->result_code =" in delete_failure
-assert "strerror(delete_errno)" in delete_failure
-assert "index == INT_MAX" in pcp_peer
+# PCP PEER cannot delete or shorten an outbound mapping. The old PEER
+# delete routine was removed; the validator now rejects lifetime zero before
+# any mapping lookup or mutation.
+assert "static void DeletePCPPeer(" not in PCP
+assert "DeletePCPPeer(" not in PCP
+peer_validator = PCP[PCP.index("static int ValidatePCPMsg("):]
+assert "pcp_msg_info->opcode == PCP_OPCODE_PEER" in peer_validator
+assert "pcp_msg_info->lifetime == 0" in peer_validator
+assert "PCP_ERR_MALFORMED_REQUEST" in peer_validator
+assert "zero lifetime cannot delete or shorten a mapping" in peer_validator
 
+peer_runner = (ROOT / "scripts/test_miniupnpd_pcp_peer_endpoint.py").read_text()
+assert "test_peer_zero_lifetime_is_rejected_without_mapping_checks();" in peer_runner
+assert "scripts/test_miniupnpd_pcp_peer_endpoint.py" in WORKFLOW
 assert "scripts/check_miniupnpd_iptables_errno.py" in WORKFLOW
-print("legacy libiptc redirect and PCP peer delete errno contracts: PASS")
+print("legacy libiptc redirect errno and PCP PEER no-delete contracts: PASS")
