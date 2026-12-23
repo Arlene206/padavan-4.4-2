@@ -100,7 +100,8 @@ aria_process_config_dir_identity()
 
 # Verify the daemon's fixed launch contract, not only its executable and
 # inherited config directory. Read /proc/PID/cmdline as NUL-delimited bytes
-# via od so argument boundaries cannot be spoofed with embedded newlines.
+# via BusyBox hexdump so argument boundaries cannot be spoofed with newlines.
+# The firmware config ships hexdump but deliberately omits the separate od applet.
 # Status 1 means the PID vanished, 2 means cmdline is unreadable, and 3 means
 # the live process has a different launch contract.
 aria_process_cmdline_matches()
@@ -113,7 +114,7 @@ aria_process_cmdline_matches()
 		[ -d "$aria_cmdline_dir" ] && return 2
 		return 1
 	}
-	aria_cmdline_dump=$(od -A n -v -t x1 "$aria_cmdline_path" 2>/dev/null) || {
+	aria_cmdline_dump=$(hexdump -v -e '1/1 "%02x"' "$aria_cmdline_path" 2>/dev/null) || {
 		[ -d "$aria_cmdline_dir" ] && return 2
 		return 1
 	}

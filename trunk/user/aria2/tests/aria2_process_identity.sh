@@ -23,6 +23,8 @@ mkdir -p "$TEST_PROC_ROOT" "$TMP_DIR/bin" "$TEST_CONFIG_DIR" "$TEST_OTHER_CONFIG
 chmod 755 "$TEST_BIN"
 EVENTS="$TMP_DIR/events"
 TEST_START_LOG="$TMP_DIR/start.log"
+TEST_HEXDUMP_CALLS="$TMP_DIR/hexdump-calls"
+: > "$TEST_HEXDUMP_CALLS"
 TEST_EXE_REUSE_TRIGGERED="$TMP_DIR/exe-reuse-triggered"
 TEST_FULL_SCAN_REUSE_TRIGGERED="$TMP_DIR/full-scan-reuse-triggered"
 TEST_FULL_SCAN_NONMATCH_TRIGGERED="$TMP_DIR/full-scan-nonmatch-triggered"
@@ -96,6 +98,19 @@ TEST_TERM_STUCK=0
 TEST_SIGNAL_STATUS=0
 logger() { :; }
 sleep() { :; }
+
+# The target BusyBox config provides hexdump but not od. Use the host od only
+# behind this test double to emit the same byte stream while recording the
+# exact applet/format argv used by the production shell function.
+hexdump() {
+  [ "$#" -eq 4 ] || fail "hexdump received an unexpected argument count ($#)"
+  [ "$1" = "-v" ] && [ "$2" = "-e" ] &&
+    [ "$3" = '1/1 "%02x"' ] || fail "hexdump format differs from the firmware-compatible byte format"
+  case "$4" in "$TEST_PROC_ROOT"/*/cmdline) ;; *) fail "hexdump received an unexpected procfs path: $4" ;; esac
+  printf '%s %s %s %s\n' "$1" "$2" "$3" "$4" >> "$TEST_HEXDUMP_CALLS"
+  /usr/bin/od -A n -v -t x1 "$4"
+}
+
 make_proc() {
   pid=$1; comm=$2; exe=$3; start=$4; config_dir=${5:-$TEST_CONFIG_DIR}
   mkdir -p "$TEST_PROC_ROOT/$pid/fd"
@@ -148,6 +163,10 @@ make_proc 456 aria2c "$TEST_SPOOF_BIN" 2002
 if aria_process_state; then state=0; else state=$?; fi
 [ "$state" -eq 0 ] || fail "installed aria2c executable was not inventoried ($state)"
 [ "$aria_process_pids" = "123:2001" ] || fail "spoofed executable entered snapshot: $aria_process_pids"
+[ -s "$TEST_HEXDUMP_CALLS" ] || fail "cmdline identity did not invoke the firmware-enabled hexdump applet"
+grep -F -- '-v -e 1/1 "%02x"' "$TEST_HEXDUMP_CALLS" >/dev/null ||
+  fail "cmdline identity did not request NUL-safe two-digit byte output"
+echo "Aria2 process identity uses firmware-enabled hexdump applet: PASS"
 if aria_status; then status=0; else status=$?; fi
 [ "$status" -eq 0 ] || fail "status did not report the exact managed daemon as RUNNING ($status)"
 (

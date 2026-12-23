@@ -54,6 +54,17 @@ assert first_stat < exe_stat < config_fd_stat < cmdline_check < second_stat < st
 assert "aria_process_exe_identity_matches()" in source
 assert "CONFIG_READLINK=y" in busybox_config
 assert "CONFIG_FEATURE_READLINK_FOLLOW=y" in busybox_config
+assert "CONFIG_HEXDUMP=y" in busybox_config
+assert "# CONFIG_OD is not set" in busybox_config
+
+cmdline_start = source.index("aria_process_cmdline_matches()")
+cmdline_end = source.index("aria_process_identity_matches()", cmdline_start)
+cmdline_reader = source[cmdline_start:cmdline_end]
+assert 'aria_cmdline_dump=$(hexdump -v -e \'1/1 "%02x"\' "$aria_cmdline_path" 2>/dev/null)' in cmdline_reader
+assert "od -A n -v -t x1" not in cmdline_reader
+assert "via BusyBox hexdump" in cmdline_reader
+assert "hexdump()" in test
+assert "Aria2 process identity uses firmware-enabled hexdump applet: PASS" in test
 assert 'aria_exe_identity_path=$(readlink "$aria_exe_identity_root/$aria_exe_identity_pid/exe" 2>/dev/null)' in source
 assert "2=unreadable procfs or changed PID generation, 3=definite nonmatching image" in source
 assert "return 3" in identity

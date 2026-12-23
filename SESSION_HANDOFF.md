@@ -1,5 +1,5 @@
-<!-- SESSION-UPDATE-2026-12-23-R50 -->
-# 2026-12-23 Session Handoff (R50; IAPP XY-C1 firmware boundary confirmed)
+<!-- SESSION-UPDATE-2026-12-23-R51 -->
+# 2026-12-23 Session Handoff (R51; Aria2 BusyBox cmdline applet mismatch fixed)
 
 ## Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -14,22 +14,22 @@
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
-- Current exact main source commit: `207b19931c5e05a9045b03b02cb4a1e091626681` (`fix(rc): guard optional SmartDNS rollback callback`), direct child of OpenVPN CCD guard commit `fdd154d86d7a8c7ab720e89d7f6e405c3b7a9be8`.
+- Main at the start of this slice was `5e9367087fb58ba460d3870578324cfb053194f2`, a documentation descendant of product-source commit `207b19931c5e05a9045b03b02cb4a1e091626681`. This session's current atomic commit adds the Aria2 BusyBox applet alignment described below.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; owner-designated read-only. Never modify, delete, rename, recreate, rebase, merge or prune it.
 - Legacy PR #1 is closed and unmerged. Do not resume it or create another PR.
 - VPN ACL namespace guards: PPP rejects exact wildcard username `*` in `909c56b581cc2dda9f533d8295058b4bc0019031`; OpenVPN rejects reserved CCD fallback filename `DEFAULT` in `fdd154d86d7a8c7ab720e89d7f6e405c3b7a9be8`.
-- Current main source commit `207b199...` guards the firmware-update rollback callback assignment for optional SmartDNS with `#if defined(APP_SMARTDNS)`. Both representative DBDC products disable SmartDNS; previously the unconditional callback reference prevented RC compilation. Added a source-contract checker for all nine optional restore callbacks and wired it into the DBDC workflow.
+- Optional SmartDNS firmware-update rollback callback is guarded by `APP_SMARTDNS` in `207b19931c5e05a9045b03b02cb4a1e091626681`; the exact-head process lifecycle suite passed the firmware-update snapshot/selective rollback regression.
+- Ralink IAPP firmware L3 was verified on exact product SHA `46500bf82774dc6c9fe1c9bcbe30f3f0727995a0`; current main retains identical IAPP source/checker/workflow blobs. Physical roaming L4 remains unverified.
 - Do not create development branches or PRs, force-push, or merge the archive. Every logical change must be one atomic tree/commit followed by a non-forced expected-SHA update.
-- Before the next write, refresh live `main`, the current tree and each target blob SHA; the exact source commit above may have a docs-only descendant by then.
+- Before the next write, refresh live `main`, the current tree and each target blob SHA; current main may have gained further docs-only descendants after this checkpoint.
 
 ## Active task
-- DBDC production cross-build coverage is the primary active validation. The CMake 4 compatibility option in `a6f655e57953a3e95a062daada36afdc46e23a82` worked: run #51327065160 on that SHA got through Mbed TLS configure and reached RC compilation. Both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 then failed at `rc.c:3242:41` because `start_smartdns` was referenced when `APP_SMARTDNS` was disabled.
-- Fixed this compile defect in source commit `207b19931c5e05a9045b03b02cb4a1e091626681`: only assign `start_smartdns` within `#if defined(APP_SMARTDNS)`; the process identity and absent-slot behavior remain unchanged when the optional app is not built. Added `scripts/check_firmware_update_optional_service_guards.py` to check TTYD, Shadowsocks tunnel, SmartDNS, ZeroTier, DNS Forwarder, iperf3, vlmcsd, MentoHUST and SCUT callback gating.
-- Exact-main DBDC run #51329004986 on `207b199...`: JCG-836PRO passed board preflight and the new optional-callback checker, then entered `Cross-build firmware`; JCG-Q10Pro was still installing dependencies. Neither target had reached TRX verification or artifact upload at the last poll.
-- Exact-main XY-C1 Firmware Validation #51329004730 on `207b199...` was still in progress. Numerous host regressions passed; its production `Build XY-C1`, TRX verification and artifact upload remained pending.
-- Exact-main AI handoff #51329004746, Process inventory #51329005012 and workflow-size guard #51329005225 passed on `207b199...`. NVRAM transaction boundary #51329005061 remained in progress after all three named compile/policy test steps passed.
-- OpenVPN reserved CCD name guard is source commit `fdd154d86d7a8c7ab720e89d7f6e405c3b7a9be8`; on that exact SHA, VPN server lifecycle #51328423102, OpenVPN client credential staging #51328423359, Process inventory #51328423377 and AI handoff #51328423130 passed. XY-C1 #51328423251 and NVRAM #51328423009 were still running at last observation.
-- PPP wildcard source commit `909c56b581cc2dda9f533d8295058b4bc0019031` has exact-source VPN lifecycle, AI handoff and XY-C1 Build/TRX/artifact PASS; firmware CI L3 applies to that SHA only.
+- Aria2 process identity had a real firmware compatibility defect: `aria_process_cmdline_matches()` called `od`, but `trunk/configs/boards/busybox.config` has `# CONFIG_OD is not set` and `CONFIG_HEXDUMP=y`. The managed daemon's readable `/proc/PID/cmdline` could therefore not be classified on firmware. This session's source change switches the byte capture to `hexdump -v -e '1/1 "%02x"'`; tests assert the exact command contract and the workflow watches the config path. Check the new exact-main Aria2 Actions before closing the slice.
+- DBDC run #51329004986 on product SHA `207b19931c5e05a9045b03b02cb4a1e091626681`: both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 passed the optional restore callback guard and were still in `Cross-build firmware` at the latest poll; RC/TRX verification and artifact upload were pending.
+- XY-C1 Firmware Validation #51329004730 on exact product SHA `207b199...` has now completed SUCCESS, including `Build XY-C1`, `Verify TRX output` and artifact upload. This L3 evidence applies to that exact SHA; it predates the current Aria2 source change.
+- Process lifecycle #51329004756 and NVRAM transaction boundary #51329005061 completed SUCCESS on `207b199...`; AI handoff #51329004746 and workflow-size guard #51329005225 also passed.
+- Ralink IAPP product SHA `46500bf82774dc6c9fe1c9bcbe30f3f0727995a0` has exact-source lifecycle #47651174791, signal-safety #47651174833, Process #47651174767, AI #47651174775 and XY-C1 #47651174784 PASS. Build/TRX/artifact passed on that SHA; L3 is verified for that slice only.
+- Do not infer target firmware L3 for the new Aria2 change from host shell regression alone. Require the new exact-head XY-C1 production build/TRX/artifact where the workflow detects changed firmware inputs; physical-router L4 remains separate.
 
 ## Closed exact-source xTun slice
 - `378994b853edcff3849180670ea6f80ef6eb3d31` guards optional DNS route lookup/addition when `XTUN_DNS` is empty; the mandatory tunnel default route remains.
@@ -58,6 +58,12 @@
   - A literal `*` in `vpns_user_xN` was accepted by the uniqueness validator, but PPPD 2.4.7 treats the exact CHAP client field `*` as a wildcard for every peer. Rejected and regression-tested in `909c56b...`.
   - A literal `DEFAULT` could be used as an OpenVPN CCD filename. OpenVPN 2.5.10 loads that reserved file for authenticated clients without a matching per-client CCD. The new `openvpn_ccd_name_policy.h` rejects it before route parsing/publication; its host regression is wired into VPN server stability CI.
 
+## Aria2 BusyBox applet mismatch
+- Production file `trunk/user/aria2/aria.sh` previously captured NUL-delimited argv via `od -A n -v -t x1`. The shipped BusyBox config disables OD and enables HEXDUMP, so a live managed process returned UNKNOWN rather than a validated identity on target firmware.
+- This session changes only the cmdline byte dumper to `hexdump -v -e '1/1 "%02x"'`; the parser and fail-closed status mapping are otherwise unchanged.
+- `trunk/user/aria2/tests/aria2_process_identity.sh` now injects a hexdump test double which validates `-v -e '1/1 "%02x"'` and confirms it receives procfs cmdline paths. Host od is confined to the test double. `scripts/check_aria2_process_identity.py` asserts CONFIG_HEXDUMP=y, CONFIG_OD disabled, source uses hexdump and workflow filters include the board config.
+- Exact-head Aria2 Actions are pending until the new push completes. Host regression is not a target firmware runtime test.
+
 ## DBDC production compile coverage added
 - Board configuration inspection confirmed `JCG-836PRO/board.mk` selects `BOARD_MT7615_DBDC` and `JCG-Q10Pro/board.mk` selects `BOARD_MT7915_DBDC`; both have matching firmware templates and board headers.
 - The existing full firmware build path only built `XY-C1`, whose board configuration does not enable either DBDC define. Existing wireless restart CI compiles host-side policy tests and checks source structure, but does not compile the DBDC-gated production `net_wifi.c` translation unit.
@@ -69,23 +75,25 @@
 
 ## DBDC cross-build failure and build-system repair
 - The first failure was toolchain compatibility: DBDC run #51324741958 on `b4d6d452bfe6652262b6f9df9ab87718df5fe331` stopped in Mbed TLS 2.28.8 configuration because CMake 4 removed compatibility below 3.5. Added `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` in `trunk/libs/mbedtls/Makefile` in commit `a6f655e57953a3e95a062daada36afdc46e23a82`.
-- Exact run #51327065160 on `a6f655e...` confirmed the CMake repair: both matrix jobs configured Mbed TLS and progressed into firmware RC compilation. Both then failed with the same feature-guard compile error, `start_smartdns` undeclared at `rc.c:3242`, because JCG-836PRO and JCG-Q10Pro compile without `APP_SMARTDNS`. TRX verification and artifact upload were skipped.
-- The product-source defect is corrected in `207b19931c5e05a9045b03b02cb4a1e091626681`: guard the SmartDNS restore callback assignment while retaining its process-name slot. The same commit adds a Python source-contract test for all nine optional restore callback guards and adds `rc.c` plus the checker to both DBDC push/PR path filters.
-- New exact-main run #51329004986 is now exercising the fix. At last poll the JCG-836PRO guard step passed and its cross-build was running; JCG-Q10Pro dependency setup was still running. Require both targets to pass cross-build, RC binary/TRX verification and artifact upload on one exact source SHA before DBDC firmware L3 can be marked VERIFIED.
-- Previous CMake/DBDC checks do not prove hardware behavior. No local MIPS/uClibc build or physical-router L4 test is claimed.
+- Exact run #51327065160 on `a6f655e...` confirmed that repair, then both DBDC targets exposed the optional SmartDNS callback compile defect fixed in `207b19931c5e05a9045b03b02cb4a1e091626681`.
+- Latest exact-source run #51329004986 on `207b199...`: both matrix legs passed the optional callback source check and remained in cross-build. At the last poll neither had reached RC/TRX verification or artifact upload. Continue to check both jobs and their logs until terminal.
+- XY-C1 run #51329004730 on `207b199...` subsequently completed Build, TRX verification and artifact publication successfully.
+- None of these checks proves physical hardware behavior. No local MIPS/uClibc build or physical-router L4 test is claimed.
 
 ## Exact first action for the next GPT
-1. Refresh main/tree and poll DBDC run #51329004986 on source SHA `207b19931c5e05a9045b03b02cb4a1e091626681`. Confirm JCG-836PRO and JCG-Q10Pro both pass the optional-callback source guard, cross-build, RC binary/TRX verification and artifact upload. On failure, inspect the exact failed job log and fix the actual source/build defect; do not call it a hardware test.
-2. Check XY-C1 run #51329004730 on that same source SHA. Only mark firmware L3 if Build XY-C1, TRX verification and artifact upload all pass on the exact product-source SHA.
-3. Recheck still-running NVRAM #51329005061 and relevant exact-source regressions only where their status changes the validation boundary. Continue with a distinct caller-backed P1 item in `REFACTOR_ROADMAP.md`; do not repeat the already bounded PID1, networkmap, DNSMasq, Inadyn, WDS/APCLI, WAN-stop or VPN reserved-name reviews without new evidence. Before each write, refresh main and target files, then use one complete Git tree, one atomic commit and a non-forced expected-SHA update.
+1. Poll the new exact-main Aria2 executable-identity workflow. Require shell syntax, `check_aria2_process_identity.py` and the complete Aria2 lifecycle/PID-reuse regression to pass. If it fails, inspect the failing step/log and repair the implementation or assertion; do not treat the host hexdump double as a target BusyBox runtime test.
+2. Continue DBDC run #51329004986 on product SHA `207b19931c5e05a9045b03b02cb4a1e091626681`. Both JCG-Q10Pro and JCG-836PRO had passed the source guard and were still cross-building; require both cross-build, RC/TRX validation and artifact-upload steps to pass before claiming DBDC L3.
+3. XY-C1 #51329004730 on `207b199...` is already Build/TRX/artifact PASS. Check whether the new Aria2 script change causes an exact-new-SHA firmware-input build; claim its L3 only if new exact-SHA Build/TRX/artifact also passes. Physical-router L4 remains NOT VERIFIED.
+4. Continue with a distinct caller-backed P1 defect after these checks. Do not repeat the bounded PID1, networkmap, DNSMasq, Inadyn, WDS/APCLI, WAN-stop, VPN reserved-name, xTun, IPTV, DDNSTO or IAPP reviews without new evidence. Before each write, refresh main/tree and target blobs, then use one complete Git tree, one atomic commit and a non-forced expected-SHA update.
 
 ## Verification boundary
-- Current product-source commit: `207b19931c5e05a9045b03b02cb4a1e091626681`; its source fix and DBDC source guard were checked structurally against exact `rc.c` SHA `fd13fd491717e33d9945983a089db011b91cff15`. The Actions check confirmed all nine optional restore callback assignments are uniquely present and guarded by their matching app macro. This is a source check, not a local compile.
-- On `207b199...`, exact-head AI handoff #51329004746, Process inventory #51329005012 and workflow-size guard #51329005225 passed. DBDC #51329004986 was still building: JCG-836PRO callback guard PASS / firmware cross-build IN_PROGRESS, JCG-Q10Pro dependency setup IN_PROGRESS. XY-C1 #51329004730 was IN_PROGRESS before firmware Build/TRX/artifact steps. NVRAM audit #51329005061 had passed its three named compile/policy regression steps but had not completed.
-- On OpenVPN product commit `fdd154d86d7a8c7ab720e89d7f6e405c3b7a9be8`, VPN server lifecycle #51328423102, OpenVPN client credential staging #51328423359, Process inventory #51328423377 and AI handoff #51328423130 passed; XY-C1 #51328423251 and NVRAM #51328423009 were pending/in progress at last observation.
-- On PPP wildcard product commit `909c56b581cc2dda9f533d8295058b4bc0019031`, VPN lifecycle, AI handoff and XY-C1 Build/TRX/artifact all passed. Firmware CI L3 verified for that SHA only.
-- The earlier xTun product SHA `9ac24af49f105b30208fbeb836efb154dfd01433` has exact-source xTun lifecycle, Process inventory and XY-C1 Build/TRX/artifact PASS; L3 applies to that SHA only.
-- No local checkout, independent local compile, MIPS/uClibc cross-compile or physical-router test was performed in this session. Firmware L3 for `207b199...` is NOT VERIFIED until same-SHA production Build/TRX/artifact passes. Physical-router L4 remains NOT VERIFIED.
+- Current Aria2 source change replaces unavailable `od` with firmware-configured `hexdump` in the cmdline identity path. The host regression now checks exact option/format argv through a test double and the source checker verifies target BusyBox configuration. Exact-head Actions have not yet run; target runtime remains NOT VERIFIED.
+- Product commit `207b19931c5e05a9045b03b02cb4a1e091626681`: XY-C1 #51329004730 PASS includes Build XY-C1, TRX verification and artifact upload. Process lifecycle #51329004756 and NVRAM #51329005061 PASS; AI handoff #51329004746 and workflow-size guard #51329005225 PASS.
+- DBDC run #51329004986 on `207b199...`: both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 passed the optional callback source guard, but both cross-build steps were still IN_PROGRESS; TRX verification and artifact upload were PENDING. DBDC L3 is NOT VERIFIED.
+- Ralink IAPP L3 is VERIFIED only for product SHA `46500bf82774dc6c9fe1c9bcbe30f3f0727995a0`; its lifecycle, signal safety, process, AI and XY-C1 Build/TRX/artifact checks passed.
+- OpenVPN reserved CCD product source `fdd154d86d7a8c7ab720e89d7f6e405c3b7a9be8` passed VPN server lifecycle, OpenVPN client staging, process inventory and AI handoff; XY-C1 and NVRAM were pending at the last observation.
+- PPP wildcard product source `909c56b581cc2dda9f533d8295058b4bc0019031` passed VPN lifecycle, AI handoff and XY-C1 Build/TRX/artifact. Firmware L3 applies to that SHA only.
+- No local checkout, independent local compile, MIPS/uClibc cross-compile or physical-router test was performed in this session. Firmware L3 for the new Aria2 code is NOT VERIFIED until exact-source production Build/TRX/artifact passes. Physical-router L4 remains NOT VERIFIED.
 
 ## Project records
 - `REFACTOR_ROADMAP.md` remains the dashboard and priority queue; preserve its module matrix and hard size limit.

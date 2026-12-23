@@ -6,6 +6,7 @@ on:
       - ".github/workflows/aria2-process-identity.yml"
       - "scripts/check_aria2_process_identity.py"
       - "trunk/user/aria2/aria.sh"
+      - "trunk/configs/boards/busybox.config"
       - "trunk/user/aria2/tests/aria2_process_identity.sh"
       - "trunk/user/rc/src/services_stor.c"
   pull_request:
@@ -13,6 +14,7 @@ on:
       - ".github/workflows/aria2-process-identity.yml"
       - "scripts/check_aria2_process_identity.py"
       - "trunk/user/aria2/aria.sh"
+      - "trunk/configs/boards/busybox.config"
       - "trunk/user/aria2/tests/aria2_process_identity.sh"
       - "trunk/user/rc/src/services_stor.c"
 

@@ -1,3 +1,14 @@
+## 2026-12-23 — Use the BusyBox applet shipped by the firmware for Aria2 identity
+
+- Found a production applet mismatch in `aria_process_cmdline_matches()`: it called `od` unconditionally, but `trunk/configs/boards/busybox.config` explicitly disables `CONFIG_OD` while enabling `CONFIG_HEXDUMP`. On the actual firmware, a readable managed aria2c process therefore produced UNKNOWN identity because the helper executable was absent.
+- Replaced the `od` invocation with BusyBox `hexdump -v -e '1/1 "%02x"'`, preserving NUL-delimited argv parsing and the existing fail-closed behavior for unreadable procfs data.
+- Extended the Aria2 lifecycle regression with a hexdump test double that validates the exact option/format argv and records calls; host `od` is used only inside that test double to model equivalent byte output. The source-contract checker now verifies the target applet configuration and forbids `od` in the production cmdline reader.
+- Added `busybox.config` to the Aria2 workflow's push/PR path filters so a future applet configuration change reruns the contract and lifecycle tests. Exact-head Actions and firmware validation remain pending; no physical-router test is claimed.
+- Parent main SHA: `5e9367087fb58ba460d3870578324cfb053194f2`.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Verify Ralink IAPP daemon firmware boundary
 
 - Rechecked the exact product-source commit `46500bf82774dc6c9fe1c9bcbe30f3f0727995a0`. The Ralink IAPP lifecycle regression #47651174791, signal-safe termination regression #47651174833, Process inventory #47651174767 and AI handoff contract #47651174775 all completed SUCCESS.
