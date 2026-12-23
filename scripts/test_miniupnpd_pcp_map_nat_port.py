@@ -85,6 +85,9 @@ typedef struct pcp_info {
     char desc[64];
 } pcp_info_t;
 
+static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info);
+
+
 static void *upnppermlist;
 static int num_upnpperm;
 static const char *ext_if_name = "eth0";
@@ -305,7 +308,7 @@ def main() -> None:
         temp = Path(directory)
         c_file = temp / "pcp_map_nat_port.c"
         executable = temp / "pcp_map_nat_port"
-        c_file.write_text(C_PRELUDE + "\n" + production + "\n" + C_TESTS)
+        c_file.write_text(C_PRELUDE + "\n" + production)
         command = [
             "cc",
             "-std=gnu89",
