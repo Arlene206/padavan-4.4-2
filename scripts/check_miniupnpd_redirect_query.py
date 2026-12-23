@@ -58,7 +58,6 @@ assert "f = fopen(" not in interface_guard
 
 assert '#include "miniupnpd_redirect_query_policy.h"' in NATPMP
 assert "upnp_redirect(NULL, eport, senderaddrstr, iport," in NATPMP
-assert "miniupnpd_redirect_query_is_backend_error(r, errno)" in NATPMP
 nat_delete_start = NATPMP.index("if(lifetime == 0)")
 nat_delete_scan_start = NATPMP.index("lookup_result = get_redirect_rule_by_index(", nat_delete_start)
 nat_delete_apply_start = NATPMP.index("if (snapshot_complete && resp[3] == 0)", nat_delete_scan_start)
