@@ -204,6 +204,7 @@ MULTI_EXTERNAL_PRELUDE = r"""
 #include <netinet/in.h>
 #include <stdio.h>
 #include <string.h>
+#include <syslog.h>
 
 struct lan_addr_s {
     struct in_addr addr;
