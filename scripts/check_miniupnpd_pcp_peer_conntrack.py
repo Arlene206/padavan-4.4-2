@@ -5,6 +5,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
 PCP = (BASE / "pcpserver.c").read_text()
+ENDPOINT_POLICY = (BASE / "pcp_peer_endpoint_policy.h").read_text()
+ENDPOINT_TEST = (BASE / "tests/pcp_peer_endpoint_policy_test.c").read_text()
 
 
 def function_body(source, signature):
@@ -50,10 +52,49 @@ peer = function_body(PCP, "static int CreatePCPPeer_NAT(")
 lookup = peer.index("conntrack_result = get_nat_ext_addr(")
 error_guard = peer.index("if (conntrack_result < 0)", lookup)
 reuse = peer.index("if (conntrack_result == 1)", error_guard)
-mutation = peer.index("add_peer_redirect_rule2(", reuse)
-assert lookup < error_guard < reuse < mutation
+copy_endpoint = peer.index("miniupnpd_pcp_peer_copy_external_endpoint(", reuse)
+set_response_address = peer.index(
+    "pcp_msg_info->ext_ip = &pcp_msg_info->ext_ip_storage;", copy_endpoint
+)
+select_endpoint = peer.index("extip = ret_extip;", set_response_address)
+format_endpoint = peer.index("inet_satop((struct sockaddr*)&extip,", select_endpoint)
+mutation = peer.index("add_peer_redirect_rule2(", format_endpoint)
+assert lookup < error_guard < reuse < copy_endpoint
+assert copy_endpoint < set_response_address < select_endpoint < format_endpoint < mutation
 assert "return PCP_ERR_NETWORK_FAILURE;" in peer[error_guard:reuse]
 assert "conntrack_result != 0 && conntrack_result != 1" in peer
+assert "#include \"pcp_peer_endpoint_policy.h\"" in PCP
+assert "struct in6_addr ext_ip_storage;" in PCP
+
+assert "source->ss_family == AF_INET" in ENDPOINT_POLICY
+assert "source->ss_family == AF_INET6" in ENDPOINT_POLICY
+assert "external_address->s6_addr[10] = 0xff;" in ENDPOINT_POLICY
+assert "external_address->s6_addr[11] = 0xff;" in ENDPOINT_POLICY
+assert "*external_port = ntohs(source4->sin_port);" in ENDPOINT_POLICY
+assert "*external_port = ntohs(source6->sin6_port);" in ENDPOINT_POLICY
+assert "errno = EAFNOSUPPORT;" in ENDPOINT_POLICY
+assert "errno = EINVAL;" in ENDPOINT_POLICY
+assert "test_ipv4_conntrack_endpoint_is_mapped_for_pcp" in ENDPOINT_TEST
+assert "test_ipv6_conntrack_endpoint_is_preserved" in ENDPOINT_TEST
+assert "test_invalid_family_and_null_arguments_fail_without_output_changes" in ENDPOINT_TEST
+
+# pcp_msg_info is a stack object that remains live through response serialization.
+request_caller = function_body(PCP, "int ProcessIncomingPCPPacket(")
+request_dispatch = request_caller.index(
+    "if (processPCPRequest(buff, len, &pcp_msg_info))"
+)
+response_serialize = request_caller.index(
+    "createPCPResponse(buff, &pcp_msg_info)", request_dispatch
+)
+assert "pcp_info_t pcp_msg_info;" in request_caller
+assert request_dispatch < response_serialize
+
+# The selected endpoint must be used for both the kernel rule and PCP response.
+lookup = peer.index("conntrack_result = get_nat_ext_addr(")
+format_endpoint = peer.index("inet_satop((struct sockaddr*)&extip,", lookup)
+mutation = peer.index("add_peer_redirect_rule2(", format_endpoint)
+response_port = peer.index("pcp_msg_info->ext_port = eport;", mutation)
+assert lookup < format_endpoint < mutation < response_port
 
 for relative in ("netfilter/nfct_get.c", "netfilter_nft/nfct_get.c"):
     source = (BASE / relative).read_text()

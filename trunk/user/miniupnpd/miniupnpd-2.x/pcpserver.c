@@ -84,6 +84,9 @@ POSSIBILITY OF SUCH DAMAGE.
 #include "miniupnpd_redirect_query_policy.h"
 #include "pcp_msg_struct.h"
 #include "pcp_packet_policy.h"
+#ifdef PCP_PEER
+#include "pcp_peer_endpoint_policy.h"
+#endif /* PCP_PEER */
 #include "miniupnpd_lease_time_policy.h"
 #ifdef ENABLE_UPNPPINHOLE
 #include "upnppinhole.h"
@@ -123,6 +126,9 @@ typedef struct pcp_info {
 	const struct in6_addr    *int_ip; /* in network order */
 	uint16_t    ext_port;
 	const struct in6_addr    *ext_ip; /* Suggested external IP in network order*/
+#ifdef PCP_PEER
+	struct in6_addr ext_ip_storage; /* Owns the conntrack-derived PEER address. */
+#endif /* PCP_PEER */
 	/* PEER specific information */
 #ifdef PCP_PEER
 	uint16_t    peer_port;
@@ -690,7 +696,6 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 	struct sockaddr_storage ret_extip;
 
 	uint8_t  proto = pcp_msg_info->protocol;
-
 	uint16_t eport = pcp_msg_info->ext_port;  /* public port */
 
 	char peerip_s[INET6_ADDRSTRLEN], extip_s[INET6_ADDRSTRLEN];
@@ -710,10 +715,12 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 	       eport);
 
 	inet_satop((struct sockaddr*)&peerip, peerip_s, sizeof(peerip_s));
-	inet_satop((struct sockaddr*)&extip, extip_s, sizeof(extip_s));
 
-	/* check if connection with given peer exists, if it was */
-	/* already established use this external port */
+	/*
+	 * A matching implicit outbound mapping owns both its translated address
+	 * and port. The request's suggestion is only used when no conntrack entry
+	 * exists; do not build the SNAT rule or response from stale request data.
+	 */
 	{
 		int conntrack_result;
 		errno = 0;
@@ -734,19 +741,18 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 			return PCP_ERR_NETWORK_FAILURE;
 		}
 		if (conntrack_result == 1) {
-		if (ret_extip.ss_family == AF_INET) {
-			struct sockaddr_in* ret_ext4 = (struct sockaddr_in*)&ret_extip;
-			uint16_t ret_eport = ntohs(ret_ext4->sin_port);
-			eport = ret_eport;
-		} else if (ret_extip.ss_family == AF_INET6) {
-			struct sockaddr_in6* ret_ext6 = (struct sockaddr_in6*)&ret_extip;
-			uint16_t ret_eport = ntohs(ret_ext6->sin6_port);
-			eport = ret_eport;
-		} else {
-			return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
-		}
+			if (miniupnpd_pcp_peer_copy_external_endpoint(
+					&ret_extip, &pcp_msg_info->ext_ip_storage,
+					&eport) != 0)
+				return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
+			pcp_msg_info->ext_ip = &pcp_msg_info->ext_ip_storage;
+			extip = ret_extip;
 		}
 	}
+
+	/* Format only after the conntrack result has selected the external IP. */
+	inet_satop((struct sockaddr*)&extip, extip_s, sizeof(extip_s));
+
 	/* Create Peer Mapping */
 	if (eport == 0) {
 		eport = pcp_msg_info->int_port;

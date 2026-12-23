@@ -14,19 +14,19 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; active branch: main.
-- Current source base: 09d0cd4ba6eaec4f8ab30e4365ed808f0f5e7ab4; this child aligns the indexed-getter errno checker with the new snapshot-based error contract.
+- Current source base: 21344bec8d44e769b566c2226637024bb44649b9; this task makes PCP PEER reuse the complete conntrack-translated external endpoint, not only its port.
 - Frozen backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807. Never modify it.
 - Follow AI_BOOTSTRAP_PROMPT.md and AI_DEVELOPMENT_PROTOCOL.md. Work on main only; no branches/PRs and no force pushes.
 
 ## Active task and exact Actions evidence
 
 - NAT-PMP §3.3 retry recovery reuses existing explicit redirects for the same client/protocol/internal port, rechecks permissions, and renews only NAT-PMP-owned mappings. Failed NAT-PMP mapping responses clear unassigned external port/lifetime fields; finite UPnP/admin mappings remain unchanged.
-- Legacy iptables get_redirect_rule_by_index() now snapshots chain/iterator backend errors and restores them after cleanup. Its exact-production-getter regression compiles/runs under both legacy pointer-handle and IPTABLES_143 value-handle APIs, including injected init/chain/iterator failures and errno-clobbering cleanup.
-- Exact 87f1237, cc0f434, and 254e89f config failures were test-harness compile/dependency issues. The fa92b43 test fixture was then corrected for match-data alignment and external-port host byte order.
-- On exact 09d0cd4, the entire runtime regression step passed: both legacy and value-handle builds each reported the production IPTC helper and indexed getter PASS. The MiniUPnP config run #51404021372 then failed at the next source-checker step because its older generic assertion still expected the indexed getter to contain direct errno==0 / errno=EIO normalization, while the getter now uses lookup_errno snapshots. The indexed getter's dedicated order/capture/restore checker below already matches the new implementation.
-- This child removes the stale generic assertion for the indexed getter while retaining it for get_nat_redirect_rule(), whose direct errno-normalization contract is unchanged. The indexed lookup is still checked separately for init capture, chain/iterator capture, per-call errno reset, preservation across iptc_free(), and final ENOENT normalization.
-- Exact 09d0cd4 host checks passed: 802.1x #51404021600; UDP #51404021476; network/lease text #51404021594; select bounds #51404021566; AI handoff #51404021540; NFQUEUE #51404021515; SSDP M-SEARCH #51404021672; HTTPD #51404021587; options parser #51404021464. MiniUPnP config #51404021372 failed only at the stale source assertion after prior runtime/compiler steps.
-- The independent next protocol defect is PCP PEER endpoint projection: when conntrack finds an existing outbound mapping, current code copies the translated port but still formats the request's Suggested External Address for the installed peer SNAT rule and response. RFC 6887 §12.3 expects the existing mapping's external address and port to be reported.
+- Legacy iptables get_redirect_rule_by_index() snapshots chain/iterator backend errors and restores them after cleanup. Its actual-production-getter regression runs under both legacy pointer-handle and IPTABLES_143 value-handle APIs, including injected init/chain/iterator failures and errno-clobbering cleanup.
+- Exact 09d0cd4 config #51404021372 ran and passed the new getter runtime tests for both APIs, but failed at a stale source-checker assertion. Commit 21344bec removed that outdated generic assertion while retaining the dedicated indexed-getter snapshot-order checks.
+- Exact 21344 Actions are now all PASS: MiniUPnP config #51404533730 (all regression steps including both indexed getter API runtime tests, checker and remaining suite); AI handoff #51404533920; HTTPD #51404533800; 802.1x #51404533755; SSDP M-SEARCH #51404533747; select bounds #51404533676; network/lease text #51404533839; UDP receive #51404533753; options parser #51404533807; NFQUEUE #51404533813.
+- PCP PEER defect fixed in this task: when conntrack matches an existing implicit outbound mapping, the old code reused its translated port but continued to format the request's suggested external IP for both the installed peer SNAT rule and PCP response. RFC 6887 §12.3 requires the suggested endpoint be ignored on a matching mapping and the existing external address and port returned.
+- The new implementation copies AF_INET conntrack addresses into PCP IPv4-mapped IPv6 response storage, copies AF_INET6 addresses verbatim, updates the host-order external port, uses the selected sockaddr for SNAT formatting, and keeps the response pointer valid in pcp_info_t-owned storage until serialization. A GNU89 ASan/UBSan helper regression covers IPv4, IPv6, unsupported families and NULL arguments; the existing PCP source checker additionally verifies selection, response-storage lifetime and rule/response order.
+- Exact-head Actions for this PCP change must validate the new compile/run step, source contract, and full MiniUPnP suite. No physical router or full firmware/TRX result is claimed.
 ## Recent MiniUPnP protocol work already present on main
 
 - NAT-PMP lifetime-zero deletion stages owned mappings before firewall deletion, preserves non-owned entries, and attempts all staged deletes after individual failures.
@@ -38,10 +38,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Verification boundary
 
-- Exact 09d0cd4 MiniUPnP config #51404021372 compiled and executed all new indexed-getter runtime tests for both IPTC API variants successfully, then failed in scripts/check_miniupnpd_iptables_errno.py at a stale assertion that expected direct errno=EIO handling inside get_redirect_rule_by_index().
-- This child narrows that direct-errno assertion to get_nat_redirect_rule() and retains the indexed getter's separate lookup_errno ordering checks. Exact-head CI must prove the complete config job now passes the checker and downstream steps.
-- Exact 09d0 host checks listed above passed. No same-SHA firmware/TRX/artifact result or physical-router L4 test is claimed; frozen backup remains untouched.
+- Exact 21344bec config #51404533730 PASS, including both indexed-getter mock API runtime builds, source checker and all later MiniUPnP config regressions. Its AI handoff, HTTPD, 802.1x, SSDP M-SEARCH, select, network/lease text, UDP, options and NFQUEUE host checks also PASS.
+- PCP PEER conntrack endpoint changes are prepared as a five-file atomic slice; exact-head CI must confirm the new helper compiles/runs under GNU89 ASan/UBSan and the PCP source checker and full config job pass.
+- No same-SHA full firmware/TRX artifact or physical-router L4 validation is claimed. Frozen backup remains untouched.
 
 ## Exact first action for the next GPT
 
-Check the exact-head MiniUPnP config run for the narrowed source checker and require all runtime/source steps to pass. Then continue the PCP PEER endpoint fix: on conntrack result 1, copy the translated AF_INET/AF_INET6 address into pcp_info_t-owned storage and the translated port into the response, format the SNAT address only after this selection, and add GNU89 ASan/UBSan tests for IPv4 mapping, IPv6 preservation, unsupported family, and NULL inputs. Run the native nft build when present; no idle waiting.
+Inspect the exact-head MiniUPnP config Actions for the PCP PEER endpoint patch. Require the new helper's IPv4-mapped IPv6, IPv6-preservation, unsupported-family and NULL tests to pass with ASan/UBSan; require source ordering checks and the complete config suite to pass. Also check native nftables build coverage because pcpserver.c is compiled with PCP_PEER, then continue with an independent PCP/NAT-PMP conntrack audit. Firmware L3 still needs a same-SHA Build/TRX/artifact and router L4 is unverified.

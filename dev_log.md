@@ -1,3 +1,14 @@
+## 2026-12-23 — Reuse the full conntrack endpoint for PCP PEER
+
+- Exact parent 21344bec8d44e769b566c2226637024bb44649b9 passed all observed push Actions: MiniUPnP config #51404533730 (including both pointer/value IPTC indexed-getter runtime tests, source checker and all remaining config regressions), AI handoff #51404533920, HTTPD #51404533800, 802.1x #51404533755, SSDP #51404533747, select #51404533676, text input #51404533839, UDP #51404533753, options #51404533807 and NFQUEUE #51404533813.
+- PCP PEER's existing conntrack hit previously adopted only the translated port. It left the requested Suggested External Address in the peer SNAT rule and PCP response, contrary to RFC 6887 §12.3's existing-mapping behavior.
+- Added pcp_info_t-owned external-address storage and a family-aware endpoint copier: IPv4 is projected to IPv4-mapped IPv6 for the PCP response, IPv6 is preserved, and both ports are converted to host order. On a conntrack hit the selected sockaddr is also used for SNAT formatting, while the response pointer remains valid through createPCPResponse().
+- Added a GNU89 ASan/UBSan helper test for IPv4, IPv6, unsupported families and NULL parameters; extended the PCP source checker and MiniUPnP workflow path filters/build step. The checker now verifies selected endpoint use by both firewall rule and response.
+- Exact-head CI for this change is not yet observed. No full firmware/TRX or physical-router result is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Separate direct errno normalization from indexed getter snapshots
 
 - Exact 09d0cd4 MiniUPnP config #51404021372 passed the expanded runtime regression for both IPTC handle APIs. Logs show both variants report "MiniUPnP production IPTC errno helpers ... PASS" and "MiniUPnP indexed iptables lookup errno regression: PASS".
