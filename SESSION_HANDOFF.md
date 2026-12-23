@@ -1,3 +1,15 @@
+## 2026-12-23 Live checkpoint — nft rule-builder NULL errno
+
+- Parent main: `bdc20720bb4fafa80e03022273ff0d13f5396cd5`; this atomic commit: THIS COMMIT.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- Startup recovery confirmed live `main` and the frozen backup. Exact-head MiniUPnP atomic configuration run `#51387830146` on parent `bdc20720bb4fafa80e03022273ff0d13f5396cd5` completed successfully; process inventory `#51387830241` passed. At last observation, NVRAM `#51387830544`, XY-C1 firmware `#51387830103`, and HTTPD `#51387830327` were still in progress.
+- Audited all nft rule-builder paths. `rule_set_snat()`, `rule_set_dnat()`, and `rule_set_filter()` can return NULL for rejected family/protocol/interface inputs. The common `nft_send_request_flags()` already rejected NULL before dereferencing it, so no NULL dereference was established; however, it overwrote the builder's specific `EAFNOSUPPORT`, `EPROTONOSUPPORT`, or `ENODEV` with `EINVAL`. The guard now preserves the builder errno and uses `EINVAL` only when errno is unset.
+- Extended `nftnlrdr_builder_policy_test.c` with errno-preservation cases and `check_miniupnpd_nft_rule_callback.py` with source-contract checks. The workflow already compiles this test with GNU89, `-Werror`, ASan and UBSan, and already runs the checker; its path filters already include these files.
+- Local host test: GNU89 `-Wall -Wextra -Werror` with ASan/UBSan passed. The native nftables Makefile build and exact-head Actions for THIS COMMIT are not yet verified; do not infer them from earlier SHA results.
+- Next first action: inspect exact-head `miniupnpd-nft-callback-stability` and require the complete `Makefile.linux_nft` build, builder policy regression, and callback source checker to pass. If any step fails, inspect the job log and repair that failure; meanwhile continue independent MiniUPnP/NAT-PMP source work.
+
+---
+
 ## 2026-12-24 接力更新（修正 IPTC errno 测试 mock 分支）
 
 - 父提交：9b180b6d9557360cdc7977982e3c056259f9a562；本次 harness 修正提交：THIS COMMIT。

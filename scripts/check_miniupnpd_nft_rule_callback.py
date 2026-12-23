@@ -190,6 +190,29 @@ for signature in (
     assert builder.index("resolve_nft_ifindex(ifname, &if_idx)") < builder.index("nft_rule_alloc()")
 
 
+# Builders intentionally return NULL for unsupported families/protocols or
+# unresolved interfaces. The common submission boundary must reject that NULL
+# before dereferencing it and preserve the builder's errno for callers.
+submission = " ".join(function_body(
+    SOURCE, "nft_send_request_flags(struct nft_rule *rule, uint16_t cmd, uint16_t flags)"
+).split())
+null_guard_start = submission.index("if (rule == NULL)")
+null_guard_end = submission.index("rule_list_validate", null_guard_start)
+null_guard = submission[null_guard_start:null_guard_end]
+assert "errno = miniupnpd_nft_null_rule_errno(errno);" in null_guard
+assert "return -1;" in null_guard
+assert null_guard_start < submission.index("nft_rule_attr_get_u32(rule")
+assert "miniupnpd_nft_null_rule_errno" in " ".join(BUILDER_POLICY.split())
+
+for signature in (
+    "rule_set_snat(uint8_t family, uint8_t proto,",
+    "rule_set_dnat(uint8_t family, const char *ifname, uint8_t proto,",
+    "rule_set_filter(uint8_t family, const char *ifname, uint8_t proto,",
+):
+    builder = " ".join(function_body(SOURCE, signature).split())
+    assert "errno = EAFNOSUPPORT; return NULL;" in builder
+    assert "errno = EPROTONOSUPPORT; return NULL;" in builder
+
 # PCP FLOWP callers explicitly treat negative DSCP-rule results as failure.
 # Returning success here falsely advertises an unimplemented QoS mapping.
 dscp_stub = " ".join(function_body(

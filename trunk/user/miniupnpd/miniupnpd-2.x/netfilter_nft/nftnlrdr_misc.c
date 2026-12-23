@@ -1462,7 +1462,7 @@ nft_send_request_flags(struct nft_rule *rule, uint16_t cmd, uint16_t flags)
 	int ret, saved_errno;
 
 	if (rule == NULL) {
-		errno = EINVAL;
+		errno = miniupnpd_nft_null_rule_errno(errno);
 		return -1;
 	}
 	rule_list_validate = RULE_CACHE_INVALID;
