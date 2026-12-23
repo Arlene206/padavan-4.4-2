@@ -155,7 +155,7 @@ test_config_read_line_rejects_and_drains_overlong_input(void)
 	assert(stream != NULL);
 	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == -2);
 	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 1);
-	assert(strcmp(buffer, "ok\n") == 0);
+	assert(strcmp(buffer, "ok") == 0);
 	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 0);
 	assert(miniupnpd_config_finish_stream(stream) == 0);
 }

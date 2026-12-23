@@ -1,3 +1,10 @@
+## 2026-12-23 — Align config line regression with newline-stripped reader
+
+- Exact-head run #51443501538 on `661b8930a58af0d74b275ef485b1fb66387f4102` failed only in `test_config_read_line_rejects_and_drains_overlong_input`: after the overlong line was drained, the following `ok\n` line was returned as `ok` (the reader intentionally consumes the delimiter), but the older fixture still expected `ok\n`. Corrected the assertion to match the helper contract. All compilation and preceding workflow suites on that SHA passed; the config runtime failure is being revalidated on this exact follow-up.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject embedded NUL in MiniUPnP configuration
 
 - The previous bounded-reader wrapper still delegated line collection to `fgets()`. A config line containing an embedded NUL could hide the newline from string functions and make the parser treat a truncated prefix as the complete option. Replaced it with a byte-wise stdio line reader that always consumes the complete physical line, rejects embedded NUL and overlong input, and never exposes a rejected suffix as a new directive.
