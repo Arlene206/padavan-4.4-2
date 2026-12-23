@@ -58,6 +58,12 @@ static struct mnl_socket *nl = NULL;
 struct rule_list head = LIST_HEAD_INITIALIZER(head);
 static uint32_t rule_list_validate = RULE_CACHE_INVALID;
 
+int
+nft_cache_is_valid(void)
+{
+	return rule_list_validate == RULE_CACHE_VALID;
+}
+
 uint32_t rule_list_length = 0;
 uint32_t rule_list_peer_length = 0;
 
@@ -1131,7 +1137,7 @@ rule_set_dnat(uint8_t family, const char * ifname, uint8_t proto,
 
 	if (handle != NULL) {
 		handle_num = atoll(handle);
-		nft_rule_attr_set_u64(r, NFT_RULE_ATTR_POSITION, handle_num);
+		nft_rule_attr_set_u64(r, NFT_RULE_ATTR_HANDLE, handle_num);
 	}
 
 	if (ifname != NULL) {
@@ -1195,7 +1201,7 @@ rule_set_filter(uint8_t family, const char * ifname, uint8_t proto,
 
 	if (handle != NULL) {
 		handle_num = atoll(handle);
-		nft_rule_attr_set_u64(r, NFT_RULE_ATTR_POSITION, handle_num);
+		nft_rule_attr_set_u64(r, NFT_RULE_ATTR_HANDLE, handle_num);
 	}
 
 	if (ifname != NULL) {
@@ -1214,8 +1220,17 @@ rule_set_filter(uint8_t family, const char * ifname, uint8_t proto,
 	expr_add_cmp(r, NFT_REG_1, NFT_CMP_EQ, &proto, sizeof(uint8_t));
 
 	dport = htons(iport);
-	expr_add_payload(r, NFT_PAYLOAD_TRANSPORT_HEADER, NFT_REG_1,
-		         offsetof(struct tcphdr, dest), sizeof(uint16_t));
+	if (proto == IPPROTO_TCP) {
+		expr_add_payload(r, NFT_PAYLOAD_TRANSPORT_HEADER, NFT_REG_1,
+				 offsetof(struct tcphdr, dest), sizeof(uint16_t));
+	} else if (proto == IPPROTO_UDP) {
+		expr_add_payload(r, NFT_PAYLOAD_TRANSPORT_HEADER, NFT_REG_1,
+				 offsetof(struct udphdr, dest), sizeof(uint16_t));
+	} else {
+		nft_rule_free(r);
+		errno = EPROTONOSUPPORT;
+		return NULL;
+	}
 	expr_add_cmp(r, NFT_REG_1, NFT_CMP_EQ, &dport, sizeof(uint16_t));
 
 	if (rhost != 0) {
@@ -1267,70 +1282,95 @@ nft_mnl_batch_put(char *buf, uint16_t type, uint32_t seq)
 	nfg->res_id = NFNL_SUBSYS_NFTABLES;
 }
 
-int
-nft_send_request(struct nft_rule * rule, uint16_t cmd)
+static int
+nft_send_request_flags(struct nft_rule *rule, uint16_t cmd, uint16_t flags)
 {
 	struct nlmsghdr *nlh;
 	struct mnl_nlmsg_batch *batch;
 	char buf[MNL_SOCKET_BUFFER_SIZE];
 	uint32_t seq = time(NULL);
-	int ret;
+	int ret, saved_errno;
 
+	if (rule == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
 	rule_list_validate = RULE_CACHE_INVALID;
 	if (nl == NULL) {
 		nl = mnl_socket_open(NETLINK_NETFILTER);
 		if (nl == NULL) {
-			perror("mnl_socket_open");
+			saved_errno = errno ? errno : EIO;
+			nft_rule_free(rule);
+			errno = saved_errno;
 			return -1;
 		}
-
 		if (mnl_socket_bind(nl, 0, MNL_SOCKET_AUTOPID) < 0) {
-			perror("mnl_socket_bind");
+			saved_errno = errno ? errno : EIO;
+			mnl_socket_close(nl);
+			nl = NULL;
+			nft_rule_free(rule);
+			errno = saved_errno;
 			return -1;
 		}
 	}
-
 	batch = mnl_nlmsg_batch_start(buf, sizeof(buf));
-
+	if (batch == NULL) {
+		saved_errno = errno ? errno : ENOMEM;
+		nft_rule_free(rule);
+		errno = saved_errno;
+		return -1;
+	}
 	nft_mnl_batch_put(mnl_nlmsg_batch_current(batch),
 			  NFNL_MSG_BATCH_BEGIN, seq++);
 	mnl_nlmsg_batch_next(batch);
-
-	nlh = nft_rule_nlmsg_build_hdr(mnl_nlmsg_batch_current(batch),
-				       cmd,
+	nlh = nft_rule_nlmsg_build_hdr(mnl_nlmsg_batch_current(batch), cmd,
 				       nft_rule_attr_get_u32(rule, NFT_RULE_ATTR_FAMILY),
-				       NLM_F_APPEND|NLM_F_CREATE|NLM_F_ACK,
-				       seq++);
-
+				       flags, seq++);
 	nft_rule_nlmsg_build_payload(nlh, rule);
 	nft_rule_free(rule);
 	mnl_nlmsg_batch_next(batch);
-
 	nft_mnl_batch_put(mnl_nlmsg_batch_current(batch), NFNL_MSG_BATCH_END,
 			  seq++);
 	mnl_nlmsg_batch_next(batch);
-
 	ret = mnl_socket_sendto(nl, mnl_nlmsg_batch_head(batch),
 				mnl_nlmsg_batch_size(batch));
 	if (ret == -1) {
+		saved_errno = errno ? errno : EIO;
+		mnl_nlmsg_batch_stop(batch);
+		errno = saved_errno;
 		perror("mnl_socket_sendto");
 		return -1;
 	}
-
 	mnl_nlmsg_batch_stop(batch);
-
 	ret = mnl_socket_recvfrom(nl, buf, sizeof(buf));
 	if (ret == -1) {
+		saved_errno = errno ? errno : EIO;
+		errno = saved_errno;
 		perror("mnl_socket_recvfrom");
-		return -1;	
+		return -1;
 	}
-
 	ret = mnl_cb_run(buf, ret, 0, mnl_socket_get_portid(nl), NULL, NULL);
 	if (ret < 0) {
+		saved_errno = errno ? errno : EIO;
+		errno = saved_errno;
 		perror("mnl_cb_run");
-		return -1;	
+		return -1;
 	}
-
-	/* mnl_socket_close(nl); */
 	return 0;
+}
+
+int
+nft_send_request(struct nft_rule *rule, uint16_t cmd)
+{
+	uint16_t flags = NLM_F_ACK;
+	if (cmd == NFT_MSG_NEWRULE)
+		flags |= NLM_F_APPEND | NLM_F_CREATE;
+	return nft_send_request_flags(rule, cmd, flags);
+}
+
+int
+nft_send_request_replace(struct nft_rule *rule)
+{
+	return nft_send_request_flags(rule, NFT_MSG_NEWRULE,
+	                              NLM_F_REPLACE | NLM_F_ACK);
 }

@@ -35,6 +35,17 @@ add_filter_rule2(const char * ifname,
 
 int
 delete_redirect_and_filter_rules(unsigned short eport, int proto);
+int
+delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
+                                    int *primary_removed);
+int
+update_portmapping(const char *ifname, unsigned short eport, int proto,
+                   unsigned short iport, const char *desc,
+                   unsigned int timestamp);
+int
+update_portmapping_desc_timestamp(const char *ifname,
+                                  unsigned short eport, int proto,
+                                  const char *desc, unsigned int timestamp);
 
 int
 add_peer_dscp_rule2(const char * ifname,

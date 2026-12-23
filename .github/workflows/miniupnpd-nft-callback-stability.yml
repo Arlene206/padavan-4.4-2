@@ -24,6 +24,7 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_cache_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/nftnlrdr_cache_policy_test.c"
       - "scripts/check_miniupnpd_nft_cache.py"
+      - "scripts/check_miniupnpd_nft_update.py"
   pull_request:
     paths:
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_compat.h"
@@ -47,6 +48,7 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_cache_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/nftnlrdr_cache_policy_test.c"
       - "scripts/check_miniupnpd_nft_cache.py"
+      - "scripts/check_miniupnpd_nft_update.py"
 
 permissions:
   contents: read
@@ -61,6 +63,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libmnl-dev libnftnl-dev libnetfilter-conntrack-dev libssl-dev
+      - name: Verify nft update and deletion backend API
+        run: python3 scripts/check_miniupnpd_nft_update.py
       - name: Build the complete native nftables miniupnpd target
         working-directory: trunk/user/miniupnpd/miniupnpd-2.x
         run: |

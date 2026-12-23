@@ -1,3 +1,11 @@
+## 2026-12-23 22:17 (Asia/Shanghai) — Repair MiniUPnP nft backend link/API contract
+
+- Fixed the exact-main native nftables link failure by implementing the missing nft backend APIs for port-mapping description updates, full mapping updates, and delete-with-primary-removal reporting.
+- Handle-based nft rule changes now use the rule handle attribute and `NLM_F_REPLACE`; delete requests no longer carry add-only `NLM_F_APPEND|NLM_F_CREATE` flags. Mapping updates restore the original DNAT rule if filter replacement fails.
+- Added UDP-specific transport-header matching for nft filter rules and a source-contract regression checker wired into the nft callback workflow.
+- Validation before push: edits and workflow wiring were inspected, but no local native build was performed. Exact-SHA Actions validation is pending after this commit. The previously observed failing native build was run #51351060758 on parent SHA `2354d779e722e885687dac76a56b4334b1275749`, with undefined references to these three APIs.
+- Firmware CI on parent SHA `2354d779e722e885687dac76a56b4334b1275749` passed XY-C1 Build, TRX verification, and artifact upload (run #51351060713); this is not a validation result for the new commit.
+
 ## 2026-12-23 — Bridge legacy nftables backend names to the modern libnftnl API
 
 - The native CI build on `9408303572c03c5413a1708d25c53f7ee5e9dcc8` exposed a toolchain/API mismatch: the product backend still used libnftnl's historical `nft_*` compatibility names, but the Ubuntu runner's current `libnftnl-dev` headers expose the `nftnl_*` API (the compiler consistently suggested the renamed public declarations).

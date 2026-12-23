@@ -147,57 +147,213 @@ add_peer_dscp_rule2(const char * ifname,
 }
 
 /*
- * Clear all rules corresponding eport/proto
+ * Format rule handles as decimal text for the rule builders.
+ */
+static void
+format_nft_handle(uint64_t handle, char *buffer, size_t buffer_size)
+{
+	(void)snprintf(buffer, buffer_size, "%llu",
+	               (unsigned long long)handle);
+}
+
+/*
+ * Replace the description stored in the existing DNAT rule.
  */
 int
-delete_redirect_and_filter_rules(unsigned short eport, int proto)
+update_portmapping_desc_timestamp(const char *ifname,
+                                  unsigned short eport, int proto,
+                                  const char *desc, unsigned int timestamp)
 {
 	rule_t *p;
-	struct nft_rule *r = NULL;
-        in_addr_t iaddr = 0;
-        uint16_t iport = 0;
-        extern void print_rule(rule_t *r) ;
+	char handle[32];
+	struct nft_rule *replacement;
 
-	d_printf(("delete_redirect_and_filter_rules(%d %d)\n", eport, proto));
+	UNUSED(timestamp);
 	reflesh_nft_cache(NFPROTO_IPV4);
+	if (!nft_cache_is_valid()) {
+		errno = EIO;
+		return -1;
+	}
 	LIST_FOREACH(p, &head, entry) {
-		if (miniupnpd_nft_redirect_rule_matches(
+		if (!miniupnpd_nft_redirect_rule_matches(
 				p->table, NFT_TABLE_NAT,
 				p->chain, miniupnpd_nft_nat_chain,
 				p->type, RULE_NAT,
 				p->nat_type, NFT_NAT_DNAT,
-				p->proto, proto,
-				p->eport, eport)) {
-			iaddr = p->iaddr;
-			iport = p->iport;
+				p->proto, proto, p->eport, eport))
+			continue;
+		format_nft_handle(p->handle, handle, sizeof(handle));
+		replacement = rule_set_dnat(p->family, ifname, proto,
+					    p->rhost, eport, p->iaddr,
+					    p->iport, desc, handle);
+		return nft_send_request_replace(replacement);
+	}
+	errno = ENOENT;
+	return -1;
+}
 
-			r = rule_del_handle(p);
-			/* Todo: send bulk request */
-			nft_send_request(r, NFT_MSG_DELRULE);
+/*
+ * Update both halves of an existing redirect. If filter replacement fails,
+ * restore the original DNAT rule before returning an error.
+ */
+int
+update_portmapping(const char *ifname, unsigned short eport, int proto,
+                   unsigned short iport, const char *desc,
+                   unsigned int timestamp)
+{
+	rule_t *nat_rule = NULL, *filter_rule = NULL, *p;
+	struct nft_rule *replacement;
+	char nat_handle[32], filter_handle[32];
+	char *old_desc;
+	in_addr_t internal_addr, nat_rhost, filter_rhost;
+	uint16_t old_iport;
+	uint32_t nat_family, filter_family;
+	uint64_t nat_rule_handle, filter_rule_handle;
+	int rollback_status, saved_errno;
+
+	UNUSED(timestamp);
+	reflesh_nft_cache(NFPROTO_IPV4);
+	if (!nft_cache_is_valid()) {
+		errno = EIO;
+		return -1;
+	}
+	LIST_FOREACH(p, &head, entry) {
+		if (miniupnpd_nft_redirect_rule_matches(
+				p->table, NFT_TABLE_NAT,
+				p->chain, miniupnpd_nft_nat_chain,
+				p->type, RULE_NAT, p->nat_type, NFT_NAT_DNAT,
+				p->proto, proto, p->eport, eport)) {
+			nat_rule = p;
 			break;
 		}
 	}
-
-	if (iaddr == 0 && iport == 0) {
+	if (nat_rule == NULL) {
+		errno = ENOENT;
 		return -1;
 	}
-	reflesh_nft_cache(NFPROTO_IPV4);
+
+	internal_addr = nat_rule->iaddr;
+	old_iport = nat_rule->iport;
+	nat_rhost = nat_rule->rhost;
+	nat_family = nat_rule->family;
+	nat_rule_handle = nat_rule->handle;
+	old_desc = strdup(nat_rule->desc != NULL ? nat_rule->desc : "");
+	if (old_desc == NULL)
+		return -1;
+
 	LIST_FOREACH(p, &head, entry) {
 		if (miniupnpd_nft_filter_rule_matches(
 				p->table, NFT_TABLE_FILTER,
 				p->chain, miniupnpd_nft_forward_chain,
-				p->type, RULE_FILTER,
-				p->proto, proto,
-				p->iaddr, iaddr,
-				p->eport, iport)) {
-			r = rule_del_handle(p);
-			/* Todo: send bulk request */
-			nft_send_request(r, NFT_MSG_DELRULE);
+				p->type, RULE_FILTER, p->proto, proto,
+				p->iaddr, internal_addr, p->eport, old_iport)) {
+			filter_rule = p;
 			break;
 		}
 	}
+	if (filter_rule == NULL) {
+		free(old_desc);
+		errno = ENOENT;
+		return -1;
+	}
+	filter_rhost = filter_rule->rhost;
+	filter_family = filter_rule->family;
+	filter_rule_handle = filter_rule->handle;
+	format_nft_handle(nat_rule_handle, nat_handle, sizeof(nat_handle));
+	format_nft_handle(filter_rule_handle, filter_handle, sizeof(filter_handle));
 
-	return 0;
+	replacement = rule_set_dnat(nat_family, ifname, proto, nat_rhost,
+				    eport, internal_addr, iport, desc, nat_handle);
+	if (nft_send_request_replace(replacement) != 0) {
+		free(old_desc);
+		return -1;
+	}
+	replacement = rule_set_filter(filter_family, ifname, proto,
+				      filter_rhost, internal_addr, eport,
+				      iport, desc, filter_handle);
+	if (nft_send_request_replace(replacement) == 0) {
+		free(old_desc);
+		return 0;
+	}
+
+	saved_errno = errno ? errno : EIO;
+	replacement = rule_set_dnat(nat_family, ifname, proto, nat_rhost,
+				    eport, internal_addr, old_iport, old_desc,
+				    nat_handle);
+	rollback_status = nft_send_request_replace(replacement);
+	if (rollback_status != 0)
+		syslog(LOG_ERR, "failed to restore nft DNAT rule after filter update failure (port=%hu proto=%d)",
+		       eport, proto);
+	free(old_desc);
+	errno = saved_errno;
+	return -1;
+}
+
+/*
+ * Delete NAT and filter halves and report whether the primary mapping was
+ * removed. This controls lease-file cleanup in _upnp_delete_redir().
+ */
+int
+delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
+                                     int *primary_removed)
+{
+	rule_t *nat_rule = NULL, *p;
+	struct nft_rule *deletion;
+	in_addr_t internal_addr;
+	uint16_t internal_port;
+
+	if (primary_removed != NULL)
+		*primary_removed = 0;
+	reflesh_nft_cache(NFPROTO_IPV4);
+	if (!nft_cache_is_valid()) {
+		errno = EIO;
+		return -1;
+	}
+	LIST_FOREACH(p, &head, entry) {
+		if (miniupnpd_nft_redirect_rule_matches(
+				p->table, NFT_TABLE_NAT,
+				p->chain, miniupnpd_nft_nat_chain,
+				p->type, RULE_NAT, p->nat_type, NFT_NAT_DNAT,
+				p->proto, proto, p->eport, eport)) {
+			nat_rule = p;
+			break;
+		}
+	}
+	if (nat_rule == NULL) {
+		errno = ENOENT;
+		return -1;
+	}
+	internal_addr = nat_rule->iaddr;
+	internal_port = nat_rule->iport;
+	deletion = rule_del_handle(nat_rule);
+	if (nft_send_request(deletion, NFT_MSG_DELRULE) != 0)
+		return -1;
+	if (primary_removed != NULL)
+		*primary_removed = 1;
+
+	reflesh_nft_cache(NFPROTO_IPV4);
+	if (!nft_cache_is_valid()) {
+		errno = EIO;
+		return -1;
+	}
+	LIST_FOREACH(p, &head, entry) {
+		if (!miniupnpd_nft_filter_rule_matches(
+				p->table, NFT_TABLE_FILTER,
+				p->chain, miniupnpd_nft_forward_chain,
+				p->type, RULE_FILTER, p->proto, proto,
+				p->iaddr, internal_addr, p->eport, internal_port))
+			continue;
+		deletion = rule_del_handle(p);
+		return nft_send_request(deletion, NFT_MSG_DELRULE);
+	}
+	errno = ENOENT;
+	return -1;
+}
+
+int
+delete_redirect_and_filter_rules(unsigned short eport, int proto)
+{
+	return delete_redirect_and_filter_rules_ex(eport, proto, NULL);
 }
 
 /* 

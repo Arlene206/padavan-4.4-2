@@ -67,6 +67,10 @@ extern rule_t **redirect_cache;
 
 int
 nft_send_request(struct nft_rule * rule, uint16_t cmd);
+int
+nft_send_request_replace(struct nft_rule *rule);
+int
+nft_cache_is_valid(void);
 struct nft_rule *
 rule_set_dnat(uint8_t family, const char * ifname, uint8_t proto,
 	      in_addr_t rhost, unsigned short eport,
