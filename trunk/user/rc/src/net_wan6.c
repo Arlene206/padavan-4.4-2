@@ -1450,16 +1450,21 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	previous_identity_is_sit =
 		strcmp(previous_ifname6, IFNAME_SIT) == 0;
 
-	/* Reconcile the previous owned endpoint route before replacing the tunnel. */
-	WAN6_SIT_READ_CHECK(wan6_sit_route4_cleanup(unit),
-			    "remove previous owned SIT endpoint route");
-
 	if (sit_if_exists) {
 		WAN6_SIT_CHECK(eval("ip", "tunnel", "del", IFNAME_SIT),
 			       "remove previous SIT tunnel");
 		/* On later failure, stop any partial replacement and clear stale SIT identity. */
 		tunnel_cleanup_required = 1;
 	}
+
+	/*
+	 * Keep the previous endpoint route and its ownership record intact until
+	 * the old tunnel is successfully removed. If tunnel deletion fails, the
+	 * existing SIT path remains usable and the next teardown can still retry
+	 * the exact route cleanup. When no tunnel exists, clean an orphaned route.
+	 */
+	WAN6_SIT_READ_CHECK(wan6_sit_route4_cleanup(unit),
+			    "remove previous owned SIT endpoint route");
 
 	/* A stale ifname6=sit1 must also be cleared if creation now fails. */
 	if (previous_identity_is_sit)
