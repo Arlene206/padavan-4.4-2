@@ -550,7 +550,6 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 			syslog(LOG_ERR, "PCP: Unrecognized mandatory PCP OPTION: %d \n", (int)pcp_buf[0]);
 			/* Mandatory to understand */
 			pcp_msg_info->result_code = PCP_ERR_UNSUPP_OPTION;
-			remain = 0;
 			break;
 		}
 		/* TODO - log optional not understood options? */
@@ -566,8 +565,11 @@ static void parsePCPOptions(void* pcp_buf, int remain, pcp_info_t *pcp_msg_info)
 
 	while (remain > 0) {
 		option_length = parsePCPOption(pcp_buf, remain, pcp_msg_info);
-		if (!option_length)
+		if (!option_length || pcp_msg_info->result_code != PCP_SUCCESS) {
+			/* Stop before later options can mutate a rejected request. */
+			remain = 0;
 			break;
+		}
 		remain -= option_length;
 		pcp_buf += option_length;
 	}

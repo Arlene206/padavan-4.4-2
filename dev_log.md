@@ -1,3 +1,12 @@
+## 2026-12-23 — Stop PCP option parsing after an unsupported mandatory option
+
+- The unknown-mandatory-option branch set UNSUPP_OPTION and assigned `remain = 0` only to its local copy, then returned a positive option length. The outer parser therefore continued processing later options and could populate THIRD_PARTY/mapped-address state in a request already rejected by the protocol.
+- `parsePCPOptions()` now stops on every non-success result, independent of the individual option parser's return length. Removed the ineffective local assignment. Added production-parser regressions proving unknown mandatory options stop subsequent option processing while unknown optional options remain skippable.
+- Focused regression: `scripts/test_miniupnpd_pcp_filter_option.py` (GNU89, `-Werror`, ASan/UBSan); exact-SHA Actions will provide repository-side execution.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Include PCP packet policy in PEER integration harness
 
 - Exact config SHA `938c8598adf7a34cdb95d1d7ece484eb5f70443a` compiled the existing PCP PEER endpoint integration harness after the new PREFER_FAILURE validator was added, but failed because that harness extracts the production `ValidatePCPMsg()` function into a standalone translation unit and did not include the new `pcp_packet_policy.h` dependency.

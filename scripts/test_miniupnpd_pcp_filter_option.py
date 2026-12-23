@@ -134,6 +134,44 @@ static void test_filter_rejection_stops_later_option_processing(void)
     assert(info.mapped_ip == NULL);
 }
 
+static void test_unknown_mandatory_option_stops_later_option_processing(void)
+{
+    uint8_t options[PCP_OPTION_HDR_SIZE + PCP_3RD_PARTY_OPTION_SIZE];
+    pcp_info_t info = {0};
+
+    memset(options, 0, sizeof(options));
+    options[0] = 127; /* Unrecognized mandatory option. */
+    options[PCP_OPTION_HDR_SIZE] = PCP_OPTION_3RD_PARTY;
+    options[PCP_OPTION_HDR_SIZE + 2] = 0;
+    options[PCP_OPTION_HDR_SIZE + 3] =
+        PCP_3RD_PARTY_OPTION_SIZE - PCP_OPTION_HDR_SIZE;
+    info.opcode = PCP_OPCODE_MAP;
+
+    parsePCPOptions(options, sizeof(options), &info);
+    assert(info.result_code == PCP_ERR_UNSUPP_OPTION);
+    assert(info.thirdp_ip == NULL);
+    assert(info.mapped_ip == NULL);
+}
+
+static void test_unknown_optional_option_is_skipped(void)
+{
+    uint8_t options[PCP_OPTION_HDR_SIZE + PCP_3RD_PARTY_OPTION_SIZE];
+    pcp_info_t info = {0};
+
+    memset(options, 0, sizeof(options));
+    options[0] = 128; /* Unrecognized optional option. */
+    options[PCP_OPTION_HDR_SIZE] = PCP_OPTION_3RD_PARTY;
+    options[PCP_OPTION_HDR_SIZE + 2] = 0;
+    options[PCP_OPTION_HDR_SIZE + 3] =
+        PCP_3RD_PARTY_OPTION_SIZE - PCP_OPTION_HDR_SIZE;
+    info.opcode = PCP_OPCODE_MAP;
+
+    parsePCPOptions(options, sizeof(options), &info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(info.thirdp_ip != NULL);
+    assert(info.mapped_ip == info.thirdp_ip);
+}
+
 static void test_filter_wrong_opcode_is_malformed(void)
 {
     uint8_t option[PCP_FILTER_OPTION_SIZE];
@@ -254,6 +292,8 @@ int main(void)
     test_prefer_failure_lifetime_and_external_port_policy();
     test_valid_map_filter_is_rejected_as_unsupported();
     test_filter_rejection_stops_later_option_processing();
+    test_unknown_mandatory_option_stops_later_option_processing();
+    test_unknown_optional_option_is_skipped();
     test_filter_wrong_opcode_is_malformed();
     test_filter_bad_length_is_malformed();
     puts("MiniUPnP PCP FILTER and PREFER_FAILURE option regression: PASS");
