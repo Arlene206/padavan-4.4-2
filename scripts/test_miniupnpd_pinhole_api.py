@@ -44,6 +44,16 @@ assert "if (r == -1) return -2;" in COMPACT
 assert "return *uid >= 0 ? 1 : *uid;" in COMPACT
 
 BACKEND_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptpinhole.c").read_text()
+RELEASE_BODY = function_body(
+    BACKEND_TEXT, "miniupnpd_pinhole_release_entry(struct pinhole_t *p)")
+RELEASE_COMPACT = " ".join(RELEASE_BODY.split())
+assert "LIST_REMOVE(p, entries); free(p);" in RELEASE_COMPACT
+DELETE_BODY = function_body(BACKEND_TEXT, "delete_pinhole(unsigned short uid,")
+DELETE_COMPACT = " ".join(DELETE_BODY.split())
+assert DELETE_COMPACT.count("miniupnpd_pinhole_release_entry(p);") == 2
+SHUTDOWN_BODY = function_body(BACKEND_TEXT, "shutdown_iptpinhole(void)")
+assert "miniupnpd_pinhole_release_entry(p);" in " ".join(SHUTDOWN_BODY.split())
+
 INFO_BODY = function_body(BACKEND_TEXT, "get_pinhole_info(unsigned short uid,")
 INFO_COMPACT = " ".join(INFO_BODY.split())
 assert "if (rem_host && rem_hostlen <= 0) { errno = EINVAL; return -1; }" in INFO_COMPACT
@@ -362,6 +372,36 @@ int main(void)
 """
 
 
+REGISTRY_RELEASE_C = r"""
+#include <assert.h>
+#include <stdlib.h>
+#include <sys/queue.h>
+
+struct pinhole_t {
+    LIST_ENTRY(pinhole_t) entries;
+    char desc[];
+};
+static LIST_HEAD(pinhole_list_t, pinhole_t) pinhole_list;
+
+static void miniupnpd_pinhole_release_entry(struct pinhole_t *p)
+""" + RELEASE_BODY + r"""
+
+int main(void)
+{
+    struct pinhole_t *entry;
+
+    LIST_INIT(&pinhole_list);
+    entry = calloc(1, sizeof(*entry) + 32);
+    assert(entry != NULL);
+    LIST_INSERT_HEAD(&pinhole_list, entry, entries);
+    assert(pinhole_list.lh_first == entry);
+    miniupnpd_pinhole_release_entry(entry);
+    assert(pinhole_list.lh_first == NULL);
+    return 0;
+}
+"""
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="miniupnp-pinhole-api-") as temp:
         cfile = Path(temp) / "test.c"
@@ -377,6 +417,18 @@ def main():
         env["ASAN_OPTIONS"] = "detect_leaks=1:abort_on_error=1"
         env["UBSAN_OPTIONS"] = "halt_on_error=1"
         subprocess.run([str(binary)], cwd=ROOT, env=env, check=True)
+
+        release_cfile = Path(temp) / "registry_release.c"
+        release_binary = Path(temp) / "registry_release"
+        release_cfile.write_text(REGISTRY_RELEASE_C)
+        subprocess.run(
+            [os.environ.get("CC", "cc"), "-std=gnu89", "-Wall", "-Wextra",
+             "-Werror", "-fsanitize=address,undefined",
+             "-fno-omit-frame-pointer", str(release_cfile),
+             "-o", str(release_binary)],
+            cwd=ROOT, check=True,
+        )
+        subprocess.run([str(release_binary)], cwd=ROOT, env=env, check=True)
 
 
 if __name__ == "__main__":

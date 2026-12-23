@@ -45,6 +45,16 @@ struct pinhole_t {
 	char desc[];
 };
 
+/* Remove a detached registry entry and release its variable-sized record. */
+static void
+miniupnpd_pinhole_release_entry(struct pinhole_t *p)
+{
+	if (!p)
+		return;
+	LIST_REMOVE(p, entries);
+	free(p);
+}
+
 void init_iptpinhole(void)
 {
 	LIST_INIT(&pinhole_list);
@@ -55,8 +65,7 @@ void shutdown_iptpinhole(void)
 	struct pinhole_t * p;
 	while(pinhole_list.lh_first != NULL) {
 		p = pinhole_list.lh_first;
-		LIST_REMOVE(p, entries);
-		free(p);
+		miniupnpd_pinhole_release_entry(p);
 	}
 }
 
@@ -410,7 +419,7 @@ delete_pinhole(unsigned short uid)
 					goto error;
 				}
 				ip6tc_free(h);
-				LIST_REMOVE(p, entries);
+				miniupnpd_pinhole_release_entry(p);
 				return 0;	/* ok */
 			}
 		}
@@ -418,7 +427,7 @@ delete_pinhole(unsigned short uid)
 	}
 	ip6tc_free(h);
 	syslog(LOG_WARNING, "delete_pinhole() rule with PID=%hu not found", uid);
-	LIST_REMOVE(p, entries);
+	miniupnpd_pinhole_release_entry(p);
 	return -2;	/* not found */
 error:
 	ip6tc_free(h);

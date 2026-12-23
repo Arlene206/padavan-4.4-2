@@ -1,3 +1,12 @@
+## 2026-12-23 — Free IPv6 pinhole registry entries on deletion
+
+- The IPv6 netfilter backend allocated each registry entry in `prepare_pinhole_list_entry()`, but `delete_pinhole()` detached it with `LIST_REMOVE` on both successful firewall deletion and stale-rule cleanup without freeing the variable-sized record. Repeated Add/Delete cycles therefore leaked memory until daemon shutdown.
+- Added one ownership helper that unlinks and frees a registry record. Used it in both delete outcomes and daemon shutdown; firewall-operation failure paths still retain the registry entry because the kernel rule may remain active.
+- Added source contracts for both delete release paths and shutdown, plus an ASan/LSan executable built from the production release helper to verify the list node is actually freed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Make AddPinhole SOAP status contract resilient to inline comments
 
 - The exact-head config run `51463679115` stopped in the Python static contract before C compilation: the SOAP source has an inline explanatory comment between `case -1:` and its `SoapError(701)` statement, so a single contiguous-string assertion was too strict.
