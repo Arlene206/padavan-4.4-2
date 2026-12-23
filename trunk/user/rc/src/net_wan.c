@@ -3543,6 +3543,12 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 		logmessage(LOGNAME,
 			   "cannot determine WAN IPv6 transport for %s (status=%d)",
 			   man_ifname, ipv6_type_status);
+	} else if (ipv6_is_sit < 0) {
+		int ipv6_status = wan6_up(man_ifname, unit);
+		if (ipv6_status != 0)
+			logmessage(LOGNAME, "WAN IPv6 disabled-state cleanup incomplete on %s (status=%d)",
+				   man_ifname, ipv6_status);
+		launch_status = route_status_accumulate(launch_status, ipv6_status);
 	} else if (ipv6_is_sit == 0) {
 		ipv6_if_status = is_wan_ipv6_if_ppp_status(&ipv6_is_ppp);
 		if (ipv6_if_status != 0) {
@@ -4636,7 +4642,7 @@ start_wan(void)
 				logmessage(LOGNAME,
 					   "cannot determine WAN IPv6 transport for %s (status=%d)",
 					   wan_ifname, ipv6_type_status);
-			} else if (ipv6_is_sit == 0) {
+			} else if (ipv6_is_sit != 1) {
 				int ipv6_status = wan6_up(wan_ifname, unit);
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, ipv6_status);
@@ -6018,7 +6024,7 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 		logmessage(LOGNAME,
 			   "cannot determine WAN IPv6 transport while bringing %s up (status=%d)",
 			   wan_ifname, ipv6_type_status);
-	} else if (ipv6_is_sit == 1) {
+	} else if (ipv6_is_sit == 1 || ipv6_is_sit < 0) {
 		ipv6_status = wan6_up(wan_ifname, unit);
 		status = route_status_accumulate(status, ipv6_status);
 		if (ipv6_status != 0)
@@ -6247,7 +6253,7 @@ wan_down_internal(char *wan_ifname, int unit, int is_static)
 		if (ipv6_status != 0)
 			logmessage(LOGNAME, "WAN IPv6 best-effort teardown incomplete on %s (status=%d)",
 				   wan_ifname, ipv6_status);
-	} else if (ipv6_is_sit == 1) {
+	} else if (ipv6_is_sit == 1 || ipv6_is_sit < 0) {
 		ipv6_status = wan6_down(wan_ifname, unit);
 		status = route_status_accumulate(status, ipv6_status);
 		if (ipv6_status != 0)

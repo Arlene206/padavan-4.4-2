@@ -519,4 +519,52 @@ for name, command in (
 
 assert "is_interface_exist(" not in net6
 
+
+# A checked disabled result is represented by ipv6_is_sit == -1. Every
+# WAN lifecycle entry point that can run without a preceding stop must route
+# that state through wan6_up(), whose disabled branch delegates to wan6_down().
+wan_up_callback = function_body(
+    net_wan, "wan_up_internal_with_route_status(char *wan_ifname"
+)
+wan_up_type = wan_up_callback.index("is_wan_ipv6_type_sit_status(&ipv6_is_sit)")
+wan_up_error = wan_up_callback.index("if (ipv6_type_status != 0)", wan_up_type)
+wan_up_cleanup_gate = wan_up_callback.index(
+    "else if (ipv6_is_sit == 1 || ipv6_is_sit < 0)", wan_up_error
+)
+wan_up_cleanup = wan_up_callback.index("ipv6_status = wan6_up(wan_ifname, unit)", wan_up_cleanup_gate)
+assert wan_up_type < wan_up_error < wan_up_cleanup_gate < wan_up_cleanup
+
+wan_down_callback = function_body(
+    net_wan, "wan_down_internal(char *wan_ifname"
+)
+wan_down_type = wan_down_callback.index("is_wan_ipv6_type_sit_status(&ipv6_is_sit)")
+wan_down_error = wan_down_callback.index("if (ipv6_type_status != 0)", wan_down_type)
+wan_down_cleanup_gate = wan_down_callback.index(
+    "else if (ipv6_is_sit == 1 || ipv6_is_sit < 0)", wan_down_error
+)
+wan_down_cleanup = wan_down_callback.index("ipv6_status = wan6_down(wan_ifname, unit)", wan_down_cleanup_gate)
+assert wan_down_type < wan_down_error < wan_down_cleanup_gate < wan_down_cleanup
+
+man_launch = function_body(
+    net_wan, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"
+)
+man_type = man_launch.index("is_wan_ipv6_type_sit_status(&ipv6_is_sit)")
+man_error = man_launch.index("if (ipv6_type_status != 0)", man_type)
+man_disabled = man_launch.index("else if (ipv6_is_sit < 0)", man_error)
+man_cleanup = man_launch.index("ipv6_status = wan6_up(man_ifname, unit)", man_disabled)
+man_native = man_launch.index("else if (ipv6_is_sit == 0)", man_cleanup)
+man_ppp_selector = man_launch.index("is_wan_ipv6_if_ppp_status(&ipv6_is_ppp)", man_native)
+assert man_type < man_error < man_disabled < man_cleanup < man_native < man_ppp_selector
+
+ipoe_start = function_body(net_wan, "int\\nstart_wan(void)")
+ipoe_type = ipoe_start.index("is_wan_ipv6_type_sit_status(&ipv6_is_sit)")
+ipoe_error = ipoe_start.index("if (ipv6_type_status != 0)", ipoe_type)
+ipoe_cleanup_gate = ipoe_start.index("else if (ipv6_is_sit != 1)", ipoe_error)
+ipoe_cleanup = ipoe_start.index("wan6_up(wan_ifname, unit)", ipoe_cleanup_gate)
+assert ipoe_type < ipoe_error < ipoe_cleanup_gate < ipoe_cleanup
+
+disabled_start = function_body(wan6, "int wan6_up(char *wan_ifname, int unit)")
+assert "if (ipv6_type == IPV6_DISABLED)" in disabled_start
+assert "return wan6_down(wan_ifname, unit);" in disabled_start
+
 print("IPv6 service-type checked-read source contract: PASS")
