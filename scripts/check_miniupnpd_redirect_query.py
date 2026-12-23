@@ -83,7 +83,12 @@ renewal = NATPMP[renewal_start:renewal_end]
 assert "upnp_redirect(NULL, eport, senderaddrstr, iport," in renewal
 assert '(proto==IPPROTO_TCP)?"TCP":"UDP"' in renewal
 assert "desc, lifetime);" in renewal
+assert "errno = 0;" in renewal[:renewal.index("r = upnp_redirect(")]
 assert "miniupnpd_natpmp_redirect_result_is_retryable(r)" in renewal
+failure_at = renewal.index("} else if (r < 0)")
+failure_end = renewal.index("break;", failure_at)
+failure_block = renewal[failure_at:failure_end]
+assert "if (errno == 0) errno = EIO;" in " ".join(failure_block.split())
 assert "if (r == -3)" in renewal
 assert "upnp_redirect_internal(" not in renewal
 assert "_upnp_delete_redir(" not in renewal

@@ -422,6 +422,7 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 					any_eport_allowed = 1;	/* at least one eport is allowed */
 					snprintf(desc, sizeof(desc), "NAT-PMP %hu %s",
 					         eport, (proto==IPPROTO_TCP)?"tcp":"udp");
+					errno = 0;
 					r = upnp_redirect(NULL, eport, senderaddrstr, iport,
 					                  (proto==IPPROTO_TCP)?"TCP":"UDP",
 					                  desc, lifetime);
@@ -437,6 +438,8 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 						       eport);
 						resp[3] = 2; /* Not Authorized/Refused */
 					} else if (r < 0) {
+						if (errno == 0)
+							errno = EIO;
 						syslog(LOG_ERR, "Failed to add or renew NAT-PMP %hu %s->%s:%hu: %s",
 						       eport, (proto==IPPROTO_TCP)?"tcp":"udp",
 						       senderaddrstr, iport, strerror(errno));
