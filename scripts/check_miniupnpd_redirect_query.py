@@ -11,6 +11,7 @@ PORT = (BASE / "portinuse.c").read_text()
 NATPMP = (BASE / "natpmp.c").read_text()
 PCP = (BASE / "pcpserver.c").read_text()
 REDIRECT = (BASE / "upnpredirect.c").read_text()
+SOAP = (BASE / "upnpsoap.c").read_text()
 DESC = (BASE / "upnpdescgen.c").read_text()
 POLICY = (BASE / "miniupnpd_redirect_query_policy.h").read_text()
 WORKFLOW = (ROOT / ".github/workflows/miniupnpd-config-stability.yml").read_text()
@@ -18,7 +19,8 @@ MAKE_NFT = (BASE / "Makefile.linux_nft").read_text()
 MAKE_IPT = (BASE / "Makefile.linux").read_text()
 
 assert "MINIUPNPD_PORT_PROBE_UNKNOWN" in POLICY
-assert "query_errno != ENOENT" in POLICY
+assert "return result < 0 && query_errno != ENOENT;" in POLICY
+assert "query_errno != 0" not in POLICY
 assert "struct miniupnpd_natpmp_delete_plan" in POLICY
 assert "new_capacity <= plan->count" in POLICY
 assert '#include "miniupnpd_redirect_query_policy.h"' in PORT
@@ -89,6 +91,33 @@ redirect_map = REDIRECT.index("if(r == 0)", redirect_lookup)
 assert redirect_lookup < redirect_map
 assert "miniupnpd_port_probe_status(" in REDIRECT
 assert "MINIUPNPD_PORT_PROBE_UNKNOWN" in REDIRECT
+
+# Both indexed and keyed wrappers treat only explicit ENOENT as a clean miss.
+keyed_start = REDIRECT.index("upnp_get_redirection_infos(unsigned short")
+keyed_end = REDIRECT.index("\nint\nupnp_get_redirection_infos_by_index", keyed_start)
+keyed_lookup = REDIRECT[keyed_start:keyed_end]
+assert "miniupnpd_redirect_query_is_backend_error(r, errno)" in keyed_lookup
+assert "if (errno == 0)" in keyed_lookup and "errno = EIO;" in keyed_lookup
+
+indexed_start = REDIRECT.index("upnp_get_redirection_infos_by_index(")
+indexed_end = REDIRECT.index("/* called from natpmp.c too */", indexed_start)
+indexed_lookup = REDIRECT[indexed_start:indexed_end]
+assert "miniupnpd_redirect_query_is_backend_error(r, errno)" in indexed_lookup
+assert "if (errno == 0)" in indexed_lookup and "errno = EIO;" in indexed_lookup
+
+# DeletePortMapping checks existence in every mode and must never convert an
+# unclassified delete failure (including errno==0) into UPnP 714.
+soap_start = SOAP.index("DeletePortMapping(struct upnphttp")
+soap_end = SOAP.index("/* DeletePortMappingRange", soap_start)
+soap_delete = SOAP[soap_start:soap_end]
+soap_lookup = soap_delete.index("r = upnp_get_redirection_infos(")
+soap_delete_call = soap_delete.index("r = upnp_delete_redirection(")
+assert soap_lookup < soap_delete_call
+assert soap_delete.index("if (GETFLAG(SECUREMODEMASK))") > soap_lookup
+assert "if (r == -1 && errno == ENOENT)" in soap_delete
+assert "if (errno == ENOENT)" in soap_delete[soap_delete_call:]
+assert "errno != 0 && errno != ENOENT" not in soap_delete[soap_delete_call:]
+
 assert "mapping_count = upnp_get_portmapping_number_of_entries();" in DESC
 assert "if (mapping_count < 0)" in DESC
 

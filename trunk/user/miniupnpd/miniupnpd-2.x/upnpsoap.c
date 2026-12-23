@@ -889,47 +889,50 @@ DeletePortMapping(struct upnphttp * h, const char * action, const char * ns)
 	syslog(LOG_INFO, "%s: external port: %hu, protocol: %s",
 		action, eport, protocol);
 
-	/* In secure mode, only the owner of a mapping may remove it. */
-	if(GETFLAG(SECUREMODEMASK))
+	/*
+	 * Confirm that the mapping exists before issuing a delete. Some firewall
+	 * backends report a successful no-op when a requested rule is absent.
+	 */
 	{
 		char int_ip[32];
-		struct in_addr int_ip_addr;
 		unsigned short iport;
-		unsigned int leaseduration = 0;
 		r = upnp_get_redirection_infos(eport, protocol, &iport,
 		                               int_ip, sizeof(int_ip),
-		                               NULL, 0, NULL, 0,
-		                               &leaseduration);
-		if(r != 0)
-		{
-			SoapError(h, 501, "ActionFailed");
+		                               NULL, 0, NULL, 0, NULL);
+		if (r != 0) {
+			if (r == -1 && errno == ENOENT)
+				SoapError(h, 714, "NoSuchEntryInArray");
+			else
+				SoapError(h, 501, "ActionFailed");
 			ClearNameValueList(&data);
 			return;
 		}
-		int_ip[sizeof(int_ip) - 1] = '\0';
-		if(inet_pton(AF_INET, int_ip, &int_ip_addr) != 1)
-		{
-			SoapError(h, 501, "ActionFailed");
-			ClearNameValueList(&data);
-			return;
-		}
-		if(!miniupnpd_soap_ipv4_peer_matches(&h->clientaddr, &int_ip_addr))
-		{
-			SoapError(h, 606, "Action not authorized");
-			ClearNameValueList(&data);
-			return;
+
+		/* In secure mode, only the owner of a mapping may remove it. */
+		if (GETFLAG(SECUREMODEMASK)) {
+			struct in_addr int_ip_addr;
+			int_ip[sizeof(int_ip) - 1] = '\0';
+			if (inet_pton(AF_INET, int_ip, &int_ip_addr) != 1) {
+				SoapError(h, 501, "ActionFailed");
+				ClearNameValueList(&data);
+				return;
+			}
+			if (!miniupnpd_soap_ipv4_peer_matches(&h->clientaddr, &int_ip_addr)) {
+				SoapError(h, 606, "Action not authorized");
+				ClearNameValueList(&data);
+				return;
+			}
 		}
 	}
 
 	errno = 0;
 	r = upnp_delete_redirection(eport, protocol);
 
-	if(r < 0)
-	{
-		if (errno != 0 && errno != ENOENT)
-			SoapError(h, 501, "ActionFailed");
-		else
+	if (r < 0) {
+		if (errno == ENOENT)
 			SoapError(h, 714, "NoSuchEntryInArray");
+		else
+			SoapError(h, 501, "ActionFailed");
 	}
 	else
 	{

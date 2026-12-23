@@ -19,11 +19,11 @@ miniupnpd_port_probe_status(int result)
 	return MINIUPNPD_PORT_PROBE_AVAILABLE;
 }
 
-/* A miss is distinct from an unavailable firewall/cache backend. */
+/* Only ENOENT proves a completed lookup miss; errno==0 is ambiguous. */
 static inline int
 miniupnpd_redirect_query_is_backend_error(int result, int query_errno)
 {
-	return result < 0 && query_errno != 0 && query_errno != ENOENT;
+	return result < 0 && query_errno != ENOENT;
 }
 
 /* Two-phase NAT-PMP lifetime-zero deletion plan. */

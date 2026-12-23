@@ -796,7 +796,9 @@ upnp_get_redirection_infos(unsigned short eport, const char * protocol,
 	                      rhost, rhostlen, &timestamp,
 	                      0, 0);
 	if (r < 0) {
-		if (errno != 0 && errno != ENOENT) {
+		if (miniupnpd_redirect_query_is_backend_error(r, errno)) {
+			if (errno == 0)
+				errno = EIO;
 			if (leaseduration != NULL)
 				*leaseduration = 0;
 			return UPNP_REDIRECTION_INFO_BACKEND_ERROR;
@@ -844,8 +846,11 @@ upnp_get_redirection_infos_by_index(int index,
 	                               rhost, rhostlen, &timestamp,
 	                               0, 0);
 	if (r < 0) {
-		if (errno != 0 && errno != ENOENT)
+		if (miniupnpd_redirect_query_is_backend_error(r, errno)) {
+			if (errno == 0)
+				errno = EIO;
 			return UPNP_REDIRECTION_INFO_BACKEND_ERROR;
+		}
 		errno = ENOENT;
 		return -1;
 	}

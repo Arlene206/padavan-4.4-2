@@ -20,7 +20,8 @@ test_lookup_miss_is_distinct_from_backend_failure(void)
 {
 	assert(!miniupnpd_redirect_query_is_backend_error(0, 0));
 	assert(!miniupnpd_redirect_query_is_backend_error(0, EIO));
-	assert(!miniupnpd_redirect_query_is_backend_error(-1, 0));
+	assert(miniupnpd_redirect_query_is_backend_error(-1, 0));
+	assert(miniupnpd_redirect_query_is_backend_error(-2, 0));
 	assert(!miniupnpd_redirect_query_is_backend_error(-1, ENOENT));
 	assert(miniupnpd_redirect_query_is_backend_error(-1, EIO));
 	assert(miniupnpd_redirect_query_is_backend_error(-1, EACCES));
