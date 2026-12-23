@@ -1569,6 +1569,7 @@ nft_send_request_flags(struct nft_rule *rule, uint16_t cmd, uint16_t flags)
 	}
 	rule_list_validate = RULE_CACHE_INVALID;
 	if (nl == NULL) {
+		errno = 0;
 		nl = mnl_socket_open(NETLINK_NETFILTER);
 		if (nl == NULL) {
 			saved_errno = errno ? errno : EIO;
@@ -1576,6 +1577,7 @@ nft_send_request_flags(struct nft_rule *rule, uint16_t cmd, uint16_t flags)
 			errno = saved_errno;
 			return -1;
 		}
+		errno = 0;
 		if (mnl_socket_bind(nl, 0, MNL_SOCKET_AUTOPID) < 0) {
 			saved_errno = errno ? errno : EIO;
 			mnl_socket_close(nl);
@@ -1585,6 +1587,7 @@ nft_send_request_flags(struct nft_rule *rule, uint16_t cmd, uint16_t flags)
 			return -1;
 		}
 	}
+	errno = 0;
 	batch = mnl_nlmsg_batch_start(buf, sizeof(buf));
 	if (batch == NULL) {
 		saved_errno = errno ? errno : ENOMEM;
@@ -1604,28 +1607,39 @@ nft_send_request_flags(struct nft_rule *rule, uint16_t cmd, uint16_t flags)
 	nft_mnl_batch_put(mnl_nlmsg_batch_current(batch), NFNL_MSG_BATCH_END,
 			  seq++);
 	mnl_nlmsg_batch_next(batch);
+	errno = 0;
 	ret = mnl_socket_sendto(nl, mnl_nlmsg_batch_head(batch),
 				mnl_nlmsg_batch_size(batch));
-	if (ret == -1) {
+	if (ret < 0) {
 		saved_errno = errno ? errno : EIO;
 		mnl_nlmsg_batch_stop(batch);
+		if (nl != NULL) {
+			mnl_socket_close(nl);
+			nl = NULL;
+		}
+		syslog(LOG_ERR, "mnl_socket_sendto: %s", strerror(saved_errno));
 		errno = saved_errno;
-		perror("mnl_socket_sendto");
 		return -1;
 	}
 	mnl_nlmsg_batch_stop(batch);
+	errno = 0;
 	ret = mnl_socket_recvfrom(nl, buf, sizeof(buf));
-	if (ret == -1) {
-		saved_errno = errno ? errno : EIO;
+	if (ret <= 0) {
+		saved_errno = ret < 0 && errno != 0 ? errno : EIO;
+		if (nl != NULL) {
+			mnl_socket_close(nl);
+			nl = NULL;
+		}
+		syslog(LOG_ERR, "mnl_socket_recvfrom: %s", strerror(saved_errno));
 		errno = saved_errno;
-		perror("mnl_socket_recvfrom");
 		return -1;
 	}
+	errno = 0;
 	ret = mnl_cb_run(buf, ret, 0, mnl_socket_get_portid(nl), NULL, NULL);
 	if (ret < 0) {
 		saved_errno = errno ? errno : EIO;
+		syslog(LOG_ERR, "mnl_cb_run: %s", strerror(saved_errno));
 		errno = saved_errno;
-		perror("mnl_cb_run");
 		return -1;
 	}
 	return 0;

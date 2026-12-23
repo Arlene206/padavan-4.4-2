@@ -1,3 +1,14 @@
+## 2026-12-23 nft request socket errno isolation
+
+- Parent main: `c007fc4faf2a53b25e9bc7abbb5389ba6af5082c`; this atomic backend/checker commit: THIS COMMIT.
+- Follow-up source audit found that `nft_send_request_flags()` reused errno from earlier lookups when libmnl open/bind/batch/send/receive/callback operations failed without setting errno. This could misreport an allocation/socket failure as an unrelated prior lookup error. It also kept a socket after a send/receive transport failure, risking a delayed ACK being consumed by a later mapping request.
+- The request path now clears errno immediately before each fallible libmnl operation, normalizes unset errors (ENOMEM for batch allocation, EIO for transport/ACK boundaries), restores errno after diagnostic logging, and discards the netlink socket after send/receive transport failure. Kernel negative ACKs keep the healthy socket but preserve their errno.
+- Added source-contract checks for the reset/capture/cleanup ordering; existing workflow already runs `check_miniupnpd_nft_rule_callback.py` and native nft build.
+- Exact Actions for THIS COMMIT are pending; previous parent `c007fc4` workflows are being checked independently. No hardware test is claimed.
+- Next: inspect exact config and nft callback results for THIS COMMIT; then continue only after full native nft compile and all related checks pass.
+
+---
+
 ## 2026-12-23 nft cache errno checker source selector fix
 
 - Parent main: `4bbd460f34fcd17f2b9c4d2bf37fd9c06a6e5a4e`; this checker-only repair: THIS COMMIT.

@@ -204,6 +204,37 @@ assert "return -1;" in null_guard
 assert null_guard_start < submission.index("nft_rule_attr_get_u32(rule")
 assert "miniupnpd_nft_null_rule_errno" in " ".join(BUILDER_POLICY.split())
 
+# Each libmnl boundary must clear stale errno before the call, then preserve
+# the real error across cleanup/logging. A failed receive discards the socket
+# so a delayed ACK cannot be consumed by the next unrelated mapping operation.
+socket_setup = submission[submission.index("if (nl == NULL)"):
+                          submission.index("nft_mnl_batch_put(")]
+open_at = socket_setup.index("mnl_socket_open(")
+bind_at = socket_setup.index("mnl_socket_bind(")
+assert socket_setup.rfind("errno = 0;", 0, open_at) >= 0
+assert socket_setup.rfind("errno = 0;", 0, bind_at) > open_at
+batch_at = submission.index("mnl_nlmsg_batch_start(")
+assert submission.rfind("errno = 0;", 0, batch_at) >= bind_at
+send_at = submission.index("mnl_socket_sendto(")
+recv_at = submission.index("mnl_socket_recvfrom(")
+callback_at = submission.index("mnl_cb_run(")
+assert submission.rfind("errno = 0;", 0, send_at) >= batch_at
+assert submission.rfind("errno = 0;", 0, recv_at) > send_at
+assert submission.rfind("errno = 0;", 0, callback_at) > recv_at
+
+send_failure = submission[send_at:recv_at]
+assert "mnl_nlmsg_batch_stop(batch)" in send_failure
+assert "mnl_socket_close(nl)" in send_failure and "nl = NULL" in send_failure
+assert send_failure.index("syslog(") < send_failure.index("errno = saved_errno;")
+recv_failure = submission[recv_at:callback_at]
+assert "if (ret <= 0)" in recv_failure
+assert "mnl_socket_close(nl)" in recv_failure and "nl = NULL" in recv_failure
+assert recv_failure.index("syslog(") < recv_failure.index("errno = saved_errno;")
+callback_failure = submission[callback_at:]
+assert "errno = 0;" in submission[callback_at - 30:callback_at]
+assert callback_failure.index("syslog(") < callback_failure.index("errno = saved_errno;")
+
+
 for signature in (
     "rule_set_snat(uint8_t family, uint8_t proto,",
     "rule_set_dnat(uint8_t family, const char *ifname, uint8_t proto,",
