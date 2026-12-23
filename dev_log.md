@@ -1,3 +1,12 @@
+## 2026-12-23 — Unpublish partial nftables cache views after failed refresh
+
+- Closed a cache-publication gap in `reflesh_nft_cache()`: the refresh status helper correctly rejected a snapshot unless both peer and redirect views succeeded, but the successful half remained in its global pointer when the other allocation failed. The corresponding index getter only checks its own pointer, so it could expose one partial view despite the overall snapshot remaining invalid.
+- The incomplete-refresh branch now frees and NULLs both pointer arrays before returning. The next consumer retries from a fresh rule dump; neither index getter can observe a half-published snapshot.
+- Extended `check_miniupnpd_nft_cache.py` to require both unpublish operations inside that failure branch. Added the existing GNU89 cache sentinel/status test and source checker to the focused nftables workflow's push/pull_request trigger contract and job steps.
+- Local scratch GNU89 `-Wall -Wextra -Werror` ASan/UBSan cache policy regression: PASS. Parent: `fda2d99bfa9f831e36baf13f0bdc9af1de4775ba`; source commit: THIS COMMIT. Exact-head GitHub Actions pending at checkpoint; no full firmware or hardware test.
+
+---
+
 ## 2026-12-23 — Refresh nftables UPnP port-mapping snapshots before range queries
 
 - Fixed a stale/empty enumeration path in `get_portmappings_in_range()`: nft rule writes invalidate the cached rule snapshot, but the range getter previously traversed `head` without refreshing it. The first UPnP range/list query after a rule change could therefore miss current mappings.

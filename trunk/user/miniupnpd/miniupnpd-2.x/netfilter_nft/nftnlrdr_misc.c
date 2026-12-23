@@ -820,10 +820,14 @@ reflesh_nft_cache(uint32_t family)
 	if (!miniupnpd_nft_cache_refresh_ready(peer_cache_status,
 	                                       redirect_cache_status)) {
 		/*
-		 * Keep the snapshot invalid after a partial cache build. A later
-		 * consumer call can retry instead of treating missing rules as an
-		 * authoritative empty cache.
+		 * Neither pointer array is a complete snapshot unless both views
+		 * built successfully. Discard a successful half so index getters
+		 * cannot expose a partial list while the next caller retries.
 		 */
+		free(peer_cache);
+		peer_cache = NULL;
+		free(redirect_cache);
+		redirect_cache = NULL;
 		rule_list_validate = RULE_CACHE_INVALID;
 		syslog(LOG_ERR, "nft cache refresh incomplete; will retry");
 		return;
