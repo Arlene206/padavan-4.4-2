@@ -60,8 +60,7 @@ assert "zero lifetime cannot delete or shorten a mapping" in peer_lifetime_guard
 assert peer_lifetime_guard.index("return 0;") < validator.index("if (CheckExternalAddress(")
 peer_runner = (ROOT / "scripts/test_miniupnpd_pcp_peer_endpoint.py").read_text()
 assert "test_peer_zero_lifetime_is_rejected_without_mapping_checks();" in peer_runner
-peer_tuple_guard_marker = "\\t/*\\n\\t * RFC 6887 section 12.1 requires the protocol, internal port, and"
-peer_tuple_guard_start = validator.index(peer_tuple_guard_marker)
+peer_tuple_guard_start = validator.index("RFC 6887 section 12.1 requires the protocol, internal port, and")
 peer_tuple_guard_end = validator.index("#endif", peer_tuple_guard_start)
 peer_tuple_guard = validator[peer_tuple_guard_start:peer_tuple_guard_end]
 assert "pcp_msg_info->opcode == PCP_OPCODE_PEER" in peer_tuple_guard

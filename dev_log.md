@@ -1,3 +1,11 @@
+## 2026-12-23 — Avoid escaped-whitespace dependency in PCP checker marker
+
+- The first checker-scope repair used a Python marker string containing double-escaped tab/newline sequences, so it would search for literal backslashes rather than the source comment. Replace it with a stable comment-text anchor; the tuple guard remains scoped independently from the zero-lifetime guard.
+- Parent main SHA: `8c394c7f454bb45c5aca2c2ab3cd934b44c0d1a8`. Exact-head Actions for the prior checker/archive repair have not yet been verified.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Repair PCP PEER checker scope and rotate development log
 
 - Exact `ce12a2d` MiniUPnP config run failed at `check_miniupnpd_pcp_peer_conntrack.py`: its mandatory-field assertion counted the separate zero-lifetime PEER rejection guard as part of the three-field tuple guard. Scope the assertion to the mandatory-field block so each guard independently verifies its two errno-preserving log paths.
