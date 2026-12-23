@@ -1,3 +1,14 @@
+## 2026-12-23 — Prevent PCP PEER lifetime-zero requests from deleting mappings
+
+- `ValidatePCPMsg()` dispatched PEER requests with lifetime zero to `DeletePCPPeer()`, which actively removed the outbound tuple. RFC 6887 §12.1 defines PEER as create/extend only and explicitly says a PEER request cannot reduce or delete a mapping. This bypassed the protocol's intended lifecycle and could tear down active outbound state.
+- Reject zero-lifetime PEER requests as MALFORMED_REQUEST before external-address validation or any mapping operation, remove the PEER delete routine, and make v1/v2 PEER dispatch creation/renewal-only. MAP lifetime-zero deletion remains separate and supported.
+- Added a production `ValidatePCPMsg()` runtime regression that asserts the zero-lifetime PEER is rejected, returns EINVAL, and never reaches the external-address/mapping validation stub. Updated the checker to ensure the deletion routine and dispatch references remain absent.
+- RFC 6887 §12.1: https://www.rfc-editor.org/rfc/rfc6887.html#section-12.1
+- Parent main SHA: `9055acb9b07a83956be77b7cda7208ab503fc4b2`. Exact-head config and nft runs for the MAP idempotent deletion commit passed; XY-C1 and NVRAM validation were still running at last poll.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Make PCP MAP deletion idempotent for absent mappings
 
 - RFC 6887 §15.1 requires SUCCESS when a lifetime-zero MAP request deletes a mapping that does not exist. `DeletePCPMap()` previously initialized the result as failure and returned NO_RESOURCES after a complete, error-free search found no matching NAT mapping or IPv6 pinhole.

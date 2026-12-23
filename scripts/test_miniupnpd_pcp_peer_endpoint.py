@@ -132,9 +132,12 @@ typedef struct pcp_info {
     char desc[64];
 } pcp_info_t;
 
+static int mock_external_address_checks;
+
 static int CheckExternalAddress(pcp_info_t *info)
 {
     (void)info;
+    ++mock_external_address_checks;
     return 0;
 }
 
@@ -272,10 +275,29 @@ static void init_validation_info(pcp_info_t *info,
     info->protocol = IPPROTO_TCP;
     info->int_port = 8080;
     info->peer_port = 443;
+    info->lifetime = 3600;
     info->int_ip = internal;
     info->sender_ip = *internal;
     info->mapped_ip = internal;
     info->ext_ip = suggested;
+}
+
+static void test_peer_zero_lifetime_is_rejected_without_mapping_checks(void)
+{
+    struct in6_addr internal, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_validation_info(&info, &internal, &suggested);
+    info.lifetime = 0;
+    mock_external_address_checks = 0;
+
+    errno = 0;
+    assert(ValidatePCPMsg(&info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_REQUEST);
+    assert(errno == EINVAL);
+    assert(mock_external_address_checks == 0);
 }
 
 static void test_peer_remote_port_zero_is_rejected(void)
@@ -665,6 +687,7 @@ static void test_zero_suggested_port_uses_internal_port_on_clean_miss(void)
 
 int main(void)
 {
+    test_peer_zero_lifetime_is_rejected_without_mapping_checks();
     test_peer_remote_port_zero_is_rejected();
     test_peer_zero_protocol_and_internal_port_are_rejected();
     test_peer_zero_internal_port_is_rejected();

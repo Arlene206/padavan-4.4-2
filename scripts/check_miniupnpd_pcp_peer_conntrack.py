@@ -48,7 +48,18 @@ def function_body(source, signature):
     raise AssertionError("unterminated function: " + signature)
 
 
+assert "DeletePCPPeer(" not in PCP
 validator = function_body(PCP, "static int ValidatePCPMsg(")
+peer_lifetime_guard = validator[
+    validator.index("#ifdef PCP_PEER"):validator.index("/* RFC 6887, section 8.2")
+]
+assert "pcp_msg_info->opcode == PCP_OPCODE_PEER" in peer_lifetime_guard
+assert "pcp_msg_info->lifetime == 0" in peer_lifetime_guard
+assert "PCP_ERR_MALFORMED_REQUEST" in peer_lifetime_guard
+assert "zero lifetime cannot delete or shorten a mapping" in peer_lifetime_guard
+assert peer_lifetime_guard.index("return 0;") < validator.index("if (CheckExternalAddress(")
+peer_runner = (ROOT / "scripts/test_miniupnpd_pcp_peer_endpoint.py").read_text()
+assert "test_peer_zero_lifetime_is_rejected_without_mapping_checks();" in peer_runner
 peer_tuple_guard_start = validator.index("#ifdef PCP_PEER")
 peer_tuple_guard_end = validator.index("#endif", peer_tuple_guard_start)
 peer_tuple_guard = validator[peer_tuple_guard_start:peer_tuple_guard_end]
@@ -274,7 +285,6 @@ for test_name in (
 # success value or allow a caller to use an uninitialized address buffer.
 for signature, return_statement in (
     ("static void CreatePCPPeer(", "return;"),
-    ("static void DeletePCPPeer(", "return;"),
     ("static int ValidatePCPMsg(", "return 0;"),
 ):
     body = function_body(PCP, signature)

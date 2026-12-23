@@ -889,89 +889,7 @@ static void CreatePCPPeer(pcp_info_t *pcp_msg_info)
 	       pcp_msg_info->desc);
 }
 
-static void DeletePCPPeer(pcp_info_t *pcp_msg_info)
-{
-	uint16_t iport = pcp_msg_info->int_port;  /* private port */
-	uint16_t rport = pcp_msg_info->peer_port;  /* private port */
-	uint8_t  proto = pcp_msg_info->protocol;
-	char rhost[INET6_ADDRSTRLEN];
-	int index;
 
-	/* remove the requested mapping for this client */
-	unsigned short eport2, iport2, rport2;
-	char iaddr2[INET6_ADDRSTRLEN], rhost2[INET6_ADDRSTRLEN];
-	int proto2;
-	char desc[64];
-	unsigned int timestamp;
-	int address_errno;
-
-	if (pcp_msg_info->is_fw) {
-		pcp_msg_info->result_code = PCP_ERR_UNSUPP_OPCODE;
-		return;
-	}
-
-	if (!inet_n46top((struct in6_addr*)pcp_msg_info->peer_ip,
-			  rhost, sizeof(rhost))) {
-		address_errno = errno ? errno : EIO;
-		syslog(LOG_ERR, "inet_n46top(peer_ip): %s", strerror(address_errno));
-		errno = address_errno;
-		pcp_msg_info->result_code = PCP_ERR_NETWORK_FAILURE;
-		return;
-	}
-
-	for (index = 0; ; index++) {
-		int lookup_result;
-		int lookup_errno;
-
-		desc[0] = '\0';
-		errno = 0;
-		lookup_result = get_peer_rule_by_index(index, 0,
-						       &eport2, iaddr2, sizeof(iaddr2),
-						       &iport2, &proto2,
-						       desc, sizeof(desc),
-						       rhost2, sizeof(rhost2), &rport2,
-						       &timestamp, 0, 0);
-		lookup_errno = errno;
-		if (lookup_result < 0) {
-			if (miniupnpd_redirect_query_is_backend_error(
-				    lookup_result, lookup_errno)) {
-				syslog(LOG_ERR, "PCP PEER: failed to read peer mapping table: %s",
-				       strerror(lookup_errno));
-				pcp_msg_info->result_code = PCP_ERR_NETWORK_FAILURE;
-			} else {
-				syslog(LOG_ERR, "PCP PEER: no matching peer mapping for internal port %hu",
-				       iport);
-				pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES;
-			}
-			return;
-		}
-
-		if((0 == strcmp(iaddr2, pcp_msg_info->mapped_str))
-		   && (0 == strcmp(rhost2, rhost))
-		   && (proto2==proto)
-		   && 0 == strcmp(desc, pcp_msg_info->desc)
-		   && (iport2==iport) && (rport2==rport)) {
-			errno = 0;
-			if (_upnp_delete_redir(eport2, proto2) < 0) {
-				int delete_errno = errno ? errno : EIO;
-				syslog(LOG_ERR, "PCP PEER: failed to remove peer mapping %hu/%d: %s",
-				       eport2, proto2, strerror(delete_errno));
-				pcp_msg_info->result_code =
-					miniupnpd_redirect_query_is_backend_error(-1, delete_errno) ?
-					PCP_ERR_NETWORK_FAILURE : PCP_ERR_NO_RESOURCES;
-			} else {
-				syslog(LOG_INFO, "PCP PEER: %s port %hu peer mapping removed",
-				       proto2==IPPROTO_TCP?"TCP":"UDP", eport2);
-			}
-			return;
-		}
-		if (index == INT_MAX) {
-			errno = EOVERFLOW;
-			pcp_msg_info->result_code = PCP_ERR_NETWORK_FAILURE;
-			return;
-		}
-	}
-}
 #endif /* PCP_PEER */
 
 static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
@@ -1336,6 +1254,19 @@ static int ValidatePCPMsg(pcp_info_t *pcp_msg_info)
 
 #ifdef PCP_PEER
 	/*
+	 * RFC 6887 section 12.1: PEER can create or extend an outbound mapping,
+	 * but cannot reduce its lifetime or delete it with a zero-lifetime request.
+	 */
+	if (pcp_msg_info->opcode == PCP_OPCODE_PEER &&
+	    pcp_msg_info->lifetime == 0) {
+		pcp_msg_info->result_code = PCP_ERR_MALFORMED_REQUEST;
+		errno = EINVAL;
+		syslog(LOG_ERR, "PCP PEER: zero lifetime cannot delete or shorten a mapping");
+		errno = EINVAL;
+		return 0;
+	}
+
+	/*
 	 * RFC 6887 section 12.1 requires the protocol, internal port, and
 	 * remote peer port in a PEER request to be nonzero. Reject malformed
 	 * tuples before address checks or any mapping/firewall operation.
@@ -1518,11 +1449,7 @@ static int processPCPRequest(void * req, int req_size, pcp_info_t *pcp_msg_info)
 			parsePCPOptions(req, remainingSize, pcp_msg_info);
 
 			if (ValidatePCPMsg(pcp_msg_info)) {
-				if (pcp_msg_info->lifetime == 0) {
-					DeletePCPPeer(pcp_msg_info);
-				} else {
-					CreatePCPPeer(pcp_msg_info);
-				}
+				CreatePCPPeer(pcp_msg_info);
 			} else {
 				syslog(LOG_ERR, "PCP: Invalid PCP v1 PEER message.");
 				 return pcp_msg_info->result_code;
@@ -1596,11 +1523,7 @@ static int processPCPRequest(void * req, int req_size, pcp_info_t *pcp_msg_info)
 			parsePCPOptions(req, remainingSize, pcp_msg_info);
 
 			if (ValidatePCPMsg(pcp_msg_info)) {
-				if (pcp_msg_info->lifetime == 0) {
-					DeletePCPPeer(pcp_msg_info);
-				} else {
-					CreatePCPPeer(pcp_msg_info);
-				}
+				CreatePCPPeer(pcp_msg_info);
 			} else {
 				syslog(LOG_ERR, "PCP: Invalid PCP v2 PEER message.");
 			}
