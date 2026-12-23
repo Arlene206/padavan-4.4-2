@@ -38,6 +38,7 @@
 #include "../upnpglobalvars.h"
 
 #include "nftnlrdr_misc.h"
+#include "../netfilter/iptcrdr_capacity_policy.h"
 
 #ifdef DEBUG
 #define d_printf(x) do { printf x; } while (0)
@@ -411,18 +412,36 @@ get_portmappings_in_range(unsigned short startport, unsigned short endport,
 		    p->eport <= endport) {
 
 			if (*number >= capacity) {
-				tmp = realloc(array, 
-					      sizeof(unsigned short)*capacity);
-				if (tmp == NULL) {
+				size_t next_capacity;
+				int saved_errno;
+
+				if (miniupnpd_portmapping_capacity_next(
+						(unsigned int)capacity, &next_capacity) != 0) {
+					saved_errno = errno ? errno : EOVERFLOW;
 					syslog(LOG_ERR,
-					       "get_portmappings_in_range(): "
-					       "realloc(%u) error",
-					       (unsigned)sizeof(unsigned short)*capacity);
+					       "get_portmappings_in_range(): capacity overflow");
 					*number = 0;
 					free(array);
-					return NULL;   
+					array = NULL;
+					errno = saved_errno;
+					break;
+				}
+
+				tmp = realloc(array, sizeof(unsigned short) * next_capacity);
+				if (tmp == NULL) {
+					saved_errno = errno ? errno : ENOMEM;
+					syslog(LOG_ERR,
+					       "get_portmappings_in_range(): "
+					       "realloc(%lu) error",
+					       (unsigned long)(sizeof(unsigned short) * next_capacity));
+					*number = 0;
+					free(array);
+					array = NULL;
+					errno = saved_errno;
+					break;
 				}
 				array = tmp;
+				capacity = (uint32_t)next_capacity;
 			}
 			array[*number] = p->eport;
 			(*number)++;
