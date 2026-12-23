@@ -138,11 +138,12 @@ rule_cleanup = function_body(REDIRECT, "get_upnp_rules_state_list(int max_rules_
 assert "errno = 0;" in rule_cleanup
 rule_clock_guard = "if (miniupnpd_lease_time_to_uint(time(NULL), &current_time) != 0)"
 assert rule_clock_guard in rule_cleanup
-rule_scan = rule_cleanup.index("for (;;)")
-assert "get_redirect_rule_by_index(i" in rule_cleanup[rule_scan:]
-assert rule_cleanup.index("errno = 0;", rule_scan) < rule_cleanup.index(
-    "get_redirect_rule_by_index(i", rule_scan
+rule_cleanup_compact = " ".join(rule_cleanup.split())
+rule_scan = rule_cleanup_compact.index("for (;;)")
+lookup_call = rule_cleanup_compact.index(
+    "lookup_result = get_redirect_rule_by_index(", rule_scan
 )
+assert rule_cleanup_compact.index("errno = 0;", rule_scan) < lookup_call
 clock_failure = rule_cleanup[rule_cleanup.index(rule_clock_guard):rule_scan]
 assert rule_cleanup.index("errno = 0;") < rule_cleanup.index(rule_clock_guard) < rule_scan
 assert "saved_errno = errno ? errno : EIO;" in clock_failure

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify nftables rule caches reserve and preserve their NULL sentinels."""
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -191,10 +192,14 @@ assert expiry.index("snapshot_failed || allocation_failed") < expiry.index(
 )
 for lookup_name in ("get_redirect_rule_by_index", "get_peer_rule_by_index"):
     lookup_at = expiry.index(f"lookup_result = {lookup_name}(")
-    failure_at = expiry.index(
-        "miniupnpd_redirect_query_is_backend_error(lookup_result, errno)",
-        lookup_at,
+    failure_match = re.search(
+        r"miniupnpd_redirect_query_is_backend_error\(\s*lookup_result,\s*errno\s*\)",
+        expiry[lookup_at:],
     )
+    assert failure_match is not None, (
+        f"{lookup_name} must distinguish a backend error from an absent rule"
+    )
+    failure_at = lookup_at + failure_match.start()
     break_at = expiry.index("break;", failure_at)
     failure_block = expiry[failure_at:break_at]
     assert "snapshot_failed = 1;" in failure_block
