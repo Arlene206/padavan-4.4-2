@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
 SOURCE = (BASE / "netfilter_nft/nftnlrdr_misc.c").read_text()
 POLICY = (BASE / "netfilter_nft/nftnlrdr_rule_policy.h").read_text()
+EXPR_POLICY = (BASE / "netfilter_nft/nftnlrdr_expr_policy.h").read_text()
 
 
 def function_body(source, signature):
@@ -48,4 +49,15 @@ assert "nft_rule_free(t);" in body
 assert body.index("miniupnpd_nft_userdata_dup") < body.index("nft_rule_free(t)")
 assert body.index("free(r->desc)") < body.index("free(r);")
 assert "MNL_CB_ERROR" in body
-print("MiniUPnP nftables rule callback ownership source contract: PASS")
+
+expr_policy = " ".join(EXPR_POLICY.split())
+assert "name != NULL && name[0] !=" in expr_policy
+expr_cb = " ".join(function_body(
+    SOURCE, "rule_expr_cb(struct nft_rule_expr *e, void *data)"
+).split())
+assert "miniupnpd_nft_expr_name_is_valid(attr_name)" in expr_cb
+assert expr_cb.index("miniupnpd_nft_expr_name_is_valid") < expr_cb.index("strncmp(")
+assert "return MNL_CB_ERROR;" in expr_cb
+assert "if (rule_expr_cb(expr, r) != MNL_CB_OK)" in body
+assert body.index("rule_expr_cb(expr, r) != MNL_CB_OK") < body.index("goto cleanup;")
+print("MiniUPnP nftables rule callback ownership and expression validation source contract: PASS")

@@ -35,6 +35,7 @@
 #include "nftnlrdr_misc.h"
 #include "nftnlrdr_cache_policy.h"
 #include "nftnlrdr_rule_policy.h"
+#include "nftnlrdr_expr_policy.h"
 #include "nftnlrdr_lookup_policy.h"
 #include "../macros.h"
 #include "../upnpglobalvars.h"
@@ -462,6 +463,11 @@ rule_expr_cb(struct nft_rule_expr *e, void *data)
 	const char *attr_name = nft_rule_expr_get_str(e, 
 						      NFT_RULE_EXPR_ATTR_NAME);
 
+	if (!miniupnpd_nft_expr_name_is_valid(attr_name)) {
+		syslog(LOG_ERR, "nft rule callback: expression has no name");
+		return MNL_CB_ERROR;
+	}
+
 	if (strncmp("cmp", attr_name, sizeof("cmp")) == 0) {
 		parse_rule_cmp(e, r);
 	} else if (strncmp("nat", attr_name, sizeof("nat")) == 0) {
@@ -581,8 +587,12 @@ table_cb(const struct nlmsghdr *nlh, void *data)
 		callback_status = MNL_CB_ERROR;
 		goto cleanup;
 	}
-	while ((expr = nft_rule_expr_iter_next(itr)) != NULL)
-		rule_expr_cb(expr, r);
+	while ((expr = nft_rule_expr_iter_next(itr)) != NULL) {
+		if (rule_expr_cb(expr, r) != MNL_CB_OK) {
+			callback_status = MNL_CB_ERROR;
+			goto cleanup;
+		}
+	}
 	nft_rule_expr_iter_destroy(itr);
 	itr = NULL;
 
