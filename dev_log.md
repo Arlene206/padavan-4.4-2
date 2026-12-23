@@ -1,3 +1,11 @@
+## 2026-12-23 — Correct pinhole description regression NUL literals
+
+- Reviewed the committed pinhole description regression before its first exact-head run and corrected two C test literals that had been over-escaped, so the truncation assertion compares the actual terminating NUL and the one-byte case compares against the NUL character.
+- Production helper and backend integration are unchanged; rerun the exact-SHA MiniUPnP test on this commit.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Make IPv6 pinhole description copies length-safe
 
 - `find_pinhole()` and `get_pinhole_info()` accepted signed caller capacities and passed them directly to `strncpy()`. Negative lengths converted to very large `size_t` values, while descriptions filling the destination exactly could be returned without a terminating NUL.

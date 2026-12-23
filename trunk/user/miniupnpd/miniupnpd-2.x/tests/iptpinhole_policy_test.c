@@ -179,7 +179,7 @@ test_description_copy_truncates_and_terminates(void)
 	assert(miniupnpd_pinhole_copy_description(guarded.text,
 	                                          sizeof(guarded.text),
 	                                          "abcdef") == 0);
-	assert(memcmp(guarded.text, "abcd\\0", sizeof(guarded.text)) == 0);
+	assert(memcmp(guarded.text, "abcd\0", sizeof(guarded.text)) == 0);
 	assert(guarded.before == 0xa5);
 	assert(guarded.after == 0xa5);
 }
@@ -202,7 +202,7 @@ test_description_copy_exact_fit_and_small_capacity(void)
 
 	memset(guarded.text, 0xa5, sizeof(guarded.text));
 	assert(miniupnpd_pinhole_copy_description(guarded.text, 1, "x") == 0);
-	assert(guarded.text[0] == '\\0');
+	assert(guarded.text[0] == '\0');
 	assert(guarded.after == 0x5a);
 }
 
