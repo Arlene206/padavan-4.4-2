@@ -34,6 +34,7 @@
 
 #include "nftnlrdr_misc.h"
 #include "nftnlrdr_cache_policy.h"
+#include "nftnlrdr_rule_policy.h"
 #include "../macros.h"
 #include "../upnpglobalvars.h"
 
@@ -482,72 +483,136 @@ rule_expr_cb(struct nft_rule_expr *e, void *data)
 static int
 table_cb(const struct nlmsghdr *nlh, void *data)
 {
-	struct nft_rule *t;
+	struct nft_rule *t = NULL;
 	uint32_t len;
 	struct nft_rule_expr *expr;
-	struct nft_rule_expr_iter *itr;
-	rule_t *r;
-	char *chain;
+	struct nft_rule_expr_iter *itr = NULL;
+	rule_t *r = NULL;
+	const char *chain;
+	const char *table;
+	const void *attr_data;
+	int callback_status = MNL_CB_OK;
 	UNUSED(data);
 
-	r = malloc(sizeof(rule_t)); 
+	r = calloc(1, sizeof(*r));
+	if (r == NULL) {
+		syslog(LOG_ERR, "nft rule callback: rule allocation failed");
+		return MNL_CB_ERROR;
+	}
 
-	memset(r, 0, sizeof(rule_t));
 	t = nft_rule_alloc();
 	if (t == NULL) {
-		perror("OOM");
-		goto err;
+		syslog(LOG_ERR, "nft rule callback: nft_rule_alloc failed");
+		callback_status = MNL_CB_ERROR;
+		goto cleanup;
 	}
 
 	if (nft_rule_nlmsg_parse(nlh, t) < 0) {
-		perror("nft_rule_nlmsg_parse");
-		goto err_free;
+		syslog(LOG_ERR, "nft rule callback: nft_rule_nlmsg_parse failed");
+		callback_status = MNL_CB_ERROR;
+		goto cleanup;
 	}
 
-	chain = (char *)nft_rule_attr_get_data(t, NFT_RULE_ATTR_CHAIN, &len);
+	len = 0;
+	chain = (const char *)nft_rule_attr_get_data(t, NFT_RULE_ATTR_CHAIN, &len);
+	if (chain == NULL) {
+		syslog(LOG_ERR, "nft rule callback: missing chain attribute");
+		callback_status = MNL_CB_ERROR;
+		goto cleanup;
+	}
 	if (strcmp(chain, miniupnpd_nft_nat_chain) != 0 &&
 	    strcmp(chain, miniupnpd_nft_peer_chain) != 0 &&
 	    strcmp(chain, miniupnpd_nft_forward_chain) != 0) {
-		goto rule_skip;
+		goto cleanup;
 	}
 
-	r->table = strdup(
-		(char *)nft_rule_attr_get_data(t, NFT_RULE_ATTR_TABLE, &len));
+	len = 0;
+	table = (const char *)nft_rule_attr_get_data(t, NFT_RULE_ATTR_TABLE, &len);
+	if (table == NULL) {
+		syslog(LOG_ERR, "nft rule callback: missing table attribute");
+		callback_status = MNL_CB_ERROR;
+		goto cleanup;
+	}
+	r->table = strdup(table);
 	r->chain = strdup(chain);
-	r->family = *(uint32_t*)nft_rule_attr_get_data(t, NFT_RULE_ATTR_FAMILY,
-						       &len);
-	r->desc = (char *)nft_rule_attr_get_data(t, NFT_RULE_ATTR_USERDATA,
-						 &len);
-	r->handle = *(uint32_t*)nft_rule_attr_get_data(t,
-						       NFT_RULE_ATTR_HANDLE,
-						       &len);
+	if (r->table == NULL || r->chain == NULL) {
+		syslog(LOG_ERR, "nft rule callback: table/chain allocation failed");
+		callback_status = MNL_CB_ERROR;
+		goto cleanup;
+	}
+
+	len = 0;
+	attr_data = nft_rule_attr_get_data(t, NFT_RULE_ATTR_FAMILY, &len);
+	if (attr_data == NULL || len < sizeof(r->family)) {
+		syslog(LOG_ERR, "nft rule callback: invalid family attribute");
+		callback_status = MNL_CB_ERROR;
+		goto cleanup;
+	}
+	memcpy(&r->family, attr_data, sizeof(r->family));
+
+	len = 0;
+	attr_data = nft_rule_attr_get_data(t, NFT_RULE_ATTR_USERDATA, &len);
+	if (attr_data != NULL &&
+	    miniupnpd_nft_userdata_dup(attr_data, (size_t)len, &r->desc) != 0) {
+		syslog(LOG_ERR, "nft rule callback: userdata allocation failed");
+		callback_status = MNL_CB_ERROR;
+		goto cleanup;
+	}
+
+	len = 0;
+	attr_data = nft_rule_attr_get_data(t, NFT_RULE_ATTR_HANDLE, &len);
+	if (attr_data == NULL || len < sizeof(r->handle)) {
+		syslog(LOG_ERR, "nft rule callback: invalid handle attribute");
+		callback_status = MNL_CB_ERROR;
+		goto cleanup;
+	}
+	memcpy(&r->handle, attr_data, sizeof(r->handle));
+
 	if (strcmp(r->table, NFT_TABLE_NAT) == 0) {
 		r->type = RULE_NAT;
 	} else if (strcmp(r->table, NFT_TABLE_FILTER) == 0) {
 		r->type = RULE_FILTER;
-	} 
-	if (strcmp(r->chain, miniupnpd_nft_peer_chain) == 0) {
-		rule_list_peer_length++;
 	}
 
 	itr = nft_rule_expr_iter_create(t);
-
-	while ((expr = nft_rule_expr_iter_next(itr)) != NULL) {
+	if (itr == NULL) {
+		syslog(LOG_ERR, "nft rule callback: expression iterator allocation failed");
+		callback_status = MNL_CB_ERROR;
+		goto cleanup;
+	}
+	while ((expr = nft_rule_expr_iter_next(itr)) != NULL)
 		rule_expr_cb(expr, r);
-	}
+	nft_rule_expr_iter_destroy(itr);
+	itr = NULL;
 
-	if (r->type == RULE_NONE) {
+	if (r->type == RULE_NONE)
+		goto cleanup;
+
+	if (rule_list_length == UINT32_MAX ||
+	    (strcmp(r->chain, miniupnpd_nft_peer_chain) == 0 &&
+	     rule_list_peer_length == UINT32_MAX)) {
+		syslog(LOG_ERR, "nft rule callback: rule counter overflow");
+		callback_status = MNL_CB_ERROR;
+		goto cleanup;
+	}
+	if (strcmp(r->chain, miniupnpd_nft_peer_chain) == 0)
+		rule_list_peer_length++;
+	LIST_INSERT_HEAD(&head, r, entry);
+	rule_list_length++;
+	r = NULL;
+
+cleanup:
+	if (itr != NULL)
+		nft_rule_expr_iter_destroy(itr);
+	if (r != NULL) {
+		free(r->desc);
+		free(r->table);
+		free(r->chain);
 		free(r);
-	} else {
-		LIST_INSERT_HEAD(&head, r, entry);
-		rule_list_length++;
 	}
-
-rule_skip:
-err_free:
-	nft_rule_free(t);
-err:
-	return MNL_CB_OK;
+	if (t != NULL)
+		nft_rule_free(t);
+	return callback_status;
 }
 
 static int
