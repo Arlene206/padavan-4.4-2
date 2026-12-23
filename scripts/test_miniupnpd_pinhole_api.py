@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""ASan/UBSan regression for NULL arguments to the production pinhole API."""
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/upnppinhole.c").read_text()
+
+
+def function_body(source, signature):
+    pos = source.index(signature)
+    brace = source.index("{", pos)
+    depth, state, index = 0, "code", brace
+    while index < len(source):
+        ch = source[index]
+        nxt = source[index + 1] if index + 1 < len(source) else ""
+        if state == "code":
+            if ch == '"': state = "string"
+            elif ch == "'": state = "char"
+            elif ch == "/" and nxt == "*": state = "block"; index += 1
+            elif ch == "/" and nxt == "/": state = "line"; index += 1
+            elif ch == "{": depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0: return source[brace:index + 1]
+        elif state in ("string", "char"):
+            if ch == "\\": index += 1
+            elif state == "string" and ch == '"': state = "code"
+            elif state == "char" and ch == "'": state = "code"
+        elif state == "block" and ch == "*" and nxt == "/": state = "code"; index += 1
+        elif state == "line" and ch == "\n": state = "code"
+        index += 1
+    raise AssertionError("unterminated function")
+
+
+BODY = function_body(TEXT, "upnp_add_inboundpinhole(const char * raddr,")
+COMPACT = " ".join(BODY.split())
+assert "if (!iaddr || !uid) return -4;" in COMPACT
+assert COMPACT.index("if (!iaddr || !uid)") < COMPACT.index("inet_pton(")
+assert COMPACT.index("if (!iaddr || !uid)") < COMPACT.index("*uid = upnp_find_inboundpinhole(")
+
+C = r"""
+#include <assert.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <stdio.h>
+#include <string.h>
+#include <syslog.h>
+#define USE_NETFILTER 1
+const char *ext_if_name = "wan0";
+static int finds, updates, adds, expiries;
+static int find_result, update_result, add_result, expiry_result;
+static unsigned int lease_seen, expiry_seen;
+static unsigned short port_seen;
+static int proto_seen;
+static char iface_seen[32];
+
+int upnp_find_inboundpinhole(const char *, unsigned short, const char *,
+                             unsigned short, int, char *, int, unsigned int *);
+int upnp_update_inboundpinhole(unsigned short, unsigned int);
+int miniupnpd_lease_expiry_now(unsigned int, unsigned int *);
+int add_pinhole(const char *, const char *, unsigned short, const char *,
+                unsigned short, int, const char *, unsigned int);
+
+int upnp_find_inboundpinhole(const char *r, unsigned short rp, const char *i,
+                             unsigned short ip, int p, char *d, int dl,
+                             unsigned int *lt)
+{
+    (void)r; (void)rp; (void)i; (void)ip; (void)p; (void)d; (void)dl; (void)lt;
+    ++finds; return find_result;
+}
+int upnp_update_inboundpinhole(unsigned short uid, unsigned int lease)
+{
+    (void)uid; (void)lease; ++updates; return update_result;
+}
+int miniupnpd_lease_expiry_now(unsigned int lease, unsigned int *expiry)
+{
+    ++expiries; lease_seen = lease;
+    if (expiry_result) return expiry_result;
+    *expiry = 54321; return 0;
+}
+int add_pinhole(const char *ifname, const char *r, unsigned short rp,
+                const char *i, unsigned short ip, int proto,
+                const char *desc, unsigned int expiry)
+{
+    (void)r; (void)rp; (void)i; (void)desc; ++adds;
+    strncpy(iface_seen, ifname, sizeof(iface_seen)-1);
+    iface_seen[sizeof(iface_seen)-1] = '\0';
+    port_seen = ip; proto_seen = proto; expiry_seen = expiry;
+    return add_result;
+}
+int upnp_add_inboundpinhole(const char *raddr, unsigned short rport,
+                            const char *iaddr, unsigned short iport,
+                            int proto, char *desc, unsigned int leasetime,
+                            int *uid)
+""" + BODY + r"""
+
+static void reset(void)
+{
+    finds = updates = adds = expiries = 0;
+    find_result = -2; update_result = 0; add_result = 77; expiry_result = 0;
+    lease_seen = expiry_seen = 0; port_seen = 0; proto_seen = 0;
+    memset(iface_seen, 0, sizeof(iface_seen));
+}
+int main(void)
+{
+    int uid = 0;
+    reset();
+    assert(upnp_add_inboundpinhole("::1", 0, NULL, 80, IPPROTO_TCP,
+                                   "test", 60, &uid) == -4);
+    assert(finds == 0 && expiries == 0 && adds == 0);
+    reset();
+    assert(upnp_add_inboundpinhole("::1", 0, "2001:db8::2", 80,
+                                   IPPROTO_TCP, "test", 60, NULL) == -4);
+    assert(finds == 0 && expiries == 0 && adds == 0);
+    reset();
+    find_result = 15;
+    assert(upnp_add_inboundpinhole("::1", 1234, "2001:db8::2", 80,
+                                   IPPROTO_TCP, "test", 90, &uid) == 1);
+    assert(uid == 15 && finds == 1 && updates == 1 && adds == 0);
+    reset();
+    assert(upnp_add_inboundpinhole("::1", 1234, "2001:db8::2", 8080,
+                                   IPPROTO_UDP, "test", 300, &uid) == 1);
+    assert(uid == 77 && finds == 1 && expiries == 1 && adds == 1);
+    assert(lease_seen == 300 && expiry_seen == 54321);
+    assert(port_seen == 8080 && proto_seen == IPPROTO_UDP);
+    assert(strcmp(iface_seen, "wan0") == 0);
+    reset();
+    expiry_result = -1;
+    assert(upnp_add_inboundpinhole("::1", 1234, "2001:db8::2", 8080,
+                                   IPPROTO_UDP, "test", 300, &uid) == -2);
+    assert(finds == 1 && expiries == 1 && adds == 0);
+    puts("MiniUPnP IPv6 pinhole API argument regression: PASS");
+    return 0;
+}
+"""
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="miniupnp-pinhole-api-") as temp:
+        cfile = Path(temp) / "test.c"
+        binary = Path(temp) / "test"
+        cfile.write_text(C)
+        subprocess.run(
+            [os.environ.get("CC", "cc"), "-std=gnu89", "-Wall", "-Wextra",
+             "-Werror", "-fsanitize=address,undefined",
+             "-fno-omit-frame-pointer", str(cfile), "-o", str(binary)],
+            cwd=ROOT, check=True,
+        )
+        env = os.environ.copy()
+        env["ASAN_OPTIONS"] = "detect_leaks=1:abort_on_error=1"
+        env["UBSAN_OPTIONS"] = "halt_on_error=1"
+        subprocess.run([str(binary)], cwd=ROOT, env=env, check=True)
+
+
+if __name__ == "__main__":
+    main()

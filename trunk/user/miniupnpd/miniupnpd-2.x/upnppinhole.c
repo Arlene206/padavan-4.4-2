@@ -126,6 +126,10 @@ upnp_add_inboundpinhole(const char * raddr,
 #endif
 	struct in6_addr address;
 
+	/* Both arguments are dereferenced below; reject missing API inputs first. */
+	if (!iaddr || !uid)
+		return -4;
+
 	r = inet_pton(AF_INET6, iaddr, &address);
 	if(r <= 0) {
 		syslog(LOG_ERR, "inet_pton(%d, %s, %p) FAILED",

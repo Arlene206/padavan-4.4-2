@@ -1,3 +1,11 @@
+## 2026-12-23 — Reject NULL pointers in IPv6 pinhole API wrapper
+
+- upnp_add_inboundpinhole() passed iaddr directly to inet_pton() and unconditionally dereferenced the caller's uid output pointer. A NULL address or NULL output pointer could crash the daemon instead of returning the documented invalid-argument result (-4).
+- Added a guard before address parsing, duplicate lookup, lease calculation or firewall effects. RemoteHost remains optional for wildcard mappings; description semantics are unchanged.
+- Added a GNU89 ASan/UBSan harness that extracts and executes the production wrapper, covering both NULL cases, existing-rule lease update, new-rule installation and lease-expiry failure. Registered source and test under push/pull_request path filters.
+- THIS COMMIT.
+
+---
 ## 2026-12-23 — Refresh cross-session execution checkpoint
 
 - Replaced the stale handoff that pointed the next session at the superseded 1563a4275c39ce3911a7c8ad0d2cccb7e10a9408 baseline. The new checkpoint records source baseline 09bcf1bb2038504d29483524d90688e2aeedbf9f, the frozen backup SHA, completed exact-head MiniUPnP regressions, the AI handoff validator failure being addressed, and the distinct SHA/status boundaries for the pending XY-C1 and NVRAM runs.
