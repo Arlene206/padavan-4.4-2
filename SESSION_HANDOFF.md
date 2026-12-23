@@ -1,16 +1,16 @@
 ## 2026-12-23 Lease replay errno isolation
 
-- Parent main: `6bebc692de66ccde4a2936d686bd635d4b08f189` (includes concurrent nft builder OOM commit); this atomic source/checker update: THIS COMMIT.
+- Parent main: `6bebc692de66ccde4a2936d686bd635d4b08f189` (includes concurrent nft builder OOM commit); this atomic source/checker update: 6bebc692de66ccde4a2936d686bd635d4b08f189.
 - Exact parent `4d966c9` config run #51389261482 passed the lease-file serialization C test, lease persistence checker and corrected lease replay checker. HTTPD #51389261609 and AI handoff #51389261315 passed; XY-C1 #51389261396 was still in progress at last poll.
 - Additional errno defect on the replay path: a normal absent-rule lookup leaves `errno=ENOENT`; if a subsequent backend `add_redirect_rule2()` failure does not set errno, replay could misreport that stale ENOENT. The filter-add failure path also ran compensating deletion without saving/restoring the original error.
 - `upnp_redirect_internal()` now clears errno before each backend add, normalizes missing backend errno to EIO with the already-tested `miniupnpd_record_first_failure_errno()`, and restores the first filter-add errno after rollback. The existing GNU89/ASan/UBSan cleanup-policy regression already tests the normalizer; the lease persistence source checker guards call ordering and error restoration.
-- Next: inspect exact Actions for THIS COMMIT, require the config regression to pass its existing C cleanup-policy test plus extended source checker; continue while unrelated firmware workflows are pending.
+- Next: inspect exact Actions for 6bebc692de66ccde4a2936d686bd635d4b08f189, require the config regression to pass its existing C cleanup-policy test plus extended source checker; continue while unrelated firmware workflows are pending.
 
 ---
 
 ## 2026-12-24 接力更新（nft builder OOM 错误传播）
 
-- 父提交：4d966c9550f77ad644c88986a319411884c8e94c；本次原子提交：THIS COMMIT。
+- 父提交：4d966c9550f77ad644c88986a319411884c8e94c；本次原子提交：6bebc692de66ccde4a2936d686bd635d4b08f189。
 - 明确缺陷：nftables `expr_add_payload/cmp/meta`、immediate register、`expr_add_nat` 和 SNAT/DNAT/filter/delete rule 构造器，在 libnftnl allocator 返回 NULL 时调用 `exit(EXIT_FAILURE)`，会因单次映射操作的短暂内存不足杀死整个 miniupnpd。
 - 现改为状态返回：表达式 helper 在分配前清除 stale errno，失败时按 ENOMEM 兜底并保留日志错误；`expr_add_nat` 任一寄存器表达式失败即停止。rule builder 检查每次 helper 返回值，释放 partial rule、保留 errno 后返回 NULL；保留父版本 `miniupnpd_nft_null_rule_errno()` 的错误映射。
 - 新增 `scripts/test_miniupnpd_nft_builder_oom.py`：提取生产 helper，按 allocation 序号注入 ENOMEM，在 GNU89 -Werror + ASan/UBSan 验证全部表达式分配失败、成功顺序、partial cleanup 和 errno 被日志/free 改写时的恢复；新增 source contract，config workflow 同步添加路径与步骤。本次 exact SHA Actions 待复核。
@@ -20,42 +20,42 @@
 ---
 ## 2026-12-23 Lease replay checker follow-up
 
-- Parent main: `2bcf744a37257472b2b2fd05274a226bd0c077b8`; this atomic checker correction: THIS COMMIT.
+- Parent main: `2bcf744a37257472b2b2fd05274a226bd0c077b8`; this atomic checker correction: 6bebc692de66ccde4a2936d686bd635d4b08f189.
 - Exact parent MiniUPnP config run `#51389012556` ran all C policy regressions and the lease persistence checker successfully, then failed in `scripts/check_miniupnpd_lease_reload.py`: the new ordering assertion looked for the misspelled symbol `lease_file_replay_stage_publish` instead of production `miniupnpd_lease_replay_stage_publish`. This was a checker-only failure; no production compile/test failure was reported.
-- Corrected the assertion to match the actual helper name. The lease replay C policy test on parent SHA passed under GNU89 with ASan/UBSan; exact config workflow must rerun on THIS COMMIT before claiming the source checker PASS.
+- Corrected the assertion to match the actual helper name. The lease replay C policy test on parent SHA passed under GNU89 with ASan/UBSan; exact config workflow must rerun on 6bebc692de66ccde4a2936d686bd635d4b08f189 before claiming the source checker PASS.
 - Other exact parent actions at last poll: process inventory and text-policy PASS; nft callback and native nft build still IN_PROGRESS; XY-C1 and NVRAM still IN_PROGRESS.
-- Next: poll exact Actions for THIS COMMIT and repair any real failure. Preserve the lease replay source fix from `2bcf744a37257472b2b2fd05274a226bd0c077b8`.
+- Next: poll exact Actions for 6bebc692de66ccde4a2936d686bd635d4b08f189 and repair any real failure. Preserve the lease replay source fix from `2bcf744a37257472b2b2fd05274a226bd0c077b8`.
 
 ---
 
 ## 2026-12-23 Lease replay: retain the last complete snapshot on backend failure
 
-- Parent main: `4fd67086f8d36c1b0bed0bd0e6a72f5b8a52a8d4`; this atomic commit: THIS COMMIT.
+- Parent main: `4fd67086f8d36c1b0bed0bd0e6a72f5b8a52a8d4`; this atomic commit: 6bebc692de66ccde4a2936d686bd635d4b08f189.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
 - Confirmed exact-head nft callback run `#51388354462` PASS, including the full native `make -f Makefile.linux_nft miniupnpd` build, GNU89 builder regression and callback source checker. MiniUPnP atomic config run `#51388354745`, HTTPD `#51388355289`, process inventory `#51388354565`, and AI handoff `#51388354911` also completed PASS on parent SHA. NVRAM `#51388354710` and XY-C1 firmware `#51388354608` were still running at last poll.
 - Found a lease-replay data-loss defect: `reload_from_lease_file()` logged `upnp_redirect() == -1` (backend/restore failure) but continued and published the newly staged lease file. Because the stage starts empty, the failed entry and any later records were dropped from the persistent snapshot. A transient firewall/netlink failure could therefore permanently lose a valid lease.
 - Replay now treats only result `-1` as a backend failure: capture errno (fallback EIO), abort/discard staging, and keep the original complete lease file. Known return codes `-2` (already redirected), `-3` (permission rejected), and `-4` (port occupied) retain their established pruning/handling behavior.
 - Added a GNU89 policy regression for all five result classes and source-checker assertions for the error capture + abort-before-publish contract. Existing config-stability workflow already includes both test and checker paths/steps.
-- Native policy test and exact Actions for THIS COMMIT remain to be checked; no claims about firmware runtime are made.
+- Native policy test and exact Actions for 6bebc692de66ccde4a2936d686bd635d4b08f189 remain to be checked; no claims about firmware runtime are made.
 - Next: inspect exact-SHA MiniUPnP config regression and run exact-SHA XY-C1/NVRAM final states; repair genuine failures. Continue lease/firewall cross-table review only where new evidence exists.
 
 ---
 
 ## 2026-12-23 Live checkpoint — nft rule-builder NULL errno
 
-- Parent main: `bdc20720bb4fafa80e03022273ff0d13f5396cd5`; this atomic commit: THIS COMMIT.
+- Parent main: `bdc20720bb4fafa80e03022273ff0d13f5396cd5`; this atomic commit: 6bebc692de66ccde4a2936d686bd635d4b08f189.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
 - Startup recovery confirmed live `main` and the frozen backup. Exact-head MiniUPnP atomic configuration run `#51387830146` on parent `bdc20720bb4fafa80e03022273ff0d13f5396cd5` completed successfully; process inventory `#51387830241` passed. At last observation, NVRAM `#51387830544`, XY-C1 firmware `#51387830103`, and HTTPD `#51387830327` were still in progress.
 - Audited all nft rule-builder paths. `rule_set_snat()`, `rule_set_dnat()`, and `rule_set_filter()` can return NULL for rejected family/protocol/interface inputs. The common `nft_send_request_flags()` already rejected NULL before dereferencing it, so no NULL dereference was established; however, it overwrote the builder's specific `EAFNOSUPPORT`, `EPROTONOSUPPORT`, or `ENODEV` with `EINVAL`. The guard now preserves the builder errno and uses `EINVAL` only when errno is unset.
 - Extended `nftnlrdr_builder_policy_test.c` with errno-preservation cases and `check_miniupnpd_nft_rule_callback.py` with source-contract checks. The workflow already compiles this test with GNU89, `-Werror`, ASan and UBSan, and already runs the checker; its path filters already include these files.
-- Local host test: GNU89 `-Wall -Wextra -Werror` with ASan/UBSan passed. The native nftables Makefile build and exact-head Actions for THIS COMMIT are not yet verified; do not infer them from earlier SHA results.
+- Local host test: GNU89 `-Wall -Wextra -Werror` with ASan/UBSan passed. The native nftables Makefile build and exact-head Actions for 6bebc692de66ccde4a2936d686bd635d4b08f189 are not yet verified; do not infer them from earlier SHA results.
 - Next first action: inspect exact-head `miniupnpd-nft-callback-stability` and require the complete `Makefile.linux_nft` build, builder policy regression, and callback source checker to pass. If any step fails, inspect the job log and repair that failure; meanwhile continue independent MiniUPnP/NAT-PMP source work.
 
 ---
 
 ## 2026-12-24 接力更新（修正 IPTC errno 测试 mock 分支）
 
-- 父提交：9b180b6d9557360cdc7977982e3c056259f9a562；本次 harness 修正提交：THIS COMMIT。
+- 父提交：9b180b6d9557360cdc7977982e3c056259f9a562；本次 harness 修正提交：6bebc692de66ccde4a2936d686bd635d4b08f189。
 - exact config run #51386779126 在 `scripts/test_miniupnpd_iptc_errno.py` 连接阶段失败：legacy IPTC handle 变体缺 `iptc_replace_entry` 定义，链接报 undefined reference。原因是新增的 pointer-to-handle mock 被错误插入 `#ifdef IPTABLES_143`，而不是 `#else`。
 - 已将 pointer-to-handle 版本移到 legacy `#else` 区域；value-handle 版本留在 `IPTABLES_143`。生产代码 errno 修复与 source checker 未导致本次失败。需要在新 SHA 验证两种变体实际编译运行。
 - 9b180 exact push 的其它 workflows 当时仍 queued/in_progress，尤其 XY-C1 与 process inventory；本提交完成后回查精确 SHA。
@@ -65,7 +65,7 @@
 ---
 ## 2026-12-24 接力更新（IPTC 正向 update errno 保留）
 
-- 父提交：1612a21c01697c1c4a884437b548fa81dea2d387；本次原子提交：THIS COMMIT。
+- 父提交：1612a21c01697c1c4a884437b548fa81dea2d387；本次原子提交：6bebc692de66ccde4a2936d686bd635d4b08f189。
 - 新缺陷：`update_rule_and_commit()` 在 iptc_init/replace/commit 失败时先调用 `iptc_strerror()` 与 `syslog()`，随后 `iptc_free()`；这些调用可能改写 errno。与已保护的 delete/insert/append helper 不同，该 update helper 没有捕获并还原错误，可能使 NAT-PMP 获得无关错误码。
 - 现在分别在 init、replace、commit 失败分支即时保存 errno（无 errno 失败规范化为 EIO），诊断结束后在 return 前还原。`scripts/test_miniupnpd_iptc_errno.py` 增加 production helper 注入测试，覆盖 init/replace/commit、errno=0 和 success，并在 legacy 与 IPTABLES_143 两种签名下 GNU89 `-Werror` + ASan/UBSan 运行。checker 约束 save/log/free/restore 顺序。
 - 下一项：检查本提交精确 SHA 的 MiniUPnP config-stability 和 IPTC errno 测试 Actions；FAIL 读取真实 logs。HTTPD run #51386180593 上次查询仍 in_progress，1612 SHA 的其它 workflows 多数 PASS，text-policy #51386180659 PASS。
@@ -75,7 +75,7 @@
 ---
 ## 2026-12-24 接力更新（稳定 NAT-PMP 正向续租测试切片）
 
-- 父提交：e33d60a7e135f931eccbfd0d6b973550a6b859be；本次 checker 修正提交：THIS COMMIT。
+- 父提交：e33d60a7e135f931eccbfd0d6b973550a6b859be；本次 checker 修正提交：6bebc692de66ccde4a2936d686bd635d4b08f189。
 - 正向续租测试现仅禁用 positive-lifetime 分支中的 delete-first；lifetime-zero RFC 显式删除仍然允许 `_upnp_delete_redir()`。本次把 renewal 切片锚点从过度转义的 `case 1:\\t` 改为稳定 `case 1:`，再定位该分支内的 `while(resp[3] == 0)`。
 - e33d60a7... 已移除 NATPMP checker 中过期的 `miniupnpd_redirect_query_is_backend_error(r, errno)` assertion；真实生命周期零查询已另行断言 `lookup_result` fail-closed。
 - e33d60a7... exact config #51386024997 和 HTTPD #51386025146 当时 in_progress。下一步检查本提交的 exact config/text-policy/XY-C1 Actions，失败按实际日志修复。
@@ -85,7 +85,7 @@
 ---
 ## 2026-12-24 接力更新（修正 IPTC helper 编译阻断）
 
-- 父提交：6eb2e32c9e4aedab7150c2cc6d30447146d498de；本次修正提交：THIS COMMIT。
+- 父提交：6eb2e32c9e4aedab7150c2cc6d30447146d498de；本次修正提交：6bebc692de66ccde4a2936d686bd635d4b08f189。
 - 发现父提交在 iptc_init_verify_and_append() 前生成了连续两个 static int，属于生产 C 文件语法错误。之前的 Python/ASan harness 只抽取 helper 函数体单独编译，因此漏掉声明前缀问题；父 SHA config-stability 虽 PASS，不能据此证明整个 IPTC 后端可编译。
 - 已移除重复 static int，并把“不允许重复声明”加入 scripts/check_miniupnpd_iptables_errno.py。该 checker 已在 config-stability workflow 中运行。
 - 父 SHA 6eb2e32c... exact Actions：miniupnpd config #51383059311 PASS；process inventory #51383059279 PASS；HTTPD #51383059328 PASS；XY-C1 #51383059359 与 NVRAM #51383059295 当时仍运行中，需回查最终状态。
@@ -95,7 +95,7 @@
 ---
 ## 2026-12-24 接力更新（NAT-PMP 租约续期）
 
-- 父提交：`f6334378115df856d736f33fd6ec2b7cca4d39b0`；本次原子提交：THIS COMMIT。
+- 父提交：`f6334378115df856d736f33fd6ec2b7cca4d39b0`；本次原子提交：6bebc692de66ccde4a2936d686bd635d4b08f189。
 - 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持不变：`72f4f157a084f8184b9597ca5bf334b8080e5807`。
 - 本次修复：NAT-PMP 对同一内部地址/端口续租时，检查既有映射的 `get_redirect_rule()` 曾将旧租约截止时间写回新请求使用的 `timestamp`，导致新生命周期被旧 deadline 覆盖。查询现改传可选输出 `NULL`，保留续租前已计算的新 expiry。
 - 回归保护：`scripts/check_miniupnpd_redirect_query.py` 检查 expiry 计算先于既有映射查询、查询不再传 `&timestamp`，且写入映射时仍使用新 expiry。变更路径由 `.github/workflows/miniupnpd-config-stability.yml` 覆盖；本提交 SHA 的 Actions 待确认，不能用父 SHA 结果代替。
@@ -147,7 +147,7 @@
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent: `72301bc8ce7a1b9a4fe34ce1f15c69d3d59049b4`; THIS COMMIT classifies legacy libiptc lookup failures separately from valid mapping misses and adds a source-contract checker.
+- Parent: `72301bc8ce7a1b9a4fe34ce1f15c69d3d59049b4`; 6bebc692de66ccde4a2936d686bd635d4b08f189 classifies legacy libiptc lookup failures separately from valid mapping misses and adds a source-contract checker.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
 - Main-only development.
 
@@ -157,7 +157,7 @@
 - `get_nat_redirect_rule()` and `get_redirect_rule_by_index()` clear stale errno before table access, preserve libiptc failure errno (falling back to EIO), and set ENOENT only for a completed lookup with no matching rule.
 - Added `scripts/check_miniupnpd_iptables_errno.py` and added the backend/checker to config-stability path filters and validation.
 - The PCP mapping creation guard and non-negative description count are in the immediately preceding main commit; this commit builds on that shared ENOENT-versus-backend-error contract.
-- No local native compile, firmware build or hardware test is claimed. Exact-head GitHub Actions for THIS COMMIT are pending.
+- No local native compile, firmware build or hardware test is claimed. Exact-head GitHub Actions for 6bebc692de66ccde4a2936d686bd635d4b08f189 are pending.
 
 ## Exact first action for next GPT
 1. Fetch live main and inspect exact-head config-stability and nft callback workflows. Require the redirect error policy test/checker, libiptc errno checker, full native nft compile/link and all GNU89 sanitizer regressions to PASS.
@@ -166,7 +166,7 @@
 4. Keep backup frozen and do not transfer historical exact-SHA firmware results to the current head.
 
 ## Verification boundary
-- THIS COMMIT is not yet validated by exact-head Actions.
+- 6bebc692de66ccde4a2936d686bd635d4b08f189 is not yet validated by exact-head Actions.
 - No local native build or router test is claimed. No current firmware L3/L4 result.
 
 ## Closed exact-source xTun slice
