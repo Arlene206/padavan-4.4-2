@@ -4,7 +4,7 @@
 ## Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
 - All engineering changes and commits stay on `main`; keep the frozen backup immutable. Do not create development branches or pull requests, force-push, or merge the archive.
-- Each logical change is one complete Git tree and one atomic commit, followed by a non-forced expected-SHA compare-and-swap of `main`. Never publish per-file intermediate states.
+- Each logical change is one atomic main commit: create every changed blob and one complete Git tree first, create one commit, then perform a non-forced expected-SHA compare-and-swap of `main`. Never publish per-file intermediate states.
 - Before context exhaustion, finish a safe slice, record its exact commit/tests/CI, and leave one concrete next action. Do not ask the user what to do next.
 
 ## Mandatory handoff checkpoint
@@ -18,8 +18,9 @@
 - Its parent is `d464bc79f4d2d02b7914d180d3eda52bb360e4dc`. The main ref was re-read immediately before this checkpoint write and matched the source baseline above.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; owner-designated read-only. Never modify, delete, rename, recreate, rebase, merge or prune it.
 - Legacy PR #1 is closed and unmerged. Do not resume it or create another PR.
-- This checkpoint changes only this handoff file; no firmware source change or local target build was made in this session. No physical-router L4 test is claimed.
-- After this handoff-only commit, the next GPT must refresh the live `main` ref before writing; the source baseline SHA above is its parent, not the resulting handoff commit SHA.
+- This session made no firmware-source change because the bounded reviews below did not establish a reproducible source defect. No local target build or physical-router L4 test is claimed.
+- The first handoff commit `9d5f13be411fb9fdfc2336a56cf0d2f51dfc5953` was rejected by its exact-head AI documentation contract because it omitted the required literal `one atomic main commit`; the validator log identified only that missing handoff phrase. This follow-up records the correction and is a new documentation-validation event.
+- Before any subsequent write, the next GPT must refresh live `main` and its tree; the source baseline SHA above is not the current docs commit.
 
 ## Closed exact-source xTun slice
 - `378994b853edcff3849180670ea6f80ef6eb3d31` guards optional DNS route lookup/addition when `XTUN_DNS` is empty; the mandatory tunnel default route remains.
@@ -40,12 +41,14 @@
 - Traced `rc.c:init_router()` startup status aggregation: required early gates remain fatal; optional module/service and later boot-step results are accumulated with `rc_first_service_start_status()`; firewall/WAN gates block unsafe WAN startup. No new reproducible caller-backed defect was established in this bounded path.
 - Checked the networkmap start/stop/restart call path in `services.c`: tri-state process inventory, bounded detached-child readiness probes, identity-bound refresh, and the networkmap lifecycle lock are present. No reproducible defect was established; do not repeat this review.
 - Checked the DNSMasq consumers encountered in `net_wan.c` resolver refresh and `net_lan.c` LAN restart: both use `dnsmasq_process_status()` and distinguish UNKNOWN from ABSENT before destructive/reload follow-up.
-- One unresolved legacy surface remains worth tracing, not yet a confirmed defect: `services_ex.c:is_dns_dhcpd_run()` still returns `pids("dnsmasq")`, and `rc.h` still declares the helper. The inspected call paths did not establish every repository consumer. GitHub code-search returned no hits with an incomplete index, so absence of callers is NOT established. No API change was made because changing a boolean helper without its complete consumer graph could break callers.
+- `services_ex.c:is_dns_dhcpd_run()` remains a legacy Boolean adapter over `pids("dnsmasq")`. Its underlying `pids_presence_legacy_boolean()` returns false only for confirmed ABSENT and true for UNKNOWN, so procfs/allocation failures cannot masquerade as a stopped daemon. No fail-open defect was established; no API change was made. GitHub code search is incomplete and is not used to claim that the helper has no callers.
+- Traced Inadyn/DDNS start, rollback, regular update and manual-update flows in `services_ex.c` with `inadyn_daemon_policy.h` and its regression tests. UNKNOWN inventory aborts, signals are sent only to validated captured identities, config publication is snapshotted and rollback preserves the first error. No reproducible defect was established in this bounded path.
+- Reviewed WDS/APCLI cleanup, APCLI WAN transition reconciliation and DBDC peer restore branches in `net_wifi.c`, plus `wireless_restart_policy.h`, its tests and the two wireless CI workflows. Interface teardown is confirmed before bridge detach, cleanup attempts all VIF classes, peer radio/authenticator restore is separately gated, and failure status is retained. No reproducible defect was established. The CI runs host policy binaries and source-contract assertions; this review did not establish a full cross-compile of both DBDC-only production branches.
 
 ## Exact first action for the next GPT
-1. Resolve every tracked caller of `is_dns_dhcpd_run()` and its legacy `pids("dnsmasq")` implementation across the complete source tree. Do not treat incomplete GitHub code-search results as proof of no callers. If a live caller relies on a boolean presence result, migrate that caller to `dnsmasq_process_status(&scan_error)` (or an explicitly documented conservative adapter), preserving UNKNOWN separately from ABSENT and adding a regression that proves no backend/procfs error is treated as stopped. Remove the legacy wrapper only if the full caller graph proves it unused and the public-header/build implications are covered.
-2. If the wrapper is provably unused and safely retired, move to the next distinct P1 service/network item in `REFACTOR_ROADMAP.md`; avoid repeating the bounded `init_router()` and networkmap reviews above.
-3. Before the next source write, refresh `main`, re-read the target files and use one full Git tree + one commit + non-forced expected-SHA update. Check Actions for the exact pushed SHA; pending jobs are not a reason to idle on independent work.
+1. Validate the DBDC-only production branches in `net_wifi.c` for both supported compile-time families, `BOARD_MT7615_DBDC` and `BOARD_MT7915_DBDC`. First map the actual board configurations and available cross-build workflows; the current wireless host policy tests and source-contract assertions do not compile the full DBDC-gated production code. Run the real board cross-build(s), add a compile-matrix regression if the repository has no coverage, and fix any concrete compiler/runtime defect with tests.
+2. Continue the next distinct P1 caller-backed item in `REFACTOR_ROADMAP.md` only after that compile boundary is closed. Do not repeat the bounded `init_router()`, networkmap, DNSMasq, Inadyn, or current WDS/APCLI source reviews without new evidence.
+3. Before the next source write, refresh `main`, re-read the target files and use one full Git tree + one atomic main commit + non-forced expected-SHA update. Check Actions for the exact pushed SHA; pending jobs are not a reason to idle on independent work.
 
 ## Verification boundary
 - Current product-source baseline: `9ac24af49f105b30208fbeb836efb154dfd01433`.
