@@ -1,3 +1,12 @@
+## 2026-12-23 — Compile the RemoteHost resolver in strict IGDv2 mode
+
+- The native nftables build exercised the default IGDv1 configuration, but the new SOAP resolver's DNS-hostname branch and strict required-argument checks are guarded by `IGD_V2` and `UPNP_STRICT`. A default-only target build would leave those paths uncompiled.
+- Extended the complete native nftables miniupnpd build job to compile both the default target and a fresh `CONFIG_OPTIONS="--igd2 --strict"` target, explicitly checking that `SUPPORT_REMOTEHOST`, `IGD_V2` and `UPNP_STRICT` are generated before the second compile.
+- Parent: `808385d37d1c915647c25a87d9b0121e8088254a`. The new exact-head Actions run must pass both complete builds; no new build result is claimed yet.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject missing required SOAP NewRemoteHost arguments in strict mode
 
 - Both `AddPortMapping` and IGD-v2 `AddAnyPortMapping` previously treated a missing `NewRemoteHost` argument as wildcard because the normalizer accepts null for legacy non-strict callers. In strict UPnP mode the argument itself is required; an explicit empty string represents the wildcard.

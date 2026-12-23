@@ -111,12 +111,20 @@ jobs:
             /tmp/nftnlrdr_timestamp_policy_test
       - name: Verify nft lease timestamp publication and retrieval
         run: python3 scripts/check_miniupnpd_nft_timestamps.py
-      - name: Build the complete native nftables miniupnpd target
+      - name: Build native nftables miniupnpd in default and strict IGDv2 modes
         working-directory: trunk/user/miniupnpd/miniupnpd-2.x
         run: |
           set -eu
           make -f Makefile.linux_nft clean
+          rm -f config.h
           make -f Makefile.linux_nft miniupnpd
+
+          make -f Makefile.linux_nft clean
+          rm -f config.h
+          make -f Makefile.linux_nft CONFIG_OPTIONS="--igd2 --strict" miniupnpd
+          grep -q '^#define SUPPORT_REMOTEHOST' config.h
+          grep -q '^#define IGD_V2' config.h
+          grep -q '^#define UPNP_STRICT' config.h
       - name: Compile and run GNU89 nft expression-name validation regression
         run: |
           set -eu
