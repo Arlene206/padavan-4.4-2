@@ -1,3 +1,12 @@
+## 2026-12-23 — Fail closed when the external IPv4 interface cannot be resolved
+
+- `port_in_use()` previously replaced a failed `getifaddr()` lookup with 0.0.0.0 and continued its local-socket and firewall checks. That could classify a port as available even though the external interface address was unknown.
+- The probe now preserves the lookup errno (or supplies EIO when the helper leaves errno unset), logs the failure and returns -1 before reading procfs or firewall state. Its existing tri-state caller policy therefore rejects the mapping rather than proceeding with an incomplete occupancy check.
+- Extended the redirect-query source contract to assert that the interface lookup fails closed and cannot fall through into procfs enumeration. The existing GNU89 regression already verifies that a negative probe result maps to UNKNOWN.
+- Exact-head config-stability validation for this change is queued by the main push; no local compiler, firmware build or router test is claimed.
+
+---
+
 ## 2026-12-23 — Distinguish legacy libiptc lookup misses from backend failures
 
 - Added explicit errno classification to the legacy iptables NAT lookup and indexed redirect getter: errno is cleared before libiptc access, a failed table initialization is EIO (unless libiptc reports a more specific errno), and a completed lookup with no match is ENOENT.

@@ -75,9 +75,13 @@ port_in_use(const char *if_name,
 	const char * udpfile = "/proc/net/udp";
 #endif
 
+	errno = 0;
 	if(getifaddr(if_name, ip_addr_str, INET_ADDRSTRLEN, &ip_addr, NULL) < 0) {
-		ip_addr.s_addr = 0;
-		ip_addr_str[0] = '\0';
+		int address_errno = errno ? errno : EIO;
+		errno = address_errno;
+		syslog(LOG_ERR, "cannot determine IPv4 address for external interface %s: %s",
+		       if_name ? if_name : "(null)", strerror(address_errno));
+		return -1;
 	}
 
 	syslog(LOG_DEBUG, "Check protocol %s for port %u on ext_if %s %s, %08X",

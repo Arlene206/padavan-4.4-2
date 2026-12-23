@@ -22,6 +22,17 @@ assert "lookup_result = get_nat_redirect_rule(" in PORT
 assert "miniupnpd_redirect_query_is_backend_error(lookup_result, lookup_errno)" in PORT
 assert "if (ferror(f))" in PORT and "if (fclose(f) != 0)" in PORT
 
+# A missing interface address makes local-socket ownership ambiguous; it is
+# not a reason to fall back to 0.0.0.0 and declare the port available.
+interface_lookup = PORT.index("errno = 0;\\n\\tif(getifaddr(")
+interface_guard_end = PORT.index('syslog(LOG_DEBUG, "Check protocol', interface_lookup)
+interface_guard = PORT[interface_lookup:interface_guard_end]
+assert "int address_errno = errno ? errno : EIO;" in interface_guard
+assert "errno = address_errno;" in interface_guard
+assert "return -1;" in interface_guard
+assert "ip_addr.s_addr = 0;" not in interface_guard
+assert "f = fopen(" not in interface_guard
+
 assert '#include "miniupnpd_redirect_query_policy.h"' in NATPMP
 assert "miniupnpd_port_probe_status(" in NATPMP
 assert "miniupnpd_redirect_query_is_backend_error(r, errno)" in NATPMP
