@@ -1,3 +1,12 @@
+## 2026-12-23 — Abort MiniUPnP config loading on allocation failure
+
+- `readoptionsfile()` logged allocation failures for permission rules, PCP DSCP entries, option descriptors and option-value storage but continued parsing and eventually returned success. That could silently apply an incomplete configuration, including an incomplete permission list. Every failed `realloc()` now exits the read loop, closes the stream, and routes through cleanup that discards all partial option/permission/DSCP state before returning failure.
+- Extended the existing source contract to cover all four dynamic-allocation sites and the common abort/cleanup gate. The focused GNU89 ASan/UBSan stream-failure tests remain in the same config-line workflow.
+- Prior partial-read fix `5df216fd84d93028eea84c10ee1dca18995a41fb` exact workflow #51441900371 PASS: GNU89 sanitizer compile, stream/whitespace regression and production source-trigger checker all succeeded on exact head `5df216fd84d93028eea84c10ee1dca18995a41fb`.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject partial MiniUPnP configuration reads
 
 - `readoptionsfile()` previously treated an I/O error from `fgets()` as ordinary EOF and ignored `fclose()` failure, then returned success with only the prefix of options and UPnP permission rules. The reader now checks both stream state and close status, and discards all partially accumulated options/permission state before returning failure.

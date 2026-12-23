@@ -40,6 +40,21 @@ assert "ferror(stream)" in finish_stream
 assert "fclose(stream)" in finish_stream
 assert "miniupnpd_config_finish_stream(hfile)" in reader
 assert "freeoptions();" in reader
+assert "allocation_failed = 0;" in reader
+for allocation in (
+    "realloc(upnppermlist",
+    "realloc(dscp_values_list",
+    "realloc(ary_options",
+    "realloc(string_repo,",
+):
+    start = reader.find(allocation)
+    assert start >= 0, allocation
+    failure = reader.find("if(tmp == NULL)", start)
+    alternate = reader.find("else", failure)
+    assert failure >= 0 and alternate > failure
+    assert "allocation_failed = 1;" in reader[failure:alternate]
+    assert "break;" in reader[failure:alternate]
+assert "stream_status != 0 || allocation_failed" in reader
 assert "while (end > begin" in POLICY
 for marker in (
     "test_empty_and_all_whitespace_lines",

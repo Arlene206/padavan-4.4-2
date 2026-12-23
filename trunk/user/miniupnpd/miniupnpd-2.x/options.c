@@ -103,6 +103,7 @@ readoptionsfile(const char * fname)
 	size_t string_repo_len = 0;
 	size_t len;
 	void *tmp;
+	int allocation_failed = 0;
 
 	if(!fname || (strlen(fname) == 0))
 		return -1;
@@ -146,6 +147,8 @@ readoptionsfile(const char * fname)
 			{
 				fprintf(stderr, "memory allocation error. Permission line in file %s line %d\n",
 				        fname, linenum);
+			allocation_failed = 1;
+				break;
 			}
 			else
 			{
@@ -172,6 +175,8 @@ readoptionsfile(const char * fname)
 			{
 				fprintf(stderr, "memory allocation error. DSCP line in file %s line %d\n",
 				        fname, linenum);
+			allocation_failed = 1;
+				break;
 			}
 			else
 			{
@@ -228,6 +233,8 @@ readoptionsfile(const char * fname)
 			{
 				fprintf(stderr, "memory allocation error. Option in file %s line %d.\n",
 				        fname, linenum);
+			allocation_failed = 1;
+				break;
 			}
 			else
 			{
@@ -238,6 +245,8 @@ readoptionsfile(const char * fname)
 				{
 					fprintf(stderr, "memory allocation error, Option value in file %s line %d : %s=%s\n",
 					        fname, linenum, name, value);
+				allocation_failed = 1;
+					break;
 				}
 				else
 				{
@@ -255,12 +264,17 @@ readoptionsfile(const char * fname)
 
 	}
 
-	if(miniupnpd_config_finish_stream(hfile) != 0)
 	{
-		fprintf(stderr, "I/O error reading configuration file %s\n", fname);
-		/* Discard options and permission entries accumulated before the error. */
-		freeoptions();
-		return -1;
+		int stream_status = miniupnpd_config_finish_stream(hfile);
+
+		if(stream_status != 0 || allocation_failed)
+		{
+			if(stream_status != 0)
+				fprintf(stderr, "I/O error reading configuration file %s\n", fname);
+			/* Discard options and permission entries accumulated before failure. */
+			freeoptions();
+			return -1;
+		}
 	}
 
 	for(i = 0; i < num_options; i++)
