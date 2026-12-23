@@ -1,3 +1,12 @@
+## 2026-12-23 — Fail closed when PCP PEER conntrack inspection fails
+
+- `CreatePCPPeer_NAT()` previously treated every result other than 1 from `get_nat_ext_addr()` as “no existing connection”. A negative backend failure therefore fell through into peer mapping creation using a guessed external port.
+- The PCP caller now distinguishes 1 (reuse existing translated endpoint), 0 (clean miss; allocation may proceed), and negative/invalid results (PCP_ERR_NETWORK_FAILURE). It preserves lookup errno and stops before DSCP or peer-rule mutation.
+- Both legacy-iptables and nftables conntrack backends now initialize socket/conntrack resources safely, check Netlink send/receive/callback failures, treat only kernel ENOENT as a clean miss, support translated IPv4/IPv6 endpoints, and conditionally release allocated resources. Procfs fallback rejects unsupported IPv6 and propagates open/read/truncation/close failures instead of returning a false clean miss.
+- Added a source-contract regression and wired it into config-stability and NFT callback workflows; path filters include the corresponding backend and checker. Exact-head Actions will be checked after this atomic push; no local compile/device test is claimed.
+
+---
+
 ## 2026-12-23 — Correct procfs parser byte order and generated escapes
 
 - Post-commit review found the initial procfs slice had doubled C newline/NUL escapes in the scanner/helper/test and doubled shell continuation slashes in the workflow. It also assigned decoded IPv4 octets in reverse memory order.

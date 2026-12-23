@@ -714,8 +714,26 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 
 	/* check if connection with given peer exists, if it was */
 	/* already established use this external port */
-	if (get_nat_ext_addr( (struct sockaddr*)&intip, (struct sockaddr*)&peerip,
-			      proto, (struct sockaddr*)&ret_extip) == 1) {
+	{
+		int conntrack_result;
+		errno = 0;
+		conntrack_result = get_nat_ext_addr((struct sockaddr *)&intip,
+		                                    (struct sockaddr *)&peerip,
+		                                    proto, &ret_extip);
+		if (conntrack_result < 0) {
+			int lookup_errno = errno ? errno : EIO;
+			errno = lookup_errno;
+			syslog(LOG_ERR, "PCP PEER: failed to inspect conntrack state: %s",
+			       strerror(lookup_errno));
+			return PCP_ERR_NETWORK_FAILURE;
+		}
+		if (conntrack_result != 0 && conntrack_result != 1) {
+			errno = EPROTO;
+			syslog(LOG_ERR, "PCP PEER: invalid conntrack lookup result %d",
+			       conntrack_result);
+			return PCP_ERR_NETWORK_FAILURE;
+		}
+		if (conntrack_result == 1) {
 		if (ret_extip.ss_family == AF_INET) {
 			struct sockaddr_in* ret_ext4 = (struct sockaddr_in*)&ret_extip;
 			uint16_t ret_eport = ntohs(ret_ext4->sin_port);
@@ -726,6 +744,7 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 			eport = ret_eport;
 		} else {
 			return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
+		}
 		}
 	}
 	/* Create Peer Mapping */
