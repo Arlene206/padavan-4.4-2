@@ -36,10 +36,12 @@ for unsafe in ("t--;", "equals-1", "isspace(*name)", "isspace(*value)", "isspace
 assert "isspace((unsigned char)*text)" in POLICY
 assert "isspace((unsigned char)end[-1])" in POLICY
 read_line = function_body(POLICY, "miniupnpd_config_read_line(FILE *stream, char *buffer, int size)")
-assert "fgets(buffer, size, stream)" in read_line
 assert "fgetc(stream)" in read_line
-assert "strchr(buffer, '\\n')" in read_line
-assert "return ferror(stream) ? -1 : -2;" in read_line
+assert "if (next == '\\n' || next == EOF)" in read_line
+assert "if (next == '\\0')" in read_line
+assert "embedded_nul = 1;" in read_line
+assert "return -3;" in read_line
+assert "return -2;" in read_line
 assert "miniupnpd_config_read_line(hfile, buffer, sizeof(buffer))" in reader
 assert "line_status < 0" in reader
 finish_stream = function_body(POLICY, "miniupnpd_config_finish_stream(FILE *stream)")
@@ -71,7 +73,8 @@ for marker in (
     "test_config_read_line_accepts_exact_buffer_boundary",
     "test_config_read_line_rejects_and_drains_overlong_input",
     "test_config_read_line_reports_io_error",
-    "test_config_read_line_rejects_invalid_arguments",
+    "test_config_read_line_rejects_embedded_nul",
+"test_config_read_line_rejects_invalid_arguments",
     "test_config_stream_finish_accepts_clean_eof",
     "test_config_stream_finish_rejects_read_error",
     "test_config_stream_finish_rejects_close_error",

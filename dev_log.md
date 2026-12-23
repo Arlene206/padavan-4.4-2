@@ -1,3 +1,12 @@
+## 2026-12-23 — Reject embedded NUL in MiniUPnP configuration
+
+- The previous bounded-reader wrapper still delegated line collection to `fgets()`. A config line containing an embedded NUL could hide the newline from string functions and make the parser treat a truncated prefix as the complete option. Replaced it with a byte-wise stdio line reader that always consumes the complete physical line, rejects embedded NUL and overlong input, and never exposes a rejected suffix as a new directive.
+- Regression now covers embedded NUL followed by a valid next line, plus normal/final lines, exact capacity, overlong draining, read errors and invalid arguments. Production reader no longer performs a second newline strip.
+- Exact-head config validation #51442983616 PASS on `b2049ab8632bd170c2cbe8cf1902af1ac8378c87` after the checker-literal correction: GNU89 ASan/UBSan compile, execution and source-trigger contract all succeeded. That run also exercised the allocation-abort and bounded-line implementation before this NUL-specific refinement.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject truncated MiniUPnP config lines
 
 - `readoptionsfile()` used `fgets()` directly with a 1024-byte buffer. A longer physical line was silently split and its suffix parsed as an independent option or permission rule; a long comment could therefore expose a valid-looking directive from its tail. Added a bounded line reader that accepts normal, exact-buffer-boundary and final unterminated lines, drains and rejects an overlong line, and propagates mid-line I/O failures through the same cleanup path.

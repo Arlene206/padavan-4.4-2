@@ -22,28 +22,43 @@ miniupnpd_config_finish_stream(FILE *stream)
 
 
 /* Return 1 for a complete line, 0 for EOF, -1 for I/O/argument errors,
- * and -2 for an overlong line (after draining its remaining bytes). */
+ * -2 for an overlong line, and -3 for embedded NUL bytes. All rejected
+ * lines are consumed through their newline so parsing cannot resume mid-line. */
 static inline int
 miniupnpd_config_read_line(FILE *stream, char *buffer, int size)
 {
 	int next;
+	int length = 0;
+	int overlong = 0;
+	int embedded_nul = 0;
 
 	if (stream == NULL || buffer == NULL || size < 2)
 		return -1;
-	if (fgets(buffer, size, stream) == NULL)
-		return ferror(stream) ? -1 : 0;
-	if (strchr(buffer, '\n') != NULL)
-		return 1;
-
-	next = fgetc(stream);
-	if (next == '\n')
-		return 1;
-	if (next == EOF)
-		return ferror(stream) ? -1 : 1;
-
-	while (next != '\n' && next != EOF)
+	for (;;)
+	{
 		next = fgetc(stream);
-	return ferror(stream) ? -1 : -2;
+		if (next == '\n' || next == EOF)
+			break;
+		if (next == '\0')
+		{
+			embedded_nul = 1;
+			continue;
+		}
+		if (length < size - 1)
+			buffer[length++] = (char)next;
+		else
+			overlong = 1;
+	}
+	if (next == EOF && ferror(stream))
+		return -1;
+	if (next == EOF && length == 0 && !overlong && !embedded_nul)
+		return 0;
+	buffer[length] = '\0';
+	if (embedded_nul)
+		return -3;
+	if (overlong)
+		return -2;
+	return 1;
 }
 /* Pass unsigned char values to the ctype API, even on signed-char targets. */
 static inline char *

@@ -124,7 +124,7 @@ test_config_read_line_handles_normal_and_final_lines(void)
 
 	assert(stream != NULL);
 	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 1);
-	assert(strcmp(buffer, "abc\n") == 0);
+	assert(strcmp(buffer, "abc") == 0);
 	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 1);
 	assert(strcmp(buffer, "xyz") == 0);
 	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 0);
@@ -171,6 +171,24 @@ test_config_read_line_reports_io_error(void)
 	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 1);
 	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == -1);
 	assert(miniupnpd_config_finish_stream(stream) == -1);
+}
+
+static void
+test_config_read_line_rejects_embedded_nul(void)
+{
+	char buffer[8];
+	static const char data[] = {
+		'k', 'e', 'y', '=', 'x', '\0', 'y', '\n', 'o', 'k', '\n'
+	};
+	struct config_stream_cookie cookie = { data, sizeof(data), 0, 0, 0 };
+	FILE *stream = open_config_stream(&cookie);
+
+	assert(stream != NULL);
+	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == -3);
+	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 1);
+	assert(strcmp(buffer, "ok") == 0);
+	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 0);
+	assert(miniupnpd_config_finish_stream(stream) == 0);
 }
 
 static void
@@ -237,6 +255,7 @@ main(void)
 	test_config_read_line_accepts_exact_buffer_boundary();
 	test_config_read_line_rejects_and_drains_overlong_input();
 	test_config_read_line_reports_io_error();
+	test_config_read_line_rejects_embedded_nul();
 	test_config_read_line_rejects_invalid_arguments();
 	test_config_stream_finish_accepts_clean_eof();
 	test_config_stream_finish_rejects_read_error();

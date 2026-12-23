@@ -96,7 +96,6 @@ readoptionsfile(const char * fname)
 	char *equals;
 	char *name;
 	char *value;
-	char *t;
 	int linenum = 0;
 	int line_status = 0;
 	unsigned int i;
@@ -127,9 +126,6 @@ readoptionsfile(const char * fname)
 	while((line_status = miniupnpd_config_read_line(hfile, buffer, sizeof(buffer))) > 0)
 	{
 		linenum++;
-		t = strchr(buffer, '\n');
-		if(t)
-			*t = '\0';
 		miniupnpd_config_trim_right(buffer, buffer + strlen(buffer));
 
 		/* skip leading whitespaces */
@@ -272,6 +268,9 @@ readoptionsfile(const char * fname)
 		{
 			if(line_status == -2)
 				fprintf(stderr, "configuration line too long in file %s line %d\n",
+				        fname, linenum + 1);
+			else if(line_status == -3)
+				fprintf(stderr, "embedded NUL in configuration file %s line %d\n",
 				        fname, linenum + 1);
 			else if(stream_status != 0 || line_status < 0)
 				fprintf(stderr, "I/O error reading configuration file %s\n", fname);
