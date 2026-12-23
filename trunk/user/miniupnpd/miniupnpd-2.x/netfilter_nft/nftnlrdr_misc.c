@@ -1372,5 +1372,5 @@ int
 nft_send_request_replace(struct nft_rule *rule)
 {
 	return nft_send_request_flags(rule, NFT_MSG_NEWRULE,
-	                              NLM_F_REPLACE | NLM_F_ACK);
+	                              NLM_F_CREATE | NLM_F_REPLACE | NLM_F_ACK);
 }

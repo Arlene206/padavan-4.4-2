@@ -1,3 +1,9 @@
+## 2026-12-23 22:29 (Asia/Shanghai) — Tighten nft rule replacement and deletion rollback
+
+- Confirmed libnftables' rule-add path combines `NLM_F_CREATE` with the caller's `NLM_F_REPLACE`; adjusted handle-based replacements to use the same required flag combination.
+- Made nft redirect deletion restore the original DNAT rule when the paired filter rule cannot be removed, and report `primary_removed=0` only after that rollback succeeds. Interface matching and description userdata are retained on restoration.
+- The callback workflow for commit `4d67447b33ff50d27d0f017a891d2cf9800dbbcf` was queued, then entered its native build job (run #51355526132, job #158661930856). Its final result is not yet known; this follow-up is being pushed as an independent correctness improvement while that run executes.
+
 ## 2026-12-23 22:17 (Asia/Shanghai) — Repair MiniUPnP nft backend link/API contract
 
 - Fixed the exact-main native nftables link failure by implementing the missing nft backend APIs for port-mapping description updates, full mapping updates, and delete-with-primary-removal reporting.

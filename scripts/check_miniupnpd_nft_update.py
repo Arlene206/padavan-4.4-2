@@ -49,7 +49,7 @@ desc_body = BACKEND[desc_start:desc_end]
 assert "rule_set_dnat(" in desc_body
 assert "nft_send_request_replace(replacement)" in desc_body
 
-assert "NLM_F_REPLACE | NLM_F_ACK" in MISC
+assert "NLM_F_CREATE | NLM_F_REPLACE | NLM_F_ACK" in MISC
 assert "NLM_F_APPEND | NLM_F_CREATE" in MISC
 assert "offsetof(struct udphdr, dest)" in MISC
 assert "EPROTONOSUPPORT" in MISC

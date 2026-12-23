@@ -18,6 +18,7 @@
 #include <netinet/ip.h>
 #include <netinet/tcp.h>
 #include <arpa/inet.h>
+#include <net/if.h>
 #include <dlfcn.h>
 
 #include <linux/version.h>
@@ -298,9 +299,14 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
                                      int *primary_removed)
 {
 	rule_t *nat_rule = NULL, *p;
-	struct nft_rule *deletion;
-	in_addr_t internal_addr;
+	struct nft_rule *deletion, *restore;
+	in_addr_t internal_addr, remote_addr;
 	uint16_t internal_port;
+	uint32_t family, ingress_ifidx;
+	char ifname[IF_NAMESIZE];
+	const char *ifname_ptr = NULL;
+	char *description = NULL;
+	int rollback_status, saved_errno;
 
 	if (primary_removed != NULL)
 		*primary_removed = 0;
@@ -323,18 +329,38 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
 		errno = ENOENT;
 		return -1;
 	}
+
 	internal_addr = nat_rule->iaddr;
 	internal_port = nat_rule->iport;
+	remote_addr = nat_rule->rhost;
+	family = nat_rule->family;
+	ingress_ifidx = nat_rule->ingress_ifidx;
+	if (nat_rule->desc != NULL) {
+		description = strdup(nat_rule->desc);
+		if (description == NULL)
+			return -1;
+	}
+	if (ingress_ifidx != 0) {
+		if (if_indextoname(ingress_ifidx, ifname) == NULL) {
+			free(description);
+			errno = ENODEV;
+			return -1;
+		}
+		ifname_ptr = ifname;
+	}
+
 	deletion = rule_del_handle(nat_rule);
-	if (nft_send_request(deletion, NFT_MSG_DELRULE) != 0)
+	if (nft_send_request(deletion, NFT_MSG_DELRULE) != 0) {
+		free(description);
 		return -1;
+	}
 	if (primary_removed != NULL)
 		*primary_removed = 1;
 
 	reflesh_nft_cache(NFPROTO_IPV4);
 	if (!nft_cache_is_valid()) {
 		errno = EIO;
-		return -1;
+		goto rollback_nat;
 	}
 	LIST_FOREACH(p, &head, entry) {
 		if (!miniupnpd_nft_filter_rule_matches(
@@ -344,9 +370,34 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
 				p->iaddr, internal_addr, p->eport, internal_port))
 			continue;
 		deletion = rule_del_handle(p);
-		return nft_send_request(deletion, NFT_MSG_DELRULE);
+		if (nft_send_request(deletion, NFT_MSG_DELRULE) == 0) {
+			free(description);
+			return 0;
+		}
+		goto rollback_nat;
 	}
+
 	errno = ENOENT;
+rollback_nat:
+	saved_errno = errno ? errno : EIO;
+	/*
+	 * Keep NAT and filter state paired. Recreate the deleted DNAT rule if
+	 * its filter counterpart could not be removed.
+	 */
+	restore = rule_set_dnat(family, ifname_ptr, proto, remote_addr,
+				eport, internal_addr, internal_port,
+				description, NULL);
+	rollback_status = nft_send_request(restore, NFT_MSG_NEWRULE);
+	if (rollback_status == 0) {
+		if (primary_removed != NULL)
+			*primary_removed = 0;
+	} else {
+		syslog(LOG_ERR,
+		       "failed to restore nft DNAT rule after filter deletion failure (port=%hu proto=%d)",
+		       eport, proto);
+	}
+	free(description);
+	errno = saved_errno;
 	return -1;
 }
 
