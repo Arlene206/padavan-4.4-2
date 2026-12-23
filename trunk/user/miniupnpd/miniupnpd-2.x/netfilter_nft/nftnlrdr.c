@@ -243,7 +243,7 @@ get_peer_rule_by_index(int index,
 				*rport = r->rport;
 			}
 			if (desc != NULL) {
-				strncpy(desc, r->desc, desclen);
+				miniupnpd_nft_copy_output_text(desc, desclen, r->desc);
 			}
 
 			/* 
@@ -326,7 +326,7 @@ get_redirect_rule_by_index(int index,
 				miniupnpd_nft_copy_output_text(rhost, rhostlen, addr_str);
 			}
 			if (desc != NULL && r->desc) {
-				strncpy(desc, r->desc, desclen);
+				miniupnpd_nft_copy_output_text(desc, desclen, r->desc);
 			}
 
 			/* 
@@ -378,7 +378,7 @@ get_nat_redirect_rule(const char * nat_chain_name, const char * ifname,
 
 			}
 			if (desc != NULL && p->desc) {
-				strncpy(desc, p->desc, desclen);
+				miniupnpd_nft_copy_output_text(desc, desclen, p->desc);
 			}
 			*iport = p->iport;
 			return 0;
