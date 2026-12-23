@@ -237,6 +237,19 @@ test_ipv4_peer_identity_comparison(void)
 	assert(!miniupnpd_soap_ipv4_peer_matches(&sender, NULL));
 }
 
+
+static void
+test_pinhole_info_result_errors(void)
+{
+	/* GetPinholeInfo must distinguish a disappearing UID from backend errors. */
+	assert(miniupnpd_soap_pinhole_backend_error(-2) == 704);
+	assert(miniupnpd_soap_pinhole_backend_error(-1) == 501);
+	assert(miniupnpd_soap_pinhole_backend_error(-3) == 501);
+	assert(miniupnpd_soap_pinhole_backend_error(-42) == 501);
+	assert(miniupnpd_soap_pinhole_backend_error(0) == 0);
+}
+
+
 static void
 test_required_text_presence(void)
 {
@@ -316,6 +329,7 @@ main(void)
 	test_required_text_presence();
 	test_delete_range_result_status();
 	test_pinhole_backend_result_errors();
+	test_pinhole_info_result_errors();
 	test_remote_host_mapping_match();
 	test_invalid_output_arguments();
 	puts("MiniUPnP SOAP unsigned input and range-delete result policy: PASS");

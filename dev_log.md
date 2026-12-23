@@ -1,3 +1,12 @@
+## 2026-12-23 — Restore missing GetPinholeInfo result regression
+
+- The exact-head MiniUPnP workflow reached its source-contract step and failed because the contract required `test_pinhole_info_result_errors`, but the SOAP policy test only covered the generic backend mapper under a different test name. This was an existing stale-coverage mismatch, not a failure in the new pinhole-description helper.
+- Added a dedicated regression for `GetPinholeInfo` result mapping: missing UID `-2` maps to 704, backend failures map to 501, and successful results remain zero. The production SOAP mapper is unchanged.
+- Re-run the full MiniUPnP config workflow against the next exact main SHA; previous pinhole-description ASan/UBSan step already passed on `e9a22b6e891fbe180d386421a58dd098cd58da99`.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Correct pinhole description regression NUL literals
 
 - Reviewed the committed pinhole description regression before its first exact-head run and corrected two C test literals that had been over-escaped, so the truncation assertion compares the actual terminating NUL and the one-byte case compares against the NUL character.
