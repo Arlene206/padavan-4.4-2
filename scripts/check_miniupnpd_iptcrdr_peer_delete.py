@@ -45,6 +45,7 @@ peer_lookup = function_body(
 iaddr_branch = peer_lookup.index("if(iaddr && iaddrlen > 0)")
 iaddr_branch_end = peer_lookup.index("r = 0;", iaddr_branch)
 iaddr_fallback = peer_lookup[iaddr_branch:iaddr_branch_end]
+assert "iaddr != NULL && iaddrlen > 0" in iaddr_fallback
 assert "iaddr[0] = '\\0';" in iaddr_fallback
 assert "rhost[0] = '\\0';" not in iaddr_fallback
 
