@@ -198,7 +198,7 @@ int main(void)
 """
 
 
-const MULTI_EXTERNAL_PRELUDE = r"""
+MULTI_EXTERNAL_PRELUDE = r"""
 #include <arpa/inet.h>
 #include <assert.h>
 #include <netinet/in.h>
@@ -220,7 +220,7 @@ static struct {
 """ 
 
 
-const MULTI_EXTERNAL_TESTS = r"""
+MULTI_EXTERNAL_TESTS = r"""
 static unsigned char response[12];
 
 static void set_address(struct in_addr *address, const char *text)

@@ -26,13 +26,13 @@ assert "resp[3] = 3;" in body
 assert body.count("memset(resp + 8, 0, sizeof(external_addr));") == 3
 assert body.count("memcpy(resp + 8, &external_addr, sizeof(external_addr));") == 2
 assert "inet_pton(AF_INET, use_ext_ip_addr, resp+8);" not in body
-const multiBranch = body.split("#else", 1)[1]
-assert "int found = 0;" in multiBranch
-assert "found = 1;" in multiBranch
-assert "if (!found)" in multiBranch
-assert "resp[3] = 3;" in multiBranch
-assert "memset(resp + 8, 0, sizeof(struct in_addr));" in multiBranch
-assert "MULTIPLE_EXTERNAL_PRELUDE" in RUNNER
+multi_branch = body.split("#else", 1)[1]
+assert "int found = 0;" in multi_branch
+assert "found = 1;" in multi_branch
+assert "if (!found)" in multi_branch
+assert "resp[3] = 3;" in multi_branch
+assert "memset(resp + 8, 0, sizeof(struct in_addr));" in multi_branch
+assert "MULTI_EXTERNAL_PRELUDE" in RUNNER
 assert "test_matching_lan_subnet_returns_its_external_address" in RUNNER
 assert "test_unmatched_sender_reports_network_failure" in RUNNER
 assert "test_empty_lan_table_reports_network_failure" in RUNNER
