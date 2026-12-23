@@ -592,3 +592,11 @@
 
 ---
 
+
+
+## 2026-12-23 — nftables native build and parser hardening
+
+- Added production nftables daemon compilation to the MiniUPnP nft callback workflow so backend code is compiled against native libmnl/libnftnl headers.
+- Hardened nft expression parsing against missing/short attributes, invalid register selectors, NULL register pointers, stale register state, OIF/IIF mix-up, unaligned reads, and parser fallthrough.
+- Table callback now discards a single unsupported/malformed expression rule without failing the whole rule-list dump.
+- Native build verification remains an explicit gate; see workflow run #51349289403 and the handoff diagnostic block above. No claim of successful native build is made here.

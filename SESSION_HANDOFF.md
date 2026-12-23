@@ -133,3 +133,51 @@
 ## Project records
 - `REFACTOR_ROADMAP.md` remains the dashboard and priority queue; preserve its module matrix and hard size limit.
 - `dev_log.md` is newest-first. Follow its complete dated-entry and archive-index rules when appending a genuine engineering milestone.
+
+
+## 2026-12-23 session continuation
+
+- Repository: `Arlene206/padavan-4.4-2`.
+- Main at start of this handoff update: `9408303572c03c5413a1708d25c53f7ee5e9dcc8`.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (no update made in this session).
+- This session added nftables-native build validation to `.github/workflows/miniupnpd-nft-callback-stability.yml` (commit `41ef9075a2ec5d638f305c3db3bc7ab762d0056a`) and subsequently hardened the nft rule parser: pointer/length checks, register-type validation, OIF classification, safe memcpy, and per-rule rejection for unsupported expressions. The latest parser/source and shared-header corrections are part of the current main history; inspect current `nftnlrdr_misc.c`, `nftnlrdr_misc.h`, and the exact current native build log before any further parser changes.
+- Exact-SHA nft callback workflow: Run #51349289403: completed/failure (undefined)
+- Latest native build investigation: Native build run #51349289403: completed/failure, SHA 9408303572c03c5413a1708d25c53f7ee5e9dcc8.
+nft-rule-callback (job 158640428559):
+2026-12-23T13:55:52.5595034Z netfilter_nft/nftnlrdr_misc.c:249:16: error: implicit declaration of function ‘nft_rule_expr_get_u32’; did you mean ‘nftnl_expr_get_u32’? [-Wimplicit-function-declaration]
+2026-12-23T13:55:52.5607271Z netfilter_nft/nftnlrdr_misc.c:249:41: error: ‘NFT_EXPR_IMM_DREG’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_IMM_DREG’?
+2026-12-23T13:55:52.5618596Z netfilter_nft/nftnlrdr_misc.c:252:52: error: ‘NFT_EXPR_IMM_VERDICT’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_IMM_VERDICT’?
+2026-12-23T13:55:52.5628705Z netfilter_nft/nftnlrdr_misc.c:254:40: error: implicit declaration of function ‘nft_rule_expr_get’; did you mean ‘nftnl_expr_get’? [-Wimplicit-function-declaration]
+2026-12-23T13:55:52.5639742Z netfilter_nft/nftnlrdr_misc.c:255:58: error: ‘NFT_EXPR_IMM_DATA’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_IMM_DATA’?
+2026-12-23T13:55:52.5650573Z netfilter_nft/nftnlrdr_misc.c:266:20: error: implicit declaration of function ‘nft_rule_expr_get_u64’; did you mean ‘nftnl_expr_get_u64’? [-Wimplicit-function-declaration]
+2026-12-23T13:55:52.5661455Z netfilter_nft/nftnlrdr_misc.c:266:45: error: ‘NFT_EXPR_CTR_BYTES’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_CTR_BYTES’?
+2026-12-23T13:55:52.5672011Z netfilter_nft/nftnlrdr_misc.c:267:47: error: ‘NFT_EXPR_CTR_PACKETS’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_CTR_PACKETS’?
+2026-12-23T13:55:52.5685123Z netfilter_nft/nftnlrdr_misc.c:275:49: error: ‘NFT_EXPR_META_KEY’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_META_KEY’?
+2026-12-23T13:55:52.5696544Z netfilter_nft/nftnlrdr_misc.c:276:50: error: ‘NFT_EXPR_META_DREG’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_META_DREG’?
+2026-12-23T13:55:52.5710048Z netfilter_nft/nftnlrdr_misc.c:303:48: error: ‘NFT_EXPR_NAT_TYPE’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_NAT_TYPE’?
+2026-12-23T13:55:52.5720491Z netfilter_nft/nftnlrdr_misc.c:304:46: error: ‘NFT_EXPR_NAT_FAMILY’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_NAT_FAMILY’?
+2026-12-23T13:55:52.5728455Z netfilter_nft/nftnlrdr_misc.c:305:49: error: ‘NFT_EXPR_NAT_REG_ADDR_MIN’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_NAT_REG_ADDR_MIN’?
+2026-12-23T13:55:52.5736316Z netfilter_nft/nftnlrdr_misc.c:306:49: error: ‘NFT_EXPR_NAT_REG_ADDR_MAX’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_NAT_REG_ADDR_MAX’?
+2026-12-23T13:55:52.5743545Z netfilter_nft/nftnlrdr_misc.c:307:50: error: ‘NFT_EXPR_NAT_REG_PROTO_MIN’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_NAT_REG_PROTO_MIN’?
+2026-12-23T13:55:52.5751135Z netfilter_nft/nftnlrdr_misc.c:308:50: error: ‘NFT_EXPR_NAT_REG_PROTO_MAX’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_NAT_REG_PROTO_MAX’?
+2026-12-23T13:55:52.5764016Z netfilter_nft/nftnlrdr_misc.c:337:41: error: ‘NFT_EXPR_PAYLOAD_DREG’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_PAYLOAD_DREG’?
+2026-12-23T13:55:52.5773709Z netfilter_nft/nftnlrdr_misc.c:338:41: error: ‘NFT_EXPR_PAYLOAD_BASE’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_PAYLOAD_BASE’?
+2026-12-23T13:55:52.5782533Z netfilter_nft/nftnlrdr_misc.c:339:43: error: ‘NFT_EXPR_PAYLOAD_OFFSET’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_PAYLOAD_OFFSET’?
+2026-12-23T13:55:52.5792853Z netfilter_nft/nftnlrdr_misc.c:340:40: error: ‘NFT_EXPR_PAYLOAD_LEN’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_PAYLOAD_LEN’?
+2026-12-23T13:55:52.5807308Z netfilter_nft/nftnlrdr_misc.c:391:49: error: ‘NFT_EXPR_CMP_DATA’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_CMP_DATA’?
+2026-12-23T13:55:52.5818104Z netfilter_nft/nftnlrdr_misc.c:392:41: error: ‘NFT_EXPR_CMP_SREG’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_CMP_SREG’?
+2026-12-23T13:55:52.5828883Z netfilter_nft/nftnlrdr_misc.c:393:39: error: ‘NFT_EXPR_CMP_OP’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_CMP_OP’?
+2026-12-23T13:55:52.5841405Z netfilter_nft/nftnlrdr_misc.c:463:33: error: implicit declaration of function ‘nft_rule_expr_get_str’; did you mean ‘nftnl_expr_get_str’? [-Wimplicit-function-declaration]
+2026-12-23T13:55:52.5860846Z netfilter_nft/nftnlrdr_misc.c:464:55: error: ‘NFT_RULE_EXPR_ATTR_NAME’ undeclared (first use in this function); did you mean ‘NFTNL_EXPR_MT_NAME’?
+2026-12-23T13:55:52.5869581Z netfilter_nft/nftnlrdr_misc.c:472:32: error: passing argument 1 of ‘parse_rule_cmp’ from incompatible pointer type [-Wincompatible-pointer-types]
+2026-12-23T13:55:52.5877249Z netfilter_nft/nftnlrdr_misc.c:474:32: error: passing argument 1 of ‘parse_rule_nat’ from incompatible pointer type [-Wincompatible-pointer-types]
+2026-12-23T13:55:52.5882000Z netfilter_nft/nftnlrdr_misc.c:476:33: error: passing argument 1 of ‘parse_rule_meta’ from incompatible pointer type [-Wincompatible-pointer-types]
+2026-12-23T13:55:52.5887037Z netfilter_nft/nftnlrdr_misc.c:478:36: error: passing argument 1 of ‘parse_rule_counter’ from incompatible pointer type [-Wincompatible-pointer-types]
+2026-12-23T13:55:52.5891892Z netfilter_nft/nftnlrdr_misc.c:480:36: error: passing argument 1 of ‘parse_rule_payload’ from incompatible pointer type [-Wincompatible-pointer-types]
+2026-12-23T13:55:52.5896886Z netfilter_nft/nftnlrdr_misc.c:482:38: error: passing argument 1 of ‘parse_rule_immediate’ from incompatible pointer type [-Wincompatible-pointer-types]
+2026-12-23T13:55:52.5902531Z netfilter_nft/nftnlrdr_misc.c:510:13: error: implicit declaration of function ‘nft_rule_alloc’; did you mean ‘nftnl_rule_alloc’? [-Wimplicit-function-declaration]
+2026-12-23T13:55:52.5905041Z netfilter_nft/nftnlrdr_misc.c:510:11: error: assignment to ‘struct nft_rule *’ from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+2026-12-23T13:55:52.5907122Z netfilter_nft/nftnlrdr_misc.c:517:13: error: implicit declaration of function ‘nft_rule_nlmsg_parse’; did you mean ‘nftnl_rule_nlmsg_parse’? [-Wimplicit-function-declaration]
+2026-12-23T13:55:52.5913442Z netfilter_nft/nftnlrdr_misc.c:524:31: error: implicit declaration of function ‘nft_rule_attr_get_data’; did you mean ‘nftnl_rule_get_data’? [-Wimplicit-function-declaration]
+- Do not mark the nftables backend as build-verified until `make -f Makefile.linux_nft miniupnpd` passes on a current SHA. The native compile step was added specifically because standalone policy tests/source contracts do not compile production backend code.
+- First task for the next session: fetch current `main`; check the newest exact-SHA `miniupnpd-nft-callback-stability` run and resolve any remaining compiler diagnostics from the native build; rerun exact-SHA Actions. Then continue the broader source audit. No force-pushes or branch rewrites.
