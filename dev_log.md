@@ -1,3 +1,12 @@
+## 2026-12-23 — Align HTTPD firewall URL checker with fail-closed policy
+
+- Exact-head HTTPD Authentication and Security run #51451612219 on `aff5b016ce1e6b6d29e23dfe23b9ac1b59d9697a` failed at the shared Python source checker line 945. The checker still required the old direct `firewall_url_filter_value_is_safe(filterstr)` branch; production had moved to the new status-returning API to reject malformed or oversized URL reject-list entries and abort staged rule publication.
+- Updated the checker to require `firewall_url_filter_value_status()`, nonzero-status errno propagation, and the existing failure return before length processing or append. It also pins EINVAL/E2BIG handling. This is checker-only; production URL behavior remains in `0ff1c2dac150964308b0d5e468562e3c62618fbe`.
+- Parent main: `aff5b016ce1e6b6d29e23dfe23b9ac1b59d9697a`. Firewall Startup Stability run #51451612236 on `aff5...` PASS. The new HTTPD and XY-C1 exact-head runs are required.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Bound Lightweight Filter workflow check to its own reader
 
 - Exact-head Firewall Startup Stability run #51451112578 on `6625e0f653e2c57707dded8e4062aad7e5f0610a` failed at Python source-checker line 847. Earlier C regressions passed; downstream firewall helper tests were skipped.

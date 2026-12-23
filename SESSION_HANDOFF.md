@@ -19,13 +19,12 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-Repair the Firewall Startup Stability source checker after the fail-closed schedule and URL-filter changes.
+Align the HTTPD security workflow's firewall URL-pattern checker with the fail-closed production policy.
 
-- Production schedule fix: `ccb92ace24b41da8f47a734e2a19d3047d34ecf4`. Oversized URL, Lightweight Filter and indexed MAC schedule fields return `E2BIG` and abort staged firewall rule publication instead of silently making configured filters inactive.
-- Production URL-filter fix: `0ff1c2dac150964308b0d5e468562e3c62618fbe`. Malformed/control-character or over-capacity URL keywords now fail with `EINVAL`/`E2BIG` and abort ruleset publication instead of being silently skipped.
-- Firewall Startup Stability run #51451112578 on `6625e0f653e2c57707dded8e4062aad7e5f0610a` failed at source-checker line 847. The checker range for `timematch_lw_filter_conv()` extended through the adjacent MAC reader and counted four checked-copy calls instead of two.
-- The current workflow still uses that stale end marker. This correction bounds the Lightweight Filter slice immediately before `firewall_read_mac_filter_schedule()`. It changes the workflow checker only, not production C.
-- A fresh Firewall Startup Stability run #51451464134 is in progress on `0ff1c2dac150964308b0d5e468562e3c62618fbe`; its result may still reflect the stale assertion. Exact-head CI after this correction is required.
+- Production change `0ff1c2dac150964308b0d5e468562e3c62618fbe` made malformed/control-character and oversized URL keywords abort staged firewall publication through `firewall_url_filter_value_status()` and `firewall_url_filter_read_failure()`.
+- The new exact-head Firewall Startup Stability run #51451612236 on `aff5b016ce1e6b6d29e23dfe23b9ac1b59d9697a` passed all steps, including the corrected Lightweight Filter boundary and the full firewall helper regression group.
+- Exact-head HTTPD security run #51451612219 on `aff5...` failed its shared static checker at Python line 945: the HTTPD workflow still expected the old `firewall_url_filter_value_is_safe()` branch, although production now uses status/error propagation. This checker-only correction updates the expected ordering and verifies fail-closed handling; no production C code is changed here.
+- XY-C1 validation #51451464562 on production source parent `0ff1...` was still in progress at last poll; its result is required before claiming the latest production firmware build complete.
 
 ## Completed recent production slices
 
@@ -38,18 +37,18 @@ Repair the Firewall Startup Stability source checker after the fail-closed sched
 
 ## Verification boundary
 
-- Parent SHA for this checker-only correction: `0ff1c2dac150964308b0d5e468562e3c62618fbe`.
-- Firewall Startup Stability run #51451112578 on `6625e0f653e2c57707dded8e4062aad7e5f0610a` FAILED at source-checker line 847 because the Lightweight Filter extraction also included the MAC reader. Earlier C test steps passed; downstream firewall helper tests were skipped.
-- Firewall Startup Stability run #51451464134 on `0ff1c2dac150964308b0d5e468562e3c62618fbe` was IN_PROGRESS at last poll, and the workflow still contained the same stale extraction boundary.
-- Exact-head MiniUPnP options parser run #51451464081, UDP framing #51451464092, NFQUEUE SSDP framing #51451464113, select-FD #51451464102 and SSDP M-SEARCH header #51451464574 were in progress at last poll; other runs on that SHA were queued/pending or in progress.
-- XY-C1 validation #51451464562 on `0ff1...` was IN_PROGRESS at last poll. The earlier XY-C1 run #51447771024 on production source SHA `32b9e3ec17d9ae14d01ec732180c63c0bbb86ffb` passed Build XY-C1, TRX verification and artifact upload; host-only validation was skipped.
+- Parent SHA for this HTTPD workflow checker correction: `aff5b016ce1e6b6d29e23dfe23b9ac1b59d9697a`.
+- Firewall Startup Stability run #51451612236 on `aff5...` PASS: all source contracts and all C regression/build helper steps completed successfully, including `firewall_filter_policy.c`.
+- HTTPD Authentication and Security run #51451612219 on `aff5...` FAILED in its combined Python source checker at line 945. The failing assertion still expected the previous direct `firewall_url_filter_value_is_safe(filterstr)` conditional; actual source correctly uses `firewall_url_filter_value_status()`, errno propagation and staged-publication abort. Earlier HTTPD runtime/policy tests and unrelated source checks in that job passed.
+- Workflow file-size guard #51451612204, AI handoff documentation contract #51451612246, 802.1x safety #51451612228, MiniUPnP options parser #51451612267, MiniUPnP network/lease #51451612251, NFQUEUE framing #51451612220, UDP framing #51451612233, SSDP M-SEARCH #51451612271 and select-FD #51451612284 all PASS on `aff5...`.
+- XY-C1 validation #51451464562 on `0ff1...` was IN_PROGRESS at last poll. Earlier XY-C1 run #51447771024 on `32b9...` passed Build XY-C1, TRX verification and artifact upload; host-only validation was skipped. Do not transfer those results to later production source.
 - No physical-router test is asserted.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and poll its exact-head Firewall Startup Stability run. Confirm the Lightweight Filter source slice stops before the MAC reader, then confirm the full firewall regression job—including `firewall_filter_policy.c`—runs and passes.
-2. Poll exact-head XY-C1 validation; confirm Build XY-C1, TRX verification and artifact upload, and state whether host-only validation was skipped.
-3. Poll the other exact-head in-progress Actions. Inspect and repair any real failure before treating the current head as green.
-4. Continue with a distinct caller-backed networking/service defect. Do not repeat the completed MiniUPnP parser, PID ctype, PCP, WAN IPv6, service lifecycle, NVRAM transaction or firewall schedule audits without new evidence.
-5. Keep each logical change in one complete Git tree and one atomic main commit; update main with `force:false` and fetched `expected_sha`. Never force-push.
+1. Fetch live `main` and poll the exact-head HTTPD Authentication and Security run. Confirm the URL filter checker now requires the validated status/error/abort sequence and passes.
+2. Poll exact-head XY-C1 validation for the current production source; confirm Build XY-C1, TRX verification and artifact upload. State explicitly whether host-only validation ran or was skipped.
+3. Poll all other exact-head Actions; repair any real failures rather than treating queued/running jobs as green.
+4. Continue with a distinct caller-backed network/service defect. Do not repeat completed MiniUPnP, PID ctype, PCP, WAN IPv6, service lifecycle, NVRAM transaction, firewall schedule or URL filter audits without new evidence.
+5. Each logical change must be one complete Git tree and one atomic main commit; use `force:false` and the fetched `expected_sha`. Never force-push.
 
