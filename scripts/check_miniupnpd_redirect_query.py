@@ -102,7 +102,6 @@ assert "return;" in inet_ntop_failure
 assert "miniupnpd_natpmp_description_is_owned" in POLICY
 assert "miniupnpd_natpmp_existing_mapping_matches" in POLICY
 assert "test_natpmp_existing_mapping_retry_identity" in (BASE / "tests/miniupnpd_redirect_query_policy_test.c").read_text()
-assert "test_natpmp_existing_mapping_refresh_policy" in (BASE / "tests/miniupnpd_redirect_query_policy_test.c").read_text()
 description_lookup = NATPMP.index(
     "lookup_result = get_redirect_rule_by_index(", nat_delete_start
 )

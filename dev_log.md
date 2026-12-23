@@ -1,3 +1,12 @@
+## 2026-12-23 — Remove stale NAT-PMP refresh-policy checker assertion
+
+- Exact config run #51400775772 on parent 41d78519546505f57e0349b487436cac538c2cdb failed because the source checker still required the removed test_natpmp_existing_mapping_refresh_policy after the production design was simplified to refresh only NAT-PMP-owned entries.
+- The GNU89 ASan/UBSan C policy executable passed before the checker failure. Exact nft callback #51400776006 passed, including complete native nftables miniupnpd target build; AI handoff #51400775941 passed.
+- Removed the obsolete test-name assertion; the checker continues to require the owner-only refresh branch and the absence of mapping_timestamp in the positive-lifetime path. No production source changed in this checker repair.
+- Parent XY-C1 #51400775935 and NVRAM #51400775981 were still running at last poll. Exact-SHA config/nft and handoff Actions will be checked for this child. No firmware artifact or hardware validation is claimed.
+
+---
+
 ## 2026-12-23 — Preserve finite non-NAT-PMP mapping leases during retry
 
 - Reviewing the new NAT-PMP retry path exposed an over-broad refresh condition: it treated any nonzero mapping timestamp as reason to call upnp_redirect(), which could replace a finite UPnP/admin mapping's original lease with the NAT-PMP client's requested lifetime and rewrite its description metadata.
