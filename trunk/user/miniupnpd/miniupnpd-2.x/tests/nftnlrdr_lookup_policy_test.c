@@ -9,8 +9,6 @@ enum {
 	TEST_NAT_DNAT = 10,
 	TEST_NAT_SNAT = 11,
 	TEST_VERDICT_DROP = 0,
-	TEST_VERDICT_ACCEPT = 1,
-	TEST_VERDICT_DROP = 0,
 	TEST_VERDICT_ACCEPT = 1
 };
 
@@ -83,11 +81,11 @@ test_filter_rule_requires_same_forward_tuple(void)
 		0xc000020aU, 0xc000020aU, 8080, 8080) == 0);
 	assert(miniupnpd_nft_filter_rule_matches(
 		"filter", "filter", "miniupnpd", "miniupnpd",
-		TEST_RULE_FILTER, TEST_RULE_FILTER, TEST_VERDICT_DROP, TEST_VERDICT_ACCEPT, 6, 6,
+		TEST_RULE_FILTER, TEST_RULE_FILTER, TEST_VERDICT_DROP, TEST_VERDICT_ACCEPT, 10, 10, 0, 0, 6, 6,
 		0xc000020aU, 0xc000020aU, 8080, 8080) == 0);
 	assert(miniupnpd_nft_filter_rule_matches(
 		"filter", "filter", "miniupnpd", "miniupnpd",
-		TEST_RULE_FILTER, TEST_RULE_FILTER, TEST_VERDICT_ACCEPT, TEST_VERDICT_DROP, 6, 6,
+		TEST_RULE_FILTER, TEST_RULE_FILTER, TEST_VERDICT_ACCEPT, TEST_VERDICT_DROP, 10, 10, 0, 0, 6, 6,
 		0xc000020aU, 0xc000020aU, 8080, 8080) == 0);
 	assert(miniupnpd_nft_filter_rule_matches(
 		"filter", "nat", "miniupnpd", "miniupnpd",
