@@ -1,3 +1,12 @@
+## 2026-12-23 — Bridge legacy nftables backend names to the modern libnftnl API
+
+- The native CI build on `9408303572c03c5413a1708d25c53f7ee5e9dcc8` exposed a toolchain/API mismatch: the product backend still used libnftnl's historical `nft_*` compatibility names, but the Ubuntu runner's current `libnftnl-dev` headers expose the `nftnl_*` API (the compiler consistently suggested the renamed public declarations).
+- Added `nftnlrdr_compat.h` with explicit type, function and enum mappings from the old backend names to the supported `nftnl_*` interface. Included it before the backend shared declarations and guarded `nftnlrdr_misc.h` against repeated inclusion. The modern API declarations and enum names were cross-checked against libnftnl's public `common.h`, `rule.h` and `expr.h`.
+- Added `check_miniupnpd_nft_compat.py`, which enumerates legacy tokens used by both backend C files and the shared header, requires each to be mapped, and checks the targets are public NFTNL names. The focused native-build workflow now runs it and includes the shim/checker in both push and pull_request path filters.
+- Exact failing native build: run #51349289403 / job #158640428559 on parent `9408303572c03c5413a1708d25c53f7ee5e9dcc8`. The exact-head native build must confirm the compatibility repair and link, not just the source contract. No local native compile or firmware build was performed.
+
+---
+
 ## 2026-12-23 — Repair native nftables header types and stale cache/handoff contracts
 
 - Investigated exact-head failures on `0b8c0cf217797b4507fbea1ce1c823855d779c34`: MiniUPnP native nft build #51348769296 / job #158638624925, config policy run #51348769686 / job #158638626714, and handoff check #51348769469 / job #158638627174.

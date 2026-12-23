@@ -3,6 +3,8 @@ name: MiniUPnP nftables rule callback ownership regression
 on:
   push:
     paths:
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_compat.h"
+      - "scripts/check_miniupnpd_nft_compat.py"
       - ".github/workflows/miniupnpd-nft-callback-stability.yml"
       - "trunk/user/miniupnpd/miniupnpd-2.x/Makefile.linux_nft"
       - "trunk/user/miniupnpd/miniupnpd-2.x/genconfig.sh"
@@ -24,6 +26,8 @@ on:
       - "scripts/check_miniupnpd_nft_cache.py"
   pull_request:
     paths:
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_compat.h"
+      - "scripts/check_miniupnpd_nft_compat.py"
       - ".github/workflows/miniupnpd-nft-callback-stability.yml"
       - "trunk/user/miniupnpd/miniupnpd-2.x/Makefile.linux_nft"
       - "trunk/user/miniupnpd/miniupnpd-2.x/genconfig.sh"
@@ -103,6 +107,8 @@ jobs:
             -o /tmp/nftnlrdr_cache_policy_test
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/nftnlrdr_cache_policy_test
+      - name: Verify legacy nft API mappings to current libnftnl
+        run: python3 scripts/check_miniupnpd_nft_compat.py
       - name: Verify nft API address output destinations
         run: python3 scripts/check_miniupnpd_nft_outputs.py
       - name: Verify nft callback rule ownership and cleanup

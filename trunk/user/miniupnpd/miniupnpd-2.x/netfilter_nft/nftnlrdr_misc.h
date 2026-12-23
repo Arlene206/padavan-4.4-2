@@ -1,15 +1,10 @@
-/*
- * MiniUPnP project
- * http://miniupnp.free.fr/ or http://miniupnp.tuxfamily.org/
- * (c) 2015 Tomofumi Hayashi
- * 
- * This software is subject to the conditions detailed
- * in the LICENCE file provided within the distribution.
- */
+#ifndef MINIUPNPD_NFTNLRDR_MISC_H
+#define MINIUPNPD_NFTNLRDR_MISC_H
+
 #include <sys/queue.h>
+#include "nftnlrdr_compat.h"
 
 struct nft_rule;
-
 #define NFT_TABLE_NAT  "nat"
 #define NFT_TABLE_FILTER  "filter"
 
@@ -94,3 +89,5 @@ rule_del_handle(rule_t *r);
 void
 reflesh_nft_cache(uint32_t family);
 void print_rule(rule_t *r);
+
+#endif /* MINIUPNPD_NFTNLRDR_MISC_H */
