@@ -1,3 +1,12 @@
+## 2026-12-23 — Repair PCP checker syntax after description-guard refactor
+
+- Exact main `943fb85d21900adafb00427202b256cbcc62d63a` config run #51398367687 and nft callback run #51398367610 both failed at the PCP description source checker with a Python `SyntaxError`: the redirect-description assertion and pinhole lookup assignment had been concatenated onto one line.
+- Replaced the regex-based checks with three exact raw-string source-substring assertions for the peer, redirect and pinhole description initializations, and removed the unused `re` import.
+- The config job's earlier C policy/regression steps passed before reaching the syntax error. On `943fb85`, AI handoff #51398367702, UDP receive #51398367679, and network/lease text safety #51398367676 passed. HTTPD #51398367577, XY-C1 #51398367713, process inventory #51398368060 and NVRAM #51398367699 were in progress at last poll.
+- No production C source changed in this repair. Exact-SHA config and nft native-build validation remain pending; no firmware/device validation is claimed.
+
+---
+
 ## 2026-12-24 — Propagate nft rule allocation failures instead of terminating miniupnpd
 
 - The nftables rule constructors exited the whole daemon if `nft_rule_expr_alloc()` failed for payload/cmp/meta/immediate/NAT expressions, or `nft_rule_alloc()` failed in SNAT/DNAT/filter/delete builders. A single mapping operation under memory pressure could terminate miniupnpd.

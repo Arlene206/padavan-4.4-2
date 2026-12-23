@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Guard PCP PEER conntrack lookups against fail-open and resource errors."""
 from pathlib import Path
-import re
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
@@ -80,11 +79,14 @@ for relative in ("netfilter/nfct_get.c", "netfilter_nft/nfct_get.c"):
 # delete scans must initialize description buffers before every indexed read.
 peer_delete = function_body(PCP, "static void DeletePCPPeer(")
 peer_lookup = peer_delete.index("get_peer_rule_by_index(")
-assert re.search(r"desc\s*\[\s*0\s*\]\s*=\s*'\0'\s*;", peer_delete[:peer_lookup])
+assert r"desc[0] = '\0';" in peer_delete[:peer_lookup]
+
 map_delete = function_body(PCP, "static void DeletePCPMap(")
 map_lookup = map_delete.index("get_redirect_rule_by_index(")
-assert re.search(r"desc\s*\[\s*0\s*\]\s*=\s*'\0'\s*;", map_delete[:map_lookup])pinhole_lookup = map_delete.index("upnp_get_pinhole_info(")
-assert re.search(r"desc\s*\[\s*0\s*\]\s*=\s*'\0'\s*;", map_delete[:pinhole_lookup])
+assert r"desc[0] = '\0';" in map_delete[:map_lookup]
+
+pinhole_lookup = map_delete.index("upnp_get_pinhole_info(")
+assert r"desc[0] = '\0';" in map_delete[:pinhole_lookup]
 
 # inet_n46top() failures must never leave the PCP result code at its default
 # success value or allow a caller to use an uninitialized address buffer.

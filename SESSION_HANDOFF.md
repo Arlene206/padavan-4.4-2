@@ -3,40 +3,42 @@
 This repository is maintained continuously across ChatGPT conversations. Treat each session as the next bounded work period of the same developer. Spend effort on source fixes, focused regression tests, validation, and small atomic commits rather than repeating completed audits or writing progress-only summaries.
 
 - Recover the live repository state once at session start; do not replay completed audits.
-- For each logical slice: inspect the relevant code, make the smallest safe source change, add a regression guard, run the applicable tests, create all blobs and one complete Git tree, create one commit, then move `main` with a non-forced expected-SHA compare-and-swap.
-- Never force-push, never publish partial multi-file commits, and never claim tests or Actions passed unless the exact commit SHA proves it.
-- A pending independent workflow is not a reason to stop; continue other safe work.
-- Before context exhaustion, leave one accurate handoff checkpoint and one atomic main commit for the completed slice.
+- For each logical slice: inspect code, make the smallest safe source change, add regression coverage, run relevant tests, create all blobs and one complete Git tree, create one commit, then move `main` with a non-forced expected-SHA compare-and-swap.
+- Never force-push, publish partial multi-file commits, or claim unobserved test/Actions/build/device results. A pending independent workflow is not a reason to stop.
+- Before context exhaustion, leave one accurate handoff checkpoint and one atomic main commit.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect the live repository state and record the exact source SHA, current Actions evidence, remaining verification boundary, and the first concrete task for the next session. The checkpoint is mandatory; a document edit is conditional. Keep this file as one compact live checkpoint, not a rolling archive of superseded checkpoints.
+Inspect live repository state each session and record exact source SHA, observed Actions evidence, remaining verification boundary, and the first concrete task for the next session. Keep this file as one compact live checkpoint, not an archive of superseded summaries.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Source base for this checkpoint: `fa1d8cdbca7f1bebd5178c32a0795f9f8ef80000`. The commit that updates this checkpoint becomes the next live `main`; read the live ref rather than assuming its SHA from this note.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14`, last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not move or rewrite it.
-- Recent MiniUPnP/NFT work already present on main includes nft rule-builder OOM propagation, fail-closed nft cache refresh and errno propagation, libmnl request errno isolation, lease replay snapshot preservation, and NAT-PMP wildcard protocol/ownership/partial-delete handling. Those slices have dedicated regressions and handoff history in Git; do not repeat their audits without new evidence.
-- The latest PCP optional-description change initializes the optional description output before every indexed peer/redirect lookup and before pinhole info lookup. The nft getter may leave an output buffer untouched when userdata is absent.
+- Current source base: `943fb85d21900adafb00427202b256cbcc62d63a`; the next committed checkpoint will advance main.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify it.
+- Follow `AI_BOOTSTRAP_PROMPT.md` and `AI_DEVELOPMENT_PROTOCOL.md`. Work on main only; no branches/PRs and no force pushes.
 
-## Active task
+## Current repair
 
-The current PCP source change initializes optional descriptions in `DeletePCPPeer()` and `DeletePCPMap()`. The associated checker initially failed because its string-literal assertion over-escaped the C `'\\0'` initializer. Replace that fragile assertion with a regex over the function body. Also harden all three `inet_n46top()` call sites in PCP address validation/create/delete paths: on conversion failure preserve errno (EIO fallback), set `PCP_ERR_NETWORK_FAILURE`, and return before using the output buffer.
+- Commit `943fb85d21900adafb00427202b256cbcc62d63a` initializes optional PCP output descriptions (parent commit) and adds fail-closed handling for all three `inet_n46top()` conversions in PCP address create/delete/validation paths. Failures preserve errno (EIO fallback), set `PCP_ERR_NETWORK_FAILURE`, and return before consuming the output buffer.
+- Exact Actions showed config #51398367687 and nft callback #51398367610 both failed in `scripts/check_miniupnpd_pcp_peer_conntrack.py` at a Python `SyntaxError`: the redirect-description assertion was accidentally concatenated with the `pinhole_lookup` assignment. Earlier C policy/regression steps in the config job passed.
+- AI handoff #51398367702 PASS; UDP receive #51398367679 PASS; network/lease text safety #51398367676 PASS.
+- HTTPD #51398367577, XY-C1 firmware #51398367713, process inventory #51398368060 and NVRAM #51398367699 were IN_PROGRESS at the last poll. Recheck final states after the checker repair.
+- This repair changes only the PCP checker, this handoff and `dev_log.md`; production PCP C source is unchanged. Three raw-string source checks now match the exact `desc[0] = '\\0';` source initializers without regex escape ambiguity.
 
-This checkpoint's source update performs those changes in `pcpserver.c` and `scripts/check_miniupnpd_pcp_peer_conntrack.py`. Continue with the exact-SHA CI results, then review remaining PCP address/result-code and peer-delete semantics only where a concrete path remains unguarded.
+## Recent MiniUPnP protocol work already present on main
 
-## Verification boundary
+- NAT-PMP lifetime-zero deletion stages owned mappings before applying firewall deletes, preserves non-owned entries, enforces protocol scope for wildcard requests, and attempts the full staged set after individual delete failures.
+- NAT-PMP optional description buffers are initialized before indexed lookup; source-address `inet_ntop()` failure drops the packet immediately.
+- PCP optional descriptions are initialized before indexed peer/redirect lookup and pinhole-info lookup. These slices have dedicated C regressions/source contracts; do not repeat them absent new evidence.
 
-Exact Actions for parent SHA `fa1d8cdbca7f1bebd5178c32a0795f9f8ef80000`:
+## First actions for the next session
 
-- MiniUPnP configuration publication #51397078154: FAIL only at `Verify PCP PEER conntrack lookup fail-closed semantics`; earlier C policy/regression steps completed before the source-check assertion.
-- nftables callback ownership #51397078224: FAIL at the same PCP source checker.
-- AI handoff documentation #51397078164: FAIL at the live handoff/roadmap/archive integrity step because the old `SESSION_HANDOFF.md` exceeded the 65,536-byte contract. This compact checkpoint replaces the accumulated superseded history; immutable Git commits remain available as history.
-- HTTPD security #51397078332, UDP receive framing #51397078083, network/lease text safety #51397078460, process inventory #51397078448, and NVRAM audit #51397078278: PASS.
-- XY-C1 firmware validation #51397078458: IN_PROGRESS at last poll.
-- No full router runtime or firmware-validation PASS is claimed for the parent SHA. Exact workflows for the new checkpoint commit have not yet been observed.
+1. Inspect exact-SHA config and nft callback runs for the checker-only repair; require PCP checker and complete native nftables build to pass. Inspect the remaining 943fb workflow statuses to completion.
+2. Then resume the NAT-PMP RFC 6886 §3.3 lost-acknowledgement retry audit. The positive-lifetime path needs review for returning an already-assigned external port when a retry carries its original suggestion. Re-read current indexed backend getters, remote-host constraints and permission checks before editing.
+3. Firmware L3 requires same-SHA Build, TRX verification and uploaded artifact. Router L4 remains unverified until hardware testing.
 
-## Exact first action for the next GPT
+## Validation boundary
 
-Read the live `main` ref and this checkpoint once. Fetch Actions for that exact SHA. Require the config regression to pass the PCP optional-description regex and all three `inet_n46top()` failure contracts; require the nft callback workflow to finish its full native nftables build and callback regressions; require the AI handoff documentation contract to pass with this file below 65,536 bytes. Inspect job logs for any real failure and fix it before starting another independent PCP/NAT-PMP slice. Keep the frozen backup unchanged.
+- No local MIPS build, TRX artifact, router installation or hardware validation is claimed for the current PCP changes.
+- Backup branch remains untouched.
