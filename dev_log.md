@@ -1,3 +1,13 @@
+## 2026-12-23 — Reject gateway-owned IPv6 addresses as pinhole targets
+
+- The IGD2 WANIPv6FirewallControl security section already required `InternalClient` to match the requesting control point and required `InternalPort >= 1024`, but its own comment also stated the mandatory rule that `InternalClient` cannot be an IPv6 address used by the gateway. The implementation did not enforce that third condition.
+- Added a local-address inventory helper using `getifaddrs()` and comparing only AF_INET6 interface addresses. Pinhole verification now returns UPnP 606 when the requested client is gateway-owned and fails closed with 501 if the interface inventory cannot be read. The helper always releases a successful interface inventory.
+- Extended the production-source contract and GNU89 ASan/UBSan runtime harness to cover mixed IPv4/IPv6 interface lists, a matching local address, a non-match, NULL input, and getifaddrs failure.
+- The preceding pinhole runner repair is queued/in progress on `b620f6833451fbb2f10620b626769fa0fbd118f0`; this source slice requires its own exact-SHA Actions. UPnP IGD2 normative text: https://www.upnp.org/specs/gw/UPnP-gw-WANIPv6FirewallControl-v1-Service.pdf
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Remove duplicate pinhole-update stub from the API harness
 
 - The first rerun of the pinhole regression on `9fa3e46896ecd339bce8e5a58ce08ccd9aca9a44` fixed the previous NameError, then failed at C compilation: the test translation unit still contained the old stub implementation of `upnp_update_inboundpinhole()` as well as the newly extracted production implementation.

@@ -17,6 +17,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <netdb.h>
+#include <ifaddrs.h>
 #include <ctype.h>
 
 #include "macros.h"
@@ -1845,6 +1846,43 @@ static int connecthostport(const char * host, unsigned short port, char * result
 }
 #endif
 
+/*
+ * The IGD2 WANIPv6FirewallControl security rules prohibit a pinhole's
+ * InternalClient from being any IPv6 address assigned to the gateway.
+ * Return 1 for a local address, 0 for a non-local address, and -1 when the
+ * interface inventory cannot be obtained.
+ */
+static int
+miniupnpd_soap_ipv6_is_gateway_address(const struct in6_addr *address)
+{
+	struct ifaddrs *interfaces = NULL;
+	struct ifaddrs *interface;
+	int matched = 0;
+
+	if (!address) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (getifaddrs(&interfaces) != 0)
+		return -1;
+
+	for (interface = interfaces; interface; interface = interface->ifa_next) {
+		const struct sockaddr_in6 *local;
+
+		if (!interface->ifa_addr ||
+		    interface->ifa_addr->sa_family != AF_INET6)
+			continue;
+		local = (const struct sockaddr_in6 *)interface->ifa_addr;
+		if (memcmp(&local->sin6_addr, address, sizeof(*address)) == 0) {
+			matched = 1;
+			break;
+		}
+	}
+	if (interfaces)
+		freeifaddrs(interfaces);
+	return matched;
+}
+
 /* Check the security policy right */
 static int
 PinholeVerification(struct upnphttp * h, const char * int_ip,
@@ -1852,6 +1890,7 @@ PinholeVerification(struct upnphttp * h, const char * int_ip,
                     size_t normalized_ip_size)
 {
 	int n, found = 0;
+	int gateway_address;
 	char senderAddr[INET6_ADDRSTRLEN] = "";
 	struct addrinfo hints, *ai, *p;
 	struct sockaddr_in6 *peer;
@@ -1895,6 +1934,20 @@ PinholeVerification(struct upnphttp * h, const char * int_ip,
 			SoapError(h, 402, "Invalid Args");
 			return -1;
 		}
+	}
+
+	/* A pinhole must never target an IPv6 address owned by this gateway. */
+	gateway_address = miniupnpd_soap_ipv6_is_gateway_address(&result_ip);
+	if (gateway_address < 0) {
+		syslog(LOG_ERR, "could not enumerate local IPv6 addresses for pinhole verification: %m");
+		SoapError(h, 501, "ActionFailed");
+		return 0;
+	}
+	if (gateway_address > 0) {
+		syslog(LOG_INFO, "client %s requested a pinhole to a gateway-owned IPv6 address",
+		       int_ip);
+		SoapError(h, 606, "Action not authorized");
+		return 0;
 	}
 
 	if (!inet_ntop(AF_INET6, &result_ip, normalized_ip,

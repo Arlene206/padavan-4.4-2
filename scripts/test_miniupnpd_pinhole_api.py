@@ -48,6 +48,21 @@ assert "if (rem_host && rem_hostlen <= 0) { errno = EINVAL; return -1; }" in INF
 assert INFO_COMPACT.index("if (rem_host && rem_hostlen <= 0)") < INFO_COMPACT.index("rem_host[0]")
 
 SOAP_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap.c").read_text()
+GATEWAY_BODY = function_body(
+    SOAP_TEXT, "miniupnpd_soap_ipv6_is_gateway_address(const struct in6_addr *address)")
+GATEWAY_COMPACT = " ".join(GATEWAY_BODY.split())
+assert "getifaddrs(&interfaces)" in GATEWAY_COMPACT
+assert "interface->ifa_addr->sa_family != AF_INET6" in GATEWAY_COMPACT
+assert "memcmp(&local->sin6_addr, address, sizeof(*address)) == 0" in GATEWAY_COMPACT
+assert "freeifaddrs(interfaces)" in GATEWAY_COMPACT
+VERIFY_BODY = function_body(SOAP_TEXT, "PinholeVerification(struct upnphttp * h,")
+VERIFY_COMPACT = " ".join(VERIFY_BODY.split())
+gateway_check = VERIFY_COMPACT.index(
+    "gateway_address = miniupnpd_soap_ipv6_is_gateway_address(&result_ip);")
+assert gateway_check < VERIFY_COMPACT.index(
+    "miniupnpd_soap_ipv6_peer_matches(&h->clientaddr_v6, &result_ip)")
+assert "if (gateway_address < 0) { syslog(LOG_ERR" in VERIFY_COMPACT
+assert "if (gateway_address > 0) { syslog(LOG_INFO" in VERIFY_COMPACT
 
 UPDATE_BODY = function_body(TEXT, "upnp_update_inboundpinhole(unsigned short uid,")
 UPDATE_COMPACT = " ".join(UPDATE_BODY.split())
@@ -76,6 +91,8 @@ C = r"""
 #include <assert.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <ifaddrs.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
@@ -91,6 +108,9 @@ static int update_backend_calls;
 static int update_backend_result;
 static unsigned short update_uid_seen;
 static unsigned int update_timestamp_seen;
+static struct ifaddrs *fake_interfaces;
+static int fake_getifaddrs_error;
+static int fake_freeifaddrs_calls;
 static char iface_seen[32];
 static int nonnull_remote_log_seen;
 static int wildcard_remote_log_seen;
@@ -110,6 +130,21 @@ void syslog(int priority, const char *format, ...)
     if (strcmp(remote, "*") == 0)
         wildcard_remote_log_seen++;
     va_end(arguments);
+}
+
+int getifaddrs(struct ifaddrs **result)
+{
+    if (fake_getifaddrs_error != 0) {
+        errno = fake_getifaddrs_error;
+        return -1;
+    }
+    *result = fake_interfaces;
+    return 0;
+}
+void freeifaddrs(struct ifaddrs *interfaces)
+{
+    assert(interfaces == fake_interfaces);
+    ++fake_freeifaddrs_calls;
 }
 
 int upnp_find_inboundpinhole(const char *, unsigned short, const char *,
@@ -158,6 +193,9 @@ int upnp_add_inboundpinhole(const char *raddr, unsigned short rport,
 int upnp_update_inboundpinhole(unsigned short uid, unsigned int leasetime)
 """ + UPDATE_BODY + r"""
 
+int miniupnpd_soap_ipv6_is_gateway_address(const struct in6_addr *address)
+""" + GATEWAY_BODY + r"""
+
 static void reset(void)
 {
     finds = adds = expiries = 0;
@@ -170,6 +208,9 @@ static void reset(void)
     update_backend_result = -2;
     update_uid_seen = 0;
     update_timestamp_seen = 0;
+    fake_interfaces = NULL;
+    fake_getifaddrs_error = 0;
+    fake_freeifaddrs_calls = 0;
 }
 static void test_update_pinhole_result_normalization(void)
 {
@@ -194,6 +235,49 @@ static void test_update_pinhole_result_normalization(void)
     update_backend_result = -3; /* preserve distinct backend failures */
     assert(upnp_update_inboundpinhole(43, 60) == -3);
     assert(update_backend_calls == 1);
+}
+
+static void test_gateway_address_detection(void)
+{
+    struct ifaddrs ipv4_if, other_ipv6_if, gateway_ipv6_if;
+    struct sockaddr_in ipv4_address;
+    struct sockaddr_in6 other_ipv6_address, gateway_ipv6_address;
+    struct in6_addr requested;
+
+    reset();
+    memset(&ipv4_if, 0, sizeof(ipv4_if));
+    memset(&other_ipv6_if, 0, sizeof(other_ipv6_if));
+    memset(&gateway_ipv6_if, 0, sizeof(gateway_ipv6_if));
+    memset(&ipv4_address, 0, sizeof(ipv4_address));
+    memset(&other_ipv6_address, 0, sizeof(other_ipv6_address));
+    memset(&gateway_ipv6_address, 0, sizeof(gateway_ipv6_address));
+    ipv4_address.sin_family = AF_INET;
+    assert(inet_pton(AF_INET6, "2001:db8::1", &other_ipv6_address.sin6_addr) == 1);
+    assert(inet_pton(AF_INET6, "2001:db8::2", &gateway_ipv6_address.sin6_addr) == 1);
+    ipv4_if.ifa_addr = (struct sockaddr *)&ipv4_address;
+    ipv4_if.ifa_next = &other_ipv6_if;
+    other_ipv6_if.ifa_addr = (struct sockaddr *)&other_ipv6_address;
+    other_ipv6_if.ifa_next = &gateway_ipv6_if;
+    gateway_ipv6_if.ifa_addr = (struct sockaddr *)&gateway_ipv6_address;
+    fake_interfaces = &ipv4_if;
+    requested = gateway_ipv6_address.sin6_addr;
+    assert(miniupnpd_soap_ipv6_is_gateway_address(&requested) == 1);
+    assert(fake_freeifaddrs_calls == 1);
+
+    requested = other_ipv6_address.sin6_addr;
+    assert(miniupnpd_soap_ipv6_is_gateway_address(&requested) == 0);
+    assert(fake_freeifaddrs_calls == 2);
+
+    fake_getifaddrs_error = EIO;
+    errno = 0;
+    assert(miniupnpd_soap_ipv6_is_gateway_address(&requested) == -1);
+    assert(errno == EIO);
+    assert(fake_freeifaddrs_calls == 2);
+
+    errno = 0;
+    assert(miniupnpd_soap_ipv6_is_gateway_address(NULL) == -1);
+    assert(errno == EINVAL);
+    assert(fake_freeifaddrs_calls == 2);
 }
 
 int main(void)
@@ -233,7 +317,8 @@ int main(void)
                                    IPPROTO_UDP, "test", 300, &uid) == -2);
     assert(finds == 1 && expiries == 1 && adds == 0);
     test_update_pinhole_result_normalization();
-    puts("MiniUPnP IPv6 pinhole API argument and update-status regression: PASS");
+    test_gateway_address_detection();
+    puts("MiniUPnP IPv6 pinhole API argument, update-status and gateway-address regression: PASS");
     return 0;
 }
 """
