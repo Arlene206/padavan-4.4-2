@@ -343,7 +343,7 @@ int
 delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
                                      int *primary_removed)
 {
-	rule_t *nat_rule = NULL, *p;
+	rule_t *nat_rule = NULL, *peer_rule = NULL, *p;
 	struct nft_rule *deletion, *restore;
 	in_addr_t internal_addr, remote_addr;
 	uint16_t internal_port;
@@ -360,6 +360,7 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
 		errno = EIO;
 		return -1;
 	}
+
 	LIST_FOREACH(p, &head, entry) {
 		if (miniupnpd_nft_redirect_rule_matches(
 				p->table, NFT_TABLE_NAT,
@@ -370,70 +371,95 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
 			break;
 		}
 	}
-	if (nat_rule == NULL) {
-		errno = ENOENT;
-		return -1;
-	}
 
-	internal_addr = nat_rule->iaddr;
-	internal_port = nat_rule->iport;
-	remote_addr = nat_rule->rhost;
-	family = nat_rule->family;
-	ingress_ifidx = nat_rule->ingress_ifidx;
-	if (nat_rule->desc != NULL) {
-		description = strdup(nat_rule->desc);
-		if (description == NULL)
-			return -1;
-	}
-	if (ingress_ifidx != 0) {
-		if (if_indextoname(ingress_ifidx, ifname) == NULL) {
+	if (nat_rule != NULL) {
+		internal_addr = nat_rule->iaddr;
+		internal_port = nat_rule->iport;
+		remote_addr = nat_rule->rhost;
+		family = nat_rule->family;
+		ingress_ifidx = nat_rule->ingress_ifidx;
+		if (nat_rule->desc != NULL) {
+			description = strdup(nat_rule->desc);
+			if (description == NULL)
+				return -1;
+		}
+		if (ingress_ifidx != 0) {
+			if (if_indextoname(ingress_ifidx, ifname) == NULL) {
+				free(description);
+				errno = ENODEV;
+				return -1;
+			}
+			ifname_ptr = ifname;
+		}
+
+		deletion = rule_del_handle(nat_rule);
+		if (nft_send_request(deletion, NFT_MSG_DELRULE) != 0) {
 			free(description);
-			errno = ENODEV;
 			return -1;
 		}
-		ifname_ptr = ifname;
-	}
+		if (primary_removed != NULL)
+			*primary_removed = 1;
 
-	deletion = rule_del_handle(nat_rule);
-	if (nft_send_request(deletion, NFT_MSG_DELRULE) != 0) {
-		free(description);
-		return -1;
-	}
-	if (primary_removed != NULL)
+		reflesh_nft_cache(NFPROTO_IPV4);
+		if (!nft_cache_is_valid()) {
+			errno = EIO;
+			goto rollback_nat;
+		}
+		LIST_FOREACH(p, &head, entry) {
+			if (!miniupnpd_nft_filter_rule_matches(
+					p->table, NFT_TABLE_FILTER,
+					p->chain, miniupnpd_nft_forward_chain,
+					p->type, RULE_FILTER, p->proto, proto,
+					p->iaddr, internal_addr, p->eport, internal_port))
+				continue;
+			deletion = rule_del_handle(p);
+			if (nft_send_request(deletion, NFT_MSG_DELRULE) != 0)
+				goto rollback_nat;
+			break;
+		}
+	} else if (primary_removed != NULL) {
+		/*
+		 * PCP peer mappings have no DNAT primary. A completed scan with
+		 * no redirect is eligible for peer-chain cleanup below.
+		 */
 		*primary_removed = 1;
+	}
 
+	/* Refresh after NAT/filter mutations before walking the peer SNAT chain. */
 	reflesh_nft_cache(NFPROTO_IPV4);
 	if (!nft_cache_is_valid()) {
 		errno = EIO;
-		goto rollback_nat;
+		if (nat_rule != NULL)
+			goto rollback_nat;
+		free(description);
+		return -1;
 	}
 	LIST_FOREACH(p, &head, entry) {
-		if (!miniupnpd_nft_filter_rule_matches(
-				p->table, NFT_TABLE_FILTER,
-				p->chain, miniupnpd_nft_forward_chain,
-				p->type, RULE_FILTER, p->proto, proto,
-				p->iaddr, internal_addr, p->eport, internal_port))
-			continue;
-		deletion = rule_del_handle(p);
-		if (nft_send_request(deletion, NFT_MSG_DELRULE) == 0) {
-			miniupnpd_nft_timestamp_remove(&redirect_timestamps, eport, proto);
-			free(description);
-			return 0;
+		if (miniupnpd_nft_peer_snat_rule_matches(
+				p->table, NFT_TABLE_NAT,
+				p->chain, miniupnpd_nft_peer_chain,
+				p->type, RULE_NAT, p->nat_type, NFT_NAT_SNAT,
+				p->proto, proto, p->eport, eport)) {
+			peer_rule = p;
+			break;
 		}
-		goto rollback_nat;
+	}
+	if (peer_rule != NULL) {
+		deletion = rule_del_handle(peer_rule);
+		if (nft_send_request(deletion, NFT_MSG_DELRULE) != 0) {
+			saved_errno = errno ? errno : EIO;
+			free(description);
+			errno = saved_errno;
+			return -1;
+		}
 	}
 
-	/* No filter half exists; deleting the primary DNAT is complete cleanup. */
 	miniupnpd_nft_timestamp_remove(&redirect_timestamps, eport, proto);
 	free(description);
 	return 0;
 
 rollback_nat:
 	saved_errno = errno ? errno : EIO;
-	/*
-	 * Keep NAT and filter state paired. Recreate the deleted DNAT rule if
-	 * its filter counterpart could not be removed.
-	 */
 	restore = rule_set_dnat(family, ifname_ptr, proto, remote_addr,
 				eport, internal_addr, internal_port,
 				description, NULL);

@@ -91,6 +91,40 @@ test_filter_rule_requires_same_forward_tuple(void)
 		0xc000020aU, 0xc000020aU, 8081, 8080) == 0);
 }
 
+
+static int
+matches_peer_snat(const char *table, const char *chain, int rule_kind,
+                  unsigned int nat_type, int protocol, unsigned int port)
+{
+	return miniupnpd_nft_peer_snat_rule_matches(
+		table, "nat", chain, "miniupnpd-pcp-peer",
+		rule_kind, TEST_RULE_NAT, nat_type, TEST_NAT_SNAT,
+		protocol, 6, port, 8080);
+}
+
+static void
+test_peer_snat_match_requires_full_external_tuple(void)
+{
+	assert(matches_peer_snat("nat", "miniupnpd-pcp-peer", TEST_RULE_NAT,
+	                         TEST_NAT_SNAT, 6, 8080) == 1);
+	assert(matches_peer_snat("nat", "miniupnpd", TEST_RULE_NAT,
+	                         TEST_NAT_SNAT, 6, 8080) == 0);
+	assert(matches_peer_snat("nat", "miniupnpd-pcp-peer", TEST_RULE_NAT,
+	                         TEST_NAT_DNAT, 6, 8080) == 0);
+	assert(matches_peer_snat("filter", "miniupnpd-pcp-peer", TEST_RULE_NAT,
+	                         TEST_NAT_SNAT, 6, 8080) == 0);
+	assert(matches_peer_snat("nat", "miniupnpd-pcp-peer", TEST_RULE_FILTER,
+	                         TEST_NAT_SNAT, 6, 8080) == 0);
+	assert(matches_peer_snat("nat", "miniupnpd-pcp-peer", TEST_RULE_NAT,
+	                         TEST_NAT_SNAT, 17, 8080) == 0);
+	assert(matches_peer_snat("nat", "miniupnpd-pcp-peer", TEST_RULE_NAT,
+	                         TEST_NAT_SNAT, 6, 8081) == 0);
+	assert(miniupnpd_nft_peer_snat_rule_matches(
+		NULL, "nat", "miniupnpd-pcp-peer", "miniupnpd-pcp-peer",
+		TEST_RULE_NAT, TEST_RULE_NAT, TEST_NAT_SNAT, TEST_NAT_SNAT,
+		6, 6, 8080, 8080) == 0);
+}
+
 int
 main(void)
 {
@@ -98,6 +132,7 @@ main(void)
 	test_peer_snat_and_wrong_chain_are_rejected();
 	test_unrelated_tables_rule_types_and_tuples_are_rejected();
 	test_filter_rule_requires_same_forward_tuple();
+	test_peer_snat_match_requires_full_external_tuple();
 	puts("MiniUPnP nft redirect and filter lookup isolation policy: PASS");
 	return 0;
 }

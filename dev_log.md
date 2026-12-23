@@ -1,3 +1,9 @@
+## 2026-12-23 — Add nft PCP peer-SNAT cleanup
+
+- PCP peer deletion calls the common `_upnp_delete_redir(eport, proto)` cleanup path, but the nft backend previously returned `ENOENT` when no DNAT rule existed. PCP peers are SNAT rules in `miniupnpd-pcp-peer`; the backend could add/enumerate them but did not remove them via this API.
+- The delete path now treats an absent DNAT as a completed primary scan and then deletes only an SNAT rule matching the nat table, PCP peer chain, protocol and translated external port. When a regular DNAT is removed, its matching filter is cleaned/compensated as before, then the associated peer SNAT is cleaned too. The timestamp side table is cleared only after successful cleanup.
+- Added a null-safe peer-SNAT tuple matcher and GNU89 sanitizer regression for wrong chain/table/type/protocol/port and null inputs. The preceding PCP timestamp/SNAT-port fix is on main at `42cfbb5eae2c539495015cefb49ac288d72d5c10`; exact-head validation for this peer deletion slice remains pending.
+
 ## 2026-12-23 — Preserve PCP peer lease timestamps and SNAT external ports
 
 - Caller tracing showed PCP peer enumeration and delete paths also consume `get_peer_rule_by_index(..., &timestamp, ...)`; the nft backend still returned a hard-coded zero and its `add_peer_redirect_rule2` discarded the lease timestamp. Extended the existing `(external port, protocol)` metadata table to publish PCP peer timestamps only after successful SNAT creation and return them from the peer getter.

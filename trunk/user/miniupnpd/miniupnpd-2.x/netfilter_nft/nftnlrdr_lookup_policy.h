@@ -72,4 +72,31 @@ miniupnpd_nft_filter_rule_matches(const char *rule_table,
 	       rule_internal_port == requested_internal_port;
 }
 
+/* Match PCP peer SNAT rules by their translated external tuple. */
+static inline int
+miniupnpd_nft_peer_snat_rule_matches(const char *rule_table,
+                                     const char *requested_table,
+                                     const char *rule_chain,
+                                     const char *peer_chain,
+                                     int rule_kind,
+                                     int nat_rule_kind,
+                                     unsigned int nat_type,
+                                     unsigned int snat_type,
+                                     int rule_protocol,
+                                     int requested_protocol,
+                                     unsigned int rule_external_port,
+                                     unsigned int requested_external_port)
+{
+	if (rule_table == NULL || requested_table == NULL ||
+	    rule_chain == NULL || peer_chain == NULL)
+		return 0;
+
+	return strcmp(rule_table, requested_table) == 0 &&
+	       strcmp(rule_chain, peer_chain) == 0 &&
+	       rule_kind == nat_rule_kind &&
+	       nat_type == snat_type &&
+	       rule_protocol == requested_protocol &&
+	       rule_external_port == requested_external_port;
+}
+
 #endif /* MINIUPNPD_NFTNL_LOOKUP_POLICY_H */

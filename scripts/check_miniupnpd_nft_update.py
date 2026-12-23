@@ -34,6 +34,11 @@ assert delete_body.index("*primary_removed = 1") > delete_body.index(
     "nft_send_request(deletion, NFT_MSG_DELRULE)"
 )
 assert "nft_cache_is_valid()" in delete_body
+assert "miniupnpd_nft_peer_snat_rule_matches(" in delete_body
+assert "miniupnpd_nft_peer_chain" in delete_body
+assert "NFT_NAT_SNAT" in delete_body
+assert "rule_del_handle(peer_rule)" in delete_body
+assert "PCP peer mappings have no DNAT primary" in delete_body
 
 update_start = BACKEND.index("update_portmapping(")
 update_end = BACKEND.index("\n}\n", update_start)
