@@ -1,3 +1,11 @@
+## 2026-12-23 — Add stdio declaration to PCP FILTER harness
+
+- Exact MiniUPnP run `51466302913` on `6c18c41bd8e7b33de4af3d71fc470bdf741226e7` compiled the new FILTER parser test and stopped because its generated C harness called `puts()` without including `<stdio.h>`; `-Werror` correctly promoted the implicit declaration to a build failure.
+- Added the required standard header. The source-level FILTER rejection remains unchanged and the focused test must be re-run on the next exact SHA.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Repair PCP MAP nonce regression runner syntax
 
 - Exact Actions for `50f27ece2fe1690fa1f8f05f39e6c021fee1a304` failed before compiling the new PCP MAP tests: `scripts/test_miniupnpd_pcp_map_nat_port.py` contained one extra closing parenthesis in the new nonce-order assertion. Both the MiniUPnP config regression and nftables callback job stopped at this Python syntax error.
