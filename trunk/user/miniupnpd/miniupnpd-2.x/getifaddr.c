@@ -98,7 +98,7 @@ getifaddr(const char * ifname, char * buf, int len,
 	struct ifaddrs * ife;
 	int found = 0;
 
-	if(!ifname || ifname[0]=='\\0')
+	if(!ifname || ifname[0]=='\0')
 		return -1;
 	if(getifaddrs(&ifap)<0)
 	{
