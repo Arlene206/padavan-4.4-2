@@ -29,6 +29,7 @@
 #include "portinuse.h"
 #include "miniupnpd_lease_time_policy.h"
 #include "miniupnpd_redirect_protocol_policy.h"
+#include "miniupnpd_redirect_query_policy.h"
 #if defined(USE_NETFILTER)
 #include "netfilter/iptcrdr.h"
 #endif
@@ -567,6 +568,9 @@ upnp_redirect(const char * rhost, unsigned short eport,
               unsigned int leaseduration)
 {
 	int proto, r;
+#ifdef CHECK_PORTINUSE
+	int port_status;
+#endif
 	char iaddr_old[32];
 	char rhost_old[32];
 	unsigned short iport_old;
@@ -621,6 +625,7 @@ upnp_redirect(const char * rhost, unsigned short eport,
 	 *     =         =           =           =         Success (overwrite)
 	 */
 	rhost_old[0] = '\0';
+	errno = 0;
 	r = get_redirect_rule(ext_if_name, eport, proto,
 	                      iaddr_old, sizeof(iaddr_old), &iport_old,
 #ifdef ENABLE_LEASEFILE
@@ -630,6 +635,11 @@ upnp_redirect(const char * rhost, unsigned short eport,
 #endif
 	                      rhost_old, sizeof(rhost_old),
 	                      &timestamp, 0, 0);
+if (miniupnpd_redirect_query_is_backend_error(r, errno)) {
+		syslog(LOG_ERR, "could not inspect existing UPnP mapping %hu/%d: %s",
+		       eport, proto, strerror(errno));
+		return -1;
+	}
 #ifdef ENABLE_LEASEFILE
 	if (r == 0) {
 		desc_old[sizeof(desc_old) - 1] = '\0';
@@ -683,10 +693,18 @@ upnp_redirect(const char * rhost, unsigned short eport,
 			return -2;
 		}
 #ifdef CHECK_PORTINUSE
-	} else if (port_in_use(ext_if_name, eport, proto, iaddr, iport) > 0) {
+	} else if ((port_status = miniupnpd_port_probe_status(
+			(errno = 0, port_in_use(ext_if_name, eport, proto, iaddr, iport)))) ==
+		   MINIUPNPD_PORT_PROBE_OCCUPIED) {
 		syslog(LOG_INFO, "port %hu protocol %s already in use",
 		       eport, protocol);
 		return -4;
+	} else if (port_status == MINIUPNPD_PORT_PROBE_UNKNOWN) {
+		if (errno == 0)
+			errno = EIO;
+		syslog(LOG_ERR, "could not verify port %hu availability: %s",
+		       eport, strerror(errno));
+		return -1;
 #endif /* CHECK_PORTINUSE */
 	} else {
 		if (miniupnpd_set_lease_expiry(leaseduration, &timestamp) != 0) {

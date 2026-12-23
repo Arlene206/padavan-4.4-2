@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Bind fail-closed query policy to MiniUPnP allocation and deletion callers."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
+PORT = (BASE / "portinuse.c").read_text()
+NATPMP = (BASE / "natpmp.c").read_text()
+PCP = (BASE / "pcpserver.c").read_text()
+REDIRECT = (BASE / "upnpredirect.c").read_text()
+DESC = (BASE / "upnpdescgen.c").read_text()
+POLICY = (BASE / "miniupnpd_redirect_query_policy.h").read_text()
+WORKFLOW = (ROOT / ".github/workflows/miniupnpd-config-stability.yml").read_text()
+MAKE_NFT = (BASE / "Makefile.linux_nft").read_text()
+MAKE_IPT = (BASE / "Makefile.linux").read_text()
+
+assert "MINIUPNPD_PORT_PROBE_UNKNOWN" in POLICY
+assert "query_errno != ENOENT" in POLICY
+assert '#include "miniupnpd_redirect_query_policy.h"' in PORT
+assert "lookup_result = get_nat_redirect_rule(" in PORT
+assert "miniupnpd_redirect_query_is_backend_error(lookup_result, lookup_errno)" in PORT
+assert "if (ferror(f))" in PORT and "if (fclose(f) != 0)" in PORT
+
+assert '#include "miniupnpd_redirect_query_policy.h"' in NATPMP
+assert "miniupnpd_port_probe_status(" in NATPMP
+assert "miniupnpd_redirect_query_is_backend_error(r, errno)" in NATPMP
+nat_delete_start = NATPMP.index("int lookup_result;")
+nat_delete_end = NATPMP.index("index++;", nat_delete_start)
+nat_delete_body = NATPMP[nat_delete_start:nat_delete_end]
+assert "get_redirect_rule_by_index(" in nat_delete_body
+assert "miniupnpd_redirect_query_is_backend_error(lookup_result, errno)" in nat_delete_body
+assert "resp[3] = 3" in nat_delete_body
+
+assert '#include "miniupnpd_redirect_query_policy.h"' in PCP
+assert "miniupnpd_port_probe_status(" in PCP
+assert "miniupnpd_redirect_query_is_backend_error(r, errno)" in PCP
+create_start = PCP.index("static int CreatePCPMap_NAT")
+create_end = PCP.index("static int CreatePCPMap_FW", create_start)
+create_body = PCP[create_start:create_end]
+assert create_body.index("miniupnpd_redirect_query_is_backend_error(r, errno)") < create_body.index("upnp_redirect_internal(")
+delete_start = PCP.index("static void DeletePCPMap")
+delete_end = PCP.index("static int ValidatePCPMsg", delete_start)
+delete_body = PCP[delete_start:delete_end]
+assert "lookup_result = get_redirect_rule_by_index(" in delete_body
+assert "miniupnpd_redirect_query_is_backend_error(lookup_result, errno)" in delete_body
+assert delete_body.index("miniupnpd_redirect_query_is_backend_error(lookup_result, errno)") < delete_body.index("_upnp_delete_redir(")
+
+assert '#include "miniupnpd_redirect_query_policy.h"' in REDIRECT
+redirect_lookup = REDIRECT.index("miniupnpd_redirect_query_is_backend_error(r, errno)")
+redirect_map = REDIRECT.index("if(r==0)", redirect_lookup)
+assert redirect_lookup < redirect_map
+assert "miniupnpd_port_probe_status(" in REDIRECT
+assert "MINIUPNPD_PORT_PROBE_UNKNOWN" in REDIRECT
+assert "mapping_count = upnp_get_portmapping_number_of_entries();" in DESC
+assert "if (mapping_count < 0)" in DESC
+
+for makefile in (MAKE_NFT, MAKE_IPT):
+    assert "portinuse.o natpmp.o pcpserver.o upnpredirect.o: miniupnpd_redirect_query_policy.h" in makefile
+for path in (
+    "trunk/user/miniupnpd/miniupnpd-2.x/portinuse.c",
+    "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c",
+    "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c",
+    "trunk/user/miniupnpd/miniupnpd-2.x/upnpredirect.c",
+    "trunk/user/miniupnpd/miniupnpd-2.x/upnpdescgen.c",
+    "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_redirect_query_policy.h",
+    "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_redirect_query_policy_test.c",
+    "scripts/check_miniupnpd_redirect_query.py",
+):
+    assert WORKFLOW.count(f'      - "{path}"') == 2, path
+
+print("MiniUPnP redirect-query fail-closed caller contract: PASS")

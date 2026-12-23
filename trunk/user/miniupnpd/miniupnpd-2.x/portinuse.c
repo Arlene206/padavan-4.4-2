@@ -46,6 +46,7 @@
 #include "upnpglobalvars.h"
 #include "getifaddr.h"
 #include "portinuse.h"
+#include "miniupnpd_redirect_query_policy.h"
 
 #if defined(USE_NETFILTER)
 #include "netfilter/iptcrdr.h"
@@ -91,6 +92,7 @@ port_in_use(const char *if_name,
 		return -1;
 	}
 
+	errno = 0;
 	while (fgets(line, 255, f)) {
 		char eaddr[68];
 		unsigned tmp_port;
@@ -118,7 +120,19 @@ port_in_use(const char *if_name,
 			}
 		}
 	}
-	fclose(f);
+	if (ferror(f)) {
+		int read_errno = errno ? errno : EIO;
+		fclose(f);
+		errno = read_errno;
+		syslog(LOG_ERR, "error reading %s", (proto==IPPROTO_TCP)?tcpfile:udpfile);
+		return -1;
+	}
+	if (fclose(f) != 0) {
+		if (errno == 0)
+			errno = EIO;
+		syslog(LOG_ERR, "error closing %s", (proto==IPPROTO_TCP)?tcpfile:udpfile);
+		return -1;
+	}
 
 #elif defined(__OpenBSD__)
 static struct nlist list[] = {
@@ -379,12 +393,14 @@ static struct nlist list[] = {
 	if (!found) {
 		char iaddr_old[16];
 		unsigned short iport_old;
-		int i;
+		int i, lookup_result, lookup_errno;
 		for (i = 0; chains_to_check[i]; i++) {
-			if (get_nat_redirect_rule(chains_to_check[i], if_name, eport, proto,
+			errno = 0;
+			lookup_result = get_nat_redirect_rule(chains_to_check[i], if_name, eport, proto,
 					iaddr_old, sizeof(iaddr_old), &iport_old,
-					0, 0, 0, 0, 0, 0, 0) == 0)
-			{
+					0, 0, 0, 0, 0, 0, 0);
+			lookup_errno = errno;
+			if (lookup_result == 0) {
 				syslog(LOG_DEBUG, "port_in_use check port %d on nat chain %s redirected to %s port %d", eport,
 						chains_to_check[i], iaddr_old, iport_old);
 				if (!(strcmp(iaddr, iaddr_old)==0 && iport==iport_old)) {
@@ -392,6 +408,11 @@ static struct nlist list[] = {
 					found++;
 					break;  /* don't care how many, just that we found at least one */
 				}
+			} else if (miniupnpd_redirect_query_is_backend_error(lookup_result, lookup_errno)) {
+				errno = lookup_errno;
+				syslog(LOG_ERR, "port_in_use: failed to inspect NAT redirect state: %s",
+				       strerror(lookup_errno));
+				return -1;
 			}
 		}
 	}

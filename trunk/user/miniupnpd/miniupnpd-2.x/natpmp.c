@@ -28,6 +28,7 @@
 #include "asyncsendto.h"
 #include "miniupnpd_udp_receive_policy.h"
 #include "miniupnpd_lease_time_policy.h"
+#include "miniupnpd_redirect_query_policy.h"
 
 #ifdef ENABLE_NATPMP
 
@@ -323,11 +324,22 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 				int proto2;
 				char desc[64];
 				eport = 0; /* to indicate correct removing of port mapping */
-				while(get_redirect_rule_by_index(index, 0,
-				          &eport2, iaddr2, sizeof(iaddr2),
+				for (;;) {
+					int lookup_result;
+					errno = 0;
+					lookup_result = get_redirect_rule_by_index(index, 0,
+					          &eport2, iaddr2, sizeof(iaddr2),
 						  &iport2, &proto2,
 						  desc, sizeof(desc),
-				          0, 0, &timestamp, 0, 0) >= 0) {
+				          0, 0, &timestamp, 0, 0);
+					if (lookup_result < 0) {
+						if (miniupnpd_redirect_query_is_backend_error(lookup_result, errno)) {
+							syslog(LOG_ERR, "NAT-PMP delete: failed to read mapping table: %s",
+							       strerror(errno));
+							resp[3] = 3; /* Network failure */
+						}
+						break;
+					}
 					syslog(LOG_DEBUG, "%d %d %hu->'%s':%hu '%s'",
 					       index, proto2, eport2, iaddr2, iport2, desc);
 					if(0 == strcmp(iaddr2, senderaddrstr)
@@ -386,18 +398,39 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 					}
 					any_eport_allowed = 1;	/* at lease one eport is allowed */
 #ifdef CHECK_PORTINUSE
-					if (port_in_use(ext_if_name, eport, proto, senderaddrstr, iport) > 0) {
-						syslog(LOG_INFO, "port %hu protocol %s already in use",
-						       eport, (proto==IPPROTO_TCP)?"tcp":"udp");
-						eport++;
-						if(eport == 0) eport++; /* skip port zero */
-						continue;
+					{
+						int port_status;
+						errno = 0;
+						port_status = miniupnpd_port_probe_status(
+							port_in_use(ext_if_name, eport, proto, senderaddrstr, iport));
+						if (port_status == MINIUPNPD_PORT_PROBE_UNKNOWN) {
+							if (errno == 0)
+								errno = EIO;
+							syslog(LOG_ERR, "NAT-PMP: could not verify external port %hu availability: %s",
+							       eport, strerror(errno));
+							resp[3] = 3; /* Network failure */
+							break;
+						}
+						if (port_status == MINIUPNPD_PORT_PROBE_OCCUPIED) {
+							syslog(LOG_INFO, "port %hu protocol %s already in use",
+							       eport, (proto==IPPROTO_TCP)?"tcp":"udp");
+							eport++;
+							if(eport == 0) eport++; /* skip port zero */
+							continue;
+						}
 					}
 #endif
+					errno = 0;
 					r = get_redirect_rule(ext_if_name, eport, proto,
 					                      iaddr_old, sizeof(iaddr_old),
 					                      &iport_old, 0, 0, 0, 0,
 					                      &timestamp, 0, 0);
+					if (miniupnpd_redirect_query_is_backend_error(r, errno)) {
+						syslog(LOG_ERR, "NAT-PMP: could not inspect external port %hu mapping: %s",
+						       eport, strerror(errno));
+						resp[3] = 3; /* Network failure */
+						break;
+					}
 					if(r==0) {
 						if(strcmp(senderaddrstr, iaddr_old)==0
 						    && iport==iport_old) {

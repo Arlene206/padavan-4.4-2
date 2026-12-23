@@ -1251,11 +1251,17 @@ genEventVars(int * len, const struct serviceDesc * s)
 				break;
 #endif
 			case PORTMAPPINGNUMBEROFENTRIES_MAGICALVALUE:
+			{
+				int mapping_count;
 				/* Port mapping number of entries magical value */
-				snprintf(tmp, sizeof(tmp), "%d",
-				         upnp_get_portmapping_number_of_entries());
+				mapping_count = upnp_get_portmapping_number_of_entries();
+				/* Backend error codes are not valid UPnP entry counts. */
+				if (mapping_count < 0)
+					mapping_count = 0;
+				snprintf(tmp, sizeof(tmp), "%d", mapping_count);
 				str = strcat_str(str, len, &tmplen, tmp);
 				break;
+			}
 			case EXTERNALIPADDRESS_MAGICALVALUE:
 				/* External ip address magical value */
 				if(use_ext_ip_addr)

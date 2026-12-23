@@ -153,6 +153,7 @@ depend:	config.h
 	miniupnpdctl.c 2>/dev/null
 
 # DO NOT DELETE
+portinuse.o natpmp.o pcpserver.o upnpredirect.o: miniupnpd_redirect_query_policy.h
 
 miniupnpd.o: miniupnpd_select_fd_policy.h
 upnpevents.o: miniupnpd_select_fd_policy.h

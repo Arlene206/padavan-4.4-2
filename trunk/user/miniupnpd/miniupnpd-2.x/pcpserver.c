@@ -80,6 +80,7 @@ POSSIBILITY OF SUCH DAMAGE.
 #include "asyncsendto.h"
 #include "upnputils.h"
 #include "portinuse.h"
+#include "miniupnpd_redirect_query_policy.h"
 #include "pcp_msg_struct.h"
 #include "pcp_packet_policy.h"
 #include "miniupnpd_lease_time_policy.h"
@@ -945,24 +946,44 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 		}
 		any_eport_allowed = 1;
 #ifdef CHECK_PORTINUSE
-		if (port_in_use(ext_if_name, pcp_msg_info->ext_port, pcp_msg_info->protocol,
-				pcp_msg_info->mapped_str, pcp_msg_info->int_port) > 0) {
-			syslog(LOG_INFO, "port %hu protocol %s already in use",
-			       pcp_msg_info->ext_port,
-			       (pcp_msg_info->protocol==IPPROTO_TCP)?"tcp":"udp");
-			pcp_msg_info->ext_port++;
-			if (pcp_msg_info->ext_port == 0) { /* skip port zero */
-				pcp_msg_info->ext_port++;
+		{
+			int port_status;
+			errno = 0;
+			port_status = miniupnpd_port_probe_status(
+				port_in_use(ext_if_name, pcp_msg_info->ext_port,
+					pcp_msg_info->protocol, pcp_msg_info->mapped_str,
+					pcp_msg_info->int_port));
+			if (port_status == MINIUPNPD_PORT_PROBE_UNKNOWN) {
+				if (errno == 0)
+					errno = EIO;
+				syslog(LOG_ERR, "PCP MAP: could not verify external port %hu availability: %s",
+				       pcp_msg_info->ext_port, strerror(errno));
+				return PCP_ERR_NO_RESOURCES;
 			}
-			continue;
+			if (port_status == MINIUPNPD_PORT_PROBE_OCCUPIED) {
+				syslog(LOG_INFO, "port %hu protocol %s already in use",
+				       pcp_msg_info->ext_port,
+				       (pcp_msg_info->protocol==IPPROTO_TCP)?"tcp":"udp");
+				pcp_msg_info->ext_port++;
+				if (pcp_msg_info->ext_port == 0) { /* skip port zero */
+					pcp_msg_info->ext_port++;
+				}
+				continue;
+			}
 		}
 #endif
+		errno = 0;
 		r = get_redirect_rule(ext_if_name,
 				      pcp_msg_info->ext_port,
 				      pcp_msg_info->protocol,
 				      iaddr_old, sizeof(iaddr_old),
 				      &iport_old, 0, 0, 0, 0,
 				      NULL/*&timestamp*/, 0, 0);
+		if (miniupnpd_redirect_query_is_backend_error(r, errno)) {
+			syslog(LOG_ERR, "PCP MAP: could not inspect external port %hu mapping: %s",
+			       pcp_msg_info->ext_port, strerror(errno));
+			return PCP_ERR_NO_RESOURCES;
+		}
 
 		if(r==0) {
 			if((strcmp(pcp_msg_info->mapped_str, iaddr_old)!=0)
@@ -981,6 +1002,8 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 					break;
 				} else if (pcp_msg_info->pfailure_present) {
 					return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
+				} else {
+					return PCP_ERR_NO_RESOURCES;
 				}
 			}
 			pcp_msg_info->ext_port++;
@@ -1094,8 +1117,6 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 	uint16_t iport = pcp_msg_info->int_port;  /* private port */
 	uint8_t  proto = pcp_msg_info->protocol;
 	int r=-1;
-	/* remove the mapping */
-	/* remove all the mappings for this client */
 	int index;
 	unsigned short eport2, iport2;
 	char iaddr2[INET6_ADDRSTRLEN];
@@ -1106,44 +1127,62 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 	int uid = -1;
 #endif /* ENABLE_UPNPPINHOLE */
 
-	/* iterate through all rules and delete the requested ones */
-	for (index = 0 ;
-	     (!pcp_msg_info->is_fw &&
-	      get_redirect_rule_by_index(index, 0,
-					 &eport2, iaddr2, sizeof(iaddr2),
-					 &iport2, &proto2,
-					 desc, sizeof(desc),
-					 0, 0, &timestamp, 0, 0) >= 0)
-#ifdef ENABLE_UPNPPINHOLE
-	       ||
-	     (pcp_msg_info->is_fw &&
-	      (uid=upnp_get_pinhole_uid_by_index(index))>=0 &&
-	      upnp_get_pinhole_info((unsigned short)uid,
-				    NULL, 0, NULL,
-				    iaddr2, sizeof(iaddr2), &iport2,
-				    &proto2, desc, sizeof(desc),
-				    &timestamp, NULL) >= 0)
-#endif /* ENABLE_UPNPPINHOLE */
-		     ;
-	     index++)
-		if(0 == strcmp(iaddr2, pcp_msg_info->mapped_str)
-		   && (proto2==proto)
-		   && ((iport2==iport) || (iport==0))) {
-			if(0 != strcmp(desc, pcp_msg_info->desc)) {
-				/* nonce does not match */
-				pcp_msg_info->result_code = PCP_ERR_NOT_AUTHORIZED;
-				syslog(LOG_ERR, "Unauthorized to remove PCP mapping internal port %hu, protocol %s",
-				       iport, (pcp_msg_info->protocol == IPPROTO_TCP)?"TCP":"UDP");
-				return;
-			} else if (!pcp_msg_info->is_fw) {
-				r = _upnp_delete_redir(eport2, proto2);
-			} else {
-#ifdef ENABLE_UPNPPINHOLE
-				r = upnp_delete_inboundpinhole(uid);
-#endif /* ENABLE_UPNPPINHOLE */
+	/* An incomplete nft cache snapshot is not an empty mapping table. */
+	if (!pcp_msg_info->is_fw) {
+		for (index = 0; ; index++) {
+			int lookup_result;
+			errno = 0;
+			lookup_result = get_redirect_rule_by_index(index, 0,
+						  &eport2, iaddr2, sizeof(iaddr2),
+						  &iport2, &proto2,
+						  desc, sizeof(desc),
+						  0, 0, &timestamp, 0, 0);
+			if (lookup_result < 0) {
+				if (miniupnpd_redirect_query_is_backend_error(lookup_result, errno)) {
+					syslog(LOG_ERR, "PCP delete: failed to read mapping table: %s",
+					       strerror(errno));
+					pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES;
+					return;
+				}
+				break;
 			}
-			break;
+			if (0 == strcmp(iaddr2, pcp_msg_info->mapped_str) &&
+			    proto2 == proto && (iport2 == iport || iport == 0)) {
+				if (0 != strcmp(desc, pcp_msg_info->desc)) {
+					pcp_msg_info->result_code = PCP_ERR_NOT_AUTHORIZED;
+					syslog(LOG_ERR, "Unauthorized to remove PCP mapping internal port %hu, protocol %s",
+					       iport, (pcp_msg_info->protocol == IPPROTO_TCP)?"TCP":"UDP");
+					return;
+				}
+				r = _upnp_delete_redir(eport2, proto2);
+				break;
+			}
 		}
+	}
+#ifdef ENABLE_UPNPPINHOLE
+	else {
+		for (index = 0;
+		     (uid=upnp_get_pinhole_uid_by_index(index)) >= 0 &&
+		     upnp_get_pinhole_info((unsigned short)uid,
+					   NULL, 0, NULL,
+					   iaddr2, sizeof(iaddr2), &iport2,
+					   &proto2, desc, sizeof(desc),
+					   &timestamp, NULL) >= 0;
+		     index++) {
+			if (0 == strcmp(iaddr2, pcp_msg_info->mapped_str) &&
+			    proto2 == proto && (iport2 == iport || iport == 0)) {
+				if (0 != strcmp(desc, pcp_msg_info->desc)) {
+					pcp_msg_info->result_code = PCP_ERR_NOT_AUTHORIZED;
+					syslog(LOG_ERR, "Unauthorized to remove PCP pinhole internal port %hu, protocol %s",
+					       iport, (pcp_msg_info->protocol == IPPROTO_TCP)?"TCP":"UDP");
+					return;
+				}
+				r = upnp_delete_inboundpinhole(uid);
+				break;
+			}
+		}
+	}
+#endif /* ENABLE_UPNPPINHOLE */
 	if (r >= 0) {
 		syslog(LOG_INFO, "PCP: %s port %hu mapping removed",
 		       proto2==IPPROTO_TCP?"TCP":"UDP", eport2);
