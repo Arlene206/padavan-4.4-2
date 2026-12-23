@@ -3239,7 +3239,9 @@ firmware_update_restore_background_services(
 			break;
 		case FIRMWARE_UPDATE_SERVICE_SMARTDNS:
 			process_name = "smartdns";
+#if defined(APP_SMARTDNS)
 			start_service = start_smartdns;
+#endif
 			break;
 		case FIRMWARE_UPDATE_SERVICE_ZEROTIER:
 			process_name = "zerotier-one";

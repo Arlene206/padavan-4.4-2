@@ -1,3 +1,15 @@
+## 2026-12-23 — Guard optional SmartDNS firmware-update rollback callback
+
+- The CMake 4 compatibility override was effective in DBDC run #51327065160 on source SHA `a6f655e57953a3e95a062daada36afdc46e23a82`: both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 passed dependency setup and reached RC compilation. Both then failed at the same production compile error, `rc.c:3242:41: start_smartdns undeclared`.
+- `start_smartdns()` is declared and defined only under `APP_SMARTDNS`, while both representative DBDC product templates disable SmartDNS. Firmware-update snapshots already record that optional service as ABSENT when the app is not built, but the restore switch still unconditionally referenced its callback.
+- Guarded only the callback assignment with `#if defined(APP_SMARTDNS)`, matching the existing TTYD, Shadowsocks tunnel, ZeroTier, DNS Forwarder, iperf3, vlmcsd, MentoHUST and SCUT optional-callback pattern. Runtime behavior is unchanged on products that include SmartDNS; products without it no longer fail to compile because of an unreachable restore slot.
+- Added `scripts/check_firmware_update_optional_service_guards.py` to verify all nine optional callback references are correctly feature-gated, and wired it into the DBDC matrix. The DBDC workflow now triggers for `rc.c` and this checker on both push and pull requests.
+- Exact-head production builds on the new commit must pass both RC/TRX verification and artifact publication before DBDC L3 is claimed. No local firmware cross-build or physical-router L4 test is claimed.
+- Parent main SHA: `fdd154d86d7a8c7ab720e89d7f6e405c3b7a9be8`.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject OpenVPN DEFAULT CCD fallback username
 
 - OpenVPN 2.5.10's server configuration uses `client-config-dir` lookup by exact client name; when there is no matching per-client file, it loads the reserved file named `DEFAULT`. The server ACL writer used NVRAM usernames directly as CCD filenames, so a user named `DEFAULT` with a remote-route entry could publish a shared fallback config (including `iroute` and optionally `ifconfig-push`) that applies to clients without their own CCD file.

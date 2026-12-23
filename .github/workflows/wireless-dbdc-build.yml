@@ -15,7 +15,9 @@ on:
       - "trunk/user/rc/src/net_wifi.c"
       - "trunk/user/rc/src/wireless_restart_policy.h"
       - "trunk/user/rc/src/tests/wireless_restart_policy.c"
+      - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
+      - "scripts/check_firmware_update_optional_service_guards.py"
       - "trunk/user/shared/src/process_inventory.h"
       - "trunk/user/rc/src/wireless_restart_policy.h"
       - "trunk/user/rc/src/wireless_radio_policy.h"
@@ -46,7 +48,9 @@ on:
       - "trunk/user/rc/src/net_wifi.c"
       - "trunk/user/rc/src/wireless_restart_policy.h"
       - "trunk/user/rc/src/tests/wireless_restart_policy.c"
+      - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
+      - "scripts/check_firmware_update_optional_service_guards.py"
       - "trunk/user/shared/src/process_inventory.h"
       - "trunk/user/rc/src/wireless_restart_policy.h"
       - "trunk/user/rc/src/wireless_radio_policy.h"
@@ -154,6 +158,9 @@ jobs:
           assert "test_dbdc_peer_restore_runs_auth_and_preserves_restore_error" in policy_test
           print(f"{target}: {define} selected; DBDC production path and regression present")
           PY
+
+      - name: Check optional firmware-update restore feature guards
+        run: python3 scripts/check_firmware_update_optional_service_guards.py
 
       - name: Cross-build firmware
         env:
