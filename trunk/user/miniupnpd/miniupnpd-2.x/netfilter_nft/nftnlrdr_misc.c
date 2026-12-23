@@ -1264,7 +1264,6 @@ rule_set_snat(uint8_t family, uint8_t proto,
  * Todo: add expr for rhost
  */
 struct nft_rule *
-struct nft_rule *
 rule_set_dnat(uint8_t family, const char *ifname, uint8_t proto,
 	      in_addr_t rhost, unsigned short eport,
 	      in_addr_t ihost, uint32_t iport,
@@ -1331,7 +1330,6 @@ rule_set_dnat(uint8_t family, const char *ifname, uint8_t proto,
 	return r;
 }
 
-struct nft_rule *
 struct nft_rule *
 rule_set_filter(uint8_t family, const char *ifname, uint8_t proto,
 		in_addr_t rhost, in_addr_t iaddr, unsigned short eport,
