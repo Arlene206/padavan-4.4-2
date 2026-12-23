@@ -87,6 +87,11 @@ def main() -> None:
     source = PCP_SOURCE.read_text()
     parser = extract_function(source, "static int parsePCPOption(")
     options = extract_function(source, "static void parsePCPOptions(")
+    validation = extract_function(source, "static int ValidatePCPMsg(")
+    validation_compact = " ".join(validation.split())
+    assert ("miniupnpd_pcp_prefer_failure_invalid(pcp_msg_info->lifetime, "
+            "pcp_msg_info->ext_port)") in validation_compact
+    assert "pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;" in validation_compact
     harness = C_PRELUDE + "\n" + parser + "\n" + options + r"""
 
 static void initialize_filter(uint8_t *option)
@@ -157,13 +162,93 @@ static void test_filter_bad_length_is_malformed(void)
     assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
 }
 
+
+static void initialize_prefer_failure(uint8_t *option)
+{
+    memset(option, 0, PCP_PREFER_FAIL_OPTION_SIZE);
+    option[0] = PCP_OPTION_PREF_FAIL;
+    option[2] = 0;
+    option[3] = 0;
+}
+
+static void test_map_prefer_failure_is_recorded(void)
+{
+    uint8_t option[PCP_PREFER_FAIL_OPTION_SIZE];
+    pcp_info_t info = {0};
+
+    initialize_prefer_failure(option);
+    info.opcode = PCP_OPCODE_MAP;
+    assert(parsePCPOption(option, sizeof(option), &info) ==
+           PCP_PREFER_FAIL_OPTION_SIZE);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(info.pfailure_present == 1);
+}
+
+static void test_peer_prefer_failure_is_malformed_request_and_stops(void)
+{
+    uint8_t options[PCP_PREFER_FAIL_OPTION_SIZE + PCP_3RD_PARTY_OPTION_SIZE];
+    pcp_info_t info = {0};
+
+    initialize_prefer_failure(options);
+    options[PCP_PREFER_FAIL_OPTION_SIZE] = PCP_OPTION_3RD_PARTY;
+    options[PCP_PREFER_FAIL_OPTION_SIZE + 2] = 0;
+    options[PCP_PREFER_FAIL_OPTION_SIZE + 3] =
+        PCP_3RD_PARTY_OPTION_SIZE - PCP_OPTION_HDR_SIZE;
+    info.opcode = PCP_OPCODE_PEER;
+
+    parsePCPOptions(options, sizeof(options), &info);
+    assert(info.result_code == PCP_ERR_MALFORMED_REQUEST);
+    assert(info.pfailure_present == 0);
+    assert(info.thirdp_ip == NULL);
+    assert(info.mapped_ip == NULL);
+}
+
+static void test_duplicate_prefer_failure_is_malformed_option(void)
+{
+    uint8_t option[PCP_PREFER_FAIL_OPTION_SIZE];
+    pcp_info_t info = {0};
+
+    initialize_prefer_failure(option);
+    info.opcode = PCP_OPCODE_MAP;
+    info.pfailure_present = 1;
+    assert(parsePCPOption(option, sizeof(option), &info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
+}
+
+static void test_prefer_failure_bad_length_is_malformed_option(void)
+{
+    uint8_t option[PCP_PREFER_FAIL_OPTION_SIZE];
+    pcp_info_t info = {0};
+
+    initialize_prefer_failure(option);
+    option[3] = 1;
+    info.opcode = PCP_OPCODE_MAP;
+    assert(parsePCPOption(option, sizeof(option), &info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
+    assert(info.pfailure_present == 0);
+}
+
+static void test_prefer_failure_lifetime_and_external_port_policy(void)
+{
+    assert(miniupnpd_pcp_prefer_failure_invalid(0, 443) == 1);
+    assert(miniupnpd_pcp_prefer_failure_invalid(120, 0) == 1);
+    assert(miniupnpd_pcp_prefer_failure_invalid(0, 0) == 1);
+    assert(miniupnpd_pcp_prefer_failure_invalid(120, 443) == 0);
+    assert(miniupnpd_pcp_prefer_failure_invalid(0xffffffffU, 65535) == 0);
+}
+
 int main(void)
 {
+    test_map_prefer_failure_is_recorded();
+    test_peer_prefer_failure_is_malformed_request_and_stops();
+    test_duplicate_prefer_failure_is_malformed_option();
+    test_prefer_failure_bad_length_is_malformed_option();
+    test_prefer_failure_lifetime_and_external_port_policy();
     test_valid_map_filter_is_rejected_as_unsupported();
     test_filter_rejection_stops_later_option_processing();
     test_filter_wrong_opcode_is_malformed();
     test_filter_bad_length_is_malformed();
-    puts("MiniUPnP PCP FILTER fail-closed option regression: PASS");
+    puts("MiniUPnP PCP FILTER and PREFER_FAILURE option regression: PASS");
     return 0;
 }
 """

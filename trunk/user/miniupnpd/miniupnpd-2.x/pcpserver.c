@@ -489,8 +489,9 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 		syslog(LOG_DEBUG, "PCP OPTION: \t Prefer failure \n");
 #endif
 		if (pcp_msg_info->opcode != PCP_OPCODE_MAP) {
-			syslog(LOG_DEBUG, "PCP: Unsupported OPTION for given OPCODE.\n");
+			syslog(LOG_ERR, "PCP: PREFER_FAILURE is only valid for MAP.\n");
 			pcp_msg_info->result_code = PCP_ERR_MALFORMED_REQUEST;
+			return 0;
 		}
 		if (pcp_msg_info->pfailure_present != 0 ) {
 			syslog(LOG_DEBUG, "PCP: PREFER FAILURE OPTION was already present.\n");
@@ -1356,16 +1357,11 @@ static int ValidatePCPMsg(pcp_info_t *pcp_msg_info)
 		return 0;
 	}
 
-	if (pcp_msg_info->pfailure_present) {
-		if ( (IN6_IS_ADDR_UNSPECIFIED(pcp_msg_info->ext_ip) ||
-		      ((IN6_IS_ADDR_V4MAPPED(pcp_msg_info->ext_ip)) &&
-		       (((uint32_t*)pcp_msg_info->ext_ip->s6_addr)[3] == 0))) &&
-		     (pcp_msg_info->ext_port == 0)
-		   )
-		{
-			pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
-			return 0;
-		}
+	if (pcp_msg_info->pfailure_present &&
+	    miniupnpd_pcp_prefer_failure_invalid(pcp_msg_info->lifetime,
+	                                         pcp_msg_info->ext_port)) {
+		pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
+		return 0;
 	}
 
 	if (CheckExternalAddress(pcp_msg_info)) {

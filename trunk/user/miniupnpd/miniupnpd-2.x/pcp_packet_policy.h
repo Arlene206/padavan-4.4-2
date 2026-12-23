@@ -38,4 +38,15 @@ miniupnpd_pcp_option_total_length(uint16_t payload_length,
 	return 0;
 }
 
+/*
+ * RFC 6887 section 13.2: PREFER_FAILURE cannot accompany a zero-lifetime
+ * MAP request, and the suggested external port must be nonzero.
+ */
+static inline int
+miniupnpd_pcp_prefer_failure_invalid(uint32_t lifetime,
+                                     uint16_t suggested_external_port)
+{
+	return lifetime == 0 || suggested_external_port == 0;
+}
+
 #endif /* MINIUPNPD_PCP_PACKET_POLICY_H */

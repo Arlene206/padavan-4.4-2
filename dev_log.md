@@ -1,3 +1,13 @@
+## 2026-12-23 — Enforce PCP PREFER_FAILURE option semantics
+
+- Audited RFC 6887 §§7.3, 13.2 and 12.3 against the existing parser/validator. MAP requests carrying PREFER_FAILURE with lifetime zero were accepted and could enter the MAP deletion path; a zero Suggested External Port was rejected only when the Suggested External Address was also unspecified, although RFC 6887 requires the port-zero case to be rejected regardless of address. PEER requests using PREFER_FAILURE already correctly produce MALFORMED_REQUEST, but option parsing continued into later options after setting the error.
+- Added a shared policy predicate and use it in ValidatePCPMsg to reject PREFER_FAILURE when lifetime or suggested external port is zero with MALFORMED_OPTION. Preserve the RFC-required MALFORMED_REQUEST for PEER, but stop option parsing immediately and avoid setting the flag.
+- Expanded the production parser ASan/UBSan regression for MAP acceptance, PEER rejection and early stop, duplicate/length errors, zero/nonzero lifetime, and zero/nonzero external port. The existing FILTER fail-closed cases remain covered.
+- RFC reference: https://www.rfc-editor.org/rfc/rfc6887.html
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Add stdio declaration to PCP FILTER harness
 
 - Exact MiniUPnP run `51466302913` on `6c18c41bd8e7b33de4af3d71fc470bdf741226e7` compiled the new FILTER parser test and stopped because its generated C harness called `puts()` without including `<stdio.h>`; `-Werror` correctly promoted the implicit declaration to a build failure.
