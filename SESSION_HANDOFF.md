@@ -1,3 +1,13 @@
+## 2026-12-23 Lease replay errno isolation
+
+- Parent main: `6bebc692de66ccde4a2936d686bd635d4b08f189` (includes concurrent nft builder OOM commit); this atomic source/checker update: THIS COMMIT.
+- Exact parent `4d966c9` config run #51389261482 passed the lease-file serialization C test, lease persistence checker and corrected lease replay checker. HTTPD #51389261609 and AI handoff #51389261315 passed; XY-C1 #51389261396 was still in progress at last poll.
+- Additional errno defect on the replay path: a normal absent-rule lookup leaves `errno=ENOENT`; if a subsequent backend `add_redirect_rule2()` failure does not set errno, replay could misreport that stale ENOENT. The filter-add failure path also ran compensating deletion without saving/restoring the original error.
+- `upnp_redirect_internal()` now clears errno before each backend add, normalizes missing backend errno to EIO with the already-tested `miniupnpd_record_first_failure_errno()`, and restores the first filter-add errno after rollback. The existing GNU89/ASan/UBSan cleanup-policy regression already tests the normalizer; the lease persistence source checker guards call ordering and error restoration.
+- Next: inspect exact Actions for THIS COMMIT, require the config regression to pass its existing C cleanup-policy test plus extended source checker; continue while unrelated firmware workflows are pending.
+
+---
+
 ## 2026-12-24 接力更新（nft builder OOM 错误传播）
 
 - 父提交：4d966c9550f77ad644c88986a319411884c8e94c；本次原子提交：THIS COMMIT。

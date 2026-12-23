@@ -732,8 +732,10 @@ upnp_redirect_internal(const char * rhost, unsigned short eport,
 
 	/*syslog(LOG_INFO, "redirecting port %hu to %s:%hu protocol %s for: %s",
 		eport, iaddr, iport, protocol, desc);			*/
+	errno = 0;
 	if(add_redirect_rule2(ext_if_name, rhost, eport, iaddr, iport, proto,
 	                      desc, timestamp) < 0) {
+		errno = miniupnpd_record_first_failure_errno(0, errno);
 		return -1;
 	}
 
@@ -754,7 +756,10 @@ upnp_redirect_internal(const char * rhost, unsigned short eport,
 #endif
 /*	syslog(LOG_INFO, "creating pass rule to %s:%hu protocol %s for: %s",
 		iaddr, iport, protocol, desc);*/
+	errno = 0;
 	if(add_filter_rule2(ext_if_name, rhost, iaddr, eport, iport, proto, desc) < 0) {
+		int saved_errno = miniupnpd_record_first_failure_errno(0, errno);
+
 		/* Roll back NAT, filter and lease-file state together. */
 		rollback_status = _upnp_delete_redir(eport, proto);
 		if (rollback_status != 0) {
@@ -762,6 +767,7 @@ upnp_redirect_internal(const char * rhost, unsigned short eport,
 			       "failed to roll back partially installed UPnP mapping on port %hu protocol %d (status=%d)",
 			       eport, proto, rollback_status);
 		}
+		errno = saved_errno;
 		return -1;
 	}
 	if(timestamp > 0) {

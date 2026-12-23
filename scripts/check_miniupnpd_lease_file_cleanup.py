@@ -98,6 +98,26 @@ assert "lease_file_add(eport, iaddr, iport, proto, desc, timestamp) < 0" in redi
 assert redirect_internal.index("lease_file_add(") < redirect_internal.index("add_filter_rule2(")
 assert "_upnp_delete_redir(eport, proto)" in redirect_internal
 
+nat_add_at = redirect_internal.index("add_redirect_rule2(")
+nat_add_guard = redirect_internal.rindex("errno = 0;", 0, nat_add_at)
+nat_add_failure = redirect_internal[nat_add_at:redirect_internal.index("}", nat_add_at) + 1]
+assert nat_add_guard < nat_add_at
+assert "miniupnpd_record_first_failure_errno(0, errno)" in nat_add_failure
+
+filter_add_at = redirect_internal.index("add_filter_rule2(")
+filter_add_guard = redirect_internal.rindex("errno = 0;", 0, filter_add_at)
+filter_add_failure = redirect_internal[filter_add_at:redirect_internal.index(
+    "\n\tif(timestamp > 0)", filter_add_at
+)]
+assert filter_add_guard < filter_add_at
+assert "int saved_errno = miniupnpd_record_first_failure_errno(0, errno);" in filter_add_failure
+assert "rollback_status = _upnp_delete_redir(eport, proto);" in filter_add_failure
+assert "errno = saved_errno;" in filter_add_failure
+assert filter_add_failure.index("rollback_status = _upnp_delete_redir") < filter_add_failure.index(
+    "errno = saved_errno;"
+)
+
+
 # Existing-rule update replaces its lease in one rename and rolls back live state on error.
 assert "desc_old, sizeof(desc_old)" in update
 assert "timestamp_old = timestamp" in update
