@@ -1,3 +1,13 @@
+## 2026-12-23 — Retry interrupted nftables rule dumps without publishing partial snapshots
+
+- Fixed a netfilter dump failure path: libmnl returns `MNL_CB_ERROR` with `errno=EINTR` when the kernel marks an nftables dump interrupted (`NLM_F_DUMP_INTR`). The old code treated every negative callback/receive result as fatal and exited miniupnpd, although libmnl explicitly requires a fresh dump retry. 
+- The refresh now retries interrupted dumps up to three times, reopening the netlink socket so delayed messages from an earlier request cannot be mistaken for the new sequence. Each retry discards partially parsed rules and resets both counters before issuing a new dump. Other errors remain fatal, preserving the fail-closed behavior.
+- Added explicit completion tracking: a cache refresh is accepted only after `mnl_cb_run()` reports `MNL_CB_STOP` (the `NLMSG_DONE` control path). A zero-byte receive/end without that terminator now fails rather than silently publishing an empty or partial rule set.
+- Cache arrays are unpublished before freeing the rule list, avoiding stale pointer views during refresh. The existing cache policy test now covers bounded EINTR retry decisions; the source checker verifies cleanup, socket replacement, completion and publication ordering.
+- Parent: `41ef9075a2ec5d638f305c3db3bc7ab762d0056a`; source commit: THIS COMMIT. Exact-head nft callback/XY-C1 Actions pending after push; no local full firmware build or physical-router test.
+
+---
+
 ## 2026-12-23 — Unpublish partial nftables cache views after failed refresh
 
 - Closed a cache-publication gap in `reflesh_nft_cache()`: the refresh status helper correctly rejected a snapshot unless both peer and redirect views succeeded, but the successful half remained in its global pointer when the other allocation failed. The corresponding index getter only checks its own pointer, so it could expose one partial view despite the overall snapshot remaining invalid.

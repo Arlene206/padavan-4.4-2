@@ -48,6 +48,7 @@
 
 #define RULE_CACHE_INVALID  0
 #define RULE_CACHE_VALID    1
+#define NFT_RULE_DUMP_MAX_RETRIES 3
 
 const char * miniupnpd_nft_nat_chain = "miniupnpd";
 const char * miniupnpd_nft_peer_chain = "miniupnpd-pcp-peer";
@@ -733,6 +734,34 @@ reflesh_nft_peer_cache(void)
 }
 
 
+static void
+clear_nft_cache_views(void)
+{
+	free(peer_cache);
+	peer_cache = NULL;
+	free(redirect_cache);
+	redirect_cache = NULL;
+}
+
+static void
+clear_nft_rule_list(void)
+{
+	rule_t *p1, *p2;
+
+	p1 = LIST_FIRST(&head);
+	while (p1 != NULL) {
+		p2 = (rule_t *)LIST_NEXT(p1, entry);
+		free(p1->desc);
+		free(p1->table);
+		free(p1->chain);
+		free(p1);
+		p1 = p2;
+	}
+	LIST_INIT(&head);
+	rule_list_peer_length = 0;
+	rule_list_length = 0;
+}
+
 void
 reflesh_nft_cache(uint32_t family)
 {
@@ -740,8 +769,10 @@ reflesh_nft_cache(uint32_t family)
 	struct nlmsghdr *nlh;
 	uint32_t portid, seq, type = NFT_OUTPUT_DEFAULT;
 	struct nft_rule *t;
-	rule_t *p1, *p2;
 	int ret;
+	int dump_complete;
+	int saved_errno;
+	unsigned int dump_retries;
 	int peer_cache_status;
 	int redirect_cache_status;
 
@@ -749,71 +780,92 @@ reflesh_nft_cache(uint32_t family)
 		return;
 	}
 
-	t = NULL;
-	p1 = LIST_FIRST(&head);
-	if (p1 != NULL) {
-		while(p1 != NULL) {
-			p2 = (rule_t *)LIST_NEXT(p1, entry);
-			if (p1->desc != NULL) {
-				free(p1->desc);
-			}
-			if (p1->table != NULL) {
-				free(p1->table);
-			}
-			if (p1->chain != NULL) {
-				free(p1->chain);
-			}
-			free(p1);
-			p1 = p2;
+	/*
+	 * Cache entries point into the rule list. Unpublish the arrays before
+	 * replacing that list so no getter can retain pointers into freed rules.
+	 */
+	clear_nft_cache_views();
+	clear_nft_rule_list();
+
+	dump_retries = 0;
+	for (;;) {
+		t = nft_rule_alloc();
+		if (t == NULL) {
+			perror("OOM");
+			exit(EXIT_FAILURE);
 		}
-	}
-	LIST_INIT(&head);
 
-	t = nft_rule_alloc();
-	if (t == NULL) {
-		perror("OOM");
-		exit(EXIT_FAILURE);
-	}
+		seq = (uint32_t)time(NULL) + dump_retries;
+		nlh = nft_rule_nlmsg_build_hdr(buf, NFT_MSG_GETRULE, family,
+					       NLM_F_DUMP, seq);
+		nft_rule_nlmsg_build_payload(nlh, t);
+		nft_rule_free(t);
 
-	seq = time(NULL);
-	nlh = nft_rule_nlmsg_build_hdr(buf, NFT_MSG_GETRULE, family,
-				       NLM_F_DUMP, seq);
-	nft_rule_nlmsg_build_payload(nlh, t);
-	nft_rule_free(t);
-
-	if (nl == NULL) {
-		nl = mnl_socket_open(NETLINK_NETFILTER);
 		if (nl == NULL) {
-			perror("mnl_socket_open");
+			nl = mnl_socket_open(NETLINK_NETFILTER);
+			if (nl == NULL) {
+				perror("mnl_socket_open");
+				exit(EXIT_FAILURE);
+			}
+
+			if (mnl_socket_bind(nl, 0, MNL_SOCKET_AUTOPID) < 0) {
+				perror("mnl_socket_bind");
+				exit(EXIT_FAILURE);
+			}
+		}
+		portid = mnl_socket_get_portid(nl);
+
+		if (mnl_socket_sendto(nl, nlh, nlh->nlmsg_len) < 0) {
+			perror("mnl_socket_send");
 			exit(EXIT_FAILURE);
 		}
 
-		if (mnl_socket_bind(nl, 0, MNL_SOCKET_AUTOPID) < 0) {
-			perror("mnl_socket_bind");
-			exit(EXIT_FAILURE);
-		}
-	}
-	portid = mnl_socket_get_portid(nl);
-
-	if (mnl_socket_sendto(nl, nlh, nlh->nlmsg_len) < 0) {
-		perror("mnl_socket_send");
-		exit(EXIT_FAILURE);
-	}
-
-	rule_list_peer_length = 0;
-	rule_list_length = 0;
-	ret = mnl_socket_recvfrom(nl, buf, sizeof(buf));
-	while (ret > 0) {
-		ret = mnl_cb_run(buf, ret, seq, portid, table_cb, &type);
-		if (ret <= 0)
-			break;
+		dump_complete = 0;
 		ret = mnl_socket_recvfrom(nl, buf, sizeof(buf));
+		while (ret > 0) {
+			/*
+			 * mnl_cb_run() propagates errno for interrupted dumps. Clear
+			 * stale errno first so callback validation failures cannot be
+			 * mistaken for an EINTR that is safe to retry.
+			 */
+			errno = 0;
+			ret = mnl_cb_run(buf, ret, seq, portid, table_cb, &type);
+			if (ret == MNL_CB_STOP) {
+				dump_complete = 1;
+				break;
+			}
+			if (ret == MNL_CB_ERROR)
+				break;
+			ret = mnl_socket_recvfrom(nl, buf, sizeof(buf));
+		}
+
+		if (ret < 0) {
+			saved_errno = errno ? errno : EIO;
+			if (miniupnpd_nft_dump_should_retry(
+					saved_errno, dump_retries,
+					NFT_RULE_DUMP_MAX_RETRIES)) {
+				syslog(LOG_WARNING,
+				       "nft rule dump interrupted; retrying (%u/%u)",
+				       dump_retries + 1, NFT_RULE_DUMP_MAX_RETRIES);
+				mnl_socket_close(nl);
+				nl = NULL;
+				clear_nft_rule_list();
+				dump_retries++;
+				continue;
+			}
+			errno = saved_errno;
+			perror("nft rule dump");
+			exit(EXIT_FAILURE);
+		}
+
+		if (!dump_complete) {
+			errno = EIO;
+			syslog(LOG_ERR, "nft rule dump ended without NLMSG_DONE");
+			perror("nft rule dump");
+			exit(EXIT_FAILURE);
+		}
+		break;
 	}
-	if (ret == -1) {
-		perror("error");
-		exit(EXIT_FAILURE);
-	}
-	/* mnl_socket_close(nl); */
 
 	peer_cache_status = reflesh_nft_peer_cache();
 	redirect_cache_status = reflesh_nft_redirect_cache();
@@ -824,10 +876,7 @@ reflesh_nft_cache(uint32_t family)
 		 * built successfully. Discard a successful half so index getters
 		 * cannot expose a partial list while the next caller retries.
 		 */
-		free(peer_cache);
-		peer_cache = NULL;
-		free(redirect_cache);
-		redirect_cache = NULL;
+		clear_nft_cache_views();
 		rule_list_validate = RULE_CACHE_INVALID;
 		syslog(LOG_ERR, "nft cache refresh incomplete; will retry");
 		return;

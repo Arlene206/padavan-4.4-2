@@ -37,4 +37,12 @@ miniupnpd_nft_cache_refresh_ready(int peer_status, int redirect_status)
 	return peer_status == 0 && redirect_status == 0;
 }
 
+/* Retry only interrupted netlink dumps, and only within a bounded budget. */
+static inline int
+miniupnpd_nft_dump_should_retry(int error_code, unsigned int retries,
+                                unsigned int max_retries)
+{
+	return error_code == EINTR && retries < max_retries;
+}
+
 #endif /* MINIUPNPD_NFTNL_CACHE_POLICY_H */

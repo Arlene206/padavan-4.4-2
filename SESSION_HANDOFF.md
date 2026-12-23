@@ -1,71 +1,64 @@
-<!-- SESSION-UPDATE-2026-12-23-R58 -->
-# 2026-12-23 Session Handoff (R58; nftables cache partial-publication cleanup)
+<!-- SESSION-UPDATE-2026-12-23-R59 -->
+# 2026-12-23 Session Handoff (R59; interrupted nftables dump retry)
 
 # Cross-session execution mandate
 - Continue the same repository engineering effort across GPT conversations; recover once, then execute the next concrete task without repeating completed audits.
 - Every multi-file logical change must land as one atomic main commit: create all blobs, one complete tree and one commit, then update main with the expected parent SHA and force disabled. Never create partial per-file commits or force-push.
 - Keep implementation, regression tests and exact-head Actions ahead of repeated analysis or status narration. A pending Action does not block independent work.
-- Before context exhaustion, complete and publish a safe independently testable slice, inspect the exact commit/CI state, and leave the next GPT a precise first action and honest validation boundary.
+- Before context exhaustion, complete a safe independently testable slice, inspect the exact commit/CI state, and leave the next GPT a precise first action and honest validation boundary.
 
 ## Mandatory handoff checkpoint
-- Every session MUST inspect the live repository state before ending: verify current main, active source baseline, relevant exact-head Actions, validation gaps, blockers and the next concrete action.
-- The checkpoint is mandatory; a document edit is conditional. Update this handoff only when resumable facts materially change; do not create a no-op commit merely to record that the checkpoint occurred.
-- A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information when it changes the validation boundary or next action. Record the run ID, exact head SHA and concise evidence; do not repeatedly poll unchanged jobs or block independent work.
+- Every session MUST inspect live repository state before ending: verify main, active source baseline, relevant exact-head Actions, validation gaps, blockers and the next concrete action.
+- The checkpoint is mandatory; handoff edits are conditional. Do not create no-op commits merely to record a checkpoint.
+- A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information when it changes validation boundaries or the next action. Record its run ID, exact head SHA and concise evidence.
 
 ## Continuous execution rules
-- One continuous development effort: recover live state once, then resume; do not repeat closed audits.
 - Main-only development. Frozen backup remains immutable. No dev branches, PRs, force-pushes, archive merges or partial per-file commits.
-- Each logical change: create all blobs, one complete tree, one commit, then update main with `force:false` and the expected current head SHA.
-- PENDING Actions do not block independent work. Never claim future/background work or overstate exact-head validation.
+- Each logical change: create all blobs, one complete tree, one commit, then update main with `force:false` and the expected current SHA.
+- PENDING Actions do not block independent tasks. Never claim background work or overstate exact-SHA validation.
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent at this checkpoint: `fda2d99bfa9f831e36baf13f0bdc9af1de4775ba`; nft cache source, source checker, workflow wiring, development log and handoff in THIS COMMIT form one atomic change.
+- Parent at this checkpoint: `41ef9075a2ec5d638f305c3db3bc7ab762d0056a`; interrupted-dump handling, policy tests, checker, dev log and handoff in THIS COMMIT form one atomic change.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify.
-- Legacy PR #1 remains closed/unmerged. Main-only development; no branch or PR was created.
-- No local repository checkout or full firmware build was performed. One scratch GNU89 cache-policy test was compiled/run under ASan/UBSan. No physical-router test was performed.
+- No dev branch or PR was created. No full local firmware build or physical-router test was performed.
 
 ## Active task and completed validation
 
-### MiniUPnP nftables cache partial-publication — source fix committed in THIS COMMIT
-- `reflesh_nft_cache()` already kept `rule_list_validate` invalid when either peer or redirect cache allocation failed. However, the other independently built global array could remain non-NULL, and the corresponding index getter only checked its own pointer. That allowed a consumer to read a partial snapshot while the combined refresh was rejected.
-- The incomplete-refresh branch now frees and NULLs both `peer_cache` and `redirect_cache` before returning. This makes the existing "publish only after both views succeed" policy fail closed and lets the next consumer retry a complete refresh.
-- `check_miniupnpd_nft_cache.py` now verifies both arrays are freed and unpublished inside the not-ready branch. The focused nft workflow now compiles/runs the existing GNU89 cache sentinel/status regression with ASan/UBSan and invokes this source checker; both push and pull_request filters include the test/checker/policy paths.
-- Local scratch GNU89 `-Wall -Wextra -Werror` ASan/UBSan cache-policy regression: PASS. No full production compile or firmware build yet. Exact-head Actions for THIS COMMIT must be checked live.
+### MiniUPnP nftables interrupted dump handling — source fix in THIS COMMIT
+- libmnl documents that `mnl_cb_run()` returns `-1` with `errno=EINTR` when the kernel marks a netlink dump interrupted, and that callers should request a fresh dump. Before this fix, `reflesh_nft_cache()` exited miniupnpd on every negative callback/receive result instead of retrying.
+- Refresh now retries EINTR up to three times, closes/reopens the netlink socket for a clean receive stream, frees the partially parsed rule list and resets rule counts before the next dump. Non-EINTR failures remain fatal.
+- The refresh now requires the callback runner to report `MNL_CB_STOP` for completion. A zero-byte receive without an `NLMSG_DONE` completion can no longer be mistaken for a successful empty dump.
+- Both cache pointer arrays are unpublished before the old rule nodes are freed. A GNU89 cache-policy regression now tests the bounded EINTR retry decision; the existing source checker validates refresh cleanup, socket replacement, completion and publication invariants.
+- The MiniUPnP nft callback workflow had passed all existing steps on parent `9c1e055f295a1c1d929cbb58150ce08de78a6708` (run #51347774623, job #158635195359), including cache policy test and cache cleanup checker. The exact-head XY-C1 firmware run #51347774701 / job #158635195934 remained in progress at Build XY-C1; TRX verification and artifact upload were pending. Those results are for the parent, not this new commit.
 
-### MiniUPnP nftables UPnP range snapshot — source fix in parent `cebd1f4058fa5b92d0d438fcc175635d54f72ca8`
-- Range enumeration now validates the count pointer and calls `reflesh_nft_cache(NFPROTO_IPV4)` before traversing `head`; rule writes invalidate the cached snapshot. Its existing regular-chain DNAT/protocol/range filtering is preserved.
-- `scripts/check_miniupnpd_nft_outputs.py` checks the output-pointer guard and refresh ordering. Parent exact-head Actions #51347377616 (MiniUPnP nft callback) and #51347377600 (XY-C1 firmware) were QUEUED when last inspected; re-fetch their state against their own head SHA rather than assuming a result.
+### MiniUPnP nftables cache partial-publication fix — parent `9c1e055f295a1c1d929cbb58150ce08de78a6708`
+- If one of peer/redirect cache allocations failed, the other successfully allocated pointer array remained globally visible even though the combined refresh was rejected. Each getter only checks its own array. Parent commit frees and NULLs both views in the incomplete-refresh branch.
+- Exact parent MiniUPnP nft callback run #51347774623 passed every step, including GNU89 ASan/UBSan cache policy test, API output checker, callback ownership checker and cache cleanup checker.
 
-### MiniUPnP callback source checker — false failure corrected and verified
-- Parent workflow #51346593468 on `7975e2d1f365e96eaa2ee1e6a22e0fb133e1027d` failed only because the checker compared the expression-loop error branch with an earlier unrelated `goto cleanup`.
-- Commit `a181a40cf1dbde55f01e3da5c89c29c35f4c472f` scopes the assertion to the expression-loop branch and verifies the live iterator is destroyed by shared cleanup. Exact callback workflow #51347007790 on `a181a40...` completed SUCCESS, along with the other triggered checks. Production callback source did not need a runtime fix.
+### MiniUPnP UPnP range snapshot fix — commit `cebd1f4058fa5b92d0d438fcc175635d54f72ca8`
+- Range enumeration validates its count pointer and refreshes the invalidated IPv4 rule cache before list traversal; regular-chain DNAT/protocol/range filtering is retained.
 
-### PID 1 retry-alarm failure fallback — L3 VERIFIED
-- Source commit `789091c97af1b6feeb799ccc0273ba810a849e88` preserves the earliest deferred mdev/hotplug retry deadline when `getitimer()`/`setitimer()` fails, then uses bounded interruptible idle waits and the normal `alarm_pending` path.
-- Exact PID1 regression #51338933633 passed GNU89 `-Werror` ASan/UBSan compilation/execution and the source-order/fallback checker. Exact XY-C1 firmware run #51338933670 on that same SHA completed SUCCESS; job #158604922529 shows Build XY-C1, TRX verification and artifact upload all SUCCESS. L3 applies to source `789091c...`; no physical-router L4 claim.
+### MiniUPnP callback checker repair — commit `a181a40cf1dbde55f01e3da5c89c29c35f4c472f`
+- Fixed a false-negative source checker comparing an expression-loop failure with an earlier unrelated `goto cleanup`. Exact callback workflow #51347007790 passed on that commit.
 
-### DBDC dependency mirror repair — L3 VERIFIED for two tested boards
-- Product source `9d1ebd691300d2998371d7169b1b6c2e38af3439` uses Debian's `udns_0.6.orig.tar.gz` mirrors, preserving SHA-256 `696a2d0d518da985d975a65e11d166f3f57cdbd1d42376a0b85307f49601c6e8`.
-- Exact DBDC run #51337091842 passed for JCG-Q10Pro / MT7915 job #158598651132 and JCG-836PRO / MT7615 job #158598651908, including preflight, cross-build, RC/TRX verification and artifact upload. L3 applies only to those two variants and the exact source SHA.
+### PID 1 retry fallback — L3 VERIFIED for source `789091c97af1b6feeb799ccc0273ba810a849e88`
+- Exact PID1 regression #51338933633 passed GNU89 ASan/UBSan and the source checker. Exact XY-C1 run #51338933670 passed Build, TRX verification and artifact upload (job #158604922529). No hardware L4 claim.
 
-### USB modeswitch CI trigger contract — L2 HOST/ACTIONS VERIFIED
-- Commit `cdf4d8dea1f0f860f840c762ca2460b49638a563` added the message-allocation policy header to the source checker's required workflow path set.
-- Exact USB modeswitch workflow #51339826747 passed production syntax, GNU89 ASan/UBSan argument-boundary regression, udev wrapper syntax and source/trigger contract. HTTPD security #51339826663 also passed.
+### DBDC dependency mirror — L3 VERIFIED for two tested boards
+- Exact run #51337091842 passed JCG-Q10Pro/MT7915 job #158598651132 and JCG-836PRO/MT7615 job #158598651908, including TRX/artifacts. Applies only to these board builds and source `9d1ebd691300d2998371d7169b1b6c2e38af3439`.
 
 ## Exact first action for the next GPT
-1. Fetch live `main`, then inspect the exact-head MiniUPnP nft callback run for THIS COMMIT. Require the cache sentinel/status GNU89 test, the cache cleanup checker, existing callback tests and API source checks to pass.
-2. Inspect the exact-head XY-C1 firmware run. Require Build, TRX verification and artifact upload to pass before claiming L3 for this MiniUPnP cache change. If PENDING, continue another independent task; if FAIL, inspect its exact job log.
-3. Next source review: inspect `reflesh_nft_cache()` error paths around netlink dump/callback completion and the publication/validity contract after refresh. Only change a path where the code and consumer behavior demonstrate a defect; retain tests for exact failure transitions.
-4. Preserve the verified PID1 and DBDC L3 evidence. Do not repeat completed callback, range-refresh or closed subsystem audits without new evidence.
+1. Fetch live `main`, confirm this commit or descendant, and inspect its exact-head MiniUPnP nft callback workflow. Require the cache policy EINTR regression and source checker to pass.
+2. Inspect this commit's exact-head XY-C1 firmware Actions. Require Build XY-C1, TRX verification and artifact upload all PASS before claiming firmware L3. If pending, continue independent work; if failed, inspect the exact job log and fix it.
+3. Next source task: review any remaining nft rule-dump failure semantics only where caller behavior is demonstrably unsafe; consider propagating refresh failure to getters rather than conflating it with an empty result. Preserve fail-closed behavior.
+4. Preserve PID1 and DBDC L3 boundaries above. No hardware test was performed.
 
 ## Verification boundary
-
-### Do-not-repeat list
-- No physical-router L4 validation was performed; hardware runtime remains NOT VERIFIED.
-- Current MiniUPnP cache/range changes have no full firmware-build evidence until their exact-head XY-C1 Build/TRX/artifact run passes. PID1 L3 applies only to `789091c...`; DBDC L3 applies only to the two listed board artifacts.
-- Do not repeat closed bounded reviews absent new evidence: PID1 child lifecycle, networkmap, DNSMasq presence/consumers, Inadyn/DDNS, WDS/APCLI, WAN-stop, VPN reserved names, xTun, IPTV, DDNSTO and Ralink IAPP.
-- Exact-head CI must be re-queried live; older PASS results do not establish the current source SHA. Historical sections below retain prior evidence.
+- No physical-router L4 validation was performed.
+- The new nft dump retry change has no full firmware-build evidence until its exact-head XY-C1 Build/TRX/artifact run succeeds.
+- Do not repeat completed nft callback/cache/range reviews or closed subsystem audits absent new evidence.
+- Exact-head CI must be checked live; parent PASS does not establish this commit.
 
 ## Closed exact-source xTun slice
 - `378994b853edcff3849180670ea6f80ef6eb3d31` guards optional DNS route lookup/addition when `XTUN_DNS` is empty; the mandatory tunnel default route remains.

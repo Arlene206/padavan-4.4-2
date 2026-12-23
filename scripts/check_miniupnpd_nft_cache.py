@@ -65,6 +65,35 @@ assert refresh.index("miniupnpd_nft_cache_refresh_ready") < refresh.index(
     "rule_list_validate = RULE_CACHE_VALID"
 )
 assert "rule_list_validate = RULE_CACHE_INVALID;" in refresh
+assert "#define NFT_RULE_DUMP_MAX_RETRIES 3" in MISC
+assert "miniupnpd_nft_dump_should_retry" in POLICY
+views = " ".join(function_body(MISC, "clear_nft_cache_views(void)").split())
+for cache_name in ("peer_cache", "redirect_cache"):
+    assert f"free({cache_name});" in views
+    assert f"{cache_name} = NULL;" in views
+rule_list_clear = " ".join(function_body(MISC, "clear_nft_rule_list(void)").split())
+assert "LIST_INIT(&head)" in rule_list_clear
+assert "rule_list_peer_length = 0" in rule_list_clear
+assert "rule_list_length = 0" in rule_list_clear
+assert "clear_nft_cache_views();" in refresh
+assert "clear_nft_rule_list();" in refresh
+assert "mnl_socket_close(nl)" in refresh
+assert "nl = NULL" in refresh
+assert "if (ret == MNL_CB_STOP)" in refresh
+assert "dump_complete = 1" in refresh
+assert "if (!dump_complete)" in refresh
+assert "nft rule dump ended without NLMSG_DONE" in refresh
+assert "errno = 0;" in refresh
+assert refresh.index("clear_nft_cache_views();") < refresh.index("clear_nft_rule_list();")
+assert refresh.index("dump_complete = 0;") < refresh.index("mnl_socket_recvfrom(nl, buf, sizeof(buf))")
+assert "miniupnpd_nft_dump_should_retry( saved_errno, dump_retries, NFT_RULE_DUMP_MAX_RETRIES)" in refresh
+retry = refresh.index("miniupnpd_nft_dump_should_retry")
+retry_continue = refresh.index("continue;", retry)
+retry_block = refresh[retry:retry_continue]
+assert "mnl_socket_close(nl)" in retry_block
+assert "nl = NULL" in retry_block
+assert "clear_nft_rule_list()" in retry_block
+assert "dump_retries++" in retry_block
 incomplete = refresh.index("if (!miniupnpd_nft_cache_refresh_ready")
 incomplete_return = refresh.index("return;", incomplete)
 incomplete_block = refresh[incomplete:incomplete_return]
@@ -86,6 +115,8 @@ for marker in (
     "test_cache_refresh_requires_both_views_to_succeed",
     "miniupnpd_nft_cache_refresh_ready(-1, 0) == 0",
     "miniupnpd_nft_cache_refresh_ready(0, -1) == 0",
+    "test_interrupted_dump_retries_with_a_bounded_budget",
+    "miniupnpd_nft_dump_should_retry(EINTR, 3, 3) == 0",
 ):
     assert marker in (BASE / "tests/nftnlrdr_cache_policy_test.c").read_text(), marker
 
