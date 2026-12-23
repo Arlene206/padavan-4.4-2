@@ -134,4 +134,27 @@ for cache_name, cache_body in (
     )
 
 
+
+# Public getters must not expose an incomplete snapshot as an empty mapping list.
+for signature, failure, first_use in (
+    ("get_peer_rule_by_index(int index,", "return -1;", "peer_cache == NULL"),
+    ("get_redirect_rule_by_index(int index,", "return -1;", "redirect_cache == NULL"),
+    ("get_nat_redirect_rule(const char * nat_chain_name, const char * ifname,", "return -1;", "LIST_FOREACH(p, &head, entry)"),
+    ("get_portmappings_in_range(unsigned short startport, unsigned short endport,", "return NULL;", "capacity = 128"),
+    ("list_redirect_rule(const char * ifname)", "return -1;", "LIST_FOREACH(p, &head, entry)"),
+):
+    body = " ".join(function_body(CONSUMERS, signature).split())
+    refresh_at = body.index("reflesh_nft_cache(NFPROTO_IPV4)")
+    valid_at = body.index("if (!nft_cache_is_valid())")
+    use_at = body.index(first_use)
+    assert refresh_at < valid_at < use_at, signature
+    assert "errno = EIO;" in body, signature
+    assert failure in body[valid_at:use_at], signature
+
+range_body = " ".join(function_body(
+    CONSUMERS, "get_portmappings_in_range(unsigned short startport, unsigned short endport,"
+).split())
+assert "*number = 0;" in range_body
+assert "return NULL;" in range_body
+
 print("MiniUPnP nftables cache allocation, sentinel and refresh status contract: PASS")
