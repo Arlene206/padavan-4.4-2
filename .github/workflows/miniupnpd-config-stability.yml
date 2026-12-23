@@ -695,7 +695,7 @@ jobs:
           assert "miniupnpd_pinhole_copy_description(desc, desclen" in pinhole_info
           assert "strncpy(desc, p->desc" not in pinhole_find
           assert "strncpy(desc, p->desc" not in pinhole_info
-          assert pinhole_info.index("miniupnpd_pinhole_copy_description") < pinhole_info.index("if(rem_host")
+          assert pinhole_info.index("miniupnpd_pinhole_copy_description") < pinhole_info.index("miniupnpd_pinhole_format_ipv6(rem_host")
           assert "miniupnpd_pinhole_format_ipv6(rem_host, rem_hostlen" in pinhole_info
           assert "miniupnpd_pinhole_format_ipv6(int_client, int_clientlen" in pinhole_info
           assert "inet_ntop(" not in pinhole_info

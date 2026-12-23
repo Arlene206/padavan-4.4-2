@@ -1,3 +1,11 @@
+## 2026-12-23 — Align pinhole output contract with checked IPv6 formatter
+
+- The exact-head MiniUPnP run `51459403662` passed the nftables RemoteHost regression and the expanded IPv6 pinhole policy test, then failed in its Python source contract because an older assertion still searched for the pre-refactor `if(rem_host` spelling after the checked formatter call had deliberately changed that branch to `if (rem_host && ...`.
+- Updated the source contract to assert that the description copy precedes the checked RemoteHost formatting call. No production behavior changed in this follow-up; rerun the exact SHA.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Validate signed IPv6 pinhole output capacities
 
 - Continued the same backend API audit and found `get_pinhole_info()` passed signed `rem_hostlen` / `int_clientlen` directly to `inet_ntop()`, whose capacity parameter is unsigned. A negative value could therefore become an oversized output length.
