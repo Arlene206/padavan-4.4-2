@@ -1,3 +1,12 @@
+## 2026-12-23 — Preserve UpdatePinhole not-found status after a concurrent delete
+
+- UpdatePinhole verifies the UID and owner before changing the lease, but a second control point can delete the pinhole between that preflight and the backend update. The netfilter `update_pinhole()` reports this raced-away UID as `-2`; the SOAP action only maps `-1` to UPnP 704 NoSuchEntry, so the race was incorrectly returned as 501 ActionFailed.
+- Normalize only the backend's `-2` not-found status to the public wrapper's `-1` result. Keep lease-clock failures at `-2` so genuine internal failures still map to 501; pass other backend errors through unchanged.
+- Extended the production-wrapper GNU89 ASan/UBSan regression for raced deletion, clock failure, success and distinct backend errors. Added source contracts for the wrapper normalization and SOAP 704/501 split. The exact parent MiniUPnP workflow on `5f478c8a15eadbc2cb2b6cb30c79f472146ce831` passed, including the required-RemotePort and pinhole tests.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject missing RemotePort in IPv6 AddPinhole requests
 
 - The WANIPv6FirewallControl AddPinhole action defines RemotePort as a required IN argument. Numeric zero is valid and means any source port, but omitting the argument is invalid.

@@ -293,12 +293,17 @@ upnp_update_inboundpinhole(unsigned short uid, unsigned int leasetime)
 {
 #if defined(USE_PF) || defined(USE_NETFILTER)
 	unsigned int timestamp;
+	int result;
 
 	if (miniupnpd_lease_expiry_now(leasetime, &timestamp) != 0) {
 		syslog(LOG_ERR, "could not calculate updated pinhole lease expiry: %m");
 		return -2;
 	}
-	return update_pinhole(uid, timestamp);
+	result = update_pinhole(uid, timestamp);
+	/* The netfilter registry reports a raced-away UID as -2. */
+	if (result == -2)
+		return -1; /* public UPnP API: NoSuchEntry */
+	return result;
 #else
 	UNUSED(uid); UNUSED(leasetime);
 

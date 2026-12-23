@@ -47,6 +47,18 @@ INFO_COMPACT = " ".join(INFO_BODY.split())
 assert "if (rem_host && rem_hostlen <= 0) { errno = EINVAL; return -1; }" in INFO_COMPACT
 assert INFO_COMPACT.index("if (rem_host && rem_hostlen <= 0)") < INFO_COMPACT.index("rem_host[0]")
 
+UPDATE_BODY = function_body(TEXT, "upnp_update_inboundpinhole(unsigned short uid,")
+UPDATE_COMPACT = " ".join(UPDATE_BODY.split())
+assert "if (miniupnpd_lease_expiry_now(leasetime, &timestamp) != 0)" in UPDATE_COMPACT
+assert "result = update_pinhole(uid, timestamp);" in UPDATE_COMPACT
+assert "if (result == -2) return -1;" in UPDATE_COMPACT
+
+UPDATE_SOAP_BODY = function_body(SOAP_TEXT, "UpdatePinhole(struct upnphttp * h,")
+UPDATE_SOAP_COMPACT = " ".join(UPDATE_SOAP_BODY.split())
+assert ('n = upnp_update_inboundpinhole(uid, ltime); '
+        'if(n == -1) SoapError(h, 704, "NoSuchEntry"); '
+        'else if(n < 0) SoapError(h, 501, "ActionFailed");') in UPDATE_SOAP_COMPACT
+
 # RemotePort is a mandatory AddPinhole IN argument.  Numeric zero is the
 # wildcard value, but an omitted element must still fail argument parsing.
 SOAP_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap.c").read_text()
@@ -74,6 +86,10 @@ static int find_result, update_result, add_result, expiry_result;
 static unsigned int lease_seen, expiry_seen;
 static unsigned short port_seen;
 static int proto_seen;
+static int update_backend_calls;
+static int update_backend_result;
+static unsigned short update_uid_seen;
+static unsigned int update_timestamp_seen;
 static char iface_seen[32];
 static int nonnull_remote_log_seen;
 static int wildcard_remote_log_seen;
@@ -119,6 +135,13 @@ int miniupnpd_lease_expiry_now(unsigned int lease, unsigned int *expiry)
     if (expiry_result) return expiry_result;
     *expiry = 54321; return 0;
 }
+int update_pinhole(unsigned short uid, unsigned int timestamp)
+{
+    ++update_backend_calls;
+    update_uid_seen = uid;
+    update_timestamp_seen = timestamp;
+    return update_backend_result;
+}
 int add_pinhole(const char *ifname, const char *r, unsigned short rp,
                 const char *i, unsigned short ip, int proto,
                 const char *desc, unsigned int expiry)
@@ -135,6 +158,9 @@ int upnp_add_inboundpinhole(const char *raddr, unsigned short rport,
                             int *uid)
 """ + BODY + r"""
 
+int upnp_update_inboundpinhole(unsigned short uid, unsigned int leasetime)
+""" + UPDATE_BODY + r"""
+
 static void reset(void)
 {
     finds = updates = adds = expiries = 0;
@@ -143,7 +169,36 @@ static void reset(void)
     memset(iface_seen, 0, sizeof(iface_seen));
     nonnull_remote_log_seen = 0;
     wildcard_remote_log_seen = 0;
+    update_backend_calls = 0;
+    update_backend_result = -2;
+    update_uid_seen = 0;
+    update_timestamp_seen = 0;
 }
+static void test_update_pinhole_result_normalization(void)
+{
+    reset();
+    update_backend_result = -2; /* netfilter UID disappeared after SOAP preflight */
+    assert(upnp_update_inboundpinhole(41, 120) == -1);
+    assert(expiries == 1 && lease_seen == 120 && update_backend_calls == 1);
+    assert(update_uid_seen == 41 && update_timestamp_seen == 54321);
+
+    reset();
+    expiry_result = -1; /* clock failure must remain an internal action error */
+    assert(upnp_update_inboundpinhole(41, 120) == -2);
+    assert(expiries == 1 && update_backend_calls == 0);
+
+    reset();
+    update_backend_result = 0;
+    assert(upnp_update_inboundpinhole(42, 300) == 0);
+    assert(expiries == 1 && update_backend_calls == 1);
+    assert(update_uid_seen == 42 && update_timestamp_seen == 54321);
+
+    reset();
+    update_backend_result = -3; /* preserve distinct backend failures */
+    assert(upnp_update_inboundpinhole(43, 60) == -3);
+    assert(update_backend_calls == 1);
+}
+
 int main(void)
 {
     int uid = 0;
@@ -178,7 +233,8 @@ int main(void)
     assert(upnp_add_inboundpinhole("::1", 1234, "2001:db8::2", 8080,
                                    IPPROTO_UDP, "test", 300, &uid) == -2);
     assert(finds == 1 && expiries == 1 && adds == 0);
-    puts("MiniUPnP IPv6 pinhole API argument regression: PASS");
+    test_update_pinhole_result_normalization();
+    puts("MiniUPnP IPv6 pinhole API argument and update-status regression: PASS");
     return 0;
 }
 """
