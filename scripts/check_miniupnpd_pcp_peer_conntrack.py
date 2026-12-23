@@ -67,6 +67,7 @@ assert peer_tuple_guard.index("return 0;") < validator.index("if (CheckExternalA
 
 endpoint_runner = (ROOT / "scripts/test_miniupnpd_pcp_peer_endpoint.py").read_text()
 assert 'extract_function("static int ValidatePCPMsg(")' in endpoint_runner
+assert "        if block_comment:\n            if char == \"*\" and following == \"/\":\n                block_comment = False\n            continue\n" in endpoint_runner
 for test_name in (
     "test_peer_remote_port_zero_is_rejected();",
     "test_peer_zero_protocol_and_internal_port_are_rejected();",

@@ -50,7 +50,7 @@ def extract_function(signature: str, next_signature: str = "") -> str:
         if block_comment:
             if char == "*" and following == "/":
                 block_comment = False
-                continue
+            continue
         if quote:
             if escaped:
                 escaped = False

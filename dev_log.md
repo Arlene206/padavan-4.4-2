@@ -1,3 +1,13 @@
+## 2026-12-23 — Fix comment skipping in PCP production test extractor
+
+- Exact 8f7cce4e config run #51415057653 reached the new production-validator harness after all preceding MiniUPnP checks passed, then failed before compiling because `extract_function()` did not unconditionally skip block-comment characters. The parser treated the apostrophes in an existing C comment as character literals and continued counting braces beyond `ValidatePCPMsg()`.
+- Corrected the extractor to ignore every character while inside a block comment, including the closing delimiter. The source checker now guards this parsing rule so later comment text cannot silently break production-function extraction.
+- The exact 8f7cce4e nft callback run #51415057415 PASS, including the native nftables build; exact 8f7cce4e XY-C1 firmware #51415057502 and NVRAM audit #51415057513 were still running at last poll.
+- Parent main SHA: `acbced49de9dccedd43da33e831f8bf6aa5af530`. Exact-head Actions for the corrected extractor have not run yet.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Enforce mandatory protocol and internal port in PCP PEER
 
 - RFC 6887 §12.1 says PEER protocol, internal port, and remote peer port MUST NOT be zero. The generic MAP-compatible protocol-zero rule allowed the PEER corner case with both protocol and internal port zero; nonzero protocol with internal port zero also passed.
