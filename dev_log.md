@@ -1,3 +1,15 @@
+## 2026-12-23 — Exercise the production PCP PEER endpoint caller
+
+- Exact parent 68e8df82f08313952b7debcd9b8ebfa0a786a2a4 config #51406244013 PASS, including the endpoint policy C regression and PCP source checker. Exact native nft callback #51406244144 PASS and built the complete native nftables miniupnpd target.
+- Exact parent 68e8df8 other PASS checks: workflow file-size guard #51406243901, UDP #51406243917, HTTPD framing #51406243933, select #51406243863, SSDP #51406243912, AI handoff #51406244190, NFQUEUE #51406243882, network/lease text #51406243916, event subscription #51406243932, event callback URL #51406243840, process lifecycle #51406244059, options #51406243844, HTTPD auth #51406243864 and 802.1x #51406243892. XY-C1 #51406244073 was still IN_PROGRESS at the last poll.
+- The existing PCP regression executes the endpoint-copy helper and statically checks its caller. Added scripts/test_miniupnpd_pcp_peer_endpoint.py to extract actual production FillSA(), inet_satop() and CreatePCPPeer_NAT() functions into a GNU89 ASan/UBSan translation unit with mocked conntrack and firewall operations.
+- Runtime cases assert IPv4 and IPv6 conntrack hits replace both the external endpoint passed to the firewall callback and the endpoint retained for the PCP response; a clean miss preserves the request suggestion; negative and unexpected conntrack outcomes fail closed; unsupported address families do not mutate firewall state; and a zero suggested port falls back to the internal port.
+- The harness pcp_info_t mirror now follows production field ordering, including the PCP_PEER-owned external-address storage, mapped address, and 64-byte description. Added the script to both workflow path-filter groups and a dedicated exact-config test step.
+- Exact-head Actions for this integration test are not yet observed. No pass is claimed until the job compiles and runs the extracted production caller.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Track PCP PEER helper header in all MiniUPnP build makefiles
 
 - A source include was added for pcp_peer_endpoint_policy.h, but the BSD generic, Linux iptables and Linux nftables makefiles did not list it as a prerequisite of pcpserver.o. Clean builds see the header, but incremental builds could keep a stale pcpserver.o after the policy header changes.

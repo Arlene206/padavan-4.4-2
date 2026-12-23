@@ -1,0 +1,423 @@
+#!/usr/bin/env python3
+"""Compile and exercise the production PCP PEER conntrack endpoint selector."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
+PCP_SOURCE = (BASE / "pcpserver.c").read_text()
+
+
+def extract_function(signature: str) -> str:
+    """Return one complete C function while ignoring braces in comments/strings."""
+    start = PCP_SOURCE.find(signature)
+    if start < 0:
+        raise RuntimeError("missing production function: " + signature)
+
+    brace = PCP_SOURCE.find("{", start)
+    if brace < 0:
+        raise RuntimeError("missing function body: " + signature)
+
+    depth = 0
+    quote = ""
+    escaped = False
+    line_comment = False
+    block_comment = False
+
+    for index in range(brace, len(PCP_SOURCE)):
+        char = PCP_SOURCE[index]
+        following = PCP_SOURCE[index + 1] if index + 1 < len(PCP_SOURCE) else ""
+
+        if line_comment:
+            if char == "\n":
+                line_comment = False
+            continue
+        if block_comment:
+            if char == "*" and following == "/":
+                block_comment = False
+                continue
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = ""
+            continue
+        if char == "/" and following == "/":
+            line_comment = True
+            continue
+        if char == "/" and following == "*":
+            block_comment = True
+            continue
+        if char in ('"', "'"):
+            quote = char
+            continue
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return PCP_SOURCE[start:index + 1]
+
+    raise RuntimeError("unterminated production function: " + signature)
+
+
+C_PRELUDE = r"""
+#include <arpa/inet.h>
+#include <assert.h>
+#include <errno.h>
+#include <netinet/in.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <syslog.h>
+
+#include "pcp_peer_endpoint_policy.h"
+
+#define PCP_SUCCESS 0
+#define PCP_ERR_NO_RESOURCES 4
+#define PCP_ERR_NETWORK_FAILURE 8
+#define PCP_ERR_CANNOT_PROVIDE_EXTERNAL 11
+
+typedef struct pcp_info {
+    uint8_t version;
+    uint8_t opcode;
+    uint8_t result_code;
+    uint32_t lifetime;
+    uint32_t epochtime;
+    uint32_t nonce[3];
+    uint8_t protocol;
+    uint16_t int_port;
+    const struct in6_addr *int_ip;
+    uint16_t ext_port;
+    const struct in6_addr *ext_ip;
+    struct in6_addr ext_ip_storage;
+    uint16_t peer_port;
+    const struct in6_addr *peer_ip;
+    uint8_t is_map_op;
+    uint8_t is_peer_op;
+    const struct in6_addr *thirdp_ip;
+    const struct in6_addr *mapped_ip;
+    char mapped_str[INET6_ADDRSTRLEN];
+    int pfailure_present;
+    struct in6_addr sender_ip;
+    int is_fw;
+    char desc[64];
+} pcp_info_t;
+
+const char *ext_if_name = "wan-test";
+
+static int mock_conntrack_result;
+static int mock_conntrack_errno;
+static struct sockaddr_storage mock_conntrack_endpoint;
+static int mock_add_result;
+static int mock_add_calls;
+static char mock_external_ip[INET6_ADDRSTRLEN];
+static char mock_remote_ip[INET6_ADDRSTRLEN];
+static unsigned short mock_external_port;
+static unsigned short mock_remote_port;
+static unsigned short mock_internal_port;
+static int mock_protocol;
+
+int miniupnpd_lease_expiry_now(unsigned int duration, unsigned int *expiry)
+{
+    if (expiry == NULL || duration == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    *expiry = 123456U;
+    return 0;
+}
+
+int get_nat_ext_addr(struct sockaddr *source, struct sockaddr *peer,
+                     uint8_t protocol, struct sockaddr *external);
+
+int add_peer_redirect_rule2(const char *ifname, const char *rhost,
+                            unsigned short rport, const char *eaddr,
+                            unsigned short eport, const char *iaddr,
+                            unsigned short iport, int proto,
+                            const char *desc, unsigned int timestamp);
+
+static void reset_mocks(void)
+{
+    mock_conntrack_result = 0;
+    mock_conntrack_errno = 0;
+    memset(&mock_conntrack_endpoint, 0, sizeof(mock_conntrack_endpoint));
+    mock_add_result = 0;
+    mock_add_calls = 0;
+    mock_external_ip[0] = '\0';
+    mock_remote_ip[0] = '\0';
+    mock_external_port = 0;
+    mock_remote_port = 0;
+    mock_internal_port = 0;
+    mock_protocol = 0;
+}
+
+static void set_v4mapped(struct in6_addr *address, const char *text)
+{
+    memset(address, 0, sizeof(*address));
+    address->s6_addr[10] = 0xff;
+    address->s6_addr[11] = 0xff;
+    assert(inet_pton(AF_INET, text, &address->s6_addr[12]) == 1);
+}
+
+static void init_info(pcp_info_t *info, const struct in6_addr *internal,
+                      const struct in6_addr *peer,
+                      const struct in6_addr *suggested, unsigned short eport)
+{
+    memset(info, 0, sizeof(*info));
+    info->protocol = IPPROTO_TCP;
+    info->ext_port = eport;
+    info->lifetime = 3600;
+    info->mapped_ip = internal;
+    info->int_port = 8080;
+    info->peer_ip = peer;
+    info->peer_port = 443;
+    info->ext_ip = suggested;
+    strcpy(info->mapped_str, "192.0.2.10");
+    strcpy(info->desc, "PCP PEER endpoint test");
+}
+
+int get_nat_ext_addr(struct sockaddr *source, struct sockaddr *peer,
+                     uint8_t protocol, struct sockaddr *external)
+{
+    assert(source != NULL && peer != NULL && external != NULL);
+    assert(protocol == IPPROTO_TCP);
+    if (mock_conntrack_result < 0) {
+        errno = mock_conntrack_errno ? mock_conntrack_errno : EIO;
+        return mock_conntrack_result;
+    }
+    if (mock_conntrack_result == 1)
+        memcpy(external, &mock_conntrack_endpoint,
+               sizeof(mock_conntrack_endpoint));
+    return mock_conntrack_result;
+}
+
+int add_peer_redirect_rule2(const char *ifname, const char *rhost,
+                            unsigned short rport, const char *eaddr,
+                            unsigned short eport, const char *iaddr,
+                            unsigned short iport, int proto,
+                            const char *desc, unsigned int timestamp)
+{
+    assert(strcmp(ifname, ext_if_name) == 0);
+    assert(rhost != NULL && eaddr != NULL && iaddr != NULL && desc != NULL);
+    assert(timestamp == 123456U);
+    ++mock_add_calls;
+    snprintf(mock_remote_ip, sizeof(mock_remote_ip), "%s", rhost);
+    snprintf(mock_external_ip, sizeof(mock_external_ip), "%s", eaddr);
+    mock_remote_port = rport;
+    mock_external_port = eport;
+    mock_internal_port = iport;
+    mock_protocol = proto;
+    return mock_add_result;
+}
+"""
+
+
+C_TESTS = r"""
+static void test_ipv4_conntrack_hit_replaces_suggested_address_and_port(void)
+{
+    struct in6_addr internal, peer, suggested;
+    struct sockaddr_in *external4;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 32000);
+
+    reset_mocks();
+    mock_conntrack_result = 1;
+    external4 = (struct sockaddr_in *)&mock_conntrack_endpoint;
+    external4->sin_family = AF_INET;
+    assert(inet_pton(AF_INET, "198.51.100.27", &external4->sin_addr) == 1);
+    external4->sin_port = htons(45678);
+
+    assert(CreatePCPPeer_NAT(&info) == PCP_SUCCESS);
+    assert(mock_add_calls == 1);
+    assert(strcmp(mock_external_ip, "198.51.100.27") == 0);
+    assert(mock_external_port == 45678);
+    assert(mock_remote_port == 443 && mock_internal_port == 8080);
+    assert(mock_protocol == IPPROTO_TCP);
+    assert(info.ext_port == 45678);
+    assert(info.ext_ip == &info.ext_ip_storage);
+    assert(IN6_IS_ADDR_V4MAPPED(info.ext_ip));
+    assert(info.ext_ip->s6_addr[10] == 0xff);
+    assert(info.ext_ip->s6_addr[11] == 0xff);
+    assert(memcmp(&info.ext_ip->s6_addr[12], &external4->sin_addr,
+                  sizeof(external4->sin_addr)) == 0);
+}
+
+static void test_ipv6_conntrack_hit_replaces_suggested_address_and_port(void)
+{
+    struct in6_addr internal, peer, suggested, expected_external;
+    struct sockaddr_in6 *external6;
+    pcp_info_t info;
+
+    assert(inet_pton(AF_INET6, "2001:db8::10", &internal) == 1);
+    assert(inet_pton(AF_INET6, "2001:db8::20", &peer) == 1);
+    assert(inet_pton(AF_INET6, "2001:db8::30", &suggested) == 1);
+    assert(inet_pton(AF_INET6, "2001:db8::42", &expected_external) == 1);
+    init_info(&info, &internal, &peer, &suggested, 33000);
+
+    reset_mocks();
+    mock_conntrack_result = 1;
+    external6 = (struct sockaddr_in6 *)&mock_conntrack_endpoint;
+    external6->sin6_family = AF_INET6;
+    external6->sin6_addr = expected_external;
+    external6->sin6_port = htons(54321);
+
+    assert(CreatePCPPeer_NAT(&info) == PCP_SUCCESS);
+    assert(mock_add_calls == 1);
+    assert(strcmp(mock_external_ip, "2001:db8::42") == 0);
+    assert(mock_external_port == 54321);
+    assert(info.ext_port == 54321);
+    assert(info.ext_ip == &info.ext_ip_storage);
+    assert(memcmp(info.ext_ip, &expected_external, sizeof(expected_external)) == 0);
+}
+
+static void test_conntrack_miss_preserves_request_suggestion(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 32001);
+
+    reset_mocks();
+    mock_conntrack_result = 0;
+
+    assert(CreatePCPPeer_NAT(&info) == PCP_SUCCESS);
+    assert(mock_add_calls == 1);
+    assert(strcmp(mock_external_ip, "203.0.113.77") == 0);
+    assert(mock_external_port == 32001);
+    assert(info.ext_port == 32001);
+    assert(info.ext_ip == &suggested);
+}
+
+static void test_conntrack_error_and_invalid_results_fail_closed(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+
+    init_info(&info, &internal, &peer, &suggested, 32002);
+    reset_mocks();
+    mock_conntrack_result = -1;
+    mock_conntrack_errno = ENOBUFS;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_NETWORK_FAILURE);
+    assert(errno == ENOBUFS && mock_add_calls == 0);
+    assert(info.ext_ip == &suggested && info.ext_port == 32002);
+
+    init_info(&info, &internal, &peer, &suggested, 32002);
+    reset_mocks();
+    mock_conntrack_result = 2;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_NETWORK_FAILURE);
+    assert(errno == EPROTO && mock_add_calls == 0);
+    assert(info.ext_ip == &suggested && info.ext_port == 32002);
+}
+
+static void test_unsupported_conntrack_family_is_rejected(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 32003);
+
+    reset_mocks();
+    mock_conntrack_result = 1;
+    mock_conntrack_endpoint.ss_family = AF_UNIX;
+
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
+    assert(errno == EAFNOSUPPORT);
+    assert(mock_add_calls == 0);
+    assert(info.ext_ip == &suggested && info.ext_port == 32003);
+}
+
+static void test_zero_suggested_port_uses_internal_port_on_clean_miss(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 0);
+
+    reset_mocks();
+    mock_conntrack_result = 0;
+
+    assert(CreatePCPPeer_NAT(&info) == PCP_SUCCESS);
+    assert(mock_add_calls == 1);
+    assert(mock_external_port == 8080);
+    assert(info.ext_port == 8080);
+}
+
+int main(void)
+{
+    test_ipv4_conntrack_hit_replaces_suggested_address_and_port();
+    test_ipv6_conntrack_hit_replaces_suggested_address_and_port();
+    test_conntrack_miss_preserves_request_suggestion();
+    test_conntrack_error_and_invalid_results_fail_closed();
+    test_unsupported_conntrack_family_is_rejected();
+    test_zero_suggested_port_uses_internal_port_on_clean_miss();
+    puts("MiniUPnP production PCP PEER conntrack endpoint integration: PASS");
+    return 0;
+}
+"""
+
+
+def main() -> None:
+    functions = "\n\n".join(
+        extract_function(signature)
+        for signature in (
+            "static void FillSA(",
+            "static const char* inet_satop(",
+            "static int CreatePCPPeer_NAT(",
+        )
+    )
+    with tempfile.TemporaryDirectory(prefix="miniupnpd-pcp-peer-endpoint-") as directory:
+        temp = Path(directory)
+        c_file = temp / "pcp_peer_endpoint_integration.c"
+        executable = temp / "pcp_peer_endpoint_integration"
+        c_file.write_text(C_PRELUDE + "\n" + functions + "\n" + C_TESTS)
+        command = [
+            "cc",
+            "-std=gnu89",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-Wno-incompatible-pointer-types",
+            "-fsanitize=address,undefined",
+            "-fno-omit-frame-pointer",
+            "-I",
+            str(BASE),
+            str(c_file),
+            "-o",
+            str(executable),
+        ]
+        subprocess.run(command, check=True, cwd=ROOT)
+        environment = os.environ.copy()
+        environment["ASAN_OPTIONS"] = "detect_leaks=1:halt_on_error=1"
+        environment["UBSAN_OPTIONS"] = "halt_on_error=1:print_stacktrace=1"
+        subprocess.run([str(executable)], check=True, cwd=ROOT, env=environment)
+
+
+if __name__ == "__main__":
+    main()
