@@ -1,5 +1,5 @@
-<!-- SESSION-UPDATE-2026-12-23-R63 -->
-# 2026-12-23 Session Handoff (R63; propagate nft cache read failures to UPnP callers)
+<!-- SESSION-UPDATE-2026-12-23-R64 -->
+# 2026-12-23 Session Handoff (R64; repair combined snapshot failure checker)
 
 # Cross-session execution mandate
 - Continue the same repository engineering effort across GPT conversations; recover once, then execute the next concrete task without repeating completed audits.
@@ -19,42 +19,39 @@
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent at this checkpoint: `eff82d5f16e44710c73c80e11524543aa31c6477`; THIS COMMIT carries nft cache-failure propagation through shared UPnP wrappers, SOAP actions and expiry snapshots, plus regressions/checker/workflow updates and this handoff.
+- Parent at this checkpoint: `eaf5211be3a27960cdbe63193d3bae95a3476880`; THIS COMMIT only updates the stale snapshot-OOM source checker and its exact validation record.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify.
-- Main-only development. No local checkout state, branch or PR is created by this workflow.
+- Main-only development. No dev branch or PR.
 
 ## Active task and completed validation
 
-### MiniUPnP nft cache failure propagation — caller integration in THIS COMMIT; exact-head validation pending
-- Parent `eff82d5f16e44710c73c80e11524543aa31c6477` contains the completed getter fail-closed change: `get_peer_rule_by_index`, `get_redirect_rule_by_index`, `get_nat_redirect_rule`, range retrieval and rule listing no longer expose an incomplete nft cache as an empty result.
-- The exact parent MiniUPnP nft callback run #51356322111 / job #158664719546 completed SUCCESS. Its steps included the full native `make -f Makefile.linux_nft miniupnpd` build/link, GNU89 ASan/UBSan policy regressions, nft compatibility/output checks, callback cleanup validation and cache cleanup validation.
-- Follow-up call-chain tracing found that shared `upnp_get_redirection_infos*` wrappers and SOAP consumers could still translate an nft cache failure into “mapping not found” or an empty SOAP list. In addition, `get_upnp_rules_state_list()` could mistake an interrupted index scan for a complete rule snapshot and use it for expiry decisions.
-- THIS COMMIT introduces `UPNP_REDIRECTION_INFO_BACKEND_ERROR`, distinguishes genuine `ENOENT` misses from backend/cache errors, propagates backend failures through mapping wrappers and SOAP handlers, rejects NULL range snapshots, and discards partial NAT/PCP expiry snapshots before any deletion. The mapping-count helper propagates the new error as well.
-- Added assertions to `scripts/check_miniupnpd_nft_cache.py` for the wrapper/SOAP/expiry call chain and expanded the focused workflow path filters to include the changed consumer sources. Native rebuild and exact-head Actions for THIS COMMIT remain pending.
+### Snapshot fail-closed checker mismatch — corrected in THIS COMMIT; rerun pending
+- Production `get_upnp_rules_state_list()` now discards an incomplete firewall snapshot when either `snapshot_failed` or `allocation_failed` is set, frees every accumulated list node, restores the backend errno when appropriate, and returns before expiry deletion.
+- Exact-head configuration workflow #51359648868 on parent `eaf5211be3a27960cdbe63193d3bae95a3476880` failed only at step `Verify MiniUPnP rule-snapshot allocation fail-closed behavior`. Its checker still searched for the removed literal `if (allocation_failed)`, raising `ValueError`; the production code and prior compile/runtime tests had passed. The checker now anchors at `if (snapshot_failed || allocation_failed)` and checks list cleanup, errno restoration and early return ordering.
+- The repair is committed atomically with the dev log and this handoff. The workflow must rerun on THIS COMMIT before claiming this checker slice PASS.
 
-### Parent exact-head Actions snapshot (`eff82d5f16e44710c73c80e11524543aa31c6477`)
-- MiniUPnP nft callback #51356322111 / job #158664719546: SUCCESS. Full native nftables target build/link, all GNU89 ASan/UBSan regression steps and all source checkers passed.
-- HTTPD authentication/security #51356321983 / job #158664720586: SUCCESS.
-- NVRAM transaction #51356322046 / job #158664900452: SUCCESS.
-- Process lifecycle inventory #51356322139 / job #158664721454: SUCCESS (inventory workflow only).
-- XY-C1 Firmware Validation #51356321973 / job #158664718910: host regressions passed; `Build XY-C1` was in progress, with TRX verification and artifact upload still pending at inspection. This is not an L3 result.
+### Parent exact-head Actions snapshot
+- Configuration regression #51359648868 / job #158676254371: FAILED at the stale OOM checker assertion described above; earlier compile/runtime tests and preceding source checks passed; later SOAP XML and writer tests were skipped due to fail-fast.
+- UDP receive/PCP parser #51359648843, network and lease text input #51359648789, options/config-line safety #51359648782, SSDP header #51359648734, NFQUEUE framing #51359648705, select/FD_SET/RADIUS bounds #51359648811 and descriptor/control-socket bounds #51359648940: SUCCESS.
+- HTTPD authentication/security #51359648760 was still in progress at the last inspection, after its listed checks through bounded stdio read/write passed.
+- XY-C1 firmware run #51359648947 / job #158676255552 was still running; host setup had completed, and build/TRX/artifact steps had not yet completed.
+- This snapshot belongs to parent `eaf5211be3a27960cdbe63193d3bae95a3476880`, not the repair commit.
 
-### Prior MiniUPnP source-fix history and validation boundaries
-- NFT API/link repair is present in main; exact checker regression fixed in `84aeeafc51229c5230aa8a0417607db4b5fbf7ef`. Its focused workflow #51355975394 completed SUCCESS.
-- NFT cache getter fail-closed change is in parent `eff82d5f16e44710c73c80e11524543aa31c6477`; exact workflow #51356322111 passed the full native build and focused regression suite.
-- Range snapshot `cebd1f4058fa5b92d0d438fcc175635d54f72ca8`, cache partial-publication `9c1e055f295a1c1d929cbb58150ce08de78a6708`, interrupted dump retry `0b8c0cf217797b4507fbea1ce1c823855d779c34`, and callback checker repair `a181a40cf1dbde55f01e3da5c89c29c35f4c472f` remain in main history. Do not repeat those reviews without new evidence.
-- XY-C1 L3 historical results remain scoped to their exact source SHAs only. Physical-router L4 has not been verified.
+### Previously validated MiniUPnP source baseline
+- The exact MiniUPnP NFT callback build/regression at `eff82d5f16e44710c73c80e11524543aa31c6477` passed native nftables build/link and focused GNU89 ASan/UBSan/source checks.
+- Follow-up cache caller propagation commit `97923a6ea2de768e3ced1e1e07865f9334771d8a` introduced wrapper/SOAP/expiry error handling. Subsequent concurrent source changes added timestamp-preserving nft metadata, rollback coverage and corresponding checks; use live source and exact-head Actions rather than relying on older source snapshots.
+- The latest source chain also added fail-closed NAT/PCP expiry snapshot behavior. Do not revert it; only repair evidence-backed regressions.
 
 ## Exact first action for the next GPT
-1. Fetch live `main` and inspect Actions for its exact current head. Require the focused nft callback to pass the complete native nft build, all GNU89 ASan/UBSan tests, the NFT cache caller checker, output/callback checks and compatibility checks.
-2. Inspect the exact-head XY-C1 firmware run. Require Build XY-C1, TRX verification and artifact upload all PASS before claiming firmware L3 for the current product source. If an Action is pending, continue independent source work; if it fails, inspect its exact job log and fix the demonstrated diagnostic.
-3. If those pass, inspect remaining call sites of `upnp_get_portmapping_number_of_entries()` and raw redirect-index getters to ensure the new backend-error result is handled safely in every consumer. Do not repeat the completed getter/cache publication/callback ownership reviews.
-4. Keep the frozen backup untouched and preserve all historical exact-SHA L3 boundaries; no physical-router L4 claim is allowed without hardware validation.
+1. Fetch live main and inspect Actions on its exact head. Require configuration regression #51359648868 to rerun and pass its complete job, including the OOM snapshot checker, SOAP XML escaping test and writer error propagation gate.
+2. Inspect the exact-head MiniUPnP nft callback run for the native `Makefile.linux_nft` compile/link and all GNU89 ASan/UBSan tests/checkers. A pending run does not block the independent caller audit below.
+3. Continue the call-site audit of fail-closed getters: make `port_in_use()` conservative on backend errors, make NAT-PMP/PCP allocation logic reject unknown redirect state, and preserve Tomato delete requests when lookup/count/delete fails. Also normalize a negative mapping count in the device-description generator. Add focused assertions and the existing workflow triggers for the modified consumers.
+4. Keep the backup branch frozen and retain exact-SHA-only firmware validation boundaries. No physical-router L4 claim.
 
 ## Verification boundary
-- Parent `eff82d5f16e44710c73c80e11524543aa31c6477` is verified by the exact nft callback workflow, including full native compile/link and focused regressions.
-- THIS COMMIT has not yet been built locally or by exact-head Actions; no native build, firmware L3 or router L4 result is claimed for it.
-- XY-C1 on the parent was still building, with TRX and artifact steps pending; its eventual result applies only to that parent SHA.
+- Parent `eaf5211be3a27960cdbe63193d3bae95a3476880` has the configuration regression failure described above. The checker edit is unverified until its own exact-head run passes.
+- The focused tests preceding the checker failure passed, but skipped downstream test steps were not run.
+- XY-C1 firmware L3 was not established for the parent; its build and artifact steps were still pending at inspection.
 
 ## Closed exact-source xTun slice
 - `378994b853edcff3849180670ea6f80ef6eb3d31` guards optional DNS route lookup/addition when `XTUN_DNS` is empty; the mandatory tunnel default route remains.

@@ -35,7 +35,7 @@ assert scan.index("nextruletoclean_timestamp = 0") < scan.index(
 assert scan.count("allocation_failed = 1") == 2
 assert scan.index("if (!allocation_failed && !snapshot_failed)") < scan.index("get_peer_rule_by_index(")
 assert scan.index("free(tmp);") < scan.index("if (snapshot_failed || allocation_failed)")
-failure = scan.index("if (allocation_failed)")
+failure = scan.index("if (snapshot_failed || allocation_failed)")
 cleanup = scan.index("while (list)", failure)
 early_return = scan.index("return 0;", cleanup)
 expiry_scan = scan.index("/* remove the redirections that need to be removed */")
@@ -43,5 +43,7 @@ assert cleanup < early_return < expiry_scan
 assert "list = tmp->next;" in scan[cleanup:early_return]
 assert "free(tmp);" in scan[cleanup:early_return]
 assert "skipping cleanup" in scan[failure:early_return]
+assert "if (snapshot_failed)" in scan[cleanup:early_return]
+assert "errno = saved_errno;" in scan[cleanup:early_return]
 
 print("MiniUPnP rule-snapshot allocation fail-closed contract: PASS")

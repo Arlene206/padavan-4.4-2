@@ -1,3 +1,11 @@
+## 2026-12-23 — Align rule-state OOM checker with combined snapshot failure guard
+
+- Exact-head configuration regression #51359648868 on `eaf5211be3a27960cdbe63193d3bae95a3476880` failed at `scripts/check_miniupnpd_rule_state_oom.py` after all preceding compile/runtime regressions and source checkers passed.
+- The production expiry snapshot intentionally uses `if (snapshot_failed || allocation_failed)` so either an interrupted backend read or allocation failure discards the partial list. The checker still searched for the old allocation-only guard and raised `ValueError` before verifying cleanup ordering.
+- Updated the checker to anchor at the combined guard and assert list release, saved backend errno restoration, early return and no expiry-delete pass on incomplete snapshots. This is a checker-only repair; Actions for the repair commit must rerun the exact-head configuration regression.
+
+---
+
 ## 2026-12-23 — Align rule-state OOM checker with fail-closed snapshot semantics
 
 - Exact-head configuration regression #51359109475 on SHA `a7fad900b4ca5a49fa8494c38978a435fac13392` passed all compile/runtime policy checks through NAT/filter compensation, SOAP input, lease persistence/replay and deletion integration, then failed in `check_miniupnpd_rule_state_oom.py`.
