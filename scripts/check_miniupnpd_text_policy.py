@@ -149,10 +149,12 @@ clock_failure = rule_cleanup[rule_cleanup.index(rule_clock_guard):rule_scan]
 assert rule_cleanup.index("errno = 0;") < rule_cleanup.index(rule_clock_guard) < rule_scan
 assert "saved_errno = errno ? errno : EIO;" in clock_failure
 assert "could not read a valid system time; skipping UPnP rule cleanup" in clock_failure
-assert "free(tmp);" in clock_failure
-assert "nextruletoclean_timestamp = 0;" in clock_failure
+assert "free(tmp);" not in clock_failure
 assert "errno = saved_errno;" in clock_failure
 assert "return 0;" in clock_failure
+assert rule_cleanup.index("nextruletoclean_timestamp = 0;") < rule_cleanup.index(rule_clock_guard)
+initial_allocation = rule_cleanup.index("tmp = malloc(sizeof(struct rule_state))")
+assert rule_cleanup.index(rule_clock_guard) < initial_allocation
 assert '#include "miniupnpd_text_policy.h"' in SOAP
 assert '#include "miniupnpd_text_policy.h"' in REDIRECT
 assert "miniupnpd_safe_isspace(rem_host[0])" in SOAP
