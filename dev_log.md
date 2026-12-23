@@ -1,3 +1,12 @@
+## 2026-12-23 — Restore the required active-task handoff section
+
+- Exact docs-head AI handoff validation #51435063621 failed with `handoff missing required section: ## Active task`. The new handoff had accurately summarized completed work and the pending XY-C1 boundary but had omitted the validator's mandatory heading. Restore the heading with the exact pending build and independent-work scope; do not change the source status.
+- The docs size guard #51435063648 PASS. Roadmap remains below its 131,072-byte limit (128,428 bytes at the checkpoint).
+- XY-C1 #51434224345 for source `e41bf05798564b6dcfa8a7daa3c64b6df70ba598` remains IN_PROGRESS at last poll: Build step 55 running; TRX verification step 56 and artifact upload step 57 pending.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Preserve the SIT endpoint route until tunnel deletion succeeds
 
 - Production fix `e41bf05798564b6dcfa8a7daa3c64b6df70ba598`: `start_sit_tunnel()` no longer deletes its owned IPv4 endpoint route before attempting to remove the old SIT tunnel. A failed tunnel deletion now leaves the existing tunnel, route and ownership record intact for retry; if the tunnel is already absent, orphan cleanup remains available.

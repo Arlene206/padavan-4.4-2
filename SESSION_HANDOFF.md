@@ -18,6 +18,11 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - Earlier production-source commits in this work period: MAN teardown snapshot fix `a8b361aa8c6aff977a22e34c32e406653130aff7`; disabled IPv6 cleanup `ecb912fffa21d23ea7d120864310ed2b4968ac0f` plus caller propagation `a5a7caf51a3af9ba785e552987cae2ba7f48acb6`; PCP MAP response port fix `29989b613d9167724f346b838a50618b4aa20400`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve permanently; never use as a workspace.
 
+## Active task
+
+- Reconcile XY-C1 firmware validation run #51434224345 for production source `e41bf05798564b6dcfa8a7daa3c64b6df70ba598`; do not report TRX/artifact success while its Build step remains in progress.
+- Keep implementing independent, caller-backed production defects while that build is pending. The current SIT endpoint route-preservation change has its updated WAN DHCP and WAN route checker runs passing on main.
+
 ## Completed production slices
 
 - MAN route teardown: `a8b361a` clears gateway/address/netmask/DNS outputs if the transactional NVRAM snapshot fails. A separately checked gateway can authorize idempotent default-route cleanup, but incomplete fields cannot authorize host-/32 or DNS route deletion; persisted metadata remains available for retry.
