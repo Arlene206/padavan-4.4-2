@@ -140,4 +140,14 @@ assert "nft_rule_expr_set_u32(e, NFT_EXPR_NAT_REG_PROTO_MAX, NFT_REG_2)" in nat_
 assert "nft_rule_expr_set_u16(e, NFT_EXPR_NAT_REG_PROTO_MIN" not in nat_builder
 assert "nft_rule_expr_set_u16(e, NFT_EXPR_NAT_REG_PROTO_MAX" not in nat_builder
 
+
+unresolved_registers = "r->reg1_type != RULE_REG_NONE || r->reg2_type != RULE_REG_NONE"
+assert unresolved_registers in body
+unresolved_at = body.index(unresolved_registers)
+assert unresolved_at < body.index("LIST_INSERT_HEAD(&head, r, entry)")
+unresolved_failure = body[unresolved_at:body.index("cleanup:", unresolved_at)]
+assert "errno = EINVAL;" in unresolved_failure
+assert "callback_status = MNL_CB_ERROR;" in unresolved_failure
+assert "goto cleanup;" in unresolved_failure
+
 print("MiniUPnP nftables rule callback ownership and expression validation source contract: PASS")

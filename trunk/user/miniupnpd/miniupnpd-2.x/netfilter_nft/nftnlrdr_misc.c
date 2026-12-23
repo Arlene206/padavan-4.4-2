@@ -728,6 +728,15 @@ table_cb(const struct nlmsghdr *nlh, void *data)
 	if (r->type == RULE_NONE)
 		goto cleanup;
 
+	/* Do not publish a rule whose register pipeline was only partly decoded. */
+	if (r->reg1_type != RULE_REG_NONE ||
+	    r->reg2_type != RULE_REG_NONE) {
+		syslog(LOG_ERR, "nft rule callback: rule has unresolved register state");
+		errno = EINVAL;
+		callback_status = MNL_CB_ERROR;
+		goto cleanup;
+	}
+
 	if (rule_list_length == UINT32_MAX ||
 	    (strcmp(r->chain, miniupnpd_nft_peer_chain) == 0 &&
 	     rule_list_peer_length == UINT32_MAX)) {
