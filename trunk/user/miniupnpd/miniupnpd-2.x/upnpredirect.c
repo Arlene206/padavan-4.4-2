@@ -960,6 +960,7 @@ get_upnp_rules_state_list(int max_rules_number_target)
 	int snapshot_failed = 0;
 	unsigned int current_time;
 	int saved_errno;
+	int lookup_result;
 
 	/*ifname[0] = '\0';*/
 	nextruletoclean_timestamp = 0;
@@ -980,12 +981,15 @@ get_upnp_rules_state_list(int max_rules_number_target)
 	}
 	for (;;) {
 		errno = 0;
-		if (get_redirect_rule_by_index(i, /*ifname*/0, &tmp->eport, 0, 0,
-		                               &iport, &proto, 0, 0, 0,0, &timestamp,
-						       &tmp->packets, &tmp->bytes) < 0) {
-			if (errno != 0 && errno != ENOENT) {
+		lookup_result = get_redirect_rule_by_index(
+			i, /*ifname*/0, &tmp->eport, 0, 0,
+			&iport, &proto, 0, 0, 0, 0, &timestamp,
+			&tmp->packets, &tmp->bytes);
+		if (lookup_result < 0) {
+			if (miniupnpd_redirect_query_is_backend_error(
+				    lookup_result, errno)) {
 				snapshot_failed = 1;
-				saved_errno = errno;
+				saved_errno = errno ? errno : EIO;
 			}
 			break;
 		}
@@ -1016,12 +1020,15 @@ get_upnp_rules_state_list(int max_rules_number_target)
 		i=0;
 		for (;;) {
 			errno = 0;
-			if (get_peer_rule_by_index(i, /*ifname*/0, &tmp->eport, 0, 0,
-			                           &iport, &proto, 0, 0, 0,0,0, &timestamp,
-						   &tmp->packets, &tmp->bytes) < 0) {
-				if (errno != 0 && errno != ENOENT) {
+			lookup_result = get_peer_rule_by_index(
+				i, /*ifname*/0, &tmp->eport, 0, 0,
+				&iport, &proto, 0, 0, 0, 0, 0, &timestamp,
+				&tmp->packets, &tmp->bytes);
+			if (lookup_result < 0) {
+				if (miniupnpd_redirect_query_is_backend_error(
+					    lookup_result, errno)) {
 					snapshot_failed = 1;
-					saved_errno = errno;
+					saved_errno = errno ? errno : EIO;
 				}
 				break;
 			}

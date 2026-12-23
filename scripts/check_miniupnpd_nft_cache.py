@@ -189,7 +189,17 @@ assert "snapshot_failed || allocation_failed" in expiry
 assert expiry.index("snapshot_failed || allocation_failed") < expiry.index(
     "for(p = &list, tmp = list; tmp; tmp = *p)"
 )
-assert "errno != 0 && errno != ENOENT" in expiry
+for lookup_name in ("get_redirect_rule_by_index", "get_peer_rule_by_index"):
+    lookup_at = expiry.index(f"lookup_result = {lookup_name}(")
+    failure_at = expiry.index(
+        "miniupnpd_redirect_query_is_backend_error(lookup_result, errno)",
+        lookup_at,
+    )
+    break_at = expiry.index("break;", failure_at)
+    failure_block = expiry[failure_at:break_at]
+    assert "snapshot_failed = 1;" in failure_block
+    assert "saved_errno = errno ? errno : EIO;" in failure_block
+
 count = " ".join(function_body(
     REDIRECT_WRAPPERS, "upnp_get_portmapping_number_of_entries()"
 ).split())
