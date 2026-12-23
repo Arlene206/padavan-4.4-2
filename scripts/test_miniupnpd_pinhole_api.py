@@ -298,7 +298,7 @@ static void test_gateway_address_detection(void)
     assert(miniupnpd_soap_ipv6_is_gateway_address(&requested) == 1);
     assert(fake_freeifaddrs_calls == 1);
 
-    requested = other_ipv6_address.sin6_addr;
+    assert(inet_pton(AF_INET6, "2001:db8::3", &requested) == 1);
     assert(miniupnpd_soap_ipv6_is_gateway_address(&requested) == 0);
     assert(fake_freeifaddrs_calls == 2);
 

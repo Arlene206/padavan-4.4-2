@@ -1,3 +1,11 @@
+## 2026-12-23 — Use a truly non-local IPv6 value in gateway-address regression
+
+- The exact-head gateway-address test run `51463482831` correctly found both synthetic IPv6 addresses in its interface list. Its alleged “non-match” case then reused the first local address, so the helper correctly returned 1 and the assertion was wrong.
+- Changed the negative case to a third IPv6 address absent from the fixture list (`2001:db8::3`). This preserves coverage of IPv4 filtering, local IPv6 matches, a full-list non-match and error handling.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Preserve AddPinhole backend error classes
 
 - The AddPinhole API wrapper collapsed every negative `add_pinhole()` backend result to `-1`. The SOAP action maps `-1` specifically to UPnP 701 PinholeSpaceExhausted and maps other errors to 501 ActionFailed, so invalid backend input (for example `-4`) was misreported as capacity exhaustion.
