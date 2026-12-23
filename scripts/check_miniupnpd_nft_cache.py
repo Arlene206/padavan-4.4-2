@@ -167,14 +167,18 @@ single_info = " ".join(function_body(
     REDIRECT_WRAPPERS, "upnp_get_redirection_infos(unsigned short eport, const char * protocol,"
 ).split())
 assert single_info.index("errno = 0;") < single_info.index("get_redirect_rule(")
-assert "errno != 0 && errno != ENOENT" in single_info
+assert "miniupnpd_redirect_query_is_backend_error(r, errno)" in single_info
+assert "if (errno == 0) errno = EIO;" in single_info
+assert "errno = ENOENT;" in single_info
 assert "return UPNP_REDIRECTION_INFO_BACKEND_ERROR;" in single_info
 
 indexed_info = " ".join(function_body(
     REDIRECT_WRAPPERS, "upnp_get_redirection_infos_by_index(int index,"
 ).split())
 assert indexed_info.index("errno = 0;") < indexed_info.index("get_redirect_rule_by_index(")
-assert "errno != 0 && errno != ENOENT" in indexed_info
+assert "miniupnpd_redirect_query_is_backend_error(r, errno)" in indexed_info
+assert "if (errno == 0) errno = EIO;" in indexed_info
+assert "errno = ENOENT;" in indexed_info
 assert "return UPNP_REDIRECTION_INFO_BACKEND_ERROR;" in indexed_info
 
 # An interrupted NAT/peer scan must discard the partial expiry snapshot.
@@ -196,8 +200,12 @@ assert "UPNP_REDIRECTION_INFO_BACKEND_ERROR" in count
 specific = " ".join(function_body(SOAP, "GetSpecificPortMappingEntry(").split())
 assert "UPNP_REDIRECTION_INFO_BACKEND_ERROR" in specific
 delete = " ".join(function_body(SOAP, "DeletePortMapping(").split())
-assert "errno = 0; r = upnp_delete_redirection(eport, protocol);" in delete
-assert "errno != 0 && errno != ENOENT" in delete
+delete_lookup = delete.index("r = upnp_get_redirection_infos(eport, protocol")
+delete_call = delete.index("r = upnp_delete_redirection(eport, protocol)")
+assert delete_lookup < delete_call
+assert "r == -1 && errno == ENOENT" in delete
+assert "if (errno == ENOENT)" in delete[delete_call:]
+assert "errno != 0 && errno != ENOENT" not in delete[delete_call:]
 range_delete = " ".join(function_body(SOAP, "DeletePortMappingRange(").split())
 assert range_delete.index("port_list == NULL") < range_delete.index("if(number == 0)")
 assert "SoapError(h, 501, \"ActionFailed\")" in range_delete
