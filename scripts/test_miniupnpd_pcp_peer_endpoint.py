@@ -14,8 +14,8 @@ BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
 PCP_SOURCE = (BASE / "pcpserver.c").read_text()
 
 
-def extract_function(signature: str) -> str:
-    """Return one complete C function while ignoring braces in comments/strings."""
+def extract_function(signature: str, next_signature: str = "") -> str:
+    """Return one production C function, optionally bounded by its next declaration."""
     start = PCP_SOURCE.find(signature)
     if start < 0:
         raise RuntimeError("missing production function: " + signature)
@@ -23,6 +23,15 @@ def extract_function(signature: str) -> str:
     brace = PCP_SOURCE.find("{", start)
     if brace < 0:
         raise RuntimeError("missing function body: " + signature)
+
+    if next_signature:
+        next_start = PCP_SOURCE.find(next_signature, brace + 1)
+        if next_start < 0:
+            raise RuntimeError("missing function boundary after: " + signature)
+        end = PCP_SOURCE.rfind("}", brace, next_start)
+        if end < brace or PCP_SOURCE[end + 1:next_start].strip():
+            raise RuntimeError("could not isolate production function: " + signature)
+        return PCP_SOURCE[start:end + 1]
 
     depth = 0
     quote = ""
@@ -385,11 +394,13 @@ int main(void)
 
 def main() -> None:
     functions = "\n\n".join(
-        extract_function(signature)
-        for signature in (
-            "static void FillSA(",
-            "static const char* inet_satop(",
-            "static int CreatePCPPeer_NAT(",
+        (
+            extract_function("static void FillSA("),
+            extract_function("static const char* inet_satop("),
+            extract_function(
+                "static int CreatePCPPeer_NAT(",
+                "static void CreatePCPPeer(",
+            ),
         )
     )
     with tempfile.TemporaryDirectory(prefix="miniupnpd-pcp-peer-endpoint-") as directory:

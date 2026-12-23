@@ -14,7 +14,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; active branch: main.
-- Current source base: 68e8df82f08313952b7debcd9b8ebfa0a786a2a4; this task adds runtime integration coverage for the actual production PCP PEER conntrack endpoint caller.
+- Current source base: c8d00646438973983af5d5a853bf1704f21cc313; the exact-head production PCP PEER integration harness was added here and exposed a test-extraction boundary failure.
 - Frozen backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807. Never modify it.
 - Follow AI_BOOTSTRAP_PROMPT.md and AI_DEVELOPMENT_PROTOCOL.md. Work on main only; no branches/PRs and no force pushes.
 
@@ -22,12 +22,12 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 - NAT-PMP §3.3 retry recovery reuses existing explicit redirects for the same client/protocol/internal port, rechecks permissions, and renews only NAT-PMP-owned mappings. Failed NAT-PMP mapping responses clear unassigned external port/lifetime fields; finite UPnP/admin mappings remain unchanged.
 - Legacy iptables get_redirect_rule_by_index() snapshots backend chain/iterator errno and restores it after cleanup. Its actual-getter GNU89 ASan/UBSan regression passes for both legacy pointer-handle and IPTABLES_143 value-handle APIs.
-- PCP PEER conntrack reuse copies the complete matching external endpoint: AF_INET becomes IPv4-mapped IPv6 for the PCP response, AF_INET6 is preserved, host-order port is returned, the selected sockaddr formats the firewall rule, and the response pointer targets pcp_info_t-owned storage until serialization.
-- Exact 55eb2ca MiniUPnP config #51405524527 PASS and nft callback #51405524953 PASS. The nft job also passed the complete native nftables miniupnpd target build and all downstream nft regressions.
-- Exact 68e8df8 config #51406244013 PASS, including PCP endpoint helper runtime test and source checker. Exact nft callback #51406244144 PASS, including complete native nftables target build. Other exact 68e8df8 host checks PASS: workflow file-size guard #51406243901; UDP #51406243917; HTTPD framing #51406243933; select #51406243863; SSDP #51406243912; AI handoff #51406244190; NFQUEUE #51406243882; network/lease text #51406243916; event subscription #51406243932; event callback URL #51406243840; process lifecycle #51406244059; options #51406243844; HTTPD authentication #51406243864; 802.1x #51406243892.
-- Commit 68e8df8 verifies the new endpoint header as a pcpserver.o prerequisite in BSD, Linux iptables and Linux nftables Makefiles, and adds the generic Makefile to both workflow path filters.
-- New independent runtime coverage extracts the real production FillSA(), inet_satop() and CreatePCPPeer_NAT() implementations into a GNU89 ASan/UBSan test translation unit with mocked conntrack and firewall callbacks. Scenarios cover IPv4/IPv6 conntrack hits, clean-miss fallback, negative/invalid backend results, unsupported families, and zero-port fallback. The test mirrors the production pcp_info_t field order and sizes. It has not yet been run by Actions.
-- Exact 68e8df8 XY-C1 firmware validation #51406244073 was still IN_PROGRESS at the last poll. Parent 917daf4 NVRAM transaction audit #51405074968 PASS. No completed full firmware/TRX artifact or physical-router L4 result is claimed.
+- PCP PEER conntrack reuse copies the complete translated external endpoint: AF_INET becomes IPv4-mapped IPv6 for the PCP response; AF_INET6 is preserved; the host-order port is returned; the selected sockaddr formats the installed peer rule; and response storage remains valid through serialization.
+- Exact 68e8df8 config #51406244013 PASS, including PCP endpoint helper regression and source checker. Exact nft callback #51406244144 PASS and built the complete native nftables miniupnpd target. The other 68e8df8 scoped host checks also passed: workflow size #51406243901; UDP #51406243917; HTTPD framing #51406243933; select #51406243863; SSDP #51406243912; AI handoff #51406244190; NFQUEUE #51406243882; network/lease text #51406243916; event subscription #51406243932; event callback #51406243840; process lifecycle #51406244059; options #51406243844; HTTPD authentication #51406243864; 802.1x #51406243892.
+- Commit c8d0064 added a runtime harness extracting production FillSA(), inet_satop() and CreatePCPPeer_NAT(). Its exact config run #51407579294 FAILS at the new integration compile step: compiler diagnostics show the generated translation unit also contains the subsequent CreatePCPPeer() wrapper, causing missing inet_n46top()/PCP_ERR_UNSUPP_OPCODE symbols and nested test declarations. The preceding 34 MiniUPnP regression steps passed; steps after the failed integration compile were skipped. The extraction boundary is now being fixed explicitly at the next CreatePCPPeer() declaration.
+- Exact c8d0064 other push checks PASS: AI handoff #51407579544; workflow size #51407579371; UDP #51407579258; HTTPD security #51407579200; network/lease text #51407579280; select #51407579174; options #51407579242; SSDP #51407579379; 802.1x #51407579172; NFQUEUE #51407579085.
+- Exact 68e8df8 XY-C1 firmware validation #51406244073 remained IN_PROGRESS at the last poll. No same-SHA TRX/artifact or physical-router L4 result is claimed.
+
 ## Recent MiniUPnP protocol work already present on main
 
 - NAT-PMP lifetime-zero deletion stages owned mappings before firewall deletion, preserves non-owned entries, and attempts all staged deletes after individual failures.
@@ -39,10 +39,12 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Verification boundary
 
-- Exact 68e8df8 MiniUPnP config #51406244013 PASS, including the PCP endpoint helper C regression and source checker. Exact nft callback #51406244144 PASS and built the complete native nftables miniupnpd target.
-- The new production-function integration script extracts actual FillSA(), inet_satop() and CreatePCPPeer_NAT() bodies and uses deterministic conntrack/firewall mocks. It is not yet validated by Actions; exact-head config must run both compile and runtime cases under ASan/UBSan and complete the full suite.
-- XY-C1 #51406244073 was still IN_PROGRESS at the last poll. No same-SHA firmware/TRX artifact or physical-router L4 result is claimed. Frozen backup remains untouched.
+- Parent 68e8df8 MiniUPnP config #51406244013 and nft callback #51406244144 PASS, including complete native nftables target build.
+- Exact c8d0064 MiniUPnP config #51407579294 FAILS only at the newly added production PCP PEER integration harness compile step; all preceding suite steps passed. The exact failure is documented above. Re-run exact-head config after correcting the extraction boundary; require the integration executable itself to print PASS, then confirm the remaining checkers and suite steps complete.
+- Exact c8d0064 AI handoff, workflow-size, UDP, HTTPD security, network/lease text, select, options, SSDP, 802.1x and NFQUEUE workflows all PASS.
+- XY-C1 #51406244073 for source 68e8df8 was still IN_PROGRESS at the last poll. No firmware/TRX or physical-router L4 result is claimed. Frozen backup remains untouched.
 
 ## Exact first action for the next GPT
 
-Inspect the exact-head MiniUPnP config run for scripts/test_miniupnpd_pcp_peer_endpoint.py. Require extracted production FillSA(), inet_satop() and CreatePCPPeer_NAT() to compile and pass IPv4/IPv6 conntrack hits, clean miss, negative/invalid backend results, unsupported family and zero-port fallback under ASan/UBSan; then require the PCP source checker and remaining config suite to pass. Confirm native nft target remains green and recheck XY-C1 #51406244073 to final state. Fix any actual integration failure before continuing.
+Inspect the exact-head MiniUPnP config run after the PCP PEER harness extraction-boundary fix. Require the generated translation unit to contain only the production FillSA(), inet_satop() and CreatePCPPeer_NAT() functions; compile and run the IPv4/IPv6 conntrack-hit, clean-miss, negative/invalid-result, unsupported-family and zero-port cases under GNU89 ASan/UBSan. Then require the PCP source checker and remaining config regression steps to pass. Keep the independent XY-C1 L3 status separate and recheck its exact source SHA.
+

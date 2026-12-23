@@ -1,3 +1,13 @@
+## 2026-12-24 — Bound PCP PEER integration extraction to the production function
+
+- Exact c8d00646438973983af5d5a853bf1704f21cc313 MiniUPnP config run #51407579294 failed at the newly added production PCP PEER integration compile step. GCC showed that the generated test translation unit had continued into the following CreatePCPPeer() wrapper: inet_n46top() and PCP_ERR_UNSUPP_OPCODE were then undefined, and the test functions were parsed as nested declarations. The preceding 34 regression steps passed; later steps were skipped.
+- Bound extraction of CreatePCPPeer_NAT() by the exact following static void CreatePCPPeer() declaration and selected the final function-closing brace before that boundary. The integration test remains focused on executing the actual NAT implementation directly; no production runtime code changed.
+- Exact c8d0064 other checks PASS: AI handoff #51407579544; workflow-size guard #51407579371; UDP #51407579258; HTTPD security #51407579200; network/lease text #51407579280; select #51407579174; options #51407579242; SSDP #51407579379; 802.1x #51407579172; NFQUEUE #51407579085. The corrected extraction has not yet been validated by Actions.
+- Exact 68e8df8 XY-C1 firmware run #51406244073 remained IN_PROGRESS at last poll. No TRX/artifact or device validation is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Exercise the production PCP PEER endpoint caller
 
 - Exact parent 68e8df82f08313952b7debcd9b8ebfa0a786a2a4 config #51406244013 PASS, including the endpoint policy C regression and PCP source checker. Exact native nft callback #51406244144 PASS and built the complete native nftables miniupnpd target.
