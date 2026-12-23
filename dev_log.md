@@ -1,3 +1,11 @@
+## 2026-12-23 — Include PCP packet policy in PEER integration harness
+
+- Exact config SHA `938c8598adf7a34cdb95d1d7ece484eb5f70443a` compiled the existing PCP PEER endpoint integration harness after the new PREFER_FAILURE validator was added, but failed because that harness extracts the production `ValidatePCPMsg()` function into a standalone translation unit and did not include the new `pcp_packet_policy.h` dependency.
+- Included the production policy header and added direct validator regressions for zero MAP lifetime, zero Suggested External Port, and a valid nonzero PREFER_FAILURE request. Invalid requests must fail before external-address checks.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Stop PCP option parsing after duplicate PREFER_FAILURE
 
 - Tightened the PREFER_FAILURE duplicate branch to return immediately after setting MALFORMED_OPTION. Previously it set the error but returned the option length, allowing parsePCPOptions to continue mutating later option fields in a request that was already invalid.

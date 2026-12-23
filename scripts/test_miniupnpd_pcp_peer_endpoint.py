@@ -90,6 +90,7 @@ C_PRELUDE = r"""
 #include <syslog.h>
 
 #include "pcp_peer_endpoint_policy.h"
+#include "pcp_packet_policy.h"
 
 #define PCP_SUCCESS 0
 #define PCP_ERR_NO_RESOURCES 4
@@ -363,6 +364,63 @@ static void test_peer_nonzero_remote_port_is_accepted(void)
     assert(info.result_code == PCP_SUCCESS);
     assert(info.peer_port == 443);
     assert(info.desc[0] != 0);
+}
+
+
+static void test_map_prefer_failure_zero_lifetime_is_rejected(void)
+{
+    struct in6_addr internal, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_validation_info(&info, &internal, &suggested);
+    info.opcode = PCP_OPCODE_MAP;
+    info.pfailure_present = 1;
+    info.ext_port = 443;
+    info.lifetime = 0;
+    mock_external_address_checks = 0;
+
+    assert(ValidatePCPMsg(&info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
+    assert(mock_external_address_checks == 0);
+}
+
+static void test_map_prefer_failure_zero_external_port_is_rejected(void)
+{
+    struct in6_addr internal, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_validation_info(&info, &internal, &suggested);
+    info.opcode = PCP_OPCODE_MAP;
+    info.pfailure_present = 1;
+    info.ext_port = 0;
+    info.lifetime = 3600;
+    mock_external_address_checks = 0;
+
+    assert(ValidatePCPMsg(&info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
+    assert(mock_external_address_checks == 0);
+}
+
+static void test_map_prefer_failure_nonzero_suggestion_remains_valid(void)
+{
+    struct in6_addr internal, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_validation_info(&info, &internal, &suggested);
+    info.opcode = PCP_OPCODE_MAP;
+    info.pfailure_present = 1;
+    info.ext_port = 443;
+
+    mock_external_address_checks = 0;
+    assert(ValidatePCPMsg(&info) == 1);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_external_address_checks == 1);
 }
 
 static void test_map_all_protocols_with_zero_internal_port_remains_valid(void)
@@ -692,6 +750,9 @@ int main(void)
     test_peer_zero_protocol_and_internal_port_are_rejected();
     test_peer_zero_internal_port_is_rejected();
     test_peer_nonzero_remote_port_is_accepted();
+    test_map_prefer_failure_zero_lifetime_is_rejected();
+    test_map_prefer_failure_zero_external_port_is_rejected();
+    test_map_prefer_failure_nonzero_suggestion_remains_valid();
     test_map_all_protocols_with_zero_internal_port_remains_valid();
     test_map_zero_peer_port_is_not_rejected();
     test_unsupported_peer_protocol_fails_before_nat_mutation();
