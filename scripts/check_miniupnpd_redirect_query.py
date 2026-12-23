@@ -24,7 +24,7 @@ assert "if (ferror(f))" in PORT and "if (fclose(f) != 0)" in PORT
 
 # A missing interface address makes local-socket ownership ambiguous; it is
 # not a reason to fall back to 0.0.0.0 and declare the port available.
-interface_lookup = PORT.index("errno = 0;\\n\\tif(getifaddr(")
+interface_lookup = PORT.index("errno = 0;")
 interface_guard_end = PORT.index('syslog(LOG_DEBUG, "Check protocol', interface_lookup)
 interface_guard = PORT[interface_lookup:interface_guard_end]
 assert "int address_errno = errno ? errno : EIO;" in interface_guard
