@@ -262,7 +262,6 @@ parse_rule_immediate(struct nft_rule_expr *e, rule_t *r)
 static inline void
 parse_rule_counter(struct nft_rule_expr *e, rule_t *r)
 {
-	r->type = RULE_COUNTER;
 	r->bytes = nft_rule_expr_get_u64(e, NFT_EXPR_CTR_BYTES);
 	r->packets = nft_rule_expr_get_u64(e, NFT_EXPR_CTR_PACKETS);
 

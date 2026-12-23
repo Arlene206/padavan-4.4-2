@@ -67,4 +67,13 @@ assert expression_branch.index("callback_status = MNL_CB_ERROR;") < expression_b
 )
 cleanup = body[cleanup_label:]
 assert "if (itr != NULL) nft_rule_expr_iter_destroy(itr);" in cleanup
+counter = " ".join(function_body(
+    SOURCE, "parse_rule_counter(struct nft_rule_expr *e, rule_t *r)"
+).split())
+assert "r->type = RULE_COUNTER" not in counter
+assert "r->bytes = nft_rule_expr_get_u64(e, NFT_EXPR_CTR_BYTES)" in counter
+assert "r->packets = nft_rule_expr_get_u64(e, NFT_EXPR_CTR_PACKETS)" in counter
+assert "r->type = RULE_NAT;" in body
+assert "r->type = RULE_FILTER;" in body
+assert body.index("r->type = RULE_NAT;") < body.index("nft_rule_expr_iter_next(itr)")
 print("MiniUPnP nftables rule callback ownership and expression validation source contract: PASS")
