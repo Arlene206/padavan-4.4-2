@@ -59,5 +59,12 @@ assert "miniupnpd_nft_expr_name_is_valid(attr_name)" in expr_cb
 assert expr_cb.index("miniupnpd_nft_expr_name_is_valid") < expr_cb.index("strncmp(")
 assert "return MNL_CB_ERROR;" in expr_cb
 assert "if (rule_expr_cb(expr, r) != MNL_CB_OK)" in body
-assert body.index("rule_expr_cb(expr, r) != MNL_CB_OK") < body.index("goto cleanup;")
+expression_failure = body.index("if (rule_expr_cb(expr, r) != MNL_CB_OK)")
+cleanup_label = body.index("cleanup:", expression_failure)
+expression_branch = body[expression_failure:cleanup_label]
+assert expression_branch.index("callback_status = MNL_CB_ERROR;") < expression_branch.index(
+    "goto cleanup;"
+)
+cleanup = body[cleanup_label:]
+assert "if (itr != NULL) nft_rule_expr_iter_destroy(itr);" in cleanup
 print("MiniUPnP nftables rule callback ownership and expression validation source contract: PASS")

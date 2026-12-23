@@ -1,3 +1,12 @@
+## 2026-12-23 — Fix MiniUPnP expression-callback cleanup source checker
+
+- Triaged MiniUPnP nftables callback workflow #51346593468 on `7975e2d1f365e96eaa2ee1e6a22e0fb133e1027d`. The GNU89 ASan/UBSan expression-name, userdata, output-buffer and redirect-lookup tests all passed, as did the API output source checker. The final callback source checker failed on an incorrectly scoped assertion.
+- The checker compared the expression-loop error path with the first `goto cleanup` in the whole callback body, which belongs to earlier allocation/metadata error handling. It now scopes the assertion to the expression failure branch and confirms that the branch marks an error, jumps to shared cleanup, and the cleanup path destroys a still-live iterator.
+- Production callback code already followed this cleanup path; this commit repairs the false-negative checker rather than changing runtime behavior. Exact failing run: #51346593468, job #158631132507. Other workflow test steps completed PASS.
+- Parent: `7975e2d1f365e96eaa2ee1e6a22e0fb133e1027d`; source commit: THIS COMMIT. The corrected exact-head Actions run must be checked after push.
+
+---
+
 ## 2026-12-23 — PID 1 deferred retry fallback when ITIMER_REAL setup fails
 
 - Fixed a liveness gap in `init_schedule_alarm_earliest()`: failed `getitimer()`/`setitimer()` previously only logged, leaving PID 1 able to sleep indefinitely in `sigsuspend()` with deferred mdev/hotplug work pending.

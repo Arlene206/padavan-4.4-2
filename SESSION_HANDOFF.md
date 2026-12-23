@@ -1,5 +1,5 @@
-<!-- SESSION-UPDATE-2026-12-23-R55 -->
-# 2026-12-23 Session Handoff (R55; PID1 retry fallback + DBDC L3 validation)
+<!-- SESSION-UPDATE-2026-12-23-R56 -->
+# 2026-12-23 Session Handoff (R56; MiniUPnP callback source-checker repair)
 
 # Cross-session execution mandate
 - Continue the same repository engineering effort across GPT conversations; recover once, then execute the next concrete task without repeating completed audits.
@@ -8,58 +8,57 @@
 - Before context exhaustion, complete and publish a safe independently testable slice, inspect the exact commit/CI state, and leave the next GPT a precise first action and honest validation boundary.
 
 ## Mandatory handoff checkpoint
-- Every session MUST inspect the live repository state before ending: verify the current main ref, active engineering baseline, relevant exact-head Actions, validation gaps, blockers and the next concrete action.
-- The checkpoint is mandatory; a document edit is conditional. Update this handoff only when the resumable facts materially change; do not create a no-op commit merely to record that the checkpoint occurred.
-- A relevant exact-head Action changing from PENDING to PASS or FAIL is checkpoint information when it changes the validation boundary or next action. Record the run ID, exact head SHA, and concise evidence; do not repeatedly poll unchanged jobs or block independent work.
+- Every session MUST inspect the live repository state before ending: verify current main, active source baseline, relevant exact-head Actions, validation gaps, blockers and the next concrete action.
+- The checkpoint is mandatory; a document edit is conditional. Update this handoff only when resumable facts materially change; do not create a no-op commit merely to record that the checkpoint occurred.
+- A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information when it changes the validation boundary or next action. Record the run ID, exact head SHA and concise evidence; do not repeatedly poll unchanged jobs or block independent work.
 
 ## Continuous execution rules
 - One continuous development effort: recover live state once, then resume; do not repeat closed audits.
-- Main-only development. Frozen backup remains immutable. No dev branches, PRs, force-pushes, archive merges, or partial per-file commits.
+- Main-only development. Frozen backup remains immutable. No dev branches, PRs, force-pushes, archive merges or partial per-file commits.
 - Each logical change: create all blobs, one complete tree, one commit, then update main with `force:false` and the expected current head SHA.
 - PENDING Actions do not block independent work. Never claim future/background work or overstate exact-SHA validation.
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live main at this checkpoint: `cdf4d8dea1f0f860f840c762ca2460b49638a563`.
-- Latest product-source commit: `789091c97af1b6feeb799ccc0273ba810a849e88`; the descendant `cdf4d8d...` changes only the USB modeswitch source-contract checker.
+- Source parent at this checkpoint: `7975e2d1f365e96eaa2ee1e6a22e0fb133e1027d`; checker, log and handoff updates in THIS COMMIT form one atomic documentation/test-contract repair.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify.
-- Legacy PR #1 remains closed/unmerged; there are no open issues or PRs.
-- No local repository checkout, local compilation, MIPS/uClibc cross-build outside Actions, or physical-router test was performed in this conversation.
+- Legacy PR #1 remains closed/unmerged. No branch or PR is used for development.
+- No local repository checkout, full firmware build or physical-router test was performed. The callback test evidence below is from the exact GitHub Actions job.
 
 ## Active task and completed validation
 
-### DBDC dependency mirror repair — L3 VERIFIED for both tested boards
-- The original DBDC download failure was in JCG-Q10Pro / MT7915 fetching `udns-0.6.tar.gz`: upstream connection reset and stale OpenWrt mirror 404s.
-- Product source `9d1ebd691300d2998371d7169b1b6c2e38af3439` changes to Debian's `udns_0.6.orig.tar.gz` with MIT and Debian mirrors, keeping the existing SHA-256 `696a2d0d518da985d975a65e11d166f3f57cdbd1d42376a0b85307f49601c6e8`. DBDC preflight downloads the archive and verifies its full digest.
-- Exact DBDC run #51337091842 completed SUCCESS on source SHA `9d1ebd691300d2998371d7169b1b6c2e38af3439`. Both matrix legs passed board selection, mirrored download+SHA-256 preflight, cross-build, RC/TRX verification and artifact upload:
-  - JCG-Q10Pro / BOARD_MT7915_DBDC job #158598651132; artifact #17665196519, 18,468,714 bytes.
-  - JCG-836PRO / BOARD_MT7615_DBDC job #158598651908; artifact #17664272648, 21,587,252 bytes.
-- DBDC L3 is VERIFIED for these two board builds on that exact source SHA. This does not assert a physical-router L4 test, nor other board variants.
+### MiniUPnP nftables callback checker — false failure identified and corrected in THIS COMMIT
+- Exact workflow #51346593468 on parent SHA `7975e2d1f365e96eaa2ee1e6a22e0fb133e1027d` failed at job #158631132507, step `Verify nft callback rule ownership and cleanup`.
+- The preceding exact-run steps passed: GNU89 ASan/UBSan expression-name validation, userdata ownership, output-buffer safety, redirect lookup isolation and the nft API output source contract.
+- Root cause was checker logic, not the production callback: `body.index("goto cleanup;")` selected an earlier allocation/metadata failure branch, then incorrectly compared it to the later expression-iterator failure branch. The checker now scopes the comparison to the expression loop, verifies the callback error is set before its `goto cleanup`, and verifies shared cleanup destroys a still-live iterator.
+- The production `table_cb()` already follows that ownership path. The changed source checker must be re-run on THIS COMMIT; no production runtime fix is claimed here.
 
-### PID 1 retry-alarm failure fallback — L2 HOST/ACTIONS VERIFIED; XY-C1 L3 pending
-- Source commit `789091c97af1b6feeb799ccc0273ba810a849e88` fixes a concrete liveness gap: if `getitimer()`/`setitimer()` fails while scheduling deferred mdev/hotplug retry, PID 1 previously logged and could remain indefinitely blocked in `sigsuspend()`.
-- The fix preserves the earliest failed retry deadline in normal-context state, polls with interruptible one-second waits while idle, and publishes the usual `alarm_pending` event at expiry. A real SIGALRM clears the fallback and services the shared deferred-work queue.
-- Policy tests cover null/zero inputs, earliest-deadline preservation, countdown, expiry and clear. Exact PID1 workflow #51338933633 on `789091c...` passed GNU89 `-Werror` ASan/UBSan test compilation/execution and the source-order/fallback checker.
-- Exact XY-C1 firmware run #51338933670 on the same production-source SHA `789091c...` remains IN_PROGRESS at Build XY-C1 (job #158604922529); TRX verification and artifact upload are still PENDING. Do not claim firmware L3 until all three finish successfully.
-- Other exact-789 checks passed: DNS Forwarder #51338933655; NVRAM audit #51338933653; Process lifecycle #51338933737; process inventory #51338933628; USB storage #51338933697; mdev security #51338933563; notification queue #51338933713; AP/router #51338933522; HTTPD #51338933477; DNSMasq #51338933824; timezone #51338933569.
+### PID 1 retry-alarm failure fallback — L3 VERIFIED
+- Source commit `789091c97af1b6feeb799ccc0273ba810a849e88` preserves the earliest deferred mdev/hotplug retry deadline when `getitimer()`/`setitimer()` fails, then uses bounded interruptible idle waits and the normal `alarm_pending` path.
+- Exact PID1 regression #51338933633 passed GNU89 `-Werror` ASan/UBSan compilation/execution and the source-order/fallback checker.
+- Exact XY-C1 firmware run #51338933670 on the same production-source SHA completed SUCCESS. Job #158604922529 shows Build XY-C1, Verify TRX output and artifact upload all SUCCESS. Firmware CI L3 is verified for source `789091c...`; no physical-router L4 claim.
+
+### DBDC dependency mirror repair — L3 VERIFIED for two tested boards
+- Product source `9d1ebd691300d2998371d7169b1b6c2e38af3439` uses Debian's `udns_0.6.orig.tar.gz` with MIT and Debian mirrors, preserving SHA-256 `696a2d0d518da985d975a65e11d166f3f57cdbd1d42376a0b85307f49601c6e8`.
+- Exact DBDC run #51337091842 completed SUCCESS. JCG-Q10Pro / MT7915 job #158598651132 and JCG-836PRO / MT7615 job #158598651908 passed preflight, cross-build, RC/TRX verification and artifact upload (artifacts #17665196519 and #17664272648). L3 applies only to these two variants and that exact source SHA.
 
 ### USB modeswitch CI trigger contract — L2 HOST/ACTIONS VERIFIED
-- Commit `cdf4d8dea1f0f860f840c762ca2460b49638a563` adds `trunk/user/usb-modeswitch/usb_modeswitch_message_alloc_policy.h` to the checker’s required path set. The workflow already watched the header, but the checker did not fail if it was removed from both push and pull-request filters.
-- Exact USB modeswitch workflow #51339826747 on `cdf4d8d...` passed production syntax compilation, the GNU89 ASan/UBSan argument-boundary regression, POSIX udev wrapper syntax and source/trigger contract. Exact HTTPD security run #51339826663 also passed.
+- Commit `cdf4d8dea1f0f860f840c762ca2460b49638a563` added the message-allocation policy header to the source checker's required workflow path set.
+- Exact USB modeswitch workflow #51339826747 passed production syntax, GNU89 ASan/UBSan argument-boundary regression, udev wrapper syntax and source/trigger contract. HTTPD security #51339826663 also passed.
 
 ## Exact first action for the next GPT
-1. Fetch live main and confirm it is still `cdf4d8dea1f0f860f840c762ca2460b49638a563` or a descendant. Inspect XY-C1 run #51338933670 / job #158604922529 for product source `789091c...`. Require Build XY-C1, TRX verification and artifact upload all PASS before marking the PID1 fallback L3.
-2. If the XY-C1 run is pending, continue an independent source-backed task rather than waiting; if it fails, inspect that exact job log and fix the concrete cause.
-3. Preserve already verified DBDC L3 for source `9d1ebd...`; do not repeat the source transport audit absent new evidence. Continue main-only atomic commits with expected-SHA, non-forced ref updates.
+1. Fetch live `main` and inspect the exact-head `MiniUPnP nftables rule callback ownership regression` run for THIS COMMIT. Require the callback source checker to pass; the earlier failure on `7975e2d1f365e96eaa2ee1e6a22e0fb133e1027d` must not be represented as a production-code failure.
+2. If the exact-head run is PENDING, continue independent work; if it fails, inspect that exact job log and fix the concrete failing assertion or code path.
+3. Next product-source task already identified: `get_portmappings_in_range()` in `netfilter_nft/nftnlrdr.c` walks `head` without calling `reflesh_nft_cache(NFPROTO_IPV4)`, even though rule writes invalidate the snapshot. Add the refresh before the list traversal and extend the existing NFT source contract so a future removal fails CI. The current implementation already filters the regular-chain DNAT rule type, protocol and port range; do not duplicate that change.
+4. Preserve the verified PID1 XY-C1 L3 and two-board DBDC L3 evidence above. No hardware test is claimed.
 
 ## Verification boundary
 
 ### Do-not-repeat list
 - No physical-router L4 validation was performed; hardware runtime remains NOT VERIFIED.
-- DBDC L3 applies only to the JCG-Q10Pro and JCG-836PRO artifacts listed above.
-- PID1 retry fallback remains L2 until the exact-source XY-C1 Build/TRX/artifact run passes.
-- Previously closed reviews remain closed absent new evidence: bounded PID1 child lifecycle, networkmap, DNSMasq presence/consumers, Inadyn/DDNS, WDS/APCLI, WAN-stop, VPN reserved names, xTun, IPTV, DDNSTO and Ralink IAPP.
-- Historical sections below retain prior evidence; this R55 state is authoritative.
+- DBDC L3 applies only to JCG-Q10Pro and JCG-836PRO artifacts listed above; PID1 XY-C1 L3 applies only to source `789091c...`.
+- Do not repeat closed bounded reviews absent new evidence: PID1 child lifecycle, networkmap, DNSMasq presence/consumers, Inadyn/DDNS, WDS/APCLI, WAN-stop, VPN reserved names, xTun, IPTV, DDNSTO and Ralink IAPP.
+- Other checks on parent `7975e2d1f365e96eaa2ee1e6a22e0fb133e1027d` that were pending or passed must be re-queried only when relevant to the new exact head. Historical sections below retain prior evidence.
 
 ## Closed exact-source xTun slice
 - `378994b853edcff3849180670ea6f80ef6eb3d31` guards optional DNS route lookup/addition when `XTUN_DNS` is empty; the mandatory tunnel default route remains.
