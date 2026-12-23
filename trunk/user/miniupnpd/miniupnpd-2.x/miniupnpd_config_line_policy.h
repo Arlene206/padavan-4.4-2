@@ -32,16 +32,16 @@ miniupnpd_config_read_line(FILE *stream, char *buffer, int size)
 		return -1;
 	if (fgets(buffer, size, stream) == NULL)
 		return ferror(stream) ? -1 : 0;
-	if (strchr(buffer, '\\n') != NULL)
+	if (strchr(buffer, '\n') != NULL)
 		return 1;
 
 	next = fgetc(stream);
-	if (next == '\\n')
+	if (next == '\n')
 		return 1;
 	if (next == EOF)
 		return ferror(stream) ? -1 : 1;
 
-	while (next != '\\n' && next != EOF)
+	while (next != '\n' && next != EOF)
 		next = fgetc(stream);
 	return ferror(stream) ? -1 : -2;
 }

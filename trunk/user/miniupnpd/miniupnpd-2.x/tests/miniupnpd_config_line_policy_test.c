@@ -119,12 +119,12 @@ static void
 test_config_read_line_handles_normal_and_final_lines(void)
 {
 	char buffer[8];
-	struct config_stream_cookie cookie = { "abc\\nxyz", 7, 0, 0, 0 };
+	struct config_stream_cookie cookie = { "abc\nxyz", 7, 0, 0, 0 };
 	FILE *stream = open_config_stream(&cookie);
 
 	assert(stream != NULL);
 	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 1);
-	assert(strcmp(buffer, "abc\\n") == 0);
+	assert(strcmp(buffer, "abc\n") == 0);
 	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 1);
 	assert(strcmp(buffer, "xyz") == 0);
 	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 0);
@@ -135,7 +135,7 @@ static void
 test_config_read_line_accepts_exact_buffer_boundary(void)
 {
 	char buffer[8];
-	struct config_stream_cookie cookie = { "1234567\\n", 8, 0, 0, 0 };
+	struct config_stream_cookie cookie = { "1234567\n", 8, 0, 0, 0 };
 	FILE *stream = open_config_stream(&cookie);
 
 	assert(stream != NULL);
@@ -149,13 +149,13 @@ static void
 test_config_read_line_rejects_and_drains_overlong_input(void)
 {
 	char buffer[8];
-	struct config_stream_cookie cookie = { "12345678\\nok\\n", 12, 0, 0, 0 };
+	struct config_stream_cookie cookie = { "12345678\nok\n", 12, 0, 0, 0 };
 	FILE *stream = open_config_stream(&cookie);
 
 	assert(stream != NULL);
 	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == -2);
 	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 1);
-	assert(strcmp(buffer, "ok\\n") == 0);
+	assert(strcmp(buffer, "ok\n") == 0);
 	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 0);
 	assert(miniupnpd_config_finish_stream(stream) == 0);
 }
@@ -164,7 +164,7 @@ static void
 test_config_read_line_reports_io_error(void)
 {
 	char buffer[8];
-	struct config_stream_cookie cookie = { "ok\\n", 3, 0, 1, 0 };
+	struct config_stream_cookie cookie = { "ok\n", 3, 0, 1, 0 };
 	FILE *stream = open_config_stream(&cookie);
 
 	assert(stream != NULL);

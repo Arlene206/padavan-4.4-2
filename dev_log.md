@@ -1,7 +1,7 @@
 ## 2026-12-23 — Reject truncated MiniUPnP config lines
 
 - `readoptionsfile()` used `fgets()` directly with a 1024-byte buffer. A longer physical line was silently split and its suffix parsed as an independent option or permission rule; a long comment could therefore expose a valid-looking directive from its tail. Added a bounded line reader that accepts normal, exact-buffer-boundary and final unterminated lines, drains and rejects an overlong line, and propagates mid-line I/O failures through the same cleanup path.
-- Added GNU `fopencookie` regression cases for normal/final lines, the exact boundary, overlong-line draining, read errors and invalid arguments; source checker enforces that production config reading uses this helper.
+- Added GNU `fopencookie` regression cases for normal/final lines, the exact boundary, overlong-line draining, read errors and invalid arguments; source checker enforces that production config reading uses this helper. The initial runner encoding doubled C newline escapes in the new fixtures/helper; the literals have been corrected before validation.
 - Prior allocation-failure correction `8e9e7d990f7f0e2e4bba14ecda1f4ab5cf6854a0` is currently under exact-SHA MiniUPnP config validation run #51442328759; re-fetch its final outcome. No firmware or hardware result is asserted.
 - THIS COMMIT.
 

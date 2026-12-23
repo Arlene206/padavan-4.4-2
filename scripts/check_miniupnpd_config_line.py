@@ -38,7 +38,7 @@ assert "isspace((unsigned char)end[-1])" in POLICY
 read_line = function_body(POLICY, "miniupnpd_config_read_line(FILE *stream, char *buffer, int size)")
 assert "fgets(buffer, size, stream)" in read_line
 assert "fgetc(stream)" in read_line
-assert "strchr(buffer, '\\n')" in read_line
+assert "strchr(buffer, '\n')" in read_line
 assert "return ferror(stream) ? -1 : -2;" in read_line
 assert "miniupnpd_config_read_line(hfile, buffer, sizeof(buffer))" in reader
 assert "line_status < 0" in reader
