@@ -45,6 +45,7 @@ on:
       - "trunk/rules.mk"
       - "trunk/include/cmake.mk"
       - "trunk/libs/Makefile"
+      - "trunk/libs/libudns/Makefile"
       - "trunk/libs/mbedtls/Makefile"
       - "trunk/user/rc/src/net_wifi.c"
       - "trunk/user/rc/src/wireless_restart_policy.h"
