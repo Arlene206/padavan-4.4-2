@@ -1774,6 +1774,15 @@ int wan6_up(char *wan_ifname, int unit)
 		return status;
 	}
 
+	/*
+	 * A start path is not guaranteed to have called stop_wan() first.
+	 * Disabled IPv6 must still fence a residual DHCPv6 callback and remove
+	 * any persisted, still-live interface state. Do this before reading
+	 * per-unit address settings, which are irrelevant in disabled mode.
+	 */
+	if (ipv6_type == IPV6_DISABLED)
+		return wan6_down(wan_ifname, unit);
+
 	/* Read native DHCPv6 RA/privacy controls before stopping or reconfiguring. */
 	if (ipv6_type == IPV6_NATIVE_DHCP6) {
 		status = wan6_read_nvram_match_status(

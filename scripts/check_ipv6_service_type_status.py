@@ -98,8 +98,12 @@ assert "wan6_lltd_restart_after_stop(lltd_restart_enabled," in restart
 up = function_body(wan6, "int wan6_up(char *wan_ifname, int unit)")
 ur = up.index("get_ipv6_type_status(")
 ue = up.index("if (status != 0)", ur)
-us = up.index("stop_dhcp6c(", ue)
-assert ur < ue < us and "return status;" in up[ue:us]
+disabled = up.index("if (ipv6_type == IPV6_DISABLED)", ue)
+disabled_cleanup = up.index("return wan6_down(wan_ifname, unit);", disabled)
+snapshot = up.index("wan6_read_unit_address_snapshot(", disabled_cleanup)
+us = up.index("stop_dhcp6c(", snapshot)
+assert ur < ue < disabled < disabled_cleanup < snapshot < us
+assert "return status;" in up[ue:disabled]
 
 wan6_teardown_policy = (ROOT / "trunk/user/rc/src/wan6_teardown_policy.h").read_text()
 wan6_teardown_test = (ROOT / "trunk/user/rc/src/tests/wan6_teardown_policy.c").read_text()
