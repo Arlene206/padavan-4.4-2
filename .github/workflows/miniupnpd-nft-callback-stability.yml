@@ -5,6 +5,10 @@ on:
     paths:
       - ".github/workflows/miniupnpd-nft-callback-stability.yml"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_misc.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_output_policy.h"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/tests/nftnlrdr_output_policy_test.c"
+      - "scripts/check_miniupnpd_nft_outputs.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_rule_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/nftnlrdr_rule_policy_test.c"
       - "scripts/check_miniupnpd_nft_rule_callback.py"
@@ -12,6 +16,10 @@ on:
     paths:
       - ".github/workflows/miniupnpd-nft-callback-stability.yml"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_misc.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_output_policy.h"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/tests/nftnlrdr_output_policy_test.c"
+      - "scripts/check_miniupnpd_nft_outputs.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_rule_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/nftnlrdr_rule_policy_test.c"
       - "scripts/check_miniupnpd_nft_rule_callback.py"
@@ -33,5 +41,15 @@ jobs:
             -o /tmp/nftnlrdr_rule_policy_test
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/nftnlrdr_rule_policy_test
+      - name: Compile and run GNU89 nft API output-buffer regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            trunk/user/miniupnpd/miniupnpd-2.x/tests/nftnlrdr_output_policy_test.c \
+            -o /tmp/nftnlrdr_output_policy_test
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/nftnlrdr_output_policy_test
+      - name: Verify nft API address output destinations
+        run: python3 scripts/check_miniupnpd_nft_outputs.py
       - name: Verify nft callback rule ownership and cleanup
         run: python3 scripts/check_miniupnpd_nft_rule_callback.py

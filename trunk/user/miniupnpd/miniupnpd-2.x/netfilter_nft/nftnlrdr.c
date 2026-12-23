@@ -39,6 +39,7 @@
 
 #include "nftnlrdr_misc.h"
 #include "../netfilter/iptcrdr_capacity_policy.h"
+#include "nftnlrdr_output_policy.h"
 
 #ifdef DEBUG
 #define d_printf(x) do { printf x; } while (0)
@@ -225,7 +226,7 @@ get_peer_rule_by_index(int index,
 			if (iaddr != NULL) {
 				addr.s_addr = r->iaddr;
 				addr_str = inet_ntoa(addr);
-				strncpy(iaddr , addr_str, iaddrlen);
+				miniupnpd_nft_copy_output_text(iaddr, iaddrlen, addr_str);
 			}
 			if (iport != NULL) {
 				*iport = r->iport;
@@ -236,7 +237,7 @@ get_peer_rule_by_index(int index,
 			if (rhost != NULL) {
 				addr.s_addr = r->rhost;
 				addr_str = inet_ntoa(addr);
-				strncpy(iaddr , addr_str, rhostlen);
+				miniupnpd_nft_copy_output_text(rhost, rhostlen, addr_str);
 			}
 			if (rport != NULL) {
 				*rport = r->rport;
@@ -311,7 +312,7 @@ get_redirect_rule_by_index(int index,
 			if (iaddr != NULL) {
 				addr.s_addr = r->iaddr;
 				addr_str = inet_ntoa(addr);
-				strncpy(iaddr , addr_str, iaddrlen);
+				miniupnpd_nft_copy_output_text(iaddr, iaddrlen, addr_str);
 			}
 			if (iport != NULL) {
 				*iport = r->iport;
@@ -322,7 +323,7 @@ get_redirect_rule_by_index(int index,
 			if (rhost != NULL) {
 				addr.s_addr = r->rhost;
 				addr_str = inet_ntoa(addr);
-				strncpy(iaddr , addr_str, rhostlen);
+				miniupnpd_nft_copy_output_text(rhost, rhostlen, addr_str);
 			}
 			if (desc != NULL && r->desc) {
 				strncpy(desc, r->desc, desclen);
@@ -355,7 +356,6 @@ get_nat_redirect_rule(const char * nat_chain_name, const char * ifname,
 	char *addr_str;
 	UNUSED(nat_chain_name);
 	UNUSED(ifname);
-	UNUSED(iaddrlen);
 	UNUSED(timestamp);
 	UNUSED(packets);
 	UNUSED(bytes);
@@ -366,10 +366,15 @@ get_nat_redirect_rule(const char * nat_chain_name, const char * ifname,
 	LIST_FOREACH(p, &head, entry) {
 		if (p->proto == proto &&
 		    p->eport == eport) {
+			if (iaddr != NULL) {
+				addr.s_addr = p->iaddr;
+				addr_str = inet_ntoa(addr);
+				miniupnpd_nft_copy_output_text(iaddr, iaddrlen, addr_str);
+			}
 			if (p->rhost && rhost) {
 				addr.s_addr = p->rhost;
 				addr_str = inet_ntoa(addr);
-				strncpy(iaddr , addr_str, rhostlen);
+				miniupnpd_nft_copy_output_text(rhost, rhostlen, addr_str);
 
 			}
 			if (desc != NULL && p->desc) {

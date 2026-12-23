@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Verify NFT API address outputs are written to their own caller buffers."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
+SOURCE = (BASE / "netfilter_nft/nftnlrdr.c").read_text()
+POLICY = (BASE / "netfilter_nft/nftnlrdr_output_policy.h").read_text()
+
+
+def function_body(source, signature):
+    position = source.index(signature)
+    brace = source.index("{", position)
+    depth = 0
+    for index in range(brace, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[position:index + 1]
+    raise AssertionError("unterminated function: " + signature)
+
+
+assert '#include "nftnlrdr_output_policy.h"' in SOURCE
+policy = " ".join(POLICY.split())
+assert "destination_length <= 0" in policy
+assert "destination[destination_length - 1] = '\\0';" in policy
+
+for name in ("get_peer_rule_by_index", "get_redirect_rule_by_index"):
+    body = " ".join(function_body(SOURCE, name + "(").split())
+    assert "miniupnpd_nft_copy_output_text(iaddr, iaddrlen, addr_str)" in body
+    assert "miniupnpd_nft_copy_output_text(rhost, rhostlen, addr_str)" in body
+
+nat = " ".join(function_body(SOURCE, "get_nat_redirect_rule(").split())
+assert "miniupnpd_nft_copy_output_text(iaddr, iaddrlen, addr_str)" in nat
+assert "miniupnpd_nft_copy_output_text(rhost, rhostlen, addr_str)" in nat
+
+assert "strncpy(iaddr , addr_str, rhostlen)" not in SOURCE
+assert "strncpy(iaddr , addr_str, iaddrlen)" not in SOURCE
+print("MiniUPnP nftables API address output source contract: PASS")
