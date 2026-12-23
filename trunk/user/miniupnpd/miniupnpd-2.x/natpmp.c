@@ -584,6 +584,7 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 				}
 				}
 			}
+			miniupnpd_natpmp_clear_failed_mapping_fields(resp[3], &eport, &lifetime);
 WRITENU16(resp+8, iport);	/* private port */
 			WRITENU16(resp+10, eport);	/* public port */
 			WRITENU32(resp+12, lifetime);	/* Port Mapping lifetime */

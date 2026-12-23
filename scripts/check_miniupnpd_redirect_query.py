@@ -101,6 +101,8 @@ assert "return;" in inet_ntop_failure
 
 assert "miniupnpd_natpmp_description_is_owned" in POLICY
 assert "miniupnpd_natpmp_existing_mapping_matches" in POLICY
+assert "miniupnpd_natpmp_clear_failed_mapping_fields" in POLICY
+assert "test_natpmp_failed_response_clears_unassigned_fields" in (BASE / "tests/miniupnpd_redirect_query_policy_test.c").read_text()
 assert "test_natpmp_existing_mapping_retry_identity" in (BASE / "tests/miniupnpd_redirect_query_policy_test.c").read_text()
 description_lookup = NATPMP.index(
     "lookup_result = get_redirect_rule_by_index(", nat_delete_start
@@ -136,6 +138,18 @@ assert "test_natpmp_delete_plan_attempts_every_mapping_after_failures" in " ".jo
     (BASE / "tests/miniupnpd_redirect_query_policy_test.c").read_text().split()
 )
 assert "miniupnpd_natpmp_delete_plan_reset(&delete_plan)" in NATPMP
+
+# Failed NAT-PMP mapping responses must not echo an unassigned suggestion.
+response_normalize = NATPMP.index(
+    "miniupnpd_natpmp_clear_failed_mapping_fields(resp[3], &eport, &lifetime);"
+)
+public_port_write = NATPMP.index("WRITENU16(resp+10, eport)", response_normalize)
+lease_write = NATPMP.index("WRITENU32(resp+12, lifetime)", response_normalize)
+assert response_normalize < public_port_write < lease_write
+failed_fields = function_body(POLICY, "miniupnpd_natpmp_clear_failed_mapping_fields(")
+assert "if (result_code == 0)" in failed_fields
+assert "*external_port = 0;" in failed_fields
+assert "*lifetime = 0;" in failed_fields
 
 # NAT-PMP §3.3 retransmissions must recover an existing internal endpoint
 # before trying the suggested external port again after a lost acknowledgement.

@@ -1,3 +1,12 @@
+## 2026-12-23 — Zero unassigned NAT-PMP response fields on failure
+
+- Mapping failures (permission refusal, backend/network error or resource exhaustion) still serialized the request's suggested public port and requested lifetime. A failed mapping response must return external port 0 and lifetime 0 because no mapping was assigned.
+- Added `miniupnpd_natpmp_clear_failed_mapping_fields()`, called immediately before public response serialization. Success preserves assigned fields; nonzero result codes clear both. GNU89 policy cases cover success and result codes 2/3/4, including NULL output pointers; source checker asserts call order before wire writes.
+- Parent 1280420 config #51401229826 and AI handoff #51401229732 passed. Parent 41d7851 native nft callback #51400776006 passed the full nftables target build. Concurrent parent 87f1237 indexed-getter config #51402603599 and XY-C1 #51402603941 were still in progress at last poll.
+- Exact-SHA Actions for this fix remain pending. No firmware/TRX or hardware result is claimed.
+
+---
+
 ## 2026-12-23 — Preserve legacy indexed redirect lookup backend errors
 
 - The legacy iptables get_redirect_rule_by_index() cleared errno before iptc_init() but not before chain/iterator operations, and it did not save traversal errno across iptc_free(). A failed chain or iterator query could be converted into ENOENT by cleanup, so NAT-PMP retry logic could mistake an unreadable mapping table for a clean miss and allocate another mapping.

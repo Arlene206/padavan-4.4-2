@@ -72,6 +72,24 @@ miniupnpd_natpmp_description_is_owned(const char *description)
 }
 
 
+
+/*
+ * RFC 6886 section 3.3: a failed mapping response did not assign a public
+ * port or lifetime. Never echo the client's suggestion as if it succeeded.
+ */
+static inline void
+miniupnpd_natpmp_clear_failed_mapping_fields(int result_code,
+                                              unsigned short *external_port,
+                                              unsigned int *lifetime)
+{
+	if (result_code == 0)
+		return;
+	if (external_port != NULL)
+		*external_port = 0;
+	if (lifetime != NULL)
+		*lifetime = 0;
+}
+
 /*
  * RFC 6886 section 3.3: if a mapping already exists for this internal
  * endpoint, a retransmission must receive the assigned external port even

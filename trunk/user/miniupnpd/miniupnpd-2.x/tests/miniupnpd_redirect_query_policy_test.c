@@ -83,6 +83,45 @@ test_natpmp_optional_description_is_safe(void)
 }
 
 
+
+static void
+test_natpmp_failed_response_clears_unassigned_fields(void)
+{
+	unsigned short external_port;
+	unsigned int lifetime;
+
+	external_port = 42000;
+	lifetime = 3600;
+	miniupnpd_natpmp_clear_failed_mapping_fields(0, &external_port, &lifetime);
+	assert(external_port == 42000);
+	assert(lifetime == 3600);
+
+	external_port = 42000;
+	lifetime = 3600;
+	miniupnpd_natpmp_clear_failed_mapping_fields(2, &external_port, &lifetime);
+	assert(external_port == 0);
+	assert(lifetime == 0);
+
+	external_port = 32000;
+	lifetime = 1800;
+	miniupnpd_natpmp_clear_failed_mapping_fields(3, &external_port, &lifetime);
+	assert(external_port == 0);
+	assert(lifetime == 0);
+
+	external_port = 32000;
+	lifetime = 1800;
+	miniupnpd_natpmp_clear_failed_mapping_fields(4, &external_port, &lifetime);
+	assert(external_port == 0);
+	assert(lifetime == 0);
+
+	lifetime = 1800;
+	miniupnpd_natpmp_clear_failed_mapping_fields(3, NULL, &lifetime);
+	assert(lifetime == 0);
+	external_port = 32000;
+	miniupnpd_natpmp_clear_failed_mapping_fields(3, &external_port, NULL);
+	assert(external_port == 0);
+}
+
 static void
 test_natpmp_existing_mapping_retry_identity(void)
 {
@@ -211,6 +250,7 @@ main(void)
 	test_natpmp_delete_scope_matches_opcode_and_internal_port();
 	test_natpmp_delete_ownership_classification();
 	test_natpmp_optional_description_is_safe();
+	test_natpmp_failed_response_clears_unassigned_fields();
 	test_natpmp_existing_mapping_retry_identity();
 	test_natpmp_delete_plan_grows_and_preserves_order();
 	test_natpmp_delete_plan_attempts_every_mapping_after_failures();
