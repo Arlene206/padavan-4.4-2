@@ -55,6 +55,7 @@
 #define INIT_HOME_PATH		"/home/root"
 
 static pid1_signal_state_t signal_state = { 0, 0, 0, 0, 0, 0, 0 };
+static pid1_signal_alarm_fallback_state_t alarm_fallback_state = { 0 };
 static int noconsole = 0;
 
 /* Synchronous faults cannot safely return to the faulting instruction. */
@@ -1084,12 +1085,21 @@ static void
 init_schedule_alarm_earliest(unsigned int seconds)
 {
 	int status;
+	int fallback_status;
 
 	status = pid1_signal_alarm_schedule_earliest(seconds);
-	if (status != 0)
+	if (status != 0) {
+		fallback_status = pid1_signal_alarm_fallback_record_failure(
+			&alarm_fallback_state, seconds);
 		logmessage(LOGNAME,
-			   "cannot schedule PID 1 retry alarm (delay=%u, status=%d)",
-			   seconds, status);
+			   "cannot schedule PID 1 retry alarm (delay=%u, status=%d); bounded polling fallback %s",
+			   seconds, status,
+			   fallback_status == 0 ? "armed" : "failed");
+		if (fallback_status != 0)
+			logmessage(LOGNAME,
+				   "cannot preserve PID 1 retry deadline (delay=%u, status=%d)",
+				   seconds, fallback_status);
+	}
 }
 
 
@@ -1385,6 +1395,19 @@ init_main_loop(void)
 				if (signal_state.shutdown_pending)
 					break;
 			}
+			/*
+			 * A failed getitimer()/setitimer() must not strand deferred mdev
+			 * or hotplug work while PID 1 sleeps in sigsuspend(). Poll only
+			 * during an otherwise idle wait; a real signal interrupts sleep
+			 * and is handled by the normal event loop without losing the
+			 * remaining fallback delay.
+			 */
+			if (alarm_fallback_state.remaining_seconds != 0) {
+				if (sleep(1U) == 0 &&
+				    pid1_signal_alarm_fallback_tick(&alarm_fallback_state))
+					signal_state.alarm_pending = 1;
+				continue;
+			}
 			if (!wait_mask_ready) {
 				if (wait_mask_build_status != 0) {
 					sleep(1);
@@ -1472,6 +1495,8 @@ init_main_loop(void)
 		/* Handle SIGALRM signal */
 		if (signal_state.alarm_pending) {
 			signal_state.alarm_pending = 0;
+			/* Any delivered alarm services the shared deferred-work queue. */
+			pid1_signal_alarm_fallback_clear(&alarm_fallback_state);
 			if (init_mdev_retry_state_is_pending(&mdev_retry_state)) {
 				/*
 				 * dev_init.sh already completed mdev -s. Retry only

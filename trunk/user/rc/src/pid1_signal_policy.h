@@ -143,6 +143,47 @@ pid1_signal_alarm_schedule_earliest_with_ops(
 	return 0;
 }
 
+/*
+ * If ITIMER_REAL cannot be inspected or armed, preserve the retry deadline in
+ * PID 1's normal-context loop. This is deliberately not signal-handler state:
+ * the fallback advances only after a complete one-second sleep.
+ */
+typedef struct {
+	unsigned int remaining_seconds;
+} pid1_signal_alarm_fallback_state_t;
+
+static inline int
+pid1_signal_alarm_fallback_record_failure(
+	pid1_signal_alarm_fallback_state_t *state, unsigned int delay)
+{
+	if (!state) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	if (delay == 0)
+		return 0;
+	if (state->remaining_seconds == 0 ||
+	    delay < state->remaining_seconds)
+		state->remaining_seconds = delay;
+	return 0;
+}
+
+static inline int
+pid1_signal_alarm_fallback_tick(pid1_signal_alarm_fallback_state_t *state)
+{
+	if (!state || state->remaining_seconds == 0)
+		return 0;
+	--state->remaining_seconds;
+	return state->remaining_seconds == 0;
+}
+
+static inline void
+pid1_signal_alarm_fallback_clear(pid1_signal_alarm_fallback_state_t *state)
+{
+	if (state)
+		state->remaining_seconds = 0;
+}
+
 static inline int
 pid1_signal_alarm_schedule_earliest(unsigned int delay)
 {

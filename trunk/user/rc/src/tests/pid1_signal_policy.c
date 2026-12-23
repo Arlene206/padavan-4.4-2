@@ -690,6 +690,42 @@ test_pid1_alarm_schedule_uses_precise_deadlines(void)
 	assert(status == EIO && fake_pid1_set_calls == 1);
 }
 
+static void
+test_pid1_alarm_scheduler_failure_uses_bounded_fallback(void)
+{
+	pid1_signal_alarm_fallback_state_t state = { 0 };
+	unsigned int i;
+
+	assert(pid1_signal_alarm_fallback_record_failure(NULL, 5U) == EINVAL);
+	assert(pid1_signal_alarm_fallback_record_failure(&state, 0U) == 0);
+	assert(state.remaining_seconds == 0);
+
+	assert(pid1_signal_alarm_fallback_record_failure(&state, 60U) == 0);
+	assert(state.remaining_seconds == 60U);
+	for (i = 0; i < 10U; ++i)
+		assert(pid1_signal_alarm_fallback_tick(&state) == 0);
+	assert(state.remaining_seconds == 50U);
+
+	/* A later scheduling failure must preserve the earliest outstanding deadline. */
+	assert(pid1_signal_alarm_fallback_record_failure(&state, 90U) == 0);
+	assert(state.remaining_seconds == 50U);
+	assert(pid1_signal_alarm_fallback_record_failure(&state, 30U) == 0);
+	assert(state.remaining_seconds == 30U);
+	for (i = 0; i < 29U; ++i)
+		assert(pid1_signal_alarm_fallback_tick(&state) == 0);
+	assert(state.remaining_seconds == 1U);
+	assert(pid1_signal_alarm_fallback_tick(&state) == 1);
+	assert(state.remaining_seconds == 0U);
+	assert(pid1_signal_alarm_fallback_tick(&state) == 0);
+
+	assert(pid1_signal_alarm_fallback_record_failure(&state, 5U) == 0);
+	assert(pid1_signal_alarm_fallback_tick(&state) == 0);
+	assert(state.remaining_seconds == 4U);
+	pid1_signal_alarm_fallback_clear(&state);
+	assert(state.remaining_seconds == 0U);
+	assert(pid1_signal_alarm_fallback_tick(&state) == 0);
+}
+
 int
 main(void)
 {
@@ -701,6 +737,7 @@ main(void)
 	test_optional_event_signal_failure_classification();
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();
 	test_pid1_alarm_schedule_uses_precise_deadlines();
+	test_pid1_alarm_scheduler_failure_uses_bounded_fallback();
 	test_pid1_signal_shutdown_quiescence();
 	assert(test_pid1_signal_set_initialization_reports_failures() == 0);
 	assert(test_pid1_signal_installation_reports_failures() == 0);

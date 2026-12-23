@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Source contract for PID 1 emergency shutdown grace-period handling."""
+"""Source contract for PID 1 shutdown grace waits and retry-alarm fallback."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -81,4 +81,21 @@ assert init.count("init_schedule_alarm_earliest(INIT_MDEV_RETRY_DELAY_SECONDS);"
 assert "init_schedule_alarm_earliest(5U);" in init
 assert "alarm(INIT_MDEV_RETRY_DELAY_SECONDS)" not in init
 assert "alarm(5);" not in init
-print("PID 1 shared ITIMER_REAL deadlines preserve sub-second precision: PASS")
+
+fallback_scheduler = body(init, "init_schedule_alarm_earliest(unsigned int seconds)")
+assert "pid1_signal_alarm_fallback_record_failure" in fallback_scheduler
+assert "bounded polling fallback" in fallback_scheduler
+assert "alarm_fallback_state.remaining_seconds != 0" in init
+assert "pid1_signal_alarm_fallback_tick(&alarm_fallback_state)" in init
+assert "pid1_signal_alarm_fallback_clear(&alarm_fallback_state)" in init
+assert "sleep(1U)" in init
+for marker in (
+    "test_pid1_alarm_scheduler_failure_uses_bounded_fallback",
+    "state.remaining_seconds == 60U",
+    "state.remaining_seconds == 50U",
+    "state.remaining_seconds == 30U",
+    "pid1_signal_alarm_fallback_clear(&state)",
+):
+    assert marker in test, marker
+
+print("PID 1 alarm deadlines preserve sub-second precision and fall back to bounded polling: PASS")
