@@ -140,13 +140,13 @@ static int get_redirect_rule(
 
     if (mock_lookup_mode != 0 && mock_lookup_calls == 1) {
         const char *existing_address =
-            mock_lookup_mode == 1 ? "198.51.100.99" : mock_internal_address;
+            mock_lookup_mode == 1 ? "198.51.100.99" : "192.0.2.10";
         size_t length = strlen(existing_address) + 1U;
         assert(length <= internal_address_size);
         memcpy(internal_address, existing_address, length);
         *internal_port = mock_lookup_mode == 1
             ? (unsigned short)65000
-            : mock_internal_port;
+            : (unsigned short)8080;
         return 0;
     }
     (void)external_port;
