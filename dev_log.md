@@ -1,3 +1,12 @@
+## 2026-12-23 — Reject missing required SOAP NewRemoteHost arguments in strict mode
+
+- Both `AddPortMapping` and IGD-v2 `AddAnyPortMapping` previously treated a missing `NewRemoteHost` argument as wildcard because the normalizer accepts null for legacy non-strict callers. In strict UPnP mode the argument itself is required; an explicit empty string represents the wildcard.
+- Added strict-mode required-presence checks before normalization/backend rule creation in both mapping handlers. The existing `miniupnpd_soap_required_text_present()` regression already pins NULL as absent and the empty string as present. The MiniUPnP workflow source contract now asserts that strict presence validation precedes RemoteHost normalization.
+- Parent: `4f14dd16ed884de6142fb2d520dc6c6f9c963f2c`. Exact-head MiniUPnP and XY-C1 validation are required; this commit does not claim new CI results.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Normalize UPnP wildcard RemoteHost before backend rules
 
 - Review across both MiniUPnP backends showed the legacy iptables backend treats `*` as wildcard, but the nftables backend sends every nonempty RemoteHost through `inet_addr()`. The preceding validation accepted the legacy `*` token outside strict mode without converting it, which could turn the intended wildcard into the all-ones IPv4 address in nft rules.

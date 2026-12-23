@@ -474,6 +474,13 @@ AddPortMapping(struct upnphttp * h, const char * action, const char * ns)
 	/* IGD 2 MUST support both wildcard and specific IP address values
 	 * for RemoteHost (only the wildcard value was REQUIRED in release 1.0) */
 	r_host = GetValueFromNameValueList(&data, "NewRemoteHost");
+#ifdef UPNP_STRICT
+	if (!miniupnpd_soap_required_text_present(r_host)) {
+		ClearNameValueList(&data);
+		SoapError(h, 402, "Invalid Args");
+		return;
+	}
+#endif
 #ifdef SUPPORT_REMOTEHOST
 	if (miniupnpd_soap_prepare_remote_host(&r_host, rhost_ip,
 					       sizeof(rhost_ip)) != 0) {
@@ -673,6 +680,13 @@ AddAnyPortMapping(struct upnphttp * h, const char * action, const char * ns)
 
 	ParseNameValue(h->req_buf + h->req_contentoff, h->req_contentlen, &data);
 	r_host = GetValueFromNameValueList(&data, "NewRemoteHost");
+#ifdef UPNP_STRICT
+	if (!miniupnpd_soap_required_text_present(r_host)) {
+		ClearNameValueList(&data);
+		SoapError(h, 402, "Invalid Args");
+		return;
+	}
+#endif
 #ifdef SUPPORT_REMOTEHOST
 	if (miniupnpd_soap_prepare_remote_host(&r_host, rhost_ip,
 					       sizeof(rhost_ip)) != 0) {

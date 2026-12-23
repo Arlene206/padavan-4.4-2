@@ -538,6 +538,8 @@ jobs:
           assert "miniupnpd_soap_required_text_present(desc)" in add_port
           assert "miniupnpd_soap_required_text_present(desc)" in add_any
           for mapping_action in (add_port, add_any):
+              assert "if (!miniupnpd_soap_required_text_present(r_host))" in mapping_action
+              assert mapping_action.index("if (!miniupnpd_soap_required_text_present(r_host))") < mapping_action.index("miniupnpd_soap_prepare_remote_host(")
               assert "miniupnpd_soap_prepare_remote_host(&r_host, rhost_ip," in mapping_action
               assert mapping_action.index("miniupnpd_soap_prepare_remote_host(") < mapping_action.index("upnp_redirect(")
           assert "test_remote_host_validation" in soap_test
