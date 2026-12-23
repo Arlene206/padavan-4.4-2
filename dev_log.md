@@ -1,3 +1,12 @@
+## 2026-12-23 — Refresh cross-session development handoff
+
+- Replaced the stale active-task checkpoint with the live `main` baseline `1563a4275c39ce3911a7c8ad0d2cccb7e10a9408`, recorded the frozen backup-branch SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`, and embedded the Actions snapshot returned for that exact production SHA.
+- Summarized completed firewall schedule / URL filtering / LWF fail-closed work, the PID 1 setsid audit and checker correction, and the recent MiniUPnP SOAP / pinhole error handling. The next session is explicitly directed to verify the pinhole descriptor-copy implementation and exact-SHA Actions before continuing unrelated source audits.
+- Backup branch read only; no backup write. This handoff is a documentation-only atomic commit.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Enforce UPnP RemoteHost in nftables DNAT rules
 
 - The native nftables backend diverged from iptables: `add_redirect_rule2()` discarded RemoteHost and passed wildcard to DNAT, while `rule_set_dnat()` had a TODO and ignored its RemoteHost parameter. The forward-filter rule alone restricted the source, leaving the NAT/cache key unable to represent the configured RemoteHost. This made host-specific mappings fail SOAP query/delete matching and allowed DNAT to be broader than the mapping key describes.
