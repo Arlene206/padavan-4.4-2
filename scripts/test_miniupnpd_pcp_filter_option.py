@@ -129,6 +129,7 @@ static void test_filter_rejection_stops_later_option_processing(void)
     options[PCP_FILTER_OPTION_SIZE + 3] =
         PCP_3RD_PARTY_OPTION_SIZE - PCP_OPTION_HDR_SIZE;
     info.opcode = PCP_OPCODE_MAP;
+    info.lifetime = 120;
 
     parsePCPOptions(options, sizeof(options), &info);
     assert(info.result_code == PCP_ERR_UNSUPP_OPTION);

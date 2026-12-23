@@ -1,3 +1,12 @@
+## 2026-12-23 — Correct PCP padding regression fixtures and boundary expectations
+
+- Exact SHA `7f77026c30765930d75c2b12fea1de83cf90303c` exposed two test-only follow-ups: the PCP packet-policy boundary test still expected unpadded totals for payload lengths ending in 1 (the correct padded lengths are now 65536 and 65540), and the FILTER-followed-by-THIRD_PARTY harness fixture omitted the nonzero MAP lifetime required to reach the intended UNSUPP_OPTION branch after the RFC 6887 §13.3 deletion check.
+- Updated the helper boundary assertions to cover 1/2/3-byte payload padding and the correct large-length totals. Set the FILTER parser fixture lifetime to 120 seconds so its assertion tests unsupported FILTER handling rather than the zero-lifetime malformed-request rule.
+- CI evidence: run `51467541635` failed only in the stale packet-policy total-length assertion; run `51467541636` failed in the FILTER parser fixture assertion. Both runs were on exact SHA `7f77026c30765930d75c2b12fea1de83cf90303c`.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Validate PCP semantic option lengths before padding
 
 - A post-implementation review caught a second-order length issue: recognized fixed-size options were still comparing their padded effective length to the fixed wire size. A THIRD_PARTY payload one byte short could therefore pass because its padded total happened to match the 20-byte option size. FILTER and FLOW_PRIORITY had the analogous risk.

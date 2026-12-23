@@ -29,17 +29,25 @@ test_option_length_does_not_narrow_to_16_bits(void)
 
 	assert(miniupnpd_pcp_option_total_length(0, 4U, &total_length) == 0);
 	assert(total_length == 4U);
+	assert(miniupnpd_pcp_option_total_length(1, 4U, &total_length) == 0);
+	assert(total_length == 8U);
+	assert(miniupnpd_pcp_option_total_length(2, 4U, &total_length) == 0);
+	assert(total_length == 8U);
+	assert(miniupnpd_pcp_option_total_length(3, 4U, &total_length) == 0);
+	assert(total_length == 8U);
+	assert(miniupnpd_pcp_option_total_length(4, 4U, &total_length) == 0);
+	assert(total_length == 8U);
 	assert(miniupnpd_pcp_option_total_length(16, 4U, &total_length) == 0);
 	assert(total_length == 20U);
 	assert(miniupnpd_pcp_option_total_length(65531U, 4U,
 	                                        &total_length) == 0);
-	assert(total_length == 65535U);
+	assert(total_length == 65536U);
 	assert(miniupnpd_pcp_option_total_length(65532U, 4U,
 	                                        &total_length) == 0);
 	assert(total_length == 65536U);
 	assert(miniupnpd_pcp_option_total_length(65535U, 4U,
 	                                        &total_length) == 0);
-	assert(total_length == 65539U);
+	assert(total_length == 65540U);
 
 	total_length = 123U;
 	errno = 0;
