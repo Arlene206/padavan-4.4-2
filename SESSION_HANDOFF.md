@@ -181,3 +181,29 @@ nft-rule-callback (job 158640428559):
 2026-12-23T13:55:52.5913442Z netfilter_nft/nftnlrdr_misc.c:524:31: error: implicit declaration of function ‘nft_rule_attr_get_data’; did you mean ‘nftnl_rule_get_data’? [-Wimplicit-function-declaration]
 - Do not mark the nftables backend as build-verified until `make -f Makefile.linux_nft miniupnpd` passes on a current SHA. The native compile step was added specifically because standalone policy tests/source contracts do not compile production backend code.
 - First task for the next session: fetch current `main`; check the newest exact-SHA `miniupnpd-nft-callback-stability` run and resolve any remaining compiler diagnostics from the native build; rerun exact-SHA Actions. Then continue the broader source audit. No force-pushes or branch rewrites.
+
+
+## 2026-12-23 session continuation — redirect cleanup reliability
+
+Base main at the start of this handoff update: `39bd239e5bc1ec61aa7bf14a21ca61b98c0ef1dc`. The backup branch remains untouched at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
+### Changes committed
+- `9f1f26bea7dc1b72d4defa13881242014487336c`: treat negative mapping lookups with errno 0 as backend errors; update keyed/indexed query wrappers; make Tomato `DeletePortMapping` preflight existence in every mode and distinguish explicit ENOENT from backend failure.
+- `9b695b00349bcbb23c4f72ea30ad28bb0f5763c9` and `74e3e1bf03efbdfe5a30affb5185b8c4ecae5f04`: synchronize the SOAP and nft-cache source checkers with the stricter lookup/delete contracts.
+- `5d1f997cdb54091126eea2050190ffb75601cac4`: fail closed when a primary or PCP PEER rule snapshot lookup fails without an explicit ENOENT.
+- `793a3d7fc9e2b55abb6f26f822ffa8159ac042bc`: make incomplete/failed expiry cleanup retry after 60 seconds without postponing an earlier known lease expiry; preserve expired entries in the temporary snapshot when delete fails; capture ENOMEM/EIO; and free the linked list returned by the standalone expiry sweep in `miniupnpd.c`. Added saturating retry-timestamp policy tests and checker coverage. Both IPTC and nft Makefiles now track the cleanup policy header.
+- `9d5c9d9afff9bcedfe73c8971b7d311e7bf27d13`: update the snapshot-OOM checker for the new retry contract.
+- `b696360440e530d842327e72f046564bf728dfd4`: update the text-policy checker for the clock validation now occurring before the first snapshot allocation.
+
+### Verification
+- Exact-SHA MiniUPnP nft callback run #51376731067 on `793a3d7`: PASS, including the full native `Makefile.linux_nft` miniupnpd build and all nft parser/cache/callback regressions.
+- Exact-SHA miniupnpd atomic configuration run #51377013407 on `9d5c9d9`: PASS. The cleanup-status C regression with ASan/UBSan passed on the preceding source SHA; the first run's only failure was the stale OOM source checker, corrected in `9d5c9d9`.
+- Exact-SHA network/lease text safety run #51377366382 on `b696360`: PASS. The parent run failed only because the checker still expected `free(tmp)` in the clock-failure branch after allocation had been moved below clock validation.
+- Exact-SHA XY-C1 firmware run #51377013146 on `9d5c9d9`: PASS.
+- Exact-SHA nft callback run #51377523526 on `b19a7eb`: PASS, including the full native nftables target build.
+- Exact-SHA process lifecycle inventory run #51377523731 on `b19a7eb`: PASS.
+- At the time of this update, NVRAM transaction audit #51377523479 and XY-C1 firmware validation #51377523356 for `b19a7eb` were still IN_PROGRESS. Re-check them; do not record them as PASS until completed.
+- No local full firmware build was claimed outside the Actions results above.
+
+### Next session — first action
+Fetch the live `main` ref rather than assuming the SHA above (other sessions continue pushing concurrently). Check exact-head status for NVRAM run #51377523479 and XY-C1 run #51377523356; investigate any failures and continue independent source work while they are pending. Native nftables compilation is now verified on `b19a7eb`; reopen that parser only for a new reproducible defect. Keep `backup/pre-plugin-overhaul-2026-11-14` frozen.
