@@ -1,5 +1,5 @@
-<!-- SESSION-UPDATE-2026-12-23-R44 -->
-# 2026-12-23 Session Handoff (R48; OpenVPN DEFAULT CCD fallback blocked)
+<!-- SESSION-UPDATE-2026-12-23-R49 -->
+# 2026-12-23 Session Handoff (R49; optional SmartDNS rollback callback guarded)
 
 ## Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -14,19 +14,22 @@
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
-- Source baseline on entry: `9ac24af49f105b30208fbeb836efb154dfd01433` (`fix(xTun): snapshot blacklist without shell memory growth`).
-- Its parent is `d464bc79f4d2d02b7914d180d3eda52bb360e4dc`. The main ref was re-read immediately before this checkpoint write and matched the source baseline above.
+- Current exact main source commit: `207b19931c5e05a9045b03b02cb4a1e091626681` (`fix(rc): guard optional SmartDNS rollback callback`), direct child of OpenVPN CCD guard commit `fdd154d86d7a8c7ab720e89d7f6e405c3b7a9be8`.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; owner-designated read-only. Never modify, delete, rename, recreate, rebase, merge or prune it.
 - Legacy PR #1 is closed and unmerged. Do not resume it or create another PR.
-- Implemented two VPN ACL namespace guards: PPP rejects exact username `*` (source/test commit `909c56b581cc2dda9f533d8295058b4bc0019031`); the current change rejects OpenVPN's reserved CCD name `DEFAULT`, as the direct successor of entry main `a6f655e57953a3e95a062daada36afdc46e23a82`. Refresh live main for the exact new commit SHA; no local target build or physical-router L4 test is claimed.
-- The first handoff commit `9d5f13be411fb9fdfc2336a56cf0d2f51dfc5953` was rejected by its exact-head AI documentation contract because it omitted the required literal `one atomic main commit`; the validator log identified only that missing handoff phrase. This follow-up records the correction and is a new documentation-validation event.
-- Before any subsequent write, the next GPT must refresh live `main` and its tree; the source baseline SHA above is not the current docs commit.
+- VPN ACL namespace guards: PPP rejects exact wildcard username `*` in `909c56b581cc2dda9f533d8295058b4bc0019031`; OpenVPN rejects reserved CCD fallback filename `DEFAULT` in `fdd154d86d7a8c7ab720e89d7f6e405c3b7a9be8`.
+- Current main source commit `207b199...` guards the firmware-update rollback callback assignment for optional SmartDNS with `#if defined(APP_SMARTDNS)`. Both representative DBDC products disable SmartDNS; previously the unconditional callback reference prevented RC compilation. Added a source-contract checker for all nine optional restore callbacks and wired it into the DBDC workflow.
+- Do not create development branches or PRs, force-push, or merge the archive. Every logical change must be one atomic tree/commit followed by a non-forced expected-SHA update.
+- Before the next write, refresh live `main`, the current tree and each target blob SHA; the exact source commit above may have a docs-only descendant by then.
 
 ## Active task
-- The PPP all-peer CHAP wildcard `*` is rejected by source/test commit `909c56b581cc2dda9f533d8295058b4bc0019031`; exact-head VPN lifecycle #51326389381 and AI handoff #51326389460 passed on that SHA. XY-C1 Firmware Validation #51326389341 also completed SUCCESS on that same SHA, including Build, TRX verification and artifact upload.
-- OpenVPN's reserved CCD filename `DEFAULT` is rejected by the new dedicated policy in this main successor of `a6f655e57953a3e95a062daada36afdc46e23a82`. Its exact commit SHA will be the live main tip after this atomic push; the VPN lifecycle source-contract and host-test jobs are now wired to exercise it.
-- DBDC matrix failure on exact SHA b4d6d452bfe6652262b6f9df9ab87718df5fe331: JCG-Q10Pro's firmware build stopped in Mbed TLS 2.28.8 configuration because CMake 4 removed compatibility with cmake_minimum_required versions below 3.5. The DBDC production RC compile was not reached. Added CMAKE_POLICY_VERSION_MINIMUM=3.5 to the Mbed TLS package options. The MT7615 leg of that run was still in progress at last inspection.
-- The earlier handoff validator failures on `9d5f13b` and `206e2b3` were repaired; AI handoff #51326389460 passes on `909c56b581cc2dda9f533d8295058b4bc0019031`.
+- DBDC production cross-build coverage is the primary active validation. The CMake 4 compatibility option in `a6f655e57953a3e95a062daada36afdc46e23a82` worked: run #51327065160 on that SHA got through Mbed TLS configure and reached RC compilation. Both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 then failed at `rc.c:3242:41` because `start_smartdns` was referenced when `APP_SMARTDNS` was disabled.
+- Fixed this compile defect in source commit `207b19931c5e05a9045b03b02cb4a1e091626681`: only assign `start_smartdns` within `#if defined(APP_SMARTDNS)`; the process identity and absent-slot behavior remain unchanged when the optional app is not built. Added `scripts/check_firmware_update_optional_service_guards.py` to check TTYD, Shadowsocks tunnel, SmartDNS, ZeroTier, DNS Forwarder, iperf3, vlmcsd, MentoHUST and SCUT callback gating.
+- Exact-main DBDC run #51329004986 on `207b199...`: JCG-836PRO passed board preflight and the new optional-callback checker, then entered `Cross-build firmware`; JCG-Q10Pro was still installing dependencies. Neither target had reached TRX verification or artifact upload at the last poll.
+- Exact-main XY-C1 Firmware Validation #51329004730 on `207b199...` was still in progress. Numerous host regressions passed; its production `Build XY-C1`, TRX verification and artifact upload remained pending.
+- Exact-main AI handoff #51329004746, Process inventory #51329005012 and workflow-size guard #51329005225 passed on `207b199...`. NVRAM transaction boundary #51329005061 remained in progress after all three named compile/policy test steps passed.
+- OpenVPN reserved CCD name guard is source commit `fdd154d86d7a8c7ab720e89d7f6e405c3b7a9be8`; on that exact SHA, VPN server lifecycle #51328423102, OpenVPN client credential staging #51328423359, Process inventory #51328423377 and AI handoff #51328423130 passed. XY-C1 #51328423251 and NVRAM #51328423009 were still running at last observation.
+- PPP wildcard source commit `909c56b581cc2dda9f533d8295058b4bc0019031` has exact-source VPN lifecycle, AI handoff and XY-C1 Build/TRX/artifact PASS; firmware CI L3 applies to that SHA only.
 
 ## Closed exact-source xTun slice
 - `378994b853edcff3849180670ea6f80ef6eb3d31` guards optional DNS route lookup/addition when `XTUN_DNS` is empty; the mandatory tunnel default route remains.
@@ -64,22 +67,24 @@
 
 
 ## DBDC cross-build failure and build-system repair
-- DBDC run #51324741958 on source SHA `b4d6d452bfe6652262b6f9df9ab87718df5fe331`: JCG-Q10Pro failed in the Mbed TLS 2.28.8 configure step. CMake 4 removed compatibility with projects whose `cmake_minimum_required()` is below 3.5; its diagnostic explicitly recommended `-DCMAKE_POLICY_VERSION_MINIMUM=3.5`. This happened before `net_wifi.c` DBDC compile.
-- The same run's JCG-836PRO/MT7615 leg was still in progress at last poll. A second matrix run #51326389363 on source SHA `909c56b581cc2dda9f533d8295058b4bc0019031` started because the DBDC workflow's previous broad `trunk/user/rc/src/*.h` path filter matched the unrelated VPN policy header change.
-- The current repair adds `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` to `trunk/libs/mbedtls/Makefile` and narrows the DBDC push/PR path filters to the actual `net_wifi.c` local-header dependencies plus explicit board/build inputs. The preflight checks the Mbed TLS compatibility setting.
-- Before this repair: VPN lifecycle #51326389381 and AI handoff #51326389460 passed on `909c56b...`; XY-C1 #51326389341 was in progress at last poll.
-
+- The first failure was toolchain compatibility: DBDC run #51324741958 on `b4d6d452bfe6652262b6f9df9ab87718df5fe331` stopped in Mbed TLS 2.28.8 configuration because CMake 4 removed compatibility below 3.5. Added `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` in `trunk/libs/mbedtls/Makefile` in commit `a6f655e57953a3e95a062daada36afdc46e23a82`.
+- Exact run #51327065160 on `a6f655e...` confirmed the CMake repair: both matrix jobs configured Mbed TLS and progressed into firmware RC compilation. Both then failed with the same feature-guard compile error, `start_smartdns` undeclared at `rc.c:3242`, because JCG-836PRO and JCG-Q10Pro compile without `APP_SMARTDNS`. TRX verification and artifact upload were skipped.
+- The product-source defect is corrected in `207b19931c5e05a9045b03b02cb4a1e091626681`: guard the SmartDNS restore callback assignment while retaining its process-name slot. The same commit adds a Python source-contract test for all nine optional restore callback guards and adds `rc.c` plus the checker to both DBDC push/PR path filters.
+- New exact-main run #51329004986 is now exercising the fix. At last poll the JCG-836PRO guard step passed and its cross-build was running; JCG-Q10Pro dependency setup was still running. Require both targets to pass cross-build, RC binary/TRX verification and artifact upload on one exact source SHA before DBDC firmware L3 can be marked VERIFIED.
+- Previous CMake/DBDC checks do not prove hardware behavior. No local MIPS/uClibc build or physical-router L4 test is claimed.
 
 ## Exact first action for the next GPT
-1. Check the exact-head VPN server lifecycle Action for the `DEFAULT` CCD policy and regression on the new main SHA. The step `Compile and run OpenVPN server lease identity regression` must pass, and the source-contract checker must verify the ACL reader calls the reserved-name policy before publishing CCD entries. On failure, retrieve the job log and fix the actual issue.
-2. Continue polling DBDC run #51327065160 on source SHA `a6f655e57953a3e95a062daada36afdc46e23a82`: JCG-836PRO/BOARD_MT7615_DBDC and JCG-Q10Pro/BOARD_MT7915_DBDC have passed board preflight and are still in `Cross-build firmware` at the last poll. Require RC binary/TRX verification and artifact upload for each exact target. A workflow build artifact is not a physical-router test.
-3. Verify the PPP wildcard source commit `909c56b581cc2dda9f533d8295058b4bc0019031` firmware boundary: VPN lifecycle #51326389381, AI handoff #51326389460, and XY-C1 Firmware Validation #51326389341 have completed SUCCESS on that exact SHA. Then continue the next distinct P1 caller-backed item; do not repeat bounded PID1, networkmap, DNSMasq, Inadyn, WDS/APCLI or WAN-stop reviews absent new evidence. Before every write, refresh live `main` and use one complete tree + one atomic main commit + non-forced expected-SHA update.
+1. Refresh main/tree and poll DBDC run #51329004986 on source SHA `207b19931c5e05a9045b03b02cb4a1e091626681`. Confirm JCG-836PRO and JCG-Q10Pro both pass the optional-callback source guard, cross-build, RC binary/TRX verification and artifact upload. On failure, inspect the exact failed job log and fix the actual source/build defect; do not call it a hardware test.
+2. Check XY-C1 run #51329004730 on that same source SHA. Only mark firmware L3 if Build XY-C1, TRX verification and artifact upload all pass on the exact product-source SHA.
+3. Recheck still-running NVRAM #51329005061 and relevant exact-source regressions only where their status changes the validation boundary. Continue with a distinct caller-backed P1 item in `REFACTOR_ROADMAP.md`; do not repeat the already bounded PID1, networkmap, DNSMasq, Inadyn, WDS/APCLI, WAN-stop or VPN reserved-name reviews without new evidence. Before each write, refresh main and target files, then use one complete Git tree, one atomic commit and a non-forced expected-SHA update.
 
 ## Verification boundary
-- Firmware-source history: xTun baseline `9ac24af49f105b30208fbeb836efb154dfd01433`; PPP wildcard ACL fix `909c56b581cc2dda9f533d8295058b4bc0019031`; DBDC CMake repair `a6f655e57953a3e95a062daada36afdc46e23a82`; OpenVPN CCD DEFAULT guard is the new direct successor to a6f655e. Read live main for its exact SHA.
-- Exact-head xTun lifecycle #48786906217, Process inventory #48786906239 and XY-C1 #48786906196 all completed SUCCESS on `main` with event `push` and that same head SHA.
-- XY-C1 Build, TRX verification and artifact-upload steps were SUCCESS; firmware L3 verified for this SHA. Physical-router L4 NOT VERIFIED.
-- No local checkout, independent local compile, MIPS/uClibc cross-compile or physical-router test was performed in this session. The OpenVPN CCD test is pending on the new main SHA and must be checked in Actions; the CMake repair still requires both representative DBDC production builds to pass. Physical-router L4 remains unverified.
+- Current product-source commit: `207b19931c5e05a9045b03b02cb4a1e091626681`; its source fix and DBDC source guard were checked structurally against exact `rc.c` SHA `fd13fd491717e33d9945983a089db011b91cff15`. The Actions check confirmed all nine optional restore callback assignments are uniquely present and guarded by their matching app macro. This is a source check, not a local compile.
+- On `207b199...`, exact-head AI handoff #51329004746, Process inventory #51329005012 and workflow-size guard #51329005225 passed. DBDC #51329004986 was still building: JCG-836PRO callback guard PASS / firmware cross-build IN_PROGRESS, JCG-Q10Pro dependency setup IN_PROGRESS. XY-C1 #51329004730 was IN_PROGRESS before firmware Build/TRX/artifact steps. NVRAM audit #51329005061 had passed its three named compile/policy regression steps but had not completed.
+- On OpenVPN product commit `fdd154d86d7a8c7ab720e89d7f6e405c3b7a9be8`, VPN server lifecycle #51328423102, OpenVPN client credential staging #51328423359, Process inventory #51328423377 and AI handoff #51328423130 passed; XY-C1 #51328423251 and NVRAM #51328423009 were pending/in progress at last observation.
+- On PPP wildcard product commit `909c56b581cc2dda9f533d8295058b4bc0019031`, VPN lifecycle, AI handoff and XY-C1 Build/TRX/artifact all passed. Firmware CI L3 verified for that SHA only.
+- The earlier xTun product SHA `9ac24af49f105b30208fbeb836efb154dfd01433` has exact-source xTun lifecycle, Process inventory and XY-C1 Build/TRX/artifact PASS; L3 applies to that SHA only.
+- No local checkout, independent local compile, MIPS/uClibc cross-compile or physical-router test was performed in this session. Firmware L3 for `207b199...` is NOT VERIFIED until same-SHA production Build/TRX/artifact passes. Physical-router L4 remains NOT VERIFIED.
 
 ## Project records
 - `REFACTOR_ROADMAP.md` remains the dashboard and priority queue; preserve its module matrix and hard size limit.
