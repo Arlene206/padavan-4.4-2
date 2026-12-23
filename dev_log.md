@@ -1,3 +1,11 @@
+## 2026-12-23 — Cover padded FILTER semantic-length mismatch
+
+- Added an explicit regression for a FILTER option whose semantic payload is 19 bytes followed by its single zero pad byte. Although the effective packet size is 24 bytes, the RFC-defined semantic length must be exactly 20 bytes; the request must be MALFORMED_OPTION, not UNSUPP_OPTION.
+- The MAP fixture uses a nonzero lifetime so the test isolates semantic-length validation rather than the separate zero-lifetime deletion rule.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Update UDP receive source contract for aligned PCP options
 
 - Exact SHA `653227a966e1ef47ed26baadecb449da7488da3f` passed the MiniUPnP atomic config workflow, including PCP FILTER, PREFER_FAILURE, PCP MAP nonce and PCP PEER integration regressions. The separate UDP receive regression failed in its static checker because it still required the old unpadded `payload_length + header_length` expression after the PCP policy helper had correctly added RFC 6887 four-octet alignment.

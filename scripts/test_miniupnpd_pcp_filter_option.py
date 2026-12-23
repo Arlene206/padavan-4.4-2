@@ -269,6 +269,12 @@ static void test_filter_bad_length_is_malformed(void)
     info.result_code = PCP_SUCCESS;
     assert(parsePCPOption(option, PCP_FILTER_OPTION_SIZE - 1, &info) == 0);
     assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
+    /* A short semantic payload must not become valid by zero-padding. */
+    option[3] = PCP_FILTER_OPTION_SIZE - PCP_OPTION_HDR_SIZE - 1;
+    info.result_code = PCP_SUCCESS;
+    info.lifetime = 120;
+    assert(parsePCPOption(option, sizeof(option), &info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
 }
 
 
