@@ -127,18 +127,17 @@ static int check_upnp_rule_against_permissions(
 static int get_redirect_rule(
     const char *ifname, unsigned short external_port, int protocol,
     char *internal_address, size_t internal_address_size,
-    unsigned short *internal_port, int arg7, int arg8, int arg9, int arg10,
-    void *timestamp, int arg12, int arg13)
+    unsigned short *internal_port, char *description, int description_length,
+    char *remote_host, int remote_host_length,
+    unsigned int *timestamp, uint64_t *packets, uint64_t *bytes)
 {
     (void)ifname;
     (void)protocol;
-    (void)arg7;
-    (void)arg8;
-    (void)arg9;
-    (void)arg10;
+    (void)remote_host;
+    (void)remote_host_length;
     (void)timestamp;
-    (void)arg12;
-    (void)arg13;
+    (void)packets;
+    (void)bytes;
     ++mock_lookup_calls;
 
     if (mock_lookup_mode != 0 && mock_lookup_calls == 1) {
@@ -150,6 +149,18 @@ static int get_redirect_rule(
         *internal_port = mock_lookup_mode == 1
             ? (unsigned short)65000
             : (unsigned short)8080;
+        if (description != NULL && description_length > 0) {
+            const char *existing_description =
+                mock_lookup_mode == 2
+                    ? "PCP MAP response-port regression"
+                    : mock_lookup_mode == 3
+                        ? "PCP MAP different-nonce"
+                        : mock_lookup_mode == 4
+                            ? "miniupnpd"
+                            : "UPnP camera mapping";
+            (void)snprintf(description, (size_t)description_length, "%s",
+                           existing_description);
+        }
         return 0;
     }
     (void)external_port;
@@ -261,6 +272,45 @@ static void test_replacing_same_mapping_preserves_external_port(void)
     assert(info.ext_port == mock_added_external_port);
 }
 
+static void test_different_pcp_nonce_cannot_replace_existing_mapping(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(3);
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_NOT_AUTHORIZED);
+    assert(mock_lookup_calls == 1);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+    assert(info.ext_port == 42000);
+}
+
+static void test_matching_static_mapping_is_returned_without_replacement(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(4);
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(info.lifetime == 0xffffffffU);
+    assert(info.ext_port == 42000);
+    assert(mock_lookup_calls == 1);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
+static void test_non_pcp_dynamic_mapping_cannot_be_replaced(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(5);
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_NOT_AUTHORIZED);
+    assert(mock_lookup_calls == 1);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
 static void test_zero_external_port_uses_internal_port(void)
 {
     pcp_info_t info;
@@ -291,6 +341,9 @@ int main(void)
     test_selected_external_port_is_returned_without_collision();
     test_collision_scan_returns_the_installed_external_port();
     test_replacing_same_mapping_preserves_external_port();
+    test_different_pcp_nonce_cannot_replace_existing_mapping();
+    test_matching_static_mapping_is_returned_without_replacement();
+    test_non_pcp_dynamic_mapping_cannot_be_replaced();
     test_zero_external_port_uses_internal_port();
     test_pfailure_collision_does_not_install_another_port();
     puts("MiniUPnP PCP MAP NAT response-port integration: PASS");
@@ -300,10 +353,18 @@ int main(void)
 
 
 def main() -> None:
+    source = PCP_SOURCE.read_text()
     production = extract_function(
-        PCP_SOURCE.read_text(),
+        source,
         "static int CreatePCPMap_NAT(",
     )
+    compact = " ".join(production.split())
+    assert "iport_old, desc_old, sizeof(desc_old), 0, 0," in compact
+    assert "strcmp(desc_old, pcp_msg_info->desc) == 0" in compact
+    assert compact.index("strcmp(desc_old, pcp_msg_info->desc)") < compact.index(
+        "_upnp_delete_redir(pcp_msg_info->ext_port")
+    )
+    assert "PCP_ERR_NOT_AUTHORIZED" in compact
     with tempfile.TemporaryDirectory(prefix="miniupnpd-pcp-map-nat-port-") as directory:
         temp = Path(directory)
         c_file = temp / "pcp_map_nat_port.c"

@@ -1,3 +1,12 @@
+## 2026-12-23 — Enforce PCP MAP nonce ownership before replacing an existing rule
+
+- Auditing the NAT MAP collision path found that `CreatePCPMap_NAT()` queried an occupied external port with NULL description output, then treated any existing rule with the same internal IPv4 address and port as the requester's own mapping. It deleted and recreated that rule using the new PCP nonce. A client that knew the internal tuple and external port could therefore replace another explicit PCP mapping without its 96-bit nonce.
+- The NAT lookup now retrieves the stored rule description. Only an exact `PCP MAP <nonce>` description match may be refreshed/replaced. A same-tuple PCP mapping with a different nonce, or another explicit dynamic mapping, returns `PCP_ERR_NOT_AUTHORIZED` without deleting or adding firewall state. A matching static mapping (the backend's `miniupnpd`/empty-description marker) is returned as static without mutation and with an infinite response lifetime.
+- Expanded the production `CreatePCPMap_NAT()` ASan/UBSan integration harness to cover same-nonce refresh, different-nonce rejection, static mapping preservation and rejection of a non-PCP dynamic mapping. The behavior follows RFC 6887 §11.2 and the Simple Threat Model mapping nonce rule: https://www.rfc-editor.org/rfc/rfc6887.html
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Correct delete_pinhole test extractor signature
 
 - The exact-head MiniUPnP config run `51464195717` reached the pinhole runner and failed before C compilation because its new source extractor searched for `delete_pinhole(unsigned short uid,`, while the production function has no trailing comma after its only parameter.

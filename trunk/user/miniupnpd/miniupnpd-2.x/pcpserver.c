@@ -896,6 +896,7 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 {
 	int r = 0;
 	char iaddr_old[INET6_ADDRSTRLEN];
+	char desc_old[64];
 	uint16_t iport_old, eport_first = 0;
 	int any_eport_allowed = 0;
 	unsigned int timestamp;
@@ -982,12 +983,14 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 		}
 #endif
 		errno = 0;
+		desc_old[0] = '\0';
 		r = get_redirect_rule(ext_if_name,
 				      pcp_msg_info->ext_port,
 				      pcp_msg_info->protocol,
 				      iaddr_old, sizeof(iaddr_old),
-				      &iport_old, 0, 0, 0, 0,
+				      &iport_old, desc_old, sizeof(desc_old), 0, 0,
 				      NULL/*&timestamp*/, 0, 0);
+		desc_old[sizeof(desc_old) - 1] = '\0';
 		if (miniupnpd_redirect_query_is_backend_error(r, errno)) {
 			syslog(LOG_ERR, "PCP MAP: could not inspect external port %hu mapping: %s",
 			       pcp_msg_info->ext_port, strerror(errno));
@@ -1001,9 +1004,11 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 				if (pcp_msg_info->pfailure_present) {
 					return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
 				}
-			} else {
-				syslog(LOG_INFO, "port %hu %s already redirected to %s:%hu, replacing",
-				       pcp_msg_info->ext_port, (pcp_msg_info->protocol==IPPROTO_TCP)?"tcp":"udp",
+			} else if (strcmp(desc_old, pcp_msg_info->desc) == 0) {
+				/* The existing PCP mapping belongs to this exact nonce. */
+				syslog(LOG_INFO, "refreshing PCP mapping %hu %s => %s:%hu",
+				       pcp_msg_info->ext_port,
+				       (pcp_msg_info->protocol==IPPROTO_TCP)?"tcp":"udp",
 				       iaddr_old, iport_old);
 				/* remove and then add again */
 				if (_upnp_delete_redir(pcp_msg_info->ext_port,
@@ -1014,6 +1019,23 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 				} else {
 					return PCP_ERR_NO_RESOURCES;
 				}
+			} else if (desc_old[0] == '\0' ||
+			           strcmp(desc_old, "miniupnpd") == 0) {
+				/*
+				 * A matching static mapping has no PCP nonce. Return it as
+				 * a static mapping without taking ownership or replacing it.
+				 */
+				pcp_msg_info->lifetime = 0xffffffffU;
+				return PCP_SUCCESS;
+			} else {
+				/*
+				 * Same internal tuple but another explicit dynamic mapping:
+				 * the PCP nonce is the ownership token.
+				 */
+				syslog(LOG_WARNING,
+				       "PCP MAP: nonce mismatch for existing mapping on port %hu",
+				       pcp_msg_info->ext_port);
+				return PCP_ERR_NOT_AUTHORIZED;
 			}
 			pcp_msg_info->ext_port++;
 			if (pcp_msg_info->ext_port == 0) { /* skip port zero */
