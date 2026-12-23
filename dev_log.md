@@ -1,3 +1,11 @@
+## 2026-12-23 — Repair telnetd and handoff contract checks after source update
+
+- Telnetd lifecycle Action #51423502124 compiled and passed the cross-process lock runtime test, then failed its source checker because it still expected the old recovery signature and old timeout call. Updated it to validate explicit failure_errno propagation, capture-before-log ordering and the new timeout call.
+- AI handoff run #51423499753 failed because the rewritten handoff omitted exact mandatory checkpoint wording enforced by scripts/check_ai_handoff_docs.py. Restored the required end-of-session accuracy checkpoint.
+- Exact-main process inventory #51423698900 was still running at last inspection; exact-head validation for this corrective commit is pending.
+- THIS COMMIT.
+
+---
 ## 2026-12-23 — Correct telnetd errno-reset source checker literal
 
 - The telnetd source checker introduced with 34bc1be encoded the newline/tab escape twice, so its Python assertion looked for literal backslash characters rather than the actual C source layout.

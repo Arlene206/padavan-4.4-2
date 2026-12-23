@@ -59,20 +59,31 @@ assert '#include "process_presence_start_policy.h"' in services
 stop_internal = function_body(services, "stop_telnetd_unlocked(void)")
 assert 'kill_services(svcs, 3, 1)' in stop_internal
 recover = function_body(
-    services, "telnetd_start_failure_recover(int failure_status, const char *phase)"
+    services, "telnetd_start_failure_recover(int failure_status, int failure_errno, const char *phase)"
 )
 assert "stop_telnetd_unlocked()" in recover
 assert "stop_telnetd()" not in recover
+assert "errno = failure_errno;" in recover
+assert "int failure_errno =" not in recover
 
 start = function_body(services, "start_telnetd_unlocked(void)\n{")
 launch = start.index('start_status = eval("telnetd");')
+launch_reset = start.rindex("errno = 0;", 0, launch)
+launch_capture = start.index("failure_errno = rc_service_start_failure_errno(start_status, errno);", launch)
+launch_log = start.index('logmessage(LOGNAME, "telnetd launcher failed', launch)
+launch_recovery = start.index(
+    'return telnetd_start_failure_recover(start_status, failure_errno, "launcher");',
+    launch_log
+)
 wait = start.index('service_start_probe_wait("telnetd", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS)')
-assert launch < wait
+assert launch_reset < launch < launch_capture < launch_log < launch_recovery < wait
+assert "rc_service_start_failure_errno(start_status, errno)" in start
 assert "process_presence_start_postcondition(start_status, process_state)" in start
-timeout = start.index("errno = ETIMEDOUT;")
+timeout = start.index("failure_errno = ETIMEDOUT;")
 timeout_log = start.index("telnetd daemon did not remain running after launch", timeout)
 timeout_recovery = start.index(
-    'return telnetd_start_failure_recover(-1, "readiness timeout");', timeout_log
+    'return telnetd_start_failure_recover(-1, failure_errno, "readiness timeout");',
+    timeout_log
 )
 assert timeout < timeout_log < timeout_recovery
 assert "PROCESS_PRESENCE_ABSENT);" not in start[timeout_recovery:]
