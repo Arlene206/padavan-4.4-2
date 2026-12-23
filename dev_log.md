@@ -1,3 +1,12 @@
+## 2026-12-23 — Restore MiniUPnP permission parser push/PR workflow filters
+
+- The workflow update in 0445e64 accidentally removed the pull_request path list while deduplicating the push/PR entries, leaving only push coverage. Restore a complete, identical focused path set for both events; keep the single new policy-header harness and source/caller checker and keep the redundant extraction runner removed.
+- Exact-head run #51445337865 on 0445e64 was still in progress at this checkpoint; the correction has its own fresh workflow run. The prior exact run #51444965211 had the permission harness compile failure (enum/int -Werror); commit 0445e64 fixes that test compile issue, but a PASS is not yet claimed.
+- Parent main: 0445e64ad327952e1ba5975c4532ba7fdbef0dc3. No firmware build or physical-router test is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Repair permission parser regression build and consolidate tests
 
 - Exact-head MiniUPnP config run #51444965211 on 78d13d6839db899b266f13f329337db40eb45cf7 passed the existing config whitespace regression, then failed while compiling the new permission-policy harness: the anonymous enum was compared directly with an int under -Werror. No permission test executed on that SHA; this was a test compile failure, not a production-parser failure.

@@ -78,3 +78,5 @@ assert "Run permission parser regression" in WORKFLOW
 assert "python3 scripts/check_upnppermissions_parser.py" in WORKFLOW
 
 print("PASS: MiniUPnP permission parser source and caller contract")
+
+assert "scripts/test_miniupnpd_permission_parser.py" not in WORKFLOW

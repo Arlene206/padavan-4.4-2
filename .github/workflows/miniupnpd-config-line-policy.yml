@@ -15,6 +15,16 @@ on:
       - "dev_log.md"
   pull_request:
     paths:
+      - ".github/workflows/miniupnpd-config-line-policy.yml"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/options.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/upnppermissions.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/upnppermissions_parse_policy.h"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/tests/upnppermissions_parse_test.c"
+      - "scripts/check_upnppermissions_parser.py"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_config_line_policy.h"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_config_line_policy_test.c"
+      - "scripts/check_miniupnpd_config_line.py"
+      - "dev_log.md"
 permissions:
   contents: read
 jobs:
