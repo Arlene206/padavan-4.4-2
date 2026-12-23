@@ -86,9 +86,15 @@ for marker in (
     "packet_length < 2",
     "errno = EMSGSIZE",
     "UINT_MAX - (unsigned int)payload_length",
-    "(unsigned int)payload_length + header_length",
+    "unpadded_length = header_length + (unsigned int)payload_length",
+    "padding_length = (4U - (unpadded_length & 3U)) & 3U",
+    "padding_length > UINT_MAX - unpadded_length",
+    "*total_length = unpadded_length + padding_length",
 ):
     assert marker in PCP_POLICY
+
+assert "padding_index < padding_length" in pcp_option
+assert "pcp_buf[PCP_OPTION_HDR_SIZE + payload_length + padding_index] != 0" in pcp_option
 
 for marker in (
     "test_complete_datagram_at_capacity_is_accepted",

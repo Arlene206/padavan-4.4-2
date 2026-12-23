@@ -1,3 +1,11 @@
+## 2026-12-23 — Update UDP receive source contract for aligned PCP options
+
+- Exact SHA `653227a966e1ef47ed26baadecb449da7488da3f` passed the MiniUPnP atomic config workflow, including PCP FILTER, PREFER_FAILURE, PCP MAP nonce and PCP PEER integration regressions. The separate UDP receive regression failed in its static checker because it still required the old unpadded `payload_length + header_length` expression after the PCP policy helper had correctly added RFC 6887 four-octet alignment.
+- Updated the checker to validate the checked unpadded addition, four-octet alignment calculation, overflow-safe padding addition and zero-pad verification in the production PCP option parser. No packet receive behavior changed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Correct PCP padding regression fixtures and boundary expectations
 
 - Exact SHA `7f77026c30765930d75c2b12fea1de83cf90303c` exposed two test-only follow-ups: the PCP packet-policy boundary test still expected unpadded totals for payload lengths ending in 1 (the correct padded lengths are now 65536 and 65540), and the FILTER-followed-by-THIRD_PARTY harness fixture omitted the nonzero MAP lifetime required to reach the intended UNSUPP_OPTION branch after the RFC 6887 §13.3 deletion check.
