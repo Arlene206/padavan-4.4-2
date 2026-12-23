@@ -512,6 +512,11 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 			pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
 			return 0;
 		}
+		if (pcp_msg_info->lifetime == 0) {
+			/* RFC 6887 section 13.3: FILTER cannot accompany MAP deletion. */
+			pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
+			return 0;
+		}
 		/*
 		 * FILTER is a mandatory-to-process option. The NAT and pinhole
 		 * backends do not yet enforce its remote-peer tuple, so accepting it

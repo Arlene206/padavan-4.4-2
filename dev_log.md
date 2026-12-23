@@ -1,3 +1,13 @@
+## 2026-12-23 — Return MALFORMED_OPTION for FILTER on MAP deletion
+
+- RFC 6887 section 13.3 explicitly requires a MAP request with lifetime 0 and a FILTER option to return MALFORMED_OPTION. The parser previously returned UNSUPP_OPTION for every structurally valid FILTER option before the validator could reject zero-lifetime requests.
+- Added the protocol lifetime check before the existing fail-closed UNSUPP_OPTION path. Valid nonzero-lifetime FILTER requests remain rejected as unsupported until the backends can enforce their remote-peer restrictions.
+- Extended the production parser regression for the lifetime-zero exception while retaining valid-MAP unsupported and wrong-opcode cases.
+- RFC: https://www.rfc-editor.org/rfc/rfc6887.html
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Stop PCP option parsing after an unsupported mandatory option
 
 - The unknown-mandatory-option branch set UNSUPP_OPTION and assigned `remain = 0` only to its local copy, then returned a positive option length. The outer parser therefore continued processing later options and could populate THIRD_PARTY/mapped-address state in a request already rejected by the protocol.

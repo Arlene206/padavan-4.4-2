@@ -76,6 +76,7 @@ C_PRELUDE = r"""
 typedef struct pcp_info {
     uint8_t opcode;
     int result_code;
+    uint32_t lifetime;
     struct in6_addr *thirdp_ip;
     struct in6_addr *mapped_ip;
     int pfailure_present;
@@ -109,6 +110,7 @@ static void test_valid_map_filter_is_rejected_as_unsupported(void)
 
     initialize_filter(option);
     info.opcode = PCP_OPCODE_MAP;
+    info.lifetime = 120;
     assert(parsePCPOption(option, sizeof(option), &info) == 0);
     assert(info.result_code == PCP_ERR_UNSUPP_OPTION);
     assert(info.thirdp_ip == NULL);
@@ -179,6 +181,7 @@ static void test_filter_wrong_opcode_is_malformed(void)
 
     initialize_filter(option);
     info.opcode = PCP_OPCODE_PEER;
+    info.lifetime = 120;
     assert(parsePCPOption(option, sizeof(option), &info) == 0);
     assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
     assert(info.thirdp_ip == NULL);
@@ -283,6 +286,21 @@ static void test_prefer_failure_lifetime_and_external_port_policy(void)
     assert(miniupnpd_pcp_prefer_failure_invalid(0xffffffffU, 65535) == 0);
 }
 
+
+static void test_filter_is_malformed_for_map_deletion(void)
+{
+    uint8_t option[PCP_FILTER_OPTION_SIZE];
+    pcp_info_t info = {0};
+
+    initialize_filter(option);
+    info.opcode = PCP_OPCODE_MAP;
+    info.lifetime = 0;
+    assert(parsePCPOption(option, sizeof(option), &info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
+    assert(info.thirdp_ip == NULL);
+    assert(info.mapped_ip == NULL);
+}
+
 int main(void)
 {
     test_map_prefer_failure_is_recorded();
@@ -295,6 +313,7 @@ int main(void)
     test_unknown_mandatory_option_stops_later_option_processing();
     test_unknown_optional_option_is_skipped();
     test_filter_wrong_opcode_is_malformed();
+    test_filter_is_malformed_for_map_deletion();
     test_filter_bad_length_is_malformed();
     puts("MiniUPnP PCP FILTER and PREFER_FAILURE option regression: PASS");
     return 0;
