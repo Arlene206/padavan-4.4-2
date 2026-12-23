@@ -1,3 +1,12 @@
+## 2026-12-23 — Validate PCP semantic option lengths before padding
+
+- A post-implementation review caught a second-order length issue: recognized fixed-size options were still comparing their padded effective length to the fixed wire size. A THIRD_PARTY payload one byte short could therefore pass because its padded total happened to match the 20-byte option size. FILTER and FLOW_PRIORITY had the analogous risk.
+- Recognized-option checks now compare the semantic Option Length against the exact payload size (wire size minus the four-byte option header). Added a regression where a 15-byte THIRD_PARTY payload plus one zero pad octet must be MALFORMED_OPTION and must not publish the address pointer.
+- Kept all declarations at the start of the helper block for the project's GNU89/C89 source style.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Parse PCP option padding according to RFC 6887
 
 - RFC 6887 §7.3 defines Option Length as semantic data length and requires one to three zero octets when needed to align an option's effective packet length to a four-octet boundary. The PCP parser previously advanced by header plus semantic length only, desynchronizing subsequent options for any unknown optional option with an unaligned payload; nonzero pad bytes were also not rejected.

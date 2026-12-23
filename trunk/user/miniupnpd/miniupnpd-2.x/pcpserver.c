@@ -473,7 +473,7 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 
 	case PCP_OPTION_3RD_PARTY:
 
-		if (option_length != PCP_3RD_PARTY_OPTION_SIZE) {
+		if (payload_length != PCP_3RD_PARTY_OPTION_SIZE - PCP_OPTION_HDR_SIZE) {
 			pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
 			return 0;
 		}
@@ -494,7 +494,7 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 
 	case PCP_OPTION_PREF_FAIL:
 
-		if (option_length != PCP_PREFER_FAIL_OPTION_SIZE) {
+		if (payload_length != PCP_PREFER_FAIL_OPTION_SIZE - PCP_OPTION_HDR_SIZE) {
 			pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
 			return 0;
 		}
@@ -516,7 +516,7 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 		break;
 
 	case PCP_OPTION_FILTER:
-		if (option_length != PCP_FILTER_OPTION_SIZE) {
+		if (payload_length != PCP_FILTER_OPTION_SIZE - PCP_OPTION_HDR_SIZE) {
 			pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
 			return 0;
 		}
@@ -546,7 +546,7 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 #ifdef DEBUG
 		syslog(LOG_DEBUG, "PCP OPTION: \t Flow priority\n");
 #endif
-		if (option_length != PCP_FLOW_PRIORITY_OPTION_SIZE) {
+		if (payload_length != PCP_FLOW_PRIORITY_OPTION_SIZE - PCP_OPTION_HDR_SIZE) {
 			syslog(LOG_ERR, "PCP: Error processing DSCP. sizeof %d and remaining %d. flow len %d \n",
 			       PCP_FLOW_PRIORITY_OPTION_SIZE, remain, READNU16(pcp_buf + 2));
 			pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;

@@ -223,6 +223,24 @@ static void test_nonzero_option_padding_is_malformed(void)
     assert(info.mapped_ip == NULL);
 }
 
+static void test_third_party_semantic_length_excludes_padding(void)
+{
+    uint8_t option[PCP_3RD_PARTY_OPTION_SIZE];
+    pcp_info_t info = {0};
+
+    memset(option, 0, sizeof(option));
+    option[0] = PCP_OPTION_3RD_PARTY;
+    option[2] = 0;
+    option[3] = PCP_3RD_PARTY_OPTION_SIZE - PCP_OPTION_HDR_SIZE - 1;
+    /* The padded effective length looks valid, but semantic data is short. */
+    info.opcode = PCP_OPCODE_MAP;
+
+    assert(parsePCPOption(option, sizeof(option), &info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
+    assert(info.thirdp_ip == NULL);
+    assert(info.mapped_ip == NULL);
+}
+
 static void test_filter_wrong_opcode_is_malformed(void)
 {
     uint8_t option[PCP_FILTER_OPTION_SIZE];
@@ -363,6 +381,7 @@ int main(void)
     test_option_lengths_include_zero_padding();
     test_unknown_optional_option_is_skipped();
     test_nonzero_option_padding_is_malformed();
+    test_third_party_semantic_length_excludes_padding();
     test_filter_wrong_opcode_is_malformed();
     test_filter_is_malformed_for_map_deletion();
     test_filter_bad_length_is_malformed();

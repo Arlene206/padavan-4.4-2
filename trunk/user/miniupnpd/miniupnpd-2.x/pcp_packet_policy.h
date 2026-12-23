@@ -26,13 +26,13 @@ miniupnpd_pcp_option_total_length(uint16_t payload_length,
                                   unsigned int header_length,
                                   unsigned int *total_length)
 {
+	unsigned int unpadded_length;
+	unsigned int padding_length;
+
 	if (!total_length) {
 		errno = EINVAL;
 		return -1;
 	}
-	unsigned int unpadded_length;
-	unsigned int padding_length;
-
 	if (header_length > UINT_MAX - (unsigned int)payload_length) {
 		errno = EOVERFLOW;
 		return -1;
