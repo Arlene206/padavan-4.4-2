@@ -17,6 +17,8 @@ MAKE_IPT = (BASE / "Makefile.linux").read_text()
 
 assert "MINIUPNPD_PORT_PROBE_UNKNOWN" in POLICY
 assert "query_errno != ENOENT" in POLICY
+assert "struct miniupnpd_natpmp_delete_plan" in POLICY
+assert "new_capacity <= plan->count" in POLICY
 assert '#include "miniupnpd_redirect_query_policy.h"' in PORT
 assert "lookup_result = get_nat_redirect_rule(" in PORT
 assert "miniupnpd_redirect_query_is_backend_error(lookup_result, lookup_errno)" in PORT
@@ -36,12 +38,20 @@ assert "f = fopen(" not in interface_guard
 assert '#include "miniupnpd_redirect_query_policy.h"' in NATPMP
 assert "miniupnpd_port_probe_status(" in NATPMP
 assert "miniupnpd_redirect_query_is_backend_error(r, errno)" in NATPMP
-nat_delete_start = NATPMP.index("int lookup_result;")
-nat_delete_end = NATPMP.index("index++;", nat_delete_start)
-nat_delete_body = NATPMP[nat_delete_start:nat_delete_end]
-assert "get_redirect_rule_by_index(" in nat_delete_body
-assert "miniupnpd_redirect_query_is_backend_error(lookup_result, errno)" in nat_delete_body
-assert "resp[3] = 3" in nat_delete_body
+nat_delete_start = NATPMP.index("if(lifetime == 0)")
+nat_delete_scan_start = NATPMP.index("lookup_result = get_redirect_rule_by_index(", nat_delete_start)
+nat_delete_apply_start = NATPMP.index("if (snapshot_complete && resp[3] == 0)", nat_delete_scan_start)
+nat_delete_reset = NATPMP.index("miniupnpd_natpmp_delete_plan_reset(&delete_plan)", nat_delete_apply_start)
+nat_delete_scan = NATPMP[nat_delete_scan_start:nat_delete_apply_start]
+nat_delete_apply = NATPMP[nat_delete_apply_start:nat_delete_reset]
+assert "miniupnpd_redirect_query_is_backend_error(lookup_result, errno)" in nat_delete_scan
+assert "miniupnpd_natpmp_delete_plan_append(&delete_plan, eport2, proto2)" in nat_delete_scan
+assert "_upnp_delete_redir(" not in nat_delete_scan
+assert "snapshot_complete = 0" in nat_delete_scan
+assert "for (delete_index = 0; delete_index < delete_plan.count; delete_index++)" in nat_delete_apply
+assert "_upnp_delete_redir(eport2, proto2)" in nat_delete_apply
+assert "resp[3] = 3" in nat_delete_apply
+assert "miniupnpd_natpmp_delete_plan_reset(&delete_plan)" in NATPMP
 
 assert '#include "miniupnpd_redirect_query_policy.h"' in PCP
 assert "miniupnpd_port_probe_status(" in PCP

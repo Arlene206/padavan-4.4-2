@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include <syslog.h>
 #include <errno.h>
+#include <limits.h>
 #include <time.h>
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -319,11 +320,22 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 				 * zero. The Suggested External Port MUST be set to zero by the client
 				 * on sending, and MUST be ignored by the gateway on reception. */
 				int index = 0;
+				int snapshot_complete = 1;
+				size_t delete_index;
 				unsigned short eport2, iport2;
 				char iaddr2[16];
 				int proto2;
 				char desc[64];
+				struct miniupnpd_natpmp_delete_plan delete_plan;
+				miniupnpd_natpmp_delete_plan_init(&delete_plan);
 				eport = 0; /* to indicate correct removing of port mapping */
+
+				/*
+				 * Stage the complete delete set before changing firewall state.
+				 * An nft cache refresh or indexed listing can fail after returning
+				 * earlier rows; deleting while scanning would partially apply a
+				 * lifetime-zero request against an incomplete table snapshot.
+				 */
 				for (;;) {
 					int lookup_result;
 					errno = 0;
@@ -337,30 +349,50 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 							syslog(LOG_ERR, "NAT-PMP delete: failed to read mapping table: %s",
 							       strerror(errno));
 							resp[3] = 3; /* Network failure */
+							snapshot_complete = 0;
 						}
 						break;
 					}
 					syslog(LOG_DEBUG, "%d %d %hu->'%s':%hu '%s'",
 					       index, proto2, eport2, iaddr2, iport2, desc);
 					if(0 == strcmp(iaddr2, senderaddrstr)
-					  && 0 == memcmp(desc, "NAT-PMP", 7)) {
-						/* (iport == 0) => remove all the mappings for this client */
-						if((iport == 0) || ((iport == iport2) && (proto == proto2))) {
-							r = _upnp_delete_redir(eport2, proto2);
-							if(r < 0) {
-								syslog(LOG_DEBUG, "Failed to remove NAT-PMP mapping eport %hu, protocol %s",
-								       eport2, (proto2==IPPROTO_TCP)?"TCP":"UDP");
-								resp[3] = 2;	/* Not Authorized/Refused */
-								break;
-							} else {
-								syslog(LOG_INFO, "NAT-PMP %s port %hu mapping removed",
-								       proto2==IPPROTO_TCP?"TCP":"UDP", eport2);
-								index--;
-							}
+					  && 0 == memcmp(desc, "NAT-PMP", 7)
+					  && ((iport == 0) || ((iport == iport2) && (proto == proto2)))) {
+						if (miniupnpd_natpmp_delete_plan_append(&delete_plan, eport2, proto2) < 0) {
+							syslog(LOG_ERR, "NAT-PMP delete: could not stage mapping list: %s",
+							       strerror(errno ? errno : ENOMEM));
+							resp[3] = 3; /* Network failure */
+							snapshot_complete = 0;
+							break;
 						}
+					}
+					if (index == INT_MAX) {
+						errno = EOVERFLOW;
+						syslog(LOG_ERR, "NAT-PMP delete: mapping table index overflow");
+						resp[3] = 3; /* Network failure */
+						snapshot_complete = 0;
+						break;
 					}
 					index++;
 				}
+
+				/* A failed or partial snapshot must never trigger firewall deletes. */
+				if (snapshot_complete && resp[3] == 0) {
+					for (delete_index = 0; delete_index < delete_plan.count; delete_index++) {
+						eport2 = delete_plan.entries[delete_index].eport;
+						proto2 = delete_plan.entries[delete_index].proto;
+						r = _upnp_delete_redir(eport2, proto2);
+						if (r < 0) {
+							syslog(LOG_ERR, "NAT-PMP delete: failed to remove mapping eport %hu, protocol %s",
+							       eport2, (proto2==IPPROTO_TCP)?"TCP":"UDP");
+							resp[3] = 3; /* Network failure */
+							break;
+						}
+						syslog(LOG_INFO, "NAT-PMP %s port %hu mapping removed",
+						       proto2==IPPROTO_TCP?"TCP":"UDP", eport2);
+					}
+				}
+				miniupnpd_natpmp_delete_plan_reset(&delete_plan);
 			} else if(iport==0) {
 				resp[3] = 2;	/* Not Authorized/Refused */
 			} else { /* iport > 0 && lifetime > 0 */

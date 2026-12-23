@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
+#include <netinet/in.h>
 
 #include "../miniupnpd_redirect_query_policy.h"
 
@@ -26,11 +27,48 @@ test_lookup_miss_is_distinct_from_backend_failure(void)
 	assert(!miniupnpd_redirect_query_is_backend_error(1, EIO));
 }
 
+static void
+test_natpmp_delete_plan_grows_and_preserves_order(void)
+{
+	struct miniupnpd_natpmp_delete_plan plan;
+	size_t i;
+
+	miniupnpd_natpmp_delete_plan_init(&plan);
+	for (i = 0; i < 10; i++)
+		assert(miniupnpd_natpmp_delete_plan_append(
+			&plan, (unsigned short)(4000 + i),
+			(i & 1) ? IPPROTO_TCP : IPPROTO_UDP) == 0);
+	assert(plan.count == 10);
+	assert(plan.capacity >= plan.count);
+	for (i = 0; i < 10; i++) {
+		assert(plan.entries[i].eport == (unsigned short)(4000 + i));
+		assert(plan.entries[i].proto == ((i & 1) ? IPPROTO_TCP : IPPROTO_UDP));
+	}
+	miniupnpd_natpmp_delete_plan_reset(&plan);
+	assert(plan.entries == NULL && plan.count == 0 && plan.capacity == 0);
+}
+
+static void
+test_natpmp_delete_plan_rejects_capacity_overflow(void)
+{
+	struct miniupnpd_natpmp_delete_plan plan;
+
+	miniupnpd_natpmp_delete_plan_init(&plan);
+	plan.capacity = (size_t)-1 / sizeof(*plan.entries);
+	plan.count = plan.capacity;
+	errno = 0;
+	assert(miniupnpd_natpmp_delete_plan_append(&plan, 1234, IPPROTO_TCP) < 0);
+	assert(errno == ENOMEM);
+	miniupnpd_natpmp_delete_plan_reset(&plan);
+}
+
 int
 main(void)
 {
 	test_port_probe_is_three_state();
 	test_lookup_miss_is_distinct_from_backend_failure();
-	puts("MiniUPnP redirect query fail-closed policy: PASS");
+	test_natpmp_delete_plan_grows_and_preserves_order();
+	test_natpmp_delete_plan_rejects_capacity_overflow();
+	puts("MiniUPnP redirect query and staged NAT-PMP delete policy: PASS");
 	return 0;
 }
