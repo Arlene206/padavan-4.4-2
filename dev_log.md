@@ -1,18 +1,8 @@
-## 2026-12-23 — Align DeletePortMapping source contract with RemoteHost key checks
+## 2026-12-23 — Correct PID 1 setsid source-contract target
 
-- The first exact-head `miniupnpd atomic configuration publication regression` run `#51456133786` failed at `scripts/check_miniupnpd_soap_delete_range.py`: its single-delete preflight assertion still expected three cleanup exits. The new RemoteHost mismatch path correctly adds a fourth cleanup/return before secure-mode owner validation.
-- Updated the source contract to require the RemoteHost key comparison between backend lookup and secure-mode ownership checks, and to pin the corresponding 714 mismatch path. Also limited the DeletePortMapping local RemoteHost pointer to builds that actually consume it (`SUPPORT_REMOTEHOST` or `UPNP_STRICT`) to avoid an unused-variable warning in generic non-strict/no-RemoteHost builds.
-- The SOAP policy unit executable itself passed in the failed run; all preceding configuration, daemon lifecycle, PID, redirect cleanup, nft cache/allocation and update/delete regressions passed. The failure was the stale static checker, not a C test failure.
-- Parent: `55871469b8dc19f91a634bf753bc57a6873f0cc6`. Re-run exact-head config, native nft default/strict builds and XY-C1 validation after this checker/source cleanup.
-- THIS COMMIT.
-
----
-## 2026-12-23 — Match SOAP port mapping queries and deletes by RemoteHost
-
-- `GetSpecificPortMappingEntry()` accepted `NewRemoteHost` but passed no host buffer to `upnp_get_redirection_infos()`, returning another host's mapping details whenever external port/protocol matched. `DeletePortMapping()` parsed RemoteHost only for strict presence checking, then deleted the mapping without checking the stored host.
-- Both handlers now normalize/resolve the request through the same policy as mapping creation, read the backend's actual RemoteHost, and return `714 NoSuchEntryInArray` when the key does not match. Delete's mismatch check runs before secure-mode authorization and before any backend mutation.
-- The matcher treats the empty iptables result and nft's `0.0.0.0` output as the same wildcard; restricted IPv4 values must match exactly. Added GNU89 regression assertions for both wildcard encodings, exact matches, mismatches and invalid pointers, plus workflow source checks for both SOAP paths.
-- Exact parent: `c9fa20fb4118ace0ecd45b88fd31cfc6f1148903`. Exact-head MiniUPnP regression, native nft default/strict IGDv2 builds and XY-C1 validation are required; no result for this new change is claimed yet.
+- Process-lifecycle run #51455826534 on `c9fa20fb4118ace0ecd45b88fd31cfc6f1148903` failed in the newly added static checker: PID 1 session setup is inside `init_main_loop()`, not a function named `init_router()`. The earlier source/regression steps in that job passed; this was a checker target error, not a production C test failure.
+- The checker now parses `init_main_loop()`, requires both `init_router_result_from_setsid()` call sites, and verifies that the EPERM branch's session-identity predicate is nested in the first result call before the ordinary error path. Recovery-shell setsid checks remain separate. Production C is unchanged.
+- Parent main: `187a5464d965cf30784d8a0a05d297de05c02dfb`. The failed run remains recorded as FAIL; validate the new checker on a fresh exact-head process-lifecycle run.
 - THIS COMMIT.
 
 ---
@@ -20,7 +10,7 @@
 ## 2026-12-23 — Pin PID 1 and recovery-shell setsid failure handling
 
 - Reviewed every `setsid()` call in `init.c`: the recovery-shell child checks the call, captures errno (falling back to EIO), propagates console setup failure to `run_shell()`, and exits before executing the shell; PID 1 captures errno and tolerates EPERM only after verifying both process-group and session identity match its PID. No unchecked setsid call was found.
-- Added a process-lifecycle source contract that parses the three C function bodies and pins both setsid call sites, errno/error ordering, the verified PID 1 EPERM exception, and recovery-shell abort behavior. Existing GNU89 policy tests already cover the pure result/identity matrix.
+- Added a process-lifecycle source contract that parses `init_console()`, `run_shell()` and `init_main_loop()` and pins both setsid call sites, errno/error ordering, the verified PID 1 EPERM exception, and recovery-shell abort behavior. Existing GNU89 policy tests already cover the pure result/identity matrix.
 - Parent main: `ddcbcc8cea019c2d5f2cd743477a8a992831d3d5`. Exact-head process-lifecycle regression and XY-C1 firmware validation are required; this is a regression-coverage change, not a new source behavior change.
 - THIS COMMIT.
 

@@ -2337,24 +2337,36 @@ jobs:
           recovery_exit = recovery_compact.index("_exit(125);", recovery_failure)
           assert recovery_console < recovery_failure < recovery_exit
 
-          router_init = c_function_body(init, "init_router(void)")
-          router_compact = " ".join(router_init.split())
-          router_setsid = router_compact.index("setsid_result = setsid();")
-          router_errno = router_compact.index("setsid_errno = errno;", router_setsid)
-          router_eperm = router_compact.index(
-              "if (setsid_result < 0 && setsid_errno == EPERM)", router_errno)
-          router_getpid = router_compact.index("pid1_id = getpid();", router_eperm)
-          router_getsid = router_compact.index("pid1_session = getsid(0);", router_getpid)
-          router_identity = router_compact.index(
+          pid1_init = c_function_body(init, "init_main_loop(void)")
+          pid1_compact = " ".join(pid1_init.split())
+          pid1_setsid = pid1_compact.index("setsid_result = setsid();")
+          pid1_errno = pid1_compact.index("setsid_errno = errno;", pid1_setsid)
+          pid1_eperm = pid1_compact.index(
+              "if (setsid_result < 0 && setsid_errno == EPERM)", pid1_errno)
+          pid1_getpid = pid1_compact.index("pid1_id = getpid();", pid1_eperm)
+          pid1_getsid = pid1_compact.index("pid1_session = getsid(0);", pid1_getpid)
+          pid1_result_calls = []
+          result_offset = 0
+          while True:
+              result_offset = pid1_compact.find(
+                  "init_router_result_from_setsid(", result_offset)
+              if result_offset < 0:
+                  break
+              pid1_result_calls.append(result_offset)
+              result_offset += len("init_router_result_from_setsid(")
+          assert len(pid1_result_calls) == 2
+          pid1_result_eperm = pid1_result_calls[0]
+          pid1_identity = pid1_compact.index(
               "init_router_session_identity_matches(pid1_id, getpgrp(), pid1_session)",
-              router_getsid)
-          router_resolve = router_compact.index(
-              "init_router_result_from_setsid(setsid_result, setsid_errno,", router_identity)
-          router_session_error = router_compact.index("if (session_status != 0)", router_resolve)
-          assert router_setsid < router_errno < router_eperm < router_getpid < router_getsid
-          assert router_getsid < router_identity < router_resolve < router_session_error
-          assert router_compact.count("setsid_result = setsid();") == 1
-          assert "session_status == 0" in router_compact
+              pid1_result_eperm)
+          pid1_result_normal = pid1_result_calls[1]
+          pid1_session_error = pid1_compact.index(
+              "if (session_status != 0)", pid1_result_normal)
+          assert pid1_setsid < pid1_errno < pid1_eperm < pid1_getpid < pid1_getsid
+          assert pid1_getsid < pid1_result_eperm < pid1_identity < pid1_result_normal
+          assert pid1_result_normal < pid1_session_error
+          assert pid1_compact.count("setsid_result = setsid();") == 1
+          assert "session_status == 0" in pid1_compact
           print("PID 1 and recovery-shell setsid failures remain errno-checked and fail closed: PASS")
           notify = Path("trunk/user/shared/src/notify_rc.c").read_text()
           notify_test = Path("trunk/user/shared/src/tests/notify_rc_status.c").read_text()
