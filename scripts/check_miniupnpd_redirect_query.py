@@ -48,7 +48,7 @@ assert delete_body.index("miniupnpd_redirect_query_is_backend_error(lookup_resul
 
 assert '#include "miniupnpd_redirect_query_policy.h"' in REDIRECT
 redirect_lookup = REDIRECT.index("miniupnpd_redirect_query_is_backend_error(r, errno)")
-redirect_map = REDIRECT.index("if(r==0)", redirect_lookup)
+redirect_map = REDIRECT.index("if(r == 0)", redirect_lookup)
 assert redirect_lookup < redirect_map
 assert "miniupnpd_port_probe_status(" in REDIRECT
 assert "MINIUPNPD_PORT_PROBE_UNKNOWN" in REDIRECT
