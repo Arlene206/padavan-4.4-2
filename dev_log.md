@@ -1,3 +1,12 @@
+## 2026-12-23 — Fix permission parser source checker for wrapped helper call
+
+- Exact-head MiniUPnP run #51445531091 on 79768899f8642659d850a67385af1a2a91360673 passed config compile/runtime/source checks and permission parser GNU89 ASan/UBSan compile/runtime. Its final permission source/caller checker failed because the checker expected the CIDR helper call and argument on one physical line, while production source deliberately wraps the call.
+- Changed that assertion to pin the stable argument fragment independent of formatting. The earlier 0445e64 check run #51445337865 failed only because push/PR path lists diverged; commit 7976889 restored identical lists. The next SHA must rerun the full workflow.
+- Parent main: 79768899f8642659d850a67385af1a2a91360673. No firmware build or physical-router validation claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Restore MiniUPnP permission parser push/PR workflow filters
 
 - The workflow update in 0445e64 accidentally removed the pull_request path list while deduplicating the push/PR entries, leaving only push coverage. Restore a complete, identical focused path set for both events; keep the single new policy-header harness and source/caller checker and keep the redundant extraction runner removed.
