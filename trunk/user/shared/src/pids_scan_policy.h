@@ -2,9 +2,18 @@
 #define PADAVAN_PIDS_SCAN_POLICY_H
 
 #include <dirent.h>
+#include <ctype.h>
 #include <errno.h>
 #include <stdlib.h>
 #include <sys/types.h>
+
+/* ctype accepts EOF or an unsigned-char value only. Keep the cast in
+ * one helper so legacy numeric conversion never passes negative signed char. */
+static inline int
+pids_scan_numeric_char_is_alnum(int character)
+{
+    return isalnum((unsigned char)character) != 0;
+}
 
 enum pids_scan_read_result {
     PIDS_SCAN_READ_ERROR = -1,

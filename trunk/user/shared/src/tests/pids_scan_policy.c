@@ -4,6 +4,19 @@
 #include "../pids_scan_policy.h"
 
 static void
+test_numeric_ctype_is_safe_for_high_bit_bytes(void)
+{
+	char high_bit = (char)0xff;
+
+	assert(pids_scan_numeric_char_is_alnum('0'));
+	assert(pids_scan_numeric_char_is_alnum('a'));
+	assert(pids_scan_numeric_char_is_alnum('Z'));
+	assert(!pids_scan_numeric_char_is_alnum('/'));
+	assert(!pids_scan_numeric_char_is_alnum(high_bit));
+	assert(!pids_scan_numeric_char_is_alnum(0));
+}
+
+static void
 test_only_vanished_process_errors_are_skippable(void)
 {
 	assert(pids_scan_classify_read(-1, ENOENT, 0) == PIDS_SCAN_READ_VANISHED);
@@ -91,6 +104,7 @@ test_procps_iterator_close_errors(void)
 int
 main(void)
 {
+	test_numeric_ctype_is_safe_for_high_bit_bytes();
 	test_only_vanished_process_errors_are_skippable();
 	test_empty_stat_is_malformed_but_empty_cmdline_is_valid();
 	test_procps_iterator_close_errors();

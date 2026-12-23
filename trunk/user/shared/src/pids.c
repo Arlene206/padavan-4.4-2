@@ -182,7 +182,7 @@ static unsigned long long handle_errors(unsigned long long v, char **endp, char 
         /* errno is already set to ERANGE by strtoXXX if value overflowed */
         if (endptr[0]) {
                 /* "1234abcg" or out-of-range? */
-                if (isalnum(endptr[0]) || errno)
+                if (pids_scan_numeric_char_is_alnum(endptr[0]) || errno)
                         return ret_ERANGE();
                 /* good number, just suspicious terminator */
                 errno = EINVAL;
@@ -195,7 +195,7 @@ unsigned bb_strtou(const char *arg, char **endp, int base)
         unsigned long v;
         char *endptr;
 
-        if (!isalnum(arg[0])) return ret_ERANGE();
+        if (!arg || !pids_scan_numeric_char_is_alnum(arg[0])) return ret_ERANGE();
         errno = 0;
         v = strtoul(arg, &endptr, base);
         if (v > UINT_MAX) return ret_ERANGE();
@@ -209,7 +209,7 @@ unsigned long long bb_strtoull(const char *arg, char **endp, int base)
 
         /* strtoul("  -4200000000") returns 94967296, errno 0 (!) */
         /* I don't think that this is right. Preventing this... */
-        if (!isalnum(arg[0])) return ret_ERANGE();
+        if (!arg || !pids_scan_numeric_char_is_alnum(arg[0])) return ret_ERANGE();
 
         /* not 100% correct for lib func, but convenient for the caller */
         errno = 0;

@@ -1,3 +1,13 @@
+## 2026-12-23 — Make legacy PID numeric parsing ctype-safe
+
+- Reviewed the legacy BusyBox-compatible numeric helpers in shared `pids.c`. Both `bb_strtou()` and `bb_strtoull()` passed the first input byte directly to `isalnum()`; `handle_errors()` did the same for the first unconsumed byte. High-bit bytes stored in signed `char` therefore violated the ctype contract and could trigger undefined behavior. The two public helpers also dereferenced a NULL argument before the libc conversion routine could reject it.
+- Added one shared ctype wrapper that converts to `unsigned char`, used it for all three decisions, and made NULL initial arguments fail through the existing `ERANGE` path. Added a GNU89 ASan/UBSan regression for ASCII alphanumerics, punctuation, NUL and a high-bit byte, plus source/callsite assertions in the existing procps scanner checker.
+- Parent main: `02fc6ac32ab8d16480b32d38b75c099897d6eb0d`. MiniUPnP permission/config parser CI on this exact parent passed in #51446285536; NVRAM transaction #51446285471 and process-lifecycle source inventory #51446285599 also passed on the same SHA. XY-C1 firmware build #51446285430 was still at the Build XY-C1 step when polled; TRX verification and artifact upload were pending.
+- The existing `shared-pids-procps-scan.yml` already filters `pids.c`, `pids_scan_policy.h` and its test/checker for both push and pull_request, so no redundant workflow modification is needed. This new source slice requires its own exact-head Actions run.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Simplify MiniUPnP permission parser source checks
 
 - Exact-head run #51446018024 on 0d6b4f934972bb34aeb1c3eaa5d545380c73dc12 failed at the final permission source checker. The previous checker commit attempted to remove comments with a double-escaped regular expression, so it still saw the word atoi() in the policy header's explanation.

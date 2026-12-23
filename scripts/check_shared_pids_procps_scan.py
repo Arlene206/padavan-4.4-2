@@ -28,6 +28,22 @@ def body(source: str, signature: str) -> str:
     raise SystemExit(f"unterminated function: {signature}")
 
 
+numeric_char = body(POLICY, "static inline int\npids_scan_numeric_char_is_alnum(")
+require("isalnum((unsigned char)character)" in numeric_char,
+        "legacy numeric ctype input must be normalized to unsigned char")
+handle = body(PIDS, "static unsigned long long handle_errors(")
+require("pids_scan_numeric_char_is_alnum(endptr[0])" in handle and
+        "isalnum(" not in handle,
+        "numeric suffix validation must not pass a signed char to ctype")
+for signature in ("unsigned bb_strtou(", "unsigned long long bb_strtoull("):
+    parse = body(PIDS, signature)
+    require("!arg || !pids_scan_numeric_char_is_alnum(arg[0])" in parse and
+            "isalnum(" not in parse,
+            f"{signature} must reject NULL/invalid leading bytes without signed-char ctype")
+require("test_numeric_ctype_is_safe_for_high_bit_bytes" in TEST and
+        "0xff" in TEST,
+        "host regression must exercise a high-bit numeric input byte")
+
 read = body(PIDS, "static ssize_t read_to_buf(")
 require("process_io_read(fd, buf, PROCPS_BUFSIZE - 1)" in read and
         "process_io_finish_close" in read and "close_error" in read,
