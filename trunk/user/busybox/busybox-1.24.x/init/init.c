@@ -122,6 +122,7 @@
 #include "init_reap_queue.h" /* reboot() constants */
 #include "init_signal_pending.h"
 #include "init_spawn_policy.h"
+#include "init_session_policy.h"
 #include "init_delayed_kill_policy.h"
 
 #if DEBUG_SEGV_HANDLER
@@ -492,8 +493,9 @@ static pid_t run(const struct init_action *a)
 	/* Reset signal handlers that were set by the parent process */
 	reset_sighandlers_and_unblock_sigs();
 
-	/* Create a new session and make ourself the process group leader */
-	setsid();
+	/* Create a new session and make ourself the process group leader. */
+	if (setsid() < 0)
+		_exit(EXIT_FAILURE);
 
 	/* Open the new terminal device */
 	if (!open_stdio_to_tty(a->terminal))
@@ -1434,7 +1436,18 @@ int init_main(int argc UNUSED_PARAM, char **argv)
 	console_init();
 	set_sane_term();
 	xchdir("/");
-	setsid();
+	if (setsid() < 0) {
+		int setsid_error = errno;
+		pid_t process_id = getpid();
+		pid_t process_group = getpgrp();
+		pid_t session_id = getsid(0);
+
+		if (!init_setsid_failure_is_tolerable(setsid_error, process_id,
+						      process_group, session_id)) {
+			errno = setsid_error;
+			bb_perror_msg_and_die("setsid");
+		}
+	}
 
 	/* Make sure environs is set to something sane */
 	putenv((char *) "HOME=/");
