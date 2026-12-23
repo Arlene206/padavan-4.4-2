@@ -213,7 +213,7 @@ def main() -> None:
         temp = Path(directory)
         c_file = temp / "pcp_map_firewall_integration.c"
         executable = temp / "pcp_map_firewall_integration"
-        c_file.write_text(C_PRELUDE + "\\n" + production + "\\n" + C_TESTS)
+        c_file.write_text(C_PRELUDE + "\n" + production + "\n" + C_TESTS)
         command = [
             "cc",
             "-std=gnu89",

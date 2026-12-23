@@ -1,3 +1,12 @@
+## 2026-12-23 — Correct PCP MAP firewall harness C source separators
+
+- Static review of the newly added PCP MAP IPv6 firewall test runner found its generated C source separator was double-escaped, which would write literal backslash-n sequences instead of line breaks and prevent compilation.
+- Corrected the runner to join the extracted production function and test harness with actual newline characters. Added a source-contract assertion for the newline expression and the principal runtime cases.
+- Parent main SHA: `35dd80b0506885a68d4826cbe3dc52ec289329e2`. Exact-head Actions for the prior commit are still being polled; the corrected runner requires its own exact-SHA config regression run.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Return UNSUPP_PROTOCOL for unsupported IPv6 MAP pinholes
 
 - The IPv6 firewall backend's `add_pinhole()` explicitly supports TCP, UDP, and optional UDP-Lite only; other protocols fall through as a generic failure, which `CreatePCPMap_FW()` incorrectly reported as NO_RESOURCES. Its destination-port match is exact, so it cannot implement the RFC's wildcard-port MAP operation either.
