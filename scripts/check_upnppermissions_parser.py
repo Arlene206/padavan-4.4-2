@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from pathlib import Path
+import re
 
 BASE = Path("trunk/user/miniupnpd/miniupnpd-2.x")
 SOURCE = (BASE / "upnppermissions.c").read_text()
@@ -32,16 +33,17 @@ assert "upnppermissions_parse_policy_line(perm, p)" in reader
 for unsafe in ("atoi(", "isspace(*", "isdigit(*", "while(isspace(", "while(isdigit("):
     assert unsafe not in reader, f"legacy unsafe parser expression remains: {unsafe}"
 
-assert "upnppermissions_parse_uint(&p, 65535U" in POLICY
-assert "&mask_cursor, 32U, &prefix" in POLICY
-assert "isspace((unsigned char)" in POLICY
-assert "upnppermissions_ipv4_text_valid" in POLICY
-assert "parsed.mask.s_addr = prefix == 0" in POLICY
-assert "strchr(mask_text, '/') != NULL" in POLICY
-assert "*perm = parsed;" in POLICY
-assert "atoi(" not in POLICY
-assert "isspace(*" not in POLICY
-assert "isdigit(*" not in POLICY
+policy_code = re.sub(r"/\\*.*?\\*/|//[^\\n]*", "", POLICY, flags=re.S)
+assert "upnppermissions_parse_uint(&p, 65535U" in policy_code
+assert "&mask_cursor, 32U, &prefix" in policy_code
+assert "isspace((unsigned char)" in policy_code
+assert "upnppermissions_ipv4_text_valid" in policy_code
+assert "parsed.mask.s_addr = prefix == 0" in policy_code
+assert "strchr(mask_text, '/') != NULL" in policy_code
+assert "*perm = parsed;" in policy_code
+assert "atoi(" not in policy_code
+assert "isspace(*" not in policy_code
+assert "isdigit(*" not in policy_code
 
 caller = function_body(OPTIONS, "readoptionsfile(const char * fname)")
 assert "read_permission_line(upnppermlist + num_upnpperm, name)" in caller

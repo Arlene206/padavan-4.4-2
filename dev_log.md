@@ -1,3 +1,12 @@
+## 2026-12-23 — Ignore prose comments in permission parser source check
+
+- Exact-head MiniUPnP run #51445746625 on f6876056fe9501e287ef90c4f405bcbbbb4ec9ca passed the configuration compile/runtime/source checks and permission parser GNU89 ASan/UBSan compile/runtime. The permission source checker then failed because its no-atoi assertion matched the explanatory comment in the policy header, not a callable expression.
+- Updated the checker to strip C comments before auditing parser expressions. The wrapped CIDR helper marker was already corrected in the preceding commit. Fresh exact-head validation is required.
+- Parent main: f6876056fe9501e287ef90c4f405bcbbbb4ec9ca. Firmware and physical-router validation are not claimed here.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Fix permission parser source checker for wrapped helper call
 
 - Exact-head MiniUPnP run #51445531091 on 79768899f8642659d850a67385af1a2a91360673 passed config compile/runtime/source checks and permission parser GNU89 ASan/UBSan compile/runtime. Its final permission source/caller checker failed because the checker expected the CIDR helper call and argument on one physical line, while production source deliberately wraps the call.
