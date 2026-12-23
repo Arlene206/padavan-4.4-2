@@ -1914,8 +1914,8 @@ include_webstr_filter(FILE *fp, int num_entries)
 		 * so would publish a ruleset with part of the configured reject list
 		 * missing. Abort staging and retain the previous firewall table.
 		 */
-		value_status = firewall_url_filter_value_status(
-			filterstr, sizeof(url_list));
+		value_status = firewall_url_filter_normalized_value_status(
+			filter_value, filterstr, sizeof(url_list));
 		if (value_status != 0) {
 			errno = value_status;
 			return firewall_url_filter_read_failure(i);

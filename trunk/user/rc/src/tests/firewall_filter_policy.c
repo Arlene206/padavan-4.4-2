@@ -83,6 +83,23 @@ main(void)
 	assert(firewall_url_filter_value_status(NULL, 256) == EINVAL);
 	assert(firewall_url_filter_value_status("example.com", 0) == EINVAL);
 
+	/* Empty UI rows are no-ops; a scheme-only nonempty URL is malformed. */
+	assert(firewall_url_filter_normalized_value_status("", "", 256) == 0);
+	assert(firewall_url_filter_normalized_value_status(
+		"example.com", "example.com", 256) == 0);
+	assert(firewall_url_filter_normalized_value_status(
+		"http://example.com", "example.com", 256) == 0);
+	assert(firewall_url_filter_normalized_value_status(
+		"https://example.com", "example.com", 256) == 0);
+	assert(firewall_url_filter_normalized_value_status(
+		"http://", "", 256) == EINVAL);
+	assert(firewall_url_filter_normalized_value_status(
+		"https://", "", 256) == EINVAL);
+	assert(firewall_url_filter_normalized_value_status(
+		"https://example.com", "example.com", 0) == EINVAL);
+	assert(firewall_url_filter_normalized_value_status(
+		NULL, "", 256) == EINVAL);
+
 	assert(firewall_icmp_type_is_safe("0"));
 	assert(firewall_icmp_type_is_safe("8"));
 	assert(firewall_icmp_type_is_safe("255"));

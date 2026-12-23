@@ -1,3 +1,13 @@
+## 2026-12-23 — Reject nonempty scheme-only URL filter entries
+
+- Review of the new fail-closed URL keyword validation found a normalization edge case: `include_webstr_filter()` strips a leading `http://`/`https://` before checking the value. A stored nonempty entry such as `https://` therefore became empty, passed the empty-row policy and was silently skipped.
+- Added `firewall_url_filter_normalized_value_status()`: genuinely empty UI rows remain no-ops, valid scheme-prefixed domains are accepted, but a nonempty original value that normalizes to empty returns `EINVAL`. The production builder now uses the helper before reaching the zero-length no-op branch.
+- Added GNU89 regression assertions for empty input, valid http/https normalization, scheme-only inputs and invalid capacity/arguments. Updated Firewall Startup Stability and HTTPD source contracts.
+- Parent main: `124b33ffe92e4f4737b7860f74aa3d9766274749`. Exact-head source, regression and firmware validation are required; no runtime or hardware result is claimed yet.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Align HTTPD firewall URL checker with fail-closed policy
 
 - Exact-head HTTPD Authentication and Security run #51451612219 on `aff5b016ce1e6b6d29e23dfe23b9ac1b59d9697a` failed at the shared Python source checker line 945. The checker still required the old direct `firewall_url_filter_value_is_safe(filterstr)` branch; production had moved to the new status-returning API to reject malformed or oversized URL reject-list entries and abort staged rule publication.

@@ -5858,13 +5858,15 @@ jobs:
           print("BusyBox bounded archive extraction symlink-parent guard: OK")
 
           # URL values are written into quoted iptables-restore rules.
-          assert "firewall_url_filter_value_status(" in firewall
+          assert "firewall_url_filter_normalized_value_status(" in firewall
           assert "firewall_url_filter_value_status" in firewall_policy
-          assert "firewall_url_filter_value_status" in firewall_test
+          assert "firewall_url_filter_value_status" in firewall_policy
+          assert "firewall_url_filter_normalized_value_status" in firewall_policy
+          assert "firewall_url_filter_normalized_value_status" in firewall_test
           firewall_start = firewall.index("include_webstr_filter(FILE *fp, int num_entries)")
           firewall_end = firewall.index(chr(10) + "static int" + chr(10) + "include_lw_filter", firewall_start)
           url_filter = firewall[firewall_start:firewall_end]
-          value_status = url_filter.index("value_status = firewall_url_filter_value_status(")
+          value_status = url_filter.index("value_status = firewall_url_filter_normalized_value_status(")
           value_error = url_filter.index("if (value_status != 0)", value_status)
           value_errno = url_filter.index("errno = value_status;", value_error)
           value_fail = url_filter.index("return firewall_url_filter_read_failure(i);", value_errno)
@@ -5876,6 +5878,7 @@ jobs:
           assert rule_write >= 0 and value_status < value_error < value_errno < value_fail < value_length < value_append < rule_write
           assert "*p < 0x20" in firewall_policy and "*p == 0x7f" in firewall_policy
           assert "return E2BIG;" in firewall_policy and "return EINVAL;" in firewall_policy
+          assert "original_value[0] && !normalized_value[0]" in firewall_policy
           print("Firewall URL pattern config-injection guard: OK")
 
           # filter_lw_icmp_x is copied from NVRAM into --icmp-type tokens.

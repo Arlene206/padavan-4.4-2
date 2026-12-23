@@ -82,6 +82,23 @@ firewall_url_filter_value_status(const char *value, size_t destination_size)
 	return 0;
 }
 
+/*
+ * A blank UI row remains a no-op, but a non-empty scheme-only value such as
+ * "https://" must not be mistaken for a blank row after prefix normalization.
+ */
+static int
+firewall_url_filter_normalized_value_status(const char *original_value,
+					    const char *normalized_value,
+					    size_t destination_size)
+{
+	if (!original_value || !normalized_value || !destination_size)
+		return EINVAL;
+	if (original_value[0] && !normalized_value[0])
+		return EINVAL;
+	return firewall_url_filter_value_status(normalized_value,
+						destination_size);
+}
+
 /* ICMP type-list entries are numeric values in the range 0..255. */
 static int
 firewall_icmp_type_is_safe(const char *value)

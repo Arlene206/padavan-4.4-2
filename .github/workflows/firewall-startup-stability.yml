@@ -1051,14 +1051,19 @@ jobs:
           assert "for (i = 0; i < num_entries; ++i)" in url_builder
           assert 'foreach_x("url_num_x")' not in url_builder
           assert 'firewall_read_indexed_string_setting("url_keyword_x", i,' in url_builder
-          assert "firewall_url_filter_value_status(" in url_builder
-          assert "value_status = firewall_url_filter_value_status(" in url_builder
+          assert "firewall_url_filter_normalized_value_status(" in url_builder
+          assert "value_status = firewall_url_filter_normalized_value_status(" in url_builder
+          normalized_status = url_builder.index("value_status = firewall_url_filter_normalized_value_status(")
+          normalized_error = url_builder.index("if (value_status != 0)", normalized_status)
+          normalized_length = url_builder.index("url_length = strlen(filterstr);", normalized_error)
+          assert normalized_status < normalized_error < normalized_length
           assert "errno = value_status;" in url_builder
           assert "return firewall_url_filter_read_failure(i);" in url_builder
           assert "if (url_length < 1)" in url_builder
           assert "url_length >= sizeof(url_list)" not in url_builder
           assert "firewall_url_filter_value_status" in filter_policy
-          assert "firewall_url_filter_value_status" in filter_test
+          assert "firewall_url_filter_normalized_value_status" in filter_policy
+          assert "firewall_url_filter_normalized_value_status" in filter_test
           assert "== E2BIG" in filter_test
           assert "== EINVAL" in filter_test
           assert "static int" + chr(10) + "ip6t_filter_rules(char *man_if" in firewall_source
