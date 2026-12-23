@@ -1,3 +1,12 @@
+## 2026-12-23 nft cache errno checker source selector fix
+
+- Parent main: `4bbd460f34fcd17f2b9c4d2bf37fd9c06a6e5a4e`; this checker-only repair: THIS COMMIT.
+- Exact parent config #51391797138 and nft callback #51391796652 both reached the new cache checker and failed at the newly added follow-up assertions, not in C compilation or runtime policy tests. The checker attempted to extract `update_portmapping_desc_timestamp()`, `update_portmapping()`, and `delete_redirect_and_filter_rules_ex()` from `nftnlrdr_misc.c`, but these functions are in `nftnlrdr.c` (the script's `CONSUMERS` source). Updated all three selectors to use the correct source.
+- The preceding stale NLMSG_DONE log expectation is also corrected in parent `4bbd460f34fcd17f2b9c4d2bf37fd9c06a6e5a4e`. That parent’s GNU89/ASan/UBSan cache-policy test, builder OOM tests, full native nft target, and all earlier nft source-contract checks passed; only these checker assertions blocked the two workflows.
+- Next: check exact-SHA config + nft callback again; then require the new cache errno assertions to pass before further code changes.
+
+---
+
 ## 2026-12-23 nft cache errno propagation + checker correction
 
 - Parent main: `a014a267eab590e9d8fc989d491859247b702c72`; this atomic caller/checker follow-up: THIS COMMIT.

@@ -190,7 +190,7 @@ assert "return NULL;" in range_body
 
 # Mutation paths retain the cache-refresh failure across local cleanup/rollback.
 timestamp_update = " ".join(function_body(
-    MISC, "update_portmapping_desc_timestamp("
+    CONSUMERS, "update_portmapping_desc_timestamp("
 ).split())
 timestamp_failure = timestamp_update[timestamp_update.index("if (!nft_cache_is_valid())"):
                                      timestamp_update.index("LIST_FOREACH(p, &head, entry)")]
@@ -199,7 +199,7 @@ assert "free(timestamp_entry);" in timestamp_failure
 assert "errno = saved_errno;" in timestamp_failure
 
 port_update = " ".join(function_body(
-    MISC, "update_portmapping(const char *ifname,"
+    CONSUMERS, "update_portmapping(const char *ifname,"
 ).split())
 port_failure = port_update[port_update.index("if (!nft_cache_is_valid())"):
                            port_update.index("LIST_FOREACH(p, &head, entry)")]
@@ -208,7 +208,7 @@ assert "free(timestamp_entry);" in port_failure
 assert "errno = saved_errno;" in port_failure
 
 delete_mutations = " ".join(function_body(
-    MISC, "delete_redirect_and_filter_rules_ex("
+    CONSUMERS, "delete_redirect_and_filter_rules_ex("
 ).split())
 assert delete_mutations.count("if (!nft_cache_is_valid())") == 3
 assert "if (errno == 0) errno = EIO;" in delete_mutations
