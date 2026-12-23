@@ -1,3 +1,13 @@
+## 2026-12-23 nft cache errno propagation + checker correction
+
+- Parent main: `a014a267eab590e9d8fc989d491859247b702c72`; this atomic caller/checker follow-up: THIS COMMIT.
+- Exact parent #51391267051 config regression and #51391267056 nft callback both failed only in `scripts/check_miniupnpd_nft_cache.py`: the script still required the removed inline message `nft rule dump ended without NLMSG_DONE`. The new common failure handler instead records operation `missing NLMSG_DONE`. All cache-policy GNU89/ASan/UBSan tests, builder OOM harness, compatibility checker, output checker and callback ownership checker passed; the full native nftables miniupnpd target also built successfully before that static assertion.
+- Updated the checker to expect the new operation-based log and fallback-only EIO guards. More importantly, every `nftnlrdr.c` cache consumer now preserves the specific errno set by `nft_cache_refresh_failed()`, using EIO only when errno is unset. The two timestamp update functions save/restore errno around freeing their pending timestamp entry; delete rollback paths retain the original refresh error.
+- Exact Actions for THIS COMMIT must rerun both config and nft callback workflows. No hardware/runtime test is claimed.
+- Next: require both exact-SHA workflows to PASS, then continue with the next independent MiniUPnP correctness slice.
+
+---
+
 ## 2026-12-23 nft cache refresh failures now fail closed
 
 - Parent main: `d5315719481aee15db8ff5ec3939f62496b9b97c`; this atomic source/test/checker commit: THIS COMMIT.

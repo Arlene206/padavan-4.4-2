@@ -194,14 +194,16 @@ update_portmapping_desc_timestamp(const char *ifname,
 	char handle[32];
 	struct nft_rule *replacement;
 	struct miniupnpd_nft_redirect_timestamp *timestamp_entry;
+	int saved_errno;
 
 	timestamp_entry = miniupnpd_nft_timestamp_prepare(eport, proto, timestamp);
 	if (timestamp_entry == NULL)
 		return -1;
 	reflesh_nft_cache(NFPROTO_IPV4);
 	if (!nft_cache_is_valid()) {
+		saved_errno = errno ? errno : EIO;
 		free(timestamp_entry);
-		errno = EIO;
+		errno = saved_errno;
 		return -1;
 	}
 	LIST_FOREACH(p, &head, entry) {
@@ -253,8 +255,9 @@ update_portmapping(const char *ifname, unsigned short eport, int proto,
 		return -1;
 	reflesh_nft_cache(NFPROTO_IPV4);
 	if (!nft_cache_is_valid()) {
+		saved_errno = errno ? errno : EIO;
 		free(timestamp_entry);
-		errno = EIO;
+		errno = saved_errno;
 		return -1;
 	}
 	LIST_FOREACH(p, &head, entry) {
@@ -361,7 +364,8 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
 		*primary_removed = 0;
 	reflesh_nft_cache(NFPROTO_IPV4);
 	if (!nft_cache_is_valid()) {
-		errno = EIO;
+		if (errno == 0)
+			errno = EIO;
 		return -1;
 	}
 
@@ -406,7 +410,8 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
 
 		reflesh_nft_cache(NFPROTO_IPV4);
 		if (!nft_cache_is_valid()) {
-			errno = EIO;
+			if (errno == 0)
+				errno = EIO;
 			goto rollback_nat;
 		}
 		LIST_FOREACH(p, &head, entry) {
@@ -435,10 +440,13 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
 	/* Refresh after NAT/filter mutations before walking the peer SNAT chain. */
 	reflesh_nft_cache(NFPROTO_IPV4);
 	if (!nft_cache_is_valid()) {
-		errno = EIO;
+		if (errno == 0)
+			errno = EIO;
 		if (nat_rule != NULL)
 			goto rollback_nat;
+		saved_errno = errno;
 		free(description);
+		errno = saved_errno;
 		return -1;
 	}
 	LIST_FOREACH(p, &head, entry) {
@@ -513,7 +521,8 @@ get_peer_rule_by_index(int index,
         d_printf(("get_peer_rule_by_index()\n"));
 	reflesh_nft_cache(NFPROTO_IPV4);
 	if (!nft_cache_is_valid()) {
-		errno = EIO;
+		if (errno == 0)
+			errno = EIO;
 		return -1;
 	}
 	if (peer_cache == NULL) {
@@ -608,7 +617,8 @@ get_redirect_rule_by_index(int index,
         d_printf(("get_redirect_rule_by_index()\n"));
 	reflesh_nft_cache(NFPROTO_IPV4);
 	if (!nft_cache_is_valid()) {
-		errno = EIO;
+		if (errno == 0)
+			errno = EIO;
 		return -1;
 	}
 	if (redirect_cache == NULL) {
@@ -680,7 +690,8 @@ get_nat_redirect_rule(const char * nat_chain_name, const char * ifname,
         d_printf(("get_nat_redirect_rule()\n"));
 	reflesh_nft_cache(NFPROTO_IPV4);
 	if (!nft_cache_is_valid()) {
-		errno = EIO;
+		if (errno == 0)
+			errno = EIO;
 		return -1;
 	}
 
@@ -739,7 +750,8 @@ get_portmappings_in_range(unsigned short startport, unsigned short endport,
 	*number = 0;
 	reflesh_nft_cache(NFPROTO_IPV4);
 	if (!nft_cache_is_valid()) {
-		errno = EIO;
+		if (errno == 0)
+			errno = EIO;
 		return NULL;
 	}
 	capacity = 128;
@@ -809,7 +821,8 @@ list_redirect_rule(const char * ifname)
 
 	reflesh_nft_cache(NFPROTO_IPV4);
 	if (!nft_cache_is_valid()) {
-		errno = EIO;
+		if (errno == 0)
+			errno = EIO;
 		return -1;
 	}
 

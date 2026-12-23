@@ -86,7 +86,7 @@ assert "nl = NULL" in refresh
 assert "if (ret == MNL_CB_STOP)" in refresh
 assert "dump_complete = 1" in refresh
 assert "if (!dump_complete)" in refresh
-assert "nft rule dump ended without NLMSG_DONE" in refresh
+assert '"missing NLMSG_DONE"' in refresh
 assert "errno = 0;" in refresh
 assert refresh.index("clear_nft_cache_views();") < refresh.index("clear_nft_rule_list();")
 assert refresh.index("dump_complete = 0;") < refresh.index("mnl_socket_recvfrom(nl, buf, sizeof(buf))")
@@ -177,7 +177,7 @@ for signature, failure, first_use in (
     valid_at = body.index("if (!nft_cache_is_valid())")
     use_at = body.index(first_use)
     assert refresh_at < valid_at < use_at, signature
-    assert "errno = EIO;" in body, signature
+    assert "if (errno == 0) errno = EIO;" in body, signature
     assert failure in body[valid_at:use_at], signature
 
 range_body = " ".join(function_body(
@@ -186,6 +186,33 @@ range_body = " ".join(function_body(
 assert "*number = 0;" in range_body
 assert "return NULL;" in range_body
 
+
+
+# Mutation paths retain the cache-refresh failure across local cleanup/rollback.
+timestamp_update = " ".join(function_body(
+    MISC, "update_portmapping_desc_timestamp("
+).split())
+timestamp_failure = timestamp_update[timestamp_update.index("if (!nft_cache_is_valid())"):
+                                     timestamp_update.index("LIST_FOREACH(p, &head, entry)")]
+assert "saved_errno = errno ? errno : EIO;" in timestamp_failure
+assert "free(timestamp_entry);" in timestamp_failure
+assert "errno = saved_errno;" in timestamp_failure
+
+port_update = " ".join(function_body(
+    MISC, "update_portmapping(const char *ifname,"
+).split())
+port_failure = port_update[port_update.index("if (!nft_cache_is_valid())"):
+                           port_update.index("LIST_FOREACH(p, &head, entry)")]
+assert "saved_errno = errno ? errno : EIO;" in port_failure
+assert "free(timestamp_entry);" in port_failure
+assert "errno = saved_errno;" in port_failure
+
+delete_mutations = " ".join(function_body(
+    MISC, "delete_redirect_and_filter_rules_ex("
+).split())
+assert delete_mutations.count("if (!nft_cache_is_valid())") == 3
+assert "if (errno == 0) errno = EIO;" in delete_mutations
+assert "saved_errno = errno ? errno : EIO;" in delete_mutations
 
 # Propagate an invalid firewall snapshot through the shared mapping wrappers.
 assert "UPNP_REDIRECTION_INFO_BACKEND_ERROR (-4)" in REDIRECT_HEADER
