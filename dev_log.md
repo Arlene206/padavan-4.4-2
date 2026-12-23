@@ -1,3 +1,14 @@
+## 2026-12-23 — Enforce mandatory protocol and internal port in PCP PEER
+
+- RFC 6887 §12.1 says PEER protocol, internal port, and remote peer port MUST NOT be zero. The generic MAP-compatible protocol-zero rule allowed the PEER corner case with both protocol and internal port zero; nonzero protocol with internal port zero also passed.
+- Extended the opcode-scoped PEER request guard to reject any zero mandatory tuple field with MALFORMED_REQUEST before address validation or mapping mutation. MAP's existing all-protocol/zero-internal-port behavior remains unchanged.
+- Added production-validator GNU89 ASan/UBSan cases for protocol=0/internal_port=0, internal_port=0, and preserved MAP all-protocol semantics. The source checker now requires all three guards and runtime cases.
+- Parent main SHA: `8f7cce4e50f04f53294586152b11019e091cc5a0`. Exact parent actions are still running; this follow-up is independently covered by its own exact-head Actions.
+- Exact-head Actions have not run yet.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject zero remote-peer port in PCP PEER requests
 
 - RFC 6887 §12.1 requires the PEER Remote Peer Port to be nonzero. `ValidatePCPMsg()` previously accepted a zero peer port, allowing malformed PEER requests to continue into mapping creation.

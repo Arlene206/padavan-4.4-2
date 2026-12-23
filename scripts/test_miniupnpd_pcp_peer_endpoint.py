@@ -293,6 +293,39 @@ static void test_peer_remote_port_zero_is_rejected(void)
     assert(errno == EINVAL);
 }
 
+static void test_peer_zero_protocol_and_internal_port_are_rejected(void)
+{
+    struct in6_addr internal, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_validation_info(&info, &internal, &suggested);
+    info.protocol = 0;
+    info.int_port = 0;
+
+    errno = 0;
+    assert(ValidatePCPMsg(&info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_REQUEST);
+    assert(errno == EINVAL);
+}
+
+static void test_peer_zero_internal_port_is_rejected(void)
+{
+    struct in6_addr internal, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_validation_info(&info, &internal, &suggested);
+    info.int_port = 0;
+
+    errno = 0;
+    assert(ValidatePCPMsg(&info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_REQUEST);
+    assert(errno == EINVAL);
+}
+
 static void test_peer_nonzero_remote_port_is_accepted(void)
 {
     struct in6_addr internal, suggested;
@@ -307,6 +340,22 @@ static void test_peer_nonzero_remote_port_is_accepted(void)
     assert(info.result_code == PCP_SUCCESS);
     assert(info.peer_port == 443);
     assert(info.desc[0] != 0);
+}
+
+static void test_map_all_protocols_with_zero_internal_port_remains_valid(void)
+{
+    struct in6_addr internal, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_validation_info(&info, &internal, &suggested);
+    info.opcode = PCP_OPCODE_MAP;
+    info.protocol = 0;
+    info.int_port = 0;
+
+    assert(ValidatePCPMsg(&info) == 1);
+    assert(info.result_code == PCP_SUCCESS);
 }
 
 static void test_map_zero_peer_port_is_not_rejected(void)
@@ -578,7 +627,10 @@ static void test_zero_suggested_port_uses_internal_port_on_clean_miss(void)
 int main(void)
 {
     test_peer_remote_port_zero_is_rejected();
+    test_peer_zero_protocol_and_internal_port_are_rejected();
+    test_peer_zero_internal_port_is_rejected();
     test_peer_nonzero_remote_port_is_accepted();
+    test_map_all_protocols_with_zero_internal_port_remains_valid();
     test_map_zero_peer_port_is_not_rejected();
     test_ipv4_conntrack_hit_replaces_suggested_address_and_port();
     test_ipv6_internal_nat_backend_is_rejected();
