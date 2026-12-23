@@ -57,6 +57,10 @@ def body(source: str, marker: str) -> str:
 
 parser = body(SOURCE, "parselanaddr(struct lan_addr_s * lan_addr, const char * str)")
 compact = "".join(parser.split())
+assert "while(*p&&*p!='/'&&!isspace((unsignedchar)*p))" in compact
+assert "if(!isdigit((unsignedchar)str[0])" in compact
+assert "while(*p&&isdigit((unsignedchar)*p))" in compact
+assert "while(*p&&(*p=='.'||isdigit((unsignedchar)*p)))" in compact
 assert "while(p[n]&&!isspace((unsignedchar)p[n]))" in compact
 assert "if(n>(int)sizeof(lan_addr->ext_ip_str)-1)gotoparselan_error;" in compact
 assert "if(!inet_aton(lan_addr->ext_ip_str,&lan_addr->ext_ip_addr))" in compact
@@ -68,6 +72,8 @@ for case in (
     "test_invalid_external_ipv4_is_rejected",
     "test_oversized_external_ipv4_is_rejected",
     "test_unexpected_trailing_token_is_rejected",
+    "test_high_bit_lan_prefix_byte_is_safe_for_ctype",
+    "test_high_bit_mask_byte_is_safe_for_ctype",
     "test_high_bit_external_byte_is_safe_for_ctype",
 ):
     assert case in RUNNER, case

@@ -939,10 +939,10 @@ parselanaddr(struct lan_addr_s * lan_addr, const char * str)
 
 	memset(lan_addr, 0, sizeof(struct lan_addr_s));
 	p = str;
-	while(*p && *p != '/' && !isspace(*p))
+	while(*p && *p != '/' && !isspace((unsigned char)*p))
 		p++;
 	n = p - str;
-	if(!isdigit(str[0]) && n < (int)sizeof(lan_addr->ifname))
+	if(!isdigit((unsigned char)str[0]) && n < (int)sizeof(lan_addr->ifname))
 	{
 		/* not starting with a digit : suppose it is an interface name */
 		memcpy(lan_addr->ifname, str, n);
@@ -972,12 +972,12 @@ parselanaddr(struct lan_addr_s * lan_addr, const char * str)
 	if(*p == '/')
 	{
 		const char * q = ++p;
-		while(*p && isdigit(*p))
+		while(*p && isdigit((unsigned char)*p))
 			p++;
 		if(*p=='.')
 		{
 			/* parse mask in /255.255.255.0 format */
-			while(*p && (*p=='.' || isdigit(*p)))
+			while(*p && (*p=='.' || isdigit((unsigned char)*p)))
 				p++;
 			n = p - q;
 			if(n>15)

@@ -145,6 +145,20 @@ static void test_unexpected_trailing_token_is_rejected(void)
     assert(parselanaddr(&lan, "192.0.2.1/24 198.51.100.9 extra") == -1);
 }
 
+static void test_high_bit_lan_prefix_byte_is_safe_for_ctype(void)
+{
+    struct lan_addr_s lan;
+
+    assert(parselanaddr(&lan, "192.0.2.1/24 \377lan") == -1);
+}
+
+static void test_high_bit_mask_byte_is_safe_for_ctype(void)
+{
+    struct lan_addr_s lan;
+
+    assert(parselanaddr(&lan, "192.0.2.1/255.255.\377.0 198.51.100.9") == -1);
+}
+
 static void test_high_bit_external_byte_is_safe_for_ctype(void)
 {
     struct lan_addr_s lan;
@@ -159,6 +173,8 @@ int main(void)
     test_invalid_external_ipv4_is_rejected();
     test_oversized_external_ipv4_is_rejected();
     test_unexpected_trailing_token_is_rejected();
+    test_high_bit_lan_prefix_byte_is_safe_for_ctype();
+    test_high_bit_mask_byte_is_safe_for_ctype();
     test_high_bit_external_byte_is_safe_for_ctype();
     puts("MiniUPnP multi-external LAN address parser regression: PASS");
     return 0;
