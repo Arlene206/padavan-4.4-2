@@ -96,44 +96,42 @@ getifaddr(const char * ifname, char * buf, int len,
 	/* Works for all address families (both ip v4 and ip v6) */
 	struct ifaddrs * ifap;
 	struct ifaddrs * ife;
+	int found = 0;
 
-	if(!ifname || ifname[0]=='\0')
+	if(!ifname || ifname[0]=='\\0')
 		return -1;
 	if(getifaddrs(&ifap)<0)
 	{
 		syslog(LOG_DEBUG, "getifaddrs: %m");
 		return -1;
 	}
-	for(ife = ifap; ife; ife = ife->ifa_next)
+	for(ife = ifap; ife && !found; ife = ife->ifa_next)
 	{
 		/* skip other interfaces if one was specified */
-		if(ifname && (0 != strcmp(ifname, ife->ifa_name)))
+		if(ifname && (ife->ifa_name == NULL || 0 != strcmp(ifname, ife->ifa_name)))
 			continue;
-		if(ife->ifa_addr == NULL)
+		if(ife->ifa_addr == NULL || ife->ifa_addr->sa_family != AF_INET)
 			continue;
-		switch(ife->ifa_addr->sa_family)
+		if(mask && (ife->ifa_netmask == NULL ||
+		            ife->ifa_netmask->sa_family != AF_INET))
+			continue;
+		if(buf &&
+		   !inet_ntop(AF_INET,
+		              &((struct sockaddr_in *)ife->ifa_addr)->sin_addr,
+		              buf, len))
 		{
-		case AF_INET:
-			if(buf)
-			{
-				inet_ntop(ife->ifa_addr->sa_family,
-				          &((struct sockaddr_in *)ife->ifa_addr)->sin_addr,
-				          buf, len);
-			}
-			if(addr) *addr = ((struct sockaddr_in *)ife->ifa_addr)->sin_addr;
-			if(mask) *mask = ((struct sockaddr_in *)ife->ifa_netmask)->sin_addr;
-			break;
-/*
-		case AF_INET6:
-			inet_ntop(ife->ifa_addr->sa_family,
-			          &((struct sockaddr_in6 *)ife->ifa_addr)->sin6_addr,
-			          buf, len);
-*/
+			syslog(LOG_ERR, "inet_ntop(): %m");
+			continue;
 		}
+		if(addr)
+			*addr = ((struct sockaddr_in *)ife->ifa_addr)->sin_addr;
+		if(mask)
+			*mask = ((struct sockaddr_in *)ife->ifa_netmask)->sin_addr;
+		found = 1;
 	}
 	freeifaddrs(ifap);
 
-	return 0;
+	return (found ? 0 : -1);
 #endif
 }
 
