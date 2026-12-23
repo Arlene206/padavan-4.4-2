@@ -540,9 +540,6 @@ get_redirect_rule_by_index(int index,
 /* get_peer_rule_by_index()
  * return -1 when the rule was not found */
 int
-/* get_peer_rule_by_index()
- * return -1 when the rule was not found */
-int
 get_peer_rule_by_index(int index,
                            char * ifname, unsigned short * eport,
                            char * iaddr, int iaddrlen, unsigned short * iport,

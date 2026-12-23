@@ -1,3 +1,10 @@
+## 2026-12-23 — Correct IPTC peer getter declaration boundary
+
+- A post-commit source inspection caught a duplicated comment/return-type prefix around `get_peer_rule_by_index()` introduced while replacing the getter body. Removed the duplicate declaration prefix before relying on compile validation.
+- Added a source-contract assertion against the malformed duplicated prefix. Exact-head config/native/firmware Actions must validate the corrected SHA; the prior PCP error-propagation behavior is unchanged.
+
+---
+
 ## 2026-12-23 — Preserve PCP PEER deletion and lookup failures
 
 - `DeletePCPPeer()` previously returned after a failed firewall delete without changing the default PCP result code, so clients could receive PCP_SUCCESS even though their mapping remained. The indexed peer walk also treated every getter failure as an ordinary end-of-list.

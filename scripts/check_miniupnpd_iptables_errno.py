@@ -32,6 +32,7 @@ for signature, last in (("get_nat_redirect_rule(", True),
     assert content.index("errno = ENOENT;") < content.rindex("return r;")
 
 peer_getter = body("get_peer_rule_by_index(")
+assert "\nint\n/* get_peer_rule_by_index()" not in SOURCE
 assert peer_getter.index("errno = 0;") < peer_getter.index('iptc_init("nat")')
 assert "lookup_errno = errno ? errno : EIO;" in peer_getter
 assert "lookup_errno = errno ? errno : ENOENT;" in peer_getter
