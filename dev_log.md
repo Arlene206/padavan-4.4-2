@@ -1,3 +1,14 @@
+## 2026-12-23 — Reject zero remote-peer port in PCP PEER requests
+
+- RFC 6887 §12.1 requires the PEER Remote Peer Port to be nonzero. `ValidatePCPMsg()` previously accepted a zero peer port, allowing malformed PEER requests to continue into mapping creation.
+- Added an opcode-scoped validation guard that returns MALFORMED_REQUEST before external-address validation or any mapping/firewall mutation. MAP requests are unaffected.
+- Extended the GNU89 ASan/UBSan production-function harness to compile the actual `ValidatePCPMsg()` alongside the production PEER NAT caller. Runtime cases cover zero-port rejection, valid nonzero PEER acceptance, and MAP isolation. The source checker enforces the validation order and errno preservation.
+- Parent main SHA: `a2fdce69dd3dfc60c18318eaf0f37c91e0604351`. Local execution was unavailable because the environment could not resolve github.com for a checkout; the exact-SHA GitHub Actions run is required for validation.
+- Exact-head Actions have not run yet.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Correct PCP endpoint test's unchanged-pointer expectation
 
 - Exact c680b214 config run #51413712900 passed the new shared helper's unspecified IPv4/IPv6 endpoint tests, then failed the production PCP PEER caller harness at an incorrect assertion. The test expected info.ext_ip == &info.ext_ip_storage, but the established init_info() fixture sets info.ext_ip = suggested; production rejection correctly leaves the original pointer unchanged.

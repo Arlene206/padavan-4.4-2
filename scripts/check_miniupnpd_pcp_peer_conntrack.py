@@ -48,6 +48,27 @@ def function_body(source, signature):
     raise AssertionError("unterminated function: " + signature)
 
 
+validator = function_body(PCP, "static int ValidatePCPMsg(")
+peer_port_guard_start = validator.index("#ifdef PCP_PEER")
+peer_port_guard_end = validator.index("#endif", peer_port_guard_start)
+peer_port_guard = validator[peer_port_guard_start:peer_port_guard_end]
+assert "pcp_msg_info->opcode == PCP_OPCODE_PEER" in peer_port_guard
+assert "pcp_msg_info->peer_port == 0" in peer_port_guard
+assert "PCP_ERR_MALFORMED_REQUEST" in peer_port_guard
+assert peer_port_guard.count("errno = EINVAL;") == 2
+assert peer_port_guard.index("errno = EINVAL;") < peer_port_guard.index("syslog(")
+assert peer_port_guard.index("syslog(") < peer_port_guard.rindex("errno = EINVAL;")
+assert peer_port_guard.index("return 0;") < validator.index("if (CheckExternalAddress(")
+
+endpoint_runner = (ROOT / "scripts/test_miniupnpd_pcp_peer_endpoint.py").read_text()
+assert 'extract_function("static int ValidatePCPMsg(")' in endpoint_runner
+for test_name in (
+    "test_peer_remote_port_zero_is_rejected();",
+    "test_peer_nonzero_remote_port_is_accepted();",
+    "test_map_zero_peer_port_is_not_rejected();",
+):
+    assert test_name in endpoint_runner
+
 peer = function_body(PCP, "static int CreatePCPPeer_NAT(")
 family_guard = peer.index(
     "if (intip.ss_family != AF_INET || peerip.ss_family != AF_INET)"

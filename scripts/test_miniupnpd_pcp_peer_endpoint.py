@@ -95,6 +95,15 @@ C_PRELUDE = r"""
 #define PCP_ERR_NO_RESOURCES 4
 #define PCP_ERR_NETWORK_FAILURE 8
 #define PCP_ERR_CANNOT_PROVIDE_EXTERNAL 11
+#define PCP_ERR_MALFORMED_REQUEST 12
+#define PCP_ERR_MALFORMED_OPTION 13
+#define PCP_ERR_ADDRESS_MISMATCH 14
+#define PCP_ERR_UNSUPP_OPTION 15
+#define PCP_OPCODE_MAP 1
+#define PCP_OPCODE_PEER 2
+#define PCP_PEER 1
+#define PCP_ALLOWTHIRDPARTYMASK 0
+#define GETFLAG(flag) 0
 
 typedef struct pcp_info {
     uint8_t version;
@@ -121,6 +130,24 @@ typedef struct pcp_info {
     int is_fw;
     char desc[64];
 } pcp_info_t;
+
+static int CheckExternalAddress(pcp_info_t *info)
+{
+    (void)info;
+    return 0;
+}
+
+static const char *inet_n46top(const struct in6_addr *address,
+                               char *buffer, size_t buffer_size)
+{
+    return inet_ntop(AF_INET6, address, buffer, buffer_size);
+}
+
+static const char *getPCPOpCodeStr(int opcode)
+{
+    (void)opcode;
+    return "PEER";
+}
 
 const char *ext_if_name = "wan-test";
 
@@ -235,6 +262,68 @@ int add_peer_redirect_rule2(const char *ifname, const char *rhost,
 
 
 C_TESTS = r"""
+static void init_validation_info(pcp_info_t *info,
+                                  const struct in6_addr *internal,
+                                  const struct in6_addr *suggested)
+{
+    memset(info, 0, sizeof(*info));
+    info->opcode = PCP_OPCODE_PEER;
+    info->protocol = IPPROTO_TCP;
+    info->int_port = 8080;
+    info->peer_port = 443;
+    info->int_ip = internal;
+    info->sender_ip = *internal;
+    info->mapped_ip = internal;
+    info->ext_ip = suggested;
+}
+
+static void test_peer_remote_port_zero_is_rejected(void)
+{
+    struct in6_addr internal, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_validation_info(&info, &internal, &suggested);
+    info.peer_port = 0;
+
+    errno = 0;
+    assert(ValidatePCPMsg(&info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_REQUEST);
+    assert(errno == EINVAL);
+}
+
+static void test_peer_nonzero_remote_port_is_accepted(void)
+{
+    struct in6_addr internal, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_validation_info(&info, &internal, &suggested);
+
+    errno = 0;
+    assert(ValidatePCPMsg(&info) == 1);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(info.peer_port == 443);
+    assert(info.desc[0] != 0);
+}
+
+static void test_map_zero_peer_port_is_not_rejected(void)
+{
+    struct in6_addr internal, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_validation_info(&info, &internal, &suggested);
+    info.opcode = PCP_OPCODE_MAP;
+    info.peer_port = 0;
+
+    assert(ValidatePCPMsg(&info) == 1);
+    assert(info.result_code == PCP_SUCCESS);
+}
+
 static void test_ipv4_conntrack_hit_replaces_suggested_address_and_port(void)
 {
     struct in6_addr internal, peer, suggested;
@@ -488,6 +577,9 @@ static void test_zero_suggested_port_uses_internal_port_on_clean_miss(void)
 
 int main(void)
 {
+    test_peer_remote_port_zero_is_rejected();
+    test_peer_nonzero_remote_port_is_accepted();
+    test_map_zero_peer_port_is_not_rejected();
     test_ipv4_conntrack_hit_replaces_suggested_address_and_port();
     test_ipv6_internal_nat_backend_is_rejected();
     test_mixed_ipv4_internal_ipv6_peer_is_rejected();
@@ -514,6 +606,7 @@ def main() -> None:
                 "static int CreatePCPPeer_NAT(",
                 "static void CreatePCPPeer(",
             ),
+            extract_function("static int ValidatePCPMsg("),
         )
     )
     with tempfile.TemporaryDirectory(prefix="miniupnpd-pcp-peer-endpoint-") as directory:

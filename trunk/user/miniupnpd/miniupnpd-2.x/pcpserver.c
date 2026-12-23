@@ -1267,6 +1267,22 @@ static int ValidatePCPMsg(pcp_info_t *pcp_msg_info)
 		return 0;
 	}
 
+#ifdef PCP_PEER
+	/*
+	 * RFC 6887 section 12.1 requires the remote peer port in a PEER
+	 * request to be nonzero. Reject malformed tuples before address checks
+	 * or any mapping-table/firewall operation can run.
+	 */
+	if (pcp_msg_info->opcode == PCP_OPCODE_PEER &&
+	    pcp_msg_info->peer_port == 0) {
+		pcp_msg_info->result_code = PCP_ERR_MALFORMED_REQUEST;
+		errno = EINVAL;
+		syslog(LOG_ERR, "PCP PEER: remote peer port must not be zero");
+		errno = EINVAL;
+		return 0;
+	}
+#endif
+
 	/* RFC 6887, section 8.2: MUST return address mismatch if NAT
 	 * in middle. */
 	if (memcmp(pcp_msg_info->int_ip,
