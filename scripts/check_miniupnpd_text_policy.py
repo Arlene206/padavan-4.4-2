@@ -104,9 +104,14 @@ assert "miniupnpd_lease_time_policy.h" in NATPMP
 assert "miniupnpd_lease_time_policy.h" in PCP
 assert "miniupnpd_lease_expiry_now" in LEASE_TIME_POLICY
 natpmp_handler = function_body(NATPMP, "void ProcessIncomingNATPMPPacket(")
-natpmp_expiry_guard = "miniupnpd_lease_expiry_now(lifetime, &timestamp)"
-assert natpmp_expiry_guard in natpmp_handler
-assert natpmp_handler.index(natpmp_expiry_guard) < natpmp_handler.index("while(resp[3] == 0)")
+# Positive-lifetime NAT-PMP creation/renewal delegates lease validation and
+# rollback to upnp_redirect(), avoiding a delete-first replacement gap.
+natpmp_redirect_call = "upnp_redirect(NULL, eport, senderaddrstr, iport,"
+assert natpmp_redirect_call in natpmp_handler
+assert "desc, lifetime);" in natpmp_handler[natpmp_handler.index(natpmp_redirect_call):]
+assert "miniupnpd_lease_expiry_now(lifetime, &timestamp)" not in natpmp_handler
+assert "upnp_redirect_internal(" not in natpmp_handler
+assert "_upnp_delete_redir(" not in natpmp_handler
 assert "timestamp = time(NULL) + lifetime" not in natpmp_handler
 pcp_peer_nat = function_body(PCP, "static int CreatePCPPeer_NAT(")
 pcp_map_nat = function_body(PCP, "static int CreatePCPMap_NAT(")
