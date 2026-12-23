@@ -1,3 +1,13 @@
+## 2026-12-23 — Correct the Aria2 applet checker scope
+
+- The first exact-head Aria2 workflow #51331320198 ran shell syntax successfully but failed in `check_aria2_process_identity.py` before the process regression. The checker searched for the explanatory comment inside a substring beginning at the function signature; the comment correctly precedes that signature.
+- Corrected the source-contract assertion to inspect the comment in the full production script, while retaining checks that the function uses BusyBox hexdump, never calls od, and the board config disables OD/enables HEXDUMP.
+- The Aria2 process regression was skipped by Actions after the checker failure; it has not yet passed. Rerun on this commit.
+- Parent main SHA: `0ea3e0912b940c981b55eb994fcb943e34a9542c`.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Use the BusyBox applet shipped by the firmware for Aria2 identity
 
 - Found a production applet mismatch in `aria_process_cmdline_matches()`: it called `od` unconditionally, but `trunk/configs/boards/busybox.config` explicitly disables `CONFIG_OD` while enabling `CONFIG_HEXDUMP`. On the actual firmware, a readable managed aria2c process therefore produced UNKNOWN identity because the helper executable was absent.

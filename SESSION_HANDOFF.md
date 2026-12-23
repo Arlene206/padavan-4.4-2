@@ -1,5 +1,5 @@
-<!-- SESSION-UPDATE-2026-12-23-R51 -->
-# 2026-12-23 Session Handoff (R51; Aria2 BusyBox cmdline applet mismatch fixed)
+<!-- SESSION-UPDATE-2026-12-23-R52 -->
+# 2026-12-23 Session Handoff (R52; Aria2 applet checker scope corrected)
 
 ## Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -14,7 +14,7 @@
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
-- Main at the start of this slice was `5e9367087fb58ba460d3870578324cfb053194f2`, a documentation descendant of product-source commit `207b19931c5e05a9045b03b02cb4a1e091626681`. This session's current atomic commit adds the Aria2 BusyBox applet alignment described below.
+- Main at the start of the Aria2 applet fix was `5e9367087fb58ba460d3870578324cfb053194f2`; the Aria2 production fix is commit `0ea3e0912b940c981b55eb994fcb943e34a9542c`. This checker-only correction is a direct child of `0ea3e091...`.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; owner-designated read-only. Never modify, delete, rename, recreate, rebase, merge or prune it.
 - Legacy PR #1 is closed and unmerged. Do not resume it or create another PR.
 - VPN ACL namespace guards: PPP rejects exact wildcard username `*` in `909c56b581cc2dda9f533d8295058b4bc0019031`; OpenVPN rejects reserved CCD fallback filename `DEFAULT` in `fdd154d86d7a8c7ab720e89d7f6e405c3b7a9be8`.
@@ -24,7 +24,7 @@
 - Before the next write, refresh live `main`, the current tree and each target blob SHA; current main may have gained further docs-only descendants after this checkpoint.
 
 ## Active task
-- Aria2 process identity had a real firmware compatibility defect: `aria_process_cmdline_matches()` called `od`, but `trunk/configs/boards/busybox.config` has `# CONFIG_OD is not set` and `CONFIG_HEXDUMP=y`. The managed daemon's readable `/proc/PID/cmdline` could therefore not be classified on firmware. This session's source change switches the byte capture to `hexdump -v -e '1/1 "%02x"'`; tests assert the exact command contract and the workflow watches the config path. Check the new exact-main Aria2 Actions before closing the slice.
+- Aria2 process identity had a real firmware compatibility defect: `aria_process_cmdline_matches()` called `od`, but `trunk/configs/boards/busybox.config` has `# CONFIG_OD is not set` and `CONFIG_HEXDUMP=y`. Commit `0ea3e091...` switches capture to `hexdump -v -e '1/1 "%02x"'`; the test validates argv through a host wrapper. Its first exact-head run #51331320198 passed shell syntax but failed the checker because a comment assertion was scoped inside the function body even though the comment precedes the signature. This correction moves that assertion to the full source scope; the lifecycle test has still not run on the new code.
 - DBDC run #51329004986 on product SHA `207b19931c5e05a9045b03b02cb4a1e091626681`: both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 passed the optional restore callback guard and were still in `Cross-build firmware` at the latest poll; RC/TRX verification and artifact upload were pending.
 - XY-C1 Firmware Validation #51329004730 on exact product SHA `207b199...` has now completed SUCCESS, including `Build XY-C1`, `Verify TRX output` and artifact upload. This L3 evidence applies to that exact SHA; it predates the current Aria2 source change.
 - Process lifecycle #51329004756 and NVRAM transaction boundary #51329005061 completed SUCCESS on `207b199...`; AI handoff #51329004746 and workflow-size guard #51329005225 also passed.
@@ -81,9 +81,9 @@
 - None of these checks proves physical hardware behavior. No local MIPS/uClibc build or physical-router L4 test is claimed.
 
 ## Exact first action for the next GPT
-1. Poll the new exact-main Aria2 executable-identity workflow. Require shell syntax, `check_aria2_process_identity.py` and the complete Aria2 lifecycle/PID-reuse regression to pass. If it fails, inspect the failing step/log and repair the implementation or assertion; do not treat the host hexdump double as a target BusyBox runtime test.
-2. Continue DBDC run #51329004986 on product SHA `207b19931c5e05a9045b03b02cb4a1e091626681`. Both JCG-Q10Pro and JCG-836PRO had passed the source guard and were still cross-building; require both cross-build, RC/TRX validation and artifact-upload steps to pass before claiming DBDC L3.
-3. XY-C1 #51329004730 on `207b199...` is already Build/TRX/artifact PASS. Check whether the new Aria2 script change causes an exact-new-SHA firmware-input build; claim its L3 only if new exact-SHA Build/TRX/artifact also passes. Physical-router L4 remains NOT VERIFIED.
+1. Poll the new exact-main Aria2 executable-identity workflow after checker-scope correction. Require shell syntax, `check_aria2_process_identity.py` and the complete Aria2 lifecycle/PID-reuse regression to pass. If it fails, inspect the failing step/log and repair the implementation or assertion; do not treat the host hexdump double as a target BusyBox runtime test.
+2. Repair the DBDC JCG-Q10Pro `stop_ftpsamba` unresolved symbol: guard the CLI dispatcher branch with `#if defined(USE_STORAGE)` because the command link is installed only under `STORAGE_ENABLED=y`, and the function object is omitted from no-storage product links. Then re-run the DBDC build. Check JCG-836PRO's in-progress leg; it showed legacy Automake 1.8.3 vs runner fallback 1.18.1 messages while building.
+3. XY-C1 #51329004730 on `207b199...` is already Build/TRX/artifact PASS. Exact new-source run #51331320191 on `0ea3e091...` is in progress at Build XY-C1; require its same-SHA Build/TRX/artifact to pass before claiming firmware L3 for the Aria2 change. Physical-router L4 remains NOT VERIFIED.
 4. Continue with a distinct caller-backed P1 defect after these checks. Do not repeat the bounded PID1, networkmap, DNSMasq, Inadyn, WDS/APCLI, WAN-stop, VPN reserved-name, xTun, IPTV, DDNSTO or IAPP reviews without new evidence. Before each write, refresh main/tree and target blobs, then use one complete Git tree, one atomic commit and a non-forced expected-SHA update.
 
 ## Verification boundary

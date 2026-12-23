@@ -62,7 +62,7 @@ cmdline_end = source.index("aria_process_identity_matches()", cmdline_start)
 cmdline_reader = source[cmdline_start:cmdline_end]
 assert 'aria_cmdline_dump=$(hexdump -v -e \'1/1 "%02x"\' "$aria_cmdline_path" 2>/dev/null)' in cmdline_reader
 assert "od -A n -v -t x1" not in cmdline_reader
-assert "via BusyBox hexdump" in cmdline_reader
+assert "firmware config ships hexdump but deliberately omits the separate od applet." in source
 assert "hexdump()" in test
 assert "Aria2 process identity uses firmware-enabled hexdump applet: PASS" in test
 assert 'aria_exe_identity_path=$(readlink "$aria_exe_identity_root/$aria_exe_identity_pid/exe" 2>/dev/null)' in source
