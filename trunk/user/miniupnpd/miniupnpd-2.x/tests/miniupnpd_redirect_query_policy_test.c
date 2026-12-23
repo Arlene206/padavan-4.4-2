@@ -117,15 +117,6 @@ test_natpmp_existing_mapping_retry_identity(void)
 }
 
 static void
-test_natpmp_existing_mapping_refresh_policy(void)
-{
-	assert(miniupnpd_natpmp_existing_mapping_needs_refresh(1, 0));
-	assert(miniupnpd_natpmp_existing_mapping_needs_refresh(1, 1234));
-	assert(miniupnpd_natpmp_existing_mapping_needs_refresh(0, 1234));
-	assert(!miniupnpd_natpmp_existing_mapping_needs_refresh(0, 0));
-}
-
-static void
 test_natpmp_delete_plan_grows_and_preserves_order(void)
 {
 	struct miniupnpd_natpmp_delete_plan plan;
@@ -221,7 +212,6 @@ main(void)
 	test_natpmp_delete_ownership_classification();
 	test_natpmp_optional_description_is_safe();
 	test_natpmp_existing_mapping_retry_identity();
-	test_natpmp_existing_mapping_refresh_policy();
 	test_natpmp_delete_plan_grows_and_preserves_order();
 	test_natpmp_delete_plan_attempts_every_mapping_after_failures();
 	test_natpmp_delete_plan_rejects_capacity_overflow();

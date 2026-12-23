@@ -94,13 +94,6 @@ miniupnpd_natpmp_existing_mapping_matches(
 	        strcmp(remote_host, "*") == 0);
 }
 
-/* Keep administrator-created permanent mappings permanent. */
-static inline int
-miniupnpd_natpmp_existing_mapping_needs_refresh(int natpmp_owned,
-                                                 unsigned int timestamp)
-{
-	return natpmp_owned || timestamp != 0;
-}
 
 /* Two-phase NAT-PMP lifetime-zero deletion plan. */
 struct miniupnpd_natpmp_delete_entry

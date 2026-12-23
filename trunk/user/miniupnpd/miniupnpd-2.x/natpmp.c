@@ -440,7 +440,6 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 				int mapping_lookup_errno;
 				unsigned short mapping_eport, mapping_iport;
 				int mapping_proto;
-				unsigned int mapping_timestamp;
 				char mapping_iaddr[16];
 				char mapping_desc[128];
 				char mapping_rhost[16];
@@ -462,7 +461,7 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 						&mapping_iport, &mapping_proto,
 						mapping_desc, sizeof(mapping_desc),
 						mapping_rhost, sizeof(mapping_rhost),
-						&mapping_timestamp, 0, 0);
+						0, 0, 0);
 					mapping_lookup_errno = errno;
 					if (mapping_lookup_result < 0) {
 						if (miniupnpd_redirect_query_is_backend_error(
@@ -509,8 +508,7 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 						       "NAT-PMP retry denied by permissions for port %hu",
 						       eport);
 						resp[3] = 2; /* Not Authorized/Refused */
-					} else if (miniupnpd_natpmp_existing_mapping_needs_refresh(
-						    existing_mapping_owned, mapping_timestamp)) {
+					} else if (existing_mapping_owned) {
 						/*
 						 * Preserve both the existing description and its
 						 * backend-specific wildcard remote-host spelling.

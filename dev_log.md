@@ -1,3 +1,13 @@
+## 2026-12-23 — Preserve finite non-NAT-PMP mapping leases during retry
+
+- Reviewing the new NAT-PMP retry path exposed an over-broad refresh condition: it treated any nonzero mapping timestamp as reason to call upnp_redirect(), which could replace a finite UPnP/admin mapping's original lease with the NAT-PMP client's requested lifetime and rewrite its description metadata.
+- The RFC retry response should reuse the existing external port without mutating unrelated administrative mappings. The caller now renews only entries explicitly owned by NAT-PMP (the stored description begins with the NAT-PMP prefix). Manual/UPnP mappings, whether finite or permanent, are left unchanged. Timestamp output is no longer requested.
+- Removed the unnecessary timestamp-based classifier; retained the existing description-ownership regression and strengthened the source checker to require the owner-only refresh branch and reject timestamp-based logic.
+- Parent 0f01be2 config #51400068005 PASS, nft #51400067794 PASS including the complete native nftables target build, and AI handoff #51400068081 PASS. All other bounded safety jobs had completed successfully except XY-C1 #51400067553 and NVRAM #51400068029, which remained in progress at last poll.
+- Exact-SHA config/nft revalidation is required for this correction. No firmware artifact or hardware validation is claimed.
+
+---
+
 ## 2026-12-23 — Recover existing NAT-PMP mappings on lost-acknowledgement retries
 
 - RFC 6886 §3.3 requires the gateway to return an existing mapping's assigned external port when the same internal address/protocol/port requests another mapping, including after its first acknowledgement was lost and the client retransmits the original suggested external port.

@@ -101,7 +101,6 @@ assert "return;" in inet_ntop_failure
 
 assert "miniupnpd_natpmp_description_is_owned" in POLICY
 assert "miniupnpd_natpmp_existing_mapping_matches" in POLICY
-assert "miniupnpd_natpmp_existing_mapping_needs_refresh" in POLICY
 assert "test_natpmp_existing_mapping_retry_identity" in (BASE / "tests/miniupnpd_redirect_query_policy_test.c").read_text()
 assert "test_natpmp_existing_mapping_refresh_policy" in (BASE / "tests/miniupnpd_redirect_query_policy_test.c").read_text()
 description_lookup = NATPMP.index(
@@ -148,7 +147,6 @@ renewal = NATPMP[renewal_start:renewal_end]
 renewal_compact = "".join(renewal.split())
 assert "get_redirect_rule_by_index(" in renewal
 assert "miniupnpd_natpmp_existing_mapping_matches(" in renewal
-assert "miniupnpd_natpmp_existing_mapping_needs_refresh(" in renewal
 assert "miniupnpd_redirect_query_is_backend_error(mapping_lookup_result,mapping_lookup_errno)" in renewal_compact
 assert "miniupnpd_natpmp_description_is_owned(mapping_desc)" in renewal_compact
 assert "mapping_iaddr[sizeof(mapping_iaddr)-1]='\\0';" in renewal_compact
@@ -158,6 +156,8 @@ assert renewal.index("get_redirect_rule_by_index(") < renewal.index("if(eport==0
 assert renewal.index("if(eport==0)") < renewal.index("while(resp[3] == 0)")
 existing = renewal[renewal.index("if (existing_mapping_found)"):renewal.index("} else if (resp[3] == 0)")]
 assert "check_upnp_rule_against_permissions(" in existing
+assert "else if (existing_mapping_owned)" in existing
+assert "mapping_timestamp" not in renewal
 assert "mapping_rhost[0] ? mapping_rhost : NULL" in existing
 assert "mapping_desc, lifetime);" in existing
 assert "resp[3] = 3" in existing

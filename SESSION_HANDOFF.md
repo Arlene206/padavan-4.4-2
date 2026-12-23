@@ -14,31 +14,31 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; active branch: main.
-- Current source base: 566af3b4c24d1e83c2dba64169a0dd642c16f4fd; this source/test/checker change advances main in one atomic commit.
+- Current source base: 0f01be2fd2dcb69845b3f5b20295fcda22f16fac; this is a follow-up lease-preservation correction to the NAT-PMP retry recovery commit.
 - Frozen backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807. Never modify it.
 - Follow AI_BOOTSTRAP_PROMPT.md and AI_DEVELOPMENT_PROTOCOL.md. Work on main only; no branches/PRs and no force pushes.
 
 ## Active task
 
-- RFC 6886 §3.3 requires a gateway to return an already-assigned external port when the same internal client/protocol/port requests another mapping, including a retransmission with the original suggested external port after an acknowledgement was lost.
-- The old positive-lifetime NAT-PMP path only attempted the suggested external port, so it could allocate a duplicate mapping. The current change first enumerates existing redirect entries; it matches the internal client IPv4 address, protocol, internal port and an unrestricted remote-host selector; then reuses the assigned external port. It rechecks current permissions. Existing leased/NAT-PMP-owned entries are refreshed through canonical upnp_redirect(), preserving the stored description and backend wildcard remote-host spelling. Permanent non-NAT-PMP mappings remain unchanged. Backend lookup failures and index overflow fail closed with Network Failure.
-- Added GNU89 policy regression coverage for same endpoint, wrong client/protocol/port, remote-host restrictions and refresh/permanent-entry classification. The source checker verifies scan ordering, buffer initialization, backend failure handling, permission rechecks and canonical refresh/allocation paths.
-- Parent 566af3b4c24d1e83c2dba64169a0dd642c16f4fd had AI handoff #51399144214 PASS; config and nft native callback passed on preceding source/checker SHA 3b7b423 (#51398757013 and #51398757555). Exact Actions for the present NAT-PMP source commit must still be checked.
-- On 3b7b423, HTTPD #51398756984 and UDP receive #51398757137 ultimately PASS. Network/lease #51398756937, 802.1x #51398757148, SSDP M-SEARCH #51398756991, NFQUEUE SSDP #51398757006, options parser #51398757001 and select bounds #51398756983 also PASS.
-- On 943fb85, XY-C1 #51398367713 was still running at last poll; NVRAM #51398367699 later PASS. Recheck the XY-C1 run to completion.
+- NAT-PMP §3.3 retry recovery was added in 0f01be2. It locates an existing redirect by internal client, protocol, internal port and wildcard remote-host selector, then returns the assigned external port after rechecking permission policy.
+- A focused follow-up review found that the first version refreshed every finite existing mapping, including finite UPnP/admin-created entries. That could silently replace an administrator's original lease with the NAT-PMP client's requested lifetime and update its metadata. Existing non-NAT-PMP mappings must be returned unchanged; only NAT-PMP-owned entries (identified by the NAT-PMP description prefix) are renewed.
+- This correction removes the timestamp-based refresh classifier and only calls canonical upnp_redirect() when the existing mapping is explicitly NAT-PMP-owned. Indexed lookup no longer requests the timestamp output. The existing ownership unit test already covers NAT-PMP vs non-NAT-PMP descriptions; the source checker now requires the owner-only refresh branch and forbids timestamp-based classification.
+- Parent 0f01be2 exact MiniUPnP config #51400068005 PASS (includes GNU89 ASan/UBSan redirect policy test and source checker), native nft callback #51400067794 PASS including complete native nftables miniupnpd target build, and AI handoff #51400068081 PASS. NFQUEUE #51400067863, options #51400067660, network/lease text #51400067869, UDP receive #51400067707, select bounds #51400067790, 802.1x #51400067682, SSDP M-SEARCH #51400067672, HTTPD security #51400067716 and process inventory #51400067966 PASS.
+- At last poll on 0f01be2, XY-C1 firmware #51400067553 and NVRAM transaction audit #51400068029 remained IN_PROGRESS. Recheck them; no TRX/artifact result is claimed until their final workflow completion is observed.
 
 ## Recent MiniUPnP protocol work already present on main
 
 - NAT-PMP lifetime-zero deletion stages owned mappings before firewall deletion, preserves non-owned entries, enforces protocol scope for wildcard requests, and attempts the full staged set after individual failures.
 - NAT-PMP optional descriptions are initialized before indexed lookup; source-address inet_ntop failure drops the packet immediately.
 - PCP optional descriptions are initialized before indexed peer/redirect lookup and pinhole-info lookup; all three PCP address conversion failures now fail closed.
+- RFC 6886 §3.3 retry handling returns the existing assigned port for explicit redirect mappings. Detection of transient outbound-TCP-SYN conntrack mappings remains outside the indexed redirect-rule table and needs separate backend investigation before claiming full coverage.
 
 ## Verification boundary
 
-- The source helper tests are intended to run with the existing GNU89 ASan/UBSan config regression. No local compiler or target compile is claimed by this session.
-- No same-SHA full firmware build/TRX/artifact result or physical-router L4 result is claimed.
+- Parent config run #51400068005 and native nft callback #51400067794 passed on 0f01be2; full native nftables target compiled successfully. The current follow-up changes require exact-SHA config and nft revalidation.
+- No local compiler, same-SHA full firmware/TRX/artifact result, or physical-router L4 test is claimed for this follow-up.
 - The frozen backup remains untouched.
 
 ## Exact first action for the next GPT
 
-Read live main and inspect the exact Actions for the current NAT-PMP commit. Require GNU89 ASan/UBSan policy test and the source checker to pass; diagnose and repair any real failure from its job log. Then continue an independent PCP/NAT-PMP backend audit. Firmware L3 needs same-SHA Build, TRX verification and uploaded artifact; router L4 remains unverified.
+Read live main and inspect Actions for the exact follow-up commit SHA. Require GNU89 ASan/UBSan policy tests, the redirect source checker, and full native nftables target build to pass. Then recheck the still-running parent XY-C1 #51400067553 and NVRAM #51400068029 workflows. Continue the separate conntrack-backed NAT-PMP §3.3 audit only after exact-SHA gates pass. Firmware L3 requires same-SHA Build, TRX verification and artifact upload; router L4 remains unverified.
