@@ -1,3 +1,11 @@
+## 2026-12-23 — Mark IPv6 interface fixtures with AF_INET6 in pinhole test
+
+- The exact-head config workflow `51463289746` reached the new gateway-address runtime regression and failed because the synthetic `sockaddr_in6` fixtures had zeroed `sin6_family`, so the production helper correctly skipped them as non-IPv6 entries. This was a fixture defect; the gateway-address comparison itself had not been reached.
+- Set both synthetic IPv6 sockaddr families to `AF_INET6`. The runtime case now models the same address-family discriminator returned by `getifaddrs()`. Re-run the exact SHA.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject gateway-owned IPv6 addresses as pinhole targets
 
 - The IGD2 WANIPv6FirewallControl security section already required `InternalClient` to match the requesting control point and required `InternalPort >= 1024`, but its own comment also stated the mandatory rule that `InternalClient` cannot be an IPv6 address used by the gateway. The implementation did not enforce that third condition.

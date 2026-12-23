@@ -252,6 +252,8 @@ static void test_gateway_address_detection(void)
     memset(&other_ipv6_address, 0, sizeof(other_ipv6_address));
     memset(&gateway_ipv6_address, 0, sizeof(gateway_ipv6_address));
     ipv4_address.sin_family = AF_INET;
+    other_ipv6_address.sin6_family = AF_INET6;
+    gateway_ipv6_address.sin6_family = AF_INET6;
     assert(inet_pton(AF_INET6, "2001:db8::1", &other_ipv6_address.sin6_addr) == 1);
     assert(inet_pton(AF_INET6, "2001:db8::2", &gateway_ipv6_address.sin6_addr) == 1);
     ipv4_if.ifa_addr = (struct sockaddr *)&ipv4_address;
