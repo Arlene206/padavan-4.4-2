@@ -8,6 +8,7 @@ BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
 SOURCE = (BASE / "netfilter_nft/nftnlrdr_misc.c").read_text()
 POLICY = (BASE / "netfilter_nft/nftnlrdr_rule_policy.h").read_text()
 EXPR_POLICY = (BASE / "netfilter_nft/nftnlrdr_expr_policy.h").read_text()
+BUILDER_POLICY = (BASE / "netfilter_nft/nftnlrdr_builder_policy.h").read_text()
 
 
 def function_body(source, signature):
@@ -149,5 +150,35 @@ unresolved_failure = body[unresolved_at:body.index("cleanup:", unresolved_at)]
 assert "errno = EINVAL;" in unresolved_failure
 assert "callback_status = MNL_CB_ERROR;" in unresolved_failure
 assert "goto cleanup;" in unresolved_failure
+
+
+# Rule builders must not emit incomplete port matches or wildcard interface-zero
+# filters when an explicitly requested interface cannot be resolved.
+builder_policy = " ".join(BUILDER_POLICY.split())
+assert "protocol == IPPROTO_TCP || protocol == IPPROTO_UDP" in builder_policy
+assert "return ifindex != 0" in builder_policy
+
+ifindex_resolver = " ".join(function_body(
+    SOURCE, "resolve_nft_ifindex(const char *ifname, uint32_t *if_idx)"
+).split())
+assert "if (ifname == NULL) return 0;" in ifindex_resolver
+assert "*if_idx = (uint32_t)if_nametoindex(ifname);" in ifindex_resolver
+assert "miniupnpd_nft_ifindex_is_valid(*if_idx)" in ifindex_resolver
+assert "errno = ENODEV;" in ifindex_resolver
+
+for signature in (
+    "rule_set_snat(uint8_t family, uint8_t proto,",
+    "rule_set_dnat(uint8_t family, const char *ifname, uint8_t proto,",
+    "rule_set_filter(uint8_t family, const char *ifname, uint8_t proto,",
+):
+    builder = " ".join(function_body(SOURCE, signature).split())
+    assert "miniupnpd_nft_protocol_is_supported(proto)" in builder
+for signature in (
+    "rule_set_dnat(uint8_t family, const char *ifname, uint8_t proto,",
+    "rule_set_filter(uint8_t family, const char *ifname, uint8_t proto,",
+):
+    builder = " ".join(function_body(SOURCE, signature).split())
+    assert "resolve_nft_ifindex(ifname, &if_idx)" in builder
+    assert builder.index("resolve_nft_ifindex(ifname, &if_idx)") < builder.index("nft_rule_alloc()")
 
 print("MiniUPnP nftables rule callback ownership and expression validation source contract: PASS")
