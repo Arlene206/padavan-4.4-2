@@ -142,13 +142,27 @@ cat > "$STUB_DIR/hexdump" <<'EOF'
 if [ "${STORAGE_TEST_HEXDUMP_STATUS:-0}" -ne 0 ]; then
 	exit "$STORAGE_TEST_HEXDUMP_STATUS"
 fi
-[ "$#" -eq 4 ] && [ "$1" = "-v" ] && [ "$2" = "-e" ] &&
-	[ "$3" = '1/1 "%02x"' ] || exit 95
-[ -z "${STORAGE_TEST_TRACE_FILE:-}" ] ||
-	printf 'hexdump:%s %s %s %s\n' "$@" >> "$STORAGE_TEST_TRACE_FILE"
-# Simulate BusyBox hexdump's byte stream over the synthetic /proc/PID/cmdline.
-# The launch fixture writes the exact argv used by the production daemon.
-exec /usr/bin/od -A n -v -t x1 "$4"
+case "$#" in
+	4)
+		[ "$1" = "-v" ] && [ "$2" = "-e" ] &&
+			[ "$3" = '1/1 "%02x"' ] || exit 95
+		[ -z "${STORAGE_TEST_TRACE_FILE:-}" ] ||
+			printf 'hexdump:%s %s %s %s\n' "$@" >> "$STORAGE_TEST_TRACE_FILE"
+		# Simulate BusyBox hexdump's byte stream over synthetic /proc/PID/cmdline.
+		# The launch fixture writes the exact argv used by the production daemon.
+		exec /usr/bin/od -A n -v -t x1 "$4"
+		;;
+	6)
+		[ "$1" = "-v" ] && [ "$2" = "-n" ] && [ "$3" = "16" ] &&
+			[ "$4" = "-e" ] && [ "$5" = '16/1 "%02x"' ] &&
+			[ "$6" = "/dev/urandom" ] || exit 95
+		[ -z "${STORAGE_TEST_TRACE_FILE:-}" ] ||
+			printf 'hexdump:%s %s %s %s %s %s\n' "$@" >> "$STORAGE_TEST_TRACE_FILE"
+		# The RPC secret generator requires exactly 32 adjacent lowercase hex digits.
+		/usr/bin/od -A n -N 16 -v -t x1 "$6" | tr -d ' \n'
+		;;
+	*) exit 95 ;;
+esac
 EOF
 chmod 755 "$STUB_DIR/hexdump"
 
@@ -734,6 +748,8 @@ assert_success()
 				{ echo "Aria downloads tree is not writable by the nobody daemon" >&2; exit 1; }
 			grep -F 'hexdump:-v -e 1/1 "%02x"' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Aria startup readiness did not inspect NUL-delimited daemon argv" >&2; exit 1; }
+			grep -F 'hexdump:-v -n 16 -e 16/1 "%02x" /dev/urandom' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Aria startup did not generate the RPC token with the 16-byte hexdump format" >&2; exit 1; }
 			grep -F 'storage_tree_permissions fd=9 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Aria did not prepare the pinned downloads tree for its nobody daemon" >&2; exit 1; }
 			download_mode_line=$(grep -n -F 'storage_tree_permissions fd=9 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
