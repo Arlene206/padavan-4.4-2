@@ -521,6 +521,38 @@ assert "return E2BIG;" in SCHEDULE_POLICY
 assert '"11111111"' in SCHEDULE_TEST and '"000023590"' in SCHEDULE_TEST
 assert "== E2BIG" in SCHEDULE_TEST
 
+# Invalid Lightweight Filter fields are mode-sensitive. Skipping malformed
+# allow-list rows remains restrictive (terminal DROP); skipping malformed
+# deny-list rows silently omits DROP rules and must abort staging instead.
+lw_filter_builder = body(SOURCE, "include_lw_filter(FILE *fp")
+lw_filter_compact = " ".join(lw_filter_builder.split())
+assert "firewall_lw_filter_invalid_value_status" in SCHEDULE_POLICY
+assert "value_is_safe || allowlist_mode" in SCHEDULE_POLICY
+assert "firewall_lw_filter_invalid_value_status(1, 0) == 0" in SCHEDULE_TEST
+assert "firewall_lw_filter_invalid_value_status(0, 0) == EINVAL" in SCHEDULE_TEST
+assert lw_filter_compact.count(
+    "field_status = firewall_lw_filter_invalid_value_status( lw_need_drop, field_is_safe);"
+) == 5
+assert lw_filter_compact.count("if (!field_is_safe) continue;") == 5
+assert lw_filter_compact.count("if (field_status != 0)") == 5
+assert lw_filter_compact.count("errno = field_status;") == 5
+for field_check in (
+    "field_is_safe = firewall_ip_protocol_number_is_safe(proto);",
+    "field_is_safe = firewall_tcp_flags_are_safe(flag);",
+    "field_is_safe = firewall_port_range_is_safe(srcport, 1);",
+    "field_is_safe = firewall_port_range_is_safe(dstport, 1);",
+    "field_is_safe = firewall_icmp_type_is_safe(icmp_ptr);",
+):
+    assert field_check in lw_filter_builder
+for failure in (
+    'firewall_lw_filter_read_failure("protocol number", i)',
+    'firewall_lw_filter_read_failure("TCP flags", i)',
+    'firewall_lw_filter_read_failure("source port", i)',
+    'firewall_lw_filter_read_failure("destination port", i)',
+    'firewall_lw_filter_read_failure("ICMP type", -1)',
+):
+    assert failure in lw_filter_builder
+
 # Preserve restrictive allow-list semantics even when an individual row's
 # schedule is inactive: count the valid configured MAC row before checking its
 # schedule, skip inactive rows, and retain the chain's terminal DROP.

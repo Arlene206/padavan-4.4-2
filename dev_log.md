@@ -1,3 +1,13 @@
+## 2026-12-23 — Preserve Lightweight Filter deny-list rules on malformed values
+
+- `include_lw_filter()` silently skipped invalid OTHER protocol numbers, TCP flags/ports and ICMP type tokens. In allow-list mode the terminal DROP means skipping an invalid allow rule remains restrictive. In deny-list mode those same `continue` paths silently removed configured DROP rules and could allow traffic the user intended to block.
+- Added a mode-aware policy: malformed allow-list entries remain inactive; malformed deny-list entries now return `EINVAL` through `firewall_lw_filter_read_failure()`, causing the IPv4 firewall builder to abort staged restore and retain the previous ruleset. Existing source/destination address handling remains unchanged because it already broadens invalid deny-list ranges and refuses unrestricted allow-list entries.
+- Added GNU89 policy tests for both modes and updated the firewall NVRAM/source checker to enforce all five field-validation error paths.
+- Parent main: `5b51795ae4aaf586521270910a73fa7317a62277`. Exact-head Firewall Startup Stability and XY-C1 Actions are required.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject nonempty scheme-only URL filter entries
 
 - Review of the new fail-closed URL keyword validation found a normalization edge case: `include_webstr_filter()` strips a leading `http://`/`https://` before checking the value. A stored nonempty entry such as `https://` therefore became empty, passed the empty-row policy and was silently skipped.

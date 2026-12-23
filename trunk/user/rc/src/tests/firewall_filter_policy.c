@@ -177,6 +177,13 @@ main(void)
 	assert(!firewall_tcp_flags_are_safe("SYN,ACK"));
 	assert(!firewall_tcp_flags_are_safe("SYN\n-A INPUT -j ACCEPT"));
 
+	/* Invalid whitelist entries remain inactive behind terminal DROP; invalid
+	 * blacklist entries abort instead of losing their configured DROP rules. */
+	assert(firewall_lw_filter_invalid_value_status(1, 1) == 0);
+	assert(firewall_lw_filter_invalid_value_status(1, 0) == 0);
+	assert(firewall_lw_filter_invalid_value_status(0, 1) == 0);
+	assert(firewall_lw_filter_invalid_value_status(0, 0) == EINVAL);
+
 	assert(firewall_schedule_date_is_safe("1111111"));
 	assert(firewall_schedule_date_is_safe("0101010"));
 	assert(firewall_schedule_date_is_safe("0000000"));

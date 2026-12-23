@@ -328,7 +328,21 @@ firewall_port_range_is_safe(const char *value, int allow_empty)
 	return first <= last;
 }
 
+/*
+ * Invalid allow-list rows may remain inactive because the terminal DROP keeps
+ * the chain restrictive. In deny-list mode, skipping an invalid row silently
+ * removes its configured DROP rule and can allow traffic that should be blocked.
+ */
+static inline int
+firewall_lw_filter_invalid_value_status(int allowlist_mode, int value_is_safe)
+{
+	if (value_is_safe || allowlist_mode)
+		return 0;
+	return EINVAL;
+}
+
 /* TCP flag suffixes are selected from this fixed set by the shipped UI. */
+
 static int
 firewall_tcp_flags_are_safe(const char *value)
 {

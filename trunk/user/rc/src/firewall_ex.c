@@ -1971,7 +1971,7 @@ static int
 include_lw_filter(FILE *fp, char *wan_if, char *logaccept, char *logdrop,
 			int num_entries, int lw_need_drop)
 {
-	int i, lw_items;
+	int i, lw_items, field_status, field_is_safe;
 	char icmp_ptr[64], icmp_list[128], *icmplist, *filterstr, *ftype;
 	const char *icmp_value;
 	char *proto, *flag, *srcip, *srcport, *dstip, *dstport;
@@ -1986,7 +1986,7 @@ include_lw_filter(FILE *fp, char *wan_if, char *logaccept, char *logdrop,
 
 	for (i = 0; i < num_entries; ++i) {
 		g_buf_init();
-		
+
 		proto = protoflag_conv("filter_lw_proto_x", i, 0);
 		if (!proto)
 			return firewall_lw_filter_read_failure("protocol", i);
@@ -1997,7 +1997,14 @@ include_lw_filter(FILE *fp, char *wan_if, char *logaccept, char *logdrop,
 			flag = "";
 			srcport = "";
 			dstport = "";
-			if (!firewall_ip_protocol_number_is_safe(proto))
+			field_is_safe = firewall_ip_protocol_number_is_safe(proto);
+			field_status = firewall_lw_filter_invalid_value_status(
+				lw_need_drop, field_is_safe);
+			if (field_status != 0) {
+				errno = field_status;
+				return firewall_lw_filter_read_failure("protocol number", i);
+			}
+			if (!field_is_safe)
 				continue;
 		} else {
 			flag = protoflag_conv("filter_lw_proto_x", i, 1);
@@ -2009,12 +2016,38 @@ include_lw_filter(FILE *fp, char *wan_if, char *logaccept, char *logdrop,
 			dstport = portrange_conv("filter_lw_dstport_x", i);
 			if (!dstport)
 				return firewall_lw_filter_read_failure("destination port", i);
-			if (!firewall_tcp_flags_are_safe(flag) ||
-			    !firewall_port_range_is_safe(srcport, 1) ||
-			    !firewall_port_range_is_safe(dstport, 1))
+
+			field_is_safe = firewall_tcp_flags_are_safe(flag);
+			field_status = firewall_lw_filter_invalid_value_status(
+				lw_need_drop, field_is_safe);
+			if (field_status != 0) {
+				errno = field_status;
+				return firewall_lw_filter_read_failure("TCP flags", i);
+			}
+			if (!field_is_safe)
+				continue;
+
+			field_is_safe = firewall_port_range_is_safe(srcport, 1);
+			field_status = firewall_lw_filter_invalid_value_status(
+				lw_need_drop, field_is_safe);
+			if (field_status != 0) {
+				errno = field_status;
+				return firewall_lw_filter_read_failure("source port", i);
+			}
+			if (!field_is_safe)
+				continue;
+
+			field_is_safe = firewall_port_range_is_safe(dstport, 1);
+			field_status = firewall_lw_filter_invalid_value_status(
+				lw_need_drop, field_is_safe);
+			if (field_status != 0) {
+				errno = field_status;
+				return firewall_lw_filter_read_failure("destination port", i);
+			}
+			if (!field_is_safe)
 				continue;
 		}
-		
+
 		srcip = iprange_ex_conv("filter_lw_srcip_x", i);
 		if (!srcip && errno)
 			return firewall_lw_filter_read_failure("source address", i);
@@ -2022,8 +2055,7 @@ include_lw_filter(FILE *fp, char *wan_if, char *logaccept, char *logdrop,
 		if (!dstip && errno)
 			return firewall_lw_filter_read_failure("destination address", i);
 		if (!srcip || !dstip) {
-			/* Preserve the deny-list's restrictive behavior; whitelist entries
-			 * with invalid ranges must never become unrestricted allow rules. */
+			/* Preserve restrictive deny-list handling for absent address ranges. */
 			if (lw_need_drop)
 				continue;
 			if (!srcip)
@@ -2031,7 +2063,7 @@ include_lw_filter(FILE *fp, char *wan_if, char *logaccept, char *logdrop,
 			if (!dstip)
 				dstip = "";
 		}
-		
+
 		filterstr = filter_conv(proto, flag, srcip, srcport, dstip, dstport);
 		if (*filterstr) {
 			fprintf(fp, "-A %s %s -j %s\n", dtype, filterstr, ftype);
@@ -2048,7 +2080,14 @@ include_lw_filter(FILE *fp, char *wan_if, char *logaccept, char *logdrop,
 	snprintf(icmp_list, sizeof(icmp_list), "%s", icmp_value);
 	icmp_ptr[0] = 0;
 	foreach(icmp_ptr, icmp_list, icmplist) {
-		if (!firewall_icmp_type_is_safe(icmp_ptr))
+		field_is_safe = firewall_icmp_type_is_safe(icmp_ptr);
+		field_status = firewall_lw_filter_invalid_value_status(
+			lw_need_drop, field_is_safe);
+		if (field_status != 0) {
+			errno = field_status;
+			return firewall_lw_filter_read_failure("ICMP type", -1);
+		}
+		if (!field_is_safe)
 			continue;
 
 		fprintf(fp, "-A %s -o %s -p icmp --icmp-type %s -j %s\n",
@@ -2061,7 +2100,6 @@ include_lw_filter(FILE *fp, char *wan_if, char *logaccept, char *logdrop,
 
 	return (lw_items | lw_need_drop);
 }
-
 static int
 include_vts_filter(FILE *fp, char *lan_ip, char *logaccept, int num_entries, int forward_chain)
 {
