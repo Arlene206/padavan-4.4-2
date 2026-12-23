@@ -1,35 +1,43 @@
-<!-- SESSION-UPDATE-2026-12-23-R53 -->
-# 2026-12-23 Session Handoff (R53; storage-only RC dispatch link fixed)
+<!-- SESSION-UPDATE-2026-12-23-R54 -->
+# 2026-12-23 Session Handoff (R54; DBDC dependency source transport repair)
 
-## Cross-session execution mandate
-- This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
-- All engineering changes and commits stay on `main`; keep the frozen backup immutable. Do not create development branches or pull requests, force-push, or merge the archive.
-- Each logical change is one atomic main commit: create every changed blob and one complete Git tree first, create one commit, then perform a non-forced expected-SHA compare-and-swap of `main`. Never publish per-file intermediate states.
-- Before context exhaustion, finish a safe slice, record its exact commit/tests/CI, and leave one concrete next action. Do not ask the user what to do next.
+## Continuous execution rules
+- One continuous development effort: recover live state once, then resume; do not repeat closed audits.
+- Main-only development. Frozen backup remains immutable. No dev branches, PRs, force-pushes, archive merges, or partial per-file commits.
+- Each logical change: create all blobs, one complete tree, one commit, then update main with `force:false` and the expected current head SHA.
+- PENDING Actions do not block independent work. Never claim future/background work or overstate exact-SHA validation.
 
-## Mandatory handoff checkpoint
-- Inspect the live repository state, this handoff, the roadmap and relevant exact-head Actions before ending.
-- A relevant exact-head Action changing from PENDING to PASS/FAIL must be reflected when it changes the next action or validation boundary.
-- The checkpoint is mandatory; a document edit is conditional. Do not create no-op commits.
+## Repository and validation baseline
+- Repository: `Arlene206/padavan-4.4-2`.
+- Latest product/build-source baseline: `7b49d79d1ae12b2f0d57abb5c24a8619cc19dedc`. This R54 checkpoint is documentation-only; compare the live main ref on takeover instead of chasing the docs commit SHA.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify.
+- Legacy PR #1 closed/unmerged; no open issues or PRs found.
+- Aria2 BusyBox identity change uses configured `hexdump` rather than disabled `od`. Aria2 lifecycle #51331839947 passed on descendant `2f80484607602d77924575664b8f85188db3760e`; exact `e523f22d946dd77883f497b86044bcc157cfaf84` storage regression #51333733779 also passed, including Aria2 launcher syntax/start-status. The e523 XY-C1 workflow was host-only: firmware Build, TRX verification and artifact upload were skipped. Do not infer L3 from it.
+- Exact e523 Process inventory #51333733853 and HTTPD security #51333734062 passed.
 
-## Current repository state
-- Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
-- Main at the start of this RC link-fix slice was `2f80484607602d77924575664b8f85188db3760e`, a checker/docs descendant of Aria2 source commit `0ea3e0912b940c981b55eb994fcb943e34a9542c`.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; owner-designated read-only. Never modify, delete, rename, recreate, rebase, merge or prune it.
-- Legacy PR #1 is closed and unmerged. Do not resume it or create another PR.
-- VPN ACL namespace guards: PPP rejects exact wildcard username `*` in `909c56b581cc2dda9f533d8295058b4bc0019031`; OpenVPN rejects reserved CCD fallback filename `DEFAULT` in `fdd154d86d7a8c7ab720e89d7f6e405c3b7a9be8`.
-- Optional SmartDNS firmware-update rollback callback is guarded by `APP_SMARTDNS` in `207b19931c5e05a9045b03b02cb4a1e091626681`; the exact-head process lifecycle suite passed the firmware-update snapshot/selective rollback regression.
-- Ralink IAPP firmware L3 was verified on exact product SHA `46500bf82774dc6c9fe1c9bcbe30f3f0727995a0`; current main retains identical IAPP source/checker/workflow blobs. Physical roaming L4 remains unverified.
-- Do not create development branches or PRs, force-push, or merge the archive. Every logical change must be one atomic tree/commit followed by a non-forced expected-SHA update.
-- Before the next write, refresh live `main`, the current tree and each target blob SHA; current main may have gained further docs-only descendants after this checkpoint.
+## Active task — DBDC production build after libudns HTTPS repair
+- Original DBDC run #51332293878 on `aad946f08f3de9340c67a7974a271e60513059de` failed only on JCG-Q10Pro job #158582338731 retrieving `udns-0.6.tar.gz`: HTTP transfer reset at 42%, then listed OpenWrt fallback mirrors returned 404. JCG-836PRO job #158582339196 passed.
+- Verified upstream `https://www.corpit.ru/mjt/udns/` lists `udns-0.6.tar.gz`; existing SHA-256 pin remains `696a2d0d518da985d975a65e11d166f3f57cdbd1d42376a0b85307f49601c6e8`.
+- Commit `cb0f43289b1ceaaeb3bf8fcfd8e3f61b3bcf37af` switches only the libudns URL from HTTP to upstream HTTPS (digest unchanged), adds HTTPS+SHA-256 workflow preflight and the package Makefile to DBDC push paths.
+- Follow-up `7b49d79d1ae12b2f0d57abb5c24a8619cc19dedc` adds the package Makefile to DBDC pull_request paths too.
+- Current exact production-source run: DBDC #51334953131, head `7b49d79d1ae12b2f0d57abb5c24a8619cc19dedc`.
+  - JCG-836PRO / BOARD_MT7615_DBDC #158591375820: board selection PASS; HTTPS/SHA-256 preflight PASS; optional restore callback guard PASS; cross-build IN_PROGRESS; RC/TRX and artifact PENDING.
+  - JCG-Q10Pro / BOARD_MT7915_DBDC #158591376782: same three preflight checks PASS; cross-build IN_PROGRESS; RC/TRX and artifact PENDING.
+  - Do not claim DBDC L3 until both matrix legs complete RC/TRX verification and artifact upload successfully.
+- Other exact-head checks: HTTPD #51334953183 PASS; AI handoff #51334953093 PASS; workflow-size guard #51334953356 PASS.
+- Older same-source run #51334829384 on cb0f was also IN_PROGRESS at last observation. Prioritize latest exact-source run #51334953131; do not repeatedly poll identical jobs.
+- On failure, inspect the exact job log. Confirm HTTPS retrieval, digest verification, then diagnose any compile/link/TRX issue. A passing preflight alone is not a successful firmware build.
 
-## Active task
-- Aria2 process identity had a real firmware compatibility defect: `aria_process_cmdline_matches()` called `od`, but `trunk/configs/boards/busybox.config` has `# CONFIG_OD is not set` and `CONFIG_HEXDUMP=y`. Commit `0ea3e091...` switches capture to `hexdump -v -e '1/1 "%02x"'`; the test validates argv through a host wrapper. Its first exact-head run #51331320198 passed shell syntax but failed the checker because a comment assertion was scoped inside the function body even though the comment precedes the signature. This correction moves that assertion to the full source scope; the lifecycle test has still not run on the new code.
-- DBDC run #51329004986 on product SHA `207b19931c5e05a9045b03b02cb4a1e091626681`: both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 passed the optional restore callback guard and were still in `Cross-build firmware` at the latest poll; RC/TRX verification and artifact upload were pending.
-- XY-C1 Firmware Validation #51329004730 on exact product SHA `207b199...` has now completed SUCCESS, including `Build XY-C1`, `Verify TRX output` and artifact upload. This L3 evidence applies to that exact SHA; it predates the current Aria2 source change.
-- Process lifecycle #51329004756 and NVRAM transaction boundary #51329005061 completed SUCCESS on `207b199...`; AI handoff #51329004746 and workflow-size guard #51329005225 also passed.
-- Ralink IAPP product SHA `46500bf82774dc6c9fe1c9bcbe30f3f0727995a0` has exact-source lifecycle #47651174791, signal-safety #47651174833, Process #47651174767, AI #47651174775 and XY-C1 #47651174784 PASS. Build/TRX/artifact passed on that SHA; L3 is verified for that slice only.
-- Do not infer target firmware L3 for the new Aria2 change from host shell regression alone. Require the new exact-head XY-C1 production build/TRX/artifact where the workflow detects changed firmware inputs; physical-router L4 remains separate.
+## Exact first action for the next GPT
+1. Fetch live main and compare it with this product baseline. Inspect DBDC #51334953131 / jobs #158591375820 and #158591376782; require both RC/TRX and artifact steps to pass before marking L3.
+2. If still pending, continue a distinct high-priority source task outside the closed audits below. If failed, diagnose and repair the exact failure before declaring the DBDC gate complete.
+3. Continue with atomic main commits and update this handoff only when active task or validation boundary materially changes.
+
+## Validation limits and do-not-repeat
+- No local checkout, local compilation, MIPS/uClibc cross-build, or physical-router test was performed in this conversation.
+- DBDC L3 remains NOT VERIFIED; physical-router L4 NOT VERIFIED.
+- Do not repeat closed reviews absent new evidence: bounded PID1 lifecycle, networkmap, DNSMasq presence/consumers, Inadyn/DDNS, WDS/APCLI, WAN-stop, VPN reserved names, xTun, IPTV, DDNSTO and Ralink IAPP.
+- Historical sections below retain prior evidence; this R54 state is authoritative.
 
 ## Closed exact-source xTun slice
 - `378994b853edcff3849180670ea6f80ef6eb3d31` guards optional DNS route lookup/addition when `XTUN_DNS` is empty; the mandatory tunnel default route remains.

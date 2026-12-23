@@ -1,3 +1,24 @@
+## 2026-12-23 — Include libudns source changes in DBDC pull-request validation
+
+- The HTTPS repair in `cb0f43289b1ceaaeb3bf8fcfd8e3f61b3bcf37af` added `trunk/libs/libudns/Makefile` to push path filtering; rechecking the workflow showed the pull-request filter was still missing the same source path.
+- Added the package Makefile to the PR path filter so its HTTPS/SHA-256 preflight and both DBDC cross-build legs also run for pull requests that change it.
+- Exact push workflow-size guard #51334953356 PASS. Exact DBDC #51334953131: both board checks, HTTPS/SHA-256 preflight and optional restore-callback checks PASS; both cross-builds IN_PROGRESS and TRX/artifact steps PENDING. HTTPD #51334953183 and AI handoff #51334953093 PASS.
+- DBDC L3 is not claimed until both firmware legs pass build, RC/TRX verification and artifact upload. No local build or physical-router test performed.
+- Parent: `cb0f43289b1ceaaeb3bf8fcfd8e3f61b3bcf37af`; commit: `7b49d79d1ae12b2f0d57abb5c24a8619cc19dedc`.
+
+---
+
+## 2026-12-23 — Switch libudns 0.6 download to official HTTPS endpoint
+
+- DBDC #51332293878 on `aad946f08f3de9340c67a7974a271e60513059de` failed in JCG-Q10Pro/MT7915 while fetching the HTTP upstream tarball: transfer reset after 42%, and configured OpenWrt fallback mirrors returned 404. JCG-836PRO/MT7615 passed. Failure occurred before compilation.
+- Upstream index lists `udns-0.6.tar.gz`; its SHA-256 `696a2d0d518da985d975a65e11d166f3f57cdbd1d42376a0b85307f49601c6e8` matches the existing pin. Changed `PKG_SOURCE_URL` to `https://www.corpit.ru/mjt/udns/`; digest unchanged.
+- Added DBDC workflow preflight requiring the official HTTPS endpoint and a 64-character SHA-256 pin. Package Makefile was added to push filtering; PR filtering followed in the commit above.
+- Descendant DBDC #51334953131 on `7b49d79...` passed the HTTPS/SHA-256 preflight on both matrix legs; cross-build, RC/TRX and artifact steps remained pending at checkpoint. No L3 inference from preflight.
+- No local compile or physical-router test performed.
+- Parent: `e523f22d946dd77883f497b86044bcc157cfaf84`; commit: `cb0f43289b1ceaaeb3bf8fcfd8e3f61b3bcf37af`.
+
+---
+
 ## 2026-12-23 — Guard storage-only stop_ftpsamba command dispatch
 
 - The exact JCG-Q10Pro/BOARD_MT7915_DBDC cross-build on `207b19931c5e05a9045b03b02cb4a1e091626681` reached RC linking and failed with `rc.o: undefined reference to stop_ftpsamba`.
