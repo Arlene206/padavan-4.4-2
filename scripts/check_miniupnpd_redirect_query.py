@@ -100,9 +100,12 @@ assert "errno = address_errno;" in inet_ntop_failure
 assert "return;" in inet_ntop_failure
 
 assert "miniupnpd_natpmp_description_is_owned" in POLICY
-description_lookup = nat_delete_scan.index("lookup_result = get_redirect_rule_by_index(")
-description_init = nat_delete_scan.rfind("desc[0] = '\\0';", 0, description_lookup)
-assert description_init >= 0
+description_lookup = NATPMP.index(
+    "lookup_result = get_redirect_rule_by_index(", nat_delete_start
+)
+description_init = NATPMP.rfind("desc[0] = '\\0';", nat_delete_start,
+                                description_lookup)
+assert description_init >= nat_delete_start
 assert description_init < description_lookup
 assert "memcmp(desc, \"NAT-PMP\", 7)" not in nat_delete_scan
 assert "unauthorized_mapping = 1" in nat_delete_scan

@@ -1,3 +1,13 @@
+## 2026-12-23 NAT-PMP description checker range correction
+
+- Parent main: `a2f27a8bf10139ab9f378692836259672a6e84b6`; this checker-only correction: THIS COMMIT.
+- Exact `020b57fbbeccbf1300ea65e3c0195b621b7830d2` config run #51395490708 passed every C regression, including policy tests, redirect metadata allocation, lease handling and procfs parser, but failed the source checker at the new optional-description assertion. The checker had sliced `nat_delete_scan` starting at the lookup expression, then incorrectly searched that slice for the initialization statement which intentionally precedes the lookup.
+- Changed the assertion to search the complete NAT-PMP source between the lifetime-zero branch and indexed lookup, so it now verifies the actual ordering rather than an impossible in-slice condition.
+- Parent `a2f27a8bf10139ab9f378692836259672a6e84b6` adds the early-return on `inet_ntop()` failure, preventing use of the uninitialized client-address buffer. Exact actions for that parent are queued/running and must still be checked after this checker correction.
+- Next: require exact config regression to pass the description and address-conversion source contracts, then continue independent MiniUPnP protocol review.
+
+---
+
 ## 2026-12-23 NAT-PMP source address conversion failure
 
 - Parent main: `020b57fbbeccbf1300ea65e3c0195b621b7830d2`; this atomic source/checker commit: THIS COMMIT.
