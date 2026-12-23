@@ -81,7 +81,7 @@ assert "test_invalid_family_and_null_arguments_fail_without_output_changes" in E
 # pcp_msg_info is a stack object that remains live through response serialization.
 request_caller = function_body(PCP, "int ProcessIncomingPCPPacket(")
 request_dispatch = request_caller.index(
-    "if (processPCPRequest(buff, len, &pcp_msg_info))"
+    "processPCPRequest(buff, len, &pcp_msg_info)"
 )
 response_serialize = request_caller.index(
     "createPCPResponse(buff, &pcp_msg_info)", request_dispatch

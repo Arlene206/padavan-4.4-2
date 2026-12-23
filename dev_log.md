@@ -1,3 +1,14 @@
+## 2026-12-23 — Make the PCP response lifetime source check whitespace-tolerant
+
+- Exact parent 917daf4 MiniUPnP config #51405075280 successfully compiled and ran the new PCP endpoint helper regression under GNU89 ASan/UBSan, printing "MiniUPnP PCP PEER conntrack endpoint projection: PASS". All preceding MiniUPnP config regressions passed.
+- The job then failed at the source checker because it searched for the literal expression "if (processPCPRequest(buff, len, &pcp_msg_info))", while production source has an extra harmless space before the closing parenthesis. Native nft callback #51405074536 failed at the same shared checker before its native build could start.
+- The checker now searches for the processPCPRequest call itself, then checks that createPCPResponse follows it within ProcessIncomingPCPPacket(). This preserves the stack-storage lifetime assertion without tying it to formatting.
+- Exact 917daf4 other PASS checks: 802.1x #51405075256, UDP #51405075279, select #51405075069, SSDP #51405074631, NFQUEUE #51405074748, text input #51405074923, AI handoff #51405075306, process lifecycle #51405074650, HTTPD #51405074576, options #51405074582, Actions file-size guard #51405074895. NVRAM #51405074968 and XY-C1 #51405074837 were still running at last poll.
+- No production code or runtime test changed in this checker-only slice.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reuse the full conntrack endpoint for PCP PEER
 
 - Exact parent 21344bec8d44e769b566c2226637024bb44649b9 passed all observed push Actions: MiniUPnP config #51404533730 (including both pointer/value IPTC indexed-getter runtime tests, source checker and all remaining config regressions), AI handoff #51404533920, HTTPD #51404533800, 802.1x #51404533755, SSDP #51404533747, select #51404533676, text input #51404533839, UDP #51404533753, options #51404533807 and NFQUEUE #51404533813.
