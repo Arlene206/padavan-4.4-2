@@ -301,6 +301,26 @@ test_gateway_host_route_rejects_invalid_address_and_netmask(void)
 }
 
 static void
+test_failed_man_gateway_snapshot_invalidates_all_partial_fields(void)
+{
+	char gateway[16] = "192.0.2.1";
+	char address[16] = "192.0.2.2";
+	char netmask[16] = "255.255.255.0";
+	char dns_servers[64] = "198.51.100.53 198.51.100.54";
+
+	wan_teardown_invalidate_man_gateway_snapshot(
+		gateway, address, netmask, dns_servers);
+	assert(gateway[0] == '\0');
+	assert(address[0] == '\0');
+	assert(netmask[0] == '\0');
+	assert(dns_servers[0] == '\0');
+
+	/* Cleanup is safe for optional outputs too. */
+	wan_teardown_invalidate_man_gateway_snapshot(NULL, address, NULL, NULL);
+	assert(address[0] == '\0');
+}
+
+static void
 test_ipoe_dns_snapshot_is_always_cleared(void)
 {
 	int clear_dns = 0;
@@ -370,6 +390,7 @@ main(void)
 	test_protocol_error_survives_successful_independent_wan_teardown();
 	test_abort_status_preserves_primary_and_reports_resume_failures();
 	test_teardown_abort_errno_preserves_primary_and_normalizes_failures();
+	test_failed_man_gateway_snapshot_invalidates_all_partial_fields();
 	test_ipoe_dns_snapshot_is_always_cleared();
 	test_ppp_dns_snapshot_is_cleared_only_when_man_dns_is_present();
 	test_ppp_dns_snapshot_survives_global_read_failure();

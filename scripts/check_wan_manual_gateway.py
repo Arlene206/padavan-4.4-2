@@ -93,6 +93,58 @@ def main() -> None:
         'wan_viptv_static_gateway_is_valid_or_empty("0.0.0.0")',
     ):
         assert case in viptv_test, "static IPTV IPv4 regression missing: " + case
+
+    teardown_policy = (ROOT / "trunk/user/rc/src/wan_teardown_policy.h").read_text()
+    teardown_test = (ROOT / "trunk/user/rc/src/tests/wan_teardown_policy.c").read_text()
+    snapshot = function_body(
+        SOURCE,
+        "wan_man_gateway_snapshot(char *gateway, size_t gateway_size,",
+    )
+    compact_snapshot = "".join(snapshot.split())
+    read_snapshot = compact_snapshot.index(
+        "snapshot_status=rc_wan_nvram_copy_snapshot("
+    )
+    invalidate_on_error = compact_snapshot.index(
+        "if(snapshot_status!=0)", read_snapshot
+    )
+    invalidate_call = compact_snapshot.index(
+        "wan_teardown_invalidate_man_gateway_snapshot(",
+        invalidate_on_error,
+    )
+    return_status = compact_snapshot.index(
+        "returnsnapshot_status;", invalidate_call
+    )
+    assert read_snapshot < invalidate_on_error < invalidate_call < return_status
+    assert "wan_teardown_invalidate_man_gateway_snapshot(" in teardown_policy
+    invalidator = "".join(function_body(
+        teardown_policy, "wan_teardown_invalidate_man_gateway_snapshot("
+    ).split())
+    for field in ("gateway", "address", "netmask", "dns_servers"):
+        assert f"if({field}){field}[0]=" in invalidator
+    assert "test_failed_man_gateway_snapshot_invalidates_all_partial_fields" in teardown_test
+
+    man_down = function_body(
+        SOURCE,
+        "man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)",
+    )
+    compact_down = "".join(man_down.split())
+    snapshot_failure = compact_down.index("if(snapshot_status!=0)")
+    gateway_fallback = compact_down.index(
+        'rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"wanx_gateway",man_gate,sizeof(man_gate_storage))',
+        snapshot_failure,
+    )
+    protocol_read = compact_down.index(
+        "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto);",
+        gateway_fallback,
+    )
+    host_route_gate = compact_down.index(
+        "dhcp_lease_ipv4_is_valid(man_addr)&&dhcp_lease_netmask_is_valid(man_mask)&&!is_same_subnet(man_gate,man_addr,man_mask)",
+        protocol_read,
+    )
+    dns_loop = compact_down.index("foreach(word,man_dns,next)", host_route_gate)
+    assert snapshot_failure < gateway_fallback < protocol_read < host_route_gate < dns_loop
+    assert "cannot read MAN gateway fallback during teardown" in man_down
+
     print("Static MAN gateways reject invalid snapshots and preserve tracked RFC3442 direct defaults: PASS")
 
 

@@ -611,10 +611,14 @@ wan_static_ipv4_snapshot(int unit, const char *wan_addr_suffix,
 	fields[3].destination = lan_mask;
 	fields[3].destination_size = lan_mask_size;
 
-	return rc_wan_nvram_copy_snapshot(
+	snapshot_status = rc_wan_nvram_copy_snapshot(
 		fields, 4, wan_nvram_transaction_begin_callback,
 		wan_nvram_transaction_get_callback,
 		wan_nvram_transaction_end_callback, &transaction);
+	if (snapshot_status != 0)
+		wan_teardown_invalidate_man_gateway_snapshot(
+			gateway, wan_addr, wan_mask, dns_servers);
+	return snapshot_status;
 }
 
 
@@ -683,15 +687,14 @@ wan_man_gateway_snapshot(char *gateway, size_t gateway_size,
 {
 	struct nvram_transaction transaction;
 	struct rc_wan_nvram_snapshot_field fields[4];
+	int snapshot_status;
 
 	if (!gateway || !gateway_size || !wan_addr || !wan_addr_size ||
 	    !wan_mask || !wan_mask_size || !dns_servers || !dns_servers_size)
 		return EINVAL;
 
-	gateway[0] = '\0';
-	wan_addr[0] = '\0';
-	wan_mask[0] = '\0';
-	dns_servers[0] = '\0';
+	wan_teardown_invalidate_man_gateway_snapshot(
+		gateway, wan_addr, wan_mask, dns_servers);
 
 	/*
 	 * A failed read or transaction close invalidates the complete route
@@ -5653,6 +5656,21 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 		logmessage(LOGNAME,
 			   "cannot snapshot MAN gateway/address/DNS state during teardown on %s (status=%d)",
 			   man_ifname, snapshot_status);
+		/*
+		 * The failed tuple has been invalidated. A separately checked gateway
+		 * may still authorize idempotent default-route removal, but without
+		 * its matching address/netmask/DNS fields never remove a /32 or DNS
+		 * host route from a partial snapshot.
+		 */
+		route_status = rc_wan_nvram_copy_value(
+			wan_nvram_checked_get_callback, NULL, "wanx_gateway",
+			man_gate, sizeof(man_gate_storage));
+		if (route_status != 0) {
+			status = route_status_accumulate(status, route_status);
+			logmessage(LOGNAME,
+				   "cannot read MAN gateway fallback during teardown on %s (status=%d); skipping gateway route cleanup",
+				   man_ifname, route_status);
+		}
 	}
 	proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);
 	if (proto_status != 0) {

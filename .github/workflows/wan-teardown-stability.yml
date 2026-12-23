@@ -17,6 +17,7 @@ on:
       - "trunk/user/rc/src/tests/wan_teardown_policy.c"
       - "trunk/user/rc/src/udhcpc_stop_policy.h"
       - "trunk/user/rc/src/tests/udhcpc_stop_policy.c"
+      - "scripts/check_wan_manual_gateway.py"
   pull_request:
     paths:
       - ".github/workflows/wan-teardown-stability.yml"
@@ -33,6 +34,7 @@ on:
       - "trunk/user/rc/src/tests/wan_teardown_policy.c"
       - "trunk/user/rc/src/udhcpc_stop_policy.h"
       - "trunk/user/rc/src/tests/udhcpc_stop_policy.c"
+      - "scripts/check_wan_manual_gateway.py"
 
 jobs:
   wan-interface-teardown:
@@ -426,6 +428,7 @@ jobs:
               "trunk/user/rc/src/tests/wan_deferred_reconnect_policy.c",
               "trunk/user/rc/src/udhcpc_stop_policy.h",
               "trunk/user/rc/src/tests/udhcpc_stop_policy.c",
+              "scripts/check_wan_manual_gateway.py",
               "trunk/user/pppoe/mwan.sh",
               "trunk/user/pppoe/tests/mwan_lifecycle.sh",
           )
@@ -437,3 +440,4 @@ jobs:
 
           print("WAN interface teardown status propagation contracts: PASS")
           PY
+          python3 scripts/check_wan_manual_gateway.py

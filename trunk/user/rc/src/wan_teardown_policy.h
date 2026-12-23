@@ -5,6 +5,26 @@
 #include <string.h>
 
 /*
+ * A failed multi-key MAN snapshot may have copied earlier fields before the
+ * later read or transaction close failed. Do not expose any member of that
+ * incomplete tuple to route cleanup.
+ */
+static inline void
+wan_teardown_invalidate_man_gateway_snapshot(char *gateway, char *address,
+					     char *netmask, char *dns_servers)
+{
+	if (gateway)
+		gateway[0] = '\0';
+	if (address)
+		address[0] = '\0';
+	if (netmask)
+		netmask[0] = '\0';
+	if (dns_servers)
+		dns_servers[0] = '\0';
+}
+
+
+/*
  * Static/DHCP IPoE always clears its indexed DNS snapshot. Other WAN modes
  * clear it only when a checked global MAN DNS snapshot proves one is present.
  * A failed read must preserve the demand-PPP snapshot rather than look empty.
