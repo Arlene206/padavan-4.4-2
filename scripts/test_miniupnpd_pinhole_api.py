@@ -40,6 +40,8 @@ COMPACT = " ".join(BODY.split())
 assert "if (!iaddr || !uid) return -4;" in COMPACT
 assert COMPACT.index("if (!iaddr || !uid)") < COMPACT.index("inet_pton(")
 assert COMPACT.index("if (!iaddr || !uid)") < COMPACT.index("*uid = upnp_find_inboundpinhole(")
+assert "if (r == -1) return -2;" in COMPACT
+assert "return *uid >= 0 ? 1 : *uid;" in COMPACT
 
 BACKEND_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptpinhole.c").read_text()
 INFO_BODY = function_body(BACKEND_TEXT, "get_pinhole_info(unsigned short uid,")
@@ -86,6 +88,8 @@ REMOTE_PORT_BLOCK = ADD_COMPACT[
 assert 'rem_port = GetValueFromNameValueList(&data, "RemotePort");' in ADD_COMPACT
 assert "miniupnpd_soap_parse_port(rem_port, &rport) != 0" in REMOTE_PORT_BLOCK
 assert "rem_port &&" not in REMOTE_PORT_BLOCK
+assert 'case -1: SoapError(h, 701, "PinholeSpaceExhausted");' in ADD_COMPACT
+assert 'default: SoapError(h, 501, "ActionFailed");' in ADD_COMPACT
 
 C = r"""
 #include <assert.h>
@@ -237,6 +241,34 @@ static void test_update_pinhole_result_normalization(void)
     assert(update_backend_calls == 1);
 }
 
+static void test_add_pinhole_error_mapping(void)
+{
+    reset();
+    find_result = 15;
+    update_backend_result = -2; /* The duplicate disappeared during update. */
+    assert(upnp_add_inboundpinhole("::1", 1234, "2001:db8::2", 80,
+                                   IPPROTO_TCP, "test", 90, &find_result) == -2);
+    assert(update_backend_calls == 1 && adds == 0);
+
+    reset();
+    add_result = -4; /* Invalid backend input must not become a 701 capacity error. */
+    {
+        int uid = -1;
+        assert(upnp_add_inboundpinhole("::1", 1234, "2001:db8::2", 8080,
+                                       IPPROTO_UDP, "test", 300, &uid) == -4);
+        assert(uid == -4 && finds == 1 && adds == 1);
+    }
+
+    reset();
+    add_result = -1; /* Actual capacity/allocation failure keeps 701 mapping. */
+    {
+        int uid = -1;
+        assert(upnp_add_inboundpinhole("::1", 1234, "2001:db8::2", 8080,
+                                       IPPROTO_UDP, "test", 300, &uid) == -1);
+        assert(uid == -1 && finds == 1 && adds == 1);
+    }
+}
+
 static void test_gateway_address_detection(void)
 {
     struct ifaddrs ipv4_if, other_ipv6_if, gateway_ipv6_if;
@@ -319,6 +351,7 @@ int main(void)
                                    IPPROTO_UDP, "test", 300, &uid) == -2);
     assert(finds == 1 && expiries == 1 && adds == 0);
     test_update_pinhole_result_normalization();
+    test_add_pinhole_error_mapping();
     test_gateway_address_detection();
     puts("MiniUPnP IPv6 pinhole API argument, update-status and gateway-address regression: PASS");
     return 0;

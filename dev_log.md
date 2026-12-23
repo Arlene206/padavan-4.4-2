@@ -1,3 +1,12 @@
+## 2026-12-23 — Preserve AddPinhole backend error classes
+
+- The AddPinhole API wrapper collapsed every negative `add_pinhole()` backend result to `-1`. The SOAP action maps `-1` specifically to UPnP 701 PinholeSpaceExhausted and maps other errors to 501 ActionFailed, so invalid backend input (for example `-4`) was misreported as capacity exhaustion.
+- A duplicate AddPinhole can also race with a concurrent delete: the update wrapper returns `-1` for NoSuchEntry, but the AddPinhole action would incorrectly translate that into 701. The duplicate path now remaps that not-found result to generic `-2`/501; actual add-backend negatives are preserved so only `-1` retains 701.
+- Expanded the production API harness to test duplicate-update disappearance, invalid backend result propagation, true `-1` capacity mapping and the SOAP 701/501 switch.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Mark IPv6 interface fixtures with AF_INET6 in pinhole test
 
 - The exact-head config workflow `51463289746` reached the new gateway-address runtime regression and failed because the synthetic `sockaddr_in6` fixtures had zeroed `sin6_family`, so the production helper correctly skipped them as non-IPv6 entries. This was a fixture defect; the gateway-address comparison itself had not been reached.

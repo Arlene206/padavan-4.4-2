@@ -142,6 +142,9 @@ upnp_add_inboundpinhole(const char * raddr,
 	if(*uid >= 0) {
 		syslog(LOG_INFO, "Pinhole for inbound traffic from [%s]:%hu to [%s]:%hu with proto %d found uid=%d. Updating it.", raddr ? raddr : "*", rport, iaddr, iport, proto, *uid);
 		r = upnp_update_inboundpinhole(*uid, leasetime);
+		/* A concurrent delete is not pinhole-capacity exhaustion. */
+		if (r == -1)
+			return -2;
 		return (r >= 0) ? 1 : r;
 	}
 #if defined(USE_PF) || defined(USE_NETFILTER)
@@ -151,7 +154,7 @@ upnp_add_inboundpinhole(const char * raddr,
 	}
 	*uid = add_pinhole (ext_if_name, raddr, rport,
 	                    iaddr, iport, proto, desc, timestamp);
-	return *uid >= 0 ? 1 : -1;
+	return *uid >= 0 ? 1 : *uid;
 #else
 	return -42;	/* not implemented */
 #endif
