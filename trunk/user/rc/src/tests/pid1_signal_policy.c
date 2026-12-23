@@ -691,39 +691,69 @@ test_pid1_alarm_schedule_uses_precise_deadlines(void)
 }
 
 static void
-test_pid1_alarm_scheduler_failure_uses_bounded_fallback(void)
+test_pid1_alarm_scheduler_failure_preserves_interrupted_remainder(void)
 {
-	pid1_signal_alarm_fallback_state_t state = { 0 };
-	unsigned int i;
+	pid1_signal_alarm_fallback_state_t state = { { 0, 0L } };
+	struct timespec remaining;
 
 	assert(pid1_signal_alarm_fallback_record_failure(NULL, 5U) == EINVAL);
 	assert(pid1_signal_alarm_fallback_record_failure(&state, 0U) == 0);
-	assert(state.remaining_seconds == 0);
-
+	assert(state.remaining.tv_sec == 0 && state.remaining.tv_nsec == 0L);
 	assert(pid1_signal_alarm_fallback_record_failure(&state, 60U) == 0);
-	assert(state.remaining_seconds == 60U);
-	for (i = 0; i < 10U; ++i)
-		assert(pid1_signal_alarm_fallback_tick(&state) == 0);
-	assert(state.remaining_seconds == 50U);
+	assert(state.remaining.tv_sec == (time_t)60 && state.remaining.tv_nsec == 0L);
 
-	/* A later scheduling failure must preserve the earliest outstanding deadline. */
+	/* EINTR returns the actual remainder, including its fractional second. */
+	remaining.tv_sec = (time_t)54;
+	remaining.tv_nsec = 750000000L;
+	assert(pid1_signal_alarm_fallback_update_remaining(&state, &remaining) == 0);
+	assert(state.remaining.tv_sec == (time_t)54);
+	assert(state.remaining.tv_nsec == 750000000L);
+
+	/* A later, longer failure cannot extend the outstanding retry deadline. */
 	assert(pid1_signal_alarm_fallback_record_failure(&state, 90U) == 0);
-	assert(state.remaining_seconds == 50U);
+	assert(state.remaining.tv_sec == (time_t)54);
+	assert(state.remaining.tv_nsec == 750000000L);
+	/* An exact-second request is earlier than a fractional remainder. */
+	assert(pid1_signal_alarm_fallback_record_failure(&state, 54U) == 0);
+	assert(state.remaining.tv_sec == (time_t)54);
+	assert(state.remaining.tv_nsec == 0L);
 	assert(pid1_signal_alarm_fallback_record_failure(&state, 30U) == 0);
-	assert(state.remaining_seconds == 30U);
-	for (i = 0; i < 29U; ++i)
-		assert(pid1_signal_alarm_fallback_tick(&state) == 0);
-	assert(state.remaining_seconds == 1U);
-	assert(pid1_signal_alarm_fallback_tick(&state) == 1);
-	assert(state.remaining_seconds == 0U);
-	assert(pid1_signal_alarm_fallback_tick(&state) == 0);
+	assert(state.remaining.tv_sec == (time_t)30);
+	assert(state.remaining.tv_nsec == 0L);
 
+	remaining.tv_sec = (time_t)29;
+	remaining.tv_nsec = 250000000L;
+	assert(pid1_signal_alarm_fallback_update_remaining(&state, &remaining) == 0);
+	remaining.tv_sec = (time_t)28;
+	remaining.tv_nsec = 500000000L;
+	assert(pid1_signal_alarm_fallback_update_remaining(&state, &remaining) == 0);
+	assert(state.remaining.tv_sec == (time_t)28);
+	assert(state.remaining.tv_nsec == 500000000L);
+
+	/* Repeated interruptions retain sub-second progress rather than restarting. */
+	remaining.tv_sec = 0;
+	remaining.tv_nsec = 250000000L;
+	assert(pid1_signal_alarm_fallback_update_remaining(&state, &remaining) == 0);
+	assert(pid1_signal_alarm_fallback_record_failure(&state, 1U) == 0);
+	assert(state.remaining.tv_sec == 0);
+	assert(state.remaining.tv_nsec == 250000000L);
+
+	/* A malformed libc remainder is rejected without corrupting the deadline. */
+	remaining.tv_nsec = 1000000000L;
+	errno = 0;
+	assert(pid1_signal_alarm_fallback_update_remaining(&state, &remaining) == EINVAL);
+	assert(errno == EINVAL);
+	assert(state.remaining.tv_sec == 0);
+	assert(state.remaining.tv_nsec == 250000000L);
+
+	remaining.tv_sec = 0;
+	remaining.tv_nsec = 0L;
+	assert(pid1_signal_alarm_fallback_update_remaining(&state, &remaining) == 0);
+	assert(state.remaining.tv_sec == 0 && state.remaining.tv_nsec == 0L);
 	assert(pid1_signal_alarm_fallback_record_failure(&state, 5U) == 0);
-	assert(pid1_signal_alarm_fallback_tick(&state) == 0);
-	assert(state.remaining_seconds == 4U);
 	pid1_signal_alarm_fallback_clear(&state);
-	assert(state.remaining_seconds == 0U);
-	assert(pid1_signal_alarm_fallback_tick(&state) == 0);
+	assert(state.remaining.tv_sec == 0 && state.remaining.tv_nsec == 0L);
+	pid1_signal_alarm_fallback_clear(NULL);
 }
 
 int

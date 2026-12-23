@@ -1128,6 +1128,8 @@ init_main_loop(void)
 	int optional_signal_status = 0;
 	int mask_status;
 	int usr1_handler_status = EIO;
+	int fallback_status;
+	struct timespec fallback_remaining;
 	int sigchld_handler_status = EIO;
 	int usr1_block_status;
 	int wait_mask_build_status = 0;
@@ -1397,15 +1399,40 @@ init_main_loop(void)
 			}
 			/*
 			 * A failed getitimer()/setitimer() must not strand deferred mdev
-			 * or hotplug work while PID 1 sleeps in sigsuspend(). Poll only
-			 * during an otherwise idle wait; a real signal interrupts sleep
-			 * and is handled by the normal event loop without losing the
-			 * remaining fallback delay.
+			 * or hotplug work while PID 1 waits for signals. Keep the exact
+			 * nanosleep remainder across EINTR so unrelated signals cannot
+			 * postpone the retry indefinitely by restarting a full interval.
 			 */
-			if (alarm_fallback_state.remaining_seconds != 0) {
-				if (sleep(1U) == 0 &&
-				    pid1_signal_alarm_fallback_tick(&alarm_fallback_state))
+			if (alarm_fallback_state.remaining.tv_sec != 0 ||
+			    alarm_fallback_state.remaining.tv_nsec != 0L) {
+				if (nanosleep(&alarm_fallback_state.remaining,
+					      &fallback_remaining) == 0) {
+					pid1_signal_alarm_fallback_clear(&alarm_fallback_state);
 					signal_state.alarm_pending = 1;
+				} else if (errno == EINTR) {
+					fallback_status =
+						pid1_signal_alarm_fallback_update_remaining(
+							&alarm_fallback_state,
+							&fallback_remaining);
+					if (fallback_status != 0) {
+						logmessage(LOGNAME,
+							   "cannot retain interrupted PID 1 retry deadline (status=%d)",
+							   fallback_status);
+						pid1_signal_alarm_fallback_clear(
+							&alarm_fallback_state);
+						signal_state.alarm_pending = 1;
+					}
+				} else {
+					fallback_status = errno > 0 ? errno : EIO;
+					logmessage(LOGNAME,
+						   "PID 1 retry nanosleep failed (status=%d); using one-second recovery wait",
+						   fallback_status);
+					if (sleep(1U) == 0) {
+						pid1_signal_alarm_fallback_clear(
+							&alarm_fallback_state);
+						signal_state.alarm_pending = 1;
+					}
+				}
 				continue;
 			}
 			if (!wait_mask_ready) {

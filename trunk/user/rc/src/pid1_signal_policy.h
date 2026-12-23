@@ -6,6 +6,7 @@
 #include <sys/time.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <time.h>
 
 #define PID1_SIGNAL_REAP_MAX_EINTR_RETRIES 8U
 #define PID1_SIGNAL_REAP_MAX_CHILDREN 32U
@@ -145,43 +146,65 @@ pid1_signal_alarm_schedule_earliest_with_ops(
 
 /*
  * If ITIMER_REAL cannot be inspected or armed, preserve the retry deadline in
- * PID 1's normal-context loop. This is deliberately not signal-handler state:
- * the fallback advances only after a complete one-second sleep.
+ * PID 1's normal-context loop. nanosleep() returns the exact remaining interval
+ * after EINTR, so unrelated signals cannot repeatedly restart the full delay.
  */
 typedef struct {
-	unsigned int remaining_seconds;
+	struct timespec remaining;
 } pid1_signal_alarm_fallback_state_t;
 
 static inline int
 pid1_signal_alarm_fallback_record_failure(
 	pid1_signal_alarm_fallback_state_t *state, unsigned int delay)
 {
+	time_t requested_seconds;
+
 	if (!state) {
 		errno = EINVAL;
 		return EINVAL;
 	}
 	if (delay == 0)
 		return 0;
-	if (state->remaining_seconds == 0 ||
-	    delay < state->remaining_seconds)
-		state->remaining_seconds = delay;
+	requested_seconds = (time_t)delay;
+	if (requested_seconds < (time_t)0 ||
+	    (unsigned int)requested_seconds != delay) {
+		errno = EOVERFLOW;
+		return EOVERFLOW;
+	}
+	if ((state->remaining.tv_sec == (time_t)0 &&
+	     state->remaining.tv_nsec == 0L) ||
+	    requested_seconds < state->remaining.tv_sec ||
+	    (requested_seconds == state->remaining.tv_sec &&
+	     state->remaining.tv_nsec > 0L)) {
+		state->remaining.tv_sec = requested_seconds;
+		state->remaining.tv_nsec = 0L;
+	}
 	return 0;
 }
 
 static inline int
-pid1_signal_alarm_fallback_tick(pid1_signal_alarm_fallback_state_t *state)
+pid1_signal_alarm_fallback_update_remaining(
+	pid1_signal_alarm_fallback_state_t *state,
+	const struct timespec *remaining)
 {
-	if (!state || state->remaining_seconds == 0)
-		return 0;
-	--state->remaining_seconds;
-	return state->remaining_seconds == 0;
+	if (!state || !remaining ||
+	    remaining->tv_sec < (time_t)0 ||
+	    remaining->tv_nsec < 0L ||
+	    remaining->tv_nsec >= 1000000000L) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	state->remaining = *remaining;
+	return 0;
 }
 
 static inline void
 pid1_signal_alarm_fallback_clear(pid1_signal_alarm_fallback_state_t *state)
 {
-	if (state)
-		state->remaining_seconds = 0;
+	if (state) {
+		state->remaining.tv_sec = 0;
+		state->remaining.tv_nsec = 0L;
+	}
 }
 
 static inline int

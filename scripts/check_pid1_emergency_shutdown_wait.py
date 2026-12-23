@@ -85,17 +85,19 @@ assert "alarm(5);" not in init
 fallback_scheduler = body(init, "init_schedule_alarm_earliest(unsigned int seconds)")
 assert "pid1_signal_alarm_fallback_record_failure" in fallback_scheduler
 assert "bounded polling fallback" in fallback_scheduler
-assert "alarm_fallback_state.remaining_seconds != 0" in init
-assert "pid1_signal_alarm_fallback_tick(&alarm_fallback_state)" in init
+assert "alarm_fallback_state.remaining.tv_sec != 0" in init
+assert "nanosleep(&alarm_fallback_state.remaining" in init
+assert "pid1_signal_alarm_fallback_update_remaining" in init
 assert "pid1_signal_alarm_fallback_clear(&alarm_fallback_state)" in init
-assert "sleep(1U)" in init
+assert "sleep(1U)" in init  # Emergency recovery if nanosleep itself fails.
 for marker in (
-    "test_pid1_alarm_scheduler_failure_uses_bounded_fallback",
-    "state.remaining_seconds == 60U",
-    "state.remaining_seconds == 50U",
-    "state.remaining_seconds == 30U",
-    "pid1_signal_alarm_fallback_clear(&state)",
+    "test_pid1_alarm_scheduler_failure_preserves_interrupted_remainder",
+    "remaining.tv_nsec = 750000000L",
+    "remaining.tv_nsec = 500000000L",
+    "remaining.tv_nsec = 250000000L",
+    "pid1_signal_alarm_fallback_update_remaining(&state, &remaining)",
+    "pid1_signal_alarm_fallback_clear(NULL)",
 ):
     assert marker in test, marker
 
-print("PID 1 alarm deadlines preserve sub-second precision and fall back to bounded polling: PASS")
+print("PID 1 alarm deadlines preserve exact nanosleep remainder across EINTR: PASS")
