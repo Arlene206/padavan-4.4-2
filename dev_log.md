@@ -1,3 +1,11 @@
+## 2026-12-24 — Stabilize the positive-lifetime NAT-PMP checker anchor
+
+- The NAT-PMP text-policy guard introduced a scope restriction after the old whole-handler `_upnp_delete_redir()` assertion falsely rejected the correct lifetime-zero explicit-delete path. The first scoped version used an over-escaped `\\t` fragment in its `case 1` search and was brittle against actual tab formatting.
+- The renewal slice now starts from the stable `case 1:` token and finds its `while(resp[3] == 0)` loop. The delete-first prohibitions therefore apply only to positive-lifetime creation/renewal, while explicit lifetime-zero delete remains permitted.
+- Commit `e33d60a7e135f931eccbfd0d6b973550a6b859be` removed the obsolete NAT-PMP `r` backend-error assertion because the indexed delete scan explicitly checks `lookup_result`; its config run #51386024997 and HTTPD #51386025146 were in progress at last poll.
+- New exact-head text-policy and config Actions must be checked. No local firmware/device validation is claimed.
+
+---
 ## 2026-12-24 — Remove duplicated IPTC append-helper declaration
 
 - Review of main at 6eb2e32c9e4aedab7150c2cc6d30447146d498de found two consecutive `static int` declarations before `iptc_init_verify_and_append()`. The production C file would not compile; the previous Python/ASan harness missed it because it extracts and compiles only the function body.

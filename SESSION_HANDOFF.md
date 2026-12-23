@@ -1,3 +1,13 @@
+## 2026-12-24 接力更新（稳定 NAT-PMP 正向续租测试切片）
+
+- 父提交：e33d60a7e135f931eccbfd0d6b973550a6b859be；本次 checker 修正提交：THIS COMMIT。
+- 正向续租测试现仅禁用 positive-lifetime 分支中的 delete-first；lifetime-zero RFC 显式删除仍然允许 `_upnp_delete_redir()`。本次把 renewal 切片锚点从过度转义的 `case 1:\\t` 改为稳定 `case 1:`，再定位该分支内的 `while(resp[3] == 0)`。
+- e33d60a7... 已移除 NATPMP checker 中过期的 `miniupnpd_redirect_query_is_backend_error(r, errno)` assertion；真实生命周期零查询已另行断言 `lookup_result` fail-closed。
+- e33d60a7... exact config #51386024997 和 HTTPD #51386025146 当时 in_progress。下一步检查本提交的 exact config/text-policy/XY-C1 Actions，失败按实际日志修复。
+- 下一项源码审查仍为 IPTC 与 nft 正向 renew update / lease-file replacement 的双表一致性；不恢复 delete-first 逻辑。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未触碰。
+
+---
 ## 2026-12-24 接力更新（修正 IPTC helper 编译阻断）
 
 - 父提交：6eb2e32c9e4aedab7150c2cc6d30447146d498de；本次修正提交：THIS COMMIT。

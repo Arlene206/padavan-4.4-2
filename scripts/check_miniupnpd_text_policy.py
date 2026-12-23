@@ -108,7 +108,8 @@ natpmp_handler = function_body(NATPMP, "void ProcessIncomingNATPMPPacket(")
 # rollback to upnp_redirect(), avoiding a delete-first replacement gap.
 natpmp_redirect_call = "upnp_redirect(NULL, eport, senderaddrstr, iport,"
 assert natpmp_redirect_call in natpmp_handler
-renewal_start = natpmp_handler.index("while(resp[3] == 0)", natpmp_handler.index("case 1:\\t/* UDP port mapping request */"))
+renewal_case = natpmp_handler.index("case 1:")
+renewal_start = natpmp_handler.index("while(resp[3] == 0)", renewal_case)
 renewal_end = natpmp_handler.index("WRITENU16(resp+8, iport)", renewal_start)
 natpmp_renewal = natpmp_handler[renewal_start:renewal_end]
 assert "desc, lifetime);" in natpmp_renewal
