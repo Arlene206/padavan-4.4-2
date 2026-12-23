@@ -6,8 +6,8 @@
 #include <stddef.h>
 #include <string.h>
 
-/* Parse one bounded unsigned decimal value without atoi()/strtol() prefix
- * acceptance or signed-overflow behavior. */
+/* Parse a bounded unsigned decimal value and reject overflow or
+ * partially consumed numeric fields. */
 static inline int
 upnppermissions_parse_uint(const char **cursor, unsigned int maximum,
                            unsigned int *value)

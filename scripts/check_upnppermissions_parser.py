@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from pathlib import Path
-import re
 
 BASE = Path("trunk/user/miniupnpd/miniupnpd-2.x")
 SOURCE = (BASE / "upnppermissions.c").read_text()
@@ -33,7 +32,7 @@ assert "upnppermissions_parse_policy_line(perm, p)" in reader
 for unsafe in ("atoi(", "isspace(*", "isdigit(*", "while(isspace(", "while(isdigit("):
     assert unsafe not in reader, f"legacy unsafe parser expression remains: {unsafe}"
 
-policy_code = re.sub(r"/\\*.*?\\*/|//[^\\n]*", "", POLICY, flags=re.S)
+policy_code = POLICY
 assert "upnppermissions_parse_uint(&p, 65535U" in policy_code
 assert "&mask_cursor, 32U, &prefix" in policy_code
 assert "isspace((unsigned char)" in policy_code

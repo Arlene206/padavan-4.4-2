@@ -1,3 +1,13 @@
+## 2026-12-23 — Simplify MiniUPnP permission parser source checks
+
+- Exact-head run #51446018024 on 0d6b4f934972bb34aeb1c3eaa5d545380c73dc12 failed at the final permission source checker. The previous checker commit attempted to remove comments with a double-escaped regular expression, so it still saw the word atoi() in the policy header's explanation.
+- Removed the function names from that explanatory comment and removed the unnecessary regex entirely. The checker now inspects the real policy source directly; the unsafe-token assertions still reject actual atoi/ctype misuse.
+- The same exact run's config-line compile/runtime/source checks and permission parser GNU89 ASan/UBSan compile/runtime all passed. Only the final static source checker failed. This commit needs a fresh exact-head full workflow.
+- Parent main: 0d6b4f934972bb34aeb1c3eaa5d545380c73dc12. Firmware build and physical-router validation are not claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Ignore prose comments in permission parser source check
 
 - Exact-head MiniUPnP run #51445746625 on f6876056fe9501e287ef90c4f405bcbbbb4ec9ca passed the configuration compile/runtime/source checks and permission parser GNU89 ASan/UBSan compile/runtime. The permission source checker then failed because its no-atoi assertion matched the explanatory comment in the policy header, not a callable expression.
