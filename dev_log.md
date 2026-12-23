@@ -1,3 +1,12 @@
+## 2026-12-23 — Include syslog declarations in PCP MAP firewall harness
+
+- The first exact run of the IPv6 MAP firewall harness after the separator correction reached C compilation. Its log showed the expected old separator failure from the pre-correction SHA and also exposed a missing `<syslog.h>` include in the test prelude (`syslog`, `LOG_ERR`, and `LOG_INFO` were undeclared).
+- Added the system logging header to the generated test translation unit and made the source checker enforce its presence. The newline correction is already in parent `5912ef052484689387d1d22a38c632233c5d0231`; this commit addresses the independent compile error.
+- Exact-head config run for `5912ef0` is still queued/in progress at this update; the new SHA will trigger another exact regression run.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Correct PCP MAP firewall harness C source separators
 
 - Static review of the newly added PCP MAP IPv6 firewall test runner found its generated C source separator was double-escaped, which would write literal backslash-n sequences instead of line breaks and prevent compilation.

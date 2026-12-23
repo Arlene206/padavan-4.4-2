@@ -267,6 +267,7 @@ for signature, return_statement in (
 
 map_fw_runner = (ROOT / "scripts/test_miniupnpd_pcp_map_firewall.py").read_text()
 assert 'c_file.write_text(C_PRELUDE + "\\n" + production + "\\n" + C_TESTS)' in map_fw_runner
+assert "#include <syslog.h>" in map_fw_runner
 assert "test_unsupported_protocol_is_reported_as_unsupported();" in map_fw_runner
 assert "test_all_protocols_wildcard_is_rejected_before_pinhole_lookup();" in map_fw_runner
 assert "test_tcp_pinhole_creation_is_preserved();" in map_fw_runner
