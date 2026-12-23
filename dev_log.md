@@ -1,3 +1,14 @@
+## 2026-12-23 — Repair libudns mirror resilience and restore cross-session handoff contract
+
+- DBDC run #51334953131 on `7b49d79d1ae12b2f0d57abb5c24a8619cc19dedc` showed that switching to the original upstream HTTPS URL did not eliminate the JCG-Q10Pro connection-reset failure; the OpenWrt mirrors then returned 404. Replaced the package archive name with Debian's orig-source filename and added MIT + Debian mirrors while preserving the original upstream SHA-256 pin.
+- Source commit: `9d1ebd691300d2998371d7169b1b6c2e38af3439`. Exact DBDC run #51337091842: the archive download+SHA-256 preflight passed on both JCG-Q10Pro and JCG-836PRO; both cross-build jobs were still IN_PROGRESS, with RC/TRX and artifact steps PENDING at this checkpoint. HTTPD #51337091663 and workflow-size #51337091843 passed.
+- AI handoff #51337091911 on the same source SHA failed because the R54 handoff omitted the required `# Cross-session execution mandate` and exact section headings. Restored the required mandate, atomic-main/expected-SHA rule, context-exhaustion checkpoint, and checker-required section names in this docs update.
+- No firmware L3 or physical-router L4 claim; no local checkout/build/test was performed.
+- Parent main SHA: `9d1ebd691300d2998371d7169b1b6c2e38af3439`.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Restore mandatory handoff checkpoint contract after exact-head CI failure
 
 - AI handoff documentation contract #51336170019 on `bb4d0f6ac471003a3ec427dbf4d76b6b48cea550` failed because the updated live handoff had dropped the required `Mandatory handoff checkpoint` heading and exact conditional-edit rule, although the development protocol still required them.
