@@ -1,3 +1,12 @@
+## 2026-12-23 — Restore mandatory end-of-session handoff checkpoint contract
+
+- Exact AI handoff run #51398756917 on 3b7b42326ab8f0f4df5f8ef8dfcf097d2b3e8557 failed because SESSION_HANDOFF.md omitted the required checkpoint mandate and canonical section headings. The checkpoint was compact but the governance text was incomplete.
+- Restored the mandatory checkpoint clause, exact first-action and validation sections, and the no-op rule when checkpoint facts are already accurate. Updated current action evidence without recreating historical checkpoint archives.
+- On 3b7b423, exact MiniUPnP config #51398757013 and nft callback #51398757555 passed; text safety, 802.1x, SSDP M-SEARCH, NFQUEUE, options parser and select descriptor checks also passed. HTTPD #51398756984 and UDP receive #51398757137 were running at last poll. On parent 943fb85, XY-C1 #51398367713 and NVRAM #51398367699 were pending.
+- Documentation-contract repair only; no production source changed. No firmware or device validation is claimed.
+
+---
+
 ## 2026-12-23 — Repair PCP checker syntax after description-guard refactor
 
 - Exact main `943fb85d21900adafb00427202b256cbcc62d63a` config run #51398367687 and nft callback run #51398367610 both failed at the PCP description source checker with a Python `SyntaxError`: the redirect-description assertion and pinhole lookup assignment had been concatenated onto one line.
