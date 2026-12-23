@@ -54,4 +54,26 @@ for label, body, cache_name, count_expr in (
 
 assert "for (i = 0; peer_cache[i] != NULL; i++)" in CONSUMERS
 assert "for (i = 0; redirect_cache[i] != NULL; i++)" in CONSUMERS
-print("MiniUPnP nftables cache allocation and sentinel source contract: PASS")
+
+refresh = " ".join(function_body(
+    MISC, "reflesh_nft_cache(uint32_t family)"
+).split())
+assert "peer_cache_status = reflesh_nft_peer_cache();" in refresh
+assert "redirect_cache_status = reflesh_nft_redirect_cache();" in refresh
+assert "miniupnpd_nft_cache_refresh_ready(peer_cache_status, redirect_cache_status)" in refresh
+assert refresh.index("miniupnpd_nft_cache_refresh_ready") < refresh.index(
+    "rule_list_validate = RULE_CACHE_VALID"
+)
+assert "rule_list_validate = RULE_CACHE_INVALID;" in refresh
+assert "return -1;" in redirect
+assert "return -1;" in peer
+assert "return 0;" in redirect
+assert "return 0;" in peer
+for marker in (
+    "test_cache_refresh_requires_both_views_to_succeed",
+    "miniupnpd_nft_cache_refresh_ready(-1, 0) == 0",
+    "miniupnpd_nft_cache_refresh_ready(0, -1) == 0",
+):
+    assert marker in (BASE / "tests/nftnlrdr_cache_policy_test.c").read_text(), marker
+
+print("MiniUPnP nftables cache allocation, sentinel and refresh status contract: PASS")

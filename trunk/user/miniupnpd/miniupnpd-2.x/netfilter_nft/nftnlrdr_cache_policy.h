@@ -27,4 +27,14 @@ miniupnpd_nft_cache_slots(size_t entries, size_t element_size,
 	return 0;
 }
 
+/*
+ * Publish a cache snapshot only after both independently allocated views
+ * have succeeded. A zero-entry view is represented by success plus NULL.
+ */
+static inline int
+miniupnpd_nft_cache_refresh_ready(int peer_status, int redirect_status)
+{
+	return peer_status == 0 && redirect_status == 0;
+}
+
 #endif /* MINIUPNPD_NFTNL_CACHE_POLICY_H */

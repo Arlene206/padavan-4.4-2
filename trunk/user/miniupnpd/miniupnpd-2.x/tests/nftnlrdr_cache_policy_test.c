@@ -66,12 +66,22 @@ test_slot_count_overflow_and_invalid_output(void)
 	assert(errno == EINVAL);
 }
 
+static void
+test_cache_refresh_requires_both_views_to_succeed(void)
+{
+	assert(miniupnpd_nft_cache_refresh_ready(0, 0) == 1);
+	assert(miniupnpd_nft_cache_refresh_ready(-1, 0) == 0);
+	assert(miniupnpd_nft_cache_refresh_ready(0, -1) == 0);
+	assert(miniupnpd_nft_cache_refresh_ready(-1, -1) == 0);
+}
+
 int
 main(void)
 {
 	test_empty_cache_still_has_a_sentinel_slot();
 	test_nonempty_cache_has_a_sentinel_after_all_entries();
 	test_slot_count_overflow_and_invalid_output();
+	test_cache_refresh_requires_both_views_to_succeed();
 	puts("MiniUPnP nftables cache sentinel allocation policy: PASS");
 	return 0;
 }

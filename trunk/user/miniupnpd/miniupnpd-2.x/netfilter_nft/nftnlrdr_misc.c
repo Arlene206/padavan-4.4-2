@@ -550,7 +550,7 @@ err:
 	return MNL_CB_OK;
 }
 
-void
+static int
 reflesh_nft_redirect_cache(void)
 {
 	rule_t *p;
@@ -567,17 +567,17 @@ reflesh_nft_redirect_cache(void)
 		saved_errno = EINVAL;
 		syslog(LOG_ERR, "nft redirect cache: peer count exceeds total rule count");
 		errno = saved_errno;
-		return;
+		return -1;
 	}
 	len = rule_list_length - rule_list_peer_length;
 	if (len == 0)
-		return;
+		return 0;
 	if (miniupnpd_nft_cache_slots((size_t)len,
 	                              sizeof(*redirect_cache), &slots) != 0) {
 		saved_errno = errno ? errno : EOVERFLOW;
 		syslog(LOG_ERR, "nft redirect cache: slot count overflow");
 		errno = saved_errno;
-		return;
+		return -1;
 	}
 
 	redirect_cache = calloc(slots, sizeof(*redirect_cache));
@@ -585,7 +585,7 @@ reflesh_nft_redirect_cache(void)
 		saved_errno = errno ? errno : ENOMEM;
 		syslog(LOG_ERR, "nft redirect cache: allocation failed");
 		errno = saved_errno;
-		return;
+		return -1;
 	}
 
 	i = 0;
@@ -598,15 +598,16 @@ reflesh_nft_redirect_cache(void)
 				free(redirect_cache);
 				redirect_cache = NULL;
 				errno = saved_errno;
-				return;
+				return -1;
 			}
 			redirect_cache[i++] = p;
 		}
 	}
-	/* calloc() keeps redirect_cache[i] as the required NULL terminator. */
+	/* calloc() keeps redirect_cache[i] as the required NULL terminator. */	return 0;
 }
 
-void
+
+static int
 reflesh_nft_peer_cache(void)
 {
 	rule_t *p;
@@ -619,13 +620,13 @@ reflesh_nft_peer_cache(void)
 		peer_cache = NULL;
 	}
 	if (rule_list_peer_length == 0)
-		return;
+		return 0;
 	if (miniupnpd_nft_cache_slots((size_t)rule_list_peer_length,
 	                              sizeof(*peer_cache), &slots) != 0) {
 		saved_errno = errno ? errno : EOVERFLOW;
 		syslog(LOG_ERR, "nft peer cache: slot count overflow");
 		errno = saved_errno;
-		return;
+		return -1;
 	}
 
 	peer_cache = calloc(slots, sizeof(*peer_cache));
@@ -633,7 +634,7 @@ reflesh_nft_peer_cache(void)
 		saved_errno = errno ? errno : ENOMEM;
 		syslog(LOG_ERR, "nft peer cache: allocation failed");
 		errno = saved_errno;
-		return;
+		return -1;
 	}
 
 	i = 0;
@@ -645,13 +646,14 @@ reflesh_nft_peer_cache(void)
 				free(peer_cache);
 				peer_cache = NULL;
 				errno = saved_errno;
-				return;
+				return -1;
 			}
 			peer_cache[i++] = p;
 		}
 	}
-	/* calloc() keeps peer_cache[i] as the required NULL terminator. */
+	/* calloc() keeps peer_cache[i] as the required NULL terminator. */	return 0;
 }
+
 
 void
 reflesh_nft_cache(uint32_t family)
@@ -662,6 +664,8 @@ reflesh_nft_cache(uint32_t family)
 	struct nft_rule *t;
 	rule_t *p1, *p2;
 	int ret;
+	int peer_cache_status;
+	int redirect_cache_status;
 
 	if (rule_list_validate == RULE_CACHE_VALID) {
 		return;
@@ -733,8 +737,19 @@ reflesh_nft_cache(uint32_t family)
 	}
 	/* mnl_socket_close(nl); */
 
-	reflesh_nft_peer_cache();
-	reflesh_nft_redirect_cache();
+	peer_cache_status = reflesh_nft_peer_cache();
+	redirect_cache_status = reflesh_nft_redirect_cache();
+	if (!miniupnpd_nft_cache_refresh_ready(peer_cache_status,
+	                                       redirect_cache_status)) {
+		/*
+		 * Keep the snapshot invalid after a partial cache build. A later
+		 * consumer call can retry instead of treating missing rules as an
+		 * authoritative empty cache.
+		 */
+		rule_list_validate = RULE_CACHE_INVALID;
+		syslog(LOG_ERR, "nft cache refresh incomplete; will retry");
+		return;
+	}
 	rule_list_validate = RULE_CACHE_VALID;
 	return;
 }
