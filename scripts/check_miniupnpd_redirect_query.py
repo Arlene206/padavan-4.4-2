@@ -155,6 +155,25 @@ assert "if (r == -1 && errno == ENOENT)" in soap_delete
 assert "if (errno == ENOENT)" in soap_delete[soap_delete_call:]
 assert "errno != 0 && errno != ENOENT" not in soap_delete[soap_delete_call:]
 
+# Every redirection-info caller must distinguish a buffer contract failure
+# from a missing mapping; list actions must abort rather than return partial XML.
+specific_start = SOAP.index("GetSpecificPortMappingEntry(struct upnphttp")
+specific_call = SOAP.index("r = upnp_get_redirection_infos(", specific_start)
+specific_error = SOAP.index("if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR", specific_call)
+specific_missing = SOAP.index("else if(r < 0)", specific_error)
+specific_status = SOAP[specific_error:specific_missing]
+assert specific_status.index("UPNP_REDIRECTION_INFO_BUFFER_ERROR") < len(specific_status)
+assert specific_status.index("UPNP_REDIRECTION_INFO_BACKEND_ERROR") < len(specific_status)
+
+list_start = SOAP.index("GetListOfPortMappings(struct upnphttp")
+list_call = SOAP.index("r = upnp_get_redirection_infos(port_list[i]", list_start)
+list_error = SOAP.index("if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR", list_call)
+list_success = SOAP.index("if (r == 0)", list_error)
+list_status = SOAP[list_error:list_success]
+assert "UPNP_REDIRECTION_INFO_BUFFER_ERROR" in list_status
+assert "UPNP_REDIRECTION_INFO_BACKEND_ERROR" in list_status
+assert list_error < list_success
+
 assert "mapping_count = upnp_get_portmapping_number_of_entries();" in DESC
 assert "if (mapping_count < 0)" in DESC
 

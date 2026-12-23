@@ -786,6 +786,7 @@ GetSpecificPortMappingEntry(struct upnphttp * h, const char * action, const char
 	                               &leaseduration);
 
 	if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||
+	    r == UPNP_REDIRECTION_INFO_BUFFER_ERROR ||
 	    r == UPNP_REDIRECTION_INFO_BACKEND_ERROR) {
 		SoapError(h, 501, "ActionFailed");
 	}
@@ -1331,6 +1332,7 @@ http://www.upnp.org/schemas/gw/WANIPConnection-v2.xsd">
 		                               rhost, sizeof(rhost),
 		                               &leaseduration);
 		if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||
+		    r == UPNP_REDIRECTION_INFO_BUFFER_ERROR ||
 		    r == UPNP_REDIRECTION_INFO_BACKEND_ERROR) {
 			ClearNameValueList(&data);
 			SoapError(h, 501, "ActionFailed");
