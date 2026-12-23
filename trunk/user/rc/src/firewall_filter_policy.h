@@ -374,9 +374,9 @@ firewall_schedule_is_active(const char *date, const char *time)
 
 /*
  * Copy a checked schedule value before the next shared NVRAM read invalidates
- * its pointer. Missing keys retain the legacy default; present-empty or
- * oversized values stay inactive. A backend failure is never converted into
- * the all-days/all-day default.
+ * its pointer. Missing keys retain the legacy default; present-empty values
+ * stay inactive. Oversized values are rejected so a truncated schedule cannot
+ * silently remove a configured firewall-filter rule.
  */
 static inline int
 firewall_schedule_copy_checked_value(int read_status, int present,
@@ -399,7 +399,7 @@ firewall_schedule_copy_checked_value(int read_status, int present,
 		return EINVAL;
 	value_length = strlen(resolved_value);
 	if (value_length >= destination_size)
-		return 0;
+		return E2BIG;
 
 	memcpy(destination, resolved_value, value_length + 1);
 	return 0;

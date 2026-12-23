@@ -916,8 +916,11 @@ jobs:
           assert "firewall_read_indexed_string_setting_with_presence(" in mac_schedule_compact
           assert '"macfilter_date_x", index, &date_value, &date_present' in mac_schedule_compact
           assert '"macfilter_time_x", index, &time_value, &time_present' in mac_schedule_compact
-          assert 'firewall_schedule_value_or_default(date_present, date_value, "1111111")' in mac_schedule_compact
-          assert 'firewall_schedule_value_or_default(time_present, time_value, "00002359")' in mac_schedule_compact
+          assert mac_schedule_compact.count("firewall_schedule_copy_checked_value(") == 2
+          assert '0, date_present, date_value, "1111111",' in mac_schedule_compact
+          assert '0, time_present, time_value, "00002359",' in mac_schedule_compact
+          assert "errno = status;" in mac_schedule
+          assert "return -1;" in mac_schedule
           assert "return timematch_conv_values(match, date_buffer, time_buffer);" in mac_schedule
           url_mac_reader = body(firewall_source, "firewall_read_url_filter_mac(char *formatted, size_t formatted_size)")
           url_mac_reader_compact = " ".join(url_mac_reader.split())
@@ -1029,7 +1032,9 @@ jobs:
           assert "nvram_get(nv_date)" not in url_schedule
           assert "nvram_get(nv_time)" not in url_schedule
           assert "firewall_schedule_copy_checked_value" in filter_policy
-          assert "firewall_schedule_copy_checked_value(" in filter_test
+          assert "return E2BIG;" in filter_policy
+          assert "== E2BIG" in filter_test
+          assert '"11111111"' in filter_test and '"000023590"' in filter_test
           for signature, builder in (("IPv4 filter", ipv4_filter),
                                      ("IPv6 filter", ipv6_filter)):
               compact_builder = " ".join(builder.split())
@@ -1065,8 +1070,10 @@ jobs:
           assert lw_schedule_reader.count("firewall_read_string_setting_with_presence(") == 2
           assert 'firewall_read_string_setting_with_presence("filter_lw_date_x", &date_value, &date_present)' in lw_schedule_reader
           assert 'firewall_read_string_setting_with_presence("filter_lw_time_x", &time_value, &time_present)' in lw_schedule_reader
-          assert 'firewall_schedule_value_or_default(date_present, date_value, "1111111")' in lw_schedule_reader
-          assert 'firewall_schedule_value_or_default(time_present, time_value, "00002359")' in lw_schedule_reader
+          assert lw_schedule_reader.count("firewall_schedule_copy_checked_value(") == 2
+          assert '0, date_present, date_value, "1111111",' in lw_schedule_reader
+          assert '0, time_present, time_value, "00002359",' in lw_schedule_reader
+          assert "errno = status;" in lw_schedule_reader
           assert "return -1;" in lw_schedule_reader
           assert "firewall_schedule_value_or_default(0, NULL, \"1111111\")" in filter_test
           assert "firewall_schedule_value_or_default(1, \"\", \"1111111\")" in filter_test

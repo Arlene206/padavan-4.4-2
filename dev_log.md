@@ -1,3 +1,12 @@
+## 2026-12-23 — Reject oversized firewall schedules without disabling filters
+
+- The checked schedule-copy helper treated values too large for its bounded destination as success after clearing the destination. URL filtering then treated the schedule as inactive; the lightweight-filter reader returned inactive directly; and the MAC reader replaced the oversized value with an empty string. In MAC deny-list mode that skipped the configured DROP entry. Oversized schedule data now returns `E2BIG`; URL, lightweight-filter and MAC readers share the checked-copy path and abort staged rule publication instead of silently weakening the requested policy. Missing keys retain legacy defaults, while present-empty and short malformed values keep their existing inactive semantics.
+- Added GNU89 regression assertions for oversized date/time values and destination-capacity failure, including the no-partial-copy guarantee. Extended the firewall startup workflow's production source checker to require the checked-copy/error path for all three schedule readers and the `E2BIG` regression.
+- Parent main: `05c468accdfd1dc77be454afff8b834323faf86f`. Exact-head firewall Actions and XY-C1 validation are required; no firmware or hardware result is claimed for this change.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Correct MiniUPnP export checker assertion style
 
 - The exact-head options workflow #51447770803 on `32b9e3ec17d9ae14d01ec732180c63c0bbb86ffb` completed both config compile/run/source checks and the permission parser GNU89 ASan/UBSan compile/runtime. Its final source checker failed immediately with `NameError: name 'require' is not defined`: I added assertions using a helper name not defined in this checker. The production source restoration itself is not implicated; the check must use Python's existing `assert` style.

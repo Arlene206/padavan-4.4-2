@@ -205,7 +205,13 @@ main(void)
 			EIO, 0, NULL, "1111111", date_value, sizeof(date_value)) == EIO);
 		assert(date_value[0] == '\0');
 		assert(firewall_schedule_copy_checked_value(
-			0, 1, "11111111", "1111111", short_value, sizeof(short_value)) == 0);
+			0, 1, "11111111", "1111111", date_value, sizeof(date_value)) == E2BIG);
+		assert(date_value[0] == '\0');
+		assert(firewall_schedule_copy_checked_value(
+			0, 1, "000023590", "00002359", time_value, sizeof(time_value)) == E2BIG);
+		assert(time_value[0] == '\0');
+		assert(firewall_schedule_copy_checked_value(
+			0, 1, "1111111", "1111111", short_value, sizeof(short_value)) == E2BIG);
 		assert(short_value[0] == '\0');
 		assert(firewall_schedule_copy_checked_value(
 			0, 0, NULL, "1111111", NULL, 0) == EINVAL);

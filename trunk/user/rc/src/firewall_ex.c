@@ -1310,7 +1310,6 @@ timematch_lw_filter_conv(char *mstr)
 {
 	const char *date_value, *time_value;
 	char date_buffer[8], time_buffer[9];
-	size_t value_len;
 	int date_present, time_present, status;
 
 	if (!mstr) {
@@ -1320,33 +1319,36 @@ timematch_lw_filter_conv(char *mstr)
 	mstr[0] = 0;
 
 	status = firewall_read_string_setting_with_presence("filter_lw_date_x",
-						    &date_value, &date_present);
+							    &date_value, &date_present);
 	if (status != 0) {
 		errno = status;
 		return -1;
 	}
-	date_value = firewall_schedule_value_or_default(date_present, date_value,
-							 "1111111");
-	value_len = strlen(date_value);
-	if (value_len >= sizeof(date_buffer))
-		return 0;
-	memcpy(date_buffer, date_value, value_len + 1);
+	status = firewall_schedule_copy_checked_value(
+		0, date_present, date_value, "1111111",
+		date_buffer, sizeof(date_buffer));
+	if (status != 0) {
+		errno = status;
+		return -1;
+	}
 
 	status = firewall_read_string_setting_with_presence("filter_lw_time_x",
-						    &time_value, &time_present);
+							    &time_value, &time_present);
 	if (status != 0) {
 		errno = status;
 		return -1;
 	}
-	time_value = firewall_schedule_value_or_default(time_present, time_value,
-							 "00002359");
-	value_len = strlen(time_value);
-	if (value_len >= sizeof(time_buffer))
-		return 0;
-	memcpy(time_buffer, time_value, value_len + 1);
+	status = firewall_schedule_copy_checked_value(
+		0, time_present, time_value, "00002359",
+		time_buffer, sizeof(time_buffer));
+	if (status != 0) {
+		errno = status;
+		return -1;
+	}
 
 	return timematch_conv_values(mstr, date_buffer, time_buffer);
 }
+
 
 /*
  * MAC schedules use the same legacy defaults as timematch_conv(), but checked
@@ -1358,7 +1360,6 @@ firewall_read_mac_filter_schedule(char *match, int index)
 {
 	const char *date_value, *time_value;
 	char date_buffer[8], time_buffer[9];
-	size_t value_len;
 	int date_present, time_present, status;
 
 	if (!match || index < 0) {
@@ -1373,13 +1374,13 @@ firewall_read_mac_filter_schedule(char *match, int index)
 		errno = status;
 		return -1;
 	}
-	date_value = firewall_schedule_value_or_default(date_present, date_value,
-							"1111111");
-	value_len = strlen(date_value);
-	if (value_len >= sizeof(date_buffer))
-		date_buffer[0] = '\0';
-	else
-		memcpy(date_buffer, date_value, value_len + 1);
+	status = firewall_schedule_copy_checked_value(
+		0, date_present, date_value, "1111111",
+		date_buffer, sizeof(date_buffer));
+	if (status != 0) {
+		errno = status;
+		return -1;
+	}
 
 	status = firewall_read_indexed_string_setting_with_presence(
 		"macfilter_time_x", index, &time_value, &time_present);
@@ -1387,13 +1388,13 @@ firewall_read_mac_filter_schedule(char *match, int index)
 		errno = status;
 		return -1;
 	}
-	time_value = firewall_schedule_value_or_default(time_present, time_value,
-							"00002359");
-	value_len = strlen(time_value);
-	if (value_len >= sizeof(time_buffer))
-		time_buffer[0] = '\0';
-	else
-		memcpy(time_buffer, time_value, value_len + 1);
+	status = firewall_schedule_copy_checked_value(
+		0, time_present, time_value, "00002359",
+		time_buffer, sizeof(time_buffer));
+	if (status != 0) {
+		errno = status;
+		return -1;
+	}
 
 	return timematch_conv_values(match, date_buffer, time_buffer);
 }
