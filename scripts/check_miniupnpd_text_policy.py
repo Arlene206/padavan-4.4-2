@@ -139,11 +139,12 @@ assert "errno = 0;" in rule_cleanup
 rule_clock_guard = "if (miniupnpd_lease_time_to_uint(time(NULL), &current_time) != 0)"
 assert rule_clock_guard in rule_cleanup
 rule_cleanup_compact = " ".join(rule_cleanup.split())
-rule_scan = rule_cleanup_compact.index("for (;;)")
+rule_scan = rule_cleanup.index("for (;;)")
+rule_scan_compact = rule_cleanup_compact.index("for (;;)")
 lookup_call = rule_cleanup_compact.index(
-    "lookup_result = get_redirect_rule_by_index(", rule_scan
+    "lookup_result = get_redirect_rule_by_index(", rule_scan_compact
 )
-assert rule_cleanup_compact.index("errno = 0;", rule_scan) < lookup_call
+assert rule_cleanup_compact.index("errno = 0;", rule_scan_compact) < lookup_call
 clock_failure = rule_cleanup[rule_cleanup.index(rule_clock_guard):rule_scan]
 assert rule_cleanup.index("errno = 0;") < rule_cleanup.index(rule_clock_guard) < rule_scan
 assert "saved_errno = errno ? errno : EIO;" in clock_failure
