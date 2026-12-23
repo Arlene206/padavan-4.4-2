@@ -433,8 +433,107 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 			} else { /* iport > 0 && lifetime > 0 */
 				unsigned short eport_first = 0;
 				int any_eport_allowed = 0;
+				int existing_mapping_found = 0;
+				int existing_mapping_owned = 0;
+				int mapping_index = 0;
+				int mapping_lookup_result;
+				int mapping_lookup_errno;
+				unsigned short mapping_eport, mapping_iport;
+				int mapping_proto;
+				unsigned int mapping_timestamp;
+				char mapping_iaddr[16];
+				char mapping_desc[128];
+				char mapping_rhost[16];
 				char desc[64];
 
+				/*
+				 * A client may retransmit its initial suggested port after
+				 * the gateway's alternate-port response was lost. Recover the
+				 * actual assigned port before attempting another allocation.
+				 */
+				for (;;) {
+					mapping_iaddr[0] = '\0';
+					mapping_desc[0] = '\0';
+					mapping_rhost[0] = '\0';
+					errno = 0;
+					mapping_lookup_result = get_redirect_rule_by_index(
+						mapping_index, 0, &mapping_eport,
+						mapping_iaddr, sizeof(mapping_iaddr),
+						&mapping_iport, &mapping_proto,
+						mapping_desc, sizeof(mapping_desc),
+						mapping_rhost, sizeof(mapping_rhost),
+						&mapping_timestamp, 0, 0);
+					mapping_lookup_errno = errno;
+					if (mapping_lookup_result < 0) {
+						if (miniupnpd_redirect_query_is_backend_error(
+							    mapping_lookup_result, mapping_lookup_errno)) {
+							if (mapping_lookup_errno == 0)
+								mapping_lookup_errno = EIO;
+							syslog(LOG_ERR,
+							       "NAT-PMP retry: could not inspect existing mapping table: %s",
+							       strerror(mapping_lookup_errno));
+							errno = mapping_lookup_errno;
+							resp[3] = 3; /* Network Failure */
+						}
+						break;
+					}
+					mapping_iaddr[sizeof(mapping_iaddr) - 1] = '\0';
+					mapping_desc[sizeof(mapping_desc) - 1] = '\0';
+					mapping_rhost[sizeof(mapping_rhost) - 1] = '\0';
+					if (miniupnpd_natpmp_existing_mapping_matches(
+						    mapping_iaddr, senderaddrstr,
+						    mapping_proto, mapping_iport,
+						    proto, iport, mapping_rhost)) {
+						existing_mapping_found = 1;
+						existing_mapping_owned =
+							miniupnpd_natpmp_description_is_owned(mapping_desc);
+						eport = mapping_eport;
+						break;
+					}
+					if (mapping_index == INT_MAX) {
+						errno = EOVERFLOW;
+						syslog(LOG_ERR,
+						       "NAT-PMP retry: mapping table index overflow");
+						resp[3] = 3; /* Network Failure */
+						break;
+					}
+					mapping_index++;
+				}
+
+				if (existing_mapping_found) {
+					/* Re-check current permissions before acknowledging it. */
+					if (!check_upnp_rule_against_permissions(
+						    upnppermlist, num_upnpperm, eport,
+						    senderaddr->sin_addr, iport)) {
+						syslog(LOG_INFO,
+						       "NAT-PMP retry denied by permissions for port %hu",
+						       eport);
+						resp[3] = 2; /* Not Authorized/Refused */
+					} else if (miniupnpd_natpmp_existing_mapping_needs_refresh(
+						    existing_mapping_owned, mapping_timestamp)) {
+						/*
+						 * Preserve both the existing description and its
+						 * backend-specific wildcard remote-host spelling.
+						 */
+						errno = 0;
+						r = upnp_redirect(
+							mapping_rhost[0] ? mapping_rhost : NULL,
+							eport, senderaddrstr, iport,
+							(proto==IPPROTO_TCP)?"TCP":"UDP",
+							mapping_desc, lifetime);
+						if (r == -3) {
+							resp[3] = 2; /* Not Authorized/Refused */
+						} else if (r < 0) {
+							if (errno == 0)
+								errno = EIO;
+							syslog(LOG_ERR,
+							       "Failed to renew existing NAT-PMP mapping %hu %s->%s:%hu: %s",
+							       eport, (proto==IPPROTO_TCP)?"tcp":"udp",
+							       senderaddrstr, iport, strerror(errno));
+							resp[3] = 3; /* Network Failure */
+						}
+					}
+				} else if (resp[3] == 0) {
 				if(eport==0)	/* if no suggested external port, use same a internal port */
 					eport = iport;
 				while(resp[3] == 0) {
@@ -485,8 +584,9 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 					}
 					break;
 				}
+				}
 			}
-			WRITENU16(resp+8, iport);	/* private port */
+WRITENU16(resp+8, iport);	/* private port */
 			WRITENU16(resp+10, eport);	/* public port */
 			WRITENU32(resp+12, lifetime);	/* Port Mapping lifetime */
 		}

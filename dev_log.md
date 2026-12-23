@@ -1,3 +1,12 @@
+## 2026-12-23 — Recover existing NAT-PMP mappings on lost-acknowledgement retries
+
+- RFC 6886 §3.3 requires the gateway to return an existing mapping's assigned external port when the same internal address/protocol/port requests another mapping, including after its first acknowledgement was lost and the client retransmits the original suggested external port.
+- Before allocating by the suggestion, the positive-lifetime handler now enumerates redirect entries and matches the internal client, protocol, internal port and unrestricted remote-host scope. It reuses the assigned external port, rechecks current permissions, refreshes finite/NAT-PMP-owned mappings through upnp_redirect() with the stored description and backend remote-host spelling, and leaves permanent non-NAT-PMP entries unchanged. Indexed backend errors and index overflow fail closed.
+- Added GNU89 regression cases for matching and nonmatching endpoints, restricted remote hosts and refresh classification; extended the production source checker to enforce lookup-before-allocation and error/permission handling.
+- Exact-SHA Actions for this commit remain to be checked. No local compile, full firmware build, or device test is claimed.
+
+---
+
 ## 2026-12-23 — Restore mandatory end-of-session handoff checkpoint contract
 
 - Exact AI handoff run #51398756917 on 3b7b42326ab8f0f4df5f8ef8dfcf097d2b3e8557 failed because SESSION_HANDOFF.md omitted the required checkpoint mandate and canonical section headings. The checkpoint was compact but the governance text was incomplete.

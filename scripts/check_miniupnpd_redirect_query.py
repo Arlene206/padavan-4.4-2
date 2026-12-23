@@ -100,6 +100,10 @@ assert "errno = address_errno;" in inet_ntop_failure
 assert "return;" in inet_ntop_failure
 
 assert "miniupnpd_natpmp_description_is_owned" in POLICY
+assert "miniupnpd_natpmp_existing_mapping_matches" in POLICY
+assert "miniupnpd_natpmp_existing_mapping_needs_refresh" in POLICY
+assert "test_natpmp_existing_mapping_retry_identity" in (BASE / "tests/miniupnpd_redirect_query_policy_test.c").read_text()
+assert "test_natpmp_existing_mapping_refresh_policy" in (BASE / "tests/miniupnpd_redirect_query_policy_test.c").read_text()
 description_lookup = NATPMP.index(
     "lookup_result = get_redirect_rule_by_index(", nat_delete_start
 )
@@ -135,22 +139,42 @@ assert "test_natpmp_delete_plan_attempts_every_mapping_after_failures" in " ".jo
 )
 assert "miniupnpd_natpmp_delete_plan_reset(&delete_plan)" in NATPMP
 
-# Positive-lifetime NAT-PMP updates must use the canonical redirect operation.
-# It updates a matching mapping in place (including lease-file rollback) rather
-# than deleting the old firewall entry before the replacement can succeed.
-renewal_start = NATPMP.index("while(resp[3] == 0)", NATPMP.index("case 1:	/* UDP port mapping request */"))
+# NAT-PMP §3.3 retransmissions must recover an existing internal endpoint
+# before trying the suggested external port again after a lost acknowledgement.
+renewal_case = NATPMP.index("case 1:\t/* UDP port mapping request */")
+renewal_start = NATPMP.index("} else { /* iport > 0 && lifetime > 0 */", renewal_case)
 renewal_end = NATPMP.index("WRITENU16(resp+8, iport)", renewal_start)
 renewal = NATPMP[renewal_start:renewal_end]
-assert "upnp_redirect(NULL, eport, senderaddrstr, iport," in renewal
-assert '(proto==IPPROTO_TCP)?"TCP":"UDP"' in renewal
-assert "desc, lifetime);" in renewal
-assert "errno = 0;" in renewal[:renewal.index("r = upnp_redirect(")]
-assert "miniupnpd_natpmp_redirect_result_is_retryable(r)" in renewal
-failure_at = renewal.index("} else if (r < 0)")
-failure_end = renewal.index("break;", failure_at)
-failure_block = renewal[failure_at:failure_end]
+renewal_compact = "".join(renewal.split())
+assert "get_redirect_rule_by_index(" in renewal
+assert "miniupnpd_natpmp_existing_mapping_matches(" in renewal
+assert "miniupnpd_natpmp_existing_mapping_needs_refresh(" in renewal
+assert "miniupnpd_redirect_query_is_backend_error(mapping_lookup_result,mapping_lookup_errno)" in renewal_compact
+assert "miniupnpd_natpmp_description_is_owned(mapping_desc)" in renewal_compact
+assert "mapping_iaddr[sizeof(mapping_iaddr)-1]='\\0';" in renewal_compact
+assert "mapping_desc[sizeof(mapping_desc)-1]='\\0';" in renewal_compact
+assert "mapping_rhost[sizeof(mapping_rhost)-1]='\\0';" in renewal_compact
+assert renewal.index("get_redirect_rule_by_index(") < renewal.index("if(eport==0)")
+assert renewal.index("if(eport==0)") < renewal.index("while(resp[3] == 0)")
+existing = renewal[renewal.index("if (existing_mapping_found)"):renewal.index("} else if (resp[3] == 0)")]
+assert "check_upnp_rule_against_permissions(" in existing
+assert "mapping_rhost[0] ? mapping_rhost : NULL" in existing
+assert "mapping_desc, lifetime);" in existing
+assert "resp[3] = 3" in existing
+assert "if (mapping_lookup_errno == 0)" in renewal
+assert "mapping table index overflow" in renewal
+allocation_start = renewal.index("while(resp[3] == 0)")
+allocation = renewal[allocation_start:]
+assert "upnp_redirect(NULL, eport, senderaddrstr, iport," in allocation
+assert '(proto==IPPROTO_TCP)?"TCP":"UDP"' in allocation
+assert "desc, lifetime);" in allocation
+assert "errno = 0;" in allocation[:allocation.index("r = upnp_redirect(")]
+assert "miniupnpd_natpmp_redirect_result_is_retryable(r)" in allocation
+failure_at = allocation.index("} else if (r < 0)")
+failure_end = allocation.index("break;", failure_at)
+failure_block = allocation[failure_at:failure_end]
 assert "if (errno == 0) errno = EIO;" in " ".join(failure_block.split())
-assert "if (r == -3)" in renewal
+assert "if (r == -3)" in allocation
 assert "upnp_redirect_internal(" not in renewal
 assert "_upnp_delete_redir(" not in renewal
 assert "get_redirect_rule(ext_if_name, eport, proto," not in renewal

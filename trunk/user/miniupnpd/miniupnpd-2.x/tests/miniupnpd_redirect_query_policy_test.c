@@ -82,6 +82,49 @@ test_natpmp_optional_description_is_safe(void)
 	assert(!miniupnpd_natpmp_description_is_owned(NULL));
 }
 
+
+static void
+test_natpmp_existing_mapping_retry_identity(void)
+{
+	/* A lost-ACK retry can change the suggestion, not the internal endpoint. */
+	assert(miniupnpd_natpmp_existing_mapping_matches(
+		"192.0.2.10", "192.0.2.10", IPPROTO_TCP, 443,
+		IPPROTO_TCP, 443, ""));
+	assert(miniupnpd_natpmp_existing_mapping_matches(
+		"192.0.2.10", "192.0.2.10", IPPROTO_UDP, 53,
+		IPPROTO_UDP, 53, "0.0.0.0"));
+	assert(miniupnpd_natpmp_existing_mapping_matches(
+		"192.0.2.10", "192.0.2.10", IPPROTO_TCP, 443,
+		IPPROTO_TCP, 443, "*"));
+	assert(!miniupnpd_natpmp_existing_mapping_matches(
+		"192.0.2.10", "192.0.2.11", IPPROTO_TCP, 443,
+		IPPROTO_TCP, 443, ""));
+	assert(!miniupnpd_natpmp_existing_mapping_matches(
+		"192.0.2.10", "192.0.2.10", IPPROTO_UDP, 443,
+		IPPROTO_TCP, 443, ""));
+	assert(!miniupnpd_natpmp_existing_mapping_matches(
+		"192.0.2.10", "192.0.2.10", IPPROTO_TCP, 8443,
+		IPPROTO_TCP, 443, ""));
+	assert(!miniupnpd_natpmp_existing_mapping_matches(
+		"192.0.2.10", "192.0.2.10", IPPROTO_TCP, 443,
+		IPPROTO_TCP, 443, "198.51.100.9"));
+	assert(!miniupnpd_natpmp_existing_mapping_matches(
+		NULL, "192.0.2.10", IPPROTO_TCP, 443,
+		IPPROTO_TCP, 443, ""));
+	assert(!miniupnpd_natpmp_existing_mapping_matches(
+		"192.0.2.10", NULL, IPPROTO_TCP, 443,
+		IPPROTO_TCP, 443, ""));
+}
+
+static void
+test_natpmp_existing_mapping_refresh_policy(void)
+{
+	assert(miniupnpd_natpmp_existing_mapping_needs_refresh(1, 0));
+	assert(miniupnpd_natpmp_existing_mapping_needs_refresh(1, 1234));
+	assert(miniupnpd_natpmp_existing_mapping_needs_refresh(0, 1234));
+	assert(!miniupnpd_natpmp_existing_mapping_needs_refresh(0, 0));
+}
+
 static void
 test_natpmp_delete_plan_grows_and_preserves_order(void)
 {
@@ -177,6 +220,8 @@ main(void)
 	test_natpmp_delete_scope_matches_opcode_and_internal_port();
 	test_natpmp_delete_ownership_classification();
 	test_natpmp_optional_description_is_safe();
+	test_natpmp_existing_mapping_retry_identity();
+	test_natpmp_existing_mapping_refresh_policy();
 	test_natpmp_delete_plan_grows_and_preserves_order();
 	test_natpmp_delete_plan_attempts_every_mapping_after_failures();
 	test_natpmp_delete_plan_rejects_capacity_overflow();

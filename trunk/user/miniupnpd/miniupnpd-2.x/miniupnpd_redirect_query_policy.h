@@ -71,6 +71,37 @@ miniupnpd_natpmp_description_is_owned(const char *description)
 	       strncmp(description, "NAT-PMP", sizeof("NAT-PMP") - 1) == 0;
 }
 
+
+/*
+ * RFC 6886 section 3.3: if a mapping already exists for this internal
+ * endpoint, a retransmission must receive the assigned external port even
+ * when it carries the original (now different) suggested port. A restricted
+ * remote-host rule is not equivalent to an unrestricted NAT-PMP mapping.
+ */
+static inline int
+miniupnpd_natpmp_existing_mapping_matches(
+	const char *mapping_iaddr, const char *requested_iaddr,
+	int mapping_proto, unsigned short mapping_iport,
+	int requested_proto, unsigned short requested_iport,
+	const char *remote_host)
+{
+	return mapping_iaddr != NULL && requested_iaddr != NULL &&
+	       strcmp(mapping_iaddr, requested_iaddr) == 0 &&
+	       mapping_proto == requested_proto &&
+	       mapping_iport == requested_iport &&
+	       (remote_host == NULL || remote_host[0] == '\0' ||
+	        strcmp(remote_host, "0.0.0.0") == 0 ||
+	        strcmp(remote_host, "*") == 0);
+}
+
+/* Keep administrator-created permanent mappings permanent. */
+static inline int
+miniupnpd_natpmp_existing_mapping_needs_refresh(int natpmp_owned,
+                                                 unsigned int timestamp)
+{
+	return natpmp_owned || timestamp != 0;
+}
+
 /* Two-phase NAT-PMP lifetime-zero deletion plan. */
 struct miniupnpd_natpmp_delete_entry
 {
