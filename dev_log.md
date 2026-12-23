@@ -1,3 +1,11 @@
+## 2026-12-23 — Stop PCP option parsing after duplicate PREFER_FAILURE
+
+- Tightened the PREFER_FAILURE duplicate branch to return immediately after setting MALFORMED_OPTION. Previously it set the error but returned the option length, allowing parsePCPOptions to continue mutating later option fields in a request that was already invalid.
+- Expanded the regression to append a THIRD_PARTY option after a duplicate PREFER_FAILURE and assert that the later option is not consumed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Enforce PCP PREFER_FAILURE option semantics
 
 - Audited RFC 6887 §§7.3, 13.2 and 12.3 against the existing parser/validator. MAP requests carrying PREFER_FAILURE with lifetime zero were accepted and could enter the MAP deletion path; a zero Suggested External Port was rejected only when the Suggested External Address was also unspecified, although RFC 6887 requires the port-zero case to be rejected regardless of address. PEER requests using PREFER_FAILURE already correctly produce MALFORMED_REQUEST, but option parsing continued into later options after setting the error.

@@ -496,6 +496,7 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 		if (pcp_msg_info->pfailure_present != 0 ) {
 			syslog(LOG_DEBUG, "PCP: PREFER FAILURE OPTION was already present.\n");
 			pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
+			return 0;
 		} else {
 			pcp_msg_info->pfailure_present = 1;
 		}

@@ -205,14 +205,22 @@ static void test_peer_prefer_failure_is_malformed_request_and_stops(void)
 
 static void test_duplicate_prefer_failure_is_malformed_option(void)
 {
-    uint8_t option[PCP_PREFER_FAIL_OPTION_SIZE];
+    uint8_t options[PCP_PREFER_FAIL_OPTION_SIZE + PCP_3RD_PARTY_OPTION_SIZE];
     pcp_info_t info = {0};
 
-    initialize_prefer_failure(option);
+    initialize_prefer_failure(options);
+    options[PCP_PREFER_FAIL_OPTION_SIZE] = PCP_OPTION_3RD_PARTY;
+    options[PCP_PREFER_FAIL_OPTION_SIZE + 2] = 0;
+    options[PCP_PREFER_FAIL_OPTION_SIZE + 3] =
+        PCP_3RD_PARTY_OPTION_SIZE - PCP_OPTION_HDR_SIZE;
     info.opcode = PCP_OPCODE_MAP;
     info.pfailure_present = 1;
-    assert(parsePCPOption(option, sizeof(option), &info) == 0);
+
+    parsePCPOptions(options, sizeof(options), &info);
     assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
+    assert(info.pfailure_present == 1);
+    assert(info.thirdp_ip == NULL);
+    assert(info.mapped_ip == NULL);
 }
 
 static void test_prefer_failure_bad_length_is_malformed_option(void)
