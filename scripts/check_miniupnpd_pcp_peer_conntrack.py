@@ -66,6 +66,18 @@ assert "conntrack_result != 0 && conntrack_result != 1" in peer
 assert "#include \"pcp_peer_endpoint_policy.h\"" in PCP
 assert "struct in6_addr ext_ip_storage;" in PCP
 
+# All supported Makefile variants must rebuild pcpserver.o when the new
+# optional endpoint-policy header changes.
+for makefile_name in ("Makefile", "Makefile.linux", "Makefile.linux_nft"):
+    makefile = (BASE / makefile_name).read_text()
+    pcp_dependencies = "\n".join(
+        line for line in makefile.splitlines()
+        if line.startswith("pcpserver.o:")
+    )
+    assert pcp_dependencies
+    assert "pcp_peer_endpoint_policy.h" in pcp_dependencies
+
+
 assert "source->ss_family == AF_INET" in ENDPOINT_POLICY
 assert "source->ss_family == AF_INET6" in ENDPOINT_POLICY
 assert "external_address->s6_addr[10] = 0xff;" in ENDPOINT_POLICY

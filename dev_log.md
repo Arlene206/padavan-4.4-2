@@ -1,3 +1,13 @@
+## 2026-12-23 — Track PCP PEER helper header in all MiniUPnP build makefiles
+
+- A source include was added for pcp_peer_endpoint_policy.h, but the BSD generic, Linux iptables and Linux nftables makefiles did not list it as a prerequisite of pcpserver.o. Clean builds see the header, but incremental builds could keep a stale pcpserver.o after the policy header changes.
+- Added the dependency to all three makefiles. The Linux makefiles extend their existing pcpserver.o prerequisites; the BSD makefile gets an explicit pcpserver.o header prerequisite.
+- Added the generic Makefile to both MiniUPnP workflow path-filter groups and source-checker assertions for the three dependencies.
+- Exact parent 55eb2ca config #51405524527 and nft callback #51405524953 were still in progress at the last poll; earlier helper C regression passed and source checker was fixed in parent.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Make the PCP response lifetime source check whitespace-tolerant
 
 - Exact parent 917daf4 MiniUPnP config #51405075280 successfully compiled and ran the new PCP endpoint helper regression under GNU89 ASan/UBSan, printing "MiniUPnP PCP PEER conntrack endpoint projection: PASS". All preceding MiniUPnP config regressions passed.

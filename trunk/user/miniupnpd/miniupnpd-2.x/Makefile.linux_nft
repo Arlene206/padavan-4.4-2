@@ -197,7 +197,7 @@ natpmp.o: portinuse.h asyncsendto.h
 pcpserver.o: config.h pcpserver.h macros.h upnpglobalvars.h upnppermissions.h
 pcpserver.o: miniupnpdtypes.h pcplearndscp.h upnpredirect.h commonrdr.h
 pcpserver.o: getifaddr.h asyncsendto.h pcp_msg_struct.h netfilter_nft/nftnlrdr.h
-pcpserver.o: commonrdr.h
+pcpserver.o: commonrdr.h pcp_peer_endpoint_policy.h
 upnpevents.o: config.h upnpevents.h miniupnpdpath.h upnpglobalvars.h miniupnpd_event_callback_policy.h
 upnpevents.o: upnppermissions.h miniupnpdtypes.h upnpdescgen.h upnputils.h miniupnpd_event_subscription_policy.h miniupnpd_event_timeout_policy.h
 upnputils.o: config.h upnputils.h upnpglobalvars.h upnppermissions.h
