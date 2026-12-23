@@ -1,3 +1,12 @@
+## 2026-12-23 — Correct MiniUPnP export checker assertion style
+
+- The exact-head options workflow #51447770803 on `32b9e3ec17d9ae14d01ec732180c63c0bbb86ffb` completed both config compile/run/source checks and the permission parser GNU89 ASan/UBSan compile/runtime. Its final source checker failed immediately with `NameError: name 'require' is not defined`: I added assertions using a helper name not defined in this checker. The production source restoration itself is not implicated; the check must use Python's existing `assert` style.
+- Converted those three newly added matcher/enforcement/list-writer checks to explicit assertions. The firmware workflow #51447771024 was still in early dependency setup when last polled; it must be checked after the new source/checker head is pushed.
+- Parent main: `32b9e3ec17d9ae14d01ec732180c63c0bbb86ffb`. No successful XY-C1 firmware build is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Restore MiniUPnP permission enforcement exports
 
 - The XY-C1 cross-build for parent `77817e3df58703e79ff0f7bc3b692494a175a4b5` exposed a production regression missed by the isolated parser harness: linking `miniupnpd` failed with undefined references to `check_upnp_rule_against_permissions` from `upnpredirect.o` and `natpmp.o`. Inspection showed the previous parser replacement had overwritten the whole `upnppermissions.c` translation unit, dropping the permission matcher, enforcement entry point and optional miniupnpdctl list writer.
