@@ -1,0 +1,329 @@
+#!/usr/bin/env python3
+"""Compile and exercise the production PCP MAP NAT response-port contract."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+PCP_SOURCE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c"
+
+
+def extract_function(source: str, signature: str) -> str:
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+    state = "code"
+    quote = ""
+    escaped = False
+    index = opening
+    while index < len(source):
+        char = source[index]
+        next_char = source[index + 1] if index + 1 < len(source) else ""
+        if state == "line_comment":
+            if char == "\n":
+                state = "code"
+        elif state == "block_comment":
+            if char == "*" and next_char == "/":
+                state = "code"
+                index += 1
+        elif state == "string":
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                state = "code"
+        else:
+            if char == "/" and next_char == "/":
+                state = "line_comment"
+                index += 1
+            elif char == "/" and next_char == "*":
+                state = "block_comment"
+                index += 1
+            elif char in ("'", '"'):
+                state = "string"
+                quote = char
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[start:index + 1]
+        index += 1
+    raise ValueError(f"unterminated C function: {signature}")
+
+
+C_PRELUDE = r"""
+#include <assert.h>
+#include <arpa/inet.h>
+#include <errno.h>
+#include <netinet/in.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <syslog.h>
+
+#define PCP_SUCCESS 0
+#define PCP_ERR_NO_RESOURCES 8
+#define PCP_ERR_NOT_AUTHORIZED 9
+#define PCP_ERR_CANNOT_PROVIDE_EXTERNAL 10
+#define PCP_ERR_MALFORMED_REQUEST 11
+#define PCP_ERR_UNSUPP_PROTOCOL 12
+
+typedef struct pcp_info {
+    const struct in6_addr *mapped_ip;
+    uint8_t protocol;
+    uint16_t int_port;
+    uint16_t ext_port;
+    uint32_t lifetime;
+    int pfailure_present;
+    char mapped_str[64];
+    char desc[64];
+} pcp_info_t;
+
+static void *upnppermlist;
+static int num_upnpperm;
+static const char *ext_if_name = "eth0";
+
+static int mock_lookup_mode;
+static int mock_lookup_calls;
+static int mock_delete_calls;
+static int mock_add_calls;
+static int mock_added_external_port;
+static int mock_add_result;
+static unsigned short mock_internal_port;
+static char mock_internal_address[64];
+
+static int miniupnpd_lease_expiry_now(uint32_t lifetime,
+                                      unsigned int *timestamp)
+{
+    if (lifetime == 0 || timestamp == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    *timestamp = 123456U;
+    return 0;
+}
+
+static int check_upnp_rule_against_permissions(
+    void *permissions, int count, unsigned short external_port,
+    struct in_addr internal_address, unsigned short internal_port)
+{
+    (void)permissions;
+    (void)count;
+    (void)external_port;
+    (void)internal_address;
+    (void)internal_port;
+    return 1;
+}
+
+static int get_redirect_rule(
+    const char *ifname, unsigned short external_port, int protocol,
+    char *internal_address, size_t internal_address_size,
+    unsigned short *internal_port, int arg7, int arg8, int arg9, int arg10,
+    void *timestamp, int arg12, int arg13)
+{
+    (void)ifname;
+    (void)protocol;
+    (void)arg7;
+    (void)arg8;
+    (void)arg9;
+    (void)arg10;
+    (void)timestamp;
+    (void)arg12;
+    (void)arg13;
+    ++mock_lookup_calls;
+
+    if (mock_lookup_mode != 0 && mock_lookup_calls == 1) {
+        const char *existing_address =
+            mock_lookup_mode == 1 ? "198.51.100.99" : mock_internal_address;
+        size_t length = strlen(existing_address) + 1U;
+        assert(length <= internal_address_size);
+        memcpy(internal_address, existing_address, length);
+        *internal_port = mock_lookup_mode == 1
+            ? (unsigned short)65000
+            : mock_internal_port;
+        return 0;
+    }
+    (void)external_port;
+    return 1;
+}
+
+static int miniupnpd_redirect_query_is_backend_error(int result, int query_errno)
+{
+    return result < 0 && query_errno != ENOENT;
+}
+
+static int _upnp_delete_redir(unsigned short external_port, int protocol)
+{
+    (void)external_port;
+    (void)protocol;
+    ++mock_delete_calls;
+    return 0;
+}
+
+static int upnp_redirect_internal(
+    const char *remote_host, unsigned short external_port,
+    const char *internal_address, unsigned short internal_port,
+    int protocol, const char *description, unsigned int timestamp)
+{
+    assert(remote_host == NULL);
+    assert(internal_address != NULL);
+    assert(description != NULL);
+    assert(timestamp == 123456U);
+    (void)protocol;
+    mock_added_external_port = external_port;
+    mock_internal_port = internal_port;
+    (void)snprintf(mock_internal_address, sizeof(mock_internal_address),
+                   "%s", internal_address);
+    ++mock_add_calls;
+    return mock_add_result;
+}
+
+static struct in6_addr mapped_client;
+
+static void reset_mocks(int lookup_mode)
+{
+    mock_lookup_mode = lookup_mode;
+    mock_lookup_calls = 0;
+    mock_delete_calls = 0;
+    mock_add_calls = 0;
+    mock_added_external_port = 0;
+    mock_add_result = 0;
+    mock_internal_port = 0;
+    mock_internal_address[0] = '\0';
+}
+
+static void init_info(pcp_info_t *info, unsigned short external_port,
+                      int pfailure)
+{
+    memset(info, 0, sizeof(*info));
+    memset(&mapped_client, 0, sizeof(mapped_client));
+    mapped_client.s6_addr[10] = 0xff;
+    mapped_client.s6_addr[11] = 0xff;
+    assert(inet_pton(AF_INET, "192.0.2.10",
+                     &mapped_client.s6_addr[12]) == 1);
+    info->mapped_ip = &mapped_client;
+    info->protocol = IPPROTO_TCP;
+    info->int_port = 8080;
+    info->ext_port = external_port;
+    info->lifetime = 3600;
+    info->pfailure_present = pfailure;
+    strcpy(info->mapped_str, "192.0.2.10");
+    strcpy(info->desc, "PCP MAP response-port regression");
+}
+
+static void test_selected_external_port_is_returned_without_collision(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(mock_lookup_calls == 1);
+    assert(mock_add_calls == 1);
+    assert(mock_added_external_port == 42000);
+    assert(mock_added_external_port != info.int_port);
+    assert(info.ext_port == mock_added_external_port);
+}
+
+static void test_collision_scan_returns_the_installed_external_port(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(1);
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(mock_lookup_calls == 2);
+    assert(mock_add_calls == 1);
+    assert(mock_added_external_port == 42001);
+    assert(info.ext_port == mock_added_external_port);
+}
+
+static void test_replacing_same_mapping_preserves_external_port(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(2);
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(mock_lookup_calls == 1);
+    assert(mock_delete_calls == 1);
+    assert(mock_add_calls == 1);
+    assert(mock_added_external_port == 42000);
+    assert(info.ext_port == mock_added_external_port);
+}
+
+static void test_zero_external_port_uses_internal_port(void)
+{
+    pcp_info_t info;
+    init_info(&info, 0, 0);
+    reset_mocks(0);
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(mock_add_calls == 1);
+    assert(mock_added_external_port == 8080);
+    assert(info.ext_port == 8080);
+}
+
+static void test_pfailure_collision_does_not_install_another_port(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 1);
+    reset_mocks(1);
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
+    assert(mock_lookup_calls == 1);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+    assert(info.ext_port == 42000);
+}
+
+int main(void)
+{
+    test_selected_external_port_is_returned_without_collision();
+    test_collision_scan_returns_the_installed_external_port();
+    test_replacing_same_mapping_preserves_external_port();
+    test_zero_external_port_uses_internal_port();
+    test_pfailure_collision_does_not_install_another_port();
+    puts("MiniUPnP PCP MAP NAT response-port integration: PASS");
+    return 0;
+}
+"""
+
+
+def main() -> None:
+    production = extract_function(
+        PCP_SOURCE.read_text(),
+        "static int CreatePCPMap_NAT(",
+    )
+    with tempfile.TemporaryDirectory(prefix="miniupnpd-pcp-map-nat-port-") as directory:
+        temp = Path(directory)
+        c_file = temp / "pcp_map_nat_port.c"
+        executable = temp / "pcp_map_nat_port"
+        c_file.write_text(C_PRELUDE + "\n" + production + "\n" + C_TESTS)
+        command = [
+            "cc",
+            "-std=gnu89",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-fsanitize=address,undefined",
+            "-fno-omit-frame-pointer",
+            str(c_file),
+            "-o",
+            str(executable),
+        ]
+        subprocess.run(command, check=True, cwd=ROOT)
+        environment = os.environ.copy()
+        environment["ASAN_OPTIONS"] = "detect_leaks=1:halt_on_error=1"
+        environment["UBSAN_OPTIONS"] = "halt_on_error=1:print_stacktrace=1"
+        subprocess.run([str(executable)], check=True, cwd=ROOT, env=environment)
+
+
+if __name__ == "__main__":
+    main()

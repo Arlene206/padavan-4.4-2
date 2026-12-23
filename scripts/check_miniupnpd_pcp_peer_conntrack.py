@@ -274,6 +274,13 @@ assert "PCP_ERR_UNSUPP_PROTOCOL" in map_protocol_guard
 assert "EPROTONOSUPPORT" in map_protocol_guard
 assert map_protocol_guard.index("PCP_ERR_UNSUPP_PROTOCOL") < map_nat.index("get_redirect_rule(")
 assert map_protocol_guard.index("PCP_ERR_UNSUPP_PROTOCOL") < map_nat.index("upnp_redirect_internal(")
+# A NAT MAP response must report the external port actually installed. The
+# selected port may differ from the internal port after collision scanning.
+map_install = map_nat.index("r = upnp_redirect_internal(")
+map_install_result = map_nat.index("if (r < 0)", map_install)
+assert "pcp_msg_info->ext_port = pcp_msg_info->int_port;" not in map_nat[map_install_result:]
+assert "pcp_msg_info->ext_port" in map_nat[map_install:map_install_result]
+
 
 endpoint_runner = (ROOT / "scripts/test_miniupnpd_pcp_peer_endpoint.py").read_text()
 for test_name in (

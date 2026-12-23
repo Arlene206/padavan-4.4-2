@@ -9,6 +9,7 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_redirect_query_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpdescgen.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c"
+      - "scripts/test_miniupnpd_pcp_map_nat_port.py"
       - "scripts/check_miniupnpd_pcp_peer_conntrack.py"
       - "scripts/test_miniupnpd_nfct_reply.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/nfct_get.c"
@@ -47,6 +48,7 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_redirect_query_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpdescgen.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c"
+      - "scripts/test_miniupnpd_pcp_map_nat_port.py"
       - "scripts/check_miniupnpd_pcp_peer_conntrack.py"
       - "scripts/test_miniupnpd_nfct_reply.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/nfct_get.c"
@@ -93,6 +95,8 @@ jobs:
           sudo apt-get install -y build-essential pkg-config libmnl-dev libnftnl-dev libnetfilter-conntrack-dev libssl-dev
       - name: Verify PCP PEER conntrack lookup fail-closed semantics
         run: python3 scripts/check_miniupnpd_pcp_peer_conntrack.py
+      - name: Compile and run actual PCP MAP NAT response-port regression
+        run: python3 scripts/test_miniupnpd_pcp_map_nat_port.py
       - name: Compile and run production conntrack reply attribute callback regression
         run: python3 scripts/test_miniupnpd_nfct_reply.py
       - name: Verify nft update and deletion backend API
