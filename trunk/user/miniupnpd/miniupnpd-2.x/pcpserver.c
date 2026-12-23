@@ -714,6 +714,17 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 	FillSA((struct sockaddr*)&extip, pcp_msg_info->ext_ip,
 	       eport);
 
+	/*
+	 * The available iptables and nft PEER rule backends construct IPv4
+	 * tuples. Never pass an IPv6 or mixed-family endpoint to inet_addr()
+	 * or an IPv4 netfilter rule builder.
+	 */
+	if (intip.ss_family != AF_INET || peerip.ss_family != AF_INET) {
+		syslog(LOG_ERR, "PCP PEER: NAT backend requires IPv4 internal and peer endpoints");
+		errno = EAFNOSUPPORT;
+		return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
+	}
+
 	inet_satop((struct sockaddr*)&peerip, peerip_s, sizeof(peerip_s));
 
 	/*
@@ -741,6 +752,11 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 			return PCP_ERR_NETWORK_FAILURE;
 		}
 		if (conntrack_result == 1) {
+			if (ret_extip.ss_family != AF_INET) {
+				syslog(LOG_ERR, "PCP PEER: conntrack returned a non-IPv4 endpoint");
+				errno = EAFNOSUPPORT;
+				return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
+			}
 			if (miniupnpd_pcp_peer_copy_external_endpoint(
 					&ret_extip, &pcp_msg_info->ext_ip_storage,
 					&eport) != 0)
@@ -748,6 +764,13 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 			pcp_msg_info->ext_ip = &pcp_msg_info->ext_ip_storage;
 			extip = ret_extip;
 		}
+	}
+
+	/* A clean conntrack miss retains the suggested IPv4 external address. */
+	if (extip.ss_family != AF_INET) {
+		syslog(LOG_ERR, "PCP PEER: NAT backend requires an IPv4 external endpoint");
+		errno = EAFNOSUPPORT;
+		return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
 	}
 
 	/* Format only after the conntrack result has selected the external IP. */

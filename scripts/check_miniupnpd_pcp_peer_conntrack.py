@@ -49,7 +49,11 @@ def function_body(source, signature):
 
 
 peer = function_body(PCP, "static int CreatePCPPeer_NAT(")
+family_guard = peer.index(
+    "if (intip.ss_family != AF_INET || peerip.ss_family != AF_INET)"
+)
 lookup = peer.index("conntrack_result = get_nat_ext_addr(")
+assert family_guard < lookup
 error_guard = peer.index("if (conntrack_result < 0)", lookup)
 reuse = peer.index("if (conntrack_result == 1)", error_guard)
 copy_endpoint = peer.index("miniupnpd_pcp_peer_copy_external_endpoint(", reuse)
@@ -61,6 +65,10 @@ format_endpoint = peer.index("inet_satop((struct sockaddr*)&extip,", select_endp
 mutation = peer.index("add_peer_redirect_rule2(", format_endpoint)
 assert lookup < error_guard < reuse < copy_endpoint
 assert copy_endpoint < set_response_address < select_endpoint < format_endpoint < mutation
+assert "if (ret_extip.ss_family != AF_INET)" in peer
+assert "if (extip.ss_family != AF_INET)" in peer
+assert "errno = EAFNOSUPPORT;" in peer
+assert "return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;" in peer
 assert "return PCP_ERR_NETWORK_FAILURE;" in peer[error_guard:reuse]
 assert "conntrack_result != 0 && conntrack_result != 1" in peer
 assert "#include \"pcp_peer_endpoint_policy.h\"" in PCP

@@ -126,6 +126,7 @@ const char *ext_if_name = "wan-test";
 
 static int mock_conntrack_result;
 static int mock_conntrack_errno;
+static int mock_conntrack_calls;
 static struct sockaddr_storage mock_conntrack_endpoint;
 static int mock_add_result;
 static int mock_add_calls;
@@ -159,6 +160,7 @@ static void reset_mocks(void)
 {
     mock_conntrack_result = 0;
     mock_conntrack_errno = 0;
+    mock_conntrack_calls = 0;
     memset(&mock_conntrack_endpoint, 0, sizeof(mock_conntrack_endpoint));
     mock_add_result = 0;
     mock_add_calls = 0;
@@ -200,6 +202,7 @@ int get_nat_ext_addr(struct sockaddr *source, struct sockaddr *peer,
 {
     assert(source != NULL && peer != NULL && external != NULL);
     assert(protocol == IPPROTO_TCP);
+    ++mock_conntrack_calls;
     if (mock_conntrack_result < 0) {
         errno = mock_conntrack_errno ? mock_conntrack_errno : EIO;
         return mock_conntrack_result;
@@ -265,32 +268,85 @@ static void test_ipv4_conntrack_hit_replaces_suggested_address_and_port(void)
                   sizeof(external4->sin_addr)) == 0);
 }
 
-static void test_ipv6_conntrack_hit_replaces_suggested_address_and_port(void)
+static void test_ipv6_internal_nat_backend_is_rejected(void)
 {
-    struct in6_addr internal, peer, suggested, expected_external;
-    struct sockaddr_in6 *external6;
+    struct in6_addr internal, peer, suggested;
     pcp_info_t info;
 
     assert(inet_pton(AF_INET6, "2001:db8::10", &internal) == 1);
     assert(inet_pton(AF_INET6, "2001:db8::20", &peer) == 1);
     assert(inet_pton(AF_INET6, "2001:db8::30", &suggested) == 1);
-    assert(inet_pton(AF_INET6, "2001:db8::42", &expected_external) == 1);
     init_info(&info, &internal, &peer, &suggested, 33000);
+
+    reset_mocks();
+    errno = 0;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
+    assert(errno == EAFNOSUPPORT);
+    assert(mock_conntrack_calls == 0 && mock_add_calls == 0);
+    assert(info.ext_ip == &suggested && info.ext_port == 33000);
+}
+
+static void test_mixed_ipv4_internal_ipv6_peer_is_rejected(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    assert(inet_pton(AF_INET6, "2001:db8::20", &peer) == 1);
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 33001);
+
+    reset_mocks();
+    errno = 0;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
+    assert(errno == EAFNOSUPPORT);
+    assert(mock_conntrack_calls == 0 && mock_add_calls == 0);
+    assert(info.ext_ip == &suggested && info.ext_port == 33001);
+}
+
+static void test_ipv6_external_suggestion_on_conntrack_miss_is_rejected(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    assert(inet_pton(AF_INET6, "2001:db8::30", &suggested) == 1);
+    init_info(&info, &internal, &peer, &suggested, 33002);
+
+    reset_mocks();
+    mock_conntrack_result = 0;
+    errno = 0;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
+    assert(errno == EAFNOSUPPORT);
+    assert(mock_conntrack_calls == 1 && mock_add_calls == 0);
+    assert(info.ext_ip == &suggested && info.ext_port == 33002);
+}
+
+static void test_ipv6_conntrack_endpoint_is_rejected_without_mutation(void)
+{
+    struct in6_addr internal, peer, suggested, external;
+    struct sockaddr_in6 *external6;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    assert(inet_pton(AF_INET6, "2001:db8::42", &external) == 1);
+    init_info(&info, &internal, &peer, &suggested, 33003);
 
     reset_mocks();
     mock_conntrack_result = 1;
     external6 = (struct sockaddr_in6 *)&mock_conntrack_endpoint;
     external6->sin6_family = AF_INET6;
-    external6->sin6_addr = expected_external;
+    external6->sin6_addr = external;
     external6->sin6_port = htons(54321);
 
-    assert(CreatePCPPeer_NAT(&info) == PCP_SUCCESS);
-    assert(mock_add_calls == 1);
-    assert(strcmp(mock_external_ip, "2001:db8::42") == 0);
-    assert(mock_external_port == 54321);
-    assert(info.ext_port == 54321);
-    assert(info.ext_ip == &info.ext_ip_storage);
-    assert(memcmp(info.ext_ip, &expected_external, sizeof(expected_external)) == 0);
+    errno = 0;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
+    assert(errno == EAFNOSUPPORT);
+    assert(mock_conntrack_calls == 1 && mock_add_calls == 0);
+    assert(info.ext_ip == &suggested && info.ext_port == 33003);
 }
 
 static void test_conntrack_miss_preserves_request_suggestion(void)
@@ -381,7 +437,10 @@ static void test_zero_suggested_port_uses_internal_port_on_clean_miss(void)
 int main(void)
 {
     test_ipv4_conntrack_hit_replaces_suggested_address_and_port();
-    test_ipv6_conntrack_hit_replaces_suggested_address_and_port();
+    test_ipv6_internal_nat_backend_is_rejected();
+    test_mixed_ipv4_internal_ipv6_peer_is_rejected();
+    test_ipv6_external_suggestion_on_conntrack_miss_is_rejected();
+    test_ipv6_conntrack_endpoint_is_rejected_without_mutation();
     test_conntrack_miss_preserves_request_suggestion();
     test_conntrack_error_and_invalid_results_fail_closed();
     test_unsupported_conntrack_family_is_rejected();

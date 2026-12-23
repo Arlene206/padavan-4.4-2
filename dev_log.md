@@ -1,3 +1,13 @@
+## 2026-12-24 — Reject unsupported PCP PEER NAT address families
+
+- Both current PEER NAT backends are IPv4-only: the legacy iptables backend constructs IPv4 SNAT tuples through inet_addr/IPv4 match helpers, and the nft backend creates NFPROTO_IPV4 rules. The PCP caller previously formatted peer/external addresses from sockaddr values without verifying family compatibility; IPv6 or mixed-family tuples could reach these IPv4-only APIs and be interpreted as invalid IPv4 values.
+- Added fail-closed checks to the production PCP PEER NAT caller: internal and peer endpoints must be AF_INET before conntrack; a conntrack-selected translated endpoint must be AF_INET before the response endpoint is copied; and the selected external endpoint must be AF_INET before formatting or firewall mutation. Unsupported tuples return PCP_ERR_CANNOT_PROVIDE_EXTERNAL and EAFNOSUPPORT.
+- Replaced the harness's unrealistic IPv6 success test of the NAT-only caller (the real dispatch routes IPv6 clients to the separate firewall path) with runtime tests for IPv6 internal rejection, IPv4-internal/IPv6-peer mismatch, IPv6 external suggestion on a conntrack miss, and IPv6 conntrack result rejection. Each asserts no firewall mutation and unchanged response endpoint; mismatch tests also assert conntrack is not queried. Existing AF_INET6 endpoint-copy unit tests remain.
+- Exact parent 03cda554 config #51409389684 PASS; both indexed PCP peer getter variants passed. The current family-guard exact-head Actions have not yet run.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-24 — Include the production PCP PEER getter in the errno harness
 
 - Exact 63ba612 MiniUPnP config run #51409149309 failed at the indexed IPTC harness link step: the test main called get_peer_rule_by_index(), but the generated translation unit included only the extracted get_redirect_rule_by_index() body. The linker correctly reported undefined references. Prior production PCP PEER endpoint integration and earlier config regressions had passed in parent 653f602.
