@@ -123,9 +123,12 @@ assert lookup < format_endpoint < mutation < response_port
 for relative in ("netfilter/nfct_get.c", "netfilter_nft/nfct_get.c"):
     source = (BASE / relative).read_text()
     callback = function_body(source, "static int data_cb(")
-    assert "nfct_get_attr(ct, ATTR_REPL_IPV4_DST)" in callback
-    assert "nfct_get_attr(ct, ATTR_REPL_IPV6_DST)" in callback
-    assert "nfct_get_attr(ct, ATTR_REPL_PORT_DST)" in callback
+    # Attribute calls are intentionally line-wrapped in C; check their
+    # identifiers and counts rather than relying on one-line formatting.
+    assert "ATTR_REPL_IPV4_DST" in callback
+    assert "ATTR_REPL_IPV6_DST" in callback
+    assert callback.count("ATTR_REPL_PORT_DST") == 2
+    assert callback.count("nfct_get_attr(") == 4
     assert "nfct_get_attr_u32(" not in callback
     assert "nfct_get_attr_u16(" not in callback
     assert callback.count("if (translated == NULL)") == 2

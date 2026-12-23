@@ -1,4 +1,13 @@
-## 2026-12-24 — Fail closed on incomplete conntrack reply tuples
+## 2026-12-23 — Make conntrack attribute checker whitespace-insensitive
+
+- Exact 1f835377 config #51412770138 and nft callback #51412770160 both stopped at scripts/check_miniupnpd_pcp_peer_conntrack.py because its new assertion expected the C token sequence nfct_get_attr(ct, ATTR_...) on a single line. The production source deliberately wraps the arguments across lines, so this was a checker formatting bug, not a compile/runtime defect.
+- The new production callback regression step completed successfully in the config job and printed the PASS line for both iptables and nft source copies. The nft workflow reached no native build because the checker failed before it.
+- Updated the checker to verify attribute identifiers and the exact number of nullable accessor calls independently of whitespace. Corrected this session's dev-log headings from 2026-12-24 to the actual date 2026-12-23.
+- THIS COMMIT.
+
+---
+
+## 2026-12-23 — Fail closed on incomplete conntrack reply tuples
 
 - libnetfilter_conntrack integer attribute getters return zero when an attribute is absent. The legacy IPv4 data_cb() used nfct_get_attr_u32/u16 without checking presence; the IPv6 callback checked the address pointer but still used the integer port getter unconditionally. An incomplete reply could be marked found with an incomplete external sockaddr.
 - Both production callbacks now retrieve reply address and reply port through nullable nfct_get_attr() pointers, capture accessor errors before destroying the conntrack object, and set destination family/address/port and found only after all required fields are present.
@@ -8,7 +17,7 @@
 
 ---
 
-## 2026-12-24 — Reject zero-port PCP PEER conntrack endpoints
+## 2026-12-23 — Reject zero-port PCP PEER conntrack endpoints
 
 - A conntrack hit returning a translated TCP/UDP endpoint with port zero was accepted by miniupnpd_pcp_peer_copy_external_endpoint(). CreatePCPPeer_NAT() then treated eport==0 as the clean-miss "use internal port" fallback and could install a firewall mapping with a public port unrelated to the conntrack entry.
 - The endpoint copier now converts the translated port into a local first, rejects zero with EINVAL for AF_INET and AF_INET6 before modifying either the PCP response address or port, and copies the endpoint only after validation.
@@ -18,7 +27,7 @@
 
 ---
 
-## 2026-12-24 — Reject unsupported PCP PEER NAT address families
+## 2026-12-23 — Reject unsupported PCP PEER NAT address families
 
 - Both current PEER NAT backends are IPv4-only: the legacy iptables backend constructs IPv4 SNAT tuples through inet_addr/IPv4 match helpers, and the nft backend creates NFPROTO_IPV4 rules. The PCP caller previously formatted peer/external addresses from sockaddr values without verifying family compatibility; IPv6 or mixed-family tuples could reach these IPv4-only APIs and be interpreted as invalid IPv4 values.
 - Added fail-closed checks to the production PCP PEER NAT caller: internal and peer endpoints must be AF_INET before conntrack; a conntrack-selected translated endpoint must be AF_INET before the response endpoint is copied; and the selected external endpoint must be AF_INET before formatting or firewall mutation. Unsupported tuples return PCP_ERR_CANNOT_PROVIDE_EXTERNAL and EAFNOSUPPORT.
@@ -28,7 +37,7 @@
 
 ---
 
-## 2026-12-24 — Include the production PCP PEER getter in the errno harness
+## 2026-12-23 — Include the production PCP PEER getter in the errno harness
 
 - Exact 63ba612 MiniUPnP config run #51409149309 failed at the indexed IPTC harness link step: the test main called get_peer_rule_by_index(), but the generated translation unit included only the extracted get_redirect_rule_by_index() body. The linker correctly reported undefined references. Prior production PCP PEER endpoint integration and earlier config regressions had passed in parent 653f602.
 - Updated the harness to extract and link the actual production get_peer_rule_by_index() function alongside the redirect getter, so its tests execute production code rather than a duplicate implementation. Corrected mock peer transport ports to follow the production getter's existing stored-value convention.
@@ -37,7 +46,7 @@
 
 ---
 
-## 2026-12-24 — Preserve clean-miss errno during PCP PEER iteration
+## 2026-12-23 — Preserve clean-miss errno during PCP PEER iteration
 
 - The legacy libiptc get_peer_rule_by_index() loop called get_redirect_desc() and then invoked iptc_next_rule() without clearing errno. A descriptor/helper call can leave unrelated errno set; when the iterator then cleanly reaches the end of the chain, the stale value is captured as a backend failure. PCP DeletePCPPeer() treats non-ENOENT lookup errors as network failures, so a normal missing mapping can be misclassified.
 - Converted the peer-rule walk to explicit first/next iterator calls and clear errno immediately before every iptc_next_rule(). The result is captured before iptc_free() and restored after cleanup using the existing errno snapshot path.
@@ -47,7 +56,7 @@
 
 ---
 
-## 2026-12-24 — Bound PCP PEER integration extraction to the production function
+## 2026-12-23 — Bound PCP PEER integration extraction to the production function
 
 - Exact c8d00646438973983af5d5a853bf1704f21cc313 MiniUPnP config run #51407579294 failed at the newly added production PCP PEER integration compile step. GCC showed that the generated test translation unit had continued into the following CreatePCPPeer() wrapper: inet_n46top() and PCP_ERR_UNSUPP_OPCODE were then undefined, and the test functions were parsed as nested declarations. The preceding 34 regression steps passed; later steps were skipped.
 - Bound extraction of CreatePCPPeer_NAT() by the exact following static void CreatePCPPeer() declaration and selected the final function-closing brace before that boundary. The integration test remains focused on executing the actual NAT implementation directly; no production runtime code changed.
@@ -206,7 +215,7 @@
 
 ---
 
-## 2026-12-24 — Propagate nft rule allocation failures instead of terminating miniupnpd
+## 2026-12-23 — Propagate nft rule allocation failures instead of terminating miniupnpd
 
 - The nftables rule constructors exited the whole daemon if `nft_rule_expr_alloc()` failed for payload/cmp/meta/immediate/NAT expressions, or `nft_rule_alloc()` failed in SNAT/DNAT/filter/delete builders. A single mapping operation under memory pressure could terminate miniupnpd.
 - Expression helpers now return status, clear stale errno before allocator calls, normalize an unset failure to ENOMEM, and preserve errno through logging. NAT expression setup stops if either register expression allocation fails. Rule builders check helper results, free partially built rules, and restore the original error before returning NULL. Existing `miniupnpd_nft_null_rule_errno()` handling is preserved at the netlink boundary.
@@ -214,14 +223,14 @@
 - Parent exact-head MiniUPnP atomic configuration run #51387830146 on bdc20720bb4fafa80e03022273ff0d13f5396cd5 passed; process inventory #51387830241 passed. New exact-SHA Actions remain to be checked. No full firmware/router result is claimed.
 
 ---
-## 2026-12-24 — Fix the legacy IPTC replacement mock branch
+## 2026-12-23 — Fix the legacy IPTC replacement mock branch
 
 - Exact config run #51386779126 on `9b180b6d9557360cdc7977982e3c056259f9a562` failed in the extended IPTC errno harness before tests could execute: `iptc_replace_entry` was undefined in the legacy handle build. The mock for the pointer-to-handle signature had accidentally been inserted in the `IPTABLES_143` preprocessor branch alongside the value-handle mock.
 - Moved the pointer-to-handle replacement mock into the legacy `#else` branch. The production errno-preservation fix and source checker were not implicated; the config job's earlier regression steps passed. Re-run both legacy and `IPTABLES_143` compile/run variants on the new SHA.
 - Exact 9b180 push Actions were otherwise queued/in progress, including XY-C1 firmware and process inventory; no L3/L4 result is claimed.
 
 ---
-## 2026-12-24 — Preserve IPTC errno for in-place mapping updates
+## 2026-12-23 — Preserve IPTC errno for in-place mapping updates
 
 - Review found `update_rule_and_commit()` returned failure after `iptc_strerror()`, `syslog()` and `iptc_free()` without saving the actual backend errno. All three can overwrite errno; the existing IPTC regression harness deliberately models these clobbers for delete/insert/append helpers, but did not include the mapping-update helper. As a result NAT-PMP could report unrelated stale errors after a failed atomic update/rollback.
 - The helper now snapshots errno immediately for init, replace and commit failures, uses EIO when a failed backend leaves errno unset, and restores the saved value after diagnostic logging and handle release.
@@ -229,7 +238,7 @@
 - New exact-head MiniUPnP config and IPTC errno Actions are pending. No local full firmware/router validation is claimed.
 
 ---
-## 2026-12-24 — Stabilize the positive-lifetime NAT-PMP checker anchor
+## 2026-12-23 — Stabilize the positive-lifetime NAT-PMP checker anchor
 
 - The NAT-PMP text-policy guard introduced a scope restriction after the old whole-handler `_upnp_delete_redir()` assertion falsely rejected the correct lifetime-zero explicit-delete path. The first scoped version used an over-escaped `\\t` fragment in its `case 1` search and was brittle against actual tab formatting.
 - The renewal slice now starts from the stable `case 1:` token and finds its `while(resp[3] == 0)` loop. The delete-first prohibitions therefore apply only to positive-lifetime creation/renewal, while explicit lifetime-zero delete remains permitted.
@@ -237,14 +246,14 @@
 - New exact-head text-policy and config Actions must be checked. No local firmware/device validation is claimed.
 
 ---
-## 2026-12-24 — Remove duplicated IPTC append-helper declaration
+## 2026-12-23 — Remove duplicated IPTC append-helper declaration
 
 - Review of main at 6eb2e32c9e4aedab7150c2cc6d30447146d498de found two consecutive `static int` declarations before `iptc_init_verify_and_append()`. The production C file would not compile; the previous Python/ASan harness missed it because it extracts and compiles only the function body.
 - Removed the duplicate declaration and extended the existing IPTC errno source checker to assert the production declaration has exactly one return-type prefix. The config-stability workflow already invokes this checker.
 - Parent exact-head Actions: config-stability #51383059311 PASS; process inventory #51383059279 PASS; HTTPD #51383059328 PASS; XY-C1 #51383059359 and NVRAM #51383059295 were still in progress at last poll. New SHA validation remains pending. No local full firmware build is claimed.
 
 ---
-## 2026-12-24 — Preserve requested NAT-PMP lease expiry during renewal
+## 2026-12-23 — Preserve requested NAT-PMP lease expiry during renewal
 
 - `ProcessIncomingNATPMPPacket()` computed a fresh expiry from the requested lifetime before replacing an existing same-client mapping, but the subsequent `get_redirect_rule()` lookup also wrote its old expiry through `&timestamp`. The replacement therefore reused the old deadline and could make a successful renewal expire at its previous time.
 - The existence lookup now passes `NULL` for the optional timestamp output. It still reads the existing internal address/port while leaving the freshly calculated requested expiry intact for `upnp_redirect_internal()`.
