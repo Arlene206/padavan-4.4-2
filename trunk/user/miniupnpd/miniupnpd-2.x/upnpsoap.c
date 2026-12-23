@@ -954,7 +954,11 @@ DeletePortMapping(struct upnphttp * h, const char * action, const char * ns)
 	char body[512];
 	int bodylen;
 	struct NameValueParserData data;
+	#if defined(SUPPORT_REMOTEHOST) || defined(UPNP_STRICT)
 	const char * ext_port, * protocol, * r_host;
+	#else
+	const char * ext_port, * protocol;
+	#endif
 	unsigned short eport;
 #ifdef SUPPORT_REMOTEHOST
 	char rhost_ip[INET_ADDRSTRLEN];
@@ -963,7 +967,9 @@ DeletePortMapping(struct upnphttp * h, const char * action, const char * ns)
 	ParseNameValue(h->req_buf + h->req_contentoff, h->req_contentlen, &data);
 	ext_port = GetValueFromNameValueList(&data, "NewExternalPort");
 	protocol = GetValueFromNameValueList(&data, "NewProtocol");
+#if defined(SUPPORT_REMOTEHOST) || defined(UPNP_STRICT)
 	r_host = GetValueFromNameValueList(&data, "NewRemoteHost");
+#endif
 
 #ifdef UPNP_STRICT
 	if(!ext_port || !protocol || !r_host)

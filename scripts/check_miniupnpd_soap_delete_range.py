@@ -80,16 +80,18 @@ single_body = function_body(soap, "DeletePortMapping(struct upnphttp * h,")
 single_compact = " ".join(single_body.split())
 single_lookup = single_compact.index("r = upnp_get_redirection_infos(")
 single_lookup_failure = single_compact.index("if (r != 0)", single_lookup)
+single_remote_host = single_compact.index("miniupnpd_soap_remote_host_matches_mapping(r_host, mapped_rhost)", single_lookup_failure)
 single_guard = single_compact.index("if (GETFLAG(SECUREMODEMASK))", single_lookup_failure)
 single_parse = single_compact.index("inet_pton(AF_INET, int_ip, &int_ip_addr)", single_guard)
 single_peer = single_compact.index("miniupnpd_soap_ipv4_peer_matches(&h->clientaddr, &int_ip_addr)", single_parse)
 single_denied = single_compact.index('SoapError(h, 606, "Action not authorized")', single_peer)
 single_delete = single_compact.index("r = upnp_delete_redirection(eport, protocol)")
-assert single_lookup < single_lookup_failure < single_guard < single_parse < single_peer < single_denied < single_delete
+assert single_lookup < single_lookup_failure < single_remote_host < single_guard < single_parse < single_peer < single_denied < single_delete
 single_preflight = single_compact[single_lookup:single_delete]
 assert "r == -1 && errno == ENOENT" in single_preflight
 assert single_preflight.count('SoapError(h, 501, "ActionFailed")') == 2
-assert single_preflight.count("ClearNameValueList(&data)") == 3
+assert single_preflight.count("ClearNameValueList(&data)") == 4
+assert "miniupnpd_soap_remote_host_matches_mapping(r_host, mapped_rhost)" in single_preflight
 assert "return;" in single_preflight
 assert "if (errno == ENOENT)" in single_compact[single_delete:]
 assert "errno != 0 && errno != ENOENT" not in single_compact[single_delete:]

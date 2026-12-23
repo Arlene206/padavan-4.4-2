@@ -1,3 +1,12 @@
+## 2026-12-23 — Align DeletePortMapping source contract with RemoteHost key checks
+
+- The first exact-head `miniupnpd atomic configuration publication regression` run `#51456133786` failed at `scripts/check_miniupnpd_soap_delete_range.py`: its single-delete preflight assertion still expected three cleanup exits. The new RemoteHost mismatch path correctly adds a fourth cleanup/return before secure-mode owner validation.
+- Updated the source contract to require the RemoteHost key comparison between backend lookup and secure-mode ownership checks, and to pin the corresponding 714 mismatch path. Also limited the DeletePortMapping local RemoteHost pointer to builds that actually consume it (`SUPPORT_REMOTEHOST` or `UPNP_STRICT`) to avoid an unused-variable warning in generic non-strict/no-RemoteHost builds.
+- The SOAP policy unit executable itself passed in the failed run; all preceding configuration, daemon lifecycle, PID, redirect cleanup, nft cache/allocation and update/delete regressions passed. The failure was the stale static checker, not a C test failure.
+- Parent: `55871469b8dc19f91a634bf753bc57a6873f0cc6`. Re-run exact-head config, native nft default/strict builds and XY-C1 validation after this checker/source cleanup.
+- THIS COMMIT.
+
+---
 ## 2026-12-23 — Match SOAP port mapping queries and deletes by RemoteHost
 
 - `GetSpecificPortMappingEntry()` accepted `NewRemoteHost` but passed no host buffer to `upnp_get_redirection_infos()`, returning another host's mapping details whenever external port/protocol matched. `DeletePortMapping()` parsed RemoteHost only for strict presence checking, then deleted the mapping without checking the stored host.
