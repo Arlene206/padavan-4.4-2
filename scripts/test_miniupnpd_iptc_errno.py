@@ -96,14 +96,21 @@ int get_redirect_rule_by_index(int index,
                                char *rhost, int rhostlen,
                                unsigned int *timestamp,
                                u_int64_t *packets, u_int64_t *bytes);
+int get_peer_rule_by_index(int index,
+                           char *ifname, unsigned short *eport,
+                           char *iaddr, int iaddrlen, unsigned short *iport,
+                           int *proto, char *desc, int desclen,
+                           char *rhost, int rhostlen, unsigned short *rport,
+                           unsigned int *timestamp,
+                           u_int64_t *packets, u_int64_t *bytes);
 
 #define IPT_FUNCTION_MAXNAMELEN 29
 #define UNUSED(value) ((void)(value))
 
 struct mock_iptc_handle { int marker; };
 typedef struct mock_iptc_handle *IPTC_HANDLE;
-struct ipt_tcp { uint16_t dpts[1]; };
-struct ipt_udp { uint16_t dpts[1]; };
+struct ipt_tcp { uint16_t spts[1], dpts[1]; };
+struct ipt_udp { uint16_t spts[1], dpts[1]; };
 struct ipt_entry_match {
     union {
         struct {
@@ -120,7 +127,7 @@ struct ip_nat_multi_range {
 };
 struct ipt_entry_target { unsigned char data[sizeof(struct ip_nat_multi_range)]; };
 struct ipt_entry {
-    struct { uint8_t proto; struct in_addr src; } ip;
+    struct { uint8_t proto; struct in_addr src, dst; } ip;
     unsigned int target_offset;
     unsigned char elems[sizeof(struct ipt_entry_match)];
     struct { uint64_t pcnt, bcnt; } counters;
@@ -136,6 +143,7 @@ static int mock_first_errno, mock_next_errno;
 static int mock_init_calls, mock_chain_calls, mock_first_calls, mock_next_calls;
 static int mock_free_calls, mock_log_calls;
 const char *miniupnpd_nat_chain = "miniupnpd";
+const char *miniupnpd_nat_postrouting_chain = "miniupnpd-postrouting";
 
 #ifdef IPTABLES_143
 const struct ipt_entry *iptc_first_rule(const char *, IPTC_HANDLE);
@@ -212,6 +220,39 @@ static int lookup_indexed_rule(int index, unsigned short *external_port,
                                       &timestamp, NULL, NULL);
 }
 
+static void set_peer_rule(int index, unsigned short external_port,
+                          unsigned short internal_port,
+                          unsigned short remote_port, int protocol)
+{
+    struct ipt_entry *entry = &mock_rules[index];
+    struct ipt_entry_match *match;
+    struct ipt_entry_target *target;
+    struct ip_nat_multi_range *range;
+
+    memset(entry, 0, sizeof(*entry));
+    entry->ip.proto = (uint8_t)protocol;
+    entry->ip.src.s_addr = inet_addr("192.0.2.10");
+    entry->ip.dst.s_addr = inet_addr("198.51.100.20");
+    entry->target_offset = (unsigned int)offsetof(struct ipt_entry, target_storage);
+    match = (struct ipt_entry_match *)&entry->elems;
+    strcpy(match->u.user.name, protocol == IPPROTO_TCP ? "tcp" : "udp");
+    if (protocol == IPPROTO_TCP) {
+        struct ipt_tcp *info = (struct ipt_tcp *)match->data;
+        info->spts[0] = htons(internal_port);
+        info->dpts[0] = htons(remote_port);
+    } else {
+        struct ipt_udp *info = (struct ipt_udp *)match->data;
+        info->spts[0] = htons(internal_port);
+        info->dpts[0] = htons(remote_port);
+    }
+    target = (struct ipt_entry_target *)entry->target_storage;
+    range = (struct ip_nat_multi_range *)&target->data[0];
+    range->range[0].min.all = htons(external_port);
+    entry->counters.pcnt = 23;
+    entry->counters.bcnt = 4567;
+}
+
+
 IPTC_HANDLE iptc_init(const char *table)
 {
     assert(table != NULL && strcmp(table, "nat") == 0);
@@ -225,7 +266,9 @@ IPTC_HANDLE iptc_init(const char *table)
 
 int iptc_is_chain(const char *chain, IPTC_HANDLE handle)
 {
-    assert(chain != NULL && strcmp(chain, miniupnpd_nat_chain) == 0);
+    assert(chain != NULL &&
+           (strcmp(chain, miniupnpd_nat_chain) == 0 ||
+            strcmp(chain, miniupnpd_nat_postrouting_chain) == 0));
     assert(handle == &mock_handle);
     ++mock_chain_calls;
     if (!mock_chain_ok) {
@@ -241,7 +284,9 @@ const struct ipt_entry *iptc_first_rule(const char *chain, IPTC_HANDLE handle)
 const struct ipt_entry *iptc_first_rule(const char *chain, IPTC_HANDLE *handle)
 #endif
 {
-    assert(chain != NULL && strcmp(chain, miniupnpd_nat_chain) == 0);
+    assert(chain != NULL &&
+           (strcmp(chain, miniupnpd_nat_chain) == 0 ||
+            strcmp(chain, miniupnpd_nat_postrouting_chain) == 0));
 #ifdef IPTABLES_143
     assert(handle == &mock_handle);
 #else
@@ -329,6 +374,8 @@ void get_redirect_desc(unsigned short external_port, int protocol,
         snprintf(description, (size_t)description_length, "test mapping");
     if (timestamp != NULL)
         *timestamp = 456U;
+    /* Simulate a helper that leaves errno unrelated to iterator status. */
+    errno = ECHILD;
 }
 """
 
@@ -336,8 +383,9 @@ INDEXED_TESTS = r"""
 int main(void)
 {
     int result, protocol;
-    unsigned short external_port, internal_port;
-    char internal_address[16];
+    unsigned short external_port, internal_port, remote_port;
+    char internal_address[16], remote_host[16], description[64];
+    unsigned int timestamp;
 
     /* Init errors must survive strerror/syslog without becoming clean misses. */
     reset_indexed_mocks();
@@ -423,7 +471,85 @@ int main(void)
     assert(strcmp(internal_address, "192.0.2.1") == 0);
     assert(mock_free_calls == 1 && mock_next_calls == 0);
 
+    /*
+     * PCP peer iteration must discard errno left by get_redirect_desc()
+     * before asking libiptc whether another rule exists.
+     */
+    reset_indexed_mocks();
+    mock_rule_count = 1;
+    set_peer_rule(0, 45678, 8080, 443, IPPROTO_TCP);
+    errno = 0;
+    result = get_peer_rule_by_index(1, NULL, &external_port,
+                                    internal_address, sizeof(internal_address),
+                                    &internal_port, &protocol,
+                                    description, sizeof(description),
+                                    remote_host, sizeof(remote_host),
+                                    &remote_port, &timestamp, NULL, NULL);
+    assert(result < 0 && errno == ENOENT);
+    assert(mock_first_calls == 1 && mock_next_calls == 1);
+    assert(mock_free_calls == 1);
+
+    /* A real next-rule backend failure survives the errno reset and free. */
+    reset_indexed_mocks();
+    mock_rule_count = 1;
+    set_peer_rule(0, 45678, 8080, 443, IPPROTO_TCP);
+    mock_next_errno = ENOSPC;
+    errno = 0;
+    result = get_peer_rule_by_index(1, NULL, &external_port,
+                                    internal_address, sizeof(internal_address),
+                                    &internal_port, &protocol,
+                                    description, sizeof(description),
+                                    remote_host, sizeof(remote_host),
+                                    &remote_port, &timestamp, NULL, NULL);
+    assert(result < 0 && errno == ENOSPC);
+    assert(mock_next_calls == 1 && mock_free_calls == 1);
+
+    /* Initial PEER iterator errors must also survive iptc_free(). */
+    reset_indexed_mocks();
+    mock_first_errno = ENOBUFS;
+    errno = 0;
+    result = get_peer_rule_by_index(0, NULL, &external_port,
+                                    internal_address, sizeof(internal_address),
+                                    &internal_port, &protocol,
+                                    description, sizeof(description),
+                                    remote_host, sizeof(remote_host),
+                                    &remote_port, &timestamp, NULL, NULL);
+    assert(result < 0 && errno == ENOBUFS);
+    assert(mock_first_calls == 1 && mock_free_calls == 1);
+
+    /* Empty PEER chains are ordinary ENOENT misses. */
+    reset_indexed_mocks();
+    errno = 0;
+    result = get_peer_rule_by_index(0, NULL, &external_port,
+                                    internal_address, sizeof(internal_address),
+                                    &internal_port, &protocol,
+                                    description, sizeof(description),
+                                    remote_host, sizeof(remote_host),
+                                    &remote_port, &timestamp, NULL, NULL);
+    assert(result < 0 && errno == ENOENT);
+    assert(mock_first_calls == 1 && mock_free_calls == 1);
+
+    /* Found PEER entries preserve the translated tuple and endpoint fields. */
+    reset_indexed_mocks();
+    mock_rule_count = 1;
+    set_peer_rule(0, 45678, 8080, 443, IPPROTO_TCP);
+    errno = 0;
+    result = get_peer_rule_by_index(0, NULL, &external_port,
+                                    internal_address, sizeof(internal_address),
+                                    &internal_port, &protocol,
+                                    description, sizeof(description),
+                                    remote_host, sizeof(remote_host),
+                                    &remote_port, &timestamp, NULL, NULL);
+    assert(result == 0);
+    assert(external_port == 45678 && internal_port == 8080);
+    assert(remote_port == 443 && protocol == IPPROTO_TCP);
+    assert(strcmp(internal_address, "192.0.2.10") == 0);
+    assert(strcmp(remote_host, "198.51.100.20") == 0);
+    assert(strcmp(description, "test mapping") == 0 && timestamp == 456U);
+    assert(mock_free_calls == 1 && mock_next_calls == 0);
+
     puts("MiniUPnP indexed iptables lookup errno regression: PASS");
+    puts("MiniUPnP indexed PCP peer lookup errno regression: PASS");
     return 0;
 }
 """

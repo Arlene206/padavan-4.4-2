@@ -590,14 +590,11 @@ get_peer_rule_by_index(int index,
 	{
 		errno = 0;
 #ifdef IPTABLES_143
-		for(e = iptc_first_rule(miniupnpd_nat_postrouting_chain, h);
-		    e;
-		    e = iptc_next_rule(e, h))
+		e = iptc_first_rule(miniupnpd_nat_postrouting_chain, h);
 #else
-		for(e = iptc_first_rule(miniupnpd_nat_postrouting_chain, &h);
-		    e;
-		    e = iptc_next_rule(e, &h))
+		e = iptc_first_rule(miniupnpd_nat_postrouting_chain, &h);
 #endif
+		while (e)
 		{
 			if(i==index)
 			{
@@ -648,6 +645,16 @@ get_peer_rule_by_index(int index,
 				break;
 			}
 			i++;
+			/*
+			 * Descriptor formatting can change errno; classify only the
+			 * next libiptc iterator operation as an enumeration result.
+			 */
+			errno = 0;
+#ifdef IPTABLES_143
+			e = iptc_next_rule(e, h);
+#else
+			e = iptc_next_rule(e, &h);
+#endif
 		}
 		if (r < 0)
 			lookup_errno = errno ? errno : ENOENT;

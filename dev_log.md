@@ -1,3 +1,13 @@
+## 2026-12-24 — Preserve clean-miss errno during PCP PEER iteration
+
+- The legacy libiptc get_peer_rule_by_index() loop called get_redirect_desc() and then invoked iptc_next_rule() without clearing errno. A descriptor/helper call can leave unrelated errno set; when the iterator then cleanly reaches the end of the chain, the stale value is captured as a backend failure. PCP DeletePCPPeer() treats non-ENOENT lookup errors as network failures, so a normal missing mapping can be misclassified.
+- Converted the peer-rule walk to explicit first/next iterator calls and clear errno immediately before every iptc_next_rule(). The result is captured before iptc_free() and restored after cleanup using the existing errno snapshot path.
+- Extended the actual production-getter GNU89 ASan/UBSan harness for both legacy pointer-handle and IPTABLES_143 value-handle APIs. Its get_redirect_desc() mock deliberately clobbers errno; cases cover clean end after a formatted row, real next-rule failure, initial iterator failure, empty chain and successful peer tuple extraction. Extended the source checker to require the reset between row processing and next iterator call.
+- Baseline exact 653f602 config #51408522389 PASS, including the production PCP PEER endpoint integration test. Exact 68e8df8 XY-C1 cross-build #51406244073 PASS and uploaded artifact #17694149277. This change's exact-head Actions are pending.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-24 — Bound PCP PEER integration extraction to the production function
 
 - Exact c8d00646438973983af5d5a853bf1704f21cc313 MiniUPnP config run #51407579294 failed at the newly added production PCP PEER integration compile step. GCC showed that the generated test translation unit had continued into the following CreatePCPPeer() wrapper: inet_n46top() and PCP_ERR_UNSUPP_OPCODE were then undefined, and the test functions were parsed as nested declarations. The preceding 34 regression steps passed; later steps were skipped.

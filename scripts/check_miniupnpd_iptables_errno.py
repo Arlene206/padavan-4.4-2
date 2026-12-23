@@ -97,7 +97,12 @@ assert peer_getter.index("errno = 0;") < peer_getter.index('iptc_init("nat")')
 assert "lookup_errno = errno ? errno : EIO;" in peer_getter
 assert "lookup_errno = errno ? errno : ENOENT;" in peer_getter
 assert "if (r < 0)" in peer_getter and "errno = lookup_errno ? lookup_errno : ENOENT;" in peer_getter
-assert peer_getter.index("lookup_errno = errno ? errno : ENOENT;") < peer_getter.index("iptc_free(")
+peer_increment = peer_getter.index("\t\t\ti++;")
+peer_next_reset = peer_getter.index("errno = 0;", peer_increment)
+peer_next_call = peer_getter.index("iptc_next_rule(", peer_next_reset)
+assert peer_increment < peer_next_reset < peer_next_call
+assert peer_getter.index("lookup_errno = errno ? errno : ENOENT;", peer_next_call) < peer_getter.index("iptc_free(")
+assert peer_getter.index("errno = lookup_errno ? lookup_errno : ENOENT;", peer_getter.index("iptc_free(")) > peer_getter.index("iptc_free(")
 assert "if (r < 0)\\n\\t\\terrno = lookup_errno" not in peer_getter
 
 pcp_peer = PCP[PCP.index("static void DeletePCPPeer("):PCP.index("#endif /* PCP_PEER */", PCP.index("static void DeletePCPPeer("))]
