@@ -629,7 +629,7 @@ get_peer_rule_by_index(int index,
 					if(e->ip.src.s_addr) {
 						snprintip(iaddr, iaddrlen, ntohl(e->ip.src.s_addr));
 					} else {
-						rhost[0] = '\0';
+						iaddr[0] = '\0';
 					}
 				}
 				r = 0;

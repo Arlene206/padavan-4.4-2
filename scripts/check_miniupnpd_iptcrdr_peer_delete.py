@@ -37,6 +37,17 @@ delete = function_body(
     SOURCE,
     "delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primary_removed)"
 )
+
+peer_lookup = function_body(
+    SOURCE,
+    "get_peer_rule_by_index(int index,"
+)
+iaddr_branch = peer_lookup.index("if(iaddr && iaddrlen > 0)")
+iaddr_branch_end = peer_lookup.index("r = 0;", iaddr_branch)
+iaddr_fallback = peer_lookup[iaddr_branch:iaddr_branch_end]
+assert "iaddr[0] = '\\0';" in iaddr_fallback
+assert "rhost[0] = '\\0';" not in iaddr_fallback
+
 policy = " ".join(POLICY.split())
 peer_nat_writer = function_body(SOURCE, "addpeernatrule(int proto,")
 peer_dscp_writer = function_body(SOURCE, "addpeerdscprule(int proto,")
