@@ -82,8 +82,8 @@ C = r"""
 #include <syslog.h>
 #define USE_NETFILTER 1
 const char *ext_if_name = "wan0";
-static int finds, updates, adds, expiries;
-static int find_result, update_result, add_result, expiry_result;
+static int finds, adds, expiries;
+static int find_result, add_result, expiry_result;
 static unsigned int lease_seen, expiry_seen;
 static unsigned short port_seen;
 static int proto_seen;
@@ -126,10 +126,6 @@ int upnp_find_inboundpinhole(const char *r, unsigned short rp, const char *i,
     (void)r; (void)rp; (void)i; (void)ip; (void)p; (void)d; (void)dl; (void)lt;
     ++finds; return find_result;
 }
-int upnp_update_inboundpinhole(unsigned short uid, unsigned int lease)
-{
-    (void)uid; (void)lease; ++updates; return update_result;
-}
 int miniupnpd_lease_expiry_now(unsigned int lease, unsigned int *expiry)
 {
     ++expiries; lease_seen = lease;
@@ -164,8 +160,8 @@ int upnp_update_inboundpinhole(unsigned short uid, unsigned int leasetime)
 
 static void reset(void)
 {
-    finds = updates = adds = expiries = 0;
-    find_result = -2; update_result = 0; add_result = 77; expiry_result = 0;
+    finds = adds = expiries = 0;
+    find_result = -2; add_result = 77; expiry_result = 0;
     lease_seen = expiry_seen = 0; port_seen = 0; proto_seen = 0;
     memset(iface_seen, 0, sizeof(iface_seen));
     nonnull_remote_log_seen = 0;
@@ -213,15 +209,17 @@ int main(void)
     assert(finds == 0 && expiries == 0 && adds == 0);
     reset();
     find_result = 15;
+    update_backend_result = 0;
     assert(upnp_add_inboundpinhole(NULL, 1234, "2001:db8::2", 80,
                                    IPPROTO_TCP, "test", 90, &uid) == 1);
-    assert(uid == 15 && finds == 1 && updates == 1 && adds == 0);
+    assert(uid == 15 && finds == 1 && update_backend_calls == 1 && adds == 0);
     assert(nonnull_remote_log_seen == 1 && wildcard_remote_log_seen == 1);
     reset();
     find_result = 15;
+    update_backend_result = 0;
     assert(upnp_add_inboundpinhole("::1", 1234, "2001:db8::2", 80,
                                    IPPROTO_TCP, "test", 90, &uid) == 1);
-    assert(uid == 15 && finds == 1 && updates == 1 && adds == 0);
+    assert(uid == 15 && finds == 1 && update_backend_calls == 1 && adds == 0);
     reset();
     assert(upnp_add_inboundpinhole("::1", 1234, "2001:db8::2", 8080,
                                    IPPROTO_UDP, "test", 300, &uid) == 1);

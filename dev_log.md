@@ -1,3 +1,12 @@
+## 2026-12-23 — Remove duplicate pinhole-update stub from the API harness
+
+- The first rerun of the pinhole regression on `9fa3e46896ecd339bce8e5a58ce08ccd9aca9a44` fixed the previous NameError, then failed at C compilation: the test translation unit still contained the old stub implementation of `upnp_update_inboundpinhole()` as well as the newly extracted production implementation.
+- Removed the obsolete stub and its counters. Duplicate-add cases now configure the injected backend to succeed and assert that the real production wrapper reaches it exactly once. Keep the separate wrapper cases for backend -2→-1, clock failure, success, and preserved other errors.
+- No production source changed in this test repair; the runner needs another exact-SHA CI run.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Fix pinhole regression runner initialization order
 
 - Exact MiniUPnP config run `51462520804` on `c13e948a96aa7eadfae583c5f4cf7442e6fb01b1` failed at `scripts/test_miniupnpd_pinhole_api.py`: the UpdatePinhole source contract referenced `SOAP_TEXT` before its assignment. The preceding configuration, SOAP numeric-input and range-delete steps passed; the production-wrapper test did not start.
