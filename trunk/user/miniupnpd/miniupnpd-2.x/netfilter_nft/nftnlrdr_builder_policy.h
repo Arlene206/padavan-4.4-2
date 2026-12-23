@@ -5,6 +5,12 @@
 #include <netinet/in.h>
 
 static inline int
+miniupnpd_nft_family_is_supported(unsigned int family)
+{
+	return family == AF_INET;
+}
+
+static inline int
 miniupnpd_nft_protocol_is_supported(unsigned int protocol)
 {
 	return protocol == IPPROTO_TCP || protocol == IPPROTO_UDP;

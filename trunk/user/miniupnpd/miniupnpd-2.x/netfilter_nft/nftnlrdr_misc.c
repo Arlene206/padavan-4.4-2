@@ -1211,6 +1211,10 @@ rule_set_snat(uint8_t family, uint8_t proto,
 	uint32_t descr_len;
 	UNUSED(handle);
 
+	if (!miniupnpd_nft_family_is_supported(family)) {
+		errno = EAFNOSUPPORT;
+		return NULL;
+	}
 	if (!miniupnpd_nft_protocol_is_supported(proto)) {
 		errno = EPROTONOSUPPORT;
 		return NULL;
@@ -1279,6 +1283,10 @@ rule_set_dnat(uint8_t family, const char *ifname, uint8_t proto,
 	UNUSED(handle);
 	UNUSED(rhost);
 
+	if (!miniupnpd_nft_family_is_supported(family)) {
+		errno = EAFNOSUPPORT;
+		return NULL;
+	}
 	if (!miniupnpd_nft_protocol_is_supported(proto)) {
 		errno = EPROTONOSUPPORT;
 		return NULL;
@@ -1342,6 +1350,10 @@ rule_set_filter(uint8_t family, const char *ifname, uint8_t proto,
 	uint32_t descr_len;
 	UNUSED(eport);
 
+	if (!miniupnpd_nft_family_is_supported(family)) {
+		errno = EAFNOSUPPORT;
+		return NULL;
+	}
 	if (!miniupnpd_nft_protocol_is_supported(proto)) {
 		errno = EPROTONOSUPPORT;
 		return NULL;

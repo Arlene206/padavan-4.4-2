@@ -160,6 +160,7 @@ assert "goto cleanup;" in unresolved_failure
 # Rule builders must not emit incomplete port matches or wildcard interface-zero
 # filters when an explicitly requested interface cannot be resolved.
 builder_policy = " ".join(BUILDER_POLICY.split())
+assert "return family == AF_INET" in builder_policy
 assert "protocol == IPPROTO_TCP || protocol == IPPROTO_UDP" in builder_policy
 assert "return ifindex != 0" in builder_policy
 
@@ -177,7 +178,9 @@ for signature in (
     "rule_set_filter(uint8_t family, const char *ifname, uint8_t proto,",
 ):
     builder = " ".join(function_body(SOURCE, signature).split())
+    assert "miniupnpd_nft_family_is_supported(family)" in builder
     assert "miniupnpd_nft_protocol_is_supported(proto)" in builder
+    assert builder.index("miniupnpd_nft_family_is_supported(family)") < builder.index("nft_rule_alloc()")
 for signature in (
     "rule_set_dnat(uint8_t family, const char *ifname, uint8_t proto,",
     "rule_set_filter(uint8_t family, const char *ifname, uint8_t proto,",
