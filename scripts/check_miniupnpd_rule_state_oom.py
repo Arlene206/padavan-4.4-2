@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prevent NULL dereferences and partial cleanup decisions on UPnP snapshot OOM."""
+"""Guard UPnP snapshot OOM, safe aborts and scheduled retry behavior."""
 
 from pathlib import Path
 
@@ -43,7 +43,11 @@ assert cleanup < early_return < expiry_scan
 assert "list = tmp->next;" in scan[cleanup:early_return]
 assert "free(tmp);" in scan[cleanup:early_return]
 assert "skipping cleanup" in scan[failure:early_return]
-assert "if (snapshot_failed)" in scan[cleanup:early_return]
+# Both backend lookup and allocation failures preserve errno and re-arm
+# the sweep timer so a skipped snapshot is retried instead of forgotten.
 assert "errno = saved_errno;" in scan[cleanup:early_return]
+assert "saved_errno = errno ? errno : ENOMEM;" in scan
+assert "miniupnpd_redirect_cleanup_retry_timestamp(" in scan
+assert "retrying cleanup" in scan
 
 print("MiniUPnP rule-snapshot allocation fail-closed contract: PASS")
