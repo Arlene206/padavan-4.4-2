@@ -360,6 +360,7 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 				 */
 				for (;;) {
 					int lookup_result;
+					desc[0] = '\0';
 					errno = 0;
 					lookup_result = get_redirect_rule_by_index(index, 0,
 					          &eport2, iaddr2, sizeof(iaddr2),
@@ -379,7 +380,7 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 					       index, proto2, eport2, iaddr2, iport2, desc);
 					{
 						int client_matches = (0 == strcmp(iaddr2, senderaddrstr));
-						int natpmp_mapping = (0 == memcmp(desc, "NAT-PMP", 7));
+						int natpmp_mapping = miniupnpd_natpmp_description_is_owned(desc);
 
 						if (miniupnpd_natpmp_delete_mapping_matches(
 							    proto2, iport2, proto, iport)) {

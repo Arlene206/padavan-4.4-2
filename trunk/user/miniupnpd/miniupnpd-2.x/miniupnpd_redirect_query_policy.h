@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define MINIUPNPD_PORT_PROBE_UNKNOWN   (-1)
 #define MINIUPNPD_PORT_PROBE_AVAILABLE 0
@@ -57,6 +58,17 @@ miniupnpd_natpmp_delete_mapping_is_owned(int client_address_matches,
                                          int natpmp_mapping)
 {
 	return client_address_matches && natpmp_mapping;
+}
+
+/*
+ * Port-mapping descriptions are optional in some firewall backends. Treat a
+ * missing or empty description as non-NAT-PMP and never read beyond its NUL.
+ */
+static inline int
+miniupnpd_natpmp_description_is_owned(const char *description)
+{
+	return description != NULL &&
+	       strncmp(description, "NAT-PMP", sizeof("NAT-PMP") - 1) == 0;
 }
 
 /* Two-phase NAT-PMP lifetime-zero deletion plan. */

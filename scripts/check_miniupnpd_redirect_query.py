@@ -86,6 +86,13 @@ assert "miniupnpd_natpmp_delete_mapping_matches(proto2,iport2,proto,iport)" in n
 assert "((iport == 0) || ((iport == iport2) && (proto == proto2)))" not in nat_delete_scan
 assert "miniupnpd_natpmp_delete_mapping_matches" in POLICY
 assert "miniupnpd_natpmp_delete_mapping_is_owned" in POLICY
+assert "miniupnpd_natpmp_description_is_owned(desc)" in nat_delete_scan_compact
+assert "miniupnpd_natpmp_description_is_owned" in POLICY
+description_lookup = nat_delete_scan.index("lookup_result = get_redirect_rule_by_index(")
+description_init = nat_delete_scan.rfind("desc[0] = '\\0';", 0, description_lookup)
+assert description_init >= 0
+assert description_init < description_lookup
+assert "memcmp(desc, \"NAT-PMP\", 7)" not in nat_delete_scan
 assert "unauthorized_mapping = 1" in nat_delete_scan
 assert "miniupnpd_natpmp_delete_mapping_is_owned(client_matches,natpmp_mapping)" in nat_delete_scan_compact
 assert "resp[3] = 2" in nat_delete_apply

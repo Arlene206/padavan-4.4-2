@@ -73,6 +73,16 @@ test_natpmp_delete_ownership_classification(void)
 }
 
 static void
+test_natpmp_optional_description_is_safe(void)
+{
+	assert(miniupnpd_natpmp_description_is_owned("NAT-PMP"));
+	assert(miniupnpd_natpmp_description_is_owned("NAT-PMP 123 tcp"));
+	assert(!miniupnpd_natpmp_description_is_owned("UPnP"));
+	assert(!miniupnpd_natpmp_description_is_owned(""));
+	assert(!miniupnpd_natpmp_description_is_owned(NULL));
+}
+
+static void
 test_natpmp_delete_plan_grows_and_preserves_order(void)
 {
 	struct miniupnpd_natpmp_delete_plan plan;
@@ -166,6 +176,7 @@ main(void)
 	test_natpmp_redirect_retry_classification();
 	test_natpmp_delete_scope_matches_opcode_and_internal_port();
 	test_natpmp_delete_ownership_classification();
+	test_natpmp_optional_description_is_safe();
 	test_natpmp_delete_plan_grows_and_preserves_order();
 	test_natpmp_delete_plan_attempts_every_mapping_after_failures();
 	test_natpmp_delete_plan_rejects_capacity_overflow();

@@ -1,3 +1,14 @@
+## 2026-12-23 NAT-PMP optional description initialization
+
+- Parent main: `7c8d961d92101caa23abaef722e2d88960447e41`; this atomic source/test/checker commit: THIS COMMIT.
+- Found an uninitialized-read path in NAT-PMP lifetime-zero enumeration. The nft backend leaves the caller's description buffer untouched when a valid firewall rule has no userdata/description; `natpmp.c` then used fixed-length `memcmp(desc, "NAT-PMP", 7)` on the uninitialized stack buffer to classify ownership. This could make an ordinary description-less mapping appear NAT-PMP-owned and invoke undefined behavior.
+- The scan now clears `desc[0]` before every indexed lookup. A new null/empty-safe policy helper uses bounded `strncmp` to classify the optional prefix; no-description rules are deterministically non-NAT-PMP and follow the Not Authorized/refusal path where appropriate.
+- Added GNU89 regression cases for missing, empty, unrelated and valid NAT-PMP descriptions, and extended the source checker to require pre-lookup initialization and helper use.
+- Exact Actions for THIS COMMIT remain to be checked; parent config `7c8d961d92101caa23abaef722e2d88960447e41` passed its complete MiniUPnP regression and source checker. Parent AI handoff passed; HTTPD was still running at last poll.
+- Next: check exact-SHA config/HTTPD and firmware workflow states; then continue independent MiniUPnP/NAT-PMP review.
+
+---
+
 ## 2026-12-23 NAT-PMP ownership checker whitespace correction
 
 - Parent main: `beb01179124dcf4cb25531f0e0b06e5ac56bb5d7`; this checker-only correction: THIS COMMIT.
