@@ -33,6 +33,7 @@
 #include <libnftnl/expr.h>
 
 #include "nftnlrdr_misc.h"
+#include "nftnlrdr_cache_policy.h"
 #include "../macros.h"
 #include "../upnpglobalvars.h"
 
@@ -553,59 +554,103 @@ void
 reflesh_nft_redirect_cache(void)
 {
 	rule_t *p;
-	int i;
+	size_t i;
+	size_t slots;
 	uint32_t len;
+	int saved_errno;
 
 	if (redirect_cache != NULL) {
 		free(redirect_cache);
+		redirect_cache = NULL;
+	}
+	if (rule_list_peer_length > rule_list_length) {
+		saved_errno = EINVAL;
+		syslog(LOG_ERR, "nft redirect cache: peer count exceeds total rule count");
+		errno = saved_errno;
+		return;
 	}
 	len = rule_list_length - rule_list_peer_length;
-	if (len == 0) {
-		redirect_cache = NULL;
+	if (len == 0)
 		return;
-	} 
+	if (miniupnpd_nft_cache_slots((size_t)len,
+	                              sizeof(*redirect_cache), &slots) != 0) {
+		saved_errno = errno ? errno : EOVERFLOW;
+		syslog(LOG_ERR, "nft redirect cache: slot count overflow");
+		errno = saved_errno;
+		return;
+	}
 
-	redirect_cache = (rule_t **)malloc(sizeof(rule_t *) * len);
-	bzero(redirect_cache, sizeof(rule_t *) * len);
+	redirect_cache = calloc(slots, sizeof(*redirect_cache));
+	if (redirect_cache == NULL) {
+		saved_errno = errno ? errno : ENOMEM;
+		syslog(LOG_ERR, "nft redirect cache: allocation failed");
+		errno = saved_errno;
+		return;
+	}
 
 	i = 0;
 	LIST_FOREACH(p, &head, entry) {
-		if (strcmp(p->chain, miniupnpd_nft_nat_chain) == 0 && 
+		if (strcmp(p->chain, miniupnpd_nft_nat_chain) == 0 &&
 		    (p->type == RULE_NAT || p->type == RULE_SNAT)) {
-			redirect_cache[i] = p;
-			i++;
+			if (i >= (size_t)len) {
+				saved_errno = EOVERFLOW;
+				syslog(LOG_ERR, "nft redirect cache: rule count changed during refresh");
+				free(redirect_cache);
+				redirect_cache = NULL;
+				errno = saved_errno;
+				return;
+			}
+			redirect_cache[i++] = p;
 		}
 	}
-
-	return;
+	/* calloc() keeps redirect_cache[i] as the required NULL terminator. */
 }
 
 void
 reflesh_nft_peer_cache(void)
 {
 	rule_t *p;
-	int i;
+	size_t i;
+	size_t slots;
+	int saved_errno;
 
 	if (peer_cache != NULL) {
 		free(peer_cache);
-	}
-	if (rule_list_peer_length == 0) {
 		peer_cache = NULL;
+	}
+	if (rule_list_peer_length == 0)
+		return;
+	if (miniupnpd_nft_cache_slots((size_t)rule_list_peer_length,
+	                              sizeof(*peer_cache), &slots) != 0) {
+		saved_errno = errno ? errno : EOVERFLOW;
+		syslog(LOG_ERR, "nft peer cache: slot count overflow");
+		errno = saved_errno;
 		return;
 	}
-	peer_cache = (rule_t **)malloc(
-		sizeof(rule_t *) * rule_list_peer_length);
-	bzero(peer_cache, sizeof(rule_t *) * rule_list_peer_length);
+
+	peer_cache = calloc(slots, sizeof(*peer_cache));
+	if (peer_cache == NULL) {
+		saved_errno = errno ? errno : ENOMEM;
+		syslog(LOG_ERR, "nft peer cache: allocation failed");
+		errno = saved_errno;
+		return;
+	}
 
 	i = 0;
 	LIST_FOREACH(p, &head, entry) {
 		if (strcmp(p->chain, miniupnpd_nft_peer_chain) == 0) {
-			peer_cache[i] = p;
-			i++;
+			if (i >= (size_t)rule_list_peer_length) {
+				saved_errno = EOVERFLOW;
+				syslog(LOG_ERR, "nft peer cache: rule count changed during refresh");
+				free(peer_cache);
+				peer_cache = NULL;
+				errno = saved_errno;
+				return;
+			}
+			peer_cache[i++] = p;
 		}
 	}
-
-	return;
+	/* calloc() keeps peer_cache[i] as the required NULL terminator. */
 }
 
 void

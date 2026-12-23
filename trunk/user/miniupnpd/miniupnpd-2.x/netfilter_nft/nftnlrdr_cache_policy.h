@@ -1,0 +1,30 @@
+#ifndef MINIUPNPD_NFTNL_CACHE_POLICY_H
+#define MINIUPNPD_NFTNL_CACHE_POLICY_H
+
+#include <errno.h>
+#include <stddef.h>
+
+/*
+ * Cache consumers walk pointer arrays until a NULL sentinel. Reserve one
+ * element beyond the advertised entry count and reject allocation overflow.
+ */
+static inline int
+miniupnpd_nft_cache_slots(size_t entries, size_t element_size,
+                          size_t *slots_out)
+{
+	size_t maximum_slots;
+
+	if (!slots_out || element_size == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	maximum_slots = ((size_t)-1) / element_size;
+	if (entries >= maximum_slots) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	*slots_out = entries + 1;
+	return 0;
+}
+
+#endif /* MINIUPNPD_NFTNL_CACHE_POLICY_H */

@@ -1,0 +1,77 @@
+#include <assert.h>
+#include <errno.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+
+#include "../netfilter_nft/nftnlrdr_cache_policy.h"
+
+static void
+test_empty_cache_still_has_a_sentinel_slot(void)
+{
+	size_t slots = 99;
+	void **cache;
+
+	assert(miniupnpd_nft_cache_slots(0, sizeof(*cache), &slots) == 0);
+	assert(slots == 1);
+	cache = calloc(slots, sizeof(*cache));
+	assert(cache != NULL);
+	assert(cache[0] == NULL);
+	free(cache);
+}
+
+static void
+test_nonempty_cache_has_a_sentinel_after_all_entries(void)
+{
+	size_t slots = 0;
+	size_t i;
+	void **cache;
+	const size_t entries = 3;
+
+	assert(miniupnpd_nft_cache_slots(entries, sizeof(*cache), &slots) == 0);
+	assert(slots == entries + 1);
+	cache = calloc(slots, sizeof(*cache));
+	assert(cache != NULL);
+	for (i = 0; i < entries; ++i)
+		cache[i] = (void *)(uintptr_t)(i + 1);
+	assert(cache[entries] == NULL);
+	free(cache);
+}
+
+static void
+test_slot_count_overflow_and_invalid_output(void)
+{
+	size_t slots = 17;
+	const size_t element_size = sizeof(void *);
+	size_t maximum_slots = ((size_t)-1) / element_size;
+
+	errno = 0;
+	assert(miniupnpd_nft_cache_slots(maximum_slots - 1,
+	                                element_size, &slots) == 0);
+	assert(slots == maximum_slots);
+
+	slots = 17;
+	errno = 0;
+	assert(miniupnpd_nft_cache_slots(maximum_slots,
+	                                element_size, &slots) == -1);
+	assert(errno == EOVERFLOW);
+	assert(slots == 17);
+
+	errno = 0;
+	assert(miniupnpd_nft_cache_slots(1, element_size, NULL) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(miniupnpd_nft_cache_slots(1, 0, &slots) == -1);
+	assert(errno == EINVAL);
+}
+
+int
+main(void)
+{
+	test_empty_cache_still_has_a_sentinel_slot();
+	test_nonempty_cache_has_a_sentinel_after_all_entries();
+	test_slot_count_overflow_and_invalid_output();
+	puts("MiniUPnP nftables cache sentinel allocation policy: PASS");
+	return 0;
+}
