@@ -6585,9 +6585,11 @@ main(int argc, char **argv)
 		ret = stop_samba(0);
 	}
 #endif
+#if defined (USE_STORAGE)
 	else if (!strcmp(base, "stop_ftpsamba")) {
 		ret = stop_ftpsamba();
 	}
+#endif
 #if defined(APP_NFSD)
 	else if (!strcmp(base, "stop_nfsd")) {
 		ret = stop_nfsd();

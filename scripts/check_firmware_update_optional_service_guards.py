@@ -57,7 +57,19 @@ def main() -> None:
             raise SystemExit(
                 f"{slot}: {callback} must be referenced only inside #if defined({macro})"
             )
-    print("Firmware-update optional daemon restore callbacks are feature-gated: PASS")
+
+    stop_marker = 'else if (!strcmp(base, "stop_ftpsamba")) {'
+    if source.count(stop_marker) != 1:
+        raise SystemExit("expected exactly one stop_ftpsamba command dispatch")
+    stop_start = source.index(stop_marker)
+    storage_guard = source.rfind("#if defined (USE_STORAGE)", 0, stop_start)
+    storage_end = source.find("#endif", stop_start)
+    if storage_guard < 0 or storage_end < 0 or "#endif" in source[storage_guard:stop_start]:
+        raise SystemExit("stop_ftpsamba dispatch must be compiled only with USE_STORAGE")
+    if "ret = stop_ftpsamba();" not in source[stop_start:storage_end]:
+        raise SystemExit("guarded stop_ftpsamba dispatch no longer invokes its handler")
+
+    print("Firmware-update callbacks and storage-only RC dispatch are feature-gated: PASS")
 
 
 if __name__ == "__main__":

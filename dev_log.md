@@ -1,3 +1,15 @@
+## 2026-12-23 — Guard storage-only stop_ftpsamba command dispatch
+
+- The exact JCG-Q10Pro/BOARD_MT7915_DBDC cross-build on `207b19931c5e05a9045b03b02cb4a1e091626681` reached RC linking and failed with `rc.o: undefined reference to stop_ftpsamba`.
+- `trunk/user/rc/Makefile` adds `services_stor.o` only when `STORAGE_ENABLED=y`, while `rc.c` unconditionally referenced `stop_ftpsamba()`. The JCG-Q10Pro configuration disables USB/storage, so the implementation object was intentionally absent.
+- Wrapped only the `stop_ftpsamba` CLI dispatcher with `#if defined (USE_STORAGE)`. The ROMFS Makefile installs the matching command symlink only within the storage-enabled branch, so no no-storage product command is lost.
+- Extended the DBDC preflight source checker to assert that this storage-only reference remains enclosed by `USE_STORAGE`. The next exact DBDC run is the link regression.
+- JCG-836PRO/BOARD_MT7615_DBDC on the prior run was still building; its log included the legacy libusb Automake 1.8.3 vs runner 1.18.1 version diagnostic but had not reached a terminal result at last poll.
+- Parent main SHA: `2f80484607602d77924575664b8f85188db3760e`.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Correct the Aria2 applet checker scope
 
 - The first exact-head Aria2 workflow #51331320198 ran shell syntax successfully but failed in `check_aria2_process_identity.py` before the process regression. The checker searched for the explanatory comment inside a substring beginning at the function signature; the comment correctly precedes that signature.

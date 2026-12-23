@@ -1,5 +1,5 @@
-<!-- SESSION-UPDATE-2026-12-23-R52 -->
-# 2026-12-23 Session Handoff (R52; Aria2 applet checker scope corrected)
+<!-- SESSION-UPDATE-2026-12-23-R53 -->
+# 2026-12-23 Session Handoff (R53; storage-only RC dispatch link fixed)
 
 ## Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -14,7 +14,7 @@
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
-- Main at the start of the Aria2 applet fix was `5e9367087fb58ba460d3870578324cfb053194f2`; the Aria2 production fix is commit `0ea3e0912b940c981b55eb994fcb943e34a9542c`. This checker-only correction is a direct child of `0ea3e091...`.
+- Main at the start of this RC link-fix slice was `2f80484607602d77924575664b8f85188db3760e`, a checker/docs descendant of Aria2 source commit `0ea3e0912b940c981b55eb994fcb943e34a9542c`.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; owner-designated read-only. Never modify, delete, rename, recreate, rebase, merge or prune it.
 - Legacy PR #1 is closed and unmerged. Do not resume it or create another PR.
 - VPN ACL namespace guards: PPP rejects exact wildcard username `*` in `909c56b581cc2dda9f533d8295058b4bc0019031`; OpenVPN rejects reserved CCD fallback filename `DEFAULT` in `fdd154d86d7a8c7ab720e89d7f6e405c3b7a9be8`.
@@ -73,6 +73,10 @@
 
 
 
+## DBDC storage-disabled RC link fix
+- DBDC JCG-Q10Pro build #51329004986 failed at RC link with `undefined reference to stop_ftpsamba`. Its product had no `USE_STORAGE`, so `services_stor.o` was not part of the link, but the CLI dispatch still referenced the storage-only function.
+- This commit wraps that one `rc.c` dispatch in `#if defined (USE_STORAGE)` and extends the DBDC source checker to protect the preprocessor boundary. Exact new DBDC build required to verify RC link and downstream TRX/artifact steps.
+
 ## DBDC cross-build failure and build-system repair
 - The first failure was toolchain compatibility: DBDC run #51324741958 on `b4d6d452bfe6652262b6f9df9ab87718df5fe331` stopped in Mbed TLS 2.28.8 configuration because CMake 4 removed compatibility below 3.5. Added `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` in `trunk/libs/mbedtls/Makefile` in commit `a6f655e57953a3e95a062daada36afdc46e23a82`.
 - Exact run #51327065160 on `a6f655e...` confirmed that repair, then both DBDC targets exposed the optional SmartDNS callback compile defect fixed in `207b19931c5e05a9045b03b02cb4a1e091626681`.
@@ -82,7 +86,7 @@
 
 ## Exact first action for the next GPT
 1. Poll the new exact-main Aria2 executable-identity workflow after checker-scope correction. Require shell syntax, `check_aria2_process_identity.py` and the complete Aria2 lifecycle/PID-reuse regression to pass. If it fails, inspect the failing step/log and repair the implementation or assertion; do not treat the host hexdump double as a target BusyBox runtime test.
-2. Repair the DBDC JCG-Q10Pro `stop_ftpsamba` unresolved symbol: guard the CLI dispatcher branch with `#if defined(USE_STORAGE)` because the command link is installed only under `STORAGE_ENABLED=y`, and the function object is omitted from no-storage product links. Then re-run the DBDC build. Check JCG-836PRO's in-progress leg; it showed legacy Automake 1.8.3 vs runner fallback 1.18.1 messages while building.
+2. Check the new exact-main DBDC run triggered by the `rc.c`/checker change. Require JCG-Q10Pro to link RC successfully past the former `stop_ftpsamba` error, and check JCG-836PRO's terminal result; investigate the legacy Automake diagnostic only if it is a terminal failure.
 3. XY-C1 #51329004730 on `207b199...` is already Build/TRX/artifact PASS. Exact new-source run #51331320191 on `0ea3e091...` is in progress at Build XY-C1; require its same-SHA Build/TRX/artifact to pass before claiming firmware L3 for the Aria2 change. Physical-router L4 remains NOT VERIFIED.
 4. Continue with a distinct caller-backed P1 defect after these checks. Do not repeat the bounded PID1, networkmap, DNSMasq, Inadyn, WDS/APCLI, WAN-stop, VPN reserved-name, xTun, IPTV, DDNSTO or IAPP reviews without new evidence. Before each write, refresh main/tree and target blobs, then use one complete Git tree, one atomic commit and a non-forced expected-SHA update.
 
