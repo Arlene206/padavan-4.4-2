@@ -870,6 +870,7 @@ static void DeletePCPPeer(pcp_info_t *pcp_msg_info)
 		int lookup_result;
 		int lookup_errno;
 
+		desc[0] = '\0';
 		errno = 0;
 		lookup_result = get_peer_rule_by_index(index, 0,
 						       &eport2, iaddr2, sizeof(iaddr2),
@@ -1153,6 +1154,7 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 	if (!pcp_msg_info->is_fw) {
 		for (index = 0; ; index++) {
 			int lookup_result;
+			desc[0] = '\0';
 			errno = 0;
 			lookup_result = get_redirect_rule_by_index(index, 0,
 						  &eport2, iaddr2, sizeof(iaddr2),
@@ -1184,13 +1186,15 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 #ifdef ENABLE_UPNPPINHOLE
 	else {
 		for (index = 0;
-		     (uid=upnp_get_pinhole_uid_by_index(index)) >= 0 &&
-		     upnp_get_pinhole_info((unsigned short)uid,
-					   NULL, 0, NULL,
-					   iaddr2, sizeof(iaddr2), &iport2,
-					   &proto2, desc, sizeof(desc),
-					   &timestamp, NULL) >= 0;
+		     (uid=upnp_get_pinhole_uid_by_index(index)) >= 0;
 		     index++) {
+			desc[0] = '\0';
+			if (upnp_get_pinhole_info((unsigned short)uid,
+					  NULL, 0, NULL,
+					  iaddr2, sizeof(iaddr2), &iport2,
+					  &proto2, desc, sizeof(desc),
+					  &timestamp, NULL) < 0)
+				break;
 			if (0 == strcmp(iaddr2, pcp_msg_info->mapped_str) &&
 			    proto2 == proto && (iport2 == iport || iport == 0)) {
 				if (0 != strcmp(desc, pcp_msg_info->desc)) {

@@ -73,4 +73,21 @@ for relative in ("netfilter/nfct_get.c", "netfilter_nft/nfct_get.c"):
     assert "if (fclose(f) != 0 && scan_errno == 0)" in fallback
     assert "return -1;" in fallback
 
+
+# Optional nft userdata/description can be absent. The nft output-copy helper
+# intentionally leaves destination untouched when source is NULL, so PCP
+# delete scans must initialize description buffers before every indexed read.
+peer_delete = function_body(PCP, "static void DeletePCPPeer(")
+peer_lookup = peer_delete.index("get_peer_rule_by_index(")
+peer_desc_init = peer_delete.rfind("desc[0] = '\\\\0';", 0, peer_lookup)
+assert peer_desc_init >= 0 and peer_desc_init < peer_lookup
+
+map_delete = function_body(PCP, "static void DeletePCPMap(")
+map_lookup = map_delete.index("get_redirect_rule_by_index(")
+map_desc_init = map_delete.rfind("desc[0] = '\\\\0';", 0, map_lookup)
+assert map_desc_init >= 0 and map_desc_init < map_lookup
+pinhole_lookup = map_delete.index("upnp_get_pinhole_info(")
+pinhole_desc_init = map_delete.rfind("desc[0] = '\\\\0';", 0, pinhole_lookup)
+assert pinhole_desc_init >= 0 and pinhole_desc_init < pinhole_lookup
+
 print("MiniUPnP PCP PEER conntrack lookup fail-closed contract: PASS")

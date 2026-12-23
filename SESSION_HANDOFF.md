@@ -1,3 +1,14 @@
+## 2026-12-23 PCP MAP/PEER optional description buffers
+
+- Parent main: `4265fec016e03322bcd0a4cbf4ebac64957d4f66`; this atomic PCP source/checker commit: THIS COMMIT.
+- Followed the NAT-PMP uninitialized-description fix into PCP deletion. `DeletePCPPeer()` and `DeletePCPMap()` pass stack `desc[64]` buffers to the nft indexed-rule getters and then call `strcmp(desc, ...)`. The nft output-copy helper deliberately leaves its destination unchanged when a rule has no userdata/description, so these comparisons could read uninitialized stack bytes. The PCP MAP pinhole enumeration also reused an optional description buffer without resetting it.
+- Initialize the description before every peer-rule lookup, redirect-rule lookup and pinhole-info lookup. Empty/no-description entries now compare deterministically rather than reading stale stack data.
+- Extended `check_miniupnpd_pcp_peer_conntrack.py` with source contracts for all three initialization points. The config workflow already runs this checker; this is a regression guard for the backend's optional output contract.
+- Exact current main parent `4265fec016e03322bcd0a4cbf4ebac64957d4f66` config regression #51396071435 passed. Its HTTPD and AI handoff jobs passed; XY-C1 #51395885107 and NVRAM #51395885136 were still running at last poll. The parent `020b57f` address-conversion checker failure was corrected in `4265fec`.
+- Next: inspect exact-SHA config and PCP checker after this commit; then continue reviewing PCP delete result-code/rollback paths.
+
+---
+
 ## 2026-12-23 NAT-PMP description checker range correction
 
 - Parent main: `a2f27a8bf10139ab9f378692836259672a6e84b6`; this checker-only correction: THIS COMMIT.
