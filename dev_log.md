@@ -1,3 +1,13 @@
+## 2026-12-23 — Make UPnP permission rules fail closed on numeric overflow
+
+- `read_permission_line()` parsed external/internal port ranges and CIDR prefixes with `atoi()`, then checked only the upper bound. Decimal overflow is undefined and can wrap into an apparently valid small/negative value; malformed or incomplete ranges could also pass empty `atoi()` input as zero. The old parser additionally passed signed non-ASCII bytes to `isspace()`/`isdigit()` and accepted hidden trailing tokens.
+- Replaced the permissive scanner with exact four-token parsing, bounded `strtoul()` conversion, strict 0–65535 port ranges, 0–32 CIDR checks, validated IPv4/dotted masks, exact action tokens and unsigned-char ctype calls. Documented no-mask host, CIDR and dotted-mask formats remain supported.
+- Added a GNU89 ASan/UBSan regression that extracts and compiles the production parser; covers documented rules, ranges, whitespace, overflow, incomplete/malformed tokens, trailing fields, null arguments and high-bit bytes. Extended MiniUPnP config workflow push/PR path filters and regression steps.
+- Config-line input workflow exact run #51443936565 PASSed on `0b8669d156a309e3fcadbf77a2dae002fbc8b166`; the same source/config test suite was green on descendant `408cab16ec74894f956ce952adda6aa7908ce0bc` run #51443974789. Firmware build and physical-router validation are not claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject embedded NUL in MiniUPnP configuration lines
 
 - `661b8930a58af0d74b275ef485b1fb66387f4102`: replaced the bounded `fgets()/strchr()` line reader with a byte-counted `fgetc()` loop. The reader drains and rejects embedded-NUL physical lines, preserving alignment for the next configuration line; overlong lines remain drained and rejected.

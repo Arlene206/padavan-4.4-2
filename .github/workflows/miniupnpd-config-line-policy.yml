@@ -5,6 +5,9 @@ on:
     paths:
       - ".github/workflows/miniupnpd-config-line-policy.yml"
       - "trunk/user/miniupnpd/miniupnpd-2.x/options.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/upnppermissions.c"
+      - "scripts/test_miniupnpd_permission_parser.py"
+      - "scripts/check_miniupnpd_permission_parser.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_config_line_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_config_line_policy_test.c"
       - "scripts/check_miniupnpd_config_line.py"
@@ -13,6 +16,9 @@ on:
     paths:
       - ".github/workflows/miniupnpd-config-line-policy.yml"
       - "trunk/user/miniupnpd/miniupnpd-2.x/options.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/upnppermissions.c"
+      - "scripts/test_miniupnpd_permission_parser.py"
+      - "scripts/check_miniupnpd_permission_parser.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_config_line_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_config_line_policy_test.c"
       - "scripts/check_miniupnpd_config_line.py"
@@ -37,3 +43,7 @@ jobs:
         run: /tmp/miniupnpd-config-line-policy
       - name: Verify production parser and source trigger contract
         run: python3 scripts/check_miniupnpd_config_line.py
+      - name: Compile and run UPnP permission parser regression
+        run: python3 scripts/test_miniupnpd_permission_parser.py
+      - name: Verify UPnP permission parser source contract
+        run: python3 scripts/check_miniupnpd_permission_parser.py
