@@ -66,6 +66,30 @@ for signature, last in (("get_nat_redirect_rule(", True),
     assert "errno = ENOENT;" in content
     assert content.index("errno = ENOENT;") < content.rindex("return r;")
 
+indexed_getter = body("get_redirect_rule_by_index(")
+assert "int lookup_errno = 0;" in indexed_getter
+indexed_init = indexed_getter.index('iptc_init("nat")')
+indexed_init_capture = indexed_getter.index("lookup_errno = errno ? errno : EIO;", indexed_init)
+indexed_init_log = indexed_getter.index("syslog(", indexed_init_capture)
+indexed_init_restore = indexed_getter.index("errno = lookup_errno;", indexed_init_log)
+assert indexed_init < indexed_init_capture < indexed_init_log < indexed_init_restore
+
+indexed_chain = indexed_getter.index("iptc_is_chain(", indexed_init)
+indexed_chain_capture = indexed_getter.index("lookup_errno = errno ? errno : ENOENT;", indexed_chain)
+indexed_first = indexed_getter.index("iptc_first_rule(", indexed_chain)
+indexed_first_reset = indexed_getter.rfind("errno = 0;", indexed_chain, indexed_first)
+assert indexed_chain < indexed_chain_capture < indexed_first
+assert indexed_first_reset > indexed_chain
+
+indexed_next = indexed_getter.index("iptc_next_rule(", indexed_first)
+indexed_next_reset = indexed_getter.rfind("errno = 0;", indexed_first, indexed_next)
+assert indexed_next_reset > indexed_first
+indexed_walk_capture = indexed_getter.rindex("lookup_errno = errno ? errno : ENOENT;", indexed_next)
+indexed_free = indexed_getter.index("iptc_free(", indexed_walk_capture)
+indexed_restore = indexed_getter.index("errno = lookup_errno ? lookup_errno : ENOENT;", indexed_free)
+assert indexed_walk_capture < indexed_free < indexed_restore
+assert indexed_restore < indexed_getter.rindex("return r;")
+
 peer_getter = body("get_peer_rule_by_index(")
 assert "\nint\n/* get_peer_rule_by_index()" not in SOURCE
 assert peer_getter.index("errno = 0;") < peer_getter.index('iptc_init("nat")')

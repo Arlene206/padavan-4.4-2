@@ -1,3 +1,13 @@
+## 2026-12-23 — Preserve legacy indexed redirect lookup backend errors
+
+- The legacy iptables get_redirect_rule_by_index() cleared errno before iptc_init() but not before chain/iterator operations, and it did not save traversal errno across iptc_free(). A failed chain or iterator query could be converted into ENOENT by cleanup, so NAT-PMP retry logic could mistake an unreadable mapping table for a clean miss and allocate another mapping.
+- The indexed getter now resets errno before the first/next iterator calls, captures chain and traversal failures before diagnostics/handle release, normalizes an unset backend failure to EIO, and returns ENOENT only after a clean completed walk.
+- Extended the existing production IPTC GNU89 ASan/UBSan harness to compile the actual extracted getter against injected init, chain, first/next iterator and errno-clobbering syslog/iptc_free mocks for both legacy pointer-handle and IPTABLES_143 value-handle APIs. The existing source checker now enforces capture/reset/restore ordering; the workflow already invokes both scripts and path-filters the changed files.
+- Parent main SHA: 1280420fa59aff8e296e30d9429a10cd3cbb7b0b. Exact parent config #51401229826 and AI handoff #51401229732 PASS; parent nft callback #51400776006 and NVRAM #51400775981 PASS; XY-C1 #51400775935 remained IN_PROGRESS. New exact-head config and handoff Actions must validate this slice. No local compile, firmware artifact, or router result is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Remove stale NAT-PMP refresh-policy checker assertion
 
 - Exact config run #51400775772 on parent 41d78519546505f57e0349b487436cac538c2cdb failed because the source checker still required the removed test_natpmp_existing_mapping_refresh_policy after the production design was simplified to refresh only NAT-PMP-owned entries.

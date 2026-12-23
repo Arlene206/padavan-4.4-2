@@ -12,11 +12,11 @@ MINIUPNPD = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
 SOURCE = (MINIUPNPD / "netfilter/iptcrdr.c").read_text()
 
 
-def extract_function(signature: str) -> str:
+def extract_function(signature: str, declaration: str = "static int") -> str:
     signature_at = SOURCE.index(signature)
-    declaration_at = SOURCE.rfind("static int", 0, signature_at)
-    if declaration_at < 0 or SOURCE[declaration_at:signature_at].strip() != "static int":
-        raise AssertionError("could not locate static int declaration: " + signature)
+    declaration_at = SOURCE.rfind(declaration, 0, signature_at)
+    if declaration_at < 0 or SOURCE[declaration_at:signature_at].strip() != declaration:
+        raise AssertionError("could not locate " + declaration + " declaration: " + signature)
 
     brace_at = SOURCE.index("{", signature_at)
     depth = 0
@@ -68,6 +68,346 @@ INSERT_HELPER = extract_function(
 APPEND_HELPER = extract_function(
     "iptc_init_verify_and_append(const char * table,"
 )
+
+INDEXED_GETTER = extract_function(
+    "get_redirect_rule_by_index(int index,", "int"
+)
+
+INDEXED_PREAMBLE = r"""
+#include <arpa/inet.h>
+#include <assert.h>
+#include <errno.h>
+#include <netinet/in.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/types.h>
+#include <syslog.h>
+
+#define IPT_FUNCTION_MAXNAMELEN 29
+#define UNUSED(value) ((void)(value))
+
+struct mock_iptc_handle { int marker; };
+typedef struct mock_iptc_handle *IPTC_HANDLE;
+struct ipt_tcp { uint16_t dpts[1]; };
+struct ipt_udp { uint16_t dpts[1]; };
+struct ipt_entry_match {
+    union { struct { char name[IPT_FUNCTION_MAXNAMELEN]; } user; } u;
+    unsigned char data[sizeof(struct ipt_tcp)];
+};
+struct ip_nat_multi_range {
+    struct { uint32_t min_ip; union { uint16_t all; } min; } range[1];
+};
+struct ipt_entry_target { unsigned char data[sizeof(struct ip_nat_multi_range)]; };
+struct ipt_entry {
+    struct { uint8_t proto; struct in_addr src; } ip;
+    unsigned int target_offset;
+    unsigned char elems[sizeof(struct ipt_entry_match)];
+    struct { uint64_t pcnt, bcnt; } counters;
+    unsigned char target_storage[sizeof(struct ipt_entry_target)];
+};
+
+static struct mock_iptc_handle mock_handle;
+static struct ipt_entry mock_rules[4];
+static int mock_rule_count;
+static int mock_init_ok, mock_init_errno;
+static int mock_chain_ok, mock_chain_errno;
+static int mock_first_errno, mock_next_errno;
+static int mock_init_calls, mock_chain_calls, mock_first_calls, mock_next_calls;
+static int mock_free_calls, mock_log_calls;
+const char *miniupnpd_nat_chain = "miniupnpd";
+
+#ifdef IPTABLES_143
+const struct ipt_entry *iptc_first_rule(const char *, IPTC_HANDLE);
+const struct ipt_entry *iptc_next_rule(const struct ipt_entry *, IPTC_HANDLE);
+void iptc_free(IPTC_HANDLE);
+#else
+const struct ipt_entry *iptc_first_rule(const char *, IPTC_HANDLE *);
+const struct ipt_entry *iptc_next_rule(const struct ipt_entry *, IPTC_HANDLE *);
+void iptc_free(IPTC_HANDLE *);
+#endif
+IPTC_HANDLE iptc_init(const char *);
+int iptc_is_chain(const char *, IPTC_HANDLE);
+const char *iptc_strerror(int);
+void syslog(int, const char *, ...);
+void snprintip(char *, int, unsigned int);
+void get_redirect_desc(unsigned short, int, char *, int, unsigned int *);
+
+static void reset_indexed_mocks(void)
+{
+    mock_handle.marker = 0x49505443;
+    memset(mock_rules, 0, sizeof(mock_rules));
+    mock_rule_count = 0;
+    mock_init_ok = 1;
+    mock_init_errno = 0;
+    mock_chain_ok = 1;
+    mock_chain_errno = 0;
+    mock_first_errno = 0;
+    mock_next_errno = 0;
+    mock_init_calls = 0;
+    mock_chain_calls = 0;
+    mock_first_calls = 0;
+    mock_next_calls = 0;
+    mock_free_calls = 0;
+    mock_log_calls = 0;
+}
+
+static void set_redirect_rule(int index, unsigned short external_port,
+                              unsigned short internal_port, int protocol)
+{
+    struct ipt_entry *entry = &mock_rules[index];
+    struct ipt_entry_match *match;
+    struct ipt_entry_target *target;
+    struct ip_nat_multi_range *range;
+
+    memset(entry, 0, sizeof(*entry));
+    entry->ip.proto = (uint8_t)protocol;
+    entry->target_offset = (unsigned int)offsetof(struct ipt_entry, target_storage);
+    match = (struct ipt_entry_match *)&entry->elems;
+    strcpy(match->u.user.name, protocol == IPPROTO_TCP ? "tcp" : "udp");
+    if (protocol == IPPROTO_TCP)
+        ((struct ipt_tcp *)match->data)->dpts[0] = htons(external_port);
+    else
+        ((struct ipt_udp *)match->data)->dpts[0] = htons(external_port);
+    target = (struct ipt_entry_target *)entry->target_storage;
+    range = (struct ip_nat_multi_range *)&target->data[0];
+    range->range[0].min_ip = htonl(0xc0000201U);
+    range->range[0].min.all = htons(internal_port);
+    entry->counters.pcnt = 17;
+    entry->counters.bcnt = 1234;
+}
+
+static int lookup_indexed_rule(int index, unsigned short *external_port,
+                               char *internal_address,
+                               unsigned short *internal_port, int *protocol)
+{
+    char description[64] = { 0 };
+    char remote_host[16] = { 0 };
+    unsigned int timestamp = 0;
+
+    return get_redirect_rule_by_index(index, NULL, external_port,
+                                      internal_address, 16, internal_port,
+                                      protocol, description, sizeof(description),
+                                      remote_host, sizeof(remote_host),
+                                      &timestamp, NULL, NULL);
+}
+
+IPTC_HANDLE iptc_init(const char *table)
+{
+    assert(table != NULL && strcmp(table, "nat") == 0);
+    ++mock_init_calls;
+    if (!mock_init_ok) {
+        errno = mock_init_errno;
+        return NULL;
+    }
+    return &mock_handle;
+}
+
+int iptc_is_chain(const char *chain, IPTC_HANDLE handle)
+{
+    assert(chain != NULL && strcmp(chain, miniupnpd_nat_chain) == 0);
+    assert(handle == &mock_handle);
+    ++mock_chain_calls;
+    if (!mock_chain_ok) {
+        errno = mock_chain_errno;
+        return 0;
+    }
+    return 1;
+}
+
+#ifdef IPTABLES_143
+const struct ipt_entry *iptc_first_rule(const char *chain, IPTC_HANDLE handle)
+#else
+const struct ipt_entry *iptc_first_rule(const char *chain, IPTC_HANDLE *handle)
+#endif
+{
+    assert(chain != NULL && strcmp(chain, miniupnpd_nat_chain) == 0);
+#ifdef IPTABLES_143
+    assert(handle == &mock_handle);
+#else
+    assert(handle != NULL && *handle == &mock_handle);
+#endif
+    ++mock_first_calls;
+    if (mock_first_errno != 0) {
+        errno = mock_first_errno;
+        return NULL;
+    }
+    return mock_rule_count > 0 ? &mock_rules[0] : NULL;
+}
+
+#ifdef IPTABLES_143
+const struct ipt_entry *iptc_next_rule(const struct ipt_entry *entry, IPTC_HANDLE handle)
+#else
+const struct ipt_entry *iptc_next_rule(const struct ipt_entry *entry, IPTC_HANDLE *handle)
+#endif
+{
+    int index;
+    assert(entry >= &mock_rules[0] && entry < &mock_rules[mock_rule_count]);
+#ifdef IPTABLES_143
+    assert(handle == &mock_handle);
+#else
+    assert(handle != NULL && *handle == &mock_handle);
+#endif
+    ++mock_next_calls;
+    if (mock_next_errno != 0) {
+        errno = mock_next_errno;
+        return NULL;
+    }
+    index = (int)(entry - mock_rules);
+    return index + 1 < mock_rule_count ? &mock_rules[index + 1] : NULL;
+}
+
+void iptc_free(
+#ifdef IPTABLES_143
+    IPTC_HANDLE handle
+#else
+    IPTC_HANDLE *handle
+#endif
+)
+{
+#ifdef IPTABLES_143
+    assert(handle == &mock_handle);
+#else
+    assert(handle != NULL && *handle == &mock_handle);
+    *handle = NULL;
+#endif
+    ++mock_free_calls;
+    errno = EBUSY;
+}
+
+const char *iptc_strerror(int error)
+{
+    (void)error;
+    errno = ECHILD;
+    return "mock IPTC error";
+}
+
+void syslog(int priority, const char *format, ...)
+{
+    (void)priority;
+    (void)format;
+    ++mock_log_calls;
+    errno = ECHILD;
+}
+
+void snprintip(char *destination, int length, unsigned int address)
+{
+    if (destination == NULL || length <= 0)
+        return;
+    snprintf(destination, (size_t)length, "%u.%u.%u.%u",
+             (address >> 24) & 255U, (address >> 16) & 255U,
+             (address >> 8) & 255U, address & 255U);
+}
+
+void get_redirect_desc(unsigned short external_port, int protocol,
+                       char *description, int description_length,
+                       unsigned int *timestamp)
+{
+    (void)external_port;
+    (void)protocol;
+    if (description != NULL && description_length > 0)
+        snprintf(description, (size_t)description_length, "test mapping");
+    if (timestamp != NULL)
+        *timestamp = 456U;
+}
+"""
+
+INDEXED_TESTS = r"""
+int main(void)
+{
+    int result, protocol;
+    unsigned short external_port, internal_port;
+    char internal_address[16];
+
+    /* Init errors must survive strerror/syslog without becoming clean misses. */
+    reset_indexed_mocks();
+    mock_init_ok = 0;
+    mock_init_errno = EACCES;
+    errno = 0;
+    result = lookup_indexed_rule(0, &external_port, internal_address,
+                                 &internal_port, &protocol);
+    assert(result < 0 && errno == EACCES);
+    assert(mock_init_calls == 1 && mock_free_calls == 0);
+    assert(mock_log_calls == 1 && mock_first_calls == 0);
+
+    /* A failed chain query must survive logging and handle release. */
+    reset_indexed_mocks();
+    mock_chain_ok = 0;
+    mock_chain_errno = EIO;
+    errno = 0;
+    result = lookup_indexed_rule(0, &external_port, internal_address,
+                                 &internal_port, &protocol);
+    assert(result < 0 && errno == EIO);
+    assert(mock_chain_calls == 1 && mock_free_calls == 1);
+    assert(mock_log_calls == 1 && mock_first_calls == 0);
+
+    /* A genuinely absent chain is an ordinary ENOENT result. */
+    reset_indexed_mocks();
+    mock_chain_ok = 0;
+    mock_chain_errno = 0;
+    errno = 0;
+    result = lookup_indexed_rule(0, &external_port, internal_address,
+                                 &internal_port, &protocol);
+    assert(result < 0 && errno == ENOENT);
+    assert(mock_free_calls == 1);
+
+    /* An initial iterator backend error must not become ENOENT. */
+    reset_indexed_mocks();
+    mock_first_errno = ENOBUFS;
+    errno = 0;
+    result = lookup_indexed_rule(0, &external_port, internal_address,
+                                 &internal_port, &protocol);
+    assert(result < 0 && errno == ENOBUFS);
+    assert(mock_first_calls == 1 && mock_free_calls == 1);
+
+    /* Empty chain enumeration is the only first-rule clean miss. */
+    reset_indexed_mocks();
+    errno = 0;
+    result = lookup_indexed_rule(0, &external_port, internal_address,
+                                 &internal_port, &protocol);
+    assert(result < 0 && errno == ENOENT);
+    assert(mock_first_calls == 1 && mock_free_calls == 1);
+
+    /* A later iterator error must survive the final iptc_free() call. */
+    reset_indexed_mocks();
+    mock_rule_count = 1;
+    set_redirect_rule(0, 45000, 32000, IPPROTO_TCP);
+    mock_next_errno = ENOSPC;
+    errno = 0;
+    result = lookup_indexed_rule(1, &external_port, internal_address,
+                                 &internal_port, &protocol);
+    assert(result < 0 && errno == ENOSPC);
+    assert(mock_first_calls == 1 && mock_next_calls == 1);
+    assert(mock_free_calls == 1);
+
+    /* A completed walk that reaches the end is a clean ENOENT. */
+    reset_indexed_mocks();
+    mock_rule_count = 1;
+    set_redirect_rule(0, 45000, 32000, IPPROTO_TCP);
+    errno = 0;
+    result = lookup_indexed_rule(1, &external_port, internal_address,
+                                 &internal_port, &protocol);
+    assert(result < 0 && errno == ENOENT);
+    assert(mock_free_calls == 1);
+
+    /* Found entries retain the original mapped tuple. */
+    reset_indexed_mocks();
+    mock_rule_count = 1;
+    set_redirect_rule(0, 45000, 32000, IPPROTO_TCP);
+    errno = 0;
+    result = lookup_indexed_rule(0, &external_port, internal_address,
+                                 &internal_port, &protocol);
+    assert(result == 0);
+    assert(external_port == 45000 && internal_port == 32000);
+    assert(protocol == IPPROTO_TCP);
+    assert(strcmp(internal_address, "192.0.2.1") == 0);
+    assert(mock_free_calls == 1 && mock_next_calls == 0);
+
+    puts("MiniUPnP indexed iptables lookup errno regression: PASS");
+    return 0;
+}
+"""
 UPDATE_HELPER = extract_function(
     "update_rule_and_commit(const char * table, const char * chain,"
 )
@@ -577,6 +917,15 @@ def main() -> None:
             environment = os.environ.copy()
             environment["ASAN_OPTIONS"] = "detect_leaks=1"
             subprocess.run([str(binary)], check=True, cwd=ROOT, env=environment)
+
+            indexed_c_path = temp_path / ("indexed_lookup_" + variant.replace("-", "_") + ".c")
+            indexed_c_path.write_text(INDEXED_PREAMBLE + "\n" + INDEXED_GETTER + "\n" + INDEXED_TESTS)
+            indexed_binary = temp_path / ("indexed_lookup_" + variant.replace("-", "_"))
+            indexed_command = command.copy()
+            indexed_command[indexed_command.index(str(c_path))] = str(indexed_c_path)
+            indexed_command[-1] = str(indexed_binary)
+            subprocess.run(indexed_command, check=True, cwd=ROOT)
+            subprocess.run([str(indexed_binary)], check=True, cwd=ROOT, env=environment)
 
 
 if __name__ == "__main__":

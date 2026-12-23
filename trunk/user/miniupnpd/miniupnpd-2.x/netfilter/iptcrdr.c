@@ -453,6 +453,7 @@ get_redirect_rule_by_index(int index,
 {
 	int r = -1;
 	int i = 0;
+	int lookup_errno = 0;
 	IPTC_HANDLE h;
 	const struct ipt_entry * e;
 	const struct ipt_entry_target * target;
@@ -460,34 +461,35 @@ get_redirect_rule_by_index(int index,
 	const struct ipt_entry_match *match;
 	UNUSED(ifname);
 
+	/* Save backend failures before diagnostics and handle release clobber errno. */
 	errno = 0;
 	h = iptc_init("nat");
 	if(!h)
 	{
+		lookup_errno = errno ? errno : EIO;
 		syslog(LOG_ERR, "%s() : iptc_init() failed : %s",
-		       "get_redirect_rule_by_index", iptc_strerror(errno));
-		if (errno == 0)
-			errno = EIO;
+		       "get_redirect_rule_by_index", iptc_strerror(lookup_errno));
+		errno = lookup_errno;
 		return -1;
 	}
+
+	errno = 0;
 	if(!iptc_is_chain(miniupnpd_nat_chain, h))
 	{
+		lookup_errno = errno ? errno : ENOENT;
 		syslog(LOG_ERR, "chain %s not found", miniupnpd_nat_chain);
-		r = -1;
 	}
 	else
 	{
+		errno = 0;
 #ifdef IPTABLES_143
-		for(e = iptc_first_rule(miniupnpd_nat_chain, h);
-		    e;
-			e = iptc_next_rule(e, h))
+		e = iptc_first_rule(miniupnpd_nat_chain, h);
 #else
-		for(e = iptc_first_rule(miniupnpd_nat_chain, &h);
-		    e;
-			e = iptc_next_rule(e, &h))
+		e = iptc_first_rule(miniupnpd_nat_chain, &h);
 #endif
+		while(e)
 		{
-			if(i==index)
+			if(i == index)
 			{
 				*proto = e->ip.proto;
 				match = (const struct ipt_entry_match *)&e->elems;
@@ -524,16 +526,26 @@ get_redirect_rule_by_index(int index,
 				break;
 			}
 			i++;
+			/* Ignore errno from formatting; classify the next iterator call. */
+			errno = 0;
+#ifdef IPTABLES_143
+			e = iptc_next_rule(e, h);
+#else
+			e = iptc_next_rule(e, &h);
+#endif
 		}
+		if(r < 0)
+			lookup_errno = errno ? errno : ENOENT;
 	}
+
 	if(h)
 #ifdef IPTABLES_143
 		iptc_free(h);
 #else
 		iptc_free(&h);
 #endif
-	if (r < 0 && errno == 0)
-		errno = ENOENT;
+	if(r < 0)
+		errno = lookup_errno ? lookup_errno : ENOENT;
 	return r;
 }
 
