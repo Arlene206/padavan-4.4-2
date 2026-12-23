@@ -1,3 +1,13 @@
+## 2026-12-24 接力更新（IPTC 正向 update errno 保留）
+
+- 父提交：1612a21c01697c1c4a884437b548fa81dea2d387；本次原子提交：THIS COMMIT。
+- 新缺陷：`update_rule_and_commit()` 在 iptc_init/replace/commit 失败时先调用 `iptc_strerror()` 与 `syslog()`，随后 `iptc_free()`；这些调用可能改写 errno。与已保护的 delete/insert/append helper 不同，该 update helper 没有捕获并还原错误，可能使 NAT-PMP 获得无关错误码。
+- 现在分别在 init、replace、commit 失败分支即时保存 errno（无 errno 失败规范化为 EIO），诊断结束后在 return 前还原。`scripts/test_miniupnpd_iptc_errno.py` 增加 production helper 注入测试，覆盖 init/replace/commit、errno=0 和 success，并在 legacy 与 IPTABLES_143 两种签名下 GNU89 `-Werror` + ASan/UBSan 运行。checker 约束 save/log/free/restore 顺序。
+- 下一项：检查本提交精确 SHA 的 MiniUPnP config-stability 和 IPTC errno 测试 Actions；FAIL 读取真实 logs。HTTPD run #51386180593 上次查询仍 in_progress，1612 SHA 的其它 workflows 多数 PASS，text-policy #51386180659 PASS。
+- 后续继续审查 NFT replacement helper 的返回值/失败边界以及 lease-file rollback；不重复 NAT-PMP delete-first 审计。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未触碰。
+
+---
 ## 2026-12-24 接力更新（稳定 NAT-PMP 正向续租测试切片）
 
 - 父提交：e33d60a7e135f931eccbfd0d6b973550a6b859be；本次 checker 修正提交：THIS COMMIT。

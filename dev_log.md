@@ -1,3 +1,11 @@
+## 2026-12-24 — Preserve IPTC errno for in-place mapping updates
+
+- Review found `update_rule_and_commit()` returned failure after `iptc_strerror()`, `syslog()` and `iptc_free()` without saving the actual backend errno. All three can overwrite errno; the existing IPTC regression harness deliberately models these clobbers for delete/insert/append helpers, but did not include the mapping-update helper. As a result NAT-PMP could report unrelated stale errors after a failed atomic update/rollback.
+- The helper now snapshots errno immediately for init, replace and commit failures, uses EIO when a failed backend leaves errno unset, and restores the saved value after diagnostic logging and handle release.
+- Extended the production-helper GNU89 ASan/UBSan test for legacy and IPTABLES_143 handle APIs with init, replace, commit, no-errno and success cases. Added a source contract checking the save/log/free/restore ordering.
+- New exact-head MiniUPnP config and IPTC errno Actions are pending. No local full firmware/router validation is claimed.
+
+---
 ## 2026-12-24 — Stabilize the positive-lifetime NAT-PMP checker anchor
 
 - The NAT-PMP text-policy guard introduced a scope restriction after the old whole-handler `_upnp_delete_redir()` assertion falsely rejected the correct lifetime-zero explicit-delete path. The first scoped version used an over-escaped `\\t` fragment in its `case 1` search and was brittle against actual tab formatting.

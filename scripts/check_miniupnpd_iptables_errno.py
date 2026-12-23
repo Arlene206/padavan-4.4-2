@@ -23,6 +23,24 @@ def body(signature, last=False):
     raise AssertionError("unterminated " + signature)
 
 
+update_helper = body("update_rule_and_commit(")
+assert "int saved_errno = 0;" in update_helper
+update_init = update_helper.index("iptc_init(table)")
+update_init_save = update_helper.index("saved_errno = errno ? errno : EIO;", update_init)
+update_init_log = update_helper.index("syslog(", update_init_save)
+update_init_restore = update_helper.index("errno = saved_errno;", update_init_log)
+update_replace = update_helper.index("iptc_replace_entry(", update_init)
+update_replace_save = update_helper.index("saved_errno = errno ? errno : EIO;", update_replace)
+update_replace_log = update_helper.index("syslog(", update_replace_save)
+update_commit = update_helper.index("iptc_commit(", update_replace)
+update_commit_save = update_helper.index("saved_errno = errno ? errno : EIO;", update_commit)
+update_commit_log = update_helper.index("syslog(", update_commit_save)
+update_free = update_helper.index("iptc_free(")
+update_final_restore = update_helper.index("errno = saved_errno;", update_free)
+assert update_init < update_init_save < update_init_log < update_init_restore
+assert update_replace < update_replace_save < update_replace_log < update_free
+assert update_commit < update_commit_save < update_commit_log < update_free
+assert update_free < update_final_restore
 append_helper = body("iptc_init_verify_and_append(")
 assert append_helper.index("errno = 0;") < append_helper.index("iptc_init(table)")
 for operation, fallback in (

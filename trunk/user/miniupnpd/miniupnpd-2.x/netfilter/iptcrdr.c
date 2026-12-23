@@ -1929,12 +1929,15 @@ update_rule_and_commit(const char * table, const char * chain,
 {
 	IPTC_HANDLE h;
 	int r = 0;
+	int saved_errno = 0;
 
 	h = iptc_init(table);
 	if(!h)
 	{
+		saved_errno = errno ? errno : EIO;
 		syslog(LOG_ERR, "%s() : iptc_init() failed : %s",
-		       "update_rule_and_commit", iptc_strerror(errno));
+		       "update_rule_and_commit", iptc_strerror(saved_errno));
+		errno = saved_errno;
 		return -1;
 	}
 #ifdef IPTABLES_143
@@ -1943,8 +1946,9 @@ update_rule_and_commit(const char * table, const char * chain,
 	if(!iptc_replace_entry(chain, e, index, &h))
 #endif
 	{
+		saved_errno = errno ? errno : EIO;
 		syslog(LOG_ERR, "%s(): iptc_replace_entry: %s",
-		       "update_rule_and_commit", iptc_strerror(errno));
+		       "update_rule_and_commit", iptc_strerror(saved_errno));
 		r = -1;
 	}
 #ifdef IPTABLES_143
@@ -1953,8 +1957,9 @@ update_rule_and_commit(const char * table, const char * chain,
 	else if(!iptc_commit(&h))
 #endif
 	{
+		saved_errno = errno ? errno : EIO;
 		syslog(LOG_ERR, "%s(): iptc_commit: %s",
-		       "update_rule_and_commit", iptc_strerror(errno));
+		       "update_rule_and_commit", iptc_strerror(saved_errno));
 		r = -1;
 	}
 #ifdef IPTABLES_143
@@ -1962,6 +1967,8 @@ update_rule_and_commit(const char * table, const char * chain,
 #else
 	iptc_free(&h);
 #endif
+	if (r < 0)
+		errno = saved_errno;
 	return r;
 }
 

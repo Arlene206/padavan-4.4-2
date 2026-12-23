@@ -68,6 +68,9 @@ INSERT_HELPER = extract_function(
 APPEND_HELPER = extract_function(
     "iptc_init_verify_and_append(const char * table,"
 )
+UPDATE_HELPER = extract_function(
+    "update_rule_and_commit(const char * table, const char * chain,"
+)
 
 PREAMBLE = r"""
 #include <assert.h>
@@ -100,7 +103,10 @@ static int mock_chain_ok;
 static int mock_chain_errno;
 static int mock_append_ok;
 static int mock_append_errno;
+static int mock_replace_ok;
+static int mock_replace_errno;
 static int chain_calls;
+static int replace_calls;
 static int append_calls;
 static int delete_calls;
 static int insert_calls;
@@ -114,6 +120,7 @@ int iptc_delete_num_entry(const char *, unsigned int, IPTC_HANDLE);
 int iptc_insert_entry(const char *, const struct ipt_entry *, unsigned int,
                       IPTC_HANDLE);
 int iptc_commit(IPTC_HANDLE);
+int iptc_replace_entry(const char *, const struct ipt_entry *, unsigned int, IPTC_HANDLE);
 int iptc_is_chain(const char *, IPTC_HANDLE);
 int iptc_append_entry(const char *, const struct ipt_entry *, IPTC_HANDLE);
 void iptc_free(IPTC_HANDLE);
@@ -122,6 +129,7 @@ int iptc_delete_num_entry(const char *, unsigned int, IPTC_HANDLE *);
 int iptc_insert_entry(const char *, const struct ipt_entry *, unsigned int,
                       IPTC_HANDLE *);
 int iptc_commit(IPTC_HANDLE *);
+int iptc_replace_entry(const char *, const struct ipt_entry *, unsigned int, IPTC_HANDLE *);
 int iptc_is_chain(const char *, IPTC_HANDLE);
 int iptc_append_entry(const char *, const struct ipt_entry *, IPTC_HANDLE *);
 void iptc_free(IPTC_HANDLE *);
@@ -146,7 +154,10 @@ static void reset_mocks(void)
     mock_chain_errno = 0;
     mock_append_ok = 1;
     mock_append_errno = 0;
+    mock_replace_ok = 1;
+    mock_replace_errno = 0;
     chain_calls = 0;
+    replace_calls = 0;
     append_calls = 0;
     delete_calls = 0;
     insert_calls = 0;
@@ -192,6 +203,33 @@ int iptc_commit(IPTC_HANDLE handle)
     ++commit_calls;
     if (!mock_commit_ok) {
         errno = mock_commit_errno;
+        return 0;
+    }
+    return 1;
+}
+
+int iptc_replace_entry(const char *chain, const struct ipt_entry *entry,
+                      unsigned int index, IPTC_HANDLE handle)
+{
+    assert(chain != NULL && strcmp(chain, "miniupnpd") == 0);
+    assert(entry != NULL && index == 7 && handle == &mock_handle);
+    ++replace_calls;
+    if (!mock_replace_ok) {
+        errno = mock_replace_errno;
+        return 0;
+    }
+    return 1;
+}
+
+int iptc_replace_entry(const char *chain, const struct ipt_entry *entry,
+                      unsigned int index, IPTC_HANDLE *handle)
+{
+    assert(chain != NULL && strcmp(chain, "miniupnpd") == 0);
+    assert(entry != NULL && index == 7);
+    assert(handle != NULL && *handle == &mock_handle);
+    ++replace_calls;
+    if (!mock_replace_ok) {
+        errno = mock_replace_errno;
         return 0;
     }
     return 1;
@@ -337,6 +375,51 @@ int main(void)
     int result;
     struct ipt_entry entry;
 
+    /* IPTC update initialization failure must survive strerror/syslog. */
+    reset_mocks();
+    mock_init_ok = 0;
+    mock_init_errno = EACCES;
+    errno = 0;
+    result = update_rule_and_commit("filter", "miniupnpd", 7, &entry);
+    assert(result == -1 && errno == EACCES);
+    assert(init_calls == 1 && replace_calls == 0 && free_calls == 0);
+    assert(log_calls == 1);
+
+    /* Replace failure preserves its errno across logging and iptc_free. */
+    reset_mocks();
+    mock_replace_ok = 0;
+    mock_replace_errno = ENOSPC;
+    errno = 0;
+    result = update_rule_and_commit("filter", "miniupnpd", 7, &entry);
+    assert(result == -1 && errno == ENOSPC);
+    assert(replace_calls == 1 && commit_calls == 0 && free_calls == 1);
+    assert(log_calls == 1);
+
+    /* Commit failure also survives errno-clobbering cleanup. */
+    reset_mocks();
+    mock_commit_ok = 0;
+    mock_commit_errno = EROFS;
+    errno = 0;
+    result = update_rule_and_commit("filter", "miniupnpd", 7, &entry);
+    assert(result == -1 && errno == EROFS);
+    assert(replace_calls == 1 && commit_calls == 1 && free_calls == 1);
+    assert(log_calls == 1);
+
+    /* A backend replace failure without errno is normalized to EIO. */
+    reset_mocks();
+    mock_replace_ok = 0;
+    mock_replace_errno = 0;
+    errno = 0;
+    result = update_rule_and_commit("filter", "miniupnpd", 7, &entry);
+    assert(result == -1 && errno == EIO);
+
+    /* Successful updates still commit and free exactly one handle. */
+    reset_mocks();
+    errno = 0;
+    result = update_rule_and_commit("filter", "miniupnpd", 7, &entry);
+    assert(result == 0);
+    assert(replace_calls == 1 && commit_calls == 1 && free_calls == 1);
+
     /* Delete operation failure: strerror, syslog and free clobber errno. */
     reset_mocks();
     mock_delete_ok = 0;
@@ -464,7 +547,8 @@ int main(void)
 
 def main() -> None:
     translation_unit = (PREAMBLE + "\n" + DELETE_HELPER + "\n" +
-                        INSERT_HELPER + "\n" + APPEND_HELPER + "\n" + TESTS)
+                        INSERT_HELPER + "\n" + UPDATE_HELPER + "\n" +
+                        APPEND_HELPER + "\n" + TESTS)
     with tempfile.TemporaryDirectory(prefix="miniupnp-iptc-errno-") as temp:
         temp_path = Path(temp)
         c_path = temp_path / "iptc_errno_test.c"
