@@ -1,3 +1,9 @@
+## 2026-12-23 — Fix NFT timestamp checker after PCP peer deletion refactor
+
+- Exact-head NFT callback run #51361453837 on `d9adc780a92b36d4f73c08567ebc8ce43318bd4c`: the update/delete API guard passed and GNU89 ASan/UBSan timestamp metadata tests passed. The integration checker then failed because it asserted an exact old sentence for DNAT-without-filter cleanup; the PCP peer-delete refactor now expresses this as “PCP peer mappings have no DNAT primary” and continues to a tuple-scoped peer SNAT search. Native compile/link was skipped by the workflow after the checker failure.
+- Updated the timestamp checker to assert the new no-DNAT behavior and the peer-SNAT table/chain/type/handle cleanup contract rather than matching the obsolete comment. This is a source guard correction; exact-head native build and remaining sanitizer/ownership/cache guards must be confirmed on the next SHA.
+- On SHA `d9adc780a92b36d4f73c08567ebc8ce43318bd4c`, the other MiniUPnP, atomic-config and process/NVRAM audit workflows were successful or still running; the XY-C1 firmware build and NVRAM audit were pending when last checked. Earlier firmware XY-C1 run #51360066893 on SHA `d6cae80adf15cce38c1f567e010d11e353372d05` completed SUCCESS.
+
 ## 2026-12-23 — Add nft PCP peer-SNAT cleanup
 
 - PCP peer deletion calls the common `_upnp_delete_redir(eport, proto)` cleanup path, but the nft backend previously returned `ENOENT` when no DNAT rule existed. PCP peers are SNAT rules in `miniupnpd-pcp-peer`; the backend could add/enumerate them but did not remove them via this API.
