@@ -95,6 +95,20 @@ assert redirect_lookup < redirect_map
 assert "miniupnpd_port_probe_status(" in REDIRECT
 assert "MINIUPNPD_PORT_PROBE_UNKNOWN" in REDIRECT
 
+# The control socket must distinguish an explicit end-of-table from an
+# incomplete backend snapshot and must not leak stale errno into the query.
+details_start = REDIRECT.index("write_ruleset_details(int s)")
+details_end = REDIRECT.index("\n#endif", details_start)
+details = REDIRECT[details_start:details_end]
+details_lookup = details.index("lookup_result = get_redirect_rule_by_index(")
+details_errno = details.index("lookup_errno = errno;", details_lookup)
+details_check = details.index("miniupnpd_redirect_query_is_backend_error(", details_errno)
+assert details.index("errno = 0;", details_lookup) < details_lookup < details_errno < details_check
+assert "Ruleset incomplete after %d entries:" in details
+assert "lookup_errno ? lookup_errno : EIO" in details
+assert "strerror(error_number)" in details
+assert "if (n >= (int)sizeof(buffer))" in details
+
 # Expiry cleanup retries incomplete scans/deletes and retains failed rows.
 snapshot_start = REDIRECT.index("get_upnp_rules_state_list(int max_rules_number_target)")
 snapshot_end = REDIRECT.index("remove_unused_rules(struct rule_state * list)", snapshot_start)

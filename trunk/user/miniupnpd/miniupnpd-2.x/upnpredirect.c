@@ -1187,23 +1187,48 @@ write_ruleset_details(int s)
 	u_int64_t packets;
 	u_int64_t bytes;
 	int i = 0;
+	int lookup_result;
+	int lookup_errno;
+	int error_number;
 	char buffer[256];
 	int n;
 
 	write(s, "Ruleset :\n", 10);
-	while(get_redirect_rule_by_index(i, 0/*ifname*/, &eport, iaddr, sizeof(iaddr),
-	                                 &iport, &proto, desc, sizeof(desc),
-	                                 rhost, sizeof(rhost),
-	                                 &timestamp,
-	                                 &packets, &bytes) >= 0)
-	{
+	for (;;) {
+		errno = 0;
+		lookup_result = get_redirect_rule_by_index(
+			i, 0/*ifname*/, &eport, iaddr, sizeof(iaddr),
+			&iport, &proto, desc, sizeof(desc),
+			rhost, sizeof(rhost), &timestamp, &packets, &bytes);
+		lookup_errno = errno;
+		if (lookup_result < 0) {
+			if (miniupnpd_redirect_query_is_backend_error(
+				    lookup_result, lookup_errno)) {
+				error_number = lookup_errno ? lookup_errno : EIO;
+				syslog(LOG_ERR,
+				       "miniupnpdctl: ruleset snapshot incomplete after %d entries: %s",
+				       i, strerror(error_number));
+				n = snprintf(buffer, sizeof(buffer),
+				             "Ruleset incomplete after %d entries: %s\n",
+				             i, strerror(error_number));
+				if (n > 0) {
+					if (n >= (int)sizeof(buffer))
+						n = (int)sizeof(buffer) - 1;
+					(void)write(s, buffer, (size_t)n);
+				}
+			}
+			break;
+		}
 		n = snprintf(buffer, sizeof(buffer),
 		             "%2d %s %s:%hu->%s:%hu "
 		             "'%s' %u %" PRIu64 " %" PRIu64 "\n",
-		             /*"'%s' %llu %llu\n",*/
 		             i, proto_itoa(proto), rhost,
 		             eport, iaddr, iport, desc, timestamp, packets, bytes);
-		write(s, buffer, n);
+		if (n > 0) {
+			if (n >= (int)sizeof(buffer))
+				n = (int)sizeof(buffer) - 1;
+			(void)write(s, buffer, (size_t)n);
+		}
 		i++;
 	}
 }
