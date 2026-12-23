@@ -51,7 +51,9 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptcrdr.c"
       - "scripts/check_miniupnpd_iptables_errno.py"
       - "scripts/check_miniupnpd_pcp_peer_conntrack.py"
+      - "scripts/test_miniupnpd_nfct_reply.py"
       - "scripts/test_miniupnpd_pcp_peer_endpoint.py"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nfct_get.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/pcp_peer_endpoint_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/pcp_peer_endpoint_policy_test.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap_input_policy.h"
@@ -357,6 +359,8 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 /tmp/pcp_peer_endpoint_policy_test
       - name: Compile and run actual PCP PEER conntrack endpoint integration regression
         run: python3 scripts/test_miniupnpd_pcp_peer_endpoint.py
+      - name: Compile and run production conntrack reply attribute callback regression
+        run: python3 scripts/test_miniupnpd_nfct_reply.py
       - name: Verify PCP PEER conntrack lookup fail-closed semantics
         run: python3 scripts/check_miniupnpd_pcp_peer_conntrack.py
       - name: Verify MiniUPnP rule-snapshot allocation fail-closed behavior

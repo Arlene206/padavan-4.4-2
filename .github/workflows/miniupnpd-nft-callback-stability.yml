@@ -10,6 +10,8 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpdescgen.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c"
       - "scripts/check_miniupnpd_pcp_peer_conntrack.py"
+      - "scripts/test_miniupnpd_nfct_reply.py"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/nfct_get.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/portinuse.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/Makefile.linux_nft"
@@ -46,6 +48,8 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpdescgen.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c"
       - "scripts/check_miniupnpd_pcp_peer_conntrack.py"
+      - "scripts/test_miniupnpd_nfct_reply.py"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/nfct_get.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/portinuse.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/Makefile.linux_nft"
@@ -89,6 +93,8 @@ jobs:
           sudo apt-get install -y build-essential pkg-config libmnl-dev libnftnl-dev libnetfilter-conntrack-dev libssl-dev
       - name: Verify PCP PEER conntrack lookup fail-closed semantics
         run: python3 scripts/check_miniupnpd_pcp_peer_conntrack.py
+      - name: Compile and run production conntrack reply attribute callback regression
+        run: python3 scripts/test_miniupnpd_nfct_reply.py
       - name: Verify nft update and deletion backend API
         run: python3 scripts/check_miniupnpd_nft_update.py
       - name: Compile and run GNU89 nft lease timestamp metadata regression

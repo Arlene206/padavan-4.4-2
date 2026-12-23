@@ -122,6 +122,17 @@ assert lookup < format_endpoint < mutation < response_port
 
 for relative in ("netfilter/nfct_get.c", "netfilter_nft/nfct_get.c"):
     source = (BASE / relative).read_text()
+    callback = function_body(source, "static int data_cb(")
+    assert "nfct_get_attr(ct, ATTR_REPL_IPV4_DST)" in callback
+    assert "nfct_get_attr(ct, ATTR_REPL_IPV6_DST)" in callback
+    assert "nfct_get_attr(ct, ATTR_REPL_PORT_DST)" in callback
+    assert "nfct_get_attr_u32(" not in callback
+    assert "nfct_get_attr_u16(" not in callback
+    assert callback.count("if (translated == NULL)") == 2
+    assert callback.count("if (translated_port == NULL)") == 2
+    assert callback.count("if (attr_errno != 0)") == 2
+    assert callback.count("attr_errno = errno ? errno : EIO;") == 4
+    assert callback.index("if (attr_errno != 0)") < callback.index("d->ext->ss_family = AF_INET")
     assert "#include <errno.h>" in source
     assert "struct mnl_socket *nl = NULL;" in source
     assert "struct nf_conntrack *ct = NULL;" in source

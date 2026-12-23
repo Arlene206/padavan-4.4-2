@@ -14,7 +14,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; active branch: main.
-- Current source base: 95d20f20ffa8ed98d70ff4131dfa3e8105b5b48f; next slice validates that a conntrack-derived PCP PEER translated endpoint cannot have port zero.
+- Current source base: 9ef7ba17f2501540a2dc4ded58f6b7c1143ebfc3; this follow-up makes both conntrack backends reject incomplete reply tuples before marking the lookup as found.
 - Frozen backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807. Never modify it.
 - Follow AI_BOOTSTRAP_PROMPT.md and AI_DEVELOPMENT_PROTOCOL.md. Work on main only; no branches/PRs and no force pushes.
 
@@ -23,13 +23,14 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - NAT-PMP §3.3 retry recovery, lifetime-zero staged deletion, ownership preservation and response-field cleanup are implemented and previously tested.
 - Exact 653f602 production PCP PEER integration harness extraction fix validated PASS in config #51408522389 and scoped host workflows.
 - Exact 63ba612 peer-iterator errno correction config #51409149309 FAIL was a harness omission (undefined reference because production peer getter was not linked). Corrected harness in 03cda554.
-- Exact 03cda554 MiniUPnP config #51409389684 PASS; both legacy and IPTABLES_143 indexed PCP peer getter tests PASS. Nine other exact-head host checks listed in prior log were PASS.
-- Exact 95d20f20 MiniUPnP config #51410461501 PASS. Logs show both indexed getters pass in both handle API modes; PCP endpoint projection and production integration PASS; PCP source checker and remaining regressions PASS.
-- Exact 95d20f20 independent checks PASS: SSDP #51410461722, select #51410461645, AI handoff #51410461682, network/lease text #51410461779, NFQUEUE #51410461659, options #51410462039, UDP #51410461785, HTTPD #51410461647, nft callback #51410461828, process lifecycle #51410461632, 802.1x #51410461605 and NVRAM #51410461508.
-- Exact 95d20f20 XY-C1 firmware validation #51410461703 is still IN_PROGRESS. No artifact/TRX or physical-device validation is claimed for this SHA.
-- Current verified implementation: PCP PEER NAT backends are IPv4-only; CreatePCPPeer_NAT() rejects non-IPv4 internal, peer, conntrack-translated and selected external endpoints with PCP_ERR_CANNOT_PROVIDE_EXTERNAL/EAFNOSUPPORT before firewall mutation. IPv6 firewall-mode dispatch remains unsupported (PCP_ERR_UNSUPP_OPCODE); the address-projection helper's IPv6 unit case does not imply IPv6 NAT backend support.
-- New finding for this slice: the generic conntrack endpoint copier accepts port zero. In CreatePCPPeer_NAT(), a conntrack hit with translated port zero would otherwise fall into the zero-external-port fallback and substitute the internal port, potentially installing a mapping for the wrong public port. The next commit rejects zero translated ports for both AF_INET and AF_INET6 before mutating response outputs, and tests both helper and actual PCP caller behavior.
-- Exact-head Actions for zero-port validation have not yet run.
+- Exact 03cda554 MiniUPnP config #51409389684 PASS; both legacy and IPTABLES_143 indexed PCP peer getter tests PASS.
+- Exact 95d20f20 MiniUPnP config #51410461501 PASS and scoped host/security checks PASS; NVRAM #51410461508 PASS. XY-C1 #51410461703 was still running at last poll.
+- Exact 9ef7ba17 zero translated-port commit config #51411347973 PASS, NFQUEUE #51411348003 PASS, network/lease #51411347805 PASS, SSDP #51411348225 PASS, select #51411347768 PASS, options #51411347762 PASS, UDP #51411347818 PASS, process lifecycle #51411347903 PASS and AI handoff #51411347806 PASS. HTTPD #51411347871, 802.1x #51411348268, NVRAM #51411348243, nft callback #51411348075 and XY-C1 #51411348016 were still running at the last poll.
+- Exact 68e8df8 XY-C1 firmware cross-build #51406244073 PASS; artifact #17694149277 (SHA-256 1fb4c350a08ad36a0c28beef919d10213f2756a903af5fdf21eead792d00c1ed). No physical-router validation claimed.
+- PCP PEER NAT backends are IPv4-only; CreatePCPPeer_NAT() rejects unsupported IPv6/mixed-family input with PCP_ERR_CANNOT_PROVIDE_EXTERNAL/EAFNOSUPPORT before firewall mutation. IPv6 firewall-mode dispatch remains unsupported (PCP_ERR_UNSUPP_OPCODE); the generic address projection helper does not imply IPv6 NAT backend support.
+- Exact 9ef7ba17 rejects zero conntrack-translated ports for both AF_INET/AF_INET6 before output mutation. Helper tests cover both families; production PCP PEER integration proves a conntrack hit with port zero does not use the clean-miss internal-port fallback. A clean miss with suggested port zero remains valid.
+- New finding for this slice: libnetfilter_conntrack integer getters return zero when an attribute is absent. IPv4 data_cb() used integer address/port getters without checking presence, while IPv6 checked its address pointer but not its reply-port attribute. Both production callbacks now require address and port attributes via nullable nfct_get_attr() pointers, preserve accessor errno across object destruction, and publish output/found only after all attributes are present.
+- Exact-head Actions for callback-attribute validation have not yet run.
 
 ## Recent MiniUPnP protocol work already present on main
 
@@ -42,13 +43,12 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Verification boundary
 
-- Exact 95d20f20 config #51410461501 PASS, including both actual IPTC getter API variants, PCP projection/integration, PCP source checker and remaining MiniUPnP regression tests.
-- All other exact 95d20f20 host/security checks listed in the active evidence section PASS, including NVRAM #51410461508.
-- Exact 95d20f20 XY-C1 firmware validation #51410461703 remains IN_PROGRESS at the last poll. Do not claim artifact/TRX or device validation until that exact SHA completes.
-- Zero translated-port validation is the next unvalidated source/test slice. Require helper unit tests, production PCP integration harness and full config workflow to pass.
-- Frozen backup remains untouched.
+- Exact 95d20f20 config #51410461501 PASS, including both actual IPTC getter API variants, PCP projection/integration, PCP source checker and remaining MiniUPnP regressions. NVRAM #51410461508 PASS; XY-C1 #51410461703 still running at last poll.
+- Exact 9ef7ba17 config #51411347973 PASS; completed host workflows listed above PASS. HTTPD #51411347871, 802.1x #51411348268, NVRAM #51411348243, nft callback #51411348075 and XY-C1 #51411348016 were IN_PROGRESS at last poll.
+- Exact 9ef7ba17 conntrack callback attribute change is the current unvalidated slice. Require the runtime harness to compile/execute actual data_cb() from both iptables and nft sources under GNU89 ASan/UBSan; missing IPv4/IPv6 address/port attributes must fail without output mutation; config and nft callback Actions must pass.
+- No physical-router validation is claimed. Frozen backup remains untouched.
 
 ## Exact first action for the next GPT
 
-Poll exact-head Actions for the zero translated-port guard. Require pcp_peer_endpoint_policy_test to pass for both IPv4 and IPv6 zero-port cases, and the production PCP PEER integration harness to prove a conntrack hit with port zero returns CANNOT_PROVIDE_EXTERNAL/EINVAL without calling the firewall backend, while a clean miss with suggested port zero still uses the internal port. Confirm PCP source checker and full config suite; then continue the next independent networking issue.
+Inspect exact-head config and nft callback Actions for conntrack reply validation. Require `MiniUPnP production conntrack reply attribute callback: PASS` for both iptables and nft source copies. Verify missing IPv4/IPv6 address/port attributes fail without output mutation; confirm PCP endpoint integration, source checker and native nft build pass. Also poll the older XY-C1/NVRAM Actions and keep hardware validation separate.
 

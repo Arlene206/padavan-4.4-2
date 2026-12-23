@@ -1,3 +1,13 @@
+## 2026-12-24 — Fail closed on incomplete conntrack reply tuples
+
+- libnetfilter_conntrack integer attribute getters return zero when an attribute is absent. The legacy IPv4 data_cb() used nfct_get_attr_u32/u16 without checking presence; the IPv6 callback checked the address pointer but still used the integer port getter unconditionally. An incomplete reply could be marked found with an incomplete external sockaddr.
+- Both production callbacks now retrieve reply address and reply port through nullable nfct_get_attr() pointers, capture accessor errors before destroying the conntrack object, and set destination family/address/port and found only after all required fields are present.
+- Added scripts/test_miniupnpd_nfct_reply.py, which compiles the actual data_cb() extracted from both iptables and nft sources under GNU89 ASan/UBSan; tests valid replies, missing address/port attributes, parse errors and unsupported family. Wired it into config and nft callback workflows and path filters; strengthened the PCP checker.
+- Parent exact 9ef7ba17 config #51411347973 PASS. Other completed host checks listed in SESSION_HANDOFF.md PASS; HTTPD, 802.1x, NVRAM, nft callback and XY-C1 remained running at last poll. This change's Actions have not yet run.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-24 — Reject zero-port PCP PEER conntrack endpoints
 
 - A conntrack hit returning a translated TCP/UDP endpoint with port zero was accepted by miniupnpd_pcp_peer_copy_external_endpoint(). CreatePCPPeer_NAT() then treated eport==0 as the clean-miss "use internal port" fallback and could install a firewall mapping with a public port unrelated to the conntrack entry.

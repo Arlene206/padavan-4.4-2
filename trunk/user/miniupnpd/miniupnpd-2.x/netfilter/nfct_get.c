@@ -41,21 +41,57 @@ static int data_cb(const struct nlmsghdr *nlh, void *data)
 	}
 	if (d->family == AF_INET) {
 		struct sockaddr_in *ext4 = (struct sockaddr_in *)d->ext;
+		const uint32_t *translated = NULL;
+		const uint16_t *translated_port = NULL;
+		int attr_errno = 0;
+
+		/* Missing integer attributes otherwise look like a valid zero. */
+		errno = 0;
+		translated = (const uint32_t *)nfct_get_attr(
+			ct, ATTR_REPL_IPV4_DST);
+		if (translated == NULL)
+			attr_errno = errno ? errno : EIO;
+		if (attr_errno == 0) {
+			errno = 0;
+			translated_port = (const uint16_t *)nfct_get_attr(
+				ct, ATTR_REPL_PORT_DST);
+			if (translated_port == NULL)
+				attr_errno = errno ? errno : EIO;
+		}
+		if (attr_errno != 0) {
+			nfct_destroy(ct);
+			errno = attr_errno;
+			return MNL_CB_ERROR;
+		}
 		d->ext->ss_family = AF_INET;
-		ext4->sin_addr.s_addr = nfct_get_attr_u32(ct, ATTR_REPL_IPV4_DST);
-		ext4->sin_port = nfct_get_attr_u16(ct, ATTR_REPL_PORT_DST);
+		ext4->sin_addr.s_addr = *translated;
+		ext4->sin_port = *translated_port;
 	} else if (d->family == AF_INET6) {
 		struct sockaddr_in6 *ext6 = (struct sockaddr_in6 *)d->ext;
-		const struct in6_addr *translated =
-			(const struct in6_addr *)nfct_get_attr(ct, ATTR_REPL_IPV6_DST);
-		if (translated == NULL) {
+		const struct in6_addr *translated = NULL;
+		const uint16_t *translated_port = NULL;
+		int attr_errno = 0;
+
+		errno = 0;
+		translated = (const struct in6_addr *)nfct_get_attr(
+			ct, ATTR_REPL_IPV6_DST);
+		if (translated == NULL)
+			attr_errno = errno ? errno : EIO;
+		if (attr_errno == 0) {
+			errno = 0;
+			translated_port = (const uint16_t *)nfct_get_attr(
+				ct, ATTR_REPL_PORT_DST);
+			if (translated_port == NULL)
+				attr_errno = errno ? errno : EIO;
+		}
+		if (attr_errno != 0) {
 			nfct_destroy(ct);
-			errno = EIO;
+			errno = attr_errno;
 			return MNL_CB_ERROR;
 		}
 		d->ext->ss_family = AF_INET6;
 		memcpy(&ext6->sin6_addr, translated, sizeof(ext6->sin6_addr));
-		ext6->sin6_port = nfct_get_attr_u16(ct, ATTR_REPL_PORT_DST);
+		ext6->sin6_port = *translated_port;
 	} else {
 		nfct_destroy(ct);
 		errno = EAFNOSUPPORT;
@@ -65,7 +101,6 @@ static int data_cb(const struct nlmsghdr *nlh, void *data)
 	nfct_destroy(ct);
 	return MNL_CB_OK;
 }
-
 int get_nat_ext_addr(struct sockaddr* src, struct sockaddr *dst, uint8_t proto,
                      struct sockaddr_storage* ret_ext)
 {
