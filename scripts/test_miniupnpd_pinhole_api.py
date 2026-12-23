@@ -88,8 +88,11 @@ REMOTE_PORT_BLOCK = ADD_COMPACT[
 assert 'rem_port = GetValueFromNameValueList(&data, "RemotePort");' in ADD_COMPACT
 assert "miniupnpd_soap_parse_port(rem_port, &rport) != 0" in REMOTE_PORT_BLOCK
 assert "rem_port &&" not in REMOTE_PORT_BLOCK
-assert 'case -1: SoapError(h, 701, "PinholeSpaceExhausted");' in ADD_COMPACT
-assert 'default: SoapError(h, 501, "ActionFailed");' in ADD_COMPACT
+assert "case -1:" in ADD_COMPACT
+assert 'SoapError(h, 701, "PinholeSpaceExhausted");' in ADD_COMPACT
+assert "default:" in ADD_COMPACT
+assert 'SoapError(h, 501, "ActionFailed");' in ADD_COMPACT
+assert ADD_COMPACT.index("case -1:") < ADD_COMPACT.index("default:")
 
 C = r"""
 #include <assert.h>

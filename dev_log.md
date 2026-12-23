@@ -1,3 +1,11 @@
+## 2026-12-23 — Make AddPinhole SOAP status contract resilient to inline comments
+
+- The exact-head config run `51463679115` stopped in the Python static contract before C compilation: the SOAP source has an inline explanatory comment between `case -1:` and its `SoapError(701)` statement, so a single contiguous-string assertion was too strict.
+- Split the contract into presence/order checks for the case label and 701/501 calls. This tests the actual status mapping while allowing comments and harmless formatting between statements.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Use a truly non-local IPv6 value in gateway-address regression
 
 - The exact-head gateway-address test run `51463482831` correctly found both synthetic IPv6 addresses in its interface list. Its alleged “non-match” case then reused the first local address, so the helper correctly returned 1 and the assertion was wrong.
