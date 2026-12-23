@@ -1,3 +1,11 @@
+## 2026-12-23 — Validate RemoteHost output capacity before reading buffer
+
+- A second pass over the same signed-capacity API found get_pinhole_info() inspected rem_host[0] before checking rem_hostlen. A caller can supply a non-NULL zero-capacity buffer, causing an out-of-bounds read before the checked formatter gets a chance to reject it.
+- The backend now rejects non-NULL RemoteHost output buffers with zero or negative capacity using EINVAL before inspecting their contents. The existing empty-buffer sentinel behavior is preserved for positive-capacity buffers.
+- Extended the focused API regression's production-source contract to pin the capacity check ahead of the first byte read.
+- THIS COMMIT.
+
+---
 ## 2026-12-23 — Reject NULL pointers in IPv6 pinhole API wrapper
 
 - upnp_add_inboundpinhole() passed iaddr directly to inet_pton() and unconditionally dereferenced the caller's uid output pointer. A NULL address or NULL output pointer could crash the daemon instead of returning the documented invalid-argument result (-4).

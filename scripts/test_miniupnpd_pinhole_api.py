@@ -41,6 +41,12 @@ assert "if (!iaddr || !uid) return -4;" in COMPACT
 assert COMPACT.index("if (!iaddr || !uid)") < COMPACT.index("inet_pton(")
 assert COMPACT.index("if (!iaddr || !uid)") < COMPACT.index("*uid = upnp_find_inboundpinhole(")
 
+BACKEND_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptpinhole.c").read_text()
+INFO_BODY = function_body(BACKEND_TEXT, "get_pinhole_info(unsigned short uid,")
+INFO_COMPACT = " ".join(INFO_BODY.split())
+assert "if (rem_host && rem_hostlen <= 0) { errno = EINVAL; return -1; }" in INFO_COMPACT
+assert INFO_COMPACT.index("if (rem_host && rem_hostlen <= 0)") < INFO_COMPACT.index("rem_host[0]")
+
 C = r"""
 #include <assert.h>
 #include <arpa/inet.h>

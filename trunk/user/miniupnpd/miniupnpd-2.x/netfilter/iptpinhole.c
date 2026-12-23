@@ -457,6 +457,10 @@ get_pinhole_info(unsigned short uid,
 	if (desc &&
 	    miniupnpd_pinhole_copy_description(desc, desclen, p->desc) != 0)
 		return -1;
+	if (rem_host && rem_hostlen <= 0) {
+		errno = EINVAL;
+		return -1;
+	}
 	if (rem_host && rem_host[0] != '\0' &&
 	    miniupnpd_pinhole_format_ipv6(rem_host, rem_hostlen,
 	                                  &p->saddr) != 0)
