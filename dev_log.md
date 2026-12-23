@@ -1,3 +1,13 @@
+## 2026-12-23 — Validate signed IPv6 pinhole output capacities
+
+- Continued the same backend API audit and found `get_pinhole_info()` passed signed `rem_hostlen` / `int_clientlen` directly to `inet_ntop()`, whose capacity parameter is unsigned. A negative value could therefore become an oversized output length.
+- Added `miniupnpd_pinhole_format_ipv6()`: it rejects NULL/zero/negative arguments, formats into a bounded `INET6_ADDRSTRLEN` temporary, verifies the caller buffer can hold the complete address including NUL, and copies only after validation. Both IPv6 output paths now use it; short buffers fail with `ENOSPC` without partial writes.
+- Added GNU89 ASan/UBSan coverage for exact-fit output, short buffers, zero/negative lengths, NULL arguments and guard bytes. The workflow source contract pins use at both backend output sites.
+- Parent main: `de233c4d28ef4c2a5aee5d5354c505273038ab4f`. Exact-head MiniUPnP and XY-C1 checks remain pending; no new result is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Restore missing GetPinholeInfo result regression
 
 - The exact-head MiniUPnP workflow reached its source-contract step and failed because the contract required `test_pinhole_info_result_errors`, but the SOAP policy test only covered the generic backend mapper under a different test name. This was an existing stale-coverage mismatch, not a failure in the new pinhole-description helper.

@@ -457,16 +457,16 @@ get_pinhole_info(unsigned short uid,
 	if (desc &&
 	    miniupnpd_pinhole_copy_description(desc, desclen, p->desc) != 0)
 		return -1;
-	if(rem_host && (rem_host[0] != '\0')) {
-		if(inet_ntop(AF_INET6, &p->saddr, rem_host, rem_hostlen) == NULL)
-			return -1;
-	}
+	if (rem_host && rem_host[0] != '\0' &&
+	    miniupnpd_pinhole_format_ipv6(rem_host, rem_hostlen,
+	                                  &p->saddr) != 0)
+		return -1;
 	if(rem_port)
 		*rem_port = p->sport;
-	if(int_client) {
-		if(inet_ntop(AF_INET6, &p->daddr, int_client, int_clientlen) == NULL)
-			return -1;
-	}
+	if (int_client &&
+	    miniupnpd_pinhole_format_ipv6(int_client, int_clientlen,
+	                                  &p->daddr) != 0)
+		return -1;
 	if(int_port)
 		*int_port = p->dport;
 	if(proto)

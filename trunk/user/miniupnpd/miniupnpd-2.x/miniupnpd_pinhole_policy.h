@@ -107,6 +107,34 @@ miniupnpd_pinhole_copy_description(char *destination, int capacity,
 	return 0;
 }
 
+
+/*
+ * Format a stored IPv6 address into a caller-sized buffer without passing a
+ * signed API length through inet_ntop's unsigned size parameter.  Do not
+ * truncate an address: leave the destination untouched and report ENOSPC.
+ */
+static inline int
+miniupnpd_pinhole_format_ipv6(char *destination, int capacity,
+                              const struct in6_addr *address)
+{
+	char formatted[INET6_ADDRSTRLEN];
+	size_t formatted_length;
+
+	if (!destination || !address || capacity <= 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (!inet_ntop(AF_INET6, address, formatted, sizeof(formatted)))
+		return -1;
+	formatted_length = strlen(formatted);
+	if (formatted_length >= (size_t)capacity) {
+		errno = ENOSPC;
+		return -1;
+	}
+	memcpy(destination, formatted, formatted_length + 1);
+	return 0;
+}
+
 /* A registry entry may outlive its firewall rule; absent counters are zero. */
 static inline void
 miniupnpd_pinhole_reset_counters(u_int64_t *packets, u_int64_t *bytes)

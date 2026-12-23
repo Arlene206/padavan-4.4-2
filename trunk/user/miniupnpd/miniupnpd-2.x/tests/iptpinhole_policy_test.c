@@ -241,6 +241,62 @@ test_description_copy_rejects_null_arguments(void)
 }
 
 
+
+static void
+test_ipv6_format_uses_exact_required_capacity(void)
+{
+	struct in6_addr address;
+	struct {
+		unsigned char before;
+		char text[sizeof("2001:db8::42")];
+		unsigned char after;
+	} guarded;
+	assert(inet_pton(AF_INET6, "2001:db8::42", &address) == 1);
+	memset(&guarded, 0x6b, sizeof(guarded));
+	assert(miniupnpd_pinhole_format_ipv6(guarded.text,
+	                                     sizeof(guarded.text),
+	                                     &address) == 0);
+	assert(strcmp(guarded.text, "2001:db8::42") == 0);
+	assert(guarded.before == 0x6b);
+	assert(guarded.after == 0x6b);
+}
+
+static void
+test_ipv6_format_rejects_short_or_invalid_capacity_without_writing(void)
+{
+	struct in6_addr address;
+	char output[8];
+	char original[sizeof(output)];
+	assert(inet_pton(AF_INET6, "2001:db8::42", &address) == 1);
+	memset(output, 0x4d, sizeof(output));
+	memcpy(original, output, sizeof(output));
+
+	errno = 0;
+	assert(miniupnpd_pinhole_format_ipv6(output, sizeof(output),
+	                                     &address) == -1);
+	assert(errno == ENOSPC);
+	assert(memcmp(output, original, sizeof(output)) == 0);
+
+	errno = 0;
+	assert(miniupnpd_pinhole_format_ipv6(output, 0, &address) == -1);
+	assert(errno == EINVAL);
+	assert(memcmp(output, original, sizeof(output)) == 0);
+
+	errno = 0;
+	assert(miniupnpd_pinhole_format_ipv6(output, -1, &address) == -1);
+	assert(errno == EINVAL);
+	assert(memcmp(output, original, sizeof(output)) == 0);
+
+	errno = 0;
+	assert(miniupnpd_pinhole_format_ipv6(NULL, sizeof(output),
+	                                     &address) == -1);
+	assert(errno == EINVAL);
+	assert(miniupnpd_pinhole_format_ipv6(output, sizeof(output), NULL) == -1);
+	assert(errno == EINVAL);
+	assert(memcmp(output, original, sizeof(output)) == 0);
+}
+
+
 static void
 test_pinhole_counter_defaults(void)
 {
@@ -274,7 +330,9 @@ main(void)
 	test_description_copy_exact_fit_and_small_capacity();
 	test_description_copy_rejects_invalid_capacity_without_writing();
 	test_description_copy_rejects_null_arguments();
-	test_pinhole_counter_defaults();
+		test_ipv6_format_uses_exact_required_capacity();
+	test_ipv6_format_rejects_short_or_invalid_capacity_without_writing();
+test_pinhole_counter_defaults();
 	puts("MiniUPnP IPv6 pinhole and counter policy: PASS");
 	return 0;
 }

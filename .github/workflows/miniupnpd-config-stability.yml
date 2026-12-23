@@ -696,6 +696,13 @@ jobs:
           assert "strncpy(desc, p->desc" not in pinhole_find
           assert "strncpy(desc, p->desc" not in pinhole_info
           assert pinhole_info.index("miniupnpd_pinhole_copy_description") < pinhole_info.index("if(rem_host")
+          assert "miniupnpd_pinhole_format_ipv6(rem_host, rem_hostlen" in pinhole_info
+          assert "miniupnpd_pinhole_format_ipv6(int_client, int_clientlen" in pinhole_info
+          assert "inet_ntop(" not in pinhole_info
+          assert "miniupnpd_pinhole_format_ipv6" in pinhole_policy
+          assert "formatted_length >= (size_t)capacity" in pinhole_policy
+          assert "test_ipv6_format_uses_exact_required_capacity" in pinhole_test
+          assert "test_ipv6_format_rejects_short_or_invalid_capacity_without_writing" in pinhole_test
           assert "miniupnpd_pinhole_copy_description" in pinhole_policy
           assert "capacity <= 0" in pinhole_policy
           assert "destination[copy_length] = '\\0';" in pinhole_policy
