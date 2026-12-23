@@ -22,6 +22,14 @@
 #define DHCP_ROUTE_OWNERSHIP_FLOCK flock
 #endif
 
+#ifndef DHCP_ROUTE_OWNERSHIP_FGETS
+#define DHCP_ROUTE_OWNERSHIP_FGETS fgets
+#endif
+
+#ifndef DHCP_ROUTE_OWNERSHIP_FERROR
+#define DHCP_ROUTE_OWNERSHIP_FERROR ferror
+#endif
+
 #define DHCP_ROUTE_OWNERSHIP_MAX_RECORDS 512U
 #define DHCP_ROUTE_OWNERSHIP_MAGIC "PADAVAN-DHCP-ROUTES 2"
 
@@ -291,7 +299,7 @@ dhcp_route_ownership_load(
 	size_t capacity,
 	size_t *count)
 {
-	int fd, status = 0, saved_errno = 0, parsed;
+	int fd, status = 0, parsed;
 	char extra;
 	char metric_text[16], *metric_end;
 	long metric_value;
@@ -337,14 +345,27 @@ dhcp_route_ownership_load(
 		goto close_fd;
 	}
 	fd = -1;
-	if (!fgets(line, sizeof(line), stream) ||
-	    strcmp(line, DHCP_ROUTE_OWNERSHIP_MAGIC "\n") != 0) {
+	errno = 0;
+	if (DHCP_ROUTE_OWNERSHIP_FGETS(line, sizeof(line), stream) == NULL) {
+		status = DHCP_ROUTE_OWNERSHIP_FERROR(stream) ?
+			(errno ? errno : EIO) : EINVAL;
+		goto close_stream;
+	}
+	if (strcmp(line, DHCP_ROUTE_OWNERSHIP_MAGIC "\n") != 0) {
 		status = EINVAL;
 		goto close_stream;
 	}
 
-	while (fgets(line, sizeof(line), stream) != NULL) {
-		char *newline = strchr(line, '\n');
+	for (;;) {
+		char *newline;
+
+		errno = 0;
+		if (DHCP_ROUTE_OWNERSHIP_FGETS(line, sizeof(line), stream) == NULL) {
+			if (DHCP_ROUTE_OWNERSHIP_FERROR(stream))
+				status = errno ? errno : EIO;
+			break;
+		}
+		newline = strchr(line, '\n');
 
 		if (!newline || newline[1] != '\0') {
 			status = EINVAL;
@@ -394,25 +415,20 @@ dhcp_route_ownership_load(
 		}
 		entries[used++] = entry;
 	}
-	if (ferror(stream))
-		status = errno ? errno : EIO;
-
 close_stream:
-	saved_errno = errno;
 	if (fclose(stream) != 0 && status == 0)
 		status = errno ? errno : EIO;
 	if (status == 0)
 		*count = used;
 	else
-		errno = saved_errno ? saved_errno : status;
+		errno = status;
 	return status;
 
 close_fd:
-	saved_errno = errno;
 	if (close(fd) != 0 && status == 0)
 		status = errno ? errno : EIO;
 	if (status != 0)
-		errno = saved_errno ? saved_errno : status;
+		errno = status;
 	return status;
 }
 

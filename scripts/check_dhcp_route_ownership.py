@@ -132,4 +132,17 @@ for metric in ("2147483648", "2147483647", "999999999999999", "-1", "7junk"):
 assert "Compile and run DHCP route ownership manifest regression" in workflow
 assert '"trunk/user/rc/src/dhcp_route_ownership.h"' in workflow
 assert '"trunk/user/rc/src/tests/dhcp_route_ownership.c"' in workflow
-print("DHCP route additions persist ownership, and teardown removes only recorded routes: PASS")
+load_start = policy.index("static inline int" + chr(10) + "dhcp_route_ownership_load(")
+load_end = policy.index(
+    chr(10) + "static inline int" + chr(10) + "dhcp_route_ownership_save_ex(",
+    load_start,
+)
+load_body = policy[load_start:load_end]
+assert "DHCP_ROUTE_OWNERSHIP_FGETS" in load_body
+assert "DHCP_ROUTE_OWNERSHIP_FERROR" in load_body
+assert "status = DHCP_ROUTE_OWNERSHIP_FERROR(stream) ?" in load_body
+assert "errno = status;" in load_body
+assert "test_manifest_read_errors" in test
+assert "dhcp_ownership_fgets_fail_after = 0;" in test
+assert "dhcp_ownership_fgets_fail_after = 1;" in test
+print("DHCP route manifest I/O errors preserve errno and fail closed: PASS")

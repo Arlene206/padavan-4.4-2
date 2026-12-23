@@ -1,3 +1,14 @@
+## 2026-12-23 — Preserve DHCP route manifest read errors
+
+- `dhcp_route_ownership_load()` previously treated every failed first `fgets()` as malformed data (`EINVAL`), even when stdio reported an actual I/O error. Body-read failures checked `ferror()`, but the magic-header read did not. The loader also restored an unrelated stale errno after parser failures or a later close error.
+- Injected stdio seams distinguish clean EOF/invalid format from an actual read failure. The loader now clears errno before reads, returns the read errno (or `EIO` if the stream reports an error without errno), and sets errno to the returned status after close/parse failure.
+- Added GNU89/ASan/UBSan cases for an I/O failure on the magic-header read, an I/O failure on the first route row, and clean EOF before the header. The DHCP ownership checker requires these cases and source contracts. Existing WAN route workflow already compiles the regression and path-filters the header/test/checker.
+- Parent main `924313cd348334503b3b3cf44c2eba4725510718`: AI handoff #51424430393 PASS; XY-C1 firmware validation #51423501226 and NVRAM transaction boundary audit #51423501432 completed PASS on source commit `34bc1be1a8b27970b79cb1cfa972f370cf1f05be`. Process-lifecycle regression #51424236470 PASS on `4c6eea6ff47f5b4213532f3be269320af0b02ceb`. These are ancestor checks, not a current DHCP route run.
+- No local compilation or physical router test was performed in this session; the new DHCP regression and exact-head Actions are pending.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Complete exact handoff heading and atomic-main wording
 
 - AI handoff run #51424236731 on 4c6eea6 passed the mandatory checkpoint phrase, then rejected the handoff because it used “one atomic commit” rather than the required exact “one atomic main commit” phrase.

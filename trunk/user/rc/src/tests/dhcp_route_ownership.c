@@ -13,6 +13,28 @@ static unsigned int dhcp_ownership_file_fsync_calls;
 static unsigned int dhcp_ownership_directory_fsync_calls;
 static int dhcp_ownership_directory_fsync_error;
 static int dhcp_ownership_file_fsync_error;
+static int dhcp_ownership_fgets_fail_after = -1;
+static int dhcp_ownership_ferror_forced;
+
+static char *
+dhcp_ownership_test_fgets(char *buffer, int size, FILE *stream)
+{
+	if (dhcp_ownership_fgets_fail_after == 0) {
+		dhcp_ownership_fgets_fail_after = -1;
+		dhcp_ownership_ferror_forced = 1;
+		errno = EIO;
+		return NULL;
+	}
+	if (dhcp_ownership_fgets_fail_after > 0)
+		--dhcp_ownership_fgets_fail_after;
+	return fgets(buffer, size, stream);
+}
+
+static int
+dhcp_ownership_test_ferror(FILE *stream)
+{
+	return dhcp_ownership_ferror_forced || ferror(stream);
+}
 
 static int
 dhcp_ownership_test_flock(int fd, int operation)
@@ -51,6 +73,8 @@ dhcp_ownership_test_fsync(int fd)
 
 #define CONFIG_FILE_SYNC_FSYNC dhcp_ownership_test_fsync
 #define DHCP_ROUTE_OWNERSHIP_FLOCK dhcp_ownership_test_flock
+#define DHCP_ROUTE_OWNERSHIP_FGETS dhcp_ownership_test_fgets
+#define DHCP_ROUTE_OWNERSHIP_FERROR dhcp_ownership_test_ferror
 #include "dhcp_route_ownership.h"
 
 struct fake_routes {
@@ -498,11 +522,56 @@ test_manifest_parent_directory_security(const char *trusted_target,
 	assert(rmdir(created_path) == 0);
 }
 
+static void
+test_manifest_read_errors(const char *path,
+			  const struct dhcp_route_ownership_entry *route)
+{
+	struct dhcp_route_ownership_entry loaded[2];
+	size_t count;
+	int fd;
+
+	assert(dhcp_route_ownership_save(path, route, 1U) == 0);
+
+	/* An I/O error while reading the magic header must not become EINVAL. */
+	dhcp_ownership_fgets_fail_after = 0;
+	dhcp_ownership_ferror_forced = 0;
+	count = 99U;
+	errno = 0;
+	assert(dhcp_route_ownership_load(path, loaded, 2U, &count) == EIO);
+	assert(errno == EIO);
+	assert(count == 0U);
+
+	/* The header succeeds; an I/O error on the first route row is also EIO. */
+	dhcp_ownership_fgets_fail_after = 1;
+	dhcp_ownership_ferror_forced = 0;
+	count = 99U;
+	errno = 0;
+	assert(dhcp_route_ownership_load(path, loaded, 2U, &count) == EIO);
+	assert(errno == EIO);
+	assert(count == 0U);
+
+	/* A clean EOF before the magic header remains a format error, not I/O. */
+	dhcp_ownership_fgets_fail_after = -1;
+	dhcp_ownership_ferror_forced = 0;
+	fd = open(path, O_WRONLY | O_TRUNC);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	count = 99U;
+	errno = 0;
+	assert(dhcp_route_ownership_load(path, loaded, 2U, &count) == EINVAL);
+	assert(errno == EINVAL);
+	assert(count == 0U);
+
+	dhcp_ownership_fgets_fail_after = -1;
+	dhcp_ownership_ferror_forced = 0;
+}
+
 int
 main(void)
 {
 	char directory[] = "/tmp/dhcp-route-ownership.XXXXXX";
-	char path[320], directory_sync_path[320], victim[320], link_path[320];
+	char path[320], read_error_path[320], read_error_lock_path[340];
+	char directory_sync_path[320], victim[320], link_path[320];
 	char lock_state[320], lock_state_lock[340];
 	char full_path[320], full_lock_path[340];
 	char rollback_path[320], rollback_lock_path[340];
@@ -528,6 +597,10 @@ main(void)
 	test_cleanup_snapshot_omits_already_missing_routes(directory);
 	test_lock_eintr_retry_budget(directory);
 	assert(snprintf(path, sizeof(path), "%s/owned.routes", directory) > 0);
+	assert(snprintf(read_error_path, sizeof(read_error_path),
+			"%s/read-error.routes", directory) > 0);
+	assert(snprintf(read_error_lock_path, sizeof(read_error_lock_path),
+			"%s.lock", read_error_path) > 0);
 	assert(snprintf(directory_sync_path, sizeof(directory_sync_path),
 			"%s/directory-sync.routes", directory) > 0);
 	assert(snprintf(victim, sizeof(victim), "%s/victim", directory) > 0);
@@ -539,6 +612,7 @@ main(void)
 	assert(snprintf(shared_path, sizeof(shared_path), "%s/shared.routes", directory) > 0);
 	assert(snprintf(shared_lock_path, sizeof(shared_lock_path), "%s.lock", shared_path) > 0);
 	make_entry(&route, "wan0_", "eth2", 0, "198.51.100.0", "192.0.2.1", "255.255.255.0");
+	test_manifest_read_errors(read_error_path, &route);
 	/* A zero next hop represents an on-link classless route, not a gateway. */
 	make_entry(&on_link_route, "wan0_", "eth2", 0, "192.0.2.0",
 		   "0.0.0.0", "255.255.255.0");
@@ -842,6 +916,8 @@ main(void)
 	assert(fake.delete_count == 0);
 
 	unlink(path);
+	unlink(read_error_path);
+	unlink(read_error_lock_path);
 	unlink(full_path);
 	unlink(full_lock_path);
 	unlink(rollback_lock_path);
