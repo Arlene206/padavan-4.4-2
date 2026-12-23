@@ -1,3 +1,14 @@
+## 2026-12-23 — Reject unsupported transport protocols in PCP NAT handlers
+
+- The PCP NAT rule builders are TCP/UDP-only: their non-TCP branch constructs UDP rules, while `CreatePCPMap_NAT()` explicitly carried a TODO to support non-TCP/UDP. Sending an SCTP/other protocol could therefore create a UDP mapping while replying with the requested protocol.
+- Added fail-closed `UNSUPP_PROTOCOL` checks before lease calculation, conntrack lookup, port scanning, and rule mutation in both PCP PEER NAT and PCP MAP NAT. MAP all-protocol and wildcard-port requests are also rejected because this backend cannot represent them completely.
+- Extended the ASan/UBSan GNU89 production-function harness with an SCTP PEER case proving no conntrack lookup or rule creation occurs, and a UDP PEER success case. The source checker enforces the MAP and PEER early-return contracts.
+- RFC 6887 §7.4 defines UNSUPP_PROTOCOL for unsupported transport protocols; §11.3 requires it when MAP cannot fulfill all-protocol/wildcard requests. Exact source: https://datatracker.ietf.org/doc/rfc6887/
+- Parent main SHA: `c84d100cf25f502bd1da14fbe20de9385dce014e`. Exact-head Actions have not run yet.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Fix comment skipping in PCP production test extractor
 
 - Exact 8f7cce4e config run #51415057653 reached the new production-validator harness after all preceding MiniUPnP checks passed, then failed before compiling because `extract_function()` did not unconditionally skip block-comment characters. The parser treated the apostrophes in an existing C comment as character literals and continued counting braces beyond `ValidatePCPMsg()`.

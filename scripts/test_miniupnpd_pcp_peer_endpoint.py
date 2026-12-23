@@ -93,6 +93,7 @@ C_PRELUDE = r"""
 
 #define PCP_SUCCESS 0
 #define PCP_ERR_NO_RESOURCES 4
+#define PCP_ERR_UNSUPP_PROTOCOL 16
 #define PCP_ERR_NETWORK_FAILURE 8
 #define PCP_ERR_CANNOT_PROVIDE_EXTERNAL 11
 #define PCP_ERR_MALFORMED_REQUEST 12
@@ -228,7 +229,7 @@ int get_nat_ext_addr(struct sockaddr *source, struct sockaddr *peer,
                      uint8_t protocol, struct sockaddr *external)
 {
     assert(source != NULL && peer != NULL && external != NULL);
-    assert(protocol == IPPROTO_TCP);
+    assert(protocol == IPPROTO_TCP || protocol == IPPROTO_UDP);
     ++mock_conntrack_calls;
     if (mock_conntrack_result < 0) {
         errno = mock_conntrack_errno ? mock_conntrack_errno : EIO;
@@ -371,6 +372,44 @@ static void test_map_zero_peer_port_is_not_rejected(void)
 
     assert(ValidatePCPMsg(&info) == 1);
     assert(info.result_code == PCP_SUCCESS);
+}
+
+static void test_unsupported_peer_protocol_fails_before_nat_mutation(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 32010);
+    info.protocol = 132; /* SCTP: this NAT backend only supports TCP/UDP. */
+
+    reset_mocks();
+    errno = 0;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_UNSUPP_PROTOCOL);
+    assert(errno == EPROTONOSUPPORT);
+    assert(mock_conntrack_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
+static void test_udp_peer_protocol_remains_supported(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 32011);
+    info.protocol = IPPROTO_UDP;
+
+    reset_mocks();
+    mock_conntrack_result = 0;
+    assert(CreatePCPPeer_NAT(&info) == PCP_SUCCESS);
+    assert(mock_conntrack_calls == 1);
+    assert(mock_add_calls == 1);
+    assert(mock_protocol == IPPROTO_UDP);
 }
 
 static void test_ipv4_conntrack_hit_replaces_suggested_address_and_port(void)
@@ -632,6 +671,8 @@ int main(void)
     test_peer_nonzero_remote_port_is_accepted();
     test_map_all_protocols_with_zero_internal_port_remains_valid();
     test_map_zero_peer_port_is_not_rejected();
+    test_unsupported_peer_protocol_fails_before_nat_mutation();
+    test_udp_peer_protocol_remains_supported();
     test_ipv4_conntrack_hit_replaces_suggested_address_and_port();
     test_ipv6_internal_nat_backend_is_rejected();
     test_mixed_ipv4_internal_ipv6_peer_is_rejected();

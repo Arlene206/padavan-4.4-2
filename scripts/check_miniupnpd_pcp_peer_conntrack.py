@@ -203,6 +203,34 @@ assert r"desc[0] = '\0';" in map_delete[:map_lookup]
 pinhole_lookup = map_delete.index("upnp_get_pinhole_info(")
 assert r"desc[0] = '\0';" in map_delete[:pinhole_lookup]
 
+# The NAT redirect backends model only TCP and UDP transport headers.
+# Reject unsupported protocol numbers before conntrack, port scanning, or rule
+# mutation; otherwise the backend's non-TCP branch is incorrectly treated as UDP.
+peer_nat = function_body(PCP, "static int CreatePCPPeer_NAT(")
+peer_protocol_guard = peer_nat[:peer_nat.index("if (miniupnpd_lease_expiry_now(")]
+assert "proto != IPPROTO_TCP && proto != IPPROTO_UDP" in peer_protocol_guard
+assert "PCP_ERR_UNSUPP_PROTOCOL" in peer_protocol_guard
+assert "EPROTONOSUPPORT" in peer_protocol_guard
+assert peer_protocol_guard.index("PCP_ERR_UNSUPP_PROTOCOL") < peer_nat.index("get_nat_ext_addr(")
+assert peer_protocol_guard.index("PCP_ERR_UNSUPP_PROTOCOL") < peer_nat.index("add_peer_redirect_rule2(")
+
+map_nat = function_body(PCP, "static int CreatePCPMap_NAT(")
+map_protocol_guard = map_nat[:map_nat.index("if (miniupnpd_lease_expiry_now(")]
+assert "pcp_msg_info->protocol != IPPROTO_TCP" in map_protocol_guard
+assert "pcp_msg_info->protocol != IPPROTO_UDP" in map_protocol_guard
+assert "pcp_msg_info->int_port == 0" in map_protocol_guard
+assert "PCP_ERR_UNSUPP_PROTOCOL" in map_protocol_guard
+assert "EPROTONOSUPPORT" in map_protocol_guard
+assert map_protocol_guard.index("PCP_ERR_UNSUPP_PROTOCOL") < map_nat.index("get_redirect_rule(")
+assert map_protocol_guard.index("PCP_ERR_UNSUPP_PROTOCOL") < map_nat.index("upnp_redirect_internal(")
+
+endpoint_runner = (ROOT / "scripts/test_miniupnpd_pcp_peer_endpoint.py").read_text()
+for test_name in (
+    "test_unsupported_peer_protocol_fails_before_nat_mutation();",
+    "test_udp_peer_protocol_remains_supported();",
+):
+    assert test_name in endpoint_runner
+
 # inet_n46top() failures must never leave the PCP result code at its default
 # success value or allow a caller to use an uninitialized address buffer.
 for signature, return_statement in (

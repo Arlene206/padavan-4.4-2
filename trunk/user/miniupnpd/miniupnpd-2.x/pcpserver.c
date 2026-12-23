@@ -702,6 +702,18 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 	unsigned int timestamp;
 	int r;
 
+	/*
+	 * The available PEER NAT backends construct only TCP and UDP tuples.
+	 * Never let an unsupported IP protocol fall through the backend's
+	 * non-TCP path, which is a UDP rule.
+	 */
+	if (proto != IPPROTO_TCP && proto != IPPROTO_UDP) {
+		syslog(LOG_ERR, "PCP PEER: unsupported NAT transport protocol %u",
+		       (unsigned int)proto);
+		errno = EPROTONOSUPPORT;
+		return PCP_ERR_UNSUPP_PROTOCOL;
+	}
+
 	if (miniupnpd_lease_expiry_now(pcp_msg_info->lifetime, &timestamp) != 0) {
 		syslog(LOG_ERR, "PCP PEER: could not calculate lease expiry: %m");
 		return PCP_ERR_NO_RESOURCES;
@@ -969,6 +981,21 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 	uint16_t iport_old, eport_first = 0;
 	int any_eport_allowed = 0;
 	unsigned int timestamp;
+
+	/*
+	 * This NAT backend only supports single-port TCP and UDP redirects.
+	 * Protocol zero (all protocols), wildcard internal ports, and other
+	 * transport protocols cannot be represented by its rule builders.
+	 */
+	if ((pcp_msg_info->protocol != IPPROTO_TCP &&
+	     pcp_msg_info->protocol != IPPROTO_UDP) ||
+	    pcp_msg_info->int_port == 0) {
+		syslog(LOG_ERR,
+		       "PCP MAP: unsupported NAT protocol %u or wildcard internal port",
+		       (unsigned int)pcp_msg_info->protocol);
+		errno = EPROTONOSUPPORT;
+		return PCP_ERR_UNSUPP_PROTOCOL;
+	}
 
 	if (miniupnpd_lease_expiry_now(pcp_msg_info->lifetime, &timestamp) != 0) {
 		syslog(LOG_ERR, "PCP MAP: could not calculate lease expiry: %m");
