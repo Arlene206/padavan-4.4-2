@@ -989,12 +989,26 @@ parselanaddr(struct lan_addr_s * lan_addr, const char * str)
 		}
 		else
 		{
-			/* it is a /24 format */
-			int nbits = atoi(q);
-			if(nbits > 32 || nbits < 0)
+			const char * digit;
+			unsigned int nbits = 0;
+
+			/* A CIDR prefix must contain decimal digits and stay in [0, 32]. */
+			if(p == q)
 				goto parselan_error;
+			for(digit = q; digit < p; digit++)
+			{
+				unsigned int value = (unsigned int)(*digit - '0');
+				if(nbits > (32u - value) / 10u)
+					goto parselan_error;
+				nbits = nbits * 10u + value;
+			}
 			lan_addr->mask.s_addr = htonl(nbits ? (0xffffffffu << (32 - nbits)) : 0);
 		}
+#ifndef MULTIPLE_EXTERNAL_IP
+		/* Do not silently accept malformed suffixes after a mask. */
+		if(*p && !isspace((unsigned char)*p))
+			goto parselan_error;
+#endif
 	}
 	else if(lan_addr->mask.s_addr == 0)
 	{

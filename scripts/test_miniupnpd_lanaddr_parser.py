@@ -182,6 +182,50 @@ int main(void)
 """
 
 
+NO_MULTI_C_TESTS = r"""
+static void test_valid_cidr_and_dotted_masks_are_preserved(void)
+{
+    struct lan_addr_s lan;
+
+    assert(parselanaddr(&lan, "192.0.2.1/0") == 0);
+    assert(lan.mask.s_addr == htonl(0));
+    assert(parselanaddr(&lan, "192.0.2.1/24") == 0);
+    assert(lan.mask.s_addr == htonl(0xffffff00u));
+    assert(parselanaddr(&lan, "192.0.2.1/32") == 0);
+    assert(lan.mask.s_addr == htonl(0xffffffffu));
+    assert(parselanaddr(&lan, "192.0.2.1/255.255.255.0") == 0);
+    assert(lan.mask.s_addr == htonl(0xffffff00u));
+}
+
+static void test_malformed_cidr_prefixes_and_suffixes_are_rejected(void)
+{
+    struct lan_addr_s lan;
+    static const char *invalid[] = {
+        "192.0.2.1/",
+        "192.0.2.1/abc",
+        "192.0.2.1/-1",
+        "192.0.2.1/+24",
+        "192.0.2.1/24junk",
+        "192.0.2.1/33",
+        "192.0.2.1/999999999999999999999999999999",
+        "192.0.2.1/255.255.255.0junk"
+    };
+    unsigned int i;
+
+    for (i = 0; i < sizeof(invalid) / sizeof(invalid[0]); ++i)
+        assert(parselanaddr(&lan, invalid[i]) == -1);
+}
+
+int main(void)
+{
+    test_valid_cidr_and_dotted_masks_are_preserved();
+    test_malformed_cidr_prefixes_and_suffixes_are_rejected();
+    puts("MiniUPnP legacy LAN mask parser regression: PASS");
+    return 0;
+}
+"""
+
+
 def main() -> None:
     c_source = C_PRELUDE + "\n" + extract_function() + "\n" + C_TESTS
     with tempfile.TemporaryDirectory(prefix="miniupnpd-lanaddr-") as directory:
@@ -209,6 +253,26 @@ def main() -> None:
         environment["ASAN_OPTIONS"] = "detect_leaks=1:abort_on_error=1"
         environment["UBSAN_OPTIONS"] = "halt_on_error=1"
         subprocess.run([str(binary_path)], cwd=ROOT, env=environment, check=True)
+
+        # The legacy non-MULTIPLE_EXTERNAL_IP build has a separate suffix
+        # validation path; exercise it using the same extracted production body.
+        legacy_c_source = (
+            C_PRELUDE.replace("#define MULTIPLE_EXTERNAL_IP 1\\n", "")
+            + "\\n" + extract_function() + "\\n" + NO_MULTI_C_TESTS
+        )
+        legacy_source_path = Path(directory) / "lanaddr_legacy_parser_test.c"
+        legacy_binary_path = Path(directory) / "lanaddr_legacy_parser_test"
+        legacy_source_path.write_text(legacy_c_source)
+        subprocess.run(
+            [
+                "cc", "-D_DEFAULT_SOURCE", "-std=gnu89", "-Wall", "-Wextra", "-Werror",
+                "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
+                str(legacy_source_path), "-o", str(legacy_binary_path),
+            ],
+            cwd=ROOT,
+            check=True,
+        )
+        subprocess.run([str(legacy_binary_path)], cwd=ROOT, env=environment, check=True)
 
 
 if __name__ == "__main__":
