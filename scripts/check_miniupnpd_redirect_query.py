@@ -80,8 +80,8 @@ nat_delete_reset = NATPMP.index("miniupnpd_natpmp_delete_plan_reset(&delete_plan
 nat_delete_scan = NATPMP[nat_delete_scan_start:nat_delete_apply_start]
 nat_delete_apply = NATPMP[nat_delete_apply_start:nat_delete_reset]
 assert "miniupnpd_redirect_query_is_backend_error(lookup_result, errno)" in nat_delete_scan
-assert "miniupnpd_natpmp_delete_plan_append(&delete_plan, eport2, proto2)" in nat_delete_scan
 nat_delete_scan_compact = "".join(nat_delete_scan.split())
+assert "miniupnpd_natpmp_delete_plan_append(&delete_plan,eport2,proto2)" in nat_delete_scan_compact
 assert "miniupnpd_natpmp_delete_mapping_matches(proto2,iport2,proto,iport)" in nat_delete_scan_compact
 assert "((iport == 0) || ((iport == iport2) && (proto == proto2)))" not in nat_delete_scan
 assert "miniupnpd_natpmp_delete_mapping_matches" in POLICY

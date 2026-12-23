@@ -1,3 +1,12 @@
+## 2026-12-23 NAT-PMP scan checker whitespace normalization
+
+- Parent main: `3b2dcb097abd6fa6cf286ad16eeeede20b78ae05`; this checker-only correction: THIS COMMIT.
+- Exact parent nftables callback workflow #51394333967 PASS. MiniUPnP config #51394333901 passed the policy C tests (including wildcard protocol scope, non-owned mapping classification, full-plan failure continuation), then failed only at a source-checker assertion that expected the delete-plan append call to fit on one line; the production call was correctly wrapped across lines.
+- Normalized whitespace for the append-call assertion, as already done for the mapping-scope predicate. No production C failure has been reported.
+- Next: rerun exact-SHA config regression; require all new NAT-PMP policy tests and checker assertions to PASS. Other exact-parent firmware checks (XY-C1/NVRAM) were still pending at last observation.
+
+---
+
 ## 2026-12-23 NAT-PMP refuses deletion of non-owned mappings
 
 - Parent main: `1eae85beb461e3e2f3a7ff5393f9a864e4fe4e10`; this atomic policy/source/test/checker commit: THIS COMMIT.
