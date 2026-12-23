@@ -1,3 +1,15 @@
+## 2026-12-23 — Fail closed on partial MAN gateway teardown snapshots
+
+- `wan_man_gateway_snapshot()` copied gateway, address, netmask and DNS as one NVRAM transaction but left earlier fields populated when a later read or transaction close failed. `man_down_internal()` consumed that partial tuple despite the error and could delete the wrong gateway /32 or DNS host route.
+- The production fix clears all four outputs after any failed snapshot. A separately checked `wanx_gateway` read can still authorize best-effort idempotent default-route removal, but empty address/netmask/DNS prevents host-/32 and DNS route deletion. The original snapshot failure stays primary, so persisted route metadata is retained for retry.
+- Added a GNU89 teardown-policy regression for clearing partially populated fields, strengthened `scripts/check_wan_manual_gateway.py` with source-order/fallback assertions, and wired it into the WAN teardown workflow.
+- The first source commit `0533486baffaf41e22ab201683831088fede55e7` was correctly caught by exact WAN teardown run #51427222915 (FAIL): the generic four-field return replacement had matched `wan_static_ipv4_snapshot()` rather than the MAN helper. Corrective source commit `a8b361aa8c6aff977a22e34c32e406653130aff7` restored the static-IP helper and applied the invalidation only to MAN. Exact WAN teardown rerun #51427461795 PASS.
+- On exact source SHA `a8b361a`: WAN DHCP #51427461750, WAN IPv4 connectivity #51427461690, AP/router mode #51427461849 and Process lifecycle #51427461687 PASS. WAN route #51427461718, XY-C1 #51427461746, NVRAM #51427461807, Process inventory #51427461717 and HTTPD auth #51427461595 were still in progress at the checkpoint.
+- No local compile, firmware build/artifact or physical-router test was performed. WAN physical L4 remains unverified.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Preserve DHCP route manifest read errors
 
 - `dhcp_route_ownership_load()` previously treated every failed first `fgets()` as malformed data (`EINVAL`), even when stdio reported an actual I/O error. Body-read failures checked `ferror()`, but the magic-header read did not. The loader also restored an unrelated stale errno after parser failures or a later close error.

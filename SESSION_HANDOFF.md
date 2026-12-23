@@ -1,6 +1,6 @@
 # Cross-session execution mandate
 
-This repository is maintained continuously across ChatGPT conversations. Treat each session as the next bounded work period of the same developer. Recover once, then spend effort on production-source fixes, focused regressions and exact-SHA validation.
+This repository is maintained continuously across ChatGPT conversations. Treat each session as the next bounded work period of the same developer. Recover once, then prioritize production-source fixes, focused regressions and exact-SHA validation.
 
 - Work on `main` only. One logical task = one complete Git tree and one atomic main commit. Update main with non-forced expected-SHA compare-and-swap.
 - Never force-push, publish partial multi-file commits, or create branches/PRs. A PENDING independent workflow does not block other work.
@@ -8,32 +8,30 @@ This repository is maintained continuously across ChatGPT conversations. Treat e
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and record the exact source SHA, relevant Actions evidence, remaining verification boundary, and the first concrete action for the next session. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
+Every session MUST inspect live `main` and record the exact production-source SHA, relevant Actions evidence, remaining verification boundary, and the first concrete action for the next session. If all facts and the first action are already accurate, explicitly conclude the checkpoint with no file change and no commit; do not create a no-op commit.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch `main`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve permanently and never use as a workspace.
-- Parent main for the DHCP manifest read-error fix: `924313cd348334503b3b3cf44c2eba4725510718`.
-- Prior source fix: telnetd startup now clears and captures launcher errno before diagnostics, then propagates the primary error through rollback. The process-lifecycle regression on `4c6eea6ff47f5b4213532f3be269320af0b02ceb` completed PASS (#51424236470); telnetd-specific regression on `f6ea4eb00ac9498c1cadb694cdc3cfefbe050ac6` passed (#51424048257). AI handoff at parent `924313cd348334503b3b3cf44c2eba4725510718` passed (#51424430393).
-- XY-C1 firmware validation #51423501226 and NVRAM audit #51423501432 both completed PASS on source commit `34bc1be1a8b27970b79cb1cfa972f370cf1f05be`. These are not builds of the current DHCP patch.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve permanently; never use as a workspace.
+- Production-source tip at this checkpoint: `a8b361aa8c6aff977a22e34c32e406653130aff7` (`fix(wan): keep snapshot reset scoped to MAN route state`). The immediately preceding implementation commit is `0533486baffaf41e22ab201683831088fede55e7`; the correction restores the unrelated static-IP snapshot helper and scopes failure invalidation to the MAN route snapshot.
 
 ## Active task
 
-- `trunk/user/rc/src/dhcp_route_ownership.h`: distinguish clean EOF/invalid manifest header from a genuine `fgets()` read error. A real header read error used to be reported as `EINVAL`; preserve the stream errno or use `EIO` if the stream error has no errno. Ensure errno reflects the status returned after parse/close failures.
-- `trunk/user/rc/src/tests/dhcp_route_ownership.c`: injectable stdio seam tests first-header read failure, first-record read failure, and clean EOF.
-- `scripts/check_dhcp_route_ownership.py`: require the read-error branches and runtime cases. `.github/workflows/wan-route-status.yml` already compiles this test with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan, and path-filters the changed header/test/checker.
+- MAN route teardown used `wan_man_gateway_snapshot()` to copy gateway, address, netmask and DNS in one NVRAM transaction. It initialized outputs before the transaction but returned partial copied values unchanged when a later key read or transaction close failed. `man_down_internal()` then consumed those outputs despite nonzero `snapshot_status`, potentially deleting a host-/32 or DNS route from an incoherent tuple.
+- The fix adds `wan_teardown_invalidate_man_gateway_snapshot()`, clears all four outputs whenever the snapshot transaction fails, and allows only a separately checked `wanx_gateway` fallback. With address/netmask/DNS invalidated, teardown cannot delete a gateway host route or DNS host route from partial data; it may still attempt idempotent default-route removal through the independently checked unicast gateway. The snapshot error remains primary and prevents clearing the persisted route metadata, preserving retry identity.
+- Added a GNU89 regression for invalidating partially populated outputs, extended `scripts/check_wan_manual_gateway.py` to check source ordering and fallback restrictions, and wired that checker into `.github/workflows/wan-teardown-stability.yml`.
 
 ## Verification boundary
 
-- Parent `924313cd348334503b3b3cf44c2eba4725510718`: AI handoff #51424430393 PASS. Parent-history firmware checks: XY-C1 #51423501226 PASS and NVRAM audit #51423501432 PASS on commit `34bc1be1a8b27970b79cb1cfa972f370cf1f05be`; process-lifecycle #51424236470 PASS on `4c6eea6ff47f5b4213532f3be269320af0b02ceb`.
-- The current DHCP manifest change has not yet been committed or run through Actions. Require the exact-head WAN route ownership regression and checker to pass; inspect the job log on failure.
-- No local compilation or router hardware test was performed here. Do not state local tests, a firmware build of the DHCP patch, or a hardware result.
+- Exact production-source SHA `a8b361aa8c6aff977a22e34c32e406653130aff7`: WAN interface teardown #51427461795 PASS; WAN DHCP callback #51427461750 PASS; WAN IPv4 connectivity #51427461690 PASS; AP/router mode #51427461849 PASS; process lifecycle #51427461687 PASS.
+- Still pending/in progress at the last poll on the same SHA: WAN route operation #51427461718; XY-C1 firmware validation #51427461746; NVRAM transaction audit #51427461807; process inventory/fail-closed #51427461717; HTTPD authentication #51427461595. Re-fetch the actual run state; do not infer PASS from a queued or running job.
+- The initial implementation SHA `0533486baffaf41e22ab201683831088fede55e7` was caught by WAN teardown run #51427222915 (FAIL): the source checker detected that the generic four-field snapshot replacement had matched the unrelated static IPv4 helper. Commit `a8b361a` corrected the function scope, restored that helper and passed the exact WAN teardown workflow #51427461795.
+- Previous DHCP manifest read-error fix `7c8b7585886f9c762b0861011d616c9dfb500858`: WAN route #51425896845 PASS and NVRAM audit #51425896386 PASS. Its XY-C1 run #51425896506 was still running at the last poll and is ancestor evidence only.
+- No local compile, complete firmware build for `a8b361a`, artifact validation or physical-router test was performed in this session. The exact Actions runs above are host CI evidence; WAN physical L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-head Actions for the DHCP manifest commit. Verify both injected read-error cases, clean-EOF format classification, the ownership regression and checker. Diagnose from the exact job log if anything fails.
-2. Continue a distinct caller-backed P1 route/RC reliability slice; do not reopen the completed telnetd, process-inventory, WDS/APCLI/DBDC or PCP audits absent new evidence.
-3. Keep every source change, regression, checker/workflow integration, dev log and checkpoint in one complete atomic main commit.
-
-Before context exhaustion, record the exact live main SHA, relevant Actions status, remaining verification boundary and the first concrete task for the next GPT.
+1. Fetch exact-head Actions for `a8b361aa8c6aff977a22e34c32e406653130aff7`; first inspect WAN route #51427461718, XY-C1 #51427461746 and NVRAM #51427461807, then diagnose any FAIL from its job steps/logs. Also close the pending process inventory and HTTPD results.
+2. Once exact-head statuses are reconciled, continue a distinct caller-backed network/router-state or service-lifecycle defect. A bounded next review is `trunk/user/rc/src/net_wifi.c` restart/reload rollback; do not repeat the already closed WDS/APCLI/DBDC startup audit without new evidence.
+3. Keep every logical change, regression, checker/workflow integration and required log update in one complete atomic main commit. Do not wait on PENDING independent workflows before making other safe progress.
