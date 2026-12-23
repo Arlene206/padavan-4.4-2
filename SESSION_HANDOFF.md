@@ -14,18 +14,19 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; active branch: main.
-- Current source base: cc0f434885247e97073ded1e7c72e2fd71c4ae59; this atomic follow-up completes a missing prototype in the IPTC indexed-lookup test harness.
+- Current source base: 254e89feb69dcb8f7226b62e3743de49b8298edb; this child removes a generated-config dependency from the IPTC indexed-lookup test harness.
 - Frozen backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807. Never modify it.
 - Follow AI_BOOTSTRAP_PROMPT.md and AI_DEVELOPMENT_PROTOCOL.md. Work on main only; no branches/PRs and no force pushes.
 
 ## Active task and exact Actions evidence
 
-- Exact cc0f434885247e97073ded1e7c72e2fd71c4ae59 MiniUPnP config run #51402875804 failed in the new indexed IPTC getter test harness. The harness extracted `get_redirect_rule_by_index()` from production `iptcrdr.c` but omitted its public declaration, so compiling the synthetic caller failed under `-Werror=implicit-function-declaration`. Earlier MiniUPnP policy regressions passed; this is a test-harness include defect, not a production-code compile failure.
-- Fix adds the canonical `commonrdr.h` declaration to the generated indexed test translation unit. This keeps the test using the same public API as production.
-- Exact cc0f runs already passed: AI handoff #51402875902; process inventory #51402875814; 802.1x #51402876027; options #51402876295; NFQUEUE #51402875975; SSDP M-SEARCH #51402875864; UDP receive #51402876090; select bounds #51402875993; network/lease text #51402875914.
-- Still running at last poll on cc0f: native nft callback/build #51402875948, XY-C1 #51402875941, NVRAM transaction #51402876020, and HTTPD security #51402875833. Recheck their final statuses.
-- The failed-response NAT-PMP helper is already part of cc0f; the exact config job reached the later indexed-getter harness failure, but its full action must pass after this declaration fix.
-
+- NAT-PMP §3.3 retry recovery reuses existing explicit redirects for the same client/protocol/internal port, rechecks permissions, and renews only NAT-PMP-owned mappings. Finite UPnP/admin mappings remain unchanged. Failed NAT-PMP mapping responses now clear unassigned external port/lifetime fields.
+- Legacy iptables get_redirect_rule_by_index() now preserves chain/iterator backend errors across diagnostics and iptc_free(). Its regression extracts the actual production getter and compiles it with injected errors/clobbering mocks for both legacy pointer-handle and IPTABLES_143 value-handle APIs.
+- Exact 87f1237 config #51402603599 failed because the isolated generated caller omitted the getter prototype (-Werror=implicit-function-declaration). Exact cc0f434 config #51402875804 reproduced that failure. The pre-existing IPTC helper runtime regression passed before the new indexed-getter compile.
+- The first follow-up 254e89f attempted to include commonrdr.h, but exact config #51403273636 then failed because that public header requires generated config.h, which is unavailable in this standalone harness. This is still a test-harness dependency issue, not a production source compile error.
+- This child uses the exact public function prototype in the isolated translation unit without including commonrdr.h or generated config.h. The next exact config run must compile/run both getter API variants and continue through the source checker and full config suite.
+- On exact 254e89f, AI handoff #51403273751, UDP framing #51403273651, 802.1x #51403273771, network/lease text #51403273615, options #51403273804, select bounds #51403273997, NFQUEUE #51403273693 and SSDP M-SEARCH #51403273711 passed; HTTPD #51403273807 was IN_PROGRESS at last poll. MiniUPnP config #51403273636 failed at the missing generated config.h include.
+- Prior independent source validation: exact 41d785 native nft callback/build #51400776006 PASS and NVRAM #51400775981 PASS; exact 1280420 config #51401229826 PASS before the indexed-getter harness was added.
 ## Recent MiniUPnP protocol work already present on main
 
 - NAT-PMP lifetime-zero deletion stages owned mappings before firewall deletion, preserves non-owned entries, and attempts all staged deletes after individual failures.
@@ -37,10 +38,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Verification boundary
 
-- Exact cc0f config has a harness-only missing declaration failure; the policy tests ran before that last test compilation.
-- Native nft callback, XY-C1, NVRAM, and HTTPD runs on cc0f were pending at last poll. No full firmware/TRX/artifact or physical-router L4 validation is claimed.
-- The frozen backup remains untouched.
+- Exact 254e89f MiniUPnP config #51403273636 failed only when the isolated indexed-getter test translation unit included commonrdr.h and encountered missing generated config.h. Earlier policy tests and the original production IPTC helper test passed.
+- This child replaces the header include with the matching public function prototype. No test pass is claimed until the exact-head config run compiles and executes both API variants, passes the source checker, and completes remaining steps.
+- Exact 254e89f AI handoff #51403273751 passed; HTTPD #51403273807 was still IN_PROGRESS at last poll. No same-SHA firmware/TRX/artifact result or physical-router L4 test is claimed. Frozen backup remains untouched.
 
 ## Exact first action for the next GPT
 
-Inspect exact-SHA Actions for this harness correction. Require MiniUPnP config regression to pass all GNU89 ASan/UBSan tests, the source checker, and both IPTC indexed getter mock API builds. Recheck native nft callback/build, XY-C1, NVRAM, and HTTPD parent jobs. Then continue the separate conntrack-backed NAT-PMP §3.3 audit. Firmware L3 requires same-SHA Build, TRX validation and artifact upload; router L4 remains unverified.
+Inspect the exact-head MiniUPnP config run for this test-prototype correction. Require the extracted production getter and the injected legacy pointer-handle plus IPTABLES_143 value-handle mocks to compile/run, followed by the source checker and all remaining regression steps. Then fix any real failure before continuing the independent PCP PEER conntrack endpoint audit: existing conntrack results currently reuse the external port but leave the request's suggested external address in the rule and response.

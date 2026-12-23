@@ -84,7 +84,18 @@ INDEXED_PREAMBLE = r"""
 #include <string.h>
 #include <sys/types.h>
 #include <syslog.h>
-#include "commonrdr.h"
+/*
+ * Standalone test unit: mirror the public prototype from commonrdr.h without
+ * including generated config.h (which is created only by the firmware build).
+ */
+int get_redirect_rule_by_index(int index,
+                               char *ifname, unsigned short *eport,
+                               char *iaddr, int iaddrlen,
+                               unsigned short *iport, int *proto,
+                               char *desc, int desclen,
+                               char *rhost, int rhostlen,
+                               unsigned int *timestamp,
+                               u_int64_t *packets, u_int64_t *bytes);
 
 #define IPT_FUNCTION_MAXNAMELEN 29
 #define UNUSED(value) ((void)(value))

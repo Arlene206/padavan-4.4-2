@@ -1,3 +1,13 @@
+## 2026-12-23 — Avoid generated config.h dependency in indexed IPTC test harness
+
+- Exact 87f1237 and cc0f434 MiniUPnP config runs failed because the standalone indexed-getter mock caller had no declaration for get_redirect_rule_by_index(). The 254e89f follow-up included commonrdr.h, but exact config #51403273636 then failed because that public header imports generated config.h, which is absent outside the firmware configure/build.
+- Replaced the generated-header include with the exact public function prototype in the isolated translation unit. This retains compile-time signature checking without a generated-config dependency; no production code changed.
+- Exact 254e89f AI handoff #51403273751, UDP #51403273651, 802.1x #51403273771, text safety #51403273615, options #51403273804, select #51403273997, NFQUEUE #51403273693 and SSDP #51403273711 passed. MiniUPnP config #51403273636 failed at the missing config.h include; HTTPD #51403273807 was still running at last poll.
+- The new indexed getter runtime regression is not yet claimed to pass; exact-head config must validate both handle API variants and the full suite.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Include the public getter declaration in the IPTC errno harness
 
 - Exact cc0f434885247e97073ded1e7c72e2fd71c4ae59 config run #51402875804 failed in the indexed mock translation unit: it extracts the production `get_redirect_rule_by_index()` body but the harness preamble omitted the function prototype, producing `-Werror=implicit-function-declaration`.
