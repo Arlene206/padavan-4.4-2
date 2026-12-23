@@ -1,3 +1,13 @@
+## 2026-12-23 — Remove stale PEER delete checker after lifecycle change
+
+- Exact `bf29e27` config and nft callback workflows failed in the PCP source-contract checker because a later block still attempted to extract the removed `DeletePCPPeer()` routine. The same checker already asserts that no PEER delete path exists; that obsolete buffer-initialization check is therefore contradictory.
+- Removed only the PEER-delete-specific indexed-description check. Kept the independent MAP NAT and IPv6 pinhole description initialization checks.
+- The concurrent `bf29e27` source fix normalizes IPv6 pinhole delete result `-2` (already absent) to success after tuple/nonce ownership checks, with a new production-caller regression; this commit preserves it.
+- Parent main SHA: `bf29e274eb38b41407407700bbf5c0aeedfdcb54`.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Treat an already-absent PCP firewall pinhole as successful MAP deletion
 
 - upnp_delete_inboundpinhole() forwards the netfilter delete_pinhole() result. The backend returns -2 when the UID or firewall rule is already absent; if an in-memory record outlives its rule, the backend removes that stale record before returning. DeletePCPMap() previously translated this documented not-found status into PCP_ERR_NO_RESOURCES, although PCP MAP lifetime-zero deletion is idempotent.

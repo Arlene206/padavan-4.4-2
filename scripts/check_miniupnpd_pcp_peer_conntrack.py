@@ -200,12 +200,9 @@ for relative in ("netfilter/nfct_get.c", "netfilter_nft/nfct_get.c"):
     assert "return -1;" in fallback
 
 
-# Optional nft userdata/description can be absent. The nft output-copy helper
-# intentionally leaves destination untouched when source is NULL, so PCP
-# delete scans must initialize description buffers before every indexed read.
-peer_delete = function_body(PCP, "static void DeletePCPPeer(")
-peer_lookup = peer_delete.index("get_peer_rule_by_index(")
-assert r"desc[0] = '\0';" in peer_delete[:peer_lookup]
+# PEER is create/renew-only; indexed description scans remain in MAP deletion.
+assert "static void DeletePCPPeer(" not in PCP
+
 
 map_delete = function_body(PCP, "static void DeletePCPMap(")
 map_lookup = map_delete.index("get_redirect_rule_by_index(")
