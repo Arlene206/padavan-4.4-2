@@ -1350,7 +1350,7 @@ rule_set_snat(uint8_t family, uint8_t proto,
 }
 
 /*
- * Todo: add expr for rhost
+ * Build a DNAT rule with the supplied IPv4 RemoteHost source match.
  */
 struct nft_rule *
 rule_set_dnat(uint8_t family, const char *ifname, uint8_t proto,
@@ -1366,7 +1366,6 @@ rule_set_dnat(uint8_t family, const char *ifname, uint8_t proto,
 	uint32_t descr_len;
 
 	UNUSED(handle);
-	UNUSED(rhost);
 
 	if (!miniupnpd_nft_family_is_supported(family)) {
 		errno = EAFNOSUPPORT;
@@ -1403,6 +1402,17 @@ rule_set_dnat(uint8_t family, const char *ifname, uint8_t proto,
 		return nft_rule_free_error(r);
 		if (expr_add_cmp(r, NFT_REG_1, NFT_CMP_EQ, &if_idx, sizeof(if_idx)) < 0)
 		return nft_rule_free_error(r);
+	}
+
+	/* Match RemoteHost at the NAT stage as well as the forward filter;
+	 * the cached NAT rule is also the SOAP mapping-key source of truth. */
+	if (rhost != 0) {
+		if (expr_add_payload(r, NFT_PAYLOAD_NETWORK_HEADER, NFT_REG_1,
+				 offsetof(struct iphdr, saddr), sizeof(in_addr_t)) < 0)
+			return nft_rule_free_error(r);
+		if (expr_add_cmp(r, NFT_REG_1, NFT_CMP_EQ, &rhost,
+				 sizeof(in_addr_t)) < 0)
+			return nft_rule_free_error(r);
 	}
 
 	if (expr_add_payload(r, NFT_PAYLOAD_NETWORK_HEADER, NFT_REG_1,

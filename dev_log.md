@@ -1,3 +1,13 @@
+## 2026-12-23 — Enforce UPnP RemoteHost in nftables DNAT rules
+
+- The native nftables backend diverged from iptables: `add_redirect_rule2()` discarded RemoteHost and passed wildcard to DNAT, while `rule_set_dnat()` had a TODO and ignored its RemoteHost parameter. The forward-filter rule alone restricted the source, leaving the NAT/cache key unable to represent the configured RemoteHost. This made host-specific mappings fail SOAP query/delete matching and allowed DNAT to be broader than the mapping key describes.
+- The add path now parses non-wildcard RemoteHost as strict IPv4 before publishing any rule; null, empty and legacy `*` remain wildcard. The DNAT builder now emits the matching IPv4 source-address payload/comparison before the NAT expression, aligning DNAT, filter, cache and SOAP behavior.
+- Added a GNU89 ASan/UBSan harness that extracts and exercises the production DNAT builder, checking the exact remote-source comparison, wildcard behavior and source-match-before-DNAT ordering; it also statically pins the add path's checked IPv4 conversion and parameter forwarding.
+- Parent main: `7d5237b7a728196c2c97bc1567f56b22f32c2a07`. Exact-head MiniUPnP workflow and XY-C1 firmware build/TRX/artifact validation are required; no new result is claimed yet.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Return NoSuchEntry when a pinhole disappears during delete
 
 - The iptables pinhole backend returns `-2` when the pinhole's in-memory entry or firewall rule no longer exists, including the race after SOAP's `upnp_get_pinhole_info()` preflight. `DeletePinhole()` previously collapsed every negative delete result into SOAP 501 `ActionFailed`, misreporting an already-absent pinhole as an internal failure.

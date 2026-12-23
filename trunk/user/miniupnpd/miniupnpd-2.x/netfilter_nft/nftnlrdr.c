@@ -74,16 +74,27 @@ add_redirect_rule2(const char * ifname,
 {
 	struct nft_rule *r;
 	struct miniupnpd_nft_redirect_timestamp *timestamp_entry;
+	struct in_addr remote_host;
+	in_addr_t remote_addr = 0;
 	int result;
-	UNUSED(rhost);
+
+	/* The SOAP boundary validates and resolves RemoteHost, but keep the
+	 * firewall backend fail-closed for any other internal caller as well. */
+	if (rhost != NULL && rhost[0] != '\0' && strcmp(rhost, "*") != 0) {
+		if (inet_pton(AF_INET, rhost, &remote_host) != 1) {
+			errno = EINVAL;
+			return -1;
+		}
+		remote_addr = remote_host.s_addr;
+	}
 	timestamp_entry = miniupnpd_nft_timestamp_prepare(eport, proto, timestamp);
 	if (timestamp_entry == NULL)
 		return -1;
         d_printf(("add redirect rule2(%s, %s, %u, %s, %u, %d, %s)!\n",
 	          ifname, rhost, eport, iaddr, iport, proto, desc));
 	r = rule_set_dnat(NFPROTO_IPV4, ifname, proto,
-			  0, eport, 
-			  inet_addr(iaddr), iport,  desc, NULL);
+			  remote_addr, eport,
+			  inet_addr(iaddr), iport, desc, NULL);
 	result = nft_send_request(r, NFT_MSG_NEWRULE);
 	if (result == 0)
 		miniupnpd_nft_timestamp_publish(&redirect_timestamps, timestamp_entry);
