@@ -1005,8 +1005,10 @@ parselanaddr(struct lan_addr_s * lan_addr, const char * str)
 			lan_addr->mask.s_addr = htonl(nbits ? (0xffffffffu << (32 - nbits)) : 0);
 		}
 #ifndef MULTIPLE_EXTERNAL_IP
-		/* Do not silently accept malformed suffixes after a mask. */
-		if(*p && !isspace((unsigned char)*p))
+		/* Do not silently accept trailing tokens after a LAN mask. */
+		while(*p && isspace((unsigned char)*p))
+			p++;
+		if(*p)
 			goto parselan_error;
 #endif
 	}

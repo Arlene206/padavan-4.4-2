@@ -206,6 +206,7 @@ static void test_malformed_cidr_prefixes_and_suffixes_are_rejected(void)
         "192.0.2.1/-1",
         "192.0.2.1/+24",
         "192.0.2.1/24junk",
+        "192.0.2.1/24 junk",
         "192.0.2.1/33",
         "192.0.2.1/999999999999999999999999999999",
         "192.0.2.1/255.255.255.0junk"
@@ -257,8 +258,8 @@ def main() -> None:
         # The legacy non-MULTIPLE_EXTERNAL_IP build has a separate suffix
         # validation path; exercise it using the same extracted production body.
         legacy_c_source = (
-            C_PRELUDE.replace("#define MULTIPLE_EXTERNAL_IP 1\\n", "")
-            + "\\n" + extract_function() + "\\n" + NO_MULTI_C_TESTS
+            C_PRELUDE.replace("#define MULTIPLE_EXTERNAL_IP 1\n", "")
+            + "\n" + extract_function() + "\n" + NO_MULTI_C_TESTS
         )
         legacy_source_path = Path(directory) / "lanaddr_legacy_parser_test.c"
         legacy_binary_path = Path(directory) / "lanaddr_legacy_parser_test"
