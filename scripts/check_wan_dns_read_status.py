@@ -1340,10 +1340,13 @@ require("#define WAN6_SIT_READ_CHECK" in wan6_source and "errno = status;" in wa
 sit_compact = "".join(sit_body.split())
 presence_probe = sit_compact.index(
     "wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)")
-first_mutation = sit_compact.index("wan6_sit_route4_cleanup(unit)", presence_probe)
-tunnel_delete = sit_compact.index("if(sit_if_exists)")
-require(presence_probe < first_mutation < tunnel_delete,
-        "SIT presence must be checked before route or tunnel replacement")
+tunnel_delete = sit_compact.index(
+    'if(sit_if_exists){WAN6_SIT_CHECK(eval("ip","tunnel","del",IFNAME_SIT)')
+route_cleanup = sit_compact.index("wan6_sit_route4_cleanup(unit)", tunnel_delete)
+tunnel_create = sit_compact.index(
+    'WAN6_SIT_CHECK(eval("ip","tunnel","add",IFNAME_SIT')
+require(presence_probe < tunnel_delete < route_cleanup < tunnel_create,
+        "SIT presence must be checked before tunnel replacement, and its owned route retained until tunnel deletion succeeds")
 require("is_interface_exist(" not in sit_body,
         "SIT startup must not collapse an interface probe error into absence")
 for key in ('"ip6_6in4_remote"', '"ip6_6to4_relay"',
