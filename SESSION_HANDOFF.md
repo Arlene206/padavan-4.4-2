@@ -1,3 +1,13 @@
+## 2026-12-24 接力更新（修正 IPTC errno 测试 mock 分支）
+
+- 父提交：9b180b6d9557360cdc7977982e3c056259f9a562；本次 harness 修正提交：THIS COMMIT。
+- exact config run #51386779126 在 `scripts/test_miniupnpd_iptc_errno.py` 连接阶段失败：legacy IPTC handle 变体缺 `iptc_replace_entry` 定义，链接报 undefined reference。原因是新增的 pointer-to-handle mock 被错误插入 `#ifdef IPTABLES_143`，而不是 `#else`。
+- 已将 pointer-to-handle 版本移到 legacy `#else` 区域；value-handle 版本留在 `IPTABLES_143`。生产代码 errno 修复与 source checker 未导致本次失败。需要在新 SHA 验证两种变体实际编译运行。
+- 9b180 exact push 的其它 workflows 当时仍 queued/in_progress，尤其 XY-C1 与 process inventory；本提交完成后回查精确 SHA。
+- 下一任务：检查新 SHA MiniUPnP config-stability，若失败看真实 job log继续修复；通过后继续检查 nft `rule_set_*` builder 是否可能返回 NULL 并被无条件传给 netlink helper。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，不触碰。
+
+---
 ## 2026-12-24 接力更新（IPTC 正向 update errno 保留）
 
 - 父提交：1612a21c01697c1c4a884437b548fa81dea2d387；本次原子提交：THIS COMMIT。

@@ -1,3 +1,10 @@
+## 2026-12-24 — Fix the legacy IPTC replacement mock branch
+
+- Exact config run #51386779126 on `9b180b6d9557360cdc7977982e3c056259f9a562` failed in the extended IPTC errno harness before tests could execute: `iptc_replace_entry` was undefined in the legacy handle build. The mock for the pointer-to-handle signature had accidentally been inserted in the `IPTABLES_143` preprocessor branch alongside the value-handle mock.
+- Moved the pointer-to-handle replacement mock into the legacy `#else` branch. The production errno-preservation fix and source checker were not implicated; the config job's earlier regression steps passed. Re-run both legacy and `IPTABLES_143` compile/run variants on the new SHA.
+- Exact 9b180 push Actions were otherwise queued/in progress, including XY-C1 firmware and process inventory; no L3/L4 result is claimed.
+
+---
 ## 2026-12-24 — Preserve IPTC errno for in-place mapping updates
 
 - Review found `update_rule_and_commit()` returned failure after `iptc_strerror()`, `syslog()` and `iptc_free()` without saving the actual backend errno. All three can overwrite errno; the existing IPTC regression harness deliberately models these clobbers for delete/insert/append helpers, but did not include the mapping-update helper. As a result NAT-PMP could report unrelated stale errors after a failed atomic update/rollback.

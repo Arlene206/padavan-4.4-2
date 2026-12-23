@@ -221,20 +221,6 @@ int iptc_replace_entry(const char *chain, const struct ipt_entry *entry,
     return 1;
 }
 
-int iptc_replace_entry(const char *chain, const struct ipt_entry *entry,
-                      unsigned int index, IPTC_HANDLE *handle)
-{
-    assert(chain != NULL && strcmp(chain, "miniupnpd") == 0);
-    assert(entry != NULL && index == 7);
-    assert(handle != NULL && *handle == &mock_handle);
-    ++replace_calls;
-    if (!mock_replace_ok) {
-        errno = mock_replace_errno;
-        return 0;
-    }
-    return 1;
-}
-
 int iptc_is_chain(const char *chain, IPTC_HANDLE handle)
 {
     assert(chain != NULL && strcmp(chain, "miniupnpd") == 0);
@@ -302,6 +288,20 @@ int iptc_commit(IPTC_HANDLE *handle)
     ++commit_calls;
     if (!mock_commit_ok) {
         errno = mock_commit_errno;
+        return 0;
+    }
+    return 1;
+}
+
+int iptc_replace_entry(const char *chain, const struct ipt_entry *entry,
+                      unsigned int index, IPTC_HANDLE *handle)
+{
+    assert(chain != NULL && strcmp(chain, "miniupnpd") == 0);
+    assert(entry != NULL && index == 7);
+    assert(handle != NULL && *handle == &mock_handle);
+    ++replace_calls;
+    if (!mock_replace_ok) {
+        errno = mock_replace_errno;
         return 0;
     }
     return 1;
