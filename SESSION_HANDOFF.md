@@ -2,7 +2,7 @@
 
 This repository is maintained continuously across ChatGPT conversations. Treat each session as the next bounded work period of the same developer. Recover once, then spend effort on production-source fixes, focused regressions and exact-SHA validation.
 
-- Work on `main` only. One logical task = one complete Git tree and one atomic commit. Update main with non-forced expected-SHA compare-and-swap.
+- Work on `main` only. One logical task = one complete Git tree and one atomic main commit. Update main with non-forced expected-SHA compare-and-swap.
 - Never force-push, publish partial multi-file commits, or create branches/PRs. A PENDING independent workflow does not block other work.
 - Do not claim a test, firmware build, artifact or hardware check without exact evidence.
 
@@ -18,7 +18,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - Previous source fix: IPv6 PCP MAP deletion treats backend `-2` (pinhole/firewall rule already absent) as success while retaining real backend failures. Runtime regression: `test_firewall_delete_missing_rule_is_success`.
 - Concurrent follow-up `e5f1df7d493977a7677651521937d0e88dc82750` repaired the obsolete PEER delete checker. Exact MiniUPnP config #51421446420, nft callback #51421446396 and AI handoff #51421446432 passed.
 
-## Current source slice
+## Active task
 
 - `trunk/user/rc/src/services.c`: telnetd detached-start handling now clears errno before `eval()`, captures/normalizes launcher failure before diagnostics, passes the primary error explicitly through failed startup and rollback paths, and restores it after cleanup logging.
 - `trunk/user/rc/src/service_start_status.h` adds the errno normalization helper. `trunk/user/rc/src/tests/service_start_status.c` covers primary errno and positive-status/EIO fallback.
@@ -37,4 +37,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 1. Fetch live `main`; poll Actions for f6ea4eb and this checker correction. Verify telnetd lifecycle checker, optional-daemon/process-lifecycle checkers, AI handoff validator and XY-C1 Build/TRX/artifact. Diagnose any failing step from the exact job log.
 2. Continue a distinct caller-backed path in the P1 RC/PID 1 startup-result queue. WDS/APCLI/DBDC, procfs inventory and already reviewed service-lifecycle surfaces are closed unless new evidence appears.
 3. Keep each source change, regression, checker/workflow integration, dev log and checkpoint in one complete atomic tree/commit.
+
+Before context exhaustion, record the exact live main SHA, terminal or pending Actions evidence, remaining verification boundary and the first concrete task for the next GPT.
 

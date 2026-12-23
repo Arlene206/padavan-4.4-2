@@ -1,3 +1,12 @@
+## 2026-12-23 — Complete exact handoff heading and atomic-main wording
+
+- AI handoff run #51424236731 on 4c6eea6 passed the mandatory checkpoint phrase, then rejected the handoff because it used “one atomic commit” rather than the required exact “one atomic main commit” phrase.
+- Restore the exact heading expected by the validator (`## Active task`) and explicitly record the end-of-session source-SHA/Actions/next-task checkpoint.
+- The 4c6eea6 process-lifecycle regression #51424236470 was still running at the last inspection; its corrected optional-daemon checker has not yet produced a terminal result.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Update optional-daemon contract for telnetd primary errno propagation
 
 - The process-lifecycle regression on c7daa60 failed late in `scripts/check_optional_app_start_status.py`: this third source-contract checker still referenced the old telnetd recovery signature and four old recovery-call forms. Earlier process scanner, procfs and daemon readiness regressions in that job completed successfully.
