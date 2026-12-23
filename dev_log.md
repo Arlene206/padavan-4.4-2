@@ -1,3 +1,12 @@
+## 2026-12-23 — Correct PCP endpoint test's unchanged-pointer expectation
+
+- Exact c680b214 config run #51413712900 passed the new shared helper's unspecified IPv4/IPv6 endpoint tests, then failed the production PCP PEER caller harness at an incorrect assertion. The test expected info.ext_ip == &info.ext_ip_storage, but the established init_info() fixture sets info.ext_ip = suggested; production rejection correctly leaves the original pointer unchanged.
+- Corrected the integration assertion to verify info.ext_ip == &suggested, the original suggested port remains intact, and the pointed-to address bytes remain unchanged. The production caller still must return CANNOT_PROVIDE_EXTERNAL/EADDRNOTAVAIL without invoking the firewall callback.
+- Exact c680b214 nft callback #51413712903 and XY-C1 #51413712651 were IN_PROGRESS at last poll; this corrected harness has not yet run in Actions.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject unspecified PCP PEER conntrack addresses
 
 - A conntrack reply may contain a present address attribute whose value is the unspecified endpoint (IPv4 0.0.0.0 or IPv6 ::). Presence checking alone treats this as a usable translated external endpoint; publishing it in a PCP PEER response would advertise a non-routable endpoint and could lead to an unusable mapping.

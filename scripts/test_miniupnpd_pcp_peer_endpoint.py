@@ -462,9 +462,9 @@ static void test_unspecified_conntrack_external_address_fails_closed(void)
     assert(CreatePCPPeer_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
     assert(errno == EADDRNOTAVAIL);
     assert(mock_conntrack_calls == 1 && mock_add_calls == 0);
-    assert(info.ext_ip == &info.ext_ip_storage);
+    assert(info.ext_ip == &suggested);
     assert(info.ext_port == 32005);
-    assert(memcmp(&info.ext_ip_storage, &suggested, sizeof(suggested)) == 0);
+    assert(memcmp(info.ext_ip, &suggested, sizeof(suggested)) == 0);
 }
 
 static void test_zero_suggested_port_uses_internal_port_on_clean_miss(void)
