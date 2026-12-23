@@ -1,3 +1,14 @@
+## 2026-12-23 — Preserve the SIT endpoint route until tunnel deletion succeeds
+
+- Production fix `e41bf05798564b6dcfa8a7daa3c64b6df70ba598`: `start_sit_tunnel()` no longer deletes its owned IPv4 endpoint route before attempting to remove the old SIT tunnel. A failed tunnel deletion now leaves the existing tunnel, route and ownership record intact for retry; if the tunnel is already absent, orphan cleanup remains available.
+- Regression checker #51434224985 initially failed on a call-count assertion that matched both the function call and a comment; test-only `c38b9415fd97db298bbb9dc0c6cb75d4e02be9da` tightened it to count the call statement. WAN DHCP #51434224219 and WAN route #51434224301 initially failed on stale route-before-tunnel-delete assumptions. Commit `304643df92cad5e53777545e961d920b3eec0064` updated those checks to require presence probe → tunnel deletion → owned route cleanup → new tunnel creation.
+- Exact follow-up checks on `304643d`: WAN route #51434702708 PASS, WAN DHCP callback #51434702678 PASS, HTTPD #51434702714 PASS, AI handoff #51434702850 PASS, workflow-size guard #51434702762 PASS. IPv6 service-type #51434468721 PASS on `c38b941`.
+- XY-C1 firmware validation #51434224345 for source `e41bf05` remains IN_PROGRESS; latest observed Build step 55 remained running, with TRX verification step 56 and artifact upload step 57 pending. No firmware artifact or physical-router result is claimed.
+- Related completed work this period: MAN NVRAM snapshot teardown fail-closed (`a8b361a`); disabled IPv6 cleanup delegated through WAN callbacks (`ecb912f`, `a5a7caf`); PCP MAP NAT response keeps the selected external port (`29989b6`, with final exact-head MiniUPnP config #51433529519 and nft callback #51433529620 PASS).
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Restore the end-of-session handoff checkpoint required by CI
 
 - The AI handoff workflow for parent `a850159131e5039b0e9246de1e6926acbab77678` failed because `SESSION_HANDOFF.md` omitted the exact required `Before context exhaustion` checkpoint phrase. The mandatory checkpoint heading and primary phrase are present; restore the final checkpoint requirement without changing source files.
