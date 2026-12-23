@@ -9,9 +9,9 @@ SOURCE = (BASE / "netfilter_nft/nftnlrdr_misc.c").read_text()
 POLICY = (BASE / "netfilter_nft/nftnlrdr_rule_policy.h").read_text()
 EXPR_POLICY = (BASE / "netfilter_nft/nftnlrdr_expr_policy.h").read_text()
 BUILDER_POLICY = (BASE / "netfilter_nft/nftnlrdr_builder_policy.h").read_text()
-assert "struct nft_rule *\\nstruct nft_rule *\\nrule_set_dnat(" not in SOURCE
-assert "struct nft_rule *\\nstruct nft_rule *\\nrule_set_filter(" not in SOURCE
-assert "struct nft_rule *\\nstruct nft_rule *\\nrule_set_snat(" not in SOURCE
+assert "struct nft_rule *\nstruct nft_rule *\nrule_set_dnat(" not in SOURCE
+assert "struct nft_rule *\nstruct nft_rule *\nrule_set_filter(" not in SOURCE
+assert "struct nft_rule *\nstruct nft_rule *\nrule_set_snat(" not in SOURCE
 
 
 def function_body(source, signature):
