@@ -35,6 +35,7 @@ for unsafe in ("atoi(", "isspace(*", "isdigit(*", "while(isspace(", "while(isdig
 assert "upnppermissions_parse_uint(&p, 65535U" in POLICY
 assert "upnppermissions_parse_uint(&mask_cursor, 32U" in POLICY
 assert "isspace((unsigned char)" in POLICY
+assert "upnppermissions_ipv4_text_valid" in POLICY
 assert "parsed.mask.s_addr = prefix == 0" in POLICY
 assert "strchr(mask_text, '/') != NULL" in POLICY
 assert "*perm = parsed;" in POLICY

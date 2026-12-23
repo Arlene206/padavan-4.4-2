@@ -73,6 +73,22 @@ upnppermissions_parse_port_range(const char **cursor,
 	return 0;
 }
 
+/* Preserve inet_aton's legacy numeric/dotted syntax without accepting
+ * hexadecimal letters or other non-config token characters. */
+static inline int
+upnppermissions_ipv4_text_valid(const char *text)
+{
+	const unsigned char *p = (const unsigned char *)text;
+
+	if (p == NULL || *p == '\0')
+		return 0;
+	for (; *p != '\0'; p++) {
+		if ((*p < '0' || *p > '9') && *p != '.')
+			return 0;
+	}
+	return 1;
+}
+
 /* The caller's struct upnpperm is intentionally defined by
  * upnppermissions.h. Publish it only after the entire rule validates. */
 static inline int
@@ -136,10 +152,12 @@ upnppermissions_parse_policy_line(struct upnpperm *perm, const char *line)
 		mask_text = slash + 1;
 		if (*mask_text == '\0' || strchr(mask_text, '/') != NULL)
 			return -1;
-		if (inet_aton(address_token, &parsed.address) == 0)
+		if (!upnppermissions_ipv4_text_valid(address_token) ||
+		    inet_aton(address_token, &parsed.address) == 0)
 			return -1;
 		if (strchr(mask_text, '.') != NULL) {
-			if (inet_aton(mask_text, &parsed.mask) == 0)
+			if (!upnppermissions_ipv4_text_valid(mask_text) ||
+			    inet_aton(mask_text, &parsed.mask) == 0)
 				return -1;
 		} else {
 			const char *mask_cursor = mask_text;
@@ -153,7 +171,8 @@ upnppermissions_parse_policy_line(struct upnpperm *perm, const char *line)
 				: htonl(0xffffffffU << (32U - prefix));
 		}
 	} else {
-		if (inet_aton(address_token, &parsed.address) == 0)
+		if (!upnppermissions_ipv4_text_valid(address_token) ||
+		    inet_aton(address_token, &parsed.address) == 0)
 			return -1;
 		parsed.mask.s_addr = htonl(0xffffffffU);
 	}

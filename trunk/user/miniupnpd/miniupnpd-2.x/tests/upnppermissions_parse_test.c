@@ -24,7 +24,7 @@ expect_valid(const char *line, int type,
 
 	memset(&perm, 0, sizeof(perm));
 	assert(upnppermissions_parse_policy_line(&perm, line) == 0);
-	assert(perm.type == type);
+	assert((int)perm.type == type);
 	assert(perm.eport_min == eport_min);
 	assert(perm.eport_max == eport_max);
 	assert(perm.iport_min == iport_min);
@@ -43,12 +43,22 @@ expect_valid(const char *line, int type,
 static void
 expect_invalid_without_publication(const char *line)
 {
-	struct upnpperm perm, before;
+	struct upnpperm perm;
 
-	memset(&perm, 0x5a, sizeof(perm));
-	before = perm;
+	memset(&perm, 0, sizeof(perm));
+	perm.type = UPNPPERM_DENY;
+	perm.eport_min = 11;
+	perm.eport_max = 22;
+	perm.address.s_addr = htonl(0x01020304U);
+	perm.mask.s_addr = htonl(0xffffff00U);
+	perm.iport_min = 33;
+	perm.iport_max = 44;
 	assert(upnppermissions_parse_policy_line(&perm, line) == -1);
-	assert(memcmp(&perm, &before, sizeof(perm)) == 0);
+	assert(perm.type == UPNPPERM_DENY);
+	assert(perm.eport_min == 11 && perm.eport_max == 22);
+	assert(perm.address.s_addr == htonl(0x01020304U));
+	assert(perm.mask.s_addr == htonl(0xffffff00U));
+	assert(perm.iport_min == 33 && perm.iport_max == 44);
 }
 
 static void
@@ -95,6 +105,8 @@ test_invalid_prefix_and_address_values(void)
 	expect_invalid_without_publication("allow 80 192.0.2.1/24junk 80");
 	expect_invalid_without_publication("allow 80 192.0.2.1/24/8 80");
 	expect_invalid_without_publication("allow 80 192.0.2.999 80");
+	expect_invalid_without_publication("allow 80 0x7f000001 80");
+	expect_invalid_without_publication("allow 80 0x7f.0.0.1 80");
 	expect_invalid_without_publication("allow 80 192.0.2.1/255.255.0.999 80");
 }
 
@@ -118,9 +130,13 @@ test_high_bit_bytes_are_safe(void)
 	char digit_high_bit[] = { 'a', 'l', 'l', 'o', 'w', ' ', '8', '0',
 		' ', '1', '9', '2', '.', '0', '.', '2', '.', '1', ' ',
 		(char)0xff, '8', '0', '\0' };
+	char address_high_bit[] = { 'a', 'l', 'l', 'o', 'w', ' ', '8', '0',
+		' ', '1', '9', '2', '.', '0', '.', (char)0xff, '.', '1', ' ',
+		'8', '0', '\0' };
 
 	expect_invalid_without_publication(leading_high_bit);
 	expect_invalid_without_publication(digit_high_bit);
+	expect_invalid_without_publication(address_high_bit);
 }
 
 int

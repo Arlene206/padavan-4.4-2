@@ -1,3 +1,12 @@
+## 2026-12-23 — Repair permission parser regression build and consolidate tests
+
+- Exact-head MiniUPnP config run #51444965211 on 78d13d6839db899b266f13f329337db40eb45cf7 passed the existing config whitespace regression, then failed while compiling the new permission-policy harness: the anonymous enum was compared directly with an int under -Werror. No permission test executed on that SHA; this was a test compile failure, not a production-parser failure.
+- Fixed the enum comparison and replaced a whole-struct padding-sensitive memcmp assertion with explicit field checks for the no-partial-publication guarantee. Tightened IPv4 token validation to preserve the legacy numeric/dotted inet_aton syntax while refusing hexadecimal notation. Removed the duplicated alternate runner/checker left by the parallel parent commit and deduplicated workflow path filters/steps.
+- Parent main: 78d13d6839db899b266f13f329337db40eb45cf7. Fresh exact-head config workflow is required. Firmware build and physical-router validation are not claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Harden MiniUPnP permission rule numeric parsing
 
 - read_permission_line() accepted configuration-backed UPnP permission rules but used atoi() for ports and CIDR prefix fields, accepted valid numeric prefixes without checking complete tokens, and passed plain potentially signed char values to ctype. Numeric overflow could wrap port ranges; an empty or oversized CIDR prefix was accepted as zero/invalid data and could lead to an unsafe shift. A keyword such as allow80 was also not token-delimited.
