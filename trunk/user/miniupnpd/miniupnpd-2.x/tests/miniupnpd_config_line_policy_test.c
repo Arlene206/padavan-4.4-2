@@ -114,6 +114,75 @@ open_config_stream(struct config_stream_cookie *cookie)
 	return fopencookie(cookie, "r", functions);
 }
 
+
+static void
+test_config_read_line_handles_normal_and_final_lines(void)
+{
+	char buffer[8];
+	struct config_stream_cookie cookie = { "abc\\nxyz", 7, 0, 0, 0 };
+	FILE *stream = open_config_stream(&cookie);
+
+	assert(stream != NULL);
+	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 1);
+	assert(strcmp(buffer, "abc\\n") == 0);
+	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 1);
+	assert(strcmp(buffer, "xyz") == 0);
+	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 0);
+	assert(miniupnpd_config_finish_stream(stream) == 0);
+}
+
+static void
+test_config_read_line_accepts_exact_buffer_boundary(void)
+{
+	char buffer[8];
+	struct config_stream_cookie cookie = { "1234567\\n", 8, 0, 0, 0 };
+	FILE *stream = open_config_stream(&cookie);
+
+	assert(stream != NULL);
+	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 1);
+	assert(strcmp(buffer, "1234567") == 0);
+	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 0);
+	assert(miniupnpd_config_finish_stream(stream) == 0);
+}
+
+static void
+test_config_read_line_rejects_and_drains_overlong_input(void)
+{
+	char buffer[8];
+	struct config_stream_cookie cookie = { "12345678\\nok\\n", 12, 0, 0, 0 };
+	FILE *stream = open_config_stream(&cookie);
+
+	assert(stream != NULL);
+	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == -2);
+	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 1);
+	assert(strcmp(buffer, "ok\\n") == 0);
+	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 0);
+	assert(miniupnpd_config_finish_stream(stream) == 0);
+}
+
+static void
+test_config_read_line_reports_io_error(void)
+{
+	char buffer[8];
+	struct config_stream_cookie cookie = { "ok\\n", 3, 0, 1, 0 };
+	FILE *stream = open_config_stream(&cookie);
+
+	assert(stream != NULL);
+	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == 1);
+	assert(miniupnpd_config_read_line(stream, buffer, sizeof(buffer)) == -1);
+	assert(miniupnpd_config_finish_stream(stream) == -1);
+}
+
+static void
+test_config_read_line_rejects_invalid_arguments(void)
+{
+	char buffer[8];
+
+	assert(miniupnpd_config_read_line(NULL, buffer, sizeof(buffer)) == -1);
+	assert(miniupnpd_config_read_line(NULL, NULL, 8) == -1);
+	assert(miniupnpd_config_read_line(NULL, buffer, 1) == -1);
+}
+
 static void
 test_config_stream_finish_accepts_clean_eof(void)
 {
@@ -164,6 +233,11 @@ main(void)
 	test_empty_and_all_whitespace_lines();
 	test_key_value_whitespace_and_empty_key();
 	test_high_bit_bytes_are_safe_for_ctype();
+	test_config_read_line_handles_normal_and_final_lines();
+	test_config_read_line_accepts_exact_buffer_boundary();
+	test_config_read_line_rejects_and_drains_overlong_input();
+	test_config_read_line_reports_io_error();
+	test_config_read_line_rejects_invalid_arguments();
 	test_config_stream_finish_accepts_clean_eof();
 	test_config_stream_finish_rejects_read_error();
 	test_config_stream_finish_rejects_close_error();

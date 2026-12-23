@@ -1,3 +1,12 @@
+## 2026-12-23 — Reject truncated MiniUPnP config lines
+
+- `readoptionsfile()` used `fgets()` directly with a 1024-byte buffer. A longer physical line was silently split and its suffix parsed as an independent option or permission rule; a long comment could therefore expose a valid-looking directive from its tail. Added a bounded line reader that accepts normal, exact-buffer-boundary and final unterminated lines, drains and rejects an overlong line, and propagates mid-line I/O failures through the same cleanup path.
+- Added GNU `fopencookie` regression cases for normal/final lines, the exact boundary, overlong-line draining, read errors and invalid arguments; source checker enforces that production config reading uses this helper.
+- Prior allocation-failure correction `8e9e7d990f7f0e2e4bba14ecda1f4ab5cf6854a0` is currently under exact-SHA MiniUPnP config validation run #51442328759; re-fetch its final outcome. No firmware or hardware result is asserted.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Abort MiniUPnP config loading on allocation failure
 
 - `readoptionsfile()` logged allocation failures for permission rules, PCP DSCP entries, option descriptors and option-value storage but continued parsing and eventually returned success. That could silently apply an incomplete configuration, including an incomplete permission list. Every failed `realloc()` now exits the read loop, closes the stream, and routes through cleanup that discards all partial option/permission/DSCP state before returning failure.

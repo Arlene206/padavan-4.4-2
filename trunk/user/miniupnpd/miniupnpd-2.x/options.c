@@ -98,6 +98,7 @@ readoptionsfile(const char * fname)
 	char *value;
 	char *t;
 	int linenum = 0;
+	int line_status = 0;
 	unsigned int i;
 	enum upnpconfigoptions id;
 	size_t string_repo_len = 0;
@@ -123,7 +124,7 @@ readoptionsfile(const char * fname)
 		num_options = 0;
 	}
 
-	while(fgets(buffer, sizeof(buffer), hfile))
+	while((line_status = miniupnpd_config_read_line(hfile, buffer, sizeof(buffer))) > 0)
 	{
 		linenum++;
 		t = strchr(buffer, '\n');
@@ -267,9 +268,12 @@ readoptionsfile(const char * fname)
 	{
 		int stream_status = miniupnpd_config_finish_stream(hfile);
 
-		if(stream_status != 0 || allocation_failed)
+		if(stream_status != 0 || allocation_failed || line_status < 0)
 		{
-			if(stream_status != 0)
+			if(line_status == -2)
+				fprintf(stderr, "configuration line too long in file %s line %d\n",
+				        fname, linenum + 1);
+			else if(stream_status != 0 || line_status < 0)
 				fprintf(stderr, "I/O error reading configuration file %s\n", fname);
 			/* Discard options and permission entries accumulated before failure. */
 			freeoptions();
