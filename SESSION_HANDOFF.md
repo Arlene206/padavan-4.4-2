@@ -1,3 +1,8 @@
+## nft builder OOM exact SHA 6bebc692de66ccde4a2936d686bd635d4b08f189
+
+- CI: PASS. #51389600578 miniupnpd atomic configuration publication regression: miniupnpd-config-regression completed/success
+- Parent: 4d966c9550f77ad644c88986a319411884c8e94c; main at this check: d07d782a92e198e394194d0cf19e22682987b448.
+
 ## 2026-12-23 Lease replay errno isolation
 
 - Parent main: `6bebc692de66ccde4a2936d686bd635d4b08f189` (includes concurrent nft builder OOM commit); this atomic source/checker update: 6bebc692de66ccde4a2936d686bd635d4b08f189.
