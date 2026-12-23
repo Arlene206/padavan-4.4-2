@@ -1,3 +1,11 @@
+## 2026-12-23 — Correct delete_pinhole test extractor signature
+
+- The exact-head MiniUPnP config run `51464195717` reached the pinhole runner and failed before C compilation because its new source extractor searched for `delete_pinhole(unsigned short uid,`, while the production function has no trailing comma after its only parameter.
+- Corrected the source signature string. Production code was not implicated; the focused deletion-ownership test still needs execution on a fresh SHA.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Free IPv6 pinhole registry entries on deletion
 
 - The IPv6 netfilter backend allocated each registry entry in `prepare_pinhole_list_entry()`, but `delete_pinhole()` detached it with `LIST_REMOVE` on both successful firewall deletion and stale-rule cleanup without freeing the variable-sized record. Repeated Add/Delete cycles therefore leaked memory until daemon shutdown.

@@ -48,7 +48,7 @@ RELEASE_BODY = function_body(
     BACKEND_TEXT, "miniupnpd_pinhole_release_entry(struct pinhole_t *p)")
 RELEASE_COMPACT = " ".join(RELEASE_BODY.split())
 assert "LIST_REMOVE(p, entries); free(p);" in RELEASE_COMPACT
-DELETE_BODY = function_body(BACKEND_TEXT, "delete_pinhole(unsigned short uid,")
+DELETE_BODY = function_body(BACKEND_TEXT, "delete_pinhole(unsigned short uid)")
 DELETE_COMPACT = " ".join(DELETE_BODY.split())
 assert DELETE_COMPACT.count("miniupnpd_pinhole_release_entry(p);") == 2
 SHUTDOWN_BODY = function_body(BACKEND_TEXT, "shutdown_iptpinhole(void)")
