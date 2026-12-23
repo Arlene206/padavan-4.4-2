@@ -161,20 +161,47 @@ jobs:
           print(f"{target}: {define} selected; DBDC production path and regression present")
           PY
 
-      - name: Verify pinned udns upstream source uses HTTPS
+      - name: Verify mirrored udns source archive and SHA-256
         run: |
           python3 - <<'PY'
+          import hashlib
           import re
           from pathlib import Path
+          from urllib.request import urlopen
 
           source = Path("trunk/libs/libudns/Makefile").read_text()
-          url = re.search(r"^PKG_SOURCE_URL:=(\S+)\s*$", source, re.M)
+          name = re.search(r"^PKG_SOURCE:=(\S+)\s*$", source, re.M)
           digest = re.search(r"^PKG_HASH:=([0-9a-f]{64})\s*$", source, re.M)
-          assert url and url.group(1) == "https://www.corpit.ru/mjt/udns/", (
-              "udns downloads must use the upstream HTTPS endpoint"
+          expected_name = "udns_0.6.orig.tar.gz"
+          expected_hash = "696a2d0d518da985d975a65e11d166f3f57cdbd1d42376a0b85307f49601c6e8"
+          mirrors = (
+              "https://mirrors.mit.edu/debian/pool/main/u/udns/",
+              "https://deb.debian.org/debian/pool/main/u/udns/",
           )
-          assert digest, "udns source must keep its SHA-256 integrity pin"
-          print("udns upstream HTTPS endpoint and SHA-256 pin verified")
+          assert name and name.group(1) == expected_name, (
+              "udns package must use the mirrored Debian orig archive filename"
+          )
+          assert digest and digest.group(1) == expected_hash, (
+              "udns source SHA-256 pin changed unexpectedly"
+          )
+          for mirror in mirrors:
+              assert mirror in source, f"udns mirror missing from PKG_SOURCE_URL: {mirror}"
+
+          failures = []
+          for mirror in mirrors:
+              url = mirror + expected_name
+              try:
+                  with urlopen(url, timeout=30) as response:
+                      data = response.read()
+                  actual = hashlib.sha256(data).hexdigest()
+                  if actual != expected_hash:
+                      raise ValueError(f"SHA-256 mismatch: {actual}")
+                  print(f"udns archive verified from {url} ({len(data)} bytes)")
+                  break
+              except Exception as exc:
+                  failures.append(f"{url}: {exc}")
+          else:
+              raise SystemExit("No verified udns mirror available:\\n" + "\\n".join(failures))
           PY
 
       - name: Check optional firmware-update restore feature guards
