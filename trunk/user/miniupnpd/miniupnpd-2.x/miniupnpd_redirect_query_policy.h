@@ -33,6 +33,21 @@ miniupnpd_natpmp_redirect_result_is_retryable(int result)
 	return result == -2 || result == -4;
 }
 
+/*
+ * RFC 6886 section 3.4: a zero internal port deletes all mappings belonging
+ * to the requester for the requested opcode's protocol. It must never cross
+ * the UDP/TCP boundary. A nonzero internal port selects that exact mapping.
+ */
+static inline int
+miniupnpd_natpmp_delete_mapping_matches(int mapping_proto,
+                                        unsigned short mapping_iport,
+                                        int requested_proto,
+                                        unsigned short requested_iport)
+{
+	return mapping_proto == requested_proto &&
+	       (requested_iport == 0 || mapping_iport == requested_iport);
+}
+
 /* Two-phase NAT-PMP lifetime-zero deletion plan. */
 struct miniupnpd_natpmp_delete_entry
 {

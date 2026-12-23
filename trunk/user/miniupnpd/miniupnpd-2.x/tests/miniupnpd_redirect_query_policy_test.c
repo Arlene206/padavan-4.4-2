@@ -40,6 +40,30 @@ test_natpmp_redirect_retry_classification(void)
 }
 
 static void
+test_natpmp_delete_scope_matches_opcode_and_internal_port(void)
+{
+	/* A zero internal port deletes only the opcode's protocol. */
+	assert(miniupnpd_natpmp_delete_mapping_matches(
+		IPPROTO_UDP, 53, IPPROTO_UDP, 0));
+	assert(miniupnpd_natpmp_delete_mapping_matches(
+		IPPROTO_UDP, 65535, IPPROTO_UDP, 0));
+	assert(!miniupnpd_natpmp_delete_mapping_matches(
+		IPPROTO_TCP, 53, IPPROTO_UDP, 0));
+	assert(miniupnpd_natpmp_delete_mapping_matches(
+		IPPROTO_TCP, 443, IPPROTO_TCP, 0));
+	assert(!miniupnpd_natpmp_delete_mapping_matches(
+		IPPROTO_UDP, 443, IPPROTO_TCP, 0));
+
+	/* A nonzero internal port narrows deletion to the exact protocol/port. */
+	assert(miniupnpd_natpmp_delete_mapping_matches(
+		IPPROTO_TCP, 443, IPPROTO_TCP, 443));
+	assert(!miniupnpd_natpmp_delete_mapping_matches(
+		IPPROTO_TCP, 8443, IPPROTO_TCP, 443));
+	assert(!miniupnpd_natpmp_delete_mapping_matches(
+		IPPROTO_UDP, 443, IPPROTO_TCP, 443));
+}
+
+static void
 test_natpmp_delete_plan_grows_and_preserves_order(void)
 {
 	struct miniupnpd_natpmp_delete_plan plan;
@@ -80,6 +104,7 @@ main(void)
 	test_port_probe_is_three_state();
 	test_lookup_miss_is_distinct_from_backend_failure();
 	test_natpmp_redirect_retry_classification();
+	test_natpmp_delete_scope_matches_opcode_and_internal_port();
 	test_natpmp_delete_plan_grows_and_preserves_order();
 	test_natpmp_delete_plan_rejects_capacity_overflow();
 	puts("MiniUPnP redirect query and staged NAT-PMP delete policy: PASS");

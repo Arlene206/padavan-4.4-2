@@ -354,7 +354,8 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 					       index, proto2, eport2, iaddr2, iport2, desc);
 					if(0 == strcmp(iaddr2, senderaddrstr)
 					  && 0 == memcmp(desc, "NAT-PMP", 7)
-					  && ((iport == 0) || ((iport == iport2) && (proto == proto2)))) {
+					  && miniupnpd_natpmp_delete_mapping_matches(
+						  proto2, iport2, proto, iport)) {
 						if (miniupnpd_natpmp_delete_plan_append(&delete_plan, eport2, proto2) < 0) {
 							syslog(LOG_ERR, "NAT-PMP delete: could not stage mapping list: %s",
 							       strerror(errno ? errno : ENOMEM));

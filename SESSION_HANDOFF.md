@@ -1,3 +1,14 @@
+## 2026-12-23 NAT-PMP wildcard deletion protocol isolation
+
+- Parent main: `939439ec89de6a9b70e87b641ff7aa946e35b081`; this atomic source/test/checker commit: THIS COMMIT.
+- Found a protocol-scope defect in lifetime-zero NAT-PMP deletion. The selection predicate used `iport == 0 || (iport == iport2 && proto == proto2)`; with the RFC-defined all-mappings request (internal port zero), it matched both TCP and UDP records, even though opcode 1/2 identifies exactly one protocol. A client resetting its UDP mappings could therefore delete its TCP mappings too (and vice versa).
+- RFC 6886 §3.4 defines wildcard deletion as all mappings for that client of the opcode's protocol; a nonzero internal port narrows deletion to that exact mapping. Added a shared pure policy helper enforcing protocol equality unconditionally and internal-port wildcard only when requested port is zero.
+- NAT-PMP staged delete scanning now uses that helper. Added regression cases for UDP/TCP wildcard scope, exact-port deletion, wrong protocol and wrong internal port. Extended the existing redirect-query source checker; its existing config workflow already runs the C test/checker and path-filters all changed source/test/policy files.
+- Exact Actions for THIS COMMIT remain to be checked. Parent `939439ec89de6a9b70e87b641ff7aa946e35b081` had MiniUPnP config, nft callback, HTTPD, AI handoff, process inventory and NVRAM PASS; XY-C1 was still running at last poll.
+- Next: inspect exact-SHA config workflow and XY-C1 final state. Continue independent maintenance after the scoped deletion regression passes.
+
+---
+
 ## 2026-12-23 nft request socket errno isolation
 
 - Parent main: `c007fc4faf2a53b25e9bc7abbb5389ba6af5082c`; this atomic backend/checker commit: THIS COMMIT.
