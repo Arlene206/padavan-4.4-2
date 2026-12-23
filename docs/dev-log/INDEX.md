@@ -1,3 +1,10 @@
+## 2026-12-23 rolling-window rotation
+
+- [part-077.md](2026/12/part-077.md) — 101 complete records preserved verbatim in chronological order, from **2026-12-11 — Classify swap files by their deepest mounted filesystem** through **2026-12-23 — nftables native build and parser hardening**; 110111 UTF-8 bytes; Git blob `71e2935e36dfe1181902bbb33181bdd8a3fe6a75`.
+- The pre-rotation root `dev_log.md` contained 121 dated records (source blob `e806d912b36190815f36e38d15584d47788cfa6d`). The oldest 101 complete records are archived verbatim; root retains the newest 20.
+
+| `docs/dev-log/2026/12/part-077.md` | 101 | 2026-12-11 — Classify swap files by their deepest mounted filesystem → 2026-12-23 — nftables native build and parser hardening | 110111 | `71e2935e36dfe1181902bbb33181bdd8a3fe6a75` |
+
 ## 2026-12-11 rolling-window rotation
 
 - [part-076.md](2026/12/part-076.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-10 — Harden Samba patch-failure regression fixture** through **2026-12-11 — Close BCrelay daemon handshake and verify exact-source XY-C1 L3**; 94284 UTF-8 bytes; Git blob `152a56485cad68a431368b031c8013d9f40c437c`.
