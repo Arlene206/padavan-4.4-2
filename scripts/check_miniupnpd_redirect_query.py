@@ -162,8 +162,8 @@ specific_call = SOAP.index("r = upnp_get_redirection_infos(", specific_start)
 specific_error = SOAP.index("if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR", specific_call)
 specific_missing = SOAP.index("else if(r < 0)", specific_error)
 specific_status = SOAP[specific_error:specific_missing]
-assert specific_status.index("UPNP_REDIRECTION_INFO_BUFFER_ERROR") < len(specific_status)
-assert specific_status.index("UPNP_REDIRECTION_INFO_BACKEND_ERROR") < len(specific_status)
+assert "UPNP_REDIRECTION_INFO_BUFFER_ERROR" in specific_status
+assert "UPNP_REDIRECTION_INFO_BACKEND_ERROR" in specific_status
 
 list_start = SOAP.index("GetListOfPortMappings(struct upnphttp")
 list_call = SOAP.index("r = upnp_get_redirection_infos(port_list[i]", list_start)
