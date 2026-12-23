@@ -691,6 +691,18 @@ jobs:
           assert commit_call < pinhole_append.index("ip6tc_free(h);", commit_call) < pinhole_append.index("return 0;", commit_call)
           assert "if (!match)" in pinhole_match
           assert "if (!target)" in pinhole_target
+          assert "miniupnpd_pinhole_copy_description(desc, desc_len" in pinhole_find
+          assert "miniupnpd_pinhole_copy_description(desc, desclen" in pinhole_info
+          assert "strncpy(desc, p->desc" not in pinhole_find
+          assert "strncpy(desc, p->desc" not in pinhole_info
+          assert pinhole_info.index("miniupnpd_pinhole_copy_description") < pinhole_info.index("if(rem_host")
+          assert "miniupnpd_pinhole_copy_description" in pinhole_policy
+          assert "capacity <= 0" in pinhole_policy
+          assert "destination[copy_length] = '\\0';" in pinhole_policy
+          assert "test_description_copy_truncates_and_terminates" in pinhole_test
+          assert "test_description_copy_exact_fit_and_small_capacity" in pinhole_test
+          assert "test_description_copy_rejects_invalid_capacity_without_writing" in pinhole_test
+          assert "test_description_copy_rejects_null_arguments" in pinhole_test
           assert "miniupnpd_pinhole_reset_counters(packets, bytes);" in pinhole_info
           counter_init = pinhole_info.index("miniupnpd_pinhole_reset_counters(packets, bytes);")
           assert counter_init < pinhole_info.index('h = ip6tc_init("filter");')

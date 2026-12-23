@@ -353,8 +353,10 @@ find_pinhole(const char * ifname,
 		    (0 == memcmp(&saddr, &p->saddr, sizeof(saddr))) &&
 		    (int_port == p->dport) &&
 		    (0 == memcmp(&daddr, &p->daddr, sizeof(daddr)))) {
-			if (desc)
-				strncpy(desc, p->desc, desc_len);
+			if (desc &&
+			    miniupnpd_pinhole_copy_description(desc, desc_len,
+			                                       p->desc) != 0)
+				return -1;
 			if (timestamp)
 				*timestamp = p->timestamp;
 			return (int)p->uid;
@@ -452,6 +454,9 @@ get_pinhole_info(unsigned short uid,
 	p = get_pinhole(uid);
 	if(!p)
 		return -2;	/* Not found */
+	if (desc &&
+	    miniupnpd_pinhole_copy_description(desc, desclen, p->desc) != 0)
+		return -1;
 	if(rem_host && (rem_host[0] != '\0')) {
 		if(inet_ntop(AF_INET6, &p->saddr, rem_host, rem_hostlen) == NULL)
 			return -1;
@@ -468,8 +473,6 @@ get_pinhole_info(unsigned short uid,
 		*proto = p->proto;
 	if(timestamp)
 		*timestamp = p->timestamp;
-	if (desc)
-		strncpy(desc, p->desc, desclen);
 	if(packets || bytes) {
 		/* A registry entry can outlive its firewall rule. */
 		miniupnpd_pinhole_reset_counters(packets, bytes);

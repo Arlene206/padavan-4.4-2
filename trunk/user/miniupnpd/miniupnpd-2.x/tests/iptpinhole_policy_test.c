@@ -166,6 +166,81 @@ test_internal_client_validation(void)
 	assert(miniupnpd_pinhole_parse_internal_ipv6("2001:db8::1", NULL) == -1);
 }
 
+
+static void
+test_description_copy_truncates_and_terminates(void)
+{
+	struct {
+		unsigned char before;
+		char text[5];
+		unsigned char after;
+	} guarded;
+	memset(&guarded, 0xa5, sizeof(guarded));
+	assert(miniupnpd_pinhole_copy_description(guarded.text,
+	                                          sizeof(guarded.text),
+	                                          "abcdef") == 0);
+	assert(memcmp(guarded.text, "abcd\\0", sizeof(guarded.text)) == 0);
+	assert(guarded.before == 0xa5);
+	assert(guarded.after == 0xa5);
+}
+
+static void
+test_description_copy_exact_fit_and_small_capacity(void)
+{
+	struct {
+		unsigned char before;
+		char text[6];
+		unsigned char after;
+	} guarded;
+	memset(&guarded, 0x5a, sizeof(guarded));
+	assert(miniupnpd_pinhole_copy_description(guarded.text,
+	                                          sizeof(guarded.text),
+	                                          "hello") == 0);
+	assert(strcmp(guarded.text, "hello") == 0);
+	assert(guarded.before == 0x5a);
+	assert(guarded.after == 0x5a);
+
+	memset(guarded.text, 0xa5, sizeof(guarded.text));
+	assert(miniupnpd_pinhole_copy_description(guarded.text, 1, "x") == 0);
+	assert(guarded.text[0] == '\\0');
+	assert(guarded.after == 0x5a);
+}
+
+static void
+test_description_copy_rejects_invalid_capacity_without_writing(void)
+{
+	char output[6];
+	char original[sizeof(output)];
+	memset(output, 0x3c, sizeof(output));
+	memcpy(original, output, sizeof(output));
+
+	errno = 0;
+	assert(miniupnpd_pinhole_copy_description(output, 0, "description") == -1);
+	assert(errno == EINVAL);
+	assert(memcmp(output, original, sizeof(output)) == 0);
+
+	errno = 0;
+	assert(miniupnpd_pinhole_copy_description(output, -1, "description") == -1);
+	assert(errno == EINVAL);
+	assert(memcmp(output, original, sizeof(output)) == 0);
+}
+
+static void
+test_description_copy_rejects_null_arguments(void)
+{
+	char output[4] = { 'x', 'x', 'x', 'x' };
+	errno = 0;
+	assert(miniupnpd_pinhole_copy_description(NULL, sizeof(output),
+	                                          "test") == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(miniupnpd_pinhole_copy_description(output, sizeof(output),
+	                                          NULL) == -1);
+	assert(errno == EINVAL);
+	assert(memcmp(output, "xxxx", sizeof(output)) == 0);
+}
+
+
 static void
 test_pinhole_counter_defaults(void)
 {
@@ -195,6 +270,10 @@ main(void)
 	test_specific_remote_host();
 	test_invalid_remote_host();
 	test_internal_client_validation();
+	test_description_copy_truncates_and_terminates();
+	test_description_copy_exact_fit_and_small_capacity();
+	test_description_copy_rejects_invalid_capacity_without_writing();
+	test_description_copy_rejects_null_arguments();
 	test_pinhole_counter_defaults();
 	puts("MiniUPnP IPv6 pinhole and counter policy: PASS");
 	return 0;

@@ -80,6 +80,33 @@ miniupnpd_pinhole_parse_internal_ipv6(const char *text,
 	return 0;
 }
 
+
+/*
+ * Copy a pinhole description into a caller-sized buffer.  The public APIs
+ * use signed capacities, so reject non-positive values before converting to
+ * size_t.  Truncation is allowed, but the output is always NUL-terminated.
+ */
+static inline int
+miniupnpd_pinhole_copy_description(char *destination, int capacity,
+                                    const char *source)
+{
+	size_t source_length;
+	size_t copy_length;
+
+	if (!destination || !source || capacity <= 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	source_length = strlen(source);
+	copy_length = source_length;
+	if (copy_length >= (size_t)capacity)
+		copy_length = (size_t)capacity - 1;
+	if (copy_length > 0)
+		memcpy(destination, source, copy_length);
+	destination[copy_length] = '\0';
+	return 0;
+}
+
 /* A registry entry may outlive its firewall rule; absent counters are zero. */
 static inline void
 miniupnpd_pinhole_reset_counters(u_int64_t *packets, u_int64_t *bytes)

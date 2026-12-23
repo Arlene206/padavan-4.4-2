@@ -1,3 +1,13 @@
+## 2026-12-23 — Make IPv6 pinhole description copies length-safe
+
+- `find_pinhole()` and `get_pinhole_info()` accepted signed caller capacities and passed them directly to `strncpy()`. Negative lengths converted to very large `size_t` values, while descriptions filling the destination exactly could be returned without a terminating NUL.
+- Added `miniupnpd_pinhole_copy_description()`: NULL pointers and non-positive capacities fail with `EINVAL` before writes; truncation remains compatible but always ends in NUL. Both production lookup paths now use the helper, and `get_pinhole_info()` validates/copies the optional description before touching other outputs.
+- Extended the GNU89 ASan/UBSan policy test for truncation, exact fit, one-byte capacity, zero/negative lengths, NULL arguments and guard bytes. The workflow source contract pins both call sites and their error handling.
+- Parent main: `80590dec273e4efbd234a74b28e456a0e2fe795b`. Exact-SHA MiniUPnP regression and XY-C1 target validation are required; no new run result is claimed yet.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Refresh cross-session development handoff
 
 - Replaced the stale active-task checkpoint with the live `main` baseline `1563a4275c39ce3911a7c8ad0d2cccb7e10a9408`, recorded the frozen backup-branch SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`, and embedded the Actions snapshot returned for that exact production SHA.
