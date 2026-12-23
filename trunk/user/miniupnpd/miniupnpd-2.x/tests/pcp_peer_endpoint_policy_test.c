@@ -88,6 +88,41 @@ test_zero_conntrack_ports_fail_without_output_changes(void)
 }
 
 static void
+test_unspecified_conntrack_addresses_fail_without_output_changes(void)
+{
+	struct sockaddr_storage source;
+	struct sockaddr_in *source4 = (struct sockaddr_in *)&source;
+	struct sockaddr_in6 *source6 = (struct sockaddr_in6 *)&source;
+	struct in6_addr external_address;
+	uint16_t external_port = 1234;
+
+	memset(&source, 0, sizeof(source));
+	source4->sin_family = AF_INET;
+	assert(inet_pton(AF_INET, "0.0.0.0", &source4->sin_addr) == 1);
+	source4->sin_port = htons(45678);
+	memset(&external_address, 0x5a, sizeof(external_address));
+	errno = 0;
+	assert(miniupnpd_pcp_peer_copy_external_endpoint(
+		&source, &external_address, &external_port) == -1);
+	assert(errno == EADDRNOTAVAIL);
+	assert(external_address.s6_addr[0] == 0x5a);
+	assert(external_port == 1234);
+
+	memset(&source, 0, sizeof(source));
+	source6->sin6_family = AF_INET6;
+	assert(inet_pton(AF_INET6, "::", &source6->sin6_addr) == 1);
+	source6->sin6_port = htons(54321);
+	memset(&external_address, 0x6b, sizeof(external_address));
+	external_port = 4321;
+	errno = 0;
+	assert(miniupnpd_pcp_peer_copy_external_endpoint(
+		&source, &external_address, &external_port) == -1);
+	assert(errno == EADDRNOTAVAIL);
+	assert(external_address.s6_addr[0] == 0x6b);
+	assert(external_port == 4321);
+}
+
+static void
 test_invalid_family_and_null_arguments_fail_without_output_changes(void)
 {
 	struct sockaddr_storage source;
@@ -125,6 +160,7 @@ main(void)
 	test_ipv4_conntrack_endpoint_is_mapped_for_pcp();
 	test_ipv6_conntrack_endpoint_is_preserved();
 	test_zero_conntrack_ports_fail_without_output_changes();
+	test_unspecified_conntrack_addresses_fail_without_output_changes();
 	test_invalid_family_and_null_arguments_fail_without_output_changes();
 	puts("MiniUPnP PCP PEER conntrack endpoint projection: PASS");
 	return 0;

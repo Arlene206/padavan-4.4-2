@@ -1,3 +1,13 @@
+## 2026-12-23 — Reject unspecified PCP PEER conntrack addresses
+
+- A conntrack reply may contain a present address attribute whose value is the unspecified endpoint (IPv4 0.0.0.0 or IPv6 ::). Presence checking alone treats this as a usable translated external endpoint; publishing it in a PCP PEER response would advertise a non-routable endpoint and could lead to an unusable mapping.
+- The common endpoint copier now rejects INADDR_ANY and IN6_IS_ADDR_UNSPECIFIED() with EADDRNOTAVAIL before modifying either the response address or port.
+- Added helper tests for IPv4 0.0.0.0 and IPv6 :: with nonzero ports; both assert outputs remain unchanged. Added an actual production CreatePCPPeer_NAT() integration case for a conntrack hit returning 0.0.0.0:45678; it must return PCP_ERR_CANNOT_PROVIDE_EXTERNAL/EADDRNOTAVAIL, preserve the suggested response tuple, and not call the firewall backend. Static checker requires both new family guards and runtime cases.
+- Exact 632ecc54 config #51413143221 PASS and nft callback #51413143317 PASS. The latter ran both production conntrack reply callback tests and built the full native nftables target. Exact 9ef7ba17 firmware cross-build #51411348016 PASS with artifact #17696087355; no device test claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Make conntrack attribute checker whitespace-insensitive
 
 - Exact 1f835377 config #51412770138 and nft callback #51412770160 both stopped at scripts/check_miniupnpd_pcp_peer_conntrack.py because its new assertion expected the C token sequence nfct_get_attr(ct, ATTR_...) on a single line. The production source deliberately wraps the arguments across lines, so this was a checker formatting bug, not a compile/runtime defect.

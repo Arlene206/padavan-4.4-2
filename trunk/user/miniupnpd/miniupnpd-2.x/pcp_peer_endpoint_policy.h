@@ -28,6 +28,10 @@ miniupnpd_pcp_peer_copy_external_endpoint(
 			(const struct sockaddr_in *)source;
 		uint16_t translated_port = ntohs(source4->sin_port);
 
+		if (source4->sin_addr.s_addr == INADDR_ANY) {
+			errno = EADDRNOTAVAIL;
+			return -1;
+		}
 		if (translated_port == 0) {
 			errno = EINVAL;
 			return -1;
@@ -47,6 +51,10 @@ miniupnpd_pcp_peer_copy_external_endpoint(
 			(const struct sockaddr_in6 *)source;
 		uint16_t translated_port = ntohs(source6->sin6_port);
 
+		if (IN6_IS_ADDR_UNSPECIFIED(&source6->sin6_addr)) {
+			errno = EADDRNOTAVAIL;
+			return -1;
+		}
 		if (translated_port == 0) {
 			errno = EINVAL;
 			return -1;

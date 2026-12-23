@@ -93,6 +93,12 @@ assert "external_address->s6_addr[11] = 0xff;" in ENDPOINT_POLICY
 assert "uint16_t translated_port = ntohs(source4->sin_port);" in ENDPOINT_POLICY
 assert "uint16_t translated_port = ntohs(source6->sin6_port);" in ENDPOINT_POLICY
 assert ENDPOINT_POLICY.count("if (translated_port == 0)") == 2
+assert "source4->sin_addr.s_addr == INADDR_ANY" in ENDPOINT_POLICY
+assert "IN6_IS_ADDR_UNSPECIFIED(&source6->sin6_addr)" in ENDPOINT_POLICY
+assert "test_unspecified_conntrack_addresses_fail_without_output_changes" in ENDPOINT_TEST
+assert "test_unspecified_conntrack_external_address_fails_closed" in (
+    ROOT / "scripts/test_miniupnpd_pcp_peer_endpoint.py"
+).read_text()
 assert ENDPOINT_POLICY.count("errno = EINVAL;") >= 3
 assert "*external_port = translated_port;" in ENDPOINT_POLICY
 assert "test_zero_conntrack_ports_fail_without_output_changes" in ENDPOINT_TEST

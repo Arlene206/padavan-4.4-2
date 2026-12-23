@@ -440,6 +440,33 @@ static void test_zero_conntrack_external_port_fails_closed(void)
     assert(info.ext_ip == &suggested && info.ext_port == 32004);
 }
 
+static void test_unspecified_conntrack_external_address_fails_closed(void)
+{
+    struct in6_addr internal, peer, suggested;
+    struct sockaddr_in *external4;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 32005);
+
+    reset_mocks();
+    mock_conntrack_result = 1;
+    external4 = (struct sockaddr_in *)&mock_conntrack_endpoint;
+    external4->sin_family = AF_INET;
+    assert(inet_pton(AF_INET, "0.0.0.0", &external4->sin_addr) == 1);
+    external4->sin_port = htons(45678);
+
+    errno = 0;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
+    assert(errno == EADDRNOTAVAIL);
+    assert(mock_conntrack_calls == 1 && mock_add_calls == 0);
+    assert(info.ext_ip == &info.ext_ip_storage);
+    assert(info.ext_port == 32005);
+    assert(memcmp(&info.ext_ip_storage, &suggested, sizeof(suggested)) == 0);
+}
+
 static void test_zero_suggested_port_uses_internal_port_on_clean_miss(void)
 {
     struct in6_addr internal, peer, suggested;
@@ -470,6 +497,7 @@ int main(void)
     test_conntrack_error_and_invalid_results_fail_closed();
     test_unsupported_conntrack_family_is_rejected();
     test_zero_conntrack_external_port_fails_closed();
+    test_unspecified_conntrack_external_address_fails_closed();
     test_zero_suggested_port_uses_internal_port_on_clean_miss();
     puts("MiniUPnP production PCP PEER conntrack endpoint integration: PASS");
     return 0;
