@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
 SOURCE = (BASE / "netfilter_nft/nftnlrdr_misc.c").read_text()
 NFT_RDR_SOURCE = (BASE / "netfilter_nft/nftnlrdr.c").read_text()
+NFT_MAKEFILE = (BASE / "Makefile.linux_nft").read_text()
 POLICY = (BASE / "netfilter_nft/nftnlrdr_rule_policy.h").read_text()
 EXPR_POLICY = (BASE / "netfilter_nft/nftnlrdr_expr_policy.h").read_text()
 BUILDER_POLICY = (BASE / "netfilter_nft/nftnlrdr_builder_policy.h").read_text()
@@ -196,5 +197,32 @@ assert "errno = EOPNOTSUPP;" in dscp_stub
 assert 'syslog(LOG_ERR, "add_peer_dscp_rule2: not supported")' in dscp_stub
 assert "return -1;" in dscp_stub
 assert "return 0;" not in dscp_stub
+
+
+# Header-only policy changes must rebuild the nft objects that include them.
+make_lines = NFT_MAKEFILE.splitlines()
+for target, dependencies in (
+    ("netfilter_nft/nftnlrdr.o:", (
+        "netfilter_nft/nftnlrdr_misc.h",
+        "netfilter_nft/nftnlrdr_output_policy.h",
+        "netfilter_nft/nftnlrdr_lookup_policy.h",
+        "netfilter_nft/nftnlrdr_timestamp_policy.h",
+        "../netfilter/iptcrdr_capacity_policy.h",
+    )),
+    ("netfilter_nft/nftnlrdr_misc.o:", (
+        "netfilter_nft/nftnlrdr_misc.h",
+        "netfilter_nft/nftnlrdr_compat.h",
+        "netfilter_nft/nftnlrdr_cache_policy.h",
+        "netfilter_nft/nftnlrdr_rule_policy.h",
+        "netfilter_nft/nftnlrdr_expr_policy.h",
+        "netfilter_nft/nftnlrdr_builder_policy.h",
+        "netfilter_nft/nftnlrdr_lookup_policy.h",
+    )),
+):
+    target_lines = [line for line in make_lines if line.startswith(target)]
+    for dependency in dependencies:
+        assert any(dependency in line for line in target_lines), (
+            f"{target} must depend on {dependency}"
+        )
 
 print("MiniUPnP nftables rule callback ownership and expression validation source contract: PASS")

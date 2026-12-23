@@ -217,6 +217,18 @@ linux/getroute.o: getroute.h upnputils.h
 netfilter_nft/nftnlrdr.o: macros.h config.h netfilter_nft/nftnlrdr.h commonrdr.h
 netfilter_nft/nftnlrdr.o: config.h upnpglobalvars.h upnppermissions.h
 netfilter_nft/nftnlrdr.o: miniupnpdtypes.h
+netfilter_nft/nftnlrdr.o: netfilter_nft/nftnlrdr_misc.h
+netfilter_nft/nftnlrdr.o: netfilter_nft/nftnlrdr_output_policy.h
+netfilter_nft/nftnlrdr.o: netfilter_nft/nftnlrdr_lookup_policy.h
+netfilter_nft/nftnlrdr.o: netfilter_nft/nftnlrdr_timestamp_policy.h
+netfilter_nft/nftnlrdr.o: ../netfilter/iptcrdr_capacity_policy.h
+netfilter_nft/nftnlrdr_misc.o: macros.h config.h upnpglobalvars.h
+netfilter_nft/nftnlrdr_misc.o: netfilter_nft/nftnlrdr_misc.h netfilter_nft/nftnlrdr_compat.h
+netfilter_nft/nftnlrdr_misc.o: netfilter_nft/nftnlrdr_cache_policy.h
+netfilter_nft/nftnlrdr_misc.o: netfilter_nft/nftnlrdr_rule_policy.h
+netfilter_nft/nftnlrdr_misc.o: netfilter_nft/nftnlrdr_expr_policy.h
+netfilter_nft/nftnlrdr_misc.o: netfilter_nft/nftnlrdr_builder_policy.h
+netfilter_nft/nftnlrdr_misc.o: netfilter_nft/nftnlrdr_lookup_policy.h
 netfilter_nft/iptpinhole.o: config.h netfilter_nft/iptpinhole.h upnpglobalvars.h
 netfilter_nft/iptpinhole.o: upnppermissions.h config.h miniupnpdtypes.h
 testupnpdescgen.o: macros.h config.h upnpdescgen.h upnpdescstrings.h
