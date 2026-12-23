@@ -167,8 +167,9 @@ add_peer_dscp_rule2(const char * ifname,
 	UNUSED(ifname); UNUSED(rhost); UNUSED(rport); 
 	UNUSED(dscp); UNUSED(iaddr); UNUSED(iport); UNUSED(proto);
 	UNUSED(desc); UNUSED(timestamp);
+	errno = EOPNOTSUPP;
 	syslog(LOG_ERR, "add_peer_dscp_rule2: not supported");
-	return 0;
+	return -1;
 }
 
 /*

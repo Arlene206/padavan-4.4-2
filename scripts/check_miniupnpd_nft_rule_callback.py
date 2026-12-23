@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
 SOURCE = (BASE / "netfilter_nft/nftnlrdr_misc.c").read_text()
+NFT_RDR_SOURCE = (BASE / "netfilter_nft/nftnlrdr.c").read_text()
 POLICY = (BASE / "netfilter_nft/nftnlrdr_rule_policy.h").read_text()
 EXPR_POLICY = (BASE / "netfilter_nft/nftnlrdr_expr_policy.h").read_text()
 BUILDER_POLICY = (BASE / "netfilter_nft/nftnlrdr_builder_policy.h").read_text()
@@ -183,5 +184,17 @@ for signature in (
     builder = " ".join(function_body(SOURCE, signature).split())
     assert "resolve_nft_ifindex(ifname, &if_idx)" in builder
     assert builder.index("resolve_nft_ifindex(ifname, &if_idx)") < builder.index("nft_rule_alloc()")
+
+
+# PCP FLOWP callers explicitly treat negative DSCP-rule results as failure.
+# Returning success here falsely advertises an unimplemented QoS mapping.
+dscp_stub = " ".join(function_body(
+    NFT_RDR_SOURCE,
+    "add_peer_dscp_rule2(const char * ifname,",
+).split())
+assert "errno = EOPNOTSUPP;" in dscp_stub
+assert 'syslog(LOG_ERR, "add_peer_dscp_rule2: not supported")' in dscp_stub
+assert "return -1;" in dscp_stub
+assert "return 0;" not in dscp_stub
 
 print("MiniUPnP nftables rule callback ownership and expression validation source contract: PASS")
