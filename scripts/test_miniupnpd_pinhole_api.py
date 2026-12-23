@@ -52,6 +52,7 @@ C = r"""
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <stdio.h>
+#include <stdarg.h>
 #include <string.h>
 #include <syslog.h>
 #define USE_NETFILTER 1
@@ -62,6 +63,25 @@ static unsigned int lease_seen, expiry_seen;
 static unsigned short port_seen;
 static int proto_seen;
 static char iface_seen[32];
+static int nonnull_remote_log_seen;
+static int wildcard_remote_log_seen;
+
+/* Capture the optional RemoteHost argument passed to the production log. */
+void syslog(int priority, const char *format, ...)
+{
+    va_list arguments;
+    const char *remote;
+    (void)priority;
+    if (strstr(format, "Pinhole for inbound traffic from [%s]") == NULL)
+        return;
+    va_start(arguments, format);
+    remote = va_arg(arguments, const char *);
+    assert(remote != NULL);
+    nonnull_remote_log_seen++;
+    if (strcmp(remote, "*") == 0)
+        wildcard_remote_log_seen++;
+    va_end(arguments);
+}
 
 int upnp_find_inboundpinhole(const char *, unsigned short, const char *,
                              unsigned short, int, char *, int, unsigned int *);
@@ -109,6 +129,8 @@ static void reset(void)
     find_result = -2; update_result = 0; add_result = 77; expiry_result = 0;
     lease_seen = expiry_seen = 0; port_seen = 0; proto_seen = 0;
     memset(iface_seen, 0, sizeof(iface_seen));
+    nonnull_remote_log_seen = 0;
+    wildcard_remote_log_seen = 0;
 }
 int main(void)
 {
@@ -121,6 +143,12 @@ int main(void)
     assert(upnp_add_inboundpinhole("::1", 0, "2001:db8::2", 80,
                                    IPPROTO_TCP, "test", 60, NULL) == -4);
     assert(finds == 0 && expiries == 0 && adds == 0);
+    reset();
+    find_result = 15;
+    assert(upnp_add_inboundpinhole(NULL, 1234, "2001:db8::2", 80,
+                                   IPPROTO_TCP, "test", 90, &uid) == 1);
+    assert(uid == 15 && finds == 1 && updates == 1 && adds == 0);
+    assert(nonnull_remote_log_seen == 1 && wildcard_remote_log_seen == 1);
     reset();
     find_result = 15;
     assert(upnp_add_inboundpinhole("::1", 1234, "2001:db8::2", 80,

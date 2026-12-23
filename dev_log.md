@@ -1,3 +1,11 @@
+## 2026-12-23 — Make wildcard pinhole duplicate logging NULL-safe
+
+- `raddr` is explicitly optional for wildcard IPv6 pinholes and the backend parser accepts NULL, but the existing-mapping branch passed it directly to a `%s` syslog conversion. A duplicate wildcard request therefore relied on undefined NULL-string formatting in the target libc.
+- The log now renders an absent RemoteHost as `*`, preserving wildcard semantics and avoiding NULL varargs. Extended the production-wrapper GNU89 ASan/UBSan harness with a syslog stub that asserts the formatted RemoteHost is non-NULL and records the wildcard marker when an existing wildcard mapping is updated.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Validate RemoteHost output capacity before reading buffer
 
 - A second pass over the same signed-capacity API found get_pinhole_info() inspected rem_host[0] before checking rem_hostlen. A caller can supply a non-NULL zero-capacity buffer, causing an out-of-bounds read before the checked formatter gets a chance to reject it.
