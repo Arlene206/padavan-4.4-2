@@ -105,7 +105,14 @@ typedef struct mock_iptc_handle *IPTC_HANDLE;
 struct ipt_tcp { uint16_t dpts[1]; };
 struct ipt_udp { uint16_t dpts[1]; };
 struct ipt_entry_match {
-    union { struct { char name[IPT_FUNCTION_MAXNAMELEN]; } user; } u;
+    union {
+        struct {
+            uint16_t match_size;
+            char name[IPT_FUNCTION_MAXNAMELEN];
+            uint8_t revision;
+        } user;
+        struct { uint16_t match_size; } kernel;
+    } u;
     unsigned char data[sizeof(struct ipt_tcp)];
 };
 struct ip_nat_multi_range {
@@ -179,9 +186,9 @@ static void set_redirect_rule(int index, unsigned short external_port,
     match = (struct ipt_entry_match *)&entry->elems;
     strcpy(match->u.user.name, protocol == IPPROTO_TCP ? "tcp" : "udp");
     if (protocol == IPPROTO_TCP)
-        ((struct ipt_tcp *)match->data)->dpts[0] = htons(external_port);
+        ((struct ipt_tcp *)match->data)->dpts[0] = external_port;
     else
-        ((struct ipt_udp *)match->data)->dpts[0] = htons(external_port);
+        ((struct ipt_udp *)match->data)->dpts[0] = external_port;
     target = (struct ipt_entry_target *)entry->target_storage;
     range = (struct ip_nat_multi_range *)&target->data[0];
     range->range[0].min_ip = htonl(0xc0000201U);

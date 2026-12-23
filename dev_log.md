@@ -1,3 +1,13 @@
+## 2026-12-23 — Match the IPTC mock fixture's production alignment and port representation
+
+- Exact fa92b43 MiniUPnP config run #51403629162 compiled the explicit function prototype, but the new runtime fixture triggered UBSan because the mock ipt_entry_match omitted the leading 16-bit match_size and trailing revision fields present in the production ABI. Its data array therefore began at an odd offset. The fixture also stored the external match port with htons(), while get_redirect_rule_by_index() returns the match field as stored.
+- Corrected the mock structure to include the real user/kernel union layout and aligned match data; the mock now stores external ports in host order. The production lookup code remains unchanged.
+- Earlier steps, including the original helper runtime test, passed before the indexed lookup assertion failed. Exact fa92b43 config #51403629162 is not green; the next exact-SHA run must validate both pointer/value handle variants under ASan/UBSan and continue the full job.
+- No firmware/TRX or physical-router result is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Avoid generated config.h dependency in indexed IPTC test harness
 
 - Exact 87f1237 and cc0f434 MiniUPnP config runs failed because the standalone indexed-getter mock caller had no declaration for get_redirect_rule_by_index(). The 254e89f follow-up included commonrdr.h, but exact config #51403273636 then failed because that public header imports generated config.h, which is absent outside the firmware configure/build.
