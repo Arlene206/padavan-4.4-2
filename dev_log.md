@@ -1,3 +1,10 @@
+## 2026-12-23 — Refresh cross-session execution checkpoint
+
+- Replaced the stale handoff that pointed the next session at the superseded 1563a4275c39ce3911a7c8ad0d2cccb7e10a9408 baseline. The new checkpoint records source baseline 09bcf1bb2038504d29483524d90688e2aeedbf9f, the frozen backup SHA, completed exact-head MiniUPnP regressions, the AI handoff validator failure being addressed, and the distinct SHA/status boundaries for the pending XY-C1 and NVRAM runs.
+- Added all checkpoint governance headings/phrases required by scripts/check_ai_handoff_docs.py; this is a consolidated docs-only commit, not a source-validation claim. Exact Actions on the resulting commit must be checked.
+- THIS COMMIT.
+
+---
 ## 2026-12-23 — Align pinhole output contract with checked IPv6 formatter
 
 - The exact-head MiniUPnP run `51459403662` passed the nftables RemoteHost regression and the expanded IPv6 pinhole policy test, then failed in its Python source contract because an older assertion still searched for the pre-refactor `if(rem_host` spelling after the checked formatter call had deliberately changed that branch to `if (rem_host && ...`.
