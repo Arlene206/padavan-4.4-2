@@ -1211,6 +1211,11 @@ rule_set_snat(uint8_t family, uint8_t proto,
 	uint32_t descr_len;
 	UNUSED(handle);
 
+	if (!miniupnpd_nft_protocol_is_supported(proto)) {
+		errno = EPROTONOSUPPORT;
+		return NULL;
+	}
+
 	r = nft_rule_alloc();
 	if (r == NULL) {
 		perror("OOM");
