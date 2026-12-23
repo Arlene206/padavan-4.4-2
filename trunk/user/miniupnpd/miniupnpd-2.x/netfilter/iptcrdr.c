@@ -628,7 +628,7 @@ get_peer_rule_by_index(int index,
 				if(iaddr && iaddrlen > 0) {
 					if(e->ip.src.s_addr) {
 						snprintip(iaddr, iaddrlen, ntohl(e->ip.src.s_addr));
-					} else if (iaddr != NULL && iaddrlen > 0) {
+					} else {
 						iaddr[0] = '\0';
 					}
 				}
