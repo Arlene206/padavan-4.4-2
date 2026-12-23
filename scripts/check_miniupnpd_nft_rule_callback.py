@@ -76,4 +76,68 @@ assert "r->packets = nft_rule_expr_get_u64(e, NFT_EXPR_CTR_PACKETS)" in counter
 assert "r->type = RULE_NAT;" in body
 assert "r->type = RULE_FILTER;" in body
 assert body.index("r->type = RULE_NAT;") < body.index("nft_rule_expr_iter_next(itr)")
+
+# Expression parsing must fail closed on malformed attributes and unsupported
+# expression kinds, rather than publishing a partially interpreted rule.
+expr_cb = " ".join(function_body(
+    SOURCE, "rule_expr_cb(struct nft_rule_expr *e, void *data)"
+).split())
+assert "result = parse_rule_cmp(e, r)" in expr_cb
+assert "result = parse_rule_nat(e, r)" in expr_cb
+assert "result = parse_rule_meta(e, r)" in expr_cb
+assert "result = parse_rule_counter(e, r)" in expr_cb
+assert "result = parse_rule_payload(e, r)" in expr_cb
+assert "result = parse_rule_immediate(e, r)" in expr_cb
+assert "if (result != 0)" in expr_cb
+assert "return MNL_CB_ERROR;" in expr_cb
+assert 'strcmp("cmp", attr_name)' in expr_cb
+
+expr_policy = " ".join(EXPR_POLICY.split())
+for supported_name in ("cmp", "nat", "meta", "counter", "payload", "immediate"):
+    assert f'strcmp(name, "{supported_name}") == 0' in expr_policy
+for unsupported_name in ("log", "notrack", "unknown"):
+    assert f'"{unsupported_name}"' not in expr_policy
+
+immediate = " ".join(function_body(
+    SOURCE, "parse_rule_immediate(struct nft_rule_expr *e, rule_t *r)"
+).split())
+assert "reg_len != sizeof(reg_val)" in immediate
+assert "reg_len != sizeof(reg_val16)" in immediate
+assert "memcpy(&reg_val, data, sizeof(reg_val))" in immediate
+assert "memcpy(&reg_val16, data, sizeof(reg_val16))" in immediate
+
+meta = " ".join(function_body(
+    SOURCE, "parse_rule_meta(struct nft_rule_expr *e, rule_t *r)"
+).split())
+assert "reg_type = RULE_REG_IIF" in meta
+assert "reg_type = RULE_REG_OIF" in meta
+cmp = " ".join(function_body(
+    SOURCE, "parse_rule_cmp(struct nft_rule_expr *e, rule_t *r)"
+).split())
+assert "r->egress_ifidx = ifindex" in cmp
+assert "memcpy(&r->rhost, data_val, sizeof(r->rhost))" in cmp
+assert "memcpy(address_pair, data_val, sizeof(address_pair))" in cmp
+
+payload = " ".join(function_body(
+    SOURCE, "parse_rule_payload(struct nft_rule_expr *e, rule_t *r)"
+).split())
+assert "if (regptr == NULL)" in payload
+assert "errno = EOPNOTSUPP" in payload
+
+nat = " ".join(function_body(
+    SOURCE, "parse_rule_nat(struct nft_rule_expr *e, rule_t *r)"
+).split())
+assert "addr_type == NULL" in nat and "proto_type == NULL" in nat
+assert "*addr_type != RULE_REG_IMM_VAL" in nat
+assert "*proto_type != RULE_REG_IMM_VAL" in nat
+assert "addr_min_reg != addr_max_reg || proto_min_reg != proto_max_reg" in nat
+
+nat_builder = " ".join(function_body(
+    SOURCE, "expr_add_nat(struct nft_rule *r, uint32_t t, uint32_t family,"
+).split())
+assert "nft_rule_expr_set_u32(e, NFT_EXPR_NAT_REG_PROTO_MIN, NFT_REG_2)" in nat_builder
+assert "nft_rule_expr_set_u32(e, NFT_EXPR_NAT_REG_PROTO_MAX, NFT_REG_2)" in nat_builder
+assert "nft_rule_expr_set_u16(e, NFT_EXPR_NAT_REG_PROTO_MIN" not in nat_builder
+assert "nft_rule_expr_set_u16(e, NFT_EXPR_NAT_REG_PROTO_MAX" not in nat_builder
+
 print("MiniUPnP nftables rule callback ownership and expression validation source contract: PASS")

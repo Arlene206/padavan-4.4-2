@@ -224,160 +224,269 @@ get_reg_val_ptr(rule_t *r, uint32_t dreg)
 	}
 }
 
-static void
-set_reg (rule_t *r, uint32_t dreg, enum rule_reg_type type, uint32_t val)
+static int
+get_expr_u32_attr(struct nft_rule_expr *e, uint16_t attr, uint32_t *value)
 {
-	if (dreg == NFT_REG_1) {
-		r->reg1_type = type;
-		if (type == RULE_REG_IMM_VAL) {
-			r->reg1_val = val;
-		}
-	} else if (dreg == NFT_REG_2) {
-		r->reg2_type = type;
-		if (type == RULE_REG_IMM_VAL) {
-			r->reg2_val = val;
-		}
-	} else if (dreg == NFT_REG_VERDICT) {
-		if (r->type == RULE_FILTER) {
-			r->filter_action = val;
-		}
-	} else {
-		syslog(LOG_ERR, "%s: unknown reg:%d", "set_reg", dreg);
+	uint32_t data_len = 0;
+	const void *data;
+
+	if (value == NULL) {
+		errno = EINVAL;
+		return -1;
 	}
-	return ;
+	data = nft_rule_expr_get(e, attr, &data_len);
+	if (data == NULL || data_len != sizeof(*value)) {
+		errno = EINVAL;
+		return -1;
+	}
+	memcpy(value, data, sizeof(*value));
+	return 0;
 }
 
-static inline void
-parse_rule_immediate(struct nft_rule_expr *e, rule_t *r)
+static int
+get_expr_u64_attr(struct nft_rule_expr *e, uint16_t attr, uint64_t *value)
 {
-	uint32_t dreg, reg_val, reg_len;
+	uint32_t data_len = 0;
+	const void *data;
 
-	dreg = nft_rule_expr_get_u32(e, NFT_EXPR_IMM_DREG);
+	if (value == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+	data = nft_rule_expr_get(e, attr, &data_len);
+	if (data == NULL || data_len != sizeof(*value)) {
+		errno = EINVAL;
+		return -1;
+	}
+	memcpy(value, data, sizeof(*value));
+	return 0;
+}
+
+
+
+static void
+static int
+set_reg(rule_t *r, uint32_t dreg, enum rule_reg_type type, uint32_t val)
+{
+	enum rule_reg_type *type_ptr;
+	uint32_t *value_ptr;
 
 	if (dreg == NFT_REG_VERDICT) {
-		reg_val = nft_rule_expr_get_u32(e, NFT_EXPR_IMM_VERDICT);
-	} else {
-		reg_val = *(uint32_t *)nft_rule_expr_get(e,
-							 NFT_EXPR_IMM_DATA,
-							 &reg_len);
+		if (r->type != RULE_FILTER || type != RULE_REG_IMM_VAL) {
+			errno = EINVAL;
+			return -1;
+		}
+		r->filter_action = val;
+		return 0;
 	}
 
-	set_reg(r, dreg, RULE_REG_IMM_VAL, reg_val);
-	return;
+	type_ptr = get_reg_type_ptr(r, dreg);
+	value_ptr = get_reg_val_ptr(r, dreg);
+	if (type_ptr == NULL || value_ptr == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	*type_ptr = type;
+	if (type == RULE_REG_IMM_VAL)
+		*value_ptr = val;
+	else
+		*value_ptr = 0;
+	return 0;
 }
 
 static inline void
+static int
+parse_rule_immediate(struct nft_rule_expr *e, rule_t *r)
+{
+	uint32_t dreg, reg_val, reg_len = 0;
+	uint16_t reg_val16;
+	const void *data;
+
+	if (get_expr_u32_attr(e, NFT_EXPR_IMM_DREG, &dreg) != 0)
+		return -1;
+
+	if (dreg == NFT_REG_VERDICT) {
+		if (get_expr_u32_attr(e, NFT_EXPR_IMM_VERDICT, &reg_val) != 0)
+			return -1;
+		return set_reg(r, dreg, RULE_REG_IMM_VAL, reg_val);
+	}
+
+	if (dreg == NFT_REG_1) {
+		data = nft_rule_expr_get(e, NFT_EXPR_IMM_DATA, &reg_len);
+		if (data == NULL || reg_len != sizeof(reg_val)) {
+			errno = EINVAL;
+			return -1;
+		}
+		memcpy(&reg_val, data, sizeof(reg_val));
+		return set_reg(r, dreg, RULE_REG_IMM_VAL, reg_val);
+	}
+
+	/* The backend writes port values to NFT_REG_2 as 16-bit immediates. */
+	if (dreg == NFT_REG_2) {
+		data = nft_rule_expr_get(e, NFT_EXPR_IMM_DATA, &reg_len);
+		if (data == NULL || reg_len != sizeof(reg_val16)) {
+			errno = EINVAL;
+			return -1;
+		}
+		memcpy(&reg_val16, data, sizeof(reg_val16));
+		return set_reg(r, dreg, RULE_REG_IMM_VAL, (uint32_t)reg_val16);
+	}
+
+	errno = EINVAL;
+	return -1;
+}
+
+static inline void
+static int
 parse_rule_counter(struct nft_rule_expr *e, rule_t *r)
 {
-	r->bytes = nft_rule_expr_get_u64(e, NFT_EXPR_CTR_BYTES);
-	r->packets = nft_rule_expr_get_u64(e, NFT_EXPR_CTR_PACKETS);
-
-	return;
+	if (get_expr_u64_attr(e, NFT_EXPR_CTR_BYTES, &r->bytes) != 0 ||
+	    get_expr_u64_attr(e, NFT_EXPR_CTR_PACKETS, &r->packets) != 0)
+		return -1;
+	return 0;
 }
 
 static inline void
+static int
 parse_rule_meta(struct nft_rule_expr *e, rule_t *r)
 {
-	uint32_t key = nft_rule_expr_get_u32(e, NFT_EXPR_META_KEY);
-	uint32_t dreg = nft_rule_expr_get_u32(e, NFT_EXPR_META_DREG);
+	uint32_t key, dreg;
 	enum rule_reg_type reg_type;
+
+	if (get_expr_u32_attr(e, NFT_EXPR_META_KEY, &key) != 0 ||
+	    get_expr_u32_attr(e, NFT_EXPR_META_DREG, &dreg) != 0)
+		return -1;
 
 	switch (key) {
 	case NFT_META_IIF:
 		reg_type = RULE_REG_IIF;
-		set_reg(r, dreg, reg_type, 0);
-		return ;
-		
+		break;
 	case NFT_META_OIF:
-		reg_type = RULE_REG_IIF;
-		set_reg(r, dreg, reg_type, 0);
-		return ;
-		
+		reg_type = RULE_REG_OIF;
+		break;
+	default:
+		errno = EOPNOTSUPP;
+		return -1;
 	}
-	syslog(LOG_DEBUG, "parse_rule_meta :Not support key %d\n", key);
 
-	return;
+	return set_reg(r, dreg, reg_type, 0);
 }
 
 static inline void
+static int
 parse_rule_nat(struct nft_rule_expr *e, rule_t *r)
 {
 	uint32_t addr_min_reg, addr_max_reg, proto_min_reg, proto_max_reg;
+	uint32_t nat_type, family;
+	uint32_t *addr_value, *proto_value;
+	enum rule_reg_type *addr_type, *proto_type;
 	uint16_t proto_min_val;
-	r->type = RULE_NAT;
 
-	r->nat_type = nft_rule_expr_get_u32(e, NFT_EXPR_NAT_TYPE);
-	r->family = nft_rule_expr_get_u32(e, NFT_EXPR_NAT_FAMILY);
-	addr_min_reg = nft_rule_expr_get_u32(e, NFT_EXPR_NAT_REG_ADDR_MIN);
-	addr_max_reg = nft_rule_expr_get_u32(e, NFT_EXPR_NAT_REG_ADDR_MAX);
-	proto_min_reg = nft_rule_expr_get_u32(e, NFT_EXPR_NAT_REG_PROTO_MIN);
-	proto_max_reg = nft_rule_expr_get_u32(e, NFT_EXPR_NAT_REG_PROTO_MAX);
+	if (get_expr_u32_attr(e, NFT_EXPR_NAT_TYPE, &nat_type) != 0 ||
+	    get_expr_u32_attr(e, NFT_EXPR_NAT_FAMILY, &family) != 0 ||
+	    get_expr_u32_attr(e, NFT_EXPR_NAT_REG_ADDR_MIN, &addr_min_reg) != 0 ||
+	    get_expr_u32_attr(e, NFT_EXPR_NAT_REG_ADDR_MAX, &addr_max_reg) != 0 ||
+	    get_expr_u32_attr(e, NFT_EXPR_NAT_REG_PROTO_MIN, &proto_min_reg) != 0 ||
+	    get_expr_u32_attr(e, NFT_EXPR_NAT_REG_PROTO_MAX, &proto_max_reg) != 0)
+		return -1;
 
-	if (addr_min_reg != addr_max_reg ||
-	    proto_min_reg != proto_max_reg) {
-		syslog(LOG_ERR, "Unsupport proto/addr range for NAT");
+	if ((nat_type != NFT_NAT_DNAT && nat_type != NFT_NAT_SNAT) ||
+	    addr_min_reg != addr_max_reg || proto_min_reg != proto_max_reg) {
+		errno = EOPNOTSUPP;
+		return -1;
 	}
 
-	proto_min_val = htons((uint16_t)*get_reg_val_ptr(r, proto_min_reg));
+	addr_type = get_reg_type_ptr(r, addr_min_reg);
+	proto_type = get_reg_type_ptr(r, proto_min_reg);
+	addr_value = get_reg_val_ptr(r, addr_min_reg);
+	proto_value = get_reg_val_ptr(r, proto_min_reg);
+	if (addr_type == NULL || proto_type == NULL ||
+	    addr_value == NULL || proto_value == NULL ||
+	    *addr_type != RULE_REG_IMM_VAL ||
+	    *proto_type != RULE_REG_IMM_VAL) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	r->type = RULE_NAT;
+	r->nat_type = nat_type;
+	r->family = family;
+	proto_min_val = htons((uint16_t)*proto_value);
 	if (r->nat_type == NFT_NAT_DNAT) {
-		r->iaddr = (in_addr_t)*get_reg_val_ptr(r, addr_min_reg);
+		r->iaddr = (in_addr_t)*addr_value;
 		r->iport = proto_min_val;
-	} else if (r->nat_type == NFT_NAT_SNAT) {
-		r->eaddr = (in_addr_t)*get_reg_val_ptr(r, addr_min_reg);
+	} else {
+		r->eaddr = (in_addr_t)*addr_value;
 		r->eport = proto_min_val;
 	}
 
-	set_reg(r, NFT_REG_1, RULE_REG_NONE, 0);
-	set_reg(r, NFT_REG_2, RULE_REG_NONE, 0);
-	return;
+	if (set_reg(r, NFT_REG_1, RULE_REG_NONE, 0) != 0 ||
+	    set_reg(r, NFT_REG_2, RULE_REG_NONE, 0) != 0)
+		return -1;
+	return 0;
 }
 
 static inline void
+static int
 parse_rule_payload(struct nft_rule_expr *e, rule_t *r)
 {
-	uint32_t  base, dreg, offset, len;
-	uint32_t  *regptr; 
+	uint32_t base, dreg, offset, len;
+	enum rule_reg_type *regptr;
 
-	dreg = nft_rule_expr_get_u32(e, NFT_EXPR_PAYLOAD_DREG);
-	base = nft_rule_expr_get_u32(e, NFT_EXPR_PAYLOAD_BASE);
-	offset = nft_rule_expr_get_u32(e, NFT_EXPR_PAYLOAD_OFFSET);
-	len = nft_rule_expr_get_u32(e, NFT_EXPR_PAYLOAD_LEN);
+	if (get_expr_u32_attr(e, NFT_EXPR_PAYLOAD_DREG, &dreg) != 0 ||
+	    get_expr_u32_attr(e, NFT_EXPR_PAYLOAD_BASE, &base) != 0 ||
+	    get_expr_u32_attr(e, NFT_EXPR_PAYLOAD_OFFSET, &offset) != 0 ||
+	    get_expr_u32_attr(e, NFT_EXPR_PAYLOAD_LEN, &len) != 0)
+		return -1;
+
 	regptr = get_reg_type_ptr(r, dreg);
+	if (regptr == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
 
 	switch (base) {
 	case NFT_PAYLOAD_NETWORK_HEADER:
 		if (offset == offsetof(struct iphdr, daddr) &&
 		    len == sizeof(in_addr_t)) {
 			*regptr = RULE_REG_IP_DEST_ADDR;
-			return;
-		} else if (offset == offsetof(struct iphdr, saddr) &&
-			   len == sizeof(in_addr_t)) {
-			*regptr = RULE_REG_IP_SRC_ADDR;
-			return;
-		} else if (offset == offsetof(struct iphdr, saddr) &&
-			   len == sizeof(in_addr_t) * 2) {
-			*regptr = RULE_REG_IP_SD_ADDR;
-			return;
-		} else if (offset == offsetof(struct iphdr, protocol) &&
-			   len == sizeof(uint8_t)) {
-			*regptr = RULE_REG_IP_PROTO;
-			return;
+			return 0;
 		}
+		if (offset == offsetof(struct iphdr, saddr) &&
+		    len == sizeof(in_addr_t)) {
+			*regptr = RULE_REG_IP_SRC_ADDR;
+			return 0;
+		}
+		if (offset == offsetof(struct iphdr, saddr) &&
+		    len == sizeof(in_addr_t) * 2) {
+			*regptr = RULE_REG_IP_SD_ADDR;
+			return 0;
+		}
+		if (offset == offsetof(struct iphdr, protocol) &&
+		    len == sizeof(uint8_t)) {
+			*regptr = RULE_REG_IP_PROTO;
+			return 0;
+		}
+		break;
 	case NFT_PAYLOAD_TRANSPORT_HEADER:
 		if (offset == offsetof(struct tcphdr, dest) &&
 		    len == sizeof(uint16_t)) {
 			*regptr = RULE_REG_TCP_DPORT;
-			return;
-		} else if (offset == offsetof(struct tcphdr, source) &&
-			   len == sizeof(uint16_t) * 2) {
-			*regptr = RULE_REG_TCP_SD_PORT;
-			return;
+			return 0;
 		}
+		if (offset == offsetof(struct tcphdr, source) &&
+		    len == sizeof(uint16_t) * 2) {
+			*regptr = RULE_REG_TCP_SD_PORT;
+			return 0;
+		}
+		break;
+	default:
+		break;
 	}
-	syslog(LOG_DEBUG, 
-	       "Unsupport payload: (dreg:%d, base:%d, offset:%d, len:%d)",
-	       dreg, base, offset, len);
-	return;
+
+	errno = EOPNOTSUPP;
+	return -1;
 }
 
 /*
@@ -385,108 +494,132 @@ parse_rule_payload(struct nft_rule_expr *e, rule_t *r)
  * Note: Currently support only NFT_REG_1
  */
 static inline void
-parse_rule_cmp(struct nft_rule_expr *e, rule_t *r) {
-	uint32_t data_len;
-	void *data_val;
+static int
+parse_rule_cmp(struct nft_rule_expr *e, rule_t *r)
+{
+	uint32_t data_len = 0;
+	const void *data_val;
 	uint32_t op, sreg;
-	uint16_t *ports;
-	in_addr_t *addrp;
+	uint16_t ports[2];
+	uint32_t ifindex;
+	in_addr_t address_pair[2];
 
-	data_val = (void *)nft_rule_expr_get(e, NFT_EXPR_CMP_DATA, &data_len);
-	sreg = nft_rule_expr_get_u32(e, NFT_EXPR_CMP_SREG);
-	op = nft_rule_expr_get_u32(e, NFT_EXPR_CMP_OP);
+	data_val = nft_rule_expr_get(e, NFT_EXPR_CMP_DATA, &data_len);
+	if (data_val == NULL ||
+	    get_expr_u32_attr(e, NFT_EXPR_CMP_SREG, &sreg) != 0 ||
+	    get_expr_u32_attr(e, NFT_EXPR_CMP_OP, &op) != 0) {
+		errno = EINVAL;
+		return -1;
+	}
 
-	if (sreg != NFT_REG_1) {
-		syslog(LOG_ERR, "parse_rule_cmp: Unsupport reg:%d", sreg);
-		return;
+	if (sreg != NFT_REG_1 || op != NFT_CMP_EQ) {
+		errno = EOPNOTSUPP;
+		return -1;
 	}
 
 	switch (r->reg1_type) {
 	case RULE_REG_IIF:
-		if (data_len == sizeof(uint32_t) && op == NFT_CMP_EQ) {
-			r->ingress_ifidx = *(uint32_t *)data_val;
-			r->reg1_type = RULE_REG_NONE;
-			return;
-		}
+		if (data_len != sizeof(ifindex))
+			break;
+		memcpy(&ifindex, data_val, sizeof(ifindex));
+		r->ingress_ifidx = ifindex;
+		r->reg1_type = RULE_REG_NONE;
+		return 0;
+	case RULE_REG_OIF:
+		if (data_len != sizeof(ifindex))
+			break;
+		memcpy(&ifindex, data_val, sizeof(ifindex));
+		r->egress_ifidx = ifindex;
+		r->reg1_type = RULE_REG_NONE;
+		return 0;
 	case RULE_REG_IP_SRC_ADDR:
-		if (data_len == sizeof(in_addr_t) && op == NFT_CMP_EQ) {
-			r->rhost = *(in_addr_t *)data_val;
-			r->reg1_type = RULE_REG_NONE;
-			return;
-		}
+		if (data_len != sizeof(in_addr_t))
+			break;
+		memcpy(&r->rhost, data_val, sizeof(r->rhost));
+		r->reg1_type = RULE_REG_NONE;
+		return 0;
 	case RULE_REG_IP_DEST_ADDR:
-		if (data_len == sizeof(in_addr_t) && op == NFT_CMP_EQ) {
-			if (r->type == RULE_FILTER) {
-				r->iaddr = *(in_addr_t *)data_val;
-			} else {
-				r->rhost = *(in_addr_t *)data_val;
-			}
-			r->reg1_type = RULE_REG_NONE;
-			return;
-		}
+		if (data_len != sizeof(in_addr_t))
+			break;
+		if (r->type == RULE_FILTER)
+			memcpy(&r->iaddr, data_val, sizeof(r->iaddr));
+		else
+			memcpy(&r->rhost, data_val, sizeof(r->rhost));
+		r->reg1_type = RULE_REG_NONE;
+		return 0;
 	case RULE_REG_IP_SD_ADDR:
-		if (data_len == sizeof(in_addr_t)  * 2 && op == NFT_CMP_EQ) {
-			addrp = (in_addr_t *)data_val;
-			r->iaddr = addrp[0];
-			r->rhost = addrp[1];
-			r->reg1_type = RULE_REG_NONE;
-			return;
-		}
+		if (data_len != sizeof(address_pair))
+			break;
+		memcpy(address_pair, data_val, sizeof(address_pair));
+		r->iaddr = address_pair[0];
+		r->rhost = address_pair[1];
+		r->reg1_type = RULE_REG_NONE;
+		return 0;
 	case RULE_REG_IP_PROTO:
-		if (data_len == sizeof(uint8_t) && op == NFT_CMP_EQ) {
-			r->proto = *(uint8_t *)data_val;
-			r->reg1_type = RULE_REG_NONE;
-			return;
-		}
+		if (data_len != sizeof(r->proto))
+			break;
+		memcpy(&r->proto, data_val, sizeof(r->proto));
+		r->reg1_type = RULE_REG_NONE;
+		return 0;
 	case RULE_REG_TCP_DPORT:
-		if (data_len == sizeof(uint16_t) && op == NFT_CMP_EQ) {
-			r->eport = ntohs(*(uint16_t *)data_val);
-			r->reg1_type = RULE_REG_NONE;
-			return;
-		}
+		if (data_len != sizeof(ports[0]))
+			break;
+		memcpy(&ports[0], data_val, sizeof(ports[0]));
+		r->eport = ntohs(ports[0]);
+		r->reg1_type = RULE_REG_NONE;
+		return 0;
 	case RULE_REG_TCP_SD_PORT:
-		if (data_len == sizeof(uint16_t) * 2 && op == NFT_CMP_EQ) {
-			ports = (uint16_t *)data_val;
-			r->iport = ntohs(ports[0]);
-			r->rport = ntohs(ports[1]);
-			r->reg1_type = RULE_REG_NONE;
-			return;
-		}
+		if (data_len != sizeof(ports))
+			break;
+		memcpy(ports, data_val, sizeof(ports));
+		r->iport = ntohs(ports[0]);
+		r->rport = ntohs(ports[1]);
+		r->reg1_type = RULE_REG_NONE;
+		return 0;
 	default:
 		break;
 	}
-	syslog(LOG_DEBUG, "Unknown cmp (r1type:%d, data_len:%d, op:%d)",
-	       r->reg1_type, data_len, op);
-	return;
+
+	errno = EOPNOTSUPP;
+	return -1;
 }
 
 static int
-rule_expr_cb(struct nft_rule_expr *e, void *data) 
+static int
+rule_expr_cb(struct nft_rule_expr *e, void *data)
 {
 	rule_t *r = data;
-	const char *attr_name = nft_rule_expr_get_str(e, 
-						      NFT_RULE_EXPR_ATTR_NAME);
+	const char *attr_name = nft_rule_expr_get_str(
+		e, NFT_RULE_EXPR_ATTR_NAME);
+	int result = -1;
 
 	if (!miniupnpd_nft_expr_name_is_valid(attr_name)) {
-		syslog(LOG_ERR, "nft rule callback: expression has no name");
+		syslog(LOG_ERR, "nft rule callback: expression name is missing or unsupported");
+		errno = EOPNOTSUPP;
 		return MNL_CB_ERROR;
 	}
 
-	if (strncmp("cmp", attr_name, sizeof("cmp")) == 0) {
-		parse_rule_cmp(e, r);
-	} else if (strncmp("nat", attr_name, sizeof("nat")) == 0) {
-		parse_rule_nat(e, r);
-	} else if (strncmp("meta", attr_name, sizeof("meta")) == 0) {
-		parse_rule_meta(e, r);
-	} else if (strncmp("counter", attr_name, sizeof("counter")) == 0) {
-		parse_rule_counter(e, r);
-	} else if (strncmp("payload", attr_name, sizeof("payload")) == 0) {
-		parse_rule_payload(e, r);
-	} else if (strncmp("immediate", attr_name, sizeof("immediate")) == 0) {
-		parse_rule_immediate(e, r);
-	} else {
-		syslog(LOG_ERR, "unknown attr: %s\n", attr_name);
-	} 
+	if (strcmp("cmp", attr_name) == 0) {
+		result = parse_rule_cmp(e, r);
+	} else if (strcmp("nat", attr_name) == 0) {
+		result = parse_rule_nat(e, r);
+	} else if (strcmp("meta", attr_name) == 0) {
+		result = parse_rule_meta(e, r);
+	} else if (strcmp("counter", attr_name) == 0) {
+		result = parse_rule_counter(e, r);
+	} else if (strcmp("payload", attr_name) == 0) {
+		result = parse_rule_payload(e, r);
+	} else if (strcmp("immediate", attr_name) == 0) {
+		result = parse_rule_immediate(e, r);
+	}
+
+	if (result != 0) {
+		syslog(LOG_ERR, "nft rule callback: invalid or unsupported %s expression",
+		       attr_name);
+		if (errno == 0)
+			errno = EINVAL;
+		return MNL_CB_ERROR;
+	}
 	return MNL_CB_OK;
 }
 
@@ -1030,8 +1163,8 @@ expr_add_nat(struct nft_rule *r, uint32_t t, uint32_t family,
 	nft_rule_expr_set_u32(e, NFT_EXPR_NAT_REG_ADDR_MIN, NFT_REG_1);
 	nft_rule_expr_set_u32(e, NFT_EXPR_NAT_REG_ADDR_MAX, NFT_REG_1);
 	expr_set_reg_val_u16(r, NFT_REG_2, proto_min);
-	nft_rule_expr_set_u16(e, NFT_EXPR_NAT_REG_PROTO_MIN, NFT_REG_2);
-	nft_rule_expr_set_u16(e, NFT_EXPR_NAT_REG_PROTO_MAX, NFT_REG_2);
+	nft_rule_expr_set_u32(e, NFT_EXPR_NAT_REG_PROTO_MIN, NFT_REG_2);
+	nft_rule_expr_set_u32(e, NFT_EXPR_NAT_REG_PROTO_MAX, NFT_REG_2);
 
 	nft_rule_add_expr(r, e);
 }
