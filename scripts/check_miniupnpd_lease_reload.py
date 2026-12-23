@@ -39,7 +39,7 @@ backend_failure_at = replay.index(
 backend_failure = replay[backend_failure_at:replay.index("} else if(r == -2)", backend_failure_at)]
 assert "saved_errno = errno ? errno : EIO;" in backend_failure
 assert "goto replay_failed;" in backend_failure
-assert backend_failure_at < replay.index("lease_file_replay_stage_publish(")
+assert backend_failure_at < replay.index("miniupnpd_lease_replay_stage_publish(")
 assert "return redirect_result == -1;" in " ".join(POLICY.split())
 
 append_error = replay[append_at:replay.index("\n\t\t}", append_at)]

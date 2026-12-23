@@ -1,3 +1,13 @@
+## 2026-12-23 Lease replay checker follow-up
+
+- Parent main: `2bcf744a37257472b2b2fd05274a226bd0c077b8`; this atomic checker correction: THIS COMMIT.
+- Exact parent MiniUPnP config run `#51389012556` ran all C policy regressions and the lease persistence checker successfully, then failed in `scripts/check_miniupnpd_lease_reload.py`: the new ordering assertion looked for the misspelled symbol `lease_file_replay_stage_publish` instead of production `miniupnpd_lease_replay_stage_publish`. This was a checker-only failure; no production compile/test failure was reported.
+- Corrected the assertion to match the actual helper name. The lease replay C policy test on parent SHA passed under GNU89 with ASan/UBSan; exact config workflow must rerun on THIS COMMIT before claiming the source checker PASS.
+- Other exact parent actions at last poll: process inventory and text-policy PASS; nft callback and native nft build still IN_PROGRESS; XY-C1 and NVRAM still IN_PROGRESS.
+- Next: poll exact Actions for THIS COMMIT and repair any real failure. Preserve the lease replay source fix from `2bcf744a37257472b2b2fd05274a226bd0c077b8`.
+
+---
+
 ## 2026-12-23 Lease replay: retain the last complete snapshot on backend failure
 
 - Parent main: `4fd67086f8d36c1b0bed0bd0e6a72f5b8a52a8d4`; this atomic commit: THIS COMMIT.
