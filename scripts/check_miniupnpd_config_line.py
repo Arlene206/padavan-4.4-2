@@ -35,11 +35,20 @@ for unsafe in ("t--;", "equals-1", "isspace(*name)", "isspace(*value)", "isspace
 
 assert "isspace((unsigned char)*text)" in POLICY
 assert "isspace((unsigned char)end[-1])" in POLICY
+finish_stream = function_body(POLICY, "miniupnpd_config_finish_stream(FILE *stream)")
+assert "ferror(stream)" in finish_stream
+assert "fclose(stream)" in finish_stream
+assert "miniupnpd_config_finish_stream(hfile)" in reader
+assert "freeoptions();" in reader
 assert "while (end > begin" in POLICY
 for marker in (
     "test_empty_and_all_whitespace_lines",
     "test_key_value_whitespace_and_empty_key",
     "test_high_bit_bytes_are_safe_for_ctype",
+    "test_config_stream_finish_accepts_clean_eof",
+    "test_config_stream_finish_rejects_read_error",
+    "test_config_stream_finish_rejects_close_error",
+    "test_config_stream_finish_rejects_null_stream",
     "PASS: MiniUPnP config whitespace and pointer-boundary policy",
 ):
     assert marker in TEST

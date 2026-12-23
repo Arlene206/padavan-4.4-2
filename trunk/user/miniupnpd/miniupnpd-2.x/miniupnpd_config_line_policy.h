@@ -2,6 +2,22 @@
 #define MINIUPNPD_CONFIG_LINE_POLICY_H
 
 #include <ctype.h>
+#include <stdio.h>
+
+/* A configuration stream is usable only if both the read and close succeed. */
+static inline int
+miniupnpd_config_finish_stream(FILE *stream)
+{
+	int status = 0;
+
+	if (stream == NULL)
+		return -1;
+	if (ferror(stream))
+		status = -1;
+	if (fclose(stream) != 0)
+		status = -1;
+	return status;
+}
 
 /* Pass unsigned char values to the ctype API, even on signed-char targets. */
 static inline char *

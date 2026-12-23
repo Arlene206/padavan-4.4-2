@@ -1,3 +1,12 @@
+## 2026-12-23 — Reject partial MiniUPnP configuration reads
+
+- `readoptionsfile()` previously treated an I/O error from `fgets()` as ordinary EOF and ignored `fclose()` failure, then returned success with only the prefix of options and UPnP permission rules. The reader now checks both stream state and close status, and discards all partially accumulated options/permission state before returning failure.
+- Added a GNU `fopencookie` regression for clean EOF, injected read error, injected close error and a null stream. The existing config-line workflow builds this test under GNU89 with ASan/UBSan and now checks the production reader's cleanup contract.
+- Prior LAN parser correction source `c419344d73214f7481db59feb38bc92369345518` and exact-head MiniUPnP config run #51441145160 on `6226bd72b05ae230ccf7aada1b02a8ba952b8d1a` PASSed after the extracted parser harness added its missing `<stdlib.h>` declaration. No firmware artifact or physical-router check is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject malformed multi-external LAN IPv4 configuration
 
 - `parselanaddr()` had an external-address token loop that tested the first token byte instead of the current byte, so it consumed the rest of the option value. More importantly, an overlong or malformed explicit external IPv4 only printed a diagnostic and still returned success; callers then inserted a LAN record whose external address remained `INADDR_ANY`. The parser now reads exactly one token, bounds-checks it, rejects invalid IPv4 and unexpected trailing tokens, while preserving the supported no-external-address case. All address, interface-name and netmask ctype calls also convert inputs to unsigned char, removing signed-char undefined behavior for non-ASCII bytes. The first exact-head workflow #51440527379 exposed a test-only compile failure (`atoi` undeclared under `-Werror`) because the extracted production function needs `<stdlib.h>`; that required declaration is now included.

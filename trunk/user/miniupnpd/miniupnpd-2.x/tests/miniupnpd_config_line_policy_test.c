@@ -1,6 +1,9 @@
+#define _GNU_SOURCE
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/types.h>
 
 #include "../miniupnpd_config_line_policy.h"
 
@@ -63,12 +66,108 @@ test_high_bit_bytes_are_safe_for_ctype(void)
 	assert(input[1] == 'x');
 }
 
+
+struct config_stream_cookie {
+	const char *data;
+	size_t length;
+	size_t offset;
+	int fail_after_data;
+	int fail_close;
+};
+
+static ssize_t
+config_stream_read(void *opaque, char *buffer, size_t size)
+{
+	struct config_stream_cookie *cookie = opaque;
+	size_t amount = cookie->length - cookie->offset;
+
+	if (amount > 0) {
+		if (amount > size)
+			amount = size;
+		memcpy(buffer, cookie->data + cookie->offset, amount);
+		cookie->offset += amount;
+		return (ssize_t)amount;
+	}
+	if (cookie->fail_after_data) {
+		errno = EIO;
+		return -1;
+	}
+	return 0;
+}
+
+static int
+config_stream_close(void *opaque)
+{
+	struct config_stream_cookie *cookie = opaque;
+
+	return cookie->fail_close ? -1 : 0;
+}
+
+static FILE *
+open_config_stream(struct config_stream_cookie *cookie)
+{
+	cookie_io_functions_t functions;
+
+	memset(&functions, 0, sizeof(functions));
+	functions.read = config_stream_read;
+	functions.close = config_stream_close;
+	return fopencookie(cookie, "r", functions);
+}
+
+static void
+test_config_stream_finish_accepts_clean_eof(void)
+{
+	char line[32];
+	struct config_stream_cookie cookie = { "key=value\n", 10, 0, 0, 0 };
+	FILE *stream = open_config_stream(&cookie);
+
+	assert(stream != NULL);
+	assert(fgets(line, sizeof(line), stream) != NULL);
+	assert(fgets(line, sizeof(line), stream) == NULL);
+	assert(ferror(stream) == 0);
+	assert(miniupnpd_config_finish_stream(stream) == 0);
+}
+
+static void
+test_config_stream_finish_rejects_read_error(void)
+{
+	char line[32];
+	struct config_stream_cookie cookie = { "key=value\n", 10, 0, 1, 0 };
+	FILE *stream = open_config_stream(&cookie);
+
+	assert(stream != NULL);
+	assert(fgets(line, sizeof(line), stream) != NULL);
+	assert(fgets(line, sizeof(line), stream) == NULL);
+	assert(ferror(stream) != 0);
+	assert(miniupnpd_config_finish_stream(stream) == -1);
+}
+
+static void
+test_config_stream_finish_rejects_close_error(void)
+{
+	struct config_stream_cookie cookie = { "", 0, 0, 0, 1 };
+	FILE *stream = open_config_stream(&cookie);
+
+	assert(stream != NULL);
+	assert(miniupnpd_config_finish_stream(stream) == -1);
+}
+
+static void
+test_config_stream_finish_rejects_null_stream(void)
+{
+	assert(miniupnpd_config_finish_stream(NULL) == -1);
+}
+
 int
 main(void)
 {
 	test_empty_and_all_whitespace_lines();
 	test_key_value_whitespace_and_empty_key();
 	test_high_bit_bytes_are_safe_for_ctype();
+	test_config_stream_finish_accepts_clean_eof();
+	test_config_stream_finish_rejects_read_error();
+	test_config_stream_finish_rejects_close_error();
+	test_config_stream_finish_rejects_null_stream();
 	puts("PASS: MiniUPnP config whitespace and pointer-boundary policy");
 	return 0;
 }

@@ -255,7 +255,13 @@ readoptionsfile(const char * fname)
 
 	}
 
-	fclose(hfile);
+	if(miniupnpd_config_finish_stream(hfile) != 0)
+	{
+		fprintf(stderr, "I/O error reading configuration file %s\n", fname);
+		/* Discard options and permission entries accumulated before the error. */
+		freeoptions();
+		return -1;
+	}
 
 	for(i = 0; i < num_options; i++)
 	{
