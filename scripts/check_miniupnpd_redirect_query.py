@@ -85,6 +85,10 @@ nat_delete_scan_compact = "".join(nat_delete_scan.split())
 assert "miniupnpd_natpmp_delete_mapping_matches(proto2,iport2,proto,iport)" in nat_delete_scan_compact
 assert "((iport == 0) || ((iport == iport2) && (proto == proto2)))" not in nat_delete_scan
 assert "miniupnpd_natpmp_delete_mapping_matches" in POLICY
+assert "miniupnpd_natpmp_delete_mapping_is_owned" in POLICY
+assert "unauthorized_mapping = 1" in nat_delete_scan
+assert "miniupnpd_natpmp_delete_mapping_is_owned(client_matches, natpmp_mapping)" in "".join(nat_delete_scan.split())
+assert "resp[3] = 2" in nat_delete_apply
 assert "_upnp_delete_redir(" not in nat_delete_scan
 assert "snapshot_complete = 0" in nat_delete_scan
 assert "miniupnpd_natpmp_delete_plan_apply(" in nat_delete_apply

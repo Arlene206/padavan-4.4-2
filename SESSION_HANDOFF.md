@@ -1,3 +1,14 @@
+## 2026-12-23 NAT-PMP refuses deletion of non-owned mappings
+
+- Parent main: `1eae85beb461e3e2f3a7ff5393f9a864e4fe4e10`; this atomic policy/source/test/checker commit: THIS COMMIT.
+- RFC 6886 §3.4 requires a Not Authorized/Refused result when a client asks NAT-PMP to delete an administrator-managed mapping. The deletion scan previously ignored every matching client/protocol/internal-port entry whose description was not marked `NAT-PMP`, then returned success when the resulting plan was empty.
+- The scan now distinguishes matching mappings owned by this NAT-PMP path from matching mappings not owned by it. It stages and deletes only NAT-PMP-owned entries, leaves other protocol/admin entries intact, and returns result code 2 after still attempting the eligible deletions. Backend failures continue to take precedence with result code 3.
+- Added C regression coverage for owner classification and extended the source checker to bind classification, skip behavior and Not Authorized response to the production callsite.
+- Exact Actions for THIS COMMIT remain unverified. The previous exact commit's config regression #51394004850 passed; HTTPD #51394004822 was still running.
+- Next: inspect exact config + nft callback and firmware statuses; then review the NAT-PMP response/result code paths for remaining RFC edge cases.
+
+---
+
 ## 2026-12-23 NAT-PMP deletion executor checker utility
 
 - Parent main: `dd6d486b523b2bce1a60698af190f55d7ff234d7`; this checker-only correction: THIS COMMIT.

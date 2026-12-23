@@ -64,6 +64,15 @@ test_natpmp_delete_scope_matches_opcode_and_internal_port(void)
 }
 
 static void
+test_natpmp_delete_ownership_classification(void)
+{
+	assert(miniupnpd_natpmp_delete_mapping_is_owned(1, 1));
+	assert(!miniupnpd_natpmp_delete_mapping_is_owned(1, 0));
+	assert(!miniupnpd_natpmp_delete_mapping_is_owned(0, 1));
+	assert(!miniupnpd_natpmp_delete_mapping_is_owned(0, 0));
+}
+
+static void
 test_natpmp_delete_plan_grows_and_preserves_order(void)
 {
 	struct miniupnpd_natpmp_delete_plan plan;
@@ -156,6 +165,7 @@ main(void)
 	test_lookup_miss_is_distinct_from_backend_failure();
 	test_natpmp_redirect_retry_classification();
 	test_natpmp_delete_scope_matches_opcode_and_internal_port();
+	test_natpmp_delete_ownership_classification();
 	test_natpmp_delete_plan_grows_and_preserves_order();
 	test_natpmp_delete_plan_attempts_every_mapping_after_failures();
 	test_natpmp_delete_plan_rejects_capacity_overflow();

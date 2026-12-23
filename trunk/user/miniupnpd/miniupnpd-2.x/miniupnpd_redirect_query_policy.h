@@ -48,6 +48,17 @@ miniupnpd_natpmp_delete_mapping_matches(int mapping_proto,
 	       (requested_iport == 0 || mapping_iport == requested_iport);
 }
 
+/*
+ * A matching mapping which is not marked as NAT-PMP-owned cannot be removed
+ * through this protocol (for example, an administrator-managed mapping).
+ */
+static inline int
+miniupnpd_natpmp_delete_mapping_is_owned(int client_address_matches,
+                                         int natpmp_mapping)
+{
+	return client_address_matches && natpmp_mapping;
+}
+
 /* Two-phase NAT-PMP lifetime-zero deletion plan. */
 struct miniupnpd_natpmp_delete_entry
 {

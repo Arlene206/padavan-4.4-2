@@ -342,6 +342,7 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 				 * on sending, and MUST be ignored by the gateway on reception. */
 				int index = 0;
 				int snapshot_complete = 1;
+				int unauthorized_mapping = 0;
 				size_t delete_failures;
 				unsigned short eport2, iport2;
 				char iaddr2[16];
@@ -376,16 +377,26 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 					}
 					syslog(LOG_DEBUG, "%d %d %hu->'%s':%hu '%s'",
 					       index, proto2, eport2, iaddr2, iport2, desc);
-					if(0 == strcmp(iaddr2, senderaddrstr)
-					  && 0 == memcmp(desc, "NAT-PMP", 7)
-					  && miniupnpd_natpmp_delete_mapping_matches(
-						  proto2, iport2, proto, iport)) {
-						if (miniupnpd_natpmp_delete_plan_append(&delete_plan, eport2, proto2) < 0) {
+					{
+						int client_matches = (0 == strcmp(iaddr2, senderaddrstr));
+						int natpmp_mapping = (0 == memcmp(desc, "NAT-PMP", 7));
+
+						if (miniupnpd_natpmp_delete_mapping_matches(
+							    proto2, iport2, proto, iport)) {
+							if (miniupnpd_natpmp_delete_mapping_is_owned(
+								    client_matches, natpmp_mapping)) {
+								if (miniupnpd_natpmp_delete_plan_append(
+									    &delete_plan, eport2, proto2) < 0) {
 							syslog(LOG_ERR, "NAT-PMP delete: could not stage mapping list: %s",
 							       strerror(errno ? errno : ENOMEM));
 							resp[3] = 3; /* Network failure */
-							snapshot_complete = 0;
-							break;
+								snapshot_complete = 0;
+								break;
+								}
+							} else if (client_matches) {
+								/* Leave non-NAT-PMP mappings untouched and report refused. */
+								unauthorized_mapping = 1;
+							}
 						}
 					}
 					if (index == INT_MAX) {
@@ -408,6 +419,8 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 						       (unsigned long)delete_failures);
 						resp[3] = 3; /* Network failure */
 					}
+					if (unauthorized_mapping && resp[3] == 0)
+						resp[3] = 2; /* Not Authorized/Refused */
 				}
 				miniupnpd_natpmp_delete_plan_reset(&delete_plan);
 			} else if(iport==0) {
