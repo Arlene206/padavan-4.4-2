@@ -48,7 +48,12 @@ def verify_backend(label, source, header):
     policy_call = body.index("miniupnpd_portmapping_capacity_next(", growth)
     realloc_call = body.index("tmp = realloc(array, sizeof(unsigned short) * next_capacity);",
                               policy_call)
-    realloc_guard = body.index("if (tmp == NULL)", realloc_call)
+    realloc_guards = [
+        position for marker in ("if (!tmp)", "if (tmp == NULL)")
+        if ( (position := body.find(marker, realloc_call)) >= 0
+    ]
+    assert realloc_guards, label + ": realloc result is not checked"
+    realloc_guard = min(realloc_guards)
     realloc_end = body.index("break;", realloc_guard)
     realloc_failure = body[realloc_guard:realloc_end]
 
