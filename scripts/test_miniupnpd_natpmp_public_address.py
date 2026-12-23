@@ -250,6 +250,26 @@ static void test_matching_lan_subnet_returns_its_external_address(void)
     assert(memcmp(response + 8, &expected, sizeof(expected)) == 0);
 }
 
+static void test_matching_lan_subnet_without_external_address_reports_network_failure(void)
+{
+    struct lan_addr_s first;
+    struct in_addr sender;
+    static const unsigned char zero[4] = { 0, 0, 0, 0 };
+
+    memset(&first, 0, sizeof(first));
+    set_address(&first.addr, "192.0.2.1");
+    set_address(&first.mask, "255.255.255.0");
+    set_address(&sender, "192.0.2.77");
+    first.list.le_next = NULL;
+    lan_addrs.lh_first = &first;
+    memset(response, 0xa5, sizeof(response));
+
+    FillPublicAddressResponse(response, sender.s_addr);
+
+    assert(response[3] == 3);
+    assert(memcmp(response + 8, zero, sizeof(zero)) == 0);
+}
+
 static void test_unmatched_sender_reports_network_failure(void)
 {
     struct lan_addr_s first;
@@ -289,6 +309,7 @@ static void test_empty_lan_table_reports_network_failure(void)
 int main(void)
 {
     test_matching_lan_subnet_returns_its_external_address();
+    test_matching_lan_subnet_without_external_address_reports_network_failure();
     test_unmatched_sender_reports_network_failure();
     test_empty_lan_table_reports_network_failure();
     puts("MiniUPnP NAT-PMP multi-external address regression: PASS");

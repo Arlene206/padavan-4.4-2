@@ -129,9 +129,16 @@ static void FillPublicAddressResponse(unsigned char * resp, in_addr_t senderaddr
 	    lan_addr = lan_addr->list.le_next) {
 		if((senderaddr & lan_addr->mask.s_addr) ==
 		   (lan_addr->addr.s_addr & lan_addr->mask.s_addr)) {
-			memcpy(resp + 8, &lan_addr->ext_ip_addr,
-			       sizeof(lan_addr->ext_ip_addr));
 			found = 1;
+			if (lan_addr->ext_ip_addr.s_addr == INADDR_ANY) {
+				syslog(LOG_ERR,
+				       "Invalid NAT-PMP external IPv4 address for matching LAN subnet");
+				resp[3] = 3;	/* Network Failure */
+				memset(resp + 8, 0, sizeof(struct in_addr));
+			} else {
+				memcpy(resp + 8, &lan_addr->ext_ip_addr,
+				       sizeof(lan_addr->ext_ip_addr));
+			}
 			break;
 		}
 	}

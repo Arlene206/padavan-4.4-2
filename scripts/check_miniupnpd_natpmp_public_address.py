@@ -30,10 +30,12 @@ multi_branch = body.split("#else", 1)[1]
 assert "int found = 0;" in multi_branch
 assert "found = 1;" in multi_branch
 assert "if (!found)" in multi_branch
+assert "lan_addr->ext_ip_addr.s_addr == INADDR_ANY" in multi_branch
 assert "resp[3] = 3;" in multi_branch
 assert "memset(resp + 8, 0, sizeof(struct in_addr));" in multi_branch
 assert "MULTI_EXTERNAL_PRELUDE" in RUNNER
 assert "test_matching_lan_subnet_returns_its_external_address" in RUNNER
+assert "test_matching_lan_subnet_without_external_address_reports_network_failure" in RUNNER
 assert "test_unmatched_sender_reports_network_failure" in RUNNER
 assert "test_empty_lan_table_reports_network_failure" in RUNNER
 for required in (

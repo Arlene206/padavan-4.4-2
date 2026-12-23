@@ -1,3 +1,12 @@
+## 2026-12-23 — Reject zero external IPv4 in multi-LAN NAT-PMP responses
+
+- In `MULTIPLE_EXTERNAL_IP`, `parselanaddr()` zero-initializes each LAN record; an omitted or invalid external address can therefore leave `ext_ip_addr` as `INADDR_ANY`. The response helper previously treated a matching subnet as success and copied that zero address. It now returns NAT-PMP Network Failure with a cleared address when the matching LAN record has no usable external IPv4.
+- Added a production-helper regression for a matching LAN subnet with an unset external address and strengthened the source contract. The existing MiniUPnP workflow already watches all four changed paths; no workflow expansion is needed.
+- Parent main `50e1bf922283b9ca92b27b999269e6e5beb30933`: MiniUPnP config regression #51438304450 PASS and HTTPD #51438304277 PASS. The preceding source `ed30ebea20a13cbba2b2428e7928558c72d70b8d` has XY-C1 validation #51438055627 still in progress. Its earlier MiniUPnP config run #51438055662 failed because the multi-external fixture was mistakenly declared with C-style `const`; the declaration was fixed in `1e5940c`, and the successful fixture was initialized in `50e1bf9`. No TRX/artifact or physical-router result is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Restore the required active-task handoff section
 
 - Exact docs-head AI handoff validation #51435063621 failed with `handoff missing required section: ## Active task`. The new handoff had accurately summarized completed work and the pending XY-C1 boundary but had omitted the validator's mandatory heading. Restore the heading with the exact pending build and independent-work scope; do not change the source status.
