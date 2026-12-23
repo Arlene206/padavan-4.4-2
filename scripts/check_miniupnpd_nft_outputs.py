@@ -33,7 +33,9 @@ for name in ("get_peer_rule_by_index", "get_redirect_rule_by_index"):
     assert "miniupnpd_nft_copy_output_text(iaddr, iaddrlen, addr_str)" in body
     assert "miniupnpd_nft_copy_output_text(rhost, rhostlen, addr_str)" in body
 
-nat = " ".join(function_body(SOURCE, "get_nat_redirect_rule(").split())
+nat = " ".join(function_body(
+    SOURCE, "get_nat_redirect_rule(const char * nat_chain_name, const char * ifname,"
+).split())
 assert "miniupnpd_nft_copy_output_text(iaddr, iaddrlen, addr_str)" in nat
 assert "miniupnpd_nft_copy_output_text(rhost, rhostlen, addr_str)" in nat
 
