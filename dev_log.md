@@ -1,3 +1,11 @@
+## 2026-12-24 — Propagate nft rule allocation failures instead of terminating miniupnpd
+
+- The nftables rule constructors exited the whole daemon if `nft_rule_expr_alloc()` failed for payload/cmp/meta/immediate/NAT expressions, or `nft_rule_alloc()` failed in SNAT/DNAT/filter/delete builders. A single mapping operation under memory pressure could terminate miniupnpd.
+- Expression helpers now return status, clear stale errno before allocator calls, normalize an unset failure to ENOMEM, and preserve errno through logging. NAT expression setup stops if either register expression allocation fails. Rule builders check helper results, free partially built rules, and restore the original error before returning NULL. Existing `miniupnpd_nft_null_rule_errno()` handling is preserved at the netlink boundary.
+- Added an isolated GNU89 `-Wall -Wextra -Werror` ASan/UBSan harness with fault injection at each expression allocation point, success-path ordering assertions, partial-rule cleanup, and errno-clobbering logging/free stubs. Added a static contract covering every builder call and wired both into config-stability.
+- Parent exact-head MiniUPnP atomic configuration run #51387830146 on bdc20720bb4fafa80e03022273ff0d13f5396cd5 passed; process inventory #51387830241 passed. New exact-SHA Actions remain to be checked. No full firmware/router result is claimed.
+
+---
 ## 2026-12-24 — Fix the legacy IPTC replacement mock branch
 
 - Exact config run #51386779126 on `9b180b6d9557360cdc7977982e3c056259f9a562` failed in the extended IPTC errno harness before tests could execute: `iptc_replace_entry` was undefined in the legacy handle build. The mock for the pointer-to-handle signature had accidentally been inserted in the `IPTABLES_143` preprocessor branch alongside the value-handle mock.

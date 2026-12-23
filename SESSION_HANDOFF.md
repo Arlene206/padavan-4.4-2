@@ -1,3 +1,13 @@
+## 2026-12-24 接力更新（nft builder OOM 错误传播）
+
+- 父提交：4d966c9550f77ad644c88986a319411884c8e94c；本次原子提交：THIS COMMIT。
+- 明确缺陷：nftables `expr_add_payload/cmp/meta`、immediate register、`expr_add_nat` 和 SNAT/DNAT/filter/delete rule 构造器，在 libnftnl allocator 返回 NULL 时调用 `exit(EXIT_FAILURE)`，会因单次映射操作的短暂内存不足杀死整个 miniupnpd。
+- 现改为状态返回：表达式 helper 在分配前清除 stale errno，失败时按 ENOMEM 兜底并保留日志错误；`expr_add_nat` 任一寄存器表达式失败即停止。rule builder 检查每次 helper 返回值，释放 partial rule、保留 errno 后返回 NULL；保留父版本 `miniupnpd_nft_null_rule_errno()` 的错误映射。
+- 新增 `scripts/test_miniupnpd_nft_builder_oom.py`：提取生产 helper，按 allocation 序号注入 ENOMEM，在 GNU89 -Werror + ASan/UBSan 验证全部表达式分配失败、成功顺序、partial cleanup 和 errno 被日志/free 改写时的恢复；新增 source contract，config workflow 同步添加路径与步骤。本次 exact SHA Actions 待复核。
+- 下一项：检查当前提交 exact config-stability。通过后复核 `reflesh_nft_cache()` 中剩余的 netlink cache refresh 失败行为；如果要变更，先检查调用方和 cache valid/incomplete 约束再实施。不要重复 IPTC errno、NAT-PMP 正向 renew 和 PCP peer address buffer 已完成工作。
+- 备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未触碰。
+
+---
 ## 2026-12-23 Lease replay checker follow-up
 
 - Parent main: `2bcf744a37257472b2b2fd05274a226bd0c077b8`; this atomic checker correction: THIS COMMIT.
