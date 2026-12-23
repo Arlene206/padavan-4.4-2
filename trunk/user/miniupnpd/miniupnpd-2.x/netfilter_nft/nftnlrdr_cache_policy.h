@@ -45,4 +45,18 @@ miniupnpd_nft_dump_should_retry(int error_code, unsigned int retries,
 	return error_code == EINTR && retries < max_retries;
 }
 
+/*
+ * Preserve a specific callback/backend error, using a deterministic fallback
+ * when a failing library call does not populate errno.
+ */
+static inline int
+miniupnpd_nft_refresh_error_code(int actual_errno, int fallback_errno)
+{
+	if (actual_errno != 0)
+		return actual_errno;
+	if (fallback_errno != 0)
+		return fallback_errno;
+	return EIO;
+}
+
 #endif /* MINIUPNPD_NFTNL_CACHE_POLICY_H */

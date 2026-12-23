@@ -650,22 +650,30 @@ table_cb(const struct nlmsghdr *nlh, void *data)
 	const char *table;
 	const void *attr_data;
 	int callback_status = MNL_CB_OK;
+	int callback_errno = 0;
 	UNUSED(data);
 
+	errno = 0;
 	r = calloc(1, sizeof(*r));
 	if (r == NULL) {
+		callback_errno = miniupnpd_nft_refresh_error_code(errno, ENOMEM);
 		syslog(LOG_ERR, "nft rule callback: rule allocation failed");
+		errno = callback_errno;
 		return MNL_CB_ERROR;
 	}
 
+	errno = 0;
 	t = nft_rule_alloc();
 	if (t == NULL) {
+		callback_errno = miniupnpd_nft_refresh_error_code(errno, ENOMEM);
 		syslog(LOG_ERR, "nft rule callback: nft_rule_alloc failed");
 		callback_status = MNL_CB_ERROR;
 		goto cleanup;
 	}
 
+	errno = 0;
 	if (nft_rule_nlmsg_parse(nlh, t) < 0) {
+		callback_errno = miniupnpd_nft_refresh_error_code(errno, EINVAL);
 		syslog(LOG_ERR, "nft rule callback: nft_rule_nlmsg_parse failed");
 		callback_status = MNL_CB_ERROR;
 		goto cleanup;
@@ -674,6 +682,7 @@ table_cb(const struct nlmsghdr *nlh, void *data)
 	len = 0;
 	chain = (const char *)nft_rule_attr_get_data(t, NFT_RULE_ATTR_CHAIN, &len);
 	if (chain == NULL) {
+		callback_errno = EINVAL;
 		syslog(LOG_ERR, "nft rule callback: missing chain attribute");
 		callback_status = MNL_CB_ERROR;
 		goto cleanup;
@@ -687,13 +696,16 @@ table_cb(const struct nlmsghdr *nlh, void *data)
 	len = 0;
 	table = (const char *)nft_rule_attr_get_data(t, NFT_RULE_ATTR_TABLE, &len);
 	if (table == NULL) {
+		callback_errno = EINVAL;
 		syslog(LOG_ERR, "nft rule callback: missing table attribute");
 		callback_status = MNL_CB_ERROR;
 		goto cleanup;
 	}
+	errno = 0;
 	r->table = strdup(table);
 	r->chain = strdup(chain);
 	if (r->table == NULL || r->chain == NULL) {
+		callback_errno = miniupnpd_nft_refresh_error_code(errno, ENOMEM);
 		syslog(LOG_ERR, "nft rule callback: table/chain allocation failed");
 		callback_status = MNL_CB_ERROR;
 		goto cleanup;
@@ -702,6 +714,7 @@ table_cb(const struct nlmsghdr *nlh, void *data)
 	len = 0;
 	attr_data = nft_rule_attr_get_data(t, NFT_RULE_ATTR_FAMILY, &len);
 	if (attr_data == NULL || len < sizeof(r->family)) {
+		callback_errno = EINVAL;
 		syslog(LOG_ERR, "nft rule callback: invalid family attribute");
 		callback_status = MNL_CB_ERROR;
 		goto cleanup;
@@ -710,8 +723,10 @@ table_cb(const struct nlmsghdr *nlh, void *data)
 
 	len = 0;
 	attr_data = nft_rule_attr_get_data(t, NFT_RULE_ATTR_USERDATA, &len);
+	errno = 0;
 	if (attr_data != NULL &&
 	    miniupnpd_nft_userdata_dup(attr_data, (size_t)len, &r->desc) != 0) {
+		callback_errno = miniupnpd_nft_refresh_error_code(errno, ENOMEM);
 		syslog(LOG_ERR, "nft rule callback: userdata allocation failed");
 		callback_status = MNL_CB_ERROR;
 		goto cleanup;
@@ -720,6 +735,7 @@ table_cb(const struct nlmsghdr *nlh, void *data)
 	len = 0;
 	attr_data = nft_rule_attr_get_data(t, NFT_RULE_ATTR_HANDLE, &len);
 	if (attr_data == NULL || len < sizeof(r->handle)) {
+		callback_errno = EINVAL;
 		syslog(LOG_ERR, "nft rule callback: invalid handle attribute");
 		callback_status = MNL_CB_ERROR;
 		goto cleanup;
@@ -732,14 +748,18 @@ table_cb(const struct nlmsghdr *nlh, void *data)
 		r->type = RULE_FILTER;
 	}
 
+	errno = 0;
 	itr = nft_rule_expr_iter_create(t);
 	if (itr == NULL) {
+		callback_errno = miniupnpd_nft_refresh_error_code(errno, ENOMEM);
 		syslog(LOG_ERR, "nft rule callback: expression iterator allocation failed");
 		callback_status = MNL_CB_ERROR;
 		goto cleanup;
 	}
 	while ((expr = nft_rule_expr_iter_next(itr)) != NULL) {
+		errno = 0;
 		if (rule_expr_cb(expr, r) != MNL_CB_OK) {
+			callback_errno = miniupnpd_nft_refresh_error_code(errno, EINVAL);
 			callback_status = MNL_CB_ERROR;
 			goto cleanup;
 		}
@@ -753,8 +773,9 @@ table_cb(const struct nlmsghdr *nlh, void *data)
 	/* Do not publish a rule whose register pipeline was only partly decoded. */
 	if (r->reg1_type != RULE_REG_NONE ||
 	    r->reg2_type != RULE_REG_NONE) {
+		callback_errno = EINVAL;
+		errno = callback_errno;
 		syslog(LOG_ERR, "nft rule callback: rule has unresolved register state");
-		errno = EINVAL;
 		callback_status = MNL_CB_ERROR;
 		goto cleanup;
 	}
@@ -762,6 +783,8 @@ table_cb(const struct nlmsghdr *nlh, void *data)
 	if (rule_list_length == UINT32_MAX ||
 	    (strcmp(r->chain, miniupnpd_nft_peer_chain) == 0 &&
 	     rule_list_peer_length == UINT32_MAX)) {
+		callback_errno = EOVERFLOW;
+		errno = callback_errno;
 		syslog(LOG_ERR, "nft rule callback: rule counter overflow");
 		callback_status = MNL_CB_ERROR;
 		goto cleanup;
@@ -783,6 +806,8 @@ cleanup:
 	}
 	if (t != NULL)
 		nft_rule_free(t);
+	if (callback_status == MNL_CB_ERROR)
+		errno = miniupnpd_nft_refresh_error_code(callback_errno, EIO);
 	return callback_status;
 }
 
@@ -922,6 +947,23 @@ clear_nft_rule_list(void)
 	rule_list_length = 0;
 }
 
+static void
+nft_cache_refresh_failed(int error_code, const char *operation)
+{
+	int saved_errno = miniupnpd_nft_refresh_error_code(error_code, EIO);
+
+	if (nl != NULL) {
+		mnl_socket_close(nl);
+		nl = NULL;
+	}
+	clear_nft_cache_views();
+	clear_nft_rule_list();
+	rule_list_validate = RULE_CACHE_INVALID;
+	syslog(LOG_ERR, "nft rule cache refresh failed during %s: %s",
+	       operation, strerror(saved_errno));
+	errno = saved_errno;
+}
+
 void
 reflesh_nft_cache(uint32_t family)
 {
@@ -935,11 +977,14 @@ reflesh_nft_cache(uint32_t family)
 	unsigned int dump_retries;
 	int peer_cache_status;
 	int redirect_cache_status;
+	int peer_cache_errno = 0;
+	int redirect_cache_errno = 0;
 
 	if (rule_list_validate == RULE_CACHE_VALID) {
 		return;
 	}
 
+	rule_list_validate = RULE_CACHE_INVALID;
 	/*
 	 * Cache entries point into the rule list. Unpublish the arrays before
 	 * replacing that list so no getter can retain pointers into freed rules.
@@ -949,10 +994,12 @@ reflesh_nft_cache(uint32_t family)
 
 	dump_retries = 0;
 	for (;;) {
+		errno = 0;
 		t = nft_rule_alloc();
 		if (t == NULL) {
-			perror("OOM");
-			exit(EXIT_FAILURE);
+			saved_errno = miniupnpd_nft_refresh_error_code(errno, ENOMEM);
+			nft_cache_refresh_failed(saved_errno, "rule allocation");
+			return;
 		}
 
 		seq = (uint32_t)time(NULL) + dump_retries;
@@ -962,25 +1009,32 @@ reflesh_nft_cache(uint32_t family)
 		nft_rule_free(t);
 
 		if (nl == NULL) {
+			errno = 0;
 			nl = mnl_socket_open(NETLINK_NETFILTER);
 			if (nl == NULL) {
-				perror("mnl_socket_open");
-				exit(EXIT_FAILURE);
+				saved_errno = miniupnpd_nft_refresh_error_code(errno, EIO);
+				nft_cache_refresh_failed(saved_errno, "socket open");
+				return;
 			}
 
+			errno = 0;
 			if (mnl_socket_bind(nl, 0, MNL_SOCKET_AUTOPID) < 0) {
-				perror("mnl_socket_bind");
-				exit(EXIT_FAILURE);
+				saved_errno = miniupnpd_nft_refresh_error_code(errno, EIO);
+				nft_cache_refresh_failed(saved_errno, "socket bind");
+				return;
 			}
 		}
 		portid = mnl_socket_get_portid(nl);
 
+		errno = 0;
 		if (mnl_socket_sendto(nl, nlh, nlh->nlmsg_len) < 0) {
-			perror("mnl_socket_send");
-			exit(EXIT_FAILURE);
+			saved_errno = miniupnpd_nft_refresh_error_code(errno, EIO);
+			nft_cache_refresh_failed(saved_errno, "request send");
+			return;
 		}
 
 		dump_complete = 0;
+		errno = 0;
 		ret = mnl_socket_recvfrom(nl, buf, sizeof(buf));
 		while (ret > 0) {
 			/*
@@ -996,11 +1050,12 @@ reflesh_nft_cache(uint32_t family)
 			}
 			if (ret == MNL_CB_ERROR)
 				break;
+			errno = 0;
 			ret = mnl_socket_recvfrom(nl, buf, sizeof(buf));
 		}
 
 		if (ret < 0) {
-			saved_errno = errno ? errno : EIO;
+			saved_errno = miniupnpd_nft_refresh_error_code(errno, EIO);
 			if (miniupnpd_nft_dump_should_retry(
 					saved_errno, dump_retries,
 					NFT_RULE_DUMP_MAX_RETRIES)) {
@@ -1013,32 +1068,35 @@ reflesh_nft_cache(uint32_t family)
 				dump_retries++;
 				continue;
 			}
-			errno = saved_errno;
-			perror("nft rule dump");
-			exit(EXIT_FAILURE);
+			nft_cache_refresh_failed(saved_errno, "netlink dump");
+			return;
 		}
 
 		if (!dump_complete) {
-			errno = EIO;
-			syslog(LOG_ERR, "nft rule dump ended without NLMSG_DONE");
-			perror("nft rule dump");
-			exit(EXIT_FAILURE);
+			nft_cache_refresh_failed(EIO, "missing NLMSG_DONE");
+			return;
 		}
 		break;
 	}
 
+	errno = 0;
 	peer_cache_status = reflesh_nft_peer_cache();
+	if (peer_cache_status != 0)
+		peer_cache_errno = miniupnpd_nft_refresh_error_code(errno, EIO);
+	errno = 0;
 	redirect_cache_status = reflesh_nft_redirect_cache();
+	if (redirect_cache_status != 0)
+		redirect_cache_errno = miniupnpd_nft_refresh_error_code(errno, EIO);
 	if (!miniupnpd_nft_cache_refresh_ready(peer_cache_status,
 	                                       redirect_cache_status)) {
 		/*
 		 * Neither pointer array is a complete snapshot unless both views
-		 * built successfully. Discard a successful half so index getters
-		 * cannot expose a partial list while the next caller retries.
+		 * built successfully. Drop the full snapshot and retain the first
+		 * view-construction error for the caller's fail-closed path.
 		 */
-		clear_nft_cache_views();
-		rule_list_validate = RULE_CACHE_INVALID;
-		syslog(LOG_ERR, "nft cache refresh incomplete; will retry");
+		saved_errno = peer_cache_status != 0 ?
+			peer_cache_errno : redirect_cache_errno;
+		nft_cache_refresh_failed(saved_errno, "cache view construction");
 		return;
 	}
 	rule_list_validate = RULE_CACHE_VALID;

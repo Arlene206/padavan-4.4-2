@@ -1,3 +1,16 @@
+## 2026-12-23 nft cache refresh failures now fail closed
+
+- Parent main: `d5315719481aee15db8ff5ec3939f62496b9b97c`; this atomic source/test/checker commit: THIS COMMIT.
+- Compatibility-checker correction `d5315719481aee15db8ff5ec3939f62496b9b97c` exact nft callback job #51390569554 PASS, including full native nftables miniupnpd build, all GNU89/ASan/UBSan policy tests, legacy API mapping check, callback ownership, and cache cleanup checker. AI handoff #51390569700 PASS; HTTPD #51390569526 was still in progress at last poll.
+- Audited every `reflesh_nft_cache()` caller in `nftnlrdr.c`: each checks `nft_cache_is_valid()` before consuming the list or cache arrays and already returns a backend error on invalid state. The void refresh API can therefore report failure by leaving the cache invalid; no signature change is needed.
+- Removed daemon-fatal `exit(EXIT_FAILURE)` paths from the live netlink cache refresh. Any allocation/socket/send/receive/dump-completion failure now closes and clears the netlink socket, clears both pointer views and the rule list, leaves `RULE_CACHE_INVALID`, logs, and restores the triggering errno. The two view builders' errors are captured separately so a later call cannot overwrite the first failure.
+- Hardened `table_cb()` so allocation, parsing, attribute, expression and overflow errors retain a meaningful errno through syslog and cleanup; caller gets that error through `mnl_cb_run()`.
+- Added a GNU89 cache policy test for specific errno preservation/fallback and extended `check_miniupnpd_nft_cache.py` to enforce the invalidation/error behavior. Workflow path filters already include these source/test/checker files.
+- Exact Actions for THIS COMMIT are not yet verified; no local native compile or router test is claimed.
+- Next: check exact-SHA nft callback (full native build, all tests and checkers) plus the concurrent XY-C1/NVRAM workflow final states. Repair any true regression before another source slice.
+
+---
+
 ## 2026-12-23 nft OOM compatibility checker correction
 
 - Parent main: `7e69aa7268b076324bf002d9c21649a5946fc155`; this checker-only atomic commit: THIS COMMIT.

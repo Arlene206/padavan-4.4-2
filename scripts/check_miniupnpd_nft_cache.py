@@ -101,9 +101,34 @@ assert "dump_retries++" in retry_block
 incomplete = refresh.index("if (!miniupnpd_nft_cache_refresh_ready")
 incomplete_return = refresh.index("return;", incomplete)
 incomplete_block = refresh[incomplete:incomplete_return]
-assert "clear_nft_cache_views();" in incomplete_block, (
-    "incomplete cache refresh must unpublish both cache views"
+assert 'nft_cache_refresh_failed(saved_errno, "cache view construction")' in incomplete_block, (
+    "incomplete cache refresh must invalidate the whole snapshot and preserve errno"
 )
+
+failure_cleanup = " ".join(function_body(
+    MISC, "nft_cache_refresh_failed(int error_code, const char *operation)"
+).split())
+assert "mnl_socket_close(nl)" in failure_cleanup
+assert "nl = NULL" in failure_cleanup
+assert "clear_nft_cache_views()" in failure_cleanup
+assert "clear_nft_rule_list()" in failure_cleanup
+assert "rule_list_validate = RULE_CACHE_INVALID" in failure_cleanup
+assert "errno = saved_errno" in failure_cleanup
+assert "miniupnpd_nft_refresh_error_code(error_code, EIO)" in failure_cleanup
+assert "exit(EXIT_FAILURE)" not in refresh
+
+for operation in ("rule allocation", "socket open", "socket bind",
+                  "request send", "netlink dump", "missing NLMSG_DONE"):
+    assert f'"{operation}"' in refresh
+assert refresh.index("peer_cache_errno = miniupnpd_nft_refresh_error_code") < refresh.index(
+    "redirect_cache_status = reflesh_nft_redirect_cache()"
+)
+
+callback = function_body(MISC, "table_cb(const struct nlmsghdr *nlh, void *data)")
+assert "int callback_errno = 0;" in callback
+assert "miniupnpd_nft_refresh_error_code(errno, ENOMEM)" in callback
+assert "miniupnpd_nft_refresh_error_code(errno, EINVAL)" in callback
+assert "errno = miniupnpd_nft_refresh_error_code(callback_errno, EIO);" in callback
 assert "return -1;" in redirect
 assert "return -1;" in peer
 assert "return 0;" in redirect
