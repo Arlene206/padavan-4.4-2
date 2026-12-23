@@ -1,3 +1,13 @@
+## 2026-12-23 NAT-PMP deletion checker whitespace correction
+
+- Parent main: `485d86ab77b5ad0723b595be224d9c68c660942c`; this checker-only correction: THIS COMMIT.
+- Exact parent MiniUPnP config run #51393226039 passed the new GNU89 policy regression but failed in `check_miniupnpd_redirect_query.py`: the assertion expected no whitespace between the helper's opening parenthesis and first argument, while the valid production call was line-wrapped. Changed the source assertion to compare whitespace-stripped code. No C regression or compile failure was reported.
+- Parent `939439ec89de6a9b70e87b641ff7aa946e35b081` NVRAM audit completed PASS; XY-C1 workflow #51392446616 is IN_PROGRESS (conclusion: pending).
+- The code fix remains: protocol equality is enforced for both exact and wildcard NAT-PMP lifetime-zero deletes; the zero internal port only wildcards internal port within the request opcode's protocol.
+- Next: require exact-SHA config regression to PASS, then continue reviewing NAT-PMP §3.4's requirement to attempt all deletions even if some mapping deletes fail.
+
+---
+
 ## 2026-12-23 NAT-PMP wildcard deletion protocol isolation
 
 - Parent main: `939439ec89de6a9b70e87b641ff7aa946e35b081`; this atomic source/test/checker commit: THIS COMMIT.
