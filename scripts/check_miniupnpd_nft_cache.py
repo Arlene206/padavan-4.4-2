@@ -204,7 +204,7 @@ assert "SoapError(h, 501, \"ActionFailed\")" in range_delete
 generic = " ".join(function_body(SOAP, "GetGenericPortMappingEntry(").split())
 assert "UPNP_REDIRECTION_INFO_BACKEND_ERROR" in generic
 listing = " ".join(function_body(SOAP, "GetListOfPortMappings(").split())
-assert listing.index("port_list == NULL") < listing.index("for (i = 0;")
+assert listing.index("port_list == NULL") < listing.index("for(i = 0;")
 assert "UPNP_REDIRECTION_INFO_BACKEND_ERROR" in listing
 
 print("MiniUPnP nftables cache allocation, sentinel and refresh status contract: PASS")

@@ -42,6 +42,9 @@
 #include "../netfilter/iptcrdr_capacity_policy.h"
 #include "nftnlrdr_output_policy.h"
 #include "nftnlrdr_lookup_policy.h"
+#include "nftnlrdr_timestamp_policy.h"
+
+static struct miniupnpd_nft_redirect_timestamp *redirect_timestamps;
 
 #ifdef DEBUG
 #define d_printf(x) do { printf x; } while (0)
@@ -52,11 +55,13 @@
 /* dummy init and shutdown functions */
 int init_redirect(void)
 {
+	miniupnpd_nft_timestamp_clear(&redirect_timestamps);
 	return 0;
 }
 
 void shutdown_redirect(void)
 {
+	miniupnpd_nft_timestamp_clear(&redirect_timestamps);
 	return;
 }
 
@@ -68,14 +73,23 @@ add_redirect_rule2(const char * ifname,
 		   const char * desc, unsigned int timestamp)
 {
 	struct nft_rule *r;
+	struct miniupnpd_nft_redirect_timestamp *timestamp_entry;
+	int result;
 	UNUSED(rhost);
-	UNUSED(timestamp);
+	timestamp_entry = miniupnpd_nft_timestamp_prepare(eport, proto, timestamp);
+	if (timestamp_entry == NULL)
+		return -1;
         d_printf(("add redirect rule2(%s, %s, %u, %s, %u, %d, %s)!\n",
 	          ifname, rhost, eport, iaddr, iport, proto, desc));
 	r = rule_set_dnat(NFPROTO_IPV4, ifname, proto,
 			  0, eport, 
 			  inet_addr(iaddr), iport,  desc, NULL);
-	return nft_send_request(r, NFT_MSG_NEWRULE);
+	result = nft_send_request(r, NFT_MSG_NEWRULE);
+	if (result == 0)
+		miniupnpd_nft_timestamp_publish(&redirect_timestamps, timestamp_entry);
+	else
+		free(timestamp_entry);
+	return result;
 }
 
 /*
@@ -168,10 +182,14 @@ update_portmapping_desc_timestamp(const char *ifname,
 	rule_t *p;
 	char handle[32];
 	struct nft_rule *replacement;
+	struct miniupnpd_nft_redirect_timestamp *timestamp_entry;
 
-	UNUSED(timestamp);
+	timestamp_entry = miniupnpd_nft_timestamp_prepare(eport, proto, timestamp);
+	if (timestamp_entry == NULL)
+		return -1;
 	reflesh_nft_cache(NFPROTO_IPV4);
 	if (!nft_cache_is_valid()) {
+		free(timestamp_entry);
 		errno = EIO;
 		return -1;
 	}
@@ -187,8 +205,14 @@ update_portmapping_desc_timestamp(const char *ifname,
 		replacement = rule_set_dnat(p->family, ifname, proto,
 					    p->rhost, eport, p->iaddr,
 					    p->iport, desc, handle);
-		return nft_send_request_replace(replacement);
+		if (nft_send_request_replace(replacement) == 0) {
+			miniupnpd_nft_timestamp_publish(&redirect_timestamps, timestamp_entry);
+			return 0;
+		}
+		free(timestamp_entry);
+		return -1;
 	}
+	free(timestamp_entry);
 	errno = ENOENT;
 	return -1;
 }
@@ -211,10 +235,14 @@ update_portmapping(const char *ifname, unsigned short eport, int proto,
 	uint32_t nat_family, filter_family;
 	uint64_t nat_rule_handle, filter_rule_handle;
 	int rollback_status, saved_errno;
+	struct miniupnpd_nft_redirect_timestamp *timestamp_entry;
 
-	UNUSED(timestamp);
+	timestamp_entry = miniupnpd_nft_timestamp_prepare(eport, proto, timestamp);
+	if (timestamp_entry == NULL)
+		return -1;
 	reflesh_nft_cache(NFPROTO_IPV4);
 	if (!nft_cache_is_valid()) {
+		free(timestamp_entry);
 		errno = EIO;
 		return -1;
 	}
@@ -229,6 +257,7 @@ update_portmapping(const char *ifname, unsigned short eport, int proto,
 		}
 	}
 	if (nat_rule == NULL) {
+		free(timestamp_entry);
 		errno = ENOENT;
 		return -1;
 	}
@@ -239,8 +268,10 @@ update_portmapping(const char *ifname, unsigned short eport, int proto,
 	nat_family = nat_rule->family;
 	nat_rule_handle = nat_rule->handle;
 	old_desc = strdup(nat_rule->desc != NULL ? nat_rule->desc : "");
-	if (old_desc == NULL)
+	if (old_desc == NULL) {
+		free(timestamp_entry);
 		return -1;
+	}
 
 	LIST_FOREACH(p, &head, entry) {
 		if (miniupnpd_nft_filter_rule_matches(
@@ -254,6 +285,7 @@ update_portmapping(const char *ifname, unsigned short eport, int proto,
 	}
 	if (filter_rule == NULL) {
 		free(old_desc);
+		free(timestamp_entry);
 		errno = ENOENT;
 		return -1;
 	}
@@ -267,12 +299,14 @@ update_portmapping(const char *ifname, unsigned short eport, int proto,
 				    eport, internal_addr, iport, desc, nat_handle);
 	if (nft_send_request_replace(replacement) != 0) {
 		free(old_desc);
+		free(timestamp_entry);
 		return -1;
 	}
 	replacement = rule_set_filter(filter_family, ifname, proto,
 				      filter_rhost, internal_addr, eport,
 				      iport, desc, filter_handle);
 	if (nft_send_request_replace(replacement) == 0) {
+		miniupnpd_nft_timestamp_publish(&redirect_timestamps, timestamp_entry);
 		free(old_desc);
 		return 0;
 	}
@@ -286,6 +320,7 @@ update_portmapping(const char *ifname, unsigned short eport, int proto,
 		syslog(LOG_ERR, "failed to restore nft DNAT rule after filter update failure (port=%hu proto=%d)",
 		       eport, proto);
 	free(old_desc);
+	free(timestamp_entry);
 	errno = saved_errno;
 	return -1;
 }
@@ -371,13 +406,18 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
 			continue;
 		deletion = rule_del_handle(p);
 		if (nft_send_request(deletion, NFT_MSG_DELRULE) == 0) {
+			miniupnpd_nft_timestamp_remove(&redirect_timestamps, eport, proto);
 			free(description);
 			return 0;
 		}
 		goto rollback_nat;
 	}
 
-	errno = ENOENT;
+	/* No filter half exists; deleting the primary DNAT is complete cleanup. */
+	miniupnpd_nft_timestamp_remove(&redirect_timestamps, eport, proto);
+	free(description);
+	return 0;
+
 rollback_nat:
 	saved_errno = errno ? errno : EIO;
 	/*
@@ -392,6 +432,7 @@ rollback_nat:
 		if (primary_removed != NULL)
 			*primary_removed = 0;
 	} else {
+		miniupnpd_nft_timestamp_remove(&redirect_timestamps, eport, proto);
 		syslog(LOG_ERR,
 		       "failed to restore nft DNAT rule after filter deletion failure (port=%hu proto=%d)",
 		       eport, proto);
@@ -424,7 +465,7 @@ get_peer_rule_by_index(int index,
 	struct in_addr addr;
 	char *addr_str;
 	rule_t *r;
-	UNUSED(timestamp); UNUSED(packets); UNUSED(bytes);
+	UNUSED(packets); UNUSED(bytes);
 
         d_printf(("get_peer_rule_by_index()\n"));
 	reflesh_nft_cache(NFPROTO_IPV4);
@@ -440,6 +481,8 @@ get_peer_rule_by_index(int index,
 	for (i = 0; peer_cache[i] != NULL; i++) {
 		if (index == i) {
 			r = peer_cache[i];
+			if (timestamp != NULL)
+				*timestamp = 0;
 			if (ifname != NULL) {
 				if_indextoname(r->ingress_ifidx, ifname);
 			}
@@ -516,7 +559,7 @@ get_redirect_rule_by_index(int index,
 	struct in_addr addr;
 	char *addr_str;
 	rule_t *r;
-	UNUSED(timestamp); UNUSED(packets); UNUSED(bytes);
+	UNUSED(packets); UNUSED(bytes);
 
         d_printf(("get_redirect_rule_by_index()\n"));
 	reflesh_nft_cache(NFPROTO_IPV4);
@@ -532,6 +575,8 @@ get_redirect_rule_by_index(int index,
 	for (i = 0; redirect_cache[i] != NULL; i++) {
 		if (index == i) {
 			r = redirect_cache[i];
+			if (timestamp != NULL)
+				*timestamp = miniupnpd_nft_timestamp_get(redirect_timestamps, r->eport, r->proto);
 			if (ifname != NULL) {
 				if_indextoname(r->ingress_ifidx, ifname);
 			}
@@ -585,7 +630,6 @@ get_nat_redirect_rule(const char * nat_chain_name, const char * ifname,
 	struct in_addr addr;
 	char *addr_str;
 	UNUSED(ifname);
-	UNUSED(timestamp);
 	UNUSED(packets);
 	UNUSED(bytes);
 
@@ -619,7 +663,10 @@ get_nat_redirect_rule(const char * nat_chain_name, const char * ifname,
 		if (desc != NULL && p->desc) {
 			miniupnpd_nft_copy_output_text(desc, desclen, p->desc);
 		}
-		*iport = p->iport;
+		if (timestamp != NULL)
+			*timestamp = miniupnpd_nft_timestamp_get(redirect_timestamps, p->eport, p->proto);
+		if (iport != NULL)
+			*iport = p->iport;
 		return 0;
 	}
 

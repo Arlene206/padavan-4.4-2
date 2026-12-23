@@ -28,6 +28,8 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpredirect.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap.c"
       - "scripts/check_miniupnpd_nft_update.py"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/tests/nftnlrdr_timestamp_policy_test.c"
+      - "scripts/check_miniupnpd_nft_timestamps.py"
   pull_request:
     paths:
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_compat.h"
@@ -55,6 +57,8 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpredirect.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap.c"
       - "scripts/check_miniupnpd_nft_update.py"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/tests/nftnlrdr_timestamp_policy_test.c"
+      - "scripts/check_miniupnpd_nft_timestamps.py"
 
 permissions:
   contents: read
@@ -71,6 +75,16 @@ jobs:
           sudo apt-get install -y build-essential pkg-config libmnl-dev libnftnl-dev libnetfilter-conntrack-dev libssl-dev
       - name: Verify nft update and deletion backend API
         run: python3 scripts/check_miniupnpd_nft_update.py
+      - name: Compile and run GNU89 nft lease timestamp metadata regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            trunk/user/miniupnpd/miniupnpd-2.x/tests/nftnlrdr_timestamp_policy_test.c \
+            -o /tmp/nftnlrdr_timestamp_policy_test
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/nftnlrdr_timestamp_policy_test
+      - name: Verify nft lease timestamp publication and retrieval
+        run: python3 scripts/check_miniupnpd_nft_timestamps.py
       - name: Build the complete native nftables miniupnpd target
         working-directory: trunk/user/miniupnpd/miniupnpd-2.x
         run: |

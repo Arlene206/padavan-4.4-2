@@ -1,3 +1,11 @@
+## 2026-12-23 — Restore nft UPnP lease timestamp semantics
+
+- A caller trace showed the nft backend discarded UPnP lease timestamps: add and both update APIs ignored their timestamp parameters, while the direct/indexed redirect getters left caller output undefined. That breaks remaining-lease reporting and rollback metadata.
+- Added a daemon-owned side table keyed by external port/protocol. Add/update allocate metadata before modifying nft state and publish only after the associated firewall operation succeeds; direct and indexed redirect getters now return it. Successful delete and backend shutdown remove/clear entries. PCP peer getter explicitly returns zero because PCP peer lease tracking is not stored in this UPnP-only table.
+- Fixed partial setup cleanup: when a DNAT rule exists but its filter half was never installed, deleting DNAT is complete cleanup rather than an error path that recreates the orphan. A real filter-delete failure still triggers NAT compensation.
+- Added GNU89 ASan/UBSan policy regression and production-source integration checker to the focused nft workflow. Exact-head test and native build are pending; no firmware L3 or router L4 claim is made.
+- Follow-up CI evidence on checker commit `c5dc278a4d91ec041941a4ce74bccbc502bbaaa6`: text-input safety #51358356022 passed. NFT callback #51358356069 and atomic-config regression #51358356005 compiled/passed their earlier test stages but failed only because the cache checker still expected the old SOAP loop spelling `for (i = 0;`; production uses `for(i = 0;`. This commit corrects that final source-guard mismatch.
+
 ## 2026-12-23 — Repair whitespace-sensitive MiniUPnP CI source guards
 
 - Exact-head SHA `97923a6ea2de768e3ced1e1e07865f9334771d8a` exposed two stale source-checker assumptions, not runtime/build failures: `check_miniupnpd_text_policy.py` expected the old `while(get_redirect_rule_by_index(...))` expiry scan after production changed to a bounded `for (;;)` scan with explicit errno classification; `check_miniupnpd_nft_cache.py` expected `if (number == 0)` although the production SOAP style is `if(number == 0)`.
