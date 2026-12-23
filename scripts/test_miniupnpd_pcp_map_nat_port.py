@@ -363,7 +363,6 @@ def main() -> None:
     assert "strcmp(desc_old, pcp_msg_info->desc) == 0" in compact
     assert compact.index("strcmp(desc_old, pcp_msg_info->desc)") < compact.index(
         "_upnp_delete_redir(pcp_msg_info->ext_port")
-    )
     assert "PCP_ERR_NOT_AUTHORIZED" in compact
     with tempfile.TemporaryDirectory(prefix="miniupnpd-pcp-map-nat-port-") as directory:
         temp = Path(directory)

@@ -1,3 +1,12 @@
+## 2026-12-23 — Repair PCP MAP nonce regression runner syntax
+
+- Exact Actions for `50f27ece2fe1690fa1f8f05f39e6c021fee1a304` failed before compiling the new PCP MAP tests: `scripts/test_miniupnpd_pcp_map_nat_port.py` contained one extra closing parenthesis in the new nonce-order assertion. Both the MiniUPnP config regression and nftables callback job stopped at this Python syntax error.
+- Removed the unmatched parenthesis. Also corrected the PCP FILTER runner's C-string escape comparison so its source extractor handles escaped C quotes correctly.
+- This is test-harness-only; a fresh exact-SHA workflow is required.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Fail closed on unsupported PCP FILTER option
 
 - The PCP parser previously accepted a correctly sized MAP FILTER option after a TODO comment, but both PCP NAT and IPv6 pinhole mapping backends created ordinary unrestricted mappings. FILTER's purpose is to restrict inbound traffic to the specified remote-peer prefix and port; silently ignoring it widens exposure beyond the client's requested policy.

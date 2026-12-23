@@ -35,7 +35,7 @@ def extract_function(source: str, signature: str) -> str:
         elif state == "string":
             if escaped:
                 escaped = False
-            elif char == "\\\\":
+            elif char == "\\":
                 escaped = True
             elif char == quote:
                 state = "code"
