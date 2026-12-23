@@ -74,20 +74,23 @@ assert "_upnp_delete_redir(eport2, proto2)" in nat_delete_apply
 assert "resp[3] = 3" in nat_delete_apply
 assert "miniupnpd_natpmp_delete_plan_reset(&delete_plan)" in NATPMP
 
-# A renewal must retain the freshly computed requested expiry. The existence
-# lookup only needs the old target tuple; asking it to populate the same
-# timestamp output would silently replace the new lease with the old expiry.
-renewal_start = NATPMP.index("/* Validate expiry before the replacement loop")
-renewal_expiry = NATPMP.index("miniupnpd_lease_expiry_now(lifetime, &timestamp)", renewal_start)
-renewal_lookup = NATPMP.index("r = get_redirect_rule(ext_if_name, eport, proto,", renewal_expiry)
-renewal_lookup_end = NATPMP.index(");", renewal_lookup) + 2
-renewal_lookup_call = NATPMP[renewal_lookup:renewal_lookup_end]
-assert renewal_expiry < renewal_lookup
-assert "NULL, 0, 0" in renewal_lookup_call
-assert "&timestamp" not in renewal_lookup_call
-renewal_add = NATPMP.index("upnp_redirect_internal(NULL, eport, senderaddrstr,", renewal_lookup)
-renewal_add_end = NATPMP.index(") < 0)", renewal_add)
-assert "timestamp" in NATPMP[renewal_add:renewal_add_end]
+# Positive-lifetime NAT-PMP updates must use the canonical redirect operation.
+# It updates a matching mapping in place (including lease-file rollback) rather
+# than deleting the old firewall entry before the replacement can succeed.
+renewal_start = NATPMP.index("while(resp[3] == 0)", NATPMP.index("case 1:	/* UDP port mapping request */"))
+renewal_end = NATPMP.index("WRITENU16(resp+8, iport)", renewal_start)
+renewal = NATPMP[renewal_start:renewal_end]
+assert "upnp_redirect(NULL, eport, senderaddrstr, iport," in renewal
+assert '(proto==IPPROTO_TCP)?"TCP":"UDP"' in renewal
+assert "desc, lifetime);" in renewal
+assert "miniupnpd_natpmp_redirect_result_is_retryable(r)" in renewal
+assert "if (r == -3)" in renewal
+assert "upnp_redirect_internal(" not in renewal
+assert "_upnp_delete_redir(" not in renewal
+assert "get_redirect_rule(ext_if_name, eport, proto," not in renewal
+assert "miniupnpd_lease_expiry_now(lifetime, &timestamp)" not in renewal
+assert "CHECK_PORTINUSE" not in renewal
+assert "return result == -2 || result == -4;" in POLICY
 
 assert '#include "miniupnpd_redirect_query_policy.h"' in PCP
 assert "miniupnpd_port_probe_status(" in PCP

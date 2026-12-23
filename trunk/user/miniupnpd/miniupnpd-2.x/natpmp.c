@@ -25,7 +25,6 @@
 #include "upnpredirect.h"
 #include "commonrdr.h"
 #include "upnputils.h"
-#include "portinuse.h"
 #include "asyncsendto.h"
 #include "miniupnpd_udp_receive_policy.h"
 #include "miniupnpd_lease_time_policy.h"
@@ -296,8 +295,6 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 			uint32_t lifetime; 		/* lifetime=0 => remove port mapping */
 			int r;
 			int proto;
-			char iaddr_old[16];
-			unsigned short iport_old;
 			unsigned int timestamp;
 
 			iport = READNU16(req+4);
@@ -400,12 +397,6 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 				int any_eport_allowed = 0;
 				char desc[64];
 
-				/* Validate expiry before the replacement loop can delete an
-				 * existing mapping for this client. */
-				if (miniupnpd_lease_expiry_now(lifetime, &timestamp) != 0) {
-					syslog(LOG_ERR, "NAT-PMP: could not calculate lease expiry: %m");
-					resp[3] = 3; /* Failure */
-				}
 				if(eport==0)	/* if no suggested external port, use same a internal port */
 					eport = iport;
 				while(resp[3] == 0) {
@@ -428,68 +419,28 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 						if(eport == 0) eport++; /* skip port zero */
 						continue;
 					}
-					any_eport_allowed = 1;	/* at lease one eport is allowed */
-#ifdef CHECK_PORTINUSE
-					{
-						int port_status;
-						errno = 0;
-						port_status = miniupnpd_port_probe_status(
-							port_in_use(ext_if_name, eport, proto, senderaddrstr, iport));
-						if (port_status == MINIUPNPD_PORT_PROBE_UNKNOWN) {
-							if (errno == 0)
-								errno = EIO;
-							syslog(LOG_ERR, "NAT-PMP: could not verify external port %hu availability: %s",
-							       eport, strerror(errno));
-							resp[3] = 3; /* Network failure */
-							break;
-						}
-						if (port_status == MINIUPNPD_PORT_PROBE_OCCUPIED) {
-							syslog(LOG_INFO, "port %hu protocol %s already in use",
-							       eport, (proto==IPPROTO_TCP)?"tcp":"udp");
-							eport++;
-							if(eport == 0) eport++; /* skip port zero */
-							continue;
-						}
-					}
-#endif
-					errno = 0;
-					r = get_redirect_rule(ext_if_name, eport, proto,
-					                      iaddr_old, sizeof(iaddr_old),
-					                      &iport_old, 0, 0, 0, 0,
-					                      NULL, 0, 0);
-					if (miniupnpd_redirect_query_is_backend_error(r, errno)) {
-						syslog(LOG_ERR, "NAT-PMP: could not inspect external port %hu mapping: %s",
-						       eport, strerror(errno));
-						resp[3] = 3; /* Network failure */
-						break;
-					}
-					if(r==0) {
-						if(strcmp(senderaddrstr, iaddr_old)==0
-						    && iport==iport_old) {
-							/* redirection already existing */
-							syslog(LOG_INFO, "port %hu %s already redirected to %s:%hu, replacing",
-							       eport, (proto==IPPROTO_TCP)?"tcp":"udp", iaddr_old, iport_old);
-							/* remove and then add again */
-							if(_upnp_delete_redir(eport, proto) < 0) {
-								syslog(LOG_ERR, "failed to remove port mapping");
-								break;
-							}
-						} else {
-							eport++;
-							if(eport == 0) eport++; /* skip port zero */
-							continue;
-						}
-					}
-					/* do the redirection; timestamp was checked before this loop. */
+					any_eport_allowed = 1;	/* at least one eport is allowed */
 					snprintf(desc, sizeof(desc), "NAT-PMP %hu %s",
 					         eport, (proto==IPPROTO_TCP)?"tcp":"udp");
-					/* TODO : check return code */
-					if(upnp_redirect_internal(NULL, eport, senderaddrstr,
-					                          iport, proto, desc,
-					                          timestamp) < 0) {
-						syslog(LOG_DEBUG, "Failed to add NAT-PMP %hu %s->%s:%hu '%s'",
-						       eport, (proto==IPPROTO_TCP)?"tcp":"udp", senderaddrstr, iport, desc);
-						resp[3] = 3;  /* Failure */
+					r = upnp_redirect(NULL, eport, senderaddrstr, iport,
+					                  (proto==IPPROTO_TCP)?"TCP":"UDP",
+					                  desc, lifetime);
+					if (miniupnpd_natpmp_redirect_result_is_retryable(r)) {
+						syslog(LOG_INFO, "NAT-PMP external port %hu is occupied; trying next port",
+						       eport);
+						eport++;
+						if(eport == 0) eport++; /* skip port zero */
+						continue;
+					}
+					if (r == -3) {
+						syslog(LOG_ERR, "NAT-PMP mapping permission check failed for port %hu",
+						       eport);
+						resp[3] = 2; /* Not Authorized/Refused */
+					} else if (r < 0) {
+						syslog(LOG_ERR, "Failed to add or renew NAT-PMP %hu %s->%s:%hu: %s",
+						       eport, (proto==IPPROTO_TCP)?"tcp":"udp",
+						       senderaddrstr, iport, strerror(errno));
+						resp[3] = 3; /* Network failure */
 					}
 					break;
 				}

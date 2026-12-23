@@ -29,6 +29,17 @@ test_lookup_miss_is_distinct_from_backend_failure(void)
 }
 
 static void
+test_natpmp_redirect_retry_classification(void)
+{
+	assert(miniupnpd_natpmp_redirect_result_is_retryable(-2));
+	assert(miniupnpd_natpmp_redirect_result_is_retryable(-4));
+	assert(!miniupnpd_natpmp_redirect_result_is_retryable(-1));
+	assert(!miniupnpd_natpmp_redirect_result_is_retryable(-3));
+	assert(!miniupnpd_natpmp_redirect_result_is_retryable(0));
+	assert(!miniupnpd_natpmp_redirect_result_is_retryable(1));
+}
+
+static void
 test_natpmp_delete_plan_grows_and_preserves_order(void)
 {
 	struct miniupnpd_natpmp_delete_plan plan;
@@ -68,6 +79,7 @@ main(void)
 {
 	test_port_probe_is_three_state();
 	test_lookup_miss_is_distinct_from_backend_failure();
+	test_natpmp_redirect_retry_classification();
 	test_natpmp_delete_plan_grows_and_preserves_order();
 	test_natpmp_delete_plan_rejects_capacity_overflow();
 	puts("MiniUPnP redirect query and staged NAT-PMP delete policy: PASS");

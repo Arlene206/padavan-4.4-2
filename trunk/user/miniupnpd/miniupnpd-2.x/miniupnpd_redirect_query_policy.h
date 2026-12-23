@@ -26,6 +26,13 @@ miniupnpd_redirect_query_is_backend_error(int result, int query_errno)
 	return result < 0 && query_errno != ENOENT;
 }
 
+/* A conflicting mapping or an occupied socket means try the next port. */
+static inline int
+miniupnpd_natpmp_redirect_result_is_retryable(int result)
+{
+	return result == -2 || result == -4;
+}
+
 /* Two-phase NAT-PMP lifetime-zero deletion plan. */
 struct miniupnpd_natpmp_delete_entry
 {
