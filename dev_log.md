@@ -1,3 +1,13 @@
+## 2026-12-23 — Treat an already-absent PCP firewall pinhole as successful MAP deletion
+
+- upnp_delete_inboundpinhole() forwards the netfilter delete_pinhole() result. The backend returns -2 when the UID or firewall rule is already absent; if an in-memory record outlives its rule, the backend removes that stale record before returning. DeletePCPMap() previously translated this documented not-found status into PCP_ERR_NO_RESOURCES, although PCP MAP lifetime-zero deletion is idempotent.
+- Normalize only -2 to success after tuple and nonce ownership checks; preserve -1 and all other backend failures.
+- Added a GNU89 ASan/UBSan production-caller regression for an already-absent firewall rule while retaining the -1 backend-failure case. Extended the PCP source-contract checker; the existing config workflow already watches all changed paths.
+- Parent main SHA: 0289d96bdad71e24289059503df9d2fa2ff371f4. Its exact AI handoff, MiniUPnP config and nft callback runs were still in progress at the last inspection. Earlier documentation and PCP-checker failures on ce12a2d were repaired by 8c394c7 and 0289d96.
+- No firmware L3 or physical-router L4 claim is made for this slice.
+- THIS COMMIT.
+
+---
 ## 2026-12-23 — Avoid escaped-whitespace dependency in PCP checker marker
 
 - The first checker-scope repair used a Python marker string containing double-escaped tab/newline sequences, so it would search for literal backslashes rather than the source comment. Replace it with a stable comment-text anchor; the tuple guard remains scoped independently from the zero-lifetime guard.

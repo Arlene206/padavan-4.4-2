@@ -1222,6 +1222,9 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 					return;
 				}
 				r = upnp_delete_inboundpinhole(uid);
+				/* -2 means the pinhole or its firewall rule is already absent. */
+				if (r == -2)
+					r = 0;
 				break;
 			}
 		}

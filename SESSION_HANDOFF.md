@@ -1,49 +1,39 @@
 # Cross-session execution mandate
 
-This repository is maintained continuously across ChatGPT conversations. Treat each session as the next bounded work period of the same developer. Spend effort on source fixes, focused regression tests, validation, and small atomic commits rather than repeating completed audits or writing progress-only summaries.
+This repository is maintained continuously across ChatGPT conversations. Treat each session as the next bounded work period of the same developer. Recover once, then spend effort on product-source fixes, focused regressions and exact-SHA validation. Do not repeat completed audits or stop at analysis.
 
-- Recover the live repository state once at session start; do not replay completed audits.
-- For each logical slice: inspect code, make the smallest safe source change, add regression coverage, run relevant tests, create all blobs and one complete Git tree, create one commit, then move main with a non-forced expected-SHA compare-and-swap.
-- Never force-push, publish partial multi-file commits, or claim unobserved test/Actions/build/device results. A pending independent workflow is not a reason to stop.
-- Before context exhaustion, leave one accurate handoff checkpoint and one atomic main commit.
+- Work on main only. One logical task = one complete Git tree and one atomic main commit. Update main with a non-forced expected-SHA compare-and-swap.
+- Never force-push, publish partial multi-file commits, or create branches/PRs. A PENDING independent workflow does not block other work.
+- Do not claim a test, firmware build, artifact or hardware check unless its exact evidence was inspected.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and record the exact source SHA, current Actions evidence, remaining verification boundary, and the first concrete task for the next session. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Keep this file as one compact live checkpoint, not a rolling archive.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and record the exact source SHA, relevant Actions evidence, remaining verification boundary, and the first concrete action for the next session. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all facts and the first action remain accurate, leave the file untouched and do not create a no-op commit.
 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; active branch: main.
-- Current source base: c680b2147f75b8126d3c5bf31986b6ca34f209db; unspecified translated IPv4/IPv6 addresses are rejected by the shared PCP endpoint copier with EADDRNOTAVAIL. Helper tests passed; first production-caller harness run exposed an incorrect test expectation about the pre-existing ext_ip pointer, now corrected.
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807. Never modify it.
-- Follow AI_BOOTSTRAP_PROMPT.md and AI_DEVELOPMENT_PROTOCOL.md. Work on main only; no branches/PRs and no force pushes.
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve permanently; never modify, delete or use it as a workspace.
+- Parent main SHA for this slice: 0289d96bdad71e24289059503df9d2fa2ff371f4. This commit treats IPv6 PCP MAP delete result -2 from upnp_delete_inboundpinhole() as success because the pinhole/firewall rule is already absent; backend failures remain failures.
+- The prior 8c394c7 commit archived 101 complete log records in docs/dev-log/2026/12/part-077.md and updated the archive index. Commit 0289d96 changed the PEER checker marker to stable comment text.
 
-## Active task and exact Actions evidence
+## Active task
 
-- Exact 632ecc54 config #51413143221 PASS; exact 632ecc54 nft callback #51413143317 PASS, including actual conntrack reply runtime tests for iptables/nft, whitespace-insensitive source checker and complete native nftables miniupnpd build. All exact-head host checks listed below passed.
-- Exact 9ef7ba17 XY-C1 firmware run #51411348016 PASS with TRX artifact #17696087355; no physical-router validation is claimed. Older 1f835377 XY-C1 run #51412770175 remained in progress but is superseded by the 9ef7 result.
-- Exact c680b214 config run #51413712900 FAIL only at the new PCP PEER integration test's final assertion: the test expected info.ext_ip to be &info.ext_ip_storage, but init_info() intentionally initializes it to point at the caller's suggested address. The production helper returned EADDRNOTAVAIL as expected, conntrack was hit once, and the firewall callback was not called; helper-level IPv4/IPv6 unspecified-address tests had already passed. Corrected the assertion to verify the original pointer and pointed-to value remain unchanged.
-- Exact c680b214 nft callback #51413712903 and XY-C1 firmware #51413712651 were IN_PROGRESS at last poll; poll them separately.
-- Exact c680 source/test change: shared endpoint copier rejects IPv4 0.0.0.0 and IPv6 :: before mutating PCP response fields. Helper tests assert EADDRNOTAVAIL/output preservation; production PCP integration test asserts no firewall callback for conntrack hit 0.0.0.0:45678.
-- Latest commit will rerun the exact config and nft callback workflow with corrected test. Do not claim PASS until observed.
-
-## Recent MiniUPnP protocol work already present on main
-
-- NAT-PMP lifetime-zero deletion stages owned mappings before firewall deletion, preserves non-owned entries, and attempts all staged deletes after individual failures.
-- NAT-PMP optional descriptions are initialized before indexed lookup; source-address inet_ntop failure drops the packet immediately.
-- NAT-PMP §3.3 retry recovery reuses existing explicit redirects, rechecks permission, and renews only NAT-PMP-owned mappings. Finite UPnP/admin mappings are unchanged; transient outbound-TCP-SYN conntrack mappings remain a separate audit.
-- Failed NAT-PMP mapping response fields now clear external port/lifetime on nonzero result codes; success fields are preserved. GNU89 cases cover result codes 2/3/4 and nullable outputs.
-- PCP optional descriptions are initialized before indexed peer/redirect/pinhole lookups; PCP address-conversion failures fail closed.
-- The concurrent parent commit also hardened iptables indexed getter errno propagation, with a standalone test harness covering both pointer-handle and value-handle API shapes.
+- Production source: trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c.
+- Regression: scripts/test_miniupnpd_pcp_map_delete.py, compiled as GNU89 with -Wall -Wextra -Werror, ASan and UBSan in the MiniUPnP config workflow.
+- Contract checker: scripts/check_miniupnpd_pcp_peer_conntrack.py requires the production -2 normalization and the new runtime test. Config path filters already include source, runner and checker.
 
 ## Verification boundary
 
-- Exact 632ecc54 config #51413143221 PASS; exact 632ecc54 nft callback #51413143317 PASS including production data_cb runtime harness on both source copies and complete native nft build.
-- Exact 9ef7ba17 XY-C1 firmware #51411348016 PASS with uploaded TRX artifact #17696087355. No physical-router test claimed.
-- Exact c680b214 helper-level tests passed in config before the PCP caller harness failed. The caller harness failure was a bad pointer expectation (ext_ip remains &suggested by init_info()), not a production source or sanitizer failure. Corrected in this commit; exact-head config/nft/firmware Actions still pending.
-- Frozen backup remains untouched.
+- Parent main SHA 0289d96bdad71e24289059503df9d2fa2ff371f4: exact-head Actions were in progress when inspected. The AI handoff, MiniUPnP config and nft callback runs must be polled; do not infer PASS from PENDING.
+- The prior ce12a2d config failure was a stale PEER-checker scope assertion; commits 8c394c7 and 0289d96 repaired it. The prior handoff failure was the overfull 121-entry root log; 8c394c7 archived 101 records and restored the rolling window.
+- Exact-head Actions for this source/test commit are not yet observed. Require the new test_firewall_delete_missing_rule_is_success case, all existing PCP MAP cases, the PEER source checker, and AI handoff to pass.
+- No local checkout/build or physical-router test was performed here. No firmware L3 or router L4 claim.
 
 ## Exact first action for the next GPT
 
-Poll Actions for the corrected main SHA. Require config workflow PASS, including PCP endpoint helper and production caller integration tests, then require nft callback workflow PASS and full native nftables build. Poll XY-C1 firmware build separately and verify TRX artifact if that exact SHA produces one.
+1. Fetch live main and exact-head Actions for this commit. Verify the config workflow passes test_firewall_delete_missing_rule_is_success, all existing PCP MAP cases and the PEER checker; verify AI handoff PASS.
+2. Then leave the consecutive MiniUPnP PCP slice. Reconcile current P1 dashboard and newest dev_log.md entries; inspect the still-open network/wireless/router-state work in trunk/user/rc/src/net_wifi.c restart/reload paths. The WDS/APCLI/DBDC startup/rollback review is recorded closed without a new defect; do not repeat it absent new evidence.
+3. Continue one caller-backed source defect per atomic commit and keep this handoff tied to live main.
 
+Before context exhaustion, record exact main SHA, relevant Actions status and the first next action; never create a no-op commit.

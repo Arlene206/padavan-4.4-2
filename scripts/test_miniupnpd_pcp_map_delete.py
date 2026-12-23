@@ -290,6 +290,18 @@ static void test_firewall_delete_failure_stays_failure(void)
     assert(mock_pinhole_delete_calls == 1);
 }
 
+static void test_firewall_delete_missing_rule_is_success(void)
+{
+    pcp_info_t info;
+    reset_mocks();
+    init_info(&info, 1);
+    mock_pinhole_uid = 7;
+    mock_pinhole_delete_result = -2;
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_pinhole_delete_calls == 1);
+}
+
 static void test_firewall_existing_mapping_is_deleted(void)
 {
     pcp_info_t info;
@@ -314,6 +326,7 @@ int main(void)
     test_firewall_info_error_stays_failure();
     test_firewall_wrong_nonce_stays_not_authorized();
     test_firewall_delete_failure_stays_failure();
+    test_firewall_delete_missing_rule_is_success();
     test_firewall_existing_mapping_is_deleted();
     puts("MiniUPnP production PCP MAP idempotent deletion integration: PASS");
     return 0;

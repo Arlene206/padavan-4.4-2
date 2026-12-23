@@ -224,6 +224,9 @@ assert "if (!mapping_found)" in map_delete
 assert "pcp_msg_info->result_code = PCP_SUCCESS;" in map_delete
 assert "PCP MAP: mapping %s:%hu protocol %u already absent" in map_delete
 assert "failed to inspect pinhole" in map_delete
+pinhole_delete = map_delete[map_delete.index("r = upnp_delete_inboundpinhole(uid);"):]
+assert "if (r == -2)" in pinhole_delete
+assert pinhole_delete.index("if (r == -2)") < pinhole_delete.index("r = 0;")
 delete_runner = (ROOT / "scripts/test_miniupnpd_pcp_map_delete.py").read_text()
 for test_name in (
     "test_nat_missing_mapping_is_success();",
@@ -236,6 +239,7 @@ for test_name in (
     "test_firewall_info_error_stays_failure();",
     "test_firewall_wrong_nonce_stays_not_authorized();",
     "test_firewall_delete_failure_stays_failure();",
+    "test_firewall_delete_missing_rule_is_success();",
 ):
     assert test_name in delete_runner
 
