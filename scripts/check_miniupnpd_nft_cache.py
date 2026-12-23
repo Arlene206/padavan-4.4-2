@@ -76,4 +76,25 @@ for marker in (
 ):
     assert marker in (BASE / "tests/nftnlrdr_cache_policy_test.c").read_text(), marker
 
+
+# A failed entry-count guard must discard the partially built snapshot before
+# returning. Checking cleanup in the function somewhere is insufficient: it
+# must happen inside the overflow branch, before the error return.
+for cache_name, cache_body in (
+    ("redirect_cache", redirect),
+    ("peer_cache", peer),
+):
+    overflow = cache_body.find("if (i >= ")
+    assert overflow >= 0, f"{cache_name} overflow guard missing"
+    failure = cache_body.find("return -1;", overflow)
+    assert failure > overflow, f"{cache_name} overflow failure return missing"
+    overflow_block = cache_body[overflow:failure]
+    assert f"free({cache_name});" in overflow_block, (
+        f"{cache_name} partial cache must be freed on overflow"
+    )
+    assert f"{cache_name} = NULL;" in overflow_block, (
+        f"{cache_name} partial cache must be unpublished on overflow"
+    )
+
+
 print("MiniUPnP nftables cache allocation, sentinel and refresh status contract: PASS")
