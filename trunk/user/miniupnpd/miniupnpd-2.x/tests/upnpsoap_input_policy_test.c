@@ -84,6 +84,28 @@ test_lease_duration_normalization(void)
 }
 
 static void
+test_remote_host_normalization(void)
+{
+	const char *normalized = "unchanged";
+
+	assert(miniupnpd_soap_normalize_remote_host(NULL, 0, &normalized) == 0);
+	assert(normalized[0] == '\0');
+	assert(miniupnpd_soap_normalize_remote_host("", 0, &normalized) == 0);
+	assert(normalized[0] == '\0');
+	assert(miniupnpd_soap_normalize_remote_host("*", 1, &normalized) == 0);
+	assert(normalized[0] == '\0');
+	assert(miniupnpd_soap_normalize_remote_host("*", 0, &normalized) == -1);
+	assert(strcmp(normalized, "") == 0);
+	assert(miniupnpd_soap_normalize_remote_host(
+		"192.0.2.10", 0, &normalized) == 0);
+	assert(strcmp(normalized, "192.0.2.10") == 0);
+	assert(miniupnpd_soap_normalize_remote_host(
+		"192.0.2.999", 0, &normalized) == -1);
+	assert(strcmp(normalized, "192.0.2.10") == 0);
+	assert(miniupnpd_soap_normalize_remote_host("192.0.2.1", 0, NULL) == -1);
+}
+
+static void
 test_remote_host_validation(void)
 {
 	assert(miniupnpd_soap_remote_host_is_ipv4_or_wildcard(NULL, 0));
@@ -255,6 +277,7 @@ main(void)
 {
 	test_port_boundaries();
 	test_remote_host_validation();
+	test_remote_host_normalization();
 	test_nonzero_port_validation();
 	test_lease_duration_normalization();
 	test_protocol_tokens();

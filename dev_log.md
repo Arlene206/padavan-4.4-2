@@ -1,3 +1,12 @@
+## 2026-12-23 — Normalize UPnP wildcard RemoteHost before backend rules
+
+- Review across both MiniUPnP backends showed the legacy iptables backend treats `*` as wildcard, but the nftables backend sends every nonempty RemoteHost through `inet_addr()`. The preceding validation accepted the legacy `*` token outside strict mode without converting it, which could turn the intended wildcard into the all-ones IPv4 address in nft rules.
+- Added a tested `miniupnpd_soap_normalize_remote_host()` policy. Empty/null and permitted legacy `*` values normalize to the canonical empty wildcard; valid IPv4 literals are preserved; malformed values remain rejected. The SOAP resolver now uses this helper before the firewall backend and tests pin both the normalized value and unchanged output on invalid input.
+- Exact parent: `ad16914083253281f85cb9ea83445b4457f937bd`. Exact-head MiniUPnP compile/regression and XY-C1 validation are required; no successful build is claimed until their results complete.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Correct SOAP RemoteHost validation pointer types and policy integration
 
 - The first exact-head MiniUPnP native nft build exposed a compile-time type error: `AddPortMapping()` stores `NewRemoteHost` as `char *`, whereas the resolver intentionally updates it through a `const char **`. The caller only reads this parsed value; mark the local pointer const to match the AddAny handler and preserve the resolver API.

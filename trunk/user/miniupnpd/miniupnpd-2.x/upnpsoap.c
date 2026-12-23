@@ -46,15 +46,18 @@ miniupnpd_soap_prepare_remote_host(const char **r_host, char *resolved_ip,
                                     size_t resolved_ip_size)
 {
 	int allow_star = 0;
+	const char *normalized_host = NULL;
 
 	if (!r_host)
 		return -1;
 #ifndef UPNP_STRICT
 	allow_star = 1;
 #endif
-	if (miniupnpd_soap_remote_host_is_ipv4_or_wildcard(*r_host,
-						   allow_star))
+	if (miniupnpd_soap_normalize_remote_host(*r_host, allow_star,
+						 &normalized_host) == 0) {
+		*r_host = normalized_host;
 		return 0;
+	}
 
 #ifndef IGD_V2
 	(void)resolved_ip;

@@ -471,7 +471,8 @@ jobs:
           )
           assert "miniupnpd_soap_remote_host_is_ipv4_or_wildcard" in soap_policy
           assert "miniupnpd_soap_hostname_is_valid" in soap_policy
-          assert "miniupnpd_soap_remote_host_is_ipv4_or_wildcard(*r_host," in remote_host_prepare
+          assert "miniupnpd_soap_normalize_remote_host(*r_host, allow_star," in remote_host_prepare
+          assert "*r_host = normalized_host;" in remote_host_prepare
           assert "allow_star = 1;" in remote_host_prepare
           assert "#ifndef UPNP_STRICT" in remote_host_prepare
           assert "getaddrinfo(*r_host, NULL, &hints, &answer)" in remote_host_prepare
@@ -540,6 +541,7 @@ jobs:
               assert "miniupnpd_soap_prepare_remote_host(&r_host, rhost_ip," in mapping_action
               assert mapping_action.index("miniupnpd_soap_prepare_remote_host(") < mapping_action.index("upnp_redirect(")
           assert "test_remote_host_validation" in soap_test
+          assert "test_remote_host_normalization" in soap_test
           assert "!leaseduration_str" in add_port
           assert "!leaseduration_str" in add_any
           assert "if (miniupnpd_soap_parse_int(leaseduration_str, &leaseduration_value) != 0)" in add_port

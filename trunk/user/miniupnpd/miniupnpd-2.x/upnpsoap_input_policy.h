@@ -109,6 +109,22 @@ miniupnpd_soap_remote_host_is_ipv4_or_wildcard(const char *text,
 		return 1;
 	return inet_pton(AF_INET, text, &address) == 1;
 }
+static inline int
+miniupnpd_soap_normalize_remote_host(const char *text, int allow_star,
+                                     const char **normalized_out)
+{
+	if (!normalized_out)
+		return -1;
+	if (!text || text[0] == '\0' ||
+	    (allow_star && strcmp(text, "*") == 0)) {
+		*normalized_out = "";
+		return 0;
+	}
+	if (!miniupnpd_soap_remote_host_is_ipv4_or_wildcard(text, 0))
+		return -1;
+	*normalized_out = text;
+	return 0;
+}
 
 /* Validate RFC 1035 hostname labels using ASCII only (no locale rules). */
 static inline int
