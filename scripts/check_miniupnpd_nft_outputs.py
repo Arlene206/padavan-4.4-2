@@ -61,11 +61,15 @@ assert "miniupnpd_nft_is_redirect_dnat" in lookup_policy
 assert "miniupnpd_nft_filter_rule_matches" in lookup_policy
 
 delete = " ".join(function_body(
-    SOURCE, "delete_redirect_and_filter_rules(unsigned short eport, int proto)"
+    SOURCE, "delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,"
 ).split())
 assert "miniupnpd_nft_redirect_rule_matches(" in delete
 assert "miniupnpd_nft_filter_rule_matches(" in delete
 assert "p->type == RULE_NAT || p->type == RULE_SNAT" not in delete
+wrapper = " ".join(function_body(
+    SOURCE, "delete_redirect_and_filter_rules(unsigned short eport, int proto)"
+).split())
+assert "delete_redirect_and_filter_rules_ex(eport, proto, NULL)" in wrapper
 
 port_range = " ".join(function_body(
     SOURCE, "get_portmappings_in_range(unsigned short startport, unsigned short endport,"
