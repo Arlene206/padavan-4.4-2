@@ -41,6 +41,7 @@
 #include "firewall_nvram_match_policy.h"
 #include "service_wait_policy.h"
 #include "infosvr_lifecycle_lock.h"
+#include "infosvr_lifecycle_errno_policy.h"
 #include "networkmap_lifecycle_lock.h"
 #include "crond_lifecycle_lock.h"
 #include "telnetd_lifecycle_lock.h"
@@ -702,11 +703,12 @@ start_infosvr(void)
 
 	lock_fd = infosvr_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		status = errno > 0 ? errno : EIO;
+		status = infosvr_lifecycle_error_status(errno);
 		errno = status;
 		logmessage(LOGNAME,
 			   "infosvr startup refused: cannot acquire lifecycle lock (status=%d)",
 			   status);
+		infosvr_lifecycle_restore_errno(status);
 		return status;
 	}
 	status = start_infosvr_unlocked();
@@ -718,6 +720,7 @@ start_infosvr(void)
 			logmessage(LOGNAME,
 				   "infosvr startup failed: cannot release lifecycle lock (status=%d)",
 				   release_errno);
+			infosvr_lifecycle_restore_errno(release_errno);
 			return release_errno;
 		}
 	}
@@ -732,10 +735,11 @@ stop_infosvr(void)
 
 	lock_fd = infosvr_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		errno = errno > 0 ? errno : EIO;
+		status = infosvr_lifecycle_error_status(errno);
 		logmessage(LOGNAME,
 			   "infosvr stop refused: cannot acquire lifecycle lock (status=%d)",
-			   errno);
+			   status);
+		infosvr_lifecycle_restore_errno(status);
 		return -1;
 	}
 	status = stop_infosvr_unlocked();
@@ -747,6 +751,7 @@ stop_infosvr(void)
 			logmessage(LOGNAME,
 				   "infosvr stop failed: cannot release lifecycle lock (status=%d)",
 				   release_errno);
+			infosvr_lifecycle_restore_errno(release_errno);
 			return -1;
 		}
 	}
@@ -761,10 +766,11 @@ restart_infosvr(void)
 
 	lock_fd = infosvr_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		errno = errno > 0 ? errno : EIO;
+		status = infosvr_lifecycle_error_status(errno);
 		logmessage(LOGNAME,
 			   "infosvr restart refused: cannot acquire lifecycle lock (status=%d)",
-			   errno);
+			   status);
+		infosvr_lifecycle_restore_errno(status);
 		return -1;
 	}
 	status = restart_infosvr_unlocked();
@@ -776,6 +782,7 @@ restart_infosvr(void)
 			logmessage(LOGNAME,
 				   "infosvr restart failed: cannot release lifecycle lock (status=%d)",
 				   release_errno);
+			infosvr_lifecycle_restore_errno(release_errno);
 			return -1;
 		}
 	}

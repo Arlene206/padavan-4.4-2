@@ -57,11 +57,20 @@ policy = read("trunk/user/rc/src/infosvr_daemon_policy.h")
 test = read("trunk/user/rc/src/tests/infosvr_daemon_policy.c")
 lock_header = read("trunk/user/rc/src/infosvr_lifecycle_lock.h")
 lock_test = read("trunk/user/rc/src/tests/infosvr_lifecycle_lock.c")
+errno_policy = read("trunk/user/rc/src/infosvr_lifecycle_errno_policy.h")
+errno_test = read("trunk/user/rc/src/tests/infosvr_lifecycle_errno_policy.c")
 header = read("trunk/user/rc/src/rc.h")
 dispatcher = read("trunk/user/rc/src/rc.c")
 workflow = read(".github/workflows/infosvr-packet-stability.yml")
 
 assert '#include "infosvr_daemon_policy.h"' in services
+assert '#include "infosvr_lifecycle_errno_policy.h"' in services
+assert "logmessage()/syslog may alter errno" in errno_policy
+assert "infosvr_lifecycle_error_status" in errno_policy
+assert "infosvr_lifecycle_restore_errno" in errno_policy
+assert "simulate_errno_clobbering_log" in errno_test
+assert "assert(errno == EACCES)" in errno_test
+assert "assert(errno == EIO)" in errno_test
 assert "process_state == PROCESS_PRESENCE_ABSENT" in policy
 assert "infosvr_start_postcondition" in policy
 assert "INFOSVR_START_PROBE_ATTEMPTS 4" in policy
@@ -73,6 +82,10 @@ start_release = start_wrapper.index("infosvr_lifecycle_lock_release(lock_fd)")
 assert start_acquire < start_operation < start_release
 assert "infosvr startup refused: cannot acquire lifecycle lock" in start_wrapper
 assert "infosvr startup failed: cannot release lifecycle lock" in start_wrapper
+assert start_wrapper.index("infosvr startup refused: cannot acquire lifecycle lock") < start_wrapper.index("infosvr_lifecycle_restore_errno(status)")
+assert start_wrapper.index("infosvr_lifecycle_restore_errno(status)") < start_wrapper.index("return status;")
+assert start_wrapper.index("infosvr startup failed: cannot release lifecycle lock") < start_wrapper.index("infosvr_lifecycle_restore_errno(release_errno)")
+assert start_wrapper.index("infosvr_lifecycle_restore_errno(release_errno)") < start_wrapper.index("return release_errno;")
 
 start_wrapper = function_body(services, "start_infosvr_unlocked(void)")
 wrapper_enable_read = start_wrapper.index('"adsc_enable", "1", 0, &enabled')
@@ -118,6 +131,10 @@ stop_operation = stop_wrapper.index("status = stop_infosvr_unlocked();")
 stop_release = stop_wrapper.index("infosvr_lifecycle_lock_release(lock_fd)")
 assert stop_acquire < stop_operation < stop_release
 assert "infosvr stop refused: cannot acquire lifecycle lock" in stop_wrapper
+assert stop_wrapper.index("infosvr stop refused: cannot acquire lifecycle lock") < stop_wrapper.index("infosvr_lifecycle_restore_errno(status)")
+assert stop_wrapper.index("infosvr_lifecycle_restore_errno(status)") < stop_wrapper.index("return -1;")
+assert stop_wrapper.index("infosvr stop failed: cannot release lifecycle lock") < stop_wrapper.index("infosvr_lifecycle_restore_errno(release_errno)")
+assert stop_wrapper.index("infosvr_lifecycle_restore_errno(release_errno)") < stop_wrapper.index("return -1;", stop_wrapper.index("infosvr_lifecycle_restore_errno(release_errno)"))
 
 stop = function_body(services, "stop_infosvr_unlocked(void)")
 assert "return kill_services(svcs, 3, 1);" in stop
@@ -127,6 +144,10 @@ restart_acquire = restart_wrapper.index("lock_fd = infosvr_lifecycle_lock_acquir
 restart_operation = restart_wrapper.index("status = restart_infosvr_unlocked();")
 restart_release = restart_wrapper.index("infosvr_lifecycle_lock_release(lock_fd)")
 assert restart_acquire < restart_operation < restart_release
+assert restart_wrapper.index("infosvr restart refused: cannot acquire lifecycle lock") < restart_wrapper.index("infosvr_lifecycle_restore_errno(status)")
+assert restart_wrapper.index("infosvr_lifecycle_restore_errno(status)") < restart_wrapper.index("return -1;")
+assert restart_wrapper.index("infosvr restart failed: cannot release lifecycle lock") < restart_wrapper.index("infosvr_lifecycle_restore_errno(release_errno)")
+assert restart_wrapper.index("infosvr_lifecycle_restore_errno(release_errno)") < restart_wrapper.index("return -1;", restart_wrapper.index("infosvr_lifecycle_restore_errno(release_errno)"))
 
 restart = function_body(services, "restart_infosvr_unlocked(void)")
 config_read = restart.index('"adsc_enable", "1", 0, &enabled')
@@ -184,6 +205,8 @@ paths = (
     "trunk/user/rc/src/services.c",
     "trunk/user/rc/src/infosvr_lifecycle_lock.h",
     "trunk/user/rc/src/tests/infosvr_lifecycle_lock.c",
+    "trunk/user/rc/src/infosvr_lifecycle_errno_policy.h",
+    "trunk/user/rc/src/tests/infosvr_lifecycle_errno_policy.c",
     "trunk/user/rc/src/rc.c",
     "trunk/user/rc/src/rc.h",
     "trunk/user/rc/src/infosvr_daemon_policy.h",

@@ -9,6 +9,8 @@ on:
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/infosvr_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/infosvr_lifecycle_lock.c"
+      - "trunk/user/rc/src/infosvr_lifecycle_errno_policy.h"
+      - "trunk/user/rc/src/tests/infosvr_lifecycle_errno_policy.c"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
@@ -41,6 +43,8 @@ on:
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/infosvr_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/infosvr_lifecycle_lock.c"
+      - "trunk/user/rc/src/infosvr_lifecycle_errno_policy.h"
+      - "trunk/user/rc/src/tests/infosvr_lifecycle_errno_policy.c"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
@@ -123,6 +127,14 @@ jobs:
             trunk/user/infosvr/src/tests/infosvr_daemon_failure_policy.c \
             -o /tmp/infosvr-daemon-failure-policy
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 /tmp/infosvr-daemon-failure-policy
+      - name: Compile and run GNU89 infosvr lifecycle errno preservation regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/infosvr_lifecycle_errno_policy.c \
+            -o /tmp/infosvr-lifecycle-errno
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 /tmp/infosvr-lifecycle-errno
       - name: Compile and run GNU89 infosvr lifecycle lock regression
         run: |
           set -eu
