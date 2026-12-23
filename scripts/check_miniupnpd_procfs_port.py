@@ -34,6 +34,8 @@ assert guard in port_in_use
 guard_at = port_in_use.index(guard)
 assert guard_at < port_in_use.index("getifaddr(")
 assert guard_at < port_in_use.index("fopen(")
-assert "errno = EPROTONOSUPPORT;" in port_in_use[guard_at:]
-assert "return -1;" in port_in_use[guard_at:]
+guard_end = port_in_use.index("}", guard_at)
+guard_block = port_in_use[guard_at:guard_end]
+assert guard_block.index("syslog(") < guard_block.index("errno = EPROTONOSUPPORT;")
+assert guard_block.index("errno = EPROTONOSUPPORT;") < guard_block.index("return -1;")
 print("MiniUPnP port_in_use protocol validation source contract: PASS")

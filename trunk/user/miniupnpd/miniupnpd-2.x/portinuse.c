@@ -79,8 +79,8 @@ port_in_use(const char *if_name,
 #endif
 
 	if (!miniupnpd_procfs_protocol_is_supported(proto)) {
-		errno = EPROTONOSUPPORT;
 		syslog(LOG_ERR, "port_in_use: unsupported transport protocol %d", proto);
+		errno = EPROTONOSUPPORT;
 		return -1;
 	}
 
