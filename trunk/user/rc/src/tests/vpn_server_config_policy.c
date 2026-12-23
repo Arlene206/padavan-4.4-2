@@ -182,6 +182,7 @@ test_vpn_acl_usernames_are_unique(void)
         const char *duplicate[] = { "alice", "bob", "alice" };
         const char *case_distinct[] = { "Alice", "alice" };
         const char *empty[] = { "alice", "" };
+        const char *wildcard[] = { "*" };
 
         assert(vpn_server_acl_usernames_unique(
                 distinct, sizeof(distinct) / sizeof(distinct[0]), 8) == 0);
@@ -191,6 +192,8 @@ test_vpn_acl_usernames_are_unique(void)
                 case_distinct, sizeof(case_distinct) / sizeof(case_distinct[0]), 8) == 0);
         assert(vpn_server_acl_usernames_unique(
                 empty, sizeof(empty) / sizeof(empty[0]), 8) == EINVAL);
+        assert(vpn_server_acl_usernames_unique(
+                wildcard, sizeof(wildcard) / sizeof(wildcard[0]), 8) == EINVAL);
         assert(vpn_server_acl_usernames_unique(NULL, 0, 0) == 0);
         assert(vpn_server_acl_usernames_unique(NULL, 1, 8) == EINVAL);
         assert(vpn_server_acl_usernames_unique(

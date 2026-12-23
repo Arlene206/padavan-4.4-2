@@ -1,5 +1,5 @@
 <!-- SESSION-UPDATE-2026-12-23-R44 -->
-# 2026-12-23 Session Handoff (R45; DBDC production compile matrix added)
+# 2026-12-23 Session Handoff (R46; PPP VPN wildcard identity rejected)
 
 ## Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -18,13 +18,14 @@
 - Its parent is `d464bc79f4d2d02b7914d180d3eda52bb360e4dc`. The main ref was re-read immediately before this checkpoint write and matched the source baseline above.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; owner-designated read-only. Never modify, delete, rename, recreate, rebase, merge or prune it.
 - Legacy PR #1 is closed and unmerged. Do not resume it or create another PR.
-- This session made no firmware-source change because the bounded reviews below did not establish a reproducible source defect. No local target build or physical-router L4 test is claimed.
+- Implemented a VPN server ACL source fix and regression in the current main commit: reject exact username * because vendored PPPD 2.4.7 treats that client field as a wildcard matching any peer. The current commit's exact SHA must be taken from the live main ref after push; no local target build or physical-router L4 test is claimed.
 - The first handoff commit `9d5f13be411fb9fdfc2336a56cf0d2f51dfc5953` was rejected by its exact-head AI documentation contract because it omitted the required literal `one atomic main commit`; the validator log identified only that missing handoff phrase. This follow-up records the correction and is a new documentation-validation event.
 - Before any subsequent write, the next GPT must refresh live `main` and its tree; the source baseline SHA above is not the current docs commit.
 
 ## Active task
-- Current source baseline remains `9ac24af49f105b30208fbeb836efb154dfd01433`; this session's bounded PID1, networkmap, DNSMasq, Inadyn, WDS/APCLI and DBDC-policy reviews did not establish a reproducible source defect, so no firmware source was changed.
-- Close the exact DBDC production compile boundary described in the next-task section. The wireless host-policy and static source-contract checks cover policy behavior but are not a substitute for compiling the DBDC-gated production code.
+- Current main includes the VPN ACL hardening: the exact * username is rejected by vpn_server_acl_usernames_unique(), and vpn_server_read_acl_snapshot() already gates chap-secrets/OpenVPN ACL publication through this validator. The policy regression covers wildcard rejection. The vendored PPPD auth.c confirms ISWILD(word) is true only for the exact * token and scan_authfile() treats it as a client wildcard.
+- The source fix/test/log/handoff are one atomic commit whose parent is b4d6d452bfe6652262b6f9df9ab87718df5fe331; refresh live main to resolve its exact commit SHA before interpreting the new Actions.
+- The two representative DBDC production cross-builds continue independently on exact source SHA b4d6d452bfe6652262b6f9df9ab87718df5fe331; check their pending jobs and preserve their exact-SHA boundary.
 - The handoff validator failed on `9d5f13b` because the literal `one atomic main commit` was absent, then on `206e2b3` because the required headings `## Current repository state` and `## Active task` were missing. Both failures were documentation-contract failures, not firmware build failures; this commit repairs the required structure and triggers a fresh validation run.
 
 ## Closed exact-source xTun slice
@@ -48,7 +49,8 @@
 - Checked the DNSMasq consumers encountered in `net_wan.c` resolver refresh and `net_lan.c` LAN restart: both use `dnsmasq_process_status()` and distinguish UNKNOWN from ABSENT before destructive/reload follow-up.
 - `services_ex.c:is_dns_dhcpd_run()` remains a legacy Boolean adapter over `pids("dnsmasq")`. Its underlying `pids_presence_legacy_boolean()` returns false only for confirmed ABSENT and true for UNKNOWN, so procfs/allocation failures cannot masquerade as a stopped daemon. No fail-open defect was established; no API change was made. GitHub code search is incomplete and is not used to claim that the helper has no callers.
 - Traced Inadyn/DDNS start, rollback, regular update and manual-update flows in `services_ex.c` with `inadyn_daemon_policy.h` and its regression tests. UNKNOWN inventory aborts, signals are sent only to validated captured identities, config publication is snapshotted and rollback preserves the first error. No reproducible defect was established in this bounded path.
-- Reviewed WDS/APCLI cleanup, APCLI WAN transition reconciliation and DBDC peer restore branches in `net_wifi.c`, plus `wireless_restart_policy.h`, its tests and the two wireless CI workflows. Interface teardown is confirmed before bridge detach, cleanup attempts all VIF classes, peer radio/authenticator restore is separately gated, and failure status is retained. No reproducible defect was established. The CI runs host policy binaries and source-contract assertions; this review did not establish a full cross-compile of both DBDC-only production branches.
+- Reviewed WDS/APCLI cleanup, APCLI WAN transition reconciliation and DBDC peer restore branches in net_wifi.c, plus wireless_restart_policy.h, its tests and the wireless CI workflows. No runtime defect was established in the bounded source review; added a separate DBDC production compile matrix because the earlier workflows did not compile those gated paths.
+- VPN server follow-up found a concrete ACL flaw: a literal * in vpns_user_xN was allowed by the uniqueness validator, but PPPD 2.4.7 treats an exact * chap-secrets client field as a wildcard for every peer. The validator now rejects it before the ACL snapshot is emitted, and its host policy test asserts rejection.
 
 ## DBDC production compile coverage added
 - Board configuration inspection confirmed `JCG-836PRO/board.mk` selects `BOARD_MT7615_DBDC` and `JCG-Q10Pro/board.mk` selects `BOARD_MT7915_DBDC`; both have matching firmware templates and board headers.
@@ -59,15 +61,15 @@
 
 
 ## Exact first action for the next GPT
-1. Inspect the Actions triggered by the DBDC matrix commit for both exact-SHA jobs (`JCG-836PRO` / `BOARD_MT7615_DBDC` and `JCG-Q10Pro` / `BOARD_MT7915_DBDC`). On FAIL, fetch the job logs and fix the actual compiler/build issue; on PASS, record the production compile boundary as verified for those two representative board configs. The workflow's TRX output is a CI build artifact, not a physical-router test.
-2. Then continue the next distinct P1 caller-backed item in `REFACTOR_ROADMAP.md`. Do not repeat the bounded `init_router()`, networkmap, DNSMasq, Inadyn, or WDS/APCLI source reviews without new evidence.
-3. Before the next source write, refresh `main`, re-read target files and use one full Git tree + one atomic main commit + non-forced expected-SHA update. Check Actions for the exact pushed SHA; pending jobs are not a reason to idle on independent work.
+1. Check the exact-head VPN server lifecycle workflow for the PPP wildcard regression and the full firmware validation triggered by the VPN policy header/test paths. The targeted regression must compile and pass on the current main SHA; on FAIL inspect its job log and repair the actual source/test issue. Do not call this router L4.
+2. Independently inspect the two DBDC matrix jobs on parent source SHA b4d6d452bfe6652262b6f9df9ab87718df5fe331 (JCG-836PRO / BOARD_MT7615_DBDC, JCG-Q10Pro / BOARD_MT7915_DBDC). On FAIL, diagnose both logs; on PASS, record the production compile boundary for those representative board configs. The TRX outputs are CI artifacts, not physical-router tests.
+3. After these checks, continue the next distinct P1 caller-backed item in REFACTOR_ROADMAP.md. Do not repeat the bounded init_router(), networkmap, DNSMasq, Inadyn or WDS/APCLI reviews without new evidence. Before the next write, refresh main, re-read targets and use one full Git tree + one atomic main commit + non-forced expected-SHA update.
 
 ## Verification boundary
-- Current product-source baseline: `9ac24af49f105b30208fbeb836efb154dfd01433`.
+- Previous firmware-source baseline before the current VPN ACL change: `9ac24af49f105b30208fbeb836efb154dfd01433`. The current VPN ACL source/test commit is the direct child of main parent `b4d6d452bfe6652262b6f9df9ab87718df5fe331`; re-read live main for its exact SHA.
 - Exact-head xTun lifecycle #48786906217, Process inventory #48786906239 and XY-C1 #48786906196 all completed SUCCESS on `main` with event `push` and that same head SHA.
 - XY-C1 Build, TRX verification and artifact-upload steps were SUCCESS; firmware L3 verified for this SHA. Physical-router L4 NOT VERIFIED.
-- No local checkout, independent local compile, MIPS/uClibc cross-compile or physical-router test was performed in this session. The new GitHub Actions DBDC matrix is the first production compile attempt for the two representative DBDC board configs and must be checked against its exact commit SHA.
+- No local checkout, independent local compile, MIPS/uClibc cross-compile or physical-router test was performed in this session. The DBDC matrix is still the first production compile attempt for the two representative DBDC board configs and runs on its exact parent SHA; the VPN wildcard regression must be checked on the new source commit.
 
 ## Project records
 - `REFACTOR_ROADMAP.md` remains the dashboard and priority queue; preserve its module matrix and hard size limit.

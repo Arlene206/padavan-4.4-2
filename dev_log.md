@@ -1,3 +1,13 @@
+## 2026-12-23 — Reject wildcard PPP VPN ACL usernames
+
+- Confirmed the vendored PPPD 2.4.7 implementation defines ISWILD(word) as an exact single-asterisk client name and scan_authfile() accepts it as a match for any peer. A persisted vpns_user_xN="*" could therefore turn one user-specific CHAP secret into an all-client wildcard, contrary to the VPN ACL's per-client identity contract.
+- vpn_server_acl_usernames_unique() now rejects the reserved wildcard identity; the existing VPN server ACL snapshot already calls this validator before publishing secrets. Added a policy regression proving * is rejected while valid distinct and case-sensitive usernames remain accepted.
+- Exact-head VPN server lifecycle and relevant firmware Actions must pass on the resulting source SHA before this fix is treated as validated. No local compile or physical-router test is claimed.
+- Parent main SHA: b4d6d452bfe6652262b6f9df9ab87718df5fe331.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-11 — Verify xTun firmware CI L3 on exact production SHA
 
 - XY-C1 run #48783642659 for exact production/test SHA `378994b853edcff3849180670ea6f80ef6eb3d31` completed SUCCESS. `Build XY-C1`, `Verify TRX output` and artifact upload all concluded SUCCESS; non-expired artifact #16523736436 (`XY-C1-firmware-378994b853edcff3849180670ea6f80ef6eb3d31`) is 13,001,543 bytes.

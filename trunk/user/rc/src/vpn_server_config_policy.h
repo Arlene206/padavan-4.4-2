@@ -143,8 +143,10 @@ vpn_server_config_int_status(int read_status, int read_errno,
 
 /*
  * A configured VPN ACL username must identify one client unambiguously.
- * OpenVPN uses it as a CCD filename; PPP uses it as a CHAP identity. The UI
- * checks duplicates, but NVRAM can be edited independently of that form.
+ * OpenVPN uses it as a CCD filename; PPP uses it as a CHAP identity. In
+ * PPPD's chap-secrets file, the exact client name "*" is a wildcard matching
+ * every peer, so it must never be accepted as one user's ACL identity. The
+ * UI checks entries, but NVRAM can be edited independently of that form.
  */
 static inline int
 vpn_server_acl_usernames_unique(const char *const *usernames,
@@ -155,7 +157,8 @@ vpn_server_acl_usernames_unique(const char *const *usernames,
         if ((!usernames && count != 0) || count > maximum_count)
                 return EINVAL;
         for (i = 0; i < count; ++i) {
-                if (!usernames[i] || !usernames[i][0])
+                if (!usernames[i] || !usernames[i][0] ||
+                    strcmp(usernames[i], "*") == 0)
                         return EINVAL;
                 for (j = 0; j < i; ++j) {
                         if (strcmp(usernames[i], usernames[j]) == 0)
