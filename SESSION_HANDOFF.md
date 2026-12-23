@@ -1,5 +1,5 @@
 <!-- SESSION-UPDATE-2026-12-23-R44 -->
-# 2026-12-23 Session Handoff (R44; exact-source xTun firmware L3 verified)
+# 2026-12-23 Session Handoff (R45; DBDC production compile matrix added)
 
 ## Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -50,16 +50,24 @@
 - Traced Inadyn/DDNS start, rollback, regular update and manual-update flows in `services_ex.c` with `inadyn_daemon_policy.h` and its regression tests. UNKNOWN inventory aborts, signals are sent only to validated captured identities, config publication is snapshotted and rollback preserves the first error. No reproducible defect was established in this bounded path.
 - Reviewed WDS/APCLI cleanup, APCLI WAN transition reconciliation and DBDC peer restore branches in `net_wifi.c`, plus `wireless_restart_policy.h`, its tests and the two wireless CI workflows. Interface teardown is confirmed before bridge detach, cleanup attempts all VIF classes, peer radio/authenticator restore is separately gated, and failure status is retained. No reproducible defect was established. The CI runs host policy binaries and source-contract assertions; this review did not establish a full cross-compile of both DBDC-only production branches.
 
+## DBDC production compile coverage added
+- Board configuration inspection confirmed `JCG-836PRO/board.mk` selects `BOARD_MT7615_DBDC` and `JCG-Q10Pro/board.mk` selects `BOARD_MT7915_DBDC`; both have matching firmware templates and board headers.
+- The existing full firmware build path only built `XY-C1`, whose board configuration does not enable either DBDC define. Existing wireless restart CI compiles host-side policy tests and checks source structure, but does not compile the DBDC-gated production `net_wifi.c` translation unit.
+- Added `.github/workflows/wireless-dbdc-build.yml`: a push/PR/manual matrix performs full cross-firmware builds for one representative target per chipset family (`JCG-836PRO`, `JCG-Q10Pro`) using the repository's `mipsel-linux-musl` toolchain, validates that each selected board config actually contains its expected define, checks the produced RC binary/TRX, and publishes the TRX artifacts.
+- This is a CI coverage improvement, not a firmware-source fix. No DBDC target build has been claimed until the new exact-SHA Actions jobs complete.
+- The final R44 handoff validator run #51323765104 passed on `62f98ceb6ab3266be1849f7c995abd8608bffa2f`; this resolved both earlier documentation-contract failures.
+
+
 ## Exact first action for the next GPT
-1. Validate the DBDC-only production branches in `net_wifi.c` for both supported compile-time families, `BOARD_MT7615_DBDC` and `BOARD_MT7915_DBDC`. First map the actual board configurations and available cross-build workflows; the current wireless host policy tests and source-contract assertions do not compile the full DBDC-gated production code. Run the real board cross-build(s), add a compile-matrix regression if the repository has no coverage, and fix any concrete compiler/runtime defect with tests.
-2. Continue the next distinct P1 caller-backed item in `REFACTOR_ROADMAP.md` only after that compile boundary is closed. Do not repeat the bounded `init_router()`, networkmap, DNSMasq, Inadyn, or current WDS/APCLI source reviews without new evidence.
-3. Before the next source write, refresh `main`, re-read the target files and use one full Git tree + one atomic main commit + non-forced expected-SHA update. Check Actions for the exact pushed SHA; pending jobs are not a reason to idle on independent work.
+1. Inspect the Actions triggered by the DBDC matrix commit for both exact-SHA jobs (`JCG-836PRO` / `BOARD_MT7615_DBDC` and `JCG-Q10Pro` / `BOARD_MT7915_DBDC`). On FAIL, fetch the job logs and fix the actual compiler/build issue; on PASS, record the production compile boundary as verified for those two representative board configs. The workflow's TRX output is a CI build artifact, not a physical-router test.
+2. Then continue the next distinct P1 caller-backed item in `REFACTOR_ROADMAP.md`. Do not repeat the bounded `init_router()`, networkmap, DNSMasq, Inadyn, or WDS/APCLI source reviews without new evidence.
+3. Before the next source write, refresh `main`, re-read target files and use one full Git tree + one atomic main commit + non-forced expected-SHA update. Check Actions for the exact pushed SHA; pending jobs are not a reason to idle on independent work.
 
 ## Verification boundary
 - Current product-source baseline: `9ac24af49f105b30208fbeb836efb154dfd01433`.
 - Exact-head xTun lifecycle #48786906217, Process inventory #48786906239 and XY-C1 #48786906196 all completed SUCCESS on `main` with event `push` and that same head SHA.
 - XY-C1 Build, TRX verification and artifact-upload steps were SUCCESS; firmware L3 verified for this SHA. Physical-router L4 NOT VERIFIED.
-- No local checkout, independent local compile, MIPS/uClibc cross-compile or physical-router test was performed in this session.
+- No local checkout, independent local compile, MIPS/uClibc cross-compile or physical-router test was performed in this session. The new GitHub Actions DBDC matrix is the first production compile attempt for the two representative DBDC board configs and must be checked against its exact commit SHA.
 
 ## Project records
 - `REFACTOR_ROADMAP.md` remains the dashboard and priority queue; preserve its module matrix and hard size limit.

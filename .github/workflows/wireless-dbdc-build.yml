@@ -1,0 +1,166 @@
+name: Wireless DBDC production cross-build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/wireless-dbdc-build.yml"
+      - "trunk/user/rc/src/net_wifi.c"
+      - "trunk/user/rc/src/wireless_restart_policy.h"
+      - "trunk/user/rc/src/tests/wireless_restart_policy.c"
+      - "trunk/user/rc/src/*.h"
+      - "trunk/user/shared/src/*.h"
+      - "trunk/configs/boards/JCG-836PRO/board.h"
+      - "trunk/configs/boards/JCG-836PRO/board.mk"
+      - "trunk/configs/templates/JCG-836PRO.config"
+      - "trunk/configs/boards/JCG-Q10Pro/board.h"
+      - "trunk/configs/boards/JCG-Q10Pro/board.mk"
+      - "trunk/configs/templates/JCG-Q10Pro.config"
+  pull_request:
+    paths:
+      - ".github/workflows/wireless-dbdc-build.yml"
+      - "trunk/user/rc/src/net_wifi.c"
+      - "trunk/user/rc/src/wireless_restart_policy.h"
+      - "trunk/user/rc/src/tests/wireless_restart_policy.c"
+      - "trunk/user/rc/src/*.h"
+      - "trunk/user/shared/src/*.h"
+      - "trunk/configs/boards/JCG-836PRO/board.h"
+      - "trunk/configs/boards/JCG-836PRO/board.mk"
+      - "trunk/configs/templates/JCG-836PRO.config"
+      - "trunk/configs/boards/JCG-Q10Pro/board.h"
+      - "trunk/configs/boards/JCG-Q10Pro/board.mk"
+      - "trunk/configs/templates/JCG-Q10Pro.config"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wireless-dbdc-production-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  firmware:
+    name: Build ${{ matrix.target }} (${{ matrix.define }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: JCG-836PRO
+            define: BOARD_MT7615_DBDC
+          - target: JCG-Q10Pro
+            define: BOARD_MT7915_DBDC
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '1.23.x'
+          check-latest: true
+          cache: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bison flex gperf help2man libtool-bin texinfo python3-docutils autopoint gettext ccache \
+            autoconf automake liblzma-dev libltdl-dev liblzo2-dev
+
+          for tool in aclocal automake; do
+            tool_path="$(command -v "$tool")"
+            for version in 1.8 1.16; do
+              versioned_tool="$tool-$version"
+              versioned_path="$(command -v "$versioned_tool" 2>/dev/null || true)"
+              if [ -z "$versioned_path" ] || [ ! -x "$versioned_path" ]; then
+                sudo ln -sfn "$tool_path" "/usr/local/bin/$versioned_tool"
+              fi
+            done
+          done
+
+      - uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d # v1.2.24
+        with:
+          key: ${{ matrix.target }}-mipsel-linux-musl
+          update-package-index: true
+
+      - name: Verify selected board really enables its DBDC family
+        env:
+          TARGET: ${{ matrix.target }}
+          DBDC_DEFINE: ${{ matrix.define }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          target = os.environ["TARGET"]
+          define = os.environ["DBDC_DEFINE"]
+          board = Path(f"trunk/configs/boards/{target}/board.mk").read_text()
+          template = Path(f"trunk/configs/templates/{target}.config").read_text()
+          source = Path("trunk/user/rc/src/net_wifi.c").read_text()
+          policy_test = Path("trunk/user/rc/src/tests/wireless_restart_policy.c").read_text()
+
+          assert f"-D{define}" in board, (target, define, board)
+          assert f'CONFIG_FIRMWARE_PRODUCT_ID="{target}"' in template
+          assert re.search(
+              r"#\s*if\s+defined\s*\(BOARD_MT7615_DBDC\)\s*\|\|\s*defined\s*\(BOARD_MT7915_DBDC\)",
+              source,
+          ), "net_wifi.c lost the DBDC production compile gate"
+          assert "wireless_restart_peer_restore_run(" in source
+          assert "test_dbdc_peer_restore_runs_auth_and_preserves_restore_error" in policy_test
+          print(f"{target}: {define} selected; DBDC production path and regression present")
+          PY
+
+      - name: Cross-build firmware
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -eu
+          make "$TARGET" TOOLCHAIN=mipsel-linux-musl
+
+      - name: Verify DBDC RC binary and TRX
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -eu
+          rc_binary=""
+          for candidate in trunk/build/rc/rc trunk/user/rc/rc trunk/user/rc/src/rc; do
+            if [ -s "$candidate" ]; then
+              rc_binary="$candidate"
+              break
+            fi
+          done
+          if [ -z "$rc_binary" ]; then
+            echo "ERROR: RC binary not found after $TARGET firmware build." >&2
+            find trunk -type f -name rc -print
+            exit 1
+          fi
+          echo "RC binary: $rc_binary"
+          file "$rc_binary"
+
+          shopt -s nullglob
+          images=(trunk/images/*.trx)
+          if [ "${#images[@]}" -eq 0 ]; then
+            echo "ERROR: $TARGET firmware build produced no TRX image." >&2
+            find trunk/images -maxdepth 1 -type f -print 2>/dev/null || true
+            exit 1
+          fi
+          for image in "${images[@]}"; do
+            test -s "$image"
+            ls -lh "$image"
+            file "$image"
+            trunk/tools/mkimage/mkimage -l "$image"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.target }}-mipsel-linux-musl-${{ github.sha }}
+          path: trunk/images/*.trx
+          if-no-files-found: error
+          retention-days: 7
