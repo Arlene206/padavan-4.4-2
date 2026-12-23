@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Compile and exercise the production NAT-PMP public-address response helper."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c").read_text()
+
+
+def extract_function() -> str:
+    signature = "static void FillPublicAddressResponse("
+    start = SOURCE.find(signature)
+    end_marker = "\n}\n\n/*\n * Receives NATPMP and PCP packets"
+    end = SOURCE.find(end_marker, start)
+    if start < 0 or end < 0:
+        raise RuntimeError("could not isolate production FillPublicAddressResponse()")
+    return SOURCE[start:end + 2]
+
+
+C_PRELUDE = r"""
+#include <arpa/inet.h>
+#include <assert.h>
+#include <netinet/in.h>
+#include <stdio.h>
+#include <string.h>
+#include <syslog.h>
+
+#define UNUSED(value) ((void)(value))
+
+static const char *use_ext_ip_addr;
+static const char *ext_if_name;
+static int lookup_result;
+static unsigned int lookup_calls;
+static struct in_addr detected_address;
+
+static int getifaddr(const char *ifname, char *buf, int len,
+                     struct in_addr *addr, struct in_addr *mask)
+{
+    (void)buf;
+    (void)len;
+    (void)mask;
+    ++lookup_calls;
+    if (ifname == NULL || strcmp(ifname, "ppp0") != 0)
+        return -1;
+    if (lookup_result != 0)
+        return lookup_result;
+    if (addr != NULL)
+        *addr = detected_address;
+    return 0;
+}
+
+"""
+
+
+C_TESTS = r"""
+static unsigned char response[12];
+
+static void reset_response(void)
+{
+    memset(response, 0xa5, sizeof(response));
+    response[3] = 0;
+}
+
+static void expect_zero_external_address(void)
+{
+    static const unsigned char zero[4] = { 0, 0, 0, 0 };
+    assert(memcmp(response + 8, zero, sizeof(zero)) == 0);
+}
+
+static void test_valid_configured_ipv4_address(void)
+{
+    struct in_addr expected;
+
+    assert(inet_pton(AF_INET, "198.51.100.10", &expected) == 1);
+    use_ext_ip_addr = "198.51.100.10";
+    ext_if_name = NULL;
+    lookup_calls = 0;
+    reset_response();
+
+    FillPublicAddressResponse(response, 0);
+
+    assert(response[3] == 0);
+    assert(memcmp(response + 8, &expected, sizeof(expected)) == 0);
+    assert(lookup_calls == 0);
+}
+
+static void test_invalid_or_wrong_family_override_fails_closed(void)
+{
+    static const char *invalid_values[] = {
+        "2001:db8::1", "not-an-ip", "0.0.0.0"
+    };
+    unsigned int i;
+
+    ext_if_name = "ppp0";
+    lookup_result = 0;
+    lookup_calls = 0;
+    for (i = 0; i < sizeof(invalid_values) / sizeof(invalid_values[0]); ++i) {
+        use_ext_ip_addr = invalid_values[i];
+        reset_response();
+        FillPublicAddressResponse(response, 0);
+        assert(response[3] == 3);
+        expect_zero_external_address();
+    }
+    assert(lookup_calls == 0);
+}
+
+static void test_missing_override_falls_back_to_interface_ipv4(void)
+{
+    struct in_addr expected;
+
+    assert(inet_pton(AF_INET, "203.0.113.7", &detected_address) == 1);
+    expected = detected_address;
+    use_ext_ip_addr = NULL;
+    ext_if_name = "ppp0";
+    lookup_result = 0;
+    lookup_calls = 0;
+    reset_response();
+
+    FillPublicAddressResponse(response, 0);
+
+    assert(response[3] == 0);
+    assert(memcmp(response + 8, &expected, sizeof(expected)) == 0);
+    assert(lookup_calls == 1);
+}
+
+static void test_missing_or_failed_interface_reports_network_failure(void)
+{
+    use_ext_ip_addr = NULL;
+    lookup_calls = 0;
+    ext_if_name = NULL;
+    reset_response();
+    FillPublicAddressResponse(response, 0);
+    assert(response[3] == 3);
+    expect_zero_external_address();
+    assert(lookup_calls == 0);
+
+    ext_if_name = "ppp0";
+    lookup_result = -1;
+    reset_response();
+    FillPublicAddressResponse(response, 0);
+    assert(response[3] == 3);
+    expect_zero_external_address();
+    assert(lookup_calls == 1);
+}
+
+static void test_zero_interface_address_reports_network_failure(void)
+{
+    memset(&detected_address, 0, sizeof(detected_address));
+    use_ext_ip_addr = NULL;
+    ext_if_name = "ppp0";
+    lookup_result = 0;
+    lookup_calls = 0;
+    reset_response();
+
+    FillPublicAddressResponse(response, 0);
+
+    assert(response[3] == 3);
+    expect_zero_external_address();
+    assert(lookup_calls == 1);
+}
+
+int main(void)
+{
+    test_valid_configured_ipv4_address();
+    test_invalid_or_wrong_family_override_fails_closed();
+    test_missing_override_falls_back_to_interface_ipv4();
+    test_missing_or_failed_interface_reports_network_failure();
+    test_zero_interface_address_reports_network_failure();
+    puts("MiniUPnP NAT-PMP public-address response regression: PASS");
+    return 0;
+}
+"""
+
+
+def main() -> None:
+    production = extract_function()
+    with tempfile.TemporaryDirectory(prefix="natpmp-public-address-") as directory:
+        c_file = Path(directory) / "natpmp_public_address_test.c"
+        binary = Path(directory) / "natpmp_public_address_test"
+        c_file.write_text(C_PRELUDE + "\n" + production + "\n" + C_TESTS)
+        compiler = shlex.split(os.environ.get("CC", "cc"))
+        subprocess.run(
+            compiler + [
+                "-std=gnu89", "-Wall", "-Wextra", "-Werror",
+                "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
+                str(c_file), "-o", str(binary),
+            ],
+            check=True,
+            cwd=ROOT,
+        )
+        environment = os.environ.copy()
+        environment["ASAN_OPTIONS"] = "detect_leaks=1:abort_on_error=1"
+        environment["UBSAN_OPTIONS"] = "halt_on_error=1"
+        subprocess.run([str(binary)], check=True, env=environment, cwd=ROOT)
+
+
+if __name__ == "__main__":
+    main()

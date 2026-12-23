@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Check fail-closed NAT-PMP public IPv4 address response handling."""
+
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+NATPMP = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c").read_text()
+RUNNER = (ROOT / "scripts/test_miniupnpd_natpmp_public_address.py").read_text()
+
+
+def function_body(source: str, signature: str) -> str:
+    start = source.find(signature)
+    end_marker = "\n}\n\n/*\n * Receives NATPMP and PCP packets"
+    end = source.find(end_marker, start)
+    assert start >= 0 and end >= 0
+    return source[start:end + 2]
+
+
+body = function_body(NATPMP, "static void FillPublicAddressResponse(")
+assert "inet_pton(AF_INET, use_ext_ip_addr, &external_addr) != 1" in body
+assert "external_addr.s_addr == INADDR_ANY" in body
+assert "getifaddr(ext_if_name, NULL, 0, &external_addr, NULL)" in body
+assert "resp[3] = 3;" in body
+assert body.count("memset(resp + 8, 0, sizeof(external_addr));") == 3
+assert body.count("memcpy(resp + 8, &external_addr, sizeof(external_addr));") == 2
+assert "inet_pton(AF_INET, use_ext_ip_addr, resp+8);" not in body
+for required in (
+    "test_valid_configured_ipv4_address",
+    "test_invalid_or_wrong_family_override_fails_closed",
+    "test_missing_override_falls_back_to_interface_ipv4",
+    "test_missing_or_failed_interface_reports_network_failure",
+    "test_zero_interface_address_reports_network_failure",
+):
+    assert required in RUNNER
+
+print("MiniUPnP NAT-PMP public-address fail-closed contract: PASS")

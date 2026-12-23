@@ -56,6 +56,8 @@ on:
       - "scripts/test_miniupnpd_pcp_peer_endpoint.py"
       - "scripts/test_miniupnpd_pcp_map_firewall.py"
       - "scripts/test_miniupnpd_pcp_map_delete.py"
+      - "scripts/test_miniupnpd_natpmp_public_address.py"
+      - "scripts/check_miniupnpd_natpmp_public_address.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nfct_get.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/pcp_peer_endpoint_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/pcp_peer_endpoint_policy_test.c"
@@ -157,6 +159,8 @@ on:
       - "scripts/test_miniupnpd_pcp_peer_endpoint.py"
       - "scripts/test_miniupnpd_pcp_map_firewall.py"
       - "scripts/test_miniupnpd_pcp_map_delete.py"
+      - "scripts/test_miniupnpd_natpmp_public_address.py"
+      - "scripts/check_miniupnpd_natpmp_public_address.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/pcp_peer_endpoint_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/pcp_peer_endpoint_policy_test.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap_input_policy.h"
@@ -371,6 +375,10 @@ jobs:
         run: python3 scripts/test_miniupnpd_pcp_map_nat_port.py
       - name: Compile and run actual PCP MAP idempotent deletion integration regression
         run: python3 scripts/test_miniupnpd_pcp_map_delete.py
+      - name: Compile and run actual NAT-PMP public-address response regression
+        run: python3 scripts/test_miniupnpd_natpmp_public_address.py
+      - name: Verify NAT-PMP public-address fail-closed handling
+        run: python3 scripts/check_miniupnpd_natpmp_public_address.py
       - name: Compile and run production conntrack reply attribute callback regression
         run: python3 scripts/test_miniupnpd_nfct_reply.py
       - name: Verify PCP PEER conntrack lookup fail-closed semantics

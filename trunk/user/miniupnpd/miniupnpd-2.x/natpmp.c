@@ -97,22 +97,28 @@ error:
 static void FillPublicAddressResponse(unsigned char * resp, in_addr_t senderaddr)
 {
 #ifndef MULTIPLE_EXTERNAL_IP
-	char tmp[16];
+	struct in_addr external_addr;
 	UNUSED(senderaddr);
 
-	if(use_ext_ip_addr) {
-        inet_pton(AF_INET, use_ext_ip_addr, resp+8);
-	} else {
-		if(!ext_if_name || ext_if_name[0]=='\0') {
-			resp[3] = 3;	/* Network Failure (e.g. NAT box itself
-			                 * has not obtained a DHCP lease) */
-		} else if(getifaddr(ext_if_name, tmp, INET_ADDRSTRLEN, NULL, NULL) < 0) {
-			syslog(LOG_DEBUG, "Failed to get IP for interface %s", ext_if_name);
-			resp[3] = 3;	/* Network Failure (e.g. NAT box itself
-			                 * has not obtained a DHCP lease) */
+	if (use_ext_ip_addr) {
+		if (inet_pton(AF_INET, use_ext_ip_addr, &external_addr) != 1 ||
+		    external_addr.s_addr == INADDR_ANY) {
+			syslog(LOG_ERR, "Invalid NAT-PMP external IPv4 address");
+			resp[3] = 3;	/* Network Failure */
+			memset(resp + 8, 0, sizeof(external_addr));
 		} else {
-			inet_pton(AF_INET, tmp, resp+8); /* ok */
+			memcpy(resp + 8, &external_addr, sizeof(external_addr));
 		}
+	} else if (!ext_if_name || ext_if_name[0] == '\0') {
+		resp[3] = 3;	/* Network Failure */
+		memset(resp + 8, 0, sizeof(external_addr));
+	} else if (getifaddr(ext_if_name, NULL, 0, &external_addr, NULL) < 0 ||
+		   external_addr.s_addr == INADDR_ANY) {
+		syslog(LOG_DEBUG, "Failed to get IPv4 address for interface %s", ext_if_name);
+		resp[3] = 3;	/* Network Failure */
+		memset(resp + 8, 0, sizeof(external_addr));
+	} else {
+		memcpy(resp + 8, &external_addr, sizeof(external_addr));
 	}
 #else
 	struct lan_addr_s * lan_addr;
