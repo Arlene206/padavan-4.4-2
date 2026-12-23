@@ -51,12 +51,12 @@ assert body.index("free(r->desc)") < body.index("free(r);")
 assert "MNL_CB_ERROR" in body
 
 expr_policy = " ".join(EXPR_POLICY.split())
-assert "name != NULL && name[0] !=" in expr_policy
+assert 'strcmp(name, "cmp") == 0' in expr_policy
 expr_cb = " ".join(function_body(
     SOURCE, "rule_expr_cb(struct nft_rule_expr *e, void *data)"
 ).split())
 assert "miniupnpd_nft_expr_name_is_valid(attr_name)" in expr_cb
-assert expr_cb.index("miniupnpd_nft_expr_name_is_valid") < expr_cb.index("strncmp(")
+assert expr_cb.index("miniupnpd_nft_expr_name_is_valid") < expr_cb.index("strcmp(")
 assert "return MNL_CB_ERROR;" in expr_cb
 assert "if (rule_expr_cb(expr, r) != MNL_CB_OK)" in body
 expression_failure = body.index("if (rule_expr_cb(expr, r) != MNL_CB_OK)")
@@ -71,8 +71,8 @@ counter = " ".join(function_body(
     SOURCE, "parse_rule_counter(struct nft_rule_expr *e, rule_t *r)"
 ).split())
 assert "r->type = RULE_COUNTER" not in counter
-assert "r->bytes = nft_rule_expr_get_u64(e, NFT_EXPR_CTR_BYTES)" in counter
-assert "r->packets = nft_rule_expr_get_u64(e, NFT_EXPR_CTR_PACKETS)" in counter
+assert "get_expr_u64_attr(e, NFT_EXPR_CTR_BYTES, &r->bytes)" in counter
+assert "get_expr_u64_attr(e, NFT_EXPR_CTR_PACKETS, &r->packets)" in counter
 assert "r->type = RULE_NAT;" in body
 assert "r->type = RULE_FILTER;" in body
 assert body.index("r->type = RULE_NAT;") < body.index("nft_rule_expr_iter_next(itr)")
