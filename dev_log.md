@@ -1,3 +1,13 @@
+## 2026-12-23 — Parse PCP option padding according to RFC 6887
+
+- RFC 6887 §7.3 defines Option Length as semantic data length and requires one to three zero octets when needed to align an option's effective packet length to a four-octet boundary. The PCP parser previously advanced by header plus semantic length only, desynchronizing subsequent options for any unknown optional option with an unaligned payload; nonzero pad bytes were also not rejected.
+- The shared length helper now includes checked four-octet alignment. The production parser verifies that every pad octet is zero before interpreting the option, then advances by the complete effective length. Existing fail-fast behavior ensures malformed padding cannot allow later options to mutate request state.
+- Added GNU89 / -Werror / ASan+UBSan production-parser coverage for 1/2/3-byte alignment, successful skipping of an unknown optional option with zero padding, and rejection of nonzero padding before a following THIRD_PARTY option.
+- RFC: https://www.rfc-editor.org/rfc/rfc6887.html#section-7.3
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Return MALFORMED_OPTION for FILTER on MAP deletion
 
 - RFC 6887 section 13.3 explicitly requires a MAP request with lifetime 0 and a FILTER option to return MALFORMED_OPTION. The parser previously returned UNSUPP_OPTION for every structurally valid FILTER option before the validator could reject zero-lifetime requests.

@@ -155,16 +155,41 @@ static void test_unknown_mandatory_option_stops_later_option_processing(void)
     assert(info.mapped_ip == NULL);
 }
 
+static void test_option_lengths_include_zero_padding(void)
+{
+    unsigned int total_length = 0;
+
+    assert(miniupnpd_pcp_option_total_length(0, PCP_OPTION_HDR_SIZE,
+                                            &total_length) == 0);
+    assert(total_length == PCP_OPTION_HDR_SIZE);
+    assert(miniupnpd_pcp_option_total_length(1, PCP_OPTION_HDR_SIZE,
+                                            &total_length) == 0);
+    assert(total_length == 8U);
+    assert(miniupnpd_pcp_option_total_length(2, PCP_OPTION_HDR_SIZE,
+                                            &total_length) == 0);
+    assert(total_length == 8U);
+    assert(miniupnpd_pcp_option_total_length(3, PCP_OPTION_HDR_SIZE,
+                                            &total_length) == 0);
+    assert(total_length == 8U);
+    assert(miniupnpd_pcp_option_total_length(4, PCP_OPTION_HDR_SIZE,
+                                            &total_length) == 0);
+    assert(total_length == 8U);
+}
+
 static void test_unknown_optional_option_is_skipped(void)
 {
-    uint8_t options[PCP_OPTION_HDR_SIZE + PCP_3RD_PARTY_OPTION_SIZE];
+    uint8_t options[PCP_OPTION_HDR_SIZE + 4U + PCP_3RD_PARTY_OPTION_SIZE];
     pcp_info_t info = {0};
+    const unsigned int next_option = PCP_OPTION_HDR_SIZE + 4U;
 
     memset(options, 0, sizeof(options));
     options[0] = 128; /* Unrecognized optional option. */
-    options[PCP_OPTION_HDR_SIZE] = PCP_OPTION_3RD_PARTY;
-    options[PCP_OPTION_HDR_SIZE + 2] = 0;
-    options[PCP_OPTION_HDR_SIZE + 3] =
+    options[2] = 0;
+    options[3] = 1; /* One semantic data octet and three zero pad octets. */
+    options[PCP_OPTION_HDR_SIZE] = 0x5a;
+    options[next_option] = PCP_OPTION_3RD_PARTY;
+    options[next_option + 2] = 0;
+    options[next_option + 3] =
         PCP_3RD_PARTY_OPTION_SIZE - PCP_OPTION_HDR_SIZE;
     info.opcode = PCP_OPCODE_MAP;
 
@@ -172,6 +197,30 @@ static void test_unknown_optional_option_is_skipped(void)
     assert(info.result_code == PCP_SUCCESS);
     assert(info.thirdp_ip != NULL);
     assert(info.mapped_ip == info.thirdp_ip);
+}
+
+static void test_nonzero_option_padding_is_malformed(void)
+{
+    uint8_t options[PCP_OPTION_HDR_SIZE + 4U + PCP_3RD_PARTY_OPTION_SIZE];
+    pcp_info_t info = {0};
+    const unsigned int next_option = PCP_OPTION_HDR_SIZE + 4U;
+
+    memset(options, 0, sizeof(options));
+    options[0] = 128; /* Unrecognized optional option. */
+    options[2] = 0;
+    options[3] = 1;
+    options[PCP_OPTION_HDR_SIZE] = 0x5a;
+    options[PCP_OPTION_HDR_SIZE + 3] = 0x01; /* Padding MUST be zero. */
+    options[next_option] = PCP_OPTION_3RD_PARTY;
+    options[next_option + 2] = 0;
+    options[next_option + 3] =
+        PCP_3RD_PARTY_OPTION_SIZE - PCP_OPTION_HDR_SIZE;
+    info.opcode = PCP_OPCODE_MAP;
+
+    parsePCPOptions(options, sizeof(options), &info);
+    assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
+    assert(info.thirdp_ip == NULL);
+    assert(info.mapped_ip == NULL);
 }
 
 static void test_filter_wrong_opcode_is_malformed(void)
@@ -311,7 +360,9 @@ int main(void)
     test_valid_map_filter_is_rejected_as_unsupported();
     test_filter_rejection_stops_later_option_processing();
     test_unknown_mandatory_option_stops_later_option_processing();
+    test_option_lengths_include_zero_padding();
     test_unknown_optional_option_is_skipped();
+    test_nonzero_option_padding_is_malformed();
     test_filter_wrong_opcode_is_malformed();
     test_filter_is_malformed_for_map_deletion();
     test_filter_bad_length_is_malformed();

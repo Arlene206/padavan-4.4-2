@@ -436,6 +436,9 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 	char third_addr[INET6_ADDRSTRLEN];
 #endif /* DEBUG */
 	unsigned int option_length;
+	unsigned int payload_length;
+	unsigned int padding_length;
+	unsigned int padding_index;
 
 	/* Do centralized option sanity checks here. */
 
@@ -444,8 +447,9 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 		return 0;
 	}
 
+	payload_length = (unsigned int)READNU16(pcp_buf + 2);
 	if (miniupnpd_pcp_option_total_length(
-		    (uint16_t)READNU16(pcp_buf + 2), PCP_OPTION_HDR_SIZE,
+		    (uint16_t)payload_length, PCP_OPTION_HDR_SIZE,
 		    &option_length) < 0) {
 		pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
 		return 0;
@@ -454,6 +458,15 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 	if ((unsigned int)remain < option_length) {
 		pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
 		return 0;
+	}
+
+	padding_length = option_length - PCP_OPTION_HDR_SIZE - payload_length;
+	for (padding_index = 0; padding_index < padding_length;
+	     padding_index++) {
+		if (pcp_buf[PCP_OPTION_HDR_SIZE + payload_length + padding_index] != 0) {
+			pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
+			return 0;
+		}
 	}
 
 	switch (pcp_buf[0]) { /* code */

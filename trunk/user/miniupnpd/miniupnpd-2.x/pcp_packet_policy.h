@@ -17,9 +17,9 @@ miniupnpd_pcp_response_flag(const unsigned char *packet, int packet_length)
 }
 
 /*
- * PCP option payload lengths are 16-bit, but the total also includes the
- * fixed header. Keep that addition wide so values above USHRT_MAX do not
- * wrap back into the received datagram.
+ * PCP option lengths describe semantic data, excluding the zero padding
+ * needed to align the effective option size to four octets. Keep every
+ * addition wide so large lengths cannot wrap back into the received packet.
  */
 static inline int
 miniupnpd_pcp_option_total_length(uint16_t payload_length,
@@ -30,11 +30,20 @@ miniupnpd_pcp_option_total_length(uint16_t payload_length,
 		errno = EINVAL;
 		return -1;
 	}
+	unsigned int unpadded_length;
+	unsigned int padding_length;
+
 	if (header_length > UINT_MAX - (unsigned int)payload_length) {
 		errno = EOVERFLOW;
 		return -1;
 	}
-	*total_length = (unsigned int)payload_length + header_length;
+	unpadded_length = header_length + (unsigned int)payload_length;
+	padding_length = (4U - (unpadded_length & 3U)) & 3U;
+	if (padding_length > UINT_MAX - unpadded_length) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	*total_length = unpadded_length + padding_length;
 	return 0;
 }
 
