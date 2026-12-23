@@ -2304,6 +2304,58 @@ jobs:
           rc = Path("trunk/user/rc/src/rc.c").read_text()
           init = Path("trunk/user/rc/src/init.c").read_text()
           header = Path("trunk/user/rc/src/rc.h").read_text()
+
+          def c_function_body(source, signature):
+              start = source.index(signature)
+              brace = source.index("{", start)
+              depth = 0
+              for pos in range(brace, len(source)):
+                  if source[pos] == "{":
+                      depth += 1
+                  elif source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:pos]
+              raise AssertionError("unterminated C function: " + signature)
+
+          # Both setsid() call sites must preserve errno and fail closed. The
+          # recovery-shell child may not execute a shell after session failure.
+          console = c_function_body(init, "init_console(int create_session)")
+          console_compact = " ".join(console.split())
+          console_guard = console_compact.index("if (create_session)")
+          console_errno_reset = console_compact.index("errno = 0;", console_guard)
+          console_setsid = console_compact.index("if (setsid() < 0)", console_errno_reset)
+          console_errno = console_compact.index("ret = errno > 0 ? errno : EIO;", console_setsid)
+          console_return = console_compact.index("return ret;", console_errno)
+          assert console_compact.count("setsid()") == 1
+          assert console_guard < console_errno_reset < console_setsid < console_errno < console_return
+
+          recovery_shell = c_function_body(init, "run_shell(int timeout, int nowait)")
+          recovery_compact = " ".join(recovery_shell.split())
+          recovery_console = recovery_compact.index("console_status = init_console(1);")
+          recovery_failure = recovery_compact.index("if (console_status != 0)", recovery_console)
+          recovery_exit = recovery_compact.index("_exit(125);", recovery_failure)
+          assert recovery_console < recovery_failure < recovery_exit
+
+          router_init = c_function_body(init, "init_router(void)")
+          router_compact = " ".join(router_init.split())
+          router_setsid = router_compact.index("setsid_result = setsid();")
+          router_errno = router_compact.index("setsid_errno = errno;", router_setsid)
+          router_eperm = router_compact.index(
+              "if (setsid_result < 0 && setsid_errno == EPERM)", router_errno)
+          router_getpid = router_compact.index("pid1_id = getpid();", router_eperm)
+          router_getsid = router_compact.index("pid1_session = getsid(0);", router_getpid)
+          router_identity = router_compact.index(
+              "init_router_session_identity_matches(pid1_id, getpgrp(), pid1_session)",
+              router_getsid)
+          router_resolve = router_compact.index(
+              "init_router_result_from_setsid(setsid_result, setsid_errno,", router_identity)
+          router_session_error = router_compact.index("if (session_status != 0)", router_resolve)
+          assert router_setsid < router_errno < router_eperm < router_getpid < router_getsid
+          assert router_getsid < router_identity < router_resolve < router_session_error
+          assert router_compact.count("setsid_result = setsid();") == 1
+          assert "session_status == 0" in router_compact
+          print("PID 1 and recovery-shell setsid failures remain errno-checked and fail closed: PASS")
           notify = Path("trunk/user/shared/src/notify_rc.c").read_text()
           notify_test = Path("trunk/user/shared/src/tests/notify_rc_status.c").read_text()
           compact = " ".join(rc.split())

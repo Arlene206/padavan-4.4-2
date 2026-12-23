@@ -1,3 +1,12 @@
+## 2026-12-23 — Pin PID 1 and recovery-shell setsid failure handling
+
+- Reviewed every `setsid()` call in `init.c`: the recovery-shell child checks the call, captures errno (falling back to EIO), propagates console setup failure to `run_shell()`, and exits before executing the shell; PID 1 captures errno and tolerates EPERM only after verifying both process-group and session identity match its PID. No unchecked setsid call was found.
+- Added a process-lifecycle source contract that parses the three C function bodies and pins both setsid call sites, errno/error ordering, the verified PID 1 EPERM exception, and recovery-shell abort behavior. Existing GNU89 policy tests already cover the pure result/identity matrix.
+- Parent main: `ddcbcc8cea019c2d5f2cd743477a8a992831d3d5`. Exact-head process-lifecycle regression and XY-C1 firmware validation are required; this is a regression-coverage change, not a new source behavior change.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Compile the RemoteHost resolver in strict IGDv2 mode
 
 - The native nftables build exercised the default IGDv1 configuration, but the new SOAP resolver's DNS-hostname branch and strict required-argument checks are guarded by `IGD_V2` and `UPNP_STRICT`. A default-only target build would leave those paths uncompiled.
