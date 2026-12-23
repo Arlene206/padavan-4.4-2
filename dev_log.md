@@ -1,3 +1,8 @@
+## 2026-12-23 — Correct PCP peer checker comment capitalization
+
+- Exact-head NFT callback run #51361906384 on `50249ea3f2b11469a692c85dcd195b88144a63ab` passed the update/delete guard and GNU89 ASan/UBSan timestamp-policy test, then stopped in the timestamp integration guard because its new assertion used `"No DNAT primary"` while the production comment is `"PCP peer mappings have no DNAT primary"` (lowercase “no”). The failure is solely a case-sensitive source-guard mismatch; native build/link remained skipped.
+- Corrected the assertion to the exact lowercase source phrase. The next exact-head run must verify the PCP peer timestamp integration, native NFT compile/link, and all remaining policy/ownership/cache checks.
+
 ## 2026-12-23 — Fix NFT timestamp checker after PCP peer deletion refactor
 
 - Exact-head NFT callback run #51361453837 on `d9adc780a92b36d4f73c08567ebc8ce43318bd4c`: the update/delete API guard passed and GNU89 ASan/UBSan timestamp metadata tests passed. The integration checker then failed because it asserted an exact old sentence for DNAT-without-filter cleanup; the PCP peer-delete refactor now expresses this as “PCP peer mappings have no DNAT primary” and continues to a tuple-scoped peer SNAT search. Native compile/link was skipped by the workflow after the checker failure.

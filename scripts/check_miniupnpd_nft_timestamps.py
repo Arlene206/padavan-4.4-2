@@ -63,7 +63,7 @@ assert "miniupnpd_nft_timestamp_get(" in peer_get
 
 delete = body("delete_redirect_and_filter_rules_ex(")
 assert "miniupnpd_nft_timestamp_remove(&redirect_timestamps, eport, proto)" in delete
-assert "No DNAT primary" in delete
+assert "no DNAT primary" in delete
 assert "miniupnpd_nft_peer_snat_rule_matches(" in delete
 assert "p->chain, miniupnpd_nft_peer_chain" in delete
 assert "NFT_NAT_SNAT" in delete
