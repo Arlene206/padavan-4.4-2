@@ -1,3 +1,11 @@
+## 2026-12-23 — Fix pinhole regression runner initialization order
+
+- Exact MiniUPnP config run `51462520804` on `c13e948a96aa7eadfae583c5f4cf7442e6fb01b1` failed at `scripts/test_miniupnpd_pinhole_api.py`: the UpdatePinhole source contract referenced `SOAP_TEXT` before its assignment. The preceding configuration, SOAP numeric-input and range-delete steps passed; the production-wrapper test did not start.
+- Moved the source-text load ahead of all SOAP static contracts. No firmware behavior changed; the corrected runner requires a fresh exact-SHA execution.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Preserve UpdatePinhole not-found status after a concurrent delete
 
 - UpdatePinhole verifies the UID and owner before changing the lease, but a second control point can delete the pinhole between that preflight and the backend update. The netfilter `update_pinhole()` reports this raced-away UID as `-2`; the SOAP action only maps `-1` to UPnP 704 NoSuchEntry, so the race was incorrectly returned as 501 ActionFailed.

@@ -47,6 +47,8 @@ INFO_COMPACT = " ".join(INFO_BODY.split())
 assert "if (rem_host && rem_hostlen <= 0) { errno = EINVAL; return -1; }" in INFO_COMPACT
 assert INFO_COMPACT.index("if (rem_host && rem_hostlen <= 0)") < INFO_COMPACT.index("rem_host[0]")
 
+SOAP_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap.c").read_text()
+
 UPDATE_BODY = function_body(TEXT, "upnp_update_inboundpinhole(unsigned short uid,")
 UPDATE_COMPACT = " ".join(UPDATE_BODY.split())
 assert "if (miniupnpd_lease_expiry_now(leasetime, &timestamp) != 0)" in UPDATE_COMPACT
@@ -61,7 +63,6 @@ assert ('n = upnp_update_inboundpinhole(uid, ltime); '
 
 # RemotePort is a mandatory AddPinhole IN argument.  Numeric zero is the
 # wildcard value, but an omitted element must still fail argument parsing.
-SOAP_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap.c").read_text()
 ADD_BODY = function_body(SOAP_TEXT, "AddPinhole(struct upnphttp * h,")
 ADD_COMPACT = " ".join(ADD_BODY.split())
 REMOTE_PORT_BLOCK = ADD_COMPACT[
