@@ -1,3 +1,13 @@
+## 2026-12-23 — Fail closed when GetPinholePackets lookup fails
+
+- `GetPinholePackets()` previously serialized a successful response with the default packet count of zero whenever `upnp_get_pinhole_info()` returned a negative result. Its legacy error branch was disabled with `#if 0` and referenced an unrelated variable, so missing UIDs and backend failures were silently represented as zero packets.
+- The backend contract documents `-2` as NOT FOUND and other negative values as internal/backend errors. Added a tested result mapper: nonnegative results continue, `-2` returns SOAP 704 `NoSuchEntry`, and other negative results return SOAP 501 `ActionFailed`. The handler now returns before peer verification or success serialization for every error.
+- Added GNU89 policy regression cases for success, missing UID, generic errors and the unsupported-backend `-42` result; the MiniUPnP config workflow source contract pins error ordering before verification and response generation.
+- Parent main: `ce926e72aab7bc97199c72d8579352f4b040a2dd`. Exact-head MiniUPnP regression, native nft default/strict IGDv2 build and XY-C1 validation are required. No CI or firmware result is claimed before those runs complete.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Correct PID 1 setsid source-contract target
 
 - Process-lifecycle run #51455826534 on `c9fa20fb4118ace0ecd45b88fd31cfc6f1148903` failed in the newly added static checker: PID 1 session setup is inside `init_main_loop()`, not a function named `init_router()`. The earlier source/regression steps in that job passed; this was a checker target error, not a production C test failure.

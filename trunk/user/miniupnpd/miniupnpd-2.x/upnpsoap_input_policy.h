@@ -273,6 +273,20 @@ miniupnpd_soap_remote_host_matches_mapping(const char *requested,
 	return strcmp(requested, mapped) == 0;
 }
 
+/*
+ * Translate upnp_get_pinhole_info() results to the UPnP SOAP action error.
+ * The backend documents -2 as NOT FOUND; other negative values are failures.
+ */
+static inline int
+miniupnpd_soap_pinhole_info_error(int result)
+{
+	if (result >= 0)
+		return 0;
+	if (result == -2)
+		return 704; /* NoSuchEntry. */
+	return 501; /* ActionFailed. */
+}
+
 /* A range-delete action must not report success after any backend failure. */
 struct miniupnpd_soap_delete_range_status {
 	unsigned int attempted;

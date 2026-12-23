@@ -2414,6 +2414,7 @@ GetPinholePackets(struct upnphttp * h, const char * action, const char * ns)
 	struct NameValueParserData data;
 	const char * uid_str;
 	int n;
+	int error_code;
 	char iaddr[INET6_ADDRSTRLEN];
 	char normalized_iaddr[INET6_ADDRSTRLEN];
 	unsigned short iport;
@@ -2447,18 +2448,19 @@ GetPinholePackets(struct upnphttp * h, const char * action, const char * ns)
 	                          &proto,
 	                          NULL, 0, /* desc, desclen */
 	                          &leasetime, &packets);
-	if (n >= 0)
-	{
-		if(PinholeVerification(h, iaddr, iport, normalized_iaddr,
-					 sizeof(normalized_iaddr))<=0)
-			return ;
-	}
-#if 0
-	else if(r == -4 || r == -1)
-	{
+	error_code = miniupnpd_soap_pinhole_info_error(n);
+	if (error_code == 704) {
 		SoapError(h, 704, "NoSuchEntry");
+		return;
 	}
-#endif
+	if (error_code != 0) {
+		SoapError(h, 501, "ActionFailed");
+		return;
+	}
+
+	if (PinholeVerification(h, iaddr, iport, normalized_iaddr,
+				 sizeof(normalized_iaddr)) <= 0)
+		return;
 
 	bodylen = snprintf(body, sizeof(body), resp,
 			action, ns/*"urn:schemas-upnp-org:service:WANIPv6FirewallControl:1"*/,
