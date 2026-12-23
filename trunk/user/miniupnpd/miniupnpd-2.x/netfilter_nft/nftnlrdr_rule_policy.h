@@ -12,11 +12,15 @@ miniupnpd_nft_userdata_dup(const void *data, size_t length, char **copy_out)
 {
 	char *copy;
 
-	if (copy_out == NULL || (data == NULL && length != 0)) {
+	if (copy_out == NULL) {
 		errno = EINVAL;
 		return -1;
 	}
 	*copy_out = NULL;
+	if (data == NULL && length != 0) {
+		errno = EINVAL;
+		return -1;
+	}
 	if (length == 0)
 		return 0;
 	if (length == (size_t)-1) {
