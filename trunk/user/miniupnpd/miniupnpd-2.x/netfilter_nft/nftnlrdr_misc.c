@@ -35,6 +35,7 @@
 #include "nftnlrdr_misc.h"
 #include "nftnlrdr_cache_policy.h"
 #include "nftnlrdr_rule_policy.h"
+#include "nftnlrdr_lookup_policy.h"
 #include "../macros.h"
 #include "../upnpglobalvars.h"
 
@@ -655,8 +656,11 @@ reflesh_nft_redirect_cache(void)
 
 	i = 0;
 	LIST_FOREACH(p, &head, entry) {
-		if (strcmp(p->chain, miniupnpd_nft_nat_chain) == 0 &&
-		    (p->type == RULE_NAT || p->type == RULE_SNAT)) {
+		if (miniupnpd_nft_is_redirect_dnat(
+				p->table, NFT_TABLE_NAT,
+				p->chain, miniupnpd_nft_nat_chain,
+				p->type, RULE_NAT,
+				p->nat_type, NFT_NAT_DNAT)) {
 			if (i >= (size_t)len) {
 				saved_errno = EOVERFLOW;
 				syslog(LOG_ERR, "nft redirect cache: rule count changed during refresh");

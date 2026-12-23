@@ -161,8 +161,13 @@ delete_redirect_and_filter_rules(unsigned short eport, int proto)
 	d_printf(("delete_redirect_and_filter_rules(%d %d)\n", eport, proto));
 	reflesh_nft_cache(NFPROTO_IPV4);
 	LIST_FOREACH(p, &head, entry) {
-		if (p->eport == eport && p->proto == proto && 
-		    (p->type == RULE_NAT || p->type == RULE_SNAT)) {
+		if (miniupnpd_nft_redirect_rule_matches(
+				p->table, NFT_TABLE_NAT,
+				p->chain, miniupnpd_nft_nat_chain,
+				p->type, RULE_NAT,
+				p->nat_type, NFT_NAT_DNAT,
+				p->proto, proto,
+				p->eport, eport)) {
 			iaddr = p->iaddr;
 			iport = p->iport;
 
@@ -178,8 +183,13 @@ delete_redirect_and_filter_rules(unsigned short eport, int proto)
 	}
 	reflesh_nft_cache(NFPROTO_IPV4);
 	LIST_FOREACH(p, &head, entry) {
-		if (p->eport == iport && 
-		    p->iaddr == iaddr && p->type == RULE_FILTER) {
+		if (miniupnpd_nft_filter_rule_matches(
+				p->table, NFT_TABLE_FILTER,
+				p->chain, miniupnpd_nft_forward_chain,
+				p->type, RULE_FILTER,
+				p->proto, proto,
+				p->iaddr, iaddr,
+				p->eport, iport)) {
 			r = rule_del_handle(p);
 			/* Todo: send bulk request */
 			nft_send_request(r, NFT_MSG_DELRULE);
@@ -417,8 +427,13 @@ get_portmappings_in_range(unsigned short startport, unsigned short endport,
 	}
 
 	LIST_FOREACH(p, &head, entry) {
-		if (p->proto == proto &&
-		    startport <= p->eport && 
+		if (miniupnpd_nft_is_redirect_dnat(
+				p->table, NFT_TABLE_NAT,
+				p->chain, miniupnpd_nft_nat_chain,
+				p->type, RULE_NAT,
+				p->nat_type, NFT_NAT_DNAT) &&
+		    p->proto == proto &&
+		    startport <= p->eport &&
 		    p->eport <= endport) {
 
 			if (*number >= capacity) {

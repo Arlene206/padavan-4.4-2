@@ -6,7 +6,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
 SOURCE = (BASE / "netfilter_nft/nftnlrdr.c").read_text()
+MISC = (BASE / "netfilter_nft/nftnlrdr_misc.c").read_text()
 POLICY = (BASE / "netfilter_nft/nftnlrdr_output_policy.h").read_text()
+LOOKUP_POLICY = (BASE / "netfilter_nft/nftnlrdr_lookup_policy.h").read_text()
 
 
 def function_body(source, signature):
@@ -25,6 +27,7 @@ def function_body(source, signature):
 
 assert '#include "nftnlrdr_output_policy.h"' in SOURCE
 assert '#include "nftnlrdr_lookup_policy.h"' in SOURCE
+assert '#include "nftnlrdr_lookup_policy.h"' in MISC
 policy = " ".join(POLICY.split())
 assert "destination_length <= 0" in policy
 assert "destination[destination_length - 1] = '\\0';" in policy
@@ -52,4 +55,24 @@ assert "strncpy(desc, r->desc, desclen)" not in SOURCE
 assert "strncpy(desc, p->desc, desclen)" not in SOURCE
 assert "strncpy(iaddr , addr_str, rhostlen)" not in SOURCE
 assert "strncpy(iaddr , addr_str, iaddrlen)" not in SOURCE
-print("MiniUPnP nftables API address output source contract: PASS")
+
+lookup_policy = " ".join(LOOKUP_POLICY.split())
+assert "miniupnpd_nft_is_redirect_dnat" in lookup_policy
+assert "miniupnpd_nft_filter_rule_matches" in lookup_policy
+
+delete = " ".join(function_body(
+    SOURCE, "delete_redirect_and_filter_rules(unsigned short eport, int proto)"
+).split())
+assert "miniupnpd_nft_redirect_rule_matches(" in delete
+assert "miniupnpd_nft_filter_rule_matches(" in delete
+assert "p->type == RULE_NAT || p->type == RULE_SNAT" not in delete
+
+port_range = " ".join(function_body(
+    SOURCE, "get_portmappings_in_range(unsigned short startport, unsigned short endport,"
+).split())
+assert "miniupnpd_nft_is_redirect_dnat(" in port_range
+
+cache = " ".join(function_body(MISC, "reflesh_nft_redirect_cache(void)").split())
+assert "miniupnpd_nft_is_redirect_dnat(" in cache
+assert "p->type == RULE_NAT || p->type == RULE_SNAT" not in cache
+print("MiniUPnP nftables redirect query isolation source contract: PASS")
