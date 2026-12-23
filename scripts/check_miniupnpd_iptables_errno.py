@@ -23,6 +23,20 @@ def body(signature, last=False):
     raise AssertionError("unterminated " + signature)
 
 
+append_helper = body("iptc_init_verify_and_append(")
+assert append_helper.index("errno = 0;") < append_helper.index("iptc_init(table)")
+for operation, fallback in (
+    ("iptc_init(table)", "EIO"),
+    ("iptc_is_chain(miniupnpd_chain, h)", "ENOENT"),
+    ("iptc_append_entry(miniupnpd_chain, e,", "EIO"),
+    ("iptc_commit(h)", "EIO"),
+):
+    op_at = append_helper.index(operation)
+    failure_at = append_helper.index("saved_errno = errno ? errno : " + fallback, op_at)
+    log_at = append_helper.index("syslog(", failure_at)
+    restore_at = append_helper.index("miniupnpd_restore_errno_on_failure(-1, saved_errno)", failure_at)
+    assert failure_at < log_at < restore_at
+
 for signature, last in (("get_nat_redirect_rule(", True),
                         ("get_redirect_rule_by_index(", False)):
     content = body(signature, last)

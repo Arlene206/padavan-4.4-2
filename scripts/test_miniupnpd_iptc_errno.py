@@ -65,6 +65,9 @@ DELETE_HELPER = extract_function(
 INSERT_HELPER = extract_function(
     "insert_rule_and_commit(unsigned int index, const struct ipt_entry *entry,"
 )
+APPEND_HELPER = extract_function(
+    "iptc_init_verify_and_append(const char * table,"
+)
 
 PREAMBLE = r"""
 #include <assert.h>
@@ -93,6 +96,12 @@ static int mock_commit_ok;
 static int mock_commit_errno;
 static int mock_init_ok;
 static int mock_init_errno;
+static int mock_chain_ok;
+static int mock_chain_errno;
+static int mock_append_ok;
+static int mock_append_errno;
+static int chain_calls;
+static int append_calls;
 static int delete_calls;
 static int insert_calls;
 static int commit_calls;
@@ -105,12 +114,16 @@ int iptc_delete_num_entry(const char *, unsigned int, IPTC_HANDLE);
 int iptc_insert_entry(const char *, const struct ipt_entry *, unsigned int,
                       IPTC_HANDLE);
 int iptc_commit(IPTC_HANDLE);
+int iptc_is_chain(const char *, IPTC_HANDLE);
+int iptc_append_entry(const char *, const struct ipt_entry *, IPTC_HANDLE);
 void iptc_free(IPTC_HANDLE);
 #else
 int iptc_delete_num_entry(const char *, unsigned int, IPTC_HANDLE *);
 int iptc_insert_entry(const char *, const struct ipt_entry *, unsigned int,
                       IPTC_HANDLE *);
 int iptc_commit(IPTC_HANDLE *);
+int iptc_is_chain(const char *, IPTC_HANDLE);
+int iptc_append_entry(const char *, const struct ipt_entry *, IPTC_HANDLE *);
 void iptc_free(IPTC_HANDLE *);
 #endif
 
@@ -129,6 +142,12 @@ static void reset_mocks(void)
     mock_commit_errno = 0;
     mock_init_ok = 1;
     mock_init_errno = 0;
+    mock_chain_ok = 1;
+    mock_chain_errno = 0;
+    mock_append_ok = 1;
+    mock_append_errno = 0;
+    chain_calls = 0;
+    append_calls = 0;
     delete_calls = 0;
     insert_calls = 0;
     commit_calls = 0;
@@ -178,6 +197,31 @@ int iptc_commit(IPTC_HANDLE handle)
     return 1;
 }
 
+int iptc_is_chain(const char *chain, IPTC_HANDLE handle)
+{
+    assert(chain != NULL && strcmp(chain, "miniupnpd") == 0);
+    assert(handle == &mock_handle);
+    ++chain_calls;
+    if (!mock_chain_ok) {
+        errno = mock_chain_errno;
+        return 0;
+    }
+    return 1;
+}
+
+int iptc_append_entry(const char *chain, const struct ipt_entry *entry,
+                      IPTC_HANDLE handle)
+{
+    assert(chain != NULL && strcmp(chain, "miniupnpd") == 0);
+    assert(entry != NULL && handle == &mock_handle);
+    ++append_calls;
+    if (!mock_append_ok) {
+        errno = mock_append_errno;
+        return 0;
+    }
+    return 1;
+}
+
 void iptc_free(IPTC_HANDLE handle)
 {
     assert(handle == &mock_handle);
@@ -220,6 +264,31 @@ int iptc_commit(IPTC_HANDLE *handle)
     ++commit_calls;
     if (!mock_commit_ok) {
         errno = mock_commit_errno;
+        return 0;
+    }
+    return 1;
+}
+
+int iptc_is_chain(const char *chain, IPTC_HANDLE handle)
+{
+    assert(chain != NULL && strcmp(chain, "miniupnpd") == 0);
+    assert(handle == &mock_handle);
+    ++chain_calls;
+    if (!mock_chain_ok) {
+        errno = mock_chain_errno;
+        return 0;
+    }
+    return 1;
+}
+
+int iptc_append_entry(const char *chain, const struct ipt_entry *entry,
+                      IPTC_HANDLE *handle)
+{
+    assert(chain != NULL && strcmp(chain, "miniupnpd") == 0);
+    assert(entry != NULL && handle != NULL && *handle == &mock_handle);
+    ++append_calls;
+    if (!mock_append_ok) {
+        errno = mock_append_errno;
         return 0;
     }
     return 1;
@@ -331,6 +400,62 @@ int main(void)
     assert(init_calls == 1 && insert_calls == 1 && commit_calls == 1);
     assert(free_calls == 1);
 
+    /* The public add path must preserve init errors across strerror/syslog. */
+    reset_mocks();
+    mock_init_ok = 0;
+    mock_init_errno = EACCES;
+    errno = 0;
+    result = iptc_init_verify_and_append("filter", "miniupnpd", &entry, "append");
+    assert(result == -1 && errno == EACCES);
+    assert(init_calls == 1 && chain_calls == 0 && append_calls == 0);
+    assert(free_calls == 0 && log_calls == 1);
+
+    /* Missing chains are an explicit ENOENT even after logging and free. */
+    reset_mocks();
+    mock_chain_ok = 0;
+    mock_chain_errno = 0;
+    errno = 0;
+    result = iptc_init_verify_and_append("filter", "miniupnpd", &entry, "append");
+    assert(result == -1 && errno == ENOENT);
+    assert(init_calls == 1 && chain_calls == 1 && append_calls == 0);
+    assert(free_calls == 1 && log_calls == 1);
+
+    /* Append failures survive strerror, syslog and handle release. */
+    reset_mocks();
+    mock_append_ok = 0;
+    mock_append_errno = ENOSPC;
+    errno = 0;
+    result = iptc_init_verify_and_append("filter", "miniupnpd", &entry, "append");
+    assert(result == -1 && errno == ENOSPC);
+    assert(init_calls == 1 && chain_calls == 1 && append_calls == 1);
+    assert(commit_calls == 0 && free_calls == 1 && log_calls == 1);
+
+    /* A backend failure without errno receives deterministic EIO. */
+    reset_mocks();
+    mock_append_ok = 0;
+    mock_append_errno = 0;
+    errno = 0;
+    result = iptc_init_verify_and_append("filter", "miniupnpd", &entry, "append");
+    assert(result == -1 && errno == EIO);
+
+    /* Commit failure preserves the error after the handle has been freed. */
+    reset_mocks();
+    mock_commit_ok = 0;
+    mock_commit_errno = EROFS;
+    errno = 0;
+    result = iptc_init_verify_and_append("filter", "miniupnpd", &entry, "append");
+    assert(result == -1 && errno == EROFS);
+    assert(init_calls == 1 && chain_calls == 1 && append_calls == 1);
+    assert(commit_calls == 1 && free_calls == 1 && log_calls == 1);
+
+    /* The successful path still commits and releases exactly one handle. */
+    reset_mocks();
+    errno = 0;
+    result = iptc_init_verify_and_append("filter", "miniupnpd", &entry, "append");
+    assert(result == 0);
+    assert(init_calls == 1 && chain_calls == 1 && append_calls == 1);
+    assert(commit_calls == 1 && free_calls == 1 && log_calls == 0);
+
     puts("MiniUPnP production IPTC errno helpers (legacy + IPTABLES_143): PASS");
     return 0;
 }
@@ -338,7 +463,8 @@ int main(void)
 
 
 def main() -> None:
-    translation_unit = PREAMBLE + "\n" + DELETE_HELPER + "\n" + INSERT_HELPER + "\n" + TESTS
+    translation_unit = (PREAMBLE + "\n" + DELETE_HELPER + "\n" +
+                        INSERT_HELPER + "\n" + APPEND_HELPER + "\n" + TESTS)
     with tempfile.TemporaryDirectory(prefix="miniupnp-iptc-errno-") as temp:
         temp_path = Path(temp)
         c_path = temp_path / "iptc_errno_test.c"

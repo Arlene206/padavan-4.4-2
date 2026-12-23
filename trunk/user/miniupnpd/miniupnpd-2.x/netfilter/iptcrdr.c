@@ -1344,65 +1344,78 @@ get_masquerade_target(unsigned short port)
 /* iptc_init_verify_and_append()
  * return 0 on success, -1 on failure */
 static int
+static int
 iptc_init_verify_and_append(const char * table,
                             const char * miniupnpd_chain,
                             struct ipt_entry * e,
                             const char * logcaller)
 {
 	IPTC_HANDLE h;
+	int saved_errno;
+
+	errno = 0;
 	h = iptc_init(table);
-	if(!h)
-	{
+	if (!h) {
+		saved_errno = errno ? errno : EIO;
 		syslog(LOG_ERR, "%s() : iptc_init() error : %s\n",
-		       logcaller, iptc_strerror(errno));
-		return -1;
+		       logcaller, iptc_strerror(saved_errno));
+		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
 	}
-	if(!iptc_is_chain(miniupnpd_chain, h))
-	{
+
+	errno = 0;
+	if (!iptc_is_chain(miniupnpd_chain, h)) {
+		saved_errno = errno ? errno : ENOENT;
 		syslog(LOG_ERR, "%s() : chain %s not found",
 		       logcaller, miniupnpd_chain);
-		if(h)
+		if (h)
 #ifdef IPTABLES_143
 			iptc_free(h);
 #else
 			iptc_free(&h);
 #endif
-		return -1;
+		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
 	}
+
 	/* iptc_insert_entry(miniupnpd_chain, e, n, h/&h) could also be used */
+	errno = 0;
 #ifdef IPTABLES_143
-	if(!iptc_append_entry(miniupnpd_chain, e, h))
+	if (!iptc_append_entry(miniupnpd_chain, e, h))
 #else
-	if(!iptc_append_entry(miniupnpd_chain, e, &h))
+	if (!iptc_append_entry(miniupnpd_chain, e, &h))
 #endif
 	{
+		saved_errno = errno ? errno : EIO;
 		syslog(LOG_ERR, "%s() : iptc_append_entry() error : %s\n",
-		       logcaller, iptc_strerror(errno));
-		if(h)
+		       logcaller, iptc_strerror(saved_errno));
+		if (h)
 #ifdef IPTABLES_143
 			iptc_free(h);
 #else
 			iptc_free(&h);
 #endif
-		return -1;
+		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
 	}
+
+	errno = 0;
 #ifdef IPTABLES_143
-	if(!iptc_commit(h))
+	if (!iptc_commit(h))
 #else
-	if(!iptc_commit(&h))
+	if (!iptc_commit(&h))
 #endif
 	{
+		saved_errno = errno ? errno : EIO;
 		syslog(LOG_ERR, "%s() : iptc_commit() error : %s\n",
-		       logcaller, iptc_strerror(errno));
-		if(h)
+		       logcaller, iptc_strerror(saved_errno));
+		if (h)
 #ifdef IPTABLES_143
 			iptc_free(h);
 #else
 			iptc_free(&h);
 #endif
-		return -1;
+		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
 	}
-	if(h)
+
+	if (h)
 #ifdef IPTABLES_143
 		iptc_free(h);
 #else
