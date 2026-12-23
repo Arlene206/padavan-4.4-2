@@ -122,4 +122,53 @@ miniupnpd_natpmp_delete_plan_append(struct miniupnpd_natpmp_delete_plan *plan,
 	return 0;
 }
 
+typedef int (*miniupnpd_natpmp_delete_callback)(void *context,
+                                                unsigned short eport,
+                                                int proto);
+
+/*
+ * RFC 6886 section 3.4 requires deleting as many mappings as possible.
+ * Do not stop at the first backend failure; return the first failure only
+ * after every staged entry has been attempted.
+ */
+static inline int
+miniupnpd_natpmp_delete_plan_apply(
+	const struct miniupnpd_natpmp_delete_plan *plan,
+	miniupnpd_natpmp_delete_callback callback,
+	void *context, size_t *failure_count)
+{
+	size_t i;
+	size_t failures = 0;
+	int first_errno = 0;
+
+	if (failure_count)
+		*failure_count = 0;
+	if (!plan || !callback || !failure_count ||
+	    plan->count > plan->capacity ||
+	    (plan->count != 0 && !plan->entries)) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (i = 0; i < plan->count; i++) {
+		int callback_status;
+
+		errno = 0;
+		callback_status = callback(context, plan->entries[i].eport,
+		                           plan->entries[i].proto);
+		if (callback_status < 0) {
+			int callback_errno = errno ? errno : EIO;
+
+			if (first_errno == 0)
+				first_errno = callback_errno;
+			failures++;
+		}
+	}
+	*failure_count = failures;
+	if (failures != 0) {
+		errno = first_errno;
+		return -1;
+	}
+	return 0;
+}
+
 #endif /* MINIUPNPD_REDIRECT_QUERY_POLICY_H */

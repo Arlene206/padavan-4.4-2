@@ -84,6 +84,57 @@ test_natpmp_delete_plan_grows_and_preserves_order(void)
 	assert(plan.entries == NULL && plan.count == 0 && plan.capacity == 0);
 }
 
+struct natpmp_delete_executor_test_state
+{
+	size_t calls;
+};
+
+static int
+natpmp_delete_executor_test_callback(void *context,
+                                     unsigned short eport, int proto)
+{
+	struct natpmp_delete_executor_test_state *state =
+		(struct natpmp_delete_executor_test_state *)context;
+
+	state->calls++;
+	if (eport == 5000) {
+		errno = EACCES;
+		return -1;
+	}
+	if (eport == 5002) {
+		errno = EBUSY;
+		return -1;
+	}
+	assert(proto == IPPROTO_TCP || proto == IPPROTO_UDP);
+	return 0;
+}
+
+static void
+test_natpmp_delete_plan_attempts_every_mapping_after_failures(void)
+{
+	struct miniupnpd_natpmp_delete_plan plan;
+	struct natpmp_delete_executor_test_state state;
+	size_t failure_count = 0;
+
+	miniupnpd_natpmp_delete_plan_init(&plan);
+	state.calls = 0;
+	assert(miniupnpd_natpmp_delete_plan_append(
+		&plan, 5000, IPPROTO_UDP) == 0);
+	assert(miniupnpd_natpmp_delete_plan_append(
+		&plan, 5001, IPPROTO_TCP) == 0);
+	assert(miniupnpd_natpmp_delete_plan_append(
+		&plan, 5002, IPPROTO_UDP) == 0);
+
+	errno = 0;
+	assert(miniupnpd_natpmp_delete_plan_apply(
+		&plan, natpmp_delete_executor_test_callback,
+		&state, &failure_count) < 0);
+	assert(state.calls == 3);
+	assert(failure_count == 2);
+	assert(errno == EACCES); /* retain the first failure */
+	miniupnpd_natpmp_delete_plan_reset(&plan);
+}
+
 static void
 test_natpmp_delete_plan_rejects_capacity_overflow(void)
 {
@@ -106,6 +157,7 @@ main(void)
 	test_natpmp_redirect_retry_classification();
 	test_natpmp_delete_scope_matches_opcode_and_internal_port();
 	test_natpmp_delete_plan_grows_and_preserves_order();
+	test_natpmp_delete_plan_attempts_every_mapping_after_failures();
 	test_natpmp_delete_plan_rejects_capacity_overflow();
 	puts("MiniUPnP redirect query and staged NAT-PMP delete policy: PASS");
 	return 0;

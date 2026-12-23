@@ -1,3 +1,14 @@
+## 2026-12-23 NAT-PMP partial delete completion
+
+- Parent main: `e6df6552ba3c64bdc107cff09ec2961abdf34031`; this atomic policy/source/test/checker update: THIS COMMIT.
+- RFC 6886 §3.4 also requires the gateway to delete as many mappings as possible when an all-mappings request encounters one or more undeletable entries, and then return a nonzero result. The old staged delete apply loop stopped at the first failed `_upnp_delete_redir()`, leaving later mappings untouched.
+- Added `miniupnpd_natpmp_delete_plan_apply()`: invokes the delete callback for every staged entry, counts failures, and preserves the first callback errno. NAT-PMP now logs each mapping result, attempts the entire planned set, and sends Network Failure if any delete failed.
+- Added injected GNU89 policy regression with failures on first and third entries; verifies all three callbacks execute, both failures are counted, and first errno is retained. Extended redirect-query checker to ensure the production callback/executor is wired and the loop has no early break.
+- Exact Actions for THIS COMMIT remain unverified; preceding `e6df6552ba3c64bdc107cff09ec2961abdf34031` config checker was corrected after a whitespace-only assertion mismatch, and that exact checker rerun is also pending.
+- Next: inspect exact config regression and all other CI statuses for THIS COMMIT, fix any checker/compile regressions, then continue a scoped NAT-PMP protocol audit.
+
+---
+
 ## 2026-12-23 NAT-PMP deletion checker whitespace correction
 
 - Parent main: `485d86ab77b5ad0723b595be224d9c68c660942c`; this checker-only correction: THIS COMMIT.

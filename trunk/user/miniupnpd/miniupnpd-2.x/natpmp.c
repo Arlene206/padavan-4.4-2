@@ -240,6 +240,30 @@ int ReceiveNATPMPOrPCPPacket(int s, struct sockaddr * senderaddr,
 	return n;
 }
 
+static int
+natpmp_delete_mapping_callback(void *context, unsigned short eport,
+                               int proto)
+{
+	int result;
+	int saved_errno;
+
+	(void)context;
+	errno = 0;
+	result = _upnp_delete_redir(eport, proto);
+	if (result < 0) {
+		saved_errno = errno ? errno : EIO;
+		syslog(LOG_ERR,
+		       "NAT-PMP delete: failed to remove mapping eport %hu, protocol %s: %s",
+		       eport, (proto == IPPROTO_TCP) ? "TCP" : "UDP",
+		       strerror(saved_errno));
+		errno = saved_errno;
+		return -1;
+	}
+	syslog(LOG_INFO, "NAT-PMP %s port %hu mapping removed",
+	       (proto == IPPROTO_TCP) ? "TCP" : "UDP", eport);
+	return 0;
+}
+
 /** read the request from the socket, process it and then send the
  * response back.
  */
@@ -318,7 +342,7 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 				 * on sending, and MUST be ignored by the gateway on reception. */
 				int index = 0;
 				int snapshot_complete = 1;
-				size_t delete_index;
+				size_t delete_failures;
 				unsigned short eport2, iport2;
 				char iaddr2[16];
 				int proto2;
@@ -376,18 +400,13 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 
 				/* A failed or partial snapshot must never trigger firewall deletes. */
 				if (snapshot_complete && resp[3] == 0) {
-					for (delete_index = 0; delete_index < delete_plan.count; delete_index++) {
-						eport2 = delete_plan.entries[delete_index].eport;
-						proto2 = delete_plan.entries[delete_index].proto;
-						r = _upnp_delete_redir(eport2, proto2);
-						if (r < 0) {
-							syslog(LOG_ERR, "NAT-PMP delete: failed to remove mapping eport %hu, protocol %s",
-							       eport2, (proto2==IPPROTO_TCP)?"TCP":"UDP");
-							resp[3] = 3; /* Network failure */
-							break;
-						}
-						syslog(LOG_INFO, "NAT-PMP %s port %hu mapping removed",
-						       proto2==IPPROTO_TCP?"TCP":"UDP", eport2);
+					if (miniupnpd_natpmp_delete_plan_apply(
+						    &delete_plan, natpmp_delete_mapping_callback,
+						    NULL, &delete_failures) < 0) {
+						syslog(LOG_ERR,
+						       "NAT-PMP delete: %lu mapping(s) could not be removed",
+						       (unsigned long)delete_failures);
+						resp[3] = 3; /* Network failure */
 					}
 				}
 				miniupnpd_natpmp_delete_plan_reset(&delete_plan);

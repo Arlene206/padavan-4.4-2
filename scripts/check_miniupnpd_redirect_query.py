@@ -72,9 +72,26 @@ assert "((iport == 0) || ((iport == iport2) && (proto == proto2)))" not in nat_d
 assert "miniupnpd_natpmp_delete_mapping_matches" in POLICY
 assert "_upnp_delete_redir(" not in nat_delete_scan
 assert "snapshot_complete = 0" in nat_delete_scan
-assert "for (delete_index = 0; delete_index < delete_plan.count; delete_index++)" in nat_delete_apply
-assert "_upnp_delete_redir(eport2, proto2)" in nat_delete_apply
+assert "miniupnpd_natpmp_delete_plan_apply(" in nat_delete_apply
+assert "natpmp_delete_mapping_callback" in nat_delete_apply
+assert "failure_count" not in nat_delete_apply
 assert "resp[3] = 3" in nat_delete_apply
+delete_callback = function_body(
+    NATPMP, "natpmp_delete_mapping_callback(void *context, unsigned short eport,"
+)
+assert "_upnp_delete_redir(eport, proto)" in delete_callback
+assert "errno = saved_errno;" in delete_callback
+plan_apply = " ".join(function_body(
+    POLICY, "miniupnpd_natpmp_delete_plan_apply("
+).split())
+assert "for (i = 0; i < plan->count; i++)" in plan_apply
+assert "if (callback_status < 0)" in plan_apply
+assert "first_errno = callback_errno" in plan_apply
+assert "failures++;" in plan_apply
+assert "break;" not in plan_apply
+assert "test_natpmp_delete_plan_attempts_every_mapping_after_failures" in " ".join(
+    (BASE / "tests/miniupnpd_redirect_query_policy_test.c").read_text().split()
+)
 assert "miniupnpd_natpmp_delete_plan_reset(&delete_plan)" in NATPMP
 
 # Positive-lifetime NAT-PMP updates must use the canonical redirect operation.
