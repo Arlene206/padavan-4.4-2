@@ -68,6 +68,20 @@ firewall_url_filter_value_is_safe(const char *value)
 	return 1;
 }
 
+/*
+ * Return an error for values that cannot be represented safely in the bounded
+ * webstr rule buffer. Silently skipping such a row weakens the reject list.
+ */
+static int
+firewall_url_filter_value_status(const char *value, size_t destination_size)
+{
+	if (!destination_size || !firewall_url_filter_value_is_safe(value))
+		return EINVAL;
+	if (strlen(value) >= destination_size)
+		return E2BIG;
+	return 0;
+}
+
 /* ICMP type-list entries are numeric values in the range 0..255. */
 static int
 firewall_icmp_type_is_safe(const char *value)

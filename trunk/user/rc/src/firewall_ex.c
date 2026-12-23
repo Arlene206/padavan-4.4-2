@@ -1877,7 +1877,7 @@ firewall_url_filter_read_failure(int entry)
 	int status = errno ? errno : EIO;
 
 	logmessage(LOGNAME,
-		   "cannot read URL-filter keyword for entry %d; refusing ruleset publication (errno=%d)",
+		   "cannot read or validate URL-filter keyword for entry %d; refusing ruleset publication (errno=%d)",
 		   entry, status);
 	errno = status;
 	return -1;
@@ -1886,7 +1886,7 @@ firewall_url_filter_read_failure(int entry)
 static int
 include_webstr_filter(FILE *fp, int num_entries)
 {
-	int i, webstr_items, url_length, url_total;
+	int i, webstr_items, url_length, url_total, value_status;
 	char url_list[256];
 	const char *filter_value, *filterstr;
 	const char *dtype = IPT_CHAIN_NAME_URL_LIST;
@@ -1909,12 +1909,20 @@ include_webstr_filter(FILE *fp, int num_entries)
 		else if (strncasecmp(filterstr, "https://", 8) == 0)
 			filterstr += 8;
 
-		/* Keep untrusted filter values inside the quoted rule syntax. */
-		if (!firewall_url_filter_value_is_safe(filterstr))
-			continue;
+		/*
+		 * A malformed or oversized keyword cannot simply be skipped: doing
+		 * so would publish a ruleset with part of the configured reject list
+		 * missing. Abort staging and retain the previous firewall table.
+		 */
+		value_status = firewall_url_filter_value_status(
+			filterstr, sizeof(url_list));
+		if (value_status != 0) {
+			errno = value_status;
+			return firewall_url_filter_read_failure(i);
+		}
 
 		url_length = strlen(filterstr);
-		if (url_length < 1 || url_length >= sizeof(url_list))
+		if (url_length < 1)
 			continue;
 		
 		if (url_total > 0)

@@ -1,3 +1,12 @@
+## 2026-12-23 — Abort firewall publication for malformed URL-filter keywords
+
+- `include_webstr_filter()` silently skipped URL keywords containing control/quote/backslash characters and values too large for its 256-byte rule buffer, then reported success. Because these are REJECT-list entries, skipping a malformed or oversized stored keyword could remove an intended URL block while publishing the rest of the filter. The builder now returns `EINVAL` or `E2BIG` through the existing staging-failure path; the prior firewall table is retained rather than publishing an incomplete reject list. Empty UI rows remain harmless no-ops.
+- Added a testable `firewall_url_filter_value_status()` policy for syntax and destination capacity, with boundary/invalid-input assertions. Extended the exact firewall workflow source checker to require validation and abort instead of skip.
+- Parent main: `6625e0f653e2c57707dded8e4062aad7e5f0610a`. Exact-head Firewall Startup Stability and XY-C1 results remain required.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Align firewall schedule source checker with fail-closed bounds
 
 - Exact-head Firewall Startup Stability run #51450796853 on `ccb92ace24b41da8f47a734e2a19d3047d34ecf4` failed at its first static source-check step before any C regression compiled or ran. The separate `scripts/check_firewall_ip_nvram_status.py` still asserted that lightweight and MAC schedules must return inactive for oversized fields; this was stale after the deliberate `E2BIG` fail-closed behavior change in the preceding commit.

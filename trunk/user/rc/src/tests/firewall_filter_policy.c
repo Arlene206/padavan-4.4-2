@@ -75,6 +75,13 @@ main(void)
 	assert(!firewall_url_filter_value_is_safe("tab\tvalue"));
 	assert(!firewall_url_filter_value_is_safe("delete\177char"));
 	assert(!firewall_url_filter_value_is_safe(NULL));
+	assert(firewall_url_filter_value_status("example.com", 256) == 0);
+	assert(firewall_url_filter_value_status("", 256) == 0);
+	assert(firewall_url_filter_value_status("example.com", 12) == 0);
+	assert(firewall_url_filter_value_status("example.com", 11) == E2BIG);
+	assert(firewall_url_filter_value_status("bad\nkeyword", 256) == EINVAL);
+	assert(firewall_url_filter_value_status(NULL, 256) == EINVAL);
+	assert(firewall_url_filter_value_status("example.com", 0) == EINVAL);
 
 	assert(firewall_icmp_type_is_safe("0"));
 	assert(firewall_icmp_type_is_safe("8"));
