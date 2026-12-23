@@ -1,3 +1,13 @@
+## 2026-12-23 — Verify Ralink IAPP daemon firmware boundary
+
+- Rechecked the exact product-source commit `46500bf82774dc6c9fe1c9bcbe30f3f0727995a0`. The Ralink IAPP lifecycle regression #47651174791, signal-safe termination regression #47651174833, Process inventory #47651174767 and AI handoff contract #47651174775 all completed SUCCESS.
+- XY-C1 Firmware Validation #47651174784 completed SUCCESS on that same product SHA. Its `Build XY-C1`, `Verify TRX output` and artifact-upload steps each completed SUCCESS; the optional event-log MIPS compile was also successful in the dedicated lifecycle workflow.
+- Compared the exact product files with current main: `trunk/user/ralinkiappd/src/rtmpiapp.c`, its source checker and workflow retain the same blob SHAs as commit `46500bf...`; no later product-source change invalidates this slice's L3 evidence.
+- Roadmap status advanced from XY-C1 L3 pending to L3 verified for this IAPP slice. Physical roaming and router L4 remain NOT VERIFIED.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Guard optional SmartDNS firmware-update rollback callback
 
 - The CMake 4 compatibility override was effective in DBDC run #51327065160 on source SHA `a6f655e57953a3e95a062daada36afdc46e23a82`: both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 passed dependency setup and reached RC compilation. Both then failed at the same production compile error, `rc.c:3242:41: start_smartdns undeclared`.
