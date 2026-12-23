@@ -20,6 +20,7 @@ def function_body(source: str, signature: str) -> str:
 body = function_body(NATPMP, "static void FillPublicAddressResponse(")
 assert "inet_pton(AF_INET, use_ext_ip_addr, &external_addr) != 1" in body
 assert "external_addr.s_addr == INADDR_ANY" in body
+assert "memset(&external_addr, 0, sizeof(external_addr));" in body
 assert "getifaddr(ext_if_name, NULL, 0, &external_addr, NULL)" in body
 assert "resp[3] = 3;" in body
 assert body.count("memset(resp + 8, 0, sizeof(external_addr));") == 3
@@ -30,6 +31,7 @@ for required in (
     "test_invalid_or_wrong_family_override_fails_closed",
     "test_missing_override_falls_back_to_interface_ipv4",
     "test_missing_or_failed_interface_reports_network_failure",
+    "test_successful_lookup_without_ipv4_output_fails_closed",
     "test_zero_interface_address_reports_network_failure",
 ):
     assert required in RUNNER

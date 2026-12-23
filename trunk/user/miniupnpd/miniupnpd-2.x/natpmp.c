@@ -99,6 +99,7 @@ static void FillPublicAddressResponse(unsigned char * resp, in_addr_t senderaddr
 #ifndef MULTIPLE_EXTERNAL_IP
 	struct in_addr external_addr;
 	UNUSED(senderaddr);
+	memset(&external_addr, 0, sizeof(external_addr));
 
 	if (use_ext_ip_addr) {
 		if (inet_pton(AF_INET, use_ext_ip_addr, &external_addr) != 1 ||

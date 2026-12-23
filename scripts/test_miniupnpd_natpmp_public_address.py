@@ -37,6 +37,7 @@ C_PRELUDE = r"""
 static const char *use_ext_ip_addr;
 static const char *ext_if_name;
 static int lookup_result;
+static int lookup_leave_address_unchanged;
 static unsigned int lookup_calls;
 static struct in_addr detected_address;
 
@@ -51,7 +52,7 @@ static int getifaddr(const char *ifname, char *buf, int len,
         return -1;
     if (lookup_result != 0)
         return lookup_result;
-    if (addr != NULL)
+    if (addr != NULL && !lookup_leave_address_unchanged)
         *addr = detected_address;
     return 0;
 }
@@ -150,6 +151,23 @@ static void test_missing_or_failed_interface_reports_network_failure(void)
     assert(lookup_calls == 1);
 }
 
+static void test_successful_lookup_without_ipv4_output_fails_closed(void)
+{
+    use_ext_ip_addr = NULL;
+    ext_if_name = "ppp0";
+    lookup_result = 0;
+    lookup_leave_address_unchanged = 1;
+    lookup_calls = 0;
+    reset_response();
+
+    FillPublicAddressResponse(response, 0);
+
+    assert(response[3] == 3);
+    expect_zero_external_address();
+    assert(lookup_calls == 1);
+    lookup_leave_address_unchanged = 0;
+}
+
 static void test_zero_interface_address_reports_network_failure(void)
 {
     memset(&detected_address, 0, sizeof(detected_address));
@@ -172,6 +190,7 @@ int main(void)
     test_invalid_or_wrong_family_override_fails_closed();
     test_missing_override_falls_back_to_interface_ipv4();
     test_missing_or_failed_interface_reports_network_failure();
+    test_successful_lookup_without_ipv4_output_fails_closed();
     test_zero_interface_address_reports_network_failure();
     puts("MiniUPnP NAT-PMP public-address response regression: PASS");
     return 0;
