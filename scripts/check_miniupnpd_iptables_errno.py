@@ -37,8 +37,8 @@ for operation, fallback in (
     restore_at = append_helper.index("miniupnpd_restore_errno_on_failure(-1, saved_errno)", failure_at)
     assert failure_at < log_at < restore_at
 
-assert "\\nstatic int\\nstatic int\\niptc_init_verify_and_append(" not in SOURCE
-assert "\\nstatic int\\niptc_init_verify_and_append(" in SOURCE
+assert "\nstatic int\nstatic int\niptc_init_verify_and_append(" not in SOURCE
+assert "\nstatic int\niptc_init_verify_and_append(" in SOURCE
 
 for signature, last in (("get_nat_redirect_rule(", True),
                         ("get_redirect_rule_by_index(", False)):
