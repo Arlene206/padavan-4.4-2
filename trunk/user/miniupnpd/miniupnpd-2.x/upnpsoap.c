@@ -1962,7 +1962,7 @@ AddPinhole(struct upnphttp * h, const char * action, const char * ns)
 	leaseTime = GetValueFromNameValueList(&data, "LeaseTime");
 
 	rport = 0;
-	if ((rem_port && miniupnpd_soap_parse_port(rem_port, &rport) != 0) ||
+	if (miniupnpd_soap_parse_port(rem_port, &rport) != 0 ||
 	    miniupnpd_soap_parse_port(int_port, &iport) != 0 ||
 	    miniupnpd_soap_parse_int(leaseTime, &ltime) != 0 ||
 	    miniupnpd_soap_parse_protocol_number(protocol, &proto) != 0)

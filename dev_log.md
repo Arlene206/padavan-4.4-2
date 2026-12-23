@@ -1,3 +1,12 @@
+## 2026-12-23 — Reject missing RemotePort in IPv6 AddPinhole requests
+
+- The WANIPv6FirewallControl AddPinhole action defines RemotePort as a required IN argument. Numeric zero is valid and means any source port, but omitting the argument is invalid.
+- AddPinhole previously guarded parsing with `rem_port &&` and initialized the port to zero. A request missing the RemotePort element therefore silently became a wildcard mapping instead of returning SOAP 402 Invalid Args.
+- The handler now always passes RemotePort through the checked port parser; its existing NULL-input path rejects an omitted argument while preserving the valid numeric-zero wildcard. Extended the production-source regression contract to prevent restoring the optional guard. The SOAP numeric-input unit test already covers both NULL rejection and port-zero acceptance.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Make wildcard pinhole duplicate logging NULL-safe
 
 - `raddr` is explicitly optional for wildcard IPv6 pinholes and the backend parser accepts NULL, but the existing-mapping branch passed it directly to a `%s` syslog conversion. A duplicate wildcard request therefore relied on undefined NULL-string formatting in the target libc.

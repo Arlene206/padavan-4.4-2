@@ -47,6 +47,18 @@ INFO_COMPACT = " ".join(INFO_BODY.split())
 assert "if (rem_host && rem_hostlen <= 0) { errno = EINVAL; return -1; }" in INFO_COMPACT
 assert INFO_COMPACT.index("if (rem_host && rem_hostlen <= 0)") < INFO_COMPACT.index("rem_host[0]")
 
+# RemotePort is a mandatory AddPinhole IN argument.  Numeric zero is the
+# wildcard value, but an omitted element must still fail argument parsing.
+SOAP_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap.c").read_text()
+ADD_BODY = function_body(SOAP_TEXT, "AddPinhole(struct upnphttp * h,")
+ADD_COMPACT = " ".join(ADD_BODY.split())
+REMOTE_PORT_BLOCK = ADD_COMPACT[
+    ADD_COMPACT.index("rport = 0;") : ADD_COMPACT.index("if(iport == 0)")
+]
+assert 'rem_port = GetValueFromNameValueList(&data, "RemotePort");' in ADD_COMPACT
+assert "miniupnpd_soap_parse_port(rem_port, &rport) != 0" in REMOTE_PORT_BLOCK
+assert "rem_port &&" not in REMOTE_PORT_BLOCK
+
 C = r"""
 #include <assert.h>
 #include <arpa/inet.h>
