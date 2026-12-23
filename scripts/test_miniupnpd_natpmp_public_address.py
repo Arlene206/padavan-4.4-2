@@ -271,6 +271,32 @@ static void test_matching_lan_subnet_without_external_address_reports_network_fa
     assert(memcmp(response + 8, zero, sizeof(zero)) == 0);
 }
 
+static void test_successful_response_clears_previous_lan_failure(void)
+{
+    struct lan_addr_s first;
+    struct in_addr sender;
+    struct in_addr expected;
+
+    memset(&first, 0, sizeof(first));
+    set_address(&first.addr, "192.0.2.1");
+    set_address(&first.mask, "255.255.255.0");
+    set_address(&sender, "192.0.2.77");
+    first.list.le_next = NULL;
+    lan_addrs.lh_first = &first;
+    memset(response, 0, sizeof(response));
+
+    /* First LAN has no external address, so its notification reports failure. */
+    FillPublicAddressResponse(response, sender.s_addr);
+    assert(response[3] == 3);
+
+    /* The next LAN now has a valid address; reusing the packet must clear status. */
+    set_address(&first.ext_ip_addr, "198.51.100.22");
+    expected = first.ext_ip_addr;
+    FillPublicAddressResponse(response, sender.s_addr);
+    assert(response[3] == 0);
+    assert(memcmp(response + 8, &expected, sizeof(expected)) == 0);
+}
+
 static void test_unmatched_sender_reports_network_failure(void)
 {
     struct lan_addr_s first;
@@ -311,6 +337,7 @@ int main(void)
 {
     test_matching_lan_subnet_returns_its_external_address();
     test_matching_lan_subnet_without_external_address_reports_network_failure();
+    test_successful_response_clears_previous_lan_failure();
     test_unmatched_sender_reports_network_failure();
     test_empty_lan_table_reports_network_failure();
     puts("MiniUPnP NAT-PMP multi-external address regression: PASS");

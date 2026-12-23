@@ -23,6 +23,7 @@ assert "external_addr.s_addr == INADDR_ANY" in body
 assert "memset(&external_addr, 0, sizeof(external_addr));" in body
 assert "getifaddr(ext_if_name, NULL, 0, &external_addr, NULL)" in body
 assert "resp[3] = 3;" in body
+assert "resp[3] = 0;" in body
 assert body.count("memset(resp + 8, 0, sizeof(external_addr));") == 3
 assert body.count("memcpy(resp + 8, &external_addr, sizeof(external_addr));") == 2
 assert "inet_pton(AF_INET, use_ext_ip_addr, resp+8);" not in body
@@ -36,6 +37,7 @@ assert "memset(resp + 8, 0, sizeof(struct in_addr));" in multi_branch
 assert "MULTI_EXTERNAL_PRELUDE" in RUNNER
 assert "test_matching_lan_subnet_returns_its_external_address" in RUNNER
 assert "test_matching_lan_subnet_without_external_address_reports_network_failure" in RUNNER
+assert "test_successful_response_clears_previous_lan_failure" in RUNNER
 assert "test_unmatched_sender_reports_network_failure" in RUNNER
 assert "test_empty_lan_table_reports_network_failure" in RUNNER
 for required in (

@@ -96,6 +96,8 @@ error:
 
 static void FillPublicAddressResponse(unsigned char * resp, in_addr_t senderaddr)
 {
+	/* The notification path reuses one response buffer for multiple LANs. */
+	resp[3] = 0;
 #ifndef MULTIPLE_EXTERNAL_IP
 	struct in_addr external_addr;
 	UNUSED(senderaddr);
