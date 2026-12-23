@@ -78,6 +78,12 @@ port_in_use(const char *if_name,
 	const char * udpfile = "/proc/net/udp";
 #endif
 
+	if (!miniupnpd_procfs_protocol_is_supported(proto)) {
+		errno = EPROTONOSUPPORT;
+		syslog(LOG_ERR, "port_in_use: unsupported transport protocol %d", proto);
+		return -1;
+	}
+
 	errno = 0;
 	if(getifaddr(if_name, ip_addr_str, INET_ADDRSTRLEN, &ip_addr, NULL) < 0) {
 		int address_errno = errno ? errno : EIO;

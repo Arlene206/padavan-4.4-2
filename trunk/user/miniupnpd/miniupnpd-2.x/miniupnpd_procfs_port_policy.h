@@ -8,6 +8,14 @@
 #include <string.h>
 #include <ctype.h>
 
+/* Linux procfs exposes only TCP and UDP tables; reject all other protocols
+ * before selecting a table so an invalid protocol cannot be mistaken for UDP. */
+static inline int
+miniupnpd_procfs_protocol_is_supported(int protocol)
+{
+	return protocol == IPPROTO_TCP || protocol == IPPROTO_UDP;
+}
+
 /* Parse the local endpoint from one Linux /proc/net/{tcp,udp} row.
  * Return -1 for malformed/truncated rows so port ownership remains unknown. */
 static inline int

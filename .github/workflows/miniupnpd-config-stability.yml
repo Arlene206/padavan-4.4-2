@@ -15,6 +15,7 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/portinuse.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_procfs_port_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_procfs_port_policy_test.c"
+      - "scripts/check_miniupnpd_procfs_port.py"
       - "trunk/user/rc/src/services_ex.c"
       - "trunk/user/rc/src/miniupnpd_wanif_change_policy.h"
       - "trunk/user/rc/src/tests/miniupnpd_wanif_change_policy.c"
@@ -103,6 +104,7 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/portinuse.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_procfs_port_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_procfs_port_policy_test.c"
+      - "scripts/check_miniupnpd_procfs_port.py"
       - "trunk/user/rc/src/services_ex.c"
       - "trunk/user/rc/src/miniupnpd_wanif_change_policy.h"
       - "trunk/user/rc/src/tests/miniupnpd_wanif_change_policy.c"
@@ -1064,6 +1066,8 @@ jobs:
           python3 scripts/check_miniupnpd_lifecycle_lock.py
           python3 scripts/check_miniupnpd_shutdown_status.py
 
+      - name: Verify MiniUPnP local-socket protocol validation
+        run: python3 scripts/check_miniupnpd_procfs_port.py
       - name: Compile and run MiniUPnP procfs local-socket parser regression
         run: |
           set -eu

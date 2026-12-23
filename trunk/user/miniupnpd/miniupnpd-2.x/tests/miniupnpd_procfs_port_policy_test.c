@@ -55,6 +55,16 @@ test_malformed_and_truncated_rows_fail_closed(void)
 }
 
 static void
+test_only_tcp_and_udp_protocols_are_supported(void)
+{
+	assert(miniupnpd_procfs_protocol_is_supported(IPPROTO_TCP));
+	assert(miniupnpd_procfs_protocol_is_supported(IPPROTO_UDP));
+	assert(!miniupnpd_procfs_protocol_is_supported(IPPROTO_ICMP));
+	assert(!miniupnpd_procfs_protocol_is_supported(0));
+	assert(!miniupnpd_procfs_protocol_is_supported(-1));
+}
+
+static void
 test_null_arguments_are_rejected(void)
 {
 	struct in_addr addr;
@@ -75,6 +85,7 @@ main(void)
 	test_ipv4_tcp_endpoint();
 	test_wildcard_udp_endpoint();
 	test_malformed_and_truncated_rows_fail_closed();
+	test_only_tcp_and_udp_protocols_are_supported();
 	test_null_arguments_are_rejected();
 	puts("MiniUPnP procfs local-socket parser: PASS");
 	return 0;
