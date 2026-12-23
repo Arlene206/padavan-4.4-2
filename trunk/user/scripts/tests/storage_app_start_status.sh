@@ -748,8 +748,6 @@ assert_success()
 				{ echo "Aria downloads tree is not writable by the nobody daemon" >&2; exit 1; }
 			grep -F 'hexdump:-v -e 1/1 "%02x"' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Aria startup readiness did not inspect NUL-delimited daemon argv" >&2; exit 1; }
-			grep -F 'hexdump:-v -n 16 -e 16/1 "%02x" /dev/urandom' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
-				{ echo "Aria startup did not generate the RPC token with the 16-byte hexdump format" >&2; exit 1; }
 			grep -F 'storage_tree_permissions fd=9 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Aria did not prepare the pinned downloads tree for its nobody daemon" >&2; exit 1; }
 			download_mode_line=$(grep -n -F 'storage_tree_permissions fd=9 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
@@ -1519,6 +1517,8 @@ run_aria_config_migration()
 		cat "$LAST_LAUNCH_OUTPUT" >&2 || :
 		exit 1
 	fi
+	grep -F 'hexdump:-v -n 16 -e 16/1 "%02x" /dev/urandom' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+		{ echo "Aria migration did not generate the RPC token with the 16-byte hexdump format" >&2; exit 1; }
 	grep -qx 'rpc-listen-all=true' "$migration_config_dir/aria2.conf" || {
 		echo "Aria legacy RPC migration changed listener compatibility" >&2
 		exit 1
