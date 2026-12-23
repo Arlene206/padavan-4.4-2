@@ -1,3 +1,13 @@
+## 2026-12-23 — Return UNSUPP_PROTOCOL for unsupported IPv6 MAP pinholes
+
+- The IPv6 firewall backend's `add_pinhole()` explicitly supports TCP, UDP, and optional UDP-Lite only; other protocols fall through as a generic failure, which `CreatePCPMap_FW()` incorrectly reported as NO_RESOURCES. Its destination-port match is exact, so it cannot implement the RFC's wildcard-port MAP operation either.
+- Added early protocol and internal-port checks in `CreatePCPMap_FW()` and preserved UDP-Lite support when compiled. Unsupported protocol and wildcard-port/all-protocol requests now return PCP `UNSUPP_PROTOCOL` before pinhole lookup or mutation.
+- Added an ASan/UBSan GNU89 harness that compiles the actual production function and verifies SCTP rejection, protocol-zero/all-ports rejection, TCP creation, UDP refresh, UDP wildcard-port rejection, and UDP-Lite creation where available. Added the test to both push and pull_request path filters and the MiniUPnP config regression workflow.
+- Parent main SHA: `82c88ebaa96794bbed56109c433bfe1c53092019`. Exact-head Actions have not run yet.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject unsupported transport protocols in PCP NAT handlers
 
 - The PCP NAT rule builders are TCP/UDP-only: their non-TCP branch constructs UDP rules, while `CreatePCPMap_NAT()` explicitly carried a TODO to support non-TCP/UDP. Sending an SCTP/other protocol could therefore create a UDP mapping while replying with the requested protocol.

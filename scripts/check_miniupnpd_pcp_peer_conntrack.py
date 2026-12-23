@@ -203,6 +203,23 @@ assert r"desc[0] = '\0';" in map_delete[:map_lookup]
 pinhole_lookup = map_delete.index("upnp_get_pinhole_info(")
 assert r"desc[0] = '\0';" in map_delete[:pinhole_lookup]
 
+# The IPv6 firewall pinhole backend supports TCP/UDP and optional UDP-Lite,
+# but not other IP protocols or wildcard destination ports. Reject unsupported
+# requests before looking up or creating pinhole state.
+map_fw = function_body(PCP, "static int CreatePCPMap_FW(")
+map_fw_lookup = map_fw.index("uid = upnp_find_inboundpinhole(")
+map_fw_guard = map_fw[:map_fw_lookup]
+for required in (
+    "pcp_msg_info->protocol != IPPROTO_TCP",
+    "pcp_msg_info->protocol != IPPROTO_UDP",
+    "pcp_msg_info->int_port == 0",
+    "PCP_ERR_UNSUPP_PROTOCOL",
+    "EPROTONOSUPPORT",
+):
+    assert required in map_fw_guard
+assert map_fw_guard.index("PCP_ERR_UNSUPP_PROTOCOL") < map_fw_lookup
+assert map_fw_guard.index("PCP_ERR_UNSUPP_PROTOCOL") < map_fw.index("upnp_add_inboundpinhole(")
+assert "#ifdef IPPROTO_UDPLITE" in map_fw_guard
 # The NAT redirect backends model only TCP and UDP transport headers.
 # Reject unsupported protocol numbers before conntrack, port scanning, or rule
 # mutation; otherwise the backend's non-TCP branch is incorrectly treated as UDP.

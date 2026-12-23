@@ -1122,6 +1122,29 @@ static int CreatePCPMap_FW(pcp_info_t *pcp_msg_info)
 #ifdef ENABLE_UPNPPINHOLE
 	int uid;
 	int r;
+
+	/*
+	 * The IPv6 pinhole backend supports TCP, UDP, and (when available)
+	 * UDP-Lite. It cannot express all-protocol or wildcard-port MAP
+	 * requests; do not report those as transient resource failures.
+	 */
+	if (pcp_msg_info->protocol != IPPROTO_TCP &&
+	    pcp_msg_info->protocol != IPPROTO_UDP
+#ifdef IPPROTO_UDPLITE
+	    && pcp_msg_info->protocol != IPPROTO_UDPLITE
+#endif
+	   ) {
+		syslog(LOG_ERR, "PCP MAP: unsupported IPv6 firewall protocol %u",
+		       (unsigned int)pcp_msg_info->protocol);
+		errno = EPROTONOSUPPORT;
+		return PCP_ERR_UNSUPP_PROTOCOL;
+	}
+	if (pcp_msg_info->int_port == 0) {
+		syslog(LOG_ERR, "PCP MAP: IPv6 firewall backend cannot create wildcard-port mappings");
+		errno = EPROTONOSUPPORT;
+		return PCP_ERR_UNSUPP_PROTOCOL;
+	}
+
 	/* first check if pinhole already exists */
 	uid = upnp_find_inboundpinhole(NULL, 0,
 					pcp_msg_info->mapped_str,
