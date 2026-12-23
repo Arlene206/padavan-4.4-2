@@ -264,7 +264,6 @@ get_expr_u64_attr(struct nft_rule_expr *e, uint16_t attr, uint64_t *value)
 
 
 
-static void
 static int
 set_reg(rule_t *r, uint32_t dreg, enum rule_reg_type type, uint32_t val)
 {
@@ -295,7 +294,6 @@ set_reg(rule_t *r, uint32_t dreg, enum rule_reg_type type, uint32_t val)
 	return 0;
 }
 
-static inline void
 static int
 parse_rule_immediate(struct nft_rule_expr *e, rule_t *r)
 {
@@ -337,7 +335,6 @@ parse_rule_immediate(struct nft_rule_expr *e, rule_t *r)
 	return -1;
 }
 
-static inline void
 static int
 parse_rule_counter(struct nft_rule_expr *e, rule_t *r)
 {
@@ -347,7 +344,6 @@ parse_rule_counter(struct nft_rule_expr *e, rule_t *r)
 	return 0;
 }
 
-static inline void
 static int
 parse_rule_meta(struct nft_rule_expr *e, rule_t *r)
 {
@@ -373,7 +369,6 @@ parse_rule_meta(struct nft_rule_expr *e, rule_t *r)
 	return set_reg(r, dreg, reg_type, 0);
 }
 
-static inline void
 static int
 parse_rule_nat(struct nft_rule_expr *e, rule_t *r)
 {
@@ -427,7 +422,6 @@ parse_rule_nat(struct nft_rule_expr *e, rule_t *r)
 	return 0;
 }
 
-static inline void
 static int
 parse_rule_payload(struct nft_rule_expr *e, rule_t *r)
 {
@@ -493,7 +487,6 @@ parse_rule_payload(struct nft_rule_expr *e, rule_t *r)
  *
  * Note: Currently support only NFT_REG_1
  */
-static inline void
 static int
 parse_rule_cmp(struct nft_rule_expr *e, rule_t *r)
 {
@@ -584,7 +577,6 @@ parse_rule_cmp(struct nft_rule_expr *e, rule_t *r)
 	return -1;
 }
 
-static int
 static int
 rule_expr_cb(struct nft_rule_expr *e, void *data)
 {
