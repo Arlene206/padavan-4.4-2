@@ -12,7 +12,7 @@
 - A relevant exact-head Action changing from PENDING to PASS/FAIL must be reflected when it changes the next action or validation boundary.
 - The checkpoint is mandatory; a document edit is conditional. Do not create no-op commits.
 
-## Repository state at this checkpoint
+## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
 - Source baseline on entry: `9ac24af49f105b30208fbeb836efb154dfd01433` (`fix(xTun): snapshot blacklist without shell memory growth`).
 - Its parent is `d464bc79f4d2d02b7914d180d3eda52bb360e4dc`. The main ref was re-read immediately before this checkpoint write and matched the source baseline above.
@@ -21,6 +21,11 @@
 - This session made no firmware-source change because the bounded reviews below did not establish a reproducible source defect. No local target build or physical-router L4 test is claimed.
 - The first handoff commit `9d5f13be411fb9fdfc2336a56cf0d2f51dfc5953` was rejected by its exact-head AI documentation contract because it omitted the required literal `one atomic main commit`; the validator log identified only that missing handoff phrase. This follow-up records the correction and is a new documentation-validation event.
 - Before any subsequent write, the next GPT must refresh live `main` and its tree; the source baseline SHA above is not the current docs commit.
+
+## Active task
+- Current source baseline remains `9ac24af49f105b30208fbeb836efb154dfd01433`; this session's bounded PID1, networkmap, DNSMasq, Inadyn, WDS/APCLI and DBDC-policy reviews did not establish a reproducible source defect, so no firmware source was changed.
+- Close the exact DBDC production compile boundary described in the next-task section. The wireless host-policy and static source-contract checks cover policy behavior but are not a substitute for compiling the DBDC-gated production code.
+- The handoff validator failed on `9d5f13b` because the literal `one atomic main commit` was absent, then on `206e2b3` because the required headings `## Current repository state` and `## Active task` were missing. Both failures were documentation-contract failures, not firmware build failures; this commit repairs the required structure and triggers a fresh validation run.
 
 ## Closed exact-source xTun slice
 - `378994b853edcff3849180670ea6f80ef6eb3d31` guards optional DNS route lookup/addition when `XTUN_DNS` is empty; the mandatory tunnel default route remains.
