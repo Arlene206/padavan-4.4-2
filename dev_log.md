@@ -1,3 +1,12 @@
+## 2026-12-24 — Include the production PCP PEER getter in the errno harness
+
+- Exact 63ba612 MiniUPnP config run #51409149309 failed at the indexed IPTC harness link step: the test main called get_peer_rule_by_index(), but the generated translation unit included only the extracted get_redirect_rule_by_index() body. The linker correctly reported undefined references. Prior production PCP PEER endpoint integration and earlier config regressions had passed in parent 653f602.
+- Updated the harness to extract and link the actual production get_peer_rule_by_index() function alongside the redirect getter, so its tests execute production code rather than a duplicate implementation. Corrected mock peer transport ports to follow the production getter's existing stored-value convention.
+- Parent 63ba612 host checks observed PASS: network/lease text #51409149312; UDP #51409149683; SSDP #51409149700; AI handoff #51409149281. Config #51409149309 failed as recorded above; unrelated checks were still running at last poll.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-24 — Preserve clean-miss errno during PCP PEER iteration
 
 - The legacy libiptc get_peer_rule_by_index() loop called get_redirect_desc() and then invoked iptc_next_rule() without clearing errno. A descriptor/helper call can leave unrelated errno set; when the iterator then cleanly reaches the end of the chain, the stale value is captured as a backend failure. PCP DeletePCPPeer() treats non-ENOENT lookup errors as network failures, so a normal missing mapping can be misclassified.

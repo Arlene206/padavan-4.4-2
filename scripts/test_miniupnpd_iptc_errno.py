@@ -72,6 +72,9 @@ APPEND_HELPER = extract_function(
 INDEXED_GETTER = extract_function(
     "get_redirect_rule_by_index(int index,", "int"
 )
+INDEXED_PEER_GETTER = extract_function(
+    "get_peer_rule_by_index(int index,", "int"
+)
 
 INDEXED_PREAMBLE = r"""
 #include <arpa/inet.h>
@@ -238,12 +241,12 @@ static void set_peer_rule(int index, unsigned short external_port,
     strcpy(match->u.user.name, protocol == IPPROTO_TCP ? "tcp" : "udp");
     if (protocol == IPPROTO_TCP) {
         struct ipt_tcp *info = (struct ipt_tcp *)match->data;
-        info->spts[0] = htons(internal_port);
-        info->dpts[0] = htons(remote_port);
+        info->spts[0] = internal_port;
+        info->dpts[0] = remote_port;
     } else {
         struct ipt_udp *info = (struct ipt_udp *)match->data;
-        info->spts[0] = htons(internal_port);
-        info->dpts[0] = htons(remote_port);
+        info->spts[0] = internal_port;
+        info->dpts[0] = remote_port;
     }
     target = (struct ipt_entry_target *)entry->target_storage;
     range = (struct ip_nat_multi_range *)&target->data[0];
@@ -1064,7 +1067,10 @@ def main() -> None:
             subprocess.run([str(binary)], check=True, cwd=ROOT, env=environment)
 
             indexed_c_path = temp_path / ("indexed_lookup_" + variant.replace("-", "_") + ".c")
-            indexed_c_path.write_text(INDEXED_PREAMBLE + "\n" + INDEXED_GETTER + "\n" + INDEXED_TESTS)
+            indexed_c_path.write_text(
+                INDEXED_PREAMBLE + "\n" + INDEXED_GETTER + "\n" +
+                INDEXED_PEER_GETTER + "\n" + INDEXED_TESTS
+            )
             indexed_binary = temp_path / ("indexed_lookup_" + variant.replace("-", "_"))
             indexed_command = command.copy()
             indexed_command[indexed_command.index(str(c_path))] = str(indexed_c_path)
