@@ -36,6 +36,8 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_lease_file_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_lease_file_policy_test.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptcrdr.c"
+      - "scripts/check_miniupnpd_iptables_errno.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap_input_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/upnpsoap_input_policy_test.c"
       - "scripts/check_miniupnpd_soap_delete_range.py"
@@ -111,6 +113,8 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_lease_file_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_lease_file_policy_test.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptcrdr.c"
+      - "scripts/check_miniupnpd_iptables_errno.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap_input_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/upnpsoap_input_policy_test.c"
       - "scripts/check_miniupnpd_soap_delete_range.py"
@@ -298,6 +302,8 @@ jobs:
         run: python3 scripts/check_miniupnpd_lease_file_cleanup.py
       - name: Verify MiniUPnP lease replay unlink-failure guard
         run: python3 scripts/check_miniupnpd_lease_reload.py
+      - name: Verify legacy libiptc redirect lookup errno semantics
+        run: python3 scripts/check_miniupnpd_iptables_errno.py
       - name: Verify MiniUPnP rule-snapshot allocation fail-closed behavior
         run: python3 scripts/check_miniupnpd_rule_state_oom.py
       - name: Compile and run MiniUPnP SOAP XML escaping policy

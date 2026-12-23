@@ -5,6 +5,7 @@
  * This software is subject to the conditions detailed
  * in the LICENCE file provided within the distribution */
 #include <stdio.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <syslog.h>
@@ -366,11 +367,14 @@ get_nat_redirect_rule(const char * nat_chain_name, const char * ifname, unsigned
 	const struct ipt_entry_match *match;
 	UNUSED(ifname);
 
+	errno = 0;
 	h = iptc_init("nat");
 	if(!h)
 	{
 		syslog(LOG_ERR, "%s() : iptc_init() failed : %s",
 		       "get_nat_redirect_rule", iptc_strerror(errno));
+		if (errno == 0)
+			errno = EIO;
 		return -1;
 	}
 	if(!iptc_is_chain(nat_chain_name, h))
@@ -431,6 +435,8 @@ get_nat_redirect_rule(const char * nat_chain_name, const char * ifname, unsigned
 #else
 		iptc_free(&h);
 #endif
+	if (r < 0 && errno == 0)
+		errno = ENOENT;
 	return r;
 }
 
@@ -454,11 +460,14 @@ get_redirect_rule_by_index(int index,
 	const struct ipt_entry_match *match;
 	UNUSED(ifname);
 
+	errno = 0;
 	h = iptc_init("nat");
 	if(!h)
 	{
 		syslog(LOG_ERR, "%s() : iptc_init() failed : %s",
 		       "get_redirect_rule_by_index", iptc_strerror(errno));
+		if (errno == 0)
+			errno = EIO;
 		return -1;
 	}
 	if(!iptc_is_chain(miniupnpd_nat_chain, h))
@@ -523,6 +532,8 @@ get_redirect_rule_by_index(int index,
 #else
 		iptc_free(&h);
 #endif
+	if (r < 0 && errno == 0)
+		errno = ENOENT;
 	return r;
 }
 

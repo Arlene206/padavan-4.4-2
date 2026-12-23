@@ -1,5 +1,5 @@
-<!-- SESSION-UPDATE-2026-12-23-R64 -->
-# 2026-12-23 Session Handoff (R64; repair combined snapshot failure checker)
+<!-- SESSION-UPDATE-2026-12-23-R67 -->
+# 2026-12-23 Session Handoff (R67; legacy libiptc errno classification)
 
 # Cross-session execution mandate
 - Continue the same repository engineering effort across GPT conversations; recover once, then execute the next concrete task without repeating completed audits.
@@ -19,39 +19,27 @@
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent at this checkpoint: `eaf5211be3a27960cdbe63193d3bae95a3476880`; THIS COMMIT only updates the stale snapshot-OOM source checker and its exact validation record.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify.
-- Main-only development. No dev branch or PR.
+- Parent: `72301bc8ce7a1b9a4fe34ce1f15c69d3d59049b4`; THIS COMMIT classifies legacy libiptc lookup failures separately from valid mapping misses and adds a source-contract checker.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
+- Main-only development.
 
-## Active task and completed validation
+## Active task and validation
 
-### Snapshot fail-closed checker mismatch — corrected in THIS COMMIT; rerun pending
-- Production `get_upnp_rules_state_list()` now discards an incomplete firewall snapshot when either `snapshot_failed` or `allocation_failed` is set, frees every accumulated list node, restores the backend errno when appropriate, and returns before expiry deletion.
-- Exact-head configuration workflow #51359648868 on parent `eaf5211be3a27960cdbe63193d3bae95a3476880` failed only at step `Verify MiniUPnP rule-snapshot allocation fail-closed behavior`. Its checker still searched for the removed literal `if (allocation_failed)`, raising `ValueError`; the production code and prior compile/runtime tests had passed. The checker now anchors at `if (snapshot_failed || allocation_failed)` and checks list cleanup, errno restoration and early return ordering.
-- The repair is committed atomically with the dev log and this handoff. The workflow must rerun on THIS COMMIT before claiming this checker slice PASS.
+### Legacy libiptc getter errno contract — source/checker slice committed; exact-head validation pending
+- `get_nat_redirect_rule()` and `get_redirect_rule_by_index()` clear stale errno before table access, preserve libiptc failure errno (falling back to EIO), and set ENOENT only for a completed lookup with no matching rule.
+- Added `scripts/check_miniupnpd_iptables_errno.py` and added the backend/checker to config-stability path filters and validation.
+- The PCP mapping creation guard and non-negative description count are in the immediately preceding main commit; this commit builds on that shared ENOENT-versus-backend-error contract.
+- No local native compile, firmware build or hardware test is claimed. Exact-head GitHub Actions for THIS COMMIT are pending.
 
-### Parent exact-head Actions snapshot
-- Configuration regression #51359648868 / job #158676254371: FAILED at the stale OOM checker assertion described above; earlier compile/runtime tests and preceding source checks passed; later SOAP XML and writer tests were skipped due to fail-fast.
-- UDP receive/PCP parser #51359648843, network and lease text input #51359648789, options/config-line safety #51359648782, SSDP header #51359648734, NFQUEUE framing #51359648705, select/FD_SET/RADIUS bounds #51359648811 and descriptor/control-socket bounds #51359648940: SUCCESS.
-- HTTPD authentication/security #51359648760 was still in progress at the last inspection, after its listed checks through bounded stdio read/write passed.
-- XY-C1 firmware run #51359648947 / job #158676255552 was still running; host setup had completed, and build/TRX/artifact steps had not yet completed.
-- This snapshot belongs to parent `eaf5211be3a27960cdbe63193d3bae95a3476880`, not the repair commit.
-
-### Previously validated MiniUPnP source baseline
-- The exact MiniUPnP NFT callback build/regression at `eff82d5f16e44710c73c80e11524543aa31c6477` passed native nftables build/link and focused GNU89 ASan/UBSan/source checks.
-- Follow-up cache caller propagation commit `97923a6ea2de768e3ced1e1e07865f9334771d8a` introduced wrapper/SOAP/expiry error handling. Subsequent concurrent source changes added timestamp-preserving nft metadata, rollback coverage and corresponding checks; use live source and exact-head Actions rather than relying on older source snapshots.
-- The latest source chain also added fail-closed NAT/PCP expiry snapshot behavior. Do not revert it; only repair evidence-backed regressions.
-
-## Exact first action for the next GPT
-1. Fetch live main and inspect Actions on its exact head. Require configuration regression #51359648868 to rerun and pass its complete job, including the OOM snapshot checker, SOAP XML escaping test and writer error propagation gate.
-2. Inspect the exact-head MiniUPnP nft callback run for the native `Makefile.linux_nft` compile/link and all GNU89 ASan/UBSan tests/checkers. A pending run does not block the independent caller audit below.
-3. Continue the call-site audit of fail-closed getters: make `port_in_use()` conservative on backend errors, make NAT-PMP/PCP allocation logic reject unknown redirect state, and preserve Tomato delete requests when lookup/count/delete fails. Also normalize a negative mapping count in the device-description generator. Add focused assertions and the existing workflow triggers for the modified consumers.
-4. Keep the backup branch frozen and retain exact-SHA-only firmware validation boundaries. No physical-router L4 claim.
+## Exact first action for next GPT
+1. Fetch live main and inspect exact-head config-stability and nft callback workflows. Require the redirect error policy test/checker, libiptc errno checker, full native nft compile/link and all GNU89 sanitizer regressions to PASS.
+2. Continue the remaining call-site audit: make `port_in_use()` conservative on procfs and firewall lookup failures; stage NAT-PMP lifetime-zero deletions before mutating; preserve Tomato delete marker on listing/index/delete backend failures; complete PCP peer error paths.
+3. Add focused regression assertions and source checkers, extend config-stability paths to all changed consumers, and commit each complete logical change as one tree.
+4. Keep backup frozen and do not transfer historical exact-SHA firmware results to the current head.
 
 ## Verification boundary
-- Parent `eaf5211be3a27960cdbe63193d3bae95a3476880` has the configuration regression failure described above. The checker edit is unverified until its own exact-head run passes.
-- The focused tests preceding the checker failure passed, but skipped downstream test steps were not run.
-- XY-C1 firmware L3 was not established for the parent; its build and artifact steps were still pending at inspection.
+- THIS COMMIT is not yet validated by exact-head Actions.
+- No local native build or router test is claimed. No current firmware L3/L4 result.
 
 ## Closed exact-source xTun slice
 - `378994b853edcff3849180670ea6f80ef6eb3d31` guards optional DNS route lookup/addition when `XTUN_DNS` is empty; the mandatory tunnel default route remains.

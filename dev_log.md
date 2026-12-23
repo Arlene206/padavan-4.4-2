@@ -1,3 +1,11 @@
+## 2026-12-23 — Distinguish legacy libiptc lookup misses from backend failures
+
+- Added explicit errno classification to the legacy iptables NAT lookup and indexed redirect getter: errno is cleared before libiptc access, a failed table initialization is EIO (unless libiptc reports a more specific errno), and a completed lookup with no match is ENOENT.
+- Added `scripts/check_miniupnpd_iptables_errno.py` and wired it into MiniUPnP config stability; the workflow now watches the modified backend and checker.
+- This removes the ambiguity that would make shared PCP/NAT-PMP consumers treat backend failure as an ordinary absent mapping. Caller-side port occupancy and NAT-PMP atomic bulk deletion remain queued; exact-head Actions for this commit are pending.
+
+---
+
 ## 2026-12-23 — Correct PCP peer checker comment capitalization
 
 - Exact-head NFT callback run #51361906384 on `50249ea3f2b11469a692c85dcd195b88144a63ab` passed the update/delete guard and GNU89 ASan/UBSan timestamp-policy test, then stopped in the timestamp integration guard because its new assertion used `"No DNAT primary"` while the production comment is `"PCP peer mappings have no DNAT primary"` (lowercase “no”). The failure is solely a case-sensitive source-guard mismatch; native build/link remained skipped.
