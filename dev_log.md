@@ -1,3 +1,12 @@
+## 2026-12-23 — Align HTTPD firewall checker with mode-aware Lightweight Filter validation
+
+- Exact-head HTTPD run #51452763329 on `d4c63c2a9bb43a3ae5076d507f750d07c42d6c4c` passed the credential, route, upload, archive and URL-filter checks, then failed in its combined source checker because it still searched for the old `if (!firewall_icmp_type_is_safe(icmp_ptr))` branch. The LWF builder now assigns the validator result and routes unsafe deny-list entries through `firewall_lw_filter_invalid_value_status()` and the staged-restore failure path.
+- Updated the HTTPD workflow's duplicate firewall source contract to verify validation → mode-aware status → errno/failure → rule emission order, the shared helper semantics, and all five checked LWF fields. No production C changes in this checker-only correction.
+- Parent main: `d4c63c2a9bb43a3ae5076d507f750d07c42d6c4c`. Firewall Startup Stability #51452763342 PASS; HTTPD exact-head rerun and XY-C1 #51452763322 remain required.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Preserve Lightweight Filter deny-list rules on malformed values
 
 - `include_lw_filter()` silently skipped invalid OTHER protocol numbers, TCP flags/ports and ICMP type tokens. In allow-list mode the terminal DROP means skipping an invalid allow rule remains restrictive. In deny-list mode those same `continue` paths silently removed configured DROP rules and could allow traffic the user intended to block.

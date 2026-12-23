@@ -5886,9 +5886,22 @@ jobs:
           lw_start = firewall.index("include_lw_filter(FILE *fp,")
           lw_end = firewall.index("include_vts_filter(FILE *fp", lw_start)
           lw_filter = firewall[lw_start:lw_end]
-          icmp_guard = lw_filter.index("if (!firewall_icmp_type_is_safe(icmp_ptr))")
+          # Each invalid LWF token is mode-aware: blacklist mode must fail the
+          # staged restore rather than silently omit a configured DROP rule.
+          icmp_validate = lw_filter.index("field_is_safe = firewall_icmp_type_is_safe(icmp_ptr);")
+          icmp_status = lw_filter.index(
+              "field_status = firewall_lw_filter_invalid_value_status(", icmp_validate)
+          icmp_error = lw_filter.index("if (field_status != 0)", icmp_status)
+          icmp_errno = lw_filter.index("errno = field_status;", icmp_error)
+          icmp_failure = lw_filter.index(
+              'return firewall_lw_filter_read_failure("ICMP type", -1);', icmp_errno)
           icmp_rule = lw_filter.index('fprintf(fp, "-A %s -o %s -p icmp --icmp-type %s')
-          assert icmp_guard < icmp_rule
+          assert icmp_validate < icmp_status < icmp_error < icmp_errno < icmp_failure < icmp_rule
+          assert "firewall_lw_filter_invalid_value_status" in firewall_policy
+          assert "value_is_safe || allowlist_mode" in firewall_policy
+          assert "firewall_lw_filter_invalid_value_status(0, 0) == EINVAL" in firewall_test
+          assert "field_status = firewall_lw_filter_invalid_value_status(" in lw_filter
+          assert lw_filter.count("field_status = firewall_lw_filter_invalid_value_status(") == 5
           assert "firewall_icmp_type_is_safe" in firewall_policy
           assert 'firewall_icmp_type_is_safe("8\\nCOMMIT")' in firewall_test
           assert "firewall_port_range_is_safe" in firewall_policy
