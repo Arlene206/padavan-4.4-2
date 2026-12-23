@@ -1,3 +1,12 @@
+## 2026-12-23 — Restore the exact AI handoff checkpoint contract
+
+- Exact-head AI handoff validation #51428042226 on docs tip `b2e3955170bd7103eb4f41acf5c3d87a76c68cb1` failed because `SESSION_HANDOFF.md` omitted the validator's exact requirement: `The checkpoint is mandatory; a document edit is conditional.`. The end-of-session checkpoint behavior was already described, but the contractual sentence was absent.
+- The production-source SHA `a8b361aa8c6aff977a22e34c32e406653130aff7` now has WAN teardown #51427461795 PASS, WAN route #51427461718 PASS, WAN DHCP callback #51427461750 PASS, WAN IPv4 #51427461690 PASS, AP/router mode #51427461849 PASS, process #51427461687 PASS, process inventory #51427461717 PASS, HTTPD #51427461595 PASS, and NVRAM audit #51427461807 PASS. XY-C1 #51427461746 remains IN_PROGRESS.
+- No firmware Build/TRX/artifact result or physical-router test is claimed; WAN physical L4 remains unverified.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Fail closed on partial MAN gateway teardown snapshots
 
 - `wan_man_gateway_snapshot()` copied gateway, address, netmask and DNS as one NVRAM transaction but left earlier fields populated when a later read or transaction close failed. `man_down_internal()` consumed that partial tuple despite the error and could delete the wrong gateway /32 or DNS host route.

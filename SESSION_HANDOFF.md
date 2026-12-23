@@ -8,7 +8,7 @@ This repository is maintained continuously across ChatGPT conversations. Treat e
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live `main` and record the exact production-source SHA, relevant Actions evidence, remaining verification boundary, and the first concrete action for the next session. If all facts and the first action are already accurate, explicitly conclude the checkpoint with no file change and no commit; do not create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live `main` and record the exact production-source SHA, relevant Actions evidence, remaining verification boundary, and the first concrete action for the next session. If all facts and the first action are already accurate, explicitly conclude the checkpoint with no file change and no commit; do not create a no-op commit.
 
 ## Current repository state
 
@@ -24,14 +24,15 @@ Every session MUST inspect live `main` and record the exact production-source SH
 
 ## Verification boundary
 
-- Exact production-source SHA `a8b361aa8c6aff977a22e34c32e406653130aff7`: WAN interface teardown #51427461795 PASS; WAN DHCP callback #51427461750 PASS; WAN IPv4 connectivity #51427461690 PASS; AP/router mode #51427461849 PASS; process lifecycle #51427461687 PASS.
-- Still pending/in progress at the last poll on the same SHA: WAN route operation #51427461718; XY-C1 firmware validation #51427461746; NVRAM transaction audit #51427461807; process inventory/fail-closed #51427461717; HTTPD authentication #51427461595. Re-fetch the actual run state; do not infer PASS from a queued or running job.
+- Exact production-source SHA `a8b361aa8c6aff977a22e34c32e406653130aff7`: WAN teardown #51427461795 PASS; WAN route #51427461718 PASS; WAN DHCP callback #51427461750 PASS; WAN IPv4 connectivity #51427461690 PASS; AP/router mode #51427461849 PASS; process lifecycle #51427461687 PASS; process inventory/fail-closed #51427461717 PASS; HTTPD authentication #51427461595 PASS; NVRAM transaction audit #51427461807 PASS.
+- XY-C1 firmware validation #51427461746 remained IN_PROGRESS at the latest poll. Re-fetch before the next checkpoint; do not infer firmware build, TRX or artifact success from a running workflow.
 - The initial implementation SHA `0533486baffaf41e22ab201683831088fede55e7` was caught by WAN teardown run #51427222915 (FAIL): the source checker detected that the generic four-field snapshot replacement had matched the unrelated static IPv4 helper. Commit `a8b361a` corrected the function scope, restored that helper and passed the exact WAN teardown workflow #51427461795.
 - Previous DHCP manifest read-error fix `7c8b7585886f9c762b0861011d616c9dfb500858`: WAN route #51425896845 PASS and NVRAM audit #51425896386 PASS. Its XY-C1 run #51425896506 was still running at the last poll and is ancestor evidence only.
 - No local compile, complete firmware build for `a8b361a`, artifact validation or physical-router test was performed in this session. The exact Actions runs above are host CI evidence; WAN physical L4 remains unverified.
 
+
 ## Exact first action for the next GPT
 
-1. Fetch exact-head Actions for `a8b361aa8c6aff977a22e34c32e406653130aff7`; first inspect WAN route #51427461718, XY-C1 #51427461746 and NVRAM #51427461807, then diagnose any FAIL from its job steps/logs. Also close the pending process inventory and HTTPD results.
+1. Fetch the live XY-C1 run #51427461746 for `a8b361aa8c6aff977a22e34c32e406653130aff7` and record whether Build, TRX verification and artifact upload completed; investigate any failure from its job logs. The exact-head WAN teardown, WAN route, WAN DHCP callback, WAN IPv4, AP/router mode, process, process-inventory, HTTPD and NVRAM suites are already PASS.
 2. Once exact-head statuses are reconciled, continue a distinct caller-backed network/router-state or service-lifecycle defect. A bounded next review is `trunk/user/rc/src/net_wifi.c` restart/reload rollback; do not repeat the already closed WDS/APCLI/DBDC startup audit without new evidence.
 3. Keep every logical change, regression, checker/workflow integration and required log update in one complete atomic main commit. Do not wait on PENDING independent workflows before making other safe progress.
