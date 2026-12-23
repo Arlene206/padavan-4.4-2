@@ -574,7 +574,7 @@ sit_start = function_body(wan6, "int start_sit_tunnel(")
 sit_delete = sit_start.index('WAN6_SIT_CHECK(eval("ip", "tunnel", "del", IFNAME_SIT)')
 sit_route_cleanup = sit_start.index("wan6_sit_route4_cleanup(unit)")
 sit_create = sit_start.index('WAN6_SIT_CHECK(eval("ip", "tunnel", "add", IFNAME_SIT')
-assert sit_start.count("wan6_sit_route4_cleanup(unit)") == 1
+assert sit_start.count("wan6_sit_route4_cleanup(unit);") == 1
 assert sit_delete < sit_route_cleanup < sit_create
 
 print("IPv6 service-type checked-read source contract: PASS")
