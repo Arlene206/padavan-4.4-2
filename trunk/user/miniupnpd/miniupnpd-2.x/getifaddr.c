@@ -105,7 +105,7 @@ getifaddr(const char * ifname, char * buf, int len,
 		syslog(LOG_DEBUG, "getifaddrs: %m");
 		return -1;
 	}
-	for(ife = ifap; ife && !found; ife = ife->ifa_next)
+	for(ife = ifap; ife; ife = ife->ifa_next)
 	{
 		/* skip other interfaces if one was specified */
 		if(ifname && (ife->ifa_name == NULL || 0 != strcmp(ifname, ife->ifa_name)))

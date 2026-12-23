@@ -108,6 +108,24 @@ static void test_matching_ipv4_address_populates_all_outputs(void)
     assert(free_calls == 1);
 }
 
+static void test_last_matching_ipv4_address_is_preserved(void)
+{
+    struct in_addr address;
+    struct in_addr mask;
+    char text[INET_ADDRSTRLEN];
+
+    reset_fixture();
+    set_ipv4_entry(0, "ppp0", "203.0.113.9", "255.255.255.0");
+    set_ipv4_entry(1, "ppp0", "203.0.113.10", "255.255.255.128");
+    entries[0].ifa_next = &entries[1];
+    fake_ifaddrs = &entries[0];
+
+    assert(getifaddr("ppp0", text, sizeof(text), &address, &mask) == 0);
+    assert(strcmp(text, "203.0.113.10") == 0);
+    assert(strcmp(inet_ntoa(address), "203.0.113.10") == 0);
+    assert(strcmp(inet_ntoa(mask), "255.255.255.128") == 0);
+}
+
 static void test_missing_ipv4_or_interface_returns_failure(void)
 {
     struct in_addr address;
@@ -157,6 +175,7 @@ static void test_getifaddrs_failure_propagates(void)
 int main(void)
 {
     test_matching_ipv4_address_populates_all_outputs();
+    test_last_matching_ipv4_address_is_preserved();
     test_missing_ipv4_or_interface_returns_failure();
     test_missing_netmask_and_conversion_failure_return_error();
     test_getifaddrs_failure_propagates();
