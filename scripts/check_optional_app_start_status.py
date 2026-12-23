@@ -628,10 +628,12 @@ def check_rc_optional_daemon_enable_reads():
         assert "PROCESS_PRESENCE_UNKNOWN" in start_body
 
     telnetd_recovery = extract_c_function_body(
-        services, "telnetd_start_failure_recover(int failure_status, const char *phase)"
+        services, "telnetd_start_failure_recover(int failure_status, int failure_errno, const char *phase)"
     )
     assert "stop_telnetd_unlocked()" in telnetd_recovery
     assert "stop_telnetd()" not in telnetd_recovery
+    assert "errno = failure_errno;" in telnetd_recovery
+    assert "int failure_errno =" not in telnetd_recovery
     assert 'optional_daemon_presence("telnetd", &scan_error)' in telnetd_recovery
     assert "optional_daemon_failed_start_may_survive(after_stop)" in telnetd_recovery
     assert telnetd_recovery.index("stop_telnetd_unlocked()") < telnetd_recovery.index(
@@ -642,20 +644,28 @@ def check_rc_optional_daemon_enable_reads():
 
     telnetd_start = extract_c_function_body(services, "start_telnetd_unlocked(void)\n{")
     for recovery_call in (
-        'telnetd_start_failure_recover(start_status, "launcher")',
-        'telnetd_start_failure_recover(start_status, "initial startup")',
-        'telnetd_start_failure_recover(-1, "process inventory")',
-        'telnetd_start_failure_recover(start_status, "retry")',
+        'telnetd_start_failure_recover(start_status, failure_errno, "launcher")',
+        'telnetd_start_failure_recover(start_status, failure_errno, "initial startup")',
+        'telnetd_start_failure_recover(-1, failure_errno, "process inventory")',
+        'telnetd_start_failure_recover(start_status, failure_errno, "retry")',
     ):
         assert recovery_call in telnetd_start
     assert "process_presence_start_postcondition(start_status, process_state) == 0" in telnetd_start
-    assert 'return telnetd_start_failure_recover(-1, "readiness timeout");' in telnetd_start
-    assert "PROCESS_PRESENCE_ABSENT)" not in telnetd_start
-    timeout_status = telnetd_start.index("errno = ETIMEDOUT;")
-    timeout_recovery = telnetd_start.index(
-        'return telnetd_start_failure_recover(-1, "readiness timeout");', timeout_status
+    assert "rc_service_start_failure_errno(start_status, errno)" in telnetd_start
+    launch = telnetd_start.index('start_status = eval("telnetd");')
+    launch_reset = telnetd_start.rindex("errno = 0;", 0, launch)
+    launch_capture = telnetd_start.index(
+        "failure_errno = rc_service_start_failure_errno(start_status, errno);", launch
     )
-    assert timeout_status < timeout_recovery
+    launch_log = telnetd_start.index('logmessage(LOGNAME, "telnetd launcher failed', launch)
+    assert launch_reset < launch < launch_capture < launch_log
+    assert "PROCESS_PRESENCE_ABSENT)" not in telnetd_start
+    timeout_status = telnetd_start.index("failure_errno = ETIMEDOUT;")
+    timeout_log = telnetd_start.index("telnetd daemon did not remain running after launch", timeout_status)
+    timeout_recovery = telnetd_start.index(
+        'return telnetd_start_failure_recover(-1, failure_errno, "readiness timeout");', timeout_log
+    )
+    assert timeout_status < timeout_log < timeout_recovery
     assert "optional_daemon_failed_start_may_survive" in OPTIONAL_DAEMON_POLICY.read_text()
 
     for name, service_name, key in (

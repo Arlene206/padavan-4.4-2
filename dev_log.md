@@ -1,3 +1,11 @@
+## 2026-12-23 — Update optional-daemon contract for telnetd primary errno propagation
+
+- The process-lifecycle regression on c7daa60 failed late in `scripts/check_optional_app_start_status.py`: this third source-contract checker still referenced the old telnetd recovery signature and four old recovery-call forms. Earlier process scanner, procfs and daemon readiness regressions in that job completed successfully.
+- Updated the checker to require the new explicit failure_errno argument, preservation through rollback, capture before launcher diagnostics, and the timeout call using the captured ETIMEDOUT value.
+- Telnetd-specific and handoff checker updates are committed in f6ea4eb; their exact-head Actions were not terminal at this checkpoint.
+- THIS COMMIT.
+
+---
 ## 2026-12-23 — Repair telnetd and handoff contract checks after source update
 
 - Telnetd lifecycle Action #51423502124 compiled and passed the cross-process lock runtime test, then failed its source checker because it still expected the old recovery signature and old timeout call. Updated it to validate explicit failure_errno propagation, capture-before-log ordering and the new timeout call.
