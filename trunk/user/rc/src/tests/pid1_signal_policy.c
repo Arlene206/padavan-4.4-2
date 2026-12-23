@@ -767,7 +767,7 @@ main(void)
 	test_optional_event_signal_failure_classification();
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();
 	test_pid1_alarm_schedule_uses_precise_deadlines();
-	test_pid1_alarm_scheduler_failure_uses_bounded_fallback();
+	test_pid1_alarm_scheduler_failure_preserves_interrupted_remainder();
 	test_pid1_signal_shutdown_quiescence();
 	assert(test_pid1_signal_set_initialization_reports_failures() == 0);
 	assert(test_pid1_signal_installation_reports_failures() == 0);
