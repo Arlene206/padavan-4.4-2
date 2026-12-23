@@ -58,13 +58,14 @@ for operation, fallback in (
 assert "\nstatic int\nstatic int\niptc_init_verify_and_append(" not in SOURCE
 assert "\nstatic int\niptc_init_verify_and_append(" in SOURCE
 
-for signature, last in (("get_nat_redirect_rule(", True),
-                        ("get_redirect_rule_by_index(", False)):
-    content = body(signature, last)
-    assert content.index("errno = 0;") < content.index('iptc_init("nat")')
-    assert "errno == 0" in content and "errno = EIO;" in content
-    assert "errno = ENOENT;" in content
-    assert content.index("errno = ENOENT;") < content.rindex("return r;")
+# The shared NAT redirect getter normalizes errno directly. The indexed
+# getter below snapshots backend failures in lookup_errno so logging and
+# iptc_free() cannot overwrite them; its distinct contract is checked below.
+content = body("get_nat_redirect_rule(", True)
+assert content.index("errno = 0;") < content.index('iptc_init("nat")')
+assert "errno == 0" in content and "errno = EIO;" in content
+assert "errno = ENOENT;" in content
+assert content.index("errno = ENOENT;") < content.rindex("return r;")
 
 indexed_getter = body("get_redirect_rule_by_index(")
 assert "int lookup_errno = 0;" in indexed_getter

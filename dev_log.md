@@ -1,3 +1,13 @@
+## 2026-12-23 — Separate direct errno normalization from indexed getter snapshots
+
+- Exact 09d0cd4 MiniUPnP config #51404021372 passed the expanded runtime regression for both IPTC handle APIs. Logs show both variants report "MiniUPnP production IPTC errno helpers ... PASS" and "MiniUPnP indexed iptables lookup errno regression: PASS".
+- The job then stopped at scripts/check_miniupnpd_iptables_errno.py: an older loop asserted direct errno==0 / errno=EIO handling in both get_nat_redirect_rule() and get_redirect_rule_by_index(). The indexed getter intentionally uses the new lookup_errno snapshot contract instead, and its dedicated checker assertions already validate the proper sequence through iptc_free().
+- Restricted the generic direct-errno assertion to get_nat_redirect_rule() only, retaining all specific indexed-getter snapshot checks. No production code or test fixture changed.
+- Exact 09d0 host regressions passed: 802.1x #51404021600, UDP #51404021476, text input #51404021594, select #51404021566, AI handoff #51404021540, NFQUEUE #51404021515, SSDP #51404021672, HTTPD #51404021587, options #51404021464. Config #51404021372 failed only at the stale checker after runtime tests passed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Match the IPTC mock fixture's production alignment and port representation
 
 - Exact fa92b43 MiniUPnP config run #51403629162 compiled the explicit function prototype, but the new runtime fixture triggered UBSan because the mock ipt_entry_match omitted the leading 16-bit match_size and trailing revision fields present in the production ABI. Its data array therefore began at an odd offset. The fixture also stored the external match port with htons(), while get_redirect_rule_by_index() returns the match field as stored.
