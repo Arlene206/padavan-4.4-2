@@ -1,3 +1,13 @@
+## 2026-12-23 — Harden MiniUPnP permission rule numeric parsing
+
+- read_permission_line() accepted configuration-backed UPnP permission rules but used atoi() for ports and CIDR prefix fields, accepted valid numeric prefixes without checking complete tokens, and passed plain potentially signed char values to ctype. Numeric overflow could wrap port ranges; an empty or oversized CIDR prefix was accepted as zero/invalid data and could lead to an unsafe shift. A keyword such as allow80 was also not token-delimited.
+- Replaced the parser body with a shared strict policy helper that bounds decimal conversion before multiplication, requires complete fields/ranges and keyword separators, rejects empty/out-of-range CIDR prefixes and trailing tokens, and applies unsigned-char ctype inputs. It parses into a temporary struct upnpperm and publishes the record only after the full line is valid.
+- Added GNU89 ASan/UBSan tests for valid legacy forms, max/min ports, CIDR and dotted masks, overflow, empty/oversized prefixes, reversed/partial ranges, malformed address and suffix cases, keyword boundaries, trailing input, high-bit bytes, and no-partial-publication behavior. Extended the existing MiniUPnP config workflow with path filters, runtime test and production caller/source contract checker.
+- Parent main: `a9ba1a7412ccf7ef8077fc222d49ed03c4833ff2`. Exact-head Actions have not run yet. Firmware build and physical-router validation are not claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Make UPnP permission rules fail closed on numeric overflow
 
 - `read_permission_line()` parsed external/internal port ranges and CIDR prefixes with `atoi()`, then checked only the upper bound. Decimal overflow is undefined and can wrap into an apparently valid small/negative value; malformed or incomplete ranges could also pass empty `atoi()` input as zero. The old parser additionally passed signed non-ASCII bytes to `isspace()`/`isdigit()` and accepted hidden trailing tokens.
