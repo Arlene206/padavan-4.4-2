@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Guard PCP PEER conntrack lookups against fail-open and resource errors."""
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
@@ -79,15 +80,27 @@ for relative in ("netfilter/nfct_get.c", "netfilter_nft/nfct_get.c"):
 # delete scans must initialize description buffers before every indexed read.
 peer_delete = function_body(PCP, "static void DeletePCPPeer(")
 peer_lookup = peer_delete.index("get_peer_rule_by_index(")
-peer_desc_init = peer_delete.rfind("desc[0] = '\\\\0';", 0, peer_lookup)
-assert peer_desc_init >= 0 and peer_desc_init < peer_lookup
-
+assert re.search(r"desc\s*\[\s*0\s*\]\s*=\s*'\0'\s*;", peer_delete[:peer_lookup])
 map_delete = function_body(PCP, "static void DeletePCPMap(")
 map_lookup = map_delete.index("get_redirect_rule_by_index(")
-map_desc_init = map_delete.rfind("desc[0] = '\\\\0';", 0, map_lookup)
-assert map_desc_init >= 0 and map_desc_init < map_lookup
-pinhole_lookup = map_delete.index("upnp_get_pinhole_info(")
-pinhole_desc_init = map_delete.rfind("desc[0] = '\\\\0';", 0, pinhole_lookup)
-assert pinhole_desc_init >= 0 and pinhole_desc_init < pinhole_lookup
+assert re.search(r"desc\s*\[\s*0\s*\]\s*=\s*'\0'\s*;", map_delete[:map_lookup])pinhole_lookup = map_delete.index("upnp_get_pinhole_info(")
+assert re.search(r"desc\s*\[\s*0\s*\]\s*=\s*'\0'\s*;", map_delete[:pinhole_lookup])
+
+# inet_n46top() failures must never leave the PCP result code at its default
+# success value or allow a caller to use an uninitialized address buffer.
+for signature, return_statement in (
+    ("static void CreatePCPPeer(", "return;"),
+    ("static void DeletePCPPeer(", "return;"),
+    ("static int ValidatePCPMsg(", "return 0;"),
+):
+    body = function_body(PCP, signature)
+    failure_at = body.index("if (!inet_n46top(")
+    failure = body[failure_at:]
+    assert "address_errno = errno ? errno : EIO;" in failure
+    assert "PCP_ERR_NETWORK_FAILURE" in failure
+    assert "errno = address_errno;" in failure
+    assert return_statement in failure
+    assert failure.index("strerror(address_errno)") < failure.index("errno = address_errno;")
+    assert failure.index("errno = address_errno;") < failure.index(return_statement)
 
 print("MiniUPnP PCP PEER conntrack lookup fail-closed contract: PASS")

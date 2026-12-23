@@ -805,9 +805,13 @@ static void CreatePCPPeer(pcp_info_t *pcp_msg_info)
 {
 	char peerip_s[INET6_ADDRSTRLEN];
 	int r = -1;
+	int address_errno;
 
 	if (!inet_n46top(pcp_msg_info->peer_ip, peerip_s, sizeof(peerip_s))) {
-		syslog(LOG_ERR, "inet_n46top(peer_ip): %m");
+		address_errno = errno ? errno : EIO;
+		syslog(LOG_ERR, "inet_n46top(peer_ip): %s", strerror(address_errno));
+		errno = address_errno;
+		pcp_msg_info->result_code = PCP_ERR_NETWORK_FAILURE;
 		return;
 	}
 
@@ -858,13 +862,21 @@ static void DeletePCPPeer(pcp_info_t *pcp_msg_info)
 	int proto2;
 	char desc[64];
 	unsigned int timestamp;
+	int address_errno;
 
 	if (pcp_msg_info->is_fw) {
 		pcp_msg_info->result_code = PCP_ERR_UNSUPP_OPCODE;
 		return;
 	}
 
-	inet_n46top((struct in6_addr*)pcp_msg_info->peer_ip, rhost, sizeof(rhost));
+	if (!inet_n46top((struct in6_addr*)pcp_msg_info->peer_ip,
+			  rhost, sizeof(rhost))) {
+		address_errno = errno ? errno : EIO;
+		syslog(LOG_ERR, "inet_n46top(peer_ip): %s", strerror(address_errno));
+		errno = address_errno;
+		pcp_msg_info->result_code = PCP_ERR_NETWORK_FAILURE;
+		return;
+	}
 
 	for (index = 0; ; index++) {
 		int lookup_result;
@@ -1221,6 +1233,7 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 
 static int ValidatePCPMsg(pcp_info_t *pcp_msg_info)
 {
+	int address_errno;
 	if (pcp_msg_info->result_code) {
 		return 0;
 	}
@@ -1253,7 +1266,10 @@ static int ValidatePCPMsg(pcp_info_t *pcp_msg_info)
 	/* Produce mapped_str for future use. */
 	if (!inet_n46top(pcp_msg_info->mapped_ip, pcp_msg_info->mapped_str,
 		         sizeof(pcp_msg_info->mapped_str))) {
-		syslog(LOG_ERR, "inet_ntop(pcpserver): %m");
+		address_errno = errno ? errno : EIO;
+		syslog(LOG_ERR, "inet_n46top(mapped_ip): %s", strerror(address_errno));
+		errno = address_errno;
+		pcp_msg_info->result_code = PCP_ERR_NETWORK_FAILURE;
 		return 0;
 	}
 
