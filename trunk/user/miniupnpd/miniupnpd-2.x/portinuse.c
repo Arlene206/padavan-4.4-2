@@ -47,6 +47,9 @@
 #include "getifaddr.h"
 #include "portinuse.h"
 #include "miniupnpd_redirect_query_policy.h"
+#if defined(CHECK_PORTINUSE) && defined(__linux__)
+#include "miniupnpd_procfs_port_policy.h"
+#endif
 
 #if defined(USE_NETFILTER)
 #include "netfilter/iptcrdr.h"
@@ -90,52 +93,63 @@ port_in_use(const char *if_name,
 
 	/* Phase 1 : check for local sockets (would be listed by netstat) */
 #if defined(__linux__)
-	f = fopen((proto==IPPROTO_TCP)?tcpfile:udpfile, "r");
-	if (!f) {
-		syslog(LOG_ERR, "cannot open %s", (proto==IPPROTO_TCP)?tcpfile:udpfile);
-		return -1;
-	}
+	{
+		int scan_error = 0;
+		f = fopen((proto==IPPROTO_TCP)?tcpfile:udpfile, "r");
+		if (!f) {
+			scan_error = errno ? errno : EIO;
+			syslog(LOG_ERR, "cannot open %s: %s",
+			       (proto==IPPROTO_TCP)?tcpfile:udpfile, strerror(scan_error));
+			errno = scan_error;
+			return -1;
+		}
 
-	errno = 0;
-	while (fgets(line, 255, f)) {
-		char eaddr[68];
-		unsigned tmp_port;
-		if (sscanf(line, "%*d: %64[0-9A-Fa-f]:%x %*x:%*x %*x %*x:%*x "
-				"%*x:%*x %*x %*d %*d %*llu",
-				eaddr, &tmp_port) == 2
-		) {
-			/* TODO add IPV6 support if enabled
-			 * Presently assumes IPV4 */
+		/* A procfs table must have its column header. Skipping an arbitrary
+		 * first line could hide a malformed/truncated socket entry. */
+		errno = 0;
+		if (!fgets(line, sizeof(line), f)) {
+			scan_error = ferror(f) ? (errno ? errno : EIO) : EIO;
+		} else if (strstr(line, "local_address") == NULL) {
+			scan_error = EIO;
+		}
+
+		while (scan_error == 0 && fgets(line, sizeof(line), f)) {
+			struct in_addr local_addr;
+			unsigned tmp_port;
+
+			if (strchr(line, '\\n') == NULL && !feof(f)) {
+				scan_error = EOVERFLOW;
+				break;
+			}
+			if (line[0] == '\\n' || line[0] == '\\0')
+				continue;
+			if (miniupnpd_procfs_parse_socket_line(line, &local_addr,
+			                                       &tmp_port) != 0) {
+				scan_error = errno ? errno : EIO;
+				break;
+			}
 #ifdef DEBUG
-			syslog(LOG_DEBUG, "port_in_use check port %u and address %s", tmp_port, eaddr);
+			syslog(LOG_DEBUG, "port_in_use check port %u and address %08X",
+			       tmp_port, (unsigned)local_addr.s_addr);
 #endif
-			if (tmp_port == eport) {
-				char tmp_addr[4];
-				struct in_addr *tmp_ip_addr = (struct in_addr *)tmp_addr;
-				if (sscanf(eaddr,"%2hhx%2hhx%2hhx%2hhx",
-					&tmp_addr[3],&tmp_addr[2],&tmp_addr[1],&tmp_addr[0]) == 4)
-				{
-					if (tmp_ip_addr->s_addr == 0 || tmp_ip_addr->s_addr == ip_addr.s_addr)
-					{
-						found++;
-						break;  /* don't care how many, just that we found at least one */
-					}
-				}
+			if (tmp_port == eport &&
+			    (local_addr.s_addr == INADDR_ANY ||
+			     local_addr.s_addr == ip_addr.s_addr)) {
+				found++;
+				break;  /* don't care how many, just that we found at least one */
 			}
 		}
-	}
-	if (ferror(f)) {
-		int read_errno = errno ? errno : EIO;
-		fclose(f);
-		errno = read_errno;
-		syslog(LOG_ERR, "error reading %s", (proto==IPPROTO_TCP)?tcpfile:udpfile);
-		return -1;
-	}
-	if (fclose(f) != 0) {
-		if (errno == 0)
-			errno = EIO;
-		syslog(LOG_ERR, "error closing %s", (proto==IPPROTO_TCP)?tcpfile:udpfile);
-		return -1;
+		if (ferror(f) && scan_error == 0)
+			scan_error = errno ? errno : EIO;
+		if (fclose(f) != 0 && scan_error == 0)
+			scan_error = errno ? errno : EIO;
+		if (scan_error != 0) {
+			errno = scan_error;
+			syslog(LOG_ERR, "incomplete or malformed %s socket table: %s",
+			       (proto==IPPROTO_TCP)?tcpfile:udpfile, strerror(scan_error));
+			errno = scan_error;
+			return -1;
+		}
 	}
 
 #elif defined(__OpenBSD__)

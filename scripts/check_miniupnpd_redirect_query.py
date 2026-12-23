@@ -5,6 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
+PROC_POLICY = (BASE / "miniupnpd_procfs_port_policy.h").read_text()
+PROC_TEST = (BASE / "tests/miniupnpd_procfs_port_policy_test.c").read_text()
 PORT = (BASE / "portinuse.c").read_text()
 NATPMP = (BASE / "natpmp.c").read_text()
 PCP = (BASE / "pcpserver.c").read_text()
@@ -22,7 +24,17 @@ assert "new_capacity <= plan->count" in POLICY
 assert '#include "miniupnpd_redirect_query_policy.h"' in PORT
 assert "lookup_result = get_nat_redirect_rule(" in PORT
 assert "miniupnpd_redirect_query_is_backend_error(lookup_result, lookup_errno)" in PORT
-assert "if (ferror(f))" in PORT and "if (fclose(f) != 0)" in PORT
+assert "if (ferror(f) && scan_error == 0)" in PORT
+assert "if (fclose(f) != 0 && scan_error == 0)" in PORT
+assert 'strstr(line, "local_address") == NULL' in PORT
+assert "miniupnpd_procfs_parse_socket_line(line, &local_addr" in PORT
+assert "strchr(line, '\\\\n') == NULL && !feof(f)" in PORT
+assert "scan_error != 0" in PORT and "errno = scan_error;" in PORT
+assert "strlen(address_text) != 8" in PROC_POLICY
+assert "strlen(port_text) != 4" in PROC_POLICY
+assert "line[consumed]" in PROC_POLICY
+assert "test_malformed_and_truncated_rows_fail_closed" in PROC_TEST
+assert "test_wildcard_udp_endpoint" in PROC_TEST
 
 # A missing interface address makes local-socket ownership ambiguous; it is
 # not a reason to fall back to 0.0.0.0 and declare the port available.
@@ -80,6 +92,8 @@ for makefile in (MAKE_NFT, MAKE_IPT):
     assert "portinuse.o natpmp.o pcpserver.o upnpredirect.o: miniupnpd_redirect_query_policy.h" in makefile
 for path in (
     "trunk/user/miniupnpd/miniupnpd-2.x/portinuse.c",
+    "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_procfs_port_policy.h",
+    "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_procfs_port_policy_test.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/upnpredirect.c",

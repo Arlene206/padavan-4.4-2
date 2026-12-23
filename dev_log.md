@@ -1,3 +1,12 @@
+## 2026-12-23 — Fail closed on malformed Linux procfs socket rows
+
+- The Linux `port_in_use()` scan previously ignored any line that did not match its loose `sscanf` format. A truncated or malformed socket row could therefore be silently treated as an empty/available port table.
+- Added a strict parser for the fixed-width IPv4 local-address/port fields in `/proc/net/tcp` and `/proc/net/udp`. The scanner now validates the procfs header, rejects malformed or truncated rows, preserves read/close/open errors, and returns UNKNOWN before firewall checks instead of declaring a port free.
+- Added GNU89 ASan/UBSan regression cases for loopback TCP, wildcard UDP, short/long/bad hexadecimal fields, and null arguments. Both iptables and nftables make dependencies and both config-stability trigger filters now include the helper/test; the existing redirect-query checker enforces the fail-closed integration.
+- Exact-head Actions are queued by the main push; no local compiler, firmware build or router test is claimed.
+
+---
+
 ## 2026-12-23 — Correct IPTC peer getter declaration boundary
 
 - A post-commit source inspection caught a duplicated comment/return-type prefix around `get_peer_rule_by_index()` introduced while replacing the getter body. Removed the duplicate declaration prefix before relying on compile validation.
