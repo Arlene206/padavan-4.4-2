@@ -287,7 +287,8 @@ update_portmapping(const char *ifname, unsigned short eport, int proto,
 		if (miniupnpd_nft_filter_rule_matches(
 				p->table, NFT_TABLE_FILTER,
 				p->chain, miniupnpd_nft_forward_chain,
-				p->type, RULE_FILTER, p->proto, proto,
+				p->type, RULE_FILTER, p->filter_action, NF_ACCEPT,
+				p->proto, proto,
 				p->iaddr, internal_addr, p->eport, old_iport)) {
 			filter_rule = p;
 			break;
@@ -409,7 +410,8 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
 			if (!miniupnpd_nft_filter_rule_matches(
 					p->table, NFT_TABLE_FILTER,
 					p->chain, miniupnpd_nft_forward_chain,
-					p->type, RULE_FILTER, p->proto, proto,
+					p->type, RULE_FILTER, p->filter_action, NF_ACCEPT,
+				p->proto, proto,
 					p->iaddr, internal_addr, p->eport, internal_port))
 				continue;
 			deletion = rule_del_handle(p);

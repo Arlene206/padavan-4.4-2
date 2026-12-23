@@ -53,6 +53,8 @@ miniupnpd_nft_filter_rule_matches(const char *rule_table,
                                   const char *forward_chain,
                                   int rule_kind,
                                   int filter_kind,
+                                  unsigned int rule_action,
+                                  unsigned int accept_action,
                                   int rule_protocol,
                                   int requested_protocol,
                                   unsigned int rule_internal_address,
@@ -67,6 +69,7 @@ miniupnpd_nft_filter_rule_matches(const char *rule_table,
 	return strcmp(rule_table, requested_table) == 0 &&
 	       strcmp(rule_chain, forward_chain) == 0 &&
 	       rule_kind == filter_kind &&
+	       rule_action == accept_action &&
 	       rule_protocol == requested_protocol &&
 	       rule_internal_address == requested_internal_address &&
 	       rule_internal_port == requested_internal_port;
