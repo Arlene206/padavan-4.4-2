@@ -1,3 +1,24 @@
+## 2026-12-23 — Reject embedded NUL in MiniUPnP configuration lines
+
+- `661b8930a58af0d74b275ef485b1fb66387f4102`: replaced the bounded `fgets()/strchr()` line reader with a byte-counted `fgetc()` loop. The reader drains and rejects embedded-NUL physical lines, preserving alignment for the next configuration line; overlong lines remain drained and rejected.
+- Added a regression for embedded NUL followed by a valid line, and for an embedded-NUL final line without a trailing newline.
+- MiniUPnP options parser whitespace and pointer safety: run 51443501538, completed/failure, SHA undefined.
+- MiniUPnP select descriptor bounds regression: run 51443501142, completed/success, SHA undefined.
+- MiniUPnP network and lease text input safety: run 51443501361, completed/success, SHA undefined.
+- MiniUPnP NFQUEUE SSDP packet framing regression: run 51443501384, completed/success, SHA undefined.
+- MiniUPnP SSDP M-SEARCH header bounds regression: run 51443501005, completed/success, SHA undefined.
+- MiniUPnP UDP datagram receive framing regression: run 51443501153, completed/success, SHA undefined.
+- 802.1x event-loop, descriptor and RADIUS safety: run 51443501007, completed/success, SHA undefined.
+- AI handoff documentation contract: run 51443501147, completed/success, SHA undefined.
+- Process lifecycle inventory - 661b8930a58af0d74b275ef485b1fb66387f4102: run 51443501036, completed/success, SHA undefined.
+- HTTPD Authentication and Security Regression: run 51443501549, completed/success, SHA undefined.
+- XY-C1 Firmware Validation: run 51443501085, in_progress/no conclusion, SHA undefined.
+- NVRAM transaction boundary audit: run 51443501212, in_progress/no conclusion, SHA undefined.
+- Firmware/hardware validation not claimed.
+- Documentation checkpoint to follow in one atomic commit.
+
+---
+
 ## 2026-12-23 — Align config line regression with newline-stripped reader
 
 - Exact-head run #51443501538 on `661b8930a58af0d74b275ef485b1fb66387f4102` failed only in `test_config_read_line_rejects_and_drains_overlong_input`: after the overlong line was drained, the following `ok\n` line was returned as `ok` (the reader intentionally consumes the delimiter), but the older fixture still expected `ok\n`. Corrected the assertion to match the helper contract. All compilation and preceding workflow suites on that SHA passed; the config runtime failure is being revalidated on this exact follow-up.

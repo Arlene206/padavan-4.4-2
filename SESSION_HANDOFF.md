@@ -12,16 +12,42 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Current main: `304643df92cad5e53777545e961d920b3eec0064`.
-- Latest production-source commit: `e41bf05798564b6dcfa8a7daa3c64b6df70ba598` (`fix(wan6): preserve SIT endpoint route on tunnel delete failure`). Later commits `c38b9415fd97db298bbb9dc0c6cb75d4e02be9da` and `304643df92cad5e53777545e961d920b3eec0064` are checker/regression updates only.
-- Earlier production-source commits in this work period: MAN teardown snapshot fix `a8b361aa8c6aff977a22e34c32e406653130aff7`; disabled IPv6 cleanup `ecb912fffa21d23ea7d120864310ed2b4968ac0f` plus caller propagation `a5a7caf51a3af9ba785e552987cae2ba7f48acb6`; PCP MAP response port fix `29989b613d9167724f346b838a50618b4aa20400`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve permanently; never use as a workspace.
+- Repository: `Arlene206/padavan-4.4-2`.
+- Main immediately before this checkpoint: `0b8669d156a309e3fcadbf77a2dae002fbc8b166`.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Current source slice: `661b8930a58af0d74b275ef485b1fb66387f4102` — fix(miniupnpd): reject embedded NUL in config lines.
+- The latest source slice hardens MiniUPnP config line reads: byte-counted `fgetc()`, embedded-NUL rejection, and draining invalid lines before the next read.
+- Main's latest commits at checkpoint time:
+- `0b8669d156a309e3fcadbf77a2dae002fbc8b166` — test(miniupnpd): expect newline-stripped config line
+- `661b8930a58af0d74b275ef485b1fb66387f4102` — fix(miniupnpd): reject embedded NUL in config lines
+- `b2049ab8632bd170c2cbe8cf1902af1ac8378c87` — test(miniupnpd): fix newline escape in config source checker
+- `bf21a47539ad1347ad671f98307f7c57b395b2e6` — test(miniupnpd): correct config line newline fixtures
+- `f30ae338a579aee9342a44969eca0e631c7f739d` — fix(miniupnpd): reject truncated configuration lines
+- Git writes in this workflow use a complete tree and one commit, then a non-force main ref update with `expected_sha`.
 
 ## Active task
 
-- Reconcile XY-C1 firmware validation run #51434224345 for production source `e41bf05798564b6dcfa8a7daa3c64b6df70ba598`; do not report TRX/artifact success while its Build step remains in progress.
-- Keep implementing independent, caller-backed production defects while that build is pending. The current SIT endpoint route-preservation change has its updated WAN DHCP and WAN route checker runs passing on main.
+MiniUPnP configuration input validation and CI closure.
+
+Source commit: `661b8930a58af0d74b275ef485b1fb66387f4102`.
+
+The reader now treats configuration input as bytes, rejects embedded NUL instead of allowing string functions to hide the remainder of a physical line, drains malformed lines to preserve stream alignment, keeps overlong-line handling, and distinguishes embedded-NUL diagnostics. Regression coverage includes a NUL-containing line followed by a valid line plus an unterminated NUL-containing final line.
+
+Latest Actions status for the exact source SHA:
+- MiniUPnP options parser whitespace and pointer safety: run 51443501538, completed/failure, SHA undefined.
+- MiniUPnP select descriptor bounds regression: run 51443501142, completed/success, SHA undefined.
+- MiniUPnP network and lease text input safety: run 51443501361, completed/success, SHA undefined.
+- MiniUPnP NFQUEUE SSDP packet framing regression: run 51443501384, completed/success, SHA undefined.
+- MiniUPnP SSDP M-SEARCH header bounds regression: run 51443501005, completed/success, SHA undefined.
+- MiniUPnP UDP datagram receive framing regression: run 51443501153, completed/success, SHA undefined.
+- 802.1x event-loop, descriptor and RADIUS safety: run 51443501007, completed/success, SHA undefined.
+- AI handoff documentation contract: run 51443501147, completed/success, SHA undefined.
+- Process lifecycle inventory - 661b8930a58af0d74b275ef485b1fb66387f4102: run 51443501036, completed/success, SHA undefined.
+- HTTPD Authentication and Security Regression: run 51443501549, completed/success, SHA undefined.
+- XY-C1 Firmware Validation: run 51443501085, in_progress/no conclusion, SHA undefined.
+- NVRAM transaction boundary audit: run 51443501212, in_progress/no conclusion, SHA undefined.
+
+Do not claim a router firmware build or hardware validation from these source-level regression workflows.
 
 ## Completed production slices
 
@@ -32,18 +58,14 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Verification boundary
 
-- Current main test head `304643df92cad5e53777545e961d920b3eec0064`: WAN route operation #51434702708 PASS; WAN DHCP callback state #51434702678 PASS; HTTPD authentication/security #51434702714 PASS; AI handoff contract #51434702850 PASS; workflow-size guard #51434702762 PASS.
-- SIT/disabled IPv6 source checker #51434468721 PASS on test head `c38b9415fd97db298bbb9dc0c6cb75d4e02be9da`, which contains production source `e41bf05`. WAN DHCP and route checkers were corrected in `304643d` to assert the new safe order; the two exact-head workflows above then passed.
-- The first exact-head SIT checks on source `e41bf05` had stale checker expectations: IPv6 service-type #51434224985 failed on a call-count assertion that matched a comment; WAN DHCP #51434224219 and WAN route #51434224301 expected route cleanup before old-tunnel deletion. Checker fixes landed in `c38b941` and `304643d`; the exact follow-up source checks now pass as recorded above.
-- XY-C1 firmware validation #51434224345 is still IN_PROGRESS on production-source SHA `e41bf05798564b6dcfa8a7daa3c64b6df70ba598`; latest observed job step 55 (`Build XY-C1`) remained IN_PROGRESS, while step 56 (TRX verification) and step 57 (artifact upload) were PENDING. Re-fetch before claiming build/TRX/artifact success.
-- PCP exact final test head `fcdadb4e838cf811afd3d80a6cf6415b26c13727`: MiniUPnP atomic config #51433529519 PASS; MiniUPnP nft callback #51433529620 PASS; HTTPD #51433529616 PASS. These include the PCP MAP NAT response-port regression.
-- Disabled IPv6 callsite follow-up: WAN DHCP #51430533837 PASS and checker #51431874428 PASS. Earlier native route #51430218955, 6rd #51430218949, WAN route #51430219024, static DNS #51430219127, NVRAM #51430218882 and DHCPv6 IA #51430219014 all PASS on `ecb912f`.
-- MAN teardown/route/DHCP/IPv4/AP-router/process/HTTPD/NVRAM host suites passed on exact source `a8b361a` (runs #51427461795, #51427461718, #51427461750, #51427461690, #51427461849, #51427461687, #51427461595 and #51427461807).
-- No physical-router test was performed. The latest combined-source XY-C1 build, TRX and artifact outcome remains unverified until run #51434224345 completes.
+- Source-level regression CI is the evidence boundary for the MiniUPnP config-line slice. The exact workflow run IDs and SHA are listed under Active task.
+- A failed earlier run on the preceding commit was caused by a Python source-checker escape assertion; the checker was corrected in commit `b2049ab8632bd170c2cbe8cf1902af1ac8378c87`. Do not attribute that failure to the production parser.
+- No physical router test, image flash, or WAN/LAN runtime validation is asserted unless a matching artifact/test is explicitly recorded.
+- Before merging any future changes, inspect the exact SHA's Actions rather than inferring status from a neighboring commit.
 
 ## Exact first action for the next GPT
 
-1. Fetch XY-C1 run #51434224345 for source SHA `e41bf05798564b6dcfa8a7daa3c64b6df70ba598`. Confirm Build, TRX verification and artifact upload individually; if it fails, inspect the failed job steps and logs before changing source.
-2. Continue with a distinct caller-backed networking/service-lifecycle defect. Do not repeat the already closed MAN snapshot, disabled-IPv6 caller propagation or SIT endpoint-route teardown reviews without new evidence.
-3. Keep each logical source fix, regression, checker/workflow integration and required log update in one atomic tree/commit. Continue independent safe work while unrelated Actions are PENDING.
-
+1. Read this checkpoint once, fetch `main` and the backup ref, then poll the exact Actions run(s) above for source commit `661b8930a58af0d74b275ef485b1fb66387f4102`. If a job failed, inspect its logs and fix the concrete failure before touching unrelated code.
+2. If CI is pending, continue with a separate, independently testable source defect; do not wait idle.
+3. Preserve small atomic commits. For multi-file changes, create every blob, one complete tree, one commit, then update `main` with `force:false` and `expected_sha` equal to the fetched parent. Never force-push.
+4. Before context renewal, update this handoff and `dev_log.md` in one atomic documentation commit when possible.
