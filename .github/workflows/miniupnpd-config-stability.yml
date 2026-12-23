@@ -190,6 +190,7 @@ on:
       - "scripts/test_miniupnpd_nft_builder_oom.py"
       - "scripts/check_miniupnpd_nft_builder_oom.py"
       - "scripts/check_miniupnpd_nft_cache.py"
+      - "scripts/test_miniupnpd_nft_remote_host.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptcrdr_allocation_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/iptcrdr_allocation_policy_test.c"
       - "scripts/check_miniupnpd_iptcrdr_allocations.py"

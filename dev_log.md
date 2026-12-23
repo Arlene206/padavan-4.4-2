@@ -3,7 +3,7 @@
 - The native nftables backend diverged from iptables: `add_redirect_rule2()` discarded RemoteHost and passed wildcard to DNAT, while `rule_set_dnat()` had a TODO and ignored its RemoteHost parameter. The forward-filter rule alone restricted the source, leaving the NAT/cache key unable to represent the configured RemoteHost. This made host-specific mappings fail SOAP query/delete matching and allowed DNAT to be broader than the mapping key describes.
 - The add path now parses non-wildcard RemoteHost as strict IPv4 before publishing any rule; null, empty and legacy `*` remain wildcard. The DNAT builder now emits the matching IPv4 source-address payload/comparison before the NAT expression, aligning DNAT, filter, cache and SOAP behavior.
 - Added a GNU89 ASan/UBSan harness that extracts and exercises the production DNAT builder, checking the exact remote-source comparison, wildcard behavior and source-match-before-DNAT ordering; it also statically pins the add path's checked IPv4 conversion and parameter forwarding.
-- Parent main: `7d5237b7a728196c2c97bc1567f56b22f32c2a07`. Exact-head MiniUPnP workflow and XY-C1 firmware build/TRX/artifact validation are required; no new result is claimed yet.
+- Exact-head SHA `c2e4ffe5eb13f490fcf6dc1e06c12bdaa8f80f6e` run #51458137908 passed the new RemoteHost DNAT regression, but the overall job later failed at `scripts/check_miniupnpd_shutdown_status.py`: the new test path was listed under `push.paths` but omitted from `pull_request.paths`. This follow-up makes both path filters symmetrical and must be revalidated on its own exact SHA. The XY-C1 job for the prior SHA was still pending at the time of this note.
 - THIS COMMIT.
 
 ---
