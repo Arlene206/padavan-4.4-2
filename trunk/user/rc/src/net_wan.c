@@ -611,14 +611,10 @@ wan_static_ipv4_snapshot(int unit, const char *wan_addr_suffix,
 	fields[3].destination = lan_mask;
 	fields[3].destination_size = lan_mask_size;
 
-	snapshot_status = rc_wan_nvram_copy_snapshot(
+	return rc_wan_nvram_copy_snapshot(
 		fields, 4, wan_nvram_transaction_begin_callback,
 		wan_nvram_transaction_get_callback,
 		wan_nvram_transaction_end_callback, &transaction);
-	if (snapshot_status != 0)
-		wan_teardown_invalidate_man_gateway_snapshot(
-			gateway, wan_addr, wan_mask, dns_servers);
-	return snapshot_status;
 }
 
 
@@ -713,10 +709,14 @@ wan_man_gateway_snapshot(char *gateway, size_t gateway_size,
 	fields[3].destination = dns_servers;
 	fields[3].destination_size = dns_servers_size;
 
-	return rc_wan_nvram_copy_snapshot(
+	snapshot_status = rc_wan_nvram_copy_snapshot(
 		fields, 4, wan_nvram_transaction_begin_callback,
 		wan_nvram_transaction_get_callback,
 		wan_nvram_transaction_end_callback, &transaction);
+	if (snapshot_status != 0)
+		wan_teardown_invalidate_man_gateway_snapshot(
+			gateway, wan_addr, wan_mask, dns_servers);
+	return snapshot_status;
 }
 
 
