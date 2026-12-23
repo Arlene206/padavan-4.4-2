@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Compile and exercise the production PCP FILTER-option rejection path."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PCP_DIR = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
+PCP_SOURCE = PCP_DIR / "pcpserver.c"
+
+
+def extract_function(source: str, signature: str) -> str:
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+    state = "code"
+    quote = ""
+    escaped = False
+    index = opening
+    while index < len(source):
+        char = source[index]
+        next_char = source[index + 1] if index + 1 < len(source) else ""
+        if state == "line_comment":
+            if char == "\n":
+                state = "code"
+        elif state == "block_comment":
+            if char == "*" and next_char == "/":
+                state = "code"
+                index += 1
+        elif state == "string":
+            if escaped:
+                escaped = False
+            elif char == "\\\\":
+                escaped = True
+            elif char == quote:
+                state = "code"
+        else:
+            if char == "/" and next_char == "/":
+                state = "line_comment"
+                index += 1
+            elif char == "/" and next_char == "*":
+                state = "block_comment"
+                index += 1
+            elif char in ("'", '"'):
+                state = "string"
+                quote = char
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[start:index + 1]
+        index += 1
+    raise ValueError(f"unterminated C function: {signature}")
+
+
+C_PRELUDE = r"""
+#include <assert.h>
+#include <arpa/inet.h>
+#include <stdint.h>
+#include <string.h>
+#include <syslog.h>
+
+#include "pcp_msg_struct.h"
+#include "pcp_packet_policy.h"
+
+#define READNU16(p) ((uint16_t)((((const unsigned char *)(p))[0] << 8) | \
+                                ((const unsigned char *)(p))[1]))
+
+typedef struct pcp_info {
+    uint8_t opcode;
+    int result_code;
+    struct in6_addr *thirdp_ip;
+    struct in6_addr *mapped_ip;
+    int pfailure_present;
+} pcp_info_t;
+"""
+
+
+def main() -> None:
+    source = PCP_SOURCE.read_text()
+    parser = extract_function(source, "static int parsePCPOption(")
+    options = extract_function(source, "static void parsePCPOptions(")
+    harness = C_PRELUDE + "\n" + parser + "\n" + options + r"""
+
+static void initialize_filter(uint8_t *option)
+{
+    memset(option, 0, PCP_FILTER_OPTION_SIZE);
+    option[0] = PCP_OPTION_FILTER;
+    option[2] = 0;
+    option[3] = PCP_FILTER_OPTION_SIZE - PCP_OPTION_HDR_SIZE;
+}
+
+static void test_valid_map_filter_is_rejected_as_unsupported(void)
+{
+    uint8_t option[PCP_FILTER_OPTION_SIZE];
+    pcp_info_t info = {0};
+
+    initialize_filter(option);
+    info.opcode = PCP_OPCODE_MAP;
+    assert(parsePCPOption(option, sizeof(option), &info) == 0);
+    assert(info.result_code == PCP_ERR_UNSUPP_OPTION);
+    assert(info.thirdp_ip == NULL);
+    assert(info.mapped_ip == NULL);
+    assert(info.pfailure_present == 0);
+}
+
+static void test_filter_rejection_stops_later_option_processing(void)
+{
+    uint8_t options[PCP_FILTER_OPTION_SIZE + PCP_3RD_PARTY_OPTION_SIZE];
+    pcp_info_t info = {0};
+
+    initialize_filter(options);
+    options[PCP_FILTER_OPTION_SIZE] = PCP_OPTION_3RD_PARTY;
+    options[PCP_FILTER_OPTION_SIZE + 2] = 0;
+    options[PCP_FILTER_OPTION_SIZE + 3] =
+        PCP_3RD_PARTY_OPTION_SIZE - PCP_OPTION_HDR_SIZE;
+    info.opcode = PCP_OPCODE_MAP;
+
+    parsePCPOptions(options, sizeof(options), &info);
+    assert(info.result_code == PCP_ERR_UNSUPP_OPTION);
+    assert(info.thirdp_ip == NULL);
+    assert(info.mapped_ip == NULL);
+}
+
+static void test_filter_wrong_opcode_is_malformed(void)
+{
+    uint8_t option[PCP_FILTER_OPTION_SIZE];
+    pcp_info_t info = {0};
+
+    initialize_filter(option);
+    info.opcode = PCP_OPCODE_PEER;
+    assert(parsePCPOption(option, sizeof(option), &info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
+    assert(info.thirdp_ip == NULL);
+}
+
+static void test_filter_bad_length_is_malformed(void)
+{
+    uint8_t option[PCP_FILTER_OPTION_SIZE];
+    pcp_info_t info = {0};
+
+    initialize_filter(option);
+    option[3] = 16;
+    info.opcode = PCP_OPCODE_MAP;
+    assert(parsePCPOption(option, sizeof(option), &info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
+
+    info.result_code = PCP_SUCCESS;
+    assert(parsePCPOption(option, PCP_FILTER_OPTION_SIZE - 1, &info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
+}
+
+int main(void)
+{
+    test_valid_map_filter_is_rejected_as_unsupported();
+    test_filter_rejection_stops_later_option_processing();
+    test_filter_wrong_opcode_is_malformed();
+    test_filter_bad_length_is_malformed();
+    puts("MiniUPnP PCP FILTER fail-closed option regression: PASS");
+    return 0;
+}
+"""
+    with tempfile.TemporaryDirectory(prefix="miniupnpd-pcp-filter-") as directory:
+        temp = Path(directory)
+        c_file = temp / "pcp_filter_option.c"
+        executable = temp / "pcp_filter_option"
+        c_file.write_text(harness)
+        command = [
+            os.environ.get("CC", "cc"),
+            "-std=gnu89",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-fsanitize=address,undefined",
+            "-fno-omit-frame-pointer",
+            "-I",
+            str(PCP_DIR),
+            str(c_file),
+            "-o",
+            str(executable),
+        ]
+        subprocess.run(command, check=True, cwd=ROOT)
+        environment = os.environ.copy()
+        environment["ASAN_OPTIONS"] = "detect_leaks=1:halt_on_error=1"
+        environment["UBSAN_OPTIONS"] = "halt_on_error=1:print_stacktrace=1"
+        subprocess.run([str(executable)], check=True, cwd=ROOT, env=environment)
+
+
+if __name__ == "__main__":
+    main()

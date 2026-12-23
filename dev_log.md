@@ -1,3 +1,13 @@
+## 2026-12-23 — Fail closed on unsupported PCP FILTER option
+
+- The PCP parser previously accepted a correctly sized MAP FILTER option after a TODO comment, but both PCP NAT and IPv6 pinhole mapping backends created ordinary unrestricted mappings. FILTER's purpose is to restrict inbound traffic to the specified remote-peer prefix and port; silently ignoring it widens exposure beyond the client's requested policy.
+- The FILTER option is mandatory-to-process (option code 3). Since this firmware's PCP backends do not implement its remote-peer rules, valid MAP FILTER requests now return `PCP_ERR_UNSUPP_OPTION` before any mapping operation. Malformed length and invalid opcode remain `PCP_ERR_MALFORMED_OPTION`.
+- Added a production parser regression under GNU89 + ASan/UBSan covering unsupported valid FILTER, stopping subsequent option parsing, invalid opcode and malformed/truncated lengths. Added it to the MiniUPnP push/PR path filters and config regression workflow.
+- RFC 6887 §§7.2 and 13.3: https://www.rfc-editor.org/rfc/rfc6887.html
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Enforce PCP MAP nonce ownership before replacing an existing rule
 
 - Auditing the NAT MAP collision path found that `CreatePCPMap_NAT()` queried an occupied external port with NULL description output, then treated any existing rule with the same internal IPv4 address and port as the requester's own mapping. It deleted and recreated that rule using the new PCP nonce. A client that knew the internal tuple and external port could therefore replace another explicit PCP mapping without its 96-bit nonce.

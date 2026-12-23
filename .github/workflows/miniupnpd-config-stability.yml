@@ -10,6 +10,7 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_redirect_query_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpdescgen.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c"
+      - "scripts/test_miniupnpd_pcp_filter_option.py"
       - "scripts/test_miniupnpd_pcp_map_nat_port.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/nfct_get.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c"
@@ -124,6 +125,7 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_redirect_query_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/upnpdescgen.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c"
+      - "scripts/test_miniupnpd_pcp_filter_option.py"
       - "scripts/test_miniupnpd_pcp_map_nat_port.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/nfct_get.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c"
@@ -393,6 +395,8 @@ jobs:
         run: python3 scripts/test_miniupnpd_pcp_peer_endpoint.py
       - name: Compile and run actual PCP MAP IPv6 firewall protocol integration regression
         run: python3 scripts/test_miniupnpd_pcp_map_firewall.py
+      - name: Compile and run PCP FILTER fail-closed option regression
+        run: python3 scripts/test_miniupnpd_pcp_filter_option.py
       - name: Compile and run actual PCP MAP NAT response-port regression
         run: python3 scripts/test_miniupnpd_pcp_map_nat_port.py
       - name: Compile and run actual PCP MAP idempotent deletion integration regression

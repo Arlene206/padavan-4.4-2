@@ -501,20 +501,24 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 		break;
 
 	case PCP_OPTION_FILTER:
-		/* TODO fully implement filter */
 		if (option_length != PCP_FILTER_OPTION_SIZE) {
 			pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
 			return 0;
 		}
-#ifdef DEBUG
-		syslog(LOG_DEBUG, "PCP OPTION: \t Filter\n");
-#endif
 		if (pcp_msg_info->opcode != PCP_OPCODE_MAP) {
-			syslog(LOG_ERR, "PCP: Unsupported OPTION for given OPCODE.\n");
-			pcp_msg_info->result_code = PCP_ERR_MALFORMED_REQUEST;
+			syslog(LOG_ERR, "PCP: FILTER option is only valid for MAP.\n");
+			pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
 			return 0;
 		}
-		break;
+		/*
+		 * FILTER is a mandatory-to-process option. The NAT and pinhole
+		 * backends do not yet enforce its remote-peer tuple, so accepting it
+		 * would silently turn a restricted mapping into an unrestricted one.
+		 */
+		syslog(LOG_WARNING,
+		       "PCP: FILTER option is not implemented; rejecting MAP request.\n");
+		pcp_msg_info->result_code = PCP_ERR_UNSUPP_OPTION;
+		return 0;
 
 #ifdef PCP_FLOWP
 	case PCP_OPTION_FLOW_PRIORITY:
