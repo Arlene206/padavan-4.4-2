@@ -1,5 +1,5 @@
 <!-- SESSION-UPDATE-2026-12-23-R44 -->
-# 2026-12-23 Session Handoff (R46; PPP VPN wildcard identity rejected)
+# 2026-12-23 Session Handoff (R47; CMake 4 DBDC build failure repaired)
 
 ## Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -24,9 +24,9 @@
 
 ## Active task
 - Current main includes the VPN ACL hardening: the exact * username is rejected by vpn_server_acl_usernames_unique(), and vpn_server_read_acl_snapshot() already gates chap-secrets/OpenVPN ACL publication through this validator. The policy regression covers wildcard rejection. The vendored PPPD auth.c confirms ISWILD(word) is true only for the exact * token and scan_authfile() treats it as a client wildcard.
-- The source fix/test/log/handoff are one atomic commit whose parent is b4d6d452bfe6652262b6f9df9ab87718df5fe331; refresh live main to resolve its exact commit SHA before interpreting the new Actions.
-- The two representative DBDC production cross-builds continue independently on exact source SHA b4d6d452bfe6652262b6f9df9ab87718df5fe331; check their pending jobs and preserve their exact-SHA boundary.
-- The handoff validator failed on `9d5f13b` because the literal `one atomic main commit` was absent, then on `206e2b3` because the required headings `## Current repository state` and `## Active task` were missing. Both failures were documentation-contract failures, not firmware build failures; this commit repairs the required structure and triggers a fresh validation run.
+- The VPN source fix/test/log/handoff landed atomically as 909c56b581cc2dda9f533d8295058b4bc0019031. Exact-head VPN server lifecycle #51326389381 PASS and AI handoff #51326389460 PASS on that SHA.
+- DBDC matrix failure on exact SHA b4d6d452bfe6652262b6f9df9ab87718df5fe331: JCG-Q10Pro's firmware build stopped in Mbed TLS 2.28.8 configuration because CMake 4 removed compatibility with cmake_minimum_required versions below 3.5. The DBDC production RC compile was not reached. Added CMAKE_POLICY_VERSION_MINIMUM=3.5 to the Mbed TLS package options. The MT7615 leg of that run was still in progress at last inspection.
+- The earlier handoff validator failures on `9d5f13b` and `206e2b3` were repaired; AI handoff #51326389460 passes on `909c56b581cc2dda9f533d8295058b4bc0019031`.
 
 ## Closed exact-source xTun slice
 - `378994b853edcff3849180670ea6f80ef6eb3d31` guards optional DNS route lookup/addition when `XTUN_DNS` is empty; the mandatory tunnel default route remains.
@@ -60,16 +60,24 @@
 - The final R44 handoff validator run #51323765104 passed on `62f98ceb6ab3266be1849f7c995abd8608bffa2f`; this resolved both earlier documentation-contract failures.
 
 
+
+## DBDC cross-build failure and build-system repair
+- DBDC run #51324741958 on source SHA `b4d6d452bfe6652262b6f9df9ab87718df5fe331`: JCG-Q10Pro failed in the Mbed TLS 2.28.8 configure step. CMake 4 removed compatibility with projects whose `cmake_minimum_required()` is below 3.5; its diagnostic explicitly recommended `-DCMAKE_POLICY_VERSION_MINIMUM=3.5`. This happened before `net_wifi.c` DBDC compile.
+- The same run's JCG-836PRO/MT7615 leg was still in progress at last poll. A second matrix run #51326389363 on source SHA `909c56b581cc2dda9f533d8295058b4bc0019031` started because the DBDC workflow's previous broad `trunk/user/rc/src/*.h` path filter matched the unrelated VPN policy header change.
+- The current repair adds `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` to `trunk/libs/mbedtls/Makefile` and narrows the DBDC push/PR path filters to the actual `net_wifi.c` local-header dependencies plus explicit board/build inputs. The preflight checks the Mbed TLS compatibility setting.
+- Before this repair: VPN lifecycle #51326389381 and AI handoff #51326389460 passed on `909c56b...`; XY-C1 #51326389341 was in progress at last poll.
+
+
 ## Exact first action for the next GPT
-1. Check the exact-head VPN server lifecycle workflow for the PPP wildcard regression and the full firmware validation triggered by the VPN policy header/test paths. The targeted regression must compile and pass on the current main SHA; on FAIL inspect its job log and repair the actual source/test issue. Do not call this router L4.
-2. Independently inspect the two DBDC matrix jobs on parent source SHA b4d6d452bfe6652262b6f9df9ab87718df5fe331 (JCG-836PRO / BOARD_MT7615_DBDC, JCG-Q10Pro / BOARD_MT7915_DBDC). On FAIL, diagnose both logs; on PASS, record the production compile boundary for those representative board configs. The TRX outputs are CI artifacts, not physical-router tests.
-3. After these checks, continue the next distinct P1 caller-backed item in REFACTOR_ROADMAP.md. Do not repeat the bounded init_router(), networkmap, DNSMasq, Inadyn or WDS/APCLI reviews without new evidence. Before the next write, refresh main, re-read targets and use one full Git tree + one atomic main commit + non-forced expected-SHA update.
+1. Inspect exact-head DBDC matrix runs on the new main SHA after the CMake override. Both JCG-836PRO/BOARD_MT7615_DBDC and JCG-Q10Pro/BOARD_MT7915_DBDC must complete RC binary/TRX validation and artifact upload. On failure, retrieve the precise failing build log and repair the actual dependency/build integration. Do not count the previous CMake 4 configuration failure as a production-code compile result.
+2. Confirm the VPN wildcard ACL regression #51326389381 and AI handoff #51326389460 remain PASS on 909c56b581cc2dda9f533d8295058b4bc0019031; separately inspect full firmware validation on its exact SHA. The VPN fix's host regression is not device L4.
+3. Continue the next distinct P1 caller-backed item in REFACTOR_ROADMAP.md after the DBDC compile boundary is closed. Do not repeat the previously reviewed PID1, networkmap, DNSMasq, Inadyn, WDS/APCLI or WAN stop code without new evidence. Before each write, refresh main and use one complete Git tree + one atomic main commit + non-forced expected-SHA update.
 
 ## Verification boundary
-- Previous firmware-source baseline before the current VPN ACL change: `9ac24af49f105b30208fbeb836efb154dfd01433`. The current VPN ACL source/test commit is the direct child of main parent `b4d6d452bfe6652262b6f9df9ab87718df5fe331`; re-read live main for its exact SHA.
+- Firmware-source baseline before the VPN ACL hardening: `9ac24af49f105b30208fbeb836efb154dfd01433`. VPN wildcard ACL fix SHA: `909c56b581cc2dda9f533d8295058b4bc0019031`. DBDC CMake integration repair is the current main successor; refresh live main for its exact SHA.
 - Exact-head xTun lifecycle #48786906217, Process inventory #48786906239 and XY-C1 #48786906196 all completed SUCCESS on `main` with event `push` and that same head SHA.
 - XY-C1 Build, TRX verification and artifact-upload steps were SUCCESS; firmware L3 verified for this SHA. Physical-router L4 NOT VERIFIED.
-- No local checkout, independent local compile, MIPS/uClibc cross-compile or physical-router test was performed in this session. The DBDC matrix is still the first production compile attempt for the two representative DBDC board configs and runs on its exact parent SHA; the VPN wildcard regression must be checked on the new source commit.
+- No local checkout, independent local compile, MIPS/uClibc cross-compile or physical-router test was performed in this session. The CMake repair responds to the exact Actions failure; confirm both representative DBDC production builds pass on the new main SHA. Physical-router L4 remains unverified.
 
 ## Project records
 - `REFACTOR_ROADMAP.md` remains the dashboard and priority queue; preserve its module matrix and hard size limit.

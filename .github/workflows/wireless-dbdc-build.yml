@@ -6,11 +6,28 @@ on:
       - main
     paths:
       - ".github/workflows/wireless-dbdc-build.yml"
+      - "Makefile"
+      - "trunk/Makefile"
+      - "trunk/rules.mk"
+      - "trunk/include/cmake.mk"
+      - "trunk/libs/Makefile"
+      - "trunk/libs/mbedtls/Makefile"
       - "trunk/user/rc/src/net_wifi.c"
       - "trunk/user/rc/src/wireless_restart_policy.h"
       - "trunk/user/rc/src/tests/wireless_restart_policy.c"
-      - "trunk/user/rc/src/*.h"
-      - "trunk/user/shared/src/*.h"
+      - "trunk/user/rc/src/rc.h"
+      - "trunk/user/shared/src/process_inventory.h"
+      - "trunk/user/rc/src/wireless_restart_policy.h"
+      - "trunk/user/rc/src/wireless_radio_policy.h"
+      - "trunk/user/rc/src/wireless_auth_mode_policy.h"
+      - "trunk/user/rc/src/wan_nvram_status_policy.h"
+      - "trunk/user/rc/src/wan_ifname_policy.h"
+      - "trunk/user/rc/src/service_wait_policy.h"
+      - "trunk/user/rc/src/wireless_guest_isolation_policy.h"
+      - "trunk/user/rc/src/wireless_guest_schedule_policy.h"
+      - "trunk/user/rc/src/switch.h"
+      - "trunk/user/rc/src/gpio_pins.h"
+      - "trunk/user/shared/src/gpioutils.h"
       - "trunk/configs/boards/JCG-836PRO/board.h"
       - "trunk/configs/boards/JCG-836PRO/board.mk"
       - "trunk/configs/templates/JCG-836PRO.config"
@@ -20,11 +37,28 @@ on:
   pull_request:
     paths:
       - ".github/workflows/wireless-dbdc-build.yml"
+      - "Makefile"
+      - "trunk/Makefile"
+      - "trunk/rules.mk"
+      - "trunk/include/cmake.mk"
+      - "trunk/libs/Makefile"
+      - "trunk/libs/mbedtls/Makefile"
       - "trunk/user/rc/src/net_wifi.c"
       - "trunk/user/rc/src/wireless_restart_policy.h"
       - "trunk/user/rc/src/tests/wireless_restart_policy.c"
-      - "trunk/user/rc/src/*.h"
-      - "trunk/user/shared/src/*.h"
+      - "trunk/user/rc/src/rc.h"
+      - "trunk/user/shared/src/process_inventory.h"
+      - "trunk/user/rc/src/wireless_restart_policy.h"
+      - "trunk/user/rc/src/wireless_radio_policy.h"
+      - "trunk/user/rc/src/wireless_auth_mode_policy.h"
+      - "trunk/user/rc/src/wan_nvram_status_policy.h"
+      - "trunk/user/rc/src/wan_ifname_policy.h"
+      - "trunk/user/rc/src/service_wait_policy.h"
+      - "trunk/user/rc/src/wireless_guest_isolation_policy.h"
+      - "trunk/user/rc/src/wireless_guest_schedule_policy.h"
+      - "trunk/user/rc/src/switch.h"
+      - "trunk/user/rc/src/gpio_pins.h"
+      - "trunk/user/shared/src/gpioutils.h"
       - "trunk/configs/boards/JCG-836PRO/board.h"
       - "trunk/configs/boards/JCG-836PRO/board.mk"
       - "trunk/configs/templates/JCG-836PRO.config"
@@ -105,8 +139,12 @@ jobs:
           template = Path(f"trunk/configs/templates/{target}.config").read_text()
           source = Path("trunk/user/rc/src/net_wifi.c").read_text()
           policy_test = Path("trunk/user/rc/src/tests/wireless_restart_policy.c").read_text()
+          mbedtls_makefile = Path("trunk/libs/mbedtls/Makefile").read_text()
 
           assert f"-D{define}" in board, (target, define, board)
+          assert "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" in mbedtls_makefile, (
+              "MBed TLS 2.28.8 needs a CMake 4+ policy-version override"
+          )
           assert f'CONFIG_FIRMWARE_PRODUCT_ID="{target}"' in template
           assert re.search(
               r"#\s*if\s+defined\s*\(BOARD_MT7615_DBDC\)\s*\|\|\s*defined\s*\(BOARD_MT7915_DBDC\)",

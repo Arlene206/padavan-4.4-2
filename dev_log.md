@@ -1,3 +1,14 @@
+## 2026-12-23 — Make DBDC firmware cross-build compatible with CMake 4
+
+- Exact-head DBDC run #51324741958 on 909c56b581cc2dda9f533d8295058b4bc0019031 exposed a reproducible build-system failure for JCG-Q10Pro/BOARD_MT7915_DBDC: vendored Mbed TLS 2.28.8 requests a CMake minimum older than 3.5, and current Ubuntu runner CMake 4 rejects that compatibility range before the DBDC RC object is compiled. The MT7615 leg was still running at diagnosis.
+- Added `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` to the Mbed TLS package's CMake options, matching CMake's own diagnostic without changing the pinned dependency source. The DBDC workflow now asserts this compatibility setting before building.
+- Narrowed the DBDC workflow header path filters from two whole-directory wildcards to the exact local headers included by `net_wifi.c`; added only Mbed TLS and shared build-system inputs that affect this firmware compile. Push and pull_request paths remain identical. This prevents unrelated RC headers (including the preceding VPN policy change) from launching two full firmware builds.
+- Validation boundary: the CMake override must allow both matrix targets to reach RC binary/TRX verification and artifact upload on the new exact SHA. No local cross-build or physical-router L4 test is claimed.
+- Parent main SHA: 909c56b581cc2dda9f533d8295058b4bc0019031.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject wildcard PPP VPN ACL usernames
 
 - Confirmed the vendored PPPD 2.4.7 implementation defines ISWILD(word) as an exact single-asterisk client name and scan_authfile() accepts it as a match for any peer. A persisted vpns_user_xN="*" could therefore turn one user-specific CHAP secret into an all-client wildcard, contrary to the VPN ACL's per-client identity contract.
