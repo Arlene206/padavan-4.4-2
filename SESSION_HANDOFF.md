@@ -1,3 +1,13 @@
+## 2026-12-23 NAT-PMP ownership checker whitespace correction
+
+- Parent main: `beb01179124dcf4cb25531f0e0b06e5ac56bb5d7`; this checker-only correction: THIS COMMIT.
+- Exact parent config #51394656201 passed every C regression, including NAT-PMP protocol-scope, ownership, and partial-delete executor tests, then failed only the source checker because the compacted production call removes whitespace after the comma but the assertion still expected it.
+- Normalized the ownership-helper call assertion to the same whitespace-free representation as the other wrapped NAT-PMP helper calls. No production compile/test failure was reported.
+- Parent AI handoff #51394656545 and HTTPD #51394656143 passed.
+- Next: rerun exact config checker to completion; inspect latest NVRAM/XY-C1 states, then continue independent work.
+
+---
+
 ## 2026-12-23 NAT-PMP scan checker whitespace normalization
 
 - Parent main: `3b2dcb097abd6fa6cf286ad16eeeede20b78ae05`; this checker-only correction: THIS COMMIT.
