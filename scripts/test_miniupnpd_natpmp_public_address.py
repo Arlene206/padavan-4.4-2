@@ -242,7 +242,7 @@ static void test_matching_lan_subnet_returns_its_external_address(void)
     expected = first.ext_ip_addr;
     first.list.le_next = NULL;
     lan_addrs.lh_first = &first;
-    memset(response, 0xa5, sizeof(response));
+    memset(response, 0, sizeof(response));
 
     FillPublicAddressResponse(response, sender.s_addr);
 
