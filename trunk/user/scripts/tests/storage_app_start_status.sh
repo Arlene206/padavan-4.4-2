@@ -142,7 +142,13 @@ cat > "$STUB_DIR/hexdump" <<'EOF'
 if [ "${STORAGE_TEST_HEXDUMP_STATUS:-0}" -ne 0 ]; then
 	exit "$STORAGE_TEST_HEXDUMP_STATUS"
 fi
-printf '%s' '0123456789abcdef0123456789abcdef'
+[ "$#" -eq 4 ] && [ "$1" = "-v" ] && [ "$2" = "-e" ] &&
+	[ "$3" = '1/1 "%02x"' ] || exit 95
+[ -z "${STORAGE_TEST_TRACE_FILE:-}" ] ||
+	printf 'hexdump:%s %s %s %s\n' "$@" >> "$STORAGE_TEST_TRACE_FILE"
+# Simulate BusyBox hexdump's byte stream over the synthetic /proc/PID/cmdline.
+# The launch fixture writes the exact argv used by the production daemon.
+exec /usr/bin/od -A n -v -t x1 "$4"
 EOF
 chmod 755 "$STUB_DIR/hexdump"
 
@@ -726,6 +732,8 @@ assert_success()
 				{ echo "Aria daemon launcher did not inherit the pinned downloads directory fd 9" >&2; exit 1; }
 			[ "$(stat -c '%a' "$TMP_DIR/Downloads")" = 777 ] ||
 				{ echo "Aria downloads tree is not writable by the nobody daemon" >&2; exit 1; }
+			grep -F 'hexdump:-v -e 1/1 "%02x"' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Aria startup readiness did not inspect NUL-delimited daemon argv" >&2; exit 1; }
 			grep -F 'storage_tree_permissions fd=9 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Aria did not prepare the pinned downloads tree for its nobody daemon" >&2; exit 1; }
 			download_mode_line=$(grep -n -F 'storage_tree_permissions fd=9 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
