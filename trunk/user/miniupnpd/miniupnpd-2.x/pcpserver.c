@@ -1231,6 +1231,7 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 	uint16_t iport = pcp_msg_info->int_port;  /* private port */
 	uint8_t  proto = pcp_msg_info->protocol;
 	int r=-1;
+	int mapping_found = 0;
 	int index;
 	unsigned short eport2, iport2;
 	char iaddr2[INET6_ADDRSTRLEN];
@@ -1263,6 +1264,7 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 			}
 			if (0 == strcmp(iaddr2, pcp_msg_info->mapped_str) &&
 			    proto2 == proto && (iport2 == iport || iport == 0)) {
+				mapping_found = 1;
 				if (0 != strcmp(desc, pcp_msg_info->desc)) {
 					pcp_msg_info->result_code = PCP_ERR_NOT_AUTHORIZED;
 					syslog(LOG_ERR, "Unauthorized to remove PCP mapping internal port %hu, protocol %s",
@@ -1284,10 +1286,17 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 					  NULL, 0, NULL,
 					  iaddr2, sizeof(iaddr2), &iport2,
 					  &proto2, desc, sizeof(desc),
-					  &timestamp, NULL) < 0)
-				break;
+					  &timestamp, NULL) < 0) {
+				int lookup_errno = errno ? errno : EIO;
+				errno = lookup_errno;
+				syslog(LOG_ERR, "PCP delete: failed to inspect pinhole %d: %s",
+				       uid, strerror(lookup_errno));
+				pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES;
+				return;
+			}
 			if (0 == strcmp(iaddr2, pcp_msg_info->mapped_str) &&
 			    proto2 == proto && (iport2 == iport || iport == 0)) {
+				mapping_found = 1;
 				if (0 != strcmp(desc, pcp_msg_info->desc)) {
 					pcp_msg_info->result_code = PCP_ERR_NOT_AUTHORIZED;
 					syslog(LOG_ERR, "Unauthorized to remove PCP pinhole internal port %hu, protocol %s",
@@ -1300,7 +1309,15 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 		}
 	}
 #endif /* ENABLE_UPNPPINHOLE */
-	if (r >= 0) {
+	if (!mapping_found) {
+		/*
+		 * MAP deletion is idempotent: RFC 6887 section 15.1 requires
+		 * SUCCESS when the requested mapping does not exist.
+		 */
+		pcp_msg_info->result_code = PCP_SUCCESS;
+		syslog(LOG_INFO, "PCP MAP: mapping %s:%hu protocol %u already absent",
+		       pcp_msg_info->mapped_str, iport, (unsigned int)proto);
+	} else if (r >= 0) {
 		syslog(LOG_INFO, "PCP: %s port %hu mapping removed",
 		       proto2==IPPROTO_TCP?"TCP":"UDP", eport2);
 	} else {

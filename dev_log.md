@@ -1,3 +1,14 @@
+## 2026-12-23 — Make PCP MAP deletion idempotent for absent mappings
+
+- RFC 6887 §15.1 requires SUCCESS when a lifetime-zero MAP request deletes a mapping that does not exist. `DeletePCPMap()` previously initialized the result as failure and returned NO_RESOURCES after a complete, error-free search found no matching NAT mapping or IPv6 pinhole.
+- Track whether a matching mapping was found. A clean miss now returns PCP_SUCCESS, while backend lookup errors, pinhole inspection errors, nonce mismatches, and actual deletion failures retain their existing error results.
+- Added a GNU89 ASan/UBSan harness compiling the actual production `DeletePCPMap()`. It covers missing NAT/IPv6 mappings, wildcard delete misses, backend and pinhole lookup errors, nonce authorization, delete failures, and successful deletions. The config workflow runs it on push and pull_request.
+- RFC source: https://www.rfc-editor.org/rfc/rfc6887.html#section-15.1
+- Parent main SHA: `8f7ed5f056560623fcc78d7ca5eb026d65e288b3`. Exact-head Actions have not run yet.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Include syslog declarations in PCP MAP firewall harness
 
 - The first exact run of the IPv6 MAP firewall harness after the separator correction reached C compilation. Its log showed the expected old separator failure from the pre-correction SHA and also exposed a missing `<syslog.h>` include in the test prelude (`syslog`, `LOG_ERR`, and `LOG_INFO` were undeclared).

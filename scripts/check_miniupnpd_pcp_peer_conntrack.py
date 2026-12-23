@@ -206,6 +206,28 @@ assert r"desc[0] = '\0';" in map_delete[:pinhole_lookup]
 # The IPv6 firewall pinhole backend supports TCP/UDP and optional UDP-Lite,
 # but not other IP protocols or wildcard destination ports. Reject unsupported
 # requests before looking up or creating pinhole state.
+map_delete = function_body(PCP, "static void DeletePCPMap(")
+assert "int mapping_found = 0;" in map_delete
+assert map_delete.count("mapping_found = 1;") == 2
+assert "if (!mapping_found)" in map_delete
+assert "pcp_msg_info->result_code = PCP_SUCCESS;" in map_delete
+assert "PCP MAP: mapping %s:%hu protocol %u already absent" in map_delete
+assert "failed to inspect pinhole" in map_delete
+delete_runner = (ROOT / "scripts/test_miniupnpd_pcp_map_delete.py").read_text()
+for test_name in (
+    "test_nat_missing_mapping_is_success();",
+    "test_nat_wildcard_delete_missing_mapping_is_success();",
+    "test_nat_backend_error_stays_failure();",
+    "test_nat_wrong_nonce_stays_not_authorized();",
+    "test_nat_delete_failure_stays_failure();",
+    "test_firewall_missing_mapping_is_success();",
+    "test_firewall_wildcard_delete_missing_mapping_is_success();",
+    "test_firewall_info_error_stays_failure();",
+    "test_firewall_wrong_nonce_stays_not_authorized();",
+    "test_firewall_delete_failure_stays_failure();",
+):
+    assert test_name in delete_runner
+
 map_fw = function_body(PCP, "static int CreatePCPMap_FW(")
 map_fw_lookup = map_fw.index("uid = upnp_find_inboundpinhole(")
 map_fw_guard = map_fw[:map_fw_lookup]
