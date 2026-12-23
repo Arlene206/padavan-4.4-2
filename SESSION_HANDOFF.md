@@ -1,6 +1,11 @@
 <!-- SESSION-UPDATE-2026-12-23-R54 -->
 # 2026-12-23 Session Handoff (R54; DBDC dependency source transport repair)
 
+## Mandatory handoff checkpoint
+- Every session MUST inspect the live repository state before ending: verify the current main ref, active engineering baseline, relevant exact-head Actions, validation gaps, blockers and the next concrete action.
+- The checkpoint is mandatory; a document edit is conditional. Update this handoff only when the resumable facts materially change; do not create a no-op commit merely to record that the checkpoint occurred.
+- A relevant exact-head Action changing from PENDING to PASS or FAIL is checkpoint information when it changes the validation boundary or next action. Record the run ID, exact head SHA, and concise evidence; do not repeatedly poll unchanged jobs or block independent work.
+
 ## Continuous execution rules
 - One continuous development effort: recover live state once, then resume; do not repeat closed audits.
 - Main-only development. Frozen backup remains immutable. No dev branches, PRs, force-pushes, archive merges, or partial per-file commits.

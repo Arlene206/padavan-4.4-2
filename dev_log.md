@@ -1,3 +1,13 @@
+## 2026-12-23 — Restore mandatory handoff checkpoint contract after exact-head CI failure
+
+- AI handoff documentation contract #51336170019 on `bb4d0f6ac471003a3ec427dbf4d76b6b48cea550` failed because the updated live handoff had dropped the required `Mandatory handoff checkpoint` heading and exact conditional-edit rule, although the development protocol still required them.
+- Restored the live checkpoint section with explicit end-of-session state verification, conditional document edits, and exact-head PENDING-to-PASS/FAIL recording. This is a documentation-governance repair triggered by the exact-head CI failure; no product source changed.
+- DBDC #51334953131 on product baseline `7b49d79d1ae12b2f0d57abb5c24a8619cc19dedc` remains in progress. JCG-836PRO downloaded `udns-0.6.tar.gz` successfully from the official HTTPS URL (85,129 bytes) and continued to extract/patch/configure it; JCG-Q10Pro was still compiling OpenSSL/gettext at last log poll. Both builds still need RC/TRX and artifact success.
+- Parent main SHA: `bb4d0f6ac471003a3ec427dbf4d76b6b48cea550`.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Include libudns source changes in DBDC pull-request validation
 
 - The HTTPS repair in `cb0f43289b1ceaaeb3bf8fcfd8e3f61b3bcf37af` added `trunk/libs/libudns/Makefile` to push path filtering; rechecking the workflow showed the pull-request filter was still missing the same source path.
