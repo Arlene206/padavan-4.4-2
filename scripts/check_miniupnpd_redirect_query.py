@@ -11,6 +11,9 @@ PORT = (BASE / "portinuse.c").read_text()
 NATPMP = (BASE / "natpmp.c").read_text()
 PCP = (BASE / "pcpserver.c").read_text()
 REDIRECT = (BASE / "upnpredirect.c").read_text()
+DAEMON = (BASE / "miniupnpd.c").read_text()
+CLEANUP_POLICY = (BASE / "miniupnpd_redirect_cleanup_policy.h").read_text()
+CLEANUP_TEST = (BASE / "tests/miniupnpd_redirect_cleanup_policy_test.c").read_text()
 SOAP = (BASE / "upnpsoap.c").read_text()
 DESC = (BASE / "upnpdescgen.c").read_text()
 POLICY = (BASE / "miniupnpd_redirect_query_policy.h").read_text()
@@ -92,6 +95,25 @@ assert redirect_lookup < redirect_map
 assert "miniupnpd_port_probe_status(" in REDIRECT
 assert "MINIUPNPD_PORT_PROBE_UNKNOWN" in REDIRECT
 
+# Expiry cleanup retries incomplete scans/deletes and retains failed rows.
+snapshot_start = REDIRECT.index("get_upnp_rules_state_list(int max_rules_number_target)")
+snapshot_end = REDIRECT.index("remove_unused_rules(struct rule_state * list)", snapshot_start)
+snapshot = REDIRECT[snapshot_start:snapshot_end]
+assert "miniupnpd_redirect_cleanup_retry_timestamp(" in snapshot
+assert "saved_errno = errno ? errno : ENOMEM;" in snapshot
+assert "if (snapshot_failed || allocation_failed)" in snapshot
+assert "delete_status = _upnp_delete_redir(tmp->eport, tmp->proto);" in snapshot
+assert "if (delete_status >= 0)" in snapshot
+assert "cleanup_failed = 1;" in snapshot
+assert "retry scheduled" in snapshot
+assert "if (cleanup_failed)" in snapshot
+assert "MINIUPNPD_REDIRECT_CLEANUP_RETRY_SECONDS 60U" in CLEANUP_POLICY
+assert "test_expiry_cleanup_retry_preserves_earlier_deadline" in CLEANUP_TEST
+expiry_call = DAEMON.index("expired_rule_list = get_upnp_rules_state_list(0);")
+expiry_next = DAEMON.index("expired_rule_next = expired_rule_list->next;", expiry_call)
+expiry_free = DAEMON.index("free(expired_rule_list);", expiry_next)
+assert expiry_call < expiry_next < expiry_free
+
 # Both indexed and keyed wrappers treat only explicit ENOENT as a clean miss.
 keyed_start = REDIRECT.index("upnp_get_redirection_infos(unsigned short")
 keyed_end = REDIRECT.index("\nint\nupnp_get_redirection_infos_by_index", keyed_start)
@@ -123,6 +145,7 @@ assert "if (mapping_count < 0)" in DESC
 
 for makefile in (MAKE_NFT, MAKE_IPT):
     assert "portinuse.o natpmp.o pcpserver.o upnpredirect.o: miniupnpd_redirect_query_policy.h" in makefile
+    assert "upnpredirect.o: miniupnpd_redirect_cleanup_policy.h" in makefile
 for path in (
     "trunk/user/miniupnpd/miniupnpd-2.x/portinuse.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_procfs_port_policy.h",

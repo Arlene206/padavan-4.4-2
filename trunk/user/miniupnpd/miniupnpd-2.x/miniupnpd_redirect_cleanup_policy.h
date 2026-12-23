@@ -2,6 +2,7 @@
 #define MINIUPNPD_REDIRECT_CLEANUP_POLICY_H
 
 #include <errno.h>
+#include <limits.h>
 
 /* Preserve the first failure when independent cleanup stages are combined. */
 static inline int
@@ -94,6 +95,27 @@ miniupnpd_record_first_failure_errno(int current_errno, int candidate_errno)
 	if (current_errno != 0)
 		return current_errno;
 	return candidate_errno != 0 ? candidate_errno : EIO;
+}
+
+/*
+ * Retry a failed expired-rule cleanup without delaying an already-known
+ * earlier lease expiry. Saturate rather than wrap the 32-bit backend clock.
+ */
+#define MINIUPNPD_REDIRECT_CLEANUP_RETRY_SECONDS 60U
+
+static inline unsigned int
+miniupnpd_redirect_cleanup_retry_timestamp(unsigned int current_time,
+                                           unsigned int next_expiry)
+{
+	unsigned int retry_at;
+
+	if (current_time > UINT_MAX - MINIUPNPD_REDIRECT_CLEANUP_RETRY_SECONDS)
+		retry_at = UINT_MAX;
+	else
+		retry_at = current_time + MINIUPNPD_REDIRECT_CLEANUP_RETRY_SECONDS;
+	if (next_expiry == 0 || retry_at < next_expiry)
+		return retry_at;
+	return next_expiry;
 }
 
 #endif /* MINIUPNPD_REDIRECT_CLEANUP_POLICY_H */

@@ -1873,6 +1873,8 @@ main(int argc, char * * argv)
 	struct runtime_vars v;
 	/* variables used for the unused-rule cleanup process */
 	struct rule_state * rule_list = 0;
+	struct rule_state * expired_rule_list = NULL;
+	struct rule_state * expired_rule_next;
 	struct timeval checktime = {0, 0};
 	struct lan_addr_s * lan_addr;
 #ifdef ENABLE_UPNPPINHOLE
@@ -2180,7 +2182,12 @@ main(int argc, char * * argv)
 		  && ((unsigned int)timeofday.tv_sec >= nextruletoclean_timestamp))
 		{
 			syslog(LOG_DEBUG, "cleaning expired Port Mappings");
-			get_upnp_rules_state_list(0);
+			expired_rule_list = get_upnp_rules_state_list(0);
+			while (expired_rule_list) {
+				expired_rule_next = expired_rule_list->next;
+				free(expired_rule_list);
+				expired_rule_list = expired_rule_next;
+			}
 		}
 		if(nextruletoclean_timestamp
 		  && ((unsigned int)timeout.tv_sec >= (nextruletoclean_timestamp - timeofday.tv_sec)))

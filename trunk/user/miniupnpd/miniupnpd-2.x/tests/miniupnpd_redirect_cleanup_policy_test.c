@@ -116,6 +116,18 @@ test_peer_cleanup_requires_primary_mapping_removal(void)
 	assert(miniupnpd_peer_redirect_cleanup_allowed(1) == 1);
 }
 
+static void
+test_expiry_cleanup_retry_preserves_earlier_deadline(void)
+{
+	assert(miniupnpd_redirect_cleanup_retry_timestamp(100U, 0U) == 160U);
+	assert(miniupnpd_redirect_cleanup_retry_timestamp(100U, 200U) == 160U);
+	assert(miniupnpd_redirect_cleanup_retry_timestamp(100U, 150U) == 150U);
+	assert(miniupnpd_redirect_cleanup_retry_timestamp(
+		UINT_MAX - 30U, 0U) == UINT_MAX);
+	assert(miniupnpd_redirect_cleanup_retry_timestamp(
+		UINT_MAX - 30U, UINT_MAX - 10U) == UINT_MAX - 10U);
+}
+
 int
 main(void)
 {
@@ -126,6 +138,7 @@ main(void)
 	test_cleanup_helpers_restore_original_errno();
 	test_cleanup_failure_errno_preserves_primary_precedence();
 	test_cleanup_phase_keeps_first_errno();
+	test_expiry_cleanup_retry_preserves_earlier_deadline();
 	puts("MiniUPnP redirect cleanup status policy: PASS");
 	return 0;
 }

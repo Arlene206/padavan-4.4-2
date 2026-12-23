@@ -30,6 +30,7 @@
 #include "miniupnpd_lease_time_policy.h"
 #include "miniupnpd_redirect_protocol_policy.h"
 #include "miniupnpd_redirect_query_policy.h"
+#include "miniupnpd_redirect_cleanup_policy.h"
 #if defined(USE_NETFILTER)
 #include "netfilter/iptcrdr.h"
 #endif
@@ -961,21 +962,27 @@ get_upnp_rules_state_list(int max_rules_number_target)
 	unsigned int current_time;
 	int saved_errno;
 	int lookup_result;
+	int delete_status;
+	int delete_errno;
+	int cleanup_failed = 0;
 
 	/*ifname[0] = '\0';*/
 	nextruletoclean_timestamp = 0;
-	tmp = malloc(sizeof(struct rule_state));
-	if(!tmp) {
-		syslog(LOG_ERR, "could not allocate UPnP rule snapshot; skipping cleanup");
-		return 0;
-	}
 	errno = 0;
 	if (miniupnpd_lease_time_to_uint(time(NULL), &current_time) != 0) {
 		saved_errno = errno ? errno : EIO;
 		syslog(LOG_ERR, "could not read a valid system time; skipping UPnP rule cleanup: %s",
 		       strerror(saved_errno));
-		free(tmp);
-		nextruletoclean_timestamp = 0;
+		errno = saved_errno;
+		return 0;
+	}
+	tmp = malloc(sizeof(struct rule_state));
+	if(!tmp) {
+		saved_errno = errno ? errno : ENOMEM;
+		nextruletoclean_timestamp = miniupnpd_redirect_cleanup_retry_timestamp(
+			current_time, nextruletoclean_timestamp);
+		syslog(LOG_ERR, "could not allocate UPnP rule snapshot; retrying cleanup: %s",
+		       strerror(saved_errno));
 		errno = saved_errno;
 		return 0;
 	}
@@ -1011,6 +1018,7 @@ get_upnp_rules_state_list(int max_rules_number_target)
 		tmp = malloc(sizeof(struct rule_state));
 		if(!tmp) {
 			allocation_failed = 1;
+			saved_errno = errno ? errno : ENOMEM;
 			break;
 		}
 	}
@@ -1050,6 +1058,7 @@ get_upnp_rules_state_list(int max_rules_number_target)
 			tmp = malloc(sizeof(struct rule_state));
 			if(!tmp) {
 				allocation_failed = 1;
+				saved_errno = errno ? errno : ENOMEM;
 				break;
 			}
 		}
@@ -1059,14 +1068,14 @@ get_upnp_rules_state_list(int max_rules_number_target)
 	if (snapshot_failed || allocation_failed) {
 		/* An incomplete snapshot must never drive expiry/deletion decisions. */
 		syslog(LOG_ERR, "could not complete UPnP rule snapshot; skipping cleanup");
-		nextruletoclean_timestamp = 0;
+		nextruletoclean_timestamp = miniupnpd_redirect_cleanup_retry_timestamp(
+			current_time, nextruletoclean_timestamp);
 		while (list) {
 			tmp = list;
 			list = tmp->next;
 			free(tmp);
 		}
-		if (snapshot_failed)
-			errno = saved_errno;
+		errno = saved_errno;
 		return 0;
 	}
 	/* remove the redirections that need to be removed */
@@ -1076,14 +1085,30 @@ get_upnp_rules_state_list(int max_rules_number_target)
 		{
 			syslog(LOG_INFO, "remove port mapping %hu %s because it has expired",
 			       tmp->eport, proto_itoa(tmp->proto));
-			_upnp_delete_redir(tmp->eport, tmp->proto);
-			*p = tmp->next;
-			free(tmp);
-			i--;
+			delete_status = _upnp_delete_redir(tmp->eport, tmp->proto);
+			if (delete_status >= 0) {
+				*p = tmp->next;
+				free(tmp);
+				i--;
+			} else {
+				delete_errno = errno ? errno : EIO;
+				if (!cleanup_failed)
+					saved_errno = delete_errno;
+				cleanup_failed = 1;
+				nextruletoclean_timestamp =
+					miniupnpd_redirect_cleanup_retry_timestamp(
+						current_time, nextruletoclean_timestamp);
+				syslog(LOG_ERR,
+				       "failed to remove expired mapping %hu/%d; retry scheduled: %s",
+				       tmp->eport, tmp->proto, strerror(delete_errno));
+				p = &(tmp->next);
+			}
 		} else {
 			p = &(tmp->next);
 		}
 	}
+	if (cleanup_failed)
+		errno = saved_errno;
 	/* return empty list if not enough redirections */
 	if(i<=max_rules_number_target)
 		while(list)
