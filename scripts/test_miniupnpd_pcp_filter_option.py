@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile and exercise the production PCP FILTER-option rejection path."""
+"""Compile and exercise production PCP option and ANNOUNCE request paths."""
 
 from __future__ import annotations
 
@@ -77,6 +77,8 @@ typedef struct pcp_info {
     uint8_t opcode;
     int result_code;
     uint32_t lifetime;
+    const struct in6_addr *int_ip;
+    struct in6_addr sender_ip;
     struct in6_addr *thirdp_ip;
     struct in6_addr *mapped_ip;
     int pfailure_present;
@@ -88,12 +90,13 @@ def main() -> None:
     source = PCP_SOURCE.read_text()
     parser = extract_function(source, "static int parsePCPOption(")
     options = extract_function(source, "static void parsePCPOptions(")
+    announce = extract_function(source, "static int processPCPAnnounce(")
     validation = extract_function(source, "static int ValidatePCPMsg(")
     validation_compact = " ".join(validation.split())
     assert ("miniupnpd_pcp_prefer_failure_invalid(pcp_msg_info->lifetime, "
             "pcp_msg_info->ext_port)") in validation_compact
     assert "pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;" in validation_compact
-    harness = C_PRELUDE + "\n" + parser + "\n" + options + r"""
+    harness = C_PRELUDE + "\n" + parser + "\n" + options + "\n" + announce + r"""
 
 static void initialize_filter(uint8_t *option)
 {
@@ -101,6 +104,80 @@ static void initialize_filter(uint8_t *option)
     option[0] = PCP_OPTION_FILTER;
     option[2] = 0;
     option[3] = PCP_FILTER_OPTION_SIZE - PCP_OPTION_HDR_SIZE;
+}
+
+static void test_announce_accepts_matching_client_address_and_ignores_lifetime(void)
+{
+    struct in6_addr client = IN6ADDR_ANY_INIT;
+    pcp_info_t info = {0};
+
+    client.s6_addr[0] = 0x20;
+    client.s6_addr[15] = 0x42;
+    info.int_ip = &client;
+    info.sender_ip = client;
+    info.lifetime = 3600; /* ANNOUNCE lifetime is ignored on reception. */
+
+    assert(processPCPAnnounce(NULL, 0, &info) == 1);
+    assert(info.result_code == PCP_SUCCESS);
+}
+
+static void test_announce_rejects_client_address_mismatch(void)
+{
+    struct in6_addr client = IN6ADDR_ANY_INIT;
+    pcp_info_t info = {0};
+
+    client.s6_addr[15] = 1;
+    info.int_ip = &client;
+    info.sender_ip.s6_addr[15] = 2;
+
+    assert(processPCPAnnounce(NULL, 0, &info) == 0);
+    assert(info.result_code == PCP_ERR_ADDRESS_MISMATCH);
+}
+
+static void test_announce_processes_future_optional_options(void)
+{
+    uint8_t options[PCP_OPTION_HDR_SIZE] = { 0x80, 0, 0, 0 };
+    struct in6_addr client = IN6ADDR_ANY_INIT;
+    pcp_info_t info = {0};
+
+    client.s6_addr[15] = 7;
+    info.int_ip = &client;
+    info.sender_ip = client;
+
+    assert(processPCPAnnounce(options, sizeof(options), &info) == 1);
+    assert(info.result_code == PCP_SUCCESS);
+}
+
+static void test_announce_rejects_unknown_mandatory_options(void)
+{
+    uint8_t options[PCP_OPTION_HDR_SIZE] = { 0x7f, 0, 0, 0 };
+    struct in6_addr client = IN6ADDR_ANY_INIT;
+    pcp_info_t info = {0};
+
+    client.s6_addr[15] = 9;
+    info.int_ip = &client;
+    info.sender_ip = client;
+
+    assert(processPCPAnnounce(options, sizeof(options), &info) == 0);
+    assert(info.result_code == PCP_ERR_UNSUPP_OPTION);
+}
+
+static void test_third_party_is_invalid_for_announce(void)
+{
+    uint8_t options[PCP_3RD_PARTY_OPTION_SIZE] = {0};
+    struct in6_addr client = IN6ADDR_ANY_INIT;
+    pcp_info_t info = {0};
+
+    options[0] = PCP_OPTION_3RD_PARTY;
+    options[3] = PCP_3RD_PARTY_OPTION_SIZE - PCP_OPTION_HDR_SIZE;
+    client.s6_addr[15] = 11;
+    info.int_ip = &client;
+    info.sender_ip = client;
+    info.opcode = PCP_OPCODE_ANNOUNCE;
+
+    assert(processPCPAnnounce(options, sizeof(options), &info) == 0);
+    assert(info.result_code == PCP_ERR_MALFORMED_OPTION);
+    assert(info.thirdp_ip == NULL);
 }
 
 static void test_valid_map_filter_is_rejected_as_unsupported(void)
@@ -377,6 +454,11 @@ static void test_filter_is_malformed_for_map_deletion(void)
 
 int main(void)
 {
+    test_announce_accepts_matching_client_address_and_ignores_lifetime();
+    test_announce_rejects_client_address_mismatch();
+    test_announce_processes_future_optional_options();
+    test_announce_rejects_unknown_mandatory_options();
+    test_third_party_is_invalid_for_announce();
     test_map_prefer_failure_is_recorded();
     test_peer_prefer_failure_is_malformed_request_and_stops();
     test_duplicate_prefer_failure_is_malformed_option();

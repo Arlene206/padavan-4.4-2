@@ -1,3 +1,13 @@
+## 2026-12-23 — Validate PCP ANNOUNCE source identity and options
+
+- RFC 6887 §14.1.1 requires an ANNOUNCE server to parse the request, return ADDRESS_MISMATCH when the PCP Client IP Address differs from the actual packet source, and be prepared to receive options after the 24-byte common header. The production ANNOUNCE case previously returned SUCCESS without checking the source address or parsing any trailing options.
+- Added a dedicated ANNOUNCE processing path that parses the remaining bytes as options, fails closed on malformed/unsupported mandatory options, then checks the header address against the normalized UDP sender address. It intentionally does not run MAP/PEER validation and does not reject a nonzero received lifetime, which RFC 6887 says is ignored on reception.
+- THIRD_PARTY is now rejected outside MAP/PEER, its only valid opcodes. Added production-parser regressions for matching/mismatching source identity, ignored ANNOUNCE lifetime, optional/mandatory unknown options, and rejecting THIRD_PARTY on ANNOUNCE.
+- RFC: https://www.rfc-editor.org/rfc/rfc6887.html#section-14.1.1
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Cover padded FILTER semantic-length mismatch
 
 - Added an explicit regression for a FILTER option whose semantic payload is 19 bytes followed by its single zero pad byte. Although the effective packet size is 24 bytes, the RFC-defined semantic length must be exactly 20 bytes; the request must be MALFORMED_OPTION, not UNSUPP_OPTION.

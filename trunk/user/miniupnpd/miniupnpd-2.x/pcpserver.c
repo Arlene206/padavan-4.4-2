@@ -473,6 +473,11 @@ static int parsePCPOption(uint8_t* pcp_buf, int remain, pcp_info_t *pcp_msg_info
 
 	case PCP_OPTION_3RD_PARTY:
 
+		if (pcp_msg_info->opcode != PCP_OPCODE_MAP &&
+		    pcp_msg_info->opcode != PCP_OPCODE_PEER) {
+			pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
+			return 0;
+		}
 		if (payload_length != PCP_3RD_PARTY_OPTION_SIZE - PCP_OPTION_HDR_SIZE) {
 			pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;
 			return 0;
@@ -594,6 +599,24 @@ static void parsePCPOptions(void* pcp_buf, int remain, pcp_info_t *pcp_msg_info)
 	if (remain > 0) {
 		syslog(LOG_WARNING, "%s: remain=%d", "parsePCPOptions", remain);
 	}
+}
+
+/* Process ANNOUNCE requests without applying MAP/PEER-only validation. */
+static int processPCPAnnounce(void *options, int options_length,
+                              pcp_info_t *pcp_msg_info)
+{
+	parsePCPOptions(options, options_length, pcp_msg_info);
+	if (pcp_msg_info->result_code != PCP_SUCCESS)
+		return 0;
+
+	/* RFC 6887 section 14.1.1 requires the header address to match the
+	 * packet source, just as for MAP and PEER requests. */
+	if (memcmp(pcp_msg_info->int_ip, &pcp_msg_info->sender_ip,
+	           sizeof(pcp_msg_info->sender_ip)) != 0) {
+		pcp_msg_info->result_code = PCP_ERR_ADDRESS_MISMATCH;
+		return 0;
+	}
+	return 1;
 }
 
 
@@ -1514,8 +1537,10 @@ static int processPCPRequest(void * req, int req_size, pcp_info_t *pcp_msg_info)
 		 * http://tools.ietf.org/html/rfc6887 */
 		switch (pcp_msg_info->opcode) {
 		case PCP_OPCODE_ANNOUNCE:
-			/* should check PCP Client's IP Address in request */
-			/* see http://tools.ietf.org/html/rfc6887#section-14.1 */
+			/* ANNOUNCE has no opcode-specific fixed data; remaining bytes
+			 * are options and must be parsed before a success response. */
+			if (!processPCPAnnounce(req, remainingSize, pcp_msg_info))
+				return pcp_msg_info->result_code;
 			break;
 		case PCP_OPCODE_MAP:
 
