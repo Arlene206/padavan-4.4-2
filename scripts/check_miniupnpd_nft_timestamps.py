@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
 SOURCE = (BASE / "netfilter_nft/nftnlrdr.c").read_text()
 POLICY = (BASE / "netfilter_nft/nftnlrdr_timestamp_policy.h").read_text()
+MISC = (BASE / "netfilter_nft/nftnlrdr_misc.c").read_text()
 
 for symbol in (
     "miniupnpd_nft_timestamp_prepare",
@@ -18,6 +19,8 @@ for symbol in (
     assert symbol in POLICY, "timestamp policy omits " + symbol
 
 assert '#include "nftnlrdr_timestamp_policy.h"' in SOURCE
+assert "r->eport = proto_min_val;" in MISC
+assert "proto_min_reg == NFT_REG_1" not in MISC
 assert "redirect_timestamps" in SOURCE
 
 def body(signature):
@@ -50,7 +53,13 @@ assert "free(timestamp_entry)" in update
 
 assert "miniupnpd_nft_timestamp_get(" in body("get_nat_redirect_rule(const char * nat_chain_name,")
 assert "miniupnpd_nft_timestamp_get(" in body("get_redirect_rule_by_index(int index,")
-assert "*timestamp = 0" in body("get_peer_rule_by_index(int index,")
+peer_add = body("add_peer_redirect_rule2(")
+assert "miniupnpd_nft_timestamp_prepare(eport, proto, timestamp)" in peer_add
+assert "miniupnpd_nft_timestamp_publish(&redirect_timestamps" in peer_add
+assert "free(timestamp_entry)" in peer_add
+
+peer_get = body("get_peer_rule_by_index(int index,")
+assert "miniupnpd_nft_timestamp_get(" in peer_get
 
 delete = body("delete_redirect_and_filter_rules_ex(")
 assert "miniupnpd_nft_timestamp_remove(&redirect_timestamps, eport, proto)" in delete

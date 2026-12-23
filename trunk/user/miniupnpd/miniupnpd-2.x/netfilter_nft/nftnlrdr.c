@@ -106,7 +106,12 @@ add_peer_redirect_rule2(const char * ifname,
 			const char * desc, unsigned int timestamp)
 {
 	struct nft_rule *r;
-	UNUSED(ifname); UNUSED(timestamp);
+	struct miniupnpd_nft_redirect_timestamp *timestamp_entry;
+	int result;
+	UNUSED(ifname);
+	timestamp_entry = miniupnpd_nft_timestamp_prepare(eport, proto, timestamp);
+	if (timestamp_entry == NULL)
+		return -1;
 
         d_printf(("add peer redirect rule2()!\n"));
 	r = rule_set_snat(NFPROTO_IPV4, proto, 
@@ -114,7 +119,12 @@ add_peer_redirect_rule2(const char * ifname,
 			  inet_addr(eaddr), eport, 
 			  inet_addr(iaddr), iport, desc, NULL);
 
-	return nft_send_request(r, NFT_MSG_NEWRULE);
+	result = nft_send_request(r, NFT_MSG_NEWRULE);
+	if (result == 0)
+		miniupnpd_nft_timestamp_publish(&redirect_timestamps, timestamp_entry);
+	else
+		free(timestamp_entry);
+	return result;
 }
 
 /*
@@ -482,7 +492,8 @@ get_peer_rule_by_index(int index,
 		if (index == i) {
 			r = peer_cache[i];
 			if (timestamp != NULL)
-				*timestamp = 0;
+				*timestamp = miniupnpd_nft_timestamp_get(
+					redirect_timestamps, r->eport, r->proto);
 			if (ifname != NULL) {
 				if_indextoname(r->ingress_ifidx, ifname);
 			}

@@ -324,9 +324,7 @@ parse_rule_nat(struct nft_rule_expr *e, rule_t *r)
 		r->iport = proto_min_val;
 	} else if (r->nat_type == NFT_NAT_SNAT) {
 		r->eaddr = (in_addr_t)*get_reg_val_ptr(r, addr_min_reg);
-		if (proto_min_reg == NFT_REG_1) { 
-			r->eport = proto_min_val;
-		}
+		r->eport = proto_min_val;
 	}
 
 	set_reg(r, NFT_REG_1, RULE_REG_NONE, 0);

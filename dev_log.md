@@ -1,3 +1,9 @@
+## 2026-12-23 — Preserve PCP peer lease timestamps and SNAT external ports
+
+- Caller tracing showed PCP peer enumeration and delete paths also consume `get_peer_rule_by_index(..., &timestamp, ...)`; the nft backend still returned a hard-coded zero and its `add_peer_redirect_rule2` discarded the lease timestamp. Extended the existing `(external port, protocol)` metadata table to publish PCP peer timestamps only after successful SNAT creation and return them from the peer getter.
+- Fixed a second parser defect found in the same path: `rule_set_snat` writes the translated port into `NFT_REG_2`, but `parse_rule_nat` only copied SNAT `eport` when the proto-min register was `NFT_REG_1`. SNAT external ports were therefore cached as zero. The parser now records the decoded proto-min value for SNAT and the source checker asserts that contract.
+- Updated the lease timestamp integration checker; existing GNU89 ASan/UBSan unit coverage already verifies protocol-scoped metadata replacement and removal. Exact-head native build/source checker validation is pending.
+
 ## 2026-12-23 — Align rule-state OOM checker with combined snapshot failure guard
 
 - Exact-head configuration regression #51359648868 on `eaf5211be3a27960cdbe63193d3bae95a3476880` failed at `scripts/check_miniupnpd_rule_state_oom.py` after all preceding compile/runtime regressions and source checkers passed.
