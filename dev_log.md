@@ -1,3 +1,13 @@
+## 2026-12-23 — Validate UPnP SOAP RemoteHost before IPv4 firewall rule creation
+
+- The MiniUPnP 2.0 SOAP `AddPortMapping` and IGD-v2 `AddAnyPortMapping` handlers passed `NewRemoteHost` directly to the redirect backend when built with `SUPPORT_REMOTEHOST`. The netfilter backend parses that value with legacy `inet_addr()`; malformed text can therefore be accepted as an unintended `INADDR_NONE` match instead of being rejected as an invalid SOAP argument.
+- Added explicit boundary validation: null/empty wildcard values remain valid; literal addresses must pass `inet_pton(AF_INET)`; legacy `*` is accepted only outside strict mode. IGD-v2 additionally validates RFC 1035 hostname labels and resolves the host to an IPv4 value before backend insertion.
+- Added GNU89 policy tests for wildcard/literal/malformed IPv4 forms and DNS label boundaries; the MiniUPnP workflow source contract now verifies both mapping handlers validate before calling `upnp_redirect()`.
+- Parent main: `1d11bd813c391db75e34b81ac5dfb76ee3887319`. Exact-head MiniUPnP regression and XY-C1 firmware validation are required; no runtime or hardware result is claimed yet.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Align HTTPD firewall checker with mode-aware Lightweight Filter validation
 
 - Exact-head HTTPD run #51452763329 on `d4c63c2a9bb43a3ae5076d507f750d07c42d6c4c` passed the credential, route, upload, archive and URL-filter checks, then failed in its combined source checker because it still searched for the old `if (!firewall_icmp_type_is_safe(icmp_ptr))` branch. The LWF builder now assigns the validator result and routes unsafe deny-list entries through `firewall_lw_filter_invalid_value_status()` and the staged-restore failure path.

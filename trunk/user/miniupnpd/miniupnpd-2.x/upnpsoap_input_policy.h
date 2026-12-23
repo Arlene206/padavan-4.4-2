@@ -1,6 +1,7 @@
 #ifndef MINIUPNPD_SOAP_INPUT_POLICY_H
 #define MINIUPNPD_SOAP_INPUT_POLICY_H
 
+#include <arpa/inet.h>
 #include <errno.h>
 #include <limits.h>
 #include <netinet/in.h>
@@ -89,6 +90,61 @@ miniupnpd_soap_parse_nonzero_port(const char *text, unsigned short *port_out)
 	}
 	*port_out = value;
 	return 0;
+}
+
+/*
+ * RemoteHost is a wildcard or a dotted-decimal IPv4 address in IGD v1.
+ * IGD v2 additionally permits a DNS host name, validated separately before
+ * the SOAP handler resolves it to an IPv4 address for the firewall backend.
+ */
+static inline int
+miniupnpd_soap_remote_host_is_ipv4_or_wildcard(const char *text,
+                                               int allow_star)
+{
+	struct in_addr address;
+
+	if (!text || text[0] == '\0')
+		return 1;
+	if (allow_star && strcmp(text, "*") == 0)
+		return 1;
+	return inet_pton(AF_INET, text, &address) == 1;
+}
+
+/* Validate RFC 1035 hostname labels using ASCII only (no locale rules). */
+static inline int
+miniupnpd_soap_hostname_is_valid(const char *text)
+{
+	size_t length, label_start = 0, i;
+
+	if (!text || text[0] == '\0')
+		return 0;
+	length = strlen(text);
+	if (length && text[length - 1] == '.')
+		length--;
+	if (length == 0 || length > 253)
+		return 0;
+
+	for (i = 0; i <= length; ++i) {
+		unsigned char ch;
+
+		if (i == length || text[i] == '.') {
+			size_t label_length = i - label_start;
+
+			if (label_length == 0 || label_length > 63 ||
+			    text[label_start] == '-' || text[i - 1] == '-')
+				return 0;
+			label_start = i + 1;
+			continue;
+		}
+
+		ch = (unsigned char)text[i];
+		if (!((ch >= 'a' && ch <= 'z') ||
+		      (ch >= 'A' && ch <= 'Z') ||
+		      (ch >= '0' && ch <= '9') || ch == '-'))
+			return 0;
+	}
+
+	return 1;
 }
 
 #define MINIUPNPD_SOAP_MAX_LEASE_DURATION 604800U

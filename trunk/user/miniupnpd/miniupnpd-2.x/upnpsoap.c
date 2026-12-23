@@ -35,6 +35,60 @@
 #include "upnpsoap_xml_policy.h"
 #include "miniupnpd_text_policy.h"
 
+/*
+ * Resolve WANIPConnection RemoteHost to an IPv4 value understood by the
+ * netfilter backend. The empty string is the wildcard; "*" is a legacy
+ * wildcard accepted only outside strict mode.
+ */
+static int
+miniupnpd_soap_prepare_remote_host(const char **r_host, char *resolved_ip,
+                                    size_t resolved_ip_size)
+{
+	struct in_addr address;
+
+	if (!r_host)
+		return -1;
+	if (!*r_host || (*r_host)[0] == '\0')
+		return 0;
+#ifndef UPNP_STRICT
+	if (strcmp(*r_host, "*") == 0)
+		return 0;
+#endif
+	if (inet_pton(AF_INET, *r_host, &address) == 1)
+		return 0;
+
+#ifndef IGD_V2
+	(void)resolved_ip;
+	(void)resolved_ip_size;
+	return -1;
+#else
+	{
+		struct addrinfo hints, *answer = NULL;
+		int error;
+
+		if (!miniupnpd_soap_hostname_is_valid(*r_host) ||
+		    !resolved_ip || resolved_ip_size == 0)
+			return -1;
+
+		memset(&hints, 0, sizeof(hints));
+		hints.ai_family = AF_INET;
+		error = getaddrinfo(*r_host, NULL, &hints, &answer);
+		if (error != 0 || !answer)
+			return -1;
+		if (answer->ai_family != AF_INET || !answer->ai_addr ||
+		    !inet_ntop(AF_INET,
+			       &((struct sockaddr_in *)answer->ai_addr)->sin_addr,
+			       resolved_ip, resolved_ip_size)) {
+			freeaddrinfo(answer);
+			return -1;
+		}
+		freeaddrinfo(answer);
+		*r_host = resolved_ip;
+		return 0;
+	}
+#endif
+}
+
 /* utility function */
 static int is_numeric(const char * s)
 {
@@ -369,6 +423,9 @@ static void
 AddPortMapping(struct upnphttp * h, const char * action, const char * ns)
 {
 	int r;
+#ifdef SUPPORT_REMOTEHOST
+	char rhost_ip[INET_ADDRSTRLEN];
+#endif
 
 	/*static const char resp[] =
 		"<u:AddPortMappingResponse "
@@ -410,6 +467,14 @@ AddPortMapping(struct upnphttp * h, const char * action, const char * ns)
 	/* IGD 2 MUST support both wildcard and specific IP address values
 	 * for RemoteHost (only the wildcard value was REQUIRED in release 1.0) */
 	r_host = GetValueFromNameValueList(&data, "NewRemoteHost");
+#ifdef SUPPORT_REMOTEHOST
+	if (miniupnpd_soap_prepare_remote_host(&r_host, rhost_ip,
+					       sizeof(rhost_ip)) != 0) {
+		ClearNameValueList(&data);
+		SoapError(h, 402, "Invalid Args");
+		return;
+	}
+#endif
 #ifndef SUPPORT_REMOTEHOST
 #ifdef UPNP_STRICT
 	if (r_host && (strlen(r_host) > 0) && (0 != strcmp(r_host, "*")))
@@ -575,6 +640,9 @@ static void
 AddAnyPortMapping(struct upnphttp * h, const char * action, const char * ns)
 {
 	int r;
+#ifdef SUPPORT_REMOTEHOST
+	char rhost_ip[INET_ADDRSTRLEN];
+#endif
 	static const char resp[] =
 		"<u:%sResponse "
 		"xmlns:u=\"%s\">"
@@ -598,6 +666,14 @@ AddAnyPortMapping(struct upnphttp * h, const char * action, const char * ns)
 
 	ParseNameValue(h->req_buf + h->req_contentoff, h->req_contentlen, &data);
 	r_host = GetValueFromNameValueList(&data, "NewRemoteHost");
+#ifdef SUPPORT_REMOTEHOST
+	if (miniupnpd_soap_prepare_remote_host(&r_host, rhost_ip,
+					       sizeof(rhost_ip)) != 0) {
+		ClearNameValueList(&data);
+		SoapError(h, 402, "Invalid Args");
+		return;
+	}
+#endif
 	ext_port = GetValueFromNameValueList(&data, "NewExternalPort");
 	protocol = GetValueFromNameValueList(&data, "NewProtocol");
 	int_port = GetValueFromNameValueList(&data, "NewInternalPort");

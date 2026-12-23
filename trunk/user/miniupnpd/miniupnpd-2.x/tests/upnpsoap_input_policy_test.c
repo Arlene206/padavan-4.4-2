@@ -84,6 +84,37 @@ test_lease_duration_normalization(void)
 }
 
 static void
+test_remote_host_validation(void)
+{
+	assert(miniupnpd_soap_remote_host_is_ipv4_or_wildcard(NULL, 0));
+	assert(miniupnpd_soap_remote_host_is_ipv4_or_wildcard("", 0));
+	assert(miniupnpd_soap_remote_host_is_ipv4_or_wildcard("*", 1));
+	assert(!miniupnpd_soap_remote_host_is_ipv4_or_wildcard("*", 0));
+	assert(miniupnpd_soap_remote_host_is_ipv4_or_wildcard("192.0.2.1", 0));
+	assert(miniupnpd_soap_remote_host_is_ipv4_or_wildcard(
+		"255.255.255.255", 0));
+	assert(!miniupnpd_soap_remote_host_is_ipv4_or_wildcard("192.0.2", 0));
+	assert(!miniupnpd_soap_remote_host_is_ipv4_or_wildcard("192.0.2.999", 0));
+	assert(!miniupnpd_soap_remote_host_is_ipv4_or_wildcard("0x7f000001", 0));
+	assert(!miniupnpd_soap_remote_host_is_ipv4_or_wildcard(" 192.0.2.1", 0));
+	assert(!miniupnpd_soap_remote_host_is_ipv4_or_wildcard("192.0.2.1\n", 0));
+
+	assert(miniupnpd_soap_hostname_is_valid("example.com"));
+	assert(miniupnpd_soap_hostname_is_valid("router.local"));
+	assert(miniupnpd_soap_hostname_is_valid("host-name.example"));
+	assert(miniupnpd_soap_hostname_is_valid("host.example."));
+	assert(!miniupnpd_soap_hostname_is_valid(NULL));
+	assert(!miniupnpd_soap_hostname_is_valid(""));
+	assert(!miniupnpd_soap_hostname_is_valid(".example.com"));
+	assert(!miniupnpd_soap_hostname_is_valid("example..com"));
+	assert(!miniupnpd_soap_hostname_is_valid("-host.example"));
+	assert(!miniupnpd_soap_hostname_is_valid("host-.example"));
+	assert(!miniupnpd_soap_hostname_is_valid("host_name.example"));
+	assert(!miniupnpd_soap_hostname_is_valid("host.example/path"));
+	assert(!miniupnpd_soap_hostname_is_valid("host.example "));
+}
+
+static void
 test_protocol_tokens(void)
 {
 	assert(miniupnpd_soap_protocol_valid("TCP"));
@@ -223,6 +254,7 @@ int
 main(void)
 {
 	test_port_boundaries();
+	test_remote_host_validation();
 	test_nonzero_port_validation();
 	test_lease_duration_normalization();
 	test_protocol_tokens();

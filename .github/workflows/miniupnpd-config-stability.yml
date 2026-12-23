@@ -465,6 +465,14 @@ jobs:
               raise AssertionError("unterminated function: " + signature)
 
           assert '#include "upnpsoap_input_policy.h"' in soap_source
+          remote_host_prepare = function_body(
+              soap_source,
+              "miniupnpd_soap_prepare_remote_host(const char **r_host"
+          )
+          assert "miniupnpd_soap_remote_host_is_ipv4_or_wildcard" in soap_policy
+          assert "miniupnpd_soap_hostname_is_valid" in soap_policy
+          assert "inet_pton(AF_INET, *r_host, &address)" in remote_host_prepare
+          assert "getaddrinfo(*r_host, NULL, &hints, &answer)" in remote_host_prepare
           add_port = function_body(soap_source, "AddPortMapping(struct upnphttp * h")
           add_any = function_body(soap_source, "AddAnyPortMapping(struct upnphttp * h")
           get_specific = function_body(soap_source, "GetSpecificPortMappingEntry(struct upnphttp * h")
@@ -526,6 +534,10 @@ jobs:
           assert "test_cleanup_status_preserves_each_failure" in cleanup_test
           assert "miniupnpd_soap_required_text_present(desc)" in add_port
           assert "miniupnpd_soap_required_text_present(desc)" in add_any
+          for mapping_action in (add_port, add_any):
+              assert "miniupnpd_soap_prepare_remote_host(&r_host, rhost_ip," in mapping_action
+              assert mapping_action.index("miniupnpd_soap_prepare_remote_host(") < mapping_action.index("upnp_redirect(")
+          assert "test_remote_host_validation" in soap_test
           assert "!leaseduration_str" in add_port
           assert "!leaseduration_str" in add_any
           assert "if (miniupnpd_soap_parse_int(leaseduration_str, &leaseduration_value) != 0)" in add_port
