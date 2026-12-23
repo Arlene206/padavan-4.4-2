@@ -28,10 +28,14 @@ assert "if (ferror(f) && scan_error == 0)" in PORT
 assert "if (fclose(f) != 0 && scan_error == 0)" in PORT
 assert 'strstr(line, "local_address") == NULL' in PORT
 assert "miniupnpd_procfs_parse_socket_line(line, &local_addr" in PORT
-assert "strchr(line, '\\\\n') == NULL && !feof(f)" in PORT
+assert "strchr(line, '\\n') == NULL && !feof(f)" in PORT
 assert "scan_error != 0" in PORT and "errno = scan_error;" in PORT
 assert "strlen(address_text) != 8" in PROC_POLICY
 assert "strlen(port_text) != 4" in PROC_POLICY
+assert "line[consumed] != '\\0'" in PROC_POLICY
+assert "[0] = (unsigned char)octets[0]" in PROC_POLICY
+assert "[3] = (unsigned char)octets[3]" in PROC_POLICY
+assert "line[0] == '\\0'" in PORT
 assert "line[consumed]" in PROC_POLICY
 assert "test_malformed_and_truncated_rows_fail_closed" in PROC_TEST
 assert "test_wildcard_udp_endpoint" in PROC_TEST

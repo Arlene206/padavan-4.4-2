@@ -117,11 +117,11 @@ port_in_use(const char *if_name,
 			struct in_addr local_addr;
 			unsigned tmp_port;
 
-			if (strchr(line, '\\n') == NULL && !feof(f)) {
+			if (strchr(line, '\n') == NULL && !feof(f)) {
 				scan_error = EOVERFLOW;
 				break;
 			}
-			if (line[0] == '\\n' || line[0] == '\\0')
+			if (line[0] == '\n' || line[0] == '\0')
 				continue;
 			if (miniupnpd_procfs_parse_socket_line(line, &local_addr,
 			                                       &tmp_port) != 0) {

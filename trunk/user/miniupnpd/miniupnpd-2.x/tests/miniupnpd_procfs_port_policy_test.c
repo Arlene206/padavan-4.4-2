@@ -12,7 +12,7 @@ test_ipv4_tcp_endpoint(void)
 	unsigned int port;
 
 	assert(miniupnpd_procfs_parse_socket_line(
-		"  0: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000 1000 0 123\\n",
+		"  0: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000 1000 0 123\n",
 		&addr, &port) == 0);
 	assert(port == 8080);
 	assert(addr.s_addr == inet_addr("127.0.0.1"));
@@ -37,12 +37,12 @@ test_malformed_and_truncated_rows_fail_closed(void)
 	struct in_addr addr;
 	unsigned int port;
 	const char *bad_rows[] = {
-		"not a procfs row\\n",
-		"  0: 0100007:1F90 00000000:0000 0A\\n",
-		"  0: 0100007F:1F9 00000000:0000 0A\\n",
-		"  0: 0100007F:1F900 00000000:0000 0A\\n",
-		"  0: 0100007F:GGGG 00000000:0000 0A\\n",
-		"  0: 0100007F:FFFFZ 00000000:0000 0A\\n"
+		"not a procfs row\n",
+		"  0: 0100007:1F90 00000000:0000 0A\n",
+		"  0: 0100007F:1F9 00000000:0000 0A\n",
+		"  0: 0100007F:1F900 00000000:0000 0A\n",
+		"  0: 0100007F:GGGG 00000000:0000 0A\n",
+		"  0: 0100007F:FFFFZ 00000000:0000 0A\n"
 	};
 	size_t i;
 

@@ -29,7 +29,7 @@ miniupnpd_procfs_parse_socket_line(const char *line,
 	if (sscanf(line, "%*d: %8[0-9A-Fa-f]:%4[0-9A-Fa-f]%n",
 	           address_text, port_text, &consumed) != 2 ||
 	    strlen(address_text) != 8 || strlen(port_text) != 4 ||
-	    (line[consumed] != '\\0' &&
+	    (line[consumed] != '\0' &&
 	     !isspace((unsigned char)line[consumed]))) {
 		errno = EIO;
 		return -1;
@@ -37,7 +37,7 @@ miniupnpd_procfs_parse_socket_line(const char *line,
 
 	errno = 0;
 	port = strtoul(port_text, &end, 16);
-	if (errno != 0 || end == port_text || *end != '\\0' || port > 65535UL) {
+	if (errno != 0 || end == port_text || *end != '\0' || port > 65535UL) {
 		errno = EIO;
 		return -1;
 	}
@@ -47,10 +47,10 @@ miniupnpd_procfs_parse_socket_line(const char *line,
 		return -1;
 	}
 
-	((unsigned char *)&local_addr->s_addr)[0] = (unsigned char)octets[3];
-	((unsigned char *)&local_addr->s_addr)[1] = (unsigned char)octets[2];
-	((unsigned char *)&local_addr->s_addr)[2] = (unsigned char)octets[1];
-	((unsigned char *)&local_addr->s_addr)[3] = (unsigned char)octets[0];
+	((unsigned char *)&local_addr->s_addr)[0] = (unsigned char)octets[0];
+	((unsigned char *)&local_addr->s_addr)[1] = (unsigned char)octets[1];
+	((unsigned char *)&local_addr->s_addr)[2] = (unsigned char)octets[2];
+	((unsigned char *)&local_addr->s_addr)[3] = (unsigned char)octets[3];
 	*local_port = (unsigned int)port;
 	return 0;
 }

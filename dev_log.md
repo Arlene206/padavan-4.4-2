@@ -1,3 +1,10 @@
+## 2026-12-23 — Correct procfs parser byte order and generated escapes
+
+- Post-commit review found the initial procfs slice had doubled C newline/NUL escapes in the scanner/helper/test and doubled shell continuation slashes in the workflow. It also assigned decoded IPv4 octets in reverse memory order.
+- Corrected character constants and CI command continuations, restored the expected network-memory byte order for `struct in_addr`, and extended the checker to guard the exact byte layout and NUL/newline handling. Earlier exact-head results are superseded; validate this corrected SHA.
+
+---
+
 ## 2026-12-23 — Fail closed on malformed Linux procfs socket rows
 
 - The Linux `port_in_use()` scan previously ignored any line that did not match its loose `sscanf` format. A truncated or malformed socket row could therefore be silently treated as an empty/available port table.
