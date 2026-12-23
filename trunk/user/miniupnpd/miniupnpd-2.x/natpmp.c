@@ -274,11 +274,15 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 	unsigned char resp[32];	/* response udp packet */
 	int resplen;
 	int n = len;
-	char senderaddrstr[16];
+	int address_errno;
+	char senderaddrstr[16] = { 0 };
 
 	if(!inet_ntop(AF_INET, &senderaddr->sin_addr,
 			senderaddrstr, sizeof(senderaddrstr))) {
-		syslog(LOG_ERR, "inet_ntop(natpmp): %m");
+		address_errno = errno ? errno : EIO;
+		syslog(LOG_ERR, "inet_ntop(natpmp): %s", strerror(address_errno));
+		errno = address_errno;
+		return;
 	}
 
 	syslog(LOG_INFO, "NAT-PMP request received from %s:%hu %dbytes",

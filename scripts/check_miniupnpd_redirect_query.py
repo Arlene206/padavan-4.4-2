@@ -87,6 +87,18 @@ assert "((iport == 0) || ((iport == iport2) && (proto == proto2)))" not in nat_d
 assert "miniupnpd_natpmp_delete_mapping_matches" in POLICY
 assert "miniupnpd_natpmp_delete_mapping_is_owned" in POLICY
 assert "miniupnpd_natpmp_description_is_owned(desc)" in nat_delete_scan_compact
+
+# inet_ntop() failure must not fall through and read/log the uninitialized
+# sender address or use it as a firewall mapping destination.
+natpmp_handler = function_body(NATPMP, "ProcessIncomingNATPMPPacket(")
+assert "char senderaddrstr[16] = { 0 };" in natpmp_handler
+inet_ntop_at = natpmp_handler.index("if(!inet_ntop(AF_INET")
+request_log_at = natpmp_handler.index('syslog(LOG_INFO, "NAT-PMP request received from')
+inet_ntop_failure = natpmp_handler[inet_ntop_at:request_log_at]
+assert "address_errno = errno ? errno : EIO;" in inet_ntop_failure
+assert "errno = address_errno;" in inet_ntop_failure
+assert "return;" in inet_ntop_failure
+
 assert "miniupnpd_natpmp_description_is_owned" in POLICY
 description_lookup = nat_delete_scan.index("lookup_result = get_redirect_rule_by_index(")
 description_init = nat_delete_scan.rfind("desc[0] = '\\0';", 0, description_lookup)

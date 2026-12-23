@@ -1,3 +1,14 @@
+## 2026-12-23 NAT-PMP source address conversion failure
+
+- Parent main: `020b57fbbeccbf1300ea65e3c0195b621b7830d2`; this atomic source/checker commit: THIS COMMIT.
+- Found that `ProcessIncomingNATPMPPacket()` logged an `inet_ntop(AF_INET, ...)` failure but continued to log and compare `senderaddrstr`. On that failure path the stack buffer was uninitialized, so diagnostics and later mapping decisions could read indeterminate bytes.
+- The address buffer is now initialized; conversion failure is normalized to errno (EIO fallback), logged safely, restored after logging, and causes the datagram to be dropped before any string use or firewall operation.
+- Extended the NAT-PMP source checker to require the early return and error preservation. This exceptional system-library failure is enforced by the source-contract checker rather than a fake unit test.
+- Exact Actions for parent `020b57fbbeccbf1300ea65e3c0195b621b7830d2` were still running at last poll: config #51395490708, nft callback #51395490823, HTTPD #51395490866, XY-C1 #51395490787 and NVRAM #51395490763; AI handoff and network/lease text safety passed.
+- Next: inspect exact Actions for THIS COMMIT, repair any real checker/build regression, and continue independent protocol/backend review while long firmware jobs are pending.
+
+---
+
 ## 2026-12-23 NAT-PMP optional description initialization
 
 - Parent main: `7c8d961d92101caa23abaef722e2d88960447e41`; this atomic source/test/checker commit: THIS COMMIT.
