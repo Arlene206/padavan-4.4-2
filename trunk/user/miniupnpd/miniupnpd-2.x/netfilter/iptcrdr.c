@@ -1344,7 +1344,6 @@ get_masquerade_target(unsigned short port)
 /* iptc_init_verify_and_append()
  * return 0 on success, -1 on failure */
 static int
-static int
 iptc_init_verify_and_append(const char * table,
                             const char * miniupnpd_chain,
                             struct ipt_entry * e,

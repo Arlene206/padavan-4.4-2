@@ -1,3 +1,13 @@
+## 2026-12-24 接力更新（修正 IPTC helper 编译阻断）
+
+- 父提交：6eb2e32c9e4aedab7150c2cc6d30447146d498de；本次修正提交：THIS COMMIT。
+- 发现父提交在 iptc_init_verify_and_append() 前生成了连续两个 static int，属于生产 C 文件语法错误。之前的 Python/ASan harness 只抽取 helper 函数体单独编译，因此漏掉声明前缀问题；父 SHA config-stability 虽 PASS，不能据此证明整个 IPTC 后端可编译。
+- 已移除重复 static int，并把“不允许重复声明”加入 scripts/check_miniupnpd_iptables_errno.py。该 checker 已在 config-stability workflow 中运行。
+- 父 SHA 6eb2e32c... exact Actions：miniupnpd config #51383059311 PASS；process inventory #51383059279 PASS；HTTPD #51383059328 PASS；XY-C1 #51383059359 与 NVRAM #51383059295 当时仍运行中，需回查最终状态。
+- 下一项第一任务：立即检查本次修正 SHA 的 exact push Actions，尤其 XY-C1 firmware 是否捕获/通过生产 netfilter 编译；FAIL 按 job log 修复。随后可回到 NAT-PMP renewal add-failure old-mapping restore 的独立实现与失败回归。
+- 冻结备份 backup/pre-plugin-overhaul-2026-11-14：72f4f157a084f8184b9597ca5bf334b8080e5807，保持未写入。
+
+---
 ## 2026-12-24 接力更新（NAT-PMP 租约续期）
 
 - 父提交：`f6334378115df856d736f33fd6ec2b7cca4d39b0`；本次原子提交：THIS COMMIT。

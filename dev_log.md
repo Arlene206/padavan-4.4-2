@@ -1,3 +1,10 @@
+## 2026-12-24 — Remove duplicated IPTC append-helper declaration
+
+- Review of main at 6eb2e32c9e4aedab7150c2cc6d30447146d498de found two consecutive `static int` declarations before `iptc_init_verify_and_append()`. The production C file would not compile; the previous Python/ASan harness missed it because it extracts and compiles only the function body.
+- Removed the duplicate declaration and extended the existing IPTC errno source checker to assert the production declaration has exactly one return-type prefix. The config-stability workflow already invokes this checker.
+- Parent exact-head Actions: config-stability #51383059311 PASS; process inventory #51383059279 PASS; HTTPD #51383059328 PASS; XY-C1 #51383059359 and NVRAM #51383059295 were still in progress at last poll. New SHA validation remains pending. No local full firmware build is claimed.
+
+---
 ## 2026-12-24 — Preserve requested NAT-PMP lease expiry during renewal
 
 - `ProcessIncomingNATPMPPacket()` computed a fresh expiry from the requested lifetime before replacing an existing same-client mapping, but the subsequent `get_redirect_rule()` lookup also wrote its old expiry through `&timestamp`. The replacement therefore reused the old deadline and could make a successful renewal expire at its previous time.
