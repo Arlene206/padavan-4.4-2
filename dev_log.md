@@ -1,3 +1,31 @@
+## 2026-12-23 — PID 1 deferred retry fallback when ITIMER_REAL setup fails
+
+- Fixed a liveness gap in `init_schedule_alarm_earliest()`: failed `getitimer()`/`setitimer()` previously only logged, leaving PID 1 able to sleep indefinitely in `sigsuspend()` with deferred mdev/hotplug work pending.
+- Added a normal-context earliest-deadline fallback. While idle, PID 1 uses interruptible one-second polling, ticks only after a completed wait, and raises the normal `alarm_pending` event at expiry; any actual SIGALRM clears the fallback because it services the shared retry queue.
+- Added GNU89 policy tests for invalid/zero inputs, retaining the earliest of multiple failed deadlines, countdown/expiry, and clearing. Source checker asserts scheduling failure, bounded polling, event publication and real-alarm reset integration.
+- Parent: `71f06b98cf6aabf762e741858212d6b4696b513a`; source commit: `789091c97af1b6feeb799ccc0273ba810a849e88`.
+- Exact PID1 regression #51338933633 PASS (ASan/UBSan compile+run and source checker). XY-C1 #51338933670 / job #158604922529 on the same production-source SHA remained at Build; TRX/artifact pending at checkpoint. No local build or hardware test.
+
+---
+
+## 2026-12-23 — Close libudns DBDC mirror download and firmware verification
+
+- DBDC run #51337091842 on source `9d1ebd691300d2998371d7169b1b6c2e38af3439` completed SUCCESS after the Debian orig-source mirror repair.
+- Both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 passed the archive+SHA-256 preflight, firmware cross-build, RC/TRX verification and artifact upload. Artifacts: #17665196519 (18,468,714 bytes) and #17664272648 (21,587,252 bytes).
+- DBDC L3 is verified for these two board variants on that source SHA only; no router L4 claim.
+- The 789 PID1 source change does not modify the DBDC package/build inputs. The DBDC result is therefore retained as a component-specific verified baseline.
+
+---
+
+## 2026-12-23 — Require the USB modeswitch message-allocation helper in CI trigger contract
+
+- The workflow push and pull-request path filters already listed `usb_modeswitch_message_alloc_policy.h`, and the Makefile listed it as a dependency, but the source checker’s required-path set omitted it. Removing it from both event filters would not have failed the checker.
+- Added the omitted header to the required path set; the checker already requires push and pull_request path sets to be identical.
+- Parent `789091c97af1b6feeb799ccc0273ba810a849e88`; commit `cdf4d8dea1f0f860f840c762ca2460b49638a563`.
+- Exact USB modeswitch workflow #51339826747 PASS: production syntax compile, GNU89 ASan/UBSan boundary regression, wrapper syntax and parser/CI trigger contract. HTTPD security #51339826663 PASS.
+
+---
+
 ## 2026-12-23 — Repair libudns mirror resilience and restore cross-session handoff contract
 
 - DBDC run #51334953131 on `7b49d79d1ae12b2f0d57abb5c24a8619cc19dedc` showed that switching to the original upstream HTTPS URL did not eliminate the JCG-Q10Pro connection-reset failure; the OpenWrt mirrors then returned 404. Replaced the package archive name with Debian's orig-source filename and added MIT + Debian mirrors while preserving the original upstream SHA-256 pin.
