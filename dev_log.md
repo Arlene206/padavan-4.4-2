@@ -1,3 +1,11 @@
+## 2026-12-23 — Restore the end-of-session handoff checkpoint required by CI
+
+- The AI handoff workflow for parent `a850159131e5039b0e9246de1e6926acbab77678` failed because `SESSION_HANDOFF.md` omitted the exact required `Before context exhaustion` checkpoint phrase. The mandatory checkpoint heading and primary phrase are present; restore the final checkpoint requirement without changing source files.
+- Frozen backup verified unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact-parent push Actions observed during this check: MiniUPnP NFQUEUE SSDP packet framing regression: completed/success (#51428828743); MiniUPnP select descriptor bounds regression: completed/success (#51428828686); MiniUPnP options parser whitespace and pointer safety: completed/success (#51428829197); MiniUPnP SSDP M-SEARCH header bounds regression: completed/success (#51428828943); MiniUPnP network and lease text input safety: completed/success (#51428828744); MiniUPnP UDP datagram receive framing regression: completed/success (#51428828862); 802.1x event-loop, descriptor and RADIUS safety: completed/success (#51428828725); AI handoff documentation contract: completed/success (#51428828750)
+- THIS COMMIT.
+
+---
 ## 2026-12-23 — Complete the cross-session context-exhaustion handoff rule
 
 - The first correction of the AI handoff validator failure added the required checkpoint-conditional sentence, but exact-head run #51428464235 then exposed a second literal contract: `SESSION_HANDOFF.md` must contain `Before context exhaustion`. Added the explicit execution-and-handoff requirement rather than treating the checkpoint as docs-only.
