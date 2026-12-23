@@ -1,3 +1,12 @@
+## 2026-12-23 — Reject malformed multi-external LAN IPv4 configuration
+
+- `parselanaddr()` had an external-address token loop that tested the first token byte instead of the current byte, so it consumed the rest of the option value. More importantly, an overlong or malformed explicit external IPv4 only printed a diagnostic and still returned success; callers then inserted a LAN record whose external address remained `INADDR_ANY`. The parser now reads exactly one token, bounds-checks it, rejects invalid IPv4 and unexpected trailing tokens, while preserving the supported no-external-address case.
+- Added a GNU89 ASan/UBSan regression that compiles the production parser and exercises valid, absent, malformed, oversized, trailing-token and high-bit inputs. Added a source contract and both scripts to the MiniUPnP config workflow filters and steps.
+- Previous NAT-PMP response regression exact-head checks on `fa3169ffa211af472c8304d7f00a6a0a70fd64d6`: MiniUPnP config #51439220737 PASS and NFQUEUE SSDP #51439220751 PASS. XY-C1 firmware validation for production source `e3c94793bc1f539097b25a4505f5aba5cb34012d` remained pending at last observation; this parser correction is independent. No firmware artifact or physical-router test is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject zero external IPv4 in multi-LAN NAT-PMP responses
 
 - In `MULTIPLE_EXTERNAL_IP`, `parselanaddr()` zero-initializes each LAN record; an omitted or invalid external address can therefore leave `ext_ip_addr` as `INADDR_ANY`. The response helper previously treated a matching subnet as success and copied that zero address. It now returns NAT-PMP Network Failure with a cleared address when the matching LAN record has no usable external IPv4.

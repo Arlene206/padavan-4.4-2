@@ -35,6 +35,8 @@ on:
       - "trunk/user/rc/src/miniupnpd_firewall_restart_policy.h"
       - "trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c"
+      - "scripts/test_miniupnpd_lanaddr_parser.py"
+      - "scripts/check_miniupnpd_lanaddr_parser.py"
       - "scripts/check_miniupnpd_shutdown_status.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/daemonize.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_pidfile_policy_test.c"
@@ -389,6 +391,10 @@ jobs:
         run: python3 scripts/test_miniupnpd_natpmp_public_address.py
       - name: Verify NAT-PMP public-address fail-closed handling
         run: python3 scripts/check_miniupnpd_natpmp_public_address.py
+      - name: Compile and run multi-external LAN address parser regression
+        run: python3 scripts/test_miniupnpd_lanaddr_parser.py
+      - name: Verify multi-external LAN address parser fail-closed contract
+        run: python3 scripts/check_miniupnpd_lanaddr_parser.py
       - name: Compile and run production conntrack reply attribute callback regression
         run: python3 scripts/test_miniupnpd_nfct_reply.py
       - name: Verify PCP PEER conntrack lookup fail-closed semantics

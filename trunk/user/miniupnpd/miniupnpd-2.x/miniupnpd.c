@@ -1003,21 +1003,26 @@ parselanaddr(struct lan_addr_s * lan_addr, const char * str)
 	}
 #ifdef MULTIPLE_EXTERNAL_IP
 	/* skip spaces */
-	while(*p && isspace(*p))
+	while(*p && isspace((unsigned char)*p))
 		p++;
 	if(*p) {
-		/* parse the exteral ip address to associate with this subnet */
+		/* parse exactly one external IPv4 address for this LAN subnet */
 		n = 0;
-		while(p[n] && !isspace(*p))
+		while(p[n] && !isspace((unsigned char)p[n]))
 			n++;
-		if(n<=15) {
-			memcpy(lan_addr->ext_ip_str, p, n);
-			lan_addr->ext_ip_str[n] = '\0';
-			if(!inet_aton(lan_addr->ext_ip_str, &lan_addr->ext_ip_addr)) {
-				/* error */
-				fprintf(stderr, "Error parsing address : %s\n", lan_addr->ext_ip_str);
-			}
+		if(n > (int)sizeof(lan_addr->ext_ip_str) - 1)
+			goto parselan_error;
+		memcpy(lan_addr->ext_ip_str, p, n);
+		lan_addr->ext_ip_str[n] = '\0';
+		if(!inet_aton(lan_addr->ext_ip_str, &lan_addr->ext_ip_addr)) {
+			fprintf(stderr, "Error parsing address : %s\n", lan_addr->ext_ip_str);
+			goto parselan_error;
 		}
+		p += n;
+		while(*p && isspace((unsigned char)*p))
+			p++;
+		if(*p)
+			goto parselan_error;
 	}
 #endif
 #ifdef ENABLE_IPV6
