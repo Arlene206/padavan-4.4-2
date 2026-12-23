@@ -21,6 +21,21 @@ WORKFLOW = (ROOT / ".github/workflows/miniupnpd-config-stability.yml").read_text
 MAKE_NFT = (BASE / "Makefile.linux_nft").read_text()
 MAKE_IPT = (BASE / "Makefile.linux").read_text()
 
+def function_body(source, signature):
+    """Return one C function including its outer braces."""
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+    for offset in range(opening, len(source)):
+        if source[offset] == "{":
+            depth += 1
+        elif source[offset] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[start:offset + 1]
+    raise ValueError("unterminated C function: " + signature)
+
+
 assert "MINIUPNPD_PORT_PROBE_UNKNOWN" in POLICY
 assert "return result < 0 && query_errno != ENOENT;" in POLICY
 assert "query_errno != 0" not in POLICY

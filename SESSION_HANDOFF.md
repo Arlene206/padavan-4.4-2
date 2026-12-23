@@ -1,3 +1,13 @@
+## 2026-12-23 NAT-PMP deletion executor checker utility
+
+- Parent main: `dd6d486b523b2bce1a60698af190f55d7ff234d7`; this checker-only correction: THIS COMMIT.
+- Exact parent MiniUPnP config run #51393735661 passed the prior C regression suite but failed the new source checker with `NameError: function_body is not defined`. The redirect-query checker had no C-function extraction helper; the newly added executor/callback assertions referenced one.
+- Added a small brace-balanced C function extractor and retained the checks for the production NAT-PMP delete callback, full-plan iteration, first-error preservation and the injected three-entry regression. No production C failure was reported.
+- The immediately preceding checker correction `e6df6552ba3c64bdc107cff09ec2961abdf34031` was being rerun; its config workflow state at handoff: #51393487861 completed/success.
+- Next: require exact-SHA MiniUPnP config to PASS; then inspect full repo Actions and continue RFC 6886 deletion-scope hardening.
+
+---
+
 ## 2026-12-23 NAT-PMP partial delete completion
 
 - Parent main: `e6df6552ba3c64bdc107cff09ec2961abdf34031`; this atomic policy/source/test/checker update: THIS COMMIT.
