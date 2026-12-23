@@ -465,9 +465,12 @@ reload_from_lease_file()
 		}
 		rhost = NULL;
 		r = upnp_redirect(rhost, eport, iaddr, iport, proto, desc, leaseduration);
-		if(r == -1) {
-			syslog(LOG_ERR, "Failed to redirect %hu -> %s:%hu protocol %s",
-			       eport, iaddr, iport, proto);
+		if (miniupnpd_lease_replay_should_abort(r)) {
+			saved_errno = errno ? errno : EIO;
+			syslog(LOG_ERR,
+			       "Failed to restore lease %hu -> %s:%hu protocol %s; retaining previous lease snapshot: %s",
+			       eport, iaddr, iport, proto, strerror(saved_errno));
+			goto replay_failed;
 		} else if(r == -2) {
 			/* Preserve the original file unless every re-append succeeds. */
 			if (lease_file_add(eport, iaddr, iport, proto_atoi(proto),

@@ -1,3 +1,16 @@
+## 2026-12-23 Lease replay: retain the last complete snapshot on backend failure
+
+- Parent main: `4fd67086f8d36c1b0bed0bd0e6a72f5b8a52a8d4`; this atomic commit: THIS COMMIT.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- Confirmed exact-head nft callback run `#51388354462` PASS, including the full native `make -f Makefile.linux_nft miniupnpd` build, GNU89 builder regression and callback source checker. MiniUPnP atomic config run `#51388354745`, HTTPD `#51388355289`, process inventory `#51388354565`, and AI handoff `#51388354911` also completed PASS on parent SHA. NVRAM `#51388354710` and XY-C1 firmware `#51388354608` were still running at last poll.
+- Found a lease-replay data-loss defect: `reload_from_lease_file()` logged `upnp_redirect() == -1` (backend/restore failure) but continued and published the newly staged lease file. Because the stage starts empty, the failed entry and any later records were dropped from the persistent snapshot. A transient firewall/netlink failure could therefore permanently lose a valid lease.
+- Replay now treats only result `-1` as a backend failure: capture errno (fallback EIO), abort/discard staging, and keep the original complete lease file. Known return codes `-2` (already redirected), `-3` (permission rejected), and `-4` (port occupied) retain their established pruning/handling behavior.
+- Added a GNU89 policy regression for all five result classes and source-checker assertions for the error capture + abort-before-publish contract. Existing config-stability workflow already includes both test and checker paths/steps.
+- Native policy test and exact Actions for THIS COMMIT remain to be checked; no claims about firmware runtime are made.
+- Next: inspect exact-SHA MiniUPnP config regression and run exact-SHA XY-C1/NVRAM final states; repair genuine failures. Continue lease/firewall cross-table review only where new evidence exists.
+
+---
+
 ## 2026-12-23 Live checkpoint — nft rule-builder NULL errno
 
 - Parent main: `bdc20720bb4fafa80e03022273ff0d13f5396cd5`; this atomic commit: THIS COMMIT.

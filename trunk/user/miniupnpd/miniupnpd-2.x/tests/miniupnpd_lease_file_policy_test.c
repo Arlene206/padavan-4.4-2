@@ -478,6 +478,17 @@ test_lease_replay_publish_syncs_rewritten_stage_path(void)
 	assert(rmdir(directory) == 0);
 }
 
+
+static void
+test_lease_replay_aborts_only_on_backend_failure(void)
+{
+	assert(miniupnpd_lease_replay_should_abort(-1));
+	assert(!miniupnpd_lease_replay_should_abort(0));
+	assert(!miniupnpd_lease_replay_should_abort(-2));
+	assert(!miniupnpd_lease_replay_should_abort(-3));
+	assert(!miniupnpd_lease_replay_should_abort(-4));
+}
+
 int
 main(void)
 {
@@ -496,6 +507,7 @@ main(void)
 	test_lease_replay_stage_abort_preserves_original();
 	test_lease_replay_publish_syncs_rewritten_stage_path();
 	test_lease_replay_stage_rejects_invalid_paths();
+	test_lease_replay_aborts_only_on_backend_failure();
 	puts("MiniUPnP lease-file record serialization policy: PASS");
 	return 0;
 }

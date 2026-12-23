@@ -13,6 +13,18 @@
 
 #define MINIUPNPD_LEASE_RECORD_DESCRIPTION_MAX 63
 
+
+/*
+ * A transient backend failure while restoring a lease must abort the staged
+ * replay. Keep the old complete snapshot so a later retry can restore it.
+ * Known policy/conflict results remain eligible for pruning.
+ */
+static inline int
+miniupnpd_lease_replay_should_abort(int redirect_result)
+{
+	return redirect_result == -1;
+}
+
 /* During replay, every lease mutation must target the staged snapshot rather
  * than the original file being read. */
 static inline const char *

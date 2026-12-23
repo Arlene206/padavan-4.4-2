@@ -32,6 +32,16 @@ error_branch = replay.split(
     "if (line_status == MINIUPNPD_TEXT_LINE_ERROR)", 1
 )[1].split("\n\t\t}", 1)[0]
 append_at = replay.index("lease_file_add(eport, iaddr, iport, proto_atoi(proto)")
+
+backend_failure_at = replay.index(
+    "if (miniupnpd_lease_replay_should_abort(r))"
+)
+backend_failure = replay[backend_failure_at:replay.index("} else if(r == -2)", backend_failure_at)]
+assert "saved_errno = errno ? errno : EIO;" in backend_failure
+assert "goto replay_failed;" in backend_failure
+assert backend_failure_at < replay.index("lease_file_replay_stage_publish(")
+assert "return redirect_result == -1;" in " ".join(POLICY.split())
+
 append_error = replay[append_at:replay.index("\n\t\t}", append_at)]
 publish_at = replay.index("miniupnpd_lease_replay_stage_publish(")
 return_at = replay.index("return 0;", publish_at)
