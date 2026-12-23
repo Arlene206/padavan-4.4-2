@@ -103,7 +103,8 @@ details = REDIRECT[details_start:details_end]
 details_lookup = details.index("lookup_result = get_redirect_rule_by_index(")
 details_errno = details.index("lookup_errno = errno;", details_lookup)
 details_check = details.index("miniupnpd_redirect_query_is_backend_error(", details_errno)
-assert details.index("errno = 0;", details_lookup) < details_lookup < details_errno < details_check
+details_errno_reset = details.index("errno = 0;")
+assert details_errno_reset < details_lookup < details_errno < details_check
 assert "Ruleset incomplete after %d entries:" in details
 assert "lookup_errno ? lookup_errno : EIO" in details
 assert "strerror(error_number)" in details
