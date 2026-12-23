@@ -40,6 +40,7 @@
 #include "nftnlrdr_misc.h"
 #include "../netfilter/iptcrdr_capacity_policy.h"
 #include "nftnlrdr_output_policy.h"
+#include "nftnlrdr_lookup_policy.h"
 
 #ifdef DEBUG
 #define d_printf(x) do { printf x; } while (0)
@@ -354,7 +355,6 @@ get_nat_redirect_rule(const char * nat_chain_name, const char * ifname,
 	rule_t *p;
 	struct in_addr addr;
 	char *addr_str;
-	UNUSED(nat_chain_name);
 	UNUSED(ifname);
 	UNUSED(timestamp);
 	UNUSED(packets);
@@ -364,25 +364,30 @@ get_nat_redirect_rule(const char * nat_chain_name, const char * ifname,
 	reflesh_nft_cache(NFPROTO_IPV4);
 
 	LIST_FOREACH(p, &head, entry) {
-		if (p->proto == proto &&
-		    p->eport == eport) {
-			if (iaddr != NULL) {
-				addr.s_addr = p->iaddr;
-				addr_str = inet_ntoa(addr);
-				miniupnpd_nft_copy_output_text(iaddr, iaddrlen, addr_str);
-			}
-			if (p->rhost && rhost) {
-				addr.s_addr = p->rhost;
-				addr_str = inet_ntoa(addr);
-				miniupnpd_nft_copy_output_text(rhost, rhostlen, addr_str);
+		if (!miniupnpd_nft_redirect_rule_matches(
+				p->table, nat_chain_name,
+				p->chain, miniupnpd_nft_nat_chain,
+				p->type, RULE_NAT,
+				p->nat_type, NFT_NAT_DNAT,
+				p->proto, proto,
+				p->eport, eport))
+			continue;
 
-			}
-			if (desc != NULL && p->desc) {
-				miniupnpd_nft_copy_output_text(desc, desclen, p->desc);
-			}
-			*iport = p->iport;
-			return 0;
+		if (iaddr != NULL) {
+			addr.s_addr = p->iaddr;
+			addr_str = inet_ntoa(addr);
+			miniupnpd_nft_copy_output_text(iaddr, iaddrlen, addr_str);
 		}
+		if (p->rhost && rhost) {
+			addr.s_addr = p->rhost;
+			addr_str = inet_ntoa(addr);
+			miniupnpd_nft_copy_output_text(rhost, rhostlen, addr_str);
+		}
+		if (desc != NULL && p->desc) {
+			miniupnpd_nft_copy_output_text(desc, desclen, p->desc);
+		}
+		*iport = p->iport;
+		return 0;
 	}
 
 	return -1;

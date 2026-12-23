@@ -24,6 +24,7 @@ def function_body(source, signature):
 
 
 assert '#include "nftnlrdr_output_policy.h"' in SOURCE
+assert '#include "nftnlrdr_lookup_policy.h"' in SOURCE
 policy = " ".join(POLICY.split())
 assert "destination_length <= 0" in policy
 assert "destination[destination_length - 1] = '\\0';" in policy
@@ -37,6 +38,12 @@ for name in ("get_peer_rule_by_index", "get_redirect_rule_by_index"):
 nat = " ".join(function_body(
     SOURCE, "get_nat_redirect_rule(const char * nat_chain_name, const char * ifname,"
 ).split())
+assert "miniupnpd_nft_redirect_rule_matches(" in nat
+assert "p->table, nat_chain_name" in nat
+assert "p->chain, miniupnpd_nft_nat_chain" in nat
+assert "p->type, RULE_NAT" in nat
+assert "p->nat_type, NFT_NAT_DNAT" in nat
+assert "UNUSED(nat_chain_name)" not in nat
 assert "miniupnpd_nft_copy_output_text(iaddr, iaddrlen, addr_str)" in nat
 assert "miniupnpd_nft_copy_output_text(rhost, rhostlen, addr_str)" in nat
 assert "miniupnpd_nft_copy_output_text(desc, desclen, p->desc)" in nat
