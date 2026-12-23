@@ -540,6 +540,9 @@ get_redirect_rule_by_index(int index,
 /* get_peer_rule_by_index()
  * return -1 when the rule was not found */
 int
+/* get_peer_rule_by_index()
+ * return -1 when the rule was not found */
+int
 get_peer_rule_by_index(int index,
                            char * ifname, unsigned short * eport,
                            char * iaddr, int iaddrlen, unsigned short * iport,
@@ -550,6 +553,7 @@ get_peer_rule_by_index(int index,
 {
 	int r = -1;
 	int i = 0;
+	int lookup_errno = 0;
 	IPTC_HANDLE h;
 	const struct ipt_entry * e;
 	const struct ipt_entry_target * target;
@@ -557,27 +561,33 @@ get_peer_rule_by_index(int index,
 	const struct ipt_entry_match *match;
 	UNUSED(ifname);
 
+	errno = 0;
 	h = iptc_init("nat");
 	if(!h)
 	{
+		lookup_errno = errno ? errno : EIO;
 		syslog(LOG_ERR, "%s() : iptc_init() failed : %s",
-		       "get_peer_rule_by_index", iptc_strerror(errno));
+		       "get_peer_rule_by_index", iptc_strerror(lookup_errno));
+		errno = lookup_errno;
 		return -1;
 	}
+	errno = 0;
 	if(!iptc_is_chain(miniupnpd_nat_postrouting_chain, h))
 	{
+		lookup_errno = errno ? errno : ENOENT;
 		syslog(LOG_ERR, "chain %s not found", miniupnpd_nat_postrouting_chain);
 	}
 	else
 	{
+		errno = 0;
 #ifdef IPTABLES_143
 		for(e = iptc_first_rule(miniupnpd_nat_postrouting_chain, h);
 		    e;
-			e = iptc_next_rule(e, h))
+		    e = iptc_next_rule(e, h))
 #else
 		for(e = iptc_first_rule(miniupnpd_nat_postrouting_chain, &h);
 		    e;
-			e = iptc_next_rule(e, &h))
+		    e = iptc_next_rule(e, &h))
 #endif
 		{
 			if(i==index)
@@ -630,6 +640,8 @@ get_peer_rule_by_index(int index,
 			}
 			i++;
 		}
+		if (r < 0)
+			lookup_errno = errno ? errno : ENOENT;
 	}
 	if(h)
 #ifdef IPTABLES_143
@@ -637,6 +649,8 @@ get_peer_rule_by_index(int index,
 #else
 		iptc_free(&h);
 #endif
+	if (r < 0)
+		errno = lookup_errno ? lookup_errno : ENOENT;
 	return r;
 }
 

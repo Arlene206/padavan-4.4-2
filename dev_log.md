@@ -1,3 +1,12 @@
+## 2026-12-23 — Preserve PCP PEER deletion and lookup failures
+
+- `DeletePCPPeer()` previously returned after a failed firewall delete without changing the default PCP result code, so clients could receive PCP_SUCCESS even though their mapping remained. The indexed peer walk also treated every getter failure as an ordinary end-of-list.
+- The PCP peer delete path now checks errno-aware lookup results, maps backend-read failures to PCP_ERR_NETWORK_FAILURE and a clean miss to PCP_ERR_NO_RESOURCES. A failed `_upnp_delete_redir()` now sets an explicit result code and preserves the distinction between a missing rule and a backend failure; the index loop also guards integer overflow.
+- The legacy iptables `get_peer_rule_by_index()` now clears stale errno, reports failed table initialization as a concrete backend error, distinguishes a clean absent chain/index from errors, and restores lookup errno after logging and handle cleanup. Extended the existing libiptc source contract to cover this getter and the PCP caller; config-stability already runs that checker and builds both IPTC handle-API variants.
+- Exact-head Actions for the resulting commit are pending until the main push completes; no local compiler or router test is claimed.
+
+---
+
 ## 2026-12-23 — Fail closed when the external IPv4 interface cannot be resolved
 
 - `port_in_use()` previously replaced a failed `getifaddr()` lookup with 0.0.0.0 and continued its local-socket and firewall checks. That could classify a port as available even though the external interface address was unknown.

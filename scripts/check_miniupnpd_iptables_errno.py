@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptcrdr.c").read_text()
+PCP = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/miniupnpd-config-stability.yml").read_text()
 
 
@@ -30,5 +31,23 @@ for signature, last in (("get_nat_redirect_rule(", True),
     assert "errno = ENOENT;" in content
     assert content.index("errno = ENOENT;") < content.rindex("return r;")
 
+peer_getter = body("get_peer_rule_by_index(")
+assert peer_getter.index("errno = 0;") < peer_getter.index('iptc_init("nat")')
+assert "lookup_errno = errno ? errno : EIO;" in peer_getter
+assert "lookup_errno = errno ? errno : ENOENT;" in peer_getter
+assert "if (r < 0)" in peer_getter and "errno = lookup_errno ? lookup_errno : ENOENT;" in peer_getter
+assert peer_getter.index("lookup_errno = errno ? errno : ENOENT;") < peer_getter.index("iptc_free(")
+assert "if (r < 0)\\n\\t\\terrno = lookup_errno" not in peer_getter
+
+pcp_peer = PCP[PCP.index("static void DeletePCPPeer("):PCP.index("#endif /* PCP_PEER */", PCP.index("static void DeletePCPPeer("))]
+assert "lookup_result = get_peer_rule_by_index(" in pcp_peer
+assert "miniupnpd_redirect_query_is_backend_error(" in pcp_peer
+assert "PCP_ERR_NETWORK_FAILURE" in pcp_peer
+assert "PCP_ERR_NO_RESOURCES" in pcp_peer
+delete_failure = pcp_peer[pcp_peer.index("if (_upnp_delete_redir("):]
+assert "pcp_msg_info->result_code =" in delete_failure
+assert "strerror(delete_errno)" in delete_failure
+assert "index == INT_MAX" in pcp_peer
+
 assert "scripts/check_miniupnpd_iptables_errno.py" in WORKFLOW
-print("legacy libiptc redirect lookup errno contract: PASS")
+print("legacy libiptc redirect and PCP peer delete errno contracts: PASS")

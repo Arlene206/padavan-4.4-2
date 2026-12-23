@@ -56,6 +56,7 @@ POSSIBILITY OF SUCH DAMAGE.
 #include <string.h>
 #include <unistd.h>
 #include <errno.h>
+#include <limits.h>
 #include <string.h>
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -830,18 +831,14 @@ static void DeletePCPPeer(pcp_info_t *pcp_msg_info)
 	uint16_t rport = pcp_msg_info->peer_port;  /* private port */
 	uint8_t  proto = pcp_msg_info->protocol;
 	char rhost[INET6_ADDRSTRLEN];
-	int r = -1;
+	int index;
 
-	/* remove requested mappings for this client */
-	int index = 0;
+	/* remove the requested mapping for this client */
 	unsigned short eport2, iport2, rport2;
 	char iaddr2[INET6_ADDRSTRLEN], rhost2[INET6_ADDRSTRLEN];
 	int proto2;
 	char desc[64];
 	unsigned int timestamp;
-#if 0
-	int uid;
-#endif /* 0 */
 
 	if (pcp_msg_info->is_fw) {
 		pcp_msg_info->result_code = PCP_ERR_UNSUPP_OPCODE;
@@ -850,50 +847,56 @@ static void DeletePCPPeer(pcp_info_t *pcp_msg_info)
 
 	inet_n46top((struct in6_addr*)pcp_msg_info->peer_ip, rhost, sizeof(rhost));
 
-	for (index = 0 ;
-	     (!pcp_msg_info->is_fw &&
-	      get_peer_rule_by_index(index, 0,
-				     &eport2, iaddr2, sizeof(iaddr2),
-				     &iport2, &proto2,
-				     desc, sizeof(desc),
-				     rhost2, sizeof(rhost2), &rport2,
-				     &timestamp, 0, 0) >= 0)
-#if 0
-		     /* Some day if outbound pinholes are supported.. */
-		     ||
-		     (pcp_msg_info->is_fw &&
-		      (uid=upnp_get_pinhole_uid_by_index(index))>=0 &&
-		      upnp_get_pinhole_info((unsigned short)uid,
-					    rhost2, sizeof(rhost2), &rport2,
-					    iaddr2, sizeof(iaddr2), &iport2,
-					    &proto2, desc, sizeof(desc),
-					    &timestamp, NULL) >= 0)
-#endif /* 0 */
-		     ;
-	     index++)
+	for (index = 0; ; index++) {
+		int lookup_result;
+		int lookup_errno;
+
+		errno = 0;
+		lookup_result = get_peer_rule_by_index(index, 0,
+						       &eport2, iaddr2, sizeof(iaddr2),
+						       &iport2, &proto2,
+						       desc, sizeof(desc),
+						       rhost2, sizeof(rhost2), &rport2,
+						       &timestamp, 0, 0);
+		lookup_errno = errno;
+		if (lookup_result < 0) {
+			if (miniupnpd_redirect_query_is_backend_error(
+				    lookup_result, lookup_errno)) {
+				syslog(LOG_ERR, "PCP PEER: failed to read peer mapping table: %s",
+				       strerror(lookup_errno));
+				pcp_msg_info->result_code = PCP_ERR_NETWORK_FAILURE;
+			} else {
+				syslog(LOG_ERR, "PCP PEER: no matching peer mapping for internal port %hu",
+				       iport);
+				pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES;
+			}
+			return;
+		}
+
 		if((0 == strcmp(iaddr2, pcp_msg_info->mapped_str))
 		   && (0 == strcmp(rhost2, rhost))
 		   && (proto2==proto)
 		   && 0 == strcmp(desc, pcp_msg_info->desc)
 		   && (iport2==iport) && (rport2==rport)) {
-			if (!pcp_msg_info->is_fw)
-				r = _upnp_delete_redir(eport2, proto2);
-#if 0
-			else
-				r = upnp_delete_outboundpinhole(uid);
-#endif /* 0 */
-			if(r<0) {
-				syslog(LOG_ERR, "PCP PEER: failed to remove peer mapping");
+			errno = 0;
+			if (_upnp_delete_redir(eport2, proto2) < 0) {
+				int delete_errno = errno ? errno : EIO;
+				syslog(LOG_ERR, "PCP PEER: failed to remove peer mapping %hu/%d: %s",
+				       eport2, proto2, strerror(delete_errno));
+				pcp_msg_info->result_code =
+					miniupnpd_redirect_query_is_backend_error(-1, delete_errno) ?
+					PCP_ERR_NETWORK_FAILURE : PCP_ERR_NO_RESOURCES;
 			} else {
 				syslog(LOG_INFO, "PCP PEER: %s port %hu peer mapping removed",
 				       proto2==IPPROTO_TCP?"TCP":"UDP", eport2);
 			}
 			return;
 		}
-	if (r==-1) {
-		syslog(LOG_ERR, "PCP PEER: Failed to find PCP mapping internal port %hu, protocol %s",
-		       iport, (pcp_msg_info->protocol == IPPROTO_TCP)?"TCP":"UDP");
-		pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES;
+		if (index == INT_MAX) {
+			errno = EOVERFLOW;
+			pcp_msg_info->result_code = PCP_ERR_NETWORK_FAILURE;
+			return;
+		}
 	}
 }
 #endif /* PCP_PEER */
