@@ -26,6 +26,20 @@ def function_body(source, marker):
 
 
 reader = function_body(SOURCE, "read_permission_line(struct upnpperm * perm,")
+match_rule = function_body(SOURCE, "static int\nmatch_permission(")
+permission_gate = function_body(SOURCE, "check_upnp_rule_against_permissions(")
+require("eport < perm->eport_min" in match_rule and
+        "perm->eport_max < eport" in match_rule and
+        "iport < perm->iport_min" in match_rule and
+        "perm->iport_max < iport" in match_rule and
+        "address.s_addr & perm->mask.s_addr" in match_rule,
+        "the permission matcher must retain port and address filtering")
+require("match_permission(permary + i, eport, address, iport)" in permission_gate and
+        "return (permary[i].type == UPNPPERM_ALLOW);" in permission_gate and
+        "return 1;" in permission_gate,
+        "the production permission enforcement entry point and default-accept behavior must remain linked")
+require("write_permlist(" in SOURCE,
+        "the optional miniupnpdctl permission-list export must remain in the translation unit")
 assert '#include "upnppermissions.h"' in SOURCE
 assert '#include "upnppermissions_parse_policy.h"' in SOURCE
 assert "upnppermissions_parse_policy_line(perm, p)" in reader

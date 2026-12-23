@@ -1,3 +1,12 @@
+## 2026-12-23 — Restore MiniUPnP permission enforcement exports
+
+- The XY-C1 cross-build for parent `77817e3df58703e79ff0f7bc3b692494a175a4b5` exposed a production regression missed by the isolated parser harness: linking `miniupnpd` failed with undefined references to `check_upnp_rule_against_permissions` from `upnpredirect.o` and `natpmp.o`. Inspection showed the previous parser replacement had overwritten the whole `upnppermissions.c` translation unit, dropping the permission matcher, enforcement entry point and optional miniupnpdctl list writer.
+- Restored the complete upstream translation unit from pre-parser commit `408cab16ec74894f956ce952adda6aa7908ce0bc`, then replaced only `read_permission_line()` with the validated policy wrapper and included the new policy header. Extended the production source checker to assert the matcher, enforcement export/default behavior and optional list writer remain present, preventing another parser-only test from overlooking lost link symbols.
+- The parent exact-head build #51446285430 failed at the miniupnpd link stage; the relevant linker output names `check_upnp_rule_against_permissions` as undefined. The current parent also has a separate shared PID ctype safety commit. Fresh config/permission tests and XY-C1 link/build validation are required on this correction SHA.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Make legacy PID numeric parsing ctype-safe
 
 - Reviewed the legacy BusyBox-compatible numeric helpers in shared `pids.c`. Both `bb_strtou()` and `bb_strtoull()` passed the first input byte directly to `isalnum()`; `handle_errors()` did the same for the first unconsumed byte. High-bit bytes stored in signed `char` therefore violated the ctype contract and could trigger undefined behavior. The two public helpers also dereferenced a NULL argument before the libc conversion routine could reject it.
