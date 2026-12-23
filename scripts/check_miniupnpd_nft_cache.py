@@ -199,7 +199,7 @@ delete = " ".join(function_body(SOAP, "DeletePortMapping(").split())
 assert "errno = 0; r = upnp_delete_redirection(eport, protocol);" in delete
 assert "errno != 0 && errno != ENOENT" in delete
 range_delete = " ".join(function_body(SOAP, "DeletePortMappingRange(").split())
-assert range_delete.index("port_list == NULL") < range_delete.index("if (number == 0)")
+assert range_delete.index("port_list == NULL") < range_delete.index("if(number == 0)")
 assert "SoapError(h, 501, \"ActionFailed\")" in range_delete
 generic = " ".join(function_body(SOAP, "GetGenericPortMappingEntry(").split())
 assert "UPNP_REDIRECTION_INFO_BACKEND_ERROR" in generic

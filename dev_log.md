@@ -1,3 +1,10 @@
+## 2026-12-23 — Repair whitespace-sensitive MiniUPnP CI source guards
+
+- Exact-head SHA `97923a6ea2de768e3ced1e1e07865f9334771d8a` exposed two stale source-checker assumptions, not runtime/build failures: `check_miniupnpd_text_policy.py` expected the old `while(get_redirect_rule_by_index(...))` expiry scan after production changed to a bounded `for (;;)` scan with explicit errno classification; `check_miniupnpd_nft_cache.py` expected `if (number == 0)` although the production SOAP style is `if(number == 0)`.
+- Updated the text-policy guard to verify the new loop form and its per-iteration errno reset/call, and corrected the normalized SOAP token assertion. The GNU89/ASan input regression and all earlier compile/test steps passed before the stale checker failed.
+- Exact SHA #51357784546 also confirmed the nft cache caller workflow compiled and all tests/source guards through output and callback ownership passed; it stopped only at the same whitespace-sensitive SOAP assertion. The configuration regression #51357784347 stopped at that same checker, after its earlier policy tests passed.
+- This is checker maintenance based on live source syntax; rerun all affected workflows on the next commit. No native build, firmware L3 or router L4 claim is added here.
+
 ## 2026-12-23 — Propagate nft cache failures through UPnP callers
 
 - The exact-head MiniUPnP nft callback workflow #51356322111 / job #158664719546 passed on `eff82d5f16e44710c73c80e11524543aa31c6477`: complete native nftables build, GNU89 ASan/UBSan regression tests, and the cache/output/callback source checkers all passed.
