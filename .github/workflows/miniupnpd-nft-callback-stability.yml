@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - ".github/workflows/miniupnpd-nft-callback-stability.yml"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/Makefile.linux_nft"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/genconfig.sh"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/**"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_misc.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_output_policy.h"
@@ -22,6 +25,9 @@ on:
   pull_request:
     paths:
       - ".github/workflows/miniupnpd-nft-callback-stability.yml"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/Makefile.linux_nft"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/genconfig.sh"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/**"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_misc.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_output_policy.h"
@@ -44,9 +50,19 @@ permissions:
 jobs:
   nft-rule-callback:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Install native nftables build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libmnl-dev libnftnl-dev libnetfilter-conntrack-dev libssl-dev
+      - name: Build the complete native nftables miniupnpd target
+        working-directory: trunk/user/miniupnpd/miniupnpd-2.x
+        run: |
+          set -eu
+          make -f Makefile.linux_nft clean
+          make -f Makefile.linux_nft miniupnpd
       - name: Compile and run GNU89 nft expression-name validation regression
         run: |
           set -eu
