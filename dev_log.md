@@ -1,3 +1,9 @@
+## 2026-12-23 — Align rule-state OOM checker with fail-closed snapshot semantics
+
+- Exact-head configuration regression #51359109475 on SHA `a7fad900b4ca5a49fa8494c38978a435fac13392` passed all compile/runtime policy checks through NAT/filter compensation, SOAP input, lease persistence/replay and deletion integration, then failed in `check_miniupnpd_rule_state_oom.py`.
+- The production snapshot loop now suppresses PCP peer enumeration when either allocation or redirect-snapshot retrieval failed, and uses a combined `snapshot_failed || allocation_failed` cleanup guard. The checker still asserted the older allocation-only condition. Updated it to assert the stronger combined fail-closed conditions and the guard ordering.
+- On the same exact SHA, the nft callback workflow #51359109618 completed SUCCESS including GNU89 timestamp metadata test, source integration checker, full native nftables miniupnpd build/link, all ownership/output/cache guards. Text-input #51359109658 also passed. XY-C1 firmware validation #51359109535 was still in progress at this log entry.
+
 ## 2026-12-23 — Restore nft UPnP lease timestamp semantics
 
 - A caller trace showed the nft backend discarded UPnP lease timestamps: add and both update APIs ignored their timestamp parameters, while the direct/indexed redirect getters left caller output undefined. That breaks remaining-lease reporting and rollback metadata.

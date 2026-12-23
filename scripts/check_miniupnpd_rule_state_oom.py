@@ -33,8 +33,8 @@ assert scan.index("nextruletoclean_timestamp = 0") < scan.index(
     "tmp = malloc(sizeof(struct rule_state))"
 )
 assert scan.count("allocation_failed = 1") == 2
-assert scan.index("if (!allocation_failed)") < scan.index("get_peer_rule_by_index(")
-assert scan.index("free(tmp);") < scan.index("if (allocation_failed)")
+assert scan.index("if (!allocation_failed && !snapshot_failed)") < scan.index("get_peer_rule_by_index(")
+assert scan.index("free(tmp);") < scan.index("if (snapshot_failed || allocation_failed)")
 failure = scan.index("if (allocation_failed)")
 cleanup = scan.index("while (list)", failure)
 early_return = scan.index("return 0;", cleanup)
