@@ -471,7 +471,9 @@ jobs:
           )
           assert "miniupnpd_soap_remote_host_is_ipv4_or_wildcard" in soap_policy
           assert "miniupnpd_soap_hostname_is_valid" in soap_policy
-          assert "inet_pton(AF_INET, *r_host, &address)" in remote_host_prepare
+          assert "miniupnpd_soap_remote_host_is_ipv4_or_wildcard(*r_host," in remote_host_prepare
+          assert "allow_star = 1;" in remote_host_prepare
+          assert "#ifndef UPNP_STRICT" in remote_host_prepare
           assert "getaddrinfo(*r_host, NULL, &hints, &answer)" in remote_host_prepare
           add_port = function_body(soap_source, "AddPortMapping(struct upnphttp * h")
           add_any = function_body(soap_source, "AddAnyPortMapping(struct upnphttp * h")

@@ -35,6 +35,7 @@
 #include "upnpsoap_xml_policy.h"
 #include "miniupnpd_text_policy.h"
 
+#ifdef SUPPORT_REMOTEHOST
 /*
  * Resolve WANIPConnection RemoteHost to an IPv4 value understood by the
  * netfilter backend. The empty string is the wildcard; "*" is a legacy
@@ -44,17 +45,15 @@ static int
 miniupnpd_soap_prepare_remote_host(const char **r_host, char *resolved_ip,
                                     size_t resolved_ip_size)
 {
-	struct in_addr address;
+	int allow_star = 0;
 
 	if (!r_host)
 		return -1;
-	if (!*r_host || (*r_host)[0] == '\0')
-		return 0;
 #ifndef UPNP_STRICT
-	if (strcmp(*r_host, "*") == 0)
-		return 0;
+	allow_star = 1;
 #endif
-	if (inet_pton(AF_INET, *r_host, &address) == 1)
+	if (miniupnpd_soap_remote_host_is_ipv4_or_wildcard(*r_host,
+						   allow_star))
 		return 0;
 
 #ifndef IGD_V2
@@ -73,8 +72,11 @@ miniupnpd_soap_prepare_remote_host(const char **r_host, char *resolved_ip,
 		memset(&hints, 0, sizeof(hints));
 		hints.ai_family = AF_INET;
 		error = getaddrinfo(*r_host, NULL, &hints, &answer);
-		if (error != 0 || !answer)
+		if (error != 0 || !answer) {
+			if (answer)
+				freeaddrinfo(answer);
 			return -1;
+		}
 		if (answer->ai_family != AF_INET || !answer->ai_addr ||
 		    !inet_ntop(AF_INET,
 			       &((struct sockaddr_in *)answer->ai_addr)->sin_addr,
@@ -88,6 +90,8 @@ miniupnpd_soap_prepare_remote_host(const char **r_host, char *resolved_ip,
 	}
 #endif
 }
+
+#endif /* SUPPORT_REMOTEHOST */
 
 /* utility function */
 static int is_numeric(const char * s)
@@ -441,7 +445,7 @@ AddPortMapping(struct upnphttp * h, const char * action, const char * ns)
 	char * leaseduration_str;
 	unsigned int leaseduration;
 	int leaseduration_value = 0;
-	char * r_host;
+	const char * r_host;
 	unsigned short iport, eport;
 
 	struct hostent *hp; /* getbyhostname() */

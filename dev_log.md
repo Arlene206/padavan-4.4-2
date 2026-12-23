@@ -1,3 +1,12 @@
+## 2026-12-23 — Correct SOAP RemoteHost validation pointer types and policy integration
+
+- The first exact-head MiniUPnP native nft build exposed a compile-time type error: `AddPortMapping()` stores `NewRemoteHost` as `char *`, whereas the resolver intentionally updates it through a `const char **`. The caller only reads this parsed value; mark the local pointer const to match the AddAny handler and preserve the resolver API.
+- Route the resolver's wildcard/IPv4 decision through `miniupnpd_soap_remote_host_is_ipv4_or_wildcard()`, the same predicate covered by the isolated regression tests. Keep the static resolver compiled only when `SUPPORT_REMOTEHOST` is enabled, and free any unexpected resolver answer allocated on an error return.
+- Exact parent: `2680667c94ce3f4c7ea3d6baf45eb410e2556135`. Previous exact-head native nft build step failed at the incompatible pointer argument; no MiniUPnP integration/build pass is claimed until the corrected exact-head run succeeds.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Validate UPnP SOAP RemoteHost before IPv4 firewall rule creation
 
 - The MiniUPnP 2.0 SOAP `AddPortMapping` and IGD-v2 `AddAnyPortMapping` handlers passed `NewRemoteHost` directly to the redirect backend when built with `SUPPORT_REMOTEHOST`. The netfilter backend parses that value with legacy `inet_addr()`; malformed text can therefore be accepted as an unintended `INADDR_NONE` match instead of being rejected as an invalid SOAP argument.
