@@ -1343,7 +1343,11 @@ jobs:
           assert stop_lock < stop_kill < stop_guard < stop_advance < stop_unlock
 
           wan6_up = body(wan6_source, "int wan6_up(char *wan_ifname, int unit)")
-          assert wan6_up.index("status = stop_dhcp6c();") < wan6_up.index("if (ipv6_type == IPV6_DISABLED)")
+          disabled_cleanup = wan6_up.index("if (ipv6_type == IPV6_DISABLED)")
+          assert wan6_up.index("status = get_ipv6_type_status(&ipv6_type);") < disabled_cleanup
+          assert "return wan6_down(wan_ifname, unit);" in wan6_up[disabled_cleanup:]
+          assert wan6_up.index("wan6_read_unit_address_snapshot(") > disabled_cleanup
+          assert wan6_up.index("status = stop_dhcp6c();") > wan6_up.index("wan6_read_unit_address_snapshot(")
           native_failure = wan6_up[wan6_up.index("native_failed:"):]
           assert "dhcp6_client_started = 0;" in wan6_up
           assert "if (dhcp6_client_started)" in native_failure
