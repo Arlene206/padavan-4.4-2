@@ -71,6 +71,14 @@ port_range = " ".join(function_body(
     SOURCE, "get_portmappings_in_range(unsigned short startport, unsigned short endport,"
 ).split())
 assert "miniupnpd_nft_is_redirect_dnat(" in port_range
+assert "if (number == NULL)" in port_range
+assert "errno = EINVAL;" in port_range
+assert port_range.index("if (number == NULL)") < port_range.index("*number = 0;")
+refresh = port_range.index("reflesh_nft_cache(NFPROTO_IPV4)")
+iterate = port_range.index("LIST_FOREACH(p, &head, entry)")
+assert refresh > port_range.index("*number = 0;") and iterate > refresh, (
+    "UPnP range enumeration must refresh the invalidated nft snapshot before walking it"
+)
 
 cache = " ".join(function_body(MISC, "reflesh_nft_redirect_cache(void)").split())
 assert "miniupnpd_nft_is_redirect_dnat(" in cache

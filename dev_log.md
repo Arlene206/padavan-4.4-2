@@ -1,3 +1,12 @@
+## 2026-12-23 — Refresh nftables UPnP port-mapping snapshots before range queries
+
+- Fixed a stale/empty enumeration path in `get_portmappings_in_range()`: nft rule writes invalidate the cached rule snapshot, but the range getter previously traversed `head` without refreshing it. The first UPnP range/list query after a rule change could therefore miss current mappings.
+- The getter now validates its output-count pointer (`EINVAL` on NULL), resets the count, refreshes the IPv4 nft snapshot, and only then traverses the list. Existing regular-chain DNAT, protocol and inclusive-port filters remain intact.
+- Extended the existing MiniUPnP nft API source-contract checker to require the NULL guard and to prove the cache refresh occurs before `LIST_FOREACH`. The focused workflow already runs this checker on changes to the nft source and checker.
+- Parent: `a181a40cf1dbde55f01e3da5c89c29c35f4c472f`; source commit: THIS COMMIT. Exact-head workflow and XY-C1 firmware validation were pending at the checkpoint; no local full firmware build or hardware test.
+
+---
+
 ## 2026-12-23 — Fix MiniUPnP expression-callback cleanup source checker
 
 - Triaged MiniUPnP nftables callback workflow #51346593468 on `7975e2d1f365e96eaa2ee1e6a22e0fb133e1027d`. The GNU89 ASan/UBSan expression-name, userdata, output-buffer and redirect-lookup tests all passed, as did the API output source checker. The final callback source checker failed on an incorrectly scoped assertion.

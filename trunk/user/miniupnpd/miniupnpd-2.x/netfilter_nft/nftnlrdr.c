@@ -417,7 +417,12 @@ get_portmappings_in_range(unsigned short startport, unsigned short endport,
 	unsigned short *tmp;
 
         d_printf(("get_portmappings_in_range()\n"));
+	if (number == NULL) {
+		errno = EINVAL;
+		return NULL;
+	}
 	*number = 0;
+	reflesh_nft_cache(NFPROTO_IPV4);
 	capacity = 128;
 	array = calloc(capacity, sizeof(unsigned short));
 
