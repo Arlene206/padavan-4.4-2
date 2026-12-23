@@ -1,5 +1,5 @@
-<!-- SESSION-UPDATE-2026-12-23-R61 -->
-# 2026-12-23 Session Handoff (R61; modern libnftnl API compatibility)
+<!-- SESSION-UPDATE-2026-12-23-R63 -->
+# 2026-12-23 Session Handoff (R63; propagate nft cache read failures to UPnP callers)
 
 # Cross-session execution mandate
 - Continue the same repository engineering effort across GPT conversations; recover once, then execute the next concrete task without repeating completed audits.
@@ -19,48 +19,42 @@
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent at this checkpoint: `6d9ce6e5c75370b6198d6c3467898d175c93522c`; legacy-to-modern libnftnl API shim, source contract checker, workflow wiring, development log and handoff in THIS COMMIT form one atomic change.
+- Parent at this checkpoint: `eff82d5f16e44710c73c80e11524543aa31c6477`; THIS COMMIT carries nft cache-failure propagation through shared UPnP wrappers, SOAP actions and expiry snapshots, plus regressions/checker/workflow updates and this handoff.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify.
-- Main has no local checkout changes; no new branch or PR was created.
+- Main-only development. No local checkout state, branch or PR is created by this workflow.
 
 ## Active task and completed validation
 
-### MiniUPnP native nftables build — legacy libnftnl API mismatch addressed in THIS COMMIT; native compile pending
-- Exact native build run #51349289403 / job #158640428559 on parent `9408303572c03c5413a1708d25c53f7ee5e9dcc8` failed because the Ubuntu runner's `libnftnl-dev` exposes `nftnl_rule`, `nftnl_expr`, `NFTNL_RULE_*`, `NFTNL_EXPR_*` and the `nftnl_*` functions, while this backend used historical `struct nft_rule`, `NFT_RULE_*`, `NFT_EXPR_*` and `nft_rule_*` compatibility aliases.
-- This commit adds `nftnlrdr_compat.h`, mapping the old opaque types, expression iterator, functions and enum attributes onto the current public libnftnl API. `nftnlrdr_misc.h` includes the shim before its declarations and is now guarded against repeated inclusion. The compatibility-map source checker covers both nft backend C files and the shared header, and the focused workflow runs it.
-- Public libnftnl headers from the SnapRoute/netfilter mirror confirm the current `nftnl_*` rule/expr functions, iterator functions, and `NFTNL_*` enum names used by the shim. The exact-head full native build must still confirm the fix and link; no local native compile was performed.
-- Previous independent shared-header fix is retained: `LIST_ENTRY(rule_)` matches the actual struct tag, a file-scope nft rule forward declaration exists after macro mapping, and the NAT/peer/forward chain globals are declared.
+### MiniUPnP nft cache failure propagation — caller integration in THIS COMMIT; exact-head validation pending
+- Parent `eff82d5f16e44710c73c80e11524543aa31c6477` contains the completed getter fail-closed change: `get_peer_rule_by_index`, `get_redirect_rule_by_index`, `get_nat_redirect_rule`, range retrieval and rule listing no longer expose an incomplete nft cache as an empty result.
+- The exact parent MiniUPnP nft callback run #51356322111 / job #158664719546 completed SUCCESS. Its steps included the full native `make -f Makefile.linux_nft miniupnpd` build/link, GNU89 ASan/UBSan policy regressions, nft compatibility/output checks, callback cleanup validation and cache cleanup validation.
+- Follow-up call-chain tracing found that shared `upnp_get_redirection_infos*` wrappers and SOAP consumers could still translate an nft cache failure into “mapping not found” or an empty SOAP list. In addition, `get_upnp_rules_state_list()` could mistake an interrupted index scan for a complete rule snapshot and use it for expiry decisions.
+- THIS COMMIT introduces `UPNP_REDIRECTION_INFO_BACKEND_ERROR`, distinguishes genuine `ENOENT` misses from backend/cache errors, propagates backend failures through mapping wrappers and SOAP handlers, rejects NULL range snapshots, and discards partial NAT/PCP expiry snapshots before any deletion. The mapping-count helper propagates the new error as well.
+- Added assertions to `scripts/check_miniupnpd_nft_cache.py` for the wrapper/SOAP/expiry call chain and expanded the focused workflow path filters to include the changed consumer sources. Native rebuild and exact-head Actions for THIS COMMIT remain pending.
 
-### Parent exact-head CI snapshot (`9408303572c03c5413a1708d25c53f7ee5e9dcc8`)
-- MiniUPnP nft callback #51349289403 failed the full native build at job #158640428559; policy checks after the build were not reached.
-- MiniUPnP atomic configuration publication #51349289280 completed SUCCESS.
-- AI handoff docs #51349289388 completed SUCCESS.
-- XY-C1 firmware run #51349289395 / job #158640429355 remained in progress at Build XY-C1; TRX verification and artifact upload were pending.
-- The later docs-only main commit `6d9ce6e5c75370b6198d6c3467898d175c93522c` recorded this failure; no new nft callback Actions were triggered by that docs-only change.
+### Parent exact-head Actions snapshot (`eff82d5f16e44710c73c80e11524543aa31c6477`)
+- MiniUPnP nft callback #51356322111 / job #158664719546: SUCCESS. Full native nftables target build/link, all GNU89 ASan/UBSan regression steps and all source checkers passed.
+- HTTPD authentication/security #51356321983 / job #158664720586: SUCCESS.
+- NVRAM transaction #51356322046 / job #158664900452: SUCCESS.
+- Process lifecycle inventory #51356322139 / job #158664721454: SUCCESS (inventory workflow only).
+- XY-C1 Firmware Validation #51356321973 / job #158664718910: host regressions passed; `Build XY-C1` was in progress, with TRX verification and artifact upload still pending at inspection. This is not an L3 result.
 
-### Previous MiniUPnP source fixes
-- Range snapshot commit `cebd1f4058fa5b92d0d438fcc175635d54f72ca8`: validates the port-count pointer and refreshes the IPv4 nft rule list before range enumeration.
-- Cache partial-publication commit `9c1e055f295a1c1d929cbb58150ce08de78a6708`: frees/unpublishes both peer and redirect cache arrays if either view fails to build.
-- Interrupted netlink dump retry commit `0b8c0cf217797b4507fbea1ce1c823855d779c34`: bounded EINTR retries with a fresh socket, partial-list discard and NLMSG_DONE completion validation.
-- Callback checker repair commit `a181a40cf1dbde55f01e3da5c89c29c35f4c472f`: corrected a false-negative assertion; exact workflow #51347007790 passed.
-- These nft source changes have not yet all been validated together by a successful full native build on a current main SHA.
-
-### Existing verified L3 history
-- PID1 retry fallback: exact XY-C1 run #51338933670 passed Build, TRX verification and artifact upload for source `789091c97af1b6feeb799ccc0273ba810a849e88` only.
-- DBDC mirror: exact run #51337091842 passed JCG-Q10Pro/MT7915 job #158598651132 and JCG-836PRO/MT7615 job #158598651908 on source `9d1ebd691300d2998371d7169b1b6c2e38af3439` only.
-- Neither result applies to the current nft source commit. No physical-router L4 result exists.
+### Prior MiniUPnP source-fix history and validation boundaries
+- NFT API/link repair is present in main; exact checker regression fixed in `84aeeafc51229c5230aa8a0417607db4b5fbf7ef`. Its focused workflow #51355975394 completed SUCCESS.
+- NFT cache getter fail-closed change is in parent `eff82d5f16e44710c73c80e11524543aa31c6477`; exact workflow #51356322111 passed the full native build and focused regression suite.
+- Range snapshot `cebd1f4058fa5b92d0d438fcc175635d54f72ca8`, cache partial-publication `9c1e055f295a1c1d929cbb58150ce08de78a6708`, interrupted dump retry `0b8c0cf217797b4507fbea1ce1c823855d779c34`, and callback checker repair `a181a40cf1dbde55f01e3da5c89c29c35f4c472f` remain in main history. Do not repeat those reviews without new evidence.
+- XY-C1 L3 historical results remain scoped to their exact source SHAs only. Physical-router L4 has not been verified.
 
 ## Exact first action for the next GPT
-1. Fetch live `main` and inspect its exact-head MiniUPnP nft callback workflow. Require the compatibility source checker, entire `make -f Makefile.linux_nft miniupnpd` build/link, all GNU89 ASan/UBSan policy tests, and callback/cache/output checkers to pass.
-2. Inspect the exact-head XY-C1 firmware run. Require Build XY-C1, TRX verification and artifact upload all PASS before claiming firmware L3 for the current product source. If either run is pending, continue an independent task; if failed, inspect its exact job log and fix the actual diagnostic.
-3. Next source task after a clean native build: inspect MiniUPnP getters for failed nft-cache refresh semantics; only change the API if call sites demonstrate that a failed refresh is being confused with an authoritative empty list.
-4. Preserve the PID1 and DBDC exact-SHA L3 boundaries; no hardware test is claimed.
+1. Fetch live `main` and inspect Actions for its exact current head. Require the focused nft callback to pass the complete native nft build, all GNU89 ASan/UBSan tests, the NFT cache caller checker, output/callback checks and compatibility checks.
+2. Inspect the exact-head XY-C1 firmware run. Require Build XY-C1, TRX verification and artifact upload all PASS before claiming firmware L3 for the current product source. If an Action is pending, continue independent source work; if it fails, inspect its exact job log and fix the demonstrated diagnostic.
+3. If those pass, inspect remaining call sites of `upnp_get_portmapping_number_of_entries()` and raw redirect-index getters to ensure the new backend-error result is handled safely in every consumer. Do not repeat the completed getter/cache publication/callback ownership reviews.
+4. Keep the frozen backup untouched and preserve all historical exact-SHA L3 boundaries; no physical-router L4 claim is allowed without hardware validation.
 
 ## Verification boundary
-- The native nftables source build failed on parent `0b8c0cf...`; the shared-header compilation errors are repaired here but await exact-head Actions.
-- No full firmware success is claimed for this change until exact-head XY-C1 build, TRX check and artifact upload pass.
-- No physical-router L4 validation was performed.
-- Avoid repeating completed cache/range/callback reviews without new evidence.
+- Parent `eff82d5f16e44710c73c80e11524543aa31c6477` is verified by the exact nft callback workflow, including full native compile/link and focused regressions.
+- THIS COMMIT has not yet been built locally or by exact-head Actions; no native build, firmware L3 or router L4 result is claimed for it.
+- XY-C1 on the parent was still building, with TRX and artifact steps pending; its eventual result applies only to that parent SHA.
 
 ## Closed exact-source xTun slice
 - `378994b853edcff3849180670ea6f80ef6eb3d31` guards optional DNS route lookup/addition when `XTUN_DNS` is empty; the mandatory tunnel default route remains.

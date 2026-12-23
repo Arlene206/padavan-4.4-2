@@ -433,6 +433,7 @@ get_peer_rule_by_index(int index,
 		return -1;
 	}
 	if (peer_cache == NULL) {
+		errno = ENOENT;
 		return -1;
 	}
 
@@ -474,6 +475,7 @@ get_peer_rule_by_index(int index,
 			return 0;
 		}
 	}
+	errno = ENOENT;
 	return -1;
 }
 
@@ -523,6 +525,7 @@ get_redirect_rule_by_index(int index,
 		return -1;
 	}
 	if (redirect_cache == NULL) {
+		errno = ENOENT;
 		return -1;
 	}
 
@@ -561,6 +564,7 @@ get_redirect_rule_by_index(int index,
 			return 0;
 		}
 	}
+	errno = ENOENT;
 	return -1;
 }
 
@@ -619,6 +623,7 @@ get_nat_redirect_rule(const char * nat_chain_name, const char * ifname,
 		return 0;
 	}
 
+	errno = ENOENT;
 	return -1;
 }
 

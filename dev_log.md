@@ -1,3 +1,13 @@
+## 2026-12-23 — Propagate nft cache failures through UPnP callers
+
+- The exact-head MiniUPnP nft callback workflow #51356322111 / job #158664719546 passed on `eff82d5f16e44710c73c80e11524543aa31c6477`: complete native nftables build, GNU89 ASan/UBSan regression tests, and the cache/output/callback source checkers all passed.
+- The preceding cache-getter fix made failed nft refreshes return `NULL`/error instead of an authoritative empty range. Tracing the consumers found remaining false-success paths: SOAP range deletion could report PortMappingNotFound, SOAP list could emit an empty list, mapping lookup could report missing/index-invalid, and expiry cleanup could treat a partial index scan as complete.
+- Added a distinct redirect backend-error result, explicit `ENOENT` on genuine nft lookup misses, error propagation through the shared lookup wrappers and SOAP actions, NULL-range failure handling, and partial-snapshot discard before UPnP expiry cleanup. The count helper now propagates backend failure too.
+- This source slice is committed as one atomic tree with the cache checker, workflow path filters, dev log and handoff. Its own native build and exact-head Actions remain pending; no local compile or router test is claimed.
+- At the parent SHA, HTTPD auth/security #51356321983, NVRAM transaction #51356322046 and process inventory #51356322139 completed SUCCESS. XY-C1 #51356321973 / job #158664718910 had passed its host checks and was building XY-C1; TRX verification and artifact upload were pending when inspected.
+
+---
+
 ## 2026-12-23 22:29 (Asia/Shanghai) — Tighten nft rule replacement and deletion rollback
 
 - Confirmed libnftables' rule-add path combines `NLM_F_CREATE` with the caller's `NLM_F_REPLACE`; adjusted handle-based replacements to use the same required flag combination.

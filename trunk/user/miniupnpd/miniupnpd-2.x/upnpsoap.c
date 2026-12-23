@@ -785,7 +785,8 @@ GetSpecificPortMappingEntry(struct upnphttp * h, const char * action, const char
 	                               NULL, 0,
 	                               &leaseduration);
 
-	if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR) {
+	if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||
+	    r == UPNP_REDIRECTION_INFO_BACKEND_ERROR) {
 		SoapError(h, 501, "ActionFailed");
 	}
 	else if(r < 0)
@@ -920,11 +921,15 @@ DeletePortMapping(struct upnphttp * h, const char * action, const char * ns)
 		}
 	}
 
+	errno = 0;
 	r = upnp_delete_redirection(eport, protocol);
 
 	if(r < 0)
 	{
-		SoapError(h, 714, "NoSuchEntryInArray");
+		if (errno != 0 && errno != ENOENT)
+			SoapError(h, 501, "ActionFailed");
+		else
+			SoapError(h, 714, "NoSuchEntryInArray");
 	}
 	else
 	{
@@ -992,6 +997,11 @@ DeletePortMappingRange(struct upnphttp * h, const char * action, const char * ns
 
 	port_list = upnp_get_portmappings_in_range(startport, endport,
 	                                           protocol, &number);
+	if (port_list == NULL) {
+		SoapError(h, 501, "ActionFailed");
+		ClearNameValueList(&data);
+		return;
+	}
 	if(number == 0)
 	{
 		SoapError(h, 730, "PortMappingNotFound");
@@ -1122,7 +1132,8 @@ GetGenericPortMappingEntry(struct upnphttp * h, const char * action, const char 
 	                                        &leaseduration);
 
 	if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||
-	    r == UPNP_REDIRECTION_INFO_BUFFER_ERROR) {
+	    r == UPNP_REDIRECTION_INFO_BUFFER_ERROR ||
+	    r == UPNP_REDIRECTION_INFO_BACKEND_ERROR) {
 		SoapError(h, 501, "ActionFailed");
 	}
 	else if(r < 0)
@@ -1285,6 +1296,12 @@ http://www.upnp.org/schemas/gw/WANIPConnection-v2.xsd">
 
 	port_list = upnp_get_portmappings_in_range(startport, endport,
 	                                           protocol, &list_size);
+	if (port_list == NULL) {
+		ClearNameValueList(&data);
+		SoapError(h, 501, "ActionFailed");
+		free(body);
+		return;
+	}
 	/* loop through port mappings */
 	for(i = 0; number > 0 && i < list_size; i++)
 	{
@@ -1310,7 +1327,8 @@ http://www.upnp.org/schemas/gw/WANIPConnection-v2.xsd">
 		                               desc, sizeof(desc),
 		                               rhost, sizeof(rhost),
 		                               &leaseduration);
-		if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR) {
+		if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||
+		    r == UPNP_REDIRECTION_INFO_BACKEND_ERROR) {
 			ClearNameValueList(&data);
 			SoapError(h, 501, "ActionFailed");
 			free(port_list);

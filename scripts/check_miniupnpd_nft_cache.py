@@ -8,6 +8,9 @@ BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
 MISC = (BASE / "netfilter_nft/nftnlrdr_misc.c").read_text()
 POLICY = (BASE / "netfilter_nft/nftnlrdr_cache_policy.h").read_text()
 CONSUMERS = (BASE / "netfilter_nft/nftnlrdr.c").read_text()
+REDIRECT_WRAPPERS = (BASE / "upnpredirect.c").read_text()
+REDIRECT_HEADER = (BASE / "upnpredirect.h").read_text()
+SOAP = (BASE / "upnpsoap.c").read_text()
 
 
 def function_body(source, signature):
@@ -156,5 +159,52 @@ range_body = " ".join(function_body(
 ).split())
 assert "*number = 0;" in range_body
 assert "return NULL;" in range_body
+
+
+# Propagate an invalid firewall snapshot through the shared mapping wrappers.
+assert "UPNP_REDIRECTION_INFO_BACKEND_ERROR (-4)" in REDIRECT_HEADER
+single_info = " ".join(function_body(
+    REDIRECT_WRAPPERS, "upnp_get_redirection_infos(unsigned short eport, const char * protocol,"
+).split())
+assert single_info.index("errno = 0;") < single_info.index("get_redirect_rule(")
+assert "errno != 0 && errno != ENOENT" in single_info
+assert "return UPNP_REDIRECTION_INFO_BACKEND_ERROR;" in single_info
+
+indexed_info = " ".join(function_body(
+    REDIRECT_WRAPPERS, "upnp_get_redirection_infos_by_index(int index,"
+).split())
+assert indexed_info.index("errno = 0;") < indexed_info.index("get_redirect_rule_by_index(")
+assert "errno != 0 && errno != ENOENT" in indexed_info
+assert "return UPNP_REDIRECTION_INFO_BACKEND_ERROR;" in indexed_info
+
+# An interrupted NAT/peer scan must discard the partial expiry snapshot.
+expiry = " ".join(function_body(
+    REDIRECT_WRAPPERS, "get_upnp_rules_state_list(int max_rules_number_target)"
+).split())
+assert "snapshot_failed || allocation_failed" in expiry
+assert expiry.index("snapshot_failed || allocation_failed") < expiry.index(
+    "for(p = &list, tmp = list; tmp; tmp = *p)"
+)
+assert "errno != 0 && errno != ENOENT" in expiry
+count = " ".join(function_body(
+    REDIRECT_WRAPPERS, "upnp_get_portmapping_number_of_entries()"
+).split())
+assert "UPNP_REDIRECTION_INFO_BACKEND_ERROR" in count
+
+# SOAP distinguishes backend failure from absent mappings and rejects NULL
+# range snapshots instead of claiming an empty range/list.
+specific = " ".join(function_body(SOAP, "GetSpecificPortMappingEntry(").split())
+assert "UPNP_REDIRECTION_INFO_BACKEND_ERROR" in specific
+delete = " ".join(function_body(SOAP, "DeletePortMapping(").split())
+assert "errno = 0; r = upnp_delete_redirection(eport, protocol);" in delete
+assert "errno != 0 && errno != ENOENT" in delete
+range_delete = " ".join(function_body(SOAP, "DeletePortMappingRange(").split())
+assert range_delete.index("port_list == NULL") < range_delete.index("if (number == 0)")
+assert "SoapError(h, 501, \"ActionFailed\")" in range_delete
+generic = " ".join(function_body(SOAP, "GetGenericPortMappingEntry(").split())
+assert "UPNP_REDIRECTION_INFO_BACKEND_ERROR" in generic
+listing = " ".join(function_body(SOAP, "GetListOfPortMappings(").split())
+assert listing.index("port_list == NULL") < listing.index("for (i = 0;")
+assert "UPNP_REDIRECTION_INFO_BACKEND_ERROR" in listing
 
 print("MiniUPnP nftables cache allocation, sentinel and refresh status contract: PASS")

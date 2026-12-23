@@ -772,10 +772,19 @@ upnp_get_redirection_infos(unsigned short eport, const char * protocol,
 		desc[0] = '\0';
 	if(rhost && (rhostlen > 0))
 		rhost[0] = '\0';
+	errno = 0;
 	r = get_redirect_rule(ext_if_name, eport, proto_atoi(protocol),
 	                      iaddr, iaddrlen, iport, desc, desclen,
 	                      rhost, rhostlen, &timestamp,
 	                      0, 0);
+	if (r < 0) {
+		if (errno != 0 && errno != ENOENT) {
+			if (leaseduration != NULL)
+				*leaseduration = 0;
+			return UPNP_REDIRECTION_INFO_BACKEND_ERROR;
+		}
+		errno = ENOENT;
+	}
 	if (r == 0) {
 		if (miniupnpd_get_lease_remaining(timestamp, leaseduration) != 0) {
 			syslog(LOG_ERR, "could not calculate remaining UPnP lease: %s",
@@ -799,6 +808,7 @@ upnp_get_redirection_infos_by_index(int index,
 {
 	/*char ifname[IFNAMSIZ];*/
 	int proto = 0;
+	int r;
 	unsigned int timestamp;
 
 	if (protocol == NULL || protocol_size == 0) {
@@ -810,11 +820,17 @@ upnp_get_redirection_infos_by_index(int index,
 		desc[0] = '\0';
 	if(rhost && (rhostlen > 0))
 		rhost[0] = '\0';
-	if(get_redirect_rule_by_index(index, 0/*ifname*/, eport, iaddr, iaddrlen,
-	                              iport, &proto, desc, desclen,
-	                              rhost, rhostlen, &timestamp,
-	                              0, 0) < 0)
+	errno = 0;
+	r = get_redirect_rule_by_index(index, 0/*ifname*/, eport, iaddr, iaddrlen,
+	                               iport, &proto, desc, desclen,
+	                               rhost, rhostlen, &timestamp,
+	                               0, 0);
+	if (r < 0) {
+		if (errno != 0 && errno != ENOENT)
+			return UPNP_REDIRECTION_INFO_BACKEND_ERROR;
+		errno = ENOENT;
 		return -1;
+	}
 	if (miniupnpd_get_lease_remaining(timestamp, leaseduration) != 0) {
 		syslog(LOG_ERR, "could not calculate remaining UPnP lease: %s",
 		       strerror(errno));
@@ -898,7 +914,8 @@ upnp_get_portmapping_number_of_entries()
 		n++;
 	} while(r==0);
 	if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||
-	    r == UPNP_REDIRECTION_INFO_BUFFER_ERROR)
+	    r == UPNP_REDIRECTION_INFO_BUFFER_ERROR ||
+	    r == UPNP_REDIRECTION_INFO_BACKEND_ERROR)
 		return r;
 	return (n-1);
 }
@@ -917,6 +934,7 @@ get_upnp_rules_state_list(int max_rules_number_target)
 	struct rule_state * * p;
 	int i = 0;
 	int allocation_failed = 0;
+	int snapshot_failed = 0;
 	unsigned int current_time;
 	int saved_errno;
 
@@ -937,10 +955,17 @@ get_upnp_rules_state_list(int max_rules_number_target)
 		errno = saved_errno;
 		return 0;
 	}
-	while(get_redirect_rule_by_index(i, /*ifname*/0, &tmp->eport, 0, 0,
-	                              &iport, &proto, 0, 0, 0,0, &timestamp,
-								  &tmp->packets, &tmp->bytes) >= 0)
-	{
+	for (;;) {
+		errno = 0;
+		if (get_redirect_rule_by_index(i, /*ifname*/0, &tmp->eport, 0, 0,
+		                               &iport, &proto, 0, 0, 0,0, &timestamp,
+						       &tmp->packets, &tmp->bytes) < 0) {
+			if (errno != 0 && errno != ENOENT) {
+				snapshot_failed = 1;
+				saved_errno = errno;
+			}
+			break;
+		}
 		tmp->to_remove = 0;
 		if(timestamp > 0) {
 			/* need to remove this port mapping ? */
@@ -963,13 +988,20 @@ get_upnp_rules_state_list(int max_rules_number_target)
 		}
 	}
 #ifdef PCP_PEER
-	/* The NAT scan may have exhausted memory; never dereference NULL here. */
-	if (!allocation_failed) {
+	/* Do not use a partial firewall snapshot for expiry decisions. */
+	if (!allocation_failed && !snapshot_failed) {
 		i=0;
-		while(get_peer_rule_by_index(i, /*ifname*/0, &tmp->eport, 0, 0,
-		                              &iport, &proto, 0, 0, 0,0,0, &timestamp,
-									  &tmp->packets, &tmp->bytes) >= 0)
-		{
+		for (;;) {
+			errno = 0;
+			if (get_peer_rule_by_index(i, /*ifname*/0, &tmp->eport, 0, 0,
+			                           &iport, &proto, 0, 0, 0,0,0, &timestamp,
+						   &tmp->packets, &tmp->bytes) < 0) {
+				if (errno != 0 && errno != ENOENT) {
+					snapshot_failed = 1;
+					saved_errno = errno;
+				}
+				break;
+			}
 			tmp->to_remove = 0;
 			if(timestamp > 0) {
 				/* need to remove this port mapping ? */
@@ -994,7 +1026,7 @@ get_upnp_rules_state_list(int max_rules_number_target)
 	}
 #endif
 	free(tmp);
-	if (allocation_failed) {
+	if (snapshot_failed || allocation_failed) {
 		/* An incomplete snapshot must never drive expiry/deletion decisions. */
 		syslog(LOG_ERR, "could not complete UPnP rule snapshot; skipping cleanup");
 		nextruletoclean_timestamp = 0;
@@ -1003,6 +1035,8 @@ get_upnp_rules_state_list(int max_rules_number_target)
 			list = tmp->next;
 			free(tmp);
 		}
+		if (snapshot_failed)
+			errno = saved_errno;
 		return 0;
 	}
 	/* remove the redirections that need to be removed */

@@ -8,6 +8,9 @@
 #ifndef UPNPREDIRECT_H_INCLUDED
 #define UPNPREDIRECT_H_INCLUDED
 
+/* Mapping lookup results: clock, buffer and firewall/cache backend failures. */
+#define UPNP_REDIRECTION_INFO_BACKEND_ERROR (-4)
+
 /* Mapping lookup result used when finite lease time cannot be calculated. */
 #define UPNP_REDIRECTION_INFO_CLOCK_ERROR (-2)
 #define UPNP_REDIRECTION_INFO_BUFFER_ERROR (-3)
@@ -47,7 +50,8 @@ upnp_redirect_internal(const char * rhost, unsigned short eport,
 /* upnp_get_redirection_infos()
  * returns : 0 on success
  *           -1 failed to get the port mapping entry or no entry exists
- *           UPNP_REDIRECTION_INFO_CLOCK_ERROR clock unavailable for lease conversion */
+ *           UPNP_REDIRECTION_INFO_CLOCK_ERROR clock unavailable for lease conversion
+ *           UPNP_REDIRECTION_INFO_BACKEND_ERROR firewall/cache lookup failed */
 int
 upnp_get_redirection_infos(unsigned short eport, const char * protocol,
                            unsigned short * iport, char * iaddr, int iaddrlen,
@@ -59,7 +63,8 @@ upnp_get_redirection_infos(unsigned short eport, const char * protocol,
  * returns : 0 on success
  *           -1 failed to get the port mapping or index out of range
  *           UPNP_REDIRECTION_INFO_CLOCK_ERROR could not calculate a finite mapping's remaining lease
- *           UPNP_REDIRECTION_INFO_BUFFER_ERROR protocol output buffer is invalid or too small */
+ *           UPNP_REDIRECTION_INFO_BUFFER_ERROR protocol output buffer is invalid or too small
+ *           UPNP_REDIRECTION_INFO_BACKEND_ERROR firewall/cache lookup failed */
 int
 upnp_get_redirection_infos_by_index(int index,
                                     unsigned short * eport, char * protocol,
