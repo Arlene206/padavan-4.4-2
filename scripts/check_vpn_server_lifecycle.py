@@ -120,6 +120,7 @@ def ordered(txt,tokens,label):
 vpn=read("trunk/user/rc/src/vpn_server.c")
 vpn_openvpn=read("trunk/user/rc/src/vpn_openvpn.c")
 openvpn_server_lease_policy=read("trunk/user/rc/src/openvpn_server_lease_policy.h")
+openvpn_ccd_name_policy=read("trunk/user/rc/src/openvpn_ccd_name_policy.h")
 openvpn_server_lease_test=read("trunk/user/rc/src/tests/openvpn_server_lease_policy.c")
 wait_policy=read("trunk/user/rc/src/service_wait_policy.h")
 wait_test=read("trunk/user/rc/src/tests/service_wait_policy.c")
@@ -573,6 +574,12 @@ ordered(openvpn_acl_reader,[
     "active_usernames[active_username_count++] = pending[i].username;",
     "vpn_server_acl_usernames_unique("
 ],"OpenVPN CCD snapshot must reject duplicate usernames before publishing route files")
+require('#include "openvpn_ccd_name_policy.h"' in vpn_openvpn and
+        "openvpn_ccd_name_valid(pending[i].username)" in openvpn_acl_reader,
+        "OpenVPN CCD ACL names must pass the reserved-name/path-component validator")
+require('strcmp(name, "DEFAULT") == 0' in openvpn_ccd_name_policy and
+        "test_openvpn_ccd_name_rejects_reserved_default_fallback" in openvpn_server_lease_test,
+        "OpenVPN DEFAULT CCD fallback filename must be rejected and regression-tested")
 require("length >= buffer_size" in acl_copy and
         "*cursor < 0x20" in acl_copy and "*cursor == 0x7f" in acl_copy and
         "memcpy(buffer, value, length + 1)" in acl_copy,

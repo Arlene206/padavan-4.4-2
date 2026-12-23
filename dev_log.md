@@ -1,3 +1,14 @@
+## 2026-12-23 — Reject OpenVPN DEFAULT CCD fallback username
+
+- OpenVPN 2.5.10's server configuration uses `client-config-dir` lookup by exact client name; when there is no matching per-client file, it loads the reserved file named `DEFAULT`. The server ACL writer used NVRAM usernames directly as CCD filenames, so a user named `DEFAULT` with a remote-route entry could publish a shared fallback config (including `iroute` and optionally `ifconfig-push`) that applies to clients without their own CCD file.
+- Added a dedicated CCD filename policy that retains existing path-component checks and rejects exact reserved `DEFAULT`. The OpenVPN ACL snapshot applies it before reading route data or publishing files. Added tests for `DEFAULT` rejection, case-sensitive ordinary names, null/empty/dot and path traversal inputs.
+- Extended the VPN lifecycle source-contract checker and workflow path filters so source integration and the host regression run on relevant changes. The test compiles through the existing OpenVPN server lease policy test step.
+- OpenVPN 2.5 manual documents this fallback behavior: https://openvpn.net/community-docs/community-articles/openvpn-2-5-manual/ . No local compile or router runtime test is claimed; exact-head Actions must pass.
+- Parent main SHA: a6f655e57953a3e95a062daada36afdc46e23a82.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Make DBDC firmware cross-build compatible with CMake 4
 
 - Exact-head DBDC run #51324741958 on 909c56b581cc2dda9f533d8295058b4bc0019031 exposed a reproducible build-system failure for JCG-Q10Pro/BOARD_MT7915_DBDC: vendored Mbed TLS 2.28.8 requests a CMake minimum older than 3.5, and current Ubuntu runner CMake 4 rejects that compatibility range before the DBDC RC object is compiled. The MT7615 leg was still running at diagnosis.

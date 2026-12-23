@@ -51,6 +51,7 @@
 #include "vpn_server_config_policy.h"
 #include "openvpn_ipv6_protocol_policy.h"
 #include "openvpn_cert_input_policy.h"
+#include "openvpn_ccd_name_policy.h"
 
 #define OPENVPN_EXE		"/usr/sbin/openvpn"
 #define COMMON_TEMP_DIR		"/tmp/openvpn"
@@ -255,22 +256,6 @@ openvpn_safe_cipher_list(const char *value)
 	return 1;
 }
 
-static int
-openvpn_safe_path_component(const char *name)
-{
-	const unsigned char *p = (const unsigned char *)name;
-
-	if (!p || !*p || strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
-		return 0;
-
-	for (; *p; p++) {
-		if (*p < 32 || *p == 127 || *p == '/' || *p == '\\')
-			return 0;
-	}
-
-	return 1;
-}
-
 struct openvpn_server_acl_entry {
 	int present;
 	unsigned int address_offset;
@@ -426,7 +411,7 @@ openvpn_server_acl_read_snapshot(struct openvpn_server_acl_entry *entries,
 			goto finish_transaction;
 		if (!pending[i].username[0])
 			continue;
-		if (!openvpn_safe_path_component(pending[i].username)) {
+		if (!openvpn_ccd_name_valid(pending[i].username)) {
 			errno = EINVAL;
 			goto finish_transaction;
 		}

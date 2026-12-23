@@ -5,6 +5,7 @@
 #include <sys/types.h>
 
 #include "openvpn_server_lease_policy.h"
+#include "openvpn_ccd_name_policy.h"
 
 static void
 expect_read(FILE *fp, const char *expected)
@@ -17,6 +18,21 @@ expect_read(FILE *fp, const char *expected)
 	length = fread(actual, 1, sizeof(actual) - 1, fp);
 	actual[length] = '\0';
 	assert(strcmp(actual, expected) == 0);
+}
+
+static void
+test_openvpn_ccd_name_rejects_reserved_default_fallback(void)
+{
+	assert(openvpn_ccd_name_valid("Alice"));
+	assert(openvpn_ccd_name_valid("default"));
+	assert(openvpn_ccd_name_valid("Default"));
+	assert(!openvpn_ccd_name_valid("DEFAULT"));
+	assert(!openvpn_ccd_name_valid(NULL));
+	assert(!openvpn_ccd_name_valid(""));
+	assert(!openvpn_ccd_name_valid("."));
+	assert(!openvpn_ccd_name_valid(".."));
+	assert(!openvpn_ccd_name_valid("Alice/../DEFAULT"));
+	assert(!openvpn_ccd_name_valid("Alice\\Admin"));
 }
 
 static void
@@ -110,6 +126,7 @@ main(void)
 	int trailing_newline = 0;
 	char long_line[320];
 
+	test_openvpn_ccd_name_rejects_reserved_default_fallback();
 	test_openvpn_peer_name_validation();
 	test_openvpn_server_lease_parser_rejects_noncanonical_identity();
 	test_openvpn_server_lease_copy_rejects_invalid_peer_before_publish();

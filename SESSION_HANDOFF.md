@@ -1,5 +1,5 @@
 <!-- SESSION-UPDATE-2026-12-23-R44 -->
-# 2026-12-23 Session Handoff (R47; CMake 4 DBDC build failure repaired)
+# 2026-12-23 Session Handoff (R48; OpenVPN DEFAULT CCD fallback blocked)
 
 ## Cross-session execution mandate
 - This repository is one continuous development effort across GPT conversations. Recover once, then execute; do not repeat closed audits.
@@ -18,13 +18,13 @@
 - Its parent is `d464bc79f4d2d02b7914d180d3eda52bb360e4dc`. The main ref was re-read immediately before this checkpoint write and matched the source baseline above.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; owner-designated read-only. Never modify, delete, rename, recreate, rebase, merge or prune it.
 - Legacy PR #1 is closed and unmerged. Do not resume it or create another PR.
-- Implemented a VPN server ACL source fix and regression in the current main commit: reject exact username * because vendored PPPD 2.4.7 treats that client field as a wildcard matching any peer. The current commit's exact SHA must be taken from the live main ref after push; no local target build or physical-router L4 test is claimed.
+- Implemented two VPN ACL namespace guards: PPP rejects exact username `*` (source/test commit `909c56b581cc2dda9f533d8295058b4bc0019031`); the current change rejects OpenVPN's reserved CCD name `DEFAULT`, as the direct successor of entry main `a6f655e57953a3e95a062daada36afdc46e23a82`. Refresh live main for the exact new commit SHA; no local target build or physical-router L4 test is claimed.
 - The first handoff commit `9d5f13be411fb9fdfc2336a56cf0d2f51dfc5953` was rejected by its exact-head AI documentation contract because it omitted the required literal `one atomic main commit`; the validator log identified only that missing handoff phrase. This follow-up records the correction and is a new documentation-validation event.
 - Before any subsequent write, the next GPT must refresh live `main` and its tree; the source baseline SHA above is not the current docs commit.
 
 ## Active task
-- Current main includes the VPN ACL hardening: the exact * username is rejected by vpn_server_acl_usernames_unique(), and vpn_server_read_acl_snapshot() already gates chap-secrets/OpenVPN ACL publication through this validator. The policy regression covers wildcard rejection. The vendored PPPD auth.c confirms ISWILD(word) is true only for the exact * token and scan_authfile() treats it as a client wildcard.
-- The VPN source fix/test/log/handoff landed atomically as 909c56b581cc2dda9f533d8295058b4bc0019031. Exact-head VPN server lifecycle #51326389381 PASS and AI handoff #51326389460 PASS on that SHA.
+- The PPP all-peer CHAP wildcard `*` is rejected by source/test commit `909c56b581cc2dda9f533d8295058b4bc0019031`; exact-head VPN lifecycle #51326389381 and AI handoff #51326389460 passed on that SHA. XY-C1 Firmware Validation #51326389341 also completed SUCCESS on that same SHA, including Build, TRX verification and artifact upload.
+- OpenVPN's reserved CCD filename `DEFAULT` is rejected by the new dedicated policy in this main successor of `a6f655e57953a3e95a062daada36afdc46e23a82`. Its exact commit SHA will be the live main tip after this atomic push; the VPN lifecycle source-contract and host-test jobs are now wired to exercise it.
 - DBDC matrix failure on exact SHA b4d6d452bfe6652262b6f9df9ab87718df5fe331: JCG-Q10Pro's firmware build stopped in Mbed TLS 2.28.8 configuration because CMake 4 removed compatibility with cmake_minimum_required versions below 3.5. The DBDC production RC compile was not reached. Added CMAKE_POLICY_VERSION_MINIMUM=3.5 to the Mbed TLS package options. The MT7615 leg of that run was still in progress at last inspection.
 - The earlier handoff validator failures on `9d5f13b` and `206e2b3` were repaired; AI handoff #51326389460 passes on `909c56b581cc2dda9f533d8295058b4bc0019031`.
 
@@ -50,7 +50,9 @@
 - `services_ex.c:is_dns_dhcpd_run()` remains a legacy Boolean adapter over `pids("dnsmasq")`. Its underlying `pids_presence_legacy_boolean()` returns false only for confirmed ABSENT and true for UNKNOWN, so procfs/allocation failures cannot masquerade as a stopped daemon. No fail-open defect was established; no API change was made. GitHub code search is incomplete and is not used to claim that the helper has no callers.
 - Traced Inadyn/DDNS start, rollback, regular update and manual-update flows in `services_ex.c` with `inadyn_daemon_policy.h` and its regression tests. UNKNOWN inventory aborts, signals are sent only to validated captured identities, config publication is snapshotted and rollback preserves the first error. No reproducible defect was established in this bounded path.
 - Reviewed WDS/APCLI cleanup, APCLI WAN transition reconciliation and DBDC peer restore branches in net_wifi.c, plus wireless_restart_policy.h, its tests and the wireless CI workflows. No runtime defect was established in the bounded source review; added a separate DBDC production compile matrix because the earlier workflows did not compile those gated paths.
-- VPN server follow-up found a concrete ACL flaw: a literal * in vpns_user_xN was allowed by the uniqueness validator, but PPPD 2.4.7 treats an exact * chap-secrets client field as a wildcard for every peer. The validator now rejects it before the ACL snapshot is emitted, and its host policy test asserts rejection.
+- VPN server follow-up found two concrete special-name collisions:
+  - A literal `*` in `vpns_user_xN` was accepted by the uniqueness validator, but PPPD 2.4.7 treats the exact CHAP client field `*` as a wildcard for every peer. Rejected and regression-tested in `909c56b...`.
+  - A literal `DEFAULT` could be used as an OpenVPN CCD filename. OpenVPN 2.5.10 loads that reserved file for authenticated clients without a matching per-client CCD. The new `openvpn_ccd_name_policy.h` rejects it before route parsing/publication; its host regression is wired into VPN server stability CI.
 
 ## DBDC production compile coverage added
 - Board configuration inspection confirmed `JCG-836PRO/board.mk` selects `BOARD_MT7615_DBDC` and `JCG-Q10Pro/board.mk` selects `BOARD_MT7915_DBDC`; both have matching firmware templates and board headers.
@@ -69,15 +71,15 @@
 
 
 ## Exact first action for the next GPT
-1. Inspect exact-head DBDC matrix runs on the new main SHA after the CMake override. Both JCG-836PRO/BOARD_MT7615_DBDC and JCG-Q10Pro/BOARD_MT7915_DBDC must complete RC binary/TRX validation and artifact upload. On failure, retrieve the precise failing build log and repair the actual dependency/build integration. Do not count the previous CMake 4 configuration failure as a production-code compile result.
-2. Confirm the VPN wildcard ACL regression #51326389381 and AI handoff #51326389460 remain PASS on 909c56b581cc2dda9f533d8295058b4bc0019031; separately inspect full firmware validation on its exact SHA. The VPN fix's host regression is not device L4.
-3. Continue the next distinct P1 caller-backed item in REFACTOR_ROADMAP.md after the DBDC compile boundary is closed. Do not repeat the previously reviewed PID1, networkmap, DNSMasq, Inadyn, WDS/APCLI or WAN stop code without new evidence. Before each write, refresh main and use one complete Git tree + one atomic main commit + non-forced expected-SHA update.
+1. Check the exact-head VPN server lifecycle Action for the `DEFAULT` CCD policy and regression on the new main SHA. The step `Compile and run OpenVPN server lease identity regression` must pass, and the source-contract checker must verify the ACL reader calls the reserved-name policy before publishing CCD entries. On failure, retrieve the job log and fix the actual issue.
+2. Continue polling DBDC run #51327065160 on source SHA `a6f655e57953a3e95a062daada36afdc46e23a82`: JCG-836PRO/BOARD_MT7615_DBDC and JCG-Q10Pro/BOARD_MT7915_DBDC have passed board preflight and are still in `Cross-build firmware` at the last poll. Require RC binary/TRX verification and artifact upload for each exact target. A workflow build artifact is not a physical-router test.
+3. Verify the PPP wildcard source commit `909c56b581cc2dda9f533d8295058b4bc0019031` firmware boundary: VPN lifecycle #51326389381, AI handoff #51326389460, and XY-C1 Firmware Validation #51326389341 have completed SUCCESS on that exact SHA. Then continue the next distinct P1 caller-backed item; do not repeat bounded PID1, networkmap, DNSMasq, Inadyn, WDS/APCLI or WAN-stop reviews absent new evidence. Before every write, refresh live `main` and use one complete tree + one atomic main commit + non-forced expected-SHA update.
 
 ## Verification boundary
-- Firmware-source baseline before the VPN ACL hardening: `9ac24af49f105b30208fbeb836efb154dfd01433`. VPN wildcard ACL fix SHA: `909c56b581cc2dda9f533d8295058b4bc0019031`. DBDC CMake integration repair is the current main successor; refresh live main for its exact SHA.
+- Firmware-source history: xTun baseline `9ac24af49f105b30208fbeb836efb154dfd01433`; PPP wildcard ACL fix `909c56b581cc2dda9f533d8295058b4bc0019031`; DBDC CMake repair `a6f655e57953a3e95a062daada36afdc46e23a82`; OpenVPN CCD DEFAULT guard is the new direct successor to a6f655e. Read live main for its exact SHA.
 - Exact-head xTun lifecycle #48786906217, Process inventory #48786906239 and XY-C1 #48786906196 all completed SUCCESS on `main` with event `push` and that same head SHA.
 - XY-C1 Build, TRX verification and artifact-upload steps were SUCCESS; firmware L3 verified for this SHA. Physical-router L4 NOT VERIFIED.
-- No local checkout, independent local compile, MIPS/uClibc cross-compile or physical-router test was performed in this session. The CMake repair responds to the exact Actions failure; confirm both representative DBDC production builds pass on the new main SHA. Physical-router L4 remains unverified.
+- No local checkout, independent local compile, MIPS/uClibc cross-compile or physical-router test was performed in this session. The OpenVPN CCD test is pending on the new main SHA and must be checked in Actions; the CMake repair still requires both representative DBDC production builds to pass. Physical-router L4 remains unverified.
 
 ## Project records
 - `REFACTOR_ROADMAP.md` remains the dashboard and priority queue; preserve its module matrix and hard size limit.
