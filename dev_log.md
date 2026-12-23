@@ -1,3 +1,13 @@
+## 2026-12-23 — Bound Lightweight Filter workflow check to its own reader
+
+- Exact-head Firewall Startup Stability run #51451112578 on `6625e0f653e2c57707dded8e4062aad7e5f0610a` failed at Python source-checker line 847. Earlier C regressions passed; downstream firewall helper tests were skipped.
+- The checker extracted `timematch_lw_filter_conv()` through `iprange_ex_conv()`, unintentionally including the adjacent `firewall_read_mac_filter_schedule()` function and counting both readers' checked copies. The Lightweight Filter reader contains two checked copies; the MAC reader is checked separately. End the source slice immediately before the MAC helper.
+- Production source is unchanged by this checker correction. The schedule hardening is in `ccb92ace24b41da8f47a734e2a19d3047d34ecf4`; the URL keyword fail-closed correction is in `0ff1c2dac150964308b0d5e468562e3c62618fbe`.
+- Parent main: `0ff1c2dac150964308b0d5e468562e3c62618fbe`. The Firewall Startup Stability run #51451464134 on `0ff1...` was still in progress; exact-head firewall and XY-C1 validation are required for the new checker SHA.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Abort firewall publication for malformed URL-filter keywords
 
 - `include_webstr_filter()` silently skipped URL keywords containing control/quote/backslash characters and values too large for its 256-byte rule buffer, then reported success. Because these are REJECT-list entries, skipping a malformed or oversized stored keyword could remove an intended URL block while publishing the rest of the filter. The builder now returns `EINVAL` or `E2BIG` through the existing staging-failure path; the prior firewall table is retained rather than publishing an incomplete reject list. Empty UI rows remain harmless no-ops.

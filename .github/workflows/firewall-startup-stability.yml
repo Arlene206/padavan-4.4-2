@@ -1073,7 +1073,7 @@ jobs:
           assert ipv4_filter.index(lw_count_gate) < ipv4_filter.index("firewall_open_rule_file(")
           assert "include_lw_filter(fp, wan_if, logaccept, logdrop," in ipv4_filter
           lw_schedule_start = firewall_source.index("timematch_lw_filter_conv(char *mstr)")
-          lw_schedule_end = firewall_source.index("\nstatic char *\niprange_ex_conv", lw_schedule_start)
+          lw_schedule_end = firewall_source.index("\nstatic int\nfirewall_read_mac_filter_schedule", lw_schedule_start)
           lw_schedule_reader = firewall_source[lw_schedule_start:lw_schedule_end]
           lw_schedule_reader = " ".join(lw_schedule_reader.split())
           assert lw_schedule_reader.count("firewall_read_string_setting_with_presence(") == 2

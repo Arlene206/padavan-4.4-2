@@ -13,18 +13,19 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent before this checker correction: `32b9e3ec17d9ae14d01ec732180c63c0bbb86ffb`.
+- Parent before this firewall checker correction: `0ff1c2dac150964308b0d5e468562e3c62618fbe`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve permanently; never use as a workspace.
 - Other historical `work/*` refs may exist; execution is main-only.
 
 ## Active task
 
-Restore MiniUPnP UPnP permission enforcement while retaining the strict parser, and validate the correction.
+Repair the Firewall Startup Stability source checker after the fail-closed schedule and URL-filter changes.
 
-- XY-C1 build on parent `77817e3df58703e79ff0f7bc3b692494a175a4b5` exposed undefined references to `check_upnp_rule_against_permissions`. The prior patch had replaced all of `upnppermissions.c` and dropped the matcher, enforcement entry point and optional `write_permlist()`.
-- Commit `32b9e3ec17d9ae14d01ec732180c63c0bbb86ffb` restored the complete original translation unit and replaced only `read_permission_line()` with the strict parser wrapper. It also extended the static checker to retain matcher, enforcement and control-writer symbols.
-- Exact options workflow #51447770803 on `32b9...`: config line compile/run/source checks and permission parser compile/run all PASS; final source checker failed because the new code used undefined Python helper `require()`. This commit replaces those calls with the checker's actual assertion style. No full exact-head PASS yet.
-- PID ctype safety commit `77817e3df58703e79ff0f7bc3b692494a175a4b5` exact shared-procps regression #51447570733 PASS, including GNU89/ASan/UBSan test plus production source checker.
+- Production schedule fix: `ccb92ace24b41da8f47a734e2a19d3047d34ecf4`. Oversized URL, Lightweight Filter and indexed MAC schedule fields return `E2BIG` and abort staged firewall rule publication instead of silently making configured filters inactive.
+- Production URL-filter fix: `0ff1c2dac150964308b0d5e468562e3c62618fbe`. Malformed/control-character or over-capacity URL keywords now fail with `EINVAL`/`E2BIG` and abort ruleset publication instead of being silently skipped.
+- Firewall Startup Stability run #51451112578 on `6625e0f653e2c57707dded8e4062aad7e5f0610a` failed at source-checker line 847. The checker range for `timematch_lw_filter_conv()` extended through the adjacent MAC reader and counted four checked-copy calls instead of two.
+- The current workflow still uses that stale end marker. This correction bounds the Lightweight Filter slice immediately before `firewall_read_mac_filter_schedule()`. It changes the workflow checker only, not production C.
+- A fresh Firewall Startup Stability run #51451464134 is in progress on `0ff1c2dac150964308b0d5e468562e3c62618fbe`; its result may still reflect the stale assertion. Exact-head CI after this correction is required.
 
 ## Completed recent production slices
 
@@ -33,19 +34,22 @@ Restore MiniUPnP UPnP permission enforcement while retaining the strict parser, 
 - MiniUPnP options allocation/read/close failure handling discards partial state. LAN IPv4 parser rejects malformed CIDR/external-address tokens; NAT-PMP avoids success with unset external address.
 - PCP MAP response preserves selected external port; absent MAP deletion is idempotent; PEER lifetime-zero cannot delete; unsupported protocol/wildcard requests fail closed; absent IPv6 pinhole cleanup does not mask backend errors.
 - WAN/IPv6: MAN teardown clears partial NVRAM snapshots; disabled IPv6 cleanup runs through startup callers; SIT endpoint routes remain until old-tunnel deletion succeeds. PPPoE/MWAN rollback, firmware-update stop errors and service result propagation are hardened.
+- Firewall schedule validation now rejects oversized date/time values with `E2BIG`; URL keyword validation now fails closed on malformed or oversized reject-list entries. See production commits `ccb92ace24b41da8f47a734e2a19d3047d34ecf4` and `0ff1c2dac150964308b0d5e468562e3c62618fbe`.
 
 ## Verification boundary
 
-- Exact parent `02fc6ac32ab8d16480b32d38b75c099897d6eb0d`: MiniUPnP options/parser workflow #51446285536 PASS; NVRAM audit #51446285471 PASS; process lifecycle inventory #51446285599 PASS.
-- XY-C1 build #51446285430 on `02fc...` FAILED at MiniUPnP link with missing `check_upnp_rule_against_permissions`, fixed in `32b9...`.
-- Exact `32b9...` options workflow #51447770803 failed only in the final checker due undefined `require`; all preceding test/compiler steps passed. This checker-only correction is awaiting new exact-head validation.
-- XY-C1 firmware #51447771024 on `32b9...` was in dependency/setup phase at last poll. Its result does not transfer to the checker-fix SHA.
+- Parent SHA for this checker-only correction: `0ff1c2dac150964308b0d5e468562e3c62618fbe`.
+- Firewall Startup Stability run #51451112578 on `6625e0f653e2c57707dded8e4062aad7e5f0610a` FAILED at source-checker line 847 because the Lightweight Filter extraction also included the MAC reader. Earlier C test steps passed; downstream firewall helper tests were skipped.
+- Firewall Startup Stability run #51451464134 on `0ff1c2dac150964308b0d5e468562e3c62618fbe` was IN_PROGRESS at last poll, and the workflow still contained the same stale extraction boundary.
+- Exact-head MiniUPnP options parser run #51451464081, UDP framing #51451464092, NFQUEUE SSDP framing #51451464113, select-FD #51451464102 and SSDP M-SEARCH header #51451464574 were in progress at last poll; other runs on that SHA were queued/pending or in progress.
+- XY-C1 validation #51451464562 on `0ff1...` was IN_PROGRESS at last poll. The earlier XY-C1 run #51447771024 on production source SHA `32b9e3ec17d9ae14d01ec732180c63c0bbb86ffb` passed Build XY-C1, TRX verification and artifact upload; host-only validation was skipped.
 - No physical-router test is asserted.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and poll its exact-head MiniUPnP options workflow. Confirm the permission checker now passes and verifies the restored link exports.
-2. Poll exact-head XY-C1 build and confirm `check_upnp_rule_against_permissions` resolves at the link stage, then confirm Build XY-C1, TRX verification, artifact upload and host-only validation. Inspect failure logs if any step fails.
-3. Poll the unrelated regression suite runs on that same SHA; repair any failed regression before treating it as green.
-4. Continue with a distinct caller-backed networking/service defect while unrelated Actions are PENDING. Do not repeat MiniUPnP parser, PID ctype, PCP, WAN IPv6, service lifecycle or NVRAM audits without new evidence.
-5. Keep each source slice plus regressions/checker/log/handoff in one complete Git tree and one atomic main commit; move main with `force:false` and fetched `expected_sha`. Never force-push. Update this handoff before context exhaustion; no no-op commits.
+1. Fetch live `main` and poll its exact-head Firewall Startup Stability run. Confirm the Lightweight Filter source slice stops before the MAC reader, then confirm the full firewall regression job—including `firewall_filter_policy.c`—runs and passes.
+2. Poll exact-head XY-C1 validation; confirm Build XY-C1, TRX verification and artifact upload, and state whether host-only validation was skipped.
+3. Poll the other exact-head in-progress Actions. Inspect and repair any real failure before treating the current head as green.
+4. Continue with a distinct caller-backed networking/service defect. Do not repeat the completed MiniUPnP parser, PID ctype, PCP, WAN IPv6, service lifecycle, NVRAM transaction or firewall schedule audits without new evidence.
+5. Keep each logical change in one complete Git tree and one atomic main commit; update main with `force:false` and fetched `expected_sha`. Never force-push.
+
