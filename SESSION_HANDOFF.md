@@ -1,3 +1,24 @@
+## 2026-12-23 接力更新（MiniUPnP 分配与 SOAP 错误处理）
+
+- 当前 main：`589ffcdc406cfc1598bcea1d27ae66abc76708a8`；提交：`fix(natpmp): stage lifetime-zero deletions before mutation`。
+- 最近功能验证目标 SHA：`589ffcdc406cfc1598bcea1d27ae66abc76708a8`。
+- 最后一个提交文件：scripts/check_miniupnpd_redirect_query.py, trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_redirect_query_policy.h, trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c, trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_redirect_query_policy_test.c。
+- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`。
+- 验证目标 SHA 的 Actions：
+- XY-C1 Firmware Validation #51366964003: in_progress/none; Cross-build XY-C1 firmware: in_progress/none
+- NVRAM transaction boundary audit #51366963992: in_progress/none; nvram-transaction-boundary: in_progress/none
+- miniupnpd atomic configuration publication regression #51366963861: completed/success; miniupnpd-config-regression: completed/success
+- MiniUPnP nftables rule callback ownership regression #51366963719: completed/success; nft-rule-callback: completed/success
+- HTTPD Authentication and Security Regression #51366963645: completed/success; HTTPD authentication and disclosure policy: completed/success
+- MiniUPnP network and lease text input safety #51366963863: completed/success; text-policy: completed/success
+- MiniUPnP UDP datagram receive framing regression #51366964334: completed/success; udp-receive: completed/success
+- Process lifecycle inventory - 589ffcdc406cfc1598bcea1d27ae66abc76708a8 #51366963676: completed/success; inventory: completed/success
+- 本会话新增/修正：backend 规则查询将完整 miss 与 EIO 分开；NAT-PMP 遇到未知本机端口/防火墙状态 fail closed；端口占用扫描包含 PCP peer SNAT；UPnP device-description 的负 mapping count clamp 为 0；Tomato `DeletePortMapping` 将后端查询故障与 714 no-entry 区分。
+- 已知历史验证仍只适用于其 SHA：`72301bc8ce7a1b9a4fe34ce1f15c69d3d59049b4` 的 NFT callback/native compile-link workflow PASS。不得外推到本次 SHA。
+- 下一任务：先依据上方 exact-SHA Actions 日志修复失败项；然后审查 `portinuse.c` 本机 procfs/socket scan 的打开、读取和解析失败是否都返回 unknown；检查 PCP peer allocator 的枚举终止是否严格识别 ENOENT；最后验证 Tomato DeletePortMapping 的 count/delete 事务与回滚。对 pending workflow 继续独立任务，不等待。
+- 不要把 source guard 或 helper test 的 PASS 描述为 native build、XY-C1/TRX 或路由器 L4 PASS。
+
+
 <!-- SESSION-UPDATE-2026-12-23-R67 -->
 # 2026-12-23 Session Handoff (R67; legacy libiptc errno classification)
 
