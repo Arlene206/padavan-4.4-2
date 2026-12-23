@@ -207,6 +207,7 @@ static void test_malformed_cidr_prefixes_and_suffixes_are_rejected(void)
         "192.0.2.1/+24",
         "192.0.2.1/24junk",
         "192.0.2.1/24 junk",
+        "192.0.2.1 junk",
         "192.0.2.1/33",
         "192.0.2.1/999999999999999999999999999999",
         "192.0.2.1/255.255.255.0junk"

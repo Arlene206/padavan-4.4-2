@@ -65,6 +65,7 @@ assert "while(p[n]&&!isspace((unsignedchar)p[n]))" in compact
 assert "if(n>(int)sizeof(lan_addr->ext_ip_str)-1)gotoparselan_error;" in compact
 assert "if(p==q)gotoparselan_error;" in compact
 assert "nbits>(32u-value)/10u" in compact
+assert "Legacy single-address syntax has no trailing optional fields." in parser
 assert "while(*p&&isspace((unsignedchar)*p))p++;if(*p)gotoparselan_error;" in compact
 assert "atoi(q)" not in compact
 assert "NO_MULTI_C_TESTS" in RUNNER

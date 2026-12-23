@@ -1004,13 +1004,6 @@ parselanaddr(struct lan_addr_s * lan_addr, const char * str)
 			}
 			lan_addr->mask.s_addr = htonl(nbits ? (0xffffffffu << (32 - nbits)) : 0);
 		}
-#ifndef MULTIPLE_EXTERNAL_IP
-		/* Do not silently accept trailing tokens after a LAN mask. */
-		while(*p && isspace((unsigned char)*p))
-			p++;
-		if(*p)
-			goto parselan_error;
-#endif
 	}
 	else if(lan_addr->mask.s_addr == 0)
 	{
@@ -1056,6 +1049,13 @@ parselanaddr(struct lan_addr_s * lan_addr, const char * str)
 		        str);
 		return -1;
 	}
+#endif
+#ifndef MULTIPLE_EXTERNAL_IP
+	/* Legacy single-address syntax has no trailing optional fields. */
+	while(*p && isspace((unsigned char)*p))
+		p++;
+	if(*p)
+		goto parselan_error;
 #endif
 	return 0;
 parselan_error:
