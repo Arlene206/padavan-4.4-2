@@ -97,16 +97,9 @@ assert "dump_retries++" in retry_block
 incomplete = refresh.index("if (!miniupnpd_nft_cache_refresh_ready")
 incomplete_return = refresh.index("return;", incomplete)
 incomplete_block = refresh[incomplete:incomplete_return]
-for cache_name in ("peer_cache", "redirect_cache"):
-    assert f"free({cache_name});" in incomplete_block, (
-        f"incomplete cache refresh must free {cache_name}"
-    )
-    assert f"{cache_name} = NULL;" in incomplete_block, (
-        f"incomplete cache refresh must unpublish {cache_name}"
-    )
-    assert incomplete_block.index(f"free({cache_name});") < incomplete_block.index(
-        f"{cache_name} = NULL;"
-    )
+assert "clear_nft_cache_views();" in incomplete_block, (
+    "incomplete cache refresh must unpublish both cache views"
+)
 assert "return -1;" in redirect
 assert "return -1;" in peer
 assert "return 0;" in redirect

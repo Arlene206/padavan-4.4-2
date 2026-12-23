@@ -1,5 +1,5 @@
-<!-- SESSION-UPDATE-2026-12-23-R59 -->
-# 2026-12-23 Session Handoff (R59; interrupted nftables dump retry)
+<!-- SESSION-UPDATE-2026-12-23-R60 -->
+# 2026-12-23 Session Handoff (R60; MiniUPnP native build and checker repairs)
 
 # Cross-session execution mandate
 - Continue the same repository engineering effort across GPT conversations; recover once, then execute the next concrete task without repeating completed audits.
@@ -8,8 +8,8 @@
 - Before context exhaustion, complete a safe independently testable slice, inspect the exact commit/CI state, and leave the next GPT a precise first action and honest validation boundary.
 
 ## Mandatory handoff checkpoint
-- Every session MUST inspect live repository state before ending: verify main, active source baseline, relevant exact-head Actions, validation gaps, blockers and the next concrete action.
-- The checkpoint is mandatory; handoff edits are conditional. Do not create no-op commits merely to record a checkpoint.
+- Every session MUST inspect the live repository state before ending: verify main, active source baseline, relevant exact-head Actions, validation gaps, blockers and the next concrete action.
+- The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
 - A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information when it changes validation boundaries or the next action. Record its run ID, exact head SHA and concise evidence.
 
 ## Continuous execution rules
@@ -19,46 +19,48 @@
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent at this checkpoint: `41ef9075a2ec5d638f305c3db3bc7ab762d0056a`; interrupted-dump handling, policy tests, checker, dev log and handoff in THIS COMMIT form one atomic change.
+- Parent at this checkpoint: `0b8c0cf217797b4507fbea1ce1c823855d779c34`; nft header type declarations, cache checker, handoff checkpoint wording and dev log in THIS COMMIT form one atomic CI-repair change.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify.
-- No dev branch or PR was created. No full local firmware build or physical-router test was performed.
+- No dev branch or PR was created. No physical-router test was performed.
 
 ## Active task and completed validation
 
-### MiniUPnP nftables interrupted dump handling — source fix in THIS COMMIT
-- libmnl documents that `mnl_cb_run()` returns `-1` with `errno=EINTR` when the kernel marks a netlink dump interrupted, and that callers should request a fresh dump. Before this fix, `reflesh_nft_cache()` exited miniupnpd on every negative callback/receive result instead of retrying.
-- Refresh now retries EINTR up to three times, closes/reopens the netlink socket for a clean receive stream, frees the partially parsed rule list and resets rule counts before the next dump. Non-EINTR failures remain fatal.
-- The refresh now requires the callback runner to report `MNL_CB_STOP` for completion. A zero-byte receive without an `NLMSG_DONE` completion can no longer be mistaken for a successful empty dump.
-- Both cache pointer arrays are unpublished before the old rule nodes are freed. A GNU89 cache-policy regression now tests the bounded EINTR retry decision; the existing source checker validates refresh cleanup, socket replacement, completion and publication invariants.
-- The MiniUPnP nft callback workflow had passed all existing steps on parent `9c1e055f295a1c1d929cbb58150ce08de78a6708` (run #51347774623, job #158635195359), including cache policy test and cache cleanup checker. The exact-head XY-C1 firmware run #51347774701 / job #158635195934 remained in progress at Build XY-C1; TRX verification and artifact upload were pending. Those results are for the parent, not this new commit.
+### MiniUPnP nftables native compilation — build errors fixed in THIS COMMIT
+- Exact native nftables build on parent `0b8c0cf217797b4507fbea1ce1c823855d779c34` failed in `netfilter_nft/nftnlrdr.c`:
+  - `LIST_ENTRY(rule_t)` declared the wrong struct tag inside `struct rule_`, causing incompatible list links.
+  - `nftnlrdr_misc.h` lacked a file-scope forward declaration for `struct nft_rule`, so its function prototype introduced a parameter-scope type.
+  - NAT, peer and forward chain globals were used by the backend but not declared in the shared header.
+- This commit changes the list link to `LIST_ENTRY(rule_)`, adds the shared `struct nft_rule;` declaration, and exports the three chain-pointer declarations from `nftnlrdr_misc.h`. The exact-head native build must confirm these compile fixes.
 
-### MiniUPnP nftables cache partial-publication fix — parent `9c1e055f295a1c1d929cbb58150ce08de78a6708`
-- If one of peer/redirect cache allocations failed, the other successfully allocated pointer array remained globally visible even though the combined refresh was rejected. Each getter only checks its own array. Parent commit frees and NULLs both views in the incomplete-refresh branch.
-- Exact parent MiniUPnP nft callback run #51347774623 passed every step, including GNU89 ASan/UBSan cache policy test, API output checker, callback ownership checker and cache cleanup checker.
+### MiniUPnP cache source checker — stale assertion repaired in THIS COMMIT
+- Exact config workflow #51348769686 / job #158638626714 passed its existing compiled policy tests including the new cache retry-policy test, but failed in `scripts/check_miniupnpd_nft_cache.py`: after cache-free logic was consolidated into `clear_nft_cache_views()`, the checker still demanded inline `free(peer_cache)` and `free(redirect_cache)` inside the failure branch.
+- The checker now verifies the cleanup helper is invoked in the incomplete-refresh branch, while independently checking the helper itself frees and NULLs both views.
 
-### MiniUPnP UPnP range snapshot fix — commit `cebd1f4058fa5b92d0d438fcc175635d54f72ca8`
-- Range enumeration validates its count pointer and refreshes the invalidated IPv4 rule cache before list traversal; regular-chain DNAT/protocol/range filtering is retained.
+### Handoff documentation contract — exact wording restored in THIS COMMIT
+- Exact handoff workflow #51348769469 / job #158638627174 failed because the current handoff used a paraphrase where the contract requires the exact sentence `The checkpoint is mandatory; a document edit is conditional.`
+- The current handoff now uses the exact checkpoint wording and preserves the requirement to inspect the live repository state before ending.
 
-### MiniUPnP callback checker repair — commit `a181a40cf1dbde55f01e3da5c89c29c35f4c472f`
-- Fixed a false-negative source checker comparing an expression-loop failure with an earlier unrelated `goto cleanup`. Exact callback workflow #51347007790 passed on that commit.
+### Interrupted nftables dump retry — previous commit `0b8c0cf217797b4507fbea1ce1c823855d779c34`
+- libmnl reports interrupted netlink dumps with `errno=EINTR` and expects callers to issue a fresh dump. The previous commit added bounded retries, a fresh netlink socket for each retry, partial rule-list cleanup, explicit `NLMSG_DONE` completion tracking and cache invalidation before replacing rule nodes.
+- GNU89/UBSan cache policy test passed in CI job #158638626714 before its later source-checker failure. The full native build on that SHA failed on the header declaration defects listed above; this commit addresses them.
 
-### PID 1 retry fallback — L3 VERIFIED for source `789091c97af1b6feeb799ccc0273ba810a849e88`
-- Exact PID1 regression #51338933633 passed GNU89 ASan/UBSan and the source checker. Exact XY-C1 run #51338933670 passed Build, TRX verification and artifact upload (job #158604922529). No hardware L4 claim.
-
-### DBDC dependency mirror — L3 VERIFIED for two tested boards
-- Exact run #51337091842 passed JCG-Q10Pro/MT7915 job #158598651132 and JCG-836PRO/MT7615 job #158598651908, including TRX/artifacts. Applies only to these board builds and source `9d1ebd691300d2998371d7169b1b6c2e38af3439`.
+### Exact parent Actions snapshot
+- MiniUPnP nft callback run #51348769296 / job #158638624925 failed at the new native build step before reaching the individual regression checks.
+- Config regression #51348769686 / job #158638626714 failed only at the cache source checker after the GNU89 ASan/UBSan policy test passed.
+- Handoff docs #51348769469 / job #158638627174 failed on the exact checkpoint wording.
+- XY-C1 run #51348769493 / job #158638626794 was still in progress at Build XY-C1; TRX verification and artifact upload were pending. All these run results apply to parent `0b8c0cf...`, not this repair commit.
 
 ## Exact first action for the next GPT
-1. Fetch live `main`, confirm this commit or descendant, and inspect its exact-head MiniUPnP nft callback workflow. Require the cache policy EINTR regression and source checker to pass.
-2. Inspect this commit's exact-head XY-C1 firmware Actions. Require Build XY-C1, TRX verification and artifact upload all PASS before claiming firmware L3. If pending, continue independent work; if failed, inspect the exact job log and fix it.
-3. Next source task: review any remaining nft rule-dump failure semantics only where caller behavior is demonstrably unsafe; consider propagating refresh failure to getters rather than conflating it with an empty result. Preserve fail-closed behavior.
-4. Preserve PID1 and DBDC L3 boundaries above. No hardware test was performed.
+1. Fetch live `main` and inspect exact-head MiniUPnP nft callback and config-publication runs. Require the native `miniupnpd` build, cache allocation/source checker and all policy tests to pass. Also inspect the handoff documentation contract run.
+2. Inspect exact-head XY-C1 Actions. Require Build XY-C1, TRX verification and artifact upload all PASS before claiming firmware L3 for the current source. If a run remains pending, continue independent work; if one fails, inspect its exact job log and fix the cause.
+3. Next source review: inspect whether MiniUPnP public getters correctly propagate failed nft-cache refreshes rather than confusing a failed snapshot with a legitimate empty result. Trace each caller and preserve fail-closed behavior before changing the API.
+4. Preserve existing L3 boundaries: PID1 only for source `789091c...`; DBDC only for JCG-Q10Pro and JCG-836PRO artifacts on `9d1ebd...`. No hardware L4 test was performed.
 
 ## Verification boundary
+- The native nftables source build failed on parent `0b8c0cf...`; the shared-header compilation errors are repaired here but await exact-head Actions.
+- No full firmware success is claimed for this change until exact-head XY-C1 build, TRX check and artifact upload pass.
 - No physical-router L4 validation was performed.
-- The new nft dump retry change has no full firmware-build evidence until its exact-head XY-C1 Build/TRX/artifact run succeeds.
-- Do not repeat completed nft callback/cache/range reviews or closed subsystem audits absent new evidence.
-- Exact-head CI must be checked live; parent PASS does not establish this commit.
+- Avoid repeating completed cache/range/callback reviews without new evidence.
 
 ## Closed exact-source xTun slice
 - `378994b853edcff3849180670ea6f80ef6eb3d31` guards optional DNS route lookup/addition when `XTUN_DNS` is empty; the mandatory tunnel default route remains.

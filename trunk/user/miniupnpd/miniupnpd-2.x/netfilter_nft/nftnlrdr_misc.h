@@ -8,6 +8,8 @@
  */
 #include <sys/queue.h>
 
+struct nft_rule;
+
 #define NFT_TABLE_NAT  "nat"
 #define NFT_TABLE_FILTER  "filter"
 
@@ -34,7 +36,7 @@ enum rule_type {
 };
 
 typedef struct rule_ {
-	LIST_ENTRY(rule_t) entry;
+	LIST_ENTRY(rule_) entry;
 	char * table;
 	char * chain;
 	uint64_t handle;
@@ -62,6 +64,9 @@ typedef struct rule_ {
 
 LIST_HEAD(rule_list, rule_);
 extern struct rule_list head;
+extern const char * miniupnpd_nft_nat_chain;
+extern const char * miniupnpd_nft_peer_chain;
+extern const char * miniupnpd_nft_forward_chain;
 extern rule_t **peer_cache;
 extern rule_t **redirect_cache;
 

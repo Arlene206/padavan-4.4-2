@@ -1,3 +1,13 @@
+## 2026-12-23 — Repair native nftables header types and stale cache/handoff contracts
+
+- Investigated exact-head failures on `0b8c0cf217797b4507fbea1ce1c823855d779c34`: MiniUPnP native nft build #51348769296 / job #158638624925, config policy run #51348769686 / job #158638626714, and handoff check #51348769469 / job #158638627174.
+- Native build found real shared-header defects: `LIST_ENTRY(rule_t)` used the typedef name instead of the actual struct tag `rule_`; `struct nft_rule` lacked a file-scope forward declaration; and nft NAT/peer/forward chain globals were referenced without header declarations. This commit repairs all three.
+- The config workflow's policy test had already passed, but its cache checker still expected inline frees after cleanup had been factored into `clear_nft_cache_views()`. The checker now validates the helper call in the failure branch and continues checking the helper's two free/NULL operations.
+- The handoff workflow found an exact-text mismatch in the checkpoint contract. Restored its required sentence and live-state inspection wording without changing the established main-only/no-op policy.
+- Parent: `0b8c0cf217797b4507fbea1ce1c823855d779c34`; source commit: THIS COMMIT. New exact-head native build, cache checker, handoff docs and XY-C1 Actions pending after push.
+
+---
+
 ## 2026-12-23 — Retry interrupted nftables rule dumps without publishing partial snapshots
 
 - Fixed a netfilter dump failure path: libmnl returns `MNL_CB_ERROR` with `errno=EINTR` when the kernel marks an nftables dump interrupted (`NLM_F_DUMP_INTR`). The old code treated every negative callback/receive result as fatal and exited miniupnpd, although libmnl explicitly requires a fresh dump retry. 
