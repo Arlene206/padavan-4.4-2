@@ -26,22 +26,34 @@ miniupnpd_pcp_peer_copy_external_endpoint(
 	if (source->ss_family == AF_INET) {
 		const struct sockaddr_in *source4 =
 			(const struct sockaddr_in *)source;
+		uint16_t translated_port = ntohs(source4->sin_port);
+
+		if (translated_port == 0) {
+			errno = EINVAL;
+			return -1;
+		}
 
 		memset(external_address, 0, sizeof(*external_address));
 		external_address->s6_addr[10] = 0xff;
 		external_address->s6_addr[11] = 0xff;
 		memcpy(&external_address->s6_addr[12], &source4->sin_addr,
 		       sizeof(source4->sin_addr));
-		*external_port = ntohs(source4->sin_port);
+		*external_port = translated_port;
 		return 0;
 	}
 
 	if (source->ss_family == AF_INET6) {
 		const struct sockaddr_in6 *source6 =
 			(const struct sockaddr_in6 *)source;
+		uint16_t translated_port = ntohs(source6->sin6_port);
+
+		if (translated_port == 0) {
+			errno = EINVAL;
+			return -1;
+		}
 
 		*external_address = source6->sin6_addr;
-		*external_port = ntohs(source6->sin6_port);
+		*external_port = translated_port;
 		return 0;
 	}
 

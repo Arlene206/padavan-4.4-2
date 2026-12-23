@@ -90,8 +90,12 @@ assert "source->ss_family == AF_INET" in ENDPOINT_POLICY
 assert "source->ss_family == AF_INET6" in ENDPOINT_POLICY
 assert "external_address->s6_addr[10] = 0xff;" in ENDPOINT_POLICY
 assert "external_address->s6_addr[11] = 0xff;" in ENDPOINT_POLICY
-assert "*external_port = ntohs(source4->sin_port);" in ENDPOINT_POLICY
-assert "*external_port = ntohs(source6->sin6_port);" in ENDPOINT_POLICY
+assert "uint16_t translated_port = ntohs(source4->sin_port);" in ENDPOINT_POLICY
+assert "uint16_t translated_port = ntohs(source6->sin6_port);" in ENDPOINT_POLICY
+assert ENDPOINT_POLICY.count("if (translated_port == 0)") == 2
+assert ENDPOINT_POLICY.count("errno = EINVAL;") >= 3
+assert "*external_port = translated_port;" in ENDPOINT_POLICY
+assert "test_zero_conntrack_ports_fail_without_output_changes" in ENDPOINT_TEST
 assert "errno = EAFNOSUPPORT;" in ENDPOINT_POLICY
 assert "errno = EINVAL;" in ENDPOINT_POLICY
 assert "test_ipv4_conntrack_endpoint_is_mapped_for_pcp" in ENDPOINT_TEST

@@ -1,8 +1,18 @@
+## 2026-12-24 — Reject zero-port PCP PEER conntrack endpoints
+
+- A conntrack hit returning a translated TCP/UDP endpoint with port zero was accepted by miniupnpd_pcp_peer_copy_external_endpoint(). CreatePCPPeer_NAT() then treated eport==0 as the clean-miss "use internal port" fallback and could install a firewall mapping with a public port unrelated to the conntrack entry.
+- The endpoint copier now converts the translated port into a local first, rejects zero with EINVAL for AF_INET and AF_INET6 before modifying either the PCP response address or port, and copies the endpoint only after validation.
+- Added standalone helper regressions for both families that assert zero-port rejection leaves both output fields unchanged. Added an actual production CreatePCPPeer_NAT() integration case where an IPv4 conntrack hit has port zero; it must return PCP_ERR_CANNOT_PROVIDE_EXTERNAL/EINVAL, preserve the suggested response tuple and never call the firewall callback. Existing clean conntrack-miss + zero suggested port fallback remains tested and valid.
+- Parent 95d20f20 config #51410461501 PASS; scoped host checks including NVRAM #51410461508 PASS. Exact 95d20f20 XY-C1 firmware validation #51410461703 remains IN_PROGRESS; no artifact/device result is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-24 — Reject unsupported PCP PEER NAT address families
 
 - Both current PEER NAT backends are IPv4-only: the legacy iptables backend constructs IPv4 SNAT tuples through inet_addr/IPv4 match helpers, and the nft backend creates NFPROTO_IPV4 rules. The PCP caller previously formatted peer/external addresses from sockaddr values without verifying family compatibility; IPv6 or mixed-family tuples could reach these IPv4-only APIs and be interpreted as invalid IPv4 values.
 - Added fail-closed checks to the production PCP PEER NAT caller: internal and peer endpoints must be AF_INET before conntrack; a conntrack-selected translated endpoint must be AF_INET before the response endpoint is copied; and the selected external endpoint must be AF_INET before formatting or firewall mutation. Unsupported tuples return PCP_ERR_CANNOT_PROVIDE_EXTERNAL and EAFNOSUPPORT.
-- Replaced the harness's unrealistic IPv6 success test of the NAT-only caller (the real dispatch routes IPv6 clients to the separate firewall path) with runtime tests for IPv6 internal rejection, IPv4-internal/IPv6-peer mismatch, IPv6 external suggestion on a conntrack miss, and IPv6 conntrack result rejection. Each asserts no firewall mutation and unchanged response endpoint; mismatch tests also assert conntrack is not queried. Existing AF_INET6 endpoint-copy unit tests remain.
+- Replaced the harness's unrealistic IPv6 success test of the NAT-only caller (the real dispatch routes IPv6 clients to the separate firewall branch, which currently returns PCP_ERR_UNSUPP_OPCODE) with runtime tests for IPv6 internal rejection, IPv4-internal/IPv6-peer mismatch, IPv6 external suggestion on a conntrack miss, and IPv6 conntrack result rejection. Each asserts no firewall mutation and unchanged response endpoint; mismatch tests also assert conntrack is not queried. Existing AF_INET6 endpoint-copy unit tests remain.
 - Exact parent 03cda554 config #51409389684 PASS; both indexed PCP peer getter variants passed. The current family-guard exact-head Actions have not yet run.
 - THIS COMMIT.
 
