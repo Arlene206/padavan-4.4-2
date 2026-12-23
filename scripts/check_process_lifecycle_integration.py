@@ -3125,7 +3125,9 @@ assert telnet_config_failure < telnet_disabled < telnet_start_gate
 assert 'nvram_match("telnetd", "1")' not in telnetd_start
 telnetd_start_compact = " ".join(telnetd_start.split())
 assert 'logmessage(LOGNAME, "telnetd start aborted: process inventory unavailable (status=%d)", start_status);' in telnetd_start_compact
-assert 'errno = 0;\\n\\tstart_status = eval("telnetd");' in telnetd_start
+assert "errno = 0;" in telnetd_start
+assert 'start_status = eval("telnetd");' in telnetd_start
+assert telnetd_start.index("errno = 0;") < telnetd_start.index('start_status = eval("telnetd");')
 assert "rc_service_start_failure_errno(start_status, errno)" in telnetd_start
 assert 'telnetd_start_failure_recover(start_status, failure_errno, "launcher")' in telnetd_start
 assert 'logmessage(LOGNAME, "telnetd launcher failed (status=%d)", start_status);' in telnetd_start

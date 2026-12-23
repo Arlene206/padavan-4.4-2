@@ -1,3 +1,12 @@
+## 2026-12-23 — Correct telnetd errno-reset source checker literal
+
+- The telnetd source checker introduced with 34bc1be encoded the newline/tab escape twice, so its Python assertion looked for literal backslash characters rather than the actual C source layout.
+- Replace the fragile exact-layout assertion with independent presence and source-order checks for errno reset before eval(). Production code and the runtime errno regression are unchanged.
+- Parent 34bc1be1a8b27970b79cb1cfa972f370cf1f05be exact-head Actions were queued/in progress at the first poll; the process-lifecycle job #51423499801 and telnetd-specific job #51423502124 had not yet started. No result is inferred.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Preserve telnetd startup errno across diagnostics and rollback
 
 - The telnetd start path invoked eval() without clearing stale errno, then logged a failed launch before the recovery helper captured errno. A successful preflight can leave errno untouched; the launcher can therefore inherit an unrelated error, and diagnostics can replace the failure errno before it is returned.
