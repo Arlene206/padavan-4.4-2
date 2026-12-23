@@ -123,14 +123,21 @@ static void FillPublicAddressResponse(unsigned char * resp, in_addr_t senderaddr
 	}
 #else
 	struct lan_addr_s * lan_addr;
+	int found = 0;
 
-	for(lan_addr = lan_addrs.lh_first; lan_addr != NULL; lan_addr = lan_addr->list.le_next) {
-		if( (senderaddr & lan_addr->mask.s_addr)
-		   == (lan_addr->addr.s_addr & lan_addr->mask.s_addr)) {
-			memcpy(resp+8, &lan_addr->ext_ip_addr,
+	for(lan_addr = lan_addrs.lh_first; lan_addr != NULL;
+	    lan_addr = lan_addr->list.le_next) {
+		if((senderaddr & lan_addr->mask.s_addr) ==
+		   (lan_addr->addr.s_addr & lan_addr->mask.s_addr)) {
+			memcpy(resp + 8, &lan_addr->ext_ip_addr,
 			       sizeof(lan_addr->ext_ip_addr));
+			found = 1;
 			break;
 		}
+	}
+	if (!found) {
+		resp[3] = 3;	/* Network Failure: no matching LAN external address */
+		memset(resp + 8, 0, sizeof(struct in_addr));
 	}
 #endif
 }

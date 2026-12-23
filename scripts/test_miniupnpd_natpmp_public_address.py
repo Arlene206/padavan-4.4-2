@@ -198,6 +198,105 @@ int main(void)
 """
 
 
+const MULTI_EXTERNAL_PRELUDE = r"""
+#include <arpa/inet.h>
+#include <assert.h>
+#include <netinet/in.h>
+#include <stdio.h>
+#include <string.h>
+
+struct lan_addr_s {
+    struct in_addr addr;
+    struct in_addr mask;
+    struct in_addr ext_ip_addr;
+    struct {
+        struct lan_addr_s *le_next;
+    } list;
+};
+
+static struct {
+    struct lan_addr_s *lh_first;
+} lan_addrs;
+""" 
+
+
+const MULTI_EXTERNAL_TESTS = r"""
+static unsigned char response[12];
+
+static void set_address(struct in_addr *address, const char *text)
+{
+    assert(inet_pton(AF_INET, text, address) == 1);
+}
+
+static void test_matching_lan_subnet_returns_its_external_address(void)
+{
+    struct lan_addr_s first;
+    struct in_addr sender;
+    struct in_addr expected;
+
+    memset(&first, 0, sizeof(first));
+    set_address(&first.addr, "192.0.2.1");
+    set_address(&first.mask, "255.255.255.0");
+    set_address(&first.ext_ip_addr, "198.51.100.11");
+    set_address(&sender, "192.0.2.77");
+    expected = first.ext_ip_addr;
+    first.list.le_next = NULL;
+    lan_addrs.lh_first = &first;
+    memset(response, 0xa5, sizeof(response));
+
+    FillPublicAddressResponse(response, sender.s_addr);
+
+    assert(response[3] == 0);
+    assert(memcmp(response + 8, &expected, sizeof(expected)) == 0);
+}
+
+static void test_unmatched_sender_reports_network_failure(void)
+{
+    struct lan_addr_s first;
+    struct in_addr sender;
+    static const unsigned char zero[4] = { 0, 0, 0, 0 };
+
+    memset(&first, 0, sizeof(first));
+    set_address(&first.addr, "192.0.2.1");
+    set_address(&first.mask, "255.255.255.0");
+    set_address(&first.ext_ip_addr, "198.51.100.11");
+    set_address(&sender, "192.0.3.77");
+    first.list.le_next = NULL;
+    lan_addrs.lh_first = &first;
+    memset(response, 0xa5, sizeof(response));
+
+    FillPublicAddressResponse(response, sender.s_addr);
+
+    assert(response[3] == 3);
+    assert(memcmp(response + 8, zero, sizeof(zero)) == 0);
+}
+
+static void test_empty_lan_table_reports_network_failure(void)
+{
+    struct in_addr sender;
+    static const unsigned char zero[4] = { 0, 0, 0, 0 };
+
+    set_address(&sender, "192.0.3.77");
+    lan_addrs.lh_first = NULL;
+    memset(response, 0xa5, sizeof(response));
+
+    FillPublicAddressResponse(response, sender.s_addr);
+
+    assert(response[3] == 3);
+    assert(memcmp(response + 8, zero, sizeof(zero)) == 0);
+}
+
+int main(void)
+{
+    test_matching_lan_subnet_returns_its_external_address();
+    test_unmatched_sender_reports_network_failure();
+    test_empty_lan_table_reports_network_failure();
+    puts("MiniUPnP NAT-PMP multi-external address regression: PASS");
+    return 0;
+}
+"""
+
+
 def main() -> None:
     production = extract_function()
     with tempfile.TemporaryDirectory(prefix="natpmp-public-address-") as directory:
@@ -218,6 +317,22 @@ def main() -> None:
         environment["ASAN_OPTIONS"] = "detect_leaks=1:abort_on_error=1"
         environment["UBSAN_OPTIONS"] = "halt_on_error=1"
         subprocess.run([str(binary)], check=True, env=environment, cwd=ROOT)
+
+        multi_c_file = Path(directory) / "natpmp_multi_external_address_test.c"
+        multi_binary = Path(directory) / "natpmp_multi_external_address_test"
+        multi_c_file.write_text(
+            MULTI_EXTERNAL_PRELUDE + "\n" + production + "\n" + MULTI_EXTERNAL_TESTS
+        )
+        subprocess.run(
+            compiler + [
+                "-DMULTIPLE_EXTERNAL_IP=1", "-std=gnu89", "-Wall", "-Wextra", "-Werror",
+                "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
+                str(multi_c_file), "-o", str(multi_binary),
+            ],
+            check=True,
+            cwd=ROOT,
+        )
+        subprocess.run([str(multi_binary)], check=True, env=environment, cwd=ROOT)
 
 
 if __name__ == "__main__":
