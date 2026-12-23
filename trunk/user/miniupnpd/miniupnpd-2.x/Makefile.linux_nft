@@ -218,6 +218,7 @@ netfilter_nft/nftnlrdr.o: macros.h config.h netfilter_nft/nftnlrdr.h commonrdr.h
 netfilter_nft/nftnlrdr.o: config.h upnpglobalvars.h upnppermissions.h
 netfilter_nft/nftnlrdr.o: miniupnpdtypes.h
 netfilter_nft/nftnlrdr.o: netfilter_nft/nftnlrdr_misc.h
+netfilter_nft/nftnlrdr.o: netfilter_nft/nftnlrdr_compat.h
 netfilter_nft/nftnlrdr.o: netfilter_nft/nftnlrdr_output_policy.h
 netfilter_nft/nftnlrdr.o: netfilter_nft/nftnlrdr_lookup_policy.h
 netfilter_nft/nftnlrdr.o: netfilter_nft/nftnlrdr_timestamp_policy.h

@@ -204,6 +204,7 @@ make_lines = NFT_MAKEFILE.splitlines()
 for target, dependencies in (
     ("netfilter_nft/nftnlrdr.o:", (
         "netfilter_nft/nftnlrdr_misc.h",
+        "netfilter_nft/nftnlrdr_compat.h",
         "netfilter_nft/nftnlrdr_output_policy.h",
         "netfilter_nft/nftnlrdr_lookup_policy.h",
         "netfilter_nft/nftnlrdr_timestamp_policy.h",
