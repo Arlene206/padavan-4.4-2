@@ -1,3 +1,12 @@
+## 2026-12-24 — Preserve requested NAT-PMP lease expiry during renewal
+
+- `ProcessIncomingNATPMPPacket()` computed a fresh expiry from the requested lifetime before replacing an existing same-client mapping, but the subsequent `get_redirect_rule()` lookup also wrote its old expiry through `&timestamp`. The replacement therefore reused the old deadline and could make a successful renewal expire at its previous time.
+- The existence lookup now passes `NULL` for the optional timestamp output. It still reads the existing internal address/port while leaving the freshly calculated requested expiry intact for `upnp_redirect_internal()`.
+- Extended `check_miniupnpd_redirect_query.py` to assert the ordering and prevent the lookup from clobbering the requested expiry. The config-stability workflow already triggers on both changed paths and runs this source-contract checker.
+- Parent: `f6334378115df856d736f33fd6ec2b7cca4d39b0`. Exact-head Actions are pending after this atomic push. No local compiler, firmware build, or router test is claimed.
+
+---
+
 ## 2026-12-23 — Fail closed when PCP PEER conntrack inspection fails
 
 - `CreatePCPPeer_NAT()` previously treated every result other than 1 from `get_nat_ext_addr()` as “no existing connection”. A negative backend failure therefore fell through into peer mapping creation using a guessed external port.

@@ -1,3 +1,15 @@
+## 2026-12-24 接力更新（NAT-PMP 租约续期）
+
+- 父提交：`f6334378115df856d736f33fd6ec2b7cca4d39b0`；本次原子提交：THIS COMMIT。
+- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持不变：`72f4f157a084f8184b9597ca5bf334b8080e5807`。
+- 本次修复：NAT-PMP 对同一内部地址/端口续租时，检查既有映射的 `get_redirect_rule()` 曾将旧租约截止时间写回新请求使用的 `timestamp`，导致新生命周期被旧 deadline 覆盖。查询现改传可选输出 `NULL`，保留续租前已计算的新 expiry。
+- 回归保护：`scripts/check_miniupnpd_redirect_query.py` 检查 expiry 计算先于既有映射查询、查询不再传 `&timestamp`，且写入映射时仍使用新 expiry。变更路径由 `.github/workflows/miniupnpd-config-stability.yml` 覆盖；本提交 SHA 的 Actions 待确认，不能用父 SHA 结果代替。
+- 父 SHA `f633437...` 的精确 push Actions：miniupnpd atomic configuration #51381095724 PASS；HTTPD #51381095688 PASS；process inventory #51381095675 PASS；NVRAM transaction #51381095785 PASS；XY-C1 firmware #51381095650 当时仍 in_progress（需要重新查询最终结果）。
+- 下一项第一任务：检查本提交对应的 MiniUPnP config-stability Actions；FAIL 时按真实 job/log 修复，PENDING 时继续独立检查。随后审查 NAT-PMP 同端口替换路径在新映射创建失败时是否需要恢复被删除的旧映射，并为任何修复补充失败注入回归；不要重复已完成的 procfs、PCP PEER lookup errno 与 SOAP 714/backend-error 审计。
+- 验证边界：源码修改及静态回归契约不等于编译或设备验证；L3 firmware 和 L4 router 状态需以对应 SHA 的实际 Actions/设备测试为准。
+
+---
+
 ## 2026-12-23 接力更新（MiniUPnP 分配与 SOAP 错误处理）
 
 - 当前 main：`589ffcdc406cfc1598bcea1d27ae66abc76708a8`；提交：`fix(natpmp): stage lifetime-zero deletions before mutation`。

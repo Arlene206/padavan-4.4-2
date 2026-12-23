@@ -74,6 +74,21 @@ assert "_upnp_delete_redir(eport2, proto2)" in nat_delete_apply
 assert "resp[3] = 3" in nat_delete_apply
 assert "miniupnpd_natpmp_delete_plan_reset(&delete_plan)" in NATPMP
 
+# A renewal must retain the freshly computed requested expiry. The existence
+# lookup only needs the old target tuple; asking it to populate the same
+# timestamp output would silently replace the new lease with the old expiry.
+renewal_start = NATPMP.index("/* Validate expiry before an")
+renewal_expiry = NATPMP.index("miniupnpd_lease_expiry_now(lifetime, &timestamp)", renewal_start)
+renewal_lookup = NATPMP.index("r = get_redirect_rule(ext_if_name, eport, proto,", renewal_expiry)
+renewal_lookup_end = NATPMP.index(");", renewal_lookup) + 2
+renewal_lookup_call = NATPMP[renewal_lookup:renewal_lookup_end]
+assert renewal_expiry < renewal_lookup
+assert "NULL, 0, 0" in renewal_lookup_call
+assert "&timestamp" not in renewal_lookup_call
+renewal_add = NATPMP.index("upnp_redirect_internal(NULL, eport, senderaddrstr,", renewal_lookup)
+renewal_add_end = NATPMP.index(") < 0)", renewal_add)
+assert "timestamp" in NATPMP[renewal_add:renewal_add_end]
+
 assert '#include "miniupnpd_redirect_query_policy.h"' in PCP
 assert "miniupnpd_port_probe_status(" in PCP
 assert "miniupnpd_redirect_query_is_backend_error(r, errno)" in PCP

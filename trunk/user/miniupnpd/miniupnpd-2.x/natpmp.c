@@ -456,7 +456,7 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 					r = get_redirect_rule(ext_if_name, eport, proto,
 					                      iaddr_old, sizeof(iaddr_old),
 					                      &iport_old, 0, 0, 0, 0,
-					                      &timestamp, 0, 0);
+					                      NULL, 0, 0);
 					if (miniupnpd_redirect_query_is_backend_error(r, errno)) {
 						syslog(LOG_ERR, "NAT-PMP: could not inspect external port %hu mapping: %s",
 						       eport, strerror(errno));
