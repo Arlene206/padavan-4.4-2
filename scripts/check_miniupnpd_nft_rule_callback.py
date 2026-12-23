@@ -207,7 +207,7 @@ for target, dependencies in (
         "netfilter_nft/nftnlrdr_output_policy.h",
         "netfilter_nft/nftnlrdr_lookup_policy.h",
         "netfilter_nft/nftnlrdr_timestamp_policy.h",
-        "../netfilter/iptcrdr_capacity_policy.h",
+        "netfilter/iptcrdr_capacity_policy.h",
     )),
     ("netfilter_nft/nftnlrdr_misc.o:", (
         "netfilter_nft/nftnlrdr_misc.h",
