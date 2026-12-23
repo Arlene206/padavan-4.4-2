@@ -149,7 +149,7 @@ static void test_high_bit_lan_prefix_byte_is_safe_for_ctype(void)
 {
     struct lan_addr_s lan;
 
-    assert(parselanaddr(&lan, "192.0.2.1/24 \377lan") == -1);
+    assert(parselanaddr(&lan, "\377lan/24 198.51.100.9") == -1);
 }
 
 static void test_high_bit_mask_byte_is_safe_for_ctype(void)
