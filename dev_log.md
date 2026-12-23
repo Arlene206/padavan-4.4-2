@@ -1,3 +1,12 @@
+## 2026-12-23 — Complete the cross-session context-exhaustion handoff rule
+
+- The first correction of the AI handoff validator failure added the required checkpoint-conditional sentence, but exact-head run #51428464235 then exposed a second literal contract: `SESSION_HANDOFF.md` must contain `Before context exhaustion`. Added the explicit execution-and-handoff requirement rather than treating the checkpoint as docs-only.
+- Source SHA `a8b361aa8c6aff977a22e34c32e406653130aff7` is host-CI PASS for WAN teardown #51427461795, WAN route #51427461718, WAN DHCP #51427461750, WAN IPv4 #51427461690, AP/router #51427461849, process #51427461687, process inventory #51427461717, HTTPD #51427461595 and NVRAM #51427461807. XY-C1 #51427461746 remains IN_PROGRESS.
+- No TRX/artifact or physical-router test is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Restore the exact AI handoff checkpoint contract
 
 - Exact-head AI handoff validation #51428042226 on docs tip `b2e3955170bd7103eb4f41acf5c3d87a76c68cb1` failed because `SESSION_HANDOFF.md` omitted the validator's exact requirement: `The checkpoint is mandatory; a document edit is conditional.`. The end-of-session checkpoint behavior was already described, but the contractual sentence was absent.

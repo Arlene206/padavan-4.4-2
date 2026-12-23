@@ -8,7 +8,7 @@ This repository is maintained continuously across ChatGPT conversations. Treat e
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live `main` and record the exact production-source SHA, relevant Actions evidence, remaining verification boundary, and the first concrete action for the next session. If all facts and the first action are already accurate, explicitly conclude the checkpoint with no file change and no commit; do not create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live `main`. Before context exhaustion, finish a safe implementation slice, record the exact source SHA and Actions state, and leave the next concrete task for the next GPT. and record the exact production-source SHA, relevant Actions evidence, remaining verification boundary, and the first concrete action for the next session. If all facts and the first action are already accurate, explicitly conclude the checkpoint with no file change and no commit; do not create a no-op commit.
 
 ## Current repository state
 
