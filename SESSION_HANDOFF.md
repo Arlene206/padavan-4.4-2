@@ -14,30 +14,33 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; active branch: main.
-- Current source base: 87f1237c5a49de5018158ffe7f8d884458cf66f3; this atomic task fixes failed NAT-PMP response fields.
+- Current source base: cc0f434885247e97073ded1e7c72e2fd71c4ae59; this atomic follow-up completes a missing prototype in the IPTC indexed-lookup test harness.
 - Frozen backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807. Never modify it.
 - Follow AI_BOOTSTRAP_PROMPT.md and AI_DEVELOPMENT_PROTOCOL.md. Work on main only; no branches/PRs and no force pushes.
 
 ## Active task and exact Actions evidence
 
-- NAT-PMP §3.3 retry recovery reuses already-existing explicit redirect mappings for the same client/protocol/internal port and renews only NAT-PMP-owned entries. Finite UPnP/admin mappings remain unchanged.
-- A review of response serialization found that mapping failures (permission refusal, backend lookup failure or resource exhaustion) still echoed the request's suggested external port and requested lifetime. A failed mapping response must return external port 0 and lifetime 0 because neither was assigned.
-- The current change adds a policy helper before public response serialization, clears external-port/lifetime only for nonzero result codes, preserves successful values, adds GNU89 tests for result codes 2/3/4 and nullable pointers, and extends the caller source checker.
-- Live parent 87f1237c5a49de5018158ffe7f8d884458cf66f3 includes the preceding independent commit "fix(miniupnpd): preserve indexed iptables lookup errors". That source fix captures and restores errno around iptables init/chain/iterator calls and handle cleanup; its regression harness compiles the actual getter with errno-clobbering mocks against both legacy pointer-handle and IPTABLES_143 value-handle APIs. Exact Actions on 87f1237c5a49de5018158ffe7f8d884458cf66f3: AI handoff #51402603678 PASS; MiniUPnP config #51402603599 was IN_PROGRESS (job 158825595418); XY-C1 #51402603941 IN_PROGRESS; other host jobs also pending at last poll. Recheck rather than assuming outcomes.
-- Exact prior source validation: config #51401229826 PASS on 1280420 (GNU89 ASan/UBSan + source checker); native nft callback #51400776006 PASS on production source 41d7851; 41d's NVRAM transaction audit #51400775981 PASS.
+- Exact cc0f434885247e97073ded1e7c72e2fd71c4ae59 MiniUPnP config run #51402875804 failed in the new indexed IPTC getter test harness. The harness extracted `get_redirect_rule_by_index()` from production `iptcrdr.c` but omitted its public declaration, so compiling the synthetic caller failed under `-Werror=implicit-function-declaration`. Earlier MiniUPnP policy regressions passed; this is a test-harness include defect, not a production-code compile failure.
+- Fix adds the canonical `commonrdr.h` declaration to the generated indexed test translation unit. This keeps the test using the same public API as production.
+- Exact cc0f runs already passed: AI handoff #51402875902; process inventory #51402875814; 802.1x #51402876027; options #51402876295; NFQUEUE #51402875975; SSDP M-SEARCH #51402875864; UDP receive #51402876090; select bounds #51402875993; network/lease text #51402875914.
+- Still running at last poll on cc0f: native nft callback/build #51402875948, XY-C1 #51402875941, NVRAM transaction #51402876020, and HTTPD security #51402875833. Recheck their final statuses.
+- The failed-response NAT-PMP helper is already part of cc0f; the exact config job reached the later indexed-getter harness failure, but its full action must pass after this declaration fix.
 
 ## Recent MiniUPnP protocol work already present on main
 
-- NAT-PMP lifetime-zero deletion stages owned mappings before firewall deletion, preserves non-owned entries, and continues attempting all staged deletes after an individual failure.
+- NAT-PMP lifetime-zero deletion stages owned mappings before firewall deletion, preserves non-owned entries, and attempts all staged deletes after individual failures.
 - NAT-PMP optional descriptions are initialized before indexed lookup; source-address inet_ntop failure drops the packet immediately.
-- PCP optional descriptions are initialized before peer/redirect/pinhole indexed lookups; PCP address conversion failures fail closed.
-- NAT-PMP retry recovery covers explicit redirect rules. Transient outbound-TCP-SYN conntrack mappings are outside the indexed redirect table; conntrack-backed RFC coverage remains a separate audit and is not claimed complete.
+- NAT-PMP §3.3 retry recovery reuses existing explicit redirects, rechecks permission, and renews only NAT-PMP-owned mappings. Finite UPnP/admin mappings are unchanged; transient outbound-TCP-SYN conntrack mappings remain a separate audit.
+- Failed NAT-PMP mapping response fields now clear external port/lifetime on nonzero result codes; success fields are preserved. GNU89 cases cover result codes 2/3/4 and nullable outputs.
+- PCP optional descriptions are initialized before indexed peer/redirect/pinhole lookups; PCP address-conversion failures fail closed.
+- The concurrent parent commit also hardened iptables indexed getter errno propagation, with a standalone test harness covering both pointer-handle and value-handle API shapes.
 
 ## Verification boundary
 
-- Parent 87f1237c5a49de5018158ffe7f8d884458cf66f3: AI handoff passed, but exact config and the concurrent indexed-getter regression were still running at the last poll. The current response-field fix is not yet tested by Actions.
-- No same-SHA full firmware/TRX/artifact result or physical-router L4 test is claimed. The frozen backup remains untouched.
+- Exact cc0f config has a harness-only missing declaration failure; the policy tests ran before that last test compilation.
+- Native nft callback, XY-C1, NVRAM, and HTTPD runs on cc0f were pending at last poll. No full firmware/TRX/artifact or physical-router L4 validation is claimed.
+- The frozen backup remains untouched.
 
 ## Exact first action for the next GPT
 
-Inspect exact-head Actions for this commit, especially MiniUPnP config #51402603599's indexed-getter test plus this NAT-PMP failed-response regression and source checker. Require the native nftables target build when its workflow runs. Read job logs and repair actual failures. Continue the separate conntrack-backed NAT-PMP §3.3 audit while XY-C1 #51402603941 is pending; do not idle. Firmware L3 requires a same-SHA Build, TRX verification and artifact upload; router L4 remains unverified.
+Inspect exact-SHA Actions for this harness correction. Require MiniUPnP config regression to pass all GNU89 ASan/UBSan tests, the source checker, and both IPTC indexed getter mock API builds. Recheck native nft callback/build, XY-C1, NVRAM, and HTTPD parent jobs. Then continue the separate conntrack-backed NAT-PMP §3.3 audit. Firmware L3 requires same-SHA Build, TRX validation and artifact upload; router L4 remains unverified.

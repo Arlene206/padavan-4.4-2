@@ -1,3 +1,13 @@
+## 2026-12-23 — Include the public getter declaration in the IPTC errno harness
+
+- Exact cc0f434885247e97073ded1e7c72e2fd71c4ae59 config run #51402875804 failed in the indexed mock translation unit: it extracts the production `get_redirect_rule_by_index()` body but the harness preamble omitted the function prototype, producing `-Werror=implicit-function-declaration`.
+- Added the production `commonrdr.h` API header to the generated test translation unit so the synthetic caller compiles against the exact public signature. No production source changed.
+- Earlier config steps, including the NAT-PMP response/policy regressions and production IPTC helper tests, ran before this final harness compile failed. Exact-SHA rerun must validate both pointer-handle and value-handle variants.
+- On cc0f, AI handoff, process inventory, 802.1x, options, NFQUEUE, SSDP M-SEARCH, UDP receive, select bounds and network/lease text workflows passed. Native nft callback, XY-C1, NVRAM and HTTPD were still running at last poll.
+- No firmware/TRX or physical-router result is claimed.
+
+---
+
 ## 2026-12-23 — Zero unassigned NAT-PMP response fields on failure
 
 - Mapping failures (permission refusal, backend/network error or resource exhaustion) still serialized the request's suggested public port and requested lifetime. A failed mapping response must return external port 0 and lifetime 0 because no mapping was assigned.

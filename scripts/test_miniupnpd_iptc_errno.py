@@ -84,6 +84,7 @@ INDEXED_PREAMBLE = r"""
 #include <string.h>
 #include <sys/types.h>
 #include <syslog.h>
+#include "commonrdr.h"
 
 #define IPT_FUNCTION_MAXNAMELEN 29
 #define UNUSED(value) ((void)(value))
