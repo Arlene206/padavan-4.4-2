@@ -77,7 +77,7 @@ assert "miniupnpd_natpmp_delete_plan_reset(&delete_plan)" in NATPMP
 # A renewal must retain the freshly computed requested expiry. The existence
 # lookup only needs the old target tuple; asking it to populate the same
 # timestamp output would silently replace the new lease with the old expiry.
-renewal_start = NATPMP.index("/* Validate expiry before an")
+renewal_start = NATPMP.index("/* Validate expiry before the replacement loop")
 renewal_expiry = NATPMP.index("miniupnpd_lease_expiry_now(lifetime, &timestamp)", renewal_start)
 renewal_lookup = NATPMP.index("r = get_redirect_rule(ext_if_name, eport, proto,", renewal_expiry)
 renewal_lookup_end = NATPMP.index(");", renewal_lookup) + 2
