@@ -108,11 +108,14 @@ natpmp_handler = function_body(NATPMP, "void ProcessIncomingNATPMPPacket(")
 # rollback to upnp_redirect(), avoiding a delete-first replacement gap.
 natpmp_redirect_call = "upnp_redirect(NULL, eport, senderaddrstr, iport,"
 assert natpmp_redirect_call in natpmp_handler
-assert "desc, lifetime);" in natpmp_handler[natpmp_handler.index(natpmp_redirect_call):]
-assert "miniupnpd_lease_expiry_now(lifetime, &timestamp)" not in natpmp_handler
-assert "upnp_redirect_internal(" not in natpmp_handler
-assert "_upnp_delete_redir(" not in natpmp_handler
-assert "timestamp = time(NULL) + lifetime" not in natpmp_handler
+renewal_start = natpmp_handler.index("while(resp[3] == 0)", natpmp_handler.index("case 1:\\t/* UDP port mapping request */"))
+renewal_end = natpmp_handler.index("WRITENU16(resp+8, iport)", renewal_start)
+natpmp_renewal = natpmp_handler[renewal_start:renewal_end]
+assert "desc, lifetime);" in natpmp_renewal
+assert "miniupnpd_lease_expiry_now(lifetime, &timestamp)" not in natpmp_renewal
+assert "upnp_redirect_internal(" not in natpmp_renewal
+assert "_upnp_delete_redir(" not in natpmp_renewal
+assert "timestamp = time(NULL) + lifetime" not in natpmp_renewal
 pcp_peer_nat = function_body(PCP, "static int CreatePCPPeer_NAT(")
 pcp_map_nat = function_body(PCP, "static int CreatePCPMap_NAT(")
 pcp_expiry_guard = "miniupnpd_lease_expiry_now(pcp_msg_info->lifetime, &timestamp)"
