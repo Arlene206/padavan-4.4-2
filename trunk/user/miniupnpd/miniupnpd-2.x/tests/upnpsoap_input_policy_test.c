@@ -247,6 +247,22 @@ test_required_text_presence(void)
 
 
 static void
+test_remote_host_mapping_match(void)
+{
+	assert(miniupnpd_soap_remote_host_matches_mapping("", ""));
+	assert(miniupnpd_soap_remote_host_matches_mapping("", "0.0.0.0"));
+	assert(miniupnpd_soap_remote_host_matches_mapping("0.0.0.0", ""));
+	assert(miniupnpd_soap_remote_host_matches_mapping("*", "0.0.0.0"));
+	assert(miniupnpd_soap_remote_host_matches_mapping("192.0.2.1", "192.0.2.1"));
+	assert(miniupnpd_soap_remote_host_matches_mapping("192.0.2.2", "192.0.2.2"));
+	assert(!miniupnpd_soap_remote_host_matches_mapping("", "192.0.2.1"));
+	assert(!miniupnpd_soap_remote_host_matches_mapping("192.0.2.1", ""));
+	assert(!miniupnpd_soap_remote_host_matches_mapping("192.0.2.1", "192.0.2.2"));
+	assert(!miniupnpd_soap_remote_host_matches_mapping(NULL, "192.0.2.1"));
+	assert(!miniupnpd_soap_remote_host_matches_mapping("192.0.2.1", NULL));
+}
+
+static void
 test_delete_range_result_status(void)
 {
 	struct miniupnpd_soap_delete_range_status status;
@@ -287,6 +303,7 @@ main(void)
 	test_ipv4_peer_identity_comparison();
 	test_required_text_presence();
 	test_delete_range_result_status();
+	test_remote_host_mapping_match();
 	test_invalid_output_arguments();
 	puts("MiniUPnP SOAP unsigned input and range-delete result policy: PASS");
 	return 0;

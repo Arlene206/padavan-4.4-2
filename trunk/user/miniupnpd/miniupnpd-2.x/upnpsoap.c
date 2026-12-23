@@ -829,6 +829,10 @@ GetSpecificPortMappingEntry(struct upnphttp * h, const char * action, const char
 	unsigned short eport, iport;
 	char int_ip[32];
 	char desc[64];
+	char mapped_rhost[INET_ADDRSTRLEN];
+#ifdef SUPPORT_REMOTEHOST
+	char rhost_ip[INET_ADDRSTRLEN];
+#endif
 	char escaped_int_ip[sizeof(int_ip) * 6 + 1];
 	char escaped_desc[sizeof(desc) * 6 + 1];
 	unsigned int leaseduration = 0;
@@ -854,6 +858,14 @@ GetSpecificPortMappingEntry(struct upnphttp * h, const char * action, const char
 		SoapError(h, 402, "Invalid Args");
 		return;
 	}
+#ifdef SUPPORT_REMOTEHOST
+	if (miniupnpd_soap_prepare_remote_host(&r_host, rhost_ip,
+					       sizeof(rhost_ip)) != 0) {
+		ClearNameValueList(&data);
+		SoapError(h, 402, "Invalid Args");
+		return;
+	}
+#endif
 #ifndef SUPPORT_REMOTEHOST
 #ifdef UPNP_STRICT
 	if (r_host && (strlen(r_host) > 0) && (0 != strcmp(r_host, "*")))
@@ -872,14 +884,12 @@ GetSpecificPortMappingEntry(struct upnphttp * h, const char * action, const char
 		return;
 	}
 
-	/* TODO : add r_host as an input parameter ...
-	 * We prevent several Port Mapping with same external port
-	 * but different remoteHost to be set up, so that is not
-	 * a priority. */
+	/* Include RemoteHost in the lookup key; different hosts may not
+	 * observe one another's port-mapping details. */
 	r = upnp_get_redirection_infos(eport, protocol, &iport,
 	                               int_ip, sizeof(int_ip),
 	                               desc, sizeof(desc),
-	                               NULL, 0,
+	                               mapped_rhost, sizeof(mapped_rhost),
 	                               &leaseduration);
 
 	if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||
@@ -891,6 +901,13 @@ GetSpecificPortMappingEntry(struct upnphttp * h, const char * action, const char
 	{
 		SoapError(h, 714, "NoSuchEntryInArray");
 	}
+#ifdef SUPPORT_REMOTEHOST
+	else if (!miniupnpd_soap_remote_host_matches_mapping(r_host,
+							 mapped_rhost))
+	{
+		SoapError(h, 714, "NoSuchEntryInArray");
+	}
+#endif
 	else
 	{
 		syslog(LOG_INFO, "%s: rhost='%s' %s %s found => %s:%u desc='%s'",
@@ -937,18 +954,16 @@ DeletePortMapping(struct upnphttp * h, const char * action, const char * ns)
 	char body[512];
 	int bodylen;
 	struct NameValueParserData data;
-	const char * ext_port, * protocol;
+	const char * ext_port, * protocol, * r_host;
 	unsigned short eport;
-#ifdef UPNP_STRICT
-	const char * r_host;
-#endif /* UPNP_STRICT */
+#ifdef SUPPORT_REMOTEHOST
+	char rhost_ip[INET_ADDRSTRLEN];
+#endif
 
 	ParseNameValue(h->req_buf + h->req_contentoff, h->req_contentlen, &data);
 	ext_port = GetValueFromNameValueList(&data, "NewExternalPort");
 	protocol = GetValueFromNameValueList(&data, "NewProtocol");
-#ifdef UPNP_STRICT
 	r_host = GetValueFromNameValueList(&data, "NewRemoteHost");
-#endif /* UPNP_STRICT */
 
 #ifdef UPNP_STRICT
 	if(!ext_port || !protocol || !r_host)
@@ -966,6 +981,14 @@ DeletePortMapping(struct upnphttp * h, const char * action, const char * ns)
 		SoapError(h, 402, "Invalid Args");
 		return;
 	}
+#ifdef SUPPORT_REMOTEHOST
+	if (miniupnpd_soap_prepare_remote_host(&r_host, rhost_ip,
+					       sizeof(rhost_ip)) != 0) {
+		ClearNameValueList(&data);
+		SoapError(h, 402, "Invalid Args");
+		return;
+	}
+#endif
 #ifndef SUPPORT_REMOTEHOST
 #ifdef UPNP_STRICT
 	if (r_host && (strlen(r_host) > 0) && (0 != strcmp(r_host, "*")))
@@ -993,10 +1016,13 @@ DeletePortMapping(struct upnphttp * h, const char * action, const char * ns)
 	 */
 	{
 		char int_ip[32];
+		char mapped_rhost[INET_ADDRSTRLEN];
 		unsigned short iport;
 		r = upnp_get_redirection_infos(eport, protocol, &iport,
 		                               int_ip, sizeof(int_ip),
-		                               NULL, 0, NULL, 0, NULL);
+		                               NULL, 0,
+		                               mapped_rhost, sizeof(mapped_rhost),
+		                               NULL);
 		if (r != 0) {
 			if (r == -1 && errno == ENOENT)
 				SoapError(h, 714, "NoSuchEntryInArray");
@@ -1005,6 +1031,15 @@ DeletePortMapping(struct upnphttp * h, const char * action, const char * ns)
 			ClearNameValueList(&data);
 			return;
 		}
+
+#ifdef SUPPORT_REMOTEHOST
+		if (!miniupnpd_soap_remote_host_matches_mapping(r_host,
+							 mapped_rhost)) {
+			SoapError(h, 714, "NoSuchEntryInArray");
+			ClearNameValueList(&data);
+			return;
+		}
+#endif
 
 		/* In secure mode, only the owner of a mapping may remove it. */
 		if (GETFLAG(SECUREMODEMASK)) {

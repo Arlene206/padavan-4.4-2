@@ -569,6 +569,17 @@ jobs:
           assert "test_lease_duration_normalization" in soap_test
           assert get_specific.count("miniupnpd_soap_parse_port(") == 1
           assert delete_port.count("miniupnpd_soap_parse_port(") == 1
+          assert "char mapped_rhost[INET_ADDRSTRLEN];" in get_specific
+          assert "miniupnpd_soap_prepare_remote_host(&r_host, rhost_ip," in get_specific
+          assert "miniupnpd_soap_remote_host_matches_mapping(r_host," in get_specific
+          assert "mapped_rhost, sizeof(mapped_rhost)" in get_specific
+          assert get_specific.index("miniupnpd_soap_remote_host_matches_mapping(") < get_specific.index("BuildSendAndCloseSoapResp(")
+          assert "char mapped_rhost[INET_ADDRSTRLEN];" in delete_port
+          assert "miniupnpd_soap_prepare_remote_host(&r_host, rhost_ip," in delete_port
+          assert "miniupnpd_soap_remote_host_matches_mapping(r_host," in delete_port
+          assert delete_port.index("miniupnpd_soap_remote_host_matches_mapping(") < delete_port.index("upnp_delete_redirection(")
+          assert "test_remote_host_mapping_match" in soap_test
+          assert '"0.0.0.0"' in soap_policy and "requested_wildcard && mapped_wildcard" in soap_policy
           assert delete_range.count("miniupnpd_soap_parse_port(") == 2
           assert get_list.count("miniupnpd_soap_parse_port(") == 2
           assert get_list.count("miniupnpd_soap_parse_int(") == 1

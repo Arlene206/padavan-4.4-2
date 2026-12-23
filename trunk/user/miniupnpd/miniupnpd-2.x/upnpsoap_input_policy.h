@@ -247,6 +247,32 @@ miniupnpd_soap_ipv4_peer_matches(const struct in_addr *sender,
 	       sender->s_addr == internal->s_addr;
 }
 
+
+/*
+ * Compare a SOAP RemoteHost key with the value returned by the firewall
+ * backend. The nft cache renders the wildcard zero address as 0.0.0.0,
+ * whereas the iptables backend leaves the output empty.
+ */
+static inline int
+miniupnpd_soap_remote_host_matches_mapping(const char *requested,
+                                            const char *mapped)
+{
+	int requested_wildcard;
+	int mapped_wildcard;
+
+	if (!requested || !mapped)
+		return 0;
+	requested_wildcard = requested[0] == '\0' ||
+	                     strcmp(requested, "*") == 0 ||
+	                     strcmp(requested, "0.0.0.0") == 0;
+	mapped_wildcard = mapped[0] == '\0' ||
+	                  strcmp(mapped, "*") == 0 ||
+	                  strcmp(mapped, "0.0.0.0") == 0;
+	if (requested_wildcard || mapped_wildcard)
+		return requested_wildcard && mapped_wildcard;
+	return strcmp(requested, mapped) == 0;
+}
+
 /* A range-delete action must not report success after any backend failure. */
 struct miniupnpd_soap_delete_range_status {
 	unsigned int attempted;

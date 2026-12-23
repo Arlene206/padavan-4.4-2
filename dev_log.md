@@ -1,3 +1,13 @@
+## 2026-12-23 — Match SOAP port mapping queries and deletes by RemoteHost
+
+- `GetSpecificPortMappingEntry()` accepted `NewRemoteHost` but passed no host buffer to `upnp_get_redirection_infos()`, returning another host's mapping details whenever external port/protocol matched. `DeletePortMapping()` parsed RemoteHost only for strict presence checking, then deleted the mapping without checking the stored host.
+- Both handlers now normalize/resolve the request through the same policy as mapping creation, read the backend's actual RemoteHost, and return `714 NoSuchEntryInArray` when the key does not match. Delete's mismatch check runs before secure-mode authorization and before any backend mutation.
+- The matcher treats the empty iptables result and nft's `0.0.0.0` output as the same wildcard; restricted IPv4 values must match exactly. Added GNU89 regression assertions for both wildcard encodings, exact matches, mismatches and invalid pointers, plus workflow source checks for both SOAP paths.
+- Exact parent: `c9fa20fb4118ace0ecd45b88fd31cfc6f1148903`. Exact-head MiniUPnP regression, native nft default/strict IGDv2 builds and XY-C1 validation are required; no result for this new change is claimed yet.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Pin PID 1 and recovery-shell setsid failure handling
 
 - Reviewed every `setsid()` call in `init.c`: the recovery-shell child checks the call, captures errno (falling back to EIO), propagates console setup failure to `run_shell()`, and exits before executing the shell; PID 1 captures errno and tolerates EPERM only after verifying both process-group and session identity match its PID. No unchecked setsid call was found.
