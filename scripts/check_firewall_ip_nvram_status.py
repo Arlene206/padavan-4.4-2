@@ -469,66 +469,57 @@ url_format = url_schedule_compact.index(
     "returntimematch_conv_values(mstr,date_buffer,time_buffer);", url_time_copy)
 assert url_date_read < url_date_error < url_date_copy < url_time_read < url_time_error < url_time_copy < url_format
 
-# Lightweight Filter and indexed MAC schedules follow the same pointer-lifetime
-# rule and treat oversized/present-empty values as inactive, not all-time.
+# Lightweight Filter and indexed MAC schedules use the same bounded
+# checked-copy contract as URL schedules. Oversized fields abort the staged
+# ruleset instead of being silently interpreted as an inactive filter.
 lw_schedule_reader = body(SOURCE, "timematch_lw_filter_conv(char *mstr)")
 lw_schedule_compact = "".join(lw_schedule_reader.split())
 lw_date_read = lw_schedule_compact.index(
     'firewall_read_string_setting_with_presence("filter_lw_date_x",&date_value,&date_present)')
 lw_date_error = lw_schedule_compact.index("if(status!=0)", lw_date_read)
-lw_date_default = lw_schedule_compact.index(
-    'firewall_schedule_value_or_default(date_present,date_value,"1111111")',
-    lw_date_error)
-lw_date_length = lw_schedule_compact.index("value_len=strlen(date_value);", lw_date_default)
-lw_date_limit = lw_schedule_compact.index(
-    "if(value_len>=sizeof(date_buffer))return0;", lw_date_length)
 lw_date_copy = lw_schedule_compact.index(
-    "memcpy(date_buffer,date_value,value_len+1);", lw_date_limit)
+    'firewall_schedule_copy_checked_value(0,date_present,date_value,"1111111",date_buffer,sizeof(date_buffer))',
+    lw_date_error)
+lw_date_copy_error = lw_schedule_compact.index("if(status!=0)", lw_date_copy)
 lw_time_read = lw_schedule_compact.index(
     'firewall_read_string_setting_with_presence("filter_lw_time_x",&time_value,&time_present)',
-    lw_date_copy)
-lw_time_default = lw_schedule_compact.index(
-    'firewall_schedule_value_or_default(time_present,time_value,"00002359")',
-    lw_time_read)
-lw_time_length = lw_schedule_compact.index("value_len=strlen(time_value);", lw_time_default)
-lw_time_limit = lw_schedule_compact.index(
-    "if(value_len>=sizeof(time_buffer))return0;", lw_time_length)
+    lw_date_copy_error)
+lw_time_error = lw_schedule_compact.index("if(status!=0)", lw_time_read)
 lw_time_copy = lw_schedule_compact.index(
-    "memcpy(time_buffer,time_value,value_len+1);", lw_time_limit)
+    'firewall_schedule_copy_checked_value(0,time_present,time_value,"00002359",time_buffer,sizeof(time_buffer))',
+    lw_time_error)
+lw_time_copy_error = lw_schedule_compact.index("if(status!=0)", lw_time_copy)
 lw_format = lw_schedule_compact.index(
-    "returntimematch_conv_values(mstr,date_buffer,time_buffer);", lw_time_copy)
-assert (lw_date_read < lw_date_error < lw_date_default < lw_date_length < lw_date_limit <
-        lw_date_copy < lw_time_read < lw_time_default < lw_time_length < lw_time_limit <
-        lw_time_copy < lw_format)
+    "returntimematch_conv_values(mstr,date_buffer,time_buffer);", lw_time_copy_error)
+assert (lw_date_read < lw_date_error < lw_date_copy < lw_date_copy_error <
+        lw_time_read < lw_time_error < lw_time_copy < lw_time_copy_error < lw_format)
+assert "errno=status;return-1;" in lw_schedule_compact
 
 mac_schedule_reader = body(SOURCE, "firewall_read_mac_filter_schedule(char *match, int index)")
 mac_schedule_compact = "".join(mac_schedule_reader.split())
 mac_date_read = mac_schedule_compact.index(
     'firewall_read_indexed_string_setting_with_presence("macfilter_date_x",index,&date_value,&date_present)')
 mac_date_error = mac_schedule_compact.index("if(status!=0)", mac_date_read)
-mac_date_default = mac_schedule_compact.index(
-    'firewall_schedule_value_or_default(date_present,date_value,"1111111")',
-    mac_date_error)
-mac_date_length = mac_schedule_compact.index("value_len=strlen(date_value);", mac_date_default)
 mac_date_copy = mac_schedule_compact.index(
-    "memcpy(date_buffer,date_value,value_len+1);", mac_date_length)
+    'firewall_schedule_copy_checked_value(0,date_present,date_value,"1111111",date_buffer,sizeof(date_buffer))',
+    mac_date_error)
+mac_date_copy_error = mac_schedule_compact.index("if(status!=0)", mac_date_copy)
 mac_time_read = mac_schedule_compact.index(
     'firewall_read_indexed_string_setting_with_presence("macfilter_time_x",index,&time_value,&time_present)',
-    mac_date_copy)
+    mac_date_copy_error)
 mac_time_error = mac_schedule_compact.index("if(status!=0)", mac_time_read)
-mac_time_default = mac_schedule_compact.index(
-    'firewall_schedule_value_or_default(time_present,time_value,"00002359")',
-    mac_time_error)
-mac_time_length = mac_schedule_compact.index("value_len=strlen(time_value);", mac_time_default)
 mac_time_copy = mac_schedule_compact.index(
-    "memcpy(time_buffer,time_value,value_len+1);", mac_time_length)
+    'firewall_schedule_copy_checked_value(0,time_present,time_value,"00002359",time_buffer,sizeof(time_buffer))',
+    mac_time_error)
+mac_time_copy_error = mac_schedule_compact.index("if(status!=0)", mac_time_copy)
 mac_format = mac_schedule_compact.index(
-    "returntimematch_conv_values(match,date_buffer,time_buffer);", mac_time_copy)
-assert (mac_date_read < mac_date_error < mac_date_default < mac_date_length < mac_date_copy <
-        mac_time_read < mac_time_error < mac_time_default < mac_time_length < mac_time_copy <
-        mac_format)
-assert "if(value_len>=sizeof(date_buffer))date_buffer[0]=" in mac_schedule_compact
-assert "if(value_len>=sizeof(time_buffer))time_buffer[0]=" in mac_schedule_compact
+    "returntimematch_conv_values(match,date_buffer,time_buffer);", mac_time_copy_error)
+assert (mac_date_read < mac_date_error < mac_date_copy < mac_date_copy_error <
+        mac_time_read < mac_time_error < mac_time_copy < mac_time_copy_error < mac_format)
+assert "errno=status;return-1;" in mac_schedule_compact
+assert "return E2BIG;" in SCHEDULE_POLICY
+assert '"11111111"' in SCHEDULE_TEST and '"000023590"' in SCHEDULE_TEST
+assert "== E2BIG" in SCHEDULE_TEST
 
 # Preserve restrictive allow-list semantics even when an individual row's
 # schedule is inactive: count the valid configured MAC row before checking its

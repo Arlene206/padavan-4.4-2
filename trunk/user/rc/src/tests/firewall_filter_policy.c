@@ -188,7 +188,7 @@ main(void)
 	assert(!strcmp(firewall_schedule_value_or_default(1, "", "1111111"), ""));
 	assert(!strcmp(firewall_schedule_value_or_default(1, "0101010", "1111111"), "0101010"));
 
-	/* Checked URL/LWF schedule reads preserve defaults but never mask I/O errors. */
+	/* Checked URL/LWF/MAC schedule reads preserve defaults and reject oversized values. */
 	{
 		char date_value[8], time_value[9], short_value[4];
 

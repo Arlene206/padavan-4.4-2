@@ -1,3 +1,12 @@
+## 2026-12-23 — Align firewall schedule source checker with fail-closed bounds
+
+- Exact-head Firewall Startup Stability run #51450796853 on `ccb92ace24b41da8f47a734e2a19d3047d34ecf4` failed at its first static source-check step before any C regression compiled or ran. The separate `scripts/check_firewall_ip_nvram_status.py` still asserted that lightweight and MAC schedules must return inactive for oversized fields; this was stale after the deliberate `E2BIG` fail-closed behavior change in the preceding commit.
+- Updated that checker to require ordered checked-copy/error handling for both readers, and to require the oversized date/time test cases. Clarified the corresponding test comment. This is a checker-only correction; the exact source SHA still needs fresh Firewall Startup Stability and XY-C1 Actions.
+- Parent main: `ccb92ace24b41da8f47a734e2a19d3047d34ecf4`. The previous XY-C1 run #51450796584 was still in progress at last observation; no firmware PASS is claimed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reject oversized firewall schedules without disabling filters
 
 - The checked schedule-copy helper treated values too large for its bounded destination as success after clearing the destination. URL filtering then treated the schedule as inactive; the lightweight-filter reader returned inactive directly; and the MAC reader replaced the oversized value with an empty string. In MAC deny-list mode that skipped the configured DROP entry. Oversized schedule data now returns `E2BIG`; URL, lightweight-filter and MAC readers share the checked-copy path and abort staged rule publication instead of silently weakening the requested policy. Missing keys retain legacy defaults, while present-empty and short malformed values keep their existing inactive semantics.
