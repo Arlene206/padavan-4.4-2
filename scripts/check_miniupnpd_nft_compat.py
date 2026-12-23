@@ -63,7 +63,11 @@ for source in SOURCES:
     used.update(legacy_token.findall(source))
 
 defined = set(re.findall(r"^#define\s+([A-Za-z_][A-Za-z0-9_]*)\s+", COMPAT, re.M))
+# Internal failure helpers follow the nft_rule_* naming convention but are
+# not aliases for legacy libnftnl API symbols.
+non_api_helpers = {"nft_rule_allocation_failed", "nft_rule_free_error"}
 missing = sorted(token for token in used if token not in defined
+                 and token not in non_api_helpers
                  and token != "NFT_RULE_DUMP_MAX_RETRIES")
 assert not missing, "unmapped legacy nftnl tokens: " + ", ".join(missing)
 

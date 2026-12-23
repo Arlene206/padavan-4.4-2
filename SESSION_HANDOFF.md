@@ -1,3 +1,13 @@
+## 2026-12-23 nft OOM compatibility checker correction
+
+- Parent main: `7e69aa7268b076324bf002d9c21649a5946fc155`; this checker-only atomic commit: THIS COMMIT.
+- The nft builder OOM work from `6bebc692de66ccde4a2936d686bd635d4b08f189` passed its complete native `Makefile.linux_nft` build and all GNU89/ASan/UBSan regressions, including the new allocation-fault harness. Exact callback job #51389600791 failed only in `scripts/check_miniupnpd_nft_compat.py`, which classified internal helpers `nft_rule_allocation_failed()` and `nft_rule_free_error()` as unmapped legacy libnftnl symbols.
+- Added an explicit allowlist for those two internal helper names. All actual `NFT_*` and legacy `nft_rule_*` API tokens remain subject to the original compatibility-alias checks. The existing nft callback workflow already path-filters and runs this checker.
+- On parent `99b016b477f538a03aa1a4e774e2ca24022bc7a6`, MiniUPnP config #51389765331, network/lease text #51389765337, HTTPD #51389765289, AI handoff #51389765329, and process inventory #51389765699 passed. NFT callback #51389765359 failed (same compatibility checker); XY-C1 #51389765489 and NVRAM #51389765706 were still running when checked.
+- Next: inspect exact-SHA nft callback and config workflows for THIS COMMIT. If the compatibility check passes, continue the `reflesh_nft_cache()` netlink error-path audit from the concurrent handoff.
+
+---
+
 ## nft builder OOM exact SHA 6bebc692de66ccde4a2936d686bd635d4b08f189
 
 - CI: PASS. #51389600578 miniupnpd atomic configuration publication regression: miniupnpd-config-regression completed/success
