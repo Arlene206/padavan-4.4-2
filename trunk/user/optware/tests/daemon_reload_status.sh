@@ -11,7 +11,7 @@ export PL_TEST_CALLS PL_TEST_STATUS
 cat > "$tmp/process_lifecycle.sh" <<'HELPER'
 pl_reload_named()
 {
-    printf 'CALL:%s\\n' "$1" >> "$PL_TEST_CALLS"
+    printf 'CALL:%s\n' "$1" >> "$PL_TEST_CALLS"
     return "$PL_TEST_STATUS"
 }
 HELPER
@@ -56,15 +56,15 @@ run_service()
             fail "$service_name reload used the wrong process identity"
         case "$expected" in
             0)
-                printf '%s\\n' "$output" | grep -Fq '[  OK  ]' ||
+                printf '%s\n' "$output" | grep -Fq '[  OK  ]' ||
                     fail "$service_name omitted success output"
-                if printf '%s\\n' "$output" | grep -Fq '[FAILED]'; then
+                if printf '%s\n' "$output" | grep -Fq '[FAILED]'; then
                     fail "$service_name reported failure after accepted HUP"
                 fi ;;
             *)
-                printf '%s\\n' "$output" | grep -Fq '[FAILED]' ||
+                printf '%s\n' "$output" | grep -Fq '[FAILED]' ||
                     fail "$service_name hid an unconfirmed HUP"
-                if printf '%s\\n' "$output" | grep -Fq '[  OK  ]'; then
+                if printf '%s\n' "$output" | grep -Fq '[  OK  ]'; then
                     fail "$service_name reported success for helper status $expected"
                 fi ;;
         esac
