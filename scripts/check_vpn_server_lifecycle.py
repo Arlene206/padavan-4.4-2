@@ -2852,7 +2852,7 @@ pidfile_batch = body(process_pidfile,
     "static enum process_presence\nprocess_pidfile_read_identity_set_internal(")
 pidfile_batch_compact = "".join(pidfile_batch.split())
 pidfile_identity_validation = body(process_pidfile,
-    "static enum process_presence\\nprocess_pidfile_read_identity_from_snapshot(")
+    "static enum process_presence\nprocess_pidfile_read_identity_from_snapshot(")
 require("ppp_wan_session_generation_change(NULL)" in mwan_rollback_fence and
         "kill_services(services, 5, 1)" in mwan_rollback_stop,
         "Multi-WAN rollback must separate callback fencing from its PPPD stop")
