@@ -10,7 +10,9 @@ POLICY = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/ipt_tcp_match_pol
 TEST = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_tcp_match_policy_test.c").read_text()
 
 assert "info->flags" not in SOURCE
-assert SOURCE.count("miniupnpd_tcp_match_has_non_port_constraints(") == 3
+# The peer-specific helper is checked by both enumeration and exact deletion;
+# generic MAP deletion no longer scans the independent PEER SNAT chain.
+assert SOURCE.count("miniupnpd_tcp_match_has_non_port_constraints(") == 2
 # The exact PCP PEER SNAT deletion path must reject TCP matches with
 # option/flag constraints just like the generic redirect enumeration paths.
 peer_delete_start = SOURCE.index("delete_peer_redirect_rule_ex(")
