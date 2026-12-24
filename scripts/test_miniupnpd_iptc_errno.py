@@ -161,8 +161,8 @@ struct ipt_entry {
         uint8_t flags, invflags;
     } ip;
     unsigned int target_offset, next_offset;
-    unsigned char elems[sizeof(struct ipt_entry_match) + sizeof(struct ipt_tcp)];
     struct { uint64_t pcnt, bcnt; } counters;
+    unsigned char elems[sizeof(struct ipt_entry_match) + sizeof(struct ipt_tcp)];
     unsigned char target_storage[sizeof(struct ipt_entry_target) +
                                  sizeof(struct ip_nat_multi_range) + 4];
 };
