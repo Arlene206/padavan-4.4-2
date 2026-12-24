@@ -217,7 +217,11 @@ LAUNCHER
                 fi
                 case "$output" in *"[FAILED]"*) ;; *) fail "Transmission hid the $storage_link symlink refusal" ;; esac
                 [ ! -s "$PL_START_CALLS" ] || fail "Transmission launched with symlinked volume storage"
-                rm -f "$storage_root" "$tmp/media/AiDisk_a1/share"
+                if [ "$storage_link" = root ]; then
+                    rm -f "$storage_root"
+                else
+                    rm -f "$tmp/media/AiDisk_a1/share"
+                fi
                 command mkdir -p "$storage_root/Complete" "$storage_root/Incomplete" "$storage_root/Watch"
             done
 

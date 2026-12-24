@@ -1,3 +1,9 @@
+## 2026-12-25 05:14 CST (UTC+8) — Keep Transmission symlink fixture cleanup leaf-safe
+
+- Base SHA: `dfe129d8f591993f1a232193efccc2c585bd9b08`; test-only correction to the new Optware Transmission storage symlink cases.
+- Split cleanup by attack shape: remove only the symlinked `share/Download` leaf for the root case, or only the symlinked `share` parent for the parent case. Do not pass the non-empty real `share` directory to `rm -f` after the root-leaf test.
+- Production path checks are unchanged. The exact-head process-lifecycle Actions will validate the helper extraction, NUL-free shell fixture setup, all symlink cases and the complete existing lifecycle suite.
+
 ## 2026-12-25 05:12 CST (UTC+8) — Reject symlinked Optware Transmission storage roots
 
 - The newer `trunk/user/transmission/transmission.sh` path already pins removable-media roots and writable child directories by descriptor, but the Optware boot hook `trunk/user/optware/K95transmission` independently launches the daemon directly as root and previously followed symlinks in `/media/AiDisk_*/share/Download/{Complete,Incomplete,Watch}`.
