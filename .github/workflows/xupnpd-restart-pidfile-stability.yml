@@ -27,7 +27,7 @@ jobs:
       - name: Compile and run XUPnPD stale restart policy regressions
         run: |
           set -eu
-          c++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined \
+          c++ -std=gnu++98 -Wall -Wextra -Werror -fsanitize=address,undefined \
             -fno-omit-frame-pointer -I trunk/user/xupnpd/src \
             trunk/user/xupnpd/src/tests/restart_pidfile_policy.cpp \
             -o /tmp/xupnpd-restart-pidfile
