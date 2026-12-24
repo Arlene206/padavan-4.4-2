@@ -301,6 +301,7 @@ int
 skipd_daemonize_ready(const char *path)
 {
 #ifdef __MINGW32__
+    (void)path;
     return 0;
 #else
     int message_status = -1;

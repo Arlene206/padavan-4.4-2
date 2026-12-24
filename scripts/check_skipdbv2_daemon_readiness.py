@@ -32,7 +32,7 @@ assert ready_function.count(
 assert "skipd_daemonize_ready(server->pid_path)" in main
 assert "skipd_daemon_send_message(daemon_handshake_fd, -1" in daemon
 assert "ev_loop_fork(EV_A);" in main
-assert main.index("ev_loop_fork(EV_A);") < main.index("skipd_daemonize_ready()")
+assert main.index("ev_loop_fork(EV_A);") < main.index("skipd_daemonize_ready(server->pid_path)")
 assert "if (skipd_daemonize_ready() != 0)" in main
 assert "goto daemon_startup_failed" in main
 assert "unix_socket_release_instance_lock();" in main.split("daemon_startup_failed:", 1)[1]
