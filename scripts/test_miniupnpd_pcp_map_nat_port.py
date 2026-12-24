@@ -727,7 +727,7 @@ def main() -> None:
         "static int CreatePCPMap_NAT(",
     )
     compact = " ".join(production.split())
-    assert "iport_old, desc_old, sizeof(desc_old), 0, 0," in compact
+    assert "iport_old, desc_old, sizeof(desc_old), rhost_old, sizeof(rhost_old)," in compact
     assert "strcmp(desc_old, pcp_msg_info->desc) == 0" in compact
     assert compact.index("strcmp(desc_old, pcp_msg_info->desc)") < compact.index(
         "_upnp_delete_redir(pcp_msg_info->ext_port")

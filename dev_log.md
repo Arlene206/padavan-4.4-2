@@ -1,3 +1,11 @@
+## 2026-12-23 — Align PCP MAP harness contract with remote-host lookup
+
+- The exact-SHA configuration and nft callback workflows for `5bae3c80fc12e3f440b331abe7f9f0e2f1e7d8a1` both failed in the PCP MAP NAT harness's source contract. Production now asks the backend for the redirect remote-host restriction, but the static assertion still required the previous `NULL, 0` arguments.
+- Updated the assertion to require the new `rhost_old, sizeof(rhost_old)` arguments. The two new runtime regressions for filtered existing tuples and requested-port collisions remain enabled.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Exclude remote-host-filtered redirects from PCP MAP reuse
 
 - PCP MAP has no remote-host filter field. An IGD redirect restricted to a particular remote host is not equivalent to a PCP MAP mapping and must not be adopted as existing unrestricted mapping state or treated as an identical rule on a candidate port.
