@@ -151,7 +151,8 @@ for path in ("trunk/user/rc/src/vpn_client_control_fifo.h",
     assert push.count("      - '" + path + "'") == 1, "missing push filter: " + path
     assert pull.count("      - '" + path + "'") == 1, "missing PR filter: " + path
 assert "ASAN_OPTIONS=detect_leaks=1 /tmp/vpn-client-control-fifo" in workflow
-assert "xl2tpd-control-fifo-policy.c" in workflow
+assert "trunk/user/xl2tpd/src/tests/xl2tpd_control_fifo_policy.c" in workflow
+assert "/tmp/xl2tpd-control-fifo-policy" in workflow
 assert "scripts/check_vpn_client_control_fifo.py" in workflow
 
 xy_path = "trunk/user/rc/src/vpn_client_control_fifo.h"

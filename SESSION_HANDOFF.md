@@ -1,5 +1,12 @@
 Updated: 2026-12-24
 
+## Latest checkpoint — 2026-12-24 — Correct VPN source-check path assertion
+
+- Parent SHA: 17e62929e20ab2909dc4df9c92c76a1468410056. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; untouched.
+- The new xl2tpd control FIFO policy regression compiled and passed under GNU89, -Werror, ASan and UBSan in exact-head VPN run 51678136406. Existing bounded client FIFO, xl2tpd live LAC policy and detached pppd tests also passed.
+- That VPN run failed only in the Python source checker: it searched for xl2tpd-control-fifo-policy.c, but the actual source path is xl2tpd_control_fifo_policy.c. No production build/test failure was observed. Corrected the assertion to check the exact source path and executable path separately.
+- On parent 17e62929, Process lifecycle umbrella 51678136405, xl2tpd PID-file 51678136515, all six MiniUPnP tests, AI docs 51678136444, workflow-size guard 51678136449, and 802.1x 51678136579 passed. XY-C1 51678136464, Process inventory 51678136509, NVRAM audit 51678136446, and HTTPD 51678136486 were still IN_PROGRESS. Prior parent 4dec1e9 XY-C1 51677290555 was also still in Build at the last poll; no L3 claim.
+- Next: inspect exact-head reruns after this checker-only correction, then continue the independent RC/service or network-state queue. Do not touch the backup or repeat completed audits.
 ## Latest checkpoint — 2026-12-24 — Extract and directly test xl2tpd control FIFO trust policy
 
 - Parent/source SHA: `4dec1e94082c8828638415a39bbb6c80a376d3ce`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.

@@ -1,3 +1,10 @@
+## 2026-12-24 — Correct VPN source-check path assertion
+
+- Parent SHA: 17e62929e20ab2909dc4df9c92c76a1468410056.
+- Exact-head VPN run 51678136406 passed the new xl2tpd control FIFO policy C regression (GNU89/Werror/ASan/UBSan), existing client FIFO regression, xl2tpd LAC control policy and detached pppd tests, then failed at the Python source contract because its literal used hyphens instead of underscores in the actual test source filename.
+- Corrected the source contract to assert the exact test path and the hyphenated /tmp executable separately. This is checker-only; no production code changed.
+- Parent process umbrella, xl2tpd PID-file, MiniUPnP, 802.1x and AI docs checks passed. Parent XY-C1 and the exact-head Process/NVRAM/HTTPD jobs were still running; no firmware L3 claim.
+- Next: inspect corrected exact-head Actions and continue a separate source-backed repair slice.
 ## 2026-12-24 — Extract and directly test xl2tpd control FIFO trust policy
 
 - Parent/source SHA: `4dec1e94082c8828638415a39bbb6c80a376d3ce`; exact-head parent VPN/process/NVRAM/HTTPD/AP, xl2tpd PID, MiniUPnP, 802.1x, workflow-size and AI documentation checks all passed. Parent XY-C1 run `51677290555` was still at Build XY-C1 at this checkpoint.
