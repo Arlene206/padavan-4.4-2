@@ -1,3 +1,10 @@
+## 2026-12-23 — Model the IPv6 static-pinhole regression as nonce-less
+
+- Corrected the permanent-static-pinhole fixture to use an empty description, representing a nonce-less backend entry rather than an IGD AddPinhole record (the IGD action enforces a finite 1–86400 second lease).
+- Clarified the source comment: zero expiry is treated as static only when the pinhole description is not PCP-owned; a PCP-owned permanent entry remains protected.
+
+---
+
 ## 2026-12-23 — Preserve nonce ownership for permanent PCP pinholes
 
 - Tightened the preceding IPv6 pinhole lifetime fix: an expiry of zero is a permanent lease, but it does not by itself mean the pinhole is a non-PCP static mapping. PCP-created permanent pinholes must still reject a different nonce.

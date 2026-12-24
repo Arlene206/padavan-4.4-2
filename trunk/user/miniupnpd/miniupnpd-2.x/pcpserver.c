@@ -1335,10 +1335,9 @@ static int CreatePCPMap_FW(pcp_info_t *pcp_msg_info)
 		 */
 		if (strcmp(existing_desc, pcp_msg_info->desc) != 0) {
 			/*
-			 * A permanent pinhole has no PCP nonce and behaves as a static
-			 * identity mapping. Finite pinholes owned by another client
-			 * remain protected, but the error response must report their
-			 * actual remaining lifetime rather than an absolute expiry.
+			 * A permanent non-PCP pinhole has no mapping nonce and behaves
+			 * as a static identity mapping. PCP-owned pinholes remain nonce-
+			 * protected even when their expiry timestamp is zero.
 			 */
 			if (existing_expiry == 0 &&
 			    strncmp(existing_desc, "PCP ", 4) != 0) {

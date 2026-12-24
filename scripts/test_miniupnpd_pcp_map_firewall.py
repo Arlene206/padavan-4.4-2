@@ -357,7 +357,7 @@ static void test_permanent_existing_non_pcp_pinhole_is_static_mapping(void)
     reset_mocks();
     mock_find_result = 7;
     mock_find_expiry = 0;
-    strcpy(mock_find_description, "IGD2 pinhole");
+    mock_find_description[0] = '\\0';
 
     assert(CreatePCPMap_FW(&info) == PCP_SUCCESS);
     assert(info.ext_port == info.int_port);
