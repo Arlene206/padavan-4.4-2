@@ -1,3 +1,11 @@
+## 2026-12-24 — Refresh cross-session handoff checkpoint
+
+- Captured the live main parent as `0d73d707e0369bb48bd6c4cf217b0f381908204f` and frozen backup as `72f4f157a084f8184b9597ca5bf334b8080e5807`; recorded the recent commit titles and exact-SHA workflow states in the new top-level continuation block of `SESSION_HANDOFF.md`.
+- The checkpoint explicitly separates verified repository state from follow-up work. CI is not called PASS unless an exact-head run reports success; no router hardware validation is claimed.
+- Parent main `0d73d707e0369bb48bd6c4cf217b0f381908204f`.
+
+---
+
 ## 2026-12-24 — Reject zero-generation Dropbear process identities
 
 - `dropbear_process_stat_identity_read()` accepted decimal-only `/proc/PID/stat` field 22, including zero, then published it as the PID/start-time generation used by executable snapshots and TERM/KILL authorization.

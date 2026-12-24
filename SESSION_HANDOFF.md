@@ -1,3 +1,53 @@
+# Continuation checkpoint — 2026-12-24
+
+> This block was captured from GitHub at the exact parent SHA below. Do not treat any later main commits as part of this snapshot; refresh the ref before writing.
+
+- Repository: `Arlene206/padavan-4.4-2`
+- Main at capture: `0d73d707e0369bb48bd6c4cf217b0f381908204f`
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (do not move it)
+- Latest visible commit history:
+- `0d73d707e036` — fix(dropbear): reject zero process generations
+- `c82d517c2348` — fix(dns-forwarder): reject zero process generations
+- `c8e9ac25f6cc` — fix(aliddns): reject zero keeper process generations
+- `2b86b0f5b09a` — fix(redsocks): reject malformed process generations
+- `9b4feb9253d1` — fix(adguardhome): reject zero process start-time identities
+- `b2d54fc9ea4c` — fix(redsocks): reject zero process start-time identities
+- `edfa7552fec3` — fix(iperf3): reject zero process start-time identities
+- `80b4378f1bf9` — fix(adbyby): reject zero process start-time identities
+- `25fe994c51ad` — fix(transmission): reject zero process start-time identities
+- `24f8f57653bd` — test(aria2): fix proc stat checker boundary
+- `6f53fee51e3b` — fix(aria2): reject zero process start-time identities
+- `842468b569fa` — test(process): correct PID 1 stat fixture generation
+- Actions associated with exact main SHA `0d73d707e0369bb48bd6c4cf217b0f381908204f`:
+- XY-C1 Firmware Validation: queued (run 51556524255)
+- MiniUPnP select descriptor bounds regression: queued (run 51556524300)
+- MiniUPnP NFQUEUE SSDP packet framing regression: queued (run 51556524235)
+- MiniUPnP network and lease text input safety: queued (run 51556524302)
+- AI handoff documentation contract: queued (run 51556524315)
+- MiniUPnP UDP datagram receive framing regression: queued (run 51556524283)
+- MiniUPnP options parser whitespace and pointer safety: queued (run 51556524231)
+- Process inventory and lifecycle fail-closed regression: queued (run 51556524374)
+- 802.1x event-loop, descriptor and RADIUS safety: queued (run 51556524246)
+- MiniUPnP SSDP M-SEARCH header bounds regression: queued (run 51556524221)
+- Dropbear executable identity lifecycle regression: queued (run 51556524251)
+- Process lifecycle inventory - 0d73d707e0369bb48bd6c4cf217b0f381908204f: queued (run 51556524303)
+
+## Next work
+
+1. Re-fetch `main` and the frozen backup ref; another autonomous rotator may have advanced main since this checkpoint.
+2. Poll the exact-SHA Actions above. Investigate every FAIL from its job logs; PENDING/IN_PROGRESS must not block independent source work. Never report unverified PASS.
+3. Continue the procfs identity audit across remaining package-specific readers (especially AliyunDrive-WebDAV, Dropbear, ZeroTier, and any private AWK/shell readers not covered by the shared inventory). Apply the all-zero generation rule only after confirming the parser and its caller semantics; add a regression and update the owning checker/workflow.
+4. Review service stop paths for name-wide termination where an authoritative PID/start-time record already exists. Preserve fail-closed UNKNOWN behavior.
+5. Keep each task atomic: full Git tree, one commit, expected-SHA non-force main update. Update this handoff and `dev_log.md` with factual test/CI states as work proceeds.
+
+## Completed hardening in the recent development sequence
+
+Recent commits in the main history include PID-file-authorized RStats and LLTD stop paths, Shadowsocks mock readiness ordering, LPRng child-registry retirement in both waitpid paths, stricter Ralink IAPPD procfs validation, rejection of zero start-time generations in shared shell/C inventory and private SmartDNS/Aria2/Transmission/AdGuardHome readers, and related regression/checker updates. Verify the exact latest diffs before assuming any item remains pending or has passed CI.
+
+No physical-router or hardware L4 validation is claimed by this checkpoint.
+
+---
+
 ## 2026-12-23 — Current continuation point
 
 - Repository: `Arlene206/padavan-4.4-2`
