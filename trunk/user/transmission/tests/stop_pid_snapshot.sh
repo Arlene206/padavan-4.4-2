@@ -83,6 +83,19 @@ reset_state() {
   make_proc 1 init "$TEST_SPOOF_BIN" 1001
 }
 reset_state
+# A zero start_time is not a usable Transmission process-generation token.
+make_proc 123 transmission-daemon "$TEST_BIN" 0
+if transmission_proc_stat 123; then zero_parse_status=0; else zero_parse_status=$?; fi
+[ "$zero_parse_status" -eq 2 ] || fail "zero start_time was not classified as UNKNOWN ($zero_parse_status)"
+if transmission_process_state; then zero_state_status=0; else zero_state_status=$?; fi
+[ "$zero_state_status" -eq 2 ] || fail "zero-generation Transmission process was not UNKNOWN ($zero_state_status)"
+if func_status > "$TMP_DIR/zero-start-status.out"; then fail "status accepted zero-generation process"; else zero_status=$?; fi
+[ "$zero_status" -eq 2 ] || fail "status did not preserve UNKNOWN for zero start_time ($zero_status)"
+if func_stop > "$TMP_DIR/zero-start-stop.out"; then fail "stop accepted zero-generation process identity"; else zero_stop_status=$?; fi
+[ "$zero_stop_status" -eq 2 ] || fail "stop did not fail closed on zero start_time ($zero_stop_status)"
+[ ! -s "$EVENTS" ] || fail "zero-generation Transmission process received a signal"
+echo "Transmission zero process start-time fails closed without signalling: PASS"
+reset_state
 make_proc 123 transmission-daemon "$TEST_BIN" 2001
 make_proc 456 transmission-daemon "$TEST_SPOOF_BIN" 2002
 if transmission_process_state; then state=0; else state=$?; fi

@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero start-time tokens in Transmission private procfs reader
+
+- `transmission_proc_stat()` accepted an all-zero `/proc/PID/stat` start-time after checking only decimal syntax. Transmission's identity snapshots and stop/reload paths use this private parser, so the shared inventory zero-generation hardening did not cover this private authority source.
+- Reject a start-time token without a nonzero digit as UNKNOWN. Add parser, full inventory, status, and stop regressions, with an empty signal log required for the zero-generation process.
+- Extend `scripts/check_transmission_process_identity.py` to enforce the parser condition and the new test marker. The dedicated Transmission identity workflow watches all modified paths.
+- Parent main `24f8f57653bd4b463995333251fcddf7e2a979ef`; source-level lifecycle hardening only, no hardware-router validation claim.
+
+---
+
 ## 2026-12-24 — Correct Aria2 checker function boundary extraction
 
 - Post-commit diff inspection caught a quoting error in the new static checker: its `proc_stat_end` lookup searched for literal backslash-n characters rather than the source file's newline sequence. The production parser and test changes are intact, but the checker would raise `ValueError` before evaluating the new contract.

@@ -18,6 +18,9 @@ workflow = (root / ".github/workflows/transmission-process-identity.yml").read_t
 start = source.index("transmission_process_identity_matches()")
 end = source.index("\n}\n\ntransmission_process_state_once", start)
 identity = source[start:end]
+proc_stat_start = source.index("transmission_proc_stat()")
+proc_stat_end = source.index("# Resolve the currently managed config directory", proc_stat_start)
+proc_stat = source[proc_stat_start:proc_stat_end]
 first_stat = identity.index('transmission_proc_stat "$transmission_identity_pid"')
 exe_stat = identity.index(
     'transmission_actual_exe=$(stat -L -c \'%d:%i\' "$transmission_identity_dir/exe"'
@@ -44,6 +47,7 @@ assert 'case "$transmission_stat_comm" in' in identity
 assert "transmission-da|transmission-daemon" in identity
 assert "return 3" in identity
 assert '[ "$transmission_stat_start_time" = "$transmission_identity_initial_start_time" ] || return 2' in identity
+assert 'case "$transmission_stat_start_time" in *[!0]*) ;; *) return 2 ;; esac' in proc_stat
 assert ' [ "$transmission_stat_start_time" != "$transmission_identity_required_start" ]; then\n\t\treturn 2' in identity
 assert "command -v stat" not in source
 assert 'DIR_CFG="/proc/self/fd/5/."' in source
@@ -59,6 +63,7 @@ assert 'config_dir=${5:-$TEST_CONFIG_DIR}' in test
 assert 'fd/5' in test
 assert "Transmission excludes same-binary instances on another config directory: PASS" in test
 assert "Transmission unreadable config fd fails closed: PASS" in test
+assert "Transmission zero process start-time fails closed without signalling: PASS" in test
 assert "transmission_process_cmdline_matches()" in source
 assert '"002d6700' in source and '2f70726f632f73656c662f66642f352f2e00' in source
 assert '"002d6500' in source and '2f70726f632f73656c662f66642f3300' in source
