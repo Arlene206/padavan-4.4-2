@@ -2440,7 +2440,9 @@ jobs:
           assert "rwfs_optware_worker_presence(child, &worker_presence)" in stop_worker
           assert "rwfs_optware_group_presence(child, &group_presence)" in stop_worker
           assert "waitpid(child, &child_status, WNOHANG)" in common_ex
-          assert "waitpid(-process_group, &child_status, WNOHANG)" in common_ex
+          assert "waitpid(-" not in common_ex
+          assert "storage_optware_group_signal_allowed(worker_presence, group_presence)" in stop_worker
+          assert "rwfs_optware_control_fd" in stop_worker
           assert "kill(-child, SIGTERM)" in stop_worker
           assert "kill(-child, SIGKILL)" in stop_worker
           assert "kill(-process_group, 0)" in common_ex
@@ -3077,7 +3079,9 @@ jobs:
           assert "rwfs_optware_worker_presence(child, &worker_presence)" in stop_worker
           assert "rwfs_optware_group_presence(child, &group_presence)" in stop_worker
           assert "waitpid(child, &child_status, WNOHANG)" in common_ex
-          assert "waitpid(-process_group, &child_status, WNOHANG)" in common_ex
+          assert "waitpid(-" not in common_ex
+          assert "storage_optware_group_signal_allowed(worker_presence, group_presence)" in stop_worker
+          assert "rwfs_optware_control_fd" in stop_worker
           assert "kill(-child, SIGTERM)" in stop_worker
           assert "kill(-child, SIGKILL)" in stop_worker
           assert "kill(-process_group, 0)" in common_ex
