@@ -2,21 +2,20 @@
 
 ## Latest verified checkpoint — 2026-12-24
 
-- Active repository: `Arlene206/padavan-4.4-2`; current main parent for the exact source-section fix: `0d00c376bae7944c1d11c6926468e1171c50feb7`.
+- Active repository: `Arlene206/padavan-4.4-2`; current main source parent for this documentation correction: `650f906e4d865e980a96c0d1243032c7b9387221`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- MiniUPnP typed libnftnl string setter is verified on exact SHA `3ba69f608cd84a6755e4bae5bdf148f48d05c4eb`: config `51524167824` PASS (65 steps), complete iptables/nftables daemon builds PASS, no generic setter deprecation warnings, and ten companion workflows PASS.
-- PID 1 deferred-reap commit `2cadd8b1cb4d52aaa5e4bae5bdf148f48d05c4eb`: all six GNU89/ASan/UBSan C tests PASS. Checker newline fix `87927c56d892d1ad22dd249d20d52394942d3d96`: exact-SHA BusyBox reaper run `51525353280` PASS.
-- Signal-mask hardening `3d7d83d95fc2ba1c5f502354ab43db8171e7bcb9`: six C regression steps and earlier source assertions PASS; final checker assertion failed because the source section began at the forward declaration and counted adjacent `run()` branches.
-- Attempt `0d00c376bae7944c1d11c6926468e1171c50feb7` changed a different duplicate marker; exact run `51526205216` repeated the same failure. The current checker update specifically targets the `flush = section(...)` block to start at the function definition.
-- On `3d7d83d`, Process inventory `51525920659` PASS (artifact produced), shared signal-state `51525920625` PASS, several companion workflows PASS. XY-C1 `51525920587` was still at Build XY-C1, with TRX and artifact pending. No L3/L4 claim.
+- MiniUPnP typed libnftnl string setter is verified on exact SHA `3ba69f608cd84a675b31065a0b16c9c2eda96f59`: config `51524167824` PASS (65 steps), both full iptables/nftables daemon builds PASS, no deprecated generic setter warnings; ten companion workflows PASS.
+- PID 1 deferred-reap and signal-mask hardening is source-checked on current production code. The precise flush-helper definition boundary is fixed on `650f906e4d865e980a96c0d1243032c7b9387221`; BusyBox PID1 run `51526572844` PASS, all six GNU89/ASan/UBSan C tests plus source contract.
+- On `650f906`, ten companion Actions workflows PASS. AI handoff contract `51526572807` failed solely because this file omitted the literal checkpoint sentence required by its validator; this docs-only follow-up adds that sentence. No source compile/test failure is indicated by that documentation run.
+- XY-C1 run `51525920587` is for production source SHA `3d7d83d95fc2ba1c5f502354ab43db8171e7bcb9`, identical production files to `650f906` (later changes are docs/checker only). It was still building at last check; TRX and artifact verification remain pending. Do not claim firmware L3 until Build, TRX verification and artifact upload all succeed on that same SHA. No physical-router L4 result is claimed.
 
 # Cross-session execution mandate
 
-Continue the same repository development work across GPT conversations. Recover once, then implement complete safe slices with atomic main commits. Before context exhaustion, leave a truthful handoff checkpoint and exact first task. Do not ask the user what to do next.
+Continue the same repository development work across GPT conversations. Recover once, then implement complete safe slices with atomic main commits. Before context exhaustion, leave an accurate handoff and the exact first task. Do not ask the user what to do next.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live repository state before ending. Preserve an accurate handoff without no-op commits.
+Every session MUST inspect live repository state before ending. The checkpoint is mandatory; a document edit is conditional. Preserve an accurate handoff without no-op commits. Every session must review exact-head Actions and update this file only when the facts or next task materially change.
 
 ## Current repository state
 
@@ -28,25 +27,23 @@ Every session MUST inspect live repository state before ending. Preserve an accu
 
 ## Active task
 
-Correct the precise source-checker block:
-`flush = section(SOURCE, "static void flush_pending_reaped_children(void)\\n{", "static void check_delayed_wait_signals(void);")`.
-The start must include the function-definition newline, not just the forward-declaration symbol, so its four fail-closed branches are scoped only to that helper. Keep the production signal-mask code unchanged.
+The BusyBox PID1 deferred-reap function now fails closed for corrupt queue state and SIGTSTP mask construction/block/restore failures. The additional signal-mask hardening checks `sigfillset`, all-signal block/unblock in `run()`, child reset, and shutdown/restart unmask calls. Its source checker now anchors `flush_pending_reaped_children()` at the function definition rather than the forward declaration.
 
 ## Verification boundary
 
-- Exact SHA `87927c5`: BusyBox PID1 reap-queue workflow PASS.
-- Exact SHA `3d7d83d`: all six GNU89/ASan/UBSan C tests and earlier source assertions PASS; final count assertion failed because it included adjacent `run()` calls.
-- Exact SHA `0d00c37`: same assertion failed; the attempted replacement altered a different duplicate string.
-- Current checker change needs its exact-SHA BusyBox run. No firmware L3 or physical-router L4 is claimed.
+- Exact SHA `650f906e4d865e980a96c0d1243032c7b9387221`: BusyBox PID1 reap workflow `51526572844` PASS. The six GNU89/ASan/UBSan tests and source contract passed.
+- Companion workflow outcomes on this exact SHA: 10 PASS; AI handoff documentation contract `51526572807` failed on the missing literal accuracy-checkpoint sentence, now added in this commit. Its exact-SHA rerun must pass.
+- XY-C1 remains pending on the production-equivalent SHA `3d7d83d95fc2ba1c5f502354ab43db8171e7bcb9`; no firmware L3 or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`; confirm `test(busybox): anchor deferred reap section at definition` is its direct child; inspect exact-SHA BusyBox PID1, Process inventory, shared signal-state and XY-C1 runs. Fix any precise remaining assertion without weakening the source contract.
+Fetch live `main` and inspect this docs-only commit's AI handoff workflow to verify the checkpoint literal now passes. Then continue with a distinct caller-backed P1 process/service lifecycle defect. The process inventory artifact for `3d7d83d` is available if useful; manually inspect a concrete call path such as `kill_pidfile_s()` before proposing changes, and keep all independent work moving without waiting on unrelated pending CI.
 
 ## Commit discipline
 
-- Startup recovery was completed earlier. Read `AI_DEVELOPMENT_PROTOCOL.md` only if clarification is needed.
+- Startup recovery was completed earlier; read `AI_DEVELOPMENT_PROTOCOL.md` only if clarification is needed.
 - Build all blobs, create one complete tree from freshly fetched main, create one commit with main as sole parent, then update ref with `force:false` and `expected_sha=<observed parent>`.
-- On a lease conflict, inspect new main and reconcile; never force-push. Backup remains read-only.
-- Keep `dev_log.md` newest-first with 20–119 root headings; rotate before adding a 120th.
-- Before context exhaustion, perform the mandatory handoff accuracy check; change it only when checkpoint/next task materially changes.
+- On lease conflict, inspect new main and reconcile; never force-push. Backup remains read-only.
+- Preserve 20–119 root headings in `dev_log.md`; do not add a 120th before rotation.
+- If the handoff remains accurate, leave it untouched. Before ending, inspect live repository state, exact-head Actions, and update this file only if needed; never create a no-op commit.
+
