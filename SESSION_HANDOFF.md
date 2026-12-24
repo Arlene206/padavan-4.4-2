@@ -11,35 +11,35 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active development branch: `main` only.
-- Parent main SHA for this checkpoint: `b4a3419b93823f633f2036d85022cee87edc82c6`.
+- Parent main SHA for this checkpoint: `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- MAP deletion owns only DNAT/filter state; PCP PEER deletion owns exact seven-field SNAT tuple and peer metadata teardown.
+- MAP deletion owns DNAT/filter state only; PCP PEER deletion owns the exact seven-field SNAT tuple and PEER metadata teardown.
 
 ## Active task
 
-The real full-daemon build uncovered missing deprecated iptables cache-hint macros with current Ubuntu userspace headers:
-- The Padavan 4.4 kernel UAPI still defines `NFC_UNKNOWN=0x4000`, `NFC_IP_SRC_PT=0x0200`, and `NFC_IP_DST_PT=0x0400`.
-- Newer distro headers no longer export those compatibility hints, even though `struct ipt_entry` retains the `nfcache` field used by this legacy backend.
-- Include `<linux/netfilter_ipv4.h>` and provide narrowly-scoped `#ifndef` fallbacks for the three historical values. Do not overwrite values when a platform header still provides them.
-- Extend `scripts/check_miniupnpd_iptcrdr_peer_delete.py` to lock the legacy values and fallback guards. The full iptables/nftables daemon build remains the compile regression.
+A complete native build of both firewall backends now succeeds; clean up clear SOAP input/output formatting warnings exposed by that build:
+- `ExecuteSoapAction()` only reads the SOAP action string. Its local cursor pointers should retain the input's `const` qualification.
+- The `PortMappingNumberOfEntries` path formats an `int` into a 10-byte buffer. Ten decimal digits plus NUL need 11 bytes on a 32-bit target; use a conservative size derived from `sizeof(int)`.
+- The static `is_numeric()` helper has no call sites after the checked numeric-parser migration; remove the dead helper.
+- Extend the existing SOAP range-delete source contract checker to retain these invariants.
 
 ## Verification boundary
 
-- External PCP PEER IPv4 address preflight and its sanitizer-backed production-function regression landed in `825f8f65c85df9798d49b5da160faec645511401`.
-- The PCP PEER ordering checker was corrected in `a8a54a84ab6606ac6e1081187e367a4653745a4c`.
-- The complete-daemon workflow job was added in `54fd778eee458f2f724a2a929855685df1d997a6`; the conntrack socket pointer warning was fixed in `b4a3419b93823f633f2036d85022cee87edc82c6`.
-- Exact SHA `b4a3419b93823f633f2036d85022cee87edc82c6`: MiniUPnP config regression PASS; nft callback PASS; HTTPD PASS; 802.1x PASS; AI handoff validation PASS. Related UDP/NFQUEUE/SSDP, options, network-text and select regressions also PASS.
-- On SHA b4, the full-daemon build installed all Ubuntu dependencies, compiled the common daemon objects and `pcpserver.o`, then failed in `netfilter/iptcrdr.c` because `NFC_IP_DST_PT`, `NFC_IP_SRC_PT` and `NFC_UNKNOWN` are not present in the current system UAPI headers. The nftables build was skipped by the sequential job. This is a source compatibility defect, not a missing package.
-- XY-C1 run `51520438011` on SHA b4 was still building at last check; inspect final build/TRX/artifact steps for the exact source SHA. NVRAM audit run `51520437949` was still in progress. No firmware artifact or physical-router L4 result is claimed.
+- Commit `825f8f65c85df9798d49b5da160faec645511401`: PCP PEER selected external IPv4 address is validated before FlowP mutation; production-function sanitizer regression covers non-unicast conntrack endpoints.
+- Commit `b4a3419b93823f633f2036d85022cee87edc82c6`: PCP conntrack endpoint is passed to `get_nat_ext_addr()` using its declared `struct sockaddr *` API; the test harness no longer suppresses incompatible pointer warnings.
+- Commit `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`: restored deprecated iptables cache-hint values with guarded fallbacks for modern distro headers and added source-contract coverage.
+- Exact SHA `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`: MiniUPnP atomic config regression PASS; full-daemon iptables and nftables build job PASS (both sequential build steps completed, each checked `#define PCP_PEER` and executable output); nft callback PASS inherited from b4, AI handoff PASS, HTTPD PASS, NVRAM audit PASS, 802.1x PASS and process lifecycle PASS.
+- The successful backend build still emitted warnings in SOAP parsing/formatting, rule snapshot errno flow, NAT-PMP declaration placement, event state fall-through, enum conversion, iptables offset signedness, and deprecated libnftnl setters. This task addresses only the actionable SOAP const/buffer/dead-helper warnings; do not conflate warning cleanup with build correctness.
+- XY-C1 run `51520914278` on exact SHA ad9 was still in progress at last read. Check whether Build, TRX verification and artifact upload all succeeded before claiming firmware L3. No physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect every push-triggered run for this compatibility commit. Confirm the config regression and nft callback pass, then inspect the full-backend job: iptables must compile/link and the sequential nftables build must also produce `miniupnpd`. Read any exact failed compiler log and fix the first cause. Check XY-C1 only for its exact source SHA and require successful Build, TRX verification and artifact upload before claiming L3.
+Fetch live main and inspect the exact-SHA Actions for the SOAP warning cleanup. Run the MiniUPnP config regression, nft callback and complete iptables/nftables full-daemon builds. Then continue with the remaining compiler warnings only where they represent concrete correctness or compatibility defects; check XY-C1's exact SHA and artifact steps separately.
 
 ## Commit discipline
 
 - Startup recovery was performed once for this work. Read `AI_DEVELOPMENT_PROTOCOL.md` only if a rule needs clarification.
-- Create all changed blobs, one complete Git tree and one commit with live main as sole parent. Update main using `force:false` and `expected_sha=<observed main SHA>`.
+- Create all changed blobs, one complete Git tree and one commit with live main as sole parent. Update main with `force:false` and `expected_sha=<observed main SHA>`.
 - On a lease conflict, inspect the new main and reconcile; never force-push. No feature branches or PR detours.
 - Keep `dev_log.md` newest-first, within its 20–119 root entry window. Avoid no-op and SHA-only documentation commits.
 - Before context exhaustion, perform the mandatory handoff accuracy check. Edit this document only when checkpoint facts or the exact next action materially change.

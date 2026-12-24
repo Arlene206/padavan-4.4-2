@@ -114,4 +114,19 @@ assert "sender->s_addr == internal->s_addr" in policy
 assert "test_ipv4_peer_identity_comparison" in test
 assert "MiniUPnP SOAP unsigned input and range-delete result policy: PASS" in test
 
+
+query_state = function_body(
+    soap,
+    "QueryStateVariable(struct upnphttp * h, const char * action, const char * ns)",
+)
+execute_action = function_body(
+    soap,
+    "ExecuteSoapAction(struct upnphttp * h, const char * action, int n)",
+)
+assert "char strn[sizeof(int) * 3 + 2];" in query_state
+assert 'snprintf(strn, sizeof(strn), "%i", entries);' in query_state
+assert "const char * p;" in execute_action
+assert "const char * p2;" in execute_action
+assert "is_numeric" not in soap
+
 print("MiniUPnP single/range DeletePortMapping secure-mode owner checks and backend failures: PASS")

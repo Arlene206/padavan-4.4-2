@@ -97,16 +97,6 @@ miniupnpd_soap_prepare_remote_host(const char **r_host, char *resolved_ip,
 
 #endif /* SUPPORT_REMOTEHOST */
 
-/* utility function */
-static int is_numeric(const char * s)
-{
-	while(*s) {
-		if(*s < '0' || *s > '9') return 0;
-		s++;
-	}
-	return 1;
-}
-
 static void
 BuildSendAndCloseSoapResp(struct upnphttp * h,
                           const char * body, int bodylen)
@@ -1725,7 +1715,7 @@ QueryStateVariable(struct upnphttp * h, const char * action, const char * ns)
 	else if(strcmp(var_name, "PortMappingNumberOfEntries") == 0)
 	{
 		int entries = upnp_get_portmapping_number_of_entries();
-		char strn[10];
+		char strn[sizeof(int) * 3 + 2];
 
 		if (entries < 0) {
 			SoapError(h, 501, "ActionFailed");
@@ -2697,8 +2687,8 @@ soapMethods[] =
 void
 ExecuteSoapAction(struct upnphttp * h, const char * action, int n)
 {
-	char * p;
-	char * p2;
+	const char * p;
+	const char * p2;
 	int i, len, methodlen;
 	char namespace[256];
 

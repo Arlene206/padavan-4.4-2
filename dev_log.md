@@ -1,3 +1,12 @@
+## 2026-12-24 — Fix SOAP action const handling and state text truncation
+
+- Exact SHA `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`: MiniUPnP atomic config regression PASS; full-daemon backend job PASS. Both `Makefile.linux` and `Makefile.linux_nft` installed dependencies, built with PCP PEER enabled, and produced the daemon executable. AI handoff, HTTPD, NVRAM transaction, 802.1x and process-inventory workflows also passed.
+- The successful full build exposed three actionable SOAP warnings: mutable cursors were assigned from a `const char *` SOAP action, the ten-byte `PortMappingNumberOfEntries` buffer could truncate a ten-digit signed integer plus its NUL, and `is_numeric()` was dead after numeric validation moved into the shared policy helper.
+- Make both SOAP action cursors `const char *`, size the number buffer conservatively from `sizeof(int)`, remove the unreferenced helper, and extend the already-invoked SOAP contract checker to guard all three decisions.
+- The full backend build is currently green on the parent SHA; exact-SHA Actions after this cleanup must keep it green. XY-C1 run `51520914278` on parent SHA ad9 remained in progress at last inspection; no firmware result is claimed.
+
+---
+
 ## 2026-12-24 — Restore legacy iptables cache-hint compatibility
 
 - Base main: `b4a3419b93823f633f2036d85022cee87edc82c6`. Exact-SHA build run `51520438124` on `b4a3419b93823f633f2036d85022cee87edc82c6`: MiniUPnP configuration regressions PASS; the full-daemon iptables build compiled the common objects and PCP endpoint path, then failed in `netfilter/iptcrdr.c` because modern Ubuntu userspace headers no longer define the legacy `NFC_IP_DST_PT`, `NFC_IP_SRC_PT` and `NFC_UNKNOWN` cache hints. The nft build was skipped.
