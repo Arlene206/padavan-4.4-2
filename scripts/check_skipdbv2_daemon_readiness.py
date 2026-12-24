@@ -20,7 +20,7 @@ assert "skipd_wait_for_child(child)" in daemon
 assert "skipd_kill_and_reap_child(child)" in daemon
 kill_reap = daemon.split(
     "skipd_kill_and_reap_child(pid_t child)", 1
-)[1].split("static int\\nskipd_set_cloexec", 1)[0]
+)[1].split("static int\nskipd_set_cloexec", 1)[0]
 assert "kill_result = kill(child, SIGKILL);" in kill_reap
 assert "errno == EINTR" in kill_reap
 assert "skipd_remove_pidfile_if_same(path, &pidfile_identity)" in daemon

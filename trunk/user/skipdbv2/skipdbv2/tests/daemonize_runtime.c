@@ -44,7 +44,7 @@ write_kill_report(void)
         return;
     fd = open(kill_report_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
     assert(fd >= 0);
-    length = snprintf(report, sizeof(report), "%u\\n", kill_calls);
+    length = snprintf(report, sizeof(report), "%u\n", kill_calls);
     assert(length > 0 && (size_t)length < sizeof(report));
     assert(write(fd, report, (size_t)length) == length);
     assert(close(fd) == 0);
