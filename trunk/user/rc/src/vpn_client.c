@@ -796,14 +796,20 @@ start_vpn_client_locked(void)
 				errno = saved_errno;
 				return -1;
 			}
-		} else if (xl2tpd_status < 0) {
+				} else if (xl2tpd_status < 0) {
 			saved_errno = errno ? errno : EIO;
-			cleanup_status = vpn_client_nvram_set_temp_status(
-				NULL, "l2tp_cli_t", "0");
-			if (cleanup_status != 0)
+			if (xl2tpd_status != XL2TPD_START_STATUS_UNKNOWN) {
+				cleanup_status = vpn_client_nvram_set_temp_status(
+					NULL, "l2tp_cli_t", "0");
+				if (cleanup_status != 0)
+					logmessage(VPNC_LOG_NAME,
+						   "cannot roll back L2TP client ownership marker (status=%d)",
+						   cleanup_status);
+			} else {
 				logmessage(VPNC_LOG_NAME,
-					   "cannot roll back L2TP client ownership marker (status=%d)",
-					   cleanup_status);
+					   "retaining L2TP client ownership marker because xl2tpd presence is unknown (errno=%d)",
+					   saved_errno);
+			}
 			logmessage(VPNC_LOG_NAME, "cannot start or verify shared xl2tpd daemon (errno=%d)", saved_errno);
 			errno = saved_errno;
 			return -1;

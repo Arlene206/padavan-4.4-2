@@ -558,7 +558,8 @@ safe_start_xl2tpd_locked(void)
 	int wan_value_status, config_status, marker_status;
 	int vpnc_marker_active = 0;
 	int vpnc_marker_published = 0, vpnc_marker_rollback_status;
-	int vpnc_default_route;
+	int vpnc_default_route, final_scan_error;
+	enum process_presence final_presence;
 	struct xl2tpd_config_snapshot config_snapshot;
 	struct xl2tpd_config_flags config_flags;
 	unsigned int vpn_server_address, vpn_server_mask;
@@ -635,7 +636,7 @@ safe_start_xl2tpd_locked(void)
 		}
 	}
 
-	/* UNKNOWN is not proof of a running daemon; reject before config I/O. */
+	/* UNKNOWN cannot authorize config I/O or dependency-marker rollback. */
 	daemon_presence = process_inventory_scan("xl2tpd", &process_snapshot);
 	scan_error = process_snapshot.error;
 	process_snapshot_release(&process_snapshot);
@@ -645,7 +646,7 @@ safe_start_xl2tpd_locked(void)
 		logmessage(LOGNAME, "cannot verify xl2tpd process state; refusing config/start operation (errno=%d)",
 			   saved_errno);
 		errno = saved_errno;
-		return -1;
+		return XL2TPD_START_STATUS_UNKNOWN;
 	}
 
 	/* Validate all NVRAM-derived, line-oriented values before truncating
@@ -757,19 +758,30 @@ safe_start_xl2tpd_locked(void)
 			logmessage(LOGNAME,
 				   "xl2tpd launcher failed (status=%d, errno=%d)",
 				   launch_status, saved_errno);
+			final_scan_error = 0;
+			final_presence = xl2tpd_start_process_presence(
+				NULL, &final_scan_error);
+			presence_status =
+				xl2tpd_start_policy_presence_failure_result(final_presence);
+			if (presence_status == XL2TPD_START_STATUS_UNKNOWN &&
+			    saved_errno <= 0)
+				saved_errno = final_scan_error > 0 ? final_scan_error : EIO;
 			errno = saved_errno;
-		}
-		presence_status = xl2tpd_start_policy_completion_result(
-			presence_status, launch_status);
-		if (presence_status == 0 &&
-		    xl2tpd_start_policy_wait_for_presence(
-			    xl2tpd_start_process_presence,
-			    xl2tpd_start_process_wait, NULL, &saved_errno) != 0) {
-			presence_status = -1;
-			errno = saved_errno;
-			logmessage(LOGNAME,
-				   "xl2tpd did not reach confirmed running state (status=%d)",
-				   saved_errno);
+		} else {
+			presence_status = xl2tpd_start_policy_completion_result(
+				presence_status, launch_status);
+			if (presence_status == 0 &&
+			    xl2tpd_start_policy_wait_for_presence(
+				    xl2tpd_start_process_presence,
+				    xl2tpd_start_process_wait, NULL, &saved_errno,
+				    &final_presence) != 0) {
+				presence_status =
+					xl2tpd_start_policy_presence_failure_result(final_presence);
+				errno = saved_errno;
+				logmessage(LOGNAME,
+					   "xl2tpd did not reach confirmed running state (status=%d, final-presence=%d)",
+					   saved_errno, (int)final_presence);
+			}
 		}
 	} else {
 		presence_status = xl2tpd_start_policy_completion_result(
@@ -788,8 +800,8 @@ safe_start_xl2tpd_locked(void)
 	}
 	if (presence_status < 0) {
 		saved_errno = errno ? errno : EIO;
-		logmessage(LOGNAME, "cannot prepare xl2tpd configuration/start (status=%d, errno=%d)",
-			   launch_status, saved_errno);
+		logmessage(LOGNAME, "cannot prepare xl2tpd configuration/start (daemon-status=%d, errno=%d)",
+			   presence_status, saved_errno);
 		/*
 		 * Roll back only a client marker newly acquired by this invocation;
 		 * a pre-existing marker belongs to an active shared dependency.
@@ -804,7 +816,7 @@ safe_start_xl2tpd_locked(void)
 					   vpnc_marker_rollback_status);
 		}
 		errno = saved_errno;
-		return -1;
+		return presence_status;
 	}
 	return presence_status;
 }
@@ -826,7 +838,7 @@ safe_start_xl2tpd(void)
 		logmessage(LOGNAME, "cannot release VPN server lifecycle lock after L2TP daemon start (errno=%d)",
 			   release_errno);
 		if (result >= 0) {
-			result = -1;
+			result = XL2TPD_START_STATUS_UNKNOWN;
 			saved_errno = release_errno;
 		}
 	}
@@ -1781,9 +1793,14 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 		}
 		/*
 		 * The WAN marker is published before xl2tpd start so concurrent
-		 * lifecycle decisions preserve this dependency. Do not leave a
-		 * phantom dependency if config publication or daemon launch fails.
+		 * lifecycle decisions preserve this dependency. Roll it back only
+		 * when startup failure has a confirmed ABSENT process snapshot.
 		 */
+		if (launch_status == XL2TPD_START_STATUS_UNKNOWN &&
+		    wan_marker_published)
+			logmessage(LOGNAME,
+				   "retaining WAN xl2tpd ownership marker because daemon presence is unknown (errno=%d)",
+				   errno ? errno : EIO);
 		if (xl2tpd_start_policy_wan_marker_rollback_required(
 			    wan_marker_published, launch_status)) {
 			marker_rollback_status = ppp_l2tp_runtime_marker_set_status(

@@ -232,6 +232,47 @@ require(config_publish < refresh_gate < refresh_call < start_failure and
         "writer_context.vpnc_peer" in safe_start_xl2tpd[refresh_call:start_failure] and
         "writer_context.vpnc_user" in safe_start_xl2tpd[refresh_call:start_failure],
         "running xl2tpd must acknowledge the coherent VPNC LAC update before reporting reusable")
+
+require("XL2TPD_START_STATUS_UNKNOWN (-2)" in xl2tpd_policy,
+        "shared xl2tpd must expose a distinct unverified-presence status")
+presence_failure_policy = body(
+    xl2tpd_policy, "xl2tpd_start_policy_presence_failure_result("
+)
+require("presence == PROCESS_PRESENCE_ABSENT ? -1" in presence_failure_policy and
+        "XL2TPD_START_STATUS_UNKNOWN" in presence_failure_policy,
+        "only verified ABSENT may authorize dependency-marker rollback")
+presence_wait_policy = body(
+    xl2tpd_policy, "xl2tpd_start_policy_wait_for_presence("
+)
+require("enum process_presence *last_presence_out" in
+        xl2tpd_policy[xl2tpd_policy.index("xl2tpd_start_policy_wait_for_presence("):] and
+        "*last_presence_out = PROCESS_PRESENCE_UNKNOWN;" in presence_wait_policy and
+        "*last_presence_out = presence;" in presence_wait_policy,
+        "xl2tpd readiness policy must publish final process inventory state")
+require("last_presence == PROCESS_PRESENCE_UNKNOWN" in xl2tpd_test and
+        "last_presence == PROCESS_PRESENCE_ABSENT" in xl2tpd_test and
+        "last_presence == PROCESS_PRESENCE_RUNNING" in xl2tpd_test,
+        "xl2tpd readiness regression must distinguish final ABSENT from UNKNOWN")
+
+initial_scan_gate = safe_start_xl2tpd.index(
+    'process_inventory_scan("xl2tpd", &process_snapshot)'
+)
+initial_scan_failure = safe_start_xl2tpd.index(
+    "if (presence_status < 0)", initial_scan_gate
+)
+require("return XL2TPD_START_STATUS_UNKNOWN;" in
+        safe_start_xl2tpd[initial_scan_failure:initial_scan_failure + 500],
+        "initial unknown inventory must preserve shared-owner markers")
+require("xl2tpd_start_process_presence(" in safe_start_xl2tpd and
+        "xl2tpd_start_policy_presence_failure_result(final_presence)" in
+        safe_start_xl2tpd and
+        "&saved_errno, &final_presence" in safe_start_xl2tpd and
+        "return presence_status;" in safe_start_xl2tpd,
+        "post-launch failure must preserve unverified presence through marker rollback")
+xl2tpd_public_start = body(net_ppp, "safe_start_xl2tpd(void)")
+require("if (result >= 0)" in xl2tpd_public_start and
+        "result = XL2TPD_START_STATUS_UNKNOWN;" in xl2tpd_public_start,
+        "lifecycle lock-release failure must not invite owner rollback")
 require('#include "vpn_client_control_fifo.h"' in net_ppp and
         '#include "xl2tpd_control_policy.h"' in net_ppp,
         "shared xl2tpd control transport and policy headers must be included by net_ppp")
@@ -847,8 +888,15 @@ ordered(l2tp_start_marker, [
     "vpn_server_pptpd_wait_for_start()"
 ], "L2TP/PPTP server ownership marker publication and rollback")
 require("refusing L2TP server startup: cannot publish ownership marker" in l2tp_start_marker and
-        "refusing PPTP server startup: cannot clear L2TP server ownership marker" in l2tp_start_marker,
-        "VPN server must refuse launch when runtime ownership marker publication fails")
+        "refusing PPTP server startup: cannot clear L2TP server ownership marker" in l2tp_start_marker and
+        "xl2tpd_status != XL2TPD_START_STATUS_UNKNOWN" in l2tp_start_marker and
+        "retaining L2TP server ownership marker because xl2tpd presence is unknown" in l2tp_start_marker,
+        "VPN server must retain its ownership marker while xl2tpd presence is unknown")
+require('#include "xl2tpd_start_policy.h"' in vpn,
+        "VPN server must include the shared xl2tpd start-result contract")
+require("xl2tpd_status != XL2TPD_START_STATUS_UNKNOWN" in vpn_client and
+        "retaining L2TP client ownership marker because xl2tpd presence is unknown" in vpn_client,
+        "VPN client must retain its ownership marker while xl2tpd presence is unknown")
 
 ordered(tp, [
     "marker_status = vpn_server_set_l2tp_server_marker(0);",
@@ -1046,7 +1094,8 @@ require("refusingxl2tpdWANlaunch:cannotpublishWANownershipmarker" in
         "WAN marker cleanup must preserve the original launch errno")
 for marker in ("xl2tpd_start_policy_wan_marker_rollback_required(0, -1)",
                "xl2tpd_start_policy_wan_marker_rollback_required(1, 0)",
-               "xl2tpd_start_policy_wan_marker_rollback_required(1, -1)"):
+               "xl2tpd_start_policy_wan_marker_rollback_required(1, -1)",
+               "xl2tpd_start_policy_wan_marker_rollback_required(1, XL2TPD_START_STATUS_UNKNOWN)"):
     require(marker in xl2tpd_test,
             "WAN marker rollback policy regression missing: " + marker)
 

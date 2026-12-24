@@ -4,6 +4,9 @@
 #include <errno.h>
 #include <string.h>
 
+/* The daemon may be live, but its process state could not be verified. */
+#define XL2TPD_START_STATUS_UNKNOWN (-2)
+
 /* sleep(3) returns the unslept seconds when a signal interrupts it. */
 #define XL2TPD_START_MAX_DELAY_INTERRUPTS 8U
 
@@ -92,6 +95,14 @@ xl2tpd_start_policy_config_flags(int read_status, int wan_proto,
 
 /* 1 = running, 0 = absent, -1 = unknown (fail closed). */
 static inline int
+xl2tpd_start_policy_presence_failure_result(enum process_presence presence)
+{
+	/* Only a complete ABSENT snapshot permits dependency-marker rollback. */
+	return presence == PROCESS_PRESENCE_ABSENT ? -1 :
+		XL2TPD_START_STATUS_UNKNOWN;
+}
+
+static inline int
 xl2tpd_start_policy_result(enum process_presence presence)
 {
 	if (presence == PROCESS_PRESENCE_RUNNING)
@@ -127,16 +138,20 @@ typedef int (*xl2tpd_start_wait_fn)(unsigned int seconds, void *context);
 static inline int
 xl2tpd_start_policy_wait_for_presence(xl2tpd_start_presence_fn presence_fn,
 				      xl2tpd_start_wait_fn wait_fn,
-				      void *context, int *failure_status)
+				      void *context, int *failure_status,
+				      enum process_presence *last_presence_out)
 {
 	unsigned int attempt;
 	int wait_status, scan_error, presence_errno;
 	enum process_presence presence;
 
-	if (!failure_status) {
+	if (!failure_status || !last_presence_out) {
+		if (failure_status)
+			*failure_status = EINVAL;
 		errno = EINVAL;
 		return -1;
 	}
+	*last_presence_out = PROCESS_PRESENCE_UNKNOWN;
 	if (!presence_fn || !wait_fn) {
 		*failure_status = EINVAL;
 		errno = EINVAL;
@@ -152,6 +167,7 @@ xl2tpd_start_policy_wait_for_presence(xl2tpd_start_presence_fn presence_fn,
 	for (attempt = 0; attempt < XL2TPD_START_PROBE_ATTEMPTS; ++attempt) {
 		scan_error = 0;
 		presence = presence_fn(context, &scan_error);
+		*last_presence_out = presence;
 		if (presence == PROCESS_PRESENCE_RUNNING)
 			return 0;
 		if (presence == PROCESS_PRESENCE_UNKNOWN) {
@@ -201,6 +217,8 @@ xl2tpd_start_policy_wan_launch_result(int start_status)
 {
 	if (start_status == 0 || start_status == 1)
 		return 0;
+	if (start_status == XL2TPD_START_STATUS_UNKNOWN)
+		return XL2TPD_START_STATUS_UNKNOWN;
 	return -1;
 }
 /* Undo a pre-published WAN dependency marker when its launch fails. */
@@ -208,7 +226,8 @@ static inline int
 xl2tpd_start_policy_wan_marker_rollback_required(int marker_published,
 					 int launch_status)
 {
-	return marker_published && launch_status != 0;
+	return marker_published && launch_status != 0 &&
+		launch_status != XL2TPD_START_STATUS_UNKNOWN;
 }
 
 /* Acquire the VPN-client marker only when no caller already owns it. */
@@ -225,7 +244,8 @@ static inline int
 xl2tpd_start_policy_vpnc_marker_rollback_required(int marker_published,
 					   int completion_status)
 {
-	return marker_published && completion_status < 0;
+	return marker_published && completion_status < 0 &&
+		completion_status != XL2TPD_START_STATUS_UNKNOWN;
 }
 
 #endif /* XL2TPD_START_POLICY_H */

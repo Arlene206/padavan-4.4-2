@@ -41,6 +41,7 @@
 #include "ppp_options_file.h"
 #include "ppp_callback_link_policy.h"
 #include "process_presence_start_policy.h"
+#include "xl2tpd_start_policy.h"
 #include "detached_daemon_start_policy.h"
 #include "service_wait_policy.h"
 #include <process_inventory.h>
@@ -1230,11 +1231,17 @@ start_vpn_server_locked(void)
 		xl2tpd_status = safe_start_xl2tpd_locked();
 		if (xl2tpd_status < 0) {
 			saved_errno = errno ? errno : EIO;
-			rollback_status = vpn_server_set_l2tp_server_marker(0);
-			if (rollback_status != 0)
+			if (xl2tpd_status != XL2TPD_START_STATUS_UNKNOWN) {
+				rollback_status = vpn_server_set_l2tp_server_marker(0);
+				if (rollback_status != 0)
+					logmessage(VPNS_LOG_NAME,
+						   "cannot roll back L2TP server ownership marker after daemon-start failure (status=%d)",
+						   rollback_status);
+			} else {
 				logmessage(VPNS_LOG_NAME,
-					   "cannot roll back L2TP server ownership marker after daemon-start failure (status=%d)",
-					   rollback_status);
+					   "retaining L2TP server ownership marker because xl2tpd presence is unknown (errno=%d)",
+					   saved_errno);
+			}
 			errno = saved_errno;
 			return -1;
 		}
