@@ -65,6 +65,54 @@ miniupnpd_pinhole_parse_remote_ipv6(const char *text,
 	return 0;
 }
 
+/*
+ * Prepare the ip6tables input-interface selector. A zero mask means "any
+ * interface"; a full mask means exact match; a trailing '+' means prefix
+ * match just like ip6tables -i. Validate before modifying either output.
+ */
+static inline int
+miniupnpd_pinhole_prepare_input_interface(char *name, size_t name_capacity,
+                                          char *mask, size_t mask_capacity,
+                                          const char *ifname)
+{
+	size_t length = 0;
+	size_t prefix_length;
+	int wildcard;
+
+	if (!name || !mask || name_capacity == 0 ||
+	    mask_capacity != name_capacity) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (ifname) {
+		while (length <= name_capacity && ifname[length] != '\0')
+			++length;
+		if (length > name_capacity) {
+			errno = ENAMETOOLONG;
+			return -1;
+		}
+	}
+	wildcard = length > 0 && ifname[length - 1] == '+';
+	prefix_length = wildcard ? length - 1 : length;
+	if ((wildcard && prefix_length == 0) ||
+	    (!wildcard && prefix_length >= name_capacity)) {
+		errno = wildcard ? EINVAL : ENAMETOOLONG;
+		return -1;
+	}
+
+	memset(name, 0, name_capacity);
+	memset(mask, 0, mask_capacity);
+	if (prefix_length == 0)
+		return 0;
+	memcpy(name, ifname, prefix_length);
+	if (wildcard)
+		memset(mask, 0xff, prefix_length);
+	else
+		memset(mask, 0xff, mask_capacity);
+	return 0;
+}
+
+
 /* The internal destination must always be a literal IPv6 address. */
 static inline int
 miniupnpd_pinhole_parse_internal_ipv6(const char *text,

@@ -1,3 +1,12 @@
+## 2026-12-24 — Enforce WAN interface matching for IPv6 pinholes
+
+- The iptables pinhole backend populated `ip6t_entry.ipv6.iniface` but left `iniface_mask` zeroed by calloc. Netfilter therefore ignored the configured WAN interface and the ACCEPT pinhole rule could match traffic arriving on other interfaces.
+- Added bounded interface preparation that generates an exact match mask or an ip6tables-style trailing-`+` prefix mask, rejects overlong names before allocating a UID, and copies the name and mask into the kernel rule together.
+- Added GNU89 ASan/UBSan policy coverage for exact, wildcard, empty, overlong, and malformed interface selectors plus a production-callsite contract check.
+- Base main SHA: `d163864957259578efa15e1bbab64bfc4c3119e4`. Source/test commit: THIS COMMIT. Exact-SHA Actions: PENDING at commit creation. Firmware/hardware validation: NOT RUN.
+
+---
+
 ## 2026-12-24 — Restore PCP MAP state when a refresh install fails
 
 - A same-nonce PCP MAP refresh deletes the previous redirect before installing its replacement. When the replacement failed, the request returned NO_RESOURCES but left the previously valid mapping removed.

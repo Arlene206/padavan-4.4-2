@@ -88,6 +88,68 @@ assert_zero_address(const struct in6_addr *address)
 }
 
 static void
+test_input_interface_selectors(void)
+{
+	char name[8];
+	char mask[8];
+	size_t i;
+
+	memset(name, 0xa5, sizeof(name));
+	memset(mask, 0x5a, sizeof(mask));
+	assert(miniupnpd_pinhole_prepare_input_interface(
+		       name, sizeof(name), mask, sizeof(mask), "wan0") == 0);
+	assert(strcmp(name, "wan0") == 0);
+	for (i = 0; i < sizeof(mask); ++i)
+		assert((unsigned char)mask[i] == 0xff);
+
+	assert(miniupnpd_pinhole_prepare_input_interface(
+		       name, sizeof(name), mask, sizeof(mask), "eth+") == 0);
+	assert(strcmp(name, "eth") == 0);
+	for (i = 0; i < 3; ++i)
+		assert((unsigned char)mask[i] == 0xff);
+	for (; i < sizeof(mask); ++i)
+		assert(mask[i] == 0);
+
+	/* An empty selector retains ip6tables' any-interface behavior. */
+	assert(miniupnpd_pinhole_prepare_input_interface(
+		       name, sizeof(name), mask, sizeof(mask), NULL) == 0);
+	for (i = 0; i < sizeof(name); ++i) {
+		assert(name[i] == 0);
+		assert(mask[i] == 0);
+	}
+	assert(miniupnpd_pinhole_prepare_input_interface(
+		       name, sizeof(name), mask, sizeof(mask), "") == 0);
+
+	/* A full-width wildcard pattern is valid; an overlong exact name is not. */
+	assert(miniupnpd_pinhole_prepare_input_interface(
+		       name, sizeof(name), mask, sizeof(mask), "1234567+") == 0);
+	assert(strcmp(name, "1234567") == 0);
+	for (i = 0; i < 7; ++i)
+		assert((unsigned char)mask[i] == 0xff);
+	assert(mask[7] == 0);
+
+	memset(name, 'N', sizeof(name));
+	memset(mask, 'M', sizeof(mask));
+	errno = 0;
+	assert(miniupnpd_pinhole_prepare_input_interface(
+		       name, sizeof(name), mask, sizeof(mask), "12345678") == -1);
+	assert(errno == ENAMETOOLONG);
+	for (i = 0; i < sizeof(name); ++i) {
+		assert(name[i] == 'N');
+		assert(mask[i] == 'M');
+	}
+
+	errno = 0;
+	assert(miniupnpd_pinhole_prepare_input_interface(
+		       name, sizeof(name), mask, sizeof(mask), "+") == -1);
+	assert(errno == EINVAL);
+	assert(miniupnpd_pinhole_prepare_input_interface(
+		       name, sizeof(name), mask, sizeof(mask) - 1, "wan0") == -1);
+	assert(errno == EINVAL);
+}
+
+
+static void
 test_wildcard_remote_hosts(void)
 {
 	struct in6_addr address;
@@ -322,6 +384,7 @@ main(void)
 	test_uid_selection();
 	test_uid_wraparound();
 	test_uid_space_exhausted();
+	test_input_interface_selectors();
 	test_wildcard_remote_hosts();
 	test_specific_remote_host();
 	test_invalid_remote_host();

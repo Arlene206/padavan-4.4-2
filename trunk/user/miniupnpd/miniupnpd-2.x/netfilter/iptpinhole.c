@@ -251,6 +251,8 @@ int add_pinhole(const char * ifname,
 	struct pinhole_t *record;
 	struct ip6t_entry *e;
 	struct ip6t_entry *tmp;
+	char input_interface[IFNAMSIZ];
+	char input_interface_mask[IFNAMSIZ];
 	struct ip6t_entry_match *match = NULL;
 	struct ip6t_entry_target *target = NULL;
 
@@ -267,6 +269,13 @@ int add_pinhole(const char * ifname,
 	    miniupnpd_pinhole_parse_internal_ipv6(int_client,
 	                                          &destination_address) != 0) {
 		syslog(LOG_WARNING, "add_pinhole: invalid IPv6 pinhole address");
+		return -4;
+	}
+	if (miniupnpd_pinhole_prepare_input_interface(
+		    input_interface, sizeof(input_interface),
+		    input_interface_mask, sizeof(input_interface_mask),
+		    ifname) != 0) {
+		syslog(LOG_WARNING, "add_pinhole: invalid input interface name");
 		return -4;
 	}
 
@@ -288,8 +297,13 @@ int add_pinhole(const char * ifname,
 	if (proto)
 		e->ipv6.flags |= IP6T_F_PROTO;
 
-	if (ifname)
-		strncpy(e->ipv6.iniface, ifname, IFNAMSIZ);
+	/*
+	 * The kernel only applies an interface selector when iniface_mask is
+	 * populated. Copy the validated name and its exact/prefix mask together.
+	 */
+	memcpy(e->ipv6.iniface, input_interface, sizeof(input_interface));
+	memcpy(e->ipv6.iniface_mask, input_interface_mask,
+	       sizeof(input_interface_mask));
 	memcpy(&e->ipv6.src, &source_address, sizeof(source_address));
 	if (!wildcard_source)
 		memset(&e->ipv6.smsk, 0xff, sizeof(e->ipv6.smsk));
