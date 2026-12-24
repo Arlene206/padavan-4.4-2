@@ -550,3 +550,24 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 - Run `51507367851` (nft callback) completed successfully on `b95064d...` after the nft timestamp assertion repair.
 - Next exact-SHA MiniUPnP config run must confirm the IPTC harness fixture/ASan cleanup and the new PEER checker contract.
 
+
+
+---
+
+## 2026-12-23 — PCP PEER rule enumeration and restart cleanup validation
+
+- Current main checkpoint: `900e27f2341648035837e299f80338cbe2980600`.
+- Source slice began at `4e4dd787dd519ff05d597dfb1166be7ea7aaedc2`; subsequent production refinement in `85caa8c6fa2e8f9e714ab84e496e198a5ffc8d60` inlined TCP match-field rejection to keep the backend source portable across the bundled xtables API variants.
+- The iptables PEER index now walks the shared postrouting chain but counts only exact TCP/UDP single-tuple SNAT entries. It validates the variable-length match/target boundaries, exact source/destination masks, port ranges, and non-port match constraints; unrelated entries such as port-triggering MASQUERADE are skipped rather than returned as PCP PEER rules.
+- The nftables PEER index now counts only TCP/UDP `RULE_NAT` + `NFT_NAT_SNAT` entries. Both backends clear process-local PEER metadata at initialization and remove surviving exact PEER rules one at a time, so a daemon restart cannot silently turn lost in-memory leases into permanent mappings.
+- Added classifier policy cases and extended the extracted iptables harness to model the full legacy xtables entry layout, exact TCP/UDP ranges, and a MASQUERADE-before-SNAT enumeration case.
+- Exact-SHA validation:
+  - `900e27f2341648035837e299f80338cbe2980600`: MiniUPnP atomic configuration publication regression run `51512788251` — **success**; all 64 job steps completed successfully, including IPTC errno/source contracts, PCP PEER full-tuple metadata regression, both-backend metadata contract, and PCP endpoint integration tests.
+  - `900e27f2341648035837e299f80338cbe2980600`: HTTPD Authentication and Security Regression run `51512788182` — **success**.
+  - `5fbb6051e74a0bd67930a3d99d5ea54b832147d2`: nftables rule callback regression run `51512471283` — **success**. The nftables production file was not changed after the PEER filtering/cleanup implementation in the initial source slice; later commits repaired the associated source-checker signatures.
+- Intermediate failures on earlier commits were test-contract or harness mismatches discovered from logs and corrected (PEER function lookup selecting a call instead of its definition, stale policy-header path, old checker expecting the previous peer index variable, and exact legacy match fixture fields). Do not treat those intermediate SHAs as validated.
+- The current checkpoint has exact-SHA MiniUPnP and HTTPD Actions green. No XY-C1 firmware image build, cross-target firmware artifact, or router runtime test is claimed for this checkpoint.
+
+### Exact first task for the next session
+
+Audit PCP PEER remote/internal IPv4 validation against the exact-SNAT enumeration and startup cleanup assumptions, especially whether unspecified or wildcard peer endpoints can reach `add_peer_redirect_rule2()`. If the request path can generate a wildcard tuple, either reject it before firewall mutation (with a production-function regression) or add an explicit ownership marker so startup cleanup cannot delete unrelated user SNAT rules. Then run actual target builds for both iptables and nftables configurations. Keep `backup/pre-plugin-overhaul-2026-11-14` frozen.

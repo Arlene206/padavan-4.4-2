@@ -831,3 +831,14 @@
 
 - Follow-up review removed an unnecessary function-address assertion from the C unit test; with the workflow's `-Werror` flags such an assertion can trigger GCC's `-Waddress` diagnostic and does not test behavior.
 - The nft timestamp source checker now inspects the complete backend source for both exact peer deletion and parent-MAP cleanup sidecar removal, rather than relying on the MAP deletion helper's local substring alone.
+
+
+## 2026-12-23 — PCP PEER exact-rule enumeration and restart cleanup
+
+- Restricted iptables PEER enumeration to bounded, exact TCP/UDP SNAT entries in the shared postrouting chain; shared-chain MASQUERADE and non-peer entries no longer consume PEER indexes.
+- Restricted nftables PEER enumeration to TCP/UDP SNAT rules from the peer chain.
+- Added startup cleanup of orphaned exact PEER kernel rules after clearing process-local metadata, preventing lease timestamps/descriptions lost on restart from leaving stale mappings permanent.
+- Added exact-SNAT classifier policy cases and an iptables harness case with a MASQUERADE entry preceding the actual PEER SNAT mapping.
+- Fixed CI-only contracts based on exact job logs: the PEER getter checker now selects the function definition rather than the startup helper call and follows the new `peer_index`/result variables; the metadata checker reads the dedicated rule-policy header.
+- Validation: MiniUPnP config run `51512788251` and HTTPD regression run `51512788182` both passed on `900e27f2341648035837e299f80338cbe2980600`. nftables callback regression `51512471283` passed on `5fbb6051e74a0bd67930a3d99d5ea54b832147d2`; nft production code was unchanged after that tested source revision.
+- No target firmware image or router runtime validation is claimed. Next: audit wildcard/unspecified PCP PEER address reachability and startup-cleanup ownership, then build both target firewall backends.
