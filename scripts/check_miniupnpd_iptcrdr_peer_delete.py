@@ -88,7 +88,12 @@ for marker in (
     "miniupnpd_peer_dscp_rule_has_unrestricted_interfaces(&e->ip)",
     "info->flags != 0",
     "info->invflags != 0",
-    "indices[count++] = index;",
+    "rules[count].index = index;",
+    "rules[count].dscp = dscp_info->dscp;",
+    "rules[count].direction = direction;",
+    "count++;",
+    "new_capacity = capacity == 0 ? 8 : capacity * 2;",
+    "new_rules = realloc(rules, new_capacity * sizeof(*rules));",
     "for (i = count; i > 0; i--)",
 ):
     assert marker in batch, marker

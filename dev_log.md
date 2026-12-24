@@ -1,3 +1,10 @@
+## 2026-12-23 — Align PCP PEER cleanup checker with dynamic rule inventory
+
+- Exact-SHA configuration publication failed after the standalone policy header compiled: `check_miniupnpd_iptcrdr_peer_delete.py` still expected the pre-refactor `indices[count++]` array.
+- Production now keeps each matched rule's index, DSCP value, and direction in a capacity-checked `rules` vector, then deletes by descending saved indices. Updated the static contract to verify that actual allocation and inventory policy instead of the removed array.
+
+---
+
 ## 2026-12-23 — Correct zero-port PCP MAP existing-tuple scan expectations
 
 - The exact-SHA MiniUPnP nft callback run exposed two test expectations that counted an unnecessary end-of-table read after an existing internal tuple had already been found.
