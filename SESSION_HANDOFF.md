@@ -526,3 +526,14 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 ### nftables sidecar harness refinement
 - Removed a non-behavioral function-pointer truth assertion from the C test to keep `-Werror` clean.
 - The source checker now verifies peer sidecar removal in both exact PEER expiry and parent MAP cleanup paths against the full nft backend source.
+
+
+---
+
+## 2026-12-23 — PCP PEER sidecar harness correction
+
+- Parent checkpoint: `da5e28c2f0bc0d2899859171773c64f1c0591373`.
+- MiniUPnP config run `51507020748` compiled both production IPTC handle variants but failed its found-PEER assertion: the isolated harness had no matching sidecar fixture after production stopped sharing MAP descriptions. It now seeds the full translated key and clears metadata on each reset.
+- nft callback run `51507020753` failed a checker assertion missing the address-of operator in the compatibility-delete call; the checker now expects production's `&peer_key`.
+- Next: inspect exact-SHA MiniUPnP config and nft callback runs for both fixes, then continue with any actual production/build failures. No router runtime is claimed.
+

@@ -1,3 +1,12 @@
+## 2026-12-23 — Seed per-flow sidecar in IPTC PEER getter regression
+
+- Exact-SHA MiniUPnP run `51507020748` compiled the production IPTC errno harness for both handle APIs, but the found-PEER assertion still expected the old endpoint-keyed `rdr_desc` lookup to supply description and timestamp. The new implementation correctly reads the full-tuple PEER sidecar, so seed the matching translated-flow record in the successful fixture.
+- Clear peer metadata on every mock reset; iterator/error cases still run with no record.
+- Exact-SHA nft callback run `51507020753` failed because the timestamp checker omitted the address-of operator in its compatibility-delete assertion. Production uses `&peer_key`; correct the checker to match.
+- Re-run both workflows on the new exact SHA.
+
+---
+
 ## 2026-12-23 — Synchronize PEER metadata source harnesses
 
 - Exact-SHA run `51506742067` failed in the extracted iptables indexed-lookup harness because it now needs the peer metadata policy, the harness-owned metadata-list symbol, and the bounded description-copy policy. Add those declarations to the standalone preamble.

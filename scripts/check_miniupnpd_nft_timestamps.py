@@ -78,5 +78,4 @@ print("MiniUPnP nft lease timestamp source contract: PASS")
 
 peer_delete = body("delete_peer_redirect_rule_ex(")
 assert "miniupnpd_peer_metadata_remove(&peer_metadata_list, peer_key)" in peer_delete
-assert "miniupnpd_peer_metadata_remove(&peer_metadata_list, peer_key)" in delete
 assert "miniupnpd_peer_metadata_remove(&peer_metadata_list, &peer_key)" in delete

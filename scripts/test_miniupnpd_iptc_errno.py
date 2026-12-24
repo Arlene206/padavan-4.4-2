@@ -171,6 +171,7 @@ void get_redirect_desc(unsigned short, int, char *, int, unsigned int *);
 
 static void reset_indexed_mocks(void)
 {
+    miniupnpd_peer_metadata_clear(&peer_metadata_list);
     mock_handle.marker = 0x49505443;
     memset(mock_rules, 0, sizeof(mock_rules));
     mock_rule_count = 0;
@@ -396,6 +397,7 @@ int main(void)
     char internal_address[16], remote_host[16], description[64];
     unsigned int timestamp;
     struct miniupnpd_peer_rule_key peer_key;
+    struct miniupnpd_peer_metadata *peer_metadata;
 
     /* Init errors must survive strerror/syslog without becoming clean misses. */
     reset_indexed_mocks();
@@ -543,13 +545,25 @@ int main(void)
     reset_indexed_mocks();
     mock_rule_count = 1;
     set_peer_rule(0, 45678, 8080, 443, IPPROTO_TCP);
+    peer_key.eaddr = inet_addr("203.0.113.9");
+    peer_key.iaddr = inet_addr("192.0.2.10");
+    peer_key.rhost = inet_addr("198.51.100.20");
+    peer_key.eport = 45678;
+    peer_key.iport = 8080;
+    peer_key.rport = 443;
+    peer_key.proto = IPPROTO_TCP;
+    peer_metadata = miniupnpd_peer_metadata_prepare(
+        &peer_key, "test mapping", 456U);
+    assert(peer_metadata != NULL);
+    miniupnpd_peer_metadata_publish(&peer_metadata_list, peer_metadata);
     errno = 0;
     result = get_peer_rule_by_index(0, NULL, &external_port,
                                     internal_address, sizeof(internal_address),
                                     &internal_port, &protocol,
                                     description, sizeof(description),
                                     remote_host, sizeof(remote_host),
-                                    &remote_port, &timestamp, NULL, NULL, &peer_key);    assert(result == 0);
+                                    &remote_port, &timestamp, NULL, NULL, &peer_key);
+    assert(result == 0);
     assert(external_port == 45678 && internal_port == 8080);
     assert(remote_port == 443 && protocol == IPPROTO_TCP);
     assert(strcmp(internal_address, "192.0.2.10") == 0);
