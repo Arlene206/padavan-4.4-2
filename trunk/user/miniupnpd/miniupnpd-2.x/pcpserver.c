@@ -1312,7 +1312,7 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 				break;
 			}
 			if (0 == strcmp(iaddr2, pcp_msg_info->mapped_str) &&
-			    proto2 == proto && (iport2 == iport || iport == 0)) {
+			    proto2 == proto && iport2 == iport) {
 				mapping_found = 1;
 				if (0 != strcmp(desc, pcp_msg_info->desc)) {
 					pcp_msg_info->result_code = PCP_ERR_NOT_AUTHORIZED;
@@ -1344,7 +1344,7 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 				return;
 			}
 			if (0 == strcmp(iaddr2, pcp_msg_info->mapped_str) &&
-			    proto2 == proto && (iport2 == iport || iport == 0)) {
+			    proto2 == proto && iport2 == iport) {
 				mapping_found = 1;
 				if (0 != strcmp(desc, pcp_msg_info->desc)) {
 					pcp_msg_info->result_code = PCP_ERR_NOT_AUTHORIZED;

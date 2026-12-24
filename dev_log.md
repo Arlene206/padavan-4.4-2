@@ -1,3 +1,13 @@
+## 2026-12-23 — Match wildcard PCP MAP deletes only to wildcard mappings
+
+- RFC 6887 §15.1 defines a zero internal-port deletion as deletion of a previous wildcard/all-ports mapping for that protocol. `DeletePCPMap()` previously treated `int_port == 0` as a wildcard search over every individual mapping, so a wildcard delete could remove an ordinary single-port mapping (or return NOT_AUTHORIZED because of an unrelated mapping's nonce).
+- Both NAT redirect enumeration and IPv6 pinhole enumeration now require the stored internal port to equal the requested port, including zero. Nonexistent wildcard mappings remain idempotent SUCCESS; an actual wildcard tuple can still be matched and deleted.
+- Expanded the production `DeletePCPMap()` sanitizer harness for NAT and firewall backends: wildcard requests must ignore existing ordinary mappings, even with matching or mismatching nonces, and match a stored zero-port wildcard mapping exactly.
+- RFC: https://www.rfc-editor.org/rfc/rfc6887.html#section-15.1
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Use production redirect-query policy in MAP port harness
 
 - After adding the source include directory, the exact-SHA regression compiled far enough to find a duplicate definition: the harness included the production `miniupnpd_redirect_query_policy.h`, which already defines `miniupnpd_redirect_query_is_backend_error()`, while the fixture also carried an older local stub of that helper.

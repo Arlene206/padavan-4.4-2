@@ -40,6 +40,7 @@ static int mock_redirect_errno;
 static int mock_redirect_delete_result;
 static int mock_redirect_lookup_calls;
 static int mock_redirect_delete_calls;
+static unsigned short mock_redirect_internal_port = 8080;
 static char mock_redirect_desc[64] = "PCP MAP nonce";
 
 static int mock_pinhole_uid = -1;
@@ -48,6 +49,7 @@ static int mock_pinhole_delete_result;
 static int mock_pinhole_uid_calls;
 static int mock_pinhole_info_calls;
 static int mock_pinhole_delete_calls;
+static unsigned short mock_pinhole_internal_port = 8080;
 static char mock_pinhole_desc[64] = "PCP MAP nonce";
 
 int miniupnpd_redirect_query_is_backend_error(int result, int saved_errno)
@@ -69,13 +71,14 @@ int get_redirect_rule_by_index(int index, int flags,
     (void)remote_host_len;
     (void)arg1;
     (void)arg2;
-    assert(index == 0);
     ++mock_redirect_lookup_calls;
+    if (index > 0)
+        return -1;
     errno = mock_redirect_errno;
     if (mock_redirect_result >= 0) {
         *external_port = 40000;
         snprintf(internal_address, (size_t)internal_address_len, "192.0.2.10");
-        *internal_port = 8080;
+        *internal_port = mock_redirect_internal_port;
         *protocol = IPPROTO_TCP;
         snprintf(description, (size_t)description_len, "%s", mock_redirect_desc);
         *timestamp = 123;
@@ -93,8 +96,9 @@ int _upnp_delete_redir(unsigned short external_port, int protocol)
 
 int upnp_get_pinhole_uid_by_index(int index)
 {
-    assert(index == 0);
     ++mock_pinhole_uid_calls;
+    if (index > 0)
+        return -1;
     return mock_pinhole_uid;
 }
 
@@ -115,7 +119,7 @@ int upnp_get_pinhole_info(unsigned short uid,
     if (mock_pinhole_info_result < 0)
         return mock_pinhole_info_result;
     snprintf(internal_address, (size_t)internal_address_len, "192.0.2.10");
-    *internal_port = 8080;
+    *internal_port = mock_pinhole_internal_port;
     *protocol = IPPROTO_TCP;
     snprintf(description, (size_t)description_len, "%s", mock_pinhole_desc);
     *lease_time = 123;
@@ -136,6 +140,7 @@ static void reset_mocks(void)
     mock_redirect_delete_result = 0;
     mock_redirect_lookup_calls = 0;
     mock_redirect_delete_calls = 0;
+    mock_redirect_internal_port = 8080;
     strcpy(mock_redirect_desc, "PCP MAP nonce");
     mock_pinhole_uid = -1;
     mock_pinhole_info_result = 0;
@@ -143,6 +148,7 @@ static void reset_mocks(void)
     mock_pinhole_uid_calls = 0;
     mock_pinhole_info_calls = 0;
     mock_pinhole_delete_calls = 0;
+    mock_pinhole_internal_port = 8080;
     strcpy(mock_pinhole_desc, "PCP MAP nonce");
 }
 
@@ -178,6 +184,50 @@ static void test_nat_wildcard_delete_missing_mapping_is_success(void)
     DeletePCPMap(&info);
     assert(info.result_code == PCP_SUCCESS);
     assert(mock_redirect_lookup_calls == 1);
+    assert(mock_redirect_delete_calls == 0);
+}
+
+static void test_nat_wildcard_delete_does_not_match_single_port_mapping(void)
+{
+    pcp_info_t info;
+    reset_mocks();
+    init_info(&info, 0);
+    info.int_port = 0;
+    mock_redirect_result = 0; /* Ordinary mapping at internal port 8080. */
+
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_redirect_lookup_calls == 2);
+    assert(mock_redirect_delete_calls == 0);
+}
+
+static void test_nat_wildcard_delete_matches_only_wildcard_mapping(void)
+{
+    pcp_info_t info;
+    reset_mocks();
+    init_info(&info, 0);
+    info.int_port = 0;
+    mock_redirect_result = 0;
+    mock_redirect_internal_port = 0;
+
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_redirect_lookup_calls == 1);
+    assert(mock_redirect_delete_calls == 1);
+}
+
+static void test_nat_wildcard_delete_ignores_other_mapping_nonce(void)
+{
+    pcp_info_t info;
+    reset_mocks();
+    init_info(&info, 0);
+    info.int_port = 0;
+    mock_redirect_result = 0;
+    strcpy(mock_redirect_desc, "PCP MAP another-nonce");
+
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_redirect_lookup_calls == 2);
     assert(mock_redirect_delete_calls == 0);
 }
 
@@ -253,6 +303,52 @@ static void test_firewall_wildcard_delete_missing_mapping_is_success(void)
     assert(mock_pinhole_delete_calls == 0);
 }
 
+static void test_firewall_wildcard_delete_does_not_match_single_port_pinhole(void)
+{
+    pcp_info_t info;
+    reset_mocks();
+    init_info(&info, 1);
+    info.int_port = 0;
+    mock_pinhole_uid = 7; /* Ordinary pinhole at internal port 8080. */
+
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_pinhole_uid_calls == 2);
+    assert(mock_pinhole_info_calls == 1);
+    assert(mock_pinhole_delete_calls == 0);
+}
+
+static void test_firewall_wildcard_delete_matches_only_wildcard_pinhole(void)
+{
+    pcp_info_t info;
+    reset_mocks();
+    init_info(&info, 1);
+    info.int_port = 0;
+    mock_pinhole_uid = 7;
+    mock_pinhole_internal_port = 0;
+
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_pinhole_uid_calls == 1);
+    assert(mock_pinhole_delete_calls == 1);
+}
+
+static void test_firewall_wildcard_delete_ignores_other_pinhole_nonce(void)
+{
+    pcp_info_t info;
+    reset_mocks();
+    init_info(&info, 1);
+    info.int_port = 0;
+    mock_pinhole_uid = 7;
+    strcpy(mock_pinhole_desc, "PCP MAP another-nonce");
+
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_pinhole_uid_calls == 2);
+    assert(mock_pinhole_info_calls == 1);
+    assert(mock_pinhole_delete_calls == 0);
+}
+
 static void test_firewall_info_error_stays_failure(void)
 {
     pcp_info_t info;
@@ -317,12 +413,18 @@ int main(void)
 {
     test_nat_missing_mapping_is_success();
     test_nat_wildcard_delete_missing_mapping_is_success();
+    test_nat_wildcard_delete_does_not_match_single_port_mapping();
+    test_nat_wildcard_delete_matches_only_wildcard_mapping();
+    test_nat_wildcard_delete_ignores_other_mapping_nonce();
     test_nat_backend_error_stays_failure();
     test_nat_wrong_nonce_stays_not_authorized();
     test_nat_delete_failure_stays_failure();
     test_nat_existing_mapping_is_deleted();
     test_firewall_missing_mapping_is_success();
     test_firewall_wildcard_delete_missing_mapping_is_success();
+    test_firewall_wildcard_delete_does_not_match_single_port_pinhole();
+    test_firewall_wildcard_delete_matches_only_wildcard_pinhole();
+    test_firewall_wildcard_delete_ignores_other_pinhole_nonce();
     test_firewall_info_error_stays_failure();
     test_firewall_wrong_nonce_stays_not_authorized();
     test_firewall_delete_failure_stays_failure();
