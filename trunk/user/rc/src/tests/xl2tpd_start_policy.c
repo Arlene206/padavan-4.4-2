@@ -292,12 +292,58 @@ test_detached_xl2tpd_rejects_invalid_callbacks_and_states(void)
 	return 0;
 }
 
+
+static int
+test_detached_xl2tpd_retries_transient_eagain_until_running(void)
+{
+	struct xl2tpd_probe_fixture fixture;
+	int failure_status = -1;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_UNKNOWN;
+	fixture.scan_errors[0] = EAGAIN;
+	fixture.states[1] = PROCESS_PRESENCE_RUNNING;
+	CHECK(xl2tpd_start_policy_wait_for_presence(
+		fixture_xl2tpd_presence, fixture_xl2tpd_wait,
+		&fixture, &failure_status) == 0);
+	CHECK(failure_status == 0);
+	CHECK(fixture.presence_calls == 2U);
+	CHECK(fixture.wait_calls == 2U);
+	CHECK(fixture.wait_seconds[0] == XL2TPD_START_INITIAL_WAIT_SECONDS);
+	CHECK(fixture.wait_seconds[1] == XL2TPD_START_RETRY_WAIT_SECONDS);
+	return 0;
+}
+
+static int
+test_detached_xl2tpd_repeated_eagain_times_out_within_budget(void)
+{
+	struct xl2tpd_probe_fixture fixture;
+	int failure_status = 0;
+	unsigned int i;
+
+	memset(&fixture, 0, sizeof(fixture));
+	for (i = 0; i < XL2TPD_START_PROBE_ATTEMPTS; ++i) {
+		fixture.states[i] = PROCESS_PRESENCE_UNKNOWN;
+		fixture.scan_errors[i] = EAGAIN;
+	}
+	CHECK(xl2tpd_start_policy_wait_for_presence(
+		fixture_xl2tpd_presence, fixture_xl2tpd_wait,
+		&fixture, &failure_status) == -1);
+	CHECK(failure_status == ETIMEDOUT);
+	CHECK(errno == ETIMEDOUT);
+	CHECK(fixture.presence_calls == XL2TPD_START_PROBE_ATTEMPTS);
+	CHECK(fixture.wait_calls == XL2TPD_START_PROBE_ATTEMPTS);
+	return 0;
+}
+
 int
 main(void)
 {
 	CHECK(test_runtime_marker_write_status() == 0);
 	CHECK(test_wait_full_delay_resumes_remaining_seconds() == 0);
 	CHECK(test_wait_full_delay_bounds_repeated_interruptions() == 0);
+	CHECK(test_detached_xl2tpd_retries_transient_eagain_until_running() == 0);
+	CHECK(test_detached_xl2tpd_repeated_eagain_times_out_within_budget() == 0);
 	CHECK(test_detached_xl2tpd_requires_confirmed_running_child() == 0);
 	CHECK(test_detached_xl2tpd_absence_times_out() == 0);
 	CHECK(test_detached_xl2tpd_unknown_and_wait_failures_fail_closed() == 0);

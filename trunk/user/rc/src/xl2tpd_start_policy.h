@@ -1,6 +1,6 @@
 #ifndef XL2TPD_START_POLICY_H
 #define XL2TPD_START_POLICY_H
-#include <process_inventory.h>
+#include <process_presence_start_policy.h>
 #include <errno.h>
 #include <string.h>
 
@@ -130,7 +130,7 @@ xl2tpd_start_policy_wait_for_presence(xl2tpd_start_presence_fn presence_fn,
 				      void *context, int *failure_status)
 {
 	unsigned int attempt;
-	int wait_status, scan_error;
+	int wait_status, scan_error, presence_errno;
 	enum process_presence presence;
 
 	if (!failure_status) {
@@ -154,8 +154,16 @@ xl2tpd_start_policy_wait_for_presence(xl2tpd_start_presence_fn presence_fn,
 		presence = presence_fn(context, &scan_error);
 		if (presence == PROCESS_PRESENCE_RUNNING)
 			return 0;
-		if (presence != PROCESS_PRESENCE_ABSENT) {
-			*failure_status = scan_error > 0 ? scan_error : EIO;
+		if (presence == PROCESS_PRESENCE_UNKNOWN) {
+			presence_errno = scan_error > 0 ? scan_error : EIO;
+			if (!process_presence_start_retryable_unknown(
+				    presence, presence_errno)) {
+				*failure_status = presence_errno;
+				errno = *failure_status;
+				return -1;
+			}
+		} else if (presence != PROCESS_PRESENCE_ABSENT) {
+			*failure_status = EIO;
 			errno = *failure_status;
 			return -1;
 		}

@@ -445,6 +445,12 @@ jobs:
                           return text[brace + 1:end]
               raise AssertionError("unterminated " + signature)
 
+          presence_wait = body(policy, "xl2tpd_start_policy_wait_for_presence(")
+          assert "process_presence_start_retryable_unknown(" in presence_wait
+          assert "presence == PROCESS_PRESENCE_UNKNOWN" in presence_wait
+          assert "presence_errno" in presence_wait
+          assert "test_detached_xl2tpd_retries_transient_eagain_until_running" in tests
+          assert "test_detached_xl2tpd_repeated_eagain_times_out_within_budget" in tests
           wait = body(policy, "xl2tpd_start_policy_wait_full_delay(")
           assert "XL2TPD_START_MAX_DELAY_INTERRUPTS 8U" in policy
           assert "if (remaining > seconds)" in wait
