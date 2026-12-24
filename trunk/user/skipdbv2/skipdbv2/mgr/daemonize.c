@@ -7,12 +7,13 @@
 #include <signal.h>
 #include <sys/types.h>
 #include <sys/stat.h>
-#include <sys/socket.h>
 #include <ev.h>
 
+#ifndef __MINGW32__
+#include <sys/socket.h>
+#include <sys/wait.h>
 #include "daemonize_ready_policy.h"
 
-#ifndef __MINGW32__
 static int daemon_handshake_fd = -1;
 
 static void

@@ -78,3 +78,6 @@ jobs:
 
       - name: Run focused daemon readiness regression
         run: build/skipdbv2/skipd_daemonize_ready_policy_test
+
+      - name: Verify daemon startup readiness ordering
+        run: python3 scripts/check_skipdbv2_daemon_readiness.py
