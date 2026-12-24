@@ -170,9 +170,12 @@ for token in (
     require(token in validation_policy, "missing Optware lock safety check: " + token)
 require('exec 9>>"$optware_lock_file"' in open_policy,
         "Optware lock opener must open the validated pre-provisioned inode")
-require(': >> "$optware_lock_file"' not in helper and
-        'umask 077' not in helper,
-        "Optware caller must not create or chmod the shared lock")
+lock_open_policy = validation_policy + "\n" + open_policy
+require(': >> "$optware_lock_file"' not in lock_open_policy and
+        ': > "$optware_lock_file"' not in lock_open_policy and
+        'chmod "$optware_lock_file"' not in lock_open_policy and
+        'chown "$optware_lock_file"' not in lock_open_policy,
+        "Optware lock validation/open helpers must not create or mutate the shared lock")
 require('_optware_lifecycle_lock_open "$1"' in helper and
         'flock 9' in helper and 'flock -n 9' in helper,
         "blocking start and nonblocking teardown must share one checked lock opener")

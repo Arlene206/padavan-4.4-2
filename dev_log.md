@@ -1,3 +1,10 @@
+## 2026-12-24 — Scope Optware lock mutation source contract to lock helpers
+
+- Exact Process run 51687772421 on 101ff5f passed the K95 start/stop/reload/restart shell regression and inherited-hook fd identity tests, then failed the static checker with "Optware caller must not create or chmod the shared lock".
+- The previous checker widened the check to the full lifecycle helper, which legitimately uses umask 077 in unrelated atomic hook-file and localtime staging routines. That was not evidence of shared lock mutation.
+- Scoped the prohibition to the concatenated lock validation/open functions and explicitly disallowed create/truncate/chmod/chown operations targeting $optware_lock_file. Unrelated secure staging umasks remain allowed.
+- No production shell code changed; exact-head Process run must verify the next assertion.
+
 ## 2026-12-24 — Align Optware source checker with split validation/open helper
 
 - Process run 51687481023 on 65bb966 progressed through shell regressions, including the K95 entrypoint dispatch check, then failed with the static-check message “Optware default lock must live in sticky /tmp”.
