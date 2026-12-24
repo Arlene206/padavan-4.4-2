@@ -1426,7 +1426,12 @@ rwfs_optware_start_result_read(void)
 						     (int)child_status);
 	close(rwfs_optware_result_fd);
 	rwfs_optware_result_fd = -1;
-	rwfs_optware_worker_pid = -1;
+	/*
+	 * This byte reports hook-start completion, not process-group completion.
+	 * PID 1's generic SIGCHLD reaper may already have reaped the group leader
+	 * while daemonized hooks still run. Keep its PID as the PGID until the
+	 * shutdown path verifies that both the child and its group are absent.
+	 */
 
 	return result;
 }
@@ -1441,9 +1446,9 @@ rwfs_optware_start_worker(void)
 	unsigned int interruptions = 0;
 	pid_t child;
 
-	/* The parent owns at most one outstanding MTD startup result channel. */
-	if (rwfs_optware_result_fd >= 0)
-		return 0;
+	/* Do not overwrite an open result channel or an unretired process group. */
+	if (rwfs_optware_result_fd >= 0 || rwfs_optware_worker_pid > 0)
+		return -1;
 
 	command_len = snprintf(command, sizeof(command),
 			       "/usr/bin/opt-mount.sh %s %s",
@@ -1531,7 +1536,7 @@ failed:
 int
 retry_rwfs_optware(void)
 {
-	int child_result, saved_errno;
+	int child_result, saved_errno, stop_status;
 
 	if (!rwfs_optware_start_pending)
 		return 0;
@@ -1563,6 +1568,21 @@ retry_rwfs_optware(void)
 		return 1;
 
 	rwfs_optware_retry_at = 0;
+	/*
+	 * A failed attempt may have left daemonized hooks in its private group.
+	 * Retire that group before replacing its PID/PGID with a new worker.
+	 */
+	if (rwfs_optware_worker_pid > 0) {
+		stop_status = stop_rwfs_optware();
+		rwfs_optware_start_pending = 1;
+		if (stop_status != 0) {
+			logmessage(LOGNAME,
+				   "previous MTD Optware worker group is not confirmed stopped (status=%d); delaying retry",
+				   stop_status);
+			rwfs_optware_schedule_retry();
+			return 1;
+		}
+	}
 	if (rwfs_optware_start_worker() != 0) {
 		logmessage(LOGNAME, "MTD Optware startup worker could not be relaunched; will retry");
 		rwfs_optware_schedule_retry();
@@ -1592,8 +1612,9 @@ int start_rwfs_optware(void)
 	int start_status;
 	int mountpoint_check_status, rwfs_is_dir = 0;
 
-	/* No RWFS mount or already-pending worker is a no-op. */
-	if (!rwfs_mount_ready || rwfs_optware_start_pending)
+	/* No RWFS mount, pending attempt, or unretired worker group is a no-op. */
+	if (!rwfs_mount_ready || rwfs_optware_start_pending ||
+	    rwfs_optware_worker_pid > 0)
 		return 0;
 
 	mountpoint_check_status = check_if_dir_exist_status(

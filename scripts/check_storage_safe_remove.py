@@ -3433,6 +3433,32 @@ require(rwfs_optware_start.index("if (!rwfs_mount_ready || rwfs_optware_start_pe
         "refusing Optware startup" in rwfs_optware_start,
         "Optware start must propagate unknown mountpoint inspection before MTD lookup or worker launch")
 
+# The result byte marks hook-start completion, not process-group completion.
+# PID 1 may reap the worker via its generic SIGCHLD handler while daemonized
+# hooks still run. The PGID must survive result consumption and failed retries.
+rwfs_optware_result_read = body(common_ex_source, "rwfs_optware_start_result_read(void)")
+rwfs_optware_worker_start = body(common_ex_source, "rwfs_optware_start_worker(void)")
+rwfs_optware_retry = body(common_ex_source, "int retry_rwfs_optware(void)")
+rwfs_optware_stop = body(common_ex_source, "stop_rwfs_optware(void)")
+require("rwfs_optware_worker_pid = -1;" not in rwfs_optware_result_read and
+        "close(rwfs_optware_result_fd);" in rwfs_optware_result_read,
+        "consuming the startup result must retain the worker PGID for shutdown")
+require("rwfs_optware_result_fd >= 0 || rwfs_optware_worker_pid > 0" in rwfs_optware_worker_start and
+        "rwfs_optware_worker_pid > 0" in rwfs_optware_start,
+        "a new Optware worker must not overwrite an unretired process-group identity")
+retry_stop = rwfs_optware_retry.index("stop_status = stop_rwfs_optware();")
+retry_relaunch = rwfs_optware_retry.index("rwfs_optware_start_worker()", retry_stop)
+require("rwfs_optware_start_pending = 1;" in rwfs_optware_retry[retry_stop:retry_relaunch] and
+        "if (stop_status != 0)" in rwfs_optware_retry[retry_stop:retry_relaunch] and
+        retry_stop < retry_relaunch,
+        "failed startup retry must retire the old hook group before replacing its identity")
+stop_release = rwfs_optware_stop.index("if (result == 0)")
+stop_pid_clear = rwfs_optware_stop.index("rwfs_optware_worker_pid = -1;", stop_release)
+require("rwfs_optware_group_presence(child, &group_presence)" in rwfs_optware_stop[:stop_release] and
+        "storage_optware_stop_policy_result(worker_presence, group_presence, stop_status)" in rwfs_optware_stop[:stop_release] and
+        stop_release < stop_pid_clear,
+        "the worker PGID may be retired only after both worker and group absence are verified")
+
 require("Compile and run checked file and directory presence policy regression" in storage_workflow and
         "ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/file-presence-policy" in storage_workflow,
         "storage workflow must run the file/directory presence sanitizer regression")

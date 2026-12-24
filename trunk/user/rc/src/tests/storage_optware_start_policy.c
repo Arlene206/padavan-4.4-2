@@ -36,6 +36,19 @@ test_result_pipe_configuration_rejects_invalid_descriptors(void)
 	assert(close(descriptors[1]) == 0);
 }
 
+/*
+ * The direct worker can be reaped by PID 1 while daemonized hook descendants
+ * remain in its process group. Worker absence alone must not retire that PGID.
+ */
+static void
+test_reaped_worker_does_not_authorize_retiring_live_group(void)
+{
+	assert(storage_optware_stop_policy_result(STORAGE_OPTWARE_STOP_ABSENT,
+						 STORAGE_OPTWARE_STOP_RUNNING, 0) == -1);
+	assert(storage_optware_stop_policy_result(STORAGE_OPTWARE_STOP_ABSENT,
+						 STORAGE_OPTWARE_STOP_UNKNOWN, 0) == -1);
+}
+
 static void
 test_shared_alarm_never_postpones_an_earlier_deadline(void)
 {
@@ -69,6 +82,7 @@ main(void)
 {
 	test_result_pipe_descriptors_are_nonblocking_and_cloexec();
 	test_result_pipe_configuration_rejects_invalid_descriptors();
+	test_reaped_worker_does_not_authorize_retiring_live_group();
 	test_shared_alarm_never_postpones_an_earlier_deadline();
 	test_result_pipe_read_errors_preserve_worker_ownership();
 	assert(storage_optware_start_decode_result(-1, 0) ==
