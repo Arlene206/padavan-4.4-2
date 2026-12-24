@@ -326,7 +326,7 @@ adbyby_process_snapshot()
 			# output shape but discover signalable identities from procfs so a
 			# partial successful pidof result cannot hide another live instance.
 			if [ -z "$adbyby_pid_output" ] ||
-			   ! printf '%s\\n' "$adbyby_pid_output" | awk '
+			   ! printf '%s\n' "$adbyby_pid_output" | awk '
 				NF == 0 { invalid = 1 }
 				{
 					for (i = 1; i <= NF; i++) {
