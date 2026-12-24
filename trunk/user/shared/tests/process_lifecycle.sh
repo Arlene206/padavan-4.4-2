@@ -52,6 +52,20 @@ cat > "$tmp/bin/killall" <<'STUB'
 printf 'UNEXPECTED_KILLALL:%s\n' "$*" >> "$PL_UNEXPECTED_KILLALL_FILE"
 exit 0
 STUB
+cat > "$tmp/bin/hexdump" <<'STUB'
+#!/bin/sh
+[ "$#" -ge 3 ] && [ "$1" = "-v" ] && [ "$2" = "-e" ] &&
+    [ "$3" = '1/1 "%02x"' ] || exit 2
+if [ "$#" -eq 4 ]; then
+    pl_hex_source=$4
+elif [ "$#" -eq 3 ]; then
+    pl_hex_source=-
+else
+    exit 2
+fi
+/usr/bin/od -A n -v -t x1 "$pl_hex_source" |
+    /usr/bin/awk '{ for (i = 1; i <= NF; i++) printf "%s", $i }'
+STUB
 cat > "$tmp/bin/pgrep" <<'STUB'
 #!/bin/sh
 [ "$1" = "-f" ] && [ "$2" = "$PL_TEST_PATTERN" ] || exit 2
@@ -245,6 +259,26 @@ if pl_process_state transmission-daemon; then actual=0; else actual=$?; fi
 rm -rf "$PL_PROC_ROOT/123"
 echo absent > "$state_file"
 echo "long executable names require matching argv[0] when comm is truncated: PASS"
+
+# argv[0] can contain newlines before its first NUL. A line-oriented parser
+# would accept this unrelated process because its first line looks correct.
+pl_test_write_process_stat 123 transmission-da 502
+printf '/opt/bin/transmission-daemon\\nnot-the-real-argv0\\000' > "$PL_PROC_ROOT/123/cmdline"
+echo long-name > "$state_file"
+if pl_process_state transmission-daemon; then actual=0; else actual=$?; fi
+[ "$actual" -eq 2 ] ||
+    fail "newline-suffixed argv[0] was accepted as the daemon (state=$actual)"
+: > "$events_file"
+if pl_stop_named transmission-daemon 1 1; then
+    fail "newline-suffixed argv[0] was signalled as the daemon"
+else
+    status=$?
+fi
+[ "$status" -eq 2 ] || fail "newline-suffixed argv[0] stop returned $status"
+[ ! -s "$events_file" ] || fail "newline-suffixed argv[0] received a lifecycle signal"
+rm -rf "$PL_PROC_ROOT/123"
+echo absent > "$state_file"
+echo "long executable names require exact NUL-delimited argv[0] identity: PASS"
 
 # pidof status 1 with empty output is not sufficient to prove absence:
 # discover a matching task directly from the complete procfs inventory.

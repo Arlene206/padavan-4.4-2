@@ -241,10 +241,17 @@ pl_process_start_time()
             ;;
         argv0)
             [ -r "$pl_identity_dir/cmdline" ] || return 2
-            pl_identity_argv0=$(tr '\000' '\n' < "$pl_identity_dir/cmdline" 2>/dev/null |
-                sed -n '1p') || return 2
-            [ -n "$pl_identity_argv0" ] || return 2
-            [ "${pl_identity_argv0##*/}" = "$pl_identity_name" ] || return 1
+            # argv[0] is NUL-delimited and may itself contain newlines. Parse
+            # its exact bytes rather than truncating it through line tools.
+            pl_identity_cmdline_hex=$(hexdump -v -e '1/1 "%02x"' "$pl_identity_dir/cmdline" 2>/dev/null) || return 2
+            case "$pl_identity_cmdline_hex" in
+                *00*) pl_identity_argv0_hex=${pl_identity_cmdline_hex%%00*} ;;
+                *) return 2 ;;
+            esac
+            pl_identity_argv0_basename_hex=${pl_identity_argv0_hex##*2f}
+            pl_identity_name_hex=$(printf '%s' "$pl_identity_name" |
+                hexdump -v -e '1/1 "%02x"' 2>/dev/null) || return 2
+            [ "$pl_identity_argv0_basename_hex" = "$pl_identity_name_hex" ] || return 1
             ;;
         *)
             return 2 ;;
