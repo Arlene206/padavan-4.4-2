@@ -685,29 +685,82 @@ adbyby_mem_process_identity()
 	printf '%s\n' "$adbyby_mem_start_after"
 }
 
-adbyby_mem_process_snapshot()
+# One complete procfs pass for the optional memory-helper inventory.
+# Every numeric task must have a parseable stat record, even when its argv is
+# not a candidate. Otherwise an incomplete procfs view could be mistaken for
+# "no helper" and allow unrelated service cleanup to proceed.
+adbyby_mem_process_snapshot_once()
 {
-	adbyby_mem_process_ids=
-	[ -d "$ADBYBY_PROC_ROOT" ] && [ -r "$ADBYBY_PROC_ROOT" ] || return 2
-	for adbyby_mem_dir in "$ADBYBY_PROC_ROOT"/[0-9]*; do
-		[ -d "$adbyby_mem_dir" ] || continue
-		adbyby_mem_candidate_pid=$(basename "$adbyby_mem_dir") || return 2
-		if adbyby_mem_candidate_start=$(adbyby_mem_process_identity "$adbyby_mem_candidate_pid"); then
-			if [ -n "$adbyby_mem_process_ids" ]; then
-				adbyby_mem_process_ids="$adbyby_mem_process_ids $adbyby_mem_candidate_pid:$adbyby_mem_candidate_start"
+	local adbyby_mem_scan_listing adbyby_mem_scan_pid adbyby_mem_scan_dir
+	local adbyby_mem_scan_stat_status adbyby_mem_scan_identity
+	local adbyby_mem_scan_identity_status adbyby_mem_scan_found
+	local adbyby_mem_scan_records
+
+	adbyby_mem_scan_root="$ADBYBY_PROC_ROOT"
+	[ -d "$adbyby_mem_scan_root" ] && [ -r "$adbyby_mem_scan_root" ] &&
+		[ -x "$adbyby_mem_scan_root" ] || return 2
+	adbyby_mem_scan_listing=$(LC_ALL=C ls -1 "$adbyby_mem_scan_root" 2>/dev/null) || return 2
+	[ -n "$adbyby_mem_scan_listing" ] || return 2
+
+	adbyby_mem_scan_found=0
+	adbyby_mem_scan_records=
+	while IFS= read -r adbyby_mem_scan_pid; do
+		case "$adbyby_mem_scan_pid" in
+			''|*[!0-9]*) continue ;;
+			0*) return 2 ;;
+		esac
+		adbyby_mem_scan_dir="$adbyby_mem_scan_root/$adbyby_mem_scan_pid"
+		[ -d "$adbyby_mem_scan_dir" ] || continue
+		adbyby_mem_scan_found=1
+
+		if adbyby_procfs_stat_is_adbyby "$adbyby_mem_scan_pid" "$adbyby_mem_scan_dir/stat"; then
+			adbyby_mem_scan_stat_status=0
+		else
+			adbyby_mem_scan_stat_status=$?
+		fi
+		[ -d "$adbyby_mem_scan_dir" ] || continue
+		case "$adbyby_mem_scan_stat_status" in
+			0|1) ;;
+			*) return 2 ;;
+		esac
+
+		if adbyby_mem_scan_identity=$(adbyby_mem_process_identity "$adbyby_mem_scan_pid"); then
+			if [ -n "$adbyby_mem_scan_records" ]; then
+				adbyby_mem_scan_records="$adbyby_mem_scan_records $adbyby_mem_scan_pid:$adbyby_mem_scan_identity"
 			else
-				adbyby_mem_process_ids="$adbyby_mem_candidate_pid:$adbyby_mem_candidate_start"
+				adbyby_mem_scan_records="$adbyby_mem_scan_pid:$adbyby_mem_scan_identity"
 			fi
 		else
-			adbyby_mem_identity_status=$?
-			case "$adbyby_mem_identity_status" in
-				1) ;;
+			adbyby_mem_scan_identity_status=$?
+			[ -d "$adbyby_mem_scan_dir" ] || continue
+			case "$adbyby_mem_scan_identity_status" in
+				1) ;; # A verified non-candidate process is expected.
 				*) return 2 ;;
 			esac
 		fi
-	done
+	done <<EOF
+$adbyby_mem_scan_listing
+EOF
+
+	[ "$adbyby_mem_scan_found" -eq 1 ] || return 2
+	adbyby_mem_process_ids=$adbyby_mem_scan_records
 	[ -n "$adbyby_mem_process_ids" ] && return 0
 	return 1
+}
+
+# A single empty pass is not enough to authorize helper cleanup: verify ABSENT
+# with a second complete inventory. RUNNING returns immediately; UNKNOWN never
+# degrades into the "no helper" success path.
+adbyby_mem_process_snapshot()
+{
+	if adbyby_mem_process_snapshot_once; then
+		return 0
+	else
+		adbyby_mem_snapshot_status=$?
+	fi
+	[ "$adbyby_mem_snapshot_status" -eq 1 ] || return 2
+	adbyby_mem_process_snapshot_once
+	return $?
 }
 
 adbyby_stop_mem_helper()

@@ -295,6 +295,32 @@ if adbyby_stop_mem_helper; then fail "zero-generation memory helper was accepted
 rm -rf "$ADBYBY_PROC_ROOT/330"
 echo "Adbyby memory-helper zero start-time fails closed without SIGKILL: PASS"
 
+# A malformed unrelated task makes the whole procfs inventory UNKNOWN. The
+# optional helper must not accept an apparently empty candidate set from it.
+mkdir -p "$ADBYBY_PROC_ROOT/331"
+: > "$ADBYBY_PROC_ROOT/331/cmdline"
+printf 'truncated\\n' > "$ADBYBY_PROC_ROOT/331/stat"
+: > "$events_file"
+if adbyby_stop_mem_helper; then fail "malformed non-helper procfs task was accepted as ABSENT"; fi
+if grep -E '^mem_helper_kill:' "$events_file" >/dev/null; then
+	fail "malformed non-helper procfs task allowed helper signalling"
+fi
+rm -rf "$ADBYBY_PROC_ROOT/331"
+echo "Adbyby memory-helper inventory rejects malformed non-candidate proc metadata: PASS"
+
+# An empty procfs root cannot prove that no memory helper exists.
+mkdir -p "$tmp/empty-proc"
+ADBYBY_PROC_ROOT="$tmp/empty-proc"
+export ADBYBY_PROC_ROOT
+: > "$events_file"
+if adbyby_stop_mem_helper; then fail "empty memory-helper procfs inventory was accepted as ABSENT"; fi
+if grep -E '^mem_helper_kill:' "$events_file" >/dev/null; then
+	fail "empty memory-helper procfs inventory allowed helper signalling"
+fi
+ADBYBY_PROC_ROOT="$tmp/proc"
+export ADBYBY_PROC_ROOT
+echo "Adbyby memory-helper empty procfs inventory fails closed: PASS"
+
 # Keep the close-order fixture independent from procfs identity details.
 adbyby_stop_mem_helper() { echo mem_helper_cleanup >> "$events_file"; return 0; }
 

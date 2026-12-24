@@ -332,6 +332,7 @@ file_identity = function_body(source, "adbyby_read_file_identity")
 mem_shell_identity = function_body(source, "adbyby_mem_shell_executable_matches")
 process_start_time = function_body(source, "adbyby_read_process_start_time")
 mem_identity = function_body(source, "adbyby_mem_process_identity")
+mem_snapshot_once = function_body(source, "adbyby_mem_process_snapshot_once")
 mem_snapshot = function_body(source, "adbyby_mem_process_snapshot")
 mem_stop = function_body(source, "adbyby_stop_mem_helper")
 close = function_body(source, "adbyby_close")
@@ -376,10 +377,15 @@ require("for adbyby_mem_shell in" in mem_shell_identity and
         'adbyby_read_file_identity "$adbyby_mem_shell"' in mem_shell_identity and
         "readlink" not in mem_shell_identity,
         "memory-helper executable allowlist must compare shell inode identities without readlink")
-require("adbyby_mem_process_identity" in mem_snapshot and
-        "ADBYBY_PROC_ROOT" in mem_snapshot and
-        "adbyby_mem_process_ids" in mem_snapshot,
-        "memory-helper inventory must be bounded to validated procfs identities")
+require("adbyby_mem_process_identity" in mem_snapshot_once and
+        "ADBYBY_PROC_ROOT" in mem_snapshot_once and
+        "LC_ALL=C ls -1" in mem_snapshot_once and
+        "while IFS= read -r adbyby_mem_scan_pid" in mem_snapshot_once and
+        "adbyby_procfs_stat_is_adbyby" in mem_snapshot_once and
+        "adbyby_mem_process_ids" in mem_snapshot_once and
+        "adbyby_mem_process_snapshot_once" in mem_snapshot and
+        mem_snapshot.count("adbyby_mem_process_snapshot_once") == 2,
+        "memory-helper inventory must verify every numeric procfs task and confirm ABSENT with two complete scans")
 require("adbyby_mem_process_snapshot" in mem_stop and
         'adbyby_mem_process_identity "$adbyby_mem_pid"' in mem_stop and
         'kill -KILL "$adbyby_mem_pid"' in mem_stop and
@@ -391,8 +397,10 @@ require("Adbyby memory-helper ignores empty non-candidate cmdline without exe: P
         "Adbyby memory-helper matching argv with missing exe metadata fails closed: PASS" in stop_test and
         "Adbyby memory-helper malformed proc metadata fails closed: PASS" in stop_test and
         "Adbyby memory-helper PID reuse blocks stale signalling: PASS" in stop_test and
-        "Adbyby memory-helper revalidates PID identity across argv/exe reads: PASS" in stop_test,
-        "memory-helper stop must test exact identity, malformed metadata and PID reuse")
+        "Adbyby memory-helper revalidates PID identity across argv/exe reads: PASS" in stop_test and
+        "Adbyby memory-helper inventory rejects malformed non-candidate proc metadata: PASS" in stop_test and
+        "Adbyby memory-helper empty procfs inventory fails closed: PASS" in stop_test,
+        "memory-helper stop must test exact identity, malformed candidate/non-candidate metadata, empty inventories and PID reuse")
 require("stop_mem_helper" in lifecycle_test and
         "Adbyby close attempts independent cleanup and preserves first error: PASS" in lifecycle_test,
         "close regression must inject memory-helper cleanup failure while retaining first-error order")
