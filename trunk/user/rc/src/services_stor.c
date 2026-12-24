@@ -39,6 +39,7 @@
 #include <disk_share.h>
 
 #include "rc.h"
+#include "bridge_init_policy.h"
 #include "shutils.h"
 #include "bin_sem_asus.h"
 #include "notify_rc.h"
@@ -4236,6 +4237,8 @@ run_dms_with_enable_state(int force_rescan, int service_enabled)
 	int start_status;
 	int start_errno;
 	int link_status;
+	int bridge_readiness_status;
+	int bridge_start_error;
 	unsigned char mac_bin[ETHER_ADDR_LEN] = {0};
 	char mac_str[16];
 	char mac_address[32] = {0};
@@ -4300,6 +4303,18 @@ run_dms_with_enable_state(int force_rescan, int service_enabled)
 		return EINVAL;
 	}
 	minidlna_argv[4] = ether_etoa3(mac_bin, mac_str);
+
+	/* MiniDLNA publishes network_interface=br0 and binds SSDP/HTTP there. */
+	bridge_readiness_status = lan_interface_readiness_status();
+	if (!rc_lan_interface_bound_services_start_allowed(bridge_readiness_status)) {
+		bridge_start_error = bridge_readiness_status > 0 ?
+			bridge_readiness_status : EIO;
+		errno = bridge_start_error;
+		logmessage(apps_name,
+			   "refusing MiniDLNA startup because br0 readiness is not confirmed (status=%d)",
+			   bridge_start_error);
+		return bridge_start_error;
+	}
 
 	link_status = storage_media_link_publish(dest_dir, link_path, 0);
 	if (link_status != 0) {

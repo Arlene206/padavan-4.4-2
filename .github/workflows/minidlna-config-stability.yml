@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/minidlna-config-stability.yml"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/minidlna_config_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/tests/minidlna_config_file.c"
@@ -12,6 +13,7 @@ on:
     paths:
       - ".github/workflows/minidlna-config-stability.yml"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/minidlna_config_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/tests/minidlna_config_file.c"
@@ -139,5 +141,36 @@ jobs:
           for marker in ("model_number=999", "media_dir=V,/etc", "notify_interval=1", "log_dir=/"):
               assert marker in test
           assert "last-good-configuration" in test
+          # MiniDLNA config binds SSDP/HTTP to br0; gate only a new launch.
+          daemon_start_compact = "".join(daemon_start.split())
+          assert '#include "bridge_init_policy.h"' in source
+          bridge_read = daemon_start_compact.index(
+              "bridge_readiness_status=lan_interface_readiness_status()"
+          )
+          bridge_gate = daemon_start_compact.index(
+              "rc_lan_interface_bound_services_start_allowed(bridge_readiness_status)",
+              bridge_read,
+          )
+          bridge_error = daemon_start_compact.index(
+              "bridge_start_error=bridge_readiness_status>0?bridge_readiness_status:EIO;",
+              bridge_gate,
+          )
+          running_return = daemon_start_compact.index(
+              "if(process_state==PROCESS_PRESENCE_RUNNING)return0;"
+          )
+          binary_probe = daemon_start_compact.index(
+              'storage_daemon_binary_support_status("/usr/bin/minidlnad",&binary_supported)'
+          )
+          link_mutation = daemon_start_compact.index(
+              "storage_media_link_publish(dest_dir,link_path,0)"
+          )
+          config_publish = daemon_start_compact.index(
+              "update_minidlna_conf(link_path,conf_path)"
+          )
+          daemon_launch = daemon_start_compact.index("_eval(minidlna_argv,NULL,0,NULL)")
+          assert running_return < binary_probe < bridge_read < bridge_gate < bridge_error
+          assert bridge_error < link_mutation < config_publish < daemon_launch
+          assert "refusing MiniDLNA startup because br0 readiness is not confirmed" in daemon_start
+
           print("MiniDLNA transactional snapshot and config-injection contract: PASS")
           PY
