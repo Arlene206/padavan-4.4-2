@@ -50,6 +50,40 @@ def body(src,sig):
                 if (state=="string" and ch=='"') or (state=="char" and ch=="'"): state="code"
             i+=1
     raise AssertionError(f"missing function body: {sig}")
+def braced_body(source, opening):
+    """Extract a C compound statement beginning at an opening brace."""
+    if opening < 0 or opening >= len(source) or source[opening] != "{":
+        raise AssertionError("compound statement must start at an opening brace")
+    depth=0; state="code"; quote=""; index=opening
+    while index < len(source):
+        char=source[index]
+        nxt=source[index+1] if index+1 < len(source) else ""
+        if state=="code":
+            if char=="/" and nxt=="*":
+                state="block"; index+=2; continue
+            if char=="/" and nxt=="/":
+                state="line"; index+=2; continue
+            if char in ("'", '"'):
+                quote=char; state="quote"
+            elif char=="{":
+                depth+=1
+            elif char=="}":
+                depth-=1
+                if depth==0:
+                    return source[opening+1:index], index+1
+        elif state=="quote":
+            if char==chr(92):
+                index+=2; continue
+            if char==quote:
+                state="code"
+        elif state=="line" and char==chr(10):
+            state="code"
+        elif state=="block" and char=="*" and nxt=="/":
+            state="code"; index+=2; continue
+        index+=1
+    raise AssertionError("unterminated C compound statement")
+
+
 def body_definition(src,sig):
     """Extract the definition when a forward declaration appears first."""
     start=src.rfind(sig)
