@@ -1,3 +1,12 @@
+## 2026-12-24 — Re-quiesce WAN after partial switch PHY power-up
+
+- Fixed a boot-time fail-closed gap in `init_bridge()`: `phy_ports_power(1)` controls all switch PHYs in one operation and can report an error after partially enabling ports. The previous helper returned the power-up error without compensating WAN shutdown, so WAN could remain physically enabled even though service readiness was rejected.
+- `rc_bridge_init_switch_phy_reconcile()` now attempts `phy_ports_wan_power(0)` after every failed all-port power-up. It preserves the primary power-up error and exposes the re-quiesce result through a separate output parameter; `init_bridge()` records/logs a cleanup failure distinctly and keeps WAN readiness blocked.
+- Extended the policy regression for ordered power-up/re-quiesce calls, successful and failed compensation, initial topology failure, and missing callbacks. The source checker pins both policy behavior and production caller wiring.
+- A local GNU89 `-Wall -Wextra -Werror` ASan/UBSan policy fixture passed. Exact-SHA bridge workflow `51606509977` passed the real project GNU89/ASan/UBSan policy test, service-wait regression and production source checker.
+- On exact source SHA `edd8b7fb6f4de810c4735c5dd52b61e6a404566b`, 18 of 20 push Actions completed successfully, none failed; NVRAM audit `51606509965` and XY-C1 Firmware Validation `51606509956` remained pending. No firmware artifact or physical-router/L4 result is claimed.
+- Atomic code commit: `edd8b7fb6f4de810c4735c5dd52b61e6a404566b`. No change to the frozen backup.
+
 ## 2026-12-24 — Bound synchronous _eval child cleanup after interrupted wait
 
 - Fixed a synchronous child-lifetime gap in shared `_eval()`: when its bounded exact-child `waitpid()` retry returned `EINTR`, the caller previously restored SIGCHLD and returned while the command could still be running. The new path terminates the private process group only when `getpgid(child_pid) == child_pid`; otherwise it targets only the exact child, then attempts exact-child reap before restoring SIGCHLD.
