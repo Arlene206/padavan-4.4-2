@@ -13,6 +13,7 @@ from test_miniupnpd_pcp_peer_endpoint import BASE, extract_function
 
 C_PRELUDE = r"""
 #include <assert.h>
+#include <arpa/inet.h>
 #include <errno.h>
 #include <netinet/in.h>
 #include <stdint.h>
@@ -24,12 +25,21 @@ C_PRELUDE = r"""
 #define PCP_SUCCESS 0
 #define PCP_ERR_NO_RESOURCES 8
 #define PCP_ERR_NOT_AUTHORIZED 2
+#define PCP_ERR_CANNOT_PROVIDE_EXTERNAL 9
+#define PCP_ERR_NETWORK_FAILURE 10
+#define PCP_OPCODE_MAP 1
+#define PCP_OPCODE_PEER 2
 #define UPNP_REDIRECTION_INFO_BACKEND_ERROR (-4)
 
 typedef struct pcp_info {
     uint16_t int_port;
     uint8_t protocol;
+    uint8_t opcode;
+    uint32_t lifetime;
     int is_fw;
+    int pfailure_present;
+    const struct in6_addr *mapped_ip;
+    const struct in6_addr *ext_ip;
     char mapped_str[64];
     char desc[64];
     int result_code;
@@ -51,6 +61,35 @@ static int mock_pinhole_info_calls;
 static int mock_pinhole_delete_calls;
 static unsigned short mock_pinhole_internal_port = 8080;
 static char mock_pinhole_desc[64] = "PCP MAP nonce";
+
+static const char *use_ext_ip_addr;
+static const char *ext_if_name;
+static int mock_getifaddr_calls;
+
+int getifaddr_in6(const char *ifname, int af, struct in6_addr *address)
+{
+    assert(ifname != NULL);
+    assert(af == AF_INET || af == AF_INET6);
+    assert(address != NULL);
+    ++mock_getifaddr_calls;
+    errno = ENODEV;
+    return -1;
+}
+
+int miniupnpd_pcp_external_address_mismatch_requires_failure(
+    int prefer_failure_present, int is_peer_opcode)
+{
+    return prefer_failure_present || is_peer_opcode;
+}
+
+static void set_v4_mapped(struct in6_addr *address, const char *ipv4)
+{
+    memset(address, 0, sizeof(*address));
+    address->s6_addr[10] = 0xff;
+    address->s6_addr[11] = 0xff;
+    assert(inet_pton(AF_INET, ipv4, &address->s6_addr[12]) == 1);
+}
+
 
 int miniupnpd_redirect_query_is_backend_error(int result, int saved_errno)
 {
@@ -150,6 +189,9 @@ static void reset_mocks(void)
     mock_pinhole_delete_calls = 0;
     mock_pinhole_internal_port = 8080;
     strcpy(mock_pinhole_desc, "PCP MAP nonce");
+    use_ext_ip_addr = NULL;
+    ext_if_name = NULL;
+    mock_getifaddr_calls = 0;
 }
 
 static void init_info(pcp_info_t *info, int is_fw)
@@ -164,6 +206,84 @@ static void init_info(pcp_info_t *info, int is_fw)
 """
 
 C_TESTS = r"""
+static void test_map_delete_preserves_zero_external_address(void)
+{
+    struct in6_addr mapped, suggested = IN6ADDR_ANY_INIT;
+    pcp_info_t info = {0};
+
+    set_v4_mapped(&mapped, "192.0.2.10");
+    info.opcode = PCP_OPCODE_MAP;
+    info.lifetime = 0;
+    info.mapped_ip = &mapped;
+    info.ext_ip = &suggested;
+    ext_if_name = "wan0";
+
+    assert(CheckExternalAddress(&info) == 0);
+    assert(info.is_fw == 0);
+    assert(info.ext_ip == &suggested);
+    assert(IN6_IS_ADDR_UNSPECIFIED(info.ext_ip));
+    assert(mock_getifaddr_calls == 0);
+}
+
+static void test_map_delete_echoes_ignored_nonzero_external_address(void)
+{
+    struct in6_addr mapped, suggested;
+    pcp_info_t info = {0};
+
+    set_v4_mapped(&mapped, "192.0.2.10");
+    set_v4_mapped(&suggested, "198.51.100.77");
+    info.opcode = PCP_OPCODE_MAP;
+    info.lifetime = 0;
+    info.mapped_ip = &mapped;
+    info.ext_ip = &suggested;
+    use_ext_ip_addr = "203.0.113.9";
+
+    assert(CheckExternalAddress(&info) == 0);
+    assert(info.is_fw == 0);
+    assert(info.ext_ip == &suggested);
+    assert(memcmp(info.ext_ip, &suggested, sizeof(suggested)) == 0);
+    assert(mock_getifaddr_calls == 0);
+}
+
+static void test_ipv6_map_delete_preserves_ignored_external_address(void)
+{
+    struct in6_addr mapped, suggested;
+    pcp_info_t info = {0};
+
+    assert(inet_pton(AF_INET6, "2001:db8::10", &mapped) == 1);
+    assert(inet_pton(AF_INET6, "2001:db8::99", &suggested) == 1);
+    info.opcode = PCP_OPCODE_MAP;
+    info.lifetime = 0;
+    info.mapped_ip = &mapped;
+    info.ext_ip = &suggested;
+    ext_if_name = "wan0";
+
+    assert(CheckExternalAddress(&info) == 0);
+    assert(info.is_fw == 1);
+    assert(info.ext_ip == &suggested);
+    assert(memcmp(info.ext_ip, &suggested, sizeof(suggested)) == 0);
+    assert(mock_getifaddr_calls == 0);
+}
+
+static void test_nonzero_lifetime_map_still_resolves_external_address(void)
+{
+    struct in6_addr mapped, suggested = IN6ADDR_ANY_INIT;
+    pcp_info_t info = {0};
+
+    reset_mocks();
+    set_v4_mapped(&mapped, "192.0.2.10");
+    info.opcode = PCP_OPCODE_MAP;
+    info.lifetime = 120;
+    info.mapped_ip = &mapped;
+    info.ext_ip = &suggested;
+    ext_if_name = "wan0";
+
+    assert(CheckExternalAddress(&info) == -1);
+    assert(info.result_code == PCP_ERR_NETWORK_FAILURE);
+    assert(info.is_fw == 0);
+    assert(mock_getifaddr_calls == 1);
+}
+
 static void test_nat_missing_mapping_is_success(void)
 {
     pcp_info_t info;
@@ -411,6 +531,10 @@ static void test_firewall_existing_mapping_is_deleted(void)
 
 int main(void)
 {
+    test_map_delete_preserves_zero_external_address();
+    test_map_delete_echoes_ignored_nonzero_external_address();
+    test_ipv6_map_delete_preserves_ignored_external_address();
+    test_nonzero_lifetime_map_still_resolves_external_address();
     test_nat_missing_mapping_is_success();
     test_nat_wildcard_delete_missing_mapping_is_success();
     test_nat_wildcard_delete_does_not_match_single_port_mapping();
@@ -437,7 +561,12 @@ int main(void)
 
 
 def main() -> None:
-    production = extract_function("static void DeletePCPMap(")
+    production = "\n\n".join(
+        (
+            extract_function("static int CheckExternalAddress("),
+            extract_function("static void DeletePCPMap("),
+        )
+    )
     with tempfile.TemporaryDirectory(prefix="miniupnpd-pcp-map-delete-") as directory:
         temp = Path(directory)
         c_file = temp / "pcp_map_delete_integration.c"

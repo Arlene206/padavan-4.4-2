@@ -1,3 +1,13 @@
+## 2026-12-23 — Preserve ignored external-address fields on PCP MAP deletion
+
+- RFC 6887 §15.1 requires the Suggested External Address and Port fields on a zero-lifetime MAP request to be ignored on reception and copied into the assigned fields of the response. `CheckExternalAddress()` previously replaced an unspecified or mismatching suggested address with the current WAN address and could fail the deletion if interface-address lookup failed. `createPCPResponse()` then serialized the rewritten address rather than echoing the request field.
+- MAP zero-lifetime validation now sets only the NAT-vs-firewall backend flag and returns before external-address lookup or suggestion normalization. This preserves the received address pointer/data for the response and lets deletion proceed independently of WAN address discovery. Nonzero-lifetime MAP and PEER checks keep the normal external-address policy.
+- Extended the production-function sanitizer harness with IPv4/IPv6 deletion cases (zero and nonzero ignored suggestions) and a control proving nonzero-lifetime creation still requires external-address discovery.
+- RFC: https://www.rfc-editor.org/rfc/rfc6887.html#section-15.1
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Match wildcard PCP MAP deletes only to wildcard mappings
 
 - RFC 6887 §15.1 defines a zero internal-port deletion as deletion of a previous wildcard/all-ports mapping for that protocol. `DeletePCPMap()` previously treated `int_port == 0` as a wildcard search over every individual mapping, so a wildcard delete could remove an ordinary single-port mapping (or return NOT_AUTHORIZED because of an unrelated mapping's nonce).

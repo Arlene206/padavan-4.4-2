@@ -651,6 +651,16 @@ static int CheckExternalAddress(pcp_info_t* pcp_msg_info)
 
 	pcp_msg_info->is_fw = af == AF_INET6;
 
+	/*
+	 * RFC 6887 section 15.1: on MAP deletion, the suggested external
+	 * address and port are ignored and copied verbatim into the response.
+	 * Keep ext_ip untouched and do not make deletion depend on interface
+	 * address discovery or the current external address.
+	 */
+	if (pcp_msg_info->opcode == PCP_OPCODE_MAP &&
+	    pcp_msg_info->lifetime == 0)
+		return 0;
+
 	if (pcp_msg_info->is_fw) {
 		external_addr = *pcp_msg_info->mapped_ip;
 	} else {
