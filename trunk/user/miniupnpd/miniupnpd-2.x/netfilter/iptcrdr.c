@@ -678,7 +678,7 @@ get_peer_rule_by_index(int index,
 			match = (const struct ipt_entry_match *)&e->elems;
 			if (match->u.user.match_size <
 				    sizeof(struct ipt_entry_match) ||
-			    match->u.user.match_size >
+			    match->u.user.match_size !=
 				    e->target_offset - offsetof(struct ipt_entry, elems))
 				goto next_entry;
 			target = (const struct ipt_entry_target *)
@@ -686,7 +686,7 @@ get_peer_rule_by_index(int index,
 			if (target->u.user.target_size <
 				    sizeof(struct ipt_entry_target) +
 				    sizeof(struct ip_nat_multi_range) ||
-			    target->u.user.target_size >
+			    target->u.user.target_size !=
 				    e->next_offset - e->target_offset ||
 			    strncmp(target->u.user.name, "SNAT",
 				    IPT_FUNCTION_MAXNAMELEN) != 0)

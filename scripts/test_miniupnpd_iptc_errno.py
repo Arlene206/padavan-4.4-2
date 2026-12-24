@@ -164,7 +164,7 @@ struct ipt_entry {
     unsigned char elems[sizeof(struct ipt_entry_match) + sizeof(struct ipt_tcp)];
     struct { uint64_t pcnt, bcnt; } counters;
     unsigned char target_storage[sizeof(struct ipt_entry_target) +
-                                 sizeof(struct ip_nat_multi_range)];
+                                 sizeof(struct ip_nat_multi_range) + 4];
 };
 
 static struct mock_iptc_handle mock_handle;
@@ -295,6 +295,24 @@ static void set_peer_rule(int index, unsigned short external_port,
     entry->next_offset = entry->target_offset + target->u.user.target_size;
     entry->counters.pcnt = 23;
     entry->counters.bcnt = 4567;
+}
+
+/*
+ * Model an otherwise exact SNAT rule with an additional xtables match between
+ * the protocol match and SNAT target. The PEER reader must not treat it as its
+ * single-match rule shape.
+ */
+static void add_unrecognized_match_padding(int index)
+{
+    struct ipt_entry *entry = &mock_rules[index];
+    struct ipt_entry_target *target =
+        (struct ipt_entry_target *)entry->target_storage;
+    size_t target_size = target->u.user.target_size;
+
+    memmove(entry->target_storage + 4, entry->target_storage, target_size);
+    memset(entry->target_storage, 0, 4);
+    entry->target_offset += 4;
+    entry->next_offset += 4;
 }
 
 
@@ -581,7 +599,7 @@ int main(void)
      * peer SNAT entries. PEER enumeration indexes only exact SNAT mappings.
      */
     reset_indexed_mocks();
-    mock_rule_count = 3;
+    mock_rule_count = 4;
     set_peer_rule(0, 45678, 8080, 443, IPPROTO_TCP);
     strcpy(((struct ipt_entry_target *)mock_rules[0].target_storage)->u.user.name,
            "MASQUERADE");
@@ -590,6 +608,8 @@ int main(void)
     mock_rules[1].ip.smsk.s_addr = 0;
     mock_rules[1].ip.dmsk.s_addr = 0;
     set_peer_rule(2, 45680, 8082, 8444, IPPROTO_TCP);
+    add_unrecognized_match_padding(2);
+    set_peer_rule(3, 45681, 8083, 8445, IPPROTO_TCP);
     errno = 0;
     result = get_peer_rule_by_index(0, NULL, &external_port,
                                     internal_address, sizeof(internal_address),
@@ -598,9 +618,9 @@ int main(void)
                                     remote_host, sizeof(remote_host),
                                     &remote_port, &timestamp, NULL, NULL, &peer_key);
     assert(result == 0);
-    assert(external_port == 45680 && internal_port == 8082);
-    assert(remote_port == 8444 && protocol == IPPROTO_TCP);
-    assert(mock_first_calls == 1 && mock_next_calls == 2);
+    assert(external_port == 45681 && internal_port == 8083);
+    assert(remote_port == 8445 && protocol == IPPROTO_TCP);
+    assert(mock_first_calls == 1 && mock_next_calls == 3);
     assert(mock_free_calls == 1);
 
     /* Found PEER entries preserve the translated tuple and endpoint fields. */
