@@ -3463,9 +3463,13 @@ for daemon, suffix, binary_path in (
                 "returnPROCESS_PRESENCE_UNKNOWN;" in torrent_state,
                 "Transmission process presence must use strict shell identity rather than generic inventory")
     else:
-        require('return storage_daemon_presence("' + daemon + '", NULL);' in state and
-                "is_{}_support()" .format(suffix) not in state,
-                "{} process inventory must not be masked by executable presence".format(daemon))
+        if daemon == "mt-daapd":
+            require("return storage_firefly_daemon_presence(NULL);" in state,
+                    "Firefly process inventory must be bound to the installed executable")
+        else:
+            require('return storage_daemon_presence("' + daemon + '", NULL);' in state and
+                    "is_{}_support()" .format(suffix) not in state,
+                    "{} process inventory must not be masked by executable presence".format(daemon))
     run_signature = (
         "run_{}_with_enable_state(int *started, int service_enabled)".format(suffix)
         if suffix == "torrent" else
