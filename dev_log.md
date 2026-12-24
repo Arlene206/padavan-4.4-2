@@ -1,3 +1,10 @@
+## 2026-12-24 — Align detect_link lifecycle contract with checked LED retry guards
+
+- Parent/main SHA: `f51ec4b4a8af546900ee7d759697822569e19013`.
+- Exact-SHA detect_link run `51680222717` on `dfc80efcfe6d1336992af1dca1e9f1936807646a` passed every C regression but failed its final source contract because it still required the old WAN-only link-change condition. Checked NVRAM selector failures intentionally retry for WAN and LAN, so the guard includes `dl_led_nvram_wan_error` and `dl_led_nvram_lan_error`.
+- Updated the workflow assertion to validate the new fail-closed retry guard and publication-before-handler ordering. No production source changed.
+- Exact-SHA RC LED run `51680222727` completed SUCCESS. XY-C1 `51680222722` was still IN_PROGRESS at the last poll during an IAPP firewall lifecycle check; recheck after push.
+
 ## 2026-12-24 — Retry failed detect_link LAN LED selector reads
 
 - Parent SHA: `511c16fb1001dbb10533ca590c62ed5ac4cd3aef`.

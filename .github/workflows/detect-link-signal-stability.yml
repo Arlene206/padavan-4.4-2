@@ -169,7 +169,13 @@ jobs:
           assert "WAN link state NVRAM publication recovered" in mirror
           assert 'nvram_set_int_temp("link_wan"' not in body(detect, "dl_handle_link_wan(void)")
           wan_handler = body(detect, "dl_handle_link_wan(void)")
-          assert wan_handler.index("dl_publish_wan_nvram_status();") < wan_handler.index("if (dl_status_wan_old != dl_status_wan)")
+          wan_status_retry = wan_handler.index(
+              "if (dl_status_wan_old != dl_status_wan ||"
+          )
+          wan_status_guard = wan_handler[wan_status_retry:wan_handler.index("{", wan_status_retry)]
+          assert "dl_led_nvram_wan_error != 0" in wan_status_guard
+          assert "dl_led_nvram_lan_error != 0" in wan_status_guard
+          assert wan_handler.index("dl_publish_wan_nvram_status();") < wan_status_retry
           assert "dl_post_wan_script_pending = 1;" in wan_handler
           assert "dl_dispatch_post_wan_script_if_pending();" in wan_handler
           post_wan = body(detect, "dl_dispatch_post_wan_script_if_pending(void)")

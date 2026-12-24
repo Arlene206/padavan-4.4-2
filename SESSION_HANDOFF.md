@@ -1,5 +1,13 @@
 Updated: 2026-12-24
 
+## Latest checkpoint — 2026-12-24 — Align detect_link lifecycle contract with checked LED retry guards
+
+- Parent/main SHA: `f51ec4b4a8af546900ee7d759697822569e19013` (`test(vpn): normalize bcrelay readiness source check`), following concurrent VPN readiness source/test work.
+- Exact-SHA detect_link workflow `51680222717` on `dfc80efcfe6d1336992af1dca1e9f1936807646a` passed every GNU89/Werror/ASan/UBSan C regression, then failed only at the workflow source-contract step. Its stale assertion searched for the old exact WAN condition `if (dl_status_wan_old != dl_status_wan)`; checked LED reads correctly retry when either WAN or LAN NVRAM selector failed, so the condition includes both error flags. This update validates the guarded predicate and confirms both retry flags.
+- Exact-SHA RC LED workflow `51680222727` on `dfc80ef` completed SUCCESS, including LED selector checked-read contracts and regression tests. Exact-SHA XY-C1 `51680222722` was still IN_PROGRESS at last poll (`Verify Ralink IAPP daemon firewall lifecycle`); do not claim Build/TRX/artifact PASS until its final steps complete.
+- Main advanced through concurrent commits `3fb46ef` (VPN bcrelay/br0 readiness) and `f51ec4b` (checker normalization); both are preserved. This follow-up changes only the detect_link workflow contract plus handoff/log.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never update it. Next: inspect exact-SHA detect_link rerun and outstanding XY-C1 validation; continue independent source work while pending. No hardware L4 test claimed.
+
 ## Latest checkpoint — 2026-12-24 — Retry failed detect_link LAN LED selector reads
 
 - Parent SHA: `511c16fb1001dbb10533ca590c62ed5ac4cd3aef` added checked WAN/LAN/USB LED selector reads and sanitizer tests. Review found the LAN link callback updated its cached old-link state before the read; on an NVRAM failure the next timer tick would therefore not retry the selector until another physical link transition.
