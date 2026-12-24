@@ -18,6 +18,7 @@
 #include <xtables.h>
 #endif
 #include <linux/netfilter/xt_DSCP.h>
+#include <linux/netfilter_ipv4.h>
 #include <libiptc/libiptc.h>
 
 #include <linux/version.h>
@@ -38,6 +39,22 @@
 #else
 #include "tiny_nf_nat.h"
 #endif
+
+/*
+ * Preserve the legacy iptables packet-cache hints used in ipt_entry.nfcache.
+ * Current userspace kernel headers no longer export these deprecated values,
+ * but Padavan's 4.4 iptables ABI still consumes them.
+ */
+#ifndef NFC_UNKNOWN
+#define NFC_UNKNOWN 0x4000
+#endif
+#ifndef NFC_IP_SRC_PT
+#define NFC_IP_SRC_PT 0x0200
+#endif
+#ifndef NFC_IP_DST_PT
+#define NFC_IP_DST_PT 0x0400
+#endif
+
 #define ip_nat_multi_range	nf_nat_multi_range
 #define ip_nat_range		nf_nat_range
 #define IPTC_HANDLE		struct iptc_handle *

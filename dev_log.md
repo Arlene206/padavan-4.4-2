@@ -1,3 +1,12 @@
+## 2026-12-24 — Restore legacy iptables cache-hint compatibility
+
+- Base main: `b4a3419b93823f633f2036d85022cee87edc82c6`. Exact-SHA build run `51520438124` on `b4a3419b93823f633f2036d85022cee87edc82c6`: MiniUPnP configuration regressions PASS; the full-daemon iptables build compiled the common objects and PCP endpoint path, then failed in `netfilter/iptcrdr.c` because modern Ubuntu userspace headers no longer define the legacy `NFC_IP_DST_PT`, `NFC_IP_SRC_PT` and `NFC_UNKNOWN` cache hints. The nft build was skipped.
+- Padavan 4.4's own UAPI preserves the historical ABI values (`0x0400`, `0x0200`, `0x4000`). Include the IPv4 netfilter UAPI and add per-macro fallbacks guarded by `#ifndef`, so older headers keep their definitions while current host headers still build this legacy iptables backend.
+- Extend the already-invoked PEER teardown checker to assert the include, fallback guards and exact legacy values. The full-daemon workflow then acts as the compile-time regression for both iptables and nftables backends.
+- This is a compatibility-only repair; exact-SHA CI must prove both complete daemon builds before they are reported as passing.
+
+---
+
 ## 2026-12-24 — Fix PCP PEER conntrack socket-address API mismatch
 
 - Exact SHA `54fd778eee458f2f724a2a929855685df1d997a6`: MiniUPnP configuration regression, AI handoff validation and workflow file-size guard all passed. The new full-backend build job successfully installed its Ubuntu dependencies but failed the iptables build at `pcpserver.c:848`.

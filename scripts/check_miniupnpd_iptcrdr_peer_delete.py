@@ -120,6 +120,18 @@ assert "delete_peer_dscp_rules2(" in HEADER
 assert "rollback_peer_dscp_rules2(" in HEADER
 assert "iptcrdr_update_policy.h" in MAKEFILE
 
+# Modern distro UAPI headers dropped the obsolete cache-hint macros while
+# retaining ipt_entry.nfcache. Keep the original Linux UAPI values available
+# to this legacy backend without overriding headers that still provide them.
+assert "#include <linux/netfilter_ipv4.h>" in SOURCE
+for macro, value in (
+    ("NFC_UNKNOWN", "0x4000"),
+    ("NFC_IP_SRC_PT", "0x0200"),
+    ("NFC_IP_DST_PT", "0x0400"),
+):
+    assert f"#ifndef {macro}" in SOURCE
+    assert f"#define {macro} {value}" in SOURCE
+
 # The two directions are removed in descending index order and committed once
 # only after every selected rule has been staged successfully.
 assert "iptc_delete_num_entry(miniupnpd_nat_chain, delete_index, h)" in batch

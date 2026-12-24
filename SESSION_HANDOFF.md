@@ -11,34 +11,30 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active development branch: `main` only.
-- Parent main SHA for this checkpoint: `54fd778eee458f2f724a2a929855685df1d997a6`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never update, delete or merge it.
-- MAP owns DNAT/filter deletion. PCP PEER owns exact seven-field SNAT tuple and peer metadata teardown.
+- Parent main SHA for this checkpoint: `b4a3419b93823f633f2036d85022cee87edc82c6`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
+- MAP deletion owns only DNAT/filter state; PCP PEER deletion owns exact seven-field SNAT tuple and peer metadata teardown.
 
 ## Active task
 
-Fix the full-daemon compiler error found by the new backend build:
-- `CreatePCPPeer_NAT()` allocated `struct sockaddr_storage ret_extip` but passed `&ret_extip` to `get_nat_ext_addr()`, whose public backend signature takes `struct sockaddr *`. Cast the storage address to the declared generic socket-address pointer.
-- Remove the endpoint test harness's `-Wno-incompatible-pointer-types` suppression. Its production-function compile now checks the same API boundary rather than hiding it.
-- Extend the PCP PEER source checker to enforce the cast and the absence of the warning suppression.
-- Then rerun the iptables build. If that succeeds, the sequential nftables build should execute; fix later compile/link errors using their exact logs.
+The real full-daemon build uncovered missing deprecated iptables cache-hint macros with current Ubuntu userspace headers:
+- The Padavan 4.4 kernel UAPI still defines `NFC_UNKNOWN=0x4000`, `NFC_IP_SRC_PT=0x0200`, and `NFC_IP_DST_PT=0x0400`.
+- Newer distro headers no longer export those compatibility hints, even though `struct ipt_entry` retains the `nfcache` field used by this legacy backend.
+- Include `<linux/netfilter_ipv4.h>` and provide narrowly-scoped `#ifndef` fallbacks for the three historical values. Do not overwrite values when a platform header still provides them.
+- Extend `scripts/check_miniupnpd_iptcrdr_peer_delete.py` to lock the legacy values and fallback guards. The full iptables/nftables daemon build remains the compile regression.
 
 ## Verification boundary
 
-- The external IPv4 unicast preflight and its sanitizer-backed non-unicast conntrack regression are in commit `825f8f65c85df9798d49b5da160faec645511401`.
-- Source checker fix `a8a54a84ab6606ac6e1081187e367a4653745a4c` correctly selects the actual `r = add_peer_redirect_rule2(` invocation.
-- Exact SHA `54fd778eee458f2f724a2a929855685df1d997a6`: configuration regression job PASS (all 63 steps); AI handoff validation PASS; workflow size guard PASS.
-- The new backend job on that SHA installed all requested Ubuntu packages successfully, then failed the iptables daemon build at `pcpserver.c:848`: GCC reported argument 4 to `get_nat_ext_addr()` was `struct sockaddr_storage *` but its API expects `struct sockaddr *`. The nftables build was skipped after that failure. This is a real build defect, not a dependency failure.
-- Exact SHA `a8a54a84ab6606ac6e1081187e367a4653745a4c`: MiniUPnP config, nft callback and HTTPD jobs PASS; AI handoff alone failed because the handoff did not meet its checkpoint contract, fixed and PASS on SHA `54fd778`.
-- XY-C1 firmware run `51519619553` on source SHA `825f8f65c85df9798d49b5da160faec645511401` was still building at the latest check. Verify its final status separately. No current firmware artifact or physical-router L4 result is claimed.
-
-## Verification boundary
-
-Do not claim either complete backend build until both exact-SHA build steps complete and produce the daemon executable. Host sanitizer regressions are not a replacement for the full make paths. XY-C1 L3 is valid only if Build, TRX verification and artifact upload all succeed.
+- External PCP PEER IPv4 address preflight and its sanitizer-backed production-function regression landed in `825f8f65c85df9798d49b5da160faec645511401`.
+- The PCP PEER ordering checker was corrected in `a8a54a84ab6606ac6e1081187e367a4653745a4c`.
+- The complete-daemon workflow job was added in `54fd778eee458f2f724a2a929855685df1d997a6`; the conntrack socket pointer warning was fixed in `b4a3419b93823f633f2036d85022cee87edc82c6`.
+- Exact SHA `b4a3419b93823f633f2036d85022cee87edc82c6`: MiniUPnP config regression PASS; nft callback PASS; HTTPD PASS; 802.1x PASS; AI handoff validation PASS. Related UDP/NFQUEUE/SSDP, options, network-text and select regressions also PASS.
+- On SHA b4, the full-daemon build installed all Ubuntu dependencies, compiled the common daemon objects and `pcpserver.o`, then failed in `netfilter/iptcrdr.c` because `NFC_IP_DST_PT`, `NFC_IP_SRC_PT` and `NFC_UNKNOWN` are not present in the current system UAPI headers. The nftables build was skipped by the sequential job. This is a source compatibility defect, not a missing package.
+- XY-C1 run `51520438011` on SHA b4 was still building at last check; inspect final build/TRX/artifact steps for the exact source SHA. NVRAM audit run `51520437949` was still in progress. No firmware artifact or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect Actions for this cast/harness correction. The MiniUPnP configuration regression should confirm the unsuppressed production-function test; the full-backend job must progress through iptables and then nftables. Read every failed compiler/linker log and fix the first real defect. Also check whether XY-C1 run `51519619553` completed, and only state L3 for the source SHA actually built.
+Fetch live main and inspect every push-triggered run for this compatibility commit. Confirm the config regression and nft callback pass, then inspect the full-backend job: iptables must compile/link and the sequential nftables build must also produce `miniupnpd`. Read any exact failed compiler log and fix the first cause. Check XY-C1 only for its exact source SHA and require successful Build, TRX verification and artifact upload before claiming L3.
 
 ## Commit discipline
 
