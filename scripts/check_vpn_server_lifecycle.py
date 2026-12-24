@@ -1711,21 +1711,23 @@ new_relay_start = up.index(
 )
 relay_start_end = up.index("if (check_if_file_exist(script_name))", new_relay_start)
 new_relay_branch = up[new_relay_start:relay_start_end]
-readiness_check = new_relay_branch.index(
-    "bridge_readiness_status = lan_interface_readiness_status()"
+new_relay_branch_compact = "".join(new_relay_branch.split())
+readiness_check = new_relay_branch_compact.index(
+    "bridge_readiness_status=lan_interface_readiness_status()"
 )
-readiness_gate = new_relay_branch.index(
+readiness_gate = new_relay_branch_compact.index(
     "rc_lan_interface_bound_services_start_allowed(bridge_readiness_status)",
     readiness_check,
 )
-readiness_error = new_relay_branch.index(
-    "bridge_start_error = bridge_readiness_status > 0 ?", readiness_gate
+readiness_error = new_relay_branch_compact.index(
+    "bridge_start_error=bridge_readiness_status>0?bridge_readiness_status:EIO;",
+    readiness_gate,
 )
 for relay_call in (
-    'eval("/usr/sbin/bcrelay", "-d", "-i", IFNAME_BR, "-o", "ppp[1-5][0-9]", "-n")',
-    'eval("/usr/sbin/bcrelay", "-d", "-i", "ppp[1-5][0-9]", "-o", IFNAME_BR, "-n")',
+    'eval("/usr/sbin/bcrelay","-d","-i",IFNAME_BR,"-o","ppp[1-5][0-9]","-n")',
+    'eval("/usr/sbin/bcrelay","-d","-i","ppp[1-5][0-9]","-o",IFNAME_BR,"-n")',
 ):
-    require(readiness_error < new_relay_branch.index(relay_call),
+    require(readiness_error < new_relay_branch_compact.index(relay_call),
             "bcrelay must not launch before br0 readiness is confirmed")
 require("cleanup_failed = 1;" in new_relay_branch and
         "skipping bcrelay startup because br0 readiness is not confirmed" in new_relay_branch,
