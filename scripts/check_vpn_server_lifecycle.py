@@ -279,9 +279,7 @@ require("fixture.states[0] = PROCESS_PRESENCE_ABSENT;" in retry_wait_failure_tes
         "xl2tpd_start_policy_presence_failure_result(last_presence)" in
         retry_wait_failure_test,
         "failed retry delay must invalidate a stale ABSENT snapshot before owner-marker rollback")
-retry_wait_block = presence_wait_policy[
-    presence_wait_policy.index("wait_fn(XL2TPD_START_RETRY_WAIT_SECONDS"):]
-]
+retry_wait_block = presence_wait_policy[presence_wait_policy.index("wait_fn(XL2TPD_START_RETRY_WAIT_SECONDS"):]
 require("*last_presence_out = PROCESS_PRESENCE_UNKNOWN;" in retry_wait_block,
         "retry-wait failure must downgrade the previous process snapshot to UNKNOWN")
 
