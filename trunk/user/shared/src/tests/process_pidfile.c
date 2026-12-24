@@ -769,8 +769,19 @@ test_process_pidfile_identity_set(const char *argv0)
 	count = read(first_fd, record, sizeof(record));
 	assert(count > 0 && (size_t)count < sizeof(record));
 	assert(close(first_fd) == 0);
-	assert(process_pidfile_parse_record(record, (size_t)count,
-					    &first_pid, &first_start_time) == 0);
+	errno = 0;
+	if (process_pidfile_parse_record(record, (size_t)count,
+					 &first_pid, &first_start_time) != 0) {
+		size_t byte_index;
+
+		fprintf(stderr,
+			"PID record parse diagnostic: path=%s count=%ld errno=%d bytes=",
+			first_path, (long)count, errno);
+		for (byte_index = 0; byte_index < (size_t)count; byte_index++)
+			fprintf(stderr, "%02x", (unsigned int)(unsigned char)record[byte_index]);
+		fputc('\n', stderr);
+		assert(0);
+	}
 	second_fd = open(second_path, O_RDONLY);
 	assert(second_fd >= 0);
 	count = read(second_fd, record, sizeof(record));
