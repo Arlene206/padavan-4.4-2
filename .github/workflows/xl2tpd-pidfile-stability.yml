@@ -21,6 +21,8 @@ on:
       - "trunk/user/xl2tpd/src/tests/xl2tpd_pidfile_policy.c"
       - "trunk/user/xl2tpd/src/xl2tpd_waitpid_retry_policy.h"
       - "trunk/user/xl2tpd/src/tests/xl2tpd_waitpid_retry_policy.c"
+      - "trunk/user/xl2tpd/src/xl2tpd_child_reap_policy.h"
+      - "trunk/user/xl2tpd/src/tests/xl2tpd_child_reap_policy.c"
 
 permissions:
   contents: read
