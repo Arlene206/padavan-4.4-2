@@ -1349,7 +1349,7 @@ jobs:
           stop_kill = stop_dhcp6.index("kill_services(svcs, 16, 0)")
           stop_guard = stop_dhcp6.index("if (stop_status == 0 &&", stop_kill)
           stop_advance = stop_dhcp6.index("dhcp6c_callback_session_advance(", stop_guard)
-          stop_unlock = stop_dhcp6.rindex("dhcp6c_callback_session_unlock(session_fd)")
+          stop_unlock = stop_dhcp6.rindex("dhcp6c_callback_session_unlock_safe(session_fd)")
           assert stop_lock < stop_kill < stop_guard < stop_advance < stop_unlock
 
           wan6_up = body(wan6_source, "int wan6_up(char *wan_ifname, int unit)")
