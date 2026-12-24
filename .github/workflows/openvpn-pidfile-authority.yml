@@ -68,7 +68,7 @@ jobs:
           else:
               raise AssertionError("OpenVPN PID-file open failure block is incomplete")
 
-          assert "if (errno != ENOENT)" in missing_block
+          assert "if (errno != ENOENT || !recover_missing_pidfile)" in missing_block
           assert 'process_inventory_scan("openvpn", &snapshot)' in missing_block
           assert "openvpn_process_stop_missing_pidfile_presence(" in missing_block
           assert "openvpn_process_stop_missing_pidfile_other_identity_is_only_process(" in missing_block
