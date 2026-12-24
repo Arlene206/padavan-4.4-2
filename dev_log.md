@@ -1,3 +1,12 @@
+## 2026-12-24 — Fix RWFS Optware worker zombie-group teardown
+
+- Proved that after Optware hook descendants are killed, adopted zombies keep `kill(-pgid, 0)` reporting the group present until PID 1's central SIGCHLD child-drain reaps them. The direct worker's exact reap alone is insufficient.
+- Updated `stop_rwfs_optware()` to re-enable and prompt PID 1's shared SIGCHLD handler only after the final group signal, perform bounded drains, then verify the exact child and group without issuing further group signals. Added a deterministic subreaper regression using the production `pid1_signal_reap_available_children()` helper.
+- Commit chain: `8e4453a0f30bc56fff065372a3303c84fd653b05` (source/test/checker/workflow); `42dbe169b2c38f11d42b3fda972d8bb51fc36f79` (checker wording); `0cd9ace81395f5e76fe2b02aa8d4137c5ef72007` (glibc strict-build test adapters); `e154879c63faabfe67c7dd56247ef616b9114726` (avoid an existing static guard's comment false positive).
+- Exact-SHA run `51593181371` exposed the glibc timer callback type mismatch; fixed in `0cd9ace`. Run `51593728440` then reached the full caller-graph checker and failed only because new comments contained the string pattern `waitpid(-`; all prior steps, including the new child-result C test, passed. Fixed comments in `e154879`.
+- On `e154879c63faabfe67c7dd56247ef616b9114726`, storage run `51594171352` was **PENDING** at handoff preparation. AP/router checked-consumer and HTTPD security runs passed; process lifecycle inventory, NVRAM audit, and XY-C1 validation remained in progress. The frozen backup was unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Standalone Linux subreaper reproducer passed 20 iterations. No firmware artifact or physical-router test is claimed.
+
 ## 2026-12-24 — Repair ebtables static build failure propagation
 
 - The ebtables `static` Make recipe previously allowed Make to consume shell status variables: the compiler status assignment expanded into the prerequisite list and the final exit expression lost its leading dollar sign. The recipe now uses the escaped shell references and restores generated source files before returning the original compiler status.
