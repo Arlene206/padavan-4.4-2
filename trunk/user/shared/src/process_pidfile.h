@@ -12,6 +12,10 @@ int process_pidfile_parse_record(const char *text, size_t length,
 				 pid_t *pid, unsigned long long *start_time);
 int process_pidfile_parse_link_record(const char *text, size_t length,
 				      pid_t *pid, unsigned long long *start_time);
+/*
+ * A missing PID file is ABSENT only after procfs confirms no matching process.
+ * A live same-name process without its authority record is UNKNOWN (EAGAIN).
+ */
 enum process_presence process_pidfile_read_identity(const char *path,
 						    const char *process_name,
 						    struct process_identity *identity);

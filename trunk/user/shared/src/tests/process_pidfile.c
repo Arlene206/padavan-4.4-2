@@ -484,13 +484,68 @@ test_process_pidfile_identity_signal_rejects_invalid_generation(void)
 	assert(errno == EINVAL);
 }
 
-int main(void)
+static void
+test_process_pidfile_missing_file_requires_inventory(const char *argv0)
+{
+	char missing_path[] = "/tmp/process-pidfile-missing.XXXXXX";
+	const char *process_name;
+	const char *slash;
+	struct process_identity identity;
+	enum process_presence state;
+	int fd;
+
+	assert(argv0 != NULL && *argv0 != 0);
+	slash = strrchr(argv0, '/');
+	process_name = slash ? slash + 1 : argv0;
+	assert(*process_name != 0);
+
+	fd = mkstemp(missing_path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(missing_path) == 0);
+
+	memset(&identity, 0, sizeof(identity));
+	identity.pid = (pid_t)4321;
+	identity.start_time = 987654321ULL;
+	identity.argv0_hash = 1234567UL;
+	identity.argv1_hash = 7654321UL;
+	strcpy(identity.comm, "unchanged");
+	identity.comm_truncated = 1;
+
+	/*
+	 * The regression executable itself is a live matching process. Losing
+	 * the PID-file authority must not turn that process into a false STOPPED
+	 * result or publish an identity that was not selected by the file.
+	 */
+	errno = 0;
+	state = process_pidfile_read_identity(missing_path, process_name,
+					      &identity);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EAGAIN);
+	assert(identity.pid == (pid_t)4321);
+	assert(identity.start_time == 987654321ULL);
+	assert(identity.argv0_hash == 1234567UL);
+	assert(identity.argv1_hash == 7654321UL);
+	assert(strcmp(identity.comm, "unchanged") == 0);
+	assert(identity.comm_truncated == 1);
+
+	/* A complete procfs scan with no matching process may prove ABSENT. */
+	errno = EINTR;
+	state = process_pidfile_read_identity(
+		missing_path, "padavan-no-such-service-6f2d91", &identity);
+	assert(state == PROCESS_PRESENCE_ABSENT);
+	assert(errno == 0);
+}
+
+int main(int argc, char **argv)
 {
 	test_process_pidfile_reject_trailing_data_policy();
 	test_process_pidfile_fd_path_identity_policy();
 	test_process_pidfile_fd_path_rejects_real_replacement();
 	test_process_pidfile_stale_snapshot_result();
 	test_process_pidfile_path_revalidation();
+	assert(argc > 0 && argv != NULL && argv[0] != NULL);
+	test_process_pidfile_missing_file_requires_inventory(argv[0]);
 	test_process_pidfile_identity_signal_rejects_invalid_generation();
 	test_process_pidfile_signal_dispatch_preserves_target_type();
 	test_process_io_open_retry_policy();

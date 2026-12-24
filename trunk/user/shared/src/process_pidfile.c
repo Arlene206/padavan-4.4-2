@@ -255,8 +255,29 @@ process_pidfile_read_identity(const char *path, const char *process_name,
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
 	if (process_pidfile_read(path, &pid, &start_time) != 0) {
-		if (errno == ENOENT)
+		saved_errno = errno > 0 ? errno : EIO;
+		if (saved_errno != ENOENT) {
+			errno = saved_errno;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+
+		/*
+		 * A missing authority file does not prove that its daemon exited.
+		 * Confirm absence with a complete procfs inventory; a surviving
+		 * same-name process is ambiguous without the PID-file generation.
+		 */
+		state = process_inventory_scan(process_name, &snapshot);
+		if (state == PROCESS_PRESENCE_ABSENT) {
+			process_snapshot_release(&snapshot);
+			errno = 0;
 			return PROCESS_PRESENCE_ABSENT;
+		}
+		if (state == PROCESS_PRESENCE_RUNNING)
+			saved_errno = EAGAIN;
+		else
+			saved_errno = snapshot.error > 0 ? snapshot.error : EIO;
+		process_snapshot_release(&snapshot);
+		errno = saved_errno;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
 	state = process_inventory_scan(process_name, &snapshot);

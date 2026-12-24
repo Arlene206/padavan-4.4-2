@@ -1173,8 +1173,12 @@ jobs:
           assert "fd = open(path," not in record
           assert "test_process_io_open_retry_policy" in regression
           assert "PROCESS_IO_MAX_INTERRUPTS + 1U" in regression
+          assert "state = process_inventory_scan(process_name, &snapshot);" in pidfile
+          assert "if (state == PROCESS_PRESENCE_RUNNING)" in pidfile
+          assert "saved_errno = EAGAIN;" in pidfile
+          assert "test_process_pidfile_missing_file_requires_inventory" in regression
 
-          print("shared PID identity open EINTR retry contract: PASS")
+          print("shared PID identity open EINTR and missing-authority contract: PASS")
           PY
 
       - name: Compile and run strict LPD PID-file parser regression

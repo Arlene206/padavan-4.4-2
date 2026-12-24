@@ -2,16 +2,17 @@
 
 ## Latest verified checkpoint — 2026-12-24
 
-- Active repository: `Arlene206/padavan-4.4-2`; current main source parent for this documentation correction: `650f906e4d865e980a96c0d1243032c7b9387221`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- MiniUPnP typed libnftnl string setter is verified on exact SHA `3ba69f608cd84a675b31065a0b16c9c2eda96f59`: config `51524167824` PASS (65 steps), both full iptables/nftables daemon builds PASS, no deprecated generic setter warnings; ten companion workflows PASS.
-- PID 1 deferred-reap and signal-mask hardening is source-checked on current production code. The precise flush-helper definition boundary is fixed on `650f906e4d865e980a96c0d1243032c7b9387221`; BusyBox PID1 run `51526572844` PASS, all six GNU89/ASan/UBSan C tests plus source contract.
-- On `650f906`, ten companion Actions workflows PASS. AI handoff contract `51526572807` failed solely because this file omitted the literal checkpoint sentence required by its validator; this docs-only follow-up adds that sentence. No source compile/test failure is indicated by that documentation run.
-- XY-C1 run `51525920587` is for production source SHA `3d7d83d95fc2ba1c5f502354ab43db8171e7bcb9`, identical production files to `650f906` (later changes are docs/checker only). It was still building at last check; TRX and artifact verification remain pending. Do not claim firmware L3 until Build, TRX verification and artifact upload all succeed on that same SHA. No physical-router L4 result is claimed.
+- Active repository: Arlene206/padavan-4.4-2; source parent for the PID-file recovery slice: a3068dad4d313ae3d8a1c72536fd5b20e8c51bad.
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable.
+- MiniUPnP typed libnftnl string setters are verified on exact SHA 3ba69f608cd84a6755e4bae5bdf148f48d05c4eb: config run 51524167824 PASS (65 steps), both full iptables/nftables daemon builds PASS, no deprecated generic setter warnings, and ten companion workflows PASS.
+- BusyBox PID1 deferred-reap and signal-mask hardening are source-checked on production-equivalent SHA 3d7d83d95fc2ba1c5f502354ab43db8171e7bcb9; helper-boundary correction 650f906e4d865e980a96c0d1243032c7b9387221 has exact-SHA BusyBox run 51526572844 PASS (six GNU89/ASan/UBSan tests plus source contract).
+- XY-C1 run 51525920587 for production SHA 3d7d83d completed PASS: Build XY-C1, Verify TRX output, and artifact upload all succeeded. Descendants 650f906 and a3068da changed only checker/docs files; production firmware inputs remained those from 3d7d83d. Host firmware L3 is established for that exact production source SHA. No physical-router L4 result exists.
+- AI handoff run 51526862615 on a3068dad4d313ae3d8a1c72536fd5b20e8c51bad failed because the handoff omitted the validator's literal one atomic main commit. This code commit adds the required phrase; check the new exact SHA.
+- Current task: close the PID-file missing-authority gap. process_pidfile_read_identity() previously returned ABSENT on ENOENT without confirming that the named process had exited. The fix requires a complete procfs scan: no matching process means ABSENT; any matching process without its PID-file authority is UNKNOWN/EAGAIN. An integration regression covers both cases.
 
 # Cross-session execution mandate
 
-Continue the same repository development work across GPT conversations. Recover once, then implement complete safe slices with atomic main commits. Before context exhaustion, leave an accurate handoff and the exact first task. Do not ask the user what to do next.
+Continue the same repository development work across GPT conversations. Complete each task as one atomic main commit, with tests and exact-SHA Actions checks. Before context exhaustion, leave an accurate handoff and the exact first task. Do not ask the user what to do next.
 
 ## Mandatory handoff checkpoint
 
@@ -19,31 +20,30 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 
 ## Current repository state
 
-- Development branch: `main` only; no feature branches or PR detours.
+- Development branch: main only; no feature branches or PR detours.
 - Frozen backup remains read-only.
 - MAP cleanup owns DNAT/filter only; PCP PEER teardown owns exact seven-field SNAT tuples and metadata.
-- Keep 20–119 root `dev_log.md` headings; current count is 119, so rotate before adding another.
-- PR #1 remains closed and is not a development path. CA trust-store bootstrap and HMAC test paths are on main.
+- Keep 20–119 root dev_log.md headings; current root count remains 119, so rotate before adding another.
+- PR #1 remains closed and is not a development path. CA trust-store bootstrap and HMAC regression paths are on main.
 
 ## Active task
 
-The BusyBox PID1 deferred-reap function now fails closed for corrupt queue state and SIGTSTP mask construction/block/restore failures. The additional signal-mask hardening checks `sigfillset`, all-signal block/unblock in `run()`, child reset, and shutdown/restart unmask calls. Its source checker now anchors `flush_pending_reaped_children()` at the function definition rather than the forward declaration.
+Validate PID-file missing-authority recovery. A missing PID file is not conclusive evidence that the service stopped: scan procfs for the configured process name. Return ABSENT only when the scan completes with no match; return UNKNOWN/EAGAIN if a matching process remains without the configured PID-file authority; propagate procfs scan errors as UNKNOWN. The integration test checks the regression executable itself and a no-match name.
 
 ## Verification boundary
 
-- Exact SHA `650f906e4d865e980a96c0d1243032c7b9387221`: BusyBox PID1 reap workflow `51526572844` PASS. The six GNU89/ASan/UBSan tests and source contract passed.
-- Companion workflow outcomes on this exact SHA: 10 PASS; AI handoff documentation contract `51526572807` failed on the missing literal accuracy-checkpoint sentence, now added in this commit. Its exact-SHA rerun must pass.
-- XY-C1 remains pending on the production-equivalent SHA `3d7d83d95fc2ba1c5f502354ab43db8171e7bcb9`; no firmware L3 or physical-router L4 result is claimed.
+- Parent SHA a3068dad4d313ae3d8a1c72536fd5b20e8c51bad: MiniUPnP config/builds, BusyBox PID1 source tests and the XY-C1 host firmware L3 validation described above are green on their exact production input SHAs.
+- PID-file production changes and integration tests in the current commit have not yet run. The process lifecycle workflow must compile the PID-file regression with GNU89, -Werror, ASan and UBSan; its static contract checks ENOENT/procfs behavior. The AI handoff documentation workflow must also pass with the required atomic-commit literal.
+- No physical-router L4 validation is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect this docs-only commit's AI handoff workflow to verify the checkpoint literal now passes. Then continue with a distinct caller-backed P1 process/service lifecycle defect. The process inventory artifact for `3d7d83d` is available if useful; manually inspect a concrete call path such as `kill_pidfile_s()` before proposing changes, and keep all independent work moving without waiting on unrelated pending CI.
+Fetch live main and verify the commit fix(process): verify daemon absence when pidfile is missing is its direct child of a3068dad4d313ae3d8a1c72536fd5b20e8c51bad. Inspect the exact-SHA process lifecycle PID-file regression, AI handoff validator and all triggered companion Actions; read logs for any failure. If they pass, continue with another distinct caller-backed process/service lifecycle defect without repeating this audit.
 
 ## Commit discipline
 
-- Startup recovery was completed earlier; read `AI_DEVELOPMENT_PROTOCOL.md` only if clarification is needed.
-- Build all blobs, create one complete tree from freshly fetched main, create one commit with main as sole parent, then update ref with `force:false` and `expected_sha=<observed parent>`.
-- On lease conflict, inspect new main and reconcile; never force-push. Backup remains read-only.
-- Preserve 20–119 root headings in `dev_log.md`; do not add a 120th before rotation.
-- If the handoff remains accurate, leave it untouched. Before ending, inspect live repository state, exact-head Actions, and update this file only if needed; never create a no-op commit.
-
+- Startup recovery was completed earlier; read AI_DEVELOPMENT_PROTOCOL.md only if clarification is needed.
+- Build all blobs, create one complete tree from freshly fetched main, create one commit with main as sole parent, then update ref with force:false and expected_sha=<observed parent>.
+- On a lease conflict, inspect the new main and reconcile; never force-push. Backup remains read-only.
+- Keep dev_log.md newest-first with 20–119 root headings; do not add a 120th without completing archive rotation.
+- Before context exhaustion, perform the mandatory handoff accuracy check. If the handoff remains accurate, leave it untouched.
