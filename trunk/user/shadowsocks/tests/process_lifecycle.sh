@@ -341,15 +341,15 @@ chinadns_pids_stage_line=$(grep -n '^chinadns_pids_tmp=' "$0" | sed -n '1s/:.*//
 chinadns_pids_guard_line=$(grep -nF "grep -Fq 'chinadns_pids_tmp=" "$0" | sed -n '1s/:.*//p')
 [ -n "$chinadns_proc_stage_line" ] && [ -n "$chinadns_proc_guard_line" ] &&
 [ "$chinadns_proc_stage_line" -lt "$chinadns_proc_guard_line" ] &&
-[ "$(sed -n "${chinadns_proc_stage_line}p" "$0")" = 'chinadns_proc_dir="$PROCESS_STATE_DIR/chinadns-proc.$.tmp"' ] ||
+[ "$(sed -n "${chinadns_proc_stage_line}p" "$0")" = 'chinadns_proc_dir="$PROCESS_STATE_DIR/chinadns-proc.$$.tmp"' ] ||
   fail "ChinaDNS proc staging path is not PID-unique in the mock"
 [ -n "$chinadns_state_stage_line" ] && [ -n "$chinadns_state_guard_line" ] &&
 [ "$chinadns_state_stage_line" -lt "$chinadns_state_guard_line" ] &&
-[ "$(sed -n "${chinadns_state_stage_line}p" "$0")" = 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$"' ] ||
+[ "$(sed -n "${chinadns_state_stage_line}p" "$0")" = 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$$"' ] ||
   fail "ChinaDNS state staging path is not PID-unique in the mock"
 [ -n "$chinadns_pids_stage_line" ] && [ -n "$chinadns_pids_guard_line" ] &&
 [ "$chinadns_pids_stage_line" -lt "$chinadns_pids_guard_line" ] &&
-[ "$(sed -n "${chinadns_pids_stage_line}p" "$0")" = 'chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$"' ] ||
+[ "$(sed -n "${chinadns_pids_stage_line}p" "$0")" = 'chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$$"' ] ||
   fail "ChinaDNS PID readiness staging path is not PID-unique in the mock"
 chinadns_pids_publish_line=$(grep -nF 'mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"' "$0" | sed -n '1s/:.*//p')
 chinadns_state_publish_line=$(grep -nF 'mv "$chinadns_state_tmp" "$PROCESS_STATE_DIR/chinadns-ng"' "$0" | sed -n '1s/:.*//p')
