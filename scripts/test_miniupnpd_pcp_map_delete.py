@@ -563,7 +563,7 @@ int main(void)
 
 def assert_firewall_delete_log_port_is_initialized() -> None:
     """Ensure IPv6 PCP MAP deletion initializes the shared success-log port."""
-    source = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c").read_text()
+    source = (BASE / "pcpserver.c").read_text()
     signature = "static void DeletePCPMap("
     start = source.index(signature)
     opening = source.index("{", start)

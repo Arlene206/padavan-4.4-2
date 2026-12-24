@@ -1,3 +1,11 @@
+## 2026-12-23 — Fix PCP MAP deletion regression source path
+
+- The exact-SHA config workflow for `9c811d6c3b8e4a4207e56371460ab7b70a9e4c98` reached the new IPv6 delete log-port source contract but failed with `NameError: ROOT is not defined`. This runner intentionally imports `BASE` and `extract_function` from the PEER harness; it must read the source through the imported `BASE` path rather than an undeclared `ROOT`.
+- Corrected the source lookup to `(BASE / "pcpserver.c").read_text()`. The earlier production PCP deletion sanitizer binary and all preceding PCP PEER, MAP firewall, option parser, and MAP NAT regressions passed in that run.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Initialize IPv6 PCP MAP deletion log port
 
 - `DeletePCPMap()` uses one shared success log after the NAT and IPv6 pinhole deletion branches. The NAT path fills `eport2`, but the firewall path only retrieves the pinhole's internal service port `iport2`; it previously reached the shared `%hu` log conversion without initializing `eport2`, which is undefined behavior and can report a garbage external port.
