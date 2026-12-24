@@ -322,8 +322,8 @@ grep -Fq 'chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$$"' "$0" |
   fail "ChinaDNS PID staging file is not process-unique"
 grep -Fq 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$"' "$0" ||
   fail "ChinaDNS state staging file is not process-unique"
-chinadns_proc_publish_line=$(grep -nF 'mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"' "$0" | cut -d: -f1)
-chinadns_ready_publish_line=$(grep -nF 'mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"' "$0" | cut -d: -f1)
+chinadns_proc_publish_line=$(grep -nF 'mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"' "$0" | sed -n '1s/:.*//p')
+chinadns_ready_publish_line=$(grep -nF 'mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"' "$0" | sed -n '1s/:.*//p')
 [ -n "$chinadns_proc_publish_line" ] && [ -n "$chinadns_ready_publish_line" ] &&
 [ "$chinadns_proc_publish_line" -lt "$chinadns_ready_publish_line" ] ||
   fail "ChinaDNS readiness marker must be published only after its procfs fixture is complete"
