@@ -1,3 +1,11 @@
+## 2026-12-24 — Gate LAN-bound launchers and PPPoE relay on confirmed bridge readiness
+
+- Boot-time `infosvr`, LLTD and `networkmap` were gated at `start_services_once()` (`33549c2`), then the same prerequisite was placed in the public launchers (`36faf21`) so firmware-update restoration and recovery callers cannot bypass it. The LAN readiness regression completed SUCCESS on `36faf21` (`51678942565`).
+- The networkmap checker was adjusted after its old source assertion rejected the new guarded assignment; exact rerun `51679037060` on `ac0fc83` passed all tests and source checks.
+- `set_passthrough_pppoe(1)` now refuses to start an absent PPPoE relay until `lan_interface_readiness_status()` confirms the `br0` bridge. The gate executes before WAN-interface snapshot and launch, and keeps running/stopping semantics unchanged. Its checked-interface regression and source contract passed in exact-SHA WAN route run `51679244433` on `ae1d7b3`; the full workflow completed SUCCESS.
+- XY-C1 build `51679244456` and process inventory/lifecycle run `51679244549` were still IN_PROGRESS at the last poll. No TRX/artifact or full process-workflow result is claimed. No local target build or physical router test was performed.
+- Next: poll those two Actions runs, then establish whether `lanauth` binds to `br0` before considering a further gate. Continue from current main; frozen backup remains read-only.
+
 ## 2026-12-24 — Preserve WAN LED state on NVRAM backend errors
 
 - Parent SHA: `ac0fc831f3270c6f2510b8712f1ef0cf1ae27e2e`.

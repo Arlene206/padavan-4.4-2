@@ -1,5 +1,15 @@
 Updated: 2026-12-24
 
+## Latest checkpoint — 2026-12-24 — Gate LAN-bound service launch paths
+
+- Source checkpoint: `ae1d7b3151b5035b55ddb70fb2415656027eb4d8` (`fix(net): gate PPPoE relay on LAN readiness`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it.
+- `33549c2` gated boot-time `infosvr`, LLTD and `networkmap` on confirmed `br0` readiness. `36faf21` added the same fail-closed prerequisite inside each public launcher, covering firmware-update restoration and other callers that bypass `start_services_once()`. The shared gate maps an invalid/non-positive readiness error to `EIO` and does not block an already-running daemon.
+- `ac0fc83` updated the networkmap source checker to recognize the guarded `networkmap_start_status = start_networkmap(1)` assignment. The initial `33549c2` networkmap job failed only because the checker still expected the old inline declaration; after correction, exact-SHA networkmap run `51679037060` completed SUCCESS, including the final source-contract step. LAN readiness workflow run `51678942565` completed SUCCESS on `36faf21`.
+- `ae1d7b3` fixed a remaining bridge-bound WAN daemon path: `set_passthrough_pppoe(1)` could launch `pppoe-relay -C br0` from WAN startup or firmware-update restore without checking that `start_lan()` had confirmed the bridge. The new check runs only for a proven-ABSENT relay, before interface snapshot/launch; it preserves an already-running relay and the stop path. `scripts/check_pppoe_relay_interface.py` now asserts the readiness gate and ordering.
+- Exact-SHA WAN route run `51679244433` on `ae1d7b3` completed SUCCESS. The PPPoE relay checked-interface C regression and its source-contract step passed, as did the remaining WAN route checks. No local cross-build or physical-router test was run in this session.
+- Exact-SHA XY-C1 run `51679244456` was still IN_PROGRESS at `Build XY-C1`; TRX verification/artifact upload had not completed at the last poll. Exact-SHA process inventory/lifecycle run `51679244549` was still IN_PROGRESS at `Exercise Ralink IAPP daemon lifecycle postconditions`. Do not claim either as PASS; poll these after handoff and diagnose any FAIL.
+- Main also contains rotator commit `11be0d4` preserving WAN LED state on checked NVRAM errors; retained unchanged. Next: poll `51679244456` and `51679244549`, then examine the `lanauth` start path only to establish whether its daemon actually binds to `br0` (current `auth.c` launch passes a gateway and credential path, not `IFNAME_BR`); do not add a readiness gate without evidence. Continue from the live main head, not this checkpoint SHA, and do not repeat the completed bridge/PPPoE audits.
+
 ## Latest checkpoint — 2026-12-24 — Preserve WAN LED state on NVRAM backend errors
 
 - Parent/main SHA: `ac0fc831f3270c6f2510b8712f1ef0cf1ae27e2e` (`test(networkmap): accept LAN readiness gate`), following the checked `br0`-readiness gating changes in `33549c2`/`36faf21`. The networkmap contract correction now checks both the boot gate and the public launcher preflight.
