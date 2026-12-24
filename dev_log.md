@@ -1,3 +1,9 @@
+## 2026-12-23 — Attach pinhole expiry harness execution to the test runner
+
+- Kept the extracted `clean_pinhole_list()` harness at module scope and moved its compile/run block into `main()` alongside the existing API and registry ASan/UBSan binaries.
+
+---
+
 ## 2026-12-23 — Fail closed when IPv6 pinhole expiry cleanup cannot read the clock
 
 - `clean_pinhole_list()` cast `time(NULL)` directly to `unsigned int`; the standard failure value `(time_t)-1` became `UINT_MAX`, making every finite pinhole appear expired and eligible for firewall-rule deletion.

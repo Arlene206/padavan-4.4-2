@@ -437,6 +437,17 @@ def main():
             cwd=ROOT, check=True,
         )
         subprocess.run([str(release_binary)], cwd=ROOT, env=env, check=True)
+        cleanup_cfile = Path(temp) / "expiry_cleanup.c"
+        cleanup_binary = Path(temp) / "expiry_cleanup"
+        cleanup_cfile.write_text(CLEANUP_C)
+        subprocess.run(
+            [os.environ.get("CC", "cc"), "-std=gnu89", "-Wall", "-Wextra",
+             "-Werror", "-fsanitize=address,undefined",
+             "-fno-omit-frame-pointer", str(cleanup_cfile),
+             "-o", str(cleanup_binary)],
+            cwd=ROOT, check=True,
+        )
+        subprocess.run([str(cleanup_binary)], cwd=ROOT, env=env, check=True)
 
 CLEANUP_C = r"""
 #include <assert.h>
@@ -581,17 +592,6 @@ int main(void)
 }
 """
 
-        cleanup_cfile = Path(temp) / "expiry_cleanup.c"
-        cleanup_binary = Path(temp) / "expiry_cleanup"
-        cleanup_cfile.write_text(CLEANUP_C)
-        subprocess.run(
-            [os.environ.get("CC", "cc"), "-std=gnu89", "-Wall", "-Wextra",
-             "-Werror", "-fsanitize=address,undefined",
-             "-fno-omit-frame-pointer", str(cleanup_cfile),
-             "-o", str(cleanup_binary)],
-            cwd=ROOT, check=True,
-        )
-        subprocess.run([str(cleanup_binary)], cwd=ROOT, env=env, check=True)
 
 
 if __name__ == "__main__":
