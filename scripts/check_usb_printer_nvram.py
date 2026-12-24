@@ -161,14 +161,20 @@ parse_mode=raw.index("usb_printer_enable_mode_status(setting, 2, &enable_mode)",
 disabled=raw.index("if (enable_mode == 0)",parse_mode)
 port_prepare=raw.index("usb_printer_p910nd_port_from_device(")
 process_name=raw.index("usb_printer_p910nd_process_name(")
-mode=raw.index("if (enable_mode == 2)",disabled)
+preflight=raw.index("usb_printer_start_policy_preflight(")
+action=raw.index("process_presence_start_action_for_state(presence)",preflight)
+status=raw.index("process_presence_start_status_for_action(",action)
+failure=raw.index("if (start_status != 0)",status)
+notify=raw.index("if (start_action == PROCESS_PRESENCE_START_NOTIFY)",failure)
+mode=raw.index("if (enable_mode == 2)",notify)
 bidir_launch=raw.index('eval("/usr/sbin/p910nd", "-b", "-f", devlp, port)')
 single_launch=raw.index('eval("/usr/sbin/p910nd", "-f", devlp, port)')
 readiness_port=raw.index("start_status = usb_printer_daemon_postcondition(process_name);")
 failure_gate=raw.index("if (start_status != 0)",readiness_port)
 rollback=raw.index("usb_printer_daemon_start_failure_recover(",failure_gate)
-assert read<gate<prop<disabled<port_prepare<process_name<mode<bidir_launch<readiness_port<failure_gate<rollback
+assert read<gate<prop<disabled<port_prepare<process_name<preflight<action<status<failure<notify<mode<bidir_launch<readiness_port<failure_gate<rollback
 assert mode<single_launch<readiness_port
+assert "refusing duplicate launch" in raw[preflight:mode]
 raw_compact = "".join(raw.split())
 assert "usb_printer_daemon_start_failure_recover(process_name,start_status)" in raw_compact
 assert "return start_status;" in raw[rollback:]

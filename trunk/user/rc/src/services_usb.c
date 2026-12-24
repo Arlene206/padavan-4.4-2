@@ -808,8 +808,10 @@ stop_lpd(void)
 int
 start_p910nd(char *devlp)
 {
-	int start_status, setting_status, enable_mode;
+	int start_status, setting_status, enable_mode, scan_error = 0;
 	char setting[16], port[2], process_name[sizeof("p9100d")];
+	enum process_presence presence;
+	enum process_presence_start_action start_action;
 
 	setting_status = read_usb_printer_setting_status("rawd_enable", setting, sizeof(setting));
 	if (setting_status != 0) {
@@ -837,6 +839,38 @@ start_p910nd(char *devlp)
 		port[0], process_name, sizeof(process_name));
 	if (start_status != 0)
 		return start_status;
+
+	/*
+	 * p910nd uses one process name per printer port. A previous hotplug
+	 * completion may have launched this port already, so require a stable,
+	 * executable-bound inventory before starting another daemon.
+	 */
+	if (usb_printer_start_policy_preflight(
+		    usb_printer_daemon_scan, usb_printer_start_retry_wait,
+		    (void *)process_name, &presence, &scan_error,
+		    &start_status) != 0) {
+		errno = start_status;
+		logmessage("USB Printer",
+			   "%s process inventory did not stabilize; refusing duplicate launch (status=%d, scan_error=%d)",
+			   process_name, start_status, scan_error);
+		return start_status;
+	}
+	start_action = process_presence_start_action_for_state(presence);
+	start_status = process_presence_start_status_for_action(
+		start_action, scan_error, 0);
+	if (start_status != 0) {
+		errno = start_status;
+		logmessage("USB Printer",
+			   "%s process inventory returned an invalid startup state (status=%d, scan_error=%d)",
+			   process_name, start_status, scan_error);
+		return start_status;
+	}
+	if (start_action == PROCESS_PRESENCE_START_NOTIFY) {
+		logmessage("USB Printer",
+			   "%s is already running; skipping duplicate launch",
+			   process_name);
+		return 0;
+	}
 
 	if (enable_mode == 2)
 		start_status = eval("/usr/sbin/p910nd", "-b", "-f", devlp, port);
