@@ -206,7 +206,8 @@ assert "return usb_printer_lifecycle_lock_release(lock_fd);" not in start_transa
 for marker in ("test_lock_serializes_forked_printer_lifecycle_operations",
                "test_lock_interrupt_retries_are_bounded",
                "test_invalid_paths_are_rejected"):
-    assert marker in LOCK_TEST and marker + "();" in LOCK_TEST
+    assert marker + "(" in LOCK_TEST
+    assert "assert(" + marker + "() == 0);" in LOCK_TEST
 stop_raw=body("stop_p910nd(void)")
 for index in range(10):
     assert f'"p910{index}d"' in stop_raw
