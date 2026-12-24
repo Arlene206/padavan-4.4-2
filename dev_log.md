@@ -1,3 +1,12 @@
+## 2026-12-23 — Cap NAT-PMP retry lifetime to the existing finite mapping
+
+- NAT-PMP retransmission lookup returned an existing endpoint's external port but did not fetch its backend expiry. For a finite UPnP-created or otherwise non-NAT-PMP-owned mapping, this could acknowledge the requested NAT-PMP lifetime even when the existing rule expires sooner.
+- Read the raw expiry during the indexed mapping lookup. For finite unowned mappings, return the smaller of the requested lifetime and the actual remaining lease; an expired/stale entry or clock conversion failure now returns a network failure rather than claiming an unusable lease. Permanent mappings retain the requested lifetime, while NAT-PMP-owned mappings continue through the existing renewal path.
+- Add an ASan/UBSan production-policy regression covering finite lease capping, requested-lifetime upper bound, permanent mappings, expiry and clock errors. Add the script to both workflow path filters and the MiniUPnP config regression job.
+- Exact-SHA Actions are checked after the atomic commit; no firmware or hardware-router validation is claimed.
+
+---
+
 ## 2026-12-23 — Declare the extracted API before harness test callers
 
 - Add the production API prototype to the standalone GNU89 harness prelude because the appended extracted implementation follows the prelude's test `main()`. This avoids relying on implicit function declarations under `-Wall -Wextra -Werror`.

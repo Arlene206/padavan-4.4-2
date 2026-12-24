@@ -458,6 +458,7 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 				int any_eport_allowed = 0;
 				int existing_mapping_found = 0;
 				int existing_mapping_owned = 0;
+				unsigned int existing_mapping_lifetime = 0;
 				int mapping_index = 0;
 				int mapping_lookup_result;
 				int mapping_lookup_errno;
@@ -477,6 +478,7 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 					mapping_iaddr[0] = '\0';
 					mapping_desc[0] = '\0';
 					mapping_rhost[0] = '\0';
+					timestamp = 0;
 					errno = 0;
 					mapping_lookup_result = get_redirect_rule_by_index(
 						mapping_index, 0, &mapping_eport,
@@ -484,7 +486,7 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 						&mapping_iport, &mapping_proto,
 						mapping_desc, sizeof(mapping_desc),
 						mapping_rhost, sizeof(mapping_rhost),
-						0, 0, 0);
+						&timestamp, 0, 0);
 					mapping_lookup_errno = errno;
 					if (mapping_lookup_result < 0) {
 						if (miniupnpd_redirect_query_is_backend_error(
@@ -552,6 +554,23 @@ void ProcessIncomingNATPMPPacket(int s, unsigned char *msg_buff, int len,
 							       eport, (proto==IPPROTO_TCP)?"tcp":"udp",
 							       senderaddrstr, iport, strerror(errno));
 							resp[3] = 3; /* Network Failure */
+						}
+					} else if (timestamp != 0) {
+						/*
+						 * Do not claim a longer NAT-PMP lease than a finite
+						 * UPnP-created or otherwise unowned mapping actually has.
+						 */
+						if (miniupnpd_natpmp_existing_mapping_lifetime(
+							    lifetime, timestamp,
+							    &existing_mapping_lifetime) != 0) {
+							int saved_errno = errno ? errno : EIO;
+							syslog(LOG_ERR,
+							       "NAT-PMP retry: could not calculate existing mapping lifetime: %s",
+							       strerror(saved_errno));
+							errno = saved_errno;
+							resp[3] = 3; /* Network Failure */
+						} else {
+							lifetime = existing_mapping_lifetime;
 						}
 					}
 				} else if (resp[3] == 0) {
