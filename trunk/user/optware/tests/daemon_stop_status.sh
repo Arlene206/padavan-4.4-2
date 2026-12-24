@@ -630,14 +630,14 @@ optware_lifecycle_lock_is_inherited()
 }
 optware_lifecycle_lock_try_acquire()
 {
-    printf 'global-acquire\\n' >> "$PL_EVENTS"
+    printf '%s\n' 'global-acquire' >> "$PL_EVENTS"
     [ "${PL_GLOBAL_LOCK_FAIL:-0}" -eq 0 ] || return 35
     PL_GLOBAL_LOCK_HELD=1
     return 0
 }
 optware_lifecycle_lock_release()
 {
-    printf 'global-release\\n' >> "$PL_EVENTS"
+    printf '%s\n' 'global-release' >> "$PL_EVENTS"
     [ "${PL_GLOBAL_LOCK_HELD:-0}" -eq 1 ] || return 36
     PL_GLOBAL_LOCK_HELD=0
     return "${PL_GLOBAL_RELEASE_STATUS:-0}"
@@ -729,13 +729,20 @@ acquire:$lock_name
 stop
 release
 global-release" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0 PL_STOP_STATUS=17
-    run_dispatch_case start 32 "global-acquire" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0 PL_LOCK_FAIL=1
+    run_dispatch_case start 32 "global-acquire
+acquire:$lock_name
+global-release" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0 PL_LOCK_FAIL=1
     run_dispatch_case start 19 "global-acquire
 acquire:$lock_name
 start
 release
 global-release" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0 PL_RELEASE_STATUS=19
     run_dispatch_case start 35 "global-acquire" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0 PL_GLOBAL_LOCK_FAIL=1
+    run_dispatch_case start 20 "global-acquire
+acquire:$lock_name
+start
+release
+global-release" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0 PL_GLOBAL_RELEASE_STATUS=20
     run_dispatch_case start 1 "global-acquire
 global-release" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0 PL_OPTWARE_MOUNTED=0
     run_dispatch_case start 0 "acquire:$lock_name

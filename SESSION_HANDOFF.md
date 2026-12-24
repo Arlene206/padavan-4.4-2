@@ -1,3 +1,14 @@
+## Latest checkpoint — 2026-12-24 — Tighten the K95 global-lock dispatch fixture
+
+- Main parent SHA: `eb45e1a35245c012c742da53cd99d239173c9808`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
+- Follow-up review of the pending `dec630` Process Actions fixture found two test-only defects before the full workflow reached the Optware step: the global-lock event stub used a double-escaped newline (would log a literal backslash-n), and the expected event sequence for per-daemon lock contention omitted the attempted daemon acquire plus global release. Corrected event formatting and expected lock-order cases; also covered a failed global-lock release result.
+- Prior c75 Process regression exact failure remains accurately diagnosed as a sandbox fixture path omission. The updated harness now checks direct acquisition, inherited-lock reuse, global contention, per-daemon contention, detached `/opt`, operation errors, and both lock-release failure paths. The exact-SHA Process run on the resulting commit is the required validation.
+- The storage source-contract correction remains in `eb45e1a35245c012c742da53cd99d239173c9808`; its exact run `51686898706` was in progress at last poll.
+- MiniUPnP header visibility correction remains `1ca5eb21703d6b792aff22305c940c937180d303`; DBDC matrix `51686480174` and XY-C1 `51686479961` were compiling firmware, with no artifact/overall PASS claimed.
+- No local shell/firmware execution or router hardware validation was performed. Next: poll exact-SHA Actions for the corrected K95 dispatch tests, storage workflow source contract, and both DBDC/XY-C1 firmware builds.
+
+Updated: 2026-12-24
+
 ## Latest checkpoint — 2026-12-24 — Align storage source contract with explicit Optware hook lock handoff
 
 - Main parent SHA: `dec6304384c610dda37910a4be89a03ffae6ad60`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.

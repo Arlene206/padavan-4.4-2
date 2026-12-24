@@ -1,3 +1,10 @@
+## 2026-12-24 — Correct event logging and contention expectations in K95 test harness
+
+- Corrected the generated global lock stub to write real newline-delimited events rather than a literal escaped `\n`.
+- Corrected the daemon-lock contention expectation: direct K95 invocation first acquires global lock, attempts per-daemon lock, then releases global lock when daemon-lock acquisition fails.
+- Added a case that preserves and reports global-lock release failure after a successful daemon action.
+- This is a test-only follow-up to `dec630`; no production shell code changed.
+
 ## 2026-12-24 — Update stale Optware service-hook assertions in storage workflow
 
 - Isolated c75 storage hotplug failure at heredoc line 1136: the checker expected the pre-integration direct call `"$_optware_service" start 9>&-`, while production now routes start/rollback/stop through `optware_lifecycle_run_service` to preserve the global lock only for explicitly opted-in K95 hooks.
