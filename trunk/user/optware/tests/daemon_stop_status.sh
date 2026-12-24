@@ -220,7 +220,11 @@ LAUNCHER
         PL_TEST_STATE=2
         if output=$(func_start); then
             fail "$service_name started while process inventory was UNKNOWN"
+        else
+            actual=$?
         fi
+        [ "$actual" -eq 2 ] ||
+            fail "$service_name collapsed UNKNOWN process inventory to status $actual"
         case "$output" in
             *"[FAILED]"*) ;;
             *) fail "$service_name did not report UNKNOWN inventory failure" ;;

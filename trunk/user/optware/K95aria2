@@ -36,7 +36,7 @@ func_start()
 	*)
 		echo "[FAILED]"
 		logger -t "$SVC_NAME" "Cannot verify aria2c process state (status $pl_start_state); refusing start!"
-		return 1
+		return "$pl_start_state"
 		;;
 	esac
 	

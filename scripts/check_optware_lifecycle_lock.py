@@ -81,6 +81,9 @@ for service_source, process_name, term_wait in (
             "Optware daemon start must use the shared tri-state process inventory")
     require("pidof " not in start_body,
             "Optware daemon start must not conflate pidof scan failure with absence")
+    require("pl_start_state=$?" in start_body and
+            'return "$pl_start_state"' in start_body,
+            "Optware daemon start must preserve UNKNOWN process-inventory status")
     require(start_body.index("pl_process_state " + process_name) <
             start_body.index("# first, try to find download directory"),
             "Optware daemon must establish process absence before storage side effects")
