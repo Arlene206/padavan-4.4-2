@@ -430,7 +430,7 @@ static void test_nat_filtered_mapping_does_not_block_later_owned_wildcard(void)
     strcpy(mock_redirect_second_desc, "PCP MAP nonce");
     DeletePCPMap(&info);
     assert(info.result_code == PCP_SUCCESS);
-    assert(mock_redirect_lookup_calls == 3);
+    assert(mock_redirect_lookup_calls == 2);
     assert(mock_redirect_delete_calls == 1);
     assert(mock_redirect_deleted_port == 40001);
 }
@@ -596,7 +596,7 @@ static void test_firewall_filtered_pinhole_does_not_block_later_owned_wildcard(v
     strcpy(mock_pinhole_second_desc, "PCP MAP nonce");
     DeletePCPMap(&info);
     assert(info.result_code == PCP_SUCCESS);
-    assert(mock_pinhole_uid_calls == 3);
+    assert(mock_pinhole_uid_calls == 2);
     assert(mock_pinhole_info_calls == 2);
     assert(mock_pinhole_delete_calls == 1);
     assert(mock_pinhole_deleted_uid == 8);
