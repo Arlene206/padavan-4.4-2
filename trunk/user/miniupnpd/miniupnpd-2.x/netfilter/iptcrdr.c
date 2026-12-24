@@ -670,7 +670,7 @@ get_peer_rule_by_index(int index,
 			 * Exact masks are required because delete_peer_redirect_rule_ex()
 			 * uses the same tuple shape during expiry and startup cleanup.
 			 */
-			if (e->target_offset < sizeof(*e) ||
+			if (e->target_offset < offsetof(struct ipt_entry, elems) ||
 			    e->target_offset > e->next_offset ||
 			    e->next_offset - e->target_offset <
 				    sizeof(struct ipt_entry_target))
@@ -679,7 +679,7 @@ get_peer_rule_by_index(int index,
 			if (match->u.user.match_size <
 				    sizeof(struct ipt_entry_match) ||
 			    match->u.user.match_size >
-				    e->target_offset - sizeof(*e))
+				    e->target_offset - offsetof(struct ipt_entry, elems))
 				goto next_entry;
 			target = (const struct ipt_entry_target *)
 				((const char *)e + e->target_offset);
