@@ -799,7 +799,7 @@ def main() -> None:
     )
     next_port = production.index("pcp_msg_info->ext_port++;", occupied)
     prefer_failure_guard = production.index(
-        "if (pcp_msg_info->pfailure_present)", occupied, next_port
+        "if (pcp_msg_info->pfailure_present && suggested_eport != 0)", occupied, next_port
     )
     assert occupied < prefer_failure_guard < next_port
     with tempfile.TemporaryDirectory(prefix="miniupnpd-pcp-map-nat-port-") as directory:

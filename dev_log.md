@@ -1,3 +1,11 @@
+## 2026-12-23 — Update PCP MAP PREFER_FAILURE source contract
+
+- The exact-HEAD Actions on `7f362acfa0e12ad6ac89b00b8fc925440c091e3f` showed both the configuration-publication and nft callback workflows failing at the same source assertion in `test_miniupnpd_pcp_map_nat_port.py`.
+- Production now returns CANNOT_PROVIDE_EXTERNAL on a socket collision only when PREFER_FAILURE is present and the original suggested external port was nonzero. A zero suggestion remains unspecified and may advance to the next port. Updated the static contract to assert that exact guard; the ASan/UBSan runtime test for zero-port PREFER_FAILURE allocation remains enabled.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Allow dynamic PCP MAP port selection when zero was suggested
 
 - Refined the local-socket PREFER_FAILURE guard: a nonzero Suggested External Port is an exact request and still fails when occupied, but zero means the client did not request a particular port. When the implementation starts probing from the internal-port-derived candidate and that socket is occupied, a zero-port request may continue to the next available port even with PREFER_FAILURE.
