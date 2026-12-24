@@ -1309,7 +1309,7 @@ require("xl2tpd_start_policy_wan_launch_result(" in wan_launch_locked and
 ordered(wan_launch_locked,["launch_mode->multiwan_enabled",
                            "kill_services(svcs_pppd, 5, 1)",
                            "ppp_wan_session_generation_change(&callback_generation)",
-                           'eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked")'],
+                           'eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", callback_generation_text)'],
         "multi-WAN PPP stop before generation advance and helper launch")
 require("launch_mode->use_rpl2tp" in wan_launch_locked and
         'nvram_match("pppoemwan_enable"' not in wan_launch_locked and
