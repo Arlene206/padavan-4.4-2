@@ -3027,6 +3027,13 @@ miniupnpd_confirm_started(int launch_status)
 		}
 	}
 
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
+		start_errno = miniupnpd_presence_error(state, scan_error);
+		logmessage(LOGNAME,
+			   "miniupnpd startup inventory remained unknown after %d probes (errno %d)",
+			   MINIUPNPD_START_WAIT_ATTEMPTS, start_errno);
+		return start_errno;
+	}
 	return miniupnpd_start_policy_status(launch_status, daemon_running);
 }
 

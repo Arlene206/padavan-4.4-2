@@ -2048,6 +2048,8 @@ miniupnpd_confirm_started = c_function_body(
 )
 assert "process_presence_start_retryable_unknown(state, start_errno)" in miniupnpd_confirm_started
 assert "state != PROCESS_PRESENCE_ABSENT" in miniupnpd_confirm_started
+assert "miniupnpd startup inventory remained unknown after %d probes" in miniupnpd_confirm_started
+assert "return start_errno;" in miniupnpd_confirm_started
 inadyn_presence_body = c_function_body(
     lifecycle_services_ex, "inadyn_process_presence(int *scan_error)"
 )
