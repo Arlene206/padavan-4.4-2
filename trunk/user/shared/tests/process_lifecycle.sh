@@ -263,7 +263,7 @@ echo "long executable names require matching argv[0] when comm is truncated: PAS
 # argv[0] can contain newlines before its first NUL. A line-oriented parser
 # would accept this unrelated process because its first line looks correct.
 pl_test_write_process_stat 123 transmission-da 502
-printf '/opt/bin/transmission-daemon\\nnot-the-real-argv0\\000' > "$PL_PROC_ROOT/123/cmdline"
+printf '/opt/bin/transmission-daemon\nnot-the-real-argv0\000' > "$PL_PROC_ROOT/123/cmdline"
 echo long-name > "$state_file"
 if pl_process_state transmission-daemon; then actual=0; else actual=$?; fi
 [ "$actual" -eq 2 ] ||
