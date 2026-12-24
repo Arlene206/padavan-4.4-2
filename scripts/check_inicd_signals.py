@@ -128,20 +128,27 @@ assert start_lock_acquire < start_operation < start_lock_release
 assert "Startup refused: cannot acquire lifecycle lock" in start_wrapper
 assert "cannot release lifecycle lock" in start_wrapper
 start = function_body(source, "start_inicd_unlocked(void)")
-inventory = start.index('process_inventory_scan("inicd", &snapshot)')
-unknown_gate = start.index("if (presence == PROCESS_PRESENCE_UNKNOWN)", inventory)
+inventory_retry_loop = start.index("for (inventory_attempt = 0;")
+inventory = start.index('process_inventory_scan("inicd", &snapshot)', inventory_retry_loop)
+inventory_wait = start.index("service_wait_seconds(INICD_START_RETRY_WAIT_SECONDS)", inventory_retry_loop)
+unknown_gate = start.index("if (presence == PROCESS_PRESENCE_UNKNOWN)", inventory_wait)
 existing_gate = start.index("if (presence == PROCESS_PRESENCE_RUNNING)", unknown_gate)
 launch = start.index('launch_status = eval("/sbin/inicd")')
 probe = start.index("for (attempt = 0; attempt < INICD_START_PROBE_ATTEMPTS", launch)
 read_identity = start.index("process_pidfile_read_identity(", probe)
 ready = start.index("if (status == 0)", read_identity)
+retry_decision = start.index(
+    "if (!inicd_start_should_retry(presence, saved_errno, attempt))", ready)
 timeout = start.index("errno = ETIMEDOUT;", probe)
-assert inventory < unknown_gate < existing_gate < launch < probe < read_identity < ready < timeout
+assert inventory_retry_loop < inventory < inventory_wait < unknown_gate < existing_gate < launch < probe < read_identity < ready < retry_decision < timeout
 assert "process_snapshot_release(&snapshot)" in start
 assert "process_count != 1" in start
 assert "service_wait_seconds(INICD_START_RETRY_WAIT_SECONDS)" in start
 assert "INICD_START_RETRY_WAIT_SECONDS" in start_policy
+assert "inventory_attempt" in start[inventory_retry_loop:unknown_gate]
+assert "Startup inventory retry wait failed" in start[inventory_retry_loop:unknown_gate]
 assert "return status;" in start[unknown_gate:launch]
+assert "saved_errno" in start[retry_decision:timeout]
 for token in ("PROCESS_PRESENCE_RUNNING", "PROCESS_PRESENCE_ABSENT", "PROCESS_PRESENCE_UNKNOWN"):
     assert token in start_test
 for token in ("inicd_start_presence_status", "inicd_start_should_retry",

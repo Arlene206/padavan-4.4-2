@@ -18,11 +18,19 @@ inicd_start_presence_status(enum process_presence presence, int scan_error)
 	return scan_error > 0 ? scan_error : EIO;
 }
 
+/*
+ * An ABSENT PID-file probe is the expected readiness delay. A transient
+ * UNKNOWN/EAGAIN can also occur while procfs or the atomically published PID
+ * file changes; retry only that one UNKNOWN cause and keep the same bound.
+ */
 static inline int
-inicd_start_should_retry(enum process_presence presence, unsigned int attempt)
+inicd_start_should_retry(enum process_presence presence, int scan_error,
+			 unsigned int attempt)
 {
-	return presence == PROCESS_PRESENCE_ABSENT &&
-		attempt < INICD_START_PROBE_ATTEMPTS - 1U;
+	if (attempt >= INICD_START_PROBE_ATTEMPTS - 1U)
+		return 0;
+	return presence == PROCESS_PRESENCE_ABSENT ||
+		(presence == PROCESS_PRESENCE_UNKNOWN && scan_error == EAGAIN);
 }
 
 #endif /* PADAVAN_INICD_START_POLICY_H */

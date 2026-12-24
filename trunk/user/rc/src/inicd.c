@@ -138,16 +138,30 @@ start_inicd_unlocked(void)
 	enum process_presence presence;
 	size_t process_count;
 	int scan_error, status, launch_status;
-	unsigned int attempt;
+	unsigned int inventory_attempt, attempt;
 
 	/*
 	 * Never start a second monitor when inventory is unknown or an older
 	 * instance is running without a matching identity PID file.
 	 */
-	presence = process_inventory_scan("inicd", &snapshot);
-	scan_error = snapshot.error;
-	process_count = snapshot.count;
-	process_snapshot_release(&snapshot);
+	for (inventory_attempt = 0; ; ++inventory_attempt) {
+		presence = process_inventory_scan("inicd", &snapshot);
+		scan_error = snapshot.error;
+		process_count = snapshot.count;
+		process_snapshot_release(&snapshot);
+		if (presence != PROCESS_PRESENCE_UNKNOWN ||
+		    !inicd_start_should_retry(
+			    presence, scan_error, inventory_attempt))
+			break;
+		if (service_wait_seconds(INICD_START_RETRY_WAIT_SECONDS) != 0) {
+			status = errno > 0 ? errno : EIO;
+			errno = status;
+			logmessage("inicd",
+				   "Startup inventory retry wait failed (status=%d)",
+				   status);
+			return status;
+		}
+	}
 	if (presence == PROCESS_PRESENCE_UNKNOWN) {
 		status = inicd_start_presence_status(presence, scan_error);
 		errno = status;
@@ -191,15 +205,16 @@ start_inicd_unlocked(void)
 		status = inicd_start_presence_status(presence, saved_errno);
 		if (status == 0)
 			return 0;
-		if (presence == PROCESS_PRESENCE_UNKNOWN) {
-			errno = status;
-			logmessage("inicd",
-				   "Startup readiness is unknown (status=%d)",
-				   status);
-			return status;
-		}
-		if (!inicd_start_should_retry(presence, attempt))
+		if (!inicd_start_should_retry(presence, saved_errno, attempt)) {
+			if (presence == PROCESS_PRESENCE_UNKNOWN) {
+				errno = status;
+				logmessage("inicd",
+					   "Startup readiness is unknown (status=%d)",
+					   status);
+				return status;
+			}
 			break;
+		}
 		if (service_wait_seconds(INICD_START_RETRY_WAIT_SECONDS) != 0) {
 			status = errno > 0 ? errno : EIO;
 			errno = status;
