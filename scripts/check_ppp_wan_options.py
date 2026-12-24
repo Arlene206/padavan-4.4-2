@@ -187,16 +187,20 @@ wrapper = body(net_ppp, "launch_wan_pppd(int unit, int wan_proto)")
 unit_check = wrapper.index("ppp_wan_launch_unit_status(unit)")
 unit_error = wrapper.index("if (mode_status != 0)", unit_check)
 unit_errno = wrapper.index("errno = mode_status;", unit_error)
-snapshot_read = wrapper.index("ppp_wan_launch_mode_snapshot_read(wan_proto, &launch_mode)")
-require(unit_check < unit_error < unit_errno < snapshot_read and
-        "ppp_wan_launch_unit_status(int unit)" in policy,
-        "invalid WAN unit must report EINVAL before any NVRAM snapshot")
-snapshot_error = wrapper.index("if (mode_status != 0)", snapshot_read)
 lock_acquire = wrapper.index("vpn_server_lifecycle_lock_acquire()")
-require(snapshot_read < snapshot_error < lock_acquire and
-        "launch_wan_pppd_locked(unit, wan_proto, &launch_mode)" in wrapper and
-        "!launch_mode.multiwan_enabled" in wrapper,
-        "PPP launch snapshot error must abort before lock/session effects and drive lock selection")
+lock_error = wrapper.index("if (lock_fd < 0)", lock_acquire)
+snapshot_read = wrapper.index("ppp_wan_launch_mode_snapshot_read(wan_proto, &launch_mode)")
+snapshot_error = wrapper.index("if (mode_status != 0)", snapshot_read)
+locked_launch = wrapper.index(
+    "result = launch_wan_pppd_locked(unit, wan_proto, &launch_mode)"
+)
+lock_release = wrapper.index("vpn_server_lifecycle_lock_release(lock_fd)")
+require(unit_check < unit_error < unit_errno < lock_acquire < lock_error <
+        snapshot_read < snapshot_error < locked_launch < lock_release and
+        "ppp_wan_launch_unit_status(int unit)" in policy,
+        "every PPP launch must validate its unit and hold the lifecycle lock across selector snapshot and launch")
+require("!launch_mode.multiwan_enabled" not in wrapper,
+        "single-WAN PPPoE/PPTP must not bypass the teardown/callback-generation barrier")
 require("launch_mode->multiwan_enabled" in launch and launch.count("launch_mode->multiwan_enabled") >= 3,
         "WAN PPP multi-WAN stop/start/rollback must share one selector snapshot")
 
