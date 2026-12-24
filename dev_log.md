@@ -1,3 +1,11 @@
+## 2026-12-24 — Align the config-stability contract with shared pinhole rule construction
+
+- Exact-SHA CI exposed a stale inline workflow assertion: it expected AddPinhole to apply the wildcard source mask and call `ip6tc_init_verify_append()` directly. Rule construction was factored into `append_pinhole_rule()`, where the wildcard `::` mask is applied and the ingress-interface selector is copied.
+- Updated the workflow contract to inspect the shared builder, verify AddPinhole prepares/publishes the record around that builder, and assert duplicate lookup uses the current selector and matches the saved interface name/mask.
+- Failing run: `51487075528`, job `159113452863`, step `Verify UPnP writer error propagation and daemon start gate`, inline assertion 264. Base main SHA: `a9aa69aac7486a9cbf530022450f17107a002d7c`. Exact-SHA CI for this workflow repair: PENDING.
+
+---
+
 ## 2026-12-24 — Correct the pinhole helper locator escape
 
 - The previous test-locator correction over-escaped the Python newline literal, so the source locator still searched for the two characters `\\n` rather than the newline separating the C return type and helper name.
