@@ -1,3 +1,11 @@
+## 2026-12-24 — Fix shared pinhole-builder test function selection
+
+- The API source-contract test selected the first textual occurrence of `append_pinhole_rule(`, which is the refresh caller located before the helper definition, rather than the helper body. The assertion then inspected the wrong C function.
+- Tightened the test locator to the helper's full `static int` definition signature. This keeps the check on the actual interface-mask and transport-port rule construction.
+- Failing run: `51486624888`, job `159111959501`, assertion at test line 113. Base main SHA: `eab75fddd1d62cde6dc52317dc50659dd10cc1a5`. Exact-SHA validation: PENDING.
+
+---
+
 ## 2026-12-24 — Scope pinhole tuple refresh to the current WAN interface
 
 - Duplicate detection in `find_pinhole()` ignored the stored ingress-interface identity. The API wrapper also passed NULL, so a request arriving after WAN-interface change could find an old pinhole on the former interface, update its expiry, and skip creating the required rule on the current WAN interface.
