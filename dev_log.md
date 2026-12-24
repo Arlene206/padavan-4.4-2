@@ -1,3 +1,13 @@
+## 2026-12-23 — Make PCP PEER teardown tolerate an unavailable mangle table
+
+- PCP PEER teardown is also used when the opt-in PCP_FLOWP feature is disabled. The DSCP cleanup helper previously treated `iptc_init("mangle")` returning `ENOENT` as a PEER deletion failure, even though an unavailable table cannot contain FlowP entries.
+- Delete-all cleanup now treats `ENOENT`/`ENOPROTOOPT` from mangle-table initialization as an already-clean state. Selective rollback remains fail-closed, because a missing table during compensation must not be silently reported as successful cleanup.
+- Added a source-contract assertion for the asymmetric behavior.
+- Exact-SHA Actions pending; hardware validation not performed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Refresh handoff at a7168b0f15c8b40a3dee2e9c8ce73363aa39ebb5
 
 - Recorded current main HEAD `a7168b0f15c8b40a3dee2e9c8ce73363aa39ebb5`, current exact-SHA Actions state, and frozen backup ref `72f4f157a084f8184b9597ca5bf334b8080e5807`.

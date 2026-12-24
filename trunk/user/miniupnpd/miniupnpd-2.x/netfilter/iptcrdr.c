@@ -843,6 +843,15 @@ miniupnpd_modify_peer_dscp_rules2(const char *iaddr, unsigned short iport,
 	h = iptc_init("mangle");
 	if (!h) {
 		saved_errno = errno ? errno : EIO;
+		/*
+		 * PEER teardown also runs when PCP_FLOWP is disabled. If the kernel
+		 * has no mangle table, there cannot be any FlowP DSCP rules to remove.
+		 * Keep selective rollback fail-closed: only delete-all treats an
+		 * unavailable table as an already-clean state.
+		 */
+		if (remove_all &&
+		    (saved_errno == ENOENT || saved_errno == ENOPROTOOPT))
+			return 0;
 		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
 	}
 

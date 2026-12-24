@@ -114,6 +114,11 @@ assert "iptc_delete_num_entry(miniupnpd_nat_chain, delete_index, &h)" in batch
 assert batch.index("iptc_delete_num_entry(miniupnpd_nat_chain, delete_index, h)") < batch.index("iptc_commit(h)")
 assert batch.index("iptc_delete_num_entry(miniupnpd_nat_chain, delete_index, &h)") < batch.index("iptc_commit(&h)")
 assert "miniupnpd_restore_errno_on_failure(-1, saved_errno)" in batch
+# Teardown is a no-op if the kernel has no mangle table; selective rollback
+# must still report the missing table so installation failure is not hidden.
+assert "if (remove_all &&" in batch
+assert "saved_errno == ENOENT || saved_errno == ENOPROTOOPT" in batch
+
 assert "free(rules);" in batch
 assert "rules[count].dscp = dscp_info->dscp;" in batch
 assert "rules[count].direction = direction;" in batch
