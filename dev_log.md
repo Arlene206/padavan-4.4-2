@@ -1,3 +1,11 @@
+## 2026-12-25 05:34 CST (UTC+8) — Include Aria2 and Transmission in XY-C1 build triggers
+
+- Base SHA: `a2e29e699b2bbb7b3e5c7748f835eed86b08f9e8`; CI path-filter correction plus this evidence log.
+- The process-identity work changed firmware-packaged service launchers, but the XY-C1 firmware workflow's push path filter did not include either package directory. As a result, the Transmission host Actions passed on this SHA, but no XY-C1 build was scheduled for the Transmission change; the previous Aria2 firmware build belonged to an ancestor SHA.
+- Added `trunk/user/aria2/**` and `trunk/user/transmission/**` to the XY-C1 firmware-validation path filter so future source, package and regression changes in these directories run the actual firmware build.
+- Verified evidence as of this edit: Aria2 identity workflow on `57ef479` PASS; Aria2 path-confinement firmware/package test on `c7cc3fb` PASS; Transmission identity + reload workflow on `a2e29e6` PASS; previous XY-C1 source build on `a7a4483` PASS. The a2 process-lifecycle umbrella/inventory workflows are still running and must be polled to completion.
+- Next: verify the XY-C1 firmware job and the process-lifecycle workflows on this exact path-filter commit; do not infer a target build from the ancestor Aria2 run.
+
 ## 2026-12-25 05:29 CST (UTC+8) — Correct Transmission override fixture byte quoting
 
 - Base SHA: `4df7ec4049b26c6dd02bef09a0963e9f682408d5`; test-fixture-only follow-up.

@@ -28,6 +28,8 @@ on:
       - "trunk/user/lldt/**"
       - "trunk/user/pppoe/Makefile"
       - "trunk/user/aliyundrive-webdav/**"
+      - "trunk/user/aria2/**"
+      - "trunk/user/transmission/**"
       - "trunk/user/nfs-utils/Makefile"
       - "trunk/user/nfs-utils/nfsd.sh"
       - "trunk/user/nfs-utils/verify_source.sh"
