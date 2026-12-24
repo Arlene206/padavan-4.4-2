@@ -1,3 +1,10 @@
+## 2026-12-25 rolling-window rotation
+
+- [part-080.md](2026/12/part-080.md) — 102 complete records preserved verbatim in chronological order, from **2026-12-23 — Synchronize PEER metadata source harnesses** through **2026-12-24 — Align Samba stable-sample timeout with inter-attempt delays**; 112442 UTF-8 bytes; Git blob `2b6c7b1840760a79715f043144861b8b087f8ee4`.
+- The pre-rotation root `dev_log.md` contained 122 dated records (source blob `05a33697df4737afb5c7f5cfba8bcd84ca619a93`). The oldest 102 complete records are archived without rewriting; the newest 20 remain at the root.
+
+| `docs/dev-log/2026/12/part-080.md` | 102 | 2026-12-23 — Synchronize PEER metadata source harnesses → 2026-12-24 — Align Samba stable-sample timeout with inter-attempt delays | 112442 | `2b6c7b1840760a79715f043144861b8b087f8ee4` |
+
 ## 2026-12-24 rolling-window rotation
 
 - [part-079.md](2026/12/part-079.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-23 — PCP PEER deletion hardening** through **2026-12-23 — Declare the iptables PEER sidecar before lifecycle hooks**; 83444 UTF-8 bytes; Git blob `4216b22b714d56bd1472fabf90cf6de64031f1f3`.
