@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Check the daemon child reports complete setup before parent success."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MGR = ROOT / "trunk/user/skipdbv2/skipdbv2/mgr"
+daemon = (MGR / "daemonize.c").read_text(encoding="utf-8")
+main = (MGR / "skipd.c").read_text(encoding="utf-8")
+policy = (MGR / "daemonize_ready_policy.h").read_text(encoding="utf-8")
+test = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/daemonize_ready_policy.c").read_text(encoding="utf-8")
+cmake = (ROOT / "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt").read_text(encoding="utf-8")
+
+assert "socketpair(AF_UNIX, SOCK_STREAM, 0, handshake)" in daemon
+assert "skipd_daemon_receive_message(handshake[0]" in daemon
+assert "skipd_write_pidfile(path, child, &pidfile_identity)" in daemon
+assert daemon.index("skipd_daemon_receive_message(handshake[0]") < daemon.index("skipd_write_pidfile(path, child, &pidfile_identity)")
+assert daemon.index("skipd_daemon_send_message(handshake[0], 0, 0, send)") < daemon.index("exit(EXIT_SUCCESS)")
+assert "skipd_wait_for_child(child)" in daemon
+assert "skipd_kill_and_reap_child(child)" in daemon
+assert "skipd_remove_pidfile_if_same(path, &pidfile_identity)" in daemon
+assert "setsid()" in daemon and 'chdir("/")' in daemon
+assert 'freopen("/dev/null", "r", stdin)' in daemon
+assert 'freopen("/dev/null", "w", stdout)' in daemon
+assert 'freopen("/dev/null", "w", stderr)' in daemon
+assert "skipd_daemon_child_fail" in daemon
+assert "skipd_daemon_send_message(daemon_handshake_fd, -1" in daemon
+assert "ev_loop_fork(EV_A);" in main
+assert main.index("ev_loop_fork(EV_A);") < main.index("skipd_daemonize_ready()")
+assert "if (skipd_daemonize_ready() != 0)" in main
+assert "goto daemon_startup_failed" in main
+assert "unix_socket_release_instance_lock();" in main.split("daemon_startup_failed:", 1)[1]
+assert "skipd_daemon_message_valid" in policy
+assert "count == 0" in policy and "errno == EINTR" in policy
+for marker in (
+    "test_short_io_and_eintr_round_trip",
+    "test_child_setup_error_is_preserved",
+    "test_eof_and_partial_eof_fail_closed",
+    "test_invalid_wire_message_is_rejected",
+    "test_send_failure_is_reported",
+    "test_invalid_arguments_fail_closed",
+):
+    assert marker in test
+assert "skipd_daemonize_ready_policy_test" in cmake
+print("skipd daemon startup readiness source contract: PASS")

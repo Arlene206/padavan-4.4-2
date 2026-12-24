@@ -3,152 +3,330 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
-#include <getopt.h>
 #include <string.h>
 #include <signal.h>
-#include <assert.h>
-#include <time.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/socket.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <sys/un.h>
-#include <syslog.h>
 #include <ev.h>
 
-void skipd_daemonize(char * path)
-{
+#include "daemonize_ready_policy.h"
+
 #ifndef __MINGW32__
-    /* Our process ID and Session ID */
-    pid_t pid, sid;
+static int daemon_handshake_fd = -1;
 
-    /* Fork off the parent process */
-    pid = fork();
-    if (pid < 0) {
-        exit(EXIT_FAILURE);
+static void
+skipd_daemon_child_fail(int fd, int error_number)
+{
+    if (error_number <= 0)
+        error_number = EIO;
+    (void)skipd_daemon_send_message(fd, -1, error_number, send);
+    close(fd);
+    _exit(EXIT_FAILURE);
+}
+
+static int
+skipd_same_pidfile(const char *path, const struct stat *identity)
+{
+    struct stat current;
+
+    if (path == NULL || identity == NULL || lstat(path, &current) != 0)
+        return 0;
+    return S_ISREG(current.st_mode) && current.st_nlink == 1 &&
+        current.st_uid == geteuid() &&
+        current.st_dev == identity->st_dev &&
+        current.st_ino == identity->st_ino;
+}
+
+static void
+skipd_remove_pidfile_if_same(const char *path,
+                             const struct stat *identity)
+{
+    if (skipd_same_pidfile(path, identity))
+        (void)unlink(path);
+}
+
+static int
+skipd_write_pidfile(const char *path, pid_t child,
+                    struct stat *opened_identity)
+{
+    int fd = -1;
+    int saved_error = 0;
+    char pid_text[32];
+    int pid_length;
+    size_t written = 0;
+    struct stat path_identity;
+
+    if (path == NULL || *path == '\0' || child <= 0 ||
+        opened_identity == NULL) {
+        errno = EINVAL;
+        return -1;
     }
-
-    /* If we got a good PID, then
-       we can exit the parent process. */
-    if (pid > 0) {
-        int fd = -1;
-        int failed = 0;
-        struct stat st;
-        char pid_text[32];
-        int pid_len;
-        size_t written = 0;
-
-        if (NULL != path) {
 #ifdef O_NOFOLLOW
-            fd = open(path, O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK,
-                0600);
-#else
-            errno = ENOTSUP;
+    fd = open(path, O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK
+#ifdef O_CLOEXEC
+        | O_CLOEXEC
 #endif
-        } else {
-            errno = EINVAL;
-        }
-        if (fd < 0) {
-            fprintf(stderr, "Unable to create pid file: %s\n",
-                strerror(errno));
-            kill(pid, SIGTERM);
-            exit(EXIT_FAILURE);
-        }
+        , 0600);
+#else
+    errno = ENOTSUP;
+    return -1;
+#endif
+    if (fd < 0)
+        return -1;
 
-        /* Reject symlinks, hard links, non-regular, or foreign-owned paths. */
-        if (fstat(fd, &st) != 0)
-            goto unsafe_pid_file;
-        if (!S_ISREG(st.st_mode) || st.st_nlink != 1 ||
-            st.st_uid != geteuid()) {
-            errno = EPERM;
-            goto unsafe_pid_file;
-        }
-        if (fchmod(fd, 0600) != 0 || ftruncate(fd, 0) != 0)
-            goto unsafe_pid_file;
-        goto pid_file_ready;
+    if (fstat(fd, opened_identity) != 0) {
+        saved_error = errno ? errno : EIO;
+        goto fail;
+    }
+    if (!S_ISREG(opened_identity->st_mode) ||
+        opened_identity->st_nlink != 1 ||
+        opened_identity->st_uid != geteuid()) {
+        saved_error = EPERM;
+        goto fail;
+    }
+    if (lstat(path, &path_identity) != 0) {
+        saved_error = errno ? errno : EIO;
+        goto fail;
+    }
+    if (!S_ISREG(path_identity.st_mode) ||
+        path_identity.st_nlink != 1 ||
+        path_identity.st_uid != geteuid() ||
+        path_identity.st_dev != opened_identity->st_dev ||
+        path_identity.st_ino != opened_identity->st_ino) {
+        saved_error = EPERM;
+        goto fail;
+    }
+    if (fchmod(fd, 0600) != 0 || ftruncate(fd, 0) != 0) {
+        saved_error = errno ? errno : EIO;
+        goto fail;
+    }
 
-unsafe_pid_file:
-        fprintf(stderr, "Unsafe pid file: %s\n", strerror(errno));
+    pid_length = snprintf(pid_text, sizeof(pid_text), "%ld\n",
+                          (long)child);
+    if (pid_length <= 0 || (size_t)pid_length >= sizeof(pid_text)) {
+        saved_error = EOVERFLOW;
+        goto fail;
+    }
+    while (written < (size_t)pid_length) {
+        ssize_t count = write(fd, pid_text + written,
+                              (size_t)pid_length - written);
+        if (count < 0) {
+            if (errno == EINTR)
+                continue;
+            saved_error = errno ? errno : EIO;
+            goto fail;
+        }
+        if (count == 0) {
+            saved_error = EIO;
+            goto fail;
+        }
+        written += (size_t)count;
+    }
+
+    if (fsync(fd) != 0) {
+        saved_error = errno ? errno : EIO;
+        goto fail;
+    }
+    if (fstat(fd, opened_identity) != 0) {
+        saved_error = errno ? errno : EIO;
+        goto fail;
+    }
+    if (!skipd_same_pidfile(path, opened_identity)) {
+        saved_error = EPERM;
+        goto fail;
+    }
+    if (close(fd) != 0) {
+        fd = -1;
+        saved_error = errno ? errno : EIO;
+        skipd_remove_pidfile_if_same(path, opened_identity);
+        errno = saved_error;
+        return -1;
+    }
+    return 0;
+
+fail:
+    if (fd >= 0)
+        (void)close(fd);
+    if (opened_identity->st_ino != 0)
+        skipd_remove_pidfile_if_same(path, opened_identity);
+    errno = saved_error ? saved_error : EIO;
+    return -1;
+}
+
+static void
+skipd_wait_for_child(pid_t child)
+{
+    int status;
+    pid_t waited;
+
+    if (child <= 0)
+        return;
+    do {
+        waited = waitpid(child, &status, 0);
+    } while (waited < 0 && errno == EINTR);
+}
+
+static void
+skipd_kill_and_reap_child(pid_t child)
+{
+    if (child <= 0)
+        return;
+    if (kill(child, SIGKILL) != 0 && errno != ESRCH)
+        return;
+    skipd_wait_for_child(child);
+}
+
+static int
+skipd_set_cloexec(int fd)
+{
+    int flags = fcntl(fd, F_GETFD);
+
+    if (flags < 0)
+        return -1;
+    return fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
+}
+#endif
+
+int
+skipd_daemonize(char *path)
+{
+#ifdef __MINGW32__
+    (void)path;
+    return 0;
+#else
+    int handshake[2] = { -1, -1 };
+    pid_t child;
+    int message_status = -1;
+    int message_error = 0;
+    int saved_error;
+    struct stat pidfile_identity;
+
+    memset(&pidfile_identity, 0, sizeof(pidfile_identity));
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, handshake) != 0)
+        return -1;
+    if (skipd_set_cloexec(handshake[0]) != 0 ||
+        skipd_set_cloexec(handshake[1]) != 0) {
+        saved_error = errno ? errno : EIO;
+        close(handshake[0]);
+        close(handshake[1]);
+        errno = saved_error;
+        return -1;
+    }
+
+    child = fork();
+    if (child < 0) {
+        saved_error = errno ? errno : EIO;
+        close(handshake[0]);
+        close(handshake[1]);
+        errno = saved_error;
+        return -1;
+    }
+
+    if (child == 0) {
+        pid_t session_id;
+
+        close(handshake[0]);
+        daemon_handshake_fd = handshake[1];
+
+        if (signal(SIGCHLD, SIG_DFL) == SIG_ERR ||
+            signal(SIGTSTP, SIG_IGN) == SIG_ERR ||
+            signal(SIGTTOU, SIG_IGN) == SIG_ERR ||
+            signal(SIGTTIN, SIG_IGN) == SIG_ERR ||
+            signal(SIGHUP, SIG_IGN) == SIG_ERR)
+            skipd_daemon_child_fail(daemon_handshake_fd,
+                                    errno ? errno : EIO);
+
+        umask(0);
+        session_id = setsid();
+        if (session_id < 0)
+            skipd_daemon_child_fail(daemon_handshake_fd,
+                                    errno ? errno : EIO);
+        if (chdir("/") != 0)
+            skipd_daemon_child_fail(daemon_handshake_fd,
+                                    errno ? errno : EIO);
+
+        if (freopen("/dev/null", "r", stdin) == NULL)
+            skipd_daemon_child_fail(daemon_handshake_fd,
+                                    errno ? errno : EIO);
+        if (freopen("/dev/null", "w", stdout) == NULL)
+            skipd_daemon_child_fail(daemon_handshake_fd,
+                                    errno ? errno : EIO);
+        if (freopen("/dev/null", "w", stderr) == NULL)
+            skipd_daemon_child_fail(daemon_handshake_fd,
+                                    errno ? errno : EIO);
+
+        return 0;
+    }
+
+    close(handshake[1]);
+    if (skipd_daemon_receive_message(handshake[0], &message_status,
+                                     &message_error, recv) != 0 ||
+        message_status != 0) {
+        saved_error = message_status == -1 && message_error > 0
+            ? message_error : (errno ? errno : EPROTO);
+        close(handshake[0]);
+        skipd_kill_and_reap_child(child);
+        errno = saved_error;
+        return -1;
+    }
+
+    if (skipd_write_pidfile(path, child, &pidfile_identity) != 0) {
+        saved_error = errno ? errno : EIO;
+        (void)skipd_daemon_send_message(handshake[0], -1,
+                                        saved_error, send);
+        close(handshake[0]);
+        skipd_wait_for_child(child);
+        errno = saved_error;
+        return -1;
+    }
+
+    if (skipd_daemon_send_message(handshake[0], 0, 0, send) != 0) {
+        saved_error = errno ? errno : EIO;
+        skipd_remove_pidfile_if_same(path, &pidfile_identity);
+        close(handshake[0]);
+        skipd_wait_for_child(child);
+        errno = saved_error;
+        return -1;
+    }
+
+    close(handshake[0]);
+    exit(EXIT_SUCCESS);
+#endif
+}
+
+int
+skipd_daemonize_ready(void)
+{
+#ifdef __MINGW32__
+    return 0;
+#else
+    int message_status = -1;
+    int message_error = 0;
+    int fd = daemon_handshake_fd;
+
+    if (fd < 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    daemon_handshake_fd = -1;
+
+    if (skipd_daemon_send_message(fd, 0, 0, send) != 0) {
+        int saved_error = errno ? errno : EIO;
         close(fd);
-        kill(pid, SIGTERM);
-        exit(EXIT_FAILURE);
-
-pid_file_ready:
-
-        pid_len = snprintf(pid_text, sizeof(pid_text), "%ld\n", (long)pid);
-        if (pid_len < 0 || (size_t)pid_len >= sizeof(pid_text)) {
-            failed = 1;
-        } else {
-            while (written < (size_t)pid_len) {
-                ssize_t n = write(fd, pid_text + written,
-                    (size_t)pid_len - written);
-                if (n < 0 && errno == EINTR)
-                    continue;
-                if (n <= 0) {
-                    failed = 1;
-                    break;
-                }
-                written += (size_t)n;
-            }
-        }
-
-        if (close(fd) != 0)
-            failed = 1;
-        if (failed) {
-            fprintf(stderr, "Unable to write pid file\n");
-            remove(path);
-            kill(pid, SIGTERM);
-            exit(EXIT_FAILURE);
-        }
-        exit(EXIT_SUCCESS);
+        errno = saved_error;
+        return -1;
     }
-
-
-    /* Cancel certain signals */
-    signal(SIGCHLD, SIG_DFL); /* A child process dies */
-    signal(SIGTSTP, SIG_IGN); /* Various TTY signals */
-    signal(SIGTTOU, SIG_IGN);
-    signal(SIGTTIN, SIG_IGN);
-    signal(SIGHUP, SIG_IGN); /* Ignore hangup signal */
-
-    /* Change the file mode mask */
-    umask(0);
-
-    /* Open any logs here */
-
-    /* Create a new SID for the child process */
-    sid = setsid();
-    if (sid < 0) {
-        /* Log the failure */
-        exit(EXIT_FAILURE);
+    if (skipd_daemon_receive_message(fd, &message_status,
+                                     &message_error, recv) != 0 ||
+        message_status != 0) {
+        int saved_error = message_status == -1 && message_error > 0
+            ? message_error : (errno ? errno : EPROTO);
+        close(fd);
+        errno = saved_error;
+        return -1;
     }
-
-    /* Change the current working directory */
-    if ((chdir("/")) < 0) {
-        /* Log the failure */
-        exit(EXIT_FAILURE);
-    }
-
-    /* Redirect standard files to /dev/null */
-    if (!freopen("/dev/null", "r", stdin)) {
-        fprintf(stderr, "unable to freopen() stdin, code %d (%s)",
-                                                   errno, strerror(errno));
-    }
-
-    if (!freopen("/dev/null", "w", stdout)) {
-        fprintf(stderr, "unable to freopen() stdout, code %d (%s)",
-                                                   errno, strerror(errno));
-    }
-
-    if (!freopen("/dev/null", "w", stderr)) {
-        fprintf(stderr, "unable to freopen() stderr, code %d (%s)",
-                                                   errno, strerror(errno));
-    }
-
-    /* Close out the standard file descriptors */
-    /* close(STDIN_FILENO);
-    close(STDOUT_FILENO);
-    close(STDERR_FILENO); */
+    close(fd);
+    return 0;
 #endif
 }

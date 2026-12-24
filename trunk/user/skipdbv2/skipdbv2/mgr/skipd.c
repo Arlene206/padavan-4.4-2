@@ -31,7 +31,8 @@
 #include "skipd_internal.h"
 #include "skipd_pidfile_policy.h"
 
-void skipd_daemonize(char *path);
+int skipd_daemonize(char *path);
+int skipd_daemonize_ready(void);
 
 char *global_magic = MAGIC;
 skipd_server *global_server;
@@ -359,9 +360,13 @@ int main(int argc, char **argv)
      * post-restore SkipDB_isOpen() check.
      */
     if (daemon) {
-        skipd_daemonize(server->pid_path);
-        /* The loop and its watchers were initialized before fork(). */
+        if (skipd_daemonize(server->pid_path) != 0)
+            goto daemon_startup_failed;
+
+        /* Reinitialize inherited libev state before acknowledging readiness. */
         ev_loop_fork(EV_A);
+        if (skipd_daemonize_ready() != 0)
+            goto daemon_startup_failed;
     }
 
     // Run our loop, ostensibly forever
@@ -388,5 +393,15 @@ int main(int argc, char **argv)
     close(server->fd);
     skipd_script_cleanup();
     return EXIT_SUCCESS;
+
+daemon_startup_failed:
+    if (server->fd >= 0)
+        close(server->fd);
+    server->fd = -1;
+    if (server->db != NULL)
+        SkipDB_close(server->db);
+    unix_socket_release_instance_lock();
+    skipd_script_cleanup();
+    return EXIT_FAILURE;
 }
 

@@ -3,6 +3,7 @@ name: SkipDBv2 Regression
 on:
   push:
     paths:
+      - "scripts/check_skipdbv2_daemon_readiness.py"
       - ".github/workflows/skipdbv2-regression.yml"
       - ".github/workflows/build.yml"
       - "trunk/user/skipdbv2/skipdbv2/**"
@@ -21,6 +22,7 @@ on:
       - "scripts/check_skipdbv2_regression.py"
   pull_request:
     paths:
+      - "scripts/check_skipdbv2_daemon_readiness.py"
       - ".github/workflows/skipdbv2-regression.yml"
       - ".github/workflows/build.yml"
       - "trunk/user/skipdbv2/skipdbv2/**"
@@ -70,3 +72,9 @@ jobs:
 
       - name: Run regression tests
         run: ctest --test-dir build/skipdbv2 --output-on-failure
+
+      - name: Build focused daemon readiness regression
+        run: cmake --build build/skipdbv2 --target skipd_daemonize_ready_policy_test --parallel
+
+      - name: Run focused daemon readiness regression
+        run: build/skipdbv2/skipd_daemonize_ready_policy_test

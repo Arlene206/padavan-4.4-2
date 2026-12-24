@@ -453,3 +453,11 @@ if(SKIPDB_BUILD_TESTS)
     add_test(NAME skipd_pidfile_cleanup_test COMMAND skipd_pidfile_cleanup_test)
 
 endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(skipd_daemonize_ready_policy_test
+        ${PROJECT_SOURCE_DIR}/tests/daemonize_ready_policy.c)
+    add_test(NAME skipd_daemonize_ready_policy_test
+        COMMAND skipd_daemonize_ready_policy_test)
+endif()
