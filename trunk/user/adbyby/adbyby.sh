@@ -217,7 +217,12 @@ adbyby_procfs_stat_is_adbyby()
 	adbyby_procfs_stat_file="$2"
 	case "$adbyby_procfs_stat_pid" in ''|0*|*[!0-9]*) return 2 ;; esac
 
-	awk -v expected_pid="$adbyby_procfs_stat_pid" '
+	# Feed AWK a captured stat record, not the procfs path as an argv operand.
+	# This keeps parsing from interposing on the PID/start-time race checks in
+	# adbyby_process_identity(), which must observe both generations itself.
+	adbyby_procfs_stat_contents=$(cat "$adbyby_procfs_stat_file" 2>/dev/null) || return 2
+	[ -n "$adbyby_procfs_stat_contents" ] || return 2
+	printf '%s\n' "$adbyby_procfs_stat_contents" | awk -v expected_pid="$adbyby_procfs_stat_pid" '
 		NR != 1 { invalid = 1 }
 		NR == 1 {
 			if (index($0, expected_pid " (") != 1)
@@ -245,7 +250,7 @@ adbyby_procfs_stat_is_adbyby()
 				exit 0
 			exit 1
 		}
-	' "$adbyby_procfs_stat_file" 2>/dev/null
+	'
 }
 
 adbyby_procfs_process_snapshot()

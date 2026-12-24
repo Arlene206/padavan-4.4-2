@@ -632,6 +632,8 @@ require('adbyby_procfs_process_snapshot' in process_snapshot and
         'LC_ALL=C ls -1 "$adbyby_scan_root"' in procfs_snapshot and
         'adbyby_procfs_stat_is_adbyby "$adbyby_scan_pid" "$adbyby_scan_dir/stat"' in procfs_snapshot and
         'adbyby_validate_process_candidates "$adbyby_scan_records"' in procfs_snapshot and
+        'adbyby_procfs_stat_contents=$(cat "$adbyby_procfs_stat_file" 2>/dev/null)' in procfs_stat_match and
+        'printf \'%s\\n\' "$adbyby_procfs_stat_contents" | awk' in procfs_stat_match and
         'count < 20' in procfs_stat_match and
         'fields[20] !~ /[1-9]/' in procfs_stat_match and
         'pidof is a hint, not a complete process inventory' in process_snapshot and
