@@ -1281,6 +1281,7 @@ static int CreatePCPMap_FW(pcp_info_t *pcp_msg_info)
 #ifdef ENABLE_UPNPPINHOLE
 	int uid;
 	int r;
+	unsigned int existing_expiry = 0;
 	char existing_desc[64];
 
 	/*
@@ -1325,7 +1326,7 @@ static int CreatePCPMap_FW(pcp_info_t *pcp_msg_info)
 					pcp_msg_info->int_port,
 					pcp_msg_info->protocol,
 					existing_desc, sizeof(existing_desc),
-					NULL /* lifetime */);
+					&existing_expiry);
 	existing_desc[sizeof(existing_desc) - 1] = '\0';
 	if (uid >= 0) {
 		/*
@@ -1333,6 +1334,23 @@ static int CreatePCPMap_FW(pcp_info_t *pcp_msg_info)
 		 * created it. The description contains the request's 96-bit nonce.
 		 */
 		if (strcmp(existing_desc, pcp_msg_info->desc) != 0) {
+			/*
+			 * A permanent pinhole has no PCP nonce and behaves as a static
+			 * identity mapping. Finite pinholes owned by another client
+			 * remain protected, but the error response must report their
+			 * actual remaining lifetime rather than an absolute expiry.
+			 */
+			if (existing_expiry == 0) {
+				pcp_msg_info->ext_port = pcp_msg_info->int_port;
+				pcp_msg_info->lifetime = 0xffffffffU;
+				return PCP_SUCCESS;
+			}
+			if (miniupnpd_lease_remaining_now(existing_expiry,
+			                                  &pcp_msg_info->lifetime) != 0) {
+				syslog(LOG_ERR,
+				       "PCP MAP: could not calculate existing IPv6 pinhole remaining lifetime: %m");
+				return PCP_ERR_NO_RESOURCES;
+			}
 			syslog(LOG_WARNING,
 			       "PCP MAP: nonce mismatch for existing IPv6 pinhole uid %d",
 			       uid);

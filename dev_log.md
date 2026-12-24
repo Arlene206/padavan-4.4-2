@@ -1,3 +1,11 @@
+## 2026-12-23 — Report correct remaining lifetime for existing IPv6 PCP MAP pinholes
+
+- `upnp_find_inboundpinhole()` returns the backend's absolute expiry timestamp, but `CreatePCPMap_FW()` discarded it. A different nonce therefore received the request's requested lifetime instead of the existing pinhole's remaining lease.
+- Capture the expiry timestamp, return `0xffffffff` and the identity external port for a permanent non-PCP pinhole, and convert finite expiry to remaining seconds before returning NOT_AUTHORIZED. Clock conversion failure now fails closed without refreshing or adding a rule.
+- Extended the production-function ASan/UBSan firewall harness and its source contract for finite mismatch, permanent static mapping, and failed-clock regressions. Exact-SHA Actions pending.
+
+---
+
 ## 2026-12-23 — Fix raw PCP peer test prelude NUL character constants
 
 - Exact-SHA configuration Actions reached the PCP PEER endpoint harness and failed compilation because its Python raw C prelude emitted `'\\0'` (a multi-character constant) instead of `'\0'` (the C NUL character) in two reset helpers.

@@ -19,6 +19,8 @@ C_PRELUDE = r"""
 #include <stdio.h>
 #include <string.h>
 #include <syslog.h>
+#include <time.h>
+#include "miniupnpd_lease_time_policy.h"
 
 #define ENABLE_UPNPPINHOLE 1
 #define PCP_SUCCESS 0
@@ -47,6 +49,20 @@ static int mock_add_calls;
 static int mock_add_uid;
 static int mock_protocol;
 static unsigned short mock_internal_port;
+static unsigned int mock_find_expiry;
+static time_t mock_now;
+static int mock_time_failure;
+
+time_t time(time_t *value)
+{
+    if (mock_time_failure) {
+        errno = EIO;
+        return (time_t)-1;
+    }
+    if (value != NULL)
+        *value = mock_now;
+    return mock_now;
+}
 
 int upnp_find_inboundpinhole(const char *remote_address,
                              unsigned short remote_port,
@@ -59,7 +75,7 @@ int upnp_find_inboundpinhole(const char *remote_address,
     assert(remote_address == NULL && remote_port == 0);
     assert(strcmp(internal_address, "2001:db8::10") == 0);
     assert(description != NULL && description_length == 64);
-    assert(lease_time == NULL);
+    assert(lease_time != NULL);
     ++mock_find_calls;
     mock_protocol = protocol;
     mock_internal_port = internal_port;
@@ -67,6 +83,7 @@ int upnp_find_inboundpinhole(const char *remote_address,
         (void)snprintf(description, (size_t)description_length, "%s",
                        mock_find_description);
         description[description_length - 1] = '\0';
+        *lease_time = mock_find_expiry;
     }
     return mock_find_result;
 }
@@ -110,6 +127,9 @@ static void reset_mocks(void)
     mock_add_uid = 7;
     mock_protocol = -1;
     mock_internal_port = 0;
+    mock_find_expiry = 1300;
+    mock_now = 1000;
+    mock_time_failure = 0;
 }
 
 static void init_info(pcp_info_t *info, uint8_t protocol,
@@ -310,6 +330,61 @@ static void test_udplite_pinhole_creation_is_preserved(void)
 }
 #endif
 
+
+static void test_existing_nonce_mismatch_reports_remaining_lifetime(void)
+{
+    pcp_info_t info;
+
+    init_info(&info, IPPROTO_TCP, 8080);
+    reset_mocks();
+    mock_find_result = 7;
+    mock_find_expiry = 1375;
+    mock_now = 1000;
+    strcpy(mock_find_description, "IGD2 pinhole");
+
+    assert(CreatePCPMap_FW(&info) == PCP_ERR_NOT_AUTHORIZED);
+    assert(info.lifetime == 375);
+    assert(mock_find_calls == 1);
+    assert(mock_update_calls == 0 && mock_add_calls == 0);
+}
+
+static void test_permanent_existing_non_pcp_pinhole_is_static_mapping(void)
+{
+    pcp_info_t info;
+
+    init_info(&info, IPPROTO_TCP, 8080);
+    info.ext_port = 0;
+    reset_mocks();
+    mock_find_result = 7;
+    mock_find_expiry = 0;
+    strcpy(mock_find_description, "IGD2 pinhole");
+
+    assert(CreatePCPMap_FW(&info) == PCP_SUCCESS);
+    assert(info.ext_port == info.int_port);
+    assert(info.lifetime == 0xffffffffU);
+    assert(mock_find_calls == 1);
+    assert(mock_update_calls == 0 && mock_add_calls == 0);
+}
+
+static void test_existing_nonce_mismatch_clock_failure_fails_closed(void)
+{
+    pcp_info_t info;
+
+    init_info(&info, IPPROTO_TCP, 8080);
+    reset_mocks();
+    mock_find_result = 7;
+    mock_find_expiry = 1375;
+    mock_now = 1000;
+    mock_time_failure = 1;
+    strcpy(mock_find_description, "IGD2 pinhole");
+    errno = 0;
+
+    assert(CreatePCPMap_FW(&info) == PCP_ERR_NO_RESOURCES);
+    assert(errno == EIO);
+    assert(mock_find_calls == 1);
+    assert(mock_update_calls == 0 && mock_add_calls == 0);
+}
+
 int main(void)
 {
     test_unsupported_protocol_is_reported_as_unsupported();
@@ -317,6 +392,9 @@ int main(void)
     test_tcp_pinhole_creation_is_preserved();
     test_udp_existing_pinhole_refresh_requires_same_nonce();
     test_existing_pinhole_with_different_nonce_is_not_authorized();
+    test_existing_nonce_mismatch_reports_remaining_lifetime();
+    test_permanent_existing_non_pcp_pinhole_is_static_mapping();
+    test_existing_nonce_mismatch_clock_failure_fails_closed();
     test_existing_non_pcp_pinhole_is_not_refreshed();
     test_pinhole_lookup_error_does_not_create_duplicate();
     test_pinhole_update_failure_does_not_report_success();
