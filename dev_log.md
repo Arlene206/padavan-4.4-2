@@ -1,3 +1,8 @@
+## 2026-12-24 — Compact live handoff and preserve current CI state
+
+- The previous live handoff exceeded its 64 KiB hard limit (68,544 bytes), causing the exact-head AI handoff contract workflow to fail. Replaced duplicated historical checkpoint text with a concise current-state record; detailed historical entries remain in the existing log/archive and Git history.
+- Current handoff preserves main/backup SHAs, source fixes, exact Actions pass/fail/pending evidence, and the first concrete next task. No prior work or branch was rewritten.
+
 ## 2026-12-24 — Correct event logging and contention expectations in K95 test harness
 
 - Corrected the generated global lock stub to write real newline-delimited events rather than a literal escaped `\n`.
