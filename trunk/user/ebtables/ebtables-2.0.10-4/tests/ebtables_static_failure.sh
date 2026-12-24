@@ -8,6 +8,8 @@ trap 'rm -rf "$work_dir"' EXIT HUP INT TERM
 
 mkdir "$work_dir/source" "$work_dir/original"
 cp -R "$package_dir/." "$work_dir/source/"
+# Ignore a static binary produced by the preceding success-path build.
+rm -f "$work_dir/source/static"
 
 cat > "$work_dir/failing-cc" <<'EOF'
 #!/bin/sh
