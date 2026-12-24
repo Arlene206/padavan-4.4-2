@@ -1936,7 +1936,8 @@ zerotier_read_process_start_time() {
 			count = split(rest, field, /[[:space:]]+/)
 			if (count < 20 ||
 			    field[1] !~ /^[RSDZTtXxKWPI]$/ ||
-			    field[20] !~ /^[0-9]+$/) {
+			    field[20] !~ /^[0-9]+$/ ||
+			    field[20] !~ /[1-9]/) {
 				invalid = 1
 				next
 			}
@@ -1960,6 +1961,7 @@ zerotier_read_process_start_time() {
 	set -- $zt_stat_summary
 	[ "$#" -eq 2 ] || return 2
 	case "$2" in ''|*[!0-9]*) return 2 ;; esac
+	case "$2" in *[1-9]*) ;; *) return 2 ;; esac
 	printf '%s\n' "$2"
 }
 

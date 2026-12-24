@@ -175,6 +175,7 @@ identity_final_stat = process_matches_body.rindex(
 )
 require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
         'field[20] !~ /^[0-9]+$/' in process_start_time_body and
+        'field[20] !~ /[1-9]/' in process_start_time_body and
         "stat -L -c '%d:%i'" in process_file_identity_body and
         'case "$zt_file_identity" in' in process_file_identity_body and
         process_matches_body.count('zerotier_read_process_start_time "$zt_match_pid"') == 3 and
@@ -214,6 +215,8 @@ require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
         "TEST_STAT_COUNT" in test and "zerotier-stat-count" in test and
         "TEST_ZEROTIER_EXE" in test,
         "process identity must validate executable device/inode across pre/post procfs observations and fail closed after on-disk replacement")
+require("ZeroTier zero process start_time fails closed without signalling: PASS" in test,
+        "zero procfs generations must not become signalable daemon identities")
 candidate_match = process_pids_body.index('zerotier_process_matches "$zt_scan_pid"')
 candidate_recheck = process_pids_body.index('zerotier_process_matches "$zt_validation_pid"')
 candidate_emit_start = process_pids_body.index('for zt_verified_pid in $zt_verified_pids')

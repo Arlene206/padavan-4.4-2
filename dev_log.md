@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero process generations in ZeroTier daemon identity
+
+- `zerotier_read_process_start_time()` checked field 22 only for decimal syntax, so a zero-only start_time was exported as a stable PID generation. This private reader feeds the complete daemon inventory and TERM/KILL gates.
+- Require a nonzero digit in both the awk stat parser and the shell token boundary. Add a fake exact-executable/argv daemon with start_time=0 and assert the direct matcher and stop inventory return UNKNOWN, with no signal or stop wait. Extend the ZeroTier source-contract checker.
+- Required CI: ZeroTier lifecycle stability regression; no router-hardware validation claimed.
+- Parent main `053bef3b329c14fa6c6a7c95e223561678bf9087`.
+
+---
+
 ## 2026-12-24 — Reject zero start_time in xupnpd restart identity parser
 
 - `xupnpd_parse_proc_stat_start_time()` accepted numeric field 22 equal to zero, then exported it as a valid PID generation. The restart path uses this token to revalidate the daemon before signaling, removing the pidfile, and launching a replacement.

@@ -975,6 +975,25 @@ unset TEST_NONMATCH_REUSE_TRIGGER
 echo "ZeroTier late scan skips a definitively unrelated reused PID and signals only the remaining daemon: PASS"
 
 
+# A decimal zero start_time is not a usable Linux process generation.
+: > "$TEST_KILL_LOG"
+: > "$TEST_SLEEP_LOG"
+test_proc_reset
+test_proc_add 4331 "$PROG" "$PROG" "$config_path" 0
+if zerotier_process_matches 4331; then
+	fail "process identity accepted a zero start_time generation"
+else
+	zt_zero_start_status=$?
+fi
+[ "$zt_zero_start_status" -eq 2 ] ||
+	fail "zero start_time returned $zt_zero_start_status instead of UNKNOWN"
+if kill_z; then
+	fail "stop treated a zero start_time process identity as ABSENT"
+fi
+[ ! -s "$TEST_KILL_LOG" ] || fail "zero-generation process received TERM or KILL"
+[ ! -s "$TEST_SLEEP_LOG" ] || fail "stop waited after zero-generation identity became UNKNOWN"
+echo "ZeroTier zero process start_time fails closed without signalling: PASS"
+
 # Invalid one-letter task states are not a valid procfs observation.
 : > "$TEST_KILL_LOG"
 : > "$TEST_SLEEP_LOG"
