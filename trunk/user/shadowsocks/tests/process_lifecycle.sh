@@ -108,13 +108,11 @@ case "${CHINADNS_START_MODE:-ready}" in
 	fail|absent) exit 19 ;;
 	unknown) : > "$PROCESS_STATE_DIR/pidof_unknown" ;;
 esac
-# The pidof mock treats chinadns-ng's state file as its readiness marker.
-# Keep procfs construction outside SS_PROC_ROOT so reset_proc_fixture cannot
-# remove a directory while this background mock is still filling it. Publish
-# the proc entry and PID list first, then publish the state marker last.
-chinadns_proc_dir="$PROCESS_STATE_DIR/chinadns-proc.$.tmp"
-chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$"
-chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$"
+# Build every marker before publishing the procfs identity that makes run_bin report readiness.
+# This keeps reset_proc_fixture from racing a child that is still filling a directory under SS_PROC_ROOT.
+chinadns_proc_dir="$PROCESS_STATE_DIR/chinadns-proc.$$.tmp"
+chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$$"
+chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$$"
 trap 'rm -rf "$chinadns_proc_dir"; rm -f "$chinadns_state_tmp" "$chinadns_pids_tmp"' EXIT
 mkdir -p "$chinadns_proc_dir"
 printf '%s\n' '4247 (chinadns-ng) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 4007' > "$chinadns_proc_dir/stat"
@@ -123,16 +121,15 @@ printf '/usr/bin/chinadns-ng\000' > "$chinadns_proc_dir/cmdline"
 ln -s /usr/bin/chinadns-ng "$chinadns_proc_dir/exe"
 printf 'exit_on_term\n' > "$chinadns_state_tmp"
 printf '4247\n' > "$chinadns_pids_tmp"
-if ! mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"; then
-	exit 1
-fi
 if ! mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"; then
-	rm -rf "$SS_PROC_ROOT/4247"
 	exit 1
 fi
 if ! mv "$chinadns_state_tmp" "$PROCESS_STATE_DIR/chinadns-ng"; then
 	rm -f "$PROCESS_STATE_DIR/chinadns-ng.pids"
-	rm -rf "$SS_PROC_ROOT/4247"
+	exit 1
+fi
+if ! mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"; then
+	rm -f "$PROCESS_STATE_DIR/chinadns-ng" "$PROCESS_STATE_DIR/chinadns-ng.pids"
 	exit 1
 fi
 trap - EXIT
@@ -327,7 +324,7 @@ add_stop_proc_fixture() {
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 # Concurrent child launchers must never share procfs or state-marker staging paths.
-grep -Fq 'chinadns_proc_dir="$PROCESS_STATE_DIR/chinadns-proc.$.tmp"' "$0" ||
+grep -Fq 'chinadns_proc_dir="$PROCESS_STATE_DIR/chinadns-proc.$$.tmp"' "$0" ||
   fail "ChinaDNS proc staging directory is not process-unique and independent of procfs cleanup"
 grep -Fq 'chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$$"' "$0" ||
   fail "ChinaDNS PID staging file is not process-unique"
@@ -336,7 +333,7 @@ grep -Fq 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$$"' "$0" ||
 
 # Prove the real heredoc mock uses PID-qualified names before the guards below;
 # otherwise the grep guards can accidentally match only their own expected text.
-chinadns_proc_stage_line=$(grep -nF 'chinadns_proc_dir="$PROCESS_STATE_DIR/chinadns-proc.$.tmp"' "$0" | sed -n '1s/:.*//p')
+chinadns_proc_stage_line=$(grep -nF 'chinadns_proc_dir="$PROCESS_STATE_DIR/chinadns-proc.$$.tmp"' "$0" | sed -n '1s/:.*//p')
 chinadns_proc_guard_line=$(grep -nF "grep -Fq 'chinadns_proc_dir=" "$0" | sed -n '1s/:.*//p')
 chinadns_state_stage_line=$(grep -nF 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$$"' "$0" | sed -n '1s/:.*//p')
 chinadns_state_guard_line=$(grep -nF "grep -Fq 'chinadns_state_tmp=" "$0" | sed -n '1s/:.*//p')
@@ -351,14 +348,14 @@ chinadns_pids_guard_line=$(grep -nF "grep -Fq 'chinadns_pids_tmp=" "$0" | sed -n
 [ -n "$chinadns_pids_stage_line" ] && [ -n "$chinadns_pids_guard_line" ] &&
 [ "$chinadns_pids_stage_line" -lt "$chinadns_pids_guard_line" ] ||
   fail "ChinaDNS PID readiness staging path is not PID-unique in the mock"
-chinadns_proc_publish_line=$(grep -nF 'mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"' "$0" | sed -n '1s/:.*//p')
 chinadns_pids_publish_line=$(grep -nF 'mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"' "$0" | sed -n '1s/:.*//p')
 chinadns_state_publish_line=$(grep -nF 'mv "$chinadns_state_tmp" "$PROCESS_STATE_DIR/chinadns-ng"' "$0" | sed -n '1s/:.*//p')
+chinadns_proc_publish_line=$(grep -nF 'mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"' "$0" | sed -n '1s/:.*//p')
 [ -n "$chinadns_proc_publish_line" ] && [ -n "$chinadns_pids_publish_line" ] &&
 [ -n "$chinadns_state_publish_line" ] &&
-[ "$chinadns_proc_publish_line" -lt "$chinadns_pids_publish_line" ] &&
-[ "$chinadns_pids_publish_line" -lt "$chinadns_state_publish_line" ] ||
-  fail "ChinaDNS state readiness marker must follow complete procfs and PID publication"
+[ "$chinadns_pids_publish_line" -lt "$chinadns_state_publish_line" ] &&
+[ "$chinadns_state_publish_line" -lt "$chinadns_proc_publish_line" ] ||
+  fail "ChinaDNS procfs identity must be published only after PID and state markers"
 expect_status() {
 	expected=$1
 	label=$2
@@ -916,15 +913,6 @@ reset_proc_fixture
 (
 	command() { return 127; }
 	ss_start_chinadns_daemon "223.5.5.5" "" ||
-		fail "ChinaDNS-ng launch required optional command builtin"
-	# run_bin returns as soon as procfs identity is visible. Reap its short-lived
-	# mock child before later tests can clear procfs while staging is in progress.
-	if wait; then
-		:
-	else
-		wait_status=$?
-		fail "ChinaDNS-ng mock failed after readiness (status=$wait_status)"
-	fi
 )
 [ -f "$PROCESS_STATE_DIR/chinadns-ng" ] || fail "ChinaDNS-ng child was not observed"
 [ "$(wc -l < "$PROCESS_STATE_DIR/chinadns_launches")" -eq 1 ] || fail "ChinaDNS-ng was not launched exactly once"
@@ -935,23 +923,9 @@ rm -f "$PROCESS_STATE_DIR/chinadns-ng" "$PROCESS_STATE_DIR/chinadns-ng.pids"
 rm -rf "$SS_PROC_ROOT/4247"
 CHINADNS_START_MODE=fail
 expect_status 1 "ChinaDNS-ng immediate child exit" ss_start_chinadns_daemon "223.5.5.5" ""
-if wait; then
-	fail "ChinaDNS-ng failed-start mock unexpectedly exited successfully"
-else
-	wait_status=$?
-	[ "$wait_status" -eq 19 ] || fail "ChinaDNS-ng failed-start child status=$wait_status expected=19"
-fi
 [ ! -f "$PROCESS_STATE_DIR/chinadns-ng" ] || fail "failed ChinaDNS-ng child was reported as running"
 CHINADNS_START_MODE=unknown
 expect_status 2 "ChinaDNS-ng UNKNOWN startup inventory" ss_start_chinadns_daemon "223.5.5.5" ""
-# UNKNOWN is the inventory result, but the launched mock still owns its
-# procfs staging path until it finishes publishing and exits.
-if wait; then
-	:
-else
-	wait_status=$?
-	fail "ChinaDNS-ng UNKNOWN mock failed (status=$wait_status)"
-fi
 rm -f "$PROCESS_STATE_DIR/pidof_unknown" "$PROCESS_STATE_DIR/chinadns-ng" "$PROCESS_STATE_DIR/chinadns-ng.pids"
 
 # dnsmasq config is staged, validated and atomically published before service restart.
