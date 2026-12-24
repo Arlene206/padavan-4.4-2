@@ -1125,6 +1125,7 @@ static int CreatePCPMap_FW(pcp_info_t *pcp_msg_info)
 #ifdef ENABLE_UPNPPINHOLE
 	int uid;
 	int r;
+	char existing_desc[64];
 
 	/*
 	 * The IPv6 pinhole backend supports TCP, UDP, and (when available)
@@ -1148,33 +1149,73 @@ static int CreatePCPMap_FW(pcp_info_t *pcp_msg_info)
 		return PCP_ERR_UNSUPP_PROTOCOL;
 	}
 
+	/*
+	 * An IPv6 firewall pinhole cannot translate ports. Honour an exact
+	 * external-port request only when it equals the internal service port.
+	 * Without PREFER_FAILURE, the internal port is the returned alternative.
+	 */
+	if (pcp_msg_info->pfailure_present &&
+	    pcp_msg_info->ext_port != pcp_msg_info->int_port) {
+		syslog(LOG_INFO,
+		       "PCP MAP: IPv6 firewall cannot provide requested external port %hu for internal port %hu",
+		       pcp_msg_info->ext_port, pcp_msg_info->int_port);
+		return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
+	}
+
 	/* first check if pinhole already exists */
 	uid = upnp_find_inboundpinhole(NULL, 0,
 					pcp_msg_info->mapped_str,
 					pcp_msg_info->int_port,
 					pcp_msg_info->protocol,
-					NULL, 0, /* desc */
+					existing_desc, sizeof(existing_desc), /* desc */
 					NULL /* lifetime */);
-	if(uid >= 0) {
-		/* pinhole already exists, updating */
-		syslog(LOG_INFO, "updating pinhole to %s:%hu %s",
-		       pcp_msg_info->mapped_str, pcp_msg_info->int_port,
-		       (pcp_msg_info->protocol == IPPROTO_TCP)?"TCP":"UDP");
-		r = upnp_update_inboundpinhole((unsigned short)uid, pcp_msg_info->lifetime);
-		return r >= 0 ? PCP_SUCCESS : PCP_ERR_NO_RESOURCES;
-	} else {
-		r = upnp_add_inboundpinhole(NULL, 0,
-						pcp_msg_info->mapped_str,
-						pcp_msg_info->int_port,
-						pcp_msg_info->protocol,
-						pcp_msg_info->desc,
-						pcp_msg_info->lifetime,
-						&uid);
+	existing_desc[0] = '\0';
+	uid = upnp_find_inboundpinhole(NULL, 0,
+					pcp_msg_info->mapped_str,
+					pcp_msg_info->int_port,
+					pcp_msg_info->protocol,
+					existing_desc, sizeof(existing_desc),
+					NULL /* lifetime */);
+	existing_desc[sizeof(existing_desc) - 1] = '\0';
+	if (uid >= 0) {
+		/*
+		 * An existing tuple is reusable only by the PCP MAP client that
+		 * created it. The description contains the request's 96-bit nonce.
+		 */
+		if (strcmp(existing_desc, pcp_msg_info->desc) != 0) {
+			syslog(LOG_WARNING,
+			       "PCP MAP: nonce mismatch for existing IPv6 pinhole uid %d",
+			       uid);
+			return PCP_ERR_NOT_AUTHORIZED;
+		}
+		syslog(LOG_INFO, "refreshing PCP pinhole uid %d for %s:%hu %s",
+		       uid, pcp_msg_info->mapped_str, pcp_msg_info->int_port,
+		       (pcp_msg_info->protocol == IPPROTO_UDP) ? "UDP" : "TCP");
+		r = upnp_update_inboundpinhole((unsigned short)uid,
+					       pcp_msg_info->lifetime);
 		if (r < 0)
 			return PCP_ERR_NO_RESOURCES;
 		pcp_msg_info->ext_port = pcp_msg_info->int_port;
 		return PCP_SUCCESS;
 	}
+
+	/* Only the backend's explicit not-found result may create a new rule. */
+	if (uid != -2) {
+		syslog(LOG_ERR, "PCP MAP: could not inspect existing IPv6 pinhole: %d", uid);
+		return PCP_ERR_NO_RESOURCES;
+	}
+
+	r = upnp_add_inboundpinhole(NULL, 0,
+					pcp_msg_info->mapped_str,
+					pcp_msg_info->int_port,
+					pcp_msg_info->protocol,
+					pcp_msg_info->desc,
+					pcp_msg_info->lifetime,
+					&uid);
+	if (r < 0)
+		return PCP_ERR_NO_RESOURCES;
+	pcp_msg_info->ext_port = pcp_msg_info->int_port;
+	return PCP_SUCCESS;
 #else
 	UNUSED(pcp_msg_info);
 	return PCP_ERR_NO_RESOURCES;

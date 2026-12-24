@@ -1,3 +1,13 @@
+## 2026-12-23 — Enforce PCP MAP nonce ownership in IPv6 firewall backend
+
+- The IPv6 firewall MAP path refreshed any existing pinhole with a matching internal address/port/protocol while asking the lookup API for no description. That bypassed the PCP nonce ownership check already enforced by the IPv4/NAT MAP path, allowing one PCP client to extend another client's pinhole.
+- The lookup now returns the stored description; only an exact `PCP MAP <nonce>` match may refresh the existing pinhole. A different PCP nonce or a non-PCP WANIPv6FirewallControl description returns `PCP_ERR_NOT_AUTHORIZED` without updating or adding firewall state. Only the explicit `-2` not-found result proceeds to creation; other lookup errors fail as NO_RESOURCES rather than risking a duplicate.
+- Existing and newly created IPv6 pinholes now both populate the response external port from the actual port-preserving mapping. Since this backend cannot translate ports, PREFER_FAILURE requests whose requested external port differs from the internal port now return `PCP_ERR_CANNOT_PROVIDE_EXTERNAL`; ordinary MAP requests receive the internal port as the available alternative.
+- Expanded the production-function GNU89 `-Werror` ASan/UBSan integration runner for matching/mismatched nonces, non-PCP pinholes, lookup/update failures, existing/new response ports, and PREFER_FAILURE behavior.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Omit ignored options from successful PCP ANNOUNCE responses
 
 - RFC 6887 §7.3 requires success responses to include processed options and omit unprocessed options; error responses return all options. ANNOUNCE currently has no defined options, so unknown optional options are parsed and ignored, not processed. The shared response path previously echoed the entire request buffer on success, incorrectly reflecting ignored options back to the client.
