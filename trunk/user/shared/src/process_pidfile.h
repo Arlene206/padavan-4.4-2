@@ -19,6 +19,16 @@ int process_pidfile_parse_link_record(const char *text, size_t length,
 enum process_presence process_pidfile_read_identity(const char *path,
 						    const char *process_name,
 						    struct process_identity *identity);
+/*
+ * Verify every path against one process inventory snapshot. Returns RUNNING
+ * only if all identities are live, ABSENT if any are confirmed absent, and
+ * UNKNOWN if any state is uncertain (scan_error receives the underlying errno).
+ */
+enum process_presence
+process_pidfile_read_identity_set(const char *const pidfile_paths[],
+				  size_t path_count,
+				  const char *process_name,
+				  int *scan_error);
 int process_pidfile_write(const char *path, const char *process_name);
 int process_pidfile_signal(const char *path, const char *process_name, int sig);
 int process_pidfile_signal_group(const char *path, const char *process_name, int sig);

@@ -9,6 +9,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "process_pidfile.h"
+#include "process_pidfile_set_policy.h"
 #include "process_io_retry_policy.h"
 
 static void expect_valid(const char *record, size_t length,
@@ -589,6 +590,74 @@ test_process_pidfile_missing_file_requires_inventory(const char *argv0)
 	assert(errno == 0);
 }
 
+static void
+test_process_pidfile_set_state_policy(void)
+{
+	struct process_pidfile_set_state state;
+	int error = -1;
+
+	process_pidfile_set_state_init(&state);
+	assert(process_pidfile_set_state_record(
+		&state, PROCESS_PRESENCE_RUNNING, 0) == 0);
+	assert(process_pidfile_set_state_record(
+		&state, PROCESS_PRESENCE_RUNNING, 0) == 0);
+	assert(process_pidfile_set_state_result(&state, &error) ==
+	       PROCESS_PRESENCE_RUNNING);
+	assert(error == 0 && errno == 0);
+
+	process_pidfile_set_state_init(&state);
+	assert(process_pidfile_set_state_record(
+		&state, PROCESS_PRESENCE_RUNNING, 0) == 0);
+	assert(process_pidfile_set_state_record(
+		&state, PROCESS_PRESENCE_ABSENT, 0) == 0);
+	assert(process_pidfile_set_state_result(&state, &error) ==
+	       PROCESS_PRESENCE_ABSENT);
+	assert(error == 0 && errno == 0);
+
+	/* A not-yet-published linkname PID file is retryable during startup. */
+	process_pidfile_set_state_init(&state);
+	assert(process_pidfile_set_state_record(
+		&state, PROCESS_PRESENCE_RUNNING, 0) == 0);
+	assert(process_pidfile_set_state_record(
+		&state, PROCESS_PRESENCE_UNKNOWN, EAGAIN) == 0);
+	assert(process_pidfile_set_state_result(&state, &error) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(error == EAGAIN && errno == EAGAIN);
+
+	/* Permanent uncertainty must dominate a retryable sibling. */
+	process_pidfile_set_state_init(&state);
+	assert(process_pidfile_set_state_record(
+		&state, PROCESS_PRESENCE_UNKNOWN, EAGAIN) == 0);
+	assert(process_pidfile_set_state_record(
+		&state, PROCESS_PRESENCE_UNKNOWN, EACCES) == 0);
+	assert(process_pidfile_set_state_result(&state, &error) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(error == EACCES && errno == EACCES);
+
+	process_pidfile_set_state_init(&state);
+	assert(process_pidfile_set_state_record(
+		&state, PROCESS_PRESENCE_UNKNOWN, EACCES) == 0);
+	assert(process_pidfile_set_state_record(
+		&state, PROCESS_PRESENCE_UNKNOWN, EAGAIN) == 0);
+	assert(process_pidfile_set_state_result(&state, &error) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(error == EACCES && errno == EACCES);
+
+	process_pidfile_set_state_init(&state);
+	assert(process_pidfile_set_state_record(
+		&state, PROCESS_PRESENCE_UNKNOWN, 0) == 0);
+	assert(process_pidfile_set_state_result(&state, &error) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(error == EIO && errno == EIO);
+
+	process_pidfile_set_state_init(&state);
+	assert(process_pidfile_set_state_record(
+		&state, (enum process_presence)99, 0) == 0);
+	assert(process_pidfile_set_state_result(&state, &error) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(error == EIO && errno == EIO);
+}
+
 int main(int argc, char **argv)
 {
 	test_process_pidfile_reject_trailing_data_policy();
@@ -601,6 +670,7 @@ int main(int argc, char **argv)
 	test_process_pidfile_missing_file_requires_inventory(argv[0]);
 	test_process_pidfile_identity_signal_rejects_invalid_generation();
 	test_process_pidfile_signal_dispatch_preserves_target_type();
+	test_process_pidfile_set_state_policy();
 	test_process_io_open_retry_policy();
 	test_process_io_retry_policy();
 	expect_valid("2 1", 3, (pid_t)2, 1ULL);

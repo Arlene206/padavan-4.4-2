@@ -58,6 +58,14 @@
 #define PPP_WAN_SESSION_STATE_FILE "/tmp/ppp/wan-session.state"
 #define PPP_WAN_SESSION_LOCK_FILE "/tmp/ppp/wan-session.lock"
 #define PPP_WAN_SESSION_LOCK_ATTEMPTS 500
+#define PPP_WAN_MWAN_MAX_LINKS 255U
+#define PPP_WAN_MWAN_PIDFILE_PATH_SIZE 32
+
+struct ppp_wan_mwan_start_context {
+	char pidfile_storage[PPP_WAN_MWAN_MAX_LINKS][PPP_WAN_MWAN_PIDFILE_PATH_SIZE];
+	const char *pidfiles[PPP_WAN_MWAN_MAX_LINKS];
+	unsigned int count;
+};
 
 /* Keep the lock inode stable while generation state is atomically replaced. */
 static int
@@ -1138,13 +1146,165 @@ ppp_wan_multiwan_start_rollback_fence(void *context)
 static int
 ppp_wan_multiwan_start_rollback_stop(void *context)
 {
-	char **services = (char **)context;
+	char *services[] = { "pppd", NULL };
+	int stop_status, cleanup_status;
 
-	if (!services || !services[0]) {
+	(void)context;
+	stop_status = kill_services(services, 5, 1);
+	if (stop_status != 0)
+		return stop_status;
+
+	/* Keep secrets and macvlans until every partial PPP daemon has stopped. */
+	errno = 0;
+	cleanup_status = eval(
+		"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup");
+	if (cleanup_status != 0)
+		return cleanup_status > 0 ? cleanup_status :
+			(errno > 0 ? errno : EIO);
+	return 0;
+}
+
+static int
+ppp_wan_multiwan_start_rollback(void *context)
+{
+	int fence_status = 0, stop_status = 0, status;
+
+	status = vpn_client_pppd_start_policy_rollback_after_fence(
+		ppp_wan_multiwan_start_rollback_fence,
+		ppp_wan_multiwan_start_rollback_stop, context,
+		&fence_status, &stop_status);
+	if (fence_status != 0)
+		logmessage(LOGNAME,
+			   "cannot fence callbacks after partial multi-WAN start; PPPD stop and macvlan cleanup skipped (status=%d)",
+			   fence_status);
+	else if (stop_status != 0)
+		logmessage(LOGNAME,
+			   "multi-WAN PPP stop or cleanup after callback fence failed (status=%d)",
+			   stop_status);
+	return status;
+}
+
+/*
+ * mwan.sh numbers private options.wanN files and pppd linknames from zero.
+ * Reconstruct the successful launch set from those protected files rather
+ * than rereading mutable NVRAM or trusting daemonizing pppd parent exits.
+ */
+static int
+ppp_wan_mwan_collect_link_pidfiles(struct ppp_wan_mwan_start_context *context)
+{
+	struct stat directory_status, options_status;
+	char options_file[64];
+	unsigned int unit;
+	int length, gap_seen = 0, saved_errno;
+
+	if (!context) {
 		errno = EINVAL;
 		return EINVAL;
 	}
-	return kill_services(services, 5, 1);
+	memset(context, 0, sizeof(*context));
+	if (lstat("/tmp/ppp", &directory_status) != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		errno = saved_errno;
+		return saved_errno;
+	}
+	if (!S_ISDIR(directory_status.st_mode) ||
+	    directory_status.st_uid != 0 ||
+	    (directory_status.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
+		errno = EPERM;
+		return EPERM;
+	}
+
+	for (unit = 0; unit < PPP_WAN_MWAN_MAX_LINKS; ++unit) {
+		length = snprintf(options_file, sizeof(options_file),
+				  "/tmp/ppp/options.wan%u", unit);
+		if (length < 0) {
+			errno = EIO;
+			return EIO;
+		}
+		if ((size_t)length >= sizeof(options_file)) {
+			errno = ENAMETOOLONG;
+			return ENAMETOOLONG;
+		}
+		if (lstat(options_file, &options_status) != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			if (saved_errno == ENOENT) {
+				gap_seen = 1;
+				continue;
+			}
+			errno = saved_errno;
+			return saved_errno;
+		}
+		if (gap_seen) {
+			errno = EINVAL;
+			return EINVAL;
+		}
+		if (!S_ISREG(options_status.st_mode) ||
+		    options_status.st_uid != 0 ||
+		    options_status.st_nlink != 1 ||
+		    (options_status.st_mode & 077) != 0) {
+			errno = EPERM;
+			return EPERM;
+		}
+		length = snprintf(context->pidfile_storage[context->count],
+				  sizeof(context->pidfile_storage[context->count]),
+				  "/var/run/ppp-wan%u.pid", unit);
+		if (length < 0) {
+			errno = EIO;
+			return EIO;
+		}
+		if ((size_t)length >=
+		    sizeof(context->pidfile_storage[context->count])) {
+			errno = ENAMETOOLONG;
+			return ENAMETOOLONG;
+		}
+		context->pidfiles[context->count] =
+			context->pidfile_storage[context->count];
+		context->count++;
+	}
+
+	/* PPP_COUNT is capped at 255, so valid link indices end at 254. */
+	length = snprintf(options_file, sizeof(options_file),
+			  "/tmp/ppp/options.wan%u", PPP_WAN_MWAN_MAX_LINKS);
+	if (length < 0) {
+		errno = EIO;
+		return EIO;
+	}
+	if ((size_t)length >= sizeof(options_file)) {
+		errno = ENAMETOOLONG;
+		return ENAMETOOLONG;
+	}
+	if (lstat(options_file, &options_status) == 0) {
+		errno = EOVERFLOW;
+		return EOVERFLOW;
+	}
+	if (errno != ENOENT) {
+		saved_errno = errno > 0 ? errno : EIO;
+		errno = saved_errno;
+		return saved_errno;
+	}
+	if (context->count == 0) {
+		errno = EIO;
+		return EIO;
+	}
+	errno = 0;
+	return 0;
+}
+
+static enum process_presence
+ppp_wan_mwan_start_identity(void *opaque, int *scan_error)
+{
+	struct ppp_wan_mwan_start_context *context =
+		(struct ppp_wan_mwan_start_context *)opaque;
+
+	if (!context || context->count == 0 ||
+	    context->count > PPP_WAN_MWAN_MAX_LINKS) {
+		errno = EINVAL;
+		if (scan_error)
+			*scan_error = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	return process_pidfile_read_identity_set(
+		context->pidfiles, context->count, "pppd", scan_error);
 }
 
 static int
@@ -1206,7 +1366,8 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	int auth_type, mtu, mru, mtu_max, mtu_def, mru_def, mru_max;
 	int option_status, saved_errno, launch_status, cleanup_status;
 	int pppd_wait_status, pppd_failure_status, pppd_rollback_status;
-	int link_pidfile_length;
+	int link_pidfile_length, mwan_collect_status, mwan_rollback_status;
+	struct ppp_wan_mwan_start_context mwan_start_context;
 	int wan_marker_published = 0, marker_rollback_status;
 #if defined (USE_IPV6)
 	int ipv6_service_status, ipv6_if_status = 0;
@@ -1607,34 +1768,11 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 		 */
 		if (wan_proto != IPV4_WAN_PROTO_L2TP &&
 		    launch_mode->multiwan_enabled) {
-			int fence_status = 0, stop_status = 0;
-
-			cleanup_status =
-				vpn_client_pppd_start_policy_rollback_after_fence(
-					ppp_wan_multiwan_start_rollback_fence,
-					ppp_wan_multiwan_start_rollback_stop,
-					(void *)svcs_pppd, &fence_status, &stop_status);
-			if (fence_status != 0) {
+			cleanup_status = ppp_wan_multiwan_start_rollback(NULL);
+			if (cleanup_status != 0)
 				logmessage(LOGNAME,
-					   "cannot fence callbacks after partial multi-WAN launch failure; PPPD stop and macvlan cleanup skipped (status=%d)",
-					   fence_status);
-			} else if (stop_status != 0) {
-				logmessage(LOGNAME,
-					   "failed to stop partial multi-WAN PPP sessions after callback fence (status=%d)",
-					   stop_status);
-			} else {
-				/*
-				 * Keep macvlan devices until every partial PPP daemon has
-				 * stopped. Then use the same cleanup-only path as WAN teardown.
-				 */
-				errno = 0;
-				cleanup_status = eval(
-					"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup");
-				if (cleanup_status != 0)
-					logmessage(LOGNAME,
-						   "failed to remove partial multi-WAN interfaces after launch failure (status=%d)",
-						   cleanup_status);
-			}
+					   "partial multi-WAN startup rollback incomplete (status=%d)",
+					   cleanup_status);
 		} else if (ppp_wan_session_generation_change(NULL) != 0) {
 			logmessage(LOGNAME,
 				   "failed to invalidate callback token after PPP launch failure (errno=%d)",
@@ -1659,12 +1797,50 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	}
 
 	/*
-	 * Do not wait for PPP negotiation or WAN address assignment here.
-	 * Confirm only the detached pppd process for this linkname. Multi-WAN
-	 * has a separate per-link launcher loop and retains its own status path.
+	 * Do not wait for PPP negotiation or WAN address assignment. Verify
+	 * each detached child through its linkname PID file, including all links
+	 * launched by mwan.sh.
 	 */
 	if (wan_proto != IPV4_WAN_PROTO_L2TP &&
-	    !launch_mode->multiwan_enabled) {
+	    launch_mode->multiwan_enabled) {
+		mwan_collect_status =
+			ppp_wan_mwan_collect_link_pidfiles(&mwan_start_context);
+		if (mwan_collect_status != 0) {
+			saved_errno = mwan_collect_status > 0 ?
+				mwan_collect_status : EIO;
+			mwan_rollback_status =
+				ppp_wan_multiwan_start_rollback(&mwan_start_context);
+			if (mwan_rollback_status != 0)
+				logmessage(LOGNAME,
+					   "Multi-WAN options/PID-file validation rollback incomplete (status=%d)",
+					   mwan_rollback_status);
+			logmessage(LOGNAME,
+				   "Multi-WAN options/PID-file set could not be verified (errno=%d)",
+				   saved_errno);
+			errno = saved_errno;
+			return -1;
+		}
+		pppd_wait_status =
+			vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
+				ppp_wan_mwan_start_identity,
+				ppp_wan_pppd_start_wait,
+				ppp_wan_multiwan_start_rollback,
+				&mwan_start_context, &pppd_failure_status,
+				&pppd_rollback_status);
+		if (pppd_wait_status != 0) {
+			saved_errno = pppd_failure_status > 0 ?
+				pppd_failure_status : EIO;
+			if (pppd_rollback_status != 0)
+				logmessage(LOGNAME,
+					   "Multi-WAN PPP startup rollback incomplete (status=%d)",
+					   pppd_rollback_status);
+			logmessage(LOGNAME,
+				   "Multi-WAN pppd link identity set did not become ready (links=%u, errno=%d)",
+				   mwan_start_context.count, saved_errno);
+			errno = saved_errno;
+			return -1;
+		}
+	} else if (wan_proto != IPV4_WAN_PROTO_L2TP) {
 		pppd_wait_status =
 			vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
 				ppp_wan_pppd_start_identity,

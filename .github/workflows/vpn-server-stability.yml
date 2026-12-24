@@ -94,6 +94,7 @@ on:
       - 'trunk/user/rc/src/rc_io_retry_policy.h'
       - 'trunk/user/rc/src/tests/rc_io_retry_policy.c'
       - 'trunk/user/shared/src/process_pidfile.h'
+      - 'trunk/user/shared/src/process_pidfile_set_policy.h'
   pull_request:
     paths:
       - 'trunk/user/rc/src/tests/vpn_server_lease_lock.c'
@@ -187,6 +188,7 @@ on:
       - 'trunk/user/rc/src/rc_io_retry_policy.h'
       - 'trunk/user/rc/src/tests/rc_io_retry_policy.c'
       - 'trunk/user/shared/src/process_pidfile.h'
+      - 'trunk/user/shared/src/process_pidfile_set_policy.h'
   workflow_dispatch:
 
 permissions:

@@ -366,6 +366,7 @@ on:
       - "trunk/user/shared/src/process_pidfile.c"
       - "trunk/user/shared/src/flash_mtd.c"
       - "trunk/user/shared/src/process_pidfile.h"
+      - "trunk/user/shared/src/process_pidfile_set_policy.h"
       - "trunk/user/shared/src/process_pidfile_record.h"
       - "trunk/user/shared/src/net_ifstats_policy.h"
       - "trunk/user/shared/src/netutils.c"
@@ -778,6 +779,7 @@ on:
       - "trunk/user/shared/src/process_pidfile.c"
       - "trunk/user/shared/src/flash_mtd.c"
       - "trunk/user/shared/src/process_pidfile.h"
+      - "trunk/user/shared/src/process_pidfile_set_policy.h"
       - "trunk/user/shared/src/process_pidfile_record.h"
       - "trunk/user/shared/src/net_ifstats_policy.h"
       - "trunk/user/shared/src/netutils.c"
@@ -1193,9 +1195,19 @@ jobs:
           assert "process_pidfile_missing_snapshot_result(" in pidfile_header
           identity = pidfile[pidfile.index("process_pidfile_read_identity("):]
           scan = identity.index("state = process_inventory_scan(process_name, &snapshot);")
-          recheck = identity.index("recheck_result = process_pidfile_read(", scan)
-          decision = identity.index("state = process_pidfile_missing_snapshot_result(", recheck)
-          assert scan < recheck < decision
+          assert "process_pidfile_read_identity_from_snapshot(" in identity
+          helper_start = pidfile.index("process_pidfile_read_identity_from_snapshot(")
+          helper_end = pidfile.index("\nenum process_presence\nprocess_pidfile_read_identity(", helper_start)
+          identity_helper = pidfile[helper_start:helper_end]
+          recheck = identity_helper.index("recheck_result = process_pidfile_read(")
+          decision = identity_helper.index("process_pidfile_missing_snapshot_result(", recheck)
+          assert scan >= 0 and recheck < decision
+          batch_start = pidfile.index("enum process_presence\nprocess_pidfile_read_identity_set(")
+          batch_end = pidfile.index("\nstatic int\nprocess_pidfile_write_all(", batch_start)
+          batch = pidfile[batch_start:batch_end]
+          assert batch.count("process_inventory_scan(process_name, &snapshot);") == 1
+          assert "process_pidfile_read_identity_from_snapshot(" in batch
+          assert "process_pidfile_read_identity_set(" in pidfile_header
           assert "inventory_state == PROCESS_PRESENCE_RUNNING" in pidfile_header
           assert "inventory_state == PROCESS_PRESENCE_UNKNOWN" in pidfile_header
           assert "recheck_result == 0" in pidfile_header

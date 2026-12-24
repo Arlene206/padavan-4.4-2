@@ -2821,44 +2821,84 @@ for path in (
     require(wan_vpn_push.count(quoted) >= 1 and wan_vpn_pull.count(quoted) >= 1,
             "VPN workflow must watch direct WAN PPP readiness dependencies: " + path)
 
-# Multi-WAN can have several detached PPPD children by the time a later
-# per-link launch fails. Do not kill that partial set unless the callback
-# generation fence completed successfully; cleanup-only mode is safe only
-# after all of those children have stopped.
-mwan_rollback_fence = body(
-    net_ppp, "static int" + chr(10) + "ppp_wan_multiwan_start_rollback_fence("
-)
-mwan_rollback_stop = body(
-    net_ppp, "static int" + chr(10) + "ppp_wan_multiwan_start_rollback_stop("
-)
-mwan_failure_start = wan_pppd_start.index("if (launch_status != 0)")
-mwan_failure_open = wan_pppd_start.index("{", mwan_failure_start)
-mwan_failure, _ = braced_body(wan_pppd_start, mwan_failure_open)
-mwan_gate_start = mwan_failure.index(
-    "if (wan_proto != IPV4_WAN_PROTO_L2TP &&")
-mwan_gate_open = mwan_failure.index("{", mwan_gate_start)
-mwan_rollback, _ = braced_body(mwan_failure, mwan_gate_open)
+# Multi-WAN pppd parents daemonize: verify every generated linkname PID file.
+# Rollback remains callback-fenced and cleanup-only runs after all PPPD children stop.
+mwan_rollback_fence = body(net_ppp,
+    "static int\nppp_wan_multiwan_start_rollback_fence(")
+mwan_rollback_stop = body(net_ppp,
+    "static int\nppp_wan_multiwan_start_rollback_stop(")
+mwan_rollback = body(net_ppp,
+    "static int\nppp_wan_multiwan_start_rollback(")
+mwan_collect = body(net_ppp,
+    "static int\nppp_wan_mwan_collect_link_pidfiles(")
+mwan_identity = body(net_ppp,
+    "static enum process_presence\nppp_wan_mwan_start_identity(")
+mwan_launch = body(net_ppp, "static int\nlaunch_wan_pppd_locked(")
+mwan_launch_compact = "".join(mwan_launch.split())
+mwan_stop_compact = "".join(mwan_rollback_stop.split())
+pidfile_set_policy = read("trunk/user/shared/src/process_pidfile_set_policy.h")
+pidfile_set_test = read("trunk/user/shared/src/tests/process_pidfile.c")
+pidfile_header = read("trunk/user/shared/src/process_pidfile.h")
+pidfile_batch = body(process_pidfile,
+    "enum process_presence\nprocess_pidfile_read_identity_set(")
+pidfile_batch_compact = "".join(pidfile_batch.split())
 require("ppp_wan_session_generation_change(NULL)" in mwan_rollback_fence and
         "kill_services(services, 5, 1)" in mwan_rollback_stop,
-        "multi-WAN rollback must separate callback fencing from its PPPD stop")
-require(
-    "vpn_client_pppd_start_policy_rollback_after_fence(" in mwan_rollback
-    and "ppp_wan_multiwan_start_rollback_fence" in mwan_rollback
-    and "ppp_wan_multiwan_start_rollback_stop" in mwan_rollback
-    and "if (fence_status != 0)" in mwan_rollback
-    and "else if (stop_status != 0)" in mwan_rollback
-    and "PPPD stop and macvlan cleanup skipped" in mwan_rollback,
-    "multi-WAN partial-session rollback must fail closed when callback fencing fails")
-require(
-    mwan_rollback.index("if (fence_status != 0)")
-    < mwan_rollback.index("else if (stop_status != 0)")
-    < mwan_rollback.index("cleanup_status = eval(")
-    < mwan_rollback.index('"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup"'),
-    "multi-WAN cleanup-only mode must run only after callback fencing and PPPD stop succeed")
-require(
-    "ppp_wan_session_generation_change(NULL)" not in mwan_rollback
-    and "kill_services(svcs_pppd, 5, 1)" not in mwan_rollback,
-    "multi-WAN rollback must not bypass the checked fence/stop callbacks")
-print("multi-WAN PPP callback-fenced partial-start rollback contract: PASS")
+        "Multi-WAN rollback must separate callback fencing from its PPPD stop")
+require("vpn_client_pppd_start_policy_rollback_after_fence(" in mwan_rollback and
+        "ppp_wan_multiwan_start_rollback_fence" in mwan_rollback and
+        "ppp_wan_multiwan_start_rollback_stop" in mwan_rollback and
+        "if (fence_status != 0)" in mwan_rollback and
+        "else if (stop_status != 0)" in mwan_rollback and
+        "PPPD stop and macvlan cleanup skipped" in mwan_rollback,
+        "Multi-WAN rollback must refuse to stop daemons unless callback fencing succeeds")
+require("cleanup_status = eval(" in mwan_rollback_stop and
+        '"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup"' in mwan_rollback_stop and
+        mwan_stop_compact.index("kill_services(services,5,1)") <
+        mwan_stop_compact.index("cleanup_status=eval("),
+        "Multi-WAN cleanup-only mode must run only after all PPPD processes stop")
+require("ppp_wan_multiwan_start_rollback(NULL)" in mwan_launch_compact,
+        "Multi-WAN launcher failure must use the shared callback-fenced rollback")
+require("PPP_WAN_MWAN_MAX_LINKS 255U" in net_ppp and
+        'lstat("/tmp/ppp", &directory_status)' in mwan_collect and
+        "directory_status.st_uid != 0" in mwan_collect and
+        '"/tmp/ppp/options.wan%u"' in mwan_collect and
+        "gap_seen" in mwan_collect and
+        "options_status.st_uid != 0" in mwan_collect and
+        "options_status.st_nlink != 1" in mwan_collect and
+        "(options_status.st_mode & 077) != 0" in mwan_collect and
+        '"/var/run/ppp-wan%u.pid"' in mwan_collect,
+        "Multi-WAN readiness must enumerate only a contiguous private options/PID-file set")
+require("count=$((i - 1))" in mwan and
+        'options_file="/tmp/ppp/options.wan$count"' in mwan and
+        "linkname wan%s\\n" in mwan,
+        "mwan.sh options.wanN numbering must match the pppd linkname")
+require("process_pidfile_read_identity_set(" in mwan_identity and
+        'context->pidfiles, context->count, "pppd", scan_error' in mwan_identity,
+        "Multi-WAN readiness must validate every expected linkname PID identity")
+require(pidfile_batch_compact.count("process_inventory_scan(process_name,&snapshot);") == 1 and
+        "process_pidfile_read_identity_from_snapshot(" in pidfile_batch and
+        "process_pidfile_set_state_record(" in pidfile_batch and
+        "process_pidfile_set_state_result(" in pidfile_batch,
+        "Multi-WAN PID identity batch must reuse one procfs snapshot")
+require("state->permanent_error" in pidfile_set_policy and
+        "state->saw_retryable_unknown" in pidfile_set_policy and
+        "error == EAGAIN" in pidfile_set_policy and
+        "test_process_pidfile_set_state_policy" in pidfile_set_test and
+        "assert(error == EACCES && errno == EACCES)" in pidfile_set_test,
+        "PID identity aggregation must keep permanent errors above retryable EAGAIN")
+require("process_pidfile_read_identity_set(" in pidfile_header and
+        "process_pidfile_read_identity_set(" in process_pidfile,
+        "Shared PID-file header and implementation must expose the batch API")
+require("ppp_wan_mwan_collect_link_pidfiles(&mwan_start_context)" in mwan_launch_compact and
+        "ppp_wan_mwan_start_identity" in mwan_launch_compact and
+        "ppp_wan_multiwan_start_rollback" in mwan_launch_compact and
+        "vpn_client_pppd_start_policy_wait_for_identity_with_rollback(" in mwan_launch_compact,
+        "Multi-WAN launch success must verify each detached link and roll back failures")
+mwan_vpn_push, mwan_vpn_pull = workflow.split("  pull_request:", 1)
+require("trunk/user/shared/src/process_pidfile_set_policy.h" in mwan_vpn_push and
+        "trunk/user/shared/src/process_pidfile_set_policy.h" in mwan_vpn_pull,
+        "VPN workflow must watch the PID identity-set aggregation policy")
+print("Multi-WAN detached-child readiness and callback-fenced rollback contract: PASS")
 
 print("direct WAN PPP detached-child readiness and scoped rollback contract: PASS")
