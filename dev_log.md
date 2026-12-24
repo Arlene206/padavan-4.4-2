@@ -1,3 +1,11 @@
+## 2026-12-25 05:54 CST (UTC+8) — Enforce a private Aria2 config directory
+
+- Base SHA: `e3f740beac0e11889f13ff9277fe525aa143b6b8`; one atomic source/test/log change.
+- The file-level 0600 checks protect current Aria2 config and session files, but a pre-existing permissive config directory could still let its owner replace them. The launcher now enforces mode 0700 on the real config directory before touching either file, and still rejects symlinked directories.
+- Extended the Optware lifecycle regression to harden an existing 0755 directory and refuse a directory symlink without changing its real target or launching the daemon.
+- Validation: exact-head process lifecycle test at `0e366a3` reached the new file/symlink checks but failed only because the test had not restored its readiness-call log after the extra successful security start. That fixture was corrected in `e3f740b`; this directory hardening is a further follow-up and requires a fresh exact-head run.
+- Next: inspect exact-head process lifecycle and XY-C1 Actions for this change; fix only causal failures.
+
 ## 2026-12-25 05:52 CST (UTC+8) — Preserve Optware readiness-call fixture counts
 
 - Base SHA: `3dbfd86eacf13aebfdae91e9d6db676da7192ae8`; test-only correction for the Aria2 and Transmission config privacy regressions.

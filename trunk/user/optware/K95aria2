@@ -81,6 +81,11 @@ func_start()
 		logger -t "$SVC_NAME" "Config directory $DIR_CONF is not a real directory"
 		return 1
 	fi
+	if ! chmod 700 "$DIR_CONF"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot protect config directory $DIR_CONF"
+		return 1
+	fi
 	if [ ! -d "$DIR_DL1" ] && ! mkdir -p "$DIR_DL1"; then
 		echo "[FAILED]"
 		logger -t "$SVC_NAME" "Cannot create download directory $DIR_DL1"

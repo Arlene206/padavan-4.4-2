@@ -271,9 +271,32 @@ LAUNCHER
                 fail "Aria2 RPC credentials are readable by other local users (mode=$config_mode)"
             [ "$session_mode" = 600 ] ||
                 fail "Aria2 session URLs are readable by other local users (mode=$session_mode)"
+            [ "$(/usr/bin/stat -c '%a' "$DIR_CONF")" = 700 ] ||
+                fail "Aria2 config directory exposes private service files"
 
-            # Existing files are hardened on every start, not only on creation.
+            # Existing directory and files are hardened on every start.
+            chmod 755 "$DIR_CONF"
             chmod 644 "$DIR_CONF/aria2.conf" "$DIR_CONF/incomplete.lst"
+            PL_START_STATUS=0
+            PL_TEST_STATE=1
+            PL_TEST_READY_STATE=0
+            func_start >/dev/null || fail "Aria2 did not secure existing config directory"
+            [ "$(/usr/bin/stat -c '%a' "$DIR_CONF")" = 700 ] ||
+                fail "Aria2 did not tighten existing config directory permissions"
+
+            # Config/session targets are pinned under a real, private directory.
+            mv "$DIR_CONF" "$tmp/aria2-config-real"
+            ln -s "$tmp/aria2-config-real" "$DIR_CONF"
+            : > "$PL_START_CALLS"
+            if func_start >/dev/null; then
+                fail "Aria2 accepted a symlinked config directory"
+            fi
+            [ "$(/usr/bin/stat -c '%a' "$tmp/aria2-config-real")" = 700 ] ||
+                fail "Aria2 changed the real config directory through its symlink"
+            [ ! -s "$PL_START_CALLS" ] ||
+                fail "Aria2 launched with a symlinked config directory"
+            rm -f "$DIR_CONF"
+            mv "$tmp/aria2-config-real" "$DIR_CONF"
             PL_START_STATUS=0
             PL_TEST_STATE=1
             PL_TEST_READY_STATE=0
