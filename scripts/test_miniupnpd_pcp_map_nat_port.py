@@ -326,7 +326,7 @@ static void test_static_mapping_is_found_by_internal_tuple(void)
     assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
     assert(info.ext_port == 50000);
     assert(info.lifetime == 0xffffffffU);
-    assert(mock_mapping_scan_calls == 2);
+    assert(mock_mapping_scan_calls == 1);
     assert(mock_lookup_calls == 0);
     assert(mock_delete_calls == 0);
     assert(mock_add_calls == 0);

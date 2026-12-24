@@ -1,3 +1,12 @@
+## 2026-12-23 — Correct PCP MAP static-mapping scan regression count
+
+- The exact-SHA Actions runs for `439bc37edd47e573c79dd402850434da97ab3cfb` failed in the PCP MAP NAT port sanitizer harness because `test_static_mapping_is_found_by_internal_tuple()` expected two enumeration calls after a static mapping match.
+- Production returns immediately after identifying and returning the static mapping, so one lookup is correct. Updated only that test's call-count assertion; no mapping implementation behavior changed.
+- The MiniUPnP configuration regression and nft callback workflow both reached this same failing test; all preceding steps in both runs passed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Enforce existing PCP MAP tuple ownership before selecting a new NAT port
 
 - RFC 6887 §11.3 identifies an existing MAP by internal address, protocol, and internal port, not by the client's current suggested external port. The NAT path previously inspected only the requested external port, allowing a client to evade an existing mapping's nonce ownership by changing its suggestion or to create duplicate redirects for the same internal tuple.
