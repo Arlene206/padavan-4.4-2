@@ -491,7 +491,7 @@ process_pidfile_write(const char *path, const char *process_name)
 	char record[PROCESS_PIDFILE_RECORD_SIZE];
 	char temp_path[PROCESS_PIDFILE_PATH_SIZE];
 	struct stat published_status, path_status;
-	int fd, length, saved_errno;
+	int fd, record_length, temp_path_length, saved_errno;
 	size_t i;
 
 	if (!path || !*path || !process_name || !*process_name) {
@@ -515,14 +515,16 @@ process_pidfile_write(const char *path, const char *process_name)
 		errno = ESRCH;
 		return -1;
 	}
-	length = snprintf(record, sizeof(record), "%ld %llu\n",
-			  (long)getpid(), start_time);
-	if (length <= 0 || length >= (int)sizeof(record)) {
+	record_length = snprintf(record, sizeof(record), "%ld %llu\n",
+				 (long)getpid(), start_time);
+	if (record_length <= 0 || record_length >= (int)sizeof(record)) {
 		errno = EOVERFLOW;
 		return -1;
 	}
-	length = snprintf(temp_path, sizeof(temp_path), "%s.tmp.XXXXXX", path);
-	if (length <= 0 || length >= (int)sizeof(temp_path)) {
+	temp_path_length = snprintf(temp_path, sizeof(temp_path),
+				    "%s.tmp.XXXXXX", path);
+	if (temp_path_length <= 0 ||
+	    temp_path_length >= (int)sizeof(temp_path)) {
 		errno = ENAMETOOLONG;
 		return -1;
 	}
@@ -530,7 +532,7 @@ process_pidfile_write(const char *path, const char *process_name)
 	if (fd < 0)
 		return -1;
 	if (fchmod(fd, 0644) < 0 ||
-	    process_pidfile_write_all(fd, record, (size_t)length) < 0) {
+	    process_pidfile_write_all(fd, record, (size_t)record_length) < 0) {
 		saved_errno = errno;
 		close(fd);
 		unlink(temp_path);
