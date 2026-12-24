@@ -321,8 +321,9 @@ require('ald_stat_line=$(cat "$ALD_PROC_ROOT/$ald_stat_pid/stat" 2>/dev/null) ||
         'case "$ald_stat_field_count" in' in pid_starttime and
         '      1)' in pid_starttime and 'ald_pid_state=$ald_stat_field' in pid_starttime and
         '      7)' in pid_starttime and 'ald_pid_flags=$ald_stat_field' in pid_starttime and
-        '      20)' in pid_starttime and 'ald_pid_starttime=$ald_stat_field' in pid_starttime,
-        "PID generation helper must safely parse state, PF_KTHREAD flags and field 22 despite spaces/parentheses in comm")
+        '      20)' in pid_starttime and 'ald_pid_starttime=$ald_stat_field' in pid_starttime and
+        'case "$ald_stat_field" in' in pid_starttime and '*[1-9]*) ;;' in pid_starttime,
+        "PID generation helper must reject zero field 22 and safely parse state/flags despite spaces/parentheses in comm")
 
 require("Z|X)" in proc_no_image and
         "ald_pid_flags & 2097152" in proc_no_image and
@@ -349,6 +350,9 @@ require("Z|X)" in proc_no_image and
         'if [ "$ald_pid_count" -eq 0 ]; then' in process_state and
         'if [ -n "$ald_proc_exe_identities" ]; then' in process_state,
         "zombie/kernel-thread PID exclusions must revalidate generation, owner and fresh no-image state before ABSENT")
+
+require("AliyunDrive zero process generation fails closed: PASS" in test,
+        "zero-only procfs starttime must not be published as a daemon identity")
 
 require("TEST_PIDOF_MODE=only-zombie" in test and
         "2 (kthreadd) S 0 0 0 0 0 2097152" in test and

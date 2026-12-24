@@ -330,6 +330,7 @@ cat() {
     test_proc_state=S
     case "$TEST_PROC_STAT_MODE" in
       valid) test_proc_starttime=123456 ;;
+      zero-starttime) test_proc_starttime=0 ;;
       inaccessible) return 1 ;;
       malformed) test_proc_starttime=not-a-number ;;
       changing|zombie-reused-procfs)
@@ -551,6 +552,21 @@ printf '%s\n' '2 (kthreadd) S 0 0 0 0 0 2097152 0 0 0 0 0 0 0 0 20 0 1 0 111' > 
 printf '%s\n' '23456 (unrelated) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 654321' > "$TEST_PROC_ROOT/23456/stat"
 printf '%s\n' '34567 (zombie) Z 0 0 0 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 222' > "$TEST_PROC_ROOT/34567/stat"
 ALD_PROC_ROOT="$TEST_PROC_ROOT"
+
+# Field 22 must be a real process generation, not merely a decimal token.
+TEST_PROC_STAT_MODE=zero-starttime
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+if ald_read_pid_starttime 12345 > "$TEST_DIR/zero-starttime.out" 2>/dev/null; then
+  echo "FAIL: AliyunDrive accepted a zero process start_time generation" >&2
+  exit 1
+fi
+[ ! -s "$TEST_DIR/zero-starttime.out" ] || {
+  echo "FAIL: AliyunDrive published a zero process start_time token" >&2; exit 1;
+}
+echo "AliyunDrive zero process generation fails closed: PASS"
+TEST_PROC_STAT_MODE=valid
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+
 TEST_RUNNING=1
 TEST_PIDOF_MODE=false-negative
 TEST_PROC_STAT_MODE=valid

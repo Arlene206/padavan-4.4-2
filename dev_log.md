@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero-generation AliyunDrive WebDAV process identities
+
+- `ald_read_pid_starttime()` accepted field 22 after decimal validation alone, so a zero-only value could be stored as a PID/starttime identity for the daemon inventory used before TERM/KILL.
+- Require at least one nonzero digit in the parser. Add a deterministic synthetic procfs mode returning field 22 = 0; the parser must fail and emit no token. Pin the source guard and test marker in the existing lifecycle checker.
+- Exact-SHA AliyunDrive WebDAV lifecycle workflow required; no hardware/router validation claim.
+- Parent main: `3c3c0e945990dbf6d85a47eb7a26d1a8eb63985a`.
+
+---
+
 ## 2026-12-24 — Reject zero-generation rstats identities before storage restore
 
 - `func_rstats_identity()` accepted decimal field 22 equal to zero and could export it into the PID snapshot used before TERM and destructive storage restore.

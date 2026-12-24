@@ -47,6 +47,10 @@ ald_read_pid_starttime() {
         case "$ald_stat_field" in
           ''|*[!0123456789]*) return 1 ;;
         esac
+        case "$ald_stat_field" in
+          *[1-9]*) ;;
+          *) return 1 ;;
+        esac
         ald_pid_starttime=$ald_stat_field
         [ -n "$ald_pid_state" ] && [ -n "$ald_pid_flags" ] || return 1
         return 0
