@@ -15,34 +15,35 @@ For each logical task, create all changed blobs, one complete Git tree, and one 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main SHA: `9608996bad263381d7ab0c5b058f16dc2befb508` — `test(miniupnpd): close pinhole source extractor calls`.
+- Parent main SHA: `de9acee84dbf67573f4be73d7ca2d29bfd327f33` — `fix(wireless): preserve earlier reload marker failures`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- MiniUPnP IPv6 pinhole firewall refresh is exact-head host-regression PASS on `9608996bad263381d7ab0c5b058f16dc2befb508`: run `51488074039` completed successfully, including standalone API/transaction regression step 31. AI handoff contract and workflow-size guard also passed. MIPS firmware L3 and router firewall L4 remain NOT VERIFIED.
-- New wireless fix: both `restart_wifi_wl()` and `restart_wifi_rt()` preserve a failed reload-marker write ahead of later guest-isolation/WAN/IAPP failures on normal completion. A policy regression and source-order workflow contract are included. Fetch live `main` for the new SHA and validate its push Actions.
-- PID 1 `setsid()` already has explicit errno and session-identity handling with policy tests; do not repeat absent new evidence.
+- MiniUPnP IPv6 pinhole transaction L2 host regression remains PASS on `9608996bad263381d7ab0c5b058f16dc2befb508`, run `51488074039`; MIPS firmware/TRX L3 and router L4 not verified.
+- Wireless source fix on `de9acee84dbf67573f4be73d7ca2d29bfd327f33` correctly changed both final restart status merges to place the early reload-marker failure before later isolation/WAN/IAPP status.
+- Parent exact-SHA Actions exposed a regression-test modeling error: marker workflow `51488618025` failed step 4 and radio-state workflow `51488618010` failed step 6 because the new test expected the status merge helper to preserve `-EACCES` as a fresh operation error. The helper correctly normalizes a fresh operation failure to `-EIO`; accumulated `isolation_status`, however, may already be `-EACCES`. This correction tests the actual chronology and both helper contracts. Re-query exact SHA after this commit.
+- Unrelated HTTPD auth/security run `51488617981` failed its step 11 embedded assertion (line 74) on the same parent; exact log shows the failure occurs in an older HTTPD/NVRAM source-contract block, not the changed wireless files. No claim of successful HTTPD validation.
 
 ## Active task
 
-Validate the wireless restart first-error ordering change in `wireless-restart-marker.yml` and `wireless-radio-state.yml`. Confirm both bands keep the marker failure as the earlier status while still reporting later failures when no earlier marker error exists. After PASS, resume P1 service lifecycle or remaining network/wired-driver work from the roadmap; select a distinct caller-backed defect and avoid reopening setsid, PCP or pinhole slices.
+Validate corrected wireless first-error regression in `wireless-restart-marker.yml` and `wireless-radio-state.yml`; both must run their policy executable and subsequent source contracts. If they pass, continue an independent P1 network/service-lifecycle task. Also investigate the exact HTTPD step 11 failure only if its source contract is affected by current main changes; otherwise record it as unrelated/pre-existing and do not alter its files without evidence.
 
 ## Regression and verification entry points
 
-- `trunk/user/rc/src/tests/wireless_radio_policy.c` — early marker failure vs later isolation regression.
-- `.github/workflows/wireless-restart-marker.yml` — source-order contract for both restart functions and test executable.
-- `.github/workflows/wireless-radio-state.yml` — broader wireless source/policy regressions.
-- `scripts/check_wireless_wisp_identity.py` — WISP identity regression.
-- `scripts/check_ai_handoff_docs.py` — handoff structure contract.
+- `trunk/user/rc/src/tests/wireless_radio_policy.c` — regression verifies new operation normalization and earlier accumulated marker-error ordering.
+- `.github/workflows/wireless-restart-marker.yml` — checks the final status merge argument order for both bands.
+- `.github/workflows/wireless-radio-state.yml` — broader radio policy executable and integration source checks.
+- `scripts/check_wireless_wisp_identity.py` — AP-client WISP identity regression.
+- `scripts/check_ai_handoff_docs.py` — handoff structure check.
 
 ## Verification boundary
 
-- Use push-triggered Actions attached to the exact current `main` SHA only.
-- PENDING unrelated checks do not block other independent safe work. For FAIL, retrieve the exact job log and repair that cause.
-- MiniUPnP pinhole transaction L2 host regression passed on parent `9608996bad263381d7ab0c5b058f16dc2befb508`; do not upgrade this to MIPS firmware/TRX or physical-router validation.
-- Wireless restart ordering has not yet been validated on this new commit; do not claim PASS until exact workflow steps finish.
+- Use Actions attached to the exact new `main` SHA. Parent results do not validate this correction.
+- For every failing workflow, inspect the exact job log; distinguish product defects from test-model/source-contract defects.
+- MiniUPnP pinhole host regression L2 passed on `9608996...`; MIPS TRX/firmware L3 and hardware L4 remain NOT VERIFIED.
+- No wireless hardware/router validation has been performed.
 
 ## Exact first action for the next GPT
 
-Fetch current `main`, query push-triggered Actions and inspect `wireless-restart-marker.yml` plus `wireless-radio-state.yml`. Read exact job logs on any failure. After both pass, continue with a distinct P1 service lifecycle or network/wired-driver task; do not re-audit completed PID 1 setsid, PCP or MiniUPnP pinhole work.
+Fetch live `main`, query exact push Actions, and inspect `Wireless restart NVRAM marker failure regression` plus `Wireless radio state regression`. Confirm policy executable and all later source contracts complete. On PASS, continue a distinct P1 service lifecycle/network task without repeating PCP, pinhole or PID1 setsid work.
 
 ## Mandatory handoff checkpoint
 

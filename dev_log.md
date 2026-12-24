@@ -1,3 +1,12 @@
+## 2026-12-24 — Correct wireless first-error regression to model accumulated isolation errno
+
+- Exact-SHA runs on `de9acee84dbf67573f4be73d7ca2d29bfd327f33`: `wireless-restart-marker.yml` run `51488618025` failed at step 4 because the new unit test expected `wireless_radio_restart_status(0, -EACCES)` to preserve `-EACCES`. The helper intentionally normalizes a new operation failure to `-EIO`; however, the real `isolation_status` is already an accumulated status and can retain its original `-EACCES` before the final merge. `wireless-radio-state.yml` run `51488618010` failed at its wireless radio policy executable for the same assertion. Both runs got through their earlier checks; the source-order checker in the marker workflow was skipped after step 4.
+- Corrected the regression to test both semantics: a fresh operation error normalizes to `-EIO`; an already-accumulated isolation error remains `-EACCES` when incorrectly placed first; and the correct final merge keeps the earlier marker `-EIO`. No production source change was needed in this correction.
+- An unrelated HTTPD auth/security workflow on the same SHA (`51488617981`, step 11 `Verify wireless configuration files publish atomically`) also failed at an embedded Python assertion line 74; its exact log is retained for diagnosis separately and it does not involve files changed by this wireless fix.
+- Base main SHA: `de9acee84dbf67573f4be73d7ca2d29bfd327f33`. Regression, dev log and handoff are updated atomically. New exact-SHA Actions are PENDING at commit creation. No MIPS or hardware validation claimed.
+
+---
+
 ## 2026-12-24 — Preserve early wireless reload-marker error over later restart failures
 
 - MiniUPnP IPv6 pinhole transaction repair reached exact-head host-regression PASS on `9608996bad263381d7ab0c5b058f16dc2befb508`: push run `51488074039` (miniupnpd atomic configuration publication regression) completed successfully, including step 31 `Compile and run MiniUPnP IPv6 pinhole API argument regression`. The same SHA's AI handoff, workflow-size, SSDP, UDP, network/lease, options-parser and select-descriptor checks also passed. No MIPS firmware or hardware L4 is claimed.

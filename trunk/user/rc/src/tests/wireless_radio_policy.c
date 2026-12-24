@@ -781,9 +781,17 @@ test_early_marker_error_precedes_later_restart_failures(void)
 	    restart_status)
 		return 1;
 
-	/* With no earlier error, the later isolation error remains visible. */
-	return wireless_radio_restart_status(0, isolation_status) !=
-	       isolation_status;
+	/* The helper normalizes an operation failure to -EIO when no prior
+	 * failure exists. With a prior marker error, it must retain that first
+	 * status rather than the later, already-accumulated isolation errno.
+	 */
+	if (wireless_radio_restart_status(0, isolation_status) != -EIO)
+		return 1;
+	if (wireless_radio_restart_status(isolation_status, restart_status) !=
+	    isolation_status)
+		return 1;
+	return wireless_radio_restart_status(restart_status, isolation_status) !=
+	       restart_status;
 }
 
 struct fake_wireless_interface_down {
