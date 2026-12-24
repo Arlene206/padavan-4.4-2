@@ -2788,7 +2788,7 @@ require("kill_services_with_pidfiles(" in wan_pppd_rollback_stop and
         "WAN PPP rollback stop must target only the attempted link PID-file identity")
 wan_pppd_compact = "".join(wan_pppd_start.split())
 require('"/var/run/ppp-wan%d.pid"' in wan_pppd_start and
-        'if(wan_proto!=IPV4_WAN_PROTO_L2TP&&!launch_mode->multiwan_enabled){' in wan_pppd_compact and
+        'elseif(wan_proto!=IPV4_WAN_PROTO_L2TP){' in wan_pppd_compact and
         "vpn_client_pppd_start_policy_wait_for_identity_with_rollback(" in wan_pppd_compact and
         "ppp_wan_pppd_start_identity" in wan_pppd_compact and
         "ppp_wan_pppd_start_wait" in wan_pppd_compact and

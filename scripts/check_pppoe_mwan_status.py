@@ -337,14 +337,22 @@ mwan_gate_open = launch_failure.index("{", mwan_gate_start)
 mwan_rollback, _ = braced_body(launch_failure, mwan_gate_open)
 mwan_fence = function_body(PPP, "ppp_wan_multiwan_start_rollback_fence(void *context)")
 mwan_stop = function_body(PPP, "ppp_wan_multiwan_start_rollback_stop(void *context)")
-fence_call = mwan_rollback.index("vpn_client_pppd_start_policy_rollback_after_fence(")
-fence_check = mwan_rollback.index("if (fence_status != 0)")
-stop_check = mwan_rollback.index("else if (stop_status != 0)")
-cleanup_else = mwan_rollback.index("else {", stop_check)
-cleanup_eval = mwan_rollback.index("cleanup_status = eval(", cleanup_else)
-cleanup_interfaces = mwan_rollback.index(
+mwan_rollback_function = function_body(
+    PPP, "ppp_wan_multiwan_start_rollback(void *context)"
+)
+fence_call = mwan_rollback_function.index(
+    "vpn_client_pppd_start_policy_rollback_after_fence("
+)
+fence_check = mwan_rollback_function.index("if (fence_status != 0)")
+stop_check = mwan_rollback_function.index("else if (stop_status != 0)")
+stop_call = mwan_stop.index("kill_services(services, 5, 1)")
+cleanup_eval = mwan_stop.index("cleanup_status = eval(")
+cleanup_interfaces = mwan_stop.index(
     '"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup"',
     cleanup_eval,
+)
+rollback_call = launch_failure.index(
+    "cleanup_status = ppp_wan_multiwan_start_rollback(NULL)"
 )
 restore_errno = launch_failure.index("errno = saved_errno;")
 require(
@@ -353,13 +361,14 @@ require(
     "multi-WAN rollback must separate callback fencing from the PPPD stop",
 )
 require(
-    fence_call < fence_check < stop_check < cleanup_else < cleanup_eval
-    < cleanup_interfaces < restore_errno
-    and "ppp_wan_multiwan_start_rollback_fence" in mwan_rollback
-    and "ppp_wan_multiwan_start_rollback_stop" in mwan_rollback
-    and "PPPD stop and macvlan cleanup skipped" in mwan_rollback
+    fence_call < fence_check < stop_check
+    and stop_call < cleanup_eval < cleanup_interfaces
+    and rollback_call < restore_errno
+    and "ppp_wan_multiwan_start_rollback_fence" in mwan_rollback_function
+    and "ppp_wan_multiwan_start_rollback_stop" in mwan_rollback_function
+    and "PPPD stop and macvlan cleanup skipped" in mwan_rollback_function
     and "launch_mode->multiwan_enabled" in launch_failure[mwan_gate_start:mwan_gate_open]
-    and "if (stop_status != 0)" in mwan_rollback,
+    and "if (stop_status != 0)" in mwan_stop,
     "partial multi-WAN launch failure must fence callbacks, stop PPPD, then clean macvlans only after stop succeeds",
 )
 require(
