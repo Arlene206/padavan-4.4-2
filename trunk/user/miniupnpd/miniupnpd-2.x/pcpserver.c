@@ -1078,7 +1078,7 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 		    strcmp(iaddr_old, pcp_msg_info->mapped_str) != 0 ||
 		    strcmp(protocol_old,
 			   pcp_msg_info->protocol == IPPROTO_TCP ? "TCP" : "UDP") != 0 ||
-		    rhost_old[0] != '\0')
+		    !miniupnpd_redirect_remote_host_is_unrestricted(rhost_old))
 			continue;
 
 		/* PREFER_FAILURE is checked before nonce ownership, per section 11.3. */
@@ -1227,7 +1227,7 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 		}
 
 		if(r==0) {
-			if(rhost_old[0] != '\0' ||
+			if(!miniupnpd_redirect_remote_host_is_unrestricted(rhost_old) ||
 			   (strcmp(pcp_msg_info->mapped_str, iaddr_old)!=0)
 			   || (pcp_msg_info->int_port != iport_old)) {
 				/* redirection already existing */

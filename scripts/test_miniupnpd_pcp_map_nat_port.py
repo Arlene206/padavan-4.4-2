@@ -361,6 +361,38 @@ static void init_info(pcp_info_t *info, unsigned short external_port,
     strcpy(info->desc, "PCP MAP response-port regression");
 }
 
+static void test_redirect_remote_host_wildcard_normalization(void)
+{
+    assert(miniupnpd_redirect_remote_host_is_unrestricted(NULL));
+    assert(miniupnpd_redirect_remote_host_is_unrestricted(""));
+    assert(miniupnpd_redirect_remote_host_is_unrestricted("0.0.0.0"));
+    assert(miniupnpd_redirect_remote_host_is_unrestricted("*"));
+    assert(!miniupnpd_redirect_remote_host_is_unrestricted("198.51.100.24"));
+}
+
+static void test_nft_zero_address_wildcard_reuses_existing_pcp_tuple(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 2;
+    mock_mapping_external_port = 50000;
+    mock_mapping_internal_port = 8080;
+    strcpy(mock_mapping_internal_address, "192.0.2.10");
+    strcpy(mock_mapping_protocol, "TCP");
+    strcpy(mock_mapping_description, "PCP MAP response-port regression");
+    /* netfilter_nft represents an unrestricted remote source as 0.0.0.0. */
+    strcpy(mock_mapping_remote_host, "0.0.0.0");
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(info.ext_port == 50000);
+    assert(mock_mapping_scan_calls == 1);
+    assert(mock_lookup_calls == 0);
+    assert(mock_delete_calls == 1);
+    assert(mock_add_calls == 1);
+    assert(mock_added_external_port == 50000);
+}
+
 static void test_remote_host_filtered_existing_tuple_is_not_reused(void)
 {
     pcp_info_t info;
@@ -816,6 +848,8 @@ static void test_pfailure_collision_does_not_install_another_port(void)
 
 int main(void)
 {
+    test_redirect_remote_host_wildcard_normalization();
+    test_nft_zero_address_wildcard_reuses_existing_pcp_tuple();
     test_remote_host_filtered_existing_tuple_is_not_reused();
     test_remote_host_filtered_requested_port_is_a_collision();
     test_static_mapping_is_found_by_internal_tuple();
@@ -864,7 +898,8 @@ def main() -> None:
     assert "upnp_get_redirection_infos_by_index(" in compact
     assert "iport_old != pcp_msg_info->int_port" in compact
     assert "strcmp(iaddr_old, pcp_msg_info->mapped_str) != 0" in compact
-    assert "rhost_old[0] != '\\0'" in compact
+    assert compact.count("miniupnpd_redirect_remote_host_is_unrestricted(rhost_old)") == 2
+    assert "rhost_old[0] != '\\\\0'" not in compact
     assert "sizeof(rhost_old)" in compact
     assert "existing_lifetime" in compact
     assert "existing_lifetime > 0" in compact

@@ -96,6 +96,19 @@ miniupnpd_natpmp_clear_failed_mapping_fields(int result_code,
  * when it carries the original (now different) suggested port. A restricted
  * remote-host rule is not equivalent to an unrestricted NAT-PMP mapping.
  */
+/*
+ * Backends serialize an unrestricted IPv4 remote host differently:
+ * iptables uses an empty string while nftables formats INADDR_ANY as
+ * "0.0.0.0". Treat both (and the common "*" wildcard) identically.
+ */
+static inline int
+miniupnpd_redirect_remote_host_is_unrestricted(const char *remote_host)
+{
+	return remote_host == NULL || remote_host[0] == '\0' ||
+	       strcmp(remote_host, "0.0.0.0") == 0 ||
+	       strcmp(remote_host, "*") == 0;
+}
+
 static inline int
 miniupnpd_natpmp_existing_mapping_matches(
 	const char *mapping_iaddr, const char *requested_iaddr,
@@ -107,9 +120,7 @@ miniupnpd_natpmp_existing_mapping_matches(
 	       strcmp(mapping_iaddr, requested_iaddr) == 0 &&
 	       mapping_proto == requested_proto &&
 	       mapping_iport == requested_iport &&
-	       (remote_host == NULL || remote_host[0] == '\0' ||
-	        strcmp(remote_host, "0.0.0.0") == 0 ||
-	        strcmp(remote_host, "*") == 0);
+	       miniupnpd_redirect_remote_host_is_unrestricted(remote_host);
 }
 
 
