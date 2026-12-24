@@ -116,6 +116,8 @@ on:
       - "trunk/user/optware/tests/optware_bootstrap_policy.sh"
       - "trunk/user/rc/src/tests/storage_operation_lock.c"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/firefly_process_identity_policy.h"
+      - "trunk/user/rc/src/tests/firefly_process_identity_policy.c"
       - "trunk/user/rc/Makefile"
       - "trunk/user/rc/src/storage_tree_permissions.h"
       - "trunk/user/rc/src/tests/storage_tree_permissions.c"
@@ -277,6 +279,8 @@ on:
       - "trunk/user/optware/tests/optware_bootstrap_policy.sh"
       - "trunk/user/rc/src/tests/storage_operation_lock.c"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/firefly_process_identity_policy.h"
+      - "trunk/user/rc/src/tests/firefly_process_identity_policy.c"
       - "trunk/user/rc/Makefile"
       - "trunk/user/rc/src/storage_tree_permissions.h"
       - "trunk/user/rc/src/tests/storage_tree_permissions.c"
@@ -2695,9 +2699,12 @@ jobs:
                       "stop_torrent": "is_torrent_run",
                       "stop_aria": "is_aria_run",
                   }[stop_name]
-                  command = "eval" if stop_name in ("stop_aria", "stop_torrent") else "kill_services"
+                  command = "eval" if stop_name in ("stop_aria", "stop_torrent", "stop_itunes") else "kill_services"
                   locked_compact = "".join(locked_body.split())
-                  command_errno_capture = "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+                  command_errno_capture = (
+    "command_errno=errno;" if presence_query == "is_itunes_run" else
+    "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+)
                   final_state_capture = "final_state=" + running_check + "();"
                   probe_errno_capture = "probe_errno=errno;"
                   final_check = "storage_service_stop_complete(command_status,final_state)"
@@ -2707,7 +2714,9 @@ jobs:
                   assert probe_errno_capture in locked_compact
                   assert final_check in locked_compact
                   assert failure_errno in locked_compact
-                  if stop_name in ("stop_aria", "stop_torrent"):
+                  if stop_name == "stop_itunes":
+                      command_call = locked_compact.index('command_status=eval("/usr/bin/mt-daapd","-k");')
+                  elif stop_name in ("stop_aria", "stop_torrent"):
                       script_name = "aria.sh" if stop_name == "stop_aria" else "transmission.sh"
                       command_call = locked_compact.index(
                           'command_status=eval("/usr/bin/{}","stop");'.format(script_name)
@@ -2736,6 +2745,13 @@ jobs:
                       assert "process_state != PROCESS_PRESENCE_RUNNING" in locked_body
                       assert "refusing stop because daemon identity is unknown" in locked_body
                       assert 'command_status = eval("/usr/bin/aria.sh", "stop");' in locked_body
+                      assert "kill_services(" not in locked_body
+                  elif stop_name == "stop_itunes":
+                      assert "process_state = is_itunes_run();" in locked_body
+                      assert "process_state == PROCESS_PRESENCE_ABSENT" in locked_body
+                      assert "process_state != PROCESS_PRESENCE_RUNNING" in locked_body
+                      assert 'command_status = eval("/usr/bin/mt-daapd", "-k");' in locked_body
+                      assert "storage_wait_for_firefly_daemon_absence()" in locked_body
                       assert "kill_services(" not in locked_body
               if stop_name == "stop_ftp":
                   assert "ftp_stop_status = stop_ftp_locked(&ftp_final_presence);" in stop_apps
@@ -3320,7 +3336,7 @@ jobs:
                       "stop_torrent": "is_torrent_run",
                       "stop_aria": "is_aria_run",
                   }[stop_name]
-                  command = "eval" if stop_name in ("stop_aria", "stop_torrent") else "kill_services"
+                  command = "eval" if stop_name in ("stop_aria", "stop_torrent", "stop_itunes") else "kill_services"
                   locked_compact = "".join(locked_body.split())
                   command_errno_capture = "command_errno=rc_service_stop_failure_errno(command_status,errno);"
                   final_state_capture = "final_state=" + running_check + "();"
@@ -3332,7 +3348,9 @@ jobs:
                   assert probe_errno_capture in locked_compact
                   assert final_check in locked_compact
                   assert failure_errno in locked_compact
-                  if stop_name in ("stop_aria", "stop_torrent"):
+                  if stop_name == "stop_itunes":
+                      command_call = locked_compact.index('command_status=eval("/usr/bin/mt-daapd","-k");')
+                  elif stop_name in ("stop_aria", "stop_torrent"):
                       script_name = "aria.sh" if stop_name == "stop_aria" else "transmission.sh"
                       command_call = locked_compact.index(
                           'command_status=eval("/usr/bin/{}","stop");'.format(script_name)
@@ -3361,6 +3379,13 @@ jobs:
                       assert "process_state != PROCESS_PRESENCE_RUNNING" in locked_body
                       assert "refusing stop because daemon identity is unknown" in locked_body
                       assert 'command_status = eval("/usr/bin/aria.sh", "stop");' in locked_body
+                      assert "kill_services(" not in locked_body
+                  elif stop_name == "stop_itunes":
+                      assert "process_state = is_itunes_run();" in locked_body
+                      assert "process_state == PROCESS_PRESENCE_ABSENT" in locked_body
+                      assert "process_state != PROCESS_PRESENCE_RUNNING" in locked_body
+                      assert 'command_status = eval("/usr/bin/mt-daapd", "-k");' in locked_body
+                      assert "storage_wait_for_firefly_daemon_absence()" in locked_body
                       assert "kill_services(" not in locked_body
               if stop_name == "stop_ftp":
                   assert "ftp_stop_status = stop_ftp_locked(&ftp_final_presence);" in stop_apps
@@ -3624,7 +3649,9 @@ jobs:
               assert probe_errno_capture in compact_locked
               assert final_check in compact_locked
               assert failure_errno in compact_locked
-              if presence_query in ("is_aria_run", "is_torrent_run"):
+              if presence_query == "is_itunes_run":
+                  command_call = compact_locked.index('command_status=eval("/usr/bin/mt-daapd","-k");')
+              elif presence_query in ("is_aria_run", "is_torrent_run"):
                   script_name = "aria.sh" if presence_query == "is_aria_run" else "transmission.sh"
                   command_call = compact_locked.index(
                       'command_status=eval("/usr/bin/{}","stop");'.format(script_name)
