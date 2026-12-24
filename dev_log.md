@@ -1,3 +1,11 @@
+## 2026-12-24 — Publish ChinaDNS fixture state before process readiness
+
+- The process-lifecycle diagnostic on `368581ba3e3ef64d17ba573c86656917c56647ea` identified the exact residual state: `chinadns-ng`, `chinadns-ng.pids`, and its launch counter. A concurrent cleanup follow-up `35240b0e4b0528b8225a961b8c7bc5b4c7beaf47` clears the ChinaDNS markers at the aggregate absence check, but the underlying race is in the mock command ordering.
+- The Chinadns mock publishes the complete `/proc/4247` directory first. That directory is the identity-startup readiness signal; the test can then run duplicate checks and remove the state markers while the mock is still writing the PID list and state file, allowing the late writes to recreate them. Stage and atomically rename both state markers first, then publish the proc directory as the final readiness signal. No state writes occur after the process becomes observable.
+- Keep the aggregate absence regression and failure-only diagnostics unchanged. Parent main `35240b0e4b0528b8225a961b8c7bc5b4c7beaf47`; rerun exact-SHA process lifecycle and Shadowsocks process tests.
+
+---
+
 ## 2026-12-24 — Diagnose Shadowsocks aggregate-presence regression fixture
 
 - Exact-SHA process-lifecycle jobs for `d10a7b3c7e728efeb835ae4411bdd007d03d6178` and `907ae147ae2f1a8738547ec5e6e6e940e0f4b7e0` both fail in `trunk/user/shadowsocks/tests/process_lifecycle.sh` at the aggregate absence check: `ss_service_presence` returns PRESENT although the test just reset its proc fixture and removed the DNS proxy state markers. This is isolated from the RStats/LLTD source edits; the LLTD workflow contract itself passes on 907ae.

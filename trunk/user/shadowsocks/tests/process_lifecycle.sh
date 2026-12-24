@@ -117,9 +117,16 @@ printf '%s\n' '4247 (chinadns-ng) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18
 printf '%s\n' chinadns-ng > "$chinadns_proc_dir/comm"
 printf '/usr/bin/chinadns-ng\000' > "$chinadns_proc_dir/cmdline"
 ln -s /usr/bin/chinadns-ng "$chinadns_proc_dir/exe"
+# The process directory is the readiness signal for the identity-based
+# startup probe. Publish all mock state markers before exposing that PID so
+# the caller cannot observe readiness and clean up before these writes finish.
+chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$"
+chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$"
+printf '4247\n' > "$chinadns_pids_tmp"
+mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"
+printf 'exit_on_term\n' > "$chinadns_state_tmp"
+mv "$chinadns_state_tmp" "$PROCESS_STATE_DIR/chinadns-ng"
 mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"
-printf '4247\n' > "$PROCESS_STATE_DIR/chinadns-ng.pids"
-printf 'exit_on_term\n' > "$PROCESS_STATE_DIR/chinadns-ng"
 exit 0
 EOF
 
