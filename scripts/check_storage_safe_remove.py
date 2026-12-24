@@ -3441,8 +3441,10 @@ rwfs_optware_worker_start = body(common_ex_source, "rwfs_optware_start_worker(vo
 rwfs_optware_retry = body(common_ex_source, "retry_rwfs_optware(void)")
 rwfs_optware_stop = body(common_ex_source, "stop_rwfs_optware(void)")
 require("rwfs_optware_worker_pid = -1;" not in rwfs_optware_result_read and
-        "close(rwfs_optware_result_fd);" in rwfs_optware_result_read,
-        "consuming the startup result must retain the worker PGID for shutdown")
+        "storage_optware_close_fd_once(" in rwfs_optware_result_read and
+        "&rwfs_optware_result_fd" in rwfs_optware_result_read and
+        "rwfs_optware_close_fd_adapter" in common_ex_source,
+        "consuming the startup result must close its channel through the checked helper while retaining the worker PGID")
 require("storage_optware_configure_control_pipe(control_pipe_fd[0]" in rwfs_optware_worker_start and
         "rwfs_optware_control_fd = control_pipe_fd[1];" in rwfs_optware_worker_start and
         "read(control_pipe_fd[0]" in rwfs_optware_worker_start and
