@@ -81,6 +81,9 @@
 #include "storage_nfs_module_unload_policy.h"
 #include "config_file_sync.h"
 #include "storage_service_stop_policy.h"
+#if defined (APP_FIREFLY)
+#include "firefly_process_identity_policy.h"
+#endif
 #include "storage_service_enable_policy.h"
 #if defined (APP_MINIDLNA) || defined (APP_FIREFLY) || defined (APP_TRMD) || defined (APP_ARIA)
 #include "storage_daemon_support_policy.h"
@@ -178,6 +181,148 @@ storage_daemon_presence(const char *daemon, int *scan_error)
 	return presence;
 }
 
+#if defined (APP_FIREFLY)
+/*
+ * The shared inventory matches comm/argv, which are caller-controlled. Bind
+ * Firefly lifecycle decisions to the installed executable inode too.
+ */
+static enum process_presence
+storage_firefly_daemon_presence(int *scan_error)
+{
+    const char *daemon_path = "/usr/bin/mt-daapd";
+    struct process_snapshot snapshot;
+    struct stat daemon_status, process_status;
+    enum process_presence state;
+    size_t i;
+    int error = 0;
+    int matched = 0;
+
+    state = process_inventory_scan("mt-daapd", &snapshot);
+    if (state == PROCESS_PRESENCE_ABSENT) {
+        process_snapshot_release(&snapshot);
+        if (scan_error)
+            *scan_error = 0;
+        errno = 0;
+        return PROCESS_PRESENCE_ABSENT;
+    }
+    if (state != PROCESS_PRESENCE_RUNNING) {
+        error = snapshot.error > 0 ? snapshot.error : EIO;
+        goto unknown;
+    }
+    if (stat(daemon_path, &daemon_status) != 0) {
+        error = errno ? errno : EIO;
+        goto unknown;
+    }
+    if (!S_ISREG(daemon_status.st_mode)) {
+        error = EPROTO;
+        goto unknown;
+    }
+
+    for (i = 0; i < snapshot.count; i++) {
+        char process_exe[64];
+        int path_length;
+        int executable_match;
+
+        state = process_identity_validate("mt-daapd", &snapshot.items[i]);
+        if (state == PROCESS_PRESENCE_ABSENT)
+            continue;
+        if (state != PROCESS_PRESENCE_RUNNING) {
+            error = errno ? errno : EIO;
+            goto unknown;
+        }
+        path_length = snprintf(process_exe, sizeof(process_exe),
+                               "/proc/%ld/exe", (long)snapshot.items[i].pid);
+        if (path_length < 0 || path_length >= (int)sizeof(process_exe)) {
+            error = ENAMETOOLONG;
+            goto unknown;
+        }
+        if (stat(process_exe, &process_status) != 0) {
+            int stat_error = errno ? errno : EIO;
+            state = process_identity_validate("mt-daapd", &snapshot.items[i]);
+            if (state == PROCESS_PRESENCE_ABSENT)
+                continue;
+            error = state == PROCESS_PRESENCE_UNKNOWN ?
+                (errno ? errno : EIO) : stat_error;
+            goto unknown;
+        }
+
+        executable_match = firefly_process_executable_identity_matches(
+            &daemon_status, &process_status);
+        if (executable_match != 1) {
+            int match_error = errno ? errno : ESTALE;
+            state = process_identity_validate("mt-daapd", &snapshot.items[i]);
+            if (state == PROCESS_PRESENCE_ABSENT)
+                continue;
+            error = state == PROCESS_PRESENCE_UNKNOWN ?
+                (errno ? errno : EIO) : match_error;
+            goto unknown;
+        }
+
+        /* Recheck the PID generation after resolving /proc/PID/exe. */
+        state = process_identity_validate("mt-daapd", &snapshot.items[i]);
+        if (state == PROCESS_PRESENCE_ABSENT)
+            continue;
+        if (state != PROCESS_PRESENCE_RUNNING) {
+            error = errno ? errno : EIO;
+            goto unknown;
+        }
+        if (stat(process_exe, &process_status) != 0) {
+            error = errno ? errno : EIO;
+            goto unknown;
+        }
+        executable_match = firefly_process_executable_identity_matches(
+            &daemon_status, &process_status);
+        if (executable_match != 1) {
+            error = errno ? errno : ESTALE;
+            goto unknown;
+        }
+        matched = 1;
+    }
+
+    process_snapshot_release(&snapshot);
+    if (scan_error)
+        *scan_error = 0;
+    errno = 0;
+    return matched ? PROCESS_PRESENCE_RUNNING : PROCESS_PRESENCE_ABSENT;
+
+unknown:
+    process_snapshot_release(&snapshot);
+    if (error <= 0)
+        error = EIO;
+    if (scan_error)
+        *scan_error = error;
+    errno = error;
+    return PROCESS_PRESENCE_UNKNOWN;
+}
+
+/* Firefly -k validates its PID-file owner executable and start time. */
+static int
+storage_wait_for_firefly_daemon_absence(void)
+{
+    unsigned int attempt;
+
+    for (attempt = 0; attempt < 50U; attempt++) {
+        enum process_presence presence =
+            storage_firefly_daemon_presence(NULL);
+        if (presence == PROCESS_PRESENCE_ABSENT)
+            return 0;
+        if (presence != PROCESS_PRESENCE_RUNNING) {
+            if (errno <= 0)
+                errno = EIO;
+            return -1;
+        }
+        if (attempt + 1U < 50U &&
+            service_wait_microseconds(100000U) != 0) {
+            if (errno <= 0)
+                errno = EIO;
+            return -1;
+        }
+    }
+    errno = ETIMEDOUT;
+    return -1;
+}
+#endif
+
 /*
  * Launcher exit status and daemon presence are separate postconditions:
  * scripts may fail, and a successful launcher can exit before/without a
@@ -219,6 +364,10 @@ static int
 storage_daemon_wait_is_running(void *context, const char *daemon)
 {
 	(void)context;
+#if defined (APP_FIREFLY)
+	if (daemon && !strcmp(daemon, "mt-daapd"))
+		return storage_firefly_daemon_presence(NULL);
+#endif
 	return storage_daemon_presence(daemon, NULL);
 }
 
@@ -4224,13 +4373,12 @@ int is_itunes_support(void)
 
 int is_itunes_run(void)
 {
-	return storage_daemon_presence("mt-daapd", NULL);
+	return storage_firefly_daemon_presence(NULL);
 }
 
 static int
 stop_itunes_locked(void)
 {
-	char *svcs[] = { "mt-daapd", NULL };
 	enum process_presence process_state;
 	int command_status, command_errno, final_state, probe_errno;
 
@@ -4241,14 +4389,27 @@ stop_itunes_locked(void)
 		if (errno <= 0)
 			errno = EIO;
 		logmessage("Firefly",
-			   "refusing name-wide stop because daemon presence is unknown (status=%d)",
+			   "refusing PID-file stop because daemon executable identity is unknown (status=%d)",
 			   errno);
 		return -1;
 	}
 
+	/*
+	 * mt-daapd -k validates the PID-file owner executable and start time
+	 * before sending SIGTERM. Never signal by a caller-controlled process name.
+	 * A bounded wait allows the database to close without SIGKILL escalation.
+	 */
 	errno = 0;
-	command_status = kill_services(svcs, 5, 1);
-	command_errno = rc_service_stop_failure_errno(command_status, errno);
+	command_status = eval("/usr/bin/mt-daapd", "-k");
+	command_errno = errno;
+	if (command_status == 0) {
+		errno = 0;
+		if (storage_wait_for_firefly_daemon_absence() != 0) {
+			command_status = -1;
+			command_errno = errno ? errno : EIO;
+		}
+	}
+	command_errno = rc_service_stop_failure_errno(command_status, command_errno);
 	errno = 0;
 	final_state = is_itunes_run();
 	probe_errno = errno;
@@ -4258,7 +4419,6 @@ stop_itunes_locked(void)
 		logmessage("Firefly", "daemon did not stop cleanly or process state is unknown");
 		return -1;
 	}
-
 	return 0;
 }
 

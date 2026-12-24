@@ -10,6 +10,9 @@ POLICY = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/firefly_pidfile_policy.h")
 TEST = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_pidfile_policy.c").read_text()
 SIGNAL_POLICY = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/firefly_signal_policy.h").read_text()
 SIGNAL_TEST = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_signal_policy.c").read_text()
+SERVICES_STOR = (ROOT / "trunk/user/rc/src/services_stor.c").read_text()
+RC_IDENTITY_POLICY = (ROOT / "trunk/user/rc/src/firefly_process_identity_policy.h").read_text()
+RC_IDENTITY_TEST = (ROOT / "trunk/user/rc/src/tests/firefly_process_identity_policy.c").read_text()
 
 
 def body(text: str, signature: str) -> str:
@@ -145,3 +148,34 @@ stop_block = MAIN[stop_start:stop_end]
 assert "exit(os_signal_server(S_STOP) ? EXIT_SUCCESS : EXIT_FAILURE);" in stop_block
 assert "exit(0)" not in stop_block
 print("Firefly PID-file read/write, startup and stop CLI status contracts: PASS")
+
+# Bind Firefly's RC process observation to the installed executable inode.
+firefly_presence = body(SERVICES_STOR, "storage_firefly_daemon_presence(")
+assert 'process_inventory_scan("mt-daapd", &snapshot)' in firefly_presence
+assert 'stat(daemon_path, &daemon_status)' in firefly_presence
+assert '"/usr/bin/mt-daapd"' in firefly_presence
+assert '"/proc/%ld/exe"' in firefly_presence
+assert firefly_presence.count('process_identity_validate("mt-daapd", &snapshot.items[i])') >= 3
+assert firefly_presence.count("firefly_process_executable_identity_matches(") >= 2
+assert "PROCESS_PRESENCE_UNKNOWN" in firefly_presence
+assert "process_snapshot_release(&snapshot)" in firefly_presence
+assert '#include "firefly_process_identity_policy.h"' in SERVICES_STOR
+assert "firefly_process_executable_identity_matches(" in RC_IDENTITY_POLICY
+assert "Firefly executable inode identity policy regression: PASS" in RC_IDENTITY_TEST
+wait_presence = body(SERVICES_STOR, "storage_daemon_wait_is_running(")
+assert 'strcmp(daemon, "mt-daapd")' in wait_presence
+assert "storage_firefly_daemon_presence(NULL)" in wait_presence
+itunes_presence = body(SERVICES_STOR, "int is_itunes_run(void)")
+assert "storage_firefly_daemon_presence(NULL)" in itunes_presence
+firefly_stop = body(SERVICES_STOR, "stop_itunes_locked(")
+assert 'eval("/usr/bin/mt-daapd", "-k")' in firefly_stop
+assert "storage_wait_for_firefly_daemon_absence()" in firefly_stop
+assert "kill_services(" not in firefly_stop
+assert "SIGKILL" not in firefly_stop
+absence_wait = body(SERVICES_STOR, "storage_wait_for_firefly_daemon_absence(")
+assert "attempt < 50U" in absence_wait
+assert "service_wait_microseconds(100000U)" in absence_wait
+assert "ETIMEDOUT" in absence_wait
+assert "mt-daapd -k" in firefly_stop
+assert "exit(os_signal_server(S_STOP) ? EXIT_SUCCESS : EXIT_FAILURE);" in stop_block
+print("Firefly RC executable-bound presence and pidfile-authorized graceful stop contract: PASS")
