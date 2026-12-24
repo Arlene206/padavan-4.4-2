@@ -1,3 +1,11 @@
+## 2026-12-24 — Align process lifecycle integration checker with wireless first-error order
+
+- Exact-head process lifecycle run `51489148141` on `24527603764b632e3861c122d00e9b82beb43ca0` completed FAIL at step 126, `Verify shared-library and RC integration boundaries`. The log shows all prior compilation/sanitizer and integration checks passed, including the process inventory contracts, PID-file lifecycle, WAN/PPP teardown, AP rollback, VPN, DHCP identity, DNS resolver and WAN tri-state checks. The only traceback was `scripts/check_process_lifecycle_integration.py:2360`: a cross-service checker still searched for the old `wireless_radio_restart_status(isolation_status, restart_status)` return expression after the production code had correctly changed both bands to preserve the earlier marker `restart_status`.
+- Updated that checker to require `wireless_radio_restart_status(restart_status, isolation_status)`. The IAPP failure is still first merged into the accumulated later-isolation status; the final return now correctly keeps an earlier reload-marker error ahead of it.
+- Base main SHA: `24527603764b632e3861c122d00e9b82beb43ca0`. Checker, dev log and handoff are a single atomic checkpoint. Fresh exact-SHA process lifecycle Actions required; no firmware or hardware validation claimed.
+
+---
+
 ## 2026-12-24 — Update guest-isolation source checker for chronological restart status
 
 - Exact-SHA Actions for `07d86f1cafc48fa5c847248b705fe7db38bd6e96`: `Wireless restart NVRAM marker failure regression` run `51488965086` reached the source-order checker after the unit test and WISP identity step both passed. `HTTPD Authentication and Security Regression` run `51488965133` passed its previously failing step 11 (wireless config/restart cross-contract) and was still progressing through later checks.

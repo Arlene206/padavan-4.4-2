@@ -15,35 +15,34 @@ For each logical task, create all changed blobs, one complete Git tree, and one 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main SHA: `07d86f1cafc48fa5c847248b705fe7db38bd6e96` — `test(wireless): align first-error cross-workflow contract`.
+- Parent main SHA before this checker correction: `24527603764b632e3861c122d00e9b82beb43ca0` — `test(wireless): align guest isolation restart order contract`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- MiniUPnP pinhole atomic refresh host regression L2 PASS on `9608996bad263381d7ab0c5b058f16dc2befb508`, run `51488074039`; MIPS/TRX L3 and physical router L4 not verified.
-- Wireless production source commit `de9acee84dbf67573f4be73d7ca2d29bfd327f33` preserves marker error ahead of later isolation/WAN/IAPP status on both bands. Commit `270798d019448ab60f10c0d9750ce282d735c7fa` corrected the radio policy regression to model helper normalization vs accumulated isolation errno. Commit `07d86f1cafc48fa5c847248b705fe7db38bd6e96` updated the HTTPD cross-workflow assertion.
-- On `07d86f1...`, marker run `51488965086` passed its restart-marker policy test and AP-client WISP identity regression, then reached the source contract. Radio-state run `51488965061` passed the compiled radio/interface policy executable and preceding checks, then failed at `scripts/check_guest_lan_isolation_status.py:511` because that checker still expected the old reverse merge. This checkpoint corrects the stale assertion.
-- HTTPD run `51488965133` passed step 11 `Verify wireless configuration files publish atomically` after its contract was corrected, and was still running later checks at last observation.
+- MiniUPnP IPv6 pinhole refresh L2 host regression PASS on `9608996bad263381d7ab0c5b058f16dc2befb508`, run `51488074039`; MIPS/TRX L3 and physical-router L4 not verified.
+- Wireless restart production fix `de9acee84dbf67573f4be73d7ca2d29bfd327f33` changed both normal final returns to `wireless_radio_restart_status(restart_status, isolation_status)`. Exact SHA `2452760...` wireless radio-state run `51489148161` and HTTPD security run `51489148251` passed.
+- Process lifecycle run `51489148141` on `2452760...` passed its earlier host build, sanitizer and integration checks, then failed only at step 126 `Verify shared-library and RC integration boundaries`. Job `159120351418` traceback identified stale return-order assertion at `scripts/check_process_lifecycle_integration.py:2360`. This commit updates that assertion to the current chronological first-error contract. Re-run on the new main SHA.
+- AI handoff contract, select-descriptor, SSDP bounds/framing, NFQUEUE, UDP receive, network/lease, options parser, and 802.1x regressions passed on `2452760...`.
 
 ## Active task
 
-Validate exact-head wireless marker, radio state, and HTTPD security workflows after the guest-isolation checker correction. Inspect exact job logs for any further failures. If all relevant checks pass, move to a new P1 service lifecycle/network task and avoid reopening setsid, PCP or pinhole work.
+Validate the latest checker correction with exact-head `Process inventory and lifecycle fail-closed regression`. Its failed predecessor passed all earlier executable tests and integration checks; only the stale cross-workflow wireless return-order assertion failed. If the new run passes, continue to a distinct P1 network/WAN lifecycle issue. Do not re-open PID 1 setsid, PCP, pinhole, or the wireless fix without new evidence.
 
 ## Regression and verification entry points
 
-- `trunk/user/rc/src/net_wifi.c` — final restart status merge preserves marker status first.
-- `trunk/user/rc/src/tests/wireless_radio_policy.c` — chronological status merge regression with actual helper normalization.
-- `scripts/check_guest_lan_isolation_status.py` — now checks the same production argument order.
-- `.github/workflows/wireless-restart-marker.yml` — restart marker policy and source contract.
-- `.github/workflows/wireless-radio-state.yml` — radio/interface tests and guest-isolation source regression.
-- `.github/workflows/httpd-security.yml` — shared wireless config/restart integration contract.
+- `scripts/check_process_lifecycle_integration.py` — now expects early reload-marker status before later accumulated wireless isolation/IAPP status.
+- `trunk/user/rc/src/tests/wireless_radio_policy.c` — marker first-error semantics.
+- `.github/workflows/process-lifecycle-regression.yml` — full source integration and host sanitizer suite.
+- `.github/workflows/wireless-radio-state.yml` — exact radio regression.
+- `.github/workflows/httpd-security.yml` — cross-module wireless config/restart contract.
 
 ## Verification boundary
 
-- Only exact live-main Actions validate a checkpoint.
-- Parent `07d86f1...` marker policy/unit + WISP identity succeeded; radio-state policy executable and preceding checks succeeded but its source checker failed. HTTPD wireless atomic-config step passed but later job steps were pending; no full HTTPD PASS claim.
-- No MIPS firmware/TRX or physical router validation has been run for the wireless changes.
+- Only push-triggered Actions attached to the exact live `main` SHA validate this checkpoint.
+- Process lifecycle predecessor `2452760...` failed only at its stale integration assertion; don't describe that run as PASS. The corrected checker is not validated until the new exact-head run passes.
+- No MIPS firmware/TRX or live-router validation is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch current `main` and inspect its exact push Actions for `Wireless restart NVRAM marker failure regression`, `Wireless radio state regression`, and `HTTPD Authentication and Security Regression`. Fix exact source-contract failures from logs. After all relevant checks pass, continue a distinct P1 service-lifecycle/network defect.
+Fetch live `main` and inspect the push-triggered Process inventory/lifecycle job. Confirm step 126 integration checks now pass. On PASS, continue with one distinct P1 WAN/network caller-backed issue; do not repeat completed setsid, PCP, pinhole, or wireless status-order audits.
 
 ## Mandatory handoff checkpoint
 
