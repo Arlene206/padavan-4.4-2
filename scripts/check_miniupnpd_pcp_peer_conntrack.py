@@ -174,7 +174,7 @@ assert ENDPOINT_POLICY.count("if (translated_port == 0)") == 2
 assert "source4->sin_addr.s_addr == INADDR_ANY" in ENDPOINT_POLICY
 assert "IN6_IS_ADDR_UNSPECIFIED(&source6->sin6_addr)" in ENDPOINT_POLICY
 assert "miniupnpd_pcp_peer_ipv4_address_is_usable" in ENDPOINT_POLICY
-assert "IN_LOOPBACK(host_address)" in ENDPOINT_POLICY
+assert "(host_address & 0xff000000U) == 0x7f000000U" in ENDPOINT_POLICY
 assert "IN_MULTICAST(host_address)" in ENDPOINT_POLICY
 assert "INADDR_BROADCAST" in ENDPOINT_POLICY
 assert "test_pcp_peer_ipv4_remote_address_validation" in ENDPOINT_TEST

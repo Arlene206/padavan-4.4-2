@@ -39,7 +39,7 @@ miniupnpd_pcp_peer_ipv4_address_is_usable(uint32_t address)
 	uint32_t host_address = ntohl(address);
 
 	if ((host_address & 0xff000000U) == 0x00000000U || /* this network */
-	    IN_LOOPBACK(host_address) ||
+	    ((host_address & 0xff000000U) == 0x7f000000U) ||
 	    IN_MULTICAST(host_address) ||
 	    host_address == INADDR_BROADCAST ||
 	    (host_address & 0xf0000000U) == 0xf0000000U) /* reserved class E */
