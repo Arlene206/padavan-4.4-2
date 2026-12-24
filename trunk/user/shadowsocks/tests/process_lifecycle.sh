@@ -124,15 +124,19 @@ printf '4247\n' > "$chinadns_pids_tmp"
 if ! mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"; then
 	exit 1
 fi
-if ! mv "$chinadns_state_tmp" "$PROCESS_STATE_DIR/chinadns-ng"; then
+# Procfs identity must be complete before the state file that pidof uses as
+# the mock readiness marker; publishing the marker last prevents early return.
+if ! mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"; then
 	rm -f "$PROCESS_STATE_DIR/chinadns-ng.pids"
 	exit 1
 fi
-if ! mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"; then
-	rm -f "$PROCESS_STATE_DIR/chinadns-ng" "$PROCESS_STATE_DIR/chinadns-ng.pids"
+if ! mv "$chinadns_state_tmp" "$PROCESS_STATE_DIR/chinadns-ng"; then
+	rm -rf "$SS_PROC_ROOT/4247"
+	rm -f "$PROCESS_STATE_DIR/chinadns-ng.pids"
 	exit 1
 fi
 trap - EXIT
+: > "$PROCESS_STATE_DIR/chinadns_complete"
 exit 0
 EOF
 
@@ -356,15 +360,25 @@ chinadns_state_publish_line=$(grep -nF 'mv "$chinadns_state_tmp" "$PROCESS_STATE
 chinadns_proc_publish_line=$(grep -nF 'mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"' "$0" | sed -n '1s/:.*//p')
 [ -n "$chinadns_proc_publish_line" ] && [ -n "$chinadns_pids_publish_line" ] &&
 [ -n "$chinadns_state_publish_line" ] &&
-[ "$chinadns_pids_publish_line" -lt "$chinadns_state_publish_line" ] &&
-[ "$chinadns_state_publish_line" -lt "$chinadns_proc_publish_line" ] ||
-  fail "ChinaDNS procfs identity must be published only after PID and state markers"
+[ "$chinadns_pids_publish_line" -lt "$chinadns_proc_publish_line" ] &&
+[ "$chinadns_proc_publish_line" -lt "$chinadns_state_publish_line" ] ||
+  fail "ChinaDNS state readiness marker must follow PID and procfs identity publication"
 expect_status() {
 	expected=$1
 	label=$2
 	shift 2
 	if "$@"; then actual=0; else actual=$?; fi
 	[ "$actual" -eq "$expected" ] || fail "$label status=$actual expected=$expected"
+}
+
+wait_for_chinadns_mock_completion() {
+	chinadns_wait_attempt=0
+	while [ "$chinadns_wait_attempt" -lt 50 ]; do
+		[ -f "$PROCESS_STATE_DIR/chinadns_complete" ] && return 0
+		sleep 0.1 || return $?
+		chinadns_wait_attempt=$((chinadns_wait_attempt + 1))
+	done
+	return 1
 }
 
 
@@ -902,6 +916,7 @@ rm -f "$PROCESS_STATE_DIR/ipt2socks" "$PROCESS_STATE_DIR/ipt2socks.pids"
 rm -f "$PROCESS_STATE_DIR/chinadns-ng" "$PROCESS_STATE_DIR/chinadns-ng.pids" "$PROCESS_STATE_DIR/chinadns_launches" "$PROCESS_STATE_DIR/pidof_unknown"
 CHINADNS_START_MODE=ready
 export CHINADNS_START_MODE
+rm -f "$PROCESS_STATE_DIR/chinadns_complete"
 expect_status 1 "ChinaDNS-ng rejects empty upstream" ss_start_chinadns_daemon "" ""
 [ ! -s "$PROCESS_STATE_DIR/chinadns_launches" ] || fail "empty ChinaDNS upstream launched a child"
 
@@ -918,7 +933,12 @@ reset_proc_fixture
 	ss_start_chinadns_daemon "223.5.5.5" "" ||
 		fail "ChinaDNS-ng launch required optional command builtin"
 )
+wait_for_chinadns_mock_completion ||
+	fail "ChinaDNS-ng mock did not finish publishing its readiness fixture"
 [ -f "$PROCESS_STATE_DIR/chinadns-ng" ] || fail "ChinaDNS-ng child was not observed"
+[ -d "$SS_PROC_ROOT/4247" ] || fail "ChinaDNS-ng readiness preceded complete procfs publication"
+[ "$(cat "$PROCESS_STATE_DIR/chinadns-ng.pids")" = "4247" ] ||
+	fail "ChinaDNS-ng readiness omitted its PID fixture"
 [ "$(wc -l < "$PROCESS_STATE_DIR/chinadns_launches")" -eq 1 ] || fail "ChinaDNS-ng was not launched exactly once"
 CHINADNS_START_MODE=fail
 expect_status 0 "ChinaDNS-ng duplicate startup is idempotent" ss_start_chinadns_daemon "223.5.5.5" ""
@@ -926,11 +946,15 @@ expect_status 0 "ChinaDNS-ng duplicate startup is idempotent" ss_start_chinadns_
 rm -f "$PROCESS_STATE_DIR/chinadns-ng" "$PROCESS_STATE_DIR/chinadns-ng.pids"
 rm -rf "$SS_PROC_ROOT/4247"
 CHINADNS_START_MODE=fail
+rm -f "$PROCESS_STATE_DIR/chinadns_complete"
 expect_status 1 "ChinaDNS-ng immediate child exit" ss_start_chinadns_daemon "223.5.5.5" ""
 [ ! -f "$PROCESS_STATE_DIR/chinadns-ng" ] || fail "failed ChinaDNS-ng child was reported as running"
 CHINADNS_START_MODE=unknown
+rm -f "$PROCESS_STATE_DIR/chinadns_complete"
 expect_status 2 "ChinaDNS-ng UNKNOWN startup inventory" ss_start_chinadns_daemon "223.5.5.5" ""
-rm -f "$PROCESS_STATE_DIR/pidof_unknown" "$PROCESS_STATE_DIR/chinadns-ng" "$PROCESS_STATE_DIR/chinadns-ng.pids"
+wait_for_chinadns_mock_completion ||
+	fail "ChinaDNS-ng UNKNOWN mock continued writing fixture after cleanup"
+rm -f "$PROCESS_STATE_DIR/pidof_unknown" "$PROCESS_STATE_DIR/chinadns-ng" "$PROCESS_STATE_DIR/chinadns-ng.pids" "$PROCESS_STATE_DIR/chinadns_complete"
 
 # dnsmasq config is staged, validated and atomically published before service restart.
 dnsmasq_config="$TMP_DIR/dnsmasq.conf"
