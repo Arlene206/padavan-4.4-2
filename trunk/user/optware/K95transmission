@@ -84,11 +84,14 @@ func_start()
 		$SVC_PATH -a "$RPC_ACL" -g "$DIR_CONF" -w "$DIR_DL1" -e ${DIR_LOG}/${SVC_NAME} -x /var/run/${SVC_NAME}.pid
 	fi
 	
-	if [ $? -eq 0 ] ; then
+	start_status=$?
+	if [ "$start_status" -eq 0 ] ; then
 		echo "[  OK  ]"
-	else
-		echo "[FAILED]"
+		return 0
 	fi
+
+	echo "[FAILED]"
+	return "$start_status"
 }
 
 func_stop()

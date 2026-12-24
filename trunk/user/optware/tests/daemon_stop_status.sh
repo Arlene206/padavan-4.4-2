@@ -112,7 +112,76 @@ start'
 
 run_service "$repo_root/trunk/user/optware/K95aria2" "Aria2" "aria2c" 10
 run_service "$repo_root/trunk/user/optware/K95transmission" "transmission-daemon" "transmission-daemon" 20
+run_start_status()
+{
+    service_file=$1
+    service_name=$2
+    binary_name=$3
+    download_path=$4
+
+    (
+        pidof()
+        {
+            return 1
+        }
+        grep()
+        {
+            return 0
+        }
+
+        mkdir -p "$tmp/media/AiDisk_a1/$download_path" "$tmp/bin"
+        sed -n '/^func_start()/,/^}/p' "$service_file" |
+            sed \
+                -e "s|/media/AiDisk_|$tmp/media/AiDisk_|g" \
+                -e "s|/sbin/start-stop-daemon|$tmp/bin/start-stop-daemon.disabled|g" \
+                -e "s|/opt/home/nobody|$tmp/home/nobody|g" \
+                -e "s|/opt/var/log|$tmp/log|g" \
+                -e "s|/opt/share/transmission/web|$tmp/share/transmission/web|g" \
+                > "$tmp/func_start.sh"
+        . "$tmp/func_start.sh"
+
+        SVC_NAME=$service_name
+        SVC_PATH="$tmp/bin/$binary_name"
+        DIR_CONF="$tmp/$binary_name-conf"
+        REL_DLPATH=$download_path
+        SVC_ROOT=1
+        SVC_PRIORITY=3
+        RPC_ACL="127.0.0.1"
+
+        cat > "$SVC_PATH" <<'LAUNCHER'
+#!/bin/sh
+exit "$PL_START_STATUS"
+LAUNCHER
+        chmod 755 "$SVC_PATH"
+
+        for PL_START_STATUS in 0 23; do
+            export PL_START_STATUS
+            if output=$(func_start); then
+                actual=0
+            else
+                actual=$?
+            fi
+            [ "$actual" -eq "$PL_START_STATUS" ] ||
+                fail "$service_name start returned $actual for launcher status $PL_START_STATUS"
+            if [ "$PL_START_STATUS" -eq 0 ]; then
+                case "$output" in
+                    *"[  OK  ]"*) ;;
+                    *) fail "$service_name omitted successful start output" ;;
+                esac
+            else
+                case "$output" in
+                    *"[FAILED]"*) ;;
+                    *) fail "$service_name hid its launcher failure" ;;
+                esac
+            fi
+        done
+    ) || fail "$service_name start status regression failed"
+}
+
+run_start_status "$repo_root/trunk/user/optware/K95aria2" "Aria2" "aria2c" "share/Download/Complete"
+run_start_status "$repo_root/trunk/user/optware/K95transmission" "transmission-daemon" "transmission-daemon" "share/Download"
+
 run_restart_guard "$repo_root/trunk/user/optware/K95aria2" "Aria2"
 run_restart_guard "$repo_root/trunk/user/optware/K95transmission" "transmission-daemon"
 
-echo "Optware daemon stop and restart postconditions: PASS"
+echo "Optware daemon start, stop and restart postconditions: PASS"

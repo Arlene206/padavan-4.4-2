@@ -119,11 +119,14 @@ EOF
 	else
 		$SVC_PATH -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST"
 	fi
-	if [ $? -eq 0 ] ; then
+	start_status=$?
+	if [ "$start_status" -eq 0 ] ; then
 		echo "[  OK  ]"
-	else
-		echo "[FAILED]"
+		return 0
 	fi
+
+	echo "[FAILED]"
+	return "$start_status"
 }
 
 func_stop()
