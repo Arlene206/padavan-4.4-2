@@ -876,6 +876,11 @@ test_lan_interface_bound_services_require_confirmed_readiness(void)
 	assert(rc_lan_interface_bound_services_start_allowed(EIO) == 0);
 	assert(rc_lan_interface_bound_services_start_allowed(EBUSY) == 0);
 	assert(rc_lan_interface_bound_services_start_allowed(-1) == 0);
+	assert(rc_lan_interface_bound_service_start_error(0) == 0);
+	assert(rc_lan_interface_bound_service_start_error(EIO) == EIO);
+	assert(rc_lan_interface_bound_service_start_error(EBUSY) == EBUSY);
+	assert(rc_lan_interface_bound_service_start_error(-1) == EIO);
+	assert(rc_lan_interface_bound_service_start_error(-EBUSY) == EIO);
 }
 
 static void

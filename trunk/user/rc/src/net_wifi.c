@@ -28,6 +28,7 @@
 #include <time.h>
 
 #include "rc.h"
+#include "bridge_init_policy.h"
 #include "process_inventory.h"
 #include "wireless_restart_policy.h"
 #include "wireless_radio_policy.h"
@@ -3894,6 +3895,18 @@ start_8021x_wl(void)
 			return auth_mode_status;
 		}
 		if (requires_8021x) {
+			int bridge_readiness_status = lan_interface_readiness_status();
+			int bridge_start_error =
+				rc_lan_interface_bound_service_start_error(
+					bridge_readiness_status);
+
+			if (bridge_start_error != 0) {
+				errno = bridge_start_error;
+				logmessage(LOGNAME,
+					   "5GHz 802.1X authenticator startup refused: br0 readiness is not confirmed (status=%d)",
+					   bridge_start_error);
+				return bridge_start_error;
+			}
 			start_status = eval("rt2860apd", "-i", IFNAME_5G_MAIN);
 			if (start_status != 0)
 				logmessage(LOGNAME, "802.1X 5GHz authenticator launch failed (status=%d)", start_status);
@@ -4033,6 +4046,18 @@ start_8021x_rt(void)
 			return auth_mode_status;
 		}
 		if (requires_8021x) {
+			int bridge_readiness_status = lan_interface_readiness_status();
+			int bridge_start_error =
+				rc_lan_interface_bound_service_start_error(
+					bridge_readiness_status);
+
+			if (bridge_start_error != 0) {
+				errno = bridge_start_error;
+				logmessage(LOGNAME,
+					   "2.4GHz 802.1X authenticator startup refused: br0 readiness is not confirmed (status=%d)",
+					   bridge_start_error);
+				return bridge_start_error;
+			}
 			start_status = eval("rtinicapd", "-i", IFNAME_2G_MAIN);
 			if (start_status != 0)
 				logmessage(LOGNAME, "802.1X 2.4GHz authenticator launch failed (status=%d)", start_status);

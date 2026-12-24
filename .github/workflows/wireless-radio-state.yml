@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/wireless-radio-state.yml"
       - "trunk/user/rc/src/net_wifi.c"
+      - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/btn_action.c"
       - "trunk/user/rc/src/wireless_guest_schedule_policy.h"
       - "trunk/user/rc/src/tests/wireless_guest_schedule_policy.c"
@@ -42,6 +43,7 @@ on:
     paths:
       - ".github/workflows/wireless-radio-state.yml"
       - "trunk/user/rc/src/net_wifi.c"
+      - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/btn_action.c"
       - "trunk/user/rc/src/wireless_guest_schedule_policy.h"
       - "trunk/user/rc/src/tests/wireless_guest_schedule_policy.c"
@@ -3324,4 +3326,53 @@ jobs:
           assert "*rollback_status=EINVAL;" in rollback
           assert "test_hw_nat_registration_failure_rolls_back_interface_activation" in tests
           print("HW NAT registration rollback/source contract: PASS")
+          PY
+
+      - name: Verify 802.1X authenticator launch requires confirmed br0 readiness
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/net_wifi.c").read_text()
+          policy = Path("trunk/user/rc/src/bridge_init_policy.h").read_text()
+
+          def body(signature):
+              start = source.rindex(signature)
+              brace = source.index("{", start)
+              depth = 0
+              for pos in range(brace, len(source)):
+                  if source[pos] == "{":
+                      depth += 1
+                  elif source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          assert "rc_lan_interface_bound_service_start_error" in policy
+          for signature, daemon, band in (
+              ("start_8021x_wl(void)", 'eval("rt2860apd", "-i", IFNAME_5G_MAIN)', "5GHz"),
+              ("start_8021x_rt(void)", 'eval("rtinicapd", "-i", IFNAME_2G_MAIN)', "2.4GHz"),
+          ):
+              function = "".join(body(signature).split())
+              auth_branch = function.index("if(requires_8021x){")
+              readiness = function.index(
+                  "intbridge_readiness_status=lan_interface_readiness_status();",
+                  auth_branch,
+              )
+              error = function.index(
+                  "rc_lan_interface_bound_service_start_error(bridge_readiness_status)",
+                  readiness,
+              )
+              reject = function.index("if(bridge_start_error!=0)", error)
+              errno_set = function.index("errno=bridge_start_error;", reject)
+              refused_log = function.index(
+                  "authenticatorstartuprefused:br0readinessisnotconfirmed",
+                  errno_set,
+              )
+              refused_return = function.index("returnbridge_start_error;", refused_log)
+              launch = function.index("".join(daemon.split()), refused_return)
+              assert auth_branch < readiness < error < reject < errno_set < refused_log < refused_return < launch, band
+              assert function.index("wireless_auth_mode_resolve_status(") < auth_branch, band
+          print("802.1X br0 readiness launch gate/source contract: PASS")
           PY

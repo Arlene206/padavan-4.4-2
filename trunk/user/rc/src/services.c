@@ -90,10 +90,9 @@ services_lan_bound_service_start_status(const char *service_name)
 	int readiness_status = lan_interface_readiness_status();
 	int status;
 
-	if (rc_lan_interface_bound_services_start_allowed(readiness_status))
+	status = rc_lan_interface_bound_service_start_error(readiness_status);
+	if (status == 0)
 		return 0;
-
-	status = readiness_status > 0 ? readiness_status : EIO;
 	errno = status;
 	logmessage(LOGNAME,
 		   "refusing %s startup because br0 readiness is not confirmed (status=%d)",

@@ -284,6 +284,15 @@ rc_lan_interface_bound_services_start_allowed(int readiness_status)
 	return readiness_status == 0;
 }
 
+/* Return a usable errno for any service whose configuration binds to br0. */
+static inline int
+rc_lan_interface_bound_service_start_error(int readiness_status)
+{
+	if (rc_lan_interface_bound_services_start_allowed(readiness_status))
+		return 0;
+	return readiness_status > 0 ? readiness_status : EIO;
+}
+
 static inline int
 rc_bridge_init_bridge_up_block_status(int required_setup_status, int wait_status)
 {
