@@ -1,3 +1,8 @@
+## 2026-12-24 — Pin aggregate watchcat presence fixtures to procfs identity
+
+- The first exact-SHA run of the new script-identity gate correctly made the aggregate firmware-update presence check reject its old state-file-only ss-monitor fixture. The separate watchcat startup tests already published full process identity; the aggregate fixture and UNKNOWN case still modeled only pgrep state.
+- Updated aggregate service-presence fixtures to publish a verified shell/script PID generation for RUNNING and a same-argv shell with unavailable executable identity for UNKNOWN. This keeps the test aligned with the new fail-closed runtime contract.
+
 ## 2026-12-24 — Verify ss-monitor script identity before idempotent start
 
 - `start_watchcat()` used `pgrep -f /usr/bin/ss-monitor` counts to skip duplicate launch and declare readiness. A shell whose later argument merely mentioned that path could therefore be counted as the monitor, although the existing stop path correctly required the path as the shell's actual script argument.

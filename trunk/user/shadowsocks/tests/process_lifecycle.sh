@@ -1108,17 +1108,21 @@ rm -f "$PROCESS_STATE_DIR/ssr-redir" "$PROCESS_STATE_DIR/ssr-redir.pids"
 
 : > "$PROCESS_STATE_DIR/monitor"
 printf '5301\n' > "$PROCESS_STATE_DIR/monitor.pids"
+add_stop_proc_fixture 5301 sh /bin/sh /bin/busybox exit_on_term 4101 /usr/bin/ss-monitor
 expect_status 0 "active ss-monitor makes Shadowsocks present" ss_service_presence
 rm -f "$PROCESS_STATE_DIR/monitor" "$PROCESS_STATE_DIR/monitor.pids"
+rm -rf "$SS_PROC_ROOT/5301"
 
 : > "$PROCESS_STATE_DIR/pidof_unknown"
 expect_status 2 "unknown daemon inventory poisons Shadowsocks state" ss_service_presence
 rm -f "$PROCESS_STATE_DIR/pidof_unknown"
 : > "$PROCESS_STATE_DIR/ssr-redir"
 printf '5302\n' > "$PROCESS_STATE_DIR/ssr-redir.pids"
-: > "$PROCESS_STATE_DIR/pgrep_unknown"
+reset_proc_fixture
+add_proc_fixture 5302 sh /bin/sh /usr/bin/ss-monitor
 expect_status 2 "unknown monitor inventory poisons visible daemon state" ss_service_presence
-rm -f "$PROCESS_STATE_DIR/pgrep_unknown" "$PROCESS_STATE_DIR/ssr-redir" "$PROCESS_STATE_DIR/ssr-redir.pids"
+rm -f "$PROCESS_STATE_DIR/ssr-redir" "$PROCESS_STATE_DIR/ssr-redir.pids"
+reset_proc_fixture
 echo "Shadowsocks aggregate process-presence regression: PASS"
 
 echo "Shadowsocks process lifecycle regression: PASS"
