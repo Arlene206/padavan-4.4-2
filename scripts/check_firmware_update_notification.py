@@ -401,6 +401,9 @@ assert "PROCESS_PRESENCE_RUNNING" in usb_presence
 assert "PROCESS_PRESENCE_ABSENT" in usb_presence
 assert "scan_error" in usb_presence
 usb_group_presence = block(usb_source, "usb_printer_daemon_group_presence_status(")
+assert "\nint\nusb_printer_daemon_group_presence_status(int *presence_out)" in usb_source
+assert "static int\nusb_printer_daemon_group_presence_status(" not in usb_source
+assert "int usb_printer_daemon_group_presence_status(int *presence_out);" in rc_header
 assert "usb_printer_lifecycle_lock_acquire()" in usb_group_presence
 assert "usb_printer_daemon_presence_status(" in usb_group_presence
 assert "usb_printer_lifecycle_finish(" in usb_group_presence

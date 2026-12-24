@@ -1064,8 +1064,8 @@ usb_printer_lifecycle_finish(int lock_fd, int operation_status)
 	return 0;
 }
 
-static int
-usb_printer_daemon_group_presence_status(enum process_presence *presence_out)
+int
+usb_printer_daemon_group_presence_status(int *presence_out)
 {
 	static const char *const process_names[] = {
 #if defined(SRV_U2EC)
@@ -1085,7 +1085,7 @@ usb_printer_daemon_group_presence_status(enum process_presence *presence_out)
 		errno = EINVAL;
 		return EINVAL;
 	}
-	*presence_out = PROCESS_PRESENCE_UNKNOWN;
+	*presence_out = (int)PROCESS_PRESENCE_UNKNOWN;
 	lock_fd = usb_printer_lifecycle_lock_acquire();
 	if (lock_fd < 0)
 		return errno > 0 ? errno : EIO;
@@ -1105,8 +1105,8 @@ usb_printer_daemon_group_presence_status(enum process_presence *presence_out)
 			any_running = 1;
 	}
 	if (status == 0)
-		*presence_out = any_running ?
-			PROCESS_PRESENCE_RUNNING : PROCESS_PRESENCE_ABSENT;
+		*presence_out = (int)(any_running ?
+			PROCESS_PRESENCE_RUNNING : PROCESS_PRESENCE_ABSENT);
 
 	return usb_printer_lifecycle_finish(lock_fd, status);
 }

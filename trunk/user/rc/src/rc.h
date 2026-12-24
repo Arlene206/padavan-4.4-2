@@ -825,7 +825,7 @@ int start_lpd(void);
 int stop_lpd(void);
 #endif
 int usb_printer_daemon_presence_status(const char *process_name, int *is_running);
-int usb_printer_daemon_group_presence_status(enum process_presence *presence_out);
+int usb_printer_daemon_group_presence_status(int *presence_out);
 int start_p910nd(char *devlp);
 int stop_p910nd(void);
 int safe_remove_usb_device(int port, const char *dev_name);

@@ -1837,7 +1837,7 @@ firmware_update_snapshot_usb_printer_service(
 {
 #if defined(USE_USB_SUPPORT)
 	enum process_presence presence;
-	int presence_status, record_status;
+	int group_presence, presence_status, record_status;
 
 	if (!snapshot) {
 		errno = EINVAL;
@@ -1848,7 +1848,10 @@ firmware_update_snapshot_usb_printer_service(
 	 * executable-bound group scan, so concurrent hotplug cannot produce a
 	 * mixed pre-update service snapshot.
 	 */
-	presence_status = usb_printer_daemon_group_presence_status(&presence);
+	presence_status = usb_printer_daemon_group_presence_status(
+		&group_presence);
+	if (presence_status == 0)
+		presence = (enum process_presence)group_presence;
 	if (presence_status != 0) {
 		(void)firmware_update_service_snapshot_record(
 			snapshot, FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
@@ -2593,7 +2596,7 @@ firmware_update_restore_usb_printer_service(
 	enum process_presence device_presence, daemon_presence;
 	char dev_lp[16];
 	size_t i;
-	int device_exists, device_status;
+	int device_exists, device_status, group_presence;
 	int presence_status, scan_error = 0, restore_status;
 #endif
 
@@ -2633,10 +2636,12 @@ firmware_update_restore_usb_printer_service(
 	daemon_presence = PROCESS_PRESENCE_ABSENT;
 	if (device_presence == PROCESS_PRESENCE_RUNNING) {
 		presence_status =
-			usb_printer_daemon_group_presence_status(&daemon_presence);
+			usb_printer_daemon_group_presence_status(&group_presence);
 		if (presence_status != 0) {
 			scan_error = presence_status;
 			daemon_presence = PROCESS_PRESENCE_UNKNOWN;
+		} else {
+			daemon_presence = (enum process_presence)group_presence;
 		}
 	}
 
