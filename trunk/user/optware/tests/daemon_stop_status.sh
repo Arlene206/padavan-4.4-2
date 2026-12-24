@@ -366,9 +366,9 @@ LAUNCHER
             # staging symlink. The next start must unlink both safely.
             secret_stage="$DIR_CONF/.aria2.rpc-secret.$rpc_secret_value"
             config_stage="$DIR_CONF/.aria2.conf.$rpc_secret_value"
-            printf '%s\\n' 'stale-secret-stage' > "$secret_stage"
+            printf '%s\n' 'stale-secret-stage' > "$secret_stage"
             rpc_config_stage_target="$tmp/aria2-config-stage-target"
-            printf '%s\\n' 'do-not-overwrite' > "$rpc_config_stage_target"
+            printf '%s\n' 'do-not-overwrite' > "$rpc_config_stage_target"
             ln -s "$rpc_config_stage_target" "$config_stage"
 
             # Migrate stock credentials left by older Optware installs and

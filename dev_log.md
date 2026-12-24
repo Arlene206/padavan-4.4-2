@@ -1,3 +1,10 @@
+## 2026-12-25 05:44 CST (UTC+8) — Use real newlines in Aria2 stale-stage fixtures
+
+- Base SHA: `6e0e3d56bbb6aedfa7ad50ba2fea5a89e995b028`; test-only correction.
+- Static read-back caught both newly added stale-stage marker fixtures with a doubled backslash in the single-quoted `printf` format. Replaced each with a single `\\n` escape so the test compares marker contents rather than literal backslash-n text.
+- Source cleanup behavior is unchanged. The exact-head Actions queued for `6e0e3d5` may run against the earlier fixture version; this corrected SHA must be validated independently.
+- Next: inspect the exact-head Process lifecycle and XY-C1 jobs after publication, including whether any superseded run was cancelled.
+
 ## 2026-12-25 05:42 CST (UTC+8) — Recover stale Aria2 RPC staging files after interruption
 
 - Base SHA: `523a89b5d4d0f9d930ffffed29456b1ecdf972a3`; atomic source + regression update.
