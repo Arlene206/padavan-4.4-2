@@ -1,3 +1,11 @@
+## 2026-12-24 — Report EINVAL for null process-inventory snapshots
+
+- `process_inventory_scan_with_ops()` returned `PROCESS_PRESENCE_UNKNOWN` immediately when passed a NULL snapshot, but it left `errno` untouched. Because there is no snapshot object to carry the failure, callers could observe stale errno and misclassify this invalid-argument path.
+- The NULL-snapshot path now sets `errno = EINVAL` before returning UNKNOWN; the public header documents that contract. Added regression coverage for both `process_inventory_scan_with_ops()` and the default `process_inventory_scan()` wrapper, deliberately seeding errno with unrelated values before each call.
+- The shared process-inventory C regression is compiled with GNU89, `-Wall -Wextra -Werror`, AddressSanitizer and UBSan by `.github/workflows/process-lifecycle-regression.yml`; exact-head Actions are pending for the new source SHA. No firmware Build/TRX/L3 or physical-router L4 claim.
+
+---
+
 ## 2026-12-24 — Bounded UNKNOWN/EAGAIN startup retries across RC daemons
 
 - Root cause: process-inventory snapshots can temporarily return UNKNOWN/EAGAIN while a daemon is crossing fork/exec or publishing its process identity. Several startup callers already had bounded readiness probes but incorrectly treated every UNKNOWN as permanent and immediately rolled back or returned.

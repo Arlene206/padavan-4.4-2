@@ -643,8 +643,10 @@ process_inventory_scan_with_ops(const char *process_name,
 	size_t count = 0, capacity = 0;
 	enum process_presence state;
 
-	if (!snapshot)
+	if (!snapshot) {
+		errno = EINVAL;
 		return PROCESS_PRESENCE_UNKNOWN;
+	}
 	memset(snapshot, 0, sizeof(*snapshot));
 	snapshot->state = PROCESS_PRESENCE_UNKNOWN;
 	if (!process_name || !*process_name || !proc_ops_valid(ops)) {

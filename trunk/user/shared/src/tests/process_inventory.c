@@ -1159,10 +1159,26 @@ test_process_inventory_presence_errno(void)
 }
 
 
+static void
+test_process_inventory_null_snapshot_sets_einval(void)
+{
+	/* No snapshot.error channel exists, so errno must carry this failure. */
+	errno = EACCES;
+	assert(process_inventory_scan_with_ops("test-daemon", NULL, NULL, NULL) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EINVAL);
+
+	errno = EBUSY;
+	assert(process_inventory_scan("test-daemon", NULL) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
 	test_process_io_close_preserves_operation_error();
+	test_process_inventory_null_snapshot_sets_einval();
 	test_process_inventory_presence_errno();
 	test_argv1_argument_does_not_spoof_truncated_comm();
 	test_long_truncated_comm_requires_matching_argv1();

@@ -67,6 +67,7 @@ struct process_inventory_ops {
 	void (*release)(void *context, void *pointer);
 };
 
+/* A NULL snapshot returns UNKNOWN and sets errno to EINVAL. */
 enum process_presence
 process_inventory_scan_with_ops(const char *process_name,
 				struct process_snapshot *snapshot,
