@@ -168,7 +168,8 @@ esac
 STUB
 
 chmod 755 "$bin/"*
-export PATH="$bin:$PATH"
+# Exercise a multi-entry PATH with a trailing empty component (POSIX means ".").
+export PATH="$bin:$PATH:"
 export WG_TEST_INTERFACE="$tmp/interface"
 export WG_TEST_FIREWALL="$tmp/firewall"
 export WG_TEST_EVENTS="$tmp/events"
