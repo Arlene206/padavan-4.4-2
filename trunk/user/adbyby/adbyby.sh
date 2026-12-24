@@ -254,7 +254,7 @@ adbyby_procfs_process_snapshot()
 	local adbyby_scan_dir adbyby_scan_stat adbyby_scan_status
 	local adbyby_scan_identity adbyby_scan_records adbyby_scan_numeric_found
 
-	adbyby_scan_root="\${ADBYBY_PROC_ROOT:-/proc}"
+	adbyby_scan_root="${ADBYBY_PROC_ROOT:-/proc}"
 	[ -d "$adbyby_scan_root" ] && [ -r "$adbyby_scan_root" ] &&
 		[ -x "$adbyby_scan_root" ] || return 2
 	adbyby_scan_listing=$(LC_ALL=C ls -1 "$adbyby_scan_root" 2>/dev/null) || return 2
