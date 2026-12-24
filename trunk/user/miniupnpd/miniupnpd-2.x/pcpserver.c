@@ -845,7 +845,7 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 		errno = 0;
 		conntrack_result = get_nat_ext_addr((struct sockaddr *)&intip,
 		                                    (struct sockaddr *)&peerip,
-		                                    proto, &ret_extip);
+		                                    proto, (struct sockaddr *)&ret_extip);
 		if (conntrack_result < 0) {
 			int lookup_errno = errno ? errno : EIO;
 			errno = lookup_errno;

@@ -1,3 +1,12 @@
+## 2026-12-24 — Fix PCP PEER conntrack socket-address API mismatch
+
+- Exact SHA `54fd778eee458f2f724a2a929855685df1d997a6`: MiniUPnP configuration regression, AI handoff validation and workflow file-size guard all passed. The new full-backend build job successfully installed its Ubuntu dependencies but failed the iptables build at `pcpserver.c:848`.
+- GCC rejected passing `struct sockaddr_storage *` as argument 4 to `get_nat_ext_addr()`, whose iptables and nft headers correctly declare `struct sockaddr *`. The storage object is retained for family/size safety; cast its address to the API's declared generic socket-address pointer.
+- The production-function PCP PEER endpoint harness had masked the same mismatch with `-Wno-incompatible-pointer-types`. Remove the suppression and make the source contract assert the explicit cast and absence of the suppression, so the regression test no longer hides this class of compile defect.
+- The iptables build exposed the mismatch before linking; the nft build was skipped because the workflow is sequential. Exact-SHA config and full-backend Actions must rerun to validate the fix and reach the nft backend.
+
+---
+
 ## 2026-12-24 — Add full MiniUPnP iptables and nftables daemon builds
 
 - Parent main: `a8a54a84ab6606ac6e1081187e367a4653745a4c`. The MiniUPnP config and nft callback runs on `825f8f65c85df9798d49b5da160faec645511401` exposed a source-checker substring collision; `a8a54a84ab6606ac6e1081187e367a4653745a4c` corrects the check to select the real SNAT call. The exact `a8a54a84` config and nft runs were pending at the last read.

@@ -10,34 +10,40 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`.
-- Development branch: `main` only. Never create feature branches or PR detours.
+- Repository: `Arlene206/padavan-4.4-2`; active development branch: `main` only.
+- Parent main SHA for this checkpoint: `54fd778eee458f2f724a2a929855685df1d997a6`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never update, delete or merge it.
-- Parent main SHA for this checkpoint: `a8a54a84ab6606ac6e1081187e367a4653745a4c`.
-- PCP MAP and PCP PEER deletion are deliberately isolated: MAP owns DNAT/filter removal; PEER owns exact seven-field SNAT tuple and peer metadata removal.
+- MAP owns DNAT/filter deletion. PCP PEER owns exact seven-field SNAT tuple and peer metadata teardown.
 
 ## Active task
 
-1. Verify the PCP PEER external IPv4 preflight change and its sanitizer-backed production-function regression at exact SHA.
-2. Build the complete daemon through both `Makefile.linux` (iptables) and `Makefile.linux_nft` (nftables), with PCP PEER enabled. The new `miniupnpd-full-backend-builds` job installs Ubuntu firewall development packages and builds both paths after cleaning their shared object files.
-3. Fix real compiler or regression failures using the exact Actions logs. Keep source changes and regressions in small atomic commits.
+Fix the full-daemon compiler error found by the new backend build:
+- `CreatePCPPeer_NAT()` allocated `struct sockaddr_storage ret_extip` but passed `&ret_extip` to `get_nat_ext_addr()`, whose public backend signature takes `struct sockaddr *`. Cast the storage address to the declared generic socket-address pointer.
+- Remove the endpoint test harness's `-Wno-incompatible-pointer-types` suppression. Its production-function compile now checks the same API boundary rather than hiding it.
+- Extend the PCP PEER source checker to enforce the cast and the absence of the warning suppression.
+- Then rerun the iptables build. If that succeeds, the sequential nftables build should execute; fix later compile/link errors using their exact logs.
 
 ## Verification boundary
 
-- Production commit `825f8f65c85df9798d49b5da160faec645511401` preflights selected external IPv4 unicast addresses in `CreatePCPPeer_NAT()` before FlowP. It adds a sanitizer-backed production-function test for 0/8, loopback, multicast, class-E reserved and limited-broadcast conntrack endpoints, requiring no FlowP/SNAT/rollback mutation.
-- Checker correction `a8a54a84ab6606ac6e1081187e367a4653745a4c` changes the PEER source-order check to match the actual `r = add_peer_redirect_rule2(` call rather than a substring in the explanatory comment.
-- On SHA `825f8f65c85df9798d49b5da160faec645511401`, MiniUPnP config run `51519619545` and nft callback run `51519619611` failed on that checker bug; HTTPD and several independent MiniUPnP regressions passed. AI handoff run `51519619602` failed because the then-current handoff omitted the mandatory checkpoint contract.
-- On SHA `a8a54a84ab6606ac6e1081187e367a4653745a4c`, MiniUPnP config run `51519830462`, nft callback run `51519830624`, and HTTPD run `51519830573` were still in progress at the last status read. AI handoff run `51519830522` failed for the same missing checkpoint contract; this handoff restores the required headings and phrases. Recheck exact runs rather than carrying parent results forward.
-- XY-C1 is not a firmware build unless Build, TRX verification and artifact upload steps actually run. Earlier run `51518578087` was host-only, with those steps skipped. No current firmware artifact or hardware/router L4 result is claimed.
+- The external IPv4 unicast preflight and its sanitizer-backed non-unicast conntrack regression are in commit `825f8f65c85df9798d49b5da160faec645511401`.
+- Source checker fix `a8a54a84ab6606ac6e1081187e367a4653745a4c` correctly selects the actual `r = add_peer_redirect_rule2(` invocation.
+- Exact SHA `54fd778eee458f2f724a2a929855685df1d997a6`: configuration regression job PASS (all 63 steps); AI handoff validation PASS; workflow size guard PASS.
+- The new backend job on that SHA installed all requested Ubuntu packages successfully, then failed the iptables daemon build at `pcpserver.c:848`: GCC reported argument 4 to `get_nat_ext_addr()` was `struct sockaddr_storage *` but its API expects `struct sockaddr *`. The nftables build was skipped after that failure. This is a real build defect, not a dependency failure.
+- Exact SHA `a8a54a84ab6606ac6e1081187e367a4653745a4c`: MiniUPnP config, nft callback and HTTPD jobs PASS; AI handoff alone failed because the handoff did not meet its checkpoint contract, fixed and PASS on SHA `54fd778`.
+- XY-C1 firmware run `51519619553` on source SHA `825f8f65c85df9798d49b5da160faec645511401` was still building at the latest check. Verify its final status separately. No current firmware artifact or physical-router L4 result is claimed.
+
+## Verification boundary
+
+Do not claim either complete backend build until both exact-SHA build steps complete and produce the daemon executable. Host sanitizer regressions are not a replacement for the full make paths. XY-C1 L3 is valid only if Build, TRX verification and artifact upload all succeed.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect every push-triggered run for this checkpoint SHA, especially MiniUPnP configuration, nft callback, AI handoff documentation and the new `Build MiniUPnP iptables and nftables daemons` job. Read failed job logs and correct the first causal defect. Confirm both backend executables were produced on the exact SHA. Only then continue with a distinct production issue.
+Fetch live main and inspect Actions for this cast/harness correction. The MiniUPnP configuration regression should confirm the unsuppressed production-function test; the full-backend job must progress through iptables and then nftables. Read every failed compiler/linker log and fix the first real defect. Also check whether XY-C1 run `51519619553` completed, and only state L3 for the source SHA actually built.
 
 ## Commit discipline
 
-- Read `AI_DEVELOPMENT_PROTOCOL.md` if a rule needs clarification; startup recovery has already been completed for this session.
-- Create all changed blobs, one complete tree, then one commit with live main as sole parent. Update main with `force:false` and `expected_sha=<observed main SHA>`.
-- On an expected-SHA conflict, inspect the new main and reconcile. Never force-push.
-- Keep `dev_log.md` newest-first. Do not create no-op or SHA-only commits. Preserve the 20–119 root-log entry window and archive rules.
-- Before context exhaustion, perform the mandatory handoff accuracy check; change this file only when checkpoint facts or the exact next action materially change.
+- Startup recovery was performed once for this work. Read `AI_DEVELOPMENT_PROTOCOL.md` only if a rule needs clarification.
+- Create all changed blobs, one complete Git tree and one commit with live main as sole parent. Update main using `force:false` and `expected_sha=<observed main SHA>`.
+- On a lease conflict, inspect the new main and reconcile; never force-push. No feature branches or PR detours.
+- Keep `dev_log.md` newest-first, within its 20–119 root entry window. Avoid no-op and SHA-only documentation commits.
+- Before context exhaustion, perform the mandatory handoff accuracy check. Edit this document only when checkpoint facts or the exact next action materially change.

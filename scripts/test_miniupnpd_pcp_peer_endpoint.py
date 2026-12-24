@@ -1284,7 +1284,6 @@ def main() -> None:
             "-Wall",
             "-Wextra",
             "-Werror",
-            "-Wno-incompatible-pointer-types",
             "-fsanitize=address,undefined",
             "-fno-omit-frame-pointer",
             "-I",

@@ -163,6 +163,8 @@ assert "return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;" in peer[port_suggestion_check:s
 assert "test_ipv4_conntrack_hit_rejects_different_suggested_port();" in endpoint_runner
 assert "test_ipv4_conntrack_hit_accepts_matching_suggested_port();" in endpoint_runner
 assert "if (ret_extip.ss_family != AF_INET)" in peer
+assert "proto, (struct sockaddr *)&ret_extip);" in peer
+assert "-Wno-incompatible-pointer-types" not in endpoint_runner
 assert "if (extip.ss_family != AF_INET)" in peer
 assert "errno = EAFNOSUPPORT;" in peer
 assert "return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;" in peer
