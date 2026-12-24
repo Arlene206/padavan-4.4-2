@@ -15,6 +15,8 @@ EXE_POLICY=(RC/"usb_printer_executable_policy.h").read_text()
 EXE_TEST=(RC/"tests/usb_printer_executable_policy.c").read_text()
 START_POLICY=(RC/"usb_printer_start_policy.h").read_text()
 START_TEST=(RC/"tests/usb_printer_start_policy.c").read_text()
+LOCK_POLICY=(RC/"usb_printer_lifecycle_lock.h").read_text()
+LOCK_TEST=(RC/"tests/usb_printer_lifecycle_lock.c").read_text()
 SYNC_HELPER=(RC/"config_file_sync.h").read_text()
 SYNC_TEST=(RC/"tests/config_file_sync_parent_path.c").read_text()
 WORKFLOW=(ROOT/".github/workflows/usb-modem-identity-stability.yml").read_text()
@@ -36,6 +38,9 @@ assert "usb_printer_executable_path" in EXE_POLICY
 assert "usb_printer_executable_path_matches" in EXE_POLICY
 assert "usb_printer_start_policy_preflight" in START_POLICY
 assert "process_presence_start_retryable_unknown(" in START_POLICY
+assert '#include "usb_printer_lifecycle_lock.h"' in SOURCE
+assert "USB_PRINTER_LIFECYCLE_LOCK_FILE" in LOCK_POLICY
+assert "O_NOFOLLOW" in LOCK_POLICY and "st_nlink != 1" in LOCK_POLICY
 exe_test_compact = "".join(EXE_TEST.split())
 for marker in ("test_dedicated_printer_executables_resolve",
                "test_unknown_or_malformed_process_names_are_rejected",
@@ -178,6 +183,24 @@ assert "refusing duplicate launch" in raw[preflight:mode]
 raw_compact = "".join(raw.split())
 assert "usb_printer_daemon_start_failure_recover(process_name,start_status)" in raw_compact
 assert "return start_status;" in raw[rollback:]
+stop_unlocked=body("stop_usb_printer_spoolers_unlocked(void)")
+stop_public=body("stop_usb_printer_spoolers(void)")
+start_transaction=body("usb_printer_spoolers_start_transaction(int call_fw)")
+restart_public=body("restart_usb_printer_spoolers(void)")
+try_public=body("try_start_usb_printer_spoolers(void)")
+for public_body in (stop_public, start_transaction):
+    assert "usb_printer_lifecycle_lock_acquire()" in public_body
+    assert "usb_printer_lifecycle_finish(" in public_body
+assert "stop_usb_printer_spoolers_unlocked()" in stop_public
+assert start_transaction.index("usb_printer_lifecycle_lock_acquire()") < start_transaction.index("stop_usb_printer_spoolers_unlocked()") < start_transaction.index("exec_printer_daemons(call_fw)") < start_transaction.index("usb_printer_lifecycle_finish(")
+assert "stop_usb_printer_spoolers()" not in start_transaction
+assert "usb_printer_spoolers_start_transaction(0)" in restart_public
+assert "usb_printer_spoolers_start_transaction(1)" in try_public
+assert "return usb_printer_lifecycle_lock_release(lock_fd);" not in start_transaction
+for marker in ("test_lock_serializes_forked_printer_lifecycle_operations",
+               "test_lock_interrupt_retries_are_bounded",
+               "test_invalid_paths_are_rejected"):
+    assert marker in LOCK_TEST and marker + "();" in LOCK_TEST
 stop_raw=body("stop_p910nd(void)")
 for index in range(10):
     assert f'"p910{index}d"' in stop_raw

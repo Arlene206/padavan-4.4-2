@@ -60,6 +60,7 @@
 #include "usb_printer_exec_pipe_policy.h"
 #include "usb_printer_executable_policy.h"
 #include "usb_printer_start_policy.h"
+#include "usb_printer_lifecycle_lock.h"
 #include "service_lifecycle_policy.h"
 
 static ssize_t
@@ -1021,8 +1022,13 @@ record_usb_printer_stop_status(int *first_status, const char *daemon,
 		*first_status = status;
 }
 
-int
-stop_usb_printer_spoolers(void)
+/*
+ * The lock covers the complete stop-and-start transaction. A presence check
+ * alone cannot serialize two callers that both observe ABSENT, nor can it
+ * prevent a late stop from killing a daemon just started by another caller.
+ */
+static int
+stop_usb_printer_spoolers_unlocked(void)
 {
 	int stop_status = 0;
 
@@ -1036,30 +1042,74 @@ stop_usb_printer_spoolers(void)
 	return stop_status;
 }
 
+static int
+usb_printer_lifecycle_finish(int lock_fd, int operation_status)
+{
+	int operation_errno = errno;
+	int release_status = usb_printer_lifecycle_lock_release(lock_fd);
+
+	if (operation_status != 0) {
+		if (operation_errno <= 0)
+			operation_errno = operation_status > 0 ?
+				operation_status : EIO;
+		errno = operation_errno;
+		return operation_status;
+	}
+	if (release_status != 0) {
+		if (errno <= 0)
+			errno = EIO;
+		return errno;
+	}
+	errno = 0;
+	return 0;
+}
+
+int
+stop_usb_printer_spoolers(void)
+{
+	int lock_fd, stop_status;
+
+	lock_fd = usb_printer_lifecycle_lock_acquire();
+	if (lock_fd < 0)
+		return errno > 0 ? errno : EIO;
+	errno = 0;
+	stop_status = stop_usb_printer_spoolers_unlocked();
+	return usb_printer_lifecycle_finish(lock_fd, stop_status);
+}
+
+static int
+usb_printer_spoolers_start_transaction(int call_fw)
+{
+	int lock_fd, stop_status;
+
+	lock_fd = usb_printer_lifecycle_lock_acquire();
+	if (lock_fd < 0)
+		return errno > 0 ? errno : EIO;
+
+	errno = 0;
+	stop_status = stop_usb_printer_spoolers_unlocked();
+	if (stop_status != 0) {
+		logmessage("USB Printer",
+			   "printer start aborted because an existing daemon did not stop (status=%d)",
+			   stop_status);
+		return usb_printer_lifecycle_finish(lock_fd, stop_status);
+	}
+
+	errno = 0;
+	stop_status = exec_printer_daemons(call_fw);
+	return usb_printer_lifecycle_finish(lock_fd, stop_status);
+}
+
 int
 restart_usb_printer_spoolers(void)
 {
-	int stop_status = stop_usb_printer_spoolers();
-
-	if (stop_status != 0) {
-		logmessage("USB Printer", "printer restart aborted because an existing daemon did not stop (status=%d)",
-			   stop_status);
-		return stop_status;
-	}
-	return exec_printer_daemons(0);
+	return usb_printer_spoolers_start_transaction(0);
 }
 
 int
 try_start_usb_printer_spoolers(void)
 {
-	int stop_status = stop_usb_printer_spoolers();
-
-	if (stop_status != 0) {
-		logmessage("USB Printer", "printer start aborted because an existing daemon did not stop (status=%d)",
-			   stop_status);
-		return stop_status;
-	}
-	return exec_printer_daemons(1);
+	return usb_printer_spoolers_start_transaction(1);
 }
 
 int
