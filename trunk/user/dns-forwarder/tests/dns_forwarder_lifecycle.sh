@@ -25,7 +25,7 @@ write_fake_stat() {
 }
 # Exercise the exact production procfs reader independently of the larger
 # wrapper harness. A numeric but zero field-22 value must remain UNKNOWN.
-awk '/^dns_forwarder_read_proc_start_time() {$/,/^}/ { print }' "$source_script" > "$tmp/proc-start-reader.sh"
+awk '/^dns_forwarder_read_proc_start_time\(\) \{$/,/^}/ { print }' "$source_script" > "$tmp/proc-start-reader.sh"
 [ -s "$tmp/proc-start-reader.sh" ] || {
   echo "FAIL: could not extract DNS Forwarder procfs start_time reader" >&2
   exit 1

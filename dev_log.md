@@ -1,3 +1,11 @@
+## 2026-12-24 — Escape function parentheses in DNS Forwarder test extractor
+
+- The exact-SHA DNS Forwarder workflow on `c82d517c2348cc0457c9aef24ea2456fd469405a` reached the new lifecycle regression and failed because the test's AWK ERE used unescaped parentheses in the function header pattern, so it extracted an empty file. The production nonzero start_time guard passed source-contract checks; the failure was in test scaffolding.
+- Escape literal parentheses and the opening brace in the AWK range expression so the exact production reader is extracted and executed.
+- Parent main `468dbc22f5e2c9142bb15ab5dd95002f5f43beaa`; rerun the dedicated DNS Forwarder launch-path workflow and broad process lifecycle regression.
+ 
+---
+
 ## 2026-12-24 — Make ChinaDNS mock staging paths process-unique
 
 - The exact-SHA process-lifecycle workflow failed in the Shadowsocks suite while removing `$SS_PROC_ROOT/.4247.$.tmp`. The ChinaDNS test double had used a lone dollar sign (literal text, not the shell PID) in its procfs directory and two marker-file paths, so concurrent/retried child launchers could share staging objects while cleanup ran.
