@@ -842,3 +842,11 @@
 - Fixed CI-only contracts based on exact job logs: the PEER getter checker now selects the function definition rather than the startup helper call and follows the new `peer_index`/result variables; the metadata checker reads the dedicated rule-policy header.
 - Validation: MiniUPnP config run `51512788251` and HTTPD regression run `51512788182` both passed on `900e27f2341648035837e299f80338cbe2980600`. nftables callback regression `51512471283` passed on `5fbb6051e74a0bd67930a3d99d5ea54b832147d2`; nft production code was unchanged after that tested source revision.
 - No target firmware image or router runtime validation is claimed. Next: audit wildcard/unspecified PCP PEER address reachability and startup-cleanup ownership, then build both target firewall backends.
+
+
+## 2026-12-23 — PCP PEER deletion hardening
+
+- Tightened iptables PEER deletion to match the same exact single-tuple SNAT rule shape used by enumeration. Reject malformed offsets, extra match payloads, non-SNAT targets, multi-range/expanded external tuples, ranged TCP/UDP ports, and non-port match flags before deleting.
+- Validate the PEER tuple key before chain traversal; use the validated `next_offset` as the backup length.
+- Added source-contract assertions for the delete path. Exact-SHA Actions state: miniupnpd atomic configuration publication regression: completed/success (#51516404233); XY-C1 Firmware Validation: in_progress (#51516404105); Process lifecycle inventory - 244fa8533f59402483b2276fefa97b803724429e: completed/success (#51516404103); NVRAM transaction boundary audit: in_progress (#51516404056); HTTPD Authentication and Security Regression: completed/success (#51516404017). XY-C1 run #51515216745: in_progress.
+- Next: verify Actions on `244fa8533f59402483b2276fefa97b803724429e`, then validate both iptables and nftables target builds. No firmware/runtime claims for this latest source checkpoint.

@@ -571,3 +571,23 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 ### Exact first task for the next session
 
 Audit PCP PEER remote/internal IPv4 validation against the exact-SNAT enumeration and startup cleanup assumptions, especially whether unspecified or wildcard peer endpoints can reach `add_peer_redirect_rule2()`. If the request path can generate a wildcard tuple, either reject it before firewall mutation (with a production-function regression) or add an explicit ownership marker so startup cleanup cannot delete unrelated user SNAT rules. Then run actual target builds for both iptables and nftables configurations. Keep `backup/pre-plugin-overhaul-2026-11-14` frozen.
+
+
+---
+
+## 2026-12-23 — PCP PEER deletion ownership hardening
+
+- Source checkpoint before this handoff update: `244fa8533f59402483b2276fefa97b803724429e`.
+- Hardened iptables `delete_peer_redirect_rule_ex()` to use the same strict candidate shape as PEER enumeration. It validates entry/match/target offsets and exact lengths before reading variable-sized payloads; requires one SNAT range with matching min/max external address and port; checks TCP/UDP match payload size and non-port constraints; then applies the shared exact-SNAT classifier and full internal/remote port tuple before deleting.
+- The rule backup now uses the validated `entry->next_offset` length. PEER tuple-key validity is checked before traversing or mutating the chain.
+- Added source-contract regressions in `scripts/check_miniupnpd_peer_metadata.py` to keep the deletion path aligned with enumeration and prevent a broad/multi-range/extended-match SNAT rule from being mistaken for a PEER mapping.
+- The policy unit tests already cover exact SNAT vs. MASQUERADE, protocol mismatch, range expansion, external address/port ranges, internal/remote port ranges, and non-port match constraints; the deletion code now calls that same tested classifier.
+- Latest exact-SHA Actions observed: miniupnpd atomic configuration publication regression: completed/success (#51516404233); XY-C1 Firmware Validation: in_progress (#51516404105); Process lifecycle inventory - 244fa8533f59402483b2276fefa97b803724429e: completed/success (#51516404103); NVRAM transaction boundary audit: in_progress (#51516404056); HTTPD Authentication and Security Regression: completed/success (#51516404017)
+- XY-C1 build run #51515216745 (source SHA 0546a605f21729a401ce4a68dcf0f1c7ddcffb05): in_progress. (the last earlier observation showed the build still running after static checks; the current run object above is the refresh at handoff).
+- Previously confirmed green baselines remain: MiniUPnP config + HTTPD regression at `900e27f2341648035837e299f80338cbe2980600`; MiniUPnP config at `58a076eed675eca7c76a328bec6d63ca23fa90a6`; MiniUPnP config + nft callback checks at `8b5f1143d8133e8b00f806ecf5ba80a4c65a41b0`. Earlier XY-C1 firmware build at `de461b6ab9dcc64b8de7c632f2a608bdd27ced10` succeeded, but that predates the later shared PEER key validation.
+- Backup remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not move or merge it.
+- Do not claim firmware image or router runtime coverage for the latest source checkpoint until the exact relevant Actions complete.
+
+### First task for the next session
+
+Check Actions for the current main SHA `244fa8533f59402483b2276fefa97b803724429e`, especially the MiniUPnP config-stability job (runs the PEER deletion source checker and IPTC harness) and XY-C1 firmware build. Fix any exact-SHA failures from logs. Then add or run an actual target build for both `Makefile.linux` and `Makefile.linux_nft`; do not repeat the already-completed broad PCP endpoint audit.
