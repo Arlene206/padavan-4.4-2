@@ -5,6 +5,47 @@
 #include "../rc_led_nvram_policy.h"
 
 static void
+test_integer_reader_keeps_missing_key_zero_default(void)
+{
+	int value = 99;
+
+	assert(rc_led_nvram_read_int_status(0, 0, NULL, &value) == 0);
+	assert(value == 0);
+}
+
+static void
+test_integer_reader_preserves_atoi_prefix_semantics(void)
+{
+	int value = -1;
+
+	assert(rc_led_nvram_read_int_status(1, 0, "3", &value) == 0);
+	assert(value == 3);
+	assert(rc_led_nvram_read_int_status(1, 0, "2suffix", &value) == 0);
+	assert(value == 2);
+	assert(rc_led_nvram_read_int_status(1, 0, "invalid", &value) == 0);
+	assert(value == 0);
+}
+
+static void
+test_integer_reader_preserves_unknown_and_overflow(void)
+{
+	int value = 2;
+
+	assert(rc_led_nvram_read_int_status(-1, EACCES, NULL, &value) == EACCES);
+	assert(value == 2);
+	assert(rc_led_nvram_read_int_status(-1, 0, NULL, &value) == EIO);
+	assert(value == 2);
+	assert(rc_led_nvram_read_int_status(1, 0, NULL, &value) == EIO);
+	assert(value == 2);
+	assert(rc_led_nvram_read_int_status(1, 0,
+		"999999999999999999999999999999", &value) == ERANGE);
+	assert(value == 2);
+	assert(rc_led_nvram_read_int_status(2, 0, "1", &value) == EIO);
+	assert(value == 2);
+	assert(rc_led_nvram_read_int_status(0, 0, NULL, NULL) == EINVAL);
+}
+
+static void
 test_missing_keys_keep_the_legacy_disabled_default(void)
 {
 	int enabled = 1;
@@ -67,6 +108,9 @@ test_invalid_output_pointer_is_rejected(void)
 int
 main(void)
 {
+	test_integer_reader_keeps_missing_key_zero_default();
+	test_integer_reader_preserves_atoi_prefix_semantics();
+	test_integer_reader_preserves_unknown_and_overflow();
 	test_missing_keys_keep_the_legacy_disabled_default();
 	test_present_values_preserve_boolean_atoi_semantics();
 	test_backend_failures_preserve_errno_and_leave_output_unchanged();

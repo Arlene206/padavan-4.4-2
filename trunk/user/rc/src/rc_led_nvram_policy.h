@@ -3,6 +3,35 @@
 
 #include <errno.h>
 
+#include "rc_integer_parse_policy.h"
+
+/*
+ * Read an integer LED selector without collapsing NVRAM I/O failures into the
+ * legacy zero default. Keep atoi-compatible decimal-prefix semantics.
+ */
+static inline int
+rc_led_nvram_read_int_status(int get_result, int saved_errno,
+			     const char *value, int *result)
+{
+	int parsed_value;
+
+	if (!result)
+		return EINVAL;
+	if (get_result == 0) {
+		*result = 0;
+		return 0;
+	}
+	if (get_result < 0)
+		return saved_errno > 0 ? saved_errno : EIO;
+	if (get_result != 1 || !value)
+		return EIO;
+	if (rc_atoi_checked(value, &parsed_value) != 0)
+		return errno > 0 ? errno : EIO;
+
+	*result = parsed_value;
+	return 0;
+}
+
 /*
  * nvram_get_checked() returns 1 for a value, 0 for an absent key and -1 for
  * an I/O/backend error. Keep the legacy absent-key default (LED disabled),

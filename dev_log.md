@@ -1,3 +1,10 @@
+## 2026-12-24 — Preserve detect_link LEDs when NVRAM selectors are unreadable
+
+- Parent SHA: `d6ebc9b047fca49058fbceefb5fb516bcb0fcac2`.
+- `detect_link.c` used unchecked `nvram_get_int()` for WAN/LAN/USB LED selectors in link-change callbacks, WISP recovery, USB mode selection and full LED refresh. Backend errors collapsed to the disabled selector and could change physical LED/USB trigger state.
+- Added `rc_led_nvram_read_int_status()` preserving missing-key zero and atoi-prefix compatibility while returning backend/parse errors with unchanged output. Detect_link now uses `nvram_get_checked()`, retains affected state on failures, rate-limits error/recovery logging and retries failed selector reads.
+- Added GNU89/Werror/ASan/UBSan policy regressions and extended RC LED workflow triggers/source-contract coverage to detect_link.c.
+- Exact-SHA RC LED/detect_link/XY-C1 Actions pending at commit creation; no router hardware test claimed.
 ## 2026-12-24 — Gate LAN-bound launchers and PPPoE relay on confirmed bridge readiness
 
 - Boot-time `infosvr`, LLTD and `networkmap` were gated at `start_services_once()` (`33549c2`), then the same prerequisite was placed in the public launchers (`36faf21`) so firmware-update restoration and recovery callers cannot bypass it. The LAN readiness regression completed SUCCESS on `36faf21` (`51678942565`).

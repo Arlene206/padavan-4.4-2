@@ -34,6 +34,7 @@
 
 #include "rc.h"
 #include "detect_link_instance_lock_policy.h"
+#include "rc_led_nvram_policy.h"
 #include "usb_modem_wan_policy.h"
 #include "switch.h"
 #include "switch_status_policy.h"
@@ -88,6 +89,9 @@ static int dl_status_usb_old = 0;
 #endif
 static int dl_is_ap_mode = 0;
 static int dl_wan_ipv4_status_error = 0;
+static int dl_led_nvram_wan_error = 0;
+static int dl_led_nvram_lan_error = 0;
+static int dl_led_nvram_usb_error = 0;
 
 static int
 dl_wan_ipv4_led_snapshot(int only_broadband_wan, int link_up, int *led_state)
@@ -127,6 +131,38 @@ dl_note_wan_ipv4_status(int status, int link_up)
 			   link_up ? "link up" : "link down");
 		dl_wan_ipv4_status_error = 0;
 	}
+}
+
+
+static int
+dl_read_led_mode(const char *key, int *mode, int *last_error)
+{
+	char *value = NULL;
+	int get_result, saved_errno, status;
+
+	if (!key || !mode || !last_error) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	errno = 0;
+	get_result = nvram_get_checked(key, &value);
+	saved_errno = errno;
+	status = rc_led_nvram_read_int_status(
+		get_result, saved_errno, value, mode);
+	if (status != 0) {
+		if (*last_error != status)
+			logmessage("detect_link",
+				   "cannot read %s LED selector; retaining previous LED state (status=%d)",
+				   key, status);
+		*last_error = status;
+		errno = status;
+	} else if (*last_error != 0) {
+		logmessage("detect_link", "%s LED selector read recovered", key);
+		*last_error = 0;
+	}
+
+	return status;
 }
 
 
@@ -329,30 +365,35 @@ dl_handle_link_wan(void)
 
 	dl_publish_wan_nvram_status();
 
-	if (dl_status_wan_old != dl_status_wan) {
+	if (dl_status_wan_old != dl_status_wan ||
+	    dl_led_nvram_wan_error != 0 || dl_led_nvram_lan_error != 0) {
 		dl_status_wan_old = dl_status_wan;
 #if defined (USE_USB_SUPPORT)
 		dl_modem_reconnect_retries = 0;
 #endif
 		
 
-		front_led_x = nvram_get_int("front_led_wan");
-		if (front_led_x == 1) {
-			LED_CONTROL(LED_WAN, (dl_status_wan) ? LED_ON : LED_OFF);
-		} else if (front_led_x == 2) {
-			wisp_status = get_wan_wisp_active_status(
-				&is_wisp_active, NULL);
-			if (wisp_status != 0)
-				dl_note_wan_ipv4_status(wisp_status, dl_status_wan);
-			else if (!is_wisp_active)
-				dl_refresh_nonwisp_wan_led(dl_status_wan);
+		if (dl_read_led_mode("front_led_wan", &front_led_x,
+				     &dl_led_nvram_wan_error) == 0) {
+			if (front_led_x == 1) {
+				LED_CONTROL(LED_WAN, (dl_status_wan) ? LED_ON : LED_OFF);
+			} else if (front_led_x == 2) {
+				wisp_status = get_wan_wisp_active_status(
+					&is_wisp_active, NULL);
+				if (wisp_status != 0)
+					dl_note_wan_ipv4_status(wisp_status, dl_status_wan);
+				else if (!is_wisp_active)
+					dl_refresh_nonwisp_wan_led(dl_status_wan);
+			}
 		}
 
-		front_led_x = nvram_get_int("front_led_lan");
-		if (front_led_x == 1)
-			LED_CONTROL(LED_LAN, (dl_status_wan) ? LED_ON : LED_OFF);
-		else if (front_led_x == 3)
-			LED_CONTROL(LED_LAN, (dl_status_lan || dl_status_wan) ? LED_ON : LED_OFF);
+		if (dl_read_led_mode("front_led_lan", &front_led_x,
+				     &dl_led_nvram_lan_error) == 0) {
+			if (front_led_x == 1)
+				LED_CONTROL(LED_LAN, (dl_status_wan) ? LED_ON : LED_OFF);
+			else if (front_led_x == 3)
+				LED_CONTROL(LED_LAN, (dl_status_lan || dl_status_wan) ? LED_ON : LED_OFF);
+		}
 
 		if (dl_status_wan) {
 			dl_counter_modem_check = 0;
@@ -438,11 +479,13 @@ dl_handle_link_lan(void)
 	if (dl_status_lan_old != dl_status_lan) {
 		dl_status_lan_old = dl_status_lan;
 
-		front_led_lan = nvram_get_int("front_led_lan");
-		if (front_led_lan == 2)
-			LED_CONTROL(LED_LAN, (dl_status_lan) ? LED_ON : LED_OFF);
-		else if (front_led_lan == 3)
-			LED_CONTROL(LED_LAN, (dl_status_lan || dl_status_wan) ? LED_ON : LED_OFF);
+		if (dl_read_led_mode("front_led_lan", &front_led_lan,
+				     &dl_led_nvram_lan_error) == 0) {
+			if (front_led_lan == 2)
+				LED_CONTROL(LED_LAN, (dl_status_lan) ? LED_ON : LED_OFF);
+			else if (front_led_lan == 3)
+				LED_CONTROL(LED_LAN, (dl_status_lan || dl_status_wan) ? LED_ON : LED_OFF);
+		}
 	}
 }
 
@@ -452,11 +495,13 @@ dl_handle_link_wisp(void)
 	int front_led_wan;
 
 	if (dl_status_wisp_old != dl_status_wisp ||
-	    dl_wan_ipv4_status_error != 0) {
+	    dl_wan_ipv4_status_error != 0 ||
+	    dl_led_nvram_wan_error != 0) {
 		dl_status_wisp_old = dl_status_wisp;
 
-		front_led_wan = nvram_get_int("front_led_wan");
-		if (front_led_wan == 2)
+		if (dl_read_led_mode("front_led_wan", &front_led_wan,
+				     &dl_led_nvram_wan_error) == 0 &&
+		    front_led_wan == 2)
 			dl_apply_wan_ipv4_led(1, dl_status_wisp);
 	}
 }
@@ -465,8 +510,11 @@ dl_handle_link_wisp(void)
 static void
 dl_handle_link_usb(int force_update)
 {
-	int front_led_usb = nvram_get_int("front_led_usb");
-	int usb_status;
+	int front_led_usb, usb_status;
+
+	if (dl_read_led_mode("front_led_usb", &front_led_usb,
+			     &dl_led_nvram_usb_error) != 0)
+		return;
 
 	switch (front_led_usb)
 	{
@@ -505,6 +553,7 @@ dl_on_timer(void)
 	unsigned int is_link_changed;
 	int link_changed_result;
 	int wisp_active = 0, wisp_link = 0, wisp_status;
+	int front_led_wan;
 
 	dl_counter_total++;
 
@@ -548,10 +597,15 @@ dl_on_timer(void)
 			dl_status_wisp = wisp_link;
 			if (wisp_active)
 				dl_handle_link_wisp();
-			else if (dl_wan_ipv4_status_error != 0 &&
-				 nvram_get_int("front_led_wan") == 2)
+			else if ((dl_wan_ipv4_status_error != 0 ||
+				  dl_led_nvram_wan_error != 0) &&
+				 dl_read_led_mode("front_led_wan", &front_led_wan,
+						  &dl_led_nvram_wan_error) == 0 &&
+				 front_led_wan == 2)
 				dl_refresh_nonwisp_wan_led(dl_status_wan);
-		} else if (nvram_get_int("front_led_wan") == 2) {
+		} else if (dl_read_led_mode("front_led_wan", &front_led_wan,
+					    &dl_led_nvram_wan_error) == 0 &&
+			   front_led_wan == 2) {
 			dl_note_wan_ipv4_status(wisp_status, dl_status_wan);
 		}
 	}
@@ -575,8 +629,9 @@ dl_update_leds(void)
 	LED_CONTROL(LED_SW2G, LED_ON);
 	LED_CONTROL(LED_SW5G, LED_ON);
 
-	front_led_x = nvram_get_int("front_led_wan");
-	if (!dl_is_ap_mode) {
+	wan_led_known = (dl_read_led_mode("front_led_wan", &front_led_x,
+					  &dl_led_nvram_wan_error) == 0);
+	if (wan_led_known && !dl_is_ap_mode) {
 		if (front_led_x == 1) {
 			dl_state = dl_status_wan;
 		} else if (front_led_x == 2) {
@@ -617,7 +672,7 @@ dl_update_leds(void)
 		} else if (front_led_x == 3) {
 			dl_state = get_internet_state_cached();
 		}
-	} else {
+	} else if (wan_led_known) {
 		if (front_led_x == 1)
 			dl_state = dl_status_wan;
 		else if (front_led_x == 3)
@@ -626,24 +681,28 @@ dl_update_leds(void)
 	if (wan_led_known)
 		LED_CONTROL(LED_WAN, (dl_state) ? LED_ON : LED_OFF);
 
-	front_led_x = nvram_get_int("front_led_lan");
-	dl_state = 0;
-	if (front_led_x == 1)
-		dl_state = dl_status_wan;
-	else if (front_led_x == 2)
-		dl_state = dl_status_lan;
-	else if (front_led_x == 3)
-		dl_state = (dl_status_wan | dl_status_lan);
-	LED_CONTROL(LED_LAN, (dl_state) ? LED_ON : LED_OFF);
+	if (dl_read_led_mode("front_led_lan", &front_led_x,
+			     &dl_led_nvram_lan_error) == 0) {
+		dl_state = 0;
+		if (front_led_x == 1)
+			dl_state = dl_status_wan;
+		else if (front_led_x == 2)
+			dl_state = dl_status_lan;
+		else if (front_led_x == 3)
+			dl_state = (dl_status_wan | dl_status_lan);
+		LED_CONTROL(LED_LAN, (dl_state) ? LED_ON : LED_OFF);
+	}
 
 #if defined (USE_USB_SUPPORT)
-	front_led_x = nvram_get_int("front_led_usb");
-	if (front_led_x == 3 && !(search_gpio_led() & LED_USB2)) {
-		LED_CONTROL(LED_USB, LED_OFF);
-		gpio_led_trig_set(LED_USB, "usb-host");
-	} else {
-		gpio_led_trig_set(LED_USB, "none");
-		dl_handle_link_usb(1);
+	if (dl_read_led_mode("front_led_usb", &front_led_x,
+			     &dl_led_nvram_usb_error) == 0) {
+		if (front_led_x == 3 && !(search_gpio_led() & LED_USB2)) {
+			LED_CONTROL(LED_USB, LED_OFF);
+			gpio_led_trig_set(LED_USB, "usb-host");
+		} else {
+			gpio_led_trig_set(LED_USB, "none");
+			dl_handle_link_usb(1);
+		}
 	}
 #endif
 

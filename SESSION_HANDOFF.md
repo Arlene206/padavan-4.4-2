@@ -1,5 +1,13 @@
 Updated: 2026-12-24
 
+## Latest checkpoint — 2026-12-24 — Preserve detect_link LEDs when NVRAM selectors are unreadable
+
+- Parent/main SHA: `d6ebc9b047fca49058fbceefb5fb516bcb0fcac2` (`test(pppoe): pin readiness gate to absent branch`); the LED source slice is independent of the PPPoE readiness work.
+- Found unchecked `nvram_get_int()` front WAN/LAN/USB LED selector reads in `detect_link.c` link-change callbacks, WISP recovery, USB mode selection and full LED refresh. A transient NVRAM backend failure collapsed to selector 0, potentially forcing a previously-on LED off or changing the USB trigger mode.
+- Added `rc_led_nvram_read_int_status()` preserving legacy missing-key zero and atoi-prefix behavior while surfacing backend, malformed-result and overflow errors without mutating the output. Detect_link now uses `nvram_get_checked()`, retains the previous per-LED state on error, rate-limits error/recovery logs, and retries a failed selector read on the next timer tick. Independent DHCP renewal/link notification work continues.
+- Added GNU89/Werror/ASan/UBSan regressions for absent default, prefix parsing, backend errno, invalid API results and overflow. RC LED workflow now watches detect_link.c and asserts all WAN/LAN/USB selector consumers use the checked path.
+- Exact-head Actions for the source/test commit are pending. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never alter. No physical-router L4 test claimed.
+- Next: inspect exact-SHA RC LED, detect_link lifecycle and XY-C1 Actions; fix only real test failures and continue a separate source-backed task.
 ## Latest checkpoint — 2026-12-24 — Gate LAN-bound service launch paths
 
 - Source checkpoint: `ae1d7b3151b5035b55ddb70fb2415656027eb4d8` (`fix(net): gate PPPoE relay on LAN readiness`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it.
