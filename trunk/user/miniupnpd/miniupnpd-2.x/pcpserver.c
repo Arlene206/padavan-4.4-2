@@ -1046,6 +1046,8 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 				syslog(LOG_INFO, "port %hu protocol %s already in use",
 				       pcp_msg_info->ext_port,
 				       (pcp_msg_info->protocol==IPPROTO_TCP)?"tcp":"udp");
+				if (pcp_msg_info->pfailure_present)
+					return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
 				pcp_msg_info->ext_port++;
 				if (pcp_msg_info->ext_port == 0) { /* skip port zero */
 					pcp_msg_info->ext_port++;

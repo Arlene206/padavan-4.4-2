@@ -67,6 +67,10 @@ C_PRELUDE = r"""
 #include <string.h>
 #include <syslog.h>
 
+#define CHECK_PORTINUSE
+#include "portinuse.h"
+#include "miniupnpd_redirect_query_policy.h"
+
 #define PCP_SUCCESS 0
 #define PCP_ERR_NO_RESOURCES 8
 #define PCP_ERR_NOT_AUTHORIZED 9
@@ -98,6 +102,9 @@ static int mock_delete_calls;
 static int mock_add_calls;
 static int mock_added_external_port;
 static int mock_add_result;
+static int mock_port_probe_results[4];
+static int mock_port_probe_result_count;
+static int mock_port_probe_calls;
 static unsigned short mock_internal_port;
 static char mock_internal_address[64];
 
@@ -109,6 +116,22 @@ static int miniupnpd_lease_expiry_now(uint32_t lifetime,
         return -1;
     }
     *timestamp = 123456U;
+    return 0;
+}
+
+int port_in_use(const char *if_name, unsigned external_port,
+                int protocol, const char *internal_address,
+                unsigned internal_port)
+{
+    int call_index = mock_port_probe_calls++;
+
+    assert(if_name != NULL);
+    assert(external_port != 0);
+    assert(protocol == IPPROTO_TCP || protocol == IPPROTO_UDP);
+    assert(internal_address != NULL);
+    assert(internal_port != 0);
+    if (call_index < mock_port_probe_result_count)
+        return mock_port_probe_results[call_index];
     return 0;
 }
 
@@ -208,6 +231,8 @@ static void reset_mocks(int lookup_mode)
     mock_add_calls = 0;
     mock_added_external_port = 0;
     mock_add_result = 0;
+    mock_port_probe_result_count = 0;
+    mock_port_probe_calls = 0;
     mock_internal_port = 0;
     mock_internal_address[0] = '\0';
 }
@@ -323,6 +348,39 @@ static void test_zero_external_port_uses_internal_port(void)
     assert(info.ext_port == 8080);
 }
 
+static void test_occupied_socket_scans_next_port_without_pfailure(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+    mock_port_probe_results[0] = 1; /* First candidate is occupied. */
+    mock_port_probe_results[1] = 0; /* The next candidate is available. */
+    mock_port_probe_result_count = 2;
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(mock_port_probe_calls == 2);
+    assert(mock_lookup_calls == 1);
+    assert(mock_add_calls == 1);
+    assert(mock_added_external_port == 42001);
+    assert(info.ext_port == 42001);
+}
+
+static void test_pfailure_occupied_socket_fails_without_port_scan(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 1);
+    reset_mocks(0);
+    mock_port_probe_results[0] = 1; /* Requested port is occupied. */
+    mock_port_probe_result_count = 1;
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
+    assert(mock_port_probe_calls == 1);
+    assert(mock_lookup_calls == 0);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+    assert(info.ext_port == 42000);
+}
+
 static void test_pfailure_collision_does_not_install_another_port(void)
 {
     pcp_info_t info;
@@ -345,6 +403,8 @@ int main(void)
     test_matching_static_mapping_is_returned_without_replacement();
     test_non_pcp_dynamic_mapping_cannot_be_replaced();
     test_zero_external_port_uses_internal_port();
+    test_occupied_socket_scans_next_port_without_pfailure();
+    test_pfailure_occupied_socket_fails_without_port_scan();
     test_pfailure_collision_does_not_install_another_port();
     puts("MiniUPnP PCP MAP NAT response-port integration: PASS");
     return 0;
@@ -364,6 +424,14 @@ def main() -> None:
     assert compact.index("strcmp(desc_old, pcp_msg_info->desc)") < compact.index(
         "_upnp_delete_redir(pcp_msg_info->ext_port")
     assert "PCP_ERR_NOT_AUTHORIZED" in compact
+    occupied = production.index(
+        "if (port_status == MINIUPNPD_PORT_PROBE_OCCUPIED)"
+    )
+    next_port = production.index("pcp_msg_info->ext_port++;", occupied)
+    prefer_failure_guard = production.index(
+        "if (pcp_msg_info->pfailure_present)", occupied, next_port
+    )
+    assert occupied < prefer_failure_guard < next_port
     with tempfile.TemporaryDirectory(prefix="miniupnpd-pcp-map-nat-port-") as directory:
         temp = Path(directory)
         c_file = temp / "pcp_map_nat_port.c"

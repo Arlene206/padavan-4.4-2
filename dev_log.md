@@ -1,3 +1,12 @@
+## 2026-12-23 — Honor PCP MAP PREFER_FAILURE when a local socket occupies the port
+
+- The NAT MAP port scanner correctly returned CANNOT_PROVIDE_EXTERNAL when a requested redirect port conflicted with an existing mapping, but the optional CHECK_PORTINUSE path treated an occupied local socket as an ordinary collision and silently incremented the requested port even when PREFER_FAILURE was set.
+- The occupied-socket branch now returns CANNOT_PROVIDE_EXTERNAL before incrementing or inspecting/installing another port when PREFER_FAILURE is present. Non-PREFER_FAILURE requests retain the existing scan-to-next-port behavior.
+- Expanded the production-function GNU89 ASan/UBSan harness to compile with CHECK_PORTINUSE enabled and mock the socket probe. Added regressions for both fail-fast and non-fail-fast paths plus a source-order contract.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Enforce PEER's implicit PREFER_FAILURE semantics
 
 - RFC 6887 §12.1.1 treats a nonzero PEER external-address or external-port suggestion as an exact request. PEER therefore has PREFER_FAILURE semantics even though the PREFER_FAILURE option itself is not permitted in PEER. The shared external-address checker previously applied exact-match failure only when the MAP-only option flag was present, so a mismatching PEER address could be silently rewritten.
