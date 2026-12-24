@@ -245,7 +245,8 @@ process_pidfile_read_identity_from_snapshot(
 	const char *path, const char *process_name,
 	const struct process_snapshot *snapshot, int read_result,
 	int read_error, pid_t pid, unsigned long long start_time,
-	struct process_identity *identity)
+	struct process_identity *identity,
+	const struct process_inventory_ops *ops, void *context)
 {
 	enum process_presence state;
 	size_t i;
@@ -293,7 +294,10 @@ process_pidfile_read_identity_from_snapshot(
 		if (snapshot->items[i].start_time != start_time)
 			return process_pidfile_confirm_absent(path, pid,
 						      start_time);
-		state = process_identity_validate(process_name, &snapshot->items[i]);
+		state = ops ?
+			process_identity_validate_with_ops(process_name,
+				&snapshot->items[i], ops, context) :
+			process_identity_validate(process_name, &snapshot->items[i]);
 		if (state != PROCESS_PRESENCE_RUNNING) {
 			int saved_errno = errno;
 
@@ -363,18 +367,18 @@ process_pidfile_read_identity(const char *path, const char *process_name,
 	}
 	state = process_pidfile_read_identity_from_snapshot(
 		path, process_name, &snapshot, read_result, read_error,
-		pid, start_time, identity);
+		pid, start_time, identity, NULL, NULL);
 	saved_errno = errno;
 	process_snapshot_release(&snapshot);
 	errno = saved_errno;
 	return state;
 }
 
-enum process_presence
-process_pidfile_read_identity_set(const char *const pidfile_paths[],
-				  size_t path_count,
-				  const char *process_name,
-				  int *scan_error)
+static enum process_presence
+process_pidfile_read_identity_set_internal(
+	const char *const pidfile_paths[], size_t path_count,
+	const char *process_name, int *scan_error,
+	const struct process_inventory_ops *ops, void *context)
 {
 	struct process_snapshot snapshot;
 	struct process_pidfile_set_state aggregate;
@@ -391,7 +395,9 @@ process_pidfile_read_identity_set(const char *const pidfile_paths[],
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
 	*scan_error = 0;
-	state = process_inventory_scan(process_name, &snapshot);
+	state = ops ?
+		process_inventory_scan_with_ops(process_name, &snapshot, ops, context) :
+		process_inventory_scan(process_name, &snapshot);
 	if (state == PROCESS_PRESENCE_UNKNOWN) {
 		state_error = snapshot.error > 0 ? snapshot.error : EIO;
 		process_snapshot_release(&snapshot);
@@ -422,7 +428,8 @@ process_pidfile_read_identity_set(const char *const pidfile_paths[],
 		read_error = read_result != 0 ? (errno > 0 ? errno : EIO) : 0;
 		state = process_pidfile_read_identity_from_snapshot(
 			pidfile_paths[i], process_name, &snapshot,
-			read_result, read_error, pid, start_time, &identity);
+			read_result, read_error, pid, start_time, &identity,
+			ops, context);
 		state_error = state == PROCESS_PRESENCE_UNKNOWN ?
 			(errno > 0 ? errno : EIO) : 0;
 		(void)process_pidfile_set_state_record(
@@ -433,6 +440,28 @@ process_pidfile_read_identity_set(const char *const pidfile_paths[],
 	*scan_error = state_error;
 	return state;
 }
+
+enum process_presence
+process_pidfile_read_identity_set(const char *const pidfile_paths[],
+				  size_t path_count,
+				  const char *process_name,
+				  int *scan_error)
+{
+	return process_pidfile_read_identity_set_internal(
+		pidfile_paths, path_count, process_name, scan_error, NULL, NULL);
+}
+
+#ifdef PROCESS_PIDFILE_TESTING
+enum process_presence
+process_pidfile_read_identity_set_with_ops(
+	const char *const pidfile_paths[], size_t path_count,
+	const char *process_name, int *scan_error,
+	const struct process_inventory_ops *ops, void *context)
+{
+	return process_pidfile_read_identity_set_internal(
+		pidfile_paths, path_count, process_name, scan_error, ops, context);
+}
+#endif
 
 
 static int

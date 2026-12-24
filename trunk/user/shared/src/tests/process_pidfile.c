@@ -591,9 +591,242 @@ test_process_pidfile_missing_file_requires_inventory(const char *argv0)
 }
 
 
+struct pidfile_identity_fake_process {
+	pid_t pid;
+	char stat_text[256];
+	char cmdline[256];
+	size_t cmdline_length;
+};
+
+struct pidfile_identity_fake_context {
+	struct pidfile_identity_fake_process process;
+	int directory_index;
+};
+
+static void *
+pidfile_identity_fake_dir_open(void *opaque, const char *path)
+{
+	struct pidfile_identity_fake_context *context =
+		(struct pidfile_identity_fake_context *)opaque;
+	assert(strcmp(path, "/proc") == 0);
+	context->directory_index = 0;
+	return context;
+}
+
+static int
+pidfile_identity_fake_dir_read(void *opaque, void *directory,
+			       char *name, size_t capacity)
+{
+	struct pidfile_identity_fake_context *context =
+		(struct pidfile_identity_fake_context *)opaque;
+	int length;
+
+	assert(directory == context);
+	if (context->directory_index++)
+		return 0;
+	length = snprintf(name, capacity, "%ld", (long)context->process.pid);
+	if (length < 0 || (size_t)length >= capacity) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	return 1;
+}
+
+static int
+pidfile_identity_fake_dir_close(void *opaque, void *directory)
+{
+	assert(opaque == directory);
+	return 0;
+}
+
+static int
+pidfile_identity_fake_read_file(void *opaque, const char *path,
+				char *buffer, size_t capacity, size_t *length)
+{
+	struct pidfile_identity_fake_context *context =
+		(struct pidfile_identity_fake_context *)opaque;
+	struct pidfile_identity_fake_process *process = &context->process;
+	char kind[16];
+	long pid;
+	const char *value;
+	size_t value_length;
+
+	if (sscanf(path, "/proc/%ld/%15s", &pid, kind) != 2) {
+		errno = EINVAL;
+		return -1;
+	}
+	if ((pid_t)pid != process->pid) {
+		errno = ENOENT;
+		return -1;
+	}
+	if (strcmp(kind, "stat") == 0) {
+		value = process->stat_text;
+		value_length = strlen(value);
+	} else if (strcmp(kind, "cmdline") == 0) {
+		value = process->cmdline;
+		value_length = process->cmdline_length;
+	} else {
+		errno = EINVAL;
+		return -1;
+	}
+	if (value_length >= capacity) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	memcpy(buffer, value, value_length);
+	*length = value_length;
+	return 0;
+}
+
+static void *
+pidfile_identity_fake_allocate(void *opaque, size_t size)
+{
+	(void)opaque;
+	return malloc(size);
+}
+
+static void *
+pidfile_identity_fake_reallocate(void *opaque, void *pointer, size_t size)
+{
+	(void)opaque;
+	return realloc(pointer, size);
+}
+
+static void
+pidfile_identity_fake_release(void *opaque, void *pointer)
+{
+	(void)opaque;
+	free(pointer);
+}
+
+static const struct process_inventory_ops pidfile_identity_fake_ops = {
+	pidfile_identity_fake_dir_open,
+	pidfile_identity_fake_dir_read,
+	pidfile_identity_fake_dir_close,
+	pidfile_identity_fake_read_file,
+	pidfile_identity_fake_allocate,
+	pidfile_identity_fake_reallocate,
+	pidfile_identity_fake_release
+};
+
+static void
+pidfile_identity_fake_init(struct pidfile_identity_fake_context *context,
+			   pid_t pid, const char *process_name,
+			   const char *argv0, unsigned long long start_time)
+{
+	int length;
+
+	memset(context, 0, sizeof(*context));
+	context->process.pid = pid;
+	length = snprintf(context->process.stat_text,
+			  sizeof(context->process.stat_text),
+			  "%ld (%s) S 1 123 123 0 0 0 0 0 0 0 10 20 0 0 20 0 1 0 %llu 1024 1",
+			  (long)pid, process_name, start_time);
+	assert(length > 0 &&
+	       (size_t)length < sizeof(context->process.stat_text));
+	length = snprintf(context->process.cmdline,
+			  sizeof(context->process.cmdline), "%s", argv0);
+	assert(length > 0 && (size_t)length + 1 <
+	       sizeof(context->process.cmdline));
+	context->process.cmdline_length = (size_t)length + 1;
+}
+
 static void
 test_process_pidfile_identity_set(const char *argv0)
 {
+	char first_path[] = "/tmp/process-pidfile-set-first.XXXXXX";
+	char second_path[] = "/tmp/process-pidfile-set-second.XXXXXX";
+	const char *pidfile_paths[2];
+	const char *process_name;
+	const char *slash;
+	struct pidfile_identity_fake_context fake;
+	pid_t first_pid = 0, second_pid = 0;
+	unsigned long long first_start_time = 0, second_start_time = 0;
+	struct process_identity identity;
+	char record[64];
+	int first_fd, second_fd, scan_error, record_length;
+	enum process_presence state;
+	ssize_t count;
+
+	assert(argv0 != NULL && *argv0 != 0);
+	slash = strrchr(argv0, '/');
+	process_name = slash ? slash + 1 : argv0;
+	assert(*process_name != 0);
+
+	/* Keep exercising the production writer before testing the set reader. */
+	first_fd = mkstemp(first_path);
+	assert(first_fd >= 0);
+	assert(close(first_fd) == 0);
+	assert(unlink(first_path) == 0);
+	second_fd = mkstemp(second_path);
+	assert(second_fd >= 0);
+	assert(close(second_fd) == 0);
+	assert(unlink(second_path) == 0);
+	assert(process_pidfile_write(first_path, process_name) == 0);
+	assert(process_pidfile_write(second_path, process_name) == 0);
+
+	first_fd = open(first_path, O_RDONLY);
+	assert(first_fd >= 0);
+	count = read(first_fd, record, sizeof(record));
+	assert(count > 0 && (size_t)count < sizeof(record));
+	assert(close(first_fd) == 0);
+	assert(process_pidfile_parse_record(record, (size_t)count,
+					    &first_pid, &first_start_time) == 0);
+	second_fd = open(second_path, O_RDONLY);
+	assert(second_fd >= 0);
+	count = read(second_fd, record, sizeof(record));
+	assert(count > 0 && (size_t)count < sizeof(record));
+	assert(close(second_fd) == 0);
+	assert(process_pidfile_parse_record(record, (size_t)count,
+					    &second_pid, &second_start_time) == 0);
+	assert(first_pid == second_pid);
+	assert(first_start_time == second_start_time);
+
+	pidfile_identity_fake_init(&fake, first_pid, process_name, argv0,
+				   first_start_time);
+	pidfile_paths[0] = first_path;
+	pidfile_paths[1] = second_path;
+
+	/* A complete set of published link identities must report RUNNING. */
+	scan_error = -1;
+	errno = EINTR;
+	state = process_pidfile_read_identity_set_with_ops(
+		pidfile_paths, 2, process_name, &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	if (state != PROCESS_PRESENCE_RUNNING)
+		fprintf(stderr,
+			"PID identity set fake-proc diagnostic: pid=%ld name=%s state=%d error=%d errno=%d\n",
+			(long)first_pid, process_name, (int)state, scan_error, errno);
+	assert(state == PROCESS_PRESENCE_RUNNING);
+	assert(scan_error == 0 && errno == 0);
+
+	/*
+	 * Losing one link's not-yet-published PID file while the shared process
+	 * inventory is live is retryable uncertainty, never a false ABSENT.
+	 */
+	assert(unlink(second_path) == 0);
+	scan_error = 0;
+	errno = 0;
+	state = process_pidfile_read_identity_set_with_ops(
+		pidfile_paths, 2, process_name, &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EAGAIN && errno == EAGAIN);
+
+	/* A malformed member is permanent uncertainty and must dominate RUNNING. */
+	pidfile_paths[1] = NULL;
+	scan_error = 0;
+	errno = 0;
+	state = process_pidfile_read_identity_set_with_ops(
+		pidfile_paths, 2, process_name, &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EINVAL && errno == EINVAL);
+
+	assert(unlink(first_path) == 0);
+}
+
+
 	char first_path[] = "/tmp/process-pidfile-set-first.XXXXXX";
 	char second_path[] = "/tmp/process-pidfile-set-second.XXXXXX";
 	const char *pidfile_paths[2];

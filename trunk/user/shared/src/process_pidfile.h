@@ -29,6 +29,14 @@ process_pidfile_read_identity_set(const char *const pidfile_paths[],
 				  size_t path_count,
 				  const char *process_name,
 				  int *scan_error);
+#ifdef PROCESS_PIDFILE_TESTING
+/* Deterministic host regression seam; production callers use the wrapper above. */
+enum process_presence
+process_pidfile_read_identity_set_with_ops(
+	const char *const pidfile_paths[], size_t path_count,
+	const char *process_name, int *scan_error,
+	const struct process_inventory_ops *ops, void *context);
+#endif
 int process_pidfile_write(const char *path, const char *process_name);
 int process_pidfile_signal(const char *path, const char *process_name, int sig);
 int process_pidfile_signal_group(const char *path, const char *process_name, int sig);
