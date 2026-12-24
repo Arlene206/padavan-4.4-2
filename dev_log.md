@@ -1,3 +1,10 @@
+## 2026-12-24 — Make Optware result-FD cleanup close-once
+
+- Fixed an FD ownership hazard in RWFS Optware cleanup: the result-FD variable is now invalidated before the one Linux `close()` attempt, so `EINTR` cannot leave a stale integer that a later cleanup might close after descriptor reuse.
+- Added `storage_optware_close_fd_once()` and a runtime regression with an injected `EINTR` close callback; static checks require both Optware stop and result-consumption paths to use the helper.
+- The first production patch was followed by a declaration-scope correction and source-checker scoping/adapter-order corrections. The exact source SHA at handoff preparation is `b439f76d64bbec24f31af0ced4d1c9e9e1a4ab87`; see `SESSION_HANDOFF.md` for the full commit chain and exact Actions state.
+- No firmware build or physical-router test is claimed.
+
 ## 2026-12-24 — Fix RWFS Optware worker zombie-group teardown
 
 - Proved that after Optware hook descendants are killed, adopted zombies keep `kill(-pgid, 0)` reporting the group present until PID 1's central SIGCHLD child-drain reaps them. The direct worker's exact reap alone is insufficient.
