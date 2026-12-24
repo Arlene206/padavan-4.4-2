@@ -1,3 +1,12 @@
+## 2026-12-24 — Align HTTPD cross-workflow contract with wireless first-error fix
+
+- Exact-head run `51488617981` on `de9acee84dbf67573f4be73d7ca2d29bfd327f33` failed at HTTPD step 11 (`Verify wireless configuration files publish atomically`) because `.github/workflows/httpd-security.yml` still required the old reversed `wireless_radio_restart_status(isolation_status, restart_status)` return order. This is a stale cross-workflow contract made visible by the production fix; the HTTPD job's own Ralink atomic-config regression preceding it passed.
+- The follow-up on `270798d019448ab60f10c0d9750ce282d735c7fa` fixed the wireless test's errno model, but its test run was not yet inspected when making this correction. The test now describes the distinction: a fresh operation failure normalizes to `-EIO`, while an already-accumulated `isolation_status` may be `-EACCES`; reversed order yields the wrong (later) status, correct order retains the earlier marker `-EIO`.
+- Updated the HTTPD workflow's cross-module source assertion to require marker status first and reject the old argument order. Parent source/workflow evidence is from exact run `51488617981`; the corrected policy executable and updated HTTPD contract require fresh Actions on this commit.
+- Base main SHA: `270798d019448ab60f10c0d9750ce282d735c7fa`. Test, HTTPD workflow, dev log and handoff committed atomically. Exact-SHA Actions PENDING. No MIPS or hardware validation claimed.
+
+---
+
 ## 2026-12-24 — Correct wireless first-error regression to model accumulated isolation errno
 
 - Exact-SHA runs on `de9acee84dbf67573f4be73d7ca2d29bfd327f33`: `wireless-restart-marker.yml` run `51488618025` failed at step 4 because the new unit test expected `wireless_radio_restart_status(0, -EACCES)` to preserve `-EACCES`. The helper intentionally normalizes a new operation failure to `-EIO`; however, the real `isolation_status` is already an accumulated status and can retain its original `-EACCES` before the final merge. `wireless-radio-state.yml` run `51488618010` failed at its wireless radio policy executable for the same assertion. Both runs got through their earlier checks; the source-order checker in the marker workflow was skipped after step 4.

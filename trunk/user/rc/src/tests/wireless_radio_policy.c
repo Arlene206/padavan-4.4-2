@@ -781,12 +781,12 @@ test_early_marker_error_precedes_later_restart_failures(void)
 	    restart_status)
 		return 1;
 
-	/* The helper normalizes an operation failure to -EIO when no prior
-	 * failure exists. With a prior marker error, it must retain that first
-	 * status rather than the later, already-accumulated isolation errno.
+	/* The helper normalizes a new operation failure to -EIO. The real
+	 * isolation_status is already accumulated and retains its own errno.
 	 */
 	if (wireless_radio_restart_status(0, isolation_status) != -EIO)
 		return 1;
+	/* Reversing the merge would let this later -EACCES mask the marker. */
 	if (wireless_radio_restart_status(isolation_status, restart_status) !=
 	    isolation_status)
 		return 1;

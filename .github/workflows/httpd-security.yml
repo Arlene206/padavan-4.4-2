@@ -913,7 +913,10 @@ jobs:
               compact = "".join(restart.split())
               assert "isolation_status=restart_guest_lan_isolation();" in compact
               assert "intrestart_status=0;" in compact
-              assert "returnwireless_radio_restart_status(isolation_status,restart_status);" in compact
+              # reload_svc marker errors are recorded before isolation/WAN/IAPP;
+              # final status aggregation must preserve that earlier error first.
+              assert "returnwireless_radio_restart_status(restart_status,isolation_status);" in compact
+              assert "returnwireless_radio_restart_status(isolation_status,restart_status);" not in compact
 
           handler_start = rc.index("handle_notifications(void)")
           handler_end = rc.index("\ntypedef struct {", handler_start)
