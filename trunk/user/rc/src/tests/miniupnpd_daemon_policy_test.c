@@ -4,6 +4,7 @@
 #include <signal.h>
 
 #include "miniupnpd_daemon_policy.h"
+#include "miniupnpd_lan_interface_policy.h"
 
 
 struct miniupnpd_fake_signal {
@@ -305,8 +306,42 @@ miniupnpd_test_failed_start_rollback_policy(void)
 }
 
 int
+
+static void
+test_miniupnpd_lan_interface_readiness_policy(void)
+{
+	const uint32_t lan_ipv4 = 0xc0a80101U;
+
+	assert(miniupnpd_lan_ifname_is_valid("br0"));
+	assert(!miniupnpd_lan_ifname_is_valid(NULL));
+	assert(!miniupnpd_lan_ifname_is_valid(""));
+	assert(!miniupnpd_lan_ifname_is_valid("abcdefghijklmnop"));
+	assert(!miniupnpd_lan_ifname_is_valid("br0/eth0"));
+
+	assert(miniupnpd_lan_interface_readiness_status(
+		"br0", 1, IFF_UP, 1, lan_ipv4, lan_ipv4) ==
+		MINIUPNPD_LAN_INTERFACE_READY);
+	assert(miniupnpd_lan_interface_readiness_status(
+		"br0", 0, IFF_UP, 1, lan_ipv4, lan_ipv4) ==
+		MINIUPNPD_LAN_INTERFACE_MISSING);
+	assert(miniupnpd_lan_interface_readiness_status(
+		"br0", 1, 0, 1, lan_ipv4, lan_ipv4) ==
+		MINIUPNPD_LAN_INTERFACE_DOWN);
+	assert(miniupnpd_lan_interface_readiness_status(
+		"br0", 1, IFF_UP, 0, 0, lan_ipv4) ==
+		MINIUPNPD_LAN_INTERFACE_NO_IPV4);
+	assert(miniupnpd_lan_interface_readiness_status(
+		"br0", 1, IFF_UP, 1, 0xc0a80102U, lan_ipv4) ==
+		MINIUPNPD_LAN_INTERFACE_ADDRESS_MISMATCH);
+	assert(miniupnpd_lan_interface_readiness_status(
+		"br0", 1, IFF_UP, 1, lan_ipv4, 0) ==
+		MINIUPNPD_LAN_INTERFACE_INVALID);
+}
+
 main(void)
 {
+	test_miniupnpd_lan_interface_readiness_policy();
+
 	miniupnpd_test_presence_policy();
 	miniupnpd_test_identity_bound_signal();
 	miniupnpd_test_checked_service_integer_reads();

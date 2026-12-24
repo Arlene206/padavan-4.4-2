@@ -5,12 +5,14 @@ on:
     paths:
       - ".github/workflows/miniupnpd-daemon-lifecycle.yml"
       - "trunk/user/rc/src/miniupnpd_daemon_policy.h"
+      "trunk/user/rc/src/miniupnpd_lan_interface_policy.h"
       - "trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c"
       - "trunk/user/rc/src/services_ex.c"
   pull_request:
     paths:
       - ".github/workflows/miniupnpd-daemon-lifecycle.yml"
       - "trunk/user/rc/src/miniupnpd_daemon_policy.h"
+      "trunk/user/rc/src/miniupnpd_lan_interface_policy.h"
       - "trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c"
       - "trunk/user/rc/src/services_ex.c"
 

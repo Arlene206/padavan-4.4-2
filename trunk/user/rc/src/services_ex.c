@@ -79,6 +79,14 @@
 #include "samba_config_transaction.h"
 #include "samba_config_mode_policy.h"
 #include "wan_nvram_status_policy.h"
+#include "miniupnpd_lan_interface_policy.h"
+#include <arpa/inet.h>
+#include <net/if.h>
+#include <netinet/in.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <syslog.h>
+#include <unistd.h>
 #endif
 
 #define DHCPD_STATIC_MAX	64
@@ -3280,6 +3288,59 @@ miniupnpd_read_nvram_integer(const char *name, int default_value,
 	return status;
 }
 
+
+static enum miniupnpd_lan_interface_status
+miniupnpd_lan_interface_check_live(const char *ifname, const char *expected_ip)
+{
+	struct in_addr configured_address;
+	struct sockaddr_in *interface_address;
+	struct ifreq request;
+	unsigned int interface_index;
+	unsigned int interface_flags;
+	uint32_t actual_address;
+	int socket_fd;
+	enum miniupnpd_lan_interface_status status;
+
+	if (!miniupnpd_lan_ifname_is_valid(ifname) || !expected_ip ||
+	    inet_aton(expected_ip, &configured_address) == 0 ||
+	    configured_address.s_addr == 0)
+		return MINIUPNPD_LAN_INTERFACE_INVALID;
+
+	interface_index = if_nametoindex(ifname);
+	if (interface_index == 0)
+		return MINIUPNPD_LAN_INTERFACE_MISSING;
+
+	socket_fd = socket(AF_INET, SOCK_DGRAM, 0);
+	if (socket_fd < 0)
+		return MINIUPNPD_LAN_INTERFACE_UNAVAILABLE;
+
+	memset(&request, 0, sizeof(request));
+	strncpy(request.ifr_name, ifname, sizeof(request.ifr_name) - 1);
+	if (ioctl(socket_fd, SIOCGIFFLAGS, &request) < 0) {
+		close(socket_fd);
+		return MINIUPNPD_LAN_INTERFACE_UNAVAILABLE;
+	}
+	interface_flags = (unsigned int)(unsigned short)request.ifr_flags;
+
+	memset(&request, 0, sizeof(request));
+	strncpy(request.ifr_name, ifname, sizeof(request.ifr_name) - 1);
+	if (ioctl(socket_fd, SIOCGIFADDR, &request) < 0) {
+		close(socket_fd);
+		return MINIUPNPD_LAN_INTERFACE_UNAVAILABLE;
+	}
+	interface_address = (struct sockaddr_in *)&request.ifr_addr;
+	if (interface_address->sin_family != AF_INET) {
+		close(socket_fd);
+		return MINIUPNPD_LAN_INTERFACE_UNAVAILABLE;
+	}
+	actual_address = interface_address->sin_addr.s_addr;
+	status = miniupnpd_lan_interface_readiness_status(
+		ifname, 1, interface_flags, 1, actual_address,
+		configured_address.s_addr);
+	close(socket_fd);
+	return status;
+}
+
 static int
 start_upnp_locked(void)
 {
@@ -3443,7 +3504,21 @@ start_upnp_locked(void)
 					       &retained_stage_path);
 		if (ret != 0) {
 			if (retained_stage_path) {
-				if (miniupnpd_config_file_remove(retained_stage_path) != 0)
+				if (
+	{
+		enum miniupnpd_lan_interface_status lan_status;
+
+		lan_status = miniupnpd_lan_interface_check_live(
+			nvram_safe_get("lan_ifname"), nvram_safe_get("lan_ipaddr"));
+		if (lan_status != MINIUPNPD_LAN_INTERFACE_READY) {
+			syslog(LOG_ERR,
+			       "miniupnpd: refusing startup; LAN interface is not ready (status=%d)",
+			       (int)lan_status);
+			return;
+		}
+	}
+
+miniupnpd_config_file_remove(retained_stage_path) != 0)
 					logmessage(LOGNAME,
 						   "cannot remove failed MiniUPnP staging file '%s' (errno=%d)",
 						   retained_stage_path, errno ? errno : EIO);
