@@ -1342,8 +1342,12 @@ for daemon, signature in (
     ("mt-daapd", "int is_itunes_run(void)"),
 ):
     state_fn = body(storage, signature)
-    require('storage_daemon_presence("' + daemon + '", NULL)' in state_fn,
-            "storage daemon query must use tri-state inventory: " + daemon)
+    if daemon == "mt-daapd":
+        require("storage_firefly_daemon_presence(NULL)" in state_fn,
+                "Firefly state query must use executable-bound process identity")
+    else:
+        require('storage_daemon_presence("' + daemon + '", NULL)' in state_fn,
+                "storage daemon query must use tri-state inventory: " + daemon)
 
 # Transmission's C adapter consumes the shell controller's strict identity.
 torrent_state = body(storage, "int is_torrent_run(void)")
