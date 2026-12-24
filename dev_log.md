@@ -1,3 +1,9 @@
+## 2026-12-24 — Make PID batch allocation source contract independent of formatting
+
+- The initial PID-file batch race commit expressed the entry-array allocation as a casted, wrapped calloc call. The workflow source contract accidentally required the literal one-line substring `calloc(path_count, sizeof(*entries))`.
+- Relaxed only that formatting check to require both `calloc(` and `sizeof(*entries)`, while preserving the stronger ordering contract that PID-file reads precede the single shared inventory scan and identity evaluation follows it.
+- No production behavior changed in this follow-up. Exact-SHA Process regression will validate the actual C compilation and race test.
+
 ## 2026-12-24 — Fix batch PID-file publication versus procfs snapshot race
 
 - The batch PID identity reader took its one shared procfs snapshot before reading its PID-file paths. A daemon starting in that gap could publish a valid PID file after the ABSENT snapshot but before the path read; the new PID generation was then classified against an older empty process set, allowing a false ABSENT result.

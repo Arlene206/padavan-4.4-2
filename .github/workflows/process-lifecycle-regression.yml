@@ -1212,7 +1212,7 @@ jobs:
           batch_scan = batch.index("state = ops ?")
           batch_identity = batch.index("process_pidfile_read_identity_from_snapshot(")
           assert batch_pidfile_read < batch_scan < batch_identity
-          assert "calloc(path_count, sizeof(*entries))" in batch
+          assert "calloc(" in batch and "sizeof(*entries)" in batch
           assert "process_pidfile_read_identity_from_snapshot(" in batch
           assert "test_process_pidfile_set_publication_after_snapshot" in regression
           assert "process_pidfile_read_identity_set(" in pidfile_header
