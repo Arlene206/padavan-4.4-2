@@ -1318,11 +1318,17 @@ require("launch_mode->use_rpl2tp" in wan_launch_locked and
 require("killall pppd" not in mwan and "pidof pppd" not in mwan and
         'kill -9 "$pppd_process"' not in mwan,
         "mwan.sh must not kill pppd outside the lifecycle-locked RC caller")
-require('if [ "$#" -eq 1 ] && [ "$1" = "--rc-lifecycle-locked" ]; then' in mwan and
-        'elif [ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ] && [ "$2" = "--cleanup" ]; then' in mwan and
+require('if [ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ] && [ "$2" = "--cleanup" ]; then' in mwan and
+        'elif [ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ]; then' in mwan and
+        'MWAN_CALLBACK_GENERATION="$2"' in mwan and
+        'mwan_uint_normalize "$MWAN_CALLBACK_GENERATION" 20' in mwan and
+        '[ "$MWAN_GENERATION_NORMALIZED" = "$MWAN_CALLBACK_GENERATION" ]' in mwan and
+        '[ "$MWAN_GENERATION_NORMALIZED" != 0 ]' in mwan and
+        'mwan_die 2 "invalid PPP callback generation"' in mwan and
+        "ipparam %s" in mwan and
         "MWAN_CLEANUP_ONLY=1" in mwan and
         'logger -t "MWAN" "refusing direct launch; use the RC WAN PPP lifecycle path"' in mwan,
-        "mwan.sh must limit start and cleanup to explicit RC lifecycle handoffs")
+        "mwan.sh must validate the RC callback generation and pass it to every PPPD link")
 
 client_start=body(vpn_client,"start_vpn_client(void)")
 client_start_locked=body(vpn_client,"start_vpn_client_locked(void)")
@@ -2871,8 +2877,9 @@ require("PPP_WAN_MWAN_MAX_LINKS 255U" in net_ppp and
         "Multi-WAN readiness must enumerate only a contiguous private options/PID-file set")
 require("count=$((i - 1))" in mwan and
         'options_file="/tmp/ppp/options.wan$count"' in mwan and
-        "linkname wan%s\\n" in mwan,
-        "mwan.sh options.wanN numbering must match the pppd linkname")
+        "linkname wan%s\\n" in mwan and
+        "ipparam %s" in mwan,
+        "mwan.sh must preserve linkname numbering and pass callback ipparam to every PPPD link")
 require("process_pidfile_read_identity_set(" in mwan_identity and
         'context->pidfiles, context->count, "pppd", scan_error' in mwan_identity,
         "Multi-WAN readiness must validate every expected linkname PID identity")
