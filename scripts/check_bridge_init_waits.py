@@ -136,8 +136,16 @@ lan_service_guard = function_body(
 )
 lan_service_guard_compact = "".join(lan_service_guard.split())
 assert "lan_interface_readiness_status()" in lan_service_guard_compact
-assert "rc_lan_interface_bound_services_start_allowed(readiness_status)" in lan_service_guard_compact
-assert "status=readiness_status>0?readiness_status:EIO;" in lan_service_guard_compact
+assert "status=rc_lan_interface_bound_service_start_error(readiness_status);" in lan_service_guard_compact
+assert "if(status==0)return0;" in lan_service_guard_compact
+
+service_start_error = function_body(
+    policy,
+    "rc_lan_interface_bound_service_start_error(int readiness_status)",
+)
+service_start_error_compact = "".join(service_start_error.split())
+assert "rc_lan_interface_bound_services_start_allowed(readiness_status)" in service_start_error_compact
+assert "returnreadiness_status>0?readiness_status:EIO;" in service_start_error_compact
 for signature, check, launch in (
     ("start_infosvr_enabled_unlocked(void)", 'services_lan_bound_service_start_status("infosvr")', 'eval("/usr/sbin/infosvr",IFNAME_BR)'),
     ("start_lltd_enabled_unlocked(void)", 'services_lan_bound_service_start_status("LLTD")', 'eval("/bin/lld2d",IFNAME_BR)'),
