@@ -4,7 +4,9 @@
 - `rc_bridge_init_switch_phy_reconcile()` now attempts `phy_ports_wan_power(0)` after every failed all-port power-up. It preserves the primary power-up error and exposes the re-quiesce result through a separate output parameter; `init_bridge()` records/logs a cleanup failure distinctly and keeps WAN readiness blocked.
 - Extended the policy regression for ordered power-up/re-quiesce calls, successful and failed compensation, initial topology failure, and missing callbacks. The source checker pins both policy behavior and production caller wiring.
 - A local GNU89 `-Wall -Wextra -Werror` ASan/UBSan policy fixture passed. Exact-SHA bridge workflow `51606509977` passed the real project GNU89/ASan/UBSan policy test, service-wait regression and production source checker.
-- On exact source SHA `edd8b7fb6f4de810c4735c5dd52b61e6a404566b`, 18 of 20 push Actions completed successfully, none failed; NVRAM audit `51606509965` and XY-C1 Firmware Validation `51606509956` remained pending. No firmware artifact or physical-router/L4 result is claimed.
+- All **20/20** push-triggered Actions workflows attached to source SHA `edd8b7fb6f4de810c4735c5dd52b61e6a404566b` completed successfully; no failed or pending runs remain. NVRAM transaction audit `51606509965` and XY-C1 firmware run `51606509956` passed.
+- XY-C1 job `159507862703` completed exact-SHA build, TRX verification and artifact upload. Artifact `17775619213` ZIP digest: `e3f6976b9f5a5babf338e40bb1ad156abb6089e863d95552e4615d9ec1fad01c`. Extracted `TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261224.trx` (13,059,115 bytes) SHA-256: `daad381d2beaa078268bac4b3a73e0b1d992dbc5753d107650d3767719fe7604`; independently computed uImage header/data CRC32 matched the embedded values.
+- L3 cross-build/TRX/artifact validation **PASS**. No physical-router boot or hardware L4 result is claimed.
 - Atomic code commit: `edd8b7fb6f4de810c4735c5dd52b61e6a404566b`. No change to the frozen backup.
 
 ## 2026-12-24 — Bound synchronous _eval child cleanup after interrupted wait

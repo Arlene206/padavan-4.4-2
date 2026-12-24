@@ -6,16 +6,16 @@ Updated: 2026-12-24
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head Actions before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
 
-## Latest checkpoint — fail-closed WAN PHY after partial switch power-up
+## Latest checkpoint — XY-C1 firmware build and TRX verified on the WAN-PHY fix
 
-- Source/test/checker checkpoint: `edd8b7fb6f4de810c4735c5dd52b61e6a404566b`, child of the prior handoff checkpoint `2b050170cdc7e372a4cbb2a21ce46a5dc8e05e92`.
-- Defect: the boot bridge initializer called `phy_ports_power(1)` to enable all switch PHYs. A multi-port driver operation may fail after partially enabling ports, including WAN. The old reconciliation helper returned that error without a compensating WAN-PHY shutdown, leaving a possible physical forwarding path even though WAN readiness was rejected.
-- Fix: after a failed all-port power-up, `rc_bridge_init_switch_phy_reconcile()` now always attempts `phy_ports_wan_power(0)`. It preserves the original power-up failure as the primary return value and returns the cleanup result separately. `init_bridge()` records/logs a failed re-quiesce distinctly; WAN readiness still receives the primary failure and remains blocked.
-- Regression coverage adds ordered assertions for power-all failure followed by WAN-off retry, successful cleanup, failed cleanup, initial topology-failure quiesce, missing cleanup callback and missing power-all callback. The source checker pins helper and production-caller wiring.
-- A local GNU89 `-Wall -Wextra -Werror` ASan/UBSan policy fixture passed. Exact-SHA Actions bridge run `51606509977` passed: production `bridge_init_policy.c` GNU89/ASan/UBSan regression, EINTR-safe service-wait regression and `check_bridge_init_waits.py`.
-- At this checkpoint, 18 of 20 push workflows attached to `edd8b7f` completed successfully, none failed, and two remained in progress: NVRAM transaction boundary audit `51606509965` and XY-C1 Firmware Validation `51606509956`. No firmware artifact or hardware/L4 result is claimed.
+- Source/test/checker SHA: `edd8b7fb6f4de810c4735c5dd52b61e6a404566b`; the WAN PHY partial-power-up defect and regression fix are described below in the previous checkpoint.
+- Exact-SHA GitHub Actions: **20/20 push workflows completed PASS**, zero failures, zero pending. Dedicated bridge/settle workflow `51606509977` passed its GNU89, `-Wall -Wextra -Werror`, ASan/UBSan policy tests and production source checker. NVRAM transaction-boundary audit `51606509965` also completed successfully.
+- XY-C1 firmware validation run `51606509956`, job `159507862703`: **PASS**. The exact SHA was checked out; `Build XY-C1`, `Verify TRX output`, and artifact upload all completed successfully. No build step was skipped.
+- Uploaded artifact `XY-C1-firmware-edd8b7fb6f4de810c4735c5dd52b61e6a404566b`, artifact ID `17775619213`, size 13,012,042 bytes. GitHub API SHA-256 for the ZIP: `e3f6976b9f5a5babf338e40bb1ad156abb6089e863d95552e4615d9ec1fad01c`; downloaded archive hash matched.
+- Archive contains `TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261224.trx`, 13,059,115 bytes. Extracted TRX SHA-256: `daad381d2beaa078268bac4b3a73e0b1d992dbc5753d107650d3767719fe7604`. Independent uImage header/data CRC32 calculations matched the embedded values (header `282a0c87`, data `593d8554`); GitHub's TRX verification step passed as well.
+- Validation boundary: **L3 cross-build/TRX/artifact PASS** for this exact source SHA. No physical router boot, network throughput, or hardware L4 validation is claimed.
 - Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
-- Do not reopen the completed switch-PHY slice absent a new exact-SHA failure or concrete evidence.
+- This is a verification/handoff update only; the verified firmware corresponds to source SHA `edd8b7f`, not to a newly modified source tree.
 
 ## Previous checkpoint — synchronous _eval() child cancellation after repeated wait interruption
 
@@ -41,37 +41,37 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Development branch: `main`.
-- Latest source/test/checker checkpoint: `edd8b7fb6f4de810c4735c5dd52b61e6a404566b` (boot bridge WAN PHY fail-closed fix).
-- `SESSION_HANDOFF.md` and `dev_log.md` are being updated as one documentation checkpoint whose parent is the above source commit.
+- Development branch: `main`; current documentation parent before this update: `5accf8a8b6dca65301af41c5ab83537bca6a8567`.
+- Latest source/test/checker SHA: `edd8b7fb6f4de810c4735c5dd52b61e6a404566b` (boot bridge WAN PHY fail-closed fix).
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, never move or rewrite.
-- Recent source chain: `edd8b7f` re-quiesces WAN after partial switch PHY power-up failure; it follows the documentation checkpoint `2b05017`, which followed source/test SHA `019e870` for bounded _eval child cleanup. Earlier RWFS Optware, Samba and process-lifecycle slices remain documented in `dev_log.md`.
+- Exact-SHA firmware validation and all 20 push Actions for `edd8b7f` have completed successfully. The XY-C1 TRX artifact and archive digest are recorded in the latest checkpoint.
+- Recent source chain: `edd8b7f` re-quiesces WAN after partial switch PHY power-up failure; it follows documentation checkpoint `2b05017`, which followed source/test SHA `019e870` for bounded _eval child cleanup. Earlier RWFS Optware, Samba and process-lifecycle slices remain documented in `dev_log.md`.
 - Multi-file work uses all blobs → one complete Git tree → one commit whose sole parent is the observed main SHA → non-force `update_ref` with `expected_sha`. Never force-push or change the frozen backup.
 
 ## Active task
 
-The boot switch-PHY re-quiesce slice is implemented and regression-tested on source/test/checker SHA `edd8b7fb6f4de810c4735c5dd52b61e6a404566b`. Do not repeat this review absent a new failure.
+The boot switch-PHY re-quiesce slice is implemented and regression-tested on `edd8b7fb6f4de810c4735c5dd52b61e6a404566b`. The exact-SHA validation is complete: 20/20 push Actions pass, including XY-C1 Build, TRX verification and uploaded artifact. Do not reopen this slice absent a new failure or concrete evidence.
 
 - A failed `phy_ports_power(1)` now immediately triggers `phy_ports_wan_power(0)`; the original power-up error remains primary and a cleanup error is separately recorded/logged.
-- The focused bridge/settle workflow `51606509977` passed all GNU89/ASan/UBSan tests and the source contract checker on this exact SHA.
-- Eighteen of twenty exact-SHA push workflows passed. The remaining NVRAM audit `51606509965` and XY-C1 validation `51606509956` were still in progress at checkpoint; no exact-SHA failures were observed.
+- This session also inspected the deferred USB hotplug marker consumer in `services_stor.c` and the PID 1 notification dequeue/completion path. No new reproducible defect was confirmed; do not repeat that broad review without new evidence.
 - Prior slices remain closed unless new evidence shows regression: bounded _eval cancellation/reap; RWFS Optware zombie-group and result-FD cleanup; Samba PID1 SIGCHLD; ebtables static build; USB printer lifecycle; PPPD lock serialization; rp-l2tp/LPRng/vsftpd/SkipDBv2/XUPnPD lifecycle; PID1 startup-result propagation; WAN route/callback; switch/VLAN checked status; and wireless readiness.
-- Next: inspect the two remaining Actions runs on exact SHA `edd8b7fb6f4de810c4735c5dd52b61e6a404566b`. If either is pending, work an independent evidence-backed defect; if failed, inspect the exact failing job/log before changing code. Then continue P1 network/wireless or service-lifecycle review without repeating completed audits.
+- Next: choose a distinct, unreviewed P1 network or service-lifecycle path. Implement only a concrete source defect with a focused regression and exact-SHA Actions check. Do not wait on already-complete workflows or reopen completed audits.
 
 ## Verification boundary
 
 For exact source/test/checker SHA `edd8b7fb6f4de810c4735c5dd52b61e6a404566b`:
 
-- LAN bridge and wireless settle wait regression `51606509977`: **PASS**. The actual workflow compiled and ran `bridge_init_policy.c` and `service_wait_policy.c` with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan; the source contract checker also passed.
-- 17 companion runs were also complete and successful at the last exact-head query: HTTPD security `51606509831`, WAN DHCP callback `51606509892` (later marked completed-success), Manual LAN resolver `51606509901`, Process lifecycle inventory `51606509888`, detect_internet `51606509955`, IPv6 service-type `51606509938`, Switch CLI `51606510033`, wireless radio `51606510005`, detect_link `51606510007`, watchdog `51606509885`, Samba `51606509874`, DNSMasq lifecycle `51606509834`, WAN route `51606509990`, AP/router `51606509932`, RTL8367C VLAN `51606509906`, firewall startup `51606509881`. Total at checkpoint: **18/20 completed PASS**, zero failures.
-- NVRAM transaction boundary audit `51606509965`: **PENDING**.
-- XY-C1 Firmware Validation `51606509956`: **PENDING**; no firmware build/TRX/artifact result is claimed.
-- Local standalone policy fixture compiled in GNU89 with Werror and ASan/UBSan and passed. This is supplemental to, not a replacement for, the exact Actions result.
-- No physical-router test or hardware L4 validation is claimed.
+- All **20/20** push-triggered workflows completed **successfully**; no failed or pending runs remain.
+- LAN bridge settle workflow `51606509977`: PASS. Actual project `bridge_init_policy.c` and `service_wait_policy.c` compiled and ran with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan; `scripts/check_bridge_init_waits.py` passed.
+- NVRAM transaction boundary audit `51606509965`: PASS.
+- XY-C1 Firmware Validation `51606509956`, job `159507862703`: PASS. Exact source checkout, build, TRX output verification and upload all succeeded.
+- Artifact ID `17775619213`; ZIP SHA-256 `e3f6976b9f5a5babf338e40bb1ad156abb6089e863d95552e4615d9ec1fad01c`; extracted TRX SHA-256 `daad381d2beaa078268bac4b3a73e0b1d992dbc5753d107650d3767719fe7604`, size 13,059,115 bytes. Independent uImage header/data CRC32 matched `282a0c87` / `593d8554`.
+- **L3 cross-build/TRX/artifact validation: PASS** for `edd8b7f`. No physical router/hardware L4 validation has been performed or claimed.
+- Deferred USB marker consumer and PID 1 queue path were inspected, but no extra source change was justified.
 
 ## Exact first action for the next GPT
 
-Fetch the live refs once and confirm `main` contains this handoff update while frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Check exact-head runs `51606509965` (NVRAM transaction audit) and `51606509956` (XY-C1 Firmware Validation) for SHA `edd8b7fb6f4de810c4735c5dd52b61e6a404566b`. If pending, continue an independent evidence-backed task rather than waiting; if failed, inspect the failing job and log; if passed, record only the verified result. Do not rerun the bridge regression or already-passing companion checks absent a new failure.
+Fetch live `main` and the frozen backup ref once. Confirm the docs update landed and the backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`. Check the exact-head Actions attached to the resulting documentation commit; then begin a distinct P1 network/service-lifecycle review. The previous source SHA `edd8b7f` is fully validated, including its XY-C1 artifact; do not rerun its successful suite or repeat the completed USB hotplug queue inspection absent new evidence.
 
 ## Commit and verification discipline
 
