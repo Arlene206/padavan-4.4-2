@@ -1,3 +1,9 @@
+## 2026-12-24 — Repair Optware lifecycle static checker syntax and source boundaries
+
+- Exact process run 51687036990 on 8e6835b confirms the K95 entrypoint dispatch regression passed, along with the Optware lock and startup/teardown shell tests. The step then failed when Python parsed scripts/check_optware_lifecycle_lock.py: a malformed quoted token at line 425 caused SyntaxError.
+- The checker also encoded literal backslash-n sequences while finding shell function boundaries, and looked for /proc/$/fd/9 instead of the real /proc/$$/fd/9. Corrected the three function-boundary delimiters, lock path token quoting, and both fd-identity assertions.
+- The next exact-head Process Actions run must validate this checker fix. No production shell behavior changed.
+
 ## 2026-12-24 — Compact live handoff and preserve current CI state
 
 - The previous live handoff exceeded its 64 KiB hard limit (68,544 bytes), causing the exact-head AI handoff contract workflow to fail. Replaced duplicated historical checkpoint text with a concise current-state record; detailed historical entries remain in the existing log/archive and Git history.

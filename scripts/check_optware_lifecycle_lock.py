@@ -398,13 +398,13 @@ require("sh trunk/user/scripts/tests/optware_lifecycle_lock.sh" in workflow and
 # The direct K95 entrypoint and the orchestration hook must share fd 9 without
 # reacquiring the same flock description recursively.
 validation_start = helper.index("_optware_lifecycle_lock_validate()")
-validation_end = helper.index(chr(10) + "}\\n\\n_optware_lifecycle_lock_open()", validation_start)
+validation_end = helper.index("\n}\n\n_optware_lifecycle_lock_open()", validation_start)
 validation_policy = helper[validation_start:validation_end]
 open_start = helper.index("_optware_lifecycle_lock_open()")
-open_end = helper.index(chr(10) + "}\\n\\noptware_lifecycle_lock_is_inherited()", open_start)
+open_end = helper.index("\n}\n\noptware_lifecycle_lock_is_inherited()", open_start)
 open_policy = helper[open_start:open_end]
 inherited_start = helper.index("optware_lifecycle_lock_is_inherited()")
-inherited_end = helper.index(chr(10) + "}\\n\\noptware_lifecycle_lock_acquire()", inherited_start)
+inherited_end = helper.index("\n}\n\n_optware_lifecycle_lock_acquire()", inherited_start)
 inherited_policy = helper[inherited_start:inherited_end]
 require("optware_lock_file=" + chr(36) + "{1:-/tmp/optware-lifecycle.lock}" in validation_policy,
         "Optware inherited lock validation must use the canonical lock path")
@@ -422,17 +422,17 @@ for token in (
     'stat -c %a "$optware_lock_file"',
     '[ "$optware_lock_links" != 1 ]',
     '[ "$optware_lock_mode" != 600 ]',
-    "stat -c '%d:%i' "$ + '"$optware_lock_file"',
+    "stat -c '%d:%i' " + '"$optware_lock_file"',
 ):
     require(token in validation_policy, "missing Optware lock validation: " + token)
 require('exec 9>>"$optware_lock_file"' in open_policy and
         'stat -L -c' in open_policy and
-        '"/proc/$/fd/9"' in open_policy and
+        '"/proc/$$/fd/9"' in open_policy and
         'optware_lock_fd_identity" != "$optware_lock_path_identity"' in open_policy,
         "opening fd 9 must verify it is still the validated lock inode")
 require('_optware_lifecycle_lock_validate "$1"' in inherited_policy and
         'stat -L -c' in inherited_policy and
-        '"/proc/$/fd/9"' in inherited_policy and
+        '"/proc/$$/fd/9"' in inherited_policy and
         '[ "$optware_lock_fd_identity" = "$optware_lock_path_identity" ]' in inherited_policy,
         "inherited fd 9 must match the validated Optware lock inode")
 for token in (
