@@ -1,3 +1,11 @@
+## 2026-12-24 — Fail closed when AddPinhole lookup fails
+
+- `upnp_add_inboundpinhole()` previously proceeded to install a new firewall rule for every negative lookup result, even though only `-2` means a confirmed missing tuple; backend errors and the `-42` unsupported sentinel could be mistaken for absence.
+- Creation now proceeds only after explicit `-2`; other negative lookup results are returned unchanged. Added ASan/UBSan harness coverage for generic lookup failure and unsupported enumeration, proving expiry calculation and rule creation are skipped.
+- Base main SHA: `d70c4d1b8b16fed593d0c165e7a8d307f868fe70`. Exact-SHA Actions: PENDING at commit creation.
+
+---
+
 ## 2026-12-24 — Bound pinhole interface-name scanning to the destination capacity
 
 - Tightened the interface selector helper so it never reads the byte at the destination capacity when searching for a NUL terminator. Fixed-width unterminated input now fails closed with ENAMETOOLONG instead of reading beyond the interface-name buffer.

@@ -147,6 +147,12 @@ upnp_add_inboundpinhole(const char * raddr,
 			return -2;
 		return (r >= 0) ? 1 : r;
 	}
+	/*
+	 * Only the explicit not-found result permits creation. A failed lookup
+	 * must not be converted into a second firewall rule.
+	 */
+	if (*uid != -2)
+		return *uid;
 #if defined(USE_PF) || defined(USE_NETFILTER)
 	if (miniupnpd_lease_expiry_now(leasetime, &timestamp) != 0) {
 		syslog(LOG_ERR, "could not calculate new pinhole lease expiry: %m");

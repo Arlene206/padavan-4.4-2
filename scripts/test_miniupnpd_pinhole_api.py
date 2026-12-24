@@ -42,6 +42,9 @@ assert COMPACT.index("if (!iaddr || !uid)") < COMPACT.index("inet_pton(")
 assert COMPACT.index("if (!iaddr || !uid)") < COMPACT.index("*uid = upnp_find_inboundpinhole(")
 assert "if (r == -1) return -2;" in COMPACT
 assert "return *uid >= 0 ? 1 : *uid;" in COMPACT
+assert "if (*uid != -2) return *uid;" in COMPACT
+assert COMPACT.index("if (*uid != -2)") < COMPACT.index(
+    "miniupnpd_lease_expiry_now(leasetime, &timestamp)")
 
 BACKEND_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptpinhole.c").read_text()
 ADD_PINHOLE_BODY = function_body(BACKEND_TEXT, "int add_pinhole(")
@@ -279,6 +282,24 @@ static void test_add_pinhole_error_mapping(void)
     assert(upnp_add_inboundpinhole("::1", 1234, "2001:db8::2", 80,
                                    IPPROTO_TCP, "test", 90, &find_result) == -2);
     assert(update_backend_calls == 1 && adds == 0);
+
+    reset();
+    find_result = -1; /* A lookup failure must not fall through to rule creation. */
+    {
+        int uid = 0;
+        assert(upnp_add_inboundpinhole("::1", 1234, "2001:db8::2", 8080,
+                                       IPPROTO_UDP, "test", 300, &uid) == -1);
+        assert(uid == -1 && finds == 1 && expiries == 0 && adds == 0);
+    }
+
+    reset();
+    find_result = -42; /* Unsupported enumeration is not an empty registry. */
+    {
+        int uid = 0;
+        assert(upnp_add_inboundpinhole("::1", 1234, "2001:db8::2", 8080,
+                                       IPPROTO_UDP, "test", 300, &uid) == -42);
+        assert(uid == -42 && finds == 1 && expiries == 0 && adds == 0);
+    }
 
     reset();
     add_result = -4; /* Invalid backend input must not become a 701 capacity error. */
