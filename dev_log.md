@@ -1,3 +1,9 @@
+## 2026-12-24 — Audit Optware per-daemon lifecycle serialization
+
+- Verified `K95aria2` and `K95transmission` use `pl_lifecycle_lock_acquire "optware-$SVC_PROCESS"` and release the matching lock after service operations. fd 8 is closed on the daemon launch path, preventing a live daemon from pinning the operation lock. The shared process lifecycle regression covers cross-process lock behavior; global Optware mount orchestration uses a distinct fd 9 lock with separate tests.
+- No wrapper edit was justified: no concrete defect was demonstrated. Avoid blindly nesting the global fd 9 lock inside service hooks because the orchestration path may already own it. First prove any direct-call versus mount/unmount race and add a regression.
+- Re-poll XY-C1 run `51682207812` and DBDC production cross-build `51681335547`; historical DBDC job state was mixed (one failed, one still running at last inspection). Do not report a firmware artifact or hardware validation without exact evidence.
+
 ## 2026-12-24 — Anchor infosvr launch-failure contract after LAN readiness
 
 - Exact infosvr lifecycle run `51681336027` on `a668d9e4e6462fb3522d76f75ef47e0a397eeeb1` compiled and passed all GNU89/Werror/ASan/UBSan C regressions, then failed at `scripts/check_infosvr_lifecycle.py:116`. The checker extracted the first `if (start_status != 0)` in `start_infosvr_enabled_unlocked()`, which is now the intentional pre-launch LAN bridge readiness guard returning `start_status`; the assertion was intended to inspect the later `eval("/usr/sbin/infosvr", ...)` launch-failure rollback block.

@@ -1,5 +1,13 @@
 Updated: 2026-12-24
 
+## Latest checkpoint — 2026-12-24 — Optware service lock audit
+
+- Current source main at audit start: `6771844dfb9cc99f0c780cc04c8a5e954cedf9b3`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and remains read-only.
+- Reviewed `trunk/user/optware/K95aria2`, `K95transmission`, the shared `pl_lifecycle_lock_acquire` / `pl_lifecycle_lock_release` implementation, and the existing Optware/process-lifecycle regression coverage. Both service scripts use the per-daemon key `optware-$SVC_PROCESS`, so start/stop/reload/restart actions for the same daemon share one lock. Their daemon launch path closes fd 8 (`8>&-`) so a long-running process does not retain the service-operation lock. The shared lock regression exercises cross-process serialization; the separate Optware orchestration lock is fd 9 and is covered independently.
+- No source change was made: the audited K95 scripts already use the intended per-service lock contract, and the inspection did not establish a concrete defect that would justify changing the scripts. In particular, do not blindly add another global lock acquisition to K95 hooks: nested acquisition can deadlock when orchestration already owns the global lock. A cross-layer race between direct manual K95 invocation and mount/unmount is still only a hypothesis; prove the exact call path and add a regression before changing the contract.
+- CI state carried forward: XY-C1 exact-SHA run `51682207812` and historical DBDC production cross-build `51681335547` must be re-polled before claiming build/artifact PASS. Earlier DBDC job inspection showed one unsuccessful job and another job not yet complete; preserve the logs and diagnose the actual failure rather than assuming runner noise. No local firmware build or physical-router test was performed.
+- Next: fetch live main and recheck both Actions runs; inspect the global Optware lock's callers and the direct `K95aria2` / `K95transmission` entry path for a provable unmount race. If none is demonstrated, leave the wrappers unchanged and move to another clear source defect. Do not repeat the completed per-daemon fd8 audit or the LAN-bound service startup gates.
+
 ## Latest checkpoint — 2026-12-24 — Gate Ralink 802.1X authenticators on confirmed br0 readiness
 
 - Current main before this handoff update: `064b80bdc571f830fff18082d75ac4b98de57359` (`test(lan): track shared bridge service errno policy`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never update it.
