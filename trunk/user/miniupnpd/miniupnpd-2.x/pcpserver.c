@@ -1026,6 +1026,8 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 	int index;
 	unsigned int existing_lifetime;
 	unsigned int timestamp;
+	unsigned int rollback_timestamp = 0;
+	int restore_existing_mapping = 0;
 
 	/*
 	 * This NAT backend only supports single-port TCP and UDP redirects.
@@ -1111,6 +1113,19 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 		if (miniupnpd_lease_expiry_now(pcp_msg_info->lifetime, &timestamp) != 0) {
 			syslog(LOG_ERR, "PCP MAP: could not calculate lease expiry: %m");
 			return PCP_ERR_NO_RESOURCES;
+		}
+		/*
+		 * Refresh temporarily removes the old rule. Preserve its current
+		 * remaining lease so a failed replacement can restore the old rule.
+		 */
+		if (existing_lifetime > 0) {
+			if (miniupnpd_lease_expiry_now(existing_lifetime,
+						       &rollback_timestamp) != 0) {
+				syslog(LOG_ERR,
+				       "PCP MAP: could not preserve existing mapping lease before refresh: %m");
+				return PCP_ERR_NO_RESOURCES;
+			}
+			restore_existing_mapping = 1;
 		}
 		if (_upnp_delete_redir(eport_old, pcp_msg_info->protocol) != 0) {
 			syslog(LOG_ERR, "PCP MAP: could not replace existing mapping on port %hu: %m",
@@ -1268,8 +1283,25 @@ install_mapping:
 				   pcp_msg_info->desc,
 				   timestamp);
 	if (r < 0) {
+		int saved_errno = errno ? errno : EIO;
+
+		/*
+		 * upnp_redirect_internal() rolls back its own partial installation.
+		 * Restore the pre-refresh mapping after that compensation completes.
+		 */
+		if (restore_existing_mapping &&
+		    upnp_redirect_internal(NULL, eport_old, iaddr_old, iport_old,
+					   pcp_msg_info->protocol, desc_old,
+					   rollback_timestamp) != 0) {
+			int rollback_errno = errno ? errno : EIO;
+
+			syslog(LOG_ERR,
+			       "PCP MAP: failed to restore previous mapping on port %hu: %s",
+			       eport_old, strerror(rollback_errno));
+		}
 		/* Error responses must echo the request's suggested external port. */
 		pcp_msg_info->ext_port = suggested_eport;
+		errno = saved_errno;
 		return PCP_ERR_NO_RESOURCES;
 	}
 	/* Keep the selected external port for the PCP response. */

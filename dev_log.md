@@ -1,3 +1,12 @@
+## 2026-12-24 — Restore PCP MAP state when a refresh install fails
+
+- A same-nonce PCP MAP refresh deletes the previous redirect before installing its replacement. When the replacement failed, the request returned NO_RESOURCES but left the previously valid mapping removed.
+- Before deleting a still-live mapping, compute a rollback expiry from its remaining lease. On replacement failure, best-effort restore the original external port, internal tuple, description, and remaining lease. Compensation failure is logged while the original install errno and requested external-port response value are preserved.
+- Extended the production-function GNU89 ASan/UBSan harness to verify successful restoration and primary-errno preservation when restoration also fails.
+- Base main SHA: `da21a3a8ec790f8fb36bfd53e90a7b19c75d7278`. Source/test commit: THIS COMMIT. Exact-SHA Actions: PENDING at commit creation. Firmware/hardware validation: NOT RUN.
+
+---
+
 ## 2026-12-23 — Fail closed when PCP MAP pinhole enumeration is unsupported
 
 - `upnp_get_pinhole_uid_by_index()` explicitly returns `-42` when the selected firewall backend does not implement pinhole enumeration. `DeletePCPMap()` previously treated every negative UID as end-of-list and returned idempotent SUCCESS, falsely acknowledging an IPv6 mapping deletion it could not inspect.

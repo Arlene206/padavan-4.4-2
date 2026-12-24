@@ -116,6 +116,14 @@ static int mock_delete_calls;
 static int mock_add_calls;
 static int mock_added_external_port;
 static int mock_add_result;
+static int mock_add_call_results[4];
+static int mock_add_call_errnos[4];
+static int mock_add_call_result_count;
+static unsigned int mock_add_timestamps[4];
+static unsigned short mock_add_external_ports[4];
+static char mock_add_descriptions[4][64];
+static unsigned int mock_lease_durations[4];
+static int mock_lease_expiry_calls;
 static int mock_port_probe_results[4];
 static int mock_port_probe_result_count;
 static int mock_port_probe_calls;
@@ -125,11 +133,19 @@ static char mock_internal_address[64];
 static int miniupnpd_lease_expiry_now(uint32_t lifetime,
                                       unsigned int *timestamp)
 {
-    if (lifetime == 0 || timestamp == NULL) {
+    int call_index = mock_lease_expiry_calls++;
+
+    if (timestamp == NULL) {
         errno = EINVAL;
         return -1;
     }
-    *timestamp = 123456U;
+    if (lifetime == 0) {
+        *timestamp = 0;
+        return 0;
+    }
+    if (call_index < 4)
+        mock_lease_durations[call_index] = lifetime;
+    *timestamp = 100000U + lifetime;
     return 0;
 }
 
@@ -267,16 +283,27 @@ static int upnp_redirect_internal(
     const char *internal_address, unsigned short internal_port,
     int protocol, const char *description, unsigned int timestamp)
 {
+    int call_index = mock_add_calls++;
+
     assert(remote_host == NULL);
     assert(internal_address != NULL);
     assert(description != NULL);
-    assert(timestamp == 123456U);
+    assert(call_index < 4);
     (void)protocol;
+    mock_add_timestamps[call_index] = timestamp;
+    mock_add_external_ports[call_index] = external_port;
+    (void)snprintf(mock_add_descriptions[call_index],
+                   sizeof(mock_add_descriptions[call_index]), "%s",
+                   description);
     mock_added_external_port = external_port;
     mock_internal_port = internal_port;
     (void)snprintf(mock_internal_address, sizeof(mock_internal_address),
                    "%s", internal_address);
-    ++mock_add_calls;
+    if (call_index < mock_add_call_result_count) {
+        if (mock_add_call_errnos[call_index] != 0)
+            errno = mock_add_call_errnos[call_index];
+        return mock_add_call_results[call_index];
+    }
     return mock_add_result;
 }
 
@@ -299,6 +326,14 @@ static void reset_mocks(int lookup_mode)
     mock_mapping_lifetime = 77;
     mock_delete_calls = 0;
     mock_add_calls = 0;
+    memset(mock_add_call_results, 0, sizeof(mock_add_call_results));
+    memset(mock_add_call_errnos, 0, sizeof(mock_add_call_errnos));
+    memset(mock_add_timestamps, 0, sizeof(mock_add_timestamps));
+    memset(mock_add_external_ports, 0, sizeof(mock_add_external_ports));
+    memset(mock_add_descriptions, 0, sizeof(mock_add_descriptions));
+    mock_add_call_result_count = 0;
+    memset(mock_lease_durations, 0, sizeof(mock_lease_durations));
+    mock_lease_expiry_calls = 0;
     mock_added_external_port = 0;
     mock_add_result = 0;
     mock_port_probe_result_count = 0;
@@ -520,7 +555,7 @@ static void test_dynamic_mapping_with_pfailure_requires_exact_port(void)
     assert(mock_add_calls == 0);
 }
 
-static void test_dynamic_mapping_refresh_failure_preserves_suggestion(void)
+static void test_dynamic_mapping_refresh_failure_restores_previous_mapping(void)
 {
     pcp_info_t info;
     init_info(&info, 42000, 0);
@@ -528,13 +563,50 @@ static void test_dynamic_mapping_refresh_failure_preserves_suggestion(void)
     mock_mapping_scan_mode = 2;
     mock_mapping_external_port = 50000;
     strcpy(mock_mapping_description, "PCP MAP response-port regression");
-    mock_add_result = -1;
+    mock_add_call_result_count = 2;
+    mock_add_call_results[0] = -1;
+    mock_add_call_errnos[0] = ENOSPC;
+    mock_add_call_results[1] = 0;
 
     assert(CreatePCPMap_NAT(&info) == PCP_ERR_NO_RESOURCES);
     assert(info.ext_port == 42000);
     assert(mock_mapping_scan_calls == 1);
     assert(mock_delete_calls == 1);
-    assert(mock_add_calls == 1);
+    assert(mock_add_calls == 2);
+    assert(mock_add_external_ports[0] == 50000);
+    assert(mock_add_external_ports[1] == 50000);
+    assert(mock_add_timestamps[0] == 103600U);
+    assert(mock_add_timestamps[1] == 100077U);
+    assert(strcmp(mock_add_descriptions[1],
+                  "PCP MAP response-port regression") == 0);
+    assert(mock_internal_port == 8080);
+    assert(strcmp(mock_internal_address, "192.0.2.10") == 0);
+    assert(mock_lease_expiry_calls == 2);
+    assert(mock_lease_durations[0] == 3600U);
+    assert(mock_lease_durations[1] == 77U);
+}
+
+static void test_dynamic_mapping_refresh_rollback_failure_preserves_primary_errno(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 2;
+    mock_mapping_external_port = 50000;
+    strcpy(mock_mapping_description, "PCP MAP response-port regression");
+    mock_add_call_result_count = 2;
+    mock_add_call_results[0] = -1;
+    mock_add_call_errnos[0] = ENOSPC;
+    mock_add_call_results[1] = -1;
+    mock_add_call_errnos[1] = EIO;
+    errno = 0;
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_NO_RESOURCES);
+    assert(errno == ENOSPC);
+    assert(info.ext_port == 42000);
+    assert(mock_delete_calls == 1);
+    assert(mock_add_calls == 2);
+    assert(mock_add_external_ports[1] == 50000);
 }
 
 static void test_dynamic_mapping_refreshes_original_external_port(void)
@@ -756,7 +828,8 @@ int main(void)
     test_dynamic_mapping_nonce_mismatch_is_checked_by_internal_tuple();
     test_dynamic_mapping_with_pfailure_requires_exact_port();
     test_dynamic_mapping_refreshes_original_external_port();
-    test_dynamic_mapping_refresh_failure_preserves_suggestion();
+    test_dynamic_mapping_refresh_failure_restores_previous_mapping();
+    test_dynamic_mapping_refresh_rollback_failure_preserves_primary_errno();
     test_mapping_scan_backend_error_fails_closed();
     test_unrelated_internal_tuple_does_not_block_requested_mapping();
     test_selected_external_port_is_returned_without_collision();
@@ -794,6 +867,11 @@ def main() -> None:
     assert "rhost_old[0] != '\\0'" in compact
     assert "sizeof(rhost_old)" in compact
     assert "existing_lifetime" in compact
+    assert "existing_lifetime > 0" in compact
+    assert "rollback_timestamp" in compact
+    assert "restore_existing_mapping" in compact
+    assert "upnp_redirect_internal(NULL, eport_old, iaddr_old, iport_old" in compact
+    assert "errno = saved_errno;" in compact
     occupied = production.index(
         "if (port_status == MINIUPNPD_PORT_PROBE_OCCUPIED)"
     )
