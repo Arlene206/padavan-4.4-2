@@ -1,3 +1,12 @@
+## 2026-12-25 05:26 CST (UTC+8) — Reject Transmission argv path escapes
+
+- Base SHA: `57ef4791aa6da1500d209f3dc012a812e9855d18`; one atomic main commit covers the controller, lifecycle regression, source checker and this log.
+- Source review of the repository's bundled Transmission 3.00 confirms `getConfigDir()` stops at the first `-g/--config-dir`, while `parse_args()` applies `-w/--download-dir`, `--incomplete-dir`, `-c/--watch-dir`, `-e/--logfile` and `-x/--pid-file` values to the running daemon. The process identity gate previously accepted any argv containing the expected pinned `-g`, logfile and pidfile fragments, and did not reject download/incomplete/watch path overrides. A same-binary process could therefore carry fd 5 but select an earlier external config directory or redirect storage via `-w`.
+- The identity gate now counts NUL-bounded option prefixes, requires exactly one config-dir/logfile/pid-file option across short and long aliases, and rejects command-line download-dir, watch-dir and incomplete-dir overrides. Existing exact expected argument/value tokens remain mandatory.
+- Added injected cases for earlier/duplicate/long-form config-dir, log/pid options and download/watch/incomplete directory escapes; every case must be ABSENT and must never be signalled.
+- Validation: no local firmware checkout in this connector-only session; exact-head Transmission Actions are the required check after publication.
+- Next: inspect the exact-head Transmission lifecycle run and finish the Aria2 path-confinement + firmware Actions that were already queued.
+
 ## 2026-12-25 05:16 CST (UTC+8) — Repair Aria2 source-contract wording
 
 - Base SHA: `c7cc3fbd4399950ee4a69bc0fec8c92bb3c5d7f5`; this is a checker-only repair following the exact-head Aria2 identity workflow failure.

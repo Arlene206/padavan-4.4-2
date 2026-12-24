@@ -65,6 +65,15 @@ assert "Transmission excludes same-binary instances on another config directory:
 assert "Transmission unreadable config fd fails closed: PASS" in test
 assert "Transmission zero process start-time fails closed without signalling: PASS" in test
 assert "transmission_process_cmdline_matches()" in source
+assert "transmission_cmdline_count_option_prefix()" in source
+assert 'transmission_cmdline_count_option_prefix "2d67"' in source
+assert 'transmission_cmdline_count_option_prefix "2d2d636f6e6669672d646972"' in source
+assert '[ "$transmission_config_option_count" -eq 1 ] || return 3' in source
+assert 'transmission_cmdline_count_option_prefix "2d77"' in source
+assert 'transmission_cmdline_count_option_prefix "2d2d646f776e6c6f61642d646972"' in source
+assert 'transmission_cmdline_count_option_prefix "2d2d696e636f6d706c6574652d646972"' in source
+assert "Transmission rejects duplicate identity and storage path option overrides: PASS" in test
+assert "earlier-config-dir" in test and "long-download-dir" in test
 assert '"002d6700' in source and '2f70726f632f73656c662f66642f352f2e00' in source
 assert '"002d6500' in source and '2f70726f632f73656c662f66642f3300' in source
 assert '"002d7800' in source and '2f70726f632f73656c662f66642f352f2e2f7472616e736d697373696f6e2e70696400' in source

@@ -277,9 +277,34 @@ transmission_pin_start_directories()
 
 
 
+# Count command-line option tokens by their NUL-delimited prefix.
+# The output is consumed by transmission_process_cmdline_matches below.
+transmission_cmdline_count_option_prefix()
+{
+	transmission_cmdline_option_prefix="00$1"
+	transmission_cmdline_option_rest="$transmission_identity_cmdline_hex"
+	transmission_cmdline_option_count=0
+	while :; do
+		case "$transmission_cmdline_option_rest" in
+			*"$transmission_cmdline_option_prefix"*) ;;
+			*) break ;;
+		esac
+		transmission_cmdline_option_rest=${transmission_cmdline_option_rest#*"$transmission_cmdline_option_prefix"}
+		transmission_cmdline_option_count=$((transmission_cmdline_option_count + 1))
+		case "$transmission_cmdline_option_rest" in
+			*00*) transmission_cmdline_option_rest=${transmission_cmdline_option_rest#*00} ;;
+			*) break ;;
+		esac
+	done
+}
+
 # Bind the service identity to its config, log and pidfile arguments as well as
-# its executable. Procfs cmdline is NUL-delimited; hex keeps argument
-# boundaries exact without relying on shell word splitting or embedded text.
+# its executable. Process command-line options are not merely descriptive:
+# Transmission 3.00's getConfigDir() selects the first -g, while parse_args()
+# applies later -w, -e and -x values to the live session. A matching pinned
+# option anywhere in argv is therefore insufficient.
+# Procfs cmdline is NUL-delimited; hex keeps argument boundaries exact without
+# relying on shell word splitting or embedded text.
 # Return 1 when the PID vanished, 2 when cmdline is unreadable, and 3 when a
 # live process has a different launch contract.
 transmission_process_cmdline_matches()
@@ -301,6 +326,50 @@ transmission_process_cmdline_matches()
 	transmission_identity_cmdline_hex=$(printf '%s' "$transmission_cmdline_dump" | tr -d ' 
 ') || return 2
 	[ -n "$transmission_identity_cmdline_hex" ] || return 3
+
+	# Require exactly one config-dir, logfile and pid-file option across their
+	# short and long aliases. This rejects both an earlier -g that changes the
+	# selected config root and later options that redirect logs or the pidfile.
+	transmission_cmdline_count_option_prefix "2d67"
+	transmission_config_option_count=$transmission_cmdline_option_count
+	transmission_cmdline_count_option_prefix "2d2d636f6e6669672d646972"
+	transmission_config_option_count=$((transmission_config_option_count + transmission_cmdline_option_count))
+	[ "$transmission_config_option_count" -eq 1 ] || return 3
+
+	transmission_cmdline_count_option_prefix "2d65"
+	transmission_log_option_count=$transmission_cmdline_option_count
+	transmission_cmdline_count_option_prefix "2d2d6c6f6766696c65"
+	transmission_log_option_count=$((transmission_log_option_count + transmission_cmdline_option_count))
+	[ "$transmission_log_option_count" -eq 1 ] || return 3
+
+	transmission_cmdline_count_option_prefix "2d78"
+	transmission_pid_option_count=$transmission_cmdline_option_count
+	transmission_cmdline_count_option_prefix "2d2d7069642d66696c65"
+	transmission_pid_option_count=$((transmission_pid_option_count + transmission_cmdline_option_count))
+	[ "$transmission_pid_option_count" -eq 1 ] || return 3
+
+	# The storage manager pins only the configured roots. Reject command-line
+	# overrides that can redirect downloaded data, incomplete data or watch
+	# input outside those roots, including their long/short aliases.
+	transmission_cmdline_count_option_prefix "2d77"
+	transmission_download_option_count=$transmission_cmdline_option_count
+	transmission_cmdline_count_option_prefix "2d2d646f776e6c6f61642d646972"
+	transmission_download_option_count=$((transmission_download_option_count + transmission_cmdline_option_count))
+	[ "$transmission_download_option_count" -eq 0 ] || return 3
+
+	transmission_cmdline_count_option_prefix "2d63"
+	transmission_watch_option_count=$transmission_cmdline_option_count
+	transmission_cmdline_count_option_prefix "2d2d77617463682d646972"
+	transmission_watch_option_count=$((transmission_watch_option_count + transmission_cmdline_option_count))
+	[ "$transmission_watch_option_count" -eq 0 ] || return 3
+
+	transmission_cmdline_count_option_prefix "2d2d696e636f6d706c6574652d646972"
+	[ "$transmission_cmdline_option_count" -eq 0 ] || return 3
+	transmission_cmdline_count_option_prefix "2d2d6e6f2d696e636f6d706c6574652d646972"
+	[ "$transmission_cmdline_option_count" -eq 0 ] || return 3
+
+	# Each required option must be immediately followed by the expected,
+	# NUL-terminated value; the exact sequence also rejects attached-value forms.
 	case "$transmission_identity_cmdline_hex" in *"002d67002f70726f632f73656c662f66642f352f2e00"*) ;; *) return 3 ;; esac
 	case "$transmission_identity_cmdline_hex" in *"002d65002f70726f632f73656c662f66642f3300"*) ;; *) return 3 ;; esac
 	case "$transmission_identity_cmdline_hex" in *"002d78002f70726f632f73656c662f66642f352f2e2f7472616e736d697373696f6e2e70696400"*) ;; *) return 3 ;; esac

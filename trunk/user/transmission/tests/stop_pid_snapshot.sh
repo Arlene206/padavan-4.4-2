@@ -174,6 +174,48 @@ func_stop > "$TMP_DIR/other-argv-stop.out" || fail "different-argv process shoul
 [ ! -s "$EVENTS" ] || fail "same-binary/config process with different launch arguments received a signal"
 echo "Transmission excludes same-binary/config instances with different launch arguments: PASS"
 
+# A process may carry the pinned argv fragments and fd 5 while an earlier
+# config-dir or a later path option changes what Transmission actually uses.
+# Every such instance is a definite non-match and must never be signalled.
+for override_kind in \
+  earlier-config-dir duplicate-config-dir long-config-dir \
+  duplicate-logfile long-logfile duplicate-pid-file long-pid-file \
+  download-dir long-download-dir watch-dir long-watch-dir \
+  incomplete-dir no-incomplete-dir; do
+  reset_state
+  make_proc 123 transmission-daemon "$TEST_BIN" 3204
+  case "$override_kind" in
+    earlier-config-dir)
+      printf '%s\\000' "$TEST_BIN" "-g" "/tmp/unmanaged-config" \\
+        "-g" "/proc/self/fd/5/." "-P" "51413" "-p" "9091" \\
+        "-e" "/proc/self/fd/3" "-x" "/proc/self/fd/5/./transmission.pid" \\
+        > "$TEST_PROC_ROOT/123/cmdline"
+      ;;
+    duplicate-config-dir) printf '%s\\000' "-g" "/tmp/unmanaged-config" >> "$TEST_PROC_ROOT/123/cmdline" ;;
+    long-config-dir) printf '%s\\000' "--config-dir" "/tmp/unmanaged-config" >> "$TEST_PROC_ROOT/123/cmdline" ;;
+    duplicate-logfile) printf '%s\\000' "-e" "/tmp/unmanaged.log" >> "$TEST_PROC_ROOT/123/cmdline" ;;
+    long-logfile) printf '%s\\000' "--logfile" "/tmp/unmanaged.log" >> "$TEST_PROC_ROOT/123/cmdline" ;;
+    duplicate-pid-file) printf '%s\\000' "-x" "/tmp/unmanaged.pid" >> "$TEST_PROC_ROOT/123/cmdline" ;;
+    long-pid-file) printf '%s\\000' "--pid-file" "/tmp/unmanaged.pid" >> "$TEST_PROC_ROOT/123/cmdline" ;;
+    download-dir) printf '%s\\000' "-w" "/tmp/unmanaged-downloads" >> "$TEST_PROC_ROOT/123/cmdline" ;;
+    long-download-dir) printf '%s\\000' "--download-dir" "/tmp/unmanaged-downloads" >> "$TEST_PROC_ROOT/123/cmdline" ;;
+    watch-dir) printf '%s\\000' "-c" "/tmp/unmanaged-watch" >> "$TEST_PROC_ROOT/123/cmdline" ;;
+    long-watch-dir) printf '%s\\000' "--watch-dir" "/tmp/unmanaged-watch" >> "$TEST_PROC_ROOT/123/cmdline" ;;
+    incomplete-dir) printf '%s\\000' "--incomplete-dir" "/tmp/unmanaged-incomplete" >> "$TEST_PROC_ROOT/123/cmdline" ;;
+    no-incomplete-dir) printf '%s\\000' "--no-incomplete-dir" >> "$TEST_PROC_ROOT/123/cmdline" ;;
+  esac
+  if transmission_process_state; then
+    fail "Transmission accepted $override_kind process options"
+  else
+    override_state=$?
+  fi
+  [ "$override_state" -eq 1 ] || fail "$override_kind should be a definite non-match ($override_state)"
+  func_stop > "$TMP_DIR/$override_kind-stop.out" || fail "$override_kind should be a no-op stop"
+  [ ! -s "$EVENTS" ] || fail "$override_kind process received a lifecycle signal"
+  [ -d "$TEST_PROC_ROOT/123" ] || fail "$override_kind process was removed"
+done
+echo "Transmission rejects duplicate identity and storage path option overrides: PASS"
+
 # A live matching executable whose cmdline cannot be read is UNKNOWN.
 reset_state
 make_proc 123 transmission-daemon "$TEST_BIN" 3203
