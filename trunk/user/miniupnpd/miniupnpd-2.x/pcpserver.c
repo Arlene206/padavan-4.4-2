@@ -1564,6 +1564,62 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 			}
 		}
 	}
+
+#ifdef PCP_PEER
+	/*
+	 * RFC 6887 section 15.1: MAP may delete only MAP-created mappings.
+	 * A PEER-created outbound mapping with the same local endpoint is not
+	 * absent; attempting to delete it with MAP must be rejected.
+	 */
+	if (!pcp_msg_info->is_fw && !mapping_found) {
+		for (index = 0; ; index++) {
+			int peer_lookup_result;
+			int peer_lookup_errno;
+			unsigned short peer_eport = 0;
+			unsigned short peer_iport = 0;
+			unsigned short peer_rport = 0;
+			int peer_proto = 0;
+			char peer_iaddr[INET_ADDRSTRLEN] = "";
+			char peer_rhost[INET_ADDRSTRLEN] = "?";
+			char peer_desc[64] = "";
+			unsigned int peer_timestamp = 0;
+			struct miniupnpd_peer_rule_key peer_key;
+
+			memset(&peer_key, 0, sizeof(peer_key));
+			errno = 0;
+			peer_lookup_result = get_peer_rule_by_index(
+				index, NULL, &peer_eport,
+				peer_iaddr, sizeof(peer_iaddr), &peer_iport, &peer_proto,
+				peer_desc, sizeof(peer_desc),
+				peer_rhost, sizeof(peer_rhost), &peer_rport,
+				&peer_timestamp, NULL, NULL, &peer_key);
+			if (peer_lookup_result < 0) {
+				peer_lookup_errno = errno;
+				/* ENOENT (or a clean -1) means normal end of enumeration. */
+				if (peer_lookup_result == UPNP_REDIRECTION_INFO_BACKEND_ERROR ||
+				    (peer_lookup_errno != 0 && peer_lookup_errno != ENOENT)) {
+					if (peer_lookup_errno == 0)
+						peer_lookup_errno = EIO;
+					errno = peer_lookup_errno;
+					syslog(LOG_ERR,
+					       "PCP delete: failed to inspect PEER mappings: %s",
+					       strerror(peer_lookup_errno));
+					pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES;
+					return;
+				}
+				break;
+			}
+			if (0 == strcmp(peer_iaddr, pcp_msg_info->mapped_str) &&
+			    peer_proto == proto && peer_iport == iport) {
+				pcp_msg_info->result_code = PCP_ERR_NOT_AUTHORIZED;
+				syslog(LOG_ERR,
+				       "Unauthorized MAP delete for outbound PEER mapping internal port %hu, protocol %s",
+				       iport, pcp_map_protocol_name(proto));
+				return;
+			}
+		}
+	}
+#endif /* PCP_PEER */
 #ifdef ENABLE_UPNPPINHOLE
 	else {
 		for (index = 0; ; index++) {

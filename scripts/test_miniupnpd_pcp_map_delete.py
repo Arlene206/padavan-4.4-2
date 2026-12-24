@@ -20,12 +20,15 @@ C_PRELUDE = r"""
 #include <stdio.h>
 #include <string.h>
 #include <syslog.h>
+#include <sys/types.h>
+#include "miniupnpd_peer_rule_policy.h"
 #include "miniupnpd_pinhole_policy.h"
 #define miniupnpd_redirect_query_is_backend_error miniupnpd_test_redirect_query_is_backend_error
 #include "miniupnpd_redirect_query_policy.h"
 #undef miniupnpd_redirect_query_is_backend_error
 
 #define ENABLE_UPNPPINHOLE 1
+#define PCP_PEER 1
 #define PCP_SUCCESS 0
 #define PCP_ERR_NO_RESOURCES 8
 #define PCP_ERR_NOT_AUTHORIZED 2
@@ -64,6 +67,17 @@ static unsigned short mock_redirect_second_external_port = 40001;
 static char mock_redirect_second_desc[64] = "PCP MAP nonce";
 static char mock_redirect_second_remote_host[INET_ADDRSTRLEN];
 static unsigned short mock_redirect_deleted_port;
+
+static int mock_peer_result = -1;
+static int mock_peer_errno = ENOENT;
+static int mock_peer_lookup_calls;
+static unsigned short mock_peer_external_port = 43000;
+static unsigned short mock_peer_internal_port = 8080;
+static unsigned short mock_peer_remote_port = 443;
+static int mock_peer_protocol = IPPROTO_TCP;
+static char mock_peer_internal_address[INET_ADDRSTRLEN] = "192.0.2.10";
+static char mock_peer_remote_address[INET_ADDRSTRLEN] = "198.51.100.9";
+static char mock_peer_description[64] = "PCP PEER nonce";
 
 static int mock_pinhole_uid = -1;
 static int mock_pinhole_second_uid = -1;
@@ -148,6 +162,54 @@ int get_redirect_rule_by_index(int index, int flags,
     return result;
 }
 
+
+int get_peer_rule_by_index(int index,
+                           char *ifname, unsigned short *external_port,
+                           char *internal_address, int internal_address_len,
+                           unsigned short *internal_port, int *protocol,
+                           char *description, int description_len,
+                           char *remote_host, int remote_host_len,
+                           unsigned short *remote_port,
+                           unsigned int *timestamp,
+                           u_int64_t *packets, u_int64_t *bytes,
+                           struct miniupnpd_peer_rule_key *peer_key)
+{
+    (void)ifname; (void)packets; (void)bytes;
+    ++mock_peer_lookup_calls;
+    if (index > 0) {
+        errno = ENOENT;
+        return -1;
+    }
+    if (mock_peer_result < 0) {
+        errno = mock_peer_errno;
+        return mock_peer_result;
+    }
+    if (external_port) *external_port = mock_peer_external_port;
+    if (internal_port) *internal_port = mock_peer_internal_port;
+    if (protocol) *protocol = mock_peer_protocol;
+    if (internal_address && internal_address_len > 0)
+        snprintf(internal_address, (size_t)internal_address_len, "%s",
+                 mock_peer_internal_address);
+    if (description && description_len > 0)
+        snprintf(description, (size_t)description_len, "%s",
+                 mock_peer_description);
+    if (remote_host && remote_host_len > 0)
+        snprintf(remote_host, (size_t)remote_host_len, "%s",
+                 mock_peer_remote_address);
+    if (remote_port) *remote_port = mock_peer_remote_port;
+    if (timestamp) *timestamp = 321;
+    if (peer_key != NULL) {
+        peer_key->eaddr = inet_addr("203.0.113.20");
+        peer_key->iaddr = inet_addr(mock_peer_internal_address);
+        peer_key->rhost = inet_addr(mock_peer_remote_address);
+        peer_key->eport = mock_peer_external_port;
+        peer_key->iport = mock_peer_internal_port;
+        peer_key->rport = mock_peer_remote_port;
+        peer_key->proto = (uint8_t)mock_peer_protocol;
+    }
+    return mock_peer_result;
+}
+
 int _upnp_delete_redir(unsigned short external_port, int protocol)
 {
     assert(external_port == 40000 || external_port == 40001);
@@ -217,6 +279,16 @@ static void reset_mocks(void)
     strcpy(mock_redirect_second_desc, "PCP MAP nonce");
     mock_redirect_second_remote_host[0] = '\0';
     mock_redirect_deleted_port = 0;
+    mock_peer_result = -1;
+    mock_peer_errno = ENOENT;
+    mock_peer_lookup_calls = 0;
+    mock_peer_external_port = 43000;
+    mock_peer_internal_port = 8080;
+    mock_peer_remote_port = 443;
+    mock_peer_protocol = IPPROTO_TCP;
+    strcpy(mock_peer_internal_address, "192.0.2.10");
+    strcpy(mock_peer_remote_address, "198.51.100.9");
+    strcpy(mock_peer_description, "PCP PEER nonce");
     mock_pinhole_uid = -1;
     mock_pinhole_second_uid = -1;
     mock_pinhole_info_result = 0;
@@ -449,6 +521,46 @@ static void test_nat_filtered_mapping_does_not_block_later_owned_wildcard(void)
     assert(mock_redirect_lookup_calls == 2);
     assert(mock_redirect_delete_calls == 1);
     assert(mock_redirect_deleted_port == 40001);
+}
+
+
+static void test_nat_peer_mapping_is_not_authorized_for_map_delete(void)
+{
+    pcp_info_t info;
+    reset_mocks();
+    init_info(&info, 0);
+    mock_peer_result = 0;
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_ERR_NOT_AUTHORIZED);
+    assert(mock_redirect_delete_calls == 0);
+    assert(mock_peer_lookup_calls == 1);
+}
+
+static void test_nat_peer_mapping_with_different_local_tuple_is_absent(void)
+{
+    pcp_info_t info;
+    reset_mocks();
+    init_info(&info, 0);
+    mock_peer_result = 0;
+    mock_peer_internal_port = 8081;
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_redirect_delete_calls == 0);
+    assert(mock_peer_lookup_calls == 2);
+}
+
+static void test_nat_peer_enumeration_backend_error_stays_failure(void)
+{
+    pcp_info_t info;
+    reset_mocks();
+    init_info(&info, 0);
+    mock_peer_result = UPNP_REDIRECTION_INFO_BACKEND_ERROR;
+    mock_peer_errno = ENOBUFS;
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_ERR_NO_RESOURCES);
+    assert(errno == ENOBUFS);
+    assert(mock_redirect_delete_calls == 0);
+    assert(mock_peer_lookup_calls == 1);
 }
 
 static void test_nat_wrong_nonce_stays_not_authorized(void)
@@ -686,6 +798,9 @@ int main(void)
     test_ipv6_map_delete_preserves_ignored_external_address();
     test_nonzero_lifetime_map_still_resolves_external_address();
     test_nat_missing_mapping_is_success();
+    test_nat_peer_mapping_is_not_authorized_for_map_delete();
+    test_nat_peer_mapping_with_different_local_tuple_is_absent();
+    test_nat_peer_enumeration_backend_error_stays_failure();
     test_nat_wildcard_delete_missing_mapping_is_success();
     test_nat_wildcard_delete_does_not_match_single_port_mapping();
     test_nat_wildcard_delete_matches_only_wildcard_mapping();

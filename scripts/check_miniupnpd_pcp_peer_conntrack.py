@@ -161,6 +161,27 @@ assert "conntrack_result != 0 && conntrack_result != 1" in peer
 assert "#include \"pcp_peer_endpoint_policy.h\"" in PCP
 assert "struct in6_addr ext_ip_storage;" in PCP
 
+
+# MAP deletion must distinguish an absent mapping from an outbound PEER flow
+# sharing the same local address, port and transport protocol.
+map_delete = function_body(PCP, "static void DeletePCPMap(")
+peer_delete_check = map_delete[map_delete.index("#ifdef PCP_PEER"):map_delete.index("#endif /* PCP_PEER */")]
+assert "get_peer_rule_by_index(" in peer_delete_check
+assert "peer_lookup_result == UPNP_REDIRECTION_INFO_BACKEND_ERROR" in peer_delete_check
+assert "peer_lookup_errno != 0 && peer_lookup_errno != ENOENT" in peer_delete_check
+assert "strcmp(peer_iaddr, pcp_msg_info->mapped_str)" in peer_delete_check
+assert "peer_proto == proto && peer_iport == iport" in peer_delete_check
+assert "pcp_msg_info->result_code = PCP_ERR_NOT_AUTHORIZED;" in peer_delete_check
+assert map_delete.index("if (!pcp_msg_info->is_fw)") < map_delete.index("get_peer_rule_by_index(")
+assert map_delete.index("get_peer_rule_by_index(") < map_delete.index("if (!mapping_found)")
+map_delete_runner = (ROOT / "scripts/test_miniupnpd_pcp_map_delete.py").read_text()
+for test_name in (
+    "test_nat_peer_mapping_is_not_authorized_for_map_delete();",
+    "test_nat_peer_mapping_with_different_local_tuple_is_absent();",
+    "test_nat_peer_enumeration_backend_error_stays_failure();",
+):
+    assert test_name in map_delete_runner
+
 # All supported Makefile variants must rebuild pcpserver.o when the new
 # optional endpoint-policy header changes.
 for makefile_name in ("Makefile", "Makefile.linux", "Makefile.linux_nft"):
