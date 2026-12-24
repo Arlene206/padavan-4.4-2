@@ -434,3 +434,8 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 ### Validation boundary
 - The alias fix awaits its own exact-SHA Actions result. No physical-router module load is claimed.
 - Parent SHA `369623a2ace17f54135f6bf08701458256ccdd77` had its MiniUPnP configuration workflow queued at the time of the change; check that SHA separately.
+
+
+### PCP MAP deletion harness dependency (2026-12-23)
+- Follow-up Actions for SHA `369623a2ace17f54135f6bf08701458256ccdd77`, run `51502280551`, failed in the `PCP MAP idempotent deletion integration` step because the generated standalone C harness did not include the newly shared `pcp_map_protocol_name()` helper. Compile errors were an implicit declaration and consequent `%s` format-type warnings. Production behavior was not executed.
+- This checkpoint adds that helper to the harness extraction list. Confirm the latest exact-SHA run before treating PCP MAP deletion coverage as passing.

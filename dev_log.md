@@ -720,3 +720,10 @@
 - The 4.4 xtables loader composes family-specific module names and calls `request_module()`; when this match is built as a module, UDP-Lite may be registered in code but not auto-loaded by the names requested for either family.
 - Added both aliases and a source-contract checker covering aliases, IPv4/IPv6 registrations, protocol IDs, the UDP-sized payload, loader prefix/request construction and Makefile inclusion. Wired the checker and its source dependencies into both push and pull-request workflow filters.
 - The shared `struct xt_udp` match payload remains correct for UDP-Lite; no nonexistent `struct ip6t_udplite` was introduced.
+
+
+## 2026-12-23 — Include the protocol formatter in PCP MAP deletion integration
+
+- Exact-SHA MiniUPnP workflow run `51502280551` failed at the production PCP MAP deletion harness. The expanded production `DeletePCPMap()` function called the shared `pcp_map_protocol_name()` helper, but the standalone test translation unit extracted only `CheckExternalAddress()` and `DeletePCPMap()`, leaving an implicit declaration under `-Werror`.
+- The production path compiled in the full firmware source; the defect was the test assembly dependency. Added extraction of the exact helper declaration to the test's generated C translation unit before `DeletePCPMap()`.
+- The harness fix is awaiting the next exact-SHA Actions run.
