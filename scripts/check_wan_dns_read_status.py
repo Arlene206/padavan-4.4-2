@@ -1234,7 +1234,7 @@ duid_settings_read = duid_body.index("settings_status = wan6_read_dhcp_integer_s
 duid_noop = duid_body.index("if (!wan6_dhcp && !dns6_auto && !lan6_auto)")
 duid_hwaddr_read = duid_body.index('wan6_hwaddr_field.param_name = "wan_hwaddr";')
 duid_hwaddr_error = duid_body.index("if (wan6_hwaddr_status != 0)")
-duid_session_lock = duid_body.index("session_fd = dhcp6c_callback_session_lock(")
+duid_session_lock = duid_body.index("session_fd = dhcp6c_callback_session_lock_owner(&generation, 1);")
 assert duid_ifname_guard < duid_settings_read < duid_noop < duid_hwaddr_read < duid_hwaddr_error < duid_session_lock
 
 # DHCPv6 6rd options must fail closed when the mode selector is unreadable.

@@ -39,7 +39,7 @@ for case in ("test_running_process_is_required_after_launcher",
     assert case in DETACHED_TEST and case + "();" in DETACHED_TEST
 
 assert body.index("if (!client_started)") < body.index("*client_started = 0;")
-lock = body.index("dhcp6c_callback_session_lock(")
+lock = body.index("session_fd = dhcp6c_callback_session_lock_owner(&generation, 1);")
 scan = body.index('process_inventory_scan("dhcp6c", &process_snapshot)')
 release = body.index("process_snapshot_release(&process_snapshot)", scan)
 decision = body.index("dhcp6c_start_presence_status(", release)

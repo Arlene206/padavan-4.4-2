@@ -1321,7 +1321,7 @@ jobs:
           assert "DHCP6C_CALLBACK_IFNAME_ENV" in callback
 
           start_dhcp6 = body(wan6_source, "int start_dhcp6c(char *wan_ifname, int *client_started)")
-          start_lock = start_dhcp6.index("dhcp6c_callback_session_lock(")
+          start_lock = start_dhcp6.index("session_fd = dhcp6c_callback_session_lock_owner(&generation, 1);")
           start_advance = start_dhcp6.index("dhcp6c_callback_session_advance(")
           start_config = start_dhcp6.index("dhcp6c_config_file_open_staged(")
           start_env = start_dhcp6.index("setenv(DHCP6C_CALLBACK_GENERATION_ENV")
@@ -1345,7 +1345,7 @@ jobs:
           assert '"eth0\\nrule"' in ifname_test and '"eth#0"' in ifname_test
           assert "goto session_failed;" in start_dhcp6
           stop_dhcp6 = body(wan6_source, "int stop_dhcp6c(void)")
-          stop_lock = stop_dhcp6.index("dhcp6c_callback_session_lock(")
+          stop_lock = stop_dhcp6.index("session_fd = dhcp6c_callback_session_lock_owner(&generation, 1);")
           stop_kill = stop_dhcp6.index("kill_services(svcs, 16, 0)")
           stop_guard = stop_dhcp6.index("if (stop_status == 0 &&", stop_kill)
           stop_advance = stop_dhcp6.index("dhcp6c_callback_session_advance(", stop_guard)
