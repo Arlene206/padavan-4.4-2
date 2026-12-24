@@ -2565,6 +2565,8 @@ ordered(pptpd_wait, [
     "service_wait_seconds(PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS)",
     "vpn_server_pptpd_presence(&scan_error)",
     "process_presence_start_postcondition(0, process_state)",
+    "process_state == PROCESS_PRESENCE_UNKNOWN",
+    "process_presence_start_retryable_unknown(",
     "process_state != PROCESS_PRESENCE_ABSENT",
     "service_wait_seconds(PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS)",
     "errno = ETIMEDOUT"
@@ -2581,6 +2583,9 @@ ordered(pptpd_start, [
 require("test_detached_daemon_start_requires_confirmed_presence" in
         read("trunk/user/rc/src/tests/process_presence_start_policy.c"),
         "detached daemon readiness regression missing")
+require("test_only_pidfile_publication_eagain_is_retryable" in
+        read("trunk/user/rc/src/tests/process_presence_start_policy.c"),
+        "transient process-inventory retry regression missing")
 require('#include "service_wait_policy.h"' in vpn and
         "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in pptpd_wait,
         "PPTP probe must use the bounded, EINTR-aware shared wait policy")

@@ -940,11 +940,21 @@ vpn_server_pptpd_wait_for_start(void)
 		process_state = vpn_server_pptpd_presence(&scan_error);
 		if (process_presence_start_postcondition(0, process_state) == 0)
 			return 0;
-		if (process_state != PROCESS_PRESENCE_ABSENT) {
+		if (process_state == PROCESS_PRESENCE_UNKNOWN) {
 			saved_errno = scan_error > 0 ? scan_error : EIO;
+			if (!process_presence_start_retryable_unknown(
+				    process_state, saved_errno)) {
+				logmessage(VPNS_LOG_NAME,
+					   "cannot verify PPTP daemon startup (process_state=%d, scan_error=%d)",
+					   process_state, saved_errno);
+				errno = saved_errno;
+				return -1;
+			}
+		} else if (process_state != PROCESS_PRESENCE_ABSENT) {
+			saved_errno = EIO;
 			logmessage(VPNS_LOG_NAME,
-				   "cannot verify PPTP daemon startup (process_state=%d, scan_error=%d)",
-				   process_state, saved_errno);
+				   "invalid PPTP daemon startup state (process_state=%d)",
+				   process_state);
 			errno = saved_errno;
 			return -1;
 		}
