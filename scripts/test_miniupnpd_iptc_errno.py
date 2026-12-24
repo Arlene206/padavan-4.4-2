@@ -88,6 +88,9 @@ INDEXED_PREAMBLE = r"""
 #include <sys/types.h>
 #include <syslog.h>
 #include "miniupnpd_peer_rule_policy.h"
+#include "miniupnpd_peer_metadata_policy.h"
+#include "netfilter/miniupnpd_redirect_desc_policy.h"
+static struct miniupnpd_peer_metadata *peer_metadata_list;
 /*
  * Standalone test unit: mirror the public prototype from commonrdr.h without
  * including generated config.h (which is created only by the firmware build).

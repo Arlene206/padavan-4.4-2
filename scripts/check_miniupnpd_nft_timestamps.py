@@ -54,12 +54,14 @@ assert "free(timestamp_entry)" in update
 assert "miniupnpd_nft_timestamp_get(" in body("get_nat_redirect_rule(const char * nat_chain_name,")
 assert "miniupnpd_nft_timestamp_get(" in body("get_redirect_rule_by_index(int index,")
 peer_add = body("add_peer_redirect_rule2(")
-assert "miniupnpd_nft_timestamp_prepare(eport, proto, timestamp)" in peer_add
-assert "miniupnpd_nft_timestamp_publish(&redirect_timestamps" in peer_add
-assert "free(timestamp_entry)" in peer_add
+assert "miniupnpd_peer_metadata_prepare" in peer_add
+assert "miniupnpd_peer_metadata_publish" in peer_add
+assert "miniupnpd_nft_timestamp_prepare" not in peer_add
 
 peer_get = body("get_peer_rule_by_index(int index,")
-assert "miniupnpd_nft_timestamp_get(" in peer_get
+assert "miniupnpd_peer_metadata_find" in peer_get
+assert "peer_metadata->timestamp" in peer_get
+assert "miniupnpd_nft_timestamp_get(" not in peer_get
 
 delete = body("delete_redirect_and_filter_rules_ex(")
 assert "miniupnpd_nft_timestamp_remove(&redirect_timestamps, eport, proto)" in delete
@@ -74,8 +76,7 @@ assert "miniupnpd_nft_timestamp_clear(&redirect_timestamps)" in body("void shutd
 
 print("MiniUPnP nft lease timestamp source contract: PASS")
 
-NFT_SOURCE = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr.c").read_text()
-
-
-assert "miniupnpd_nft_timestamp_remove_peer(&redirect_timestamps, peer_key)" in NFT_SOURCE
-assert "miniupnpd_nft_timestamp_remove_peer(&redirect_timestamps, &peer_key)" in NFT_SOURCE
+peer_delete = body("delete_peer_redirect_rule_ex(")
+assert "miniupnpd_peer_metadata_remove(&peer_metadata_list, peer_key)" in peer_delete
+assert "miniupnpd_peer_metadata_remove(&peer_metadata_list, peer_key)" in delete
+assert "miniupnpd_peer_metadata_remove(&peer_metadata_list, &peer_key)" in delete

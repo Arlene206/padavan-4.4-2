@@ -1,3 +1,11 @@
+## 2026-12-23 — Synchronize PEER metadata source harnesses
+
+- Exact-SHA run `51506742067` failed in the extracted iptables indexed-lookup harness because it now needs the peer metadata policy, the harness-owned metadata-list symbol, and the bounded description-copy policy. Add those declarations to the standalone preamble.
+- A concurrent checker-only commit updated the nft timestamp source contract for the old endpoint-keyed PEER timestamp design. Keep the MAP timestamp policy checks, but assert the new full-tuple PEER metadata prepare/find/remove hooks instead; PEER metadata intentionally no longer lives in `redirect_timestamps`.
+- These are regression harness/source-contract synchronization fixes. Re-run on a new exact SHA.
+
+---
+
 ## 2026-12-23 — Declare the iptables PEER sidecar before lifecycle hooks
 
 - Review of the full-tuple metadata commit found the new iptables sidecar pointer was defined below `shutdown_redirect()`, although that lifecycle hook now clears it. Move the static declaration ahead of the hook so the production backend compiles with the new cleanup path.
