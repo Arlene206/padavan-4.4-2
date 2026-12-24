@@ -32,6 +32,10 @@ stop_test = STOP_TEST.read_text()
 start_caller = START_CALLER.read_text()
 mount_caller = MOUNT_CALLER.read_text()
 stop_caller = STOP_CALLER.read_text()
+require("if [ -d /opt/etc/init.d ]" not in stop_caller and
+        "if [ -d /opt/etc/init.d ] ; then" not in stop_caller and
+        "if ! optware_lifecycle_stop_services /opt/etc/init.d; then" in stop_caller,
+        "Optware teardown must fail closed if its required init.d directory disappears")
 process_lib = PROCESS_LIB.read_text()
 process_test = PROCESS_TEST.read_text()
 workflow = WORKFLOW.read_text()
@@ -313,7 +317,7 @@ package_check_second = stop_caller.index("if ! optware_lifecycle_check_package_c
 package_check_third = stop_caller.index("if ! optware_lifecycle_check_package_clients; then", package_check_second + 1)
 require(stop_caller.count("if ! optware_lifecycle_check_package_clients; then") == 3,
         "package client inventory must be checked before services, after services and before unmount")
-service_stop = stop_caller.index("optware_lifecycle_stop_services /opt/etc/init.d")
+service_stop = stop_caller.index("if ! optware_lifecycle_stop_services /opt/etc/init.d; then")
 swap_stop = stop_caller.index("optware_lifecycle_swapoff_file /opt/.swap")
 unmount = stop_caller.index("if ! optware_lifecycle_umount_opt; then")
 require(package_check_first < service_stop < package_check_second < swap_stop <
@@ -453,7 +457,7 @@ package_check_second = stop_caller.index("if ! optware_lifecycle_check_package_c
 package_check_third = stop_caller.index("if ! optware_lifecycle_check_package_clients; then", package_check_second + 1)
 require(stop_caller.count("if ! optware_lifecycle_check_package_clients; then") == 3,
         "package client inventory must be checked before services, after services and before unmount")
-service_stop = stop_caller.index("optware_lifecycle_stop_services /opt/etc/init.d")
+service_stop = stop_caller.index("if ! optware_lifecycle_stop_services /opt/etc/init.d; then")
 swap_stop = stop_caller.index("optware_lifecycle_swapoff_file /opt/.swap")
 unmount = stop_caller.index("if ! optware_lifecycle_umount_opt; then")
 require(package_check_first < service_stop < package_check_second < swap_stop <
@@ -597,7 +601,7 @@ package_check_second = stop_caller.index("if ! optware_lifecycle_check_package_c
 package_check_third = stop_caller.index("if ! optware_lifecycle_check_package_clients; then", package_check_second + 1)
 require(stop_caller.count("if ! optware_lifecycle_check_package_clients; then") == 3,
         "package client inventory must be checked before services, after services and before unmount")
-service_stop = stop_caller.index("optware_lifecycle_stop_services /opt/etc/init.d")
+service_stop = stop_caller.index("if ! optware_lifecycle_stop_services /opt/etc/init.d; then")
 swap_stop = stop_caller.index("optware_lifecycle_swapoff_file /opt/.swap")
 unmount = stop_caller.index("if ! optware_lifecycle_umount_opt; then")
 require(package_check_first < service_stop < package_check_second < swap_stop <

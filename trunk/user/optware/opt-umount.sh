@@ -136,12 +136,13 @@ fi
 # Stop every service even if one fails, but do not detach /opt unless all
 # service stop hooks succeeded. The storage caller will retain the mount and
 # retry later when the external service failure is corrected.
-if [ -d /opt/etc/init.d ] ; then
-	if ! optware_lifecycle_stop_services /opt/etc/init.d; then
-		logger -t "${self_name}" "one or more Optware services could not be stopped; refusing unmount"
-		optware_lifecycle_lock_release
-		exit 1
-	fi
+# /opt/etc/init.d is created and validated during mount setup. If it
+# disappears while /opt is mounted, the stop helper must fail closed rather
+# than allowing swapoff and unmount to detach storage under live services.
+if ! optware_lifecycle_stop_services /opt/etc/init.d; then
+	logger -t "${self_name}" "Optware service directory is missing or one or more services could not be stopped; refusing unmount"
+	optware_lifecycle_lock_release
+	exit 1
 fi
 
 if ! optware_lifecycle_check_package_clients; then
