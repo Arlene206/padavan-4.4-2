@@ -1,3 +1,11 @@
+## 2026-12-25 05:16 CST (UTC+8) — Repair Aria2 source-contract wording
+
+- Base SHA: `c7cc3fbd4399950ee4a69bc0fec8c92bb3c5d7f5`; this is a checker-only repair following the exact-head Aria2 identity workflow failure.
+- The shell syntax step passed. The source-contract step failed before executing the lifecycle regression because it asserted an older explanatory comment about `hexdump`/ `od`, while the production validator's current comment documents the NUL-delimited argv contract. Updated the assertion to bind to that current, relevant contract instead of stale prose.
+- The Aria2 lifecycle test was skipped by Actions after the source-contract failure; it must be exercised on this repair SHA before declaring the Aria2 change verified.
+- No local checkout was available in this connector-only session. Exact-head Actions are the validation source.
+- Next: inspect this commit's Aria2 identity job first; then finish exact-head path-confinement, process-lifecycle, USB-storage and XY-C1 runs.
+
 ## 2026-12-25 05:10 CST (UTC+8) — Reject duplicate Aria2 confinement overrides
 
 - Base SHA: `1a72c106880ef5d364580fe06ff93c92a217e891`; one atomic change across the launcher, process-identity regression, source checker and this log.
