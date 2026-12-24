@@ -71,6 +71,8 @@ assert "zero lifetime cannot delete or shorten a mapping" in peer_lifetime_guard
 assert peer_lifetime_guard.index("return 0;") < validator.index("if (CheckExternalAddress(")
 peer_runner = (ROOT / "scripts/test_miniupnpd_pcp_peer_endpoint.py").read_text()
 assert "test_peer_zero_lifetime_is_rejected_without_mapping_checks();" in peer_runner
+assert "test_peer_zero_lifetime_rejects_before_flowp_mutation();" in peer_runner
+assert "test_flowp_state_does_not_leak_between_requests();" in peer_runner
 peer_tuple_guard_start = validator.index("RFC 6887 section 12.1 requires the protocol, internal port, and")
 peer_tuple_guard_end = validator.index("#endif", peer_tuple_guard_start)
 peer_tuple_guard = validator[peer_tuple_guard_start:peer_tuple_guard_end]
@@ -101,6 +103,11 @@ for test_name in (
     assert test_name in endpoint_runner
 
 peer = function_body(PCP, "static int CreatePCPPeer_NAT(")
+expiry_guard = "if (miniupnpd_lease_expiry_now(pcp_msg_info->lifetime, &timestamp) != 0)"
+assert expiry_guard in peer
+assert peer.index(expiry_guard) < peer.index("FillSA(")
+for flowp_local in ("int flowp_up_added = 0;", "int flowp_down_added = 0;", "int flowp_errno;", "int flowp_cleanup_errno;"):
+    assert flowp_local in peer
 family_guard = peer.index(
     "if (intip.ss_family != AF_INET || peerip.ss_family != AF_INET)"
 )
@@ -117,6 +124,12 @@ set_response_address = peer.index(
 )
 select_endpoint = peer.index("extip = ret_extip;", set_response_address)
 format_endpoint = peer.index("inet_satop((struct sockaddr*)&extip,", select_endpoint)
+flowp_start = peer.index("#ifdef PCP_FLOWP", format_endpoint)
+flowp_end = peer.index("#endif", flowp_start)
+flowp_block = peer[flowp_start:flowp_end]
+assert "flowp_up_added = 1;" in flowp_block
+assert "flowp_down_added = 1;" in flowp_block
+assert flowp_start < peer.index("add_peer_redirect_rule2(")
 mutation = peer.index("add_peer_redirect_rule2(", format_endpoint)
 assert lookup < error_guard < reuse < copy_endpoint
 assert copy_endpoint < port_suggestion_check < set_response_address

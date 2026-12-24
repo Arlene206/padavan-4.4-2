@@ -75,7 +75,7 @@ while True:
         calls.append(call)
     search_from = call + len(needle)
 
-assert len(calls) == 4, "expected four IPTC deletion-helper call sites"
+assert len(calls) == 3, "expected NAT, filter, and PEER IPTC deletion-helper call sites"
 for call in calls:
     semicolon = delete_rules.find(";", call + len(needle))
     assert semicolon >= 0, "unterminated delete_rule_and_commit() call"

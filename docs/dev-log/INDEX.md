@@ -1,5 +1,12 @@
 ## 2026-12-23 rolling-window rotation
 
+- [part-078.md](2026/12/part-078.md) — 105 complete records preserved verbatim in chronological order, from **2026-12-23 — Enforce mandatory protocol and internal port in PCP PEER** through **2026-12-23 — Use production redirect-query policy in MAP port harness**; 102799 UTF-8 bytes; Git blob `3199b976b17b6cc835b90bf5765de9749e28a704`.
+- The pre-rotation root `dev_log.md` contained 125 dated records (source blob `b73115b31177e1a1339dcb1cae908d761cd74bf6`). The oldest 105 complete records are archived verbatim; root retains the newest 20.
+
+| `docs/dev-log/2026/12/part-078.md` | 105 | 2026-12-23 — Enforce mandatory protocol and internal port in PCP PEER → 2026-12-23 — Use production redirect-query policy in MAP port harness | 102799 | `3199b976b17b6cc835b90bf5765de9749e28a704` |
+
+## 2026-12-23 rolling-window rotation
+
 - [part-077.md](2026/12/part-077.md) — 101 complete records preserved verbatim in chronological order, from **2026-12-11 — Classify swap files by their deepest mounted filesystem** through **2026-12-23 — nftables native build and parser hardening**; 110111 UTF-8 bytes; Git blob `71e2935e36dfe1181902bbb33181bdd8a3fe6a75`.
 - The pre-rotation root `dev_log.md` contained 121 dated records (source blob `e806d912b36190815f36e38d15584d47788cfa6d`). The oldest 101 complete records are archived verbatim; root retains the newest 20.
 

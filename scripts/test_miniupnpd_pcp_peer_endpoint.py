@@ -383,6 +383,60 @@ static void init_validation_info(pcp_info_t *info,
     info->ext_ip = suggested;
 }
 
+static void test_peer_zero_lifetime_rejects_before_flowp_mutation(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 32029);
+    info.lifetime = 0;
+    info.flowp_present = 1;
+    info.dscp_up = 24;
+    info.dscp_down = 46;
+
+    reset_mocks();
+    errno = 0;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_NO_RESOURCES);
+    assert(errno == EINVAL);
+    assert(mock_conntrack_calls == 0);
+    assert(mock_dscp_add_calls == 0);
+    assert(mock_add_calls == 0);
+    assert(mock_rollback_calls == 0);
+}
+
+
+static void test_flowp_state_does_not_leak_between_requests(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+
+    init_info(&info, &internal, &peer, &suggested, 32030);
+    info.flowp_present = 1;
+    info.dscp_up = 24;
+    reset_mocks();
+    assert(CreatePCPPeer_NAT(&info) == PCP_SUCCESS);
+    assert(mock_dscp_add_calls == 1);
+    assert(mock_rollback_calls == 0);
+
+    init_info(&info, &internal, &peer, &suggested, 32031);
+    reset_mocks();
+    mock_add_result = -1;
+    mock_add_errno = ENOSPC;
+    errno = 0;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_NO_RESOURCES);
+    assert(errno == ENOSPC);
+    assert(mock_dscp_add_calls == 0);
+    assert(mock_rollback_calls == 0);
+}
+
+
 static void test_peer_zero_lifetime_is_rejected_without_mapping_checks(void)
 {
     struct in6_addr internal, suggested;
@@ -1036,6 +1090,8 @@ int main(void)
     test_flowp_upstream_failure_does_not_remove_preexisting_rules();
     test_flowp_snat_failure_rolls_back_both_directions();
     test_flowp_rollback_failure_preserves_original_errno();
+    test_peer_zero_lifetime_rejects_before_flowp_mutation();
+    test_flowp_state_does_not_leak_between_requests();
     test_peer_zero_lifetime_is_rejected_without_mapping_checks();
     test_peer_remote_port_zero_is_rejected();
     test_peer_zero_protocol_and_internal_port_are_rejected();
