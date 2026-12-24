@@ -89,7 +89,7 @@ for service_source, process_name, term_wait in (
             "Optware daemon must establish process absence before storage side effects")
     require('if [ -z "${DIR_DL}" ] && [ -n "${DIR_OK}" ]; then' in start_body,
             "Optware daemon must never fall back to a root-filesystem download path without a mounted disk")
-    require('awk -v mountpoint="$disk_path"' in start_body and
+    require('awk -v mountpoint="${disk_path}"' in start_body and
             '$2 == mountpoint { found = 1; exit } END { exit !found }' in start_body and
             'grep -q ${disk_path} /proc/mounts' not in start_body,
             "Optware daemon must match the exact /proc/mounts mountpoint field")
