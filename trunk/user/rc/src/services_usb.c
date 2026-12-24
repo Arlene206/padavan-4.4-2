@@ -59,6 +59,7 @@
 #include "usb_printer_child_reap_policy.h"
 #include "usb_printer_exec_pipe_policy.h"
 #include "usb_printer_executable_policy.h"
+#include "usb_printer_start_policy.h"
 #include "service_lifecycle_policy.h"
 
 static ssize_t
@@ -427,6 +428,17 @@ usb_printer_daemon_wait(void *context, unsigned int seconds)
 	return service_wait_seconds(seconds);
 }
 
+/* Normalize the legacy -1/errno wait result to the policy's errno contract. */
+static int
+usb_printer_start_retry_wait(unsigned int seconds, void *context)
+{
+	int status = usb_printer_daemon_wait(context, seconds);
+
+	if (status == 0)
+		return 0;
+	return errno > 0 ? errno : EIO;
+}
+
 static int
 usb_printer_daemon_postcondition(const char *process_name)
 {
@@ -518,16 +530,23 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 	 * PID file or fork a duplicate; only a complete ABSENT scan authorizes
 	 * stale PID-file cleanup and a new launch.
 	 */
-	presence = usb_printer_daemon_scan((void *)process_name, &scan_error);
-	start_action = process_presence_start_action_for_state(presence);
-	start_status = process_presence_start_status_for_action(
-		start_action, scan_error, 0);
-	if (start_status != 0) {
+	if (usb_printer_start_policy_preflight(
+		    usb_printer_daemon_scan, usb_printer_start_retry_wait,
+		    (void *)process_name, &presence, &scan_error,
+		    &start_status) != 0) {
 		errno = start_status;
 		logmessage(LOGNAME,
-			   "%s process inventory is unknown; refusing duplicate-safe startup (status=%d)",
-			   process_name, start_status);
+			   "%s process inventory did not stabilize; refusing duplicate-safe startup (status=%d, scan_error=%d)",
+			   process_name, start_status, scan_error);
 		return start_status;
+	}
+	start_action = process_presence_start_action_for_state(presence);
+	if (start_action == PROCESS_PRESENCE_START_ABORT) {
+		errno = EIO;
+		logmessage(LOGNAME,
+			   "%s process inventory returned an invalid startup state",
+			   process_name);
+		return EIO;
 	}
 	if (start_action == PROCESS_PRESENCE_START_NOTIFY) {
 		logmessage(LOGNAME, "%s is already running; skipping duplicate launch",

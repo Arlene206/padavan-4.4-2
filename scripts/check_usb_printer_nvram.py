@@ -13,6 +13,8 @@ P910_POLICY=(RC/"usb_printer_p910nd_policy.h").read_text()
 P910_TEST=(RC/"tests/usb_printer_p910nd_policy.c").read_text()
 EXE_POLICY=(RC/"usb_printer_executable_policy.h").read_text()
 EXE_TEST=(RC/"tests/usb_printer_executable_policy.c").read_text()
+START_POLICY=(RC/"usb_printer_start_policy.h").read_text()
+START_TEST=(RC/"tests/usb_printer_start_policy.c").read_text()
 SYNC_HELPER=(RC/"config_file_sync.h").read_text()
 SYNC_TEST=(RC/"tests/config_file_sync_parent_path.c").read_text()
 WORKFLOW=(ROOT/".github/workflows/usb-modem-identity-stability.yml").read_text()
@@ -32,12 +34,25 @@ assert "usb_printer_nvram_write_status" in POLICY
 assert "usb_printer_enable_mode_status" in POLICY
 assert "usb_printer_executable_path" in EXE_POLICY
 assert "usb_printer_executable_path_matches" in EXE_POLICY
+assert "usb_printer_start_policy_preflight" in START_POLICY
+assert "process_presence_start_retryable_unknown(" in START_POLICY
 exe_test_compact = "".join(EXE_TEST.split())
 for marker in ("test_dedicated_printer_executables_resolve",
                "test_unknown_or_malformed_process_names_are_rejected",
                "test_executable_identity_requires_exact_installed_binary",
                "test_executable_match_rejects_invalid_arguments"):
     assert marker in EXE_TEST and ("CHECK(" + marker + "()==0);") in exe_test_compact
+
+for marker in ("test_confirmed_absence_allows_new_launch_without_wait",
+               "test_confirmed_running_suppresses_duplicate_launch",
+               "test_transient_eagain_retries_until_running",
+               "test_transient_eagain_retries_until_absent",
+               "test_repeated_eagain_times_out_with_inter_probe_waits_only",
+               "test_permanent_unknown_fails_closed_without_retry",
+               "test_missing_errno_and_invalid_enum_fail_closed",
+               "test_wait_failure_preserves_errno_and_stops_probing",
+               "test_invalid_arguments_fail_closed"):
+    assert marker in START_TEST and marker + "();" in START_TEST
 for marker in ("test_write_status_accepts_success",
                "test_write_status_preserves_backend_errno",
                "test_write_status_without_errno_defaults_to_eio",
@@ -86,14 +101,15 @@ revalidate_at=identity_contract.index("process_identity_validate(process_name, i
 assert readlink_at < revalidate_at
 assert "usb_printer_executable_path_matches(expected_executable" in identity_contract
 launcher = body("start_usb_printer_daemon(char *const argv[], const char *process_name,\n                         const char *pid_file)")
-scan = launcher.index("usb_printer_daemon_scan((void *)process_name, &scan_error)")
+preflight = launcher.index("usb_printer_start_policy_preflight(")
 action = launcher.index("process_presence_start_action_for_state(presence)")
-status = launcher.index("process_presence_start_status_for_action(")
-unknown = launcher.index("if (start_status != 0)", status)
-running = launcher.index("if (start_action == PROCESS_PRESENCE_START_NOTIFY)", unknown)
+invalid = launcher.index("if (start_action == PROCESS_PRESENCE_START_ABORT)", action)
+running = launcher.index("if (start_action == PROCESS_PRESENCE_START_NOTIFY)", invalid)
 cleanup = launcher.index("config_file_unlink_staged(pid_file)", running)
 fork_pipe = launcher.index("pipe(exec_pipe)", cleanup)
-assert scan<action<status<unknown<running<cleanup<fork_pipe
+assert preflight<action<invalid<running<cleanup<fork_pipe
+assert "process inventory did not stabilize" in launcher
+assert "usb_printer_start_retry_wait" in SOURCE
 assert "already running; skipping duplicate launch" in launcher
 assert "cannot remove stale %s PID file" in launcher
 assert '#include "config_file_sync.h"' in SOURCE
@@ -204,7 +220,7 @@ assert "cannot inspect printer device" in printer_start
 assert printer_device_inspect < printer_device_error < printer_device_merge < printer_device_continue < printer_device_hook < printer_core
 
 FILTERS=WORKFLOW.split("permissions:",1)[0]
-for path in (".github/workflows/usb-modem-identity-stability.yml","trunk/user/rc/src/services_usb.c","trunk/user/rc/src/common_ex.c","trunk/user/rc/src/rc.h","trunk/user/rc/src/file_presence_policy.h","trunk/user/rc/src/tests/file_presence_policy.c","trunk/user/rc/src/usb_printer_child_reap_policy.h","trunk/user/rc/src/tests/usb_printer_child_reap_policy.c","trunk/user/rc/src/usb_printer_nvram_policy.h","trunk/user/rc/src/tests/usb_printer_nvram_policy.c","trunk/user/rc/src/usb_printer_p910nd_policy.h","trunk/user/rc/src/tests/usb_printer_p910nd_policy.c","trunk/user/rc/src/usb_printer_executable_policy.h","trunk/user/rc/src/tests/usb_printer_executable_policy.c","scripts/check_usb_printer_nvram.py"):
+for path in (".github/workflows/usb-modem-identity-stability.yml","trunk/user/rc/src/services_usb.c","trunk/user/rc/src/common_ex.c","trunk/user/rc/src/rc.h","trunk/user/rc/src/file_presence_policy.h","trunk/user/rc/src/tests/file_presence_policy.c","trunk/user/rc/src/usb_printer_child_reap_policy.h","trunk/user/rc/src/tests/usb_printer_child_reap_policy.c","trunk/user/rc/src/usb_printer_nvram_policy.h","trunk/user/rc/src/tests/usb_printer_nvram_policy.c","trunk/user/rc/src/usb_printer_p910nd_policy.h","trunk/user/rc/src/tests/usb_printer_p910nd_policy.c","trunk/user/rc/src/usb_printer_executable_policy.h","trunk/user/rc/src/tests/usb_printer_executable_policy.c","trunk/user/rc/src/usb_printer_start_policy.h","trunk/user/rc/src/tests/usb_printer_start_policy.c","scripts/check_usb_printer_nvram.py"):
     assert FILTERS.count(path)==2,f"workflow filter missing {path}"
 assert "tests/file_presence_policy.c" in WORKFLOW
 assert "Compile and run checked file and device-node presence regression" in WORKFLOW

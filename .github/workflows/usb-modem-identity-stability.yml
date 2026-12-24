@@ -37,6 +37,8 @@ on:
       - "trunk/user/rc/src/usb_printer_p910nd_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_p910nd_policy.c"
       - "trunk/user/rc/src/usb_printer_executable_policy.h"
+      - "trunk/user/rc/src/tests/usb_printer_start_policy.c"
+      - "trunk/user/rc/src/usb_printer_start_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_executable_policy.c"
       - "trunk/user/rc/src/usb_modem.c"
       - "trunk/user/rc/src/modem_qmi_status_file.h"
@@ -141,6 +143,8 @@ on:
       - "trunk/user/rc/src/usb_printer_p910nd_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_p910nd_policy.c"
       - "trunk/user/rc/src/usb_printer_executable_policy.h"
+      - "trunk/user/rc/src/tests/usb_printer_start_policy.c"
+      - "trunk/user/rc/src/usb_printer_start_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_executable_policy.c"
       - "trunk/user/rc/src/usb_modem.c"
       - "trunk/user/rc/src/modem_qmi_status_file.h"
@@ -313,6 +317,14 @@ jobs:
             trunk/user/rc/src/tests/usb_printer_executable_policy.c \
             -o /tmp/usb-printer-executable-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-printer-executable-policy
+      - name: Compile and run USB printer process-presence preflight retry regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/usb_printer_start_policy.c \
+            -o /tmp/usb-printer-start-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-printer-start-policy
       - name: Compile and run checked USB modem WAN identity-read regression
         run: |
           set -eu
