@@ -481,3 +481,26 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 ### PCP PEER UDP-Lite backend boundary
 - Added a sanitizer-backed regression ensuring UDP-Lite PEER requests are rejected by the TCP/UDP-only NAT backend before conntrack or FlowP/redirect mutations. This complements the MAP NAT rejection test and avoids accidentally extending the MAP firewall protocol support to the unsupported PEER backend.
 - Check the latest exact-SHA MiniUPnP workflow for the peer endpoint regression.
+
+
+---
+
+## 2026-12-23 — PCP PEER expiry must not invoke MAP deletion
+
+### Defect and scope
+- The cleanup snapshot contains both DNAT MAP entries and PCP PEER SNAT entries. The expiry loop previously called `_upnp_delete_redir(eport, proto)` for all entries, so a PEER expiring on an endpoint shared with a MAP could enter the DNAT deletion path and remove the unrelated MAP.
+- The unused-rule counter routine also sent PEER entries through the ordinary DNAT counter lookup.
+
+### Implementation checkpoint
+- Added the complete translated flow key (`eaddr/eport, iaddr/iport, rhost/rport, proto`) and return it from the iptables and nftables peer enumerators.
+- Added `delete_peer_redirect_rule_ex()` in both backends. iptables matches the exact SNAT rule, deletes the matching FlowP directions and attempts SNAT restoration if FlowP cleanup fails. nftables deletes only the matching peer SNAT rule handle.
+- Expired PEER state now uses this exact peer API; ordinary MAP expiry remains on the existing DNAT path. Unused-rule counter cleanup skips PEER entries.
+- Added a C full-tuple key policy regression, wired into MiniUPnP Actions. Per-peer timestamp/description sidecars remain a separate follow-up and still need full-tuple indexing.
+
+### Exact first action for the next GPT
+1. Inspect this commit's exact-SHA MiniUPnP Actions, especially the key policy test and target source build; fix any failures from job logs.
+2. Continue with the PEER timestamp/description metadata collision: distinct remote flows sharing `eport/proto` must not inherit each other's lease.
+3. Keep the frozen backup unchanged; create complete trees/commits and use non-force expected-SHA updates only.
+
+### Validation boundary
+- This implementation is not validated until this commit's exact-SHA Actions pass. No router runtime test is claimed.

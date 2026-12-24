@@ -559,7 +559,8 @@ get_peer_rule_by_index(int index,
                            int * proto, char * desc, int desclen,
                            char * rhost, int rhostlen, unsigned short * rport,
                            unsigned int * timestamp,
-                           u_int64_t * packets, u_int64_t * bytes)
+                           u_int64_t * packets, u_int64_t * bytes,
+                           struct miniupnpd_peer_rule_key *peer_key)
 {
 	int r = -1;
 	int i = 0;
@@ -569,6 +570,8 @@ get_peer_rule_by_index(int index,
 	const struct ipt_entry_target * target;
 	const struct ip_nat_multi_range * mr;
 	const struct ipt_entry_match *match;
+	unsigned short peer_internal_port = 0;
+	unsigned short peer_remote_port = 0;
 	UNUSED(ifname);
 
 	errno = 0;
@@ -605,6 +608,8 @@ get_peer_rule_by_index(int index,
 				{
 					const struct ipt_tcp * info;
 					info = (const struct ipt_tcp *)match->data;
+					peer_remote_port = info->dpts[0];
+					peer_internal_port = info->spts[0];
 					if (rport)
 						*rport = info->dpts[0];
 					if (iport)
@@ -614,6 +619,8 @@ get_peer_rule_by_index(int index,
 				{
 					const struct ipt_udp * info;
 					info = (const struct ipt_udp *)match->data;
+					peer_remote_port = info->dpts[0];
+					peer_internal_port = info->spts[0];
 					if (rport)
 						*rport = info->dpts[0];
 					if (iport)
@@ -622,6 +629,16 @@ get_peer_rule_by_index(int index,
 				target = (void *)e + e->target_offset;
 				mr = (const struct ip_nat_multi_range *)&target->data[0];
 				*eport = ntohs(mr->range[0].min.all);
+				if (peer_key != NULL) {
+					memset(peer_key, 0, sizeof(*peer_key));
+					peer_key->eaddr = mr->range[0].min_ip;
+					peer_key->iaddr = e->ip.src.s_addr;
+					peer_key->rhost = e->ip.dst.s_addr;
+					peer_key->eport = *eport;
+					peer_key->iport = peer_internal_port;
+					peer_key->rport = peer_remote_port;
+					peer_key->proto = (uint8_t)e->ip.proto;
+				}
 				get_redirect_desc(*eport, *proto, desc, desclen, timestamp);
 				if(packets)
 					*packets = e->counters.pcnt;
@@ -1072,6 +1089,172 @@ rollback_peer_dscp_rules2(const char *iaddr, unsigned short iport,
 	return miniupnpd_modify_peer_dscp_rules2(iaddr, iport, rhost, rport,
 	                                         proto, 0, dscp_up, dscp_down,
 	                                         remove_upstream, remove_downstream);
+}
+
+int
+delete_peer_redirect_rule_ex(const struct miniupnpd_peer_rule_key *peer_key)
+{
+	IPTC_HANDLE h;
+	const struct ipt_entry *entry;
+	const struct ipt_entry_match *match;
+	const struct ipt_entry_target *target;
+	const struct ip_nat_multi_range *mr;
+	struct ipt_entry *backup = NULL;
+	size_t entry_len = 0;
+	unsigned int rule_index = 0, index = 0;
+	int found = 0, status, dscp_status, rollback_status;
+	int saved_errno = 0;
+	char internal_ip[INET_ADDRSTRLEN];
+	char remote_ip[INET_ADDRSTRLEN];
+
+	if (peer_key == NULL ||
+	    (peer_key->proto != IPPROTO_TCP && peer_key->proto != IPPROTO_UDP)) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (!inet_ntop(AF_INET, &peer_key->iaddr, internal_ip, sizeof(internal_ip)) ||
+	    !inet_ntop(AF_INET, &peer_key->rhost, remote_ip, sizeof(remote_ip))) {
+		if (errno == 0)
+			errno = EINVAL;
+		return -1;
+	}
+
+	h = iptc_init("nat");
+	if (h == NULL) {
+		saved_errno = errno ? errno : EIO;
+		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
+	}
+	if (!iptc_is_chain(miniupnpd_nat_postrouting_chain, h)) {
+		saved_errno = errno ? errno : ENOENT;
+#ifdef IPTABLES_143
+		iptc_free(h);
+#else
+		iptc_free(&h);
+#endif
+		if (saved_errno == ENOENT)
+			return 0;
+		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
+	}
+
+	errno = 0;
+#ifdef IPTABLES_143
+	entry = iptc_first_rule(miniupnpd_nat_postrouting_chain, h);
+#else
+	entry = iptc_first_rule(miniupnpd_nat_postrouting_chain, &h);
+#endif
+	while (entry != NULL) {
+		if (entry->ip.proto != peer_key->proto ||
+		    entry->ip.src.s_addr != peer_key->iaddr ||
+		    entry->ip.dst.s_addr != peer_key->rhost ||
+		    entry->ip.smsk.s_addr != INADDR_NONE ||
+		    entry->ip.dmsk.s_addr != INADDR_NONE ||
+		    entry->ip.flags != 0 || entry->ip.invflags != 0)
+			goto next_entry;
+		target = (const struct ipt_entry_target *)
+			((const char *)entry + entry->target_offset);
+		if (strncmp(target->u.user.name, "SNAT", IPT_FUNCTION_MAXNAMELEN) != 0)
+			goto next_entry;
+		mr = (const struct ip_nat_multi_range *)&target->data[0];
+		if (mr->range[0].min_ip != peer_key->eaddr ||
+		    ntohs(mr->range[0].min.all) != peer_key->eport)
+			goto next_entry;
+		match = (const struct ipt_entry_match *)&entry->elems;
+		if (peer_key->proto == IPPROTO_TCP &&
+		    strncmp(match->u.user.name, "tcp", IPT_FUNCTION_MAXNAMELEN) == 0) {
+			const struct ipt_tcp *info = (const struct ipt_tcp *)match->data;
+			if (miniupnpd_tcp_match_has_non_port_constraints(
+				    info->option, info->flg_mask, info->flg_cmp, info->invflags) ||
+			    info->spts[0] != info->spts[1] ||
+			    info->dpts[0] != info->dpts[1] ||
+			    info->spts[0] != peer_key->iport ||
+			    info->dpts[0] != peer_key->rport)
+				goto next_entry;
+		} else if (peer_key->proto == IPPROTO_UDP &&
+		           strncmp(match->u.user.name, "udp", IPT_FUNCTION_MAXNAMELEN) == 0) {
+			const struct ipt_udp *info = (const struct ipt_udp *)match->data;
+			if (info->invflags != 0 ||
+			    info->spts[0] != info->spts[1] ||
+			    info->dpts[0] != info->dpts[1] ||
+			    info->spts[0] != peer_key->iport ||
+			    info->dpts[0] != peer_key->rport)
+				goto next_entry;
+		} else {
+			goto next_entry;
+		}
+		entry_len = sizeof(struct ipt_entry) +
+		            match->u.match_size + target->u.target_size;
+		backup = malloc(entry_len);
+		if (backup == NULL) {
+			saved_errno = errno ? errno : ENOMEM;
+#ifdef IPTABLES_143
+			iptc_free(h);
+#else
+			iptc_free(&h);
+#endif
+			return miniupnpd_restore_errno_on_failure(-1, saved_errno);
+		}
+		memcpy(backup, entry, entry_len);
+		rule_index = index;
+		found = 1;
+		break;
+next_entry:
+		index++;
+		errno = 0;
+#ifdef IPTABLES_143
+		entry = iptc_next_rule(entry, h);
+#else
+		entry = iptc_next_rule(entry, &h);
+#endif
+	}
+	if (!found && errno != 0) {
+		saved_errno = errno;
+#ifdef IPTABLES_143
+		iptc_free(h);
+#else
+		iptc_free(&h);
+#endif
+		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
+	}
+#ifdef IPTABLES_143
+	iptc_free(h);
+#else
+	iptc_free(&h);
+#endif
+	if (!found)
+		return 0;
+
+	h = iptc_init("nat");
+	if (h == NULL) {
+		saved_errno = errno ? errno : EIO;
+		free(backup);
+		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
+	}
+	status = delete_rule_and_commit(rule_index, h,
+	                                miniupnpd_nat_postrouting_chain,
+	                                "delete_peer_redirect_rule_ex");
+	h = NULL;
+	if (status != 0) {
+		saved_errno = errno ? errno : EIO;
+		free(backup);
+		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
+	}
+	dscp_status = delete_peer_dscp_rules2(internal_ip, peer_key->iport,
+	                                      remote_ip, peer_key->rport,
+	                                      peer_key->proto);
+	if (dscp_status != 0) {
+		saved_errno = errno ? errno : EIO;
+		rollback_status = insert_rule_and_commit(
+			rule_index, backup, "nat", miniupnpd_nat_postrouting_chain,
+			"delete_peer_redirect_rule_ex");
+		if (rollback_status != 0)
+			syslog(LOG_ERR,
+			       "failed to restore peer SNAT rule after FlowP cleanup failure (external port=%hu proto=%d)",
+			       peer_key->eport, peer_key->proto);
+		free(backup);
+		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
+	}
+	free(backup);
+	return 0;
 }
 
 int

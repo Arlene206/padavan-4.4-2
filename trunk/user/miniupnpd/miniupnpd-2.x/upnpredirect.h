@@ -19,6 +19,8 @@
 #include <stddef.h>
 #include <sys/types.h>
 
+#include "miniupnpd_peer_rule_policy.h"
+
 #include "config.h"
 
 #ifdef ENABLE_LEASEFILE
@@ -92,6 +94,8 @@ _upnp_delete_redir(unsigned short eport, int proto);
  */
 struct rule_state
 {
+	int is_peer;
+	struct miniupnpd_peer_rule_key peer_key;
 	u_int64_t packets;
 	u_int64_t bytes;
 	struct rule_state * next;

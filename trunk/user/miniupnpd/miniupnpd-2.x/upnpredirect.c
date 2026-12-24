@@ -1014,6 +1014,7 @@ get_upnp_rules_state_list(int max_rules_number_target)
 			}
 			break;
 		}
+		tmp->is_peer = 0;
 		tmp->to_remove = 0;
 		if(timestamp > 0) {
 			/* need to remove this port mapping ? */
@@ -1045,7 +1046,7 @@ get_upnp_rules_state_list(int max_rules_number_target)
 			lookup_result = get_peer_rule_by_index(
 				i, /*ifname*/0, &tmp->eport, 0, 0,
 				&iport, &proto, 0, 0, 0, 0, 0, &timestamp,
-				&tmp->packets, &tmp->bytes);
+				&tmp->packets, &tmp->bytes, &tmp->peer_key);
 			if (lookup_result < 0) {
 				if (miniupnpd_redirect_query_is_backend_error(
 					    lookup_result, errno)) {
@@ -1054,6 +1055,7 @@ get_upnp_rules_state_list(int max_rules_number_target)
 				}
 				break;
 			}
+			tmp->is_peer = 1;
 			tmp->to_remove = 0;
 			if(timestamp > 0) {
 				/* need to remove this port mapping ? */
@@ -1099,7 +1101,10 @@ get_upnp_rules_state_list(int max_rules_number_target)
 		{
 			syslog(LOG_INFO, "remove port mapping %hu %s because it has expired",
 			       tmp->eport, proto_itoa(tmp->proto));
-			delete_status = _upnp_delete_redir(tmp->eport, tmp->proto);
+			if (tmp->is_peer)
+				delete_status = delete_peer_redirect_rule_ex(&tmp->peer_key);
+			else
+				delete_status = _upnp_delete_redir(tmp->eport, tmp->proto);
 			if (delete_status >= 0) {
 				*p = tmp->next;
 				free(tmp);
@@ -1148,6 +1153,13 @@ remove_unused_rules(struct rule_state * list)
 
 	while(list)
 	{
+		/* PEER counters are not available through the DNAT lookup API. */
+		if (list->is_peer) {
+			tmp = list;
+			list = tmp->next;
+			free(tmp);
+			continue;
+		}
 		/* remove the rule if no traffic has used it */
 		if(get_redirect_rule(ifname, list->eport, list->proto,
 	                         0, 0, &iport, 0, 0, 0, 0, &timestamp,

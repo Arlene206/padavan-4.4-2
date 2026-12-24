@@ -9,6 +9,7 @@
 #define IPTCRDR_H_INCLUDED
 
 #include "../commonrdr.h"
+#include "../miniupnpd_peer_rule_policy.h"
 
 int
 add_redirect_rule2(const char * ifname,
@@ -35,6 +36,7 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
 
 int
 delete_redirect_and_filter_rules(unsigned short eport, int proto);
+int delete_peer_redirect_rule_ex(const struct miniupnpd_peer_rule_key *peer_key);
 
 int
 add_peer_dscp_rule2(const char * ifname,
@@ -52,7 +54,8 @@ get_peer_rule_by_index(int index,
                            int * proto, char * desc, int desclen,
                            char * rhost, int rhostlen, unsigned short * rport,
                            unsigned int * timestamp,
-                           u_int64_t * packets, u_int64_t * bytes);
+                           u_int64_t * packets, u_int64_t * bytes,
+                           struct miniupnpd_peer_rule_key *peer_key);
 int
 get_nat_redirect_rule(const char * nat_chain_name, const char * ifname, unsigned short eport, int proto,
                   char * iaddr, int iaddrlen, unsigned short * iport,

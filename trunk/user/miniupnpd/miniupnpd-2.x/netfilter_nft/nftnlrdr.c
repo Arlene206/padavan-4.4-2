@@ -505,6 +505,43 @@ rollback_nat:
 }
 
 int
+delete_peer_redirect_rule_ex(const struct miniupnpd_peer_rule_key *peer_key)
+{
+	rule_t *peer_rule;
+	struct nft_rule *deletion;
+	int i;
+
+	if (peer_key == NULL ||
+	    (peer_key->proto != IPPROTO_TCP && peer_key->proto != IPPROTO_UDP)) {
+		errno = EINVAL;
+		return -1;
+	}
+	reflesh_nft_cache(NFPROTO_IPV4);
+	if (!nft_cache_is_valid()) {
+		if (errno == 0)
+			errno = EIO;
+		return -1;
+	}
+	for (i = 0; peer_cache != NULL && peer_cache[i] != NULL; i++) {
+		peer_rule = peer_cache[i];
+		if (peer_rule->eaddr != peer_key->eaddr ||
+		    peer_rule->iaddr != peer_key->iaddr ||
+		    peer_rule->rhost != peer_key->rhost ||
+		    peer_rule->eport != peer_key->eport ||
+		    peer_rule->iport != peer_key->iport ||
+		    peer_rule->rport != peer_key->rport ||
+		    peer_rule->proto != peer_key->proto)
+			continue;
+		deletion = rule_del_handle(peer_rule);
+		if (nft_send_request(deletion, NFT_MSG_DELRULE) != 0)
+			return -1;
+		return 0;
+	}
+	/* Idempotent expiry: no peer with this exact translated flow remains. */
+	return 0;
+}
+
+int
 delete_redirect_and_filter_rules(unsigned short eport, int proto)
 {
 	return delete_redirect_and_filter_rules_ex(eport, proto, NULL);
@@ -521,7 +558,8 @@ get_peer_rule_by_index(int index,
 		       int * proto, char * desc, int desclen,
 		       char * rhost, int rhostlen, unsigned short * rport,
 		       unsigned int * timestamp,
-		       u_int64_t * packets, u_int64_t * bytes)
+		       u_int64_t * packets, u_int64_t * bytes,
+		       struct miniupnpd_peer_rule_key *peer_key)
 {
 	int i;
 	struct in_addr addr;
@@ -544,6 +582,15 @@ get_peer_rule_by_index(int index,
 	for (i = 0; peer_cache[i] != NULL; i++) {
 		if (index == i) {
 			r = peer_cache[i];
+			if (peer_key != NULL) {
+				peer_key->eaddr = r->eaddr;
+				peer_key->iaddr = r->iaddr;
+				peer_key->rhost = r->rhost;
+				peer_key->eport = r->eport;
+				peer_key->iport = r->iport;
+				peer_key->rport = r->rport;
+				peer_key->proto = (uint8_t)r->proto;
+			}
 			if (timestamp != NULL)
 				*timestamp = miniupnpd_nft_timestamp_get(
 					redirect_timestamps, r->eport, r->proto);
