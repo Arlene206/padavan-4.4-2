@@ -260,6 +260,7 @@ inadyn_signal_snapshot(const struct process_snapshot *snapshot, int sig,
 {
 	size_t i;
 	int saved_errno;
+	int signalled = 0;
 	enum process_presence state;
 
 	if (!snapshot || !validate || !send_signal ||
@@ -302,6 +303,13 @@ inadyn_signal_snapshot(const struct process_snapshot *snapshot, int sig,
 			errno = saved_errno;
 			return -1;
 		}
+		signalled++;
+	}
+	/* A vanished Inadyn generation is not a successful update unless at
+	 * least one captured process accepted the requested signal. */
+	if (!signalled) {
+		errno = ESRCH;
+		return -1;
 	}
 	return 0;
 }

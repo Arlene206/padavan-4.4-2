@@ -14,6 +14,8 @@ struct fake_signal {
 	size_t next_state;
 	int validation_error;
 	int signal_error;
+	pid_t signal_error_pid;
+	int signal_attempt_count;
 	int signal_count;
 	pid_t signalled_pids[4];
 	int signalled_signals[4];
@@ -37,7 +39,9 @@ static int
 fake_send_signal(void *context, pid_t pid, int sig)
 {
 	struct fake_signal *fake = (struct fake_signal *)context;
-	if (fake->signal_error) {
+	fake->signal_attempt_count++;
+	if (fake->signal_error &&
+	    (!fake->signal_error_pid || fake->signal_error_pid == pid)) {
 		errno = fake->signal_error;
 		return -1;
 	}
@@ -147,6 +151,10 @@ test_identity_bound_hup_signal(void)
 		PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING,
 		PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_UNKNOWN
 	};
+	const enum process_presence all_vanished[] = {
+		PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT
+	};
 
 	memset(identities, 0, sizeof(identities));
 	identities[0].pid = 101;
@@ -185,12 +193,35 @@ test_identity_bound_hup_signal(void)
 	assert(errno == EPERM && fake.signal_count == 1);
 
 	memset(&fake, 0, sizeof(fake));
+	fake.states = all_vanished;
+	fake.state_count = 4;
+	errno = 0;
+	assert(inadyn_signal_snapshot(&snapshot, SIGHUP, fake_validate,
+				      fake_send_signal, &fake) == -1);
+	assert(errno == ESRCH && fake.signal_attempt_count == 0 &&
+	       fake.signal_count == 0);
+
+	memset(&fake, 0, sizeof(fake));
 	fake.states = live;
 	fake.state_count = 4;
 	fake.signal_error = ESRCH;
+	errno = 0;
+	assert(inadyn_signal_snapshot(&snapshot, SIGHUP, fake_validate,
+				      fake_send_signal, &fake) == -1);
+	assert(errno == ESRCH && fake.signal_attempt_count == 2 &&
+	       fake.signal_count == 0);
+
+	/* One process can vanish while another captured instance still accepts
+	 * the notification; only an all-ESRCH snapshot is a failed refresh. */
+	memset(&fake, 0, sizeof(fake));
+	fake.states = live;
+	fake.state_count = 4;
+	fake.signal_error = ESRCH;
+	fake.signal_error_pid = 101;
 	assert(inadyn_signal_snapshot(&snapshot, SIGHUP, fake_validate,
 				      fake_send_signal, &fake) == 0);
-	assert(fake.signal_count == 0);
+	assert(fake.signal_attempt_count == 2 && fake.signal_count == 1 &&
+	       fake.signalled_pids[0] == 202);
 
 	memset(&fake, 0, sizeof(fake));
 	fake.states = live;
