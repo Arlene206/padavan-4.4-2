@@ -1,3 +1,11 @@
+## 2026-12-23 — Remove duplicate pre-rollback FlowP install path
+
+- The restored PCP PEER baseline still contained its original uncompensated FlowP add block. Removed that duplicate so the per-request compensated block is the only FlowP installer.
+- The PCP_FLOWP-enabled endpoint harness now exercises one install per requested direction, zero-lifetime rejection before any conntrack/FlowP mutation, and rollback-state isolation across requests.
+- Exact-SHA Actions for the source correction are pending; no hardware validation has been performed.
+
+---
+
 ## 2026-12-23 — Restore PCP PEER validation around FlowP rollback
 
 - Restored PCP PEER protocol/lifetime validation, IPv4 family checks, fail-closed conntrack endpoint selection, and external-port suggestion handling that were accidentally dropped while adding FlowP rollback.

@@ -881,38 +881,7 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 		eport = pcp_msg_info->int_port;
 	}
 
-#ifdef PCP_FLOWP
-	if (pcp_msg_info->flowp_present && pcp_msg_info->dscp_up) {
-		if (add_peer_dscp_rule2(ext_if_name, peerip_s,
-					pcp_msg_info->peer_port, pcp_msg_info->dscp_up,
-					pcp_msg_info->mapped_str, pcp_msg_info->int_port,
-					proto, pcp_msg_info->desc, timestamp) < 0 ) {
-			syslog(LOG_ERR, "PCP: failed to add flowp upstream mapping %s:%hu->%s:%hu '%s'",
-			       pcp_msg_info->mapped_str,
-			       pcp_msg_info->int_port,
-			       peerip_s,
-			       pcp_msg_info->peer_port,
-			       pcp_msg_info->desc);
-			return PCP_ERR_NO_RESOURCES;
-		}
-	}
 
-	if (pcp_msg_info->flowp_present && pcp_msg_info->dscp_down) {
-		if (add_peer_dscp_rule2(ext_if_name,  pcp_msg_info->mapped_str,
-					pcp_msg_info->int_port, pcp_msg_info->dscp_down,
-					peerip_s, pcp_msg_info->peer_port, proto, pcp_msg_info->desc, timestamp)
-		    < 0 ) {
-			syslog(LOG_ERR, "PCP: failed to add flowp downstream mapping %s:%hu->%s:%hu '%s'",
-			       pcp_msg_info->mapped_str,
-			       pcp_msg_info->int_port,
-			       peerip_s,
-			       pcp_msg_info->peer_port,
-			       pcp_msg_info->desc);
-			pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES;
-			return PCP_ERR_NO_RESOURCES;
-		}
-	}
-#endif
 
 #ifdef PCP_FLOWP
 	if (pcp_msg_info->flowp_present && pcp_msg_info->dscp_up) {
