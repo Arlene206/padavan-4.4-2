@@ -1,3 +1,12 @@
+## 2026-12-24 — Make OpenVPN PID-file absence role-aware across client/server instances
+
+- `openvpn_read_process_identity()` previously treated `ENOENT` as proof that the selected OpenVPN role was stopped. Its stop callers could then proceed with TUN/TAP cleanup and staged-config deletion while the daemon was still running. A plain process-name inventory check would be too broad because OpenVPN client and server share the same executable and may run concurrently.
+- On a missing role PID file, the reader now scans the complete `openvpn` inventory. It reports ABSENT only when no OpenVPN process exists, or when the sole inventory entry exactly matches the opposite role's PID-file identity (PID, start time, argv hashes, and comm). Unclassified or multiple process generations remain UNKNOWN/EAGAIN. The opposite-role probe disables recursive missing-file recovery.
+- Regression coverage checks exact other-role identity, PID generation mismatch, multiple inventory entries, null/empty inputs, and ABSENT/RUNNING/UNKNOWN error semantics. The focused GNU89 `-Wall -Wextra -Werror` ASan/UBSan test passes.
+- Source changes: `5f5924e` added the missing-file scan; `8a43b5f` made exclusion role-aware; `f57f1ee` guarded the empty snapshot before indexing. The pre-existing VPN lifecycle source checker was updated in `345e861` after exposing an obsolete assertion. The focused workflow's guard assertion was corrected in `2b1347f`.
+- Exact-SHA VPN lifecycle `51537754000`, process inventory `51537753957`, OpenVPN credential staging `51537753968`, NVRAM `51537753966`, HTTPD `51537753971`, AP/router `51537754003`, and IPv6 service-type `51537754035` passed on `f57f1ee`. Latest OpenVPN focused run `51537947677`, HTTPD `51537947644`, workflow-size `51537947635`, and AI contract `51537947763` passed on `2b1347f`. XY-C1 firmware validation `51537754026` was still IN_PROGRESS at handoff.
+
+---
 ## 2026-12-24 — Reject daemon reload success when no captured process accepts the signal
 
 - MiniUPnP commit `5b097371745b7640ca83ee35d7bd43b4903ad72a` and Inadyn commit `6e1d2265c5528c25c8e9010d49c53f0e7aadafe7` close the same lifecycle false-success pattern: a complete PID/start-time preflight was followed by a race where every captured generation disappeared, but `ESRCH` was treated as success and the caller reported a reload that no daemon accepted.
