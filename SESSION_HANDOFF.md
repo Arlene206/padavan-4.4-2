@@ -19,6 +19,14 @@ Updated: 2026-12-24
 - Ancestor `c31a577`: process lifecycle inventory `51662379753` SUCCESS; IPv6 service-type checked-read `51662379760` SUCCESS; NVRAM transaction audit `51662379670` SUCCESS; AP/router checked-consumer regression `51662379669` SUCCESS; PPP options stability `51662379655` SUCCESS; VPN server lifecycle stability `51662379640` SUCCESS; WAN DHCP callback-state stability `51662379621` SUCCESS; XY-C1 firmware validation `51662379820` was IN_PROGRESS at last poll. WAN route status run `51662379647` had failed on this earlier SHA, but the descendant `ae961` run `51662571910` passed.
 - No local firmware build or physical-router validation was performed in this turn. All claimed validations above are from the named Actions runs or source-level checks; do not infer hardware runtime success.
 
+### Follow-up after this checkpoint — process lifecycle checker
+
+- Main immediately before this handoff refresh: `c69013fcced95e0cc730101726d65424ab388a0d`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Regression run `51662466933` on ancestor `25f796b` passed the PID-file identity writer/reader tests and PPP stable callback state-file tests (including bounded EINTR cases), then failed only at `Verify shared-library and RC integration boundaries`: the static checker still extracted the public wrapper rather than the new injectable internal identity-set helper.
+- Follow-up commit `c69013fcced95e0cc730101726d65424ab388a0d` updates `scripts/check_process_lifecycle_integration.py` to inspect `process_pidfile_read_identity_set_internal()`, require both production and injected inventory paths, and verify the snapshot helper uses injected identity validation. This is a checker-only correction; no production behavior changed.
+- New exact-SHA process-lifecycle run `51663014062` status: `in_progress` / `pending`; job `159696617774` status: `IN_PROGRESS — Exercise AliDDNS keeper status and lifecycle regression`. Do not claim PASS until the full workflow completes.
+- The previous `25f796b` process-lifecycle run stopped at the static integration checker after 128 successful steps; that failure is superseded by the checker fix above. Continue with the newer run, investigate any later failure from its own logs.
+
 ## Next session — first task
 
 1. Poll process lifecycle run `51662466933` / job `159694944072` to completion. On failure, inspect that job's logs and fix the first genuine failing test; on success, record the final result. Its PID writer and PPP callback test milestones have already passed.
