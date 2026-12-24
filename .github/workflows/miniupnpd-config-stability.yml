@@ -572,7 +572,7 @@ jobs:
           assert "test_cleanup_helpers_restore_original_errno" in cleanup_test
           # MAP/UPnP/NAT-PMP deletion owns only the primary DNAT/filter entry.
           # PEER SNAT and FlowP state are handled by the explicit full-tuple API.
-          assert '#include "../miniupnpd_redirect_cleanup_policy.h"' not in ipt_source
+          assert '#include "../miniupnpd_redirect_cleanup_policy.h"' in ipt_source
           assert "int r = 0;" in cleanup_backend
           for forbidden in (
               "peer_rule_found",
