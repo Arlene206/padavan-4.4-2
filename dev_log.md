@@ -1,3 +1,11 @@
+## 2026-12-24 — Correct SSH policy checker newline escape
+
+- Commit `43fa1a0e722619261341042ea819611cbc41c090` added merged SSH backend inventory error precedence and GNU89 regression coverage. Its source-check assertion accidentally encoded two literal backslashes before `n`, searching for the characters `\n` rather than the actual newline between the C return type and function name.
+- Corrected the checker to use a single Python newline escape. This is checker-only; no C code or policy behavior changes.
+- The first exact-head SSH workflow for `43fa1a0` is `51630729160`; poll it for the old assertion result and then verify the new head's SSH run. The concurrent follow-up `6d0575a` only removes an unused Crond startup local.
+
+---
+
 ## 2026-12-24 — Preserve non-retryable errors when merging SSH backend inventories
 
 - Review of `sshd_process_states_read()` found it selected `dropbear_error` whenever positive, even when Dropbear had only transient `EAGAIN` and the OpenSSH scan had a permanent `EACCES` or other error. The aggregate then looked retryable because SSH startup correctly retries only when its returned error is EAGAIN, masking the second backend's failure.

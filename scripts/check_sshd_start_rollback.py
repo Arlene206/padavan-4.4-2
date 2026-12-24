@@ -56,7 +56,7 @@ assert 'process_inventory_scan(process_name, &snapshot)' in presence_for_name
 assert '"dropbear"' in states and '"sshd"' in states
 assert "sshd_process_presence_merge" in states
 assert "sshd_process_inventory_error" in states
-assert "static inline int\\nsshd_process_inventory_error(" in policy
+assert "static inline int\nsshd_process_inventory_error(" in policy
 assert "test_process_inventory_error_preserves_nonretryable_backend_failure" in test
 assert "test_process_inventory_merges_both_backends_fail_closed" in test
 assert "sshd_process_name_for_mode" in policy
