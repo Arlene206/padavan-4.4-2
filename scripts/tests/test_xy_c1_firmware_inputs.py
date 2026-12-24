@@ -68,6 +68,12 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/networkmap/src/tests/networkmap_arp_policy.c"
         ))
 
+    def test_xt_tcpudp_kernel_source_triggers_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        source_path = "trunk/linux-4.4.x/net/netfilter/xt_tcpudp.c"
+        self.assertEqual(workflow.count(f'      - "{source_path}"'), 1)
+        self.assertFalse(is_non_firmware_input(source_path))
+
     def test_mediatek_ethernet_production_sources_trigger_xy_c1_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         source_path = '      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/**"'

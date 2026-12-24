@@ -741,3 +741,11 @@
 - The run then failed in `scripts/check_miniupnpd_pcp_peer_conntrack.py` because its source-contract assertion still expected the old MAP firewall test assembly string, before the newly extracted protocol-name helper and top-level `CreatePCPMap()` were added.
 - Updated that checker to require the current generated C translation-unit composition. No production source change was needed for this CI failure.
 - The updated assertion awaits a new exact-SHA Actions run.
+
+
+## 2026-12-23 — Make kernel UDP-Lite alias changes trigger target firmware validation
+
+- The XY-C1 4.4 kernel config enables `CONFIG_NETFILTER_XTABLES=y`; the updated `xt_tcpudp.c` is therefore part of the target kernel build even though this board does not exercise module autoload at runtime.
+- Added `trunk/linux-4.4.x/net/netfilter/xt_tcpudp.c` to the XY-C1 firmware workflow's production-input filter so future edits compile in the target MIPS firmware build rather than receiving only host source-contract coverage.
+- Added a firmware-input detector unit test asserting that the file appears exactly once in the workflow filter and is treated as a production input.
+- The latest PCP / netfilter exact-SHA MiniUPnP validation on parent `362df2b544a2a789ca62dff5e109cc6a40997669` is PASS across all 11 runs. The target firmware build for this new workflow-trigger update is pending its own SHA.

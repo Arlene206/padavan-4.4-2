@@ -452,3 +452,22 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
   - `Compile and run actual PCP MAP idempotent deletion integration regression`: PASS.
 - The only failing step was `Verify PCP PEER conntrack lookup fail-closed semantics`; its source checker expected the pre-expansion `test_miniupnpd_pcp_map_firewall.py` C translation-unit assembly. This checkpoint updates that assertion to include the extracted protocol-name helper and `CreatePCPMap()`.
 - Verify the latest exact-SHA run; the failure was a stale checker expectation, not a PCP PEER runtime or firewall regression.
+
+
+---
+
+## 2026-12-23 — Add target kernel build coverage for xt_tcpudp
+
+### Exact parent verification
+- Parent main `362df2b544a2a789ca62dff5e109cc6a40997669` has all 11 Actions runs completed successfully. This includes `miniupnpd atomic configuration publication regression`, covering the expanded PCP MAP UDP-Lite formatter and deletion paths, and the UDP-Lite module alias source contract.
+- The previous compile/test harness defects and their exact failure SHAs are documented above; the parent SHA's final run now passes.
+
+### Current workflow/test change
+- XY-C1 kernel config enables `CONFIG_NETFILTER_XTABLES=y`, so `trunk/linux-4.4.x/net/netfilter/xt_tcpudp.c` is built into the target kernel. The module alias fix should therefore receive an actual target compile, not just the MiniUPnP source-contract check.
+- Added this kernel source to the XY-C1 firmware workflow path filter and added a unit test for exact path inclusion plus production-input classification.
+- Latest commit's exact-SHA XY-C1 firmware validation is required before claiming a target build result. No hardware run is implied.
+
+### Exact first action for the next GPT
+1. Check latest SHA's XY-C1 firmware validation run and any MiniUPnP Actions associated with the commit.
+2. If the firmware job is pending, use available Actions time to continue independent protocol/module review; if it fails, inspect the failed build step and fix the actual issue.
+3. Preserve the backup branch and continue using non-force expected-SHA commits.
