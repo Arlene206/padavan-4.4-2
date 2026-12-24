@@ -561,7 +561,10 @@ static void test_negative_clock_value_fails_closed(void)
     assert(errno == ERANGE);
     assert(delete_calls == 0);
     assert(next_timestamp == 0);
-    assert(pinhole_list.lh_first == &first);
+    assert(pinhole_list.lh_first == &permanent);
+    assert(permanent.timestamp == 0);
+    assert(permanent.entries.le_next == &first);
+    assert(first.entries.le_next == &second);
 }
 
 static void test_unrepresentable_clock_value_fails_closed(void)

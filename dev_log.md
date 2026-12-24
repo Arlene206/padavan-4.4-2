@@ -1,3 +1,10 @@
+## 2026-12-23 — Assert the entire list remains intact on negative clock values
+
+- The first expiry-cleanup harness run reached the new negative-time regression and exposed a stale fixture assertion: the test still expected the list head to be the first finite entry after the fixture gained a permanent timestamp-zero entry.
+- Updated the regression to assert the permanent, expired and future entries all remain linked when the checked clock conversion rejects a negative value. The production path had already returned before traversal.
+
+---
+
 ## 2026-12-23 — Preserve permanent IPv6 pinholes during expiry cleanup
 
 - Pinhole lease timestamp `0` is the established permanent-lease sentinel (`miniupnpd_lease_expiry_from_time()` returns zero for an unlimited lease). Cleanup previously compared zero to the current epoch and treated it as already expired, unlike UPnP redirect cleanup which explicitly skips zero timestamps.
