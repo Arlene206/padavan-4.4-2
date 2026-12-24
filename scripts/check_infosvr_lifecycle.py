@@ -108,7 +108,9 @@ unknown = start.index("if (start_status < 0)")
 launch_status = start.index('start_status = eval("/usr/sbin/infosvr", IFNAME_BR);')
 launch_log = start.index('logmessage("infosvr", "infosvr launch failed (status=%d)",')
 launch_return = start.index('return optional_daemon_rollback_failed_start("infosvr", -1, start_errno);', launch_log)
-launch_failure = start.split("if (start_status != 0)", 1)[1].split("\n\t}", 1)[0]
+launch_failure_start = start.index("if (start_status != 0)", launch_status)
+launch_failure_end = start.index("\n\t}", launch_failure_start)
+launch_failure = start[launch_failure_start:launch_failure_end]
 assert running < unknown < launch_status < launch_log < launch_return
 assert "if (start_status != 0)" in start
 assert 'optional_daemon_rollback_failed_start("infosvr", -1, start_errno)' in launch_failure

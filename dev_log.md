@@ -1,3 +1,10 @@
+## 2026-12-24 — Anchor infosvr launch-failure contract after LAN readiness
+
+- Exact infosvr lifecycle run `51681336027` on `a668d9e4e6462fb3522d76f75ef47e0a397eeeb1` compiled and passed all GNU89/Werror/ASan/UBSan C regressions, then failed at `scripts/check_infosvr_lifecycle.py:116`. The checker extracted the first `if (start_status != 0)` in `start_infosvr_enabled_unlocked()`, which is now the intentional pre-launch LAN bridge readiness guard returning `start_status`; the assertion was intended to inspect the later `eval("/usr/sbin/infosvr", ...)` launch-failure rollback block.
+- Anchored extraction to the launch statement before locating its failure branch. This preserves the assertion that launcher failure rolls back and does not leak the raw launcher status; production source and behavior are unchanged.
+- Exact current-head infosvr Actions rerun is pending. The prior run's policy binaries passed; only this source-contract extraction failed. No local checkout was available for a separate run.
+- Next: inspect exact-head infosvr and storage hotplug reruns, then poll the outstanding DBDC/XY-C1 builds.
+
 ## 2026-12-24 — Align storage restart contract with pre-stop MiniDLNA bridge gate
 
 - Exact USB storage hotplug runs `51680854593` on `db281c723ec6203c49f1a3521b27a5fd29f9607b` and `51681335561` on `a668d9e4e6462fb3522d76f75ef47e0a397eeeb1` reached the final whole-caller-graph checker after their storage regressions had passed, then failed at its restart-order assertion. In `restart_dms()`, the new br0 readiness gate intentionally runs before `stop_dms_locked()` so an unready bridge cannot destroy a working MiniDLNA instance.
