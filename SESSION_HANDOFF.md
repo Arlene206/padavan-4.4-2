@@ -410,3 +410,7 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 ### Validation boundary
 - The prior SHA's C compile failure is recorded above and is not to be described as a production regression.
 - No firmware/TRX or physical-router test is claimed.
+
+
+### Harness extraction micro-fix (2026-12-23)
+- After the previous checkpoint, static inspection found the helper extraction anchor in Python contained two literal backslashes before `n`, not the single `\n` escape needed to create a line break at runtime. The follow-up below normalizes it. Check the latest exact-SHA Actions before assuming the test reached C compilation.

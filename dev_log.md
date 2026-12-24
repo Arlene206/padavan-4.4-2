@@ -706,3 +706,9 @@
 - Extended the shared protocol-name helper to the top-level PCP MAP success/failure summary and all firewall pinhole deletion authorization/success/failure diagnostics. Those code paths can receive UDP-Lite; NAT-only TCP/UDP diagnostics remain unchanged because that backend rejects UDP-Lite.
 - Added a production `CreatePCPMap()` sanitizer integration case that checks its UDP-Lite summary label, and source-contract assertions for every `DeletePCPMap()` log path.
 - No claim of test success until the exact new commit's Actions run passes.
+
+
+## 2026-12-23 — Normalize the Python extractor newline token
+
+- A post-commit source inspection caught one remaining harness-only issue before the follow-up workflow started: the Python argument contained a double-escaped newline token. Normalized it to a single Python `\n` escape so `extract_function()` receives the actual two-line C declaration.
+- The production fix and broader protocol-label regression remain unchanged. The next exact-SHA Actions run is the validation authority.

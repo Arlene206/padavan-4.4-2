@@ -482,7 +482,7 @@ int main(void)
 
 
 def main() -> None:
-    protocol_name = extract_function("static const char *\\npcp_map_protocol_name(")
+    protocol_name = extract_function("static const char *\npcp_map_protocol_name(")
     production = extract_function("static int CreatePCPMap_FW(")
     create_map = extract_function("static void CreatePCPMap(")
     delete_map = extract_function("static void DeletePCPMap(")
