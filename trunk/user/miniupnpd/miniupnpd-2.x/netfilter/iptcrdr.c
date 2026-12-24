@@ -103,6 +103,8 @@ addpeerdscprule(int proto, unsigned char dscp,
 
 /* dummy init and shutdown functions
  * Only test iptc_init() */
+static struct miniupnpd_peer_metadata *peer_metadata_list;
+
 int init_redirect(void)
 {
 	IPTC_HANDLE h;
@@ -147,7 +149,6 @@ struct rdr_desc {
 
 /* pointer to the chained list where descriptions are stored */
 static struct rdr_desc * rdr_desc_list = 0;
-static struct miniupnpd_peer_metadata *peer_metadata_list;
 
 /* Allocate mapping metadata before touching the firewall tables. */
 static struct rdr_desc *

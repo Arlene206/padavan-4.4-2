@@ -509,3 +509,15 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 ### Latest CI correction — TCP match contract count
 - SHA `f14bbc2e4a4293d4d48bb374b8e73d2185ba59ca` MiniUPnP run `51506012678` failed only at `Compile and run MiniUPnP TCP xtables flag-match regression`. The script asserted exactly two source calls to `miniupnpd_tcp_match_has_non_port_constraints()`, but exact PEER SNAT deletion introduced a valid third call to reject non-port TCP match options/flags.
 - The follow-up changes the expectation to three and adds explicit checks that the PEER deletion site examines `option`, `flg_mask`, `flg_cmp`, and `invflags`. All other jobs on that SHA passed; verify this checker repair on its own exact SHA before declaring the branch green.
+
+
+---
+
+## 2026-12-23 — PCP PEER per-flow metadata collision follow-up
+
+- Parent for the metadata slice: `05f7ea0fd1d5e2bf339801b6b59ad1dc1df3937a` (`test(miniupnpd): cover TCP match constraints in PCP PEER deletion`).
+- `e56410978f64587dd943869f04c275e0d5316990` introduces `miniupnpd_peer_metadata_policy.h`, full-tuple iptables PEER description/timestamp lookup, separate nftables PEER timestamps, exact cleanup on peer deletion and an ASan/UBSan sidecar policy regression. It also wires the source contract and test into push/PR paths.
+- Review caught one compile-order defect in that commit: the iptables sidecar pointer was defined after `shutdown_redirect()`. The follow-up moves its declaration before lifecycle functions; verify the follow-up SHA rather than treating `e564109...` as build-clean.
+- `05f7ea0...` corrected the preceding stale TCP match checker; the parent SHA's all-green status is not yet known. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must remain untouched.
+- First action after this checkpoint: inspect exact-SHA `miniupnpd atomic configuration publication regression` for the metadata compile/test/source-contract steps, along with XY-C1 firmware and workflow-size Actions. Fix actual failures and do not claim router runtime or firmware artifact success without the corresponding exact-SHA proof.
+

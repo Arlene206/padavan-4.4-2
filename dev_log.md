@@ -1,3 +1,10 @@
+## 2026-12-23 — Declare the iptables PEER sidecar before lifecycle hooks
+
+- Review of the full-tuple metadata commit found the new iptables sidecar pointer was defined below `shutdown_redirect()`, although that lifecycle hook now clears it. Move the static declaration ahead of the hook so the production backend compiles with the new cleanup path.
+- No behavior or public API changes; the exact-SHA MiniUPnP build must validate this declaration-order correction.
+
+---
+
 ## 2026-12-23 — Isolate PCP PEER lease and description metadata by translated flow
 
 - Both backends still keyed PEER timestamps by external port/protocol, and iptables also reused the MAP description list. Multiple remote flows sharing an endpoint could inherit or overwrite one another's lease/description and could collide with MAP timestamps.
