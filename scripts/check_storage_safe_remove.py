@@ -3514,12 +3514,23 @@ for daemon, suffix, binary_path in (
                 "kill_services(" not in torrent_stop,
                 "Transmission stop must use strict shell process identity")
     else:
-        require("is_{}_support()" .format(suffix) not in stop and
-                "process_state = is_{}_run();".format(suffix) in stop and
-                "process_state == PROCESS_PRESENCE_ABSENT" in stop and
-                "process_state != PROCESS_PRESENCE_RUNNING" in stop and
-                "kill_services(svcs," in stop,
-                "{} stop must use process inventory rather than executable support presence".format(daemon))
+        common_stop_contract = (
+            "is_{}_support()" .format(suffix) not in stop and
+            "process_state = is_{}_run();".format(suffix) in stop and
+            "process_state == PROCESS_PRESENCE_ABSENT" in stop and
+            "process_state != PROCESS_PRESENCE_RUNNING" in stop
+        )
+        if suffix == "itunes":
+            firefly_stop = "".join(stop.split())
+            require(common_stop_contract and
+                    'command_status=eval("/usr/bin/mt-daapd","-k");' in firefly_stop and
+                    "storage_wait_for_firefly_daemon_absence()" in firefly_stop and
+                    "kill_services(" not in firefly_stop and
+                    "SIGKILL" not in firefly_stop,
+                    "Firefly stop must use PID-file-authorized graceful shutdown and a bounded absence wait")
+        else:
+            require(common_stop_contract and "kill_services(svcs," in stop,
+                    "{} stop must use process inventory rather than executable support presence".format(daemon))
 
 # Aria2 intentionally does not use the generic process-name inventory or
 # name-wide kill path. Its shell adapter checks executable inode, PID

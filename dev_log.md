@@ -1,3 +1,11 @@
+## 2026-12-24 — Align storage hotplug contract with Firefly PID-file shutdown
+
+- The USB storage hotplug run on parent main `e2f922a3e0d11ab50c9f44836a03681fcbd6b0b7` reached the complete storage caller-graph checks, then failed only because `check_storage_safe_remove.py` still required `kill_services(svcs, ...)` for Firefly. The production stop path now uses `/usr/bin/mt-daapd -k`, which validates its PID-file owner executable/start time, followed by a bounded executable-identity absence wait.
+- Keep the shared Firefly stop preconditions (tri-state process check; no executable-support check in the stop path), and assert the dedicated PID-file-authorized graceful stop plus bounded wait. Preserve the generic name-wide stop contract for MiniDLNA; Transmission remains on its stricter shell adapter.
+- Exact-SHA USB hotplug regression: THIS COMMIT. Parent SHA `e2f922a3e0d11ab50c9f44836a03681fcbd6b0b7`: Process inventory #51544561859 PASS; HTTPD security #51544561907 PASS; USB hotplug #51544561832 failed at the stale checker assertion described above.
+
+---
+
 ## 2026-12-23 — Harden Optware process identity and reload delivery
 
 - Optware teardown always invokes the service shutdown helper; missing `/opt/etc/init.d` now fails closed before swapoff/unmount (`c7326e671dc0e367f864bd34cf4813d5b8345ba9`).
