@@ -10,36 +10,30 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active development branch: `main` only.
-- Parent main SHA for this checkpoint: `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`.
+- Repository: `Arlene206/padavan-4.4-2`; development branch: `main` only.
+- Parent main SHA for this checkpoint: `a0a9716835ecb4507fe6f9a750ff2aaa94004cec`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- MAP deletion owns DNAT/filter state only; PCP PEER deletion owns the exact seven-field SNAT tuple and PEER metadata teardown.
+- PCP MAP removal owns DNAT/filter state only; PCP PEER teardown owns the exact seven-field SNAT tuple and peer metadata.
+- Both complete MiniUPnP backend daemon builds first became green on SHA `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`.
 
 ## Active task
 
-A complete native build of both firewall backends now succeeds; clean up clear SOAP input/output formatting warnings exposed by that build:
-- `ExecuteSoapAction()` only reads the SOAP action string. Its local cursor pointers should retain the input's `const` qualification.
-- The `PortMappingNumberOfEntries` path formats an `int` into a 10-byte buffer. Ten decimal digits plus NUL need 11 bytes on a 32-bit target; use a conservative size derived from `sizeof(int)`.
-- The static `is_numeric()` helper has no call sites after the checked numeric-parser migration; remove the dead helper.
-- Extend the existing SOAP range-delete source contract checker to retain these invariants.
+The prior full-daemon build emitted a maybe-uninitialized warning for `saved_errno` in `get_upnp_rules_state_list()`. The control flow sets it before every intended failure return, but the compiler cannot infer the relationship between the failure flags and the captured errno, especially across PCP_PEER build variants. Initialize the fallback to `EIO` so even an inconsistent future failure-flag path returns a deterministic error. The existing rule-state OOM checker now asserts that safe fallback.
 
 ## Verification boundary
 
-- Commit `825f8f65c85df9798d49b5da160faec645511401`: PCP PEER selected external IPv4 address is validated before FlowP mutation; production-function sanitizer regression covers non-unicast conntrack endpoints.
-- Commit `b4a3419b93823f633f2036d85022cee87edc82c6`: PCP conntrack endpoint is passed to `get_nat_ext_addr()` using its declared `struct sockaddr *` API; the test harness no longer suppresses incompatible pointer warnings.
-- Commit `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`: restored deprecated iptables cache-hint values with guarded fallbacks for modern distro headers and added source-contract coverage.
-- Exact SHA `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`: MiniUPnP atomic config regression PASS; full-daemon iptables and nftables build job PASS (both sequential build steps completed, each checked `#define PCP_PEER` and executable output); nft callback PASS inherited from b4, AI handoff PASS, HTTPD PASS, NVRAM audit PASS, 802.1x PASS and process lifecycle PASS.
-- The successful backend build still emitted warnings in SOAP parsing/formatting, rule snapshot errno flow, NAT-PMP declaration placement, event state fall-through, enum conversion, iptables offset signedness, and deprecated libnftnl setters. This task addresses only the actionable SOAP const/buffer/dead-helper warnings; do not conflate warning cleanup with build correctness.
-- XY-C1 run `51520914278` on exact SHA ad9 was still in progress at last read. Check whether Build, TRX verification and artifact upload all succeeded before claiming firmware L3. No physical-router L4 result is claimed.
+- `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`: MiniUPnP config regression PASS; complete iptables and nftables daemon builds PASS with PCP PEER enabled; AI handoff PASS; HTTPD, NVRAM transaction audit, 802.1x and process lifecycle PASS.
+- `a0a9716835ecb4507fe6f9a750ff2aaa94004cec`: current SOAP cleanup changed `ExecuteSoapAction()` cursor pointers to const, sized `PortMappingNumberOfEntries` from `sizeof(int)`, removed unused `is_numeric()`, and extended its checker. Its exact-SHA MiniUPnP config, nft callback, AI handoff, HTTPD and XY-C1 Actions were queued/running at the last read; no result may be inferred from the parent SHA.
+- The ad9 exact-SHA XY-C1 workflow `51520914278` was still in progress at last check. No current firmware artifact or physical-router L4 test is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect the exact-SHA Actions for the SOAP warning cleanup. Run the MiniUPnP config regression, nft callback and complete iptables/nftables full-daemon builds. Then continue with the remaining compiler warnings only where they represent concrete correctness or compatibility defects; check XY-C1's exact SHA and artifact steps separately.
+Fetch live main and inspect exact-SHA Actions for the snapshot errno fallback. Verify the SOAP and OOM checkers, nft callback, and both full backend builds. Then review the remaining compiler diagnostics from the full daemon build only where they identify a real correctness or portability issue. Check XY-C1's source SHA, Build step, TRX verification and artifact upload independently before making any firmware claim.
 
 ## Commit discipline
 
 - Startup recovery was performed once for this work. Read `AI_DEVELOPMENT_PROTOCOL.md` only if a rule needs clarification.
-- Create all changed blobs, one complete Git tree and one commit with live main as sole parent. Update main with `force:false` and `expected_sha=<observed main SHA>`.
+- Create all changed blobs, one complete Git tree and one commit with live main as sole parent. Update main using `force:false` and `expected_sha=<observed main SHA>`.
 - On a lease conflict, inspect the new main and reconcile; never force-push. No feature branches or PR detours.
 - Keep `dev_log.md` newest-first, within its 20–119 root entry window. Avoid no-op and SHA-only documentation commits.
 - Before context exhaustion, perform the mandatory handoff accuracy check. Edit this document only when checkpoint facts or the exact next action materially change.

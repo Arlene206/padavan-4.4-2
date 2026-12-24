@@ -46,6 +46,7 @@ assert "skipping cleanup" in scan[failure:early_return]
 # Both backend lookup and allocation failures preserve errno and re-arm
 # the sweep timer so a skipped snapshot is retried instead of forgotten.
 assert "errno = saved_errno;" in scan[cleanup:early_return]
+assert "int saved_errno = EIO;" in scan
 assert "saved_errno = errno ? errno : ENOMEM;" in scan
 assert "miniupnpd_redirect_cleanup_retry_timestamp(" in scan
 assert "retrying cleanup" in scan

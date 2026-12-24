@@ -1,3 +1,12 @@
+## 2026-12-24 — Initialize redirect snapshot errno fallback
+
+- The full-daemon compile on `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c` completed successfully for both iptables and nftables, but GCC still reported `saved_errno` may be used uninitialized in `get_upnp_rules_state_list()`.
+- Existing branches assign errno before setting their failure flags, so no failing test established an active uninitialized read. However, the compiler cannot infer the flag-to-capture invariant across build variants. Initialize the fallback to `EIO` so incomplete snapshots always return a deterministic error even if that invariant is changed later.
+- Extend `check_miniupnpd_rule_state_oom.py` (already run by the config workflow) to retain the explicit fallback. This is defensive error-path hardening, not a claim that the previous runtime path was proven faulty.
+- The exact `a0a97168` SOAP/config and backend build jobs were queued/running at the last read; check their results separately.
+
+---
+
 ## 2026-12-24 — Fix SOAP action const handling and state text truncation
 
 - Exact SHA `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`: MiniUPnP atomic config regression PASS; full-daemon backend job PASS. Both `Makefile.linux` and `Makefile.linux_nft` installed dependencies, built with PCP PEER enabled, and produced the daemon executable. AI handoff, HTTPD, NVRAM transaction, 802.1x and process-inventory workflows also passed.

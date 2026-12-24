@@ -974,7 +974,7 @@ get_upnp_rules_state_list(int max_rules_number_target)
 	int allocation_failed = 0;
 	int snapshot_failed = 0;
 	unsigned int current_time;
-	int saved_errno;
+	int saved_errno = EIO;
 	int lookup_result;
 	int delete_status;
 	int delete_errno;
