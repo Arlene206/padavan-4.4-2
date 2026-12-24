@@ -562,8 +562,9 @@ safe_start_xl2tpd_locked(void)
 	enum process_presence final_presence;
 	struct xl2tpd_config_snapshot config_snapshot;
 	struct xl2tpd_config_flags config_flags;
-	unsigned int vpn_server_address, vpn_server_mask;
-	unsigned int vpn_pool_start, vpn_pool_end;
+	/* These fields are copied even when the optional VPN server is disabled. */
+	unsigned int vpn_server_address = 0, vpn_server_mask = 0;
+	unsigned int vpn_pool_start = 0, vpn_pool_end = 0;
 	struct process_snapshot process_snapshot;
 	enum process_presence daemon_presence;
 	const char *invalid_value = NULL;
