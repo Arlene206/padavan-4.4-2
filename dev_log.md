@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero-generation SCUT watchdog process identities
+
+- `watchcat_read_process_start_time()` accepted a decimal field 22 containing only zeroes and exposed it as a PID generation. The watchdog uses that token around cmdline/comm/executable checks before deciding whether a competing PID file belongs to a live watchdog.
+- Require a nonzero digit in the awk parser and at the shell output boundary. Add a same-comm/same-executable/same-argv zero-generation fixture; the existing PID file must remain untouched and no NVRAM health check or signal may occur. Pin the rule in the workflow source contract.
+- Exact-SHA SCUT watchdog safety workflow required; no router hardware validation claim.
+- Parent main: `180b304472299fc25ee575f46c6bec09ab5ac356`.
+
+---
+
 ## 2026-12-24 — Fix NFS workflow assertion ordering
 
 - The NFS run on `0189f07084bb2f25b6ae2f00b52a6ede508e8ed1` passed shell syntax, NFS start/reload tests, export ACL tests and service-wait tests, but the static contract step failed because the new zero-generation marker assertion referenced `lifecycle_test` before its `Path(...).read_text()` assignment.

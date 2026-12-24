@@ -55,6 +55,9 @@ jobs:
           assert 'proc_root="${SCUTCLIENT_WATCHCAT_PROC_ROOT:-/proc}"' in source
           assert 'watchcat_pid_status "$previous_pid"' in source
           assert "watchcat_read_process_start_time()" in source
+          assert 'fields[20] !~ /^[0-9]+$/' in source
+          assert 'fields[20] !~ /[1-9]/' in source
+          assert 'case "$watchcat_identity_start" in *[1-9]*) ;; *) return 2 ;; esac' in source
           assert 'watchcat_start_before=$(watchcat_read_process_start_time "$watchcat_pid")' in source
           assert 'watchcat_start_after=$(watchcat_read_process_start_time "$watchcat_pid")' in source
           assert '[ "$watchcat_start_before" = "$watchcat_start_after" ] || return 1' in source
@@ -71,6 +74,7 @@ jobs:
           assert 'script_path="/usr/bin/scutclient_watchcat.sh"' in source
           watchcat_test = Path("trunk/user/scripts/tests/scutclient_watchcat_lifecycle.sh").read_text()
           assert "later argv argument incorrectly identified the watchdog executable" in watchcat_test
+          assert "SCUT watchdog zero process generation remains UNKNOWN: PASS" in watchcat_test
           assert "accepted a PID reused during cmdline inspection" in watchcat_test
           assert "SCUTCLIENT_WATCHCAT_TEST_REUSE_PID" in watchcat_test
           assert "accepted an execve-replaced PID with unchanged cmdline" in watchcat_test

@@ -31,7 +31,8 @@ watchcat_read_process_start_time()
 				malformed = 1
 			count = split(tail, fields, / +/)
 			if (count < 20 || fields[1] !~ /^[RSDZTtXxKWPI]$/ ||
-			    fields[20] !~ /^[0-9]+$/)
+			    fields[20] !~ /^[0-9]+$/ ||
+			    fields[20] !~ /[1-9]/)
 				malformed = 1
 			else {
 				state = fields[1]
@@ -56,6 +57,7 @@ watchcat_read_process_start_time()
 		esac
 	fi
 	[ -n "$watchcat_identity_start" ] || return 2
+	case "$watchcat_identity_start" in *[1-9]*) ;; *) return 2 ;; esac
 	printf '%s\n' "$watchcat_identity_start"
 }
 

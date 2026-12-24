@@ -316,6 +316,24 @@ run_watchcat 0
 	echo "watchdog signalled a malformed PID" >&2; exit 1;
 }
 
+# A same-comm/same-executable watchdog with a zero-only start_time is not a
+# valid PID generation. Preserve its PID file and skip without probing NVRAM.
+mkdir -p "$PROC_ROOT/62626262"
+write_proc_stat 62626262 ash 0
+printf '/bin/sh\000/usr/bin/scutclient_watchcat.sh\000' > "$PROC_ROOT/62626262/cmdline"
+printf '62626262\n' > "$PIDFILE"
+: > "$NVRAM_LOG"
+: > "$KILL_LOG"
+run_watchcat 1
+[ "$(cat "$PIDFILE")" = "62626262" ] || {
+	echo "watchdog replaced a zero-generation process PID file" >&2; exit 1;
+}
+[ ! -s "$NVRAM_LOG" ] && [ ! -s "$KILL_LOG" ] || {
+	echo "watchdog acted on an invalid zero-generation identity" >&2; exit 1;
+}
+rm -rf "$PROC_ROOT/62626262"
+echo "SCUT watchdog zero process generation remains UNKNOWN: PASS"
+
 # If a numeric PID exists but its cmdline is unreadable, identity is UNKNOWN.
 # Preserve the existing lock and skip this run rather than guessing.
 mkdir -p "$PROC_ROOT/61616161"
