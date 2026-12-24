@@ -3,6 +3,8 @@ name: Samba share configuration stability regression
 on:
   push:
     paths:
+      - "trunk/user/rc/src/tests/process_presence_start_policy.c"
+      - "trunk/user/rc/src/process_presence_start_policy.h"
       - ".github/workflows/samba-share-stability.yml"
       - "trunk/user/rc/src/services_stor.c"
       - "scripts/check_samba_fastpath_status.py"
@@ -58,6 +60,8 @@ on:
       - "scripts/check_samba_patch_application.py"
   pull_request:
     paths:
+      - "trunk/user/rc/src/tests/process_presence_start_policy.c"
+      - "trunk/user/rc/src/process_presence_start_policy.h"
       - ".github/workflows/samba-share-stability.yml"
       - "trunk/user/rc/src/services_stor.c"
       - "scripts/check_samba_fastpath_status.py"
@@ -712,6 +716,15 @@ jobs:
           process_policy = Path("trunk/user/rc/src/samba_process_policy.h").read_text()
           process_test = Path("trunk/user/rc/src/tests/samba_process_policy.c").read_text()
           wait_policy = function_body(daemon_policy, "samba_daemon_wait_for_stable_presence(")
+          process_presence_policy = Path("trunk/user/rc/src/process_presence_start_policy.h").read_text()
+          process_presence_test = Path("trunk/user/rc/src/tests/process_presence_start_policy.c").read_text()
+          assert '#include "process_presence_start_policy.h"' in daemon_policy
+          assert wait_policy.count("process_presence_start_retryable_unknown(state, state_errno)") == 2
+          assert "test_retries_transient_inventory_race_before_first_running_sample" in daemon_test
+          assert "test_retries_transient_inventory_race_during_stability_sample" in daemon_test
+          assert "test_eagain_exhaustion_returns_bounded_timeout" in daemon_test
+          assert "process_presence_start_retryable_unknown" in process_presence_policy
+          assert "PROCESS_PRESENCE_UNKNOWN, EAGAIN" in process_presence_test
           assert "ops->get_presence(context, daemon)" in wait_policy
           assert "PROCESS_PRESENCE_UNKNOWN" in wait_policy
           assert "PROCESS_PRESENCE_RUNNING" in wait_policy

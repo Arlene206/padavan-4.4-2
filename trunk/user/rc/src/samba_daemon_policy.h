@@ -2,11 +2,12 @@
 #define PADAVAN_SAMBA_DAEMON_POLICY_H
 
 #include <errno.h>
-#include "process_inventory.h"
+#include "process_presence_start_policy.h"
 
 /*
  * Wait for confirmed daemon presence across a settling interval. UNKNOWN is
- * an inventory failure, not ABSENT: stop immediately and preserve errno.
+ * not ABSENT: retry only the transient EAGAIN identity race within the
+ * bounded probe budget; permanent inventory errors remain fail-closed.
  */
 struct samba_daemon_wait_ops {
 	enum process_presence (*get_presence)(void *context, const char *daemon);
@@ -27,6 +28,7 @@ samba_daemon_wait_for_stable_presence(const char *daemon,
 				      void *context)
 {
 	unsigned int attempt;
+	int state_errno;
 	enum process_presence state;
 
 	if (!daemon || !*daemon || attempts == 0 || !ops ||
@@ -39,12 +41,13 @@ samba_daemon_wait_for_stable_presence(const char *daemon,
 		errno = 0;
 		state = ops->get_presence(context, daemon);
 		if (state == PROCESS_PRESENCE_UNKNOWN) {
-			if (!errno)
-				errno = EIO;
-			return -1;
-		}
-		if (state != PROCESS_PRESENCE_ABSENT &&
-		    state != PROCESS_PRESENCE_RUNNING) {
+			state_errno = errno > 0 ? errno : EIO;
+			if (!process_presence_start_retryable_unknown(state, state_errno)) {
+				errno = state_errno;
+				return -1;
+			}
+		} else if (state != PROCESS_PRESENCE_ABSENT &&
+			   state != PROCESS_PRESENCE_RUNNING) {
 			errno = EIO;
 			return -1;
 		}
@@ -57,12 +60,13 @@ samba_daemon_wait_for_stable_presence(const char *daemon,
 			errno = 0;
 			state = ops->get_presence(context, daemon);
 			if (state == PROCESS_PRESENCE_UNKNOWN) {
-				if (!errno)
-					errno = EIO;
-				return -1;
-			}
-			if (state != PROCESS_PRESENCE_ABSENT &&
-			    state != PROCESS_PRESENCE_RUNNING) {
+				state_errno = errno > 0 ? errno : EIO;
+				if (!process_presence_start_retryable_unknown(state, state_errno)) {
+					errno = state_errno;
+					return -1;
+				}
+			} else if (state != PROCESS_PRESENCE_ABSENT &&
+				   state != PROCESS_PRESENCE_RUNNING) {
 				errno = EIO;
 				return -1;
 			}

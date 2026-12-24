@@ -52,9 +52,65 @@ static const struct samba_daemon_wait_ops fake_ops = {
 	fake_sleep_us
 };
 
+
+static void
+test_retries_transient_inventory_race_before_first_running_sample(void)
+{
+	const enum process_presence states[] = {
+		PROCESS_PRESENCE_UNKNOWN,
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_RUNNING
+	};
+	struct fake_daemon fake = { states, 3, 0, EAGAIN, 0, 0, 0 };
+
+	assert(samba_daemon_wait_for_stable_presence("nmbd", 3,
+						     &fake_ops, &fake) == 0);
+	assert(fake.next_state == 3);
+	assert(fake.slept_us == 600000U);
+}
+
+static void
+test_retries_transient_inventory_race_during_stability_sample(void)
+{
+	const enum process_presence states[] = {
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_UNKNOWN,
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_RUNNING
+	};
+	struct fake_daemon fake = { states, 4, 0, EAGAIN, 0, 0, 0 };
+
+	assert(samba_daemon_wait_for_stable_presence("nmbd", 4,
+						     &fake_ops, &fake) == 0);
+	assert(fake.next_state == 4);
+	assert(fake.slept_us == 1100000U);
+}
+
+static void
+test_eagain_exhaustion_returns_bounded_timeout(void)
+{
+	const enum process_presence states[] = {
+		PROCESS_PRESENCE_UNKNOWN,
+		PROCESS_PRESENCE_UNKNOWN,
+		PROCESS_PRESENCE_UNKNOWN
+	};
+	struct fake_daemon fake = { states, 3, 0, EAGAIN, 0, 0, 0 };
+
+	errno = 0;
+	assert(samba_daemon_wait_for_stable_presence("nmbd", 3,
+						     &fake_ops, &fake) == -1);
+	assert(errno == ETIMEDOUT);
+	assert(fake.next_state == 3);
+	assert(fake.slept_us == 200000U);
+}
+
 int
 main(void)
 {
+	test_retries_transient_inventory_race_before_first_running_sample();
+	test_retries_transient_inventory_race_during_stability_sample();
+	test_eagain_exhaustion_returns_bounded_timeout();
+
 	assert(!samba_failed_start_may_leave_daemon(PROCESS_PRESENCE_ABSENT));
 	assert(samba_failed_start_may_leave_daemon(PROCESS_PRESENCE_RUNNING));
 	assert(samba_failed_start_may_leave_daemon(PROCESS_PRESENCE_UNKNOWN));
