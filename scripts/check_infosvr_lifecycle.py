@@ -120,9 +120,15 @@ assert 'service_start_probe_wait("infosvr", INFOSVR_START_INITIAL_WAIT_SECONDS)'
 assert 'service_start_probe_wait("infosvr", INFOSVR_START_RETRY_WAIT_SECONDS)' in start
 assert "for (attempt = 0; attempt < INFOSVR_START_PROBE_ATTEMPTS; attempt++)" in start
 assert 'process_state = optional_daemon_presence("infosvr", &scan_error);' in start
-assert "infosvr_start_postcondition(start_status, process_state)" in start
-assert "process_state == PROCESS_PRESENCE_UNKNOWN" in start
-assert "errno = scan_error > 0 ? scan_error : EIO;" in start
+assert "infosvr_start_probe_decide(" in start
+assert "probe_decision == INFOSVR_START_PROBE_READY" in start
+assert "probe_decision == INFOSVR_START_PROBE_ABORT" in start
+assert "probe_decision == INFOSVR_START_PROBE_RETRY" in start
+probe_decide = function_body(policy, "infosvr_start_probe_decide(")
+assert "infosvr_start_postcondition(launch_status, state)" in probe_decide
+assert "state == PROCESS_PRESENCE_ABSENT" in probe_decide
+assert "state == PROCESS_PRESENCE_UNKNOWN && scan_error == EAGAIN" in probe_decide
+assert "errno = state == PROCESS_PRESENCE_UNKNOWN && scan_error > 0 ?" in probe_decide
 assert "errno = ETIMEDOUT;" in start
 assert start.index('eval("/usr/sbin/infosvr", IFNAME_BR);') < start.index('service_start_probe_wait("infosvr", INFOSVR_START_INITIAL_WAIT_SECONDS)')
 stop_wrapper = function_body(services, "stop_infosvr(void)")
@@ -196,6 +202,7 @@ for marker in (
     "test_confirmed_absence_allows_start",
     "test_start_requires_running_postcondition",
     "test_start_normalizes_launcher_failure_for_pid1",
+    "test_start_probe_retries_transient_proc_identity_races",
     "infosvr tri-state stop-before-start and daemon-start postcondition policy: PASS",
 ):
     assert marker in test, marker

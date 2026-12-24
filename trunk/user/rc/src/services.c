@@ -329,6 +329,7 @@ start_syslogd_unlocked(void)
 	};
 	int start_status, attempt, scan_error, start_errno;
 	enum process_presence process_state;
+	enum infosvr_start_probe_decision probe_decision;
 
 	start_status = optional_daemon_start_status("syslogd", "syslogd");
 	if (start_status > 0)
@@ -619,16 +620,15 @@ start_infosvr_enabled_unlocked(void)
 	}
 	for (attempt = 0; attempt < INFOSVR_START_PROBE_ATTEMPTS; attempt++) {
 		process_state = optional_daemon_presence("infosvr", &scan_error);
-		if (infosvr_start_postcondition(start_status, process_state) == 0)
-			return 0;
-		if (process_state == PROCESS_PRESENCE_UNKNOWN) {
-			errno = scan_error > 0 ? scan_error : EIO;
-			logmessage("infosvr", "cannot verify daemon startup (scan_error=%d)",
-				   errno);
-			start_errno = errno;
+		probe_decision = infosvr_start_probe_decide(start_status, process_state, scan_error);
+		if (probe_decision == INFOSVR_START_PROBE_READY) return 0;
+		if (probe_decision == INFOSVR_START_PROBE_ABORT) {
+			start_errno = errno > 0 ? errno : EIO;
+			logmessage("infosvr", "cannot verify daemon startup (state=%d, scan_error=%d)", process_state, scan_error);
 			return optional_daemon_rollback_failed_start("infosvr", -1, start_errno);
 		}
-		if (attempt + 1 < INFOSVR_START_PROBE_ATTEMPTS) {
+		if (probe_decision == INFOSVR_START_PROBE_RETRY &&
+		    attempt + 1 < INFOSVR_START_PROBE_ATTEMPTS) {
 			start_status = service_start_probe_wait("infosvr", INFOSVR_START_RETRY_WAIT_SECONDS);
 			if (start_status != 0) {
 				start_errno = errno;
@@ -834,6 +834,7 @@ start_crond_enabled_unlocked(int timezone_prepared)
 	};
 	int launch_status, attempt, status, scan_error, preflight_status, launch_errno;
 	enum process_presence presence;
+	enum crond_start_probe_decision probe_decision;
 
 	/* Do not spawn a second scheduler when start is requested again. */
 	preflight_status = optional_daemon_start_status("crond", "crond");
@@ -882,21 +883,17 @@ start_crond_enabled_unlocked(int timezone_prepared)
 		launch_errno = errno;
 		return optional_daemon_rollback_failed_start("crond", status, launch_errno);
 	}
-	status = -1;
 	for (attempt = 0; attempt < CROND_START_PROBE_ATTEMPTS; attempt++) {
 		presence = crond_process_presence(&scan_error);
-		status = crond_start_postcondition(launch_status, presence);
-		if (presence == PROCESS_PRESENCE_RUNNING)
-			return 0;
-		if (presence == PROCESS_PRESENCE_UNKNOWN) {
-			errno = scan_error > 0 ? scan_error : EIO;
-			logmessage(LOGNAME,
-				   "cannot verify crond startup postcondition (scan_error=%d)",
-				   scan_error ? scan_error : EIO);
-			return optional_daemon_rollback_failed_start("crond", status, errno);
+		probe_decision = crond_start_probe_decide(launch_status, presence, scan_error);
+		if (probe_decision == CROND_START_PROBE_READY) return 0;
+		if (probe_decision == CROND_START_PROBE_ABORT) {
+			launch_errno = errno > 0 ? errno : EIO;
+			logmessage(LOGNAME, "cannot verify crond startup postcondition (state=%d, scan_error=%d)", presence, scan_error);
+			return optional_daemon_rollback_failed_start("crond", -1, launch_errno);
 		}
-
-		if (attempt + 1 < CROND_START_PROBE_ATTEMPTS) {
+		if (probe_decision == CROND_START_PROBE_RETRY &&
+		    attempt + 1 < CROND_START_PROBE_ATTEMPTS) {
 			status = service_start_probe_wait("crond", CROND_START_RETRY_WAIT_SECONDS);
 			if (status != 0) {
 				launch_errno = errno;

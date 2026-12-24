@@ -46,11 +46,24 @@ static void test_restart_waits_for_complete_stop(void)
 	assert(!crond_restart_can_start(EPERM));
 }
 
+
+static void test_start_probe_retries_transient_proc_identity_races(void)
+{
+	assert(crond_start_probe_decide(0, PROCESS_PRESENCE_RUNNING, 0) == CROND_START_PROBE_READY);
+	assert(crond_start_probe_decide(0, PROCESS_PRESENCE_ABSENT, 0) == CROND_START_PROBE_RETRY);
+	assert(crond_start_probe_decide(0, PROCESS_PRESENCE_UNKNOWN, EAGAIN) == CROND_START_PROBE_RETRY);
+	errno=0; assert(crond_start_probe_decide(0, PROCESS_PRESENCE_UNKNOWN, EACCES) == CROND_START_PROBE_ABORT); assert(errno==EACCES);
+	errno=0; assert(crond_start_probe_decide(0, PROCESS_PRESENCE_UNKNOWN, 0) == CROND_START_PROBE_ABORT); assert(errno==EIO);
+	errno=EBUSY; assert(crond_start_probe_decide(0, (enum process_presence)99, 0) == CROND_START_PROBE_ABORT); assert(errno==EIO);
+	errno=0; assert(crond_start_probe_decide(127, PROCESS_PRESENCE_UNKNOWN, EAGAIN) == CROND_START_PROBE_ABORT); assert(errno==EIO);
+}
+
 int main(void)
 {
 	test_timezone_setup_failure_blocks_startup();
 	test_launcher_failure_is_not_hidden();
 	test_detached_child_must_be_present();
+	test_start_probe_retries_transient_proc_identity_races();
 	test_restart_configuration_is_preflighted();
 	test_restart_waits_for_complete_stop();
 	puts("crond daemon startup and restart policy: PASS");

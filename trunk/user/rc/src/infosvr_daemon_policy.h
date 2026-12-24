@@ -1,6 +1,7 @@
 #ifndef INFOSVR_DAEMON_POLICY_H
 #define INFOSVR_DAEMON_POLICY_H
 
+#include <errno.h>
 #include "process_inventory.h"
 
 /* Do not launch a replacement until the process inventory confirms absence. */
@@ -23,6 +24,19 @@ infosvr_start_postcondition(int launch_status,
 	if (launch_status != 0)
 		return -1;
 	return process_state == PROCESS_PRESENCE_RUNNING ? 0 : -1;
+}
+
+
+enum infosvr_start_probe_decision { INFOSVR_START_PROBE_ABORT=-1, INFOSVR_START_PROBE_RETRY=0, INFOSVR_START_PROBE_READY=1 };
+static inline enum infosvr_start_probe_decision
+infosvr_start_probe_decide(int launch_status, enum process_presence state, int scan_error)
+{
+	if (launch_status != 0) { errno = EIO; return INFOSVR_START_PROBE_ABORT; }
+	if (infosvr_start_postcondition(launch_status, state) == 0) return INFOSVR_START_PROBE_READY;
+	if (state == PROCESS_PRESENCE_ABSENT || (state == PROCESS_PRESENCE_UNKNOWN && scan_error == EAGAIN))
+		return INFOSVR_START_PROBE_RETRY;
+	errno = state == PROCESS_PRESENCE_UNKNOWN && scan_error > 0 ? scan_error : EIO;
+	return INFOSVR_START_PROBE_ABORT;
 }
 
 #endif

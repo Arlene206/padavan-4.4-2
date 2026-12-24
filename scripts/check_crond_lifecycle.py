@@ -165,10 +165,15 @@ assert presence_helper.index("*scan_error = snapshot.error;") < presence_helper.
 assert "PROCESS_PRESENCE_UNKNOWN" in inventory_header
 assert "PROCESS_PRESENCE_UNKNOWN" in inventory
 assert "presence = crond_process_presence(&scan_error);" in start
-assert "crond_start_postcondition(launch_status, presence)" in start
-assert "presence == PROCESS_PRESENCE_RUNNING" in start
-unknown = start.index("presence == PROCESS_PRESENCE_UNKNOWN")
-assert start.index('return optional_daemon_rollback_failed_start("crond", status, errno);', unknown) < start.index('service_start_probe_wait("crond", CROND_START_RETRY_WAIT_SECONDS)', unknown)
+assert "crond_start_probe_decide(" in start
+assert "probe_decision == CROND_START_PROBE_READY" in start
+assert "probe_decision == CROND_START_PROBE_ABORT" in start
+assert "probe_decision == CROND_START_PROBE_RETRY" in start
+probe_decide = function_body(policy, "crond_start_probe_decide(")
+assert "crond_start_postcondition(launcher_status, state)" in probe_decide
+assert "state == PROCESS_PRESENCE_ABSENT" in probe_decide
+assert "state == PROCESS_PRESENCE_UNKNOWN && scan_error == EAGAIN" in probe_decide
+assert "errno = state == PROCESS_PRESENCE_UNKNOWN && scan_error > 0 ?" in probe_decide
 assert 'pids("crond")' not in start
 assert "crond daemon did not remain running after launch" in start
 assert 'errno = ETIMEDOUT;' in start
@@ -330,6 +335,7 @@ for marker in (
     "crond_timezone_setup_status(EACCES)",
     "test_launcher_failure_is_not_hidden",
     "test_detached_child_must_be_present",
+    "test_start_probe_retries_transient_proc_identity_races",
     "test_restart_waits_for_complete_stop",
     "crond daemon startup and restart policy: PASS",
 ):

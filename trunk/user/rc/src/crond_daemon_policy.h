@@ -52,4 +52,17 @@ crond_restart_can_start(int stop_status)
 	return stop_status == 0;
 }
 
+
+enum crond_start_probe_decision { CROND_START_PROBE_ABORT=-1, CROND_START_PROBE_RETRY=0, CROND_START_PROBE_READY=1 };
+static inline enum crond_start_probe_decision
+crond_start_probe_decide(int launcher_status, enum process_presence state, int scan_error)
+{
+	if (launcher_status != 0) { errno = EIO; return CROND_START_PROBE_ABORT; }
+	if (crond_start_postcondition(launcher_status, state) == 0) return CROND_START_PROBE_READY;
+	if (state == PROCESS_PRESENCE_ABSENT || (state == PROCESS_PRESENCE_UNKNOWN && scan_error == EAGAIN))
+		return CROND_START_PROBE_RETRY;
+	errno = state == PROCESS_PRESENCE_UNKNOWN && scan_error > 0 ? scan_error : EIO;
+	return CROND_START_PROBE_ABORT;
+}
+
 #endif

@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 
 #include "infosvr_daemon_policy.h"
@@ -43,6 +44,18 @@ static void test_start_normalizes_launcher_failure_for_pid1(void)
 	assert(infosvr_start_postcondition(-1, PROCESS_PRESENCE_ABSENT) == -1);
 }
 
+
+static void test_start_probe_retries_transient_proc_identity_races(void)
+{
+	assert(infosvr_start_probe_decide(0, PROCESS_PRESENCE_RUNNING, 0) == INFOSVR_START_PROBE_READY);
+	assert(infosvr_start_probe_decide(0, PROCESS_PRESENCE_ABSENT, 0) == INFOSVR_START_PROBE_RETRY);
+	assert(infosvr_start_probe_decide(0, PROCESS_PRESENCE_UNKNOWN, EAGAIN) == INFOSVR_START_PROBE_RETRY);
+	errno=0; assert(infosvr_start_probe_decide(0, PROCESS_PRESENCE_UNKNOWN, EACCES) == INFOSVR_START_PROBE_ABORT); assert(errno==EACCES);
+	errno=0; assert(infosvr_start_probe_decide(0, PROCESS_PRESENCE_UNKNOWN, 0) == INFOSVR_START_PROBE_ABORT); assert(errno==EIO);
+	errno=0; assert(infosvr_start_probe_decide(0, (enum process_presence)99, 0) == INFOSVR_START_PROBE_ABORT); assert(errno==EIO);
+	errno=0; assert(infosvr_start_probe_decide(7, PROCESS_PRESENCE_UNKNOWN, EAGAIN) == INFOSVR_START_PROBE_ABORT); assert(errno==EIO);
+}
+
 int main(void)
 {
 	test_failed_stop_never_starts_replacement();
@@ -51,6 +64,7 @@ int main(void)
 	test_confirmed_absence_allows_start();
 	test_start_requires_running_postcondition();
 	test_start_normalizes_launcher_failure_for_pid1();
+	test_start_probe_retries_transient_proc_identity_races();
 	puts("infosvr tri-state stop-before-start and daemon-start postcondition policy: PASS");
 	return 0;
 }
