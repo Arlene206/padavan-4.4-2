@@ -1127,7 +1127,7 @@ assert "process_pidfile_stale_snapshot_result(" in absence_helper_compact
 assert "test_process_pidfile_stale_snapshot_result" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 
 assert "process_pidfile_target_matches(pid,start_time,current_pid,current_start_time)" in pidfile_identity_helper_compact
-assert pidfile_identity_helper_compact.index("process_identity_validate") < pidfile_identity_helper_compact.index("process_pidfile_read(path,&current_pid") < pidfile_identity_helper_compact.index("*identity=snapshot.items[i]")
+assert pidfile_identity_helper_compact.index("process_identity_validate") < pidfile_identity_helper_compact.index("process_pidfile_read(path,&current_pid") < pidfile_identity_helper_compact.index("*identity=snapshot->items[i]")
 assert "process_pidfile_fd_path_identity_policy" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "test_process_pidfile_fd_path_rejects_real_replacement" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 pidfile_signal_body = c_function_body(pidfile_source, "process_pidfile_signal_identity_target(")
