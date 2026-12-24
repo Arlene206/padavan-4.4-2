@@ -624,7 +624,7 @@ require("if adbyby_pid_output=$(pidof adbyby 2>/dev/null); then" in process_snap
         and "adbyby_pid_status=$?" in process_snapshot,
         "pidof result must be captured safely under errexit")
 require('adbyby_procfs_process_snapshot' in process_snapshot and
-        'adbyby_procfs_process_snapshot' in procfs_snapshot and
+        'while IFS= read -r adbyby_scan_pid' in procfs_snapshot and
         'adbyby_scan_root="${ADBYBY_PROC_ROOT:-/proc}"' in procfs_snapshot and
         'LC_ALL=C ls -1 "$adbyby_scan_root"' in procfs_snapshot and
         'adbyby_procfs_stat_is_adbyby "$adbyby_scan_pid" "$adbyby_scan_dir/stat"' in procfs_snapshot and
