@@ -1,3 +1,11 @@
+## 2026-12-24 — Exercise pinhole firewall deletion retry behavior
+
+- The earlier expiry-cleanup harness validated clock failures and normal expiration, but did not inject a firewall deletion failure. Added a second expired entry and deterministic delete outcomes to verify cleanup continues after the first failure, preserves its errno, and schedules the 60-second retry earlier than the next future expiry.
+- Added the complementary stale-registry case: a delete result of `-2` removes the stale record and does not schedule a spurious retry.
+- Base main SHA: `c817b1bc29ba0dccf6ae87b780f90bf69a984f87`. Exact-SHA Actions: PENDING at commit creation. Hardware validation: NOT RUN.
+
+---
+
 ## 2026-12-24 — Match pinhole firewall rules by ingress interface identity
 
 - After pinhole rules began enforcing `iniface_mask`, the registry still stored only addresses, protocol and ports. Both `delete_pinhole()` and counter lookup matched rules without their ingress-interface selector; an identical tuple installed on another interface could therefore be mistaken for this pinhole and deleted/read.

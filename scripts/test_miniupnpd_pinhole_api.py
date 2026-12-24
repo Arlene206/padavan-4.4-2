@@ -515,9 +515,11 @@ struct pinhole_t {
     struct { struct pinhole_t *le_next; } entries;
 };
 static struct { struct pinhole_t *lh_first; } pinhole_list;
-static struct pinhole_t permanent, first, second;
+static struct pinhole_t permanent, first, second, third;
 static time_t fake_now;
 static int fail_time;
+static unsigned short fail_delete_uid;
+static unsigned short missing_delete_uid;
 static int delete_calls;
 static int error_logs;
 
@@ -545,7 +547,13 @@ static int delete_pinhole(unsigned short uid)
     ++delete_calls;
     while (*link != NULL) {
         if ((*link)->uid == uid) {
+            if (uid == fail_delete_uid) {
+                errno = EACCES;
+                return -1;
+            }
             *link = (*link)->entries.le_next;
+            if (uid == missing_delete_uid)
+                return -2;
             return 0;
         }
         link = &(*link)->entries.le_next;
@@ -562,17 +570,23 @@ static void setup_list(void)
     memset(&permanent, 0, sizeof(permanent));
     memset(&first, 0, sizeof(first));
     memset(&second, 0, sizeof(second));
+    memset(&third, 0, sizeof(third));
     permanent.uid = 7;
     permanent.timestamp = 0;
     permanent.entries.le_next = &first;
     first.uid = 11;
     first.timestamp = 50;
-    first.entries.le_next = &second;
+    first.entries.le_next = &third;
+    third.uid = 33;
+    third.timestamp = 75;
+    third.entries.le_next = &second;
     second.uid = 22;
     second.timestamp = 200;
     pinhole_list.lh_first = &permanent;
     fake_now = 100;
     fail_time = 0;
+    fail_delete_uid = 0;
+    missing_delete_uid = 0;
     delete_calls = 0;
     error_logs = 0;
 }
@@ -592,7 +606,8 @@ static void test_clock_failure_preserves_all_pinholes(void)
     assert(pinhole_list.lh_first == &permanent);
     assert(permanent.timestamp == 0);
     assert(permanent.entries.le_next == &first);
-    assert(first.entries.le_next == &second);
+    assert(first.entries.le_next == &third);
+    assert(third.entries.le_next == &second);
 }
 
 static void test_negative_clock_value_fails_closed(void)
@@ -609,7 +624,8 @@ static void test_negative_clock_value_fails_closed(void)
     assert(pinhole_list.lh_first == &permanent);
     assert(permanent.timestamp == 0);
     assert(permanent.entries.le_next == &first);
-    assert(first.entries.le_next == &second);
+    assert(first.entries.le_next == &third);
+    assert(third.entries.le_next == &second);
 }
 
 static void test_unrepresentable_clock_value_fails_closed(void)
@@ -627,6 +643,8 @@ static void test_unrepresentable_clock_value_fails_closed(void)
     assert(next_timestamp == 0);
     assert(pinhole_list.lh_first == &permanent);
     assert(permanent.entries.le_next == &first);
+    assert(first.entries.le_next == &third);
+    assert(third.entries.le_next == &second);
 }
 
 static void test_valid_clock_removes_only_expired_pinholes(void)
@@ -635,12 +653,44 @@ static void test_valid_clock_removes_only_expired_pinholes(void)
 
     setup_list();
     fake_now = 100;
-    assert(clean_pinhole_list(&next_timestamp) == 1);
-    assert(delete_calls == 1);
+    assert(clean_pinhole_list(&next_timestamp) == 2);
+    assert(delete_calls == 2);
     assert(pinhole_list.lh_first == &permanent);
     assert(permanent.timestamp == 0);
     assert(permanent.entries.le_next == &second);
     assert(next_timestamp == 200);
+}
+
+static void test_failed_delete_continues_and_schedules_retry(void)
+{
+    unsigned int next_timestamp = 999;
+
+    setup_list();
+    fail_delete_uid = 11;
+    errno = 0;
+    assert(clean_pinhole_list(&next_timestamp) == 1);
+    assert(errno == EACCES);
+    assert(delete_calls == 2);
+    assert(error_logs == 1);
+    assert(next_timestamp == 160);
+    assert(pinhole_list.lh_first == &permanent);
+    assert(permanent.entries.le_next == &first);
+    assert(first.entries.le_next == &second);
+    assert(second.timestamp == 200);
+}
+
+static void test_missing_firewall_rule_is_resolved_without_retry(void)
+{
+    unsigned int next_timestamp = 999;
+
+    setup_list();
+    missing_delete_uid = 11;
+    assert(clean_pinhole_list(&next_timestamp) == 2);
+    assert(delete_calls == 2);
+    assert(error_logs == 0);
+    assert(next_timestamp == 200);
+    assert(pinhole_list.lh_first == &permanent);
+    assert(permanent.entries.le_next == &second);
 }
 
 int main(void)
@@ -649,7 +699,9 @@ int main(void)
     test_negative_clock_value_fails_closed();
     test_unrepresentable_clock_value_fails_closed();
     test_valid_clock_removes_only_expired_pinholes();
-    puts("MiniUPnP IPv6 pinhole expiry cleanup clock failure regression: PASS");
+    test_failed_delete_continues_and_schedules_retry();
+    test_missing_firewall_rule_is_resolved_without_retry();
+    puts("MiniUPnP IPv6 pinhole expiry cleanup and retry regression: PASS");
     return 0;
 }
 """
