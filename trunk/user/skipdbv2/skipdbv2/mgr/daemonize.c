@@ -322,12 +322,21 @@ skipd_daemonize_ready(const char *path)
         return -1;
     }
     if (skipd_daemon_receive_message(fd, &message_status,
-                                     &message_error, recv) != 0 ||
-        message_status != 0) {
-        int saved_error = message_status == -1 && message_error > 0
-            ? message_error : (errno ? errno : EPROTO);
+                                     &message_error, recv) != 0) {
+        int saved_error = errno ? errno : EPROTO;
         close(fd);
+        /*
+         * EOF after publication means the launcher disappeared before its
+         * final acknowledgement. Retire only a PID file still naming us.
+         */
         (void)skipd_pidfile_remove_if_owned(path, getpid());
+        errno = saved_error;
+        return -1;
+    }
+    if (message_status != 0) {
+        /* The launcher explicitly rejected startup before publication. */
+        int saved_error = message_error > 0 ? message_error : EPROTO;
+        close(fd);
         errno = saved_error;
         return -1;
     }
