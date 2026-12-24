@@ -2905,7 +2905,10 @@ assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in lltd_start_impl
 assert 'optional_daemon_rollback_failed_start("lld2d",-1,ETIMEDOUT)' in compact_lltd_start_impl
 
 lltd_stop = c_function_body(services_source, "stop_lltd_unlocked(void)")
-assert "return kill_services(svcs, 2, 1);" in lltd_stop
+compact_lltd_stop = "".join(lltd_stop.split())
+assert 'snprintf(pidfile_path,sizeof(pidfile_path),"/var/run/lld2d-%s.pid",IFNAME_BR)' in compact_lltd_stop
+assert 'kill_services_with_pidfiles(NULL,pidfiles,"lld2d",0,2,1)' in compact_lltd_stop
+assert "kill_services(" not in lltd_stop
 lltd_restart = c_function_body(services_source, "restart_lltd_unlocked(void)")
 compact_lltd_restart = "".join(lltd_restart.split())
 assert compact_lltd_restart.index('service_nvram_match_status("lltd_enable","1",0,&enabled);') < compact_lltd_restart.index("stop_lltd_unlocked()")
@@ -2934,7 +2937,10 @@ for public_name, unlocked_name in (
 # return zero when disabled. Re-reading the same key with nvram_match() here
 # used to swallow a real start/configuration error when that second read failed.
 lltd_stop = c_function_body(services_source, "stop_lltd_unlocked(void)")
-assert "return kill_services(svcs, 2, 1);" in lltd_stop
+compact_lltd_stop = "".join(lltd_stop.split())
+assert 'snprintf(pidfile_path,sizeof(pidfile_path),"/var/run/lld2d-%s.pid",IFNAME_BR)' in compact_lltd_stop
+assert 'kill_services_with_pidfiles(NULL,pidfiles,"lld2d",0,2,1)' in compact_lltd_stop
+assert "kill_services(" not in lltd_stop
 lltd_restart = c_function_body(services_source, "restart_lltd_unlocked(void)")
 assert "stop_lltd_unlocked()" in lltd_restart
 assert "return stop_status;" in lltd_restart

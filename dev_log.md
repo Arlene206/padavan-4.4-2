@@ -1,3 +1,12 @@
+## 2026-12-24 — Bind LLTD shutdown to the bridge PID-file identity
+
+- LLTD startup already constructs `/var/run/lld2d-{IFNAME_BR}.pid`, waits for the daemon's PID/start-time authority, and the daemon validates its PID-file descriptor. However, `stop_lltd_unlocked()` still used name-wide `kill_services("lld2d")`, allowing a stop/restart to target unrelated same-name instances instead of the single LLTD daemon owned by this bridge.
+- Stop now builds the same per-bridge PID-file path, validates its bounded formatting, and calls the PID-file-only `kill_services_with_pidfiles(NULL, pidfiles, "lld2d", 0, 2, 1)` transaction. The existing LLTD lifecycle lock, 2-second graceful period, and bounded force policy remain intact.
+- Update both LLTD integration assertions to require the matching bridge PID-file path and prohibit name-wide stop. The process-lifecycle regression workflow watches `services.c` and `check_process_lifecycle_integration.py`.
+- Parent main `397ba3eea04b507460e1d6b25ddfb5ca10e8313d`; source-level process-identity hardening only. No router-hardware L4 validation is implied.
+
+---
+
 ## 2026-12-24 — Bind RStats shutdown to its published PID generation
 
 - `start_rstats_enabled_unlocked()` and RStats notifications already required the daemon-published `RSTATS_PID_FILE` record (PID plus procfs start time), but `stop_rstats_unlocked()` still used the generic name-wide `kill_services("rstats")` path. That bypassed the authority already established for the service and could signal an unrelated or replacement process that merely matched the process name.

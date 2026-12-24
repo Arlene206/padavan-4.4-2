@@ -3487,8 +3487,26 @@ start_lltd_unlocked(void)
 static int
 stop_lltd_unlocked(void)
 {
-	char* svcs[] = { "lld2d", NULL };
-	return kill_services(svcs, 2, 1);
+	char pidfile_path[80];
+	const char *pidfiles[2];
+	int pidfile_status;
+
+	pidfile_status = snprintf(pidfile_path, sizeof(pidfile_path),
+				  "/var/run/lld2d-%s.pid", IFNAME_BR);
+	if (pidfile_status < 0) {
+		if (errno <= 0)
+			errno = EIO;
+		return -1;
+	}
+	if ((size_t)pidfile_status >= sizeof(pidfile_path)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	pidfiles[0] = pidfile_path;
+	pidfiles[1] = NULL;
+
+	/* Stop only the daemon identity bound to this bridge's PID file. */
+	return kill_services_with_pidfiles(NULL, pidfiles, "lld2d", 0, 2, 1);
 }
 
 static int
