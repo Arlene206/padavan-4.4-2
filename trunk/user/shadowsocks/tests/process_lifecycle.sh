@@ -320,16 +320,16 @@ grep -Fq 'chinadns_proc_dir="$SS_PROC_ROOT/.4247.$$.tmp"' "$0" ||
   fail "ChinaDNS proc staging directory is not process-unique"
 grep -Fq 'chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$$"' "$0" ||
   fail "ChinaDNS PID staging file is not process-unique"
-grep -Fq 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$"' "$0" ||
+grep -Fq 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$$"' "$0" ||
   fail "ChinaDNS state staging file is not process-unique"
 
 # Prove the real heredoc mock uses PID-qualified names before the guards below;
 # otherwise the grep guards can accidentally match only their own expected text.
-chinadns_proc_stage_line=$(grep -nF 'chinadns_proc_dir="$SS_PROC_ROOT/.4247.$.tmp"' "$0" | sed -n '1s/:.*//p')
+chinadns_proc_stage_line=$(grep -nF 'chinadns_proc_dir="$SS_PROC_ROOT/.4247.$$.tmp"' "$0" | sed -n '1s/:.*//p')
 chinadns_proc_guard_line=$(grep -nF "grep -Fq 'chinadns_proc_dir=" "$0" | sed -n '1s/:.*//p')
-chinadns_state_stage_line=$(grep -nF 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$"' "$0" | sed -n '1s/:.*//p')
+chinadns_state_stage_line=$(grep -nF 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$$"' "$0" | sed -n '1s/:.*//p')
 chinadns_state_guard_line=$(grep -nF "grep -Fq 'chinadns_state_tmp=" "$0" | sed -n '1s/:.*//p')
-chinadns_pids_stage_line=$(grep -nF 'chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$"' "$0" | sed -n '1s/:.*//p')
+chinadns_pids_stage_line=$(grep -nF 'chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$$"' "$0" | sed -n '1s/:.*//p')
 chinadns_pids_guard_line=$(grep -nF "grep -Fq 'chinadns_pids_tmp=" "$0" | sed -n '1s/:.*//p')
 [ -n "$chinadns_proc_stage_line" ] && [ -n "$chinadns_proc_guard_line" ] &&
 [ "$chinadns_proc_stage_line" -lt "$chinadns_proc_guard_line" ] ||
