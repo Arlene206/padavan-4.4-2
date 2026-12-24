@@ -283,7 +283,7 @@ echo "long executable names require exact NUL-delimited argv[0] identity: PASS"
 # A procfs record with a matching truncated comm but an empty argv[0] is
 # incomplete identity, not proof that the process is a different executable.
 pl_test_write_process_stat 123 transmission-da 503
-printf '\\000\\000' > "$PL_PROC_ROOT/123/cmdline"
+printf '\000\000' > "$PL_PROC_ROOT/123/cmdline"
 if pl_process_start_time 123 transmission-daemon >/dev/null 2>&1; then
     fail "all-NUL argv[0] was accepted as a verified daemon identity"
 else
