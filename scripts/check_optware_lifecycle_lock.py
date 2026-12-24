@@ -84,6 +84,8 @@ for service_source, process_name, term_wait in (
     require(start_body.index("pl_process_state " + process_name) <
             start_body.index("# first, try to find download directory"),
             "Optware daemon must establish process absence before storage side effects")
+    require('if [ -z "${DIR_DL}" ] && [ -n "${DIR_OK}" ]; then' in start_body,
+            "Optware daemon must never fall back to a root-filesystem download path without a mounted disk")
     require('pl_wait_started "$SVC_PROCESS" 1 5 1' in start_body,
             "Optware daemon start must require bounded post-launch process readiness")
     require('pl_lifecycle_lock_acquire "optware-$SVC_PROCESS"' in service_source and

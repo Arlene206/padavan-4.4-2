@@ -123,7 +123,7 @@ run_start_status()
     (
         grep()
         {
-            return 0
+            [ "${PL_TEST_MOUNT_PRESENT:-1}" -eq 1 ]
         }
 
         mkdir -p "$tmp/media/AiDisk_a1/$download_path" "$tmp/bin"
@@ -161,8 +161,12 @@ HELPER
         PL_EXPECT_PROCESS=$process_name
         PL_START_CALLS="$tmp/$binary_name-launches"
         PL_READY_CALLS="$tmp/$binary_name-readiness"
+        PL_ROOT_FALLBACK_CALLS="$tmp/$binary_name-root-fallbacks"
         PL_TEST_READY_STATE=0
+        PL_TEST_MOUNT_PRESENT=1
+        : > "$PL_ROOT_FALLBACK_CALLS"
         export SVC_PROCESS PL_EXPECT_PROCESS PL_START_CALLS PL_READY_CALLS PL_TEST_READY_STATE
+        export PL_ROOT_FALLBACK_CALLS PL_TEST_MOUNT_PRESENT
 
         cat > "$SVC_PATH" <<'LAUNCHER'
 #!/bin/sh
@@ -174,12 +178,41 @@ LAUNCHER
         mkdir()
         {
             last_arg=
-            for last_arg in "$@"; do :; done
+            for last_arg in "$@"; do
+                last_arg=$last_arg
+                case "$last_arg" in
+                    /share/Download|/share/Download/*)
+                        printf '%s\n' "$last_arg" >> "$PL_ROOT_FALLBACK_CALLS"
+                        return 0
+                        ;;
+                esac
+            done
             if [ "$last_arg" = "$PL_FAIL_MKDIR_PATH" ]; then
                 return 73
             fi
             command mkdir "$@"
         }
+
+        PL_TEST_STATE=1
+        PL_TEST_READY_STATE=0
+        PL_START_STATUS=0
+        PL_TEST_MOUNT_PRESENT=0
+        export PL_TEST_STATE PL_TEST_READY_STATE PL_START_STATUS PL_TEST_MOUNT_PRESENT
+        : > "$PL_START_CALLS"
+        if output=$(func_start); then
+            fail "$service_name started without any mounted AiDisk"
+        fi
+        case "$output" in
+            *"[FAILED]"*) ;;
+            *) fail "$service_name did not report missing external storage" ;;
+        esac
+        [ ! -s "$PL_ROOT_FALLBACK_CALLS" ] ||
+            fail "$service_name attempted to create a root-filesystem download directory without a mounted disk"
+        [ ! -s "$PL_START_CALLS" ] ||
+            fail "$service_name launched after all external disks were absent"
+        PL_TEST_MOUNT_PRESENT=1
+        export PL_TEST_MOUNT_PRESENT
+
         PL_FAIL_MKDIR_PATH=$DIR_CONF
         PL_TEST_STATE=1
         PL_TEST_READY_STATE=0

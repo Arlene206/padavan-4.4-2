@@ -58,7 +58,9 @@ func_start()
 	done
 	
 	# if not found, use first mounted drive
-	[ -z "${DIR_DL}" ] && DIR_DL="${DIR_OK}/${REL_DLPATH}"
+	if [ -z "${DIR_DL}" ] && [ -n "${DIR_OK}" ]; then
+		DIR_DL="${DIR_OK}/${REL_DLPATH}"
+	fi
 	
 	if [ -z "${DIR_DL}" ] ; then
 		echo "[FAILED]"
