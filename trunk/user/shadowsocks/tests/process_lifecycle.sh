@@ -1106,7 +1106,8 @@ reset_proc_fixture
 # Clear both mock DNS daemon state markers as well as their procfs entries;
 # the preceding dns2tcp stop test must not leak state into this aggregate check.
 rm -f "$PROCESS_STATE_DIR/pidof_unknown" "$PROCESS_STATE_DIR/pgrep_unknown" \
-    "$PROCESS_STATE_DIR/dnsproxy" "$PROCESS_STATE_DIR/dns2tcp"
+    "$PROCESS_STATE_DIR/dnsproxy" "$PROCESS_STATE_DIR/dns2tcp" \
+    "$PROCESS_STATE_DIR/chinadns-ng" "$PROCESS_STATE_DIR/chinadns-ng.pids"
 if ss_service_presence; then
 	echo "Shadowsocks unexpected present state; process-state files:" >&2
 	ls -la "$PROCESS_STATE_DIR" >&2 || :
