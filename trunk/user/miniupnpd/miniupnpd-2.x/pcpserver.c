@@ -1103,11 +1103,11 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 			pcp_msg_info->lifetime = 0xffffffffU;
 			return PCP_SUCCESS;
 		}
-		if (existing_expiry == 0)
-			pcp_msg_info->lifetime = 0xffffffffU;
 		if (strcmp(desc_old, pcp_msg_info->desc) != 0) {
 			/* The same tuple is owned by a different MAP nonce. */
-			if (existing_expiry != 0)
+			if (existing_expiry == 0)
+				pcp_msg_info->lifetime = 0xffffffffU;
+			else
 				pcp_msg_info->lifetime = existing_lifetime;
 			syslog(LOG_WARNING,
 			       "PCP MAP: nonce mismatch for existing internal tuple %s:%hu",

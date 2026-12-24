@@ -797,6 +797,27 @@ static void test_permanent_pcp_owned_mapping_keeps_nonce_authorization(void)
     assert(mock_add_calls == 0);
 }
 
+
+static void test_permanent_pcp_owned_mapping_with_matching_nonce_can_refresh(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 1;
+    mock_mapping_external_port = 50000;
+    mock_mapping_expiry = 0;
+    mock_mapping_lifetime = 0;
+    strcpy(mock_mapping_description, "PCP MAP response-port regression");
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(info.ext_port == 50000);
+    assert(info.lifetime == 3600);
+    assert(mock_mapping_scan_calls == 1);
+    assert(mock_delete_calls == 1);
+    assert(mock_add_calls == 1);
+    assert(mock_added_external_port == 50000);
+}
+
 static void test_permanent_pcp_candidate_keeps_nonce_authorization(void)
 {
     pcp_info_t info;
@@ -980,6 +1001,7 @@ int main(void)
     test_finite_mapping_with_legacy_static_description_is_not_static();
     test_finite_candidate_with_legacy_static_description_is_not_static();
     test_permanent_pcp_owned_mapping_keeps_nonce_authorization();
+    test_permanent_pcp_owned_mapping_with_matching_nonce_can_refresh();
     test_permanent_pcp_candidate_keeps_nonce_authorization();
     test_permanent_pcp_candidate_with_matching_nonce_can_refresh();
     test_non_pcp_dynamic_mapping_cannot_be_replaced();

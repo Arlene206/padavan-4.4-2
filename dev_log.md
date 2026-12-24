@@ -1,3 +1,11 @@
+## 2026-12-23 — Keep the requested lease while refreshing a permanent PCP-owned rule
+
+- Tighten the permanent PCP nonce path: only a nonce mismatch gets the existing infinite lifetime copied into the response. A matching nonce keeps the new requested lifetime so refreshing a permanent PCP-owned NAT rule does not try to calculate an overflowing `UINT32_MAX`-second expiry.
+- Add an indexed-tuple production-function sanitizer regression for same-nonce refresh of a zero-expiry PCP-owned mapping; selected-port same-nonce and mismatched-nonce cases are already covered.
+- Exact-SHA Actions are checked after commit.
+
+---
+
 ## 2026-12-23 — Correct the redirect API source-contract signature
 
 - The static test now searches for the function's newline-prefixed definition rather than a literal backslash-n sequence, ensuring it actually extracts the production function before checking raw expiry output initialization and propagation.
