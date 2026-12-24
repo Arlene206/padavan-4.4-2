@@ -277,6 +277,37 @@ static void test_external_port_is_selected_for_new_and_existing_pinholes(void)
     assert(mock_update_calls == 1);
 }
 
+static void test_prefer_failure_accepts_zero_external_port_suggestion(void)
+{
+    pcp_info_t info;
+
+    /* Zero means unspecified; the IPv6 firewall's identity port is valid. */
+    init_info(&info, IPPROTO_TCP, 8080);
+    info.ext_port = 0;
+    info.pfailure_present = 1;
+    reset_mocks();
+    mock_find_result = -2;
+
+    assert(CreatePCPMap_FW(&info) == PCP_SUCCESS);
+    assert(info.ext_port == 8080);
+    assert(mock_find_calls == 1);
+    assert(mock_add_calls == 1);
+    assert(mock_update_calls == 0);
+
+    /* The same zero suggestion must allow a refresh of the existing tuple. */
+    init_info(&info, IPPROTO_TCP, 8080);
+    info.ext_port = 0;
+    info.pfailure_present = 1;
+    reset_mocks();
+    mock_find_result = 7;
+
+    assert(CreatePCPMap_FW(&info) == PCP_SUCCESS);
+    assert(info.ext_port == 8080);
+    assert(mock_find_calls == 1);
+    assert(mock_update_calls == 1);
+    assert(mock_add_calls == 0);
+}
+
 static void test_prefer_failure_rejects_unavailable_external_port(void)
 {
     pcp_info_t info;
@@ -417,6 +448,7 @@ int main(void)
     test_pinhole_lookup_error_does_not_create_duplicate();
     test_pinhole_update_failure_does_not_report_success();
     test_external_port_is_selected_for_new_and_existing_pinholes();
+    test_prefer_failure_accepts_zero_external_port_suggestion();
     test_prefer_failure_rejects_unavailable_external_port();
     test_without_prefer_failure_returns_internal_port_alternative();
     test_wildcard_port_for_supported_protocol_is_rejected();
