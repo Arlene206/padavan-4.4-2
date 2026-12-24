@@ -1,3 +1,12 @@
+## 2026-12-24 — Retry failed IPv6 pinhole cleanup promptly
+
+- Expired pinhole deletion previously stopped at the first backend error without setting a retry deadline. The event loop then fell back to its unrelated SSDP notification timeout, delaying firewall cleanup; it also stopped processing later expired records.
+- Cleanup now continues across the list, treats an already-absent firewall rule as a resolved stale registry entry, remembers the first real deletion error, and schedules a bounded 60-second retry while preserving any earlier future expiry. The error is retained in errno for callers.
+- Added a static production-contract regression and the explicit Makefile header dependency.
+- Base main SHA: `8827addd7bde5bf9113052515be7993270cca624`. Exact-SHA Actions: PENDING at commit creation. Hardware validation: NOT RUN.
+
+---
+
 ## 2026-12-24 — Reject IPv6 pinhole creation without a WAN interface
 
 - `ext_if_name` is initialized to NULL and is populated later during daemon setup. The interface-mask helper deliberately treats NULL/empty names as "any interface" for its generic policy API, but passing a missing WAN identity through the production pinhole call site would therefore create a broad ACCEPT rule.

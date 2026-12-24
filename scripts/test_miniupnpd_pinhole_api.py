@@ -67,6 +67,10 @@ assert CLEANUP_COMPACT.index(
     "p = pinhole_list.lh_first;")
 assert "p->timestamp > 0 && p->timestamp <= current_time" in CLEANUP_COMPACT
 assert "p->timestamp > 0 && p->timestamp < min_ts" in CLEANUP_COMPACT
+assert "delete_result == 0 || delete_result == -2" in CLEANUP_COMPACT
+assert "miniupnpd_redirect_cleanup_retry_timestamp(" in CLEANUP_COMPACT
+assert "min_ts == UINT_MAX ? 0 : min_ts" in CLEANUP_COMPACT
+assert "if (cleanup_failed) errno = cleanup_errno;" in CLEANUP_COMPACT
 RELEASE_BODY = function_body(
     BACKEND_TEXT, "miniupnpd_pinhole_release_entry(struct pinhole_t *p)")
 RELEASE_COMPACT = " ".join(RELEASE_BODY.split())

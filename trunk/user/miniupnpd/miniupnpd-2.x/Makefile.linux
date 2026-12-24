@@ -231,6 +231,7 @@ netfilter/iptcrdr.o: miniupnpdtypes.h netfilter/miniupnpd_redirect_desc_policy.h
 netfilter/iptpinhole.o: config.h netfilter/iptpinhole.h upnpglobalvars.h
 netfilter/iptpinhole.o: upnppermissions.h config.h miniupnpdtypes.h
 netfilter/iptpinhole.o: miniupnpd_pinhole_policy.h
+netfilter/iptpinhole.o: miniupnpd_redirect_cleanup_policy.h
 testupnpdescgen.o: macros.h config.h upnpdescgen.h upnpdescstrings.h
 testupnpdescgen.o: getifaddr.h
 upnpdescgen.o: config.h getifaddr.h upnpredirect.h upnpdescgen.h

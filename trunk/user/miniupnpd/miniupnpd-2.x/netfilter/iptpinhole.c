@@ -18,6 +18,7 @@
 #include "../upnpglobalvars.h"
 #include "../miniupnpd_pinhole_policy.h"
 #include "../miniupnpd_lease_time_policy.h"
+#include "../miniupnpd_redirect_cleanup_policy.h"
 
 #ifdef ENABLE_UPNPPINHOLE
 
@@ -558,7 +559,8 @@ clean_pinhole_list(unsigned int * next_timestamp)
 	unsigned int min_ts = UINT_MAX;
 	struct pinhole_t * p;
 	unsigned int current_time;
-	int saved_errno;
+	int cleanup_failed = 0;
+	int cleanup_errno = 0;
 	int n = 0;
 
 	if (next_timestamp)
@@ -576,20 +578,38 @@ clean_pinhole_list(unsigned int * next_timestamp)
 	while(p != NULL) {
 		if(p->timestamp > 0 && p->timestamp <= current_time) {
 			unsigned short uid = p->uid;
+			int delete_result;
+			int delete_errno;
+
 			syslog(LOG_INFO, "removing expired pinhole with uid=%hu", uid);
 			p = p->entries.le_next;
-			if(delete_pinhole(uid) == 0)
+			errno = 0;
+			delete_result = delete_pinhole(uid);
+			/* A missing rule is already closed; its stale record was released. */
+			if (delete_result == 0 || delete_result == -2) {
 				n++;
-			else
-				break;
+			} else {
+				delete_errno = errno ? errno : EIO;
+				if (!cleanup_failed)
+					cleanup_errno = delete_errno;
+				cleanup_failed = 1;
+				syslog(LOG_ERR,
+				       "failed to remove expired pinhole uid=%hu; retry scheduled: %s",
+				       uid, strerror(delete_errno));
+			}
 		} else {
 			if(p->timestamp > 0 && p->timestamp < min_ts)
 				min_ts = p->timestamp;
 			p = p->entries.le_next;
 		}
 	}
+	if (cleanup_failed)
+		min_ts = miniupnpd_redirect_cleanup_retry_timestamp(
+			current_time, min_ts == UINT_MAX ? 0 : min_ts);
 	if(next_timestamp && (min_ts != UINT_MAX))
 		*next_timestamp = min_ts;
+	if (cleanup_failed)
+		errno = cleanup_errno;
 	return n;
 }
 
