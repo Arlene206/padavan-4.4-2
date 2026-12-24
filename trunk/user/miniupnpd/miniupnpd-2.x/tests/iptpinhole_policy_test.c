@@ -413,6 +413,79 @@ test_ipv6_format_rejects_short_or_invalid_capacity_without_writing(void)
 }
 
 
+struct test_xt_tcp_payload {
+	unsigned short spts[2];
+	unsigned short dpts[2];
+	unsigned char option;
+	unsigned char flags_mask;
+	unsigned char flags_compare;
+	unsigned char inverse_flags;
+};
+
+struct test_xt_udp_payload {
+	unsigned short spts[2];
+	unsigned short dpts[2];
+	unsigned char inverse_flags;
+};
+
+static void
+test_protocol_specific_kernel_match_payload_sizes(void)
+{
+	size_t selected = 0;
+
+	assert(sizeof(struct test_xt_tcp_payload) >
+	       sizeof(struct test_xt_udp_payload));
+	assert(miniupnpd_pinhole_match_data_size(
+		       IPPROTO_TCP, sizeof(struct test_xt_tcp_payload),
+		       sizeof(struct test_xt_udp_payload), &selected) == 0);
+	assert(selected == sizeof(struct test_xt_tcp_payload));
+
+	selected = 0;
+	assert(miniupnpd_pinhole_match_data_size(
+		       IPPROTO_UDP, sizeof(struct test_xt_tcp_payload),
+		       sizeof(struct test_xt_udp_payload), &selected) == 0);
+	assert(selected == sizeof(struct test_xt_udp_payload));
+
+	selected = 0;
+	assert(miniupnpd_pinhole_match_data_size(
+		       IPPROTO_UDPLITE, sizeof(struct test_xt_tcp_payload),
+		       sizeof(struct test_xt_udp_payload), &selected) == 0);
+	assert(selected == sizeof(struct test_xt_udp_payload));
+}
+
+static void
+test_invalid_match_protocol_preserves_size_output(void)
+{
+	size_t selected = 123;
+
+	errno = 0;
+	assert(miniupnpd_pinhole_match_data_size(
+		       IPPROTO_ICMP, sizeof(struct test_xt_tcp_payload),
+		       sizeof(struct test_xt_udp_payload), &selected) == -1);
+	assert(errno == EPROTONOSUPPORT);
+	assert(selected == 123);
+
+	errno = 0;
+	assert(miniupnpd_pinhole_match_data_size(
+		       IPPROTO_TCP, 0, sizeof(struct test_xt_udp_payload),
+		       &selected) == -1);
+	assert(errno == EINVAL);
+	assert(selected == 123);
+
+	errno = 0;
+	assert(miniupnpd_pinhole_match_data_size(
+		       IPPROTO_TCP, sizeof(struct test_xt_tcp_payload), 0,
+		       &selected) == -1);
+	assert(errno == EINVAL);
+	assert(selected == 123);
+
+	errno = 0;
+	assert(miniupnpd_pinhole_match_data_size(
+		       IPPROTO_TCP, sizeof(struct test_xt_tcp_payload),
+		       sizeof(struct test_xt_udp_payload), NULL) == -1);
+	assert(errno == EINVAL);
+}
+
 static void
 test_pinhole_counter_defaults(void)
 {
@@ -450,7 +523,9 @@ main(void)
 	test_description_copy_rejects_null_arguments();
 		test_ipv6_format_uses_exact_required_capacity();
 	test_ipv6_format_rejects_short_or_invalid_capacity_without_writing();
-test_pinhole_counter_defaults();
+test_protocol_specific_kernel_match_payload_sizes();
+	test_invalid_match_protocol_preserves_size_output();
+	test_pinhole_counter_defaults();
 	puts("MiniUPnP IPv6 pinhole and counter policy: PASS");
 	return 0;
 }

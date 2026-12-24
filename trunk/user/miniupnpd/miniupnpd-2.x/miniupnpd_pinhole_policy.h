@@ -216,4 +216,31 @@ miniupnpd_pinhole_interface_matches(const char *rule_name,
 	       memcmp(rule_mask, saved_mask, capacity) == 0;
 }
 
+/* Select the payload size registered by the kernel for this protocol. */
+static inline int
+miniupnpd_pinhole_match_data_size(int proto, size_t tcp_size,
+                                  size_t udp_size, size_t *size_out)
+{
+	size_t selected_size;
+
+	if (!size_out || tcp_size == 0 || udp_size == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	switch (proto) {
+	case IPPROTO_TCP:
+		selected_size = tcp_size;
+		break;
+	case IPPROTO_UDP:
+	case IPPROTO_UDPLITE:
+		selected_size = udp_size;
+		break;
+	default:
+		errno = EPROTONOSUPPORT;
+		return -1;
+	}
+	*size_out = selected_size;
+	return 0;
+}
+
 #endif /* MINIUPNPD_PINHOLE_POLICY_H */

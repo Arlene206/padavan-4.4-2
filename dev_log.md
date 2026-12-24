@@ -1,3 +1,14 @@
+## 2026-12-23 — Fix IPv6 UDP/UDP-Lite pinhole match payload sizing
+
+- Exact main `960606bd586b45d4019295f04053c9001848bf94` completed MiniUPnP configuration regression `51494633515` successfully; all steps passed, including peer SNAT/DSCP compensation and TCP xtables flag matching. HTTPD auth, workflow-size, bounds, text-input, AI handoff and network/802.1x regressions also passed on that SHA.
+- A kernel/userspace ABI audit found `netfilter/iptpinhole.c:new_match()` allocated and advertised `XT_ALIGN(sizeof(struct ip6t_tcp))` for every protocol, including UDP and UDP-Lite. The in-tree Linux 4.4 UAPI defines `struct xt_tcp` with TCP option/flag members, while `struct xt_udp` only has port ranges and inverse flags; registered kernel `udp`/`udplite` matches use `sizeof(struct xt_udp)`. Kernel `xt_check_match()` rejects userspace payload lengths that differ from the registered match size, so UDP/UDP-Lite IPv6 pinhole installation could fail with `EINVAL`.
+- Fix `new_match()` to size payloads by protocol, use `struct ip6t_tcp` only for TCP and `struct ip6t_udp` for UDP/UDP-Lite, and reject unsupported protocols before allocation. Add GNU89 regression cases for TCP-vs-UDP payload selection, UDP-Lite sharing the UDP layout, and invalid protocol/output preservation. Tie the source contract and sanitizer test to the production constructor.
+- Base main SHA: `4b663278ac5919cf804e0229ad3c64638643a76f`. The existing Makefile already declares the pinhole policy header dependency; no new build dependency is needed. Exact-SHA Actions are pending after commit creation.
+- Concurrent commit `4b663278ac5919cf804e0229ad3c64638643a76f` (PCP wildcard remote-host normalization) is preserved as this fix's parent.
+- No hardware router, MIPS firmware or TRX build is claimed.
+
+---
+
 ## 2026-12-23 — Repair MiniUPnP workflow path parity after xt_tcp update
 
 - Exact-SHA MiniUPnP configuration runs `51494114562` (head `e4d0cbf84858219db5631478b9179accef7095ff`) and `51494361471` (head `a80671ba2b94ddeff172737c553451af3b367e22`) both passed the C regressions and PEER SNAT/DSCP source check, then failed the embedded workflow-path contract at `<stdin>:804` (`push_filters.count(path + '"') == 1`).

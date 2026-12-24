@@ -284,18 +284,19 @@ static struct ip6t_entry_match *
 new_match(int proto, unsigned short sport, unsigned short dport)
 {
 	struct ip6t_entry_match *match;
-	struct ip6t_tcp *info;	/* TODO : use ip6t_udp if needed */
+	struct ip6t_tcp *tcp_info;
+	struct ip6t_udp *udp_info;
+	size_t info_size;
 	size_t size;
-	const char * name;
-	size =   XT_ALIGN(sizeof(struct ip6t_entry_match))
-	       + XT_ALIGN(sizeof(struct ip6t_tcp));
-	match = calloc(1, size);
-	if (!match) {
-		syslog(LOG_ERR, "new_match calloc() error");
+	const char *name;
+
+	if (miniupnpd_pinhole_match_data_size(
+		    proto, sizeof(struct ip6t_tcp), sizeof(struct ip6t_udp),
+		    &info_size) != 0) {
+		syslog(LOG_WARNING, "new_match: unsupported protocol %d", proto);
 		return NULL;
 	}
-	match->u.user.match_size = size;
-	switch(proto) {
+	switch (proto) {
 	case IPPROTO_TCP:
 		name = "tcp";
 		break;
@@ -306,22 +307,42 @@ new_match(int proto, unsigned short sport, unsigned short dport)
 		name = "udplite";
 		break;
 	default:
-		name = NULL;
+		errno = EPROTONOSUPPORT;
+		return NULL;
 	}
-	if(name)
-		strncpy(match->u.user.name, name, sizeof(match->u.user.name));
-	else
-		syslog(LOG_WARNING, "no name for protocol %d", proto);
-	info = (struct ip6t_tcp *)match->data;
-	if(sport) {
-		info->spts[0] = sport;	/* specified source port */
-		info->spts[1] = sport;
+
+	size = XT_ALIGN(sizeof(struct ip6t_entry_match)) + XT_ALIGN(info_size);
+	match = calloc(1, size);
+	if (!match) {
+		syslog(LOG_ERR, "new_match calloc() error");
+		return NULL;
+	}
+	match->u.user.match_size = size;
+	strncpy(match->u.user.name, name, sizeof(match->u.user.name));
+
+	if (proto == IPPROTO_TCP) {
+		tcp_info = (struct ip6t_tcp *)match->data;
+		if (sport) {
+			tcp_info->spts[0] = sport;
+			tcp_info->spts[1] = sport;
+		} else {
+			tcp_info->spts[0] = 0;
+			tcp_info->spts[1] = 0xFFFF;
+		}
+		tcp_info->dpts[0] = dport;
+		tcp_info->dpts[1] = dport;
 	} else {
-		info->spts[0] = 0;		/* all source ports */
-		info->spts[1] = 0xFFFF;
+		udp_info = (struct ip6t_udp *)match->data;
+		if (sport) {
+			udp_info->spts[0] = sport;
+			udp_info->spts[1] = sport;
+		} else {
+			udp_info->spts[0] = 0;
+			udp_info->spts[1] = 0xFFFF;
+		}
+		udp_info->dpts[0] = dport;
+		udp_info->dpts[1] = dport;
 	}
-	info->dpts[0] = dport;	/* specified destination port */
-	info->dpts[1] = dport;
 	return match;
 }
 

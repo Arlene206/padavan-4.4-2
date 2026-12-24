@@ -128,6 +128,16 @@ assert "IN6_IS_ADDR_UNSPECIFIED(&record->saddr)" in BUILD_COMPACT
 APPEND_BODY = function_body(
     BACKEND_TEXT, "static int\nappend_pinhole_rule(")
 APPEND_COMPACT = " ".join(APPEND_BODY.split())
+MATCH_BODY = function_body(BACKEND_TEXT, "new_match(int proto")
+MATCH_COMPACT = " ".join(MATCH_BODY.split())
+assert "miniupnpd_pinhole_match_data_size(" in MATCH_COMPACT
+assert "sizeof(struct ip6t_tcp)" in MATCH_COMPACT
+assert "sizeof(struct ip6t_udp)" in MATCH_COMPACT
+assert "XT_ALIGN(info_size)" in MATCH_COMPACT
+assert "struct ip6t_udp *udp_info;" in MATCH_COMPACT
+assert "udp_info = (struct ip6t_udp *)match->data;" in MATCH_COMPACT
+assert "tcp_info = (struct ip6t_tcp *)match->data;" in MATCH_COMPACT
+assert "if (proto == IPPROTO_TCP)" in MATCH_COMPACT
 assert "build_pinhole_rule_entry(record)" in APPEND_COMPACT
 assert "ip6tc_init_verify_append(" in APPEND_COMPACT
 
