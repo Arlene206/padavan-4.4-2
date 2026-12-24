@@ -25,7 +25,7 @@
   - Process run 51686480159 failed at an earlier test harness missing the /sbin/optware_lifecycle_lock.sh test mapping; later test commits address that.
 - No local checkout, local shell/test/build, firmware build, router execution, or physical hardware validation was performed.
 
-## Next session — first tasks
+## Exact first action for the next GPT
 
 1. Poll the new exact-head Process lifecycle workflow triggered by this checker correction. If it still fails, fetch the failed job log and fix only the causal issue. The K95 dispatcher shell regression already passed on 8e6835b; the unresolved gate was the Python source checker.
 2. Poll docs workflow 51687248289 for 90522d1 and confirm the compact handoff passes the 64 KiB guard.
@@ -50,7 +50,7 @@ For each logical slice, create all changed blobs, one complete Git tree, and one
 
 ## Mandatory handoff checkpoint
 
-Inspect live main, frozen backup, and exact-head Actions before context exhaustion. Record state changes from PENDING to PASS/FAIL. The checkpoint is mandatory; a document edit is conditional. Do not create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Inspect live main, frozen backup, and exact-head Actions before context exhaustion. Record state changes from PENDING to PASS/FAIL. The checkpoint is mandatory; a document edit is conditional. Do not create a no-op commit.
 
 # Cross-session execution mandate
 

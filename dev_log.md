@@ -1,3 +1,8 @@
+## 2026-12-24 — Restore exact mandatory handoff headings required by CI
+
+- The compact handoff reduced SESSION_HANDOFF.md below the 64 KiB size cap, but the first exact-head docs run (51687248289 on 90522d1) then failed because its shortened next-task heading did not match the validator's required "## Exact first action for the next GPT".
+- Restored that exact heading and the validator's mandatory-checkpoint sentence without reintroducing duplicated historical text.
+
 ## 2026-12-24 — Repair Optware lifecycle static checker syntax and source boundaries
 
 - Exact process run 51687036990 on 8e6835b confirms the K95 entrypoint dispatch regression passed, along with the Optware lock and startup/teardown shell tests. The step then failed when Python parsed scripts/check_optware_lifecycle_lock.py: a malformed quoted token at line 425 caused SyntaxError.
