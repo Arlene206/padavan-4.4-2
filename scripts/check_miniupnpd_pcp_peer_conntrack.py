@@ -111,11 +111,19 @@ for flowp_local in ("int flowp_up_added = 0;", "int flowp_down_added = 0;", "int
 family_guard = peer.index(
     "if (intip.ss_family != AF_INET || peerip.ss_family != AF_INET)"
 )
-address_guard = peer.index("miniupnpd_pcp_peer_ipv4_address_is_usable(")
+internal_address_guard = peer.index(
+    "miniupnpd_pcp_peer_ipv4_address_is_usable(", family_guard
+)
+remote_address_guard = peer.index(
+    "miniupnpd_pcp_peer_ipv4_address_is_usable(", internal_address_guard + 1
+)
 lookup = peer.index("conntrack_result = get_nat_ext_addr(")
-assert family_guard < address_guard < lookup
-assert "errno = EINVAL;" in peer[address_guard:lookup]
-assert "return PCP_ERR_MALFORMED_REQUEST;" in peer[address_guard:lookup]
+assert family_guard < internal_address_guard < remote_address_guard < lookup
+assert "internal address" in peer[internal_address_guard:remote_address_guard]
+assert "remote peer address" in peer[remote_address_guard:lookup]
+assert "errno = EINVAL;" in peer[internal_address_guard:lookup]
+assert peer[internal_address_guard:lookup].count("return PCP_ERR_MALFORMED_REQUEST;") == 2
+assert "test_non_unicast_internal_address_is_rejected_before_nat_mutation();" in endpoint_runner
 assert "test_non_unicast_remote_peer_is_rejected_before_nat_mutation();" in endpoint_runner
 error_guard = peer.index("if (conntrack_result < 0)", lookup)
 reuse = peer.index("if (conntrack_result == 1)", error_guard)

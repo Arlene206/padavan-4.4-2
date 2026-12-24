@@ -818,6 +818,22 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 		return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
 	}
 	/*
+	 * The PEER NAT backend emits exact IPv4 source/destination matches.
+	 * Reject non-unicast endpoints before conntrack or any firewall mutation.
+	 */
+	if (!miniupnpd_pcp_peer_ipv4_address_is_usable(
+		    ((struct sockaddr_in *)&intip)->sin_addr.s_addr)) {
+		syslog(LOG_ERR, "PCP PEER: invalid IPv4 internal address");
+		errno = EINVAL;
+		return PCP_ERR_MALFORMED_REQUEST;
+	}
+	if (!miniupnpd_pcp_peer_ipv4_address_is_usable(
+		    ((struct sockaddr_in *)&peerip)->sin_addr.s_addr)) {
+		syslog(LOG_ERR, "PCP PEER: invalid IPv4 remote peer address");
+		errno = EINVAL;
+		return PCP_ERR_MALFORMED_REQUEST;
+	}
+	/*
 	 * Do not create an exact /32 SNAT tuple for a non-unicast destination.
 	 * This follows the destination validation guidance in RFC 6887 section
 	 * 12.3 and prevents meaningless PEER state such as 0.0.0.0 or loopback.

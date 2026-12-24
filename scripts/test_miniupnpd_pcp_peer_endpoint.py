@@ -384,6 +384,40 @@ static void init_validation_info(pcp_info_t *info,
 }
 
 static void
+test_non_unicast_internal_address_is_rejected_before_nat_mutation(void)
+{
+	static const char *const invalid_addresses[] = {
+		"0.0.0.0",
+		"0.1.2.3",
+		"127.0.0.1",
+		"224.0.0.1",
+		"255.255.255.255",
+		"240.0.0.1"
+	};
+	struct in6_addr internal, peer, suggested;
+	pcp_info_t info;
+	size_t i;
+
+	set_v4mapped(&peer, "198.51.100.6");
+	set_v4mapped(&suggested, "203.0.113.77");
+	for (i = 0; i < sizeof(invalid_addresses) / sizeof(invalid_addresses[0]); i++) {
+		set_v4mapped(&internal, invalid_addresses[i]);
+		init_info(&info, &internal, &peer, &suggested, 32081);
+		info.flowp_present = 1;
+		info.dscp_up = 24;
+		info.dscp_down = 46;
+		reset_mocks();
+		errno = 0;
+		assert(CreatePCPPeer_NAT(&info) == PCP_ERR_MALFORMED_REQUEST);
+		assert(errno == EINVAL);
+		assert(mock_conntrack_calls == 0);
+		assert(mock_dscp_add_calls == 0);
+		assert(mock_add_calls == 0);
+		assert(mock_rollback_calls == 0);
+	}
+}
+
+static void
 test_non_unicast_remote_peer_is_rejected_before_nat_mutation(void)
 {
 	static const char *const invalid_peers[] = {
@@ -1147,6 +1181,7 @@ int main(void)
     test_flowp_upstream_failure_does_not_remove_preexisting_rules();
     test_flowp_snat_failure_rolls_back_both_directions();
     test_flowp_rollback_failure_preserves_original_errno();
+    test_non_unicast_internal_address_is_rejected_before_nat_mutation();
     test_non_unicast_remote_peer_is_rejected_before_nat_mutation();
     test_peer_zero_lifetime_rejects_before_flowp_mutation();
     test_flowp_state_does_not_leak_between_requests();
