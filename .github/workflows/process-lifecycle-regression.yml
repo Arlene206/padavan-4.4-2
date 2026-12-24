@@ -2556,8 +2556,8 @@ jobs:
           assert "firmware_update_snapshot_usb_printer_service(snapshot)" in snapshot
           usb_source = Path("trunk/user/rc/src/services_usb.c").read_text()
           printer_snapshot = usb_source.split(
-              "int\\nusb_printer_daemon_group_presence_status(int *presence_out)", 1
-          )[1].split("\\n\\nint\\nstop_usb_printer_spoolers", 1)[0]
+              "int\nusb_printer_daemon_group_presence_status(int *presence_out)", 1
+          )[1].split("\n\nint\nstop_usb_printer_spoolers", 1)[0]
           assert all(name in printer_snapshot for name in (
               '"u2ec"', '"lpd"', '"p910nd"',
               '"p9100d"', '"p9101d"', '"p9102d"', '"p9103d"',
