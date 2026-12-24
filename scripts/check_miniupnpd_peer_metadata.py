@@ -2,6 +2,7 @@
 """Check PCP PEER sidecars are isolated by the full translated flow key."""
 
 from pathlib import Path
+import re
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -9,11 +10,17 @@ BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
 
 
 def function_body(source: str, name: str) -> str:
-    marker = name + "("
-    start = source.find(marker)
-    if start < 0:
+    # Require a return-type declaration so calls in the newly added PEER
+    # startup-cleanup helper are not mistaken for the target function body.
+    declaration = re.compile(
+        r"(?m)^[ \\t]*(?:static[ \\t]+)?(?:int|void)[ \\t]*\\n?[ \\t]*"
+        + re.escape(name) + r"[ \\t]*\\("
+    )
+    match = declaration.search(source)
+    if match is None:
         raise AssertionError("missing function " + name)
-    brace = source.find("{", start)
+    start = match.start()
+    brace = source.find("{", match.end())
     if brace < 0:
         raise AssertionError("missing body for " + name)
     depth = 0

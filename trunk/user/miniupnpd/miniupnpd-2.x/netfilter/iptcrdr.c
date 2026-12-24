@@ -715,9 +715,8 @@ get_peer_rule_by_index(int index,
 				peer_internal_port = info->spts[0];
 				peer_remote_port = info->dpts[0];
 				has_non_port_constraints =
-					miniupnpd_tcp_match_has_non_port_constraints(
-						info->option, info->flg_mask,
-						info->flg_cmp, info->invflags) ||
+					(info->option != 0 || info->flg_mask != 0 ||
+					 info->flg_cmp != 0 || info->invflags != 0) ||
 					info->spts[0] != info->spts[1] ||
 					info->dpts[0] != info->dpts[1];
 			} else {
