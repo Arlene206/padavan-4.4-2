@@ -21,6 +21,9 @@ C_PRELUDE = r"""
 #include <string.h>
 #include <syslog.h>
 #include "miniupnpd_pinhole_policy.h"
+#define miniupnpd_redirect_query_is_backend_error miniupnpd_test_redirect_query_is_backend_error
+#include "miniupnpd_redirect_query_policy.h"
+#undef miniupnpd_redirect_query_is_backend_error
 
 #define ENABLE_UPNPPINHOLE 1
 #define PCP_SUCCESS 0
