@@ -399,6 +399,115 @@ test_cancel_rejects_invalid_arguments(void)
 	return 0;
 }
 
+
+static pid_t
+real_getpgid(pid_t child_pid, void *context)
+{
+	(void)context;
+	return getpgid(child_pid);
+}
+
+static int
+real_kill(pid_t target, int signal_number, void *context)
+{
+	(void)context;
+	return kill(target, signal_number);
+}
+
+static pid_t
+real_waitpid(pid_t child_pid, int *status, int options, void *context)
+{
+	(void)context;
+	return waitpid(child_pid, status, options);
+}
+
+/* Exercise the same getpgid/kill/waitpid adapters used by production _eval(). */
+static int
+test_cancel_private_group_with_real_child(void)
+{
+	int ready_pipe[2];
+	char ready = ' ';
+	sigset_t blocked, original_mask;
+	pid_t child, waited;
+	int status = 0;
+
+	CHECK(sigemptyset(&blocked) == 0);
+	CHECK(sigaddset(&blocked, SIGCHLD) == 0);
+	CHECK(sigprocmask(SIG_BLOCK, &blocked, &original_mask) == 0);
+	CHECK(pipe(ready_pipe) == 0);
+	child = fork();
+	CHECK(child >= 0);
+	if (child == 0) {
+		sigset_t empty;
+
+		close(ready_pipe[0]);
+		sigemptyset(&empty);
+		sigprocmask(SIG_SETMASK, &empty, NULL);
+		if (setsid() < 0)
+			_exit(90);
+		if (write(ready_pipe[1], "R", 1) != 1)
+			_exit(91);
+		close(ready_pipe[1]);
+		for (;;)
+			pause();
+	}
+	close(ready_pipe[1]);
+	do {
+		waited = read(ready_pipe[0], &ready, 1);
+	} while (waited < 0 && errno == EINTR);
+	close(ready_pipe[0]);
+	CHECK(waited == 1 && ready == 'R');
+	CHECK(getpgid(child) == child);
+
+	CHECK(shutils_sync_wait_cancel_child_with_ops(
+		      child, &status, real_getpgid, real_kill,
+		      real_waitpid, NULL) == 0);
+	CHECK(WIFSIGNALED(status));
+	CHECK(WTERMSIG(status) == SIGKILL);
+	CHECK(sigprocmask(SIG_SETMASK, &original_mask, NULL) == 0);
+	return 0;
+}
+
+static int
+test_cancel_nonleader_with_real_child(void)
+{
+	int ready_pipe[2];
+	char ready = ' ';
+	sigset_t blocked, original_mask;
+	pid_t child, waited;
+	int status = 0;
+
+	CHECK(sigemptyset(&blocked) == 0);
+	CHECK(sigaddset(&blocked, SIGCHLD) == 0);
+	CHECK(sigprocmask(SIG_BLOCK, &blocked, &original_mask) == 0);
+	CHECK(pipe(ready_pipe) == 0);
+	child = fork();
+	CHECK(child >= 0);
+	if (child == 0) {
+		close(ready_pipe[0]);
+		if (write(ready_pipe[1], "R", 1) != 1)
+			_exit(92);
+		close(ready_pipe[1]);
+		for (;;)
+			pause();
+	}
+	close(ready_pipe[1]);
+	do {
+		waited = read(ready_pipe[0], &ready, 1);
+	} while (waited < 0 && errno == EINTR);
+	close(ready_pipe[0]);
+	CHECK(waited == 1 && ready == 'R');
+	CHECK(getpgid(child) != child);
+
+	CHECK(shutils_sync_wait_cancel_child_with_ops(
+		      child, &status, real_getpgid, real_kill,
+		      real_waitpid, NULL) == 0);
+	CHECK(WIFSIGNALED(status));
+	CHECK(WTERMSIG(status) == SIGKILL);
+	CHECK(sigprocmask(SIG_SETMASK, &original_mask, NULL) == 0);
+	return 0;
+}
+
 int
 main(void)
 {
@@ -412,6 +521,8 @@ main(void)
 	assert(test_cancel_retries_exact_reap_after_eintr() == 0);
 	assert(test_cancel_reports_signal_failure_without_waiting() == 0);
 	assert(test_cancel_rejects_invalid_arguments() == 0);
+	assert(test_cancel_private_group_with_real_child() == 0);
+	assert(test_cancel_nonleader_with_real_child() == 0);
 	puts("synchronous _eval wait cleanup regression: PASS");
 	return 0;
 }

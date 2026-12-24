@@ -78,6 +78,8 @@ try:
         "test_cancel_retries_exact_reap_after_eintr",
         "test_cancel_reports_signal_failure_without_waiting",
         "test_cancel_rejects_invalid_arguments",
+        "test_cancel_private_group_with_real_child",
+        "test_cancel_nonleader_with_real_child",
         "synchronous _eval wait cleanup regression: PASS",
     ):
         assert marker in sync_test, f"missing synchronous wait cleanup case: {marker}"
