@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero process generations in AliDDNS keeper identity
+
+- `aliddns_keeper_read_start_time()` treated a zero-only field 22 as a valid decimal generation. The keeper PID matcher and group shutdown path depend on this reader before signalling, so the private parser bypassed the shared process inventory's zero-generation rule.
+- Require at least one nonzero digit in the procfs start_time token. Add a fake procfs keeper record proving the reader returns UNKNOWN (status 2) for an otherwise well-formed zero-generation stat line.
+- Exact-SHA broad process-lifecycle regression includes the AliDDNS keeper lifecycle test.
+- Parent main `2b86b0f5b09a4f861a04492b0084131821487b14`.
+
+---
+
 ## 2026-12-24 — Reject zero process generations in AdGuardHome procfs snapshots
 
 - `adg_read_process_snapshot()` accepted a decimal-only field 22, including zero. Its PID/start-time snapshot is the foundation for AdGuardHome's exact executable/argv validation and TERM/KILL gates, so a zero-generation task could be represented as a reusable identity token.

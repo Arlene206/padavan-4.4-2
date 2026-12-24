@@ -65,6 +65,24 @@ extract_function "aliddns_stop_keeper() {"
 extract_function "aliddns_close () {"
 . "$FUNCTIONS"
 
+# A numeric zero is not a Linux process start_time generation. The keeper
+# identity reader must preserve UNKNOWN so this record cannot reach signal gates.
+ALIDDNS_ZERO_PROC_ROOT="$TEST_DIR/proc-zero-start"
+mkdir -p "$ALIDDNS_ZERO_PROC_ROOT/432"
+printf '%s\n' '432 (aliddns keeper) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 0' \
+  > "$ALIDDNS_ZERO_PROC_ROOT/432/stat"
+if aliddns_keeper_read_start_time 432 "$ALIDDNS_ZERO_PROC_ROOT" >/dev/null 2>&1; then
+	echo "AliDDNS accepted a zero process start_time generation" >&2
+	exit 1
+else
+	zero_start_status=$?
+fi
+[ "$zero_start_status" -eq 2 ] || {
+	echo "AliDDNS zero process start_time returned $zero_start_status instead of UNKNOWN" >&2
+	exit 1
+}
+echo "AliDDNS zero process start_time fails closed: PASS"
+
 expect_interval() {
 	interval_input="$1"
 	interval_expected="$2"
