@@ -262,6 +262,7 @@ LAUNCHER
 
         if [ "$service_name" = "Aria2" ]; then
             cp "$PL_START_CALLS" "$tmp/aria2-launches-before-permissions"
+            cp "$PL_READY_CALLS" "$tmp/aria2-readiness-before-permissions"
             config_mode=$(/usr/bin/stat -c '%a' "$DIR_CONF/aria2.conf") ||
                 fail "Aria2 config file mode could not be inspected"
             session_mode=$(/usr/bin/stat -c '%a' "$DIR_CONF/incomplete.lst") ||
@@ -316,6 +317,7 @@ CONF
             ( umask 077; : > "$DIR_CONF/incomplete.lst" ) ||
                 fail "could not restore a regular Aria2 session file"
             cp "$tmp/aria2-launches-before-permissions" "$PL_START_CALLS"
+            cp "$tmp/aria2-readiness-before-permissions" "$PL_READY_CALLS"
         fi
 
         if [ "$service_name" = "transmission-daemon" ]; then
@@ -327,6 +329,7 @@ CONF
             # Existing installs are hardened before the daemon can write
             # settings.json or resume metadata using its default umask 022.
             cp "$PL_START_CALLS" "$tmp/transmission-launches-before-permissions"
+            cp "$PL_READY_CALLS" "$tmp/transmission-readiness-before-permissions"
             chmod 755 "$DIR_CONF"
             PL_START_STATUS=0
             PL_TEST_STATE=1
@@ -352,6 +355,7 @@ CONF
             rm -f "$DIR_CONF"
             mv "$tmp/transmission-config-real" "$DIR_CONF"
             cp "$tmp/transmission-launches-before-permissions" "$PL_START_CALLS"
+            cp "$tmp/transmission-readiness-before-permissions" "$PL_READY_CALLS"
         fi
 
         PL_START_STATUS=23

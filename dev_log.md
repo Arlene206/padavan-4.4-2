@@ -1,3 +1,10 @@
+## 2026-12-25 05:52 CST (UTC+8) — Preserve Optware readiness-call fixture counts
+
+- Base SHA: `3dbfd86eacf13aebfdae91e9d6db676da7192ae8`; test-only correction for the Aria2 and Transmission config privacy regressions.
+- Exact-head process lifecycle run `51668755967` reached the end of the Aria2 permission/symlink cases, then failed an existing assertion that counts readiness-helper calls. The new hardening test correctly invokes one extra successful start; the fixture preserved the launch-call log but initially forgot the matching readiness-call log. It now snapshots and restores both records for both daemon tests, keeping the original "three readiness checks" assertion independent of the added security exercise.
+- No production code changed. The next exact-head process lifecycle run must validate both private-file and private-directory changes together.
+- Next: inspect process lifecycle and XY-C1 Actions for this repair SHA; triage any remaining test failure before continuing the service audit.
+
 ## 2026-12-25 05:49 CST (UTC+8) — Restrict Transmission config metadata
 
 - Base SHA: `0e366a363b85d442f35ea4824b22c648b083aff2`; one atomic change updates the Transmission Optware launcher, combined Optware start regression and this log.
