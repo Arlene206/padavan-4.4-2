@@ -1837,14 +1837,22 @@ ordered(client_openvpn_stop,["openvpn_stop_pidfile_process(CLIENT_PID_FILE)",
     "config_file_unlink_staged(vpnc_scr)"],"OpenVPN client checked stop")
 require("openvpn_process_stop_parse_pid" in openvpn_stop_policy and
         "openvpn_process_stop_result" in openvpn_stop_policy and
-        "PROCESS_PRESENCE_UNKNOWN" not in openvpn_stop_policy,
-        "OpenVPN stop policy must keep numeric parsing and fail-closed state contract")
+        "openvpn_process_stop_missing_pidfile_presence" in openvpn_stop_policy and
+        "inventory_presence == PROCESS_PRESENCE_ABSENT" in openvpn_stop_policy and
+        "inventory_presence == PROCESS_PRESENCE_RUNNING" in openvpn_stop_policy and
+        "errno = EAGAIN;" in openvpn_stop_policy,
+        "OpenVPN stop policy must keep numeric parsing and fail-closed PID-file authority contract")
 require('expect_pid("4242\\n", 5, (pid_t)4242)' in openvpn_stop_test and
         "PROCESS_PRESENCE_UNKNOWN" in openvpn_stop_test and
         "ETIMEDOUT" not in openvpn_stop_test,
         "OpenVPN stop policy regression missing numeric/UNKNOWN cases")
 require("openvpn_process_stop_result(PROCESS_PRESENCE_RUNNING, 0) == -1" in openvpn_stop_test,
         "OpenVPN RUNNING state must not satisfy stop postcondition")
+require("openvpn_process_stop_missing_pidfile_presence" in openvpn_stop_test and
+        "PROCESS_PRESENCE_ABSENT, 0" in openvpn_stop_test and
+        "PROCESS_PRESENCE_RUNNING, 0" in openvpn_stop_test and
+        "PROCESS_PRESENCE_UNKNOWN, EACCES" in openvpn_stop_test,
+        "OpenVPN missing PID-file authority regression must distinguish complete absence from RUNNING/UNKNOWN")
 
 xy_workflow=read(".github/workflows/xy-c1-firmware-validation.yml")
 for path in ("trunk/user/rc/src/l2tp_config_file.h",
