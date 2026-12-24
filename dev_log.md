@@ -1,3 +1,12 @@
+## 2026-12-24 — Make ChinaDNS mock staging paths process-unique
+
+- The exact-SHA process-lifecycle workflow failed in the Shadowsocks suite while removing `$SS_PROC_ROOT/.4247.$.tmp`. The ChinaDNS test double had used a lone dollar sign (literal text, not the shell PID) in its procfs directory and two marker-file paths, so concurrent/retried child launchers could share staging objects while cleanup ran.
+- Use `$$` in all three temporary names and add static lifecycle assertions that lock in per-process uniqueness. The production service logic is unchanged.
+- The failure was observed on AliDDNS commit `c8e9ac25f6ccb8172e26a64edf8dd5239505279c`, process-lifecycle run `51556133901`, failed step "Validate Shadowsocks fail-closed process-group status".
+- Parent main `df8277b3e0b6ca84e854c98264348c9df291d577`; rerun the exact process-lifecycle workflow.
+ 
+---
+
 ## 2026-12-24 — Refresh cross-session handoff checkpoint
 
 - Captured the live main parent as `0d73d707e0369bb48bd6c4cf217b0f381908204f` and frozen backup as `72f4f157a084f8184b9597ca5bf334b8080e5807`; recorded the recent commit titles and exact-SHA workflow states in the new top-level continuation block of `SESSION_HANDOFF.md`.
