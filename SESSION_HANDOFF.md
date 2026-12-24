@@ -23,32 +23,26 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 
 ## Active task
 
-Verify the PCP MAP mismatch regressions committed in `f359dec170eb5c3817ed3b36e9709025e14619a1` (different internal IPv4 address and different protocol) on the exact CI SHA. The async-send state bug is fixed in `5ea74ded4912271899541eb71f8180a2ba9d73e4`, where both complete PCP PEER backend daemon builds and the strict state regression passed.
+The PCP MAP/PEER mismatch regressions from `f359dec170eb5c3817ed3b36e9709025e14619a1` pass on their exact SHA. The async-send retry-state fix in `5ea74ded4912271899541eb71f8180a2ba9d73e4` also passed its exact config and complete iptables/nftables daemon builds.
 
-Continue the native-build warning cleanup with three narrowly scoped corrections:
-- Mark the intentional ECreated → EConnecting switch fallthrough in `upnpevents_selectfds()` so GCC recognizes it.
-- Convert the validated nonnegative iptables target-offset deltas to `size_t` only after checking `target_offset <= next_offset`, removing sign-compare warnings without changing bounds.
-- Explicitly consume the iptables backend's unused `ifname` API argument with `(void)ifname;`; the full function has no interface-specific use.
-- Static source contracts retain these three decisions; the full iptables/nftables daemon build checks compilation.
+The current main `5299d4f74ad70df71405f96e3e97b9c56afb10a0` cleared the full iptables/nftables builds, but the config job failed only because the `(void)ifname;` warning suppression was inserted into the earlier `add_redirect_rule2()` implementation, where `UNUSED(ifname)` already exists, rather than into `update_portmapping()`. The existing source checker correctly caught that placement error.
+
+The immediate repair removes the redundant statement from `add_redirect_rule2()` and places it inside `update_portmapping()`, whose legacy iptables implementation does not otherwise consume `ifname`. Keep the checker assertion scoped to the extracted `update_portmapping()` function body.
 
 ## Verification boundary
 
-- Commit `5ea74ded4912271899541eb71f8180a2ba9d73e4`: exact config run `51522150289` PASS; its strict async-send state regression and full iptables/nftables PCP PEER daemon builds both passed. The XY-C1 run `51522150128` remained in progress at last read.
-- Commit `f359dec170eb5c3817ed3b36e9709025e14619a1`: config run `51522509298` was in progress at the last check, including both backend dependency setup and PCP MAP IPv6 integration; AI handoff `51522509376` PASS. HTTPD, network/lease and several smaller regressions were also still running. The new MAP address/protocol tests require this exact SHA's final config result.
+- Commit `5e## Verification boundary
 
-- Async-send repair SHA `5ea74ded4912271899541eb71f8180a2ba9d73e4`: strict C state regression passed in config job `159228262543`; config job subsequently reached the real PCP MAP IPv6 integration regression. Full iptables/nftables build job `159228263016`, nft callback `51522150033`, XY-C1 `51522150128`, HTTPD `51522150197`, and NVRAM `51522150058` were still in progress at last read. AI handoff `51522150041` PASS. Recheck final results; full daemon and firmware outcomes are not yet claimed.
-
-- Exact SHA `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`: config regression and complete iptables/nftables backend build PASS; both backends built the PCP PEER daemon executable. AI handoff, HTTPD, NVRAM, 802.1x and process lifecycle also PASS.
-- Exact SHA `a0a9716835ecb4507fe6f9a750ff2aaa94004cec`: SOAP const cursor, integer output-buffer sizing and dead-helper cleanup; config, nft callback, HTTPD and AI handoff PASS.
-- Exact SHA `4e0b5e6cf7a0ff3593d82d7cd9e84fd891939e65`: initialized rule-snapshot errno fallback; config run `51521437767` PASS.
-- Exact SHA `a22619a8d8def428963437181420d6425b224730`: NAT-PMP C90 declaration ordering; full exact-SHA config/backend result was not confirmed before newer pushes.
-- Concurrent docs checkpoint `ae12039844adee3c9fbf0c6bdd5cb1f4ac017e46`: NFQUEUE, network/lease, UDP, SSDP M-SEARCH, options, select, AI handoff and 802.1x jobs PASS; it changed handoff/log only.
-- Previous full build also reported upnpevents intentional fallthrough, iptables target-offset signedness and unused parameter, and deprecated libnftnl setters. Review these independently after the state fix is validated.
-- No current firmware/TRX artifact or physical router L4 validation is claimed. Earlier XY-C1 runs on ad9, a0, 4e and a226 still require exact-SHA final status checks.
+- Exact SHA `5299d4f74ad70df71405f96e3e97b9c56afb10a0`: complete PCP PEER iptables and nftables daemon build job PASS; both sequential backend builds completed. The MiniUPnP config job failed at source-contract step `Verify MiniUPnP NAT/filter update rollback`, with `assert "(void)ifname;" in body`: the suppression was in the wrong function, not a compiler or production runtime failure.
+- On the same SHA, event callback, select descriptor, event subscription, options parser, SSDP M-SEARCH, network/lease text, UDP framing, NFQUEUE framing, AI handoff, HTTPD, process lifecycle and 802.1x workflows PASS. XY-C1 run `51522844795` and NVRAM audit `51522844719` were still in progress at the latest read; inspect the final exact-SHA results independently.
+- Exact SHA `f359dec170eb5c3817ed3b36e9709025e14619a1`: PCP MAP different-address/different-protocol regression and the MiniUPnP config workflow PASS.
+- Exact SHA `5ea74ded4912271899541eb71f8180a2ba9d73e4`: async-send named enum regression plus complete iptables/nftables PCP PEER daemon builds PASS.
+- The last successful full backend build still reported libnftnl generic rule-setter deprecation warnings in `netfilter_nft/nftnlrdr_misc.c`; these are a separate compatibility cleanup and are not a build failure.
+- No physical-router L4 result is claimed. Firmware L3 may only be claimed if the exact SHA has successful Build, TRX verification and artifact upload steps.
 
 ## Exact first action for the next GPT
 
-Fetch live main. Inspect final exact-SHA Actions for the new PCP MAP mismatch tests, especially `51522509298`; read logs for actual failures. Verify the warning-cleanup commit's event callback, iptables peer/update source contracts, config regression and both complete backend daemon builds. Review remaining libnftnl deprecation diagnostics only if an API migration can be made compatibly with Padavan's supported versions. Verify XY-C1 separately by exact SHA and require Build, TRX verification and artifact upload.
+Fetch live main and inspect exact-SHA Actions for the ifname-placement correction. Confirm `Verify MiniUPnP NAT/filter update rollback`, all MiniUPnP config regressions, and both full iptables/nftables daemon builds pass. Check XY-C1 and NVRAM results for SHA `5299d4f`. Then decide whether modern typed libnftnl setters can be used without breaking the older target package API; make a separate compatibility-tested change only after checking the bundled libnftnl version and headers.
 
 ## Commit discipline
 

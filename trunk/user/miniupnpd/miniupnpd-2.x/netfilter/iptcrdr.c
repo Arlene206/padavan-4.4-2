@@ -312,8 +312,6 @@ add_redirect_rule2(const char * ifname,
 	int r;
 	struct rdr_desc * desc_entry;
 	UNUSED(ifname);
-
-	(void)ifname;
 	desc_entry = prepare_redirect_desc(eport, proto, desc, timestamp);
 	if(!desc_entry)
 		return -1;
@@ -2534,6 +2532,7 @@ update_portmapping(const char * ifname, unsigned short eport, int proto,
 	unsigned short old_iport = 0;
 	struct rdr_desc * desc_entry;
 
+	(void)ifname;
 	desc_entry = prepare_redirect_desc(eport, proto, desc, timestamp);
 	if(!desc_entry)
 		return -1;

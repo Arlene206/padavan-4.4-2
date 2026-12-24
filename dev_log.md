@@ -1,3 +1,12 @@
+## 2026-12-24 — Place iptables ifname suppression in the intended function
+
+- Exact SHA `5299d4f74ad70df71405f96e3e97b9c56afb10a0`: complete PCP PEER iptables and nftables daemon builds PASS, but config regression failed at `scripts/check_miniupnpd_iptcrdr_update.py` because `(void)ifname;` was accidentally inserted in the preceding `add_redirect_rule2()` body, which already has `UNUSED(ifname)`, rather than in `update_portmapping()`.
+- The source contract correctly detected this misplacement. Remove the redundant cast from `add_redirect_rule2()` and put it at the start of the iptables `update_portmapping()` function. The function has no other use of its legacy interface argument; this is warning-only and does not alter firewall rule selection.
+- Keep the checker assertion against the actual extracted `update_portmapping()` body; exact-SHA config and both backend builds must confirm this correction.
+- Other 5299 checks (event callback, select, event subscription, options, SSDP, UDP, NFQUEUE, HTTPD, AI handoff, network/lease, process and 802.1x) were green; XY-C1 and NVRAM were still running at last inspection.
+
+---
+
 ## 2026-12-24 — Clarify MiniUPnP fallthrough and iptables bounds warnings
 
 - Parent main: `f359dec170eb5c3817ed3b36e9709025e14619a1`. Exact SHA `5ea74ded4912271899541eb71f8180a2ba9d73e4` passed both the strict async-send enum regression and the complete iptables/nftables PCP PEER daemon builds. The follow-up PCP MAP non-match cases were committed on `f359dec170eb5c3817ed3b36e9709025e14619a1`; its config run `51522509298` was still running through MAP IPv6 integration and backend setup.
