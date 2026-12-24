@@ -1,4 +1,42 @@
 # SESSION HANDOFF — Padavan 4.4 maintenance
+Updated: 2026-12-24
+
+## Latest checkpoint — USB printer startup status-policy integration
+
+- Main at checkpoint entry: `dcd13f027fad5125a10c22395183f7914eb68c8a`.
+- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read only; not modified).
+- Latest task commit in this session: `238b5ca8edd09bf270e6f1ef8f820ef91eaa67be` — `fix(usb): use shared printer startup status policy`.
+- The USB printer startup path now maps `PROCESS_PRESENCE_START_NEW/NOTIFY/ABORT` through `process_presence_start_status_for_action()`. It preserves the shared policy's errno/EIO behavior for ABORT and returns the shared status for NOTIFY, rather than duplicating a hard-coded EIO/zero mapping. The NEW launch path and bounded transient-EAGAIN preflight remain unchanged.
+- This closes the storage-hotplug source-contract mismatch identified on the prior USB printer startup slice. The shared status-policy regression already exercises NEW launch-status passthrough, NOTIFY success, ABORT errno preservation, zero/negative errno fallback, and invalid action handling.
+- Exact push Actions for task SHA `238b5ca8edd09bf270e6f1ef8f820ef91eaa67be` at handoff creation:
+  - XY-C1 Firmware Validation: in_progress (run 51635132348)
+  - MiniUPnP SSDP M-SEARCH header bounds regression: completed/success (run 51635132417)
+  - MiniUPnP UDP datagram receive framing regression: completed/success (run 51635132530)
+  - AI handoff documentation contract: completed/cancelled (run 51635132396)
+  - NVRAM transaction boundary audit: in_progress (run 51635132340)
+  - USB modem WDM/NDIS physical identity stability: completed/failure (run 51635132414)
+  - Service lifecycle ESRCH race regression: completed/success (run 51635132404)
+  - 802.1x event-loop, descriptor and RADIUS safety: completed/success (run 51635132483)
+  - MiniUPnP NFQUEUE SSDP packet framing regression: completed/success (run 51635132354)
+  - MiniUPnP select descriptor bounds regression: completed/success (run 51635132362)
+  - MiniUPnP network and lease text input safety: completed/success (run 51635132397)
+  - AP/router mode checked-consumer regression: completed/success (run 51635132475)
+  - Process inventory and lifecycle fail-closed regression: in_progress (run 51635132482)
+  - Process lifecycle inventory - 238b5ca8edd09bf270e6f1ef8f820ef91eaa67be: completed/success (run 51635132364)
+  - HTTPD Authentication and Security Regression: completed/success (run 51635132357)
+  - MiniUPnP options parser whitespace and pointer safety: completed/success (run 51635132448)
+  - USB storage hotplug stability regression: completed/failure (run 51635132431)
+- Do not infer router/hardware validation from host regressions. No physical-router L4 claim is made.
+
+## First task for the next session
+
+1. Re-read the current `main` ref and exact-head Actions for `238b5ca8edd09bf270e6f1ef8f820ef91eaa67be` (plus any commits after it). The task commit may have been followed by concurrent rotator commits; do not reset or rewrite them.
+2. Poll the `storage-hotplug-stability` workflow and `process-lifecycle-regression` for the exact production SHA. If either fails, inspect the failing job log and fix the underlying source/test contract with a new atomic commit; do not simply weaken the checker.
+3. Confirm XY-C1 Build, TRX verification and artifact upload separately before any L3 statement. Host-only tests do not establish L4 router behavior.
+4. Continue from the open lifecycle defects in the roadmap; avoid re-auditing completed fixes and leave the frozen backup ref untouched.
+
+---
+
 
 Updated: 2026-12-24
 
