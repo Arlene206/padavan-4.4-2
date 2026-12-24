@@ -406,7 +406,7 @@ require("TEST_PIDOF_MODE=only-zombie" in test and
         "same-binary process owned by another UID" in test and
         "foreign UID caused a signal" in test and
         "foreign UID process allowed a duplicate daemon launch" in test and
-        "for TEST_PROC_STAT_MODE in inaccessible malformed; do" in test and
+        "for TEST_PROC_STAT_MODE in inaccessible malformed zero; do" in test and
         "TEST_PROC_STAT_MODE=changing" in test and
         "PID generation changed during identity validation" in test and
         "TEST_PROC_STAT_MODE=reused" in test and

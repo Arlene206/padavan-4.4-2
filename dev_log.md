@@ -1,3 +1,10 @@
+## 2026-12-24 — Keep AliyunDrive source checker aligned with zero-start-time matrix
+
+- The lifecycle test now includes the zero-only procfs generation case alongside inaccessible and malformed stat records. Align the Python source-contract checker with the expanded matrix so a strict test-list assertion cannot regress the new case.
+- Parent main `63b4a1b3efc6ee52c160035eaf25b2d5af7e8089`.
+
+---
+
 ## 2026-12-24 — Reject zero-generation AliyunDrive WebDAV process identities
 
 - `ald_read_pid_starttime()` accepted field 22 after decimal validation alone, so a zero-only value could be stored as a PID/starttime identity for the daemon inventory used before TERM/KILL.
