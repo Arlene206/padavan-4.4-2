@@ -41,7 +41,7 @@ assert "close(m_pty)" in rollback and "close(s_pty)" in rollback
 assert "free(sl)" in rollback and "return -1" in rollback
 assert "kill_fn(child, SIGKILL)" in REGISTRATION_HEADER
 assert "rp_l2tp_waitpid_retry(child, &status, 0, waitpid_fn)" in REGISTRATION_HEADER
-assert "errno == ESRCH" in REGISTRATION_HEADER
+assert "errno != ESRCH" in REGISTRATION_HEADER
 assert "errno == ECHILD" in REGISTRATION_HEADER
 
 for marker in (
