@@ -3448,6 +3448,21 @@ require("storage_optware_configure_control_pipe(control_pipe_fd[0]" in rwfs_optw
         "read(control_pipe_fd[0]" in rwfs_optware_worker_start and
         "close(control_pipe_fd[0]);" in rwfs_optware_worker_start,
         "the worker must hold its private PGID alive on a close-on-exec control pipe after publishing startup result")
+worker_start_compact = "".join(rwfs_optware_worker_start.split())
+worker_sigchld_block = worker_start_compact.index("sigprocmask(SIG_BLOCK,&child_mask,&old_mask)")
+worker_fork = worker_start_compact.index("child=fork();")
+worker_publish_pid = worker_start_compact.index("rwfs_optware_worker_pid=child;")
+worker_sigchld_restore = worker_start_compact.index("sigprocmask(SIG_SETMASK,&old_mask,NULL)", worker_publish_pid)
+require(worker_sigchld_block < worker_fork < worker_publish_pid < worker_sigchld_restore,
+        "Optware startup must block SIGCHLD until the direct worker identity and pipes are published")
+require(rwfs_optware_worker_start.count("goto child_publish_result;") == 2 and
+        "child_wait_for_release:" in rwfs_optware_worker_start,
+        "both Optware setup-failure paths must retain the direct child until the parent releases its control pipe")
+require("test_sigchld_reaper_cannot_consume_worker_before_publication" in optware_policy_test and
+        "test_sigchld_reaper_cannot_consume_worker_before_publication();" in optware_policy_test and
+        "waitid(P_PID" in optware_policy_test and
+        "pid1_signal_record_console_shell(&optware_reap_state" in optware_policy_test,
+        "the runtime regression must prove a completed child remains unreaped until its PID is published")
 worker_command = rwfs_optware_worker_start.index("command_status = system(command);")
 worker_result_publish = rwfs_optware_worker_start.index("write(pipe_fd[1]", worker_command)
 worker_control_wait = rwfs_optware_worker_start.index("read(control_pipe_fd[0]", worker_result_publish)

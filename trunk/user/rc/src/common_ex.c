@@ -1419,11 +1419,14 @@ rwfs_optware_start_worker(void)
 	int pipe_fd[2] = { -1, -1 };
 	int control_pipe_fd[2] = { -1, -1 };
 	int command_status, command_len;
+	int saved_errno, restore_errno;
+	int child_mask_blocked = 0;
 	char command[128];
 	unsigned char child_result;
 	ssize_t written;
 	unsigned int interruptions = 0;
 	pid_t child;
+	sigset_t child_mask, old_mask;
 
 	/* Do not overwrite either pipe or an unretired process-group identity. */
 	if (rwfs_optware_result_fd >= 0 || rwfs_optware_control_fd >= 0 ||
@@ -1448,59 +1451,60 @@ rwfs_optware_start_worker(void)
 						    control_pipe_fd[1]) != 0)
 		goto failed;
 
+	/*
+	 * PID 1's SIGCHLD handler reaps every child. Keep this worker unreapable
+	 * until its PID, result pipe and lifetime-control pipe are published;
+	 * otherwise an early setup failure can leave a recycled PID in PGID state.
+	 */
+	if (sigemptyset(&child_mask) != 0 ||
+	    sigaddset(&child_mask, SIGCHLD) != 0 ||
+	    sigprocmask(SIG_BLOCK, &child_mask, &old_mask) != 0)
+		goto failed;
+	child_mask_blocked = 1;
+
 	child = fork();
 	if (child < 0)
 		goto failed;
 
 	if (child == 0) {
 		int signal_reset_status;
+		int worker_exit_status = 0;
 		char control_token;
 		ssize_t control_bytes;
 
 		close(pipe_fd[0]);
 		close(control_pipe_fd[1]);
 		if (setpgid(0, 0) != 0) {
-			child_result = 1;
-			do {
-				written = write(pipe_fd[1], &child_result, sizeof(child_result));
-			} while (written < 0 &&
-			 rc_io_retry_on_eintr(errno, &interruptions));
-			close(pipe_fd[1]);
-			close(control_pipe_fd[0]);
-			(void)kill(1, SIGALRM);
-			_exit(1);
+			worker_exit_status = 1;
+			goto child_publish_result;
 		}
 		signal_reset_status = rc_child_signal_reset_status();
 		if (signal_reset_status != 0) {
 			logmessage(LOGNAME,
 				   "cannot reset inherited signal state for MTD Optware worker (status %d)",
 				   signal_reset_status);
-			child_result = 1;
-			do {
-				written = write(pipe_fd[1], &child_result, sizeof(child_result));
-			} while (written < 0 &&
-			 rc_io_retry_on_eintr(errno, &interruptions));
-			close(pipe_fd[1]);
-			close(control_pipe_fd[0]);
-			(void)kill(1, SIGALRM);
-			_exit(1);
+			worker_exit_status = 1;
+			goto child_publish_result;
 		}
 
 		command_status = system(command);
 		child_result = (command_status != -1 &&
 				WIFEXITED(command_status) &&
 				WEXITSTATUS(command_status) == 0) ? 0 : 1;
+
+child_publish_result:
 		do {
 			written = write(pipe_fd[1], &child_result, sizeof(child_result));
 		} while (written < 0 &&
 			 rc_io_retry_on_eintr(errno, &interruptions));
 		close(pipe_fd[1]);
 		/*
-		 * Keep this direct child alive after publishing the result. It is the
-		 * only durable proof that the numeric process-group ID still belongs
-		 * to this Optware launch; PID 1 closes the control pipe during stop.
+		 * Even setup failures stay alive until PID 1 releases the control
+		 * pipe. This keeps the exact child PID from being recycled between
+		 * publication and stop, whether or not setpgid succeeded.
 		 */
 		(void)kill(1, SIGALRM);
+child_wait_for_release:
 		for (;;) {
 			control_bytes = read(control_pipe_fd[0], &control_token,
 					     sizeof(control_token));
@@ -1512,7 +1516,7 @@ rwfs_optware_start_worker(void)
 				break;
 		}
 		close(control_pipe_fd[0]);
-		_exit(0);
+		_exit(worker_exit_status);
 	}
 
 	/* Create a private process group so shutdown can stop the whole hook tree. */
@@ -1523,11 +1527,45 @@ rwfs_optware_start_worker(void)
 	rwfs_optware_result_fd = pipe_fd[0];
 	rwfs_optware_control_fd = control_pipe_fd[1];
 	rwfs_optware_worker_pid = child;
+
+	if (sigprocmask(SIG_SETMASK, &old_mask, NULL) != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		/*
+		 * Restore only SIGCHLD as a fallback when it was enabled before this
+		 * launch. If the caller already blocked it, preserve that contract.
+		 */
+		if (sigismember(&old_mask, SIGCHLD) == 0 &&
+		    sigprocmask(SIG_UNBLOCK, &child_mask, NULL) != 0) {
+			logmessage(LOGNAME,
+				   "cannot unblock SIGCHLD after publishing MTD Optware worker (errno %d)",
+				   errno > 0 ? errno : EIO);
+		}
+		logmessage(LOGNAME,
+			   "cannot restore signal mask after publishing MTD Optware worker (errno %d)",
+			   saved_errno);
+		errno = saved_errno;
+		return -1;
+	}
+	child_mask_blocked = 0;
 	logmessage(LOGNAME, "started MTD Optware startup worker (pid %d)", (int)child);
 	return 0;
 
 failed:
-	logmessage(LOGNAME, "cannot launch MTD Optware startup worker (errno %d)", errno);
+	saved_errno = errno > 0 ? errno : EIO;
+	if (child_mask_blocked &&
+	    sigprocmask(SIG_SETMASK, &old_mask, NULL) != 0) {
+		restore_errno = errno > 0 ? errno : EIO;
+		if (sigismember(&old_mask, SIGCHLD) == 0 &&
+		    sigprocmask(SIG_UNBLOCK, &child_mask, NULL) != 0)
+			logmessage(LOGNAME,
+				   "cannot unblock SIGCHLD after failed MTD Optware worker launch (errno %d)",
+				   errno > 0 ? errno : EIO);
+		logmessage(LOGNAME,
+			   "cannot restore signal mask after failed MTD Optware worker launch (errno %d)",
+			   restore_errno);
+	}
+	logmessage(LOGNAME, "cannot launch MTD Optware startup worker (errno %d)",
+		   saved_errno);
 	if (pipe_fd[0] >= 0)
 		close(pipe_fd[0]);
 	if (pipe_fd[1] >= 0)
@@ -1536,6 +1574,7 @@ failed:
 		close(control_pipe_fd[0]);
 	if (control_pipe_fd[1] >= 0)
 		close(control_pipe_fd[1]);
+	errno = saved_errno;
 	return -1;
 }
 
