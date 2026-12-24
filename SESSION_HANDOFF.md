@@ -1,3 +1,59 @@
+## 2026-12-23 — Current development handoff
+
+- Current `main`: `85201c8ae361c113c9073f535e3655869b3e87e2`.
+- Historical backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; preserve unchanged).
+- Current HEAD subject: test(miniupnpd): correct static PCP MAP scan expectation.
+
+### Verified PCP work in current history
+
+- PCP option parser validates semantic lengths separately from zero padding, requires zero padding octets, and stops after malformed or unsupported options.
+- PCP ANNOUNCE parses option tails, validates the client address against the UDP source, ignores received lifetime, rejects THIRD_PARTY, and returns only the common response header on success.
+- PCP PEER applies implicit PREFER_FAILURE semantics to nonzero external endpoint suggestions and rejects mismatching conntrack ports before publishing the endpoint.
+- PCP MAP honors PREFER_FAILURE for occupied local sockets, matches wildcard deletion only against wildcard rows, and preserves ignored address fields for zero-lifetime deletion responses.
+- PCP MAP/NAT now enumerates existing redirects by internal address/protocol/port before selecting a new external port; it checks PREFER_FAILURE and permissions against the existing external port, reuses static mappings with infinite lifetime, refreshes same-nonce mappings at the original port, reports nonce mismatch with remaining lifetime, and fails closed on enumeration errors. Error responses retain the original suggested external port when new installation fails.
+
+### Exact-HEAD Actions
+
+- MiniUPnP SSDP M-SEARCH header bounds regression: in_progress (run 51473335433)
+- MiniUPnP UDP datagram receive framing regression: completed / success (run 51473335393)
+- MiniUPnP select descriptor bounds regression: completed / success (run 51473335358)
+- MiniUPnP NFQUEUE SSDP packet framing regression: in_progress (run 51473335318)
+- AI handoff documentation contract: completed / success (run 51473335314)
+- MiniUPnP options parser whitespace and pointer safety: in_progress (run 51473335290)
+- MiniUPnP network and lease text input safety: completed / success (run 51473335283)
+- HTTPD Authentication and Security Regression: in_progress (run 51473335273)
+- MiniUPnP nftables rule callback ownership regression: in_progress (run 51473335266)
+- miniupnpd atomic configuration publication regression: in_progress (run 51473335257)
+- 802.1x event-loop, descriptor and RADIUS safety: completed / success (run 51473335228)
+
+### Recent commits
+
+- `85201c8ae361` test(miniupnpd): correct static PCP MAP scan expectation
+- `439bc37edd47` fix(miniupnpd): find existing PCP MAP by internal tuple
+- `2df040a15e2e` docs: refresh cross-session development handoff
+- `27338e91c744` test(miniupnpd): fix PCP MAP deletion source path
+- `9c811d6c3b8e` fix(miniupnpd): initialize IPv6 PCP delete log port
+- `994a3be2d856` fix(miniupnpd): initialize IPv6 PCP delete log port
+- `fff334dca949` fix(miniupnpd): preserve PCP MAP delete address fields
+- `a5c25b15b9af` fix(miniupnpd): scope wildcard PCP MAP deletes to wildcard mappings
+- `7e5319130834` test(miniupnpd): use production port probe policy in harness
+- `960bd4f21699` test(miniupnpd): fix PCP MAP NAT harness include path
+
+### Next task — do this first
+
+1. Inspect the exact-HEAD atomic configuration publication job, especially `scripts/test_miniupnpd_pcp_map_nat_port.py`. If it failed, inspect job steps/logs and fix the cause in a separate atomic commit. A missing/queued run is not PASS.
+2. Review the new NAT mapping-table enumeration against backend error codes and mappings with remote-host filters; add a focused regression before changing matching semantics.
+3. Continue PCP MAP/PEER security review. Do not repeat completed option-padding, ANNOUNCE, wildcard-delete, or PREFER_FAILURE audits.
+
+### Continuity rules
+
+- Restore startup state once per conversation only. Keep implementation ahead of summaries.
+- Source fix → regression → atomic tree/commit → exact-SHA Actions; pending checks do not block independent work.
+- Never force-push. Re-fetch `main` before ref update and use `force:false` with exact `expected_sha`.
+- Never move the historical backup branch.
+
+---
+
 # Session handoff update — 2026-12-23
 
 ## Repository state at handoff
