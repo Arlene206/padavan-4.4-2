@@ -106,9 +106,16 @@ for service_source, process_name, term_wait in (
     require("8>&-" in start_body,
             "Optware daemon launcher must not inherit the lifecycle lock descriptor")
 require('"$pl_identity_dir/cmdline"' in process_lib and
-        "sed -n" in process_lib and
+        "hexdump -v -e" in process_lib and
+        'pl_identity_argv0_hex=${pl_identity_cmdline_hex%%00*}' in process_lib and
+        'pl_identity_argv0_basename_hex' in process_lib and
+        'pl_identity_argv0_basename_hex" = "$pl_identity_name_hex"' in process_lib and
+        "sed -n" not in process_lib and
         'match_mode = "argv0"' in process_lib,
-        "shared process lifecycle helper must verify argv[0] for truncated comm names")
+        "shared process lifecycle helper must compare exact NUL-delimited argv[0] bytes for truncated comm names")
+require('newline-suffixed argv[0] was accepted as the daemon' in process_test and
+        'long executable names require exact NUL-delimited argv[0] identity: PASS' in process_test,
+        "shared process lifecycle regression must reject newline-suffixed argv[0] spoofing")
 require("transmission-daemon" in daemon_stop_test and
         'for expected_status in 1 2' in daemon_stop_test and
         '"$actual_status" -eq "$expected_status"' in daemon_stop_test,
