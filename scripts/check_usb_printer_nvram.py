@@ -192,7 +192,13 @@ for public_body in (stop_public, start_transaction):
     assert "usb_printer_lifecycle_lock_acquire()" in public_body
     assert "usb_printer_lifecycle_finish(" in public_body
 assert "stop_usb_printer_spoolers_unlocked()" in stop_public
-assert start_transaction.index("usb_printer_lifecycle_lock_acquire()") < start_transaction.index("stop_usb_printer_spoolers_unlocked()") < start_transaction.index("exec_printer_daemons(call_fw)") < start_transaction.index("usb_printer_lifecycle_finish(")
+transaction_lock = start_transaction.index("usb_printer_lifecycle_lock_acquire()")
+transaction_stop = start_transaction.index("stop_usb_printer_spoolers_unlocked()")
+transaction_failure = start_transaction.index("if (stop_status != 0)", transaction_stop)
+transaction_abort = start_transaction.index("return usb_printer_lifecycle_finish(lock_fd, stop_status);", transaction_failure)
+transaction_exec = start_transaction.index("exec_printer_daemons(call_fw)", transaction_abort)
+transaction_finish = start_transaction.index("return usb_printer_lifecycle_finish(lock_fd, stop_status);", transaction_exec)
+assert transaction_lock < transaction_stop < transaction_failure < transaction_abort < transaction_exec < transaction_finish
 assert "stop_usb_printer_spoolers()" not in start_transaction
 assert "usb_printer_spoolers_start_transaction(0)" in restart_public
 assert "usb_printer_spoolers_start_transaction(1)" in try_public
