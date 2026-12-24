@@ -261,6 +261,8 @@ func_rstats_identity()
 			''|*[!0-9]*) return 2 ;;
 		esac
 	done
+	# A zero start_time is not a usable PID generation.
+	case "$stat_start_time" in *[1-9]*) ;; *) return 2 ;; esac
 
 	# A zombie/dead task is absent even if its comm remains "rstats" until
 	# the kernel reaps the proc directory.

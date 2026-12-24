@@ -331,6 +331,36 @@ test ! -s "$RSTAT_KILL_LOG"
 test ! -s "$MV_COUNT_FILE"
 rm -rf "$RSTAT_PROC_ROOT/998"
 
+# A zero-only field 22 is malformed even when the comm and executable match.
+# It makes the complete inventory UNKNOWN before any signal or storage change.
+mkdir -p "$RSTAT_PROC_ROOT/997"
+printf '%s\n' '997 (rstats) S 1 997 997 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0' > "$RSTAT_PROC_ROOT/997/stat"
+ln -sf "$RSTAT_EXPECTED_EXE" "$RSTAT_PROC_ROOT/997/exe"
+if func_rstats_identity 997 ""; then
+	echo "zero-generation rstats process was accepted as valid" >&2
+	exit 1
+else
+	zero_identity_status=$?
+fi
+[ "$zero_identity_status" -eq 2 ] || {
+	echo "zero-generation rstats identity returned $zero_identity_status instead of UNKNOWN" >&2
+	exit 1
+}
+: > "$RSTAT_KILL_LOG"
+: > "$MV_COUNT_FILE"
+if run_restore; then
+	echo "zero-generation rstats process unexpectedly authorized storage restore" >&2
+	exit 1
+fi
+grep -Fqx 'old=preserve-me' "$sandbox/storage/original.conf"
+test -f "$sandbox/proc/321/stat"
+test -s "$sandbox/private/storage-restore.tar.bz2"
+test -f "$sandbox/private/storage_locked"
+test ! -s "$RSTAT_KILL_LOG"
+test ! -s "$MV_COUNT_FILE"
+rm -rf "$RSTAT_PROC_ROOT/997"
+echo "RStats zero process generation is UNKNOWN and cannot be signalled: PASS"
+
 # A failed PID-scoped stop must not authorize directory replacement. The
 # same-comm wrong-executable process must not receive the signal.
 : > "$MV_COUNT_FILE"

@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero-generation rstats identities before storage restore
+
+- `func_rstats_identity()` accepted decimal field 22 equal to zero and exported it into the RStats PID snapshot used before TERM and destructive storage restore.
+- Require a nonzero start_time digit after decimal validation. Add an otherwise valid same-comm/same-executable fake PID with start_time=0; direct identity must return UNKNOWN, and restore must not signal the live daemon or publish the new storage tree.
+- Exact-SHA MTD storage save/restore transaction workflow required; no device-level behavior claimed.
+- Parent main: `0189f07084bb2f25b6ae2f00b52a6ede508e8ed1`.
+
+---
+
 ## 2026-12-24 — Reject zero start_time in NFS daemon process identity
 
 - `func_process_start_time()` accepted any decimal field 22, including zero, and passed it into NFS daemon presence and signal snapshots. A zero-only token is not a valid process generation.
