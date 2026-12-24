@@ -70,6 +70,7 @@ def function_body(source: str, name: str) -> str:
 ipt = (BASE / "netfilter/iptcrdr.c").read_text()
 nft = (BASE / "netfilter_nft/nftnlrdr.c").read_text()
 header = (BASE / "miniupnpd_peer_metadata_policy.h").read_text()
+rule_policy = (BASE / "miniupnpd_peer_rule_policy.h").read_text()
 workflow = (ROOT / ".github/workflows/miniupnpd-config-stability.yml").read_text()
 
 assert "miniupnpd_peer_rule_key_equal(&head->key, key)" in header
@@ -135,7 +136,7 @@ assert "r->nat_type != NFT_NAT_SNAT" in nft_get
 assert "peer_index++;" in nft_get
 assert "if (index == peer_index)" in nft_get
 
-assert "miniupnpd_peer_rule_is_exact_snat" in header
+assert "miniupnpd_peer_rule_is_exact_snat" in rule_policy
 policy_test = (BASE / "tests/miniupnpd_peer_rule_policy_test.c").read_text()
 assert "test_exact_snat_peer_candidates" in policy_test
 
