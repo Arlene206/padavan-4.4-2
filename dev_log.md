@@ -1,3 +1,12 @@
+## 2026-12-23 — Reject non-unicast DHCP gateway probe targets
+
+- `detect_wan_arp_parse_gateway_address()` already rejected non-canonical IPv4 text with `inet_pton()`, but still accepted parseable loopback, class-zero, multicast and reserved/broadcast destinations. Those addresses could be treated as a silent gateway and eventually authorize an unnecessary DHCP renew.
+- Reused the shared WAN endpoint unicast policy for every nonzero gateway while preserving empty and exact `0.0.0.0` as the established no-gateway sentinel. Parse failures leave the output untouched.
+- Added GNU89 regression cases for class-zero, loopback, multicast, class-E and limited broadcast values, plus private and link-local unicast compatibility. Updated the ARP workflow's path filters and embedded source contract to cover the shared header and new behavior.
+- Base main SHA: `239abd1b8d47494f6bf9e7ba58bb387cb41f6a83`. No MIPS firmware, live-router or physical ARP validation is claimed. Exact-SHA Actions are pending at commit creation.
+
+---
+
 ## 2026-12-24 — Align process lifecycle integration checker with wireless first-error order
 
 - Exact-head process lifecycle run `51489148141` on `24527603764b632e3861c122d00e9b82beb43ca0` completed FAIL at step 126, `Verify shared-library and RC integration boundaries`. The log shows all prior compilation/sanitizer and integration checks passed, including the process inventory contracts, PID-file lifecycle, WAN/PPP teardown, AP rollback, VPN, DHCP identity, DNS resolver and WAN tri-state checks. The only traceback was `scripts/check_process_lifecycle_integration.py:2360`: a cross-service checker still searched for the old `wireless_radio_restart_status(isolation_status, restart_status)` return expression after the production code had correctly changed both bands to preserve the earlier marker `restart_status`.

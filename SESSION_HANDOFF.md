@@ -15,34 +15,29 @@ For each logical task, create all changed blobs, one complete Git tree, and one 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main SHA before this checker correction: `24527603764b632e3861c122d00e9b82beb43ca0` — `test(wireless): align guest isolation restart order contract`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- MiniUPnP IPv6 pinhole refresh L2 host regression PASS on `9608996bad263381d7ab0c5b058f16dc2befb508`, run `51488074039`; MIPS/TRX L3 and physical-router L4 not verified.
-- Wireless restart production fix `de9acee84dbf67573f4be73d7ca2d29bfd327f33` changed both normal final returns to `wireless_radio_restart_status(restart_status, isolation_status)`. Exact SHA `2452760...` wireless radio-state run `51489148161` and HTTPD security run `51489148251` passed.
-- Process lifecycle run `51489148141` on `2452760...` passed its earlier host build, sanitizer and integration checks, then failed only at step 126 `Verify shared-library and RC integration boundaries`. Job `159120351418` traceback identified stale return-order assertion at `scripts/check_process_lifecycle_integration.py:2360`. This commit updates that assertion to the current chronological first-error contract. Re-run on the new main SHA.
-- AI handoff contract, select-descriptor, SSDP bounds/framing, NFQUEUE, UDP receive, network/lease, options parser, and 802.1x regressions passed on `2452760...`.
+- Parent main SHA for this checkpoint: `239abd1b8d47494f6bf9e7ba58bb387cb41f6a83` — `fix(wan): reapply DHCP 6rd configuration on renewal`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; never update).
+- The preceding process-lifecycle checker correction `f0b67ec1b2a3133d6ce07c17ced1f52e956a2c33` has exact-SHA push Actions PASS, including process lifecycle run `51489684096` (job `159122176510`). All 11 push-triggered workflows reported success.
+- Newer main commit `239abd1b8d47494f6bf9e7ba58bb387cb41f6a83` adds DHCPv4 6rd renewal comparison/reapply handling. Its exact-SHA Actions were queued when this checkpoint started; notably ARP run `51492384106`, process lifecycle run `51492384208`, and firmware validation run `51492384031` were not yet verified.
+- Current work hardens the WAN ARP gateway parser to reject validly formatted but non-unicast targets before those can be misclassified as gateway silence and cause DHCP renew.
+- No MIPS firmware/TRX or live-router validation is claimed.
 
 ## Active task
 
-Validate the latest checker correction with exact-head `Process inventory and lifecycle fail-closed regression`. Its failed predecessor passed all earlier executable tests and integration checks; only the stale cross-workflow wireless return-order assertion failed. If the new run passes, continue to a distinct P1 network/WAN lifecycle issue. Do not re-open PID 1 setsid, PCP, pinhole, or the wireless fix without new evidence.
+At `239abd1b8d47494f6bf9e7ba58bb387cb41f6a83`, `detect_wan_arp_parse_gateway_address()` accepted syntactically valid but unusable IPv4 targets such as loopback, multicast and reserved/broadcast addresses. The ARP monitor counts local parser failures as probe errors and suppresses DHCP renew, so reject every nonzero target that fails the shared `wan_ipv4_address_is_usable_unicast()` policy. Preserve empty and exact `0.0.0.0` no-gateway behavior; keep private and link-local unicast valid.
 
 ## Regression and verification entry points
 
-- `scripts/check_process_lifecycle_integration.py` — now expects early reload-marker status before later accumulated wireless isolation/IAPP status.
-- `trunk/user/rc/src/tests/wireless_radio_policy.c` — marker first-error semantics.
-- `.github/workflows/process-lifecycle-regression.yml` — full source integration and host sanitizer suite.
-- `.github/workflows/wireless-radio-state.yml` — exact radio regression.
-- `.github/workflows/httpd-security.yml` — cross-module wireless config/restart contract.
+- `trunk/user/rc/src/detect_wan_arp_result_policy.h` — gateway literal parser now delegates unicast classification to the shared WAN endpoint policy.
+- `trunk/user/rc/src/tests/detect_wan_gateway_address_policy.c` — transactional rejection and accepted private/link-local gateway cases.
+- `.github/workflows/detect-wan-arp-stability.yml` — triggers on the shared policy header and asserts production/parser/test contracts.
+- `scripts/check_wan_detect_wan_status.py` and the ARP workflow inline checker — verify that local probe/config errors cannot become DHCP recovery decisions.
 
 ## Verification boundary
 
-- Only push-triggered Actions attached to the exact live `main` SHA validate this checkpoint.
-- Process lifecycle predecessor `2452760...` failed only at its stale integration assertion; don't describe that run as PASS. The corrected checker is not validated until the new exact-head run passes.
-- No MIPS firmware/TRX or live-router validation is claimed.
-
-## Exact first action for the next GPT
-
-Fetch live `main` and inspect the push-triggered Process inventory/lifecycle job. Confirm step 126 integration checks now pass. On PASS, continue with one distinct P1 WAN/network caller-backed issue; do not repeat completed setsid, PCP, pinhole, or wireless status-order audits.
+- The standalone gateway-address regression is compiled under GNU89 with `-Wall -Wextra -Werror`, ASan and UBSan by `detect-wan-arp-stability.yml`.
+- Exact-SHA Actions for this checkpoint must be inspected after commit creation. A queued run is PENDING, not PASS.
+- No MIPS firmware/TRX, hardware ARP or physical-router validation is claimed.
 
 ## Mandatory handoff checkpoint
 

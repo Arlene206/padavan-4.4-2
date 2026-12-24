@@ -10,6 +10,7 @@ on:
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
       - "trunk/user/rc/src/detect_wan_arp_result_policy.h"
+      - "trunk/user/rc/src/wan_ipv4_endpoint_policy.h"
       - "trunk/user/rc/src/tests/detect_wan_arp_result_policy.c"
       - "trunk/user/rc/src/tests/detect_wan_gateway_address_policy.c"
       - "trunk/user/rc/src/detect_wan_signal_policy.h"
@@ -30,6 +31,7 @@ on:
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
       - "trunk/user/rc/src/detect_wan_arp_result_policy.h"
+      - "trunk/user/rc/src/wan_ipv4_endpoint_policy.h"
       - "trunk/user/rc/src/tests/detect_wan_arp_result_policy.c"
       - "trunk/user/rc/src/tests/detect_wan_gateway_address_policy.c"
       - "trunk/user/rc/src/detect_wan_signal_policy.h"
@@ -112,6 +114,7 @@ jobs:
           instance_lock_policy = (rc / "detect_wan_instance_lock_policy.h").read_text()
           instance_lock_test = (rc / "tests/detect_wan_instance_lock_policy.c").read_text()
           probe_policy = (rc / "detect_wan_arp_result_policy.h").read_text()
+          endpoint_policy = (rc / "wan_ipv4_endpoint_policy.h").read_text()
           probe_test = (rc / "tests/detect_wan_arp_result_policy.c").read_text()
           gateway_test = (rc / "tests/detect_wan_gateway_address_policy.c").read_text()
           nvram_status_test = (rc / "tests/wan_nvram_status_policy.c").read_text()
@@ -338,9 +341,19 @@ jobs:
           assert gateway_parse < gateway_error < no_probe < mac_parse < mac_error < device_name_prepare < socket_create
           assert "detect_wan_arp_parse_gateway_address" in probe_policy
           assert "if (!*text)" in probe_policy and "if (inet_pton(AF_INET, text, &parsed) != 1)" in probe_policy
+          gateway_parser = body(probe_policy, "detect_wan_arp_parse_gateway_address(")
+          assert '#include "wan_ipv4_endpoint_policy.h"' in probe_policy
+          assert "parsed.s_addr != INADDR_ANY" in gateway_parser
+          assert "wan_ipv4_address_is_usable_unicast(&parsed)" in gateway_parser
           assert "test_empty_and_unspecified_gateway_keep_legacy_no_gateway_state" in gateway_test
           assert "test_valid_gateway_is_parsed_in_network_byte_order" in gateway_test
           assert "test_invalid_gateway_is_not_aliased_to_no_gateway" in gateway_test
+          assert "test_nonunicast_gateway_is_rejected_transactionally" in gateway_test
+          assert "test_private_and_link_local_gateways_remain_valid" in gateway_test
+          for invalid_gateway in ("0.0.0.1", "127.0.0.1", "224.0.0.1", "239.255.255.250", "240.0.0.1", "255.255.255.255"):
+              assert f'"{invalid_gateway}"' in gateway_test
+          for valid_gateway in ("10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.1.1"):
+              assert f'"{valid_gateway}"' in gateway_test
           assert "test_invalid_arguments_fail_without_publishing_output" in gateway_test
           assert "nvram_safe_get(" not in arp_probe
           assert "get_wan_unit_value(" not in arp_probe
@@ -416,6 +429,7 @@ jobs:
               "trunk/user/rc/src/detect_wan_instance_lock_policy.h",
               "trunk/user/rc/src/tests/detect_wan_instance_lock_policy.c",
               "trunk/user/rc/src/detect_wan_arp_result_policy.h",
+              "trunk/user/rc/src/wan_ipv4_endpoint_policy.h",
               "trunk/user/rc/src/tests/detect_wan_arp_result_policy.c",
               "trunk/user/rc/src/tests/detect_wan_gateway_address_policy.c",
               "trunk/user/rc/src/detect_wan_signal_policy.h",

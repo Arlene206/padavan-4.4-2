@@ -8,6 +8,7 @@
 #include <net/if_arp.h>
 #include <netinet/if_ether.h>
 #include <netinet/in.h>
+#include "wan_ipv4_endpoint_policy.h"
 
 #define DETECT_WAN_ARP_PROBE_ERROR (-1)
 #define DETECT_WAN_ARP_PROBE_NO_REPLY 0
@@ -34,8 +35,9 @@ detect_wan_arp_send_status(ssize_t bytes_sent, size_t expected_bytes,
  * Parse only a four-octet dotted-decimal gateway. inet_aton() also accepts
  * abbreviated, octal and hexadecimal forms, which can silently map a
  * decimal-looking setting to a different address. Empty and explicit
- * 0.0.0.0 retain the legacy no-gateway behavior; output stays unchanged on
- * malformed input.
+ * 0.0.0.0 retain the legacy no-gateway behavior. Reject syntactically valid
+ * but non-unicast destinations before they can trigger DHCP recovery; output
+ * stays unchanged on malformed or unusable input.
  */
 static inline int
 detect_wan_arp_parse_gateway_address(const char *text,
@@ -50,6 +52,9 @@ detect_wan_arp_parse_gateway_address(const char *text,
         return 0;
     }
     if (inet_pton(AF_INET, text, &parsed) != 1)
+        return EINVAL;
+    if (parsed.s_addr != INADDR_ANY &&
+        !wan_ipv4_address_is_usable_unicast(&parsed))
         return EINVAL;
 
     *gateway_address = parsed.s_addr;
