@@ -541,17 +541,19 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 		return start_status;
 	}
 	start_action = process_presence_start_action_for_state(presence);
-	if (start_action == PROCESS_PRESENCE_START_ABORT) {
-		errno = EIO;
+	start_status = process_presence_start_status_for_action(
+		start_action, scan_error, 0);
+	if (start_status != 0) {
+		errno = start_status;
 		logmessage(LOGNAME,
-			   "%s process inventory returned an invalid startup state",
-			   process_name);
-		return EIO;
+			   "%s process inventory returned an invalid startup state (status=%d, scan_error=%d)",
+			   process_name, start_status, scan_error);
+		return start_status;
 	}
 	if (start_action == PROCESS_PRESENCE_START_NOTIFY) {
 		logmessage(LOGNAME, "%s is already running; skipping duplicate launch",
 			   process_name);
-		return 0;
+		return start_status;
 	}
 
 	if (config_file_unlink_staged(pid_file) != 0) {

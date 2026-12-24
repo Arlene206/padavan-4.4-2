@@ -1,3 +1,12 @@
+## 2026-12-24 — Route USB printer startup actions through shared status policy
+
+- The storage-hotplug source contract requires `start_usb_printer_daemon()` to use both shared helpers: `process_presence_start_action_for_state()` and `process_presence_start_status_for_action()`. The function selected NEW/NOTIFY/ABORT correctly but mapped ABORT to a hard-coded EIO and returned literal zero for NOTIFY, leaving the shared status policy unused.
+- Now derive `start_status` through the shared helper using the action, inventory errno, and pre-launch status 0. Nonzero ABORT/invalid-action results retain the helper's inventory errno (or EIO fallback) in both `errno` and the returned status; NOTIFY returns the helper's zero status and still skips duplicate launch. NEW proceeds with the existing stale-PID cleanup and exec handshake.
+- The helper's GNU89 regression already covers NEW launch-status passthrough, NOTIFY success even with an unrelated inventory error, ABORT errno preservation, zero/negative errno EIO fallback, and invalid action. The storage-hotplug static regression checks the helper is integrated in the actual daemon function. Exact-head Actions must be checked on this commit.
+- This does not change the bounded EAGAIN preflight or the later fork/exec/postcondition rollback paths.
+
+---
+
 ## 2026-12-24 — Revalidate process generation after PID-file I/O before signaling
 
 - Review of `process_pidfile_signal_identity_target()` found a PID-reuse TOCTOU window: it validated PID/starttime, then reopened and reread the PID-file authority path, then immediately signalled the numeric PID. The file read is additional I/O during which the original process can exit and its PID can be reused; a still-old PID-file record alone does not prove that the new process has the original starttime.
