@@ -1,3 +1,10 @@
+## 2026-12-23 — Declare the extracted API before harness test callers
+
+- Add the production API prototype to the standalone GNU89 harness prelude because the appended extracted implementation follows the prelude's test `main()`. This avoids relying on implicit function declarations under `-Wall -Wextra -Werror`.
+- Exact-SHA Actions validate the compiled harness.
+
+---
+
 ## 2026-12-23 — Retain the production function return type in the API harness
 
 - Ensure the extracted redirect API includes its leading `int` return type, not just the identifier, so the GNU89 `-Werror` sanitizer harness compiles the exact function definition.

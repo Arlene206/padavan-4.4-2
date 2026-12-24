@@ -1059,6 +1059,14 @@ REDIRECT_API_PRELUDE = r"""
 #define UPNP_REDIRECTION_INFO_BUFFER_ERROR (-3)
 #define UPNP_REDIRECTION_INFO_BACKEND_ERROR (-4)
 
+int upnp_get_redirection_infos_by_index(
+    int index, unsigned short *external_port, char *protocol,
+    size_t protocol_size, unsigned short *internal_port,
+    char *internal_address, int internal_address_length,
+    char *description, int description_length,
+    char *remote_host, int remote_host_length,
+    unsigned int *lease_duration, unsigned int *lease_expiry);
+
 static int mock_backend_result;
 static int mock_backend_errno;
 static int mock_backend_calls;
