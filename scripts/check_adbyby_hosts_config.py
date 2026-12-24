@@ -623,8 +623,8 @@ process_state = function_body(source, "adbyby_process_state")
 require("if adbyby_pid_output=$(pidof adbyby 2>/dev/null); then" in process_snapshot
         and "adbyby_pid_status=$?" in process_snapshot,
         "pidof result must be captured safely under errexit")
-require(r"printf '%s\n' \"$adbyby_pid_output\"" in process_snapshot and
-        r"printf '%s\\n' \"$adbyby_pid_output\"" not in process_snapshot,
+require("printf '%s\\n' \"$adbyby_pid_output\"" in process_snapshot and
+        "printf '%s\\\\n' \"$adbyby_pid_output\"" not in process_snapshot,
         "pidof output validation must write a real newline, not a literal backslash-n")
 require('adbyby_procfs_process_snapshot' in process_snapshot and
         'while IFS= read -r adbyby_scan_pid' in procfs_snapshot and
