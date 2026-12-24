@@ -152,7 +152,7 @@ assert "test_non_unicast_conntrack_external_address_is_rejected_before_flowp_mut
 flowp_block = peer[flowp_start:flowp_end]
 assert "flowp_up_added = 1;" in flowp_block
 assert "flowp_down_added = 1;" in flowp_block
-assert flowp_start < peer.index("add_peer_redirect_rule2(")
+assert flowp_start < peer.index("r = add_peer_redirect_rule2(")
 mutation = peer.index("add_peer_redirect_rule2(", format_endpoint)
 assert lookup < error_guard < reuse < copy_endpoint
 assert copy_endpoint < port_suggestion_check < set_response_address

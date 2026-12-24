@@ -1,3 +1,11 @@
+## 2026-12-24 — Correct PCP PEER FlowP ordering checker call selection
+
+- Base main: `825f8f65c85df9798d49b5da160faec645511401`. The nft callback run `51519619611` on parent `825f8f65c85df9798d49b5da160faec645511401` failed in `scripts/check_miniupnpd_pcp_peer_conntrack.py` line 155.
+- The production guard and the newly added non-unicast external-address regression were reached after the previous checker assertions. The failure was a substring collision: `peer.index("add_peer_redirect_rule2(")` matched the explanatory comment before the actual FlowP block. Require the call expression `r = add_peer_redirect_rule2(` instead.
+- No production source change is made in this checker correction. Exact-SHA config and nft callback runs must be rechecked for the resulting commit.
+
+---
+
 ## 2026-12-24 — Validate PCP PEER external endpoint before FlowP mutation
 
 - Base main: `2b6e49b596da3261f8f6622e0d6234e777b33d60`. The exact-parent MiniUPnP config run `51519436474` was still running at the last status check; the older config run on `a8a452581b414a13d06e94cbe87b6b83676c8494` exposed and then repaired stale workflow assertions. A later source checker count failure was fixed at `2b6e49b596da3261f8f6622e0d6234e777b33d60`.
