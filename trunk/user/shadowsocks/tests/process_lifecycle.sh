@@ -916,6 +916,7 @@ reset_proc_fixture
 (
 	command() { return 127; }
 	ss_start_chinadns_daemon "223.5.5.5" "" ||
+		fail "ChinaDNS-ng launch required optional command builtin"
 )
 [ -f "$PROCESS_STATE_DIR/chinadns-ng" ] || fail "ChinaDNS-ng child was not observed"
 [ "$(wc -l < "$PROCESS_STATE_DIR/chinadns_launches")" -eq 1 ] || fail "ChinaDNS-ng was not launched exactly once"
