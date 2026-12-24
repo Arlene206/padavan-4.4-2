@@ -14,6 +14,7 @@ cat > "$tmp/bin/pidof" <<'STUB'
 #!/bin/sh
 case "$(cat "$ADBYBY_TEST_STATE")" in
 	absent|procfs-hidden) exit 1 ;;
+	procfs-hidden-success) echo 789; exit 0 ;;
 	error|unknown) exit 2 ;;
 	malformed) echo "123 nope"; exit 0 ;;
 	running|stubborn) echo "${ADBYBY_TEST_PID_OUTPUT:-123}"; exit 0 ;;
@@ -56,7 +57,7 @@ case "$ADBYBY_TEST_KILL_MODE" in
 		echo absent > "$ADBYBY_TEST_STATE"
 		rm -rf "$ADBYBY_PROC_ROOT/$2"
 		;;
-	procfs-hidden) [ "$1" = "-TERM" ] && rm -rf "$ADBYBY_PROC_ROOT/$2" ;;
+	procfs-hidden|procfs-hidden-success) [ "$1" = "-TERM" ] && rm -rf "$ADBYBY_PROC_ROOT/$2" ;;
 	unknown) echo unknown > "$ADBYBY_TEST_STATE" ;;
 esac
 [ "${ADBYBY_TEST_KILL_STATUS:-0}" -eq 0 ] && exit 0
@@ -337,6 +338,23 @@ adbyby_close || fail "procfs-discovered Adbyby omitted by pidof was not stopped"
 [ "$(event_count del_rule)" -eq 1 ] || fail "pidof-omitted daemon stop skipped firewall cleanup"
 [ "$(event_count del_dns)" -eq 1 ] || fail "pidof-omitted daemon stop skipped DNS cleanup"
 echo "procfs discovers and stops a live Adbyby omitted by pidof: PASS"
+
+# pidof can also return success with an incomplete list. A live Adbyby
+# omitted from that list must still be discovered, while the returned decoy
+# executable must never receive a signal.
+rm -rf "$ADBYBY_PROC_ROOT/123" "$ADBYBY_PROC_ROOT/456"
+adbyby_test_add_process 2455 "$PROG_PATH/adbyby" 9947
+adbyby_test_add_process 789 /bin/sleep 2000
+echo procfs-hidden-success > "$state_file"
+: > "$events_file"
+ADBYBY_TEST_KILL_MODE=procfs-hidden-success
+adbyby_close || fail "procfs-discovered Adbyby omitted from successful pidof output was not stopped"
+[ "$(event_count 'kill:-TERM 2455')" -eq 1 ] || fail "successful-but-incomplete pidof omitted daemon did not receive TERM"
+[ "$(event_count 'kill:-TERM 789')" -eq 0 ] || fail "successful-but-incomplete pidof decoy executable received TERM"
+[ "$(event_count del_rule)" -eq 1 ] || fail "successful-but-incomplete pidof stop skipped firewall cleanup"
+[ "$(event_count del_dns)" -eq 1 ] || fail "successful-but-incomplete pidof stop skipped DNS cleanup"
+echo "procfs discovers Adbyby omitted from successful pidof output without signalling decoys: PASS"
+rm -rf "$ADBYBY_PROC_ROOT/789"
 adbyby_test_add_process 123 "$PROG_PATH/adbyby" 1000
 ADBYBY_TEST_PID_OUTPUT=123
 export ADBYBY_TEST_PID_OUTPUT

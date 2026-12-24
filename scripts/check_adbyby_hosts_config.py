@@ -631,14 +631,18 @@ require('adbyby_procfs_process_snapshot' in process_snapshot and
         'adbyby_validate_process_candidates "$adbyby_scan_records"' in procfs_snapshot and
         'count < 20' in procfs_stat_match and
         'fields[20] !~ /[1-9]/' in procfs_stat_match and
+        'pidof is a hint, not a complete process inventory' in process_snapshot and
         'adbyby_procfs_first_status' in process_snapshot and
-        process_snapshot.count('adbyby_procfs_process_snapshot') == 2,
-        "pidof status 1 must trigger two complete, strict procfs identity scans before ABSENT can be returned")
-require("procfs-hidden" in stop_test and
+        process_snapshot.count('adbyby_procfs_process_snapshot') == 2 and
+        'case "$adbyby_pid_status" in' in process_snapshot,
+        "both pidof success and status 1 must be checked against two complete, strict procfs identity scans")
+require("procfs-hidden-success" in stop_test and
+        "procfs discovers Adbyby omitted from successful pidof output without signalling decoys: PASS" in stop_test and
+        "procfs-hidden" in stop_test and
         "procfs discovers and stops a live Adbyby omitted by pidof: PASS" in stop_test and
         "incomplete procfs inventory fails closed despite readable PID 1: PASS" in stop_test and
         "incomplete-procfs-inventory" in stop_test,
-        "Adbyby stop regression must cover pidof omissions and incomplete procfs inventories")
+        "Adbyby stop regression must cover partial successful/empty pidof and incomplete procfs inventories")
 identity_initial_stat = process_identity.index(
         'adbyby_read_process_start_time "$adbyby_identity_pid"'
 )

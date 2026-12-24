@@ -311,12 +311,10 @@ EOF
 
 adbyby_process_snapshot()
 {
-	local adbyby_candidate_pid adbyby_candidate_start
-	local adbyby_candidate_status adbyby_candidate_records
+	local adbyby_pid_status adbyby_procfs_first_status
 
 	adbyby_pids=
 	adbyby_process_ids=
-	adbyby_candidate_records=
 	if adbyby_pid_output=$(pidof adbyby 2>/dev/null); then
 		adbyby_pid_status=0
 	else
@@ -324,8 +322,11 @@ adbyby_process_snapshot()
 	fi
 	case "$adbyby_pid_status" in
 		0)
+			# pidof is a hint, not a complete process inventory. Validate its
+			# output shape but discover signalable identities from procfs so a
+			# partial successful pidof result cannot hide another live instance.
 			if [ -z "$adbyby_pid_output" ] ||
-			   ! printf '%s\n' "$adbyby_pid_output" | awk '
+			   ! printf '%s\\n' "$adbyby_pid_output" | awk '
 				NF == 0 { invalid = 1 }
 				{
 					for (i = 1; i <= NF; i++) {
@@ -337,43 +338,24 @@ adbyby_process_snapshot()
 			   '; then
 				return 2
 			fi
-			for adbyby_candidate_pid in $adbyby_pid_output; do
-				case " $adbyby_candidate_records " in
-					*" $adbyby_candidate_pid:"*) return 2 ;;
-				esac
-				if adbyby_candidate_start=$(adbyby_process_identity "$adbyby_candidate_pid"); then
-					if [ -n "$adbyby_candidate_records" ]; then
-						adbyby_candidate_records="$adbyby_candidate_records $adbyby_candidate_pid:$adbyby_candidate_start"
-					else
-						adbyby_candidate_records="$adbyby_candidate_pid:$adbyby_candidate_start"
-					fi
-				else
-					adbyby_candidate_status=$?
-					case "$adbyby_candidate_status" in
-						1) ;; # vanished or same-name process with another executable
-						*) return 2 ;; # procfs could not prove process identity
-					esac
-				fi
-			done
-			[ -n "$adbyby_candidate_records" ] || return 1
-			adbyby_validate_process_candidates "$adbyby_candidate_records"
-			return $?
 			;;
 		1)
 			[ -z "$adbyby_pid_output" ] || return 2
-			# A readable PID 1 is not proof of a complete procfs inventory.
-			# Scan every numeric task twice before accepting an empty result.
-			if adbyby_procfs_process_snapshot; then
-				return 0
-			else
-				adbyby_procfs_first_status=$?
-			fi
-			[ "$adbyby_procfs_first_status" -eq 1 ] || return 2
-			adbyby_procfs_process_snapshot
-			return $?
 			;;
 		*) return 2 ;;
 	esac
+
+	# A single empty inventory can race process appearance or hide a live
+	# process if pidof's enumeration was incomplete. Require two complete,
+	# independently revalidated procfs snapshots before accepting ABSENT.
+	if adbyby_procfs_process_snapshot; then
+		return 0
+	else
+		adbyby_procfs_first_status=$?
+	fi
+	[ "$adbyby_procfs_first_status" -eq 1 ] || return 2
+	adbyby_procfs_process_snapshot
+	return $?
 }
 
 # Preserve the existing textual RUNNING/ABSENT/UNKNOWN contract for callers.
