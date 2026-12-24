@@ -1,3 +1,14 @@
+## 2026-12-25 — Adbyby checker follows full procfs candidate ownership
+
+- Parent SHA `c8166179778521ffe6783934a1365a29608cb5eb` exact Adbyby run `51622605105` completed all shell runtime regressions successfully, including successful/empty pidof omission, complete process inventory, process-generation reuse, malformed stat, decoy, stop postcondition and cleanup. The checker then failed because it still expected `adbyby_candidate_records` to be built inside `adbyby_process_snapshot()`.
+- The production ownership model intentionally moved to full procfs: `adbyby_procfs_process_snapshot()` stages `adbyby_scan_records` from every validated numeric task, then calls `adbyby_validate_process_candidates()`; that helper alone publishes the complete verified PID and start_time arrays. Updated the static contract to assert this actual boundary while retaining executable/start_time checks and per-signal revalidation. No behavior check was weakened.
+- Concurrent source follow-up `452ea79cb37e4dac00cb9543935ca0d5617abe51` additionally hardens the optional memory-helper inventory: every visible numeric procfs task must have valid stat metadata, and absence requires two complete scans. New regressions cover malformed non-helper metadata and empty procfs roots; its source checker assertions for the memory-helper path were already updated in that commit.
+- Atomic checker/handoff/dashboard commit: THIS COMMIT. Beijing time: 2026-12-25 00:17:24 (UTC+8).
+- Exact-head parent workflows Process inventory `51622605094`, HTTPD `51622605189`, AI handoff `51622605130`, all triggered MiniUPnP suites and 802.1x `51622605109` passed. Process umbrella `51622605055` remained pending at the last poll. Exact Adbyby/Process/XY-C1 results for THIS COMMIT must be checked.
+- Prior XY-C1 artifact `17783360487` (13,012,488 bytes, digest `a28635357e1111169cefebf9436eb4def54270c411ee2082e4e3d31136a02e47`) covers only older production SHA `53b46c9`; no current-source L3 or physical-router L4 claim is made.
+
+---
+
 ## 2026-12-25 — Align Adbyby procfs fixtures with explicit ABSENT/RUNNING states
 
 - The complete procfs process inventory correctly refused to accept the shell test's fake `pidof=ABSENT` state while an earlier PID-reuse fixture still existed under the synthetic procfs root. The failing exact-head Adbyby run `51622291529` on `0483f18` stopped at “confirmed-absent daemon did not stop idempotently”; the preceding PID-reuse, decoy, malformed-metadata and both pidof-omission regressions had passed.

@@ -683,9 +683,9 @@ require("READLINK_CALLS_FILE" in stop_test and
         "/usr/bin/readlink" not in stop_test,
         "Adbyby process-stop regression must cover missing readlink and PID reuse during executable identity reads")
 process_validation = function_body(source, "adbyby_validate_process_candidates")
-require('adbyby_candidate_records=' in process_snapshot and
-        'adbyby_candidate_records="$adbyby_candidate_records' in process_snapshot and
-        'adbyby_validate_process_candidates "$adbyby_candidate_records"' in process_snapshot and
+require('adbyby_scan_records=' in procfs_snapshot and
+        'adbyby_scan_records="$adbyby_scan_records $adbyby_scan_pid:$adbyby_scan_identity"' in procfs_snapshot and
+        'adbyby_validate_process_candidates "$adbyby_scan_records"' in procfs_snapshot and
         'adbyby_process_identity "$adbyby_validation_pid"' in process_validation and
         '[ "$adbyby_current_start" = "$adbyby_saved_start" ] || return 2' in process_validation and
         'adbyby_process_ids="$adbyby_verified_ids"' in process_validation and
