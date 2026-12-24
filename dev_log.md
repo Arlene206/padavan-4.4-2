@@ -1,3 +1,11 @@
+## 2026-12-24 — Correct newline escaping in IAPP procfs regression fixtures
+
+- Five new mock-proc stat writes used a double-escaped `printf` newline format. That appended the literal characters `\\n` to the final stat token, causing the tests to classify the records as malformed for an unintended reason.
+- Normalize all five writes to a single shell escape so the invalid-state and mismatched-PID cases model valid procfs records apart from the targeted defect, and the zero-start-time case exercises the all-zero generation guard itself.
+- Parent main `5379bb7621b2d6664b6761e153809102a8f982ef`; rerun exact-SHA IAPP lifecycle and process-lifecycle checks.
+
+---
+
 ## 2026-12-24 — Reject zero Ralink IAPP start-time tokens
 
 - Align IAPP's generation token with the shared process PID-file and LPRng identity policies: an all-zero `/proc/<pid>/stat` start-time value is not a usable process-generation token. The parser previously accepted it as numeric, leaving a sentinel value that cannot safely distinguish PID reuse.

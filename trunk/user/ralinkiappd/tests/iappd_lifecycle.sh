@@ -91,13 +91,13 @@ if [ "${IAPPD_TEST_INVALID_STATE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
    [ "$1" = "$PROC_ROOT/123/exe" ] &&
    [ ! -e "$IAPPD_TEST_INVALID_STATE_TRIGGERED" ]; then
   : > "$IAPPD_TEST_INVALID_STATE_TRIGGERED"
-  printf '%s\\n' '123 (ralinkiappd) Q 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"
+  printf '%s\n' '123 (ralinkiappd) Q 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"
 fi
 if [ "${IAPPD_TEST_INVALID_PID_DURING_EXE_LOOKUP:-0}" = 1 ] &&
    [ "$1" = "$PROC_ROOT/123/exe" ] &&
    [ ! -e "$IAPPD_TEST_INVALID_PID_TRIGGERED" ]; then
   : > "$IAPPD_TEST_INVALID_PID_TRIGGERED"
-  printf '%s\\n' '999 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"
+  printf '%s\n' '999 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"
 fi
 if [ "${IAPPD_TEST_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
    [ "$1" = "$PROC_ROOT/123/exe" ]; then
@@ -455,7 +455,7 @@ rm -rf "$PROC_ROOT/234"
 # A malformed task-state byte is UNKNOWN, not a live daemon or confirmed absence.
 reset
 mkdir -p "$PROC_ROOT/123"
-printf '%s\\n' '123 (ralinkiappd) Q 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"
+printf '%s\n' '123 (ralinkiappd) Q 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"
 ln -s /sbin/ralinkiappd "$PROC_ROOT/123/exe"
 rc=$(capture_status run start); status "$rc" 2
 rc=$(capture_status run stop); status "$rc" 2
@@ -465,7 +465,7 @@ rc=$(capture_status run stop); status "$rc" 2
 # The stat PID must agree with the procfs directory being inspected.
 reset
 mkdir -p "$PROC_ROOT/123"
-printf '%s\\n' '999 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"
+printf '%s\n' '999 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"
 ln -s /sbin/ralinkiappd "$PROC_ROOT/123/exe"
 rc=$(capture_status run start); status "$rc" 2
 rc=$(capture_status run stop); status "$rc" 2
@@ -517,7 +517,7 @@ unset IAPPD_TEST_INVALID_PID_DURING_EXE_LOOKUP
 # A zero start-time sentinel cannot bind a process generation.
 reset
 mkdir -p "$PROC_ROOT/123"
-printf '%s\\n' '123 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 0' > "$PROC_ROOT/123/stat"
+printf '%s\n' '123 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 0' > "$PROC_ROOT/123/stat"
 ln -s /sbin/ralinkiappd "$PROC_ROOT/123/exe"
 rc=$(capture_status run start); status "$rc" 2
 rc=$(capture_status run stop); status "$rc" 2
