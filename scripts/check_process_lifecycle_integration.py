@@ -1116,7 +1116,7 @@ assert pidfile_identity_set_compact.count("process_inventory_scan(process_name,&
 assert "process_pidfile_read_identity_from_snapshot(" in pidfile_identity_set_compact
 assert "process_pidfile_set_state_record(" in pidfile_identity_set_compact
 assert "process_pidfile_set_state_result(" in pidfile_identity_set_compact
-assert "process_pidfile_read_identity_set(" in pidfile_header
+assert "process_pidfile_read_identity_set(" in (root / "trunk/user/shared/src/process_pidfile.h").read_text()
 assert "test_process_pidfile_set_state_policy" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 absence_helper = c_function_body(pidfile_source, "process_pidfile_confirm_absent(")
 absence_helper_compact = "".join(absence_helper.split())
