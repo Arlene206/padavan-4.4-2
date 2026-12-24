@@ -479,8 +479,8 @@ retry_wait_pattern = r'service_start_probe_wait\(\s*"networkmap",\s*NETWORKMAP_S
 retry_wait_matches = list(re.finditer(retry_wait_pattern, start))
 retry_branch = "if (probe_decision == NETWORKMAP_START_PROBE_RETRY)"
 assert retry_branch in start
-assert len(retry_wait_matches) == 2
-assert start.index(retry_branch) < retry_wait_matches[1].start()
+assert len(retry_wait_matches) == 1
+assert start.index(retry_branch) < retry_wait_matches[0].start()
 assert "networkmap_start_probe_decide(state, snapshot.error)" in start
 assert "probe_decision == NETWORKMAP_START_PROBE_READY" in start
 assert "probe_decision == NETWORKMAP_START_PROBE_ABORT" in start

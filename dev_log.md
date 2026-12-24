@@ -1,3 +1,11 @@
+## 2026-12-25 — Correct networkmap retry-wait match cardinality
+
+- The retry-wait regex is intentionally scoped to `NETWORKMAP_START_RETRY_WAIT_SECONDS`; the initial wait uses a different constant and must not match. Corrected the checker to require exactly one retry-delay call and to require that single match after the explicit RETRY branch.
+- This is a static-checker follow-up to `c36c8808d06cec86bbb8090f2cb774383a2fdd43`. Its exact-head Networkmap job `51629038426` was still in progress at the time of this commit; inspect the log because the earlier `b8a9211` run uses the prior matcher and is not a validation of this change.
+- GNU89/ASan/UBSan regressions already passed on the earlier production-source runs; this checker-only correction does not change production behavior. No XY-C1 L3 or physical-router L4 claim.
+
+---
+
 ## 2026-12-25 — Accept line breaks inside networkmap retry-wait call
 
 - Exact Networkmap run `51628780290` on `cc93aa3e32ee583c0d0cd21ec27524c8c7284e3f` passed all compiled regressions but the static checker still failed: whitespace collapsing retained one space after `service_start_probe_wait(`, while its expected string assumed none.
