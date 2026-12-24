@@ -1116,11 +1116,12 @@ require("refusingxl2tpdWANlaunch:cannotpublishWANownershipmarker" in
         "errno=saved_errno;" in
         wan_start_compact[wan_rollback_gate:wan_failure_return],
         "WAN marker cleanup must preserve the original launch errno")
-for marker in ("xl2tpd_start_policy_wan_marker_rollback_required(0, -1)",
-               "xl2tpd_start_policy_wan_marker_rollback_required(1, 0)",
-               "xl2tpd_start_policy_wan_marker_rollback_required(1, -1)",
-               "xl2tpd_start_policy_wan_marker_rollback_required(1, XL2TPD_START_STATUS_UNKNOWN)"):
-    require(marker in xl2tpd_test,
+xl2tpd_test_compact = "".join(xl2tpd_test.split())
+for marker in ("xl2tpd_start_policy_wan_marker_rollback_required(0,-1)",
+               "xl2tpd_start_policy_wan_marker_rollback_required(1,0)",
+               "xl2tpd_start_policy_wan_marker_rollback_required(1,-1)",
+               "xl2tpd_start_policy_wan_marker_rollback_required(1,XL2TPD_START_STATUS_UNKNOWN)"):
+    require(marker in xl2tpd_test_compact,
             "WAN marker rollback policy regression missing: " + marker)
 
 ordered(safe_start,["vpn_server_lifecycle_lock_acquire()",
