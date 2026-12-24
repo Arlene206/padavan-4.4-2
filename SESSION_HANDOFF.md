@@ -476,3 +476,8 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 ### PCP MAP UDP-Lite NAT boundary regression
 - Added a sanitizer-backed runtime test that prevents the IPv6 firewall support change from accidentally leaking UDP-Lite into the TCP/UDP-only NAT redirect backend. The test asserts the unsupported-protocol response and zero side effects across mapping, lease and port-probe operations.
 - Existing workflow filters already include `scripts/test_miniupnpd_pcp_map_nat_port.py` for push and pull requests. Check the next commit's exact-SHA MiniUPnP run for this regression.
+
+
+### PCP PEER UDP-Lite backend boundary
+- Added a sanitizer-backed regression ensuring UDP-Lite PEER requests are rejected by the TCP/UDP-only NAT backend before conntrack or FlowP/redirect mutations. This complements the MAP NAT rejection test and avoids accidentally extending the MAP firewall protocol support to the unsupported PEER backend.
+- Check the latest exact-SHA MiniUPnP workflow for the peer endpoint regression.

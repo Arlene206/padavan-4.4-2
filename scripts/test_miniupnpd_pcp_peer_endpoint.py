@@ -627,6 +627,29 @@ static void test_unsupported_peer_protocol_fails_before_nat_mutation(void)
     assert(mock_add_calls == 0);
 }
 
+#ifdef IPPROTO_UDPLITE
+static void test_udplite_peer_protocol_is_rejected_before_nat_mutation(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 32012);
+    info.protocol = IPPROTO_UDPLITE;
+
+    reset_mocks();
+    errno = 0;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_UNSUPP_PROTOCOL);
+    assert(errno == EPROTONOSUPPORT);
+    assert(mock_conntrack_calls == 0);
+    assert(mock_dscp_add_calls == 0);
+    assert(mock_rollback_calls == 0);
+    assert(mock_add_calls == 0);
+}
+#endif
+
 static void test_udp_peer_protocol_remains_supported(void)
 {
     struct in6_addr internal, peer, suggested;
@@ -1103,6 +1126,9 @@ int main(void)
     test_map_all_protocols_with_zero_internal_port_remains_valid();
     test_map_zero_peer_port_is_not_rejected();
     test_unsupported_peer_protocol_fails_before_nat_mutation();
+#ifdef IPPROTO_UDPLITE
+    test_udplite_peer_protocol_is_rejected_before_nat_mutation();
+#endif
     test_udp_peer_protocol_remains_supported();
     test_ipv4_conntrack_hit_uses_translated_port_when_no_port_suggested();
     test_ipv4_conntrack_hit_accepts_matching_suggested_port();

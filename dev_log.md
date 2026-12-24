@@ -756,3 +756,10 @@
 - IPv6 PCP MAP firewall handling now explicitly exercises UDP-Lite, while the NAT mapping builders remain TCP/UDP-only and must reject other protocols before touching the mapping table.
 - Added an ASan/UBSan production-function integration case for `CreatePCPMap_NAT()`: UDP-Lite returns `PCP_ERR_UNSUPP_PROTOCOL` with `EPROTONOSUPPORT`, preserves the requested external port, and performs no mapping enumeration, lookup, deletion, rule addition, lease calculation or port probing.
 - The existing MiniUPnP workflow already watches and runs this test script for push and pull requests. The new exact-SHA run is the validation authority.
+
+
+## 2026-12-23 — Keep UDP-Lite out of the PCP PEER NAT backend
+
+- PCP MAP's IPv6 firewall path has explicit UDP-Lite support, but the PEER NAT redirect builders still construct only TCP/UDP tuples. The backend returns `PCP_ERR_UNSUPP_PROTOCOL` for other protocol IDs before conntrack or rule mutation.
+- Added an ASan/UBSan production `CreatePCPPeer_NAT()` regression specifically for `IPPROTO_UDPLITE`, asserting `EPROTONOSUPPORT` and no conntrack lookup, FlowP rule addition/rollback, or redirect rule addition.
+- The existing workflow already runs this peer endpoint integration test and watches its path. Exact-SHA Actions must pass before marking the guard validated.
