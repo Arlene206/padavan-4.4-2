@@ -91,19 +91,25 @@ indexed_restore = indexed_getter.index("errno = lookup_errno ? lookup_errno : EN
 assert indexed_walk_capture < indexed_free < indexed_restore
 assert indexed_restore < indexed_getter.rindex("return r;")
 
-peer_getter = body("get_peer_rule_by_index(")
-assert "\nint\n/* get_peer_rule_by_index()" not in SOURCE
+# The indexed peer reader is referenced by startup cleanup before its
+# definition; select the declaration rather than the first call.
+peer_getter = body("get_peer_rule_by_index(", last=True)
+assert "errno = 0;" in peer_getter
 assert peer_getter.index("errno = 0;") < peer_getter.index('iptc_init("nat")')
 assert "lookup_errno = errno ? errno : EIO;" in peer_getter
 assert "lookup_errno = errno ? errno : ENOENT;" in peer_getter
-assert "if (r < 0)" in peer_getter and "errno = lookup_errno ? lookup_errno : ENOENT;" in peer_getter
-peer_increment = peer_getter.index("\t\t\ti++;")
+assert "if (result < 0)" in peer_getter
+assert "errno = lookup_errno ? lookup_errno : ENOENT;" in peer_getter
+peer_increment = peer_getter.index("peer_index++;")
 peer_next_reset = peer_getter.index("errno = 0;", peer_increment)
 peer_next_call = peer_getter.index("iptc_next_rule(", peer_next_reset)
 assert peer_increment < peer_next_reset < peer_next_call
 assert peer_getter.index("lookup_errno = errno ? errno : ENOENT;", peer_next_call) < peer_getter.index("iptc_free(")
-assert peer_getter.index("errno = lookup_errno ? lookup_errno : ENOENT;", peer_getter.index("iptc_free(")) > peer_getter.index("iptc_free(")
-assert "if (r < 0)\\n\\t\\terrno = lookup_errno" not in peer_getter
+peer_free = peer_getter.index("iptc_free(")
+peer_restore = peer_getter.index("errno = lookup_errno ? lookup_errno : ENOENT;", peer_free)
+assert peer_free < peer_restore < peer_getter.index("return result;")
+assert "if (r < 0)" not in peer_getter
+
 
 # PCP PEER cannot delete or shorten an outbound mapping. The old PEER
 # delete routine was removed; the validator now rejects lifetime zero before
