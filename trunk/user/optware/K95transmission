@@ -20,6 +20,24 @@ SVC_PATH="/opt/bin/transmission-daemon"
 SVC_PROCESS="transmission-daemon"
 DIR_CONF="/opt/etc/transmission-daemon"
 
+# Return success when any component of an absolute path is a symlink.
+# Missing components are allowed here; callers create them only after this
+# check, then recheck before changing permissions or launching the daemon.
+transmission_path_has_symlink_component()
+{
+	transmission_path_probe="$1"
+	case "$transmission_path_probe" in
+		/*) ;;
+		*) return 0 ;;
+	esac
+	while [ "$transmission_path_probe" != "/" ]; do
+		[ -L "$transmission_path_probe" ] && return 0
+		transmission_path_probe=${transmission_path_probe%/*}
+		[ -n "$transmission_path_probe" ] || transmission_path_probe="/"
+	done
+	return 1
+}
+
 func_start()
 {
 	if ! . /usr/lib/process_lifecycle.sh; then
@@ -53,6 +71,10 @@ func_start()
 		disk_path="/media/AiDisk_${i}"
 		if [ -d "${disk_path}" ] &&
 		   awk -v mountpoint="${disk_path}" '$2 == mountpoint { found = 1; exit } END { exit !found }' /proc/mounts; then
+			if transmission_path_has_symlink_component "${disk_path}/${REL_DLPATH}"; then
+				logger -t "$SVC_NAME" "Skipping mounted volume with a symlinked Transmission storage path: ${disk_path}/${REL_DLPATH}"
+				continue
+			fi
 			[ -z "${DIR_OK}" ] && DIR_OK="${disk_path}"
 			if [ -d "${disk_path}/${REL_DLPATH}" ] ; then
 				DIR_DL="${disk_path}/${REL_DLPATH}"
@@ -78,9 +100,19 @@ func_start()
 	DIR_LOG="/opt/var/log"
 	
 	for required_dir in "$DIR_CONF" "$DIR_DL1" "$DIR_DL2" "$DIR_DL3" "$DIR_LOG"; do
+		if transmission_path_has_symlink_component "$required_dir"; then
+			echo "[FAILED]"
+			logger -t "$SVC_NAME" "Refusing symlinked service directory path $required_dir"
+			return 1
+		fi
 		if [ ! -d "$required_dir" ] && ! mkdir -p "$required_dir"; then
 			echo "[FAILED]"
 			logger -t "$SVC_NAME" "Cannot create required service directory $required_dir"
+			return 1
+		fi
+		if transmission_path_has_symlink_component "$required_dir" || [ ! -d "$required_dir" ]; then
+			echo "[FAILED]"
+			logger -t "$SVC_NAME" "Required service directory became symlinked or unavailable: $required_dir"
 			return 1
 		fi
 	done

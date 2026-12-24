@@ -102,7 +102,9 @@ pl_wait_started()
     return "$PL_TEST_READY_STATE"
 }
 HELPER
-        sed -n '/^func_start()/,/^}/p' "$service_file" |
+        sed -n \
+            -e '/^transmission_path_has_symlink_component()/,/^}/p' \
+            -e '/^func_start()/,/^}/p' "$service_file" |
             sed \
                 -e "s|/usr/lib/process_lifecycle[.]sh|$tmp/process_lifecycle.sh|g" \
                 -e "s|/media/AiDisk_|$tmp/media/AiDisk_|g" \
@@ -193,6 +195,48 @@ LAUNCHER
 
         PL_TEST_MOUNT_ENTRY="$tmp/media/AiDisk_a1"
         export PL_TEST_MOUNT_ENTRY
+
+        if [ "$service_name" = "transmission-daemon" ]; then
+            storage_root="$tmp/media/AiDisk_a1/$download_path"
+            storage_outside="$tmp/unmanaged-transmission-storage"
+            command mkdir -p "$storage_outside"
+
+            # The mounted-volume selector must reject the storage leaf and
+            # any symlinked parent before accepting the drive as a download root.
+            for storage_link in root share; do
+                if [ "$storage_link" = root ]; then
+                    rm -rf "$storage_root"
+                    ln -s "$storage_outside" "$storage_root"
+                else
+                    rm -rf "$tmp/media/AiDisk_a1/share"
+                    ln -s "$storage_outside" "$tmp/media/AiDisk_a1/share"
+                fi
+                : > "$PL_START_CALLS"
+                if output=$(func_start); then
+                    fail "Transmission accepted a symlinked mounted-volume $storage_link"
+                fi
+                case "$output" in *"[FAILED]"*) ;; *) fail "Transmission hid the $storage_link symlink refusal" ;; esac
+                [ ! -s "$PL_START_CALLS" ] || fail "Transmission launched with symlinked volume storage"
+                rm -f "$storage_root" "$tmp/media/AiDisk_a1/share"
+                command mkdir -p "$storage_root/Complete" "$storage_root/Incomplete" "$storage_root/Watch"
+            done
+
+            # Every writable child is checked before mkdir/chmod/chown and
+            # daemon start, including a pre-existing symlink to an outside path.
+            for storage_child in Complete Incomplete Watch; do
+                rm -rf "$storage_root/$storage_child"
+                ln -s "$storage_outside" "$storage_root/$storage_child"
+                : > "$PL_START_CALLS"
+                if output=$(func_start); then
+                    fail "Transmission accepted a symlinked $storage_child directory"
+                fi
+                case "$output" in *"[FAILED]"*) ;; *) fail "Transmission hid the $storage_child symlink refusal" ;; esac
+                [ ! -s "$PL_START_CALLS" ] || fail "Transmission launched with a symlinked $storage_child directory"
+                [ ! -e "$storage_outside/pinned-marker" ] || fail "Transmission modified an outside storage target"
+                rm -f "$storage_root/$storage_child"
+                command mkdir "$storage_root/$storage_child"
+            done
+        fi
 
         PL_FAIL_MKDIR_PATH=$DIR_CONF
         PL_TEST_STATE=1

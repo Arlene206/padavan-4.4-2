@@ -1,3 +1,11 @@
+## 2026-12-25 05:12 CST (UTC+8) — Reject symlinked Optware Transmission storage roots
+
+- The newer `trunk/user/transmission/transmission.sh` path already pins removable-media roots and writable child directories by descriptor, but the Optware boot hook `trunk/user/optware/K95transmission` independently launches the daemon directly as root and previously followed symlinks in `/media/AiDisk_*/share/Download/{Complete,Incomplete,Watch}`.
+- Added a fail-closed path-component check to the Optware hook. A mounted drive whose managed `share/Download` path or any parent is a symlink is skipped; before directory creation and any later chmod/chown/launch, the config, download, incomplete, watch and log paths are checked for symlinks, then rechecked after creation.
+- Extended the Optware start regression with symlinked `share/Download`, its `share` parent and each writable child. Each attack must report failure without launching the daemon or modifying the outside target.
+- Validation: no local firmware checkout in this connector-only session. Exact-head Process inventory/lifecycle and XY-C1 Actions are required. At this checkpoint the be4cc614 Adbyby fixture repair had passed the AI-doc and lifecycle-inventory checks; the 151-step fail-closed suite was still running.
+- Next: inspect the exact-head Optware regression and firmware build; if green, review the remaining legacy Optware service boundaries rather than duplicate the already-pinned modern Transmission wrapper.
+
 ## 2026-12-25 05:03 CST (UTC+8) — Reset Adbyby procfs between publication-failure cases
 
 - Exact-head Process inventory/lifecycle run `51669261853` on `7c8e172` passed the other preceding lifecycle checks but failed `Validate Adbyby detached startup readiness and restart status`: the `adbyby_restart_dhcpd` failure case returned the earlier readiness error instead of the injected status 34.
