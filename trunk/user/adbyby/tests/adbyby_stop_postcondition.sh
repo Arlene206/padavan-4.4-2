@@ -52,7 +52,10 @@ cat > "$tmp/bin/fake_kill" <<'STUB'
 #!/bin/sh
 printf 'kill:%s\n' "$*" >> "$ADBYBY_TEST_EVENTS"
 case "$ADBYBY_TEST_KILL_MODE" in
-	stop|stop-fail) echo absent > "$ADBYBY_TEST_STATE" ;;
+	stop|stop-fail)
+		echo absent > "$ADBYBY_TEST_STATE"
+		rm -rf "$ADBYBY_PROC_ROOT/$2"
+		;;
 	procfs-hidden) [ "$1" = "-TERM" ] && rm -rf "$ADBYBY_PROC_ROOT/$2" ;;
 	unknown) echo unknown > "$ADBYBY_TEST_STATE" ;;
 esac
