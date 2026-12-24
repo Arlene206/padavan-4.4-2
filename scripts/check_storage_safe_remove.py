@@ -3495,6 +3495,9 @@ require(worker_presence_checks == 2 and
 require("test_group_signal_requires_live_direct_worker" in optware_policy_test and
         "storage_optware_group_signal_allowed(" in optware_policy_test,
         "the storage policy regression must cover PGID signal ownership")
+require("test_control_pipe_keeps_worker_group_alive_until_release" in optware_policy_test and
+        "test_control_pipe_keeps_worker_group_alive_until_release();" in optware_policy_test,
+        "the runtime regression must prove a live control-pipe worker pins its private PGID until teardown")
 
 
 require("Compile and run checked file and directory presence policy regression" in storage_workflow and

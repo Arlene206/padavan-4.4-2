@@ -150,6 +150,59 @@ test_kernel_keeps_group_addressable_after_leader_reap(void)
 	assert(group_kill_status == 0);
 }
 
+/*
+ * Production keeps the worker blocked on its private control pipe after the
+ * startup result is published. That pins the PGID until explicit teardown.
+ */
+static void
+test_control_pipe_keeps_worker_group_alive_until_release(void)
+{
+	int ready_pipe[2], control_pipe[2];
+	pid_t worker, waited;
+	int child_status;
+	char ready = 0;
+	ssize_t bytes_read;
+
+	assert(pipe(ready_pipe) == 0);
+	assert(pipe(control_pipe) == 0);
+	worker = fork();
+	assert(worker >= 0);
+	if (worker == 0) {
+		ssize_t control_bytes;
+
+		close(ready_pipe[0]);
+		close(control_pipe[1]);
+		if (setpgid(0, 0) != 0)
+			_exit(101);
+		ready = 'R';
+		if (write(ready_pipe[1], &ready, sizeof(ready)) !=
+		    (ssize_t)sizeof(ready))
+			_exit(102);
+		close(ready_pipe[1]);
+		do {
+			control_bytes = read(control_pipe[0], &ready, sizeof(ready));
+		} while (control_bytes < 0 && errno == EINTR);
+		close(control_pipe[0]);
+		_exit(control_bytes == 0 ? 0 : 103);
+	}
+
+	close(ready_pipe[1]);
+	close(control_pipe[0]);
+	bytes_read = read(ready_pipe[0], &ready, sizeof(ready));
+	close(ready_pipe[0]);
+	assert(bytes_read == (ssize_t)sizeof(ready) && ready == 'R');
+	assert(kill(-worker, 0) == 0);
+	waited = waitpid(worker, &child_status, WNOHANG);
+	assert(waited == 0);
+
+	assert(close(control_pipe[1]) == 0);
+	waited = waitpid(worker, &child_status, 0);
+	assert(waited == worker && WIFEXITED(child_status) &&
+	       WEXITSTATUS(child_status) == 0);
+	errno = 0;
+	assert(kill(-worker, 0) == -1 && errno == ESRCH);
+}
+
 static void
 test_shared_alarm_never_postpones_an_earlier_deadline(void)
 {
@@ -188,6 +241,7 @@ main(void)
 	test_reaped_worker_does_not_authorize_retiring_live_group();
 	test_group_signal_requires_live_direct_worker();
 	test_kernel_keeps_group_addressable_after_leader_reap();
+	test_control_pipe_keeps_worker_group_alive_until_release();
 	test_shared_alarm_never_postpones_an_earlier_deadline();
 	test_result_pipe_read_errors_preserve_worker_ownership();
 	assert(storage_optware_start_decode_result(-1, 0) ==
