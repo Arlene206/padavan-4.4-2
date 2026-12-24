@@ -60,7 +60,7 @@ wg_command_available()
 		# trailing colon, mean the current directory and must not hide
 		# earlier executable directories.
 		case "$wg_search_path" in
-			*:* )
+			*:*)
 				wg_search_dir=${wg_search_path%%:*}
 				wg_search_path=${wg_search_path#*:}
 				wg_search_more=1
