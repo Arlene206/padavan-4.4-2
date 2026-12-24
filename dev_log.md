@@ -1,3 +1,11 @@
+## 2026-12-24 — Fix IPv6 pinhole cleanup harness after retry integration
+
+- Exact-SHA Actions exposed two compile-only issues in the new cleanup retry slice: the clock-error path still referenced the removed `saved_errno` local, and the extracted cleanup harness did not include the header declaring the retry helper.
+- Reused the existing `cleanup_errno` local for clock failures and included `miniupnpd_redirect_cleanup_policy.h` in the isolated GNU89 harness. The original Actions run failed at the pinhole API/expiry-cleanup regression compile; this correction is committed separately for exact-SHA rerun.
+- Base main SHA: `8af29f0dca45c0d78a645eaa5e692339b1d143cd`. Prior failing Actions run: `51483709381` (job `159102277290`). Hardware validation: NOT RUN.
+
+---
+
 ## 2026-12-23 — Refresh handoff checkpoint after PCP MAP WAN guard
 
 - Main checkpoint: `f5b5d75c35b1abde689515c0ab0e1feba85e6d11`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and was not modified.

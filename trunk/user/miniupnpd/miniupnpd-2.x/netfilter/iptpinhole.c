@@ -567,11 +567,11 @@ clean_pinhole_list(unsigned int * next_timestamp)
 		*next_timestamp = 0;
 	errno = 0;
 	if (miniupnpd_lease_time_to_uint(time(NULL), &current_time) != 0) {
-		saved_errno = errno ? errno : EIO;
+		cleanup_errno = errno ? errno : EIO;
 		syslog(LOG_ERR,
 		       "could not read a valid system time; skipping IPv6 pinhole cleanup: %s",
-		       strerror(saved_errno));
-		errno = saved_errno;
+		       strerror(cleanup_errno));
+		errno = cleanup_errno;
 		return -1;
 	}
 	p = pinhole_list.lh_first;

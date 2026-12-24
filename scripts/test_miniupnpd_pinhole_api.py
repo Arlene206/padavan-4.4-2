@@ -498,6 +498,7 @@ CLEANUP_C = r"""
 #include <syslog.h>
 #include <time.h>
 #include "miniupnpd_lease_time_policy.h"
+#include "miniupnpd_redirect_cleanup_policy.h"
 
 struct pinhole_t {
     unsigned short uid;
