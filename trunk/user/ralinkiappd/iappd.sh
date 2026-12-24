@@ -220,6 +220,7 @@ iappd_process_identity() {
     [ -d "$proc_dir" ] && return 2
     return 1
   fi
+  case "$proc_stat" in "$proc_pid ("*) ;; *) return 2 ;; esac
   case "$proc_stat" in *") "*) ;; *) return 2 ;; esac
   proc_name=${proc_stat#*(}
   proc_name=${proc_name%)*}
@@ -229,6 +230,10 @@ iappd_process_identity() {
   set -- $proc_fields
   [ "$#" -ge 20 ] || return 2
   proc_state=$1
+  case "$proc_state" in
+    R|S|D|T|t|Z|X|x|K|W|P|I) ;;
+    *) return 2 ;;
+  esac
   case "$proc_state" in Z|X|x) return 1 ;; esac
   shift 19
   proc_start=$1
@@ -255,6 +260,7 @@ iappd_process_identity() {
     [ -d "$proc_dir" ] && return 2
     return 1
   fi
+  case "$proc_stat" in "$proc_pid ("*) ;; *) return 2 ;; esac
   case "$proc_stat" in *") "*) ;; *) return 2 ;; esac
   proc_recheck_name=${proc_stat#*(}
   proc_recheck_name=${proc_recheck_name%)*}
@@ -264,6 +270,10 @@ iappd_process_identity() {
   set -- $proc_recheck_fields
   [ "$#" -ge 20 ] || return 2
   proc_recheck_state=$1
+  case "$proc_recheck_state" in
+    R|S|D|T|t|Z|X|x|K|W|P|I) ;;
+    *) return 2 ;;
+  esac
   case "$proc_recheck_state" in Z|X|x) return 1 ;; esac
   shift 19
   proc_recheck_start=$1

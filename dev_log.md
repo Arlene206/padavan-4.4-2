@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject malformed Ralink IAPP procfs identities
+
+- The focused LPRng child-reap review found no equivalent PID-keyed registry defect: reaped worker ownership is detached from `lptstatus` and its start-time token is cleared before SIGUSR2 is restored or post-reap status work begins. The separate LPRng child list stores PID plus `/proc` start-time generations, and its count/termination paths revalidate each generation before acting; PID reuse does not make an old record authorize a replacement process. No LPRng source patch was justified.
+- A separate review of `iappd_process_identity()` found a concrete parser gap. It validated the executable and start-time generation but did not require the PID in `/proc/<pid>/stat` to match the inspected directory, and treated any non-zombie one-character task state as valid. Corrupt or mismatched procfs data could therefore become signal authority.
+- Both stat reads now require the expected PID prefix and whitelist Linux task-state tokens. Z/X/x remain confirmed non-live; malformed or unknown state is UNKNOWN. Regressions cover an invalid state token, mismatched PID, and both defects injected between executable lookup and the second stat read; every UNKNOWN case must block both launch and signalling.
+- The dedicated `.github/workflows/iappd-lifecycle.yml` watches the production script and lifecycle test. Parent main `be1244ccd7d3ae6458ce0a9b5afec381aee164ef`; source-level hardening only, with no router-hardware L4 claim.
+
+---
+
 ## 2026-12-23 — lifecycle ownership and PID-reuse follow-up
 
 - Main before handoff update: `e925e0d4d1450c380c498463c8e56630a73bc4f8`; backup reference: `72f4f157a084f8184b9597ca5bf334b8080e5807`.

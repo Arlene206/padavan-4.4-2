@@ -87,6 +87,18 @@ if [ "${IAPPD_TEST_FULL_SCAN_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
   : > "$IAPPD_TEST_FULL_SCAN_REUSE_TRIGGERED"
   printf '%s\n' '123 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 20' > "$PROC_ROOT/123/stat"
 fi
+if [ "${IAPPD_TEST_INVALID_STATE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
+   [ "$1" = "$PROC_ROOT/123/exe" ] &&
+   [ ! -e "$IAPPD_TEST_INVALID_STATE_TRIGGERED" ]; then
+  : > "$IAPPD_TEST_INVALID_STATE_TRIGGERED"
+  printf '%s\\n' '123 (ralinkiappd) Q 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"
+fi
+if [ "${IAPPD_TEST_INVALID_PID_DURING_EXE_LOOKUP:-0}" = 1 ] &&
+   [ "$1" = "$PROC_ROOT/123/exe" ] &&
+   [ ! -e "$IAPPD_TEST_INVALID_PID_TRIGGERED" ]; then
+  : > "$IAPPD_TEST_INVALID_PID_TRIGGERED"
+  printf '%s\\n' '999 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"
+fi
 if [ "${IAPPD_TEST_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
    [ "$1" = "$PROC_ROOT/123/exe" ]; then
   count=0
@@ -108,7 +120,10 @@ export PROC_ROOT IAPPD_PROC_ROOT="$PROC_ROOT"
 IAPPD_TEST_READLINK_COUNT="$tmp/readlink-count"
 IAPPD_TEST_REUSE_TRIGGERED="$tmp/readlink-reuse-triggered"
 IAPPD_TEST_FULL_SCAN_REUSE_TRIGGERED="$tmp/full-scan-reuse-triggered"
+IAPPD_TEST_INVALID_STATE_TRIGGERED="$tmp/invalid-state-triggered"
+IAPPD_TEST_INVALID_PID_TRIGGERED="$tmp/invalid-pid-triggered"
 export IAPPD_TEST_READLINK_COUNT IAPPD_TEST_REUSE_TRIGGERED IAPPD_TEST_FULL_SCAN_REUSE_TRIGGERED
+export IAPPD_TEST_INVALID_STATE_TRIGGERED IAPPD_TEST_INVALID_PID_TRIGGERED
 export IAPPD_KILL_HELPER="$tmp/kill-helper"
 export MOCK_START=0 MOCK_PARTIAL_START=0 MOCK_EXIT_AFTER_LAUNCH=0 MOCK_SYSCTL=0 MOCK_IPTABLES=0 MOCK_IPTABLES_FAIL_AT=0 MOCK_IPTABLES_DELETE=0 MOCK_IPTABLES_SAVE=0 MOCK_IPTABLES_CHECK=0 MOCK_KILL=0 MOCK_REMOVE=1
 export IAPPD_PROC_MODULES="$tmp/modules" IAPPD_PROC_INTERRUPTS="$tmp/interrupts"
@@ -329,7 +344,7 @@ cc -std=c99 -Wall -Wextra -Werror -D_POSIX_C_SOURCE=200809L \
 capture_status() { "$@"; rc=$?; printf "%s" "$rc"; }
 mark_running() { mkdir -p "$PROC_ROOT/123"; printf '%s\n' '123 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"; ln -sf /sbin/ralinkiappd "$PROC_ROOT/123/exe"; : > "$STATE_DIR/daemon"; }
 mark_stopped() { rm -f "$STATE_DIR/daemon"; rm -rf "$PROC_ROOT/123"; }
-reset() { mark_stopped; rm -rf "$PROC_ROOT/234"; IAPPD_PROC_ROOT="$PROC_ROOT"; export IAPPD_PROC_ROOT; : > "$COMMAND_LOG"; : > "$DAEMON_LOG"; : > "$RULES_FILE"; MOCK_START=0 MOCK_PARTIAL_START=0 MOCK_EXIT_AFTER_LAUNCH=0 MOCK_IPTABLES=0 MOCK_IPTABLES_FAIL_AT=0 MOCK_IPTABLES_DELETE=0 MOCK_IPTABLES_SAVE=0 MOCK_IPTABLES_CHECK=0 MOCK_KILL=0 MOCK_REMOVE=1; }
+reset() { mark_stopped; rm -rf "$PROC_ROOT/234"; rm -f "$IAPPD_TEST_INVALID_STATE_TRIGGERED" "$IAPPD_TEST_INVALID_PID_TRIGGERED"; IAPPD_PROC_ROOT="$PROC_ROOT"; export IAPPD_PROC_ROOT; : > "$COMMAND_LOG"; : > "$DAEMON_LOG"; : > "$RULES_FILE"; MOCK_START=0 MOCK_PARTIAL_START=0 MOCK_EXIT_AFTER_LAUNCH=0 MOCK_IPTABLES=0 MOCK_IPTABLES_FAIL_AT=0 MOCK_IPTABLES_DELETE=0 MOCK_IPTABLES_SAVE=0 MOCK_IPTABLES_CHECK=0 MOCK_KILL=0 MOCK_REMOVE=1; }
 # start/stop/restart share one lock so concurrent RC requests cannot race
 # daemon discovery, signalling, or tagged firewall publication.
 IAPPD_LIFECYCLE_LOCK_DIR="$tmp/iappd-lifecycle.lock"
@@ -436,6 +451,48 @@ mkdir -p "$PROC_ROOT/234/stat"
 rc=$(capture_status run start); status "$rc" 2
 ! grep -q "^ralinkiappd " "$COMMAND_LOG" || fail "started with an unreadable process stat"
 rm -rf "$PROC_ROOT/234"
+
+# A malformed task-state byte is UNKNOWN, not a live daemon or confirmed absence.
+reset
+mkdir -p "$PROC_ROOT/123"
+printf '%s\\n' '123 (ralinkiappd) Q 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"
+ln -s /sbin/ralinkiappd "$PROC_ROOT/123/exe"
+rc=$(capture_status run start); status "$rc" 2
+rc=$(capture_status run stop); status "$rc" 2
+! grep -q "^ralinkiappd " "$COMMAND_LOG" || fail "started with malformed proc state"
+! grep -q "^signal " "$COMMAND_LOG" || fail "signalled a process with malformed proc state"
+
+# The stat PID must agree with the procfs directory being inspected.
+reset
+mkdir -p "$PROC_ROOT/123"
+printf '%s\\n' '999 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"
+ln -s /sbin/ralinkiappd "$PROC_ROOT/123/exe"
+rc=$(capture_status run start); status "$rc" 2
+rc=$(capture_status run stop); status "$rc" 2
+! grep -q "^ralinkiappd " "$COMMAND_LOG" || fail "started with a mismatched proc stat PID"
+! grep -q "^signal " "$COMMAND_LOG" || fail "signalled a mismatched proc stat PID"
+
+# Revalidate the task-state token after reading /proc/PID/exe.
+reset
+mark_running
+IAPPD_TEST_INVALID_STATE_DURING_EXE_LOOKUP=1
+export IAPPD_TEST_INVALID_STATE_DURING_EXE_LOOKUP
+rc=$(capture_status run start); status "$rc" 2
+[ -e "$IAPPD_TEST_INVALID_STATE_TRIGGERED" ] || fail "invalid-state recheck injection did not run"
+! grep -q "^ralinkiappd " "$COMMAND_LOG" || fail "started after malformed state recheck"
+! grep -q "^signal " "$COMMAND_LOG" || fail "signalled after malformed state recheck"
+unset IAPPD_TEST_INVALID_STATE_DURING_EXE_LOOKUP
+
+# Revalidate the PID prefix after reading /proc/PID/exe as well.
+reset
+mark_running
+IAPPD_TEST_INVALID_PID_DURING_EXE_LOOKUP=1
+export IAPPD_TEST_INVALID_PID_DURING_EXE_LOOKUP
+rc=$(capture_status run start); status "$rc" 2
+[ -e "$IAPPD_TEST_INVALID_PID_TRIGGERED" ] || fail "mismatched-PID recheck injection did not run"
+! grep -q "^ralinkiappd " "$COMMAND_LOG" || fail "started after mismatched PID recheck"
+! grep -q "^signal " "$COMMAND_LOG" || fail "signalled after mismatched PID recheck"
+unset IAPPD_TEST_INVALID_PID_DURING_EXE_LOOKUP
 
 # Zombies are not live service instances and must not suppress a fresh launch.
 reset
