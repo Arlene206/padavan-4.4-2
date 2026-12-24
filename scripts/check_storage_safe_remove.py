@@ -1717,21 +1717,41 @@ for signature in ("int\nstop_u2ec(void)", "int\nstop_lpd(void)", "int\nstop_p910
     require("return usb_printer_kill_services(" in stop_fn and
             "return kill_services(" not in stop_fn,
             "printer stop must use executable-bound lifecycle stop: " + signature)
+printer_stop_unlocked = body(services_usb, "stop_usb_printer_spoolers_unlocked(void)")
 printer_stop = body(services_usb, "int\nstop_usb_printer_spoolers(void)")
+printer_transaction = body(services_usb, "usb_printer_spoolers_start_transaction(int call_fw)")
 for daemon in ("u2ec", "lpd", "p910nd"):
-    require('"' + daemon + '"' in printer_stop,
+    require('"' + daemon + '"' in printer_stop_unlocked,
             "printer stop aggregate must include " + daemon)
-require("record_usb_printer_stop_status" in printer_stop and "return stop_status;" in printer_stop,
+require("record_usb_printer_stop_status" in printer_stop_unlocked and
+        "return stop_status;" in printer_stop_unlocked,
         "printer group must aggregate every stop result")
-for signature in ("restart_usb_printer_spoolers(void)", "try_start_usb_printer_spoolers(void)"):
+require("usb_printer_lifecycle_lock_acquire()" in printer_stop and
+        "stop_usb_printer_spoolers_unlocked()" in printer_stop and
+        "usb_printer_lifecycle_finish(" in printer_stop,
+        "public printer stop must hold the lifecycle lock")
+require("usb_printer_lifecycle_lock_acquire()" in printer_transaction and
+        "stop_usb_printer_spoolers_unlocked()" in printer_transaction and
+        "usb_printer_lifecycle_finish(" in printer_transaction,
+        "printer start transaction must hold the lifecycle lock")
+transaction_lock = printer_transaction.index("usb_printer_lifecycle_lock_acquire()")
+transaction_stop = printer_transaction.index("stop_usb_printer_spoolers_unlocked()")
+transaction_abort_gate = printer_transaction.index("if (stop_status != 0)", transaction_stop)
+transaction_abort = printer_transaction.index(
+    "return usb_printer_lifecycle_finish(lock_fd, stop_status);", transaction_abort_gate)
+transaction_exec = printer_transaction.index("exec_printer_daemons(call_fw)", transaction_abort)
+transaction_finish = printer_transaction.index(
+    "return usb_printer_lifecycle_finish(lock_fd, stop_status);", transaction_exec)
+require(transaction_lock < transaction_stop < transaction_abort_gate <
+        transaction_abort < transaction_exec < transaction_finish,
+        "printer start must keep the lock across stop, failure handling and launch")
+require("stop_usb_printer_spoolers()" not in printer_transaction,
+        "printer start transaction must not recursively acquire the public stop lock")
+for signature, call_fw in (("restart_usb_printer_spoolers(void)", "0"),
+                           ("try_start_usb_printer_spoolers(void)", "1")):
     starter = body(services_usb, signature)
-    require("int stop_status = stop_usb_printer_spoolers();" in starter and
-            "if (stop_status != 0)" in starter and
-            "return stop_status;" in starter and "return exec_printer_daemons(" in starter,
-            "printer restart must propagate stop failure and abort launch: " + signature)
-    require(starter.index("if (stop_status != 0)") <
-            starter.index("return exec_printer_daemons("),
-            "printer restart must not launch after a failed stop: " + signature)
+    require("return usb_printer_spoolers_start_transaction(" + call_fw + ");" in starter,
+            "printer public entrypoint must use serialized transaction: " + signature)
 stop_all = body(services, "int\nstop_services(int stopall)")
 require("errno = stop_errno;" in stop_all,
         "stop_services must restore the first stop errno")
