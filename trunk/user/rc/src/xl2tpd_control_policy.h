@@ -124,6 +124,26 @@ xl2tpd_control_parse_response(const char *response, int *status)
 	return 0;
 }
 
+
+/*
+ * A successful FIFO write can already have changed live state. If its ACK is
+ * absent or malformed, callers must keep the dependency marker until they
+ * can reconcile the actual daemon state.
+ */
+static inline int
+xl2tpd_control_policy_command_result(int transport_status, int request_sent,
+				     int parse_status, int response_status,
+				     int delete_is_idempotent,
+				     int unknown_status)
+{
+	if (transport_status != 0 || parse_status != 0)
+		return request_sent ? unknown_status : -1;
+	if (response_status == 0 ||
+	    (delete_is_idempotent && response_status == 1))
+		return 0;
+	return -1;
+}
+
 static inline int
 xl2tpd_control_response_errno(int status)
 {

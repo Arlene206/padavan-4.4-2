@@ -1454,14 +1454,18 @@ require('control_xl2tpd("d", "VPNC")' in client_stop_locked and
         "if (control_status != 0)" in client_stop_locked,
         "VPN client stop must propagate xl2tpd disconnect failures")
 require('#include "vpn_client_control_fifo.h"' in vpn_client and
-        "vpn_client_control_fifo_open_writer_wait(" in client_control and
-        "vpn_client_control_fifo_write_fd(" in client_control and
-        "close(control_fd) != 0" in client_control and
-        "open(" not in client_control and "write(" not in client_control,
-        "xl2tpd control helper must use bounded FIFO open and SIGPIPE-safe writes")
+        '#include "xl2tpd_control_policy.h"' in vpn_client and
+        "vpn_client_control_fifo_request_file_response(" in client_control and
+        "xl2tpd_control_prepare_response_directory()" in client_control and
+        "xl2tpd_control_parse_response(" in client_control and
+        "xl2tpd_control_policy_command_result(" in client_control and
+        "XL2TPD_START_STATUS_UNKNOWN" in client_control,
+        "xl2tpd control helper must require bounded command ACKs and preserve indeterminate outcomes")
 require('control_xl2tpd("c", "VPNC")' in client_start_locked and
-        "cannot connect VPNC tunnel through xl2tpd control FIFO" in client_start_locked,
-        "VPN client start must report control FIFO command failures")
+        "cannot connect VPNC tunnel through xl2tpd control FIFO" in client_start_locked and
+        "control_status != XL2TPD_START_STATUS_UNKNOWN" in client_start_locked and
+        "retaining VPNC marker because xl2tpd connect outcome is unknown" in client_start_locked,
+        "VPN client start must retain ownership after an unacknowledged connect command")
 require("stop_vpn_client_ppp(0)" in client_stop_locked and "if (stop_status != 0)" in client_stop_locked,
         "VPN client stop must fail closed on unknown PPP link identity")
 require("kill_services_with_pidfiles" in client_pid_plan and

@@ -5,8 +5,29 @@
 #include <unistd.h>
 
 #include "xl2tpd_control_policy.h"
+#include "xl2tpd_start_policy.h"
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL %s:%d: %s errno=%d\n", __FILE__, __LINE__, #x, errno); return 1; } } while (0)
+
+
+static int
+test_command_result_preserves_indeterminate_status(void)
+{
+	int unknown = XL2TPD_START_STATUS_UNKNOWN;
+
+	CHECK(xl2tpd_control_policy_command_result(0, 1, 0, 0, 0, unknown) == 0);
+	CHECK(xl2tpd_control_policy_command_result(0, 1, 0, 0, 1, unknown) == 0);
+	CHECK(xl2tpd_control_policy_command_result(0, 1, 0, 1, 0, unknown) == -1);
+	/* Deleting a tunnel that is already absent is an idempotent success. */
+	CHECK(xl2tpd_control_policy_command_result(0, 1, 0, 1, 1, unknown) == 0);
+	CHECK(xl2tpd_control_policy_command_result(0, 1, 0, 2, 1, unknown) == -1);
+	CHECK(xl2tpd_control_policy_command_result(-1, 0, -1, 0, 0, unknown) == -1);
+	CHECK(xl2tpd_control_policy_command_result(-1, 1, -1, 0, 0, unknown) == unknown);
+	CHECK(xl2tpd_control_policy_command_result(0, 1, -1, 0, 0, unknown) == unknown);
+	CHECK(xl2tpd_control_policy_command_result(0, 0, -1, 0, 0, unknown) == -1);
+	return 0;
+}
+
 
 static int
 test_response_directory_is_private_under_sticky_tmp(void)
@@ -78,6 +99,7 @@ main(void)
 	CHECK(xl2tpd_control_parse_response("x0 OK\n", &status) < 0 && errno == EPROTO);
 	CHECK(xl2tpd_control_parse_response(NULL, &status) < 0 && errno == EINVAL);
 
+	CHECK(test_command_result_preserves_indeterminate_status() == 0);
 	CHECK(test_response_directory_is_private_under_sticky_tmp() == 0);
 	puts("xl2tpd live VPNC LAC command and response policy: PASS");
 	return 0;

@@ -30,13 +30,19 @@ xy_workflow = read(".github/workflows/xy-c1-firmware-validation.yml")
 xy_test = read("scripts/tests/test_xy_c1_firmware_inputs.py")
 
 control = body(client, "control_xl2tpd(const char *cmd, const char *lac)")
+control_policy = read("trunk/user/rc/src/xl2tpd_control_policy.h")
+control_policy_test = read("trunk/user/rc/src/tests/xl2tpd_control_policy.c")
 assert '#include "vpn_client_control_fifo.h"' in client
-assert "vpn_client_control_fifo_open_writer_wait(" in control
+assert '#include "xl2tpd_control_policy.h"' in client
+assert "xl2tpd_control_prepare_response_directory()" in control
+assert "vpn_client_control_fifo_request_file_response(" in control
 assert "VPN_CLIENT_CONTROL_FIFO_OPEN_ATTEMPTS" in control
 assert "VPN_CLIENT_CONTROL_FIFO_RETRY_DELAY_US" in control
-assert "vpn_client_control_fifo_write_fd(" in control
-assert "close(control_fd) != 0" in control
-assert "open(" not in control and "write(" not in control
+assert "request_sent" in control
+assert "xl2tpd_control_parse_response(" in control
+assert "xl2tpd_control_policy_command_result(" in control
+assert "XL2TPD_START_STATUS_UNKNOWN" in control
+assert "control_fd" not in control and "vpn_client_control_fifo_write_fd(" not in control
 
 open_writer = body(header, "vpn_client_control_fifo_open_writer(const char *path)")
 open_wait = body(header, "vpn_client_control_fifo_open_writer_wait(const char *path")
@@ -83,6 +89,10 @@ assert "*request_sent_out = 1;" in response_request
 assert response_request.index("vpn_client_control_fifo_write_fd(") < response_request.index("*request_sent_out = 1;")
 assert "request_sent == 1" in test and "request_sent == 0" in test
 assert "test_request_not_sent_before_fifo_open" in test
+assert "test_command_result_preserves_indeterminate_status" in control_policy_test
+assert "xl2tpd_control_policy_command_result(" in control_policy
+assert "request_sent ? unknown_status : -1" in control_policy
+assert "delete_is_idempotent && response_status == 1" in control_policy
 
 for marker in ("test_orphaned_fifo_open_is_nonblocking",
                "test_delayed_reader_startup",

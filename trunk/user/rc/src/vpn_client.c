@@ -45,6 +45,7 @@
 #include "service_wait_policy.h"
 #include "vpn_client_pppd_start_policy.h"
 #include "vpn_client_control_fifo.h"
+#include "xl2tpd_control_policy.h"
 #include "firmware_update_vpn_service.h"
 #include "xl2tpd_start_policy.h"
 
@@ -69,10 +70,15 @@ vpn_client_route_lease_replay_saved(void);
 static int
 control_xl2tpd(const char *cmd, const char *lac)
 {
-	char buf[32];
-	int control_fd, length, saved_errno;
+	char buf[32], response_path[] = XL2TPD_CONTROL_RESPONSE_PATH_TEMPLATE;
+	char response[128];
+	int length, request_sent = 0, transport_status, parse_status = -1;
+	int response_status = 0, saved_errno = 0, result;
+	int delete_is_idempotent;
 
-	if (!cmd || !lac) {
+	if (!cmd || !lac ||
+	    (strcmp(cmd, "c") != 0 && strcmp(cmd, "d") != 0) ||
+	    strcmp(lac, "VPNC") != 0) {
 		errno = EINVAL;
 		return -1;
 	}
@@ -81,23 +87,37 @@ control_xl2tpd(const char *cmd, const char *lac)
 		errno = EMSGSIZE;
 		return -1;
 	}
+	if (xl2tpd_control_prepare_response_directory() != 0)
+		return -1;
 
-	control_fd = vpn_client_control_fifo_open_writer_wait(
-		VPN_CLIENT_CONTROL_FIFO_PATH,
+	transport_status = vpn_client_control_fifo_request_file_response(
+		VPN_CLIENT_CONTROL_FIFO_PATH, response_path, buf,
+		response, sizeof(response),
 		VPN_CLIENT_CONTROL_FIFO_OPEN_ATTEMPTS,
-		VPN_CLIENT_CONTROL_FIFO_RETRY_DELAY_US);
-	if (control_fd < 0)
-		return -1;
-
-	saved_errno = 0;
-	if (vpn_client_control_fifo_write_fd(control_fd, buf,
-					     (size_t)length) != 0)
+		VPN_CLIENT_CONTROL_FIFO_RETRY_DELAY_US, 60U, 50000U,
+		&request_sent);
+	if (transport_status != 0) {
 		saved_errno = errno ? errno : EIO;
-	if (close(control_fd) != 0 && saved_errno == 0)
-		saved_errno = errno ? errno : EIO;
-	if (saved_errno) {
+	} else {
+		parse_status = xl2tpd_control_parse_response(response, &response_status);
+		if (parse_status != 0)
+			saved_errno = errno ? errno : EPROTO;
+		else
+			saved_errno = xl2tpd_control_response_errno(response_status);
+	}
+	delete_is_idempotent = strcmp(cmd, "d") == 0;
+	result = xl2tpd_control_policy_command_result(
+		transport_status, request_sent, parse_status, response_status,
+		delete_is_idempotent, XL2TPD_START_STATUS_UNKNOWN);
+	if (result != 0) {
+		if (saved_errno <= 0)
+			saved_errno = EIO;
+		logmessage(VPNC_LOG_NAME,
+			   "xl2tpd %s VPNC control command failed (status=%d, request-sent=%d, errno=%d)",
+			   delete_is_idempotent ? "delete" : "connect",
+			   response_status, request_sent, saved_errno);
 		errno = saved_errno;
-		return -1;
+		return result;
 	}
 	return 0;
 }
@@ -523,6 +543,7 @@ start_vpn_client_locked(void)
 {
 	FILE *fp;
 	int i_type, i_mppe, i_auth, xl2tpd_status, saved_errno, cleanup_status;
+	int control_status;
 	int route_cleanup_status, already_running;
 	int pppd_scan_error, l2tp_scan_error;
 #if defined(APP_OPENVPN)
@@ -782,14 +803,21 @@ start_vpn_client_locked(void)
 		}
 		xl2tpd_status = safe_start_xl2tpd_locked();
 		if (xl2tpd_status == 1) {
-			if (control_xl2tpd("c", "VPNC") != 0) {
+			control_status = control_xl2tpd("c", "VPNC");
+			if (control_status != 0) {
 				saved_errno = errno ? errno : EIO;
-				cleanup_status = vpn_client_nvram_set_temp_status(
-					NULL, "l2tp_cli_t", "0");
-				if (cleanup_status != 0)
+				if (control_status != XL2TPD_START_STATUS_UNKNOWN) {
+					cleanup_status = vpn_client_nvram_set_temp_status(
+						NULL, "l2tp_cli_t", "0");
+					if (cleanup_status != 0)
+						logmessage(VPNC_LOG_NAME,
+							   "cannot roll back L2TP client ownership marker (status=%d)",
+							   cleanup_status);
+				} else {
 					logmessage(VPNC_LOG_NAME,
-						   "cannot roll back L2TP client ownership marker (status=%d)",
-						   cleanup_status);
+						   "retaining VPNC marker because xl2tpd connect outcome is unknown (errno=%d)",
+						   saved_errno);
+				}
 				logmessage(VPNC_LOG_NAME,
 					   "cannot connect VPNC tunnel through xl2tpd control FIFO (errno=%d)",
 					   saved_errno);
