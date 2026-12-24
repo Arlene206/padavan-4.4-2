@@ -250,6 +250,13 @@ test_invalid_remote_host(void)
 	assert(miniupnpd_pinhole_parse_remote_ipv6("192.0.2.1", &address,
 	                                          &wildcard) == -1);
 	assert(errno == EINVAL);
+	/* A literal unspecified address would alias the wildcard source tuple. */
+	errno = 0;
+	assert(miniupnpd_pinhole_parse_remote_ipv6("::", &address,
+	                                          &wildcard) == -1);
+	assert(errno == EINVAL);
+	assert(memcmp(&address, &original, sizeof(address)) == 0);
+	assert(wildcard == 7);
 }
 
 static void
@@ -265,6 +272,10 @@ test_internal_client_validation(void)
 	errno = 0;
 	assert(miniupnpd_pinhole_parse_internal_ipv6("bad-address",
 	                                             &address) == -1);
+	assert(errno == EINVAL);
+	assert(memcmp(&address, &original, sizeof(address)) == 0);
+	errno = 0;
+	assert(miniupnpd_pinhole_parse_internal_ipv6("::", &address) == -1);
 	assert(errno == EINVAL);
 	assert(memcmp(&address, &original, sizeof(address)) == 0);
 	assert(miniupnpd_pinhole_parse_internal_ipv6(NULL, &address) == -1);

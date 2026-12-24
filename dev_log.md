@@ -1,3 +1,11 @@
+## 2026-12-24 — Reject unspecified IPv6 pinhole endpoints
+
+- The remote-host parser accepted an explicit `::` as a specific source while representing wildcard `*` with the same zero address. Tuple lookup could therefore conflate an unspecified source with the wildcard selector, and `::` is not a valid network endpoint.
+- Both remote source and internal destination parsers now reject IPv6 unspecified `::` before writing outputs. Added regressions proving the output remains untouched on rejection.
+- Base main SHA: `2ed49be5b56a6bda73b1661769415f8bef2af368`. Exact-SHA Actions: PENDING at commit creation. Hardware validation: NOT RUN.
+
+---
+
 ## 2026-12-24 — Exercise pinhole firewall deletion retry behavior
 
 - The earlier expiry-cleanup harness validated clock failures and normal expiration, but did not inject a firewall deletion failure. Added a second expired entry and deterministic delete outcomes to verify cleanup continues after the first failure, preserves its errno, and schedules the 60-second retry earlier than the next future expiry.

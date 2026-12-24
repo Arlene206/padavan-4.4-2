@@ -54,7 +54,9 @@ miniupnpd_pinhole_parse_remote_ipv6(const char *text,
 		memset(&parsed, 0, sizeof(parsed));
 		wildcard = 1;
 	} else {
-		if (inet_pton(AF_INET6, text, &parsed) != 1) {
+		if (inet_pton(AF_INET6, text, &parsed) != 1 ||
+		    IN6_IS_ADDR_UNSPECIFIED(&parsed)) {
+			/* A literal :: is not a source host; it also aliases "*". */
 			errno = EINVAL;
 			return -1;
 		}
@@ -120,7 +122,8 @@ miniupnpd_pinhole_parse_internal_ipv6(const char *text,
 {
 	struct in6_addr parsed;
 
-	if (!text || !address_out || inet_pton(AF_INET6, text, &parsed) != 1) {
+	if (!text || !address_out || inet_pton(AF_INET6, text, &parsed) != 1 ||
+	    IN6_IS_ADDR_UNSPECIFIED(&parsed)) {
 		errno = EINVAL;
 		return -1;
 	}
