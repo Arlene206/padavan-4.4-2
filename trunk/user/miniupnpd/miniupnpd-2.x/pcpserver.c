@@ -1163,12 +1163,6 @@ static int CreatePCPMap_FW(pcp_info_t *pcp_msg_info)
 	}
 
 	/* first check if pinhole already exists */
-	uid = upnp_find_inboundpinhole(NULL, 0,
-					pcp_msg_info->mapped_str,
-					pcp_msg_info->int_port,
-					pcp_msg_info->protocol,
-					existing_desc, sizeof(existing_desc), /* desc */
-					NULL /* lifetime */);
 	existing_desc[0] = '\0';
 	uid = upnp_find_inboundpinhole(NULL, 0,
 					pcp_msg_info->mapped_str,

@@ -1,3 +1,11 @@
+## 2026-12-23 — Remove duplicate PCP IPv6 pinhole lookup
+
+- Review of the exact `4cd96c077925470dfb814cef91793cae6a29e341` diff caught a duplicated lookup introduced while converting the IPv6 firewall MAP path to retrieve the stored nonce description. The first lookup used the output buffer before initialization and the second repeated the same lookup.
+- Removed the first call so the description buffer is initialized once and populated by exactly one lookup before the ownership check. No API behavior beyond eliminating the duplicate/uninitialized read changed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Enforce PCP MAP nonce ownership in IPv6 firewall backend
 
 - The IPv6 firewall MAP path refreshed any existing pinhole with a matching internal address/port/protocol while asking the lookup API for no description. That bypassed the PCP nonce ownership check already enforced by the IPv4/NAT MAP path, allowing one PCP client to extend another client's pinhole.
