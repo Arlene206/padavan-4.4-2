@@ -1,3 +1,11 @@
+## 2026-12-23 — Synchronize IPTC indexed PEER lookup regression with full-tuple API
+
+- The exact-SHA MiniUPnP configuration run for `e731bf10f93d328009028cc92f7479053c28e7af` failed in `scripts/test_miniupnpd_iptc_errno.py`: the standalone indexed-lookup harness retained the old `get_peer_rule_by_index()` prototype and 15-argument callers after the production API gained a full-tuple output parameter.
+- Include the shared peer-key policy header, pass NULL from legacy iterator/error cases, and exercise the new output parameter on a found PEER row. The test now checks external/internal/remote addresses, all three ports and protocol.
+- This is a regression-harness synchronization fix; production behavior is unchanged. Exact-SHA Actions must validate this correction.
+
+---
+
 ## 2026-12-23 — Isolate NAT-PMP lease-response policy from generic redirect queries
 
 - The exact-SHA config regression caught two integration hazards in the first implementation: importing lease-time helpers from the shared redirect-query header broke the PCP test translation unit, while removing that import left the NAT-PMP helpers without their clock/conversion declarations.

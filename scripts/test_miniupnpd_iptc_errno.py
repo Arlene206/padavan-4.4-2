@@ -87,6 +87,7 @@ INDEXED_PREAMBLE = r"""
 #include <string.h>
 #include <sys/types.h>
 #include <syslog.h>
+#include "miniupnpd_peer_rule_policy.h"
 /*
  * Standalone test unit: mirror the public prototype from commonrdr.h without
  * including generated config.h (which is created only by the firmware build).
@@ -105,7 +106,8 @@ int get_peer_rule_by_index(int index,
                            int *proto, char *desc, int desclen,
                            char *rhost, int rhostlen, unsigned short *rport,
                            unsigned int *timestamp,
-                           u_int64_t *packets, u_int64_t *bytes);
+                           u_int64_t *packets, u_int64_t *bytes,
+                           struct miniupnpd_peer_rule_key *peer_key);
 
 #define IPT_FUNCTION_MAXNAMELEN 29
 #define UNUSED(value) ((void)(value))
@@ -250,6 +252,7 @@ static void set_peer_rule(int index, unsigned short external_port,
     }
     target = (struct ipt_entry_target *)entry->target_storage;
     range = (struct ip_nat_multi_range *)&target->data[0];
+    range->range[0].min_ip = inet_addr("203.0.113.9");
     range->range[0].min.all = htons(external_port);
     entry->counters.pcnt = 23;
     entry->counters.bcnt = 4567;
@@ -389,6 +392,7 @@ int main(void)
     unsigned short external_port, internal_port, remote_port;
     char internal_address[16], remote_host[16], description[64];
     unsigned int timestamp;
+    struct miniupnpd_peer_rule_key peer_key;
 
     /* Init errors must survive strerror/syslog without becoming clean misses. */
     reset_indexed_mocks();
@@ -487,7 +491,7 @@ int main(void)
                                     &internal_port, &protocol,
                                     description, sizeof(description),
                                     remote_host, sizeof(remote_host),
-                                    &remote_port, &timestamp, NULL, NULL);
+                                    &remote_port, &timestamp, NULL, NULL, NULL);
     assert(result < 0 && errno == ENOENT);
     assert(mock_first_calls == 1 && mock_next_calls == 1);
     assert(mock_free_calls == 1);
@@ -503,7 +507,7 @@ int main(void)
                                     &internal_port, &protocol,
                                     description, sizeof(description),
                                     remote_host, sizeof(remote_host),
-                                    &remote_port, &timestamp, NULL, NULL);
+                                    &remote_port, &timestamp, NULL, NULL, NULL);
     assert(result < 0 && errno == ENOSPC);
     assert(mock_next_calls == 1 && mock_free_calls == 1);
 
@@ -516,7 +520,7 @@ int main(void)
                                     &internal_port, &protocol,
                                     description, sizeof(description),
                                     remote_host, sizeof(remote_host),
-                                    &remote_port, &timestamp, NULL, NULL);
+                                    &remote_port, &timestamp, NULL, NULL, NULL);
     assert(result < 0 && errno == ENOBUFS);
     assert(mock_first_calls == 1 && mock_free_calls == 1);
 
@@ -528,7 +532,7 @@ int main(void)
                                     &internal_port, &protocol,
                                     description, sizeof(description),
                                     remote_host, sizeof(remote_host),
-                                    &remote_port, &timestamp, NULL, NULL);
+                                    &remote_port, &timestamp, NULL, NULL, NULL);
     assert(result < 0 && errno == ENOENT);
     assert(mock_first_calls == 1 && mock_free_calls == 1);
 
@@ -542,13 +546,17 @@ int main(void)
                                     &internal_port, &protocol,
                                     description, sizeof(description),
                                     remote_host, sizeof(remote_host),
-                                    &remote_port, &timestamp, NULL, NULL);
-    assert(result == 0);
+                                    &remote_port, &timestamp, NULL, NULL, &peer_key);    assert(result == 0);
     assert(external_port == 45678 && internal_port == 8080);
     assert(remote_port == 443 && protocol == IPPROTO_TCP);
     assert(strcmp(internal_address, "192.0.2.10") == 0);
     assert(strcmp(remote_host, "198.51.100.20") == 0);
     assert(strcmp(description, "test mapping") == 0 && timestamp == 456U);
+    assert(peer_key.eaddr == inet_addr("203.0.113.9"));
+    assert(peer_key.iaddr == inet_addr("192.0.2.10"));
+    assert(peer_key.rhost == inet_addr("198.51.100.20"));
+    assert(peer_key.eport == 45678 && peer_key.iport == 8080);
+    assert(peer_key.rport == 443 && peer_key.proto == IPPROTO_TCP);
     assert(mock_free_calls == 1 && mock_next_calls == 0);
 
     puts("MiniUPnP indexed iptables lookup errno regression: PASS");
