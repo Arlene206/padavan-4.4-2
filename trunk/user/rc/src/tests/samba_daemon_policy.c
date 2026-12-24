@@ -101,7 +101,7 @@ test_eagain_exhaustion_returns_bounded_timeout(void)
 						     &fake_ops, &fake) == -1);
 	assert(errno == ETIMEDOUT);
 	assert(fake.next_state == 3);
-	assert(fake.slept_us == 300000U);
+	assert(fake.slept_us == 200000U);
 }
 
 int

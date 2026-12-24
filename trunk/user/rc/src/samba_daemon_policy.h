@@ -73,7 +73,8 @@ samba_daemon_wait_for_stable_presence(const char *daemon,
 			if (state == PROCESS_PRESENCE_RUNNING)
 				return 0;
 		}
-		if (ops->sleep_us(context, 100000U) != 0) {
+		if (attempt + 1 < attempts &&
+		    ops->sleep_us(context, 100000U) != 0) {
 			if (!errno)
 				errno = EIO;
 			return -1;

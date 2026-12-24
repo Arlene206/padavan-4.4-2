@@ -1,3 +1,12 @@
+## 2026-12-24 — Avoid a redundant final Samba retry delay
+
+- Samba share stability run `51632072881` on `0d9a021ec51c9d0e81836c6fe5646be99c11134e` failed its new EAGAIN exhaustion regression: three bounded probes slept for 300 ms although only two transitions to another probe existed.
+- Fixed `samba_daemon_wait_for_stable_presence()` to sleep 100 ms only when `attempt + 1 < attempts`. The regression expectation is restored to 200 ms, asserting that three EAGAIN probes incur exactly two inter-probe delays and then return ETIMEDOUT. No extra wait occurs after the budget is exhausted.
+- The permanent-error tests still require EACCES/EPERM to return immediately without retry; the two recovery tests still validate bounded EAGAIN recovery before a RUNNING stability sample.
+- Exact-head Samba Actions for the follow-up SHA must be checked. d945's shared process-inventory regression steps (including the new NULL-snapshot EINVAL test) passed in run `51631834875`; that umbrella workflow continued through other daemon suites. XY-C1 remained in progress; no L3/L4 claim.
+
+---
+
 ## 2026-12-24 — Report EINVAL for null process-inventory snapshots
 
 - `process_inventory_scan_with_ops()` returned `PROCESS_PRESENCE_UNKNOWN` immediately when passed a NULL snapshot, but it left `errno` untouched. Because there is no snapshot object to carry the failure, callers could observe stale errno and misclassify this invalid-argument path.
