@@ -51,6 +51,31 @@ try:
         "_eval redirection, inherited-fd and exec-failure policy: PASS",
     ):
         assert marker in regression, f"missing regression case: {marker}"
+
+    sync_policy = " ".join((shared / "shutils_sync_wait_policy.h").read_text().split())
+    sync_test = (shared / "tests/shutils_sync_wait_policy.c").read_text()
+    assert "shutils_sync_wait_cancel_child_with_ops(" in sync_policy
+    assert "get_process_group(child_pid, context)" in sync_policy
+    assert "if (process_group == child_pid)" in sync_policy
+    assert "signal_target = -child_pid;" in sync_policy
+    assert "signal_process(signal_target, SIGKILL, context)" in sync_policy
+    assert "wait_child(child_pid, status, 0, context)" in sync_policy
+    assert "shutils_sync_wait_cancel_child_with_ops(" in compact
+    assert "if (wait_error == EINTR)" in compact
+    assert compact.index("shutils_sync_wait_cancel_child_with_ops") < compact.index("shutils_sync_wait_restore_mask")
+    assert "shutils_getpgid_call" in compact and "shutils_kill_call" in compact
+    for marker in (
+        "test_cancel_targets_private_group_and_reaps_exact_child",
+        "test_cancel_targets_only_child_outside_private_group",
+        "test_cancel_skips_signal_when_child_is_already_gone",
+        "test_cancel_falls_back_to_exact_child_on_group_lookup_error",
+        "test_cancel_retries_exact_reap_after_eintr",
+        "test_cancel_reports_signal_failure_without_waiting",
+        "test_cancel_rejects_invalid_arguments",
+        "synchronous _eval wait cleanup regression: PASS",
+    ):
+        assert marker in sync_test, f"missing synchronous wait cleanup case: {marker}"
+
     print("_eval redirection fail-closed source contract: PASS")
 except AssertionError as error:
     print(f"_eval redirection source contract: FAIL: {error}", file=sys.stderr)

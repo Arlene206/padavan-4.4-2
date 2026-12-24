@@ -23,6 +23,14 @@ struct fake_waitpid_context {
 	int error;
 	pid_t result_pid;
 	int result_status;
+	pid_t process_group;
+	int getpgid_error;
+	unsigned int getpgid_calls;
+	int kill_result;
+	int kill_error;
+	unsigned int kill_calls;
+	pid_t kill_target;
+	int kill_signal;
 };
 
 static pid_t
@@ -222,11 +230,188 @@ test_waitpid_retries_after_eintr_and_bounds_failures(void)
 	return 0;
 }
 
+
+static pid_t
+fake_getpgid(pid_t child_pid, void *opaque)
+{
+	struct fake_waitpid_context *context =
+		(struct fake_waitpid_context *)opaque;
+
+	assert(child_pid == (pid_t)1234);
+	context->getpgid_calls++;
+	if (context->getpgid_error != 0) {
+		errno = context->getpgid_error;
+		return (pid_t)-1;
+	}
+	return context->process_group;
+}
+
+static int
+fake_kill(pid_t target, int signal_number, void *opaque)
+{
+	struct fake_waitpid_context *context =
+		(struct fake_waitpid_context *)opaque;
+
+	context->kill_calls++;
+	context->kill_target = target;
+	context->kill_signal = signal_number;
+	if (context->kill_result < 0) {
+		errno = context->kill_error;
+		return -1;
+	}
+	return context->kill_result;
+}
+
+static int
+test_cancel_targets_private_group_and_reaps_exact_child(void)
+{
+	struct fake_waitpid_context context;
+	int status = 0;
+
+	memset(&context, 0, sizeof(context));
+	context.process_group = (pid_t)1234;
+	context.result_pid = (pid_t)1234;
+	context.result_status = 0x5678;
+	CHECK(shutils_sync_wait_cancel_child_with_ops(
+		      (pid_t)1234, &status, fake_getpgid, fake_kill,
+		      fake_sync_waitpid, &context) == 0);
+	CHECK(context.getpgid_calls == 1);
+	CHECK(context.kill_calls == 1);
+	CHECK(context.kill_target == (pid_t)-1234);
+	CHECK(context.kill_signal == SIGKILL);
+	CHECK(context.calls == 1);
+	CHECK(status == 0x5678);
+	return 0;
+}
+
+static int
+test_cancel_targets_only_child_outside_private_group(void)
+{
+	struct fake_waitpid_context context;
+	int status = 0;
+
+	memset(&context, 0, sizeof(context));
+	context.process_group = (pid_t)77;
+	context.result_pid = (pid_t)1234;
+	CHECK(shutils_sync_wait_cancel_child_with_ops(
+		      (pid_t)1234, &status, fake_getpgid, fake_kill,
+		      fake_sync_waitpid, &context) == 0);
+	CHECK(context.kill_calls == 1);
+	CHECK(context.kill_target == (pid_t)1234);
+	CHECK(context.kill_signal == SIGKILL);
+	return 0;
+}
+
+static int
+test_cancel_skips_signal_when_child_is_already_gone(void)
+{
+	struct fake_waitpid_context context;
+	int status = 0;
+
+	memset(&context, 0, sizeof(context));
+	context.getpgid_error = ESRCH;
+	context.error = ECHILD;
+	CHECK(shutils_sync_wait_cancel_child_with_ops(
+		      (pid_t)1234, &status, fake_getpgid, fake_kill,
+		      fake_sync_waitpid, &context) == 0);
+	CHECK(context.kill_calls == 0);
+	CHECK(context.calls == 1);
+	return 0;
+}
+
+static int
+test_cancel_falls_back_to_exact_child_on_group_lookup_error(void)
+{
+	struct fake_waitpid_context context;
+	int status = 0;
+
+	memset(&context, 0, sizeof(context));
+	context.getpgid_error = EACCES;
+	context.result_pid = (pid_t)1234;
+	CHECK(shutils_sync_wait_cancel_child_with_ops(
+		      (pid_t)1234, &status, fake_getpgid, fake_kill,
+		      fake_sync_waitpid, &context) == 0);
+	CHECK(context.kill_target == (pid_t)1234);
+	CHECK(context.kill_signal == SIGKILL);
+	return 0;
+}
+
+static int
+test_cancel_retries_exact_reap_after_eintr(void)
+{
+	struct fake_waitpid_context context;
+	int status = 0;
+
+	memset(&context, 0, sizeof(context));
+	context.process_group = (pid_t)1234;
+	context.interruptions_remaining = 4;
+	context.result_pid = (pid_t)1234;
+	CHECK(shutils_sync_wait_cancel_child_with_ops(
+		      (pid_t)1234, &status, fake_getpgid, fake_kill,
+		      fake_sync_waitpid, &context) == 0);
+	CHECK(context.kill_calls == 1);
+	CHECK(context.calls == 5);
+	return 0;
+}
+
+static int
+test_cancel_reports_signal_failure_without_waiting(void)
+{
+	struct fake_waitpid_context context;
+	int status = 0;
+
+	memset(&context, 0, sizeof(context));
+	context.process_group = (pid_t)1234;
+	context.kill_result = -1;
+	context.kill_error = EPERM;
+	errno = 0;
+	CHECK(shutils_sync_wait_cancel_child_with_ops(
+		      (pid_t)1234, &status, fake_getpgid, fake_kill,
+		      fake_sync_waitpid, &context) == EPERM);
+	CHECK(errno == EPERM);
+	CHECK(context.kill_calls == 1);
+	CHECK(context.calls == 0);
+	return 0;
+}
+
+static int
+test_cancel_rejects_invalid_arguments(void)
+{
+	struct fake_waitpid_context context;
+	int status = 0;
+
+	memset(&context, 0, sizeof(context));
+	CHECK(shutils_sync_wait_cancel_child_with_ops(
+		      0, &status, fake_getpgid, fake_kill,
+		      fake_sync_waitpid, &context) == EINVAL);
+	CHECK(shutils_sync_wait_cancel_child_with_ops(
+		      (pid_t)1234, NULL, fake_getpgid, fake_kill,
+		      fake_sync_waitpid, &context) == EINVAL);
+	CHECK(shutils_sync_wait_cancel_child_with_ops(
+		      (pid_t)1234, &status, NULL, fake_kill,
+		      fake_sync_waitpid, &context) == EINVAL);
+	CHECK(shutils_sync_wait_cancel_child_with_ops(
+		      (pid_t)1234, &status, fake_getpgid, NULL,
+		      fake_sync_waitpid, &context) == EINVAL);
+	CHECK(shutils_sync_wait_cancel_child_with_ops(
+		      (pid_t)1234, &status, fake_getpgid, fake_kill,
+		      NULL, &context) == EINVAL);
+	return 0;
+}
+
 int
 main(void)
 {
 	assert(test_waitpid_retries_after_eintr_and_bounds_failures() == 0);
 	assert(test_mask_helpers_reject_invalid_inputs_and_report_failures() == 0);
 	assert(test_sigchld_reaper_cannot_steal_synchronous_child() == 0);
+	assert(test_cancel_targets_private_group_and_reaps_exact_child() == 0);
+	assert(test_cancel_targets_only_child_outside_private_group() == 0);
+	assert(test_cancel_skips_signal_when_child_is_already_gone() == 0);
+	assert(test_cancel_falls_back_to_exact_child_on_group_lookup_error() == 0);
+	assert(test_cancel_retries_exact_reap_after_eintr() == 0);
+	assert(test_cancel_reports_signal_failure_without_waiting() == 0);
+	assert(test_cancel_rejects_invalid_arguments() == 0);
+	puts("synchronous _eval wait cleanup regression: PASS");
 	return 0;
 }

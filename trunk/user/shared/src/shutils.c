@@ -634,6 +634,20 @@ shutils_waitpid_call(pid_t child_pid, int *status, int options, void *context)
 	return waitpid(child_pid, status, options);
 }
 
+static pid_t
+shutils_getpgid_call(pid_t child_pid, void *context)
+{
+	(void)context;
+	return getpgid(child_pid);
+}
+
+static int
+shutils_kill_call(pid_t target, int signal_number, void *context)
+{
+	(void)context;
+	return kill(target, signal_number);
+}
+
 static int
 shutils_eval_redirect_open(const char *path, int flags, mode_t mode,
 			   void *context)
@@ -757,6 +771,17 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 				pid, &status, shutils_waitpid_call, NULL);
 
 			wait_error = ret == pid ? 0 : (errno > 0 ? errno : ECHILD);
+			if (wait_error == EINTR) {
+				int cleanup_status = shutils_sync_wait_cancel_child_with_ops(
+					pid, &status, shutils_getpgid_call,
+					shutils_kill_call, shutils_waitpid_call, NULL);
+
+				if (cleanup_status != 0) {
+					errno = cleanup_status;
+					perror("terminate/reap interrupted _eval child");
+					wait_error = cleanup_status;
+				}
+			}
 			mask_status = shutils_sync_wait_restore_mask(&old_mask, sigprocmask);
 			if (mask_status != 0) {
 				errno = mask_status;
