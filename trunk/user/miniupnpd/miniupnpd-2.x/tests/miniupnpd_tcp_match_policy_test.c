@@ -37,7 +37,7 @@ static void
 test_any_flag_field_is_independently_checked(void)
 {
 	assert(miniupnpd_tcp_match_has_non_port_constraints(0, 0x12, 0x02, 0x04));
-	assert(!miniupnpd_tcp_match_has_non_port_constraints(0, 0, 0));
+	assert(!miniupnpd_tcp_match_has_non_port_constraints(0, 0, 0, 0));
 }
 
 int

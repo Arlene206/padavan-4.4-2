@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the legacy iptables backend uses the real xt_tcp flag fields."""
+"""Verify the legacy iptables backend uses the real xt_tcp non-port match fields."""
 
 from pathlib import Path
 
