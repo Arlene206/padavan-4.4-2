@@ -6,16 +6,17 @@ Updated: 2026-12-24
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head Actions before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
 
-## Latest checkpoint — XY-C1 firmware build and TRX verified on the WAN-PHY fix
+## Latest checkpoint — revalidate missing PID-file authority after procfs no-match
 
-- Source/test/checker SHA: `edd8b7fb6f4de810c4735c5dd52b61e6a404566b`; the WAN PHY partial-power-up defect and regression fix are described below in the previous checkpoint.
-- Exact-SHA GitHub Actions: **20/20 push workflows completed PASS**, zero failures, zero pending. Dedicated bridge/settle workflow `51606509977` passed its GNU89, `-Wall -Wextra -Werror`, ASan/UBSan policy tests and production source checker. NVRAM transaction-boundary audit `51606509965` also completed successfully.
-- XY-C1 firmware validation run `51606509956`, job `159507862703`: **PASS**. The exact SHA was checked out; `Build XY-C1`, `Verify TRX output`, and artifact upload all completed successfully. No build step was skipped.
-- Uploaded artifact `XY-C1-firmware-edd8b7fb6f4de810c4735c5dd52b61e6a404566b`, artifact ID `17775619213`, size 13,012,042 bytes. GitHub API SHA-256 for the ZIP: `e3f6976b9f5a5babf338e40bb1ad156abb6089e863d95552e4615d9ec1fad01c`; downloaded archive hash matched.
-- Archive contains `TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261224.trx`, 13,059,115 bytes. Extracted TRX SHA-256: `daad381d2beaa078268bac4b3a73e0b1d992dbc5753d107650d3767719fe7604`. Independent uImage header/data CRC32 calculations matched the embedded values (header `282a0c87`, data `593d8554`); GitHub's TRX verification step passed as well.
-- Validation boundary: **L3 cross-build/TRX/artifact PASS** for this exact source SHA. No physical router boot, network throughput, or hardware L4 validation is claimed.
-- Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
-- This is a verification/handoff update only; the verified firmware corresponds to source SHA `edd8b7f`, not to a newly modified source tree.
+- Production source/test SHA: `8b74da48f96a4e86c6fd1bcbeddcf6f396a74da1`, commit `fix(shared): recheck missing pidfile after procfs scan`, parent `0ce06cc3c49dfe8c47726b783398cd336426766f`.
+- Defect: when the initial PID-file read returned ENOENT, `process_pidfile_read_identity()` scanned procfs and returned ABSENT on a no-match snapshot without checking whether the PID-file authority had been published after the scan passed that PID. A concurrent daemon start could therefore leave a newly published authority unnoticed by the old scan.
+- Fix: after a no-match inventory, re-read the PID-file path. Return ABSENT only if it is still ENOENT; a newly published, replaced, malformed or unreadable authority returns UNKNOWN. RUNNING and incomplete scans remain UNKNOWN, preserving EAGAIN/the inventory error. The returned `process_identity` object is not modified on UNKNOWN/ABSENT.
+- Added `process_pidfile_missing_snapshot_result()` policy and regression cases for still-missing, appeared, unreadable, errno-less, RUNNING, UNKNOWN and invalid inventory states. The actual production reader calls the post-scan re-read before deciding; the source-order checker pins this sequence.
+- The initial exact-source umbrella run `51609319419` failed only in its Python source checker: the assertion searched for escaped newline text instead of anchoring the actual `recheck_result = process_pidfile_read(` call. Its C PID-file GNU89/`-Werror` ASan/UBSan regression had already passed. Workflow-only follow-up `bbf43d602b83b63b62050eee69cba69cbafa6db9` corrected the assertion to check scan → recheck → decision; exact follow-up umbrella run `51609612845` then passed.
+- Exact source SHA `8b74da4`: 9 of 11 push workflows passed; NVRAM audit `51609319417`, process inventory subworkflow `51609319423`, VPN server lifecycle, detect_link, HTTPD, AP/router, watchdog, AI docs and file-size guard passed. The only completed failure was the corrected checker-only run `51609319419`; XY-C1 Firmware Validation `51609319435` was still in progress in `Build XY-C1` at checkpoint. No TRX or artifact result is claimed for this source SHA yet.
+- Exact checker-follow-up SHA `bbf43d6`: all four triggered workflows passed — process umbrella `51609612845`, HTTPD security `51609612835`, AI handoff contract `51609612865`, and workflow-file size guard `51609612870`. The follow-up changed only `.github/workflows/process-lifecycle-regression.yml`, not firmware product inputs.
+- Earlier source SHA `edd8b7fb6f4de810c4735c5dd52b61e6a404566b` remains a separately verified L3 baseline: 20/20 push Actions PASS; XY-C1 build/TRX/artifact PASS, artifact `17775619213`, archive SHA-256 `e3f6976b9f5a5babf338e40bb1ad156abb6089e863d95552e4615d9ec1fad01c`, TRX SHA-256 `daad381d2beaa078268bac4b3a73e0b1d992dbc5753d107650d3767719fe7604`. That artifact does not validate the newer PID-file source SHA.
+- Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only. No physical-router L4 claim.
 
 ## Previous checkpoint — synchronous _eval() child cancellation after repeated wait interruption
 
@@ -41,37 +42,38 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Development branch: `main`; current documentation parent before this update: `5accf8a8b6dca65301af41c5ab83537bca6a8567`.
-- Latest source/test/checker SHA: `edd8b7fb6f4de810c4735c5dd52b61e6a404566b` (boot bridge WAN PHY fail-closed fix).
+- Current `main`: `bbf43d602b83b63b62050eee69cba69cbafa6db9` (workflow-only correction to the PID-file recheck source-order assertion).
+- Latest production source/test SHA: `8b74da48f96a4e86c6fd1bcbeddcf6f396a74da1` (missing PID-file authority revalidation after a no-match procfs snapshot).
+- Latest code/checker commits: `8b74da4` is the multi-file source/test/workflow commit; `bbf43d6` is the source-checker-only workflow correction whose exact-SHA Actions passed.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, never move or rewrite.
-- Exact-SHA firmware validation and all 20 push Actions for `edd8b7f` have completed successfully. The XY-C1 TRX artifact and archive digest are recorded in the latest checkpoint.
-- Recent source chain: `edd8b7f` re-quiesces WAN after partial switch PHY power-up failure; it follows documentation checkpoint `2b05017`, which followed source/test SHA `019e870` for bounded _eval child cleanup. Earlier RWFS Optware, Samba and process-lifecycle slices remain documented in `dev_log.md`.
+- Exact-SHA XY-C1 Build/TRX/artifact for production SHA `8b74da4` remains pending at run `51609319435`; this is the outstanding L3 gate. The earlier `edd8b7f` firmware artifact is a prior baseline only.
 - Multi-file work uses all blobs → one complete Git tree → one commit whose sole parent is the observed main SHA → non-force `update_ref` with `expected_sha`. Never force-push or change the frozen backup.
 
 ## Active task
 
-The boot switch-PHY re-quiesce slice is implemented and regression-tested on `edd8b7fb6f4de810c4735c5dd52b61e6a404566b`. The exact-SHA validation is complete: 20/20 push Actions pass, including XY-C1 Build, TRX verification and uploaded artifact. Do not reopen this slice absent a new failure or concrete evidence.
+The missing-PID-file race after procfs enumeration is fixed on production source/test SHA `8b74da48f96a4e86c6fd1bcbeddcf6f396a74da1`. The checker-only follow-up is `bbf43d602b83b63b62050eee69cba69cbafa6db9`. The exact corrected Process umbrella workflow passed on the follow-up SHA. Do not repeat this completed source review absent new evidence.
 
-- A failed `phy_ports_power(1)` now immediately triggers `phy_ports_wan_power(0)`; the original power-up error remains primary and a cleanup error is separately recorded/logged.
-- This session also inspected the deferred USB hotplug marker consumer in `services_stor.c` and the PID 1 notification dequeue/completion path. No new reproducible defect was confirmed; do not repeat that broad review without new evidence.
-- Prior slices remain closed unless new evidence shows regression: bounded _eval cancellation/reap; RWFS Optware zombie-group and result-FD cleanup; Samba PID1 SIGCHLD; ebtables static build; USB printer lifecycle; PPPD lock serialization; rp-l2tp/LPRng/vsftpd/SkipDBv2/XUPnPD lifecycle; PID1 startup-result propagation; WAN route/callback; switch/VLAN checked status; and wireless readiness.
-- Next: choose a distinct, unreviewed P1 network or service-lifecycle path. Implement only a concrete source defect with a focused regression and exact-SHA Actions check. Do not wait on already-complete workflows or reopen completed audits.
+- Source behavior: initial ENOENT → complete procfs inventory → when inventory is ABSENT, second read of PID-file path → ABSENT only if still ENOENT. Newly published or unreadable/replaced file remains UNKNOWN. The scan error and first error are not collapsed.
+- Regression coverage: C policy matrix and real reader tests; exact Process umbrella run `51609612845` passed all steps, including `process_pidfile.c` GNU89/`-Wall -Wextra -Werror` ASan/UBSan compile/run and the corrected production source-order checker.
+- The earlier SHA `8b74da4` umbrella run `51609319419` was a checker-only failure caused by over-escaped newline matching; its C regression steps were green. The workflow-only correction in `bbf43d6` and its exact rerun passed.
+- Outstanding: XY-C1 Firmware Validation `51609319435` for production source SHA `8b74da4`, last observed running `Build XY-C1`. No TRX, artifact, or L3 claim is available yet.
+- Next: poll that exact run; if it fails, inspect the failed step/log and fix only a real defect; if it passes, verify TRX output and artifact. While it remains pending, continue an independent, evidence-backed P1 task rather than waiting.
+- Previously closed slices remain closed absent a new failure: switch-PHY fail-closed; _eval child cancellation/reap; RWFS Optware; Samba SIGCHLD; ebtables; USB printer; PPPD; rp-l2tp/LPRng/vsftpd/SkipDBv2/XUPnPD; PID 1 startup result; WAN route/callback; VLAN; wireless readiness; and the USB hotplug/notification queue review.
 
 ## Verification boundary
 
-For exact source/test/checker SHA `edd8b7fb6f4de810c4735c5dd52b61e6a404566b`:
+For production source/test SHA `8b74da48f96a4e86c6fd1bcbeddcf6f396a74da1` and checker-follow-up SHA `bbf43d602b83b63b62050eee69cba69cbafa6db9`:
 
-- All **20/20** push-triggered workflows completed **successfully**; no failed or pending runs remain.
-- LAN bridge settle workflow `51606509977`: PASS. Actual project `bridge_init_policy.c` and `service_wait_policy.c` compiled and ran with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan; `scripts/check_bridge_init_waits.py` passed.
-- NVRAM transaction boundary audit `51606509965`: PASS.
-- XY-C1 Firmware Validation `51606509956`, job `159507862703`: PASS. Exact source checkout, build, TRX output verification and upload all succeeded.
-- Artifact ID `17775619213`; ZIP SHA-256 `e3f6976b9f5a5babf338e40bb1ad156abb6089e863d95552e4615d9ec1fad01c`; extracted TRX SHA-256 `daad381d2beaa078268bac4b3a73e0b1d992dbc5753d107650d3767719fe7604`, size 13,059,115 bytes. Independent uImage header/data CRC32 matched `282a0c87` / `593d8554`.
-- **L3 cross-build/TRX/artifact validation: PASS** for `edd8b7f`. No physical router/hardware L4 validation has been performed or claimed.
-- Deferred USB marker consumer and PID 1 queue path were inspected, but no extra source change was justified.
+- Process PID-file identity C regression: **PASS** on the exact follow-up run `51609612845`; GNU89, `-Wall -Wextra -Werror`, ASan and UBSan compile/run completed, including the missing-authority policy cases and actual reader behavior.
+- The exact Process umbrella source checker passed on `bbf43d6` after its multiline assertion was corrected. Full umbrella run `51609612845`: **PASS**. HTTPD security `51609612835`, AI handoff contract `51609612865`, and workflow-file size guard `51609612870`: **PASS**.
+- Exact source SHA `8b74da4`: NVRAM transaction boundary `51609319417`, Process inventory `51609319423`, VPN server lifecycle `51609319570`, detect_link `51609319407`, HTTPD `51609319429`, AP/router `51609319424`, watchdog `51609319440`, AI docs `51609319486`, and file-size guard `51609319315`: **PASS**.
+- Process umbrella run `51609319419` on `8b74da4`: **FAIL in Python source-checker assertion only**; the compiled C regression earlier in that job passed. The incorrect string escape was fixed in `bbf43d6`; exact follow-up umbrella run passed.
+- XY-C1 run `51609319435` on production SHA `8b74da4`: **PENDING**, last seen inside `Build XY-C1`. TRX verification/upload not yet run; do not claim firmware L3.
+- Previous independent production SHA `edd8b7f`: all 20 push workflows and XY-C1 Build/TRX/artifact passed; artifact details are in the latest checkpoint above. No physical-router/hardware L4 validation is claimed for any SHA.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and the frozen backup ref once. Confirm the docs update landed and the backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`. Check the exact-head Actions attached to the resulting documentation commit; then begin a distinct P1 network/service-lifecycle review. The previous source SHA `edd8b7f` is fully validated, including its XY-C1 artifact; do not rerun its successful suite or repeat the completed USB hotplug queue inspection absent new evidence.
+Fetch live `main` and frozen backup once. Confirm main contains this handoff update and backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Poll exact-SHA XY-C1 run `51609319435` for production source `8b74da48f96a4e86c6fd1bcbeddcf6f396a74da1`. If successful, verify TRX and artifact before recording L3; if failed, inspect exact failed step/log; if pending, continue a separate P1 task instead of waiting. Do not reopen the PID-file recheck source slice or repeat the checker fix absent new evidence.
 
 ## Commit and verification discipline
 

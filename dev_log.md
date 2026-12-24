@@ -1,3 +1,17 @@
+## 2026-12-24 — Revalidate missing PID-file authority after a no-match procfs scan
+
+- `process_pidfile_read_identity()` previously returned ABSENT after an initial PID-file ENOENT plus a complete no-match procfs scan, but did not re-read the path after the scan. A concurrent daemon start could publish its PID-file authority after the procfs directory cursor passed that PID.
+- Added `process_pidfile_missing_snapshot_result()` and a post-scan PID-file re-read. ABSENT now requires both a no-match inventory and a second ENOENT; a newly published, malformed, replaced or unreadable PID file remains UNKNOWN. RUNNING/incomplete inventory remains UNKNOWN and preserves EAGAIN/the scan error.
+- Regression coverage tests the policy state matrix and the actual reader's missing-file behavior, including unchanged output identity on UNKNOWN. The Process workflow compiles/runs the C regression with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
+- Source/test commit: `8b74da48f96a4e86c6fd1bcbeddcf6f396a74da1`, child of `0ce06cc3c49dfe8c47726b783398cd336426766f`. Exact source SHA Process inventory subworkflow `51609319423` passed; the broader Process umbrella had a checker-only failure (recorded below). XY-C1 run `51609319435` remained in Build XY-C1 at the last check; TRX/artifact/L3 pending.
+- No physical-router L4 result is claimed.
+
+## 2026-12-24 — Correct process-lifecycle PID-file source-order checker
+
+- Exact source SHA `8b74da4` Process umbrella run `51609319419` exposed an over-escaped Python string assertion: it searched for the literal backslash-n sequence rather than the multiline production source. The C PID-file regression and earlier compile step had passed; failure occurred in the source-order checker.
+- Updated the checker to anchor `recheck_result = process_pidfile_read(` and require the later `state = process_pidfile_missing_snapshot_result(` decision, preserving scan → recheck → decision ordering without brittle indentation/newline matching.
+- Workflow-only commit `bbf43d602b83b63b62050eee69cba69cbafa6db9`; no firmware C inputs changed. Exact follow-up Process umbrella `51609612845`, HTTPD `51609612835`, AI handoff `51609612865`, and workflow-file size guard `51609612870` all PASS.
+
 ## 2026-12-24 — Re-quiesce WAN after partial switch PHY power-up
 
 - Fixed a boot-time fail-closed gap in `init_bridge()`: `phy_ports_power(1)` controls all switch PHYs in one operation and can report an error after partially enabling ports. The previous helper returned the power-up error without compensating WAN shutdown, so WAN could remain physically enabled even though service readiness was rejected.
