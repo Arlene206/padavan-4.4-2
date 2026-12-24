@@ -2851,6 +2851,8 @@ pidfile_header = read("trunk/user/shared/src/process_pidfile.h")
 pidfile_batch = body(process_pidfile,
     "static enum process_presence\nprocess_pidfile_read_identity_set_internal(")
 pidfile_batch_compact = "".join(pidfile_batch.split())
+pidfile_identity_validation = body(process_pidfile,
+    "static enum process_presence\\nprocess_pidfile_read_identity_from_snapshot(")
 require("ppp_wan_session_generation_change(NULL)" in mwan_rollback_fence and
         "kill_services(services, 5, 1)" in mwan_rollback_stop,
         "Multi-WAN rollback must separate callback fencing from its PPPD stop")
@@ -2888,7 +2890,7 @@ require("process_pidfile_read_identity_set(" in mwan_identity and
         "Multi-WAN readiness must validate every expected linkname PID identity")
 require(pidfile_batch_compact.count("process_inventory_scan(process_name,&snapshot);") == 1 and
         "process_inventory_scan_with_ops(" in pidfile_batch and
-        "process_identity_validate_with_ops(" in pidfile_batch and
+        "process_identity_validate_with_ops(" in pidfile_identity_validation and
         "process_pidfile_read_identity_from_snapshot(" in pidfile_batch and
         "process_pidfile_set_state_record(" in pidfile_batch and
         "process_pidfile_set_state_result(" in pidfile_batch,
