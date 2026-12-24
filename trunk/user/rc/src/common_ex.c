@@ -1748,7 +1748,7 @@ stop_rwfs_optware(void)
 		}
 
 		/*
-		 * Never waitpid(-pgid): after the leader is reaped that numeric group
+		 * Never reap a process group by numeric ID: after the leader is reaped that numeric group
 		 * can be reused, and group-wide waitpid could consume unrelated
 		 * children. Once the final group signal is sent, however, PID 1 must
 		 * let its central SIGCHLD reaper collect adopted hook zombies. A zombie
@@ -1762,7 +1762,7 @@ stop_rwfs_optware(void)
 			} else {
 				for (attempt = 0; attempt < 3; attempt++) {
 					/*
-					 * The SIGCHLD handler performs the shared waitpid(-1)
+					 * The SIGCHLD handler performs the shared child-drain
 					 * drain and updates PID 1's tracked console-child state.
 					 * Prompt another bounded sweep in case a prior sweep hit
 					 * its child-count budget.
