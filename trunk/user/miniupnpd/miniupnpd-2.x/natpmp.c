@@ -28,6 +28,7 @@
 #include "asyncsendto.h"
 #include "miniupnpd_udp_receive_policy.h"
 #include "miniupnpd_lease_time_policy.h"
+#include "miniupnpd_natpmp_policy.h"
 #include "miniupnpd_redirect_query_policy.h"
 
 #ifdef ENABLE_NATPMP

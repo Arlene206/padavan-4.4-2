@@ -1,3 +1,11 @@
+## 2026-12-23 — Isolate NAT-PMP lease-response policy from generic redirect queries
+
+- The exact-SHA config regression caught two integration hazards in the first implementation: importing lease-time helpers from the shared redirect-query header broke the PCP test translation unit, while removing that import left the NAT-PMP helpers without their clock/conversion declarations.
+- Move the lifetime-cap helpers to a dedicated `miniupnpd_natpmp_policy.h` that owns its lease-policy dependency. Keep `miniupnpd_redirect_query_policy.h` independent; include the NAT-PMP header only from `natpmp.c` and the dedicated lifetime harness.
+- Add the new header to both workflow path filters so edits always execute the NAT-PMP regression. Exact-SHA CI is checked after commit.
+
+---
+
 ## 2026-12-23 — Keep the shared redirect policy header independent of lease helpers
 
 - The first NAT-PMP lifetime-policy CI run exposed a header-coupling regression: including `miniupnpd_lease_time_policy.h` from the shared redirect-query header caused the existing PCP sanitizer harness to define its lease-clock stub twice.

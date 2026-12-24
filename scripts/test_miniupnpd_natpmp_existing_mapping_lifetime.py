@@ -12,7 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c"
-POLICY = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_redirect_query_policy.h"
+POLICY = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_natpmp_policy.h"
 
 C_TEST = r"""
 #include <assert.h>
@@ -21,8 +21,7 @@ C_TEST = r"""
 #include <stdio.h>
 #include <time.h>
 
-#include "miniupnpd_lease_time_policy.h"
-#include "miniupnpd_redirect_query_policy.h"
+#include "miniupnpd_natpmp_policy.h"
 
 static void test_finite_existing_mapping_caps_requested_lifetime(void)
 {
