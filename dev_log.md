@@ -1,3 +1,9 @@
+## 2026-12-23 — Keep the static pinhole test initializer literal-free
+
+- Replaced the static description fixture's escaped character literal with integer zero to avoid Python raw-string/C multi-character-constant ambiguity.
+
+---
+
 ## 2026-12-23 — Model the IPv6 static-pinhole regression as nonce-less
 
 - Corrected the permanent-static-pinhole fixture to use an empty description, representing a nonce-less backend entry rather than an IGD AddPinhole record (the IGD action enforces a finite 1–86400 second lease).
