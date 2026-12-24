@@ -103,11 +103,12 @@ assert "usb_printer_executable_path_matches(expected_executable" in identity_con
 launcher = body("start_usb_printer_daemon(char *const argv[], const char *process_name,\n                         const char *pid_file)")
 preflight = launcher.index("usb_printer_start_policy_preflight(")
 action = launcher.index("process_presence_start_action_for_state(presence)")
-invalid = launcher.index("if (start_action == PROCESS_PRESENCE_START_ABORT)", action)
-running = launcher.index("if (start_action == PROCESS_PRESENCE_START_NOTIFY)", invalid)
+status = launcher.index("process_presence_start_status_for_action(", action)
+failure = launcher.index("if (start_status != 0)", status)
+running = launcher.index("if (start_action == PROCESS_PRESENCE_START_NOTIFY)", failure)
 cleanup = launcher.index("config_file_unlink_staged(pid_file)", running)
 fork_pipe = launcher.index("pipe(exec_pipe)", cleanup)
-assert preflight<action<invalid<running<cleanup<fork_pipe
+assert preflight<action<status<failure<running<cleanup<fork_pipe
 assert "process inventory did not stabilize" in launcher
 assert "usb_printer_start_retry_wait" in SOURCE
 assert "already running; skipping duplicate launch" in launcher
