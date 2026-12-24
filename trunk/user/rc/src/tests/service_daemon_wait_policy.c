@@ -116,6 +116,79 @@ test_absent_pid_file_then_stable_ready_identity(void)
 }
 
 static int
+test_live_process_without_pidfile_retries_until_stable_ready(void)
+{
+	struct fake_wait fake;
+	const int states[] = {
+		PROCESS_PRESENCE_UNKNOWN,
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_RUNNING
+	};
+	const int errors[] = { EAGAIN, 0, 0, 0 };
+
+	fake_reset(&fake);
+	fake_set_states(&fake, states, errors, 4);
+	CHECK(service_daemon_wait_for_stable_presence("detect_link", 8,
+						      &fake_ops, &fake) == 0);
+	CHECK(fake.state_index == 4);
+	CHECK(fake.delay_count == 3);
+	CHECK(fake.delays[0] == 100000U);
+	CHECK(fake.delays[1] == 100000U);
+	CHECK(fake.delays[2] == 500000U);
+	return 0;
+}
+
+static int
+test_pidfile_eagain_after_stability_probe_reenters_bounded_wait(void)
+{
+	struct fake_wait fake;
+	const int states[] = {
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_UNKNOWN,
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_RUNNING
+	};
+	const int errors[] = { 0, EAGAIN, 0, 0 };
+
+	fake_reset(&fake);
+	fake_set_states(&fake, states, errors, 4);
+	CHECK(service_daemon_wait_for_stable_presence("detect_internet", 2,
+						      &fake_ops, &fake) == 0);
+	CHECK(fake.state_index == 4);
+	CHECK(fake.delay_count == 3);
+	CHECK(fake.delays[0] == 500000U);
+	CHECK(fake.delays[1] == 100000U);
+	CHECK(fake.delays[2] == 500000U);
+	return 0;
+}
+
+static int
+test_persistent_pidfile_eagain_exhausts_bounded_wait(void)
+{
+	struct fake_wait fake;
+	const int states[] = {
+		PROCESS_PRESENCE_UNKNOWN,
+		PROCESS_PRESENCE_UNKNOWN,
+		PROCESS_PRESENCE_UNKNOWN
+	};
+	const int errors[] = { EAGAIN, EAGAIN, EAGAIN };
+
+	fake_reset(&fake);
+	fake_set_states(&fake, states, errors, 3);
+	errno = 0;
+	CHECK(service_daemon_wait_for_stable_presence("detect_link", 3,
+						      &fake_ops, &fake) == -1);
+	CHECK(errno == ETIMEDOUT);
+	CHECK(fake.state_index == 3);
+	CHECK(fake.delay_count == 3);
+	CHECK(fake.delays[0] == 100000U);
+	CHECK(fake.delays[1] == 100000U);
+	CHECK(fake.delays[2] == 100000U);
+	return 0;
+}
+
+static int
 test_detect_internet_daemon_reaches_stable_pidfile_readiness(void)
 {
 	struct fake_wait fake;
@@ -274,6 +347,9 @@ int
 main(void)
 {
 	CHECK(test_absent_pid_file_then_stable_ready_identity() == 0);
+	CHECK(test_live_process_without_pidfile_retries_until_stable_ready() == 0);
+	CHECK(test_pidfile_eagain_after_stability_probe_reenters_bounded_wait() == 0);
+	CHECK(test_persistent_pidfile_eagain_exhausts_bounded_wait() == 0);
 	CHECK(test_detect_internet_daemon_reaches_stable_pidfile_readiness() == 0);
 	CHECK(test_transient_daemon_exit_is_not_reported_ready() == 0);
 	CHECK(test_unknown_pid_file_state_fails_immediately() == 0);
