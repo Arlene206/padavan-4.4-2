@@ -1,22 +1,25 @@
 # SESSION HANDOFF — Padavan 4.4 maintenance
 
-Updated: 2026-12-24
+Updated: 2026-12-25
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head Actions before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
 
-## Latest checkpoint — wireless manual radio OFF fail-safe + DHCPv6 callback L3 verified
+## Latest checkpoint — Adbyby full procfs inventory and test-state reconciliation
 
-- Fixed a confirmed radio-control defect in `manual_toggle_radio_operation()`: it previously required a successful checked `radio_x` NVRAM read before it even sampled current power. This contradicted the existing safety contract that a disabled band must still be switch-off capable if hardware remains active. An NVRAM read error could block explicit OFF and the toggle-from-ON path.
-- Production now reads checked runtime power first, resolves a toggle into ON/OFF, then applies `wireless_radio_manual_toggle_enable_gate()`. An unreadable enable flag still rejects ON with the original errno; OFF is permitted because it cannot power the radio up. Successful reads retain the normal enabled/disabled gating. Ignored OFF-read failure clears stale errno before later control work.
-- Added GNU89 policy regression coverage for explicit OFF, toggle resolving OFF, negative and positive read failures on ON, normal disabled/enabled reads, and NULL output. Updated the wireless source contract to assert power-before-enable ordering and the helper/test contract.
-- Atomic source/test/workflow commit: `3a8b9456c2c2b8b6656c29cc0697b71b20c141e5` — `fix(rc): allow manual radio-off when enable flag is unreadable`.
-- Exact-SHA Wireless radio state regression `51617546363` **PASS**; job `159544957342`, step 6 compiled and verified the radio-state policy suite; the run log reports `Wireless radio and interface lifecycle policies: PASS`. All 22 substantive steps passed.
-- Exact SHA `3a8b945` current Actions snapshot: 10 workflows **PASS** — Wireless radio state `51617546363`, AP/router mode `51617546514`, Wireless restart marker `51617546275`, iNIC signal lifecycle `51617546307`, workflow-size guard `51617546419`, USB modem identity `51617546319`, AI handoff `51617546394`, watchdog signal lifecycle `51617546377`, Process inventory `51617546284`, and HTTPD security `51617546282`. NVRAM transaction audit `51617546304` and the broader Process lifecycle regression `51617546336` subsequently completed **PASS** as well.
-- Exact-SHA XY-C1 build `51617546235` remains **PENDING** at job `159544956311`, step 55 `Build XY-C1`; the two-board DBDC cross-build `51617546326` remains **PENDING** at jobs `159544956895` (JCG-836PRO/MT7615) and `159544957294` (JCG-Q10Pro/MT7915). No current-commit L3 TRX/artifact claim until completed and verified.
-- Prior DHCPv6 callback fencing production source/policy SHA `6a752f5097ce47520c488108ab5e421d1bad27a1` remains L3 verified: XY-C1 run `51613863713` PASS; TRX `TurBoTse-XY-C1-4.4-mipsel-linux-musl-20261224.trx`, 13,059,783 bytes, SHA-256 `2f14998e9ef063ebfa3fc9bd6a005a7414c0dc455a7637f8fc7e928c97f2b4ca`; U-Boot header CRC `0xccb33b77`, data CRC `0x66bfd0e6`. This does not substitute for the new source SHA build.
+- Active slice: Adbyby process lifecycle. `pidof` is treated only as a hint; both successful and status-1 results require two complete procfs scans. Candidate identity uses strict procfs stat parsing, exact executable identity and start-time checks; incomplete metadata returns UNKNOWN and blocks signal/cleanup.
+- Production source history: `223759b6e28816bf3e84fef0e1d9e6381975135c` introduced the pidof-miss scan; `53b46c9cdd660871fc07d111b93de09bc9ca729a` corrected procfs-root expansion; `b54eb44f7ecb79438a8fd7d370bcf59cc53b039e` extended complete scans to both pidof outcomes; `3156ff7` fixed the successful-pidof newline; `0483f18b96e235521855e32810e66afcfc65d276` made stat filtering consume a captured record so the PID/start-time race is handled by the identity reader itself.
+- Exact-head Adbyby regression `51622291529` on `0483f18` passed the pidof-miss / successful-but-incomplete-pidof cases, incomplete inventory, full-scan PID-generation validation, same-name decoy rejection, malformed metadata, and PID-replacement-during-identity checks. It then failed because the test manually set fake pidof state to ABSENT while leaving the prior synthetic PID 123 in procfs. THIS COMMIT clears the old PIDs before ABSENT, then recreates PID 123 for each later RUNNING case; this is a fixture-only correction, not a production bypass.
+- No local full checkout is available; no local test result is claimed. Exact-head push Actions for THIS COMMIT are the validation authority.
+- Prior XY-C1 run `51619818876` passed Build, TRX verification and artifact upload for source SHA `53b46c9`, artifact `17783360487` (13,012,488 bytes; uploaded ZIP digest `a28635357e1111169cefebf9436eb4def54270c411ee2082e4e3d31136a02e47`). This does not validate the newer source SHA `0483f18` or THIS COMMIT; an exact-head build is required.
 - Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only. No physical-router L4 claim.
+- First action next session: fetch live main and inspect Adbyby, Process lifecycle umbrella, Process inventory, HTTPD, AI handoff and XY-C1 Actions for THIS COMMIT's exact SHA. Diagnose any failure from its first causal log line; PENDING must not block independent work. Then continue the next distinct P1 service-lifecycle/rollback caller in the roadmap.
+
+## Previous checkpoint — wireless manual radio OFF fail-safe
+
+- `3a8b9456c2c2b8b6656c29cc0697b71b20c141e5` fixed the manual-radio control gap: an unreadable checked `radio_x` flag no longer blocks explicit OFF or toggle-from-ON, while ON remains fail-closed and normal readable enable/disable gating is preserved.
+- Exact Wireless radio state `51617546363`, Process inventory `51617546284`, Process lifecycle `51617546336`, HTTPD `51617546282`, NVRAM audit `51617546304`, XY-C1 `51617546235` and DBDC `51617546326` subsequently completed successfully on the relevant exact SHA. These results do not validate the current Adbyby source.
 
 ## Previous checkpoint — synchronous _eval() child cancellation after repeated wait interruption
 

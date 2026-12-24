@@ -535,6 +535,8 @@ assert_no_cleanup pid-reuse
 echo "PID replacement during identity sampling remains UNKNOWN and is not signalled: PASS"
 
 # Confirmed ABSENT is idempotent and permits cleanup without signalling.
+# The procfs tree must agree with the fake pidof ABSENT result.
+rm -rf "$ADBYBY_PROC_ROOT/123" "$ADBYBY_PROC_ROOT/456"
 echo absent > "$state_file"
 : > "$events_file"
 ADBYBY_TEST_KILL_MODE=keep
@@ -547,6 +549,7 @@ adbyby_close || fail "confirmed-absent daemon did not stop idempotently"
 [ "$(event_count restart_dhcpd)" -eq 1 ] || fail "dnsmasq restart count was not one"
 
 # RUNNING followed by a confirmed ABSENT postcondition may safely clean up.
+adbyby_test_add_process 123 "$PROG_PATH/adbyby" 1000
 echo running > "$state_file"
 : > "$events_file"
 ADBYBY_TEST_KILL_MODE=stop
@@ -558,7 +561,8 @@ adbyby_close || fail "RUNNING-to-ABSENT stop failed"
 [ "$(event_count del_dns)" -eq 1 ] || fail "successful DNS cleanup count was not one"
 [ "$(event_count restart_dhcpd)" -eq 1 ] || fail "successful dnsmasq restart count was not one"
 
-# A nonzero killall result is not decisive when the fresh inventory proves ABSENT.
+# A nonzero signal result is not decisive when the fresh inventory proves ABSENT.
+adbyby_test_add_process 123 "$PROG_PATH/adbyby" 1000
 echo running > "$state_file"
 : > "$events_file"
 ADBYBY_TEST_KILL_MODE=stop-fail
@@ -571,6 +575,7 @@ adbyby_close || fail "failed killall status overrode confirmed ABSENT postcondit
 
 # updateadb must stop before staging rules or launching a replacement when
 # the current daemon remains alive after the bounded stop window.
+adbyby_test_add_process 123 "$PROG_PATH/adbyby" 1000
 echo stubborn > "$state_file"
 : > "$events_file"
 ADBYBY_TEST_KILL_MODE=keep

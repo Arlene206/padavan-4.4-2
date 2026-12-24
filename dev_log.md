@@ -1,3 +1,14 @@
+## 2026-12-25 — Align Adbyby procfs fixtures with explicit ABSENT/RUNNING states
+
+- The complete procfs process inventory correctly refused to accept the shell test's fake `pidof=ABSENT` state while an earlier PID-reuse fixture still existed under the synthetic procfs root. The failing exact-head Adbyby run `51622291529` on `0483f18` stopped at “confirmed-absent daemon did not stop idempotently”; the preceding PID-reuse, decoy, malformed-metadata and both pidof-omission regressions had passed.
+- Corrected only fixture lifecycle: remove stale synthetic PIDs before asserting ABSENT, then recreate a valid Adbyby PID before each later RUNNING / stop-failure / stubborn-daemon case. This keeps the fake pidof output and full procfs inventory consistent and preserves the production fail-closed behavior.
+- The prior exact-head PID-reuse failure on `542f205` (“reused PID received TERM”) was addressed in `0483f18` by feeding the captured stat record to the parser, leaving the executable/start-time race checks inside `adbyby_process_identity()`; the same PID-reuse regression passed on `0483f18`.
+- Atomic test/handoff/dashboard commit: THIS COMMIT. Beijing time: 2026-12-25 00:14:29 (UTC+8).
+- Exact-head Adbyby, Process lifecycle umbrella, Process inventory, HTTPD and XY-C1 checks for THIS COMMIT must be inspected after push. The earlier XY-C1 run `51619818876` for source `53b46c9` passed Build, TRX verification and artifact upload (artifact `17783360487`, 13,012,488 bytes, uploaded digest `a28635357e1111169cefebf9436eb4def54270c411ee2082e4e3d31136a02e47`); it does not cover later source changes in `3156ff7` / `0483f18`.
+- No physical-router L4 validation is claimed.
+
+---
+
 ## 2026-12-24 — Allow manual radio OFF when checked enable-flag read fails
 
 - Fixed a confirmed manual-radio control gap: `manual_toggle_radio_operation()` used to read `radio_x` before sampling runtime power, so a checked NVRAM failure aborted explicit OFF and a toggle that should have turned an already-active radio OFF. This contradicted the adjacent source comment and CLI contract that disabled bands must remain switch-off capable.
