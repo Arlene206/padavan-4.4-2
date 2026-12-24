@@ -1,3 +1,11 @@
+## 2026-12-25 — Keep infosvr probe decision local to its startup function
+
+- Reviewed the concurrent startup-race follow-up `93ee0f35683960e463c310db9d0a7515335c5aff`. The new `infosvr_start_probe_decide()` use was added to `start_infosvr_enabled_unlocked()`, but its local enum variable declaration was accidentally inserted into `start_syslogd_unlocked()`. This leaves infosvr's identifier undeclared and creates an unused syslogd local; the production translation unit cannot compile correctly.
+- Moved `enum infosvr_start_probe_decision probe_decision` into `start_infosvr_enabled_unlocked()`, removed it from syslogd, and strengthened `check_infosvr_lifecycle.py` to assert both sides of that declaration boundary.
+- This is a compile-correctness follow-up to the transient UNKNOWN/EAGAIN retry change; no lifecycle policy was altered. Parent SHA `93ee0f3` XY-C1 run `51629411587` was in progress and process-inventory run `51629411602` queued; inspect exact-head CI on the correction commit as well. No L4 claim.
+
+---
+
 ## 2026-12-25 — Match networkmap RETRY branch with bounded-attempt condition
 
 - The exact-head run on `c36c8808d06cec86bbb8090f2cb774383a2fdd43` reached the source checker after all host regression steps passed, then rejected the literal RETRY-branch string because production correctly combines `NETWORKMAP_START_PROBE_RETRY` with the remaining-attempt bound in the same condition.

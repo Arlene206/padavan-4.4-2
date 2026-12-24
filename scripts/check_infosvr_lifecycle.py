@@ -98,6 +98,9 @@ assert "optional_daemon_start_status(" not in start_wrapper
 assert 'nvram_invmatch("adsc_enable", "1")' not in start_wrapper
 
 start = function_body(services, "start_infosvr_enabled_unlocked(void)")
+assert "enum infosvr_start_probe_decision probe_decision;" in start
+syslog_start = function_body(services, "start_syslogd_unlocked(void)")
+assert "infosvr_start_probe_decision" not in syslog_start
 assert 'optional_daemon_start_status("infosvr", "infosvr")' in start
 assert '"adsc_enable"' not in start
 running = start.index("if (start_status > 0)")

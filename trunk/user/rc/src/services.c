@@ -329,7 +329,6 @@ start_syslogd_unlocked(void)
 	};
 	int start_status, attempt, scan_error, start_errno;
 	enum process_presence process_state;
-	enum infosvr_start_probe_decision probe_decision;
 
 	start_status = optional_daemon_start_status("syslogd", "syslogd");
 	if (start_status > 0)
@@ -590,6 +589,7 @@ start_infosvr_enabled_unlocked(void)
 {
 	int start_status, attempt, scan_error, start_errno;
 	enum process_presence process_state;
+	enum infosvr_start_probe_decision probe_decision;
 
 	start_status = optional_daemon_start_status("infosvr", "infosvr");
 	if (start_status > 0)
