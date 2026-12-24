@@ -1,3 +1,12 @@
+## 2026-12-24 — Scope pinhole tuple refresh to the current WAN interface
+
+- Duplicate detection in `find_pinhole()` ignored the stored ingress-interface identity. The API wrapper also passed NULL, so a request arriving after WAN-interface change could find an old pinhole on the former interface, update its expiry, and skip creating the required rule on the current WAN interface.
+- The lookup now prepares the current interface selector and requires its name/mask to match the saved pinhole record before matching the address/port tuple. The API passes `ext_if_name` instead of NULL; interface-validation errors remain fail-closed and cannot fall through to creation.
+- Added source-contract checks for the API interface argument and backend name/mask matching. Existing policy tests cover exact and differing interface selectors.
+- Base main SHA: `85d99f8923a6cbde6a4a84f3781798f6bf28d495`. Exact-SHA Actions: PENDING. Hardware validation: NOT RUN.
+
+---
+
 ## 2026-12-24 — Update pinhole API regression for shared rule builder
 
 - The first exact-SHA run for the firewall-rebuild recovery change compiled and passed the preceding MiniUPnP regressions, then failed in `test_miniupnpd_pinhole_api.py` because an older source assertion still expected AddPinhole to construct and append the ip6tables entry inline.

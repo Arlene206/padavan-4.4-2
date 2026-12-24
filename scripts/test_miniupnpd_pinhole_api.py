@@ -43,6 +43,9 @@ assert COMPACT.index("if (!iaddr || !uid)") < COMPACT.index("*uid = upnp_find_in
 assert "if (r == -1) return -2;" in COMPACT
 assert "return *uid >= 0 ? 1 : *uid;" in COMPACT
 assert "if (*uid != -2) return *uid;" in COMPACT
+FIND_API_BODY = function_body(TEXT, "upnp_find_inboundpinhole(")
+FIND_API_COMPACT = " ".join(FIND_API_BODY.split())
+assert "find_pinhole(ext_if_name, raddr, rport, iaddr, iport, proto," in FIND_API_COMPACT
 assert COMPACT.index("if (*uid != -2)") < COMPACT.index(
     "miniupnpd_lease_expiry_now(leasetime, &timestamp)")
 
@@ -101,6 +104,12 @@ INFO_BODY = function_body(BACKEND_TEXT, "get_pinhole_info(unsigned short uid,")
 INFO_COMPACT = " ".join(INFO_BODY.split())
 assert "miniupnpd_pinhole_interface_matches(" in INFO_COMPACT
 assert "p->ifname, p->ifname_mask, sizeof(p->ifname)" in INFO_COMPACT
+FIND_PINHOLE_BODY = function_body(BACKEND_TEXT, "find_pinhole(const char * ifname,")
+FIND_PINHOLE_COMPACT = " ".join(FIND_PINHOLE_BODY.split())
+assert "miniupnpd_pinhole_prepare_input_interface(" in FIND_PINHOLE_COMPACT
+assert "miniupnpd_pinhole_interface_matches(" in FIND_PINHOLE_COMPACT
+assert "p->ifname, p->ifname_mask, sizeof(p->ifname)" in FIND_PINHOLE_COMPACT
+
 PREPARE_BODY = function_body(BACKEND_TEXT, "prepare_pinhole_list_entry(")
 PREPARE_COMPACT = " ".join(PREPARE_BODY.split())
 assert "memcpy(p->ifname, ifname, sizeof(p->ifname));" in PREPARE_COMPACT

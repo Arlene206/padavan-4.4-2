@@ -464,9 +464,15 @@ find_pinhole(const char * ifname,
 	struct pinhole_t *p;
 	struct in6_addr saddr;
 	struct in6_addr daddr;
+	char input_interface[IFNAMSIZ];
+	char input_interface_mask[IFNAMSIZ];
 	int wildcard_source;
-	UNUSED(ifname);
 
+	if (miniupnpd_pinhole_prepare_input_interface(
+		    input_interface, sizeof(input_interface),
+		    input_interface_mask, sizeof(input_interface_mask),
+		    ifname) != 0)
+		return -1;
 	if (miniupnpd_pinhole_parse_remote_ipv6(rem_host, &saddr,
 	                                        &wildcard_source) != 0 ||
 	    miniupnpd_pinhole_parse_internal_ipv6(int_client, &daddr) != 0)
@@ -474,7 +480,10 @@ find_pinhole(const char * ifname,
 	UNUSED(wildcard_source);
 
 	for (p = pinhole_list.lh_first; p != NULL; p = p->entries.le_next) {
-		if ((proto == p->proto) && (rem_port == p->sport) &&
+		if (miniupnpd_pinhole_interface_matches(
+			    input_interface, input_interface_mask,
+			    p->ifname, p->ifname_mask, sizeof(p->ifname)) &&
+		    (proto == p->proto) && (rem_port == p->sport) &&
 		    (0 == memcmp(&saddr, &p->saddr, sizeof(saddr))) &&
 		    (int_port == p->dport) &&
 		    (0 == memcmp(&daddr, &p->daddr, sizeof(daddr)))) {

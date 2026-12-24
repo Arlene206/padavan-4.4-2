@@ -95,7 +95,7 @@ upnp_find_inboundpinhole(const char * raddr, unsigned short rport,
 {
 #if defined(USE_PF) || defined(USE_NETFILTER)
 	int uid;
-	uid = find_pinhole(NULL, raddr, rport, iaddr, iport, proto,
+	uid = find_pinhole(ext_if_name, raddr, rport, iaddr, iport, proto,
 	                   desc, desc_len, leasetime);
 	return uid;
 #else
