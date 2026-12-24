@@ -39,6 +39,8 @@ static void test_proc_stat_start_time_parser(void)
 		"10 11 12 13 14 15 16 17 18 987654\n";
 	const char malformed[] =
 		"4242 (xupnpd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 nope\n";
+	const char zero_start_time[] =
+		"4242 (xupnpd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 0\n";
 	const char truncated[] =
 		"4242 (xupnpd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17\n";
 	const char overflow[] =
@@ -53,6 +55,12 @@ static void test_proc_stat_start_time_parser(void)
 		valid, sizeof(valid) - 1U, 4243, &start_time) == -1);
 	assert(xupnpd_parse_proc_stat_start_time(
 		malformed, sizeof(malformed) - 1U, 4242, &start_time) == -1);
+	errno = 0;
+	assert(xupnpd_parse_proc_stat_start_time(
+		zero_start_time, sizeof(zero_start_time) - 1U, 4242,
+		&start_time) == -1);
+	assert(errno == EINVAL);
+	assert(start_time == 987654ULL);
 	assert(xupnpd_parse_proc_stat_start_time(
 		truncated, sizeof(truncated) - 1U, 4242, &start_time) == -1);
 	assert(xupnpd_parse_proc_stat_start_time(

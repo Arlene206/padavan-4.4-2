@@ -33,6 +33,8 @@ assert "contents[position] == '\\n'" in pid_parser
 assert "position != length" in pid_parser and "value == 0" in pid_parser
 assert "contents[position] == ')'" in stat_parser
 assert "field <= 22" in stat_parser and "field == 22" in stat_parser
+assert "start_time == 0ULL" in stat_parser
+assert "zero_start_time" in tests and "assert(errno == EINVAL);" in tests
 assert "pid_value != (unsigned long)expected_pid" in stat_parser
 assert "fread(contents,1,sizeof(contents),fp)" in read_pidfile
 assert "fgetc(fp)" in read_pidfile and "ferror(fp)" in read_pidfile

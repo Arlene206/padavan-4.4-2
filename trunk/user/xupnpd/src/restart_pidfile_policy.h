@@ -141,6 +141,10 @@ xupnpd_parse_proc_stat_start_time(const char *contents, size_t length,
 				}
 				start_time = start_time * 10ULL + digit;
 			}
+			if (start_time == 0ULL) {
+				errno = EINVAL;
+				return -1;
+			}
 			*start_time_out = start_time;
 			errno = 0;
 			return 0;

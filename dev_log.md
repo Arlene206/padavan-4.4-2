@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero start_time in xupnpd restart identity parser
+
+- `xupnpd_parse_proc_stat_start_time()` accepted numeric field 22 equal to zero, then exported it as a valid PID generation. The restart path uses this token to revalidate the daemon before signaling, removing the pidfile, and launching a replacement.
+- Treat a zero generation as malformed (`EINVAL`), preserve the previous output value on failure, and add a C++ regression using an otherwise valid /proc/PID/stat record with field 22 set to zero. Extend the source-contract checker.
+- Required CI: `XUPnPD restart PID generation regression`; no device-level behavior claimed.
+- Parent main `92b7b32a2982b643387e34c5d73a708478a8c461`.
+
+---
+
 ## 2026-12-24 — Restore complete Shadowsocks lifecycle test and isolate ChinaDNS staging
 
 - The follow-up commit `873fad16e2e4f0ee304012eacdbb0a14379b5ac1` did not actually restore the complete test: it removed the `expect_status()` declaration and hundreds of following lifecycle assertions. The source was therefore not safe to retain.
