@@ -1,3 +1,14 @@
+## Latest checkpoint — 2026-12-24 — Align storage source contract with explicit Optware hook lock handoff
+
+- Main parent SHA: `dec6304384c610dda37910a4be89a03ffae6ad60`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
+- Exact c75dadab USB storage workflow `51686221895`, job `159773342798`, failed at heredoc line 1136. Isolated the exact assertion: it expected the old literal `"$_optware_service" start 9>&-` inside `optware_lifecycle_start_services()`. The global-lock integration intentionally replaced that direct invocation with `optware_lifecycle_run_service`, which passes fd 9 only to explicitly marked K95 hooks and closes it for ordinary hooks. The adjacent rollback-stop and teardown-stop assertions also required old direct calls.
+- Updated the storage workflow's source contract to verify the shared fd-aware service adapter for startup, rollback and teardown. This is a checker correction: the exact c75 run's storage eject C policy/inventory regressions and all earlier storage tests had passed; the failing assertion was stale relative to the intentional lock handoff implementation. No storage production source was changed.
+- Exact previous Process lifecycle failure on c75 was separately isolated to the test harness not mapping the new absolute global-lock helper path. Commit `dec6304384c610dda37910a4be89a03ffae6ad60` injects a temporary lock helper/mountpoint shim and adds direct-vs-inherited lock-order checks; its exact-SHA Actions must confirm it.
+- MiniUPnP declaration fix remains `1ca5eb21703d6b792aff22305c940c937180d303`. Its DBDC matrix `51686480174` (both board builds) was in progress at last poll; XY-C1 `51686479961`, MiniUPnP lifecycle `51686480148` and related workflows still require exact-SHA completion checks.
+- No local firmware build or physical-router test was performed. Next: inspect the exact `dec630` Process workflow and this commit's storage workflow, then re-poll DBDC/XY-C1. Do not treat historical c75 failures as green until their equivalent checks pass on the corrected source.
+
+Updated: 2026-12-24
+
 ## Latest checkpoint — 2026-12-24 — Make K95 dispatch regression model the global Optware lock
 
 - Main parent SHA: `1ca5eb21703d6b792aff22305c940c937180d303`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.

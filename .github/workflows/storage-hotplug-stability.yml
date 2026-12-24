@@ -2044,9 +2044,9 @@ jobs:
           start_helper_end = opt_lock.index("# Stop every executable service", start_helper_pos)
           start_helper = opt_lock[start_helper_pos:start_helper_end]
           assert 'for _optware_service in "$_optware_service_dir"/S??*; do' in start_helper
-          assert '"$_optware_service" start 9>&-' in start_helper
+          assert 'optware_lifecycle_run_service "$_optware_service" start' in start_helper
           assert 'set -- "$_optware_service" "$@"' in start_helper
-          assert '"$_optware_rollback_service" stop 9>&-' in start_helper
+          assert 'optware_lifecycle_run_service "$_optware_rollback_service" stop' in start_helper
           assert "return 1" in start_helper
           assert "S02 with space" in opt_startup_test
           assert "partial-start rollback" in opt_startup_test
@@ -2067,7 +2067,7 @@ jobs:
           assert 'expect_mount_status /dev/sda10 /opt 0' in opt_teardown_test
           assert 'expect_mount_status /dev/sda10 /opt 2' in opt_teardown_test
           assert opt_umount.index("optware_lifecycle_stop_services") < opt_umount.index("optware_lifecycle_umount_opt")
-          assert '"$_optware_service" stop 9>&-' in opt_lock
+          assert 'optware_lifecycle_run_service "$_optware_service" stop' in opt_lock
           assert opt_umount.index("optware_lifecycle_umount_opt") < opt_umount.rindex("optware_lifecycle_lock_release")
 
           assert "optware_lifecycle_stop_services()" in opt_lock

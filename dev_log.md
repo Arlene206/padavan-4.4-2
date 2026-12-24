@@ -1,3 +1,9 @@
+## 2026-12-24 — Update stale Optware service-hook assertions in storage workflow
+
+- Isolated c75 storage hotplug failure at heredoc line 1136: the checker expected the pre-integration direct call `"$_optware_service" start 9>&-`, while production now routes start/rollback/stop through `optware_lifecycle_run_service` to preserve the global lock only for explicitly opted-in K95 hooks.
+- Updated the three affected source-contract assertions (start, rollback stop and teardown stop) to require the shared fd-aware service adapter. No storage production code or test behavior changed.
+- The c75 storage workflow's C/shell regressions had passed before this stale source assertion; this commit needs a fresh exact-SHA run to close the gate.
+
 ## 2026-12-24 — Repair the K95 dispatch test harness after global-lock integration
 
 - Exact c75dadab process regression showed the production dispatcher was being executed in a test sandbox without its absolute `/sbin/optware_lifecycle_lock.sh` helper. This was a test fixture defect: the lock helper and hook fd handoff regression had already passed, but the extracted K95 dispatcher was not mapped to a test helper.
