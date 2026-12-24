@@ -425,7 +425,7 @@ int
 delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
                                      int *primary_removed)
 {
-	rule_t *nat_rule = NULL, *peer_rule = NULL, *p;
+	rule_t *nat_rule = NULL, *p;
 	struct nft_rule *deletion, *restore;
 	in_addr_t internal_addr, remote_addr;
 	uint16_t internal_port;
@@ -505,14 +505,11 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
 			break;
 		}
 	} else if (primary_removed != NULL) {
-		/*
-		 * PCP peer mappings have no DNAT primary. A completed scan with
-		 * no redirect is eligible for peer-chain cleanup below.
-		 */
+		/* No inbound DNAT mapping remains; stale MAP lease metadata may be cleared. */
 		*primary_removed = 1;
 	}
 
-	/* Refresh after NAT/filter mutations before walking the peer SNAT chain. */
+	/* Refresh after NAT/filter mutations before publishing lease cleanup. */
 	reflesh_nft_cache(NFPROTO_IPV4);
 	if (!nft_cache_is_valid()) {
 		if (errno == 0)
@@ -524,36 +521,6 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
 		errno = saved_errno;
 		return -1;
 	}
-	LIST_FOREACH(p, &head, entry) {
-		if (miniupnpd_nft_peer_snat_rule_matches(
-				p->table, NFT_TABLE_NAT,
-				p->chain, miniupnpd_nft_peer_chain,
-				p->type, RULE_NAT, p->nat_type, NFT_NAT_SNAT,
-				p->proto, proto, p->eport, eport)) {
-			peer_rule = p;
-			break;
-		}
-	}
-	if (peer_rule != NULL) {
-		struct miniupnpd_peer_rule_key peer_key;
-
-		peer_key.eaddr = peer_rule->eaddr;
-		peer_key.iaddr = peer_rule->iaddr;
-		peer_key.rhost = peer_rule->rhost;
-		peer_key.eport = peer_rule->eport;
-		peer_key.iport = peer_rule->iport;
-		peer_key.rport = peer_rule->rport;
-		peer_key.proto = (uint8_t)peer_rule->proto;
-		deletion = rule_del_handle(peer_rule);
-		if (nft_send_request(deletion, NFT_MSG_DELRULE) != 0) {
-			saved_errno = errno ? errno : EIO;
-			free(description);
-			errno = saved_errno;
-			return -1;
-		}
-		miniupnpd_peer_metadata_remove(&peer_metadata_list, &peer_key);
-	}
-
 	miniupnpd_nft_timestamp_remove(&redirect_timestamps, eport, proto);
 	free(description);
 	return 0;

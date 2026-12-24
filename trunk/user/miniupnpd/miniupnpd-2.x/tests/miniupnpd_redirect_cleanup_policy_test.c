@@ -6,16 +6,6 @@
 #include "miniupnpd_redirect_cleanup_policy.h"
 
 static void
-test_cleanup_status_preserves_each_failure(void)
-{
-	assert(miniupnpd_merge_cleanup_status(0, 0) == 0);
-	assert(miniupnpd_merge_cleanup_status(-1, 0) == -1);
-	assert(miniupnpd_merge_cleanup_status(0, -1) == -1);
-	assert(miniupnpd_merge_cleanup_status(-1, -1) == -1);
-	assert(miniupnpd_merge_cleanup_status(7, 0) == 7);
-}
-
-static void
 test_primary_redirect_removal_is_independent_of_peer_cleanup(void)
 {
 	assert(miniupnpd_primary_redirect_removed(0, 0, -1, -1, 0, 0) == 0);
@@ -110,13 +100,6 @@ test_cleanup_helpers_restore_original_errno(void)
 }
 
 static void
-test_peer_cleanup_requires_primary_mapping_removal(void)
-{
-	assert(miniupnpd_peer_redirect_cleanup_allowed(0) == 0);
-	assert(miniupnpd_peer_redirect_cleanup_allowed(1) == 1);
-}
-
-static void
 test_expiry_cleanup_retry_preserves_earlier_deadline(void)
 {
 	assert(miniupnpd_redirect_cleanup_retry_timestamp(100U, 0U) == 160U);
@@ -131,10 +114,8 @@ test_expiry_cleanup_retry_preserves_earlier_deadline(void)
 int
 main(void)
 {
-	test_cleanup_status_preserves_each_failure();
 	test_primary_redirect_removal_is_independent_of_peer_cleanup();
 	test_metadata_cleanup_tracks_primary_mapping_and_preserves_status();
-	test_peer_cleanup_requires_primary_mapping_removal();
 	test_cleanup_helpers_restore_original_errno();
 	test_cleanup_failure_errno_preserves_primary_precedence();
 	test_cleanup_phase_keeps_first_errno();

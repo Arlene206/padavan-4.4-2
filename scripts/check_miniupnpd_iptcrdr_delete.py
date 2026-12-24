@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Require NAT restoration when a committed NAT deletion is followed by filter failure."""
+"""Verify transactional DNAT/filter deletion and MAP lease-state publication."""
 
 from pathlib import Path
 
@@ -34,11 +34,11 @@ def function_body(source, signature):
 
 helper = function_body(
     SOURCE,
-    "insert_rule_and_commit(unsigned int index, const struct ipt_entry *entry,"
+    "insert_rule_and_commit(unsigned int index, const struct ipt_entry *entry,",
 )
 delete_helper = function_body(
     SOURCE,
-    "delete_rule_and_commit(unsigned int index, IPTC_HANDLE h,"
+    "delete_rule_and_commit(unsigned int index, IPTC_HANDLE h,",
 )
 for cleanup_helper in (helper, delete_helper):
     assert "miniupnpd_restore_errno_on_failure(" in cleanup_helper
@@ -47,9 +47,10 @@ for cleanup_helper in (helper, delete_helper):
         "miniupnpd_restore_errno_on_failure("
     )
 assert "return miniupnpd_restore_errno_on_failure(-1, failure_errno);" in helper
+
 delete = function_body(
     SOURCE,
-    "delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primary_removed)"
+    "delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primary_removed)",
 )
 lookup = function_body(SOURCE, "get_redirect_rule_by_index(")
 assert "nat_scan_completed" not in lookup
@@ -57,41 +58,33 @@ assert delete.count("nat_scan_completed = 1;") == 1
 scan_guard = delete.index("if(!iptc_is_chain(miniupnpd_nat_chain, h))")
 scan_loop = delete.index("for(e = iptc_first_rule(miniupnpd_nat_chain", scan_guard)
 scan_complete = delete.index("nat_scan_completed = 1;", scan_loop)
-scan_loop_close = delete.index("} nat_scan_completed = 1;", scan_loop)
-peer_cleanup = delete.index("/*delete PEER rule*/", scan_loop)
-assert scan_guard < scan_loop < scan_loop_close < scan_complete < peer_cleanup
+assert scan_guard < scan_loop < scan_complete
 assert "r = -1;" in delete[scan_guard:scan_complete]
+
+# MAP/UPnP/NAT-PMP deletion must not scan or mutate the independent PEER chain.
+for forbidden in (
+    "miniupnpd_nat_postrouting_chain",
+    "delete_peer_dscp_rules2(",
+    "miniupnpd_peer_metadata_remove(",
+    "miniupnpd_peer_redirect_cleanup_allowed",
+    "secondary_failure_errno",
+):
+    assert forbidden not in delete, forbidden
+assert "cleanup_status = r;" in delete
+assert "miniupnpd_select_cleanup_failure_errno( r, primary_failure_errno, 0 );" in delete
+
 legacy_delete = function_body(
     SOURCE,
-    "delete_redirect_and_filter_rules(unsigned short eport, int proto)"
+    "delete_redirect_and_filter_rules(unsigned short eport, int proto)",
 )
 delete_wrapper = function_body(
     UPNP_REDIRECT,
-    "_upnp_delete_redir(unsigned short eport, int proto)"
+    "_upnp_delete_redir(unsigned short eport, int proto)",
 )
-assert "primary_failure_errno" in delete
-assert "secondary_failure_errno" in delete
-assert "primary_failure_errno = miniupnpd_record_first_failure_errno(primary_failure_errno, ENOENT)" in delete
-assert "miniupnpd_select_cleanup_failure_errno(" in delete
-assert "primary_failure_errno = miniupnpd_record_first_failure_errno(primary_failure_errno," in delete
-assert "secondary_failure_errno = miniupnpd_record_first_failure_errno(secondary_failure_errno," in delete
-errno_capture_assignments = [
-    statement.strip() for statement in delete.split(";")
-    if ("primary_failure_errno =" in statement or "secondary_failure_errno =" in statement)
-    and not ("int primary_failure_errno =" in statement or "int secondary_failure_errno =" in statement)
-]
-assert errno_capture_assignments
-assert all(
-    "miniupnpd_record_first_failure_errno(" in line
-    for line in errno_capture_assignments
-)
-assert "miniupnpd_restore_errno_on_failure(cleanup_status, failure_errno)" in delete
-assert "return miniupnpd_restore_errno_on_failure(-1, failure_errno)" in delete
-assert "secondary_failure_errno = miniupnpd_record_first_failure_errno(secondary_failure_errno, errno)" in delete
-
 policy = " ".join(POLICY.split())
+cleanup_policy = " ".join(CLEANUP_POLICY.split())
 
-assert helper.index('h = iptc_init(table)') < helper.index("iptc_insert_entry(chain, entry, index, h)")
+assert helper.index("h = iptc_init(table)") < helper.index("iptc_insert_entry(chain, entry, index, h)")
 assert "iptc_insert_entry(chain, entry, index, &h)" in helper
 assert helper.index("iptc_insert_entry(") < helper.index("iptc_commit(")
 assert helper.count("iptc_free(") == 2
@@ -105,9 +98,7 @@ assert "if (nat_backup_failed) return miniupnpd_restore_errno_on_failure(r, prim
 nat_status = delete.index("nat_delete_status = r", nat_delete)
 filter_open = delete.index('h = iptc_init("filter")', nat_status)
 filter_failure = delete.index("r = -1;", filter_open)
-rollback_gate = delete.index(
-    "miniupnpd_nat_delete_rollback_required(nat_delete_status, r)", filter_failure
-)
+rollback_gate = delete.index("miniupnpd_nat_delete_rollback_required(nat_delete_status, r)", filter_failure)
 restore = delete.index(
     'insert_rule_and_commit( nat_index, nat_backup, "nat", miniupnpd_nat_chain, "delete_redirect_and_filter_rules")',
     rollback_gate,
@@ -119,8 +110,6 @@ assert delete.index("free(nat_backup)", rollback_gate) > restore
 assert "return nat_status == 0 && filter_status != 0;" in policy
 assert "return filter_status != 0 ? filter_status : rollback_status;" in policy
 
-# Persistent lease metadata follows primary DNAT/filter state, not peer cleanup.
-cleanup_policy = " ".join(CLEANUP_POLICY.split())
 assert "miniupnpd_primary_redirect_removed(" in cleanup_policy
 assert "nat_scan_completed" in delete
 assert "*primary_removed = 0" in delete
@@ -129,10 +118,10 @@ assert "nat_rollback_attempted = 1" in delete
 assert "miniupnpd_primary_redirect_removed(" in delete
 assert "miniupnpd_finalize_redirect_cleanup(" in delete
 assert "del_redirect_desc" in delete
+assert "miniupnpd_peer_redirect_cleanup_allowed" not in cleanup_policy
 assert "delete_redirect_and_filter_rules_ex(eport, proto, NULL)" in legacy_delete
 assert "delete_redirect_and_filter_rules_ex(unsigned short eport, int proto," in IPT_HEADER
 assert "delete_redirect_and_filter_rules_ex(eport, proto, &primary_removed)" in delete_wrapper
 assert "if (primary_removed)" in delete_wrapper
-assert 'if (r == 0)' not in delete_wrapper
-
-print("MiniUPnP NAT/filter delete compensation and lease-state contract: PASS")
+assert "if (r == 0)" not in delete_wrapper
+print("MiniUPnP NAT/filter delete compensation and MAP lease-state contract: PASS")

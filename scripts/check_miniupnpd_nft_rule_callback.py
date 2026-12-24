@@ -33,6 +33,19 @@ def function_body(source, signature):
 body = " ".join(function_body(
     SOURCE, "table_cb(const struct nlmsghdr *nlh, void *data)"
 ).split())
+
+# MAP/UPnP/NAT-PMP deletion owns only the inbound DNAT/filter mapping.
+# Outbound PCP PEER SNAT, FlowP and metadata are an independent full tuple.
+map_delete = " ".join(function_body(
+    NFT_RDR_SOURCE,
+    "delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,",
+).split())
+assert "miniupnpd_nft_peer_chain" not in map_delete
+assert "miniupnpd_nft_peer_snat_rule_matches" not in map_delete
+assert "delete_peer_dscp_rules2(" not in map_delete
+assert "miniupnpd_peer_metadata_remove(" not in map_delete
+assert "miniupnpd_nft_timestamp_remove(&redirect_timestamps, eport, proto)" in map_delete
+
 policy = " ".join(POLICY.split())
 
 assert "miniupnpd_nft_userdata_dup" in policy

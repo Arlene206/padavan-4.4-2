@@ -1433,8 +1433,8 @@ next_entry:
 int
 delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primary_removed)
 {
-	int r = 0, r2 = 0;
-	int nat_rule_found = 0, peer_rule_found = 0;
+	int r = 0;
+	int nat_rule_found = 0;
 	int nat_scan_completed = 0;
 	int filter_delete_status = -1;
 	int nat_rollback_attempted = 0;
@@ -1444,14 +1444,9 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primar
 	int rollback_status = 0;
 	int failure_errno;
 	int primary_failure_errno = 0;
-	int secondary_failure_errno = 0;
 	int nat_backup_failed = 0;
-	int peer_delete_status = -1;
 	unsigned nat_index = 0;
-	unsigned peer_index = 0;
-	size_t peer_entry_len;
-	struct ipt_entry *peer_backup = NULL;
-	size_t nat_entry_len;
+size_t nat_entry_len;
 	struct ipt_entry *nat_backup = NULL;
 	unsigned index = 0;
 	unsigned i = 0;
@@ -1462,15 +1457,6 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primar
 	const struct ipt_entry_match *match;
 	unsigned short iport = 0;
 	uint32_t iaddr = 0;
-	struct in_addr peer_internal_address;
-	struct in_addr peer_remote_address;
-	unsigned short peer_internal_port = 0;
-	unsigned short peer_remote_port = 0;
-	char peer_internal_ip[INET_ADDRSTRLEN] = "";
-	char peer_remote_ip[INET_ADDRSTRLEN] = "";
-	int peer_tuple_valid = 0;
-	int peer_metadata_key_valid = 0;
-	struct miniupnpd_peer_rule_key peer_metadata_key;
 
 	if (primary_removed)
 		*primary_removed = 0;
@@ -1663,178 +1649,14 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primar
 		nat_scan_completed, nat_rule_found, nat_delete_status,
 		filter_delete_status, nat_rollback_attempted, rollback_status);
 
-		if (miniupnpd_peer_redirect_cleanup_allowed(primary_mapping_removed)) {
-		/*delete PEER rule*/
-			h = iptc_init("nat");
-			if(h)
-			{
-				i = 0;
-				/* we must find the right index for the filter rule */
-		#ifdef IPTABLES_143
-				for(e = iptc_first_rule(miniupnpd_nat_postrouting_chain, h);
-				    e;
-					e = iptc_next_rule(e, h), i++)
-		#else
-				for(e = iptc_first_rule(miniupnpd_nat_postrouting_chain, &h);
-				    e;
-					e = iptc_next_rule(e, &h), i++)
-		#endif
-				{
-					if(proto==e->ip.proto)
-					{
-						target = (void *)e + e->target_offset;
-						if (strncmp(target->u.user.name, "SNAT",
-						            IPT_FUNCTION_MAXNAMELEN) != 0)
-							continue;
-						mr = (const struct ip_nat_multi_range *)&target->data[0];
-						syslog(LOG_DEBUG, "postrouting rule #%u: %s %s %hu",
-						       i, target->u.user.name, inet_ntoa(e->ip.src), ntohs(mr->range[0].min.all));
-						if (eport != ntohs(mr->range[0].min.all))
-							continue;
-						if (e->ip.src.s_addr != iaddr ||
-						    e->ip.smsk.s_addr != INADDR_NONE ||
-						    e->ip.dmsk.s_addr != INADDR_NONE ||
-						    e->ip.flags != 0 || e->ip.invflags != 0)
-							continue;
-						match = (const struct ipt_entry_match *)&e->elems;
-						if (0 == strncmp(match->u.user.name, "tcp", IPT_FUNCTION_MAXNAMELEN))
-						{
-							const struct ipt_tcp *info;
-							info = (const struct ipt_tcp *)match->data;
-							if (miniupnpd_tcp_match_has_non_port_constraints(
-								    info->option, info->flg_mask, info->flg_cmp, info->invflags) ||
-							    info->spts[0] != info->spts[1] ||
-							    info->dpts[0] != info->dpts[1])
-								continue;
-							peer_internal_port = info->spts[0];
-							peer_remote_port = info->dpts[0];
-						}
-						else if (0 == strncmp(match->u.user.name, "udp", IPT_FUNCTION_MAXNAMELEN))
-						{
-							const struct ipt_udp *info;
-							info = (const struct ipt_udp *)match->data;
-							if (info->invflags != 0 ||
-							    info->spts[0] != info->spts[1] ||
-							    info->dpts[0] != info->dpts[1])
-								continue;
-							peer_internal_port = info->spts[0];
-							peer_remote_port = info->dpts[0];
-						}
-						else
-							continue;
-						if (!miniupnpd_peer_internal_port_matches(peer_internal_port, iport) ||
-						    peer_internal_port == 0 || peer_remote_port == 0 ||
-						    e->ip.dst.s_addr == INADDR_ANY)
-							continue;
-						peer_internal_address.s_addr = e->ip.src.s_addr;
-						peer_remote_address.s_addr = e->ip.dst.s_addr;
-						peer_metadata_key.eaddr = mr->range[0].min_ip;
-						peer_metadata_key.iaddr = e->ip.src.s_addr;
-						peer_metadata_key.rhost = e->ip.dst.s_addr;
-						peer_metadata_key.eport = ntohs(mr->range[0].min.all);
-						peer_metadata_key.iport = peer_internal_port;
-						peer_metadata_key.rport = peer_remote_port;
-						peer_metadata_key.proto = (uint8_t)e->ip.proto;
-						peer_metadata_key_valid = 1;
-						peer_tuple_valid = 1;
-						peer_index = i;
-						peer_entry_len = sizeof(struct ipt_entry) +
-						                 match->u.match_size + target->u.target_size;
-						peer_backup = malloc(peer_entry_len);
-						if (!peer_backup) {
-							failure_errno = errno ? errno : ENOMEM;
-							secondary_failure_errno = miniupnpd_record_first_failure_errno(secondary_failure_errno, failure_errno);
-							syslog(LOG_ERR, "delete_redirect_and_filter_rules(): unable to snapshot peer SNAT rule");
-							errno = failure_errno;
-							r2 = -1;
-							break;
-						}
-						memcpy(peer_backup, e, peer_entry_len);
-						index = i;
-						peer_rule_found = 1;
-						syslog(LOG_INFO, "Trying to delete peer rule at index %u", index);
-						r2 = delete_rule_and_commit(index, h, miniupnpd_nat_postrouting_chain, "delete_peer_rule");
-						h = NULL;
-						peer_delete_status = r2;
-						break;
-					}
-				}
-			}
-			else
-			{
-				secondary_failure_errno = miniupnpd_record_first_failure_errno(secondary_failure_errno, errno);
-				syslog(LOG_ERR, "%s() : iptc_init(nat) failed while removing peer rule : %s",
-				       "delete_redirect_and_filter_rules", iptc_strerror(secondary_failure_errno));
-				r2 = -1;
-			}
-		
-			if(h)
-		#ifdef IPTABLES_143
-				iptc_free(h);
-		#else
-				iptc_free(&h);
-		#endif
-			/* Delete both exact FlowP directions before publishing peer teardown. */
-			if (peer_rule_found && r2 == 0) {
-				if (!peer_tuple_valid) {
-					errno = EPROTO;
-					r2 = -1;
-				} else if (!inet_ntop(AF_INET, &peer_internal_address,
-				                     peer_internal_ip, sizeof(peer_internal_ip)) ||
-				           !inet_ntop(AF_INET, &peer_remote_address,
-				                      peer_remote_ip, sizeof(peer_remote_ip))) {
-					if (errno == 0)
-						errno = EIO;
-					r2 = -1;
-				} else {
-					r2 = delete_peer_dscp_rules2(peer_internal_ip,
-					                             peer_internal_port,
-					                             peer_remote_ip,
-					                             peer_remote_port, proto);
-				}
-				if (r2 != 0) {
-					secondary_failure_errno = miniupnpd_record_first_failure_errno(
-						secondary_failure_errno, errno);
-					syslog(LOG_ERR,
-					       "failed to remove PEER DSCP tuple %s:%hu <-> %s:%hu: %s",
-					       peer_internal_ip, peer_internal_port,
-					       peer_remote_ip, peer_remote_port,
-					       iptc_strerror(secondary_failure_errno));
-					errno = secondary_failure_errno;
-				}
-			}
-			if (miniupnpd_peer_delete_rollback_required(peer_delete_status, r2)) {
-				failure_errno = errno ? errno : EIO;
-				rollback_status = insert_rule_and_commit(
-					peer_index, peer_backup, "nat", miniupnpd_nat_postrouting_chain,
-					"delete_redirect_and_filter_rules");
-				if (rollback_status != 0) {
-					syslog(LOG_ERR,
-					       "failed to restore peer SNAT rule after DSCP deletion failure (port=%hu proto=%d status=%d)",
-					       eport, proto, rollback_status);
-				}
-				r2 = miniupnpd_peer_delete_failure_result(r2, rollback_status);
-				errno = failure_errno;
-			}
-			if (peer_metadata_key_valid &&
-			    (r2 == 0 || (peer_delete_status == 0 && rollback_status != 0)))
-				miniupnpd_peer_metadata_remove(
-					&peer_metadata_list, &peer_metadata_key);
-			if (r2 != 0 && secondary_failure_errno == 0)
-				secondary_failure_errno = miniupnpd_record_first_failure_errno(secondary_failure_errno, errno);
-			free(peer_backup);
-			peer_backup = NULL;
-		
-		
-	}
-	cleanup_status = miniupnpd_merge_cleanup_status(r, r2);
+	cleanup_status = r;
 	cleanup_status = miniupnpd_finalize_redirect_cleanup(
 		cleanup_status, primary_mapping_removed, del_redirect_desc,
 		eport, proto);
 	if (primary_removed)
 		*primary_removed = primary_mapping_removed;
 	failure_errno = miniupnpd_select_cleanup_failure_errno(
-		r, primary_failure_errno, secondary_failure_errno);
+		r, primary_failure_errno, 0);
 	return miniupnpd_restore_errno_on_failure(cleanup_status, failure_errno);
 }
 

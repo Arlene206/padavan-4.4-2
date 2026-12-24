@@ -4,15 +4,6 @@
 #include <errno.h>
 #include <limits.h>
 
-/* Preserve the first failure when independent cleanup stages are combined. */
-static inline int
-miniupnpd_merge_cleanup_status(int primary_status, int secondary_status)
-{
-	if (primary_status != 0)
-		return primary_status;
-	return secondary_status;
-}
-
 /*
  * Report whether the primary DNAT/filter mapping is gone even when secondary
  * peer SNAT/DSCP cleanup reports an independent failure.
@@ -37,8 +28,7 @@ miniupnpd_primary_redirect_removed(int nat_scan_completed,
 }
 
 
-/* Keep in-memory redirect metadata aligned with primary mapping state while
- * preserving the aggregate firewall status from independent cleanup stages. */
+/* Keep in-memory MAP metadata aligned with the primary DNAT/filter state. */
 typedef void (*miniupnpd_redirect_metadata_cleanup_fn)(unsigned short eport,
                                                         int proto);
 
@@ -55,14 +45,6 @@ miniupnpd_finalize_redirect_cleanup(
 	return aggregate_status;
 }
 
-
-/* Never tear down peer SNAT/DSCP while the primary DNAT/filter mapping
- * is still present or its deletion state could not be established. */
-static inline int
-miniupnpd_peer_redirect_cleanup_allowed(int primary_mapping_removed)
-{
-	return primary_mapping_removed != 0;
-}
 
 
 /* Cleanup helpers may alter errno while releasing a failed IPTC handle.
