@@ -110,9 +110,9 @@ require("transmission-daemon" in daemon_stop_test and
         'for expected_status in 1 2' in daemon_stop_test and
         '"$actual_status" -eq "$expected_status"' in daemon_stop_test,
         "Optware daemon stop regression must preserve both nonzero helper statuses")
-require('PL_TEST_MOUNT_ENTRY="/media/AiDisk_a10"' in daemon_stop_test and
+require('PL_TEST_MOUNT_ENTRY="$tmp/media/AiDisk_a10"' in daemon_stop_test and
         'accepted a longer AiDisk mountpoint prefix' in daemon_stop_test,
-        "Optware daemon storage regression must reject mountpoint prefix matches")
+        "Optware daemon storage regression must reject mountpoint prefix matches after fixture path rewriting")
 
 daemon_reload_test = (ROOT / "trunk/user/optware/tests/daemon_reload_status.sh").read_text()
 require("identity-bound reload counts accepted HUP delivery: PASS" in process_test and

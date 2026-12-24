@@ -126,7 +126,7 @@ HELPER
         PL_READY_STATUS_CALLS="$tmp/$binary_name-readiness-status"
         PL_ROOT_FALLBACK_CALLS="$tmp/$binary_name-root-fallbacks"
         PL_TEST_READY_STATE=0
-        PL_TEST_MOUNT_ENTRY="/media/AiDisk_a1"
+        PL_TEST_MOUNT_ENTRY="$tmp/media/AiDisk_a1"
         : > "$PL_ROOT_FALLBACK_CALLS"
         export SVC_PROCESS PL_EXPECT_PROCESS PL_START_CALLS PL_READY_CALLS PL_READY_STATUS_CALLS PL_TEST_READY_STATE
         export PL_ROOT_FALLBACK_CALLS PL_TEST_MOUNT_ENTRY
@@ -175,7 +175,7 @@ LAUNCHER
             fail "$service_name launched after all external disks were absent"
 
         # A longer mountpoint such as AiDisk_a10 must not satisfy AiDisk_a1.
-        PL_TEST_MOUNT_ENTRY="/media/AiDisk_a10"
+        PL_TEST_MOUNT_ENTRY="$tmp/media/AiDisk_a10"
         export PL_TEST_MOUNT_ENTRY
         : > "$PL_ROOT_FALLBACK_CALLS"
         : > "$PL_START_CALLS"
@@ -187,7 +187,7 @@ LAUNCHER
         [ ! -s "$PL_START_CALLS" ] ||
             fail "$service_name launched after a mountpoint prefix false positive"
 
-        PL_TEST_MOUNT_ENTRY="/media/AiDisk_a1"
+        PL_TEST_MOUNT_ENTRY="$tmp/media/AiDisk_a1"
         export PL_TEST_MOUNT_ENTRY
 
         PL_FAIL_MKDIR_PATH=$DIR_CONF
