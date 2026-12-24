@@ -1,3 +1,10 @@
+## 2026-12-25 05:29 CST (UTC+8) — Correct Transmission override fixture byte quoting
+
+- Base SHA: `4df7ec4049b26c6dd02bef09a0963e9f682408d5`; test-fixture-only follow-up.
+- Corrected the newly added argv-injection loop to emit actual NUL separators with shell `printf '%s\\000'`. The earlier generated fixture contained doubled backslashes, which would have written literal text instead of NUL bytes; the current fixture has no fragile shell line continuations.
+- The source validator and runtime behavior are unchanged. Exact-head Transmission Actions will verify shell syntax, static contract and lifecycle cases.
+- Next: inspect the exact-head Transmission Actions, then resolve remaining pending Aria2 build and XY-C1 runs.
+
 ## 2026-12-25 05:26 CST (UTC+8) — Reject Transmission argv path escapes
 
 - Base SHA: `57ef4791aa6da1500d209f3dc012a812e9855d18`; one atomic main commit covers the controller, lifecycle regression, source checker and this log.
