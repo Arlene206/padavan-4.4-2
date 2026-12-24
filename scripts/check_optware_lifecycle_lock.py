@@ -36,9 +36,36 @@ require("if [ -d /opt/etc/init.d ]" not in stop_caller and
         "if [ -d /opt/etc/init.d ] ; then" not in stop_caller and
         "if ! optware_lifecycle_stop_services /opt/etc/init.d; then" in stop_caller,
         "Optware teardown must fail closed if its required init.d directory disappears")
+aria2_service = (ROOT / "trunk/user/optware/K95aria2").read_text()
+transmission_service = (ROOT / "trunk/user/optware/K95transmission").read_text()
+daemon_stop_test = (ROOT / "trunk/user/optware/tests/daemon_stop_status.sh").read_text()
 process_lib = PROCESS_LIB.read_text()
 process_test = PROCESS_TEST.read_text()
 workflow = WORKFLOW.read_text()
+
+for service_source, process_name, term_wait in (
+    (aria2_service, "aria2c", "10"),
+    (transmission_service, "transmission-daemon", "20"),
+):
+    stop_start = service_source.index("func_stop()")
+    stop_end = service_source.index(chr(10) + "}", stop_start)
+    stop_body = service_source[stop_start:stop_end]
+    require(". /usr/lib/process_lifecycle.sh; then" in stop_body,
+            "Optware daemon stop must load the shared identity-bound lifecycle helper")
+    require('pl_stop_named ' + process_name + ' ' + term_wait + ' 2' in stop_body,
+            "Optware daemon stop must target its complete process name with bounded waits")
+    for forbidden in ("killall", "kill -9", "pidof "):
+        require(forbidden not in stop_body,
+                "Optware daemon stop must not use unchecked name-wide/quoted-PID signaling: " + forbidden)
+    require("return 1" in stop_body and "pl_stop_status=$?" in stop_body,
+            "Optware daemon stop must propagate an unconfirmed stop result")
+require('"$pl_identity_dir/cmdline"' in process_lib and
+        "sed -n" in process_lib and
+        'match_mode = "argv0"' in process_lib,
+        "shared process lifecycle helper must verify argv[0] for truncated comm names")
+require("transmission-daemon" in daemon_stop_test and
+        "PL_TEST_STATUS=2" in daemon_stop_test,
+        "Optware daemon stop regression must include UNKNOWN propagation")
 
 start = helper.index("_optware_lifecycle_lock_open()")
 end = helper.index("\n}\n\noptware_lifecycle_lock_acquire()", start)
@@ -278,6 +305,9 @@ for path in (
     "scripts/check_optware_lifecycle_lock.py",
     "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh",
     "trunk/user/optware/opt-mount.sh",
+    "trunk/user/optware/K95aria2",
+    "trunk/user/optware/K95transmission",
+    "trunk/user/optware/tests/daemon_stop_status.sh",
     "trunk/user/scripts/tests/optware_lifecycle_lock.sh",
     "trunk/user/scripts/tests/optware_lifecycle_startup.sh",
     "trunk/user/scripts/tests/optware_lifecycle_teardown.sh",
@@ -286,8 +316,9 @@ for path in (
             "both Process workflow events must watch " + path)
 require("sh trunk/user/scripts/tests/optware_lifecycle_lock.sh" in workflow and
         "sh trunk/user/scripts/tests/optware_lifecycle_startup.sh" in workflow and
-        "sh trunk/user/scripts/tests/optware_lifecycle_teardown.sh" in workflow,
-        "Process workflow must run all three Optware lifecycle regressions")
+        "sh trunk/user/scripts/tests/optware_lifecycle_teardown.sh" in workflow and
+        "sh trunk/user/optware/tests/daemon_stop_status.sh" in workflow,
+        "Process workflow must run the Optware lifecycle and daemon-stop regressions")
 
 print("Optware pre-provisioned private lifecycle lock source contract: PASS")
 
@@ -426,8 +457,9 @@ for path in (
             "both Process workflow events must watch " + path)
 require("sh trunk/user/scripts/tests/optware_lifecycle_lock.sh" in workflow and
         "sh trunk/user/scripts/tests/optware_lifecycle_startup.sh" in workflow and
-        "sh trunk/user/scripts/tests/optware_lifecycle_teardown.sh" in workflow,
-        "Process workflow must run all three Optware lifecycle regressions")
+        "sh trunk/user/scripts/tests/optware_lifecycle_teardown.sh" in workflow and
+        "sh trunk/user/optware/tests/daemon_stop_status.sh" in workflow,
+        "Process workflow must run the Optware lifecycle and daemon-stop regressions")
 
 print("Optware pre-provisioned private lifecycle lock source contract: PASS")
 
@@ -570,8 +602,9 @@ for path in (
             "both Process workflow events must watch " + path)
 require("sh trunk/user/scripts/tests/optware_lifecycle_lock.sh" in workflow and
         "sh trunk/user/scripts/tests/optware_lifecycle_startup.sh" in workflow and
-        "sh trunk/user/scripts/tests/optware_lifecycle_teardown.sh" in workflow,
-        "Process workflow must run all three Optware lifecycle regressions")
+        "sh trunk/user/scripts/tests/optware_lifecycle_teardown.sh" in workflow and
+        "sh trunk/user/optware/tests/daemon_stop_status.sh" in workflow,
+        "Process workflow must run the Optware lifecycle and daemon-stop regressions")
 
 print("Optware pre-provisioned private lifecycle lock source contract: PASS")
 

@@ -17,6 +17,7 @@ REL_DLPATH="share/Download"
 
 SVC_NAME="transmission-daemon"
 SVC_PATH="/opt/bin/transmission-daemon"
+SVC_PROCESS="transmission-daemon"
 DIR_CONF="/opt/etc/transmission-daemon"
 
 func_start()
@@ -92,36 +93,24 @@ func_start()
 
 func_stop()
 {
-	# Make sure not running
-	if [ -z "`pidof transmission-daemon`" ] ; then
-		echo "$SVC_NAME not running!"
-		return 0
+	if ! . /usr/lib/process_lifecycle.sh; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot load the shared process lifecycle helper!"
+		return 1
 	fi
-	
+
 	echo -n "Stopping $SVC_NAME:."
 	logger -t "$SVC_NAME" "Stopping $SVC_NAME..."
-	
-	# stop daemon
-	killall -q transmission-daemon
-	
-	# gracefully wait max 20 seconds while transmission stopped
-	i=0
-	while [ -n "`pidof transmission-daemon`" ] && [ $i -le 20 ] ; do
-		echo -n "."
-		i=$(( $i + 1 ))
-		sleep 1
-	done
-	
-	trmd_pid=`pidof transmission-daemon`
-	if [ -n "$trmd_pid" ] ; then
-		# force kill (hungup?)
-		kill -9 "$trmd_pid"
-		sleep 1
-		echo "[KILLED]"
-		logger -t "$SVC_NAME" "Cannot stop $SVC_NAME by reason - timeout!"
-	else
+	if pl_stop_named transmission-daemon 20 2; then
 		echo "[  OK  ]"
+		return 0
+	else
+		pl_stop_status=$?
 	fi
+
+	echo "[FAILED]"
+	logger -t "$SVC_NAME" "Cannot confirm that $SVC_NAME stopped (status $pl_stop_status)!"
+	return 1
 }
 
 func_reload()

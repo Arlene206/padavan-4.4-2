@@ -11,7 +11,7 @@ export PL_PROC_ROOT
 cat > "$tmp/bin/pidof" <<'STUB'
 #!/bin/sh
 case "$(cat "$PL_TEST_STATE")" in
- running|stubborn|pid-reused) echo 123; exit 0 ;;
+ running|stubborn|pid-reused|long-name) echo 123; exit 0 ;;
  foreign) exit 1 ;;
  multiple|multi-process) echo "123 456"; exit 0 ;;
  replacement) echo 456; exit 0 ;;
@@ -197,6 +197,35 @@ pl_stop_named test-daemon 2 1 ||
 [ "$(count_event 'TERM:456')" -eq 1 ] ||
     fail "multi-PID stop omitted second process"
 echo "multi-PID procfs snapshots preserve and stop every PID: PASS"
+
+# transmission-daemon exceeds Linux TASK_COMM_LEN. pidof returns its PID by
+# argv[0], while /proc/PID/stat exposes only the truncated comm field.
+pl_test_write_process_stat 123 transmission-da 500
+printf '%s\000%s\000' /opt/bin/transmission-daemon --foreground > "$PL_PROC_ROOT/123/cmdline"
+echo long-name > "$state_file"
+if pl_process_state transmission-daemon; then actual=0; else actual=$?; fi
+[ "$actual" -eq 0 ] || fail "long executable name with truncated comm classified as $actual"
+pl_long_snapshot=$(pl_process_snapshot transmission-daemon) ||
+    fail "long executable name snapshot was rejected"
+[ "$pl_long_snapshot" = "123 500" ] ||
+    fail "long executable identity snapshot mismatch: [$pl_long_snapshot]"
+: > "$events_file"
+PL_TERM_STATE=absent; PL_TERM_STATUS=0
+pl_stop_named transmission-daemon 1 1 ||
+    fail "long executable name stop failed"
+[ "$(count_event 'TERM:123')" -eq 1 ] ||
+    fail "long executable name was not signalled by its captured PID"
+
+# A matching truncated comm must not override a different executable argv[0].
+pl_test_write_process_stat 123 transmission-da 501
+printf '%s\000' /opt/bin/not-transmission-daemon > "$PL_PROC_ROOT/123/cmdline"
+echo long-name > "$state_file"
+if pl_process_state transmission-daemon; then actual=0; else actual=$?; fi
+[ "$actual" -eq 2 ] ||
+    fail "truncated comm without matching argv[0] returned $actual instead of UNKNOWN"
+rm -rf "$PL_PROC_ROOT/123"
+echo absent > "$state_file"
+echo "long executable names require matching argv[0] when comm is truncated: PASS"
 
 # pidof status 1 with empty output is not sufficient to prove absence:
 # discover a matching task directly from the complete procfs inventory.

@@ -179,9 +179,10 @@ pl_wait_stopped()
         pl_wait_count=$((pl_wait_count + 1))
     done
 }
-# Return a process' start time only while its procfs comm and PID still match.
-# Status 1 means the PID disappeared, changed identity or became a zombie;
-# status 2 means its identity could not be verified.
+# Return a process' start time when PID plus executable-name evidence match.
+# Linux truncates task comm to 15 bytes; if comm differs, verify argv[0].
+# Status 1 means the PID disappeared or names another process; status 2 means
+# the procfs/cmdline identity could not be verified.
 pl_process_start_time()
 {
     [ "$#" -eq 2 ] || return 2
@@ -219,14 +220,32 @@ pl_process_start_time()
         END {
             if (NR != 1 || malformed)
                 exit 2
-            if (comm != expected_name || state == "Z" ||
-                state == "X" || state == "x")
+            if (state == "Z" || state == "X" || state == "x")
                 exit 1
-            print start_time
+            if (comm == expected_name)
+                match_mode = "comm"
+            else
+                match_mode = "argv0"
+            print start_time " " match_mode
         }
     ' "$pl_identity_dir/stat" 2>/dev/null) || return $?
-    [ -n "$pl_identity_start" ] || return 2
-    printf '%s\n' "$pl_identity_start"
+    set -- $pl_identity_start
+    [ "$#" -eq 2 ] || return 2
+    pl_identity_start_value=$1
+    case "$2" in
+        comm)
+            ;;
+        argv0)
+            [ -r "$pl_identity_dir/cmdline" ] || return 2
+            pl_identity_argv0=$(tr '\000' '\n' < "$pl_identity_dir/cmdline" 2>/dev/null |
+                sed -n '1p') || return 2
+            [ -n "$pl_identity_argv0" ] || return 2
+            [ "${pl_identity_argv0##*/}" = "$pl_identity_name" ] || return 1
+            ;;
+        *)
+            return 2 ;;
+    esac
+    printf '%s\n' "$pl_identity_start_value"
 }
 
 # Capture only PIDs returned by pidof whose /proc identity matches the name.

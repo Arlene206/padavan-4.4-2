@@ -14,6 +14,7 @@ REL_DLPATH="share/Download/Complete"
 
 SVC_NAME="Aria2"
 SVC_PATH="/opt/bin/aria2c"
+SVC_PROCESS="aria2c"
 DIR_CONF="/opt/etc/aria"
 
 func_start()
@@ -127,36 +128,24 @@ EOF
 
 func_stop()
 {
-	# Make sure not running
-	if [ -z "`pidof aria2c`" ] ; then
-		echo "$SVC_NAME not running!"
-		return 0
+	if ! . /usr/lib/process_lifecycle.sh; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot load the shared process lifecycle helper!"
+		return 1
 	fi
-	
+
 	echo -n "Stopping $SVC_NAME:."
 	logger -t "$SVC_NAME" "Stopping $SVC_NAME..."
-	
-	# stop daemon
-	killall -q aria2c
-	
-	# gracefully wait max 10 seconds while aria2 stopped
-	i=0
-	while [ -n "`pidof aria2c`" ] && [ $i -le 10 ] ; do
-		echo -n "."
-		i=$(( $i + 1 ))
-		sleep 1
-	done
-	
-	aria_pid=`pidof aria2c`
-	if [ -n "$aria_pid" ] ; then
-		# force kill (hungup?)
-		kill -9 "$aria_pid"
-		sleep 1
-		echo "[KILLED]"
-		logger -t "$SVC_NAME" "Cannot stop $SVC_NAME by reason - timeout!"
-	else
+	if pl_stop_named aria2c 10 2; then
 		echo "[  OK  ]"
+		return 0
+	else
+		pl_stop_status=$?
 	fi
+
+	echo "[FAILED]"
+	logger -t "$SVC_NAME" "Cannot confirm that $SVC_NAME stopped (status $pl_stop_status)!"
+	return 1
 }
 
 func_reload()
