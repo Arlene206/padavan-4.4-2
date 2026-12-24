@@ -51,13 +51,15 @@ udhcpc_start_and_verify(char *const argv[], const char *pidfile,
 			return 0;
 		if (presence == PROCESS_PRESENCE_UNKNOWN) {
 			postcondition_status = errno > 0 ? errno : EIO;
-			logmessage(log_prefix,
-				   "cannot verify DHCP child identity on %s (status=%d)",
-				   ifname, postcondition_status);
-			errno = postcondition_status;
-			return postcondition_status;
-		}
-		if (presence != PROCESS_PRESENCE_ABSENT) {
+			if (!process_presence_start_retryable_unknown(
+				    presence, postcondition_status)) {
+				logmessage(log_prefix,
+					   "cannot verify DHCP child identity on %s (status=%d)",
+					   ifname, postcondition_status);
+				errno = postcondition_status;
+				return postcondition_status;
+			}
+		} else if (presence != PROCESS_PRESENCE_ABSENT) {
 			logmessage(log_prefix,
 				   "unexpected DHCP child process state on %s",
 				   ifname);

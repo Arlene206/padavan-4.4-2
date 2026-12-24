@@ -203,6 +203,7 @@ on:
       - "trunk/user/rc/src/tests/optional_daemon_policy.c"
       - "trunk/user/rc/src/pppoe_relay_policy.h"
       - "trunk/user/rc/src/process_presence_start_policy.h"
+      - "trunk/user/rc/src/udhcpc_start_readiness.h"
       - "trunk/user/802.1x/src/auth_startup_handshake.h"
       - "trunk/user/rc/src/router_mode_nvram_policy.h"
       - "trunk/user/rc/src/tests/router_mode_nvram_policy.c"
@@ -1361,6 +1362,36 @@ jobs:
               assert case in test and case + "();" in test
           print("PPPoE relay failed-start rollback integration: PASS")
           PY
+      - name: Verify DHCP child startup retries only transient inventory races
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          header = Path("trunk/user/rc/src/udhcpc_start_readiness.h").read_text()
+
+          def body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for end in range(brace, len(text)):
+                  if text[end] == "{":
+                      depth += 1
+                  elif text[end] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:end]
+              raise AssertionError("unterminated " + signature)
+
+          start = body(header, "udhcpc_start_and_verify(")
+          assert "presence == PROCESS_PRESENCE_UNKNOWN" in start
+          assert "process_presence_start_retryable_unknown(" in start
+          assert "presence, postcondition_status" in start
+          assert "presence != PROCESS_PRESENCE_ABSENT" in start
+          assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in start
+          assert "errno = ETIMEDOUT;" in start
+          print("udhcpc bounded transient process-inventory retry contract: PASS")
+          PY
+
       - name: Compile and run process presence start/notify tri-state regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror \
