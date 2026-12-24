@@ -84,11 +84,19 @@ assert ir < ie < icall
 assert "return ipv6_type_status;" in init[ie:icall]
 
 router_init = function_body(rc, "init_router(void)")
-boot_decision = router_init.index("ipv6_boot_policy_enabled_status(0, nvram_ipv6_type, IPV6_DISABLED, &ipv6_enabled)")
-boot_gate = router_init.index("ipv6_disable_required = (ipv6_boot_type_status != 0 || !ipv6_enabled);", boot_decision)
-boot_apply = router_init.index("init_ipv6_with_type(nvram_ipv6_type);", boot_gate)
+router_init_compact = "".join(router_init.split())
+boot_decision = router_init_compact.index(
+    "ipv6_boot_policy_enabled_status(0,nvram_ipv6_type,IPV6_DISABLED,&ipv6_enabled)"
+)
+boot_gate = router_init_compact.index(
+    "ipv6_disable_required=(ipv6_boot_type_status!=0||!ipv6_enabled);",
+    boot_decision,
+)
+boot_apply = router_init_compact.index(
+    "init_ipv6_with_type(nvram_ipv6_type);", boot_gate
+)
 assert boot_decision < boot_gate < boot_apply
-assert "ipv6_disable_required = (nvram_ipv6_type == IPV6_DISABLED);" not in router_init
+assert "ipv6_disable_required=(nvram_ipv6_type==IPV6_DISABLED);" not in router_init_compact
 
 restart = function_body(net6, "full_restart_ipv6(int ipv6_type_old)")
 rr = restart.index("get_ipv6_type_status(")
