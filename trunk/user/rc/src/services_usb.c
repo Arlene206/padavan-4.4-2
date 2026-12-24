@@ -382,13 +382,13 @@ usb_printer_service_send_signal(void *context,
 				int signal_number)
 {
 	(void)context;
-	if (signal_number != SIGTERM && signal_number != SIGKILL) {
+	if (!identity || identity->pid <= 0 ||
+	    (signal_number != SIGTERM && signal_number != SIGKILL)) {
 		errno = EINVAL;
 		return -1;
 	}
-	if (kill(identity->pid, signal_number) == 0 || errno == ESRCH)
-		return 0;
-	return -1;
+	/* ESRCH is revalidated by service_lifecycle_signal_targets(). */
+	return kill(identity->pid, signal_number);
 }
 
 static int

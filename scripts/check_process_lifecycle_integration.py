@@ -106,6 +106,27 @@ assert "service_lifecycle_notification_allowed" in policy
 assert "service_lifecycle_notify(" in policy
 assert "service_lifecycle_preflight(targets, count, ops, context, 1)" in policy
 assert "service_lifecycle_signal_targets(targets, count, ops" in policy
+
+# Preserve kill(2)'s ESRCH so the lifecycle engine can verify that the exact
+# captured process generation exited before accepting a stop as complete.
+for source, signature in (
+    (common_ex, "service_lifecycle_send_signal("),
+    (lifecycle_services_ex, "inadyn_lifecycle_send_signal("),
+    (usb_services, "usb_printer_service_send_signal("),
+):
+    callback = c_function_body(source, signature)
+    callback_compact = "".join(callback.split())
+    assert "returnkill(identity->pid,signal_number);" in callback_compact
+    assert "errno==ESRCH" not in callback_compact
+
+for case in (
+    "test_esrch_after_signal_race_is_confirmed_absent",
+    "test_esrch_without_confirmed_exit_remains_failure",
+    "test_esrch_after_signal_race_accepts_replacement_generation",
+    "test_esrch_recheck_unknown_preserves_identity_error",
+):
+    assert case in lifecycle_test, "missing ESRCH revalidation regression: " + case
+
 notify_body = policy.split("service_lifecycle_notify(char *service_names[]", 1)[1].split("service_lifecycle_probe_targets", 1)[0]
 pidfile_stop_body = common_ex.split("kill_services_with_pidfiles(char *svc_name[]", 1)[1].split("\nint\ncreate_file(", 1)[0]
 assert "service_lifecycle_release_targets(targets, count);" in notify_body

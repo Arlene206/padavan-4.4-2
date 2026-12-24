@@ -1787,14 +1787,14 @@ service_lifecycle_send_signal(void *context,
 			      int signal_number)
 {
 	(void)context;
-	if (signal_number != SIGTERM && signal_number != SIGKILL &&
-	    !service_lifecycle_notification_allowed(signal_number)) {
+	if (!identity || identity->pid <= 0 ||
+	    (signal_number != SIGTERM && signal_number != SIGKILL &&
+	     !service_lifecycle_notification_allowed(signal_number))) {
 		errno = EINVAL;
 		return -1;
 	}
-	if (kill(identity->pid, signal_number) == 0 || errno == ESRCH)
-		return 0;
-	return -1;
+	/* Let the lifecycle engine confirm ESRCH against the captured generation. */
+	return kill(identity->pid, signal_number);
 }
 
 static int

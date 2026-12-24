@@ -5070,9 +5070,8 @@ inadyn_lifecycle_send_signal(void *context,
 		errno = EINVAL;
 		return -1;
 	}
-	if (kill(identity->pid, signal_number) == 0 || errno == ESRCH)
-		return 0;
-	return -1;
+	/* ESRCH is revalidated by service_lifecycle_signal_targets(). */
+	return kill(identity->pid, signal_number);
 }
 
 static int
