@@ -23,14 +23,18 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 
 ## Active task
 
-The native backend compiler warning exposed a real async-send retry-state mismatch. Commit `5ea74ded4912271899541eb71f8180a2ba9d73e4` uses one named enum for producer and queued entry, preserves state values 1/2/3, adds a strict C regression and source contract, and wires them into the MiniUPnP config workflow and both backend Makefiles.
+Verify the PCP MAP mismatch regressions committed in `f359dec170eb5c3817ed3b36e9709025e14619a1` (different internal IPv4 address and different protocol) on the exact CI SHA. The async-send state bug is fixed in `5ea74ded4912271899541eb71f8180a2ba9d73e4`, where both complete PCP PEER backend daemon builds and the strict state regression passed.
 
-Continue with the independent PCP MAP/PEER tuple-isolation regression gap:
-- The existing MAP tests varied a peer mapping's internal port but did not test a same-port peer row with a different internal IPv4 address or transport protocol.
-- Add production-function tests for both mismatches. Each must return idempotent MAP SUCCESS, avoid redirect deletion, and complete PEER enumeration.
-- Preserve the production exact-match rule over internal address, protocol and internal port; the runner also asserts that source contract.
+Continue the native-build warning cleanup with three narrowly scoped corrections:
+- Mark the intentional ECreated → EConnecting switch fallthrough in `upnpevents_selectfds()` so GCC recognizes it.
+- Convert the validated nonnegative iptables target-offset deltas to `size_t` only after checking `target_offset <= next_offset`, removing sign-compare warnings without changing bounds.
+- Explicitly consume the iptables backend's unused `ifname` API argument with `(void)ifname;`; the full function has no interface-specific use.
+- Static source contracts retain these three decisions; the full iptables/nftables daemon build checks compilation.
 
 ## Verification boundary
+
+- Commit `5ea74ded4912271899541eb71f8180a2ba9d73e4`: exact config run `51522150289` PASS; its strict async-send state regression and full iptables/nftables PCP PEER daemon builds both passed. The XY-C1 run `51522150128` remained in progress at last read.
+- Commit `f359dec170eb5c3817ed3b36e9709025e14619a1`: config run `51522509298` was in progress at the last check, including both backend dependency setup and PCP MAP IPv6 integration; AI handoff `51522509376` PASS. HTTPD, network/lease and several smaller regressions were also still running. The new MAP address/protocol tests require this exact SHA's final config result.
 
 - Async-send repair SHA `5ea74ded4912271899541eb71f8180a2ba9d73e4`: strict C state regression passed in config job `159228262543`; config job subsequently reached the real PCP MAP IPv6 integration regression. Full iptables/nftables build job `159228263016`, nft callback `51522150033`, XY-C1 `51522150128`, HTTPD `51522150197`, and NVRAM `51522150058` were still in progress at last read. AI handoff `51522150041` PASS. Recheck final results; full daemon and firmware outcomes are not yet claimed.
 
@@ -44,7 +48,7 @@ Continue with the independent PCP MAP/PEER tuple-isolation regression gap:
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect final exact-SHA Actions for `5ea74ded4912271899541eb71f8180a2ba9d73e4`: config regression, nft callback, and full iptables/nftables build. Read logs for actual failures and confirm the async state test. Verify the PCP MAP mismatched-address/protocol tests on their resulting SHA. Then review remaining compiler warnings only where they indicate concrete correctness or compatibility defects. Check XY-C1 by exact SHA and require build, TRX verification and artifact upload for firmware success.
+Fetch live main. Inspect final exact-SHA Actions for the new PCP MAP mismatch tests, especially `51522509298`; read logs for actual failures. Verify the warning-cleanup commit's event callback, iptables peer/update source contracts, config regression and both complete backend daemon builds. Review remaining libnftnl deprecation diagnostics only if an API migration can be made compatibly with Padavan's supported versions. Verify XY-C1 separately by exact SHA and require Build, TRX verification and artifact upload.
 
 ## Commit discipline
 

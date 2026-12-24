@@ -313,6 +313,7 @@ add_redirect_rule2(const char * ifname,
 	struct rdr_desc * desc_entry;
 	UNUSED(ifname);
 
+	(void)ifname;
 	desc_entry = prepare_redirect_desc(eport, proto, desc, timestamp);
 	if(!desc_entry)
 		return -1;
@@ -693,7 +694,7 @@ get_peer_rule_by_index(int index,
 			 */
 			if (e->target_offset < offsetof(struct ipt_entry, elems) ||
 			    e->target_offset > e->next_offset ||
-			    e->next_offset - e->target_offset <
+			    (size_t)(e->next_offset - e->target_offset) <
 				    sizeof(struct ipt_entry_target))
 				goto next_entry;
 			match = (const struct ipt_entry_match *)&e->elems;
@@ -1299,7 +1300,7 @@ delete_peer_redirect_rule_ex(const struct miniupnpd_peer_rule_key *peer_key)
 			goto next_entry;
 		if (entry->target_offset < offsetof(struct ipt_entry, elems) ||
 		    entry->target_offset > entry->next_offset ||
-		    entry->next_offset - entry->target_offset <
+		    (size_t)(entry->next_offset - entry->target_offset) <
 			    sizeof(struct ipt_entry_target))
 			goto next_entry;
 		match = (const struct ipt_entry_match *)&entry->elems;

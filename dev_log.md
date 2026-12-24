@@ -1,3 +1,12 @@
+## 2026-12-24 — Clarify MiniUPnP fallthrough and iptables bounds warnings
+
+- Parent main: `f359dec170eb5c3817ed3b36e9709025e14619a1`. Exact SHA `5ea74ded4912271899541eb71f8180a2ba9d73e4` passed both the strict async-send enum regression and the complete iptables/nftables PCP PEER daemon builds. The follow-up PCP MAP non-match cases were committed on `f359dec170eb5c3817ed3b36e9709025e14619a1`; its config run `51522509298` was still running through MAP IPv6 integration and backend setup.
+- The last successful backend build isolated three additional straightforward diagnostics: intentional ECreated→EConnecting switch fallthrough; signed/unsigned target-length comparison after target-offset ordering guards; and the iptables backend's intentionally unused interface parameter.
+- Add the GCC-recognized `/* fall through */` annotation, cast the already-validated nonnegative u16 target-offset differences to `size_t`, and explicitly consume `ifname` with `(void)ifname;`.
+- Extend the existing event-callback, peer-deletion and update-rollback source checkers so these choices remain locked. Full exact-SHA builds must confirm warning removal and no backend regression.
+
+---
+
 ## 2026-12-24 — Cover PCP MAP non-match against PEER address and protocol
 
 - Parent main: `5ea74ded4912271899541eb71f8180a2ba9d73e4`. On exact SHA `5ea74ded4912271899541eb71f8180a2ba9d73e4`, the new strict async-send enum C regression passed in config job `159228262543`; the job then continued into later MAP integration checks. Full backend build, nft callback and XY-C1 Actions were pending at last inspection.

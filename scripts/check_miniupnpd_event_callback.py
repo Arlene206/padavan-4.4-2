@@ -23,6 +23,9 @@ check_callback = region(
 notify_connect = region(
     EVENTS, "static void\nupnp_event_notify_connect(struct upnp_event_notify * obj)",
     "\nstatic ")
+
+selectfds = region(
+    EVENTS, "void upnpevents_selectfds(", "\nvoid upnpevents_processfds")
 prepare = EVENTS[EVENTS.index("upnp_event_prepare("):]
 prepare = prepare[:prepare.index("\nstatic ")] if "\nstatic " in prepare else prepare
 
@@ -78,4 +81,8 @@ for path in paths:
     assert push.count(quoted) == 1, ("push path missing/duplicated", path)
     assert pr.count(quoted) == 1, ("pull_request path missing/duplicated", path)
 
+
+assert "/* fall through */" in selectfds
+assert selectfds.index("if(obj->state != EConnecting)") < selectfds.index("/* fall through */")
+assert selectfds.index("/* fall through */") < selectfds.index("case EConnecting:")
 print("MiniUPnP event callback URL and notification buffer bounds: PASS")

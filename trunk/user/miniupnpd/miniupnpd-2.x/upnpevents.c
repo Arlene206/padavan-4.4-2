@@ -633,6 +633,7 @@ void upnpevents_selectfds(fd_set *readset, fd_set *writeset,
 				upnp_event_notify_connect(obj);
 				if(obj->state != EConnecting)
 					break;
+				/* fall through */
 			case EConnecting:
 			case ESending:
 				if(miniupnpd_select_fd_add(writeset, obj->s, max_fd) < 0)

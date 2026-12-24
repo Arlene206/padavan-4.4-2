@@ -73,4 +73,8 @@ assert "free(new_e);" in body[rollback:]
 
 assert "return first_status == 0 && second_status != 0;" in policy
 assert "return update_status != 0 ? update_status : rollback_status;" in policy
+
+# The iptables backend has no interface-specific rule and intentionally
+# implements this legacy API without consuming ifname.
+assert "(void)ifname;" in body
 print("MiniUPnP NAT/filter update rollback source contract: PASS")

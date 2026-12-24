@@ -162,4 +162,9 @@ assert snat_delete < dscp_delete < rollback
 assert "if (dscp_status != 0)" in peer_delete
 assert "miniupnpd_peer_metadata_remove(&peer_metadata_list, peer_key)" in peer_delete[rollback:]
 assert "delete_peer_redirect_rule_ex(const struct miniupnpd_peer_rule_key *peer_key)" in HEADER
+
+# The entries are u16 offsets. The preceding target_offset <= next_offset
+# guard makes these conversions to size_t safe and avoids signed compares.
+assert "(size_t)(e->next_offset - e->target_offset) <" in SOURCE
+assert "(size_t)(entry->next_offset - entry->target_offset) <" in SOURCE
 print("MiniUPnP MAP/PEER deletion isolation and exact bidirectional FlowP cleanup: PASS")
