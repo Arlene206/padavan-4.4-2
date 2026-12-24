@@ -76,6 +76,11 @@ func_start()
 		logger -t "$SVC_NAME" "Cannot create config directory $DIR_CONF"
 		return 1
 	fi
+	if [ -L "$DIR_CONF" ] || [ ! -d "$DIR_CONF" ]; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Config directory $DIR_CONF is not a real directory"
+		return 1
+	fi
 	if [ ! -d "$DIR_DL1" ] && ! mkdir -p "$DIR_DL1"; then
 		echo "[FAILED]"
 		logger -t "$SVC_NAME" "Cannot create download directory $DIR_DL1"
@@ -85,14 +90,31 @@ func_start()
 	FILE_CONF="$DIR_CONF/aria2.conf"
 	FILE_LIST="$DIR_CONF/incomplete.lst"
 	
-	if ! touch "$FILE_LIST"; then
+	if [ -L "$FILE_LIST" ] || { [ -e "$FILE_LIST" ] && [ ! -f "$FILE_LIST" ]; }; then
 		echo "[FAILED]"
-		logger -t "$SVC_NAME" "Cannot create session list $FILE_LIST"
+		logger -t "$SVC_NAME" "Session list $FILE_LIST is not a regular file"
+		return 1
+	fi
+	if [ ! -f "$FILE_LIST" ]; then
+		if ! ( umask 077; : > "$FILE_LIST" ); then
+			echo "[FAILED]"
+			logger -t "$SVC_NAME" "Cannot create session list $FILE_LIST"
+			return 1
+		fi
+	fi
+	if ! chmod 600 "$FILE_LIST"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot protect session list $FILE_LIST"
 		return 1
 	fi
 	
+	if [ -L "$FILE_CONF" ] || { [ -e "$FILE_CONF" ] && [ ! -f "$FILE_CONF" ]; }; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Config file $FILE_CONF is not a regular file"
+		return 1
+	fi
 	if [ ! -f "$FILE_CONF" ] ; then
-		if ! cat > "$FILE_CONF" <<EOF
+		if ! ( umask 077; cat > "$FILE_CONF" <<EOF
 
 ### XML-RPC
 rpc-listen-all=true
@@ -131,11 +153,16 @@ log-level=warn
 log=/opt/var/log/aria2
 
 EOF
-		then
+		); then
 			echo "[FAILED]"
 			logger -t "$SVC_NAME" "Cannot create config file $FILE_CONF"
 			return 1
 		fi
+	fi
+	if ! chmod 600 "$FILE_CONF"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot protect config file $FILE_CONF"
+		return 1
 	fi
 	
 	# aria2 needed home dir

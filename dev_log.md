@@ -1,3 +1,11 @@
+## 2026-12-25 05:43 CST (UTC+8) — Protect Aria2 credentials and session state
+
+- Base SHA: `a5e78de676538e9fa694f9f066a846ab31c64627`; one atomic change updates the Optware launcher, startup regression and this log.
+- The Aria2 config contains RPC credentials, while the incomplete session list can contain credential-bearing URLs. Both were previously created/touched under the caller's default umask and could be world-readable. The launcher now rejects symlink/non-regular config and session paths, creates new files with umask 077, and forces existing and new files to mode 0600 before daemon launch.
+- Added host regression coverage for private modes on fresh and pre-existing files, plus symlinked config/session targets; targets must remain untouched and the daemon must not launch.
+- Validation: not run locally in this connector-only session. Exact-head Process inventory/lifecycle and XY-C1 firmware Actions are required after publication; the a5 process umbrella passed and its XY-C1 build was still in progress when this change was prepared.
+- Next: inspect exact-head process lifecycle and XY-C1 results, then audit peer Optware daemon config/session files for the same permission boundary.
+
 ## 2026-12-25 05:34 CST (UTC+8) — Include Aria2 and Transmission in XY-C1 build triggers
 
 - Base SHA: `a2e29e699b2bbb7b3e5c7748f835eed86b08f9e8`; CI path-filter correction plus this evidence log.

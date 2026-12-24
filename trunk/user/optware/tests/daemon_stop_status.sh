@@ -260,6 +260,59 @@ LAUNCHER
             fi
         done
 
+        if [ "$service_name" = "Aria2" ]; then
+            config_mode=$(/usr/bin/stat -c '%a' "$DIR_CONF/aria2.conf") ||
+                fail "Aria2 config file mode could not be inspected"
+            session_mode=$(/usr/bin/stat -c '%a' "$DIR_CONF/incomplete.lst") ||
+                fail "Aria2 session file mode could not be inspected"
+            [ "$config_mode" = 600 ] ||
+                fail "Aria2 RPC credentials are readable by other local users (mode=$config_mode)"
+            [ "$session_mode" = 600 ] ||
+                fail "Aria2 session URLs are readable by other local users (mode=$session_mode)"
+
+            # Existing files are hardened on every start, not only on creation.
+            chmod 644 "$DIR_CONF/aria2.conf" "$DIR_CONF/incomplete.lst"
+            PL_START_STATUS=0
+            PL_TEST_STATE=1
+            PL_TEST_READY_STATE=0
+            func_start >/dev/null || fail "Aria2 did not secure existing config/session files"
+            [ "$(/usr/bin/stat -c '%a' "$DIR_CONF/aria2.conf")" = 600 ] ||
+                fail "Aria2 did not tighten existing config permissions"
+            [ "$(/usr/bin/stat -c '%a' "$DIR_CONF/incomplete.lst")" = 600 ] ||
+                fail "Aria2 did not tighten existing session permissions"
+
+            symlink_target="$tmp/aria2-conf-target"
+            printf 'do-not-overwrite\n' > "$symlink_target"
+            rm -f "$DIR_CONF/aria2.conf"
+            ln -s "$symlink_target" "$DIR_CONF/aria2.conf"
+            : > "$PL_START_CALLS"
+            if func_start >/dev/null; then
+                fail "Aria2 accepted a symlinked config file"
+            fi
+            [ "$(cat "$symlink_target")" = "do-not-overwrite" ] ||
+                fail "Aria2 modified a symlinked config target"
+            [ ! -s "$PL_START_CALLS" ] ||
+                fail "Aria2 launched with a symlinked config file"
+            rm -f "$DIR_CONF/aria2.conf"
+            cat > "$DIR_CONF/aria2.conf" <<'CONF'
+rpc-listen-all=false
+CONF
+            chmod 600 "$DIR_CONF/aria2.conf"
+
+            symlink_target="$tmp/aria2-session-target"
+            printf 'do-not-overwrite\n' > "$symlink_target"
+            rm -f "$DIR_CONF/incomplete.lst"
+            ln -s "$symlink_target" "$DIR_CONF/incomplete.lst"
+            : > "$PL_START_CALLS"
+            if func_start >/dev/null; then
+                fail "Aria2 accepted a symlinked session file"
+            fi
+            [ "$(cat "$symlink_target")" = "do-not-overwrite" ] ||
+                fail "Aria2 modified a symlinked session target"
+            [ ! -s "$PL_START_CALLS" ] ||
+                fail "Aria2 launched with a symlinked session file"
+        fi
+
         PL_START_STATUS=23
         PL_TEST_READY_STATE=0
         export PL_START_STATUS PL_TEST_READY_STATE
