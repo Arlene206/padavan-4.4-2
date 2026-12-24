@@ -132,6 +132,19 @@ assert "peer_index++;" in ipt_get
 assert "if (peer_index == index)" in ipt_get
 assert "IPPROTO_TCP" in ipt_get and "IPPROTO_UDP" in ipt_get
 
+ipt_delete = function_body(ipt, "delete_peer_redirect_rule_ex")
+assert "miniupnpd_peer_rule_key_is_usable(peer_key)" in ipt_delete
+assert "entry->target_offset < offsetof(struct ipt_entry, elems)" in ipt_delete
+assert "entry->target_offset > entry->next_offset" in ipt_delete
+assert "match->u.user.match_size !=" in ipt_delete
+assert "target->u.user.target_size !=" in ipt_delete
+assert 'target->u.user.name, "SNAT"' in ipt_delete
+assert "mr->rangesize != 1" in ipt_delete
+assert "mr->range[0].max_ip != peer_key->eaddr" in ipt_delete
+assert "mr->range[0].max.all != htons(peer_key->eport)" in ipt_delete
+assert "miniupnpd_peer_rule_is_exact_snat(" in ipt_delete
+assert "entry_len = entry->next_offset;" in ipt_delete
+
 nft_init = function_body(nft, "init_redirect")
 assert "miniupnpd_clear_stale_peer_rules()" in nft_init
 nft_clear = function_body(nft, "miniupnpd_clear_stale_peer_rules")

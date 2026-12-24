@@ -1233,9 +1233,10 @@ delete_peer_redirect_rule_ex(const struct miniupnpd_peer_rule_key *peer_key)
 	int saved_errno = 0;
 	char internal_ip[INET_ADDRSTRLEN];
 	char remote_ip[INET_ADDRSTRLEN];
+	unsigned short peer_internal_port, peer_remote_port;
+	int has_non_port_constraints;
 
-	if (peer_key == NULL ||
-	    (peer_key->proto != IPPROTO_TCP && peer_key->proto != IPPROTO_UDP)) {
+	if (!miniupnpd_peer_rule_key_is_usable(peer_key)) {
 		errno = EINVAL;
 		return -1;
 	}
@@ -1279,39 +1280,77 @@ delete_peer_redirect_rule_ex(const struct miniupnpd_peer_rule_key *peer_key)
 		    entry->ip.dmsk.s_addr != INADDR_NONE ||
 		    entry->ip.flags != 0 || entry->ip.invflags != 0)
 			goto next_entry;
-		target = (const struct ipt_entry_target *)
-			((const char *)entry + entry->target_offset);
-		if (strncmp(target->u.user.name, "SNAT", IPT_FUNCTION_MAXNAMELEN) != 0)
-			goto next_entry;
-		mr = (const struct ip_nat_multi_range *)&target->data[0];
-		if (mr->range[0].min_ip != peer_key->eaddr ||
-		    ntohs(mr->range[0].min.all) != peer_key->eport)
+		if (entry->target_offset < offsetof(struct ipt_entry, elems) ||
+		    entry->target_offset > entry->next_offset ||
+		    entry->next_offset - entry->target_offset <
+			    sizeof(struct ipt_entry_target))
 			goto next_entry;
 		match = (const struct ipt_entry_match *)&entry->elems;
+		if (match->u.user.match_size < sizeof(struct ipt_entry_match) ||
+		    match->u.user.match_size !=
+			    entry->target_offset - offsetof(struct ipt_entry, elems))
+			goto next_entry;
+		target = (const struct ipt_entry_target *)
+			((const char *)entry + entry->target_offset);
+		if (target->u.user.target_size <
+			    sizeof(struct ipt_entry_target) +
+			    sizeof(struct ip_nat_multi_range) ||
+		    target->u.user.target_size !=
+			    entry->next_offset - entry->target_offset ||
+		    strncmp(target->u.user.name, "SNAT",
+			    IPT_FUNCTION_MAXNAMELEN) != 0)
+			goto next_entry;
+		mr = (const struct ip_nat_multi_range *)&target->data[0];
+		if (mr->rangesize != 1 ||
+		    mr->range[0].min_ip != peer_key->eaddr ||
+		    mr->range[0].max_ip != peer_key->eaddr ||
+		    mr->range[0].min.all != htons(peer_key->eport) ||
+		    mr->range[0].max.all != htons(peer_key->eport))
+			goto next_entry;
+		has_non_port_constraints = 0;
 		if (peer_key->proto == IPPROTO_TCP &&
 		    strncmp(match->u.user.name, "tcp", IPT_FUNCTION_MAXNAMELEN) == 0) {
-			const struct ipt_tcp *info = (const struct ipt_tcp *)match->data;
-			if (miniupnpd_tcp_match_has_non_port_constraints(
-				    info->option, info->flg_mask, info->flg_cmp, info->invflags) ||
-			    info->spts[0] != info->spts[1] ||
-			    info->dpts[0] != info->dpts[1] ||
-			    info->spts[0] != peer_key->iport ||
-			    info->dpts[0] != peer_key->rport)
+			const struct ipt_tcp *info;
+			if (match->u.user.match_size <
+				    sizeof(struct ipt_entry_match) + sizeof(struct ipt_tcp))
 				goto next_entry;
+			info = (const struct ipt_tcp *)match->data;
+			peer_internal_port = info->spts[0];
+			peer_remote_port = info->dpts[0];
+			has_non_port_constraints =
+				miniupnpd_tcp_match_has_non_port_constraints(
+					info->option, info->flg_mask,
+					info->flg_cmp, info->invflags) ||
+				info->spts[0] != info->spts[1] ||
+				info->dpts[0] != info->dpts[1];
 		} else if (peer_key->proto == IPPROTO_UDP &&
 		           strncmp(match->u.user.name, "udp", IPT_FUNCTION_MAXNAMELEN) == 0) {
-			const struct ipt_udp *info = (const struct ipt_udp *)match->data;
-			if (info->invflags != 0 ||
-			    info->spts[0] != info->spts[1] ||
-			    info->dpts[0] != info->dpts[1] ||
-			    info->spts[0] != peer_key->iport ||
-			    info->dpts[0] != peer_key->rport)
+			const struct ipt_udp *info;
+			if (match->u.user.match_size <
+				    sizeof(struct ipt_entry_match) + sizeof(struct ipt_udp))
 				goto next_entry;
+			info = (const struct ipt_udp *)match->data;
+			peer_internal_port = info->spts[0];
+			peer_remote_port = info->dpts[0];
+			has_non_port_constraints =
+				info->invflags != 0 ||
+				info->spts[0] != info->spts[1] ||
+				info->dpts[0] != info->dpts[1];
 		} else {
 			goto next_entry;
 		}
-		entry_len = sizeof(struct ipt_entry) +
-		            match->u.match_size + target->u.target_size;
+		if (!miniupnpd_peer_rule_is_exact_snat(
+			    entry->ip.proto, 1, entry->ip.proto, 1,
+			    mr->range[0].min_ip, mr->range[0].max_ip,
+			    mr->range[0].min.all, mr->range[0].max.all,
+			    peer_internal_port, peer_internal_port,
+			    peer_remote_port, peer_remote_port,
+			    has_non_port_constraints) ||
+		    peer_internal_port != peer_key->iport ||
+		    peer_remote_port != peer_key->rport)
+			goto next_entry;
+		/* next_offset includes the complete validated match/target payload. */
+		entry_len = entry->next_offset;
 		backup = malloc(entry_len);
 		if (backup == NULL) {
 			saved_errno = errno ? errno : ENOMEM;
