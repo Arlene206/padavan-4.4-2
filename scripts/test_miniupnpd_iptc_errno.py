@@ -276,12 +276,12 @@ static void set_peer_rule(int index, unsigned short external_port,
     strcpy(match->u.user.name, protocol == IPPROTO_TCP ? "tcp" : "udp");
     if (protocol == IPPROTO_TCP) {
         struct ipt_tcp *info = (struct ipt_tcp *)match->data;
-        info->spts[0] = internal_port;
-        info->dpts[0] = remote_port;
+        info->spts[0] = info->spts[1] = internal_port;
+        info->dpts[0] = info->dpts[1] = remote_port;
     } else {
         struct ipt_udp *info = (struct ipt_udp *)match->data;
-        info->spts[0] = internal_port;
-        info->dpts[0] = remote_port;
+        info->spts[0] = info->spts[1] = internal_port;
+        info->dpts[0] = info->dpts[1] = remote_port;
     }
     target = (struct ipt_entry_target *)entry->target_storage;
     target->u.user.target_size = sizeof(*target) + sizeof(struct ip_nat_multi_range);
