@@ -1,5 +1,15 @@
 Updated: 2026-12-24
 
+## Latest checkpoint — 2026-12-24 — Gate Ralink 802.1X authenticators on confirmed br0 readiness
+
+- Current main before this handoff update: `064b80bdc571f830fff18082d75ac4b98de57359` (`test(lan): track shared bridge service errno policy`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never update it.
+- Source fix `a668d9e4e6462fb3522d76f75ef47e0a397eeeb1` (`fix(wireless): gate 802.1X launch on LAN bridge readiness`): `ralink.c` configures both `EAPifname` and `PreAuthifname` as `br0`, while the 5 GHz `rt2860apd` and 2.4 GHz `rtinicapd` launch paths could run before the later boot-time LAN-bound service preflight. Both `start_8021x_wl()` and `start_8021x_rt()` now check confirmed LAN bridge readiness inside the `requires_8021x` branch immediately before launch; failure preserves a positive readiness errno or maps an invalid/non-positive value to `EIO`, logs, and returns instead of starting the authenticator. Non-802.1X modes do not perform the check.
+- Added `rc_lan_interface_bound_service_start_error()` to `bridge_init_policy.h`, reused it in the shared `services.c` launcher guard, and expanded `bridge_init_policy.c` regression coverage for ready, positive failure, and negative/unknown statuses. Wireless source-contract step validates both band launch orderings.
+- Exact-SHA wireless-radio-state run `51681335783` on `a668d9e` completed SUCCESS, including the new 802.1X br0 readiness source contract. The first LAN bridge run `51681335923` on `a668d9e` passed both GNU89/ASan/UBSan C regressions but failed only because `scripts/check_bridge_init_waits.py` still asserted the previous inline readiness expression. Checker was updated in `064b80b`; exact-SHA rerun `51681577000` on `064b80b` completed SUCCESS.
+- Other exact-SHA `a668d9e` runs completed SUCCESS: HTTPD authentication `51681336045`, process lifecycle inventory `51681336024`, VPN lifecycle `51681335572`, MiniDLNA config `51681335634`, WAN route `51681335557`, handoff contract `51681336070`, and workflow-size guard `51681336103`. Descendant `064b80b` HTTPD run `51681577030` also SUCCESS.
+- Still pending at last poll: DBDC production cross-build `51681335547` (both JCG-836PRO/MT7615 and JCG-Q10Pro/MT7915 jobs in `Cross-build firmware`) and XY-C1 validation `51681336028` (in progress in the SmartDNS procfs fallback check). Older XY-C1 run `51680854484` on `db281c7` was still in `Build XY-C1`; do not claim any of these builds or artifacts PASS until their exact-SHA workflows finish and verify TRX/artifact output.
+- No local firmware build or physical router/L4 test was performed in this session. Continue from freshly fetched main, poll the pending DBDC/XY runs, and diagnose any real failure before further edits. Do not repeat the completed direct `IFNAME_BR` audit or redo the PPPoE, bcrelay, MiniDLNA, and 802.1X gates.
+
 ## Latest checkpoint — 2026-12-24 — Align detect_link lifecycle contract with checked LED retry guards
 
 - Parent/main SHA: `f51ec4b4a8af546900ee7d759697822569e19013` (`test(vpn): normalize bcrelay readiness source check`), following concurrent VPN readiness source/test work.
@@ -304,7 +314,7 @@ Host-side policy C tests and static caller checks are useful but do not replace 
 
 ## Exact first action for the next GPT
 
-Fetch current `refs/heads/main`, then list Actions runs for that exact SHA. Inspect failures and cancellations in USB printer, process lifecycle, storage hotplug, firmware-update snapshot, process inventory and XY-C1. Read failing job logs before editing. Continue independent tasks while jobs are pending.
+Fetch current `refs/heads/main` and list Actions for the exact head. First poll the pending DBDC run `51681335547` and XY-C1 run `51681336028` from `a668d9e4e6462fb3522d76f75ef47e0a397eeeb1`; also check whether older XY-C1 `51680854484` has finally completed. Inspect each failed job's steps/logs, fix only a demonstrated regression, and verify the new exact SHA. Preserve all completed readiness gates.
 
 ## Commit and verification discipline
 

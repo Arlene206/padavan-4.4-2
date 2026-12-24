@@ -1,3 +1,10 @@
+## 2026-12-24 — Gate Ralink 802.1X authenticator startup on confirmed LAN readiness
+
+- `ralink.c` writes `EAPifname=br0` and `PreAuthifname=br0`; both radio-band authenticator entrypoints could launch `rt2860apd`/`rtinicapd` before the boot-time bridge-bound service preflight. Added a fail-closed readiness check in the `requires_8021x` branch immediately before each launch. Non-enterprise modes are unchanged; a blocked launch preserves the actual positive readiness error or returns `EIO` for invalid/negative status.
+- Added the shared bridge service errno helper and GNU89 regression cases for success, positive errors, and invalid/negative errors. Reused the helper in `services.c`; added the 802.1X source-order contract to `wireless-radio-state.yml` and ensured the workflow watches the shared policy header.
+- Wireless-radio-state exact run `51681335783` passed all tests including the new source contract. LAN bridge run `51681335923` initially failed only on a stale source assertion; C policy and service-wait tests had passed. Updated `check_bridge_init_waits.py` in `064b80b`; exact rerun `51681577000` passed.
+- Other `a668d9e` exact-SHA gates passed: process inventory, VPN, MiniDLNA, WAN route, handoff contract, workflow-size; descendant HTTPD run `51681577030` passed. DBDC production cross-build `51681335547` and XY-C1 `51681336028` remained in progress at the last poll; no firmware artifact/build PASS or physical hardware validation is claimed.
+
 ## 2026-12-24 — Align detect_link lifecycle contract with checked LED retry guards
 
 - Parent/main SHA: `f51ec4b4a8af546900ee7d759697822569e19013`.
