@@ -276,3 +276,108 @@ run_restart_guard "$repo_root/trunk/user/optware/K95aria2" "Aria2"
 run_restart_guard "$repo_root/trunk/user/optware/K95transmission" "transmission-daemon"
 
 echo "Optware daemon start, stop and restart postconditions: PASS"
+
+run_dispatch_lock_guard()
+{
+    service_file=$1
+    service_name=$2
+    process_name=$3
+    lock_name="optware-$process_name"
+    sed -n '/^run_with_lifecycle_lock()/,/^}/p' "$service_file" |
+        sed 's|/usr/lib/process_lifecycle[.]sh|'"$tmp"'/process_lifecycle.sh|g' > "$tmp/dispatch.sh"
+    sed -n '/^case "\$1" in/,$p' "$service_file" >> "$tmp/dispatch.sh"
+    cat > "$tmp/process_lifecycle.sh" <<'HELPER'
+pl_lifecycle_lock_acquire()
+{
+    [ "$1" = "$PL_EXPECT_LOCK" ] || return 31
+    printf 'acquire:%s\\n' "$1" >> "$PL_EVENTS"
+    [ "${PL_LOCK_FAIL:-0}" -eq 0 ] || return 32
+    [ "${PL_LOCK_HELD:-0}" -eq 0 ] || return 33
+    PL_LOCK_HELD=1
+    return 0
+}
+pl_lifecycle_lock_release()
+{
+    printf 'release\\n' >> "$PL_EVENTS"
+    [ "${PL_LOCK_HELD:-0}" -eq 1 ] || return 34
+    PL_LOCK_HELD=0
+    return "${PL_RELEASE_STATUS:-0}"
+}
+HELPER
+    cat > "$tmp/dispatch-harness.sh" <<'HARNESS'
+#!/bin/sh
+SVC_NAME=$PL_SERVICE_NAME
+SVC_PROCESS=$PL_PROCESS_NAME
+func_start()
+{
+    [ "$PL_LOCK_HELD" -eq 1 ] || return 41
+    printf 'start\\n' >> "$PL_EVENTS"
+    return "${PL_START_STATUS:-0}"
+}
+func_stop()
+{
+    [ "$PL_LOCK_HELD" -eq 1 ] || return 42
+    printf 'stop\\n' >> "$PL_EVENTS"
+    return "${PL_STOP_STATUS:-0}"
+}
+func_reload()
+{
+    [ "$PL_LOCK_HELD" -eq 1 ] || return 43
+    printf 'reload\\n' >> "$PL_EVENTS"
+    return "${PL_RELOAD_STATUS:-0}"
+}
+. "$PL_DISPATCH_HELPER"
+HARNESS
+    cat "$tmp/dispatch.sh" >> "$tmp/dispatch-harness.sh"
+
+    run_dispatch_case()
+    {
+        action=$1
+        expected_status=$2
+        expected_events=$3
+        shift 3
+        : > "$PL_EVENTS"
+        if env "$@" sh "$tmp/dispatch-harness.sh" "$action"; then
+            actual_status=0
+        else
+            actual_status=$?
+        fi
+        [ "$actual_status" -eq "$expected_status" ] ||
+            fail "$service_name $action returned $actual_status; expected $expected_status"
+        actual_events=$(cat "$PL_EVENTS")
+        [ "$actual_events" = "$expected_events" ] ||
+            fail "$service_name $action lock/action order mismatch: $actual_events"
+    }
+
+    export PL_DISPATCH_HELPER="$tmp/dispatch.sh"
+    export PL_EVENTS="$tmp/$process_name.events"
+    export PL_EXPECT_LOCK="$lock_name"
+    export PL_PROCESS_NAME="$process_name"
+    export PL_SERVICE_NAME="$service_name"
+    export PL_LOCK_HELD=0 PL_LOCK_FAIL=0 PL_RELEASE_STATUS=0
+    run_dispatch_case start 0 "acquire:$lock_name
+start
+release" PL_LOCK_HELD=0
+    run_dispatch_case stop 17 "acquire:$lock_name
+stop
+release" PL_LOCK_HELD=0 PL_STOP_STATUS=17
+    run_dispatch_case reload 18 "acquire:$lock_name
+reload
+release" PL_LOCK_HELD=0 PL_RELOAD_STATUS=18
+    run_dispatch_case restart 0 "acquire:$lock_name
+stop
+start
+release" PL_LOCK_HELD=0
+    run_dispatch_case restart 17 "acquire:$lock_name
+stop
+release" PL_LOCK_HELD=0 PL_STOP_STATUS=17
+    run_dispatch_case start 32 "" PL_LOCK_HELD=0 PL_LOCK_FAIL=1
+    run_dispatch_case start 19 "acquire:$lock_name
+start
+release" PL_LOCK_HELD=0 PL_RELEASE_STATUS=19
+}
+
+run_dispatch_lock_guard "$repo_root/trunk/user/optware/K95aria2" "Aria2" "aria2c"
+run_dispatch_lock_guard "$repo_root/trunk/user/optware/K95transmission" "transmission-daemon" "transmission-daemon"
+
+echo "Optware daemon entrypoints serialize start, stop, reload and restart: PASS"

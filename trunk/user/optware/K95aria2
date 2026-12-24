@@ -152,20 +152,20 @@ EOF
 				logger -t "$SVC_NAME" "Cannot prepare daemon directory permissions"
 				return 1
 			fi
-			if start-stop-daemon -S -N $SVC_PRIORITY -c nobody -x "$SVC_PATH" -- -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST"; then
+			if start-stop-daemon -S -N $SVC_PRIORITY -c nobody -x "$SVC_PATH" -- -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST" 8>&-; then
 				start_status=0
 			else
 				start_status=$?
 			fi
 		else
-			if start-stop-daemon -S -N $SVC_PRIORITY -x "$SVC_PATH" -- -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST"; then
+			if start-stop-daemon -S -N $SVC_PRIORITY -x "$SVC_PATH" -- -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST" 8>&-; then
 				start_status=0
 			else
 				start_status=$?
 			fi
 		fi
 	else
-		if "$SVC_PATH" -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST"; then
+		if "$SVC_PATH" -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST" 8>&-; then
 			start_status=0
 		else
 			start_status=$?
@@ -230,18 +230,71 @@ func_reload()
 	return "$pl_reload_status"
 }
 
+run_with_lifecycle_lock()
+{
+	locked_action=$1
+	if ! . /usr/lib/process_lifecycle.sh; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot load the shared process lifecycle helper!"
+		return 1
+	fi
+
+	if pl_lifecycle_lock_acquire "optware-$SVC_PROCESS"; then
+		lock_status=0
+	else
+		lock_status=$?
+	fi
+	if [ "$lock_status" -ne 0 ]; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot acquire the daemon lifecycle lock (status=$lock_status)"
+		return "$lock_status"
+	fi
+
+	case "$locked_action" in
+		start)
+			if func_start; then action_status=0; else action_status=$?; fi
+			;;
+		stop)
+			if func_stop; then action_status=0; else action_status=$?; fi
+			;;
+		reload)
+			if func_reload; then action_status=0; else action_status=$?; fi
+			;;
+		restart)
+			if func_stop && func_start; then action_status=0; else action_status=$?; fi
+			;;
+		*) action_status=2 ;;
+	esac
+
+	if pl_lifecycle_lock_release; then
+		lock_release_status=0
+	else
+		lock_release_status=$?
+	fi
+	if [ "$action_status" -ne 0 ]; then
+		logger -t "$SVC_NAME" "Daemon lifecycle action $locked_action failed (status=$action_status)"
+		return "$action_status"
+	fi
+	if [ "$lock_release_status" -ne 0 ]; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot release the daemon lifecycle lock (status=$lock_release_status)"
+		return "$lock_release_status"
+	fi
+	return 0
+}
+
 case "$1" in
 start)
-	func_start
+	run_with_lifecycle_lock start
 	;;
 stop)
-	func_stop
+	run_with_lifecycle_lock stop
 	;;
 reload)
-	func_reload
+	run_with_lifecycle_lock reload
 	;;
 restart)
-	func_stop && func_start
+	run_with_lifecycle_lock restart
 	;;
 *)
 	echo "Usage: $0 {start|stop|reload|restart}"

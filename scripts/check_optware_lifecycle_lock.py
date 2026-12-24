@@ -86,6 +86,16 @@ for service_source, process_name, term_wait in (
             "Optware daemon must establish process absence before storage side effects")
     require('pl_wait_started "$SVC_PROCESS" 1 5 1' in start_body,
             "Optware daemon start must require bounded post-launch process readiness")
+    require('pl_lifecycle_lock_acquire "optware-$SVC_PROCESS"' in service_source and
+            'pl_lifecycle_lock_release' in service_source,
+            "Optware daemon dispatcher must serialize every lifecycle action with a per-daemon lock")
+    dispatcher_start = service_source.index('case "$1" in')
+    dispatcher_body = service_source[dispatcher_start:]
+    for action in ("start", "stop", "reload", "restart"):
+        require("run_with_lifecycle_lock " + action in dispatcher_body,
+                "Optware daemon " + action + " must enter the shared lifecycle lock")
+    require("8>&-" in start_body,
+            "Optware daemon launcher must not inherit the lifecycle lock descriptor")
 require('"$pl_identity_dir/cmdline"' in process_lib and
         "sed -n" in process_lib and
         'match_mode = "argv0"' in process_lib,
