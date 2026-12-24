@@ -320,7 +320,7 @@ grep -Fq 'chinadns_proc_dir="$SS_PROC_ROOT/.4247.$$.tmp"' "$0" ||
   fail "ChinaDNS proc staging directory is not process-unique"
 grep -Fq 'chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$$"' "$0" ||
   fail "ChinaDNS PID staging file is not process-unique"
-grep -Fq 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$"' "$0" ||
+grep -Fq 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$."' "$0" ||
   fail "ChinaDNS state staging file is not process-unique"
 chinadns_proc_publish_line=$(grep -nF 'mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"' "$0" | sed -n '1s/:.*//p')
 chinadns_ready_publish_line=$(grep -nF 'mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"' "$0" | sed -n '1s/:.*//p')
