@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
 SOURCE = (BASE / "netfilter/iptcrdr.c").read_text()
 HEADER = (BASE / "netfilter/iptcrdr.h").read_text()
-POLICY = (BASE / "iptcrdr_update_policy.h").read_text()
+POLICY = (BASE / "netfilter/iptcrdr_update_policy.h").read_text()
 POLICY_TEST = (BASE / "tests/iptcrdr_update_policy_test.c").read_text()
 MAKEFILE = (BASE / "Makefile.linux").read_text()
 
