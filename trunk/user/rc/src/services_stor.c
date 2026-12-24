@@ -1123,8 +1123,10 @@ samba_run_smbpasswd(const char *passdb_path, const char *username,
 {
 	char input_path[] = "/tmp/.smbpasswd-input.XXXXXX";
 	char newline = '\n';
-	int input_fd = -1, status, saved_errno;
+	int input_fd = -1, status, saved_errno, restore_errno;
+	int child_mask_blocked = 0;
 	pid_t child;
+	sigset_t child_mask, old_mask;
 
 	if (!samba_passdb_password_is_safe(password))
 		return -1;
@@ -1142,11 +1144,24 @@ samba_run_smbpasswd(const char *passdb_path, const char *username,
 	    config_file_unlink_staged(input_path) != 0)
 		goto failed;
 
+	/*
+	 * PID 1's SIGCHLD handler drains waitpid(-1). Block it before fork so
+	 * the exact smbpasswd child cannot be consumed before our parent wait.
+	 */
+	if (sigemptyset(&child_mask) != 0 ||
+	    sigaddset(&child_mask, SIGCHLD) != 0 ||
+	    sigprocmask(SIG_BLOCK, &child_mask, &old_mask) != 0)
+		goto failed;
+	child_mask_blocked = 1;
+
 	child = fork();
 	if (child < 0)
 		goto failed;
 
 	if (child == 0) {
+		/* Do not pass the parent's temporary SIGCHLD mask into smbpasswd. */
+		if (sigprocmask(SIG_SETMASK, &old_mask, NULL) != 0)
+			_exit(126);
 		if (input_fd != STDIN_FILENO) {
 			if (dup2(input_fd, STDIN_FILENO) < 0)
 				_exit(126);
@@ -1167,8 +1182,17 @@ samba_run_smbpasswd(const char *passdb_path, const char *username,
 	close(input_fd);
 	input_fd = -1;
 
-	if (samba_wait_smbpasswd_child(child, &status) != 0)
-		return -1;
+	if (samba_wait_smbpasswd_child(child, &status) != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		goto wait_failed;
+	}
+
+	if (sigprocmask(SIG_SETMASK, &old_mask, NULL) != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		goto wait_failed;
+	}
+	child_mask_blocked = 0;
+
 	if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
 		errno = EIO;
 		return -1;
@@ -1176,8 +1200,29 @@ samba_run_smbpasswd(const char *passdb_path, const char *username,
 
 	return 0;
 
+wait_failed:
+	/*
+	 * The exact child wait has completed or failed; restore the caller's
+	 * prior mask before returning so pending PID 1 notifications are not
+	 * stranded. Preserve the original wait/restore error for the caller.
+	 */
+	if (child_mask_blocked &&
+	    sigprocmask(SIG_SETMASK, &old_mask, NULL) != 0) {
+		restore_errno = errno > 0 ? errno : EIO;
+		if (sigismember(&old_mask, SIGCHLD) == 0 &&
+		    sigprocmask(SIG_UNBLOCK, &child_mask, NULL) != 0)
+			logmessage("Samba Server",
+				   "cannot unblock SIGCHLD after smbpasswd wait failure (errno %d)",
+				   errno > 0 ? errno : EIO);
+		logmessage("Samba Server",
+			   "cannot restore signal mask after smbpasswd wait failure (errno %d)",
+			   restore_errno);
+	}
+	errno = saved_errno;
+	return -1;
+
 failed:
-	saved_errno = errno ? errno : EIO;
+	saved_errno = errno > 0 ? errno : EIO;
 	if (input_fd >= 0) {
 		(void)close(input_fd);
 		input_fd = -1;
@@ -1188,6 +1233,18 @@ failed:
 			   "unable to remove private smbpasswd stdin staging file (errno %d)",
 			   cleanup_errno);
 		saved_errno = cleanup_errno;
+	}
+	if (child_mask_blocked &&
+	    sigprocmask(SIG_SETMASK, &old_mask, NULL) != 0) {
+		restore_errno = errno > 0 ? errno : EIO;
+		if (sigismember(&old_mask, SIGCHLD) == 0 &&
+		    sigprocmask(SIG_UNBLOCK, &child_mask, NULL) != 0)
+			logmessage("Samba Server",
+				   "cannot unblock SIGCHLD after smbpasswd launch failure (errno %d)",
+				   errno > 0 ? errno : EIO);
+		logmessage("Samba Server",
+			   "cannot restore signal mask after smbpasswd launch failure (errno %d)",
+			   restore_errno);
 	}
 	errno = saved_errno;
 	return -1;

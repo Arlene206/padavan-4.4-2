@@ -44,6 +44,19 @@ try:
 
     require("samba_wait_smbpasswd_child(child, &status)" in run,
             "smbpasswd must use the bounded exact-child wait helper")
+    sigchld_block = run.index("sigprocmask(SIG_BLOCK, &child_mask, &old_mask)")
+    child_fork = run.index("child = fork();")
+    child_wait = run.index("samba_wait_smbpasswd_child(child, &status)")
+    parent_restore = run.index("sigprocmask(SIG_SETMASK, &old_mask, NULL)", child_wait)
+    child_branch = body(run, "if (child == 0)")
+    child_restore = child_branch.index("sigprocmask(SIG_SETMASK, &old_mask, NULL)")
+    child_exec = child_branch.index('execl("/bin/smbpasswd"')
+    require(sigchld_block < child_fork < child_wait < parent_restore,
+            "SIGCHLD must be blocked before fork and retained through exact-child wait")
+    require(child_restore < child_exec,
+            "smbpasswd child must restore the caller's original mask before exec")
+    require("wait_failed:" in run and "failed:" in run,
+            "both child-wait and pre-fork failures must restore the caller's signal mask")
     require("waitpid(" not in run,
             "smbpasswd caller must not retain a raw waitpid retry loop")
     require("samba_child_wait_for_exit(child, status, &ops, NULL)" in wait_adapter,
@@ -73,6 +86,9 @@ try:
             "regression must exercise ordinary EINTR retries")
     require("test_wait_exhaustion_kills_and_reaps_exact_child" in test,
             "regression must verify over-budget child termination and reaping")
+    require("test_block_sigchld_before_fork_prevents_global_reaper_race" in test and
+            "test_block_sigchld_before_fork_prevents_global_reaper_race();" in test,
+            "runtime regression must prove the global reaper cannot steal a newly forked smbpasswd child")
     require("test_non_eintr_wait_error_does_not_kill_an_unowned_process" in test,
             "regression must reject signalling an unrelated PID")
     require("WTERMSIG(status) == SIGKILL" in test and
