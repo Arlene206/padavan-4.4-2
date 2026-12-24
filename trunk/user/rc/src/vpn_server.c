@@ -34,6 +34,7 @@
 #include "vpn_server_lifecycle_lock.h"
 #include "vpn_server_restart_policy.h"
 #include "vpn_server_callback_policy.h"
+#include "bridge_init_policy.h"
 #include "vpn_server_config_policy.h"
 #include "firmware_update_vpn_service.h"
 #include "vpn_ap_mode_policy.h"
@@ -2444,6 +2445,7 @@ ipup_vpns_main(int argc, char **argv)
 {
 	int i_cast, i_vuse, lock_fd, firewall_status, lifecycle_fd, callback_state;
 	int cleanup_failed = 0, saved_errno, record_length;
+int bridge_readiness_status, bridge_start_error;
 	int firewall_added = 0, lease_status;
 	int scan_error, stop_status, relay_status, route_status, hook_status, ifconfig_status;
 	struct process_snapshot snapshot;
@@ -2579,15 +2581,31 @@ ipup_vpns_main(int argc, char **argv)
 				}
 			}
 		} else if (relay_action == PROCESS_PRESENCE_START_NEW && i_vuse == 0) {
-			if (i_cast == 1 || i_cast == 3) {
-				relay_status = eval("/usr/sbin/bcrelay", "-d", "-i", IFNAME_BR, "-o", "ppp[1-5][0-9]", "-n");
-				if (relay_status != 0)
+			/* bcrelay binds one side of its relay to br0. Do not launch it
+			 * while LAN bridge readiness is unknown or has failed. */
+			if (i_cast == 1 || i_cast == 2 || i_cast == 3) {
+				bridge_readiness_status = lan_interface_readiness_status();
+				if (!rc_lan_interface_bound_services_start_allowed(
+					    bridge_readiness_status)) {
+					bridge_start_error = bridge_readiness_status > 0 ?
+						bridge_readiness_status : EIO;
+					errno = bridge_start_error;
+					logmessage(VPNS_LOG_NAME,
+						   "skipping bcrelay startup because br0 readiness is not confirmed (status=%d)",
+						   bridge_start_error);
 					cleanup_failed = 1;
-			}
-			if (i_cast == 2 || i_cast == 3) {
-				relay_status = eval("/usr/sbin/bcrelay", "-d", "-i", "ppp[1-5][0-9]", "-o", IFNAME_BR, "-n");
-				if (relay_status != 0)
-					cleanup_failed = 1;
+				} else {
+					if (i_cast == 1 || i_cast == 3) {
+						relay_status = eval("/usr/sbin/bcrelay", "-d", "-i", IFNAME_BR, "-o", "ppp[1-5][0-9]", "-n");
+						if (relay_status != 0)
+							cleanup_failed = 1;
+					}
+					if (i_cast == 2 || i_cast == 3) {
+						relay_status = eval("/usr/sbin/bcrelay", "-d", "-i", "ppp[1-5][0-9]", "-o", IFNAME_BR, "-n");
+						if (relay_status != 0)
+							cleanup_failed = 1;
+					}
+				}
 			}
 		}
 	}

@@ -1704,6 +1704,32 @@ require("PROCESS_PRESENCE_START_ABORT" in up and
         "PROCESS_PRESENCE_START_NOTIFY" in up and
         "PROCESS_PRESENCE_START_NEW" in up,
         "VPN up bcrelay start/stop tri-state branches incomplete")
+require('#include "bridge_init_policy.h"' in vpn,
+        "VPN callbacks missing the shared LAN bridge readiness policy")
+new_relay_start = up.index(
+    "else if (relay_action == PROCESS_PRESENCE_START_NEW && i_vuse == 0)"
+)
+relay_start_end = up.index("if (check_if_file_exist(script_name))", new_relay_start)
+new_relay_branch = up[new_relay_start:relay_start_end]
+readiness_check = new_relay_branch.index(
+    "bridge_readiness_status = lan_interface_readiness_status()"
+)
+readiness_gate = new_relay_branch.index(
+    "rc_lan_interface_bound_services_start_allowed(bridge_readiness_status)",
+    readiness_check,
+)
+readiness_error = new_relay_branch.index(
+    "bridge_start_error = bridge_readiness_status > 0 ?", readiness_gate
+)
+for relay_call in (
+    'eval("/usr/sbin/bcrelay", "-d", "-i", IFNAME_BR, "-o", "ppp[1-5][0-9]", "-n")',
+    'eval("/usr/sbin/bcrelay", "-d", "-i", "ppp[1-5][0-9]", "-o", IFNAME_BR, "-n")',
+):
+    require(readiness_error < new_relay_branch.index(relay_call),
+            "bcrelay must not launch before br0 readiness is confirmed")
+require("cleanup_failed = 1;" in new_relay_branch and
+        "skipping bcrelay startup because br0 readiness is not confirmed" in new_relay_branch,
+        "a blocked bcrelay start must be logged and propagated to the VPN up callback")
 require('eval("/usr/sbin/bcrelay", "-d", "-i", IFNAME_BR, "-o", "ppp[1-5][0-9]", "-n")' in up,
         "VPN bcrelay bridge-to-client relay direction changed")
 require('eval("/usr/sbin/bcrelay", "-d", "-i", "ppp[1-5][0-9]", "-o", IFNAME_BR, "-n")' in up,
