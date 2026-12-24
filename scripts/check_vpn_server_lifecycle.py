@@ -2734,11 +2734,19 @@ require('process_pidfile_read_identity(pidfile, "pppd", &identity)' in wan_pppd_
 require("service_wait_seconds(seconds)" in wan_pppd_wait,
         "WAN PPP readiness must use the bounded EINTR-aware service wait")
 wan_pppd_rollback_compact = "".join(wan_pppd_rollback.split())
-require("ppp_wan_session_generation_change(NULL)" in wan_pppd_rollback and
-        "cannot fence WAN PPP callbacks before startup rollback" in wan_pppd_rollback and
-        wan_pppd_rollback_compact.index("ppp_wan_session_generation_change(NULL)") <
-        wan_pppd_rollback_compact.index("kill_services_with_pidfiles("),
-        "WAN PPP rollback must invalidate the failed launch generation before terminating pppd")
+wan_pppd_rollback_fence = body(net_ppp,
+    "static int\\nppp_wan_pppd_start_rollback_fence(")
+wan_pppd_rollback_stop = body(net_ppp,
+    "static int\\nppp_wan_pppd_start_rollback_stop(")
+require("vpn_client_pppd_start_policy_rollback_after_fence(" in wan_pppd_rollback and
+        "if (fence_status != 0)" in wan_pppd_rollback and
+        "ppp_wan_session_generation_change(NULL)" in wan_pppd_rollback_fence and
+        "kill_services_with_pidfiles(" in wan_pppd_rollback_stop and
+        "pppd stop skipped" in wan_pppd_rollback,
+        "WAN PPP rollback must refuse to stop pppd unless callback generation fencing succeeds")
+require("test_rollback_fence_failure_never_stops_pppd" in pppd_start_policy_test and
+        "test_rollback_stops_only_after_successful_fence" in pppd_start_policy_test,
+        "WAN PPP rollback fencing must have failure and success order regressions")
 require("kill_services_with_pidfiles(" in wan_pppd_rollback and
         '"pppd", 0, 5, 1' in wan_pppd_rollback and
         "pidfiles[0] = pidfile" in wan_pppd_rollback and

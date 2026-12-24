@@ -77,6 +77,49 @@ vpn_client_pppd_start_policy_wait_for_identity(
 /* Rollback callback returns zero on success, nonzero when cleanup is incomplete. */
 typedef int (*vpn_client_pppd_rollback_fn)(void *context);
 
+/*
+ * A failed generation fence means an ip-up/ip-down callback may still be
+ * operating under the current token. Never terminate pppd until the fence
+ * succeeds; otherwise a late callback can publish stale routes after rollback.
+ * Callbacks return zero on success or errno/-1 on failure.
+ */
+static inline int
+vpn_client_pppd_start_policy_rollback_after_fence(
+	vpn_client_pppd_rollback_fn fence_fn,
+	vpn_client_pppd_rollback_fn stop_fn,
+	void *context, int *fence_status, int *stop_status)
+{
+	int status;
+
+	if (!fence_status || !stop_status || !fence_fn || !stop_fn) {
+		if (fence_status)
+			*fence_status = EINVAL;
+		if (stop_status)
+			*stop_status = 0;
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*fence_status = 0;
+	*stop_status = 0;
+
+	status = fence_fn(context);
+	if (status < 0)
+		status = errno > 0 ? errno : EIO;
+	*fence_status = status;
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+
+	status = stop_fn(context);
+	if (status < 0)
+		status = errno > 0 ? errno : EIO;
+	*stop_status = status;
+	if (status != 0)
+		errno = status;
+	return status;
+}
+
 static inline int
 vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
 	vpn_client_pppd_presence_fn presence_fn,

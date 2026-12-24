@@ -5,6 +5,101 @@
 
 #include "vpn_client_pppd_start_policy.h"
 
+
+struct pppd_rollback_gate_fixture {
+	unsigned int fence_calls;
+	unsigned int stop_calls;
+	int fence_result;
+	int fence_errno;
+	int stop_result;
+	int stop_errno;
+};
+
+static int
+fixture_rollback_fence(void *opaque)
+{
+	struct pppd_rollback_gate_fixture *fixture =
+		(struct pppd_rollback_gate_fixture *)opaque;
+
+	fixture->fence_calls++;
+	if (fixture->fence_result < 0)
+		errno = fixture->fence_errno;
+	return fixture->fence_result;
+}
+
+static int
+fixture_rollback_stop(void *opaque)
+{
+	struct pppd_rollback_gate_fixture *fixture =
+		(struct pppd_rollback_gate_fixture *)opaque;
+
+	fixture->stop_calls++;
+	if (fixture->stop_result < 0)
+		errno = fixture->stop_errno;
+	return fixture->stop_result;
+}
+
+static void
+test_rollback_fence_failure_never_stops_pppd(void)
+{
+	struct pppd_rollback_gate_fixture fixture;
+	int fence_status = 0, stop_status = -1;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.fence_result = -1;
+	fixture.fence_errno = EBUSY;
+	errno = 0;
+	assert(vpn_client_pppd_start_policy_rollback_after_fence(
+		fixture_rollback_fence, fixture_rollback_stop, &fixture,
+		&fence_status, &stop_status) == EBUSY);
+	assert(fence_status == EBUSY);
+	assert(stop_status == 0);
+	assert(fixture.fence_calls == 1U);
+	assert(fixture.stop_calls == 0U);
+	assert(errno == EBUSY);
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.fence_result = EACCES;
+	fence_status = 0;
+	stop_status = -1;
+	assert(vpn_client_pppd_start_policy_rollback_after_fence(
+		fixture_rollback_fence, fixture_rollback_stop, &fixture,
+		&fence_status, &stop_status) == EACCES);
+	assert(fence_status == EACCES);
+	assert(stop_status == 0);
+	assert(fixture.stop_calls == 0U);
+}
+
+static void
+test_rollback_stops_only_after_successful_fence(void)
+{
+	struct pppd_rollback_gate_fixture fixture;
+	int fence_status = -1, stop_status = -1;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.fence_result = 0;
+	fixture.stop_result = 0;
+	assert(vpn_client_pppd_start_policy_rollback_after_fence(
+		fixture_rollback_fence, fixture_rollback_stop, &fixture,
+		&fence_status, &stop_status) == 0);
+	assert(fence_status == 0 && stop_status == 0);
+	assert(fixture.fence_calls == 1U && fixture.stop_calls == 1U);
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.fence_result = 0;
+	fixture.stop_result = -1;
+	fixture.stop_errno = ESRCH;
+	fence_status = -1;
+	stop_status = -1;
+	errno = 0;
+	assert(vpn_client_pppd_start_policy_rollback_after_fence(
+		fixture_rollback_fence, fixture_rollback_stop, &fixture,
+		&fence_status, &stop_status) == ESRCH);
+	assert(fence_status == 0 && stop_status == ESRCH);
+	assert(fixture.stop_calls == 1U);
+	assert(errno == ESRCH);
+}
+
 struct pppd_probe_fixture {
 	enum process_presence states[PROCESS_PRESENCE_START_PROBE_ATTEMPTS];
 	int scan_errors[PROCESS_PRESENCE_START_PROBE_ATTEMPTS];
@@ -464,6 +559,8 @@ main(void)
 	test_wait_error_and_invalid_arguments_fail_closed();
 	test_invalid_process_state_is_not_treated_as_running();
 	test_start_failure_rolls_back_once_and_preserves_original_status();
+	test_rollback_fence_failure_never_stops_pppd();
+	test_rollback_stops_only_after_successful_fence();
 	test_running_identity_does_not_trigger_rollback();
 	test_openvpn_running_identity_never_requests_a_second_launch();
 	test_route_lease_preflight_only_replays_for_absent_session();
