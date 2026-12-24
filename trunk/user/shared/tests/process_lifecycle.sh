@@ -510,8 +510,8 @@ printf '%s\n' '1 (init) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100' > "$PL_PROC
 # A zero start-time token is not a usable process generation. The pgrep
 # fallback must return UNKNOWN even when the command line itself matches.
 mkdir -p "$PL_PROC_ROOT/462"
-printf '%s\\n' '462 (sh) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 0' > "$PL_PROC_ROOT/462/stat"
-printf '/bin/sh\\000/usr/bin/ipkg.sh\\000install\\000' > "$PL_PROC_ROOT/462/cmdline"
+printf '%s\n' '462 (sh) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 0' > "$PL_PROC_ROOT/462/stat"
+printf '/bin/sh\000/usr/bin/ipkg.sh\000install\000' > "$PL_PROC_ROOT/462/cmdline"
 echo absent > "$PL_PATTERN_STATE_FILE"
 expect_pattern_state "$PL_TEST_PATTERN" 2
 rm -rf "$PL_PROC_ROOT/462"
