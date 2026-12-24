@@ -47,10 +47,19 @@ detached_daemon_start_postcondition_with_ops(
 			return 0;
 		if (state == PROCESS_PRESENCE_UNKNOWN) {
 			int saved_errno = scan_error > 0 ? scan_error : EIO;
-			errno = saved_errno;
-			return saved_errno;
-		}
-		if (state != PROCESS_PRESENCE_ABSENT) {
+
+			/*
+			 * procfs identity collection brackets argv/stat reads. EAGAIN
+			 * means that identity changed during the snapshot (for example,
+			 * an execve or PID-generation race), not that the inventory is
+			 * permanently unavailable. This postcondition only observes and
+			 * waits; retrying it cannot signal or launch another process.
+			 */
+			if (saved_errno != EAGAIN) {
+				errno = saved_errno;
+				return saved_errno;
+			}
+		} else if (state != PROCESS_PRESENCE_ABSENT) {
 			errno = EIO;
 			return EIO;
 		}
