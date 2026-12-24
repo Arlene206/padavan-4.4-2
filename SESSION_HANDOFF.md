@@ -1,5 +1,10 @@
 Updated: 2026-12-24
 
+## Latest checkpoint — 2026-12-24 — Retry failed detect_link LAN LED selector reads
+
+- Parent SHA: `511c16fb1001dbb10533ca590c62ed5ac4cd3aef` added checked WAN/LAN/USB LED selector reads and sanitizer tests. Review found the LAN link callback updated its cached old-link state before the read; on an NVRAM failure the next timer tick would therefore not retry the selector until another physical link transition.
+- Added the LAN selector-error state to the callback's retry condition. This matches the already-present WAN/WISP retry behavior and the source-contract assertion, so a transient backend failure is retried on the next poll while the existing LED state is retained.
+- Parent SHA's RC LED and detect_link Actions were queued/in progress at last poll (`51680126697` RC LED; `51680125958` detect_link). Exact descendant Actions pending after this follow-up. Frozen backup remains unchanged.
 ## Latest checkpoint — 2026-12-24 — Preserve detect_link LEDs when NVRAM selectors are unreadable
 
 - Parent/main SHA: `d6ebc9b047fca49058fbceefb5fb516bcb0fcac2` (`test(pppoe): pin readiness gate to absent branch`); the LED source slice is independent of the PPPoE readiness work.

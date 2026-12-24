@@ -1,3 +1,9 @@
+## 2026-12-24 — Retry failed detect_link LAN LED selector reads
+
+- Parent SHA: `511c16fb1001dbb10533ca590c62ed5ac4cd3aef`.
+- Review found the LAN callback cached the old link state before reading the checked LED selector. If NVRAM failed at that point, no retry happened until the next physical link transition.
+- Added `dl_led_nvram_lan_error != 0` to the callback's update condition, matching the WAN/WISP retry behavior. The per-selector error is now retried each poll until it recovers, without forcing LED output while unknown.
+- Parent RC LED run `51680126697` and detect_link run `51680125958` were queued/in progress at last poll; descendant Actions pending.
 ## 2026-12-24 — Preserve detect_link LEDs when NVRAM selectors are unreadable
 
 - Parent SHA: `d6ebc9b047fca49058fbceefb5fb516bcb0fcac2`.

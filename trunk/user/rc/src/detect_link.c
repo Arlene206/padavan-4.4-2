@@ -476,7 +476,8 @@ dl_handle_link_lan(void)
 {
 	int front_led_lan;
 
-	if (dl_status_lan_old != dl_status_lan) {
+	if (dl_status_lan_old != dl_status_lan ||
+	    dl_led_nvram_lan_error != 0) {
 		dl_status_lan_old = dl_status_lan;
 
 		if (dl_read_led_mode("front_led_lan", &front_led_lan,
