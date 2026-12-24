@@ -108,23 +108,34 @@ case "${CHINADNS_START_MODE:-ready}" in
 	fail|absent) exit 19 ;;
 	unknown) : > "$PROCESS_STATE_DIR/pidof_unknown" ;;
 esac
-# run_bin waits through the pidof mock, whose readiness marker is the
-# chinadns-ng.pids file. Publish the complete procfs identity and state
-# marker before that final marker so the parent cannot return and reset procfs
-# while this background mock is still filling its temporary directory.
-chinadns_proc_dir="$SS_PROC_ROOT/.4247.$$.tmp"
+# The pidof mock treats chinadns-ng's state file as its readiness marker.
+# Keep procfs construction outside SS_PROC_ROOT so reset_proc_fixture cannot
+# remove a directory while this background mock is still filling it. Publish
+# the proc entry and PID list first, then publish the state marker last.
+chinadns_proc_dir="$PROCESS_STATE_DIR/chinadns-proc.$.tmp"
+chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$"
+chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$"
+trap 'rm -rf "$chinadns_proc_dir"; rm -f "$chinadns_state_tmp" "$chinadns_pids_tmp"' EXIT
 mkdir -p "$chinadns_proc_dir"
 printf '%s\n' '4247 (chinadns-ng) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 4007' > "$chinadns_proc_dir/stat"
 printf '%s\n' chinadns-ng > "$chinadns_proc_dir/comm"
 printf '/usr/bin/chinadns-ng\000' > "$chinadns_proc_dir/cmdline"
 ln -s /usr/bin/chinadns-ng "$chinadns_proc_dir/exe"
-chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$$"
 printf 'exit_on_term\n' > "$chinadns_state_tmp"
-mv "$chinadns_state_tmp" "$PROCESS_STATE_DIR/chinadns-ng"
-mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"
-chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$$"
 printf '4247\n' > "$chinadns_pids_tmp"
-mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"
+if ! mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"; then
+	exit 1
+fi
+if ! mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"; then
+	rm -rf "$SS_PROC_ROOT/4247"
+	exit 1
+fi
+if ! mv "$chinadns_state_tmp" "$PROCESS_STATE_DIR/chinadns-ng"; then
+	rm -f "$PROCESS_STATE_DIR/chinadns-ng.pids"
+	rm -rf "$SS_PROC_ROOT/4247"
+	exit 1
+fi
+trap - EXIT
 exit 0
 EOF
 
@@ -316,8 +327,8 @@ add_stop_proc_fixture() {
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 # Concurrent child launchers must never share procfs or state-marker staging paths.
-grep -Fq 'chinadns_proc_dir="$SS_PROC_ROOT/.4247.$$.tmp"' "$0" ||
-  fail "ChinaDNS proc staging directory is not process-unique"
+grep -Fq 'chinadns_proc_dir="$PROCESS_STATE_DIR/chinadns-proc.$.tmp"' "$0" ||
+  fail "ChinaDNS proc staging directory is not process-unique and independent of procfs cleanup"
 grep -Fq 'chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$$"' "$0" ||
   fail "ChinaDNS PID staging file is not process-unique"
 grep -Fq 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$$"' "$0" ||
@@ -325,7 +336,7 @@ grep -Fq 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$$"' "$0" ||
 
 # Prove the real heredoc mock uses PID-qualified names before the guards below;
 # otherwise the grep guards can accidentally match only their own expected text.
-chinadns_proc_stage_line=$(grep -nF 'chinadns_proc_dir="$SS_PROC_ROOT/.4247.$$.tmp"' "$0" | sed -n '1s/:.*//p')
+chinadns_proc_stage_line=$(grep -nF 'chinadns_proc_dir="$PROCESS_STATE_DIR/chinadns-proc.$.tmp"' "$0" | sed -n '1s/:.*//p')
 chinadns_proc_guard_line=$(grep -nF "grep -Fq 'chinadns_proc_dir=" "$0" | sed -n '1s/:.*//p')
 chinadns_state_stage_line=$(grep -nF 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$$"' "$0" | sed -n '1s/:.*//p')
 chinadns_state_guard_line=$(grep -nF "grep -Fq 'chinadns_state_tmp=" "$0" | sed -n '1s/:.*//p')
@@ -341,10 +352,13 @@ chinadns_pids_guard_line=$(grep -nF "grep -Fq 'chinadns_pids_tmp=" "$0" | sed -n
 [ "$chinadns_pids_stage_line" -lt "$chinadns_pids_guard_line" ] ||
   fail "ChinaDNS PID readiness staging path is not PID-unique in the mock"
 chinadns_proc_publish_line=$(grep -nF 'mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"' "$0" | sed -n '1s/:.*//p')
-chinadns_ready_publish_line=$(grep -nF 'mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"' "$0" | sed -n '1s/:.*//p')
-[ -n "$chinadns_proc_publish_line" ] && [ -n "$chinadns_ready_publish_line" ] &&
-[ "$chinadns_proc_publish_line" -lt "$chinadns_ready_publish_line" ] ||
-  fail "ChinaDNS readiness marker must be published only after its procfs fixture is complete"
+chinadns_pids_publish_line=$(grep -nF 'mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"' "$0" | sed -n '1s/:.*//p')
+chinadns_state_publish_line=$(grep -nF 'mv "$chinadns_state_tmp" "$PROCESS_STATE_DIR/chinadns-ng"' "$0" | sed -n '1s/:.*//p')
+[ -n "$chinadns_proc_publish_line" ] && [ -n "$chinadns_pids_publish_line" ] &&
+[ -n "$chinadns_state_publish_line" ] &&
+[ "$chinadns_proc_publish_line" -lt "$chinadns_pids_publish_line" ] &&
+[ "$chinadns_pids_publish_line" -lt "$chinadns_state_publish_line" ] ||
+  fail "ChinaDNS state readiness marker must follow complete procfs and PID publication"
 expect_status() {
 	expected=$1
 	label=$2
