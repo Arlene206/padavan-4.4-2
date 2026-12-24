@@ -1736,7 +1736,8 @@ openvpn_read_process_identity_internal(const char *pidfile,
 			if (other_pidfile) {
 				other_state = openvpn_read_process_identity_internal(
 					other_pidfile, &other_identity, 0);
-				if (other_state == PROCESS_PRESENCE_RUNNING)
+				if (other_state == PROCESS_PRESENCE_RUNNING &&
+				    snapshot.count == 1)
 					only_other_role_process =
 						openvpn_process_stop_missing_pidfile_other_identity_is_only_process(
 							snapshot.count, &snapshot.items[0],

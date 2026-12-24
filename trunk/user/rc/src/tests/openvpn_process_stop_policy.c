@@ -64,6 +64,8 @@ main(void)
 			2, &inventory_identity, &other_identity));
 		assert(!openvpn_process_stop_missing_pidfile_other_identity_is_only_process(
 			1, &inventory_identity, NULL));
+		assert(!openvpn_process_stop_missing_pidfile_other_identity_is_only_process(
+			0, NULL, &other_identity));
 	}
 
 	errno = 0;
