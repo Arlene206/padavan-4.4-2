@@ -41,6 +41,7 @@
 #include "ipv6_global_conf_policy.h"
 #include "wan6_teardown_policy.h"
 #include "wan_nvram_status_policy.h"
+#include "ipv6_boot_policy.h"
 
 #if defined (USE_IPV6)
 
@@ -64,24 +65,29 @@ ipv6_lltd_restart_enabled_status(int *enabled)
 	return rc_wan_nvram_match_status(0, value, "1", enabled);
 }
 
-int init_ipv6(void)
+int init_ipv6_with_type(int ipv6_type)
 {
-	int ipv6_type, ipv6_type_status;
+	int ipv6_enabled, ipv6_type_status;
 	int conf_status, gai_status, operation_status;
 
-	ipv6_type_status = get_ipv6_type_status(&ipv6_type);
+	/*
+	 * The caller supplies the checked boot snapshot so firewall/WAN policy
+	 * and IPv6 sysctl initialization cannot observe different NVRAM values.
+	 */
+	ipv6_type_status = ipv6_boot_policy_enabled_status(
+		0, ipv6_type, IPV6_DISABLED, &ipv6_enabled);
 	if (ipv6_type_status != 0) {
 		errno = ipv6_type_status;
 		logmessage(LOGNAME,
-			   "IPv6 initialization refused: cannot read service configuration (status=%d)",
+			   "IPv6 initialization refused: invalid service configuration snapshot (status=%d)",
 			   ipv6_type_status);
 		return ipv6_type_status;
 	}
-	conf_status = control_if_ipv6_all((ipv6_type == IPV6_DISABLED) ? 0 : 1);
+	conf_status = control_if_ipv6_all(ipv6_enabled);
 
 	if (conf_status != 0)
 		logmessage(LOGNAME, "IPv6 global sysctl initialization incomplete (status=%d)", conf_status);
-	gai_status = set_libc_gai((ipv6_type == IPV6_DISABLED) ? 1 : 0);
+	gai_status = set_libc_gai(!ipv6_enabled);
 	if (gai_status != 0)
 		logmessage(LOGNAME, "IPv6 address-selection policy initialization failed (status=%d)", gai_status);
 	conf_status = rc_first_service_start_status(conf_status, gai_status);
@@ -92,6 +98,22 @@ int init_ipv6(void)
 			   operation_status);
 	conf_status = rc_first_service_start_status(conf_status, operation_status);
 	return conf_status;
+}
+
+/* Compatibility entry point for callers that do not already own a snapshot. */
+int init_ipv6(void)
+{
+	int ipv6_type, ipv6_type_status;
+
+	ipv6_type_status = get_ipv6_type_status(&ipv6_type);
+	if (ipv6_type_status != 0) {
+		errno = ipv6_type_status;
+		logmessage(LOGNAME,
+			   "IPv6 initialization refused: cannot read service configuration (status=%d)",
+			   ipv6_type_status);
+		return ipv6_type_status;
+	}
+	return init_ipv6_with_type(ipv6_type);
 }
 
 static int

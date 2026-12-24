@@ -44,6 +44,8 @@ def function_body(source: str, signature: str) -> str:
 netutils = (ROOT / "trunk/user/shared/src/netutils.c").read_text()
 netutils_h = (ROOT / "trunk/user/shared/src/netutils.h").read_text()
 net6 = (ROOT / "trunk/user/rc/src/net6.c").read_text()
+ipv6_boot_policy = (ROOT / "trunk/user/rc/src/ipv6_boot_policy.h").read_text()
+ipv6_boot_test = (ROOT / "trunk/user/rc/src/tests/ipv6_boot_policy.c").read_text()
 wan6 = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text()
 rc = (ROOT / "trunk/user/rc/src/rc.c").read_text()
 net_lan6 = (ROOT / "trunk/user/rc/src/net_lan6.c").read_text()
@@ -66,13 +68,27 @@ assert "get_ipv6_type_status(&ipv6_type)" in legacy
 assert "errno = status;" in legacy
 assert "get_ipv6_type_status(int *ipv6_type)" in netutils_h
 
+assert "ipv6_boot_policy_enabled_status(" in ipv6_boot_policy
+assert "test_ipv6_boot_snapshot_drives_both_sysctl_and_wan_policy" in ipv6_boot_test
+init_with_type = function_body(net6, "int init_ipv6_with_type(int ipv6_type)")
+init_decision = init_with_type.index("ipv6_boot_policy_enabled_status(")
+init_sysctl = init_with_type.index("control_if_ipv6_all(ipv6_enabled)")
+init_gai = init_with_type.index("set_libc_gai(!ipv6_enabled)")
+assert init_decision < init_sysctl < init_gai
+assert "get_ipv6_type_status(" not in init_with_type
 init = function_body(net6, "int init_ipv6(void)")
-ir = init.index("get_ipv6_type_status(")
+ir = init.index("get_ipv6_type_status(&ipv6_type)")
 ie = init.index("if (ipv6_type_status != 0)", ir)
-isys = init.index("control_if_ipv6_all(", ie)
-igai = init.index("set_libc_gai(", ie)
-assert ir < ie < isys < igai
-assert "return ipv6_type_status;" in init[ie:isys]
+icall = init.index("return init_ipv6_with_type(ipv6_type);", ie)
+assert ir < ie < icall
+assert "return ipv6_type_status;" in init[ie:icall]
+
+router_init = function_body(rc, "init_router(void)")
+boot_decision = router_init.index("ipv6_boot_policy_enabled_status(0, nvram_ipv6_type, IPV6_DISABLED, &ipv6_enabled)")
+boot_gate = router_init.index("ipv6_disable_required = (ipv6_boot_type_status != 0 || !ipv6_enabled);", boot_decision)
+boot_apply = router_init.index("init_ipv6_with_type(nvram_ipv6_type);", boot_gate)
+assert boot_decision < boot_gate < boot_apply
+assert "ipv6_disable_required = (nvram_ipv6_type == IPV6_DISABLED);" not in router_init
 
 restart = function_body(net6, "full_restart_ipv6(int ipv6_type_old)")
 rr = restart.index("get_ipv6_type_status(")

@@ -91,6 +91,7 @@ extern int mtk_esw_node_status(void);
 #include "service_wait_policy.h"
 #include <process_inventory.h>
 #include "init_router_result_policy.h"
+#include "ipv6_boot_policy.h"
 #include "router_runtime_nvram_reset_policy.h"
 #include "wireless_radio_policy.h"
 #include "logger_start_policy.h"
@@ -4204,6 +4205,10 @@ init_router(void)
 	int legacy_migration_changed = 0;
 	int ipv6_disable_required = 0;
 	int ipv6_init_status = 0;
+#if defined (USE_IPV6)
+	int ipv6_enabled = 0;
+	int ipv6_boot_type_status = 0;
+#endif
 
 #if defined (USE_RTL8367)
 	{
@@ -4400,8 +4405,22 @@ init_router(void)
 			boot_services_status, bridge_start_status);
 	}
 #if defined (USE_IPV6)
-	ipv6_disable_required = (nvram_ipv6_type == IPV6_DISABLED);
-	ipv6_init_status = init_ipv6();
+	/*
+	 * nvram_restore_defaults() already validated this boot snapshot. Use that
+	 * exact service type for both global IPv6 setup and the WAN disable gate;
+	 * a second NVRAM read here could make those decisions disagree.
+	 */
+	ipv6_boot_type_status = ipv6_boot_policy_enabled_status(
+		0, nvram_ipv6_type, IPV6_DISABLED, &ipv6_enabled);
+	ipv6_disable_required = (ipv6_boot_type_status != 0 || !ipv6_enabled);
+	if (ipv6_boot_type_status != 0) {
+		ipv6_init_status = ipv6_boot_type_status;
+		logmessage(LOGNAME,
+			   "IPv6 boot snapshot could not be resolved; blocking WAN startup (status=%d)",
+			   ipv6_boot_type_status);
+	} else {
+		ipv6_init_status = init_ipv6_with_type(nvram_ipv6_type);
+	}
 	boot_services_status = rc_first_service_start_status(
 		boot_services_status, ipv6_init_status);
 #endif
