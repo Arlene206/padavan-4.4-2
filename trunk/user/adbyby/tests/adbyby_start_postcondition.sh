@@ -269,7 +269,10 @@ for failed_stage in add_dns add_rule hosts_ads adbyby_restart_dhcpd add_cron; do
 		adbyby_restart_dhcpd) expected_status=34 ;;
 		add_cron) expected_status=35 ;;
 	esac
-	[ "$publish_status" -eq "$expected_status" ] || fail "$failed_stage status was not preserved"
+	if [ "$publish_status" -ne "$expected_status" ]; then
+		actual_events=$(tr '\n' ',' < "$events_file")
+		fail "$failed_stage status was not preserved (expected=$expected_status actual=$publish_status events=$actual_events)"
+	fi
 	[ "$(event_count adbyby_close)" -eq 1 ] || fail "$failed_stage did not request rollback"
 	case "$failed_stage" in
 		add_dns) [ "$(event_count add_rule)" -eq 0 ] || fail "firewall setup ran after DNS failure" ;;
