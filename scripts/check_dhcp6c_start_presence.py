@@ -106,7 +106,8 @@ assert "dhcp6c_callback_session_owner_lock_with(" in POLICY
 assert "test_owner_lock_reuses_retained_fd_and_rejects_unowned_poison" in TEST
 assert "test_owner_lock_reuses_retained_fd_and_rejects_unowned_poison();" in TEST
 assert "dhcp6c_callback_session_retained_fd = fd;" in SOURCE
-assert "*generation = dhcp6c_callback_session_retained_generation;" in SOURCE
+assert "*generation = retained_generation;" in POLICY
+assert "return retained_fd;" in POLICY
 assert "if (fd == dhcp6c_callback_session_retained_fd)" in SOURCE
 assert SOURCE.count("dhcp6c_callback_session_lock_owner(&generation, 1)") == 2
 assert "dhcp6c_callback_session_unlock_safe(int fd)" in SOURCE
