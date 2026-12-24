@@ -89,6 +89,21 @@ require("lpd_child_record_is_current(record)" in count and
         "kill(pid, 0)" not in count and "Cast_ptr_to_int" not in count,
         "Countpid must remove only confirmed stale entries and never trust a bare PID")
 
+wait_wrapper = body(source, "pid_t plp_waitpid (")
+require("report = waitpid(pid, statusPtr, options );" in wait_wrapper and
+        wait_wrapper.index("report = waitpid(pid, statusPtr, options );") <
+        wait_wrapper.index("lpd_child_registry_retire_reaped_pid(report, Process_list.list,") <
+        wait_wrapper.index("return report;") and
+        "if (report > 0)" in wait_wrapper and "errno = saved_errno;" in wait_wrapper,
+        "a successful wait must retire the reaped PID from Process_list before returning to any caller callback")
+require("lpd_child_registry_retire_reaped_pid(pid_t reaped_pid" in header and
+        "record->pid == reaped_pid" in header and
+        "free(record);" in header,
+        "registry retirement must remove and free every matching PID record")
+require("test_reaped_pid_is_retired_before_callback_can_register_reused_pid" in test and
+        "test_reap_retires_all_matching_records_and_rejects_invalid_registry" in test,
+        "reaped-PID registry retirement must cover immediate PID reuse and duplicate stale entries")
+
 kill_children = body(source, "void Killchildren( int sig )")
 require("lpd_child_signal_sequence(record, sig)" in kill_children and
         "if (current == 0)" in kill_children and "free(record);" in kill_children,

@@ -71,9 +71,17 @@
 pid_t plp_waitpid (pid_t pid, plp_status_t *statusPtr, int options)
 {
 	int report;
+	int saved_errno;
 	memset(statusPtr,0,sizeof(statusPtr[0]));
 	DEBUG2("plp_waitpid: pid %d, options %d", pid, options );
 	report = waitpid(pid, statusPtr, options );
+	saved_errno = errno;
+	if (report > 0 &&
+	    lpd_child_registry_retire_reaped_pid(report, Process_list.list,
+						 &Process_list.count) < 0)
+		DEBUG2("plp_waitpid: cannot retire reaped child %d from registry (errno %d)",
+		       (int)report, errno ? errno : EIO);
+	errno = saved_errno;
 	DEBUG2("plp_waitpid: returned %d, status %s", report,
 		Decode_status( statusPtr ) );
 	return report;

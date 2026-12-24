@@ -126,6 +126,92 @@ test_current_proc_stat_is_parseable(void)
     assert(start_time > 0ULL);
 }
 
+
+static struct lpd_child_record *
+make_registry_record(pid_t pid, unsigned long long start_time)
+{
+    struct lpd_child_record *record =
+        (struct lpd_child_record *)malloc(sizeof(*record));
+
+    assert(record != NULL);
+    record->pid = pid;
+    record->start_time = start_time;
+    return record;
+}
+
+static void
+test_reaped_pid_is_retired_before_callback_can_register_reused_pid(void)
+{
+    char *records[4];
+    struct lpd_child_record *old_record;
+    struct lpd_child_record *other_record;
+    struct lpd_child_record *reused_record;
+    int count = 2;
+    int retired;
+
+    old_record = make_registry_record((pid_t)431, 987654ULL);
+    other_record = make_registry_record((pid_t)432, 123456ULL);
+    records[0] = (char *)old_record;
+    records[1] = (char *)other_record;
+    records[2] = NULL;
+    records[3] = NULL;
+
+    retired = lpd_child_registry_retire_reaped_pid((pid_t)431, records, &count);
+    assert(retired == 1);
+    assert(count == 1);
+    assert(records[0] == (char *)other_record);
+    assert(records[1] == NULL);
+
+    /*
+     * Model the caller's completion callback: PID 431 is reused immediately
+     * in the same clock tick, so its start_time can equal the retired value.
+     * Only the new registration may remain visible to Countpid/Killchildren.
+     */
+    reused_record = make_registry_record((pid_t)431, 987654ULL);
+    records[count++] = (char *)reused_record;
+    assert(count == 2);
+    assert(records[0] == (char *)other_record);
+    assert(records[1] == (char *)reused_record);
+    assert(reused_record->start_time == 987654ULL);
+
+    free(other_record);
+    free(reused_record);
+}
+
+static void
+test_reap_retires_all_matching_records_and_rejects_invalid_registry(void)
+{
+    char *records[4];
+    struct lpd_child_record *first;
+    struct lpd_child_record *other;
+    struct lpd_child_record *second;
+    int count = 3;
+
+    first = make_registry_record((pid_t)501, 777ULL);
+    other = make_registry_record((pid_t)502, 888ULL);
+    second = make_registry_record((pid_t)501, 777ULL);
+    records[0] = (char *)first;
+    records[1] = (char *)other;
+    records[2] = (char *)second;
+    records[3] = NULL;
+
+    assert(lpd_child_registry_retire_reaped_pid((pid_t)501, records, &count) == 2);
+    assert(count == 1);
+    assert(records[0] == (char *)other);
+    assert(records[1] == NULL);
+    free(other);
+
+    errno = 0;
+    assert(lpd_child_registry_retire_reaped_pid((pid_t)0, records, &count) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(lpd_child_registry_retire_reaped_pid((pid_t)502, NULL, &count) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(lpd_child_registry_retire_reaped_pid((pid_t)502, records, NULL) == -1);
+    assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
@@ -134,6 +220,8 @@ main(void)
     test_stat_parser_rejects_overflow_and_embedded_nul();
     test_identity_classification_is_fail_closed();
     test_current_proc_stat_is_parseable();
+    test_reaped_pid_is_retired_before_callback_can_register_reused_pid();
+    test_reap_retires_all_matching_records_and_rejects_invalid_registry();
     puts("LPRng child PID-generation policy regression: PASS");
     return 0;
 }

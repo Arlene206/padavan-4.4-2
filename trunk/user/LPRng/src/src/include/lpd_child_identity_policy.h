@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
 
@@ -129,6 +130,48 @@ lpd_child_identity_classify(int read_status, int read_error,
     }
     errno = 0;
     return 1;
+}
+
+
+/*
+ * waitpid() releases a child's numeric PID before returning. Retire every
+ * matching registry entry here, before the caller can run a completion
+ * callback that forks and registers a new child with a reused PID. The
+ * /proc start_time field is clock-tick granular, so immediate PID reuse can
+ * otherwise make an old record appear to describe the new child.
+ */
+static inline int
+lpd_child_registry_retire_reaped_pid(pid_t reaped_pid, char **records,
+                                     int *record_count)
+{
+    int read_index, write_index = 0;
+    int original_count, retired = 0;
+
+    if (reaped_pid <= 0 || !record_count || *record_count < 0 ||
+        (*record_count > 0 && !records)) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    original_count = *record_count;
+    for (read_index = 0; read_index < original_count; ++read_index) {
+        struct lpd_child_record *record;
+
+        if (!records[read_index])
+            continue;
+        record = (struct lpd_child_record *)records[read_index];
+        if (record->pid == reaped_pid) {
+            free(record);
+            ++retired;
+            continue;
+        }
+        records[write_index++] = records[read_index];
+    }
+
+    *record_count = write_index;
+    while (write_index < original_count)
+        records[write_index++] = NULL;
+    return retired;
 }
 
 #endif /* LPD_CHILD_IDENTITY_POLICY_H */
