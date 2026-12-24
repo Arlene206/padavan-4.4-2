@@ -887,8 +887,8 @@ miniupnpd_modify_peer_dscp_rules2(const char *iaddr, unsigned short iport,
 			            IPT_FUNCTION_MAXNAMELEN) != 0)
 				continue;
 			info = (const struct ipt_tcp *)match->data;
-			if (miniupnpd_tcp_match_has_flag_constraints(
-				    info->flg_mask, info->flg_cmp, info->invflags))
+			if (miniupnpd_tcp_match_has_non_port_constraints(
+				    info->option, info->flg_mask, info->flg_cmp, info->invflags))
 				continue;
 			source_port_min = info->spts[0];
 			source_port_max = info->spts[1];
@@ -1343,8 +1343,8 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primar
 						{
 							const struct ipt_tcp *info;
 							info = (const struct ipt_tcp *)match->data;
-							if (miniupnpd_tcp_match_has_flag_constraints(
-								    info->flg_mask, info->flg_cmp, info->invflags) ||
+							if (miniupnpd_tcp_match_has_non_port_constraints(
+								    info->option, info->flg_mask, info->flg_cmp, info->invflags) ||
 							    info->spts[0] != info->spts[1] ||
 							    info->dpts[0] != info->dpts[1])
 								continue;

@@ -10,11 +10,13 @@ POLICY = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/ipt_tcp_match_pol
 TEST = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_tcp_match_policy_test.c").read_text()
 
 assert "info->flags" not in SOURCE
-assert SOURCE.count("miniupnpd_tcp_match_has_flag_constraints(") == 2
+assert SOURCE.count("miniupnpd_tcp_match_has_non_port_constraints(") == 2
+assert "info->option" in SOURCE
 assert "info->flg_mask" in SOURCE
 assert "info->flg_cmp" in SOURCE
 assert "info->invflags" in SOURCE
 assert "struct xt_tcp" in HEADER
+assert "__u8 option;" in HEADER
 assert "__u8 flg_mask;" in HEADER
 assert "__u8 flg_cmp;" in HEADER
 assert "__u8 invflags;" in HEADER
@@ -22,8 +24,9 @@ for name in (
     "test_unconstrained_tcp_rule_is_accepted",
     "test_flags_mask_is_rejected",
     "test_flags_compare_is_rejected_even_without_mask",
+    "test_tcp_option_match_is_rejected",
     "test_inverted_flags_are_rejected",
 ):
     assert name in TEST
-assert "miniupnpd_tcp_match_has_flag_constraints" in POLICY
-print("MiniUPnP TCP xtables flag-field integration contract: PASS")
+assert "miniupnpd_tcp_match_has_non_port_constraints" in POLICY
+print("MiniUPnP TCP xtables non-port field integration contract: PASS")
