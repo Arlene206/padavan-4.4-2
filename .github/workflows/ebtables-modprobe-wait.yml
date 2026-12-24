@@ -9,6 +9,8 @@ on:
       - "trunk/user/ebtables/ebtables-2.0.10-4/Makefile"
       - "trunk/user/ebtables/ebtables-2.0.10-4/libebtc.c"
       - "trunk/user/ebtables/ebtables-2.0.10-4/useful_functions.c"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/ebtables_ether_addr_policy.h"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtables_ether_addr.c"
       - "trunk/user/ebtables/ebtables-2.0.10-4/ebtables_wait_policy.h"
       - "trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtables_wait_policy.c"
   pull_request:
@@ -18,6 +20,9 @@ on:
       - "scripts/check_ebtables_modprobe_wait.py"
       - "trunk/user/ebtables/ebtables-2.0.10-4/Makefile"
       - "trunk/user/ebtables/ebtables-2.0.10-4/libebtc.c"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/useful_functions.c"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/ebtables_ether_addr_policy.h"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtables_ether_addr.c"
       - "trunk/user/ebtables/ebtables-2.0.10-4/ebtables_wait_policy.h"
       - "trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtables_wait_policy.c"
 
@@ -41,6 +46,17 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
         run: "$RUNNER_TEMP/ebtables-wait-policy"
+      - name: Compile and run Ethernet address conversion regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtables_ether_addr.c \
+            -o "$RUNNER_TEMP/ebtables-ether-addr"
+      - name: Exercise Ethernet address parsing and formatting
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/ebtables-ether-addr"
       - name: Build the packaged static ebtables executable
         run: |
           make -C trunk/user/ebtables/ebtables-2.0.10-4 clean

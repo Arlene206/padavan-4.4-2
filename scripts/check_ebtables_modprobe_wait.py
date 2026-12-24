@@ -14,7 +14,18 @@ body = source.split("int ebtables_insmod(const char *modname)", 1)[1].split(
 )[0]
 assert '#include "ebtables_wait_policy.h"' in source
 useful_functions = (BASE / "useful_functions.c").read_text(encoding="utf-8")
-assert "#include <netinet/ether.h>" in useful_functions
+assert '#include "ebtables_ether_addr_policy.h"' in useful_functions
+assert "#include <netinet/ether.h>" not in useful_functions
+assert "ether_aton(" not in useful_functions
+assert "ether_ntoa(" not in useful_functions
+assert "ebtables_ether_aton(" in useful_functions
+assert "ebtables_ether_ntoa(" in useful_functions
+ether_policy = (BASE / "ebtables_ether_addr_policy.h").read_text(encoding="utf-8")
+ether_test = (BASE / "tests/ebtables_ether_addr.c").read_text(encoding="utf-8")
+assert "test_parse_unpadded_and_padded_addresses" in ether_test
+assert "test_parse_rejects_malformed_addresses_without_partial_write" in ether_test
+assert "test_ether_ntoa_compatible_text" in ether_test
+assert "strtoul(cursor, &end, 16)" in ether_policy
 assert "pid_t child_pid;" in body
 assert "int child_status;" in body
 assert "child_pid = fork();" in body

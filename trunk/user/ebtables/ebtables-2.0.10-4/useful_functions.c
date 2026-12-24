@@ -24,8 +24,8 @@
  */
 #include "include/ebtables_u.h"
 #include "include/ethernetdb.h"
+#include "ebtables_ether_addr_policy.h"
 #include <stdio.h>
-#include <netinet/ether.h>
 #include <string.h>
 #include <stdlib.h>
 #include <getopt.h>
@@ -55,8 +55,11 @@ void ebt_print_mac(const unsigned char *mac)
 		for (j = 0; j < ETH_ALEN; j++)
 			printf("%02x%s", mac[j],
 				(j==ETH_ALEN-1) ? "" : ":");
-	} else
-		printf("%s", ether_ntoa((struct ether_addr *) mac));
+	} else {
+		char text[18];
+
+		printf("%s", ebtables_ether_ntoa(mac, text));
+	}
 }
 
 void ebt_print_mac_and_mask(const unsigned char *mac, const unsigned char *mask)
@@ -98,9 +101,12 @@ struct ethertypeent *parseethertypebynumber(int type)
 int ebt_get_mac_and_mask(const char *from, unsigned char *to,
   unsigned char *mask)
 {
-	char *p;
+	char *copy, *p;
+	unsigned char addr[ETH_ALEN];
 	int i;
-	struct ether_addr *addr;
+
+	if (!from || !to || !mask)
+		return -1;
 
 	if (strcasecmp(from, "Unicast") == 0) {
 		memcpy(to, mac_type_unicast, ETH_ALEN);
@@ -122,18 +128,30 @@ int ebt_get_mac_and_mask(const char *from, unsigned char *to,
 		memcpy(mask, msk_type_bridge_group, ETH_ALEN);
 		return 0;
 	}
-	if ( (p = strrchr(from, '/')) != NULL) {
-		*p = '\0';
-		if (!(addr = ether_aton(p + 1)))
-			return -1;
-		memcpy(mask, addr, ETH_ALEN);
-	} else
-		memset(mask, 0xff, ETH_ALEN);
-	if (!(addr = ether_aton(from)))
+
+	/* The API accepts a const string; split a private copy for mask syntax. */
+	copy = malloc(strlen(from) + 1);
+	if (!copy)
 		return -1;
+	strcpy(copy, from);
+	if ((p = strrchr(copy, '/')) != NULL) {
+		*p = '\0';
+		if (ebtables_ether_aton(p + 1, addr) != 0) {
+			free(copy);
+			return -1;
+		}
+		memcpy(mask, addr, ETH_ALEN);
+	} else {
+		memset(mask, 0xff, ETH_ALEN);
+	}
+	if (ebtables_ether_aton(copy, addr) != 0) {
+		free(copy);
+		return -1;
+	}
 	memcpy(to, addr, ETH_ALEN);
 	for (i = 0; i < ETH_ALEN; i++)
 		to[i] &= mask[i];
+	free(copy);
 	return 0;
 }
 
