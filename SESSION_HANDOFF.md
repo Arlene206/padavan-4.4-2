@@ -1,23 +1,58 @@
-# Continuation checkpoint — 2026-12-24
+# SESSION HANDOFF — Padavan 4.4 maintenance
 
-> Active checkpoint for the ongoing process-lifecycle safety sequence. Fetch current refs at each takeover; keep source baseline and documentation-only main advances distinct.
+Updated: 2026-12-24
+
+## Branch checkpoint
 
 - Repository: `Arlene206/padavan-4.4-2`
-- Main immediately before this checkpoint commit: `512b71db294d6a4405f86847886a1273d5a088a3`
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (confirmed present; immutable, do not move).
-- Previous exact-head SHA `512b71db294d6a4405f86847886a1273d5a088a3`: all 10 push-triggered workflows completed SUCCESS, including AliyunDrive WebDAV lifecycle `51561069108`, MiniUPnP safety regressions, 802.1x event-loop/RADIUS safety, HTTPD authentication/security, and AI handoff contract `51561069126`.
-- Current slice: Firefly `os_signal_server()` previously validated the pidfile inode before its final `/proc/<pid>/stat` generation read. A path replacement during that final read could revoke the pidfile authority without being noticed before signal delivery.
-- The current change moves the exact-inode/path recheck after the final generation read and directly before `kill()`. The new C fixture simulates pidfile replacement after a successful generation observation; the Python source contract pins generation read/match → path revalidation → signal. Legacy PID-only record compatibility and existing executable/generation checks remain unchanged.
-- No local full checkout was available, so no local test execution is claimed. Exact-head Firefly Actions on the new commit are required.
+- Current `main`: `a66663c1821ff5d4f77a1523edb0a9c8e623d539`
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (do not move or rewrite).
+- All writes must be atomic Git tree + commit updates using `expected_sha`; never force-push. This handoff-only commit is based on the exact main SHA above.
 
-## Next work
+## Latest completed source task
 
-1. Inspect the Firefly config/credential/pidfile workflow for this exact new main SHA. It must pass the ASan/UBSan C fixtures and `scripts/check_firefly_pidfile_signal.py`; investigate the first causal failed step if not.
-2. Once green, continue finding concrete uncovered process authority readers or service lifecycle races. Do not repeat the already-covered modules listed in historical handoff entries; do not alter the explicit legacy PID-only compatibility contract without a migration plan.
-3. Keep each next slice bounded to a source fix, deterministic regression, matching checker/workflow contract, and dev_log/handoff update. Check exact-SHA Actions; PENDING may be left running while independent checks proceed.
-4. Keep the backup ref untouched. Create one complete tree/commit per logical change, parented to the immediately observed main SHA; update `main` only with `force:false` and `expected_sha`.
+### PoPToP / pptpd BCrelay stale-PID reuse
 
-No physical-router L4 validation is claimed. Host regressions and Actions do not establish target firmware build or device behavior.
+Commit: `a66663c1821ff5d4f77a1523edb0a9c8e623d539` — `fix(pptpd): clear reaped BCrelay child PID`
+
+`pptpmanager.c` reaps all children through `waitpid(-1, ..., WNOHANG)`. BCrelay is not a connection slot, so its successful reap previously left `pptpd.c:bcrelayfork` stale. On later manager exit, `pptpd.c` unconditionally sent SIGTERM to that value, which could have been reused by an unrelated process. The manager now notifies the owning daemon immediately after each successful waitpid; the exact-match policy helper clears only the tracked companion PID. The regression covers matching, unrelated, zero/negative, and null-target cases; the source checker verifies callback declaration, ownership, and ordering.
+
+Exact-SHA workflow: run `51563511114` (`PoPToP PID-file/startup stability`) completed successfully for commit `a66663c1821ff5d4f77a1523edb0a9c8e623d539`. No target firmware build or physical router validation was performed.
+
+## Recent source commits and verification
+
+The following changes were made in this development run. A workflow result is only listed as PASS where the exact SHA run was queried and completed successfully.
+
+- `2b86b0f5b09a4f861a04492b0084131821487b14` — Redsocks rejects malformed `/proc/PID/stat` field-22 tokens; malformed-generation regression.
+- `0d73d707e0369bb48bd6c4cf217b0f381908204f` — Dropbear rejects zero process generations; exact Dropbear lifecycle run `51556524251` PASS.
+- `873fad16e2e4f0ee304012eacdbb0a14379b5ac1` — restore complete Shadowsocks lifecycle regression and use child-unique test staging.
+- `d9774d1e0bc906297258357f038a79a4befd5fe6` — reapply unique ChinaDNS test staging paths; exact Shadowsocks run `51557903774` and inventory run `51557903752` PASS.
+- `c68e5de29a8a62da20404bd7b04e29d2e6e90a94` — ZeroTier rejects zero process generations; exact ZeroTier run `51557803006` PASS.
+- `053bef3b329c14fa6c6a7c95e223561678bf9087` — XUPnP pidfile process-generation hardening; exact XUPnP run `51557521142` and inventory `51557521294` PASS.
+- `3c3c0e945990dbf6d85a47eb7a26d1a8eb63985a` — RStats zero-generation restore regression exercises the real restore caller; exact MTD restore run `51559210359` and inventory `51559210467` PASS.
+- `aeba934d6fe0c47b0f02dace2f234fb9c8c85c2a` — SCUT watchdog rejects zero generations and preserves the existing PID file; exact SCUT run `51558658738` and inventory `51558658727` PASS.
+- `7d1146cc0424c5ab9784ae0c6352c47c2989dd84` — OpenSSH rejects zero-generation reload identities; exact SSH startup/rollback run `51558958106` PASS; inventory `51558958010` PASS.
+- `e3721a96c83c13876cf92a957e79a0acc888c9a6` — NFS zero-generation source assertion corrected; exact NFS daemon start/reload run `51559158910` PASS.
+- `63b4a1b3efc6ee52c160035eaf25b2d5af7e8089` — AliyunDrive WebDAV rejects zero process generations.
+- `512b71db294d6a4405f86847886a1273d5a088a3` — align AliyunDrive static checker with the dedicated zero-generation fixture; exact AliyunDrive lifecycle run `51561069108` and AI handoff docs run `51561069126` PASS.
+- `184696d867e50b8e619e486ccded69350dcb05b0` — BusyBox keeps generic procfs parsing compatible while rejecting zero in signal-authorizing PID-generation APIs and pkill identity parsing.
+- `0c2681f8118e897ab71fbf0bb771d5163a41a266` — isolate the zero-generation pkill assertion after valid-record assertions; exact BusyBox procps regression run `51560803122` and inventory run `51560803275` PASS.
+- `a66663c1821ff5d4f77a1523edb0a9c8e623d539` — clear a reaped BCrelay child PID before pptpd shutdown; exact PoPToP run `51563511114` PASS.
+
+Some early attempts exposed test-harness/checker defects and were corrected in subsequent commits: Shadowsocks test duplication/shell syntax and literal-dollar staging paths; the RStats test initially called a helper not sourced into that test shell; the NFS checker quoted a shell glob incorrectly; the AliyunDrive checker expected zero in the wrong test-mode loop; and the BusyBox pkill unit test initially overwrote the valid sample output before its final assertion. Do not treat those initial failed attempts as production regressions or as passing runs.
+
+## Validation boundaries
+
+- CI status is based on exact commit-SHA Actions queries, not branch-latest inference.
+- No local full firmware build was completed in this run.
+- No physical router/hardware behavior was validated. Keep these caveats explicit.
+- The generic BusyBox procfs stat parser intentionally still parses syntactically valid zero; stricter signal-authorizing readers and pkill's identity parser reject it. Do not collapse those two semantics.
+
+## First task for the next session
+
+Continue the process-lifecycle audit from the latest `main`. First inspect legacy callers of `kill_pidfile_s()` in `trunk/user/shared/src/shutils.c` and determine whether any caller has enough executable/comm or recorded-generation context to migrate safely away from PID-only signaling. Do not change the shared legacy interface without a compatible producer/consumer migration and regression coverage. Then inspect remaining direct daemon spawn/reap paths for a successfully reaped child ID retained for later signal delivery, using the PoPToP/BCrelay fix as the regression pattern.
+
+For every new confirmed defect: patch production source, add a focused behavioral regression and static wiring assertion, run the exact-SHA workflow, inspect failing job logs rather than guessing, and make one atomic commit. If a workflow remains pending, continue an independent code task; never wait for a future background result.
 
 ---
 
