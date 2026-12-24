@@ -1,3 +1,11 @@
+## 2026-12-23 — Fix PCP MAP NAT regression harness include path
+
+- Exact SHA `f04cd23e65802c46fe4a8d627d546559495a9ef5` reached the new CHECK_PORTINUSE branch regression but the standalone harness compile failed before executing it: the generated C source lives in a temporary directory and the compiler command did not add the production MiniUPnP source directory to its include search path. Added `-I PCP_SOURCE.parent` so the real `portinuse.h` and `miniupnpd_redirect_query_policy.h` can be included.
+- All preceding PCP PEER endpoint, IPv6 MAP, and PCP options/ANNOUNCE integration steps passed on that SHA; this was a harness path failure, not a production compile/test assertion.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Honor PCP MAP PREFER_FAILURE when a local socket occupies the port
 
 - The NAT MAP port scanner correctly returned CANNOT_PROVIDE_EXTERNAL when a requested redirect port conflicted with an existing mapping, but the optional CHECK_PORTINUSE path treated an occupied local socket as an ordinary collision and silently incremented the requested port even when PREFER_FAILURE was set.

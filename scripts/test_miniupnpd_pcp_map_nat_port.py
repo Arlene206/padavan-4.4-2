@@ -445,6 +445,8 @@ def main() -> None:
             "-Werror",
             "-fsanitize=address,undefined",
             "-fno-omit-frame-pointer",
+            "-I",
+            str(PCP_SOURCE.parent),
             str(c_file),
             "-o",
             str(executable),
