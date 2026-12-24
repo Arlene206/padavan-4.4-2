@@ -2849,7 +2849,7 @@ pidfile_set_policy = read("trunk/user/shared/src/process_pidfile_set_policy.h")
 pidfile_set_test = read("trunk/user/shared/src/tests/process_pidfile.c")
 pidfile_header = read("trunk/user/shared/src/process_pidfile.h")
 pidfile_batch = body(process_pidfile,
-    "enum process_presence\nprocess_pidfile_read_identity_set(")
+    "static enum process_presence\nprocess_pidfile_read_identity_set_internal(")
 pidfile_batch_compact = "".join(pidfile_batch.split())
 require("ppp_wan_session_generation_change(NULL)" in mwan_rollback_fence and
         "kill_services(services, 5, 1)" in mwan_rollback_stop,
@@ -2887,10 +2887,12 @@ require("process_pidfile_read_identity_set(" in mwan_identity and
         'context->pidfiles, context->count, "pppd", scan_error' in mwan_identity,
         "Multi-WAN readiness must validate every expected linkname PID identity")
 require(pidfile_batch_compact.count("process_inventory_scan(process_name,&snapshot);") == 1 and
+        "process_inventory_scan_with_ops(" in pidfile_batch and
+        "process_identity_validate_with_ops(" in pidfile_batch and
         "process_pidfile_read_identity_from_snapshot(" in pidfile_batch and
         "process_pidfile_set_state_record(" in pidfile_batch and
         "process_pidfile_set_state_result(" in pidfile_batch,
-        "Multi-WAN PID identity batch must reuse one procfs snapshot")
+        "Multi-WAN PID identity batch must reuse one procfs snapshot and keep injectable validation deterministic")
 require("state->permanent_error" in pidfile_set_policy and
         "state->saw_retryable_unknown" in pidfile_set_policy and
         "error == EAGAIN" in pidfile_set_policy and
