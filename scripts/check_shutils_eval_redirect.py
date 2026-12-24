@@ -62,7 +62,13 @@ try:
     assert "wait_child(child_pid, status, 0, context)" in sync_policy
     assert "shutils_sync_wait_cancel_child_with_ops(" in compact
     assert "if (wait_error == EINTR)" in compact
-    assert compact.index("shutils_sync_wait_cancel_child_with_ops") < compact.index("shutils_sync_wait_restore_mask")
+    cleanup_branch = compact.index("if (wait_error == EINTR)")
+    cleanup_call = compact.index("shutils_sync_wait_cancel_child_with_ops", cleanup_branch)
+    restore_mask = compact.index(
+        "mask_status = shutils_sync_wait_restore_mask(&old_mask, sigprocmask);",
+        cleanup_branch,
+    )
+    assert cleanup_call < restore_mask
     assert "shutils_getpgid_call" in compact and "shutils_kill_call" in compact
     for marker in (
         "test_cancel_targets_private_group_and_reaps_exact_child",
