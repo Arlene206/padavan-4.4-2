@@ -45,8 +45,9 @@ assert "libebtc.o: libebtc.c include/ebtables_u.h ebtables_wait_policy.h" in mak
 assert "useful_functions.c ebtables_wait_policy.h" in makefile
 assert "$(filter %.c,$^)" in makefile
 static_recipe = makefile.split("static:", 1)[1].split("tmp1:=", 1)[0]
-assert "compiler_status=$?" in static_recipe
-assert "exit $compiler_status" in static_recipe
+dollar = "$"
+assert "compiler_status=" + dollar * 2 + "?" in static_recipe
+assert "exit " + dollar * 2 + "compiler_status" in static_recipe
 assert "ebtables_ether_addr_policy.h" in static_recipe
 assert "static target hid the compiler failure" in static_failure_test
 assert 'cmp "$work_dir/original/$file" "$work_dir/source/$file"' in static_failure_test
