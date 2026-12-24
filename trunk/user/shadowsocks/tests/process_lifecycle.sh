@@ -108,25 +108,23 @@ case "${CHINADNS_START_MODE:-ready}" in
 	fail|absent) exit 19 ;;
 	unknown) : > "$PROCESS_STATE_DIR/pidof_unknown" ;;
 esac
-# Publish a complete proc fixture atomically. run_bin's readiness probe
-# may observe it immediately, so never expose a partially populated PID dir
-# that the test cleanup could race while this mock process is still writing.
-chinadns_proc_dir="$SS_PROC_ROOT/.4247.$$.tmp"
+# run_bin waits through the pidof mock, whose readiness marker is the
+# chinadns-ng.pids file. Publish the complete procfs identity and state
+# marker before that final marker so the parent cannot return and reset procfs
+# while this background mock is still filling its temporary directory.
+chinadns_proc_dir="$SS_PROC_ROOT/.4247.$.tmp"
 mkdir -p "$chinadns_proc_dir"
 printf '%s\n' '4247 (chinadns-ng) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 4007' > "$chinadns_proc_dir/stat"
 printf '%s\n' chinadns-ng > "$chinadns_proc_dir/comm"
 printf '/usr/bin/chinadns-ng\000' > "$chinadns_proc_dir/cmdline"
 ln -s /usr/bin/chinadns-ng "$chinadns_proc_dir/exe"
-# The process directory is the readiness signal for the identity-based
-# startup probe. Publish all mock state markers before exposing that PID so
-# the caller cannot observe readiness and clean up before these writes finish.
-chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$$"
-chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$$"
-printf '4247\n' > "$chinadns_pids_tmp"
-mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"
+chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$"
 printf 'exit_on_term\n' > "$chinadns_state_tmp"
 mv "$chinadns_state_tmp" "$PROCESS_STATE_DIR/chinadns-ng"
 mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"
+chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$"
+printf '4247\n' > "$chinadns_pids_tmp"
+mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"
 exit 0
 EOF
 
@@ -322,8 +320,13 @@ grep -Fq 'chinadns_proc_dir="$SS_PROC_ROOT/.4247.$$.tmp"' "$0" ||
   fail "ChinaDNS proc staging directory is not process-unique"
 grep -Fq 'chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$$"' "$0" ||
   fail "ChinaDNS PID staging file is not process-unique"
-grep -Fq 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$$"' "$0" ||
+grep -Fq 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$"' "$0" ||
   fail "ChinaDNS state staging file is not process-unique"
+chinadns_proc_publish_line=$(grep -nF 'mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"' "$0" | cut -d: -f1)
+chinadns_ready_publish_line=$(grep -nF 'mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"' "$0" | cut -d: -f1)
+[ -n "$chinadns_proc_publish_line" ] && [ -n "$chinadns_ready_publish_line" ] &&
+[ "$chinadns_proc_publish_line" -lt "$chinadns_ready_publish_line" ] ||
+  fail "ChinaDNS readiness marker must be published only after its procfs fixture is complete"
 expect_status() {
 	expected=$1
 	label=$2
