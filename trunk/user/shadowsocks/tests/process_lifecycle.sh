@@ -108,13 +108,18 @@ case "${CHINADNS_START_MODE:-ready}" in
 	fail|absent) exit 19 ;;
 	unknown) : > "$PROCESS_STATE_DIR/pidof_unknown" ;;
 esac
-printf 'exit_on_term\n' > "$PROCESS_STATE_DIR/chinadns-ng"
+# Publish a complete proc fixture atomically. run_bin's readiness probe
+# may observe it immediately, so never expose a partially populated PID dir
+# that the test cleanup could race while this mock process is still writing.
+chinadns_proc_dir="$SS_PROC_ROOT/.4247.$.tmp"
+mkdir -p "$chinadns_proc_dir"
+printf '%s\n' '4247 (chinadns-ng) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 4007' > "$chinadns_proc_dir/stat"
+printf '%s\n' chinadns-ng > "$chinadns_proc_dir/comm"
+printf '/usr/bin/chinadns-ng\000' > "$chinadns_proc_dir/cmdline"
+ln -s /usr/bin/chinadns-ng "$chinadns_proc_dir/exe"
+mv "$chinadns_proc_dir" "$SS_PROC_ROOT/4247"
 printf '4247\n' > "$PROCESS_STATE_DIR/chinadns-ng.pids"
-mkdir -p "$SS_PROC_ROOT/4247"
-printf '%s\n' '4247 (chinadns-ng) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 4007' > "$SS_PROC_ROOT/4247/stat"
-printf '%s\n' chinadns-ng > "$SS_PROC_ROOT/4247/comm"
-printf '/usr/bin/chinadns-ng\000' > "$SS_PROC_ROOT/4247/cmdline"
-ln -s /usr/bin/chinadns-ng "$SS_PROC_ROOT/4247/exe"
+printf 'exit_on_term\n' > "$PROCESS_STATE_DIR/chinadns-ng"
 exit 0
 EOF
 
