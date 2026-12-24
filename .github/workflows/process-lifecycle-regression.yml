@@ -618,6 +618,7 @@ on:
       - "trunk/user/rc/src/tests/optional_daemon_policy.c"
       - "trunk/user/rc/src/pppoe_relay_policy.h"
       - "trunk/user/rc/src/process_presence_start_policy.h"
+      - "trunk/user/rc/src/udhcpc_start_readiness.h"
       - "trunk/user/802.1x/src/auth_startup_handshake.h"
       - "trunk/user/rc/src/router_mode_nvram_policy.h"
       - "trunk/user/rc/src/tests/router_mode_nvram_policy.c"
