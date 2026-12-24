@@ -117,4 +117,32 @@ networkmap_start_postcondition(int launch_status,
 	return process_state == PROCESS_PRESENCE_RUNNING ? 0 : -1;
 }
 
+
+enum networkmap_start_probe_decision {
+	NETWORKMAP_START_PROBE_ABORT = -1,
+	NETWORKMAP_START_PROBE_RETRY = 0,
+	NETWORKMAP_START_PROBE_READY = 1
+};
+
+/*
+ * /proc identity collection may race a just-forked daemon's exec transition.
+ * EAGAIN is transient: retry within the same bounded readiness window instead
+ * of killing a child that may already be becoming the authoritative daemon.
+ * Other UNKNOWN states remain fail-closed.
+ */
+static inline enum networkmap_start_probe_decision
+networkmap_start_probe_decide(enum process_presence process_state,
+			      int scan_error)
+{
+	if (networkmap_start_postcondition(0, process_state) == 0)
+		return NETWORKMAP_START_PROBE_READY;
+	if (process_state == PROCESS_PRESENCE_ABSENT ||
+	    (process_state == PROCESS_PRESENCE_UNKNOWN && scan_error == EAGAIN))
+		return NETWORKMAP_START_PROBE_RETRY;
+
+	errno = process_state == PROCESS_PRESENCE_UNKNOWN && scan_error > 0 ?
+		scan_error : EIO;
+	return NETWORKMAP_START_PROBE_ABORT;
+}
+
 #endif

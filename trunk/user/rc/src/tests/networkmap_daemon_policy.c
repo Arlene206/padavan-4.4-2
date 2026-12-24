@@ -64,6 +64,33 @@ fake_init(struct fake_networkmap *fake,
 	fake->state_count = state_count;
 }
 
+
+static void
+test_start_probe_retries_transient_proc_identity_races(void)
+{
+	assert(networkmap_start_probe_decide(PROCESS_PRESENCE_RUNNING, 0) ==
+	       NETWORKMAP_START_PROBE_READY);
+	assert(networkmap_start_probe_decide(PROCESS_PRESENCE_ABSENT, EACCES) ==
+	       NETWORKMAP_START_PROBE_RETRY);
+	assert(networkmap_start_probe_decide(PROCESS_PRESENCE_UNKNOWN, EAGAIN) ==
+	       NETWORKMAP_START_PROBE_RETRY);
+
+	errno = 0;
+	assert(networkmap_start_probe_decide(PROCESS_PRESENCE_UNKNOWN, EACCES) ==
+	       NETWORKMAP_START_PROBE_ABORT);
+	assert(errno == EACCES);
+
+	errno = 0;
+	assert(networkmap_start_probe_decide(PROCESS_PRESENCE_UNKNOWN, 0) ==
+	       NETWORKMAP_START_PROBE_ABORT);
+	assert(errno == EIO);
+
+	errno = EBUSY;
+	assert(networkmap_start_probe_decide((enum process_presence)99, 0) ==
+	       NETWORKMAP_START_PROBE_ABORT);
+	assert(errno == EIO);
+}
+
 int
 main(void)
 {
@@ -78,6 +105,7 @@ main(void)
 	snapshot.items = identities;
 	snapshot.count = 2;
 
+	test_start_probe_retries_transient_proc_identity_races();
 	assert(networkmap_start_allowed(PROCESS_PRESENCE_ABSENT));
 	assert(!networkmap_start_allowed(PROCESS_PRESENCE_RUNNING));
 	assert(!networkmap_start_allowed(PROCESS_PRESENCE_UNKNOWN));

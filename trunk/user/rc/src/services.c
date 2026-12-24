@@ -1057,6 +1057,7 @@ start_networkmap_unlocked(int first_call)
 {
 	struct process_snapshot snapshot;
 	enum process_presence state;
+	enum networkmap_start_probe_decision probe_decision;
 	int scan_error, launch_status, attempt, launch_errno;
 
 	state = process_inventory_scan("networkmap", &snapshot);
@@ -1093,22 +1094,26 @@ start_networkmap_unlocked(int first_call)
 	}
 	for (attempt = 0; attempt < NETWORKMAP_START_PROBE_ATTEMPTS; attempt++) {
 		state = process_inventory_scan("networkmap", &snapshot);
-		if (networkmap_start_postcondition(launch_status, state) == 0) {
+		probe_decision = networkmap_start_probe_decide(state, snapshot.error);
+		if (probe_decision == NETWORKMAP_START_PROBE_READY) {
 			process_snapshot_release(&snapshot);
 			return 0;
 		}
-		if (state == PROCESS_PRESENCE_UNKNOWN) {
-			scan_error = snapshot.error > 0 ? snapshot.error : EIO;
+		if (probe_decision == NETWORKMAP_START_PROBE_ABORT) {
+			scan_error = errno > 0 ? errno : EIO;
 			process_snapshot_release(&snapshot);
 			errno = scan_error;
-			logmessage(LOGNAME, "networkmap startup inventory unknown (errno=%d)",
-				   scan_error);
+			logmessage(LOGNAME,
+				   "networkmap startup inventory unavailable (state=%d, errno=%d)",
+				   state, scan_error);
 			launch_errno = scan_error;
 			return optional_daemon_rollback_failed_start("networkmap", -1, launch_errno);
 		}
 		process_snapshot_release(&snapshot);
-		if (attempt + 1 < NETWORKMAP_START_PROBE_ATTEMPTS) {
-			launch_status = service_start_probe_wait("networkmap", NETWORKMAP_START_RETRY_WAIT_SECONDS);
+		if (probe_decision == NETWORKMAP_START_PROBE_RETRY &&
+		    attempt + 1 < NETWORKMAP_START_PROBE_ATTEMPTS) {
+			launch_status = service_start_probe_wait(
+				"networkmap", NETWORKMAP_START_RETRY_WAIT_SECONDS);
 			if (launch_status != 0) {
 				launch_errno = errno;
 				return optional_daemon_rollback_failed_start("networkmap", launch_status, launch_errno);

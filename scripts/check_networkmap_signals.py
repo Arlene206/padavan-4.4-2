@@ -473,11 +473,18 @@ assert "networkmap_start_allowed(state)" in start
 assert "return state == PROCESS_PRESENCE_ABSENT;" in daemon_policy
 assert "networkmap_start_postcondition" in daemon_policy
 assert "NETWORKMAP_START_PROBE_ATTEMPTS 4" in daemon_policy
-assert "state == PROCESS_PRESENCE_UNKNOWN" in start
 assert "NETWORKMAP_START_INITIAL_WAIT_SECONDS" in start
 assert "NETWORKMAP_START_PROBE_ATTEMPTS" in start
 assert 'service_start_probe_wait("networkmap", NETWORKMAP_START_RETRY_WAIT_SECONDS)' in start
-assert "networkmap_start_postcondition(launch_status, state)" in start
+assert "networkmap_start_probe_decide(state, snapshot.error)" in start
+assert "probe_decision == NETWORKMAP_START_PROBE_READY" in start
+assert "probe_decision == NETWORKMAP_START_PROBE_ABORT" in start
+assert "probe_decision == NETWORKMAP_START_PROBE_RETRY" in start
+probe_decide = function_body(daemon_policy, "networkmap_start_probe_decide(")
+assert "networkmap_start_postcondition(0, process_state)" in probe_decide
+assert "process_state == PROCESS_PRESENCE_ABSENT" in probe_decide
+assert "process_state == PROCESS_PRESENCE_UNKNOWN && scan_error == EAGAIN" in probe_decide
+assert "errno = scan_error > 0 ? scan_error : EIO;" in probe_decide
 assert "errno = ETIMEDOUT;" in start
 assert "return eval(" not in start
 launch = start.index('launch_status = eval("/usr/sbin/networkmap"')
