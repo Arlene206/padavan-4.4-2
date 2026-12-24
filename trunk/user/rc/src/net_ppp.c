@@ -1133,21 +1133,40 @@ ppp_wan_pppd_start_rollback(void *context)
 {
 	const char *pidfile = (const char *)context;
 	const char *pidfiles[2];
-	int stop_status;
+	int generation_status, generation_errno = 0, stop_status;
 
 	if (!pidfile || !*pidfile) {
 		errno = EINVAL;
 		return EINVAL;
 	}
+
+	/*
+	 * Fence ip-up/ip-down callbacks carrying this launch's generation before
+	 * terminating pppd. Otherwise a late ip-down could publish routes after
+	 * the caller has already classified startup as failed.
+	 */
+	generation_status = ppp_wan_session_generation_change(NULL);
+	if (generation_status != 0) {
+		generation_errno = errno > 0 ? errno : EIO;
+		logmessage(LOGNAME,
+			   "cannot fence WAN PPP callbacks before startup rollback (errno=%d)",
+			   generation_errno);
+	}
+
 	pidfiles[0] = pidfile;
 	pidfiles[1] = NULL;
 	stop_status = kill_services_with_pidfiles(
 		NULL, pidfiles, "pppd", 0, 5, 1);
-	if (stop_status == 0)
-		return 0;
-	if (stop_status > 0)
-		return stop_status;
-	return errno > 0 ? errno : EIO;
+	if (stop_status != 0) {
+		if (stop_status > 0)
+			return stop_status;
+		return errno > 0 ? errno : EIO;
+	}
+	if (generation_status != 0) {
+		errno = generation_errno;
+		return generation_errno;
+	}
+	return 0;
 }
 
 static int

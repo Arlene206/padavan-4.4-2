@@ -2733,6 +2733,12 @@ require('process_pidfile_read_identity(pidfile, "pppd", &identity)' in wan_pppd_
         "WAN PPP readiness must validate the link PID file and preserve unknown-state errors")
 require("service_wait_seconds(seconds)" in wan_pppd_wait,
         "WAN PPP readiness must use the bounded EINTR-aware service wait")
+wan_pppd_rollback_compact = "".join(wan_pppd_rollback.split())
+require("ppp_wan_session_generation_change(NULL)" in wan_pppd_rollback and
+        "cannot fence WAN PPP callbacks before startup rollback" in wan_pppd_rollback and
+        wan_pppd_rollback_compact.index("ppp_wan_session_generation_change(NULL)") <
+        wan_pppd_rollback_compact.index("kill_services_with_pidfiles("),
+        "WAN PPP rollback must invalidate the failed launch generation before terminating pppd")
 require("kill_services_with_pidfiles(" in wan_pppd_rollback and
         '"pppd", 0, 5, 1' in wan_pppd_rollback and
         "pidfiles[0] = pidfile" in wan_pppd_rollback and
