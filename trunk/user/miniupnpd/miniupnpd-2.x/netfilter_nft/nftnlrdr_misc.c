@@ -1303,8 +1303,8 @@ rule_set_snat(uint8_t family, uint8_t proto,
 	if (r == NULL)
 		return nft_rule_allocation_failed();
 
-	nft_rule_attr_set(r, NFT_RULE_ATTR_TABLE, NFT_TABLE_NAT);
-	nft_rule_attr_set(r, NFT_RULE_ATTR_CHAIN, miniupnpd_nft_peer_chain);
+	nft_rule_attr_set_str(r, NFT_RULE_ATTR_TABLE, NFT_TABLE_NAT);
+	nft_rule_attr_set_str(r, NFT_RULE_ATTR_CHAIN, miniupnpd_nft_peer_chain);
 	if (descr != NULL) {
 		descr_len = strlen(descr);
 		nft_rule_attr_set_data(r, NFT_RULE_ATTR_USERDATA, 
@@ -1383,8 +1383,8 @@ rule_set_dnat(uint8_t family, const char *ifname, uint8_t proto,
 	if (r == NULL)
 		return nft_rule_allocation_failed();
 
-	nft_rule_attr_set(r, NFT_RULE_ATTR_TABLE, NFT_TABLE_NAT);
-	nft_rule_attr_set(r, NFT_RULE_ATTR_CHAIN, miniupnpd_nft_nat_chain);
+	nft_rule_attr_set_str(r, NFT_RULE_ATTR_TABLE, NFT_TABLE_NAT);
+	nft_rule_attr_set_str(r, NFT_RULE_ATTR_CHAIN, miniupnpd_nft_nat_chain);
 	nft_rule_attr_set_u32(r, NFT_RULE_ATTR_FAMILY, family);
 	if (descr != NULL) {
 		descr_len = strlen(descr);
@@ -1468,8 +1468,8 @@ rule_set_filter(uint8_t family, const char *ifname, uint8_t proto,
 	if (r == NULL)
 		return nft_rule_allocation_failed();
 
-	nft_rule_attr_set(r, NFT_RULE_ATTR_TABLE, NFT_TABLE_FILTER);
-	nft_rule_attr_set(r, NFT_RULE_ATTR_CHAIN, miniupnpd_nft_forward_chain);
+	nft_rule_attr_set_str(r, NFT_RULE_ATTR_TABLE, NFT_TABLE_FILTER);
+	nft_rule_attr_set_str(r, NFT_RULE_ATTR_CHAIN, miniupnpd_nft_forward_chain);
 	nft_rule_attr_set_u32(r, NFT_RULE_ATTR_FAMILY, family);
 	if (descr != NULL) {
 		descr_len = strlen(descr);
@@ -1539,8 +1539,8 @@ rule_del_handle(rule_t *rule)
 	if (r == NULL)
 		return nft_rule_allocation_failed();
 
-	nft_rule_attr_set(r, NFT_RULE_ATTR_TABLE, rule->table);
-	nft_rule_attr_set(r, NFT_RULE_ATTR_CHAIN, rule->chain);
+	nft_rule_attr_set_str(r, NFT_RULE_ATTR_TABLE, rule->table);
+	nft_rule_attr_set_str(r, NFT_RULE_ATTR_CHAIN, rule->chain);
 	nft_rule_attr_set_u32(r, NFT_RULE_ATTR_FAMILY, rule->family);
 	nft_rule_attr_set_u64(r, NFT_RULE_ATTR_HANDLE, rule->handle);
 

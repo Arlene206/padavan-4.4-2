@@ -92,6 +92,8 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptcrdr.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_misc.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_compat.h"
+      - "scripts/check_miniupnpd_nft_rule_setters.py"
       - "scripts/test_miniupnpd_nft_builder_oom.py"
       - "scripts/check_miniupnpd_nft_builder_oom.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_cache_policy.h"
@@ -222,6 +224,8 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptcrdr.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_misc.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_compat.h"
+      - "scripts/check_miniupnpd_nft_rule_setters.py"
       - "scripts/test_miniupnpd_nft_builder_oom.py"
       - "scripts/check_miniupnpd_nft_builder_oom.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr_cache_policy.h"
@@ -392,6 +396,8 @@ jobs:
         run: python3 scripts/check_miniupnpd_nft_builder_oom.py
       - name: Verify MiniUPnP nftables cache allocation and sentinel guards
         run: python3 scripts/check_miniupnpd_nft_cache.py
+      - name: Verify MiniUPnP typed libnftnl rule string setters
+        run: python3 scripts/check_miniupnpd_nft_rule_setters.py
       - name: Compile and run MiniUPnP nftables RemoteHost DNAT regression
         run: python3 scripts/test_miniupnpd_nft_remote_host.py
       - name: Compile and run MiniUPnP port-mapping capacity regression

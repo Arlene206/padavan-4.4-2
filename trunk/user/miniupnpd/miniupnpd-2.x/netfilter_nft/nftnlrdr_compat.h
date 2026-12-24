@@ -26,6 +26,7 @@
 #define nft_rule_attr_get_data nftnl_rule_get_data
 #define nft_rule_attr_get_u32 nftnl_rule_get_u32
 #define nft_rule_attr_set nftnl_rule_set
+#define nft_rule_attr_set_str nftnl_rule_set_str
 #define nft_rule_attr_set_data nftnl_rule_set_data
 #define nft_rule_attr_set_u32 nftnl_rule_set_u32
 #define nft_rule_attr_set_u64 nftnl_rule_set_u64
