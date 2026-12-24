@@ -3504,7 +3504,7 @@ final_group_probe = rwfs_optware_stop.index(
 )
 require("getpid() == 1" in rwfs_optware_stop and
         kill_signal < reaper_unblock < reaper_trigger < final_worker_probe < final_group_probe and
-        "SIGCHLD reaper" in rwfs_optware_stop[reaper_unblock:final_worker_probe],
+        "SIGCHLD handler" in rwfs_optware_stop[reaper_unblock:final_worker_probe],
         "PID 1 must re-enable its central SIGCHLD reaper only after final group signalling, then verify absence without further group signals")
 require("test_group_signal_requires_live_direct_worker" in optware_policy_test and
         "storage_optware_group_signal_allowed(" in optware_policy_test,
