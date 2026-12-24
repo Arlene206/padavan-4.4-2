@@ -323,7 +323,7 @@ EOF
 # always delivers a PID-scoped signal rather than resolving a mutable name.
 pl_signal_pid()
 {
-    case "$1" in TERM|KILL) ;; *) return 2 ;; esac
+    case "$1" in TERM|KILL|HUP) ;; *) return 2 ;; esac
     kill "-$1" "$2" >/dev/null 2>&1
 }
 
@@ -335,8 +335,9 @@ pl_signal_process_snapshot()
     pl_signal_name="$1"
     pl_signal_snapshot="$2"
     pl_signal_members="$3"
-    case "$pl_signal_name" in TERM|KILL) ;; *) return 2 ;; esac
+    case "$pl_signal_name" in TERM|KILL|HUP) ;; *) return 2 ;; esac
     [ -n "$pl_signal_snapshot" ] || return 2
+    pl_signal_delivered=0
     while IFS=' ' read -r pl_signal_pid_value pl_signal_start_value; do
         [ -n "$pl_signal_pid_value" ] || continue
         case "$pl_signal_pid_value" in ''|0*|*[!0-9]*) return 2 ;; esac
@@ -356,7 +357,7 @@ pl_signal_process_snapshot()
             esac
         fi
         if pl_signal_pid "$pl_signal_name" "$pl_signal_pid_value"; then
-            :
+            pl_signal_delivered=$((pl_signal_delivered + 1))
         else
             [ -d "$pl_signal_dir" ] || continue
             if pl_signal_current_start=$(pl_process_start_time "$pl_signal_pid_value" "$pl_signal_members"); then
@@ -376,6 +377,32 @@ pl_signal_process_snapshot()
     done <<EOF
 $pl_signal_snapshot
 EOF
+    return 0
+}
+
+
+# pl_reload_named NAME:
+# 0=at least one process in the original identity-bound snapshot accepted HUP,
+# 1=confirmed absent/no original process accepted HUP, 2=inventory or signal
+# delivery could not be verified. Never trust stale pidof output as success.
+pl_reload_named()
+{
+    [ "$#" -eq 1 ] || return 2
+    pl_reload_name="$1"
+    [ -n "$pl_reload_name" ] || return 2
+
+    if pl_reload_snapshot=$(pl_process_snapshot "$pl_reload_name"); then
+        :
+    else
+        pl_reload_snapshot_status=$?
+        case "$pl_reload_snapshot_status" in
+            1) return 1 ;;
+            *) return 2 ;;
+        esac
+    fi
+
+    pl_signal_process_snapshot HUP "$pl_reload_snapshot" "$pl_reload_name" || return $?
+    [ "$pl_signal_delivered" -gt 0 ] || return 1
     return 0
 }
 

@@ -115,14 +115,23 @@ func_stop()
 
 func_reload()
 {
-	trmd_pid=`pidof transmission-daemon`
-	if [ -n "$trmd_pid" ] ; then
-		echo -n "Reload $SVC_NAME config:."
-		kill -1 "$trmd_pid"
-		echo "[  OK  ]"
-	else
-		echo "Error: $SVC_NAME is not started!"
+	if ! . /usr/lib/process_lifecycle.sh; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot load the shared process lifecycle helper!"
+		return 1
 	fi
+
+	echo -n "Reload $SVC_NAME config:."
+	if pl_reload_named transmission-daemon; then
+		echo "[  OK  ]"
+		return 0
+	else
+		pl_reload_status=$?
+	fi
+
+	echo "[FAILED]"
+	logger -t "$SVC_NAME" "Cannot confirm that $SVC_NAME accepted a reload signal (status $pl_reload_status)!"
+	return "$pl_reload_status"
 }
 
 case "$1" in

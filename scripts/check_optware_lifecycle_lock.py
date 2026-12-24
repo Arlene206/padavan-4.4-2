@@ -59,6 +59,20 @@ for service_source, process_name, term_wait in (
                 "Optware daemon stop must not use unchecked name-wide/quoted-PID signaling: " + forbidden)
     require("return 1" in stop_body and "pl_stop_status=$?" in stop_body,
             "Optware daemon stop must propagate an unconfirmed stop result")
+
+    reload_start = service_source.index("func_reload()")
+    reload_end = service_source.index(chr(10) + "}", reload_start)
+    reload_body = service_source[reload_start:reload_end]
+    require(". /usr/lib/process_lifecycle.sh; then" in reload_body,
+            "Optware daemon reload must load the shared identity-bound lifecycle helper")
+    require("pl_reload_named " + process_name in reload_body,
+            "Optware daemon reload must use the exact executable process identity")
+    for forbidden in ("kill -1", "pidof ", "killall"):
+        require(forbidden not in reload_body,
+                "Optware daemon reload must not use unchecked name-wide signaling: " + forbidden)
+    require("pl_reload_status=$?" in reload_body and
+            'return "$pl_reload_status"' in reload_body,
+            "Optware daemon reload must preserve ABSENT/UNKNOWN helper results")
 require('"$pl_identity_dir/cmdline"' in process_lib and
         "sed -n" in process_lib and
         'match_mode = "argv0"' in process_lib,
@@ -66,6 +80,22 @@ require('"$pl_identity_dir/cmdline"' in process_lib and
 require("transmission-daemon" in daemon_stop_test and
         "PL_TEST_STATUS=2" in daemon_stop_test,
         "Optware daemon stop regression must include UNKNOWN propagation")
+
+daemon_reload_test = (ROOT / "trunk/user/optware/tests/daemon_reload_status.sh").read_text()
+require("identity-bound reload counts accepted HUP delivery: PASS" in process_test and
+        "multi-instance reload requires at least one accepted original PID: PASS" in process_test and
+        "PL_HUP_BEHAVIOR=fail-live" in process_test and
+        "PL_HUP_BEHAVIOR=gone" in process_test and
+        "PL_HUP_BEHAVIOR=reused" in process_test,
+        "shared lifecycle regression must cover accepted, vanished, reused and UNKNOWN HUP results")
+require("pl_reload_named" in process_lib and
+        'case "$1" in TERM|KILL|HUP)' in process_lib and
+        "pl_signal_delivered=$((pl_signal_delivered + 1))" in process_lib,
+        "shared lifecycle helper must whitelist HUP and count accepted PID-scoped deliveries")
+require("pl_reload_named" in daemon_reload_test and
+        "PL_TEST_STATUS=2" in daemon_reload_test and
+        "Optware daemon reload hooks propagate identity-bound HUP delivery results: PASS" in daemon_reload_test,
+        "Optware reload hook regression must assert success, ABSENT and UNKNOWN propagation")
 
 start = helper.index("_optware_lifecycle_lock_open()")
 end = helper.index("\n}\n\noptware_lifecycle_lock_acquire()", start)
@@ -308,6 +338,7 @@ for path in (
     "trunk/user/optware/K95aria2",
     "trunk/user/optware/K95transmission",
     "trunk/user/optware/tests/daemon_stop_status.sh",
+    "trunk/user/optware/tests/daemon_reload_status.sh",
     "trunk/user/scripts/tests/optware_lifecycle_lock.sh",
     "trunk/user/scripts/tests/optware_lifecycle_startup.sh",
     "trunk/user/scripts/tests/optware_lifecycle_teardown.sh",
@@ -317,8 +348,9 @@ for path in (
 require("sh trunk/user/scripts/tests/optware_lifecycle_lock.sh" in workflow and
         "sh trunk/user/scripts/tests/optware_lifecycle_startup.sh" in workflow and
         "sh trunk/user/scripts/tests/optware_lifecycle_teardown.sh" in workflow and
-        "sh trunk/user/optware/tests/daemon_stop_status.sh" in workflow,
-        "Process workflow must run the Optware lifecycle and daemon-stop regressions")
+        "sh trunk/user/optware/tests/daemon_stop_status.sh" in workflow and
+        "sh trunk/user/optware/tests/daemon_reload_status.sh" in workflow,
+        "Process workflow must run the Optware lifecycle, daemon-stop and reload regressions")
 
 print("Optware pre-provisioned private lifecycle lock source contract: PASS")
 

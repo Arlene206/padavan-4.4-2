@@ -111,8 +111,9 @@ export PL_PATTERN_STATE_FILE PL_PATTERN_LATE_FILE PL_PATTERN_SELF_FILE PL_TEST_C
 PL_TEST_SLEEP_COUNT="$tmp/sleep-count"; PL_TEST_SLEEP_AFTER=0; PL_TEST_SLEEP_STATE=running
 PL_TERM_STATE=absent; PL_KILL_STATE=absent
 PL_TERM_STATUS=0; PL_KILL_STATUS=0; PL_SLEEP_STATUS=0
+PL_HUP_BEHAVIOR=delivered
 export PATH PL_TEST_STATE PL_TEST_EVENTS PL_TEST_SLEEP_COUNT PL_TEST_SLEEP_AFTER PL_TEST_SLEEP_STATE PL_TEST_LATE_PIDOF_FILE PL_TEST_LATE_LS_FILE PL_UNEXPECTED_KILLALL_FILE
-export PL_TERM_STATE PL_KILL_STATE PL_TERM_STATUS PL_KILL_STATUS PL_SLEEP_STATUS
+export PL_TERM_STATE PL_KILL_STATE PL_TERM_STATUS PL_KILL_STATUS PL_SLEEP_STATUS PL_HUP_BEHAVIOR
 . "$lib"
 # A complete fake procfs namespace must contain a numeric PID entry even when
 # the target daemon is absent. Keep init present for the baseline ABSENT tests.
@@ -131,6 +132,24 @@ pl_signal_pid() {
     PL_TEST_SIGNAL_NAME="$1"; PL_TEST_SIGNAL_PID="$2"
     printf '%s:%s\n' "$PL_TEST_SIGNAL_NAME" "$PL_TEST_SIGNAL_PID" >> "$PL_TEST_EVENTS"
     case "$PL_TEST_SIGNAL_NAME" in
+        HUP)
+            case "$PL_HUP_BEHAVIOR" in
+                delivered) return 0 ;;
+                gone)
+                    rm -rf "$PL_PROC_ROOT/$PL_TEST_SIGNAL_PID"
+                    return 1 ;;
+                reused)
+                    pl_test_write_process_stat "$PL_TEST_SIGNAL_PID" test-daemon 200
+                    return 1 ;;
+                fail-live) return 1 ;;
+                partial)
+                    if [ "$PL_TEST_SIGNAL_PID" = 123 ]; then
+                        return 0
+                    fi
+                    rm -rf "$PL_PROC_ROOT/$PL_TEST_SIGNAL_PID"
+                    return 1 ;;
+                *) return 2 ;;
+            esac ;;
         TERM)
             echo "$PL_TERM_STATE" > "$PL_TEST_STATE"
             case "$PL_TERM_STATE" in
@@ -336,6 +355,56 @@ if pl_wait_started "" 1 4 1; then fail "empty startup name accepted"; else statu
 [ "$status" -eq 2 ] || fail "empty startup name returned $status"
 if pl_wait_started test-daemon 1 0 1; then fail "zero probe count accepted"; else status=$?; fi
 [ "$status" -eq 2 ] || fail "zero probe count returned $status"
+# Reload reports success only when an original, generation-matched PID accepted HUP.
+echo absent > "$state_file"; rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/456"; : > "$events_file"
+if pl_reload_named test-daemon; then fail "ABSENT reload succeeded"; else status=$?; fi
+[ "$status" -eq 1 ] && [ ! -s "$events_file" ] || fail "ABSENT reload status/signal mismatch"
+
+echo unknown > "$state_file"; : > "$events_file"
+if pl_reload_named test-daemon; then fail "UNKNOWN reload succeeded"; else status=$?; fi
+[ "$status" -eq 2 ] && [ ! -s "$events_file" ] || fail "UNKNOWN reload status/signal mismatch"
+
+echo running > "$state_file"; pl_test_prepare_target; : > "$events_file"
+PL_HUP_BEHAVIOR=delivered
+pl_reload_named test-daemon || fail "accepted HUP was not reported as a successful reload"
+[ "$(count_event 'HUP:123')" -eq 1 ] || fail "reload omitted captured PID"
+[ "$pl_signal_delivered" -eq 1 ] || fail "reload delivery count was not retained"
+echo "identity-bound reload counts accepted HUP delivery: PASS"
+
+# A candidate disappearing between the snapshot and a failed signal is not a
+# successful reload. The PID-scoped signal result is revalidated afterwards.
+echo running > "$state_file"; pl_test_prepare_target; : > "$events_file"
+PL_HUP_BEHAVIOR=gone
+if pl_reload_named test-daemon; then fail "vanished reload target was reported successful"; else status=$?; fi
+[ "$status" -eq 1 ] && [ "$(count_event 'HUP:123')" -eq 1 ] || fail "vanished reload target status mismatch"
+
+# A signal error against the still-live original PID/start-time is UNKNOWN.
+echo running > "$state_file"; pl_test_prepare_target; : > "$events_file"
+PL_HUP_BEHAVIOR=fail-live
+if pl_reload_named test-daemon; then fail "live HUP delivery failure was accepted"; else status=$?; fi
+[ "$status" -eq 2 ] && [ "$(count_event 'HUP:123')" -eq 1 ] || fail "live HUP failure did not remain UNKNOWN"
+
+# A recycled PID is never credited with a reload delivery.
+echo running > "$state_file"; pl_test_prepare_target; : > "$events_file"
+PL_HUP_BEHAVIOR=reused
+if pl_reload_named test-daemon; then fail "reused PID was credited with a reload"; else status=$?; fi
+[ "$status" -eq 1 ] && [ "$(count_event 'HUP:123')" -eq 1 ] || fail "reused PID reload status mismatch"
+
+# One accepted delivery suffices for a multi-instance daemon even when another
+# captured member disappears before its HUP can be accepted.
+echo multi-process > "$state_file"
+pl_test_write_process_stat 123 test-daemon 100
+pl_test_write_process_stat 456 test-daemon 200
+: > "$events_file"; PL_HUP_BEHAVIOR=partial
+pl_reload_named test-daemon || fail "partial multi-instance HUP delivery was not recognized"
+[ "$(count_event 'HUP:123')" -eq 1 ] && [ "$(count_event 'HUP:456')" -eq 1 ] ||
+    fail "multi-instance reload did not visit every captured PID"
+[ "$pl_signal_delivered" -eq 1 ] || fail "partial reload reported an incorrect delivery count"
+echo "multi-instance reload requires at least one accepted original PID: PASS"
+
+echo absent > "$state_file"; rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/456"
+PL_HUP_BEHAVIOR=delivered
+
 echo unknown > "$state_file"; : > "$events_file"
 if pl_stop_named test-daemon 2 1; then fail "UNKNOWN stop succeeded"; else status=$?; fi
 [ "$status" -eq 2 ] && [ ! -s "$events_file" ] || fail "UNKNOWN authorized a signal"

@@ -34,6 +34,7 @@ on:
       - "trunk/user/optware/K95aria2"
       - "trunk/user/optware/K95transmission"
       - "trunk/user/optware/tests/daemon_stop_status.sh"
+      - "trunk/user/optware/tests/daemon_reload_status.sh"
       - "trunk/user/scripts/files/usr/bin/copyscripts.sh"
       - "trunk/user/scripts/tests/copyscripts_ca_status.sh"
       - "scripts/check_crontab_startup_status.py"
@@ -447,6 +448,7 @@ on:
       - "trunk/user/optware/K95aria2"
       - "trunk/user/optware/K95transmission"
       - "trunk/user/optware/tests/daemon_stop_status.sh"
+      - "trunk/user/optware/tests/daemon_reload_status.sh"
       - "trunk/user/scripts/files/usr/bin/copyscripts.sh"
       - "trunk/user/scripts/tests/copyscripts_ca_status.sh"
       - "scripts/check_crontab_startup_status.py"
@@ -1612,10 +1614,12 @@ jobs:
           sh -n trunk/user/optware/K95aria2
           sh -n trunk/user/optware/K95transmission
           sh -n trunk/user/optware/tests/daemon_stop_status.sh
+          sh -n trunk/user/optware/tests/daemon_reload_status.sh
           sh trunk/user/scripts/tests/optware_lifecycle_lock.sh
           sh trunk/user/scripts/tests/optware_lifecycle_startup.sh
           sh trunk/user/scripts/tests/optware_lifecycle_teardown.sh
           sh trunk/user/optware/tests/daemon_stop_status.sh
+          sh trunk/user/optware/tests/daemon_reload_status.sh
           python3 scripts/check_optware_lifecycle_lock.py
           sh -n trunk/user/optware/opt-opkg-upd.sh
           sh -n trunk/user/optware/optware_bootstrap_policy.sh
