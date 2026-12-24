@@ -1,3 +1,12 @@
+## 2026-12-25 — Match networkmap UNKNOWN errno fallback contract
+
+- The exact Networkmap run on parent `c392c03a6795fd3e8a00e6f45d1172ef93d9376d` completed all compiled GNU89/ASan/UBSan regressions successfully and then exposed a second stale source-check assertion: the checker expected an unconditional `scan_error > 0` ternary, while the production helper correctly preserves the scan errno only for UNKNOWN and uses EIO for invalid/non-UNKNOWN states.
+- Updated the static contract to normalize whitespace and assert the exact production conditional: `PROCESS_PRESENCE_UNKNOWN && scan_error > 0 ? scan_error : EIO`. The existing policy regression already verifies UNKNOWN/EACCES preserves EACCES, UNKNOWN/zero becomes EIO, and invalid enum becomes EIO.
+- This follows the retry-call normalization and RETRY-branch ordering assertion in `cc93aa3e32ee583c0d0cd21ec27524c8c7284e3f`. No production behavior was changed or weakened.
+- The current exact-head Networkmap run `51628780290` for `cc93aa3` was in progress when this correction was made; inspect its final result and the rerun triggered by this commit. XY-C1 on parent production source `e51e7be8` remains at Build; verify TRX/artifact separately. No L4 claim.
+
+---
+
 ## 2026-12-25 — Tie networkmap retry wait to its RETRY decision
 
 - Exact production SHA `e51e7be8eb46e0dbc3ef630901c0fce43a1b8c2c` passed all GNU89/ASan/UBSan policy/runtime test steps in networkmap Actions `51628195116`; its final source-contract checker failed on a one-line match against a deliberately wrapped call.

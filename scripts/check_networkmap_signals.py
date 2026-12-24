@@ -489,7 +489,8 @@ probe_decide = function_body(daemon_policy, "networkmap_start_probe_decide(")
 assert "networkmap_start_postcondition(0, process_state)" in probe_decide
 assert "process_state == PROCESS_PRESENCE_ABSENT" in probe_decide
 assert "process_state == PROCESS_PRESENCE_UNKNOWN && scan_error == EAGAIN" in probe_decide
-assert "errno = scan_error > 0 ? scan_error : EIO;" in probe_decide
+compact_probe_decide = re.sub(r"\s+", " ", probe_decide)
+assert "errno = process_state == PROCESS_PRESENCE_UNKNOWN && scan_error > 0 ? scan_error : EIO;" in compact_probe_decide
 assert "errno = ETIMEDOUT;" in start
 assert "return eval(" not in start
 launch = start.index('launch_status = eval("/usr/sbin/networkmap"')
