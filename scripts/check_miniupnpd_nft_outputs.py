@@ -33,8 +33,8 @@ assert "destination_length <= 0" in policy
 assert "destination[destination_length - 1] = '\\0';" in policy
 
 for signature in (
-    "int\\nget_peer_rule_by_index(",
-    "int\\nget_redirect_rule_by_index(",
+    "int\nget_peer_rule_by_index(",
+    "int\nget_redirect_rule_by_index(",
 ):
     body = " ".join(function_body(SOURCE, signature).split())
     assert "miniupnpd_nft_copy_output_text(iaddr, iaddrlen, addr_str)" in body
