@@ -182,6 +182,7 @@ miniupnpd_signal_snapshot(const struct process_snapshot *snapshot, int sig,
 {
 	size_t i;
 	int saved_errno;
+	int signalled = 0;
 	enum process_presence state;
 
 	if (!snapshot || !validate || !send_signal || sig != SIGUSR1) {
@@ -224,8 +225,16 @@ miniupnpd_signal_snapshot(const struct process_snapshot *snapshot, int sig,
 			errno = saved_errno;
 			return -1;
 		}
+		signalled++;
 	}
 
+	/* A disappearing snapshot is not a successful reload if no daemon
+	 * accepted the notification. The caller must not report the refresh as
+	 * complete after every target exited between validation and signal. */
+	if (!signalled) {
+		errno = ESRCH;
+		return -1;
+	}
 	return 0;
 }
 
