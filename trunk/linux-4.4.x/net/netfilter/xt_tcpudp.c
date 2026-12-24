@@ -19,6 +19,8 @@ MODULE_ALIAS("ipt_udp");
 MODULE_ALIAS("ipt_tcp");
 MODULE_ALIAS("ip6t_udp");
 MODULE_ALIAS("ip6t_tcp");
+MODULE_ALIAS("ipt_udplite");
+MODULE_ALIAS("ip6t_udplite");
 
 /* Returns 1 if the port is matched by the range, 0 otherwise */
 static inline bool

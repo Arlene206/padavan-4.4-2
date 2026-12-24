@@ -414,3 +414,23 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 
 ### Harness extraction micro-fix (2026-12-23)
 - After the previous checkpoint, static inspection found the helper extraction anchor in Python contained two literal backslashes before `n`, not the single `\n` escape needed to create a line break at runtime. The follow-up below normalizes it. Check the latest exact-SHA Actions before assuming the test reached C compilation.
+
+
+---
+
+## 2026-12-23 — UDP-Lite xtables module autoload fix
+
+### Diagnosis and implementation
+- `trunk/linux-4.4.x/net/netfilter/xt_tcpudp.c` registers `udplite` for IPv4 and IPv6 with `IPPROTO_UDPLITE` and `sizeof(struct xt_udp)`, but lacked module aliases `ipt_udplite` and `ip6t_udplite`.
+- `x_tables.c:xt_request_find_match()` composes a family prefix (`ip` / `ip6`) followed by `t_<match>` and calls `request_module()`. A modular `xt_tcpudp` build therefore lacked the alias names requested for UDP-Lite.
+- Added both aliases. `scripts/check_miniupnpd_udplite_module_alias.py` verifies the aliases, both family registrations, protocol IDs, UDP-sized match payload, loader construction and Makefile inclusion. The existing MiniUPnP workflow runs this checker and watches all dependencies for push and PR.
+- Do not change match payload sizing based on a nonexistent `struct ip6t_udplite`; the checked-in kernel ABI uses `struct xt_udp` for UDP-Lite.
+
+### Exact first action for the next GPT
+1. Check the exact-SHA Actions for this kernel alias commit, especially `miniupnpd atomic configuration publication regression`, and fix any failed step using its logs.
+2. Independently poll prior PCP MAP follow-up run `51502280551` for SHA `369623a2ace17f54135f6bf08701458256ccdd77`.
+3. Continue reviewing UDP-Lite firewall/module integration when supported by new code or build evidence.
+
+### Validation boundary
+- The alias fix awaits its own exact-SHA Actions result. No physical-router module load is claimed.
+- Parent SHA `369623a2ace17f54135f6bf08701458256ccdd77` had its MiniUPnP configuration workflow queued at the time of the change; check that SHA separately.

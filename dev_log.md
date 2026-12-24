@@ -712,3 +712,11 @@
 
 - A post-commit source inspection caught one remaining harness-only issue before the follow-up workflow started: the Python argument contained a double-escaped newline token. Normalized it to a single Python `\n` escape so `extract_function()` receives the actual two-line C declaration.
 - The production fix and broader protocol-label regression remain unchanged. The next exact-SHA Actions run is the validation authority.
+
+
+## 2026-12-23 — Fix UDP-Lite xtables module auto-loading
+
+- Kernel review found that `xt_tcpudp.c` registers the `udplite` match for IPv4 and IPv6, but module metadata exposed no `ipt_udplite` or `ip6t_udplite` aliases.
+- The 4.4 xtables loader composes family-specific module names and calls `request_module()`; when this match is built as a module, UDP-Lite may be registered in code but not auto-loaded by the names requested for either family.
+- Added both aliases and a source-contract checker covering aliases, IPv4/IPv6 registrations, protocol IDs, the UDP-sized payload, loader prefix/request construction and Makefile inclusion. Wired the checker and its source dependencies into both push and pull-request workflow filters.
+- The shared `struct xt_udp` match payload remains correct for UDP-Lite; no nonexistent `struct ip6t_udplite` was introduced.
