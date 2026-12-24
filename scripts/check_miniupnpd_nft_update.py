@@ -34,11 +34,28 @@ assert delete_body.index("*primary_removed = 1") > delete_body.index(
     "nft_send_request(deletion, NFT_MSG_DELRULE)"
 )
 assert "nft_cache_is_valid()" in delete_body
-assert "miniupnpd_nft_peer_snat_rule_matches(" in delete_body
-assert "miniupnpd_nft_peer_chain" in delete_body
-assert "NFT_NAT_SNAT" in delete_body
-assert "rule_del_handle(peer_rule)" in delete_body
-assert "PCP peer mappings have no DNAT primary" in delete_body
+
+# Generic MAP/UPnP/NAT-PMP removal is deliberately isolated from outbound
+# PCP PEER SNAT state. PEER teardown uses its exact seven-field flow key.
+for forbidden in (
+    "miniupnpd_nft_peer_snat_rule_matches(",
+    "miniupnpd_nft_peer_chain",
+    "NFT_NAT_SNAT",
+    "rule_del_handle(peer_rule)",
+    "delete_peer_redirect_rule_ex(",
+):
+    assert forbidden not in delete_body, forbidden
+
+peer_delete_start = BACKEND.index(
+    "delete_peer_redirect_rule_ex(const struct miniupnpd_peer_rule_key *peer_key)"
+)
+peer_delete_end = BACKEND.index("\\nint\\ndelete_redirect_and_filter_rules(", peer_delete_start)
+peer_delete_body = BACKEND[peer_delete_start:peer_delete_end]
+for field in ("eaddr", "iaddr", "rhost", "eport", "iport", "rport", "proto"):
+    assert "peer_rule->" + field in peer_delete_body, field
+assert "rule_del_handle(peer_rule)" in peer_delete_body
+assert "nft_send_request(deletion, NFT_MSG_DELRULE)" in peer_delete_body
+assert "miniupnpd_peer_metadata_remove(&peer_metadata_list, peer_key)" in peer_delete_body
 
 update_start = BACKEND.index("update_portmapping(")
 update_end = BACKEND.index("\n}\n", update_start)

@@ -1446,7 +1446,7 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primar
 	int primary_failure_errno = 0;
 	int nat_backup_failed = 0;
 	unsigned nat_index = 0;
-size_t nat_entry_len;
+	size_t nat_entry_len;
 	struct ipt_entry *nat_backup = NULL;
 	unsigned index = 0;
 	unsigned i = 0;

@@ -54,6 +54,9 @@ delete_helper = function_body("delete_rule_and_commit(unsigned int index, IPTC_H
 delete_rules = function_body(
     "delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primary_removed)"
 )
+peer_delete_rules = function_body(
+    "delete_peer_redirect_rule_ex(const struct miniupnpd_peer_rule_key *peer_key)"
+)
 
 # The helper closes its by-value handle on every result. Each caller must
 # clear its own copy before the later conditional cleanup can inspect it.
@@ -65,21 +68,24 @@ assert "IPTC_HANDLE h" in SOURCE[helper_start:helper_brace]
 
 needle = "delete_rule_and_commit("
 calls = []
-search_from = 0
-while True:
-    call = delete_rules.find(needle, search_from)
-    if call < 0:
-        break
-    prefix = delete_rules[:call].rstrip()
-    if prefix.endswith("r =") or prefix.endswith("r2 ="):
-        calls.append(call)
-    search_from = call + len(needle)
+for owner, function in (("MAP NAT/filter", delete_rules), ("PCP PEER", peer_delete_rules)):
+    search_from = 0
+    while True:
+        call = function.find(needle, search_from)
+        if call < 0:
+            break
+        prefix = function[:call].rstrip()
+        if any(prefix.endswith(lhs) for lhs in ("r =", "r2 =", "status =")):
+            calls.append((owner, function, call))
+        search_from = call + len(needle)
 
-assert len(calls) == 3, "expected NAT, filter, and PEER IPTC deletion-helper call sites"
-for call in calls:
-    semicolon = delete_rules.find(";", call + len(needle))
-    assert semicolon >= 0, "unterminated delete_rule_and_commit() call"
-    following = delete_rules[semicolon + 1 :].lstrip()
+# MAP owns two independent inbound rules; the explicit full-tuple PEER API
+# owns its outbound SNAT rule. Every helper consumes the caller's IPTC handle.
+assert len(calls) == 3, "expected two MAP and one explicit PEER deletion-helper call sites"
+for owner, function, call in calls:
+    semicolon = function.find(";", call + len(needle))
+    assert semicolon >= 0, "unterminated delete_rule_and_commit() call in " + owner
+    following = function[semicolon + 1 :].lstrip()
     assert following.startswith("h = NULL;"), (
         "caller must clear consumed IPTC handle immediately after delete_rule_and_commit()"
     )
