@@ -7,6 +7,8 @@ on:
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/optional_daemon_policy.h"
       - "trunk/user/rc/src/services_usb.c"
+      - "trunk/user/rc/src/usb_printer_lifecycle_lock.h"
+      - "trunk/user/rc/src/tests/usb_printer_lifecycle_lock.c"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/tests/config_file_sync_parent_path.c"
       - "trunk/user/rc/src/usb_printer_child_reap_policy.h"
@@ -176,6 +178,8 @@ on:
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/optional_daemon_policy.h"
       - "trunk/user/rc/src/services_usb.c"
+      - "trunk/user/rc/src/usb_printer_lifecycle_lock.h"
+      - "trunk/user/rc/src/tests/usb_printer_lifecycle_lock.c"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/tests/config_file_sync_parent_path.c"
       - "trunk/user/rc/src/usb_printer_child_reap_policy.h"
@@ -859,6 +863,14 @@ jobs:
             trunk/user/rc/src/tests/usb_printer_exec_pipe_policy.c \
             -o /tmp/usb-printer-exec-pipe-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-printer-exec-pipe-policy
+      - name: Compile and run USB printer lifecycle serialization regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/usb_printer_lifecycle_lock.c \
+            -o /tmp/usb-printer-lifecycle-lock
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-printer-lifecycle-lock
       - name: Compile and run shared staged-unlink EINTR regression
         run: |
           set -eu
@@ -908,6 +920,8 @@ jobs:
           usb = (rc_dir / "services_usb.c").read_text()
           exec_pipe_policy = (rc_dir / "usb_printer_exec_pipe_policy.h").read_text()
           exec_pipe_test = (rc_dir / "tests/usb_printer_exec_pipe_policy.c").read_text()
+          printer_lock_policy = (rc_dir / "usb_printer_lifecycle_lock.h").read_text()
+          printer_lock_test = (rc_dir / "tests/usb_printer_lifecycle_lock.c").read_text()
           io_retry_policy = (rc_dir / "rc_io_retry_policy.h").read_text()
           io_retry_test = (rc_dir / "tests/rc_io_retry_policy.c").read_text()
           net_source = Path("trunk/user/rc/src/net.c").read_text()
@@ -1360,14 +1374,35 @@ jobs:
           assert hook_launch.index("if (start_status != 0)") < hook_launch.index("first_status = rc_first_service_start_status(")
           assert "return first_status;" in printer_start
 
+          assert '#include "usb_printer_lifecycle_lock.h"' in usb
+          assert "USB_PRINTER_LIFECYCLE_LOCK_FILE" in printer_lock_policy
+          assert "O_NOFOLLOW" in printer_lock_policy and "st_nlink != 1" in printer_lock_policy
+          printer_stop_unlocked = function_body(usb, "stop_usb_printer_spoolers_unlocked(void)")
+          printer_stop = function_body(usb, "stop_usb_printer_spoolers(void)")
+          printer_transaction = function_body(usb, "usb_printer_spoolers_start_transaction(int call_fw)")
+          assert "usb_printer_lifecycle_lock_acquire()" in printer_stop
+          assert "stop_usb_printer_spoolers_unlocked()" in printer_stop
+          assert "usb_printer_lifecycle_finish(" in printer_stop
+          assert "usb_printer_lifecycle_lock_acquire()" in printer_transaction
+          assert "stop_usb_printer_spoolers_unlocked()" in printer_transaction
+          assert "usb_printer_lifecycle_finish(" in printer_transaction
+          transaction_lock = printer_transaction.index("usb_printer_lifecycle_lock_acquire()")
+          transaction_stop = printer_transaction.index("stop_usb_printer_spoolers_unlocked()")
+          transaction_abort_gate = printer_transaction.index("if (stop_status != 0)", transaction_stop)
+          transaction_abort = printer_transaction.index("return usb_printer_lifecycle_finish(lock_fd, stop_status);", transaction_abort_gate)
+          transaction_exec = printer_transaction.index("exec_printer_daemons(call_fw)", transaction_abort)
+          transaction_finish = printer_transaction.index("return usb_printer_lifecycle_finish(lock_fd, stop_status);", transaction_exec)
+          assert transaction_lock < transaction_stop < transaction_abort_gate < transaction_abort < transaction_exec < transaction_finish
+          assert "stop_usb_printer_spoolers()" not in printer_transaction
           printer_restart = function_body(usb, "restart_usb_printer_spoolers(void)")
-          assert "if (stop_status != 0)" in printer_restart
-          assert "return stop_status;" in printer_restart
-          assert "return exec_printer_daemons(0);" in printer_restart
+          assert "return usb_printer_spoolers_start_transaction(0);" in printer_restart
           printer_hotplug_start = function_body(usb, "try_start_usb_printer_spoolers(void)")
-          assert "if (stop_status != 0)" in printer_hotplug_start
-          assert "return stop_status;" in printer_hotplug_start
-          assert "return exec_printer_daemons(1);" in printer_hotplug_start
+          assert "return usb_printer_spoolers_start_transaction(1);" in printer_hotplug_start
+          for marker in ("test_lock_serializes_forked_printer_lifecycle_operations",
+                         "test_lock_interrupt_retries_are_bounded",
+                         "test_invalid_paths_are_rejected"):
+              assert marker + "(" in printer_lock_test
+              assert "assert(" + marker + "() == 0);" in printer_lock_test
 
           spooler = 'else if (strcmp(entry->d_name, RCN_RESTART_SPOOLER) == 0)'
           assert spooler in notifications
