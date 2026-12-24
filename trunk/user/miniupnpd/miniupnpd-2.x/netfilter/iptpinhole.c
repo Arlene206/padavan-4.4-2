@@ -60,14 +60,59 @@ miniupnpd_pinhole_release_entry(struct pinhole_t *p)
 	free(p);
 }
 
-void init_iptpinhole(void)
+static int
+flush_pinhole_chain(void)
 {
+	IP6TC_HANDLE h;
+	int saved_errno;
+
+	h = ip6tc_init("filter");
+	if (!h) {
+		saved_errno = errno ? errno : EIO;
+		syslog(LOG_ERR,
+		       "could not open IPv6 filter table while clearing pinholes: %s",
+		       ip6tc_strerror(saved_errno));
+		errno = saved_errno;
+		return -1;
+	}
+	if (!ip6tc_is_chain(miniupnpd_v6_filter_chain, h)) {
+		saved_errno = errno ? errno : ENOENT;
+		goto error;
+	}
+	if (!ip6tc_flush_entries(miniupnpd_v6_filter_chain, h)) {
+		saved_errno = errno ? errno : EIO;
+		goto error;
+	}
+	if (!ip6tc_commit(h)) {
+		saved_errno = errno ? errno : EIO;
+		goto error;
+	}
+	ip6tc_free(h);
+	return 0;
+
+error:
+	syslog(LOG_ERR, "could not clear IPv6 pinhole chain %s: %s",
+	       miniupnpd_v6_filter_chain, ip6tc_strerror(saved_errno));
+	ip6tc_free(h);
+	errno = saved_errno;
+	return -1;
+}
+
+int init_iptpinhole(void)
+{
+	if (flush_pinhole_chain() != 0)
+		return -1;
 	LIST_INIT(&pinhole_list);
+	next_uid = 1;
+	return 0;
 }
 
 void shutdown_iptpinhole(void)
 {
 	struct pinhole_t * p;
+
+	/* Remove ACCEPT rules before discarding the lease/UID registry. */
+	(void)flush_pinhole_chain();
 	while(pinhole_list.lh_first != NULL) {
 		p = pinhole_list.lh_first;
 		miniupnpd_pinhole_release_entry(p);

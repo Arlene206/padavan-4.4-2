@@ -88,7 +88,8 @@
 #endif
 #ifdef ENABLE_UPNPPINHOLE
 #ifdef USE_NETFILTER
-void init_iptpinhole(void);
+int init_iptpinhole(void);
+void shutdown_iptpinhole(void);
 #endif
 #endif
 
@@ -1739,7 +1740,11 @@ init(int argc, char * * argv, struct runtime_vars * v)
 	}
 #ifdef ENABLE_UPNPPINHOLE
 #ifdef USE_NETFILTER
-	init_iptpinhole();
+	if (init_iptpinhole() != 0) {
+		syslog(LOG_ERR,
+		       "Failed to clear stale IPv6 pinholes during initialization. EXITING");
+		return 1;
+	}
 #endif
 #endif
 
@@ -2717,6 +2722,11 @@ main(int argc, char * * argv)
 
 shutdown:
 	syslog(LOG_NOTICE, "shutting down MiniUPnPd");
+#ifdef ENABLE_UPNPPINHOLE
+#ifdef USE_NETFILTER
+	shutdown_iptpinhole();
+#endif
+#endif
 	/* send good-bye */
 	if (GETFLAG(ENABLEUPNPMASK))
 	{

@@ -1,3 +1,12 @@
+## 2026-12-24 — Remove orphaned IPv6 pinhole ACCEPT rules on daemon lifecycle
+
+- The daemon reset its in-memory pinhole registry at startup but left the dedicated IPv6 `upnp` filter chain untouched. A crash or uncoordinated daemon restart could therefore leave ACCEPT rules with no registry entry or lease timer to expire them.
+- Added a checked libip6tc chain flush before registry initialization; startup now aborts if the dedicated pinhole chain cannot be verified and cleared. Graceful shutdown flushes the same chain before releasing the registry. The firewall builder explicitly reserves this chain for IGDv2 IP6FC/PCP pinholes.
+- Extended the pinhole API regression to enforce the flush/commit sequence, fail-closed startup ordering, and shutdown cleanup ordering. Exact-SHA Actions will validate the production build and test harness; no live-router test was run.
+- Base main SHA: `d967c1930d81bf00617753d0a5aa60b20f38233c`. Exact-SHA Actions: PENDING at commit creation.
+
+---
+
 ## 2026-12-24 — Reject unspecified IPv6 pinhole endpoints
 
 - The remote-host parser accepted an explicit `::` as a specific source while representing wildcard `*` with the same zero address. Tuple lookup could therefore conflate an unspecified source with the wildcard selector, and `::` is not a valid network endpoint.

@@ -47,6 +47,24 @@ assert COMPACT.index("if (*uid != -2)") < COMPACT.index(
     "miniupnpd_lease_expiry_now(leasetime, &timestamp)")
 
 BACKEND_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptpinhole.c").read_text()
+FLUSH_BODY = function_body(BACKEND_TEXT, "static int flush_pinhole_chain(void)")
+FLUSH_COMPACT = " ".join(FLUSH_BODY.split())
+assert 'ip6tc_init("filter")' in FLUSH_COMPACT
+assert "ip6tc_is_chain(miniupnpd_v6_filter_chain, h)" in FLUSH_COMPACT
+assert "ip6tc_flush_entries(miniupnpd_v6_filter_chain, h)" in FLUSH_COMPACT
+assert "ip6tc_commit(h)" in FLUSH_COMPACT
+INIT_BODY = function_body(BACKEND_TEXT, "int init_iptpinhole(void)")
+INIT_COMPACT = " ".join(INIT_BODY.split())
+assert INIT_COMPACT.index("flush_pinhole_chain()") < INIT_COMPACT.index("LIST_INIT(&pinhole_list)")
+SHUTDOWN_BODY = function_body(BACKEND_TEXT, "shutdown_iptpinhole(void)")
+SHUTDOWN_COMPACT = " ".join(SHUTDOWN_BODY.split())
+assert SHUTDOWN_COMPACT.index("flush_pinhole_chain()") < SHUTDOWN_COMPACT.index("while(pinhole_list.lh_first != NULL)")
+DAEMON_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c").read_text()
+assert "if (init_iptpinhole() != 0)" in DAEMON_TEXT
+assert DAEMON_TEXT.index("if (init_iptpinhole() != 0)") < DAEMON_TEXT.index("writepidfile(pidfilename, pid)")
+shutdown_section = DAEMON_TEXT.split("shutdown:", 1)[1].split("/* send good-bye */", 1)[0]
+assert "shutdown_iptpinhole();" in shutdown_section
+
 ADD_PINHOLE_BODY = function_body(BACKEND_TEXT, "int add_pinhole(")
 ADD_PINHOLE_COMPACT = " ".join(ADD_PINHOLE_BODY.split())
 assert "if (!ifname || ifname[0] == '\\0')" in ADD_PINHOLE_COMPACT
