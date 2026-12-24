@@ -576,6 +576,8 @@ int main(void)
     assert(peer_key.rport == 443 && peer_key.proto == IPPROTO_TCP);
     assert(mock_free_calls == 1 && mock_next_calls == 0);
 
+    miniupnpd_peer_metadata_clear(&peer_metadata_list);
+    assert(peer_metadata_list == NULL);
     puts("MiniUPnP indexed iptables lookup errno regression: PASS");
     puts("MiniUPnP indexed PCP peer lookup errno regression: PASS");
     return 0;

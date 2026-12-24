@@ -1,3 +1,10 @@
+## 2026-12-23 — Release seeded PEER sidecar in extracted IPTC harness
+
+- The found-PEER fixture in the preceding test correction now allocates a full-tuple metadata sidecar. The standalone harness enables AddressSanitizer leak detection, so explicitly clear that list after the tuple/description/timestamp assertions and assert the list is empty before exit.
+- The reset hook also clears the list between all error and success cases. This closes the final test-owned allocation path; exact-SHA Actions confirm both handle API variants.
+
+---
+
 ## 2026-12-23 — Seed per-flow sidecar in IPTC PEER getter regression
 
 - Exact-SHA MiniUPnP run `51507020748` compiled the production IPTC errno harness for both handle APIs, but the found-PEER assertion still expected the old endpoint-keyed `rdr_desc` lookup to supply description and timestamp. The new implementation correctly reads the full-tuple PEER sidecar, so seed the matching translated-flow record in the successful fixture.

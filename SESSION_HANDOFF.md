@@ -537,3 +537,9 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 - nft callback run `51507020753` failed a checker assertion missing the address-of operator in the compatibility-delete call; the checker now expects production's `&peer_key`.
 - Next: inspect exact-SHA MiniUPnP config and nft callback runs for both fixes, then continue with any actual production/build failures. No router runtime is claimed.
 
+
+
+### IPTC test fixture ownership follow-up
+- The full-tuple PEER lookup fixture allocates a metadata sidecar; its extracted harness explicitly clears the list and verifies it is empty before exit so the workflow's ASan leak check covers the new fixture.
+- Verify exact-SHA MiniUPnP config run `51507367753` and nft callback run `51507367851` for the previous harness/checker corrections, then verify this fixture cleanup on the current head's corresponding runs.
+
