@@ -1,3 +1,11 @@
+## 2026-12-24 — Correct the pinhole helper locator escape
+
+- The previous test-locator correction over-escaped the Python newline literal, so the source locator still searched for the two characters `\\n` rather than the newline separating the C return type and helper name.
+- Corrected the Python string to contain a single `\n` escape, which resolves to the actual source newline and selects the definition rather than a call site.
+- Base main SHA: `d1af5168eacbef2d52d46f4488faa87914c61e7b`. The pinhole API regression had not yet rerun on the intermediate locator commit; exact-SHA CI for this correction is pending.
+
+---
+
 ## 2026-12-24 — Fix shared pinhole-builder test function selection
 
 - The API source-contract test selected the first textual occurrence of `append_pinhole_rule(`, which is the refresh caller located before the helper definition, rather than the helper body. The assertion then inspected the wrong C function.

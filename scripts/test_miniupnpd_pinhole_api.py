@@ -117,7 +117,7 @@ assert "memcpy(p->ifname_mask, ifname_mask, sizeof(p->ifname_mask));" in PREPARE
 SHUTDOWN_BODY = function_body(BACKEND_TEXT, "shutdown_iptpinhole(void)")
 assert "miniupnpd_pinhole_release_entry(p);" in " ".join(SHUTDOWN_BODY.split())
 
-APPEND_BODY = function_body(BACKEND_TEXT, "static int\\nappend_pinhole_rule(")
+APPEND_BODY = function_body(BACKEND_TEXT, "static int\nappend_pinhole_rule(")
 APPEND_COMPACT = " ".join(APPEND_BODY.split())
 assert "record->ifname, sizeof(record->ifname)" in APPEND_COMPACT
 assert "record->ifname_mask, sizeof(record->ifname_mask)" in APPEND_COMPACT
