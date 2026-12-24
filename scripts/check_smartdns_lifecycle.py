@@ -91,6 +91,8 @@ assert 'case "$_smartdns_cmdline_lf_count" in' in process_identity
 assert 'smartdns_read_process_start_time "$_smartdns_identity_pid"' in process_identity
 assert 'prefix = expected_pid " ("' in process_start_time
 assert '$1 !~ /^[RSDZTtXxKWPI]$/' in process_start_time
+assert '$20 !~ /^[0-9]+$/' in process_start_time
+assert '$20 !~ /[1-9]/' in process_start_time
 assert 'smartdns_process_confirm_absent()' in helper
 assert "CONFIG_READLINK=y" in busybox_config
 assert "CONFIG_TEST=y" in busybox_config
@@ -198,7 +200,8 @@ for phrase in ('status 1 plus empty output means absent','status 0 plus empty ou
                'unknown daemon state fails closed','graceful signal is verified by fresh absent snapshot',
                'unknown post-signal state prevents force escalation',
                'force escalation occurs only after graceful timeout',
-               'daemon still running after force escalation is reported'):
+               'daemon still running after force escalation is reported',
+               'zero process start-time is UNKNOWN and never signalled'):
     assert phrase in test, phrase
 adblock = body(script, 'smartdns_prepare_adblock_filter()', '\n}\n\nStart_AD')
 adblock_start = body(script, 'Start_AD () {', '\n}\n\nChange_adbyby')

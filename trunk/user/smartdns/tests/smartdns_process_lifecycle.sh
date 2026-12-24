@@ -316,6 +316,31 @@ kill() {
     esac
     return 0
 }
+# A zero start-time token cannot identify a SmartDNS process generation.
+: > "$KILL_LOG"
+create_smartdns_proc 2345 "$smartdns_Bin" "$smartdns_Conf" "" 0
+PIDOF_STATUS=0; PIDOF_OUTPUT=2345
+if smartdns_read_process_start_time 2345; then
+    fail "zero SmartDNS start-time token was accepted"
+else
+    zero_start_status=$?
+fi
+[ "$zero_start_status" -eq 2 ] || fail "zero SmartDNS start-time read returned $zero_start_status"
+if smartdns_process_state; then
+    zero_state_status=0
+else
+    zero_state_status=$?
+fi
+[ "$zero_state_status" -eq 2 ] || fail "zero SmartDNS process identity returned $zero_state_status"
+if smartdns_stop_process; then
+    zero_stop_status=0
+else
+    zero_stop_status=$?
+fi
+[ "$zero_stop_status" -eq 2 ] || fail "zero SmartDNS process stop returned $zero_stop_status"
+[ ! -s "$KILL_LOG" ] || fail "zero SmartDNS process identity authorized a signal"
+pass "zero process start-time is UNKNOWN and never signalled"
+
 create_smartdns_proc 2345 "$smartdns_Bin" "$smartdns_Conf" "" 22345
 PIDOF_STATUS=0; PIDOF_OUTPUT=2345
 smartdns_stop_process || fail "verified graceful stop failed"

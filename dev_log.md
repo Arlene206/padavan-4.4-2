@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero SmartDNS process-generation tokens
+
+- The SmartDNS-specific `smartdns_read_process_start_time()` parser still accepted `/proc/PID/stat` field 22 when it was all zero. Unlike the shared shell/C inventory parsers and Ralink IAPPD parser, this private reader only checked that the field was decimal, allowing an unusable generation sentinel to enter SmartDNS PID-scoped signal snapshots.
+- Reject start-time strings with no nonzero digit. Add a SmartDNS lifecycle regression that checks the reader directly, expects process state and stop preflight to return UNKNOWN, and verifies no TERM/KILL signal is issued for the zero-generation record.
+- Extend `scripts/check_smartdns_lifecycle.py` to enforce the parser guard and regression marker. The existing process-lifecycle workflow path-filters `trunk/user/smartdns/**` and runs the shell syntax check, lifecycle fixture, and static integration checker.
+- Parent main `cf6839b3e6af95b27e2f40066ea8beaa0dc92274`; no hardware-router validation claim.
+
+---
+
 ## 2026-12-24 — Reject zero start-time tokens in every shared shell inventory path
 
 - The exact-source process lifecycle regression exposed a second shell stat parser that the first zero-generation hardening missed: `pl_process_state()`'s direct procfs fallback checked only decimal syntax, and `pl_pattern_read_task_identity()` did the same for pgrep's procfs fallback. A zero token therefore still returned RUNNING in the shared process-state path, while the command-line fallback could treat it as an identity generation.
