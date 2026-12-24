@@ -570,23 +570,29 @@ jobs:
               assert cleanup_helper.index("iptc_free(") < cleanup_helper.rindex("miniupnpd_restore_errno_on_failure(")
           assert "return miniupnpd_restore_errno_on_failure(-1, failure_errno);" in insert_helper
           assert "test_cleanup_helpers_restore_original_errno" in cleanup_test
-          assert "#include \"../miniupnpd_redirect_cleanup_policy.h\"" in ipt_source
-          assert "int r = 0, r2 = 0;" in cleanup_backend
-          assert "peer_rule_found = 0" in cleanup_backend
-          assert "miniupnpd_peer_redirect_cleanup_allowed(primary_mapping_removed)" in cleanup_backend
-          assert "miniupnpd_merge_cleanup_status(r, r2)" in cleanup_backend
+          # MAP/UPnP/NAT-PMP deletion owns only the primary DNAT/filter entry.
+          # PEER SNAT and FlowP state are handled by the explicit full-tuple API.
+          assert '#include "../miniupnpd_redirect_cleanup_policy.h"' not in ipt_source
+          assert "int r = 0;" in cleanup_backend
+          for forbidden in (
+              "peer_rule_found",
+              "miniupnpd_peer_redirect_cleanup_allowed",
+              "miniupnpd_merge_cleanup_status",
+              "secondary_failure_errno",
+              "miniupnpd_peer_metadata_remove",
+              "miniupnpd_nat_postrouting_chain",
+          ):
+              assert forbidden not in cleanup_backend, forbidden
           assert "miniupnpd_primary_redirect_removed(" in cleanup_backend
           assert "miniupnpd_finalize_redirect_cleanup(" in cleanup_backend
           assert "del_redirect_desc" in cleanup_backend
           assert "primary_failure_errno" in cleanup_backend
           assert "if (nat_backup_failed) return miniupnpd_restore_errno_on_failure(r, primary_failure_errno)" in cleanup_backend_flat
-          assert "secondary_failure_errno" in cleanup_backend
           assert "miniupnpd_select_cleanup_failure_errno(" in cleanup_backend
           assert "primary_failure_errno = miniupnpd_record_first_failure_errno(primary_failure_errno," in cleanup_backend_flat
-          assert "secondary_failure_errno = miniupnpd_record_first_failure_errno(secondary_failure_errno," in cleanup_backend_flat
           errno_capture_assignments = [
               line.strip() for line in cleanup_backend.splitlines()
-              if line.lstrip().startswith(("primary_failure_errno =", "secondary_failure_errno ="))
+              if line.lstrip().startswith("primary_failure_errno =")
           ]
           assert errno_capture_assignments
           assert all("miniupnpd_record_first_failure_errno(" in line for line in errno_capture_assignments)
@@ -594,12 +600,13 @@ jobs:
           assert "miniupnpd_restore_errno_on_failure(cleanup_status, failure_errno)" in cleanup_backend
           assert "test_cleanup_failure_errno_preserves_primary_precedence" in cleanup_test
           assert "return r*r2;" not in cleanup_backend
+          assert "cleanup_status = r;" in cleanup_backend
+          assert "miniupnpd_select_cleanup_failure_errno( r, primary_failure_errno, 0);" in cleanup_backend_flat
           assert "delete_redirect_and_filter_rules_ex(unsigned short eport, int proto," in cleanup_header
           delete_wrapper = function_body(redirect_source, "_upnp_delete_redir(unsigned short eport, int proto)")
           assert "delete_redirect_and_filter_rules_ex(eport, proto, &primary_removed)" in delete_wrapper
           assert "if (primary_removed)" in delete_wrapper
           assert 'if (r == 0)' not in delete_wrapper
-          assert "test_cleanup_status_preserves_each_failure" in cleanup_test
           assert "miniupnpd_soap_required_text_present(desc)" in add_port
           assert "miniupnpd_soap_required_text_present(desc)" in add_any
           for mapping_action in (add_port, add_any):
