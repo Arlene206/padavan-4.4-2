@@ -1,27 +1,9 @@
-## 2026-12-24 — Reject zero-generation OpenSSH reload identities
+## 2026-12-24 — Correct NFS zero-generation source contract
 
-- `sshd_process_start_time()` checked that procfs field 22 was decimal but accepted `0`, allowing an invalid generation token into the PID-file reload path immediately before SIGHUP.
-- Require at least one nonzero digit after the decimal check. Extend the workflow-wired executable identity test with an otherwise valid root-owned, matching-comm and matching-executable sshd fixture whose start_time is zero; it must return failure and publish no token. Pin the parser rule and test marker in the SSH lifecycle checker.
-- Exact-SHA SSH daemon startup/rollback workflow required; no router hardware behavior claimed.
-- Parent main: `aeba934d6fe0c47b0f02dace2f234fb9c8c85c2a`.
-
----
-
-## 2026-12-24 — Reject zero-generation SCUT watchdog process identities
-
-- `watchcat_read_process_start_time()` accepted a decimal field 22 containing only zeroes and exposed it as a PID generation. The watchdog uses that token around cmdline/comm/executable checks before deciding whether a competing PID file belongs to a live watchdog.
-- Require a nonzero digit in the awk parser and at the shell output boundary. Add a same-comm/same-executable/same-argv zero-generation fixture; the existing PID file must remain untouched and no NVRAM health check or signal may occur. Pin the rule in the workflow source contract.
-- Exact-SHA SCUT watchdog safety workflow required; no router hardware validation claim.
-- Parent main: `180b304472299fc25ee575f46c6bec09ab5ac356`.
-
----
-
-## 2026-12-24 — Fix NFS workflow assertion ordering
-
-- The NFS run on `0189f07084bb2f25b6ae2f00b52a6ede508e8ed1` passed shell syntax, NFS start/reload tests, export ACL tests and service-wait tests, but the static contract step failed because the new zero-generation marker assertion referenced `lifecycle_test` before its `Path(...).read_text()` assignment.
-- Move only that assertion immediately below the file read. The NFS production parser and zero-start-time integration case are unchanged.
-- Parent main `0ea986ce0f442578b5f23462727197870e104ca7`; rerun the NFS workflow on the resulting SHA.
- 
+- The NFS lifecycle job still failed after the assertion-order repair: its static checker expected the source case arm to begin with a literal double quote (`"*[1-9]*)`), while the production shell pattern is the unquoted `*[1-9]*)`. The parser and behavioral zero-generation test were correct; the checker token was wrong.
+- Align the workflow source assertion with the actual shell case arm. No production behavior changed.
+- Re-run the exact-SHA NFS daemon start/reload workflow and process inventory.
+- Parent main: `7d1146cc0424c5ab9784ae0c6352c47c2989dd84`.
 ---
 
 ## 2026-12-24 — Reject zero-generation rstats identities before storage restore
