@@ -50,6 +50,7 @@
 #include "l2tp.h"
 #include "xl2tpd_pidfile_policy.h"
 #include "xl2tpd_waitpid_retry_policy.h"
+#include "xl2tpd_child_reap_policy.h"
 
 struct tunnel_list tunnels;
 int rand_source;
@@ -236,7 +237,7 @@ void child_handler (int signal)
             t = t->next;
             while (c)
             {
-                if (c->pppd == pid)
+                if (xl2tpd_retire_reaped_child(pid, &c->pppd))
                 {
                     if ( WIFEXITED( status ) )
                     {
