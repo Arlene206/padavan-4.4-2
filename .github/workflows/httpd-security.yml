@@ -4625,8 +4625,23 @@ jobs:
           assert "ipv6_filter_status = ip6t_filter_default();" in boot
           assert "ipv6_filter_required = !ipv6_disable_required;" in boot
           assert "get_ipv6_type_status(&nvram_ipv6_type)" in rc_source
-          assert "ipv6_disable_required = (nvram_ipv6_type == IPV6_DISABLED);" in rc_source
-          assert "ipv6_init_status = init_ipv6();" in rc_source
+          router_init_start = rc_source.index("init_router(void)")
+          router_init_open = rc_source.index("{", router_init_start)
+          router_init_depth = 0
+          router_init_end = router_init_open
+          while router_init_end < len(rc_source):
+              if rc_source[router_init_end] == "{":
+                  router_init_depth += 1
+              elif rc_source[router_init_end] == "}":
+                  router_init_depth -= 1
+                  if router_init_depth == 0:
+                      break
+              router_init_end += 1
+          router_boot = "".join(rc_source[router_init_open:router_init_end + 1].split())
+          assert "ipv6_boot_policy_enabled_status(0,nvram_ipv6_type,IPV6_DISABLED,&ipv6_enabled)" in router_boot
+          assert "ipv6_disable_required=(ipv6_boot_type_status!=0||!ipv6_enabled);" in router_boot
+          assert "ipv6_init_status=init_ipv6_with_type(nvram_ipv6_type);" in router_boot
+          assert "ipv6_init_status=init_ipv6();" not in router_boot
           assert "Blocking WAN startup: IPv6 is configured disabled but global disable sysctls could not be verified" in rc_source
           assert "firewall_startup_status =" in boot
           policy_call = boot.index("firewall_startup_policy_wan_failure_status(")

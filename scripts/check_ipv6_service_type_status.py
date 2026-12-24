@@ -172,7 +172,7 @@ assert cr < ce < cu < cf and "return -1;" in callback[ce:cf]
 restore = function_body(rc, "nvram_restore_defaults(int *optional_status)")
 ri = restore.index("get_ipv6_type_status(&nvram_ipv6_type)")
 assert "return -1;" in restore[ri:]
-assert "ipv6_disable_required = (nvram_ipv6_type == IPV6_DISABLED);" in rc
+assert "ipv6_disable_required=(ipv6_boot_type_status!=0||!ipv6_enabled);" in router_init_compact
 assert "type_read_status = get_ipv6_type_status(&updated_ipv6_type);" in rc
 assert 'nvram_safe_get("ip6_service")' not in netutils
 
