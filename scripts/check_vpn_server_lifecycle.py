@@ -1306,11 +1306,14 @@ require("kill_services(svcs, 5, 1)" in wan_launch_locked and
 require("xl2tpd_start_policy_wan_launch_result(" in wan_launch_locked and
         "safe_start_xl2tpd_locked()" in wan_launch_locked,
         "WAN L2TP launch must accept already-running xl2tpd as success")
+wan_launch_locked_compact = "".join(wan_launch_locked.split())
 ordered(wan_launch_locked,["launch_mode->multiwan_enabled",
                            "kill_services(svcs_pppd, 5, 1)",
-                           "ppp_wan_session_generation_change(&callback_generation)",
-                           'eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", callback_generation_text)'],
-        "multi-WAN PPP stop before generation advance and helper launch")
+                           "ppp_wan_session_generation_change(&callback_generation)"],
+        "multi-WAN PPP stop before generation advance")
+require('eval("/usr/bin/mwan.sh","--rc-lifecycle-locked",callback_generation_text)' in
+        wan_launch_locked_compact,
+        "multi-WAN PPP helper must receive the active callback generation")
 require("launch_mode->use_rpl2tp" in wan_launch_locked and
         'nvram_match("pppoemwan_enable"' not in wan_launch_locked and
         'nvram_match("wan_l2tpd"' not in wan_launch_locked,
