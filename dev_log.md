@@ -1,3 +1,10 @@
+## 2026-12-25 04:58 CST (UTC+8) — Align PID identity errno checker with shared snapshot helper
+
+- Base SHA: `a7a44833450350298cf7e9ae3e25eddc843498b2`; checker-only correction in `scripts/check_process_lifecycle_integration.py`.
+- The process inventory/lifecycle umbrella failed at its static checker after the PID identity failure branch was factored into `process_pidfile_read_identity_from_snapshot()`. The checker still required the local errno capture in the public wrapper. It now verifies the helper's saved-errno normalization and separately asserts that the public wrapper preserves errno across `process_snapshot_release()`; no runtime checks were weakened.
+- Focused checker execution is delegated to the exact-head Process inventory/lifecycle Actions run. No local checkout or tests are claimed.
+- Next: inspect exact-head MiniUPnP daemon/configuration and XY-C1 Actions; triage any first causal failure.
+
 ## 2026-12-25 04:57 CST (UTC+8) — Gate MiniUPnP startup on live LAN identity
 
 - Base SHA: `15aa0dbf5f2f339f43f68294c99491009340d715`; this commit contains the complete source/test/workflow slice.

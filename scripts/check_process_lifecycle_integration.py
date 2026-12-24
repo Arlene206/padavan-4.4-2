@@ -1143,11 +1143,22 @@ assert first_identity_check < authority_read < authority_match < second_identity
 assert "process_pidfile_signal_identity_target(pid, start_time, process_name, sig, process_group, path)" in " ".join(pidfile_source.split())
 assert "process_pidfile_signal_identity_target(pid, start_time, process_name, sig, process_group, NULL)" in " ".join(pidfile_source.split())
 assert "process_pidfile_path_revalidation" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
-compact_read_identity_failure_body = " ".join(pidfile_read_identity_body.split())
+compact_identity_helper_failure_body = " ".join(pidfile_identity_helper.split())
+compact_read_identity_wrapper_body = " ".join(pidfile_read_identity_body.split())
 compact_signal_identity_failure_body = " ".join(pidfile_signal_body.split())
-assert "int saved_errno = errno;" in compact_read_identity_failure_body
-assert "errno = saved_errno > 0 ? saved_errno : EIO;" in compact_read_identity_failure_body
-assert "errno = saved_errno;" in compact_read_identity_failure_body
+# The errno-preserving failure branch moved into the snapshot helper so the
+# production and injected inventory paths share the same fail-closed policy.
+assert "int saved_errno = errno;" in compact_identity_helper_failure_body
+assert "errno = saved_errno > 0 ? saved_errno : EIO;" in compact_identity_helper_failure_body
+# The public wrapper must retain errno across snapshot release.
+wrapper_save = compact_read_identity_wrapper_body.index("saved_errno = errno;")
+wrapper_release = compact_read_identity_wrapper_body.index(
+    "process_snapshot_release(&snapshot);", wrapper_save
+)
+wrapper_restore = compact_read_identity_wrapper_body.index(
+    "errno = saved_errno;", wrapper_release
+)
+assert wrapper_save < wrapper_release < wrapper_restore
 assert "saved_errno = errno;" in compact_signal_identity_failure_body
 assert "saved_errno = saved_errno > 0 ? saved_errno : EIO;" in compact_signal_identity_failure_body
 assert "errno = saved_errno;" in compact_signal_identity_failure_body
