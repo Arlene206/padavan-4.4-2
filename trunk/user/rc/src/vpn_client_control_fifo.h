@@ -223,7 +223,8 @@ vpn_client_control_fifo_request_file_response(
 	const char *control_path, char *response_path_template,
 	const char *command, char *response, size_t response_capacity,
 	unsigned int open_attempts, unsigned int open_retry_delay_us,
-	unsigned int response_attempts, unsigned int response_retry_delay_us)
+	unsigned int response_attempts, unsigned int response_retry_delay_us,
+	int *request_sent_out)
 {
 	char request[PIPE_BUF + 1U];
 	struct stat temporary_stat, response_stat, current_stat;
@@ -235,10 +236,12 @@ vpn_client_control_fifo_request_file_response(
 	ssize_t bytes_read;
 	off_t seek_result;
 
+	if (request_sent_out)
+		*request_sent_out = 0;
 	if (!control_path || !control_path[0] || !response_path_template ||
 	    !command || !command[0] || !response || response_capacity < 2U ||
 	    open_attempts == 0U || response_attempts == 0U ||
-	    strchr(command, '\n') || strchr(command, '\r')) {
+	    !request_sent_out || strchr(command, '\n') || strchr(command, '\r')) {
 		errno = EINVAL;
 		return -1;
 	}
@@ -313,6 +316,8 @@ vpn_client_control_fifo_request_file_response(
 		saved_errno = errno ? errno : EIO;
 		goto cleanup;
 	}
+	/* PIPE_BUF-sized write succeeded: xl2tpd may already be applying it. */
+	*request_sent_out = 1;
 	if (close(control_fd) != 0) {
 		control_fd = -1;
 		saved_errno = errno ? errno : EIO;

@@ -4,7 +4,7 @@
 #include <errno.h>
 #include <string.h>
 
-/* The daemon may be live, but its process state could not be verified. */
+/* Shared daemon/control outcome is indeterminate; preserve its owner marker. */
 #define XL2TPD_START_STATUS_UNKNOWN (-2)
 
 /* sleep(3) returns the unslept seconds when a signal interrupts it. */

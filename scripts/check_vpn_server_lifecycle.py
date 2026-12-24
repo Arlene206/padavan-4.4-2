@@ -318,8 +318,11 @@ require("lstat(directory, &st)" in response_parent and
         "(st.st_mode & 07777) != 0700" in response_parent,
         "ACK response parent must be a no-follow, owner-private directory")
 require(refresh_function.index("xl2tpd_control_prepare_response_directory()") <
-        refresh_function.index("vpn_client_control_fifo_request_file_response("),
-        "prepare the trusted ACK directory before sending control FIFO commands")
+        refresh_function.index("vpn_client_control_fifo_request_file_response(") and
+        "&request_sent" in refresh_function and
+        "return request_sent ? XL2TPD_START_STATUS_UNKNOWN : -1;" in refresh_function and
+        "return XL2TPD_START_STATUS_UNKNOWN;" in refresh_function,
+        "uncertain live LAC updates must preserve the newly published VPNC owner marker")
 require("test_response_directory_is_private_under_sticky_tmp" in xl2tpd_control_policy_test,
         "xl2tpd policy regression must exercise the production ACK directory")
 
@@ -334,8 +337,10 @@ for token in ("vpn.example.net", "vpn;autodial=yes", "user;lns=evil",
     require(token in xl2tpd_control_policy_test,
             "xl2tpd control policy regression missing " + token)
 require("test_acknowledged_response(fifo, dir, 1)" in xl2tpd_control_fifo_test and
-        "test_acknowledged_response(fifo, dir, 0)" in xl2tpd_control_fifo_test,
-        "control FIFO test must cover success response and bounded timeout")
+        "test_acknowledged_response(fifo, dir, 0)" in xl2tpd_control_fifo_test and
+        "request_sent == 1" in xl2tpd_control_fifo_test and
+        "test_request_not_sent_before_fifo_open" in xl2tpd_control_fifo_test,
+        "control FIFO tests must distinguish ACK, timeout-after-send, and pre-send failure")
 require("xl2tpd live VPNC LAC control policy regression" in workflow and
         "trunk/user/rc/src/tests/xl2tpd_control_policy.c" in workflow,
         "VPN workflow must run live LAC policy tests and watch its source paths")

@@ -106,7 +106,7 @@ static int
 test_acknowledged_response(const char *fifo, const char *dir, int send_response)
 {
 	pid_t child;
-	int status;
+	int status, request_sent;
 	char response_template[256], response[128];
 	char command[] = "a VPNC pppoptfile=/tmp/ppp/options.vpnc;autodial=no";
 	CHECK(path_join(response_template, sizeof(response_template),
@@ -155,13 +155,15 @@ test_acknowledged_response(const char *fifo, const char *dir, int send_response)
 	if (send_response) {
 		CHECK(vpn_client_control_fifo_request_file_response(
 			fifo, response_template, command, response, sizeof(response),
-			30U, 10000U, 30U, 1000U) == 0);
+			30U, 10000U, 30U, 1000U, &request_sent) == 0);
+		CHECK(request_sent == 1);
 		CHECK(strcmp(response, "00 OK\n") == 0);
 	} else {
 		CHECK(vpn_client_control_fifo_request_file_response(
 			fifo, response_template, command, response, sizeof(response),
-			30U, 10000U, 2U, 1000U) < 0);
+			30U, 10000U, 2U, 1000U, &request_sent) < 0);
 		CHECK(errno == ETIMEDOUT);
+		CHECK(request_sent == 1);
 	}
 	CHECK(access(response_template, F_OK) < 0 && errno == ENOENT);
 	CHECK(waitpid(child, &status, 0) == child);
@@ -170,10 +172,30 @@ test_acknowledged_response(const char *fifo, const char *dir, int send_response)
 }
 
 static int
+test_request_not_sent_before_fifo_open(const char *dir)
+{
+	char response_template[256], response[64];
+	int request_sent = 1;
+
+	CHECK(path_join(response_template, sizeof(response_template),
+			dir, "not-sent-XXXXXX") == 0);
+	CHECK(vpn_client_control_fifo_request_file_response(
+		"/missing/control/fifo", response_template, "c VPNC",
+		response, sizeof(response), 1U, 0U, 1U, 0U,
+		&request_sent) < 0);
+	CHECK(errno == ENOENT);
+	CHECK(request_sent == 0);
+	CHECK(access(response_template, F_OK) < 0 && errno == ENOENT);
+	return 0;
+}
+
+
+static int
 test_untrusted_response_parent_is_rejected(const char *fifo, const char *dir)
 {
 	char response_template[256];
 	char response[64];
+	int request_sent = 1;
 
 	CHECK(path_join(response_template, sizeof(response_template),
 			dir, "untrusted-XXXXXX") == 0);
@@ -181,8 +203,9 @@ test_untrusted_response_parent_is_rejected(const char *fifo, const char *dir)
 	errno = 0;
 	CHECK(vpn_client_control_fifo_request_file_response(
 		fifo, response_template, "c VPNC", response, sizeof(response),
-		1U, 0U, 1U, 0U) < 0);
+		1U, 0U, 1U, 0U, &request_sent) < 0);
 	CHECK(errno == EPERM);
+	CHECK(request_sent == 0);
 	CHECK(access(response_template, F_OK) < 0 && errno == ENOENT);
 	CHECK(chmod(dir, 0700) == 0);
 	return 0;
@@ -390,6 +413,7 @@ main(void)
 	CHECK(test_acknowledged_response(fifo, dir, 1) == 0);
 	CHECK(test_untrusted_response_parent_is_rejected(fifo, dir) == 0);
 	CHECK(test_acknowledged_response(fifo, dir, 0) == 0);
+	CHECK(test_request_not_sent_before_fifo_open(dir) == 0);
 	CHECK(test_atomic_fifo_write_and_bounds(fifo) == 0);
 	CHECK(test_fifo_type_and_symlink(fifo,link,regular) == 0);
 	CHECK(test_retryable_errors() == 0);

@@ -506,7 +506,7 @@ xl2tpd_refresh_vpnc_lac(const char *peer, const char *username,
 	char response_path[] = XL2TPD_CONTROL_RESPONSE_PATH_TEMPLATE;
 	char command[XL2TPD_CONTROL_COMMAND_SIZE];
 	char response[256];
-	int command_status, saved_errno;
+	int command_status, saved_errno, request_sent;
 
 	if (xl2tpd_control_build_vpnc_lac_add(
 		    command, sizeof(command), peer, username, default_route) != 0)
@@ -521,13 +521,14 @@ xl2tpd_refresh_vpnc_lac(const char *peer, const char *username,
 	}
 	if (vpn_client_control_fifo_request_file_response(
 		    XL2TPD_CONTROL_FIFO_PATH, response_path, command,
-		    response, sizeof(response), 50U, 100000U, 60U, 50000U) != 0) {
+		    response, sizeof(response), 50U, 100000U, 60U, 50000U,
+		    &request_sent) != 0) {
 		saved_errno = errno ? errno : EIO;
 		logmessage(LOGNAME,
 			   "xl2tpd live VPNC LAC update received no acknowledgement (errno=%d)",
 			   saved_errno);
 		errno = saved_errno;
-		return -1;
+		return request_sent ? XL2TPD_START_STATUS_UNKNOWN : -1;
 	}
 	if (xl2tpd_control_parse_response(response, &command_status) != 0) {
 		saved_errno = errno ? errno : EPROTO;
@@ -535,7 +536,7 @@ xl2tpd_refresh_vpnc_lac(const char *peer, const char *username,
 			   "xl2tpd live VPNC LAC update returned malformed acknowledgement (errno=%d)",
 			   saved_errno);
 		errno = saved_errno;
-		return -1;
+		return XL2TPD_START_STATUS_UNKNOWN;
 	}
 	saved_errno = xl2tpd_control_response_errno(command_status);
 	if (saved_errno != 0) {
@@ -554,7 +555,7 @@ safe_start_xl2tpd_locked(void)
 	struct xl2tpd_config_writer_context writer_context;
 	int unit, wan_proto;
 	int use_vpn_server, use_wan_lac, use_vpnc;
-	int saved_errno, scan_error, presence_status, launch_status;
+	int saved_errno, scan_error, presence_status, launch_status, refresh_status;
 	int wan_value_status, config_status, marker_status;
 	int vpnc_marker_active = 0;
 	int vpnc_marker_published = 0, vpnc_marker_rollback_status;
@@ -787,16 +788,20 @@ safe_start_xl2tpd_locked(void)
 	} else {
 		presence_status = xl2tpd_start_policy_completion_result(
 			presence_status, launch_status);
-		if (presence_status == 1 && use_vpnc &&
-		    xl2tpd_refresh_vpnc_lac(
-			    writer_context.vpnc_peer, writer_context.vpnc_user,
-			    writer_context.vpnc_default_route) != 0) {
-			saved_errno = errno ? errno : EIO;
-			logmessage(LOGNAME,
-				   "cannot synchronize live xl2tpd VPNC LAC configuration (status=%d)",
-				   saved_errno);
-			presence_status = -1;
-			errno = saved_errno;
+		if (presence_status == 1 && use_vpnc) {
+			refresh_status = xl2tpd_refresh_vpnc_lac(
+				writer_context.vpnc_peer, writer_context.vpnc_user,
+				writer_context.vpnc_default_route);
+			if (refresh_status != 0) {
+				saved_errno = errno ? errno : EIO;
+				logmessage(LOGNAME,
+					   "cannot synchronize live xl2tpd VPNC LAC configuration (errno=%d, request-outcome=%s)",
+					   saved_errno,
+					   refresh_status == XL2TPD_START_STATUS_UNKNOWN ?
+					   "unknown" : "not-sent-or-rejected");
+				presence_status = refresh_status;
+				errno = saved_errno;
+			}
 		}
 	}
 	if (presence_status < 0) {

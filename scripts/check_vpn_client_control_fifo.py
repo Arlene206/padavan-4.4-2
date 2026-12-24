@@ -77,6 +77,12 @@ assert "O_NOFOLLOW" in response_request
 assert "response_stat.st_ino != temporary_stat.st_ino" in response_request
 assert "current_stat.st_ino != temporary_stat.st_ino" in response_request
 assert "ETIMEDOUT" in response_request and "unlink(response_path_template)" in response_request
+assert "!request_sent_out" in response_request
+assert "*request_sent_out = 0;" in response_request
+assert "*request_sent_out = 1;" in response_request
+assert response_request.index("vpn_client_control_fifo_write_fd(") < response_request.index("*request_sent_out = 1;")
+assert "request_sent == 1" in test and "request_sent == 0" in test
+assert "test_request_not_sent_before_fifo_open" in test
 
 for marker in ("test_orphaned_fifo_open_is_nonblocking",
                "test_delayed_reader_startup",
@@ -84,6 +90,7 @@ for marker in ("test_orphaned_fifo_open_is_nonblocking",
                "test_epipe_does_not_kill_process",
                "test_preexisting_sigpipe_is_preserved",
                "test_acknowledged_response",
+               "test_request_not_sent_before_fifo_open",
                "test_untrusted_response_parent_is_rejected",
                "test_atomic_fifo_write_and_bounds"):
     assert marker in test, "missing FIFO regression: " + marker
