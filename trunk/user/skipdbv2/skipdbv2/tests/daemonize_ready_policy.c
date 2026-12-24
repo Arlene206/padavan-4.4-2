@@ -122,7 +122,6 @@ test_eof_and_partial_eof_fail_closed(void)
     reset_channel();
     assert(skipd_daemon_send_message(7, 0, 0, fake_send) == 0);
     channel.length = sizeof(struct skipd_daemon_message) - 1U;
-    channel.recv_eof = 1;
     errno = 0;
     assert(skipd_daemon_receive_message(
         7, &status, &error_number, fake_recv) == -1);
