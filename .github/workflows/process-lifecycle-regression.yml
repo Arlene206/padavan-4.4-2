@@ -1152,9 +1152,9 @@ jobs:
             trunk/user/shared/src/process_inventory.c \
             trunk/user/shared/src/process_pidfile.c \
             trunk/user/shared/src/tests/process_pidfile.c \
-            -o "$RUNNER_TEMP/process-pidfile-regression"
+            -o "$RUNNER_TEMP/pidfile-test"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
-            "$RUNNER_TEMP/process-pidfile-regression"
+            "$RUNNER_TEMP/pidfile-test"
       - name: Compile and run sysfs WAN counter path and decimal parser regression
         run: |
           set -eu
