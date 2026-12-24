@@ -1836,47 +1836,29 @@ firmware_update_snapshot_usb_printer_service(
 	struct firmware_update_service_snapshot *snapshot)
 {
 #if defined(USE_USB_SUPPORT)
-	static const char *const process_names[] = {
-#if defined(SRV_U2EC)
-		"u2ec",
-#endif
-#if defined(SRV_LPRD)
-		"lpd",
-#endif
-		"p910nd",
-		"p9100d", "p9101d", "p9102d", "p9103d", "p9104d",
-		"p9105d", "p9106d", "p9107d", "p9108d", "p9109d"
-	};
-	enum process_presence members[
-		sizeof(process_names) / sizeof(process_names[0])];
 	enum process_presence presence;
-	size_t i;
-	int daemon_running, presence_status, scan_error, record_status;
+	int presence_status, record_status;
 
 	if (!snapshot) {
 		errno = EINVAL;
 		return -1;
 	}
-	for (i = 0; i < sizeof(process_names) / sizeof(process_names[0]); i++) {
-		presence_status = usb_printer_daemon_presence_status(
-			process_names[i], &daemon_running);
-		if (presence_status != 0) {
-			members[i] = PROCESS_PRESENCE_UNKNOWN;
-			scan_error = presence_status;
-			(void)firmware_update_service_snapshot_record(
-				snapshot, FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
-				PROCESS_PRESENCE_UNKNOWN);
-			errno = scan_error;
-			logmessage(LOGNAME,
-				   "firmware update aborted: cannot snapshot USB printer daemon %s (errno=%d)",
-				   process_names[i], scan_error);
-			return -1;
-		}
-		members[i] = daemon_running ?
-			PROCESS_PRESENCE_RUNNING : PROCESS_PRESENCE_ABSENT;
+	/*
+	 * The exported helper holds the printer lifecycle lock across the full
+	 * executable-bound group scan, so concurrent hotplug cannot produce a
+	 * mixed pre-update service snapshot.
+	 */
+	presence_status = usb_printer_daemon_group_presence_status(&presence);
+	if (presence_status != 0) {
+		(void)firmware_update_service_snapshot_record(
+			snapshot, FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
+			PROCESS_PRESENCE_UNKNOWN);
+		errno = presence_status;
+		logmessage(LOGNAME,
+			   "firmware update aborted: cannot snapshot USB printer daemon group (errno=%d)",
+			   presence_status);
+		return -1;
 	}
-	presence = firmware_update_service_group_snapshot_presence(
-		members, sizeof(members) / sizeof(members[0]));
 	record_status = firmware_update_service_snapshot_record(
 		snapshot, FIRMWARE_UPDATE_SERVICE_USB_PRINTER, presence);
 	if (record_status != 0) {
@@ -2608,22 +2590,10 @@ firmware_update_restore_usb_printer_service(
 {
 	int status;
 #if defined(USE_USB_SUPPORT)
-	static const char *const process_names[] = {
-#if defined(SRV_U2EC)
-		"u2ec",
-#endif
-#if defined(SRV_LPRD)
-		"lpd",
-#endif
-		"p910nd", "p9100d", "p9101d", "p9102d", "p9103d",
-		"p9104d", "p9105d", "p9106d", "p9107d", "p9108d", "p9109d"
-	};
-	enum process_presence members[
-		sizeof(process_names) / sizeof(process_names[0])];
 	enum process_presence device_presence, daemon_presence;
 	char dev_lp[16];
 	size_t i;
-	int daemon_running, device_exists, device_status;
+	int device_exists, device_status;
 	int presence_status, scan_error = 0, restore_status;
 #endif
 
@@ -2662,20 +2632,12 @@ firmware_update_restore_usb_printer_service(
 
 	daemon_presence = PROCESS_PRESENCE_ABSENT;
 	if (device_presence == PROCESS_PRESENCE_RUNNING) {
-		for (i = 0; i < sizeof(members) / sizeof(members[0]); i++)
-			members[i] = PROCESS_PRESENCE_UNKNOWN;
-		for (i = 0; i < sizeof(process_names) / sizeof(process_names[0]); i++) {
-			presence_status = usb_printer_daemon_presence_status(
-				process_names[i], &daemon_running);
-			if (presence_status != 0) {
-				scan_error = presence_status;
-				break;
-			}
-			members[i] = daemon_running ?
-				PROCESS_PRESENCE_RUNNING : PROCESS_PRESENCE_ABSENT;
+		presence_status =
+			usb_printer_daemon_group_presence_status(&daemon_presence);
+		if (presence_status != 0) {
+			scan_error = presence_status;
+			daemon_presence = PROCESS_PRESENCE_UNKNOWN;
 		}
-		daemon_presence = firmware_update_service_group_snapshot_presence(
-			members, sizeof(members) / sizeof(members[0]));
 	}
 
 	restore_status = firmware_update_usb_printer_restore_postcondition_status(

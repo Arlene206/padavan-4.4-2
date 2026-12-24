@@ -400,11 +400,17 @@ assert "usb_printer_daemon_scan(" in usb_presence
 assert "PROCESS_PRESENCE_RUNNING" in usb_presence
 assert "PROCESS_PRESENCE_ABSENT" in usb_presence
 assert "scan_error" in usb_presence
-assert "usb_printer_daemon_presence_status" in rc_header
+usb_group_presence = block(usb_source, "usb_printer_daemon_group_presence_status(")
+assert "usb_printer_lifecycle_lock_acquire()" in usb_group_presence
+assert "usb_printer_daemon_presence_status(" in usb_group_presence
+assert "usb_printer_lifecycle_finish(" in usb_group_presence
+assert usb_group_presence.index("usb_printer_lifecycle_lock_acquire()") < usb_group_presence.index("usb_printer_daemon_presence_status(") < usb_group_presence.index("usb_printer_lifecycle_finish(")
+assert "usb_printer_daemon_group_presence_status" in rc_header
 usb_printer_snapshot = block(rc_source, "firmware_update_snapshot_usb_printer_service(")
 usb_printer_restore = block(rc_source, "firmware_update_restore_usb_printer_service(")
 for printer_state_check in (usb_printer_snapshot, usb_printer_restore):
-    assert "usb_printer_daemon_presence_status(" in printer_state_check
+    assert "usb_printer_daemon_group_presence_status(" in printer_state_check
+    assert "usb_printer_daemon_presence_status(" not in printer_state_check
     assert "process_inventory_scan(" not in printer_state_check
     assert "PROCESS_PRESENCE_UNKNOWN" in printer_state_check
 

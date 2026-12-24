@@ -1064,6 +1064,54 @@ usb_printer_lifecycle_finish(int lock_fd, int operation_status)
 	return 0;
 }
 
+static int
+usb_printer_daemon_group_presence_status(enum process_presence *presence_out)
+{
+	static const char *const process_names[] = {
+#if defined(SRV_U2EC)
+		"u2ec",
+#endif
+#if defined(SRV_LPRD)
+		"lpd",
+#endif
+		"p910nd",
+		"p9100d", "p9101d", "p9102d", "p9103d", "p9104d",
+		"p9105d", "p9106d", "p9107d", "p9108d", "p9109d"
+	};
+	int lock_fd, daemon_running, status, any_running = 0;
+	size_t i;
+
+	if (!presence_out) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*presence_out = PROCESS_PRESENCE_UNKNOWN;
+	lock_fd = usb_printer_lifecycle_lock_acquire();
+	if (lock_fd < 0)
+		return errno > 0 ? errno : EIO;
+
+	/*
+	 * Snapshot every member under the same lifecycle lock as hotplug and
+	 * firmware rollback start/stop transactions. Otherwise a scan could
+	 * observe the group halfway through a concurrent stop or restart.
+	 */
+	status = 0;
+	for (i = 0; i < sizeof(process_names) / sizeof(process_names[0]); i++) {
+		status = usb_printer_daemon_presence_status(
+			process_names[i], &daemon_running);
+		if (status != 0)
+			break;
+		if (daemon_running)
+			any_running = 1;
+	}
+	if (status == 0)
+		*presence_out = any_running ?
+			PROCESS_PRESENCE_RUNNING : PROCESS_PRESENCE_ABSENT;
+
+	return usb_printer_lifecycle_finish(lock_fd, status);
+}
+
+
 int
 stop_usb_printer_spoolers(void)
 {
