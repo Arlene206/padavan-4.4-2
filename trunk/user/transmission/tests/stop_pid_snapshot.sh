@@ -28,8 +28,20 @@ TEST_EXE_REUSE_ON_STAT=0
 TEST_FULL_SCAN_REUSE_ON_STAT=0
 TEST_FULL_SCAN_NONMATCH_ON_STAT=0
 TEST_TERM_STUCK=0; TEST_SIGNAL_FAILURE=0
-logger() { :; }
+logger() {
+  :
+}
 sleep() { :; }
+
+# The firmware image has hexdump but deliberately does not ship od. Keep the
+# production path honest while using host coreutils only to implement the test
+# double's byte-to-hex output.
+od() { return 127; }
+hexdump() {
+  [ "$#" -eq 4 ] && [ "$1" = "-v" ] && [ "$2" = "-e" ] &&
+    [ "$3" = '1/1 "%02x"' ] || return 2
+  /usr/bin/od -A n -v -t x1 "$4"
+}
 stat() {
   if [ "${TEST_FULL_SCAN_REUSE_ON_STAT:-0}" = 1 ] &&
      [ "${4:-}" = "$TRANSMISSION_PROC_ROOT/124/exe" ] &&

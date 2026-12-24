@@ -292,7 +292,9 @@ transmission_process_cmdline_matches()
 		[ -d "$transmission_cmdline_dir" ] && return 2
 		return 1
 	}
-	transmission_cmdline_dump=$(od -A n -v -t x1 "$transmission_cmdline_path" 2>/dev/null) || {
+	# Use the BusyBox hexdump applet shipped by the firmware. The image does
+	# not include the separate od applet used on the host during development.
+	transmission_cmdline_dump=$(hexdump -v -e '1/1 "%02x"' "$transmission_cmdline_path" 2>/dev/null) || {
 		[ -d "$transmission_cmdline_dir" ] && return 2
 		return 1
 	}
