@@ -1,3 +1,15 @@
+## 2026-12-24 — Harden PPPD, rp-l2tp and ebtables child ownership
+
+- PPPD UUCP stale-device lock removal/publication is now serialized by a validated persistent sidecar flock guard. This closes the race where a second process could unlink a replacement lock after acting on an earlier stale-PID read. LOCKLIB remains unchanged. Source commit: `c4881a8bb2de1041cea8fbc8addc25fe4b302b42`.
+- rp-l2tp now terminates and synchronously reaps the exact pppd child if event-loop exit registration fails, before PTY/session cleanup. Source commit: `e3196cf38ff9da20dd903f67f3b643b9012c1d0b`; a checker-only follow-up corrected the ESRCH assertion at `33ccfa88a9a43ac0d0808d26acd21be36ce69f95`. Focused Actions run `51567355521` passed; XY-C1 run `51567189518` passed for the earlier rp-l2tp source SHA.
+- ebtables no longer uses process-wide `wait(NULL)` for modprobe. It captures the exact child PID, retries EINTR, checks successful exit, and uses `_exit(127)` for exec failure. GNU89 Werror ASan/UBSan regression added. Source commit: `9144a3ce37f7da074193dd1412d13835dd3b968b`.
+- Added CI coverage that builds and executes the packaged static ebtables binary. Its first run `51569874490` exposed the existing commented-out `<netinet/ether.h>` include in `useful_functions.c`; this was corrected in `ae0db079d67282e9855968df23be513cbdcd25c6`. The exact-SHA ebtables workflow `51570109552` now passes the policy test, static package build, binary `--version`, and production source checker.
+- Exact current-source companion Actions: process inventory `51570109493`, HTTPD security `51570109564`, workflow-size guard `51570109555`, AI handoff contract `51570109540`, and NVRAM transaction audit `51570109480` all PASS.
+- Focused review of LPRng wait/reap order, vsftpd ptrace/wait cleanup, Lua nixio, and 802.1x startup handling found no additional actionable source defect. Do not repeat these audits absent new evidence.
+- Verification boundary: the ebtables static executable built and ran on the Actions host. XY-C1 passed for the earlier rp-l2tp input only; no current-SHA firmware build or physical-router validation is claimed. Main parent before this documentation update: `ae0db079d67282e9855968df23be513cbdcd25c6`.
+
+---
+
 ## 2026-12-24 — Serialize PPPD stale device lock removal
 
 - The Linux PPPD UUCP lock path read a stale PID and later unlinked the pathname without inter-process serialization. Two PPPD instances could both observe the same dead owner; after one recreated the lock for a live session, the second could unlink that replacement based on its old read and create another. Both PPPD instances could then believe they owned the same serial device.
