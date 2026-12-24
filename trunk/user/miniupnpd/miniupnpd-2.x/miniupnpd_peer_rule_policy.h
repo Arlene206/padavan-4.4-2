@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <netinet/in.h>
+#include <arpa/inet.h>
 
 /* Addresses are network byte order; ports are host byte order. */
 struct miniupnpd_peer_rule_key {
@@ -15,6 +16,41 @@ struct miniupnpd_peer_rule_key {
 	uint16_t rport;
 	uint8_t proto;
 };
+
+/*
+ * Firewall PEER rules are exact IPv4 tuples. Reject unspecified, loopback,
+ * multicast, broadcast and reserved addresses, while retaining private and
+ * link-local unicast endpoints used by local/routed peers.
+ */
+static inline int
+miniupnpd_peer_rule_ipv4_address_is_usable(uint32_t address)
+{
+	uint32_t host_address = ntohl(address);
+
+	if ((host_address & 0xff000000U) == 0x00000000U ||
+	    (host_address & 0xff000000U) == 0x7f000000U ||
+	    IN_MULTICAST(host_address) ||
+	    host_address == INADDR_BROADCAST ||
+	    (host_address & 0xf0000000U) == 0xf0000000U)
+		return 0;
+	return 1;
+}
+
+/*
+ * This is the final backend boundary: no caller may publish a broad or
+ * wildcard PEER rule, even if it bypasses PCP request validation.
+ */
+static inline int
+miniupnpd_peer_rule_key_is_usable(
+	const struct miniupnpd_peer_rule_key *key)
+{
+	return key != NULL &&
+	       (key->proto == IPPROTO_TCP || key->proto == IPPROTO_UDP) &&
+	       key->eport != 0 && key->iport != 0 && key->rport != 0 &&
+	       miniupnpd_peer_rule_ipv4_address_is_usable(key->eaddr) &&
+	       miniupnpd_peer_rule_ipv4_address_is_usable(key->iaddr) &&
+	       miniupnpd_peer_rule_ipv4_address_is_usable(key->rhost);
+}
 
 static inline int
 miniupnpd_peer_rule_key_equal(

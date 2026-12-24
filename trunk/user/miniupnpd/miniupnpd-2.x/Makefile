@@ -261,7 +261,7 @@ config.h:	genconfig.sh VERSION
 	./genconfig.sh $(CONFIG_OPTIONS)
 
 # Rebuild PCP PEER when its optional endpoint policy header changes.
-pcpserver.o: pcp_peer_endpoint_policy.h
+pcpserver.o: pcp_peer_endpoint_policy.h miniupnpd_peer_rule_policy.h
 
 .SUFFIXES:	.o .c
 .c.o:

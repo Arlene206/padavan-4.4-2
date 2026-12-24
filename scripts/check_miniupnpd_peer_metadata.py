@@ -81,6 +81,8 @@ ipt_add = function_body(ipt, "add_peer_redirect_rule2")
 assert "miniupnpd_peer_metadata_prepare" in ipt_add
 assert "miniupnpd_peer_metadata_publish" in ipt_add
 assert "inet_aton" in ipt_add
+assert "miniupnpd_peer_rule_key_is_usable(&peer_key)" in ipt_add
+assert ipt_add.index("miniupnpd_peer_rule_key_is_usable(&peer_key)") < ipt_add.index("miniupnpd_peer_metadata_prepare(&peer_key")
 assert "prepare_redirect_desc" not in ipt_add
 assert "publish_redirect_desc" not in ipt_add
 
@@ -99,6 +101,8 @@ assert "miniupnpd_peer_metadata_remove" in ipt_compat_delete
 nft_add = function_body(nft, "add_peer_redirect_rule2")
 assert "miniupnpd_peer_metadata_prepare" in nft_add
 assert "miniupnpd_peer_metadata_publish" in nft_add
+assert "miniupnpd_peer_rule_key_is_usable(&peer_key)" in nft_add
+assert nft_add.index("miniupnpd_peer_rule_key_is_usable(&peer_key)") < nft_add.index("miniupnpd_peer_metadata_prepare(&peer_key")
 assert "miniupnpd_nft_timestamp_prepare" not in nft_add
 
 nft_get = function_body(nft, "get_peer_rule_by_index")
@@ -141,7 +145,20 @@ assert "peer_index++;" in nft_get
 assert "if (index == peer_index)" in nft_get
 
 assert "miniupnpd_peer_rule_is_exact_snat" in rule_policy
+assert "miniupnpd_peer_rule_key_is_usable" in rule_policy
+endpoint_policy = (BASE / "pcp_peer_endpoint_policy.h").read_text()
+assert "miniupnpd_peer_rule_ipv4_address_is_usable(address)" in endpoint_policy
 policy_test = (BASE / "tests/miniupnpd_peer_rule_policy_test.c").read_text()
+assert "test_peer_rule_key_validation" in policy_test
+
+for makefile_name in ("Makefile", "Makefile.linux", "Makefile.linux_nft"):
+    makefile = (BASE / makefile_name).read_text()
+    pcp_dependencies = "\n".join(
+        line for line in makefile.splitlines() if line.startswith("pcpserver.o:")
+    )
+    assert "pcp_peer_endpoint_policy.h" in pcp_dependencies, makefile_name
+    assert "miniupnpd_peer_rule_policy.h" in pcp_dependencies, makefile_name
+
 assert "test_exact_snat_peer_candidates" in policy_test
 
 push_paths, pr_paths = workflow.split("  pull_request:", 1)

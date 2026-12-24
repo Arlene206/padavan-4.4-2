@@ -46,6 +46,60 @@ test_exact_snat_peer_candidates(void)
 		0, 0, 0, 0, 0));
 }
 
+static void
+test_peer_rule_key_validation(void)
+{
+	static const char *invalid_addresses[] = {
+		"0.0.0.0", "0.1.2.3", "127.0.0.1", "224.0.0.1",
+		"255.255.255.255", "240.0.0.1"
+	};
+	struct miniupnpd_peer_rule_key key;
+	struct in_addr address;
+	unsigned int i;
+
+	for (i = 0; i < sizeof(invalid_addresses) / sizeof(invalid_addresses[0]); i++) {
+		assert(inet_aton(invalid_addresses[i], &address) == 1);
+		assert(!miniupnpd_peer_rule_ipv4_address_is_usable(address.s_addr));
+	}
+	assert(miniupnpd_peer_rule_ipv4_address_is_usable(inet_addr("10.0.0.1")));
+	assert(miniupnpd_peer_rule_ipv4_address_is_usable(inet_addr("169.254.1.1")));
+	assert(miniupnpd_peer_rule_ipv4_address_is_usable(inet_addr("192.168.1.2")));
+
+	key.eaddr = inet_addr("198.51.100.1");
+	key.iaddr = inet_addr("192.168.1.2");
+	key.rhost = inet_addr("203.0.113.2");
+	key.eport = 45000;
+	key.iport = 32000;
+	key.rport = 443;
+	key.proto = IPPROTO_TCP;
+	assert(miniupnpd_peer_rule_key_is_usable(&key));
+	key.proto = IPPROTO_UDP;
+	assert(miniupnpd_peer_rule_key_is_usable(&key));
+
+	key.eaddr = INADDR_ANY;
+	assert(!miniupnpd_peer_rule_key_is_usable(&key));
+	key.eaddr = inet_addr("198.51.100.1");
+	key.iaddr = INADDR_ANY;
+	assert(!miniupnpd_peer_rule_key_is_usable(&key));
+	key.iaddr = inet_addr("192.168.1.2");
+	key.rhost = inet_addr("127.0.0.1");
+	assert(!miniupnpd_peer_rule_key_is_usable(&key));
+	key.rhost = inet_addr("203.0.113.2");
+
+	key.eport = 0;
+	assert(!miniupnpd_peer_rule_key_is_usable(&key));
+	key.eport = 45000;
+	key.iport = 0;
+	assert(!miniupnpd_peer_rule_key_is_usable(&key));
+	key.iport = 32000;
+	key.rport = 0;
+	assert(!miniupnpd_peer_rule_key_is_usable(&key));
+	key.rport = 443;
+	key.proto = IPPROTO_ICMP;
+	assert(!miniupnpd_peer_rule_key_is_usable(&key));
+	assert(!miniupnpd_peer_rule_key_is_usable(NULL));
+}
+
 int
 main(void)
 {
@@ -79,6 +133,7 @@ main(void)
 	assert(!miniupnpd_peer_rule_key_equal(NULL, &first));
 	assert(!miniupnpd_peer_rule_key_equal(&first, NULL));
 
+	test_peer_rule_key_validation();
 	test_exact_snat_peer_candidates();
 	puts("MiniUPnP PCP PEER full-tuple identity and exact SNAT enumeration policy: PASS");
 	return 0;

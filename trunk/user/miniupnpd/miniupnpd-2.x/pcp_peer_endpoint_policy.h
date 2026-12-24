@@ -7,6 +7,8 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 
+#include "miniupnpd_peer_rule_policy.h"
+
 /*
  * RFC 6887 section 12.1.1: PEER implicitly requests the suggested external
  * endpoint exactly. MAP has the same behavior only with PREFER_FAILURE.
@@ -28,23 +30,13 @@ miniupnpd_pcp_peer_external_port_mismatch(uint16_t suggested_port,
 
 
 /*
- * RFC 6887 section 12.3 recommends applying the same destination validation
- * to PEER-created mappings as to implicit outbound mappings. These addresses
- * cannot represent a usable unicast remote endpoint for the IPv4 NAT backend.
- * Keep private and link-local unicast addresses usable for routed/local peers.
+ * Keep the PCP request gate and direct firewall backend API on the same
+ * IPv4 tuple policy. Private and link-local unicast endpoints remain valid.
  */
 static inline int
 miniupnpd_pcp_peer_ipv4_address_is_usable(uint32_t address)
 {
-	uint32_t host_address = ntohl(address);
-
-	if ((host_address & 0xff000000U) == 0x00000000U || /* this network */
-	    ((host_address & 0xff000000U) == 0x7f000000U) ||
-	    IN_MULTICAST(host_address) ||
-	    host_address == INADDR_BROADCAST ||
-	    (host_address & 0xf0000000U) == 0xf0000000U) /* reserved class E */
-		return 0;
-	return 1;
+	return miniupnpd_peer_rule_ipv4_address_is_usable(address);
 }
 
 /*

@@ -352,6 +352,10 @@ add_peer_redirect_rule2(const char * ifname,
 	peer_key.iport = iport;
 	peer_key.rport = rport;
 	peer_key.proto = (uint8_t)proto;
+	if (!miniupnpd_peer_rule_key_is_usable(&peer_key)) {
+		errno = EINVAL;
+		return -1;
+	}
 	metadata = miniupnpd_peer_metadata_prepare(&peer_key, desc, timestamp);
 	if (metadata == NULL)
 		return -1;
