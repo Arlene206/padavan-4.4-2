@@ -49,7 +49,7 @@ for forbidden in (
 peer_delete_start = BACKEND.index(
     "delete_peer_redirect_rule_ex(const struct miniupnpd_peer_rule_key *peer_key)"
 )
-peer_delete_end = BACKEND.index("\\nint\\ndelete_redirect_and_filter_rules(", peer_delete_start)
+peer_delete_end = BACKEND.index("\nint\ndelete_redirect_and_filter_rules(", peer_delete_start)
 peer_delete_body = BACKEND[peer_delete_start:peer_delete_end]
 for field in ("eaddr", "iaddr", "rhost", "eport", "iport", "rport", "proto"):
     assert "peer_rule->" + field in peer_delete_body, field
