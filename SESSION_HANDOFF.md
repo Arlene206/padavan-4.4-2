@@ -1,5 +1,16 @@
 # Padavan 4.4 — Session Handoff
 
+## 2026-12-23 session continuation
+
+- Current main before this handoff update: `51af74c65e9f85752f6487aff233b4109d100260` (`fix(ci): repair storage hotplug workflow indentation`). Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not move it.
+- Atomic source commits completed earlier in this thread: MiniUPnP reload signal accounting `5b097371745b7640ca83ee35d7bd43b4903ad72a`; Inadyn reload signal accounting `6e1d2265c5528c25c8e9010d49c53f0e7aadafe7`; OpenVPN role-aware missing-writepid recovery `5f5924e72fa2d92ad87a38706ea22fa23ad12e7e`, refined through `f57f1ee8c445001171e8e78290cd786976e9401a); Optware unmount fail-closed guard `c7326e671dc0e367f864bd34cf4813d5b8345ba9`; Optware service stop hooks and long-name process identity `b5d750ac98f65dba923ed09750d13f8720a651b5`.
+- The remaining concrete issue is K95aria2/K95transmission reload: their name-wide HUP path does not prove that any captured daemon accepted the signal. First task is to finish the identity-bound HUP helper, hook regression, and exact-SHA Actions validation; do not repeat the already completed stop-hook work.
+- Exact-SHA workflow results on current main: AI handoff documentation contract #51542321002: SUCCESS; USB storage hotplug stability regression #51542321078: IN_PROGRESS; Validate storage hotplug workflow syntax #51542320989: SUCCESS; GitHub Actions Workflow File Size Guard #51542320960: SUCCESS; HTTPD Authentication and Security Regression #51542321035: SUCCESS.
+- Earlier Optware stop commit `b5d750ac98f65dba923ed09750d13f8720a651b5` Actions run `51540491808`: SUCCESS (Process inventory and lifecycle fail-closed regression, head `b5d750ac98f65dba923ed09750d13f8720a651b5`). Optware unmount commit `c7326e671dc0e367f864bd34cf4813d5b8345ba9`: XY-C1 Firmware Validation #51539222851: SUCCESS; Process lifecycle inventory - c7326e671dc0e367f864bd34cf4813d5b8345ba9 #51539222950: SUCCESS; HTTPD Authentication and Security Regression #51539222986: SUCCESS; USB storage hotplug stability regression #51539222936: SUCCESS; Process inventory and lifecycle fail-closed regression #51539223017: SUCCESS.
+- OpenVPN XY-C1 run `51537754026`: SUCCESS (head `f57f1ee8c445001171e8e78290cd786976e9401a`; validates the earlier OpenVPN source checkpoint only). No physical-router L4 validation is claimed.
+- Next action: inspect any failed exact-SHA jobs from the current main workflows and fix their source/test contracts. If all are passing, continue auditing unreviewed process-control callers; do not repeat MiniUPnP, Inadyn, OpenVPN role-aware PID-file, Optware unmount/stop, Networkmap, DNSMasq, Samba, Watchdog rollback, or VPN lifecycle audits.
+
+
 ## Latest verified checkpoint — 2026-12-24
 
 - Active repository: `Arlene206/padavan-4.4-2`; current main: `2b1347f5a0a9d308587c4c027b7ba0755ae76d56` (workflow-contract follow-up); current OpenVPN production/test checkpoint: `f57f1ee8c445001171e8e78290cd786976e9401a`. This session added MiniUPnP `5b097371745b7640ca83ee35d7bd43b4903ad72a`, Inadyn `6e1d2265c5528c25c8e9010d49c53f0e7aadafe7`, and OpenVPN role-aware PID-file authority fixes through `f57f1ee8c445001171e8e78290cd786976e9401a`.
