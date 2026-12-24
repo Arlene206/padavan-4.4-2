@@ -625,6 +625,10 @@ test_process_pidfile_identity_set(const char *argv0)
 	errno = EINTR;
 	state = process_pidfile_read_identity_set(
 		pidfile_paths, 2, process_name, &scan_error);
+	if (state != PROCESS_PRESENCE_RUNNING)
+		fprintf(stderr,
+			"PID identity set diagnostic: pid=%ld name=%s state=%d error=%d errno=%d\n",
+			(long)getpid(), process_name, (int)state, scan_error, errno);
 	assert(state == PROCESS_PRESENCE_RUNNING);
 	assert(scan_error == 0 && errno == 0);
 
