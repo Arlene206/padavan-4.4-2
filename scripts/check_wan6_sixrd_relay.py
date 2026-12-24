@@ -25,8 +25,13 @@ require("char ip6rd[WAN6_SIXRD_OPTION_VALUE_MAX];" in SOURCE,
         "DHCP 6rd text buffer must hold the complete maximum-length option")
 require("char *value, *values[3], *end;" in SOURCE,
         "the fixed fields must be parsed separately from the relay list")
-require("wan6_sixrd_relay_list_first_valid(" in SOURCE and
-        "value, first_relay, sizeof(first_relay), wan6_sixrd_ipv4_literal_is_valid" in SOURCE,
+PARSER_START = SOURCE.index("static int\nwan6_parse_6rd_dhcp_option(")
+PARSER_END = SOURCE.index(
+    "\nint\nwan6_sixrd_dhcp_option_changed_status(", PARSER_START
+)
+PARSER = SOURCE[PARSER_START:PARSER_END]
+require("wan6_sixrd_relay_list_first_valid(" in PARSER and
+        "value, relay4, relay4_size, wan6_sixrd_ipv4_literal_is_valid" in PARSER,
         "all relays must use strict IPv4 literal validation and the first selected")
 require("format_ipv4_literal(candidate, normalized, sizeof(normalized)) == 0" in SOURCE and
         "wan_ipv4_address_is_usable_unicast(&addr)" in SOURCE,
@@ -39,8 +44,10 @@ require('#include "../wan_ipv4_endpoint_policy.h"' in TEST and
         "wan_ipv4_literal_is_usable_unicast(address)" in TEST and
         '"224.0.0.1"' in TEST and '255.255.255.255' in TEST,
         "6rd relay regression must exercise production endpoint class validation")
-require("prefix, addr6, values[0], first_relay, &rollback_status" in SOURCE,
-        "only the validated first relay may be published")
+require("wan6_parse_6rd_dhcp_option(" in STORE and
+        "wan6_publish_6rd_snapshot(" in STORE and
+        "prefix, addr6, size4, relay4, &rollback_status" in STORE,
+        "the normalized first relay and prefix must be published together")
 
 require("length >= sizeof(candidate)" in POLICY and
         "!validate_ipv4(candidate)" in POLICY and
@@ -147,12 +154,13 @@ require('#include "wan6_sixrd_prefix_policy.h"' in ADDRESS_TEST and
         '"2001:db8::1", 0' in ADDRESS_TEST,
         "host tests must cover valid, multicast, mapping-length and global-prefix boundaries")
 
-PARSER_START = SOURCE.index("int\nstore_ip6rd_from_dhcp_status(")
-PARSER_END = SOURCE.index("\nvoid\nstore_ip6rd_from_dhcp(", PARSER_START)
-PARSER = SOURCE[PARSER_START:PARSER_END]
+STORE_START = SOURCE.index("int\nstore_ip6rd_from_dhcp_status(")
+STORE_END = SOURCE.index("\nvoid\nstore_ip6rd_from_dhcp(", STORE_START)
+STORE = SOURCE[STORE_START:STORE_END]
 PREFIX_VALIDATION = PARSER.index("wan6_sixrd_prefix_normalize_usable(")
-PREFIX_PUBLICATION = PARSER.index("wan6_publish_6rd_snapshot(")
-require(PREFIX_VALIDATION < PREFIX_PUBLICATION,
+PARSER_CALL = STORE.index("wan6_parse_6rd_dhcp_option(")
+PREFIX_PUBLICATION = STORE.index("wan6_publish_6rd_snapshot(")
+require(PREFIX_VALIDATION >= 0 and PARSER_CALL < PREFIX_PUBLICATION,
         "unusable DHCP 6rd prefixes must be rejected before replacing the last-good NVRAM tuple")
 
 print("WAN 6rd multi-border-relay and guarded rollback integration regression: PASS")
