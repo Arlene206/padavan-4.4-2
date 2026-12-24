@@ -3823,6 +3823,21 @@ assert restart_readiness_gate < samba_nmbd_restart.index(
 )
 assert restart_readiness_gate < samba_nmbd_restart.index("stop_nmbd()")
 
+# run_samba() is the storage-triggered publication path and can be reached
+# independently of router boot. It must refuse to snapshot credentials or
+# publish Samba state before br0 has been confirmed ready.
+samba_storage_start = c_function_body(storage_services, "run_samba(void)")
+storage_readiness_gate = samba_storage_start.index(
+    'samba_require_lan_interface_ready("Samba service startup")'
+)
+assert storage_readiness_gate < samba_storage_start.index(
+    "file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG)"
+)
+assert storage_readiness_gate < samba_storage_start.index(
+    "nvram_transaction_begin(&account_snapshot)"
+)
+assert "int samba_require_lan_interface_ready(const char *operation);" in rc_header
+
 samba_nvram_regression = (
     root / "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
 ).read_text()

@@ -2529,7 +2529,7 @@ samba_rollback_failed_nmbd_start(int start_errno, const char *operation)
 	errno = start_errno > 0 ? start_errno : EIO;
 }
 
-static int
+int
 samba_require_lan_interface_ready(const char *operation)
 {
 	int readiness_status;

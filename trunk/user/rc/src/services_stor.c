@@ -2424,6 +2424,8 @@ int run_samba(void)
 	}
 	if (!runtime_enabled)
 		return 0;
+	if (samba_require_lan_interface_ready("Samba service startup") != 0)
+		return -1;
 
 	/*
 	 * Serialize the complete Unix account + Samba publication transaction.
