@@ -1145,7 +1145,7 @@ samba_run_smbpasswd(const char *passdb_path, const char *username,
 		goto failed;
 
 	/*
-	 * PID 1's SIGCHLD handler drains waitpid(-1). Block it before fork so
+	 * PID 1's SIGCHLD handler drains exited children. Block it before fork so
 	 * the exact smbpasswd child cannot be consumed before our parent wait.
 	 */
 	if (sigemptyset(&child_mask) != 0 ||
