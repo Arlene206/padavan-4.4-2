@@ -10,6 +10,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PCP_SOURCE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c"
+REDIRECT_SOURCE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/upnpredirect.c"
+REDIRECT_HEADER = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/upnpredirect.h"
 
 
 def extract_function(source: str, signature: str) -> str:
@@ -994,6 +996,17 @@ int main(void)
 
 def main() -> None:
     source = PCP_SOURCE.read_text()
+    redirect_source = REDIRECT_SOURCE.read_text()
+    redirect_header = REDIRECT_HEADER.read_text()
+    redirect_api = extract_function(
+        redirect_source,
+        "int\\nupnp_get_redirection_infos_by_index(",
+    )
+    assert "unsigned int * lease_expiry" in redirect_header
+    assert "unsigned int * lease_expiry" in redirect_api
+    assert "if (lease_expiry != NULL)" in redirect_api
+    assert "*lease_expiry = 0;" in redirect_api
+    assert "*lease_expiry = timestamp;" in redirect_api
     production = extract_function(
         source,
         "static int CreatePCPMap_NAT(",

@@ -1,3 +1,11 @@
+## 2026-12-23 — Guard PCP lease-expiry API and CI path coverage
+
+- Extend the PCP MAP NAT regression to assert that the production indexed redirect API initializes the optional expiry output, returns the backend's raw timestamp, and declares the output in the public header.
+- Add `upnpredirect.h` to both push and pull-request path filters for the MiniUPnP configuration regression so a future header-only API edit cannot silently skip this test job.
+- The previous exact-SHA PCP production-function sanitizer run passed; this follow-up's exact-SHA Actions are checked after commit.
+
+---
+
 ## 2026-12-23 — Preserve PCP nonce ownership for permanent mappings
 
 - Follow-up to `83c4e02b443278bec75e430bcdcfe7f679b55770`: zero expiry alone does not make a mapping static. A permanent PCP-owned mapping still carries its `PCP ` nonce description and must reject a different nonce while allowing the matching owner to refresh it.
