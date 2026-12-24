@@ -1,3 +1,11 @@
+## 2026-12-23 — Update PCP conntrack checker for nonce-protected IPv6 MAP tests
+
+- The exact `a398156bb91a3a64be27226f0ab60af5e496be0c` MiniUPnP config and nft callback Actions reached and passed the new IPv6 firewall MAP integration step, but the final PCP PEER conntrack static checker still required the old test name `test_udp_existing_pinhole_refresh_is_preserved()`.
+- Updated that cross-runner contract to require the renamed same-nonce refresh case and the new mismatched-nonce and lookup-failure regressions. This is a checker-only correction; the production security fix and its standalone ASan/UBSan integration passed on the parent SHA.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Remove duplicate PCP IPv6 pinhole lookup
 
 - Review of the exact `4cd96c077925470dfb814cef91793cae6a29e341` diff caught a duplicated lookup introduced while converting the IPv6 firewall MAP path to retrieve the stored nonce description. The first lookup used the output buffer before initialization and the second repeated the same lookup.

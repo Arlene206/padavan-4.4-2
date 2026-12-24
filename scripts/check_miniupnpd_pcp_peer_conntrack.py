@@ -311,6 +311,8 @@ assert "#include <syslog.h>" in map_fw_runner
 assert "test_unsupported_protocol_is_reported_as_unsupported();" in map_fw_runner
 assert "test_all_protocols_wildcard_is_rejected_before_pinhole_lookup();" in map_fw_runner
 assert "test_tcp_pinhole_creation_is_preserved();" in map_fw_runner
-assert "test_udp_existing_pinhole_refresh_is_preserved();" in map_fw_runner
+assert "test_udp_existing_pinhole_refresh_requires_same_nonce();" in map_fw_runner
+assert "test_existing_pinhole_with_different_nonce_is_not_authorized();" in map_fw_runner
+assert "test_pinhole_lookup_error_does_not_create_duplicate();" in map_fw_runner
 
 print("MiniUPnP PCP PEER conntrack lookup fail-closed contract: PASS")
