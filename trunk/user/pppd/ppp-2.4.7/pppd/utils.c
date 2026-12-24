@@ -58,6 +58,7 @@
 #include "pppd.h"
 #include "fsm.h"
 #include "lcp.h"
+#include "pppd_lockfile_policy.h"
 
 static const char rcsid[] = RCSID;
 
@@ -888,7 +889,7 @@ lock(dev)
 #else /* LOCKLIB */
 
     char lock_buffer[12];
-    int fd, pid, n;
+    int fd, pid, n, guard_fd, result, saved_errno;
 
 #ifdef SVR4
     struct stat sbuf;
@@ -923,6 +924,13 @@ lock(dev)
     slprintf(lock_file, sizeof(lock_file), "%s/LCK..%s", LOCK_DIR, dev);
 #endif
 
+    guard_fd = pppd_lockfile_guard_acquire(LOCK_DIR "/.pppd-lockfile.guard");
+    if (guard_fd < 0) {
+        error("Can't acquire device lockfile guard: %m");
+        lock_file[0] = 0;
+        return -1;
+    }
+
     while ((fd = open(lock_file, O_EXCL | O_CREAT | O_RDWR, 0644)) < 0) {
 	if (errno != EEXIST) {
 	    error("Can't create lock file %s: %m", lock_file);
@@ -954,8 +962,10 @@ lock(dev)
 	lock_buffer[n] = 0;
 	pid = atoi(lock_buffer);
 #endif /* LOCK_BINARY */
-	if (pid == getpid())
-	    return 1;		/* somebody else locked it for us */
+	if (pid == getpid()) {
+	    result = 1;
+	    goto lockfile_guard_done;
+	}
 	if (pid == 0
 	    || (kill(pid, 0) == -1 && errno == ESRCH)) {
 	    if (unlink (lock_file) == 0) {
@@ -970,7 +980,8 @@ lock(dev)
 
     if (fd < 0) {
 	lock_file[0] = 0;
-	return -1;
+	result = -1;
+	goto lockfile_guard_done;
     }
 
     pid = getpid();
@@ -981,7 +992,15 @@ lock(dev)
     write(fd, &pid, sizeof (pid));
 #endif
     close(fd);
-    return 0;
+    fd = -1;
+    result = 0;
+
+lockfile_guard_done:
+    saved_errno = errno;
+    if (pppd_lockfile_guard_release(guard_fd) != 0)
+        warn("Unable to release device lockfile guard: %m");
+    errno = saved_errno;
+    return result;
 
 #endif
 }

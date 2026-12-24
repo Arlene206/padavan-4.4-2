@@ -1,3 +1,13 @@
+## 2026-12-24 — Serialize PPPD stale device lock removal
+
+- The Linux PPPD UUCP lock path read a stale PID and later unlinked the pathname without inter-process serialization. Two PPPD instances could both observe the same dead owner; after one recreated the lock for a live session, the second could unlink that replacement based on its old read and create another. Both PPPD instances could then believe they owned the same serial device.
+- Add a persistent sidecar advisory flock guard around the complete stale-read / stale-unlink / O_EXCL-create / PID-write critical section. Validate the guard as an owned regular single-link non-group/world-writable inode, reject symlink/hardlink substitution, and recheck its pathname inode after acquiring the lock. Keep LOCKLIB builds unchanged.
+- Add a real fork-based regression proving a competing process cannot enter until the guard is released, plus symlink and hardlink rejection cases. Extend the existing PPPD regression workflow and source contract.
+- Local host validation: GNU89 `-Wall -Wextra -Werror` plus ASan/UBSan regression passed on the development container. Exact-main Actions remains the CI gate. No target firmware build or physical-router validation is claimed.
+- Parent main: `432ed1c7ecdb31a9aa82e5a6c487ea2dea28c984`.
+
+---
+
 ## 2026-12-24 — Clear reaped BCrelay PID before pptpd shutdown
 
 - `pptpmanager.c` centrally reaps every child with `waitpid(-1, ..., WNOHANG)`, but BCrelay is not a connection slot. Once that child was reaped, `pptpd.c` retained its old `bcrelayfork` value and unconditionally sent SIGTERM to it after the manager returned. The PID could already have been reused by an unrelated process.
