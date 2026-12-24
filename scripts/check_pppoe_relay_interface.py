@@ -22,15 +22,18 @@ def main() -> None:
     workflow = (ROOT / ".github/workflows/wan-route-status.yml").read_text()
     xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
     relay = " ".join(function_body(net, "set_passthrough_pppoe(int is_on)").split())
-    absent_branch = relay.index("if (pppoe_relay_should_start(presence))")
-    readiness = relay.index("lan_readiness_status = lan_interface_readiness_status()")
-    readiness_gate = relay.index("rc_lan_interface_bound_services_start_allowed(lan_readiness_status)", readiness)
-    readiness_error = relay.index("lan_start_status = lan_readiness_status > 0 ?", readiness_gate)
-    read = relay.index('interface_read_status = get_wan_unit_value_copy_status( 0, "ifname",')
-    validate = relay.index("pppoe_relay_interface_snapshot_status(", read)
-    launch = relay.index('eval("/usr/sbin/pppoe-relay"', validate)
-    running_return = relay.index("if (presence == PROCESS_PRESENCE_RUNNING)", launch)
-    assert absent_branch < readiness < readiness_gate < readiness_error < read < validate < launch < running_return
+    absent_branch = " ".join(function_body(
+        relay, "if (pppoe_relay_should_start(presence))"
+    ).split())
+    readiness = absent_branch.index("lan_readiness_status = lan_interface_readiness_status()")
+    readiness_gate = absent_branch.index("rc_lan_interface_bound_services_start_allowed(lan_readiness_status)", readiness)
+    readiness_error = absent_branch.index("lan_start_status = lan_readiness_status > 0 ?", readiness_gate)
+    read = absent_branch.index('interface_read_status = get_wan_unit_value_copy_status( 0, "ifname",')
+    validate = absent_branch.index("pppoe_relay_interface_snapshot_status(", read)
+    launch = absent_branch.index('eval("/usr/sbin/pppoe-relay"', validate)
+    running_return = relay.index("if (presence == PROCESS_PRESENCE_RUNNING)", relay.index("if (pppoe_relay_should_start(presence))"))
+    assert readiness < readiness_gate < readiness_error < read < validate < launch
+    assert "if (presence == PROCESS_PRESENCE_RUNNING) return 0;" in relay[running_return:]
     assert "get_man_ifname(0)" not in relay
     assert '#include "bridge_init_policy.h"' in net
     assert "refusing PPPoE relay startup because br0 readiness is not confirmed" in relay
