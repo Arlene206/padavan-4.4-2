@@ -23,13 +23,16 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 
 ## Active task
 
-A full-daemon compiler warning exposed a real async-send state mismatch:
-- The queued packet's `struct scheduled_send.state` used anonymous enum values 1/2/3, but `sendto_schedule2()` had a second anonymous enum starting at 0/1/2.
-- When the local EAGAIN/EWOULDBLOCK and EINTR states were copied to the queued struct, `get_sendto_fds()` and `try_sendto()` interpreted the values as different states, damaging retry behavior.
-- This commit uses one named `enum miniupnpd_asyncsendto_state` for both producer and queued entry, preserves values 1/2/3, adds a C runtime/type regression and a source contract, and wires it into the MiniUPnP workflow.
-- Both Linux backend Makefiles now declare the policy header dependency.
+The native backend compiler warning exposed a real async-send retry-state mismatch. Commit `5ea74ded4912271899541eb71f8180a2ba9d73e4` uses one named enum for producer and queued entry, preserves state values 1/2/3, adds a strict C regression and source contract, and wires them into the MiniUPnP config workflow and both backend Makefiles.
+
+Continue with the independent PCP MAP/PEER tuple-isolation regression gap:
+- The existing MAP tests varied a peer mapping's internal port but did not test a same-port peer row with a different internal IPv4 address or transport protocol.
+- Add production-function tests for both mismatches. Each must return idempotent MAP SUCCESS, avoid redirect deletion, and complete PEER enumeration.
+- Preserve the production exact-match rule over internal address, protocol and internal port; the runner also asserts that source contract.
 
 ## Verification boundary
+
+- Async-send repair SHA `5ea74ded4912271899541eb71f8180a2ba9d73e4`: strict C state regression passed in config job `159228262543`; config job subsequently reached the real PCP MAP IPv6 integration regression. Full iptables/nftables build job `159228263016`, nft callback `51522150033`, XY-C1 `51522150128`, HTTPD `51522150197`, and NVRAM `51522150058` were still in progress at last read. AI handoff `51522150041` PASS. Recheck final results; full daemon and firmware outcomes are not yet claimed.
 
 - Exact SHA `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`: config regression and complete iptables/nftables backend build PASS; both backends built the PCP PEER daemon executable. AI handoff, HTTPD, NVRAM, 802.1x and process lifecycle also PASS.
 - Exact SHA `a0a9716835ecb4507fe6f9a750ff2aaa94004cec`: SOAP const cursor, integer output-buffer sizing and dead-helper cleanup; config, nft callback, HTTPD and AI handoff PASS.
@@ -41,7 +44,7 @@ A full-daemon compiler warning exposed a real async-send state mismatch:
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect all push-triggered Actions for the async-send state fix. Confirm the new C/source regression, MiniUPnP config, nft callback and complete iptables/nftables builds. Read exact logs for failures. If green, implement the remaining PCP MAP mismatch regression and review the other build warnings for concrete correctness issues. Check XY-C1 per exact SHA and require build, TRX verification and artifact upload before any firmware claim.
+Fetch live main and inspect final exact-SHA Actions for `5ea74ded4912271899541eb71f8180a2ba9d73e4`: config regression, nft callback, and full iptables/nftables build. Read logs for actual failures and confirm the async state test. Verify the PCP MAP mismatched-address/protocol tests on their resulting SHA. Then review remaining compiler warnings only where they indicate concrete correctness or compatibility defects. Check XY-C1 by exact SHA and require build, TRX verification and artifact upload for firmware success.
 
 ## Commit discipline
 

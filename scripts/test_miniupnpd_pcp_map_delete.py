@@ -549,6 +549,32 @@ static void test_nat_peer_mapping_with_different_local_tuple_is_absent(void)
     assert(mock_peer_lookup_calls == 2);
 }
 
+static void test_nat_peer_mapping_with_different_internal_address_is_absent(void)
+{
+    pcp_info_t info;
+    reset_mocks();
+    init_info(&info, 0);
+    mock_peer_result = 0;
+    strcpy(mock_peer_internal_address, "192.0.2.11");
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_redirect_delete_calls == 0);
+    assert(mock_peer_lookup_calls == 2);
+}
+
+static void test_nat_peer_mapping_with_different_protocol_is_absent(void)
+{
+    pcp_info_t info;
+    reset_mocks();
+    init_info(&info, 0);
+    mock_peer_result = 0;
+    mock_peer_protocol = IPPROTO_UDP;
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_redirect_delete_calls == 0);
+    assert(mock_peer_lookup_calls == 2);
+}
+
 static void test_nat_peer_enumeration_backend_error_stays_failure(void)
 {
     pcp_info_t info;
@@ -800,6 +826,8 @@ int main(void)
     test_nat_missing_mapping_is_success();
     test_nat_peer_mapping_is_not_authorized_for_map_delete();
     test_nat_peer_mapping_with_different_local_tuple_is_absent();
+    test_nat_peer_mapping_with_different_internal_address_is_absent();
+    test_nat_peer_mapping_with_different_protocol_is_absent();
     test_nat_peer_enumeration_backend_error_stays_failure();
     test_nat_wildcard_delete_missing_mapping_is_success();
     test_nat_wildcard_delete_does_not_match_single_port_mapping();
@@ -859,6 +887,14 @@ def assert_firewall_delete_log_port_is_initialized() -> None:
     fw_filter = body.index("miniupnpd_pinhole_remote_endpoint_is_unrestricted(")
     fw_tuple = body.index("strcmp(iaddr2, pcp_msg_info->mapped_str)", fw_filter)
     assert fw_lookup < fw_filter < fw_tuple
+
+    peer_scan = body.index("get_peer_rule_by_index(")
+    peer_tuple = body.index(
+        "if (0 == strcmp(peer_iaddr, pcp_msg_info->mapped_str) &&", peer_scan
+    )
+    assert "peer_proto == proto && peer_iport == iport" in body[peer_tuple:]
+    assert "test_nat_peer_mapping_with_different_internal_address_is_absent();" in C_TESTS
+    assert "test_nat_peer_mapping_with_different_protocol_is_absent();" in C_TESTS
     assert "remote_address[0] = '?';" in body
     assert "unsigned short remote_port = 0xffff;" in body
 

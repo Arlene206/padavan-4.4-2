@@ -1,3 +1,12 @@
+## 2026-12-24 — Cover PCP MAP non-match against PEER address and protocol
+
+- Parent main: `5ea74ded4912271899541eb71f8180a2ba9d73e4`. On exact SHA `5ea74ded4912271899541eb71f8180a2ba9d73e4`, the new strict async-send enum C regression passed in config job `159228262543`; the job then continued into later MAP integration checks. Full backend build, nft callback and XY-C1 Actions were pending at last inspection.
+- Extend the production-function MAP deletion harness beyond its existing different-internal-port test: same local port but a different PEER internal IPv4 address, and same address/port but UDP instead of the requested TCP.
+- Both mismatch cases must return idempotent MAP SUCCESS, perform no redirect deletion and complete PEER enumeration. Add source assertions that retain exact matching on internal address, protocol and internal port.
+- This is regression coverage for the existing tuple-isolation rule; it does not broaden MAP deletion authority over PEER mappings.
+
+---
+
 ## 2026-12-24 — Unify async-send queued retry state values
 
 - Parent main: `ae12039844adee3c9fbf0c6bdd5cb1f4ac017e46`. The last full iptables/nftables build on `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c` reported an enum-conversion warning at `elt->state = state` in `sendto_schedule2()`.
