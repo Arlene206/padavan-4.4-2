@@ -94,7 +94,7 @@ require("report = waitpid(pid, statusPtr, options );" in wait_wrapper and
         wait_wrapper.index("report = waitpid(pid, statusPtr, options );") <
         wait_wrapper.index("lpd_child_registry_retire_reaped_pid(report, Process_list.list,") <
         wait_wrapper.index("return report;") and
-        "if (report > 0)" in wait_wrapper and "errno = saved_errno;" in wait_wrapper,
+        "if (report > 0 &&" in wait_wrapper and "errno = saved_errno;" in wait_wrapper,
         "a successful wait must retire the reaped PID from Process_list before returning to any caller callback")
 require("lpd_child_registry_retire_reaped_pid(pid_t reaped_pid" in header and
         "record->pid == reaped_pid" in header and
