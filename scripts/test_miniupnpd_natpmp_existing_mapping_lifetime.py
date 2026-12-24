@@ -21,6 +21,7 @@ C_TEST = r"""
 #include <stdio.h>
 #include <time.h>
 
+#include "miniupnpd_lease_time_policy.h"
 #include "miniupnpd_redirect_query_policy.h"
 
 static void test_finite_existing_mapping_caps_requested_lifetime(void)

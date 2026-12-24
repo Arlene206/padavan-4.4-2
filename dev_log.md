@@ -1,3 +1,11 @@
+## 2026-12-23 — Keep the shared redirect policy header independent of lease helpers
+
+- The first NAT-PMP lifetime-policy CI run exposed a header-coupling regression: including `miniupnpd_lease_time_policy.h` from the shared redirect-query header caused the existing PCP sanitizer harness to define its lease-clock stub twice.
+- Keep `natpmp.c`'s existing direct lease-policy include and make the new standalone NAT-PMP lifetime test include that dependency explicitly. The generic redirect-query header stays reusable without importing lease helpers into unrelated test translation units.
+- Exact-SHA config Actions are checked after this narrow correction.
+
+---
+
 ## 2026-12-23 — Cap NAT-PMP retry lifetime to the existing finite mapping
 
 - NAT-PMP retransmission lookup returned an existing endpoint's external port but did not fetch its backend expiry. For a finite UPnP-created or otherwise non-NAT-PMP-owned mapping, this could acknowledge the requested NAT-PMP lifetime even when the existing rule expires sooner.

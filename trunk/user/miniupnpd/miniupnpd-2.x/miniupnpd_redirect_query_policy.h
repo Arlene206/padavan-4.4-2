@@ -6,7 +6,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "miniupnpd_lease_time_policy.h"
 
 #define MINIUPNPD_PORT_PROBE_UNKNOWN   (-1)
 #define MINIUPNPD_PORT_PROBE_AVAILABLE 0
