@@ -2845,6 +2845,16 @@ assert process_workflow.count("Compile and run watchdog executable identity regr
 assert xy_workflow.count("trunk/user/rc/src/watchdog_process_executable_policy.h") == 1
 print("watchdog process inventory tri-state recovery/start integration: PASS")
 
+# ChinaDNS may suppress launch only after the named executable identity scan;
+# comm-only pidof results are insufficient for this idempotency decision.
+shadowsocks_source = Path("trunk/user/shadowsocks/scripts/shadowsocks.sh").read_text()
+chinadns_start = shadowsocks_source.split(
+    "ss_start_chinadns_daemon() {", 1
+)[1].split("\n}", 1)[0]
+assert "ss_process_identity_count chinadns-ng" in chinadns_start
+assert "ss_process_pid_count chinadns-ng" not in chinadns_start
+print("ChinaDNS existing-daemon check requires executable identity: PASS")
+
 
 lltd_start = c_function_body(services_source, "start_lltd_unlocked(void)")
 compact_lltd_start = "".join(lltd_start.split())

@@ -641,7 +641,9 @@ ss_start_chinadns_daemon() {
 		log "ChinaDNS-ng upstream DNS is empty"
 		return 1
 	}
-	if chinadns_count=$(ss_process_pid_count chinadns-ng); then
+	# A same-comm process is not necessarily ChinaDNS-ng; only a verified
+	# executable identity may suppress the daemon launch.
+	if chinadns_count=$(ss_process_identity_count chinadns-ng); then
 		:
 	else
 		launch_status=$?

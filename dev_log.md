@@ -1,3 +1,9 @@
+## 2026-12-24 — Bind ChinaDNS idempotency to executable identity
+
+- `ss_start_chinadns_daemon()` treated a nonzero PID-name count as proof that ChinaDNS-ng was already running. The PIDOF/procfs name fallback can see a process with matching `comm`/argv0 but a different executable, so startup could incorrectly return success while the actual daemon was absent.
+- Replaced this idempotency gate with the existing fail-closed executable-identity inventory. Added a same-comm/foreign-executable regression fixture and a source-contract assertion; the launch/readiness delta path remains unchanged.
+- Exact-SHA process-lifecycle regression pending.
+
 ## 2026-12-24 — Normalize startup readiness source assertions
 
 - The exact-SHA Process lifecycle run reached the RC startup integration block after all preceding integration checks passed, then failed because two new assertions searched whitespace-compacted C source using a string that still contained a space after the comma. Production code, GNU89 policy regression and RStats/LLTD dedicated workflows were unaffected.

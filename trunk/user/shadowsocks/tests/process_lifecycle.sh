@@ -107,6 +107,11 @@ case "${CHINADNS_START_MODE:-ready}" in
 esac
 printf 'exit_on_term\n' > "$PROCESS_STATE_DIR/chinadns-ng"
 printf '4247\n' > "$PROCESS_STATE_DIR/chinadns-ng.pids"
+mkdir -p "$SS_PROC_ROOT/4247"
+printf '%s\n' '4247 (chinadns-ng) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 4007' > "$SS_PROC_ROOT/4247/stat"
+printf '%s\n' chinadns-ng > "$SS_PROC_ROOT/4247/comm"
+printf '/usr/bin/chinadns-ng\000' > "$SS_PROC_ROOT/4247/cmdline"
+ln -s /usr/bin/chinadns-ng "$SS_PROC_ROOT/4247/exe"
 exit 0
 EOF
 
@@ -831,6 +836,15 @@ CHINADNS_START_MODE=ready
 export CHINADNS_START_MODE
 expect_status 1 "ChinaDNS-ng rejects empty upstream" ss_start_chinadns_daemon "" ""
 [ ! -s "$PROCESS_STATE_DIR/chinadns_launches" ] || fail "empty ChinaDNS upstream launched a child"
+
+# A foreign executable can spoof comm/argv0. It must remain UNKNOWN and must
+# never make ChinaDNS startup report success without launching the daemon.
+reset_proc_fixture
+add_stop_proc_fixture 4249 chinadns-ng /usr/bin/chinadns-ng /usr/bin/untrusted-daemon exit_on_term 4009
+expect_status 2 "ChinaDNS-ng rejects same-comm foreign executable" ss_start_chinadns_daemon "223.5.5.5" ""
+[ ! -s "$PROCESS_STATE_DIR/chinadns_launches" ] || fail "foreign same-comm process suppressed ChinaDNS launch"
+reset_proc_fixture
+
 (
 	command() { return 127; }
 	ss_start_chinadns_daemon "223.5.5.5" "" ||
@@ -842,6 +856,7 @@ CHINADNS_START_MODE=fail
 expect_status 0 "ChinaDNS-ng duplicate startup is idempotent" ss_start_chinadns_daemon "223.5.5.5" ""
 [ "$(wc -l < "$PROCESS_STATE_DIR/chinadns_launches")" -eq 1 ] || fail "existing ChinaDNS-ng instance was relaunched"
 rm -f "$PROCESS_STATE_DIR/chinadns-ng" "$PROCESS_STATE_DIR/chinadns-ng.pids"
+rm -rf "$SS_PROC_ROOT/4247"
 CHINADNS_START_MODE=fail
 expect_status 1 "ChinaDNS-ng immediate child exit" ss_start_chinadns_daemon "223.5.5.5" ""
 [ ! -f "$PROCESS_STATE_DIR/chinadns-ng" ] || fail "failed ChinaDNS-ng child was reported as running"
