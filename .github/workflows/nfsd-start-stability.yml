@@ -86,6 +86,7 @@ jobs:
           module_unload_test = Path("trunk/user/rc/src/tests/storage_nfs_module_unload_policy.c").read_text()
           xy_workflow = Path(".github/workflows/xy-c1-firmware-validation.yml").read_text()
           lifecycle_test = Path("trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh").read_text()
+          assert "NFS zero process start_time is UNKNOWN and cannot be signalled: PASS" in lifecycle_test
 
           def function_body(source, signature):
               start = source.index(signature)
@@ -142,7 +143,6 @@ jobs:
           assert 'process_start_time=${20}' in process_start_time
           assert 'case "$process_start_time" in' in process_start_time
           assert '"*[1-9]*) ;;' in process_start_time
-          assert "NFS zero process start_time is UNKNOWN and cannot be signalled: PASS" in lifecycle_test
           assert 'case "$process_state" in' in process_start_time
           assert "R|S|D|T|t|X|Z|x|K|W|P|I)" in process_start_time
           assert "*) return 2 ;;" in process_start_time

@@ -1,3 +1,11 @@
+## 2026-12-24 — Fix NFS workflow assertion ordering
+
+- The NFS run on `0189f07084bb2f25b6ae2f00b52a6ede508e8ed1` passed shell syntax, NFS start/reload tests, export ACL tests and service-wait tests, but the static contract step failed because the new zero-generation marker assertion referenced `lifecycle_test` before its `Path(...).read_text()` assignment.
+- Move only that assertion immediately below the file read. The NFS production parser and zero-start-time integration case are unchanged.
+- Parent main `0ea986ce0f442578b5f23462727197870e104ca7`; rerun the NFS workflow on the resulting SHA.
+ 
+---
+
 ## 2026-12-24 — Reject zero-generation rstats identities before storage restore
 
 - `func_rstats_identity()` accepted decimal field 22 equal to zero and exported it into the RStats PID snapshot used before TERM and destructive storage restore.
