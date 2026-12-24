@@ -1,3 +1,10 @@
+## 2026-12-23 — Retain the production function return type in the API harness
+
+- Ensure the extracted redirect API includes its leading `int` return type, not just the identifier, so the GNU89 `-Werror` sanitizer harness compiles the exact function definition.
+- Exact-SHA Actions verify the harness compile and execution.
+
+---
+
 ## 2026-12-23 — Fix the extracted API harness source separator
 
 - Correct the generated C source join to insert an actual newline between the sanitizer prelude and the extracted production function; the first draft emitted a literal backslash-n sequence.
