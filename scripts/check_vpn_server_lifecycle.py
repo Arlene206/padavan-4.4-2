@@ -1291,15 +1291,18 @@ require("restore_status < 0" in client_restart and "start_status = -1" in client
 
 wan_launch=body(net_ppp,"launch_wan_pppd(int unit, int wan_proto)")
 wan_launch_locked=body(net_ppp,"launch_wan_pppd_locked(int unit, int wan_proto,")
+unit_check=wan_launch.index("ppp_wan_launch_unit_status(unit)")
+unit_error=wan_launch.index("if (mode_status != 0)", unit_check)
+lifecycle_lock=wan_launch.index("vpn_server_lifecycle_lock_acquire()")
+lock_error=wan_launch.index("if (lock_fd < 0)", lifecycle_lock)
 snapshot_read=wan_launch.index("ppp_wan_launch_mode_snapshot_read(wan_proto, &launch_mode)")
 snapshot_error=wan_launch.index("if (mode_status != 0)", snapshot_read)
-single_wan=wan_launch.index("if (wan_proto != IPV4_WAN_PROTO_L2TP && !launch_mode.multiwan_enabled)")
-single_fastpath=wan_launch.index("return launch_wan_pppd_locked(unit, wan_proto, &launch_mode)", single_wan)
-lifecycle_lock=wan_launch.index("vpn_server_lifecycle_lock_acquire()")
 locked_launch=wan_launch.index("result = launch_wan_pppd_locked(unit, wan_proto, &launch_mode)")
 lifecycle_release=wan_launch.index("vpn_server_lifecycle_lock_release(lock_fd)")
-require(snapshot_read < snapshot_error < single_wan < single_fastpath < lifecycle_lock < locked_launch < lifecycle_release,
-        "WAN PPP selector transaction must fail closed before lock selection and all locked paths reuse its snapshot")
+require(unit_check < unit_error < lifecycle_lock < lock_error < snapshot_read < snapshot_error < locked_launch < lifecycle_release,
+        "every WAN PPP mode must hold the lifecycle lock across selector snapshot and launch")
+require("wan_proto != IPV4_WAN_PROTO_L2TP && !launch_mode.multiwan_enabled" not in wan_launch,
+        "single-WAN PPPoE/PPTP must not bypass the teardown/callback-generation barrier")
 require("kill_services(svcs, 5, 1)" in wan_launch_locked and
         "xl2tpd_start_policy_wan_launch_result(" in wan_launch_locked,
         "WAN L2TP stop/config/start must remain in one locked helper")

@@ -1882,48 +1882,56 @@ int
 launch_wan_pppd(int unit, int wan_proto)
 {
 	struct ppp_wan_launch_mode launch_mode;
-	int lock_fd, result, saved_errno, mode_status;
+	int lock_fd, result = -1, saved_errno, mode_status;
 
 	mode_status = ppp_wan_launch_unit_status(unit);
 	if (mode_status != 0) {
 		errno = mode_status;
 		return -1;
 	}
-	mode_status = ppp_wan_launch_mode_snapshot_read(wan_proto, &launch_mode);
-	if (mode_status != 0) {
-		logmessage(LOGNAME,
-			   "cannot read WAN PPP launch mode snapshot (status=%d)",
-			   mode_status);
-		errno = mode_status;
-		return -1;
-	}
-	/* Ordinary single-WAN PPPoE/PPTP launch has no shared-process stop. */
-	if (wan_proto != IPV4_WAN_PROTO_L2TP && !launch_mode.multiwan_enabled)
-		return launch_wan_pppd_locked(unit, wan_proto, &launch_mode);
 
 	/*
-	 * L2TP shares xl2tpd with the VPN server; multi-WAN also stops all pppd
-	 * sessions from mwan.sh. Both paths must hold the common lifecycle lock.
+	 * WAN teardown holds this same barrier while it stops pppd and advances
+	 * the callback generation. Keep every PPP launch under the barrier too:
+	 * otherwise a single-WAN PPPoE/PPTP child can be spawned after teardown
+	 * has killed pppd and invalidated the token used by its ip-up/ip-down
+	 * callbacks.
 	 */
 	lock_fd = vpn_server_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		logmessage(LOGNAME, "cannot lock VPN server lifecycle for WAN PPP launch (errno=%d)",
+		logmessage(LOGNAME,
+			   "cannot lock VPN server lifecycle for WAN PPP launch (errno=%d)",
 			   errno);
 		return -1;
 	}
-	result = launch_wan_pppd_locked(unit, wan_proto, &launch_mode);
-	saved_errno = errno;
+
+	/* Selectors and all launch side effects belong to the same lock epoch. */
+	mode_status = ppp_wan_launch_mode_snapshot_read(wan_proto, &launch_mode);
+	if (mode_status != 0) {
+		saved_errno = mode_status > 0 ? mode_status : EIO;
+		logmessage(LOGNAME,
+			   "cannot read WAN PPP launch mode snapshot (status=%d)",
+			   saved_errno);
+	} else {
+		result = launch_wan_pppd_locked(unit, wan_proto, &launch_mode);
+		saved_errno = errno;
+	}
+
 	if (vpn_server_lifecycle_lock_release(lock_fd) != 0) {
 		int release_errno = errno ? errno : EIO;
-		logmessage(LOGNAME, "cannot release VPN server lifecycle lock after WAN PPP launch (errno=%d)",
+		logmessage(LOGNAME,
+			   "cannot release VPN server lifecycle lock after WAN PPP launch (errno=%d)",
 			   release_errno);
 		if (result == 0) {
 			result = -1;
 			saved_errno = release_errno;
 		}
 	}
-	if (result != 0 && saved_errno)
+	if (result != 0) {
+		if (saved_errno <= 0)
+			saved_errno = EIO;
 		errno = saved_errno;
+	}
 	return result;
 }
 
