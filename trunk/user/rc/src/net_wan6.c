@@ -198,20 +198,11 @@ dhcp6c_callback_session_advance(int fd, unsigned long *generation,
 static int
 dhcp6c_callback_session_lock_owner(unsigned long *generation, int allow_empty)
 {
-	if (!generation) {
-		errno = EINVAL;
-		return -1;
-	}
-	if (dhcp6c_callback_session_retained_fd >= 0) {
-		*generation = dhcp6c_callback_session_retained_generation;
-		return dhcp6c_callback_session_retained_fd;
-	}
-	if (dhcp6c_callback_session_poisoned) {
-		errno = EBUSY;
-		return -1;
-	}
-	return dhcp6c_callback_session_lock(DHCP6C_CALLBACK_STATE_FILE,
-					    generation, allow_empty);
+	return dhcp6c_callback_session_owner_lock_with(
+		dhcp6c_callback_session_retained_fd,
+		dhcp6c_callback_session_retained_generation,
+		dhcp6c_callback_session_poisoned, DHCP6C_CALLBACK_STATE_FILE,
+		generation, allow_empty, dhcp6c_callback_session_lock);
 }
 
 static int

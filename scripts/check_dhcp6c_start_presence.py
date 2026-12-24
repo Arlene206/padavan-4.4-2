@@ -101,6 +101,10 @@ assert stop_body.index("if (callback_lock_retained)") < stop_body.index(
 assert "static int dhcp6c_callback_session_poisoned;" in SOURCE
 assert "static int dhcp6c_callback_session_retained_fd = -1;" in SOURCE
 assert "dhcp6c_callback_session_lock_owner(unsigned long *generation, int allow_empty)" in SOURCE
+assert "dhcp6c_callback_session_owner_lock_with(" in SOURCE
+assert "dhcp6c_callback_session_owner_lock_with(" in POLICY
+assert "test_owner_lock_reuses_retained_fd_and_rejects_unowned_poison" in TEST
+assert "test_owner_lock_reuses_retained_fd_and_rejects_unowned_poison();" in TEST
 assert "dhcp6c_callback_session_retained_fd = fd;" in SOURCE
 assert "*generation = dhcp6c_callback_session_retained_generation;" in SOURCE
 assert "if (fd == dhcp6c_callback_session_retained_fd)" in SOURCE

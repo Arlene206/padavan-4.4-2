@@ -14,6 +14,58 @@ static void callback_test_cleanup_session_files(const char *path);
 
 static void callback_test_cleanup_session_files(const char *path);
 
+static int callback_test_owner_lock_calls;
+static int callback_test_owner_lock_result = 73;
+static unsigned long callback_test_owner_lock_generation = 41UL;
+
+static int
+callback_test_owner_lock(const char *path, unsigned long *generation,
+			 int allow_empty)
+{
+	assert(path && path[0]);
+	assert(generation != NULL);
+	assert(allow_empty == 1);
+	callback_test_owner_lock_calls++;
+	*generation = callback_test_owner_lock_generation;
+	return callback_test_owner_lock_result;
+}
+
+static void
+test_owner_lock_reuses_retained_fd_and_rejects_unowned_poison(void)
+{
+	unsigned long generation;
+	int fd;
+
+	generation = 0UL;
+	callback_test_owner_lock_calls = 0;
+	fd = dhcp6c_callback_session_owner_lock_with(
+		91, 17UL, 1, "/tmp/dhcp6c-owner-test.state", &generation, 1,
+		callback_test_owner_lock);
+	assert(fd == 91 && generation == 17UL);
+	assert(callback_test_owner_lock_calls == 0);
+
+	generation = 0UL;
+	errno = 0;
+	assert(dhcp6c_callback_session_owner_lock_with(
+		-1, 0UL, 1, "/tmp/dhcp6c-owner-test.state", &generation, 1,
+		callback_test_owner_lock) == -1);
+	assert(errno == EBUSY);
+	assert(callback_test_owner_lock_calls == 0);
+
+	generation = 0UL;
+	assert(dhcp6c_callback_session_owner_lock_with(
+		-1, 0UL, 0, "/tmp/dhcp6c-owner-test.state", &generation, 1,
+		callback_test_owner_lock) == callback_test_owner_lock_result);
+	assert(generation == callback_test_owner_lock_generation);
+	assert(callback_test_owner_lock_calls == 1);
+
+	errno = 0;
+	assert(dhcp6c_callback_session_owner_lock_with(
+		-1, 0UL, 0, NULL, &generation, 1,
+		callback_test_owner_lock) == -1);
+	assert(errno == EINVAL);
+}
+
 static void
 test_start_rollback_only_owns_a_live_client_from_this_attempt(void)
 {
@@ -706,6 +758,7 @@ test_unlink_failure_retains_lock_against_waiting_callbacks(void)
 
 int main(void)
 {
+	test_owner_lock_reuses_retained_fd_and_rejects_unowned_poison();
 	test_start_rollback_only_owns_a_live_client_from_this_attempt();
 	test_start_preflight_requires_a_proven_absent_client();
 	test_strict_generation_parsing_and_interface_identity();

@@ -419,6 +419,35 @@ dhcp6c_callback_session_lock(const char *path, unsigned long *generation,
 	                                          read);
 }
 
+typedef int (*dhcp6c_callback_session_lock_operation)(
+	const char *, unsigned long *, int);
+
+/*
+ * Reuse the descriptor that owns a poisoned session. Opening a second
+ * descriptor for the same inode and then closing it can drop process-owned
+ * fcntl locks even though the original descriptor remains open.
+ */
+static int
+dhcp6c_callback_session_owner_lock_with(
+	int retained_fd, unsigned long retained_generation, int poisoned,
+	const char *path, unsigned long *generation, int allow_empty,
+	dhcp6c_callback_session_lock_operation lock_operation)
+{
+	if (!path || !path[0] || !generation || !lock_operation) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (retained_fd >= 0) {
+		*generation = retained_generation;
+		return retained_fd;
+	}
+	if (poisoned) {
+		errno = EBUSY;
+		return -1;
+	}
+	return lock_operation(path, generation, allow_empty);
+}
+
 /*
  * Publish the generation through a private sibling temporary file and rename.
  * The stable .lock inode remains locked across this replacement, so waiters
