@@ -12,9 +12,18 @@
 #include <unistd.h>
 
 #include "ppp_callback_generation_policy.h"
+#include <process_io_retry_policy.h>
 
 #ifndef PPP_CALLBACK_STATE_FILE_MKSTEMP
 #define PPP_CALLBACK_STATE_FILE_MKSTEMP(path) mkstemp(path)
+#endif
+
+#ifndef PPP_CALLBACK_STATE_FILE_READ
+#define PPP_CALLBACK_STATE_FILE_READ(fd, buffer, length) read(fd, buffer, length)
+#endif
+
+#ifndef PPP_CALLBACK_STATE_FILE_WRITE
+#define PPP_CALLBACK_STATE_FILE_WRITE(fd, buffer, length) write(fd, buffer, length)
 #endif
 
 /* Missing is an initial state only when explicitly allowed. An existing
@@ -27,6 +36,7 @@ ppp_callback_state_file_read(const char *path, int allow_missing,
 	struct stat st;
 	char state_text[sizeof(unsigned long) * CHAR_BIT + 2];
 	size_t used = 0;
+	unsigned int read_interruptions = 0;
 	ssize_t count;
 
 	if (!path || !path[0] || !generation_out) {
@@ -52,12 +62,15 @@ ppp_callback_state_file_read(const char *path, int allow_missing,
 		goto out;
 
 	for (;;) {
-		count = read(fd, state_text + used, sizeof(state_text) - 1 - used);
+		count = PPP_CALLBACK_STATE_FILE_READ(
+			fd, state_text + used, sizeof(state_text) - 1 - used);
 		if (count < 0) {
-			if (errno == EINTR)
+			if (errno == EINTR &&
+			    process_io_retry_interrupted(&read_interruptions) == 0)
 				continue;
 			goto out;
 		}
+		process_io_retry_progress(&read_interruptions);
 		if (count == 0)
 			break;
 		used += (size_t)count;
@@ -105,6 +118,7 @@ ppp_callback_state_file_publish(const char *path, unsigned long generation)
 	struct stat target_st;
 	int fd = -1, result = -1, saved_errno = 0;
 	int staged_created = 0;
+	unsigned int write_interruptions = 0;
 	ssize_t count;
 
 	if (!path || !path[0] || generation == 0) {
@@ -148,9 +162,11 @@ ppp_callback_state_file_publish(const char *path, unsigned long generation)
 		goto out;
 	written = 0;
 	while (written < length) {
-		count = write(fd, generation_text + written, length - written);
+		count = PPP_CALLBACK_STATE_FILE_WRITE(
+			fd, generation_text + written, length - written);
 		if (count < 0) {
-			if (errno == EINTR)
+			if (errno == EINTR &&
+			    process_io_retry_interrupted(&write_interruptions) == 0)
 				continue;
 			goto out;
 		}
@@ -159,6 +175,7 @@ ppp_callback_state_file_publish(const char *path, unsigned long generation)
 			goto out;
 		}
 		written += (size_t)count;
+		process_io_retry_progress(&write_interruptions);
 	}
 	if (fsync(fd) != 0)
 		goto out;

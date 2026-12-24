@@ -15,7 +15,17 @@
 static const char *ppp_callback_test_mkstemp_failure_path;
 static int ppp_callback_test_mkstemp_failure_enabled;
 static int ppp_callback_test_mkstemp(char *template);
+static unsigned int ppp_callback_test_read_eintr_remaining;
+static unsigned int ppp_callback_test_read_calls;
+static int ppp_callback_test_read_eintr_enabled;
+static unsigned int ppp_callback_test_write_eintr_remaining;
+static unsigned int ppp_callback_test_write_calls;
+static int ppp_callback_test_write_eintr_enabled;
+static ssize_t ppp_callback_test_read(int fd, void *buffer, size_t length);
+static ssize_t ppp_callback_test_write(int fd, const void *buffer, size_t length);
 #define PPP_CALLBACK_STATE_FILE_MKSTEMP(path) ppp_callback_test_mkstemp(path)
+#define PPP_CALLBACK_STATE_FILE_READ(fd, buffer, length) ppp_callback_test_read(fd, buffer, length)
+#define PPP_CALLBACK_STATE_FILE_WRITE(fd, buffer, length) ppp_callback_test_write(fd, buffer, length)
 
 #include "ppp_callback_state_file.h"
 
@@ -29,6 +39,73 @@ ppp_callback_test_mkstemp(char *template)
 		return -1;
 	}
 	return mkstemp(template);
+}
+
+static ssize_t
+ppp_callback_test_read(int fd, void *buffer, size_t length)
+{
+	if (ppp_callback_test_read_eintr_enabled) {
+		ppp_callback_test_read_calls++;
+		if (ppp_callback_test_read_eintr_remaining > 0) {
+			ppp_callback_test_read_eintr_remaining--;
+			errno = EINTR;
+			return -1;
+		}
+	}
+	return read(fd, buffer, length);
+}
+
+static ssize_t
+ppp_callback_test_write(int fd, const void *buffer, size_t length)
+{
+	if (ppp_callback_test_write_eintr_enabled) {
+		ppp_callback_test_write_calls++;
+		if (ppp_callback_test_write_eintr_remaining > 0) {
+			ppp_callback_test_write_eintr_remaining--;
+			errno = EINTR;
+			return -1;
+		}
+	}
+	return write(fd, buffer, length);
+}
+
+static void
+test_state_file_eintr_retries_are_bounded(const char *state_path,
+					  const char *directory)
+{
+	unsigned long generation;
+
+	ppp_callback_test_read_eintr_enabled = 1;
+	ppp_callback_test_read_eintr_remaining = PROCESS_IO_MAX_INTERRUPTS + 1U;
+	ppp_callback_test_read_calls = 0;
+	errno = 0;
+	assert(ppp_callback_state_file_read(state_path, 0, &generation) == -1);
+	assert(errno == EINTR);
+	assert(ppp_callback_test_read_calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+
+	ppp_callback_test_read_eintr_remaining = PROCESS_IO_MAX_INTERRUPTS - 1U;
+	ppp_callback_test_read_calls = 0;
+	assert(ppp_callback_state_file_read(state_path, 0, &generation) == 0);
+	assert(generation == 42);
+	assert(ppp_callback_test_read_calls == PROCESS_IO_MAX_INTERRUPTS);
+	ppp_callback_test_read_eintr_enabled = 0;
+
+	ppp_callback_test_write_eintr_enabled = 1;
+	ppp_callback_test_write_eintr_remaining = PROCESS_IO_MAX_INTERRUPTS + 1U;
+	ppp_callback_test_write_calls = 0;
+	errno = 0;
+	assert(ppp_callback_state_file_publish(state_path, 43) == -1);
+	assert(errno == EINTR);
+	assert(ppp_callback_test_write_calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+	ppp_callback_test_write_eintr_remaining = PROCESS_IO_MAX_INTERRUPTS - 1U;
+	ppp_callback_test_write_calls = 0;
+	assert(ppp_callback_state_file_publish(state_path, 42) == 0);
+	assert(ppp_callback_test_write_calls == PROCESS_IO_MAX_INTERRUPTS);
+	ppp_callback_test_write_eintr_enabled = 0;
+
+	assert(ppp_callback_state_file_read(state_path, 0, &generation) == 0);
+	assert(generation == 42);
+	assert_no_staged_files(directory);
 }
 
 static void
@@ -222,6 +299,7 @@ main(void)
 	assert(errno == EINVAL);
 
 	assert(ppp_callback_state_file_unlock(lock_fd) == 0);
+	test_state_file_eintr_retries_are_bounded(state_path, directory);
 	assert(unlink(state_path) == 0);
 	assert(unlink(lock_path) == 0);
 	assert(unlink(link_path) == 0);
