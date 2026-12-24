@@ -447,7 +447,7 @@ require("ss_process_pattern_count()" in helper and
 china_launch_start = script.index("ss_start_chinadns_daemon() {")
 china_launch_end = script.index("\n\nstart_dns() {", china_launch_start)
 china_launch = script[china_launch_start:china_launch_end]
-require('ss_process_pid_count chinadns-ng' in china_launch and
+require('ss_process_identity_count chinadns-ng' in china_launch and
         'ss_find_executable chinadns-ng' in china_launch and
         'command -v chinadns-ng' not in china_launch and
         'run_bin "$chinadns_bin" -b 0.0.0.0 -l 65353 -c "$china_dns"' in china_launch and

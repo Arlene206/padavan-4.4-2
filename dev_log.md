@@ -1,3 +1,8 @@
+## 2026-12-24 — Align Shadowsocks source contract with identity-bound ChinaDNS gate
+
+- The exact-SHA Shadowsocks process-lifecycle run passed shell syntax, startup, DNS proxy, shutdown, procfs generation, aggregate presence and the new same-comm foreign-executable regression. Its later Python source-contract check still required the former PID-name count call and failed on that stale expectation.
+- Updated the source-contract assertion to require the executable-identity count selected by the implementation. The behavioral shell regression itself passed before this checker-only fix.
+
 ## 2026-12-24 — Bind ChinaDNS idempotency to executable identity
 
 - `ss_start_chinadns_daemon()` treated a nonzero PID-name count as proof that ChinaDNS-ng was already running. The PIDOF/procfs name fallback can see a process with matching `comm`/argv0 but a different executable, so startup could incorrectly return success while the actual daemon was absent.
