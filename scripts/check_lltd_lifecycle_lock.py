@@ -77,7 +77,14 @@ positions = [
 assert positions == sorted(positions)
 
 stop = body(services, "stop_lltd_unlocked(void)")
-assert "return kill_services(svcs, 2, 1);" in stop
+compact_stop = "".join(stop.split())
+assert 'snprintf(pidfile_path,sizeof(pidfile_path),"/var/run/lld2d-%s.pid",IFNAME_BR)' in compact_stop
+assert "if(pidfile_status<0)" in compact_stop
+assert "if((size_t)pidfile_status>=sizeof(pidfile_path))" in compact_stop
+assert "pidfiles[0]=pidfile_path;" in compact_stop
+assert "pidfiles[1]=NULL;" in compact_stop
+assert 'returnkill_services_with_pidfiles(NULL,pidfiles,"lld2d",0,2,1);' in compact_stop
+assert "kill_services(" not in compact_stop
 restart = body(services, "restart_lltd_unlocked(void)")
 compact_restart = "".join(restart.split())
 config_read = compact_restart.index('service_nvram_match_status("lltd_enable","1",0,&enabled);')
