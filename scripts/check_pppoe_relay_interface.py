@@ -22,11 +22,16 @@ def main() -> None:
     workflow = (ROOT / ".github/workflows/wan-route-status.yml").read_text()
     xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
     relay = " ".join(function_body(net, "set_passthrough_pppoe(int is_on)").split())
+    readiness = relay.index("lan_readiness_status = lan_interface_readiness_status()")
+    readiness_gate = relay.index("rc_lan_interface_bound_services_start_allowed(lan_readiness_status)", readiness)
+    readiness_error = relay.index("lan_start_status = lan_readiness_status > 0 ?", readiness_gate)
     read = relay.index('interface_read_status = get_wan_unit_value_copy_status( 0, "ifname",')
     validate = relay.index("pppoe_relay_interface_snapshot_status(", read)
     launch = relay.index('eval("/usr/sbin/pppoe-relay"', validate)
-    assert read < validate < launch
+    assert readiness < readiness_gate < readiness_error < read < validate < launch
     assert "get_man_ifname(0)" not in relay
+    assert '#include "bridge_init_policy.h"' in net
+    assert "refusing PPPoE relay startup because br0 readiness is not confirmed" in relay
     snapshot = " ".join(function_body(policy, "pppoe_relay_interface_snapshot_status(").split())
     assert "return wan_ifname_snapshot_status(read_status, value, destination, destination_size);" in snapshot
     wan_policy = (RC / "wan_ifname_policy.h").read_text()

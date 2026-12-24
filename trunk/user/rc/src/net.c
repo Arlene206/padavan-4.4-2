@@ -39,6 +39,7 @@
 #include "network_sysctl.h"
 #include "process_inventory.h"
 #include "pppoe_relay_policy.h"
+#include "bridge_init_policy.h"
 #include "wan_ifname_policy.h"
 #include "route_status_policy.h"
 #include "static_route_policy.h"
@@ -2886,10 +2887,23 @@ set_passthrough_pppoe(int is_on)
 		int scan_error = 0;
 		int start_status, launch_errno, interface_status;
 		int interface_read_status;
+		int lan_readiness_status, lan_start_status;
 		char relay_ifname[16], relay_ifname_nvram[16];
 
 		presence = pppoe_relay_process_presence(&scan_error);
 		if (pppoe_relay_should_start(presence)) {
+			/* PPPoE relay attaches its client side to br0. Do not launch it
+			 * when start_lan() has not confirmed the bridge is configured. */
+			lan_readiness_status = lan_interface_readiness_status();
+			if (!rc_lan_interface_bound_services_start_allowed(lan_readiness_status)) {
+				lan_start_status = lan_readiness_status > 0 ?
+					lan_readiness_status : EIO;
+				errno = lan_start_status;
+				logmessage(LOGNAME,
+					   "refusing PPPoE relay startup because br0 readiness is not confirmed (status=%d)",
+					   lan_start_status);
+				return lan_start_status;
+			}
 			interface_read_status = get_wan_unit_value_copy_status(
 				0, "ifname", relay_ifname_nvram, sizeof(relay_ifname_nvram));
 			interface_status = pppoe_relay_interface_snapshot_status(
