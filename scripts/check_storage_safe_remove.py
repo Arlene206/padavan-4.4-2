@@ -3438,7 +3438,7 @@ require(rwfs_optware_start.index("if (!rwfs_mount_ready || rwfs_optware_start_pe
 # hooks still run. The PGID must survive result consumption and failed retries.
 rwfs_optware_result_read = body(common_ex_source, "rwfs_optware_start_result_read(void)")
 rwfs_optware_worker_start = body(common_ex_source, "rwfs_optware_start_worker(void)")
-rwfs_optware_retry = body(common_ex_source, "int retry_rwfs_optware(void)")
+rwfs_optware_retry = body(common_ex_source, "retry_rwfs_optware(void)")
 rwfs_optware_stop = body(common_ex_source, "stop_rwfs_optware(void)")
 require("rwfs_optware_worker_pid = -1;" not in rwfs_optware_result_read and
         "close(rwfs_optware_result_fd);" in rwfs_optware_result_read,
