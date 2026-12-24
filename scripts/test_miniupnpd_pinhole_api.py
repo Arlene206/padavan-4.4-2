@@ -48,10 +48,10 @@ CLEANUP_BODY = function_body(
     BACKEND_TEXT, "clean_pinhole_list(unsigned int * next_timestamp)")
 CLEANUP_COMPACT = " ".join(CLEANUP_BODY.split())
 assert "if (next_timestamp) *next_timestamp = 0;" in CLEANUP_COMPACT
-assert "current_time == (time_t)-1" in CLEANUP_COMPACT
-assert "current_time < (time_t)0" in CLEANUP_COMPACT
-assert "(time_t)(unsigned int)current_time != current_time" in CLEANUP_COMPACT
-assert CLEANUP_COMPACT.index("current_time == (time_t)-1") < CLEANUP_COMPACT.index("p = pinhole_list.lh_first;")
+assert "miniupnpd_lease_time_to_uint(time(NULL), &current_time)" in CLEANUP_COMPACT
+assert CLEANUP_COMPACT.index(
+    "miniupnpd_lease_time_to_uint(time(NULL), &current_time)") < CLEANUP_COMPACT.index(
+    "p = pinhole_list.lh_first;")
 RELEASE_BODY = function_body(
     BACKEND_TEXT, "miniupnpd_pinhole_release_entry(struct pinhole_t *p)")
 RELEASE_COMPACT = " ".join(RELEASE_BODY.split())
@@ -443,7 +443,9 @@ def main():
         subprocess.run(
             [os.environ.get("CC", "cc"), "-std=gnu89", "-Wall", "-Wextra",
              "-Werror", "-fsanitize=address,undefined",
-             "-fno-omit-frame-pointer", str(cleanup_cfile),
+             "-fno-omit-frame-pointer", "-I",
+             str(ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"),
+             str(cleanup_cfile),
              "-o", str(cleanup_binary)],
             cwd=ROOT, check=True,
         )
@@ -458,6 +460,7 @@ CLEANUP_C = r"""
 #include <string.h>
 #include <syslog.h>
 #include <time.h>
+#include "miniupnpd_lease_time_policy.h"
 
 struct pinhole_t {
     unsigned short uid;
@@ -547,7 +550,7 @@ static void test_negative_clock_value_fails_closed(void)
     fake_now = (time_t)-2;
     errno = 0;
     assert(clean_pinhole_list(&next_timestamp) == -1);
-    assert(errno == EOVERFLOW);
+    assert(errno == ERANGE);
     assert(delete_calls == 0);
     assert(next_timestamp == 0);
     assert(pinhole_list.lh_first == &first);

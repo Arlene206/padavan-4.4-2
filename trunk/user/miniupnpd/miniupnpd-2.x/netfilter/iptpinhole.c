@@ -17,6 +17,7 @@
 #include "iptpinhole.h"
 #include "../upnpglobalvars.h"
 #include "../miniupnpd_pinhole_policy.h"
+#include "../miniupnpd_lease_time_policy.h"
 
 #ifdef ENABLE_UPNPPINHOLE
 
@@ -536,28 +537,24 @@ clean_pinhole_list(unsigned int * next_timestamp)
 {
 	unsigned int min_ts = UINT_MAX;
 	struct pinhole_t * p;
-	time_t current_time;
+	unsigned int current_time;
+	int saved_errno;
 	int n = 0;
 
 	if (next_timestamp)
 		*next_timestamp = 0;
 	errno = 0;
-	current_time = time(NULL);
-	if (current_time == (time_t)-1) {
-		if (errno == 0)
-			errno = EIO;
-		syslog(LOG_ERR, "time() failed while cleaning expired pinholes: %m");
-		return -1;
-	}
-	if (current_time < (time_t)0 ||
-	    (time_t)(unsigned int)current_time != current_time) {
-		errno = EOVERFLOW;
-		syslog(LOG_ERR, "current time is outside the pinhole timestamp range");
+	if (miniupnpd_lease_time_to_uint(time(NULL), &current_time) != 0) {
+		saved_errno = errno ? errno : EIO;
+		syslog(LOG_ERR,
+		       "could not read a valid system time; skipping IPv6 pinhole cleanup: %s",
+		       strerror(saved_errno));
+		errno = saved_errno;
 		return -1;
 	}
 	p = pinhole_list.lh_first;
 	while(p != NULL) {
-		if(p->timestamp <= (unsigned int)current_time) {
+		if(p->timestamp <= current_time) {
 			unsigned short uid = p->uid;
 			syslog(LOG_INFO, "removing expired pinhole with uid=%hu", uid);
 			p = p->entries.le_next;

@@ -1,3 +1,11 @@
+## 2026-12-23 — Reuse the shared checked clock conversion for pinhole cleanup
+
+- Consolidated pinhole cleanup's clock validation on `miniupnpd_lease_time_to_uint()`, the same checked `time_t`→32-bit expiry conversion already used by UPnP redirect cleanup and lease replay.
+- Include the shared policy header directly, preserve the helper's EIO/ERANGE errno semantics, and keep the no-mutation early return plus zeroed next-cleanup deadline.
+- The production-function ASan/UBSan harness now compiles against the real shared helper instead of duplicating its range checks.
+
+---
+
 ## 2026-12-23 — Attach pinhole expiry harness execution to the test runner
 
 - Kept the extracted `clean_pinhole_list()` harness at module scope and moved its compile/run block into `main()` alongside the existing API and registry ASan/UBSan binaries.
