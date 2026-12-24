@@ -450,7 +450,7 @@ static void test_dynamic_mapping_refresh_failure_preserves_suggestion(void)
 
     assert(CreatePCPMap_NAT(&info) == PCP_ERR_NO_RESOURCES);
     assert(info.ext_port == 42000);
-    assert(mock_mapping_scan_calls == 2);
+    assert(mock_mapping_scan_calls == 1);
     assert(mock_delete_calls == 1);
     assert(mock_add_calls == 1);
 }
@@ -466,7 +466,7 @@ static void test_dynamic_mapping_refreshes_original_external_port(void)
 
     assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
     assert(info.ext_port == 50000);
-    assert(mock_mapping_scan_calls == 2);
+    assert(mock_mapping_scan_calls == 1);
     assert(mock_lookup_calls == 0);
     assert(mock_delete_calls == 1);
     assert(mock_add_calls == 1);

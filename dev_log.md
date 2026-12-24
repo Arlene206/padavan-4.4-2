@@ -1,3 +1,11 @@
+## 2026-12-23 — Correct PCP MAP refresh scan-call expectations
+
+- The first exact-SHA retry after fixing the static-mapping assertion passed that case, then exposed the same incorrect expectation in the two same-nonce refresh tests.
+- `CreatePCPMap_NAT()` returns to the installation path immediately after finding the existing internal tuple; it does not enumerate the table again. Corrected both the successful-refresh and failed-replacement tests to expect one enumeration call.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Correct PCP MAP static-mapping scan regression count
 
 - The exact-SHA Actions runs for `439bc37edd47e573c79dd402850434da97ab3cfb` failed in the PCP MAP NAT port sanitizer harness because `test_static_mapping_is_found_by_internal_tuple()` expected two enumeration calls after a static mapping match.
