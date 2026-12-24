@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero-generation OpenSSH reload identities
+
+- `sshd_process_start_time()` checked that procfs field 22 was decimal but accepted `0`, allowing an invalid generation token into the PID-file reload path immediately before SIGHUP.
+- Require at least one nonzero digit after the decimal check. Extend the workflow-wired executable identity test with an otherwise valid root-owned, matching-comm and matching-executable sshd fixture whose start_time is zero; it must return failure and publish no token. Pin the parser rule and test marker in the SSH lifecycle checker.
+- Exact-SHA SSH daemon startup/rollback workflow required; no router hardware behavior claimed.
+- Parent main: `aeba934d6fe0c47b0f02dace2f234fb9c8c85c2a`.
+
+---
+
 ## 2026-12-24 — Reject zero-generation SCUT watchdog process identities
 
 - `watchcat_read_process_start_time()` accepted a decimal field 22 containing only zeroes and exposed it as a PID generation. The watchdog uses that token around cmdline/comm/executable checks before deciding whether a competing PID file belongs to a live watchdog.

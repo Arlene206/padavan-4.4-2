@@ -115,9 +115,10 @@ identity = body(sshd_script, "sshd_process_start_time()")
 assert 'readlink -f "$sshd_bin"' in identity
 assert 'readlink "$process_dir/exe"' in identity
 assert '[ "$actual_executable" = "$expected_executable" ]' in identity
-assert "test_rejects_same_comm_wrong_executable" in read(
-    "trunk/user/scripts/tests/sshd_pid_executable_identity.sh"
-)
+assert 'case "$start_time" in *[1-9]*) ;; *) return 1 ;; esac' in identity
+identity_test = read("trunk/user/scripts/tests/sshd_pid_executable_identity.sh")
+assert "test_rejects_same_comm_wrong_executable" in identity_test
+assert "test_rejects_zero_start_time: PASS" in identity_test
 
 for path in (
     ".github/workflows/sshd-start-rollback.yml",

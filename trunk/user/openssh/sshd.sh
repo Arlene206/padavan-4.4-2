@@ -547,6 +547,8 @@ sshd_process_start_time()
 		return 1
 		;;
 	esac
+	# A zero-only field 22 is not a usable Linux process generation.
+	case "$start_time" in *[1-9]*) ;; *) return 1 ;; esac
 	printf '%s\n' "$start_time"
 }
 

@@ -49,6 +49,23 @@ export sshd_bin
 actual_start=$(sshd_process_start_time 4242)
 [ "$actual_start" = 98765 ]
 
+# A syntactically numeric zero is not a process generation. Reject it before
+# exporting a token that func_reload could compare before sending SIGHUP.
+stat_fields_zero="${stat_fields% 98765} 0"
+printf '4242 (sshd) %s\n' "$stat_fields_zero" > "$proc_dir/stat"
+if sshd_process_start_time 4242 > "$tmpdir/zero-start.out" 2>/dev/null; then
+	echo "sshd PID identity accepted a zero start_time generation" >&2
+	exit 1
+fi
+[ ! -s "$tmpdir/zero-start.out" ] || {
+	echo "sshd PID identity published a zero start_time token" >&2
+	exit 1
+}
+echo "test_rejects_zero_start_time: PASS"
+
+stat_fields="${stat_fields% 98765} 98765"
+printf '4242 (sshd) %s\n' "$stat_fields" > "$proc_dir/stat"
+
 # A root-owned process can set its comm to "sshd"; the PID must still be
 # rejected when /proc/PID/exe does not resolve to the configured OpenSSH.
 rm "$proc_dir/exe"
