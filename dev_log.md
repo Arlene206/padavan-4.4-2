@@ -1,3 +1,10 @@
+## 2026-12-23 — Fix the extracted API harness source separator
+
+- Correct the generated C source join to insert an actual newline between the sanitizer prelude and the extracted production function; the first draft emitted a literal backslash-n sequence.
+- Exact-SHA config Actions are checked after this correction.
+
+---
+
 ## 2026-12-23 — Execute the production indexed redirect-expiry API in a sanitizer harness
 
 - Go beyond source-text assertions: extract and compile the actual `upnp_get_redirection_infos_by_index()` implementation with backend, lease-clock and protocol-copy stubs.

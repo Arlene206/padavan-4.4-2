@@ -1352,7 +1352,7 @@ def main() -> None:
         temp = Path(directory)
         c_file = temp / "redirect_expiry_api.c"
         executable = temp / "redirect_expiry_api"
-        c_file.write_text(REDIRECT_API_PRELUDE + "\\n" + redirect_api)
+        c_file.write_text(REDIRECT_API_PRELUDE + "\n" + redirect_api)
         command = [
             "cc",
             "-std=gnu89",
