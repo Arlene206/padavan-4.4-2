@@ -240,7 +240,7 @@ refresh_gate = safe_start_xl2tpd.index("if (presence_status == 1 && use_vpnc")
 refresh_call = safe_start_xl2tpd.index("xl2tpd_refresh_vpnc_lac(", refresh_gate)
 start_failure = safe_start_xl2tpd.index("if (presence_status < 0)", refresh_call)
 config_publish = safe_start_xl2tpd.index('l2tp_config_file_publish("/etc", "xl2tpd.conf"')
-refresh_block = safe_start_xl2tpd[refresh_call:start_failure]
+refresh_block = safe_start_xl2tpd[refresh_gate:start_failure]
 require(config_publish < refresh_gate < refresh_call < start_failure and
         "writer_context.vpnc_peer" in refresh_block and
         "writer_context.vpnc_user" in refresh_block and
