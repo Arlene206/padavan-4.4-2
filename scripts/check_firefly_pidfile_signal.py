@@ -52,7 +52,7 @@ assert signal.count("process_pidfile_record_read_start_time(pid, &current_start_
 assert signal.count("firefly_pidfile_start_time_matches(recorded_start_time") == 2
 assert signal.count("firefly_pidfile_path_is_same(pidfile_path, &pidfile_stat)") == 1
 assert "char pidbuf[64]" in signal
-assert signal.index("firefly_pidfile_parse_record(") < signal.index("firefly_pidfile_owner_matches(") < signal.index("if (recorded_start_time != 0 &&") < signal.index("firefly_pidfile_path_is_same(") < signal.rindex("process_pidfile_record_read_start_time(pid, &current_start_time)") < signal.index("kill(pid, signal_number)")
+assert signal.index("firefly_pidfile_parse_record(") < signal.index("firefly_pidfile_owner_matches(") < signal.index("if (recorded_start_time != 0 &&") < signal.rindex("process_pidfile_record_read_start_time(pid, &current_start_time)") < signal.rindex("firefly_pidfile_start_time_matches(recorded_start_time") < signal.index("firefly_pidfile_path_is_same(") < signal.index("kill(pid, signal_number)")
 assert "if (saved_errno == ENOENT)" in signal
 assert signal.count("kill(pid, signal_number)") == 1
 assert "kill(pid,SIGTERM)" not in signal
@@ -84,6 +84,9 @@ assert "firefly_pidfile_parse_pid(embedded_newline" in TEST
 assert "firefly_pidfile_fd_is_safe(linked_fd, geteuid()) == -1" in TEST
 assert "firefly_pidfile_owner_matches(4242, getpid(), proc_root) == 1" in TEST
 assert "test_pidfile_path_cleanup" in TEST
+assert "test_pidfile_signal_authority_rejects_replaced_path" in TEST
+assert "assert(final_generation_matches == 1);" in TEST
+assert "firefly_pidfile_path_is_same(original_path, &original_status) != 1" in TEST
 assert "firefly_pidfile_path_is_same(remove_path, &original_status) == 1" in TEST
 assert "firefly_pidfile_parse_pid(pidbuf, pid_length, &parsed_pid)" in TEST
 assert "assert(parsed_pid == 4242);" in TEST

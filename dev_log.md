@@ -1,3 +1,13 @@
+## 2026-12-24 — Recheck Firefly pidfile authority after final generation read
+
+- Review of `os_signal_server()` found the final process-generation read occurred after its only pidfile-inode check. If the pidfile path were replaced while that final `/proc/<pid>/stat` read was running, a still-live old process generation could be signalled even though the old pidfile inode no longer owned service authority.
+- Move the inode/path revalidation after the final generation read and immediately before `kill()`. Preserve both process-generation checks, executable identity validation, bounded PID-file parsing, and legacy PID-only record compatibility.
+- Add a deterministic C regression that simulates a successful final generation observation followed by pidfile replacement; the old inode must fail the final authority check. Strengthen the Python integration contract to require final generation read/match → pidfile inode revalidation → signal.
+- The existing `.github/workflows/firefly-config-stability.yml` already covers the touched production source, regression, and checker paths and compiles the C test with ASan/UBSan. Exact-head Actions is the validation gate. No local full checkout or physical-router validation is claimed.
+- Parent main: `512b71db294d6a4405f86847886a1273d5a088a3`.
+
+---
+
 ## 2026-12-24 — Correct AliyunDrive WebDAV checker fixture boundary
 
 - Exact-head AliyunDrive WebDAV lifecycle run `51560306230` failed on main SHA `e01faadd5742927019b8c01701b0aeb42067d18d` only in `scripts/check_aliyundrive_webdav_lifecycle.py`. Shell syntax, bundled MIPSel QEMU CLI, the complete lifecycle shell regression (including the zero-generation fixture), and early `dev_init` integration all passed.

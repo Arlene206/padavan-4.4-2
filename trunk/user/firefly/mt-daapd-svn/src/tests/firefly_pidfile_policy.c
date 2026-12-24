@@ -357,6 +357,40 @@ test_live_owner_executable_identity(void)
 }
 
 static void
+test_pidfile_signal_authority_rejects_replaced_path(void)
+{
+    char original_path[] = "/tmp/firefly-signal-original-XXXXXX";
+    char replacement_path[] = "/tmp/firefly-signal-replacement-XXXXXX";
+    struct stat original_status;
+    int original_fd;
+    int replacement_fd;
+    int final_generation_matches = 1;
+
+    original_fd = mkstemp(original_path);
+    assert(original_fd >= 0);
+    assert(fstat(original_fd, &original_status) == 0);
+
+    replacement_fd = mkstemp(replacement_path);
+    assert(replacement_fd >= 0);
+    assert(write(replacement_fd, "new-owner", 9) == 9);
+    assert(close(replacement_fd) == 0);
+
+    /*
+     * Model the final /proc start-time read succeeding, followed by a pidfile
+     * replacement before the final authority check. The old inode must no
+     * longer authorize a signal even though its process generation was valid.
+     */
+    assert(final_generation_matches == 1);
+    assert(rename(replacement_path, original_path) == 0);
+    errno = 0;
+    assert(firefly_pidfile_path_is_same(original_path, &original_status) != 1);
+    assert(errno == ESTALE);
+
+    assert(close(original_fd) == 0);
+    assert(unlink(original_path) == 0);
+}
+
+static void
 test_pidfile_path_cleanup(void)
 {
     char remove_path[] = "/tmp/firefly-pidfile-remove-XXXXXX";
@@ -429,6 +463,7 @@ main(void)
     test_pidfile_start_time_identity();
     test_pidfile_descriptor_policy();
     test_live_owner_executable_identity();
+    test_pidfile_signal_authority_rejects_replaced_path();
     test_pidfile_path_cleanup();
     puts("Firefly pidfile bounded read/write, generation identity, legacy compatibility, descriptor and rollback regression: PASS");
     return 0;

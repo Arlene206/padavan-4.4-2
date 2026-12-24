@@ -463,19 +463,9 @@ int os_signal_server(int what) {
         return FALSE;
     }
 
-    if (firefly_pidfile_path_is_same(pidfile_path, &pidfile_stat) != 1) {
-        int saved_errno = errno ? errno : ESTALE;
-        if (saved_errno == ENOENT)
-            saved_errno = ESTALE;
-        errno = saved_errno;
-        DPRINTF(E_LOG,L_MAIN,"os_signal_server: pidfile %s changed while reading: %s\n",
-                _os_pidfile,strerror(errno));
-        errno = saved_errno;
-        return FALSE;
-    }
-
     /* Linux 4.4 has no pidfd_send_signal(); re-read generation immediately
-     * before kill() to narrow the remaining PID-reuse window. */
+     * before the final pidfile-authority check and kill() to narrow the
+     * remaining PID-reuse window. */
     if (recorded_start_time != 0 &&
         (process_pidfile_record_read_start_time(pid, &current_start_time) != 0 ||
          firefly_pidfile_start_time_matches(recorded_start_time,
@@ -484,6 +474,22 @@ int os_signal_server(int what) {
             errno = ESTALE;
         DPRINTF(E_LOG,L_MAIN,"os_signal_server: pid %ld changed generation before signal delivery: %s\n",
                 (long)pid,strerror(errno));
+        return FALSE;
+    }
+
+    /*
+     * Revalidate the exact pidfile inode after the final procfs read. A
+     * replacement during that read must revoke the old file's authority to
+     * signal its recorded PID.
+     */
+    if (firefly_pidfile_path_is_same(pidfile_path, &pidfile_stat) != 1) {
+        int saved_errno = errno ? errno : ESTALE;
+        if (saved_errno == ENOENT)
+            saved_errno = ESTALE;
+        errno = saved_errno;
+        DPRINTF(E_LOG,L_MAIN,"os_signal_server: pidfile %s changed while reading: %s\n",
+                _os_pidfile,strerror(errno));
+        errno = saved_errno;
         return FALSE;
     }
 

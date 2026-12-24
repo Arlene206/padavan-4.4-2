@@ -1,23 +1,24 @@
 # Continuation checkpoint — 2026-12-24
 
-> Active checkpoint for the live process-generation hardening sequence. Fetch refs at each takeover; keep the engineering baseline distinct from documentation-only and unrelated main advances.
+> Active checkpoint for the ongoing process-lifecycle safety sequence. Fetch current refs at each takeover; keep source baseline and documentation-only main advances distinct.
 
 - Repository: `Arlene206/padavan-4.4-2`
-- Main immediately before this checkpoint commit: `0c2681f8118e897ab71fbf0bb771d5163a41a266`
+- Main immediately before this checkpoint commit: `512b71db294d6a4405f86847886a1273d5a088a3`
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (confirmed present; immutable, do not move).
-- Current AliyunDrive production baseline: `63b4a1b3efc6ee52c160035eaf25b2d5af7e8089` — reject zero process generations in the private WebDAV reader.
-- AliyunDrive checker follow-up on `e01faadd5742927019b8c01701b0aeb42067d18d` failed exact-head run `51560306230` only at the final Python source-contract step. Shell syntax, bundled MIPSel binary --version/--help under QEMU, complete shell lifecycle regression (including the dedicated zero-generation test), and early private-lock/dev_init integration passed.
-- Failure cause: the checker required `zero` in the generic `inaccessible malformed` process-stat loop even though the shell test deliberately validates zero in a separate direct-parser fixture. The correction restores the generic loop to its two intended modes and explicitly requires the dedicated fixture's mode selection, zero stat sample, parser call, empty output, and PASS marker.
-- The concurrent main advance `184696d867e50b8e619e486ccded69350dcb05b0` / `0c2681f8118e897ab71fbf0bb771d5163a41a266` added and repaired the BusyBox pkill zero-generation unit assertion. At the observed pre-checkpoint SHA, BusyBox procps run `51560803122`, process lifecycle inventory `51560803275`, AI handoff documentation run `51560803078`, and several companion checks were still IN_PROGRESS/QUEUED. These are parent-SHA evidence only; inspect the new exact-head runs for this commit.
+- Previous exact-head SHA `512b71db294d6a4405f86847886a1273d5a088a3`: all 10 push-triggered workflows completed SUCCESS, including AliyunDrive WebDAV lifecycle `51561069108`, MiniUPnP safety regressions, 802.1x event-loop/RADIUS safety, HTTPD authentication/security, and AI handoff contract `51561069126`.
+- Current slice: Firefly `os_signal_server()` previously validated the pidfile inode before its final `/proc/<pid>/stat` generation read. A path replacement during that final read could revoke the pidfile authority without being noticed before signal delivery.
+- The current change moves the exact-inode/path recheck after the final generation read and directly before `kill()`. The new C fixture simulates pidfile replacement after a successful generation observation; the Python source contract pins generation read/match → path revalidation → signal. Legacy PID-only record compatibility and existing executable/generation checks remain unchanged.
+- No local full checkout was available, so no local test execution is claimed. Exact-head Firefly Actions on the new commit are required.
 
 ## Next work
 
-1. Inspect push-triggered Actions for the new exact main SHA. The AliyunDrive WebDAV lifecycle workflow must pass; triage its first causal failure if not. Also check exact-head BusyBox procps, process lifecycle inventory, and AI handoff jobs. Do not count parent-SHA statuses as validation of this checker correction.
-2. After exact-head checks close, continue private procfs start-time reader coverage. Recent main/log records already cover AliyunDrive WebDAV, Dropbear, ZeroTier, AliDDNS keeper, AdGuardHome, Redsocks, iperf3, Adbyby, Transmission, NFS, RStats, OpenSSH, SCUT client, and shared BusyBox readers. Search remaining package-specific AWK/C/shell readers for field-22 generation tokens and inspect caller signal/cleanup authority before applying the nonzero-generation rule.
-3. For the next source slice, choose one proven uncovered reader, add a deterministic zero-generation regression, update its workflow/checker dependencies, and preserve fail-closed UNKNOWN behavior for malformed, unreadable, reused, or zero-generation metadata.
-4. Keep the backup ref untouched. Use one complete tree/commit per logical slice, parented to the immediately observed main SHA, followed by a non-forced expected-SHA main update.
+1. Inspect the Firefly config/credential/pidfile workflow for this exact new main SHA. It must pass the ASan/UBSan C fixtures and `scripts/check_firefly_pidfile_signal.py`; investigate the first causal failed step if not.
+2. Once green, continue finding concrete uncovered process authority readers or service lifecycle races. Do not repeat the already-covered modules listed in historical handoff entries; do not alter the explicit legacy PID-only compatibility contract without a migration plan.
+3. Keep each next slice bounded to a source fix, deterministic regression, matching checker/workflow contract, and dev_log/handoff update. Check exact-SHA Actions; PENDING may be left running while independent checks proceed.
+4. Keep the backup ref untouched. Create one complete tree/commit per logical change, parented to the immediately observed main SHA; update `main` only with `force:false` and `expected_sha`.
 
-No physical-router L4 validation is claimed. Host regressions and Actions results do not establish target firmware build or hardware behavior.
+No physical-router L4 validation is claimed. Host regressions and Actions do not establish target firmware build or device behavior.
+
 ---
 
 ## 2026-12-23 — Current continuation point
