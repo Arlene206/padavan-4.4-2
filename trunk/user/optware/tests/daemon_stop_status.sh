@@ -261,6 +261,7 @@ LAUNCHER
         done
 
         if [ "$service_name" = "Aria2" ]; then
+            cp "$PL_START_CALLS" "$tmp/aria2-launches-before-permissions"
             config_mode=$(/usr/bin/stat -c '%a' "$DIR_CONF/aria2.conf") ||
                 fail "Aria2 config file mode could not be inspected"
             session_mode=$(/usr/bin/stat -c '%a' "$DIR_CONF/incomplete.lst") ||
@@ -311,6 +312,10 @@ CONF
                 fail "Aria2 modified a symlinked session target"
             [ ! -s "$PL_START_CALLS" ] ||
                 fail "Aria2 launched with a symlinked session file"
+            rm -f "$DIR_CONF/incomplete.lst"
+            ( umask 077; : > "$DIR_CONF/incomplete.lst" ) ||
+                fail "could not restore a regular Aria2 session file"
+            cp "$tmp/aria2-launches-before-permissions" "$PL_START_CALLS"
         fi
 
         PL_START_STATUS=23

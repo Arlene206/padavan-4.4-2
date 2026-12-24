@@ -1,3 +1,10 @@
+## 2026-12-25 05:45 CST (UTC+8) — Isolate Aria2 permission regression fixtures
+
+- Base SHA: `4ce80ad66b9211d6e1888c7ff51e80b9ca045488`; test-only fixture repair for the previous Aria2 privacy change.
+- The new symlink tests now restore a regular 0600 session file before the existing launch-status assertion and restore the original launcher-call log after their isolated extra start. This keeps permission tests independent and preserves the pre-existing assertion that exactly three successful readiness launches plus one failed launch are counted.
+- Production code is unchanged. Exact-head Process inventory/lifecycle and XY-C1 runs will validate the combined source and fixture changes.
+- Next: inspect the exact-head Actions results; follow up if the optware wrapper tests or firmware build identify a regression.
+
 ## 2026-12-25 05:43 CST (UTC+8) — Protect Aria2 credentials and session state
 
 - Base SHA: `a5e78de676538e9fa694f9f066a846ab31c64627`; one atomic change updates the Optware launcher, startup regression and this log.
