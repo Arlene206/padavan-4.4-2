@@ -3491,11 +3491,16 @@ checks = {
     ],
     "trunk/user/skipdbv2/skipdbv2/mgr/daemonize.c": [
         "O_NOFOLLOW",
-        "if (fstat(fd, &st) != 0)",
-        "st_nlink != 1",
+        "if (fstat(fd, opened_identity) != 0)",
+        "!S_ISREG(opened_identity->st_mode)",
+        "opened_identity->st_nlink != 1",
+        "opened_identity->st_uid != geteuid()",
+        "path_identity.st_dev != opened_identity->st_dev",
+        "path_identity.st_ino != opened_identity->st_ino",
         "errno = EPERM;",
         "if (fchmod(fd, 0600) != 0 || ftruncate(fd, 0) != 0)",
         "ftruncate(fd, 0)",
+        "skipd_remove_pidfile_if_same(path, opened_identity)",
     ],
     "trunk/user/Makefile": [
         "ifneq ($(filter y,$(CONFIG_FIRMWARE_INCLUDE_SHADOWSOCKS) $(CONFIG_FIRMWARE_INCLUDE_SKIPDBV2)),)",
