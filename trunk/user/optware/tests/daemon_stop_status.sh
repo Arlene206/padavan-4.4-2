@@ -77,6 +77,7 @@ run_start_status()
     (
         awk()
         {
+            printf 'argc=%s arg1=%s arg2=%s arg4=%s mounted=%s\\n' "$#" "$1" "$2" "$4" "$PL_TEST_MOUNT_ENTRY" >> "$PL_AWK_CALLS"
             [ "$#" -eq 4 ] && [ "$1" = "-v" ] || return 2
             awk_mountpoint=${2#mountpoint=}
             [ "$2" = "mountpoint=$awk_mountpoint" ] || return 2
@@ -124,12 +125,15 @@ HELPER
         PL_START_CALLS="$tmp/$binary_name-launches"
         PL_READY_CALLS="$tmp/$binary_name-readiness"
         PL_READY_STATUS_CALLS="$tmp/$binary_name-readiness-status"
+        PL_AWK_CALLS="$tmp/$binary_name-awk"
+        PL_LOG_CALLS="$tmp/$binary_name-logger"
         PL_ROOT_FALLBACK_CALLS="$tmp/$binary_name-root-fallbacks"
         PL_TEST_READY_STATE=0
         PL_TEST_MOUNT_ENTRY="$tmp/media/AiDisk_a1"
         : > "$PL_ROOT_FALLBACK_CALLS"
         export SVC_PROCESS PL_EXPECT_PROCESS PL_START_CALLS PL_READY_CALLS PL_READY_STATUS_CALLS PL_TEST_READY_STATE
-        export PL_ROOT_FALLBACK_CALLS PL_TEST_MOUNT_ENTRY
+        export PL_ROOT_FALLBACK_CALLS PL_TEST_MOUNT_ENTRY PL_AWK_CALLS PL_LOG_CALLS
+        logger() { printf '%s\\n' "$*" >> "$PL_LOG_CALLS"; }
 
         cat > "$SVC_PATH" <<'LAUNCHER'
 #!/bin/sh
@@ -242,7 +246,7 @@ LAUNCHER
                 actual=$?
             fi
             [ "$actual" -eq "$PL_TEST_READY_STATE" ] ||
-                fail "$service_name returned $actual for readiness state $PL_TEST_READY_STATE; helper=$(cat "$PL_READY_STATUS_CALLS"); launch=$(cat "$PL_START_CALLS"); output=$output"
+                fail "$service_name returned $actual for readiness state $PL_TEST_READY_STATE; helper=$(cat "$PL_READY_STATUS_CALLS" 2>/dev/null); launch=$(cat "$PL_START_CALLS" 2>/dev/null); awk=$(cat "$PL_AWK_CALLS" 2>/dev/null); log=$(cat "$PL_LOG_CALLS" 2>/dev/null); output=$output"
             if [ "$PL_TEST_READY_STATE" -eq 0 ]; then
                 case "$output" in
                     *"[  OK  ]"*) ;;
