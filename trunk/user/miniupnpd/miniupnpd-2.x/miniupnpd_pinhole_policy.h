@@ -193,4 +193,24 @@ miniupnpd_pinhole_reset_counters(u_int64_t *packets, u_int64_t *bytes)
 		*bytes = 0;
 }
 
+/*
+ * A pinhole registry record must identify the same ingress selector as the
+ * firewall rule before that rule can be read or deleted.
+ */
+static inline int
+miniupnpd_pinhole_interface_matches(const char *rule_name,
+                                    const char *rule_mask,
+                                    const char *saved_name,
+                                    const char *saved_mask,
+                                    size_t capacity)
+{
+	if (!rule_name || !rule_mask || !saved_name || !saved_mask ||
+	    capacity == 0) {
+		errno = EINVAL;
+		return 0;
+	}
+	return memcmp(rule_name, saved_name, capacity) == 0 &&
+	       memcmp(rule_mask, saved_mask, capacity) == 0;
+}
+
 #endif /* MINIUPNPD_PINHOLE_POLICY_H */

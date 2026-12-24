@@ -1,3 +1,12 @@
+## 2026-12-24 — Match pinhole firewall rules by ingress interface identity
+
+- After pinhole rules began enforcing `iniface_mask`, the registry still stored only addresses, protocol and ports. Both `delete_pinhole()` and counter lookup matched rules without their ingress-interface selector; an identical tuple installed on another interface could therefore be mistaken for this pinhole and deleted/read.
+- Pinhole records now retain the validated interface name and mask used at installation. Delete and counter lookup require both to match before considering the address/port tuple.
+- Added GNU89 policy coverage for exact interface identity, another interface with the same tuple, a different mask, and invalid arguments; the production API harness checks both call sites and record persistence.
+- Base main SHA: `cf1cdd4530d504d6f22b02df1b9cd55422ac0d9f`. Exact-SHA Actions: PENDING at commit creation. Hardware validation: NOT RUN.
+
+---
+
 ## 2026-12-24 — Fix IPv6 pinhole cleanup harness after retry integration
 
 - Exact-SHA Actions exposed two compile-only issues in the new cleanup retry slice: the clock-error path still referenced the removed `saved_errno` local, and the extracted cleanup harness did not include the header declaring the retry helper.

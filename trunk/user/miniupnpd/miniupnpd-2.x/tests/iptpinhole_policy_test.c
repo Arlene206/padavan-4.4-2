@@ -158,6 +158,41 @@ test_input_interface_selectors(void)
 
 
 static void
+test_interface_rule_identity(void)
+{
+	char rule_name[8] = "eth0";
+	char rule_mask[8];
+	char saved_name[8] = "eth0";
+	char saved_mask[8];
+
+	memset(rule_mask, 0xff, sizeof(rule_mask));
+	memset(saved_mask, 0xff, sizeof(saved_mask));
+	assert(miniupnpd_pinhole_interface_matches(
+		       rule_name, rule_mask, saved_name, saved_mask,
+		       sizeof(rule_name)) == 1);
+
+	/* Same tuple on another ingress interface is not this pinhole. */
+	strcpy(rule_name, "wan0");
+	assert(miniupnpd_pinhole_interface_matches(
+		       rule_name, rule_mask, saved_name, saved_mask,
+		       sizeof(rule_name)) == 0);
+
+	/* Same interface name with a different mask is a different selector. */
+	strcpy(rule_name, "eth0");
+	memset(rule_mask, 0, sizeof(rule_mask));
+	assert(miniupnpd_pinhole_interface_matches(
+		       rule_name, rule_mask, saved_name, saved_mask,
+		       sizeof(rule_name)) == 0);
+
+	errno = 0;
+	assert(miniupnpd_pinhole_interface_matches(
+		       NULL, rule_mask, saved_name, saved_mask,
+		       sizeof(rule_name)) == 0);
+	assert(errno == EINVAL);
+}
+
+
+static void
 test_wildcard_remote_hosts(void)
 {
 	struct in6_addr address;
@@ -393,6 +428,7 @@ main(void)
 	test_uid_wraparound();
 	test_uid_space_exhausted();
 	test_input_interface_selectors();
+	test_interface_rule_identity();
 	test_wildcard_remote_hosts();
 	test_specific_remote_host();
 	test_invalid_remote_host();

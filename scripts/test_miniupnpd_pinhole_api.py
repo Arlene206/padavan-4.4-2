@@ -77,7 +77,16 @@ RELEASE_COMPACT = " ".join(RELEASE_BODY.split())
 assert "LIST_REMOVE(p, entries); free(p);" in RELEASE_COMPACT
 DELETE_BODY = function_body(BACKEND_TEXT, "delete_pinhole(unsigned short uid)")
 DELETE_COMPACT = " ".join(DELETE_BODY.split())
-assert DELETE_COMPACT.count("miniupnpd_pinhole_release_entry(p);") == 2
+assert "miniupnpd_pinhole_interface_matches(" in DELETE_COMPACT
+assert "p->ifname, p->ifname_mask, sizeof(p->ifname)" in DELETE_COMPACT
+INFO_BODY = function_body(BACKEND_TEXT, "get_pinhole_info(unsigned short uid,")
+INFO_COMPACT = " ".join(INFO_BODY.split())
+assert "miniupnpd_pinhole_interface_matches(" in INFO_COMPACT
+assert "p->ifname, p->ifname_mask, sizeof(p->ifname)" in INFO_COMPACT
+PREPARE_BODY = function_body(BACKEND_TEXT, "prepare_pinhole_list_entry(")
+PREPARE_COMPACT = " ".join(PREPARE_BODY.split())
+assert "memcpy(p->ifname, ifname, sizeof(p->ifname));" in PREPARE_COMPACT
+assert "memcpy(p->ifname_mask, ifname_mask, sizeof(p->ifname_mask));" in PREPARE_COMPACT
 SHUTDOWN_BODY = function_body(BACKEND_TEXT, "shutdown_iptpinhole(void)")
 assert "miniupnpd_pinhole_release_entry(p);" in " ".join(SHUTDOWN_BODY.split())
 

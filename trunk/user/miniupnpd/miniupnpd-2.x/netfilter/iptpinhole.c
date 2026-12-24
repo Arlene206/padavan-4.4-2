@@ -11,6 +11,7 @@
 #include <errno.h>
 #include <arpa/inet.h>
 #include <sys/queue.h>
+#include <net/if.h>
 
 #include "../config.h"
 #include "../macros.h"
@@ -38,6 +39,8 @@ get_pinhole(unsigned short uid);
 struct pinhole_t {
 	struct in6_addr saddr;
 	struct in6_addr daddr;
+	char ifname[IFNAMSIZ];
+	char ifname_mask[IFNAMSIZ];
 	LIST_ENTRY(pinhole_t) entries;
 	unsigned int timestamp;
 	unsigned short sport;
@@ -84,12 +87,13 @@ prepare_pinhole_list_entry(const struct in6_addr *saddr,
                            unsigned short sport,
                            const struct in6_addr *daddr,
                            unsigned short dport, int proto,
+                           const char *ifname, const char *ifname_mask,
                            const char *desc, unsigned int timestamp)
 {
 	struct pinhole_t *p;
 	unsigned short uid;
 
-	if (!saddr || !daddr || !desc ||
+	if (!saddr || !daddr || !ifname || !ifname_mask || !desc ||
 	    miniupnpd_pinhole_find_free_uid(next_uid, pinhole_uid_is_used,
 	                                    NULL, &uid) != 0) {
 		syslog(LOG_WARNING, "no available pinhole UID or invalid pinhole data");
@@ -104,6 +108,8 @@ prepare_pinhole_list_entry(const struct in6_addr *saddr,
 	memcpy(&p->saddr, saddr, sizeof(p->saddr));
 	p->sport = sport;
 	memcpy(&p->daddr, daddr, sizeof(p->daddr));
+	memcpy(p->ifname, ifname, sizeof(p->ifname));
+	memcpy(p->ifname_mask, ifname_mask, sizeof(p->ifname_mask));
 	p->dport = dport;
 	p->timestamp = timestamp;
 	p->proto = (unsigned char)proto;
@@ -289,7 +295,8 @@ int add_pinhole(const char * ifname,
 	/* Reserve a UID and allocate bookkeeping before installing the rule. */
 	record = prepare_pinhole_list_entry(&source_address, rem_port,
 	                                    &destination_address, int_port,
-	                                    proto, desc, timestamp);
+	                                    proto, input_interface,
+	                                    input_interface_mask, desc, timestamp);
 	if (!record)
 		return -1;
 
@@ -423,8 +430,11 @@ delete_pinhole(unsigned short uid)
 	for(e = ip6tc_first_rule(miniupnpd_v6_filter_chain, h);
 	    e;
 	    e = ip6tc_next_rule(e, h)) {
-		if((e->ipv6.proto == p->proto) &&
-		   (0 == memcmp(&e->ipv6.src, &p->saddr, sizeof(e->ipv6.src))) &&
+		if (miniupnpd_pinhole_interface_matches(
+			    e->ipv6.iniface, e->ipv6.iniface_mask,
+			    p->ifname, p->ifname_mask, sizeof(p->ifname)) &&
+		    (e->ipv6.proto == p->proto) &&
+		    (0 == memcmp(&e->ipv6.src, &p->saddr, sizeof(e->ipv6.src))) &&
 		   (0 == memcmp(&e->ipv6.dst, &p->daddr, sizeof(e->ipv6.dst)))) {
 			const struct ip6t_tcp * info;
 			match = (const struct ip6t_entry_match *)&e->elems;
@@ -523,8 +533,11 @@ get_pinhole_info(unsigned short uid,
 		for(e = ip6tc_first_rule(miniupnpd_v6_filter_chain, h);
 		    e;
 		    e = ip6tc_next_rule(e, h)) {
-			if((e->ipv6.proto == p->proto) &&
-			   (0 == memcmp(&e->ipv6.src, &p->saddr, sizeof(e->ipv6.src))) &&
+			if (miniupnpd_pinhole_interface_matches(
+				    e->ipv6.iniface, e->ipv6.iniface_mask,
+				    p->ifname, p->ifname_mask, sizeof(p->ifname)) &&
+			    (e->ipv6.proto == p->proto) &&
+			    (0 == memcmp(&e->ipv6.src, &p->saddr, sizeof(e->ipv6.src))) &&
 			   (0 == memcmp(&e->ipv6.dst, &p->daddr, sizeof(e->ipv6.dst)))) {
 				const struct ip6t_tcp * info;
 				match = (const struct ip6t_entry_match *)&e->elems;
