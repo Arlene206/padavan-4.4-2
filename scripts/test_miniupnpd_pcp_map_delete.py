@@ -411,6 +411,24 @@ static void test_firewall_missing_mapping_is_success(void)
     assert(mock_pinhole_delete_calls == 0);
 }
 
+
+static void test_firewall_unsupported_enumeration_is_failure(void)
+{
+    pcp_info_t info;
+
+    reset_mocks();
+    init_info(&info, 1);
+    mock_pinhole_uid = -42; /* upnppinhole.c: backend enumeration not implemented. */
+    errno = 0;
+
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_ERR_NO_RESOURCES);
+    assert(errno == ENOSYS);
+    assert(mock_pinhole_uid_calls == 1);
+    assert(mock_pinhole_info_calls == 0);
+    assert(mock_pinhole_delete_calls == 0);
+}
+
 static void test_firewall_wildcard_delete_missing_mapping_is_success(void)
 {
     pcp_info_t info;
@@ -545,6 +563,7 @@ int main(void)
     test_nat_delete_failure_stays_failure();
     test_nat_existing_mapping_is_deleted();
     test_firewall_missing_mapping_is_success();
+    test_firewall_unsupported_enumeration_is_failure();
     test_firewall_wildcard_delete_missing_mapping_is_success();
     test_firewall_wildcard_delete_does_not_match_single_port_pinhole();
     test_firewall_wildcard_delete_matches_only_wildcard_pinhole();
@@ -572,6 +591,10 @@ def assert_firewall_delete_log_port_is_initialized() -> None:
     lookup = body.index("upnp_get_pinhole_info(")
     delete_call = body.index("r = upnp_delete_inboundpinhole(uid);", lookup)
     assignment = body.rfind("eport2 = iport2;", lookup, delete_call)
+    unavailable = body.index("uid == -42")
+    exhausted = body.index("if (uid < 0)", unavailable)
+    assert body.index("upnp_get_pinhole_uid_by_index(index)") < unavailable < exhausted
+    assert body.index("pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES", unavailable) < exhausted
     assert assignment >= lookup, (
         "IPv6 PCP MAP deletion must initialize eport2 before the shared success log"
     )

@@ -1,3 +1,11 @@
+## 2026-12-23 — Fail closed when PCP MAP pinhole enumeration is unsupported
+
+- `upnp_get_pinhole_uid_by_index()` explicitly returns `-42` when the selected firewall backend does not implement pinhole enumeration. `DeletePCPMap()` previously treated every negative UID as end-of-list and returned idempotent SUCCESS, falsely acknowledging an IPv6 mapping deletion it could not inspect.
+- Distinguish the documented `-42` unsupported sentinel from ordinary negative end-of-list: return `PCP_ERR_NO_RESOURCES`, set `errno=ENOSYS`, and do not inspect or delete any pinhole.
+- Added a production-function ASan/UBSan regression and source-order contract for the unsupported-backend path; normal `-1` empty-list deletion remains idempotent SUCCESS.
+
+---
+
 ## 2026-12-23 — Assert the entire list remains intact on negative clock values
 
 - The first expiry-cleanup harness run reached the new negative-time regression and exposed a stale fixture assertion: the test still expected the list head to be the first finite entry after the fixture gained a permanent timestamp-zero entry.

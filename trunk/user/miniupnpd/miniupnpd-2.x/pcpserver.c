@@ -1494,9 +1494,18 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 	}
 #ifdef ENABLE_UPNPPINHOLE
 	else {
-		for (index = 0;
-		     (uid=upnp_get_pinhole_uid_by_index(index)) >= 0;
-		     index++) {
+		for (index = 0; ; index++) {
+			uid = upnp_get_pinhole_uid_by_index(index);
+			if (uid == -42) {
+				/* upnppinhole.c uses -42 when this backend cannot enumerate pinholes. */
+				errno = ENOSYS;
+				syslog(LOG_ERR,
+				       "PCP delete: pinhole enumeration is not implemented by this firewall backend");
+				pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES;
+				return;
+			}
+			if (uid < 0)
+				break;
 			desc[0] = '\0';
 			if (upnp_get_pinhole_info((unsigned short)uid,
 					  NULL, 0, NULL,
