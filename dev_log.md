@@ -1,3 +1,12 @@
+## 2026-12-23 — Native backend full-build checkpoint
+
+- Confirmed workflow run `51520914151` PASS on exact main SHA `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c` for the native iptables/nftables daemon build job.
+- The PCP PEER conntrack `sockaddr_storage` to `sockaddr *` call-site mismatch is fixed; no incompatible-pointer suppression is needed in the endpoint harness.
+- Follow-up work was initiated for deterministic `saved_errno` initialization and PCP MAP mismatch coverage (different PEER internal address/protocol), but the resulting publication SHA was not confirmed here. Next session must inspect live main/files/Actions before claiming those changes landed.
+- First action is recorded in the current handoff checkpoint; continue by verifying and completing those follow-ups, then address remaining compiler warnings with regression coverage.
+
+---
+
 ## 2026-12-24 — Move NAT-PMP response declarations before statements
 
 - Parent main: `4e0b5e6cf7a0ff3593d82d7cd9e84fd891939e65`. The full-daemon build on `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c` passed both iptables and nftables builds but reported a C90 mixed-declaration warning in `FillPublicAddressResponse()`.
