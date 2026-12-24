@@ -15,29 +15,37 @@ For each logical task, create all changed blobs, one complete Git tree, and one 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main SHA for this checkpoint: `239abd1b8d47494f6bf9e7ba58bb387cb41f6a83` — `fix(wan): reapply DHCP 6rd configuration on renewal`.
+- Parent main SHA for this checkpoint: `1ce80daf535dd0bd6ec386ece7bee00db7f038a7` — `test(wan): repair 6rd integration checkers`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; never update).
-- The preceding process-lifecycle checker correction `f0b67ec1b2a3133d6ce07c17ced1f52e956a2c33` has exact-SHA push Actions PASS, including process lifecycle run `51489684096` (job `159122176510`). All 11 push-triggered workflows reported success.
-- Newer main commit `239abd1b8d47494f6bf9e7ba58bb387cb41f6a83` adds DHCPv4 6rd renewal comparison/reapply handling. Its exact-SHA Actions were queued when this checkpoint started; notably ARP run `51492384106`, process lifecycle run `51492384208`, and firmware validation run `51492384031` were not yet verified.
-- Current work hardens the WAN ARP gateway parser to reject validly formatted but non-unicast targets before those can be misclassified as gateway silence and cause DHCP renew.
-- No MIPS firmware/TRX or live-router validation is claimed.
+- Process lifecycle source-checker correction `f0b67ec1b2a3133d6ce07c17ced1f52e956a2c33` passed exact-head run `51489684096`; all 11 push-triggered workflows on that SHA passed.
+- WAN ARP unicast gateway hardening `e6b41852b6d25ec5fa457bdd3295b3097644fade` passed its exact-SHA ARP regression `51492560523`, workflow size guard `51492560429`, and AI handoff contract `51492560458`.
+- DHCPv4 6rd renewal handling is in `239abd1b8d47494f6bf9e7ba58bb387cb41f6a83`; it is gated on active `IPV6_6RD` mode by `5eebadb644644b95d26d7eda5a92460e78ee844d`.
+- The 6rd relay checker failed in run `51493002000` because `STORE` was referenced before extraction. Main commit `1ce80daf535dd0bd6ec386ece7bee00db7f038a7` now defines `STORE` before the first use and repairs a malformed source-checker assertion. Its exact-head 6rd run is `51493350500` (in progress at checkpoint time).
+- The callback workflow omitted `scripts/check_wan6_sixrd_relay.py` from both push and pull-request path filters; its embedded path list also needed the script. This checkpoint adds those paths and brings `check_wan_dhcp_6rd_renew.py` into pull-request parity.
+- No MIPS firmware/TRX, hardware ARP or physical-router validation is claimed.
 
 ## Active task
 
-At `239abd1b8d47494f6bf9e7ba58bb387cb41f6a83`, `detect_wan_arp_parse_gateway_address()` accepted syntactically valid but unusable IPv4 targets such as loopback, multicast and reserved/broadcast addresses. The ARP monitor counts local parser failures as probe errors and suppresses DHCP renew, so reject every nonzero target that fails the shared `wan_ipv4_address_is_usable_unicast()` policy. Preserve empty and exact `0.0.0.0` no-gateway behavior; keep private and link-local unicast valid.
+Close the WAN 6rd regression gap: verify the `STORE` definition-order correction on exact `main`, and ensure edits to `scripts/check_wan6_sixrd_relay.py` trigger the callback workflow for both pushes and pull requests. If the workflow passes, continue with a focused DHCPv4 6rd renewal behavior regression, especially active/inactive IPv6 service type and component-by-component tuple changes.
 
 ## Regression and verification entry points
 
-- `trunk/user/rc/src/detect_wan_arp_result_policy.h` — gateway literal parser now delegates unicast classification to the shared WAN endpoint policy.
-- `trunk/user/rc/src/tests/detect_wan_gateway_address_policy.c` — transactional rejection and accepted private/link-local gateway cases.
-- `.github/workflows/detect-wan-arp-stability.yml` — triggers on the shared policy header and asserts production/parser/test contracts.
-- `scripts/check_wan_detect_wan_status.py` and the ARP workflow inline checker — verify that local probe/config errors cannot become DHCP recovery decisions.
+- `scripts/check_wan6_sixrd_relay.py` — strict relay literal validation, all-relay checking, first-relay selection, 6rd prefix normalization and guarded NVRAM rollback source contracts.
+- `.github/workflows/wan-dhcp-callback-stability.yml` — push/PR filters now include the relay checker; the embedded path-contract tuple verifies registration.
+- `trunk/user/rc/src/tests/wan6_sixrd_option_policy.c` — multi-relay token validation and maximum relay count.
+- `trunk/user/rc/src/tests/wan6_address_policy.c` plus SIT identity/rollback tests — IPv6 address classes, prefix mapping and rollback.
+- `scripts/check_wan_dhcp_6rd_renew.py` and `trunk/user/rc/src/tests/wan6_sixrd_renew_policy.c` — renewal comparison under active 6rd mode.
 
 ## Verification boundary
 
-- The standalone gateway-address regression is compiled under GNU89 with `-Wall -Wextra -Werror`, ASan and UBSan by `detect-wan-arp-stability.yml`.
-- Exact-SHA Actions for this checkpoint must be inspected after commit creation. A queued run is PENDING, not PASS.
+- On exact SHA `884906e656dae022e1e90a75ac0fe1215f4ff77b`, all executable C regressions and SIT rollback integration passed before the final Python checker failed with `NameError: STORE is not defined`.
+- Main `1ce80daf535dd0bd6ec386ece7bee00db7f038a7` moves the store extraction above its first use; exact-head run `51493350500` must pass the final production parser checker before this is considered resolved.
+- This checkpoint's trigger-file change is not validated until its own exact-SHA callback workflow runs and the 6rd integration checker passes.
 - No MIPS firmware/TRX, hardware ARP or physical-router validation is claimed.
+
+## Exact first action for the next GPT
+
+Fetch live `main` and inspect the exact-head `WAN 6rd multiple border-relay stability regression` and `WAN DHCP callback state stability regression`. Confirm `Verify production parser integration` passes after the `STORE` ordering fix. If so, add behavioral tests for no rebind when tuple unchanged, rebind on each changed 6rd component, and no 6rd-triggered rebind when IPv6 service type is not `IPV6_6RD`; do not reopen the completed WAN ARP or wireless fixes without new evidence.
 
 ## Mandatory handoff checkpoint
 

@@ -1,3 +1,10 @@
+## 2026-12-23 — Ensure WAN 6rd parser checker changes trigger validation
+
+- Main `1ce80daf535dd0bd6ec386ece7bee00db7f038a7` fixes the previous `STORE` definition-order failure in `scripts/check_wan6_sixrd_relay.py`; its exact-SHA WAN 6rd run `51493350500` was in progress when this entry was prepared.
+- The WAN DHCP callback workflow ran the 6rd source checker but did not include that Python file in either trigger filter. Its DHCP 6rd renew checker was watched by push only and omitted from pull-request paths. Register the relay checker in push, pull request, and the embedded workflow path-contract list; bring the renew checker into pull-request parity.
+- This is workflow coverage and documentation only; production C and executable C regressions are unchanged. No firmware/TRX or physical-router validation is claimed.
+
+---
 ## 2026-12-23 — Reject non-unicast DHCP gateway probe targets
 
 - `detect_wan_arp_parse_gateway_address()` already rejected non-canonical IPv4 text with `inet_pton()`, but still accepted parseable loopback, class-zero, multicast and reserved/broadcast destinations. Those addresses could be treated as a silent gateway and eventually authorize an unnecessary DHCP renew.
