@@ -1,3 +1,12 @@
+## 2026-12-24 — Handoff contract literal and checkpoint-head correction
+
+- The AI handoff documentation contract run 51654931859 on f63fe284 failed on one literal requirement: the handoff must include the phrase `one atomic main commit`. The cross-session mandate expressed the rule but omitted the exact required wording.
+- Corrected the handoff with the required literal phrase and synchronized the checkpoint pointer: f63fe284 is the docs checkpoint commit; 64d4be5 is its production/source-test/checker parent. The frozen backup remains 72f4f157.
+- The corrected handoff must be revalidated on the new exact SHA. Do not mark run 51654931859 PASS; it remains a historical FAIL for this missing phrase.
+- Current production CI facts remain: VPN lifecycle 51654504174 and HTTPD security 51654504277 PASS on 64d4be5; the XY-C1 build run 51654275174 on ccb0c47 is still the pending L3 gate at the last poll.
+
+---
+
 ## 2026-12-24 — Fence WAN PPP callbacks before readiness rollback
 
 - Review of the direct single-WAN detached-pppd readiness path found that rollback attempted to advance the shared PPP callback generation, logged an error if that fence failed, but still killed pppd. ip-up/ip-down callbacks hold the generation-state lock while applying interface and route state; if the fence times out or the state file cannot be updated, killing the child anyway permits an in-flight callback to finish after startup has been classified as failed.

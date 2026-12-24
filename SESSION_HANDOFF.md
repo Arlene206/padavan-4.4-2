@@ -3,18 +3,18 @@ Updated: 2026-12-24
 
 ## Latest checkpoint — 2026-12-24 — PPP rollback callback-generation fence
 
-- Live main: `64d4be5eef687cffe324196a49d85ae0ce2abcc3`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- Live main at this checkpoint: `f63fe28478e6c58e19cbc0048eebe5808eefd039` (this handoff/documentation commit); latest source/test/checker head: `64d4be5eef687cffe324196a49d85ae0ce2abcc3`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - This checkpoint supersedes the older 3bef177 checkpoint below. Rotator commits since that checkpoint are retained; do not reset or rewrite them.
 - Relevant source commits: `3ee4db549a9015b178c420bbb0fbbadc4f9c52a5` (reject OpenVPN server mode when the feature is not compiled); `8c66c0b35a1ed1f65d79d0f4a3af3ae224f88fa0` (validate fallback PPP server hostname before publishing options); `2642e131701a1d466d99f8ea4db6f87bd44fcc12` (verify direct WAN pppd detached-child identity); `c08a9158d6efa8acf7e214bea7a97bb4bf5fc6ea` (require LAN readiness for storage-triggered Samba startup); `6241ecc285ea2d65af61f864a89b0ac4f2f28b4c` (fence WAN PPP callbacks during failed-child rollback); `ccb0c47f209b3b7e5ebfc3e69d6f2fa841f45ca4` (production fix: refuse to kill pppd when callback generation fencing fails, plus regression tests); `64d4be5eef687cffe324196a49d85ae0ce2abcc3` (static checker follows the split rollback stop callback).
 - Contract-only follow-ups: `236eed79eea0e0cf90ab0911bfedd54acf714e00` aligns the link PID parser call with its actual signature; `b8ce80cc1d743dabe9aaa226603b8cea77b4527c` aligns the pppd link-PID writer assertion with the actual `write_link_pidfile_record(linkpidfile, (pid_t)pid, ifname)` call; `77130b9cb3ce6147e10dd4e2f772b161eb8e2d0c` fixes checker function-signature escaping. Do not revert these rotator commits.
- 
+
 ## Current PPP rollback invariant
 
 - PPP callbacks hold the shared generation-state lock across their state/route updates. A failed pppd readiness probe must advance the callback generation before terminating the detached child, so an ip-up/ip-down callback carrying the old token cannot publish routes after rollback.
 - The previous implementation logged a generation-fence error but still killed pppd. That was unsafe: a callback might still hold the lock and complete after the child was terminated. `ccb0c47` extracts a two-stage policy: fence first; only on successful fence may the scoped link-PID stop run. Fence failure is returned as a cleanup failure, and pppd stop is skipped rather than racing a live callback.
 - Added deterministic tests for negative/positive fence errors (stop callback must not run), successful fence followed by stop, and stop failure errno preservation. The workflow's GNU89 `-Wall -Wextra -Werror` + ASan/UBSan regression printed `VPN client detached pppd identity/readiness rollback regression: PASS`.
 - OpenVPN server mode build gating and PPP server hostname validation commits remain part of main. The pppd linked PID record and process identity checks remain bound to the detached link instance.
- 
+
 ## Exact-SHA Actions evidence
 
 - Current main SHA `64d4be5`: VPN server lifecycle regression run `51654504174` COMPLETED SUCCESS; the log includes the new detached-pppd identity/readiness regression PASS and the direct WAN PPP source contract PASS. HTTPD Authentication and Security Regression run `51654504277` COMPLETED SUCCESS.
@@ -36,7 +36,7 @@ For each logical task: create all changed blobs, one complete Git tree and one c
 
 ## Cross-session execution mandate
 
-Continue as the same autonomous developer across GPT conversations. Spend context on source fixes, tests, atomic commits and exact-SHA CI checks rather than repeating completed audits. Before context exhaustion, finish a safe slice and leave the next concrete task and all unresolved statuses here.
+Continue as the same autonomous developer across GPT conversations. Every logical task must land as one atomic main commit, with multi-file changes in one complete tree; never split a task into per-file commits. Spend context on source fixes, tests, atomic commits and exact-SHA CI checks rather than repeating completed audits. Before context exhaustion, finish a safe slice and leave the next concrete task and all unresolved statuses here.
 
 ---
 
