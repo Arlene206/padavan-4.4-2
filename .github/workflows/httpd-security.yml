@@ -5919,7 +5919,9 @@ jobs:
           assert "value_is_safe || allowlist_mode" in firewall_policy
           assert "firewall_lw_filter_invalid_value_status(0, 0) == EINVAL" in firewall_test
           assert "field_status = firewall_lw_filter_invalid_value_status(" in lw_filter
-          assert lw_filter.count("field_status = firewall_lw_filter_invalid_value_status(") == 5
+          assert lw_filter.count("field_status = firewall_lw_filter_invalid_value_status(") == 6
+          assert "firewall_lw_protocol_selection_parse" in firewall_policy
+          assert "test_lw_protocol_selection_accepts_exact_ui_tokens" in firewall_test
           assert "firewall_icmp_type_is_safe" in firewall_policy
           assert 'firewall_icmp_type_is_safe("8\\nCOMMIT")' in firewall_test
           assert "firewall_port_range_is_safe" in firewall_policy

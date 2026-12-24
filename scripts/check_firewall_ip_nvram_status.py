@@ -532,10 +532,14 @@ assert "firewall_lw_filter_invalid_value_status(1, 0) == 0" in SCHEDULE_TEST
 assert "firewall_lw_filter_invalid_value_status(0, 0) == EINVAL" in SCHEDULE_TEST
 assert lw_filter_compact.count(
     "field_status = firewall_lw_filter_invalid_value_status( lw_need_drop, field_is_safe);"
-) == 5
-assert lw_filter_compact.count("if (!field_is_safe) continue;") == 5
-assert lw_filter_compact.count("if (field_status != 0)") == 5
-assert lw_filter_compact.count("errno = field_status;") == 5
+) == 6
+assert lw_filter_compact.count("if (!field_is_safe) continue;") == 6
+assert lw_filter_compact.count("if (field_status != 0)") == 6
+assert lw_filter_compact.count("errno = field_status;") == 6
+assert "firewall_lw_protocol_selection_parse(" in lw_filter_builder
+assert "test_lw_protocol_selection_accepts_exact_ui_tokens" in Path(
+    "trunk/user/rc/src/tests/firewall_filter_policy.c"
+).read_text()
 for field_check in (
     "field_is_safe = firewall_ip_protocol_number_is_safe(proto);",
     "field_is_safe = firewall_tcp_flags_are_safe(flag);",
