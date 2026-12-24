@@ -1,5 +1,14 @@
 Updated: 2026-12-24
 
+## Latest checkpoint — 2026-12-24 — Extract and directly test xl2tpd control FIFO trust policy
+
+- Parent/source SHA: `4dec1e94082c8828638415a39bbb6c80a376d3ce`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
+- The parent security fix's exact-SHA VPN lifecycle run `51677290609`, process inventory/lifecycle run `51677290361`, process lifecycle umbrella `51677290616`, HTTPD `51677290364`, AP/router checked consumer `51677290422`, NVRAM audit `51677290426`, xl2tpd PID-file `51677290447`, MiniUPnP regressions (`51677290410`, `51677290411`, `51677290419`, `51677290430`, `51677290432`, `51677290620`), 802.1x `51677290427`, workflow-size guard `51677290867`, and AI handoff docs `51677290507` all completed SUCCESS on `4dec1e9`. The VPN sanitizer FIFO regression and source-contract step both passed.
+- Parent XY-C1 firmware run `51677290555` remains IN_PROGRESS at `Build XY-C1`; all preceding targeted host regressions and the firmware-input detector passed. Do not claim Build/TRX/artifact L3 until its final steps pass.
+- Follow-up: daemon FIFO owner/mode/type/link policy moved into `xl2tpd_control_fifo_policy.h`, called by production `open_controlfd()`, and directly covered by a new GNU89/Werror/ASan/UBSan regression (valid, NULL, non-FIFO, wrong owner, permissive/special modes, unexpected link counts). Makefile dependency and VPN push/pull filters include the header/test. No control path or protocol change.
+- Follow-up exact-SHA VPN/AI/XY-C1 Actions were pending at commit creation. No physical-router L4 test has been performed.
+- Next: inspect exact-head VPN and XY-C1 Actions, then continue a distinct caller-backed defect from the RC/service lifecycle or network-state queue. Do not reopen the xl2tpd retry-wait slice or frozen backup.
+
 ## Latest checkpoint — 2026-12-24 — xl2tpd control FIFO trust-boundary hardening
 
 - Main before this atomic source/test commit: `9304f271e2d298b84a597a702723260e7126a8a6`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.

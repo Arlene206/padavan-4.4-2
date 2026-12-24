@@ -1,3 +1,11 @@
+## 2026-12-24 — Extract and directly test xl2tpd control FIFO trust policy
+
+- Parent/source SHA: `4dec1e94082c8828638415a39bbb6c80a376d3ce`; exact-head parent VPN/process/NVRAM/HTTPD/AP, xl2tpd PID, MiniUPnP, 802.1x, workflow-size and AI documentation checks all passed. Parent XY-C1 run `51677290555` was still at Build XY-C1 at this checkpoint.
+- Factored the daemon's opened-FIFO metadata rule into `xl2tpd_control_fifo_policy.h` and switched production `open_controlfd()` to use the same helper. This preserves fail-closed behavior while making its checks directly unit-testable.
+- Added GNU89/Werror/ASan/UBSan cases for valid single-link FIFO, NULL and non-FIFO, owner mismatch, permissive/setuid mode bits, and zero/multiple links. Added Makefile header dependency and VPN push/pull filters plus the executable test step.
+- Exact follow-up SHA Actions were pending at commit creation; no local cross-build or physical-router test claimed.
+- Next: inspect exact-head VPN and XY-C1 runs, fix observed failures, then resume a distinct RC/service or network-state defect.
+
 ## 2026-12-24 — Harden the privileged xl2tpd control FIFO trust boundary
 
 - Base SHA: `9304f271e2d298b84a597a702723260e7126a8a6`; atomic production, regression, checker, workflow-filter and handoff update.

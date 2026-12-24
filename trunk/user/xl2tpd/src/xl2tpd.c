@@ -51,6 +51,7 @@
 #include "xl2tpd_pidfile_policy.h"
 #include "xl2tpd_waitpid_retry_policy.h"
 #include "xl2tpd_child_reap_policy.h"
+#include "xl2tpd_control_fifo_policy.h"
 
 struct tunnel_list tunnels;
 int rand_source;
@@ -1641,13 +1642,11 @@ static void open_controlfd()
         errno = saved_errno;
         exit(1);
     }
-    if (!S_ISFIFO(control_stat.st_mode) ||
-        control_stat.st_uid != geteuid() ||
-        (control_stat.st_mode & 07777) != 0600 ||
-        control_stat.st_nlink != 1) {
+    saved_errno = xl2tpd_control_fifo_stat_status(&control_stat, geteuid());
+    if (saved_errno != 0) {
         close(control_fd);
         control_fd = -1;
-        errno = EPERM;
+        errno = saved_errno;
         l2tp_log(LOG_CRIT,
                  "%s: Refusing untrusted control FIFO %s (owner/mode/type/link mismatch)\n",
                  __FUNCTION__, gconfig.controlfile);

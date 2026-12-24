@@ -24,6 +24,9 @@ def body(source, signature):
 
 client = read("trunk/user/rc/src/vpn_client.c")
 daemon = read("trunk/user/xl2tpd/src/xl2tpd.c")
+daemon_fifo_policy = read("trunk/user/xl2tpd/src/xl2tpd_control_fifo_policy.h")
+daemon_fifo_policy_test = read("trunk/user/xl2tpd/src/tests/xl2tpd_control_fifo_policy.c")
+daemon_makefile = read("trunk/user/xl2tpd/src/Makefile")
 header = read("trunk/user/rc/src/vpn_client_control_fifo.h")
 test = read("trunk/user/rc/src/tests/vpn_client_control_fifo.c")
 workflow = read(".github/workflows/vpn-server-stability.yml")
@@ -60,10 +63,20 @@ assert "(st->st_mode & 07777) != 0600" in fifo_stat
 assert "st->st_nlink != 1" in fifo_stat
 assert "O_NOFOLLOW" in daemon_open
 assert "fstat(control_fd, &control_stat)" in daemon_open
-assert "S_ISFIFO(control_stat.st_mode)" in daemon_open
-assert "control_stat.st_uid != geteuid()" in daemon_open
-assert "(control_stat.st_mode & 07777) != 0600" in daemon_open
-assert "control_stat.st_nlink != 1" in daemon_open
+assert "xl2tpd_control_fifo_stat_status(&control_stat, geteuid())" in daemon_open
+daemon_fifo_status = body(daemon_fifo_policy, "xl2tpd_control_fifo_stat_status(")
+assert "S_ISFIFO(status->st_mode)" in daemon_fifo_status
+assert "status->st_uid != owner" in daemon_fifo_status
+assert "(status->st_mode & 07777) != 0600" in daemon_fifo_status
+assert "status->st_nlink != 1" in daemon_fifo_status
+assert "xl2tpd_control_fifo_policy.h" in daemon_makefile
+assert "xl2tpd.o: xl2tpd_pidfile_policy.h xl2tpd_waitpid_retry_policy.h xl2tpd_control_fifo_policy.h" in daemon_makefile
+for marker in ("test_valid_fifo_is_accepted",
+               "test_null_and_non_fifo_are_rejected",
+               "test_foreign_owner_is_rejected",
+               "test_permissive_or_special_mode_is_rejected",
+               "test_unexpected_link_count_is_rejected"):
+    assert marker in daemon_fifo_policy_test
 assert "close(control_fd)" in daemon_open and "control_fd = -1" in daemon_open
 assert "unlink(gconfig.controlfile) != 0" in daemon_init
 assert "mkfifo(gconfig.controlfile, 0600) != 0" in daemon_init
@@ -130,11 +143,15 @@ for marker in ("test_orphaned_fifo_open_is_nonblocking",
 for path in ("trunk/user/rc/src/vpn_client_control_fifo.h",
              "trunk/user/rc/src/tests/vpn_client_control_fifo.c",
              "scripts/check_vpn_client_control_fifo.py",
-             "trunk/user/xl2tpd/src/xl2tpd.c"):
+             "trunk/user/xl2tpd/src/xl2tpd.c",
+             "trunk/user/xl2tpd/src/xl2tpd_control_fifo_policy.h",
+             "trunk/user/xl2tpd/src/tests/xl2tpd_control_fifo_policy.c",
+             "trunk/user/xl2tpd/src/Makefile"):
     push, pull = workflow.split("  pull_request:", 1)
     assert push.count("      - '" + path + "'") == 1, "missing push filter: " + path
     assert pull.count("      - '" + path + "'") == 1, "missing PR filter: " + path
 assert "ASAN_OPTIONS=detect_leaks=1 /tmp/vpn-client-control-fifo" in workflow
+assert "xl2tpd-control-fifo-policy.c" in workflow
 assert "scripts/check_vpn_client_control_fifo.py" in workflow
 
 xy_path = "trunk/user/rc/src/vpn_client_control_fifo.h"
