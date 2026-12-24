@@ -95,8 +95,16 @@ assert "get_redirect_desc" not in ipt_get
 ipt_delete = function_body(ipt, "delete_peer_redirect_rule_ex")
 assert "miniupnpd_peer_metadata_remove" in ipt_delete
 ipt_compat_delete = function_body(ipt, "delete_redirect_and_filter_rules_ex")
-assert "peer_metadata_key.rhost = e->ip.dst.s_addr" in ipt_compat_delete
-assert "miniupnpd_peer_metadata_remove" in ipt_compat_delete
+# MAP/UPnP/NAT-PMP deletion must not inspect or remove independent PEER
+# SNAT/FlowP metadata; the exact-tuple PEER deleter owns that sidecar.
+for forbidden in (
+    "peer_metadata_key",
+    "miniupnpd_peer_metadata_remove",
+    "get_peer_rule_by_index(",
+    "delete_peer_redirect_rule_ex(",
+    "miniupnpd_nat_postrouting_chain",
+):
+    assert forbidden not in ipt_compat_delete, forbidden
 
 nft_add = function_body(nft, "add_peer_redirect_rule2")
 assert "miniupnpd_peer_metadata_prepare" in nft_add
@@ -113,7 +121,13 @@ assert "miniupnpd_nft_timestamp_get" not in nft_get
 nft_delete = function_body(nft, "delete_peer_redirect_rule_ex")
 assert "miniupnpd_peer_metadata_remove" in nft_delete
 nft_compat_delete = function_body(nft, "delete_redirect_and_filter_rules_ex")
-assert "miniupnpd_peer_metadata_remove" in nft_compat_delete
+for forbidden in (
+    "miniupnpd_peer_metadata_remove",
+    "miniupnpd_nft_peer_chain",
+    "miniupnpd_nft_peer_snat_rule_matches(",
+    "delete_peer_redirect_rule_ex(",
+):
+    assert forbidden not in nft_compat_delete, forbidden
 
 ipt_init = function_body(ipt, "init_redirect")
 assert "miniupnpd_clear_stale_peer_rules()" in ipt_init
