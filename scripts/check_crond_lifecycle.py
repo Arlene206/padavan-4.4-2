@@ -151,8 +151,8 @@ initial_wait_return = start.index('return optional_daemon_rollback_failed_start(
 assert start.index("launch_status = _eval(crond_argv") < initial_wait < initial_wait_failure < initial_wait_return < start.index("crond_process_presence(&scan_error)")
 assert "attempt < CROND_START_PROBE_ATTEMPTS" in start
 assert "attempt + 1 < CROND_START_PROBE_ATTEMPTS" in start
-assert "int launch_status, attempt, scan_error, preflight_status, launch_errno;" in start
-assert "int launch_status, attempt, status," not in start
+assert "int launch_status, attempt, status, scan_error, preflight_status, launch_errno;" in start
+assert "status = crond_prepare_timezone_unlocked();" in start
 retry_wait = start.index(
     'service_start_probe_wait("crond", CROND_START_RETRY_WAIT_SECONDS)'
 )
