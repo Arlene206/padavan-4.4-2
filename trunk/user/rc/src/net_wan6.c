@@ -60,6 +60,8 @@
 
 /* Set whenever a failed token update cannot be followed by safe invalidation. */
 static int dhcp6c_callback_session_poisoned;
+static int dhcp6c_callback_session_retained_fd = -1;
+static unsigned long dhcp6c_callback_session_retained_generation;
 
 #define WAN6_DHCP_INTEGER_SNAPSHOT_MAX 3
 #define WAN6_DHCP_INTEGER_VALUE_SIZE 32
@@ -174,11 +176,42 @@ dhcp6c_callback_session_advance(int fd, unsigned long *generation,
 		DHCP6C_CALLBACK_STATE_FILE, fd, generation,
 		dhcp6c_callback_session_write, dhcp6c_callback_session_invalidate,
 		retain_lock);
-	if (retain_lock && *retain_lock)
+	if (retain_lock && *retain_lock) {
 		dhcp6c_callback_session_poisoned = 1;
-	else if (status == 0 || (retain_lock && !*retain_lock))
+		dhcp6c_callback_session_retained_fd = fd;
+		if (generation)
+			dhcp6c_callback_session_retained_generation = *generation;
+	} else if (status == 0 || (retain_lock && !*retain_lock)) {
 		dhcp6c_callback_session_poisoned = 0;
+		if (fd == dhcp6c_callback_session_retained_fd && generation)
+			dhcp6c_callback_session_retained_generation = *generation;
+	}
 	return status;
+}
+
+/*
+ * Reuse the owner descriptor while a failed invalidation has poisoned the
+ * session. Opening and closing another descriptor for the same inode can
+ * release all process-associated fcntl locks, even when the original owner
+ * descriptor is still open.
+ */
+static int
+dhcp6c_callback_session_lock_owner(unsigned long *generation, int allow_empty)
+{
+	if (!generation) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (dhcp6c_callback_session_retained_fd >= 0) {
+		*generation = dhcp6c_callback_session_retained_generation;
+		return dhcp6c_callback_session_retained_fd;
+	}
+	if (dhcp6c_callback_session_poisoned) {
+		errno = EBUSY;
+		return -1;
+	}
+	return dhcp6c_callback_session_lock(DHCP6C_CALLBACK_STATE_FILE,
+					    generation, allow_empty);
 }
 
 static int
@@ -190,11 +223,18 @@ dhcp6c_callback_session_unlock_safe(int fd)
 	 * accept the old token. Keep refusing local release until a later
 	 * successful generation publication or token removal clears the poison.
 	 */
+	int status;
+
 	if (dhcp6c_callback_session_poisoned) {
 		errno = EBUSY;
 		return -1;
 	}
-	return dhcp6c_callback_session_unlock(fd);
+	status = dhcp6c_callback_session_unlock(fd);
+	if (fd == dhcp6c_callback_session_retained_fd) {
+		dhcp6c_callback_session_retained_fd = -1;
+		dhcp6c_callback_session_retained_generation = 0UL;
+	}
+	return status;
 }
 
 /*
@@ -2715,8 +2755,7 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 		return wan6_hwaddr_status;
 
 	
-	session_fd = dhcp6c_callback_session_lock(DHCP6C_CALLBACK_STATE_FILE,
-						  &generation, 1);
+	session_fd = dhcp6c_callback_session_lock_owner(&generation, 1);
 	if (session_fd < 0) {
 		logmessage("DHCPv6 WAN Client",
 			   "cannot lock callback session before startup (errno=%d)",
@@ -3024,8 +3063,7 @@ int stop_dhcp6c(void)
 	int session_fd, stop_status, unlock_status, saved_errno, unlock_errno;
 	int callback_lock_retained = 0;
 
-	session_fd = dhcp6c_callback_session_lock(DHCP6C_CALLBACK_STATE_FILE,
-						  &generation, 1);
+	session_fd = dhcp6c_callback_session_lock_owner(&generation, 1);
 	if (session_fd < 0) {
 		logmessage("DHCPv6 WAN Client",
 			   "cannot lock callback session before stop (errno=%d)",

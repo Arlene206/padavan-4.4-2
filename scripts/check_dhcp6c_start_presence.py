@@ -99,6 +99,12 @@ assert stop_body.index("if (callback_lock_retained)") < stop_body.index(
     "dhcp6c_callback_session_unlock_safe(session_fd)"
 )
 assert "static int dhcp6c_callback_session_poisoned;" in SOURCE
+assert "static int dhcp6c_callback_session_retained_fd = -1;" in SOURCE
+assert "dhcp6c_callback_session_lock_owner(unsigned long *generation, int allow_empty)" in SOURCE
+assert "dhcp6c_callback_session_retained_fd = fd;" in SOURCE
+assert "*generation = dhcp6c_callback_session_retained_generation;" in SOURCE
+assert "if (fd == dhcp6c_callback_session_retained_fd)" in SOURCE
+assert SOURCE.count("dhcp6c_callback_session_lock_owner(&generation, 1)") == 2
 assert "dhcp6c_callback_session_unlock_safe(int fd)" in SOURCE
 assert "if (dhcp6c_callback_session_poisoned)" in SOURCE
 assert "ignoring callback while previous generation invalidation remains unconfirmed" in SOURCE
