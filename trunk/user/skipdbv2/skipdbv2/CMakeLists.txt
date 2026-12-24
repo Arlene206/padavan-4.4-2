@@ -457,7 +457,7 @@ if(SKIPDB_BUILD_TESTS)
             ${PROJECT_SOURCE_DIR}/tests/daemonize_runtime.c
             ${PROJECT_SOURCE_DIR}/mgr/daemonize.c)
         SET_TARGET_PROPERTIES(skipd_daemonize_runtime_test PROPERTIES
-            LINK_FLAGS "-Wl,--wrap=setsid -Wl,--wrap=chdir")
+            LINK_FLAGS "-Wl,--wrap=setsid -Wl,--wrap=chdir -Wl,--wrap=kill")
         add_test(NAME skipd_daemonize_runtime_test
             COMMAND skipd_daemonize_runtime_test)
         set_tests_properties(skipd_daemonize_runtime_test PROPERTIES TIMEOUT 10)

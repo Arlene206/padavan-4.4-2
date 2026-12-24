@@ -18,6 +18,11 @@ assert daemon.index("skipd_daemon_receive_message(handshake[0]") < daemon.index(
 assert daemon.index("skipd_daemon_send_message(handshake[0], 0, 0, send)") < daemon.index("exit(EXIT_SUCCESS)")
 assert "skipd_wait_for_child(child)" in daemon
 assert "skipd_kill_and_reap_child(child)" in daemon
+kill_reap = daemon.split(
+    "skipd_kill_and_reap_child(pid_t child)", 1
+)[1].split("static int\\nskipd_set_cloexec", 1)[0]
+assert "kill_result = kill(child, SIGKILL);" in kill_reap
+assert "errno == EINTR" in kill_reap
 assert "skipd_remove_pidfile_if_same(path, &pidfile_identity)" in daemon
 assert "setsid()" in daemon and 'chdir("/")' in daemon
 assert 'freopen("/dev/null", "r", stdin)' in daemon
@@ -67,13 +72,15 @@ for marker in (
 assert "skipd_daemonize_ready_policy_test" in cmake
 assert "skipd_daemonize_runtime_test" in cmake
 assert "tests/daemonize_runtime.c" in cmake
-assert "--wrap=setsid -Wl,--wrap=chdir" in cmake
+assert "--wrap=setsid -Wl,--wrap=chdir -Wl,--wrap=kill" in cmake
 for marker in (
     "run_child_setup_failure(1)",
     "run_child_setup_failure(2)",
     "run_pidfile_publication_failure()",
     "skipd_daemonize(path)",
     "skipd_daemonize_ready(path)",
+    "inject_kill_eintr_once = stage == 1",
+    "reported_kill_calls >= 2U",
 ):
     assert marker in test_runtime
 cmake_lower = cmake.lower()

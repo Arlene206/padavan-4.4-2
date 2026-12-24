@@ -172,9 +172,14 @@ skipd_wait_for_child(pid_t child)
 static void
 skipd_kill_and_reap_child(pid_t child)
 {
+    int kill_result;
+
     if (child <= 0)
         return;
-    if (kill(child, SIGKILL) != 0 && errno != ESRCH)
+    do {
+        kill_result = kill(child, SIGKILL);
+    } while (kill_result != 0 && errno == EINTR);
+    if (kill_result != 0 && errno != ESRCH)
         return;
     skipd_wait_for_child(child);
 }
