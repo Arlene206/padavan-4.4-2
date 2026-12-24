@@ -171,7 +171,7 @@ firefly_stop = body(SERVICES_STOR, "stop_itunes_locked(")
 assert 'eval("/usr/bin/mt-daapd", "-k")' in firefly_stop
 assert "storage_wait_for_firefly_daemon_absence()" in firefly_stop
 assert "kill_services(" not in firefly_stop
-assert "SIGKILL" not in firefly_stop
+assert "kill(" not in firefly_stop
 absence_wait = body(SERVICES_STOR, "storage_wait_for_firefly_daemon_absence(")
 assert "attempt < 50U" in absence_wait
 assert "service_wait_microseconds(100000U)" in absence_wait
