@@ -122,6 +122,14 @@ assert 'fd/7' in test
 assert "Aria2 excludes same-binary instances on another config directory: PASS" in test
 assert "Aria2 unreadable config fd fails closed: PASS" in test
 assert "aria_process_cmdline_matches()" in source
+assert "aria_cmdline_count_option_prefix()" in source
+assert 'aria_cmdline_count_option_prefix "2d2d646972"' in cmdline_reader
+assert 'aria_cmdline_count_option_prefix "2d64"' in cmdline_reader
+assert '[ "$aria_cmdline_dir_count" -eq 1 ] || return 3' in cmdline_reader
+assert 'aria_cmdline_count_option_prefix "2d2d636f6e662d70617468"' in cmdline_reader
+assert '[ "$aria_cmdline_option_count" -eq 1 ] || return 3' in cmdline_reader
+assert "Aria2 rejects duplicate path/config command-line overrides: PASS" in test
+assert "long-dir" in test and "short-dir" in test and "config-path" in test
 assert 'aria_cmdline_root="${ARIA_PROC_ROOT:-/proc}"' in source
 assert '*"002d2d636f6e662d706174683d2f70726f632f73656c662f66642f3300"*' in source
 assert '*"002d2d736176652d73657373696f6e3d2f70726f632f73656c662f66642f372f696e636f6d706c6574652e6c737400"*' in source

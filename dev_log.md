@@ -1,3 +1,11 @@
+## 2026-12-25 05:10 CST (UTC+8) — Reject duplicate Aria2 confinement overrides
+
+- Base SHA: `1a72c106880ef5d364580fe06ff93c92a217e891`; one atomic change across the launcher, process-identity regression, source checker and this log.
+- The Aria2 identity probe previously accepted a cmdline merely containing the pinned `--dir=/proc/self/fd/9/.` and config tokens. aria2 applies the last repeated command-line value, so an instance with an appended `--dir=/tmp/...` (or short `-d`) could still be mistaken for the storage-confined daemon. The validator now counts NUL-bounded option-name tokens, requires a single directory and input-file option across long/short aliases, rejects duplicate config/session/RPC/daemon options and `--no-conf`, and checks exact NUL-bounded required tokens.
+- Added injected regressions for duplicate long `--dir`, short `-d`, and `--conf-path`; these processes must be classified as definite non-matches and never signalled.
+- Validation: no local firmware checkout in this connector session. Exact-head Aria2 Actions will run after publication; no result is claimed yet.
+- Next: inspect exact-head Aria2 identity and path-confinement Actions; if PASS, continue the P1 service lifecycle audit with concrete source-backed findings.
+
 ## 2026-12-25 04:58 CST (UTC+8) — Align PID identity errno checker with shared snapshot helper
 
 - Base SHA: `a7a44833450350298cf7e9ae3e25eddc843498b2`; checker-only correction in `scripts/check_process_lifecycle_integration.py`.

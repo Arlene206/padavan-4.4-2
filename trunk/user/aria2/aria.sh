@@ -99,10 +99,32 @@ aria_process_config_dir_identity()
 }
 
 
-# Verify the daemon's fixed launch contract, not only its executable and
-# inherited config directory. Read /proc/PID/cmdline as NUL-delimited bytes
-# via BusyBox hexdump so argument boundaries cannot be spoofed with newlines.
-# The firmware config ships hexdump but deliberately omits the separate od applet.
+# Count argv tokens whose bytes begin with an option-name prefix. Each
+# argv element is NUL-delimited in the hexdump string, so this avoids parsing
+# shell text that may contain spaces, newlines or option-looking values.
+aria_cmdline_count_option_prefix()
+{
+	aria_cmdline_option_prefix="00$1"
+	aria_cmdline_option_rest="$aria_identity_cmdline_hex"
+	aria_cmdline_option_count=0
+	while :; do
+		case "$aria_cmdline_option_rest" in
+			*"$aria_cmdline_option_prefix"*) ;;
+			*) break ;;
+		esac
+		aria_cmdline_option_rest=${aria_cmdline_option_rest#*"$aria_cmdline_option_prefix"}
+		aria_cmdline_option_count=$((aria_cmdline_option_count + 1))
+		case "$aria_cmdline_option_rest" in
+			*00*) aria_cmdline_option_rest=${aria_cmdline_option_rest#*00} ;;
+			*) break ;;
+		esac
+	done
+}
+
+# Verify the daemon's fixed launch contract, including uniqueness of every
+# path-bearing option. aria2 applies the last repeated command-line value;
+# accepting the pinned --dir while a later -d/--dir overrides it would let an
+# unrelated instance escape the descriptor-pinned download root.
 # Status 1 means the PID vanished, 2 means cmdline is unreadable, and 3 means
 # the live process has a different launch contract.
 aria_process_cmdline_matches()
@@ -121,6 +143,36 @@ aria_process_cmdline_matches()
 	}
 	aria_identity_cmdline_hex=$(printf '%s' "$aria_cmdline_dump" | tr -d ' \n') || return 2
 	[ -n "$aria_identity_cmdline_hex" ] || return 3
+
+	# Long and short aliases must be counted together; required options must
+	# occur exactly once, and no alternate --daemon/--no-conf override may hide.
+	aria_cmdline_count_option_prefix "2d2d646972"
+	aria_cmdline_dir_count=$aria_cmdline_option_count
+	aria_cmdline_count_option_prefix "2d64"
+	aria_cmdline_dir_count=$((aria_cmdline_dir_count + aria_cmdline_option_count))
+	[ "$aria_cmdline_dir_count" -eq 1 ] || return 3
+	aria_cmdline_count_option_prefix "2d2d696e7075742d66696c65"
+	aria_cmdline_input_count=$aria_cmdline_option_count
+	aria_cmdline_count_option_prefix "2d69"
+	aria_cmdline_input_count=$((aria_cmdline_input_count + aria_cmdline_option_count))
+	[ "$aria_cmdline_input_count" -eq 1 ] || return 3
+
+	aria_cmdline_count_option_prefix "2d2d636f6e662d70617468"
+	[ "$aria_cmdline_option_count" -eq 1 ] || return 3
+	aria_cmdline_count_option_prefix "2d2d736176652d73657373696f6e"
+	[ "$aria_cmdline_option_count" -eq 1 ] || return 3
+	aria_cmdline_count_option_prefix "2d2d656e61626c652d727063"
+	[ "$aria_cmdline_option_count" -eq 1 ] || return 3
+	aria_cmdline_count_option_prefix "2d44"
+	aria_cmdline_daemon_count=$aria_cmdline_option_count
+	aria_cmdline_count_option_prefix "2d2d6461656d6f6e"
+	aria_cmdline_daemon_count=$((aria_cmdline_daemon_count + aria_cmdline_option_count))
+	[ "$aria_cmdline_daemon_count" -eq 1 ] || return 3
+	aria_cmdline_count_option_prefix "2d2d6e6f2d636f6e66"
+	[ "$aria_cmdline_option_count" -eq 0 ] || return 3
+
+	# Exact NUL-bounded token checks prevent a required option string embedded
+	# inside an unrelated argument from satisfying the identity contract.
 	case "$aria_identity_cmdline_hex" in *"002d4400"*) ;; *) return 3 ;; esac
 	case "$aria_identity_cmdline_hex" in *"002d2d656e61626c652d7270633d7472756500"*) ;; *) return 3 ;; esac
 	case "$aria_identity_cmdline_hex" in *"002d2d636f6e662d706174683d2f70726f632f73656c662f66642f3300"*) ;; *) return 3 ;; esac

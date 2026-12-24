@@ -240,6 +240,27 @@ func_stop > "$TMP_DIR/other-argv-stop.out" || fail "different-argv process shoul
 [ ! -s "$EVENTS" ] || fail "same-binary/config process with different launch arguments received a signal"
 echo "Aria2 excludes same-binary/config instances with different launch arguments: PASS"
 
+# aria2 uses the last repeated CLI value. The presence of the pinned --dir
+# must not authenticate a process that appends a second --dir or its -d alias.
+for extra_kind in long-dir short-dir config-path; do
+  reset_state
+  make_proc 123 aria2c "$TEST_BIN" 2055
+  case "$extra_kind" in
+    long-dir) printf '%s\\000' '--dir=/tmp/unmanaged-downloads' >> "$TEST_PROC_ROOT/123/cmdline" ;;
+    short-dir) printf '%s\\000' '-d' '/tmp/unmanaged-downloads' >> "$TEST_PROC_ROOT/123/cmdline" ;;
+    config-path) printf '%s\\000' '--conf-path=/tmp/unmanaged.conf' >> "$TEST_PROC_ROOT/123/cmdline" ;;
+  esac
+  if aria_process_state; then
+    fail "duplicate $extra_kind override was accepted as the managed daemon"
+  else
+    duplicate_state=$?
+  fi
+  [ "$duplicate_state" -eq 1 ] || fail "duplicate $extra_kind override should be a definite non-match ($duplicate_state)"
+  func_stop > "$TMP_DIR/duplicate-$extra_kind-stop.out" || fail "duplicate $extra_kind process should not block a no-op stop"
+  [ ! -s "$EVENTS" ] || fail "duplicate $extra_kind process received a lifecycle signal"
+done
+echo "Aria2 rejects duplicate path/config command-line overrides: PASS"
+
 # A live matching executable whose cmdline cannot be read is UNKNOWN.
 reset_state
 make_proc 123 aria2c "$TEST_BIN" 2054
