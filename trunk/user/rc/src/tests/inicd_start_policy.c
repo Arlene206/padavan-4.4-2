@@ -19,6 +19,11 @@ main(void)
 	CHECK(inicd_start_presence_status(PROCESS_PRESENCE_UNKNOWN, 0) == EIO);
 	CHECK(inicd_start_presence_status((enum process_presence)99, 0) == EIO);
 
+	CHECK(inicd_start_presence_allows_launch(PROCESS_PRESENCE_ABSENT));
+	CHECK(!inicd_start_presence_allows_launch(PROCESS_PRESENCE_RUNNING));
+	CHECK(!inicd_start_presence_allows_launch(PROCESS_PRESENCE_UNKNOWN));
+	CHECK(!inicd_start_presence_allows_launch((enum process_presence)99));
+
 	CHECK(inicd_start_should_retry(PROCESS_PRESENCE_ABSENT, 0, 0));
 	CHECK(inicd_start_should_retry(PROCESS_PRESENCE_ABSENT, 0, 1));
 	CHECK(inicd_start_should_retry(PROCESS_PRESENCE_ABSENT, 0, 2));

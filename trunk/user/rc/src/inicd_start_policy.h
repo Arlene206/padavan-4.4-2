@@ -33,4 +33,11 @@ inicd_start_should_retry(enum process_presence presence, int scan_error,
 		(presence == PROCESS_PRESENCE_UNKNOWN && scan_error == EAGAIN);
 }
 
+/* Starting a new monitor is safe only after a complete ABSENT inventory. */
+static inline int
+inicd_start_presence_allows_launch(enum process_presence presence)
+{
+	return presence == PROCESS_PRESENCE_ABSENT;
+}
+
 #endif /* PADAVAN_INICD_START_POLICY_H */

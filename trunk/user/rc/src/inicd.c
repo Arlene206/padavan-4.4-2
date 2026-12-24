@@ -191,6 +191,15 @@ start_inicd_unlocked(void)
 		return status;
 	}
 
+	if (!inicd_start_presence_allows_launch(presence)) {
+		status = inicd_start_presence_status(presence, scan_error);
+		errno = status;
+		logmessage("inicd",
+			   "Startup refused: process inventory is not confirmed absent (status=%d)",
+			   status);
+		return status;
+	}
+
 	launch_status = eval("/sbin/inicd");
 	if (launch_status != 0)
 		return launch_status;
@@ -206,10 +215,10 @@ start_inicd_unlocked(void)
 		if (status == 0)
 			return 0;
 		if (!inicd_start_should_retry(presence, saved_errno, attempt)) {
-			if (presence == PROCESS_PRESENCE_UNKNOWN) {
+			if (presence != PROCESS_PRESENCE_ABSENT) {
 				errno = status;
 				logmessage("inicd",
-					   "Startup readiness is unknown (status=%d)",
+					   "Startup readiness is unknown or invalid (status=%d)",
 					   status);
 				return status;
 			}
