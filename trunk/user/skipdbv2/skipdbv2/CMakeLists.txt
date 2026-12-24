@@ -448,4 +448,8 @@ if(SKIPDB_BUILD_TESTS)
     TARGET_LINK_LIBRARIES(sorting_boundaries_test skipdb m)
     add_test(NAME sorting_boundaries_test COMMAND sorting_boundaries_test)
 
+    ADD_EXECUTABLE(skipd_pidfile_cleanup_test
+        ${PROJECT_SOURCE_DIR}/tests/skipd_pidfile_cleanup.c)
+    add_test(NAME skipd_pidfile_cleanup_test COMMAND skipd_pidfile_cleanup_test)
+
 endif()

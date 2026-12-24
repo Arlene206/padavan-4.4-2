@@ -29,6 +29,7 @@
 
 
 #include "skipd_internal.h"
+#include "skipd_pidfile_policy.h"
 
 void skipd_daemonize(char *path);
 
@@ -373,6 +374,15 @@ int main(int argc, char **argv)
     SkipDB_close(server->db);
     skipd_log(SKIPD_DEBUG, "exit..\n");
     // This point is only ever reached if the loop is manually exited
+    /*
+     * Keep the single-instance lock until the PID file is retired. Only
+     * remove a regular, single-link file whose exact PID is still ours.
+     */
+    if (daemon &&
+        skipd_pidfile_remove_if_owned(server->pid_path, getpid()) < 0) {
+        skipd_log(SKIPD_DEBUG, "cannot safely remove daemon pid file: %s\n",
+                  strerror(errno));
+    }
     close(server->fd);
     skipd_script_cleanup();
     return EXIT_SUCCESS;
