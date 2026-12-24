@@ -58,7 +58,8 @@ redsocks_read_stat_identity()
 	[ "${#stat_fields[@]}" -ge 20 ] || return 2
 	case "${stat_fields[0]}" in R|S|D|Z|T|t|X|x|K|W|P|I) ;; *) return 2 ;; esac
 	case "${stat_fields[19]}" in
-		''|*[!0-9]*|*[1-9]*) ;;
+		''|*[!0-9]*) return 2 ;;
+		*[1-9]*) ;;
 		*) return 2 ;;
 	esac
 	redsocks_stat_state="${stat_fields[0]}"

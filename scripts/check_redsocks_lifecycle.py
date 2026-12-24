@@ -78,7 +78,8 @@ require('[ ! -L "$marker_parent" ]' in marker_parent and
         ': > "$LOCK"' in marker_ensure and 'redsocks_set_marker_validate' in marker_ensure,
         "Redsocks set marker must be in a trusted sticky parent and be caller-owned, single-link, mode 0600 and exclusively created")
 require('stat_fields[19]' in stat_identity and
-        '*[1-9]*)' in stat_identity and
+        "''|*[!0-9]*) return 2 ;;" in stat_identity and
+        '*[1-9]*) ;;' in stat_identity and
         'readlink -f "$BINARY_PATH"' in identity and
         identity.count('readlink "$RED_SOCKS_PROC_ROOT/$pid/exe"') == 2 and
         identity.count('redsocks_read_stat_identity "$pid"') == 3 and
@@ -188,6 +189,7 @@ for marker in ("non-sticky Redsocks marker parent", "dangling Redsocks set-marke
                "Redsocks accepts exact configured executable path after unlink for safe stop",
                "Redsocks revalidates executable path after start-time check to reject execve races",
                "Redsocks zero process start-time fails closed without signalling",
+               "Redsocks malformed start_time fails closed without signalling",
                "Redsocks full-scan identity revalidation rejects PID reuse in pidof and procfs paths",
                "exclusive staging reservation rejects symlinks",
                "atomic config publication refuses destination symlink races"):
