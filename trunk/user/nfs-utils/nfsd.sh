@@ -192,6 +192,8 @@ func_process_start_time()
 	process_start_time=${20}
 	case "$process_start_time" in
 		""|*[!0-9]*) return 2 ;;
+		*[1-9]*) ;;
+		*) return 2 ;;
 	esac
 	# Zombie/dead tasks are valid procfs records, but are not running daemons.
 	# Keep malformed records UNKNOWN; only return ABSENT after validating stat.

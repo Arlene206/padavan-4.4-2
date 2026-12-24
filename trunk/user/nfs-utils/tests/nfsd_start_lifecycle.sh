@@ -329,6 +329,35 @@ wait "$race_writer_pid"
 	exit 1
 }
 
+# A numeric zero field-22 value is not a process generation. The parser
+# must preserve UNKNOWN and the stop path must not signal any daemon.
+reset_fixture
+prepare_running_nfs
+printf '124 (rpc.mountd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 0\n' \
+	> "$PROC_ROOT/124/stat"
+if (
+	set +e
+	. "$tmp_dir/nfsd-functions.sh"
+	func_process_start_time 124
+) > "$tmp_dir/zero-start-time.out"; then
+	zero_start_status=0
+else
+	zero_start_status=$?
+fi
+[ "$zero_start_status" -eq 2 ] || {
+	echo "NFS zero start_time parser returned $zero_start_status instead of UNKNOWN" >&2
+	exit 1
+}
+[ ! -s "$tmp_dir/zero-start-time.out" ] || {
+	echo "NFS zero start_time parser published a process generation" >&2
+	exit 1
+}
+status=$(run_command "" "" stop)
+assert_failed "$status" "NFS stop with zero process start_time"
+assert_no_command kill
+assert_no_command exportfs
+echo "NFS zero process start_time is UNKNOWN and cannot be signalled: PASS"
+
 # execve changes /proc/PID/comm without changing PID or start_time. Replacing
 # rpc.mountd after its first comm read must block the later signal.
 reset_fixture

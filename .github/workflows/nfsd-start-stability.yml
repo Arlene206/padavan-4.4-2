@@ -139,6 +139,10 @@ jobs:
           assert '*) return 2 ;;' in process_presence
           process_start_time = function_body(script, "func_process_start_time()")
           assert 'process_state=$1' in process_start_time
+          assert 'process_start_time=${20}' in process_start_time
+          assert 'case "$process_start_time" in' in process_start_time
+          assert '"*[1-9]*) ;;' in process_start_time
+          assert "NFS zero process start_time is UNKNOWN and cannot be signalled: PASS" in lifecycle_test
           assert 'case "$process_state" in' in process_start_time
           assert "R|S|D|T|t|X|Z|x|K|W|P|I)" in process_start_time
           assert "*) return 2 ;;" in process_start_time

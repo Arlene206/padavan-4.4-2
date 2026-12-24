@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero start_time in NFS daemon process identity
+
+- `func_process_start_time()` accepted any decimal field 22, including zero, and passed it into NFS daemon presence and signal snapshots. A zero-only token is not a valid process generation.
+- Require at least one nonzero digit after decimal validation. Add an integration case with otherwise valid rpc.mountd/rpc.nfsd state and field 22 set to zero; the parser must return UNKNOWN with no output, and `stop` must fail without invoking kill or exportfs. Extend the NFS workflow's inline source contract.
+- Required CI: NFS daemon start/reload lifecycle regression and process lifecycle inventory.
+- Parent main `d9774d1e0bc906297258357f038a79a4befd5fe6`.
+
+---
+
 ## 2026-12-24 — Reapply unique ChinaDNS mock staging paths
 
 - The Shadowsocks lifecycle test restoration reintroduced the original literal trailing `$` in its three ChinaDNS mock staging paths and updated the static assertions to match those non-unique values. Those child processes could still share a procfs directory and two state-marker temp files while readiness and cleanup overlap.
