@@ -317,7 +317,6 @@ skipd_daemonize_ready(const char *path)
     if (skipd_daemon_send_message(fd, 0, 0, send) != 0) {
         int saved_error = errno ? errno : EIO;
         close(fd);
-        (void)skipd_pidfile_remove_if_owned(path, getpid());
         errno = saved_error;
         return -1;
     }

@@ -28,7 +28,11 @@ assert "int\nskipd_daemonize_ready(const char *path)" in daemon
 ready_function = daemon.split("int\nskipd_daemonize_ready(const char *path)", 1)[1]
 assert ready_function.count(
     "skipd_pidfile_remove_if_owned(path, getpid())"
-) == 2
+) == 1
+send_failure = ready_function.split(
+    "if (skipd_daemon_send_message(fd, 0, 0, send) != 0)", 1
+)[1].split("if (skipd_daemon_receive_message(fd, &message_status,", 1)[0]
+assert "skipd_pidfile_remove_if_owned(path, getpid())" not in send_failure
 receive_failure = ready_function.split(
     "if (skipd_daemon_receive_message(fd, &message_status,", 1
 )[1].split("if (message_status != 0)", 1)[0]
