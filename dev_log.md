@@ -1,3 +1,11 @@
+## 2026-12-24 — Reject IPv6 pinhole creation without a WAN interface
+
+- `ext_if_name` is initialized to NULL and is populated later during daemon setup. The interface-mask helper deliberately treats NULL/empty names as "any interface" for its generic policy API, but passing a missing WAN identity through the production pinhole call site would therefore create a broad ACCEPT rule.
+- The iptables pinhole backend now rejects NULL/empty interface names before allocating a UID or creating a firewall rule. Added a production call-site guard assertion to the pinhole API regression.
+- Base main SHA: `c139559930b828db940a5dfded86f18cd5a72aaf`. Exact-SHA Actions: PENDING at commit creation.
+
+---
+
 ## 2026-12-24 — Fail closed when AddPinhole lookup fails
 
 - `upnp_add_inboundpinhole()` previously proceeded to install a new firewall rule for every negative lookup result, even though only `-2` means a confirmed missing tuple; backend errors and the `-42` unsupported sentinel could be mistaken for absence.

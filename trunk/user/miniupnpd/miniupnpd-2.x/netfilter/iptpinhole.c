@@ -271,6 +271,12 @@ int add_pinhole(const char * ifname,
 		syslog(LOG_WARNING, "add_pinhole: invalid IPv6 pinhole address");
 		return -4;
 	}
+	/* A missing WAN identity must never become an any-interface ACCEPT rule. */
+	if (!ifname || ifname[0] == '\0') {
+		errno = EINVAL;
+		syslog(LOG_WARNING, "add_pinhole: missing input interface name");
+		return -4;
+	}
 	if (miniupnpd_pinhole_prepare_input_interface(
 		    input_interface, sizeof(input_interface),
 		    input_interface_mask, sizeof(input_interface_mask),

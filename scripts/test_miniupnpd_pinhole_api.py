@@ -49,6 +49,9 @@ assert COMPACT.index("if (*uid != -2)") < COMPACT.index(
 BACKEND_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptpinhole.c").read_text()
 ADD_PINHOLE_BODY = function_body(BACKEND_TEXT, "int add_pinhole(")
 ADD_PINHOLE_COMPACT = " ".join(ADD_PINHOLE_BODY.split())
+assert "if (!ifname || ifname[0] == '\\0')" in ADD_PINHOLE_COMPACT
+assert ADD_PINHOLE_COMPACT.index("if (!ifname || ifname[0] == '\\0')") < ADD_PINHOLE_COMPACT.index(
+    "miniupnpd_pinhole_prepare_input_interface(")
 assert "miniupnpd_pinhole_prepare_input_interface(" in ADD_PINHOLE_COMPACT
 assert "memcpy(e->ipv6.iniface, input_interface, sizeof(input_interface));" in ADD_PINHOLE_COMPACT
 assert "memcpy(e->ipv6.iniface_mask, input_interface_mask, sizeof(input_interface_mask));" in ADD_PINHOLE_COMPACT
