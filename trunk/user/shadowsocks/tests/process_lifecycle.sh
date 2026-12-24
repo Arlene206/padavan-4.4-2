@@ -111,7 +111,7 @@ esac
 # Publish a complete proc fixture atomically. run_bin's readiness probe
 # may observe it immediately, so never expose a partially populated PID dir
 # that the test cleanup could race while this mock process is still writing.
-chinadns_proc_dir="$SS_PROC_ROOT/.4247.$.tmp"
+chinadns_proc_dir="$SS_PROC_ROOT/.4247.$$.tmp"
 mkdir -p "$chinadns_proc_dir"
 printf '%s\n' '4247 (chinadns-ng) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 4007' > "$chinadns_proc_dir/stat"
 printf '%s\n' chinadns-ng > "$chinadns_proc_dir/comm"
@@ -120,8 +120,8 @@ ln -s /usr/bin/chinadns-ng "$chinadns_proc_dir/exe"
 # The process directory is the readiness signal for the identity-based
 # startup probe. Publish all mock state markers before exposing that PID so
 # the caller cannot observe readiness and clean up before these writes finish.
-chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$"
-chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$"
+chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$$"
+chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$$"
 printf '4247\n' > "$chinadns_pids_tmp"
 mv "$chinadns_pids_tmp" "$PROCESS_STATE_DIR/chinadns-ng.pids"
 printf 'exit_on_term\n' > "$chinadns_state_tmp"
@@ -318,11 +318,11 @@ add_stop_proc_fixture() {
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 # Concurrent child launchers must never share procfs or state-marker staging paths.
-grep -Fq 'chinadns_proc_dir="$SS_PROC_ROOT/.4247.$.tmp"' "$0" ||
+grep -Fq 'chinadns_proc_dir="$SS_PROC_ROOT/.4247.$$.tmp"' "$0" ||
   fail "ChinaDNS proc staging directory is not process-unique"
-grep -Fq 'chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$"' "$0" ||
+grep -Fq 'chinadns_pids_tmp="$PROCESS_STATE_DIR/chinadns-ng.pids.tmp.$$"' "$0" ||
   fail "ChinaDNS PID staging file is not process-unique"
-grep -Fq 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$"' "$0" ||
+grep -Fq 'chinadns_state_tmp="$PROCESS_STATE_DIR/chinadns-ng.tmp.$$"' "$0" ||
   fail "ChinaDNS state staging file is not process-unique"
 expect_status() {
 	expected=$1

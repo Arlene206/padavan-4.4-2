@@ -1,3 +1,12 @@
+## 2026-12-24 — Reapply unique ChinaDNS mock staging paths
+
+- The Shadowsocks lifecycle test restoration reintroduced the original literal trailing `$` in its three ChinaDNS mock staging paths and updated the static assertions to match those non-unique values. Those child processes could still share a procfs directory and two state-marker temp files while readiness and cleanup overlap.
+- Reapply child-PID suffixes (`$$`) consistently to the proc directory, PID marker temp, and state marker temp; keep the source assertions pinned to those unique values. Full lifecycle coverage remains intact.
+- Exact-SHA Shadowsocks lifecycle and process-lifecycle regression workflows required. No router-hardware validation claim.
+- Parent main: `c68e5de29a8a62da20404bd7b04e29d2e6e90a94`.
+
+---
+
 ## 2026-12-24 — Reject zero process generations in ZeroTier daemon identity
 
 - `zerotier_read_process_start_time()` checked field 22 only for decimal syntax, so a zero-only start_time was exported as a stable PID generation. This private reader feeds the complete daemon inventory and TERM/KILL gates.
