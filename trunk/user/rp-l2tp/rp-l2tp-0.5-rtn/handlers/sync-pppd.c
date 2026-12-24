@@ -19,7 +19,10 @@ static char const RCSID[] =
 
 #include "l2tp.h"
 #include <signal.h>
+#include <errno.h>
+#include <sys/wait.h>
 #include <stdio.h>
+#include "rp_l2tp_child_registration_policy.h"
 #include <string.h>
 #include <fcntl.h>
 #include <linux/if.h>
@@ -396,8 +399,29 @@ establish_session(l2tp_session *ses)
 	/* In the parent */
 	sl->pid = pid;
 
-	/* Set up handler for when pppd exits */
-	Event_HandleChildExit(es, pid, slave_exited, sl);
+	/* Set up handler for when pppd exits.  A forked child must not be
+	 * allowed to continue if the event loop cannot own its reap callback.
+	 */
+	if (Event_HandleChildExit(es, pid, slave_exited, sl) < 0) {
+	    int registration_errno = (errno > 0) ? errno : ENOMEM;
+	    int cleanup_errno = 0;
+
+	    if (rp_l2tp_abort_unregistered_child(pid, kill, waitpid) < 0) {
+		cleanup_errno = (errno > 0) ? errno : EIO;
+		l2tp_set_errmsg("Unable to register pppd child (%s) and terminate it (%s).",
+			    strerror(registration_errno), strerror(cleanup_errno));
+		errno = cleanup_errno;
+	    } else {
+		l2tp_set_errmsg("Unable to register pppd child: %s",
+			    strerror(registration_errno));
+		errno = registration_errno;
+	    }
+
+	    if (m_pty >= 0) close(m_pty);
+	    close(s_pty);
+	    free(sl);
+	    return -1;
+	}
 
 	/* Close the slave tty */
 	close(s_pty);
