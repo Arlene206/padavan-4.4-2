@@ -6,16 +6,26 @@ Updated: 2026-12-24
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head Actions before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
 
-## Latest checkpoint — revalidate missing PID-file authority after procfs no-match
+## Latest checkpoint — fail-closed DHCPv6 callback generation fencing
 
-- Production source/test SHA: `8b74da48f96a4e86c6fd1bcbeddcf6f396a74da1`, commit `fix(shared): recheck missing pidfile after procfs scan`, parent `0ce06cc3c49dfe8c47726b783398cd336426766f`.
-- Defect: when the initial PID-file read returned ENOENT, `process_pidfile_read_identity()` scanned procfs and returned ABSENT on a no-match snapshot without checking whether the PID-file authority had been published after the scan passed that PID. A concurrent daemon start could therefore leave a newly published authority unnoticed by the old scan.
-- Fix: after a no-match inventory, re-read the PID-file path. Return ABSENT only if it is still ENOENT; a newly published, replaced, malformed or unreadable authority returns UNKNOWN. RUNNING and incomplete scans remain UNKNOWN, preserving EAGAIN/the inventory error. The returned `process_identity` object is not modified on UNKNOWN/ABSENT.
-- Added `process_pidfile_missing_snapshot_result()` policy and regression cases for still-missing, appeared, unreadable, errno-less, RUNNING, UNKNOWN and invalid inventory states. The actual production reader calls the post-scan re-read before deciding; the source-order checker pins this sequence.
-- The initial exact-source umbrella run `51609319419` failed only in its Python source checker: the assertion searched for escaped newline text instead of anchoring the actual `recheck_result = process_pidfile_read(` call. Its C PID-file GNU89/`-Werror` ASan/UBSan regression had already passed. Workflow-only follow-up `bbf43d602b83b63b62050eee69cba69cbafa6db9` corrected the assertion to check scan → recheck → decision; exact follow-up umbrella run `51609612845` then passed.
-- Exact source SHA `8b74da4`: 9 of 11 push workflows passed; NVRAM audit `51609319417`, process inventory subworkflow `51609319423`, VPN server lifecycle, detect_link, HTTPD, AP/router, watchdog, AI docs and file-size guard passed. The only completed failure was the corrected checker-only run `51609319419`; XY-C1 Firmware Validation `51609319435` was still in progress in `Build XY-C1` at checkpoint. No TRX or artifact result is claimed for this source SHA yet.
-- Exact checker-follow-up SHA `bbf43d6`: all four triggered workflows passed — process umbrella `51609612845`, HTTPD security `51609612835`, AI handoff contract `51609612865`, and workflow-file size guard `51609612870`. The follow-up changed only `.github/workflows/process-lifecycle-regression.yml`, not firmware product inputs.
-- Earlier source SHA `edd8b7fb6f4de810c4735c5dd52b61e6a404566b` remains a separately verified L3 baseline: 20/20 push Actions PASS; XY-C1 build/TRX/artifact PASS, artifact `17775619213`, archive SHA-256 `e3f6976b9f5a5babf338e40bb1ad156abb6089e863d95552e4615d9ec1fad01c`, TRX SHA-256 `daad381d2beaa078268bac4b3a73e0b1d992dbc5753d107650d3767719fe7604`. That artifact does not validate the newer PID-file source SHA.
+- Production defect: a successful `stop_dhcp6c()` could stop the old client but, when callback-generation publication failed, still release the sibling lock while the old token remained valid. A delayed callback could then publish state for a client that no longer existed. The same fencing failure could occur in startup rollback.
+- Fail-closed fix: generation publication failure now removes the active token using bounded EINTR retries. ENOENT is already invalidated. If token removal also fails, the owner retains the process lock and marks callback handling poisoned; callback entry refuses processing while poisoned. A later start/stop reuses the retained descriptor rather than opening and closing another descriptor for the same inode, because POSIX record locks are process-associated and closing any descriptor for that inode can release the process's locks.
+- The retained owner-lock decision is factored into `dhcp6c_callback_session_owner_lock_with()` so the same policy used by production has a standalone regression. The tests cover publish failure, successful and failed invalidation, bounded unlink EINTR, real fork-based lock contention, refusal when poisoned without a retained descriptor, retained-FD reuse, and unchanged generation identity.
+- Atomic implementation and test chain:
+  1. `9e9d4770e601a1e733541dc57d88781fc1b0318c` — fail-closed token invalidation and rollback/stop fencing tests.
+  2. `2041ef044f7c644624a9375087be01940af478f4` — callback poison guard and safe lock release.
+  3. `90358b7689a6e6d9193417b02e813946910edb22` — initial source-checker/workflow synchronization.
+  4. `fe8b18ad74f83cf45f90e7fa093d4817a50843e6` — concurrent firewall checker correction (separate HTTPD assertion exposed by the same CI wave).
+  5. `fe94c959bd13ae8d005a6b49616efffecc821dcf` — second WAN stop-order assertion updated for safe unlock.
+  6. `ab2653d31a4567f46a09c01f224ac58d166c626f` — preserve and reuse the retained owner descriptor/generation across retries.
+  7. `6a752f5097ce47520c488108ab5e421d1bad27a1` — move owner-lock selection into a testable policy and add policy regression coverage.
+  8. `aa53ff63c0a845da1977ba10a4a596c35a655982` — align the WAN/route source contracts with the owner-lock wrapper.
+  9. `eb4fd4ab3462c694bad78015e0769fb441a66b44` — prove the actual owner policy returns the same retained descriptor in the lock-contention regression.
+  10. `57d95507a8d6675360f92bc29d98465b74595ed0` — correct the checker to assert the retained-generation assignment in the policy header.
+  11. `3eaab47d57d227e88da467e347abc1f19c50fc61` — pin the retained-owner policy and tests in the WAN workflow.
+- Exact-head focused verification on `3eaab47`: WAN DHCP callback regression `51614562890` **PASS**, including all 32 numbered steps. Step 28 compiled and ran the DHCPv6 callback generation/stop-fencing regression; step 29 ran the production start-readiness source contract. HTTPD security `51614562927`, AI handoff contract `51614562897`, and workflow-size guard `51614562805` also **PASS**. WAN route operation status `51614089959` **PASS** on `aa53ff6`.
+- Checker-only failures on earlier exact SHAs were diagnosed: `ab2653d` and `6a752f5` still searched the pre-wrapper lock call; `aa53ff6` then exposed a checker looking for the cached-generation assignment in the source file rather than the policy header. Those contracts were corrected, and the full WAN callback workflow passed on `3eaab47`. The C fencing regression itself passed in the earlier runs as well.
+- XY-C1 firmware runs `51613602336` (source SHA `ab2653d`) and `51613863713` (source SHA `6a752f5`) were last observed inside `Build XY-C1`. No current-slice TRX/artifact/L3 result is claimed until the newer `6a752f5` run finishes and its output is verified. NVRAM boundary runs on those two source SHAs were cancelled during concurrent pushes.
 - Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only. No physical-router L4 claim.
 
 ## Previous checkpoint — synchronous _eval() child cancellation after repeated wait interruption
@@ -42,38 +52,41 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main`: `bbf43d602b83b63b62050eee69cba69cbafa6db9` (workflow-only correction to the PID-file recheck source-order assertion).
-- Latest production source/test SHA: `8b74da48f96a4e86c6fd1bcbeddcf6f396a74da1` (missing PID-file authority revalidation after a no-match procfs snapshot).
-- Latest code/checker commits: `8b74da4` is the multi-file source/test/workflow commit; `bbf43d6` is the source-checker-only workflow correction whose exact-SHA Actions passed.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, never move or rewrite.
-- Exact-SHA XY-C1 Build/TRX/artifact for production SHA `8b74da4` remains pending at run `51609319435`; this is the outstanding L3 gate. The earlier `edd8b7f` firmware artifact is a prior baseline only.
-- Multi-file work uses all blobs → one complete Git tree → one commit whose sole parent is the observed main SHA → non-force `update_ref` with `expected_sha`. Never force-push or change the frozen backup.
+- Current `main`: `3eaab47d57d227e88da467e347abc1f19c50fc61`.
+- Latest production source/policy SHA: `6a752f5097ce47520c488108ab5e421d1bad27a1`; later commits `eb4fd4a`, `57d9550`, and `3eaab47` respectively strengthen the regression, source contract, and workflow contract without changing firmware production behavior.
+- Exact current-main focused CI: WAN DHCP callback `51614562890`, HTTPD security `51614562927`, AI handoff `51614562897`, and workflow-size guard `51614562805` all PASS. WAN route status `51614089959` passed on the prior `aa53ff6` checker-sync SHA.
+- XY-C1 build verification for the latest production source SHA `6a752f5` remains pending at job `159532577558`, step `Build XY-C1`. Older production SHA `ab2653d` also has an in-progress build `159531698958`; do not substitute its result for the newer source.
+- NVRAM transaction boundary audits `51613602383` and `51613863633` were cancelled during concurrent branch updates. No result is claimed for those runs.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
+- All multi-file source/test changes were created as complete trees and atomic commits, then advanced with non-force expected-SHA ref updates. No force-push and no backup mutation.
 
 ## Active task
 
-The missing-PID-file race after procfs enumeration is fixed on production source/test SHA `8b74da48f96a4e86c6fd1bcbeddcf6f396a74da1`. The checker-only follow-up is `bbf43d602b83b63b62050eee69cba69cbafa6db9`. The exact corrected Process umbrella workflow passed on the follow-up SHA. Do not repeat this completed source review absent new evidence.
+The DHCPv6 callback generation-fencing slice is implemented and its focused exact-head Actions are green. Do not reopen it without new evidence.
 
-- Source behavior: initial ENOENT → complete procfs inventory → when inventory is ABSENT, second read of PID-file path → ABSENT only if still ENOENT. Newly published or unreadable/replaced file remains UNKNOWN. The scan error and first error are not collapsed.
-- Regression coverage: C policy matrix and real reader tests; exact Process umbrella run `51609612845` passed all steps, including `process_pidfile.c` GNU89/`-Wall -Wextra -Werror` ASan/UBSan compile/run and the corrected production source-order checker.
-- The earlier SHA `8b74da4` umbrella run `51609319419` was a checker-only failure caused by over-escaped newline matching; its C regression steps were green. The workflow-only correction in `bbf43d6` and its exact rerun passed.
-- Outstanding: XY-C1 Firmware Validation `51609319435` for production source SHA `8b74da4`, last observed running `Build XY-C1`. No TRX, artifact, or L3 claim is available yet.
-- Next: poll that exact run; if it fails, inspect the failed step/log and fix only a real defect; if it passes, verify TRX output and artifact. While it remains pending, continue an independent, evidence-backed P1 task rather than waiting.
-- Previously closed slices remain closed absent a new failure: switch-PHY fail-closed; _eval child cancellation/reap; RWFS Optware; Samba SIGCHLD; ebtables; USB printer; PPPD; rp-l2tp/LPRng/vsftpd/SkipDBv2/XUPnPD; PID 1 startup result; WAN route/callback; VLAN; wireless readiness; and the USB hotplug/notification queue review.
+- The owner lock descriptor is now preserved across repeated start/stop retries when token invalidation cannot be confirmed. A policy-level test proves the retained FD is returned unchanged; the same regression uses a forked process to prove external waiters remain blocked.
+- The exact focused WAN workflow on `3eaab47` passed all steps, including the C fencing regression and the production source-order contract. The earlier checker failures on `ab2653d`, `6a752f5`, and `aa53ff6` were static-contract mismatches and have been fixed by the later checker/workflow commits.
+- Outstanding L3 gate: poll XY-C1 run `51613863713` for production source SHA `6a752f5097ce47520c488108ab5e421d1bad27a1`. It was running `Build XY-C1` at the last observation. Verify the TRX and artifact before recording L3; do not claim hardware-router L4.
+- While the firmware run is pending, continue a separate evidence-backed P1 review. Prefer an actionable RC/PID 1 or process-lifecycle defect with a deterministic GNU89 regression over repeated audits of completed slices.
+- Previously closed process/control slices remain closed absent new evidence: PID-file identity recheck; shared `_eval()` child cancellation; Optware worker teardown; PPPD sidecar lock; DHCPv6 IA publication; WAN native-route rollback; DHCP callback fencing; Firefly PID generation; SkipDBv2 startup ACK; LPRng, vsftpd and related daemon child ownership.
 
 ## Verification boundary
 
-For production source/test SHA `8b74da48f96a4e86c6fd1bcbeddcf6f396a74da1` and checker-follow-up SHA `bbf43d602b83b63b62050eee69cba69cbafa6db9`:
+For current main `3eaab47d57d227e88da467e347abc1f19c50fc61` and latest production source/policy SHA `6a752f5097ce47520c488108ab5e421d1bad27a1`:
 
-- Process PID-file identity C regression: **PASS** on the exact follow-up run `51609612845`; GNU89, `-Wall -Wextra -Werror`, ASan and UBSan compile/run completed, including the missing-authority policy cases and actual reader behavior.
-- The exact Process umbrella source checker passed on `bbf43d6` after its multiline assertion was corrected. Full umbrella run `51609612845`: **PASS**. HTTPD security `51609612835`, AI handoff contract `51609612865`, and workflow-file size guard `51609612870`: **PASS**.
-- Exact source SHA `8b74da4`: NVRAM transaction boundary `51609319417`, Process inventory `51609319423`, VPN server lifecycle `51609319570`, detect_link `51609319407`, HTTPD `51609319429`, AP/router `51609319424`, watchdog `51609319440`, AI docs `51609319486`, and file-size guard `51609319315`: **PASS**.
-- Process umbrella run `51609319419` on `8b74da4`: **FAIL in Python source-checker assertion only**; the compiled C regression earlier in that job passed. The incorrect string escape was fixed in `bbf43d6`; exact follow-up umbrella run passed.
-- XY-C1 run `51609319435` on production SHA `8b74da4`: **PENDING**, last seen inside `Build XY-C1`. TRX verification/upload not yet run; do not claim firmware L3.
-- Previous independent production SHA `edd8b7f`: all 20 push workflows and XY-C1 Build/TRX/artifact passed; artifact details are in the latest checkpoint above. No physical-router/hardware L4 validation is claimed for any SHA.
+- DHCPv6 callback fencing C regression and source contract: **PASS** on exact current-main WAN workflow `51614562890`; step 28 compiled/ran the C regression and step 29 passed the production source checker.
+- Exact current-main HTTPD Authentication/Security `51614562927`, AI handoff document contract `51614562897`, and workflow file-size guard `51614562805`: **PASS**.
+- WAN route operation status regression `51614089959`: **PASS** on `aa53ff63c0a845da1977ba10a4a596c35a655982`, after the checker was changed to follow the new session-lock owner wrapper.
+- Exact source SHA `ab2653d`: the focused C test passed, as did AP/router, IPv6 static DNS, DHCPv6 durability, process inventory, IPv6 service-type, 6rd, IA publication, native-route rollback and HTTPD checks. WAN callback and WAN route checks failed only because their static scripts still searched for the old lock call; those were synchronized afterward. XY-C1 remained in progress; NVRAM audit was cancelled.
+- Exact source SHA `6a752f5`: AP/router, static DNS, DHCPv6 durability, process inventory, IPv6 service-type, 6rd, IA publication, native-route rollback and HTTPD checks passed. WAN callback and WAN route checks again exposed the same stale source strings; subsequent commits corrected them. XY-C1 remained in progress; NVRAM audit was cancelled.
+- Exact `aa53ff6`: WAN route `51614089959`, HTTPD `51614089901`, AI handoff `51614089949`, and file-size guard `51614089934` passed. WAN callback `51614089913` failed only because the checker expected a cached-generation assignment in `net_wan6.c` after it had been moved into the tested policy header; `57d9550` corrected that assertion.
+- Exact current-main `3eaab47`: WAN callback, HTTPD, AI handoff and workflow-size all **PASS**. No failures or pending runs remain on that SHA.
+- XY-C1 run `51613863713` for latest production source `6a752f5` remains **PENDING**, last seen in `Build XY-C1`; TRX/artifact not yet verified. Older run `51613602336` for `ab2653d` is not a substitute. NVRAM audits on those two source SHAs were cancelled.
+- No physical-router boot or hardware L4 validation is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and frozen backup once. Confirm main contains this handoff update and backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Poll exact-SHA XY-C1 run `51609319435` for production source `8b74da48f96a4e86c6fd1bcbeddcf6f396a74da1`. If successful, verify TRX and artifact before recording L3; if failed, inspect exact failed step/log; if pending, continue a separate P1 task instead of waiting. Do not reopen the PID-file recheck source slice or repeat the checker fix absent new evidence.
+Fetch live `main` and frozen backup once. Confirm main contains this handoff update and backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Poll exact XY-C1 run `51613863713` for production source SHA `6a752f5097ce47520c488108ab5e421d1bad27a1`. If it passes, verify the TRX and uploaded artifact before recording L3; if it fails, inspect the exact failed step/log. Do not wait on it before continuing an independent P1 source task. Do not repeat completed DHCPv6 callback fencing work absent new evidence.
 
 ## Commit and verification discipline
 

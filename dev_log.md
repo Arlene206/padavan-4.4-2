@@ -1,3 +1,15 @@
+## 2026-12-24 — Fail closed when DHCPv6 callback generation fencing cannot be confirmed
+
+- Fixed the stale-callback window after DHCPv6 stop/start rollback. If generation publication fails, production now removes the active token with bounded EINTR handling; if that also fails, it retains the stable interprocess lock and blocks callback handling rather than releasing stale authority.
+- Follow-up hardening stores and reuses the retained lock descriptor and generation across later owner retries. This avoids opening and closing a second descriptor for the same inode, which can release process-associated fcntl locks even while the original descriptor is still open.
+- Factored retained-FD selection into `dhcp6c_callback_session_owner_lock_with()`; production delegates to it. Added regression coverage for reused descriptor selection, poisoned-without-owner rejection, real fork-based lock contention, failed publication, unlink fallback, and bounded EINTR retries.
+- Atomic commit chain: `9e9d4770e601a1e733541dc57d88781fc1b0318c` (fail-closed token invalidation); `2041ef044f7c644624a9375087be01940af478f4` (callback poison/safe unlock); `90358b7689a6e6d9193417b02e813946910edb22` and `fe94c959bd13ae8d005a6b49616efffecc821dcf` (initial checker/workflow alignment); `ab2653d31a4567f46a09c01f224ac58d166c626f` (retained descriptor); `6a752f5097ce47520c488108ab5e421d1bad27a1` (testable owner-lock policy); `aa53ff63c0a845da1977ba10a4a596c35a655982` (lock-owner source contracts); `eb4fd4ab3462c694bad78015e0769fb441a66b44` (real test proves same-FD reuse); `57d95507a8d6675360f92bc29d98465b74595ed0` (policy-header checker correction); `3eaab47d57d227e88da467e347abc1f19c50fc61` (workflow policy/test contract).
+- Exact current-main WAN callback workflow `51614562890` passed all 32 steps; step 28 compiled and ran the C callback-fencing regression and step 29 passed the production start-readiness checker. HTTPD `51614562927`, AI handoff `51614562897`, and workflow-size `51614562805` also passed. WAN route status `51614089959` passed on `aa53ff6`.
+- Earlier exact-SHA static-check failures were resolved: obsolete lock-call searches were updated in `aa53ff6`, and the retained-generation checker was corrected from SOURCE to POLICY in `57d9550`. The subsequent full WAN workflow passed. No C fencing regression failure remains.
+- XY-C1 run `51613863713` for latest production source/policy SHA `6a752f5` was still building at the last check; do not claim a TRX/artifact/L3 result until verified. No physical-router L4 result is claimed.
+
+---
+
 ## 2026-12-24 — Revalidate missing PID-file authority after a no-match procfs scan
 
 - `process_pidfile_read_identity()` previously returned ABSENT after an initial PID-file ENOENT plus a complete no-match procfs scan, but did not re-read the path after the scan. A concurrent daemon start could publish its PID-file authority after the procfs directory cursor passed that PID.
