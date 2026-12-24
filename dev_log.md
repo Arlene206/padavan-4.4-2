@@ -1,3 +1,9 @@
+## 2026-12-23 — Match pinhole timestamp overflow assertion to shared policy errno
+
+- The shared `miniupnpd_lease_time_to_uint()` helper reports `ERANGE` for timestamps that are negative or outside the unsigned lease field; aligned the upper-bound regression with that contract.
+
+---
+
 ## 2026-12-23 — Reuse the shared checked clock conversion for pinhole cleanup
 
 - Consolidated pinhole cleanup's clock validation on `miniupnpd_lease_time_to_uint()`, the same checked `time_t`→32-bit expiry conversion already used by UPnP redirect cleanup and lease replay.

@@ -566,7 +566,7 @@ static void test_unrepresentable_clock_value_fails_closed(void)
     fake_now = (time_t)UINT_MAX + (time_t)1;
     errno = 0;
     assert(clean_pinhole_list(&next_timestamp) == -1);
-    assert(errno == EOVERFLOW);
+    assert(errno == ERANGE);
     assert(delete_calls == 0);
     assert(next_timestamp == 0);
     assert(pinhole_list.lh_first == &first);
