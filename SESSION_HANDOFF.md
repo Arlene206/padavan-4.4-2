@@ -471,3 +471,8 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 1. Check latest SHA's XY-C1 firmware validation run and any MiniUPnP Actions associated with the commit.
 2. If the firmware job is pending, use available Actions time to continue independent protocol/module review; if it fails, inspect the failed build step and fix the actual issue.
 3. Preserve the backup branch and continue using non-force expected-SHA commits.
+
+
+### PCP MAP UDP-Lite NAT boundary regression
+- Added a sanitizer-backed runtime test that prevents the IPv6 firewall support change from accidentally leaking UDP-Lite into the TCP/UDP-only NAT redirect backend. The test asserts the unsupported-protocol response and zero side effects across mapping, lease and port-probe operations.
+- Existing workflow filters already include `scripts/test_miniupnpd_pcp_map_nat_port.py` for push and pull requests. Check the next commit's exact-SHA MiniUPnP run for this regression.

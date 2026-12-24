@@ -749,3 +749,10 @@
 - Added `trunk/linux-4.4.x/net/netfilter/xt_tcpudp.c` to the XY-C1 firmware workflow's production-input filter so future edits compile in the target MIPS firmware build rather than receiving only host source-contract coverage.
 - Added a firmware-input detector unit test asserting that the file appears exactly once in the workflow filter and is treated as a production input.
 - The latest PCP / netfilter exact-SHA MiniUPnP validation on parent `362df2b544a2a789ca62dff5e109cc6a40997669` is PASS across all 11 runs. The target firmware build for this new workflow-trigger update is pending its own SHA.
+
+
+## 2026-12-23 — Guard the UDP-Lite PCP MAP NAT rejection boundary
+
+- IPv6 PCP MAP firewall handling now explicitly exercises UDP-Lite, while the NAT mapping builders remain TCP/UDP-only and must reject other protocols before touching the mapping table.
+- Added an ASan/UBSan production-function integration case for `CreatePCPMap_NAT()`: UDP-Lite returns `PCP_ERR_UNSUPP_PROTOCOL` with `EPROTONOSUPPORT`, preserves the requested external port, and performs no mapping enumeration, lookup, deletion, rule addition, lease calculation or port probing.
+- The existing MiniUPnP workflow already watches and runs this test script for push and pull requests. The new exact-SHA run is the validation authority.

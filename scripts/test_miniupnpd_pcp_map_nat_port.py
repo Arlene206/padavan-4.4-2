@@ -373,6 +373,28 @@ static void init_info(pcp_info_t *info, unsigned short external_port,
     strcpy(info->desc, "PCP MAP response-port regression");
 }
 
+#ifdef IPPROTO_UDPLITE
+static void test_udplite_is_rejected_before_nat_mutation(void)
+{
+    pcp_info_t info;
+
+    init_info(&info, 42000, 0);
+    info.protocol = IPPROTO_UDPLITE;
+    reset_mocks(0);
+    errno = 0;
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_UNSUPP_PROTOCOL);
+    assert(errno == EPROTONOSUPPORT);
+    assert(info.ext_port == 42000);
+    assert(mock_mapping_scan_calls == 0);
+    assert(mock_lookup_calls == 0);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+    assert(mock_lease_expiry_calls == 0);
+    assert(mock_port_probe_calls == 0);
+}
+#endif
+
 static void test_redirect_remote_host_wildcard_normalization(void)
 {
     assert(miniupnpd_redirect_remote_host_is_unrestricted(NULL));
@@ -1000,6 +1022,9 @@ static void test_pfailure_collision_does_not_install_another_port(void)
 
 int main(void)
 {
+#ifdef IPPROTO_UDPLITE
+    test_udplite_is_rejected_before_nat_mutation();
+#endif
     test_redirect_remote_host_wildcard_normalization();
     test_nft_zero_address_wildcard_reuses_existing_pcp_tuple();
     test_remote_host_filtered_existing_tuple_is_not_reused();
