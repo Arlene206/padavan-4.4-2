@@ -135,7 +135,7 @@ pl_process_state()
 pl_wait_started()
 {
     [ "$1" = "$PL_EXPECT_PROCESS" ] || return 2
-    printf '%s %s %s %s\\n' "$1" "$2" "$3" "$4" >> "$PL_READY_CALLS"
+    printf '%s %s %s %s\n' "$1" "$2" "$3" "$4" >> "$PL_READY_CALLS"
     return "$PL_TEST_READY_STATE"
 }
 HELPER
