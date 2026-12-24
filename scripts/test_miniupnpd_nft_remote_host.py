@@ -134,6 +134,9 @@ static void nft_rule_attr_set(struct nft_rule *rule, uint16_t attr,
 {
     (void)rule; (void)attr; (void)value;
 }
+/* Production builders use libnftnl's typed string setter. Route it to
+ * this harness's equivalent attribute sink so both APIs share the mock. */
+#define nft_rule_attr_set_str nft_rule_attr_set
 static void nft_rule_attr_set_u32(struct nft_rule *rule, uint16_t attr,
                                   uint32_t value)
 {

@@ -2,11 +2,12 @@
 
 ## Latest verified checkpoint — 2026-12-24
 
-- Active repository: `Arlene206/padavan-4.4-2`; this source slice is based on main parent `c4832b872179d673dab12164aeb8a56775977897`.
+- Active repository: `Arlene206/padavan-4.4-2`; current development sequence parent: `1b2cd2845a0c55392cc916cdae569be5045a6824`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- The ifname warning-placement repair is on main at `c4832b872179d673dab12164aeb8a56775977897`: the MiniUPnP config workflow (`51523150353`) passed every step, including NAT/filter rollback and PCP regressions; the full iptables/nftables daemon build job also passed.
-- On that same SHA, M-SEARCH, select descriptor, NFQUEUE, options, network/lease, UDP framing, AI handoff, process lifecycle and 802.1x workflows passed. At the latest inspection, NVRAM audit `51523150471` and XY-C1 validation `51523150523` were still running; XY-C1 had reached the Build XY-C1 step but TRX verification and artifact upload were pending. Do not claim firmware L3 until all three exact-SHA steps pass.
-- No physical-router L4 result is claimed.
+- The ifname warning-placement repair at `c4832b872179d673dab12164aeb8a56775977897` passed its exact-SHA MiniUPnP config workflow (`51523150353`), including NAT/filter rollback and PCP regressions, and the full iptables/nftables daemon build.
+- The typed libnftnl string-setter implementation at `11f542871419da63c626473fd7bbae21ddc56dbd` built both full daemons successfully. The compiler log had no deprecated generic `nftnl_rule_set` warnings. Its first config attempt failed because the new checker had overescaped regex patterns; fixed on `1b2cd2845a0c55392cc916cdae569be5045a6824`.
+- On exact SHA `1b2cd2845a0c55392cc916cdae569be5045a6824`, the typed-setter source checker passed, but the RemoteHost DNAT test harness then failed to compile because it only mocked the old generic string setter. This is a test-harness compatibility issue, not a production backend failure. The next commit adds a macro alias in that harness; re-run the exact-SHA config and backend builds before marking the slice verified.
+- NVRAM audit on parent `c4832b8` passed (`51523150471`). The parent XY-C1 firmware run `51523150523` was still building when last inspected; no TRX/artifact success was observed, so do not claim firmware L3. No physical-router L4 result is claimed.
 
 # Cross-session execution mandate
 
@@ -21,23 +22,21 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 - Development branch: `main` only; do not create feature branches or PR detours.
 - MAP cleanup owns DNAT/filter only. PCP PEER teardown owns exact seven-field SNAT tuples and metadata.
 - Preserve the 20–119 root `dev_log.md` entry window and do not make SHA-only documentation commits.
-- PR #1 remains closed and is not a development path. The CA trust-store bootstrap and HMAC helper/test paths are present on main; verify exact live source before revisiting those areas.
+- PR #1 remains closed and is not a development path. The CA trust-store bootstrap and HMAC helper/test paths are present on main.
 
 ## Active task
 
-The current main source slice replaces eight generic nftables rule string writes in `netfilter_nft/nftnlrdr_misc.c` with the typed `nftnl_rule_set_str()` API via `nftnlrdr_compat.h`. This is a compatibility-only cleanup: the eight call sites set only rule table/chain string attributes. Its source contract explicitly parses those call arguments and rejects reintroduction of the deprecated generic setter. The checker was corrected in the immediate follow-up commit to avoid an over-escaped regular-expression pattern.
+The current main source changes eight nftables rule table/chain string writes in `netfilter_nft/nftnlrdr_misc.c` to typed `nftnl_rule_set_str()` via `nftnlrdr_compat.h`. The source contract verifies exactly eight table/chain writes and rejects generic deprecated setter use. The standalone RemoteHost DNAT C harness now maps the typed setter name onto its generic mock sink, allowing the extracted production builder to compile without duplicating test state.
 
 ## Verification boundary
 
-- Parent SHA `c4832b872179d673dab12164aeb8a56775977897` has exact-SHA config and full iptables/nftables daemon build PASS, including the corrected iptables `update_portmapping()` ifname use.
-- The typed-setter change is not yet validated on its own commit. The next session must fetch the live main SHA, then inspect that exact SHA's MiniUPnP config workflow and the backend build logs. Confirm the new source contract passes and the nftables build no longer reports `nftnl_rule_set` deprecation warnings.
-- The typed `nftnl_rule_set_str()` function is present in libnftnl 1.0.6-era source as well as current headers. The repo's optional nftables makefile uses `pkg-config` to discover the library; the Padavan package path still builds the legacy iptables backend by default.
-- At this checkpoint, the parent SHA's NVRAM and XY-C1 workflows were pending. Recheck those exact-SHA results only if useful; do not transfer them to a later commit.
-- No physical-router L4 validation is claimed.
+- Parent `1b2cd2845a0c55392cc916cdae569be5045a6824`: typed-setter source checker PASS; full iptables/nftables daemon build PASS with no `nftnl_rule_set` deprecation warnings; config test failed at RemoteHost DNAT harness due missing typed-setter mock. All later config steps skipped.
+- The harness compatibility fix is not yet tested or committed. Next exact SHA config must pass the typed-setter checker, RemoteHost DNAT regression, port-mapping/update regressions and PCP tests; both full backend daemon builds must pass and remain free of generic setter deprecation warnings.
+- No physical-router L4 validation is claimed. Firmware L3 is not established for the current source sequence.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and confirm its exact SHA is the direct child of `c4832b872179d673dab12164aeb8a56775977897` titled `fix(miniupnpd): use typed libnftnl rule string setters`. Inspect the new SHA's MiniUPnP config job, typed-setter contract, full iptables/nftables daemon builds, and backend warnings. Then continue an independent source fix rather than waiting on unrelated pending workflows.
+Fetch live `main` and inspect the commit `test(miniupnpd): align RemoteHost harness with typed setters`. Check its exact-SHA MiniUPnP config workflow and both complete daemon backend builds. On any failure, inspect logs and fix the specific harness or compatibility contract; do not roll back the production typed-setter conversion merely to satisfy an outdated mock.
 
 ## Commit discipline
 
