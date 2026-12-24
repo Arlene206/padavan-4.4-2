@@ -9,6 +9,7 @@ source = (BASE / "libebtc.c").read_text(encoding="utf-8")
 policy = (BASE / "ebtables_wait_policy.h").read_text(encoding="utf-8")
 test = (BASE / "tests/ebtables_wait_policy.c").read_text(encoding="utf-8")
 makefile = (BASE / "Makefile").read_text(encoding="utf-8")
+static_failure_test = (BASE / "tests/ebtables_static_failure.sh").read_text(encoding="utf-8")
 
 body = source.split("int ebtables_insmod(const char *modname)", 1)[1].split(
     "\n}\n", 1
@@ -43,6 +44,12 @@ assert "!WIFEXITED(*status) || WEXITSTATUS(*status) != 0" in policy
 assert "libebtc.o: libebtc.c include/ebtables_u.h ebtables_wait_policy.h" in makefile
 assert "useful_functions.c ebtables_wait_policy.h" in makefile
 assert "$(filter %.c,$^)" in makefile
+static_recipe = makefile.split("static:", 1)[1].split("tmp1:=", 1)[0]
+assert "compiler_status=$?" in static_recipe
+assert "exit $compiler_status" in static_recipe
+assert "ebtables_ether_addr_policy.h" in static_recipe
+assert "static target hid the compiler failure" in static_failure_test
+assert 'cmp "$work_dir/original/$file" "$work_dir/source/$file"' in static_failure_test
 assert "Build the packaged static ebtables executable" in (ROOT / ".github/workflows/ebtables-modprobe-wait.yml").read_text(encoding="utf-8")
 assert "make -C trunk/user/ebtables/ebtables-2.0.10-4 static" in (ROOT / ".github/workflows/ebtables-modprobe-wait.yml").read_text(encoding="utf-8")
 
