@@ -240,11 +240,14 @@ refresh_gate = safe_start_xl2tpd.index("if (presence_status == 1 && use_vpnc")
 refresh_call = safe_start_xl2tpd.index("xl2tpd_refresh_vpnc_lac(", refresh_gate)
 start_failure = safe_start_xl2tpd.index("if (presence_status < 0)", refresh_call)
 config_publish = safe_start_xl2tpd.index('l2tp_config_file_publish("/etc", "xl2tpd.conf"')
+refresh_block = safe_start_xl2tpd[refresh_call:start_failure]
 require(config_publish < refresh_gate < refresh_call < start_failure and
-        "presence_status = -1;" in safe_start_xl2tpd[refresh_call:start_failure] and
-        "writer_context.vpnc_peer" in safe_start_xl2tpd[refresh_call:start_failure] and
-        "writer_context.vpnc_user" in safe_start_xl2tpd[refresh_call:start_failure],
-        "running xl2tpd must acknowledge the coherent VPNC LAC update before reporting reusable")
+        "writer_context.vpnc_peer" in refresh_block and
+        "writer_context.vpnc_user" in refresh_block and
+        "refresh_status = xl2tpd_refresh_vpnc_lac(" in refresh_block and
+        "presence_status = refresh_status;" in refresh_block and
+        "refresh_status == XL2TPD_START_STATUS_UNKNOWN" in refresh_block,
+        "running xl2tpd must preserve the acknowledged, rejected, and indeterminate VPNC LAC update result")
 
 require("XL2TPD_START_STATUS_UNKNOWN (-2)" in xl2tpd_policy,
         "shared xl2tpd must expose a distinct unverified-presence status")
