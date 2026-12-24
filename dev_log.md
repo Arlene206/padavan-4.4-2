@@ -1,3 +1,12 @@
+## 2026-12-25 — Accept line breaks inside networkmap retry-wait call
+
+- Exact Networkmap run `51628780290` on `cc93aa3e32ee583c0d0cd21ec27524c8c7284e3f` passed all compiled regressions but the static checker still failed: whitespace collapsing retained one space after `service_start_probe_wait(`, while its expected string assumed none.
+- Replaced that fragile normalized-string comparison with a targeted regular expression allowing whitespace/newlines between the call's opening parenthesis and arguments. The checker requires exactly the initial wait plus one retry wait, then verifies the second match occurs after the explicit RETRY branch.
+- The separate errno assertion now checks the production helper's actual UNKNOWN-only errno preservation / EIO fallback conditional. All changes remain checker-only; no production behavior is altered.
+- Current follow-up SHA from this commit must be checked for networkmap Actions; parent XY-C1 source build remains pending on `e51e7be8` and must be polled through TRX/artifact. No L4 claim.
+
+---
+
 ## 2026-12-25 — Match networkmap UNKNOWN errno fallback contract
 
 - The exact Networkmap run on parent `c392c03a6795fd3e8a00e6f45d1172ef93d9376d` completed all compiled GNU89/ASan/UBSan regressions successfully and then exposed a second stale source-check assertion: the checker expected an unconditional `scan_error > 0` ternary, while the production helper correctly preserves the scan errno only for UNKNOWN and uses EIO for invalid/non-UNKNOWN states.

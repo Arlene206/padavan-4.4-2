@@ -475,12 +475,12 @@ assert "networkmap_start_postcondition" in daemon_policy
 assert "NETWORKMAP_START_PROBE_ATTEMPTS 4" in daemon_policy
 assert "NETWORKMAP_START_INITIAL_WAIT_SECONDS" in start
 assert "NETWORKMAP_START_PROBE_ATTEMPTS" in start
-compact_start = re.sub(r"\s+", " ", start)
-retry_wait = 'service_start_probe_wait("networkmap", NETWORKMAP_START_RETRY_WAIT_SECONDS)'
+retry_wait_pattern = r'service_start_probe_wait\(\s*"networkmap",\s*NETWORKMAP_START_RETRY_WAIT_SECONDS\)'
+retry_wait_matches = list(re.finditer(retry_wait_pattern, start))
 retry_branch = "if (probe_decision == NETWORKMAP_START_PROBE_RETRY)"
-assert retry_wait in compact_start
-assert retry_branch in compact_start
-assert compact_start.index(retry_branch) < compact_start.index(retry_wait)
+assert retry_branch in start
+assert len(retry_wait_matches) == 2
+assert start.index(retry_branch) < retry_wait_matches[1].start()
 assert "networkmap_start_probe_decide(state, snapshot.error)" in start
 assert "probe_decision == NETWORKMAP_START_PROBE_READY" in start
 assert "probe_decision == NETWORKMAP_START_PROBE_ABORT" in start
