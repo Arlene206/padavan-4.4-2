@@ -453,6 +453,9 @@ ADBYBY_TEST_PID_OUTPUT=123
 export ADBYBY_TEST_PID_OUTPUT
 
 # A spoofed comm/pidof match with a different executable is not Adbyby.
+# Earlier fixtures intentionally left a valid PID 123; remove it so this
+# scenario proves the decoy alone is treated as ABSENT by the full inventory.
+rm -rf "$ADBYBY_PROC_ROOT/123" "$ADBYBY_PROC_ROOT/456"
 echo running > "$state_file"
 ADBYBY_TEST_PID_OUTPUT=789
 export ADBYBY_TEST_PID_OUTPUT
@@ -462,6 +465,7 @@ ADBYBY_TEST_KILL_MODE=keep
 adbyby_close || fail "same-name process with another executable blocked confirmed-absent cleanup"
 [ "$(event_count 'kill:-TERM 789')" -eq 0 ] || fail "same-name decoy executable was signalled"
 echo "same-name decoys with another executable are not signalled: PASS"
+rm -rf "$ADBYBY_PROC_ROOT/789"
 
 # A matching executable with malformed proc metadata is UNKNOWN.
 echo running > "$state_file"
@@ -474,6 +478,7 @@ if adbyby_close; then fail "malformed process metadata was accepted as absent"; 
 [ "$(event_count 'kill:-TERM 790')" -eq 0 ] || fail "unknown process identity was signalled"
 assert_no_cleanup malformed-process-identity
 echo "unverifiable process metadata blocks signal and cleanup: PASS"
+rm -rf "$ADBYBY_PROC_ROOT/790"
 
 # If PID reuse occurs between the initial stat sample and executable
 # resolution, the mixed snapshot is UNKNOWN and must not authorize cleanup.
