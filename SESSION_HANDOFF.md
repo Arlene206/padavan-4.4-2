@@ -1,5 +1,66 @@
 ## 2026-12-23 — Current PCP maintenance handoff
 
+- Source HEAD: `7f362acfa0e12ad6ac89b00b8fc925440c091e3f` (fix(miniupnpd): allow zero-port MAP allocation with PREFER_FAILURE).
+- Historical backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; do not move).
+
+### Current implementation state
+
+- PCP option parsing enforces semantic payload lengths separately from four-byte padding, validates zero pad bytes, and stops after malformed or unsupported options.
+- PCP ANNOUNCE parses trailing options, validates the client address against the UDP source, ignores received lifetime, rejects THIRD_PARTY outside MAP/PEER, and omits ignored optional options from successful responses.
+- PCP PEER treats nonzero external address/port suggestions as exact (implicit PREFER_FAILURE) and rejects mismatching conntrack ports before publishing/installing the endpoint.
+- PCP MAP honors PREFER_FAILURE for explicitly requested occupied local ports, deletes wildcard requests only against wildcard entries, and preserves ignored external-address fields on zero-lifetime deletion.
+- PCP MAP/NAT identifies existing state by internal address/protocol/port, checks the assigned port and ACL, reuses static mappings with infinite lifetime, refreshes same-nonce mappings on their assigned port, and returns NOT_AUTHORIZED plus remaining lifetime for nonce mismatch. Table enumeration fails closed; failed installation keeps the original suggested port in the error response.
+- NAT existing-map lookup excludes remote-host-filtered redirects: source and regression present.
+- Existing-map PREFER_FAILURE treats a zero external-port suggestion as unspecified: source and regression present.
+- Local socket collision with a zero-port suggestion can continue allocation with PREFER_FAILURE: source and regression present.
+
+### Exact source HEAD Actions
+
+- MiniUPnP NFQUEUE SSDP packet framing regression: in_progress (run 51475321662)
+- MiniUPnP select descriptor bounds regression: in_progress (run 51475321666)
+- MiniUPnP options parser whitespace and pointer safety: in_progress (run 51475321669)
+- Process lifecycle inventory - 7f362acfa0e12ad6ac89b00b8fc925440c091e3f: in_progress (run 51475321581)
+- 802.1x event-loop, descriptor and RADIUS safety: in_progress (run 51475321631)
+- XY-C1 Firmware Validation: in_progress (run 51475321555)
+- HTTPD Authentication and Security Regression: in_progress (run 51475321636)
+- MiniUPnP SSDP M-SEARCH header bounds regression: in_progress (run 51475321617)
+- miniupnpd atomic configuration publication regression: in_progress (run 51475321601)
+- MiniUPnP UDP datagram receive framing regression: queued (run 51475321652)
+- MiniUPnP network and lease text input safety: queued (run 51475321627)
+- NVRAM transaction boundary audit: pending (run 51475321635)
+- AI handoff documentation contract: queued (run 51475321697)
+- MiniUPnP nftables rule callback ownership regression: in_progress (run 51475321656)
+
+### Recent commits
+
+- `7f362acfa0e1` fix(miniupnpd): allow zero-port MAP allocation with PREFER_FAILURE
+- `e8eb6ef76fa7` docs: refresh PCP maintenance session handoff
+- `2dddc147f31c` fix(miniupnpd): honor zero-port PCP MAP suggestions
+- `b1fc379e6058` test(miniupnpd): update PCP MAP remote-host contract
+- `5bae3c80fc12` fix(miniupnpd): exclude remote-host-filtered redirects from PCP MAP reuse
+- `ba609f9efcec` fix(miniupnpd): reset PCP MAP candidate loop state
+- `69d45cade295` test(miniupnpd): fix PCP MAP refresh scan expectations
+- `28c0560ddeec` docs: refresh PCP development session handoff
+- `85201c8ae361` test(miniupnpd): correct static PCP MAP scan expectation
+- `439bc37edd47` fix(miniupnpd): find existing PCP MAP by internal tuple
+
+### First next tasks
+
+1. Inspect the exact-HEAD config publication and nftables Actions, especially `scripts/test_miniupnpd_pcp_map_nat_port.py`. Repair real failures; do not call pending, missing, or cancelled checks PASS.
+2. Review PCP MAP firewall/pinhole state identity against RFC 6887 §11.3. Compare internal tuple, nonce ownership, permission checks, lifetime and PREFER_FAILURE semantics with the NAT path; add production-function regression tests before changing code.
+3. Recheck redirect backend enumeration result handling and remote-host-filtered IGD mapping treatment. Keep backend failures fail-closed and do not adopt restricted mappings as PCP state.
+
+### Workflow rules
+
+- Startup restoration once per conversation; do not repeat already completed audits.
+- Source fix → regression → complete Git tree + atomic commit → exact-SHA Actions check. While checks are pending, continue independent review.
+- Never force-push; ref updates must use freshly fetched main SHA, `force:false`, and `expected_sha`.
+- Preserve the historical backup branch unchanged.
+
+---
+
+## 2026-12-23 — Current PCP maintenance handoff
+
 - Source HEAD before this handoff update: `2dddc147f31cc3351e7fe78616c4dd5924f15676` (fix(miniupnpd): honor zero-port PCP MAP suggestions).
 - Historical backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; do not move).
 
