@@ -1253,9 +1253,18 @@ jobs:
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in optware_worker
           rwfs_presence = function_body(common_ex, "rwfs_optware_worker_presence(pid_t child, int *presence)")
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in rwfs_presence
-          rwfs_reap = function_body(common_ex, "rwfs_optware_reap_group(pid_t process_group)")
-          assert "rc_io_retry_on_eintr(errno, &interruptions)" in rwfs_reap
-          assert "rc_io_retry_progress(&interruptions)" in rwfs_reap
+          # The former group-wide waitpid reaper was removed because a
+          # numeric PGID can be recycled after its direct worker exits. Keep
+          # the group anchored to a live, unreaped worker until stop.
+          assert "rwfs_optware_reap_group" not in common_ex
+          assert "waitpid(-" not in common_ex
+          assert "storage_optware_group_signal_allowed(worker_presence, group_presence)" in common_ex
+          assert common_ex.count("storage_optware_group_signal_allowed(worker_presence, group_presence)") == 2
+          assert "rwfs_optware_control_fd" in common_ex
+          assert "storage_optware_configure_control_pipe(control_pipe_fd[0]" in common_ex
+          assert "read(control_pipe_fd[0]" in common_ex
+          assert "close(control_fd)" in common_ex
+          assert "test_control_pipe_keeps_worker_group_alive_until_release" in optware_policy_test
           rwfs_result_read = function_body(common_ex, "rwfs_optware_start_result_read(void)")
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in rwfs_result_read
           rwfs_start_worker = function_body(common_ex, "rwfs_optware_start_worker(void)")
