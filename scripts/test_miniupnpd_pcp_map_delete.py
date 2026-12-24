@@ -562,56 +562,20 @@ int main(void)
 
 
 def assert_firewall_delete_log_port_is_initialized() -> None:
-    """The shared MAP deletion log must not read an unset IPv6 external port."""
+    """Ensure IPv6 PCP MAP deletion initializes the shared success-log port."""
     source = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c").read_text()
     signature = "static void DeletePCPMap("
     start = source.index(signature)
     opening = source.index("{", start)
-    depth = 0
-    state = "code"
-    quote = ""
-    escaped = False
-    end = opening
-    while end < len(source):
-        char = source[end]
-        next_char = source[end + 1] if end + 1 < len(source) else ""
-        if state == "line":
-            if char == "\\n":
-                state = "code"
-        elif state == "block":
-            if char == "*" and next_char == "/":
-                state = "code"
-                end += 1
-        elif state == "string":
-            if escaped:
-                escaped = False
-            elif char == "\\\\":
-                escaped = True
-            elif char == quote:
-                state = "code"
-        elif char == "/" and next_char == "/":
-            state = "line"
-            end += 1
-        elif char == "/" and next_char == "*":
-            state = "block"
-            end += 1
-        elif char in ("'", '"'):
-            state = "string"
-            quote = char
-        elif char == "{":
-            depth += 1
-        elif char == "}":
-            depth -= 1
-            if depth == 0:
-                break
-        end += 1
-    body = source[start:end + 1]
+    end = source.index("\n}\n", opening)
+    body = source[start:end + 2]
     lookup = body.index("upnp_get_pinhole_info(")
     delete_call = body.index("r = upnp_delete_inboundpinhole(uid);", lookup)
     assignment = body.rfind("eport2 = iport2;", lookup, delete_call)
     assert assignment >= lookup, (
-        "IPv6 PCP MAP deletion must initialize the port used by the shared success log"
+        "IPv6 PCP MAP deletion must initialize eport2 before the shared success log"
     )
+
 
 def main() -> None:
     production = "\n\n".join(
