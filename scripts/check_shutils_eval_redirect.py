@@ -60,6 +60,8 @@ try:
     assert "signal_target = -child_pid;" in sync_policy
     assert "signal_process(signal_target, SIGKILL, context)" in sync_policy
     assert "wait_child(child_pid, status, 0, context)" in sync_policy
+    cancel_body = body(sync_policy, "shutils_sync_wait_cancel_child_with_ops(")
+    assert "process_io_retry_interrupted(&interruptions)" in cancel_body
     assert "shutils_sync_wait_cancel_child_with_ops(" in compact
     assert "if (wait_error == EINTR)" in compact
     cleanup_branch = compact.index("if (wait_error == EINTR)")
@@ -76,6 +78,7 @@ try:
         "test_cancel_skips_signal_when_child_is_already_gone",
         "test_cancel_falls_back_to_exact_child_on_group_lookup_error",
         "test_cancel_retries_exact_reap_after_eintr",
+        "test_cancel_wait_interruptions_are_bounded",
         "test_cancel_reports_signal_failure_without_waiting",
         "test_cancel_rejects_invalid_arguments",
         "test_cancel_private_group_with_real_child",

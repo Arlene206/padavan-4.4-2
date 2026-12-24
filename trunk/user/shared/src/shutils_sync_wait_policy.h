@@ -156,18 +156,28 @@ shutils_sync_wait_cancel_child_with_ops(
 		}
 	}
 
-	for (;;) {
-		errno = 0;
-		waited = wait_child(child_pid, status, 0, context);
-		if (waited == child_pid || (waited < 0 && errno == ECHILD)) {
-			errno = saved_errno;
-			return 0;
+	/*
+	 * SIGKILL has already been sent. Keep exact-child collection bounded as
+	 * well: if unrelated signals keep interrupting waitpid(), return EINTR
+	 * so the caller can restore SIGCHLD and let PID 1's normal reaper finish.
+	 */
+	{
+		unsigned int interruptions = 0;
+
+		for (;;) {
+			errno = 0;
+			waited = wait_child(child_pid, status, 0, context);
+			if (waited == child_pid || (waited < 0 && errno == ECHILD)) {
+				errno = saved_errno;
+				return 0;
+			}
+			if (waited < 0 && errno == EINTR &&
+			    process_io_retry_interrupted(&interruptions) == 0)
+				continue;
+			wait_error = errno > 0 ? errno : EIO;
+			errno = wait_error;
+			return wait_error;
 		}
-		if (waited < 0 && errno == EINTR)
-			continue;
-		wait_error = errno > 0 ? errno : EIO;
-		errno = wait_error;
-		return wait_error;
 	}
 }
 

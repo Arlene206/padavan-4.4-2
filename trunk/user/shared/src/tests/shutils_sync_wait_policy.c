@@ -355,6 +355,26 @@ test_cancel_retries_exact_reap_after_eintr(void)
 }
 
 static int
+test_cancel_wait_interruptions_are_bounded(void)
+{
+	struct fake_waitpid_context context;
+	int status = 0;
+
+	memset(&context, 0, sizeof(context));
+	context.process_group = (pid_t)1234;
+	context.interruptions_remaining = PROCESS_IO_MAX_INTERRUPTS + 2U;
+	errno = 0;
+	CHECK(shutils_sync_wait_cancel_child_with_ops(
+		      (pid_t)1234, &status, fake_getpgid, fake_kill,
+		      fake_sync_waitpid, &context) == EINTR);
+	CHECK(errno == EINTR);
+	CHECK(context.kill_calls == 1);
+	CHECK(context.calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+	CHECK(context.interruptions_remaining == 1U);
+	return 0;
+}
+
+static int
 test_cancel_reports_signal_failure_without_waiting(void)
 {
 	struct fake_waitpid_context context;
@@ -519,6 +539,7 @@ main(void)
 	assert(test_cancel_skips_signal_when_child_is_already_gone() == 0);
 	assert(test_cancel_falls_back_to_exact_child_on_group_lookup_error() == 0);
 	assert(test_cancel_retries_exact_reap_after_eintr() == 0);
+	assert(test_cancel_wait_interruptions_are_bounded() == 0);
 	assert(test_cancel_reports_signal_failure_without_waiting() == 0);
 	assert(test_cancel_rejects_invalid_arguments() == 0);
 	assert(test_cancel_private_group_with_real_child() == 0);
