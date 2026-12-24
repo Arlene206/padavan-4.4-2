@@ -1255,7 +1255,6 @@ assert sixrd_body.index("wan6_parse_6rd_dhcp_option(") < sixrd_body.index(
 )
 assert sixrd_parse_body.index("wan6_sixrd_relay_list_first_valid(") < sixrd_parse_body.index(
     "if (inet_pton(AF_INET6")
-)
 compare_start = duid_source.index("wan6_sixrd_dhcp_option_changed_status(")
 compare_end = duid_source.index(
     "\nint\nstore_ip6rd_from_dhcp_status(", compare_start

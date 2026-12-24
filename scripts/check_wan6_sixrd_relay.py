@@ -30,6 +30,9 @@ PARSER_END = SOURCE.index(
     "\nint\nwan6_sixrd_dhcp_option_changed_status(", PARSER_START
 )
 PARSER = SOURCE[PARSER_START:PARSER_END]
+STORE_START = SOURCE.index("int\nstore_ip6rd_from_dhcp_status(")
+STORE_END = SOURCE.index("\nvoid\nstore_ip6rd_from_dhcp(", STORE_START)
+STORE = SOURCE[STORE_START:STORE_END]
 require("wan6_sixrd_relay_list_first_valid(" in PARSER and
         "value, relay4, relay4_size, wan6_sixrd_ipv4_literal_is_valid" in PARSER,
         "all relays must use strict IPv4 literal validation and the first selected")
@@ -154,9 +157,6 @@ require('#include "wan6_sixrd_prefix_policy.h"' in ADDRESS_TEST and
         '"2001:db8::1", 0' in ADDRESS_TEST,
         "host tests must cover valid, multicast, mapping-length and global-prefix boundaries")
 
-STORE_START = SOURCE.index("int\nstore_ip6rd_from_dhcp_status(")
-STORE_END = SOURCE.index("\nvoid\nstore_ip6rd_from_dhcp(", STORE_START)
-STORE = SOURCE[STORE_START:STORE_END]
 PREFIX_VALIDATION = PARSER.index("wan6_sixrd_prefix_normalize_usable(")
 PARSER_CALL = STORE.index("wan6_parse_6rd_dhcp_option(")
 PREFIX_PUBLICATION = STORE.index("wan6_publish_6rd_snapshot(")
