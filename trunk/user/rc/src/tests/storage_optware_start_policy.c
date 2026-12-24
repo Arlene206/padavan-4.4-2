@@ -268,8 +268,9 @@ test_sigchld_reaper_clears_killed_group_zombies(void)
 {
 	int ready_pipe[2], child_status, old_subreaper;
 	int group_status, attempt;
+	unsigned int hook_index;
 	pid_t worker, descendant, waited;
-	struct sigaction reap_action, old_action;
+	struct sigaction reap_action, old_action, default_action;
 	sigset_t child_mask, old_mask;
 	char ready;
 	ssize_t bytes_read;
@@ -289,13 +290,33 @@ test_sigchld_reaper_clears_killed_group_zombies(void)
 		close(ready_pipe[0]);
 		if (setpgid(0, 0) != 0)
 			_exit(101);
-		descendant = fork();
-		if (descendant < 0)
+
+		/*
+		 * The parent installed the production-style reaper callback. Do not
+		 * inherit that handler here: every hook must become a zombie adopted
+		 * by the test subreaper after this worker exits, just as at PID 1.
+		 */
+		memset(&default_action, 0, sizeof(default_action));
+		default_action.sa_handler = SIG_DFL;
+		if (sigemptyset(&default_action.sa_mask) != 0 ||
+		    sigaction(SIGCHLD, &default_action, NULL) != 0)
 			_exit(102);
-		if (descendant == 0) {
-			close(ready_pipe[1]);
-			for (;;)
-				pause();
+
+		/*
+		 * One more adopted hook than the shared reaper's per-signal budget
+		 * forces at least two bounded SIGCHLD drains to clear the PGID.
+		 */
+		for (hook_index = 0;
+		     hook_index < PID1_SIGNAL_REAP_MAX_CHILDREN + 1U;
+		     ++hook_index) {
+			descendant = fork();
+			if (descendant < 0)
+				_exit(103);
+			if (descendant == 0) {
+				close(ready_pipe[1]);
+				for (;;)
+					pause();
+			}
 		}
 		ready = 'R';
 		if (write(ready_pipe[1], &ready, sizeof(ready)) !=
@@ -328,7 +349,7 @@ test_sigchld_reaper_clears_killed_group_zombies(void)
 	}
 	assert(waited == worker);
 
-	/* An adopted killed grandchild is still a process-group zombie here. */
+	/* Adopted killed hooks remain group zombies until PID 1 drains them. */
 	errno = 0;
 	group_status = kill(-worker, 0);
 	assert(group_status == 0);
