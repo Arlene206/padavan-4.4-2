@@ -299,7 +299,7 @@ echo "Adbyby memory-helper zero start-time fails closed without SIGKILL: PASS"
 # optional helper must not accept an apparently empty candidate set from it.
 mkdir -p "$ADBYBY_PROC_ROOT/331"
 : > "$ADBYBY_PROC_ROOT/331/cmdline"
-printf 'truncated\\n' > "$ADBYBY_PROC_ROOT/331/stat"
+printf 'truncated\n' > "$ADBYBY_PROC_ROOT/331/stat"
 : > "$events_file"
 if adbyby_stop_mem_helper; then fail "malformed non-helper procfs task was accepted as ABSENT"; fi
 if grep -E '^mem_helper_kill:' "$events_file" >/dev/null; then

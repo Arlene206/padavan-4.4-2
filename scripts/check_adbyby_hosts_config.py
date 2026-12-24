@@ -14,6 +14,7 @@ WORKFLOW = ROOT / ".github/workflows/adbyby-config-stability.yml"
 SERVICE = ROOT / "trunk/user/rc/src/services.c"
 LIFECYCLE_TEST = ROOT / "trunk/user/adbyby/tests/lifecycle_lock.sh"
 STOP_TEST = ROOT / "trunk/user/adbyby/tests/adbyby_stop_postcondition.sh"
+START_TEST = ROOT / "trunk/user/adbyby/tests/adbyby_start_postcondition.sh"
 RULES_TEST = ROOT / "trunk/user/adbyby/tests/rules_download.sh"
 EXTERNAL_TEST = ROOT / "trunk/user/adbyby/tests/external_downloads.sh"
 CUSTOM_CONFIG_TEST = ROOT / "trunk/user/adbyby/tests/custom_config_transaction.sh"
@@ -54,6 +55,7 @@ workflow = WORKFLOW.read_text(encoding="utf-8")
 service = SERVICE.read_text(encoding="utf-8")
 lifecycle_test = LIFECYCLE_TEST.read_text(encoding="utf-8")
 stop_test = STOP_TEST.read_text(encoding="utf-8")
+start_test = START_TEST.read_text(encoding="utf-8")
 rules_test = RULES_TEST.read_text(encoding="utf-8")
 custom_config_test = CUSTOM_CONFIG_TEST.read_text(encoding="utf-8")
 external_test = EXTERNAL_TEST.read_text(encoding="utf-8")
@@ -621,6 +623,8 @@ require("if ! add_rules" in start and "return 1" in start,
         "normal start must not launch the daemon after managed rule preparation fails")
 require("if ! add_rules" in updater and "return 1" in updater,
         "update/restart must not relaunch after managed rule preparation fails")
+require('1 (init) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 100\\n' in start_test,
+        "Adbyby startup readiness fixture must provide a valid PID 1 stat record")
 process_identity = function_body(source, "adbyby_process_identity")
 process_start_time = function_body(source, "adbyby_read_process_start_time")
 process_snapshot = function_body(source, "adbyby_process_snapshot")

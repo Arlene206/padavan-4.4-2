@@ -691,11 +691,12 @@ adbyby_mem_process_identity()
 # "no helper" and allow unrelated service cleanup to proceed.
 adbyby_mem_process_snapshot_once()
 {
-	local adbyby_mem_scan_listing adbyby_mem_scan_pid adbyby_mem_scan_dir
+	local adbyby_mem_scan_root adbyby_mem_scan_listing adbyby_mem_scan_pid adbyby_mem_scan_dir
 	local adbyby_mem_scan_stat_status adbyby_mem_scan_identity
 	local adbyby_mem_scan_identity_status adbyby_mem_scan_found
 	local adbyby_mem_scan_records
 
+	adbyby_mem_process_ids=
 	adbyby_mem_scan_root="$ADBYBY_PROC_ROOT"
 	[ -d "$adbyby_mem_scan_root" ] && [ -r "$adbyby_mem_scan_root" ] &&
 		[ -x "$adbyby_mem_scan_root" ] || return 2
@@ -753,6 +754,8 @@ EOF
 # degrades into the "no helper" success path.
 adbyby_mem_process_snapshot()
 {
+	local adbyby_mem_snapshot_status
+	adbyby_mem_process_ids=
 	if adbyby_mem_process_snapshot_once; then
 		return 0
 	else
