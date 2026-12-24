@@ -1,3 +1,12 @@
+## 2026-12-25 05:39 CST (UTC+8) — Complete Aria2 RPC migration regression and stabilize Optware fixtures
+
+- Base SHA: `0d1f29a44cef37b9220fb001b4ceb0aeec4077ac`; rebuild the shared test file from its clean pre-RPC-test version to discard the incomplete duplicate tail from the previous generated edit.
+- Fixed the missing `PL_FAIL_MKDIR_PATH` default that caused Transmission storage-symlink checks to abort under `set -u` before reaching the production guard.
+- Added the Aria2 RPC helper to the test extractor, then regressions for the fresh random 128-bit token, mode 0600, stock admin/admin migration with stable token reuse, preservation of custom basic credentials, and a symlinked token path that must not modify its external target or launch the daemon.
+- Replaced both staging suffixes with the generated random token, avoiding the truncated PID suffix found in the previous source edit. The token and config temp files remain in the private mode-0700 config directory and use no-overwrite/atomic publication.
+- Exact-head process and XY-C1 runs for `0d1f29a` are still active; the earlier `8c7911e` process run failed in the Transmission fixture due to the missing failure-path initialization. This commit is the next required validation point.
+- Next: inspect the new SHA's shell syntax and Optware test step; correct any real failure before resuming the P1 audit.
+
 ## 2026-12-25 05:30 CST (UTC+8) — Remove the legacy Aria2 admin/admin RPC default
 
 - The Optware Aria2 boot hook still generated `rpc-user=admin` / `rpc-passwd=admin` while binding RPC to all interfaces. The modern `trunk/user/aria2/aria.sh` path already uses a private random `rpc-secret`, but the separate legacy Optware hook bypassed that protection; the recently added config mode 0600 only protected the credential file from local filesystem readers, not from LAN RPC clients.
