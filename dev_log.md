@@ -1,3 +1,10 @@
+## 2026-12-25 05:03 CST (UTC+8) — Reset Adbyby procfs between publication-failure cases
+
+- Exact-head Process inventory/lifecycle run `51669261853` on `7c8e172` passed the other preceding lifecycle checks but failed `Validate Adbyby detached startup readiness and restart status`: the `adbyby_restart_dhcpd` failure case returned the earlier readiness error instead of the injected status 34.
+- The test's five-stage failure loop reset event/state files but left the synthetic `/proc/123` executable/stat identity from the previous detached child. Those iterations are independent launch scenarios; stale proc metadata made the next readiness probe non-deterministic. Call the already-defined `reset_daemon_fixture()` before each launch, as the other independent test cases already do.
+- Test-only repair; no Adbyby production code changed. Re-run the exact-head process lifecycle workflow on this new SHA and inspect the next causal failure if any.
+- The required dev-log rolling-window archive was committed separately at `b69c6da`; root now retains 21 dated records.
+
 ## 2026-12-25 04:57 CST (UTC+8) — Batch-archive the oldest root development-log records
 
 - At base main `7c8e17205845af07e11791e5171a6287c25d0200`, the newest-first root log contained 122 complete dated records, exceeding the protocol's 119-record pre-commit ceiling. Archived the oldest 102 entries, oldest first and without rewriting their entry contents, as `docs/dev-log/2026/12/part-080.md`; the 20 newest prior records remain in `dev_log.md`.

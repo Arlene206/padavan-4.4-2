@@ -267,6 +267,7 @@ for failed_stage in add_dns add_rule hosts_ads adbyby_restart_dhcpd add_cron; do
 	esac
 	ADBYBY_TEST_PIDOF_MODE=state
 	ADBYBY_TEST_DAEMON_MODE=running
+	reset_daemon_fixture
 	reset_events
 	if run_and_reap_detached_test_child adbyby_start; then
 		fail "$failed_stage failure was reported as successful startup"
