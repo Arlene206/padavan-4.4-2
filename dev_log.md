@@ -1,3 +1,12 @@
+## 2026-12-23 — Use production redirect-query policy in MAP port harness
+
+- After adding the source include directory, the exact-SHA regression compiled far enough to find a duplicate definition: the harness included the production `miniupnpd_redirect_query_policy.h`, which already defines `miniupnpd_redirect_query_is_backend_error()`, while the fixture also carried an older local stub of that helper.
+- Removed the duplicate test stub. The harness now exercises the production redirect-query policy along with the production port-probe status helper, instead of shadowing one with a test implementation.
+- Exact SHA `960bd4f216994a5e9cebbbd1ae8578a00621300b` failed at this compile-time duplication; PCP PEER, IPv6 MAP firewall and option/ANNOUNCE checks preceding it passed.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Fix PCP MAP NAT regression harness include path
 
 - Exact SHA `f04cd23e65802c46fe4a8d627d546559495a9ef5` reached the new CHECK_PORTINUSE branch regression but the standalone harness compile failed before executing it: the generated C source lives in a temporary directory and the compiler command did not add the production MiniUPnP source directory to its include search path. Added `-I PCP_SOURCE.parent` so the real `portinuse.h` and `miniupnpd_redirect_query_policy.h` can be included.

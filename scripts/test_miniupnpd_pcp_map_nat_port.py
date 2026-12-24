@@ -190,11 +190,6 @@ static int get_redirect_rule(
     return 1;
 }
 
-static int miniupnpd_redirect_query_is_backend_error(int result, int query_errno)
-{
-    return result < 0 && query_errno != ENOENT;
-}
-
 static int _upnp_delete_redir(unsigned short external_port, int protocol)
 {
     (void)external_port;
