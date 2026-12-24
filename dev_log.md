@@ -1,3 +1,12 @@
+## 2026-12-24 — Make AdGuardHome stop transactional when process shutdown is unconfirmed
+
+- Fixed a DNS-policy rollback gap in `stop_adg()`: it previously removed firewall interception and the AdGuardHome DNSMasq upstream before checking whether the process inventory was UNKNOWN. If TERM/KILL later failed or procfs became unreadable, the daemon could remain alive after its traffic path had been removed.
+- Stop now validates the checked redirect mode and performs a tri-state process-inventory preflight before any DNS/firewall mutation. UNKNOWN aborts without side effects. If shutdown is still unconfirmed after teardown, the launcher restores the exact captured redirect mode through the existing firewall and DNS helpers; the selector snapshot is pinned across both restoration steps.
+- Expanded the shell regression for malformed/UNKNOWN initial inventories (no DNS/firewall changes) and for UNKNOWN-after-TERM, wait failure and SIGKILL-resistant daemons (restore both firewall interception and DNSMasq upstream). Updated the source contract and module roadmap.
+- Exact-head AdGuardHome config-security and process-identity Actions are triggered by this source/test/checker change and remain pending at commit time. No BusyBox runtime, firmware L3 or physical-router L4 result is claimed.
+
+---
+
 ## 2026-12-24 — Fail closed when DHCPv6 callback generation fencing cannot be confirmed
 
 - Fixed the stale-callback window after DHCPv6 stop/start rollback. If generation publication fails, production now removes the active token with bounded EINTR handling; if that also fails, it retains the stable interprocess lock and blocks callback handling rather than releasing stale authority.

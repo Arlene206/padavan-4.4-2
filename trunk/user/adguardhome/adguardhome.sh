@@ -1432,27 +1432,78 @@ adg_stop_daemon() {
   return 1
 }
 
+# A stop is a transaction: if the daemon cannot be proven stopped after
+# traffic teardown, restore the exact checked redirect mode before returning.
+# Pin the selector while restoring so a concurrent NVRAM edit cannot split the
+# firewall and resolver rollback into different policy generations.
+adg_restore_traffic_state() {
+  [ "$#" -eq 1 ] || return 1
+  case "$1" in
+    0|1|2) ;;
+    *) return 1 ;;
+  esac
+
+  adg_restore_previous_mode=$adg_redirect_mode
+  adg_restore_previous_snapshot=${adg_start_redirect_snapshot:-0}
+  adg_redirect_mode="$1"
+  adg_start_redirect_snapshot=1
+  adg_restore_status=0
+
+  if ! set_iptable; then
+    logger -t "AdGuardHome" "停止回滚时恢复DNS防火墙规则失败"
+    adg_restore_status=1
+  fi
+  if ! change_dns; then
+    logger -t "AdGuardHome" "停止回滚时恢复DNSMasq上游失败"
+    adg_restore_status=1
+  fi
+
+  adg_redirect_mode=$adg_restore_previous_mode
+  adg_start_redirect_snapshot=$adg_restore_previous_snapshot
+  return "$adg_restore_status"
+}
+
 stop_adg(){
   logger -t "AdGuardHome" "停止 AdGuardHome"
 
-  # Keep the daemon alive until resolver publication/reload is confirmed. On
-  # failure, del_dns() restores the previous file and stop remains retryable.
+  # Validate the policy and process inventory before removing a live service's
+  # traffic path. UNKNOWN must not be treated as ABSENT or trigger teardown.
+  if ! adg_read_redirect_mode; then
+    logger -t "AdGuardHome" "无法确认DNS重定向模式，取消停止"
+    return 1
+  fi
+  adg_stop_redirect_mode=$adg_redirect_mode
+  if adg_process_state; then
+    adg_stop_preflight_state=0
+  else
+    adg_stop_preflight_state=$?
+  fi
+  case "$adg_stop_preflight_state" in
+    0|1) ;;
+    *)
+      logger -t "AdGuardHome" "无法确认AdGuardHome进程身份，取消DNS和防火墙清理"
+      return 1
+      ;;
+  esac
+
+  # Keep the daemon alive until resolver publication/reload is confirmed.
   if ! clear_iptable; then
     logger -t "AdGuardHome" "DNS 防火墙规则清理失败，保留运行状态"
     return 1
   fi
   if ! del_dns; then
     logger -t "AdGuardHome" "DNSMasq配置或重载失败，保留AdGuardHome进程和工作目录"
-    # clear_iptable() already ran. Rebuild the policy before returning so a
-    # failed resolver transaction cannot leave the still-running service
-    # without its DNS interception rules.
+    # del_dns() attempts file rollback; rebuild interception before returning.
     if ! set_iptable; then
       logger -t "AdGuardHome" "DNSMasq回滚失败后恢复DNS防火墙规则也失败"
     fi
     return 1
   fi
   if ! adg_stop_daemon; then
-    logger -t "AdGuardHome" "进程仍在运行，保留工作目录"
+    logger -t "AdGuardHome" "进程仍在运行或状态未知，保留并恢复DNS流量路径"
+    if ! adg_restore_traffic_state "$adg_stop_redirect_mode"; then
+      logger -t "AdGuardHome" "AdGuardHome停止失败后的流量状态回滚不完整"
+    fi
     return 1
   fi
   # Keep the work directory: filters, query history and other service data are persistent.

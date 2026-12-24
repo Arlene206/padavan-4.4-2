@@ -337,15 +337,26 @@ require('adg_process_state' in stop_daemon and 'adg_wait_status' in stop_daemon 
         'killall AdGuardHome' not in stop_daemon and
         'killall -9 AdGuardHome' not in stop_daemon,
         "daemon stop must revalidate PID/start_time before per-PID TERM/KILL and block escalation on UNKNOWN")
+restore_traffic = function_body(script, "adg_restore_traffic_state() {")
 stop_resolver_failure = stop.index('if ! del_dns; then')
 stop_firewall_restore = stop.index('if ! set_iptable; then', stop_resolver_failure)
+stop_preflight_mode = stop.index('if ! adg_read_redirect_mode; then')
+stop_preflight_inventory = stop.index('if adg_process_state; then')
+stop_preflight_gate = stop.index('case "$adg_stop_preflight_state" in')
+stop_clear = stop.index('if ! clear_iptable; then')
 stop_daemon_gate = stop.index('if ! adg_stop_daemon; then')
-require('if ! clear_iptable; then' in stop and
-        'if ! del_dns; then' in stop and 'if ! set_iptable; then' in stop and
-        stop.index('if ! clear_iptable; then') < stop_resolver_failure <
-        stop_firewall_restore < stop_daemon_gate < stop.index('return 0') and
+require('adg_read_redirect_mode' in stop and
+        'adg_stop_redirect_mode=$adg_redirect_mode' in stop and
+        'adg_process_state' in stop and '0|1) ;;' in stop and
+        stop_preflight_mode < stop_preflight_inventory < stop_preflight_gate <
+        stop_clear < stop_resolver_failure < stop_firewall_restore < stop_daemon_gate and
+        'adg_restore_traffic_state "$adg_stop_redirect_mode"' in stop and
+        'set_iptable' in restore_traffic and 'change_dns' in restore_traffic and
+        'adg_start_redirect_snapshot=1' in restore_traffic and
+        'adg_redirect_mode=$adg_restore_previous_mode' in restore_traffic and
+        'adg_start_redirect_snapshot=$adg_restore_previous_snapshot' in restore_traffic and
         'rm -rf' not in stop and 'ADG_WORKDIR' not in stop,
-        "stop must restore DNS interception after resolver rollback failure and never stop the daemon before both checks pass")
+        "stop must preflight a checked policy and tri-state process inventory, then restore the pinned resolver/firewall state if shutdown is unconfirmed")
 require('pidof AdGuardHome' in process_state and
         'adg_process_state' in stop_daemon and 'adg_process_state' in wait_stopped and
         'kill -TERM "$adg_stop_pid"' in stop_daemon and
@@ -391,6 +402,13 @@ require("pidof status 1 is not proof of absence" in test and
         "incomplete-proc" in test and
         "partial procfs directory listing was accepted" in test,
         "AdGuardHome tests must cover pidof omissions and incomplete procfs inventories")
+require("UNKNOWN inventory changed DNS/firewall state before stop:" in test and
+        "UNKNOWN process identity changed DNS/firewall state before stopping" in test and
+        "UNKNOWN after TERM did not restore the DNS firewall path" in test and
+        "sleep failure did not restore the DNS firewall path" in test and
+        "failed stop did not restore the DNS firewall path" in test and
+        'grep -Fqx change_dns "$TEST_ADG_EFFECTS_LOG"' in test,
+        "AdGuardHome stop tests must prove UNKNOWN preflight is side-effect free and failed shutdown restores resolver/firewall state")
 require("AdGuardHome command argv quoting and metacharacter safety: PASS" in test and
         "adguardhome-command-injected" in test and
         'printf \'<%s>\\n\' "$@"' in test and
@@ -499,7 +517,11 @@ for marker in (
     "sleep failure triggered SIGKILL",
     "nonzero TERM status overrode confirmed ABSENT",
     "stop reported success while AdGuardHome remained alive after SIGKILL",
-    "failed stop removed the workdir or skipped pre-stop resolver cleanup",
+    "failed stop did not restore the DNS firewall path",
+    "UNKNOWN process identity changed DNS/firewall state before stopping",
+    "UNKNOWN inventory changed DNS/firewall state before stop:",
+    "UNKNOWN after TERM did not restore the DNS firewall path",
+    "sleep failure did not restore the DNS firewall path",
     "address-independent IPv4/IPv6 DNS redirects, duplicate cleanup and rollback: PASS",
     "repeated start left duplicate IPv4 redirect rules",
     "redirect rules still depend on enumerated interface address snapshots",

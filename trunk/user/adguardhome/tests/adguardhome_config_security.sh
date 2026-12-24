@@ -1177,14 +1177,17 @@ echo "AdGuardHome argv boundaries survive embedded newlines: PASS"
 : > "$TEST_ADG_PID_LOG"
 : > "$TEST_ADG_SLEEP_LOG"
 : > "$TEST_ADG_CLEANUP_LOG"
+: > "$TEST_ADG_EFFECTS_LOG"
 echo running > "$TEST_ADG_STATE"
 TEST_ADG_PROC_CASE=bad-stat
 if adg_process_state; then fail "malformed AdGuardHome proc metadata was accepted"; else adg_identity_state=$?; fi
 [ "$adg_identity_state" -eq 2 ] || fail "malformed AdGuardHome proc metadata was not UNKNOWN"
 if stop_adg; then fail "stop accepted UNKNOWN AdGuardHome executable metadata"; fi
 [ ! -s "$TEST_ADG_PID_LOG" ] || fail "AdGuardHome signalled a process with unverified metadata"
-[ "$(cat "$TEST_ADG_CLEANUP_LOG")" = "$(printf 'clear_iptable\ndel_dns')" ] ||
-	fail "UNKNOWN process identity removed workdir or skipped pre-stop cleanup"
+[ ! -s "$TEST_ADG_CLEANUP_LOG" ] ||
+	fail "UNKNOWN process identity changed DNS/firewall state before stopping"
+[ ! -s "$TEST_ADG_EFFECTS_LOG" ] ||
+	fail "UNKNOWN process identity attempted traffic-state restoration without a teardown"
 TEST_ADG_PROC_CASE=valid
 rm -rf "$ADG_PROC_ROOT/24680"
 
@@ -1197,6 +1200,7 @@ for unknown_state in error malformed empty-success inconsistent incomplete-proc;
 : > "$TEST_ADG_PID_LOG"
 	: > "$TEST_ADG_SLEEP_LOG"
 	: > "$TEST_ADG_CLEANUP_LOG"
+	: > "$TEST_ADG_EFFECTS_LOG"
 	echo "$unknown_state" > "$TEST_ADG_STATE"
 	TEST_ADG_MODE=unused
 	if stop_adg; then
@@ -1204,8 +1208,10 @@ for unknown_state in error malformed empty-success inconsistent incomplete-proc;
 	fi
 	[ ! -s "$TEST_ADG_KILL_LOG" ] || fail "stop signalled AdGuardHome with UNKNOWN inventory: $unknown_state"
 	[ ! -s "$TEST_ADG_SLEEP_LOG" ] || fail "stop waited with UNKNOWN initial inventory: $unknown_state"
-	[ "$(cat "$TEST_ADG_CLEANUP_LOG")" = "$(printf 'clear_iptable\ndel_dns')" ] ||
-		fail "stop removed workdir or changed pre-stop cleanup for UNKNOWN inventory: $unknown_state"
+	[ ! -s "$TEST_ADG_CLEANUP_LOG" ] ||
+		fail "UNKNOWN inventory changed DNS/firewall state before stop: $unknown_state"
+	[ ! -s "$TEST_ADG_EFFECTS_LOG" ] ||
+		fail "UNKNOWN inventory attempted traffic restoration without teardown: $unknown_state"
 	rm -rf "$ADG_PROC_ROOT/404"
 done
 
@@ -1237,6 +1243,7 @@ TEST_ADG_PID_OUTPUT=24680
 export TEST_ADG_PID_OUTPUT
 
 # UNKNOWN after TERM blocks SIGKILL escalation.
+: > "$TEST_ADG_EFFECTS_LOG"
 : > "$TEST_ADG_KILL_LOG"
 : > "$TEST_ADG_PID_LOG"
 : > "$TEST_ADG_SLEEP_LOG"
@@ -1246,10 +1253,13 @@ TEST_ADG_MODE=unknown-after-term
 if stop_adg; then fail "stop accepted UNKNOWN state after TERM"; fi
 [ "$(cat "$TEST_ADG_KILL_LOG")" = AdGuardHome ] || fail "UNKNOWN after TERM triggered name-wide SIGKILL"
 [ ! -s "$TEST_ADG_SLEEP_LOG" ] || fail "UNKNOWN after TERM did not abort immediately"
-[ "$(cat "$TEST_ADG_CLEANUP_LOG")" = "$(printf 'clear_iptable\ndel_dns')" ] ||
-	fail "UNKNOWN after TERM removed workdir or skipped resolver cleanup"
+[ "$(cat "$TEST_ADG_CLEANUP_LOG")" = "$(printf 'clear_iptable\ndel_dns\nset_iptable')" ] ||
+	fail "UNKNOWN after TERM did not restore the DNS firewall path"
+grep -Fqx change_dns "$TEST_ADG_EFFECTS_LOG" ||
+	fail "UNKNOWN after TERM did not restore the DNSMasq upstream"
 
 # A failed wait primitive is UNKNOWN and also blocks escalation.
+: > "$TEST_ADG_EFFECTS_LOG"
 : > "$TEST_ADG_KILL_LOG"
 : > "$TEST_ADG_PID_LOG"
 : > "$TEST_ADG_SLEEP_LOG"
@@ -1260,8 +1270,10 @@ TEST_ADG_SLEEP_FAIL=1
 if stop_adg; then fail "stop accepted a failed wait primitive"; fi
 [ "$(cat "$TEST_ADG_KILL_LOG")" = AdGuardHome ] || fail "sleep failure triggered SIGKILL"
 [ "$(wc -l < "$TEST_ADG_SLEEP_LOG" | tr -d ' ')" = 1 ] || fail "sleep failure was not observed once"
-[ "$(cat "$TEST_ADG_CLEANUP_LOG")" = "$(printf 'clear_iptable\ndel_dns')" ] ||
-	fail "sleep failure removed workdir or skipped resolver cleanup"
+[ "$(cat "$TEST_ADG_CLEANUP_LOG")" = "$(printf 'clear_iptable\ndel_dns\nset_iptable')" ] ||
+	fail "sleep failure did not restore the DNS firewall path"
+grep -Fqx change_dns "$TEST_ADG_EFFECTS_LOG" ||
+	fail "sleep failure did not restore the DNSMasq upstream"
 TEST_ADG_SLEEP_FAIL=0
 
 # A failed TERM command is not decisive when a fresh snapshot confirms ABSENT.
@@ -1338,6 +1350,7 @@ fi
 TEST_ADG_DEL_DNS_FAIL=0
 
 # A daemon that survives SIGKILL must retain its workdir and traffic state.
+: > "$TEST_ADG_EFFECTS_LOG"
 : > "$TEST_ADG_KILL_LOG"
 : > "$TEST_ADG_PID_LOG"
 : > "$TEST_ADG_SLEEP_LOG"
@@ -1350,7 +1363,8 @@ fi
 [ "$(cat "$TEST_ADG_KILL_LOG")" = "$(printf 'AdGuardHome\n-9 AdGuardHome')" ] || fail "stuck daemon did not receive TERM then name-based SIGKILL"
 [ "$(cat "$TEST_ADG_PID_LOG")" = "$(printf '%s\n' '-TERM 24680' '-9 24680')" ] || fail "stuck daemon did not receive per-PID SIGKILL"
 [ "$(wc -l < "$TEST_ADG_SLEEP_LOG" | tr -d ' ')" = 10 ] || fail "TERM/KILL waits were not bounded to five polls each"
-[ "$(cat "$TEST_ADG_CLEANUP_LOG")" = "$(printf 'clear_iptable\ndel_dns')" ] || fail "failed stop removed the workdir or skipped pre-stop resolver cleanup"
+[ "$(cat "$TEST_ADG_CLEANUP_LOG")" = "$(printf 'clear_iptable\ndel_dns\nset_iptable')" ] || fail "failed stop did not restore the DNS firewall path"
+grep -Fqx change_dns "$TEST_ADG_EFFECTS_LOG" || fail "failed stop did not restore the DNSMasq upstream"
 
 # Detached startup is successful only after the process-name inventory confirms RUNNING.
 (
