@@ -1,3 +1,12 @@
+## 2026-12-24 — Revalidate process generation after PID-file I/O before signaling
+
+- Review of `process_pidfile_signal_identity_target()` found a PID-reuse TOCTOU window: it validated PID/starttime, then reopened and reread the PID-file authority path, then immediately signalled the numeric PID. The file read is additional I/O during which the original process can exit and its PID can be reused; a still-old PID-file record alone does not prove that the new process has the original starttime.
+- Kept the initial process identity validation and PID-file generation re-read, then added a second `process_identity_validate()` after the PID-file read/match and immediately before signal dispatch. UNKNOWN still fails closed with the procfs errno or EIO; ABSENT/stale generation returns ESRCH. The non-PID-file identity API keeps its single final validation.
+- Strengthened `check_process_lifecycle_integration.py` to require the exact ordering: first identity check → PID-file read → authority match → second identity check → signal dispatch. Existing C regressions continue to cover PID reuse, file replacement and read errors; the shared lifecycle workflow compiles the changed source with those tests.
+- Exact-head Process lifecycle regression and inventory audit must be inspected on the resulting SHA. No firmware build/L3 or router/hardware L4 claim.
+
+---
+
 ## 2026-12-24 — Align Samba stable-sample timeout with inter-attempt delays
 
 - The first exact-head validation of the final-probe sleep fix (`51632455550`, commit `34748c68bf15c33244ad4a240a6ae09387e75c02`) passed all Samba policy tests until the existing RUNNING→ABSENT timeout case. That case expected 700 ms, but the corrected bounded loop correctly performs one 500 ms stability sample plus one 100 ms delay before its second and final attempt, then exits without a third delay.

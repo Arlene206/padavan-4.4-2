@@ -1117,7 +1117,12 @@ pidfile_signal_body = c_function_body(pidfile_source, "process_pidfile_signal_id
 pidfile_signal_body_compact = "".join(pidfile_signal_body.split())
 assert "process_pidfile_read(pidfile_path,&current_pid,&current_start_time)" in pidfile_signal_body_compact
 assert "process_pidfile_target_matches(pid,start_time,current_pid,current_start_time)" in pidfile_signal_body_compact
-assert pidfile_signal_body_compact.index("process_identity_validate") < pidfile_signal_body_compact.index("process_pidfile_read(pidfile_path,&current_pid") < pidfile_signal_body_compact.index("process_pidfile_signal_dispatch")
+first_identity_check = pidfile_signal_body_compact.index("process_identity_validate")
+second_identity_check = pidfile_signal_body_compact.index("process_identity_validate", first_identity_check + 1)
+authority_read = pidfile_signal_body_compact.index("process_pidfile_read(pidfile_path,&current_pid")
+authority_match = pidfile_signal_body_compact.index("process_pidfile_target_matches(pid,start_time,current_pid,current_start_time)")
+signal_dispatch = pidfile_signal_body_compact.index("process_pidfile_signal_dispatch")
+assert first_identity_check < authority_read < authority_match < second_identity_check < signal_dispatch
 assert "process_pidfile_signal_identity_target(pid, start_time, process_name, sig, process_group, path)" in " ".join(pidfile_source.split())
 assert "process_pidfile_signal_identity_target(pid, start_time, process_name, sig, process_group, NULL)" in " ".join(pidfile_source.split())
 assert "process_pidfile_path_revalidation" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()

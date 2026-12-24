@@ -535,6 +535,23 @@ process_pidfile_signal_identity_target(pid_t pid,
 				errno = saved_errno;
 				return -1;
 			}
+
+			/*
+			 * Re-reading the PID file performs I/O after the first procfs
+			 * identity check. Revalidate last so PID reuse during that read
+			 * cannot redirect the signal to a replacement process.
+			 */
+			state = process_identity_validate(process_name, &snapshot.items[i]);
+			if (state != PROCESS_PRESENCE_RUNNING) {
+				saved_errno = errno;
+				if (state == PROCESS_PRESENCE_UNKNOWN)
+					saved_errno = saved_errno > 0 ? saved_errno : EIO;
+				else
+					saved_errno = ESRCH;
+				process_snapshot_release(&snapshot);
+				errno = saved_errno;
+				return -1;
+			}
 		}
 		result = process_pidfile_signal_dispatch(
 			pid, sig, process_group, process_pidfile_signal_process,
