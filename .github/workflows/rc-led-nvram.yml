@@ -7,12 +7,14 @@ on:
     paths:
       - ".github/workflows/rc-led-nvram.yml"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/rc_led_nvram_policy.h"
       - "trunk/user/rc/src/tests/rc_led_nvram_policy.c"
   pull_request:
     paths:
       - ".github/workflows/rc-led-nvram.yml"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/rc_led_nvram_policy.h"
       - "trunk/user/rc/src/tests/rc_led_nvram_policy.c"
 
@@ -39,6 +41,7 @@ jobs:
           from pathlib import Path
 
           source = Path("trunk/user/rc/src/rc.c").read_text()
+          wan_source = Path("trunk/user/rc/src/net_wan.c").read_text()
           policy = Path("trunk/user/rc/src/rc_led_nvram_policy.h").read_text()
           test = Path("trunk/user/rc/src/tests/rc_led_nvram_policy.c").read_text()
           integer_test = Path("trunk/user/rc/src/tests/rc_integer_parse_policy.c").read_text()
@@ -55,6 +58,19 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
+
+          def wan_function_body(signature):
+              start = wan_source.index(signature)
+              brace = wan_source.index("{", start)
+              depth = 0
+              for pos in range(brace, len(wan_source)):
+                  if wan_source[pos] == "{":
+                      depth += 1
+                  elif wan_source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return wan_source[brace + 1:pos]
+              raise AssertionError("unterminated WAN function: " + signature)
 
           reader = function_body("rc_led_nvram_read_enabled(const char *key, int *enabled)")
           assert "nvram_get_checked(key, &value)" in reader
@@ -95,5 +111,25 @@ jobs:
               assert marker in test
           assert "if (get_result < 0)" in policy
           assert "saved_errno > 0 ? saved_errno : EIO" in policy
-          print("RC LED checked-NVRAM status contract: PASS")
+
+          wan_reader = wan_function_body(
+              "get_nvram_int_checked_status(const char *param_name, int *value)"
+          )
+          assert "nvram_get_checked(param_name, &stored_value)" in wan_reader
+          assert "rc_wan_nvram_read_int_status(" in wan_reader
+          assert "saved_errno = errno;" in wan_reader
+
+          wan_led = wan_function_body(
+              "control_wan_led_isp_state(int is_wan_up, int is_modem_unit)"
+          )
+          wan_read = wan_led.index(
+              'get_nvram_int_checked_status("front_led_wan",'
+          )
+          wan_error = wan_led.index("if (nvram_status != 0)", wan_read)
+          wan_return = wan_led.index("return;", wan_error)
+          first_led_update = wan_led.index("LED_CONTROL(", wan_return)
+          assert wan_read < wan_error < wan_return < first_led_update
+          assert "nvram_get_int(" not in wan_led
+          assert "leaving WAN LED unchanged" in wan_led
+          print("RC and WAN LED checked-NVRAM status contract: PASS")
           PY

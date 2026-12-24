@@ -850,7 +850,16 @@ set_wan_unit_value_status_callback(void *context, const char *param_name,
 static void
 control_wan_led_isp_state(int is_wan_up, int is_modem_unit)
 {
-	int front_led_wan = nvram_get_int("front_led_wan");
+	int front_led_wan = 0;
+	int nvram_status = get_nvram_int_checked_status("front_led_wan",
+							 &front_led_wan);
+
+	if (nvram_status != 0) {
+		logmessage(LOGNAME,
+			   "cannot read WAN LED selector; leaving WAN LED unchanged (status=%d)",
+			   nvram_status);
+		return;
+	}
 
 	if (front_led_wan == 2) {
 		int has_link = 0;

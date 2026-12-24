@@ -1,5 +1,13 @@
 Updated: 2026-12-24
 
+## Latest checkpoint — 2026-12-24 — Preserve WAN LED state on NVRAM backend errors
+
+- Parent/main SHA: `ac0fc831f3270c6f2510b8712f1ef0cf1ae27e2e` (`test(networkmap): accept LAN readiness gate`), following the checked `br0`-readiness gating changes in `33549c2`/`36faf21`. The networkmap contract correction now checks both the boot gate and the public launcher preflight.
+- Found one remaining status-collapse in `net_wan.c`: `control_wan_led_isp_state()` used `nvram_get_int("front_led_wan")`, which maps a backend read error to the same zero value as a missing/disabled option. That silently skipped WAN LED updates without distinguishing a failed configuration read.
+- Replaced it with the existing `get_nvram_int_checked_status()` (missing key still defaults to zero for compatibility). On backend/parse failure, it logs and returns before touching the LED. Extended `rc-led-nvram.yml` push/PR filters and its source contract to enforce this call path. The existing WAN route status workflow already runs `wan_nvram_status_policy.c` regressions for the checked integer read/error semantics.
+- Exact `ac0fc` Networkmap run `51679037060` and HTTPD auth run `51679037073` were QUEUED at last poll; broader `36faf` runs were queued/in progress. This commit's Actions are pending; check exact-SHA runs after push.
+- FIFO security SHA `4dec1e94082c8828638415a39bbb6c80a376d3ce` has exact XY-C1 PASS (`51677290555`): Build, TRX verification and artifact upload passed (artifact `17805617363`, 13,017,911 bytes). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
+- Next: validate the WAN LED source contract and the current networkmap gate correction; continue a different source-backed task while any firmware or audit jobs remain pending. No physical-router L4 test claimed.
 ## Latest checkpoint — 2026-12-24 — Correct VPN source-check path assertion
 
 - Parent SHA: 17e62929e20ab2909dc4df9c92c76a1468410056. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; untouched.

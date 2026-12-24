@@ -1,3 +1,10 @@
+## 2026-12-24 — Preserve WAN LED state on NVRAM backend errors
+
+- Parent SHA: `ac0fc831f3270c6f2510b8712f1ef0cf1ae27e2e`.
+- `control_wan_led_isp_state()` used unchecked `nvram_get_int("front_led_wan")`; a backend error collapsed to the same zero value as a missing/disabled selector and silently skipped updates.
+- Switched to existing `get_nvram_int_checked_status()`. Missing keys preserve legacy zero default; backend or parse errors are logged and return before any LED change.
+- Extended RC LED workflow triggers/source contract for the WAN LED consumer. The existing WAN route regression already compiles the checked NVRAM integer policy tests.
+- Exact parent Networkmap `51679037060` and HTTPD auth `51679037073` were queued when prepared; this commit's exact-SHA Actions pending.
 ## 2026-12-24 — Correct VPN source-check path assertion
 
 - Parent SHA: 17e62929e20ab2909dc4df9c92c76a1468410056.
