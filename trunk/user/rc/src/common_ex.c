@@ -180,7 +180,7 @@ eeprom_country_code_nvram_set(void *context, const char *name,
 			      const char *value)
 {
 	struct nvram_transaction *transaction = context;
-	int result, saved_errno;
+	int result, saved_errno, close_status;
 
 	if (!transaction)
 		return EINVAL;
@@ -1401,8 +1401,12 @@ rwfs_optware_start_result_read(void)
 
 	result = storage_optware_start_decode_result((int)bytes_read,
 						     (int)child_status);
-	close(rwfs_optware_result_fd);
-	rwfs_optware_result_fd = -1;
+	close_status = storage_optware_close_fd_once(
+		&rwfs_optware_result_fd, rwfs_optware_close_fd_adapter, NULL);
+	if (close_status != 0)
+		logmessage(LOGNAME,
+			   "cannot close MTD Optware result channel (errno %d)",
+			   close_status);
 	/*
 	 * This byte reports hook-start completion, not process-group completion.
 	 * PID 1's generic SIGCHLD reaper may already have reaped the group leader

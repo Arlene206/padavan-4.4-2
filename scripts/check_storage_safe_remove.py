@@ -3508,6 +3508,9 @@ require(close_owned < close_call and
         "return errno > 0 ? errno : EIO;" in optware_close_once and
         "storage_optware_close_fd_once(" in rwfs_optware_stop and
         "rwfs_optware_close_fd_adapter" in rwfs_optware_stop and
+        "storage_optware_close_fd_once(" in rwfs_optware_result_read and
+        "rwfs_optware_close_fd_adapter" in rwfs_optware_result_read and
+        "close(rwfs_optware_result_fd)" not in rwfs_optware_result_read and
         "test_close_fd_is_invalidated_before_single_close_attempt" in optware_policy_test and
         "test_close_fd_is_invalidated_before_single_close_attempt();" in optware_policy_test,
         "Optware result FD ownership must be invalidated before its one Linux close attempt, including EINTR")
