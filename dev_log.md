@@ -1,3 +1,12 @@
+## 2026-12-25 — Tie networkmap retry wait to its RETRY decision
+
+- Exact production SHA `e51e7be8eb46e0dbc3ef630901c0fce43a1b8c2c` passed all GNU89/ASan/UBSan policy/runtime test steps in networkmap Actions `51628195116`; its final source-contract checker failed on a one-line match against a deliberately wrapped call.
+- Follow-up `c392c03a6795fd3e8a00e6f45d1172ef93d9376d` replaced that brittle assertion with two broad substring checks. Tightened the checker further: collapse C whitespace, require the complete retry-wait expression, and verify it appears after the explicit `NETWORKMAP_START_PROBE_RETRY` branch. This protects the intended bounded retry behavior rather than merely checking that both tokens exist somewhere in the function.
+- No production source changed in this checker-only slice. Parent exact-head Networkmap run `51628606419` and HTTPD regression `51628606441` were in progress at this checkpoint; inspect both, especially the Networkmap source-contract result, for the resulting commit SHA.
+- Parent Process inventory `51628195084` passed. XY-C1 `51628195003` was still building when last inspected; verify Build, TRX and artifact before making any L3 claim. No physical-router L4 claim.
+
+---
+
 ## 2026-12-25 — Adbyby checker follows full procfs candidate ownership
 
 - Parent SHA `c8166179778521ffe6783934a1365a29608cb5eb` exact Adbyby run `51622605105` completed all shell runtime regressions successfully, including successful/empty pidof omission, complete process inventory, process-generation reuse, malformed stat, decoy, stop postcondition and cleanup. The checker then failed because it still expected `adbyby_candidate_records` to be built inside `adbyby_process_snapshot()`.
