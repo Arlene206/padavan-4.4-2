@@ -1370,6 +1370,13 @@ rwfs_optware_schedule_retry(void)
 }
 
 static int
+rwfs_optware_close_fd_adapter(int fd, void *context)
+{
+	(void)context;
+	return close(fd);
+}
+
+static int
 rwfs_optware_start_result_read(void)
 {
 	unsigned char child_status = 1;
@@ -1710,13 +1717,6 @@ int start_rwfs_optware(void)
  * before stopping router services. RWFS teardown remains the fail-closed
  * backstop if a hook cannot be stopped or the lifecycle lock stays busy.
  */
-static int
-rwfs_optware_close_fd_adapter(int fd, void *context)
-{
-	(void)context;
-	return close(fd);
-}
-
 int
 stop_rwfs_optware(void)
 {
