@@ -3526,7 +3526,7 @@ for daemon, suffix, binary_path in (
                     'command_status=eval("/usr/bin/mt-daapd","-k");' in firefly_stop and
                     "storage_wait_for_firefly_daemon_absence()" in firefly_stop and
                     "kill_services(" not in firefly_stop and
-                    "SIGKILL" not in firefly_stop,
+                    "kill(" not in firefly_stop,
                     "Firefly stop must use PID-file-authorized graceful shutdown and a bounded absence wait")
         else:
             require(common_stop_contract and "kill_services(svcs," in stop,
