@@ -328,7 +328,61 @@ new_match(int proto, unsigned short sport, unsigned short dport)
 static struct ip6t_entry_target *
 get_accept_target(void)
 {
-	ststatic struct ip6t_entry *
+	struct ip6t_entry_target * target = NULL;
+	size_t size;
+	size =   XT_ALIGN(sizeof(struct ip6t_entry_target))
+	       + XT_ALIGN(sizeof(int));
+	target = calloc(1, size);
+	if (!target) {
+		syslog(LOG_ERR, "get_accept_target calloc() error");
+		return NULL;
+	}
+	target->u.user.target_size = size;
+	strncpy(target->u.user.name, "ACCEPT", sizeof(target->u.user.name));
+	return target;
+}
+
+static int
+ip6tc_init_verify_append(const char * table,
+                         const char * chain,
+                         struct ip6t_entry * e)
+{
+	IP6TC_HANDLE h;
+
+	h = ip6tc_init(table);
+	if(!h) {
+		syslog(LOG_ERR, "ip6tc_init error : %s", ip6tc_strerror(errno));
+		return -1;
+	}
+	if(!ip6tc_is_chain(chain, h)) {
+		syslog(LOG_ERR, "chain %s not found", chain);
+		goto error;
+	}
+	if(!ip6tc_append_entry(chain, e, h)) {
+		syslog(LOG_ERR, "ip6tc_append_entry() error : %s", ip6tc_strerror(errno));
+		goto error;
+	}
+	if(!ip6tc_commit(h)) {
+		syslog(LOG_ERR, "ip6tc_commit() error : %s", ip6tc_strerror(errno));
+		goto error;
+	}
+	ip6tc_free(h);
+	return 0;	/* ok */
+error:
+	ip6tc_free(h);
+	return -1;
+}
+
+/*
+ip6tables -I %s %d -p %s -i %s -s %s --sport %hu -d %s --dport %hu -j ACCEPT
+ip6tables -I %s %d -p %s -i %s --sport %hu -d %s --dport %hu -j ACCEPT
+
+miniupnpd_forward_chain, line_number, proto, ext_if_name, raddr, rport, iaddr, iport
+
+ip6tables -t raw -I PREROUTING %d -p %s -i %s -s %s --sport %hu -d %s --dport %hu -j TRACE
+ip6tables -t raw -I PREROUTING %d -p %s -i %s --sport %hu -d %s --dport %hu -j TRACE
+*/
+static struct ip6t_entry *
 build_pinhole_rule_entry(const struct pinhole_t *record)
 {
 	struct ip6t_entry *e;
@@ -405,54 +459,6 @@ append_pinhole_rule(const struct pinhole_t *record)
 	if (result < 0)
 		errno = saved_errno;
 	return result;
-}ord->proto;
-	if (record->proto)
-		e->ipv6.flags |= IP6T_F_PROTO;
-	memcpy(e->ipv6.iniface, record->ifname, sizeof(record->ifname));
-	memcpy(e->ipv6.iniface_mask, record->ifname_mask,
-	       sizeof(record->ifname_mask));
-	memcpy(&e->ipv6.src, &record->saddr, sizeof(record->saddr));
-	/* :: is reserved for the parsed wildcard source ("*"). */
-	if (!IN6_IS_ADDR_UNSPECIFIED(&record->saddr))
-		memset(&e->ipv6.smsk, 0xff, sizeof(e->ipv6.smsk));
-	memcpy(&e->ipv6.dst, &record->daddr, sizeof(record->daddr));
-	memset(&e->ipv6.dmsk, 0xff, sizeof(e->ipv6.dmsk));
-
-	match = new_match(record->proto, record->sport, record->dport);
-	if (!match)
-		goto failure;
-	target = get_accept_target();
-	if (!target)
-		goto failure;
-
-	tmp = realloc(e, sizeof(struct ip6t_entry)
-	               + match->u.match_size
-	               + target->u.target_size);
-	if (!tmp)
-		goto failure;
-	e = tmp;
-	memcpy(e->elems, match, match->u.match_size);
-	memcpy(e->elems + match->u.match_size, target, target->u.target_size);
-	e->target_offset = sizeof(struct ip6t_entry) + match->u.match_size;
-	e->next_offset = sizeof(struct ip6t_entry)
-	                 + match->u.match_size + target->u.target_size;
-	free(match);
-	free(target);
-
-	result = ip6tc_init_verify_append("filter", miniupnpd_v6_filter_chain, e);
-	saved_errno = errno ? errno : EIO;
-	free(e);
-	if (result < 0)
-		errno = saved_errno;
-	return result;
-
-failure:
-	saved_errno = errno ? errno : ENOMEM;
-	free(e);
-	free(match);
-	free(target);
-	errno = saved_errno;
-	return -1;
 }
 
 

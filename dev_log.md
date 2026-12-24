@@ -1,3 +1,11 @@
+## 2026-12-24 — Repair pinhole refresh helper splice and test the real definition
+
+- Exact-head run `51487621366`, job `159115224054`, failed at the standalone pinhole source assertion because the preceding checkpoint's helper extractor started at the forward declaration instead of the definition. Inspecting the full source also found the previous text rewrite had reused a pre-edit byte offset after the refresh function grew, corrupting the `get_accept_target()` / rule-builder boundary and leaving an orphaned tail. The source was restored from the clean parent and the transactional refresh/helper split re-applied with fresh boundaries after each splice.
+- Both standalone and embedded Python extractors now anchor the function body using the definition's opening brace, excluding its forward declaration. The transactional harness clock-failure assertion now matches `miniupnpd_lease_time_to_uint()`: a failing `time()` with `errno=EIO` preserves EIO (rather than expecting ERANGE).
+- New main parent: `c58073d86f4f943b7e9aab2735b7f81a02f7a7d4`. Source, regression, workflow checker, handoff and this record are updated atomically. Exact-head Actions: PENDING at commit creation. No hardware or firmware validation claimed.
+
+---
+
 ## 2026-12-24 — Make IPv6 pinhole firewall refresh transactional
 
 - Exact-head MiniUPnP configuration run `51487075528` (head `a9aa69aac7486a9cbf530022450f17107a002d7c`, job `159113452863`) failed in the embedded source contract at its stale assertion `if (!wildcard_source)`. The backend deliberately uses the parsed unspecified address as the sole wildcard representation; the checker now asserts that behavior and inspects the shared rule builder/installer rather than assuming inline construction in `add_pinhole()`.

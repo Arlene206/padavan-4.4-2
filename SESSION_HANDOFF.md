@@ -15,36 +15,35 @@ For each logical task, create all changed blobs, one complete Git tree, and one 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main SHA before this atomic checkpoint: `15a74a653f4289c5660264b2704af7ff17ca0406`.
+- Parent main SHA before this repair: `c58073d86f4f943b7e9aab2735b7f81a02f7a7d4` — `fix(miniupnpd): stage IPv6 pinhole refresh atomically`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; never update).
-- Parent main commit: `15a74a653f4289c5660264b2704af7ff17ca0406` — test(miniupnpd): correct pinhole helper locator escape.
-- This checkpoint stages IPv6 pinhole firewall refresh as one libip6tc transaction, adds a fault-injected runtime regression, and aligns the embedded workflow contract with the production helper split. Fetch live `main` to resolve the resulting commit SHA.
-- Exact-head Actions on parent `15a74a653f4289c5660264b2704af7ff17ca0406`: MiniUPnP configuration run `51487075528` failed in its embedded source-contract step (job `159113452863`, Python assertion line 264: stale `if (!wildcard_source)` expectation); the dedicated pinhole API regression and preceding steps passed. Other observed push runs included AI handoff, process, network/lease, SSDP and HTTPD workflows; re-query on this checkpoint SHA.
-- The firewall-rebuild signal path restores in-memory IPv6 pinholes even when the IPv4 lease file is absent. This checkpoint makes the replacement rule-set transactional. Router/firewall runtime validation remains NOT RUN.
+- This repair restores the MiniUPnP pinhole source from its clean pre-refactor parent and correctly reapplies the single-handle firewall refresh transaction. It also fixes the definition-only source extractor and the clock errno assertion in the sanitizer harness. Fetch live `main` to resolve the new repair SHA.
+- Exact-head parent Actions: MiniUPnP configuration run `51487621366` failed in `Compile and run MiniUPnP IPv6 pinhole API argument regression` (job `159115224054`, standalone source assertion). The full source inspection revealed an additional helper-boundary text-splice corruption which this repair removes. The embedded source-contract checker also needed its helper definition lookup changed from the forward declaration to the actual definition.
+- Other parent workflows observed: AI handoff contract PASS (`51487621316`); workflow size guard PASS (`51487621291`); NFQUEUE SSDP and UDP datagram receive completed PASS. Several unrelated workflow runs were still in progress. Query all runs against the new repair SHA.
 
 ## Active task
 
-Complete and validate the IPv6 pinhole firewall refresh transaction. The implementation stages the dedicated `upnp` IPv6 filter-chain flush and every unexpired registry rule in one libip6tc handle, then commits once. A build/append/commit failure must discard the uncommitted handle, preserve the previously installed kernel rule set and return the primary errno.
+Validate the repaired transactional IPv6 pinhole refresh. The source is restored from clean parent content; the refresh stages a chain flush and all unexpired entries in one libip6tc handle and performs a single commit. Failure before/at commit must preserve the prior kernel table and original errno. The GNU89 ASan/UBSan harness covers success, expiry and injected failures.
 
-After exact-head MiniUPnP configuration Actions finish, diagnose any failure from its exact job log. If the slice passes, resume the global roadmap's P1 RC/PID 1 startup-result propagation work at the unchecked `setsid()` prerequisite. PENDING independent workflows do not block other work.
+After exact-head MiniUPnP configuration and handoff contract Actions pass, resume the global P1 PID 1 startup-result propagation queue at the unchecked `setsid()` result contract. Do not repeat the PCP/pinhole audit.
 
 ## Regression and verification entry points
 
-- `scripts/test_miniupnpd_pinhole_api.py` — API/expiry regressions plus transactional firewall-refresh fault injection.
-- `.github/workflows/miniupnpd-config-stability.yml` — exact-head MiniUPnP configuration regression and embedded source contract.
-- `scripts/check_ai_handoff_docs.py` — handoff contract.
-- Next subsystem after this slice: `trunk/user/rc/src/init.c` / PID 1 startup result propagation; trace unchecked `setsid()` through callers and preserve first-error semantics.
+- `scripts/test_miniupnpd_pinhole_api.py` — API/expiry regressions and transactional firewall-refresh fault injection.
+- `.github/workflows/miniupnpd-config-stability.yml` — exact-head MiniUPnP config regression + inline production-source contract.
+- `scripts/check_ai_handoff_docs.py` — handoff record contract.
+- Next separate task: `trunk/user/rc/src/init.c` / PID 1 startup result propagation; trace the unchecked `setsid()` path and preserve chronological first-error semantics.
 
 ## Verification boundary
 
-- Use only push-triggered Actions attached to the exact current `main` SHA. Parent or unrelated runs do not validate this commit.
-- A failed run must be investigated from its exact job log. PENDING/queued workflows do not block independent safe work.
-- The new transactional harness is intended for GNU89 with ASan/UBSan; do not claim it passed until the exact Actions step completes.
-- No MIPS firmware build/TRX artifact or live-router/firewall restart validation is claimed for this checkpoint.
+- Use only push-triggered Actions for the exact live `main` SHA. Parent and unrelated results do not validate a repair.
+- On a failing run, read the exact failing job log and fix the demonstrated root cause.
+- The new transactional harness is intended for GNU89 with ASan/UBSan. Do not report PASS until exact-SHA job steps complete.
+- No MIPS firmware build/TRX artifact or live-router/firewall validation is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch `refs/heads/main`, record the exact SHA, and query its push-triggered Actions. Inspect `miniupnpd-config-regression` first; if it fails, read the exact job log and fix that step. On PASS, resume the roadmap's P1 PID 1 startup-result propagation slice at the unchecked `setsid()` prerequisite; do not repeat the pinhole/PCP audits.
+Fetch current `main`, query its push-triggered Actions, and inspect the `miniupnpd-config-regression` job first. Confirm the pinhole API regression and embedded source contract both pass. If they fail, read the exact job log. On PASS, resume the P1 PID 1 startup-result propagation slice at the unchecked `setsid()` prerequisite.
 
 ---
 
