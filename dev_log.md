@@ -1,3 +1,12 @@
+## 2026-12-24 — Preserve early wireless reload-marker error over later restart failures
+
+- MiniUPnP IPv6 pinhole transaction repair reached exact-head host-regression PASS on `9608996bad263381d7ab0c5b058f16dc2befb508`: push run `51488074039` (miniupnpd atomic configuration publication regression) completed successfully, including step 31 `Compile and run MiniUPnP IPv6 pinhole API argument regression`. The same SHA's AI handoff, workflow-size, SSDP, UDP, network/lease, options-parser and select-descriptor checks also passed. No MIPS firmware or hardware L4 is claimed.
+- Both `restart_wifi_wl()` and `restart_wifi_rt()` stored a failed `reload_svc_wl/rt` marker write in `restart_status` before radio startup, guest isolation, WAN recovery and IAPP restart. Their normal completion path nevertheless merged later `isolation_status` as the first argument, allowing a later guest-isolation failure to mask the earlier marker failure. Both final merges now put marker status first.
+- Added a policy regression proving the earlier marker status survives a later guest/WAN-style error, while a later error remains visible if the earlier phase succeeded. The exact wireless-restart workflow checks the production source ordering for both bands.
+- Base main SHA: `9608996bad263381d7ab0c5b058f16dc2befb508`. Source, policy test, workflow contract, dev log and handoff are committed in one atomic checkpoint. Exact-SHA Actions: PENDING at commit creation. No MIPS/physical-radio validation.
+
+---
+
 ## 2026-12-24 — Close both pinhole builder source-extractor calls
 
 - Exact-head MiniUPnP configuration run `51487877998`, job `159116085408`, failed at step 31 while parsing `scripts/test_miniupnpd_pinhole_api.py`: line 120's `function_body(` call lacked its closing parenthesis after the new definition-only selector. The inline workflow checker had the same malformed call. Both calls are closed explicitly; no assertion was run yet on that failed SHA.

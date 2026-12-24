@@ -15,32 +15,34 @@ For each logical task, create all changed blobs, one complete Git tree, and one 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main SHA before this correction: `32b90b773425c6c5036576591d08913393b5da96` — the pinhole source splice repair commit.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; never update).
-- The main source now has a clean `get_accept_target()`, definition-only `build_pinhole_rule_entry()`, append wrapper and one-handle refresh transaction; direct file inspection confirmed no orphaned splice fragments.
-- Exact-head MiniUPnP run `51487877998`, job `159116085408`, failed at test step 31 with Python SyntaxError: missing closing `)` in the standalone builder locator. The inline workflow checker contained the same malformed call. This correction closes both. Earlier exact-head AI handoff contract and workflow size guard passed on `32b90b7`; other network/lease, SSDP and UDP workflows also passed. Re-query all actions on the new SHA.
-- The transactional refresh source and fault-injection harness remain unvalidated until exact-SHA CI passes.
+- Parent main SHA: `9608996bad263381d7ab0c5b058f16dc2befb508` — `test(miniupnpd): close pinhole source extractor calls`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
+- MiniUPnP IPv6 pinhole firewall refresh is exact-head host-regression PASS on `9608996bad263381d7ab0c5b058f16dc2befb508`: run `51488074039` completed successfully, including standalone API/transaction regression step 31. AI handoff contract and workflow-size guard also passed. MIPS firmware L3 and router firewall L4 remain NOT VERIFIED.
+- New wireless fix: both `restart_wifi_wl()` and `restart_wifi_rt()` preserve a failed reload-marker write ahead of later guest-isolation/WAN/IAPP failures on normal completion. A policy regression and source-order workflow contract are included. Fetch live `main` for the new SHA and validate its push Actions.
+- PID 1 `setsid()` already has explicit errno and session-identity handling with policy tests; do not repeat absent new evidence.
 
 ## Active task
 
-Validate the atomic IPv6 pinhole firewall refresh. Inspect the new exact-SHA MiniUPnP configuration step 31 first; confirm standalone test syntax, helper extraction, GNU89 ASan/UBSan runtime harness and inline workflow source contract. Fix failures from exact logs. On PASS, resume the P1 RC/PID 1 status-propagation queue only on a distinct unchecked caller-backed defect; the central PID 1 `setsid()` prerequisite already has explicit errno and session-identity handling with policy tests.
+Validate the wireless restart first-error ordering change in `wireless-restart-marker.yml` and `wireless-radio-state.yml`. Confirm both bands keep the marker failure as the earlier status while still reporting later failures when no earlier marker error exists. After PASS, resume P1 service lifecycle or remaining network/wired-driver work from the roadmap; select a distinct caller-backed defect and avoid reopening setsid, PCP or pinhole slices.
 
 ## Regression and verification entry points
 
-- `scripts/test_miniupnpd_pinhole_api.py` — API/expiry/source checks and transactional firewall-refresh fault injection.
-- `.github/workflows/miniupnpd-config-stability.yml` — exact-head MiniUPnP configuration and inline source checker.
+- `trunk/user/rc/src/tests/wireless_radio_policy.c` — early marker failure vs later isolation regression.
+- `.github/workflows/wireless-restart-marker.yml` — source-order contract for both restart functions and test executable.
+- `.github/workflows/wireless-radio-state.yml` — broader wireless source/policy regressions.
+- `scripts/check_wireless_wisp_identity.py` — WISP identity regression.
 - `scripts/check_ai_handoff_docs.py` — handoff structure contract.
-- P1 PID 1 prerequisite code reviewed at `trunk/user/rc/src/init.c` (`init_console()`, `run_shell()`, `init_main_loop()`) and `init_router_result_policy.h`: the recovery-shell `setsid()` return is checked before console attach/exec; the boot path validates EPERM against PID/process-group/session identity. Do not reopen absent new evidence. Continue on the remaining P1 lifecycle/network tasks after CI validates this pinhole slice.
 
 ## Verification boundary
 
-- Query push-triggered Actions for the exact live `main` SHA. Parent or unrelated results do not validate this correction.
-- For failed checks, fetch the exact run/job log and fix the demonstrated cause. Pending work does not block independent tasks.
-- GNU89 + ASan/UBSan transactional harness, MIPS firmware L3 and hardware L4 must each be explicitly verified; none is asserted here.
+- Use push-triggered Actions attached to the exact current `main` SHA only.
+- PENDING unrelated checks do not block other independent safe work. For FAIL, retrieve the exact job log and repair that cause.
+- MiniUPnP pinhole transaction L2 host regression passed on parent `9608996bad263381d7ab0c5b058f16dc2befb508`; do not upgrade this to MIPS firmware/TRX or physical-router validation.
+- Wireless restart ordering has not yet been validated on this new commit; do not claim PASS until exact workflow steps finish.
 
 ## Exact first action for the next GPT
 
-Fetch current `main` and query its push Actions. Inspect `miniupnpd-config-regression` first. Step 31 should run `scripts/test_miniupnpd_pinhole_api.py`; then ensure the inline source checker completes. On PASS, continue with a distinct P1 startup/service-lifecycle or network/wireless defect. Do not re-audit the already-tested setsid contract or prior PCP/pinhole logic.
+Fetch current `main`, query push-triggered Actions and inspect `wireless-restart-marker.yml` plus `wireless-radio-state.yml`. Read exact job logs on any failure. After both pass, continue with a distinct P1 service lifecycle or network/wired-driver task; do not re-audit completed PID 1 setsid, PCP or MiniUPnP pinhole work.
 
 ## Mandatory handoff checkpoint
 

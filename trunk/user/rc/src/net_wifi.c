@@ -3447,7 +3447,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			isolation_status, iappd_restart_status);
 	}
 #endif
-	return wireless_radio_restart_status(isolation_status, restart_status);
+	return wireless_radio_restart_status(restart_status, isolation_status);
 }
 
 int
@@ -3715,7 +3715,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		isolation_status = wireless_radio_restart_status(
 			isolation_status, iappd_restart_status);
 	}
-	return wireless_radio_restart_status(isolation_status, restart_status);
+	return wireless_radio_restart_status(restart_status, isolation_status);
 }
 
 int

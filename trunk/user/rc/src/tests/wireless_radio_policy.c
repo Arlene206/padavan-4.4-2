@@ -765,6 +765,27 @@ test_interface_and_hw_nat_failures_preserve_first_error(void)
 	       wireless_radio_status_merge(7, 0) != 7;
 }
 
+static int
+test_early_marker_error_precedes_later_restart_failures(void)
+{
+	int restart_status;
+	int isolation_status = -EACCES;
+
+	/* The reload marker is published before guest isolation, WAN and IAPP. */
+	restart_status = wireless_radio_restart_status(0, -EIO);
+	if (restart_status != -EIO)
+		return 1;
+
+	/* A later error must not replace the marker failure from the earlier phase. */
+	if (wireless_radio_restart_status(restart_status, isolation_status) !=
+	    restart_status)
+		return 1;
+
+	/* With no earlier error, the later isolation error remains visible. */
+	return wireless_radio_restart_status(0, isolation_status) !=
+	       isolation_status;
+}
+
 struct fake_wireless_interface_down {
 	int calls;
 	int status;
@@ -1936,6 +1957,7 @@ main(void)
 	    test_success_is_published() ||
 	    test_interface_failures_are_not_published() ||
 	    test_interface_and_hw_nat_failures_preserve_first_error() ||
+    test_early_marker_error_precedes_later_restart_failures() ||
 	    test_hw_nat_registration_failure_rolls_back_interface_activation() ||
 	    test_shutdown_failure_is_sticky() ||
 	    test_inic_monitor_shutdown_failure_still_attempts_safe_teardown() ||

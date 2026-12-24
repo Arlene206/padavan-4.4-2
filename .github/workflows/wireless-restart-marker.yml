@@ -139,6 +139,10 @@ jobs:
               assert target_call in compact
               assert fallback_call in compact
               assert "wireless_radio_restart_status(isolation_status,wan_status)" in compact
+              # The reload marker is written before guest isolation, WAN and IAPP.
+              # Preserve that failure as the chronological first error on normal completion.
+              assert "returnwireless_radio_restart_status(restart_status,isolation_status);" in compact
+              assert "returnwireless_radio_restart_status(isolation_status,restart_status);" not in compact
               assert "need_reload_conf" in compact
 
           policy = Path("trunk/user/rc/src/wireless_restart_policy.h").read_text()
