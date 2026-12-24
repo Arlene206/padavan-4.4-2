@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "trunk/user/busybox/busybox-1.24.x/init/init.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/signals.c"
       - "trunk/user/busybox/busybox-1.24.x/init/init_reap_queue.h"
       - "trunk/user/busybox/busybox-1.24.x/init/init_signal_pending.h"
       - "trunk/user/busybox/busybox-1.24.x/init/tests/init_signal_pending.c"
@@ -20,6 +21,7 @@ on:
   pull_request:
     paths:
       - "trunk/user/busybox/busybox-1.24.x/init/init.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/signals.c"
       - "trunk/user/busybox/busybox-1.24.x/init/init_reap_queue.h"
       - "trunk/user/busybox/busybox-1.24.x/init/init_signal_pending.h"
       - "trunk/user/busybox/busybox-1.24.x/init/tests/init_signal_pending.c"

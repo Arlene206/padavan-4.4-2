@@ -2,11 +2,12 @@
 
 ## Latest verified checkpoint — 2026-12-24
 
-- Active repository: `Arlene206/padavan-4.4-2`; current main source parent for checker repair: `2cadd8b1cb4d52aaa5e4bae5bdf148f48d05c4eb`.
+- Active repository: `Arlene206/padavan-4.4-2`; current main source parent for signal-mask hardening: `87927c56d892d1ad22dd249d20d52394942d3d96`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- MiniUPnP typed libnftnl string setter slice is verified on exact SHA `3ba69f608cd84a675b31065a0b16c9c2eda96f59`: config workflow `51524167824` PASS (65 steps), both full iptables/nftables daemon builds PASS, no deprecated generic setter compiler warnings; the ten other exact-SHA workflows triggered also passed.
-- PID 1 deferred-reap fail-closed source change is committed at `2cadd8b1cb4d52aaa5e4bae5bdf148f48d05c4eb`. Exact-SHA BusyBox reaper run `51525086220` had all six GNU89/ASan/UBSan C test steps PASS, then the source checker failed with `ValueError: substring not found`: the checker function-boundary locator had a double-escaped newline. This is a checker-only defect; production C changes remain unvalidated until the corrected checker reruns.
-- At last poll on `2cadd8b`, Process inventory run `51525086189` and companion workflows were in progress; XY-C1 run `51525086315` was queued. Their results do not transfer to any later SHA. Do not claim firmware L3 or physical-router L4.
+- MiniUPnP typed libnftnl string setter slice is verified on exact SHA `3ba69f608cd84a675b31065a0b16c9c2eda96f59`: config workflow `51524167824` PASS (65 steps), both full iptables/nftables daemon builds PASS, no deprecated generic setter compiler warnings; ten other exact-SHA workflows passed.
+- PID 1 deferred-reap fail-closed production change is at `2cadd8b1cb4d52aaa5e4bae5bdf148f48d05c4eb`; all six C/ASan/UBSan test steps passed, but its Python source checker initially failed at an over-escaped newline. The checker correction is on `87927c56d892d1ad22dd249d20d52394942d3d96`; its exact-SHA workflow `51525353280` was queued at the last observation.
+- The latest independent review found unchecked `sigprocmask_allsigs()` return values in PID 1 child spawn, child signal reset, shutdown and restart. The current commit checks mask construction and block/unblock return values and fails safe through the existing low-level reboot path where PID 1 cannot restore required signal handling. This slice is not yet validated.
+- XY-C1 run `51525353305` on `87927c5` was queued. No firmware L3 or physical-router L4 result is claimed.
 
 # Cross-session execution mandate
 
@@ -26,22 +27,22 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 
 ## Active task
 
-Fix the BusyBox PID 1 deferred-reap source checker after exact SHA `2cadd8b1cb4d52aaa5e4bae5bdf148f48d05c4eb` exposed an over-escaped newline in the function-definition locator. The production change in `init.c` correctly routes signal-set construction, SIGTSTP block/restore and corrupt queue failures through the existing low-level reboot path. All six compiled C tests passed on `2cadd8b`; the Python source contract failed before reaching its assertions.
+Validate PID 1 signal-mask failure handling. `sigprocmask_allsigs()` now checks `sigfillset()`; `run()` checks both all-signal block and unblock operations before/after fork; child signal reset exits if unmasking fails; shutdown and restart fall back to low-level halt when unmasking cannot be restored. The existing source checker has been extended to pin the API propagation and every caller, and the workflow now watches `libbb/signals.c`.
 
 ## Verification boundary
 
-- The PID 1 C test binaries (bounded queue, signal accumulator, fork failure normalization, session identity, delayed SIGKILL generation) all compiled and passed with GNU89, `-Werror`, ASan and UBSan on exact SHA `2cadd8b`.
-- The source checker failed solely because of `ValueError: substring not found` at its escaped-newline locator. The checker-only fix is committed next; its exact-SHA rerun is required.
-- Process inventory and companion workflows were still in progress, and XY-C1 was queued for `2cadd8b`; recheck only by exact SHA. No firmware L3 or router L4 result is claimed.
+- The parent SHA `87927c56d892d1ad22dd249d20d52394942d3d96` has the checker newline correction for the deferred-reap source contract; its exact-SHA BusyBox workflow `51525353280` was queued at the last observation.
+- The current signal-mask hardening source changes have no exact-SHA test result yet. Confirm the BusyBox PID1 reap-queue workflow compiles the existing GNU89/ASan/UBSan test suite and the updated source checker passes. Verify target XY-C1 if triggered; L3 requires Build/TRX/artifact PASS on one exact source SHA.
+- No current SHA firmware L3 or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and verify the commit `test(busybox): fix deferred reap source checker newline` is the direct child of `2cadd8b1cb4d52aaa5e4bae5bdf148f48d05c4eb`. Inspect its exact-SHA BusyBox init reaper run and confirm the source contract passes, then inspect Process inventory and every companion workflow on that same SHA. If all relevant host checks pass, continue the P1 service lifecycle queue with a distinct caller-backed defect.
+Fetch live `main` and verify the commit `fix(busybox): check PID 1 signal mask operations` is the direct child of `87927c56d892d1ad22dd249d20d52394942d3d96`. Inspect its BusyBox PID1 reap-queue run and exact-SHA XY-C1 Build/TRX/artifact steps. If the checker fails, diagnose the precise assertion; do not weaken coverage or revert fail-closed behavior.
 
 ## Commit discipline
 
 - Startup recovery was completed earlier in this session. Read `AI_DEVELOPMENT_PROTOCOL.md` only if a rule needs clarification.
 - Build all blobs, create one complete tree from freshly fetched main, create one commit with main as sole parent, then update ref with `force:false` and `expected_sha=<observed parent>`.
 - On a lease conflict, inspect the new main and reconcile; never force-push. Backup remains read-only.
-- Keep `dev_log.md` newest-first, with 20–119 root headings; the current root entry count is at the limit of 119, so do not add another root entry before rotation.
+- Keep `dev_log.md` newest-first, with 20–119 root headings; the current count is 119, so do not add a new root entry before rotation.
 - Before context exhaustion, perform the mandatory handoff accuracy check; change handoff only when the active checkpoint/next task materially changes.

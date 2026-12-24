@@ -394,7 +394,7 @@ static int open_stdio_to_tty(const char* tty_name)
 	return 1; /* success */
 }
 
-static void reset_sighandlers_and_unblock_sigs(void)
+static int reset_sighandlers_and_unblock_sigs(void)
 {
 	bb_signals(0
 		+ (1 << SIGUSR1)
@@ -406,7 +406,9 @@ static void reset_sighandlers_and_unblock_sigs(void)
 		+ (1 << SIGTSTP)
 		+ (1 << SIGSTOP)
 		, SIG_DFL);
-	sigprocmask_allsigs(SIG_UNBLOCK);
+	if (sigprocmask_allsigs(SIG_UNBLOCK) != 0)
+		return errno > 0 ? errno : EIO;
+	return 0;
 }
 
 /* Wrapper around exec:
@@ -475,9 +477,15 @@ static void flush_pending_reaped_children(void);
 static pid_t run(const struct init_action *a)
 {
 	pid_t pid;
+	int signal_error;
 
 	/* Careful: don't be affected by a signal in vforked child */
-	sigprocmask_allsigs(SIG_BLOCK);
+	if (sigprocmask_allsigs(SIG_BLOCK) != 0) {
+		signal_error = errno > 0 ? errno : EIO;
+		message(L_LOG | L_CONSOLE, "cannot block signals before init child spawn: %s",
+			strerror(signal_error));
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
 	/* A queued PID must be reconciled before fork() can reuse it. */
 	flush_pending_reaped_children();
 	if (BB_MMU && (a->action_type & ASKFIRST))
@@ -487,14 +495,20 @@ static pid_t run(const struct init_action *a)
 	if (pid != 0) {
 		if (pid < 0)
 			message(L_LOG | L_CONSOLE, "can't fork");
-		sigprocmask_allsigs(SIG_UNBLOCK);
+		if (sigprocmask_allsigs(SIG_UNBLOCK) != 0) {
+			signal_error = errno > 0 ? errno : EIO;
+			message(L_LOG | L_CONSOLE, "cannot unblock signals after init child spawn: %s",
+				strerror(signal_error));
+			pause_and_low_level_reboot(RB_HALT_SYSTEM);
+		}
 		return init_spawn_action_pid(pid);
 	}
 
 	/* Child */
 
-	/* Reset signal handlers that were set by the parent process */
-	reset_sighandlers_and_unblock_sigs();
+	/* Reset signal handlers that were set by the parent process. */
+	if (reset_sighandlers_and_unblock_sigs() != 0)
+		_exit(EXIT_FAILURE);
 
 	/* Create a new session and make ourself the process group leader. */
 	if (setsid() < 0)
@@ -905,6 +919,7 @@ static void halt_reboot_pwoff(int sig)
 {
 	const char *m;
 	unsigned rb;
+	int signal_error;
 
 	/* We may call run() and it unmasks signals,
 	 * including the one masked inside this signal handler.
@@ -912,7 +927,12 @@ static void halt_reboot_pwoff(int sig)
 	 *  while true; do reboot; done
 	 * Preventing it:
 	 */
-	reset_sighandlers_and_unblock_sigs();
+	signal_error = reset_sighandlers_and_unblock_sigs();
+	if (signal_error != 0) {
+		message(L_LOG | L_CONSOLE, "cannot unblock signals for init shutdown: %s",
+			strerror(signal_error));
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
 
 	run_shutdown_and_kill_processes();
 
@@ -935,6 +955,7 @@ static void halt_reboot_pwoff(int sig)
 static void exec_restart_action(void)
 {
 	struct init_action *a;
+	int signal_error;
 
 	for (a = init_action_list; a; a = a->next) {
 		if (!(a->action_type & RESTART))
@@ -945,7 +966,12 @@ static void exec_restart_action(void)
 		 * and such.
 		 */
 
-		reset_sighandlers_and_unblock_sigs();
+		signal_error = reset_sighandlers_and_unblock_sigs();
+		if (signal_error != 0) {
+			message(L_LOG | L_CONSOLE, "cannot unblock signals for init restart: %s",
+				strerror(signal_error));
+			pause_and_low_level_reboot(RB_HALT_SYSTEM);
+		}
 
 		run_shutdown_and_kill_processes();
 

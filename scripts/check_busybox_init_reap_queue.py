@@ -7,6 +7,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 INIT_DIR = ROOT / "trunk/user/busybox/busybox-1.24.x/init"
 SOURCE = (INIT_DIR / "init.c").read_text()
+SIGNALS = (ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/signals.c").read_text()
 QUEUE = (INIT_DIR / "init_reap_queue.h").read_text()
 TEST = (INIT_DIR / "tests/init_reap_queue.c").read_text()
 SIGNAL_PENDING = (INIT_DIR / "init_signal_pending.h").read_text()
@@ -349,6 +350,48 @@ for test_name in (
     assert f"{test_name}();" in DELAYED_KILL_TEST, test_name
 print("BusyBox init delayed KILL cancellation and urgent-signal contract: PASS")
 
+
+reset_signals = section(
+    SOURCE,
+    "static int reset_sighandlers_and_unblock_sigs(void)",
+    "/* Wrapper around exec:",
+)
+assert "if (sigprocmask_allsigs(SIG_UNBLOCK) != 0)" in reset_signals
+assert "return errno > 0 ? errno : EIO;" in reset_signals
+
+mask_wrapper = section(
+    SIGNALS,
+    "int FAST_FUNC sigprocmask_allsigs(int how)",
+    "void FAST_FUNC bb_signals(",
+)
+assert "if (sigfillset(&set) != 0)" in mask_wrapper
+assert mask_wrapper.index("sigfillset(&set)") < mask_wrapper.index(
+    "return sigprocmask(how, &set, NULL)"
+)
+
+shutdown_handler = section(
+    SOURCE,
+    "static void halt_reboot_pwoff(int sig) NORETURN;",
+    "/* Handler for QUIT",
+)
+assert "signal_error = reset_sighandlers_and_unblock_sigs();" in shutdown_handler
+assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in shutdown_handler
+restart_action = section(
+    SOURCE,
+    "static void exec_restart_action(void)",
+    "static void record_init_delayed_signal(int signo)",
+)
+assert "signal_error = reset_sighandlers_and_unblock_sigs();" in restart_action
+assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in restart_action
+
+spawn = section(SOURCE, "static pid_t run(const struct init_action *a)", "static struct init_action *mark_terminated(pid_t pid)")
+assert "if (sigprocmask_allsigs(SIG_BLOCK) != 0)" in spawn
+assert "if (sigprocmask_allsigs(SIG_UNBLOCK) != 0)" in spawn
+assert "if (reset_sighandlers_and_unblock_sigs() != 0)" in spawn
+assert spawn.count("sigprocmask_allsigs(") == 2
+assert "reset_sighandlers_and_unblock_sigs();" not in [
+    line.strip() for line in SOURCE.splitlines()
+]
 
 # A queued PID is no longer safe to match after PID1 can fork again. Drain
 # deferred stop-handler reaps while all signals are blocked before fork(), and

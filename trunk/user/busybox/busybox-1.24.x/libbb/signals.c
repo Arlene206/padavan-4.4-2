@@ -32,7 +32,9 @@ int FAST_FUNC sigaction_set(int signum, const struct sigaction *act)
 int FAST_FUNC sigprocmask_allsigs(int how)
 {
 	sigset_t set;
-	sigfillset(&set);
+
+	if (sigfillset(&set) != 0)
+		return -1;
 	return sigprocmask(how, &set, NULL);
 }
 
