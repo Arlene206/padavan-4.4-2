@@ -877,6 +877,11 @@ ADG_EXECUTABLE="$TEST_TMP/AdGuardHome"
 : > "$ADG_EXECUTABLE"
 chmod 755 "$ADG_EXECUTABLE"
 mkdir -p "$ADG_PROC_ROOT/1"
+# Keep the synthetic procfs root entry complete: same-UID processes must
+# have readable executable and argv metadata before the scan can prove that
+# they are unrelated to AdGuardHome.
+ln -s /bin/sh "$ADG_PROC_ROOT/1/exe"
+printf '/bin/sh\0' > "$ADG_PROC_ROOT/1/cmdline"
 printf '1 (init) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100\n' > "$ADG_PROC_ROOT/1/stat"
 adg_test_add_proc_pid()
 {
