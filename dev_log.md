@@ -1,11 +1,13 @@
-## 2026-12-24 — Gate SkipDBv2 daemon success on child readiness
+## 2026-12-24 — Complete SkipDBv2 daemon startup rollback and child-reap hardening
 
-- Reworked `skipd_daemonize()` into a parent/child socketpair handshake. The child now reports readiness only after session creation, working-directory and stdio setup; `skipd.c` then runs `ev_loop_fork()` before sending that ready message. The parent writes the PID file only after receiving ready, and returns success only after the child acknowledges PID publication.
-- Failure paths preserve the child setup errno, close the handshake channel, wait/reap the exact child, remove only the PID-file inode created/opened by this startup attempt, and release SkipDB/socket resources through the main failure cleanup path.
-- Added a strict message protocol with full-write/full-read loops, EINTR retries, short-I/O handling, EOF/protocol validation, and a GNU C regression. CI explicitly builds/runs the regression and runs a source-order checker.
-- Reachable source commit: `not resolved`; source-SHA SkipDBv2 Actions: **NOT FOUND** (no run returned). Workflow checker follow-up: `not resolved`; exact-SHA Actions: **NOT FOUND** (no run returned).
-- Firmware build and physical-router validation are not claimed. Handoff parent before this documentation update: `688fce8f09011b541be56192c1281d166dbb759c`.
-
+- The installed SkipDBv2 `skipd` daemon now gates parent success and normal child operation on a socketpair readiness/ACK handshake. Session creation, working-directory and stdio setup, plus `ev_loop_fork()`, finish before readiness is sent; the parent validates and durably publishes the child PID file before acknowledging.
+- PID-file cleanup is identity-bound. The child does not delete a PID file after an initial READY-send failure (the parent could not have published it), nor after an explicit parent rejection. It removes its own PID file only for an ambiguous EOF while waiting for the final ACK after publication may have happened.
+- The child termination path now retries `kill(child, SIGKILL)` on `EINTR` before reaping. Regression coverage wraps `kill()` to inject one EINTR and verifies a second termination attempt; runtime tests also cover failed `setsid()`, failed `chdir("/")`, and PID-file publication failure. The protocol test covers full/short I/O, EINTR, malformed messages, partial EOF and rejection.
+- Relevant source/test commits: `41753fe824b5b5b072dbfe2635d00982f23f7f9b` (avoid premature PID-file deletion); `8236758d7d250d301df1ef35d6f0e8bcf9d5abe7` (separate explicit rejection from EOF rollback); `0db42aff6aaa1305cbdd24b4cf59ddffa2b5a401` (end-to-end startup-failure runtime regression); `eb96b74c8531005b44c3fd37211eab6d2341a7b9` (retry interrupted kill and inject test); `8b1dc7ba9b14a51d3937b079fb515ee5c5058584` (fix exact-source checker/test boundaries and report formatting).
+- Exact source SHA `8b1dc7ba9b14a51d3937b079fb515ee5c5058584`: SkipDBv2 Regression `51580319046`, process inventory `51580319003`, HTTPD security `51580318984`, NVRAM transaction audit `51580319076`, and XY-C1 host-validation workflow `51580318975` all **PASS**. The SkipDBv2 workflow built all targets, passed CTest and the focused daemon readiness test, and passed the source-order checker.
+- XY-C1 firmware-input detection found no production firmware input changes, so firmware Build/TRX/artifact steps were skipped. This is host-only validation; no current-source firmware artifact or physical-router L4 result is claimed.
+- Earlier exact SHA `0db42aff6aaa1305cbdd24b4cf59ddffa2b5a401`: SkipDBv2 Build/Scheduler Restore `51579952033`, PID cleanup `51579951991`, SkipDBv2 Regression `51579951968`, Process Inventory `51579951921`, HTTPD `51579951964`, and NVRAM `51579951881` all **PASS**.
+- Next work: stop repeating the completed daemonization slice; pursue the P1 RC/PID 1 startup-result propagation path or another distinct process-control defect only with concrete evidence and a deterministic regression.
 ---
 
 ## 2026-12-24 — Bind XUPnPD restart PID files to process generation
