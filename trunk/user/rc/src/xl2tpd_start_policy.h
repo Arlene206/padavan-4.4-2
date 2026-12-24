@@ -186,6 +186,12 @@ xl2tpd_start_policy_wait_for_presence(xl2tpd_start_presence_fn presence_fn,
 		if (attempt + 1U < XL2TPD_START_PROBE_ATTEMPTS) {
 			wait_status = wait_fn(XL2TPD_START_RETRY_WAIT_SECONDS, context);
 			if (wait_status != 0) {
+				/*
+				 * The previous ABSENT snapshot predates this failed delay.
+				 * It cannot authorize rollback while a detached launch may
+				 * still complete after the interrupted/failed wait.
+				 */
+				*last_presence_out = PROCESS_PRESENCE_UNKNOWN;
 				*failure_status = wait_status > 0 ? wait_status : EIO;
 				errno = *failure_status;
 				return -1;

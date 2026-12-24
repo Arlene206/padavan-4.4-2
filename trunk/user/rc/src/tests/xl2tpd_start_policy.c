@@ -281,6 +281,29 @@ test_detached_xl2tpd_unknown_and_wait_failures_fail_closed(void)
 }
 
 static int
+test_detached_xl2tpd_retry_wait_failure_invalidates_absence(void)
+{
+	struct xl2tpd_probe_fixture fixture;
+	int failure_status = 0;
+	enum process_presence last_presence = PROCESS_PRESENCE_UNKNOWN;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.wait_results[1] = EINTR;
+	CHECK(xl2tpd_start_policy_wait_for_presence(
+		fixture_xl2tpd_presence, fixture_xl2tpd_wait,
+		&fixture, &failure_status, &last_presence) == -1);
+	CHECK(failure_status == EINTR);
+	CHECK(last_presence == PROCESS_PRESENCE_UNKNOWN);
+	CHECK(xl2tpd_start_policy_presence_failure_result(last_presence) ==
+	      XL2TPD_START_STATUS_UNKNOWN);
+	CHECK(fixture.presence_calls == 1U);
+	CHECK(fixture.wait_calls == 2U);
+	return 0;
+}
+
+
+static int
 test_detached_xl2tpd_rejects_invalid_callbacks_and_states(void)
 {
 	struct xl2tpd_probe_fixture fixture;
@@ -366,6 +389,7 @@ main(void)
 	CHECK(test_detached_xl2tpd_requires_confirmed_running_child() == 0);
 	CHECK(test_detached_xl2tpd_absence_times_out() == 0);
 	CHECK(test_detached_xl2tpd_unknown_and_wait_failures_fail_closed() == 0);
+	CHECK(test_detached_xl2tpd_retry_wait_failure_invalidates_absence() == 0);
 	CHECK(test_detached_xl2tpd_rejects_invalid_callbacks_and_states() == 0);
 	puts("xl2tpd detached daemon readiness regression: PASS");
 	puts("xl2tpd interrupted startup wait resumes remaining seconds: PASS");
