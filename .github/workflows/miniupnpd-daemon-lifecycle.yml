@@ -5,14 +5,14 @@ on:
     paths:
       - ".github/workflows/miniupnpd-daemon-lifecycle.yml"
       - "trunk/user/rc/src/miniupnpd_daemon_policy.h"
-      "trunk/user/rc/src/miniupnpd_lan_interface_policy.h"
+      - "trunk/user/rc/src/miniupnpd_lan_interface_policy.h"
       - "trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c"
       - "trunk/user/rc/src/services_ex.c"
   pull_request:
     paths:
       - ".github/workflows/miniupnpd-daemon-lifecycle.yml"
       - "trunk/user/rc/src/miniupnpd_daemon_policy.h"
-      "trunk/user/rc/src/miniupnpd_lan_interface_policy.h"
+      - "trunk/user/rc/src/miniupnpd_lan_interface_policy.h"
       - "trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c"
       - "trunk/user/rc/src/services_ex.c"
 
@@ -33,6 +33,40 @@ jobs:
             -o "$RUNNER_TEMP/miniupnpd-daemon-policy"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/miniupnpd-daemon-policy"
+      - name: Verify live LAN readiness gates MiniUPnP startup
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/services_ex.c").read_text()
+
+          def function_body(text, marker):
+              start = text.index(marker)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError(f"incomplete C function: {marker}")
+
+          probe = function_body(source, "miniupnpd_lan_interface_check_live(")
+          assert "if_nametoindex(ifname)" in probe
+          assert "SIOCGIFFLAGS" in probe and "SIOCGIFADDR" in probe
+          assert "miniupnpd_lan_interface_readiness_status(" in probe
+
+          start = function_body(source, "start_upnp_locked(void)")
+          snapshot = start.index('miniupnpd_copy_nvram_value(\n\t\t     "lan_ifname"')
+          validate = start.index("!is_valid_ipv4(lan_addr)")
+          live_check = start.index("miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)")
+          publish = start.index('miniupnpd_config_publish("/etc/miniupnpd.conf"')
+          assert snapshot < validate < live_check < publish
+          assert "MINIUPNPD_LAN_INTERFACE_READY" in start[live_check:publish]
+          print("MiniUPnP live LAN identity gates configuration publication: PASS")
+          PY
       - name: Verify UPnP update propagates an unaccepted signal
         run: |
           python3 - <<'PY'

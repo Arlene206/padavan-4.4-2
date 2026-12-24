@@ -305,8 +305,6 @@ miniupnpd_test_failed_start_rollback_policy(void)
 	assert(miniupnpd_failed_start_may_leave_daemon((enum process_presence)7));
 }
 
-int
-
 static void
 test_miniupnpd_lan_interface_readiness_policy(void)
 {
@@ -338,6 +336,7 @@ test_miniupnpd_lan_interface_readiness_policy(void)
 		MINIUPNPD_LAN_INTERFACE_INVALID);
 }
 
+int
 main(void)
 {
 	test_miniupnpd_lan_interface_readiness_policy();

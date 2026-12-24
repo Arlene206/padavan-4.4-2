@@ -3317,7 +3317,9 @@ miniupnpd_lan_interface_check_live(const char *ifname, const char *expected_ip)
 	memset(&request, 0, sizeof(request));
 	strncpy(request.ifr_name, ifname, sizeof(request.ifr_name) - 1);
 	if (ioctl(socket_fd, SIOCGIFFLAGS, &request) < 0) {
-		close(socket_fd);
+		int saved_errno = errno > 0 ? errno : EIO;
+		(void)close(socket_fd);
+		errno = saved_errno;
 		return MINIUPNPD_LAN_INTERFACE_UNAVAILABLE;
 	}
 	interface_flags = (unsigned int)(unsigned short)request.ifr_flags;
@@ -3325,12 +3327,15 @@ miniupnpd_lan_interface_check_live(const char *ifname, const char *expected_ip)
 	memset(&request, 0, sizeof(request));
 	strncpy(request.ifr_name, ifname, sizeof(request.ifr_name) - 1);
 	if (ioctl(socket_fd, SIOCGIFADDR, &request) < 0) {
-		close(socket_fd);
+		int saved_errno = errno > 0 ? errno : EIO;
+		(void)close(socket_fd);
+		errno = saved_errno;
 		return MINIUPNPD_LAN_INTERFACE_UNAVAILABLE;
 	}
 	interface_address = (struct sockaddr_in *)&request.ifr_addr;
 	if (interface_address->sin_family != AF_INET) {
-		close(socket_fd);
+		(void)close(socket_fd);
+		errno = EAFNOSUPPORT;
 		return MINIUPNPD_LAN_INTERFACE_UNAVAILABLE;
 	}
 	actual_address = interface_address->sin_addr.s_addr;
@@ -3350,11 +3355,13 @@ start_upnp_locked(void)
 	int i_proto_use, i_upnp_secure, i_http_lanport;
 	int i_clean_min, i_clean_int, i_iports[2], i_eports[2];
 	enum process_presence rollback_presence;
+	enum miniupnpd_lan_interface_status lan_status;
 	int scan_error, presence_error;
 	int url_error;
 	int service_policy_status, should_stop;
 	enum process_presence state;
 	char lan_addr[NVRAM_MAX_VALUE_LEN + 1];
+	char lan_ifname[IFNAMSIZ];
 	char lan_mask[NVRAM_MAX_VALUE_LEN + 1];
 	char lan_hwaddr[NVRAM_MAX_VALUE_LEN + 1];
 	char *lan_url, *proto_upnp, *proto_npmp, *secured;
@@ -3443,7 +3450,9 @@ start_upnp_locked(void)
 	    (lan_identity_status = miniupnpd_copy_nvram_value(
 		     "lan_netmask", lan_mask, sizeof(lan_mask))) != 0 ||
 	    (lan_identity_status = miniupnpd_copy_nvram_value(
-		     "lan_hwaddr", lan_hwaddr, sizeof(lan_hwaddr))) != 0) {
+		     "lan_hwaddr", lan_hwaddr, sizeof(lan_hwaddr))) != 0 ||
+	    (lan_identity_status = miniupnpd_copy_nvram_value(
+		     "lan_ifname", lan_ifname, sizeof(lan_ifname))) != 0) {
 		errno = lan_identity_status;
 		logmessage(LOGNAME,
 			   "miniupnpd start aborted: cannot read complete LAN identity (status=%d)",
@@ -3455,6 +3464,32 @@ start_upnp_locked(void)
 		logmessage(LOGNAME, "miniupnpd start aborted: invalid LAN IPv4 address or non-contiguous netmask");
 		errno = EINVAL;
 		return EINVAL;
+	}
+	lan_status = miniupnpd_lan_interface_check_live(lan_ifname, lan_addr);
+	if (lan_status != MINIUPNPD_LAN_INTERFACE_READY) {
+		switch (lan_status) {
+		case MINIUPNPD_LAN_INTERFACE_MISSING:
+			lan_identity_status = ENODEV;
+			break;
+		case MINIUPNPD_LAN_INTERFACE_DOWN:
+			lan_identity_status = ENETDOWN;
+			break;
+		case MINIUPNPD_LAN_INTERFACE_NO_IPV4:
+		case MINIUPNPD_LAN_INTERFACE_ADDRESS_MISMATCH:
+			lan_identity_status = EADDRNOTAVAIL;
+			break;
+		case MINIUPNPD_LAN_INTERFACE_UNAVAILABLE:
+			lan_identity_status = errno > 0 ? errno : EIO;
+			break;
+		default:
+			lan_identity_status = EINVAL;
+			break;
+		}
+		errno = lan_identity_status;
+		logmessage(LOGNAME,
+			   "miniupnpd start aborted: live LAN interface %s is not ready (status=%d, errno=%d)",
+			   lan_ifname, lan_status, lan_identity_status);
+		return lan_identity_status;
 	}
 	ip2class(lan_addr, lan_mask, lan_class, sizeof(lan_class));
 	memset(lan_mac, 0, sizeof(lan_mac));
@@ -3504,21 +3539,7 @@ start_upnp_locked(void)
 					       &retained_stage_path);
 		if (ret != 0) {
 			if (retained_stage_path) {
-				if (
-	{
-		enum miniupnpd_lan_interface_status lan_status;
-
-		lan_status = miniupnpd_lan_interface_check_live(
-			nvram_safe_get("lan_ifname"), nvram_safe_get("lan_ipaddr"));
-		if (lan_status != MINIUPNPD_LAN_INTERFACE_READY) {
-			syslog(LOG_ERR,
-			       "miniupnpd: refusing startup; LAN interface is not ready (status=%d)",
-			       (int)lan_status);
-			return;
-		}
-	}
-
-miniupnpd_config_file_remove(retained_stage_path) != 0)
+				if (miniupnpd_config_file_remove(retained_stage_path) != 0)
 					logmessage(LOGNAME,
 						   "cannot remove failed MiniUPnP staging file '%s' (errno=%d)",
 						   retained_stage_path, errno ? errno : EIO);

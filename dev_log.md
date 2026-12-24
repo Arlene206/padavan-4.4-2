@@ -1,3 +1,11 @@
+## 2026-12-25 04:57 CST (UTC+8) — Gate MiniUPnP startup on live LAN identity
+
+- Base SHA: `15aa0dbf5f2f339f43f68294c99491009340d715`; this commit contains the complete source/test/workflow slice.
+- Corrected the LAN readiness probe placement: snapshot `lan_ifname` together with the LAN IPv4 identity, verify the live interface is present, administratively UP, and owns the configured IPv4 address, then gate MiniUPnP config publication/startup. A failed probe now returns a fail-closed errno; failed config-stage cleanup is restored to its original cleanup-only behavior.
+- Repaired the strict GNU89 regression test declaration and the workflow path-filter list for the new policy header. Added a source contract requiring live interface and address checks to precede configuration publication.
+- Validation: not run locally in this connector-only session. Exact-head Actions on THIS COMMIT are the required validation; target firmware and hardware results are not assumed.
+- Next: inspect exact-head MiniUPnP, process-lifecycle, and XY-C1 Actions; triage the independent process-lifecycle checker mismatch.
+
 ## 2026-12-24 — Handoff contract literal and checkpoint-head correction
 
 - The AI handoff documentation contract run 51654931859 on f63fe284 failed on one literal requirement: the handoff must include the phrase `one atomic main commit`. The cross-session mandate expressed the rule but omitted the exact required wording.
