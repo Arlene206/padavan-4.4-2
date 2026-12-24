@@ -6,6 +6,8 @@ on:
       - ".github/workflows/rstats-stability.yml"
       - "trunk/user/rc/src/rstats.c"
       - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/process_presence_start_policy.h"
+      - "trunk/user/rc/src/tests/process_presence_start_policy.c"
       - "trunk/user/rc/src/rstats_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/rstats_lifecycle_lock.c"
       - "trunk/user/rc/src/rstats_file_policy.h"

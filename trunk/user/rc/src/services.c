@@ -3220,13 +3220,19 @@ start_rstats_enabled_unlocked(void)
 			return 0;
 		if (process_state == PROCESS_PRESENCE_UNKNOWN) {
 			start_errno = errno > 0 ? errno : EIO;
-			errno = start_errno;
-			logmessage(LOGNAME, "cannot verify rstats readiness (status=%d)",
-				   start_errno);
-			if (already_running)
-				return start_errno;
-			return optional_daemon_rollback_failed_start(
-				"rstats", -1, start_errno);
+			/* RStats publishes its PID-file identity after allocation.
+			 * A live process without that authority is transient only
+			 * when the probe reports EAGAIN; keep the bounded poll alive. */
+			if (!process_presence_start_retryable_unknown(process_state,
+								      start_errno)) {
+				errno = start_errno;
+				logmessage(LOGNAME, "cannot verify rstats readiness (status=%d)",
+					   start_errno);
+				if (already_running)
+					return start_errno;
+				return optional_daemon_rollback_failed_start(
+					"rstats", -1, start_errno);
+			}
 		}
 		if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
 			start_status = service_start_probe_wait("rstats", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
@@ -3425,13 +3431,18 @@ start_lltd_enabled_unlocked(void)
 			return 0;
 		if (process_state == PROCESS_PRESENCE_UNKNOWN) {
 			start_errno = errno > 0 ? errno : EIO;
-			errno = start_errno;
-			logmessage(LOGNAME, "cannot verify LLTD readiness (status=%d)",
-				   start_errno);
-			if (already_running)
-				return start_errno;
-			return optional_daemon_rollback_failed_start(
-				"lld2d", -1, start_errno);
+			/* lld2d double-forks before publishing its per-interface
+			 * PID-file identity. Retry only the transient EAGAIN state. */
+			if (!process_presence_start_retryable_unknown(process_state,
+								      start_errno)) {
+				errno = start_errno;
+				logmessage(LOGNAME, "cannot verify LLTD readiness (status=%d)",
+					   start_errno);
+				if (already_running)
+					return start_errno;
+				return optional_daemon_rollback_failed_start(
+					"lld2d", -1, start_errno);
+			}
 		}
 		if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
 			start_status = service_start_probe_wait("LLTD", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);

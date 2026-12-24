@@ -2867,6 +2867,7 @@ assert "if (already_running)" in lltd_start_impl
 assert "cannot verify LLTD readiness (status=%d)" in lltd_start_impl
 assert "existing LLTD daemon did not publish a valid PID identity" in lltd_start_impl
 assert "process_presence_start_postcondition(start_status, process_state)" in lltd_start_impl
+assert "process_presence_start_retryable_unknown(process_state, start_errno)" in compact_lltd_start_impl
 assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in lltd_start_impl
 assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in lltd_start_impl
 assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in lltd_start_impl
@@ -2951,6 +2952,7 @@ assert "if (start_status > 0)" not in rstats_start_impl
 assert rstats_start_impl.index("if (!already_running)") < rstats_start_impl.index('eval("/sbin/rstats")')
 assert "if (already_running)" in rstats_start_impl
 assert "process_presence_start_postcondition(start_status, process_state)" in rstats_start_impl
+assert "process_presence_start_retryable_unknown(process_state, start_errno)" in compact_rstats_start_impl
 assert "cannot verify rstats readiness" in rstats_start_impl
 
 

@@ -530,6 +530,7 @@ def check_rc_optional_daemon_enable_reads():
     assert compact_rstats_start_impl.index("if(!already_running){") < compact_rstats_start_impl.index('eval("/sbin/rstats")')
     assert compact_rstats_start_impl.index("service_start_probe_wait(") < compact_rstats_start_impl.index("process_pidfile_read_identity(")
     assert "process_presence_start_postcondition(start_status,process_state)" in compact_rstats_start_impl
+    assert "process_presence_start_retryable_unknown(process_state,start_errno)" in compact_rstats_start_impl
     assert "cannotverifyrstatsreadiness(status=%d)" in compact_rstats_start_impl
     assert "existing rstats daemon did not publish a valid PID identity" in rstats_start_impl
     assert 'optional_daemon_rollback_failed_start("rstats",-1,ETIMEDOUT)' in compact_rstats_start_impl
@@ -562,6 +563,7 @@ def check_rc_optional_daemon_enable_reads():
     assert "if(start_status>0)" not in compact_lltd_start_impl
     assert "if(!already_running)" in compact_lltd_start_impl
     assert "if(already_running)" in compact_lltd_start_impl
+    assert "process_presence_start_retryable_unknown(process_state,start_errno)" in compact_lltd_start_impl
     assert "cannotverifyLLTDreadiness(status=%d)" in compact_lltd_start_impl
     assert "existingLLTDdaemondidnotpublishavalidPIDidentity" in compact_lltd_start_impl
     assert compact_lltd_start_impl.index("service_start_probe_wait(") < compact_lltd_start_impl.index("process_pidfile_read_identity(")

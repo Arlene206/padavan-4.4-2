@@ -1,3 +1,10 @@
+## 2026-12-24 rolling-window rotation
+
+- [part-079.md](2026/12/part-079.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-23 — PCP PEER deletion hardening** through **2026-12-23 — Declare the iptables PEER sidecar before lifecycle hooks**; 83444 UTF-8 bytes; Git blob `4216b22b714d56bd1472fabf90cf6de64031f1f3`.
+- The pre-rotation root `dev_log.md` contained 119 dated records (source blob `13fca8c072d7b461bb0f95d5dc001c88b073edf6`). The oldest 100 complete records are archived verbatim; root retains the newest 19 plus this new record (20 total).
+
+| `docs/dev-log/2026/12/part-079.md` | 100 | 2026-12-23 — PCP PEER deletion hardening → 2026-12-23 — Declare the iptables PEER sidecar before lifecycle hooks | 83444 | `4216b22b714d56bd1472fabf90cf6de64031f1f3` |
+
 ## 2026-12-23 rolling-window rotation
 
 - [part-078.md](2026/12/part-078.md) — 105 complete records preserved verbatim in chronological order, from **2026-12-23 — Enforce mandatory protocol and internal port in PCP PEER** through **2026-12-23 — Use production redirect-query policy in MAP port harness**; 102799 UTF-8 bytes; Git blob `3199b976b17b6cc835b90bf5765de9749e28a704`.

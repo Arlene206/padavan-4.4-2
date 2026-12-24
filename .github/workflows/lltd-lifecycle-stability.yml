@@ -14,6 +14,7 @@ on:
       - "trunk/user/rc/src/lifecycle_lock_retry_policy.h"
       - "trunk/user/rc/src/process_pidfile.h"
       - "trunk/user/rc/src/process_presence_start_policy.h"
+      - "trunk/user/rc/src/tests/process_presence_start_policy.c"
       - "trunk/user/rc/src/optional_daemon_policy.h"
       - "trunk/user/shared/src/process_inventory.c"
       - "trunk/user/shared/src/process_inventory.h"

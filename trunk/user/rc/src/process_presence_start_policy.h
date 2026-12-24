@@ -55,6 +55,16 @@ process_presence_start_postcondition(int launcher_status,
 	return process_state == PROCESS_PRESENCE_RUNNING ? 0 : -1;
 }
 
+/* A same-name process may be alive before its PID-file authority is published.
+ * During a bounded startup probe, only UNKNOWN/EAGAIN is a retryable miss;
+ * other UNKNOWN results remain fatal and must never be treated as readiness. */
+static inline int
+process_presence_start_retryable_unknown(enum process_presence state,
+					 int state_errno)
+{
+	return state == PROCESS_PRESENCE_UNKNOWN && state_errno == EAGAIN;
+}
+
 /* A daemon is ready only after its PID-file identity and executable agree. */
 static inline int
 process_presence_start_pidfile_ready(enum process_presence pidfile_state,

@@ -53,6 +53,25 @@ test_pidfile_readiness_requires_a_verified_executable_identity(void)
 	assert(!process_presence_start_pidfile_ready((enum process_presence)9, 1));
 }
 
+static void
+test_only_pidfile_publication_eagain_is_retryable(void)
+{
+	assert(process_presence_start_retryable_unknown(
+		PROCESS_PRESENCE_UNKNOWN, EAGAIN));
+	assert(!process_presence_start_retryable_unknown(
+		PROCESS_PRESENCE_UNKNOWN, EIO));
+	assert(!process_presence_start_retryable_unknown(
+		PROCESS_PRESENCE_UNKNOWN, EACCES));
+	assert(!process_presence_start_retryable_unknown(
+		PROCESS_PRESENCE_UNKNOWN, 0));
+	assert(!process_presence_start_retryable_unknown(
+		PROCESS_PRESENCE_ABSENT, EAGAIN));
+	assert(!process_presence_start_retryable_unknown(
+		PROCESS_PRESENCE_RUNNING, EAGAIN));
+	assert(!process_presence_start_retryable_unknown(
+		(enum process_presence)9, EAGAIN));
+}
+
 int
 main(void)
 {
@@ -69,6 +88,7 @@ main(void)
 	assert(PROCESS_PRESENCE_START_PROBE_ATTEMPTS == 4);
 	test_detached_daemon_start_requires_confirmed_presence();
 	test_pidfile_readiness_requires_a_verified_executable_identity();
+	test_only_pidfile_publication_eagain_is_retryable();
 
 	test_start_status_preserves_launch_and_inventory_failures();
 
