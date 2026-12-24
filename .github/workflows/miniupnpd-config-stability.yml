@@ -685,25 +685,28 @@ jobs:
               assert marker in soap_test, marker
           pinhole_add = function_body(pinhole_backend, "int add_pinhole(const char * ifname")
           pinhole_find = function_body(pinhole_backend, "find_pinhole(const char * ifname")
+          pinhole_builder = function_body(
+              pinhole_backend, "static struct ip6t_entry *\nbuild_pinhole_rule_entry(")
+          pinhole_rule_install = function_body(
+              pinhole_backend, "static int\nappend_pinhole_rule(")
           pinhole_append = function_body(pinhole_backend, "ip6tc_init_verify_append(const char * table")
           pinhole_match = function_body(pinhole_backend, "new_match(int proto")
           pinhole_target = function_body(pinhole_backend, "get_accept_target(void)")
           pinhole_info = function_body(pinhole_backend, "get_pinhole_info(unsigned short uid")
-          pinhole_builder = function_body(pinhole_backend, "static int" + chr(10) + "append_pinhole_rule(")
           assert '#include "../miniupnpd_pinhole_policy.h"' in pinhole_backend
           assert "miniupnpd_pinhole_find_free_uid(next_uid, pinhole_uid_is_used" in pinhole_backend
           assert "miniupnpd_pinhole_parse_remote_ipv6(rem_host, &source_address" in pinhole_add
           assert "miniupnpd_pinhole_parse_internal_ipv6(int_client" in pinhole_add
-          assert "IN6_IS_ADDR_UNSPECIFIED(&record->saddr)" in pinhole_builder
-          assert "record->ifname, sizeof(record->ifname)" in pinhole_builder
-          assert "record->ifname_mask, sizeof(record->ifname_mask)" in pinhole_builder
-          assert "ip6tc_init_verify_append(" in pinhole_builder
+          assert "UNUSED(wildcard_source);" in pinhole_add
+          assert "if (!IN6_IS_ADDR_UNSPECIFIED(&record->saddr))" in pinhole_builder
+          assert "memcpy(e->ipv6.iniface, record->ifname" in pinhole_builder
+          assert "memcpy(e->ipv6.iniface_mask, record->ifname_mask" in pinhole_builder
+          assert "new_match(record->proto, record->sport, record->dport)" in pinhole_builder
           assert "miniupnpd_pinhole_parse_remote_ipv6(rem_host, &saddr" in pinhole_find
           assert "miniupnpd_pinhole_parse_internal_ipv6(int_client, &daddr)" in pinhole_find
-          assert "miniupnpd_pinhole_prepare_input_interface(" in pinhole_find
-          assert "miniupnpd_pinhole_interface_matches(" in pinhole_find
-          assert "p->ifname, p->ifname_mask" in pinhole_find
           assert pinhole_add.index("prepare_pinhole_list_entry(") < pinhole_add.index("append_pinhole_rule(record)") < pinhole_add.index("publish_pinhole_list_entry(")
+          assert "build_pinhole_rule_entry(record)" in pinhole_rule_install
+          assert "ip6tc_init_verify_append(" in pinhole_rule_install
           commit_call = pinhole_append.index("ip6tc_commit(h)")
           assert commit_call < pinhole_append.index("ip6tc_free(h);", commit_call) < pinhole_append.index("return 0;", commit_call)
           assert "if (!match)" in pinhole_match

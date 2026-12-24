@@ -1,3 +1,12 @@
+## 2026-12-24 — Make IPv6 pinhole firewall refresh transactional
+
+- Exact-head MiniUPnP configuration run `51487075528` (head `a9aa69aac7486a9cbf530022450f17107a002d7c`, job `159113452863`) failed in the embedded source contract at its stale assertion `if (!wildcard_source)`. The backend deliberately uses the parsed unspecified address as the sole wildcard representation; the checker now asserts that behavior and inspects the shared rule builder/installer rather than assuming inline construction in `add_pinhole()`.
+- Firewall refresh previously committed a chain flush and then committed each ACCEPT rule separately. A later allocation/append failure could leave the chain empty or partially restored; cleanup itself could also fail. Rule construction is now separate from installation, and refresh stages the flush plus every still-live rule in one libip6tc handle and commits once. Any pre-commit failure frees the uncommitted handle, preserving the previously installed kernel rules and the primary errno.
+- Added a GNU89 ASan/UBSan mock-backend regression for successful one-commit publication, expiry filtering, clock/open/chain/flush/build/append/commit failures, old-rule preservation and errno propagation. Source contracts now explicitly locate helper definitions rather than earlier callsites.
+- Base main SHA: `15a74a653f4289c5660264b2704af7ff17ca0406`. Source/test/workflow/log/handoff are committed together in this atomic checkpoint. Exact-SHA Actions: PENDING at commit creation. No MIPS firmware or live-router validation was run.
+
+---
+
 ## 2026-12-24 — Make workflow pinhole helper lookup independent of escape processing
 
 - The shared-builder source assertion in the inline workflow had an over-escaped newline in its Python signature string. Replaced the escape-dependent marker with an explicit `chr(10)` concatenation so the extractor targets the actual C definition deterministically.

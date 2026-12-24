@@ -117,19 +117,33 @@ assert "memcpy(p->ifname_mask, ifname_mask, sizeof(p->ifname_mask));" in PREPARE
 SHUTDOWN_BODY = function_body(BACKEND_TEXT, "shutdown_iptpinhole(void)")
 assert "miniupnpd_pinhole_release_entry(p);" in " ".join(SHUTDOWN_BODY.split())
 
-APPEND_BODY = function_body(BACKEND_TEXT, "static int\nappend_pinhole_rule(")
+BUILD_BODY = function_body(
+    BACKEND_TEXT, "static struct ip6t_entry *\nbuild_pinhole_rule_entry(")
+BUILD_COMPACT = " ".join(BUILD_BODY.split())
+assert "record->ifname, sizeof(record->ifname)" in BUILD_COMPACT
+assert "record->ifname_mask, sizeof(record->ifname_mask)" in BUILD_COMPACT
+assert "record->sport, record->dport" in BUILD_COMPACT
+assert "IN6_IS_ADDR_UNSPECIFIED(&record->saddr)" in BUILD_COMPACT
+
+APPEND_BODY = function_body(
+    BACKEND_TEXT, "static int\nappend_pinhole_rule(")
 APPEND_COMPACT = " ".join(APPEND_BODY.split())
-assert "record->ifname, sizeof(record->ifname)" in APPEND_COMPACT
-assert "record->ifname_mask, sizeof(record->ifname_mask)" in APPEND_COMPACT
-assert "record->sport, record->dport" in APPEND_COMPACT
+assert "build_pinhole_rule_entry(record)" in APPEND_COMPACT
 assert "ip6tc_init_verify_append(" in APPEND_COMPACT
 
-REFRESH_BODY = function_body(BACKEND_TEXT, "refresh_iptpinhole(void)")
+REFRESH_BODY = function_body(BACKEND_TEXT, "int refresh_iptpinhole(void)")
 REFRESH_COMPACT = " ".join(REFRESH_BODY.split())
-assert REFRESH_COMPACT.index("miniupnpd_lease_time_to_uint(") < REFRESH_COMPACT.index("flush_pinhole_chain()")
+assert REFRESH_COMPACT.index("miniupnpd_lease_time_to_uint(") < REFRESH_COMPACT.index(
+    'ip6tc_init("filter")')
+assert REFRESH_COMPACT.index("ip6tc_is_chain(") < REFRESH_COMPACT.index(
+    "ip6tc_flush_entries(") < REFRESH_COMPACT.index("for (p =")
 assert "p->timestamp > 0 && p->timestamp <= current_time" in REFRESH_COMPACT
-assert "append_pinhole_rule(p)" in REFRESH_COMPACT
-assert "failed to clear partial IPv6 pinhole firewall rebuild" in REFRESH_COMPACT
+assert REFRESH_COMPACT.index("build_pinhole_rule_entry(p)") < REFRESH_COMPACT.index(
+    "ip6tc_append_entry(") < REFRESH_COMPACT.index("ip6tc_commit(h)")
+assert REFRESH_COMPACT.count("ip6tc_commit(h)") == 1
+assert "flush_pinhole_chain()" not in REFRESH_COMPACT
+assert "append_pinhole_rule(p)" not in REFRESH_COMPACT
+assert "ip6tc_free(h)" in REFRESH_COMPACT
 
 DAEMON_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c").read_text()
 DAEMON_COMPACT = " ".join(DAEMON_TEXT.split())
@@ -551,6 +565,19 @@ def main():
             cwd=ROOT, check=True,
         )
         subprocess.run([str(cleanup_binary)], cwd=ROOT, env=env, check=True)
+        refresh_cfile = Path(temp) / "refresh_transaction.c"
+        refresh_binary = Path(temp) / "refresh_transaction"
+        refresh_cfile.write_text(REFRESH_C)
+        subprocess.run(
+            [os.environ.get("CC", "cc"), "-std=gnu89", "-Wall", "-Wextra",
+             "-Werror", "-fsanitize=address,undefined",
+             "-fno-omit-frame-pointer", "-I",
+             str(ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"),
+             str(refresh_cfile), "-o", str(refresh_binary)],
+            cwd=ROOT, check=True,
+        )
+        subprocess.run([str(refresh_binary)], cwd=ROOT, env=env, check=True)
+
 
 CLEANUP_C = r"""
 #include <assert.h>
@@ -761,6 +788,272 @@ int main(void)
 }
 """
 
+
+
+
+REFRESH_C = r"""
+#include <assert.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <syslog.h>
+#include <time.h>
+#include "miniupnpd_lease_time_policy.h"
+
+struct pinhole_t {
+    unsigned short uid;
+    unsigned int timestamp;
+    struct { struct pinhole_t *le_next; } entries;
+};
+static struct { struct pinhole_t *lh_first; } pinhole_list;
+static struct pinhole_t permanent, active, expired;
+struct ip6t_entry { unsigned short uid; };
+struct fake_handle { int staged_count; };
+#define IP6TC_HANDLE struct fake_handle *
+static const char *miniupnpd_v6_filter_chain = "upnp";
+static time_t fake_now;
+static int fail_time, fail_init, missing_chain, fail_flush;
+static unsigned short fail_build_uid;
+static int fail_append_call, fail_commit;
+static int kernel_rule_count;
+static int init_calls, free_calls, chain_calls, flush_calls;
+static int build_calls, append_calls, commit_calls;
+static int append_saw_old_kernel;
+
+time_t time(time_t *value)
+{
+    if (fail_time) {
+        errno = EIO;
+        return (time_t)-1;
+    }
+    if (value)
+        *value = fake_now;
+    return fake_now;
+}
+
+void syslog(int priority, const char *format, ...)
+{
+    (void)priority;
+    (void)format;
+}
+
+static IP6TC_HANDLE ip6tc_init(const char *table)
+{
+    struct fake_handle *handle;
+    assert(strcmp(table, "filter") == 0);
+    ++init_calls;
+    if (fail_init) {
+        errno = EMFILE;
+        return NULL;
+    }
+    handle = calloc(1, sizeof(*handle));
+    assert(handle != NULL);
+    handle->staged_count = kernel_rule_count;
+    return handle;
+}
+
+static int ip6tc_is_chain(const char *chain, IP6TC_HANDLE handle)
+{
+    assert(handle != NULL);
+    assert(strcmp(chain, miniupnpd_v6_filter_chain) == 0);
+    ++chain_calls;
+    if (missing_chain) {
+        errno = ENOENT;
+        return 0;
+    }
+    return 1;
+}
+
+static int ip6tc_flush_entries(const char *chain, IP6TC_HANDLE handle)
+{
+    assert(handle != NULL);
+    assert(strcmp(chain, miniupnpd_v6_filter_chain) == 0);
+    ++flush_calls;
+    if (fail_flush) {
+        errno = EACCES;
+        return 0;
+    }
+    handle->staged_count = 0;
+    return 1;
+}
+
+static struct ip6t_entry *build_pinhole_rule_entry(const struct pinhole_t *record)
+{
+    struct ip6t_entry *entry;
+    ++build_calls;
+    if (record->uid == fail_build_uid) {
+        errno = ENOMEM;
+        return NULL;
+    }
+    entry = calloc(1, sizeof(*entry));
+    assert(entry != NULL);
+    entry->uid = record->uid;
+    return entry;
+}
+
+static int ip6tc_append_entry(const char *chain, const struct ip6t_entry *entry,
+                              IP6TC_HANDLE handle)
+{
+    assert(handle != NULL);
+    assert(strcmp(chain, miniupnpd_v6_filter_chain) == 0);
+    assert(entry != NULL);
+    ++append_calls;
+    if (kernel_rule_count == 3)
+        append_saw_old_kernel = 1;
+    if (fail_append_call == append_calls) {
+        errno = ENOSPC;
+        return 0;
+    }
+    ++handle->staged_count;
+    return 1;
+}
+
+static int ip6tc_commit(IP6TC_HANDLE handle)
+{
+    assert(handle != NULL);
+    ++commit_calls;
+    if (fail_commit) {
+        errno = EBUSY;
+        return 0;
+    }
+    kernel_rule_count = handle->staged_count;
+    return 1;
+}
+
+static void ip6tc_free(IP6TC_HANDLE handle)
+{
+    ++free_calls;
+    free(handle);
+}
+
+int refresh_iptpinhole(void)
+""" + REFRESH_BODY + r"""
+
+static void reset(void)
+{
+    memset(&permanent, 0, sizeof(permanent));
+    memset(&active, 0, sizeof(active));
+    memset(&expired, 0, sizeof(expired));
+    permanent.uid = 7;
+    permanent.timestamp = 0;
+    permanent.entries.le_next = &active;
+    active.uid = 11;
+    active.timestamp = 200;
+    active.entries.le_next = &expired;
+    expired.uid = 22;
+    expired.timestamp = 50;
+    pinhole_list.lh_first = &permanent;
+    fake_now = 100;
+    fail_time = fail_init = missing_chain = fail_flush = 0;
+    fail_build_uid = 0;
+    fail_append_call = fail_commit = 0;
+    kernel_rule_count = 3;
+    init_calls = free_calls = chain_calls = flush_calls = 0;
+    build_calls = append_calls = commit_calls = 0;
+    append_saw_old_kernel = 0;
+    errno = 0;
+}
+
+static void assert_failure_preserved_old_rules(int expected_errno)
+{
+    assert(kernel_rule_count == 3);
+    assert(commit_calls == 0 || fail_commit);
+    assert(errno == expected_errno);
+}
+
+static void test_success_is_one_transaction(void)
+{
+    reset();
+    assert(refresh_iptpinhole() == 0);
+    assert(kernel_rule_count == 2);
+    assert(init_calls == 1 && chain_calls == 1 && flush_calls == 1);
+    assert(build_calls == 2 && append_calls == 2);
+    assert(commit_calls == 1 && free_calls == 1);
+    assert(append_saw_old_kernel);
+}
+
+static void test_clock_failure_does_not_open_table(void)
+{
+    reset();
+    fail_time = 1;
+    assert(refresh_iptpinhole() == -1);
+    assert(errno == ERANGE);
+    assert(init_calls == 0 && commit_calls == 0 && free_calls == 0);
+    assert(kernel_rule_count == 3);
+}
+
+static void test_table_open_failure_preserves_rules(void)
+{
+    reset();
+    fail_init = 1;
+    assert(refresh_iptpinhole() == -1);
+    assert(errno == EMFILE);
+    assert(init_calls == 1 && free_calls == 0 && commit_calls == 0);
+    assert(kernel_rule_count == 3);
+}
+
+static void test_missing_chain_preserves_rules(void)
+{
+    reset();
+    missing_chain = 1;
+    assert(refresh_iptpinhole() == -1);
+    assert_failure_preserved_old_rules(ENOENT);
+    assert(chain_calls == 1 && flush_calls == 0 && free_calls == 1);
+}
+
+static void test_flush_failure_preserves_rules(void)
+{
+    reset();
+    fail_flush = 1;
+    assert(refresh_iptpinhole() == -1);
+    assert_failure_preserved_old_rules(EACCES);
+    assert(flush_calls == 1 && append_calls == 0 && free_calls == 1);
+}
+
+static void test_build_failure_discards_staged_flush_and_rules(void)
+{
+    reset();
+    fail_build_uid = active.uid;
+    assert(refresh_iptpinhole() == -1);
+    assert_failure_preserved_old_rules(ENOMEM);
+    assert(build_calls == 2 && append_calls == 1 && free_calls == 1);
+}
+
+static void test_append_failure_discards_staged_flush_and_rules(void)
+{
+    reset();
+    fail_append_call = 2;
+    assert(refresh_iptpinhole() == -1);
+    assert_failure_preserved_old_rules(ENOSPC);
+    assert(append_calls == 2 && commit_calls == 0 && free_calls == 1);
+}
+
+static void test_commit_failure_preserves_old_rules_and_errno(void)
+{
+    reset();
+    fail_commit = 1;
+    assert(refresh_iptpinhole() == -1);
+    assert_failure_preserved_old_rules(EBUSY);
+    assert(append_calls == 2 && commit_calls == 1 && free_calls == 1);
+}
+
+int main(void)
+{
+    test_success_is_one_transaction();
+    test_clock_failure_does_not_open_table();
+    test_table_open_failure_preserves_rules();
+    test_missing_chain_preserves_rules();
+    test_flush_failure_preserves_rules();
+    test_build_failure_discards_staged_flush_and_rules();
+    test_append_failure_discards_staged_flush_and_rules();
+    test_commit_failure_preserves_old_rules_and_errno();
+    puts("MiniUPnP IPv6 pinhole firewall refresh transaction regression: PASS");
+    return 0;
+}
+"""
 
 
 if __name__ == "__main__":

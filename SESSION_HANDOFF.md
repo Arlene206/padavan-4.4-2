@@ -15,36 +15,38 @@ For each logical task, create all changed blobs, one complete Git tree, and one 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main checkpoint: `f5b5d75c35b1abde689515c0ab0e1feba85e6d11`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- Latest main commit: `f5b5d75c35b1abde689515c0ab0e1feba85e6d11` — fix(miniupnpd): retry failed IPv6 pinhole cleanup.
-- Exact-SHA Actions at checkpoint: 802.1x event-loop, descriptor and RADIUS safety: in_progress (run 51483709379); MiniUPnP options parser whitespace and pointer safety: in_progress (run 51483709494); miniupnpd event subscription resource stability regression: completed/success (run 51483709512); miniupnpd atomic configuration publication regression: in_progress (run 51483709381); XY-C1 Firmware Validation: in_progress (run 51483709429); Process lifecycle inventory - f5b5d75c35b1abde689515c0ab0e1feba85e6d11: in_progress (run 51483709401); HTTPD Authentication and Security Regression: in_progress (run 51483709413); MiniUPnP NFQUEUE SSDP packet framing regression: completed/success (run 51483709570); MiniUPnP network and lease text input safety: in_progress (run 51483709373); MiniUPnP SSDP M-SEARCH header bounds regression: completed/success (run 51483709897); miniupnpd HTTP request framing stability regression: completed/success (run 51483709442); MiniUPnP UDP datagram receive framing regression: in_progress (run 51483709404); NVRAM transaction boundary audit: in_progress (run 51483709415); AI handoff documentation contract: completed/success (run 51483709462); miniupnpd event callback URL and buffer bounds regression: completed/success (run 51483709572); MiniUPnP select descriptor bounds regression: completed/success (run 51483709340)
-- Source work in the current stream includes PCP PEER FlowP rollback and validation, PCP MAP refresh rollback, WAN-state rejection on PCP MAP, and IPv6 pinhole expiry/unsupported-enumeration hardening. Re-read the current source before assuming any older implementation details remain unchanged.
+- Parent main SHA before this atomic checkpoint: `15a74a653f4289c5660264b2704af7ff17ca0406`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; never update).
+- Parent main commit: `15a74a653f4289c5660264b2704af7ff17ca0406` — test(miniupnpd): correct pinhole helper locator escape.
+- This checkpoint stages IPv6 pinhole firewall refresh as one libip6tc transaction, adds a fault-injected runtime regression, and aligns the embedded workflow contract with the production helper split. Fetch live `main` to resolve the resulting commit SHA.
+- Exact-head Actions on parent `15a74a653f4289c5660264b2704af7ff17ca0406`: MiniUPnP configuration run `51487075528` failed in its embedded source-contract step (job `159113452863`, Python assertion line 264: stale `if (!wildcard_source)` expectation); the dedicated pinhole API regression and preceding steps passed. Other observed push runs included AI handoff, process, network/lease, SSDP and HTTPD workflows; re-query on this checkpoint SHA.
+- The firewall-rebuild signal path restores in-memory IPv6 pinholes even when the IPv4 lease file is absent. This checkpoint makes the replacement rule-set transactional. Router/firewall runtime validation remains NOT RUN.
 
 ## Active task
 
-Continue PCP MAP correctness review after the recent WAN-state guard and refresh-rollback changes. Validate that WAN-state detection is fail-closed but does not incorrectly block supported local/NAT configurations; inspect the actual WAN state API and test coverage rather than relying on function-name assumptions. Then audit refresh rollback and PCP deletion behavior for stale mappings, errno preservation, and unsupported backend operations. Work on other independent defects while Actions are pending.
+Complete and validate the IPv6 pinhole firewall refresh transaction. The implementation stages the dedicated `upnp` IPv6 filter-chain flush and every unexpired registry rule in one libip6tc handle, then commits once. A build/append/commit failure must discard the uncommitted handle, preserve the previously installed kernel rule set and return the primary errno.
+
+After exact-head MiniUPnP configuration Actions finish, diagnose any failure from its exact job log. If the slice passes, resume the global roadmap's P1 RC/PID 1 startup-result propagation work at the unchecked `setsid()` prerequisite. PENDING independent workflows do not block other work.
 
 ## Regression and verification entry points
 
-- `scripts/test_miniupnpd_pcp_map_nat_port.py`
-- `scripts/test_miniupnpd_pcp_map_delete.py`
-- `scripts/test_miniupnpd_pcp_map_firewall.py`
-- `scripts/test_miniupnpd_pcp_peer_endpoint.py`
-- `scripts/test_miniupnpd_pinhole_api.py`
-- `scripts/check_miniupnpd_pcp_peer_conntrack.py`
-- `scripts/check_miniupnpd_iptcrdr_peer_delete.py`
-- `scripts/check_ai_handoff_docs.py`
+- `scripts/test_miniupnpd_pinhole_api.py` — API/expiry regressions plus transactional firewall-refresh fault injection.
+- `.github/workflows/miniupnpd-config-stability.yml` — exact-head MiniUPnP configuration regression and embedded source contract.
+- `scripts/check_ai_handoff_docs.py` — handoff contract.
+- Next subsystem after this slice: `trunk/user/rc/src/init.c` / PID 1 startup result propagation; trace unchecked `setsid()` through callers and preserve first-error semantics.
 
 ## Verification boundary
 
-- Always query GitHub Actions for the exact commit SHA being evaluated. Parent, branch-latest, and unrelated run results do not prove the current commit.
-- If a run is PENDING, continue independent work. If it FAILS, inspect the exact failing job logs, fix the root cause, and commit the correction.
-- Do not claim a host test passed unless it was run. Do not claim physical-router or firmware-install validation unless actually performed; none is recorded at this checkpoint.
+- Use only push-triggered Actions attached to the exact current `main` SHA. Parent or unrelated runs do not validate this commit.
+- A failed run must be investigated from its exact job log. PENDING/queued workflows do not block independent safe work.
+- The new transactional harness is intended for GNU89 with ASan/UBSan; do not claim it passed until the exact Actions step completes.
+- No MIPS firmware build/TRX artifact or live-router/firewall restart validation is claimed for this checkpoint.
 
 ## Exact first action for the next GPT
 
-Fetch `refs/heads/main` and confirm it still equals `f5b5d75c35b1abde689515c0ab0e1feba85e6d11`. Read the diff of that exact head against its parent, then query Actions for that exact SHA. Inspect the PCP MAP WAN guard, its tests, and its relationship to WAN-state reporting in this firmware. Fix a demonstrated false-positive/false-negative or missing test; do not re-audit unrelated completed tasks.
+Fetch `refs/heads/main`, record the exact SHA, and query its push-triggered Actions. Inspect `miniupnpd-config-regression` first; if it fails, read the exact job log and fix that step. On PASS, resume the roadmap's P1 PID 1 startup-result propagation slice at the unchecked `setsid()` prerequisite; do not repeat the pinhole/PCP audits.
+
+---
 
 ## Mandatory handoff checkpoint
 
