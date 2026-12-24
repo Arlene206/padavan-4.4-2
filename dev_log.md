@@ -727,3 +727,9 @@
 - Exact-SHA MiniUPnP workflow run `51502280551` failed at the production PCP MAP deletion harness. The expanded production `DeletePCPMap()` function called the shared `pcp_map_protocol_name()` helper, but the standalone test translation unit extracted only `CheckExternalAddress()` and `DeletePCPMap()`, leaving an implicit declaration under `-Werror`.
 - The production path compiled in the full firmware source; the defect was the test assembly dependency. Added extraction of the exact helper declaration to the test's generated C translation unit before `DeletePCPMap()`.
 - The harness fix is awaiting the next exact-SHA Actions run.
+
+
+## 2026-12-23 — Normalize PCP delete harness helper signature escape
+
+- Static inspection immediately after the previous checkpoint found that the generated Python source still held two literal backslashes before the helper declaration's `n`, so Python would search for a literal backslash instead of a line break. Corrected the script to use one Python `\n` escape, matching the already-correct PCP MAP firewall test harness.
+- This is an extraction-string correction only; the production formatter and deletion branches are unchanged. Await exact-SHA Actions for confirmation.

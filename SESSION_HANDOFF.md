@@ -439,3 +439,7 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 ### PCP MAP deletion harness dependency (2026-12-23)
 - Follow-up Actions for SHA `369623a2ace17f54135f6bf08701458256ccdd77`, run `51502280551`, failed in the `PCP MAP idempotent deletion integration` step because the generated standalone C harness did not include the newly shared `pcp_map_protocol_name()` helper. Compile errors were an implicit declaration and consequent `%s` format-type warnings. Production behavior was not executed.
 - This checkpoint adds that helper to the harness extraction list. Confirm the latest exact-SHA run before treating PCP MAP deletion coverage as passing.
+
+
+### Final helper-extractor escape correction
+- The previous test commit still had a double backslash in the Python helper extraction string. This checkpoint normalizes it to a single `\n` escape, so the helper signature passed to `extract_function()` contains a real newline between return type and function name. Confirm via exact-SHA CI.

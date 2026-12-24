@@ -751,7 +751,7 @@ def assert_firewall_delete_log_port_is_initialized() -> None:
 def main() -> None:
     production = "\n\n".join(
         (
-            extract_function("static const char *\\npcp_map_protocol_name("),
+            extract_function("static const char *\npcp_map_protocol_name("),
             extract_function("static int CheckExternalAddress("),
             extract_function("static void DeletePCPMap("),
         )
