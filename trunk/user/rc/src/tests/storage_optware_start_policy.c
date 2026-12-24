@@ -1,6 +1,8 @@
 #include <assert.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "storage_optware_start_policy.h"
@@ -49,6 +51,61 @@ test_reaped_worker_does_not_authorize_retiring_live_group(void)
 						 STORAGE_OPTWARE_STOP_UNKNOWN, 0) == -1);
 }
 
+/*
+ * PID 1 may reap the direct Optware worker while a daemonized hook remains.
+ * Linux keeps the original PGID addressable until its last member exits, so
+ * the stored worker PID remains the only handle shutdown has for that group.
+ */
+static void
+test_kernel_keeps_group_addressable_after_leader_reap(void)
+{
+	int ready_pipe[2];
+	pid_t worker, waited;
+	int child_status;
+	char ready = 0;
+	ssize_t bytes_read;
+	int group_present, group_kill_status;
+
+	assert(pipe(ready_pipe) == 0);
+	worker = fork();
+	assert(worker >= 0);
+	if (worker == 0) {
+		pid_t descendant;
+
+		close(ready_pipe[0]);
+		if (setpgid(0, 0) != 0)
+			_exit(101);
+		descendant = fork();
+		if (descendant < 0)
+			_exit(102);
+		if (descendant == 0) {
+			close(ready_pipe[1]);
+			for (;;)
+				pause();
+		}
+		ready = 'R';
+		if (write(ready_pipe[1], &ready, sizeof(ready)) !=
+		    (ssize_t)sizeof(ready))
+			_exit(103);
+		close(ready_pipe[1]);
+		_exit(0);
+	}
+
+	close(ready_pipe[1]);
+	bytes_read = read(ready_pipe[0], &ready, sizeof(ready));
+	close(ready_pipe[0]);
+	waited = waitpid(worker, &child_status, 0);
+	errno = 0;
+	group_present = (kill(-worker, 0) == 0);
+	group_kill_status = group_present ? kill(-worker, SIGKILL) : -1;
+
+	assert(bytes_read == (ssize_t)sizeof(ready) && ready == 'R');
+	assert(waited == worker && WIFEXITED(child_status) &&
+	       WEXITSTATUS(child_status) == 0);
+	assert(group_present);
+	assert(group_kill_status == 0);
+}
+
 static void
 test_shared_alarm_never_postpones_an_earlier_deadline(void)
 {
@@ -83,6 +140,7 @@ main(void)
 	test_result_pipe_descriptors_are_nonblocking_and_cloexec();
 	test_result_pipe_configuration_rejects_invalid_descriptors();
 	test_reaped_worker_does_not_authorize_retiring_live_group();
+	test_kernel_keeps_group_addressable_after_leader_reap();
 	test_shared_alarm_never_postpones_an_earlier_deadline();
 	test_result_pipe_read_errors_preserve_worker_ownership();
 	assert(storage_optware_start_decode_result(-1, 0) ==
