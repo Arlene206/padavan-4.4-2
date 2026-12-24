@@ -23,6 +23,13 @@ assert 'freopen("/dev/null", "r", stdin)' in daemon
 assert 'freopen("/dev/null", "w", stdout)' in daemon
 assert 'freopen("/dev/null", "w", stderr)' in daemon
 assert "skipd_daemon_child_fail" in daemon
+assert '#include "skipd_pidfile_policy.h"' in daemon
+assert "int\nskipd_daemonize_ready(const char *path)" in daemon
+ready_function = daemon.split("int\nskipd_daemonize_ready(const char *path)", 1)[1]
+assert ready_function.count(
+    "skipd_pidfile_remove_if_owned(path, getpid())"
+) == 2
+assert "skipd_daemonize_ready(server->pid_path)" in main
 assert "skipd_daemon_send_message(daemon_handshake_fd, -1" in daemon
 assert "ev_loop_fork(EV_A);" in main
 assert main.index("ev_loop_fork(EV_A);") < main.index("skipd_daemonize_ready()")

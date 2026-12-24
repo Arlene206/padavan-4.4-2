@@ -13,6 +13,7 @@
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include "daemonize_ready_policy.h"
+#include "skipd_pidfile_policy.h"
 
 static int daemon_handshake_fd = -1;
 
@@ -297,7 +298,7 @@ skipd_daemonize(char *path)
 }
 
 int
-skipd_daemonize_ready(void)
+skipd_daemonize_ready(const char *path)
 {
 #ifdef __MINGW32__
     return 0;
@@ -315,6 +316,7 @@ skipd_daemonize_ready(void)
     if (skipd_daemon_send_message(fd, 0, 0, send) != 0) {
         int saved_error = errno ? errno : EIO;
         close(fd);
+        (void)skipd_pidfile_remove_if_owned(path, getpid());
         errno = saved_error;
         return -1;
     }
@@ -324,6 +326,7 @@ skipd_daemonize_ready(void)
         int saved_error = message_status == -1 && message_error > 0
             ? message_error : (errno ? errno : EPROTO);
         close(fd);
+        (void)skipd_pidfile_remove_if_owned(path, getpid());
         errno = saved_error;
         return -1;
     }

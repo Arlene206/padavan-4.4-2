@@ -32,7 +32,7 @@
 #include "skipd_pidfile_policy.h"
 
 int skipd_daemonize(char *path);
-int skipd_daemonize_ready(void);
+int skipd_daemonize_ready(const char *path);
 
 char *global_magic = MAGIC;
 skipd_server *global_server;
@@ -365,7 +365,7 @@ int main(int argc, char **argv)
 
         /* Reinitialize inherited libev state before acknowledging readiness. */
         ev_loop_fork(EV_A);
-        if (skipd_daemonize_ready() != 0)
+        if (skipd_daemonize_ready(server->pid_path) != 0)
             goto daemon_startup_failed;
     }
 
