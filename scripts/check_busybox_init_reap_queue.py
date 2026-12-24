@@ -311,7 +311,7 @@ assert "return child_pid > 0 ? child_pid : (pid_t)0;" in DELAYED_KILL_POLICY
 assert "timer_child_pid == reaped_pid" in DELAYED_KILL_POLICY
 flush = section(
     SOURCE,
-    "static void flush_pending_reaped_children(void)",
+    "static void flush_pending_reaped_children(void)\n{",
     "static void check_delayed_wait_signals(void);",
 )
 assert SOURCE.index("static void pause_and_low_level_reboot(unsigned magic) NORETURN;") < SOURCE.index(
