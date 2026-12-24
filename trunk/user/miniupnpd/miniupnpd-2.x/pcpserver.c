@@ -620,6 +620,20 @@ static int processPCPAnnounce(void *options, int options_length,
 }
 
 
+/* Successful ANNOUNCE responses contain only the common header. On error,
+ * preserve the entire request (including every option) as required by RFC 6887. */
+static int miniupnpd_pcp_response_length(int request_length,
+                                         const pcp_info_t *pcp_msg_info)
+{
+	if (pcp_msg_info->opcode == PCP_OPCODE_ANNOUNCE &&
+	    pcp_msg_info->result_code == PCP_SUCCESS)
+		return PCP_COMMON_RESPONSE_SIZE;
+	if (request_length < PCP_COMMON_RESPONSE_SIZE)
+		return PCP_COMMON_RESPONSE_SIZE;
+	return (request_length + 3) & ~3;
+}
+
+
 /* CheckExternalAddress()
  * Check that suggested external address in request match a real external
  * IP address.
@@ -1782,10 +1796,7 @@ int ProcessIncomingPCPPacket(int s, unsigned char *buff, int len,
 
 		createPCPResponse(buff, &pcp_msg_info);
 
-		if(len < PCP_MIN_LEN)
-			len = PCP_MIN_LEN;
-		else
-			len = (len + 3) & ~3;	/* round up resp. length to multiple of 4 */
+		len = miniupnpd_pcp_response_length(len, &pcp_msg_info);
 		len = sendto_or_schedule2(s, buff, len, 0, senderaddr,
 		           (senderaddr->sa_family == AF_INET) ?
 		                  sizeof(struct sockaddr_in) :

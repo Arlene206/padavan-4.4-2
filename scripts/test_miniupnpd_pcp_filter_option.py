@@ -91,12 +91,14 @@ def main() -> None:
     parser = extract_function(source, "static int parsePCPOption(")
     options = extract_function(source, "static void parsePCPOptions(")
     announce = extract_function(source, "static int processPCPAnnounce(")
+    response_length = extract_function(source, "static int miniupnpd_pcp_response_length(")
     validation = extract_function(source, "static int ValidatePCPMsg(")
+    assert "len = miniupnpd_pcp_response_length(len, &pcp_msg_info);" in source
     validation_compact = " ".join(validation.split())
     assert ("miniupnpd_pcp_prefer_failure_invalid(pcp_msg_info->lifetime, "
             "pcp_msg_info->ext_port)") in validation_compact
     assert "pcp_msg_info->result_code = PCP_ERR_MALFORMED_OPTION;" in validation_compact
-    harness = C_PRELUDE + "\n" + parser + "\n" + options + "\n" + announce + r"""
+    harness = C_PRELUDE + "\n" + parser + "\n" + options + "\n" + announce + "\n" + response_length + r"""
 
 static void initialize_filter(uint8_t *option)
 {
@@ -104,6 +106,37 @@ static void initialize_filter(uint8_t *option)
     option[0] = PCP_OPTION_FILTER;
     option[2] = 0;
     option[3] = PCP_FILTER_OPTION_SIZE - PCP_OPTION_HDR_SIZE;
+}
+
+static void test_announce_success_response_omits_ignored_options(void)
+{
+    pcp_info_t info = {0};
+
+    info.opcode = PCP_OPCODE_ANNOUNCE;
+    info.result_code = PCP_SUCCESS;
+    assert(miniupnpd_pcp_response_length(28, &info) ==
+           PCP_COMMON_RESPONSE_SIZE);
+}
+
+static void test_announce_error_response_preserves_request_options(void)
+{
+    pcp_info_t info = {0};
+
+    info.opcode = PCP_OPCODE_ANNOUNCE;
+    info.result_code = PCP_ERR_UNSUPP_OPTION;
+    assert(miniupnpd_pcp_response_length(28, &info) == 28);
+}
+
+static void test_non_announce_response_length_is_unchanged(void)
+{
+    pcp_info_t info = {0};
+
+    info.opcode = PCP_OPCODE_MAP;
+    info.result_code = PCP_SUCCESS;
+    assert(miniupnpd_pcp_response_length(28, &info) == 28);
+    assert(miniupnpd_pcp_response_length(20, &info) ==
+           PCP_COMMON_RESPONSE_SIZE);
+    assert(miniupnpd_pcp_response_length(25, &info) == 28);
 }
 
 static void test_announce_accepts_matching_client_address_and_ignores_lifetime(void)
@@ -454,6 +487,9 @@ static void test_filter_is_malformed_for_map_deletion(void)
 
 int main(void)
 {
+    test_announce_success_response_omits_ignored_options();
+    test_announce_error_response_preserves_request_options();
+    test_non_announce_response_length_is_unchanged();
     test_announce_accepts_matching_client_address_and_ignores_lifetime();
     test_announce_rejects_client_address_mismatch();
     test_announce_processes_future_optional_options();
@@ -474,7 +510,7 @@ int main(void)
     test_filter_wrong_opcode_is_malformed();
     test_filter_is_malformed_for_map_deletion();
     test_filter_bad_length_is_malformed();
-    puts("MiniUPnP PCP FILTER and PREFER_FAILURE option regression: PASS");
+    puts("MiniUPnP PCP option and ANNOUNCE regression: PASS");
     return 0;
 }
 """

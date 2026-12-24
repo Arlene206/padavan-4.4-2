@@ -1,3 +1,12 @@
+## 2026-12-23 — Omit ignored options from successful PCP ANNOUNCE responses
+
+- RFC 6887 §7.3 requires success responses to include processed options and omit unprocessed options; error responses return all options. ANNOUNCE currently has no defined options, so unknown optional options are parsed and ignored, not processed. The shared response path previously echoed the entire request buffer on success, incorrectly reflecting ignored options back to the client.
+- Added a response-length selector: successful ANNOUNCE responses contain only the 24-byte common header, while ANNOUNCE errors preserve the entire request and other opcodes retain existing length handling. Added focused checks for both branches, short malformed requests, and unchanged MAP response lengths.
+- RFC: https://www.rfc-editor.org/rfc/rfc6887.html#section-7.3
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Validate PCP ANNOUNCE source identity and options
 
 - RFC 6887 §14.1.1 requires an ANNOUNCE server to parse the request, return ADDRESS_MISMATCH when the PCP Client IP Address differs from the actual packet source, and be prepared to receive options after the 24-byte common header. The production ANNOUNCE case previously returned SUCCESS without checking the source address or parsing any trailing options.
