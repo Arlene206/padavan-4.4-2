@@ -1,3 +1,11 @@
+## 2026-12-24 — Correct zero-start-time shell regression fixture
+
+- The new shared procfs zero-generation guard was correct, but its shell fixture used a double-escaped `printf` newline. That wrote a literal backslash-`n` after the final stat token, so the test exercised malformed syntax rather than the zero-valued field.
+- Use the same single-escaped newline format as adjacent procfs fixtures. This keeps the regression targeted at the zero start-time token and avoids a false-positive UNKNOWN result.
+- Parent main `e533da2952313292c188fde73e716cd50b270d01`; exact-source process lifecycle workflow must pass after this fixture-only correction.
+
+---
+
 ## 2026-12-24 — Reject zero process start-time generations in shared inventories
 
 - Cross-component review found that the shared shell `pl_process_start_time()` parser and C `proc_parse_stat()` accepted an all-zero decimal `/proc/PID/stat` start-time token. The PID-file record parser already rejects zero, and the IAPPD identity reader was hardened earlier for the same reason: zero is not a usable PID-generation token for identity-bound stop/reload decisions.
