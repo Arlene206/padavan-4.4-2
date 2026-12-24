@@ -521,11 +521,11 @@ assert "stop_status = kill_services(svcs, 16, 0);" in stop_dhcp6c
 assert "stop_status = kill_services(svcs, 3, 1);" not in stop_dhcp6c
 stop_call = stop_dhcp6c.index("stop_status = kill_services(svcs, 16, 0);")
 generation_advance = stop_dhcp6c.index(
-    "dhcp6c_callback_session_advance(session_fd, &generation)")
+    "dhcp6c_callback_session_advance(session_fd, &generation, &callback_lock_retained)")
 generation_guard = stop_dhcp6c.rindex("if (stop_status == 0 &&",
                                      stop_call, generation_advance)
 final_unlock = stop_dhcp6c.rindex(
-    "unlock_status = dhcp6c_callback_session_unlock(session_fd);")
+    "unlock_status = dhcp6c_callback_session_unlock_safe(session_fd);")
 assert stop_call < generation_guard < generation_advance < final_unlock
 assert "test_failed_stop_preserves_waiting_old_callback_generation" in callback_test
 assert "test_successful_stop_invalidates_waiting_old_callback_generation" in callback_test

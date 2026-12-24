@@ -52,7 +52,7 @@ stop_required = body.index("client_stop_required = 1;", readiness_failure)
 failure_gate = body.index("if (start_status != 0)", stop_required)
 invalidate = body.index("dhcp6c_callback_session_advance(session_fd, &generation, &callback_lock_retained)", failure_gate)
 rollback = body.index("dhcp6c_start_failure_recover(", failure_gate)
-unlock = body.index("unlock_status = dhcp6c_callback_session_unlock(session_fd);", failure_gate)
+unlock = body.index("unlock_status = dhcp6c_callback_session_unlock_safe(session_fd);", failure_gate)
 assert lock < scan < release < decision < generation < launch < env_cleanup < readiness < readiness_failure < stop_required < failure_gate < invalidate < rollback < unlock
 assert "saved_errno = errno > 0 ? errno :" in body[readiness_failure:failure_gate]
 assert "client_final_presence != PROCESS_PRESENCE_ABSENT" in body[rollback:unlock]
@@ -82,11 +82,11 @@ for case in ("test_generation_publish_failure_removes_old_callback_authority",
 
 start_failure = body[failure_gate:]
 assert start_failure.index("if (callback_lock_retained)") < start_failure.index(
-    "unlock_status = dhcp6c_callback_session_unlock(session_fd);"
+    "unlock_status = dhcp6c_callback_session_unlock_safe(session_fd);"
 )
 session_failure = body[body.index("session_failed:"):]
 assert session_failure.index("if (callback_lock_retained)") < session_failure.index(
-    "unlock_status = dhcp6c_callback_session_unlock(session_fd);"
+    "unlock_status = dhcp6c_callback_session_unlock_safe(session_fd);"
 )
 stop_start = SOURCE.index("int stop_dhcp6c(void)", start)
 stop_body = SOURCE[stop_start:]
