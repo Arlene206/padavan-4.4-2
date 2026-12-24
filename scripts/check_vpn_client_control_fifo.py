@@ -90,6 +90,8 @@ assert response_request.index("vpn_client_control_fifo_write_fd(") < response_re
 assert "request_sent == 1" in test and "request_sent == 0" in test
 assert "test_request_not_sent_before_fifo_open" in test
 assert "test_command_result_preserves_indeterminate_status" in control_policy_test
+assert '#include "xl2tpd_start_policy.h"' not in control_policy_test
+assert "int unknown = -2;" in control_policy_test
 assert "xl2tpd_control_policy_command_result(" in control_policy
 assert "request_sent ? unknown_status : -1" in control_policy
 assert "delete_is_idempotent && response_status == 1" in control_policy

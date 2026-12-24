@@ -5,7 +5,6 @@
 #include <unistd.h>
 
 #include "xl2tpd_control_policy.h"
-#include "xl2tpd_start_policy.h"
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL %s:%d: %s errno=%d\n", __FILE__, __LINE__, #x, errno); return 1; } } while (0)
 
@@ -13,7 +12,8 @@
 static int
 test_command_result_preserves_indeterminate_status(void)
 {
-	int unknown = XL2TPD_START_STATUS_UNKNOWN;
+	/* Keep this policy test independent of process-inventory headers. */
+	int unknown = -2;
 
 	CHECK(xl2tpd_control_policy_command_result(0, 1, 0, 0, 0, unknown) == 0);
 	CHECK(xl2tpd_control_policy_command_result(0, 1, 0, 0, 1, unknown) == 0);
