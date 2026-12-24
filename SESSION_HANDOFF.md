@@ -353,3 +353,35 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 3. Check Actions for the exact source HEAD above (or the current main SHA if it has advanced). If failed, inspect logs and fix the concrete failure; if pending, proceed with an independent review item.
 4. Next independent review candidate: inspect PCP firewall mapping renewal/rollback paths for correct pinhole lifetime preservation and ensure filtered pinholes cannot be refreshed as wildcard PCP mappings. Avoid changing IPv4-only UPnP permission matching into IPv6 code without a correct IPv6 policy model.
 
+
+
+---
+
+## 2026-12-23 — PCP protocol logging correction handoff
+
+### Repository state and branch policy
+- Repository: `Arlene206/padavan-4.4-2`.
+- Main parent before this atomic source/test checkpoint: `6033ac0b0211cd022b790e4723b85c180e819f77`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve it unchanged.
+- Work remains on `main`; create one complete Git tree/commit per logical slice, then update with `force:false` and the freshly observed `expected_sha`.
+
+### Completed in this slice
+- Corrected the IPv6 PCP MAP firewall refresh log so `IPPROTO_UDPLITE` is reported as `UDP-Lite`, not `TCP`. The path already accepted UDP-Lite; only the refresh diagnostic string was wrong.
+- Added an ASan/UBSan integration case that exercises the production `CreatePCPMap_FW()` function with a same-nonce UDP-Lite mapping and verifies the log label.
+- The exact push/PR path filters in `.github/workflows/miniupnpd-config-stability.yml` already include `pcpserver.c` and `scripts/test_miniupnpd_pcp_map_firewall.py`; no trigger change was needed.
+- The preceding UDP-Lite xtables sizing audit is closed: in this tree, `ip6_tables.h` aliases `ip6t_udp` to `xt_udp`, and `net/netfilter/xt_tcpudp.c` registers both IPv6 UDP and UDP-Lite with `sizeof(struct xt_udp)`. There is no distinct `struct ip6t_udplite` in this ABI; the current pinhole constructor's shared UDP/UDP-Lite payload layout is correct. Do not introduce a nonexistent structure.
+
+### Exact-SHA verification boundary
+- Parent main `6033ac0b0211cd022b790e4723b85c180e819f77` had `miniupnpd atomic configuration publication regression` run `51501164790` completed successfully, including the existing PCP MAP IPv6 firewall integration test and pinhole regressions.
+- On that same parent SHA, AI handoff contract run `51501164876` and workflow-size guard run `51501164869` completed successfully. XY-C1 firmware validation run `51501164755` and NVRAM transaction boundary audit run `51501164844` were still in progress when observed; neither result may be attributed to this new commit.
+- The new PCP MAP UDP-Lite refresh-log test is not validated until the new exact-SHA MiniUPnP configuration run completes successfully.
+- No MIPS firmware/TRX success or physical-router validation is claimed.
+
+### Exact first action for the next GPT
+1. Fetch live `main`, identify the exact commit produced by this checkpoint, and inspect its `miniupnpd atomic configuration publication regression` run. If the UDP-Lite refresh regression fails, inspect that step's log and fix the test or production cause.
+2. Poll parent-SHA runs `51501164755` (XY-C1 firmware validation) and `51501164844` (NVRAM audit) independently; inspect any failed step and keep their results tied to `6033ac0b0211cd022b790e4723b85c180e819f77`.
+3. Continue the PCP MAP/PEER firewall lifecycle review from production functions and focused tests. Do not repeat completed option-padding, ANNOUNCE, wildcard-delete, port-selection, NAT mapping identity or UDP-Lite ABI checks without new evidence.
+
+### Verification boundary
+- The change is a diagnostic-label correction with host regression coverage; it does not alter firewall matching or lease behavior.
+- GitHub Actions, not local firmware assumptions, determine this commit's validation state. No physical-router runtime test is claimed.

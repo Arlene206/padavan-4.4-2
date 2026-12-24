@@ -16,6 +16,7 @@ C_PRELUDE = r"""
 #include <errno.h>
 #include <netinet/in.h>
 #include <stdint.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include <syslog.h>
@@ -52,6 +53,16 @@ static unsigned short mock_internal_port;
 static unsigned int mock_find_expiry;
 static time_t mock_now;
 static int mock_time_failure;
+static char mock_last_log[512];
+
+void syslog(int priority, const char *format, ...)
+{
+    va_list arguments;
+    (void)priority;
+    va_start(arguments, format);
+    (void)vsnprintf(mock_last_log, sizeof(mock_last_log), format, arguments);
+    va_end(arguments);
+}
 
 time_t time(time_t *value)
 {
@@ -130,6 +141,7 @@ static void reset_mocks(void)
     mock_find_expiry = 1300;
     mock_now = 1000;
     mock_time_failure = 0;
+    mock_last_log[0] = '\0';
 }
 
 static void init_info(pcp_info_t *info, uint8_t protocol,
@@ -328,6 +340,21 @@ static void test_udplite_pinhole_creation_is_preserved(void)
     assert(mock_protocol == IPPROTO_UDPLITE);
     assert(mock_internal_port == 9000);
 }
+static void test_udplite_existing_pinhole_refresh_logs_udp_lite(void)
+{
+    pcp_info_t info;
+
+    init_info(&info, IPPROTO_UDPLITE, 9000);
+    reset_mocks();
+    mock_find_result = 7;
+
+    assert(CreatePCPMap_FW(&info) == PCP_SUCCESS);
+    assert(mock_find_calls == 1 && mock_update_calls == 1);
+    assert(mock_add_calls == 0);
+    assert(mock_protocol == IPPROTO_UDPLITE);
+    assert(strstr(mock_last_log, "UDP-Lite") != NULL);
+}
+
 #endif
 
 
@@ -422,6 +449,7 @@ int main(void)
     test_wildcard_port_for_supported_protocol_is_rejected();
 #ifdef IPPROTO_UDPLITE
     test_udplite_pinhole_creation_is_preserved();
+    test_udplite_existing_pinhole_refresh_logs_udp_lite();
 #endif
     puts("MiniUPnP production PCP MAP IPv6 firewall protocol integration: PASS");
     return 0;
@@ -430,12 +458,13 @@ int main(void)
 
 
 def main() -> None:
+    protocol_name = extract_function("pcp_map_protocol_name(unsigned int protocol)")
     production = extract_function("static int CreatePCPMap_FW(")
     with tempfile.TemporaryDirectory(prefix="miniupnpd-pcp-map-fw-") as directory:
         temp = Path(directory)
         c_file = temp / "pcp_map_firewall_integration.c"
         executable = temp / "pcp_map_firewall_integration"
-        c_file.write_text(C_PRELUDE + "\n" + production + "\n" + C_TESTS)
+        c_file.write_text(C_PRELUDE + "\n" + protocol_name + "\n" + production + "\n" + C_TESTS)
         command = [
             "cc",
             "-std=gnu89",

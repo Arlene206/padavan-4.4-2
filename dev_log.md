@@ -689,3 +689,11 @@
 - THIS COMMIT.
 
 - 2026-12-23: Handoff checkpoint at source HEAD `d89973a0073e211d59a561f8647d7b503c6c8937` (`test(miniupnpd): declare redirect API in harness`). UDPLite-specific IPv6 pinhole match payload sizing is NOT fully present; do not assume this fix landed. Inspect helper arity and calls first. All returned push workflows for the current SHA report success. No local firmware build is claimed; source SHA and workflow statuses are recorded in SESSION_HANDOFF.md.
+
+
+## 2026-12-23 — Report UDP-Lite correctly in PCP MAP firewall refresh logs
+
+- Review of the IPv6 firewall MAP path confirmed that UDP-Lite is explicitly supported, but the same-nonce refresh log used a UDP-versus-everything-else ternary and mislabeled UDP-Lite as TCP.
+- Added a protocol-name helper that distinguishes TCP, UDP and UDP-Lite, plus an ASan/UBSan production-function integration regression that refreshes a same-nonce UDP-Lite pinhole and checks the emitted log.
+- The MiniUPnP configuration workflow already watches both `pcpserver.c` and this integration script in push and pull-request filters; no workflow-filter change was needed.
+- Parent main SHA: `6033ac0b0211cd022b790e4723b85c180e819f77`. Exact-SHA Actions for the atomic commit are required before calling the regression validated. No firmware/TRX or physical-router validation is claimed.

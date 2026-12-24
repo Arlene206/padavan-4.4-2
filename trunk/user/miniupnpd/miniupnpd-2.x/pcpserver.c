@@ -1310,6 +1310,23 @@ install_mapping:
 	return PCP_SUCCESS;
 }
 
+static const char *
+pcp_map_protocol_name(unsigned int protocol)
+{
+	switch (protocol) {
+	case IPPROTO_TCP:
+		return "TCP";
+	case IPPROTO_UDP:
+		return "UDP";
+#ifdef IPPROTO_UDPLITE
+	case IPPROTO_UDPLITE:
+		return "UDP-Lite";
+#endif
+	default:
+		return "unknown";
+	}
+}
+
 static int CreatePCPMap_FW(pcp_info_t *pcp_msg_info)
 {
 #ifdef ENABLE_UPNPPINHOLE
@@ -1396,7 +1413,7 @@ static int CreatePCPMap_FW(pcp_info_t *pcp_msg_info)
 		}
 		syslog(LOG_INFO, "refreshing PCP pinhole uid %d for %s:%hu %s",
 		       uid, pcp_msg_info->mapped_str, pcp_msg_info->int_port,
-		       (pcp_msg_info->protocol == IPPROTO_UDP) ? "UDP" : "TCP");
+		       pcp_map_protocol_name(pcp_msg_info->protocol));
 		r = upnp_update_inboundpinhole((unsigned short)uid,
 					       pcp_msg_info->lifetime);
 		if (r < 0)
