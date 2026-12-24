@@ -1,3 +1,12 @@
+## 2026-12-24 — Unify async-send queued retry state values
+
+- Parent main: `ae12039844adee3c9fbf0c6bdd5cb1f4ac017e46`. The last full iptables/nftables build on `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c` reported an enum-conversion warning at `elt->state = state` in `sendto_schedule2()`.
+- The warning exposed a functional mismatch: the queued struct's anonymous enum values were 1/2/3, while the producer's separate enum restarted at 0/1/2. EAGAIN/EWOULDBLOCK and EINTR states could therefore be interpreted differently by the select loop and retry path.
+- Use one named enum for both state fields, preserve values 1/2/3, add a C `-Wenum-conversion -Werror` regression and source contract, wire both into the MiniUPnP config workflow/path filters, and declare the header dependency in both Linux backend Makefiles.
+- Exact-SHA config, nft callback and both daemon backend builds must confirm this correction; the previous ad9 build PASS is not a result for the new SHA.
+
+---
+
 ## 2026-12-23 — Native backend full-build checkpoint
 
 - Confirmed workflow run `51520914151` PASS on exact main SHA `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c` for the native iptables/nftables daemon build job.

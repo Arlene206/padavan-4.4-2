@@ -1,12 +1,11 @@
 # Padavan 4.4 — Session Handoff
 
-## Latest verified checkpoint — 2026-12-23
+## Latest verified checkpoint — 2026-12-24
 
-- Verified native full-daemon backend build: workflow run `51520914151` completed PASS on exact source SHA `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`. This validates the iptables and nftables daemon build job after the legacy IPTC header compatibility fix. Do not transfer this PASS to later SHAs without checking their own Actions.
-- PCP PEER conntrack output now passes `(struct sockaddr *)&ret_extip` to the declared `struct sockaddr *` API; the endpoint harness no longer suppresses incompatible-pointer diagnostics.
-- Two additional follow-up changes were attempted after that verified SHA: initialize the redirect-cleanup fallback errno to `EIO`, and cover PCP MAP non-matches for a different PEER internal address and protocol. Their final publication/result SHA is not confirmed in this checkpoint. The next session must inspect live main and the exact file contents before assuming either change landed.
-- Exact first action: fetch live `main`, compare its head commit/tree and current `upnpredirect.c`, `check_miniupnpd_iptcrdr_delete.py`, `test_miniupnpd_pcp_map_delete.py`, and `check_miniupnpd_pcp_peer_conntrack.py`; then inspect all Actions runs for that exact SHA. Confirm whether the two follow-up changes exist, repair any missing change in one atomic tree/commit, and check the new exact-SHA runs. Continue with remaining compiler warnings or independent PCP/miniupnpd regressions; do not repeat the completed broad startup audit.
-
+- Active repository: `Arlene206/padavan-4.4-2`; main parent for this repair: `ae12039844adee3c9fbf0c6bdd5cb1f4ac017e46`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
+- The native full-daemon backend baseline passed on exact SHA `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c` (run `51520914151`), with both iptables and nftables builds and PCP PEER enabled. Don't transfer this result to later SHAs.
+- The rule-snapshot `saved_errno = EIO` fallback is present on current main. The PCP MAP differing-internal-address/protocol regression noted in the prior checkpoint is not yet reflected in the expected test/checker patterns and remains a follow-up.
 
 # Cross-session execution mandate
 
@@ -18,33 +17,36 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main` only.
-- Parent main for this checkpoint: `4e0b5e6cf7a0ff3593d82d7cd9e84fd891939e65`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- MAP cleanup owns DNAT/filter only. PCP PEER cleanup owns exact seven-field SNAT tuples and metadata.
+- Development branch: `main` only; do not create feature branches or PR detours.
+- MAP cleanup owns DNAT/filter only. PCP PEER teardown owns exact seven-field SNAT tuples and metadata.
+- Preserve the 20–119 root `dev_log.md` entry window and do not make SHA-only documentation commits.
 
 ## Active task
 
-Remove the NAT-PMP response builder's C90 mixed-declaration warning without changing response behavior:
-- Move both compile-time declaration sets (`struct in_addr external_addr`, and MULTIPLE_EXTERNAL_IP's `lan_addr`/ `found`) to the top of `FillPublicAddressResponse()`, before the response status byte is reset.
-- Extend the already-invoked NAT-PMP public-address source checker to assert declaration ordering for both preprocessor variants.
-- Keep the response status reset before writing the response payload, preserving its reused-buffer semantics.
+A full-daemon compiler warning exposed a real async-send state mismatch:
+- The queued packet's `struct scheduled_send.state` used anonymous enum values 1/2/3, but `sendto_schedule2()` had a second anonymous enum starting at 0/1/2.
+- When the local EAGAIN/EWOULDBLOCK and EINTR states were copied to the queued struct, `get_sendto_fds()` and `try_sendto()` interpreted the values as different states, damaging retry behavior.
+- This commit uses one named `enum miniupnpd_asyncsendto_state` for both producer and queued entry, preserves values 1/2/3, adds a C runtime/type regression and a source contract, and wires it into the MiniUPnP workflow.
+- Both Linux backend Makefiles now declare the policy header dependency.
 
 ## Verification boundary
 
-- `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`: MiniUPnP atomic config regression and full iptables/nftables daemon builds PASS; both builds ran with PCP PEER and produced an executable. AI handoff, HTTPD, NVRAM audit, 802.1x and process lifecycle PASS.
-- `a0a9716835ecb4507fe6f9a750ff2aaa94004cec`: SOAP const/buffer/dead-helper cleanup; MiniUPnP config, nft callback, HTTPD and AI handoff PASS. NVRAM audit and XY-C1 remained in progress at the last read.
-- `4e0b5e6cf7a0ff3593d82d7cd9e84fd891939e65`: snapshot `saved_errno` has an `EIO` fallback and its source checker asserts it. Push Actions visible at the last read were XY-C1 and SSDP M-SEARCH; the config workflow did not appear in that exact-SHA listing, despite its path filters containing both changed paths. Treat the snapshot checker as not yet CI-confirmed on this SHA and verify the workflow trigger behavior.
-- XY-C1 runs `51520914278` (ad9) and `51521247137` (a0) were still in progress at last check. No TRX/artifact or hardware-router result is claimed.
+- Exact SHA `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`: config regression and complete iptables/nftables backend build PASS; both backends built the PCP PEER daemon executable. AI handoff, HTTPD, NVRAM, 802.1x and process lifecycle also PASS.
+- Exact SHA `a0a9716835ecb4507fe6f9a750ff2aaa94004cec`: SOAP const cursor, integer output-buffer sizing and dead-helper cleanup; config, nft callback, HTTPD and AI handoff PASS.
+- Exact SHA `4e0b5e6cf7a0ff3593d82d7cd9e84fd891939e65`: initialized rule-snapshot errno fallback; config run `51521437767` PASS.
+- Exact SHA `a22619a8d8def428963437181420d6425b224730`: NAT-PMP C90 declaration ordering; full exact-SHA config/backend result was not confirmed before newer pushes.
+- Concurrent docs checkpoint `ae12039844adee3c9fbf0c6bdd5cb1f4ac017e46`: NFQUEUE, network/lease, UDP, SSDP M-SEARCH, options, select, AI handoff and 802.1x jobs PASS; it changed handoff/log only.
+- Previous full build also reported upnpevents intentional fallthrough, iptables target-offset signedness and unused parameter, and deprecated libnftnl setters. Review these independently after the state fix is validated.
+- No current firmware/TRX artifact or physical router L4 validation is claimed. Earlier XY-C1 runs on ad9, a0, 4e and a226 still require exact-SHA final status checks.
 
 ## Exact first action for the next GPT
 
-Fetch live main. Verify the new NAT-PMP declaration-order contract and exact-SHA config workflow, then check the complete backend builds. Investigate why the `4e0b5e6` change did not show a MiniUPnP config run even though its push path filter explicitly contains `upnpredirect.c` and `check_miniupnpd_rule_state_oom.py`; do not claim the rule-state checker passed for that SHA without exact evidence. Continue only with concrete compiler warnings or production defects. Inspect both pending XY-C1 runs for Build, TRX verification and artifact upload before any firmware claim.
+Fetch live main and inspect all push-triggered Actions for the async-send state fix. Confirm the new C/source regression, MiniUPnP config, nft callback and complete iptables/nftables builds. Read exact logs for failures. If green, implement the remaining PCP MAP mismatch regression and review the other build warnings for concrete correctness issues. Check XY-C1 per exact SHA and require build, TRX verification and artifact upload before any firmware claim.
 
 ## Commit discipline
 
-- Startup recovery was performed once. Read `AI_DEVELOPMENT_PROTOCOL.md` only if needed.
-- Create all blobs, one complete Git tree and one commit with live main as sole parent. Update main with `force:false` and `expected_sha=<observed parent>`.
-- On a lease conflict, inspect the new head and reconcile; never force-push. No feature branches or PR detours; backup is read-only.
-- Keep `dev_log.md` newest-first within the 20–119 root entry limit. Avoid docs-only/SHA-only commits.
-- Perform the mandatory handoff accuracy check before context exhaustion; handoff edits are conditional on material state changes.
+- Startup recovery was already completed for this session. Read `AI_DEVELOPMENT_PROTOCOL.md` only if a rule needs clarification.
+- Build all blobs, create one complete tree from freshly fetched main, create one commit with main as sole parent, then update main with `force:false` and `expected_sha=<observed parent>`.
+- On a lease conflict, inspect the new main and reconcile; never force-push. Backup remains read-only.
+- Keep `dev_log.md` newest-first, with 20–119 root headings. Avoid no-op commits.
+- Before context exhaustion, perform the mandatory handoff accuracy check; change handoff only when the active checkpoint/next task materially changes.

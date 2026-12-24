@@ -19,6 +19,7 @@
 #include <inttypes.h>
 
 #include "asyncsendto.h"
+#include "asyncsendto_state_policy.h"
 #include "miniupnpd_select_fd_policy.h"
 #include "upnputils.h"
 
@@ -26,15 +27,15 @@
  *
  *                     |
  *                     V
- * -> ESCHEDULED -> ESENDNOW -> sent
+ * -> MINIUPNPD_ASYNCSENDTO_SCHEDULED -> MINIUPNPD_ASYNCSENDTO_SEND_NOW -> sent
  *                    ^  |
  *                    |  V
- *                EWAITREADY -> sent
+ *                MINIUPNPD_ASYNCSENDTO_WAIT_READY -> sent
  */
 struct scheduled_send {
 	LIST_ENTRY(scheduled_send) entries;
 	struct timeval ts;
-	enum {ESCHEDULED=1, EWAITREADY=2, ESENDNOW=3} state;
+	enum miniupnpd_asyncsendto_state state;
 	int sockfd;
 	const void * buf;
 	size_t len;
@@ -96,7 +97,7 @@ sendto_schedule2(int sockfd, const void *buf, size_t len, int flags,
                  const struct sockaddr_in6 *src_addr,
                  unsigned int delay)
 {
-	enum {ESCHEDULED, EWAITREADY, ESENDNOW} state;
+	enum miniupnpd_asyncsendto_state state;
 	ssize_t n;
 	size_t alloc_len;
 	struct timeval tv;
@@ -109,15 +110,15 @@ sendto_schedule2(int sockfd, const void *buf, size_t len, int flags,
 			return n;
 		else if(errno == EAGAIN || errno == EWOULDBLOCK) {
 			/* use select() on this socket */
-			state = EWAITREADY;
+			state = MINIUPNPD_ASYNCSENDTO_WAIT_READY;
 		} else if(errno == EINTR) {
-			state = ESENDNOW;
+			state = MINIUPNPD_ASYNCSENDTO_SEND_NOW;
 		} else {
 			/* uncatched error */
 			return n;
 		}
 	} else {
-		state = ESCHEDULED;
+		state = MINIUPNPD_ASYNCSENDTO_SCHEDULED;
 	}
 
 	/* schedule */
@@ -203,7 +204,7 @@ int get_sendto_fds(fd_set * writefds, int * max_fd, const struct timeval * now)
 	int n = 0;
 	struct scheduled_send * elt;
 	for(elt = send_list.lh_first; elt != NULL; elt = elt->entries.le_next) {
-		if(elt->state == EWAITREADY) {
+		if(elt->state == MINIUPNPD_ASYNCSENDTO_WAIT_READY) {
 			/* last sendto() call returned EAGAIN/EWOULDBLOCK */
 			if(miniupnpd_select_fd_add(writefds, elt->sockfd, max_fd) < 0)
 				return -1;
@@ -213,7 +214,7 @@ int get_sendto_fds(fd_set * writefds, int * max_fd, const struct timeval * now)
 		} else if((elt->ts.tv_sec < now->tv_sec) ||
 		          (elt->ts.tv_sec == now->tv_sec && elt->ts.tv_usec <= now->tv_usec)) {
 			/* we waited long enough, now send ! */
-			elt->state = ESENDNOW;
+			elt->state = MINIUPNPD_ASYNCSENDTO_SEND_NOW;
 			n++;
 		}
 	}
@@ -236,8 +237,8 @@ int try_sendto(fd_set * writefds)
 			free(elt);
 			continue;
 		}
-		if((elt->state == ESENDNOW) ||
-		   (elt->state == EWAITREADY && miniupnpd_select_fd_is_set(writefds, elt->sockfd))) {
+		if((elt->state == MINIUPNPD_ASYNCSENDTO_SEND_NOW) ||
+		   (elt->state == MINIUPNPD_ASYNCSENDTO_WAIT_READY && miniupnpd_select_fd_is_set(writefds, elt->sockfd))) {
 #ifdef DEBUG
 			syslog(LOG_DEBUG, "%s: %d bytes on socket %d",
 			       "try_sendto", (int)elt->len, elt->sockfd);
@@ -249,11 +250,11 @@ int try_sendto(fd_set * writefds)
 			if(n < 0) {
 				if(errno == EINTR) {
 					/* retry at once */
-					elt->state = ESENDNOW;
+					elt->state = MINIUPNPD_ASYNCSENDTO_SEND_NOW;
 					continue;
 				} else if(errno == EAGAIN || errno == EWOULDBLOCK) {
 					/* retry once the socket is ready for writing */
-					elt->state = EWAITREADY;
+					elt->state = MINIUPNPD_ASYNCSENDTO_WAIT_READY;
 					continue;
 				} else {
 					char addr_str[64];
