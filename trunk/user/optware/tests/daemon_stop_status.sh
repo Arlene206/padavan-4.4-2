@@ -132,6 +132,12 @@ pl_process_state()
 {
     return "$PL_TEST_STATE"
 }
+pl_wait_started()
+{
+    [ "$1" = "$PL_EXPECT_PROCESS" ] || return 2
+    printf '%s %s %s %s\\n' "$1" "$2" "$3" "$4" >> "$PL_READY_CALLS"
+    return "$PL_TEST_READY_STATE"
+}
 HELPER
         sed -n '/^func_start()/,/^}/p' "$service_file" |
             sed \
@@ -151,8 +157,12 @@ HELPER
         SVC_ROOT=1
         SVC_PRIORITY=3
         RPC_ACL="127.0.0.1"
+        SVC_PROCESS=$process_name
+        PL_EXPECT_PROCESS=$process_name
         PL_START_CALLS="$tmp/$binary_name-launches"
-        export PL_START_CALLS
+        PL_READY_CALLS="$tmp/$binary_name-readiness"
+        PL_TEST_READY_STATE=0
+        export SVC_PROCESS PL_EXPECT_PROCESS PL_START_CALLS PL_READY_CALLS PL_TEST_READY_STATE
 
         cat > "$SVC_PATH" <<'LAUNCHER'
 #!/bin/sh
@@ -206,30 +216,53 @@ LAUNCHER
             fail "$service_name launched after an UNKNOWN process inventory"
 
         PL_TEST_STATE=1
-        for PL_START_STATUS in 0 23; do
-            export PL_TEST_STATE PL_START_STATUS
+        for PL_TEST_READY_STATE in 1 2 0; do
+            PL_START_STATUS=0
+            export PL_TEST_STATE PL_TEST_READY_STATE PL_START_STATUS
             if output=$(func_start); then
                 actual=0
             else
                 actual=$?
             fi
-            [ "$actual" -eq "$PL_START_STATUS" ] ||
-                fail "$service_name start returned $actual for launcher status $PL_START_STATUS"
-            if [ "$PL_START_STATUS" -eq 0 ]; then
+            [ "$actual" -eq "$PL_TEST_READY_STATE" ] ||
+                fail "$service_name returned $actual for readiness state $PL_TEST_READY_STATE"
+            if [ "$PL_TEST_READY_STATE" -eq 0 ]; then
                 case "$output" in
                     *"[  OK  ]"*) ;;
-                    *) fail "$service_name omitted successful start output" ;;
+                    *) fail "$service_name omitted successful readiness output" ;;
                 esac
             else
                 case "$output" in
                     *"[FAILED]"*) ;;
-                    *) fail "$service_name hid its launcher failure" ;;
+                    *) fail "$service_name hid an unconfirmed startup" ;;
                 esac
             fi
         done
+
+        PL_START_STATUS=23
+        PL_TEST_READY_STATE=0
+        export PL_START_STATUS PL_TEST_READY_STATE
+        if output=$(func_start); then
+            actual=0
+        else
+            actual=$?
+        fi
+        [ "$actual" -eq 23 ] ||
+            fail "$service_name did not preserve launcher failure status 23"
+        case "$output" in
+            *"[FAILED]"*) ;;
+            *) fail "$service_name hid its launcher failure" ;;
+        esac
+
         [ "$(cat "$PL_START_CALLS")" = "0
+0
+0
 23" ] ||
-            fail "$service_name did not invoke only the two confirmed-ABSENT launches"
+            fail "$service_name did not invoke only the four confirmed-ABSENT launches"
+        [ "$(cat "$PL_READY_CALLS")" = "$process_name 1 5 1
+$process_name 1 5 1
+$process_name 1 5 1" ] ||
+            fail "$service_name readiness helper was not called exactly after successful launches"
     ) || fail "$service_name start status regression failed"
 }
 

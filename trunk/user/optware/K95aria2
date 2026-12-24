@@ -172,8 +172,15 @@ EOF
 		fi
 	fi
 	if [ "$start_status" -eq 0 ] ; then
-		echo "[  OK  ]"
-		return 0
+		if pl_wait_started "$SVC_PROCESS" 1 5 1; then
+			echo "[  OK  ]"
+			return 0
+		else
+			start_status=$?
+		fi
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Daemon launch completed but $SVC_PROCESS readiness was not confirmed (status=$start_status)"
+		return "$start_status"
 	fi
 
 	echo "[FAILED]"

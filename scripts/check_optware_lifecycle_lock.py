@@ -84,6 +84,8 @@ for service_source, process_name, term_wait in (
     require(start_body.index("pl_process_state " + process_name) <
             start_body.index("# first, try to find download directory"),
             "Optware daemon must establish process absence before storage side effects")
+    require('pl_wait_started "$SVC_PROCESS" 1 5 1' in start_body,
+            "Optware daemon start must require bounded post-launch process readiness")
 require('"$pl_identity_dir/cmdline"' in process_lib and
         "sed -n" in process_lib and
         'match_mode = "argv0"' in process_lib,
