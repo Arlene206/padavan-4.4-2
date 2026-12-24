@@ -2747,11 +2747,11 @@ require("vpn_client_pppd_start_policy_rollback_after_fence(" in wan_pppd_rollbac
 require("test_rollback_fence_failure_never_stops_pppd" in pppd_start_policy_test and
         "test_rollback_stops_only_after_successful_fence" in pppd_start_policy_test,
         "WAN PPP rollback fencing must have failure and success order regressions")
-require("kill_services_with_pidfiles(" in wan_pppd_rollback and
-        '"pppd", 0, 5, 1' in wan_pppd_rollback and
-        "pidfiles[0] = pidfile" in wan_pppd_rollback and
-        "pidfiles[1] = NULL" in wan_pppd_rollback,
-        "WAN PPP rollback must target only the attempted link PID-file identity")
+require("kill_services_with_pidfiles(" in wan_pppd_rollback_stop and
+        '"pppd", 0, 5, 1' in wan_pppd_rollback_stop and
+        "pidfiles[0] = pidfile" in wan_pppd_rollback_stop and
+        "pidfiles[1] = NULL" in wan_pppd_rollback_stop,
+        "WAN PPP rollback stop must target only the attempted link PID-file identity")
 wan_pppd_compact = "".join(wan_pppd_start.split())
 require('"/var/run/ppp-wan%d.pid"' in wan_pppd_start and
         'if(wan_proto!=IPV4_WAN_PROTO_L2TP&&!launch_mode->multiwan_enabled){' in wan_pppd_compact and
