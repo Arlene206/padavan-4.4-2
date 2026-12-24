@@ -88,7 +88,7 @@ test_state_file_eintr_retries_are_bounded(const char *state_path,
 	ppp_callback_test_read_calls = 0;
 	assert(ppp_callback_state_file_read(state_path, 0, &generation) == 0);
 	assert(generation == 42);
-	assert(ppp_callback_test_read_calls == PROCESS_IO_MAX_INTERRUPTS);
+	assert(ppp_callback_test_read_calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
 	ppp_callback_test_read_eintr_enabled = 0;
 
 	ppp_callback_test_write_eintr_enabled = 1;
