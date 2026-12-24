@@ -1,6 +1,25 @@
 # SESSION HANDOFF — Padavan 4.4 maintenance
 
-Updated: 2026-12-25
+Updated: 2026-12-24
+
+## Latest checkpoint — bounded post-launch process-inventory retries
+
+- Main code head before this handoff update: `fcd07be4d603aa08f77453077a2e6cb7b0e18832`. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- This session's production slices:
+  - `e51e7be8eb46e0dbc3ef630901c0fce43a1b8c2c`: networkmap startup now retries only transient `PROCESS_PRESENCE_UNKNOWN/EAGAIN` inside the existing bounded probe window; permanent UNKNOWN and invalid states remain fail-closed. Added decision-policy regressions and source checker coverage.
+  - `93ee0f35683960e463c310db9d0a7515335c5aff`: infosvr and Crond received the same bounded transient-inventory retry decision, with policy regression coverage. Follow-up checker/source adjustments from the active rotator remain preserved on main.
+  - `a78ff5ff895d028b7bfe781dc22d2a4dc5106e4f` plus compile follow-up `ae179af0684f0bccf52250c06e3575e31455f40b`: syslogd, klogd, telnetd, post-launch SSH and SkipDBv2 now retry UNKNOWN/EAGAIN inside existing bounded probes. The follow-up declares the SSH errno local used by its failure path.
+  - `da045318157ab483c9218bf2d807972e7b40d176`: DNSMasq, Inadyn and MiniUPnP post-launch probes use the shared `process_presence_start_retryable_unknown()` helper; permanent errors still fail or roll back. Static source contracts were extended.
+  - `71f23b9272fb21ae74103f3bc62b2ce4905080a2`: MiniUPnP preserves the final UNKNOWN scan errno after exhausting retries instead of converting it to ESRCH.
+  - `6d0575aba0589694107868aab9c2736232cfe3fc`: removed Crond's now-unused local `status` (the retry decision superseded its last use) and added a checker guard so GNU89 `-Werror` builds do not regress.
+- Policy rule is narrow: only UNKNOWN with errno EAGAIN is retryable; ABSENT continues through the pre-existing bounded wait; EACCES/EIO/zero-errno/invalid enum remain fail-closed. SSH's pre-launch inventory gate is unchanged. No unbounded wait or process-identity bypass was added.
+- Exact-head Actions for this checkpoint SHA:
+  - SSH detached daemon startup rollback regression: QUEUED — run 51630891095 (https://github.com/Arlene206/padavan-4.4-2/actions/runs/51630891095)
+- At the last job poll for the preceding source SHA `71f23b9`, DNSMasq `51630555034`, Inadyn `51630555204`, and MiniUPnP daemon `51630555197` were IN_PROGRESS; Process inventory `51630555138` and process inventory audit `51630555090` were QUEUED; XY-C1 `51630555164` was IN_PROGRESS. These are older SHAs, not validation of the latest checkpoint.
+- Local firmware build, router execution, and hardware L4 validation were not performed or claimed. GitHub Actions remains the validation authority for this hosted-only session.
+- First next action: fetch live main and poll exact-head Actions for the current SHA, especially Process inventory / lifecycle, Crond, logger, telnetd, SSH, DNSMasq, Inadyn, MiniUPnP, infosvr, SkipDBv2, networkmap and XY-C1. Diagnose any FAIL from the first causal log line. PENDING must not block independent work. Then continue a distinct source-backed startup/lifecycle defect outside the callers fixed above; do not repeat closed Adbyby, wireless or DHCPv6 work.
+
+---
 
 ## Mandatory handoff checkpoint
 

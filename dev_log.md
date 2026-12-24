@@ -1,3 +1,20 @@
+## 2026-12-24 — Bounded UNKNOWN/EAGAIN startup retries across RC daemons
+
+- Root cause: process-inventory snapshots can temporarily return UNKNOWN/EAGAIN while a daemon is crossing fork/exec or publishing its process identity. Several startup callers already had bounded readiness probes but incorrectly treated every UNKNOWN as permanent and immediately rolled back or returned.
+- Added bounded retries without weakening the trust boundary. Only `process_presence_start_retryable_unknown(state, errno)` (UNKNOWN plus EAGAIN) is retried; permanent UNKNOWN, EACCES, EIO, zero errno and invalid states remain fail-closed. Pre-launch SSH inventory checks remain strict.
+- Production commits:
+  - `e51e7be8eb46e0dbc3ef630901c0fce43a1b8c2c` — networkmap policy, startup loop, tests and checker.
+  - `93ee0f35683960e463c310db9d0a7515335c5aff` — infosvr and Crond policy/tests/source/checkers.
+  - `a78ff5ff895d028b7bfe781dc22d2a4dc5106e4f` and `ae179af0684f0bccf52250c06e3575e31455f40b` — logger, telnetd, SSH and SkipDBv2 callers; SSH errno local follow-up.
+  - `da045318157ab483c9218bf2d807972e7b40d176` and `71f23b9272fb21ae74103f3bc62b2ce4905080a2` — DNSMasq, Inadyn and MiniUPnP probes; MiniUPnP keeps the final inventory errno after retries.
+  - `6d0575aba0589694107868aab9c2736232cfe3fc` — remove the Crond local made unused by the retry-policy refactor and guard it with the source checker.
+- Regression coverage: added explicit decision-policy tests for networkmap, infosvr and Crond; the shared process-presence policy test already distinguishes UNKNOWN/EAGAIN from permanent errors. Extended DNSMasq, Inadyn, MiniUPnP, SSH, telnetd, Crond and process-integration source contracts. All modified source/checker paths are covered by existing Actions workflows.
+- Exact-head Actions for `fcd07be4d603aa08f77453077a2e6cb7b0e18832` were queried. Relevant run states are recorded in the new `SESSION_HANDOFF.md`; at checkpoint, most focused workflows were QUEUED/PENDING and some broader jobs were IN_PROGRESS. No PASS is claimed until exact-head jobs finish.
+- Compile follow-ups were made proactively: SSH's `start_errno` declaration was added after reviewing the new call site; Crond's obsolete `status` local was removed once its postcondition use was replaced. CI must still confirm the full production translation unit and static checkers.
+- No local full checkout/build, physical router run or hardware L4 validation was available. No such validation is claimed.
+
+---
+
 ## 2026-12-24 — Correct SSH policy checker newline escape
 
 - Commit `43fa1a0e722619261341042ea819611cbc41c090` added merged SSH backend inventory error precedence and GNU89 regression coverage. Its source-check assertion accidentally encoded two literal backslashes before `n`, searching for the characters `\n` rather than the actual newline between the C return type and function name.
