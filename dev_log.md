@@ -1,8 +1,16 @@
+## 2026-12-24 — Fail closed on PID 1 deferred-reap failures
+
+- `flush_pending_reaped_children()` previously ignored an invalid `init_reap_queue_drain()` result and ignored failure to restore the `SIGTSTP` mask. The first case could leave stale child PIDs unreconciled before a later fork; either case could let PID 1 continue with an invalid signal/reap boundary.
+- Treat signal-set construction, mask block/restore and corrupt queue count as fatal PID 1 state errors, using the existing low-level reboot path. The existing queue unit test already proves corrupt counts are rejected without clearing the queue; the production source contract now pins every fatal branch and its ordering.
+- Exact-SHA BusyBox init regression, Process inventory, AI handoff and any triggered firmware Build/TRX/artifact validation are pending. No firmware L3 or physical-router L4 result is claimed.
+
+---
+
 ## 2026-12-24 — Use typed libnftnl string setters
 
 - Replace the deprecated generic `nftnl_rule_set()` compatibility path for nft rule table/chain strings with `nftnl_rule_set_str()`. All eight string writes now use the typed API; numeric, userdata and handle setters retain their existing typed functions.
 - Add a source contract that scopes the typed API to the four table/chain builder/deleter pairs and rejects accidental reintroduction of the generic setter. The checker uses explicit argument parsing so its assertions are independent of Python regular-expression escaping. Wire it into the MiniUPnP config workflow for both push and pull-request path filters.
-- API compatibility was checked against libnftnl 1.0.6-era source, where `nftnl_rule_set_str()` is exported, and current distro headers. The exact-SHA full iptables/nftables daemon build passed with no libnftnl deprecation warnings. The config job's typed-setter contract passed, then exposed an isolated RemoteHost test harness that only mocked the old generic setter; the harness now aliases the typed string setter to the same mock sink. Re-run exact-SHA config and both backend builds.
+- API compatibility was checked against libnftnl 1.0.6-era source and current distro headers. Exact SHA `3ba69f608cd84a675b31065a0b16c9c2eda96f59`: MiniUPnP config workflow `51524167824` PASS (65 steps), both complete iptables/nftables daemon builds PASS, and compiler logs contain no deprecated generic setter warnings. The RemoteHost DNAT harness mock was updated to cover the typed setter; all ten other workflows triggered on this exact SHA also PASS.
 
 ---
 

@@ -465,6 +465,9 @@ static void init_exec(const char *command)
 	/* returns if execvp fails */
 }
 
+/* PID 1 must stop if it cannot preserve the child-reap/PID reuse boundary. */
+static void pause_and_low_level_reboot(unsigned magic) NORETURN;
+
 /* run_actions uses this before another child can reuse a queued PID. */
 static void flush_pending_reaped_children(void);
 
@@ -576,20 +579,36 @@ static void flush_pending_reaped_children(void)
 	sigset_t tstp_set, old_set;
 	pid_t pending_pids[INIT_REAP_QUEUE_CAPACITY];
 	sig_atomic_t pending_count;
-	int i, saved_errno;
+	int i, error, saved_errno;
 
 	saved_errno = errno;
-	sigemptyset(&tstp_set);
-	sigaddset(&tstp_set, SIGTSTP);
+	if (sigemptyset(&tstp_set) != 0
+	 || sigaddset(&tstp_set, SIGTSTP) != 0) {
+		error = errno > 0 ? errno : EIO;
+		message(L_LOG, "cannot prepare SIGTSTP mask for deferred child reaping: %s",
+			strerror(error));
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
 	if (sigprocmask(SIG_BLOCK, &tstp_set, &old_set) != 0) {
-		errno = saved_errno;
-		return;
+		error = errno > 0 ? errno : EIO;
+		message(L_LOG, "cannot block SIGTSTP while draining deferred child reaps: %s",
+			strerror(error));
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
 	}
 
 	pending_count = init_reap_queue_drain(
 		&pending_reaped_children, pending_pids,
 		INIT_REAP_QUEUE_CAPACITY);
-	(void)sigprocmask(SIG_SETMASK, &old_set, NULL);
+	if (pending_count < 0) {
+		message(L_LOG, "invalid deferred child-reap queue state");
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
+	if (sigprocmask(SIG_SETMASK, &old_set, NULL) != 0) {
+		error = errno > 0 ? errno : EIO;
+		message(L_LOG, "cannot restore signal mask after deferred child reaping: %s",
+			strerror(error));
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
 
 	if (pending_count > 0) {
 		for (i = 0; i < pending_count; i++)
@@ -804,7 +823,6 @@ static void parse_inittab(void)
 #endif
 }
 
-static void pause_and_low_level_reboot(unsigned magic) NORETURN;
 static void pause_and_low_level_reboot(unsigned magic)
 {
 	pid_t pid;

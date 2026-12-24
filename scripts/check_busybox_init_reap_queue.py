@@ -313,7 +313,21 @@ flush = section(
     "static void flush_pending_reaped_children(void)",
     "static void check_delayed_wait_signals(void);",
 )
-assert "init_reap_queue_drain" in flush and "mark_terminated(pending_pids[i])" in flush
+assert SOURCE.index("static void pause_and_low_level_reboot(unsigned magic) NORETURN;") < SOURCE.index(
+    "static void flush_pending_reaped_children(void)\\n{"
+)
+assert "sigemptyset(&tstp_set) != 0" in flush
+assert "sigaddset(&tstp_set, SIGTSTP) != 0" in flush
+assert "if (sigprocmask(SIG_BLOCK, &tstp_set, &old_set) != 0)" in flush
+drain = flush.index("init_reap_queue_drain(")
+corrupt = flush.index("if (pending_count < 0)")
+restore = flush.index("if (sigprocmask(SIG_SETMASK, &old_set, NULL) != 0)")
+mark = flush.index("mark_terminated(pending_pids[i])")
+assert drain < corrupt < restore < mark
+assert flush.count("pause_and_low_level_reboot(RB_HALT_SYSTEM)") == 4
+assert "return;" not in flush
+assert "(void)sigprocmask(SIG_SETMASK" not in flush
+assert "errno = saved_errno;" in flush
 wait_policy = DELAYED_KILL_POLICY[
     DELAYED_KILL_POLICY.index("static inline int init_delayed_kill_reap_child"):
     DELAYED_KILL_POLICY.index("/*\n * A delayed SIGKILL is authorized")
