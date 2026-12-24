@@ -280,6 +280,31 @@ rm -rf "$PL_PROC_ROOT/123"
 echo absent > "$state_file"
 echo "long executable names require exact NUL-delimited argv[0] identity: PASS"
 
+# A procfs record with a matching truncated comm but an empty argv[0] is
+# incomplete identity, not proof that the process is a different executable.
+pl_test_write_process_stat 123 transmission-da 503
+printf '\\000\\000' > "$PL_PROC_ROOT/123/cmdline"
+if pl_process_start_time 123 transmission-daemon >/dev/null 2>&1; then
+    fail "all-NUL argv[0] was accepted as a verified daemon identity"
+else
+    status=$?
+fi
+[ "$status" -eq 2 ] || fail "all-NUL argv[0] returned $status instead of UNKNOWN"
+echo long-name > "$state_file"
+if pl_process_state transmission-daemon; then actual=0; else actual=$?; fi
+[ "$actual" -eq 2 ] || fail "all-NUL argv[0] process state was $actual instead of UNKNOWN"
+: > "$events_file"
+if pl_stop_named transmission-daemon 1 1; then
+    fail "all-NUL argv[0] process was accepted for signalling"
+else
+    status=$?
+fi
+[ "$status" -eq 2 ] || fail "all-NUL argv[0] stop returned $status instead of UNKNOWN"
+[ ! -s "$events_file" ] || fail "all-NUL argv[0] process received a lifecycle signal"
+rm -rf "$PL_PROC_ROOT/123"
+echo absent > "$state_file"
+echo "all-NUL argv[0] remains UNKNOWN and cannot be signalled: PASS"
+
 # pidof status 1 with empty output is not sufficient to prove absence:
 # discover a matching task directly from the complete procfs inventory.
 # A daemon appearing after the procfs name snapshot must not be lost.

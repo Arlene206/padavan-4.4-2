@@ -248,6 +248,8 @@ pl_process_start_time()
                 *00*) pl_identity_argv0_hex=${pl_identity_cmdline_hex%%00*} ;;
                 *) return 2 ;;
             esac
+            # An empty argv[0] cannot corroborate a truncated comm name.
+            [ -n "$pl_identity_argv0_hex" ] || return 2
             pl_identity_argv0_basename_hex=${pl_identity_argv0_hex##*2f}
             pl_identity_name_hex=$(printf '%s' "$pl_identity_name" |
                 hexdump -v -e '1/1 "%02x"' 2>/dev/null) || return 2
