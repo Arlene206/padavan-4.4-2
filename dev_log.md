@@ -1,3 +1,11 @@
+## 2026-12-24 — Close both pinhole builder source-extractor calls
+
+- Exact-head MiniUPnP configuration run `51487877998`, job `159116085408`, failed at step 31 while parsing `scripts/test_miniupnpd_pinhole_api.py`: line 120's `function_body(` call lacked its closing parenthesis after the new definition-only selector. The inline workflow checker had the same malformed call. Both calls are closed explicitly; no assertion was run yet on that failed SHA.
+- Source integrity repair in `32b90b7` removed the earlier malformed splice; source inspection confirmed intact `get_accept_target()`, builder and append wrapper. The test's expected errno for a failed clock read is now EIO in accordance with `miniupnpd_lease_time_to_uint()`.
+- Base main SHA: `32b90b773425c6c5036576591d08913393b5da96`. Only the standalone test, embedded workflow checker, dev log and handoff are changed in this atomic correction. Exact-SHA Actions are PENDING at commit creation. No MIPS or hardware validation.
+
+---
+
 ## 2026-12-24 — Repair pinhole refresh helper splice and test the real definition
 
 - Exact-head run `51487621366`, job `159115224054`, failed at the standalone pinhole source assertion because the preceding checkpoint's helper extractor started at the forward declaration instead of the definition. Inspecting the full source also found the previous text rewrite had reused a pre-edit byte offset after the refresh function grew, corrupting the `get_accept_target()` / rule-builder boundary and leaving an orphaned tail. The source was restored from the clean parent and the transactional refresh/helper split re-applied with fresh boundaries after each splice.

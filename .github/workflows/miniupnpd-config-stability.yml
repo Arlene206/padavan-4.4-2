@@ -686,7 +686,7 @@ jobs:
           pinhole_add = function_body(pinhole_backend, "int add_pinhole(const char * ifname")
           pinhole_find = function_body(pinhole_backend, "find_pinhole(const char * ifname")
           pinhole_builder = function_body(
-              pinhole_backend, "build_pinhole_rule_entry(const struct pinhole_t *record)\n{"
+              pinhole_backend, "build_pinhole_rule_entry(const struct pinhole_t *record)\n{")
           pinhole_rule_install = function_body(
               pinhole_backend, "static int\nappend_pinhole_rule(")
           pinhole_append = function_body(pinhole_backend, "ip6tc_init_verify_append(const char * table")

@@ -118,7 +118,7 @@ SHUTDOWN_BODY = function_body(BACKEND_TEXT, "shutdown_iptpinhole(void)")
 assert "miniupnpd_pinhole_release_entry(p);" in " ".join(SHUTDOWN_BODY.split())
 
 BUILD_BODY = function_body(
-    BACKEND_TEXT, "build_pinhole_rule_entry(const struct pinhole_t *record)\n{"
+    BACKEND_TEXT, "build_pinhole_rule_entry(const struct pinhole_t *record)\n{")
 BUILD_COMPACT = " ".join(BUILD_BODY.split())
 assert "record->ifname, sizeof(record->ifname)" in BUILD_COMPACT
 assert "record->ifname_mask, sizeof(record->ifname_mask)" in BUILD_COMPACT
