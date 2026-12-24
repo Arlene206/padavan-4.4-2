@@ -1,3 +1,11 @@
+## 2026-12-24 — Update pinhole API regression for shared rule builder
+
+- The first exact-SHA run for the firewall-rebuild recovery change compiled and passed the preceding MiniUPnP regressions, then failed in `test_miniupnpd_pinhole_api.py` because an older source assertion still expected AddPinhole to construct and append the ip6tables entry inline.
+- Rule construction now intentionally lives in `append_pinhole_rule(record)` and is shared by initial creation and firewall refresh. Updated the API contract to assert validated interface preparation occurs before calling that helper; the helper's own assertions continue to verify interface name/mask, ports and libip6tc append.
+- Failing run: `51486429757`, job `159111314047`, assertion at test line 74. Base main SHA: `506ca70966b1f56b63f08edac4317ecae63b8dd4`. Exact-SHA rerun: PENDING. No router hardware test performed.
+
+---
+
 ## 2026-12-24 — Restore live IPv6 pinholes after firewall table rebuilds
 
 - The RC firewall-restart path rebuilt the IPv6 filter table and sent SIGUSR1 to a running MiniUPnP daemon only when the IPv4 NAT lease file existed. SIGUSR1 previously notified public-address changes and replayed IPv4 leases, but never restored the daemon's in-memory IPv6 pinhole registry; active IPv6 pinholes were silently lost until clients renewed.

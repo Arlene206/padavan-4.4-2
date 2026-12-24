@@ -71,9 +71,9 @@ assert "if (!ifname || ifname[0] == '\\0')" in ADD_PINHOLE_COMPACT
 assert ADD_PINHOLE_COMPACT.index("if (!ifname || ifname[0] == '\\0')") < ADD_PINHOLE_COMPACT.index(
     "miniupnpd_pinhole_prepare_input_interface(")
 assert "miniupnpd_pinhole_prepare_input_interface(" in ADD_PINHOLE_COMPACT
-assert "memcpy(e->ipv6.iniface, input_interface, sizeof(input_interface));" in ADD_PINHOLE_COMPACT
-assert "memcpy(e->ipv6.iniface_mask, input_interface_mask, sizeof(input_interface_mask));" in ADD_PINHOLE_COMPACT
-assert ADD_PINHOLE_COMPACT.index("miniupnpd_pinhole_prepare_input_interface(") < ADD_PINHOLE_COMPACT.index("ip6tc_init_verify_append(")
+assert "append_pinhole_rule(record)" in ADD_PINHOLE_COMPACT
+assert ADD_PINHOLE_COMPACT.index("miniupnpd_pinhole_prepare_input_interface(") < ADD_PINHOLE_COMPACT.index(
+    "append_pinhole_rule(record)")
 
 CLEANUP_BODY = function_body(
     BACKEND_TEXT, "clean_pinhole_list(unsigned int * next_timestamp)")
