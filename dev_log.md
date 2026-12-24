@@ -1,3 +1,10 @@
+## 2026-12-24 — Align storage restart contract with pre-stop MiniDLNA bridge gate
+
+- Exact USB storage hotplug runs `51680854593` on `db281c723ec6203c49f1a3521b27a5fd29f9607b` and `51681335561` on `a668d9e4e6462fb3522d76f75ef47e0a397eeeb1` reached the final whole-caller-graph checker after their storage regressions had passed, then failed at its restart-order assertion. In `restart_dms()`, the new br0 readiness gate intentionally runs before `stop_dms_locked()` so an unready bridge cannot destroy a working MiniDLNA instance.
+- The checker selected the first `mount_status > 0` occurrence as the post-stop launch gate. It now independently verifies the MiniDLNA pre-stop bridge readiness/abort guard and locates the actual post-stop launch gate after the stop-failure branch in both duplicated source-contract blocks. Production code is unchanged.
+- No local firmware checkout or shell test was available here. Exact-SHA storage hotplug rerun is required; prior C and shell steps reached by those runs passed, but the source-contract step did not.
+- Next: verify the exact-head storage workflow, then repair the independent infosvr lifecycle checker failure without changing production behavior.
+
 ## 2026-12-24 — Gate Ralink 802.1X authenticator startup on confirmed LAN readiness
 
 - `ralink.c` writes `EAPifname=br0` and `PreAuthifname=br0`; both radio-band authenticator entrypoints could launch `rt2860apd`/`rtinicapd` before the boot-time bridge-bound service preflight. Added a fail-closed readiness check in the `requires_8021x` branch immediately before each launch. Non-enterprise modes are unchanged; a blocked launch preserves the actual positive readiness error or returns `EIO` for invalid/negative status.

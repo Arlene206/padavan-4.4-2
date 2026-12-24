@@ -2879,7 +2879,15 @@ jobs:
               preflight_failure = restart_body.index("if (preflight_status != 0)")
               stop_call = restart_body.index("stop_status = " + stop_name + "_locked()")
               stop_failure = restart_body.index("if (stop_status != 0)")
-              start_gate = restart_body.index("mount_status > 0")
+              if restart_name == "restart_dms":
+                  bridge_gate = restart_body.index("if (service_enabled && mount_status > 0)")
+                  bridge_readiness = restart_body.index("lan_interface_readiness_status()", bridge_gate)
+                  bridge_allow = restart_body.index("rc_lan_interface_bound_services_start_allowed(bridge_readiness_status)", bridge_readiness)
+                  bridge_abort = restart_body.index("goto out;", bridge_allow)
+                  assert preflight_failure < bridge_gate < bridge_readiness < bridge_allow < bridge_abort < stop_call
+                  assert "bridge_start_error = bridge_readiness_status > 0 ?" in restart_body
+                  assert "restart_status = bridge_start_error;" in restart_body[bridge_allow:bridge_abort]
+              start_gate = restart_body.index("mount_status > 0", stop_failure)
               start_call = restart_body.index(start_call_marker)
               unlock = restart_body.index("file_unlock(storage_lock);")
               assert lock_acquire < enable_read < mount_inventory < preflight < preflight_failure < stop_call
@@ -3518,7 +3526,15 @@ jobs:
               preflight_failure = restart_body.index("if (preflight_status != 0)")
               stop_call = restart_body.index("stop_status = " + stop_name + "_locked()")
               stop_failure = restart_body.index("if (stop_status != 0)")
-              start_gate = restart_body.index("mount_status > 0")
+              if restart_name == "restart_dms":
+                  bridge_gate = restart_body.index("if (service_enabled && mount_status > 0)")
+                  bridge_readiness = restart_body.index("lan_interface_readiness_status()", bridge_gate)
+                  bridge_allow = restart_body.index("rc_lan_interface_bound_services_start_allowed(bridge_readiness_status)", bridge_readiness)
+                  bridge_abort = restart_body.index("goto out;", bridge_allow)
+                  assert preflight_failure < bridge_gate < bridge_readiness < bridge_allow < bridge_abort < stop_call
+                  assert "bridge_start_error = bridge_readiness_status > 0 ?" in restart_body
+                  assert "restart_status = bridge_start_error;" in restart_body[bridge_allow:bridge_abort]
+              start_gate = restart_body.index("mount_status > 0", stop_failure)
               start_call = restart_body.index(start_call_marker)
               unlock = restart_body.index("file_unlock(storage_lock);")
               assert lock_acquire < enable_read < mount_inventory < preflight < preflight_failure < stop_call
