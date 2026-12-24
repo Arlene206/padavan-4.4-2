@@ -120,13 +120,21 @@ test_input_interface_selectors(void)
 	assert(miniupnpd_pinhole_prepare_input_interface(
 		       name, sizeof(name), mask, sizeof(mask), "") == 0);
 
-	/* A full-width wildcard pattern is valid; an overlong exact name is not. */
+	/* The longest exact selector still leaves room for the terminating NUL. */
 	assert(miniupnpd_pinhole_prepare_input_interface(
-		       name, sizeof(name), mask, sizeof(mask), "1234567+") == 0);
+		       name, sizeof(name), mask, sizeof(mask), "1234567") == 0);
 	assert(strcmp(name, "1234567") == 0);
-	for (i = 0; i < 7; ++i)
+	for (i = 0; i < sizeof(mask); ++i)
 		assert((unsigned char)mask[i] == 0xff);
-	assert(mask[7] == 0);
+
+	/* A trailing '+' is a prefix selector, not part of the interface name. */
+	assert(miniupnpd_pinhole_prepare_input_interface(
+		       name, sizeof(name), mask, sizeof(mask), "123456+") == 0);
+	assert(strcmp(name, "123456") == 0);
+	for (i = 0; i < 6; ++i)
+		assert((unsigned char)mask[i] == 0xff);
+	for (; i < sizeof(mask); ++i)
+		assert(mask[i] == 0);
 
 	memset(name, 'N', sizeof(name));
 	memset(mask, 'M', sizeof(mask));

@@ -1,3 +1,11 @@
+## 2026-12-24 — Bound pinhole interface-name scanning to the destination capacity
+
+- Tightened the interface selector helper so it never reads the byte at the destination capacity when searching for a NUL terminator. Fixed-width unterminated input now fails closed with ENAMETOOLONG instead of reading beyond the interface-name buffer.
+- Updated boundary regressions for the longest valid exact name and a maximum-length trailing-`+` prefix selector.
+- Base main SHA: `54c01f38a4dff7daa49aede1c0b7359edccc8b5a`. Exact-SHA Actions: PENDING at commit creation.
+
+---
+
 ## 2026-12-24 — Enforce WAN interface matching for IPv6 pinholes
 
 - The iptables pinhole backend populated `ip6t_entry.ipv6.iniface` but left `iniface_mask` zeroed by calloc. Netfilter therefore ignored the configured WAN interface and the ACCEPT pinhole rule could match traffic arriving on other interfaces.

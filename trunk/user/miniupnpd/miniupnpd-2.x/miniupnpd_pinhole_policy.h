@@ -85,9 +85,9 @@ miniupnpd_pinhole_prepare_input_interface(char *name, size_t name_capacity,
 		return -1;
 	}
 	if (ifname) {
-		while (length <= name_capacity && ifname[length] != '\0')
+		while (length < name_capacity && ifname[length] != '\0')
 			++length;
-		if (length > name_capacity) {
+		if (length == name_capacity) {
 			errno = ENAMETOOLONG;
 			return -1;
 		}
