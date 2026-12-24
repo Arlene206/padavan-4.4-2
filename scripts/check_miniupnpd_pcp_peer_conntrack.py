@@ -345,7 +345,7 @@ for signature, return_statement in (
     assert failure.index("errno = address_errno;") < failure.index(return_statement)
 
 map_fw_runner = (ROOT / "scripts/test_miniupnpd_pcp_map_firewall.py").read_text()
-assert 'c_file.write_text(C_PRELUDE + "\\n" + production + "\\n" + C_TESTS)' in map_fw_runner
+assert 'c_file.write_text(C_PRELUDE + "\\n" + protocol_name + "\\n" + production + "\\n" + create_map + "\\n" + C_TESTS)' in map_fw_runner
 assert "#include <syslog.h>" in map_fw_runner
 assert "test_unsupported_protocol_is_reported_as_unsupported();" in map_fw_runner
 assert "test_all_protocols_wildcard_is_rejected_before_pinhole_lookup();" in map_fw_runner

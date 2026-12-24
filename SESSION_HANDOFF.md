@@ -443,3 +443,12 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 
 ### Final helper-extractor escape correction
 - The previous test commit still had a double backslash in the Python helper extraction string. This checkpoint normalizes it to a single `\n` escape, so the helper signature passed to `extract_function()` contains a real newline between return type and function name. Confirm via exact-SHA CI.
+
+
+### PCP peer checker compatibility correction (2026-12-23)
+- On SHA `ff3ee328467c66cb5100d65bbf65380f84e7caaa`, MiniUPnP configuration run `51502687669` confirmed:
+  - `Verify kernel xtables UDP-Lite module auto-load aliases`: PASS.
+  - `Compile and run actual PCP MAP IPv6 firewall protocol integration regression`: PASS.
+  - `Compile and run actual PCP MAP idempotent deletion integration regression`: PASS.
+- The only failing step was `Verify PCP PEER conntrack lookup fail-closed semantics`; its source checker expected the pre-expansion `test_miniupnpd_pcp_map_firewall.py` C translation-unit assembly. This checkpoint updates that assertion to include the extracted protocol-name helper and `CreatePCPMap()`.
+- Verify the latest exact-SHA run; the failure was a stale checker expectation, not a PCP PEER runtime or firewall regression.

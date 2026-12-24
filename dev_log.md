@@ -733,3 +733,11 @@
 
 - Static inspection immediately after the previous checkpoint found that the generated Python source still held two literal backslashes before the helper declaration's `n`, so Python would search for a literal backslash instead of a line break. Corrected the script to use one Python `\n` escape, matching the already-correct PCP MAP firewall test harness.
 - This is an extraction-string correction only; the production formatter and deletion branches are unchanged. Await exact-SHA Actions for confirmation.
+
+
+## 2026-12-23 — Update PCP peer checker for MAP harness dependencies
+
+- Exact-SHA MiniUPnP run `51502687669` executed the new kernel UDP-Lite alias checker successfully, and both production PCP MAP sanitizer integrations (firewall MAP and idempotent deletion) passed.
+- The run then failed in `scripts/check_miniupnpd_pcp_peer_conntrack.py` because its source-contract assertion still expected the old MAP firewall test assembly string, before the newly extracted protocol-name helper and top-level `CreatePCPMap()` were added.
+- Updated that checker to require the current generated C translation-unit composition. No production source change was needed for this CI failure.
+- The updated assertion awaits a new exact-SHA Actions run.
