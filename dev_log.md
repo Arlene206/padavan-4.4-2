@@ -1,3 +1,12 @@
+## 2026-12-24 — Add full MiniUPnP iptables and nftables daemon builds
+
+- Parent main: `a8a54a84ab6606ac6e1081187e367a4653745a4c`. The MiniUPnP config and nft callback runs on `825f8f65c85df9798d49b5da160faec645511401` exposed a source-checker substring collision; `a8a54a84ab6606ac6e1081187e367a4653745a4c` corrects the check to select the real SNAT call. The exact `a8a54a84` config and nft runs were pending at the last read.
+- AI handoff run `51519830522` failed because the previous concise handoff omitted the mandatory checkpoint marker and required canonical sections. Restore the validator contract with explicit current state, active task, verification boundary and exact first action.
+- Add `miniupnpd-full-backend-builds` to the MiniUPnP regression workflow. It installs Ubuntu development dependencies for xtables/libiptc, nftnl/mnl, conntrack and OpenSSL, then builds the complete `miniupnpd` daemon through `Makefile.linux` and `Makefile.linux_nft` with `--pcp-peer`. It cleans the common and backend-specific object sets and generated config between builds.
+- The new exact-SHA Actions must establish package and compiler success. No local full build, target firmware image, or router runtime result is claimed.
+
+---
+
 ## 2026-12-24 — Correct PCP PEER FlowP ordering checker call selection
 
 - Base main: `825f8f65c85df9798d49b5da160faec645511401`. The nft callback run `51519619611` on parent `825f8f65c85df9798d49b5da160faec645511401` failed in `scripts/check_miniupnpd_pcp_peer_conntrack.py` line 155.

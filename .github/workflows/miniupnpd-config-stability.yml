@@ -261,6 +261,50 @@ permissions:
   contents: read
 
 jobs:
+
+  miniupnpd-full-backend-builds:
+    name: Build MiniUPnP iptables and nftables daemons
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install both firewall backend development dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            build-essential pkg-config \
+            libxtables-dev libiptc-dev libip4tc-dev libip6tc-dev \
+            libnfnetlink-dev libnetfilter-conntrack-dev \
+            libnftnl-dev libmnl-dev libssl-dev
+      - name: Build complete PCP PEER iptables daemon
+        working-directory: trunk/user/miniupnpd/miniupnpd-2.x
+        run: |
+          set -eu
+          cleanup() {
+            make -f Makefile.linux clean || true
+            make -f Makefile.linux_nft clean || true
+            rm -f config.h
+          }
+          trap cleanup EXIT
+          cleanup
+          make -f Makefile.linux CONFIG_OPTIONS="--pcp-peer" miniupnpd
+          grep -qx '#define PCP_PEER' config.h
+          test -x miniupnpd
+          file miniupnpd
+      - name: Build complete PCP PEER nftables daemon
+        working-directory: trunk/user/miniupnpd/miniupnpd-2.x
+        run: |
+          set -eu
+          cleanup() {
+            make -f Makefile.linux clean || true
+            make -f Makefile.linux_nft clean || true
+            rm -f config.h
+          }
+          trap cleanup EXIT
+          cleanup
+          make -f Makefile.linux_nft CONFIG_OPTIONS="--pcp-peer" miniupnpd
+          grep -qx '#define PCP_PEER' config.h
+          test -x miniupnpd
+          file miniupnpd
   miniupnpd-config-regression:
     runs-on: ubuntu-latest
     steps:
