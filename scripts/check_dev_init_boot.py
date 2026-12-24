@@ -1154,10 +1154,12 @@ assert "return rc_libc_gai_apply(ipv4_first" not in gai_function
 assert "status = rc_libc_gai_apply(ipv4_first, write_libc_gai_precedence" in gai_function
 assert "status = set_libc_gai(1);" in sysctl
 assert 'init_sysctl_record_status(first_status, "/etc/gai.conf", status)' in sysctl
-ipv6_init = c_function(net6, "init_ipv6(void)")
+ipv6_init = c_function(net6, "init_ipv6_with_type(int ipv6_type)")
+ipv6_entry = c_function(net6, "init_ipv6(void)")
 ipv6_restart = c_function(net6, "full_restart_ipv6(int ipv6_type_old)")
 assert "gai_status = set_libc_gai(" in ipv6_init
 assert "rc_first_service_start_status(conf_status, gai_status)" in ipv6_init
+assert "return init_ipv6_with_type(ipv6_type);" in ipv6_entry
 assert "operation_status = set_libc_gai(1);" in ipv6_restart
 assert "operation_status = set_libc_gai(0);" in ipv6_restart
 assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
