@@ -139,6 +139,15 @@ reset_events()
 	echo 0 > "$poll_file"
 	rm -f "$state_file"
 }
+
+# A completed test daemon is not a live process. Clear its synthetic procfs
+# identity before each independent detached launch so a later run cannot
+# satisfy readiness using the previous run's stale PID generation.
+reset_daemon_fixture()
+{
+	rm -rf "$ADBYBY_PROC_ROOT/123"
+	rm -f "$state_file"
+}
 fail()
 {
 	echo "Adbyby start readiness regression: FAIL: $*" >&2
@@ -214,6 +223,7 @@ ADBYBY_TEST_SLEEP_MODE=ok
 ADBYBY_TEST_PIDOF_MODE=state
 ADBYBY_TEST_DAEMON_MODE=running
 reset_events
+reset_daemon_fixture
 run_and_reap_detached_test_child adbyby_start || fail "successful daemon postcondition did not allow startup"
 [ "$(event_count daemon-launch)" -eq 1 ] || fail "daemon was not launched once"
 [ "$(event_count add_dns)" -eq 1 ] || fail "DNS setup did not follow confirmed startup"
@@ -226,6 +236,7 @@ dns_line=$(grep -n '^add_dns$' "$events_file" | head -n 1 | cut -d: -f1)
 # Adbyby chain is absent. Startup must roll back without attempting add_rule.
 ADBYBY_TEST_IPTABLES_SAVE_STATUS=47
 reset_events
+reset_daemon_fixture
 if run_and_reap_detached_test_child adbyby_start; then
 	fail "startup treated iptables-save failure as an absent Adbyby chain"
 else
@@ -292,6 +303,7 @@ ADBYBY_TEST_ROLLBACK_STATUS=0
 ADBYBY_TEST_PIDOF_MODE=state
 ADBYBY_TEST_DAEMON_MODE=running
 reset_events
+reset_daemon_fixture
 if run_and_reap_detached_test_child adbyby_uprules; then
 	fail "rule update hid DNS publication failure"
 else
@@ -306,6 +318,7 @@ ADBYBY_TEST_ADD_DNS_STATUS=0
 ADBYBY_TEST_PIDOF_MODE=unknown
 ADBYBY_TEST_DAEMON_MODE=running
 reset_events
+reset_daemon_fixture
 if run_and_reap_detached_test_child adbyby_start; then fail "Adbyby start accepted UNKNOWN process state"; fi
 assert_no_publish "start UNKNOWN"
 
