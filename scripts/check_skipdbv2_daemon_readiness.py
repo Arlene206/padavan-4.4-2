@@ -64,9 +64,14 @@ for marker in (
 ):
     assert marker in test
 assert "skipd_daemonize_ready_policy_test" in cmake
-ready_test_option = cmake.find('option(SKIPDB_BUILD_TESTS "Build SkipDB regression tests" OFF)')
-ready_test_target = cmake.find("add_executable(skipd_daemonize_ready_policy_test")
-ready_test_end = cmake.find("\nendif()", ready_test_target)
+cmake_lower = cmake.lower()
+ready_test_option = cmake_lower.find(
+    'option(skipdb_build_tests "build skipdb regression tests" off)'
+)
+ready_test_target = cmake_lower.find(
+    "add_executable(skipd_daemonize_ready_policy_test"
+)
+ready_test_end = cmake_lower.find("\\nendif()", ready_test_target)
 assert ready_test_option >= 0 and ready_test_target >= 0 and ready_test_end >= 0
 assert ready_test_option < ready_test_target < ready_test_end
 assert "include(CTest)" not in cmake
