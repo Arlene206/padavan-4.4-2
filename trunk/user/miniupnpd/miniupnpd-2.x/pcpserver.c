@@ -1124,7 +1124,10 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 		 * Refresh temporarily removes the old rule. Preserve its current
 		 * remaining lease so a failed replacement can restore the old rule.
 		 */
-		if (existing_lifetime > 0) {
+		if (existing_expiry == 0) {
+			/* Preserve a permanent PCP rule as well as a finite one. */
+			restore_existing_mapping = 1;
+		} else if (existing_lifetime > 0) {
 			if (miniupnpd_lease_expiry_now(existing_lifetime,
 						       &rollback_timestamp) != 0) {
 				syslog(LOG_ERR,

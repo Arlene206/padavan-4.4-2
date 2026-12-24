@@ -1,3 +1,11 @@
+## 2026-12-23 — Restore permanent PCP NAT mappings when refresh installation fails
+
+- Existing PCP-owned rules with zero expiry have no finite remaining lease, but they still need rollback after a refresh removes them. Mark a permanent matching-nonce mapping for restoration with its original zero-expiry timestamp.
+- Add production-function sanitizer coverage that injects failure on the replacement add and verifies the old port, nonce description and permanent timestamp are restored while the PCP request still reports the primary failure.
+- Exact-SHA Actions are checked after commit.
+
+---
+
 ## 2026-12-23 — Keep the requested lease while refreshing a permanent PCP-owned rule
 
 - Tighten the permanent PCP nonce path: only a nonce mismatch gets the existing infinite lifetime copied into the response. A matching nonce keeps the new requested lifetime so refreshing a permanent PCP-owned NAT rule does not try to calculate an overflowing `UINT32_MAX`-second expiry.
