@@ -97,6 +97,35 @@ assert "miniupnpd_peer_metadata_remove" in nft_delete
 nft_compat_delete = function_body(nft, "delete_redirect_and_filter_rules_ex")
 assert "miniupnpd_peer_metadata_remove" in nft_compat_delete
 
+ipt_init = function_body(ipt, "init_redirect")
+assert "miniupnpd_clear_stale_peer_rules()" in ipt_init
+ipt_clear = function_body(ipt, "miniupnpd_clear_stale_peer_rules")
+assert "get_peer_rule_by_index(" in ipt_clear
+assert "delete_peer_redirect_rule_ex(&peer_key)" in ipt_clear
+
+ipt_get = function_body(ipt, "get_peer_rule_by_index")
+assert "miniupnpd_peer_rule_is_exact_snat(" in ipt_get
+assert 'target->u.user.name, "SNAT"' in ipt_get
+assert "peer_index++;" in ipt_get
+assert "if (peer_index == index)" in ipt_get
+assert "IPPROTO_TCP" in ipt_get and "IPPROTO_UDP" in ipt_get
+
+nft_init = function_body(nft, "init_redirect")
+assert "miniupnpd_clear_stale_peer_rules()" in nft_init
+nft_clear = function_body(nft, "miniupnpd_clear_stale_peer_rules")
+assert "get_peer_rule_by_index(" in nft_clear
+assert "delete_peer_redirect_rule_ex(&peer_key)" in nft_clear
+
+nft_get = function_body(nft, "get_peer_rule_by_index")
+assert "r->type != RULE_NAT" in nft_get
+assert "r->nat_type != NFT_NAT_SNAT" in nft_get
+assert "peer_index++;" in nft_get
+assert "if (index == peer_index)" in nft_get
+
+assert "miniupnpd_peer_rule_is_exact_snat" in header
+policy_test = (BASE / "tests/miniupnpd_peer_rule_policy_test.c").read_text()
+assert "test_exact_snat_peer_candidates" in policy_test
+
 push_paths, pr_paths = workflow.split("  pull_request:", 1)
 for path in (
     "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_peer_metadata_policy.h",

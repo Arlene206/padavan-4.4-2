@@ -227,7 +227,7 @@ linux/ifacewatcher.o: upnppermissions.h natpmp.h
 linux/getroute.o: getroute.h upnputils.h
 netfilter/iptcrdr.o: macros.h config.h netfilter/iptcrdr.h commonrdr.h
 netfilter/iptcrdr.o: config.h upnpglobalvars.h upnppermissions.h
-netfilter/iptcrdr.o: netfilter/ipt_tcp_match_policy.h
+netfilter/iptcrdr.o: netfilter/ipt_tcp_match_policy.h miniupnpd_peer_rule_policy.h
 netfilter/iptcrdr.o: miniupnpdtypes.h netfilter/miniupnpd_redirect_desc_policy.h miniupnpd_redirect_cleanup_policy.h netfilter/iptcrdr_update_policy.h
 netfilter/iptpinhole.o: config.h netfilter/iptpinhole.h upnpglobalvars.h
 netfilter/iptpinhole.o: upnppermissions.h config.h miniupnpdtypes.h

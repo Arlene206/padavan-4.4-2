@@ -214,7 +214,7 @@ linux/ifacewatcher.o: config.h ifacewatcher.h config.h minissdp.h
 linux/ifacewatcher.o: miniupnpdtypes.h getifaddr.h upnpglobalvars.h
 linux/ifacewatcher.o: upnppermissions.h natpmp.h
 linux/getroute.o: getroute.h upnputils.h
-netfilter_nft/nftnlrdr.o: macros.h config.h netfilter_nft/nftnlrdr.h commonrdr.h
+netfilter_nft/nftnlrdr.o: macros.h config.h netfilter_nft/nftnlrdr.h commonrdr.h miniupnpd_peer_rule_policy.h
 netfilter_nft/nftnlrdr.o: config.h upnpglobalvars.h upnppermissions.h
 netfilter_nft/nftnlrdr.o: miniupnpdtypes.h
 netfilter_nft/nftnlrdr.o: netfilter_nft/nftnlrdr_misc.h

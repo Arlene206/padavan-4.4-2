@@ -55,11 +55,50 @@ static struct miniupnpd_peer_metadata *peer_metadata_list;
 #endif
 
 /* dummy init and shutdown functions */
+static int
+miniupnpd_clear_stale_peer_rules(void)
+{
+	unsigned short eport, iport, rport;
+	int proto;
+	struct miniupnpd_peer_rule_key peer_key;
+	int result;
+	int saved_errno;
+
+	for (;;) {
+		errno = 0;
+		result = get_peer_rule_by_index(
+			0, NULL, &eport, NULL, 0, &iport, &proto,
+			NULL, 0, NULL, 0, &rport, NULL, NULL, NULL, &peer_key);
+		if (result < 0) {
+			if (errno == ENOENT)
+				return 0;
+			saved_errno = errno ? errno : EIO;
+			syslog(LOG_ERR,
+			       "could not enumerate stale nft PCP PEER rules during initialization: %s",
+			       strerror(saved_errno));
+			errno = saved_errno;
+			return -1;
+		}
+		if (delete_peer_redirect_rule_ex(&peer_key) != 0) {
+			saved_errno = errno ? errno : EIO;
+			syslog(LOG_ERR,
+			       "could not remove stale nft PCP PEER mapping %hu/%d: %s",
+			       eport, proto, strerror(saved_errno));
+			errno = saved_errno;
+			return -1;
+		}
+	}
+}
+
 int init_redirect(void)
 {
 	miniupnpd_nft_timestamp_clear(&redirect_timestamps);
 	miniupnpd_peer_metadata_clear(&peer_metadata_list);
-	return 0;
+	/*
+	 * Kernel PEER rules from a previous daemon instance have no surviving
+	 * process-local expiry metadata; never reinterpret them as permanent.
+	 */
+	return miniupnpd_clear_stale_peer_rules();
 }
 
 void shutdown_redirect(void)
@@ -614,10 +653,16 @@ get_peer_rule_by_index(int index,
 		return -1;
 	}
 
-	for (i = 0; peer_cache[i] != NULL; i++) {
-		if (index == i) {
+	{
+		int peer_index = 0;
+		for (i = 0; peer_cache[i] != NULL; i++) {
 			r = peer_cache[i];
-			current_peer_key.eaddr = r->eaddr;
+			/* Only actual PEER SNAT mappings belong in this enumeration. */
+			if (r->type != RULE_NAT || r->nat_type != NFT_NAT_SNAT ||
+			    (r->proto != IPPROTO_TCP && r->proto != IPPROTO_UDP))
+				continue;
+			if (index == peer_index) {
+				current_peer_key.eaddr = r->eaddr;
 			current_peer_key.iaddr = r->iaddr;
 			current_peer_key.rhost = r->rhost;
 			current_peer_key.eport = r->eport;
@@ -664,6 +709,8 @@ get_peer_rule_by_index(int index,
 			 * TODO: Implement counter in case of add {nat,filter} 
 			 */
 			return 0;
+			}
+			peer_index++;
 		}
 	}
 	errno = ENOENT;
