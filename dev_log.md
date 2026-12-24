@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero process generations in iperf3 private procfs reader
+
+- `iperf3_read_stat_summary()` accepted an all-zero field 22 after a decimal-only check. The wrapper uses this parser to identify its managed server and to revalidate identity before TERM/KILL, so shared process inventory checks alone were insufficient.
+- Require a nonzero digit in the parsed start_time token. Add a server-shaped fixture with the correct executable and `-s` argv but a zero generation; stop must return UNKNOWN and leave the prior signal count unchanged.
+- Exact-SHA iperf3 process lifecycle and broad process-lifecycle workflows must pass. Linux 4.4 check-then-signal limitations remain unchanged.
+- Parent main `80b4378f1bf9045d4546a6a55f0faddae3da1162`.
+
+---
+
 ## 2026-12-24 — Reject zero process generations in Adbyby private procfs identity
 
 - `adbyby_read_process_start_time()` accepted an all-zero field 22 after checking only decimal syntax. Both the main daemon snapshot/TERM path and the optional memory-helper snapshot/SIGKILL path rely on this private reader, so the shared process inventory guard did not protect them.

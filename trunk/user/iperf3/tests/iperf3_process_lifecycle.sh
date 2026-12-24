@@ -151,6 +151,20 @@ write_server 323 client
 run_action stop || fail "iperf3 client must not be treated as the managed server"
 [ "$(grep -c '^signal:' "$EVENTS")" -eq 1 ] || fail "iperf3 client was signalled"
 
+# A decimal but zero start_time is not a process-generation identity.
+# Stop must preserve UNKNOWN and must not issue a PID-scoped signal.
+write_server 332
+write_stat 332 iperf3 0
+if run_action stop; then
+    fail "zero start_time was accepted as a server identity"
+else
+    action_status=$?
+fi
+[ "$action_status" -eq 2 ] || fail "zero start_time returned $action_status, expected UNKNOWN 2"
+[ "$(grep -c '^signal:' "$EVENTS")" -eq 1 ] || fail "zero-generation server received a signal"
+rm -rf "$PROC_ROOT/332"
+echo "iperf3 zero process start-time fails closed without signalling: PASS"
+
 # A matching comm and executable with missing argv metadata is UNKNOWN.
 rm -rf "$PROC_ROOT/323"
 mkdir -p "$PROC_ROOT/324"
