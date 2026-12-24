@@ -20,6 +20,7 @@ static unsigned int ppp_callback_test_read_calls;
 static int ppp_callback_test_read_eintr_enabled;
 static unsigned int ppp_callback_test_write_eintr_remaining;
 static unsigned int ppp_callback_test_write_calls;
+static void assert_no_staged_files(const char *directory);
 static int ppp_callback_test_write_eintr_enabled;
 static ssize_t ppp_callback_test_read(int fd, void *buffer, size_t length);
 static ssize_t ppp_callback_test_write(int fd, const void *buffer, size_t length);
