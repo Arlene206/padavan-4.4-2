@@ -1,3 +1,12 @@
+## 2026-12-24 — Bind XUPnPD restart PID files to process generation
+
+- XUPnPD restart helper previously relied on numeric PID identity, allowing a stale PID file to become ambiguous after PID reuse. Commit `2e70cb8f92bd50f23e3083d969b8bd9b31b046fe` changes PID files to contain PID plus `/proc/<pid>/stat` start time, publishes them with O_EXCL, and requires an exact generation match before stale cleanup/restart. The focused GNU++98 ASan/UBSan regression `51574361953` PASS.
+- Exact SHA `2e70cb8`: process lifecycle inventory `51574361889`, workflow size guard `51574361886`, and HTTPD security `51574361994` PASS. Process lifecycle regression `51574361918`, NVRAM `51574361812`, and XY-C1 `51574361841` remained pending; XY-C1 was building at the last check.
+- AI handoff contract run `51574361853` failed because the prior handoff document rewrite removed mandatory checkpoint wording and section headings. Restored the exact validator contract in this follow-up. Verify its own exact-head workflow before claiming it green.
+- Verification boundary: no latest-SHA firmware build or physical-router validation is claimed. Main parent before this documentation correction: `2e70cb8f92bd50f23e3083d969b8bd9b31b046fe`.
+
+---
+
 ## 2026-12-24 — Retry transient process identity races during daemon readiness checks
 
 - detect_link and detect_internet could see a live child before its PID file was published. Their shared readiness poll previously failed immediately on UNKNOWN/EAGAIN rather than retrying inside its bounded wait. The helper now retries only EAGAIN; other UNKNOWN states remain fail-closed. Source commit: `aec822646c1c9a2972a9b983a5f07d87c6affbd4`.
