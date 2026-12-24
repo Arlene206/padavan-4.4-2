@@ -152,6 +152,7 @@ test_pidfile_eagain_after_stability_probe_reenters_bounded_wait(void)
 	const int errors[] = { 0, EAGAIN, 0, 0 };
 
 	fake_reset(&fake);
+	fake.expected_daemon = "detect_internet";
 	fake_set_states(&fake, states, errors, 4);
 	CHECK(service_daemon_wait_for_stable_presence("detect_internet", 2,
 						      &fake_ops, &fake) == 0);
