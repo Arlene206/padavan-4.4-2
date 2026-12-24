@@ -107,6 +107,33 @@ vpn_server_config_type_supported(int type, int openvpn_available)
 	return EINVAL;
 }
 
+
+/*
+ * get_our_hostname() falls back to the product ID when the configured
+ * computer name is invalid. Validate that fallback too before embedding it
+ * as an unquoted token in the PPP options file.
+ */
+static inline int
+vpn_server_config_hostname_status(const char *hostname)
+{
+	const unsigned char *cursor;
+	size_t length;
+
+	if (!hostname)
+		return EINVAL;
+	length = strlen(hostname);
+	if (length == 0 || length > 255)
+		return EINVAL;
+	for (cursor = (const unsigned char *)hostname; *cursor; ++cursor) {
+		if (!((*cursor >= 'a' && *cursor <= 'z') ||
+		      (*cursor >= 'A' && *cursor <= 'Z') ||
+		      (*cursor >= '0' && *cursor <= '9') ||
+		      *cursor == '-' || *cursor == '_'))
+			return EINVAL;
+	}
+	return 0;
+}
+
 /*
  * Checked bounded integer read for configuration values whose backend
  * failure must not silently become the legacy integer zero.

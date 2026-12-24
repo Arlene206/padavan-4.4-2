@@ -529,6 +529,16 @@ require('nvram_invmatch("vpns_enable", "1")' not in start_gate and
 require('nvram_get_checked("vpns_enable", &value)' in enabled_reader and
         "vpn_server_config_enable_status" in enabled_reader,
         "VPN startup must use the checked enable-state reader")
+server_options = body(vpn, "gen_vpns_pppd_options(int vpns_type)")
+ordered(server_options, [
+    "hostname = get_our_hostname();",
+    "if (!hostname)",
+    "vpn_server_config_hostname_status(hostname)",
+    "if (hostname_status != 0)",
+    "fp = ppp_options_file_open(vpns_opt);",
+    'fprintf(fp, "name %s\\n", hostname);'
+], "VPN server options must validate the fallback hostname before opening the live PPP file")
+
 require('nvram_get_checked("vpns_type", &value)' in type_reader and
         "vpn_server_config_type_status" in type_reader and
         "vpn_server_config_type_supported" in type_reader and

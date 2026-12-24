@@ -431,7 +431,8 @@ gen_vpns_pppd_options(int vpns_type)
 	FILE *fp;
 	struct vpn_server_ppp_options options;
 	int i_mppe, i_auth, i_vuse, i_dhcp, i_items, saved_errno;
-	char *lanip, *wins, *dns1, *dns2;
+	int hostname_status;
+	char *lanip, *wins, *dns1, *dns2, *hostname;
 	const char *vpns_opt = VPN_SERVER_PPPD_OPTIONS;
 
 	if (vpn_server_read_ppp_options_snapshot(&options) != 0) {
@@ -452,6 +453,24 @@ gen_vpns_pppd_options(int vpns_type)
 	dns2 = options.dns2;
 	wins = options.wins;
 
+	hostname = get_our_hostname();
+	if (!hostname) {
+		saved_errno = errno > 0 ? errno : EIO;
+		logmessage(VPNS_LOG_NAME,
+			   "cannot read local PPP server name; refusing options publication (errno=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return -1;
+	}
+	hostname_status = vpn_server_config_hostname_status(hostname);
+	if (hostname_status != 0) {
+		logmessage(VPNS_LOG_NAME,
+			   "refusing unsafe local PPP server name (status=%d)",
+			   hostname_status);
+		errno = hostname_status;
+		return -1;
+	}
+
 	fp = ppp_options_file_open(vpns_opt);
 	if (!fp) {
 		logmessage(VPNS_LOG_NAME, "cannot safely open PPP VPN options (errno=%d)",
@@ -459,7 +478,7 @@ gen_vpns_pppd_options(int vpns_type)
 		return -1;
 	}
 
-	fprintf(fp, "name %s\n", get_our_hostname());
+	fprintf(fp, "name %s\n", hostname);
 	fprintf(fp, "auth\n");
 	fprintf(fp, "refuse-eap\n");
 	fprintf(fp, "refuse-pap\n");

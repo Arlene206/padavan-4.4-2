@@ -128,6 +128,21 @@ test_type_backend_error_fails_closed(void)
 }
 
 static void
+test_server_hostname_token_validation(void)
+{
+	assert(vpn_server_config_hostname_status("Padavan") == 0);
+	assert(vpn_server_config_hostname_status("RT-AX88U") == 0);
+	assert(vpn_server_config_hostname_status("router_01") == 0);
+	assert(vpn_server_config_hostname_status(NULL) == EINVAL);
+	assert(vpn_server_config_hostname_status("") == EINVAL);
+	assert(vpn_server_config_hostname_status("router name") == EINVAL);
+	assert(vpn_server_config_hostname_status("router\nname") == EINVAL);
+	assert(vpn_server_config_hostname_status("router#name") == EINVAL);
+	assert(vpn_server_config_hostname_status("router/name") == EINVAL);
+	assert(vpn_server_config_hostname_status("router.example") == EINVAL);
+}
+
+static void
 test_int_missing_and_empty_values_use_default(void)
 {
 	int value = 99;
@@ -434,6 +449,7 @@ main(void)
 	test_type_build_support_requires_openvpn_feature();
 	test_type_rejects_malformed_and_unknown_values();
 	test_type_backend_error_fails_closed();
+	test_server_hostname_token_validation();
 	test_int_missing_and_empty_values_use_default();
 	test_int_accepts_only_complete_bounded_decimal();
 	test_int_rejects_malformed_and_out_of_range_values();
