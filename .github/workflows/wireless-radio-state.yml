@@ -944,6 +944,12 @@ jobs:
           assert "if(!radio_enabled&&requested_on&&!was_on)return-EIO;" in manual_toggle_policy_compact
           assert "returnwireless_radio_control_result(operation_status);" in manual_toggle_policy_compact
           assert "test_disabled_manual_toggle_can_reconcile_power_off" in notification_test
+          enable_gate = function_body(
+              notification_policy, "wireless_radio_manual_toggle_enable_gate(")
+          enable_gate_compact = "".join(enable_gate.split())
+          assert "if(!radio_enabled)return-EINVAL;" in enable_gate_compact
+          assert "if(read_status!=0){if(requested_on)returnread_status<0?read_status:-read_status;errno=0;return0;}" in enable_gate_compact
+          assert "test_manual_toggle_off_survives_radio_flag_read_failure" in notification_test
           manual_toggle_status = function_body(
               source, "manual_toggle_radio_status(int is_5g, int requested_on)")
           assert "return wireless_radio_manual_toggle_result(" in manual_toggle_status
@@ -956,8 +962,12 @@ jobs:
           enabled_read = "status = wireless_radio_enabled_status(is_5g, &enabled);"
           power_read = "status = wireless_radio_power_status(is_5g, &was_on);"
           assert enabled_read in toggle_operation and power_read in toggle_operation
-          assert toggle_operation.index(enabled_read) < toggle_operation.index(power_read)
+          assert toggle_operation.index(power_read) < toggle_operation.index(enabled_read)
+          enable_gate_call = "status = wireless_radio_manual_toggle_enable_gate("
+          assert enable_gate_call in toggle_operation
+          assert toggle_operation.index(enabled_read) < toggle_operation.index(enable_gate_call)
           toggle_operation_compact = "".join(toggle_operation.split())
+          assert "requested_on=requested_on<0?!was_on:!!requested_on;" in toggle_operation_compact
           assert "if(was_on==requested_on||(!enabled&&requested_on))" in toggle_operation_compact
           assert "if (is_5g)" in toggle_operation
           assert "return control_radio_wl(requested_on, 1);" in toggle_operation

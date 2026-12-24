@@ -685,6 +685,29 @@ wireless_radio_manual_toggle_result(int radio_enabled, int operation_status,
 }
 
 /*
+ * radio_x is required to authorize powering a radio on, but it is not needed
+ * for a one-way OFF transition. Resolve the requested direction from the
+ * checked runtime power snapshot first so an NVRAM read failure cannot prevent
+ * the operator from shutting down a radio that is already active.
+ */
+static inline int
+wireless_radio_manual_toggle_enable_gate(int read_status, int enabled,
+                                         int requested_on, int *radio_enabled)
+{
+	if (!radio_enabled)
+		return -EINVAL;
+	*radio_enabled = 0;
+	if (read_status != 0) {
+		if (requested_on)
+			return read_status < 0 ? read_status : -read_status;
+		errno = 0;
+		return 0;
+	}
+	*radio_enabled = !!enabled;
+	return 0;
+}
+
+/*
  * A notification may report success only after its state snapshot succeeded
  * and its requested control operation did not fail. The legacy helper takes
  * a boolean change result, so it cannot distinguish "no change" from an

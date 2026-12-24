@@ -1182,6 +1182,45 @@ test_disabled_manual_toggle_can_reconcile_power_off(void)
 	       wireless_radio_manual_toggle_result(0, 0, 0, 1) != -EIO ||
 	       wireless_radio_manual_toggle_result(0, 0, 1, 1) != 0;
 }
+
+static int
+test_manual_toggle_off_survives_radio_flag_read_failure(void)
+{
+	int enabled = 9;
+
+	/* Explicit OFF does not require a readable radio_x authorization flag. */
+	if (wireless_radio_manual_toggle_enable_gate(
+		    -EIO, 0, 0, &enabled) != 0 || enabled != 0)
+		return 1;
+
+	/* A toggle from an actually powered radio resolves to OFF, too. */
+	enabled = 9;
+	if (wireless_radio_manual_toggle_enable_gate(
+		    -EACCES, 0, 0, &enabled) != 0 || enabled != 0)
+		return 1;
+
+	/* Unknown enable state must never authorize a transition to ON. */
+	enabled = 9;
+	if (wireless_radio_manual_toggle_enable_gate(
+		    -EIO, 0, 1, &enabled) != -EIO || enabled != 0)
+		return 1;
+	if (wireless_radio_manual_toggle_enable_gate(
+		    EACCES, 0, 1, &enabled) != -EACCES || enabled != 0)
+		return 1;
+
+	/* A healthy read continues to enforce the disabled-band ON gate. */
+	enabled = 9;
+	if (wireless_radio_manual_toggle_enable_gate(
+		    0, 0, 1, &enabled) != 0 || enabled != 0)
+		return 1;
+	enabled = 9;
+	if (wireless_radio_manual_toggle_enable_gate(
+		    0, 1, 1, &enabled) != 0 || enabled != 1)
+		return 1;
+
+	return wireless_radio_manual_toggle_enable_gate(
+		-EIO, 0, 0, NULL) != -EINVAL;
+}
 static int
 test_radio_control_accepts_already_aligned_state_and_preserves_errors(void)
 {
@@ -1988,6 +2027,7 @@ main(void)
 	    test_radio_notification_status_errors_never_become_noop_success() ||
 	    test_manual_toggle_uses_checked_operation_snapshot() ||
 	    test_disabled_manual_toggle_can_reconcile_power_off() ||
+	    test_manual_toggle_off_survives_radio_flag_read_failure() ||
 	    test_radio_control_accepts_already_aligned_state_and_preserves_errors() ||
 	    test_inic_radio_enable_orders_power_before_unisolation_and_publication() ||
 	    test_inic_radio_disable_isolates_before_power_off_and_publication() ||

@@ -5180,7 +5180,7 @@ wireless_radio_enabled_status(int is_5g, int *enabled)
 	if (status != 0) {
 		errno = status;
 		logmessage(LOGNAME,
-			   "manual radio toggle aborted: cannot read %s enable flag (status=%d)",
+			   "cannot read %s enable flag (status=%d)",
 			   is_5g ? "5GHz" : "2.4GHz", status);
 		return -status;
 	}
@@ -5203,14 +5203,21 @@ manual_toggle_radio_operation(int is_5g, int requested_on,
 	if (is_5g != 0 && is_5g != 1)
 		return -EINVAL;
 
-	status = wireless_radio_enabled_status(is_5g, &enabled);
-	if (status != 0)
-		return status;
 	status = wireless_radio_power_status(is_5g, &was_on);
 	if (status != 0)
 		return status;
 
 	requested_on = requested_on < 0 ? !was_on : !!requested_on;
+	status = wireless_radio_enabled_status(is_5g, &enabled);
+	status = wireless_radio_manual_toggle_enable_gate(
+		status, enabled, requested_on, &enabled);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "manual radio toggle rejected: cannot verify %s enable flag for ON request (status=%d)",
+			   is_5g ? "5GHz" : "2.4GHz", status);
+		return status;
+	}
+
 	if (radio_enabled_out)
 		*radio_enabled_out = enabled;
 	if (was_on_out)
