@@ -180,8 +180,7 @@ reload)
 	func_reload
 	;;
 restart)
-	func_stop
-	func_start
+	func_stop && func_start
 	;;
 *)
 	echo "Usage: $0 {start|stop|reload|restart}"

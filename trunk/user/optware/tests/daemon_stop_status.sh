@@ -65,7 +65,54 @@ run_service()
         fail "$service_name omitted the process stop call on UNKNOWN"
 }
 
+run_restart_guard()
+{
+    service_file=$1
+    service_name=$2
+    sed -n '/^case "$1" in/,$p' "$service_file" > "$tmp/restart_case.sh"
+    {
+        cat <<'DISPATCH'
+#!/bin/sh
+func_stop()
+{
+    printf 'stop\n' >> "$PL_TEST_CALLS"
+    return "$PL_TEST_STATUS"
+}
+func_start()
+{
+    printf 'start\n' >> "$PL_TEST_CALLS"
+    return 0
+}
+DISPATCH
+        cat "$tmp/restart_case.sh"
+    } > "$tmp/restart_dispatch.sh"
+
+    for result in "0:0" "1:1" "2:2"; do
+        expected=${result%%:*}
+        PL_TEST_STATUS=${result#*:}
+        : > "$PL_TEST_CALLS"
+        if sh "$tmp/restart_dispatch.sh" restart >/dev/null; then
+            actual=0
+        else
+            actual=$?
+        fi
+        [ "$actual" -eq "$expected" ] ||
+            fail "$service_name restart returned $actual after stop status $PL_TEST_STATUS"
+
+        if [ "$PL_TEST_STATUS" -eq 0 ]; then
+            expected_calls='stop
+start'
+        else
+            expected_calls='stop'
+        fi
+        [ "$(cat "$PL_TEST_CALLS")" = "$expected_calls" ] ||
+            fail "$service_name restart started a daemon without a confirmed stop"
+    done
+}
+
 run_service "$repo_root/trunk/user/optware/K95aria2" "Aria2" "aria2c" 10
 run_service "$repo_root/trunk/user/optware/K95transmission" "transmission-daemon" "transmission-daemon" 20
+run_restart_guard "$repo_root/trunk/user/optware/K95aria2" "Aria2"
+run_restart_guard "$repo_root/trunk/user/optware/K95transmission" "transmission-daemon"
 
-echo "Optware daemon stop hooks propagate identity-bound stop failures: PASS"
+echo "Optware daemon stop and restart postconditions: PASS"
