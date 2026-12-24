@@ -6,12 +6,39 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/prctl.h>
+#include <sys/time.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
+/*
+ * glibc declares getitimer/setitimer with an enum parameter, while the
+ * policy callback seam intentionally uses int for older uClibc headers.
+ * Adapt only this host test translation unit so the shared child-reaper
+ * policy can be exercised under -Werror without changing production ABI.
+ */
+static int pid1_test_getitimer(int which, struct itimerval *value);
+static int pid1_test_setitimer(int which, const struct itimerval *value,
+			       struct itimerval *old_value);
+#define getitimer pid1_test_getitimer
+#define setitimer pid1_test_setitimer
 #include "storage_optware_start_policy.h"
 #include "pid1_signal_policy.h"
+#undef getitimer
+#undef setitimer
+
+static int
+pid1_test_getitimer(int which, struct itimerval *value)
+{
+	return getitimer(which, value);
+}
+
+static int
+pid1_test_setitimer(int which, const struct itimerval *value,
+			struct itimerval *old_value)
+{
+	return setitimer(which, value, old_value);
+}
 
 static void
 test_result_pipe_descriptors_are_nonblocking_and_cloexec(void)
