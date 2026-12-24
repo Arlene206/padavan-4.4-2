@@ -1340,13 +1340,18 @@ static int CreatePCPMap_FW(pcp_info_t *pcp_msg_info)
 			 * remain protected, but the error response must report their
 			 * actual remaining lifetime rather than an absolute expiry.
 			 */
-			if (existing_expiry == 0) {
+			if (existing_expiry == 0 &&
+			    strncmp(existing_desc, "PCP ", 4) != 0) {
+				/* Non-PCP permanent pinholes are static identity mappings. */
 				pcp_msg_info->ext_port = pcp_msg_info->int_port;
 				pcp_msg_info->lifetime = 0xffffffffU;
 				return PCP_SUCCESS;
 			}
-			if (miniupnpd_lease_remaining_now(existing_expiry,
-			                                  &pcp_msg_info->lifetime) != 0) {
+			if (existing_expiry == 0) {
+				/* A permanent PCP-owned mapping remains nonce-protected. */
+				pcp_msg_info->lifetime = 0xffffffffU;
+			} else if (miniupnpd_lease_remaining_now(existing_expiry,
+			                                         &pcp_msg_info->lifetime) != 0) {
 				syslog(LOG_ERR,
 				       "PCP MAP: could not calculate existing IPv6 pinhole remaining lifetime: %m");
 				return PCP_ERR_NO_RESOURCES;

@@ -1,3 +1,11 @@
+## 2026-12-23 — Preserve nonce ownership for permanent PCP pinholes
+
+- Tightened the preceding IPv6 pinhole lifetime fix: an expiry of zero is a permanent lease, but it does not by itself mean the pinhole is a non-PCP static mapping. PCP-created permanent pinholes must still reject a different nonce.
+- Only permanent pinholes whose descriptions are not PCP-owned are returned as static identity mappings. Permanent PCP-owned tuples remain NOT_AUTHORIZED with an infinite remaining lifetime.
+- Added a regression and source-contract assertion for a permanent PCP MAP pinhole with a different nonce.
+
+---
+
 ## 2026-12-23 — Report correct remaining lifetime for existing IPv6 PCP MAP pinholes
 
 - `upnp_find_inboundpinhole()` returns the backend's absolute expiry timestamp, but `CreatePCPMap_FW()` discarded it. A different nonce therefore received the request's requested lifetime instead of the existing pinhole's remaining lease.

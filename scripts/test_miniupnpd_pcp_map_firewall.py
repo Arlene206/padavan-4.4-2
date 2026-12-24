@@ -385,6 +385,23 @@ static void test_existing_nonce_mismatch_clock_failure_fails_closed(void)
     assert(mock_update_calls == 0 && mock_add_calls == 0);
 }
 
+
+static void test_permanent_existing_pcp_pinhole_retains_nonce_ownership(void)
+{
+    pcp_info_t info;
+
+    init_info(&info, IPPROTO_TCP, 8080);
+    reset_mocks();
+    mock_find_result = 7;
+    mock_find_expiry = 0;
+    strcpy(mock_find_description, "PCP MAP 000000010000000200000003");
+
+    assert(CreatePCPMap_FW(&info) == PCP_ERR_NOT_AUTHORIZED);
+    assert(info.lifetime == 0xffffffffU);
+    assert(mock_find_calls == 1);
+    assert(mock_update_calls == 0 && mock_add_calls == 0);
+}
+
 int main(void)
 {
     test_unsupported_protocol_is_reported_as_unsupported();
@@ -394,6 +411,7 @@ int main(void)
     test_existing_pinhole_with_different_nonce_is_not_authorized();
     test_existing_nonce_mismatch_reports_remaining_lifetime();
     test_permanent_existing_non_pcp_pinhole_is_static_mapping();
+    test_permanent_existing_pcp_pinhole_retains_nonce_ownership();
     test_existing_nonce_mismatch_clock_failure_fails_closed();
     test_existing_non_pcp_pinhole_is_not_refreshed();
     test_pinhole_lookup_error_does_not_create_duplicate();

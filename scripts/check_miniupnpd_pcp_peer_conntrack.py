@@ -280,6 +280,7 @@ assert "&existing_expiry" in map_fw
 assert "miniupnpd_lease_remaining_now(existing_expiry," in map_fw
 assert map_fw.index("&existing_expiry") < map_fw.index("if (strcmp(existing_desc")
 assert map_fw.index("existing_expiry == 0") < map_fw.index("miniupnpd_lease_remaining_now")
+assert 'strncmp(existing_desc, "PCP ", 4) != 0' in map_fw
 map_fw_guard = map_fw[:map_fw_lookup]
 for required in (
     "pcp_msg_info->protocol != IPPROTO_TCP",
@@ -353,6 +354,7 @@ assert "test_udp_existing_pinhole_refresh_requires_same_nonce();" in map_fw_runn
 assert "test_existing_pinhole_with_different_nonce_is_not_authorized();" in map_fw_runner
 assert "test_existing_nonce_mismatch_reports_remaining_lifetime();" in map_fw_runner
 assert "test_permanent_existing_non_pcp_pinhole_is_static_mapping();" in map_fw_runner
+assert "test_permanent_existing_pcp_pinhole_retains_nonce_ownership();" in map_fw_runner
 assert "test_existing_nonce_mismatch_clock_failure_fails_closed();" in map_fw_runner
 assert "test_pinhole_lookup_error_does_not_create_duplicate();" in map_fw_runner
 
