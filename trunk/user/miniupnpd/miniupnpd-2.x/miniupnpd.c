@@ -157,7 +157,7 @@ tomato_save(const char *fname)
 			while ((result = upnp_get_redirection_infos_by_index(
 			                n, &eport, proto, sizeof(proto), &iport, iaddr, sizeof(iaddr),
 			                desc, sizeof(desc), rhost, sizeof(rhost),
-			                &leaseduration)) == 0)
+			                &leaseduration, NULL)) == 0)
 			{
 				if (miniupnpd_lease_expiry_now(leaseduration, &timestamp) != 0) {
 					syslog(LOG_ERR, "Tomato: could not calculate saved lease expiry: %m");
@@ -282,7 +282,7 @@ tomato_delete(void)
 					n = upnp_get_portmapping_number_of_entries();
 					while (--n >= 0)
 					{
-						if (upnp_get_redirection_infos_by_index(n, &eport, proto, sizeof(proto), &iport, iaddr, sizeof(iaddr), desc, sizeof(desc), rhost, sizeof(rhost), &leaseduration) == 0)
+						if (upnp_get_redirection_infos_by_index(n, &eport, proto, sizeof(proto), &iport, iaddr, sizeof(iaddr), desc, sizeof(desc), rhost, sizeof(rhost), &leaseduration, NULL) == 0)
 						{
 							upnp_delete_redirection(eport, proto);
 						}

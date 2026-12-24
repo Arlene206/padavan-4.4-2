@@ -834,13 +834,16 @@ upnp_get_redirection_infos_by_index(int index,
                                     char * iaddr, int iaddrlen,
                                     char * desc, int desclen,
                                     char * rhost, int rhostlen,
-                                    unsigned int * leaseduration)
+                                    unsigned int * leaseduration,
+                                    unsigned int * lease_expiry)
 {
 	/*char ifname[IFNAMSIZ];*/
 	int proto = 0;
 	int r;
 	unsigned int timestamp;
 
+	if (lease_expiry != NULL)
+		*lease_expiry = 0;
 	if (protocol == NULL || protocol_size == 0) {
 		errno = EINVAL;
 		return UPNP_REDIRECTION_INFO_BUFFER_ERROR;
@@ -864,6 +867,8 @@ upnp_get_redirection_infos_by_index(int index,
 		errno = ENOENT;
 		return -1;
 	}
+	if (lease_expiry != NULL)
+		*lease_expiry = timestamp;
 	if (miniupnpd_get_lease_remaining(timestamp, leaseduration) != 0) {
 		syslog(LOG_ERR, "could not calculate remaining UPnP lease: %s",
 		       strerror(errno));
@@ -943,7 +948,7 @@ upnp_get_portmapping_number_of_entries()
 		                                        iaddr, sizeof(iaddr),
 		                                        desc, sizeof(desc),
 		                                        rhost, sizeof(rhost),
-		                                        &leaseduration);
+		                                        &leaseduration, NULL);
 		n++;
 	} while(r==0);
 	if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||

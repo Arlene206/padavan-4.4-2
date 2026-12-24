@@ -112,6 +112,8 @@ static char mock_mapping_description[64];
 static char mock_mapping_remote_host[64];
 static int mock_candidate_remote_host_once;
 static unsigned int mock_mapping_lifetime;
+static unsigned int mock_mapping_expiry;
+static unsigned int mock_lookup_expiry;
 static int mock_delete_calls;
 static int mock_add_calls;
 static int mock_added_external_port;
@@ -189,7 +191,8 @@ static int get_redirect_rule(
     if (remote_host != NULL && remote_host_length > 0)
         (void)snprintf(remote_host, (size_t)remote_host_length, "%s",
                        mock_mapping_remote_host);
-    (void)timestamp;
+    if (timestamp != NULL)
+        *timestamp = mock_lookup_expiry;
     (void)packets;
     (void)bytes;
     ++mock_lookup_calls;
@@ -233,7 +236,8 @@ int upnp_get_redirection_infos_by_index(
     char *internal_address, int internal_address_length,
     char *description, int description_length,
     char *remote_host, int remote_host_length,
-    unsigned int *lease_duration)
+    unsigned int *lease_duration,
+    unsigned int *lease_expiry)
 {
     size_t address_length;
     int scan_mode = mock_mapping_scan_mode;
@@ -267,6 +271,8 @@ int upnp_get_redirection_infos_by_index(
                    mock_mapping_description);
     if (lease_duration != NULL)
         *lease_duration = mock_mapping_lifetime;
+    if (lease_expiry != NULL)
+        *lease_expiry = mock_mapping_expiry;
     return 0;
 }
 
@@ -324,6 +330,8 @@ static void reset_mocks(int lookup_mode)
     mock_mapping_remote_host[0] = '\0';
     mock_candidate_remote_host_once = 0;
     mock_mapping_lifetime = 77;
+    mock_mapping_expiry = 100077;
+    mock_lookup_expiry = 100077;
     mock_delete_calls = 0;
     mock_add_calls = 0;
     memset(mock_add_call_results, 0, sizeof(mock_add_call_results));
@@ -435,6 +443,7 @@ static void test_static_mapping_is_found_by_internal_tuple(void)
     mock_mapping_scan_mode = 1;
     mock_mapping_external_port = 50000;
     strcpy(mock_mapping_description, "miniupnpd");
+    mock_mapping_expiry = 0;
 
     assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
     assert(info.ext_port == 50000);
@@ -453,6 +462,7 @@ static void test_static_mapping_with_zero_port_and_pfailure_reuses_mapping(void)
     mock_mapping_scan_mode = 1;
     mock_mapping_external_port = 50000;
     strcpy(mock_mapping_description, "miniupnpd");
+    mock_mapping_expiry = 0;
 
     assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
     assert(info.ext_port == 50000);
@@ -489,6 +499,7 @@ static void test_static_mapping_with_pfailure_requires_exact_port(void)
     mock_mapping_scan_mode = 1;
     mock_mapping_external_port = 50000;
     strcpy(mock_mapping_description, "miniupnpd");
+    mock_mapping_expiry = 0;
 
     assert(CreatePCPMap_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
     assert(info.ext_port == 42000);
@@ -506,6 +517,7 @@ static void test_existing_tuple_respects_port_permissions(void)
     mock_mapping_scan_mode = 1;
     mock_mapping_external_port = 50000;
     strcpy(mock_mapping_description, "miniupnpd");
+    mock_mapping_expiry = 0;
     mock_permission_result = 0;
 
     assert(CreatePCPMap_NAT(&info) == PCP_ERR_NOT_AUTHORIZED);
@@ -525,6 +537,7 @@ static void test_pfailure_existing_tuple_respects_port_permissions(void)
     mock_mapping_scan_mode = 1;
     mock_mapping_external_port = 50000;
     strcpy(mock_mapping_description, "miniupnpd");
+    mock_mapping_expiry = 0;
     mock_permission_result = 0;
 
     assert(CreatePCPMap_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
@@ -543,6 +556,7 @@ static void test_static_mapping_with_pfailure_accepts_exact_port(void)
     mock_mapping_scan_mode = 1;
     mock_mapping_external_port = 50000;
     strcpy(mock_mapping_description, "miniupnpd");
+    mock_mapping_expiry = 0;
 
     assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
     assert(info.ext_port == 50000);
@@ -750,6 +764,7 @@ static void test_matching_static_mapping_is_returned_without_replacement(void)
     pcp_info_t info;
     init_info(&info, 42000, 0);
     reset_mocks(4);
+    mock_lookup_expiry = 0;
 
     assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
     assert(info.lifetime == 0xffffffffU);
@@ -764,6 +779,46 @@ static void test_non_pcp_dynamic_mapping_cannot_be_replaced(void)
     pcp_info_t info;
     init_info(&info, 42000, 0);
     reset_mocks(5);
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_NOT_AUTHORIZED);
+    assert(mock_lookup_calls == 1);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
+
+static void test_finite_mapping_with_legacy_static_description_is_not_static(void)
+{
+    pcp_info_t info;
+    int description_case;
+
+    for (description_case = 0; description_case < 2; ++description_case) {
+        init_info(&info, 42000, 0);
+        reset_mocks(0);
+        mock_mapping_scan_mode = 1;
+        mock_mapping_external_port = 50000;
+        mock_mapping_lifetime = 77;
+        mock_mapping_expiry = 100077;
+        if (description_case == 0)
+            strcpy(mock_mapping_description, "miniupnpd");
+        else
+            mock_mapping_description[0] = '\0';
+
+        assert(CreatePCPMap_NAT(&info) == PCP_ERR_NOT_AUTHORIZED);
+        assert(info.lifetime == 77);
+        assert(mock_mapping_scan_calls == 1);
+        assert(mock_lookup_calls == 0);
+        assert(mock_delete_calls == 0);
+        assert(mock_add_calls == 0);
+    }
+}
+
+static void test_finite_candidate_with_legacy_static_description_is_not_static(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(4);
+    mock_lookup_expiry = 100077;
 
     assert(CreatePCPMap_NAT(&info) == PCP_ERR_NOT_AUTHORIZED);
     assert(mock_lookup_calls == 1);
@@ -871,6 +926,8 @@ int main(void)
     test_replacing_same_mapping_preserves_external_port();
     test_different_pcp_nonce_cannot_replace_existing_mapping();
     test_matching_static_mapping_is_returned_without_replacement();
+    test_finite_mapping_with_legacy_static_description_is_not_static();
+    test_finite_candidate_with_legacy_static_description_is_not_static();
     test_non_pcp_dynamic_mapping_cannot_be_replaced();
     test_zero_external_port_uses_internal_port();
     test_occupied_socket_scans_next_port_without_pfailure();

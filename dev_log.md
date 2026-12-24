@@ -1,3 +1,12 @@
+## 2026-12-23 — Distinguish permanent NAT mappings from finite UPnP leases in PCP MAP
+
+- Main baseline: `fa8f4cf8a37a6a9cabf4d4f28a08e16f5e262622`. PCP MAP treated a matching redirect with an empty description or the literal description `miniupnpd` as permanent, although UPnP clients control that description and can create finite leases. PCP could therefore report lifetime `0xffffffff` for a redirect that will expire.
+- Extend `upnp_get_redirection_infos_by_index()` with an optional raw absolute lease-expiry output (zero means permanent); non-PCP callers pass NULL. PCP's indexed tuple scan and selected-port collision check classify permanent mappings using expiry metadata, not a user-controlled description string.
+- Extend the production `CreatePCPMap_NAT()` sanitizer harness with finite-lease cases for both legacy descriptions (`miniupnpd` and empty) and the selected-port path. Static fixtures explicitly use the zero-expiry sentinel.
+- Exact-SHA Actions are checked after the atomic commit. No firmware image, TRX, or hardware-router validation is claimed.
+
+---
+
 ## 2026-12-23 — Fix IPv6 UDP/UDP-Lite pinhole match payload sizing
 
 - Exact main `960606bd586b45d4019295f04053c9001848bf94` completed MiniUPnP configuration regression `51494633515` successfully; all steps passed, including peer SNAT/DSCP compensation and TCP xtables flag matching. HTTPD auth, workflow-size, bounds, text-input, AI handoff and network/802.1x regressions also passed on that SHA.

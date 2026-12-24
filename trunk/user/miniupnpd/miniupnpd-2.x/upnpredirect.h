@@ -64,7 +64,8 @@ upnp_get_redirection_infos(unsigned short eport, const char * protocol,
  *           -1 failed to get the port mapping or index out of range
  *           UPNP_REDIRECTION_INFO_CLOCK_ERROR could not calculate a finite mapping's remaining lease
  *           UPNP_REDIRECTION_INFO_BUFFER_ERROR protocol output buffer is invalid or too small
- *           UPNP_REDIRECTION_INFO_BACKEND_ERROR firewall/cache lookup failed */
+ *           UPNP_REDIRECTION_INFO_BACKEND_ERROR firewall/cache lookup failed
+ * lease_expiry optionally receives raw absolute expiry (zero means permanent). */
 int
 upnp_get_redirection_infos_by_index(int index,
                                     unsigned short * eport, char * protocol,
@@ -73,7 +74,8 @@ upnp_get_redirection_infos_by_index(int index,
                                     char * iaddr, int iaddrlen,
                                     char * desc, int desclen,
                                     char * rhost, int rhostlen,
-                                    unsigned int * leaseduration);
+                                    unsigned int * leaseduration,
+                                    unsigned int * lease_expiry);
 
 /* upnp_delete_redirection()
  * returns: 0 on success

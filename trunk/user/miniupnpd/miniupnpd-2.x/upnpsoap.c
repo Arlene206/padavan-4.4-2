@@ -1272,7 +1272,7 @@ GetGenericPortMappingEntry(struct upnphttp * h, const char * action, const char 
                                             iaddr, sizeof(iaddr),
 	                                        desc, sizeof(desc),
 	                                        rhost, sizeof(rhost),
-	                                        &leaseduration);
+	                                        &leaseduration, NULL);
 
 	if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR ||
 	    r == UPNP_REDIRECTION_INFO_BUFFER_ERROR ||

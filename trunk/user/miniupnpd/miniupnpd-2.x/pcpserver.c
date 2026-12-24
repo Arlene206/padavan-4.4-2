@@ -1026,7 +1026,9 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 	int any_eport_allowed = 0;
 	int index;
 	unsigned int existing_lifetime;
+	unsigned int existing_expiry;
 	unsigned int timestamp;
+	unsigned int candidate_expiry;
 	unsigned int rollback_timestamp = 0;
 	int restore_existing_mapping = 0;
 
@@ -1061,7 +1063,7 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 			index, &eport_old, protocol_old, sizeof(protocol_old),
 			&iport_old, iaddr_old, sizeof(iaddr_old),
 			desc_old, sizeof(desc_old), rhost_old, sizeof(rhost_old),
-			&existing_lifetime);
+			&existing_lifetime, &existing_expiry);
 		protocol_old[sizeof(protocol_old) - 1] = '\0';
 		iaddr_old[sizeof(iaddr_old) - 1] = '\0';
 		desc_old[sizeof(desc_old) - 1] = '\0';
@@ -1095,8 +1097,8 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 			       ? PCP_ERR_CANNOT_PROVIDE_EXTERNAL
 			       : PCP_ERR_NOT_AUTHORIZED;
 
-		if (desc_old[0] == '\0' || strcmp(desc_old, "miniupnpd") == 0) {
-			/* A static mapping has no PCP nonce and cannot be re-owned. */
+		if (existing_expiry == 0) {
+			/* A permanent mapping has no finite lease and is not PCP-owned. */
 			pcp_msg_info->ext_port = eport_old;
 			pcp_msg_info->lifetime = 0xffffffffU;
 			return PCP_SUCCESS;
@@ -1212,13 +1214,14 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 		errno = 0;
 		desc_old[0] = '\0';
 		rhost_old[0] = '\0';
+		candidate_expiry = 0;
 		r = get_redirect_rule(ext_if_name,
 				      pcp_msg_info->ext_port,
 				      pcp_msg_info->protocol,
 				      iaddr_old, sizeof(iaddr_old),
 				      &iport_old, desc_old, sizeof(desc_old),
 				      rhost_old, sizeof(rhost_old),
-				      NULL/*&timestamp*/, 0, 0);
+				      &candidate_expiry, 0, 0);
 	desc_old[sizeof(desc_old) - 1] = '\0';
 	rhost_old[sizeof(rhost_old) - 1] = '\0';
 		if (miniupnpd_redirect_query_is_backend_error(r, errno)) {
@@ -1235,6 +1238,10 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 				if (pcp_msg_info->pfailure_present) {
 					return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
 				}
+			} else if (candidate_expiry == 0) {
+				/* A permanent mapping has no finite lease and is not PCP-owned. */
+				pcp_msg_info->lifetime = 0xffffffffU;
+				return PCP_SUCCESS;
 			} else if (strcmp(desc_old, pcp_msg_info->desc) == 0) {
 				/* The existing PCP mapping belongs to this exact nonce. */
 				syslog(LOG_INFO, "refreshing PCP mapping %hu %s => %s:%hu",
@@ -1250,14 +1257,6 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 				} else {
 					return PCP_ERR_NO_RESOURCES;
 				}
-			} else if (desc_old[0] == '\0' ||
-			           strcmp(desc_old, "miniupnpd") == 0) {
-				/*
-				 * A matching static mapping has no PCP nonce. Return it as
-				 * a static mapping without taking ownership or replacing it.
-				 */
-				pcp_msg_info->lifetime = 0xffffffffU;
-				return PCP_SUCCESS;
 			} else {
 				/*
 				 * Same internal tuple but another explicit dynamic mapping:
