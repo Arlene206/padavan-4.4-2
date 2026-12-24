@@ -21,6 +21,69 @@ Updated: 2026-12-24
 
 ---
 
+## Latest checkpoint — startup identity retry coverage and storage readiness
+
+Updated: 2026-12-24
+
+- Main at handoff preparation: `238b5ca8edd09bf270e6f1ef8f820ef91eaa67be`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Backup was read only.
+- This session extended the bounded `PROCESS_PRESENCE_UNKNOWN/EAGAIN` retry rule to further post-launch probes. Only EAGAIN is retryable; permanent UNKNOWN, permission errors, zero errno and invalid states remain fail-closed. No pre-launch identity gate was weakened.
+- Production slices preserved on main:
+  - `5621de062d46380dda3bfc6a98729669eb3ffd14` — PPTP server readiness retries transient process-inventory EAGAIN in the existing bounded probe.
+  - `0d9a021ec51c9d0e81836c6fe5646be99c11134e` — Samba stability sampling retries transient EAGAIN without treating UNKNOWN as ABSENT.
+  - `500b566e11424009a0d4642b1e2513cbd80d1c21` — PPPD client startup uses bounded EAGAIN-only identity retries.
+  - `19056ecfd959359741754eb3e743eab6d7e79f58` — xl2tpd startup uses bounded EAGAIN-only identity retries.
+  - `0477445234823d4213d03cf0329036d905371d33` — udhcpc post-launch child identity checks retry transient EAGAIN; the process lifecycle push/PR filter mismatch was corrected in `e90c94571e7da7db4c146bee6dfd1c6912751d9e`.
+  - `064580c01e0f3ac961ade48785d27f1e0d628741` — restored Crond's required `status` local used by timezone preflight; checker now asserts it.
+  - Samba delay-test follow-up commits were adjusted after observing the bounded loop's sleep behavior. The exhaustion case should account for one 100ms sleep per configured attempt; verify the latest test commit and exact workflow before marking it closed.
+  - Transmission/Aria2 storage startup wrappers were given stable, bounded process-presence confirmation after successful launch, reusing the shared daemon wait policy. The adapter maps exhausted timeout to ABSENT and preserves non-timeout inventory failures as UNKNOWN. Their focused checkers require this call path.
+- Earlier compile/check corrections remain important:
+  - Crond's `status` local was mistakenly removed in `6d0575aba0589694107868aab9c2736232cfe3fc`; XY-C1 caught the real use in `crond_prepare_timezone_unlocked()`. The correction is `064580c01e0f3ac961ade48785d27f1e0d628741`.
+  - SSH's checker-only string-matcher failure was fixed by rotator commit `fcd07be4d603aa08f77453077a2e6cb7b0e18832`; exact workflow later passed.
+  - Samba test sleep accounting and DHCP workflow path symmetry had follow-up corrections. Do not treat earlier failed SHAs as validation of their corrections.
+- Exact Actions snapshots gathered during this session:
+- `5621de062d46380dda3bfc6a98729669eb3ffd14`:
+  - XY-C1 Firmware Validation: COMPLETED (failure) — run 51631665536
+  - VPN server lifecycle stability regression: COMPLETED (success) — run 51631665899
+  - Process lifecycle inventory - 5621de062d46380dda3bfc6a98729669eb3ffd14: COMPLETED (success) — run 51631665592
+  - Process inventory and lifecycle fail-closed regression: COMPLETED (cancelled) — run 51631665556
+- `0d9a021ec51c9d0e81836c6fe5646be99c11134e`:
+  - XY-C1 Firmware Validation: COMPLETED (failure) — run 51632072805
+  - Samba share configuration stability regression: COMPLETED (failure) — run 51632072881
+  - Process lifecycle inventory - 0d9a021ec51c9d0e81836c6fe5646be99c11134e: COMPLETED (success) — run 51632072863
+- `500b566e11424009a0d4642b1e2513cbd80d1c21`:
+  - XY-C1 Firmware Validation: COMPLETED (failure) — run 51632573766
+  - VPN server lifecycle stability regression: COMPLETED (success) — run 51632573785
+  - Process lifecycle inventory - 500b566e11424009a0d4642b1e2513cbd80d1c21: COMPLETED (cancelled) — run 51632573669
+- `19056ecfd959359741754eb3e743eab6d7e79f58`:
+  - Process lifecycle inventory - 19056ecfd959359741754eb3e743eab6d7e79f58: COMPLETED (success) — run 51632805332
+  - XY-C1 Firmware Validation: COMPLETED (failure) — run 51632805265
+  - VPN server lifecycle stability regression: COMPLETED (success) — run 51632805223
+- `0477445234823d4213d03cf0329036d905371d33`:
+  - Process lifecycle inventory - 0477445234823d4213d03cf0329036d905371d33: COMPLETED (cancelled) — run 51633282450
+  - Process inventory and lifecycle fail-closed regression: COMPLETED (cancelled) — run 51633282427
+  - XY-C1 Firmware Validation: COMPLETED (failure) — run 51633282463
+- `064580c01e0f3ac961ade48785d27f1e0d628741`:
+  - Telnetd lifecycle serialization regression: COMPLETED (success) — run 51633458359
+  - SSH detached daemon startup rollback regression: COMPLETED (success) — run 51633458274
+  - SkipDBv2 Regression: COMPLETED (success) — run 51633457871
+  - DNSMasq lifecycle stability regression: COMPLETED (success) — run 51633458154
+  - Crond daemon lifecycle stability regression: COMPLETED (success) — run 51633458340
+  - infosvr packet and signal lifecycle stability regression: COMPLETED (success) — run 51633458238
+  - Logger daemon lifecycle serialization regression: COMPLETED (success) — run 51633458170
+  - XY-C1 Firmware Validation: IN_PROGRESS — run 51633457863
+  - Process lifecycle inventory - 064580c01e0f3ac961ade48785d27f1e0d628741: COMPLETED (cancelled) — run 51633457936
+  - networkmap signal lifecycle stability regression: COMPLETED (success) — run 51633458072
+  - VPN server lifecycle stability regression: COMPLETED (success) — run 51633458281
+  - Process inventory and lifecycle fail-closed regression: COMPLETED (cancelled) — run 51633458376
+- `3c24df83dd09ecf3934b8f04ce3ea6814bf1c110`:
+  - Process lifecycle inventory - 3c24df83dd09ecf3934b8f04ce3ea6814bf1c110: COMPLETED (success) — run 51635010002
+  - Samba share configuration stability regression: COMPLETED (failure) — run 51635010047
+  - XY-C1 Firmware Validation: IN_PROGRESS — run 51635009970
+- No local full firmware build, router execution, or hardware L4 test was performed. Only GitHub Actions and source-level checks may be claimed.
+- First next task: refresh main and the frozen backup, then poll exact-head/commit SHA Actions for the latest Samba test and Transmission/Aria2 changes. Fetch the failing job's actual job ID from the run before reading steps/logs; do not guess job IDs. Fix any FAIL causally, and treat PENDING as non-blocking. Then continue on other source-backed readiness gaps outside the callers listed above.
+
+---
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head Actions before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.

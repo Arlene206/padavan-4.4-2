@@ -1,3 +1,14 @@
+## 2026-12-24 — Additional process-inventory readiness and storage daemon startup confirmation
+
+- Extended the EAGAIN-only, bounded post-launch identity retry behavior to PPTP, PPPD, xl2tpd and udhcpc. Added caller-level source assertions and deterministic EAGAIN-to-RUNNING / bounded-exhaustion regressions where the component policy exposes a fake callback seam.
+- Samba's shared stable-presence wait was adjusted to retry only UNKNOWN/EAGAIN during either initial or stability samples. The repeated-EAGAIN test verifies timeout remains bounded and accounts for the sleep interval performed by the loop.
+- Fixed two workflow/source integration regressions found from Actions: restored Crond's `status` local required by timezone preflight; aligned the process lifecycle workflow's push and pull-request filters for `udhcpc_start_readiness.h`.
+- Added stable bounded startup confirmation to Transmission and Aria2 wrappers after successful launch, reusing the shared storage daemon wait policy rather than accepting a single immediate identity sample. Non-timeout inventory errors remain UNKNOWN; exhausted wait remains ABSENT/timeout.
+- Exact tested SHAs and current run states are recorded in `SESSION_HANDOFF.md`. Some earlier workflow failures were from intermediate commits and must not be represented as current PASS without polling their corrected SHAs.
+- No local firmware build, hardware/router validation, or L4 test was performed.
+
+---
+
 ## 2026-12-24 — Route USB printer startup actions through shared status policy
 
 - The storage-hotplug source contract requires `start_usb_printer_daemon()` to use both shared helpers: `process_presence_start_action_for_state()` and `process_presence_start_status_for_action()`. The function selected NEW/NOTIFY/ABORT correctly but mapped ABORT to a hard-coded EIO and returned literal zero for NOTIFY, leaving the shared status policy unused.
