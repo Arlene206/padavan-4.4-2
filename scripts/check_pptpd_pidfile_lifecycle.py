@@ -19,6 +19,7 @@ SIGPIPE_POLICY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h")
 SIGPIPE_TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_sigpipe_policy_test.c").read_text()
 MANAGER_POLICY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_manager_policy.h").read_text()
 MANAGER_TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_manager_cleanup_policy_test.c").read_text()
+MANAGER_HEADER = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpmanager.h").read_text()
 
 MAKEFILE = (ROOT / "trunk/user/poptop/pptpd-1.4.0/Makefile.am").read_text()
 WORKFLOW = (ROOT / ".github/workflows/pptpd-pidfile-stability.yml").read_text()
@@ -195,6 +196,20 @@ assert manager_function.count("pptpd_manager_error_status(") == 7
 assert "return signum;" in manager_function
 assert "pptpd_manager_error_status" in MANAGER_POLICY
 assert "saved_errno > 0 ? saved_errno : EIO" in MANAGER_POLICY
+assert "pptpd_clear_reaped_child_pid" in MANAGER_POLICY
+assert "reaped_pid <= 0" in MANAGER_POLICY and "*tracked_child_pid != reaped_pid" in MANAGER_POLICY
+assert "void pptpd_note_child_reaped(pid_t child_pid);" in MANAGER_HEADER
+assert "test_reaped_companion_child_pid_is_cleared_only_on_exact_match" in MANAGER_TEST
+reaper_start = MANAGER.index("static void sigchld_responder(int sig)")
+reaper_end = MANAGER.index("\nint pptp_manager(", reaper_start)
+reaper = MANAGER[reaper_start:reaper_end]
+assert "pptpd_note_child_reaped(child);" in reaper
+assert reaper.index("pptpd_note_child_reaped(child);") < reaper.index("slot_find_by_pid(child)")
+callback_start = SRC.index("void pptpd_note_child_reaped(pid_t child_pid)")
+callback_end = SRC.index("\n}", callback_start) + 2
+callback = SRC[callback_start:callback_end]
+assert "pptpd_clear_reaped_child_pid(child_pid, &bcrelayfork)" in callback
+assert callback.index("pptpd_clear_reaped_child_pid") < callback.index("#else")
 assert "test_manager_errors_return_to_daemon_cleanup" in MANAGER_TEST
 assert "pptpd_manager_error_status(EADDRINUSE)" in MANAGER_TEST
 assert "pptpd_manager_error_status(0)" in MANAGER_TEST

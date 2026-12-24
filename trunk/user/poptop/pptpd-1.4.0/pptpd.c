@@ -43,6 +43,7 @@
 #include "defaults.h"
 #include "compat.h"
 #include "pptpmanager.h"
+#include "pptpd_manager_policy.h"
 #include "pptpd_pidfile_policy.h"
 #include "pptpd_ip_range_policy.h"
 
@@ -84,6 +85,15 @@ static char *lookup(char *);
 static void launch_bcrelay();
 static pid_t bcrelayfork;
 #endif
+
+void pptpd_note_child_reaped(pid_t child_pid)
+{
+#ifdef BCRELAY
+        (void)pptpd_clear_reaped_child_pid(child_pid, &bcrelayfork);
+#else
+        (void)child_pid;
+#endif
+}
 
 static void showusage(char *prog)
 {

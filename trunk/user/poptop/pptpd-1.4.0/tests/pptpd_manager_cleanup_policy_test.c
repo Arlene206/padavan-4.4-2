@@ -8,6 +8,24 @@
 #include <sys/wait.h>
 
 static void
+test_reaped_companion_child_pid_is_cleared_only_on_exact_match(void)
+{
+    pid_t tracked_child = 4242;
+
+    assert(pptpd_clear_reaped_child_pid(4242, &tracked_child) == 1);
+    assert(tracked_child == 0);
+
+    tracked_child = 5151;
+    assert(pptpd_clear_reaped_child_pid(6161, &tracked_child) == 0);
+    assert(tracked_child == 5151);
+    assert(pptpd_clear_reaped_child_pid(0, &tracked_child) == 0);
+    assert(tracked_child == 5151);
+    assert(pptpd_clear_reaped_child_pid(-1, &tracked_child) == 0);
+    assert(tracked_child == 5151);
+    assert(pptpd_clear_reaped_child_pid(5151, NULL) == 0);
+}
+
+static void
 test_manager_errors_return_to_daemon_cleanup(void)
 {
     errno = 0;
@@ -130,6 +148,7 @@ int
 main(void)
 {
     test_manager_errors_return_to_daemon_cleanup();
+    test_reaped_companion_child_pid_is_cleared_only_on_exact_match();
     test_nonblocking_reaper_retries_eintr();
     test_exact_control_child_wait_retries_eintr();
     test_exact_control_child_wait_preserves_terminal_error();

@@ -196,6 +196,8 @@ static void sigchld_responder(int sig)
       break;
     }
 
+    pptpd_note_child_reaped(child);
+
     if (pptp_delegate) {
       if (pptp_debug) syslog(LOG_DEBUG, "MGR: Reaped child %d", (int)child);
     } else {

@@ -1,3 +1,12 @@
+## 2026-12-24 — Clear reaped BCrelay PID before pptpd shutdown
+
+- `pptpmanager.c` centrally reaps every child with `waitpid(-1, ..., WNOHANG)`, but BCrelay is not a connection slot. Once that child was reaped, `pptpd.c` retained its old `bcrelayfork` value and unconditionally sent SIGTERM to it after the manager returned. The PID could already have been reused by an unrelated process.
+- Notify the daemon immediately after each successful waitpid. A narrow policy helper clears the tracked companion PID only when the reaped PID matches exactly; invalid or unrelated child IDs leave it untouched. Add unit coverage and static checks for callback declaration, ordering and ownership.
+- Exact-SHA PoPToP PID-file/startup stability workflow is required. No target firmware build or router hardware validation is claimed.
+- Parent main: `b1ab984292654f72ae7fdbe9ab76f83b2cfab59a`.
+
+---
+
 ## 2026-12-24 — Recheck Firefly pidfile authority after final generation read
 
 - Review of `os_signal_server()` found the final process-generation read occurred after its only pidfile-inode check. If the pidfile path were replaced while that final `/proc/<pid>/stat` read was running, a still-live old process generation could be signalled even though the old pidfile inode no longer owned service authority.
