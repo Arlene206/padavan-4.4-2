@@ -1,3 +1,8 @@
+## 2026-12-24 — Use stable function boundaries in ESRCH source contract
+
+- The first ESRCH workflow integration commit encoded newline delimiters twice inside the inline Python source, so its callback extractor would search for a literal backslash sequence rather than a C function boundary.
+- Replace those delimiters with unique following-function names. This retains bounded extraction for all three callbacks without embedding escaped newlines in YAML/Python string literals.
+
 ## 2026-12-24 — Trigger ESRCH race regression for production signal callbacks
 
 - The service-lifecycle ESRCH policy test already covered confirmed absence, persistent process, replacement PID generation, UNKNOWN recheck, and pidfile-backed targets. Its focused workflow path filter omitted the three production callbacks that must preserve `kill(2)`'s `ESRCH` result, so callback-only regressions could bypass the focused test.

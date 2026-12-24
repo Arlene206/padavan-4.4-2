@@ -78,11 +78,11 @@ jobs:
 
           callbacks = (
               compact_callback(common_source, "service_lifecycle_send_signal(void *context,",
-                               "\\nstatic int\\nservice_lifecycle_sleep"),
+                               "service_lifecycle_sleep("),
               compact_callback(inadyn_source, "inadyn_lifecycle_send_signal(void *context,",
-                               "\\nstatic int\\ninadyn_lifecycle_sleep", last=True),
+                               "inadyn_lifecycle_sleep(", last=True),
               compact_callback(usb_source, "usb_printer_service_send_signal(void *context,",
-                               "\\nstatic int\\nusb_printer_service_sleep"),
+                               "usb_printer_service_sleep("),
           )
           for callback in callbacks:
               assert "returnkill(identity->pid,signal_number);" in callback
