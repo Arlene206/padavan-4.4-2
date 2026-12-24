@@ -42,7 +42,11 @@ explicit_rejection = ready_function.split(
 assert "skipd_pidfile_remove_if_owned(path, getpid())" in receive_failure
 assert "skipd_pidfile_remove_if_owned(path, getpid())" not in explicit_rejection
 assert "skipd_daemonize_ready(server->pid_path)" in main
-assert "skipd_daemon_send_message(daemon_handshake_fd, -1" in daemon
+child_fail = daemon.split(
+    "skipd_daemon_child_fail(int fd,", 1
+)[1].split("static int\nskipd_same_pidfile", 1)[0]
+assert "skipd_daemon_send_message(fd, -1, error_number, send)" in child_fail
+assert "close(fd);" in child_fail and "_exit(EXIT_FAILURE);" in child_fail
 assert "ev_loop_fork(EV_A);" in main
 assert main.index("ev_loop_fork(EV_A);") < main.index("skipd_daemonize_ready(server->pid_path)")
 assert "if (skipd_daemonize_ready(server->pid_path) != 0)" in main
