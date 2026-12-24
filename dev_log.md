@@ -771,3 +771,10 @@
 - PCP MAP's IPv6 firewall path has explicit UDP-Lite support, but the PEER NAT redirect builders still construct only TCP/UDP tuples. The backend returns `PCP_ERR_UNSUPP_PROTOCOL` for other protocol IDs before conntrack or rule mutation.
 - Added an ASan/UBSan production `CreatePCPPeer_NAT()` regression specifically for `IPPROTO_UDPLITE`, asserting `EPROTONOSUPPORT` and no conntrack lookup, FlowP rule addition/rollback, or redirect rule addition.
 - The existing workflow already runs this peer endpoint integration test and watches its path. Exact-SHA Actions must pass before marking the guard validated.
+
+
+## 2026-12-23 — Update TCP xtables source contract for exact PCP PEER deletion
+
+- Exact-SHA MiniUPnP run `51506012678` passed all checks except the existing TCP xtables flag-match source contract. The checker expected exactly two calls to `miniupnpd_tcp_match_has_non_port_constraints()`; the new exact PCP PEER SNAT deletion path correctly added a third call to reject TCP rules carrying non-port constraints.
+- Updated the source contract to expect three call sites and explicitly verify that the exact PEER deletion branch checks the real xt_tcp option, flag-mask, flag-compare and inversion fields. This is a stale test expectation, not a production compile or runtime failure.
+- Re-run the full exact-SHA MiniUPnP workflow after this checker-only repair.
