@@ -1,3 +1,33 @@
+## 2026-12-23 — Enforce existing PCP MAP tuple ownership before selecting a new NAT port
+
+- RFC 6887 §11.3 identifies an existing MAP by internal address, protocol, and internal port, not by the client's current suggested external port. The NAT path previously inspected only the requested external port, allowing a client to evade an existing mapping's nonce ownership by changing its suggestion or to create duplicate redirects for the same internal tuple.
+- `CreatePCPMap_NAT()` now enumerates the redirect table first, matches the internal tuple, checks PREFER_FAILURE against the assigned external port, rechecks the configured external-port permission against the existing mapping, returns static mappings with lifetime `0xffffffff`, refreshes same-nonce dynamic mappings on their original external port, and reports NOT_AUTHORIZED plus the existing remaining lifetime for a nonce mismatch. Enumeration/backend errors fail closed.
+- Added production-function GNU89 / `-Werror` / ASan+UBSan regression coverage for static mapping reuse, exact/mismatched PREFER_FAILURE, existing mapping ACL denial, cross-port nonce mismatch, same-nonce refresh at the assigned port, replacement-install failure response fields, backend enumeration failure, and unrelated internal tuples.
+- Error response fields now retain the original suggested external port when a refresh/new redirect installation fails; the assigned port is published only after successful installation.
+- RFC: https://www.rfc-editor.org/rfc/rfc6887.html#section-11.3
+- THIS COMMIT.
+
+---
+
+## 2026-12-23 — Preserve suggested port on PCP MAP refresh failure
+
+- Tightened the internal-tuple refresh path so it does not overwrite the request's suggested external port until the existing mapping has been successfully removed. If the replacement redirect cannot be installed, the error response restores the original suggested port, as required for PCP error responses.
+- Added a regression where an explicit dynamic mapping matches by nonce but the replacement add fails; it verifies NO_RESOURCES, one delete/one add attempt, and that the returned error fields retain the client's original port suggestion.
+- The same original-suggestion restoration is applied to a failed new redirect installation after fallback port selection.
+- THIS COMMIT.
+
+---
+
+## 2026-12-23 — Match existing PCP MAP state by the internal tuple
+
+- RFC 6887 §11.3 requires existing mappings to be found by internal address, protocol, and internal port, independent of the requested external port. A matching static mapping must be returned with its actual external endpoint (SHOULD use lifetime 2^32-1); a matching explicit dynamic MAP mapping must be refreshed at its existing external endpoint. A nonce mismatch on an explicit dynamic mapping MUST return NOT_AUTHORIZED with the existing mapping's remaining lifetime. PREFER_FAILURE takes precedence when the suggested external port differs from that existing endpoint.
+- `CreatePCPMap_NAT()` previously looked up mappings only by the requested external port. A new suggestion could therefore create a second redirect for the same internal tuple and bypass the existing nonce ownership check. It now enumerates the NAT mapping table through `upnp_get_redirection_infos_by_index()` before selecting a candidate port, matches the internal address/protocol/port, handles static and PCP-owned dynamic mappings as specified, and fails closed on an incomplete/backend-failed enumeration.
+- Expanded the production-function sanitizer harness for static mappings at a different external port, exact and mismatched PREFER_FAILURE, dynamic refresh at the existing port, cross-port nonce mismatch with remaining-lifetime reporting, backend enumeration errors, and unrelated tuples.
+- RFC: https://www.rfc-editor.org/rfc/rfc6887.html#section-11.3
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Fix PCP MAP deletion regression source path
 
 - The exact-SHA config workflow for `9c811d6c3b8e4a4207e56371460ab7b70a9e4c98` reached the new IPv6 delete log-port source contract but failed with `NameError: ROOT is not defined`. This runner intentionally imports `BASE` and `extract_function` from the PEER harness; it must read the source through the imported `BASE` path rather than an undeclared `ROOT`.

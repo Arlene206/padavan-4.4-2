@@ -77,6 +77,9 @@ C_PRELUDE = r"""
 #define PCP_ERR_CANNOT_PROVIDE_EXTERNAL 10
 #define PCP_ERR_MALFORMED_REQUEST 11
 #define PCP_ERR_UNSUPP_PROTOCOL 12
+#define UPNP_REDIRECTION_INFO_CLOCK_ERROR (-2)
+#define UPNP_REDIRECTION_INFO_BUFFER_ERROR (-3)
+#define UPNP_REDIRECTION_INFO_BACKEND_ERROR (-4)
 
 typedef struct pcp_info {
     const struct in6_addr *mapped_ip;
@@ -98,6 +101,15 @@ static const char *ext_if_name = "eth0";
 
 static int mock_lookup_mode;
 static int mock_lookup_calls;
+static int mock_permission_result = 1;
+static int mock_mapping_scan_mode;
+static int mock_mapping_scan_calls;
+static unsigned short mock_mapping_external_port;
+static unsigned short mock_mapping_internal_port;
+static char mock_mapping_internal_address[64];
+static char mock_mapping_protocol[8];
+static char mock_mapping_description[64];
+static unsigned int mock_mapping_lifetime;
 static int mock_delete_calls;
 static int mock_add_calls;
 static int mock_added_external_port;
@@ -144,7 +156,7 @@ static int check_upnp_rule_against_permissions(
     (void)external_port;
     (void)internal_address;
     (void)internal_port;
-    return 1;
+    return mock_permission_result;
 }
 
 static int get_redirect_rule(
@@ -190,6 +202,48 @@ static int get_redirect_rule(
     return 1;
 }
 
+int upnp_get_redirection_infos_by_index(
+    int index, unsigned short *external_port, char *protocol,
+    size_t protocol_size, unsigned short *internal_port,
+    char *internal_address, int internal_address_length,
+    char *description, int description_length,
+    char *remote_host, int remote_host_length,
+    unsigned int *lease_duration)
+{
+    size_t address_length;
+    int scan_mode = mock_mapping_scan_mode;
+
+    ++mock_mapping_scan_calls;
+    if (scan_mode == 6) {
+        errno = EIO;
+        return UPNP_REDIRECTION_INFO_BACKEND_ERROR;
+    }
+    if (scan_mode == 0 || index > 0) {
+        errno = ENOENT;
+        return -1;
+    }
+
+    assert(external_port != NULL);
+    assert(protocol != NULL && protocol_size >= sizeof("TCP"));
+    assert(internal_port != NULL);
+    assert(internal_address != NULL && internal_address_length > 0);
+    assert(description != NULL && description_length > 0);
+    (void)remote_host;
+    (void)remote_host_length;
+
+    *external_port = mock_mapping_external_port;
+    (void)snprintf(protocol, protocol_size, "%s", mock_mapping_protocol);
+    *internal_port = mock_mapping_internal_port;
+    address_length = strlen(mock_mapping_internal_address) + 1U;
+    assert(address_length <= (size_t)internal_address_length);
+    memcpy(internal_address, mock_mapping_internal_address, address_length);
+    (void)snprintf(description, (size_t)description_length, "%s",
+                   mock_mapping_description);
+    if (lease_duration != NULL)
+        *lease_duration = mock_mapping_lifetime;
+    return 0;
+}
+
 static int _upnp_delete_redir(unsigned short external_port, int protocol)
 {
     (void)external_port;
@@ -222,6 +276,15 @@ static void reset_mocks(int lookup_mode)
 {
     mock_lookup_mode = lookup_mode;
     mock_lookup_calls = 0;
+    mock_permission_result = 1;
+    mock_mapping_scan_mode = 0;
+    mock_mapping_scan_calls = 0;
+    mock_mapping_external_port = 50000;
+    mock_mapping_internal_port = 8080;
+    strcpy(mock_mapping_internal_address, "192.0.2.10");
+    strcpy(mock_mapping_protocol, "TCP");
+    mock_mapping_description[0] = '\0';
+    mock_mapping_lifetime = 77;
     mock_delete_calls = 0;
     mock_add_calls = 0;
     mock_added_external_port = 0;
@@ -249,6 +312,197 @@ static void init_info(pcp_info_t *info, unsigned short external_port,
     info->pfailure_present = pfailure;
     strcpy(info->mapped_str, "192.0.2.10");
     strcpy(info->desc, "PCP MAP response-port regression");
+}
+
+static void test_static_mapping_is_found_by_internal_tuple(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 1;
+    mock_mapping_external_port = 50000;
+    strcpy(mock_mapping_description, "miniupnpd");
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(info.ext_port == 50000);
+    assert(info.lifetime == 0xffffffffU);
+    assert(mock_mapping_scan_calls == 2);
+    assert(mock_lookup_calls == 0);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
+static void test_static_mapping_with_pfailure_requires_exact_port(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 1);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 1;
+    mock_mapping_external_port = 50000;
+    strcpy(mock_mapping_description, "miniupnpd");
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
+    assert(info.ext_port == 42000);
+    assert(mock_mapping_scan_calls == 1);
+    assert(mock_lookup_calls == 0);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
+static void test_existing_tuple_respects_port_permissions(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 1;
+    mock_mapping_external_port = 50000;
+    strcpy(mock_mapping_description, "miniupnpd");
+    mock_permission_result = 0;
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_NOT_AUTHORIZED);
+    assert(info.ext_port == 42000);
+    assert(info.lifetime == 3600);
+    assert(mock_mapping_scan_calls == 1);
+    assert(mock_lookup_calls == 0);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
+static void test_pfailure_existing_tuple_respects_port_permissions(void)
+{
+    pcp_info_t info;
+    init_info(&info, 50000, 1);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 1;
+    mock_mapping_external_port = 50000;
+    strcpy(mock_mapping_description, "miniupnpd");
+    mock_permission_result = 0;
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
+    assert(info.ext_port == 50000);
+    assert(mock_mapping_scan_calls == 1);
+    assert(mock_lookup_calls == 0);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
+static void test_static_mapping_with_pfailure_accepts_exact_port(void)
+{
+    pcp_info_t info;
+    init_info(&info, 50000, 1);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 1;
+    mock_mapping_external_port = 50000;
+    strcpy(mock_mapping_description, "miniupnpd");
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(info.ext_port == 50000);
+    assert(info.lifetime == 0xffffffffU);
+    assert(mock_lookup_calls == 0);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
+static void test_dynamic_mapping_nonce_mismatch_is_checked_by_internal_tuple(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 3;
+    mock_mapping_external_port = 50000;
+    strcpy(mock_mapping_description, "PCP MAP different-nonce");
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_NOT_AUTHORIZED);
+    assert(info.ext_port == 42000);
+    assert(info.lifetime == 77);
+    assert(mock_mapping_scan_calls == 1);
+    assert(mock_lookup_calls == 0);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
+static void test_dynamic_mapping_with_pfailure_requires_exact_port(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 1);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 2;
+    mock_mapping_external_port = 50000;
+    strcpy(mock_mapping_description, "PCP MAP response-port regression");
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
+    assert(info.ext_port == 42000);
+    assert(mock_mapping_scan_calls == 1);
+    assert(mock_lookup_calls == 0);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
+static void test_dynamic_mapping_refresh_failure_preserves_suggestion(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 2;
+    mock_mapping_external_port = 50000;
+    strcpy(mock_mapping_description, "PCP MAP response-port regression");
+    mock_add_result = -1;
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_NO_RESOURCES);
+    assert(info.ext_port == 42000);
+    assert(mock_mapping_scan_calls == 2);
+    assert(mock_delete_calls == 1);
+    assert(mock_add_calls == 1);
+}
+
+static void test_dynamic_mapping_refreshes_original_external_port(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 2;
+    mock_mapping_external_port = 50000;
+    strcpy(mock_mapping_description, "PCP MAP response-port regression");
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(info.ext_port == 50000);
+    assert(mock_mapping_scan_calls == 2);
+    assert(mock_lookup_calls == 0);
+    assert(mock_delete_calls == 1);
+    assert(mock_add_calls == 1);
+    assert(mock_added_external_port == 50000);
+}
+
+static void test_mapping_scan_backend_error_fails_closed(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 6;
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_NO_RESOURCES);
+    assert(mock_mapping_scan_calls == 1);
+    assert(mock_lookup_calls == 0);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
+static void test_unrelated_internal_tuple_does_not_block_requested_mapping(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 5;
+    mock_mapping_external_port = 50000;
+    strcpy(mock_mapping_internal_address, "192.0.2.11");
+    strcpy(mock_mapping_description, "miniupnpd");
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(info.ext_port == 42000);
+    assert(mock_mapping_scan_calls == 2);
+    assert(mock_lookup_calls == 1);
+    assert(mock_add_calls == 1);
+    assert(mock_added_external_port == 42000);
 }
 
 static void test_selected_external_port_is_returned_without_collision(void)
@@ -391,6 +645,17 @@ static void test_pfailure_collision_does_not_install_another_port(void)
 
 int main(void)
 {
+    test_static_mapping_is_found_by_internal_tuple();
+    test_static_mapping_with_pfailure_requires_exact_port();
+    test_existing_tuple_respects_port_permissions();
+    test_pfailure_existing_tuple_respects_port_permissions();
+    test_static_mapping_with_pfailure_accepts_exact_port();
+    test_dynamic_mapping_nonce_mismatch_is_checked_by_internal_tuple();
+    test_dynamic_mapping_with_pfailure_requires_exact_port();
+    test_dynamic_mapping_refreshes_original_external_port();
+    test_dynamic_mapping_refresh_failure_preserves_suggestion();
+    test_mapping_scan_backend_error_fails_closed();
+    test_unrelated_internal_tuple_does_not_block_requested_mapping();
     test_selected_external_port_is_returned_without_collision();
     test_collision_scan_returns_the_installed_external_port();
     test_replacing_same_mapping_preserves_external_port();
@@ -419,6 +684,10 @@ def main() -> None:
     assert compact.index("strcmp(desc_old, pcp_msg_info->desc)") < compact.index(
         "_upnp_delete_redir(pcp_msg_info->ext_port")
     assert "PCP_ERR_NOT_AUTHORIZED" in compact
+    assert "upnp_get_redirection_infos_by_index(" in compact
+    assert "iport_old != pcp_msg_info->int_port" in compact
+    assert "strcmp(iaddr_old, pcp_msg_info->mapped_str) != 0" in compact
+    assert "existing_lifetime" in compact
     occupied = production.index(
         "if (port_status == MINIUPNPD_PORT_PROBE_OCCUPIED)"
     )

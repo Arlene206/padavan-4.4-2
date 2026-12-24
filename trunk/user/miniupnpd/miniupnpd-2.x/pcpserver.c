@@ -979,8 +979,12 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 	int r = 0;
 	char iaddr_old[INET6_ADDRSTRLEN];
 	char desc_old[64];
-	uint16_t iport_old, eport_first = 0;
+	char protocol_old[8];
+	uint16_t iport_old, eport_old, eport_first = 0;
+	uint16_t suggested_eport = pcp_msg_info->ext_port;
 	int any_eport_allowed = 0;
+	int index;
+	unsigned int existing_lifetime;
 	unsigned int timestamp;
 
 	/*
@@ -996,6 +1000,81 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 		       (unsigned int)pcp_msg_info->protocol);
 		errno = EPROTONOSUPPORT;
 		return PCP_ERR_UNSUPP_PROTOCOL;
+	}
+
+	/*
+	 * RFC 6887 section 11.3 keys existing MAP state by the internal
+	 * address, protocol, and port, not by the requested external port.
+	 * Find such mappings before considering a new external candidate so a
+	 * changed suggestion cannot bypass nonce ownership or create duplicates.
+	 */
+	for (index = 0; ; index++) {
+		protocol_old[0] = '\0';
+		iaddr_old[0] = '\0';
+		desc_old[0] = '\0';
+		errno = 0;
+		r = upnp_get_redirection_infos_by_index(
+			index, &eport_old, protocol_old, sizeof(protocol_old),
+			&iport_old, iaddr_old, sizeof(iaddr_old),
+			desc_old, sizeof(desc_old), NULL, 0, &existing_lifetime);
+		protocol_old[sizeof(protocol_old) - 1] = '\0';
+		iaddr_old[sizeof(iaddr_old) - 1] = '\0';
+		desc_old[sizeof(desc_old) - 1] = '\0';
+		if (r == -1)
+			break; /* End of mapping table. */
+		if (r != 0) {
+			if (errno == 0)
+				errno = EIO;
+			syslog(LOG_ERR, "PCP MAP: could not enumerate existing mappings: %s",
+			       strerror(errno));
+			return PCP_ERR_NO_RESOURCES;
+		}
+		if (iport_old != pcp_msg_info->int_port ||
+		    strcmp(iaddr_old, pcp_msg_info->mapped_str) != 0 ||
+		    strcmp(protocol_old,
+			   pcp_msg_info->protocol == IPPROTO_TCP ? "TCP" : "UDP") != 0)
+			continue;
+
+		/* PREFER_FAILURE is checked before nonce ownership, per section 11.3. */
+		if (pcp_msg_info->pfailure_present &&
+		    suggested_eport != eport_old)
+			return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
+		if (IN6_IS_ADDR_V4MAPPED(pcp_msg_info->mapped_ip) &&
+		    !check_upnp_rule_against_permissions(
+			    upnppermlist, num_upnpperm, eport_old,
+			    ((struct in_addr*)pcp_msg_info->mapped_ip->s6_addr)[3],
+			    pcp_msg_info->int_port))
+			return pcp_msg_info->pfailure_present
+			       ? PCP_ERR_CANNOT_PROVIDE_EXTERNAL
+			       : PCP_ERR_NOT_AUTHORIZED;
+
+		if (desc_old[0] == '\0' || strcmp(desc_old, "miniupnpd") == 0) {
+			/* A static mapping has no PCP nonce and cannot be re-owned. */
+			pcp_msg_info->ext_port = eport_old;
+			pcp_msg_info->lifetime = 0xffffffffU;
+			return PCP_SUCCESS;
+		}
+		if (strcmp(desc_old, pcp_msg_info->desc) != 0) {
+			/* The same tuple is owned by a different MAP nonce. */
+			pcp_msg_info->lifetime = existing_lifetime;
+			syslog(LOG_WARNING,
+			       "PCP MAP: nonce mismatch for existing internal tuple %s:%hu",
+			       iaddr_old, iport_old);
+			return PCP_ERR_NOT_AUTHORIZED;
+		}
+
+		/* Refresh the previous MAP mapping at its original external port. */
+		if (miniupnpd_lease_expiry_now(pcp_msg_info->lifetime, &timestamp) != 0) {
+			syslog(LOG_ERR, "PCP MAP: could not calculate lease expiry: %m");
+			return PCP_ERR_NO_RESOURCES;
+		}
+		if (_upnp_delete_redir(eport_old, pcp_msg_info->protocol) != 0) {
+			syslog(LOG_ERR, "PCP MAP: could not replace existing mapping on port %hu: %m",
+			       eport_old);
+			return PCP_ERR_NO_RESOURCES;
+		}
+		pcp_msg_info->ext_port = eport_old;
+		goto install_mapping;
 	}
 
 	if (miniupnpd_lease_expiry_now(pcp_msg_info->lifetime, &timestamp) != 0) {
@@ -1128,6 +1207,7 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 		}
 	} while (r==0);
 
+install_mapping:
 	r = upnp_redirect_internal(NULL,
 				   pcp_msg_info->ext_port,
 				   pcp_msg_info->mapped_str,
@@ -1135,8 +1215,11 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 				   pcp_msg_info->protocol,
 				   pcp_msg_info->desc,
 				   timestamp);
-	if (r < 0)
+	if (r < 0) {
+		/* Error responses must echo the request's suggested external port. */
+		pcp_msg_info->ext_port = suggested_eport;
 		return PCP_ERR_NO_RESOURCES;
+	}
 	/* Keep the selected external port for the PCP response. */
 	return PCP_SUCCESS;
 }
