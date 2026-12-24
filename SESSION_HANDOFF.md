@@ -1,52 +1,54 @@
-# Session Handoff — 2026-12-23
+# Padavan 4.4 — Session Handoff
 
-## Live repository state
-- Repository: `Arlene206/padavan-4.4-2`
-- Active branch: `main`
-- Main HEAD: `a7168b0f15c8b40a3dee2e9c8ce73363aa39ebb5`
-- HEAD commit: `fix(miniupnpd): roll back partial PCP PEER FlowP installs`
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` (do not modify).
-- Startup state was restored in this session; do not repeat the full repository audit.
+## Startup protocol
 
-## Current implementation slice
-PCP PEER FlowP creation rollback state at `a7168b0f15c8b40a3dee2e9c8ce73363aa39ebb5`:
-- pcp_tracks_successful_directions: present
-- pcp_selective_rollback: present
-- backend_selective_rollback: present
-- public_api: present
-- harness_compiles_flowp: present
-- harness_has_failure_tests: present
-- pcp_static_contract: present
-- peer_delete_contract: present
+At session start, read this file and inspect `main` plus the frozen backup branch once. Do not repeat completed audits. Preserve newer concurrent commits and always use the current remote head as the parent for new work.
 
-### Exact-SHA Actions
-- MiniUPnP SSDP M-SEARCH header bounds regression: completed/success
-- XY-C1 Firmware Validation: in_progress
-- AI handoff documentation contract: completed/failure
-- MiniUPnP NFQUEUE SSDP packet framing regression: completed/success
-- 802.1x event-loop, descriptor and RADIUS safety: completed/success
-- miniupnpd atomic configuration publication regression: completed/failure
-- MiniUPnP UDP datagram receive framing regression: completed/success
-- MiniUPnP select descriptor bounds regression: completed/success
-- MiniUPnP options parser whitespace and pointer safety: completed/success
-- Process lifecycle inventory - a7168b0f15c8b40a3dee2e9c8ce73363aa39ebb5: completed/success
-- MiniUPnP network and lease text input safety: completed/failure
-- HTTPD Authentication and Security Regression: completed/success
-- MiniUPnP nftables rule callback ownership regression: completed/failure
-- NVRAM transaction boundary audit: completed/success
-- A workflow is PASS only when its conclusion is explicitly `success`; pending/in-progress is not PASS.
-- Hardware/router runtime validation has not been performed.
+## Continuous development protocol
 
-## First task for the next session
-FlowP creation compensation source/tests are present; prioritize exact-SHA CI failures, then validate selective rollback semantics and old-rule preservation.
-Inspect the Actions run(s) attached to the exact main SHA above. For failures, open the failed job log, fix the actual regression, add/adjust the narrow regression assertion, and commit the complete task as one tree/one commit with an expected-SHA non-force update. Do not touch the frozen backup branch.
+Continue as the same autonomous developer across sessions. Prefer source fixes and executable regression tests over plans or documentation-only work. Do not ask the user to select the next task. Complete a safe logical slice before stopping.
 
-## Test focus
-- Run the existing MiniUPnP PCP PEER endpoint GNU89 ASan/UBSan harness with the test-only `PCP_FLOWP` define.
-- Verify downstream DSCP failure removes only the upstream rule just added by the current request.
-- Verify an upstream add failure does not remove pre-existing same-tuple policy.
-- Verify final PEER SNAT failure rolls back only the successfully installed FlowP directions and preserves the original errno if rollback fails.
-- Verify PEER deletion still removes both exact tuple directions in one mangle-table transaction.
+## Atomic commit protocol
+
+For each logical task, create all changed blobs, one complete Git tree, and one commit. Update `main` only with `force=false` and `expected_sha=<observed main SHA>`. Never force-push. Never update the frozen backup branch.
+
+## Current repository state
+
+- Repository: `Arlene206/padavan-4.4-2`.
+- Main checkpoint: `f5b5d75c35b1abde689515c0ab0e1feba85e6d11`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
+- Latest main commit: `f5b5d75c35b1abde689515c0ab0e1feba85e6d11` — fix(miniupnpd): retry failed IPv6 pinhole cleanup.
+- Exact-SHA Actions at checkpoint: 802.1x event-loop, descriptor and RADIUS safety: in_progress (run 51483709379); MiniUPnP options parser whitespace and pointer safety: in_progress (run 51483709494); miniupnpd event subscription resource stability regression: completed/success (run 51483709512); miniupnpd atomic configuration publication regression: in_progress (run 51483709381); XY-C1 Firmware Validation: in_progress (run 51483709429); Process lifecycle inventory - f5b5d75c35b1abde689515c0ab0e1feba85e6d11: in_progress (run 51483709401); HTTPD Authentication and Security Regression: in_progress (run 51483709413); MiniUPnP NFQUEUE SSDP packet framing regression: completed/success (run 51483709570); MiniUPnP network and lease text input safety: in_progress (run 51483709373); MiniUPnP SSDP M-SEARCH header bounds regression: completed/success (run 51483709897); miniupnpd HTTP request framing stability regression: completed/success (run 51483709442); MiniUPnP UDP datagram receive framing regression: in_progress (run 51483709404); NVRAM transaction boundary audit: in_progress (run 51483709415); AI handoff documentation contract: completed/success (run 51483709462); miniupnpd event callback URL and buffer bounds regression: completed/success (run 51483709572); MiniUPnP select descriptor bounds regression: completed/success (run 51483709340)
+- Source work in the current stream includes PCP PEER FlowP rollback and validation, PCP MAP refresh rollback, WAN-state rejection on PCP MAP, and IPv6 pinhole expiry/unsupported-enumeration hardening. Re-read the current source before assuming any older implementation details remain unchanged.
+
+## Active task
+
+Continue PCP MAP correctness review after the recent WAN-state guard and refresh-rollback changes. Validate that WAN-state detection is fail-closed but does not incorrectly block supported local/NAT configurations; inspect the actual WAN state API and test coverage rather than relying on function-name assumptions. Then audit refresh rollback and PCP deletion behavior for stale mappings, errno preservation, and unsupported backend operations. Work on other independent defects while Actions are pending.
+
+## Regression and verification entry points
+
+- `scripts/test_miniupnpd_pcp_map_nat_port.py`
+- `scripts/test_miniupnpd_pcp_map_delete.py`
+- `scripts/test_miniupnpd_pcp_map_firewall.py`
+- `scripts/test_miniupnpd_pcp_peer_endpoint.py`
+- `scripts/test_miniupnpd_pinhole_api.py`
+- `scripts/check_miniupnpd_pcp_peer_conntrack.py`
+- `scripts/check_miniupnpd_iptcrdr_peer_delete.py`
+- `scripts/check_ai_handoff_docs.py`
+
+## Verification boundary
+
+- Always query GitHub Actions for the exact commit SHA being evaluated. Parent, branch-latest, and unrelated run results do not prove the current commit.
+- If a run is PENDING, continue independent work. If it FAILS, inspect the exact failing job logs, fix the root cause, and commit the correction.
+- Do not claim a host test passed unless it was run. Do not claim physical-router or firmware-install validation unless actually performed; none is recorded at this checkpoint.
+
+## Exact first action for the next GPT
+
+Fetch `refs/heads/main` and confirm it still equals `f5b5d75c35b1abde689515c0ab0e1feba85e6d11`. Read the diff of that exact head against its parent, then query Actions for that exact SHA. Inspect the PCP MAP WAN guard, its tests, and its relationship to WAN-state reporting in this firmware. Fix a demonstrated false-positive/false-negative or missing test; do not re-audit unrelated completed tasks.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Before stopping, finish the current safe slice, make an atomic commit, record its SHA, actual test results and exact-SHA Actions status, and leave the next GPT a concrete first action. Never report a commit, test, CI result or hardware result that was not verified.
 
 ---
 

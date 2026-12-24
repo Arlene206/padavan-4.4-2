@@ -1,3 +1,12 @@
+## 2026-12-23 — Refresh handoff checkpoint after PCP MAP WAN guard
+
+- Main checkpoint: `f5b5d75c35b1abde689515c0ab0e1feba85e6d11`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and was not modified.
+- Latest main subject: fix(miniupnpd): retry failed IPv6 pinhole cleanup.
+- Exact-SHA Actions observed at checkpoint: 802.1x event-loop, descriptor and RADIUS safety: in_progress (run 51483709379); MiniUPnP options parser whitespace and pointer safety: in_progress (run 51483709494); miniupnpd event subscription resource stability regression: completed/success (run 51483709512); miniupnpd atomic configuration publication regression: in_progress (run 51483709381); XY-C1 Firmware Validation: in_progress (run 51483709429); Process lifecycle inventory - f5b5d75c35b1abde689515c0ab0e1feba85e6d11: in_progress (run 51483709401); HTTPD Authentication and Security Regression: in_progress (run 51483709413); MiniUPnP NFQUEUE SSDP packet framing regression: completed/success (run 51483709570); MiniUPnP network and lease text input safety: in_progress (run 51483709373); MiniUPnP SSDP M-SEARCH header bounds regression: completed/success (run 51483709897); miniupnpd HTTP request framing stability regression: completed/success (run 51483709442); MiniUPnP UDP datagram receive framing regression: in_progress (run 51483709404); NVRAM transaction boundary audit: in_progress (run 51483709415); AI handoff documentation contract: completed/success (run 51483709462); miniupnpd event callback URL and buffer bounds regression: completed/success (run 51483709572); MiniUPnP select descriptor bounds regression: completed/success (run 51483709340)
+- Next work: validate PCP MAP WAN-state guard against the real WAN-state API and regression fixtures, then continue refresh-rollback/deletion edge cases. Hardware validation is not claimed.
+
+---
+
 ## 2026-12-24 — Retry failed IPv6 pinhole cleanup promptly
 
 - Expired pinhole deletion previously stopped at the first backend error without setting a retry deadline. The event loop then fell back to its unrelated SSDP notification timeout, delaying firewall cleanup; it also stopped processing later expired records.
