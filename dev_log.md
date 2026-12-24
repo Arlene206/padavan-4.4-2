@@ -1,3 +1,10 @@
+## 2026-12-23 — Correct the redirect API source-contract signature
+
+- The static test now searches for the function's newline-prefixed definition rather than a literal backslash-n sequence, ensuring it actually extracts the production function before checking raw expiry output initialization and propagation.
+- Exact-SHA PCP test workflow is triggered again for this checker correction.
+
+---
+
 ## 2026-12-23 — Guard PCP lease-expiry API and CI path coverage
 
 - Extend the PCP MAP NAT regression to assert that the production indexed redirect API initializes the optional expiry output, returns the backend's raw timestamp, and declares the output in the public header.

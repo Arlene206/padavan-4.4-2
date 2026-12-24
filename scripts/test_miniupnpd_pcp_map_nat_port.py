@@ -1000,7 +1000,7 @@ def main() -> None:
     redirect_header = REDIRECT_HEADER.read_text()
     redirect_api = extract_function(
         redirect_source,
-        "int\\nupnp_get_redirection_infos_by_index(",
+        "\nupnp_get_redirection_infos_by_index(",
     )
     assert "unsigned int * lease_expiry" in redirect_header
     assert "unsigned int * lease_expiry" in redirect_api
