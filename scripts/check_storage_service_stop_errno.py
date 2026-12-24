@@ -40,17 +40,26 @@ assert samba.index("errno=0;stop_status=kill_services(") < samba.index(
 )
 assert "errno=stop_errno;" in samba
 
-for signature, probe in (
-    ("stop_dms_locked(void)", "is_dms_run()"),
-    ("stop_itunes_locked(void)", "is_itunes_run()"),
-):
-    stopped = "".join(body(signature).split())
-    assert stopped.index("errno=0;command_status=kill_services(") < stopped.index(
-        "command_errno=rc_service_stop_failure_errno(command_status,errno);"
-    )
-    assert f"final_state={probe};" in stopped
-    assert "probe_errno=errno;" in stopped
-    assert "errno=storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno);" in stopped
+stopped = "".join(body("stop_dms_locked(void)").split())
+assert stopped.index("errno=0;command_status=kill_services(") < stopped.index(
+    "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+)
+assert "final_state=is_dms_run();" in stopped
+assert "probe_errno=errno;" in stopped
+assert "errno=storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno);" in stopped
+
+# Firefly owns an executable- and start-time-validated PID-file stop command.
+# The RC caller must not regress to name-wide kill_services() signaling.
+stopped = "".join(body("stop_itunes_locked(void)").split())
+assert 'errno=0;command_status=eval("/usr/bin/mt-daapd","-k");' in stopped
+assert stopped.index('errno=0;command_status=eval("/usr/bin/mt-daapd","-k");') < stopped.index(
+    "command_errno=errno;"
+)
+assert "storage_wait_for_firefly_daemon_absence()" in stopped
+assert "final_state=is_itunes_run();" in stopped
+assert "probe_errno=errno;" in stopped
+assert "errno=storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno);" in stopped
+assert "kill_services(" not in stopped
 
 # Transmission and Aria2 both delegate stop to strict shell identity controllers.
 transmission_probe = "".join(body("is_torrent_run(void)").split())
