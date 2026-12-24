@@ -1486,7 +1486,7 @@ static void CreatePCPMap(pcp_info_t *pcp_msg_info)
 	syslog(r == PCP_SUCCESS ? LOG_INFO : LOG_ERR,
 	      "PCP MAP: %s mapping %s %hu->%s:%hu '%s'",
 	       r == PCP_SUCCESS ? "added" : "failed to add",
-	       (pcp_msg_info->protocol==IPPROTO_TCP)?"TCP":"UDP",
+	       pcp_map_protocol_name(pcp_msg_info->protocol),
 	       pcp_msg_info->ext_port,
 	       pcp_msg_info->mapped_str,
 	       pcp_msg_info->int_port,
@@ -1541,7 +1541,7 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 				if (0 != strcmp(desc, pcp_msg_info->desc)) {
 					pcp_msg_info->result_code = PCP_ERR_NOT_AUTHORIZED;
 					syslog(LOG_ERR, "Unauthorized to remove PCP mapping internal port %hu, protocol %s",
-					       iport, (pcp_msg_info->protocol == IPPROTO_TCP)?"TCP":"UDP");
+					       iport, pcp_map_protocol_name(pcp_msg_info->protocol));
 					return;
 				}
 				r = _upnp_delete_redir(eport2, proto2);
@@ -1592,7 +1592,7 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 				if (0 != strcmp(desc, pcp_msg_info->desc)) {
 					pcp_msg_info->result_code = PCP_ERR_NOT_AUTHORIZED;
 					syslog(LOG_ERR, "Unauthorized to remove PCP pinhole internal port %hu, protocol %s",
-					       iport, (pcp_msg_info->protocol == IPPROTO_TCP)?"TCP":"UDP");
+					       iport, pcp_map_protocol_name(pcp_msg_info->protocol));
 					return;
 				}
 				eport2 = iport2; /* IPv6 pinholes preserve the service port. */
@@ -1615,10 +1615,10 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 		       pcp_msg_info->mapped_str, iport, (unsigned int)proto);
 	} else if (r >= 0) {
 		syslog(LOG_INFO, "PCP: %s port %hu mapping removed",
-		       proto2==IPPROTO_TCP?"TCP":"UDP", eport2);
+		       pcp_map_protocol_name(proto2), eport2);
 	} else {
 		syslog(LOG_ERR, "Failed to remove PCP mapping internal port %hu, protocol %s",
-		       iport, (pcp_msg_info->protocol == IPPROTO_TCP)?"TCP":"UDP");
+		       iport, pcp_map_protocol_name(pcp_msg_info->protocol));
 		pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES;
 	}
 }

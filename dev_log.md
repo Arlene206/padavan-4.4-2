@@ -697,3 +697,12 @@
 - Added a protocol-name helper that distinguishes TCP, UDP and UDP-Lite, plus an ASan/UBSan production-function integration regression that refreshes a same-nonce UDP-Lite pinhole and checks the emitted log.
 - The MiniUPnP configuration workflow already watches both `pcpserver.c` and this integration script in push and pull-request filters; no workflow-filter change was needed.
 - Parent main SHA: `6033ac0b0211cd022b790e4723b85c180e819f77`. Exact-SHA Actions for the atomic commit are required before calling the regression validated. No firmware/TRX or physical-router validation is claimed.
+
+
+## 2026-12-23 — Complete PCP MAP UDP-Lite diagnostic coverage
+
+- Exact-SHA Actions run `51501836434` exposed a test-harness extraction defect: the helper extractor was passed only the function name, so the generated C translation unit lost the `static const char *` return type and failed under `-Werror`. Production behavior was not reached by that run.
+- Corrected the extraction anchor to include the full declaration.
+- Extended the shared protocol-name helper to the top-level PCP MAP success/failure summary and all firewall pinhole deletion authorization/success/failure diagnostics. Those code paths can receive UDP-Lite; NAT-only TCP/UDP diagnostics remain unchanged because that backend rejects UDP-Lite.
+- Added a production `CreatePCPMap()` sanitizer integration case that checks its UDP-Lite summary label, and source-contract assertions for every `DeletePCPMap()` log path.
+- No claim of test success until the exact new commit's Actions run passes.

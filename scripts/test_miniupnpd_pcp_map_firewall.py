@@ -36,9 +36,17 @@ typedef struct pcp_info {
     uint16_t ext_port;
     uint32_t lifetime;
     int pfailure_present;
+    int is_fw;
+    int result_code;
     char mapped_str[64];
     char desc[64];
 } pcp_info_t;
+
+static int CreatePCPMap_NAT(pcp_info_t *info)
+{
+    (void)info;
+    return PCP_ERR_NO_RESOURCES;
+}
 
 static int mock_find_result;
 static int mock_find_calls;
@@ -355,6 +363,21 @@ static void test_udplite_existing_pinhole_refresh_logs_udp_lite(void)
     assert(strstr(mock_last_log, "UDP-Lite") != NULL);
 }
 
+static void test_udplite_create_summary_logs_udp_lite(void)
+{
+    pcp_info_t info;
+
+    init_info(&info, IPPROTO_UDPLITE, 9000);
+    info.is_fw = 1;
+    reset_mocks();
+    mock_find_result = 7;
+
+    CreatePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(info.ext_port == 9000);
+    assert(strstr(mock_last_log, "UDP-Lite 9000->") != NULL);
+}
+
 #endif
 
 
@@ -450,6 +473,7 @@ int main(void)
 #ifdef IPPROTO_UDPLITE
     test_udplite_pinhole_creation_is_preserved();
     test_udplite_existing_pinhole_refresh_logs_udp_lite();
+    test_udplite_create_summary_logs_udp_lite();
 #endif
     puts("MiniUPnP production PCP MAP IPv6 firewall protocol integration: PASS");
     return 0;
@@ -458,13 +482,20 @@ int main(void)
 
 
 def main() -> None:
-    protocol_name = extract_function("pcp_map_protocol_name(unsigned int protocol)")
+    protocol_name = extract_function("static const char *\\npcp_map_protocol_name(")
     production = extract_function("static int CreatePCPMap_FW(")
+    create_map = extract_function("static void CreatePCPMap(")
+    delete_map = extract_function("static void DeletePCPMap(")
+    delete_compact = " ".join(delete_map.split())
+    assert delete_compact.count("pcp_map_protocol_name(pcp_msg_info->protocol)") == 3
+    assert "pcp_map_protocol_name(proto2)" in delete_compact
+    assert "(pcp_msg_info->protocol == IPPROTO_TCP)" not in delete_compact
+    assert "proto2==IPPROTO_TCP" not in delete_compact
     with tempfile.TemporaryDirectory(prefix="miniupnpd-pcp-map-fw-") as directory:
         temp = Path(directory)
         c_file = temp / "pcp_map_firewall_integration.c"
         executable = temp / "pcp_map_firewall_integration"
-        c_file.write_text(C_PRELUDE + "\n" + protocol_name + "\n" + production + "\n" + C_TESTS)
+        c_file.write_text(C_PRELUDE + "\n" + protocol_name + "\n" + production + "\n" + create_map + "\n" + C_TESTS)
         command = [
             "cc",
             "-std=gnu89",

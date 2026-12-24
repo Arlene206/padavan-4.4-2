@@ -385,3 +385,28 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 ### Verification boundary
 - The change is a diagnostic-label correction with host regression coverage; it does not alter firewall matching or lease behavior.
 - GitHub Actions, not local firmware assumptions, determine this commit's validation state. No physical-router runtime test is claimed.
+
+
+---
+
+## 2026-12-23 — Superseding PCP UDP-Lite diagnostics repair checkpoint
+
+### Exact SHA and observed CI failure
+- Previous source commit: `cb1454c27d41a035b6166e749c6a287357b8163f`.
+- Its exact-SHA MiniUPnP workflow run `51501836434` failed in `scripts/test_miniupnpd_pcp_map_firewall.py`: the extracted helper omitted `static const char *`, leading to implicit-int and pointer-to-int compiler errors under `-Werror`. The failed test step did not reach runtime assertions.
+- This follow-up fixes the extractor signature and expands UDP-Lite diagnostics coverage; it is not validated until its own exact-SHA Actions run passes.
+
+### Scope of the follow-up
+- `CreatePCPMap()` summary now uses `pcp_map_protocol_name()`, so successful/failed UDP-Lite firewall MAP operations are not mislabeled TCP.
+- All `DeletePCPMap()` firewall authorization, removal-success and removal-failure log branches now identify UDP-Lite correctly using the same helper.
+- Added an ASan/UBSan production summary-path test and source-contract checks for each pinhole delete log.
+- NAT MAP diagnostics remain TCP/UDP-specific because the NAT backend explicitly rejects UDP-Lite before using those paths.
+
+### Exact first action for the next GPT
+1. Fetch live `main`, obtain the follow-up SHA and inspect that SHA's `miniupnpd atomic configuration publication regression` job. Verify the C harness compiles and the production refresh/summary UDP-Lite assertions pass.
+2. Poll the other Actions runs for that exact SHA; resolve any failures from their job logs, do not wait on pending independent checks.
+3. Continue reviewing PCP MAP/PEER protocol and firewall lifecycle behavior. Preserve the frozen backup and use complete Git tree/commit objects plus non-force `expected_sha` ref updates only.
+
+### Validation boundary
+- The prior SHA's C compile failure is recorded above and is not to be described as a production regression.
+- No firmware/TRX or physical-router test is claimed.
