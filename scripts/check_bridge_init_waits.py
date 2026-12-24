@@ -25,6 +25,7 @@ def function_body(source, signature):
 
 lan = read("trunk/user/rc/src/net_lan.c")
 services = read("trunk/user/rc/src/services_ex.c")
+boot_services = read("trunk/user/rc/src/services.c")
 rc_header = read("trunk/user/rc/src/rc.h")
 policy = read("trunk/user/rc/src/bridge_init_policy.h")
 test = read("trunk/user/rc/src/tests/bridge_init_policy.c")
@@ -105,6 +106,30 @@ assert "static int lan_interface_start_status = EIO;" in lan
 assert "int lan_interface_readiness_status(void);" in rc_header
 lan_readiness_getter = function_body(lan, "lan_interface_readiness_status(void)")
 assert "rc_lan_interface_failure_status(lan_interface_start_status, 0)" in lan_readiness_getter
+
+# Boot must gate every daemon that binds/scans br0 on the confirmed-readiness
+# contract already used by LAN restart rollback paths.
+boot_start = function_body(
+    boot_services,
+    "start_services_once(int is_ap_mode, int *fatal_rollback_status)",
+)
+boot_start_compact = "".join(boot_start.split())
+assert '#include "bridge_init_policy.h"' in boot_services
+assert "lan_readiness_status=lan_interface_readiness_status();" in boot_start_compact
+assert "lan_bound_services_start_allowed=rc_lan_interface_bound_services_start_allowed(lan_readiness_status);" in boot_start_compact
+assert "if(!lan_bound_services_start_allowed)" in boot_start_compact
+assert "start_status=rc_first_service_start_status(start_status,lan_readiness_error);" in boot_start_compact
+for service_call in ("start_infosvr()", "start_lltd()"):
+    guarded_call = (
+        "if(lan_bound_services_start_allowed){"
+        "start_status=rc_first_service_start_status(start_status," +
+        service_call + ");}"
+    )
+    assert guarded_call in boot_start_compact, service_call
+assert "if(lan_bound_services_start_allowed){networkmap_start_status=start_networkmap(1);" in boot_start_compact
+readiness_read = boot_start_compact.index("lan_readiness_status=lan_interface_readiness_status();")
+for service_call in ("start_infosvr()", "start_lltd()", "start_networkmap(1)"):
+    assert readiness_read < boot_start_compact.index(service_call), service_call
 init_bridge = function_body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
 assert "lan_interface_start_status = EIO;" in init_bridge
 assert "lan_interface_start_status = EIO;" in lan_start_compact

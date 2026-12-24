@@ -35,6 +35,7 @@
 #include "detached_daemon_start_policy.h"
 #include "logger_start_policy.h"
 #include "service_start_status.h"
+#include "bridge_init_policy.h"
 #include "wireless_auth_start_rollback_policy.h"
 #include "watchdog_cpu_restart_policy.h"
 #include "wan_nvram_status_policy.h"
@@ -3871,6 +3872,8 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 	int start_status = 0;
 	int bridge_stp_status, bridge_forward_delay_status;
 	int lan_stp_disabled = 0, lan_stp_read_status;
+	int lan_readiness_status, lan_readiness_error;
+	int lan_bound_services_start_allowed;
 
 	if (!fatal_rollback_status) {
 		errno = EINVAL;
@@ -3948,6 +3951,20 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			   *fatal_rollback_status);
 		return start_status;
 	}
+	/* infosvr, LLTD and networkmap bind or scan on br0. Do not launch them
+	 * after start_lan() has failed to confirm the bridge interface. */
+	lan_readiness_status = lan_interface_readiness_status();
+	lan_bound_services_start_allowed =
+		rc_lan_interface_bound_services_start_allowed(lan_readiness_status);
+	if (!lan_bound_services_start_allowed) {
+		lan_readiness_error = lan_readiness_status > 0 ?
+			lan_readiness_status : EIO;
+		logmessage(LOGNAME,
+			   "skipping br0-bound infosvr/LLTD/networkmap startup because LAN interface readiness is not confirmed (status=%d)",
+			   lan_readiness_error);
+		start_status = rc_first_service_start_status(
+			start_status, lan_readiness_error);
+	}
 	start_status = rc_first_service_start_status(start_status, start_httpd(0));
 	start_status = rc_first_service_start_status(start_status, start_telnetd());
 #if defined(APP_SSHD)
@@ -3970,7 +3987,10 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 	}
 	start_status = rc_first_service_start_status(start_status, start_watchdog());
 	start_status = rc_first_service_start_status(start_status, start_gpio_btn());
-	start_status = rc_first_service_start_status(start_status, start_infosvr());
+	if (lan_bound_services_start_allowed) {
+		start_status = rc_first_service_start_status(
+			start_status, start_infosvr());
+	}
 
 	if (!is_ap_mode) {
 		if (upnp_boot_start_allowed) {
@@ -4135,15 +4155,21 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		start_status = rc_first_service_start_status(start_status, iperf3_start_status);
 	}
 #endif
-	start_status = rc_first_service_start_status(start_status, start_lltd());
+	if (lan_bound_services_start_allowed) {
+		start_status = rc_first_service_start_status(
+			start_status, start_lltd());
+	}
 	start_status = rc_first_service_start_status(start_status, start_watchdog_cpu());
 	start_status = rc_first_service_start_status(start_status, start_crond());
 	{
-		int networkmap_start_status = start_networkmap(1);
-		if (networkmap_start_status != 0)
-			logmessage(LOGNAME,
-				   "networkmap boot startup failed (status=%d)",
-				   networkmap_start_status);
+		int networkmap_start_status = 0;
+		if (lan_bound_services_start_allowed) {
+			networkmap_start_status = start_networkmap(1);
+			if (networkmap_start_status != 0)
+				logmessage(LOGNAME,
+					   "networkmap boot startup failed (status=%d)",
+					   networkmap_start_status);
+		}
 		start_status = rc_first_service_start_status(start_status, networkmap_start_status);
 	}
 	start_status = rc_first_service_start_status(start_status, start_rstats());
