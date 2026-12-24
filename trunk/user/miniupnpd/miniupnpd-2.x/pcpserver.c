@@ -1362,7 +1362,8 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 					       iport, (pcp_msg_info->protocol == IPPROTO_TCP)?"TCP":"UDP");
 					return;
 				}
-				r = upnp_delete_inboundpinhole(uid);
+				eport2 = iport2; /* IPv6 pinholes preserve the service port. */
+					r = upnp_delete_inboundpinhole(uid);
 				/* -2 means the pinhole or its firewall rule is already absent. */
 				if (r == -2)
 					r = 0;

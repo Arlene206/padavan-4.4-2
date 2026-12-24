@@ -1,3 +1,11 @@
+## 2026-12-23 — Initialize IPv6 PCP MAP deletion log port
+
+- `DeletePCPMap()` uses one shared success log after the NAT and IPv6 pinhole deletion branches. The NAT path fills `eport2`, but the firewall path only retrieves the pinhole's internal service port `iport2`; it previously reached the shared `%hu` log conversion without initializing `eport2`, which is undefined behavior and can report a garbage external port.
+- The IPv6 firewall mapping is port-preserving, so copy `iport2` to `eport2` immediately before deleting the pinhole. Extended the existing PCP MAP deletion regression runner with a production-source contract that requires this assignment in the IPv6 lookup/delete branch.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Preserve ignored external-address fields on PCP MAP deletion
 
 - RFC 6887 §15.1 requires the Suggested External Address and Port fields on a zero-lifetime MAP request to be ignored on reception and copied into the assigned fields of the response. `CheckExternalAddress()` previously replaced an unspecified or mismatching suggested address with the current WAN address and could fail the deletion if interface-address lookup failed. `createPCPResponse()` then serialized the rewritten address rather than echoing the request field.
