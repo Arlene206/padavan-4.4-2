@@ -109,6 +109,8 @@ static unsigned short mock_mapping_internal_port;
 static char mock_mapping_internal_address[64];
 static char mock_mapping_protocol[8];
 static char mock_mapping_description[64];
+static char mock_mapping_remote_host[64];
+static int mock_candidate_remote_host_once;
 static unsigned int mock_mapping_lifetime;
 static int mock_delete_calls;
 static int mock_add_calls;
@@ -168,12 +170,19 @@ static int get_redirect_rule(
 {
     (void)ifname;
     (void)protocol;
-    (void)remote_host;
-    (void)remote_host_length;
+    if (remote_host != NULL && remote_host_length > 0)
+        (void)snprintf(remote_host, (size_t)remote_host_length, "%s",
+                       mock_mapping_remote_host);
     (void)timestamp;
     (void)packets;
     (void)bytes;
     ++mock_lookup_calls;
+    if (mock_candidate_remote_host_once && mock_lookup_calls == 1) {
+        if (remote_host != NULL && remote_host_length > 0)
+            (void)snprintf(remote_host, (size_t)remote_host_length, "%s",
+                           "198.51.100.24");
+        return 0;
+    }
 
     if (mock_lookup_mode != 0 && mock_lookup_calls == 1) {
         const char *existing_address =
@@ -228,8 +237,9 @@ int upnp_get_redirection_infos_by_index(
     assert(internal_port != NULL);
     assert(internal_address != NULL && internal_address_length > 0);
     assert(description != NULL && description_length > 0);
-    (void)remote_host;
-    (void)remote_host_length;
+    if (remote_host != NULL && remote_host_length > 0)
+        (void)snprintf(remote_host, (size_t)remote_host_length, "%s",
+                       mock_mapping_remote_host);
 
     *external_port = mock_mapping_external_port;
     (void)snprintf(protocol, protocol_size, "%s", mock_mapping_protocol);
@@ -284,6 +294,8 @@ static void reset_mocks(int lookup_mode)
     strcpy(mock_mapping_internal_address, "192.0.2.10");
     strcpy(mock_mapping_protocol, "TCP");
     mock_mapping_description[0] = '\0';
+    mock_mapping_remote_host[0] = '\0';
+    mock_candidate_remote_host_once = 0;
     mock_mapping_lifetime = 77;
     mock_delete_calls = 0;
     mock_add_calls = 0;
@@ -312,6 +324,40 @@ static void init_info(pcp_info_t *info, unsigned short external_port,
     info->pfailure_present = pfailure;
     strcpy(info->mapped_str, "192.0.2.10");
     strcpy(info->desc, "PCP MAP response-port regression");
+}
+
+static void test_remote_host_filtered_existing_tuple_is_not_reused(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 5;
+    mock_mapping_external_port = 50000;
+    strcpy(mock_mapping_internal_address, "192.0.2.10");
+    strcpy(mock_mapping_protocol, "TCP");
+    strcpy(mock_mapping_description, "miniupnpd");
+    strcpy(mock_mapping_remote_host, "198.51.100.24");
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(info.ext_port == 42000);
+    assert(mock_mapping_scan_calls == 2);
+    assert(mock_lookup_calls == 1);
+    assert(mock_add_calls == 1);
+    assert(mock_added_external_port == 42000);
+}
+
+static void test_remote_host_filtered_requested_port_is_a_collision(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+    mock_candidate_remote_host_once = 1;
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(info.ext_port == 42001);
+    assert(mock_lookup_calls == 2);
+    assert(mock_add_calls == 1);
+    assert(mock_added_external_port == 42001);
 }
 
 static void test_static_mapping_is_found_by_internal_tuple(void)
@@ -645,6 +691,8 @@ static void test_pfailure_collision_does_not_install_another_port(void)
 
 int main(void)
 {
+    test_remote_host_filtered_existing_tuple_is_not_reused();
+    test_remote_host_filtered_requested_port_is_a_collision();
     test_static_mapping_is_found_by_internal_tuple();
     test_static_mapping_with_pfailure_requires_exact_port();
     test_existing_tuple_respects_port_permissions();
@@ -687,6 +735,8 @@ def main() -> None:
     assert "upnp_get_redirection_infos_by_index(" in compact
     assert "iport_old != pcp_msg_info->int_port" in compact
     assert "strcmp(iaddr_old, pcp_msg_info->mapped_str) != 0" in compact
+    assert "rhost_old[0] != '\\0'" in compact
+    assert "sizeof(rhost_old)" in compact
     assert "existing_lifetime" in compact
     occupied = production.index(
         "if (port_status == MINIUPNPD_PORT_PROBE_OCCUPIED)"

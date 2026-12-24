@@ -979,6 +979,7 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 	int r = 0;
 	char iaddr_old[INET6_ADDRSTRLEN];
 	char desc_old[64];
+	char rhost_old[INET6_ADDRSTRLEN];
 	char protocol_old[8];
 	uint16_t iport_old, eport_old, eport_first = 0;
 	uint16_t suggested_eport = pcp_msg_info->ext_port;
@@ -1012,14 +1013,17 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 		protocol_old[0] = '\0';
 		iaddr_old[0] = '\0';
 		desc_old[0] = '\0';
+		rhost_old[0] = '\0';
 		errno = 0;
 		r = upnp_get_redirection_infos_by_index(
 			index, &eport_old, protocol_old, sizeof(protocol_old),
 			&iport_old, iaddr_old, sizeof(iaddr_old),
-			desc_old, sizeof(desc_old), NULL, 0, &existing_lifetime);
+			desc_old, sizeof(desc_old), rhost_old, sizeof(rhost_old),
+			&existing_lifetime);
 		protocol_old[sizeof(protocol_old) - 1] = '\0';
 		iaddr_old[sizeof(iaddr_old) - 1] = '\0';
 		desc_old[sizeof(desc_old) - 1] = '\0';
+		rhost_old[sizeof(rhost_old) - 1] = '\0';
 		if (r == -1)
 			break; /* End of mapping table. */
 		if (r != 0) {
@@ -1032,7 +1036,8 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 		if (iport_old != pcp_msg_info->int_port ||
 		    strcmp(iaddr_old, pcp_msg_info->mapped_str) != 0 ||
 		    strcmp(protocol_old,
-			   pcp_msg_info->protocol == IPPROTO_TCP ? "TCP" : "UDP") != 0)
+			   pcp_msg_info->protocol == IPPROTO_TCP ? "TCP" : "UDP") != 0 ||
+		    rhost_old[0] != '\0')
 			continue;
 
 		/* PREFER_FAILURE is checked before nonce ownership, per section 11.3. */
@@ -1151,13 +1156,16 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 #endif
 		errno = 0;
 		desc_old[0] = '\0';
+		rhost_old[0] = '\0';
 		r = get_redirect_rule(ext_if_name,
 				      pcp_msg_info->ext_port,
 				      pcp_msg_info->protocol,
 				      iaddr_old, sizeof(iaddr_old),
-				      &iport_old, desc_old, sizeof(desc_old), 0, 0,
+				      &iport_old, desc_old, sizeof(desc_old),
+				      rhost_old, sizeof(rhost_old),
 				      NULL/*&timestamp*/, 0, 0);
-		desc_old[sizeof(desc_old) - 1] = '\0';
+	desc_old[sizeof(desc_old) - 1] = '\0';
+	rhost_old[sizeof(rhost_old) - 1] = '\0';
 		if (miniupnpd_redirect_query_is_backend_error(r, errno)) {
 			syslog(LOG_ERR, "PCP MAP: could not inspect external port %hu mapping: %s",
 			       pcp_msg_info->ext_port, strerror(errno));
@@ -1165,7 +1173,8 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 		}
 
 		if(r==0) {
-			if((strcmp(pcp_msg_info->mapped_str, iaddr_old)!=0)
+			if(rhost_old[0] != '\0' ||
+			   (strcmp(pcp_msg_info->mapped_str, iaddr_old)!=0)
 			   || (pcp_msg_info->int_port != iport_old)) {
 				/* redirection already existing */
 				if (pcp_msg_info->pfailure_present) {

@@ -1,3 +1,12 @@
+## 2026-12-23 — Exclude remote-host-filtered redirects from PCP MAP reuse
+
+- PCP MAP has no remote-host filter field. An IGD redirect restricted to a particular remote host is not equivalent to a PCP MAP mapping and must not be adopted as existing unrestricted mapping state or treated as an identical rule on a candidate port.
+- The existing internal-tuple scan now fetches each redirect's remote-host restriction and only reuses rows with an empty restriction. Requested-port collision lookup also retrieves the remote-host field and treats filtered rows as collisions.
+- Added production-function harness regressions for a filtered row matching the internal tuple at a different external port and a filtered row occupying the requested candidate port.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Reset PCP MAP loop state after mapping-table enumeration
 
 - Exact-SHA Actions for `69d45cade295aa14ece31bae38b7877a755c061f` passed the static-mapping and same-nonce refresh cases but both the configuration and nft callback workflows then failed `test_occupied_socket_scans_next_port_without_pfailure`.
