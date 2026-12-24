@@ -374,6 +374,8 @@ assert "sleep(1)" not in confirm
 presence = body("inadyn_process_presence(int *scan_error)")
 assert "inadyn_process_inventory_scan(&snapshot)" in presence
 assert "inadyn_start_status(launch_status, state, scan_error)" in confirm
+assert "process_presence_start_retryable_unknown(state, status)" in confirm
+assert "state == PROCESS_PRESENCE_UNKNOWN" in confirm
 stop = body("stop_ddns_locked(void)")
 assert "service_lifecycle_stop(svcs, 3, 1," in stop
 assert "&inadyn_service_lifecycle_ops" in stop

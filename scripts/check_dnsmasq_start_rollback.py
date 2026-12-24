@@ -67,6 +67,11 @@ rollback = compact(body(
     SERVICES,
     "static int\ndnsmasq_rollback_failed_start(",
 ))
+confirm_started = body(SERVICES, "static int\ndnsmasq_confirm_started(int launch_status)")
+assert "process_presence_start_retryable_unknown(presence, scan_error)" in confirm_started
+assert "if (presence == PROCESS_PRESENCE_UNKNOWN)" in confirm_started
+assert "return scan_error > 0 ? scan_error : EIO;" in confirm_started
+assert "DNSMASQ_START_WAIT_ATTEMPTS" in confirm_started
 assert "start_errno = start_status > 0 ? start_status :" in rollback
 assert "rollback_status = stop_dns_dhcpd_locked()" in rollback
 assert "presence = dnsmasq_process_presence(&scan_error)" in rollback

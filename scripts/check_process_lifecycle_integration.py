@@ -2043,6 +2043,11 @@ assert "dnsmasq_reload_status_errno(" in dnsmasq_status_body
 miniupnpd_presence_body = c_function_body(
     lifecycle_services_ex, "miniupnpd_process_presence(int *scan_error)"
 )
+miniupnpd_confirm_started = c_function_body(
+    lifecycle_services_ex, "miniupnpd_confirm_started(int launch_status)"
+)
+assert "process_presence_start_retryable_unknown(state, start_errno)" in miniupnpd_confirm_started
+assert "state != PROCESS_PRESENCE_ABSENT" in miniupnpd_confirm_started
 inadyn_presence_body = c_function_body(
     lifecycle_services_ex, "inadyn_process_presence(int *scan_error)"
 )

@@ -54,6 +54,7 @@
 #include "dnsmasq_nvram_option_policy.h"
 #include "dnsmasq_reload_policy.h"
 #include "process_inventory.h"
+#include "process_presence_start_policy.h"
 #include "service_lifecycle_policy.h"
 #include "service_start_status.h"
 #include "bridge_init_policy.h"
@@ -825,7 +826,8 @@ dnsmasq_confirm_started(int launch_status)
 		presence = dnsmasq_process_presence(&scan_error);
 		if (presence == PROCESS_PRESENCE_RUNNING)
 			return dnsmasq_start_policy_status(launch_status, presence);
-		if (presence == PROCESS_PRESENCE_UNKNOWN) {
+		if (presence == PROCESS_PRESENCE_UNKNOWN &&
+		    !process_presence_start_retryable_unknown(presence, scan_error)) {
 			logmessage(LOGNAME,
 				   "cannot verify DNSMasq startup postcondition (scan_error=%d)",
 				   scan_error ? scan_error : EIO);
@@ -838,6 +840,8 @@ dnsmasq_confirm_started(int launch_status)
 		}
 	}
 
+	if (presence == PROCESS_PRESENCE_UNKNOWN)
+		return scan_error > 0 ? scan_error : EIO;
 	return dnsmasq_start_policy_status(launch_status, presence);
 }
 
@@ -2983,6 +2987,7 @@ miniupnpd_confirm_started(int launch_status)
 	int attempt;
 	int daemon_running = 0;
 	int scan_error;
+	int start_errno;
 	int wait_status;
 	enum process_presence state;
 
@@ -2999,11 +3004,19 @@ miniupnpd_confirm_started(int launch_status)
 			daemon_running = 1;
 			break;
 		}
-		if (state == PROCESS_PRESENCE_UNKNOWN ||
-		    state != PROCESS_PRESENCE_ABSENT) {
+		if (state == PROCESS_PRESENCE_UNKNOWN) {
+			start_errno = miniupnpd_presence_error(state, scan_error);
+			if (!process_presence_start_retryable_unknown(state, start_errno)) {
+				errno = start_errno;
+				logmessage(LOGNAME,
+					   "miniupnpd startup inventory became unknown (errno %d)",
+					   start_errno);
+				return start_errno;
+			}
+		} else if (state != PROCESS_PRESENCE_ABSENT) {
 			errno = miniupnpd_presence_error(state, scan_error);
 			logmessage(LOGNAME,
-				   "miniupnpd startup inventory became unknown (errno %d)",
+				   "miniupnpd startup inventory became invalid (errno %d)",
 				   errno);
 			return errno;
 		}
@@ -4576,13 +4589,15 @@ inadyn_confirm_started(int launch_status)
 		if (state == PROCESS_PRESENCE_RUNNING)
 			return 0;
 		if (state == PROCESS_PRESENCE_UNKNOWN) {
-			logmessage(LOGNAME,
-				   "cannot verify Inadyn startup process inventory (errno=%d)",
-				   status);
+			if (!process_presence_start_retryable_unknown(state, status)) {
+				logmessage(LOGNAME,
+					   "cannot verify Inadyn startup process inventory (errno=%d)",
+					   status);
+				return status;
+			}
+		} else if (state != PROCESS_PRESENCE_ABSENT) {
 			return status;
 		}
-		if (state != PROCESS_PRESENCE_ABSENT)
-			return status;
 		if (attempt + 1 < INADYN_START_WAIT_ATTEMPTS) {
 			status = service_start_wait_one_second("Inadyn");
 			if (status != 0)
@@ -4591,9 +4606,15 @@ inadyn_confirm_started(int launch_status)
 	}
 
 	status = inadyn_start_status(launch_status, state, scan_error);
-	logmessage(LOGNAME,
-		   "Inadyn launcher returned success but no daemon appeared within %d seconds",
-		   INADYN_START_WAIT_ATTEMPTS - 1);
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
+		logmessage(LOGNAME,
+			   "cannot verify Inadyn startup process inventory after %d probes (errno=%d)",
+			   INADYN_START_WAIT_ATTEMPTS, status);
+	} else {
+		logmessage(LOGNAME,
+			   "Inadyn launcher returned success but no daemon appeared within %d seconds",
+			   INADYN_START_WAIT_ATTEMPTS - 1);
+	}
 	return status;
 }
 
