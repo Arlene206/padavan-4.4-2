@@ -3502,7 +3502,7 @@ require("rwfs_optware_group_presence(child,&group_presence)" in
         "the worker PGID may be retired only after both worker and group absence are verified")
 
 
-optware_close_once = body(storage_optware_start_policy,
+optware_close_once = body(optware_policy,
                           "storage_optware_close_fd_once(")
 close_owned = optware_close_once.index("*owned_fd = -1;")
 close_call = optware_close_once.index("close_fn(fd, context)")
