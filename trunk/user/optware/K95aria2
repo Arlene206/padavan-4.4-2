@@ -17,6 +17,23 @@ SVC_PATH="/opt/bin/aria2c"
 SVC_PROCESS="aria2c"
 DIR_CONF="/opt/etc/aria"
 
+# Return success when any component of an absolute path is a symlink.
+# Missing components are allowed; callers recheck after creating directories.
+aria2_path_has_symlink_component()
+{
+	aria2_path_probe="$1"
+	case "$aria2_path_probe" in
+		/*) ;;
+		*) return 0 ;;
+	esac
+	while [ "$aria2_path_probe" != "/" ]; do
+		[ -L "$aria2_path_probe" ] && return 0
+		aria2_path_probe=${aria2_path_probe%/*}
+		[ -n "$aria2_path_probe" ] || aria2_path_probe="/"
+	done
+	return 1
+}
+
 func_start()
 {
 	if ! . /usr/lib/process_lifecycle.sh; then
@@ -50,6 +67,10 @@ func_start()
 		disk_path="/media/AiDisk_${i}"
 		if [ -d "${disk_path}" ] &&
 		   awk -v mountpoint="${disk_path}" '$2 == mountpoint { found = 1; exit } END { exit !found }' /proc/mounts; then
+			if aria2_path_has_symlink_component "${disk_path}/${REL_DLPATH}"; then
+				logger -t "$SVC_NAME" "Skipping mounted volume with a symlinked Aria2 download path: ${disk_path}/${REL_DLPATH}"
+				continue
+			fi
 			[ -z "${DIR_OK}" ] && DIR_OK="${disk_path}"
 			if [ -d "${disk_path}/${REL_DLPATH}" ] ; then
 				DIR_DL="${disk_path}/${REL_DLPATH}"
@@ -71,12 +92,17 @@ func_start()
 	
 	DIR_DL1="${DIR_DL}"
 	
+	if aria2_path_has_symlink_component "$DIR_CONF"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Config directory path contains a symlink: $DIR_CONF"
+		return 1
+	fi
 	if [ ! -d "$DIR_CONF" ] && ! mkdir -p "$DIR_CONF"; then
 		echo "[FAILED]"
 		logger -t "$SVC_NAME" "Cannot create config directory $DIR_CONF"
 		return 1
 	fi
-	if [ -L "$DIR_CONF" ] || [ ! -d "$DIR_CONF" ]; then
+	if aria2_path_has_symlink_component "$DIR_CONF" || [ ! -d "$DIR_CONF" ]; then
 		echo "[FAILED]"
 		logger -t "$SVC_NAME" "Config directory $DIR_CONF is not a real directory"
 		return 1
@@ -86,9 +112,19 @@ func_start()
 		logger -t "$SVC_NAME" "Cannot protect config directory $DIR_CONF"
 		return 1
 	fi
+	if aria2_path_has_symlink_component "$DIR_DL1"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Download directory path contains a symlink: $DIR_DL1"
+		return 1
+	fi
 	if [ ! -d "$DIR_DL1" ] && ! mkdir -p "$DIR_DL1"; then
 		echo "[FAILED]"
 		logger -t "$SVC_NAME" "Cannot create download directory $DIR_DL1"
+		return 1
+	fi
+	if aria2_path_has_symlink_component "$DIR_DL1" || [ ! -d "$DIR_DL1" ]; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Download directory became symlinked or unavailable: $DIR_DL1"
 		return 1
 	fi
 	

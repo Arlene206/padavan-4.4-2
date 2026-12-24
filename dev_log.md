@@ -1,3 +1,11 @@
+## 2026-12-25 05:19 CST (UTC+8) — Reject symlinked Optware Aria2 download paths
+
+- The peer Optware Aria2 hook selected `/media/AiDisk_*/share/Download/Complete` using only `-d` and mountpoint text. It followed symlinked `share`, `Download` or `Complete` components, then ran recursive permission changes and launched the daemon against that path. This is the same removable-media trust boundary as the Transmission Optware hook.
+- Added an absolute-path component check to the Aria2 hook. It skips a mounted candidate with a symlink anywhere in the download path, validates config/download directory components before creation and rechecks them after creation before chmod/chown/launch.
+- Extended the shared Optware regression with symlink cases for `share`, `Download` and `Complete`; each must fail before launch and leave an outside marker and directory mode unchanged. The test extractor now sources both service-specific path helpers.
+- Validation: no local shell/firmware checkout in this connector-only session. Exact-head Process inventory/lifecycle and XY-C1 Actions will verify the combined Aria2 and Transmission path guards.
+- Next: inspect the exact-head Optware regression and firmware build; do not treat the legacy path checks as race-free descriptor pinning.
+
 ## 2026-12-25 05:14 CST (UTC+8) — Keep Transmission symlink fixture cleanup leaf-safe
 
 - Base SHA: `dfe129d8f591993f1a232193efccc2c585bd9b08`; test-only correction to the new Optware Transmission storage symlink cases.

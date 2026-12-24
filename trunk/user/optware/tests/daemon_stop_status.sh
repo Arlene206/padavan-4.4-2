@@ -103,6 +103,7 @@ pl_wait_started()
 }
 HELPER
         sed -n \
+            -e '/^aria2_path_has_symlink_component()/,/^}/p' \
             -e '/^transmission_path_has_symlink_component()/,/^}/p' \
             -e '/^func_start()/,/^}/p' "$service_file" |
             sed \
@@ -311,6 +312,37 @@ LAUNCHER
         if [ "$service_name" = "Aria2" ]; then
             cp "$PL_START_CALLS" "$tmp/aria2-launches-before-permissions"
             cp "$PL_READY_CALLS" "$tmp/aria2-readiness-before-permissions"
+
+            storage_mount="$tmp/media/AiDisk_a1"
+            storage_path="$storage_mount/$download_path"
+            storage_outside="$tmp/unmanaged-aria2-storage"
+            command mkdir -p "$storage_outside"
+            printf 'do-not-modify\\n' > "$storage_outside/pinned-marker"
+            chmod 755 "$storage_outside"
+            for storage_component in share Download Complete; do
+                case "$storage_component" in
+                    share) link_path="$storage_mount/share" ;;
+                    Download) link_path="$storage_mount/share/Download" ;;
+                    Complete) link_path="$storage_path" ;;
+                esac
+                rm -rf "$link_path"
+                ln -s "$storage_outside" "$link_path"
+                : > "$PL_START_CALLS"
+                if func_start >/dev/null; then
+                    fail "Aria2 accepted a symlinked $storage_component storage path"
+                fi
+                [ ! -s "$PL_START_CALLS" ] ||
+                    fail "Aria2 launched with a symlinked $storage_component storage path"
+                [ "$(/usr/bin/stat -c '%a' "$storage_outside")" = 755 ] ||
+                    fail "Aria2 changed permissions through a symlinked $storage_component path"
+                [ "$(cat "$storage_outside/pinned-marker")" = "do-not-modify" ] ||
+                    fail "Aria2 modified an outside storage target"
+                rm -f "$link_path"
+                command mkdir -p "$storage_path"
+            done
+            cp "$tmp/aria2-launches-before-permissions" "$PL_START_CALLS"
+            cp "$tmp/aria2-readiness-before-permissions" "$PL_READY_CALLS"
+
             config_mode=$(/usr/bin/stat -c '%a' "$DIR_CONF/aria2.conf") ||
                 fail "Aria2 config file mode could not be inspected"
             session_mode=$(/usr/bin/stat -c '%a' "$DIR_CONF/incomplete.lst") ||
