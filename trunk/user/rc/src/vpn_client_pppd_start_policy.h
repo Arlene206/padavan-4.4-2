@@ -16,7 +16,7 @@ vpn_client_pppd_start_policy_wait_for_identity(
 	void *context, int *failure_status)
 {
 	unsigned int attempt;
-	int wait_status, scan_error;
+	int wait_status, scan_error, presence_errno;
 	enum process_presence presence;
 
 	if (!failure_status) {
@@ -44,8 +44,16 @@ vpn_client_pppd_start_policy_wait_for_identity(
 		presence = presence_fn(context, &scan_error);
 		if (presence == PROCESS_PRESENCE_RUNNING)
 			return 0;
-		if (presence != PROCESS_PRESENCE_ABSENT) {
-			*failure_status = scan_error > 0 ? scan_error : EIO;
+		if (presence == PROCESS_PRESENCE_UNKNOWN) {
+			presence_errno = scan_error > 0 ? scan_error : EIO;
+			if (!process_presence_start_retryable_unknown(
+				    presence, presence_errno)) {
+				*failure_status = presence_errno;
+				errno = *failure_status;
+				return -1;
+			}
+		} else if (presence != PROCESS_PRESENCE_ABSENT) {
+			*failure_status = EIO;
 			errno = *failure_status;
 			return -1;
 		}

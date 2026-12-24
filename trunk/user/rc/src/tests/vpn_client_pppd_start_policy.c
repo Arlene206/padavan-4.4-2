@@ -56,6 +56,48 @@ fixture_pppd_rollback(void *opaque)
 	return fixture->rollback_result;
 }
 
+
+static void
+test_transient_eagain_inventory_race_retries_until_running(void)
+{
+	struct pppd_probe_fixture fixture;
+	int failure_status = -1;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_UNKNOWN;
+	fixture.scan_errors[0] = EAGAIN;
+	fixture.states[1] = PROCESS_PRESENCE_RUNNING;
+	assert(vpn_client_pppd_start_policy_wait_for_identity(
+		fixture_pppd_presence, fixture_pppd_wait, &fixture,
+		&failure_status) == 0);
+	assert(failure_status == 0);
+	assert(fixture.presence_calls == 2U);
+	assert(fixture.wait_calls == 2U);
+	assert(fixture.wait_seconds[0] == PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);
+	assert(fixture.wait_seconds[1] == PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
+}
+
+static void
+test_transient_eagain_inventory_race_exhausts_bounded_budget(void)
+{
+	struct pppd_probe_fixture fixture;
+	int failure_status = 0;
+	unsigned int i;
+
+	memset(&fixture, 0, sizeof(fixture));
+	for (i = 0; i < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; ++i) {
+		fixture.states[i] = PROCESS_PRESENCE_UNKNOWN;
+		fixture.scan_errors[i] = EAGAIN;
+	}
+	assert(vpn_client_pppd_start_policy_wait_for_identity(
+		fixture_pppd_presence, fixture_pppd_wait, &fixture,
+		&failure_status) == -1);
+	assert(failure_status == ETIMEDOUT);
+	assert(errno == ETIMEDOUT);
+	assert(fixture.presence_calls == PROCESS_PRESENCE_START_PROBE_ATTEMPTS);
+	assert(fixture.wait_calls == PROCESS_PRESENCE_START_PROBE_ATTEMPTS);
+}
+
 static void
 test_delayed_identity_appearance_is_accepted(void)
 {
@@ -414,6 +456,8 @@ test_openvpn_running_identity_never_requests_a_second_launch(void)
 int
 main(void)
 {
+	test_transient_eagain_inventory_race_retries_until_running();
+	test_transient_eagain_inventory_race_exhausts_bounded_budget();
 	test_delayed_identity_appearance_is_accepted();
 	test_missing_identity_times_out();
 	test_unknown_identity_fails_closed_with_errno();

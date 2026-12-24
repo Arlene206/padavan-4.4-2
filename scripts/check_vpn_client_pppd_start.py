@@ -40,6 +40,12 @@ assert "PROCESS_PRESENCE_UNKNOWN" in presence and "errno" in presence
 wait = body(vpn, "vpn_client_pppd_start_wait(unsigned int seconds")
 assert "service_wait_seconds(seconds)" in wait
 
+wait_policy = body(policy, "vpn_client_pppd_start_policy_wait_for_identity(")
+assert "presence == PROCESS_PRESENCE_UNKNOWN" in wait_policy
+assert "process_presence_start_retryable_unknown(" in wait_policy
+assert "presence_errno" in wait_policy
+assert "presence != PROCESS_PRESENCE_ABSENT" in wait_policy
+
 start = body(vpn, "start_vpn_client_locked(void)")
 ordered = (
     "i_type = config.type;",
@@ -96,6 +102,8 @@ assert "pppd_rollback_status" in start
 assert "pppd startup rollback incomplete" in start
 
 for marker in (
+    "test_transient_eagain_inventory_race_retries_until_running",
+    "test_transient_eagain_inventory_race_exhausts_bounded_budget",
     "test_delayed_identity_appearance_is_accepted",
     "test_missing_identity_times_out",
     "test_unknown_identity_fails_closed_with_errno",
