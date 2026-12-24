@@ -185,8 +185,9 @@ assert "IN6_IS_ADDR_UNSPECIFIED(&source6->sin6_addr)" in ENDPOINT_POLICY
 assert "miniupnpd_pcp_peer_ipv4_address_is_usable" in ENDPOINT_POLICY
 assert "miniupnpd_peer_rule_ipv4_address_is_usable(address)" in ENDPOINT_POLICY
 assert "(host_address & 0xff000000U) == 0x7f000000U" in RULE_POLICY
-assert "IN_MULTICAST(host_address)" in ENDPOINT_POLICY
-assert "INADDR_BROADCAST" in ENDPOINT_POLICY
+assert "IN_MULTICAST(host_address)" in RULE_POLICY
+assert "INADDR_BROADCAST" in RULE_POLICY
+assert "(host_address & 0xf0000000U) == 0xf0000000U" in RULE_POLICY
 assert "test_pcp_peer_ipv4_remote_address_validation" in ENDPOINT_TEST
 assert "test_unspecified_conntrack_addresses_fail_without_output_changes" in ENDPOINT_TEST
 assert "test_unspecified_conntrack_external_address_fails_closed" in (
