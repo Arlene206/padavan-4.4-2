@@ -108,7 +108,7 @@ adbyby_read_file_identity()
 ADBYBY_PROC_ROOT="$tmp/proc"
 mkdir -p "$ADBYBY_PROC_ROOT/1"
 : > "$ADBYBY_PROC_ROOT/1/cmdline"
-printf '1 (init) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100\n' > "$ADBYBY_PROC_ROOT/1/stat"
+printf '1 (init) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100\n' > "$ADBYBY_PROC_ROOT/1/stat"
 export ADBYBY_PROC_ROOT
 
 logger() { :; }
@@ -323,19 +323,7 @@ adbyby_test_add_process 2453 "$PROG_PATH/adbyby" 9945
 echo procfs-hidden > "$state_file"
 : > "$events_file"
 ADBYBY_TEST_KILL_MODE=procfs-hidden
-if adbyby_process_snapshot; then
-	printf 'ADBYBY_PROCFS_DEBUG snapshot=RUNNING pids=%s ids=%s\n' "$adbyby_pids" "$adbyby_process_ids"
-else
-	adbyby_debug_status=$?
-	printf 'ADBYBY_PROCFS_DEBUG snapshot_status=%s root=%s listing=%s\n' "$adbyby_debug_status" "$ADBYBY_PROC_ROOT" "$(ls -1 "$ADBYBY_PROC_ROOT" 2>&1 | tr '\n' ' ')"
-	for adbyby_debug_dir in "$ADBYBY_PROC_ROOT"/[0-9]*; do
-		[ -d "$adbyby_debug_dir" ] || continue
-		printf 'ADBYBY_PROCFS_DEBUG stat=%s value=%s\n' "$adbyby_debug_dir" "$(cat "$adbyby_debug_dir/stat" 2>&1)"
-	done
-fi
-logger() { printf 'ADBYBY_PROCFS_DEBUG logger=%s\n' "$*" ; }
 adbyby_close || fail "procfs-discovered Adbyby omitted by pidof was not stopped"
-logger() { :; }
 [ "$(event_count 'kill:-TERM 2453')" -eq 1 ] || fail "pidof-omitted daemon did not receive its identity-bound TERM"
 [ "$(event_count del_rule)" -eq 1 ] || fail "pidof-omitted daemon stop skipped firewall cleanup"
 [ "$(event_count del_dns)" -eq 1 ] || fail "pidof-omitted daemon stop skipped DNS cleanup"
