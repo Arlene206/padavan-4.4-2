@@ -2735,9 +2735,9 @@ require("service_wait_seconds(seconds)" in wan_pppd_wait,
         "WAN PPP readiness must use the bounded EINTR-aware service wait")
 wan_pppd_rollback_compact = "".join(wan_pppd_rollback.split())
 wan_pppd_rollback_fence = body(net_ppp,
-    "static int\\nppp_wan_pppd_start_rollback_fence(")
+    "static int\nppp_wan_pppd_start_rollback_fence(")
 wan_pppd_rollback_stop = body(net_ppp,
-    "static int\\nppp_wan_pppd_start_rollback_stop(")
+    "static int\nppp_wan_pppd_start_rollback_stop(")
 require("vpn_client_pppd_start_policy_rollback_after_fence(" in wan_pppd_rollback and
         "if (fence_status != 0)" in wan_pppd_rollback and
         "ppp_wan_session_generation_change(NULL)" in wan_pppd_rollback_fence and
