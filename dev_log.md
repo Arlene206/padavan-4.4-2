@@ -1,3 +1,12 @@
+## 2026-12-24 — Preserve non-retryable errors when merging SSH backend inventories
+
+- Review of `sshd_process_states_read()` found it selected `dropbear_error` whenever positive, even when Dropbear had only transient `EAGAIN` and the OpenSSH scan had a permanent `EACCES` or other error. The aggregate then looked retryable because SSH startup correctly retries only when its returned error is EAGAIN, masking the second backend's failure.
+- Added `sshd_process_inventory_error()`: every UNKNOWN backend must report EAGAIN before the merged result is retryable. A non-EAGAIN errno is preserved regardless of backend ordering; missing errno or invalid enum states yield EIO. The process-state reader now uses this policy.
+- Added GNU89 policy cases for both error orderings, EAGAIN-only, ABSENT+EAGAIN, zero errno, invalid enum and a fully-known state; strengthened the SSH source checker. The SSH workflow already compiles this policy regression and checks `services.c` on push/PR.
+- Exact-head SSH regression and XY-C1 validation must be checked on the resulting commit. Parent `71f23b9272fb21ae74103f3bc62b2ce4905080a2` had Process, Telnetd, Networkmap and Crond checks passing on its earlier ancestor; current broad Actions wave had newly triggered DNSMasq, MiniUPnP, Inadyn and XY-C1 validations. Hardware L4 remains unverified.
+
+---
+
 ## 2026-12-25 — Keep infosvr probe decision local to its startup function
 
 - Reviewed the concurrent startup-race follow-up `93ee0f35683960e463c310db9d0a7515335c5aff`. The new `infosvr_start_probe_decide()` use was added to `start_infosvr_enabled_unlocked()`, but its local enum variable declaration was accidentally inserted into `start_syslogd_unlocked()`. This leaves infosvr's identifier undeclared and creates an unused syslogd local; the production translation unit cannot compile correctly.

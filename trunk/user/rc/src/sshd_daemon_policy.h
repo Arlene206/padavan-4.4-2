@@ -156,6 +156,38 @@ sshd_process_presence_merge(enum process_presence dropbear_state,
 	return PROCESS_PRESENCE_ABSENT;
 }
 
+/*
+ * A merged two-backend inventory is retryable only when every UNKNOWN
+ * backend reports EAGAIN. Do not let one transient scan mask a permanent
+ * error from the other backend; malformed or missing errors fail closed.
+ */
+static inline int
+sshd_process_inventory_error(enum process_presence dropbear_state,
+			     int dropbear_error,
+			     enum process_presence openssh_state,
+			     int openssh_error)
+{
+	if ((dropbear_state != PROCESS_PRESENCE_ABSENT &&
+	     dropbear_state != PROCESS_PRESENCE_RUNNING &&
+	     dropbear_state != PROCESS_PRESENCE_UNKNOWN) ||
+	    (openssh_state != PROCESS_PRESENCE_ABSENT &&
+	     openssh_state != PROCESS_PRESENCE_RUNNING &&
+	     openssh_state != PROCESS_PRESENCE_UNKNOWN))
+		return EIO;
+
+	if (dropbear_state == PROCESS_PRESENCE_UNKNOWN &&
+	    dropbear_error != EAGAIN)
+		return dropbear_error > 0 ? dropbear_error : EIO;
+	if (openssh_state == PROCESS_PRESENCE_UNKNOWN &&
+	    openssh_error != EAGAIN)
+		return openssh_error > 0 ? openssh_error : EIO;
+
+	if (dropbear_state == PROCESS_PRESENCE_UNKNOWN ||
+	    openssh_state == PROCESS_PRESENCE_UNKNOWN)
+		return EAGAIN;
+	return EIO;
+}
+
 /* An existing listener is idempotent only when it is the selected backend. */
 static inline int
 sshd_start_already_satisfied(int sshd_mode,

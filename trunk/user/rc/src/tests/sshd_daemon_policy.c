@@ -36,6 +36,25 @@ static void test_process_inventory_merges_both_backends_fail_closed(void)
 	       PROCESS_PRESENCE_UNKNOWN);
 }
 
+static void
+test_process_inventory_error_preserves_nonretryable_backend_failure(void)
+{
+	assert(sshd_process_inventory_error(PROCESS_PRESENCE_UNKNOWN, EAGAIN,
+					   PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES);
+	assert(sshd_process_inventory_error(PROCESS_PRESENCE_UNKNOWN, EACCES,
+					   PROCESS_PRESENCE_UNKNOWN, EAGAIN) == EACCES);
+	assert(sshd_process_inventory_error(PROCESS_PRESENCE_UNKNOWN, EAGAIN,
+					   PROCESS_PRESENCE_ABSENT, 0) == EAGAIN);
+	assert(sshd_process_inventory_error(PROCESS_PRESENCE_RUNNING, 0,
+					   PROCESS_PRESENCE_UNKNOWN, EAGAIN) == EAGAIN);
+	assert(sshd_process_inventory_error(PROCESS_PRESENCE_UNKNOWN, 0,
+					   PROCESS_PRESENCE_ABSENT, 0) == EIO);
+	assert(sshd_process_inventory_error(PROCESS_PRESENCE_UNKNOWN, EAGAIN,
+					   (enum process_presence)9, 0) == EIO);
+	assert(sshd_process_inventory_error(PROCESS_PRESENCE_ABSENT, 0,
+					   PROCESS_PRESENCE_ABSENT, 0) == EIO);
+}
+
 static void test_start_is_idempotent_only_for_selected_backend(void)
 {
 	assert(sshd_start_already_satisfied(1, PROCESS_PRESENCE_RUNNING,
@@ -265,6 +284,7 @@ int main(void)
 	test_sshd_enable_mode_rejects_unsupported_values();
 	test_process_name_selection_follows_enabled_mode();
 	test_process_inventory_merges_both_backends_fail_closed();
+	test_process_inventory_error_preserves_nonretryable_backend_failure();
 	test_start_is_idempotent_only_for_selected_backend();
 	test_restart_final_snapshot_requires_configured_backend();
 	test_restart_final_state_failure_triggers_fail_closed_stop();

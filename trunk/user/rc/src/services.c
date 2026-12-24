@@ -1537,8 +1537,8 @@ sshd_process_states_read(int *scan_error,
 	if (scan_error)
 		*scan_error = 0;
 	if (state == PROCESS_PRESENCE_UNKNOWN) {
-		int saved_error = dropbear_error > 0 ? dropbear_error :
-			(openssh_error > 0 ? openssh_error : EIO);
+		int saved_error = sshd_process_inventory_error(
+			*dropbear_state, dropbear_error, *openssh_state, openssh_error);
 		if (scan_error)
 			*scan_error = saved_error;
 		errno = saved_error;
