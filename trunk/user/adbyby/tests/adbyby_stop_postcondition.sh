@@ -274,8 +274,36 @@ unset -f awk
 rm -rf "$ADBYBY_PROC_ROOT/326"
 echo "Adbyby memory-helper PID reuse blocks stale signalling: PASS"
 
+# A matching memory-helper argv/executable with zero start_time is not
+# an identity. It must block SIGKILL just like unreadable proc metadata.
+adbyby_test_add_mem_process 330 /bin/sh "$PROG_PATH/admem.sh" 0
+: > "$events_file"
+if adbyby_stop_mem_helper; then fail "zero-generation memory helper was accepted"; fi
+[ "$(event_count 'mem_helper_kill:330')" -eq 0 ] || fail "zero-generation memory helper received SIGKILL"
+[ -d "$ADBYBY_PROC_ROOT/330" ] || fail "zero-generation memory helper fixture was removed"
+rm -rf "$ADBYBY_PROC_ROOT/330"
+echo "Adbyby memory-helper zero start-time fails closed without SIGKILL: PASS"
+
 # Keep the close-order fixture independent from procfs identity details.
 adbyby_stop_mem_helper() { echo mem_helper_cleanup >> "$events_file"; return 0; }
+
+# A valid-looking daemon executable with start_time zero is UNKNOWN. Do
+# not signal it or tear down DNS/firewall state on the basis of that record.
+echo running > "$state_file"
+ADBYBY_TEST_PID_OUTPUT=335
+export ADBYBY_TEST_PID_OUTPUT
+adbyby_test_add_process 335 "$PROG_PATH/adbyby" 0
+: > "$events_file"
+ADBYBY_TEST_KILL_MODE=keep
+if adbyby_close; then fail "zero-generation Adbyby daemon was accepted as stopped"; fi
+[ "$(event_count 'kill:-TERM 335')" -eq 0 ] || fail "zero-generation Adbyby daemon received TERM"
+[ "$(event_count 'killall:-q adbyby')" -eq 0 ] || fail "zero-generation Adbyby daemon fell back to killall"
+assert_no_cleanup zero-start-time
+rm -rf "$ADBYBY_PROC_ROOT/335"
+adbyby_test_add_process 123 "$PROG_PATH/adbyby" 1000
+ADBYBY_TEST_PID_OUTPUT=123
+export ADBYBY_TEST_PID_OUTPUT
+echo "Adbyby zero process start-time fails closed without signalling or cleanup: PASS"
 
 # Initial inventory errors and malformed PID output cannot authorize a signal.
 for blocked_state in error malformed; do

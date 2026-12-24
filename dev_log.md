@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero process generations in Adbyby private procfs identity
+
+- `adbyby_read_process_start_time()` accepted an all-zero field 22 after checking only decimal syntax. Both the main daemon snapshot/TERM path and the optional memory-helper snapshot/SIGKILL path rely on this private reader, so the shared process inventory guard did not protect them.
+- Reject a zero-only start_time token in the AWK parser. Add isolated daemon and memory-helper regressions that require UNKNOWN/no signal; the daemon test also checks that DNS/firewall cleanup remains blocked.
+- Exact-source Adbyby stop-postcondition and process-lifecycle workflows must pass on the resulting SHA. Linux 4.4 check-then-signal limitations remain unchanged.
+- Parent main `25fe994c51adea22b446ca99afab9f8037da7c84`.
+
+---
+
 ## 2026-12-24 — Reject zero start-time tokens in Transmission private procfs reader
 
 - `transmission_proc_stat()` accepted an all-zero `/proc/PID/stat` start-time after checking only decimal syntax. Transmission's identity snapshots and stop/reload paths use this private parser, so the shared inventory zero-generation hardening did not cover this private authority source.
