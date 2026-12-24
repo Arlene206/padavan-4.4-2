@@ -68,6 +68,13 @@
  *  on a system call.
  */
 
+int
+lpd_child_registry_retire_reaped(pid_t reaped_pid)
+{
+	return lpd_child_registry_retire_reaped_pid(reaped_pid, Process_list.list,
+						   &Process_list.count);
+}
+
 pid_t plp_waitpid (pid_t pid, plp_status_t *statusPtr, int options)
 {
 	int report;
@@ -77,8 +84,7 @@ pid_t plp_waitpid (pid_t pid, plp_status_t *statusPtr, int options)
 	report = waitpid(pid, statusPtr, options );
 	saved_errno = errno;
 	if (report > 0 &&
-	    lpd_child_registry_retire_reaped_pid(report, Process_list.list,
-						 &Process_list.count) < 0)
+	    lpd_child_registry_retire_reaped(report) < 0)
 		DEBUG2("plp_waitpid: cannot retire reaped child %d from registry (errno %d)",
 		       (int)report, errno ? errno : EIO);
 	errno = saved_errno;

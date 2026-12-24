@@ -34,6 +34,7 @@
 int lpd_child_read_start_time(pid_t child, unsigned long long *start_time);
 int lpd_child_signal_identity(pid_t child, unsigned long long start_time,
                               int signal_number);
+int lpd_child_registry_retire_reaped(pid_t reaped_pid);
 pid_t plp_waitpid (pid_t pid, plp_status_t *statusPtr, int options);
 pid_t plp_waitpid_with_retry (pid_t pid, plp_status_t *statusPtr);
 void Dump_pinfo( char *title, struct line_list *p ) ;

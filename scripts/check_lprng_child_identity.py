@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/LPRng/src/src/common/child.c"
 HEADER = ROOT / "trunk/user/LPRng/src/src/include/lpd_child_identity_policy.h"
+CHILD_HEADER = ROOT / "trunk/user/LPRng/src/src/include/child.h"
 TEST = ROOT / "trunk/user/LPRng/src/src/tests/lpd_child_identity_policy.c"
 PIDFILE_HEADER = ROOT / "trunk/user/shared/src/process_pidfile.h"
 PIDFILE_SOURCE = ROOT / "trunk/user/shared/src/process_pidfile.c"
@@ -39,6 +40,7 @@ def body(source, signature):
 
 source = SOURCE.read_text()
 header = HEADER.read_text()
+child_header = CHILD_HEADER.read_text()
 test = TEST.read_text()
 pidfile_header = PIDFILE_HEADER.read_text()
 pidfile_source = PIDFILE_SOURCE.read_text()
@@ -89,13 +91,30 @@ require("lpd_child_record_is_current(record)" in count and
         "kill(pid, 0)" not in count and "Cast_ptr_to_int" not in count,
         "Countpid must remove only confirmed stale entries and never trust a bare PID")
 
+registry_retire = body(source, "lpd_child_registry_retire_reaped(pid_t reaped_pid)")
+require("lpd_child_registry_retire_reaped_pid(reaped_pid, Process_list.list," in registry_retire and
+        "&Process_list.count" in registry_retire and
+        "int lpd_child_registry_retire_reaped(pid_t reaped_pid);" in child_header,
+        "the shared reap entry point must retire the PID from the global process registry")
+
 wait_wrapper = body(source, "pid_t plp_waitpid (")
 require("report = waitpid(pid, statusPtr, options );" in wait_wrapper and
         wait_wrapper.index("report = waitpid(pid, statusPtr, options );") <
-        wait_wrapper.index("lpd_child_registry_retire_reaped_pid(report, Process_list.list,") <
+        wait_wrapper.index("lpd_child_registry_retire_reaped(report)") <
         wait_wrapper.index("return report;") and
         "if (report > 0 &&" in wait_wrapper and "errno = saved_errno;" in wait_wrapper,
-        "a successful wait must retire the reaped PID from Process_list before returning to any caller callback")
+        "the common wait wrapper must retire the reaped PID before returning")
+
+lpd_wait_wrapper = body(lpd, "static pid_t lpd_waitpid_system")
+require("reaped = waitpid(child, status, options);" in lpd_wait_wrapper and
+        lpd_wait_wrapper.index("reaped = waitpid(child, status, options);") <
+        lpd_wait_wrapper.index("lpd_child_registry_retire_reaped(reaped)") <
+        lpd_wait_wrapper.index("return reaped;") and
+        "if (reaped > 0 &&" in lpd_wait_wrapper and
+        "errno = saved_errno;" in lpd_wait_wrapper and
+        "lpd_restore_sigusr2_reap_guard(guard)" in lpd_wait_wrapper,
+        "the SIGCHLD process-context wait must retire the PID before its callback can spawn or register another child")
+
 require("lpd_child_registry_retire_reaped_pid(pid_t reaped_pid" in header and
         "record->pid == reaped_pid" in header and
         "free(record);" in header,

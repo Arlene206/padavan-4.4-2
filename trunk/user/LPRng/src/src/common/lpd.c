@@ -289,11 +289,17 @@ static pid_t lpd_waitpid_system(pid_t child, int *status, int options,
 
     reaped = waitpid(child, status, options);
     saved_errno = errno;
+    if (reaped > 0 && lpd_child_registry_retire_reaped(reaped) < 0) {
+        int retire_errno = errno ? errno : EIO;
+        syslog(LOG_ERR,
+               "cannot retire reaped LPD child %d from process registry: %d",
+               (int)reaped, retire_errno);
+    }
     if (reaped <= 0) {
         if (lpd_restore_sigusr2_reap_guard(guard) < 0)
             return -1;
-        errno = saved_errno;
     }
+    errno = saved_errno;
     return reaped;
 }
 

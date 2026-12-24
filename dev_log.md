@@ -1,3 +1,12 @@
+## 2026-12-24 — Retire LPRng process-registry entries in every waitpid path
+
+- Correction to the earlier LPRng review: checking only the printer-owner `lptstatus.pid` detach was incomplete. The generic `Process_list` also stores PID plus procfs start-time records, and the clock-tick granularity of `start_time` means an immediately reused PID can have the same observed generation token. The new `plp_waitpid()` retirement from `758396b5393988431e4597ca5bf334b8080e5807` handles the common path, but `lpd_waitpid_system()` is a second raw `waitpid()` path used by the SIGCHLD process-context drain.
+- Export a single `lpd_child_registry_retire_reaped(pid)` wrapper from `child.c` and use it in both waitpid paths before a positive PID is returned to any callback. The SIGCHLD path keeps SIGUSR2 blocked through callback dispatch as before; errno is preserved around registry retirement and diagnostics. Extend the source integration checker to require both wrappers to retire before returning.
+- The existing ASan/UBSan policy regression covers same-tick PID reuse and duplicate registry entries. `.github/workflows/lprng-sigchld-regression.yml` already watches the affected LPRng tree and checker.
+- Parent main `ce920432254107fa8f35204abd1dccacaea409cb`; source-level correction, not a hardware test claim.
+
+---
+
 ## 2026-12-24 — Correct newline escaping in IAPP procfs regression fixtures
 
 - Five new mock-proc stat writes used a double-escaped `printf` newline format. That appended the literal characters `\\n` to the final stat token, causing the tests to classify the records as malformed for an unintended reason.
