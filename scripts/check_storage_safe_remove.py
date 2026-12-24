@@ -3485,10 +3485,17 @@ require("rwfs_optware_start_pending = 1;" in rwfs_optware_retry[retry_stop:retry
         "if (stop_status != 0)" in rwfs_optware_retry[retry_stop:retry_relaunch] and
         retry_stop < retry_relaunch,
         "failed startup retry must retire the old hook group before replacing its identity")
-stop_release = rwfs_optware_stop.index("if (result == 0)")
-stop_pid_clear = rwfs_optware_stop.index("rwfs_optware_worker_pid = -1;", stop_release)
-require("rwfs_optware_group_presence(child, &group_presence)" in rwfs_optware_stop[:stop_release] and
-        "storage_optware_stop_policy_result(worker_presence, group_presence, stop_status)" in rwfs_optware_stop[:stop_release] and
+# Normalize C whitespace before checking call ordering: the policy call's
+# arguments intentionally span two source lines for the firmware's style.
+rwfs_optware_stop_compact_code = "".join(rwfs_optware_stop.split())
+stop_release = rwfs_optware_stop_compact_code.index("if(result==0)")
+stop_pid_clear = rwfs_optware_stop_compact_code.index(
+    "rwfs_optware_worker_pid=-1;", stop_release
+)
+require("rwfs_optware_group_presence(child,&group_presence)" in
+        rwfs_optware_stop_compact_code[:stop_release] and
+        "storage_optware_stop_policy_result(worker_presence,group_presence,stop_status)" in
+        rwfs_optware_stop_compact_code[:stop_release] and
         stop_release < stop_pid_clear,
         "the worker PGID may be retired only after both worker and group absence are verified")
 
