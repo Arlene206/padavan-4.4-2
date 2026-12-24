@@ -61,6 +61,14 @@ printf 'sleep:%s\n' "$*" >> "$ADBYBY_TEST_EVENTS"
 # Production waits one second between detached-process probes. Yield briefly
 # here so the asynchronous launcher fixture can publish its RUNNING state.
 /bin/sleep 0.01
+# The delayed pidof test makes the fake daemon appear only after two confirmed
+# ABSENT probes. Publish a complete synthetic procfs identity at that point.
+if [ "$ADBYBY_TEST_PIDOF_MODE" = delayed ] &&
+   [ "$(cat "$ADBYBY_TEST_POLL_FILE")" -ge "$ADBYBY_TEST_ABSENT_POLLS" ]; then
+	mkdir -p "$ADBYBY_PROC_ROOT/123"
+	ln -sf "$PROG_PATH/adbyby" "$ADBYBY_PROC_ROOT/123/exe"
+	printf '123 (adbyby) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 1000\n' > "$ADBYBY_PROC_ROOT/123/stat"
+fi
 STUB
 
 cat > "$tmp/bin/iptables-save" <<'STUB'
@@ -103,6 +111,9 @@ cat > "$PROG_PATH/adbyby" <<'DAEMON'
 printf 'daemon-launch\n' >> "$ADBYBY_TEST_EVENTS"
 if [ "$ADBYBY_TEST_DAEMON_MODE" = running ]; then
 	printf 'running\n' > "$ADBYBY_TEST_STATE"
+	mkdir -p "$ADBYBY_PROC_ROOT/123"
+	ln -sf "$PROG_PATH/adbyby" "$ADBYBY_PROC_ROOT/123/exe"
+	printf '123 (adbyby) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 1000\n' > "$ADBYBY_PROC_ROOT/123/stat"
 fi
 exit 0
 DAEMON
@@ -165,6 +176,8 @@ adbyby_wait_started || fail "RUNNING was not accepted"
 [ "$(event_count 'sleep:1')" -eq 0 ] || fail "RUNNING caused an unnecessary wait"
 
 # Confirmed ABSENT may transition to RUNNING within the bounded wait.
+# Remove the always-running fixture so this case exercises the complete scan.
+rm -rf "$ADBYBY_PROC_ROOT/123"
 ADBYBY_TEST_PIDOF_MODE=delayed
 ADBYBY_TEST_ABSENT_POLLS=2
 reset_events
@@ -180,6 +193,9 @@ for mode in unknown malformed; do
 done
 
 # Persistent ABSENT times out after five probes and four sleeps.
+# The delayed case has just published a daemon fixture; remove it before the
+# independent confirmed-absence wait scenario.
+rm -rf "$ADBYBY_PROC_ROOT/123"
 ADBYBY_TEST_PIDOF_MODE=absent
 reset_events
 if adbyby_wait_started; then fail "persistent ABSENT was accepted"; fi
@@ -291,6 +307,7 @@ if run_and_reap_detached_test_child adbyby_start; then fail "Adbyby start accept
 assert_no_publish "start UNKNOWN"
 
 # A child that never appears must not publish a redirect or DNS configuration.
+rm -rf "$ADBYBY_PROC_ROOT/123"
 ADBYBY_TEST_PIDOF_MODE=state
 ADBYBY_TEST_DAEMON_MODE=absent
 reset_events
