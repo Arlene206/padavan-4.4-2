@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject daemon reload success when no captured process accepts the signal
+
+- MiniUPnP commit `5b097371745b7640ca83ee35d7bd43b4903ad72a` and Inadyn commit `6e1d2265c5528c25c8e9010d49c53f0e7aadafe7` close the same lifecycle false-success pattern: a complete PID/start-time preflight was followed by a race where every captured generation disappeared, but `ESRCH` was treated as success and the caller reported a reload that no daemon accepted.
+- Both snapshot helpers now count successful targeted signals and return `ESRCH` if no captured target accepted the notification. A stale target remains harmless when another captured process accepts it. Tests cover all-target disappearance before signal, all `kill()` calls returning `ESRCH`, and mixed stale/live delivery.
+- MiniUPnP exact-SHA GNU89/ASan/UBSan and caller integration workflow `51535677328`: PASS; miniupnpd config `51535677394`, inventory `51535677314`, workflow-size `51535677297`, AI handoff `51535677408`: PASS. Inadyn exact-SHA lifecycle workflow `51535856508`: PASS; inventory `51535856548`, DNSMasq `51535856606`, HTTPD `51535856539`, AP/router `51535856615`, WAN route `51535856514`: PASS.
+- Current-SHA XY-C1 run `51535856572` was IN_PROGRESS and NVRAM transaction audit `51535856590` PENDING at handoff. Earlier XY-C1 run `51533654241` completed PASS but validates only its older production input. No physical-router L4 result is claimed.
+
+---
+
 ## 2026-12-24 — Use stable function boundaries in ESRCH source contract
 
 - The first ESRCH workflow integration commit encoded newline delimiters twice inside the inline Python source, so its callback extractor would search for a literal backslash sequence rather than a C function boundary.
