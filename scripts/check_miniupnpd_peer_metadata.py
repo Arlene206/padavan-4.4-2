@@ -2,7 +2,6 @@
 """Check PCP PEER sidecars are isolated by the full translated flow key."""
 
 from pathlib import Path
-import re
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,19 +9,25 @@ BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
 
 
 def function_body(source: str, name: str) -> str:
-    # Require a return-type declaration so calls in the newly added PEER
-    # startup-cleanup helper are not mistaken for the target function body.
-    declaration = re.compile(
-        r"(?m)^[ \\t]*(?:static[ \\t]+)?(?:int|void)[ \\t]*\\n?[ \\t]*"
-        + re.escape(name) + r"[ \\t]*\\("
-    )
-    match = declaration.search(source)
-    if match is None:
-        raise AssertionError("missing function " + name)
-    start = match.start()
-    brace = source.find("{", match.end())
-    if brace < 0:
-        raise AssertionError("missing body for " + name)
+    # Select a declaration, not a call in the PCP PEER startup cleanup helper.
+    marker = name + "("
+    search_from = 0
+    while True:
+        start = source.find(marker, search_from)
+        if start < 0:
+            raise AssertionError("missing function " + name)
+        line_start = source.rfind("\n", 0, start) + 1
+        prefix = source[line_start:start].strip()
+        if not prefix:
+            previous_lines = source[:line_start].splitlines()
+            prefix = previous_lines[-1].strip() if previous_lines else ""
+        if prefix in ("int", "static int", "void", "static void"):
+            brace = source.find("{", start + len(marker))
+            semicolon = source.find(";", start + len(marker))
+            if brace >= 0 and (semicolon < 0 or brace < semicolon):
+                break
+        search_from = start + len(marker)
+
     depth = 0
     state = "code"
     index = brace
@@ -59,6 +64,7 @@ def function_body(source: str, name: str) -> str:
             state = "code"
         index += 1
     raise AssertionError("unterminated function " + name)
+
 
 
 ipt = (BASE / "netfilter/iptcrdr.c").read_text()
