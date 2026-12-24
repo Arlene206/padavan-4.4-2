@@ -610,6 +610,31 @@ int main(void)
     set_peer_rule(2, 45680, 8082, 8444, IPPROTO_TCP);
     add_unrecognized_match_padding(2);
     set_peer_rule(3, 45681, 8083, 8445, IPPROTO_TCP);
+    {
+        const struct ipt_entry *entry = &mock_rules[3];
+        const struct ipt_entry_match *match =
+            (const struct ipt_entry_match *)&entry->elems;
+        const struct ipt_entry_target *target =
+            (const struct ipt_entry_target *)entry->target_storage;
+        const struct ip_nat_multi_range *range =
+            (const struct ip_nat_multi_range *)target->data;
+        const struct ipt_tcp *tcp = (const struct ipt_tcp *)match->data;
+        fprintf(stderr,
+                "PEER fixture: proto=%u flags=%u/%u masks=%08x/%08x "
+                "match=%u span=%u target=%u span=%u name=%s/%s "
+                "ranges=%u addr=%08x/%08x ports=%u/%u internal=%u/%u "
+                "remote=%u/%u\\n",
+                entry->ip.proto, entry->ip.flags, entry->ip.invflags,
+                ntohl(entry->ip.smsk.s_addr), ntohl(entry->ip.dmsk.s_addr),
+                match->u.user.match_size,
+                entry->target_offset - offsetof(struct ipt_entry, elems),
+                target->u.user.target_size, entry->next_offset - entry->target_offset,
+                match->u.user.name, target->u.user.name, range->rangesize,
+                ntohl(range->range[0].min_ip), ntohl(range->range[0].max_ip),
+                ntohs(range->range[0].min.all), ntohs(range->range[0].max.all),
+                ntohs(tcp->spts[0]), ntohs(tcp->spts[1]),
+                ntohs(tcp->dpts[0]), ntohs(tcp->dpts[1]));
+    }
     errno = 0;
     result = get_peer_rule_by_index(0, NULL, &external_port,
                                     internal_address, sizeof(internal_address),
