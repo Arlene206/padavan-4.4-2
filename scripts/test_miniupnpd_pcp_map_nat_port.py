@@ -1042,6 +1042,244 @@ int main(void)
 """
 
 
+
+REDIRECT_API_PRELUDE = r"""
+#include <assert.h>
+#include <arpa/inet.h>
+#include <errno.h>
+#include <netinet/in.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <syslog.h>
+
+#include "miniupnpd_redirect_query_policy.h"
+
+#define UPNP_REDIRECTION_INFO_CLOCK_ERROR (-2)
+#define UPNP_REDIRECTION_INFO_BUFFER_ERROR (-3)
+#define UPNP_REDIRECTION_INFO_BACKEND_ERROR (-4)
+
+static int mock_backend_result;
+static int mock_backend_errno;
+static int mock_backend_calls;
+static unsigned int mock_backend_expiry;
+static unsigned int mock_remaining = 77;
+static int mock_clock_error;
+static int mock_protocol_error;
+
+int get_redirect_rule_by_index(
+    int index, char *ifname, unsigned short *external_port,
+    char *internal_address, int internal_address_length,
+    unsigned short *internal_port, int *protocol, char *description,
+    int description_length, char *remote_host, int remote_host_length,
+    unsigned int *timestamp, uint64_t *packets, uint64_t *bytes)
+{
+    ++mock_backend_calls;
+    (void)index;
+    (void)ifname;
+    (void)internal_address;
+    (void)internal_address_length;
+    (void)description;
+    (void)description_length;
+    (void)remote_host;
+    (void)remote_host_length;
+    (void)packets;
+    (void)bytes;
+
+    if (mock_backend_result < 0) {
+        errno = mock_backend_errno;
+        return mock_backend_result;
+    }
+    if (external_port != NULL)
+        *external_port = 50000;
+    if (internal_port != NULL)
+        *internal_port = 8080;
+    if (protocol != NULL)
+        *protocol = IPPROTO_TCP;
+    if (timestamp != NULL)
+        *timestamp = mock_backend_expiry;
+    return mock_backend_result;
+}
+
+static int miniupnpd_get_lease_remaining(
+    unsigned int timestamp, unsigned int *lease_duration)
+{
+    if (lease_duration == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (mock_clock_error) {
+        errno = EOVERFLOW;
+        return -1;
+    }
+    *lease_duration = timestamp == 0 ? 0 : mock_remaining;
+    return 0;
+}
+
+static int miniupnpd_redirect_protocol_copy(
+    int protocol, char *destination, size_t capacity)
+{
+    const char *name;
+
+    if (mock_protocol_error) {
+        errno = ENOSPC;
+        return -1;
+    }
+    name = protocol == IPPROTO_TCP ? "TCP" : "UDP";
+    if (destination == NULL || capacity < strlen(name) + 1U) {
+        errno = ENOSPC;
+        return -1;
+    }
+    memcpy(destination, name, strlen(name) + 1U);
+    return 0;
+}
+
+static void reset_redirect_mocks(void)
+{
+    mock_backend_result = 0;
+    mock_backend_errno = 0;
+    mock_backend_calls = 0;
+    mock_backend_expiry = 100077U;
+    mock_remaining = 77U;
+    mock_clock_error = 0;
+    mock_protocol_error = 0;
+}
+
+static void test_finite_redirect_returns_raw_expiry(void)
+{
+    unsigned short external_port = 0;
+    unsigned short internal_port = 0;
+    unsigned int duration = 0;
+    unsigned int expiry = 0;
+    char protocol[8];
+
+    reset_redirect_mocks();
+    assert(upnp_get_redirection_infos_by_index(
+        0, &external_port, protocol, sizeof(protocol), &internal_port,
+        NULL, 0, NULL, 0, NULL, 0, &duration, &expiry) == 0);
+    assert(expiry == 100077U);
+    assert(duration == 77U);
+    assert(external_port == 50000);
+    assert(internal_port == 8080);
+    assert(strcmp(protocol, "TCP") == 0);
+    assert(mock_backend_calls == 1);
+}
+
+static void test_permanent_redirect_returns_zero_expiry(void)
+{
+    unsigned int duration = 99U;
+    unsigned int expiry = 123U;
+    char protocol[8];
+
+    reset_redirect_mocks();
+    mock_backend_expiry = 0;
+
+    assert(upnp_get_redirection_infos_by_index(
+        0, NULL, protocol, sizeof(protocol), NULL, NULL, 0,
+        NULL, 0, NULL, 0, &duration, &expiry) == 0);
+    assert(expiry == 0);
+    assert(duration == 0);
+    assert(strcmp(protocol, "TCP") == 0);
+}
+
+static void test_backend_error_keeps_expiry_output_zero(void)
+{
+    unsigned int expiry = 123U;
+    unsigned int duration = 55U;
+    char protocol[8];
+
+    reset_redirect_mocks();
+    mock_backend_result = -1;
+    mock_backend_errno = EIO;
+
+    assert(upnp_get_redirection_infos_by_index(
+        0, NULL, protocol, sizeof(protocol), NULL, NULL, 0,
+        NULL, 0, NULL, 0, &duration, &expiry) ==
+        UPNP_REDIRECTION_INFO_BACKEND_ERROR);
+    assert(expiry == 0);
+    assert(duration == 55U);
+    assert(errno == EIO);
+    assert(mock_backend_calls == 1);
+}
+
+static void test_missing_redirect_is_not_backend_error(void)
+{
+    unsigned int expiry = 123U;
+    char protocol[8];
+
+    reset_redirect_mocks();
+    mock_backend_result = -1;
+    mock_backend_errno = ENOENT;
+
+    assert(upnp_get_redirection_infos_by_index(
+        0, NULL, protocol, sizeof(protocol), NULL, NULL, 0,
+        NULL, 0, NULL, 0, NULL, &expiry) == -1);
+    assert(expiry == 0);
+    assert(errno == ENOENT);
+}
+
+static void test_invalid_protocol_output_clears_expiry_before_return(void)
+{
+    unsigned int expiry = 123U;
+
+    reset_redirect_mocks();
+    assert(upnp_get_redirection_infos_by_index(
+        0, NULL, NULL, 0, NULL, NULL, 0, NULL, 0,
+        NULL, 0, NULL, &expiry) == UPNP_REDIRECTION_INFO_BUFFER_ERROR);
+    assert(expiry == 0);
+    assert(mock_backend_calls == 0);
+}
+
+static void test_clock_error_still_preserves_raw_expiry(void)
+{
+    unsigned int expiry = 0;
+    unsigned int duration = 55U;
+    char protocol[8];
+
+    reset_redirect_mocks();
+    mock_clock_error = 1;
+
+    assert(upnp_get_redirection_infos_by_index(
+        0, NULL, protocol, sizeof(protocol), NULL, NULL, 0,
+        NULL, 0, NULL, 0, &duration, &expiry) ==
+        UPNP_REDIRECTION_INFO_CLOCK_ERROR);
+    assert(expiry == 100077U);
+    assert(duration == 55U);
+    assert(errno == EOVERFLOW);
+}
+
+static void test_protocol_copy_error_preserves_raw_expiry(void)
+{
+    unsigned int expiry = 0;
+    unsigned int duration = 0;
+    char protocol[8];
+
+    reset_redirect_mocks();
+    mock_protocol_error = 1;
+
+    assert(upnp_get_redirection_infos_by_index(
+        0, NULL, protocol, sizeof(protocol), NULL, NULL, 0,
+        NULL, 0, NULL, 0, &duration, &expiry) ==
+        UPNP_REDIRECTION_INFO_BUFFER_ERROR);
+    assert(expiry == 100077U);
+    assert(duration == 77U);
+    assert(errno == ENOSPC);
+}
+
+int main(void)
+{
+    test_finite_redirect_returns_raw_expiry();
+    test_permanent_redirect_returns_zero_expiry();
+    test_backend_error_keeps_expiry_output_zero();
+    test_missing_redirect_is_not_backend_error();
+    test_invalid_protocol_output_clears_expiry_before_return();
+    test_clock_error_still_preserves_raw_expiry();
+    test_protocol_copy_error_preserves_raw_expiry();
+    puts("MiniUPnP indexed redirect raw-expiry API regression: PASS");
+    return 0;
+}
+"""
+
 def main() -> None:
     source = PCP_SOURCE.read_text()
     redirect_source = REDIRECT_SOURCE.read_text()
@@ -1090,6 +1328,31 @@ def main() -> None:
         c_file = temp / "pcp_map_nat_port.c"
         executable = temp / "pcp_map_nat_port"
         c_file.write_text(C_PRELUDE + "\n" + production)
+        command = [
+            "cc",
+            "-std=gnu89",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-fsanitize=address,undefined",
+            "-fno-omit-frame-pointer",
+            "-I",
+            str(PCP_SOURCE.parent),
+            str(c_file),
+            "-o",
+            str(executable),
+        ]
+        subprocess.run(command, check=True, cwd=ROOT)
+        environment = os.environ.copy()
+        environment["ASAN_OPTIONS"] = "detect_leaks=1:halt_on_error=1"
+        environment["UBSAN_OPTIONS"] = "halt_on_error=1:print_stacktrace=1"
+        subprocess.run([str(executable)], check=True, cwd=ROOT, env=environment)
+
+    with tempfile.TemporaryDirectory(prefix="miniupnpd-redirect-expiry-api-") as directory:
+        temp = Path(directory)
+        c_file = temp / "redirect_expiry_api.c"
+        executable = temp / "redirect_expiry_api"
+        c_file.write_text(REDIRECT_API_PRELUDE + "\\n" + redirect_api)
         command = [
             "cc",
             "-std=gnu89",

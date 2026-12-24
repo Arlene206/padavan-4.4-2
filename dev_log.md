@@ -1,3 +1,11 @@
+## 2026-12-23 — Execute the production indexed redirect-expiry API in a sanitizer harness
+
+- Go beyond source-text assertions: extract and compile the actual `upnp_get_redirection_infos_by_index()` implementation with backend, lease-clock and protocol-copy stubs.
+- Cover finite timestamps, permanent mappings, missing rows, backend failures, invalid protocol output, clock-conversion errors and protocol-copy errors. Verify the raw expiry is zeroed before failures and remains available once the backend row is found.
+- The exact-SHA parent config workflow passed the PCP MAP integration step. The expanded runtime API contract is validated by the next exact-SHA Actions.
+
+---
+
 ## 2026-12-23 — Preserve the raw absolute expiry during PCP NAT rollback
 
 - Use the newly exposed `existing_expiry` directly when restoring a finite mapping after failed refresh. Recomputing `now + remaining` could extend the lease by processing delay and overflow for long-lived rules near the 32-bit timestamp ceiling.
