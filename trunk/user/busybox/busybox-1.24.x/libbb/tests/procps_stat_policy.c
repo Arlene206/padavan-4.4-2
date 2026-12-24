@@ -73,6 +73,8 @@ test_pid_start_time_parser_binds_pid_and_generation(void)
 {
 	char normal[] =
 		"123 (daemon worker) S 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 12345 4096 1\n";
+	char zero_start[] =
+		"123 (daemon worker) S 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 0 4096 1\n";
 	char nested[] =
 		"124 (worker (nested) name with ) marker) R 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 98765 4096 1\n";
 	char wide_start[] =
@@ -89,6 +91,13 @@ test_pid_start_time_parser_binds_pid_and_generation(void)
 	CHECK(procps_stat_pid_start_time(normal, strlen(normal), 123, &start_time),
 	      "valid stat record yields its PID start_time");
 	CHECK(start_time == 12345ULL, "stat field 22 is extracted exactly");
+	CHECK(procps_stat_pid_start_time(zero_start, strlen(zero_start), 123, &start_time) &&
+	      start_time == 0ULL,
+	      "generic procps scanning preserves a syntactically valid zero start_time");
+	CHECK(!procps_stat_start_time_is_valid_generation(start_time),
+	      "zero start_time is not a signal-authorizing PID generation");
+	CHECK(procps_stat_start_time_is_valid_generation(1ULL),
+	      "nonzero start_time is a valid PID generation");
 	CHECK(procps_stat_pid_start_time(wide_start, strlen(wide_start), 123, &start_time) &&
 	      start_time == 4294967297ULL,
 	      "64-bit start_time values above 32-bit ULONG_MAX remain exact");

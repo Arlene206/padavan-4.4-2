@@ -116,6 +116,14 @@ procps_stat_tail_fields_valid(const char *tail, size_t length,
 }
 
 
+/* Zero remains parseable for generic process listings, but cannot identify
+ * one process generation for a later signal authorization. */
+static inline int
+procps_stat_start_time_is_valid_generation(unsigned long long start_time)
+{
+	return start_time != 0ULL;
+}
+
 /* Parse stat field 22 and bind it to the PID encoded by the procfs record. */
 static inline int
 procps_stat_pid_start_time(const char *record, size_t length,

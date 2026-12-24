@@ -65,7 +65,8 @@ int FAST_FUNC procps_read_pid_start_time(unsigned int pid,
 		return -1;
 	}
 	if (!procps_stat_pid_start_time(record, (size_t)length, pid,
-					start_time)) {
+					start_time) ||
+	    !procps_stat_start_time_is_valid_generation(*start_time)) {
 		errno = EPROTO;
 		return -1;
 	}

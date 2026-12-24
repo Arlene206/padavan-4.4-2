@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero generations in BusyBox signal identity readers
+
+- BusyBox's generic field-22 parser accepted zero and its strict `procps_read_pid_start_time()` API forwarded that value to start-stop-daemon and PID-generation signal revalidation. The custom pkill stat identity parser also accepted zero before its multi-sample command/PID checks.
+- Preserve zero in generic `procps_stat_pid_start_time()` so process enumeration and display semantics do not change. Add a separate nonzero-generation predicate to the strict reader and reject zero in the pkill-specific identity parser. Regression tests explicitly prove both behaviors.
+- Exact-SHA BusyBox procps stat regression workflow required; this is host policy coverage, not a router firmware build.
+- Parent main: `e01faadd5742927019b8c01701b0aeb42067d18d`.
+
+---
+
 ## 2026-12-24 — Keep AliyunDrive source checker aligned with zero-start-time matrix
 
 - The lifecycle test now includes the zero-only procfs generation case alongside inaccessible and malformed stat records. Align the Python source-contract checker with the expanded matrix so a strict test-list assertion cannot regress the new case.

@@ -112,7 +112,8 @@ pgrep_stat_identity_parse(char *record, size_t length,
 		return -1;
 	}
 	if (!procps_stat_comm_bounds(record, length, &comm_start, &comm_end) ||
-	    !procps_stat_pid_start_time(record, length, expected_pid, start_time)) {
+	    !procps_stat_pid_start_time(record, length, expected_pid, start_time) ||
+	    *start_time == 0ULL) {
 		errno = EPROTO;
 		return -1;
 	}

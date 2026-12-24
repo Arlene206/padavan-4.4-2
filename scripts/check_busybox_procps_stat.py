@@ -10,6 +10,8 @@ TEST = ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_stat_policy.
 API = ROOT / "trunk/user/busybox/busybox-1.24.x/include/libbb.h"
 SMAPS_POLICY = ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/procps_smaps_policy.h"
 SMAPS_TEST = ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_smaps_policy.c"
+PGREP_POLICY = ROOT / "trunk/user/busybox/busybox-1.24.x/include/pgrep_pid_policy.h"
+PGREP_TEST = ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/tests/pgrep_pid_policy.c"
 
 
 def require(condition: bool, message: str) -> None:
@@ -23,6 +25,8 @@ test = TEST.read_text()
 api = API.read_text()
 smaps_policy = SMAPS_POLICY.read_text()
 smaps_test = SMAPS_TEST.read_text()
+pgrep_policy = PGREP_POLICY.read_text()
+pgrep_test = PGREP_TEST.read_text()
 
 require('#include "procps_stat_policy.h"' in source,
         "production procps scanner must include the shared stat parser")
@@ -81,6 +85,19 @@ require(read_block.index("procps_stat_comm_bounds") <
         read_block.index("procps_stat_pid_start_time(buf, (size_t)n, sp->pid,") <
         read_block.index("*cp = '\\0';"),
         "the scanner must validate the full 64-bit start_time before tokenizing the stat tail")
+strict_reader_start = source.index("int FAST_FUNC procps_read_pid_start_time(")
+strict_reader_end = source.index("\nint FAST_FUNC procps_pid_generation_is_current", strict_reader_start)
+strict_reader = source[strict_reader_start:strict_reader_end]
+require("procps_stat_start_time_is_valid_generation(*start_time)" in strict_reader and
+        "return start_time != 0ULL;" in header and
+        "generic procps scanning preserves a syntactically valid zero start_time" in test,
+        "signal-authorizing PID generations must reject zero without narrowing generic procps enumeration")
+pgrep_parse_start = pgrep_policy.index("pgrep_stat_identity_parse(")
+pgrep_parse_end = pgrep_policy.index("\n/*\n * A candidate is signalable", pgrep_parse_start)
+pgrep_parse = pgrep_policy[pgrep_parse_start:pgrep_parse_end]
+require("*start_time == 0ULL" in pgrep_parse and
+        "pkill must reject a token the generic process listing parser can decode" in pgrep_test,
+        "pkill stat identity parsing must fail closed for zero process generations")
 require("unsigned long long value = 0;" in header and
         "ULLONG_MAX / 10ULL" in header and
         "unsigned long long *start_time" in header and

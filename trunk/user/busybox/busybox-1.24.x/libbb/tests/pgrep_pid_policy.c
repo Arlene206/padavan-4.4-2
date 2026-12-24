@@ -102,6 +102,7 @@ static void test_bounded_procfs_record_read(void)
 static void test_stat_identity_parser(void)
 {
 	char record[] = "123 (worker ) child) S 11 22 33 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 98765 0\n";
+	char zero_record[] = "123 (worker ) child) S 11 22 33 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n";
 	char comm[32];
 	unsigned int ppid = 0, sid = 0;
 	unsigned long long start_time = 0;
@@ -110,6 +111,12 @@ static void test_stat_identity_parser(void)
 					 comm, sizeof(comm), &ppid, &sid,
 					 &start_time) == 0);
 	assert(strcmp(comm, "worker ) child") == 0);
+
+	/* pkill must reject a token the generic process listing parser can decode. */
+	assert(pgrep_stat_identity_parse(zero_record, strlen(zero_record), 123,
+					 comm, sizeof(comm), &ppid, &sid,
+					 &start_time) == -1);
+	assert(errno == EPROTO);
 	assert(ppid == 11);
 	assert(sid == 33);
 	assert(start_time == 98765UL);
