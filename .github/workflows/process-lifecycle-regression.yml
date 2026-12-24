@@ -249,6 +249,8 @@ on:
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/rc/src/service_daemon_wait_policy.h"
       - "trunk/user/rc/src/services_usb.c"
+      - "trunk/user/rc/src/usb_printer_start_policy.h"
+      - "trunk/user/rc/src/tests/usb_printer_start_policy.c"
       - "trunk/user/rc/src/usb_printer_executable_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_executable_policy.c"
       - "trunk/user/rc/src/usb_printer_child_reap_policy.h"
@@ -664,6 +666,8 @@ on:
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/rc/src/service_daemon_wait_policy.h"
       - "trunk/user/rc/src/services_usb.c"
+      - "trunk/user/rc/src/usb_printer_start_policy.h"
+      - "trunk/user/rc/src/tests/usb_printer_start_policy.c"
       - "trunk/user/rc/src/usb_printer_executable_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_executable_policy.c"
       - "trunk/user/rc/src/usb_printer_child_reap_policy.h"
@@ -3544,6 +3548,8 @@ jobs:
           regression = Path("trunk/user/rc/src/tests/detached_daemon_start_policy.c").read_text()
           executable_policy = Path("trunk/user/rc/src/usb_printer_executable_policy.h").read_text()
           executable_test = Path("trunk/user/rc/src/tests/usb_printer_executable_policy.c").read_text()
+          start_policy = Path("trunk/user/rc/src/usb_printer_start_policy.h").read_text()
+          start_test = Path("trunk/user/rc/src/tests/usb_printer_start_policy.c").read_text()
 
           assert '#include <process_inventory.h>' in source
           assert '#include "detached_daemon_start_policy.h"' in source
@@ -3559,10 +3565,23 @@ jobs:
 
           launcher = source.split("start_usb_printer_daemon(char *const argv[], const char *process_name,\n                         const char *pid_file)", 1)[1]
           launcher = launcher.split("#if defined(SRV_U2EC)", 1)[0]
-          assert "usb_printer_daemon_scan((void *)process_name, &scan_error)" in launcher
+          assert "usb_printer_start_policy_preflight(" in launcher
+          assert "usb_printer_daemon_scan" in launcher
+          assert "usb_printer_start_retry_wait" in launcher
           assert "process_presence_start_action_for_state(presence)" in launcher
-          assert "process_presence_start_status_for_action(" in launcher
           assert "PROCESS_PRESENCE_START_NOTIFY" in launcher
+          assert "usb_printer_start_policy_preflight" in start_policy
+          assert "process_presence_start_retryable_unknown" in start_policy
+          for marker in ("test_confirmed_absence_allows_new_launch_without_wait",
+                         "test_confirmed_running_suppresses_duplicate_launch",
+                         "test_transient_eagain_retries_until_running",
+                         "test_transient_eagain_retries_until_absent",
+                         "test_repeated_eagain_times_out_with_inter_probe_waits_only",
+                         "test_permanent_unknown_fails_closed_without_retry",
+                         "test_missing_errno_and_invalid_enum_fail_closed",
+                         "test_wait_failure_preserves_errno_and_stops_probing",
+                         "test_invalid_arguments_fail_closed"):
+              assert marker in start_test
           assert "already running; skipping duplicate launch" in launcher
           sync_helper = Path("trunk/user/rc/src/config_file_sync.h").read_text()
           sync_test = Path("trunk/user/rc/src/tests/config_file_sync_parent_path.c").read_text()
@@ -3572,7 +3591,7 @@ jobs:
           assert "CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES" in sync_helper
           assert "test_staged_unlink_retries_eintr_and_preserves_errors" in sync_test
           assert "cannot remove stale %s PID file" in launcher
-          assert launcher.index("process_presence_start_action_for_state(") < launcher.index("config_file_unlink_staged(pid_file)")
+          assert launcher.index("usb_printer_start_policy_preflight(") < launcher.index("process_presence_start_action_for_state(") < launcher.index("config_file_unlink_staged(pid_file)")
           assert launcher.index("config_file_unlink_staged(pid_file)") < launcher.index("pipe(exec_pipe)")
           assert "received == 0" in launcher
           assert "usb_printer_daemon_postcondition(process_name)" in launcher
@@ -3697,6 +3716,12 @@ jobs:
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src trunk/user/rc/src/tests/usb_printer_executable_policy.c -o /tmp/usb-printer-executable-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-printer-executable-policy
+ 
+      - name: Compile and run USB printer transient inventory retry regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src trunk/user/rc/src/tests/usb_printer_start_policy.c -o /tmp/usb-printer-start-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-printer-start-policy
 
       - name: Compile and run LAN authentication restart policy regression
         run: |
