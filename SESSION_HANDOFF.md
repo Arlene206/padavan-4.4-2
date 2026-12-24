@@ -1,5 +1,20 @@
-# SESSION HANDOFF — Padavan 4.4 maintenance
 Updated: 2026-12-24
+
+## Latest checkpoint — 2026-12-24 — xl2tpd retry-wait snapshot invalidation
+
+- Live main before this handoff commit: `f174c52ae18a7ebc655ad436887f3423d841dbd2`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; confirmed unchanged. Never modify the backup branch.
+- Production bug fix + regression: `2194202fadcbe7dcd8f0acb96c387795a81ecfc6` changes `xl2tpd_start_policy_wait_for_presence()`: when a post-ABSENT retry delay fails (for example EINTR), the prior process snapshot is no longer considered current. The policy now sets `last_presence_out=PROCESS_PRESENCE_UNKNOWN`, preventing callers from rolling back a just-published shared-owner marker while a detached xl2tpd launch could still finish. Added a deterministic ABSENT → retry-wait EINTR → UNKNOWN regression.
+- Checker follow-up: `f174c52ae18a7ebc655ad436887f3423d841dbd2` fixes a syntax-only malformed slice in `scripts/check_vpn_server_lifecycle.py`. It does not change production code or test behavior. Preserve both commits.
+- Exact-SHA Actions:
+  - `f174c52`: VPN server lifecycle run `51674904879` COMPLETED SUCCESS; it includes the xl2tpd start-policy C test and `Verify VPN lifecycle serialization and caller integration`.
+  - `f174c52`: HTTPD Authentication/Security run `51674904832` COMPLETED SUCCESS.
+  - Parent `2194202`: Process lifecycle inventory `51674732113`, AP/router checked-consumer `51674732143`, NVRAM transaction audit `51674732161`, WAN route status `51674732155`, and HTTPD `51674732075` COMPLETED SUCCESS.
+  - Parent `2194202`: XY-C1 Firmware Validation `51674732139` was still IN_PROGRESS at last poll (job `159735414805`, active step `Build XY-C1`). Because `f174c52` is checker-only atop `2194202`, that build exercises the same production tree, but do not claim L3/firmware PASS until the run completes successfully, TRX verification and artifact upload complete, and the artifact is verified.
+  - The earlier `2194202` VPN lifecycle run `51674732156` FAILED only because the newly added checker had a Python SyntaxError; the test step compiling/running `xl2tpd_start_policy.c` had already passed. The syntax correction is in `f174c52`, whose exact-head VPN run passed. Do not describe the failed run as a production failure or hide it.
+- Validation provenance: no local firmware build and no physical-router/hardware validation were performed. All PASS claims above are the named GitHub Actions results.
+- First task next session: poll XY-C1 run `51674732139` to completion; inspect its build/verification/upload logs and artifact if it fails or passes. Then continue one independent, source-backed repair slice; do not repeat the xl2tpd retry-wait audit or undo preserved rotator commits.
+- Continue using complete atomic Git trees/commits, re-read live main immediately before every write, update refs only with `force=false` and `expected_sha`, and never force-push or update the frozen backup.
+
 
 ## Latest checkpoint — 2026-12-24 — PID record publication and PPP callback regressions
 
