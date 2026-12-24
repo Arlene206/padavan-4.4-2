@@ -1,3 +1,42 @@
+# Session handoff update — 2026-12-23
+
+## Repository state at handoff
+- Repository: `Arlene206/padavan-4.4-2`
+- Main baseline: `27338e91c7440a226bcdf84cf4450d66757de2c3`
+- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`
+- Exact push Actions observed for this main SHA:
+  - MiniUPnP network and lease text input safety: queued (run 51471429650)
+  - MiniUPnP NFQUEUE SSDP packet framing regression: queued (run 51471429636)
+  - AI handoff documentation contract: queued (run 51471429727)
+  - MiniUPnP UDP datagram receive framing regression: queued (run 51471429581)
+  - miniupnpd atomic configuration publication regression: queued (run 51471429593)
+  - MiniUPnP select descriptor bounds regression: in_progress (run 51471429616)
+  - 802.1x event-loop, descriptor and RADIUS safety: in_progress (run 51471429580)
+  - HTTPD Authentication and Security Regression: queued (run 51471429571)
+  - MiniUPnP options parser whitespace and pointer safety: queued (run 51471429599)
+  - MiniUPnP SSDP M-SEARCH header bounds regression: queued (run 51471429600)
+
+## Work completed in this session
+- Continued MiniUPnP security and regression work around IPv6 WAN pinholes and PCP MAP/PEER behavior. Recent validated slices include MAP nonce ownership on the NAT and IPv6 firewall paths, rejection of unsupported PCP FILTER requests rather than silently widening access, PREFER_FAILURE option validation, four-byte PCP option alignment/zero padding checks, and cleanup of IPv6 pinhole records on deletion.
+- Fixed the IPv6 PCP MAP delete success-log path: `DeletePCPMap()` now copies the port-preserving internal pinhole port `iport2` to `eport2` before deleting the pinhole, avoiding an uninitialized value in the common success log. Added a regression source contract in `scripts/test_miniupnpd_pcp_map_delete.py` requiring that assignment inside the pinhole lookup/delete branch.
+- The latest main commits observed were:
+  - `27338e91c7440a226bcdf84cf4450d66757de2c3` — test(miniupnpd): fix PCP MAP deletion source path
+  - `9c811d6c3b8e4a4207e56371460ab7b70a9e4c98` — fix(miniupnpd): initialize IPv6 PCP delete log port
+  - `994a3be2d8567931a3dbdee552810f19b295cf70` — fix(miniupnpd): initialize IPv6 PCP delete log port
+  - `fff334dca949c71db36d431fadf7d8e8235e51bc` — fix(miniupnpd): preserve PCP MAP delete address fields
+  - `a5c25b15b9afa60bc69f6f5b1087ce8fd173766e` — fix(miniupnpd): scope wildcard PCP MAP deletes to wildcard mappings
+
+## First task for the next session
+1. Inspect the Actions run(s) for the exact main SHA above. If the PCP MAP deletion regression or the MiniUPnP configuration matrix fails, fetch the job log and repair the precise failing step before continuing.
+2. Once CI is green, continue a focused audit of PCP PEER/FlowP DSCP rule lifecycle. Do not change feature-gated paths unless both add/remove semantics and the build configuration are verified; add rollback tests for any confirmed partial-install failure.
+3. Re-check main before writing, use complete blob/tree/commit updates with `expected_sha`, never force-push, and update this handoff after each substantial validated slice.
+
+## Validation boundary
+- CI source/configuration tests are not a substitute for building and exercising the firmware on the physical router. No hardware runtime validation was performed in this session.
+- Existing handoff material below is retained for prior startup instructions and historical context.
+
+---
+
 # SESSION_HANDOFF.md
 
 # Cross-session execution mandate
