@@ -239,6 +239,44 @@ test_delayed_reader_startup(const char *fifo)
 }
 
 static int
+test_fifo_metadata_policy(const char *fifo)
+{
+	struct stat st, candidate;
+	int reader_fd, writer_fd;
+
+	CHECK(stat(fifo, &st) == 0);
+	CHECK(vpn_client_control_fifo_stat_status(&st, geteuid()) == 0);
+
+	candidate = st;
+	candidate.st_uid = (uid_t)(st.st_uid + 1U);
+	CHECK(vpn_client_control_fifo_stat_status(&candidate, geteuid()) == EPERM);
+
+	candidate = st;
+	candidate.st_mode = (candidate.st_mode & S_IFMT) | 0660;
+	CHECK(vpn_client_control_fifo_stat_status(&candidate, geteuid()) == EPERM);
+
+	candidate = st;
+	candidate.st_nlink = 2;
+	CHECK(vpn_client_control_fifo_stat_status(&candidate, geteuid()) == EPERM);
+
+	candidate = st;
+	candidate.st_mode = S_IFREG | 0600;
+	CHECK(vpn_client_control_fifo_stat_status(&candidate, geteuid()) == EINVAL);
+	CHECK(vpn_client_control_fifo_stat_status(NULL, geteuid()) == EINVAL);
+
+	/* Exercise the actual open/fstat path against a permissive replacement. */
+	reader_fd = open(fifo, O_RDONLY | O_NONBLOCK);
+	CHECK(reader_fd >= 0);
+	CHECK(chmod(fifo, 0660) == 0);
+	errno = 0;
+	writer_fd = vpn_client_control_fifo_open_writer(fifo);
+	CHECK(writer_fd < 0 && errno == EPERM);
+	CHECK(chmod(fifo, 0600) == 0);
+	CHECK(close(reader_fd) == 0);
+	return 0;
+}
+
+static int
 test_fifo_type_and_symlink(const char *fifo, const char *link,
 			   const char *regular)
 {
@@ -408,6 +446,7 @@ main(void)
 	CHECK(path_join(link,sizeof(link),dir,"link") == 0);
 	CHECK(path_join(regular,sizeof(regular),dir,"regular") == 0);
 	CHECK(mkfifo(fifo,0600) == 0);
+	CHECK(test_fifo_metadata_policy(fifo) == 0);
 	CHECK(test_orphaned_fifo_open_is_nonblocking(fifo) == 0);
 	CHECK(test_delayed_reader_startup(fifo) == 0);
 	CHECK(test_acknowledged_response(fifo, dir, 1) == 0);

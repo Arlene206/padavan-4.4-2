@@ -1,3 +1,12 @@
+## 2026-12-24 — Harden the privileged xl2tpd control FIFO trust boundary
+
+- Base SHA: `9304f271e2d298b84a597a702723260e7126a8a6`; atomic production, regression, checker, workflow-filter and handoff update.
+- The root xl2tpd startup ignored FIFO creation failures and opened its control endpoint under world-writable, non-sticky `/var/run` without rejecting symlinks or validating inode ownership/mode. A path race could substitute attacker-controlled input for root control commands.
+- xl2tpd now fails closed on stale-path unlink or FIFO creation errors, opens with `O_NOFOLLOW`, and validates the opened descriptor as a single-link FIFO owned by its effective UID with exact mode 0600. The rc writer applies the same metadata policy after `fstat()`.
+- Added regression cases for wrong owner, permissive mode, extra link, non-FIFO type, NULL metadata, and a real writer-open rejection after changing FIFO permissions. The source checker now verifies the privileged daemon checks and the workflow watches the daemon source.
+- Validation at commit creation: not run locally; exact-SHA VPN sanitizer/checker and XY-C1 build/TRX Actions pending. No router hardware test claimed.
+- Next: inspect exact-SHA VPN/XY-C1 Actions, fix any concrete failure, then continue an independent source-backed audit outside the FIFO slice.
+
 ## 2026-12-25 05:48 CST (UTC+8) — Reset Optware config directory before mkdir failure injection
 
 - Base SHA: `f9bf8b13f3cd1a28963e33fdffd19b16f2c7bad9`; test-only fix for the exact-head process regression failure on `523a89b`.

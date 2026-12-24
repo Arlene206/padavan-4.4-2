@@ -8,10 +8,26 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
 
 #include "rc_io_retry_policy.h"
+
+static inline int
+vpn_client_control_fifo_stat_status(const struct stat *st,
+				    uid_t expected_owner)
+{
+	if (!st)
+		return EINVAL;
+	if (!S_ISFIFO(st->st_mode))
+		return EINVAL;
+	if (st->st_uid != expected_owner ||
+	    (st->st_mode & 07777) != 0600 ||
+	    st->st_nlink != 1)
+		return EPERM;
+	return 0;
+}
 
 static inline int
 vpn_client_control_fifo_open_writer(const char *path)
@@ -25,8 +41,11 @@ vpn_client_control_fifo_open_writer(const char *path)
 		saved_errno = errno ? errno : EIO;
 		close(fd); errno = saved_errno; return -1;
 	}
-	if (!S_ISFIFO(st.st_mode)) {
-		close(fd); errno = EINVAL; return -1;
+	saved_errno = vpn_client_control_fifo_stat_status(&st, geteuid());
+	if (saved_errno != 0) {
+		close(fd);
+		errno = saved_errno;
+		return -1;
 	}
 	return fd;
 }

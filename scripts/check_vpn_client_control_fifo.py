@@ -23,6 +23,7 @@ def body(source, signature):
     raise AssertionError("unterminated function: " + signature)
 
 client = read("trunk/user/rc/src/vpn_client.c")
+daemon = read("trunk/user/xl2tpd/src/xl2tpd.c")
 header = read("trunk/user/rc/src/vpn_client_control_fifo.h")
 test = read("trunk/user/rc/src/tests/vpn_client_control_fifo.c")
 workflow = read(".github/workflows/vpn-server-stability.yml")
@@ -45,10 +46,29 @@ assert "XL2TPD_START_STATUS_UNKNOWN" in control
 assert "control_fd" not in control and "vpn_client_control_fifo_write_fd(" not in control
 
 open_writer = body(header, "vpn_client_control_fifo_open_writer(const char *path)")
+fifo_stat = body(header, "vpn_client_control_fifo_stat_status(")
+daemon_open = body(daemon, "static void open_controlfd()")
+daemon_init = body(daemon, "void init (int argc,char *argv[])")
 open_wait = body(header, "vpn_client_control_fifo_open_writer_wait(const char *path")
 write_fd = body(header, "vpn_client_control_fifo_write_fd(int fd")
 assert "O_NONBLOCK | O_NOFOLLOW" in open_writer
-assert "fstat(fd, &st)" in open_writer and "S_ISFIFO(st.st_mode)" in open_writer
+assert "fstat(fd, &st)" in open_writer
+assert "vpn_client_control_fifo_stat_status(&st, geteuid())" in open_writer
+assert "S_ISFIFO(st->st_mode)" in fifo_stat
+assert "st->st_uid != expected_owner" in fifo_stat
+assert "(st->st_mode & 07777) != 0600" in fifo_stat
+assert "st->st_nlink != 1" in fifo_stat
+assert "O_NOFOLLOW" in daemon_open
+assert "fstat(control_fd, &control_stat)" in daemon_open
+assert "S_ISFIFO(control_stat.st_mode)" in daemon_open
+assert "control_stat.st_uid != geteuid()" in daemon_open
+assert "(control_stat.st_mode & 07777) != 0600" in daemon_open
+assert "control_stat.st_nlink != 1" in daemon_open
+assert "close(control_fd)" in daemon_open and "control_fd = -1" in daemon_open
+assert "unlink(gconfig.controlfile) != 0" in daemon_init
+assert "mkfifo(gconfig.controlfile, 0600) != 0" in daemon_init
+assert daemon_init.index("unlink(gconfig.controlfile)") < daemon_init.index("mkfifo(gconfig.controlfile, 0600)") < daemon_init.index("open_controlfd()")
+assert "test_fifo_metadata_policy" in test
 assert "ENOENT" in header and "ENXIO" in header and "EINTR" in header
 assert "nanosleep(&delay, &delay)" in open_wait
 assert '#include "rc_io_retry_policy.h"' in header
@@ -109,7 +129,8 @@ for marker in ("test_orphaned_fifo_open_is_nonblocking",
 
 for path in ("trunk/user/rc/src/vpn_client_control_fifo.h",
              "trunk/user/rc/src/tests/vpn_client_control_fifo.c",
-             "scripts/check_vpn_client_control_fifo.py"):
+             "scripts/check_vpn_client_control_fifo.py",
+             "trunk/user/xl2tpd/src/xl2tpd.c"):
     push, pull = workflow.split("  pull_request:", 1)
     assert push.count("      - '" + path + "'") == 1, "missing push filter: " + path
     assert pull.count("      - '" + path + "'") == 1, "missing PR filter: " + path

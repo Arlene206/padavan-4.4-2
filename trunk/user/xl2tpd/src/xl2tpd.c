@@ -1620,18 +1620,48 @@ static void consider_pidfile() {
 }
 static void open_controlfd()
 {
-    control_fd = open (gconfig.controlfile, O_RDONLY | O_NONBLOCK, 0600);
+    struct stat control_stat;
+    int saved_errno;
+
+    control_fd = open (gconfig.controlfile,
+                       O_RDONLY | O_NONBLOCK | O_NOFOLLOW, 0600);
     if (control_fd < 0)
     {
-        l2tp_log (LOG_CRIT, "%s: Unable to open %s for reading.\n",
-             __FUNCTION__, gconfig.controlfile);
+        l2tp_log (LOG_CRIT, "%s: Unable to open %s for reading: %s\n",
+             __FUNCTION__, gconfig.controlfile, strerror(errno));
         exit (1);
     }
-   
+
+    if (fstat(control_fd, &control_stat) != 0) {
+        saved_errno = errno ? errno : EIO;
+        close(control_fd);
+        control_fd = -1;
+        l2tp_log(LOG_CRIT, "%s: Unable to validate control FIFO: %s\n",
+                 __FUNCTION__, strerror(saved_errno));
+        errno = saved_errno;
+        exit(1);
+    }
+    if (!S_ISFIFO(control_stat.st_mode) ||
+        control_stat.st_uid != geteuid() ||
+        (control_stat.st_mode & 07777) != 0600 ||
+        control_stat.st_nlink != 1) {
+        close(control_fd);
+        control_fd = -1;
+        errno = EPERM;
+        l2tp_log(LOG_CRIT,
+                 "%s: Refusing untrusted control FIFO %s (owner/mode/type/link mismatch)\n",
+                 __FUNCTION__, gconfig.controlfile);
+        exit(1);
+    }
+
     /* turn off O_NONBLOCK */
     if(fcntl(control_fd, F_SETFL, O_RDONLY)==-1) {
+       saved_errno = errno ? errno : EIO;
+       close(control_fd);
+       control_fd = -1;
        l2tp_log(LOG_CRIT, "Can not turn off nonblocking mode for controlfd: %s\n",
-                strerror(errno));
+                strerror(saved_errno));
+       errno = saved_errno;
        exit(1);
     }
 }
@@ -1673,8 +1703,16 @@ void init (int argc,char *argv[])
     signal (SIGPIPE, SIG_IGN);
     init_scheduler ();
 
-    unlink(gconfig.controlfile);
-    mkfifo (gconfig.controlfile, 0600);
+    if (unlink(gconfig.controlfile) != 0 && errno != ENOENT) {
+        l2tp_log(LOG_CRIT, "%s: Unable to remove stale control FIFO %s: %s\n",
+                 __FUNCTION__, gconfig.controlfile, strerror(errno));
+        exit(1);
+    }
+    if (mkfifo(gconfig.controlfile, 0600) != 0) {
+        l2tp_log(LOG_CRIT, "%s: Unable to create control FIFO %s: %s\n",
+                 __FUNCTION__, gconfig.controlfile, strerror(errno));
+        exit(1);
+    }
 
     open_controlfd();
 

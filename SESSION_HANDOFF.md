@@ -1,5 +1,15 @@
 Updated: 2026-12-24
 
+## Latest checkpoint — 2026-12-24 — xl2tpd control FIFO trust-boundary hardening
+
+- Main before this atomic source/test commit: `9304f271e2d298b84a597a702723260e7126a8a6`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- Security defect found in the privileged xl2tpd control reader: startup ignored `mkfifo()` errors and then opened a control path in world-writable, non-sticky `/var/run` without `O_NOFOLLOW` or validating the opened inode. An unprivileged path replacement could make root xl2tpd consume attacker-controlled control commands.
+- The daemon now checks unlink/mkfifo results, opens with `O_NOFOLLOW`, and requires a single-link FIFO owned by its effective UID with exact mode 0600 before reading. The rc writer independently applies the same owner/mode/type/link policy after `fstat()`; no control protocol or path change.
+- Added deterministic C regressions for foreign ownership, permissive modes, unexpected link count, non-FIFO objects, and the real writer open/fstat rejection path. Extended the Python source contract to assert both daemon and writer guards; the VPN workflow watches the daemon source in push and pull-request filters. The XY-C1 workflow already watches `trunk/user/xl2tpd/**` and `trunk/user/rc/src/**`.
+- Source commit and exact-SHA Actions results: pending at this checkpoint. Do not claim the change validated until the VPN lifecycle sanitizer test/checker and XY-C1 build/TRX verification for the resulting SHA finish.
+- Prior independent firmware evidence: XY-C1 run `51674732139` for `2194202fadcbe7dcd8f0acb96c387795a81ecfc6` later completed SUCCESS; TRX verification and artifact upload both passed (artifact `17805405415`, 13,017,398 bytes; archive SHA-256 `f39c497f84c0ecd55725a4e2814e80ef798894574f13f9918b563ade60cd3a71`). No hardware validation was performed.
+- Next: inspect the exact-head VPN and XY-C1 Actions from this change, repair any actual failure, then move to one independent source-backed defect outside this already-audited FIFO/retry-wait slice. Preserve prior rotator commits and keep using complete trees, expected-SHA non-force ref updates, and no backup writes.
+
 ## Latest checkpoint — 2026-12-24 — xl2tpd retry-wait snapshot invalidation
 
 - Live main before this handoff commit: `f174c52ae18a7ebc655ad436887f3423d841dbd2`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; confirmed unchanged. Never modify the backup branch.
