@@ -2612,8 +2612,14 @@ jobs:
           )[0]
           assert "try_start_usb_printer_spoolers()" in printer_restore
           assert "check_if_dev_exist_status(dev_lp, &device_exists)" in printer_restore
-          assert "firmware_update_service_group_snapshot_presence(" in printer_restore
+          assert "usb_printer_daemon_group_presence_status(&group_presence)" in printer_restore
           assert "firmware_update_usb_printer_restore_postcondition_status(" in printer_restore
+          assert (
+              printer_restore.index("try_start_usb_printer_spoolers()") <
+              printer_restore.index("check_if_dev_exist_status(dev_lp, &device_exists)") <
+              printer_restore.index("usb_printer_daemon_group_presence_status(&group_presence)") <
+              printer_restore.index("firmware_update_usb_printer_restore_postcondition_status(")
+          )
           assert "test_usb_printer_restore_postcondition_handles_device_removal();" in snapshot_test
           assert "test_service_group_snapshot_reports_any_running_member" in snapshot_test
           eapol_restore = rc.split("firmware_update_restore_eapol_service(", 1)[1].split(
