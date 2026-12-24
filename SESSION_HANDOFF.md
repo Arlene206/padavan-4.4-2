@@ -2,16 +2,16 @@
 
 ## Latest verified checkpoint — 2026-12-24
 
-- Active repository: `Arlene206/padavan-4.4-2`; current main source parent for signal-mask hardening: `87927c56d892d1ad22dd249d20d52394942d3d96`.
+- Active repository: `Arlene206/padavan-4.4-2`; current main parent for the checker boundary fix: `3d7d83d95fc2ba1c5f502354ab43db8171e7bcb9`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- MiniUPnP typed libnftnl string setter slice is verified on exact SHA `3ba69f608cd84a675b31065a0b16c9c2eda96f59`: config workflow `51524167824` PASS (65 steps), both full iptables/nftables daemon builds PASS, no deprecated generic setter compiler warnings; ten other exact-SHA workflows passed.
-- PID 1 deferred-reap fail-closed production change is at `2cadd8b1cb4d52aaa5e4bae5bdf148f48d05c4eb`; all six C/ASan/UBSan test steps passed, but its Python source checker initially failed at an over-escaped newline. The checker correction is on `87927c56d892d1ad22dd249d20d52394942d3d96`; its exact-SHA workflow `51525353280` was queued at the last observation.
-- The latest independent review found unchecked `sigprocmask_allsigs()` return values in PID 1 child spawn, child signal reset, shutdown and restart. The current commit checks mask construction and block/unblock return values and fails safe through the existing low-level reboot path where PID 1 cannot restore required signal handling. This slice is not yet validated.
-- XY-C1 run `51525353305` on `87927c5` was queued. No firmware L3 or physical-router L4 result is claimed.
+- MiniUPnP typed libnftnl string setter work is verified on exact SHA `3ba69f608cd84a675b31065a0b16c9c2eda96f59`: config `51524167824` PASS (65 steps), both full iptables/nftables daemon builds PASS, no deprecated generic setter compiler warnings, and ten companion workflows PASS.
+- PID 1 deferred-reap fail-closed commit `2cadd8b1cb4d52aaa5e4bae5bdf148f48d05c4eb`: all six GNU89/ASan/UBSan C tests PASS. Its first source checker had an over-escaped newline; corrected on `87927c56d892d1ad22dd249d20d52394942d3d96`, whose exact-SHA BusyBox reaper run `51525353280` PASSed.
+- The signal-mask hardening commit `3d7d83d95fc2ba1c5f502354ab43db8171e7bcb9` checks `sigfillset`, block/unblock and child/shutdown/reset callers. Its six C regression steps and earlier checker sections PASS, but BusyBox reaper run `51525920553` failed at checker line 328 because the flush-section locator began at a forward declaration and counted the adjacent `run()` function's two reboot calls. This is a checker-boundary defect; the next commit scopes the section to the function definition.
+- At last inspection on `3d7d83d`, Process inventory `51525920659`, shared signal-state `51525920625`, XY-C1 `51525920587`, and several companion workflows were in progress; MiniUPnP NFQUEUE `51525920560` and options `51525920595` had PASSed. Do not transfer those results to later SHAs. No firmware L3 or physical-router L4 result is claimed.
 
 # Cross-session execution mandate
 
-Continue the same repository development work across GPT conversations. Recover once, then implement a complete safe slice with one atomic main commit. Before context exhaustion, leave a truthful handoff checkpoint and the exact first action. Do not ask the user what to do next.
+Continue the same repository development work across GPT conversations. Recover once, then implement a complete safe slice with one atomic main commit. Before context exhaustion, leave a truthful handoff checkpoint and exact first task. Do not ask the user what to do next.
 
 ## Mandatory handoff checkpoint
 
@@ -27,17 +27,17 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 
 ## Active task
 
-Validate PID 1 signal-mask failure handling. `sigprocmask_allsigs()` now checks `sigfillset()`; `run()` checks both all-signal block and unblock operations before/after fork; child signal reset exits if unmasking fails; shutdown and restart fall back to low-level halt when unmasking cannot be restored. The existing source checker has been extended to pin the API propagation and every caller, and the workflow now watches `libbb/signals.c`.
+Correct the BusyBox PID1 source-contract section boundary. The source section for `flush_pending_reaped_children()` must begin at the function definition, not its earlier forward declaration, so the assertion counting the four fail-closed branches is scoped to that helper only. The production signal-mask hardening code remains unchanged and must be validated on the corrected checker SHA.
 
 ## Verification boundary
 
-- The parent SHA `87927c56d892d1ad22dd249d20d52394942d3d96` has the checker newline correction for the deferred-reap source contract; its exact-SHA BusyBox workflow `51525353280` was queued at the last observation.
-- The current signal-mask hardening source changes have no exact-SHA test result yet. Confirm the BusyBox PID1 reap-queue workflow compiles the existing GNU89/ASan/UBSan test suite and the updated source checker passes. Verify target XY-C1 if triggered; L3 requires Build/TRX/artifact PASS on one exact source SHA.
-- No current SHA firmware L3 or physical-router L4 result is claimed.
+- Exact SHA `87927c5`: BusyBox PID1 reap-queue workflow PASS after correcting the first newline locator issue.
+- Exact SHA `3d7d83d`: all six GNU89/ASan/UBSan C tests and previous source-contract sections PASS; final source assertion failed because the function section included adjacent `run()` calls. New signal-mask hardening has not yet passed the full checker.
+- Re-run BusyBox PID1 source checks and check exact-SHA Process, shared signal and XY-C1 workflows after the section-boundary correction. Firmware L3 requires Build/TRX/artifact PASS on one exact source SHA. No physical-router L4 is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and verify the commit `fix(busybox): check PID 1 signal mask operations` is the direct child of `87927c56d892d1ad22dd249d20d52394942d3d96`. Inspect its BusyBox PID1 reap-queue run and exact-SHA XY-C1 Build/TRX/artifact steps. If the checker fails, diagnose the precise assertion; do not weaken coverage or revert fail-closed behavior.
+Fetch live `main` and verify the commit `test(busybox): scope deferred reap contract to helper body` is the direct child of `3d7d83d95fc2ba1c5f502354ab43db8171e7bcb9`. Inspect exact-SHA BusyBox PID1 reap, Process inventory, shared signal-state and XY-C1 results. Fix any remaining exact-head failure rather than weakening the source contract.
 
 ## Commit discipline
 

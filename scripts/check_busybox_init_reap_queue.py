@@ -42,7 +42,7 @@ assert stop_handler.index("init_reap_queue_has_capacity") < stop_handler.index(
 
 reaper = section(
     SOURCE,
-    "static void flush_pending_reaped_children(void)",
+    "static void flush_pending_reaped_children(void)\n{",
     "static void waitfor(pid_t pid)",
 )
 assert "sigprocmask(SIG_BLOCK" in reaper
