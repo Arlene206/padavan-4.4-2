@@ -34,6 +34,87 @@ aria2_path_has_symlink_component()
 	return 1
 }
 
+# Ensure an all-interface Aria2 RPC listener never uses the legacy static
+# admin/admin credentials. Keep the random token in the already-private config
+# directory so AriaNg can read it locally; never print the token to the log.
+aria2_secure_rpc_config()
+{
+	[ -f "$FILE_CONF" ] && [ ! -L "$FILE_CONF" ] || return 1
+	aria_config_contents=$(cat "$FILE_CONF") || return 1
+	aria_rpc_listener_setting=$(printf '%s\n' "$aria_config_contents" | sed -n 's/^rpc-listen-all=//p' | tail -n 1) || return 1
+	case "$aria_rpc_listener_setting" in
+		false|'') return 0 ;;
+		true) ;;
+		*) ;; # Unknown values fail closed as an all-interface listener.
+	esac
+	aria_rpc_secret_setting=$(printf '%s\n' "$aria_config_contents" | sed -n 's/^rpc-secret=//p' | tail -n 1) || return 1
+	aria_rpc_user_setting=$(printf '%s\n' "$aria_config_contents" | sed -n 's/^rpc-user=//p' | tail -n 1) || return 1
+	aria_rpc_passwd_setting=$(printf '%s\n' "$aria_config_contents" | sed -n 's/^rpc-passwd=//p' | tail -n 1) || return 1
+	case "$aria_rpc_secret_setting" in *[![:space:]]*) return 0 ;; esac
+	case "$aria_rpc_user_setting:$aria_rpc_passwd_setting" in
+		:|admin:admin) ;;
+		*:) ;;
+		:*) ;;
+		*) return 0 ;;
+	esac
+
+	aria_secret_path="$DIR_CONF/aria2.rpc-secret"
+	if [ -L "$aria_secret_path" ] ||
+	   { [ -e "$aria_secret_path" ] && [ ! -f "$aria_secret_path" ]; }; then
+		logger -t "$SVC_NAME" "Cannot start: RPC secret path is not a regular file"
+		return 1
+	fi
+	if [ -f "$aria_secret_path" ]; then
+		if ! chmod 600 "$aria_secret_path"; then
+			logger -t "$SVC_NAME" "Cannot protect stored RPC secret"
+			return 1
+		fi
+		aria_rpc_secret=$(cat "$aria_secret_path") || return 1
+	else
+		aria_rpc_secret=$(hexdump -v -n 16 -e '16/1 "%02x"' /dev/urandom 2>/dev/null) || {
+			logger -t "$SVC_NAME" "Cannot generate a random RPC secret"
+			return 1
+		}
+		case "$aria_rpc_secret" in ''|*[!0123456789abcdef]*) return 1 ;; esac
+		[ "${#aria_rpc_secret}" -eq 32 ] || return 1
+		aria_secret_tmp="$DIR_CONF/.aria2.rpc-secret.$"
+		if ! ( umask 077; set -C; printf '%s\n' "$aria_rpc_secret" > "$aria_secret_tmp" ); then
+			rm -f "$aria_secret_tmp"
+			logger -t "$SVC_NAME" "Cannot stage a private RPC secret"
+			return 1
+		fi
+		if ! chmod 600 "$aria_secret_tmp" || ! ln "$aria_secret_tmp" "$aria_secret_path"; then
+			rm -f "$aria_secret_tmp"
+			logger -t "$SVC_NAME" "Cannot publish a private RPC secret"
+			return 1
+		fi
+		rm -f "$aria_secret_tmp"
+	fi
+	case "$aria_rpc_secret" in ''|*[!0123456789abcdef]*) return 1 ;; esac
+	[ "${#aria_rpc_secret}" -eq 32 ] || return 1
+
+	aria_config_without_legacy_auth=$(printf '%s\n' "$aria_config_contents" |
+		sed -e '/^[[:space:]]*rpc-secret[[:space:]]*=/d' \
+		    -e '/^[[:space:]]*rpc-user[[:space:]]*=/d' \
+		    -e '/^[[:space:]]*rpc-passwd[[:space:]]*=/d') || return 1
+	aria_config_tmp="$DIR_CONF/.aria2.conf.$"
+	if ! {
+		printf '%s\n' "$aria_config_without_legacy_auth"
+		printf '\n# RPC token is stored in aria2.rpc-secret; configure AriaNg with that token.\nrpc-secret=%s\n' "$aria_rpc_secret"
+	} | ( umask 077; set -C; cat > "$aria_config_tmp" ); then
+		rm -f "$aria_config_tmp"
+		logger -t "$SVC_NAME" "Cannot stage authenticated RPC configuration"
+		return 1
+	fi
+	if ! chmod 600 "$aria_config_tmp" || ! mv "$aria_config_tmp" "$FILE_CONF"; then
+		rm -f "$aria_config_tmp"
+		logger -t "$SVC_NAME" "Cannot publish authenticated RPC configuration"
+		return 1
+	fi
+	logger -t "$SVC_NAME" "Migrated Aria2 RPC authentication; set AriaNg RPC Secret Token from $aria_secret_path"
+	return 0
+}
+
 func_start()
 {
 	if ! . /usr/lib/process_lifecycle.sh; then
@@ -160,8 +241,6 @@ func_start()
 ### XML-RPC
 rpc-listen-all=true
 rpc-listen-port=6800
-rpc-user=admin
-rpc-passwd=admin
 
 ### Common
 disable-ipv6=true
@@ -203,6 +282,11 @@ EOF
 	if ! chmod 600 "$FILE_CONF"; then
 		echo "[FAILED]"
 		logger -t "$SVC_NAME" "Cannot protect config file $FILE_CONF"
+		return 1
+	fi
+	if ! aria2_secure_rpc_config; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot secure the Aria2 RPC listener"
 		return 1
 	fi
 	

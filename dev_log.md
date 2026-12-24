@@ -1,3 +1,11 @@
+## 2026-12-25 05:30 CST (UTC+8) — Remove the legacy Aria2 admin/admin RPC default
+
+- The Optware Aria2 boot hook still generated `rpc-user=admin` / `rpc-passwd=admin` while binding RPC to all interfaces. The modern `trunk/user/aria2/aria.sh` path already uses a private random `rpc-secret`, but the separate legacy Optware hook bypassed that protection; the recently added config mode 0600 only protected the credential file from local filesystem readers, not from LAN RPC clients.
+- The Optware hook now generates a 128-bit lowercase-hex token from `/dev/urandom`, publishes it without overwriting an existing secret leaf, stores it as `aria2.rpc-secret` with mode 0600 under the mode-0700 config directory, and atomically replaces the legacy credentials with `rpc-secret=` before launch. Existing custom username/password or secret settings are preserved; the stock `admin/admin` default is migrated on next start. The secret is never written to logs; the log points to the file path for AriaNg setup.
+- Expanded the shared Optware host regression to verify secret entropy/format, file permissions, fresh-config defaults, migration/reuse of an existing token, preservation of custom basic auth, and rejection of a symlinked secret file without touching its target.
+- Validation: not run locally in this connector-only session. Exact-head Process lifecycle Actions on the previous commit `8c7911e` are queued/running; this commit must receive a new exact-head lifecycle and XY-C1 build.
+- Next: inspect exact-head Aria2/Transmission Optware regression logs; correct any test-fixture or POSIX-shell issue before calling the legacy RPC path verified.
+
 ## 2026-12-25 05:23 CST (UTC+8) — Correct Aria2 outside-marker fixture newline
 
 - Base SHA: `20ffa2433ed61401fdd6a74d2a0b906b844cbdf0`; test-only follow-up to the Optware Aria2 storage symlink cases.
