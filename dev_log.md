@@ -1,3 +1,12 @@
+## 2026-12-23 — Refresh handoff at a7168b0f15c8b40a3dee2e9c8ce73363aa39ebb5
+
+- Recorded current main HEAD `a7168b0f15c8b40a3dee2e9c8ce73363aa39ebb5`, current exact-SHA Actions state, and frozen backup ref `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- FlowP creation rollback source/test presence: pcp_tracks_successful_directions=yes, pcp_selective_rollback=yes, backend_selective_rollback=yes, public_api=yes, harness_compiles_flowp=yes, harness_has_failure_tests=yes, pcp_static_contract=yes, peer_delete_contract=yes.
+- First follow-up: FlowP creation compensation source/tests are present; prioritize exact-SHA CI failures, then validate selective rollback semantics and old-rule preservation.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — PCP PEER FlowP creation rollback
 
 - PCP PEER creation now records which upstream/downstream FlowP DSCP entries were successfully appended by the current request.

@@ -1,3 +1,55 @@
+# Session Handoff — 2026-12-23
+
+## Live repository state
+- Repository: `Arlene206/padavan-4.4-2`
+- Active branch: `main`
+- Main HEAD: `a7168b0f15c8b40a3dee2e9c8ce73363aa39ebb5`
+- HEAD commit: `fix(miniupnpd): roll back partial PCP PEER FlowP installs`
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` (do not modify).
+- Startup state was restored in this session; do not repeat the full repository audit.
+
+## Current implementation slice
+PCP PEER FlowP creation rollback state at `a7168b0f15c8b40a3dee2e9c8ce73363aa39ebb5`:
+- pcp_tracks_successful_directions: present
+- pcp_selective_rollback: present
+- backend_selective_rollback: present
+- public_api: present
+- harness_compiles_flowp: present
+- harness_has_failure_tests: present
+- pcp_static_contract: present
+- peer_delete_contract: present
+
+### Exact-SHA Actions
+- MiniUPnP SSDP M-SEARCH header bounds regression: completed/success
+- XY-C1 Firmware Validation: in_progress
+- AI handoff documentation contract: completed/failure
+- MiniUPnP NFQUEUE SSDP packet framing regression: completed/success
+- 802.1x event-loop, descriptor and RADIUS safety: completed/success
+- miniupnpd atomic configuration publication regression: completed/failure
+- MiniUPnP UDP datagram receive framing regression: completed/success
+- MiniUPnP select descriptor bounds regression: completed/success
+- MiniUPnP options parser whitespace and pointer safety: completed/success
+- Process lifecycle inventory - a7168b0f15c8b40a3dee2e9c8ce73363aa39ebb5: completed/success
+- MiniUPnP network and lease text input safety: completed/failure
+- HTTPD Authentication and Security Regression: completed/success
+- MiniUPnP nftables rule callback ownership regression: completed/failure
+- NVRAM transaction boundary audit: completed/success
+- A workflow is PASS only when its conclusion is explicitly `success`; pending/in-progress is not PASS.
+- Hardware/router runtime validation has not been performed.
+
+## First task for the next session
+FlowP creation compensation source/tests are present; prioritize exact-SHA CI failures, then validate selective rollback semantics and old-rule preservation.
+Inspect the Actions run(s) attached to the exact main SHA above. For failures, open the failed job log, fix the actual regression, add/adjust the narrow regression assertion, and commit the complete task as one tree/one commit with an expected-SHA non-force update. Do not touch the frozen backup branch.
+
+## Test focus
+- Run the existing MiniUPnP PCP PEER endpoint GNU89 ASan/UBSan harness with the test-only `PCP_FLOWP` define.
+- Verify downstream DSCP failure removes only the upstream rule just added by the current request.
+- Verify an upstream add failure does not remove pre-existing same-tuple policy.
+- Verify final PEER SNAT failure rolls back only the successfully installed FlowP directions and preserves the original errno if rollback fails.
+- Verify PEER deletion still removes both exact tuple directions in one mangle-table transaction.
+
+---
+
 ## 2026-12-23 — Current PCP maintenance handoff
 
 - Source HEAD: `7f362acfa0e12ad6ac89b00b8fc925440c091e3f` (fix(miniupnpd): allow zero-port MAP allocation with PREFER_FAILURE).
