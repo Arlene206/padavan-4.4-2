@@ -15,36 +15,35 @@ For each logical task, create all changed blobs, one complete Git tree, and one 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main SHA: `270798d019448ab60f10c0d9750ce282d735c7fa` — `test(wireless): model accumulated first-error status`.
+- Parent main SHA: `07d86f1cafc48fa5c847248b705fe7db38bd6e96` — `test(wireless): align first-error cross-workflow contract`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- MiniUPnP IPv6 pinhole refresh host regression L2 PASS on `9608996bad263381d7ab0c5b058f16dc2befb508`, run `51488074039`; MIPS firmware/TRX L3 and router L4 NOT VERIFIED.
-- Wireless source commit `de9acee84dbf67573f4be73d7ca2d29bfd327f33` correctly reordered both final radio restart status merges to preserve the earlier reload-marker error.
-- Run `51488618025` failed on that source at marker workflow step 4; run `51488618010` failed at radio-state step 6. Both reached the radio policy executable, which exposed a test-model mismatch: a fresh operation error normalizes to `-EIO`, but an accumulated isolation error can retain `-EACCES`. Commit `270798d019448ab60f10c0d9750ce282d735c7fa` corrected the assertion; exact run inspection and rerun pending.
-- HTTPD run `51488617981` failed step 11 because its cross-workflow contract still asserted the old reversed final status order in `.github/workflows/httpd-security.yml`. Its preceding Ralink atomic-config test passed. This commit updates that stale assertion to the new intentional order.
+- MiniUPnP pinhole atomic refresh host regression L2 PASS on `9608996bad263381d7ab0c5b058f16dc2befb508`, run `51488074039`; MIPS/TRX L3 and physical router L4 not verified.
+- Wireless production source commit `de9acee84dbf67573f4be73d7ca2d29bfd327f33` preserves marker error ahead of later isolation/WAN/IAPP status on both bands. Commit `270798d019448ab60f10c0d9750ce282d735c7fa` corrected the radio policy regression to model helper normalization vs accumulated isolation errno. Commit `07d86f1cafc48fa5c847248b705fe7db38bd6e96` updated the HTTPD cross-workflow assertion.
+- On `07d86f1...`, marker run `51488965086` passed its restart-marker policy test and AP-client WISP identity regression, then reached the source contract. Radio-state run `51488965061` passed the compiled radio/interface policy executable and preceding checks, then failed at `scripts/check_guest_lan_isolation_status.py:511` because that checker still expected the old reverse merge. This checkpoint corrects the stale assertion.
+- HTTPD run `51488965133` passed step 11 `Verify wireless configuration files publish atomically` after its contract was corrected, and was still running later checks at last observation.
 
 ## Active task
 
-Validate current wireless restart policy and all cross-workflow assertions after the test and HTTPD checker fixes. Required exact-head runs: `Wireless restart NVRAM marker failure regression`, `Wireless radio state regression`, and `HTTPD Authentication and Security Regression`. Inspect exact job logs on failures. Then continue a distinct P1 service lifecycle/network task; avoid repeating closed setsid, PCP and pinhole work.
+Validate exact-head wireless marker, radio state, and HTTPD security workflows after the guest-isolation checker correction. Inspect exact job logs for any further failures. If all relevant checks pass, move to a new P1 service lifecycle/network task and avoid reopening setsid, PCP or pinhole work.
 
 ## Regression and verification entry points
 
-- `trunk/user/rc/src/net_wifi.c` — two normal restart final merges place marker `restart_status` before later `isolation_status`.
-- `trunk/user/rc/src/tests/wireless_radio_policy.c` — fresh-error normalization and first accumulated marker status regression.
-- `.github/workflows/wireless-restart-marker.yml` — source-order contract for both restart functions.
-- `.github/workflows/wireless-radio-state.yml` — expanded radio state test executable.
-- `.github/workflows/httpd-security.yml` — cross-module atomic wireless config/restart contract; now expects chronological first-error order.
-- `scripts/check_wireless_wisp_identity.py` — WISP identity validation.
+- `trunk/user/rc/src/net_wifi.c` — final restart status merge preserves marker status first.
+- `trunk/user/rc/src/tests/wireless_radio_policy.c` — chronological status merge regression with actual helper normalization.
+- `scripts/check_guest_lan_isolation_status.py` — now checks the same production argument order.
+- `.github/workflows/wireless-restart-marker.yml` — restart marker policy and source contract.
+- `.github/workflows/wireless-radio-state.yml` — radio/interface tests and guest-isolation source regression.
+- `.github/workflows/httpd-security.yml` — shared wireless config/restart integration contract.
 
 ## Verification boundary
 
-- Query and report Actions only for exact live `main` SHA.
-- A workflow failure must be classified from its exact step/job log; stale contract and genuine source regressions are different.
-- No MIPS Build/TRX or physical-router validation is claimed for wireless work.
-- MiniUPnP pinhole L2 host regression PASS remains on its historical exact SHA only; do not generalize it to newer source without fresh runs.
+- Only exact live-main Actions validate a checkpoint.
+- Parent `07d86f1...` marker policy/unit + WISP identity succeeded; radio-state policy executable and preceding checks succeeded but its source checker failed. HTTPD wireless atomic-config step passed but later job steps were pending; no full HTTPD PASS claim.
+- No MIPS firmware/TRX or physical router validation has been run for the wireless changes.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`; query push-triggered Actions. Inspect the wireless marker, wireless radio state and HTTPD security jobs first. Confirm the policy executable and all source contracts pass. If so, continue one new P1 lifecycle/network task with a concrete caller-backed defect.
+Fetch current `main` and inspect its exact push Actions for `Wireless restart NVRAM marker failure regression`, `Wireless radio state regression`, and `HTTPD Authentication and Security Regression`. Fix exact source-contract failures from logs. After all relevant checks pass, continue a distinct P1 service-lifecycle/network defect.
 
 ## Mandatory handoff checkpoint
 

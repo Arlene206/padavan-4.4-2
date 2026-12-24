@@ -1,3 +1,11 @@
+## 2026-12-24 — Update guest-isolation source checker for chronological restart status
+
+- Exact-SHA Actions for `07d86f1cafc48fa5c847248b705fe7db38bd6e96`: `Wireless restart NVRAM marker failure regression` run `51488965086` reached the source-order checker after the unit test and WISP identity step both passed. `HTTPD Authentication and Security Regression` run `51488965133` passed its previously failing step 11 (wireless config/restart cross-contract) and was still progressing through later checks.
+- `Wireless radio state regression` run `51488965061` compiled and passed the radio/interface policy executable and preceding regressions, then failed in `scripts/check_guest_lan_isolation_status.py:511` because that independent source checker still demanded the old reversed final merge order. Updated it to require `restart_status` (earlier marker) before `isolation_status` and reject the old order. Other isolation-to-WAN merge ordering remains unchanged.
+- Base main SHA: `07d86f1cafc48fa5c847248b705fe7db38bd6e96`. Only the stale source checker, dev log and handoff are committed atomically in this repair. Fresh exact-SHA wireless-radio Actions required. No MIPS/hardware validation claimed.
+
+---
+
 ## 2026-12-24 — Align HTTPD cross-workflow contract with wireless first-error fix
 
 - Exact-head run `51488617981` on `de9acee84dbf67573f4be73d7ca2d29bfd327f33` failed at HTTPD step 11 (`Verify wireless configuration files publish atomically`) because `.github/workflows/httpd-security.yml` still required the old reversed `wireless_radio_restart_status(isolation_status, restart_status)` return order. This is a stale cross-workflow contract made visible by the production fix; the HTTPD job's own Ralink atomic-config regression preceding it passed.

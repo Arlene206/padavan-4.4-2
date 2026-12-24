@@ -508,7 +508,10 @@ for signature in ("int\nrestart_wifi_wl(int radio_on, int need_reload_conf)",
     compact = "".join(body.split())
     assert "isolation_status=restart_guest_lan_isolation();" in compact
     assert "intrestart_status=0;" in compact
-    assert "returnwireless_radio_restart_status(isolation_status,restart_status);" in compact
+    # The reload marker is written before guest isolation, WAN recovery and IAPP.
+    # Preserve that earlier marker result on the normal completion path.
+    assert "returnwireless_radio_restart_status(restart_status,isolation_status);" in compact
+    assert "returnwireless_radio_restart_status(isolation_status,restart_status);" not in compact
 
 init_bridge = function_body(lan, "int\ninit_bridge(int is_ap_mode, int *switch_wan_status)")
 assert 'rc_bridge_init_record(&bridge_status, "guest LAN isolation", guest_isolation_status);' in init_bridge
