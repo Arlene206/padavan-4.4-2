@@ -826,7 +826,9 @@ static void
 test_proc_start_time_requires_unsigned_decimal(void)
 {
 	const char *entries[] = { "123" };
-	const char *invalid_values[] = { "-1 1024 1", "+1 1024 1" };
+	const char *invalid_values[] = {
+		"-1 1024 1", "+1 1024 1", "0 1024 1", "0000 1024 1"
+	};
 	struct fake_context context;
 	struct process_snapshot snapshot;
 	char *start_time;

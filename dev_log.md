@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero process start-time generations in shared inventories
+
+- Cross-component review found that the shared shell `pl_process_start_time()` parser and C `proc_parse_stat()` accepted an all-zero decimal `/proc/PID/stat` start-time token. The PID-file record parser already rejects zero, and the IAPPD identity reader was hardened earlier for the same reason: zero is not a usable PID-generation token for identity-bound stop/reload decisions.
+- Reject all-zero values in both shared process inventory implementations. Add shell and GNU89 C regressions for `0` and `0000`, keeping malformed identity classification UNKNOWN instead of allowing it into a process snapshot.
+- The existing process-lifecycle regression workflow watches the helper, both test files, and the C scanner; it runs the shell fixture and compiles/runs the C scanner under ASan/UBSan. FRP and many other service lifecycle workflows also consume the shared shell helper.
+- Parent main `6f0176dcaa7f36524842203d0dd7582ab80444ba`; cross-cutting process identity hardening only, no router hardware test claim.
+
+---
+
 ## 2026-12-24 — Retire LPRng process-registry entries in every waitpid path
 
 - Correction to the earlier LPRng review: checking only the printer-owner `lptstatus.pid` detach was incomplete. The generic `Process_list` also stores PID plus procfs start-time records, and the clock-tick granularity of `start_time` means an immediately reused PID can have the same observed generation token. The new `plp_waitpid()` retirement from `758396b5393988431e4597ca5bf334b8080e5807` handles the common path, but `lpd_waitpid_system()` is a second raw `waitpid()` path used by the SIGCHLD process-context drain.

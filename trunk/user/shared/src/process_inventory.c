@@ -294,7 +294,8 @@ proc_parse_stat(const char *buffer, size_t length, pid_t expected_pid,
 			number[token_length] = '\0';
 			errno = 0;
 			identity->start_time = strtoull(number, &number_end, 10);
-			if (errno == ERANGE || number_end == number || *number_end) {
+			if (errno == ERANGE || number_end == number || *number_end ||
+			    identity->start_time == 0) {
 				errno = EPROTO;
 				return -1;
 			}

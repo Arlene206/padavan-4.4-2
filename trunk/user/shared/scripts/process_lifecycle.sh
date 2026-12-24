@@ -210,7 +210,7 @@ pl_process_start_time()
                 comm = substr(raw, length(expected_pid) + 3, comm_length)
             count = split(tail, fields, / +/)
             if (count < 20 || fields[1] !~ /^[RSDZTtXxKWPI]$/ ||
-                fields[20] !~ /^[0-9]+$/)
+                fields[20] !~ /^[0-9]+$/ || fields[20] !~ /[1-9]/)
                 malformed = 1
             else {
                 state = fields[1]
