@@ -96,8 +96,14 @@ assert "int callback_lock_retained = 0;" in stop_body
 assert "if (callback_lock_retained)" in stop_body
 assert "retaining callback session lock: token invalidation failed after client stop" in stop_body
 assert stop_body.index("if (callback_lock_retained)") < stop_body.index(
-    "dhcp6c_callback_session_unlock(session_fd)"
+    "dhcp6c_callback_session_unlock_safe(session_fd)"
 )
+assert "static int dhcp6c_callback_session_poisoned;" in SOURCE
+assert "dhcp6c_callback_session_unlock_safe(int fd)" in SOURCE
+assert "if (dhcp6c_callback_session_poisoned)" in SOURCE
+assert "ignoring callback while previous generation invalidation remains unconfirmed" in SOURCE
+assert SOURCE.count("dhcp6c_callback_session_unlock_safe(session_fd)") == 6
+assert SOURCE.count("dhcp6c_callback_session_unlock(session_fd)") == 0
 
 wan_start = SOURCE.index("int wan6_up(")
 wan_end = SOURCE.index("int wan6_down(", wan_start)
