@@ -1,3 +1,8 @@
+## 2026-12-24 — Normalize startup readiness source assertions
+
+- The exact-SHA Process lifecycle run reached the RC startup integration block after all preceding integration checks passed, then failed because two new assertions searched whitespace-compacted C source using a string that still contained a space after the comma. Production code, GNU89 policy regression and RStats/LLTD dedicated workflows were unaffected.
+- Normalize both RStats and LLTD token assertions consistently with the checker's existing compact-source convention. Exact-head Process workflow rerun required.
+
 ## 2026-12-24 — Retry transient PID-file publication races
 
 - `process_pidfile_read_identity()` correctly reports UNKNOWN/EAGAIN when a same-name daemon is executing before its PID-file authority is published. The RStats and LLTD startup loops previously treated every UNKNOWN result as fatal, rolling back or failing before their bounded readiness probes could complete.
