@@ -318,6 +318,42 @@ CONF
             cp "$tmp/aria2-launches-before-permissions" "$PL_START_CALLS"
         fi
 
+        if [ "$service_name" = "transmission-daemon" ]; then
+            config_mode=$(/usr/bin/stat -c '%a' "$DIR_CONF") ||
+                fail "Transmission config directory mode could not be inspected"
+            [ "$config_mode" = 700 ] ||
+                fail "Transmission config directory exposes settings/credential files (mode=$config_mode)"
+
+            # Existing installs are hardened before the daemon can write
+            # settings.json or resume metadata using its default umask 022.
+            cp "$PL_START_CALLS" "$tmp/transmission-launches-before-permissions"
+            chmod 755 "$DIR_CONF"
+            PL_START_STATUS=0
+            PL_TEST_STATE=1
+            PL_TEST_READY_STATE=0
+            func_start >/dev/null || fail "Transmission did not secure an existing config directory"
+            [ "$(/usr/bin/stat -c '%a' "$DIR_CONF")" = 700 ] ||
+                fail "Transmission did not tighten existing config directory permissions"
+
+            # A config-dir symlink could redirect settings and RPC metadata
+            # outside the protected directory. It must fail before launch.
+            mv "$DIR_CONF" "$tmp/transmission-config-real"
+            ln -s "$tmp/transmission-config-real" "$DIR_CONF"
+            : > "$PL_START_CALLS"
+            if func_start >/dev/null; then
+                fail "Transmission accepted a symlinked config directory"
+            fi
+            [ -d "$tmp/transmission-config-real" ] ||
+                fail "Transmission replaced or removed the real config directory"
+            [ "$(/usr/bin/stat -c '%a' "$tmp/transmission-config-real")" = 700 ] ||
+                fail "Transmission changed the protected target through its config symlink"
+            [ ! -s "$PL_START_CALLS" ] ||
+                fail "Transmission launched with a symlinked config directory"
+            rm -f "$DIR_CONF"
+            mv "$tmp/transmission-config-real" "$DIR_CONF"
+            cp "$tmp/transmission-launches-before-permissions" "$PL_START_CALLS"
+        fi
+
         PL_START_STATUS=23
         PL_TEST_READY_STATE=0
         export PL_START_STATUS PL_TEST_READY_STATE

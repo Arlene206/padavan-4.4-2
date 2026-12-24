@@ -84,6 +84,14 @@ func_start()
 			return 1
 		fi
 	done
+	# Transmission's default process umask is 022. Keep settings.json,
+	# RPC credentials, resume data and other daemon metadata behind a private
+	# directory, regardless of the mode inherited from an earlier install.
+	if [ -L "$DIR_CONF" ] || [ ! -d "$DIR_CONF" ] || ! chmod 700 "$DIR_CONF"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot protect Transmission config directory $DIR_CONF"
+		return 1
+	fi
 	
 	export TRANSMISSION_WEB_HOME="/opt/share/transmission/web"
 	

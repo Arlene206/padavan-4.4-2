@@ -1,3 +1,12 @@
+## 2026-12-25 05:49 CST (UTC+8) — Restrict Transmission config metadata
+
+- Base SHA: `0e366a363b85d442f35ea4824b22c648b083aff2`; one atomic change updates the Transmission Optware launcher, combined Optware start regression and this log.
+- The bundled Transmission 3.00 source sets the daemon umask from its config and defaults it to 022. Its config directory stores `settings.json` (including RPC auth settings), resume metadata and other state. A default 0755 directory makes mode-0644 files readable to every local account even when the daemon itself uses the configured umask.
+- The launcher now rejects a symlink/non-directory config path and enforces mode 0700 before launching. This also hardens pre-existing installations without changing Transmission's own file-creation umask or storage directory permissions.
+- Added regressions for fresh and pre-existing directory permissions and a symlinked config directory; the daemon must not launch or modify the real target through the symlink.
+- Validation: exact-head Actions for the preceding Aria2 privacy commit `0e366a3` are still running; this combined Transmission/Aria2 head will receive a fresh process-lifecycle and XY-C1 run.
+- Next: inspect exact-head combined Optware lifecycle and firmware Actions; if they pass, audit the next service configuration boundary.
+
 ## 2026-12-25 05:45 CST (UTC+8) — Isolate Aria2 permission regression fixtures
 
 - Base SHA: `4ce80ad66b9211d6e1888c7ff51e80b9ca045488`; test-only fixture repair for the previous Aria2 privacy change.
