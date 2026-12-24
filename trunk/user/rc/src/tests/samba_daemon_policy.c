@@ -143,7 +143,7 @@ main(void)
 							     &fake_ops, &fake) == -1);
 		assert(errno == ETIMEDOUT);
 		assert(fake.next_state == 3);
-		assert(fake.slept_us == 700000U);
+		assert(fake.slept_us == 600000U);
 	}
 
 	{

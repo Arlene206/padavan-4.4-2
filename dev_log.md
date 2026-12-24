@@ -1,3 +1,11 @@
+## 2026-12-24 — Align Samba stable-sample timeout with inter-attempt delays
+
+- The first exact-head validation of the final-probe sleep fix (`51632455550`, commit `34748c68bf15c33244ad4a240a6ae09387e75c02`) passed all Samba policy tests until the existing RUNNING→ABSENT timeout case. That case expected 700 ms, but the corrected bounded loop correctly performs one 500 ms stability sample plus one 100 ms delay before its second and final attempt, then exits without a third delay.
+- Updated that test's expected sleep budget from 700 ms to 600 ms. The EAGAIN exhaustion case remains at 200 ms for exactly two delays across three attempts. These expectations now assert that no sleep occurs after the last attempt.
+- The current policy source is unchanged from `34748c6`; this is a focused test correction based on the exact failing assertion in Samba run `51632455550`. Check Samba Actions on the new SHA.
+
+---
+
 ## 2026-12-24 — Avoid a redundant final Samba retry delay
 
 - Samba share stability run `51632072881` on `0d9a021ec51c9d0e81836c6fe5646be99c11134e` failed its new EAGAIN exhaustion regression: three bounded probes slept for 300 ms although only two transitions to another probe existed.
