@@ -1673,6 +1673,7 @@ start_sshd_with_mode(int sshd_mode)
 	const char *process_name;
 	int scan_error = 0;
 	int start_status;
+	int start_errno;
 	int attempt;
 
 	if (sshd_mode != 1 && sshd_mode != 2)
