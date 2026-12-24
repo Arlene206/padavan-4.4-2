@@ -1,3 +1,12 @@
+## 2026-12-24 — Repair pinhole lifecycle CI source-signature mismatch
+
+- The exact-SHA configuration regression reached the pinhole API source-contract stage but the test helper searched for a same-line C function signature while the implementation split the return type and identifier across lines.
+- Normalized the private helper declaration to a single line so the existing extractor can locate and inspect the production function. No runtime behavior changed.
+- Failing exact-SHA run: `51485546396`, job `159108369243`, step `Compile and run MiniUPnP IPv6 pinhole API argument regression`. The other preceding config regression steps passed.
+- Base main SHA: `1e2207b0ca0e75a0d8c10e08f4c577f228d71a53`. This correction's exact-SHA Actions: PENDING.
+
+---
+
 ## 2026-12-24 — Remove orphaned IPv6 pinhole ACCEPT rules on daemon lifecycle
 
 - The daemon reset its in-memory pinhole registry at startup but left the dedicated IPv6 `upnp` filter chain untouched. A crash or uncoordinated daemon restart could therefore leave ACCEPT rules with no registry entry or lease timer to expire them.

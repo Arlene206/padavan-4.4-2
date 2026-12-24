@@ -60,8 +60,7 @@ miniupnpd_pinhole_release_entry(struct pinhole_t *p)
 	free(p);
 }
 
-static int
-flush_pinhole_chain(void)
+static int flush_pinhole_chain(void)
 {
 	IP6TC_HANDLE h;
 	int saved_errno;
