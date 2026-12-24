@@ -1,3 +1,9 @@
+## 2026-12-24 — Bind SCUT watchdog identity to its interpreter executable
+
+- `watchcat_pid_status()` previously accepted a PID when kernel start time, `comm`, and the first two argv fields matched the watchdog script. A crafted `execve` can preserve argv and set `comm` back to `ash`/ `sh` while running another executable, causing the stale-PID check to mistake a foreign process for the watchdog and suppress a needed watchdog start.
+- Compare `/proc/PID/exe` with this watchdog's own `/proc/$$/exe` using the existing BusyBox/POSIX `test -ef` facility. A definite different inode is stale; missing/unreadable executable identity remains UNKNOWN and fails closed.
+- Added a regression where a foreign executable has the exact expected comm and argv plus a source-contract assertion. Exact-SHA SCUT watchdog and process lifecycle Actions pending.
+
 ## 2026-12-24 — Pin aggregate watchcat presence fixtures to procfs identity
 
 - The first exact-SHA run of the new script-identity gate correctly made the aggregate firmware-update presence check reject its old state-file-only ss-monitor fixture. The separate watchcat startup tests already published full process identity; the aggregate fixture and UNKNOWN case still modeled only pgrep state.

@@ -103,6 +103,20 @@ watchcat_pid_status()
 		esac
 	fi
 	[ "$watchcat_matches" -eq 1 ] || return 1
+
+	# argv and comm can both be preserved/spoofed across execve. Require the
+	# candidate to run under the same shell executable as this watchdog too.
+	watchcat_candidate_exe="$proc_root/$watchcat_pid/exe"
+	watchcat_self_exe="/proc/$/exe"
+	if [ -L "$watchcat_candidate_exe" ] && [ -e "$watchcat_candidate_exe" ]; then
+		:
+	else
+		[ -d "$proc_root/$watchcat_pid" ] && return 2
+		return 1
+	fi
+	[ -L "$watchcat_self_exe" ] && [ -e "$watchcat_self_exe" ] || return 2
+	[ "$watchcat_candidate_exe" -ef "$watchcat_self_exe" ] || return 1
+
 	if watchcat_start_after=$(watchcat_read_process_start_time "$watchcat_pid"); then
 		:
 	else

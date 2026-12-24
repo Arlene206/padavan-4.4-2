@@ -139,6 +139,7 @@ write_proc_stat()
 	printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 %s\n' \
 		"$stat_pid" "$stat_comm" "$stat_start" > "$PROC_ROOT/$stat_pid/stat"
 	printf '%s\n' "$stat_comm" > "$PROC_ROOT/$stat_pid/comm"
+	ln -sfn /bin/sh "$PROC_ROOT/$stat_pid/exe"
 }
 
 run_watchcat()
@@ -230,6 +231,24 @@ unset SCUTCLIENT_WATCHCAT_TEST_EXECVE_PID
 }
 [ ! -s "$KILL_LOG" ] || {
 	echo "watchdog signalled an execve-replaced PID" >&2; exit 1;
+}
+
+# comm and argv may survive a deliberately crafted execve. The executable
+# inode must still match this watchdog's shell before the PID is accepted.
+mkdir -p "$PROC_ROOT/56565656"
+write_proc_stat 56565656 ash 606
+printf '/bin/sh\000/usr/bin/scutclient_watchcat.sh\000' > "$PROC_ROOT/56565656/cmdline"
+rm -f "$PROC_ROOT/56565656/exe"
+ln -s /bin/cat "$PROC_ROOT/56565656/exe"
+printf '56565656\n' > "$PIDFILE"
+: > "$NVRAM_LOG"
+: > "$KILL_LOG"
+run_watchcat 0
+[ ! -e "$PIDFILE" ] && [ "$(wc -l < "$NVRAM_LOG")" -eq 1 ] || {
+	echo "watchdog accepted foreign executable with spoofed comm and argv" >&2; exit 1;
+}
+[ ! -s "$KILL_LOG" ] || {
+	echo "watchdog signalled foreign executable with spoofed comm and argv" >&2; exit 1;
 }
 
 # A command whose later argument merely names the watchdog script is
