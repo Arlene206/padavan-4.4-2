@@ -1,3 +1,11 @@
+## 2026-12-24 — Diagnose Shadowsocks aggregate-presence regression fixture
+
+- Exact-SHA process-lifecycle jobs for `d10a7b3c7e728efeb835ae4411bdd007d03d6178` and `907ae147ae2f1a8738547ec5e6e6e940e0f4b7e0` both fail in `trunk/user/shadowsocks/tests/process_lifecycle.sh` at the aggregate absence check: `ss_service_presence` returns PRESENT although the test just reset its proc fixture and removed the DNS proxy state markers. This is isolated from the RStats/LLTD source edits; the LLTD workflow contract itself passes on 907ae.
+- Replace the opaque single assertion with a failure-only diagnostic that lists residual mock state files and proc entries, then reports the tri-state result for each daemon plus the monitor. The original expected semantics remain unchanged: PRESENT fails, ABSENT passes, UNKNOWN fails.
+- Next action: use the exact-SHA Actions log to identify the leaking fixture, then correct its cleanup or process-state contract rather than weakening the aggregate assertion. Parent main `907ae147ae2f1a8738547ec5e6e6e940e0f4b7e0`.
+
+---
+
 ## 2026-12-24 — Bind LLTD shutdown to the bridge PID-file identity
 
 - LLTD startup already constructs `/var/run/lld2d-{IFNAME_BR}.pid`, waits for the daemon's PID/start-time authority, and the daemon validates its PID-file descriptor. However, `stop_lltd_unlocked()` still used name-wide `kill_services("lld2d")`, allowing a stop/restart to target unrelated same-name instances instead of the single LLTD daemon owned by this bridge.

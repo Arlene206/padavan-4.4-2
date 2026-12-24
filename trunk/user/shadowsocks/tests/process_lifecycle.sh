@@ -1107,7 +1107,35 @@ reset_proc_fixture
 # the preceding dns2tcp stop test must not leak state into this aggregate check.
 rm -f "$PROCESS_STATE_DIR/pidof_unknown" "$PROCESS_STATE_DIR/pgrep_unknown" \
     "$PROCESS_STATE_DIR/dnsproxy" "$PROCESS_STATE_DIR/dns2tcp"
-expect_status 1 "Shadowsocks process group confirmed absent" ss_service_presence
+if ss_service_presence; then
+	echo "Shadowsocks unexpected present state; process-state files:" >&2
+	ls -la "$PROCESS_STATE_DIR" >&2 || :
+	echo "Shadowsocks process fixture entries:" >&2
+	ls -la "$SS_PROC_ROOT" >&2 || :
+	for ss_test_absent_name in \
+		v2ray xray ss-redir ssr-redir ss-local trojan ipt2socks \
+		srelay ssr-server chinadns-ng dns2tcp dnsproxy microsocks; do
+		if ss_process_pid_state "$ss_test_absent_name"; then
+			ss_test_absent_status=0
+		else
+			ss_test_absent_status=$?
+		fi
+		if [ "$ss_test_absent_status" -ne 1 ]; then
+			echo "Shadowsocks daemon state $ss_test_absent_name=$ss_test_absent_status" >&2
+		fi
+	done
+	if ss_process_pattern_state /usr/bin/ss-monitor; then
+		ss_test_monitor_status=0
+	else
+		ss_test_monitor_status=$?
+	fi
+	echo "Shadowsocks monitor state=$ss_test_monitor_status" >&2
+	fail "Shadowsocks process group confirmed absent"
+else
+	ss_test_group_status=$?
+	[ "$ss_test_group_status" -eq 1 ] ||
+		fail "Shadowsocks process group UNKNOWN or invalid (status=$ss_test_group_status)"
+fi
 
 : > "$PROCESS_STATE_DIR/ssr-redir"
 printf '5300\n' > "$PROCESS_STATE_DIR/ssr-redir.pids"
