@@ -5,6 +5,33 @@
 #include <fcntl.h>
 
 /*
+ * Linux releases a descriptor even when close(2) reports EINTR. Invalidate
+ * the caller's ownership before the one close attempt: retrying can close an
+ * unrelated descriptor that reused the same number.
+ */
+typedef int (*storage_optware_close_fd_fn)(int fd, void *context);
+
+static inline int
+storage_optware_close_fd_once(int *owned_fd,
+			      storage_optware_close_fd_fn close_fn,
+			      void *context)
+{
+	int fd;
+
+	if (!owned_fd || !close_fn)
+		return EINVAL;
+	fd = *owned_fd;
+	if (fd < 0)
+		return 0;
+
+	*owned_fd = -1;
+	errno = 0;
+	if (close_fn(fd, context) == 0)
+		return 0;
+	return errno > 0 ? errno : EIO;
+}
+
+/*
  * PID 1 keeps the read end until the worker reports completion. Mark both
  * descriptors close-on-exec so subsequent daemon launches cannot leak the
  * result channel into unrelated long-lived processes.

@@ -3500,6 +3500,19 @@ require("rwfs_optware_group_presence(child,&group_presence)" in
         "the worker PGID may be retired only after both worker and group absence are verified")
 
 
+optware_close_once = body(storage_optware_start_policy,
+                          "storage_optware_close_fd_once(")
+close_owned = optware_close_once.index("*owned_fd = -1;")
+close_call = optware_close_once.index("close_fn(fd, context)")
+require(close_owned < close_call and
+        "return errno > 0 ? errno : EIO;" in optware_close_once and
+        "storage_optware_close_fd_once(" in rwfs_optware_stop and
+        "rwfs_optware_close_fd_adapter" in rwfs_optware_stop and
+        "test_close_fd_is_invalidated_before_single_close_attempt" in optware_policy_test and
+        "test_close_fd_is_invalidated_before_single_close_attempt();" in optware_policy_test,
+        "Optware result FD ownership must be invalidated before its one Linux close attempt, including EINTR")
+
+
 # A group can survive its leader's waitpid reaping, and a recycled numeric
 # PGID must never authorize group-wide signals or group-wide child reaping.
 rwfs_optware_stop_compact = re.sub(r"\s+", " ", rwfs_optware_stop)

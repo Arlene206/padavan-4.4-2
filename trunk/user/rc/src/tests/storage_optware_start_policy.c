@@ -511,9 +511,54 @@ test_result_pipe_read_errors_preserve_worker_ownership(void)
 	       STORAGE_OPTWARE_START_CHILD_UNKNOWN);
 }
 
+struct storage_optware_close_fixture {
+	int *owned_fd;
+	int expected_fd;
+	int calls;
+	int result;
+	int error;
+};
+
+static int
+storage_optware_fake_close(int fd, void *context)
+{
+	struct storage_optware_close_fixture *fixture = context;
+
+	assert(fixture != NULL);
+	assert(fixture->owned_fd != NULL);
+	assert(*fixture->owned_fd == -1);
+	assert(fd == fixture->expected_fd);
+	++fixture->calls;
+	errno = fixture->error;
+	return fixture->result;
+}
+
+static void
+test_close_fd_is_invalidated_before_single_close_attempt(void)
+{
+	int owned_fd = 17;
+	struct storage_optware_close_fixture fixture = {
+		&owned_fd, 17, 0, -1, EINTR
+	};
+
+	assert(storage_optware_close_fd_once(&owned_fd,
+					     storage_optware_fake_close,
+					     &fixture) == EINTR);
+	assert(owned_fd == -1);
+	assert(fixture.calls == 1);
+
+	/* A second cleanup pass must not retry the stale integer descriptor. */
+	assert(storage_optware_close_fd_once(&owned_fd,
+					     storage_optware_fake_close,
+					     &fixture) == 0);
+	assert(fixture.calls == 1);
+}
+
+
 int
 main(void)
 {
+	test_close_fd_is_invalidated_before_single_close_attempt();
 	test_result_pipe_descriptors_are_nonblocking_and_cloexec();
 	test_result_pipe_configuration_rejects_invalid_descriptors();
 	test_control_pipe_is_cloexec_and_blocking();
