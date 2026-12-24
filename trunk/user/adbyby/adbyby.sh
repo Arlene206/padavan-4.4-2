@@ -206,6 +206,109 @@ adbyby_validate_process_candidates()
 	return 0
 }
 
+# pidof status 1 is ambiguous on BusyBox: a partial procfs walk can omit a
+# live daemon. Validate every visible numeric task before accepting ABSENT.
+# Return 0 for a matching live comm, 1 for another/dead task, and 2 for
+# malformed or unreadable procfs metadata.
+adbyby_procfs_stat_is_adbyby()
+{
+	[ "$#" -eq 2 ] || return 2
+	adbyby_procfs_stat_pid="$1"
+	adbyby_procfs_stat_file="$2"
+	case "$adbyby_procfs_stat_pid" in ''|0*|*[!0-9]*) return 2 ;; esac
+
+	awk -v expected_pid="$adbyby_procfs_stat_pid" '
+		NR != 1 { invalid = 1 }
+		NR == 1 {
+			if (index($0, expected_pid " (") != 1)
+				invalid = 1
+			raw = $0
+			tail = $0
+			if (sub(/^.*[)] /, "", tail) == 0)
+				invalid = 1
+			comm_length = length(raw) - length(tail) - length(expected_pid) - 4
+			if (comm_length < 0)
+				invalid = 1
+			else
+				comm = substr(raw, length(expected_pid) + 3, comm_length)
+			count = split(tail, fields, / +/)
+			if (count < 20 || fields[1] !~ /^[RSDZTtXxKWPI]$/ ||
+			    fields[20] !~ /^[0-9]+$/ || fields[20] !~ /[1-9]/)
+				invalid = 1
+			else
+				state = fields[1]
+		}
+		END {
+			if (NR != 1 || invalid)
+				exit 2
+			if (comm == "adbyby" && state != "Z" && state != "X" && state != "x")
+				exit 0
+			exit 1
+		}
+	' "$adbyby_procfs_stat_file" 2>/dev/null
+}
+
+adbyby_procfs_process_snapshot()
+{
+	local adbyby_scan_root adbyby_scan_listing adbyby_scan_pid
+	local adbyby_scan_dir adbyby_scan_stat adbyby_scan_status
+	local adbyby_scan_identity adbyby_scan_records adbyby_scan_numeric_found
+
+	adbyby_scan_root="\${ADBYBY_PROC_ROOT:-/proc}"
+	[ -d "$adbyby_scan_root" ] && [ -r "$adbyby_scan_root" ] &&
+		[ -x "$adbyby_scan_root" ] || return 2
+	adbyby_scan_listing=$(LC_ALL=C ls -1 "$adbyby_scan_root" 2>/dev/null) || return 2
+	[ -n "$adbyby_scan_listing" ] || return 2
+
+	adbyby_scan_records=
+	adbyby_scan_numeric_found=0
+	while IFS= read -r adbyby_scan_pid; do
+		case "$adbyby_scan_pid" in
+			''|*[!0-9]*) continue ;;
+			0*) return 2 ;;
+		esac
+		adbyby_scan_dir="$adbyby_scan_root/$adbyby_scan_pid"
+		[ -d "$adbyby_scan_dir" ] || continue
+		adbyby_scan_numeric_found=1
+		if IFS= read -r adbyby_scan_stat < "$adbyby_scan_dir/stat"; then
+			:
+		else
+			[ -d "$adbyby_scan_dir" ] || continue
+			return 2
+		fi
+
+		if adbyby_procfs_stat_is_adbyby "$adbyby_scan_pid" "$adbyby_scan_dir/stat"; then
+			if adbyby_scan_identity=$(adbyby_process_identity "$adbyby_scan_pid"); then
+				if [ -n "$adbyby_scan_records" ]; then
+					adbyby_scan_records="$adbyby_scan_records $adbyby_scan_pid:$adbyby_scan_identity"
+				else
+					adbyby_scan_records="$adbyby_scan_pid:$adbyby_scan_identity"
+				fi
+			else
+				adbyby_scan_status=$?
+				[ -d "$adbyby_scan_dir" ] || continue
+				case "$adbyby_scan_status" in
+					1) ;; # exited or same-name process with another executable
+					*) return 2 ;;
+				esac
+			fi
+		else
+			adbyby_scan_status=$?
+			[ -d "$adbyby_scan_dir" ] || continue
+			[ "$adbyby_scan_status" -eq 1 ] || return 2
+		fi
+	done <<EOF
+$adbyby_scan_listing
+EOF
+
+	[ "$adbyby_scan_numeric_found" -eq 1 ] || return 2
+	if [ -n "$adbyby_scan_records" ]; then
+		adbyby_validate_process_candidates "$adbyby_scan_records"
+		return $?
+	fi
+	return 1
+}
+
 adbyby_process_snapshot()
 {
 	local adbyby_candidate_pid adbyby_candidate_start
@@ -258,10 +361,16 @@ adbyby_process_snapshot()
 			;;
 		1)
 			[ -z "$adbyby_pid_output" ] || return 2
-			# Empty pidof output is ABSENT only if procfs itself is readable.
-			[ -f "$ADBYBY_PROC_ROOT/1/stat" ] &&
-				[ -r "$ADBYBY_PROC_ROOT/1/stat" ] && return 1
-			return 2
+			# A readable PID 1 is not proof of a complete procfs inventory.
+			# Scan every numeric task twice before accepting an empty result.
+			if adbyby_procfs_process_snapshot; then
+				return 0
+			else
+				adbyby_procfs_first_status=$?
+			fi
+			[ "$adbyby_procfs_first_status" -eq 1 ] || return 2
+			adbyby_procfs_process_snapshot
+			return $?
 			;;
 		*) return 2 ;;
 	esac

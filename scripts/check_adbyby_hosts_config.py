@@ -616,11 +616,28 @@ require("if ! add_rules" in updater and "return 1" in updater,
 process_identity = function_body(source, "adbyby_process_identity")
 process_start_time = function_body(source, "adbyby_read_process_start_time")
 process_snapshot = function_body(source, "adbyby_process_snapshot")
+procfs_stat_match = function_body(source, "adbyby_procfs_stat_is_adbyby")
+procfs_snapshot = function_body(source, "adbyby_procfs_process_snapshot")
 stop_daemon = function_body(source, "adbyby_stop_daemon")
 process_state = function_body(source, "adbyby_process_state")
 require("if adbyby_pid_output=$(pidof adbyby 2>/dev/null); then" in process_snapshot
         and "adbyby_pid_status=$?" in process_snapshot,
         "pidof result must be captured safely under errexit")
+require('adbyby_procfs_process_snapshot' in process_snapshot and
+        'adbyby_procfs_process_snapshot' in procfs_snapshot and
+        'LC_ALL=C ls -1 "$adbyby_scan_root"' in procfs_snapshot and
+        'adbyby_procfs_stat_is_adbyby "$adbyby_scan_pid" "$adbyby_scan_dir/stat"' in procfs_snapshot and
+        'adbyby_validate_process_candidates "$adbyby_scan_records"' in procfs_snapshot and
+        'count < 20' in procfs_stat_match and
+        'fields[20] !~ /[1-9]/' in procfs_stat_match and
+        'adbyby_procfs_first_status' in process_snapshot and
+        process_snapshot.count('adbyby_procfs_process_snapshot') == 2,
+        "pidof status 1 must trigger two complete, strict procfs identity scans before ABSENT can be returned")
+require("procfs-hidden" in stop_test and
+        "procfs discovers and stops a live Adbyby omitted by pidof: PASS" in stop_test and
+        "incomplete procfs inventory fails closed despite readable PID 1: PASS" in stop_test and
+        "incomplete-procfs-inventory" in stop_test,
+        "Adbyby stop regression must cover pidof omissions and incomplete procfs inventories")
 identity_initial_stat = process_identity.index(
         'adbyby_read_process_start_time "$adbyby_identity_pid"'
 )

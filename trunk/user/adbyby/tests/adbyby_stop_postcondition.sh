@@ -13,7 +13,7 @@ events_file="$tmp/events"
 cat > "$tmp/bin/pidof" <<'STUB'
 #!/bin/sh
 case "$(cat "$ADBYBY_TEST_STATE")" in
-	absent) exit 1 ;;
+	absent|procfs-hidden) exit 1 ;;
 	error|unknown) exit 2 ;;
 	malformed) echo "123 nope"; exit 0 ;;
 	running|stubborn) echo "${ADBYBY_TEST_PID_OUTPUT:-123}"; exit 0 ;;
@@ -53,6 +53,7 @@ cat > "$tmp/bin/fake_kill" <<'STUB'
 printf 'kill:%s\n' "$*" >> "$ADBYBY_TEST_EVENTS"
 case "$ADBYBY_TEST_KILL_MODE" in
 	stop|stop-fail) echo absent > "$ADBYBY_TEST_STATE" ;;
+	procfs-hidden) [ "$1" = "-TERM" ] && rm -rf "$ADBYBY_PROC_ROOT/$2" ;;
 	unknown) echo unknown > "$ADBYBY_TEST_STATE" ;;
 esac
 [ "${ADBYBY_TEST_KILL_STATUS:-0}" -eq 0 ] && exit 0
@@ -314,6 +315,35 @@ for blocked_state in error malformed; do
 	[ "$(event_count 'killall:-q adbyby')" -eq 0 ] || fail "signal sent for $blocked_state"
 	assert_no_cleanup "$blocked_state"
 done
+
+# BusyBox pidof status 1 can omit a real daemon. A complete procfs scan must
+# discover and stop the exact executable rather than reporting false ABSENT.
+rm -rf "$ADBYBY_PROC_ROOT/123" "$ADBYBY_PROC_ROOT/456"
+adbyby_test_add_process 2453 "$PROG_PATH/adbyby" 9945
+echo procfs-hidden > "$state_file"
+: > "$events_file"
+ADBYBY_TEST_KILL_MODE=procfs-hidden
+adbyby_close || fail "procfs-discovered Adbyby omitted by pidof was not stopped"
+[ "$(event_count 'kill:-TERM 2453')" -eq 1 ] || fail "pidof-omitted daemon did not receive its identity-bound TERM"
+[ "$(event_count del_rule)" -eq 1 ] || fail "pidof-omitted daemon stop skipped firewall cleanup"
+[ "$(event_count del_dns)" -eq 1 ] || fail "pidof-omitted daemon stop skipped DNS cleanup"
+echo "procfs discovers and stops a live Adbyby omitted by pidof: PASS"
+adbyby_test_add_process 123 "$PROG_PATH/adbyby" 1000
+ADBYBY_TEST_PID_OUTPUT=123
+export ADBYBY_TEST_PID_OUTPUT
+
+# A readable PID 1 does not make an incomplete procfs listing safe to call
+# ABSENT. An unreadable/truncated numeric task must block all stop cleanup.
+mkdir -p "$ADBYBY_PROC_ROOT/2454"
+printf 'truncated\n' > "$ADBYBY_PROC_ROOT/2454/stat"
+echo absent > "$state_file"
+: > "$events_file"
+ADBYBY_TEST_KILL_MODE=keep
+if adbyby_close; then fail "incomplete procfs inventory was accepted as absent"; fi
+[ "$(event_count 'kill:-TERM 123')" -eq 0 ] || fail "incomplete procfs inventory signalled a daemon"
+assert_no_cleanup incomplete-procfs-inventory
+rm -rf "$ADBYBY_PROC_ROOT/2454"
+echo "incomplete procfs inventory fails closed despite readable PID 1: PASS"
 
 # A valid but stubborn daemon times out after five bounded polls.
 echo stubborn > "$state_file"
