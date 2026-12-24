@@ -1,3 +1,9 @@
+## 2026-12-24 — Verify ss-monitor script identity before idempotent start
+
+- `start_watchcat()` used `pgrep -f /usr/bin/ss-monitor` counts to skip duplicate launch and declare readiness. A shell whose later argument merely mentioned that path could therefore be counted as the monitor, although the existing stop path correctly required the path as the shell's actual script argument.
+- Added an exact script identity counter using the existing procfs snapshot (shell executable, exact script argv[1], and PID/start-time revalidation). Route monitor presence, duplicate prevention and readiness through it while preserving generic pgrep helpers for other patterns.
+- Added valid-script, argv[2] impostor, unreadable-executable and duplicate-start regressions plus a source-contract assertion. Exact-SHA Shadowsocks Actions pending.
+
 ## 2026-12-24 — Align Shadowsocks source contract with identity-bound ChinaDNS gate
 
 - The exact-SHA Shadowsocks process-lifecycle run passed shell syntax, startup, DNS proxy, shutdown, procfs generation, aggregate presence and the new same-comm foreign-executable regression. Its later Python source-contract check still required the former PID-name count call and failed on that stale expectation.

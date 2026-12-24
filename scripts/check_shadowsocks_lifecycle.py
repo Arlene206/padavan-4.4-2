@@ -442,7 +442,11 @@ require('ss_find_executable() {/,/^}/p' in start_status_test and
 require("ss_process_pattern_count()" in helper and
         "ss_wait_process_pattern_count()" in helper and
         'pgrep -f "$ss_count_pattern"' in helper,
-        "pattern startup readiness must validate and count pgrep PIDs")
+        "generic pattern startup readiness must validate and count pgrep PIDs")
+require("ss_process_script_count()" in helper and
+        'ss_process_identity_snapshot script "$ss_script_count_target"' in helper and
+        'ss_process_script_count "$ss_process_pattern"' in helper,
+        "ss-monitor startup and presence must use exact shell-script identity")
 
 china_launch_start = script.index("ss_start_chinadns_daemon() {")
 china_launch_end = script.index("\n\nstart_dns() {", china_launch_start)

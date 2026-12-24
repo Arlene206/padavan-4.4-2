@@ -34,7 +34,10 @@ cat > "$TMP_DIR/bin/pgrep" <<'EOF'
 [ "$#" -eq 2 ] && [ "$1" = "-f" ] || exit 2
 [ -f "$PROCESS_STATE_DIR/pgrep_unknown" ] && exit 2
 [ -f "$PROCESS_STATE_DIR/pgrep_incomplete" ] && exit 1
-[ "$2" = "/usr/bin/ss-monitor" ] || exit 1
+case "$2" in
+	/usr/bin/ss-monitor|/usr/bin/other-monitor) ;;
+	*) exit 1 ;;
+esac
 [ -f "$PROCESS_STATE_DIR/pgrep_empty_success" ] && exit 0
 [ -f "$PROCESS_STATE_DIR/pgrep_malformed" ] && { echo '4243 bad'; exit 0; }
 [ -f "$PROCESS_STATE_DIR/pgrep_inconsistent" ] && { echo 4243; exit 1; }
@@ -407,12 +410,12 @@ add_proc_fixture 4242 dnsproxy /usr/bin/dnsproxy --foreground
 rm -f "$PROCESS_STATE_DIR/pidof_incomplete"
 
 reset_proc_fixture
-add_proc_fixture 4243 sh /bin/sh /usr/bin/ss-monitor
+add_proc_fixture 4243 sh /bin/sh /usr/bin/other-monitor
 : > "$PROCESS_STATE_DIR/pgrep_incomplete"
 (
 	command() { return 127; }
-	expect_status 0 "pgrep procfs fallback without command builtin" ss_process_pattern_state "/usr/bin/ss-monitor"
-	recovered_pattern_count=$(ss_process_pattern_count "/usr/bin/ss-monitor")
+	expect_status 0 "pgrep procfs fallback without command builtin" ss_process_pattern_state "/usr/bin/other-monitor"
+	recovered_pattern_count=$(ss_process_pattern_count "/usr/bin/other-monitor")
 	[ "$recovered_pattern_count" = "1" ] || fail "procfs pgrep fallback count was $recovered_pattern_count without command builtin"
 )
 rm -f "$PROCESS_STATE_DIR/pgrep_incomplete"
@@ -426,7 +429,7 @@ printf '/usr/bin/unrelated\000' > "$SS_PROC_ROOT/4244/cmdline"
 expect_status 2 "pidof incomplete scan with malformed procfs is UNKNOWN" ss_process_pid_state dnsproxy
 rm -f "$PROCESS_STATE_DIR/pidof_incomplete"
 : > "$PROCESS_STATE_DIR/pgrep_incomplete"
-expect_status 2 "pgrep incomplete scan with malformed procfs is UNKNOWN" ss_process_pattern_state "/usr/bin/ss-monitor"
+expect_status 2 "pgrep incomplete scan with malformed procfs is UNKNOWN" ss_process_pattern_state "/usr/bin/other-monitor"
 rm -f "$PROCESS_STATE_DIR/pgrep_incomplete"
 reset_proc_fixture
 echo "Shadowsocks BusyBox incomplete-procfs absence rejection: PASS"
@@ -634,13 +637,13 @@ grep -Fqx 'PID-KILL 5106' "$KILL_LOG" || fail "stuck daemon did not receive KILL
 
 # Keep the legacy pidof/pgrep status and procfs-readiness coverage.
 : > "$PROCESS_STATE_DIR/pgrep_empty_success"
-expect_status 2 "pgrep empty success is unknown" ss_process_pattern_state '/usr/bin/ss-monitor'
+expect_status 2 "pgrep empty success is unknown" ss_process_pattern_state '/usr/bin/other-monitor'
 rm -f "$PROCESS_STATE_DIR/pgrep_empty_success"
 : > "$PROCESS_STATE_DIR/pgrep_malformed"
-expect_status 2 "pgrep malformed PID output is unknown" ss_process_pattern_state '/usr/bin/ss-monitor'
+expect_status 2 "pgrep malformed PID output is unknown" ss_process_pattern_state '/usr/bin/other-monitor'
 rm -f "$PROCESS_STATE_DIR/pgrep_malformed"
 : > "$PROCESS_STATE_DIR/pgrep_inconsistent"
-expect_status 2 "pgrep failure with output is unknown" ss_process_pattern_state '/usr/bin/ss-monitor'
+expect_status 2 "pgrep failure with output is unknown" ss_process_pattern_state '/usr/bin/other-monitor'
 rm -f "$PROCESS_STATE_DIR/pgrep_inconsistent"
 
 # A malformed script identity must fail closed before sending a signal.
@@ -657,6 +660,17 @@ reset_proc_fixture
 add_stop_proc_fixture 5111 sh /bin/sh /bin/busybox exit_on_term 4000 /tmp/other.sh /usr/bin/ss-monitor
 expect_status 0 "monitor path in argv[2] is ignored" ss_stop_process_pattern '/usr/bin/ss-monitor'
 [ ! -s "$KILL_LOG" ] || fail "unrelated shell mentioning monitor path was signalled"
+
+monitor_count=$(ss_process_pattern_count '/usr/bin/ss-monitor')
+[ "$monitor_count" = "0" ] || fail "foreign shell argv[2] was counted as ss-monitor: $monitor_count"
+expect_status 1 "foreign shell argv[2] is not monitor presence" ss_process_pattern_state '/usr/bin/ss-monitor'
+
+# A shell with ss-monitor as its actual script argv[1] is countable.
+reset_proc_fixture
+add_stop_proc_fixture 5117 sh /bin/sh /bin/busybox exit_on_term 4017 /usr/bin/ss-monitor
+monitor_count=$(ss_process_pattern_count '/usr/bin/ss-monitor')
+[ "$monitor_count" = "1" ] || fail "verified ss-monitor script count was $monitor_count"
+expect_status 0 "verified ss-monitor script is present" ss_process_pattern_state '/usr/bin/ss-monitor'
 
 # An LF inside argv[1] is not an argv boundary. The line-based parser must
 # not mistake the second line for the shell's actual script argument.
@@ -973,6 +987,7 @@ v2ray_enable=0
 local_enable=0
 pdnsd_enable_flag=0
 chinadnsng_enable_flag=0
+reset_proc_fixture
 WATCHCAT_LOG="$TMP_DIR/watchcat.log"
 : > "$WATCHCAT_LOG"
 ss_launch_watchcat() {
@@ -983,6 +998,7 @@ ss_launch_watchcat() {
 		ready)
 			: > "$PROCESS_STATE_DIR/monitor"
 			printf '4245\n' > "$PROCESS_STATE_DIR/monitor.pids"
+			add_stop_proc_fixture 4245 sh /bin/sh /bin/busybox exit_on_term 4005 /usr/bin/ss-monitor
 			;;
 	esac
 	return 0
@@ -993,6 +1009,7 @@ expect_status 0 "watchcat detached monitor readiness" start_watchcat
 [ -f "$PROCESS_STATE_DIR/monitor" ] || fail "watchcat launcher did not publish monitor readiness"
 [ "$(wc -l < "$WATCHCAT_LOG")" -eq 1 ] || fail "watchcat was not launched exactly once"
 rm -f "$PROCESS_STATE_DIR/monitor" "$PROCESS_STATE_DIR/monitor.pids"
+rm -rf "$SS_PROC_ROOT/4245"
 
 # A monitor process that never appears must not be reported as started.
 WATCHCAT_LAUNCH_MODE=absent
@@ -1004,20 +1021,23 @@ WATCHCAT_LAUNCH_MODE=fail
 expect_status 17 "watchcat scheduling failure" start_watchcat
 [ "$(wc -l < "$WATCHCAT_LOG")" -eq 3 ] || fail "watchcat scheduling failure was not recorded"
 
-# UNKNOWN pgrep inventory blocks a duplicate launch.
-: > "$PROCESS_STATE_DIR/pgrep_unknown"
+# An unreadable candidate identity must block launch without falling back to pgrep.
+reset_proc_fixture
+add_proc_fixture 4246 sh /bin/sh /usr/bin/ss-monitor
 WATCHCAT_LAUNCH_MODE=ready
 expect_status 2 "watchcat UNKNOWN preflight" start_watchcat
-[ "$(wc -l < "$WATCHCAT_LOG")" -eq 3 ] || fail "watchcat launched with UNKNOWN process inventory"
-rm -f "$PROCESS_STATE_DIR/pgrep_unknown"
+[ "$(wc -l < "$WATCHCAT_LOG")" -eq 3 ] || fail "watchcat launched with UNKNOWN process identity"
+reset_proc_fixture
 
-# An already-running monitor is accepted without starting a duplicate.
+# An already-running monitor is accepted only with verified script identity.
 : > "$PROCESS_STATE_DIR/monitor"
 printf '4246\n' > "$PROCESS_STATE_DIR/monitor.pids"
+add_stop_proc_fixture 4246 sh /bin/sh /bin/busybox exit_on_term 4006 /usr/bin/ss-monitor
 WATCHCAT_LAUNCH_MODE=fail
 expect_status 0 "watchcat duplicate prevention" start_watchcat
 [ "$(wc -l < "$WATCHCAT_LOG")" -eq 3 ] || fail "watchcat relaunched an existing monitor"
 rm -f "$PROCESS_STATE_DIR/monitor" "$PROCESS_STATE_DIR/monitor.pids"
+rm -rf "$SS_PROC_ROOT/4246"
 
 WATCHCAT_ENABLED=0
 expect_status 0 "watchcat disabled" start_watchcat

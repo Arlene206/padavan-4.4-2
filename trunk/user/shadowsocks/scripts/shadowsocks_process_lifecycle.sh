@@ -200,8 +200,22 @@ ss_wait_named_process_started() {
 }
 
 ss_process_pattern_state() {
+	[ "$#" -eq 1 ] || return 2
 	ss_process_pattern=$1
 	[ -n "$ss_process_pattern" ] || return 2
+
+	# pgrep -f matches any argv element. For our shell monitor, only the
+	# verified interpreter + exact script argv[1] identifies the service.
+	if [ "$ss_process_pattern" = "/usr/bin/ss-monitor" ]; then
+		if ss_pattern_script_count=$(ss_process_script_count "$ss_process_pattern"); then
+			[ "$ss_pattern_script_count" -gt 0 ] && return 0
+			return 1
+		else
+			ss_pattern_state_status=$?
+			return "$ss_pattern_state_status"
+		fi
+	fi
+
 	if ss_pid_output=$(pgrep -f "$ss_process_pattern" 2>/dev/null); then ss_pid_status=0; else ss_pid_status=$?; fi
 	case "$ss_pid_status" in
 		0) ss_validate_pid_list "$ss_pid_output" || return 2; return 0 ;;
@@ -218,6 +232,10 @@ ss_process_pattern_count() {
 	[ "$#" -eq 1 ] || return 2
 	ss_count_pattern=$1
 	[ -n "$ss_count_pattern" ] || return 2
+	if [ "$ss_count_pattern" = "/usr/bin/ss-monitor" ]; then
+		ss_process_script_count "$ss_count_pattern"
+		return $?
+	fi
 	if ss_pattern_pid_output=$(pgrep -f "$ss_count_pattern" 2>/dev/null); then ss_pattern_pid_status=0; else ss_pattern_pid_status=$?; fi
 	case "$ss_pattern_pid_status" in
 		0)
@@ -791,6 +809,40 @@ ss_process_identity_count() {
 		ss_count_status=$?
 	fi
 	case "$ss_count_status" in
+		1) printf '0\n'; return 0 ;;
+		*) return 2 ;;
+	esac
+}
+
+# Count only the exact monitored shell script, not any command line
+# that happens to mention its path in a later argument.
+ss_process_script_count() {
+	[ "$#" -eq 1 ] || return 2
+	local ss_script_count_target="$1"
+	local ss_script_count_snapshot
+	local ss_script_count_status
+	local ss_script_count_value
+
+	[ "$ss_script_count_target" = "/usr/bin/ss-monitor" ] || return 2
+	if ss_script_count_snapshot=$(ss_process_identity_snapshot script "$ss_script_count_target"); then
+		if ss_script_count_value=$(printf '%s\n' "$ss_script_count_snapshot" | awk '
+			NF == 2 && $1 ~ /^[1-9][0-9]*$/ && $2 ~ /^[0-9]+$/ {
+				count++
+			}
+			END { print count + 0 }
+		'); then
+			case "$ss_script_count_value" in
+				''|*[!0-9]*) return 2 ;;
+			esac
+			printf '%s\n' "$ss_script_count_value"
+			return 0
+		else
+			return 2
+		fi
+	else
+		ss_script_count_status=$?
+	fi
+	case "$ss_script_count_status" in
 		1) printf '0\n'; return 0 ;;
 		*) return 2 ;;
 	esac
