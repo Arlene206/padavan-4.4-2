@@ -1,3 +1,14 @@
+## 2026-12-24 — USB printer lifecycle transaction and firmware snapshot lock
+
+- Added a stable USB printer lifecycle lock and held it across the complete public stop/start/restart/hotplug transaction. This addresses the check-then-start race and prevents a late stop from terminating a daemon started by another concurrent caller.
+- Lock safety checks include no-follow open, regular-file/owner/link-count/permission validation, bounded contention wait and bounded EINTR retry. The lock inode is deliberately not unlinked.
+- Added a fork-based host regression for lock contention, release/reacquire, invalid paths/descriptors, symlink/hardlink rejection, unsafe permissions and interrupted lock retries; USB workflow compiles it with warnings-as-errors and ASan/UBSan.
+- Added p910nd executable-bound process preflight with bounded retry for transient UNKNOWN/EAGAIN; existing process suppresses duplicate launch, confirmed ABSENT permits launch, permanent errors fail closed.
+- Firmware-update printer snapshot/restore now uses one exported group-presence helper holding the same lifecycle lock over the full group scan, preventing a mixed snapshot during concurrent hotplug.
+- Updated USB, process-lifecycle, storage-hotplug and firmware-update source checkers/workflows as caller structure changed. Historical checker failures were fixed in follow-up atomic commits; never treat old-SHA PASS as current-SHA PASS.
+- Main implementation commits include `50e913e8110ba307c96381ae575f8c92df0e7821`, `2da42709dc85c287de7262df099d528442c43e5d`, `f4d9ffa69956e6bb8ea914dd40427f99458fee97`, `58f2e635fca11114380c0b914dbae426cc2cebad`, `9d667ca67ca8c92c23c697b6415206773cbbf84d`, `fcaf7108f4cda05078294f5f69f1948337e270c6`, `3cabc1d79c2983ac9f8cc0c919aebcbcfed42694`.
+- Next source slice: audit `K95aria2` and `K95transmission` for a single service lock that spans process checks and start/stop operations, using the actual shared helper contract.
+
 ## 2026-12-24 — Additional process-inventory readiness and storage daemon startup confirmation
 
 - Extended the EAGAIN-only, bounded post-launch identity retry behavior to PPTP, PPPD, xl2tpd and udhcpc. Added caller-level source assertions and deterministic EAGAIN-to-RUNNING / bounded-exhaustion regressions where the component policy exposes a fake callback seam.

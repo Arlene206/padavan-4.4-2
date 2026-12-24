@@ -1,32 +1,43 @@
 # SESSION HANDOFF — Padavan 4.4 maintenance
 Updated: 2026-12-24
 
-## Latest checkpoint — USB printer startup status-policy integration
+## Latest checkpoint — 2026-12-24
 
-- Main at checkpoint entry: `dcd13f027fad5125a10c22395183f7914eb68c8a`.
-- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read only; not modified).
-- Latest task commit in this session: `238b5ca8edd09bf270e6f1ef8f820ef91eaa67be` — `fix(usb): use shared printer startup status policy`.
-- The USB printer startup path now maps `PROCESS_PRESENCE_START_NEW/NOTIFY/ABORT` through `process_presence_start_status_for_action()`. It preserves the shared policy's errno/EIO behavior for ABORT and returns the shared status for NOTIFY, rather than duplicating a hard-coded EIO/zero mapping. The NEW launch path and bounded transient-EAGAIN preflight remain unchanged.
-- This closes the storage-hotplug source-contract mismatch identified on the prior USB printer startup slice. The shared status-policy regression already exercises NEW launch-status passthrough, NOTIFY success, ABORT errno preservation, zero/negative errno fallback, and invalid action handling.
-- Exact push Actions for task SHA `238b5ca8edd09bf270e6f1ef8f820ef91eaa67be` at handoff creation:
-  - XY-C1 Firmware Validation: in_progress (run 51635132348)
-  - MiniUPnP SSDP M-SEARCH header bounds regression: completed/success (run 51635132417)
-  - MiniUPnP UDP datagram receive framing regression: completed/success (run 51635132530)
-  - AI handoff documentation contract: completed/cancelled (run 51635132396)
-  - NVRAM transaction boundary audit: in_progress (run 51635132340)
-  - USB modem WDM/NDIS physical identity stability: completed/failure (run 51635132414)
-  - Service lifecycle ESRCH race regression: completed/success (run 51635132404)
-  - 802.1x event-loop, descriptor and RADIUS safety: completed/success (run 51635132483)
-  - MiniUPnP NFQUEUE SSDP packet framing regression: completed/success (run 51635132354)
-  - MiniUPnP select descriptor bounds regression: completed/success (run 51635132362)
-  - MiniUPnP network and lease text input safety: completed/success (run 51635132397)
-  - AP/router mode checked-consumer regression: completed/success (run 51635132475)
-  - Process inventory and lifecycle fail-closed regression: in_progress (run 51635132482)
-  - Process lifecycle inventory - 238b5ca8edd09bf270e6f1ef8f820ef91eaa67be: completed/success (run 51635132364)
-  - HTTPD Authentication and Security Regression: completed/success (run 51635132357)
-  - MiniUPnP options parser whitespace and pointer safety: completed/success (run 51635132448)
-  - USB storage hotplug stability regression: completed/failure (run 51635132431)
-- Do not infer router/hardware validation from host regressions. No physical-router L4 claim is made.
+- 本次接力文档以 `main` 的父提交 `0294eaafd9d8b39c9160771cac662800068200eb` 为基准；完成文档原子提交后，下一会话必须重新读取 live `main`，不能假设此 SHA 仍是分支头。
+- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`。本轮不移动备份分支。
+- 最近 main 提交：
+- `0294eaafd9d8b39c9160771cac662800068200eb` — test(optware): initialize process state before setup fault
+- `295e64d03abb3bc5a1be7370e9697bfc14250b60` — test(optware): write readiness calls as separate records
+- `f8e0cbe7fd57458c9d7c6c792fff2a7530a13449` — fix(optware): require daemon readiness after launch
+- `249157c133022701b4390860197e5dacf67053ee` — fix(optware): abort daemon start when storage setup fails
+- `ba596d35edfea96d4509246c67cd4ab52dbf45f6` — fix(optware): capture launch errors under errexit
+- `19746db8ce1304bb2256b1b443067d4e80be7ea0` — test(optware): fix launcher call trace newline
+- 本轮已完成的关键源码切片：
+  - p910nd 启动前采用可执行文件身份约束的进程存在性预检，并对瞬态 UNKNOWN/EAGAIN 作有界重试。
+  - USB 打印服务的 stop/start/restart/hotplug 以稳定锁覆盖完整事务，防止双启动及迟到 stop 杀掉刚启动的进程；锁拒绝符号链接、硬链接及不安全权限，锁竞争和 EINTR 有界。
+  - 固件更新快照/恢复使用同一打印机生命周期锁保护完整 daemon group scan，避免并发 hotplug 造成混合快照。
+  - iNICd 启动对瞬态进程清单 EAGAIN 做有界重试；非 ABSENT 或非法状态 fail-closed。
+  - Samba 重试耗尽回归修正为只计算实际发生的两次间隔等待。
+  - 多轮更新了 process-lifecycle、USB、storage-hotplug、firmware-update 静态调用链检查及 C 回归。
+- 相关实现提交：`50e913e8110ba307c96381ae575f8c92df0e7821`、`2da42709dc85c287de7262df099d528442c43e5d`、`f4d9ffa69956e6bb8ea914dd40427f99458fee97`、`58f2e635fca11114380c0b914dbae426cc2cebad`、`9d667ca67ca8c92c23c697b6415206773cbbf84d`、`fcaf7108f4cda05078294f5f69f1948337e270c6`、`3cabc1d79c2983ac9f8cc0c919aebcbcfed42694`、`a761ef9b62807879198bcc237d3b8a45d5000131`、`195c8a53fdf26d6a4cd857da354869151ebcf18c`、`87efada8ae7801d72239cf491fef4fcdac082f27`。
+- 上述历史提交中的 CI 有多次 checker-contract 失败，已做针对性修复；不能把父 SHA 的 PASS 直接移植为当前 SHA 的 PASS。当前基准 SHA 的 Actions：
+- Process inventory and lifecycle fail-closed regression — run 51640823503: in_progress。
+- XY-C1 Firmware Validation — run 51640823743: in_progress。
+- Process lifecycle inventory - 0294eaafd9d8b39c9160771cac662800068200eb — run 51640823585: completed/success。
+- 验证等级边界：host C regression/static checker PASS 不等于完整固件构建 PASS。只有当前准确 SHA 的 XY-C1 Build、TRX 生成及 artifact 检查全部通过，才可记 L3；L4 必须有真实支持硬件验证。
+
+## First task for the next GPT
+
+1. 首先读取 live `main`，确认是否仍是本 checkpoint 的基准 SHA；若已变化，读取新增 commits 并只审计新增范围。
+2. 查询 live SHA 的 Actions，优先处理 USB 打印锁、固件更新打印机组快照、storage hotplug、process lifecycle、process inventory 和 XY-C1 的失败/取消/排队状态。FAIL 必须读取对应 job log；PENDING 时推进独立源码任务，不干等。
+3. 检查 Optware `K95aria2` 和 `K95transmission`：确认 start/stop 的进程存在性判断和动作是否由同一命名锁覆盖；准确核对共享 `process_lifecycle.sh` 当前 API，再决定复用或扩展，不要臆造函数名。
+4. 继续跟踪 XY-C1 Build/TRX/artifact。未完整通过不得标记 L3；无实机验证不得标记 L4。
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; the document edit is conditional.
+
+每个逻辑任务提交后准确记录提交 SHA、测试命令/结果和对应 SHA 的 Actions 状态。不得将 queued、cancelled、父提交 PASS 或静态分析结果写成当前提交 PASS。
 
 ## First task for the next session
 
@@ -174,49 +185,27 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`.
-- Current `main` before this docs refresh: `3a8b9456c2c2b8b6656c29cc0697b71b20c141e5`.
-- Current production radio fix is in `3a8b945`; source file `net_wifi.c`, policy header, C regression, and wireless Actions contract were committed atomically.
-- Exact focused wireless regression `51617546363` passed. Current-main initial CI wave had ten passes; NVRAM boundary audit `51617546304` and process lifecycle `51617546336` also passed after the first snapshot.
-- Exact current-source XY-C1 build `51617546235` and DBDC builds `51617546326` are pending. Current-source L3 has not been claimed.
-- Earlier DHCPv6 callback fencing source `6a752f5` has a separately verified XY-C1 L3 TRX; details above.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Source/test/workflow changes used complete Git trees and atomic commits, then non-force expected-SHA ref advancement. No force push and no backup mutation.
+- Checkpoint parent SHA: `0294eaafd9d8b39c9160771cac662800068200eb`.
+- Frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Main includes executable-bound process checks, bounded transient inventory retry, the USB printer lifecycle transaction lock, and lock-protected printer group snapshot/restore.
+- Re-read the live main SHA before every write. Rotator may advance the branch during this session.
 
 ## Active task
 
-The manual radio OFF/NVRAM failure slice is implemented and its exact focused host regression passes. Do not reopen it absent new evidence.
-
-- Defect fixed: an unreadable `radio_x` value no longer prevents an explicit OFF or a toggle that resolves to OFF after a checked runtime-power snapshot. ON remains rejected when authorization cannot be read.
-- C policy regression and source-contract workflow passed on exact source SHA `3a8b9456c2c2b8b6656c29cc0697b71b20c141e5`.
-- Do not treat the prior DHCPv6 XY-C1 result as L3 for this source. Current-source XY-C1 build `51617546235` and DBDC cross-build `51617546326` must be inspected to completion; verify any TRX and artifact before recording L3.
-- Continue independent work while builds are pending. Avoid repeating completed DHCPv6 fencing, Aria2 identity, RC notification queue, or radio OFF slices absent new evidence.
+The next source review is Optware service lifecycle serialization in `K95aria2` and `K95transmission`. Confirm exact shared helper API and test coverage before changing scripts. In parallel, repair any concrete current-SHA CI failure and keep checking XY-C1 artifacts.
 
 ## Verification boundary
 
-For production source SHA `3a8b9456c2c2b8b6656c29cc0697b71b20c141e5`:
-
-- Wireless radio state `51617546363`: **PASS**; job `159544957342`; step 6 compiled and verified radio-state policy regressions, and the test program printed `Wireless radio and interface lifecycle policies: PASS`.
-- AP/router mode `51617546514`, wireless restart marker `51617546275`, iNIC signal lifecycle `51617546307`, workflow-size guard `51617546419`, USB modem identity `51617546319`, AI handoff `51617546394`, watchdog signal lifecycle `51617546377`, Process inventory `51617546284`, and HTTPD security `51617546282`: **PASS**.
-- NVRAM transaction boundary audit `51617546304` and broader Process lifecycle regression `51617546336`: **PASS**.
-- XY-C1 `51617546235`: **PENDING**, job `159544956311`, last seen `Build XY-C1` step 55.
-- DBDC `51617546326`: **PENDING**, jobs `159544956895` and `159544957294`, last seen in `Cross-build firmware`.
-- No failed workflow was observed on this SHA at the last exact-head query. No current-source TRX/artifact L3 and no physical L4 result are claimed.
-- DHCPv6 source `6a752f5` prior L3 TRX/artifact is verified separately, not to be conflated with current SHA.
-- Backup remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+Host-side policy C tests and static caller checks are useful but do not replace a full firmware build. Mark L3 only after the exact current SHA passes Build, TRX generation, and artifact validation. Mark L4 only after supported physical hardware is tested.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and frozen backup once. Confirm main contains this handoff update and backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Poll exact-current-source XY-C1 run `51617546235` and DBDC run `51617546326`; inspect failed logs or verify TRX/artifact output if they complete. While they are pending, continue one independent source task from the roadmap rather than waiting. Do not repeat the completed radio OFF or DHCPv6 fencing slices.
+Fetch current `refs/heads/main`, then list Actions runs for that exact SHA. Inspect failures and cancellations in USB printer, process lifecycle, storage hotplug, firmware-update snapshot, process inventory and XY-C1. Read failing job logs before editing. Continue independent tasks while jobs are pending.
 
 ## Commit and verification discipline
 
-- For each logical task, create all blobs, one complete Git tree, and one commit whose sole parent is the observed main SHA. Update main with `force:false` and `expected_sha=<observed parent>`.
-- If the expected-SHA lease fails, inspect the new head and reconcile. Never force-push; keep the frozen backup read-only.
-- Regression tests must be deterministic and compiled in the project's supported GNU89 mode where relevant. Report only tests and Actions actually observed.
-- Keep `dev_log.md` newest-first with 20–119 dated root entries; archive the oldest 100 before adding entry 120.
-- Before context exhaustion, inspect live refs and exact-head Actions, update this handoff only when its first action or material facts changed, and leave one accurate first action for the next GPT.
+For each logical fix, fetch all current source/test/workflow files, create all changed blobs, create one complete tree against the exact parent, create one atomic commit, re-read main, then update with `force=false` and `expected_sha`. Never force-push or publish partial per-file commits.
 
-# Cross-session execution mandate
+## Cross-session execution mandate
 
-Continue the same repository development across GPT conversations. Complete source fixes with regression coverage and exact-SHA Actions checks. Use one atomic main commit per logical task; no half-written multi-file commits, no force-push, no PR detours. Before context exhaustion, verify the refs, CI state and next concrete action. Do not ask the user what to do next.
+Restore this checkpoint once at session start. Preserve completed work and avoid repeating audits. Continue implementation, regression testing and exact-SHA CI verification. Refresh this handoff and the dated dev log before ending a substantial session.
