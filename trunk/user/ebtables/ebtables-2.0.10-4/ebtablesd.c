@@ -28,6 +28,7 @@
 #include <fcntl.h>
 #include <errno.h>
 #include "include/ebtables_u.h"
+#include "ebtablesd_start_policy.h"
 
 #define OPT_KERNELDATA	0x800 /* Also defined in ebtables.c */
 
@@ -59,17 +60,10 @@ int main(int argc_, char *argv_[])
 	args[1] = mkdir_option;
 	args[2] = mkdir_dir;
 	args[3] = NULL;
-	switch (fork()) {
-	case 0:
-		execvp(args[0], args);
-
-		/* Not usually reached */
-		exit(0);
-	case -1:
-		return -1;
-
-	default: /* Parent */
-		wait(NULL);
+	if (ebtablesd_prepare_pipe_directory(args, waitpid) != 0) {
+		perror("mkdir -p " EBTD_PIPE_DIR);
+		ret = -1;
+		goto do_exit;
 	}
 
 	if (mkfifo(EBTD_PIPE, 0600) < 0 && errno != EEXIST) {
@@ -370,5 +364,5 @@ write_msg:
 do_exit:
 	unlink(EBTD_PIPE);
 	
-	return 0;
+	return ret;
 }

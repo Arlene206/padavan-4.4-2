@@ -95,7 +95,7 @@ ebtables: $(OBJECTS) ebtables-standalone.o libebtc.so
 ebtablesu: ebtablesu.c
 	$(CC) $(CFLAGS) $(PROGSPECSD) $< -o $@
 
-ebtablesd.o: ebtablesd.c include/ebtables_u.h
+ebtablesd.o: ebtablesd.c include/ebtables_u.h ebtablesd_start_policy.h ebtables_wait_policy.h
 	$(CC) $(CFLAGS) $(PROGSPECSD) -c $< -o $@  -I$(KERNEL_INCLUDES)
 
 ebtablesd: $(OBJECTS) ebtablesd.o libebtc.so

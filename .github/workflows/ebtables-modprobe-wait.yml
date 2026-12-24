@@ -14,6 +14,9 @@ on:
       - "trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtables_static_failure.sh"
       - "trunk/user/ebtables/ebtables-2.0.10-4/ebtables_wait_policy.h"
       - "trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtables_wait_policy.c"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/ebtablesd.c"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/ebtablesd_start_policy.h"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtablesd_start_policy.c"
   pull_request:
     branches: [main]
     paths:
@@ -27,6 +30,9 @@ on:
       - "trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtables_static_failure.sh"
       - "trunk/user/ebtables/ebtables-2.0.10-4/ebtables_wait_policy.h"
       - "trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtables_wait_policy.c"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/ebtablesd.c"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/ebtablesd_start_policy.h"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtablesd_start_policy.c"
 
 permissions:
   contents: read
@@ -48,6 +54,19 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
         run: "$RUNNER_TEMP/ebtables-wait-policy"
+      - name: Compile ebtablesd pipe-directory lifecycle regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtablesd_start_policy.c \
+            -o "$RUNNER_TEMP/ebtablesd-start-policy"
+      - name: Exercise exact mkdir child, exec failure and child ownership
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/ebtablesd-start-policy"
+      - name: Compile production ebtablesd startup object
+        run: make -C trunk/user/ebtables/ebtables-2.0.10-4 ebtablesd.o
       - name: Compile and run Ethernet address conversion regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

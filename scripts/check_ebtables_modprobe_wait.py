@@ -8,8 +8,12 @@ BASE = ROOT / "trunk/user/ebtables/ebtables-2.0.10-4"
 source = (BASE / "libebtc.c").read_text(encoding="utf-8")
 policy = (BASE / "ebtables_wait_policy.h").read_text(encoding="utf-8")
 test = (BASE / "tests/ebtables_wait_policy.c").read_text(encoding="utf-8")
+daemon = (BASE / "ebtablesd.c").read_text(encoding="utf-8")
+daemon_policy = (BASE / "ebtablesd_start_policy.h").read_text(encoding="utf-8")
+daemon_test = (BASE / "tests/ebtablesd_start_policy.c").read_text(encoding="utf-8")
 makefile = (BASE / "Makefile").read_text(encoding="utf-8")
 static_failure_test = (BASE / "tests/ebtables_static_failure.sh").read_text(encoding="utf-8")
+workflow_text = (ROOT / ".github/workflows/ebtables-modprobe-wait.yml").read_text(encoding="utf-8")
 
 body = source.split("int ebtables_insmod(const char *modname)", 1)[1].split(
     "\n}\n", 1
@@ -64,5 +68,33 @@ for marker in (
     "test_invalid_inputs_fail_closed",
 ):
     assert marker in test
+
+
+daemon_main = daemon.split("int main(", 1)[1]
+assert '#include "ebtablesd_start_policy.h"' in daemon
+assert "ebtablesd_prepare_pipe_directory(args, waitpid)" in daemon_main
+assert "wait(NULL)" not in daemon_main
+assert "exit(0);" not in daemon_main
+assert "return ret;" in daemon_main
+assert "ret = -1;" in daemon_main
+assert "_exit(127);" in daemon_policy
+assert "ebtables_wait_for_child(child, &child_status, waitpid_fn)" in daemon_policy
+assert "wait(NULL)" not in daemon_policy
+for marker in (
+    "test_exact_mkdir_child_and_unrelated_child_are_not_confused",
+    "test_exec_failure_is_not_reported_as_success_or_normal_child_exit",
+    "test_nonzero_and_signal_terminated_children_fail",
+    "test_invalid_arguments_fail_closed",
+):
+    assert marker in daemon_test
+assert "Compile ebtablesd pipe-directory lifecycle regression" in workflow_text
+assert "ebtablesd-start-policy" in workflow_text
+for watched_path in (
+    "trunk/user/ebtables/ebtables-2.0.10-4/ebtablesd.c",
+    "trunk/user/ebtables/ebtables-2.0.10-4/ebtablesd_start_policy.h",
+    "trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtablesd_start_policy.c",
+):
+    assert push_filters.count(watched_path) == 1
+    assert pr_filters.count(watched_path) == 1
 
 print("ebtables exact-child modprobe wait source contract: PASS")
