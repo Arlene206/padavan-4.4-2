@@ -109,6 +109,42 @@ process_pidfile_target_matches(pid_t expected_pid,
 }
 
 /*
+ * A complete no-match procfs scan is only a point-in-time observation. A new
+ * daemon can publish its PID file after the directory cursor passed its PID.
+ * Treat the process as ABSENT only if a second PID-file read still returns
+ * ENOENT; a newly published or unreadable file keeps the result UNKNOWN.
+ */
+static inline enum process_presence
+process_pidfile_missing_snapshot_result(enum process_presence inventory_state,
+                                        int inventory_error,
+                                        int recheck_result,
+                                        int recheck_error)
+{
+	if (inventory_state == PROCESS_PRESENCE_RUNNING) {
+		errno = EAGAIN;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (inventory_state == PROCESS_PRESENCE_UNKNOWN) {
+		errno = inventory_error > 0 ? inventory_error : EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (inventory_state != PROCESS_PRESENCE_ABSENT) {
+		errno = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (recheck_result == 0) {
+		errno = EAGAIN;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (recheck_result == -1 && recheck_error == ENOENT) {
+		errno = 0;
+		return PROCESS_PRESENCE_ABSENT;
+	}
+	errno = recheck_error > 0 ? recheck_error : EIO;
+	return PROCESS_PRESENCE_UNKNOWN;
+}
+
+/*
  * An ABSENT result from a procfs snapshot is conclusive only when a second
  * read still selects the exact PID-file generation that was scanned.
  */

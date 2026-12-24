@@ -485,6 +485,58 @@ test_process_pidfile_identity_signal_rejects_invalid_generation(void)
 }
 
 static void
+test_process_pidfile_missing_snapshot_revalidation(void)
+{
+	/* A no-match scan proves ABSENT only while the PID file stays missing. */
+	errno = EBUSY;
+	assert(process_pidfile_missing_snapshot_result(
+		       PROCESS_PRESENCE_ABSENT, 0, -1, ENOENT) ==
+	       PROCESS_PRESENCE_ABSENT);
+	assert(errno == 0);
+
+	/* A daemon can publish its authority file after procfs was enumerated. */
+	errno = 0;
+	assert(process_pidfile_missing_snapshot_result(
+		       PROCESS_PRESENCE_ABSENT, 0, 0, 0) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EAGAIN);
+
+	/* An unreadable/replaced authority is not equivalent to a missing file. */
+	errno = 0;
+	assert(process_pidfile_missing_snapshot_result(
+		       PROCESS_PRESENCE_ABSENT, 0, -1, EACCES) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EACCES);
+	errno = 0;
+	assert(process_pidfile_missing_snapshot_result(
+		       PROCESS_PRESENCE_ABSENT, 0, -1, 0) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EIO);
+
+	/* A matching process or an incomplete scan remains UNKNOWN. */
+	errno = 0;
+	assert(process_pidfile_missing_snapshot_result(
+		       PROCESS_PRESENCE_RUNNING, 0, -2, 0) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EAGAIN);
+	errno = 0;
+	assert(process_pidfile_missing_snapshot_result(
+		       PROCESS_PRESENCE_UNKNOWN, EACCES, -2, 0) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EACCES);
+	errno = 0;
+	assert(process_pidfile_missing_snapshot_result(
+		       PROCESS_PRESENCE_UNKNOWN, 0, -2, 0) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EIO);
+	errno = 0;
+	assert(process_pidfile_missing_snapshot_result(
+		       (enum process_presence)7, 0, -1, ENOENT) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EIO);
+}
+
+static void
 test_process_pidfile_missing_file_requires_inventory(const char *argv0)
 {
 	char missing_path[] = "/tmp/process-pidfile-missing.XXXXXX";
@@ -544,6 +596,7 @@ int main(int argc, char **argv)
 	test_process_pidfile_fd_path_rejects_real_replacement();
 	test_process_pidfile_stale_snapshot_result();
 	test_process_pidfile_path_revalidation();
+	test_process_pidfile_missing_snapshot_revalidation();
 	assert(argc > 0 && argv != NULL && argv[0] != NULL);
 	test_process_pidfile_missing_file_requires_inventory(argv[0]);
 	test_process_pidfile_identity_signal_rejects_invalid_generation();

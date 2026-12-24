@@ -1181,10 +1181,21 @@ jobs:
           assert "fd = open(path," not in record
           assert "test_process_io_open_retry_policy" in regression
           assert "PROCESS_IO_MAX_INTERRUPTS + 1U" in regression
+          pidfile_header = Path("trunk/user/shared/src/process_pidfile.h").read_text()
           assert "state = process_inventory_scan(process_name, &snapshot);" in pidfile
-          assert "if (state == PROCESS_PRESENCE_RUNNING)" in pidfile
-          assert "saved_errno = EAGAIN;" in pidfile
+          assert "process_pidfile_missing_snapshot_result(" in pidfile
+          assert "process_pidfile_missing_snapshot_result(" in pidfile_header
+          identity = pidfile[pidfile.index("process_pidfile_read_identity("):]
+          scan = identity.index("state = process_inventory_scan(process_name, &snapshot);")
+          recheck = identity.index("process_pidfile_read(\\n\\t\\t\\t\\tpath, &pid, &start_time);", scan)
+          decision = identity.index("process_pidfile_missing_snapshot_result(", scan)
+          assert scan < recheck < decision
+          assert "inventory_state == PROCESS_PRESENCE_RUNNING" in pidfile_header
+          assert "inventory_state == PROCESS_PRESENCE_UNKNOWN" in pidfile_header
+          assert "recheck_result == 0" in pidfile_header
+          assert "recheck_result == -1 && recheck_error == ENOENT" in pidfile_header
           assert "test_process_pidfile_missing_file_requires_inventory" in regression
+          assert "test_process_pidfile_missing_snapshot_revalidation" in regression
 
           print("shared PID identity open EINTR and missing-authority contract: PASS")
           PY

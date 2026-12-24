@@ -263,22 +263,28 @@ process_pidfile_read_identity(const char *path, const char *process_name,
 
 		/*
 		 * A missing authority file does not prove that its daemon exited.
-		 * Confirm absence with a complete procfs inventory; a surviving
-		 * same-name process is ambiguous without the PID-file generation.
+		 * Scan procfs, then re-read the pathname after a no-match result:
+		 * the directory walk may have passed a PID before that daemon
+		 * published its file.
 		 */
 		state = process_inventory_scan(process_name, &snapshot);
+		saved_errno = snapshot.error;
 		if (state == PROCESS_PRESENCE_ABSENT) {
-			process_snapshot_release(&snapshot);
-			errno = 0;
-			return PROCESS_PRESENCE_ABSENT;
+			int recheck_result;
+			int recheck_error = 0;
+
+			recheck_result = process_pidfile_read(
+				path, &pid, &start_time);
+			if (recheck_result != 0)
+				recheck_error = errno > 0 ? errno : EIO;
+			state = process_pidfile_missing_snapshot_result(
+				state, saved_errno, recheck_result, recheck_error);
+		} else {
+			state = process_pidfile_missing_snapshot_result(
+				state, saved_errno, -2, 0);
 		}
-		if (state == PROCESS_PRESENCE_RUNNING)
-			saved_errno = EAGAIN;
-		else
-			saved_errno = snapshot.error > 0 ? snapshot.error : EIO;
 		process_snapshot_release(&snapshot);
-		errno = saved_errno;
-		return PROCESS_PRESENCE_UNKNOWN;
+		return state;
 	}
 	state = process_inventory_scan(process_name, &snapshot);
 	if (state == PROCESS_PRESENCE_UNKNOWN) {
