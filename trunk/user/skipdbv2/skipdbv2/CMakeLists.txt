@@ -452,6 +452,17 @@ if(SKIPDB_BUILD_TESTS)
         ${PROJECT_SOURCE_DIR}/tests/skipd_pidfile_cleanup.c)
     add_test(NAME skipd_pidfile_cleanup_test COMMAND skipd_pidfile_cleanup_test)
 
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+        ADD_EXECUTABLE(skipd_daemonize_runtime_test
+            ${PROJECT_SOURCE_DIR}/tests/daemonize_runtime.c
+            ${PROJECT_SOURCE_DIR}/mgr/daemonize.c)
+        SET_TARGET_PROPERTIES(skipd_daemonize_runtime_test PROPERTIES
+            LINK_FLAGS "-Wl,--wrap=setsid -Wl,--wrap=chdir")
+        add_test(NAME skipd_daemonize_runtime_test
+            COMMAND skipd_daemonize_runtime_test)
+        set_tests_properties(skipd_daemonize_runtime_test PROPERTIES TIMEOUT 10)
+    endif()
+
     ADD_EXECUTABLE(skipd_daemonize_ready_policy_test
         ${PROJECT_SOURCE_DIR}/tests/daemonize_ready_policy.c)
     add_test(NAME skipd_daemonize_ready_policy_test

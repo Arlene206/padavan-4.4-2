@@ -8,6 +8,7 @@ daemon = (MGR / "daemonize.c").read_text(encoding="utf-8")
 main = (MGR / "skipd.c").read_text(encoding="utf-8")
 policy = (MGR / "daemonize_ready_policy.h").read_text(encoding="utf-8")
 test = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/daemonize_ready_policy.c").read_text(encoding="utf-8")
+test_runtime = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/daemonize_runtime.c").read_text(encoding="utf-8")
 cmake = (ROOT / "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt").read_text(encoding="utf-8")
 
 assert "socketpair(AF_UNIX, SOCK_STREAM, 0, handshake)" in daemon
@@ -64,6 +65,17 @@ for marker in (
 ):
     assert marker in test
 assert "skipd_daemonize_ready_policy_test" in cmake
+assert "skipd_daemonize_runtime_test" in cmake
+assert "tests/daemonize_runtime.c" in cmake
+assert "--wrap=setsid -Wl,--wrap=chdir" in cmake
+for marker in (
+    "run_child_setup_failure(1)",
+    "run_child_setup_failure(2)",
+    "run_pidfile_publication_failure()",
+    "skipd_daemonize(path)",
+    "skipd_daemonize_ready(path)",
+):
+    assert marker in test_runtime
 cmake_lower = cmake.lower()
 ready_test_option = cmake_lower.find(
     'option(skipdb_build_tests "build skipdb regression tests" off)'
