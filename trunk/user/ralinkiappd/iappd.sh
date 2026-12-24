@@ -238,6 +238,7 @@ iappd_process_identity() {
   shift 19
   proc_start=$1
   case "$proc_start" in ''|*[!0-9]*) return 2 ;; esac
+  case "$proc_start" in *[!0]*) ;; *) return 2 ;; esac
 
   [ -L "$proc_dir/exe" ] || return 2
   if proc_exe=$(readlink "$proc_dir/exe" 2>/dev/null); then
@@ -278,6 +279,7 @@ iappd_process_identity() {
   shift 19
   proc_recheck_start=$1
   case "$proc_recheck_start" in ''|*[!0-9]*) return 2 ;; esac
+  case "$proc_recheck_start" in *[!0]*) ;; *) return 2 ;; esac
   [ "$proc_recheck_start" = "$proc_start" ] || return 1
 
   printf '%s\n' "$proc_recheck_start"

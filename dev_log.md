@@ -1,3 +1,11 @@
+## 2026-12-24 — Reject zero Ralink IAPP start-time tokens
+
+- Align IAPP's generation token with the shared process PID-file and LPRng identity policies: an all-zero `/proc/<pid>/stat` start-time value is not a usable process-generation token. The parser previously accepted it as numeric, leaving a sentinel value that cannot safely distinguish PID reuse.
+- Reject all-zero start-time strings on both the initial and post-executable stat reads. Add a start/stop regression requiring UNKNOWN and zero launches/signals for a process record whose field 22 is zero.
+- Parent main `9c08d7076dbb26ce4af672d6c79a6697fa5aee65`; rerun exact-SHA IAPP lifecycle and process-lifecycle checks.
+
+---
+
 ## 2026-12-24 — Cover IAPP stop-side malformed identity rechecks
 
 - Extend the Ralink IAPP regression beyond startup classification: mutate the stat state token or PID prefix from the readlink hook during a stop operation, then require UNKNOWN and verify that no signal command is emitted. This exercises the fail-closed stop path directly rather than relying only on its shared identity helper's startup caller.

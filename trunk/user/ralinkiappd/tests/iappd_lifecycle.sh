@@ -514,6 +514,16 @@ rc=$(capture_status run stop); status "$rc" 2
 ! grep -q "^signal " "$COMMAND_LOG" || fail "stop signalled after mismatched PID recheck"
 unset IAPPD_TEST_INVALID_PID_DURING_EXE_LOOKUP
 
+# A zero start-time sentinel cannot bind a process generation.
+reset
+mkdir -p "$PROC_ROOT/123"
+printf '%s\\n' '123 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 0' > "$PROC_ROOT/123/stat"
+ln -s /sbin/ralinkiappd "$PROC_ROOT/123/exe"
+rc=$(capture_status run start); status "$rc" 2
+rc=$(capture_status run stop); status "$rc" 2
+! grep -q "^ralinkiappd " "$COMMAND_LOG" || fail "started with a zero proc start-time token"
+! grep -q "^signal " "$COMMAND_LOG" || fail "signalled a process with a zero proc start-time token"
+
 # Zombies are not live service instances and must not suppress a fresh launch.
 reset
 mkdir -p "$PROC_ROOT/123"
