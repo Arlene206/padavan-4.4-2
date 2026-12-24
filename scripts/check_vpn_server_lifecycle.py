@@ -2751,7 +2751,7 @@ require(wan_pppd_compact.index("if(launch_status!=0)") <
         "WAN PPP readiness must run only after the launcher succeeds")
 require('"%sppp-%s.pid"' in pppd_main and
         "write_link_pidfile_record(path, (pid_t)pid, link_ifname)" in pppd_main and
-        "process_pidfile_parse_link_record(buffer, used, &pid, &start_time)" in process_pidfile,
+        "process_pidfile_parse_link_record(buffer, used, pid, start_time)" in process_pidfile,
         "checked WAN link PID path must match pppd's linkname record format")
 require("PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in pppd_start_policy and
         "process_presence_start_retryable_unknown(" in pppd_start_policy and
