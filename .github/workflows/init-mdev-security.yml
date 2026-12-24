@@ -454,6 +454,14 @@ jobs:
           retry_policy = body(console_policy, "pid1_console_retry_delay_seconds(void)")
           assert "return PID1_CONSOLE_RETRY_DELAY_SECONDS;" in retry_policy
           assert "PID1_CONSOLE_RETRY_FAST_EXIT_SECONDS" not in console_policy
+          console_open = body(init, "init_console(int create_session)")
+          console_open_policy = body(console_policy, "pid1_console_result_from_open(int console_open_status, int fallback_open_status)")
+          assert "console_open_status = errno > 0 ? errno : EIO;" in console_open
+          assert "fallback_open_status = errno > 0 ? errno : EIO;" in console_open
+          assert "pid1_console_result_from_open(console_open_status" in console_open
+          assert "return console_open_status;" in console_open_policy
+          assert "test_console_open_failure_is_not_hidden_by_dev_null_fallback" in console_test
+          assert "test_console_open_failure_is_not_hidden_by_dev_null_fallback();" in console_test
           assert "pid1_console_retry_delay_seconds() == 1U" in console_test
           assert "pid1_console_retry_should_wait(1U, 1) == 0" in console_test
           assert "pid1_console_retry_should_wait(1U, 0) == 1" in console_test

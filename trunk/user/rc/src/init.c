@@ -239,6 +239,8 @@ init_console(int create_session)
 	int fd;
 	int ret = 0;
 	int console_available = 1;
+	int console_open_status = 0;
+	int fallback_open_status = 0;
 	int attach_status;
 	int terminal_status;
 
@@ -259,14 +261,24 @@ init_console(int create_session)
 
 	/* Reopen console */
 	if ((fd = open(_PATH_CONSOLE, O_RDWR)) < 0) {
-		ret = errno ? errno : EIO;
+		console_open_status = errno > 0 ? errno : EIO;
 		console_available = 0;
 		perror(_PATH_CONSOLE);
 		if ((fd = open("/dev/null", O_RDWR)) < 0) {
+			fallback_open_status = errno > 0 ? errno : EIO;
 			perror("/dev/null");
-			return errno ? errno : EIO;
+			return pid1_console_result_from_open(console_open_status,
+						     fallback_open_status);
 		}
 	}
+	/*
+	 * /dev/null keeps PID 1's stdio descriptors valid, but it is not a
+	 * controlling terminal. Propagate the original console-open failure so
+	 * init_main_loop disables recovery-shell respawns instead of execing an
+	 * invisible interactive shell whose stdin/stdout all point at /dev/null.
+	 */
+	ret = pid1_console_result_from_open(console_open_status,
+					    fallback_open_status);
 
 	attach_status = pid1_console_attach(
 		fd, getpgrp(), console_available, dup2,

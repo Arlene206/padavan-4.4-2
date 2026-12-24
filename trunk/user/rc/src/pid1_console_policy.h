@@ -59,6 +59,19 @@ pid1_console_configure(int fd, pid1_console_getattr_fn get_attributes,
 }
 
 
+/*
+ * A successful /dev/null fallback is not a successful console setup. Keep
+ * the primary terminal error visible to PID 1 so recovery shells are disabled;
+ * if even the stdio fallback cannot open, report that later fatal failure.
+ */
+static inline int
+pid1_console_result_from_open(int console_open_status, int fallback_open_status)
+{
+	if (fallback_open_status != 0)
+		return fallback_open_status;
+	return console_open_status;
+}
+
 typedef int (*pid1_console_dup_fn)(int, int);
 typedef int (*pid1_console_tty_ioctl_fn)(int, unsigned long, int);
 typedef int (*pid1_console_foreground_fn)(int, pid_t);

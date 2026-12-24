@@ -185,6 +185,15 @@ test_attach_requires_complete_standard_io_and_terminal_setup(void)
 }
 
 static void
+test_console_open_failure_is_not_hidden_by_dev_null_fallback(void)
+{
+	assert(pid1_console_result_from_open(0, 0) == 0);
+	assert(pid1_console_result_from_open(ENODEV, 0) == ENODEV);
+	assert(pid1_console_result_from_open(EACCES, 0) == EACCES);
+	assert(pid1_console_result_from_open(ENODEV, EIO) == EIO);
+}
+
+static void
 test_console_retry_throttles_every_child_exit(void)
 {
 	/* Shell duration is not observable from the pre-fork parent timestamp. */
@@ -205,6 +214,7 @@ int
 main(void)
 {
 	tcflag_t retained_flags;
+	test_console_open_failure_is_not_hidden_by_dev_null_fallback();
 	test_console_retry_throttles_every_child_exit();
 	test_console_retry_wait_stops_for_shutdown();
 
