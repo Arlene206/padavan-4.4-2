@@ -329,35 +329,7 @@ adbyby_test_add_process 2453 "$PROG_PATH/adbyby" 9945
 echo procfs-hidden > "$state_file"
 : > "$events_file"
 ADBYBY_TEST_KILL_MODE=procfs-hidden
-if adbyby_process_snapshot; then
-	printf 'ADBYBY_DEBUG process_snapshot=0 pids=%s ids=%s\n' "$adbyby_pids" "$adbyby_process_ids"
-else
-	adbyby_debug_rc=$?
-	printf 'ADBYBY_DEBUG process_snapshot=%s root=%s listing=%s\n' "$adbyby_debug_rc" "$ADBYBY_PROC_ROOT" "$(ls -1 "$ADBYBY_PROC_ROOT" 2>&1 | tr '\n' ' ')"
-	for adbyby_debug_dir in "$ADBYBY_PROC_ROOT"/[0-9]*; do
-		[ -d "$adbyby_debug_dir" ] || continue
-		adbyby_debug_pid=${adbyby_debug_dir##*/}
-		if adbyby_procfs_stat_is_adbyby "$adbyby_debug_pid" "$adbyby_debug_dir/stat"; then
-			adbyby_debug_stat_rc=0
-		else
-			adbyby_debug_stat_rc=$?
-		fi
-		if adbyby_process_identity "$adbyby_debug_pid"; then
-			adbyby_debug_identity="OK:$adbyby_identity_start"
-		else
-			adbyby_debug_identity="RC:$?"
-		fi
-		printf 'ADBYBY_DEBUG pid=%s stat_rc=%s identity=%s stat=%s\n' "$adbyby_debug_pid" "$adbyby_debug_stat_rc" "$adbyby_debug_identity" "$(cat "$adbyby_debug_dir/stat" 2>&1)"
-	done
-	if adbyby_procfs_process_snapshot; then
-		printf 'ADBYBY_DEBUG full_scan=0 ids=%s\n' "$adbyby_process_ids"
-	else
-		printf 'ADBYBY_DEBUG full_scan=%s\n' "$?"
-	fi
-fi
-logger() { printf 'ADBYBY_DEBUG logger=%s\n' "$*" ; }
 adbyby_close || fail "procfs-discovered Adbyby omitted by pidof was not stopped"
-logger() { :; }
 [ "$(event_count 'kill:-TERM 2453')" -eq 1 ] || fail "pidof-omitted daemon did not receive its identity-bound TERM"
 [ "$(event_count del_rule)" -eq 1 ] || fail "pidof-omitted daemon stop skipped firewall cleanup"
 [ "$(event_count del_dns)" -eq 1 ] || fail "pidof-omitted daemon stop skipped DNS cleanup"
@@ -409,6 +381,9 @@ assert_no_cleanup sleep-failure
 ADBYBY_TEST_SLEEP_MODE=ok
 
 # Multiple validated PIDs are signalled individually; killall stays unused.
+# The procfs-omission scenario above intentionally removed PID 456; recreate
+# its identity fixture before this independent multi-PID signal test.
+adbyby_test_add_process 456 "$PROG_PATH/adbyby" 1001
 echo running > "$state_file"
 ADBYBY_TEST_PID_OUTPUT='123 456'
 export ADBYBY_TEST_PID_OUTPUT
