@@ -1,3 +1,15 @@
+## 2026-12-23 — PCP PEER bidirectional FlowP teardown
+
+- Added an exact IPv4/TCP-or-UDP tuple-direction matcher for PCP PEER DSCP rules. Wildcards, address prefixes, port ranges, inverted matches and interface-qualified entries are excluded; identical endpoints map to both direction bits.
+- Added one-transaction mangle-table cleanup for both FlowP directions on PEER teardown. Candidate indexes are collected before mutation and removed in descending order; one commit publishes the complete cleanup.
+- Tightened PEER SNAT discovery to require the SNAT target, exact source/destination masks and ports, and the primary internal endpoint. The captured internal/peer address+port tuple now determines which DSCP rules can be removed.
+- Retained the existing compensating PEER SNAT restoration when DSCP cleanup fails, preserving the first cleanup errno.
+- Added pure tuple-direction regression tests, strengthened the peer-delete source contract, and tracked the policy header in the Linux Makefile dependency.
+- PCP_FLOWP remains disabled by default. Hardware/router runtime validation has not been performed; exact-SHA Actions will validate available compile and source regression paths.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Update PCP MAP PREFER_FAILURE source contract
 
 - The exact-HEAD Actions on `7f362acfa0e12ad6ac89b00b8fc925440c091e3f` showed both the configuration-publication and nft callback workflows failing at the same source assertion in `test_miniupnpd_pcp_map_nat_port.py`.

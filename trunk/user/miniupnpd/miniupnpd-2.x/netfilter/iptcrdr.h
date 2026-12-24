@@ -65,5 +65,9 @@ get_nat_redirect_rule(const char * nat_chain_name, const char * ifname, unsigned
 int
 list_redirect_rule(const char * ifname);
 
+int
+delete_peer_dscp_rules2(const char *iaddr, unsigned short iport,
+                        const char *rhost, unsigned short rport, int proto);
+
 #endif
 

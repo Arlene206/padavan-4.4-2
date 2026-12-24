@@ -760,6 +760,194 @@ insert_rule_and_commit(unsigned int index, const struct ipt_entry *entry,
 
 /* delete_redirect_and_filter_rules()
  */
+
+/*
+ * PEER teardown owns only DSCP entries for its exact IPv4/TCP-or-UDP tuple.
+ * Do not remove interface-qualified, inverted or broad firewall policy.
+ */
+static int
+miniupnpd_peer_dscp_rule_has_unrestricted_interfaces(const struct ipt_ip *ip)
+{
+ size_t i;
+
+ if (ip->flags != 0 || ip->invflags != 0)
+  return 0;
+ for (i = 0; i < sizeof(ip->iniface); i++) {
+  if (ip->iniface[i] != '\\0' || ip->outiface[i] != '\\0' ||
+      ip->iniface_mask[i] != '\\0' || ip->outiface_mask[i] != '\\0')
+   return 0;
+ }
+ return 1;
+}
+
+int
+delete_peer_dscp_rules2(const char *iaddr, unsigned short iport,
+                        const char *rhost, unsigned short rport, int proto)
+{
+ IPTC_HANDLE h;
+ const struct ipt_entry *e;
+ const struct ipt_entry_match *match;
+ const struct ipt_entry_target *target;
+ struct in_addr internal_address;
+ struct in_addr peer_address;
+ unsigned int index = 0;
+ unsigned int *indices = NULL;
+ unsigned int *new_indices;
+ size_t count = 0;
+ size_t capacity = 0;
+ size_t new_capacity;
+ size_t i;
+ unsigned short source_port_min;
+ unsigned short source_port_max;
+ unsigned short destination_port_min;
+ unsigned short destination_port_max;
+ int direction;
+ int saved_errno = 0;
+
+ if (!iaddr || !rhost || iport == 0 || rport == 0) {
+  errno = EINVAL;
+  return -1;
+ }
+ if (proto != IPPROTO_TCP && proto != IPPROTO_UDP) {
+  errno = EPROTONOSUPPORT;
+  return -1;
+ }
+ if (inet_pton(AF_INET, iaddr, &internal_address) != 1 ||
+     inet_pton(AF_INET, rhost, &peer_address) != 1) {
+  errno = EINVAL;
+  return -1;
+ }
+
+ errno = 0;
+ h = iptc_init("mangle");
+ if (!h) {
+  saved_errno = errno ? errno : EIO;
+  return miniupnpd_restore_errno_on_failure(-1, saved_errno);
+ }
+
+ /* When FlowP is disabled there may be no miniupnpd mangle chain at all. */
+ errno = 0;
+ if (!iptc_is_chain(miniupnpd_nat_chain, h))
+  goto cleanup;
+
+#ifdef IPTABLES_143
+ for (e = iptc_first_rule(miniupnpd_nat_chain, h);
+      e;
+      e = iptc_next_rule(e, h), index++)
+#else
+ for (e = iptc_first_rule(miniupnpd_nat_chain, &h);
+      e;
+      e = iptc_next_rule(e, &h), index++)
+#endif
+ {
+  if (e->ip.proto != proto ||
+      !miniupnpd_peer_dscp_rule_has_unrestricted_interfaces(&e->ip))
+   continue;
+
+  match = (const struct ipt_entry_match *)&e->elems;
+  if (proto == IPPROTO_TCP) {
+   const struct ipt_tcp *info;
+
+   if (strncmp(match->u.user.name, "tcp",
+               IPT_FUNCTION_MAXNAMELEN) != 0)
+    continue;
+   info = (const struct ipt_tcp *)match->data;
+   if (info->flags != 0 || info->invflags != 0)
+    continue;
+   source_port_min = info->spts[0];
+   source_port_max = info->spts[1];
+   destination_port_min = info->dpts[0];
+   destination_port_max = info->dpts[1];
+  } else {
+   const struct ipt_udp *info;
+
+   if (strncmp(match->u.user.name, "udp",
+               IPT_FUNCTION_MAXNAMELEN) != 0)
+    continue;
+   info = (const struct ipt_udp *)match->data;
+   if (info->invflags != 0)
+    continue;
+   source_port_min = info->spts[0];
+   source_port_max = info->spts[1];
+   destination_port_min = info->dpts[0];
+   destination_port_max = info->dpts[1];
+  }
+
+  target = (const struct ipt_entry_target *)
+           ((const char *)e + e->target_offset);
+  if (strncmp(target->u.user.name, "DSCP",
+              IPT_FUNCTION_MAXNAMELEN) != 0 ||
+      target->u.target_size <
+       IPT_ALIGN(sizeof(struct ipt_entry_target)) +
+       IPT_ALIGN(sizeof(struct xt_DSCP_info)))
+   continue;
+
+  direction = miniupnpd_peer_dscp_tuple_direction(
+       e->ip.src.s_addr, e->ip.smsk.s_addr,
+       e->ip.dst.s_addr, e->ip.dmsk.s_addr,
+       source_port_min, source_port_max,
+       destination_port_min, destination_port_max,
+       internal_address.s_addr, iport, peer_address.s_addr, rport);
+  if (direction == 0)
+   continue;
+
+  if (count == capacity) {
+   if (capacity > (size_t)-1 / 2) {
+    saved_errno = ENOMEM;
+    goto cleanup;
+   }
+   new_capacity = capacity == 0 ? 8 : capacity * 2;
+   if (new_capacity > (size_t)-1 / sizeof(*indices)) {
+    saved_errno = ENOMEM;
+    goto cleanup;
+   }
+   new_indices = realloc(indices, new_capacity * sizeof(*indices));
+   if (!new_indices) {
+    saved_errno = errno ? errno : ENOMEM;
+    goto cleanup;
+   }
+   indices = new_indices;
+   capacity = new_capacity;
+  }
+  indices[count++] = index;
+ }
+
+ /* Delete highest indexes first; one commit publishes the complete cleanup. */
+ for (i = count; i > 0; i--) {
+  unsigned int delete_index = indices[i - 1];
+#ifdef IPTABLES_143
+  if (!iptc_delete_num_entry(miniupnpd_nat_chain, delete_index, h))
+#else
+  if (!iptc_delete_num_entry(miniupnpd_nat_chain, delete_index, &h))
+#endif
+  {
+   saved_errno = errno ? errno : EIO;
+   break;
+  }
+ }
+
+ if (saved_errno == 0 && count > 0) {
+#ifdef IPTABLES_143
+  if (!iptc_commit(h))
+#else
+  if (!iptc_commit(&h))
+#endif
+   saved_errno = errno ? errno : EIO;
+ }
+
+cleanup:
+ if (h)
+#ifdef IPTABLES_143
+  iptc_free(h);
+#else
+  iptc_free(&h);
+#endif
+ free(indices);
+ if (saved_errno != 0)
+  return miniupnpd_restore_errno_on_failure(-1, saved_errno);
+ return 0;
+}
+
 int
 delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primary_removed)
 {
@@ -792,6 +980,13 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primar
 	const struct ipt_entry_match *match;
 	unsigned short iport = 0;
 	uint32_t iaddr = 0;
+	struct in_addr peer_internal_address;
+	struct in_addr peer_remote_address;
+	unsigned short peer_internal_port = 0;
+	unsigned short peer_remote_port = 0;
+	char peer_internal_ip[INET_ADDRSTRLEN] = "";
+	char peer_remote_ip[INET_ADDRSTRLEN] = "";
+	int peer_tuple_valid = 0;
 
 	if (primary_removed)
 		*primary_removed = 0;
@@ -1004,29 +1199,51 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primar
 					if(proto==e->ip.proto)
 					{
 						target = (void *)e + e->target_offset;
+						if (strncmp(target->u.user.name, "SNAT",
+						            IPT_FUNCTION_MAXNAMELEN) != 0)
+							continue;
 						mr = (const struct ip_nat_multi_range *)&target->data[0];
 						syslog(LOG_DEBUG, "postrouting rule #%u: %s %s %hu",
 						       i, target->u.user.name, inet_ntoa(e->ip.src), ntohs(mr->range[0].min.all));
-						/* target->u.user.name SNAT / MASQUERADE */
-						if (eport != ntohs(mr->range[0].min.all)) {
+						if (eport != ntohs(mr->range[0].min.all))
 							continue;
-						}
-						iaddr = e->ip.src.s_addr;
+						if (e->ip.src.s_addr != iaddr ||
+						    e->ip.smsk.s_addr != INADDR_NONE ||
+						    e->ip.dmsk.s_addr != INADDR_NONE ||
+						    e->ip.flags != 0 || e->ip.invflags != 0)
+							continue;
 						match = (const struct ipt_entry_match *)&e->elems;
-						/* get_tcp_match/get_udp_match put the internal endpoint in spts[0]. */
-						if(0 == strncmp(match->u.user.name, "tcp", IPT_FUNCTION_MAXNAMELEN))
+						if (0 == strncmp(match->u.user.name, "tcp", IPT_FUNCTION_MAXNAMELEN))
 						{
-							const struct ipt_tcp * info;
+							const struct ipt_tcp *info;
 							info = (const struct ipt_tcp *)match->data;
-							iport = info->spts[0];
+							if (info->flags != 0 || info->invflags != 0 ||
+							    info->spts[0] != info->spts[1] ||
+							    info->dpts[0] != info->dpts[1])
+								continue;
+							peer_internal_port = info->spts[0];
+							peer_remote_port = info->dpts[0];
+						}
+						else if (0 == strncmp(match->u.user.name, "udp", IPT_FUNCTION_MAXNAMELEN))
+						{
+							const struct ipt_udp *info;
+							info = (const struct ipt_udp *)match->data;
+							if (info->invflags != 0 ||
+							    info->spts[0] != info->spts[1] ||
+							    info->dpts[0] != info->dpts[1])
+								continue;
+							peer_internal_port = info->spts[0];
+							peer_remote_port = info->dpts[0];
 						}
 						else
-						{
-							const struct ipt_udp * info;
-							info = (const struct ipt_udp *)match->data;
-							iport = info->spts[0];
-						}
-		
+							continue;
+						if (!miniupnpd_peer_internal_port_matches(peer_internal_port, iport) ||
+						    peer_internal_port == 0 || peer_remote_port == 0 ||
+						    e->ip.dst.s_addr == INADDR_ANY)
+							continue;
+						peer_internal_address.s_addr = e->ip.src.s_addr;
+						peer_remote_address.s_addr = e->ip.dst.s_addr;
+						peer_tuple_valid = 1;
 						peer_index = i;
 						peer_entry_len = sizeof(struct ipt_entry) +
 						                 match->u.match_size + target->u.target_size;
@@ -1064,71 +1281,35 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primar
 		#else
 				iptc_free(&h);
 		#endif
-			/*delete DSCP rule*/
-			if(peer_rule_found && r2 == 0)
-			{
-				h = iptc_init("mangle");
-				if(h)
-				{
-					i = 0;
-					index = -1;
-				/* we must find the right index for the filter rule */
-		#ifdef IPTABLES_143
-				for(e = iptc_first_rule(miniupnpd_nat_chain, h);
-				    e;
-					e = iptc_next_rule(e, h), i++)
-		#else
-				for(e = iptc_first_rule(miniupnpd_nat_chain, &h);
-				    e;
-					e = iptc_next_rule(e, &h), i++)
-		#endif
-				{
-					if(proto==e->ip.proto)
-					{
-						match = (const struct ipt_entry_match *)&e->elems;
-						/*syslog(LOG_DEBUG, "filter rule #%u: %s %s",
-						       i, match->u.user.name, inet_ntoa(e->ip.dst));*/
-						if(0 == strncmp(match->u.user.name, "tcp", IPT_FUNCTION_MAXNAMELEN))
-						{
-							const struct ipt_tcp * info;
-							info = (const struct ipt_tcp *)match->data;
-							if (!miniupnpd_peer_internal_port_matches(info->spts[0], iport))
-								continue;
-						}
-						else
-						{
-							const struct ipt_udp * info;
-							info = (const struct ipt_udp *)match->data;
-							if (!miniupnpd_peer_internal_port_matches(info->spts[0], iport))
-								continue;
-						}
-						if(iaddr != e->ip.src.s_addr)
-							continue;
-						index = i;
-						syslog(LOG_INFO, "Trying to delete dscp rule at index %u", index);
-						r2 = delete_rule_and_commit(index, h, miniupnpd_nat_chain, "delete_dscp_rule");
-						h = NULL;
-						break;
-					}
-				}
-				if (h)
-				#ifdef IPTABLES_143
-					iptc_free(h);
-				#else
-					iptc_free(&h);
-				#endif
-				}
-				else
-				{
-					secondary_failure_errno = miniupnpd_record_first_failure_errno(secondary_failure_errno, errno);
-					syslog(LOG_ERR, "%s() : iptc_init(mangle) failed : %s",
-					       "delete_redirect_and_filter_rules", iptc_strerror(secondary_failure_errno));
-					errno = secondary_failure_errno;
+			/* Delete both exact FlowP directions before publishing peer teardown. */
+			if (peer_rule_found && r2 == 0) {
+				if (!peer_tuple_valid) {
+					errno = EPROTO;
 					r2 = -1;
+				} else if (!inet_ntop(AF_INET, &peer_internal_address,
+				                     peer_internal_ip, sizeof(peer_internal_ip)) ||
+				           !inet_ntop(AF_INET, &peer_remote_address,
+				                      peer_remote_ip, sizeof(peer_remote_ip))) {
+					if (errno == 0)
+						errno = EIO;
+					r2 = -1;
+				} else {
+					r2 = delete_peer_dscp_rules2(peer_internal_ip,
+					                             peer_internal_port,
+					                             peer_remote_ip,
+					                             peer_remote_port, proto);
+				}
+				if (r2 != 0) {
+					secondary_failure_errno = miniupnpd_record_first_failure_errno(
+						secondary_failure_errno, errno);
+					syslog(LOG_ERR,
+					       "failed to remove PEER DSCP tuple %s:%hu <-> %s:%hu: %s",
+					       peer_internal_ip, peer_internal_port,
+					       peer_remote_ip, peer_remote_port,
+					       iptc_strerror(secondary_failure_errno));
+					errno = secondary_failure_errno;
 				}
 			}
-		
-		
 			if (miniupnpd_peer_delete_rollback_required(peer_delete_status, r2)) {
 				failure_errno = errno ? errno : EIO;
 				rollback_status = insert_rule_and_commit(
