@@ -79,6 +79,7 @@ wait = start.index('service_start_probe_wait("telnetd", PROCESS_PRESENCE_START_I
 assert launch_reset < launch < launch_capture < launch_log < launch_recovery < wait
 assert "rc_service_start_failure_errno(start_status, errno)" in start
 assert "process_presence_start_postcondition(start_status, process_state)" in start
+assert "process_presence_start_retryable_unknown(process_state, failure_errno)" in start
 timeout = start.index("failure_errno = ETIMEDOUT;")
 timeout_log = start.index("telnetd daemon did not remain running after launch", timeout)
 timeout_recovery = start.index(

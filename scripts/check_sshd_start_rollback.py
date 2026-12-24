@@ -61,6 +61,7 @@ assert 'service_names[0] = "dropbear"' in stop
 assert 'service_names[1] = "sshd"' in stop
 assert "sshd_process_states_read" in start_mode
 assert "sshd_start_already_satisfied" in start_mode
+assert "process_presence_start_retryable_unknown(state, start_errno)" in start_mode
 assert "other_state == PROCESS_PRESENCE_ABSENT" in start_mode
 assert "test_process_name_selection_follows_enabled_mode" in test
 assert "test_start_is_idempotent_only_for_selected_backend" in test

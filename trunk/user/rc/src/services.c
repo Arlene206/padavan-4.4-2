@@ -412,11 +412,13 @@ start_syslogd_unlocked(void)
 			return remote_config_status;
 		}
 		if (process_state == PROCESS_PRESENCE_UNKNOWN) {
-			errno = scan_error > 0 ? scan_error : EIO;
-			logmessage(LOGNAME, "cannot verify syslogd startup (scan_error=%d)",
-				   errno);
-			start_errno = errno;
-			return optional_daemon_rollback_failed_start("syslogd", -1, start_errno);
+			start_errno = scan_error > 0 ? scan_error : EIO;
+			if (!process_presence_start_retryable_unknown(process_state, start_errno)) {
+				errno = start_errno;
+				logmessage(LOGNAME, "cannot verify syslogd startup (scan_error=%d)",
+					   start_errno);
+				return optional_daemon_rollback_failed_start("syslogd", -1, start_errno);
+			}
 		}
 		if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
 			start_status = service_start_probe_wait("syslogd", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
@@ -475,14 +477,16 @@ start_klogd_unlocked(void)
 		if (process_presence_start_postcondition(start_status, process_state) == 0)
 			return 0;
 		if (process_state == PROCESS_PRESENCE_UNKNOWN) {
-			errno = scan_error > 0 ? scan_error : EIO;
-			logmessage(LOGNAME, "cannot verify klogd startup (scan_error=%d)",
-				   errno);
-			start_errno = errno;
-			if (already_running)
-				return start_errno;
-			return optional_daemon_rollback_failed_start(
-				"klogd", -1, start_errno);
+			start_errno = scan_error > 0 ? scan_error : EIO;
+			if (!process_presence_start_retryable_unknown(process_state, start_errno)) {
+				errno = start_errno;
+				logmessage(LOGNAME, "cannot verify klogd startup (scan_error=%d)",
+					   start_errno);
+				if (already_running)
+					return start_errno;
+				return optional_daemon_rollback_failed_start(
+					"klogd", -1, start_errno);
+			}
 		}
 		if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
 			start_status = service_start_probe_wait("klogd", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
@@ -1381,11 +1385,13 @@ start_telnetd_unlocked(void)
 			return 0;
 		if (process_state == PROCESS_PRESENCE_UNKNOWN) {
 			failure_errno = scan_error > 0 ? scan_error : EIO;
-			errno = failure_errno;
-			logmessage(LOGNAME, "cannot verify telnetd startup (scan_error=%d)",
-				   failure_errno);
-			errno = failure_errno;
-			return telnetd_start_failure_recover(-1, failure_errno, "process inventory");
+			if (!process_presence_start_retryable_unknown(process_state, failure_errno)) {
+				errno = failure_errno;
+				logmessage(LOGNAME, "cannot verify telnetd startup (scan_error=%d)",
+					   failure_errno);
+				errno = failure_errno;
+				return telnetd_start_failure_recover(-1, failure_errno, "process inventory");
+			}
 		}
 		if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
 			start_status = service_start_probe_wait("telnetd", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
@@ -1731,10 +1737,13 @@ start_sshd_with_mode(int sshd_mode)
 		state = sshd_process_states_read(&scan_error, &dropbear_state,
 						 &openssh_state);
 		if (state == PROCESS_PRESENCE_UNKNOWN) {
-			errno = scan_error > 0 ? scan_error : EIO;
-			logmessage(LOGNAME, "cannot verify SSH startup (scan_error=%d)",
-				   errno);
-			return sshd_start_failure_recover(-1, "process inventory");
+			start_errno = scan_error > 0 ? scan_error : EIO;
+			if (!process_presence_start_retryable_unknown(state, start_errno)) {
+				errno = start_errno;
+				logmessage(LOGNAME, "cannot verify SSH startup (scan_error=%d)",
+					   start_errno);
+				return sshd_start_failure_recover(-1, "process inventory");
+			}
 		}
 		if (sshd_mode == 1) {
 			target_state = dropbear_state;
@@ -3824,11 +3833,13 @@ start_skipdbv2(void)
 			return 0;
 		if (process_state == PROCESS_PRESENCE_UNKNOWN) {
 			launch_errno = scan_error > 0 ? scan_error : EIO;
-			errno = launch_errno;
-			logmessage(LOGNAME,
-				   "SkipDBv2 startup inventory unknown (errno=%d)", launch_errno);
-			return optional_daemon_rollback_failed_start(
-				"skipd", -1, launch_errno);
+			if (!process_presence_start_retryable_unknown(process_state, launch_errno)) {
+				errno = launch_errno;
+				logmessage(LOGNAME,
+					   "SkipDBv2 startup inventory unknown (errno=%d)", launch_errno);
+				return optional_daemon_rollback_failed_start(
+					"skipd", -1, launch_errno);
+			}
 		}
 		if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
 			launch_status = service_start_probe_wait(

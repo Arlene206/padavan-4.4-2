@@ -1488,6 +1488,7 @@ assert klogd_start.index("service_start_probe_wait(") < klogd_start.index("optio
 assert "existing klogd did not remain running during readiness probe" in klogd_start
 assert "if (already_running)" in klogd_start
 assert "process_presence_start_postcondition(start_status, process_state)" in klogd_start
+assert "process_presence_start_retryable_unknown(process_state, start_errno)" in klogd_start
 assert "return 0;" not in klogd_start[:klogd_start.index("service_start_probe_wait(")]
 
 logger_policy = (root / "trunk/user/rc/src/logger_start_policy.h").read_text()
@@ -1509,6 +1510,7 @@ assert syslogd_start.index("nvram_transaction_end(&log_transaction);") < syslogd
 assert "if (remote_config_status != 0)" in syslogd_start
 assert "log_ipaddr[0] = '\\0';" in syslogd_start
 assert "return remote_config_status;" in syslogd_start
+assert "process_presence_start_retryable_unknown(process_state, start_errno)" in syslogd_start
 assert syslogd_start.index("process_presence_start_postcondition") < syslogd_start.index("return remote_config_status;")
 assert 'nvram_safe_get("log_ipaddr")' not in syslogd_start
 assert 'nvram_safe_get_int("log_port"' not in syslogd_start
@@ -3186,8 +3188,8 @@ assert "process_presence_start_postcondition" in telnetd_start
 assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in telnetd_start
 assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in telnetd_start
 assert 'optional_daemon_presence("telnetd", &scan_error)' in telnetd_start
-assert "process_state == PROCESS_PRESENCE_UNKNOWN" in telnetd_start
-assert "errno = scan_error > 0 ? scan_error : EIO;" in telnetd_start
+assert "process_presence_start_retryable_unknown(process_state, failure_errno)" in telnetd_start
+assert "failure_errno = scan_error > 0 ? scan_error : EIO;" in telnetd_start
 assert "errno = ETIMEDOUT;" in telnetd_start
 telnetd_launch = telnetd_start.index('start_status = eval("telnetd");')
 telnetd_initial_wait = telnetd_start.index('service_start_probe_wait("telnetd", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);', telnetd_launch)

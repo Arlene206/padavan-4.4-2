@@ -10,6 +10,8 @@ policy = (MGR / "daemonize_ready_policy.h").read_text(encoding="utf-8")
 test = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/daemonize_ready_policy.c").read_text(encoding="utf-8")
 test_runtime = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/daemonize_runtime.c").read_text(encoding="utf-8")
 cmake = (ROOT / "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt").read_text(encoding="utf-8")
+services = (ROOT / "trunk/user/rc/src/services.c").read_text(encoding="utf-8")
+skipdb_start = services.split("int\nstart_skipdbv2(void)", 1)[1].split("\n}", 1)[0]
 
 assert "socketpair(AF_UNIX, SOCK_STREAM, 0, handshake)" in daemon
 assert "skipd_daemon_receive_message(handshake[0]" in daemon
@@ -48,6 +50,8 @@ explicit_rejection = ready_function.split(
 assert "skipd_pidfile_remove_if_owned(path, getpid())" in receive_failure
 assert "skipd_pidfile_remove_if_owned(path, getpid())" not in explicit_rejection
 assert "skipd_daemonize_ready(server->pid_path)" in main
+assert "process_presence_start_retryable_unknown(process_state, launch_errno)" in skipdb_start
+assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in skipdb_start
 child_fail = daemon.split(
     "skipd_daemon_child_fail(int fd,", 1
 )[1].split("static int\nskipd_same_pidfile", 1)[0]
