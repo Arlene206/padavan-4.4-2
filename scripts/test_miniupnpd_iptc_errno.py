@@ -581,11 +581,15 @@ int main(void)
      * peer SNAT entries. PEER enumeration indexes only exact SNAT mappings.
      */
     reset_indexed_mocks();
-    mock_rule_count = 2;
+    mock_rule_count = 3;
     set_peer_rule(0, 45678, 8080, 443, IPPROTO_TCP);
     strcpy(((struct ipt_entry_target *)mock_rules[0].target_storage)->u.user.name,
            "MASQUERADE");
     set_peer_rule(1, 45679, 8081, 8443, IPPROTO_TCP);
+    /* A broad SNAT source/destination must not be mistaken for a PEER. */
+    mock_rules[1].ip.smsk.s_addr = 0;
+    mock_rules[1].ip.dmsk.s_addr = 0;
+    set_peer_rule(2, 45680, 8082, 8444, IPPROTO_TCP);
     errno = 0;
     result = get_peer_rule_by_index(0, NULL, &external_port,
                                     internal_address, sizeof(internal_address),
@@ -594,9 +598,9 @@ int main(void)
                                     remote_host, sizeof(remote_host),
                                     &remote_port, &timestamp, NULL, NULL, &peer_key);
     assert(result == 0);
-    assert(external_port == 45679 && internal_port == 8081);
-    assert(remote_port == 8443 && protocol == IPPROTO_TCP);
-    assert(mock_first_calls == 1 && mock_next_calls == 1);
+    assert(external_port == 45680 && internal_port == 8082);
+    assert(remote_port == 8444 && protocol == IPPROTO_TCP);
+    assert(mock_first_calls == 1 && mock_next_calls == 2);
     assert(mock_free_calls == 1);
 
     /* Found PEER entries preserve the translated tuple and endpoint fields. */

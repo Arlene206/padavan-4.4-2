@@ -120,6 +120,8 @@ assert "delete_peer_redirect_rule_ex(&peer_key)" in ipt_clear
 ipt_get = function_body(ipt, "get_peer_rule_by_index")
 assert "miniupnpd_peer_rule_is_exact_snat(" in ipt_get
 assert 'target->u.user.name, "SNAT"' in ipt_get
+assert "e->ip.smsk.s_addr != INADDR_NONE" in ipt_get
+assert "e->ip.dmsk.s_addr != INADDR_NONE" in ipt_get
 assert "peer_index++;" in ipt_get
 assert "if (peer_index == index)" in ipt_get
 assert "IPPROTO_TCP" in ipt_get and "IPPROTO_UDP" in ipt_get
