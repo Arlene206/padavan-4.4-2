@@ -361,6 +361,16 @@ LAUNCHER
                 fail "Aria2 retained the static admin/admin RPC credentials"
             fi
 
+            # Simulate a power loss after the token link was published but
+            # before its staging file was removed. Also leave a stale config
+            # staging symlink. The next start must unlink both safely.
+            secret_stage="$DIR_CONF/.aria2.rpc-secret.$rpc_secret_value"
+            config_stage="$DIR_CONF/.aria2.conf.$rpc_secret_value"
+            printf '%s\\n' 'stale-secret-stage' > "$secret_stage"
+            rpc_config_stage_target="$tmp/aria2-config-stage-target"
+            printf '%s\\n' 'do-not-overwrite' > "$rpc_config_stage_target"
+            ln -s "$rpc_config_stage_target" "$config_stage"
+
             # Migrate stock credentials left by older Optware installs and
             # reuse the durable token instead of rotating it on each start.
             cp "$PL_START_CALLS" "$tmp/aria2-launches-before-rpc-migration"
@@ -376,6 +386,12 @@ CONF
             func_start >/dev/null || fail "Aria2 did not migrate legacy admin/admin RPC config"
             [ "$(cat "$rpc_secret")" = "$rpc_secret_value" ] ||
                 fail "Aria2 changed the stored token during legacy migration"
+            [ ! -e "$secret_stage" ] && [ ! -L "$secret_stage" ] ||
+                fail "Aria2 left a stale RPC secret staging file"
+            [ ! -e "$config_stage" ] && [ ! -L "$config_stage" ] ||
+                fail "Aria2 left a stale RPC config staging file"
+            [ "$(cat "$rpc_config_stage_target")" = "do-not-overwrite" ] ||
+                fail "Aria2 modified a stale config staging symlink target"
             grep -Fqx "rpc-secret=$rpc_secret_value" "$DIR_CONF/aria2.conf" ||
                 fail "Aria2 migration did not publish its stored token"
             if grep -Fqx 'rpc-user=admin' "$DIR_CONF/aria2.conf" || grep -Fqx 'rpc-passwd=admin' "$DIR_CONF/aria2.conf"; then

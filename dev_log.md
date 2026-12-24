@@ -1,3 +1,12 @@
+## 2026-12-25 05:42 CST (UTC+8) — Recover stale Aria2 RPC staging files after interruption
+
+- Base SHA: `523a89b5d4d0f9d930ffffed29456b1ecdf972a3`; atomic source + regression update.
+- The token and migrated config are staged in same-directory files using noclobber and then linked/renamed. A power loss after token publication but before temporary unlink could leave the token stage file. On the next boot, the durable token is reused, so the same deterministic stage name would collide with `set -C`; a stale config stage could similarly prevent authentication migration forever.
+- The RPC helper now removes those two private stage names after validating the durable token and before re-staging. The config directory is already checked as a real directory and restricted to mode 0700; cleanup unlinks a stale symlink itself rather than following its target.
+- Added regression setup with a stale regular secret stage and a stale config-stage symlink to an outside marker. Legacy credential migration must recover, remove both stage entries, preserve the marker target and reuse the original token.
+- Validation: the previous `523a89b` exact-head process lifecycle and XY-C1 jobs were still pending at the last poll; this follow-up needs a new exact-SHA run. No local shell execution or target-device test is claimed.
+- Next: inspect exact-head process lifecycle/XY-C1 runs; on a passing head continue the P1 configuration and daemon lifecycle audit.
+
 ## 2026-12-25 05:39 CST (UTC+8) — Complete Aria2 RPC migration regression and stabilize Optware fixtures
 
 - Base SHA: `0d1f29a44cef37b9220fb001b4ceb0aeec4077ac`; rebuild the shared test file from its clean pre-RPC-test version to discard the incomplete duplicate tail from the previous generated edit.
