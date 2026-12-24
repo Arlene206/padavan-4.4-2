@@ -1,3 +1,11 @@
+## 2026-12-24 — Repair ebtables static build failure propagation
+
+- The ebtables `static` Make recipe previously allowed Make to consume shell status variables: the compiler status assignment expanded into the prerequisite list and the final exit expression lost its leading dollar sign. The recipe now uses the escaped shell references and restores generated source files before returning the original compiler status.
+- The failure-injection regression now removes a stale `static` executable copied from the preceding successful build; it then verifies the fake compiler's exit 37 propagates, no output is left, and temporary source transformations are fully rolled back.
+- The source checker pins the escaped Make references. Commits: `f44c76cf944b2c7c318579e8fac11c35d36e7c7a`, `19636331d60abe548077a903f77303803028ede0`, `b3bda8b34c7a2677e582296e8ef16e03f77c7ddb`, `f3fa0d1958f64dc9cf1b4e00ee983469e3c96c57`.
+- Exact-SHA ebtables regression `51586920188` and HTTPD security regression `51586920172` passed on `f3fa0d1958f64dc9cf1b4e00ee983469e3c96c57`. Process inventory and XY-C1 host validation passed on preceding SHA `b3bda8b34c7a2677e582296e8ef16e03f77c7ddb`.
+- Intermediate ebtables failures on earlier exact SHAs were diagnosed and resolved by the subsequent commits above. No firmware artifact or hardware-router test is claimed.
+
 ## 2026-12-24 — Complete SkipDBv2 daemon startup rollback and child-reap hardening
 
 - The installed SkipDBv2 `skipd` daemon now gates parent success and normal child operation on a socketpair readiness/ACK handshake. Session creation, working-directory and stdio setup, plus `ev_loop_fork()`, finish before readiness is sent; the parent validates and durably publishes the child PID file before acknowledging.
