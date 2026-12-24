@@ -1,3 +1,11 @@
+## 2026-12-23 — Make the FlowP update policy header self-contained
+
+- The atomic MiniUPnP configuration regression exposed that `iptcrdr_update_policy.h` declares `uint16_t`/`uint32_t` parameters without including their defining header; production included it transitively, but its standalone regression did not.
+- Added the direct `<stdint.h>` dependency so both the header and its host test compile independently.
+- Exact-SHA CI for the correction is pending.
+
+---
+
 ## 2026-12-23 — Remove duplicate pre-rollback FlowP install path
 
 - The restored PCP PEER baseline still contained its original uncompensated FlowP add block. Removed that duplicate so the per-request compensated block is the only FlowP installer.

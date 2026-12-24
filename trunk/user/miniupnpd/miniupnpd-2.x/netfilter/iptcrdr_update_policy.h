@@ -1,6 +1,8 @@
 #ifndef MINIUPNPD_IPTCRDR_UPDATE_POLICY_H
 #define MINIUPNPD_IPTCRDR_UPDATE_POLICY_H
 
+#include <stdint.h>
+
 /* Undo a completed first-table write when the second-table write fails. */
 static inline int
 miniupnpd_portmapping_rollback_required(int first_status, int second_status)
