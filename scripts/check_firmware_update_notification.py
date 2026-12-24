@@ -394,6 +394,20 @@ assert "APP_WIREGUARD" in cflags
 frp_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
 assert frp_order.index("FIRMWARE_UPDATE_SERVICE_FRP") < frp_order.index("FIRMWARE_UPDATE_SERVICE_TTYD")
 assert "test_frp_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+usb_source = (RC_DIR / "services_usb.c").read_text()
+usb_presence = block(usb_source, "usb_printer_daemon_presence_status(")
+assert "usb_printer_daemon_scan(" in usb_presence
+assert "PROCESS_PRESENCE_RUNNING" in usb_presence
+assert "PROCESS_PRESENCE_ABSENT" in usb_presence
+assert "scan_error" in usb_presence
+assert "usb_printer_daemon_presence_status" in rc_header
+usb_printer_snapshot = block(rc_source, "firmware_update_snapshot_usb_printer_service(")
+usb_printer_restore = block(rc_source, "firmware_update_restore_usb_printer_service(")
+for printer_state_check in (usb_printer_snapshot, usb_printer_restore):
+    assert "usb_printer_daemon_presence_status(" in printer_state_check
+    assert "process_inventory_scan(" not in printer_state_check
+    assert "PROCESS_PRESENCE_UNKNOWN" in printer_state_check
+
 iptv_snapshot = block(rc_source, "firmware_update_snapshot_iptv_service(")
 assert all('"' + name + '"' in iptv_snapshot for name in (
     "igmpproxy", "udpxy", "msd_lite", "xupnpd"

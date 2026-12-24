@@ -1849,23 +1849,20 @@ firmware_update_snapshot_usb_printer_service(
 	};
 	enum process_presence members[
 		sizeof(process_names) / sizeof(process_names[0])];
-	struct process_snapshot process;
 	enum process_presence presence;
 	size_t i;
-	int scan_error, record_status;
+	int daemon_running, presence_status, scan_error, record_status;
 
 	if (!snapshot) {
 		errno = EINVAL;
 		return -1;
 	}
 	for (i = 0; i < sizeof(process_names) / sizeof(process_names[0]); i++) {
-		memset(&process, 0, sizeof(process));
-		members[i] = process_inventory_scan(process_names[i], &process);
-		scan_error = process.error;
-		process_snapshot_release(&process);
-		if (members[i] == PROCESS_PRESENCE_UNKNOWN) {
-			if (scan_error <= 0)
-				scan_error = EIO;
+		presence_status = usb_printer_daemon_presence_status(
+			process_names[i], &daemon_running);
+		if (presence_status != 0) {
+			members[i] = PROCESS_PRESENCE_UNKNOWN;
+			scan_error = presence_status;
 			(void)firmware_update_service_snapshot_record(
 				snapshot, FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
 				PROCESS_PRESENCE_UNKNOWN);
@@ -1875,6 +1872,8 @@ firmware_update_snapshot_usb_printer_service(
 				   process_names[i], scan_error);
 			return -1;
 		}
+		members[i] = daemon_running ?
+			PROCESS_PRESENCE_RUNNING : PROCESS_PRESENCE_ABSENT;
 	}
 	presence = firmware_update_service_group_snapshot_presence(
 		members, sizeof(members) / sizeof(members[0]));
@@ -2619,13 +2618,13 @@ firmware_update_restore_usb_printer_service(
 		"p910nd", "p9100d", "p9101d", "p9102d", "p9103d",
 		"p9104d", "p9105d", "p9106d", "p9107d", "p9108d", "p9109d"
 	};
-	struct process_snapshot process;
 	enum process_presence members[
 		sizeof(process_names) / sizeof(process_names[0])];
 	enum process_presence device_presence, daemon_presence;
 	char dev_lp[16];
 	size_t i;
-	int device_exists, device_status, scan_error = 0, restore_status;
+	int daemon_running, device_exists, device_status;
+	int presence_status, scan_error = 0, restore_status;
 #endif
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
@@ -2666,14 +2665,14 @@ firmware_update_restore_usb_printer_service(
 		for (i = 0; i < sizeof(members) / sizeof(members[0]); i++)
 			members[i] = PROCESS_PRESENCE_UNKNOWN;
 		for (i = 0; i < sizeof(process_names) / sizeof(process_names[0]); i++) {
-			memset(&process, 0, sizeof(process));
-			members[i] = process_inventory_scan(process_names[i], &process);
-			if (members[i] == PROCESS_PRESENCE_UNKNOWN) {
-				scan_error = process.error > 0 ? process.error : EIO;
-				process_snapshot_release(&process);
+			presence_status = usb_printer_daemon_presence_status(
+				process_names[i], &daemon_running);
+			if (presence_status != 0) {
+				scan_error = presence_status;
 				break;
 			}
-			process_snapshot_release(&process);
+			members[i] = daemon_running ?
+				PROCESS_PRESENCE_RUNNING : PROCESS_PRESENCE_ABSENT;
 		}
 		daemon_presence = firmware_update_service_group_snapshot_presence(
 			members, sizeof(members) / sizeof(members[0]));

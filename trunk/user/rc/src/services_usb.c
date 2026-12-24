@@ -320,6 +320,40 @@ usb_printer_daemon_scan(void *context, int *scan_error)
 	return presence;
 }
 
+/*
+ * Firmware-update snapshots are part of the same process-identity boundary as
+ * normal printer startup. Expose an errno-coded tri-state check so callers do
+ * not mistake a same-argv0 impostor for the ROMFS printer executable.
+ */
+int
+usb_printer_daemon_presence_status(const char *process_name, int *is_running)
+{
+	enum process_presence presence;
+	int scan_error = 0, status;
+
+	if (!is_running) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*is_running = 0;
+	presence = usb_printer_daemon_scan((void *)process_name, &scan_error);
+	if (presence == PROCESS_PRESENCE_UNKNOWN) {
+		status = scan_error > 0 ? scan_error :
+			(errno > 0 ? errno : EIO);
+		errno = status;
+		return status;
+	}
+	if (presence != PROCESS_PRESENCE_RUNNING &&
+	    presence != PROCESS_PRESENCE_ABSENT) {
+		errno = EIO;
+		return EIO;
+	}
+	*is_running = (presence == PROCESS_PRESENCE_RUNNING);
+	errno = 0;
+	return 0;
+}
+
+
 static int
 usb_printer_service_identity_matches(void *context,
 				     const struct process_identity *identity,
