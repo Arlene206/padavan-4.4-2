@@ -24,7 +24,6 @@ on:
       - "scripts/check_wan_dhcp_mtu_withdrawal.py"
       - "scripts/check_wan_dhcp_retry_intent.py"
       - "scripts/check_wan_dhcp_6rd_renew.py"
-      - "scripts/check_wan6_sixrd_relay.py"
       - "trunk/user/rc/src/wan6_sixrd_renew_policy.h"
       - "trunk/user/rc/src/tests/wan6_sixrd_renew_policy.c"
       - "trunk/user/rc/src/net_wan.c"
@@ -131,7 +130,6 @@ on:
       - "scripts/check_wan_dhcp_mtu_withdrawal.py"
       - "scripts/check_wan_dhcp_retry_intent.py"
       - "scripts/check_wan_dhcp_6rd_renew.py"
-      - "scripts/check_wan6_sixrd_relay.py"
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/dhcp_route_ownership.h"
       - "trunk/user/rc/src/tests/dhcp_route_ownership.c"
@@ -1810,7 +1808,6 @@ jobs:
           paths = (
               ".github/workflows/wan-dhcp-callback-stability.yml",
               "scripts/check_wan_dhcp_dltime_publication.py",
-              "scripts/check_wan6_sixrd_relay.py",
               "trunk/user/rc/src/net_wan.c",
               "trunk/user/rc/src/net6.c",
               "trunk/user/rc/src/tests/file_write_status.c",

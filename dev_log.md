@@ -1,3 +1,11 @@
+## 2026-12-23 — Correct WAN 6rd checker workflow ownership
+
+- The dedicated `.github/workflows/wan6-sixrd-relay-stability.yml` already watches `scripts/check_wan6_sixrd_relay.py` in both push and pull-request filters and executes that checker. The earlier commit `4527fb44e8e2a13ec0589dcb762fd3d7c97ce7b9` mistakenly inserted those paths into `wan-dhcp-callback-stability.yml`, which does not execute the relay checker. Remove the three misplaced references from the callback workflow's two filters and its embedded path-contract tuple.
+- Keep `scripts/check_wan_dhcp_6rd_renew.py` in both callback path filters; that checker is executed by the callback workflow and now has push/PR parity.
+- Current main before this correction: `e4d0cbf84858219db5631478b9179accef7095ff`. Its source-checker update replaces stale `info->flags` references with the real `xt_tcp` flag fields and the shared `miniupnpd_tcp_match_has_flag_constraints()` helper. Exact-SHA MiniUPnP configuration run `51494114562` was in progress when this entry was prepared.
+- This correction changes workflow ownership and handoff evidence only; production code and tests are unchanged. No MIPS firmware/TRX or physical-router validation is claimed.
+
+---
 ## 2026-12-23 — Ensure WAN 6rd parser checker changes trigger validation
 
 - Main `1ce80daf535dd0bd6ec386ece7bee00db7f038a7` fixes the previous `STORE` definition-order failure in `scripts/check_wan6_sixrd_relay.py`; its exact-SHA WAN 6rd run `51493350500` was in progress when this entry was prepared.

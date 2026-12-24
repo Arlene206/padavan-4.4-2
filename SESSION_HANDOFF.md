@@ -15,37 +15,37 @@ For each logical task, create all changed blobs, one complete Git tree, and one 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main SHA for this checkpoint: `1ce80daf535dd0bd6ec386ece7bee00db7f038a7` — `test(wan): repair 6rd integration checkers`.
+- Parent main SHA for this checkpoint: `e4d0cbf84858219db5631478b9179accef7095ff` — `test(miniupnpd): track xt_tcp flag field names`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; never update).
-- Process lifecycle source-checker correction `f0b67ec1b2a3133d6ce07c17ced1f52e956a2c33` passed exact-head run `51489684096`; all 11 push-triggered workflows on that SHA passed.
-- WAN ARP unicast gateway hardening `e6b41852b6d25ec5fa457bdd3295b3097644fade` passed its exact-SHA ARP regression `51492560523`, workflow size guard `51492560429`, and AI handoff contract `51492560458`.
-- DHCPv4 6rd renewal handling is in `239abd1b8d47494f6bf9e7ba58bb387cb41f6a83`; it is gated on active `IPV6_6RD` mode by `5eebadb644644b95d26d7eda5a92460e78ee844d`.
-- The 6rd relay checker failed in run `51493002000` because `STORE` was referenced before extraction. Main commit `1ce80daf535dd0bd6ec386ece7bee00db7f038a7` now defines `STORE` before the first use and repairs a malformed source-checker assertion. Its exact-head 6rd run is `51493350500` (in progress at checkpoint time).
-- The callback workflow omitted `scripts/check_wan6_sixrd_relay.py` from both push and pull-request path filters; its embedded path list also needed the script. This checkpoint adds those paths and brings `check_wan_dhcp_6rd_renew.py` into pull-request parity.
-- No MIPS firmware/TRX, hardware ARP or physical-router validation is claimed.
+- WAN ARP unicast gateway hardening `e6b41852b6d25ec5fa457bdd3295b3097644fade` passed its exact-SHA ARP regression `51492560523`, workflow-size guard `51492560429`, and AI handoff contract `51492560458`.
+- WAN DHCP 6rd relay parser integration checker correction `1ce80daf535dd0bd6ec386ece7bee00db7f038a7` passed exact-SHA relay run `51493350500`, including all three C regressions, atomic SIT identity rollback integration, and production parser source contract.
+- DHCP callback tests passed exact SHA `4527fb44e8e2a13ec0589dcb762fd3d7c97ce7b9`: callback run `51493512458`, AI handoff run `51493512374`, workflow size guard `51493512554`; all 32 callback steps succeeded, including 6rd prefix and renewal comparisons.
+- Main `94f4afa15d0e0830493164e8b5cda1f8b470fa3d` fixed MiniUPnP TCP flag matching to use `xt_tcp.flg_mask`, `flg_cmp`, and `invflags`; exact config run `51493869782` failed only at the stale peer SNAT/DSCP checker expecting the removed `info->flags` member. Main `e4d0cbf84858219db5631478b9179accef7095ff` updates those source-contract markers to the helper and actual fields. Exact-SHA config run `51494114562` was still in progress at the time of this checkpoint.
+- On `e4d0`, HTTPD auth run `51494114518` and XY-C1 firmware run `51494114491` were also in progress; inspect exact-head outcomes rather than treating them as PASS.
+- `wan-dhcp-callback-stability.yml` was incorrectly made to watch the 6rd relay checker by `4527...`; the checker actually belongs to `wan6-sixrd-relay-stability.yml`, which already had both push and PR filters and executes it. This checkpoint removes the misplaced callback references while preserving push/PR parity for the callback's own 6rd renewal checker.
+- No MIPS firmware/TRX success or physical-router validation is claimed unless the exact current SHA's workflow proves it.
 
 ## Active task
 
-Close the WAN 6rd regression gap: verify the `STORE` definition-order correction on exact `main`, and ensure edits to `scripts/check_wan6_sixrd_relay.py` trigger the callback workflow for both pushes and pull requests. If the workflow passes, continue with a focused DHCPv4 6rd renewal behavior regression, especially active/inactive IPv6 service type and component-by-component tuple changes.
+Verify the exact-head MiniUPnP configuration run after the `xt_tcp` source-checker update, then close the workflow path ownership correction. If the MiniUPnP peer SNAT/DSCP checker passes, continue independent work from any remaining exact-SHA failures; otherwise inspect that exact job log and fix the root cause. Do not reopen the completed WAN ARP and 6rd relay parser tasks without new evidence.
 
 ## Regression and verification entry points
 
-- `scripts/check_wan6_sixrd_relay.py` — strict relay literal validation, all-relay checking, first-relay selection, 6rd prefix normalization and guarded NVRAM rollback source contracts.
-- `.github/workflows/wan-dhcp-callback-stability.yml` — push/PR filters now include the relay checker; the embedded path-contract tuple verifies registration.
-- `trunk/user/rc/src/tests/wan6_sixrd_option_policy.c` — multi-relay token validation and maximum relay count.
-- `trunk/user/rc/src/tests/wan6_address_policy.c` plus SIT identity/rollback tests — IPv6 address classes, prefix mapping and rollback.
-- `scripts/check_wan_dhcp_6rd_renew.py` and `trunk/user/rc/src/tests/wan6_sixrd_renew_policy.c` — renewal comparison under active 6rd mode.
+- `scripts/check_miniupnpd_iptcrdr_peer_delete.py` — now checks `miniupnpd_tcp_match_has_flag_constraints()` and `xt_tcp` fields `flg_mask`, `flg_cmp`, and `invflags` in PEER SNAT/DSCP scans.
+- `scripts/check_miniupnpd_tcp_match_policy.py` and `tests/miniupnpd_tcp_match_policy_test.c` — reject TCP rules with mask, compare or inverted flag constraints.
+- `scripts/check_wan6_sixrd_relay.py` — runs under `.github/workflows/wan6-sixrd-relay-stability.yml`, which already filters the checker on push and pull request.
+- `scripts/check_wan_dhcp_6rd_renew.py` — runs under `wan-dhcp-callback-stability.yml`; this checker is included in both push and pull-request filters.
 
 ## Verification boundary
 
-- On exact SHA `884906e656dae022e1e90a75ac0fe1215f4ff77b`, all executable C regressions and SIT rollback integration passed before the final Python checker failed with `NameError: STORE is not defined`.
-- Main `1ce80daf535dd0bd6ec386ece7bee00db7f038a7` moves the store extraction above its first use; exact-head run `51493350500` must pass the final production parser checker before this is considered resolved.
-- This checkpoint's trigger-file change is not validated until its own exact-SHA callback workflow runs and the 6rd integration checker passes.
-- No MIPS firmware/TRX, hardware ARP or physical-router validation is claimed.
+- Exact run `51493869782` failed with `AssertionError: info->flags != 0` in the stale peer SNAT/DSCP checker after all preceding executable regressions passed. It is superseded only if exact-head run `51494114562` passes its updated checker step.
+- `51493350500` (head `1ce80daf535dd0bd6ec386ece7bee00db7f038a7`) passed all six 6rd relay job steps.
+- `51493512458` (head `4527fb44e8e2a13ec0589dcb762fd3d7c97ce7b9`) passed all callback regression steps.
+- This workflow correction must be validated on its own new exact main SHA; no hardware, MIPS build or TRX result is inferred from host checks.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the exact-head `WAN 6rd multiple border-relay stability regression` and `WAN DHCP callback state stability regression`. Confirm `Verify production parser integration` passes after the `STORE` ordering fix. If so, add behavioral tests for no rebind when tuple unchanged, rebind on each changed 6rd component, and no 6rd-triggered rebind when IPv6 service type is not `IPV6_6RD`; do not reopen the completed WAN ARP or wireless fixes without new evidence.
+Fetch live `main`; inspect exact-SHA `miniupnpd atomic configuration publication regression` run, especially `Verify MiniUPnP peer SNAT/DSCP compensation`, and inspect the callback path-correction run. Once both pass, select the next demonstrated independent failure from exact-head Actions and patch source plus regression, not just the checker.
 
 ## Mandatory handoff checkpoint
 
