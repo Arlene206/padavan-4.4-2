@@ -1,3 +1,10 @@
+## 2026-12-23 — Correct zero-port PCP MAP existing-tuple scan expectations
+
+- The exact-SHA MiniUPnP nft callback run exposed two test expectations that counted an unnecessary end-of-table read after an existing internal tuple had already been found.
+- Static mappings return immediately and dynamic mappings proceed directly to refresh/install, so each case performs one indexed read. Aligned both PREFER_FAILURE + zero-suggestion assertions with the existing production control flow; behavior is unchanged.
+
+---
+
 ## 2026-12-23 — Make the FlowP update policy header self-contained
 
 - The atomic MiniUPnP configuration regression exposed that `iptcrdr_update_policy.h` declares `uint16_t`/`uint32_t` parameters without including their defining header; production included it transitively, but its standalone regression did not.

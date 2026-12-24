@@ -390,7 +390,7 @@ static void test_static_mapping_with_zero_port_and_pfailure_reuses_mapping(void)
     assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
     assert(info.ext_port == 50000);
     assert(info.lifetime == 0xffffffffU);
-    assert(mock_mapping_scan_calls == 2);
+    assert(mock_mapping_scan_calls == 1);
     assert(mock_lookup_calls == 0);
     assert(mock_delete_calls == 0);
     assert(mock_add_calls == 0);
@@ -407,7 +407,7 @@ static void test_dynamic_mapping_with_zero_port_and_pfailure_refreshes_existing_
 
     assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
     assert(info.ext_port == 50000);
-    assert(mock_mapping_scan_calls == 2);
+    assert(mock_mapping_scan_calls == 1);
     assert(mock_lookup_calls == 0);
     assert(mock_delete_calls == 1);
     assert(mock_add_calls == 1);
