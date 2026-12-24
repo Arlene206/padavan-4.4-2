@@ -92,8 +92,12 @@ pl_process_state()
 }
 pl_wait_started()
 {
-    [ "$1" = "$PL_EXPECT_PROCESS" ] || return 2
+    [ "$1" = "$PL_EXPECT_PROCESS" ] || {
+        printf 'name-mismatch expected=%s actual=%s\\n' "$PL_EXPECT_PROCESS" "$1" >> "$PL_READY_STATUS_CALLS"
+        return 2
+    }
     printf '%s %s %s %s\n' "$1" "$2" "$3" "$4" >> "$PL_READY_CALLS"
+    printf 'ready-state=%s\\n' "$PL_TEST_READY_STATE" >> "$PL_READY_STATUS_CALLS"
     return "$PL_TEST_READY_STATE"
 }
 HELPER
@@ -119,11 +123,12 @@ HELPER
         PL_EXPECT_PROCESS=$process_name
         PL_START_CALLS="$tmp/$binary_name-launches"
         PL_READY_CALLS="$tmp/$binary_name-readiness"
+        PL_READY_STATUS_CALLS="$tmp/$binary_name-readiness-status"
         PL_ROOT_FALLBACK_CALLS="$tmp/$binary_name-root-fallbacks"
         PL_TEST_READY_STATE=0
         PL_TEST_MOUNT_ENTRY="/media/AiDisk_a1"
         : > "$PL_ROOT_FALLBACK_CALLS"
-        export SVC_PROCESS PL_EXPECT_PROCESS PL_START_CALLS PL_READY_CALLS PL_TEST_READY_STATE
+        export SVC_PROCESS PL_EXPECT_PROCESS PL_START_CALLS PL_READY_CALLS PL_READY_STATUS_CALLS PL_TEST_READY_STATE
         export PL_ROOT_FALLBACK_CALLS PL_TEST_MOUNT_ENTRY
 
         cat > "$SVC_PATH" <<'LAUNCHER'
@@ -233,7 +238,7 @@ LAUNCHER
                 actual=$?
             fi
             [ "$actual" -eq "$PL_TEST_READY_STATE" ] ||
-                fail "$service_name returned $actual for readiness state $PL_TEST_READY_STATE"
+                fail "$service_name returned $actual for readiness state $PL_TEST_READY_STATE; helper=$(cat "$PL_READY_STATUS_CALLS"); launch=$(cat "$PL_START_CALLS"); output=$output"
             if [ "$PL_TEST_READY_STATE" -eq 0 ]; then
                 case "$output" in
                     *"[  OK  ]"*) ;;
