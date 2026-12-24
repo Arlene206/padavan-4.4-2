@@ -1109,11 +1109,13 @@ assert "process_pidfile_read(path,&current_pid,&current_start_time)" in pidfile_
 assert pidfile_identity_helper_compact.count("process_pidfile_confirm_absent(path,pid,start_time)") >= 3
 
 pidfile_identity_set_body = c_function_body(
-    pidfile_source, "process_pidfile_read_identity_set("
+    pidfile_source, "process_pidfile_read_identity_set_internal("
 )
 pidfile_identity_set_compact = "".join(pidfile_identity_set_body.split())
 assert pidfile_identity_set_compact.count("process_inventory_scan(process_name,&snapshot);") == 1
+assert "process_inventory_scan_with_ops(" in pidfile_identity_set_compact
 assert "process_pidfile_read_identity_from_snapshot(" in pidfile_identity_set_compact
+assert "process_identity_validate_with_ops(" in pidfile_identity_helper_compact
 assert "process_pidfile_set_state_record(" in pidfile_identity_set_compact
 assert "process_pidfile_set_state_result(" in pidfile_identity_set_compact
 assert "process_pidfile_read_identity_set(" in (root / "trunk/user/shared/src/process_pidfile.h").read_text()
