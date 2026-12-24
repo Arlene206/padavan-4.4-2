@@ -2750,7 +2750,7 @@ require(wan_pppd_compact.index("if(launch_status!=0)") <
         wan_pppd_compact.index("vpn_client_pppd_start_policy_wait_for_identity_with_rollback("),
         "WAN PPP readiness must run only after the launcher succeeds")
 require('"%sppp-%s.pid"' in pppd_main and
-        "write_link_pidfile_record(path, (pid_t)pid, link_ifname)" in pppd_main and
+        "write_link_pidfile_record(linkpidfile, (pid_t)pid, ifname)" in pppd_main and
         "process_pidfile_parse_link_record(buffer, used, pid, start_time)" in process_pidfile,
         "checked WAN link PID path must match pppd's linkname record format")
 require("PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in pppd_start_policy and
