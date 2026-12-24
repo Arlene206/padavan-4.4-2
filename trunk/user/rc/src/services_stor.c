@@ -4389,6 +4389,7 @@ int restart_dms(int force_rescan)
 {
 	int storage_lock, stop_status, mount_status = 0;
 	int service_enabled = 0, enable_status, mount_errno = 0, preflight_status;
+	int bridge_readiness_status, bridge_start_error;
 	int restart_status = 0;
 
 	/* Serialize media-server restart with hotplug and safe storage removal. */
@@ -4418,6 +4419,21 @@ int restart_dms(int force_rescan)
 		errno = preflight_status;
 		restart_status = preflight_status;
 		goto out;
+	}
+
+	/* Do not stop a live server for a restart that cannot bind to br0. */
+	if (service_enabled && mount_status > 0) {
+		bridge_readiness_status = lan_interface_readiness_status();
+		if (!rc_lan_interface_bound_services_start_allowed(bridge_readiness_status)) {
+			bridge_start_error = bridge_readiness_status > 0 ?
+				bridge_readiness_status : EIO;
+			errno = bridge_start_error;
+			logmessage("MiniDLNA",
+				   "restart preflight failed because br0 readiness is not confirmed; preserving current daemon (status=%d)",
+				   bridge_start_error);
+			restart_status = bridge_start_error;
+			goto out;
+		}
 	}
 
 	stop_status = stop_dms_locked();

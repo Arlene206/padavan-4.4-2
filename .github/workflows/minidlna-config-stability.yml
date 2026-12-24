@@ -172,5 +172,26 @@ jobs:
           assert bridge_error < link_mutation < config_publish < daemon_launch
           assert "refusing MiniDLNA startup because br0 readiness is not confirmed" in daemon_start
 
+          # A restart request must not tear down a live daemon when br0 is
+          # temporarily unavailable; the launch helper independently rechecks.
+          restart = body(source, "restart_dms(int force_rescan)")
+          restart_compact = "".join(restart.split())
+          restart_read = restart_compact.index(
+              "bridge_readiness_status=lan_interface_readiness_status()"
+          )
+          restart_gate = restart_compact.index(
+              "rc_lan_interface_bound_services_start_allowed(bridge_readiness_status)",
+              restart_read,
+          )
+          restart_error = restart_compact.index(
+              "bridge_start_error=bridge_readiness_status>0?bridge_readiness_status:EIO;",
+              restart_gate,
+          )
+          restart_stop = restart_compact.index("stop_status=stop_dms_locked();")
+          assert restart_compact.index("storage_service_restart_preflight_status(") < restart_read
+          assert restart_read < restart_gate < restart_error < restart_stop
+          assert "preserving current daemon (status=%d)" in restart
+          assert "goto out;" in restart[restart.index("bridge_readiness_status"):restart_stop]
+
           print("MiniDLNA transactional snapshot and config-injection contract: PASS")
           PY
