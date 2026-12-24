@@ -341,7 +341,7 @@ func_reload()
     printf 'reload\n' >> "$PL_EVENTS"
     return "${PL_RELOAD_STATUS:-0}"
 }
-. "$PL_DISPATCH_HELPER"
+. "$PL_LIFECYCLE_HELPER"
 HARNESS
     cat "$tmp/dispatch.sh" >> "$tmp/dispatch-harness.sh"
 
@@ -364,7 +364,7 @@ HARNESS
             fail "$service_name $action lock/action order mismatch: $actual_events"
     }
 
-    export PL_DISPATCH_HELPER="$tmp/dispatch.sh"
+    export PL_LIFECYCLE_HELPER="$tmp/process_lifecycle.sh"
     export PL_EVENTS="$tmp/$process_name.events"
     export PL_EXPECT_LOCK="$lock_name"
     export PL_PROCESS_NAME="$process_name"
