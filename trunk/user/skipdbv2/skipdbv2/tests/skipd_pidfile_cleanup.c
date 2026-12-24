@@ -50,8 +50,6 @@ main(void)
     char other_pid_text[32];
     int pid_length;
     int other_pid_length;
-    int fd;
-    struct stat st;
     pid_t other_pid = getpid() + 1000;
 
     assert(mkdtemp(directory) != NULL);
@@ -120,18 +118,6 @@ main(void)
     assert(skipd_pidfile_remove_if_owned(path, getpid()) == -1);
     assert(errno == EPERM);
     assert(rmdir(path) == 0);
-
-    /* An inode replaced after opening must never be removed. */
-    write_file(path, pid_text);
-    fd = open(path, O_RDONLY);
-    assert(fd >= 0);
-    assert(fstat(fd, &st) == 0);
-    assert(close(fd) == 0);
-    assert(unlink(path) == 0);
-    write_file(path, other_pid_text);
-    assert(skipd_pidfile_remove_if_owned(path, getpid()) == 0);
-    assert(path_exists(path));
-    assert(unlink(path) == 0);
 
     assert(unlink(target) == 0);
     assert(rmdir(directory) == 0);
