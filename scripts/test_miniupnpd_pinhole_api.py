@@ -44,6 +44,14 @@ assert "if (r == -1) return -2;" in COMPACT
 assert "return *uid >= 0 ? 1 : *uid;" in COMPACT
 
 BACKEND_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptpinhole.c").read_text()
+CLEANUP_BODY = function_body(
+    BACKEND_TEXT, "clean_pinhole_list(unsigned int * next_timestamp)")
+CLEANUP_COMPACT = " ".join(CLEANUP_BODY.split())
+assert "if (next_timestamp) *next_timestamp = 0;" in CLEANUP_COMPACT
+assert "current_time == (time_t)-1" in CLEANUP_COMPACT
+assert "current_time < (time_t)0" in CLEANUP_COMPACT
+assert "(time_t)(unsigned int)current_time != current_time" in CLEANUP_COMPACT
+assert CLEANUP_COMPACT.index("current_time == (time_t)-1") < CLEANUP_COMPACT.index("p = pinhole_list.lh_first;")
 RELEASE_BODY = function_body(
     BACKEND_TEXT, "miniupnpd_pinhole_release_entry(struct pinhole_t *p)")
 RELEASE_COMPACT = " ".join(RELEASE_BODY.split())
@@ -366,7 +374,7 @@ int main(void)
     test_update_pinhole_result_normalization();
     test_add_pinhole_error_mapping();
     test_gateway_address_detection();
-    puts("MiniUPnP IPv6 pinhole API argument, update-status and gateway-address regression: PASS");
+    puts("MiniUPnP IPv6 pinhole API and expiry cleanup regression: PASS");
     return 0;
 }
 """
@@ -429,6 +437,161 @@ def main():
             cwd=ROOT, check=True,
         )
         subprocess.run([str(release_binary)], cwd=ROOT, env=env, check=True)
+
+CLEANUP_C = r"""
+#include <assert.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+#include <syslog.h>
+#include <time.h>
+
+struct pinhole_t {
+    unsigned short uid;
+    unsigned int timestamp;
+    struct { struct pinhole_t *le_next; } entries;
+};
+static struct { struct pinhole_t *lh_first; } pinhole_list;
+static struct pinhole_t first, second;
+static time_t fake_now;
+static int fail_time;
+static int delete_calls;
+static int error_logs;
+
+time_t time(time_t *value)
+{
+    if (fail_time) {
+        errno = EIO;
+        return (time_t)-1;
+    }
+    if (value != NULL)
+        *value = fake_now;
+    return fake_now;
+}
+
+void syslog(int priority, const char *format, ...)
+{
+    (void)format;
+    if (priority == LOG_ERR)
+        ++error_logs;
+}
+
+static int delete_pinhole(unsigned short uid)
+{
+    struct pinhole_t **link = &pinhole_list.lh_first;
+    ++delete_calls;
+    while (*link != NULL) {
+        if ((*link)->uid == uid) {
+            *link = (*link)->entries.le_next;
+            return 0;
+        }
+        link = &(*link)->entries.le_next;
+    }
+    errno = ENOENT;
+    return -1;
+}
+
+int clean_pinhole_list(unsigned int * next_timestamp)
+""" + CLEANUP_BODY + r"""
+
+static void setup_list(void)
+{
+    memset(&first, 0, sizeof(first));
+    memset(&second, 0, sizeof(second));
+    first.uid = 11;
+    first.timestamp = 50;
+    first.entries.le_next = &second;
+    second.uid = 22;
+    second.timestamp = 200;
+    pinhole_list.lh_first = &first;
+    fake_now = 100;
+    fail_time = 0;
+    delete_calls = 0;
+    error_logs = 0;
+}
+
+static void test_clock_failure_preserves_all_pinholes(void)
+{
+    unsigned int next_timestamp = 999;
+
+    setup_list();
+    fail_time = 1;
+    errno = 0;
+    assert(clean_pinhole_list(&next_timestamp) == -1);
+    assert(errno == EIO);
+    assert(delete_calls == 0);
+    assert(error_logs == 1);
+    assert(next_timestamp == 0);
+    assert(pinhole_list.lh_first == &first);
+    assert(first.entries.le_next == &second);
+}
+
+static void test_negative_clock_value_fails_closed(void)
+{
+    unsigned int next_timestamp = 999;
+
+    setup_list();
+    fake_now = (time_t)-2;
+    errno = 0;
+    assert(clean_pinhole_list(&next_timestamp) == -1);
+    assert(errno == EOVERFLOW);
+    assert(delete_calls == 0);
+    assert(next_timestamp == 0);
+    assert(pinhole_list.lh_first == &first);
+}
+
+static void test_unrepresentable_clock_value_fails_closed(void)
+{
+    unsigned int next_timestamp = 999;
+
+    setup_list();
+    if (sizeof(time_t) <= sizeof(unsigned int))
+        return;
+    fake_now = (time_t)UINT_MAX + (time_t)1;
+    errno = 0;
+    assert(clean_pinhole_list(&next_timestamp) == -1);
+    assert(errno == EOVERFLOW);
+    assert(delete_calls == 0);
+    assert(next_timestamp == 0);
+    assert(pinhole_list.lh_first == &first);
+}
+
+static void test_valid_clock_removes_only_expired_pinholes(void)
+{
+    unsigned int next_timestamp = 999;
+
+    setup_list();
+    fake_now = 100;
+    assert(clean_pinhole_list(&next_timestamp) == 1);
+    assert(delete_calls == 1);
+    assert(pinhole_list.lh_first == &second);
+    assert(next_timestamp == 200);
+}
+
+int main(void)
+{
+    test_clock_failure_preserves_all_pinholes();
+    test_negative_clock_value_fails_closed();
+    test_unrepresentable_clock_value_fails_closed();
+    test_valid_clock_removes_only_expired_pinholes();
+    puts("MiniUPnP IPv6 pinhole expiry cleanup clock failure regression: PASS");
+    return 0;
+}
+"""
+
+        cleanup_cfile = Path(temp) / "expiry_cleanup.c"
+        cleanup_binary = Path(temp) / "expiry_cleanup"
+        cleanup_cfile.write_text(CLEANUP_C)
+        subprocess.run(
+            [os.environ.get("CC", "cc"), "-std=gnu89", "-Wall", "-Wextra",
+             "-Werror", "-fsanitize=address,undefined",
+             "-fno-omit-frame-pointer", str(cleanup_cfile),
+             "-o", str(cleanup_binary)],
+            cwd=ROOT, check=True,
+        )
+        subprocess.run([str(cleanup_binary)], cwd=ROOT, env=env, check=True)
 
 
 if __name__ == "__main__":

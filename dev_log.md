@@ -1,3 +1,11 @@
+## 2026-12-23 — Fail closed when IPv6 pinhole expiry cleanup cannot read the clock
+
+- `clean_pinhole_list()` cast `time(NULL)` directly to `unsigned int`; the standard failure value `(time_t)-1` became `UINT_MAX`, making every finite pinhole appear expired and eligible for firewall-rule deletion.
+- Reset the next-cleanup deadline before reading time, reject clock failure, negative time and values not representable by the stored unsigned timestamp before traversing the pinhole list. Preserve the clock errno (or supply EIO if the failure did not set one); report EOVERFLOW for invalid timestamp ranges.
+- Extended the existing ASan/UBSan production-function pinhole harness with clock-failure, negative-time, timestamp-overflow and normal-cleanup regressions. No pinhole is deleted on an invalid clock.
+
+---
+
 ## 2026-12-23 — Keep the static pinhole test initializer literal-free
 
 - Replaced the static description fixture's escaped character literal with integer zero to avoid Python raw-string/C multi-character-constant ambiguity.

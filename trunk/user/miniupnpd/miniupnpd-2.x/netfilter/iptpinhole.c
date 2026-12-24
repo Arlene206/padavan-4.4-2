@@ -539,7 +539,22 @@ clean_pinhole_list(unsigned int * next_timestamp)
 	time_t current_time;
 	int n = 0;
 
+	if (next_timestamp)
+		*next_timestamp = 0;
+	errno = 0;
 	current_time = time(NULL);
+	if (current_time == (time_t)-1) {
+		if (errno == 0)
+			errno = EIO;
+		syslog(LOG_ERR, "time() failed while cleaning expired pinholes: %m");
+		return -1;
+	}
+	if (current_time < (time_t)0 ||
+	    (time_t)(unsigned int)current_time != current_time) {
+		errno = EOVERFLOW;
+		syslog(LOG_ERR, "current time is outside the pinhole timestamp range");
+		return -1;
+	}
 	p = pinhole_list.lh_first;
 	while(p != NULL) {
 		if(p->timestamp <= (unsigned int)current_time) {
