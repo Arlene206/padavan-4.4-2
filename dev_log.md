@@ -1,3 +1,12 @@
+## 2026-12-23 — Repair MiniUPnP workflow path parity after xt_tcp update
+
+- Exact-SHA MiniUPnP configuration runs `51494114562` (head `e4d0cbf84858219db5631478b9179accef7095ff`) and `51494361471` (head `a80671ba2b94ddeff172737c553451af3b367e22`) both passed the C regressions and PEER SNAT/DSCP source check, then failed the embedded workflow-path contract at `<stdin>:804` (`push_filters.count(path + '"') == 1`).
+- The first offending contract path was `trunk/user/miniupnpd/miniupnpd-2.x/Makefile.linux`: the `94f4...` TCP flag-match change appended a second copy to `push.paths`. The TCP helper header, C test and Python checker were also watched only on push and absent from the contract tuple, leaving pull-request path coverage incomplete.
+- Remove only the redundant `Makefile.linux` push entry, register the TCP helper header, test and checker in pull-request paths, and add those three paths to the workflow's embedded exact-once contract list. Keep the already-existing Makefile path in both push and PR filters.
+- Main before this correction: `a80671ba2b94ddeff172737c553451af3b367e22`. The separate `test(miniupnpd): fix TCP match regression assertion` commit corrected the helper test's four-argument call; this workflow change does not alter production code or test semantics.
+- No firmware/TRX or physical-router validation is claimed.
+
+---
 ## 2026-12-23 — Correct WAN 6rd checker workflow ownership
 
 - The dedicated `.github/workflows/wan6-sixrd-relay-stability.yml` already watches `scripts/check_wan6_sixrd_relay.py` in both push and pull-request filters and executes that checker. The earlier commit `4527fb44e8e2a13ec0589dcb762fd3d7c97ce7b9` mistakenly inserted those paths into `wan-dhcp-callback-stability.yml`, which does not execute the relay checker. Remove the three misplaced references from the callback workflow's two filters and its embedded path-contract tuple.

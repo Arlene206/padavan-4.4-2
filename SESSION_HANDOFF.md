@@ -15,37 +15,39 @@ For each logical task, create all changed blobs, one complete Git tree, and one 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main SHA for this checkpoint: `e4d0cbf84858219db5631478b9179accef7095ff` — `test(miniupnpd): track xt_tcp flag field names`.
+- Parent main SHA for this checkpoint: `a80671ba2b94ddeff172737c553451af3b367e22` — `test(miniupnpd): fix TCP match regression assertion`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; never update).
-- WAN ARP unicast gateway hardening `e6b41852b6d25ec5fa457bdd3295b3097644fade` passed its exact-SHA ARP regression `51492560523`, workflow-size guard `51492560429`, and AI handoff contract `51492560458`.
-- WAN DHCP 6rd relay parser integration checker correction `1ce80daf535dd0bd6ec386ece7bee00db7f038a7` passed exact-SHA relay run `51493350500`, including all three C regressions, atomic SIT identity rollback integration, and production parser source contract.
-- DHCP callback tests passed exact SHA `4527fb44e8e2a13ec0589dcb762fd3d7c97ce7b9`: callback run `51493512458`, AI handoff run `51493512374`, workflow size guard `51493512554`; all 32 callback steps succeeded, including 6rd prefix and renewal comparisons.
-- Main `94f4afa15d0e0830493164e8b5cda1f8b470fa3d` fixed MiniUPnP TCP flag matching to use `xt_tcp.flg_mask`, `flg_cmp`, and `invflags`; exact config run `51493869782` failed only at the stale peer SNAT/DSCP checker expecting the removed `info->flags` member. Main `e4d0cbf84858219db5631478b9179accef7095ff` updates those source-contract markers to the helper and actual fields. Exact-SHA config run `51494114562` was still in progress at the time of this checkpoint.
-- On `e4d0`, HTTPD auth run `51494114518` and XY-C1 firmware run `51494114491` were also in progress; inspect exact-head outcomes rather than treating them as PASS.
-- `wan-dhcp-callback-stability.yml` was incorrectly made to watch the 6rd relay checker by `4527...`; the checker actually belongs to `wan6-sixrd-relay-stability.yml`, which already had both push and PR filters and executes it. This checkpoint removes the misplaced callback references while preserving push/PR parity for the callback's own 6rd renewal checker.
-- No MIPS firmware/TRX success or physical-router validation is claimed unless the exact current SHA's workflow proves it.
+- WAN ARP unicast gateway hardening `e6b41852b6d25ec5fa457bdd3295b3097644fade` passed exact-SHA ARP regression `51492560523`, workflow-size guard `51492560429`, and AI handoff `51492560458`.
+- WAN 6rd relay checker correction `1ce80daf535dd0bd6ec386ece7bee00db7f038a7` passed exact-SHA relay run `51493350500`, including all C regressions, atomic SIT identity rollback integration and production parser source contract.
+- Callback 6rd renewal regression passed on `4527fb44e8e2a13ec0589dcb762fd3d7c97ce7b9`: run `51493512458` completed successfully across all 32 steps; AI handoff `51493512374` and workflow-size guard `51493512554` passed.
+- MiniUPnP TCP match code was updated in `94f4afa15d0e0830493164e8b5cda1f8b470fa3d` to use real `xt_tcp` fields. `e4d0cbf84858219db5631478b9179accef7095ff` updated stale PEER SNAT/DSCP source assertions; on that exact head the peer source-check step passed, but the config workflow later failed at the embedded path contract due a duplicate `Makefile.linux` push path.
+- `a80671ba2b94ddeff172737c553451af3b367e22` fixes the new TCP match policy test's four-argument helper call. Its exact-SHA MiniUPnP config run `51494361471` still fails at the same workflow path contract (`<stdin>:804`); all preceding C regressions and the peer SNAT/DSCP checker passed.
+- HTTPD auth run `51494361524` and process lifecycle inventory `51494361468` passed on `a80671...`; XY-C1 firmware run `51494361485` and NVRAM transaction audit run `51494361521` were in progress at the last exact-SHA check.
+- The WAN callback workflow was corrected separately at `b03eb20545a2f3fa68be812f7d7871a0b5580ed3`: it no longer watches the 6rd relay parser, while retaining `check_wan_dhcp_6rd_renew.py` in both push/PR filters. The 6rd relay checker is owned by `wan6-sixrd-relay-stability.yml`.
+- This checkpoint repairs MiniUPnP workflow path parity: deduplicate `Makefile.linux` in push paths, add the new TCP helper/header/test checker to PR paths, and enforce them in the embedded path list. No MIPS firmware/TRX or physical-router validation is claimed.
 
 ## Active task
 
-Verify the exact-head MiniUPnP configuration run after the `xt_tcp` source-checker update, then close the workflow path ownership correction. If the MiniUPnP peer SNAT/DSCP checker passes, continue independent work from any remaining exact-SHA failures; otherwise inspect that exact job log and fix the root cause. Do not reopen the completed WAN ARP and 6rd relay parser tasks without new evidence.
+Inspect the exact-SHA `miniupnpd atomic configuration publication regression` run for this workflow correction. Confirm the embedded push/PR path contract passes, then continue from any remaining exact-head CI failure. Do not revisit already-passing WAN ARP or WAN 6rd tests without new evidence.
 
 ## Regression and verification entry points
 
-- `scripts/check_miniupnpd_iptcrdr_peer_delete.py` — now checks `miniupnpd_tcp_match_has_flag_constraints()` and `xt_tcp` fields `flg_mask`, `flg_cmp`, and `invflags` in PEER SNAT/DSCP scans.
-- `scripts/check_miniupnpd_tcp_match_policy.py` and `tests/miniupnpd_tcp_match_policy_test.c` — reject TCP rules with mask, compare or inverted flag constraints.
-- `scripts/check_wan6_sixrd_relay.py` — runs under `.github/workflows/wan6-sixrd-relay-stability.yml`, which already filters the checker on push and pull request.
-- `scripts/check_wan_dhcp_6rd_renew.py` — runs under `wan-dhcp-callback-stability.yml`; this checker is included in both push and pull-request filters.
+- `.github/workflows/miniupnpd-config-stability.yml` — now watches `ipt_tcp_match_policy.h`, `miniupnpd_tcp_match_policy_test.c`, and `check_miniupnpd_tcp_match_policy.py` in both push and pull-request filters; the embedded exact-once path contract covers all three.
+- `scripts/check_miniupnpd_iptcrdr_peer_delete.py` — tracks the `miniupnpd_tcp_match_has_flag_constraints()` helper and `xt_tcp` fields `flg_mask`, `flg_cmp`, and `invflags`.
+- `scripts/check_miniupnpd_tcp_match_policy.py` / `tests/miniupnpd_tcp_match_policy_test.c` — ensures TCP flag masks, compares and inversions make a rule constrained.
+- `scripts/check_wan6_sixrd_relay.py` — dedicated workflow `wan6-sixrd-relay-stability.yml` already watches it on push and PR.
+- `scripts/check_wan_dhcp_6rd_renew.py` — callback workflow owns this checker and watches it on push and PR.
 
 ## Verification boundary
 
-- Exact run `51493869782` failed with `AssertionError: info->flags != 0` in the stale peer SNAT/DSCP checker after all preceding executable regressions passed. It is superseded only if exact-head run `51494114562` passes its updated checker step.
-- `51493350500` (head `1ce80daf535dd0bd6ec386ece7bee00db7f038a7`) passed all six 6rd relay job steps.
-- `51493512458` (head `4527fb44e8e2a13ec0589dcb762fd3d7c97ce7b9`) passed all callback regression steps.
-- This workflow correction must be validated on its own new exact main SHA; no hardware, MIPS build or TRX result is inferred from host checks.
+- `51494114562` and `51494361471` are FAIL, but not because the new TCP rule policy or PEER SNAT/DSCP behavior failed; both reached the final inline workflow-path contract after their C regression steps and peer SNAT/DSCP checker passed.
+- The current fix is not verified until the new exact-SHA MiniUPnP configuration run passes all steps, including the embedded path list.
+- WAN 6rd relay run `51493350500` and DHCP callback run `51493512458` are PASS on their respective exact SHAs; they do not imply this new MiniUPnP workflow is passing.
+- No MIPS firmware/TRX or physical-router result is claimed unless an exact-head workflow proves it.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`; inspect exact-SHA `miniupnpd atomic configuration publication regression` run, especially `Verify MiniUPnP peer SNAT/DSCP compensation`, and inspect the callback path-correction run. Once both pass, select the next demonstrated independent failure from exact-head Actions and patch source plus regression, not just the checker.
+Fetch live `main`, inspect its exact-head MiniUPnP configuration run and the XY-C1 firmware/NVRAM audit runs. If the path contract passes, continue with any failing test surfaced on that SHA; if it fails, use the exact failed assertion or log rather than broad re-auditing.
 
 ## Mandatory handoff checkpoint
 
