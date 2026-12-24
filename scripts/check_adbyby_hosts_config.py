@@ -627,7 +627,7 @@ require('1 (init) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 100\\n' in star
         'ADBYBY_TEST_PIDOF_MODE" = delayed' in start_test and
         'ADBYBY_TEST_ABSENT_POLLS"' in start_test and
         'rm -rf "$ADBYBY_PROC_ROOT/123"' in start_test and
-        '[ "$(event_count \\'sleep:1\\')" -eq 2 ]' in start_test,
+        "[ \"$(event_count 'sleep:1')\" -eq 2 ]" in start_test,
         "Adbyby startup fixture must model a delayed complete procfs identity, not leave a stale RUNNING task")
 process_identity = function_body(source, "adbyby_process_identity")
 process_start_time = function_body(source, "adbyby_read_process_start_time")
