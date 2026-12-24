@@ -1,3 +1,8 @@
+## 2026-12-24 — Complete the compact handoff's execution-contract wording
+
+- Exact docs run 51687481079 on 65bb966 failed at the handoff contract after the size and mandatory heading checks passed: the compacted handoff omitted the exact phrases "one atomic main commit" and "Before context exhaustion".
+- Added both required contract phrases to the existing commit-discipline section without expanding historical content.
+
 ## 2026-12-24 — Restore exact mandatory handoff headings required by CI
 
 - The compact handoff reduced SESSION_HANDOFF.md below the 64 KiB size cap, but the first exact-head docs run (51687248289 on 90522d1) then failed because its shortened next-task heading did not match the validator's required "## Exact first action for the next GPT".

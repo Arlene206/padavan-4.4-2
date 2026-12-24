@@ -46,7 +46,7 @@ A shell regression/source checker PASS is not a firmware build. Claim firmware v
 
 ## Commit discipline
 
-For each logical slice, create all changed blobs, one complete Git tree, and one commit with the exact parent; re-read main; update only with force=false and expected_sha. Never force-push, publish partial file commits, or modify the frozen backup.
+Before context exhaustion, finish each logical slice as one atomic main commit: create all changed blobs, one complete Git tree, and one commit with the exact parent; re-read main; update only with force=false and expected_sha. Never force-push, publish partial file commits, or modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 
