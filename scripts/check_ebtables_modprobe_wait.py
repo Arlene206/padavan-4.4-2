@@ -13,6 +13,8 @@ body = source.split("int ebtables_insmod(const char *modname)", 1)[1].split(
     "\n}\n", 1
 )[0]
 assert '#include "ebtables_wait_policy.h"' in source
+useful_functions = (BASE / "useful_functions.c").read_text(encoding="utf-8")
+assert "#include <netinet/ether.h>" in useful_functions
 assert "pid_t child_pid;" in body
 assert "int child_status;" in body
 assert "child_pid = fork();" in body

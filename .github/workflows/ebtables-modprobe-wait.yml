@@ -8,6 +8,7 @@ on:
       - "scripts/check_ebtables_modprobe_wait.py"
       - "trunk/user/ebtables/ebtables-2.0.10-4/Makefile"
       - "trunk/user/ebtables/ebtables-2.0.10-4/libebtc.c"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/useful_functions.c"
       - "trunk/user/ebtables/ebtables-2.0.10-4/ebtables_wait_policy.h"
       - "trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtables_wait_policy.c"
   pull_request:
