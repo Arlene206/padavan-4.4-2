@@ -395,6 +395,82 @@ require("sh trunk/user/scripts/tests/optware_lifecycle_lock.sh" in workflow and
         "sh trunk/user/optware/tests/daemon_reload_status.sh" in workflow,
         "Process workflow must run the Optware lifecycle, daemon-stop and reload regressions")
 
+# The direct K95 entrypoint and the orchestration hook must share fd 9 without
+# reacquiring the same flock description recursively.
+validation_start = helper.index("_optware_lifecycle_lock_validate()")
+validation_end = helper.index(chr(10) + "}\\n\\n_optware_lifecycle_lock_open()", validation_start)
+validation_policy = helper[validation_start:validation_end]
+open_start = helper.index("_optware_lifecycle_lock_open()")
+open_end = helper.index(chr(10) + "}\\n\\noptware_lifecycle_lock_is_inherited()", open_start)
+open_policy = helper[open_start:open_end]
+inherited_start = helper.index("optware_lifecycle_lock_is_inherited()")
+inherited_end = helper.index(chr(10) + "}\\n\\noptware_lifecycle_lock_acquire()", inherited_start)
+inherited_policy = helper[inherited_start:inherited_end]
+require("optware_lock_file=" + chr(36) + "{1:-/tmp/optware-lifecycle.lock}" in validation_policy,
+        "Optware inherited lock validation must use the canonical lock path")
+for token in (
+    '[ -L "$optware_lock_dir" ]',
+    '[ ! -d "$optware_lock_dir" ]',
+    '[ -L "$optware_lock_file" ]',
+    '[ ! -f "$optware_lock_file" ]',
+    'stat -c %u "$optware_lock_dir"',
+    'stat -c %a "$optware_lock_dir"',
+    'optware_lock_dir_mode_value & 0022',
+    'optware_lock_dir_mode_value & 01000',
+    'stat -c %u "$optware_lock_file"',
+    'stat -c %h "$optware_lock_file"',
+    'stat -c %a "$optware_lock_file"',
+    '[ "$optware_lock_links" != 1 ]',
+    '[ "$optware_lock_mode" != 600 ]',
+    "stat -c '%d:%i' "$ + '"$optware_lock_file"',
+):
+    require(token in validation_policy, "missing Optware lock validation: " + token)
+require('exec 9>>"$optware_lock_file"' in open_policy and
+        'stat -L -c' in open_policy and
+        '"/proc/$/fd/9"' in open_policy and
+        'optware_lock_fd_identity" != "$optware_lock_path_identity"' in open_policy,
+        "opening fd 9 must verify it is still the validated lock inode")
+require('_optware_lifecycle_lock_validate "$1"' in inherited_policy and
+        'stat -L -c' in inherited_policy and
+        '"/proc/$/fd/9"' in inherited_policy and
+        '[ "$optware_lock_fd_identity" = "$optware_lock_path_identity" ]' in inherited_policy,
+        "inherited fd 9 must match the validated Optware lock inode")
+for token in (
+    'sed -n \'2p\' "$1"',
+    '# OPTWARE_LIFECYCLE_LOCK_FD=9',
+    '"$1" "$2" 9>&-',
+):
+    require(token in helper, "missing explicit service fd-handoff rule: " + token)
+require('optware_lifecycle_run_service "$_optware_service" start' in helper and
+        'optware_lifecycle_run_service "$_optware_rollback_service" stop' in helper and
+        'optware_lifecycle_run_service "$_optware_service" stop' in helper,
+        "start, rollback and teardown must use the same fd-aware service adapter")
+require('Optware managed hooks inherit the verified lifecycle lock while ordinary hooks do not: PASS' in lock_test and
+        'optware_lifecycle_lock_is_inherited "$lock_file"' in lock_test,
+        "missing inherited-lock identity and service fd inheritance regression")
+for service_source, process_name in (
+    (aria2_service, "aria2c"),
+    (transmission_service, "transmission-daemon"),
+):
+    require(service_source.splitlines()[1] == "# OPTWARE_LIFECYCLE_LOCK_FD=9",
+            "managed K95 hooks must opt in to the inherited global lock")
+    dispatcher_start = service_source.index("run_with_lifecycle_lock()")
+    dispatcher_end = service_source.index(chr(10) + "}", dispatcher_start)
+    dispatcher = service_source[dispatcher_start:dispatcher_end]
+    require('. /sbin/optware_lifecycle_lock.sh' in dispatcher and
+            'optware_lifecycle_lock_is_inherited' in dispatcher and
+            'optware_lifecycle_lock_try_acquire' in dispatcher,
+            "K95 direct entry must join the global Optware lifecycle lock")
+    require(dispatcher.index('optware_lifecycle_lock_is_inherited') <
+            dispatcher.index('optware_lifecycle_lock_try_acquire') <
+            dispatcher.index('pl_lifecycle_lock_acquire "optware-$SVC_PROCESS"'),
+            "K95 must take global fd 9 before its per-daemon fd 8 lock")
+    require('mountpoint -q /opt' in dispatcher and
+            'Cannot run $locked_action because /opt is not mounted' in dispatcher,
+            "a delayed K95 direct call must fail closed after /opt is detached")
+    require('8>&- 9>&-' in service_source,
+            "daemon launch must close both lifecycle descriptors")
+
 print("Optware pre-provisioned private lifecycle lock source contract: PASS")
 
 require('. /usr/lib/process_lifecycle.sh || {' in stop_caller,

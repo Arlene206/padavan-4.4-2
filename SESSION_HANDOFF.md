@@ -1,3 +1,13 @@
+## Latest checkpoint — 2026-12-24 — Serialize direct Optware daemon hooks with mount teardown
+
+- Main parent SHA: `911a820ca3758e4f542c20c41c06b788d52a206f`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
+- Confirmed the cross-layer race from the real call graph: `opt-umount.sh` owns the global `/tmp/optware-lifecycle.lock` (fd 9), but `optware_lifecycle_stop_services()` deliberately closed fd 9 for every hook. `K95aria2` and `K95transmission` only took per-daemon fd 8 locks. A direct/manual K95 start could therefore acquire its daemon lock after teardown had stopped that service but before teardown detached `/opt`.
+- Fix: the global lock helper now validates inherited fd 9 against the checked lock path/inode. K95 wrappers acquire the global lock nonblocking when invoked directly, or verify and reuse the inherited descriptor when invoked from Optware orchestration; global-before-per-daemon lock order is explicit. They refuse actions when `/opt` is no longer mounted. The service dispatcher passes fd 9 only to scripts declaring `# OPTWARE_LIFECYCLE_LOCK_FD=9`; arbitrary user hooks keep fd 9 closed. Both daemons close fd 9 as well as fd 8 at launch so long-lived processes cannot pin the mount lock.
+- Regression: `optware_lifecycle_lock.sh` verifies unrelated fd rejection, exact inherited-inode acceptance, inherited descriptor delivery to marked hooks, and closed descriptor delivery to ordinary hooks for both start and stop. `check_optware_lifecycle_lock.py` checks the full source ordering and both daemon close-fd launch paths. Process lifecycle workflow already watches every changed code/test/checker path.
+- Prior exact-SHA status rechecked: XY-C1 run `51682207812` on `6771844` completed SUCCESS. DBDC run `51681335547` on `a668d9e` completed FAILURE: JCG-836PRO build/TRX/artifact step PASS (artifact `17807559404`, 21,602,781 bytes); JCG-Q10Pro failed in `Cross-build firmware` before TRX verification or artifact upload. Do not mark DBDC overall PASS. Exact `911a820` push triggered eight targeted workflows, all completed SUCCESS; the commit has no combined status contexts.
+- No local full firmware build or physical-router test was performed. This source commit's host regression and exact-SHA Process workflow remain pending until Actions complete.
+- Next: inspect the exact-SHA Process lifecycle workflow for fd handoff regressions and source-checker results; fix a demonstrated failure. Then continue a distinct source-backed defect. Do not repeat the previous per-daemon-only audit or mutate the frozen backup.
+
 Updated: 2026-12-24
 
 ## Latest checkpoint — 2026-12-24 — Optware service lock audit

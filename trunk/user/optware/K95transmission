@@ -1,4 +1,5 @@
 #!/bin/sh
+# OPTWARE_LIFECYCLE_LOCK_FD=9
 
 #######################################################################
 # (1) run process from superuser root (less security)
@@ -144,20 +145,20 @@ func_start()
 				logger -t "$SVC_NAME" "Cannot prepare daemon directory permissions"
 				return 1
 			fi
-			if start-stop-daemon -S -N $SVC_PRIORITY -c nobody -x "$SVC_PATH" -- -a "$RPC_ACL" -g "$DIR_CONF" -w "$DIR_DL1" -e ${DIR_LOG}/${SVC_NAME} -x /var/run/${SVC_NAME}.pid 8>&-; then
+			if start-stop-daemon -S -N $SVC_PRIORITY -c nobody -x "$SVC_PATH" -- -a "$RPC_ACL" -g "$DIR_CONF" -w "$DIR_DL1" -e ${DIR_LOG}/${SVC_NAME} -x /var/run/${SVC_NAME}.pid 8>&- 9>&-; then
 				start_status=0
 			else
 				start_status=$?
 			fi
 		else
-			if start-stop-daemon -S -N $SVC_PRIORITY -x "$SVC_PATH" -- -a "$RPC_ACL" -g "$DIR_CONF" -w "$DIR_DL1" -e ${DIR_LOG}/${SVC_NAME} -x /var/run/${SVC_NAME}.pid 8>&-; then
+			if start-stop-daemon -S -N $SVC_PRIORITY -x "$SVC_PATH" -- -a "$RPC_ACL" -g "$DIR_CONF" -w "$DIR_DL1" -e ${DIR_LOG}/${SVC_NAME} -x /var/run/${SVC_NAME}.pid 8>&- 9>&-; then
 				start_status=0
 			else
 				start_status=$?
 			fi
 		fi
 	else
-		if "$SVC_PATH" -a "$RPC_ACL" -g "$DIR_CONF" -w "$DIR_DL1" -e ${DIR_LOG}/${SVC_NAME} -x /var/run/${SVC_NAME}.pid 8>&-; then
+		if "$SVC_PATH" -a "$RPC_ACL" -g "$DIR_CONF" -w "$DIR_DL1" -e ${DIR_LOG}/${SVC_NAME} -x /var/run/${SVC_NAME}.pid 8>&- 9>&-; then
 			start_status=0
 		else
 			start_status=$?
@@ -225,9 +226,41 @@ func_reload()
 run_with_lifecycle_lock()
 {
 	locked_action=$1
+	if ! . /sbin/optware_lifecycle_lock.sh; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot load the Optware lifecycle lock helper!"
+		return 1
+	fi
+
+	optware_global_lock_owned=0
+	if optware_lifecycle_lock_is_inherited; then
+		:
+	elif optware_lifecycle_lock_try_acquire; then
+		optware_global_lock_owned=1
+	else
+		lock_status=$?
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Optware mount/unmount lifecycle is busy (status=$lock_status)"
+		return "$lock_status"
+	fi
+
+	# A delayed direct hook may resume after teardown has detached /opt.
+	# Do not start, reload or otherwise mutate a daemon against an absent tree.
+	if ! mountpoint -q /opt; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot run $locked_action because /opt is not mounted"
+		if [ "$optware_global_lock_owned" -eq 1 ]; then
+			optware_lifecycle_lock_release
+		fi
+		return 1
+	fi
+
 	if ! . /usr/lib/process_lifecycle.sh; then
 		echo "[FAILED]"
 		logger -t "$SVC_NAME" "Cannot load the shared process lifecycle helper!"
+		if [ "$optware_global_lock_owned" -eq 1 ]; then
+			optware_lifecycle_lock_release
+		fi
 		return 1
 	fi
 
@@ -239,6 +272,9 @@ run_with_lifecycle_lock()
 	if [ "$lock_status" -ne 0 ]; then
 		echo "[FAILED]"
 		logger -t "$SVC_NAME" "Cannot acquire the daemon lifecycle lock (status=$lock_status)"
+		if [ "$optware_global_lock_owned" -eq 1 ]; then
+			optware_lifecycle_lock_release
+		fi
 		return "$lock_status"
 	fi
 
@@ -263,6 +299,16 @@ run_with_lifecycle_lock()
 	else
 		lock_release_status=$?
 	fi
+	if [ "$optware_global_lock_owned" -eq 1 ]; then
+		if optware_lifecycle_lock_release; then
+			global_lock_release_status=0
+		else
+			global_lock_release_status=$?
+		fi
+	else
+		global_lock_release_status=0
+	fi
+
 	if [ "$action_status" -ne 0 ]; then
 		logger -t "$SVC_NAME" "Daemon lifecycle action $locked_action failed (status=$action_status)"
 		return "$action_status"
@@ -271,6 +317,11 @@ run_with_lifecycle_lock()
 		echo "[FAILED]"
 		logger -t "$SVC_NAME" "Cannot release the daemon lifecycle lock (status=$lock_release_status)"
 		return "$lock_release_status"
+	fi
+	if [ "$global_lock_release_status" -ne 0 ]; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot release the Optware lifecycle lock (status=$global_lock_release_status)"
+		return "$global_lock_release_status"
 	fi
 	return 0
 }

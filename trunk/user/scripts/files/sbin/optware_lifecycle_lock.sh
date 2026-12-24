@@ -3,7 +3,7 @@
 # separate from storage.lock: the C caller owns storage topology, while this
 # shell lock prevents delayed service startup racing with an eject's stop hook.
 
-_optware_lifecycle_lock_open()
+_optware_lifecycle_lock_validate()
 {
 	optware_lock_file=${1:-/tmp/optware-lifecycle.lock}
 
@@ -44,10 +44,40 @@ _optware_lifecycle_lock_open()
 		return 1
 	fi
 
+	optware_lock_path_identity=$(stat -c '%d:%i' "$optware_lock_file" 2>/dev/null) || return 1
+	return 0
+}
+
+_optware_lifecycle_lock_open()
+{
+	if ! _optware_lifecycle_lock_validate "$1"; then
+		return 1
+	fi
+
 	# dev_init provisions this inode before mdev. Open only after all
 	# ownership, mode, link-count and directory checks have succeeded.
 	exec 9>>"$optware_lock_file" || return 1
+	optware_lock_fd_identity=$(stat -L -c '%d:%i' "/proc/$$/fd/9" 2>/dev/null) || {
+		exec 9>&-
+		return 1
+	}
+	if [ "$optware_lock_fd_identity" != "$optware_lock_path_identity" ]; then
+		exec 9>&-
+		return 1
+	fi
 	return 0
+}
+
+# Managed Optware service hooks may inherit fd 9 from their orchestration
+# parent. Accept it only when it still names the validated lock inode; an
+# unrelated descriptor or a replaced lock path is never treated as ownership.
+optware_lifecycle_lock_is_inherited()
+{
+	if ! _optware_lifecycle_lock_validate "$1"; then
+		return 1
+	fi
+	optware_lock_fd_identity=$(stat -L -c '%d:%i' "/proc/$$/fd/9" 2>/dev/null) || return 1
+	[ "$optware_lock_fd_identity" = "$optware_lock_path_identity" ]
 }
 
 optware_lifecycle_lock_acquire()
@@ -116,11 +146,25 @@ optware_lifecycle_mount_matches()
 	esac
 }
 
+# Only hooks that explicitly opt into the inherited lifecycle descriptor may
+# see fd 9. User hooks and long-running child processes keep the old closed-fd
+# contract, while the K95 daemon wrappers can recognize their locked parent.
+optware_lifecycle_run_service()
+{
+	[ "$#" -eq 2 ] || return 1
+	_optware_service_lock_marker=$(sed -n '2p' "$1" 2>/dev/null) || return 1
+	if [ "$_optware_service_lock_marker" = "# OPTWARE_LIFECYCLE_LOCK_FD=9" ]; then
+		"$1" "$2"
+	else
+		"$1" "$2" 9>&-
+	fi
+}
+
 # Start services in S??* order. If a hook fails, stop that possibly partially
 # started hook and every earlier successful hook in reverse order. Positional
 # parameters retain complete pathnames (including spaces and newlines), unlike
 # parsing `ls` output through command substitution.
-# The caller owns the lifecycle lock; children must never inherit fd 9.
+# Only marked managed hooks inherit fd 9; arbitrary hooks keep it closed.
 optware_lifecycle_start_services()
 {
 	_optware_service_dir=
@@ -136,7 +180,7 @@ optware_lifecycle_start_services()
 	for _optware_service in "$_optware_service_dir"/S??*; do
 		[ -e "$_optware_service" ] || continue
 		[ -f "$_optware_service" ] && [ -x "$_optware_service" ] || continue
-		if "$_optware_service" start 9>&-; then
+		if optware_lifecycle_run_service "$_optware_service" start; then
 			# Prepend so the list is already in reverse start order.
 			set -- "$_optware_service" "$@"
 			continue
@@ -147,7 +191,7 @@ optware_lifecycle_start_services()
 		set -- "$_optware_service" "$@"
 		_optware_rollback_failed=0
 		for _optware_rollback_service in "$@"; do
-			if ! "$_optware_rollback_service" stop 9>&-; then
+			if ! optware_lifecycle_run_service "$_optware_rollback_service" stop; then
 				logger -t "opt-start.sh" "service rollback failed: $_optware_rollback_service" || :
 				_optware_rollback_failed=1
 			fi
@@ -185,7 +229,7 @@ optware_lifecycle_stop_services()
 	done
 
 	for _optware_service in "$@"; do
-		if ! "$_optware_service" stop 9>&-; then
+		if ! optware_lifecycle_run_service "$_optware_service" stop; then
 			logger -t "opt-umount.sh" "service stop failed: $_optware_service" || :
 			_optware_stop_failed=1
 		fi

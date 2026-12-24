@@ -1,3 +1,10 @@
+## 2026-12-24 — Close the direct K95 versus Optware unmount race
+
+- The call graph proved the previously open hypothesis: global teardown held fd 9, but the shared service dispatcher always closed it before executing hooks; the K95 Aria2/Transmission wrappers serialized only on per-daemon fd 8. A manual K95 start could enter after the teardown stop pass and race the later swapoff/unmount.
+- Added checked inherited-fd identity detection and explicit opt-in service-hook fd handoff. Direct K95 actions use a nonblocking global-lock acquire; orchestrated K95 actions reuse the validated inherited lock, then acquire the per-daemon lock in consistent global-before-daemon order. A missing /opt mount rejects delayed direct actions.
+- Marked only the two managed K95 hooks for fd 9 inheritance; ordinary custom hooks still run with fd 9 closed. Daemon launch closes both fd 8 and fd 9 to prevent the long-lived process from retaining either lock.
+- Added shell regressions for unrelated fd rejection, inherited inode acceptance, and marked/unmarked start/stop service fd behavior; expanded source-contract checks. Exact-SHA Process Actions pending after atomic commit; no local firmware build or physical router test claimed.
+
 ## 2026-12-24 — Audit Optware per-daemon lifecycle serialization
 
 - Verified `K95aria2` and `K95transmission` use `pl_lifecycle_lock_acquire "optware-$SVC_PROCESS"` and release the matching lock after service operations. fd 8 is closed on the daemon launch path, preventing a live daemon from pinning the operation lock. The shared process lifecycle regression covers cross-process lock behavior; global Optware mount orchestration uses a distinct fd 9 lock with separate tests.
