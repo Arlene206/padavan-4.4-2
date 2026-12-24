@@ -158,6 +158,7 @@ dns_forwarder_read_proc_start_time() {
   [ "$#" -ge 20 ] || return 2
   case "$1" in R|S|D|T|t|K|W|P|I) ;; Z|X|x) return 1 ;; *) return 2 ;; esac
   case "${20}" in ''|*[!0123456789]*) return 2 ;; esac
+  case "${20}" in *[1-9]*) ;; *) return 2 ;; esac
   DNS_FORWARDER_PROCESS_START_TIME=${20}
   return 0
 }

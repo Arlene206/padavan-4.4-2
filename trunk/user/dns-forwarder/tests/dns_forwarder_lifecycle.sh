@@ -23,6 +23,28 @@ write_fake_stat() {
   done
   printf ' %s\n' "$fake_start" >> "$fake_stat"
 }
+# Exercise the exact production procfs reader independently of the larger
+# wrapper harness. A numeric but zero field-22 value must remain UNKNOWN.
+awk '/^dns_forwarder_read_proc_start_time() {$/,/^}/ { print }' "$source_script" > "$tmp/proc-start-reader.sh"
+[ -s "$tmp/proc-start-reader.sh" ] || {
+  echo "FAIL: could not extract DNS Forwarder procfs start_time reader" >&2
+  exit 1
+}
+. "$tmp/proc-start-reader.sh"
+write_fake_stat 432 dns-forwarder 0
+if dns_forwarder_read_proc_start_time 432; then
+  echo "FAIL: DNS Forwarder accepted zero process start_time" >&2
+  exit 1
+else
+  zero_start_status=$?
+fi
+[ "$zero_start_status" -eq 2 ] || {
+  echo "FAIL: zero DNS Forwarder start_time returned $zero_start_status instead of UNKNOWN" >&2
+  exit 1
+}
+rm -rf "$PL_PROC_ROOT/432"
+echo "DNS Forwarder zero process start_time fails closed: PASS"
+
 write_fake_stat 1 init 1
 : > "$tmp/bin/dns-forwarder"
 : > "$tmp/bin/unrelated"
