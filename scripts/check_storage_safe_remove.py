@@ -3456,8 +3456,10 @@ worker_sigchld_restore = worker_start_compact.index("sigprocmask(SIG_SETMASK,&ol
 require(worker_sigchld_block < worker_fork < worker_publish_pid < worker_sigchld_restore,
         "Optware startup must block SIGCHLD until the direct worker identity and pipes are published")
 require(rwfs_optware_worker_start.count("goto child_publish_result;") == 2 and
-        "child_wait_for_release:" in rwfs_optware_worker_start,
-        "both Optware setup-failure paths must retain the direct child until the parent releases its control pipe")
+        rwfs_optware_worker_start.count("child_result = 1;") == 2 and
+        "child_wait_for_release:" in rwfs_optware_worker_start and
+        "goto child_wait_for_release;" in rwfs_optware_worker_start,
+        "both Optware setup-failure paths must publish failure and retain the direct child until the parent releases its control pipe")
 require("test_sigchld_reaper_cannot_consume_worker_before_publication" in optware_policy_test and
         "test_sigchld_reaper_cannot_consume_worker_before_publication();" in optware_policy_test and
         "waitid(P_PID" in optware_policy_test and

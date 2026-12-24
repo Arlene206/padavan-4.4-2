@@ -1475,6 +1475,7 @@ rwfs_optware_start_worker(void)
 		close(pipe_fd[0]);
 		close(control_pipe_fd[1]);
 		if (setpgid(0, 0) != 0) {
+			child_result = 1;
 			worker_exit_status = 1;
 			goto child_publish_result;
 		}
@@ -1483,6 +1484,7 @@ rwfs_optware_start_worker(void)
 			logmessage(LOGNAME,
 				   "cannot reset inherited signal state for MTD Optware worker (status %d)",
 				   signal_reset_status);
+			child_result = 1;
 			worker_exit_status = 1;
 			goto child_publish_result;
 		}
@@ -1504,6 +1506,7 @@ child_publish_result:
 		 * publication and stop, whether or not setpgid succeeded.
 		 */
 		(void)kill(1, SIGALRM);
+		goto child_wait_for_release;
 child_wait_for_release:
 		for (;;) {
 			control_bytes = read(control_pipe_fd[0], &control_token,
