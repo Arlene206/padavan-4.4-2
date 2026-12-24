@@ -456,6 +456,19 @@ if func_stop; then fail "stop succeeded with missing procfs"; else status=$?; fi
 [ ! -s "$TEST_SIGNALS" ] || fail "signal sent with missing procfs"
 
 DROPBEAR_PROC_ROOT="$TEST_PROC_ROOT"
+
+# Decimal zero is not a usable process generation. A same-executable,
+# same-comm process with field 22 set to zero must remain UNKNOWN and must
+# never receive TERM/KILL through the service stop path.
+reset_state
+make_proc 503 dropbear "$TEST_BIN" 0
+if dropbear_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 2 ] || fail "zero start_time must be UNKNOWN, got $state"
+if func_stop; then fail "stop accepted a zero-generation Dropbear process"; else status=$?; fi
+[ "$status" -eq 2 ] || fail "stop should fail closed for zero start_time ($status)"
+[ ! -s "$TEST_SIGNALS" ] || fail "zero-generation Dropbear process received a signal"
+echo "Dropbear zero process generation fails closed without signalling: PASS"
+
 mkdir -p "$TEST_PROC_ROOT/501"
 printf 'malformed process stat\n' > "$TEST_PROC_ROOT/501/stat"
 if dropbear_process_state; then state=0; else state=$?; fi

@@ -89,6 +89,7 @@ dropbear_process_stat_identity_read()
 		*) return 2 ;;
 	esac
 	case "$dropbear_identity_start_time" in ''|*[!0-9]*) return 2 ;; esac
+	case "$dropbear_identity_start_time" in *[1-9]*) ;; *) return 2 ;; esac
 	case "$dropbear_identity_state" in Z|X|x) return 1 ;; esac
 	dropbear_identity_comm=${dropbear_identity_stat_line#*(}
 	dropbear_identity_comm=${dropbear_identity_comm%)*}

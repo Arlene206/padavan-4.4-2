@@ -1,12 +1,11 @@
-## 2026-12-24 — Reject zero process generations in DNS Forwarder procfs reader
+## 2026-12-24 — Reject zero-generation Dropbear process identities
 
-- `dns_forwarder_read_proc_start_time()` validated field 22 as decimal but accepted zero. Its PID/executable snapshots gate the DNS Forwarder stop signal path; a zero-only value is not a valid Linux process generation.
-- Add a nonzero-digit check after decimal validation. The lifecycle test now extracts and invokes the exact production reader against a well-formed fake procfs stat record with field 22 set to zero and requires UNKNOWN (status 2).
-- Exact-SHA DNS Forwarder launch-path workflow must pass, including the lifecycle script.
-- Parent main `c8e9ac25f6ccb8172e26a64edf8dd5239505279c`.
+- `dropbear_process_stat_identity_read()` accepted decimal-only `/proc/PID/stat` field 22, including zero, then published it as the PID/start-time generation used by executable snapshots and TERM/KILL authorization.
+- Require a nonzero digit after the existing decimal validation. Add a same-comm/same-executable zero-generation fixture that requires process state UNKNOWN, stop failure, and an empty signal log.
+- Exact-SHA Dropbear executable identity lifecycle workflow is required. This is host regression coverage, not router-hardware validation.
+- Parent main: `c82d517c2348cc0457c9aef24ea2456fd469405a`.
 
 ---
-
 ## 2026-12-24 — Reject zero process generations in AliDDNS keeper identity
 
 - `aliddns_keeper_read_start_time()` treated a zero-only field 22 as a valid decimal generation. The keeper PID matcher and group shutdown path depend on this reader before signalling, so the private parser bypassed the shared process inventory's zero-generation rule.
