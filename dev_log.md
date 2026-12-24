@@ -1,3 +1,10 @@
+## 2026-12-23 — Fix raw PCP peer test prelude NUL character constants
+
+- Exact-SHA configuration Actions reached the PCP PEER endpoint harness and failed compilation because its Python raw C prelude emitted `'\\0'` (a multi-character constant) instead of `'\0'` (the C NUL character) in two reset helpers.
+- Corrected both prelude literals. The production PCP PEER code and policy tests were reached successfully before this harness compilation failure.
+
+---
+
 ## 2026-12-23 — Align PCP PEER cleanup checker with dynamic rule inventory
 
 - Exact-SHA configuration publication failed after the standalone policy header compiled: `check_miniupnpd_iptcrdr_peer_delete.py` still expected the pre-refactor `indices[count++]` array.

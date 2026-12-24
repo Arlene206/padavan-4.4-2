@@ -251,8 +251,8 @@ static void reset_mocks(void)
     memset(mock_dscp_source_port, 0, sizeof(mock_dscp_source_port));
     memset(mock_dscp_destination_port, 0, sizeof(mock_dscp_destination_port));
     memset(mock_dscp_values, 0, sizeof(mock_dscp_values));
-    mock_rollback_internal_ip[0] = '\\0';
-    mock_rollback_peer_ip[0] = '\\0';
+    mock_rollback_internal_ip[0] = '\0';
+    mock_rollback_peer_ip[0] = '\0';
     mock_rollback_internal_port = 0;
     mock_rollback_peer_port = 0;
     mock_rollback_protocol = 0;
