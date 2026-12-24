@@ -1,3 +1,9 @@
+## 2026-12-24 — Align Optware source checker with split validation/open helper
+
+- Process run 51687481023 on 65bb966 progressed through shell regressions, including the K95 entrypoint dispatch check, then failed with the static-check message “Optware default lock must live in sticky /tmp”.
+- The production helper intentionally moved default-path, ownership, mode, link-count and sticky-directory validation into _optware_lifecycle_lock_validate(); _optware_lifecycle_lock_open() now only validates, opens fd 9 and confirms its inode. The old checker still searched for those validation properties inside the opener.
+- Moved the default-path and path/object safety assertions to validation_policy and retained the fd-open assertion in open_policy. No production shell behavior changed. The new exact-head Process run is required to prove the corrected contract.
+
 ## 2026-12-24 — Complete the compact handoff's execution-contract wording
 
 - Exact docs run 51687481079 on 65bb966 failed at the handoff contract after the size and mandatory heading checks passed: the compacted handoff omitted the exact phrases "one atomic main commit" and "Before context exhaustion".

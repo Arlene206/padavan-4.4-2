@@ -140,13 +140,16 @@ require("pl_reload_named" in daemon_reload_test and
         "Optware daemon reload hooks propagate identity-bound HUP delivery results: PASS" in daemon_reload_test,
         "Optware reload hook regression must assert success, ABSENT and UNKNOWN propagation")
 
-start = helper.index("_optware_lifecycle_lock_open()")
-end = helper.index("\n}\n\noptware_lifecycle_lock_acquire()", start)
-open_policy = helper[start:end]
+validation_start = helper.index("_optware_lifecycle_lock_validate()")
+validation_end = helper.index("\n}\n\n_optware_lifecycle_lock_open()", validation_start)
+validation_policy = helper[validation_start:validation_end]
+open_start = helper.index("_optware_lifecycle_lock_open()")
+open_end = helper.index("\n}\n\noptware_lifecycle_lock_acquire()", open_start)
+open_policy = helper[open_start:open_end]
 
-require("optware_lock_file=" + chr(36) + "{1:-/tmp/optware-lifecycle.lock}" in open_policy,
+require("optware_lock_file=" + chr(36) + "{1:-/tmp/optware-lifecycle.lock}" in validation_policy,
         "Optware default lock must live in sticky /tmp")
-require('case "$optware_lock_file" in\n\t/*)' in open_policy,
+require('case "$optware_lock_file" in\n\t/*)' in validation_policy,
         "Optware lock path must be absolute")
 for token in (
     '[ -L "$optware_lock_dir" ]',
@@ -163,11 +166,12 @@ for token in (
     'stat -c %a "$optware_lock_file"',
     '[ "$optware_lock_links" != 1 ]',
     '[ "$optware_lock_mode" != 600 ]',
-    'exec 9>>"$optware_lock_file"',
 ):
-    require(token in open_policy, "missing Optware lock safety check: " + token)
-require(': >> "$optware_lock_file"' not in open_policy and
-        'umask 077' not in open_policy,
+    require(token in validation_policy, "missing Optware lock safety check: " + token)
+require('exec 9>>"$optware_lock_file"' in open_policy,
+        "Optware lock opener must open the validated pre-provisioned inode")
+require(': >> "$optware_lock_file"' not in helper and
+        'umask 077' not in helper,
         "Optware caller must not create or chmod the shared lock")
 require('_optware_lifecycle_lock_open "$1"' in helper and
         'flock 9' in helper and 'flock -n 9' in helper,
