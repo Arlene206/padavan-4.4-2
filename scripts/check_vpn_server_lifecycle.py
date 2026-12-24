@@ -223,18 +223,18 @@ for token in ("test_symlink_directory_is_rejected",
     require(token in l2tp_config_file_test,f"rp-l2tp config regression missing {token}")
 
 safe_start_xl2tpd = body(net_ppp, "int\nsafe_start_xl2tpd_locked(void)")
-require(re.search(
-    r"unsigned int vpn_server_address = 0, vpn_server_mask = 0;\\s*"
-    r"unsigned int vpn_pool_start = 0, vpn_pool_end = 0;",
-    safe_start_xl2tpd,
-) is not None and all(
-    token in safe_start_xl2tpd for token in (
-        "writer_context.vpn_server_address = vpn_server_address;",
-        "writer_context.vpn_server_mask = vpn_server_mask;",
-        "writer_context.vpn_pool_start = vpn_pool_start;",
-        "writer_context.vpn_pool_end = vpn_pool_end;",
-    )
-),
+safe_start_xl2tpd_compact = "".join(safe_start_xl2tpd.split())
+require("unsignedintvpn_server_address=0,vpn_server_mask=0;" in
+        safe_start_xl2tpd_compact and
+        "unsignedintvpn_pool_start=0,vpn_pool_end=0;" in
+        safe_start_xl2tpd_compact and all(
+            token in safe_start_xl2tpd_compact for token in (
+                "writer_context.vpn_server_address=vpn_server_address;",
+                "writer_context.vpn_server_mask=vpn_server_mask;",
+                "writer_context.vpn_pool_start=vpn_pool_start;",
+                "writer_context.vpn_pool_end=vpn_pool_end;",
+            )
+        ),
         "disabled VPN server must pass initialized zero address-pool values to the writer")
 refresh_gate = safe_start_xl2tpd.index("if (presence_status == 1 && use_vpnc")
 refresh_call = safe_start_xl2tpd.index("xl2tpd_refresh_vpnc_lac(", refresh_gate)
