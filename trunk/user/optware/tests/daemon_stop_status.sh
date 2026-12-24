@@ -156,7 +156,7 @@ HELPER
 
         cat > "$SVC_PATH" <<'LAUNCHER'
 #!/bin/sh
-printf '%s\\n' "$PL_START_STATUS" >> "$PL_START_CALLS"
+printf '%s\n' "$PL_START_STATUS" >> "$PL_START_CALLS"
 exit "$PL_START_STATUS"
 LAUNCHER
         chmod 755 "$SVC_PATH"
