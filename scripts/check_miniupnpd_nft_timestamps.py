@@ -65,17 +65,26 @@ assert "miniupnpd_nft_timestamp_get(" not in peer_get
 
 delete = body("delete_redirect_and_filter_rules_ex(")
 assert "miniupnpd_nft_timestamp_remove(&redirect_timestamps, eport, proto)" in delete
-assert "no DNAT primary" in delete
-assert "miniupnpd_nft_peer_snat_rule_matches(" in delete
-assert "p->chain, miniupnpd_nft_peer_chain" in delete
-assert "NFT_NAT_SNAT" in delete
-assert "rule_del_handle(peer_rule)" in delete
-assert "miniupnpd_nft_timestamp_remove(&redirect_timestamps, eport, proto)" in delete
+assert "No inbound DNAT mapping remains" in delete
+# MAP deletion owns only inbound DNAT/filter state. Outbound PCP PEER state
+# is addressed by the separate exact-tuple deletion API below.
+for forbidden in (
+    "miniupnpd_nft_peer_snat_rule_matches(",
+    "miniupnpd_nft_peer_chain",
+    "NFT_NAT_SNAT",
+    "rule_del_handle(peer_rule)",
+    "miniupnpd_peer_metadata_remove(",
+):
+    assert forbidden not in delete, forbidden
 assert "miniupnpd_nft_timestamp_clear(&redirect_timestamps)" in body("int init_redirect(void)")
 assert "miniupnpd_nft_timestamp_clear(&redirect_timestamps)" in body("void shutdown_redirect(void)")
 
-print("MiniUPnP nft lease timestamp source contract: PASS")
-
-peer_delete = body("int\ndelete_peer_redirect_rule_ex(")
+peer_delete = body("delete_peer_redirect_rule_ex(")
+for field in ("eaddr", "iaddr", "rhost", "eport", "iport", "rport", "proto"):
+    assert "peer_rule->" + field in peer_delete, field
+assert "rule_del_handle(peer_rule)" in peer_delete
+assert "nft_send_request(deletion, NFT_MSG_DELRULE)" in peer_delete
 assert "miniupnpd_peer_metadata_remove(&peer_metadata_list, peer_key)" in peer_delete
-assert "miniupnpd_peer_metadata_remove(&peer_metadata_list, &peer_key)" in delete
+assert "miniupnpd_nft_timestamp_remove" not in peer_delete
+
+print("MiniUPnP nft lease timestamp and MAP/PEER deletion ownership source contract: PASS")
