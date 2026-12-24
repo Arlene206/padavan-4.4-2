@@ -1,3 +1,10 @@
+## 2026-12-24 — Fix batch PID-file publication versus procfs snapshot race
+
+- The batch PID identity reader took its one shared procfs snapshot before reading its PID-file paths. A daemon starting in that gap could publish a valid PID file after the ABSENT snapshot but before the path read; the new PID generation was then classified against an older empty process set, allowing a false ABSENT result.
+- Changed the ordering to read and retain every valid PID-file authority first, then perform exactly one shared process inventory scan. Existing path rechecks still reject replacement/missing authority transitions.
+- Added a deterministic fake-proc regression that publishes a PID file in the directory-close callback after the absent snapshot; the batch result must be retryable UNKNOWN/EAGAIN. Tightened the workflow source contract for this ordering.
+- Exact-SHA Process and USB storage Actions pending; no local compile or router test is claimed.
+
 ## 2026-12-24 — Correct inherited-lock source checker function name
 
 - Process run 51688521807 on 99f627e passed the K95 dispatcher shell tests, then failed in the Python checker at inherited function extraction.

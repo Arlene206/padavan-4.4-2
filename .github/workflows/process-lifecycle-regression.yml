@@ -1208,7 +1208,13 @@ jobs:
           batch = pidfile[batch_start:batch_end]
           assert batch.count("process_inventory_scan(process_name, &snapshot);") == 1
           assert "process_inventory_scan_with_ops(" in batch
+          batch_pidfile_read = batch.index("entries[i].read_result = process_pidfile_read(")
+          batch_scan = batch.index("state = ops ?")
+          batch_identity = batch.index("process_pidfile_read_identity_from_snapshot(")
+          assert batch_pidfile_read < batch_scan < batch_identity
+          assert "calloc(path_count, sizeof(*entries))" in batch
           assert "process_pidfile_read_identity_from_snapshot(" in batch
+          assert "test_process_pidfile_set_publication_after_snapshot" in regression
           assert "process_pidfile_read_identity_set(" in pidfile_header
           assert "inventory_state == PROCESS_PRESENCE_RUNNING" in pidfile_header
           assert "inventory_state == PROCESS_PRESENCE_UNKNOWN" in pidfile_header

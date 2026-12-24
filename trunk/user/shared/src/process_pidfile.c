@@ -374,6 +374,14 @@ process_pidfile_read_identity(const char *path, const char *process_name,
 	return state;
 }
 
+struct process_pidfile_read_entry {
+	pid_t pid;
+	unsigned long long start_time;
+	int valid;
+	int read_result;
+	int read_error;
+};
+
 static enum process_presence
 process_pidfile_read_identity_set_internal(
 	const char *const pidfile_paths[], size_t path_count,
@@ -382,10 +390,11 @@ process_pidfile_read_identity_set_internal(
 {
 	struct process_snapshot snapshot;
 	struct process_pidfile_set_state aggregate;
+	struct process_pidfile_read_entry *entries;
 	enum process_presence state;
 	struct process_identity identity;
 	size_t i;
-	int state_error, read_result, read_error;
+	int state_error, saved_errno;
 
 	if (scan_error)
 		*scan_error = EINVAL;
@@ -395,12 +404,46 @@ process_pidfile_read_identity_set_internal(
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
 	*scan_error = 0;
+	if (path_count > ((size_t)-1) / sizeof(*entries)) {
+		*scan_error = EOVERFLOW;
+		errno = EOVERFLOW;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	errno = 0;
+	entries = (struct process_pidfile_read_entry *)calloc(
+		path_count, sizeof(*entries));
+	if (!entries) {
+		state_error = errno > 0 ? errno : ENOMEM;
+		*scan_error = state_error;
+		errno = state_error;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
+	/*
+	 * Capture every PID-file authority before the shared procfs snapshot.
+	 * If the scan ran first, a daemon could publish its PID file after an
+	 * ABSENT snapshot but before the read below; that new live generation
+	 * would then be mistaken for a stale PID file by confirm_absent().
+	 */
+	for (i = 0; i < path_count; i++) {
+		if (!pidfile_paths[i] || !*pidfile_paths[i])
+			continue;
+		entries[i].valid = 1;
+		errno = 0;
+		entries[i].read_result = process_pidfile_read(
+			pidfile_paths[i], &entries[i].pid,
+			&entries[i].start_time);
+		entries[i].read_error = entries[i].read_result != 0 ?
+			(errno > 0 ? errno : EIO) : 0;
+	}
+
 	state = ops ?
 		process_inventory_scan_with_ops(process_name, &snapshot, ops, context) :
 		process_inventory_scan(process_name, &snapshot);
 	if (state == PROCESS_PRESENCE_UNKNOWN) {
 		state_error = snapshot.error > 0 ? snapshot.error : EIO;
 		process_snapshot_release(&snapshot);
+		free(entries);
 		*scan_error = state_error;
 		errno = state_error;
 		return PROCESS_PRESENCE_UNKNOWN;
@@ -408,6 +451,7 @@ process_pidfile_read_identity_set_internal(
 	if (state != PROCESS_PRESENCE_RUNNING &&
 	    state != PROCESS_PRESENCE_ABSENT) {
 		process_snapshot_release(&snapshot);
+		free(entries);
 		*scan_error = EIO;
 		errno = EIO;
 		return PROCESS_PRESENCE_UNKNOWN;
@@ -415,20 +459,15 @@ process_pidfile_read_identity_set_internal(
 
 	process_pidfile_set_state_init(&aggregate);
 	for (i = 0; i < path_count; i++) {
-		pid_t pid = 0;
-		unsigned long long start_time = 0;
-
-		if (!pidfile_paths[i] || !*pidfile_paths[i]) {
+		if (!entries[i].valid) {
 			(void)process_pidfile_set_state_record(
 				&aggregate, PROCESS_PRESENCE_UNKNOWN, EINVAL);
 			continue;
 		}
-		read_result = process_pidfile_read(
-			pidfile_paths[i], &pid, &start_time);
-		read_error = read_result != 0 ? (errno > 0 ? errno : EIO) : 0;
 		state = process_pidfile_read_identity_from_snapshot(
 			pidfile_paths[i], process_name, &snapshot,
-			read_result, read_error, pid, start_time, &identity,
+			entries[i].read_result, entries[i].read_error,
+			entries[i].pid, entries[i].start_time, &identity,
 			ops, context);
 		state_error = state == PROCESS_PRESENCE_UNKNOWN ?
 			(errno > 0 ? errno : EIO) : 0;
@@ -437,7 +476,10 @@ process_pidfile_read_identity_set_internal(
 	}
 	process_snapshot_release(&snapshot);
 	state = process_pidfile_set_state_result(&aggregate, &state_error);
+	saved_errno = errno;
+	free(entries);
 	*scan_error = state_error;
+	errno = saved_errno;
 	return state;
 }
 
