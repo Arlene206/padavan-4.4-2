@@ -530,8 +530,13 @@ require('nvram_get_checked("vpns_enable", &value)' in enabled_reader and
         "vpn_server_config_enable_status" in enabled_reader,
         "VPN startup must use the checked enable-state reader")
 require('nvram_get_checked("vpns_type", &value)' in type_reader and
-        "vpn_server_config_type_status" in type_reader,
-        "VPN startup must distinguish a missing/default type from a backend error")
+        "vpn_server_config_type_status" in type_reader and
+        "vpn_server_config_type_supported" in type_reader and
+        "#if defined(APP_OPENVPN)" in type_reader and
+        "vpn_server_config_type_supported(*type, 1)" in type_reader and
+        "#else" in type_reader and
+        "vpn_server_config_type_supported(*type, 0)" in type_reader,
+        "VPN startup must distinguish missing/default type, backend errors and unavailable OpenVPN builds")
 reapply_gate=body(vpn,"reapply_vpn_server_locked(void)")
 require("int ap_mode = 0, should_run_router_service = 0;" in reapply_gate,
         "VPN server reapply must declare and initialize checked router/AP outputs")

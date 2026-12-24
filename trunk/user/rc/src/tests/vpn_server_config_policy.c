@@ -79,6 +79,20 @@ test_type_accepts_only_supported_modes(void)
 }
 
 static void
+test_type_build_support_requires_openvpn_feature(void)
+{
+	assert(vpn_server_config_type_supported(0, 0) == 0);
+	assert(vpn_server_config_type_supported(1, 0) == 0);
+	assert(vpn_server_config_type_supported(2, 0) == ENOTSUP);
+	assert(vpn_server_config_type_supported(0, 1) == 0);
+	assert(vpn_server_config_type_supported(1, 1) == 0);
+	assert(vpn_server_config_type_supported(2, 1) == 0);
+	assert(vpn_server_config_type_supported(3, 1) == EINVAL);
+	assert(vpn_server_config_type_supported(-1, 0) == EINVAL);
+	assert(vpn_server_config_type_supported(2, 2) == EINVAL);
+}
+
+static void
 test_type_rejects_malformed_and_unknown_values(void)
 {
 	int type = 77;
@@ -417,6 +431,7 @@ main(void)
 	test_enable_backend_error_fails_closed();
 	test_type_missing_key_preserves_pptp_default();
 	test_type_accepts_only_supported_modes();
+	test_type_build_support_requires_openvpn_feature();
 	test_type_rejects_malformed_and_unknown_values();
 	test_type_backend_error_fails_closed();
 	test_int_missing_and_empty_values_use_default();

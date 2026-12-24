@@ -585,12 +585,22 @@ static int
 vpn_server_read_type_status(int *type)
 {
 	char *value = NULL;
-	int read_status, read_errno;
+	int read_status, read_errno, status;
 
 	errno = 0;
 	read_status = nvram_get_checked("vpns_type", &value);
 	read_errno = errno;
-	return vpn_server_config_type_status(read_status, read_errno, value, type);
+	status = vpn_server_config_type_status(read_status, read_errno, value, type);
+	if (status != 0)
+		return status;
+#if defined(APP_OPENVPN)
+	status = vpn_server_config_type_supported(*type, 1);
+#else
+	status = vpn_server_config_type_supported(*type, 0);
+#endif
+	if (status != 0)
+		errno = status;
+	return status;
 }
 
 

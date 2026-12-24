@@ -89,6 +89,24 @@ vpn_server_config_type_status(int read_status, int read_errno,
 	return 0;
 }
 
+
+/*
+ * Do not silently fall back to the PPTP backend when this firmware was built
+ * without OpenVPN support. Type 2 is syntactically valid NVRAM, but starting
+ * pptpd for it would expose the wrong service instead of failing closed.
+ */
+static inline int
+vpn_server_config_type_supported(int type, int openvpn_available)
+{
+	if (openvpn_available != 0 && openvpn_available != 1)
+		return EINVAL;
+	if (type == 0 || type == 1)
+		return 0;
+	if (type == 2)
+		return openvpn_available ? 0 : ENOTSUP;
+	return EINVAL;
+}
+
 /*
  * Checked bounded integer read for configuration values whose backend
  * failure must not silently become the legacy integer zero.
