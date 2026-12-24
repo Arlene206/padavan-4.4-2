@@ -290,7 +290,7 @@ run_dispatch_lock_guard()
 pl_lifecycle_lock_acquire()
 {
     [ "$1" = "$PL_EXPECT_LOCK" ] || return 31
-    printf 'acquire:%s\\n' "$1" >> "$PL_EVENTS"
+    printf 'acquire:%s\n' "$1" >> "$PL_EVENTS"
     [ "${PL_LOCK_FAIL:-0}" -eq 0 ] || return 32
     [ "${PL_LOCK_HELD:-0}" -eq 0 ] || return 33
     PL_LOCK_HELD=1
@@ -298,7 +298,7 @@ pl_lifecycle_lock_acquire()
 }
 pl_lifecycle_lock_release()
 {
-    printf 'release\\n' >> "$PL_EVENTS"
+    printf 'release\n' >> "$PL_EVENTS"
     [ "${PL_LOCK_HELD:-0}" -eq 1 ] || return 34
     PL_LOCK_HELD=0
     return "${PL_RELEASE_STATUS:-0}"
@@ -311,19 +311,19 @@ SVC_PROCESS=$PL_PROCESS_NAME
 func_start()
 {
     [ "$PL_LOCK_HELD" -eq 1 ] || return 41
-    printf 'start\\n' >> "$PL_EVENTS"
+    printf 'start\n' >> "$PL_EVENTS"
     return "${PL_START_STATUS:-0}"
 }
 func_stop()
 {
     [ "$PL_LOCK_HELD" -eq 1 ] || return 42
-    printf 'stop\\n' >> "$PL_EVENTS"
+    printf 'stop\n' >> "$PL_EVENTS"
     return "${PL_STOP_STATUS:-0}"
 }
 func_reload()
 {
     [ "$PL_LOCK_HELD" -eq 1 ] || return 43
-    printf 'reload\\n' >> "$PL_EVENTS"
+    printf 'reload\n' >> "$PL_EVENTS"
     return "${PL_RELOAD_STATUS:-0}"
 }
 . "$PL_DISPATCH_HELPER"
@@ -371,7 +371,7 @@ release" PL_LOCK_HELD=0
     run_dispatch_case restart 17 "acquire:$lock_name
 stop
 release" PL_LOCK_HELD=0 PL_STOP_STATUS=17
-    run_dispatch_case start 32 "" PL_LOCK_HELD=0 PL_LOCK_FAIL=1
+    run_dispatch_case start 32 "acquire:$lock_name" PL_LOCK_HELD=0 PL_LOCK_FAIL=1
     run_dispatch_case start 19 "acquire:$lock_name
 start
 release" PL_LOCK_HELD=0 PL_RELEASE_STATUS=19
