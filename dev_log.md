@@ -1,3 +1,16 @@
+## 2026-12-24 — Fence WAN PPP callbacks before readiness rollback
+
+- Review of the direct single-WAN detached-pppd readiness path found that rollback attempted to advance the shared PPP callback generation, logged an error if that fence failed, but still killed pppd. ip-up/ip-down callbacks hold the generation-state lock while applying interface and route state; if the fence times out or the state file cannot be updated, killing the child anyway permits an in-flight callback to finish after startup has been classified as failed.
+- Refactored rollback into a fence stage and a scoped link-PID stop stage. The stop stage is invoked only after the callback-generation fence succeeds. On fence failure, pppd stop is skipped, the cleanup error is retained, and the original readiness error remains the primary startup failure. This avoids terminating a child while callback state is still mutable.
+- Added policy-level regression coverage for negative errno and positive errno fence failures (stop callback not invoked), successful fence-before-stop ordering, stop failure and errno preservation. The exact VPN lifecycle run 51654504174 on current main 64d4be5 passed; its log includes “VPN client detached pppd identity/readiness rollback regression: PASS” and “direct WAN PPP detached-child readiness and scoped rollback contract: PASS”.
+- Two intervening failures were source-checker mismatches and were repaired in atomic checker-only commits: function-signature newline escaping, then the stale stop-call assertion moving to the extracted stop callback. Current exact-main VPN lifecycle and HTTPD security runs 51654504174 and 51654504277 both PASS.
+- On production parent  ccb0c47: process lifecycle umbrella 51654275126, process inventory 51654275139, AP/router mode 51654275136, WAN DHCP 51654275145, WAN route status 51654275162, NVRAM boundary audit 51654275118, IPv6 service-type 51654275083 and PPP options stability 51654275241 PASS.
+- XY-C1 firmware run 51654275174 on ccb0c47 remained IN_PROGRESS (Build active; TRX/artifact pending); do not claim L3 until it finishes with a verified artifact. No local full build or router/L4 test.
+- Commits: source/test fix ccb0c47f209b3b7e5ebfc3e69d6f2fa841f45ca4; checker signature fix 77130b9cb3ce6147e10dd4e2f772b161eb8e2d0c; checker target fix 64d4be5eef687cffe324196a49d85ae0ce2abcc3.
+- Next: poll XY-C1 51654275174, then inspect remaining multi-WAN/L2TP PPP runtime startup integration. Main at checkpoint: 64d4be5eef687cffe324196a49d85ae0ce2abcc3; backup remains frozen at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+
+---
+
 ## 2026-12-24 — Empty argv0 fixture correction and firmware CI closure
 
 - Corrected the shared process lifecycle regression fixture to write two actual NUL bytes, so it exercises empty argv0 rather than a missing terminator. Commit: 3bef1772b5df6b1b3ec23c73c8681a5d66427b8f.

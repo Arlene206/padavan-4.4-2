@@ -1,58 +1,42 @@
 # SESSION HANDOFF — Padavan 4.4 maintenance
 Updated: 2026-12-24
 
-## Latest checkpoint — 2026-12-24 — empty argv0 regression and firmware CI closure
+## Latest checkpoint — 2026-12-24 — PPP rollback callback-generation fence
 
-- Live main: 3bef1772b5df6b1b3ec23c73c8681a5d66427b8f. Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged, read-only.
-- Session commits: 7dff919773a920f4be01d314f14f47fcf96cc01f (argv0 checker alignment); 6104a5abd73c9a413b9b72ec7103d105af8c0b16 (Optware mount checker alignment); 324b65ff2b871b955d9085f72a9ff3e496ebf78a (production fix: empty argv0 remains UNKNOWN); 9ddaf2bfdb7e130b8182181e9057ba2eb1eb8e57 (printer snapshot newline checker); 006fa4c52d282e9591b972c342bd82febb092bae (handoff/dev log contract); 1cb96bd9719848b5746980ef7d9bc9f06c011f13 (printer restore checker); 3bef1772b5df6b1b3ec23c73c8681a5d66427b8f (real-NUL regression fixture).
-- The 3bef fixture correction matters: the prior printf was over-escaped and produced text instead of two NUL bytes. The corrected test now exercises genuinely empty argv0.
+- Live main: `64d4be5eef687cffe324196a49d85ae0ce2abcc3`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- This checkpoint supersedes the older 3bef177 checkpoint below. Rotator commits since that checkpoint are retained; do not reset or rewrite them.
+- Relevant source commits: `3ee4db549a9015b178c420bbb0fbbadc4f9c52a5` (reject OpenVPN server mode when the feature is not compiled); `8c66c0b35a1ed1f65d79d0f4a3af3ae224f88fa0` (validate fallback PPP server hostname before publishing options); `2642e131701a1d466d99f8ea4db6f87bd44fcc12` (verify direct WAN pppd detached-child identity); `c08a9158d6efa8acf7e214bea7a97bb4bf5fc6ea` (require LAN readiness for storage-triggered Samba startup); `6241ecc285ea2d65af61f864a89b0ac4f2f28b4c` (fence WAN PPP callbacks during failed-child rollback); `ccb0c47f209b3b7e5ebfc3e69d6f2fa841f45ca4` (production fix: refuse to kill pppd when callback generation fencing fails, plus regression tests); `64d4be5eef687cffe324196a49d85ae0ce2abcc3` (static checker follows the split rollback stop callback).
+- Contract-only follow-ups: `236eed79eea0e0cf90ab0911bfedd54acf714e00` aligns the link PID parser call with its actual signature; `b8ce80cc1d743dabe9aaa226603b8cea77b4527c` aligns the pppd link-PID writer assertion with the actual `write_link_pidfile_record(linkpidfile, (pid_t)pid, ifname)` call; `77130b9cb3ce6147e10dd4e2f772b161eb8e2d0c` fixes checker function-signature escaping. Do not revert these rotator commits.
+ 
+## Current PPP rollback invariant
 
-## Exact-SHA regression evidence
+- PPP callbacks hold the shared generation-state lock across their state/route updates. A failed pppd readiness probe must advance the callback generation before terminating the detached child, so an ip-up/ip-down callback carrying the old token cannot publish routes after rollback.
+- The previous implementation logged a generation-fence error but still killed pppd. That was unsafe: a callback might still hold the lock and complete after the child was terminated. `ccb0c47` extracts a two-stage policy: fence first; only on successful fence may the scoped link-PID stop run. Fence failure is returned as a cleanup failure, and pppd stop is skipped rather than racing a live callback.
+- Added deterministic tests for negative/positive fence errors (stop callback must not run), successful fence followed by stop, and stop failure errno preservation. The workflow's GNU89 `-Wall -Wextra -Werror` + ASan/UBSan regression printed `VPN client detached pppd identity/readiness rollback regression: PASS`.
+- OpenVPN server mode build gating and PPP server hostname validation commits remain part of main. The pppd linked PID record and process identity checks remain bound to the detached link instance.
+ 
+## Exact-SHA Actions evidence
 
-- Process inventory/lifecycle umbrella 51649234488 on 3bef1772b5df6b1b3ec23c73c8681a5d66427b8f: COMPLETED SUCCESS, 152/152 steps, zero failures. Log includes “all-NUL argv0 remains UNKNOWN and cannot be signalled: PASS”.
-- Process lifecycle inventory 51649234547 on the same SHA: COMPLETED SUCCESS; artifact 17793369822.
-- AI handoff contract 51648832662 and workflow-size guard 51648832558 both PASS on 1cb96bd9719848b5746980ef7d9bc9f06c011f13.
-- The compare from 324b65f to 3bef177 shows descendants changed only the process-lifecycle workflow, SESSION_HANDOFF.md, dev_log.md and a one-line test fixture. No production source changed after 324b65f.
+- Current main SHA `64d4be5`: VPN server lifecycle regression run `51654504174` COMPLETED SUCCESS; the log includes the new detached-pppd identity/readiness regression PASS and the direct WAN PPP source contract PASS. HTTPD Authentication and Security Regression run `51654504277` COMPLETED SUCCESS.
+- Production tree at parent `ccb0c47`: process inventory/lifecycle umbrella `51654275126` SUCCESS; process lifecycle inventory `51654275139` SUCCESS; AP/router checked-consumer regression `51654275136` SUCCESS; WAN DHCP callback-state regression `51654275145` SUCCESS; WAN route status regression `51654275162` SUCCESS; NVRAM transaction boundary audit `51654275118` SUCCESS; IPv6 checked-read regression `51654275083` SUCCESS; PPP options-file stability `51654275241` SUCCESS.
+- XY-C1 firmware validation `51654275174` on production SHA `ccb0c47` was still IN_PROGRESS at the last exact poll (Build active; TRX verification and artifact upload pending). Do not claim L3 host validation until this exact run completes successfully and a TRX artifact is present. No local full firmware build or physical-router/L4 test was performed.
+- Historical checker-only failures were corrected: `51654275094` on ccb0 failed on the double-escaped function signature; `51654354822` on 77130 failed because an older assertion still looked for the stop call in the wrapper instead of the split stop callback. The corrected current-main run `51654504174` passes. These were checker mismatches; keep the failures in history, do not call them production regressions.
+- Earlier exact-SHA results remain in the sections below. In particular, the old 2642 XY-C1 run `51653175609` passed, but it predates later production commits and does not validate the current ccb0 production tree.
 
-## XY-C1 host firmware validation
+## Current repository state and next first action
 
-- Run 51647740632 on production commit 324b65ff2b871b955d9085f72a9ff3e496ebf78a: Build XY-C1 PASS; Verify TRX output PASS; artifact upload PASS.
-- Artifact 17794226370, XY-C1-firmware-324b65ff2b871b955d9085f72a9ff3e496ebf78a, 13,013,968 bytes.
-- Production inputs are identical through 3bef177 because all descendants changed only workflow/docs/test files. L3 host validation is satisfied for this production-input tree. No physical router was tested; L4 is not claimed. No local full build was run.
-
-- Inventory artifact scanned 10,853 tracked blobs and 7,585 text files, zero missing candidates and zero read errors. This is lexical inventory, not proof of runtime reachability.
-- PopTop pptpd.init and xl2tpd.init are packaging/upstream Debian init scripts, not Padavan runtime entry points: their Padavan top-level ROMFS targets install only daemon binaries under /usr/sbin and do not copy either init script. No runtime source reference was found; no patch is warranted.
-
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory, but a document edit is conditional. Every session MUST inspect live repository state and exact-head Actions before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
-
-## Current repository state
-
-- Main: 3bef1772b5df6b1b3ec23c73c8681a5d66427b8f. Re-read live main before any further write because the rotator may advance it.
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
-- Shared process lifecycle rejects empty argv0 as UNKNOWN; the exact NUL-byte regression confirms process state and stop do not signal.
-- Optware exact mountpoint-field checks and serialized startup/teardown remain in place. Stale static checker assumptions were corrected.
-- Firmware-update printer snapshot/restore source contracts now match the actual group-presence implementation; the complete process umbrella passes on the latest test SHA.
-
-## Active task
-
-Continue the process inventory on an actual runtime client outside the already closed Adbyby/Optware/ZeroTier/shared-helper slices. The PopTop and xl2tpd Debian init scripts are confirmed packaging-only; close that lead. Next inspect active PPP server/client startup integration and remaining runtime wrappers for a concrete PID-file, process identity, readiness or lock defect. Do not broaden shared APIs or create changes without a reproduced source-backed defect.
-
-## Exact first action for the next GPT
-
-1. Fetch live main and frozen backup refs; preserve any intervening rotator commits.
-2. Poll exact-head Actions on that live SHA, especially process-lifecycle regression, inventory, AI handoff contract and workflow-size guard.
-3. Continue with active PPP/daemon runtime wrappers; do not treat Debian PopTop/xl2tpd init files as Padavan entry points unless ROMFS wiring changes.
-4. Keep one logical task per complete Git tree/commit; update main with force=false and expected_sha; never modify backup.
+- Main is `64d4be5eef687cffe324196a49d85ae0ce2abcc3`; re-fetch it before every write because the rotator advances continuously. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- First next action: poll XY-C1 run `51654275174` on `ccb0c47`; inspect Build, TRX verification, upload and artifact metadata. This is the relevant firmware validation for the current production tree. If still pending, continue independent source review; do not wait.
+- Then continue the remaining multi-WAN/L2TP PPP runtime startup integration review outside the already closed direct single-WAN detached-child slice. Keep changes source-backed and testable; do not re-audit the already closed OpenVPN feature gate, hostname token validation, pppd PID identity or callback-fence logic.
+- No hardware router test has been executed. Do not claim L4 validation. Do not call host firmware validation L3 until the pending `ccb0c47` run passes with a verified artifact.
 
 ## Commit and verification discipline
 
-For each logical task, create all changed blobs, one complete Git tree and one commit with the exact parent. Re-read main, then update only with force=false and expected_sha. Never force-push or create per-file partial commits.
+For each logical task: create all changed blobs, one complete Git tree and one commit with the exact parent; re-read main; update only with `force=false` and `expected_sha`. Never force-push, create per-file partial commits, or modify the backup branch. Check Actions for the exact SHA. A checker-only descendant does not turn a parent-SHA run into an exact-head run; state that distinction explicitly.
 
-# Cross-session execution mandate
+## Cross-session execution mandate
 
-Across GPT conversations, continue as the same autonomous developer. Each logical task is one atomic main commit. Before context exhaustion, finish a safe slice, run available regressions, inspect exact-SHA Actions and leave the next concrete task. Do not ask the user what to do next.
+Continue as the same autonomous developer across GPT conversations. Spend context on source fixes, tests, atomic commits and exact-SHA CI checks rather than repeating completed audits. Before context exhaustion, finish a safe slice and leave the next concrete task and all unresolved statuses here.
 
 ---
 
