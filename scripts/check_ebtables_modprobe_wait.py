@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verify ebtables waits for and validates the exact modprobe child."""
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,8 +17,8 @@ assert '#include "ebtables_wait_policy.h"' in source
 useful_functions = (BASE / "useful_functions.c").read_text(encoding="utf-8")
 assert '#include "ebtables_ether_addr_policy.h"' in useful_functions
 assert "#include <netinet/ether.h>" not in useful_functions
-assert "ether_aton(" not in useful_functions
-assert "ether_ntoa(" not in useful_functions
+assert re.search(r"(?<!ebtables_)\bether_aton\s*\(", useful_functions) is None
+assert re.search(r"(?<!ebtables_)\bether_ntoa\s*\(", useful_functions) is None
 assert "ebtables_ether_aton(" in useful_functions
 assert "ebtables_ether_ntoa(" in useful_functions
 ether_policy = (BASE / "ebtables_ether_addr_policy.h").read_text(encoding="utf-8")
