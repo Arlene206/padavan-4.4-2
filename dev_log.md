@@ -1,7 +1,7 @@
 ## 2026-12-24 — Use typed libnftnl string setters
 
 - Replace the deprecated generic `nftnl_rule_set()` compatibility path for nft rule table/chain strings with `nftnl_rule_set_str()`. All eight string writes now use the typed API; numeric, userdata and handle setters retain their existing typed functions.
-- Add a source contract that scopes the typed API to the four table/chain builder/deleter pairs and rejects accidental reintroduction of the generic setter. Wire the contract into the MiniUPnP config workflow for both push and pull-request path filters.
+- Add a source contract that scopes the typed API to the four table/chain builder/deleter pairs and rejects accidental reintroduction of the generic setter. The checker uses explicit argument parsing so its assertions are independent of Python regular-expression escaping. Wire it into the MiniUPnP config workflow for both push and pull-request path filters.
 - API compatibility was checked against libnftnl 1.0.6-era source, where `nftnl_rule_set_str()` is exported, and current distro headers. Exact-SHA backend compile and warning inspection remain required; no runtime nftables behavior change is intended.
 
 ---

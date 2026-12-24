@@ -25,7 +25,7 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 
 ## Active task
 
-The current main source slice replaces eight generic nftables rule string writes in `netfilter_nft/nftnlrdr_misc.c` with the typed `nftnl_rule_set_str()` API via `nftnlrdr_compat.h`. This is a compatibility-only cleanup: the eight call sites set only rule table/chain string attributes. A regression contract now verifies all eight call sites and prevents use of the deprecated generic setter in this source file.
+The current main source slice replaces eight generic nftables rule string writes in `netfilter_nft/nftnlrdr_misc.c` with the typed `nftnl_rule_set_str()` API via `nftnlrdr_compat.h`. This is a compatibility-only cleanup: the eight call sites set only rule table/chain string attributes. Its source contract explicitly parses those call arguments and rejects reintroduction of the deprecated generic setter. The checker was corrected in the immediate follow-up commit to avoid an over-escaped regular-expression pattern.
 
 ## Verification boundary
 
