@@ -1,3 +1,13 @@
+## 2026-12-24 — Retry transient process identity races during daemon readiness checks
+
+- detect_link and detect_internet could see a live child before its PID file was published. Their shared readiness poll previously failed immediately on UNKNOWN/EAGAIN rather than retrying inside its bounded wait. The helper now retries only EAGAIN; other UNKNOWN states remain fail-closed. Source commit: `aec822646c1c9a2972a9b983a5f07d87c6affbd4`.
+- The first focused Actions attempts exposed a test-fixture daemon-name mismatch, not a production failure. Corrected the fixture in `0f15f0831047ec93b84b3afd9e3b32d1a28dd025`; exact detect_link run `51572939681` and detect_internet run `51572939809` both PASS.
+- A second, related race existed in the shared detached-daemon startup postcondition: process_inventory_scan deliberately returns UNKNOWN/EAGAIN when argv/stat identity changes during its bracketed procfs snapshot. The read-only startup postcondition now retries only this transient code within its existing bounded attempts; other errors still fail closed. Added recovery and timeout regression cases. Source commit: `74a2ce138549bb957b44ee9caacc960408515c4d`.
+- Exact SHA `74a2ce1`: process inventory `51573522962`, watchdog `51573522944`, AP/router checked-consumer `51573522968`, HTTPD security `51573522864`, VPN server lifecycle `51573522967`, WAN route `51573522927`, and WAN DHCP callback `51573522972` PASS. Process lifecycle regression `51573522979`, NVRAM audit `51573522898`, and XY-C1 `51573522952` remained in progress at checkpoint. The detached-daemon policy compile/run step had not yet executed; do not claim it passed.
+- Verification boundary: no current-source firmware build or physical-router test is claimed. Main source parent before this documentation checkpoint: `74a2ce138549bb957b44ee9caacc960408515c4d`.
+
+---
+
 ## 2026-12-24 — Harden PPPD, rp-l2tp and ebtables child ownership
 
 - PPPD UUCP stale-device lock removal/publication is now serialized by a validated persistent sidecar flock guard. This closes the race where a second process could unlink a replacement lock after acting on an earlier stale-PID read. LOCKLIB remains unchanged. Source commit: `c4881a8bb2de1041cea8fbc8addc25fe4b302b42`.
