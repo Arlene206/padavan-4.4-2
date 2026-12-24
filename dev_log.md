@@ -1,3 +1,11 @@
+## 2026-12-24 — Correct Aria2 checker function boundary extraction
+
+- Post-commit diff inspection caught a quoting error in the new static checker: its `proc_stat_end` lookup searched for literal backslash-n characters rather than the source file's newline sequence. The production parser and test changes are intact, but the checker would raise `ValueError` before evaluating the new contract.
+- Bound the extracted `aria_proc_stat()` source region to the next stable comment marker instead of embedding newline escapes. This keeps the source assertion independent of line-ending representation.
+- Parent main `${base}`; exact-SHA Aria2 workflow remains queued on the parent commit and will be rerun for this checker correction.
+
+---
+
 ## 2026-12-24 — Reject zero start-time tokens in Aria2 private procfs reader
 
 - `aria_proc_stat()` validated `/proc/PID/stat` field 22 as decimal but accepted an all-zero value. Aria2's PID-scoped identity and stop snapshot use this private parser, so the shared process inventory hardening did not protect this caller.
