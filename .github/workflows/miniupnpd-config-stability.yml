@@ -689,7 +689,7 @@ jobs:
           pinhole_match = function_body(pinhole_backend, "new_match(int proto")
           pinhole_target = function_body(pinhole_backend, "get_accept_target(void)")
           pinhole_info = function_body(pinhole_backend, "get_pinhole_info(unsigned short uid")
-          pinhole_builder = function_body(pinhole_backend, "static int\\nappend_pinhole_rule(")
+          pinhole_builder = function_body(pinhole_backend, "static int" + chr(10) + "append_pinhole_rule(")
           assert '#include "../miniupnpd_pinhole_policy.h"' in pinhole_backend
           assert "miniupnpd_pinhole_find_free_uid(next_uid, pinhole_uid_is_used" in pinhole_backend
           assert "miniupnpd_pinhole_parse_remote_ipv6(rem_host, &source_address" in pinhole_add

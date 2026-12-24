@@ -1,3 +1,11 @@
+## 2026-12-24 — Make workflow pinhole helper lookup independent of escape processing
+
+- The shared-builder source assertion in the inline workflow had an over-escaped newline in its Python signature string. Replaced the escape-dependent marker with an explicit `chr(10)` concatenation so the extractor targets the actual C definition deterministically.
+- The standalone API test already uses a valid single-newline escape and remains unchanged.
+- Base main SHA: `d6cd6d20380eea5ed51cbf84a446de100b908115`. Exact-SHA workflow validation: PENDING.
+
+---
+
 ## 2026-12-24 — Align the config-stability contract with shared pinhole rule construction
 
 - Exact-SHA CI exposed a stale inline workflow assertion: it expected AddPinhole to apply the wildcard source mask and call `ip6tc_init_verify_append()` directly. Rule construction was factored into `append_pinhole_rule()`, where the wildcard `::` mask is applied and the ingress-interface selector is copied.
