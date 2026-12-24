@@ -3095,7 +3095,7 @@ jobs:
           assert "ETIMEDOUT" in stop_worker
           assert "storage_optware_stop_policy_result(worker_presence" in stop_worker
           assert '#include "service_wait_policy.h"' in common_ex
-          assert stop_worker.count("operation_status = service_wait_seconds(1);") == 2
+          assert stop_worker.count("operation_status = service_wait_seconds(1);") == 3
           assert "sleep(1)" not in stop_worker
           stop_wait = stop_worker.index("operation_status = service_wait_seconds(1);")
           stop_wait_failure = stop_worker.index("if (operation_status != 0)", stop_wait)
