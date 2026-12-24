@@ -266,19 +266,19 @@ firewall_nvram_optional_ipv4_copy_status(int api_result, int saved_errno,
 	return 0;
 }
 
-/* Keep the protocol tokens expected by the VTS filter/NAT emitters. */
+/* Accept only the exact protocol tokens emitted by the VTS UI. */
 static inline const char *
 firewall_vts_protocol_name(const char *value)
 {
     if (!value)
         return NULL;
-    if (!strncasecmp(value, "Both", 4))
+    if (!strcasecmp(value, "Both"))
         return "both";
-    if (!strncasecmp(value, "TCP", 3))
+    if (!strcasecmp(value, "TCP"))
         return "tcp";
-    if (!strncasecmp(value, "UDP", 3))
+    if (!strcasecmp(value, "UDP"))
         return "udp";
-    if (!strncasecmp(value, "OTHER", 5))
+    if (!strcasecmp(value, "OTHER"))
         return "other";
     return "tcp";
 }

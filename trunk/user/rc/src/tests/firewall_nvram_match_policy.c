@@ -618,6 +618,14 @@ test_vts_protocol_name_preserves_legacy_modes(void)
     assert(strcmp(firewall_vts_protocol_name("OtHeR"), "other") == 0);
     assert(strcmp(firewall_vts_protocol_name(""), "tcp") == 0);
     assert(strcmp(firewall_vts_protocol_name("invalid"), "tcp") == 0);
+
+    /* Prefix matches must not broaden a corrupted selector into BOTH/UDP. */
+    assert(strcmp(firewall_vts_protocol_name("BothExtra"), "tcp") == 0);
+    assert(strcmp(firewall_vts_protocol_name("TCPjunk"), "tcp") == 0);
+    assert(strcmp(firewall_vts_protocol_name("UDPjunk"), "tcp") == 0);
+    assert(strcmp(firewall_vts_protocol_name("OTHERjunk"), "tcp") == 0);
+    assert(strcmp(firewall_vts_protocol_name("BOTH "), "tcp") == 0);
+    assert(strcmp(firewall_vts_protocol_name(" UDP"), "tcp") == 0);
     assert(firewall_vts_protocol_name(NULL) == NULL);
 }
 static void
