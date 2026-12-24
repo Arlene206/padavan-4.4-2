@@ -35,6 +35,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <errno.h>
+#include "ebtables_wait_policy.h"
 
 static void decrease_chain_jumps(struct ebt_u_replace *replace);
 static int iterate_entries(struct ebt_u_replace *replace, int type);
@@ -393,6 +394,8 @@ int ebtables_insmod(const char *modname)
 {
 	char *buf = NULL;
 	char *argv[3];
+	pid_t child_pid;
+	int child_status;
 
 	/* If they don't explicitly set it, read out of /proc */
 	if (!ebt_modprobe) {
@@ -402,23 +405,22 @@ int ebtables_insmod(const char *modname)
 		ebt_modprobe = buf; /* Keep the value for possible later use */
 	}
 
-	switch (fork()) {
+	child_pid = fork();
+	switch (child_pid) {
 	case 0:
 		argv[0] = (char *)ebt_modprobe;
 		argv[1] = (char *)modname;
 		argv[2] = NULL;
 		execv(argv[0], argv);
 
-		/* Not usually reached */
-		exit(0);
+		/* execv() only returns when the module loader could not start. */
+		_exit(127);
 	case -1:
 		return -1;
 
-	default: /* Parent */
-		wait(NULL);
+	default: /* Parent: reap only the child created above. */
+		return ebtables_wait_for_child(child_pid, &child_status, waitpid);
 	}
-
-	return 0;
 }
 
 /* Parse the chain name and return a pointer to the chain base.

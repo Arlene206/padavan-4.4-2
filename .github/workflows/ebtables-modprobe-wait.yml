@@ -1,0 +1,44 @@
+name: ebtables modprobe child wait regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ebtables-modprobe-wait.yml"
+      - "scripts/check_ebtables_modprobe_wait.py"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/Makefile"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/libebtc.c"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/ebtables_wait_policy.h"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtables_wait_policy.c"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/ebtables-modprobe-wait.yml"
+      - "scripts/check_ebtables_modprobe_wait.py"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/Makefile"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/libebtc.c"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/ebtables_wait_policy.h"
+      - "trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtables_wait_policy.c"
+
+permissions:
+  contents: read
+
+jobs:
+  modprobe-wait:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Compile exact-child wait regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            trunk/user/ebtables/ebtables-2.0.10-4/tests/ebtables_wait_policy.c \
+            -o "$RUNNER_TEMP/ebtables-wait-policy"
+      - name: Exercise exact-child wait, EINTR and exit status handling
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/ebtables-wait-policy"
+      - name: Verify production modprobe integration
+        run: python3 scripts/check_ebtables_modprobe_wait.py
