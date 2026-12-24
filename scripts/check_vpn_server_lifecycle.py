@@ -2816,7 +2816,8 @@ require(
 require(
     mwan_rollback.index("if (fence_status != 0)")
     < mwan_rollback.index("else if (stop_status != 0)")
-    < mwan_rollback.index('eval(\\n\\t\\t\\t\\t\\t"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup")'),
+    < mwan_rollback.index("cleanup_status = eval(")
+    < mwan_rollback.index('"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup"'),
     "multi-WAN cleanup-only mode must run only after callback fencing and PPPD stop succeed")
 require(
     "ppp_wan_session_generation_change(NULL)" not in mwan_rollback
