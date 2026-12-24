@@ -1,3 +1,14 @@
+## 2026-12-24 — Exact argv0 identity and CI contract repair
+
+- Shared process identity now rejects an empty first NUL-delimited argv[0] as UNKNOWN. The regression confirms direct process identity, aggregate process state and stop all fail closed, with no signal sent. Commit: `324b65ff2b871b955d9085f72a9ff3e496ebf78a`.
+- Updated stale source contracts for the hexdump argv[0] parser and the K95 exact `/proc/mounts` field check; those production paths already had the intended behavior. Commits: `7dff919773a920f4be01d314f14f47fcf96cc01f`, `6104a5abd73c9a413b9b72ec7103d105af8c0b16`.
+- Exact SHA `324b65f`: Process lifecycle inventory, DDNSTO, FRP, DNS Forwarder and iperf3 workflows PASS. The process umbrella's shared shell lifecycle regression, Optware lifecycle lock/startup/teardown and Adbyby stop/start postcondition steps PASS. It then failed only because the firmware-update printer snapshot Python checker double-escaped newline delimiters and raised IndexError after the C regression passed.
+- Workflow-only correction `9ddaf2bfdb7e130b8182181e9057ba2eb1eb8e57` fixes that delimiter. Exact-SHA HTTPD security and workflow-size guard PASS; process umbrella `51648346831` was IN_PROGRESS at the last poll. AI handoff contract `51648346758` exposed the missing literal rule “one atomic main commit”; the live handoff has now been updated with the full cross-session mandate.
+- XY-C1 run `51647740632` remained IN_PROGRESS on `324b65f`, Build active and TRX/artifact steps pending at the last check. No L3 or L4 claim. No local full firmware build or physical-router test was performed.
+- Follow-up: validate the handoff documentation commit with AI handoff/workflow-size Actions, poll the `9ddaf2b` process umbrella, and inspect the final XY-C1 Build/TRX/artifact result separately.
+
+---
+
 ## 2026-12-24 — USB printer lifecycle transaction and firmware snapshot lock
 
 - Added a stable USB printer lifecycle lock and held it across the complete public stop/start/restart/hotplug transaction. This addresses the check-then-start race and prevents a late stop from terminating a daemon started by another concurrent caller.
