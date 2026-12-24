@@ -68,16 +68,28 @@ func_start()
 	
 	DIR_DL1="${DIR_DL}"
 	
-	[ ! -d "$DIR_CONF" ] && mkdir -p "$DIR_CONF"
-	[ ! -d "$DIR_DL1" ] && mkdir -p "$DIR_DL1"
+	if [ ! -d "$DIR_CONF" ] && ! mkdir -p "$DIR_CONF"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot create config directory $DIR_CONF"
+		return 1
+	fi
+	if [ ! -d "$DIR_DL1" ] && ! mkdir -p "$DIR_DL1"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot create download directory $DIR_DL1"
+		return 1
+	fi
 	
 	FILE_CONF="$DIR_CONF/aria2.conf"
 	FILE_LIST="$DIR_CONF/incomplete.lst"
 	
-	touch "$FILE_LIST"
+	if ! touch "$FILE_LIST"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot create session list $FILE_LIST"
+		return 1
+	fi
 	
 	if [ ! -f "$FILE_CONF" ] ; then
-		cat > "$FILE_CONF" <<EOF
+		if ! cat > "$FILE_CONF" <<EOF
 
 ### XML-RPC
 rpc-listen-all=true
@@ -116,17 +128,30 @@ log-level=warn
 log=/opt/var/log/aria2
 
 EOF
+		then
+			echo "[FAILED]"
+			logger -t "$SVC_NAME" "Cannot create config file $FILE_CONF"
+			return 1
+		fi
 	fi
 	
 	# aria2 needed home dir
-	mkdir -p -m 777 "/opt/home/nobody"
+	if ! mkdir -p -m 777 "/opt/home/nobody"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot create daemon home directory"
+		return 1
+	fi
 	export HOME="/opt/home/nobody"
 	
 	# Capture launch failures explicitly so errexit callers still get a status.
 	if [ -x /sbin/start-stop-daemon ] ; then
 		if [ "$SVC_ROOT" -eq 0 ] ; then
-			chown -R nobody "$DIR_CONF"
-			chmod -R 777 "$DIR_DL1"
+			if ! chown -R nobody "$DIR_CONF" ||
+			   ! chmod -R 777 "$DIR_DL1"; then
+				echo "[FAILED]"
+				logger -t "$SVC_NAME" "Cannot prepare daemon directory permissions"
+				return 1
+			fi
 			if start-stop-daemon -S -N $SVC_PRIORITY -c nobody -x "$SVC_PATH" -- -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST"; then
 				start_status=0
 			else

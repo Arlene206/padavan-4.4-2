@@ -161,6 +161,28 @@ exit "$PL_START_STATUS"
 LAUNCHER
         chmod 755 "$SVC_PATH"
 
+        mkdir()
+        {
+            last_arg=
+            for last_arg in "$@"; do :; done
+            if [ "$last_arg" = "$PL_FAIL_MKDIR_PATH" ]; then
+                return 73
+            fi
+            command mkdir "$@"
+        }
+        PL_FAIL_MKDIR_PATH=$DIR_CONF
+        export PL_FAIL_MKDIR_PATH
+        if output=$(func_start); then
+            fail "$service_name accepted a failed required-directory creation"
+        fi
+        case "$output" in
+            *"[FAILED]"*) ;;
+            *) fail "$service_name did not report a required-directory creation failure" ;;
+        esac
+        [ ! -s "$PL_START_CALLS" ] ||
+            fail "$service_name launched after required-directory creation failed"
+        PL_FAIL_MKDIR_PATH=
+
         PL_TEST_STATE=0
         PL_START_STATUS=0
         export PL_TEST_STATE PL_START_STATUS

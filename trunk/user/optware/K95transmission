@@ -74,23 +74,33 @@ func_start()
 	DIR_DL3="${DIR_DL}/Watch"
 	DIR_LOG="/opt/var/log"
 	
-	[ ! -d "$DIR_CONF" ] && mkdir -p "$DIR_CONF"
-	[ ! -d "$DIR_DL1" ] && mkdir -p "$DIR_DL1"
-	[ ! -d "$DIR_DL2" ] && mkdir -p "$DIR_DL2"
-	[ ! -d "$DIR_DL3" ] && mkdir -p "$DIR_DL3"
-	[ ! -d "$DIR_LOG" ] && mkdir -p "$DIR_LOG"
+	for required_dir in "$DIR_CONF" "$DIR_DL1" "$DIR_DL2" "$DIR_DL3" "$DIR_LOG"; do
+		if [ ! -d "$required_dir" ] && ! mkdir -p "$required_dir"; then
+			echo "[FAILED]"
+			logger -t "$SVC_NAME" "Cannot create required service directory $required_dir"
+			return 1
+		fi
+	done
 	
 	export TRANSMISSION_WEB_HOME="/opt/share/transmission/web"
 	
-	# full acces for watch dir
-	chmod 777 "$DIR_DL3"
+	# full access for watch dir
+	if ! chmod 777 "$DIR_DL3"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot set watch directory permissions"
+		return 1
+	fi
 	
 	# Capture launch failures explicitly so errexit callers still get a status.
 	if [ -x /sbin/start-stop-daemon ] ; then
 		if [ "$SVC_ROOT" -eq 0 ] ; then
-			chown -R nobody "$DIR_CONF"
-			chown -R nobody "$DIR_DL2"
-			chmod -R 777 "$DIR_DL1"
+			if ! chown -R nobody "$DIR_CONF" ||
+			   ! chown -R nobody "$DIR_DL2" ||
+			   ! chmod -R 777 "$DIR_DL1"; then
+				echo "[FAILED]"
+				logger -t "$SVC_NAME" "Cannot prepare daemon directory permissions"
+				return 1
+			fi
 			if start-stop-daemon -S -N $SVC_PRIORITY -c nobody -x "$SVC_PATH" -- -a "$RPC_ACL" -g "$DIR_CONF" -w "$DIR_DL1" -e ${DIR_LOG}/${SVC_NAME} -x /var/run/${SVC_NAME}.pid; then
 				start_status=0
 			else
