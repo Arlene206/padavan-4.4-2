@@ -1,3 +1,12 @@
+## 2026-12-24 — Cancel synchronous _eval child after repeated wait interruption
+
+- Fixed a synchronous child-lifetime gap in shared `_eval()`: when its bounded exact-child `waitpid()` retry returned `EINTR`, the caller previously restored SIGCHLD and returned while the command could still be running.
+- The new cleanup checks the child process group, sends SIGKILL to its isolated group only when the child is confirmed to be the group leader, otherwise signals only the exact child, and reaps that child before restoring SIGCHLD. Cleanup errors remain visible to the caller.
+- Added injected policy coverage for group/exact-child targeting, ESRCH/ECHILD, process-group lookup and kill failures, repeated EINTR during reaping, and invalid arguments. Added real fork tests for a private session leader and a non-leader child using the production syscall adapters.
+- Commit chain: `5a3fae8f78464b4af18e28c74b64c6e18cd63b84` (production fix, policy/test/workflow/checker); `02b5d68c019977bb2dd70d98ba6803f9f3f5101a` (scope source-order assertion); `5f351eaedbe18196ec38344efb575d537fefbe8a` (real-process tests); `f9b9d7dd849b3ae46516703b95300879256be48c` (strict-build escaped-byte correction).
+- The first exact-SHA focused run failed only at the static checker, then passed as `51602550134` after correction. The real-process test commit exposed an embedded-NUL source literal at compile time; corrected in the next commit. Focused _eval run `51603008942`, AP/router `51603009240`, process inventory `51603009036`, HTTPD `51603008991`, process fail-closed `51603008988`, and NVRAM audit `51603008993` all passed on exact SHA `f9b9d7dd849b3ae46516703b95300879256be48c`.
+- No firmware image or physical-router/hardware test is claimed.
+
 ## 2026-12-24 — Make Optware result-FD cleanup close-once
 
 - Fixed an FD ownership hazard in RWFS Optware cleanup: the result-FD variable is now invalidated before the one Linux `close()` attempt, so `EINTR` cannot leave a stale integer that a later cleanup might close after descriptor reuse.
