@@ -93,7 +93,7 @@ require("pl_reload_named" in process_lib and
         "pl_signal_delivered=$((pl_signal_delivered + 1))" in process_lib,
         "shared lifecycle helper must whitelist HUP and count accepted PID-scoped deliveries")
 require("pl_reload_named" in daemon_reload_test and
-        "PL_TEST_STATUS=2" in daemon_reload_test and
+        '"0:0" "1:1" "2:2"' in daemon_reload_test and
         "Optware daemon reload hooks propagate identity-bound HUP delivery results: PASS" in daemon_reload_test,
         "Optware reload hook regression must assert success, ABSENT and UNKNOWN propagation")
 
