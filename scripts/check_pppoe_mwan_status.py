@@ -332,32 +332,39 @@ ppp_launch = function_body(PPP, "launch_wan_pppd_locked(int unit, int wan_proto,
 launch_failure_start = ppp_launch.index("if (launch_status != 0)")
 launch_failure_open = ppp_launch.index("{", launch_failure_start)
 launch_failure, _ = braced_body(ppp_launch, launch_failure_open)
-invalidate = launch_failure.index("ppp_wan_session_generation_change(NULL)")
-cleanup_gate = launch_failure.index('if (wan_proto != IPV4_WAN_PROTO_L2TP &&')
-cleanup_call = launch_failure.index("cleanup_status = kill_services(svcs_pppd, 5, 1);")
-cleanup_else = launch_failure.index("else {", cleanup_call)
-cleanup_success_body, _ = braced_body(
-    launch_failure, launch_failure.index("{", cleanup_else)
-)
-cleanup_eval = launch_failure.index("cleanup_status = eval(", cleanup_else)
-cleanup_interfaces = launch_failure.index(
+mwan_gate_start = launch_failure.index('if (wan_proto != IPV4_WAN_PROTO_L2TP &&')
+mwan_gate_open = launch_failure.index("{", mwan_gate_start)
+mwan_rollback, _ = braced_body(launch_failure, mwan_gate_open)
+mwan_fence = function_body(PPP, "ppp_wan_multiwan_start_rollback_fence(void *context)")
+mwan_stop = function_body(PPP, "ppp_wan_multiwan_start_rollback_stop(void *context)")
+mwan_fence_call = mwan_rollback.index("vpn_client_pppd_start_policy_rollback_after_fence(")
+mwan_fence_check = mwan_rollback.index("if (fence_status != 0)")
+mwan_stop_check = mwan_rollback.index("else if (stop_status != 0)")
+mwan_cleanup = mwan_rollback.index("cleanup_status = eval(")
+mwan_cleanup_path = mwan_rollback.index(
     '"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup"',
-    cleanup_eval,
+    mwan_cleanup,
 )
-cleanup_failure_log = launch_failure.index(
-    "failed to remove partial multi-WAN interfaces after launch failure",
-    cleanup_interfaces,
-)
-cleanup_log = launch_failure.index("failed to stop partial multi-WAN PPP sessions after launch failure")
-restore_errno = launch_failure.index("errno = saved_errno;")
 require(
-    invalidate < cleanup_gate < cleanup_call < cleanup_log < cleanup_else
-    < launch_failure.index("errno = 0;", cleanup_else)
-    < cleanup_eval < cleanup_interfaces < cleanup_failure_log < restore_errno
-    and "cleanup_status = eval(" in cleanup_success_body
-    and "launch_mode->multiwan_enabled" in launch_failure[cleanup_gate:cleanup_call],
-    "partial multi-WAN launch failure must invalidate callbacks, stop PPPD, then clean macvlans only after stop succeeds while preserving the launch errno",
+    "ppp_wan_session_generation_change(NULL)" in mwan_fence
+    and "kill_services(services, 5, 1)" in mwan_stop,
+    "multi-WAN rollback must separate callback fencing from the PPPD stop",
 )
+require(
+    mwan_fence_call < mwan_fence_check < mwan_stop_check < mwan_cleanup < mwan_cleanup_path
+    and "ppp_wan_multiwan_start_rollback_fence" in mwan_rollback
+    and "ppp_wan_multiwan_start_rollback_stop" in mwan_rollback
+    and "PPPD stop and macvlan cleanup skipped" in mwan_rollback
+    and "launch_mode->multiwan_enabled" in launch_failure[mwan_gate_start:mwan_gate_open + len(mwan_rollback) + 2],
+    "multi-WAN partial-session rollback must fence callbacks before stop and cleanup",
+)
+require(
+    "ppp_wan_session_generation_change(NULL)" not in mwan_rollback
+    and "kill_services(svcs_pppd, 5, 1)" not in mwan_rollback
+    and "errno = saved_errno;" in launch_failure,
+    "multi-WAN rollback must not bypass callback fencing or mask the launch errno",
+)
+
 
 for marker in (
     "trunk/user/rc/src/net_ppp.c",

@@ -2791,10 +2791,12 @@ for path in (
 # per-link launch fails. Do not kill that partial set unless the callback
 # generation fence completed successfully; cleanup-only mode is safe only
 # after all of those children have stopped.
-mwan_rollback_fence = body(net_ppp,
-    "static int\\nppp_wan_multiwan_start_rollback_fence(")
-mwan_rollback_stop = body(net_ppp,
-    "static int\\nppp_wan_multiwan_start_rollback_stop(")
+mwan_rollback_fence = body(
+    net_ppp, "static int" + chr(10) + "ppp_wan_multiwan_start_rollback_fence("
+)
+mwan_rollback_stop = body(
+    net_ppp, "static int" + chr(10) + "ppp_wan_multiwan_start_rollback_stop("
+)
 mwan_failure_start = wan_pppd_start.index("if (launch_status != 0)")
 mwan_failure_open = wan_pppd_start.index("{", mwan_failure_start)
 mwan_failure, _ = braced_body(wan_pppd_start, mwan_failure_open)
