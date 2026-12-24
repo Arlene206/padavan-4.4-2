@@ -43,26 +43,52 @@ main(void)
 	assert(openvpn_process_stop_result(PROCESS_PRESENCE_ABSENT, EIO) == EIO);
 	assert(openvpn_process_stop_result(PROCESS_PRESENCE_RUNNING, EPERM) == EPERM);
 
-	/* ENOENT is conclusive only after a complete inventory reports no daemon. */
+	/* Distinguish the other OpenVPN role from this missing PID authority. */
+	{
+		struct process_identity inventory_identity, other_identity;
+		memset(&inventory_identity, 0, sizeof(inventory_identity));
+		memset(&other_identity, 0, sizeof(other_identity));
+		inventory_identity.pid = other_identity.pid = (pid_t)4242;
+		inventory_identity.start_time = other_identity.start_time = 99;
+		inventory_identity.argv0_hash = other_identity.argv0_hash = 11;
+		inventory_identity.argv1_hash = other_identity.argv1_hash = 22;
+		strcpy(inventory_identity.comm, "openvpn");
+		strcpy(other_identity.comm, "openvpn");
+		assert(openvpn_process_stop_missing_pidfile_other_identity_is_only_process(
+			1, &inventory_identity, &other_identity));
+		other_identity.start_time++;
+		assert(!openvpn_process_stop_missing_pidfile_other_identity_is_only_process(
+			1, &inventory_identity, &other_identity));
+		other_identity.start_time--;
+		assert(!openvpn_process_stop_missing_pidfile_other_identity_is_only_process(
+			2, &inventory_identity, &other_identity));
+		assert(!openvpn_process_stop_missing_pidfile_other_identity_is_only_process(
+			1, &inventory_identity, NULL));
+	}
+
 	errno = 0;
 	assert(openvpn_process_stop_missing_pidfile_presence(
-		PROCESS_PRESENCE_ABSENT, 0) == PROCESS_PRESENCE_ABSENT);
+		PROCESS_PRESENCE_ABSENT, 0, 0) == PROCESS_PRESENCE_ABSENT);
 	assert(errno == 0);
 	errno = 0;
 	assert(openvpn_process_stop_missing_pidfile_presence(
-		PROCESS_PRESENCE_RUNNING, 0) == PROCESS_PRESENCE_UNKNOWN);
+		PROCESS_PRESENCE_RUNNING, 0, 0) == PROCESS_PRESENCE_UNKNOWN);
 	assert(errno == EAGAIN);
 	errno = 0;
 	assert(openvpn_process_stop_missing_pidfile_presence(
-		PROCESS_PRESENCE_UNKNOWN, EACCES) == PROCESS_PRESENCE_UNKNOWN);
+		PROCESS_PRESENCE_RUNNING, 0, 1) == PROCESS_PRESENCE_ABSENT);
+	assert(errno == 0);
+	errno = 0;
+	assert(openvpn_process_stop_missing_pidfile_presence(
+		PROCESS_PRESENCE_UNKNOWN, EACCES, 0) == PROCESS_PRESENCE_UNKNOWN);
 	assert(errno == EACCES);
 	errno = 0;
 	assert(openvpn_process_stop_missing_pidfile_presence(
-		PROCESS_PRESENCE_UNKNOWN, 0) == PROCESS_PRESENCE_UNKNOWN);
+		PROCESS_PRESENCE_UNKNOWN, 0, 0) == PROCESS_PRESENCE_UNKNOWN);
 	assert(errno == EIO);
 	errno = 0;
 	assert(openvpn_process_stop_missing_pidfile_presence(
-		(enum process_presence)7, 0) == PROCESS_PRESENCE_UNKNOWN);
+		(enum process_presence)7, 0, 0) == PROCESS_PRESENCE_UNKNOWN);
 	assert(errno == EINVAL);
 	puts("OpenVPN numeric PID and fail-closed stop policy: PASS");
 	return 0;

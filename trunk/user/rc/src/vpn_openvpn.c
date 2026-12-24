@@ -1686,19 +1686,29 @@ openvpn_tunif_stop(const char *ifname)
 	return doSystem("%s %s --dev %s", OPENVPN_EXE, "--rmtun", ifname);
 }
 
+/* Resolve a PID file without recursively treating another missing role's
+ * inventory as authority for this role. */
+static enum process_presence
+openvpn_read_process_identity_internal(const char *pidfile,
+				       struct process_identity *identity,
+				       int recover_missing_pidfile);
+
 /* Map the numeric OpenVPN writepid value to a complete, current process
  * identity before any signal. This prevents a stale PID from reaching a
  * recycled process with a different start_time or argv identity. */
 static enum process_presence
-openvpn_read_process_identity(const char *pidfile,
-			      struct process_identity *identity)
+openvpn_read_process_identity_internal(const char *pidfile,
+				       struct process_identity *identity,
+				       int recover_missing_pidfile)
 {
 	char pid_text[32];
 	struct stat before, after;
 	struct process_snapshot snapshot;
-	enum process_presence state;
+	enum process_presence state, other_state;
+	struct process_identity other_identity;
+	const char *other_pidfile = NULL;
 	pid_t pid;
-	int fd, saved_errno;
+	int fd, saved_errno, scan_error, only_other_role_process = 0;
 	size_t used = 0, i;
 	ssize_t count;
 	unsigned int read_interruptions = 0;
@@ -1709,17 +1719,35 @@ openvpn_read_process_identity(const char *pidfile,
 	}
 	fd = open(pidfile, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
 	if (fd < 0) {
-		if (errno != ENOENT)
+		if (errno != ENOENT || !recover_missing_pidfile)
 			return PROCESS_PRESENCE_UNKNOWN;
-		/* A daemon may still be alive after its writepid authority vanished.
-		 * Do not tear down its tunnel or secrets until procfs proves absence. */
+		/* A concurrent OpenVPN client/server is not evidence that this role
+		 * remains alive: exclude the opposite role only when its PID authority
+		 * and the complete inventory identify exactly the same sole process. */
 		errno = 0;
 		state = process_inventory_scan("openvpn", &snapshot);
-		saved_errno = process_inventory_presence_errno(
+		scan_error = process_inventory_presence_errno(
 			state, snapshot.error, errno);
+		if (state == PROCESS_PRESENCE_RUNNING) {
+			if (strcmp(pidfile, SERVER_PID_FILE) == 0)
+				other_pidfile = CLIENT_PID_FILE;
+			else if (strcmp(pidfile, CLIENT_PID_FILE) == 0)
+				other_pidfile = SERVER_PID_FILE;
+			if (other_pidfile) {
+				other_state = openvpn_read_process_identity_internal(
+					other_pidfile, &other_identity, 0);
+				if (other_state == PROCESS_PRESENCE_RUNNING)
+					only_other_role_process =
+						openvpn_process_stop_missing_pidfile_other_identity_is_only_process(
+							snapshot.count, &snapshot.items[0],
+							&other_identity);
+			}
+		}
+		i = snapshot.count;
 		process_snapshot_release(&snapshot);
 		return openvpn_process_stop_missing_pidfile_presence(
-			state, saved_errno);
+			state, scan_error,
+			only_other_role_process && i == 1);
 	}
 	if (fstat(fd, &before) != 0)
 		goto failed;
@@ -1792,6 +1820,13 @@ failed:
 	(void)close(fd);
 	errno = saved_errno;
 	return PROCESS_PRESENCE_UNKNOWN;
+}
+
+static enum process_presence
+openvpn_read_process_identity(const char *pidfile,
+			      struct process_identity *identity)
+{
+	return openvpn_read_process_identity_internal(pidfile, identity, 1);
 }
 
 enum process_presence

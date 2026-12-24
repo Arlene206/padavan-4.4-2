@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <stddef.h>
+#include <string.h>
 #include <sys/types.h>
 #include <process_inventory.h>
 
@@ -47,11 +48,29 @@ openvpn_process_stop_parse_pid(const char *text, size_t length, pid_t *pid)
 
 /* A missing writepid file is not proof that its daemon has stopped:
  * require a complete inventory scan before permitting resource cleanup. */
+static inline int
+openvpn_process_stop_missing_pidfile_other_identity_is_only_process(
+	size_t inventory_count, const struct process_identity *inventory_identity,
+	const struct process_identity *other_identity)
+{
+	if (inventory_count != 1 || !inventory_identity || !other_identity)
+		return 0;
+	return inventory_identity->pid == other_identity->pid &&
+	       inventory_identity->start_time == other_identity->start_time &&
+	       inventory_identity->argv0_hash == other_identity->argv0_hash &&
+	       inventory_identity->argv1_hash == other_identity->argv1_hash &&
+	       inventory_identity->comm_truncated == other_identity->comm_truncated &&
+	       strcmp(inventory_identity->comm, other_identity->comm) == 0;
+}
+
 static inline enum process_presence
 openvpn_process_stop_missing_pidfile_presence(
-	enum process_presence inventory_presence, int inventory_error)
+	enum process_presence inventory_presence, int inventory_error,
+	int only_other_role_process)
 {
-	if (inventory_presence == PROCESS_PRESENCE_ABSENT) {
+	if (inventory_presence == PROCESS_PRESENCE_ABSENT ||
+	    (inventory_presence == PROCESS_PRESENCE_RUNNING &&
+	     only_other_role_process)) {
 		errno = 0;
 		return PROCESS_PRESENCE_ABSENT;
 	}
