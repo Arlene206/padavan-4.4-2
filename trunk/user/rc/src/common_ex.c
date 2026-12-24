@@ -1358,28 +1358,6 @@ rwfs_optware_group_presence(pid_t process_group, int *presence)
 
 /* Reap orphaned hooks after their worker exits. SIGCHLD is blocked by caller. */
 static int
-rwfs_optware_reap_group(pid_t process_group)
-{
-	pid_t waited;
-	int child_status;
-	unsigned int interruptions = 0;
-
-	for (;;) {
-		waited = waitpid(-process_group, &child_status, WNOHANG);
-		if (waited > 0) {
-			rc_io_retry_progress(&interruptions);
-			continue;
-		}
-		if (waited < 0 &&
-		    rc_io_retry_on_eintr(errno, &interruptions))
-			continue;
-		break;
-	}
-
-	if (waited < 0 && errno != ECHILD)
-		return errno ? errno : EIO;
-	return 0;
-}
 
 static void
 rwfs_optware_schedule_retry(void)
@@ -1689,9 +1667,13 @@ stop_rwfs_optware(void)
 		if (operation_status != 0)
 			rwfs_optware_record_stop_error(&stop_status, operation_status);
 
-		/* Stop the entire startup group; fall back to the PID only when it is
-		 * still confirmed to be our live child. */
-		if (group_presence == STORAGE_OPTWARE_STOP_RUNNING) {
+		/*
+		 * A group existence probe is not an ownership proof once the direct
+		 * child has been reaped. Require both the unreaped worker and its group
+		 * before signalling the group; otherwise signal only the exact live
+		 * child (when known) and leave any unowned group untouched.
+		 */
+		if (storage_optware_group_signal_allowed(worker_presence, group_presence)) {
 			if (kill(-child, SIGTERM) != 0 && errno != ESRCH)
 				rwfs_optware_record_stop_error(&stop_status, errno);
 		} else if (worker_presence == STORAGE_OPTWARE_STOP_RUNNING) {
@@ -1703,17 +1685,16 @@ stop_rwfs_optware(void)
 			rwfs_optware_record_stop_error(
 				&stop_status, errno > 0 ? errno : EIO);
 
-		if (worker_presence == STORAGE_OPTWARE_STOP_RUNNING) {
-			operation_status = rwfs_optware_worker_presence(child, &worker_presence);
-			if (operation_status != 0)
-				rwfs_optware_record_stop_error(&stop_status, operation_status);
-		}
+		/*
+		 * SIGCHLD remains blocked. Do not call waitpid-based worker_presence
+		 * here: an exited child must remain an unreaped PGID anchor until the
+		 * final group signal has been sent or ruled out.
+		 */
 		operation_status = rwfs_optware_group_presence(child, &group_presence);
 		if (operation_status != 0)
 			rwfs_optware_record_stop_error(&stop_status, operation_status);
 
-		/* Escalate any surviving worker/group to SIGKILL. */
-		if (group_presence == STORAGE_OPTWARE_STOP_RUNNING) {
+		if (storage_optware_group_signal_allowed(worker_presence, group_presence)) {
 			if (kill(-child, SIGKILL) != 0 && errno != ESRCH)
 				rwfs_optware_record_stop_error(&stop_status, errno);
 		} else if (worker_presence == STORAGE_OPTWARE_STOP_RUNNING) {
@@ -1721,23 +1702,16 @@ stop_rwfs_optware(void)
 				rwfs_optware_record_stop_error(&stop_status, errno);
 		}
 
-		/* Reap adopted descendants as well as the worker, then verify that no
-		 * process remains in the private group. Never trust signal delivery as
-		 * proof of termination. */
+		/*
+		 * Never waitpid(-pgid): after the leader is reaped that numeric group
+		 * can be reused, and group-wide waitpid could consume unrelated
+		 * children. Poll existence without reaping while SIGCHLD is blocked.
+		 */
 		for (attempt = 0; attempt < 3; attempt++) {
-			if (worker_presence != STORAGE_OPTWARE_STOP_ABSENT) {
-				operation_status = rwfs_optware_worker_presence(child, &worker_presence);
-				if (operation_status != 0)
-					rwfs_optware_record_stop_error(&stop_status, operation_status);
-			}
-			operation_status = rwfs_optware_reap_group(child);
-			if (operation_status != 0)
-				rwfs_optware_record_stop_error(&stop_status, operation_status);
 			operation_status = rwfs_optware_group_presence(child, &group_presence);
 			if (operation_status != 0)
 				rwfs_optware_record_stop_error(&stop_status, operation_status);
-			if (worker_presence == STORAGE_OPTWARE_STOP_ABSENT &&
-			    group_presence == STORAGE_OPTWARE_STOP_ABSENT)
+			if (group_presence == STORAGE_OPTWARE_STOP_ABSENT)
 				break;
 			if (attempt < 2) {
 				operation_status = service_wait_seconds(1);
@@ -1746,6 +1720,20 @@ stop_rwfs_optware(void)
 						&stop_status, errno > 0 ? errno : EIO);
 			}
 		}
+
+		/*
+		 * Reap only the exact direct child, after all group signalling is over.
+		 * Recheck the group afterwards, but never signal it again: if the
+		 * number was reused in the meantime this can only make us fail closed.
+		 */
+		if (worker_presence != STORAGE_OPTWARE_STOP_ABSENT) {
+			operation_status = rwfs_optware_worker_presence(child, &worker_presence);
+			if (operation_status != 0)
+				rwfs_optware_record_stop_error(&stop_status, operation_status);
+		}
+		operation_status = rwfs_optware_group_presence(child, &group_presence);
+		if (operation_status != 0)
+			rwfs_optware_record_stop_error(&stop_status, operation_status);
 
 		if (worker_presence != STORAGE_OPTWARE_STOP_ABSENT)
 			rwfs_optware_record_stop_error(&stop_status, ETIMEDOUT);

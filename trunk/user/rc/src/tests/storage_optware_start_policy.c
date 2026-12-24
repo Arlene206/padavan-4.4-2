@@ -51,10 +51,25 @@ test_reaped_worker_does_not_authorize_retiring_live_group(void)
 						 STORAGE_OPTWARE_STOP_UNKNOWN, 0) == -1);
 }
 
+static void
+test_group_signal_requires_live_direct_worker(void)
+{
+	assert(storage_optware_group_signal_allowed(
+		STORAGE_OPTWARE_STOP_RUNNING, STORAGE_OPTWARE_STOP_RUNNING));
+	assert(!storage_optware_group_signal_allowed(
+		STORAGE_OPTWARE_STOP_ABSENT, STORAGE_OPTWARE_STOP_RUNNING));
+	assert(!storage_optware_group_signal_allowed(
+		STORAGE_OPTWARE_STOP_UNKNOWN, STORAGE_OPTWARE_STOP_RUNNING));
+	assert(!storage_optware_group_signal_allowed(
+		STORAGE_OPTWARE_STOP_RUNNING, STORAGE_OPTWARE_STOP_ABSENT));
+	assert(!storage_optware_group_signal_allowed(
+		STORAGE_OPTWARE_STOP_RUNNING, STORAGE_OPTWARE_STOP_UNKNOWN));
+}
+
 /*
  * PID 1 may reap the direct Optware worker while a daemonized hook remains.
- * Linux keeps the original PGID addressable until its last member exits, so
- * the stored worker PID remains the only handle shutdown has for that group.
+ * Linux keeps the original PGID addressable after the leader is reaped. That
+ * proves group existence alone is insufficient authority to signal the PGID.
  */
 static void
 test_kernel_keeps_group_addressable_after_leader_reap(void)
@@ -140,6 +155,7 @@ main(void)
 	test_result_pipe_descriptors_are_nonblocking_and_cloexec();
 	test_result_pipe_configuration_rejects_invalid_descriptors();
 	test_reaped_worker_does_not_authorize_retiring_live_group();
+	test_group_signal_requires_live_direct_worker();
 	test_kernel_keeps_group_addressable_after_leader_reap();
 	test_shared_alarm_never_postpones_an_earlier_deadline();
 	test_result_pipe_read_errors_preserve_worker_ownership();

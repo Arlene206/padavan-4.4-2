@@ -98,6 +98,17 @@ enum storage_optware_stop_presence {
 	STORAGE_OPTWARE_STOP_RUNNING = 1
 };
 
+/*
+ * A process-group probe establishes existence, not ownership. Only a
+ * confirmed, still-waitable direct child pins this PGID to our worker.
+ */
+static inline int
+storage_optware_group_signal_allowed(int worker_presence, int group_presence)
+{
+	return worker_presence == STORAGE_OPTWARE_STOP_RUNNING &&
+		group_presence == STORAGE_OPTWARE_STOP_RUNNING;
+}
+
 static inline int
 storage_optware_stop_policy_result(int worker_presence, int group_presence,
 				   int operation_status)

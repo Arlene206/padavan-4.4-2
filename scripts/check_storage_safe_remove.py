@@ -3459,6 +3459,30 @@ require("rwfs_optware_group_presence(child, &group_presence)" in rwfs_optware_st
         stop_release < stop_pid_clear,
         "the worker PGID may be retired only after both worker and group absence are verified")
 
+
+# A group can survive its leader's waitpid reaping, and a recycled numeric
+# PGID must never authorize group-wide signals or group-wide child reaping.
+rwfs_optware_stop_compact = re.sub(r"\\s+", " ", rwfs_optware_stop)
+group_signal_guard = "storage_optware_group_signal_allowed(worker_presence, group_presence)"
+term_signal = rwfs_optware_stop.index("kill(-child, SIGTERM)")
+kill_signal = rwfs_optware_stop.index("kill(-child, SIGKILL)")
+require(rwfs_optware_stop_compact.count(group_signal_guard) == 2 and
+        term_signal < kill_signal and
+        "rwfs_optware_reap_group" not in common_ex_source,
+        "both process-group signals must require the live direct-child identity; group-wide waitpid is forbidden")
+worker_presence_checks = rwfs_optware_stop.count(
+    "rwfs_optware_worker_presence(child, &worker_presence)"
+)
+require(worker_presence_checks == 2 and
+        "rwfs_optware_worker_presence" not in rwfs_optware_stop[
+            rwfs_optware_stop.index("kill(-child, SIGTERM)"):
+            rwfs_optware_stop.index("kill(-child, SIGKILL)")],
+        "the direct child must not be reaped between TERM and the final group signal")
+require("test_group_signal_requires_live_direct_worker" in optware_policy_test and
+        "storage_optware_group_signal_allowed(" in optware_policy_test,
+        "the storage policy regression must cover PGID signal ownership")
+
+
 require("Compile and run checked file and directory presence policy regression" in storage_workflow and
         "ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/file-presence-policy" in storage_workflow,
         "storage workflow must run the file/directory presence sanitizer regression")
