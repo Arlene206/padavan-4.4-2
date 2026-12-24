@@ -41,9 +41,10 @@ sync_test_proc() {
   local state start_time exe_target
   state=$(cat "$TEST_STATE")
   case "$state" in
-    running|stuck|replaced|false-negative-running|multi-running|false-negative-multi)
+    running|stuck|replaced|false-negative-running|multi-running|false-negative-multi|zero-start)
       start_time=4000
       [[ "$state" == replaced ]] && start_time=5000
+      [[ "$state" == zero-start ]] && start_time=0
       mkdir -p "$TEST_PROC_ROOT/12345"
       printf '%s\n' "12345 (redsocks) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 $start_time" > "$TEST_PROC_ROOT/12345/stat"
       rm -f "$TEST_PROC_ROOT/12345/exe"
@@ -68,7 +69,7 @@ pidof() {
   [[ "$1" == "$BINARY_NAME" ]] || return 2
   sync_test_proc
   case "$(cat "$TEST_STATE")" in
-    running|stuck|replaced) echo 12345; return 0 ;;
+    running|stuck|replaced|zero-start) echo 12345; return 0 ;;
     multi-running) echo "12345 23456"; return 0 ;;
     false-negative-running|false-negative-multi) return 1 ;;
     error) return 2 ;;
@@ -225,6 +226,13 @@ done
 reset error
 if func_start; then fail "start accepted UNKNOWN process inventory"; fi
 [[ ! -s "$TEST_START_LOG" && ! -s "$TEST_SIGNALS" ]] || fail "UNKNOWN start launched or signalled a daemon"
+
+# A matching executable and comm do not make an all-zero start_time
+# into a process generation. Stop must fail closed before any signal.
+reset zero-start
+if func_stop; then fail "zero start_time was accepted as a Redsocks identity"; fi
+[[ ! -s "$TEST_SIGNALS" ]] || fail "zero-generation Redsocks process received a signal"
+echo "Redsocks zero process start-time fails closed without signalling: PASS"
 
 # BusyBox pidof may report ABSENT for a live process when procfs enumeration
 # is incomplete. The validated procfs fallback must still find and stop it.

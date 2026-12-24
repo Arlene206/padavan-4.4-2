@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero process generations in Redsocks private procfs reader
+
+- `redsocks_read_stat_identity()` accepted an all-zero field 22 after validating decimal syntax only. Redsocks uses this private reader to build and revalidate PID/start-time snapshots before TERM/KILL, so the shared process inventory hardening did not protect this signal path.
+- Require at least one nonzero digit in the start_time token. Add a server-shaped fake process with the exact Redsocks comm/executable and zero generation; stop must return failure without writing any signal. Extend the static source contract to require the nonzero token guard and regression marker.
+- Exact-SHA Redsocks lifecycle workflow is required; no router hardware validation claim.
+- Parent main `edfa7552fec3266d65c45cdabfa9cb0c72ec6aca`.
+
+---
+
 ## 2026-12-24 — Reject zero process generations in iperf3 private procfs reader
 
 - `iperf3_read_stat_summary()` accepted an all-zero field 22 after a decimal-only check. The wrapper uses this parser to identify its managed server and to revalidate identity before TERM/KILL, so shared process inventory checks alone were insufficient.
