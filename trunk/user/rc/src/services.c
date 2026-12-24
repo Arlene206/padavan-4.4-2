@@ -3168,8 +3168,10 @@ restart_httpd(void)
 static int
 stop_rstats_unlocked(void)
 {
-	char* svcs[] = { "rstats", NULL };
-	return kill_services(svcs, 3, 1);
+	const char *pidfiles[] = { RSTATS_PID_FILE, NULL };
+
+	/* Stop only the start-time identity published by the monitor itself. */
+	return kill_services_with_pidfiles(NULL, pidfiles, "rstats", 0, 3, 1);
 }
 
 static int

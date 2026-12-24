@@ -2951,6 +2951,12 @@ for public_name, unlocked_name in (
     assert "status = " + unlocked_name + "();" in wrapper
     assert "lltd_lifecycle_lock_finish(" in wrapper
 
+rstats_stop = c_function_body(services_source, "stop_rstats_unlocked(void)")
+compact_rstats_stop = "".join(rstats_stop.split())
+assert "returnkill_services_with_pidfiles(NULL,pidfiles,\"rstats\",0,3,1);" in compact_rstats_stop
+assert "RSTATS_PID_FILE" in rstats_stop
+assert "kill_services(" not in rstats_stop
+
 rstats_restart = c_function_body(services_source, "restart_rstats_unlocked(void)")
 compact_rstats_restart = "".join(rstats_restart.split())
 assert compact_rstats_restart.index('service_nvram_match_status("rstats_enable","1",0,&enabled);') < compact_rstats_restart.index("stop_rstats_unlocked()")

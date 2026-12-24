@@ -1,3 +1,12 @@
+## 2026-12-24 — Bind RStats shutdown to its published PID generation
+
+- `start_rstats_enabled_unlocked()` and RStats notifications already required the daemon-published `RSTATS_PID_FILE` record (PID plus procfs start time), but `stop_rstats_unlocked()` still used the generic name-wide `kill_services("rstats")` path. That bypassed the authority already established for the service and could signal an unrelated or replacement process that merely matched the process name.
+- Change stop to the PID-file-only transaction `kill_services_with_pidfiles(NULL, { RSTATS_PID_FILE }, "rstats", 0, 3, 1)`. The lifecycle helper revalidates the selected PID-file generation before TERM and any force escalation; a missing PID-file plus live same-name process remains UNKNOWN/fail-closed rather than authorizing a name-wide kill. Keep the existing RStats lifecycle lock and timeout/escalation policy.
+- Add an integration source contract requiring the PID-file-only stop and forbidding fallback to `kill_services()`. The shared process PID-file unit tests and full process lifecycle regression are already part of `.github/workflows/process-lifecycle-regression.yml`, which watches both changed files.
+- Parent main `1b45036984e6dddb07e6b500164146b3d6dbe819`; source-level safety hardening only. No router-hardware L4 validation is implied.
+
+---
+
 ## 2026-12-24 — Align storage hotplug contract with Firefly PID-file shutdown
 
 - The USB storage hotplug run on parent main `e2f922a3e0d11ab50c9f44836a03681fcbd6b0b7` reached the complete storage caller-graph checks, then failed only because `check_storage_safe_remove.py` still required `kill_services(svcs, ...)` for Firefly. The production stop path now uses `/usr/bin/mt-daapd -k`, which validates its PID-file owner executable/start time, followed by a bounded executable-identity absence wait.
