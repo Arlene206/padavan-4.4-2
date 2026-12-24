@@ -2707,3 +2707,69 @@ require("trunk/user/rc/src/tests/detached_daemon_start_policy.c" in workflow and
         "VPN workflow must watch the detached-daemon rollback policy/test")
 print("PPTP launcher/readiness failure rollback, scoped stop and errno preservation: PASS")
 
+
+
+# Direct single-WAN PPP startup must verify the detached child, not just the
+# successful exit of pppd's daemonizing parent.
+wan_pppd_start = body(net_ppp, "static int\nlaunch_wan_pppd_locked(")
+wan_pppd_identity = body(net_ppp,
+    "static enum process_presence\nppp_wan_pppd_start_identity(")
+wan_pppd_wait = body(net_ppp,
+    "static int\nppp_wan_pppd_start_wait(")
+wan_pppd_rollback = body(net_ppp,
+    "static int\nppp_wan_pppd_start_rollback(")
+pppd_main = read("trunk/user/pppd/ppp-2.4.7/pppd/main.c")
+process_pidfile = read("trunk/user/shared/src/process_pidfile.c")
+pppd_start_policy = read("trunk/user/rc/src/vpn_client_pppd_start_policy.h")
+pppd_start_policy_test = read(
+    "trunk/user/rc/src/tests/vpn_client_pppd_start_policy.c"
+)
+require('#include <process_pidfile.h>' in net_ppp and
+        '#include "vpn_client_pppd_start_policy.h"' in net_ppp,
+        "WAN PPP start must use shared PID-file identity and bounded readiness policies")
+require('process_pidfile_read_identity(pidfile, "pppd", &identity)' in wan_pppd_identity and
+        "PROCESS_PRESENCE_UNKNOWN" in wan_pppd_identity and
+        "errno > 0 ? errno : EIO" in wan_pppd_identity,
+        "WAN PPP readiness must validate the link PID file and preserve unknown-state errors")
+require("service_wait_seconds(seconds)" in wan_pppd_wait,
+        "WAN PPP readiness must use the bounded EINTR-aware service wait")
+require("kill_services_with_pidfiles(" in wan_pppd_rollback and
+        '"pppd", 0, 5, 1' in wan_pppd_rollback and
+        "pidfiles[0] = pidfile" in wan_pppd_rollback and
+        "pidfiles[1] = NULL" in wan_pppd_rollback,
+        "WAN PPP rollback must target only the attempted link PID-file identity")
+wan_pppd_compact = "".join(wan_pppd_start.split())
+require('"/var/run/ppp-wan%d.pid"' in wan_pppd_start and
+        'if(wan_proto!=IPV4_WAN_PROTO_L2TP&&!launch_mode->multiwan_enabled){' in wan_pppd_compact and
+        "vpn_client_pppd_start_policy_wait_for_identity_with_rollback(" in wan_pppd_compact and
+        "ppp_wan_pppd_start_identity" in wan_pppd_compact and
+        "ppp_wan_pppd_start_wait" in wan_pppd_compact and
+        "ppp_wan_pppd_start_rollback" in wan_pppd_compact,
+        "single-WAN PPPoE/PPTP must wait for its own detached link identity")
+require(wan_pppd_compact.index("if(launch_status!=0)") <
+        wan_pppd_compact.index("vpn_client_pppd_start_policy_wait_for_identity_with_rollback("),
+        "WAN PPP readiness must run only after the launcher succeeds")
+require('"%sppp-%s.pid"' in pppd_main and
+        "write_link_pidfile_record(path, (pid_t)pid, link_ifname)" in pppd_main and
+        "process_pidfile_parse_link_record(buffer, used, &pid, &start_time)" in process_pidfile,
+        "checked WAN link PID path must match pppd's linkname record format")
+require("PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in pppd_start_policy and
+        "process_presence_start_retryable_unknown(" in pppd_start_policy and
+        "test_delayed_identity_appearance_is_accepted" in pppd_start_policy_test and
+        "test_missing_identity_times_out" in pppd_start_policy_test and
+        "test_start_failure_rolls_back_once_and_preserves_original_status" in pppd_start_policy_test,
+        "WAN PPP detached readiness must retain bounded-delay, fail-closed and rollback regression coverage")
+wan_vpn_push, wan_vpn_pull = workflow.split("  pull_request:", 1)
+for path in (
+    "trunk/user/rc/src/net_ppp.c",
+    "trunk/user/rc/src/vpn_client_pppd_start_policy.h",
+    "trunk/user/rc/src/tests/vpn_client_pppd_start_policy.c",
+    "trunk/user/pppd/ppp-2.4.7/pppd/main.c",
+    "trunk/user/shared/src/process_pidfile.c",
+    "trunk/user/shared/src/process_pidfile.h",
+    "scripts/check_vpn_server_lifecycle.py",
+):
+    quoted = "      - '" + path + "'"
+    require(wan_vpn_push.count(quoted) >= 1 and wan_vpn_pull.count(quoted) >= 1,
+            "VPN workflow must watch direct WAN PPP readiness dependencies: " + path)
+print("direct WAN PPP detached-child readiness and scoped rollback contract: PASS")

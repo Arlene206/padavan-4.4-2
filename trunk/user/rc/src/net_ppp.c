@@ -47,7 +47,9 @@
 #include "dhcp_lease_policy.h"
 #include "wan_nvram_status_policy.h"
 #include <process_inventory.h>
+#include <process_pidfile.h>
 #include "vpn_client_control_fifo.h"
+#include "vpn_client_pppd_start_policy.h"
 #include "xl2tpd_control_policy.h"
 #include "xl2tpd_start_policy.h"
 #include "service_wait_policy.h"
@@ -1090,6 +1092,64 @@ ppp_wan_option_snapshot_end(void *context)
 }
 
 
+/*
+ * A successful pppd launcher status only confirms the daemonizing parent.
+ * The linkname PID file is published by the detached child after fork, so
+ * direct single-WAN starts must wait until that exact child identity is live.
+ */
+static enum process_presence
+ppp_wan_pppd_start_identity(void *context, int *scan_error)
+{
+	const char *pidfile = (const char *)context;
+	struct process_identity identity;
+	enum process_presence presence;
+
+	if (!pidfile || !*pidfile) {
+		errno = EINVAL;
+		if (scan_error)
+			*scan_error = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
+	errno = 0;
+	presence = process_pidfile_read_identity(pidfile, "pppd", &identity);
+	if (scan_error)
+		*scan_error = presence == PROCESS_PRESENCE_UNKNOWN ?
+			(errno > 0 ? errno : EIO) : 0;
+	return presence;
+}
+
+static int
+ppp_wan_pppd_start_wait(unsigned int seconds, void *context)
+{
+	(void)context;
+	if (service_wait_seconds(seconds) == 0)
+		return 0;
+	return errno > 0 ? errno : EIO;
+}
+
+static int
+ppp_wan_pppd_start_rollback(void *context)
+{
+	const char *pidfile = (const char *)context;
+	const char *pidfiles[2];
+	int stop_status;
+
+	if (!pidfile || !*pidfile) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	pidfiles[0] = pidfile;
+	pidfiles[1] = NULL;
+	stop_status = kill_services_with_pidfiles(
+		NULL, pidfiles, "pppd", 0, 5, 1);
+	if (stop_status == 0)
+		return 0;
+	if (stop_status > 0)
+		return stop_status;
+	return errno > 0 ? errno : EIO;
+}
+
 static int
 launch_wan_pppd_locked(int unit, int wan_proto,
 		      const struct ppp_wan_launch_mode *launch_mode)
@@ -1100,6 +1160,8 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	struct ppp_wan_option_snapshot_context option_snapshot;
 	int auth_type, mtu, mru, mtu_max, mtu_def, mru_def, mru_max;
 	int option_status, saved_errno, launch_status, cleanup_status;
+	int pppd_wait_status, pppd_failure_status, pppd_rollback_status;
+	int link_pidfile_length;
 	int wan_marker_published = 0, marker_rollback_status;
 #if defined (USE_IPV6)
 	int ipv6_service_status, ipv6_if_status = 0;
@@ -1111,11 +1173,23 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	char pppoe_ifname[16];
 	const char *failed_option = "unknown";
 	char options[64], tmp[256];
+	char wan_link_pidfile[64];
 	char *svcs[] = { NULL, NULL };
 	char *svcs_pppd[] = { "pppd", NULL };
 
 	if (unit < 0 || !launch_mode) {
 		errno = EINVAL;
+		return -1;
+	}
+	link_pidfile_length = snprintf(
+		wan_link_pidfile, sizeof(wan_link_pidfile),
+		"/var/run/ppp-wan%d.pid", unit);
+	if (link_pidfile_length < 0) {
+		errno = EIO;
+		return -1;
+	}
+	if ((size_t)link_pidfile_length >= sizeof(wan_link_pidfile)) {
+		errno = ENAMETOOLONG;
 		return -1;
 	}
 
@@ -1524,6 +1598,35 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 		}
 		errno = saved_errno;
 		return -1;
+	}
+
+	/*
+	 * Do not wait for PPP negotiation or WAN address assignment here.
+	 * Confirm only the detached pppd process for this linkname. Multi-WAN
+	 * has a separate per-link launcher loop and retains its own status path.
+	 */
+	if (wan_proto != IPV4_WAN_PROTO_L2TP &&
+	    !launch_mode->multiwan_enabled) {
+		pppd_wait_status =
+			vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
+				ppp_wan_pppd_start_identity,
+				ppp_wan_pppd_start_wait,
+				ppp_wan_pppd_start_rollback,
+				wan_link_pidfile, &pppd_failure_status,
+				&pppd_rollback_status);
+		if (pppd_wait_status != 0) {
+			saved_errno = pppd_failure_status > 0 ?
+				pppd_failure_status : EIO;
+			if (pppd_rollback_status != 0)
+				logmessage(LOGNAME,
+					   "WAN PPP startup rollback incomplete for %s (status=%d)",
+					   wan_link_pidfile, pppd_rollback_status);
+			logmessage(LOGNAME,
+				   "WAN pppd did not publish a verified link identity for %s (errno=%d)",
+				   wan_link_pidfile, saved_errno);
+			errno = saved_errno;
+			return -1;
+		}
 	}
 
 	return 0;
