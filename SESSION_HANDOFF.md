@@ -521,3 +521,8 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 - `05f7ea0...` corrected the preceding stale TCP match checker; the parent SHA's all-green status is not yet known. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must remain untouched.
 - First action after this checkpoint: inspect exact-SHA `miniupnpd atomic configuration publication regression` for the metadata compile/test/source-contract steps, along with XY-C1 firmware and workflow-size Actions. Fix actual failures and do not claim router runtime or firmware artifact success without the corresponding exact-SHA proof.
 
+
+
+### nftables sidecar harness refinement
+- Removed a non-behavioral function-pointer truth assertion from the C test to keep `-Werror` clean.
+- The source checker now verifies peer sidecar removal in both exact PEER expiry and parent MAP cleanup paths against the full nft backend source.

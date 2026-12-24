@@ -793,3 +793,9 @@
 - Exact-SHA MiniUPnP run `51506012678` passed all checks except the existing TCP xtables flag-match source contract. The checker expected exactly two calls to `miniupnpd_tcp_match_has_non_port_constraints()`; the new exact PCP PEER SNAT deletion path correctly added a third call to reject TCP rules carrying non-port constraints.
 - Updated the source contract to expect three call sites and explicitly verify that the exact PEER deletion branch checks the real xt_tcp option, flag-mask, flag-compare and inversion fields. This is a stale test expectation, not a production compile or runtime failure.
 - Re-run the full exact-SHA MiniUPnP workflow after this checker-only repair.
+
+
+## 2026-12-23 — Tighten nftables PEER timestamp regression/checker
+
+- Follow-up review removed an unnecessary function-address assertion from the C unit test; with the workflow's `-Werror` flags such an assertion can trigger GCC's `-Waddress` diagnostic and does not test behavior.
+- The nft timestamp source checker now inspects the complete backend source for both exact peer deletion and parent-MAP cleanup sidecar removal, rather than relying on the MAP deletion helper's local substring alone.

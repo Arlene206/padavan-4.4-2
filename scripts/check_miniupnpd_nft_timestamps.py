@@ -73,3 +73,9 @@ assert "miniupnpd_nft_timestamp_clear(&redirect_timestamps)" in body("int init_r
 assert "miniupnpd_nft_timestamp_clear(&redirect_timestamps)" in body("void shutdown_redirect(void)")
 
 print("MiniUPnP nft lease timestamp source contract: PASS")
+
+NFT_SOURCE = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/netfilter_nft/nftnlrdr.c").read_text()
+
+
+assert "miniupnpd_nft_timestamp_remove_peer(&redirect_timestamps, peer_key)" in NFT_SOURCE
+assert "miniupnpd_nft_timestamp_remove_peer(&redirect_timestamps, &peer_key)" in NFT_SOURCE
