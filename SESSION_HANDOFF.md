@@ -1,3 +1,35 @@
+## 2026-12-23 — Current continuation point
+
+- Repository: `Arlene206/padavan-4.4-2`
+- `main` at handoff: `4dcc171a847bcb358c2e037e50bb71b00da1d296`
+- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (reference only; do not move it).
+- Exact-main push workflow snapshot:
+- MiniUPnP options parser whitespace and pointer safety: completed / success (run 51548172034)
+- MiniUPnP select descriptor bounds regression: completed / success (run 51548171951)
+- 802.1x event-loop, descriptor and RADIUS safety: completed / success (run 51548171975)
+- MiniUPnP NFQUEUE SSDP packet framing regression: completed / success (run 51548171967)
+- Shadowsocks proxy process lifecycle regression: completed / success (run 51548172264)
+- AI handoff documentation contract: completed / success (run 51548172348)
+- MiniUPnP UDP datagram receive framing regression: completed / success (run 51548171993)
+- MiniUPnP SSDP M-SEARCH header bounds regression: completed / success (run 51548172150)
+- MiniUPnP network and lease text input safety: completed / success (run 51548172174)
+- Process lifecycle inventory - 4dcc171a847bcb358c2e037e50bb71b00da1d296: completed / success (run 51548172169)
+- XY-C1 Firmware Validation: completed / success (run 51548172006)
+- Process inventory and lifecycle fail-closed regression: completed / success (run 51548172194)
+
+### Completed in this development sequence
+- Firefly RC lifecycle checks are tied to the installed `/usr/bin/mt-daapd` executable inode; stop delegates to mt-daapd's PID-file-authorized `-k` path and verifies graceful disappearance without SIGKILL escalation.
+- Shared Optware lifecycle helper supports PID/start-time-bound HUP delivery accounting. aria2 and Transmission reload hooks return ABSENT/UNKNOWN errors instead of reporting success from stale `pidof` output; regressions cover absent, reused, disappeared, denied and multi-instance partial-delivery cases.
+- XUPnP removes the reaped child's `childs[pid]` entry before invoking the Lua callback, avoiding deletion of a new child registration if the PID is reused during callback execution.
+- Shadowsocks lifecycle fixture publishes the ChinaDNS proc entry atomically and clears all fixture state (`chinadns-ng` and its `.pids` marker included) before the aggregate ABSENT assertion.
+
+### First task for the next session
+1. Re-read this handoff once and verify the live refs. Check every workflow run attached to the exact live `main` SHA before changing code.
+2. Continue with a focused review of LPRng child reaping in `trunk/user/LPRng/src/src/common/child.c`: verify whether a reaped child's registry entry is removed before invoking any callback that can spawn/register another child. This is a review target, not a claimed defect; implement a fix and regression only if source inspection confirms the same PID-reuse ordering bug.
+3. Do not repeat the completed Firefly, Optware HUP, XUPnP, or Shadowsocks work unless a new failure provides concrete evidence.
+
+Keep changes atomic: create all blobs and one complete tree, create a commit parented on the observed main, and update main only with `force=false` and `expected_sha`. Never force-push.
+
 # Padavan 4.4 — Session Handoff
 
 ## 2026-12-23 session continuation

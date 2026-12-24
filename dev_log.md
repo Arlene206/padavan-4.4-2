@@ -1,3 +1,26 @@
+## 2026-12-23 — lifecycle ownership and PID-reuse follow-up
+
+- Main at this entry: `4dcc171a847bcb358c2e037e50bb71b00da1d296`; backup reference: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Firefly: RC presence now checks executable inode identity; stop uses the daemon's own PID-file/start-time validation via `mt-daapd -k`, then a bounded graceful wait.
+- Optware: aria2 and Transmission reload now route HUP through the shared PID/start-time snapshot helper and preserve ABSENT/UNKNOWN outcomes. Added helper-level race and multi-instance regression coverage plus hook tests.
+- XUPnP: retire the old reaped-child Lua registry entry before dispatching the exit callback to close the PID-reuse registration race.
+- Shadowsocks: ChinaDNS mock proc fixture is atomically published; final aggregate absence setup removes ChinaDNS state/pid markers as well as DNS proxy markers.
+- Exact-main CI snapshot at entry:
+- MiniUPnP options parser whitespace and pointer safety: completed / success (run 51548172034)
+- MiniUPnP select descriptor bounds regression: completed / success (run 51548171951)
+- 802.1x event-loop, descriptor and RADIUS safety: completed / success (run 51548171975)
+- MiniUPnP NFQUEUE SSDP packet framing regression: completed / success (run 51548171967)
+- Shadowsocks proxy process lifecycle regression: completed / success (run 51548172264)
+- AI handoff documentation contract: completed / success (run 51548172348)
+- MiniUPnP UDP datagram receive framing regression: completed / success (run 51548171993)
+- MiniUPnP SSDP M-SEARCH header bounds regression: completed / success (run 51548172150)
+- MiniUPnP network and lease text input safety: completed / success (run 51548172174)
+- Process lifecycle inventory - 4dcc171a847bcb358c2e037e50bb71b00da1d296: completed / success (run 51548172169)
+- XY-C1 Firmware Validation: completed / success (run 51548172006)
+- Process inventory and lifecycle fail-closed regression: completed / success (run 51548172194)
+
+Next: inspect LPRng child reap/callback ordering for the same class of PID-reuse bug; do not claim it is defective without a source-level proof.
+ 
 ## 2026-12-24 — Publish ChinaDNS fixture state before process readiness
 
 - The process-lifecycle diagnostic on `368581ba3e3ef64d17ba573c86656917c56647ea` identified the exact residual state: `chinadns-ng`, `chinadns-ng.pids`, and its launch counter. A concurrent cleanup follow-up `35240b0e4b0528b8225a961b8c7bc5b4c7beaf47` clears the ChinaDNS markers at the aggregate absence check, but the underlying race is in the mock command ordering.
