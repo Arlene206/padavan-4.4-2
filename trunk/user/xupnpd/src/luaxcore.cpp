@@ -381,44 +381,42 @@ namespace core
             int status=0;
 
             lua_getglobal(L,"childs");
+            int childs_table=lua_gettop(L);
 
             while((pid=wait3(&status,WNOHANG,0))>0)
             {
-                int del=0;
-
                 lua_pushinteger(L,pid);
-                lua_gettable(L,-2);
+                lua_gettable(L,childs_table);
 
                 if(lua_type(L,-1)==LUA_TTABLE)
                 {
-                    del=1;
-
                     lua_getfield(L,-1,"event");
 
+                    /*
+                     * wait3() has already reaped this PID, so it may be reused
+                     * while the Lua exit callback runs. Retire the old mapping
+                     * before dispatch; keep the event string on the Lua stack
+                     * so the callback remains safe if it triggers garbage
+                     * collection or registers a new child with the reused PID.
+                     */
                     const char* event=lua_tostring(L,-1);
+                    lua_pushinteger(L,pid);
+                    lua_pushnil(L);
+                    lua_rawset(L,childs_table);
+
                     if(event)
                     {
                         if(WIFEXITED(status))
                             status=WEXITSTATUS(status);
                         else
                             status=128;
-                                                
+
                         process_event(L,event,status);
                     }
                     lua_pop(L,1);
-                }else
-                {
-                    // not found, internal?
                 }
 
                 lua_pop(L,1);
-
-                if(del)
-                {
-                    lua_pushinteger(L,pid);
-                    lua_pushnil(L);
-                    lua_rawset(L,-3);    
-                }
             }
 
             lua_pop(L,1);

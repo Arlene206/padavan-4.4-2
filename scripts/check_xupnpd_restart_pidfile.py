@@ -65,4 +65,19 @@ assert "test_pidfile_parser" in tests
 assert "test_proc_stat_start_time_parser" in tests
 assert "test_stale_restart_decision" in tests
 assert "XUPNPD_STALE_RESTART_WITH_MISSING_PIDFILE" in tests
+
+# wait3() releases the old PID before the Lua exit callback executes. Remove
+# the old childs[pid] registration first, otherwise a callback that starts a
+# new child can have its reused PID registration deleted by the old reap path.
+reap = body(source, "void process_signals(lua_State* L)")
+assert "int childs_table=lua_gettop(L);" in reap
+event_read = reap.index('const char* event=lua_tostring(L,-1);')
+registry_retire = reap.index("lua_rawset(L,childs_table);")
+event_dispatch = reap.index("process_event(L,event,status);")
+assert event_read < registry_retire < event_dispatch
+assert "lua_pushnil(L);" in reap[registry_retire - 100:registry_retire]
+assert "lua_pop(L,1);" in reap[event_dispatch:]
+assert "int del=0;" not in reap
+assert "if(del)" not in reap
+print("xupnpd reaped-child registry is retired before callback dispatch: PASS")
 print("xupnpd stale restart revalidates PID generation before cleanup and launch: PASS")
