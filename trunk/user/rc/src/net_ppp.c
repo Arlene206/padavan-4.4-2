@@ -1129,6 +1129,25 @@ ppp_wan_pppd_start_wait(unsigned int seconds, void *context)
 }
 
 static int
+ppp_wan_multiwan_start_rollback_fence(void *context)
+{
+	(void)context;
+	return ppp_wan_session_generation_change(NULL);
+}
+
+static int
+ppp_wan_multiwan_start_rollback_stop(void *context)
+{
+	char **services = (char **)context;
+
+	if (!services || !services[0]) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	return kill_services(services, 5, 1);
+}
+
+static int
 ppp_wan_pppd_start_rollback_fence(void *context)
 {
 	(void)context;
@@ -1580,20 +1599,29 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 		saved_errno = errno ? errno : EIO;
 		logmessage(LOGNAME, "WAN PPP launch command failed (status=%d, errno=%d)",
 			   launch_status, saved_errno);
-		if (ppp_wan_session_generation_change(NULL) != 0)
-			logmessage(LOGNAME, "failed to invalidate callback token after PPP launch failure (errno=%d)", errno);
 		/*
 		 * Multi-WAN may have launched earlier PPP sessions before a later
-		 * pppd invocation failed. Invalidate callbacks first, then roll back
-		 * the partial session set while holding the lifecycle lock.
+		 * pppd invocation failed. Fence their callbacks before stopping any
+		 * partial session: if the fence fails, leave both PPPD and macvlans
+		 * intact rather than racing an in-flight callback.
 		 */
 		if (wan_proto != IPV4_WAN_PROTO_L2TP &&
 		    launch_mode->multiwan_enabled) {
-			cleanup_status = kill_services(svcs_pppd, 5, 1);
-			if (cleanup_status != 0) {
+			int fence_status = 0, stop_status = 0;
+
+			cleanup_status =
+				vpn_client_pppd_start_policy_rollback_after_fence(
+					ppp_wan_multiwan_start_rollback_fence,
+					ppp_wan_multiwan_start_rollback_stop,
+					(void *)svcs_pppd, &fence_status, &stop_status);
+			if (fence_status != 0) {
 				logmessage(LOGNAME,
-						   "failed to stop partial multi-WAN PPP sessions after launch failure (status=%d)",
-						   cleanup_status);
+					   "cannot fence callbacks after partial multi-WAN launch failure; PPPD stop and macvlan cleanup skipped (status=%d)",
+					   fence_status);
+			} else if (stop_status != 0) {
+				logmessage(LOGNAME,
+					   "failed to stop partial multi-WAN PPP sessions after callback fence (status=%d)",
+					   stop_status);
 			} else {
 				/*
 				 * Keep macvlan devices until every partial PPP daemon has
@@ -1604,9 +1632,13 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 					"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup");
 				if (cleanup_status != 0)
 					logmessage(LOGNAME,
-							   "failed to remove partial multi-WAN interfaces after launch failure (status=%d)",
-							   cleanup_status);
+						   "failed to remove partial multi-WAN interfaces after launch failure (status=%d)",
+						   cleanup_status);
 			}
+		} else if (ppp_wan_session_generation_change(NULL) != 0) {
+			logmessage(LOGNAME,
+				   "failed to invalidate callback token after PPP launch failure (errno=%d)",
+				   errno);
 		}
 		/*
 		 * The WAN marker is published before xl2tpd start so concurrent

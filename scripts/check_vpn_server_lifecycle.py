@@ -2786,4 +2786,42 @@ for path in (
     quoted = "      - '" + path + "'"
     require(wan_vpn_push.count(quoted) >= 1 and wan_vpn_pull.count(quoted) >= 1,
             "VPN workflow must watch direct WAN PPP readiness dependencies: " + path)
+
+# Multi-WAN can have several detached PPPD children by the time a later
+# per-link launch fails. Do not kill that partial set unless the callback
+# generation fence completed successfully; cleanup-only mode is safe only
+# after all of those children have stopped.
+mwan_rollback_fence = body(net_ppp,
+    "static int\\nppp_wan_multiwan_start_rollback_fence(")
+mwan_rollback_stop = body(net_ppp,
+    "static int\\nppp_wan_multiwan_start_rollback_stop(")
+mwan_failure_start = wan_pppd_start.index("if (launch_status != 0)")
+mwan_failure_open = wan_pppd_start.index("{", mwan_failure_start)
+mwan_failure, _ = braced_body(wan_pppd_start, mwan_failure_open)
+mwan_gate_start = mwan_failure.index(
+    "if (wan_proto != IPV4_WAN_PROTO_L2TP &&")
+mwan_gate_open = mwan_failure.index("{", mwan_gate_start)
+mwan_rollback, _ = braced_body(mwan_failure, mwan_gate_open)
+require("ppp_wan_session_generation_change(NULL)" in mwan_rollback_fence and
+        "kill_services(services, 5, 1)" in mwan_rollback_stop,
+        "multi-WAN rollback must separate callback fencing from its PPPD stop")
+require(
+    "vpn_client_pppd_start_policy_rollback_after_fence(" in mwan_rollback
+    and "ppp_wan_multiwan_start_rollback_fence" in mwan_rollback
+    and "ppp_wan_multiwan_start_rollback_stop" in mwan_rollback
+    and "if (fence_status != 0)" in mwan_rollback
+    and "else if (stop_status != 0)" in mwan_rollback
+    and "PPPD stop and macvlan cleanup skipped" in mwan_rollback,
+    "multi-WAN partial-session rollback must fail closed when callback fencing fails")
+require(
+    mwan_rollback.index("if (fence_status != 0)")
+    < mwan_rollback.index("else if (stop_status != 0)")
+    < mwan_rollback.index('eval(\\n\\t\\t\\t\\t\\t"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup")'),
+    "multi-WAN cleanup-only mode must run only after callback fencing and PPPD stop succeed")
+require(
+    "ppp_wan_session_generation_change(NULL)" not in mwan_rollback
+    and "kill_services(svcs_pppd, 5, 1)" not in mwan_rollback,
+    "multi-WAN rollback must not bypass the checked fence/stop callbacks")
+print("multi-WAN PPP callback-fenced partial-start rollback contract: PASS")
+
 print("direct WAN PPP detached-child readiness and scoped rollback contract: PASS")
