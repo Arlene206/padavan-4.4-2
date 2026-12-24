@@ -3443,6 +3443,20 @@ rwfs_optware_stop = body(common_ex_source, "stop_rwfs_optware(void)")
 require("rwfs_optware_worker_pid = -1;" not in rwfs_optware_result_read and
         "close(rwfs_optware_result_fd);" in rwfs_optware_result_read,
         "consuming the startup result must retain the worker PGID for shutdown")
+require("storage_optware_configure_control_pipe(control_pipe_fd[0]" in rwfs_optware_worker_start and
+        "rwfs_optware_control_fd = control_pipe_fd[1];" in rwfs_optware_worker_start and
+        "read(control_pipe_fd[0]" in rwfs_optware_worker_start and
+        "close(control_pipe_fd[0]);" in rwfs_optware_worker_start,
+        "the worker must hold its private PGID alive on a close-on-exec control pipe after publishing startup result")
+worker_control_wait = rwfs_optware_worker_start.index("read(control_pipe_fd[0]")
+worker_result_publish = rwfs_optware_worker_start.index("write(pipe_fd[1]", worker_control_wait - 900)
+require(worker_result_publish < worker_control_wait,
+        "the Optware worker must publish startup result before waiting for shutdown control")
+require("rwfs_optware_control_fd >= 0" in rwfs_optware_worker_start and
+        "rwfs_optware_control_fd = -1;" in rwfs_optware_stop and
+        rwfs_optware_stop.index("rwfs_optware_control_fd = -1;") <
+        rwfs_optware_stop.index("service_wait_seconds(1)"),
+        "the stop path must close the control pipe after initial TERM and before escalation")
 require("rwfs_optware_result_fd >= 0 || rwfs_optware_worker_pid > 0" in rwfs_optware_worker_start and
         "rwfs_optware_worker_pid > 0" in rwfs_optware_start,
         "a new Optware worker must not overwrite an unretired process-group identity")

@@ -1295,6 +1295,8 @@ int umount_rwfs_partition(void)
 }
 
 static int rwfs_optware_result_fd = -1;
+/* Hold the worker alive as the private process-group identity until stop. */
+static int rwfs_optware_control_fd = -1;
 static int rwfs_optware_start_pending = 0;
 static pid_t rwfs_optware_worker_pid = -1;
 static unsigned int rwfs_optware_retry_delay =
@@ -1414,15 +1416,18 @@ rwfs_optware_start_result_read(void)
 static int
 rwfs_optware_start_worker(void)
 {
-	int pipe_fd[2], command_status, command_len;
+	int pipe_fd[2] = { -1, -1 };
+	int control_pipe_fd[2] = { -1, -1 };
+	int command_status, command_len;
 	char command[128];
 	unsigned char child_result;
 	ssize_t written;
 	unsigned int interruptions = 0;
 	pid_t child;
 
-	/* Do not overwrite an open result channel or an unretired process group. */
-	if (rwfs_optware_result_fd >= 0 || rwfs_optware_worker_pid > 0)
+	/* Do not overwrite either pipe or an unretired process-group identity. */
+	if (rwfs_optware_result_fd >= 0 || rwfs_optware_control_fd >= 0 ||
+	    rwfs_optware_worker_pid > 0)
 		return -1;
 
 	command_len = snprintf(command, sizeof(command),
@@ -1433,12 +1438,14 @@ rwfs_optware_start_worker(void)
 		return -1;
 	}
 
-	if (pipe(pipe_fd) != 0) {
-		logmessage(LOGNAME, "cannot create MTD Optware result pipe (errno %d)", errno);
-		return -1;
-	}
+	if (pipe(pipe_fd) != 0)
+		goto failed;
+	if (pipe(control_pipe_fd) != 0)
+		goto failed;
 
-	if (storage_optware_configure_result_pipe(pipe_fd[0], pipe_fd[1]) != 0)
+	if (storage_optware_configure_result_pipe(pipe_fd[0], pipe_fd[1]) != 0 ||
+	    storage_optware_configure_control_pipe(control_pipe_fd[0],
+						    control_pipe_fd[1]) != 0)
 		goto failed;
 
 	child = fork();
@@ -1447,8 +1454,11 @@ rwfs_optware_start_worker(void)
 
 	if (child == 0) {
 		int signal_reset_status;
+		char control_token;
+		ssize_t control_bytes;
 
 		close(pipe_fd[0]);
+		close(control_pipe_fd[1]);
 		if (setpgid(0, 0) != 0) {
 			child_result = 1;
 			do {
@@ -1456,6 +1466,7 @@ rwfs_optware_start_worker(void)
 			} while (written < 0 &&
 			 rc_io_retry_on_eintr(errno, &interruptions));
 			close(pipe_fd[1]);
+			close(control_pipe_fd[0]);
 			(void)kill(1, SIGALRM);
 			_exit(1);
 		}
@@ -1470,6 +1481,7 @@ rwfs_optware_start_worker(void)
 			} while (written < 0 &&
 			 rc_io_retry_on_eintr(errno, &interruptions));
 			close(pipe_fd[1]);
+			close(control_pipe_fd[0]);
 			(void)kill(1, SIGALRM);
 			_exit(1);
 		}
@@ -1483,24 +1495,47 @@ rwfs_optware_start_worker(void)
 		} while (written < 0 &&
 			 rc_io_retry_on_eintr(errno, &interruptions));
 		close(pipe_fd[1]);
-		/* Wake PID 1 only after the actual opt-mount result is published. */
+		/*
+		 * Keep this direct child alive after publishing the result. It is the
+		 * only durable proof that the numeric process-group ID still belongs
+		 * to this Optware launch; PID 1 closes the control pipe during stop.
+		 */
 		(void)kill(1, SIGALRM);
-		_exit(child_result == 0 ? 0 : 1);
+		for (;;) {
+			control_bytes = read(control_pipe_fd[0], &control_token,
+					     sizeof(control_token));
+			if (control_bytes == 0)
+				break;
+			if (control_bytes < 0 && errno == EINTR)
+				continue;
+			if (control_bytes < 0)
+				break;
+		}
+		close(control_pipe_fd[0]);
+		_exit(0);
 	}
 
 	/* Create a private process group so shutdown can stop the whole hook tree. */
 	if (setpgid(child, child) != 0 && errno != EACCES && errno != ESRCH)
 		logmessage(LOGNAME, "cannot set MTD Optware worker process group (errno %d)", errno);
 	close(pipe_fd[1]);
+	close(control_pipe_fd[0]);
 	rwfs_optware_result_fd = pipe_fd[0];
+	rwfs_optware_control_fd = control_pipe_fd[1];
 	rwfs_optware_worker_pid = child;
 	logmessage(LOGNAME, "started MTD Optware startup worker (pid %d)", (int)child);
 	return 0;
 
 failed:
 	logmessage(LOGNAME, "cannot launch MTD Optware startup worker (errno %d)", errno);
-	close(pipe_fd[0]);
-	close(pipe_fd[1]);
+	if (pipe_fd[0] >= 0)
+		close(pipe_fd[0]);
+	if (pipe_fd[1] >= 0)
+		close(pipe_fd[1]);
+	if (control_pipe_fd[0] >= 0)
+		close(control_pipe_fd[0]);
+	if (control_pipe_fd[1] >= 0)
+		close(control_pipe_fd[1]);
 	return -1;
 }
 
@@ -1677,6 +1712,19 @@ stop_rwfs_optware(void)
 			if (kill(child, SIGTERM) != 0 && errno != ESRCH)
 				rwfs_optware_record_stop_error(&stop_status, errno);
 		}
+
+		/*
+		 * Closing the control endpoint also releases the worker if it reaches
+		 * its pipe wait before SIGTERM takes effect. SIGCHLD remains blocked,
+		 * so the direct child stays waitable until both group signals finish.
+		 */
+		if (rwfs_optware_control_fd >= 0) {
+			int control_fd = rwfs_optware_control_fd;
+
+			rwfs_optware_control_fd = -1;
+			if (close(control_fd) != 0)
+				rwfs_optware_record_stop_error(&stop_status, errno);
+		}
 		operation_status = service_wait_seconds(1);
 		if (operation_status != 0)
 			rwfs_optware_record_stop_error(
@@ -1738,6 +1786,13 @@ stop_rwfs_optware(void)
 			rwfs_optware_record_stop_error(&stop_status, ETIMEDOUT);
 	}
 
+	if (rwfs_optware_control_fd >= 0) {
+		int control_fd = rwfs_optware_control_fd;
+
+		rwfs_optware_control_fd = -1;
+		if (close(control_fd) != 0)
+			rwfs_optware_record_stop_error(&stop_status, errno);
+	}
 	result = storage_optware_stop_policy_result(worker_presence,
 						    group_presence, stop_status);
 	if (result == 0) {

@@ -29,6 +29,26 @@ storage_optware_configure_result_pipe(int read_fd, int write_fd)
 	return 0;
 }
 
+/*
+ * Keep the private Optware worker alive after publishing its result. Neither
+ * endpoint may leak through the worker's system() shell/exec chain.
+ */
+static inline int
+storage_optware_configure_control_pipe(int read_fd, int write_fd)
+{
+	int flags;
+
+	flags = fcntl(read_fd, F_GETFD);
+	if (flags < 0 || fcntl(read_fd, F_SETFD, flags | FD_CLOEXEC) != 0)
+		return -1;
+
+	flags = fcntl(write_fd, F_GETFD);
+	if (flags < 0 || fcntl(write_fd, F_SETFD, flags | FD_CLOEXEC) != 0)
+		return -1;
+
+	return 0;
+}
+
 enum storage_optware_start_child_result {
 	STORAGE_OPTWARE_START_CHILD_UNKNOWN = -2,
 	STORAGE_OPTWARE_START_CHILD_FAILURE = -1,

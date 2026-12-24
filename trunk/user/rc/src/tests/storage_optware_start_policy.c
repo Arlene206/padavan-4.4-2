@@ -38,6 +38,35 @@ test_result_pipe_configuration_rejects_invalid_descriptors(void)
 	assert(close(descriptors[1]) == 0);
 }
 
+static void
+test_control_pipe_is_cloexec_and_blocking(void)
+{
+	int descriptors[2], flags;
+
+	assert(pipe(descriptors) == 0);
+	assert(storage_optware_configure_control_pipe(descriptors[0],
+						      descriptors[1]) == 0);
+	flags = fcntl(descriptors[0], F_GETFD);
+	assert(flags >= 0 && (flags & FD_CLOEXEC) != 0);
+	flags = fcntl(descriptors[1], F_GETFD);
+	assert(flags >= 0 && (flags & FD_CLOEXEC) != 0);
+	flags = fcntl(descriptors[0], F_GETFL, 0);
+	assert(flags >= 0 && (flags & O_NONBLOCK) == 0);
+	assert(close(descriptors[0]) == 0);
+	assert(close(descriptors[1]) == 0);
+}
+
+static void
+test_control_pipe_configuration_rejects_invalid_descriptors(void)
+{
+	int descriptors[2];
+
+	assert(pipe(descriptors) == 0);
+	assert(storage_optware_configure_control_pipe(-1, descriptors[1]) == -1);
+	assert(close(descriptors[0]) == 0);
+	assert(close(descriptors[1]) == 0);
+}
+
 /*
  * The direct worker can be reaped by PID 1 while daemonized hook descendants
  * remain in its process group. Worker absence alone must not retire that PGID.
@@ -154,6 +183,8 @@ main(void)
 {
 	test_result_pipe_descriptors_are_nonblocking_and_cloexec();
 	test_result_pipe_configuration_rejects_invalid_descriptors();
+	test_control_pipe_is_cloexec_and_blocking();
+	test_control_pipe_configuration_rejects_invalid_descriptors();
 	test_reaped_worker_does_not_authorize_retiring_live_group();
 	test_group_signal_requires_live_direct_worker();
 	test_kernel_keeps_group_addressable_after_leader_reap();
