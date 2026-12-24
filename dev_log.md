@@ -1,3 +1,12 @@
+## 2026-12-24 — Correct AliyunDrive WebDAV checker fixture boundary
+
+- Exact-head AliyunDrive WebDAV lifecycle run `51560306230` failed on main SHA `e01faadd5742927019b8c01701b0aeb42067d18d` only in `scripts/check_aliyundrive_webdav_lifecycle.py`. Shell syntax, bundled MIPSel QEMU CLI, the complete lifecycle shell regression (including the zero-generation fixture), and early `dev_init` integration all passed.
+- The checker incorrectly folded the dedicated `zero-starttime` parser fixture into the generic `inaccessible malformed` procfs-state loop. The test intentionally handles zero separately: it selects `zero-starttime`, calls `ald_read_pid_starttime`, requires an empty output token, and prints its dedicated PASS marker. Restore the generic two-mode loop and make the separate zero fixture's full behavior an explicit contract.
+- This is a test-contract correction; firmware source and workflow path filters are unchanged. No local full checkout was available, so no local execution is claimed. The new exact-main Actions result is required; no target/router validation is claimed.
+- Parent main: `0c2681f8118e897ab71fbf0bb771d5163a41a266`.
+
+---
+
 ## 2026-12-24 — Keep pkill zero-generation assertions isolated
 
 - The first exact-SHA BusyBox run compiled both policy tests cleanly and passed the generic procps test, but the pkill unit test failed because its new zero-record rejection assertion overwrote the shared `start_time` output before the existing valid-record assertion checked 98765.

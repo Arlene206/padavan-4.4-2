@@ -351,8 +351,12 @@ require("Z|X)" in proc_no_image and
         'if [ -n "$ald_proc_exe_identities" ]; then' in process_state,
         "zombie/kernel-thread PID exclusions must revalidate generation, owner and fresh no-image state before ABSENT")
 
-require("AliyunDrive zero process generation fails closed: PASS" in test,
-        "zero-only procfs starttime must not be published as a daemon identity")
+require("TEST_PROC_STAT_MODE=zero-starttime" in test and
+        "zero-starttime) test_proc_starttime=0 ;;" in test and
+        'if ald_read_pid_starttime 12345 > "$TEST_DIR/zero-starttime.out" 2>/dev/null; then' in test and
+        '[ ! -s "$TEST_DIR/zero-starttime.out" ]' in test and
+        "AliyunDrive zero process generation fails closed: PASS" in test,
+        "zero-only procfs starttime must fail in its dedicated direct-parser fixture without publishing an identity")
 
 require("TEST_PIDOF_MODE=only-zombie" in test and
         "2 (kthreadd) S 0 0 0 0 0 2097152" in test and
@@ -406,7 +410,7 @@ require("TEST_PIDOF_MODE=only-zombie" in test and
         "same-binary process owned by another UID" in test and
         "foreign UID caused a signal" in test and
         "foreign UID process allowed a duplicate daemon launch" in test and
-        "for TEST_PROC_STAT_MODE in inaccessible malformed zero; do" in test and
+        "for TEST_PROC_STAT_MODE in inaccessible malformed; do" in test and
         "TEST_PROC_STAT_MODE=changing" in test and
         "PID generation changed during identity validation" in test and
         "TEST_PROC_STAT_MODE=reused" in test and

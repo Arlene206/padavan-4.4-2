@@ -1,51 +1,23 @@
 # Continuation checkpoint — 2026-12-24
 
-> This block was captured from GitHub at the exact parent SHA below. Do not treat any later main commits as part of this snapshot; refresh the ref before writing.
+> Active checkpoint for the live process-generation hardening sequence. Fetch refs at each takeover; keep the engineering baseline distinct from documentation-only and unrelated main advances.
 
 - Repository: `Arlene206/padavan-4.4-2`
-- Main at capture: `0d73d707e0369bb48bd6c4cf217b0f381908204f`
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (do not move it)
-- Latest visible commit history:
-- `0d73d707e036` — fix(dropbear): reject zero process generations
-- `c82d517c2348` — fix(dns-forwarder): reject zero process generations
-- `c8e9ac25f6cc` — fix(aliddns): reject zero keeper process generations
-- `2b86b0f5b09a` — fix(redsocks): reject malformed process generations
-- `9b4feb9253d1` — fix(adguardhome): reject zero process start-time identities
-- `b2d54fc9ea4c` — fix(redsocks): reject zero process start-time identities
-- `edfa7552fec3` — fix(iperf3): reject zero process start-time identities
-- `80b4378f1bf9` — fix(adbyby): reject zero process start-time identities
-- `25fe994c51ad` — fix(transmission): reject zero process start-time identities
-- `24f8f57653bd` — test(aria2): fix proc stat checker boundary
-- `6f53fee51e3b` — fix(aria2): reject zero process start-time identities
-- `842468b569fa` — test(process): correct PID 1 stat fixture generation
-- Actions associated with exact main SHA `0d73d707e0369bb48bd6c4cf217b0f381908204f`:
-- XY-C1 Firmware Validation: queued (run 51556524255)
-- MiniUPnP select descriptor bounds regression: queued (run 51556524300)
-- MiniUPnP NFQUEUE SSDP packet framing regression: queued (run 51556524235)
-- MiniUPnP network and lease text input safety: queued (run 51556524302)
-- AI handoff documentation contract: queued (run 51556524315)
-- MiniUPnP UDP datagram receive framing regression: queued (run 51556524283)
-- MiniUPnP options parser whitespace and pointer safety: queued (run 51556524231)
-- Process inventory and lifecycle fail-closed regression: queued (run 51556524374)
-- 802.1x event-loop, descriptor and RADIUS safety: queued (run 51556524246)
-- MiniUPnP SSDP M-SEARCH header bounds regression: queued (run 51556524221)
-- Dropbear executable identity lifecycle regression: queued (run 51556524251)
-- Process lifecycle inventory - 0d73d707e0369bb48bd6c4cf217b0f381908204f: queued (run 51556524303)
+- Main immediately before this checkpoint commit: `0c2681f8118e897ab71fbf0bb771d5163a41a266`
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (confirmed present; immutable, do not move).
+- Current AliyunDrive production baseline: `63b4a1b3efc6ee52c160035eaf25b2d5af7e8089` — reject zero process generations in the private WebDAV reader.
+- AliyunDrive checker follow-up on `e01faadd5742927019b8c01701b0aeb42067d18d` failed exact-head run `51560306230` only at the final Python source-contract step. Shell syntax, bundled MIPSel binary --version/--help under QEMU, complete shell lifecycle regression (including the dedicated zero-generation test), and early private-lock/dev_init integration passed.
+- Failure cause: the checker required `zero` in the generic `inaccessible malformed` process-stat loop even though the shell test deliberately validates zero in a separate direct-parser fixture. The correction restores the generic loop to its two intended modes and explicitly requires the dedicated fixture's mode selection, zero stat sample, parser call, empty output, and PASS marker.
+- The concurrent main advance `184696d867e50b8e619e486ccded69350dcb05b0` / `0c2681f8118e897ab71fbf0bb771d5163a41a266` added and repaired the BusyBox pkill zero-generation unit assertion. At the observed pre-checkpoint SHA, BusyBox procps run `51560803122`, process lifecycle inventory `51560803275`, AI handoff documentation run `51560803078`, and several companion checks were still IN_PROGRESS/QUEUED. These are parent-SHA evidence only; inspect the new exact-head runs for this commit.
 
 ## Next work
 
-1. Re-fetch `main` and the frozen backup ref; another autonomous rotator may have advanced main since this checkpoint.
-2. Poll the exact-SHA Actions above. Investigate every FAIL from its job logs; PENDING/IN_PROGRESS must not block independent source work. Never report unverified PASS.
-3. Continue the procfs identity audit across remaining package-specific readers (especially AliyunDrive-WebDAV, Dropbear, ZeroTier, and any private AWK/shell readers not covered by the shared inventory). Apply the all-zero generation rule only after confirming the parser and its caller semantics; add a regression and update the owning checker/workflow.
-4. Review service stop paths for name-wide termination where an authoritative PID/start-time record already exists. Preserve fail-closed UNKNOWN behavior.
-5. Keep each task atomic: full Git tree, one commit, expected-SHA non-force main update. Update this handoff and `dev_log.md` with factual test/CI states as work proceeds.
+1. Inspect push-triggered Actions for the new exact main SHA. The AliyunDrive WebDAV lifecycle workflow must pass; triage its first causal failure if not. Also check exact-head BusyBox procps, process lifecycle inventory, and AI handoff jobs. Do not count parent-SHA statuses as validation of this checker correction.
+2. After exact-head checks close, continue private procfs start-time reader coverage. Recent main/log records already cover AliyunDrive WebDAV, Dropbear, ZeroTier, AliDDNS keeper, AdGuardHome, Redsocks, iperf3, Adbyby, Transmission, NFS, RStats, OpenSSH, SCUT client, and shared BusyBox readers. Search remaining package-specific AWK/C/shell readers for field-22 generation tokens and inspect caller signal/cleanup authority before applying the nonzero-generation rule.
+3. For the next source slice, choose one proven uncovered reader, add a deterministic zero-generation regression, update its workflow/checker dependencies, and preserve fail-closed UNKNOWN behavior for malformed, unreadable, reused, or zero-generation metadata.
+4. Keep the backup ref untouched. Use one complete tree/commit per logical slice, parented to the immediately observed main SHA, followed by a non-forced expected-SHA main update.
 
-## Completed hardening in the recent development sequence
-
-Recent commits in the main history include PID-file-authorized RStats and LLTD stop paths, Shadowsocks mock readiness ordering, LPRng child-registry retirement in both waitpid paths, stricter Ralink IAPPD procfs validation, rejection of zero start-time generations in shared shell/C inventory and private SmartDNS/Aria2/Transmission/AdGuardHome readers, and related regression/checker updates. Verify the exact latest diffs before assuming any item remains pending or has passed CI.
-
-No physical-router or hardware L4 validation is claimed by this checkpoint.
-
+No physical-router L4 validation is claimed. Host regressions and Actions results do not establish target firmware build or hardware behavior.
 ---
 
 ## 2026-12-23 — Current continuation point
