@@ -1,3 +1,11 @@
+## 2026-12-25 — Match networkmap RETRY branch with bounded-attempt condition
+
+- The exact-head run on `c36c8808d06cec86bbb8090f2cb774383a2fdd43` reached the source checker after all host regression steps passed, then rejected the literal RETRY-branch string because production correctly combines `NETWORKMAP_START_PROBE_RETRY` with the remaining-attempt bound in the same condition.
+- Changed the checker to recognize the decision token with a whitespace-tolerant regex and word boundary; it still requires exactly one RETRY branch and exactly one retry-delay call, with the branch preceding the call. The regex was locally exercised against the production-shaped multi-line condition.
+- No production C or runtime behavior changed. Exact-head Networkmap Actions for this checker commit must be inspected; the previous failures were checker assertion mismatches, not compiled policy/test failures. No XY-C1 or hardware L4 claim.
+
+---
+
 ## 2026-12-25 — Correct networkmap retry-wait match cardinality
 
 - The retry-wait regex is intentionally scoped to `NETWORKMAP_START_RETRY_WAIT_SECONDS`; the initial wait uses a different constant and must not match. Corrected the checker to require exactly one retry-delay call and to require that single match after the explicit RETRY branch.
