@@ -1,18 +1,10 @@
-## 2026-12-24 — Correct NFS zero-generation source contract
-
-- The NFS lifecycle job still failed after the assertion-order repair: its static checker expected the source case arm to begin with a literal double quote (`"*[1-9]*)`), while the production shell pattern is the unquoted `*[1-9]*)`. The parser and behavioral zero-generation test were correct; the checker token was wrong.
-- Align the workflow source assertion with the actual shell case arm. No production behavior changed.
-- Re-run the exact-SHA NFS daemon start/reload workflow and process inventory.
-- Parent main: `7d1146cc0424c5ab9784ae0c6352c47c2989dd84`.
----
-
 ## 2026-12-24 — Reject zero-generation rstats identities before storage restore
 
-- `func_rstats_identity()` accepted decimal field 22 equal to zero and exported it into the RStats PID snapshot used before TERM and destructive storage restore.
-- Require a nonzero start_time digit after decimal validation. Add an otherwise valid same-comm/same-executable fake PID with start_time=0; direct identity must return UNKNOWN, and restore must not signal the live daemon or publish the new storage tree.
+- `func_rstats_identity()` accepted decimal field 22 equal to zero and could export it into the PID snapshot used before TERM and destructive storage restore.
+- Require a nonzero start_time digit. The transaction regression now relies on the real restore path (rather than calling an un-sourced shell function): a matching comm/executable PID 997 with start_time=0 must make the complete procfs inventory UNKNOWN, abort restore, leave the old storage tree/archive/lock intact, and produce no signal or rename.
+- The first exact-SHA MTD workflow run caught only a test-harness mistake (`func_rstats_identity` is defined in the generated production-script copy, not the regression shell). The new test verifies the observable fail-closed caller contract directly.
 - Exact-SHA MTD storage save/restore transaction workflow required; no device-level behavior claimed.
-- Parent main: `0189f07084bb2f25b6ae2f00b52a6ede508e8ed1`.
-
+- Parent main: `e3721a96c83c13876cf92a957e79a0acc888c9a6`.
 ---
 
 ## 2026-12-24 — Reject zero start_time in NFS daemon process identity

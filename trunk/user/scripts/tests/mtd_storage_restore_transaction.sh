@@ -336,16 +336,6 @@ rm -rf "$RSTAT_PROC_ROOT/998"
 mkdir -p "$RSTAT_PROC_ROOT/997"
 printf '%s\n' '997 (rstats) S 1 997 997 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0' > "$RSTAT_PROC_ROOT/997/stat"
 ln -sf "$RSTAT_EXPECTED_EXE" "$RSTAT_PROC_ROOT/997/exe"
-if func_rstats_identity 997 ""; then
-	echo "zero-generation rstats process was accepted as valid" >&2
-	exit 1
-else
-	zero_identity_status=$?
-fi
-[ "$zero_identity_status" -eq 2 ] || {
-	echo "zero-generation rstats identity returned $zero_identity_status instead of UNKNOWN" >&2
-	exit 1
-}
 : > "$RSTAT_KILL_LOG"
 : > "$MV_COUNT_FILE"
 if run_restore; then
