@@ -1345,7 +1345,6 @@ static int CreatePCPMap_FW(pcp_info_t *pcp_msg_info)
 	 * Without PREFER_FAILURE, the internal port is the returned alternative.
 	 */
 	if (pcp_msg_info->pfailure_present &&
-	    pcp_msg_info->ext_port != 0 &&
 	    pcp_msg_info->ext_port != pcp_msg_info->int_port) {
 		syslog(LOG_INFO,
 		       "PCP MAP: IPv6 firewall cannot provide requested external port %hu for internal port %hu",
