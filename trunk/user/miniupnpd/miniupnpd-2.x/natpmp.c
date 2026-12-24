@@ -97,10 +97,15 @@ error:
 
 static void FillPublicAddressResponse(unsigned char * resp, in_addr_t senderaddr)
 {
+#ifndef MULTIPLE_EXTERNAL_IP
+	struct in_addr external_addr;
+#else
+	struct lan_addr_s * lan_addr;
+	int found = 0;
+#endif
 	/* The notification path reuses one response buffer for multiple LANs. */
 	resp[3] = 0;
 #ifndef MULTIPLE_EXTERNAL_IP
-	struct in_addr external_addr;
 	UNUSED(senderaddr);
 	memset(&external_addr, 0, sizeof(external_addr));
 
@@ -125,9 +130,6 @@ static void FillPublicAddressResponse(unsigned char * resp, in_addr_t senderaddr
 		memcpy(resp + 8, &external_addr, sizeof(external_addr));
 	}
 #else
-	struct lan_addr_s * lan_addr;
-	int found = 0;
-
 	for(lan_addr = lan_addrs.lh_first; lan_addr != NULL;
 	    lan_addr = lan_addr->list.le_next) {
 		if((senderaddr & lan_addr->mask.s_addr) ==

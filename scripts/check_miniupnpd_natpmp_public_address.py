@@ -24,6 +24,12 @@ assert "memset(&external_addr, 0, sizeof(external_addr));" in body
 assert "getifaddr(ext_if_name, NULL, 0, &external_addr, NULL)" in body
 assert "resp[3] = 3;" in body
 assert "resp[3] = 0;" in body
+
+# C90-compatible declarations must precede the response-buffer mutation in
+# both the single-external-IP and MULTIPLE_EXTERNAL_IP builds.
+assert body.index("struct in_addr external_addr;") < body.index("resp[3] = 0;")
+assert body.index("struct lan_addr_s * lan_addr;") < body.index("resp[3] = 0;")
+assert body.index("int found = 0;") < body.index("resp[3] = 0;")
 assert body.count("memset(resp + 8, 0, sizeof(external_addr));") == 3
 assert body.count("memcpy(resp + 8, &external_addr, sizeof(external_addr));") == 2
 assert "inet_pton(AF_INET, use_ext_ip_addr, resp+8);" not in body

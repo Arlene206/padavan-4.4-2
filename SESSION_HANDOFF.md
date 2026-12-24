@@ -10,30 +10,33 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development branch: `main` only.
-- Parent main SHA for this checkpoint: `a0a9716835ecb4507fe6f9a750ff2aaa94004cec`.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main` only.
+- Parent main for this checkpoint: `4e0b5e6cf7a0ff3593d82d7cd9e84fd891939e65`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- PCP MAP removal owns DNAT/filter state only; PCP PEER teardown owns the exact seven-field SNAT tuple and peer metadata.
-- Both complete MiniUPnP backend daemon builds first became green on SHA `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`.
+- MAP cleanup owns DNAT/filter only. PCP PEER cleanup owns exact seven-field SNAT tuples and metadata.
 
 ## Active task
 
-The prior full-daemon build emitted a maybe-uninitialized warning for `saved_errno` in `get_upnp_rules_state_list()`. The control flow sets it before every intended failure return, but the compiler cannot infer the relationship between the failure flags and the captured errno, especially across PCP_PEER build variants. Initialize the fallback to `EIO` so even an inconsistent future failure-flag path returns a deterministic error. The existing rule-state OOM checker now asserts that safe fallback.
+Remove the NAT-PMP response builder's C90 mixed-declaration warning without changing response behavior:
+- Move both compile-time declaration sets (`struct in_addr external_addr`, and MULTIPLE_EXTERNAL_IP's `lan_addr`/ `found`) to the top of `FillPublicAddressResponse()`, before the response status byte is reset.
+- Extend the already-invoked NAT-PMP public-address source checker to assert declaration ordering for both preprocessor variants.
+- Keep the response status reset before writing the response payload, preserving its reused-buffer semantics.
 
 ## Verification boundary
 
-- `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`: MiniUPnP config regression PASS; complete iptables and nftables daemon builds PASS with PCP PEER enabled; AI handoff PASS; HTTPD, NVRAM transaction audit, 802.1x and process lifecycle PASS.
-- `a0a9716835ecb4507fe6f9a750ff2aaa94004cec`: current SOAP cleanup changed `ExecuteSoapAction()` cursor pointers to const, sized `PortMappingNumberOfEntries` from `sizeof(int)`, removed unused `is_numeric()`, and extended its checker. Its exact-SHA MiniUPnP config, nft callback, AI handoff, HTTPD and XY-C1 Actions were queued/running at the last read; no result may be inferred from the parent SHA.
-- The ad9 exact-SHA XY-C1 workflow `51520914278` was still in progress at last check. No current firmware artifact or physical-router L4 test is claimed.
+- `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c`: MiniUPnP atomic config regression and full iptables/nftables daemon builds PASS; both builds ran with PCP PEER and produced an executable. AI handoff, HTTPD, NVRAM audit, 802.1x and process lifecycle PASS.
+- `a0a9716835ecb4507fe6f9a750ff2aaa94004cec`: SOAP const/buffer/dead-helper cleanup; MiniUPnP config, nft callback, HTTPD and AI handoff PASS. NVRAM audit and XY-C1 remained in progress at the last read.
+- `4e0b5e6cf7a0ff3593d82d7cd9e84fd891939e65`: snapshot `saved_errno` has an `EIO` fallback and its source checker asserts it. Push Actions visible at the last read were XY-C1 and SSDP M-SEARCH; the config workflow did not appear in that exact-SHA listing, despite its path filters containing both changed paths. Treat the snapshot checker as not yet CI-confirmed on this SHA and verify the workflow trigger behavior.
+- XY-C1 runs `51520914278` (ad9) and `51521247137` (a0) were still in progress at last check. No TRX/artifact or hardware-router result is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect exact-SHA Actions for the snapshot errno fallback. Verify the SOAP and OOM checkers, nft callback, and both full backend builds. Then review the remaining compiler diagnostics from the full daemon build only where they identify a real correctness or portability issue. Check XY-C1's source SHA, Build step, TRX verification and artifact upload independently before making any firmware claim.
+Fetch live main. Verify the new NAT-PMP declaration-order contract and exact-SHA config workflow, then check the complete backend builds. Investigate why the `4e0b5e6` change did not show a MiniUPnP config run even though its push path filter explicitly contains `upnpredirect.c` and `check_miniupnpd_rule_state_oom.py`; do not claim the rule-state checker passed for that SHA without exact evidence. Continue only with concrete compiler warnings or production defects. Inspect both pending XY-C1 runs for Build, TRX verification and artifact upload before any firmware claim.
 
 ## Commit discipline
 
-- Startup recovery was performed once for this work. Read `AI_DEVELOPMENT_PROTOCOL.md` only if a rule needs clarification.
-- Create all changed blobs, one complete Git tree and one commit with live main as sole parent. Update main using `force:false` and `expected_sha=<observed main SHA>`.
-- On a lease conflict, inspect the new main and reconcile; never force-push. No feature branches or PR detours.
-- Keep `dev_log.md` newest-first, within its 20–119 root entry window. Avoid no-op and SHA-only documentation commits.
-- Before context exhaustion, perform the mandatory handoff accuracy check. Edit this document only when checkpoint facts or the exact next action materially change.
+- Startup recovery was performed once. Read `AI_DEVELOPMENT_PROTOCOL.md` only if needed.
+- Create all blobs, one complete Git tree and one commit with live main as sole parent. Update main with `force:false` and `expected_sha=<observed parent>`.
+- On a lease conflict, inspect the new head and reconcile; never force-push. No feature branches or PR detours; backup is read-only.
+- Keep `dev_log.md` newest-first within the 20–119 root entry limit. Avoid docs-only/SHA-only commits.
+- Perform the mandatory handoff accuracy check before context exhaustion; handoff edits are conditional on material state changes.

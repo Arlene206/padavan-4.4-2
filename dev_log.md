@@ -1,3 +1,12 @@
+## 2026-12-24 — Move NAT-PMP response declarations before statements
+
+- Parent main: `4e0b5e6cf7a0ff3593d82d7cd9e84fd891939e65`. The full-daemon build on `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c` passed both iptables and nftables builds but reported a C90 mixed-declaration warning in `FillPublicAddressResponse()`.
+- Move the single-address and `MULTIPLE_EXTERNAL_IP` local declarations to the start of the function, before resetting `resp[3]`. This preserves the response reset/payload behavior while compiling both preprocessor branches cleanly.
+- Extend `check_miniupnpd_natpmp_public_address.py` to enforce declaration order in both configurations. The exact SHA config workflow and daemon backends must rerun before marking this warning cleared.
+- Prior snapshot errno fallback commit `4e0b5e6` did not show a config workflow in the visible exact-SHA run list; the handoff now records this trigger discrepancy for verification instead of claiming the checker passed.
+
+---
+
 ## 2026-12-24 — Initialize redirect snapshot errno fallback
 
 - The full-daemon compile on `ad9f19d9c04c22b00fe3053f611b3e3c327fa53c` completed successfully for both iptables and nftables, but GCC still reported `saved_errno` may be used uninitialized in `get_upnp_rules_state_list()`.
