@@ -543,3 +543,10 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 - The full-tuple PEER lookup fixture allocates a metadata sidecar; its extracted harness explicitly clears the list and verifies it is empty before exit so the workflow's ASan leak check covers the new fixture.
 - Verify exact-SHA MiniUPnP config run `51507367753` and nft callback run `51507367851` for the previous harness/checker corrections, then verify this fixture cleanup on the current head's corresponding runs.
 
+
+
+### Redirect-description checker update
+- Exact run `51507367753` on `b95064d872a6a487905d593e0818a275b182a691` found a stale contract in `scripts/check_miniupnpd_redirect_desc.py`: it still required PEER add to allocate from the MAP `rdr_desc_list`. The checker now keeps MAP allocation checks intact and asserts PEER uses the full-tuple sidecar and only publishes after successful SNAT addition.
+- Run `51507367851` (nft callback) completed successfully on `b95064d...` after the nft timestamp assertion repair.
+- Next exact-SHA MiniUPnP config run must confirm the IPTC harness fixture/ASan cleanup and the new PEER checker contract.
+

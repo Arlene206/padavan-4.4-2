@@ -72,10 +72,14 @@ assert "free(desc_entry);" in add_redirect
 assert "if(!desc_entry) return -1;" in add_redirect
 
 add_peer = normalized("add_peer_redirect_rule2(const char * ifname,")
-assert add_peer.index("prepare_redirect_desc(") < add_peer.index("addpeernatrule(")
-assert "publish_redirect_desc(desc_entry);" in add_peer
-assert "free(desc_entry);" in add_peer
-assert "if(!desc_entry) return -1;" in add_peer
+# PCP PEER has independent metadata keyed by the complete translated flow;
+# MAP redirect descriptions remain in rdr_desc_list.
+assert add_peer.index("miniupnpd_peer_metadata_prepare(") < add_peer.index("addpeernatrule(")
+assert "miniupnpd_peer_metadata_publish(&peer_metadata_list, metadata);" in add_peer
+assert "free(metadata);" in add_peer
+assert "if (metadata == NULL) return -1;" in add_peer
+assert "prepare_redirect_desc(" not in add_peer
+assert "publish_redirect_desc(" not in add_peer
 
 update_desc = normalized("update_portmapping_desc_timestamp(const char * ifname,")
 assert update_desc.index("prepare_redirect_desc(") < update_desc.index("replace_redirect_desc(")

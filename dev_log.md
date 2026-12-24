@@ -1,3 +1,11 @@
+## 2026-12-23 — Update redirect-description checker for PEER metadata separation
+
+- Exact-SHA MiniUPnP config run `51507367753` confirmed the old redirect-description source contract still required PCP PEER additions to call the MAP `prepare_redirect_desc()`/ `publish_redirect_desc()` list. That assumption is now intentionally false: PEER adds allocate and publish a separate full-tuple metadata record before SNAT mutation.
+- Preserve the MAP allocation/order checks unchanged. Replace only the PEER expectations with prepare-before-firewall, publish-on-success, failure cleanup, and no use of the MAP description list.
+- The nft callback on the same SHA completed successfully after its checker correction. Exact-SHA config must now reach and pass the IPTC metadata fixture, metadata policy test and both source contracts.
+
+---
+
 ## 2026-12-23 — Release seeded PEER sidecar in extracted IPTC harness
 
 - The found-PEER fixture in the preceding test correction now allocates a full-tuple metadata sidecar. The standalone harness enables AddressSanitizer leak detection, so explicitly clear that list after the tuple/description/timestamp assertions and assert the list is empty before exit.
