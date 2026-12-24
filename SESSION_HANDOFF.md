@@ -1,54 +1,58 @@
 # SESSION HANDOFF — Padavan 4.4 maintenance
 Updated: 2026-12-24
 
-## Latest checkpoint — 2026-12-24 — exact argv0 identity and CI contract repair
+## Latest checkpoint — 2026-12-24 — empty argv0 regression and firmware CI closure
 
-- Current `main` at checkpoint: `9ddaf2bfdb7e130b8182181e9057ba2eb1eb8e57`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- This session's atomic main commits:
-  - `7dff919773a920f4be01d314f14f47fcf96cc01f` — align the process lifecycle static checker with the shared helper's exact NUL-delimited argv[0] hex parser.
-  - `6104a5abd73c9a413b9b72ec7103d105af8c0b16` — align the Optware mountpoint checker with the source's quoted `${disk_path}` awk argument; the production exact-field mount check was already correct.
-  - `324b65ff2b871b955d9085f72a9ff3e496ebf78a` — reject an empty first argv[0] as UNKNOWN (rather than a confirmed non-match) and add a regression proving process state/stop fail closed without signalling.
-  - `9ddaf2bfdb7e130b8182181e9057ba2eb1eb8e57` — correct the firmware-update printer snapshot workflow checker to search for actual newline characters in the C source signature. The earlier checker double-escaped `\\n`, raised Python `IndexError`, and stopped the umbrella suite after its production C regression had passed.
-- Exact-SHA verification:
-  - On `324b65ff2b871b955d9085f72a9ff3e496ebf78a`, Process lifecycle inventory, DDNSTO lifecycle, FRP startup lifecycle, DNS Forwarder launch, iperf3 lifecycle all completed SUCCESS. The umbrella's shared shell process lifecycle regression, Optware lifecycle lock/startup/teardown, Adbyby stop postcondition, and Adbyby detached startup/readiness steps completed SUCCESS.
-  - The same SHA's Process inventory umbrella failed only in the subsequent firmware-update static checker: its C snapshot/rollback regression printed PASS, then the Python source contract crashed at the printer-snapshot delimiter lookup. This was corrected in `9ddaf2b`; the exact-head umbrella run `51648346831` is IN_PROGRESS at this checkpoint, not yet a PASS.
-  - On `9ddaf2bfdb7e130b8182181e9057ba2eb1eb8e57`: HTTPD Authentication/Security `51648346840` PASS; workflow-size guard `51648346786` PASS; Process inventory/lifecycle umbrella `51648346831` IN_PROGRESS; AI handoff contract `51648346758` FAIL because this file lacked the required literal cross-session rule `one atomic main commit`. This checkpoint now adds the missing contract text; re-run/inspect the documentation workflow on the resulting commit.
-  - XY-C1 firmware run `51647740632` is still IN_PROGRESS on source SHA `324b65f` (Build was in progress, TRX/artifact steps pending at last poll). Do not claim L3 until one exact production SHA completes Build, TRX verification and artifact validation. No physical-router L4 validation.
-- Local full firmware build, router execution and hardware tests were not performed or claimed. GitHub Actions results above are the only execution evidence for this hosted-only session.
+- Live main: 3bef1772b5df6b1b3ec23c73c8681a5d66427b8f. Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged, read-only.
+- Session commits: 7dff919773a920f4be01d314f14f47fcf96cc01f (argv0 checker alignment); 6104a5abd73c9a413b9b72ec7103d105af8c0b16 (Optware mount checker alignment); 324b65ff2b871b955d9085f72a9ff3e496ebf78a (production fix: empty argv0 remains UNKNOWN); 9ddaf2bfdb7e130b8182181e9057ba2eb1eb8e57 (printer snapshot newline checker); 006fa4c52d282e9591b972c342bd82febb092bae (handoff/dev log contract); 1cb96bd9719848b5746980ef7d9bc9f06c011f13 (printer restore checker); 3bef1772b5df6b1b3ec23c73c8681a5d66427b8f (real-NUL regression fixture).
+- The 3bef fixture correction matters: the prior printf was over-escaped and produced text instead of two NUL bytes. The corrected test now exercises genuinely empty argv0.
+
+## Exact-SHA regression evidence
+
+- Process inventory/lifecycle umbrella 51649234488 on 3bef1772b5df6b1b3ec23c73c8681a5d66427b8f: COMPLETED SUCCESS, 152/152 steps, zero failures. Log includes “all-NUL argv0 remains UNKNOWN and cannot be signalled: PASS”.
+- Process lifecycle inventory 51649234547 on the same SHA: COMPLETED SUCCESS; artifact 17793369822.
+- AI handoff contract 51648832662 and workflow-size guard 51648832558 both PASS on 1cb96bd9719848b5746980ef7d9bc9f06c011f13.
+- The compare from 324b65f to 3bef177 shows descendants changed only the process-lifecycle workflow, SESSION_HANDOFF.md, dev_log.md and a one-line test fixture. No production source changed after 324b65f.
+
+## XY-C1 host firmware validation
+
+- Run 51647740632 on production commit 324b65ff2b871b955d9085f72a9ff3e496ebf78a: Build XY-C1 PASS; Verify TRX output PASS; artifact upload PASS.
+- Artifact 17794226370, XY-C1-firmware-324b65ff2b871b955d9085f72a9ff3e496ebf78a, 13,013,968 bytes.
+- Production inputs are identical through 3bef177 because all descendants changed only workflow/docs/test files. L3 host validation is satisfied for this production-input tree. No physical router was tested; L4 is not claimed. No local full build was run.
+
+- Inventory artifact scanned 10,853 tracked blobs and 7,585 text files, zero missing candidates and zero read errors. This is lexical inventory, not proof of runtime reachability.
+- PopTop pptpd.init and xl2tpd.init are packaging/upstream Debian init scripts, not Padavan runtime entry points: their Padavan top-level ROMFS targets install only daemon binaries under /usr/sbin and do not copy either init script. No runtime source reference was found; no patch is warranted.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head Actions before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
+The checkpoint is mandatory, but a document edit is conditional. Every session MUST inspect live repository state and exact-head Actions before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
 
 ## Current repository state
 
-- Main checkpoint parent: `9ddaf2bfdb7e130b8182181e9057ba2eb1eb8e57`; re-read live `main` before any further write because the rotator may advance it.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
-- Shared process lifecycle now parses the first NUL-delimited argv[0] as exact bytes and rejects empty argv[0] as UNKNOWN. Optware K95 scripts require exact mounted-volume field matches and use serialized lifecycle/readiness checks.
-- The `9ddaf2b` workflow change only corrects a static-checker's newline delimiter; it does not change production firmware inputs.
+- Main: 3bef1772b5df6b1b3ec23c73c8681a5d66427b8f. Re-read live main before any further write because the rotator may advance it.
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
+- Shared process lifecycle rejects empty argv0 as UNKNOWN; the exact NUL-byte regression confirms process state and stop do not signal.
+- Optware exact mountpoint-field checks and serialized startup/teardown remain in place. Stale static checker assumptions were corrected.
+- Firmware-update printer snapshot/restore source contracts now match the actual group-presence implementation; the complete process umbrella passes on the latest test SHA.
 
 ## Active task
 
-Close the exact-head Process inventory/lifecycle umbrella run `51648346831` for `9ddaf2b`. Its predecessor `324b65f` had already passed the shared shell lifecycle, Optware and Adbyby steps before the unrelated firmware-update source checker crashed; inspect any new failure by first failing log line. Independently continue source-backed lifecycle review outside the already completed Adbyby/Optware slices; do not manufacture a change if no concrete defect is demonstrated.
-
-## Verification boundary
-
-A host-side C/shell regression or source checker is not a firmware build. Mark L3 only after Build, TRX verification and artifact upload all pass for the same exact production-input SHA. Mark L4 only after supported physical router hardware is actually exercised. Do not infer either from a parent SHA or a workflow-only descendant.
+Continue the process inventory on an actual runtime client outside the already closed Adbyby/Optware/ZeroTier/shared-helper slices. The PopTop and xl2tpd Debian init scripts are confirmed packaging-only; close that lead. Next inspect active PPP server/client startup integration and remaining runtime wrappers for a concrete PID-file, process identity, readiness or lock defect. Do not broaden shared APIs or create changes without a reproduced source-backed defect.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and the frozen backup ref; preserve all intervening rotator commits.
-2. Poll exact-head Actions for that live SHA, especially Process inventory/lifecycle and AI handoff documentation. Read the failing job log and fix its first causal defect; PENDING does not block independent work.
-3. Re-check XY-C1 run `51647740632` on `324b65f`; report Build/TRX/artifact separately and do not claim current-SHA L3 unless the production inputs match exactly.
-4. Continue one independent, source-backed defect with regression coverage; don't repeat closed tests or re-audit completed work.
+1. Fetch live main and frozen backup refs; preserve any intervening rotator commits.
+2. Poll exact-head Actions on that live SHA, especially process-lifecycle regression, inventory, AI handoff contract and workflow-size guard.
+3. Continue with active PPP/daemon runtime wrappers; do not treat Debian PopTop/xl2tpd init files as Padavan entry points unless ROMFS wiring changes.
+4. Keep one logical task per complete Git tree/commit; update main with force=false and expected_sha; never modify backup.
 
 ## Commit and verification discipline
 
-For each logical task, create all changed blobs, one complete Git tree, and one commit with the exact parent. Re-read `main`, then update only with `force=false` and `expected_sha`. Never force-push, never create per-file partial commits, and never report an unverified result.
+For each logical task, create all changed blobs, one complete Git tree and one commit with the exact parent. Re-read main, then update only with force=false and expected_sha. Never force-push or create per-file partial commits.
 
 # Cross-session execution mandate
 
-Across GPT conversations, continue as the same autonomous developer. Each logical source/test task is **one atomic main commit**. Before context exhaustion, finish a safe slice, run its available regression checks, inspect the exact-SHA Actions status, and leave the next concrete task and evidence here. Do not ask the user what to do next.
+Across GPT conversations, continue as the same autonomous developer. Each logical task is one atomic main commit. Before context exhaustion, finish a safe slice, run available regressions, inspect exact-SHA Actions and leave the next concrete task. Do not ask the user what to do next.
 
 ---
 

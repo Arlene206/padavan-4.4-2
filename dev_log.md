@@ -1,3 +1,14 @@
+## 2026-12-24 — Empty argv0 fixture correction and firmware CI closure
+
+- Corrected the shared process lifecycle regression fixture to write two actual NUL bytes, so it exercises empty argv0 rather than a missing terminator. Commit: 3bef1772b5df6b1b3ec23c73c8681a5d66427b8f.
+- Exact-head process inventory/lifecycle umbrella 51649234488 passed all 152 steps on 3bef177; log explicitly reports “all-NUL argv0 remains UNKNOWN and cannot be signalled: PASS”. Process lifecycle inventory 51649234547 also passed; artifact 17793369822.
+- AI handoff contract and workflow-size guard passed on 1cb96bd (runs 51648832662 and 51648832558).
+- XY-C1 run 51647740632 passed Build, TRX verification and artifact upload on production SHA 324b65f. Artifact 17794226370, 13,013,968 bytes. Descendants to 3bef177 changed only workflow/docs/test files; production inputs are identical. L3 host validation is satisfied; no physical-router test or L4 claim.
+- Inventory covered 10,853 tracked blobs and 7,585 scanned text files, zero missing candidates and zero read errors.
+- PopTop and xl2tpd Debian init files are packaging-only; Padavan ROMFS targets install daemon binaries but do not ship those init scripts. No code change was made.
+- Next: review active PPP/daemon runtime wrappers and fix only a concrete source-backed defect.
+
+---
 ## 2026-12-24 — Exact argv0 identity and CI contract repair
 
 - Shared process identity now rejects an empty first NUL-delimited argv[0] as UNKNOWN. The regression confirms direct process identity, aggregate process state and stop all fail closed, with no signal sent. Commit: `324b65ff2b871b955d9085f72a9ff3e496ebf78a`.
