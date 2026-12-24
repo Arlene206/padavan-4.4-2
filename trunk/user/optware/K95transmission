@@ -22,11 +22,26 @@ DIR_CONF="/opt/etc/transmission-daemon"
 
 func_start()
 {
-	# Make sure already running
-	if [ -n "`pidof transmission-daemon`" ] ; then
+	if ! . /usr/lib/process_lifecycle.sh; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot load the shared process lifecycle helper!"
+		return 1
+	fi
+
+	if pl_process_state transmission-daemon; then
 		echo "$SVC_NAME already running!"
 		return 0
+	else
+		pl_start_state=$?
 	fi
+	case "$pl_start_state" in
+	1) ;;
+	*)
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot verify transmission-daemon process state (status $pl_start_state); refusing start!"
+		return 1
+		;;
+	esac
 	
 	echo -n "Starting $SVC_NAME:."
 	logger -t "$SVC_NAME" "Starting $SVC_NAME..."

@@ -73,6 +73,17 @@ for service_source, process_name, term_wait in (
     require("pl_reload_status=$?" in reload_body and
             'return "$pl_reload_status"' in reload_body,
             "Optware daemon reload must preserve ABSENT/UNKNOWN helper results")
+    start_start = service_source.index("func_start()")
+    start_end = service_source.index(chr(10) + "}", start_start)
+    start_body = service_source[start_start:start_end]
+    require(". /usr/lib/process_lifecycle.sh; then" in start_body and
+            "pl_process_state " + process_name in start_body,
+            "Optware daemon start must use the shared tri-state process inventory")
+    require("pidof " not in start_body,
+            "Optware daemon start must not conflate pidof scan failure with absence")
+    require(start_body.index("pl_process_state " + process_name) <
+            start_body.index("# first, try to find download directory"),
+            "Optware daemon must establish process absence before storage side effects")
 require('"$pl_identity_dir/cmdline"' in process_lib and
         "sed -n" in process_lib and
         'match_mode = "argv0"' in process_lib,
