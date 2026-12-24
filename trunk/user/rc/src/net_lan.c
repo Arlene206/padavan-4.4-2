@@ -694,6 +694,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	int bridge_setup_status = 0;
 	int switch_config_status = 0;
 	int switch_power_status;
+	int switch_wan_quiesce_status = 0;
 	int rt_ap_start_status = 0;
 	int wl_ap_start_status = 0;
 	int rt_guest_was_up = 0;
@@ -837,10 +838,25 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	 * WAN port quiesced instead of blanket-powering all switch PHYs up.
 	 */
 	switch_power_status = rc_bridge_init_switch_phy_reconcile(
-		switch_config_status, phy_ports_wan_power, phy_ports_power);
+		switch_config_status, phy_ports_wan_power, phy_ports_power,
+		&switch_wan_quiesce_status);
 	if (switch_config_status == 0) {
 		rc_bridge_init_record(&bridge_status, "power up switch PHYs",
 				      switch_power_status);
+		if (switch_power_status != 0) {
+			if (switch_wan_quiesce_status != 0) {
+				rc_bridge_init_record(&bridge_status,
+					"re-quiesce WAN PHY after failed switch power-up",
+					switch_wan_quiesce_status);
+				logmessage(LOGNAME,
+					   "switch PHY power-up failed (status=%d) and WAN PHY re-quiesce failed (status=%d)",
+					   switch_power_status, switch_wan_quiesce_status);
+			} else {
+				logmessage(LOGNAME,
+					   "switch PHY power-up failed (status=%d); WAN PHY was re-quiesced",
+					   switch_power_status);
+			}
+		}
 	} else if (switch_power_status != 0) {
 		rc_bridge_init_record(&bridge_status,
 			"quiesce WAN PHY after switch topology failure",

@@ -185,16 +185,36 @@ typedef int (*rc_bridge_switch_power_fn)(int power_on);
 static inline int
 rc_bridge_init_switch_phy_reconcile(int switch_setup_status,
 				    rc_bridge_switch_power_fn power_wan,
-				    rc_bridge_switch_power_fn power_all)
+				    rc_bridge_switch_power_fn power_all,
+				    int *wan_quiesce_status)
 {
+	int status;
+	int quiesce_status;
+
+	if (wan_quiesce_status)
+		*wan_quiesce_status = 0;
+
 	if (switch_setup_status != 0) {
-		if (!power_wan)
-			return EINVAL;
-		return power_wan(0);
+		status = power_wan ? power_wan(0) : EINVAL;
+		if (wan_quiesce_status)
+			*wan_quiesce_status = status;
+		return status;
 	}
 	if (!power_all)
 		return EINVAL;
-	return power_all(1);
+
+	status = power_all(1);
+	if (status != 0) {
+		/*
+		 * A multi-port power-up may have enabled WAN before reporting an
+		 * error. Re-quiesce it and report cleanup separately, preserving
+		 * the original power-up failure as the primary return status.
+		 */
+		quiesce_status = power_wan ? power_wan(0) : EINVAL;
+		if (wan_quiesce_status)
+			*wan_quiesce_status = quiesce_status;
+	}
+	return status;
 }
 
 

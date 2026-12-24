@@ -65,7 +65,18 @@ for marker in (
     assert marker in test, marker
 bridge = function_body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
 bridge_compact = " ".join(bridge.split())
-
+switch_reconcile = function_body(policy, "rc_bridge_init_switch_phy_reconcile(")
+switch_reconcile_compact = " ".join(switch_reconcile.split())
+assert "status = power_all(1);" in switch_reconcile_compact
+assert "if (status != 0)" in switch_reconcile_compact
+assert "quiesce_status = power_wan ? power_wan(0) : EINVAL;" in switch_reconcile_compact
+assert "*wan_quiesce_status = quiesce_status;" in switch_reconcile_compact
+assert "return status;" in switch_reconcile_compact
+assert "int switch_wan_quiesce_status = 0;" in bridge_compact
+assert "switch_config_status, phy_ports_wan_power, phy_ports_power, &switch_wan_quiesce_status" in bridge_compact
+assert 're-quiesce WAN PHY after failed switch power-up' in bridge_compact
+assert "switch PHY power-up failed (status=%d) and WAN PHY re-quiesce failed (status=%d)" in bridge_compact
+assert "switch PHY power-up failed (status=%d); WAN PHY was re-quiesced" in bridge_compact
 assert '#include "service_wait_policy.h"' in lan
 assert "sleep(" not in bridge and "usleep(" not in bridge and "nanosleep(" not in bridge
 assert bridge.count("service_wait_seconds(1)") == 1

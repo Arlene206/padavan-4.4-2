@@ -703,36 +703,89 @@ test_vlan_topology_rejects_incomplete_operations_before_side_effects(void)
 static void
 test_switch_phy_power_stays_quiesced_after_incomplete_setup(void)
 {
+	int quiesce_status;
+
 	reset_switch_actions();
+	quiesce_status = -1;
 	assert(rc_bridge_init_switch_phy_reconcile(EIO, fake_wan_phy_power,
-						   fake_all_phy_power) == 0);
+						   fake_all_phy_power,
+						   &quiesce_status) == 0);
+	assert(quiesce_status == 0);
 	assert(switch_action_count == 1);
 	assert(switch_action_types[0] == 1 && switch_action_values[0] == 0);
 
 	reset_switch_actions();
+	quiesce_status = -1;
 	assert(rc_bridge_init_switch_phy_reconcile(-1, fake_wan_phy_power,
-						   fake_all_phy_power) == 0);
+						   fake_all_phy_power,
+						   &quiesce_status) == 0);
+	assert(quiesce_status == 0);
 	assert(switch_action_count == 1);
 	assert(switch_action_types[0] == 1 && switch_action_values[0] == 0);
 
 	reset_switch_actions();
+	quiesce_status = -1;
 	assert(rc_bridge_init_switch_phy_reconcile(0, fake_wan_phy_power,
-						   fake_all_phy_power) == 0);
+						   fake_all_phy_power,
+						   &quiesce_status) == 0);
+	assert(quiesce_status == 0);
 	assert(switch_action_count == 1);
 	assert(switch_action_types[0] == 4 && switch_action_values[0] == 1);
 
+	/* A failed multi-port power-up must immediately re-quiesce WAN. */
 	reset_switch_actions();
 	switch_action_results[0] = EIO;
+	quiesce_status = -1;
+	assert(rc_bridge_init_switch_phy_reconcile(0, fake_wan_phy_power,
+						   fake_all_phy_power,
+						   &quiesce_status) == EIO);
+	assert(quiesce_status == 0);
+	assert(switch_action_count == 2);
+	assert(switch_action_types[0] == 4 && switch_action_values[0] == 1);
+	assert(switch_action_types[1] == 1 && switch_action_values[1] == 0);
+
+	/* Keep the original power-up error and expose a failed cleanup separately. */
+	reset_switch_actions();
+	switch_action_results[0] = EIO;
+	switch_action_results[1] = EPERM;
+	quiesce_status = -1;
+	assert(rc_bridge_init_switch_phy_reconcile(0, fake_wan_phy_power,
+						   fake_all_phy_power,
+						   &quiesce_status) == EIO);
+	assert(quiesce_status == EPERM);
+	assert(switch_action_count == 2);
+	assert(switch_action_types[0] == 4 && switch_action_values[0] == 1);
+	assert(switch_action_types[1] == 1 && switch_action_values[1] == 0);
+
+	/* A failed initial quiesce is reported through both result channels. */
+	reset_switch_actions();
+	switch_action_results[0] = EACCES;
+	quiesce_status = -1;
 	assert(rc_bridge_init_switch_phy_reconcile(EIO, fake_wan_phy_power,
-						   fake_all_phy_power) == EIO);
-	assert(switch_action_count == 1 && switch_action_values[0] == 0);
+						   fake_all_phy_power,
+						   &quiesce_status) == EACCES);
+	assert(quiesce_status == EACCES);
+	assert(switch_action_count == 1);
+
+	/* Missing cleanup capability is observable after a failed power-up. */
+	reset_switch_actions();
+	switch_action_results[0] = EIO;
+	quiesce_status = 0;
+	assert(rc_bridge_init_switch_phy_reconcile(0, NULL, fake_all_phy_power,
+						   &quiesce_status) == EIO);
+	assert(quiesce_status == EINVAL);
+	assert(switch_action_count == 1);
 
 	reset_switch_actions();
-	assert(rc_bridge_init_switch_phy_reconcile(0, fake_wan_phy_power, NULL) == EINVAL);
-	assert(rc_bridge_init_switch_phy_reconcile(EIO, NULL, fake_all_phy_power) == EINVAL);
+	quiesce_status = -1;
+	assert(rc_bridge_init_switch_phy_reconcile(0, fake_wan_phy_power, NULL,
+						   &quiesce_status) == EINVAL);
+	assert(quiesce_status == 0);
+	assert(rc_bridge_init_switch_phy_reconcile(EIO, NULL, fake_all_phy_power,
+						   &quiesce_status) == EINVAL);
+	assert(quiesce_status == EINVAL);
 	assert(switch_action_count == 0);
 }
-
 
 static void
 test_wan_readiness_requires_confirmed_switch_isolation_and_phy(void)
