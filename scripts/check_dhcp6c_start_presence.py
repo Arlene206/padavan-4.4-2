@@ -43,14 +43,14 @@ lock = body.index("dhcp6c_callback_session_lock(")
 scan = body.index('process_inventory_scan("dhcp6c", &process_snapshot)')
 release = body.index("process_snapshot_release(&process_snapshot)", scan)
 decision = body.index("dhcp6c_start_presence_status(", release)
-generation = body.index("dhcp6c_callback_session_advance(session_fd, &generation)", decision)
+generation = body.index("dhcp6c_callback_session_advance(session_fd, &generation, &callback_lock_retained)", decision)
 launch = body.index('launch_status = eval("/sbin/dhcp6c", "-D", "LL", wan_ifname)', generation)
 env_cleanup = body.index("dhcp6c_callback_environment_clear(", launch)
 readiness = body.index("start_status = dhcp6c_start_postcondition();", env_cleanup)
 readiness_failure = body.index("if (start_status != 0)", readiness)
 stop_required = body.index("client_stop_required = 1;", readiness_failure)
 failure_gate = body.index("if (start_status != 0)", stop_required)
-invalidate = body.index("dhcp6c_callback_session_advance(session_fd, &generation)", failure_gate)
+invalidate = body.index("dhcp6c_callback_session_advance(session_fd, &generation, &callback_lock_retained)", failure_gate)
 rollback = body.index("dhcp6c_start_failure_recover(", failure_gate)
 unlock = body.index("unlock_status = dhcp6c_callback_session_unlock(session_fd);", failure_gate)
 assert lock < scan < release < decision < generation < launch < env_cleanup < readiness < readiness_failure < stop_required < failure_gate < invalidate < rollback < unlock
@@ -71,6 +71,33 @@ assert "dhcp6c_start_presence_status(0, 0, EACCES) == EACCES" in TEST
 assert "dhcp6c_callback_start_owns_client(0, 1, EIO) == 1" in TEST
 assert "dhcp6c_callback_start_owns_client(0, 1, 0) == 0" in TEST
 assert "dhcp6c_callback_start_owns_client(-1, 0, 0) == 0" in TEST
+assert "dhcp6c_callback_session_advance_with(" in POLICY
+assert "dhcp6c_callback_session_invalidate_with(" in POLICY
+assert "if (dhcp6c_callback_session_invalidate_with(path, unlink_operation) != 0)" in POLICY
+assert "*retain_lock = 1;" in POLICY
+for case in ("test_generation_publish_failure_removes_old_callback_authority",
+             "test_generation_invalidation_retries_eintr_with_a_bound",
+             "test_unlink_failure_retains_lock_against_waiting_callbacks"):
+    assert case in TEST and case + "();" in TEST
+
+start_failure = body[failure_gate:]
+assert start_failure.index("if (callback_lock_retained)") < start_failure.index(
+    "unlock_status = dhcp6c_callback_session_unlock(session_fd);"
+)
+session_failure = body[body.index("session_failed:"):]
+assert session_failure.index("if (callback_lock_retained)") < session_failure.index(
+    "unlock_status = dhcp6c_callback_session_unlock(session_fd);"
+)
+stop_start = SOURCE.index("int stop_dhcp6c(void)", start)
+stop_body = SOURCE[stop_start:]
+assert "int callback_lock_retained = 0;" in body
+assert "retaining callback session lock: stale token could not be invalidated" in body
+assert "int callback_lock_retained = 0;" in stop_body
+assert "if (callback_lock_retained)" in stop_body
+assert "retaining callback session lock: token invalidation failed after client stop" in stop_body
+assert stop_body.index("if (callback_lock_retained)") < stop_body.index(
+    "dhcp6c_callback_session_unlock(session_fd)"
+)
 
 wan_start = SOURCE.index("int wan6_up(")
 wan_end = SOURCE.index("int wan6_down(", wan_start)

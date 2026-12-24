@@ -162,17 +162,13 @@ wan6_read_dhcp_integer_snapshot(const char *const *param_names,
 }
 
 static int
-dhcp6c_callback_session_advance(int fd, unsigned long *generation)
+dhcp6c_callback_session_advance(int fd, unsigned long *generation,
+				int *retain_lock)
 {
-	unsigned long next;
-
-	if (!generation ||
-	    dhcp6c_callback_generation_next(*generation, &next) != 0)
-		return -1;
-	if (dhcp6c_callback_session_write(DHCP6C_CALLBACK_STATE_FILE, fd, next) != 0)
-		return -1;
-	*generation = next;
-	return 0;
+	return dhcp6c_callback_session_advance_with(
+		DHCP6C_CALLBACK_STATE_FILE, fd, generation,
+		dhcp6c_callback_session_write, dhcp6c_callback_session_invalidate,
+		retain_lock);
 }
 
 /*
@@ -2621,6 +2617,7 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 	int sla_id, sla_len;
 	int duid_error, saved_errno, start_errno, cleanup_errno;
 	int generation_active, env_cleanup_status;
+	int callback_lock_retained = 0;
 	int process_scan_error, presence_status, unlock_errno;
 	struct process_snapshot process_snapshot;
 	enum process_presence client_presence;
@@ -2728,7 +2725,7 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 	}
 
 	generation_active = 0;
-	if (dhcp6c_callback_session_advance(session_fd, &generation) != 0)
+	if (dhcp6c_callback_session_advance(session_fd, &generation, &callback_lock_retained) != 0)
 		goto session_failed;
 	generation_active = 1;
 	if (dhcp6c_callback_generation_format(generation, generation_text,
@@ -2926,7 +2923,7 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 		}
 	}
 	if (start_status != 0) {
-		if (dhcp6c_callback_session_advance(session_fd, &generation) != 0)
+		if (dhcp6c_callback_session_advance(session_fd, &generation, &callback_lock_retained) != 0)
 			logmessage("DHCPv6 WAN Client",
 				   "cannot invalidate failed client start (errno=%d)", errno ? errno : EIO);
 		if (client_stop_required) {
@@ -2938,11 +2935,16 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 			*client_started = dhcp6c_callback_start_owns_client(
 				launch_status, 0, 0);
 		}
-		unlock_status = dhcp6c_callback_session_unlock(session_fd);
-		if (unlock_status != 0)
+		if (callback_lock_retained) {
 			logmessage("DHCPv6 WAN Client",
-				   "cannot release callback session lock after start failure (errno=%d)",
-				   errno ? errno : EIO);
+				   "retaining callback session lock: stale token could not be invalidated after start failure");
+		} else {
+			unlock_status = dhcp6c_callback_session_unlock(session_fd);
+			if (unlock_status != 0)
+				logmessage("DHCPv6 WAN Client",
+					   "cannot release callback session lock after start failure (errno=%d)",
+					   errno ? errno : EIO);
+		}
 		if (saved_errno)
 			errno = saved_errno;
 		return start_status;
@@ -2967,14 +2969,19 @@ session_failed:
 			   "cannot clear temporary callback environment during startup rollback (errno=%d)",
 			   errno ? errno : EIO);
 	if (generation_active &&
-	    dhcp6c_callback_session_advance(session_fd, &generation) != 0)
+	    dhcp6c_callback_session_advance(session_fd, &generation, &callback_lock_retained) != 0)
 		logmessage("DHCPv6 WAN Client",
 			   "cannot invalidate failed startup generation (errno=%d)", errno ? errno : EIO);
-	unlock_status = dhcp6c_callback_session_unlock(session_fd);
-	if (unlock_status != 0)
+	if (callback_lock_retained) {
 		logmessage("DHCPv6 WAN Client",
-			   "cannot release callback session lock after startup failure (errno=%d)",
-			   errno ? errno : EIO);
+			   "retaining callback session lock: stale token could not be invalidated during startup rollback");
+	} else {
+		unlock_status = dhcp6c_callback_session_unlock(session_fd);
+		if (unlock_status != 0)
+			logmessage("DHCPv6 WAN Client",
+				   "cannot release callback session lock after startup failure (errno=%d)",
+				   errno ? errno : EIO);
+	}
 	errno = saved_errno;
 	return -1;
 }
@@ -2984,6 +2991,7 @@ int stop_dhcp6c(void)
 	char *svcs[] = { "dhcp6c", NULL };
 	unsigned long generation;
 	int session_fd, stop_status, unlock_status, saved_errno, unlock_errno;
+	int callback_lock_retained = 0;
 
 	session_fd = dhcp6c_callback_session_lock(DHCP6C_CALLBACK_STATE_FILE,
 						  &generation, 1);
@@ -3001,15 +3009,20 @@ int stop_dhcp6c(void)
 	 */
 	stop_status = kill_services(svcs, 16, 0);
 	if (stop_status == 0 &&
-	    dhcp6c_callback_session_advance(session_fd, &generation) != 0) {
+	    dhcp6c_callback_session_advance(session_fd, &generation, &callback_lock_retained) != 0) {
 		saved_errno = errno ? errno : EIO;
 		unlock_errno = 0;
-		unlock_status = dhcp6c_callback_session_unlock(session_fd);
-		if (unlock_status != 0) {
-			unlock_errno = errno ? errno : EIO;
+		if (callback_lock_retained) {
 			logmessage("DHCPv6 WAN Client",
-				   "cannot release callback session lock after successful client stop (errno=%d)",
-				   unlock_errno);
+				   "retaining callback session lock: token invalidation failed after client stop");
+		} else {
+			unlock_status = dhcp6c_callback_session_unlock(session_fd);
+			if (unlock_status != 0) {
+				unlock_errno = errno ? errno : EIO;
+				logmessage("DHCPv6 WAN Client",
+					   "cannot release callback session lock after successful client stop (errno=%d)",
+					   unlock_errno);
+			}
 		}
 		logmessage("DHCPv6 WAN Client",
 			   "client stopped but callback generation invalidation failed (errno=%d)",
