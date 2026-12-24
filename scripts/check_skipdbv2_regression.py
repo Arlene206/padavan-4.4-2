@@ -8670,7 +8670,12 @@ for moved_script_symbol in (
 ):
     if moved_script_symbol in skipd_facade_text:
         raise SystemExit("skipd script implementation remains in facade: " + moved_script_symbol)
-if skipd_facade_text.count("skipd_script_cleanup();") != 3:
+daemon_startup_failed = skipd_facade_text.split("daemon_startup_failed:", 1)
+if (
+    skipd_facade_text.count("skipd_script_cleanup();") != 4 or
+    len(daemon_startup_failed) != 2 or
+    "skipd_script_cleanup();" not in daemon_startup_failed[1]
+):
     raise SystemExit("skipd script log descriptor is not closed on all daemon exit paths")
 
 for moved_client_symbol in (
