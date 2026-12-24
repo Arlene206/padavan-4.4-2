@@ -1074,14 +1074,16 @@ vpnc_rollback_call = vpnc_start_compact.index(
     vpnc_rollback_gate
 )
 vpnc_failure_return = vpnc_start_compact.index(
-    "return-1;", vpnc_rollback_call
+    "returnpresence_status;", vpnc_rollback_call
 )
 require(vpnc_marker < vpnc_launch and
         vpnc_published < vpnc_completion < vpnc_start_failure <
         vpnc_rollback_gate < vpnc_rollback_call < vpnc_failure_return and
         "errno=saved_errno;" in
-        vpnc_start_compact[vpnc_rollback_gate:vpnc_failure_return],
-        "failed shared-daemon start must clear the published VPN-client marker and preserve its error")
+        vpnc_start_compact[vpnc_rollback_gate:vpnc_failure_return] and
+        "xl2tpd_start_policy_vpnc_marker_rollback_required(1,XL2TPD_START_STATUS_UNKNOWN)" in
+        "".join(xl2tpd_test.split()),
+        "shared-daemon failure must roll back only on confirmed absence and preserve UNKNOWN");
 require("test_vpnc_marker_rolls_back_only_after_failed_start" in xl2tpd_test and
         "xl2tpd_start_policy_vpnc_marker_rollback_required(1, -1)" in xl2tpd_test,
         "VPN-client marker rollback policy regressions missing")
