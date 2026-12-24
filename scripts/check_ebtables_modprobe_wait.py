@@ -14,6 +14,8 @@ daemon_test = (BASE / "tests/ebtablesd_start_policy.c").read_text(encoding="utf-
 makefile = (BASE / "Makefile").read_text(encoding="utf-8")
 static_failure_test = (BASE / "tests/ebtables_static_failure.sh").read_text(encoding="utf-8")
 workflow_text = (ROOT / ".github/workflows/ebtables-modprobe-wait.yml").read_text(encoding="utf-8")
+workflow_filters = workflow_text.split("permissions:", 1)[0]
+push_filters, pr_filters = workflow_filters.split("  pull_request:", 1)
 
 body = source.split("int ebtables_insmod(const char *modname)", 1)[1].split(
     "\n}\n", 1
