@@ -1,11 +1,17 @@
+#define _GNU_SOURCE
 #include <assert.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
+#include <string.h>
+#include <sys/prctl.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "storage_optware_start_policy.h"
+#include "pid1_signal_policy.h"
 
 static void
 test_result_pipe_descriptors_are_nonblocking_and_cloexec(void)
@@ -203,6 +209,122 @@ test_control_pipe_keeps_worker_group_alive_until_release(void)
 	assert(kill(-worker, 0) == -1 && errno == ESRCH);
 }
 
+
+static pid1_signal_state_t optware_reap_state;
+
+static void
+optware_test_sigchld_handler(int signal_number)
+{
+	(void)signal_number;
+	pid1_signal_reap_available_children(&optware_reap_state, waitpid);
+}
+
+static void
+optware_test_sleep_milliseconds(long milliseconds)
+{
+	struct timespec delay;
+
+	delay.tv_sec = milliseconds / 1000L;
+	delay.tv_nsec = (milliseconds % 1000L) * 1000000L;
+	while (nanosleep(&delay, &delay) != 0 && errno == EINTR)
+		;
+}
+
+/*
+ * PID 1 adopts orphaned Optware hooks. After SIGKILL, such a hook may remain
+ * a zombie; kill(-pgid, 0) still sees it until PID 1's generic SIGCHLD reaper
+ * runs. Reaping only the direct worker is therefore not a sufficient proof
+ * that the private process group is gone.
+ */
+static void
+test_sigchld_reaper_clears_killed_group_zombies(void)
+{
+	int ready_pipe[2], child_status, old_subreaper;
+	int group_status, attempt;
+	pid_t worker, descendant, waited;
+	struct sigaction reap_action, old_action;
+	sigset_t child_mask, old_mask;
+	char ready;
+	ssize_t bytes_read;
+
+	assert(prctl(PR_GET_CHILD_SUBREAPER, &old_subreaper) == 0);
+	assert(prctl(PR_SET_CHILD_SUBREAPER, 1) == 0);
+	memset(&optware_reap_state, 0, sizeof(optware_reap_state));
+	memset(&reap_action, 0, sizeof(reap_action));
+	reap_action.sa_handler = optware_test_sigchld_handler;
+	assert(sigemptyset(&reap_action.sa_mask) == 0);
+	assert(sigaction(SIGCHLD, &reap_action, &old_action) == 0);
+	assert(pipe(ready_pipe) == 0);
+
+	worker = fork();
+	assert(worker >= 0);
+	if (worker == 0) {
+		close(ready_pipe[0]);
+		if (setpgid(0, 0) != 0)
+			_exit(101);
+		descendant = fork();
+		if (descendant < 0)
+			_exit(102);
+		if (descendant == 0) {
+			close(ready_pipe[1]);
+			for (;;)
+				pause();
+		}
+		ready = 'R';
+		if (write(ready_pipe[1], &ready, sizeof(ready)) !=
+		    (ssize_t)sizeof(ready))
+			_exit(103);
+		close(ready_pipe[1]);
+		for (;;)
+			pause();
+	}
+
+	close(ready_pipe[1]);
+	bytes_read = read(ready_pipe[0], &ready, sizeof(ready));
+	close(ready_pipe[0]);
+	assert(bytes_read == (ssize_t)sizeof(ready) && ready == 'R');
+	assert(sigemptyset(&child_mask) == 0);
+	assert(sigaddset(&child_mask, SIGCHLD) == 0);
+	assert(sigprocmask(SIG_BLOCK, &child_mask, &old_mask) == 0);
+
+	/* Keep the direct worker unreaped until all process-group signals finish. */
+	assert(kill(-worker, SIGTERM) == 0);
+	optware_test_sleep_milliseconds(50L);
+	assert(kill(-worker, SIGKILL) == 0);
+	waited = 0;
+	for (attempt = 0; attempt < 100; ++attempt) {
+		waited = waitpid(worker, &child_status, WNOHANG);
+		if (waited == worker)
+			break;
+		assert(waited == 0);
+		optware_test_sleep_milliseconds(10L);
+	}
+	assert(waited == worker);
+
+	/* An adopted killed grandchild is still a process-group zombie here. */
+	errno = 0;
+	group_status = kill(-worker, 0);
+	assert(group_status == 0);
+
+	/* PID 1's shared reaper must collect it after the final group signal. */
+	assert(sigprocmask(SIG_UNBLOCK, &child_mask, NULL) == 0);
+	assert(kill(getpid(), SIGCHLD) == 0);
+	for (attempt = 0; attempt < 3; ++attempt) {
+		errno = 0;
+		group_status = kill(-worker, 0);
+		if (group_status != 0 && errno == ESRCH)
+			break;
+		assert(kill(getpid(), SIGCHLD) == 0);
+		optware_test_sleep_milliseconds(10L);
+	}
+	assert(group_status != 0 && errno == ESRCH);
+	assert(optware_reap_state.reap_pending == 0);
+
+	assert(sigprocmask(SIG_SETMASK, &old_mask, NULL) == 0);
+	assert(sigaction(SIGCHLD, &old_action, NULL) == 0);
+	assert(prctl(PR_SET_CHILD_SUBREAPER, old_subreaper) == 0);
+}
+
 static void
 test_shared_alarm_never_postpones_an_earlier_deadline(void)
 {
@@ -242,6 +364,7 @@ main(void)
 	test_group_signal_requires_live_direct_worker();
 	test_kernel_keeps_group_addressable_after_leader_reap();
 	test_control_pipe_keeps_worker_group_alive_until_release();
+	test_sigchld_reaper_clears_killed_group_zombies();
 	test_shared_alarm_never_postpones_an_earlier_deadline();
 	test_result_pipe_read_errors_preserve_worker_ownership();
 	assert(storage_optware_start_decode_result(-1, 0) ==

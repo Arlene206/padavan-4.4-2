@@ -3494,12 +3494,28 @@ require(worker_presence_checks == 2 and
             rwfs_optware_stop.index("kill(-child, SIGTERM)"):
             rwfs_optware_stop.index("kill(-child, SIGKILL)")],
         "the direct child must not be reaped between TERM and the final group signal")
+reaper_unblock = rwfs_optware_stop.index("sigprocmask(SIG_UNBLOCK, &child_mask, NULL)")
+reaper_trigger = rwfs_optware_stop.index("kill(getpid(), SIGCHLD)", reaper_unblock)
+final_worker_probe = rwfs_optware_stop.index(
+    "rwfs_optware_worker_presence(child, &worker_presence)", kill_signal
+)
+final_group_probe = rwfs_optware_stop.index(
+    "rwfs_optware_group_presence(child, &group_presence)", final_worker_probe
+)
+require("getpid() == 1" in rwfs_optware_stop and
+        kill_signal < reaper_unblock < reaper_trigger < final_worker_probe < final_group_probe and
+        "SIGCHLD reaper" in rwfs_optware_stop[reaper_unblock:final_worker_probe],
+        "PID 1 must re-enable its central SIGCHLD reaper only after final group signalling, then verify absence without further group signals")
 require("test_group_signal_requires_live_direct_worker" in optware_policy_test and
         "storage_optware_group_signal_allowed(" in optware_policy_test,
         "the storage policy regression must cover PGID signal ownership")
 require("test_control_pipe_keeps_worker_group_alive_until_release" in optware_policy_test and
         "test_control_pipe_keeps_worker_group_alive_until_release();" in optware_policy_test,
         "the runtime regression must prove a live control-pipe worker pins its private PGID until teardown")
+require("test_sigchld_reaper_clears_killed_group_zombies" in optware_policy_test and
+        "test_sigchld_reaper_clears_killed_group_zombies();" in optware_policy_test and
+        "pid1_signal_reap_available_children(&optware_reap_state, waitpid)" in optware_policy_test,
+        "the runtime regression must prove PID 1's shared reaper clears killed adopted-hook zombies")
 
 
 require("Compile and run checked file and directory presence policy regression" in storage_workflow and

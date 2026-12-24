@@ -1750,26 +1750,65 @@ stop_rwfs_optware(void)
 		/*
 		 * Never waitpid(-pgid): after the leader is reaped that numeric group
 		 * can be reused, and group-wide waitpid could consume unrelated
-		 * children. Poll existence without reaping while SIGCHLD is blocked.
+		 * children. Once the final group signal is sent, however, PID 1 must
+		 * let its central SIGCHLD reaper collect adopted hook zombies. A zombie
+		 * still makes kill(-pgid, 0) report the group as present, even though
+		 * it can no longer access storage.
 		 */
-		for (attempt = 0; attempt < 3; attempt++) {
-			operation_status = rwfs_optware_group_presence(child, &group_presence);
-			if (operation_status != 0)
-				rwfs_optware_record_stop_error(&stop_status, operation_status);
-			if (group_presence == STORAGE_OPTWARE_STOP_ABSENT)
-				break;
-			if (attempt < 2) {
-				operation_status = service_wait_seconds(1);
+		if (getpid() == 1) {
+			if (sigprocmask(SIG_UNBLOCK, &child_mask, NULL) != 0) {
+				rwfs_optware_record_stop_error(
+					&stop_status, errno > 0 ? errno : EIO);
+			} else {
+				for (attempt = 0; attempt < 3; attempt++) {
+					/*
+					 * The SIGCHLD handler performs the shared waitpid(-1)
+					 * drain and updates PID 1's tracked console-child state.
+					 * Prompt another bounded sweep in case a prior sweep hit
+					 * its child-count budget.
+					 */
+					if (kill(getpid(), SIGCHLD) != 0)
+						rwfs_optware_record_stop_error(
+							&stop_status, errno > 0 ? errno : EIO);
+					operation_status = rwfs_optware_group_presence(
+						child, &group_presence);
+					if (operation_status != 0)
+						rwfs_optware_record_stop_error(
+							&stop_status, operation_status);
+					if (group_presence == STORAGE_OPTWARE_STOP_ABSENT)
+						break;
+					if (attempt < 2) {
+						operation_status = service_wait_seconds(1);
+						if (operation_status != 0)
+							rwfs_optware_record_stop_error(
+								&stop_status,
+								errno > 0 ? errno : EIO);
+					}
+				}
+			}
+		} else {
+			/* Non-PID-1 callers have no authority to invoke PID 1's reaper. */
+			for (attempt = 0; attempt < 3; attempt++) {
+				operation_status = rwfs_optware_group_presence(
+					child, &group_presence);
 				if (operation_status != 0)
 					rwfs_optware_record_stop_error(
-						&stop_status, errno > 0 ? errno : EIO);
+						&stop_status, operation_status);
+				if (group_presence == STORAGE_OPTWARE_STOP_ABSENT)
+					break;
+				if (attempt < 2) {
+					operation_status = service_wait_seconds(1);
+					if (operation_status != 0)
+						rwfs_optware_record_stop_error(
+							&stop_status, errno > 0 ? errno : EIO);
+				}
 			}
 		}
 
 		/*
-		 * Reap only the exact direct child, after all group signalling is over.
-		 * Recheck the group afterwards, but never signal it again: if the
-		 * number was reused in the meantime this can only make us fail closed.
+		 * No process-group signal or group-wide wait is allowed beyond this
+		 * point. The central reaper may already have collected the worker;
+		 * an exact waitpid is safe and treats that case as ECHILD/absent.
 		 */
 		if (worker_presence != STORAGE_OPTWARE_STOP_ABSENT) {
 			operation_status = rwfs_optware_worker_presence(child, &worker_presence);
