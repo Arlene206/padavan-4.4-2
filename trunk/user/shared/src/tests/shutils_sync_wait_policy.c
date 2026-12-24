@@ -426,7 +426,7 @@ static int
 test_cancel_private_group_with_real_child(void)
 {
 	int ready_pipe[2];
-	char ready = ' ';
+	char ready = '\0';
 	sigset_t blocked, original_mask;
 	pid_t child, waited;
 	int status = 0;
@@ -472,7 +472,7 @@ static int
 test_cancel_nonleader_with_real_child(void)
 {
 	int ready_pipe[2];
-	char ready = ' ';
+	char ready = '\0';
 	sigset_t blocked, original_mask;
 	pid_t child, waited;
 	int status = 0;
