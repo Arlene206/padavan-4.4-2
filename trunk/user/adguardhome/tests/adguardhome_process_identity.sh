@@ -298,6 +298,20 @@ fi
 [ "$snapshot_status" -eq 2 ] || fail "mismatched stat PID returned status $snapshot_status"
 write_stat_named 124 'renamed worker)' S 6 94
 
+# A syntactically decimal but zero field-22 value is not a process generation.
+# The parser must preserve UNKNOWN instead of publishing an identity token.
+mkdir -p "$ADG_PROC_ROOT/129"
+write_stat 129 0
+if adg_read_process_snapshot 129 >/dev/null 2>&1; then
+  fail "process snapshot accepted a zero start_time generation"
+else
+  zero_start_status=$?
+fi
+[ "$zero_start_status" -eq 2 ] ||
+  fail "zero start_time returned status $zero_start_status instead of UNKNOWN"
+rm -rf "$ADG_PROC_ROOT/129"
+echo "AdGuardHome zero process start_time fails closed: PASS"
+
 # Process inventory must work when ash omits CONFIG_ASH_CMDCMD. ls, awk and
 # grep remain external applets and are validated by their real invocations.
 # A daemon may change its task comm (PR_SET_NAME). It must still be

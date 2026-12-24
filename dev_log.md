@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero process generations in AdGuardHome procfs snapshots
+
+- `adg_read_process_snapshot()` accepted a decimal-only field 22, including zero. Its PID/start-time snapshot is the foundation for AdGuardHome's exact executable/argv validation and TERM/KILL gates, so a zero-generation task could be represented as a reusable identity token.
+- Require at least one nonzero digit in field 22. Add an isolated procfs fixture proving that an otherwise valid stat record with start_time=0 returns UNKNOWN (status 2) instead of an identity.
+- Exact-SHA AdGuardHome process identity workflow is required; this is host regression coverage, not router-hardware validation.
+- Parent main `b2d54fc9ea4c3b740b53b55883226e14bf52e4b2`.
+
+---
+
 ## 2026-12-24 — Reject zero process generations in Redsocks private procfs reader
 
 - `redsocks_read_stat_identity()` accepted an all-zero field 22 after validating decimal syntax only. Redsocks uses this private reader to build and revalidate PID/start-time snapshots before TERM/KILL, so the shared process inventory hardening did not protect this signal path.

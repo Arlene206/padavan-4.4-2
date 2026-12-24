@@ -840,7 +840,7 @@ adg_read_process_snapshot() {
       if (count < 20 ||
           field[1] !~ /^[RSDZTtXxKWPI]$/ ||
           field[7] !~ /^[0-9]+$/ ||
-          field[20] !~ /^[0-9]+$/) {
+          field[20] !~ /^[0-9]+$/ || field[20] !~ /[1-9]/) {
         invalid = 1
         next
       }
