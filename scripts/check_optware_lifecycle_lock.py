@@ -86,6 +86,10 @@ for service_source, process_name, term_wait in (
             "Optware daemon must establish process absence before storage side effects")
     require('if [ -z "${DIR_DL}" ] && [ -n "${DIR_OK}" ]; then' in start_body,
             "Optware daemon must never fall back to a root-filesystem download path without a mounted disk")
+    require('awk -v mountpoint="$disk_path"' in start_body and
+            '$2 == mountpoint { found = 1; exit } END { exit !found }' in start_body and
+            'grep -q ${disk_path} /proc/mounts' not in start_body,
+            "Optware daemon must match the exact /proc/mounts mountpoint field")
     require('pl_wait_started "$SVC_PROCESS" 1 5 1' in start_body,
             "Optware daemon start must require bounded post-launch process readiness")
     require('pl_lifecycle_lock_acquire "optware-$SVC_PROCESS"' in service_source and
@@ -106,6 +110,9 @@ require("transmission-daemon" in daemon_stop_test and
         'for expected_status in 1 2' in daemon_stop_test and
         '"$actual_status" -eq "$expected_status"' in daemon_stop_test,
         "Optware daemon stop regression must preserve both nonzero helper statuses")
+require('PL_TEST_MOUNT_ENTRY="/media/AiDisk_a10"' in daemon_stop_test and
+        'accepted a longer AiDisk mountpoint prefix' in daemon_stop_test,
+        "Optware daemon storage regression must reject mountpoint prefix matches")
 
 daemon_reload_test = (ROOT / "trunk/user/optware/tests/daemon_reload_status.sh").read_text()
 require("identity-bound reload counts accepted HUP delivery: PASS" in process_test and

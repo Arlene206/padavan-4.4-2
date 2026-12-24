@@ -48,7 +48,8 @@ func_start()
 	DIR_OK=""
 	for i in "a1" "a2" "a3" "a4" "b1" "b2" "b3" "b4" ; do
 		disk_path="/media/AiDisk_${i}"
-		if [ -d "${disk_path}" ] && grep -q ${disk_path} /proc/mounts ; then
+		if [ -d "${disk_path}" ] &&
+		   awk -v mountpoint="${disk_path}" '$2 == mountpoint { found = 1; exit } END { exit !found }' /proc/mounts; then
 			[ -z "${DIR_OK}" ] && DIR_OK="${disk_path}"
 			if [ -d "${disk_path}/${REL_DLPATH}" ] ; then
 				DIR_DL="${disk_path}/${REL_DLPATH}"

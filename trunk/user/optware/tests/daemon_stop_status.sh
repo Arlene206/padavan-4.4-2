@@ -119,9 +119,13 @@ run_start_status()
     download_path=$5
 
     (
-        grep()
+        awk()
         {
-            [ "${PL_TEST_MOUNT_PRESENT:-1}" -eq 1 ]
+            [ "$#" -eq 4 ] && [ "$1" = "-v" ] || return 2
+            awk_mountpoint=${2#mountpoint=}
+            [ "$2" = "mountpoint=$awk_mountpoint" ] || return 2
+            [ "$4" = "/proc/mounts" ] || return 2
+            [ "$PL_TEST_MOUNT_ENTRY" = "$awk_mountpoint" ]
         }
 
         mkdir -p "$tmp/media/AiDisk_a1/$download_path" "$tmp/bin"
@@ -161,10 +165,10 @@ HELPER
         PL_READY_CALLS="$tmp/$binary_name-readiness"
         PL_ROOT_FALLBACK_CALLS="$tmp/$binary_name-root-fallbacks"
         PL_TEST_READY_STATE=0
-        PL_TEST_MOUNT_PRESENT=1
+        PL_TEST_MOUNT_ENTRY="/media/AiDisk_a1"
         : > "$PL_ROOT_FALLBACK_CALLS"
         export SVC_PROCESS PL_EXPECT_PROCESS PL_START_CALLS PL_READY_CALLS PL_TEST_READY_STATE
-        export PL_ROOT_FALLBACK_CALLS PL_TEST_MOUNT_PRESENT
+        export PL_ROOT_FALLBACK_CALLS PL_TEST_MOUNT_ENTRY
 
         cat > "$SVC_PATH" <<'LAUNCHER'
 #!/bin/sh
@@ -194,8 +198,8 @@ LAUNCHER
         PL_TEST_STATE=1
         PL_TEST_READY_STATE=0
         PL_START_STATUS=0
-        PL_TEST_MOUNT_PRESENT=0
-        export PL_TEST_STATE PL_TEST_READY_STATE PL_START_STATUS PL_TEST_MOUNT_PRESENT
+        PL_TEST_MOUNT_ENTRY=""
+        export PL_TEST_STATE PL_TEST_READY_STATE PL_START_STATUS PL_TEST_MOUNT_ENTRY
         : > "$PL_START_CALLS"
         if output=$(func_start); then
             fail "$service_name started without any mounted AiDisk"
@@ -208,8 +212,22 @@ LAUNCHER
             fail "$service_name attempted to create a root-filesystem download directory without a mounted disk"
         [ ! -s "$PL_START_CALLS" ] ||
             fail "$service_name launched after all external disks were absent"
-        PL_TEST_MOUNT_PRESENT=1
-        export PL_TEST_MOUNT_PRESENT
+
+        # A longer mountpoint such as AiDisk_a10 must not satisfy AiDisk_a1.
+        PL_TEST_MOUNT_ENTRY="/media/AiDisk_a10"
+        export PL_TEST_MOUNT_ENTRY
+        : > "$PL_ROOT_FALLBACK_CALLS"
+        : > "$PL_START_CALLS"
+        if output=$(func_start); then
+            fail "$service_name accepted a longer AiDisk mountpoint prefix"
+        fi
+        [ ! -s "$PL_ROOT_FALLBACK_CALLS" ] ||
+            fail "$service_name created a download path after a mountpoint prefix false positive"
+        [ ! -s "$PL_START_CALLS" ] ||
+            fail "$service_name launched after a mountpoint prefix false positive"
+
+        PL_TEST_MOUNT_ENTRY="/media/AiDisk_a1"
+        export PL_TEST_MOUNT_ENTRY
 
         PL_FAIL_MKDIR_PATH=$DIR_CONF
         PL_TEST_STATE=1
