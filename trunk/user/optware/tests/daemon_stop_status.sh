@@ -602,7 +602,8 @@ run_dispatch_lock_guard()
     process_name=$3
     lock_name="optware-$process_name"
     sed -n '/^run_with_lifecycle_lock()/,/^}/p' "$service_file" |
-        sed 's|/usr/lib/process_lifecycle[.]sh|'"$tmp"'/process_lifecycle.sh|g' > "$tmp/dispatch.sh"
+        sed -e 's|/usr/lib/process_lifecycle[.]sh|'"$tmp"'/process_lifecycle.sh|g' \
+            -e 's|/sbin/optware_lifecycle_lock[.]sh|'"$tmp"'/optware_lifecycle_lock.sh|g' > "$tmp/dispatch.sh"
     sed -n '/^case "\$1" in/,$p' "$service_file" >> "$tmp/dispatch.sh"
     cat > "$tmp/process_lifecycle.sh" <<'HELPER'
 pl_lifecycle_lock_acquire()
@@ -622,6 +623,33 @@ pl_lifecycle_lock_release()
     return "${PL_RELEASE_STATUS:-0}"
 }
 HELPER
+    cat > "$tmp/optware_lifecycle_lock.sh" <<'LOCK_HELPER'
+optware_lifecycle_lock_is_inherited()
+{
+    [ "${PL_OPTWARE_INHERITED:-0}" -eq 1 ]
+}
+optware_lifecycle_lock_try_acquire()
+{
+    printf 'global-acquire\\n' >> "$PL_EVENTS"
+    [ "${PL_GLOBAL_LOCK_FAIL:-0}" -eq 0 ] || return 35
+    PL_GLOBAL_LOCK_HELD=1
+    return 0
+}
+optware_lifecycle_lock_release()
+{
+    printf 'global-release\\n' >> "$PL_EVENTS"
+    [ "${PL_GLOBAL_LOCK_HELD:-0}" -eq 1 ] || return 36
+    PL_GLOBAL_LOCK_HELD=0
+    return "${PL_GLOBAL_RELEASE_STATUS:-0}"
+}
+LOCK_HELPER
+    mkdir -p "$tmp/bin"
+    cat > "$tmp/bin/mountpoint" <<'MOUNTPOINT'
+#!/bin/sh
+[ "$1" = "-q" ] && [ "$2" = "/opt" ] && [ "${PL_OPTWARE_MOUNTED:-1}" -eq 1 ]
+MOUNTPOINT
+    chmod 755 "$tmp/bin/mountpoint"
+    export PATH="$tmp/bin:$PATH"
     cat > "$tmp/dispatch-harness.sh" <<'HARNESS'
 #!/bin/sh
 SVC_NAME=$PL_SERVICE_NAME
@@ -673,26 +701,46 @@ HARNESS
     export PL_PROCESS_NAME="$process_name"
     export PL_SERVICE_NAME="$service_name"
     export PL_LOCK_HELD=0 PL_LOCK_FAIL=0 PL_RELEASE_STATUS=0
+    export PL_OPTWARE_INHERITED=0 PL_GLOBAL_LOCK_HELD=0 PL_GLOBAL_LOCK_FAIL=0
+    export PL_GLOBAL_RELEASE_STATUS=0 PL_OPTWARE_MOUNTED=1
+    run_dispatch_case start 0 "global-acquire
+acquire:$lock_name
+start
+release
+global-release" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0
+    run_dispatch_case stop 17 "global-acquire
+acquire:$lock_name
+stop
+release
+global-release" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0 PL_STOP_STATUS=17
+    run_dispatch_case reload 18 "global-acquire
+acquire:$lock_name
+reload
+release
+global-release" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0 PL_RELOAD_STATUS=18
+    run_dispatch_case restart 0 "global-acquire
+acquire:$lock_name
+stop
+start
+release
+global-release" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0
+    run_dispatch_case restart 17 "global-acquire
+acquire:$lock_name
+stop
+release
+global-release" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0 PL_STOP_STATUS=17
+    run_dispatch_case start 32 "global-acquire" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0 PL_LOCK_FAIL=1
+    run_dispatch_case start 19 "global-acquire
+acquire:$lock_name
+start
+release
+global-release" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0 PL_RELEASE_STATUS=19
+    run_dispatch_case start 35 "global-acquire" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0 PL_GLOBAL_LOCK_FAIL=1
+    run_dispatch_case start 1 "global-acquire
+global-release" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=0 PL_OPTWARE_MOUNTED=0
     run_dispatch_case start 0 "acquire:$lock_name
 start
-release" PL_LOCK_HELD=0
-    run_dispatch_case stop 17 "acquire:$lock_name
-stop
-release" PL_LOCK_HELD=0 PL_STOP_STATUS=17
-    run_dispatch_case reload 18 "acquire:$lock_name
-reload
-release" PL_LOCK_HELD=0 PL_RELOAD_STATUS=18
-    run_dispatch_case restart 0 "acquire:$lock_name
-stop
-start
-release" PL_LOCK_HELD=0
-    run_dispatch_case restart 17 "acquire:$lock_name
-stop
-release" PL_LOCK_HELD=0 PL_STOP_STATUS=17
-    run_dispatch_case start 32 "acquire:$lock_name" PL_LOCK_HELD=0 PL_LOCK_FAIL=1
-    run_dispatch_case start 19 "acquire:$lock_name
-start
-release" PL_LOCK_HELD=0 PL_RELEASE_STATUS=19
+release" PL_LOCK_HELD=0 PL_GLOBAL_LOCK_HELD=1 PL_OPTWARE_INHERITED=1
 }
 
 run_dispatch_lock_guard "$repo_root/trunk/user/optware/K95aria2" "Aria2" "aria2c"

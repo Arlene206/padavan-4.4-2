@@ -1,3 +1,10 @@
+## 2026-12-24 — Repair the K95 dispatch test harness after global-lock integration
+
+- Exact c75dadab process regression showed the production dispatcher was being executed in a test sandbox without its absolute `/sbin/optware_lifecycle_lock.sh` helper. This was a test fixture defect: the lock helper and hook fd handoff regression had already passed, but the extracted K95 dispatcher was not mapped to a test helper.
+- Updated `daemon_stop_status.sh` to source a temp global-lock stub, stub `mountpoint -q /opt`, and assert the direct invocation order is global lock → per-daemon lock → action → per-daemon release → global release. Also cover inherited-lock reuse, busy global lock, detached /opt, operation failure, and lock-release failure.
+- No production K95 behavior changed in this commit. Exact Actions on the new SHA must verify ash/POSIX shell behavior.
+- Separate c75dadab USB hotplug run `51686221895` failed at a Python heredoc assertion; `services_stor.c` review shows the expected partition snapshot precedes the relevant empty-eject gate, so the precise failing assertion remains unisolated. Preserve the failure and inspect the log before editing that code.
+
 ## 2026-12-24 — Fix MiniUPnP LAN readiness policy include scope for non-Samba boards
 
 - Historical DBDC exact push run `51681335547` on `a668d9e4e6462fb3522d76f75ef47e0a397eeeb1` passed JCG-836PRO but failed JCG-Q10Pro during RC compilation. The causal errors were undefined `miniupnpd_lan_interface_status` and readiness constants in `services_ex.c`.

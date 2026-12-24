@@ -1,3 +1,13 @@
+## Latest checkpoint — 2026-12-24 — Make K95 dispatch regression model the global Optware lock
+
+- Main parent SHA: `1ca5eb21703d6b792aff22305c940c937180d303`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
+- Exact c75dadab Process lifecycle run `51686221943` failed only at the K95 dispatch harness: the extracted function tried to source the production absolute path `/sbin/optware_lifecycle_lock.sh`, which does not exist in the test sandbox. Earlier shell syntax, lock-helper regressions, the source-contract checker, and Optware lifecycle startup/teardown tests all passed. The harness now injects a temporary global-lock helper and mountpoint shim, validates global-before-daemon lock order, direct-lock release on action or mount failure, global-lock contention, and inherited-lock reuse without nested release.
+- Exact c75dadab USB storage hotplug run `51686221895` reached the final full-caller-graph checker and failed at Python `<stdin>:1136`. Source review confirmed `services_stor.c` currently stages partition inventory before the second `if (!head && !has_ejected_swaps)`; that assertion alone is not yet identified as the failed assertion because the reported Python line is relative to the heredoc, not the YAML line number. Keep this run marked FAILURE; next isolate the exact assertion from the full job log rather than changing storage code or weakening its checker speculatively.
+- MiniUPnP non-Samba include fix is already on main as `1ca5eb21703d6b792aff22305c940c937180d303`. Exact DBDC production matrix `51686480174` (JCG-Q10Pro + JCG-836PRO), XY-C1 `51686479961`, MiniUPnP daemon lifecycle `51686480148`, and Process lifecycle `51686480159` were queued/in progress at last poll. Do not declare cross-build PASS until both matrix jobs, TRX verification and artifacts succeed.
+- No local build or physical-router validation was performed. Next: inspect the exact 1ca5 SHA Actions and triage the failing Python line from job `159773342798`; then fix any remaining proven failure with a small atomic commit.
+
+Updated: 2026-12-24
+
 ## Latest checkpoint — 2026-12-24 — Fix MiniUPnP LAN policy header scope on non-Samba builds
 
 - Main parent SHA for this atomic source/CI checkpoint: `c75dadab95ea489c99c9ce12d1574fab810fea84`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
