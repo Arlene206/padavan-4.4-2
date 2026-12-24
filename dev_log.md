@@ -1,10 +1,14 @@
 ## 2026-12-23 — Harden Optware process identity and reload delivery
 
-- The Optware unmount caller no longer treats a missing `/opt/etc/init.d` directory as permission to skip service shutdown. It always invokes the lifecycle stop helper and aborts before swapoff/unmount on missing service directory or failed service teardown (`c7326e671dc0e367f864bd34cf4813d5b8345ba9`).
-- Aria2 and Transmission stop paths were moved away from name-wide `killall` and quoted multi-PID `kill -9` calls to the shared identity-bound stop helper. The shared process identity check now handles executables whose Linux `comm` name is truncated to 15 bytes by verifying `argv[0]` as well; regressions cover `transmission-daemon` and a mismatched argv basename (`b5d750ac98f65dba923ed09750d13f8720a651b5`).
-- Remaining follow-up: fix K95aria2/K95transmission reload, which still uses a name-wide HUP path and can falsely report success when no PID accepts the signal.
-- CI status at handoff: current-main workflows: AI handoff documentation contract #51542321002: SUCCESS; USB storage hotplug stability regression #51542321078: IN_PROGRESS; Validate storage hotplug workflow syntax #51542320989: SUCCESS; GitHub Actions Workflow File Size Guard #51542320960: SUCCESS; HTTPD Authentication and Security Regression #51542321035: SUCCESS. Prior stop-hook workflow run `51540491808`: SUCCESS. Optware unmount run(s): XY-C1 Firmware Validation #51539222851: SUCCESS; Process lifecycle inventory - c7326e671dc0e367f864bd34cf4813d5b8345ba9 #51539222950: SUCCESS; HTTPD Authentication and Security Regression #51539222986: SUCCESS; USB storage hotplug stability regression #51539222936: SUCCESS; Process inventory and lifecycle fail-closed regression #51539223017: SUCCESS. OpenVPN XY-C1 run `51537754026`: SUCCESS (older source SHA only). No physical-router L4 validation is claimed.
+- Optware teardown always invokes the service shutdown helper; missing `/opt/etc/init.d` now fails closed before swapoff/unmount (`c7326e671dc0e367f864bd34cf4813d5b8345ba9`).
+- Aria2 and Transmission stop use the shared identity-bound helper instead of `killall` and a quoted multi-PID `kill -9`; long executable names whose Linux `comm` is truncated are verified using `/proc/PID/cmdline` argv[0] (`b5d750ac98f65dba923ed09750d13f8720a651b5`).
+- Identity-bound HUP reload source commit: `not located`; hook-test fixture commit: `not located`. The helper counts accepted delivery and reports absent if all captured generations vanished; Aria2/Transmission return absent/UNKNOWN instead of false success.
+- Exact-SHA main Actions: AI handoff documentation contract #51542537645: SUCCESS; MiniUPnP UDP datagram receive framing regression #51542537454: SUCCESS; MiniUPnP select descriptor bounds regression #51542537707: SUCCESS; MiniUPnP NFQUEUE SSDP packet framing regression #51542537635: SUCCESS; MiniUPnP SSDP M-SEARCH header bounds regression #51542537779: SUCCESS; 802.1x event-loop, descriptor and RADIUS safety #51542537520: SUCCESS; MiniUPnP network and lease text input safety #51542537619: SUCCESS; MiniUPnP options parser whitespace and pointer safety #51542537678: SUCCESS.
+- Exact-SHA HUP source Actions: no push runs returned.
+- Exact-SHA stop/reload hook Actions: no push runs returned.
+- No physical-router L4 validation is claimed.
 
+---
 ---
 
 ## 2026-12-24 — Make OpenVPN PID-file absence role-aware across client/server instances
