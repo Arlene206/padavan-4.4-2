@@ -1498,7 +1498,8 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 		for (index = 0; ; index++) {
 			int lookup_result;
 			desc[0] = '\0';
-			rhost2[0] = '\0';
+			/* Fail closed if a backend unexpectedly omits remote-host output. */
+			rhost2[0] = '?';
 			errno = 0;
 			lookup_result = get_redirect_rule_by_index(index, 0,
 						  &eport2, iaddr2, sizeof(iaddr2),

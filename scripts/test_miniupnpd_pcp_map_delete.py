@@ -57,6 +57,7 @@ static int mock_redirect_delete_calls;
 static unsigned short mock_redirect_internal_port = 8080;
 static char mock_redirect_desc[64] = "PCP MAP nonce";
 static char mock_redirect_remote_host[INET_ADDRSTRLEN];
+static int mock_redirect_omit_remote_host;
 static int mock_redirect_second_result = -1;
 static unsigned short mock_redirect_second_internal_port = 8080;
 static unsigned short mock_redirect_second_external_port = 40001;
@@ -141,7 +142,7 @@ int get_redirect_rule_by_index(int index, int flags,
              index == 0 ? mock_redirect_desc : mock_redirect_second_desc);
     snprintf(internal_address, (size_t)internal_address_len, "192.0.2.10");
     *protocol = IPPROTO_TCP;
-    if (remote_host && remote_host_len > 0)
+    if (remote_host && remote_host_len > 0 && !mock_redirect_omit_remote_host)
         snprintf(remote_host, (size_t)remote_host_len, "%s", row_remote_host);
     *timestamp = 123;
     return result;
@@ -209,6 +210,7 @@ static void reset_mocks(void)
     mock_redirect_internal_port = 8080;
     strcpy(mock_redirect_desc, "PCP MAP nonce");
     mock_redirect_remote_host[0] = '\0';
+    mock_redirect_omit_remote_host = 0;
     mock_redirect_second_result = -1;
     mock_redirect_second_internal_port = 8080;
     mock_redirect_second_external_port = 40001;
@@ -402,6 +404,20 @@ static void test_nat_backend_error_stays_failure(void)
     mock_redirect_errno = EIO;
     DeletePCPMap(&info);
     assert(info.result_code == PCP_ERR_NO_RESOURCES);
+    assert(mock_redirect_delete_calls == 0);
+}
+
+static void test_nat_delete_fails_closed_when_backend_omits_remote_host(void)
+{
+    pcp_info_t info;
+    reset_mocks();
+    init_info(&info, 0);
+    mock_redirect_result = 0;
+    mock_redirect_omit_remote_host = 1;
+
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_redirect_lookup_calls == 2);
     assert(mock_redirect_delete_calls == 0);
 }
 
@@ -676,6 +692,7 @@ int main(void)
     test_nat_wildcard_delete_ignores_other_mapping_nonce();
     test_nat_backend_error_stays_failure();
     test_nat_wrong_nonce_stays_not_authorized();
+    test_nat_delete_fails_closed_when_backend_omits_remote_host();
     test_nat_filtered_mapping_is_not_a_pcp_delete_candidate();
     test_nat_filtered_mapping_does_not_block_later_owned_wildcard();
     test_nat_delete_failure_stays_failure();
