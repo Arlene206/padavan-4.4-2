@@ -245,6 +245,9 @@ LAUNCHER
             done
         fi
 
+        # Earlier storage-symlink cases may have created the config
+        # directory before reaching the injected mkdir failure below.
+        rm -rf "$DIR_CONF"
         PL_FAIL_MKDIR_PATH=$DIR_CONF
         PL_TEST_STATE=1
         PL_TEST_READY_STATE=0

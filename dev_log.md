@@ -1,3 +1,11 @@
+## 2026-12-25 05:48 CST (UTC+8) — Reset Optware config directory before mkdir failure injection
+
+- Base SHA: `f9bf8b13f3cd1a28963e33fdffd19b16f2c7bad9`; test-only fix for the exact-head process regression failure on `523a89b`.
+- Actions passed shell syntax and all earlier process checks but the Optware daemon suite reported `transmission-daemon accepted a failed required-directory creation`. The preceding new removable-media symlink cases invoke the extracted startup function and may create the config directory before the later injected mkdir error is configured, so the test never reached its failing `mkdir -p` branch.
+- Remove the temporary config directory immediately before setting `PL_FAIL_MKDIR_PATH=$DIR_CONF`; the first required-directory iteration must then execute the injected failure. The production hook is unchanged.
+- Validation: the same exact-head 523a process job failed only at this pre-existing required-directory injection check; this fix must rerun the full process-lifecycle suite. Current newer SHA Actions were queued at the last poll.
+- Next: inspect the exact-head process and XY-C1 runs, especially the Optware daemon start regression.
+
 ## 2026-12-25 05:44 CST (UTC+8) — Use real newlines in Aria2 stale-stage fixtures
 
 - Base SHA: `6e0e3d56bbb6aedfa7ad50ba2fea5a89e995b028`; test-only correction.
