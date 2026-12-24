@@ -3790,6 +3790,39 @@ assert "p_workgroup = workgroup;" in samba_header
 assert "p_computer_name = computer_name;" in samba_header
 assert 'nvram_safe_get("st_samba_workgroup")' not in samba_header
 assert 'nvram_safe_get("dhcp_wins_x")' not in samba_header
+
+# Samba's generated config is explicitly bound to br0. Gate every nmbd
+# lifecycle path on confirmed LAN readiness, before any publication, signal,
+# or stop can change the daemon while bridge setup is incomplete.
+samba_lan_readiness = c_function_body(
+    services_source, "samba_require_lan_interface_ready(const char *operation)"
+)
+assert "lan_interface_readiness_status()" in samba_lan_readiness
+assert "rc_lan_interface_bound_services_start_allowed(readiness_status)" in samba_lan_readiness
+assert "readiness_status > 0 ? readiness_status : EIO" in samba_lan_readiness
+
+samba_wins_start = c_function_body(services_source, "start_wins(void)")
+wins_readiness_gate = samba_wins_start.index(
+    'samba_require_lan_interface_ready("WINS startup")'
+)
+assert samba_wins_start.index("if (!wins_enabled)") < wins_readiness_gate
+assert wins_readiness_gate < samba_wins_start.index("file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG)")
+
+samba_nmbd_reload = c_function_body(services_source, "reload_nmbd(void)")
+reload_readiness_gate = samba_nmbd_reload.index(
+    'samba_require_lan_interface_ready("nmbd reload")'
+)
+assert reload_readiness_gate < samba_nmbd_reload.index('process_inventory_scan("nmbd"')
+
+samba_nmbd_restart = c_function_body(services_source, "restart_nmbd(void)")
+restart_readiness_gate = samba_nmbd_restart.index(
+    'samba_require_lan_interface_ready("nmbd restart")'
+)
+assert restart_readiness_gate < samba_nmbd_restart.index(
+    "storage_operation_lock_acquire(file_lock)"
+)
+assert restart_readiness_gate < samba_nmbd_restart.index("stop_nmbd()")
+
 samba_nvram_regression = (
     root / "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
 ).read_text()

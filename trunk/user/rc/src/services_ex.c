@@ -2530,6 +2530,25 @@ samba_rollback_failed_nmbd_start(int start_errno, const char *operation)
 }
 
 static int
+samba_require_lan_interface_ready(const char *operation)
+{
+	int readiness_status;
+	int error_status;
+
+	readiness_status = lan_interface_readiness_status();
+	if (rc_lan_interface_bound_services_start_allowed(readiness_status))
+		return 0;
+
+	error_status = readiness_status > 0 ? readiness_status : EIO;
+	logmessage("Samba Server",
+		   "refusing %s while br0 readiness is not confirmed (status=%d)",
+		   operation ? operation : "nmbd transition", error_status);
+	errno = error_status;
+	return -1;
+}
+
+
+static int
 samba_ex_read_boolean_status(const char *name, int missing_value, int *enabled)
 {
 	char *value = NULL;
@@ -2581,6 +2600,8 @@ start_wins(void)
 	}
 	if (!wins_enabled)
 		return 0;
+	if (samba_require_lan_interface_ready("WINS startup") != 0)
+		return -1;
 
 	/*
 	 * WINS publishes smb.conf through the same passdb/config journal as
@@ -2778,6 +2799,9 @@ reload_nmbd(void)
 	enum process_presence state;
 	int result = 0, scan_error;
 
+	if (samba_require_lan_interface_ready("nmbd reload") != 0)
+		return -1;
+
 	memset(&snapshot, 0, sizeof(snapshot));
 	state = process_inventory_scan("nmbd", &snapshot);
 	scan_error = snapshot.error;
@@ -2821,6 +2845,13 @@ restart_nmbd(void)
 	struct process_snapshot smbd_snapshot;
 	enum process_presence smbd_presence;
 #endif
+
+	/*
+	 * nmbd/smbd are restricted to br0 by smb.conf. Do not stop or republish
+	 * them while LAN initialization has not confirmed that bridge.
+	 */
+	if (samba_require_lan_interface_ready("nmbd restart") != 0)
+		return -1;
 
 	/*
 	 * Network notifications can republish Samba configuration and restart
