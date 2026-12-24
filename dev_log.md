@@ -1,3 +1,14 @@
+## 2026-12-24 — Allow manual radio OFF when checked enable-flag read fails
+
+- Fixed a confirmed manual-radio control gap: `manual_toggle_radio_operation()` used to read `radio_x` before sampling runtime power, so a checked NVRAM failure aborted explicit OFF and a toggle that should have turned an already-active radio OFF. This contradicted the adjacent source comment and CLI contract that disabled bands must remain switch-off capable.
+- Runtime power is now sampled first and toggle direction resolved before applying the authorization gate. `wireless_radio_manual_toggle_enable_gate()` permits OFF on an unreadable flag, but still returns the original error for ON and preserves normal disabled/enabled gating after successful reads. The ignored read error clears stale errno.
+- Added GNU89 C regression cases for explicit/toggle OFF, negative/positive flag-read errors on ON, normal enabled/disabled states and NULL output; wired the source contract to require power-before-enable ordering and invocation of the tested helper.
+- Atomic commit: `3a8b9456c2c2b8b6656c29cc0697b71b20c141e5`. Exact focused Wireless radio state run `51617546363` PASS; job `159544957342`, step 6 compiled policy tests, test output `Wireless radio and interface lifecycle policies: PASS`.
+- Exact-source XY-C1 run `51617546235` and DBDC run `51617546326` were pending at last check; no L3 artifact claim for this source. NVRAM audit `51617546304` and Process lifecycle regression `51617546336` PASS; the rest of the current Actions wave is documented in SESSION_HANDOFF.md.
+- Older DHCPv6 callback source `6a752f5` still has separately verified XY-C1 L3 artifact; do not treat that as a build result for `3a8b945`.
+
+---
+
 ## 2026-12-24 — Make AdGuardHome stop transactional when process shutdown is unconfirmed
 
 - Fixed a DNS-policy rollback gap in `stop_adg()`: it previously removed firewall interception and the AdGuardHome DNSMasq upstream before checking whether the process inventory was UNKNOWN. If TERM/KILL later failed or procfs became unreadable, the daemon could remain alive after its traffic path had been removed.
