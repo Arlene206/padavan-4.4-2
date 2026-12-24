@@ -1097,15 +1097,18 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 			       ? PCP_ERR_CANNOT_PROVIDE_EXTERNAL
 			       : PCP_ERR_NOT_AUTHORIZED;
 
-		if (existing_expiry == 0) {
-			/* A permanent mapping has no finite lease and is not PCP-owned. */
+		if (existing_expiry == 0 && strncmp(desc_old, "PCP ", 4) != 0) {
+			/* A permanent non-PCP mapping has no nonce ownership. */
 			pcp_msg_info->ext_port = eport_old;
 			pcp_msg_info->lifetime = 0xffffffffU;
 			return PCP_SUCCESS;
 		}
+		if (existing_expiry == 0)
+			pcp_msg_info->lifetime = 0xffffffffU;
 		if (strcmp(desc_old, pcp_msg_info->desc) != 0) {
 			/* The same tuple is owned by a different MAP nonce. */
-			pcp_msg_info->lifetime = existing_lifetime;
+			if (existing_expiry != 0)
+				pcp_msg_info->lifetime = existing_lifetime;
 			syslog(LOG_WARNING,
 			       "PCP MAP: nonce mismatch for existing internal tuple %s:%hu",
 			       iaddr_old, iport_old);
@@ -1238,8 +1241,9 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 				if (pcp_msg_info->pfailure_present) {
 					return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
 				}
-			} else if (candidate_expiry == 0) {
-				/* A permanent mapping has no finite lease and is not PCP-owned. */
+			} else if (candidate_expiry == 0 &&
+			           strncmp(desc_old, "PCP ", 4) != 0) {
+				/* A permanent non-PCP mapping has no nonce ownership. */
 				pcp_msg_info->lifetime = 0xffffffffU;
 				return PCP_SUCCESS;
 			} else if (strcmp(desc_old, pcp_msg_info->desc) == 0) {
@@ -1258,6 +1262,8 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 					return PCP_ERR_NO_RESOURCES;
 				}
 			} else {
+				if (candidate_expiry == 0)
+					pcp_msg_info->lifetime = 0xffffffffU;
 				/*
 				 * Same internal tuple but another explicit dynamic mapping:
 				 * the PCP nonce is the ownership token.

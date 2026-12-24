@@ -1,3 +1,11 @@
+## 2026-12-23 — Preserve PCP nonce ownership for permanent mappings
+
+- Follow-up to `83c4e02b443278bec75e430bcdcfe7f679b55770`: zero expiry alone does not make a mapping static. A permanent PCP-owned mapping still carries its `PCP ` nonce description and must reject a different nonce while allowing the matching owner to refresh it.
+- Refine indexed-tuple and selected-port classification: only zero-expiry rules without the PCP ownership prefix are treated as static. Permanent PCP-owned tuples retain the infinite lifetime in authorization errors.
+- Add production `CreatePCPMap_NAT()` sanitizer regressions for nonce mismatch on both lookup paths and same-nonce refresh. Exact-SHA Actions are checked after commit.
+
+---
+
 ## 2026-12-23 — Distinguish permanent NAT mappings from finite UPnP leases in PCP MAP
 
 - Main baseline: `fa8f4cf8a37a6a9cabf4d4f28a08e16f5e262622`. PCP MAP treated a matching redirect with an empty description or the literal description `miniupnpd` as permanent, although UPnP clients control that description and can create finite leases. PCP could therefore report lifetime `0xffffffff` for a redirect that will expire.

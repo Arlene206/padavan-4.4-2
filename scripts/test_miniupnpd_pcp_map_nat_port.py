@@ -220,7 +220,9 @@ static int get_redirect_rule(
                         ? "PCP MAP different-nonce"
                         : mock_lookup_mode == 4
                             ? "miniupnpd"
-                            : "UPnP camera mapping";
+                            : mock_lookup_mode == 6
+                                ? "PCP MAP other-permanent-nonce"
+                                : "UPnP camera mapping";
             (void)snprintf(description, (size_t)description_length, "%s",
                            existing_description);
         }
@@ -774,6 +776,53 @@ static void test_matching_static_mapping_is_returned_without_replacement(void)
     assert(mock_add_calls == 0);
 }
 
+
+static void test_permanent_pcp_owned_mapping_keeps_nonce_authorization(void)
+{
+    pcp_info_t info;
+    init_info(&info, 42000, 0);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 1;
+    mock_mapping_external_port = 50000;
+    mock_mapping_expiry = 0;
+    mock_mapping_lifetime = 0;
+    strcpy(mock_mapping_description, "PCP MAP another-nonce");
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_NOT_AUTHORIZED);
+    assert(info.lifetime == 0xffffffffU);
+    assert(mock_mapping_scan_calls == 1);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
+static void test_permanent_pcp_candidate_keeps_nonce_authorization(void)
+{
+    pcp_info_t info;
+    init_info(&info, 50000, 0);
+    reset_mocks(6);
+    mock_lookup_expiry = 0;
+
+    assert(CreatePCPMap_NAT(&info) == PCP_ERR_NOT_AUTHORIZED);
+    assert(info.lifetime == 0xffffffffU);
+    assert(mock_lookup_calls == 1);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
+static void test_permanent_pcp_candidate_with_matching_nonce_can_refresh(void)
+{
+    pcp_info_t info;
+    init_info(&info, 50000, 0);
+    reset_mocks(2);
+    mock_lookup_expiry = 0;
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(mock_lookup_calls == 1);
+    assert(mock_delete_calls == 1);
+    assert(mock_add_calls == 1);
+    assert(mock_added_external_port == 50000);
+}
+
 static void test_non_pcp_dynamic_mapping_cannot_be_replaced(void)
 {
     pcp_info_t info;
@@ -928,6 +977,9 @@ int main(void)
     test_matching_static_mapping_is_returned_without_replacement();
     test_finite_mapping_with_legacy_static_description_is_not_static();
     test_finite_candidate_with_legacy_static_description_is_not_static();
+    test_permanent_pcp_owned_mapping_keeps_nonce_authorization();
+    test_permanent_pcp_candidate_keeps_nonce_authorization();
+    test_permanent_pcp_candidate_with_matching_nonce_can_refresh();
     test_non_pcp_dynamic_mapping_cannot_be_replaced();
     test_zero_external_port_uses_internal_port();
     test_occupied_socket_scans_next_port_without_pfailure();
