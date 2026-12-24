@@ -1121,19 +1121,12 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 			return PCP_ERR_NO_RESOURCES;
 		}
 		/*
-		 * Refresh temporarily removes the old rule. Preserve its current
-		 * remaining lease so a failed replacement can restore the old rule.
+		 * Refresh temporarily removes the old rule. Preserve the original
+		 * absolute expiry so rollback neither extends the lease nor overflows
+		 * while recomputing a timestamp from the remaining duration.
 		 */
-		if (existing_expiry == 0) {
-			/* Preserve a permanent PCP rule as well as a finite one. */
-			restore_existing_mapping = 1;
-		} else if (existing_lifetime > 0) {
-			if (miniupnpd_lease_expiry_now(existing_lifetime,
-						       &rollback_timestamp) != 0) {
-				syslog(LOG_ERR,
-				       "PCP MAP: could not preserve existing mapping lease before refresh: %m");
-				return PCP_ERR_NO_RESOURCES;
-			}
+		if (existing_expiry == 0 || existing_lifetime > 0) {
+			rollback_timestamp = existing_expiry;
 			restore_existing_mapping = 1;
 		}
 		if (_upnp_delete_redir(eport_old, pcp_msg_info->protocol) != 0) {

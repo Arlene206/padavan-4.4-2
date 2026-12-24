@@ -612,6 +612,7 @@ static void test_dynamic_mapping_refresh_failure_restores_previous_mapping(void)
     reset_mocks(0);
     mock_mapping_scan_mode = 2;
     mock_mapping_external_port = 50000;
+    mock_mapping_expiry = 0xf1234567U;
     strcpy(mock_mapping_description, "PCP MAP response-port regression");
     mock_add_call_result_count = 2;
     mock_add_call_results[0] = -1;
@@ -626,14 +627,13 @@ static void test_dynamic_mapping_refresh_failure_restores_previous_mapping(void)
     assert(mock_add_external_ports[0] == 50000);
     assert(mock_add_external_ports[1] == 50000);
     assert(mock_add_timestamps[0] == 103600U);
-    assert(mock_add_timestamps[1] == 100077U);
+    assert(mock_add_timestamps[1] == 0xf1234567U);
     assert(strcmp(mock_add_descriptions[1],
                   "PCP MAP response-port regression") == 0);
     assert(mock_internal_port == 8080);
     assert(strcmp(mock_internal_address, "192.0.2.10") == 0);
-    assert(mock_lease_expiry_calls == 2);
+    assert(mock_lease_expiry_calls == 1);
     assert(mock_lease_durations[0] == 3600U);
-    assert(mock_lease_durations[1] == 77U);
 }
 
 static void test_dynamic_mapping_refresh_rollback_failure_preserves_primary_errno(void)

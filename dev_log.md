@@ -1,3 +1,11 @@
+## 2026-12-23 — Preserve the raw absolute expiry during PCP NAT rollback
+
+- Use the newly exposed `existing_expiry` directly when restoring a finite mapping after failed refresh. Recomputing `now + remaining` could extend the lease by processing delay and overflow for long-lived rules near the 32-bit timestamp ceiling.
+- Permanent rules still restore with timestamp zero; already-expired finite entries are not restored.
+- Strengthen the sanitizer regression with a raw expiry deliberately distinct from the mock remaining duration, proving rollback reuses the exact backend timestamp.
+
+---
+
 ## 2026-12-23 — Restore permanent PCP NAT mappings when refresh installation fails
 
 - Existing PCP-owned rules with zero expiry have no finite remaining lease, but they still need rollback after a refresh removes them. Mark a permanent matching-nonce mapping for restoration with its original zero-expiry timestamp.
