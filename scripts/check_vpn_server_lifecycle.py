@@ -276,11 +276,12 @@ initial_scan_failure = safe_start_xl2tpd.index(
 require("return XL2TPD_START_STATUS_UNKNOWN;" in
         safe_start_xl2tpd[initial_scan_failure:initial_scan_failure + 500],
         "initial unknown inventory must preserve shared-owner markers")
-require("xl2tpd_start_process_presence(" in safe_start_xl2tpd and
+safe_start_xl2tpd_compact = "".join(safe_start_xl2tpd.split())
+require("xl2tpd_start_process_presence(" in safe_start_xl2tpd_compact and
         "xl2tpd_start_policy_presence_failure_result(final_presence)" in
-        safe_start_xl2tpd and
-        "&saved_errno, &final_presence" in safe_start_xl2tpd and
-        "return presence_status;" in safe_start_xl2tpd,
+        safe_start_xl2tpd_compact and
+        "&saved_errno,&final_presence" in safe_start_xl2tpd_compact and
+        "returnpresence_status;" in safe_start_xl2tpd_compact,
         "post-launch failure must preserve unverified presence through marker rollback")
 xl2tpd_public_start = body(net_ppp, "safe_start_xl2tpd(void)")
 require("if (result >= 0)" in xl2tpd_public_start and
