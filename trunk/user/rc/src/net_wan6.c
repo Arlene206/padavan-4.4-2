@@ -1029,7 +1029,7 @@ wan6_sixrd_dhcp_option_changed_status(const char *env_value,
 	char old_size4[16];
 	char old_relay4[WAN6_SIXRD_IPV4_TEXT_SIZE];
 	int sixrd_dhcp_disabled = 0;
-	int status;
+	int ipv6_type, status;
 
 	if (!changed || !prefix || !prefix[0])
 		return EINVAL;
@@ -1046,6 +1046,12 @@ wan6_sixrd_dhcp_option_changed_status(const char *env_value,
 		return 0;
 	if (status != 0)
 		return status;
+
+	status = get_ipv6_type_status(&ipv6_type);
+	if (status != 0)
+		return status;
+	if (ipv6_type != IPV6_6RD)
+		return 0;
 
 	status = wan6_read_nvram_match_status(
 		"ip6_6rd_dhcp", "0", &sixrd_dhcp_disabled);

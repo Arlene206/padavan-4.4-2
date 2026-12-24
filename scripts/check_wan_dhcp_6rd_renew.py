@@ -62,6 +62,12 @@ compare = function_body(
     "int\nstore_ip6rd_from_dhcp_status(",
 )
 assert compare.index("wan6_parse_6rd_dhcp_option(") < compare.index(
+    "get_ipv6_type_status(&ipv6_type)"
+)
+assert compare.index("get_ipv6_type_status(&ipv6_type)") < compare.index(
+    "if (ipv6_type != IPV6_6RD)"
+)
+assert compare.index("if (ipv6_type != IPV6_6RD)") < compare.index(
     "wan6_read_nvram_match_status("
 )
 assert "wan6_sixrd_dhcp_option_changed_status" in header

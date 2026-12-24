@@ -1262,6 +1262,12 @@ compare_end = duid_source.index(
 )
 compare_body = duid_source[compare_start:compare_end]
 assert compare_body.index("wan6_parse_6rd_dhcp_option(") < compare_body.index(
+    "get_ipv6_type_status(&ipv6_type)"
+)
+assert compare_body.index("get_ipv6_type_status(&ipv6_type)") < compare_body.index(
+    "if (ipv6_type != IPV6_6RD)"
+)
+assert compare_body.index("if (ipv6_type != IPV6_6RD)") < compare_body.index(
     "wan6_read_nvram_match_status("
 )
 assert sixrd_body.index("if (status != 0)") < sixrd_body.index("wan6_publish_6rd_snapshot(")
