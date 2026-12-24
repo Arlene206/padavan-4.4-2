@@ -107,7 +107,7 @@ watchcat_pid_status()
 	# argv and comm can both be preserved/spoofed across execve. Require the
 	# candidate to run under the same shell executable as this watchdog too.
 	watchcat_candidate_exe="$proc_root/$watchcat_pid/exe"
-	watchcat_self_exe="/proc/$/exe"
+	watchcat_self_exe="/proc/self/exe"
 	if [ -L "$watchcat_candidate_exe" ] && [ -e "$watchcat_candidate_exe" ]; then
 		:
 	else

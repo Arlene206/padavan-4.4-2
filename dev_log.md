@@ -1,3 +1,9 @@
+## 2026-12-24 — Correct self-executable procfs reference in SCUT check
+
+- The first exact-SHA SCUT run failed at the existing-live-watchdog fixture: the just-added comparison path had been serialized as `/proc/$/exe`, so the self executable link could not be resolved. The regression exposed this before any process signal or service action.
+- Use the stable `/proc/self/exe` procfs alias instead of interpolating a script PID. It resolves to the shell performing the builtin inode comparison and also works when the watchdog file is sourced by the no-command regression.
+- Re-run the full SCUT watchdog safety suite and firmware validation on the new exact SHA.
+
 ## 2026-12-24 — Bind SCUT watchdog identity to its interpreter executable
 
 - `watchcat_pid_status()` previously accepted a PID when kernel start time, `comm`, and the first two argv fields matched the watchdog script. A crafted `execve` can preserve argv and set `comm` back to `ash`/ `sh` while running another executable, causing the stale-PID check to mistake a foreign process for the watchdog and suppress a needed watchdog start.

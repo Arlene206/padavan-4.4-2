@@ -62,7 +62,7 @@ jobs:
           assert 'IFS= read -r watchcat_comm_after < "$proc_root/$watchcat_pid/comm" 2>/dev/null' in source
           assert '[ "$watchcat_comm_before" = "$watchcat_comm_after" ] || return 1' in source
           assert 'watchcat_candidate_exe="$proc_root/$watchcat_pid/exe"' in source
-          assert 'watchcat_self_exe="/proc/$/exe"' in source
+          assert 'watchcat_self_exe="/proc/self/exe"' in source
           assert '[ "$watchcat_candidate_exe" -ef "$watchcat_self_exe" ] || return 1' in source
           assert "process_argv=$(tr" in source
           assert 'process_argv0=${process_argv%%"$watchcat_newline"*}' in source
