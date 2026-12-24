@@ -2,7 +2,7 @@
 
 ## Live branch state
 
-- Main before this checkpoint commit: 101ff5fd2e3359d275d34d635084d0501866252c; re-fetch before every later write because the rotator may advance it.
+- Main before this checkpoint commit: 4c34e6748c7eb350779478f202643b5843316fb5; re-fetch before every later write because the rotator may advance it.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and read-only.
 - Historical detail remains in dev_log.md, docs/handoffs/, and Git history.
 
@@ -12,36 +12,36 @@
 - 1ca5eb21703d6b792aff22305c940c937180d303: moved miniupnpd_lan_interface_policy.h into unconditional services_ex.c include scope; its declarations are used outside the Samba/NMB guard.
 - dec6304384c610dda37910a4be89a03ffae6ad60, eb45e1a35245c012c742da53cd99d239173c9808 and 8e6835b939c71860fc07b79f1104090a4fa22e08 preserve the K95 test-harness and storage workflow checker adaptations.
 - 90522d1f4693370f60921d31828fa5c156dfa0fb, 2d28bbd8812293bbd3d7856a28cd9ea322aea94b and a058cedf427a20f8339bd51526e91cc9100494ef compacted the handoff and restored all validator-required headings/phrases.
-- 65bb966105450bd67c1b7a0d4e13193ee43f1fa6 and 101ff5fd2e3359d275d34d635084d0501866252c repaired checker syntax/function boundaries and aligned path/mode checks with the helper's separate validate/open functions.
+- 65bb966105450bd67c1b7a0d4e13193ee43f1fa6, 101ff5fd2e3359d275d34d635084d0501866252c and 4c34e6748c7eb350779478f202643b5843316fb5 repaired Optware checker syntax, validation/open policy scope, and lock-mutation assertions.
 
 ## Exact Actions evidence
 
-- DBDC matrix run 51686480174 on production SHA 1ca5eb21703d6b792aff22305c940c937180d303: COMPLETED SUCCESS. Both JCG-Q10Pro job 159774214823 and JCG-836PRO job 159774215215 passed cross-build, DBDC RC/TRX verification, and artifact upload. Artifacts 17808629619 (18,482,462 bytes; SHA-256 e9a2b109335a68e8d9ebc00a64489a9b06b388cdaa2ecf8c61612c79da230bf1) and 17810190457 (21,602,942 bytes; SHA-256 01340b3dc7a707ae4260c1a0adae4eff4f5f867a93d73d4d27fc1635731599de).
-- XY-C1 run 51686479961 on the same production SHA: COMPLETED SUCCESS. Build XY-C1, TRX verification and artifact upload all passed. Artifact 17808469143, 13,018,695 bytes; SHA-256 863c4f9d7de15ffbbc6b4b21e13fd772e9bd8847c22351ece7dcc033e2df0139.
+- DBDC matrix run 51686480174 on production SHA 1ca5eb21703d6b792aff22305c940c937180d303: COMPLETED SUCCESS. Both JCG-Q10Pro job 159774214823 and JCG-836PRO job 159774215215 passed cross-build, DBDC RC/TRX verification and artifact upload. Downloaded archives were checked: SHA-256 matches GitHub artifact digests and each contains exactly one board-named TRX (Q10Pro 18,515,804 bytes; 836PRO 21,651,637 bytes).
+- XY-C1 run 51686479961 on the same production SHA: COMPLETED SUCCESS. Build, TRX verification and artifact upload all passed. Downloaded archive SHA-256 matches GitHub artifact digest and contains one XY-C1 TRX (13,065,363 bytes).
 - These establish firmware build/TRX/artifact L3 for the 1ca5 production tree on both DBDC boards and XY-C1. No physical-router L4 test.
 - Storage run 51686898706 on eb45e1a COMPLETED SUCCESS; all 62 checks passed, including eject inventory and caller graph. Syntax run 51686898670 SUCCESS.
-- Handoff docs run 51687605614 on a058ced COMPLETED SUCCESS; compact handoff passed.
-- Process run 51687772421 on 101ff5f FAILED at the Optware source-contract step after both K95 shell regressions printed PASS. Exact failure: "Optware caller must not create or chmod the shared lock". The checker moved the prohibition to the entire helper and rejected unrelated, legitimate umask 077 usage in atomic default-file and localtime staging helpers. This commit scopes the assertion to lock validation/open source and explicitly checks only mutations targeting $optware_lock_file.
-- Earlier failures and corrections are in dev_log.md; do not reopen the proven K95 production race absent new evidence.
+- Handoff docs run 51688201828 on 4c34e67 COMPLETED SUCCESS.
+- Process run 51688201813 on 4c34e67 FAILED in the Optware source checker after both K95 shell regressions printed PASS. Exact ValueError: checker searched for a direct closing-brace-to-function adjacency after _optware_lifecycle_lock_open(), but the real helper intentionally places the explanatory comment "# Managed Optware service hooks..." between the opener and inherited-lock verifier. This commit updates the extraction boundary to the actual comment anchor; no shell production code changes.
+- Other exact-head workflows on 4c34e67 (HTTPD, 802.1x, MiniUPnP packet/parser/select suites and docs) completed SUCCESS. USB storage hotplug was still in progress at last poll.
 
 ## Exact first action for the next GPT
 
-1. Poll the new exact-head Process run triggered by this checker-only correction; step 52 should get beyond the current broad-umask false positive. If it finds another source-contract mismatch, inspect the exact assertion and scope it to the relevant implementation rather than weakening unrelated checks.
-2. While that run continues, check a separate source-backed issue. Do not spend another cycle on already passing K95 shell behavior.
-3. Recheck current main and frozen backup before any write; keep the backup read-only. Keep the handoff under 64 KiB and preserve the exact required section headings/phrases.
-4. DBDC + XY-C1 firmware L3 for source SHA 1ca5eb2 is complete. Do not claim physical-router L4.
+1. Poll Process run 51688201813 equivalent on the new exact head. If the checker advances and hits a new assertion, inspect the exact message and map it to the actual helper source; do not broaden unrelated checks.
+2. Poll USB storage run 51688201818 on 4c34e67. Its firmware test step was building BusyBox 1.24.2 and running Optware tests under ash; inspect exact result and artifacts.
+3. Continue a separate, source-backed defect while Actions are pending. K95 entrypoint and inherited-hook shell regressions already printed PASS; avoid repeating that audit.
+4. Recheck main and frozen backup before any write. Keep handoff <64 KiB and preserve required exact headings/phrases.
 
 ## Current repository state
 
-Main contains the Optware global/per-daemon lifecycle serialization fix and MiniUPnP non-Samba header-scope correction. The K95 shell entrypoint and lock-hook regressions printed PASS in Process run 51687772421. The only failure in that run was an over-broad source-check assertion that treated unrelated umask 077 staging code as lock creation; narrowed in the next checker commit. DBDC and XY-C1 firmware L3 both passed on source SHA 1ca5eb2.
+Main includes the Optware global/per-daemon serialization and MiniUPnP non-Samba header-scope fix. DBDC and XY-C1 firmware L3 are both PASS for production SHA 1ca5eb2, and the downloaded TRX archives were checked against their GitHub SHA-256 digests. Process source checker still needs a green exact-head run; 4c34 failed only because of one stale function-boundary delimiter in the checker.
 
 ## Active task
 
-Close the Optware static-checker/Process regression after the checker is scoped to the shared lock path; then continue a distinct source-backed issue.
+Finish the Optware source checker/Process workflow on the current main lineage, then continue a distinct source-backed issue.
 
 ## Verification boundary
 
-Host regressions and source contracts are not hardware tests. Firmware L3 for SHA 1ca5eb2 is established by both DBDC builds, XY-C1 build, TRX checks and artifact uploads. Physical-router L4 remains NOT VERIFIED.
+Host regressions and source contracts are not physical hardware tests. Firmware L3 for SHA 1ca5eb2 is established by both DBDC boards and XY-C1, including TRX verification and downloaded artifact digest/content checks. Physical-router L4 remains NOT VERIFIED.
 
 ## Commit discipline
 
@@ -53,4 +53,4 @@ The checkpoint is mandatory; a document edit is conditional. Inspect live main, 
 
 # Cross-session execution mandate
 
-Continue as the same developer across conversations. Recover once, preserve rotator work, implement source-backed fixes, test, commit atomically, and use exact-SHA Actions. PENDING does not block independent work.
+Continue as the same developer across conversations. Recover once, preserve rotator work, implement and test source-backed fixes, commit atomically, and use exact-SHA Actions. PENDING does not block independent work.

@@ -1,3 +1,10 @@
+## 2026-12-24 — Fix Optware checker opener boundary after service-hook comment
+
+- Exact Process run 51688201813 on 4c34e67 passed the K95 entrypoint dispatch and reload delivery regressions, then failed with ValueError while extracting _optware_lifecycle_lock_open().
+- Production helper has an explanatory "# Managed Optware service hooks..." comment between the opener and optware_lifecycle_lock_is_inherited(). The checker incorrectly required the next line after the opener's closing brace to be the inherited function name.
+- Updated the extraction boundary to the actual service-hook comment anchor. This is a source-checker correction only; no production shell changed.
+- Exact-head Process run must verify the adjusted checker and subsequent startup/teardown tests.
+
 ## 2026-12-24 — Scope Optware lock mutation source contract to lock helpers
 
 - Exact Process run 51687772421 on 101ff5f passed the K95 start/stop/reload/restart shell regression and inherited-hook fd identity tests, then failed the static checker with "Optware caller must not create or chmod the shared lock".
