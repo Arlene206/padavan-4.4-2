@@ -662,3 +662,5 @@
 - Expanded the production `DeletePCPMap()` sanitizer harness for NAT and firewall backends: wildcard requests must ignore existing ordinary mappings, even with matching or mismatching nonces, and match a stored zero-port wildcard mapping exactly.
 - RFC: https://www.rfc-editor.org/rfc/rfc6887.html#section-15.1
 - THIS COMMIT.
+
+- 2026-12-23: Handoff checkpoint at source HEAD `d89973a0073e211d59a561f8647d7b503c6c8937` (`test(miniupnpd): declare redirect API in harness`). UDPLite-specific IPv6 pinhole match payload sizing is NOT fully present; do not assume this fix landed. Inspect helper arity and calls first. All returned push workflows for the current SHA report success. No local firmware build is claimed; source SHA and workflow statuses are recorded in SESSION_HANDOFF.md.

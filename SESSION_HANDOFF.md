@@ -321,3 +321,35 @@ The latest relevant MiniUPnP Actions on the exact baseline 09bcf1bb2038504d29483
 - Inspect Actions by exact commit SHA. PASS permits the next task; FAIL requires reading the failing step/log and fixing the root cause; PENDING permits independent work.
 - Keep source commits small and atomic. Update dev_log.md with a concise dated record for each material source/CI correction; do not create routine archive snapshots.
 - Record exact SHAs, tests and CI outcomes. Never fabricate builds, TRX files, uploaded artifacts or hardware results.
+
+## 2026-12-23 autonomous development handoff
+
+- Repository: `Arlene206/padavan-4.4-2`
+- Exact source HEAD at this handoff: `d89973a0073e211d59a561f8647d7b503c6c8937`
+- HEAD commit: `test(miniupnpd): declare redirect API in harness`
+- This handoff records the repository state fetched immediately before this documentation commit. The next GPT must use the new documentation commit as `main` and preserve any concurrent changes.
+- Current technical slice: IPv6 miniupnpd pinhole match payload sizing for TCP, UDP, and UDP-Lite.
+- Source review result: UDPLite-specific IPv6 pinhole match payload sizing is NOT fully present; do not assume this fix landed. Inspect helper arity and calls first.
+- Actions result for source HEAD `d89973a0073e211d59a561f8647d7b503c6c8937`:
+- MiniUPnP select descriptor bounds regression (run 51499948700): completed / success
+- MiniUPnP options parser whitespace and pointer safety (run 51499948736): completed / success
+- MiniUPnP UDP datagram receive framing regression (run 51499948787): completed / success
+- AI handoff documentation contract (run 51499948784): completed / success
+- MiniUPnP NFQUEUE SSDP packet framing regression (run 51499948651): completed / success
+- MiniUPnP SSDP M-SEARCH header bounds regression (run 51499948774): completed / success
+- MiniUPnP network and lease text input safety (run 51499948655): completed / success
+- miniupnpd atomic configuration publication regression (run 51499948721): completed / success
+- HTTPD Authentication and Security Regression (run 51499948733): completed / success
+- 802.1x event-loop, descriptor and RADIUS safety (run 51499948714): completed / success
+- MiniUPnP nftables rule callback ownership regression (run 51499948843): completed / success
+- CI interpretation: All returned push workflows for the current SHA report success.
+- No local firmware build is claimed here. Only GitHub Actions results listed above count as CI evidence.
+- Previously completed slices remain in repository history: DHCPv4 Option 212/6rd renewal detection; xt_tcp field compatibility; PCP MAP NAT wildcard normalization; PCP MAP deletion filtering for remote-host/port constrained rules; static NAT mapping metadata preservation; IPv6 PCP MAP PREFER_FAILURE zero-port rejection remains unchanged (do not reintroduce the rejected exemption).
+
+### Exact first task for the next GPT
+
+1. Fetch current `main` and read this handoff once; do not repeat the already-completed startup audit.
+2. Inspect `miniupnpd_pinhole_match_data_size()` in `miniupnpd_pinhole_policy.h`, all call sites in `netfilter/iptpinhole.c`, and the C regression in `tests/iptpinhole_policy_test.c`. Confirm UDP-Lite uses `sizeof(struct ip6t_udplite)`, not `sizeof(struct ip6t_udp)`.
+3. Check Actions for the exact source HEAD above (or the current main SHA if it has advanced). If failed, inspect logs and fix the concrete failure; if pending, proceed with an independent review item.
+4. Next independent review candidate: inspect PCP firewall mapping renewal/rollback paths for correct pinhole lifetime preservation and ensure filtered pinholes cannot be refreshed as wildcard PCP mappings. Avoid changing IPv4-only UPnP permission matching into IPv6 code without a correct IPv6 policy model.
+
