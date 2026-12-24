@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero start-time tokens in every shared shell inventory path
+
+- The exact-source process lifecycle regression exposed a second shell stat parser that the first zero-generation hardening missed: `pl_process_state()`'s direct procfs fallback checked only decimal syntax, and `pl_pattern_read_task_identity()` did the same for pgrep's procfs fallback. A zero token therefore still returned RUNNING in the shared process-state path, while the command-line fallback could treat it as an identity generation.
+- Require at least one nonzero digit in both parsers. Keep the existing direct fallback zero fixture and add a matching-command-line zero-generation regression for the pgrep fallback.
+- The first exact-source regression on `3b79c3dd9292eb9e9063524b5d0a1ed9afc99c43` failed at the direct fallback assertion; this commit fixes the production parser paths, not just the fixture.
+- Parent main `3b79c3dd9292eb9e9063524b5d0a1ed9afc99c43`; process lifecycle regression must be rerun on the resulting SHA.
+
+---
+
 ## 2026-12-24 — Correct zero-start-time shell regression fixture
 
 - The new shared procfs zero-generation guard was correct, but its shell fixture used a double-escaped `printf` newline. That wrote a literal backslash-`n` after the final stat token, so the test exercised malformed syntax rather than the zero-valued field.

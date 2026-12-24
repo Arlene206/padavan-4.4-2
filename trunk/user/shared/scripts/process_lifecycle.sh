@@ -106,7 +106,11 @@ pl_process_state()
                 [ "$pl_proc_glob_disabled" -eq 1 ] || set +f
                 [ "$#" -ge 20 ] || return 2
                 pl_proc_state=$1
-                case "${20}" in ''|*[!0-9]*) return 2 ;; esac
+                case "${20}" in
+                    ''|*[!0-9]*) return 2 ;;
+                    *[1-9]*) ;;
+                    *) return 2 ;;
+                esac
                 case "$pl_proc_state" in
                     R|S|D|Z|T|t|X|x|K|W|P|I) ;;
                     *) return 2 ;;
@@ -447,7 +451,7 @@ pl_pattern_read_task_identity()
                 invalid = 1
             sub(/^.*\) /, "")
             if (NF < 20 || $1 !~ /^[RSDZTtXxKWI]$/ ||
-                $20 !~ /^[0-9]+$/)
+                $20 !~ /^[0-9]+$/ || $20 !~ /[1-9]/)
                 invalid = 1
             else
                 identity = $1 ":" $20
