@@ -83,6 +83,24 @@ static int optional_daemon_stop_status(const char *service_name, const char *pro
 #include "httpd_daemon_policy.h"
 #include "httpd_lifecycle_lock.h"
 
+/* Common fail-closed gate for daemons that bind or scan the LAN bridge. */
+static int
+services_lan_bound_service_start_status(const char *service_name)
+{
+	int readiness_status = lan_interface_readiness_status();
+	int status;
+
+	if (rc_lan_interface_bound_services_start_allowed(readiness_status))
+		return 0;
+
+	status = readiness_status > 0 ? readiness_status : EIO;
+	errno = status;
+	logmessage(LOGNAME,
+		   "refusing %s startup because br0 readiness is not confirmed (status=%d)",
+		   service_name ? service_name : "bridge-bound service", status);
+	return status;
+}
+
 
 static int
 service_start_probe_wait(const char *service_name, unsigned int seconds)
@@ -601,6 +619,9 @@ start_infosvr_enabled_unlocked(void)
 		return 0;
 	if (start_status < 0)
 		return start_status;
+	start_status = services_lan_bound_service_start_status("infosvr");
+	if (start_status != 0)
+		return start_status;
 
 	/*
 	 * infosvr calls daemon() before entering its packet loop. eval() only
@@ -1076,6 +1097,10 @@ start_networkmap_unlocked(int first_call)
 		return -1;
 	}
 	process_snapshot_release(&snapshot);
+
+	launch_status = services_lan_bound_service_start_status("networkmap");
+	if (launch_status != 0)
+		return launch_status;
 
 	/*
 	 * networkmap calls daemon(0, 0) before opening its pidfile and entering
@@ -3418,6 +3443,9 @@ start_lltd_enabled_unlocked(void)
 	 * or roll back the other caller's daemon.
 	 */
 	if (!already_running) {
+		start_status = services_lan_bound_service_start_status("LLTD");
+		if (start_status != 0)
+			return start_status;
 		errno = 0;
 		start_status = eval("/bin/lld2d", IFNAME_BR);
 		if (start_status != 0) {

@@ -127,6 +127,26 @@ for service_call in ("start_infosvr()", "start_lltd()"):
     )
     assert guarded_call in boot_start_compact, service_call
 assert "if(lan_bound_services_start_allowed){networkmap_start_status=start_networkmap(1);" in boot_start_compact
+
+# Public lifecycle entrypoints are also used by firmware-update restoration
+# and notification recovery, so each daemon launcher enforces this gate.
+lan_service_guard = function_body(
+    boot_services,
+    "services_lan_bound_service_start_status(const char *service_name)",
+)
+lan_service_guard_compact = "".join(lan_service_guard.split())
+assert "lan_interface_readiness_status()" in lan_service_guard_compact
+assert "rc_lan_interface_bound_services_start_allowed(readiness_status)" in lan_service_guard_compact
+assert "status=readiness_status>0?readiness_status:EIO;" in lan_service_guard_compact
+for signature, check, launch in (
+    ("start_infosvr_enabled_unlocked(void)", 'services_lan_bound_service_start_status("infosvr")', 'eval("/usr/sbin/infosvr",IFNAME_BR)'),
+    ("start_lltd_enabled_unlocked(void)", 'services_lan_bound_service_start_status("LLTD")', 'eval("/bin/lld2d",IFNAME_BR)'),
+    ("start_networkmap_unlocked(int first_call)", 'services_lan_bound_service_start_status("networkmap")', 'eval("/usr/sbin/networkmap",(first_call)?"-w":"")'),
+):
+    launcher = function_body(boot_services, signature)
+    launcher_compact = "".join(launcher.split())
+    assert check in launcher_compact, signature
+    assert launcher_compact.index(check) < launcher_compact.index(launch), signature
 readiness_read = boot_start_compact.index("lan_readiness_status=lan_interface_readiness_status();")
 for service_call in ("start_infosvr()", "start_lltd()", "start_networkmap(1)"):
     assert readiness_read < boot_start_compact.index(service_call), service_call
