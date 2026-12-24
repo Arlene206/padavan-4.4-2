@@ -180,7 +180,7 @@ eeprom_country_code_nvram_set(void *context, const char *name,
 			      const char *value)
 {
 	struct nvram_transaction *transaction = context;
-	int result, saved_errno, close_status;
+	int result, saved_errno;
 
 	if (!transaction)
 		return EINVAL;
@@ -1375,7 +1375,7 @@ rwfs_optware_start_result_read(void)
 	unsigned char child_status = 1;
 	ssize_t bytes_read;
 	unsigned int interruptions = 0;
-	int result, saved_errno;
+	int result, saved_errno, close_status;
 
 	if (rwfs_optware_result_fd < 0)
 		return STORAGE_OPTWARE_START_CHILD_NONE;
