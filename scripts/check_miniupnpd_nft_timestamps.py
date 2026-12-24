@@ -79,7 +79,7 @@ for forbidden in (
 assert "miniupnpd_nft_timestamp_clear(&redirect_timestamps)" in body("int init_redirect(void)")
 assert "miniupnpd_nft_timestamp_clear(&redirect_timestamps)" in body("void shutdown_redirect(void)")
 
-peer_delete = body("delete_peer_redirect_rule_ex(")
+peer_delete = body("delete_peer_redirect_rule_ex(const struct miniupnpd_peer_rule_key *peer_key)")
 for field in ("eaddr", "iaddr", "rhost", "eport", "iport", "rport", "proto"):
     assert "peer_rule->" + field in peer_delete, field
 assert "rule_del_handle(peer_rule)" in peer_delete
