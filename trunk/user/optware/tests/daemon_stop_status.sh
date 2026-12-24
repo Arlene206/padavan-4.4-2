@@ -48,21 +48,19 @@ run_service()
     [ "$(cat "$PL_TEST_CALLS")" = "$process_name $term_wait 2" ] ||
         fail "$service_name did not pass its process identity and wait bounds"
 
-    : > "$PL_TEST_CALLS"
-    PL_TEST_STATUS=1
-    if func_stop >/dev/null; then
-        fail "$service_name accepted an unconfirmed stop"
-    fi
-    [ "$(cat "$PL_TEST_CALLS")" = "$process_name $term_wait 2" ] ||
-        fail "$service_name omitted the process stop call on failure"
-
-    : > "$PL_TEST_CALLS"
-    PL_TEST_STATUS=2
-    if func_stop >/dev/null; then
-        fail "$service_name accepted an UNKNOWN process state"
-    fi
-    [ "$(cat "$PL_TEST_CALLS")" = "$process_name $term_wait 2" ] ||
-        fail "$service_name omitted the process stop call on UNKNOWN"
+    for expected_status in 1 2; do
+        : > "$PL_TEST_CALLS"
+        PL_TEST_STATUS=$expected_status
+        if func_stop >/dev/null; then
+            actual_status=0
+        else
+            actual_status=$?
+        fi
+        [ "$actual_status" -eq "$expected_status" ] ||
+            fail "$service_name collapsed stop status $expected_status into $actual_status"
+        [ "$(cat "$PL_TEST_CALLS")" = "$process_name $term_wait 2" ] ||
+            fail "$service_name omitted the process stop call for status $expected_status"
+    done
 }
 
 run_restart_guard()

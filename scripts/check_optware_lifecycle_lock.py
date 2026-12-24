@@ -57,8 +57,8 @@ for service_source, process_name, term_wait in (
     for forbidden in ("killall", "kill -9", "pidof "):
         require(forbidden not in stop_body,
                 "Optware daemon stop must not use unchecked name-wide/quoted-PID signaling: " + forbidden)
-    require("return 1" in stop_body and "pl_stop_status=$?" in stop_body,
-            "Optware daemon stop must propagate an unconfirmed stop result")
+    require('return "$pl_stop_status"' in stop_body and "pl_stop_status=$?" in stop_body,
+            "Optware daemon stop must preserve ABSENT/UNKNOWN helper results")
 
     reload_start = service_source.index("func_reload()")
     reload_end = service_source.index(chr(10) + "}", reload_start)
@@ -103,8 +103,9 @@ require('"$pl_identity_dir/cmdline"' in process_lib and
         'match_mode = "argv0"' in process_lib,
         "shared process lifecycle helper must verify argv[0] for truncated comm names")
 require("transmission-daemon" in daemon_stop_test and
-        "PL_TEST_STATUS=2" in daemon_stop_test,
-        "Optware daemon stop regression must include UNKNOWN propagation")
+        'for expected_status in 1 2' in daemon_stop_test and
+        '"$actual_status" -eq "$expected_status"' in daemon_stop_test,
+        "Optware daemon stop regression must preserve both nonzero helper statuses")
 
 daemon_reload_test = (ROOT / "trunk/user/optware/tests/daemon_reload_status.sh").read_text()
 require("identity-bound reload counts accepted HUP delivery: PASS" in process_test and

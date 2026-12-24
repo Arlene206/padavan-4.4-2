@@ -208,7 +208,7 @@ func_stop()
 
 	echo "[FAILED]"
 	logger -t "$SVC_NAME" "Cannot confirm that $SVC_NAME stopped (status $pl_stop_status)!"
-	return 1
+	return "$pl_stop_status"
 }
 
 func_reload()
