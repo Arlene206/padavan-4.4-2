@@ -3427,7 +3427,7 @@ start_error = rwfs_optware_start.index("if (mountpoint_check_status != 0)", star
 start_return = rwfs_optware_start.index("return mountpoint_check_status;", start_error)
 start_mtd = rwfs_optware_start.index("mtd_rwfs = mtd_dev_idx", start_return)
 start_worker = rwfs_optware_start.index("rwfs_optware_start_worker()", start_mtd)
-require(rwfs_optware_start.index("if (!rwfs_mount_ready || rwfs_optware_start_pending)") < start_inspect and
+require(rwfs_optware_start.index("if (!rwfs_mount_ready || rwfs_optware_start_pending ||") < start_inspect and
         start_inspect < start_error < start_return < start_mtd < start_worker and
         "!check_if_dir_exist(MP_MTD_RWFS)" not in rwfs_optware_start and
         "refusing Optware startup" in rwfs_optware_start,
