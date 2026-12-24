@@ -3497,7 +3497,7 @@ checks = {
         "opened_identity->st_uid != geteuid()",
         "path_identity.st_dev != opened_identity->st_dev",
         "path_identity.st_ino != opened_identity->st_ino",
-        "errno = EPERM;",
+        "saved_error = EPERM;",
         "if (fchmod(fd, 0600) != 0 || ftruncate(fd, 0) != 0)",
         "ftruncate(fd, 0)",
         "skipd_remove_pidfile_if_same(path, opened_identity)",
