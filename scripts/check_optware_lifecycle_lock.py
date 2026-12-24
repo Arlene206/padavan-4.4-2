@@ -411,7 +411,7 @@ open_start = helper.index("_optware_lifecycle_lock_open()")
 open_end = helper.index("\n}\n\n# Managed Optware service hooks", open_start)
 open_policy = helper[open_start:open_end]
 inherited_start = helper.index("optware_lifecycle_lock_is_inherited()")
-inherited_end = helper.index("\n}\n\n_optware_lifecycle_lock_acquire()", inherited_start)
+inherited_end = helper.index("\n}\n\noptware_lifecycle_lock_acquire()", inherited_start)
 inherited_policy = helper[inherited_start:inherited_end]
 require("optware_lock_file=" + chr(36) + "{1:-/tmp/optware-lifecycle.lock}" in validation_policy,
         "Optware inherited lock validation must use the canonical lock path")

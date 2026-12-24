@@ -1,3 +1,9 @@
+## 2026-12-24 — Correct inherited-lock source checker function name
+
+- Process run 51688521807 on 99f627e passed the K95 dispatcher shell tests, then failed in the Python checker at inherited function extraction.
+- The checker expected _optware_lifecycle_lock_acquire(), but production exports optware_lifecycle_lock_acquire() without the leading underscore. Corrected that exact boundary; no shell source or test behavior changed.
+- Exact-head Process Actions must confirm the checker proceeds into the remaining Optware regression assertions.
+
 ## 2026-12-24 — Fix Optware checker opener boundary after service-hook comment
 
 - Exact Process run 51688201813 on 4c34e67 passed the K95 entrypoint dispatch and reload delivery regressions, then failed with ValueError while extracting _optware_lifecycle_lock_open().
