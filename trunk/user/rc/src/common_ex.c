@@ -1356,9 +1356,6 @@ rwfs_optware_group_presence(pid_t process_group, int *presence)
 	return errno ? errno : EIO;
 }
 
-/* Reap orphaned hooks after their worker exits. SIGCHLD is blocked by caller. */
-static int
-
 static void
 rwfs_optware_schedule_retry(void)
 {

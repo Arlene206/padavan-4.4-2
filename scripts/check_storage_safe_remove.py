@@ -3462,7 +3462,7 @@ require("rwfs_optware_group_presence(child, &group_presence)" in rwfs_optware_st
 
 # A group can survive its leader's waitpid reaping, and a recycled numeric
 # PGID must never authorize group-wide signals or group-wide child reaping.
-rwfs_optware_stop_compact = re.sub(r"\\s+", " ", rwfs_optware_stop)
+rwfs_optware_stop_compact = re.sub(r"\s+", " ", rwfs_optware_stop)
 group_signal_guard = "storage_optware_group_signal_allowed(worker_presence, group_presence)"
 term_signal = rwfs_optware_stop.index("kill(-child, SIGTERM)")
 kill_signal = rwfs_optware_stop.index("kill(-child, SIGKILL)")
