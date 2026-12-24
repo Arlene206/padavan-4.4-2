@@ -1103,7 +1103,10 @@ DNS_PDNSD_ENABLE=9
 expect_status 1 "unsupported DNS proxy backend rejected before launch" ss_dns_proxy_config_read
 # Firmware-update status must account for both proxy daemons and the watchdog.
 reset_proc_fixture
-rm -f "$PROCESS_STATE_DIR/pidof_unknown" "$PROCESS_STATE_DIR/pgrep_unknown"
+# Clear both mock DNS daemon state markers as well as their procfs entries;
+# the preceding dns2tcp stop test must not leak state into this aggregate check.
+rm -f "$PROCESS_STATE_DIR/pidof_unknown" "$PROCESS_STATE_DIR/pgrep_unknown" \
+    "$PROCESS_STATE_DIR/dnsproxy" "$PROCESS_STATE_DIR/dns2tcp"
 expect_status 1 "Shadowsocks process group confirmed absent" ss_service_presence
 
 : > "$PROCESS_STATE_DIR/ssr-redir"
