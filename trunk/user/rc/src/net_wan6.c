@@ -45,6 +45,7 @@
 #include "wan_ifname_policy.h"
 #include "wan6_sixrd_prefix_policy.h"
 #include "wan6_sixrd_option_policy.h"
+#include "wan6_sixrd_renew_policy.h"
 #include "wan6_dhcp_flags_policy.h"
 #include "dhcp6c_callback_generation_policy.h"
 #include "detached_daemon_start_policy.h"
@@ -893,68 +894,197 @@ wan6_publish_6rd_snapshot(const char *prefix, const char *addr6,
 	return status;
 }
 
-int
-store_ip6rd_from_dhcp_status(const char *env_value, const char *prefix)
+static int
+wan6_read_6rd_dhcp_config_snapshot(const char *prefix,
+				   char *addr6, size_t addr6_size,
+				   char *size4, size_t size4_size,
+				   char *relay4, size_t relay4_size)
+{
+	static const char *const suffixes[WAN6_6RD_SNAPSHOT_COUNT] = {
+		"addr6", "6rd_size", "6rd_relay"
+	};
+	char names[WAN6_6RD_SNAPSHOT_COUNT][64];
+	char *destinations[WAN6_6RD_SNAPSHOT_COUNT];
+	size_t destination_sizes[WAN6_6RD_SNAPSHOT_COUNT];
+	struct rc_wan_nvram_snapshot_field fields[WAN6_6RD_SNAPSHOT_COUNT];
+	struct nvram_transaction transaction;
+	unsigned int i;
+	int length;
+
+	if (!prefix || !prefix[0] || !addr6 || !addr6_size ||
+	    !size4 || !size4_size || !relay4 || !relay4_size)
+		return EINVAL;
+	addr6[0] = '\0';
+	size4[0] = '\0';
+	relay4[0] = '\0';
+	destinations[0] = addr6;
+	destinations[1] = size4;
+	destinations[2] = relay4;
+	destination_sizes[0] = addr6_size;
+	destination_sizes[1] = size4_size;
+	destination_sizes[2] = relay4_size;
+
+	for (i = 0; i < WAN6_6RD_SNAPSHOT_COUNT; ++i) {
+		length = snprintf(names[i], sizeof(names[i]), "%s%s",
+				  prefix, suffixes[i]);
+		if (length < 0)
+			return errno ? errno : EIO;
+		if ((size_t)length >= sizeof(names[i]))
+			return ENAMETOOLONG;
+		fields[i].param_name = names[i];
+		fields[i].destination = destinations[i];
+		fields[i].destination_size = destination_sizes[i];
+	}
+
+	return rc_wan_nvram_copy_snapshot(
+		fields, WAN6_6RD_SNAPSHOT_COUNT,
+		wan6_snapshot_transaction_begin, wan6_snapshot_transaction_get,
+		wan6_snapshot_transaction_end, &transaction);
+}
+
+static int
+wan6_parse_6rd_dhcp_option(const char *env_value,
+			   char *addr6, size_t addr6_size,
+			   char *size4, size_t size4_size,
+			   char *relay4, size_t relay4_size)
 {
 	int i, written;
 	long ipv4_mask_len, ipv6_prefix_len;
 	char ip6rd[WAN6_SIXRD_OPTION_VALUE_MAX];
-	char addr6[INET6_ADDRSTRLEN + 5];
-	char first_relay[WAN6_SIXRD_IPV4_TEXT_SIZE];
+	char ipv6_text[INET6_ADDRSTRLEN];
 	char *value, *values[3], *end;
 	struct in6_addr prefix6;
+
+	if (!env_value || !addr6 || !addr6_size ||
+	    !size4 || !size4_size || !relay4 || !relay4_size)
+		return EINVAL;
+	addr6[0] = '\0';
+	size4[0] = '\0';
+	relay4[0] = '\0';
+	if (strlen(env_value) >= sizeof(ip6rd))
+		return EOVERFLOW;
+
+	snprintf(ip6rd, sizeof(ip6rd), "%s", env_value);
+	value = ip6rd;
+	for (i = 0; i < 3; ++i) {
+		values[i] = strtok_r(i == 0 ? value : NULL,
+				    " \t\r\n", &value);
+		if (!values[i])
+			return EINVAL;
+	}
+	if (!wan6_sixrd_relay_list_first_valid(
+		    value, relay4, relay4_size, wan6_sixrd_ipv4_literal_is_valid))
+		return EINVAL;
+
+	for (end = values[0]; *end; ++end)
+		if (*end < '0' || *end > '9')
+			return EINVAL;
+	errno = 0;
+	ipv4_mask_len = strtol(values[0], &end, 10);
+	if (errno == ERANGE || *end || ipv4_mask_len < 0 ||
+	    ipv4_mask_len > 32)
+		return EINVAL;
+
+	for (end = values[1]; *end; ++end)
+		if (*end < '0' || *end > '9')
+			return EINVAL;
+	errno = 0;
+	ipv6_prefix_len = strtol(values[1], &end, 10);
+	if (errno == ERANGE || *end || ipv6_prefix_len < 0 ||
+	    ipv6_prefix_len > 128)
+		return EINVAL;
+	if (!wan6_sixrd_prefix_mapping_is_valid(
+		    (int)ipv4_mask_len, (int)ipv6_prefix_len))
+		return EINVAL;
+	if (inet_pton(AF_INET6, values[2], &prefix6) != 1 ||
+	    !wan6_sixrd_prefix_normalize_usable(
+		    &prefix6, (int)ipv6_prefix_len))
+		return EINVAL;
+	if (!inet_ntop(AF_INET6, &prefix6, ipv6_text, sizeof(ipv6_text)))
+		return errno ? errno : EIO;
+
+	written = snprintf(addr6, addr6_size, "%s/%ld",
+			   ipv6_text, ipv6_prefix_len);
+	if (written < 0)
+		return errno ? errno : EIO;
+	if ((size_t)written >= addr6_size)
+		return ENAMETOOLONG;
+	written = snprintf(size4, size4_size, "%ld", ipv4_mask_len);
+	if (written < 0)
+		return errno ? errno : EIO;
+	if ((size_t)written >= size4_size)
+		return ENAMETOOLONG;
+
+	return 0;
+}
+
+int
+wan6_sixrd_dhcp_option_changed_status(const char *env_value,
+				      const char *prefix, int *changed)
+{
+	char new_addr6[INET6_ADDRSTRLEN + 5];
+	char new_size4[16];
+	char new_relay4[WAN6_SIXRD_IPV4_TEXT_SIZE];
+	char old_addr6[INET6_ADDRSTRLEN + 5];
+	char old_size4[16];
+	char old_relay4[WAN6_SIXRD_IPV4_TEXT_SIZE];
+	int sixrd_dhcp_disabled = 0;
+	int status;
+
+	if (!changed || !prefix || !prefix[0])
+		return EINVAL;
+	*changed = 0;
+	/* The option is optional; an absent or malformed value preserves state. */
+	if (!env_value || !env_value[0])
+		return 0;
+
+	status = wan6_read_nvram_match_status(
+		"ip6_6rd_dhcp", "0", &sixrd_dhcp_disabled);
+	if (status != 0)
+		return status;
+	if (sixrd_dhcp_disabled)
+		return 0;
+
+	status = wan6_parse_6rd_dhcp_option(
+		env_value, new_addr6, sizeof(new_addr6),
+		new_size4, sizeof(new_size4),
+		new_relay4, sizeof(new_relay4));
+	if (status == EINVAL || status == EOVERFLOW)
+		return 0;
+	if (status != 0)
+		return status;
+
+	status = wan6_read_6rd_dhcp_config_snapshot(
+		prefix, old_addr6, sizeof(old_addr6),
+		old_size4, sizeof(old_size4),
+		old_relay4, sizeof(old_relay4));
+	if (status != 0)
+		return status;
+
+	return wan6_sixrd_dhcp_option_changed(
+		new_addr6, new_size4, new_relay4,
+		old_addr6, old_size4, old_relay4, changed);
+}
+
+int
+store_ip6rd_from_dhcp_status(const char *env_value, const char *prefix)
+{
+	char addr6[INET6_ADDRSTRLEN + 5];
+	char size4[16];
+	char relay4[WAN6_SIXRD_IPV4_TEXT_SIZE];
 	int sixrd_dhcp_disabled = 0;
 	int status, rollback_status = 0;
 
 	/* Malformed or absent optional options remain a no-op. */
 	if (!env_value || !prefix || !*prefix)
 		return 0;
-	if (strlen(env_value) >= sizeof(ip6rd))
+	status = wan6_parse_6rd_dhcp_option(
+		env_value, addr6, sizeof(addr6),
+		size4, sizeof(size4), relay4, sizeof(relay4));
+	if (status == EINVAL || status == EOVERFLOW)
 		return 0;
-
-	snprintf(ip6rd, sizeof(ip6rd), "%s", env_value);
-	value = ip6rd;
-	for (i = 0; i < 3; i++) {
-		values[i] = strtok_r(i == 0 ? value : NULL, " \t\r\n", &value);
-		if (!values[i])
-			return 0;
-	}
-	/*
-	 * RFC 5969 permits multiple border relays. This platform stores one
-	 * relay in NVRAM, so validate the full DHCP list and use its first entry.
-	 */
-	if (!wan6_sixrd_relay_list_first_valid(
-		    value, first_relay, sizeof(first_relay), wan6_sixrd_ipv4_literal_is_valid))
-		return 0;
-
-	for (end = values[0]; *end; end++)
-		if (*end < '0' || *end > '9')
-			return 0;
-	ipv4_mask_len = strtol(values[0], &end, 10);
-	if (*end || ipv4_mask_len < 0 || ipv4_mask_len > 32)
-		return 0;
-
-	for (end = values[1]; *end; end++)
-		if (*end < '0' || *end > '9')
-			return 0;
-	ipv6_prefix_len = strtol(values[1], &end, 10);
-	if (*end || ipv6_prefix_len < 0 || ipv6_prefix_len > 128)
-		return 0;
-
-	/*
-	 * Reject an impossible RFC 5969 mapping before publishing the DHCP
-	 * option tuple. Otherwise an invalid prefix poisons NVRAM and makes a
-	 * later WAN restart fail even though the previous 6rd tuple was usable.
-	 */
-	if (!wan6_sixrd_prefix_mapping_is_valid((int)ipv4_mask_len,
-					       (int)ipv6_prefix_len))
-		return 0;
-
-	if (inet_pton(AF_INET6, values[2], &prefix6) != 1)
-		return 0;
-	if (!wan6_sixrd_prefix_normalize_usable(
-		    &prefix6, (int)ipv6_prefix_len))
-		return 0;
+	if (status != 0)
+		return status;
 
 	status = wan6_read_nvram_match_status(
 		"ip6_6rd_dhcp", "0", &sixrd_dhcp_disabled);
@@ -968,20 +1098,8 @@ store_ip6rd_from_dhcp_status(const char *env_value, const char *prefix)
 	if (sixrd_dhcp_disabled)
 		return 0;
 
-	if (!inet_ntop(AF_INET6, &prefix6, addr6, sizeof(addr6)))
-		return errno ? errno : EINVAL;
-	{
-		size_t used = strlen(addr6);
-		size_t available = sizeof(addr6) - used;
-
-		written = snprintf(addr6 + used, available, "/%ld",
-				   ipv6_prefix_len);
-		if (written < 0 || (size_t)written >= available)
-			return ENAMETOOLONG;
-	}
-
 	status = wan6_publish_6rd_snapshot(
-		prefix, addr6, values[0], first_relay, &rollback_status);
+		prefix, addr6, size4, relay4, &rollback_status);
 	if (status != 0)
 		logmessage("WAN IPv6",
 			   "failed to publish DHCP 6rd configuration (status=%d, rollback=%d)",

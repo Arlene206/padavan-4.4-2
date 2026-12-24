@@ -430,6 +430,7 @@ int  store_wan_dns6(char *dns6_new);
 int reset_wan6_vars(void);
 int reset_wan6_vars_status(void);
 int store_ip6rd_from_dhcp_status(const char *env_value, const char *prefix);
+int wan6_sixrd_dhcp_option_changed_status(const char *env_value, const char *prefix, int *changed);
 void store_ip6rd_from_dhcp(const char *env_value, const char *prefix);
 int get_wan_addr6_host_status(char *p_addr6s, const char **p_host);
 char *get_wan_addr6_host(char *p_addr6s);

@@ -10721,6 +10721,28 @@ udhcpc_renew(char *wan_ifname)
 		return udhcpc_bound(wan_ifname, 1);
 	}
 
+#if defined (USE_IPV6)
+	{
+		int sixrd_changed = 0;
+
+		value = getenv("ip6rd");
+		nvram_status = wan6_sixrd_dhcp_option_changed_status(
+			value, prefix, &sixrd_changed);
+		if (nvram_status != 0) {
+			logmessage(log_prefix,
+				   "cannot compare DHCP 6rd renewal configuration on %s (status=%d)",
+				   wan_ifname, nvram_status);
+			return nvram_status;
+		}
+		if (sixrd_changed) {
+			logmessage(log_prefix,
+				   "DHCP 6rd configuration changed on %s; reapplying lease and WAN IPv6 state",
+				   wan_ifname);
+			return udhcpc_bound(wan_ifname, 1);
+		}
+	}
+#endif
+
 	value = getenv("subnet");
 	if (dhcp_lease_required_option_is_missing_or_changed(
 		previous_state.netmask, value ? trim_r(value) : NULL))
