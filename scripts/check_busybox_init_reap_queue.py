@@ -314,7 +314,7 @@ flush = section(
     "static void check_delayed_wait_signals(void);",
 )
 assert SOURCE.index("static void pause_and_low_level_reboot(unsigned magic) NORETURN;") < SOURCE.index(
-    "static void flush_pending_reaped_children(void)\\n{"
+    "static void flush_pending_reaped_children(void)\n{"
 )
 assert "sigemptyset(&tstp_set) != 0" in flush
 assert "sigaddset(&tstp_set, SIGTSTP) != 0" in flush

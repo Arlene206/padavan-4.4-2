@@ -2,7 +2,7 @@
 
 - `flush_pending_reaped_children()` previously ignored an invalid `init_reap_queue_drain()` result and ignored failure to restore the `SIGTSTP` mask. The first case could leave stale child PIDs unreconciled before a later fork; either case could let PID 1 continue with an invalid signal/reap boundary.
 - Treat signal-set construction, mask block/restore and corrupt queue count as fatal PID 1 state errors, using the existing low-level reboot path. The existing queue unit test already proves corrupt counts are rejected without clearing the queue; the production source contract now pins every fatal branch and its ordering.
-- Exact-SHA BusyBox init regression, Process inventory, AI handoff and any triggered firmware Build/TRX/artifact validation are pending. No firmware L3 or physical-router L4 result is claimed.
+- Exact SHA `2cadd8b1cb4d52aaa5e4bae5bdf148f48d05c4eb`: all six C/ASan/UBSan test steps passed; the production source checker then failed before evaluating assertions because its function-boundary string contained a double-escaped newline. The next atomic checker fix removes that over-escaping. Process inventory and AI handoff were still running and XY-C1 was queued at last inspection; no firmware L3 or physical-router L4 result is claimed.
 
 ---
 
