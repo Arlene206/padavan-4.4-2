@@ -846,7 +846,8 @@ rpl2tp_start = compact(body(PPP_SOURCE, "start_rpl2tp(int unit)"))
 assert 'status = eval("/usr/sbin/l2tp-control", "start-session 0.0.0.0");' in rpl2tp_start
 assert "if (status != 0)" in rpl2tp_start
 ppp_launch = compact(body(PPP_SOURCE, "launch_wan_pppd_locked(int unit, int wan_proto,"))
-assert 'launch_status = eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked");' in ppp_launch
+assert 'launch_status = eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", callback_generation_text);' in ppp_launch
+assert 'fprintf(fp, "ipparam %s\\n", callback_generation_text)' in ppp_launch
 assert "if (launch_status != 0)" in ppp_launch
 
 route_flush = compact(body(NET_SOURCE, "clear_if_route4(char *ifname)"))
