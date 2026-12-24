@@ -29,6 +29,8 @@ assert "!WIFEXITED(*status) || WEXITSTATUS(*status) != 0" in policy
 assert "libebtc.o: libebtc.c include/ebtables_u.h ebtables_wait_policy.h" in makefile
 assert "useful_functions.c ebtables_wait_policy.h" in makefile
 assert "$(filter %.c,$^)" in makefile
+assert "Build the packaged static ebtables executable" in (ROOT / ".github/workflows/ebtables-modprobe-wait.yml").read_text(encoding="utf-8")
+assert "make -C trunk/user/ebtables/ebtables-2.0.10-4 static" in (ROOT / ".github/workflows/ebtables-modprobe-wait.yml").read_text(encoding="utf-8")
 
 for marker in (
     "test_exact_child_success",

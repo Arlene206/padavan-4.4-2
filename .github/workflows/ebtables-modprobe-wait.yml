@@ -40,5 +40,11 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
         run: "$RUNNER_TEMP/ebtables-wait-policy"
+      - name: Build the packaged static ebtables executable
+        run: |
+          make -C trunk/user/ebtables/ebtables-2.0.10-4 clean
+          make -C trunk/user/ebtables/ebtables-2.0.10-4 static
+          test -x trunk/user/ebtables/ebtables-2.0.10-4/static
+          trunk/user/ebtables/ebtables-2.0.10-4/static --version
       - name: Verify production modprobe integration
         run: python3 scripts/check_ebtables_modprobe_wait.py
