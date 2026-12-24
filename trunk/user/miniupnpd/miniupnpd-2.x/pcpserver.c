@@ -1077,6 +1077,10 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 		goto install_mapping;
 	}
 
+	/* The enumeration's -1 is an end-of-table sentinel, not a redirect
+	 * lookup result. Reset it before the port-candidate do/while loop. */
+	r = 0;
+
 	if (miniupnpd_lease_expiry_now(pcp_msg_info->lifetime, &timestamp) != 0) {
 		syslog(LOG_ERR, "PCP MAP: could not calculate lease expiry: %m");
 		return PCP_ERR_NO_RESOURCES;

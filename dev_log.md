@@ -1,3 +1,12 @@
+## 2026-12-23 — Reset PCP MAP loop state after mapping-table enumeration
+
+- Exact-SHA Actions for `69d45cade295aa14ece31bae38b7877a755c061f` passed the static-mapping and same-nonce refresh cases but both the configuration and nft callback workflows then failed `test_occupied_socket_scans_next_port_without_pfailure`.
+- Root cause: `CreatePCPMap_NAT()` stores the mapping-enumeration end sentinel (`r == -1`) in the same variable used by the later `do/while (r == 0)` external-port selection loop. When the first socket probe finds an occupied port, `continue` reaches the loop condition and prematurely exits instead of probing the next candidate. This can lead to installing a mapping on an occupied port.
+- Reset `r = 0` after a successful end-of-table miss and before entering the port-candidate loop. The existing sanitizer regression drives an empty mapping-table enumeration, an occupied first socket port, and a free next port.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Correct PCP MAP refresh scan-call expectations
 
 - The first exact-SHA retry after fixing the static-mapping assertion passed that case, then exposed the same incorrect expectation in the two same-nonce refresh tests.
