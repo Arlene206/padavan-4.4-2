@@ -21,6 +21,9 @@ busybox_config = (root / "trunk/configs/boards/busybox.config").read_text(
 start = source.index("aria_process_identity_matches()")
 end = source.index("\n}\n\naria_process_state_once", start)
 identity = source[start:end]
+proc_stat_start = source.index("aria_proc_stat()")
+proc_stat_end = source.index("\\n}\\n\\n# Accept the installed executable", proc_stat_start)
+proc_stat = source[proc_stat_start:proc_stat_end]
 state_start = source.index("aria_process_state_once()")
 state_end = source.index("\n}\n\naria_process_state()", state_start)
 process_scan = source[state_start:state_end]
@@ -65,10 +68,12 @@ assert "od -A n -v -t x1" not in cmdline_reader
 assert "firmware config ships hexdump but deliberately omits the separate od applet." in source
 assert "hexdump()" in test
 assert "Aria2 process identity uses firmware-enabled hexdump applet: PASS" in test
+assert "Aria2 zero process start-time fails closed without signalling: PASS" in test
 assert 'aria_exe_identity_path=$(readlink "$aria_exe_identity_root/$aria_exe_identity_pid/exe" 2>/dev/null)' in source
 assert "2=unreadable procfs or changed PID generation, 3=definite nonmatching image" in source
 assert "return 3" in identity
 assert '[ "$aria_stat_start_time" = "$aria_identity_initial_start_time" ] || return 2' in identity
+assert 'case "$aria_stat_start_time" in *[!0]*) ;; *) return 2 ;; esac' in proc_stat
 assert "aria_process_candidates=" in process_scan
 assert 'for aria_scan_entry in $aria_process_candidates; do' in process_scan
 assert 'aria_process_identity_matches "$aria_scan_pid" "$aria_scan_start"' in process_scan

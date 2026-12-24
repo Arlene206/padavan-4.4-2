@@ -1,3 +1,12 @@
+## 2026-12-24 — Reject zero start-time tokens in Aria2 private procfs reader
+
+- `aria_proc_stat()` validated `/proc/PID/stat` field 22 as decimal but accepted an all-zero value. Aria2's PID-scoped identity and stop snapshot use this private parser, so the shared process inventory hardening did not protect this caller.
+- Reject start-time strings without a nonzero digit as UNKNOWN. Add parser, full inventory, status, and stop regressions; the stop call must return UNKNOWN and leave the mock signal log empty.
+- Extend `scripts/check_aria2_process_identity.py` to enforce both the parser guard and regression marker. The dedicated Aria2 workflow watches the source, test, and checker.
+- Parent main `842468b569fae1b93174b63c293cb4083e8b7c05`; source-level identity hardening only, no router-hardware validation claim.
+
+---
+
 ## 2026-12-24 — Keep mock PID 1 stat fixtures valid after zero-generation checks
 
 - The exact-SHA shared process lifecycle run for `f3438936235b18e7c2c871e49f99e958aab2711f` passed the new SmartDNS zero-generation regression but failed the shared shell process test at its first confirmed-ABSENT assertion.

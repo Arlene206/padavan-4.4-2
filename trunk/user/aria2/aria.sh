@@ -61,6 +61,7 @@ aria_proc_stat()
 		*) return 2 ;;
 	esac
 	case "$aria_stat_start_time" in ''|*[!0-9]*) return 2 ;; esac
+	case "$aria_stat_start_time" in *[!0]*) ;; *) return 2 ;; esac
 	case "$aria_stat_state" in Z|X|x) return 1 ;; esac
 	return 0
 }
