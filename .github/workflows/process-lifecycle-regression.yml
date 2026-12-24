@@ -1187,8 +1187,8 @@ jobs:
           assert "process_pidfile_missing_snapshot_result(" in pidfile_header
           identity = pidfile[pidfile.index("process_pidfile_read_identity("):]
           scan = identity.index("state = process_inventory_scan(process_name, &snapshot);")
-          recheck = identity.index("process_pidfile_read(\\n\\t\\t\\t\\tpath, &pid, &start_time);", scan)
-          decision = identity.index("process_pidfile_missing_snapshot_result(", scan)
+          recheck = identity.index("recheck_result = process_pidfile_read(", scan)
+          decision = identity.index("state = process_pidfile_missing_snapshot_result(", recheck)
           assert scan < recheck < decision
           assert "inventory_state == PROCESS_PRESENCE_RUNNING" in pidfile_header
           assert "inventory_state == PROCESS_PRESENCE_UNKNOWN" in pidfile_header
