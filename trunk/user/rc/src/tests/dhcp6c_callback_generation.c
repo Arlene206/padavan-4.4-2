@@ -713,9 +713,9 @@ test_unlink_failure_retains_lock_against_waiting_callbacks(void)
 	char path[] = "/tmp/dhcp6c-callback-lock-retained-XXXXXX";
 	char lock_path[512];
 	struct flock file_lock;
-	unsigned long generation;
+	unsigned long generation, reused_generation;
 	pid_t child;
-	int fd, retain_lock, path_length, child_status;
+	int fd, reused_fd, retain_lock, path_length, child_status;
 
 	callback_test_create_state_file(path, "31\n");
 	fd = dhcp6c_callback_session_lock(path, &generation, 0);
@@ -728,6 +728,17 @@ test_unlink_failure_retains_lock_against_waiting_callbacks(void)
 	assert(errno == ENOSPC);
 	assert(retain_lock == 1);
 	assert(access(path, F_OK) == 0);
+
+	/*
+	 * The actual owner-lock policy must reuse this descriptor, not open a
+	 * second descriptor for the same inode and accidentally drop the lock.
+	 */
+	reused_generation = 0UL;
+	reused_fd = dhcp6c_callback_session_owner_lock_with(
+		fd, generation, 1, path, &reused_generation, 1,
+		dhcp6c_callback_session_lock);
+	assert(reused_fd == fd);
+	assert(reused_generation == generation);
 
 	path_length = snprintf(lock_path, sizeof(lock_path), "%s.lock", path);
 	assert(path_length > 0 && (size_t)path_length < sizeof(lock_path));
