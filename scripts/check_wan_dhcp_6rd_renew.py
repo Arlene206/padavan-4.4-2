@@ -56,6 +56,14 @@ assert "wan6_snapshot_transaction_begin" in snapshot
 assert "wan6_snapshot_transaction_get" in snapshot
 assert "wan6_snapshot_transaction_end" in snapshot
 assert "wan6_sixrd_dhcp_option_changed(" in wan6
+compare = function_body(
+    wan6,
+    "wan6_sixrd_dhcp_option_changed_status(",
+    "int\nstore_ip6rd_from_dhcp_status(",
+)
+assert compare.index("wan6_parse_6rd_dhcp_option(") < compare.index(
+    "wan6_read_nvram_match_status("
+)
 assert "wan6_sixrd_dhcp_option_changed_status" in header
 
 for name in (

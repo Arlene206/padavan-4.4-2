@@ -1038,13 +1038,6 @@ wan6_sixrd_dhcp_option_changed_status(const char *env_value,
 	if (!env_value || !env_value[0])
 		return 0;
 
-	status = wan6_read_nvram_match_status(
-		"ip6_6rd_dhcp", "0", &sixrd_dhcp_disabled);
-	if (status != 0)
-		return status;
-	if (sixrd_dhcp_disabled)
-		return 0;
-
 	status = wan6_parse_6rd_dhcp_option(
 		env_value, new_addr6, sizeof(new_addr6),
 		new_size4, sizeof(new_size4),
@@ -1053,6 +1046,13 @@ wan6_sixrd_dhcp_option_changed_status(const char *env_value,
 		return 0;
 	if (status != 0)
 		return status;
+
+	status = wan6_read_nvram_match_status(
+		"ip6_6rd_dhcp", "0", &sixrd_dhcp_disabled);
+	if (status != 0)
+		return status;
+	if (sixrd_dhcp_disabled)
+		return 0;
 
 	status = wan6_read_6rd_dhcp_config_snapshot(
 		prefix, old_addr6, sizeof(old_addr6),

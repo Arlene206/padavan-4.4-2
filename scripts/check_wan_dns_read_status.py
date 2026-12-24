@@ -1245,7 +1245,25 @@ assert "nvram_match(" not in sixrd_body
 assert "wan6_read_nvram_match_status(" in sixrd_body
 assert '"ip6_6rd_dhcp", "0", &sixrd_dhcp_disabled' in sixrd_body
 assert sixrd_body.index("if (!env_value || !prefix || !*prefix)") < sixrd_body.index("wan6_read_nvram_match_status(")
-assert sixrd_body.index("if (inet_pton(AF_INET6") < sixrd_body.index("wan6_read_nvram_match_status(")
+sixrd_parse_start = duid_source.index("static int\nwan6_parse_6rd_dhcp_option(")
+sixrd_parse_end = duid_source.index(
+    "\nint\nwan6_sixrd_dhcp_option_changed_status(", sixrd_parse_start
+)
+sixrd_parse_body = duid_source[sixrd_parse_start:sixrd_parse_end]
+assert sixrd_body.index("wan6_parse_6rd_dhcp_option(") < sixrd_body.index(
+    "wan6_read_nvram_match_status("
+)
+assert sixrd_parse_body.index("if (inet_pton(AF_INET6") < sixrd_parse_body.index(
+    "wan6_sixrd_relay_list_first_valid("
+)
+compare_start = duid_source.index("wan6_sixrd_dhcp_option_changed_status(")
+compare_end = duid_source.index(
+    "\nint\nstore_ip6rd_from_dhcp_status(", compare_start
+)
+compare_body = duid_source[compare_start:compare_end]
+assert compare_body.index("wan6_parse_6rd_dhcp_option(") < compare_body.index(
+    "wan6_read_nvram_match_status("
+)
 assert sixrd_body.index("if (status != 0)") < sixrd_body.index("wan6_publish_6rd_snapshot(")
 assert sixrd_body.index("if (sixrd_dhcp_disabled)") < sixrd_body.index("wan6_publish_6rd_snapshot(")
 nvram_test_source = open("trunk/user/rc/src/tests/wan_nvram_status_policy.c", encoding="utf-8").read()
