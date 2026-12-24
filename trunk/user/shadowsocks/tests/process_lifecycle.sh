@@ -903,6 +903,14 @@ reset_proc_fixture
 	command() { return 127; }
 	ss_start_chinadns_daemon "223.5.5.5" "" ||
 		fail "ChinaDNS-ng launch required optional command builtin"
+	# run_bin returns as soon as procfs identity is visible. Reap its short-lived
+	# mock child before later tests can clear procfs while staging is in progress.
+	if wait; then
+		:
+	else
+		wait_status=$?
+		fail "ChinaDNS-ng mock failed after readiness (status=$wait_status)"
+	fi
 )
 [ -f "$PROCESS_STATE_DIR/chinadns-ng" ] || fail "ChinaDNS-ng child was not observed"
 [ "$(wc -l < "$PROCESS_STATE_DIR/chinadns_launches")" -eq 1 ] || fail "ChinaDNS-ng was not launched exactly once"
@@ -913,9 +921,23 @@ rm -f "$PROCESS_STATE_DIR/chinadns-ng" "$PROCESS_STATE_DIR/chinadns-ng.pids"
 rm -rf "$SS_PROC_ROOT/4247"
 CHINADNS_START_MODE=fail
 expect_status 1 "ChinaDNS-ng immediate child exit" ss_start_chinadns_daemon "223.5.5.5" ""
+if wait; then
+	fail "ChinaDNS-ng failed-start mock unexpectedly exited successfully"
+else
+	wait_status=$?
+	[ "$wait_status" -eq 19 ] || fail "ChinaDNS-ng failed-start child status=$wait_status expected=19"
+fi
 [ ! -f "$PROCESS_STATE_DIR/chinadns-ng" ] || fail "failed ChinaDNS-ng child was reported as running"
 CHINADNS_START_MODE=unknown
 expect_status 2 "ChinaDNS-ng UNKNOWN startup inventory" ss_start_chinadns_daemon "223.5.5.5" ""
+# UNKNOWN is the inventory result, but the launched mock still owns its
+# procfs staging path until it finishes publishing and exits.
+if wait; then
+	:
+else
+	wait_status=$?
+	fail "ChinaDNS-ng UNKNOWN mock failed (status=$wait_status)"
+fi
 rm -f "$PROCESS_STATE_DIR/pidof_unknown" "$PROCESS_STATE_DIR/chinadns-ng" "$PROCESS_STATE_DIR/chinadns-ng.pids"
 
 # dnsmasq config is staged, validated and atomically published before service restart.
