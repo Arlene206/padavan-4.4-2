@@ -40,6 +40,13 @@ jobs:
 
           source = Path("trunk/user/rc/src/services_ex.c").read_text()
 
+          interface_policy_include = '#include "miniupnpd_lan_interface_policy.h"'
+          samba_guard = "#if defined(APP_SMBD) || defined(APP_NMBD)"
+          assert source.count(interface_policy_include) == 1
+          assert source.index(interface_policy_include) < source.index(samba_guard), (
+              "MiniUPnP LAN readiness policy must be visible in RC builds without Samba"
+          )
+
           def function_body(text, marker):
               start = text.index(marker)
               brace = text.index("{", start)

@@ -66,6 +66,7 @@
 #include "miniupnpd_firewall_restart_policy.h"
 #include "miniupnpd_presentation_url.h"
 #include "miniupnpd_lifecycle_lock.h"
+#include "miniupnpd_lan_interface_policy.h"
 #include "wan_ifname_policy.h"
 #include "miniupnpd_wanif_change_policy.h"
 #include "service_wait_policy.h"
@@ -79,7 +80,6 @@
 #include "samba_config_transaction.h"
 #include "samba_config_mode_policy.h"
 #include "wan_nvram_status_policy.h"
-#include "miniupnpd_lan_interface_policy.h"
 #include <arpa/inet.h>
 #include <net/if.h>
 #include <netinet/in.h>

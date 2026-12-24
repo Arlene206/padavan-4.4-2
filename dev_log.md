@@ -1,3 +1,10 @@
+## 2026-12-24 — Fix MiniUPnP LAN readiness policy include scope for non-Samba boards
+
+- Historical DBDC exact push run `51681335547` on `a668d9e4e6462fb3522d76f75ef47e0a397eeeb1` passed JCG-836PRO but failed JCG-Q10Pro during RC compilation. The causal errors were undefined `miniupnpd_lan_interface_status` and readiness constants in `services_ex.c`.
+- The MiniUPnP readiness helpers are used by unconditional RC code, but their header was inside the Samba-only `APP_SMBD || APP_NMBD` include guard. Moved it into the unconditional include list; Samba-specific includes remain conditional.
+- Added a workflow source-contract check requiring exactly one policy include before the Samba guard. Expanded Wireless DBDC push/PR path filters to include both `services_ex.c` and `miniupnpd_lan_interface_policy.h`, so shared RC compile changes get production matrix coverage.
+- Root cause and path symmetry checked against live source. No local host compile, MIPS build, TRX inspection, or hardware test was performed; validate only from exact-head Actions after publishing.
+
 ## 2026-12-24 — Close the direct K95 versus Optware unmount race
 
 - The call graph proved the previously open hypothesis: global teardown held fd 9, but the shared service dispatcher always closed it before executing hooks; the K95 Aria2/Transmission wrappers serialized only on per-daemon fd 8. A manual K95 start could enter after the teardown stop pass and race the later swapoff/unmount.
