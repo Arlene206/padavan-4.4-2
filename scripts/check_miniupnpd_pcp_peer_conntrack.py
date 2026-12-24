@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
 PCP = (BASE / "pcpserver.c").read_text()
 ENDPOINT_POLICY = (BASE / "pcp_peer_endpoint_policy.h").read_text()
+RULE_POLICY = (BASE / "miniupnpd_peer_rule_policy.h").read_text()
 ENDPOINT_TEST = (BASE / "tests/pcp_peer_endpoint_policy_test.c").read_text()
 
 
@@ -182,7 +183,8 @@ assert ENDPOINT_POLICY.count("if (translated_port == 0)") == 2
 assert "source4->sin_addr.s_addr == INADDR_ANY" in ENDPOINT_POLICY
 assert "IN6_IS_ADDR_UNSPECIFIED(&source6->sin6_addr)" in ENDPOINT_POLICY
 assert "miniupnpd_pcp_peer_ipv4_address_is_usable" in ENDPOINT_POLICY
-assert "(host_address & 0xff000000U) == 0x7f000000U" in ENDPOINT_POLICY
+assert "miniupnpd_peer_rule_ipv4_address_is_usable(address)" in ENDPOINT_POLICY
+assert "(host_address & 0xff000000U) == 0x7f000000U" in RULE_POLICY
 assert "IN_MULTICAST(host_address)" in ENDPOINT_POLICY
 assert "INADDR_BROADCAST" in ENDPOINT_POLICY
 assert "test_pcp_peer_ipv4_remote_address_validation" in ENDPOINT_TEST
