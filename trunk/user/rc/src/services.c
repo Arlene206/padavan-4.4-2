@@ -836,7 +836,7 @@ start_crond_enabled_unlocked(int timezone_prepared)
 		NULL,			/* -d8 */
 		NULL
 	};
-	int launch_status, attempt, status, scan_error, preflight_status, launch_errno;
+	int launch_status, attempt, scan_error, preflight_status, launch_errno;
 	enum process_presence presence;
 	enum crond_start_probe_decision probe_decision;
 
