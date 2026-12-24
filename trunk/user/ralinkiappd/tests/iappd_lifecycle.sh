@@ -494,6 +494,26 @@ rc=$(capture_status run start); status "$rc" 2
 ! grep -q "^signal " "$COMMAND_LOG" || fail "signalled after mismatched PID recheck"
 unset IAPPD_TEST_INVALID_PID_DURING_EXE_LOOKUP
 
+# Stop must not signal when the post-executable stat reread is malformed.
+reset
+mark_running
+IAPPD_TEST_INVALID_STATE_DURING_EXE_LOOKUP=1
+export IAPPD_TEST_INVALID_STATE_DURING_EXE_LOOKUP
+rc=$(capture_status run stop); status "$rc" 2
+[ -e "$IAPPD_TEST_INVALID_STATE_TRIGGERED" ] || fail "stop invalid-state recheck injection did not run"
+! grep -q "^signal " "$COMMAND_LOG" || fail "stop signalled after malformed state recheck"
+unset IAPPD_TEST_INVALID_STATE_DURING_EXE_LOOKUP
+
+# Stop must also refuse a process whose stat PID changes during identity lookup.
+reset
+mark_running
+IAPPD_TEST_INVALID_PID_DURING_EXE_LOOKUP=1
+export IAPPD_TEST_INVALID_PID_DURING_EXE_LOOKUP
+rc=$(capture_status run stop); status "$rc" 2
+[ -e "$IAPPD_TEST_INVALID_PID_TRIGGERED" ] || fail "stop mismatched-PID recheck injection did not run"
+! grep -q "^signal " "$COMMAND_LOG" || fail "stop signalled after mismatched PID recheck"
+unset IAPPD_TEST_INVALID_PID_DURING_EXE_LOOKUP
+
 # Zombies are not live service instances and must not suppress a fresh launch.
 reset
 mkdir -p "$PROC_ROOT/123"

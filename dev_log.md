@@ -1,3 +1,10 @@
+## 2026-12-24 — Cover IAPP stop-side malformed identity rechecks
+
+- Extend the Ralink IAPP regression beyond startup classification: mutate the stat state token or PID prefix from the readlink hook during a stop operation, then require UNKNOWN and verify that no signal command is emitted. This exercises the fail-closed stop path directly rather than relying only on its shared identity helper's startup caller.
+- Parent main `98fd44280c1b5a3ea3330cd55ce3e54d85c0ec05`; rerun the dedicated IAPP lifecycle workflow and full process-lifecycle regression on the exact commit.
+
+---
+
 ## 2026-12-24 — Reject malformed Ralink IAPP procfs identities
 
 - The focused LPRng child-reap review found no equivalent PID-keyed registry defect: reaped worker ownership is detached from `lptstatus` and its start-time token is cleared before SIGUSR2 is restored or post-reap status work begins. The separate LPRng child list stores PID plus `/proc` start-time generations, and its count/termination paths revalidate each generation before acting; PID reuse does not make an old record authorize a replacement process. No LPRng source patch was justified.
