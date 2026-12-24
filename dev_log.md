@@ -1,3 +1,11 @@
+## 2026-12-24 — Keep pkill zero-generation assertions isolated
+
+- The first exact-SHA BusyBox run compiled both policy tests cleanly and passed the generic procps test, but the pkill unit test failed because its new zero-record rejection assertion overwrote the shared `start_time` output before the existing valid-record assertion checked 98765.
+- Move the zero-record case after all assertions for the valid sample. Production guards are unchanged; rerun the exact-SHA BusyBox procps regression before accepting the fix.
+- Parent main: `184696d867e50b8e619e486ccded69350dcb05b0`.
+
+---
+
 ## 2026-12-24 — Reject zero generations in BusyBox signal identity readers
 
 - BusyBox's generic field-22 parser accepted zero and its strict `procps_read_pid_start_time()` API forwarded that value to start-stop-daemon and PID-generation signal revalidation. The custom pkill stat identity parser also accepted zero before its multi-sample command/PID checks.

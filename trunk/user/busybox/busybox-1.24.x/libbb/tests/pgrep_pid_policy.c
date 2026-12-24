@@ -112,15 +112,16 @@ static void test_stat_identity_parser(void)
 					 &start_time) == 0);
 	assert(strcmp(comm, "worker ) child") == 0);
 
+	assert(ppid == 11);
+	assert(sid == 33);
+	assert(start_time == 98765UL);
+	assert(errno == 0);
+
 	/* pkill must reject a token the generic process listing parser can decode. */
 	assert(pgrep_stat_identity_parse(zero_record, strlen(zero_record), 123,
 					 comm, sizeof(comm), &ppid, &sid,
 					 &start_time) == -1);
 	assert(errno == EPROTO);
-	assert(ppid == 11);
-	assert(sid == 33);
-	assert(start_time == 98765UL);
-	assert(errno == 0);
 
 	assert(pgrep_stat_identity_parse(record, strlen(record), 124,
 					 comm, sizeof(comm), &ppid, &sid,
