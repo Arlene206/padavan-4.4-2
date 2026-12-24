@@ -2702,9 +2702,9 @@ jobs:
                   command = "eval" if stop_name in ("stop_aria", "stop_torrent", "stop_itunes") else "kill_services"
                   locked_compact = "".join(locked_body.split())
                   command_errno_capture = (
-    "command_errno=errno;" if presence_query == "is_itunes_run" else
-    "command_errno=rc_service_stop_failure_errno(command_status,errno);"
-)
+                      "command_errno=errno;" if stop_name == "stop_itunes" else
+                      "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+                  )
                   final_state_capture = "final_state=" + running_check + "();"
                   probe_errno_capture = "probe_errno=errno;"
                   final_check = "storage_service_stop_complete(command_status,final_state)"
@@ -3338,7 +3338,10 @@ jobs:
                   }[stop_name]
                   command = "eval" if stop_name in ("stop_aria", "stop_torrent", "stop_itunes") else "kill_services"
                   locked_compact = "".join(locked_body.split())
-                  command_errno_capture = "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+                  command_errno_capture = (
+                      "command_errno=errno;" if stop_name == "stop_itunes" else
+                      "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+                  )
                   final_state_capture = "final_state=" + running_check + "();"
                   probe_errno_capture = "probe_errno=errno;"
                   final_check = "storage_service_stop_complete(command_status,final_state)"
@@ -3639,7 +3642,10 @@ jobs:
 
               locked_body = function_body(storage, locked_signature)
               compact_locked = "".join(locked_body.split())
-              command_errno_capture = "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+              command_errno_capture = (
+                  "command_errno=errno;" if presence_query == "is_itunes_run" else
+                  "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+              )
               final_state_capture = "final_state=" + presence_query + "();"
               probe_errno_capture = "probe_errno=errno;"
               final_check = "storage_service_stop_complete(command_status,final_state)"
