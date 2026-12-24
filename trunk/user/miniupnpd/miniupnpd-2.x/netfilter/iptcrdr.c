@@ -665,29 +665,28 @@ get_peer_rule_by_index(int index,
 #endif
 		while (e != NULL) {
 			/*
-			 * The postrouting chain can also contain unrelated rules (for
-			 * example port-triggering MASQUERADE). Validate all offsets and
-			 * the target/match shape before interpreting a row as PCP PEER.
+			 * upnp-post is shared with other helpers. Accept only exact
+			 * IPv4 PCP PEER tuples; all other rules are skipped, not indexed.
+			 * Exact masks are required because delete_peer_redirect_rule_ex()
+			 * uses the same tuple shape during expiry and startup cleanup.
 			 */
 			if (e->target_offset < sizeof(*e) ||
 			    e->target_offset > e->next_offset ||
-			    e->target_offset - sizeof(*e) <
-				    IPT_ALIGN(sizeof(struct ipt_entry_match)) ||
 			    e->next_offset - e->target_offset <
-				    IPT_ALIGN(sizeof(struct ipt_entry_target)))
+				    sizeof(struct ipt_entry_target))
 				goto next_entry;
 			match = (const struct ipt_entry_match *)&e->elems;
-			if (match->u.match_size <
-				    IPT_ALIGN(sizeof(struct ipt_entry_match)) ||
-			    match->u.match_size >
+			if (match->u.user.match_size <
+				    sizeof(struct ipt_entry_match) ||
+			    match->u.user.match_size >
 				    e->target_offset - sizeof(*e))
 				goto next_entry;
 			target = (const struct ipt_entry_target *)
 				((const char *)e + e->target_offset);
-			if (target->u.target_size <
-				    IPT_ALIGN(sizeof(struct ipt_entry_target)) +
-				    IPT_ALIGN(sizeof(struct ip_nat_multi_range)) ||
-			    target->u.target_size >
+			if (target->u.user.target_size <
+				    sizeof(struct ipt_entry_target) +
+				    sizeof(struct ip_nat_multi_range) ||
+			    target->u.user.target_size >
 				    e->next_offset - e->target_offset ||
 			    strncmp(target->u.user.name, "SNAT",
 				    IPT_FUNCTION_MAXNAMELEN) != 0)
@@ -695,10 +694,8 @@ get_peer_rule_by_index(int index,
 			if ((e->ip.proto != IPPROTO_TCP &&
 			     e->ip.proto != IPPROTO_UDP) ||
 			    e->ip.flags != 0 || e->ip.invflags != 0 ||
-			    (e->ip.smsk.s_addr != 0 &&
-			     e->ip.smsk.s_addr != INADDR_NONE) ||
-			    (e->ip.dmsk.s_addr != 0 &&
-			     e->ip.dmsk.s_addr != INADDR_NONE))
+			    e->ip.smsk.s_addr != INADDR_NONE ||
+			    e->ip.dmsk.s_addr != INADDR_NONE)
 				goto next_entry;
 
 			mr = (const struct ip_nat_multi_range *)&target->data[0];
@@ -710,9 +707,9 @@ get_peer_rule_by_index(int index,
 				const struct ipt_tcp *info;
 				if (strncmp(match->u.user.name, "tcp",
 					    IPT_FUNCTION_MAXNAMELEN) != 0 ||
-				    match->u.match_size <
-					    IPT_ALIGN(sizeof(struct ipt_entry_match)) +
-					    IPT_ALIGN(sizeof(struct ipt_tcp)))
+				    match->u.user.match_size <
+					    sizeof(struct ipt_entry_match) +
+					    sizeof(struct ipt_tcp))
 					goto next_entry;
 				info = (const struct ipt_tcp *)match->data;
 				peer_internal_port = info->spts[0];
@@ -727,9 +724,9 @@ get_peer_rule_by_index(int index,
 				const struct ipt_udp *info;
 				if (strncmp(match->u.user.name, "udp",
 					    IPT_FUNCTION_MAXNAMELEN) != 0 ||
-				    match->u.match_size <
-					    IPT_ALIGN(sizeof(struct ipt_entry_match)) +
-					    IPT_ALIGN(sizeof(struct ipt_udp)))
+				    match->u.user.match_size <
+					    sizeof(struct ipt_entry_match) +
+					    sizeof(struct ipt_udp))
 					goto next_entry;
 				info = (const struct ipt_udp *)match->data;
 				peer_internal_port = info->spts[0];
@@ -784,30 +781,17 @@ get_peer_rule_by_index(int index,
 					*packets = e->counters.pcnt;
 				if (bytes != NULL)
 					*bytes = e->counters.bcnt;
-				if (rhost != NULL && rhostlen > 0) {
-					if (e->ip.dst.s_addr != 0)
-						snprintip(rhost, rhostlen,
-							  ntohl(e->ip.dst.s_addr));
-					else
-						rhost[0] = '\0';
-				}
-				if (iaddr != NULL && iaddrlen > 0) {
-					if (e->ip.src.s_addr != 0)
-						snprintip(iaddr, iaddrlen,
-							  ntohl(e->ip.src.s_addr));
-					else
-						iaddr[0] = '\0';
-				}
+				if (rhost != NULL && rhostlen > 0)
+					snprintip(rhost, rhostlen, ntohl(e->ip.dst.s_addr));
+				if (iaddr != NULL && iaddrlen > 0)
+					snprintip(iaddr, iaddrlen, ntohl(e->ip.src.s_addr));
 				result = 0;
 				break;
 			}
 			peer_index++;
 
 next_entry:
-			/*
-			 * Do not leak errno from local candidate checks into libiptc's
-			 * iterator status. A null next row with errno zero is end-of-list.
-			 */
+			/* Ignore local filtering state and retain iterator backend errors. */
 			errno = 0;
 #ifdef IPTABLES_143
 			e = iptc_next_rule(e, h);

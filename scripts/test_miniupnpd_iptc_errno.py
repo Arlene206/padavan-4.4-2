@@ -117,8 +117,14 @@ int get_peer_rule_by_index(int index,
 
 struct mock_iptc_handle { int marker; };
 typedef struct mock_iptc_handle *IPTC_HANDLE;
-struct ipt_tcp { uint16_t spts[1], dpts[1]; };
-struct ipt_udp { uint16_t spts[1], dpts[1]; };
+struct ipt_tcp {
+    uint16_t spts[2], dpts[2];
+    uint8_t option, flg_mask, flg_cmp, invflags;
+};
+struct ipt_udp {
+    uint16_t spts[2], dpts[2];
+    uint8_t invflags;
+};
 struct ipt_entry_match {
     union {
         struct {
@@ -128,18 +134,37 @@ struct ipt_entry_match {
         } user;
         struct { uint16_t match_size; } kernel;
     } u;
-    unsigned char data[sizeof(struct ipt_tcp)];
+    unsigned char data[0];
 };
 struct ip_nat_multi_range {
-    struct { uint32_t min_ip; union { uint16_t all; } min; } range[1];
+    unsigned int rangesize;
+    struct {
+        uint32_t min_ip, max_ip;
+        union { uint16_t all; } min, max;
+    } range[1];
 };
-struct ipt_entry_target { unsigned char data[sizeof(struct ip_nat_multi_range)]; };
+struct ipt_entry_target {
+    union {
+        struct {
+            uint16_t target_size;
+            char name[IPT_FUNCTION_MAXNAMELEN];
+            uint8_t revision;
+        } user;
+        struct { uint16_t target_size; } kernel;
+    } u;
+    unsigned char data[0];
+};
 struct ipt_entry {
-    struct { uint8_t proto; struct in_addr src, dst; } ip;
-    unsigned int target_offset;
-    unsigned char elems[sizeof(struct ipt_entry_match)];
+    struct {
+        uint8_t proto;
+        struct in_addr src, dst, smsk, dmsk;
+        uint8_t flags, invflags;
+    } ip;
+    unsigned int target_offset, next_offset;
+    unsigned char elems[sizeof(struct ipt_entry_match) + sizeof(struct ipt_tcp)];
     struct { uint64_t pcnt, bcnt; } counters;
-    unsigned char target_storage[sizeof(struct ipt_entry_target)];
+    unsigned char target_storage[sizeof(struct ipt_entry_target) +
+                                 sizeof(struct ip_nat_multi_range)];
 };
 
 static struct mock_iptc_handle mock_handle;
@@ -242,8 +267,12 @@ static void set_peer_rule(int index, unsigned short external_port,
     entry->ip.proto = (uint8_t)protocol;
     entry->ip.src.s_addr = inet_addr("192.0.2.10");
     entry->ip.dst.s_addr = inet_addr("198.51.100.20");
+    entry->ip.smsk.s_addr = INADDR_NONE;
+    entry->ip.dmsk.s_addr = INADDR_NONE;
     entry->target_offset = (unsigned int)offsetof(struct ipt_entry, target_storage);
     match = (struct ipt_entry_match *)&entry->elems;
+    match->u.user.match_size = sizeof(*match) +
+        (protocol == IPPROTO_TCP ? sizeof(struct ipt_tcp) : sizeof(struct ipt_udp));
     strcpy(match->u.user.name, protocol == IPPROTO_TCP ? "tcp" : "udp");
     if (protocol == IPPROTO_TCP) {
         struct ipt_tcp *info = (struct ipt_tcp *)match->data;
@@ -255,9 +284,15 @@ static void set_peer_rule(int index, unsigned short external_port,
         info->dpts[0] = remote_port;
     }
     target = (struct ipt_entry_target *)entry->target_storage;
+    target->u.user.target_size = sizeof(*target) + sizeof(struct ip_nat_multi_range);
+    strcpy(target->u.user.name, "SNAT");
     range = (struct ip_nat_multi_range *)&target->data[0];
+    range->rangesize = 1;
     range->range[0].min_ip = inet_addr("203.0.113.9");
+    range->range[0].max_ip = inet_addr("203.0.113.9");
     range->range[0].min.all = htons(external_port);
+    range->range[0].max.all = htons(external_port);
+    entry->next_offset = entry->target_offset + target->u.user.target_size;
     entry->counters.pcnt = 23;
     entry->counters.bcnt = 4567;
 }
@@ -540,6 +575,29 @@ int main(void)
                                     &remote_port, &timestamp, NULL, NULL, NULL);
     assert(result < 0 && errno == ENOENT);
     assert(mock_first_calls == 1 && mock_free_calls == 1);
+
+    /*
+     * The postrouting chain may contain unrelated MASQUERADE rules before
+     * peer SNAT entries. PEER enumeration indexes only exact SNAT mappings.
+     */
+    reset_indexed_mocks();
+    mock_rule_count = 2;
+    set_peer_rule(0, 45678, 8080, 443, IPPROTO_TCP);
+    strcpy(((struct ipt_entry_target *)mock_rules[0].target_storage)->u.user.name,
+           "MASQUERADE");
+    set_peer_rule(1, 45679, 8081, 8443, IPPROTO_TCP);
+    errno = 0;
+    result = get_peer_rule_by_index(0, NULL, &external_port,
+                                    internal_address, sizeof(internal_address),
+                                    &internal_port, &protocol,
+                                    description, sizeof(description),
+                                    remote_host, sizeof(remote_host),
+                                    &remote_port, &timestamp, NULL, NULL, &peer_key);
+    assert(result == 0);
+    assert(external_port == 45679 && internal_port == 8081);
+    assert(remote_port == 8443 && protocol == IPPROTO_TCP);
+    assert(mock_first_calls == 1 && mock_next_calls == 1);
+    assert(mock_free_calls == 1);
 
     /* Found PEER entries preserve the translated tuple and endpoint fields. */
     reset_indexed_mocks();
