@@ -1,3 +1,12 @@
+## 2026-12-24 — Restore complete Shadowsocks lifecycle test and isolate ChinaDNS staging
+
+- The follow-up commit `873fad16e2e4f0ee304012eacdbb0a14379b5ac1` did not actually restore the complete test: it removed the `expect_status()` declaration and hundreds of following lifecycle assertions. The source was therefore not safe to retain.
+- Rebuild the file from its known clean version at `df8277b3e0b6ca84e854c98264348c9df291d577`, then make only the three intended staging-path changes from literal `$` to child PID `$$`. Add in-test assertions for all three paths; retain the full original lifecycle cases.
+- Exact-SHA CI must run the complete `sh -n`, bounded process lifecycle, and Shadowsocks contract checks. Production service code is unchanged.
+- Parent main `873fad16e2e4f0ee304012eacdbb0a14379b5ac1`.
+
+---
+
 ## 2026-12-24 — Escape function parentheses in DNS Forwarder test extractor
 
 - The exact-SHA DNS Forwarder workflow on `c82d517c2348cc0457c9aef24ea2456fd469405a` reached the new lifecycle regression and failed because the test's AWK ERE used unescaped parentheses in the function header pattern, so it extracted an empty file. The production nonzero start_time guard passed source-contract checks; the failure was in test scaffolding.
