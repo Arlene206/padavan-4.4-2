@@ -1042,7 +1042,7 @@ static int CreatePCPMap_NAT(pcp_info_t *pcp_msg_info)
 
 		/* PREFER_FAILURE is checked before nonce ownership, per section 11.3. */
 		if (pcp_msg_info->pfailure_present &&
-		    suggested_eport != eport_old)
+		    suggested_eport != 0 && suggested_eport != eport_old)
 			return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
 		if (IN6_IS_ADDR_V4MAPPED(pcp_msg_info->mapped_ip) &&
 		    !check_upnp_rule_against_permissions(

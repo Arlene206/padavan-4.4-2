@@ -378,6 +378,42 @@ static void test_static_mapping_is_found_by_internal_tuple(void)
     assert(mock_add_calls == 0);
 }
 
+static void test_static_mapping_with_zero_port_and_pfailure_reuses_mapping(void)
+{
+    pcp_info_t info;
+    init_info(&info, 0, 1);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 1;
+    mock_mapping_external_port = 50000;
+    strcpy(mock_mapping_description, "miniupnpd");
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(info.ext_port == 50000);
+    assert(info.lifetime == 0xffffffffU);
+    assert(mock_mapping_scan_calls == 2);
+    assert(mock_lookup_calls == 0);
+    assert(mock_delete_calls == 0);
+    assert(mock_add_calls == 0);
+}
+
+static void test_dynamic_mapping_with_zero_port_and_pfailure_refreshes_existing_port(void)
+{
+    pcp_info_t info;
+    init_info(&info, 0, 1);
+    reset_mocks(0);
+    mock_mapping_scan_mode = 2;
+    mock_mapping_external_port = 50000;
+    strcpy(mock_mapping_description, "PCP MAP response-port regression");
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(info.ext_port == 50000);
+    assert(mock_mapping_scan_calls == 2);
+    assert(mock_lookup_calls == 0);
+    assert(mock_delete_calls == 1);
+    assert(mock_add_calls == 1);
+    assert(mock_added_external_port == 50000);
+}
+
 static void test_static_mapping_with_pfailure_requires_exact_port(void)
 {
     pcp_info_t info;
@@ -694,6 +730,8 @@ int main(void)
     test_remote_host_filtered_existing_tuple_is_not_reused();
     test_remote_host_filtered_requested_port_is_a_collision();
     test_static_mapping_is_found_by_internal_tuple();
+    test_static_mapping_with_zero_port_and_pfailure_reuses_mapping();
+    test_dynamic_mapping_with_zero_port_and_pfailure_refreshes_existing_port();
     test_static_mapping_with_pfailure_requires_exact_port();
     test_existing_tuple_respects_port_permissions();
     test_pfailure_existing_tuple_respects_port_permissions();

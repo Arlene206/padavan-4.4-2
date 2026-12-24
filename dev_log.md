@@ -1,3 +1,11 @@
+## 2026-12-23 — Treat zero PCP MAP external-port suggestion as unspecified
+
+- Corrected the existing-mapping PREFER_FAILURE check: a zero Suggested External Port is not an exact port request, so it must not cause CANNOT_PROVIDE_EXTERNAL merely because the existing mapping uses a nonzero assigned port. PREFER_FAILURE still requires an exact match when the client supplied a nonzero port.
+- Added production NAT regressions for zero-port PREFER_FAILURE against both a static mapping and a same-nonce dynamic mapping. They must return/use the existing assigned external port, with no duplicate mapping and normal dynamic refresh behavior.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Align PCP MAP harness contract with remote-host lookup
 
 - The exact-SHA configuration and nft callback workflows for `5bae3c80fc12e3f440b331abe7f9f0e2f1e7d8a1` both failed in the PCP MAP NAT harness's source contract. Production now asks the backend for the redirect remote-host restriction, but the static assertion still required the previous `NULL, 0` arguments.
