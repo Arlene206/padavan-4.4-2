@@ -181,7 +181,10 @@ LAUNCHER
             command mkdir "$@"
         }
         PL_FAIL_MKDIR_PATH=$DIR_CONF
-        export PL_FAIL_MKDIR_PATH
+        PL_TEST_STATE=1
+        PL_TEST_READY_STATE=0
+        PL_START_STATUS=0
+        export PL_FAIL_MKDIR_PATH PL_TEST_STATE PL_TEST_READY_STATE PL_START_STATUS
         if output=$(func_start); then
             fail "$service_name accepted a failed required-directory creation"
         fi
