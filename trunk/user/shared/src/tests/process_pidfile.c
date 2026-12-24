@@ -742,7 +742,6 @@ test_process_pidfile_identity_set(const char *argv0)
 	struct pidfile_identity_fake_context fake;
 	pid_t first_pid = 0, second_pid = 0;
 	unsigned long long first_start_time = 0, second_start_time = 0;
-	struct process_identity identity;
 	char record[64];
 	int first_fd, second_fd, scan_error;
 	enum process_presence state;
